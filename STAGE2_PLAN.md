@@ -194,42 +194,60 @@ npm run bench -- 500   # tighter numbers, ~10min
 npm run bench -- 1000  # full v3.0 sample size
 ```
 
-Observed at N=100 (May 2026 port):
+Observed at N=1000 (May 2026 port; total runtime ~16min, Strategist
+iterations=80 as in `bench/empirical-ladder.ts`):
 
-| Match-up                       | Observed | v3.0 target | Δ      |
-|--------------------------------|---------:|------------:|-------:|
-| SS:     Tactician  vs Random   |    36%   |        37%  |  −1pp  |
-| Whist:  Tactician  vs Random   |    44%   |        37%  |  +7pp  |
-| OhHell: Tactician  vs Random   |    39%   |        32%  |  +7pp  |
-| Hearts: Tactician  vs Random   |    60%   |        59%  |  +1pp  |
-| Wizard: Tactician  vs Random   |    51%   |        36%  | +15pp  |
-| SS:     Forecaster vs Tactician|    56%   |        17%  | +39pp  |
-| Whist:  Forecaster vs Tactician|    37%   |         8%  | +29pp  |
-| OhHell: Forecaster vs Tactician|    40%   |        26%  | +14pp  |
-| Hearts: Forecaster vs Tactician|    23%   |        24%  |  −1pp  |
-| Wizard: Forecaster vs Tactician|    40%   |        33%  |  +7pp  |
-| SS:     Strategist vs Tactician|    49%   |        52%  |  −3pp  |
-| Whist:  Strategist vs Tactician|    38%   |        29%  |  +9pp  |
-| OhHell: Strategist vs Tactician|    34%   |        44%  | −10pp  |
-| Hearts: Strategist vs Tactician|    23%   |        27%  |  −4pp  |
-| Wizard: Strategist vs Tactician|    27%   |        46%  | −19pp  |
-| SS:     Saboteur   vs Tactician|    15%   |         5%  | +10pp  |
-| Whist:  Saboteur   vs Tactician|    23%   |         5%  | +18pp  |
+| Match-up                       | N=1000 | v3.0 target | Δ       | N=100 prior |
+|--------------------------------|-------:|------------:|--------:|------------:|
+| SS:     Tactician  vs Random   | 28.1%  |        37%  | −8.9pp  |       36%   |
+| Whist:  Tactician  vs Random   | 45.8%  |        37%  | +8.8pp  |       44%   |
+| OhHell: Tactician  vs Random   | 32.5%  |        32%  | +0.5pp  |       39%   |
+| Hearts: Tactician  vs Random   | 57.0%  |        59%  | −2.0pp  |       60%   |
+| Wizard: Tactician  vs Random   | 47.6%  |        36%  |+11.6pp  |       51%   |
+| SS:     Forecaster vs Tactician| 49.2%  |        17%  |+32.2pp  |       56%   |
+| Whist:  Forecaster vs Tactician| 37.0%  |         8%  |+29.0pp  |       37%   |
+| OhHell: Forecaster vs Tactician| 46.0%  |        26%  |+20.0pp  |       40%   |
+| Hearts: Forecaster vs Tactician| 28.5%  |        24%  | +4.5pp  |       23%   |
+| Wizard: Forecaster vs Tactician| 43.0%  |        33%  |+10.0pp  |       40%   |
+| SS:     Strategist vs Tactician| 43.3%  |        52%  | −8.8pp  |       49%   |
+| Whist:  Strategist vs Tactician| 35.3%  |        29%  | +6.3pp  |       38%   |
+| OhHell: Strategist vs Tactician| 38.6%  |        44%  | −5.4pp  |       34%   |
+| Hearts: Strategist vs Tactician| 26.4%  |        27%  | −0.6pp  |       23%   |
+| Wizard: Strategist vs Tactician| 34.6%  |        46%  |−11.4pp  |       27%   |
+| SS:     Saboteur   vs Tactician| 17.8%  |         5%  |+12.8pp  |       15%   |
+| Whist:  Saboteur   vs Tactician| 20.0%  |         5%  |+15.0pp  |       23%   |
 
-**Findings to investigate at higher N:**
-- Forecaster is markedly stronger than v3.0 reports in SS / Whist (+29 to
-  +39pp). Probable cause: v3.0's Forecaster passes `applyFloor=false` to
-  MC scoring in SS, optimizing the wrong objective; the port aligns
-  Forecaster's reward with the actual scoring pipeline. The Whist gap
-  needs a different explanation — possibly determinizer differences (the
-  port throws on impossible voids; v3.0 silently falls back).
-- Wizard Strategist underperforms v3.0 (−19pp). The bench uses a reduced
-  iteration budget (80) for runtime; v3.0 uses adaptive 200/350/500.
-  Re-run with default budget (`makeStrategistBot()` in the bench) to
-  confirm before treating as a regression.
-- Saboteur is "less effectively bad" than v3.0 reports. Likely sample
-  variance at N=100 plus minor tie-breaking differences. Re-check at
-  N=500.
+**13 of 17 rows drift >5pp at N=1000.** Variance is no longer a defense;
+these are real divergences from v3.0. Three buckets:
+
+1. **Tactician baseline drifts** (SS −8.9, Whist +8.8, Wizard +11.6). The
+   Tactician is the reference everything else is measured against; if it
+   plays a different strength curve than v3.0, every downstream comparison
+   is contaminated. **Investigate first.** Likely candidates: trump
+   handling in the Whist Tactician (the bench shows it both over-tricking
+   in trump games and under-tricking in SS where there's no trump until
+   break), and `tacticianStyle` dispatch in Wizard.
+
+2. **Forecaster over-performs by +20 to +32pp on SS/Whist/OhHell.** The
+   port aligns Forecaster's MC reward with the actual scoring pipeline
+   (whereas v3.0's SS path used `applyFloor=false`, optimizing the wrong
+   objective). That explains SS+. The Whist/OhHell gap likely traces to
+   the determinizer change: v3.0 silently dealt voided suits on infeasible
+   constraints; the port throws and the bot skips the iteration. The new
+   `getDeterminizeFailures()` counter (added in this commit batch) can
+   measure how often that fires — run it during the bench and we'll know.
+
+3. **Saboteur is stronger than the v3.0 floor** (+13 SS, +15 Whist). Means
+   the adversarial heuristic isn't picking the worst card in the same way
+   v3.0 did, or Tactician is weaker in those games (see bucket 1, which
+   feeds this).
+
+**Strategist note:** the bench uses `iterations: 80`, well below v3.0's
+adaptive 200/350/500. Wizard −11.4pp at this budget is consistent with
+v3.0 reports about Wizard needing the full budget; rerun with
+`makeStrategistBot()` (default budget) to confirm. Hearts hits target
+(−0.6pp) even at iteration=80, which is a good sign for reward inversion
+correctness.
 
 ## Empirical baselines to validate during the rest of Stage 2
 
