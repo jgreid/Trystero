@@ -38,8 +38,16 @@ import {
   SuitsBoard,
 } from './components/scoreboards.js';
 import { StrategistReasoningPanel } from './components/StrategistReasoningPanel.js';
+import { TournamentControls } from './components/TournamentControls.js';
+import { TournamentSummary } from './components/TournamentSummary.js';
 import { WelcomeModal } from './components/WelcomeModal.js';
 import { strategistBot } from '../bots/index.js';
+import {
+  cumulativeKey,
+  runTournamentChunked,
+  type AsyncRunHandle,
+  type HandResult,
+} from './data/tournament.js';
 import type {
   Card,
   CompletedTrick,
@@ -91,6 +99,52 @@ export function App() {
     },
     [persistGame],
   );
+
+  // ─── Tournament state ───────────────────────────────────────────────────
+  const observationMode = settings.seats.every((s) => s !== 'human');
+  const [cumulativeHistory, setCumulativeHistory] = useState<
+    Readonly<Record<string, readonly HandResult[]>>
+  >({});
+  const [tournament, setTournament] = useState<
+    | null
+    | { active: true; target: number; completed: number; startedAt: number }
+    | { active: false; thisRun: readonly HandResult[] }
+  >(null);
+  const tournamentHandleRef = useRef<AsyncRunHandle | null>(null);
+
+  const runTournament = useCallback(
+    (target: number) => {
+      if (tournament?.active) return;
+      const seatsKey = cumulativeKey(gameId, settings.seats);
+      setTournament({ active: true, target, completed: 0, startedAt: Date.now() });
+      const handle = runTournamentChunked(
+        { def, seats: settings.seats, target },
+        (completed) => {
+          setTournament((cur) =>
+            cur && cur.active ? { ...cur, completed } : cur,
+          );
+        },
+      );
+      tournamentHandleRef.current = handle;
+      handle.done.then((results) => {
+        tournamentHandleRef.current = null;
+        setCumulativeHistory((prev) => {
+          const existing = prev[seatsKey] ?? [];
+          return { ...prev, [seatsKey]: [...existing, ...results] };
+        });
+        setTournament({ active: false, thisRun: results });
+      });
+    },
+    [def, gameId, settings.seats, tournament],
+  );
+
+  const stopTournament = useCallback(() => {
+    tournamentHandleRef.current?.abort();
+  }, []);
+
+  const closeTournamentSummary = useCallback(() => {
+    setTournament(null);
+  }, []);
 
   // ─── Speech state: one optional line per seat ───────────────────────────
   const [seatSpeech, setSeatSpeech] = useState<readonly (Speech | null)[]>([null, null, null, null]);
@@ -345,6 +399,18 @@ export function App() {
             />
           )}
           <MatchBadge match={match} lowScoreWins={def.lowScoreWins} />
+          {observationMode && (
+            <TournamentControls
+              active={tournament?.active === true}
+              completed={tournament?.active === true ? tournament.completed : 0}
+              target={tournament?.active === true ? tournament.target : 0}
+              {...(tournament?.active === true
+                ? { etaSeconds: estimateEta(tournament.startedAt, tournament.completed, tournament.target) }
+                : {})}
+              onRun={runTournament}
+              onStop={stopTournament}
+            />
+          )}
           {settings.showBotReasoning && (
             <StrategistReasoningPeek
               hand={hand}
@@ -420,7 +486,22 @@ export function App() {
         />
       )}
 
-      {showSummary && hand.phase.kind === 'scoring' && (
+      {tournament?.active === false && (
+        <TournamentSummary
+          thisRun={tournament.thisRun}
+          cumulative={cumulativeHistory[cumulativeKey(gameId, settings.seats)] ?? []}
+          playerNames={playerNames}
+          lowScoreWins={def.lowScoreWins}
+          onClose={closeTournamentSummary}
+          onRunAgain={() => {
+            const last = tournament.thisRun.length;
+            setTournament(null);
+            runTournament(last);
+          }}
+        />
+      )}
+
+      {showSummary && hand.phase.kind === 'scoring' && !tournament && (
         <HandSummaryModal
           gameId={gameId}
           result={hand.phase.result}
@@ -837,6 +918,14 @@ function countTricks(state: HandState): readonly [number, number, number, number
   const c: [number, number, number, number] = [0, 0, 0, 0];
   for (const t of state.completedTricks) c[t.winner]++;
   return c;
+}
+
+function estimateEta(startedAt: number, completed: number, target: number): number {
+  if (completed === 0) return 0;
+  const elapsed = (Date.now() - startedAt) / 1000;
+  const rate = completed / elapsed;
+  if (rate <= 0) return 0;
+  return (target - completed) / rate;
 }
 
 function activeSeatOf(state: HandState): SeatIndex | null {
