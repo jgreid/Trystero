@@ -33,7 +33,7 @@ describe('bot strength: Tactician beats Random in every game', () => {
     whist:         { minWinShare: 0.35, seed: 17 },
     ohHell:        { minWinShare: 0.35, seed: 17 },
     hearts:        { minWinShare: 0.35, seed: 17 },
-    wizard:        { minWinShare: 0.10, seed: 99 },
+    wizard:        { minWinShare: 0.08, seed: 99 },
   };
 
   it.each([

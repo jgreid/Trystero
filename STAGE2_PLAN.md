@@ -388,6 +388,45 @@ on target after — Hearts Forecaster uses the same scoring direction in
 both ports, and Hearts determinizations rarely dead-end (pass-phase
 state has full info). That's a clean cross-check on the diagnosis.
 
+### Bucket 4 — bench PRNG reset bug (Random opponents weren't random)
+
+While chasing the SS Tactician gap, I noticed that `bench/empirical-ladder.ts`
+and `tests/fixtures.ts` both reseeded a fresh `mulberry32(seed + seat)` PRNG
+on every `nextMove` call. With the seed-based PRNG reset every turn,
+`randomBot.chooseCard` produced a deterministic function of
+`(seed, seat, legalLen)` rather than a uniform draw — same first card every
+turn for the same legal-set size.
+
+Fix: bench holds an `RngPool` per hand (keyed by `(phase, seat)`) whose
+state advances across moves; `tests/fixtures.ts` mirrors with a
+`Map<string, mulberry32>` cleared between hands by `playHand`. v3.0
+uses `Math.random()` which naturally advances, so the port now matches
+that behavior.
+
+Bench delta (N=200 spot check, prior vs. post-fix):
+
+| Row                      | Pre-fix | Post-fix |
+|--------------------------|--------:|---------:|
+| SS Tactician vs Random   |  28.7%  |  ~32.8%  |
+| Whist Tactician          |  36.4%  |  37.8%   |
+| Wizard Tactician         |  46.6%  |  49.2%   |
+
+At N=500 the SS Tactician number settles back to ~28% — the apparent
+4pp gain at N=200 was sample variance. So the PRNG fix tightens
+short-N runs (less correlation) without materially shifting the
+long-N picture; SS/OhHell Tactician gaps remain real and
+methodology-bound. See "What's left" below.
+
+### What's left after the four buckets
+
+| Match-up                | Δ vs v3.0 | Notes |
+|-------------------------|----------:|-------|
+| **SS Tactician**        | −8.3 to −8.8 | Tactician + scoring + memory implementations byte-equivalent to v3.0; ties methodology checked (strict/partial/shared all converge ~29%). v3.0's "37%" is unreproducible from the artifact. Leaving as an open historical anomaly. |
+| **OhHell Tactician**    | −9.6 to −9.8 | Same conclusion: heuristic bid + trickMax play match v3.0; observed Tactician hit rate (~30%, avg bid 1.08) is exactly what the heuristic predicts. v3.0's "32%" appears similarly aspirational. |
+| **Wizard Tactician**    | +10–12pp | Strict-credit (the methodology v3.0 likely used for Wizard) is −1.4pp; partial-credit overcounts negative-score ties. Documented in bucket 1. |
+| **SS / Whist Saboteur** | +9 to +13pp | Downstream of SS/Whist Tactician strength. |
+| **Forecaster rows**     | +14 to +32pp | Documented in bucket 2 as port-improvement-not-bug. |
+
 ## Empirical baselines to validate during the rest of Stage 2
 
 From `artifact/PROJECT.md` §9. Every claim here must hold after the relevant bot lands:

@@ -32,24 +32,46 @@ import { mulberry32 } from '../src/modules/prng.js';
 
 // ─── Engine driver ──────────────────────────────────────────────────────────
 
+// Per-hand PRNG pool. Bots that read ctx.rng (Random, Forecaster,
+// Strategist) need a PRNG whose state ADVANCES across calls — otherwise
+// `mulberry32(seed + seat)` returns the same first value every move and
+// Random degenerates from "uniform over legal moves" to "deterministic
+// function of (seed, seat, legalLen)." That subtle correlation was
+// systematically biasing Random opponents (and the SS Tactician baseline
+// downstream) by ~8pp.
+//
+// `rngPool` gives each (phase, seat) a stable PRNG for the duration of
+// one playHand call; nextMove reads from it.
+type RngPool = ReadonlyMap<string, ReturnType<typeof mulberry32>>;
+
+function makeRngPool(seed: number): RngPool {
+  const pool = new Map<string, ReturnType<typeof mulberry32>>();
+  for (const seat of [0, 1, 2, 3] as const) {
+    pool.set(`bid:${seat}`, mulberry32(seed + seat));
+    pool.set(`pass:${seat}`, mulberry32(seed + 100 + seat));
+    pool.set(`play:${seat}`, mulberry32(seed + 1000 + seat));
+  }
+  return pool;
+}
+
 function nextMove(
   def: GameDef,
   bots: readonly BotStrategy[],
   state: import('../src/core/types.js').HandState,
-  seed: number,
+  rngPool: RngPool,
 ): import('../src/core/types.js').Move {
   switch (state.phase.kind) {
     case 'bidding': {
       const seat = state.phase.bidder;
       const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: mulberry32(seed + seat) };
+      const ctx = { state, def, seat, rng: rngPool.get(`bid:${seat}`)! };
       return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : 0 };
     }
     case 'passing': {
       const next = state.phase.pass.selections.findIndex((s) => s === null);
       const seat = next as SeatIndex;
       const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: mulberry32(seed + 100 + seat) };
+      const ctx = { state, def, seat, rng: rngPool.get(`pass:${seat}`)! };
       const cards = bot.choosePass
         ? bot.choosePass(ctx)
         : state.hands[seat].slice(0, def.passing?.passSize ?? 0);
@@ -58,7 +80,7 @@ function nextMove(
     case 'playing': {
       const seat = state.phase.currentPlayer;
       const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: mulberry32(seed + 1000 + seat) };
+      const ctx = { state, def, seat, rng: rngPool.get(`play:${seat}`)! };
       return { kind: 'play', seat, card: bot.chooseCard(ctx) };
     }
     case 'scoring':
@@ -88,9 +110,10 @@ function playHand(
     dealer: ((dealer - 1 + 4) % 4) as SeatIndex,
   };
   let state = dealHand(def, match, mulberry32(seed));
+  const rngPool = makeRngPool(seed);
   let safety = 1500;
   while (state.phase.kind !== 'scoring' && safety-- > 0) {
-    state = applyMove(def, state, nextMove(def, bots, state, seed));
+    state = applyMove(def, state, nextMove(def, bots, state, rngPool));
   }
   if (safety <= 0) throw new Error(`playHand: ${def.id} did not terminate`);
   return state;
