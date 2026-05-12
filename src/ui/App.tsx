@@ -15,9 +15,11 @@ import {
 import { useMatch } from './hooks/useMatch.js';
 import { useSettings } from './hooks/useSettings.js';
 import { pickRandomBotNames } from './data/names.js';
-import { passReceiver, seatPositionOf } from './data/seatPosition.js';
+import { passReceiver } from './data/seatPosition.js';
 import type { SeatPosition } from './data/seatPosition.js';
 import { STRATEGY_META } from './data/strategyMeta.js';
+import { pickBotSpeech, type SpeechEvent } from './data/botLines.js';
+import type { SeatStrategyId } from './data/persistence.js';
 import { BidBadge } from './components/BidBadge.js';
 import { BidPicker } from './components/BidPicker.js';
 import { BotPanel } from './components/BotPanel.js';
@@ -27,6 +29,7 @@ import { HandoffOverlay } from './components/HandoffOverlay.js';
 import { PassPicker } from './components/PassPicker.js';
 import { PostHorn } from './components/PostHorn.js';
 import { SettingsModal } from './components/SettingsModal.js';
+import type { Speech } from './components/SpeechBubble.js';
 import { TrickArea } from './components/TrickArea.js';
 import { TricksBoard } from './components/TricksBoard.js';
 import {
@@ -34,7 +37,9 @@ import {
   SuitPulse,
   SuitsBoard,
 } from './components/scoreboards.js';
+import { StrategistReasoningPanel } from './components/StrategistReasoningPanel.js';
 import { WelcomeModal } from './components/WelcomeModal.js';
+import { strategistBot } from '../bots/index.js';
 import type {
   Card,
   CompletedTrick,
@@ -82,11 +87,71 @@ export function App() {
 
   const onMatchChange = useCallback(
     (snap: { match: ReturnType<typeof Object>; hand: ReturnType<typeof Object> }) => {
-      // Persist whenever the match advances. On match-over we clear in the
-      // "New Match" handler instead.
       persistGame(snap as never);
     },
     [persistGame],
+  );
+
+  // ─── Speech state: one optional line per seat ───────────────────────────
+  const [seatSpeech, setSeatSpeech] = useState<readonly (Speech | null)[]>([null, null, null, null]);
+  const setSpeechFor = useCallback((seat: SeatIndex, text: string) => {
+    setSeatSpeech((prev) => {
+      const next = [...prev] as (Speech | null)[];
+      next[seat] = { text, at: Date.now() };
+      return next;
+    });
+  }, []);
+
+  const onBotMove = useCallback(
+    ({
+      seat,
+      strategyId,
+      move,
+      prevHand,
+      nextHand,
+    }: {
+      seat: SeatIndex;
+      strategyId: string;
+      move: Move;
+      prevHand: HandState;
+      nextHand: HandState;
+    }) => {
+      if (!settings.showBotSpeech) return;
+      const sid = strategyId as SeatStrategyId;
+      // Decide which speech events to fire. Order matters: when a play closes
+      // the trick, the trickWon event for the winner takes precedence by
+      // firing last.
+      if (move.kind === 'bid') {
+        const line = pickBotSpeech(sid, 'bid', { bid: move.bid });
+        if (line) setSpeechFor(seat, line);
+        return;
+      }
+      if (move.kind === 'passSelect') {
+        const line = pickBotSpeech(sid, 'pass');
+        if (line) setSpeechFor(seat, line);
+        return;
+      }
+      // move.kind === 'play'
+      let event: SpeechEvent = 'play';
+      if (move.card.suit === 'wizard') event = 'wizardPlay';
+      else if (move.card.suit === 'jester') event = 'jesterPlay';
+      else if (move.card.suit === 'spades' && move.card.rank === 12 && gameId === 'hearts')
+        event = 'queenDrop';
+      const playLine = pickBotSpeech(sid, event);
+      if (playLine) setSpeechFor(seat, playLine);
+
+      // Trick won?
+      if (nextHand.completedTricks.length > prevHand.completedTricks.length) {
+        const trick = nextHand.completedTricks.at(-1);
+        if (!trick) return;
+        const winner = trick.winner;
+        const winnerStrategy = settings.seats[winner];
+        if (winnerStrategy === 'human') return;
+        const wonLine = pickBotSpeech(winnerStrategy, 'trickWon');
+        if (wonLine) setSpeechFor(winner, wonLine);
+      }
+    },
+    [settings.showBotSpeech, settings.seats, gameId, setSpeechFor],
   );
 
   const { match, hand, submit, advance, reset } = useMatch({
@@ -99,6 +164,7 @@ export function App() {
       ? { snapshot: initialGame }
       : {}),
     onChange: onMatchChange,
+    onBotMove,
   });
 
   // ─── Theme + reduced motion ─────────────────────────────────────────────
@@ -250,6 +316,7 @@ export function App() {
           viewerSeat={viewerSeat}
           seats={settings.seats}
           showAllHands={settings.showAllHands}
+          seatSpeech={seatSpeech}
         />
 
         <aside className="space-y-3">
@@ -278,6 +345,13 @@ export function App() {
             />
           )}
           <MatchBadge match={match} lowScoreWins={def.lowScoreWins} />
+          {settings.showBotReasoning && (
+            <StrategistReasoningPeek
+              hand={hand}
+              seats={settings.seats}
+              playerNames={playerNames}
+            />
+          )}
           <ShortcutsHint />
         </aside>
       </div>
@@ -450,6 +524,7 @@ interface TableProps {
   readonly viewerSeat: SeatIndex;
   readonly seats: readonly [string, string, string, string];
   readonly showAllHands: boolean;
+  readonly seatSpeech: readonly (Speech | null)[];
 }
 
 function Table({
@@ -465,6 +540,7 @@ function Table({
   viewerSeat,
   seats,
   showAllHands: _showAllHands,
+  seatSpeech,
 }: TableProps) {
   const activeSeat = activeSeatOf(hand);
   const hasBidding = gameId === 'ohHell' || gameId === 'wizard';
@@ -505,6 +581,7 @@ function Table({
           position="north"
           bids={bids}
           hasBidding={hasBidding}
+          speech={seatSpeech[seatAt.north] ?? null}
         />
       </div>
 
@@ -521,6 +598,7 @@ function Table({
           position="west"
           bids={bids}
           hasBidding={hasBidding}
+          speech={seatSpeech[seatAt.west] ?? null}
         />
       </div>
 
@@ -547,6 +625,7 @@ function Table({
           position="east"
           bids={bids}
           hasBidding={hasBidding}
+          speech={seatSpeech[seatAt.east] ?? null}
         />
       </div>
 
@@ -621,6 +700,7 @@ function SeatSlot({
   position,
   bids,
   hasBidding,
+  speech,
 }: {
   readonly seat: SeatIndex;
   readonly playerNames: readonly [string, string, string, string];
@@ -633,6 +713,7 @@ function SeatSlot({
   readonly position: SeatPosition;
   readonly bids: readonly (number | null)[];
   readonly hasBidding: boolean;
+  readonly speech: Speech | null;
 }) {
   const meta = STRATEGY_META[strategyId];
   return (
@@ -647,6 +728,7 @@ function SeatSlot({
         seatLabel={SEAT_LABEL[position]}
         {...(meta ? { strategyShort: meta.short } : {})}
         position={position}
+        speech={speech}
       />
       {hasBidding && (
         <div
@@ -697,6 +779,28 @@ function MatchBadge({
         </span>
       )}
     </div>
+  );
+}
+
+function StrategistReasoningPeek({
+  hand,
+  seats,
+  playerNames,
+}: {
+  readonly hand: HandState;
+  readonly seats: readonly [SeatStrategyId, SeatStrategyId, SeatStrategyId, SeatStrategyId];
+  readonly playerNames: readonly [string, string, string, string];
+}) {
+  if (hand.phase.kind !== 'playing') return null;
+  const seat = hand.phase.currentPlayer;
+  if (seats[seat] !== 'strategist') return null;
+  const reasoning = strategistBot.lastReasoning.get(seat) ?? null;
+  return (
+    <StrategistReasoningPanel
+      reasoning={reasoning}
+      playerName={playerNames[seat]}
+      seat={seat}
+    />
   );
 }
 

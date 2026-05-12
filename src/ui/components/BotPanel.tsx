@@ -4,6 +4,7 @@
 
 import type { SeatPosition } from '../data/seatPosition.js';
 import type { CSSProperties } from 'react';
+import { SpeechBubble, type Speech } from './SpeechBubble.js';
 
 export interface BotPanelProps {
   readonly name: string;
@@ -15,6 +16,7 @@ export interface BotPanelProps {
   readonly seatLabel?: string;
   readonly strategyShort?: string;
   readonly position: SeatPosition;
+  readonly speech?: Speech | null;
 }
 
 const ACTIVE_GLOW =
@@ -47,6 +49,7 @@ function VerticalPanel({
   isDealer,
   seatLabel,
   strategyShort,
+  speech,
 }: BotPanelProps) {
   return (
     <div
@@ -78,6 +81,7 @@ function VerticalPanel({
         {isDealer && <DealerChip />}
         {isActive && <ActiveDot />}
       </div>
+      {speech !== undefined && <SpeechBubble speech={speech} />}
       <FaceDownStack count={handCount} />
       <TrickCount value={tricksWon} />
       {isActive && handCount > 0 && (
@@ -101,6 +105,7 @@ function HorizontalPanel({
   isDealer,
   seatLabel,
   strategyShort,
+  speech,
 }: BotPanelProps) {
   return (
     <div
@@ -133,6 +138,11 @@ function HorizontalPanel({
           </div>
         </div>
       </div>
+      {speech !== undefined && (
+        <div className="mt-1">
+          <SpeechBubble speech={speech} />
+        </div>
+      )}
       <div className="mt-2 flex flex-1 items-center gap-3">
         <FaceDownStack count={handCount} horizontal />
         <TrickCount value={tricksWon} />

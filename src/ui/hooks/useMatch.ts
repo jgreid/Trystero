@@ -39,6 +39,17 @@ export interface UseMatchOptions {
   readonly snapshot?: { match: MatchState; hand: HandState } | undefined;
   /** Called whenever (match, hand) changes — caller uses this to persist. */
   readonly onChange?: (snap: { match: MatchState; hand: HandState }) => void;
+  /**
+   * Called after a bot's move is submitted (after applyMove). The caller can
+   * use this to wire speech / animation events. Not fired for human moves.
+   */
+  readonly onBotMove?: (info: {
+    seat: SeatIndex;
+    strategyId: string;
+    move: Move;
+    prevHand: HandState;
+    nextHand: HandState;
+  }) => void;
 }
 
 export interface HandLogEntry {
@@ -68,7 +79,7 @@ const resolveBot = (id: SeatConfigId): BotStrategy | null => {
 };
 
 export function useMatch(opts: UseMatchOptions): UseMatchResult {
-  const { def, seats, seed, botSpeed = 'normal', targetScore, pauseOnHandEnd = false, snapshot, onChange } = opts;
+  const { def, seats, seed, botSpeed = 'normal', targetScore, pauseOnHandEnd = false, snapshot, onChange, onBotMove } = opts;
 
   const rngRef = useRef(seed !== undefined ? mulberry32(seed) : unseededPrng());
   const botRngs = useRef(
@@ -183,10 +194,25 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
         rng: botRngs.current[seat]!,
       };
       const move = chooseMoveForPhase(strategy, ctx, hand);
-      if (move) submit(move);
+      if (move) {
+        try {
+          const next = applyMove(def, hand, move);
+          setHand(next);
+          onBotMove?.({
+            seat,
+            strategyId: strategy.id,
+            move,
+            prevHand: hand,
+            nextHand: next,
+          });
+        } catch (err) {
+          // eslint-disable-next-line no-console
+          console.warn('[useMatch] bot move illegal', move, err);
+        }
+      }
     }, delay);
     return () => window.clearTimeout(handle);
-  }, [currentBotSeat, hand, def, botSpeed, submit]);
+  }, [currentBotSeat, hand, def, botSpeed, onBotMove]);
 
   // ─── Reset ───────────────────────────────────────────────────────────────
   const reset = useCallback(
