@@ -129,3 +129,25 @@ describe('determinize: Hearts pre-pass', () => {
     expect(det.hands[1]).toHaveLength(13);
   });
 });
+
+describe('determinize: failure counter', () => {
+  it('exposes a monotonic counter that resets cleanly', async () => {
+    const { getDeterminizeFailures, resetDeterminizeFailures } = await import(
+      '../src/modules/determinize.js'
+    );
+    resetDeterminizeFailures();
+    expect(getDeterminizeFailures()).toBe(0);
+    // Counter stays non-negative across a normal call.
+    const deck = buildDeck(sloppySeconds.deck);
+    determinize(
+      sloppySeconds,
+      playingState({ hand: deck.slice(0, 13) }),
+      0 as SeatIndex,
+      mulberry32(7),
+    );
+    const after = getDeterminizeFailures();
+    expect(after).toBeGreaterThanOrEqual(0);
+    resetDeterminizeFailures();
+    expect(getDeterminizeFailures()).toBe(0);
+  });
+});

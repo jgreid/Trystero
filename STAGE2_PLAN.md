@@ -262,6 +262,63 @@ remain.**
    support. These two rows are left as open questions; investigate next
    by instrumenting the v3.0 artifact directly if a copy is runnable.
 
+### Bucket 2 — Forecaster overperformance investigation
+
+The Forecaster rows in the May-2026 N=1000 bench were +29 to +32pp over
+v3.0 targets in SS/Whist/OhHell. Bucket 1's bench fixes (random dealer,
+random Hearts pass, partial-credit ties) collapsed some of that
+(Whist Forecaster: +29 → +13.3pp; OhHell: +20 → +17pp; Hearts: +4.5 →
++1.6pp ✓). The remaining over-performance has three identified causes,
+all of which are **port improvements, not bugs**:
+
+1. **Stricter determinizer.** v3.0's determinize.js falls back to an
+   unconstrained shuffle when the constrained deal dead-ends; the
+   resulting "world" violates inferred voids (an opponent we know is
+   void in clubs gets dealt a club anyway), and the MC sample is
+   biased. The port throws on infeasibility and the MC bot catches +
+   skips the iteration. Measurement (via the new
+   `getDeterminizeFailures()` counter shipped in bucket 1's hardening
+   pass): SS ~3.4 failures/hand; Whist ~575/hand (late-trick CSPs are
+   genuinely tight under must-follow); OhHell/Wizard 0/hand. Retry
+   count bumped from 4 → 16 in this bucket (SS failure rate from ~11
+   → ~3.4/hand at no meaningful cost; Whist barely moved because most
+   Whist failures are real infeasibility, not greedy dead-ends).
+   Result: port MC samples are unbiased where v3.0's were
+   slightly-biased; better samples → better Forecaster.
+
+2. **Direct bid-payoff scoring for OhHell/Wizard.** v3.0
+   `whistForecasterChoose` scores its MC samples by tricks-taken
+   even for OhHell and Wizard — v3.0 explicitly notes that
+   "for Oh Hell, this is a proxy" and that "a bid-aware score function
+   was tried but empirically regressed." The port's `forecasterChooseCard`
+   uses the def's full scoring pipeline (bid-payoff), which sidesteps
+   the v3.0 implementation's step-function failure mode by computing
+   the actual reward. More-informative signal → stronger Forecaster.
+
+3. **Engine-canonical simulator.** v3.0's `simulateHandWithPolicy`
+   duplicates trick-resolution from the main `applyMove` (the B7 bug
+   note in v3.0 PROJECT.md); the port's `simulateToScoring` drives
+   `applyMove` directly, so there's zero risk of the two
+   implementations drifting. No current divergence — but the port's
+   structure is a real improvement.
+
+**Decision: accept the over-performance.** The v3.0 Forecaster numbers
+are historical artifacts; reversing any of (1), (2), (3) to chase them
+would re-introduce known weaknesses. New baseline as of this bucket:
+
+| Match-up                       | N=500  | Post-fix Δ vs v3.0 | Status                 |
+|--------------------------------|-------:|-------------------:|------------------------|
+| SS:     Forecaster vs Tactician| ~48%   | +31pp              | Port stronger by design|
+| Whist:  Forecaster vs Tactician| ~21%   | +13pp              | Port stronger by design|
+| OhHell: Forecaster vs Tactician| ~43%   | +17pp              | Port stronger by design|
+| Hearts: Forecaster vs Tactician| 25.6%  | +1.6pp ✓           | On target              |
+| Wizard: Forecaster vs Tactician| ~47%   | +14pp              | Port stronger by design|
+
+The Hearts row was on target before the bench harness fixes and stays
+on target after — Hearts Forecaster uses the same scoring direction in
+both ports, and Hearts determinizations rarely dead-end (pass-phase
+state has full info). That's a clean cross-check on the diagnosis.
+
 ## Empirical baselines to validate during the rest of Stage 2
 
 From `artifact/PROJECT.md` §9. Every claim here must hold after the relevant bot lands:
