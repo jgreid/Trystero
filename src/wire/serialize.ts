@@ -8,6 +8,13 @@
 import { WIRE_VERSION } from './types.js';
 import type { ClientMessage, ServerMessage } from './types.js';
 
+// Hard cap on a single wire message. A full-hand PlayerView for the busiest
+// games (Hearts, 52 cards × ~80B of JSON per card) sits comfortably under
+// 64KB; a single ClientMessage is much smaller still. Anything larger than
+// MAX_WIRE_BYTES is almost certainly malformed or hostile, and we reject
+// before parsing so we never allocate the JSON.parse buffer.
+export const MAX_WIRE_BYTES = 64 * 1024;
+
 export function encodeClient(msg: ClientMessage): string {
   return JSON.stringify(msg);
 }
@@ -18,13 +25,16 @@ export function encodeServer(msg: ServerMessage): string {
 
 export interface DecodeError {
   readonly ok: false;
-  readonly code: 'parse' | 'wire-version-mismatch' | 'shape';
+  readonly code: 'parse' | 'wire-version-mismatch' | 'shape' | 'oversize';
   readonly message: string;
 }
 
 export type DecodeResult<T> = { readonly ok: true; readonly value: T } | DecodeError;
 
 export function decodeClient(raw: string): DecodeResult<ClientMessage> {
+  if (raw.length > MAX_WIRE_BYTES) {
+    return { ok: false, code: 'oversize', message: `message exceeds ${MAX_WIRE_BYTES}B (got ${raw.length}B)` };
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -50,6 +60,9 @@ export function decodeClient(raw: string): DecodeResult<ClientMessage> {
 }
 
 export function decodeServer(raw: string): DecodeResult<ServerMessage> {
+  if (raw.length > MAX_WIRE_BYTES) {
+    return { ok: false, code: 'oversize', message: `message exceeds ${MAX_WIRE_BYTES}B (got ${raw.length}B)` };
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);

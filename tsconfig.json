@@ -26,5 +26,15 @@
     "verbatimModuleSyntax": true
   },
   "include": ["src/**/*.ts", "tests/**/*.ts", "bench/**/*.ts", "bin/**/*.ts"],
-  "exclude": ["node_modules", "dist", "artifact", "src/ui"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "artifact",
+    "src/ui",
+    // UI-touching tests typecheck under src/ui/tsconfig.json instead.
+    "tests/handoff.test.ts",
+    "tests/persistence.test.ts",
+    "tests/replay.test.ts",
+    "tests/tournament.test.ts"
+  ]
 }

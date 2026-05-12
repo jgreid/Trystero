@@ -54,19 +54,66 @@ src/
 
 The engine never branches on game identity. It takes a `GameDef` and asks it questions: `def.legalMoves(state, seat)`, `def.scoring(state)`, `def.firstLeader({hands, dealer})`. Adding a game = writing a `GameDef` against the existing modules.
 
-## Run
+## Quick Start (playtesting)
 
 ```sh
 npm install
+npm run dev
+# open http://localhost:5173
+```
+
+That's it. The welcome modal opens on first visit; pick a game and click
+**Begin**. Bots take their turns automatically; click a card in your fan
+to play. To watch the AI play itself, open Settings (`,`) → Bots tab and
+swap seat 0 from `human` to any bot.
+
+### Keyboard shortcuts (in-app)
+
+| Key      | Action                              |
+|----------|-------------------------------------|
+| `?`      | Open the welcome / game picker      |
+| `,`      | Open settings                       |
+| `Esc`    | Close the open modal                |
+| `←`/`→`  | Move focus across cards in your fan |
+| `Enter`  | Play the focused card               |
+
+### Playtest checklist
+
+A 20-minute manual pass covers the surface area no headless test can:
+
+1. Cycle each game from the welcome modal, play one full hand each.
+2. Hot-seat: Settings → Bots → swap **two** seats to `human` and confirm
+   the **HandoffOverlay** appears between turns.
+3. Replay: finish a hand, click **Replay** on the summary modal, scrub
+   through tricks.
+4. Tournament: Settings → Bots → set all four seats to bots, then click
+   **Run 50**. Confirm the cumulative stats modal opens.
+5. Settings persistence: change theme to **light**, reload — theme stays.
+6. Strategist reasoning: Settings → Bots → seat 0 = `strategist`,
+   Visual tab → enable **Show bot reasoning**, watch the panel update
+   per turn.
+7. Speech bubbles: leave bot seats with default strategies, watch the
+   per-personality lines fire across plays / passes / queens.
+
+### All scripts
+
+```sh
 npm run typecheck      # tsc --noEmit (engine + UI projects)
-npm test               # 198 tests across 17 files
+npm test               # vitest run — engine + UI unit tests
+npm run test:watch     # vitest in watch mode
+npm run test:e2e       # Playwright browser smoke (needs `npm run test:e2e:install` first)
 npm run bench          # empirical-ladder benchmark (~2min at N=100)
 npm run bench -- 500   # tighter numbers (~10min)
+npm run bench -- 1000  # full v3.0 sample size (~30–60min)
 npm run demo           # in-process Stage 3 server + 4 bot clients, whist
 npm run demo -- hearts # other games: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist
 npm run dev            # Vite dev server for the React UI (http://localhost:5173)
 npm run ui:build       # Production bundle into dist/
+npm run ui:preview     # Serve the production bundle on http://localhost:4173
 ```
+
+First-time Playwright setup: `npm run test:e2e:install` downloads
+Chromium (~150MB). Skip this if you only run the vitest unit suite.
 
 ## UI (`src/ui/`)
 

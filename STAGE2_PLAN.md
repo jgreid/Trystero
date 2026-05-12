@@ -1,5 +1,15 @@
 # Stage 2 plan — TypeScript engine port
 
+> **Status (May 2026):** Stage 2 is shipped. The TypeScript engine + React UI
+> are at v3.0 feature parity (six games — five v3 + bonus `diminishingWhist`
+> — six bots, pass-and-play hot-seat, settings, persistence, speech bubbles,
+> Strategist reasoning peek, tournament harness, replay viewer, themes,
+> a11y). 198 unit tests, GitHub Actions CI (typecheck + test + build +
+> bench + Playwright e2e), hardening pass (error boundary, wire size guards,
+> determinizer failure counter, Strategist cache LRU bound). Stage 3
+> (transport) is the next deliverable; see the new `STAGE3_PLAN.md` once
+> drafted.
+
 This document tracks the port from the v3.0 single-file React artifact to a real TypeScript engine. It cross-references [`artifact/PROJECT.md`](./artifact/PROJECT.md) (the project log) and the code-review feedback that kicked off this stage.
 
 ## What "Stage 2" means

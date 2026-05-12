@@ -36,6 +36,22 @@ class DeterminizeFailedError extends Error implements DeterminizeError {
   }
 }
 
+// Failure counter. Bumped whenever a void-aware deal is infeasible after
+// retries (i.e. the inferred void constraints are unsatisfiable given the
+// available cards). MC bots (Forecaster/Strategist) catch these and skip the
+// iteration silently — the counter is the way to see how often that happens.
+// Read with `getDeterminizeFailures()`; reset with `resetDeterminizeFailures()`.
+// Non-zero counts during the smoke suite mean some game's memory inference
+// has drifted into impossible territory; investigate before treating it as
+// normal.
+let failureCount = 0;
+export function getDeterminizeFailures(): number {
+  return failureCount;
+}
+export function resetDeterminizeFailures(): void {
+  failureCount = 0;
+}
+
 export function determinize(
   def: GameDef,
   state: HandState,
@@ -115,6 +131,7 @@ export function determinize(
   // Callers (Forecaster / Strategist) wrap determinize() in try/catch and
   // skip the iteration on failure.
   if (!dealt) {
+    failureCount++;
     throw new DeterminizeFailedError(
       `void-aware deal infeasible after 4 retries (perspective seat ${perspective})`,
     );

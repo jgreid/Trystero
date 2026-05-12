@@ -9,6 +9,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p src/ui/tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:e2e:install": "playwright install chromium",
     "lint": "eslint src tests --ext .ts,.tsx",
     "bench": "tsx bench/empirical-ladder.ts",
     "demo": "tsx bin/demo.ts",
@@ -21,6 +23,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.60.0",
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
