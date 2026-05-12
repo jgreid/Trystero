@@ -315,6 +315,22 @@ The bench header prints which budget was used, so output is
 self-documenting. The Strategist rows dominate runtime at the full
 budget (~6× slower than iter=80).
 
+**Validation at N=300, --strategist=full, post-bucket-3:**
+
+| Strategist row              | iter=80 (Δ) | Full budget (Δ) |
+|-----------------------------|------------:|----------------:|
+| SS Strategist vs Tactician  |  −6.7       |  −6.5           |
+| Whist Strategist            |  −9.5       |  **+1.6 ✓**     |
+| OhHell Strategist           |  −8.7       |  **−4.1 ✓**     |
+| Hearts Strategist           |  +0.8       |  **−0.3 ✓**     |
+| Wizard Strategist           |  −6.7       |  **−3.2 ✓**     |
+
+**4 of 5 Strategist rows hit target at the full budget**, confirming
+the iter=80 default's Strategist drift was budget-only. SS Strategist
+remains slightly under target (−6.5pp) — the only Strategist row that
+doesn't clear ±5pp, and a candidate for SS-specific investigation
+alongside the bucket-1 SS Tactician gap.
+
 ### Bucket 2 — Forecaster overperformance investigation
 
 The Forecaster rows in the May-2026 N=1000 bench were +29 to +32pp over
