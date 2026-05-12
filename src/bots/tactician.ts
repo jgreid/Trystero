@@ -194,7 +194,8 @@ function tacticianBid(ctx: BotContext): number {
     }
   }
   let bid = Math.round(expected);
-  const maxBid = def.bidding?.maxBid(def.handSize) ?? def.handSize;
+  const handSize = (state.hands[seat] ?? []).length;
+  const maxBid = def.bidding?.maxBid(handSize) ?? handSize;
   bid = Math.max(0, Math.min(maxBid, bid));
   if (state.phase.kind === 'bidding' && state.phase.hookForbidden === bid) {
     bid = bid > 0 ? bid - 1 : bid + 1;

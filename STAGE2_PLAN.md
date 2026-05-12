@@ -138,13 +138,26 @@ in the current scope but should be revisited when their context arrives:
    needs a new hint extends BotHints, not GameDef proper.
 2. **Game variants are not expressible.** Q♠ = 13 (Hearts) and SS floor = 5
    are constants embedded in modules, not parameters on the def. Fine for
-   the five shipped games; awkward for variants. Either add a
+   the six shipped games; awkward for variants. Either add a
    `gameConstants` field to `GameDef` or accept that variants are factory
    functions (`heartsVariant({queenValue: 13})`).
 3. **`phaseSequence` is static.** No way to express "skip passing on hold
    hands" — currently handled inside `startPassing` by treating direction
    = 'none' as a no-op. Works for Hearts; would need rework for games with
    genuinely-conditional phases.
+
+## G-1 — variable hand size: closed
+
+`def.handSize` is now `(handNumber: number) => number`. The engine threads
+the resolved hand size through `DealContext`; all bot bid/play paths read
+the current hand size from `state.hands[seat].length` rather than the def.
+
+Demonstrated by `diminishingWhist`: 7→6→5→4→3→2→1 cards across the deal
+cycle (then repeats from 7). Cumulative tricks, first to 14 wins.
+
+Knockout Whist (full version, with seat elimination on lowest tricks) is
+deferred — it needs variable *seat count*, which is a bigger engine
+generalization. The variable-hand-size piece is in.
 4. **`OnCardPlayedContext` naming is implicit.** The context carries
    *updated* fields (new plays array, updated leadSuit) and returns a
    *delta* (new trump, new break). Not a bug; readers may stumble on the

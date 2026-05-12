@@ -51,7 +51,7 @@ export const sloppySeconds: GameDef = {
   short: 'SS',
 
   deck: STANDARD_52,
-  handSize: 13,
+  handSize: () => 13,
   handsPerSeat: 4,
 
   phaseSequence: ['playing', 'scoring'],

@@ -23,7 +23,7 @@ describe('engine: hand completion', () => {
         expect(state.hands[seat]).toHaveLength(0);
       }
       const totalWonCards = state.wonCards.reduce((s, h) => s + h.length, 0);
-      expect(totalWonCards).toBe(def.handSize * 4);
+      expect(totalWonCards).toBe(def.handSize(1) * 4);
     });
 
     it(`${def.id}: completes with tactician bot`, () => {
@@ -38,7 +38,7 @@ describe('engine: scoring invariants', () => {
     const state = playHand(whist, randomBot, 1);
     if (state.phase.kind !== 'scoring') throw new Error('not scored');
     const total = state.phase.result.handScores.reduce((s, x) => s + x, 0);
-    expect(total).toBe(whist.handSize);
+    expect(total).toBe(whist.handSize(1));
   });
 
   it('Hearts hand scores sum to 26 (or 78 on a moon)', () => {
@@ -61,7 +61,7 @@ describe('engine: match accumulation', () => {
   it('finalizeHand rolls hand scores into cumulative scores', () => {
     const state = playHand(whist, randomBot, 123);
     const match = finalizeHand(whist, state, makeMatch(whist));
-    expect(match.cumulativeScores.reduce((a, b) => a + b, 0)).toBe(whist.handSize);
+    expect(match.cumulativeScores.reduce((a, b) => a + b, 0)).toBe(whist.handSize(1));
   });
 });
 

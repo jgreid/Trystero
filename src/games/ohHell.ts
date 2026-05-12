@@ -28,7 +28,7 @@ export const ohHell: GameDef = {
   short: 'OH',
 
   deck: STANDARD_52,
-  handSize: 7,
+  handSize: () => 7,
   handsPerSeat: 4,
 
   phaseSequence: ['bidding', 'playing', 'scoring'],

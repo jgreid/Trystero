@@ -29,11 +29,12 @@ src/
 │   ├── determinize.ts  — void-respecting determinization for MC bots
 │   └── simulator.ts    — simulateToScoring: drives applyMove with policies
 ├── games/
-│   ├── sloppySeconds.ts — declarative GameDef, ~75 lines
-│   ├── whist.ts         —          ”          ~50
-│   ├── ohHell.ts        —          ”          ~65
-│   ├── hearts.ts        —          ”          ~90
-│   └── wizard.ts        —          ”          ~80
+│   ├── sloppySeconds.ts    — declarative GameDef, ~75 lines
+│   ├── whist.ts            —          ”          ~50
+│   ├── ohHell.ts           —          ”          ~65
+│   ├── hearts.ts           —          ”          ~90
+│   ├── wizard.ts           —          ”          ~80
+│   └── diminishingWhist.ts —          ”          ~60  (variable hand size, 7→1 cycle)
 ├── bots/
 │   ├── random.ts        — uniform legal pick (hook-aware bid)
 │   ├── saboteur.ts      — adversarial floor; shares ssScoring with Tactician
@@ -55,7 +56,7 @@ The engine never branches on game identity. It takes a `GameDef` and asks it que
 ```sh
 npm install
 npm run typecheck      # tsc --noEmit
-npm test               # 171 tests across 15 files
+npm test               # 188 tests across 16 files
 npm run bench          # empirical-ladder benchmark (~2min at N=100)
 npm run bench -- 500   # tighter numbers (~10min)
 ```
@@ -78,6 +79,7 @@ serialization.test.ts  — HandState / MatchState JSON round-trip, mid-trick res
 wire/messages.test.ts  — wire-message round-trip per kind, wire-version negotiation, malformed-input rejection
 wire/view.test.ts      — PlayerView hides opponents' hands; passing-phase selection masking
 wire/validate.test.ts  — validateMove rejection codes (not-your-turn / illegal-move)
+diminishingWhist.test.ts — variable hand size: 7-6-5-4-3-2-1 cycle, 1-card hand completion, match termination
 ```
 
 Bot-strength regression numbers (CI sample sizes; full empirical ladder is a separate benchmark):

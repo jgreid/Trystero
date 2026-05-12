@@ -23,7 +23,7 @@ describe('Strategist: tiny iteration budget completes hands cleanly', () => {
       const state = playHand(def, [tiny, tiny, tiny, tiny], 41);
       expect(state.phase.kind).toBe('scoring');
       const totalCards = state.wonCards.reduce((s, h) => s + h.length, 0);
-      expect(totalCards).toBe(def.handSize * 4);
+      expect(totalCards).toBe(def.handSize(1) * 4);
     }, 60_000);
   }
 });

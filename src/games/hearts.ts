@@ -42,7 +42,7 @@ export const hearts: GameDef = {
   short: 'Hearts',
 
   deck: STANDARD_52,
-  handSize: 13,
+  handSize: () => 13,
   handsPerSeat: 4,
 
   phaseSequence: ['passing', 'playing', 'scoring'],

@@ -252,7 +252,13 @@ export interface GameDef {
   readonly short: string;
 
   readonly deck: DeckConfig;
-  readonly handSize: number;
+  /**
+   * Cards per seat for the given hand number. Most games return a constant
+   * (e.g. always 13 for Whist). Diminishing-hand games (Knockout Whist)
+   * return a decreasing sequence. Callers should treat this as the
+   * authoritative source — never assume a particular hand size.
+   */
+  readonly handSize: (handNumber: number) => number;
   readonly handsPerSeat: 4;
 
   readonly phaseSequence: readonly HandPhaseKind[];

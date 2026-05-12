@@ -36,7 +36,7 @@ describe('simulator: reaches scoring from initial state', () => {
       const rng = mulberry32(57);
       const state = dealHand(def, makeMatch(def), rng);
       const final = simulateToScoring(def, state, policiesForBot(def, randomBot, 57));
-      expect(final.completedTricks).toHaveLength(def.handSize);
+      expect(final.completedTricks).toHaveLength(def.handSize(1));
     });
 
     it(`${def.id}: all cards consumed`, () => {

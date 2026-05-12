@@ -111,7 +111,7 @@ function forecasterChooseCard(ctx: BotContext): Card {
 function forecasterChooseBid(ctx: BotContext): number {
   const { state, def, seat, rng } = ctx;
   if (!def.bidding) return tacticianBot.chooseBid!(ctx);
-  const handSize = def.handSize;
+  const handSize = state.hands[seat].length;
   const maxBid = def.bidding.maxBid(handSize);
   const policies = tacticianPolicies(def);
   const NUM_SAMPLES = 32;

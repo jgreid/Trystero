@@ -36,7 +36,7 @@ export const wizard: GameDef = {
   short: 'Wiz',
 
   deck: WIZARD_60,
-  handSize: WIZARD_HAND_SIZE,
+  handSize: () => WIZARD_HAND_SIZE,
   handsPerSeat: 4,
 
   phaseSequence: ['bidding', 'playing', 'scoring'],

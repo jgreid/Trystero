@@ -6,6 +6,7 @@ import { whist } from './whist.js';
 import { ohHell } from './ohHell.js';
 import { hearts } from './hearts.js';
 import { wizard } from './wizard.js';
+import { diminishingWhist } from './diminishingWhist.js';
 
 export const GAMES: Readonly<Record<string, GameDef>> = {
   sloppySeconds,
@@ -13,8 +14,16 @@ export const GAMES: Readonly<Record<string, GameDef>> = {
   ohHell,
   hearts,
   wizard,
+  diminishingWhist,
 };
 
-export const ALL_GAMES: readonly GameDef[] = [sloppySeconds, whist, ohHell, hearts, wizard];
+export const ALL_GAMES: readonly GameDef[] = [
+  sloppySeconds,
+  whist,
+  ohHell,
+  hearts,
+  wizard,
+  diminishingWhist,
+];
 
-export { sloppySeconds, whist, ohHell, hearts, wizard };
+export { sloppySeconds, whist, ohHell, hearts, wizard, diminishingWhist };

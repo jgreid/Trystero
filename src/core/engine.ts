@@ -48,13 +48,17 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
   // Dealer rotates left each hand. First hand: seat 0 deals (matches v3.0).
   const dealer = ((match.handNumber === 0 ? 0 : (match.dealer + 1) % 4) as SeatIndex);
 
+  const handSize = def.handSize(handNumber);
+  if (handSize <= 0) {
+    throw new Error(`dealHand: ${def.id} returned non-positive handSize ${handSize} for hand ${handNumber}`);
+  }
   const deck = shuffle(buildDeck(def.deck), rng);
   const hand0: Card[] = [];
   const hand1: Card[] = [];
   const hand2: Card[] = [];
   const hand3: Card[] = [];
   const hands: SeatTuple<Card[]> = [hand0, hand1, hand2, hand3];
-  for (let i = 0; i < def.handSize * 4; i++) {
+  for (let i = 0; i < handSize * 4; i++) {
     const seat = (i % 4) as SeatIndex;
     const card = deck[i];
     if (!card) throw new Error('dealHand: deck too small for handSize');
@@ -65,7 +69,7 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     deck,
     hands,
     dealer,
-    handSize: def.handSize,
+    handSize,
     handNumber,
   });
 
@@ -107,7 +111,9 @@ function applyBid(def: GameDef, state: HandState, move: { seat: SeatIndex; bid: 
   if (state.phase.bidder !== move.seat) {
     throw new InvalidMoveError(`bid: out of turn (expected seat ${state.phase.bidder})`, move as Move);
   }
-  const maxBid = def.bidding.maxBid(def.handSize);
+  // Current hand size — during bidding all hands are equal, so any seat works.
+  const currentHandSize = state.hands[move.seat].length;
+  const maxBid = def.bidding.maxBid(currentHandSize);
   if (move.bid < 0 || move.bid > maxBid) {
     throw new InvalidMoveError(`bid: ${move.bid} outside [0, ${maxBid}]`, move as Move);
   }
@@ -123,7 +129,7 @@ function applyBid(def: GameDef, state: HandState, move: { seat: SeatIndex; bid: 
     return advanceFromBidding(def, { ...state, bids });
   }
 
-  const nextHookForbidden = computeHookForbidden(def, bids, nextSeat, state.dealer);
+  const nextHookForbidden = computeHookForbidden(def, bids, nextSeat, state.dealer, currentHandSize);
   const nextPhase: HandPhase = {
     kind: 'bidding',
     bidder: nextSeat,
@@ -138,12 +144,13 @@ function computeHookForbidden(
   bids: readonly (number | null)[],
   nextBidder: SeatIndex,
   dealer: SeatIndex,
+  handSize: number,
 ): number | null {
   if (!def.bidding?.hookRule) return null;
   if (nextBidder !== dealer) return null;
   const sumSoFar = bids.reduce<number>((s, b) => s + (b ?? 0), 0);
-  const forbidden = def.handSize - sumSoFar;
-  return forbidden >= 0 && forbidden <= def.handSize ? forbidden : null;
+  const forbidden = handSize - sumSoFar;
+  return forbidden >= 0 && forbidden <= handSize ? forbidden : null;
 }
 
 // ─── Passing ────────────────────────────────────────────────────────────────

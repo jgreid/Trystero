@@ -20,7 +20,7 @@ export const whist: GameDef = {
   short: 'Whist',
 
   deck: STANDARD_52,
-  handSize: 13,
+  handSize: () => 13,
   handsPerSeat: 4,
 
   phaseSequence: ['playing', 'scoring'],
