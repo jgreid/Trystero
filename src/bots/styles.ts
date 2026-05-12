@@ -1,0 +1,18 @@
+// Tactician archetype. The game def picks which one its memory-aware bot uses.
+//
+// The v3.0 codebase had three separate Tactician implementations
+// (heuristicChoose for SS, whistTacticianChoose for Whist/Oh Hell/Wizard,
+// heartsTacticianChoose for Hearts). They differed because the *objective*
+// differed — second-place-points vs. trick-maximization vs. point-avoidance.
+//
+// In the TS port the single Tactician implementation dispatches on `tacticianStyle`
+// from the def. Adding a new objective = adding a new style + a new branch in
+// the Tactician dispatch, not a new Tactician function.
+
+export type TacticianStyle =
+  /** Sloppy Seconds: score the second-most points in each suit. */
+  | 'suitPointsSecond'
+  /** Whist / Oh Hell / Wizard: maximize tricks won (or hit a bid). */
+  | 'trickMaximize'
+  /** Hearts: minimize points taken. */
+  | 'pointAvoidance';

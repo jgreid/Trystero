@@ -1,0 +1,103 @@
+// Table memory — shared "what has been seen" inference layer.
+//
+// Pure function over a HandState. Cheap (O(handSize × 4)). Callable freely.
+// Used by every memory-aware bot and by determinization for IS-MCTS.
+//
+// Void inference: if seat S played a card not of leadSuit when leadSuit was
+// led, S is permanently void in leadSuit. Strongest inference standard
+// trick-taking rules permit.
+//
+// Special-card handling (post-v3.0 bug B19 fix): wizard/jester plays are
+// skipped during counting and never imply voids — they're always legal off
+// any suit. Wizard/jester suits aren't keys in voids/remainingBySuit (we only
+// track the four real suits).
+
+import type { HandState, SeatIndex, StandardSuit } from '../core/types.js';
+import { STANDARD_SUITS, isSpecialCard, isStandardSuit } from '../core/types.js';
+
+export interface TableMemory {
+  readonly remainingBySuit: Readonly<Record<StandardSuit, number>>;
+  readonly remainingPointsBySuit: Readonly<Record<StandardSuit, number>>;
+  readonly trumpRemaining: number;
+  readonly trumpSuit: StandardSuit | null;
+  readonly voids: readonly Readonly<Record<StandardSuit, boolean>>[];
+  readonly tricksWon: readonly number[];
+  readonly leadCount: readonly number[];
+}
+
+const FULL_SUIT_POINTS = 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12 + 13 + 14; // 104
+
+const newVoids = (): Record<StandardSuit, boolean> => ({
+  clubs: false, diamonds: false, hearts: false, spades: false,
+});
+
+export function computeTableMemory(state: HandState): TableMemory {
+  const remainingBySuit: Record<StandardSuit, number> = { clubs: 13, diamonds: 13, hearts: 13, spades: 13 };
+  const remainingPointsBySuit: Record<StandardSuit, number> = {
+    clubs: FULL_SUIT_POINTS, diamonds: FULL_SUIT_POINTS,
+    hearts: FULL_SUIT_POINTS, spades: FULL_SUIT_POINTS,
+  };
+  const voids = [newVoids(), newVoids(), newVoids(), newVoids()];
+  const tricksWon = [0, 0, 0, 0];
+  const leadCount = [0, 0, 0, 0];
+
+  const trickPlays = state.phase.kind === 'playing' ? state.phase.trick.plays : [];
+  const trickLead = state.phase.kind === 'playing' ? state.phase.trick.leadSuit : null;
+  const trumpSuit = state.trump.suit;
+
+  for (const t of state.completedTricks) {
+    tricksWon[t.winner] = (tricksWon[t.winner] ?? 0) + 1;
+    if (t.plays.length > 0) {
+      const leadSeat = t.plays[0]!.seat;
+      leadCount[leadSeat] = (leadCount[leadSeat] ?? 0) + 1;
+    }
+    const lead = t.leadSuit;
+    for (const play of t.plays) {
+      if (isSpecialCard(play.card)) continue;
+      if (isStandardSuit(play.card.suit)) {
+        remainingBySuit[play.card.suit]--;
+        remainingPointsBySuit[play.card.suit] -= play.card.rank;
+      }
+      if (isStandardSuit(lead) && play.card.suit !== lead) {
+        voids[play.seat]![lead] = true;
+      }
+    }
+  }
+
+  for (const play of trickPlays) {
+    if (isSpecialCard(play.card)) continue;
+    if (isStandardSuit(play.card.suit)) {
+      remainingBySuit[play.card.suit]--;
+      remainingPointsBySuit[play.card.suit] -= play.card.rank;
+    }
+    if (isStandardSuit(trickLead) && play.card.suit !== trickLead) {
+      voids[play.seat]![trickLead] = true;
+    }
+  }
+
+  const trumpStandard = isStandardSuit(trumpSuit) ? trumpSuit : null;
+  const trumpRemaining = trumpStandard ? remainingBySuit[trumpStandard] : 0;
+
+  return {
+    remainingBySuit,
+    remainingPointsBySuit,
+    trumpRemaining,
+    trumpSuit: trumpStandard,
+    voids,
+    tricksWon,
+    leadCount,
+  };
+}
+
+/** Convenience: how many seats other than `seat` are void in `suit`. */
+export function voidCount(mem: TableMemory, suit: StandardSuit, exceptSeat: SeatIndex): number {
+  let count = 0;
+  for (let i = 0; i < 4; i++) {
+    if (i === exceptSeat) continue;
+    if (mem.voids[i]?.[suit]) count++;
+  }
+  return count;
+}
+
+// Re-export the suit names module-locally for callers that need them.
+export { STANDARD_SUITS };

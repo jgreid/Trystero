@@ -1,0 +1,11 @@
+// Public entry point.
+
+export * from './core/types.js';
+export { applyMove, dealHand, finalizeHand, makeMatch } from './core/engine.js';
+export { mulberry32, shuffle, unseededPrng } from './modules/prng.js';
+export { buildDeck, sortHand, STANDARD_52, WIZARD_60 } from './modules/deck.js';
+export { computeTableMemory, voidCount } from './modules/memory.js';
+export { determineWinner, effectiveLeadSuit, nextLeadSuit, wouldWin } from './modules/trickWinner.js';
+export { ALL_GAMES, GAMES, hearts, ohHell, sloppySeconds, whist, wizard } from './games/index.js';
+export { BOTS, randomBot, tacticianBot } from './bots/index.js';
+export type { BotContext, BotStrategy } from './bots/index.js';

@@ -1,0 +1,43 @@
+// Random bot. Uniformly picks a legal card, uniform bid, uniform pass selection.
+// Baseline. Useful as a sanity opponent and as a fallback rollout policy.
+
+import type { Card, SeatIndex } from '../core/types.js';
+import type { BotContext, BotStrategy } from './types.js';
+
+function randomLegalCard({ state, def, seat, rng }: BotContext): Card {
+  const legal = def.legalMoves(state, seat);
+  if (legal.length === 0) throw new Error('random: no legal cards');
+  const idx = rng.nextInt(legal.length);
+  return legal[idx]!;
+}
+
+function randomBid({ def, rng }: BotContext): number {
+  const max = def.bidding?.maxBid(def.handSize) ?? def.handSize;
+  return rng.nextInt(max + 1);
+}
+
+function randomPass({ state, def, seat, rng }: BotContext): readonly Card[] {
+  const passSize = def.passing?.passSize ?? 0;
+  const hand = [...(state.hands[seat] ?? [])];
+  const picks: Card[] = [];
+  for (let i = 0; i < passSize; i++) {
+    const idx = rng.nextInt(hand.length);
+    picks.push(hand.splice(idx, 1)[0] as Card);
+  }
+  return picks;
+}
+
+export const randomBot: BotStrategy = {
+  id: 'random',
+  name: 'Random',
+  chooseCard: randomLegalCard,
+  chooseBid: randomBid,
+  choosePass: randomPass,
+};
+
+// Internal use: pickRandomLegal for rollout policies / smoke harnesses.
+export function pickRandomLegal(
+  ctx: { state: import('../core/types.js').HandState; def: import('../core/types.js').GameDef; seat: SeatIndex; rng: import('../core/types.js').PRNG },
+): Card {
+  return randomLegalCard(ctx as BotContext);
+}

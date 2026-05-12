@@ -1,0 +1,20 @@
+// First-leader rules — which seat leads the first trick of a hand.
+//
+// Most games: dealer's left. Hearts: holder of the 2♣ (which after a pass
+// might be anyone, including the dealer themselves).
+
+import type { FirstLeaderContext, SeatIndex } from '../core/types.js';
+
+export type FirstLeaderRule = (ctx: FirstLeaderContext) => SeatIndex;
+
+export const leftOfDealer: FirstLeaderRule = ({ dealer }) =>
+  (((dealer + 1) % 4) as SeatIndex);
+
+export const holderOfTwoOfClubs: FirstLeaderRule = ({ hands, dealer }) => {
+  for (let i = 0 as SeatIndex; i < 4; i = ((i + 1) as SeatIndex)) {
+    const hand = hands[i];
+    if (hand?.some((c) => c.suit === 'clubs' && c.rank === 2)) return i;
+  }
+  // The 2♣ is always dealt in a 52-card game. Fallback is defensive.
+  return leftOfDealer({ hands, dealer });
+};

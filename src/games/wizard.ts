@@ -1,0 +1,86 @@
+// Wizard. 60-card deck (52 + 4 Wizards + 4 Jesters). 7 cards each. The top of
+// the undealt deck is flipped for trump: if a Wizard, dealer's longest non-
+// special suit becomes trump; if a Jester, no trump. Bid exact tricks (no hook).
+// Hit: 20 + 10 × bid. Miss: −10 × |took − bid|. Negative scores possible.
+//
+// Wizards always win the trick they're played in (first wizard if multiple).
+// Jesters always lose. Specials are *always* legal to play.
+
+import type { GameDef, HandPhase, BiddingProtocol, SeatIndex } from '../core/types.js';
+import { WIZARD_60 } from '../modules/deck.js';
+import { composeLegalMoves, mustFollowLeadOrSpecial } from '../modules/legalMoves.js';
+import { leftOfDealer } from '../modules/firstLeader.js';
+import { composeScoring, wizardBidPayoff } from '../modules/scoring.js';
+import { isSpecialCard } from '../core/types.js';
+
+const wizardBidding: BiddingProtocol = {
+  firstBidder: ({ dealer }) => (((dealer + 1) % 4) as SeatIndex),
+  hookRule: false,
+  maxBid: (handSize) => handSize,
+};
+
+const biddingPhaseFor = (firstBidder: SeatIndex): HandPhase => ({
+  kind: 'bidding',
+  bidder: firstBidder,
+  bids: [null, null, null, null],
+  hookForbidden: null,
+});
+
+export const wizard: GameDef = {
+  id: 'wizard',
+  name: 'Wizard',
+  short: 'Wiz',
+
+  deck: WIZARD_60,
+  handSize: 7,
+  handsPerSeat: 4,
+
+  phaseSequence: ['bidding', 'playing', 'scoring'],
+  bidding: wizardBidding,
+
+  initialHandState: ({ deck, handSize, hands, dealer }) => {
+    const flipped = deck[handSize * 4];
+    if (!flipped) throw new Error('wizard: not enough cards for trump flip');
+    let trumpSuit: 'clubs' | 'diamonds' | 'hearts' | 'spades' | null;
+    if (flipped.suit === 'wizard') {
+      // Dealer picks trump. Heuristic: longest non-special suit; ties → spades.
+      const counts: Record<string, number> = {};
+      const dealerHand = hands[dealer] ?? [];
+      for (const c of dealerHand) {
+        if (!isSpecialCard(c)) counts[c.suit] = (counts[c.suit] ?? 0) + 1;
+      }
+      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      trumpSuit = (sorted[0]?.[0] as 'clubs' | 'diamonds' | 'hearts' | 'spades' | undefined) ?? 'spades';
+    } else if (flipped.suit === 'jester') {
+      trumpSuit = null;
+    } else {
+      trumpSuit = flipped.suit as 'clubs' | 'diamonds' | 'hearts' | 'spades';
+    }
+    const firstBidder = wizardBidding.firstBidder({ dealer });
+    return {
+      trump: { suit: trumpSuit, ineligible: null, flippedCard: flipped },
+      breakStatus: {},
+      bids: [null, null, null, null],
+      phase: biddingPhaseFor(firstBidder),
+    };
+  },
+
+  legalMoves: composeLegalMoves(mustFollowLeadOrSpecial),
+  onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus, trumpJustSet: false }),
+  firstLeader: leftOfDealer,
+
+  scoring: composeScoring([wizardBidPayoff]),
+
+  defaultTargetScore: 200,
+  targetScorePresets: [100, 200, 400],
+  lowScoreWins: false,
+
+  // Wizard's hand-score range is [−70, +90]; the shift normalizes for MCTS.
+  mctsRewardScale: 160,
+  negativeScoreShift: 70,
+
+  tacticianStyle: 'trickMaximize',
+
+  rulesText:
+    "60-card deck (52 + 4 Wizards + 4 Jesters). 7 cards each. Top of deck flipped for trump (Wizard → dealer picks, Jester → no trump). Bid exact tricks. Hit: 20 + 10 × bid. Miss: −10 per trick off. Wizards always win. Jesters always lose.",
+};

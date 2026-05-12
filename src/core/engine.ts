@@ -1,0 +1,389 @@
+// Engine kernel.
+//
+// The engine never branches on game identity. It takes a GameDef and dispatches
+// to the def's composed modules: legalMoves, scoring, onCardPlayed, etc.
+//
+// Three entry points:
+//   - dealHand(def, matchState, rng): deal cards, set up the first phase per
+//     the def's phaseSequence.
+//   - applyMove(def, state, move): validate the move, apply it, advance state.
+//     Bidding, passing, playing — one function, three shapes via tagged Move.
+//   - finalizeHand(def, state, matchState): when a hand reaches `scoring`,
+//     roll its scores into the match.
+
+import type {
+  Card,
+  CompletedTrick,
+  GameDef,
+  HandPhase,
+  HandState,
+  MatchState,
+  Move,
+  PassingState,
+  PRNG,
+  Play,
+  SeatIndex,
+} from './types.js';
+import { InvalidMoveError, SEATS, isSpecialCard } from './types.js';
+import { buildDeck } from '../modules/deck.js';
+import { shuffle } from '../modules/prng.js';
+import { determineWinner, nextLeadSuit } from '../modules/trickWinner.js';
+
+// ─── Dealing ────────────────────────────────────────────────────────────────
+
+export function makeMatch(def: GameDef, options?: { targetScore?: number }): MatchState {
+  return {
+    defId: def.id,
+    targetScore: options?.targetScore ?? def.defaultTargetScore,
+    cumulativeScores: [0, 0, 0, 0],
+    handNumber: 0,
+    dealer: 0,
+    hand: null,
+    winners: null,
+  };
+}
+
+export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState {
+  const handNumber = match.handNumber + 1;
+  // Dealer rotates left each hand. First hand: seat 0 deals (matches v3.0).
+  const dealer = ((match.handNumber === 0 ? 0 : (match.dealer + 1) % 4) as SeatIndex);
+
+  const deck = shuffle(buildDeck(def.deck), rng);
+  const hands: Card[][] = [[], [], [], []];
+  for (let i = 0; i < def.handSize * 4; i++) {
+    const seat = (i % 4) as SeatIndex;
+    const card = deck[i];
+    if (!card) throw new Error('dealHand: deck too small for handSize');
+    hands[seat]!.push(card);
+  }
+
+  const initial = def.initialHandState({
+    deck,
+    hands,
+    dealer,
+    handSize: def.handSize,
+    handNumber,
+  });
+
+  return {
+    handNumber,
+    dealer,
+    hands,
+    wonCards: [[], [], [], []],
+    trump: initial.trump,
+    breakStatus: initial.breakStatus,
+    completedTricks: [],
+    bids: initial.bids,
+    phase: initial.phase,
+  };
+}
+
+// ─── Move application ───────────────────────────────────────────────────────
+
+export function applyMove(def: GameDef, state: HandState, move: Move): HandState {
+  switch (move.kind) {
+    case 'bid':
+      return applyBid(def, state, move);
+    case 'passSelect':
+      return applyPassSelect(def, state, move);
+    case 'play':
+      return applyPlay(def, state, move);
+  }
+}
+
+// ─── Bidding ────────────────────────────────────────────────────────────────
+
+function applyBid(def: GameDef, state: HandState, move: { seat: SeatIndex; bid: number }): HandState {
+  if (state.phase.kind !== 'bidding') {
+    throw new InvalidMoveError(`bid: phase is ${state.phase.kind}, not bidding`, move as Move);
+  }
+  if (!def.bidding) {
+    throw new InvalidMoveError(`bid: game ${def.id} has no bidding`, move as Move);
+  }
+  if (state.phase.bidder !== move.seat) {
+    throw new InvalidMoveError(`bid: out of turn (expected seat ${state.phase.bidder})`, move as Move);
+  }
+  const maxBid = def.bidding.maxBid(def.handSize);
+  if (move.bid < 0 || move.bid > maxBid) {
+    throw new InvalidMoveError(`bid: ${move.bid} outside [0, ${maxBid}]`, move as Move);
+  }
+  if (state.phase.hookForbidden !== null && move.bid === state.phase.hookForbidden) {
+    throw new InvalidMoveError(`bid: ${move.bid} is forbidden by hook rule`, move as Move);
+  }
+
+  const bids = [...state.bids];
+  bids[move.seat] = move.bid;
+  const nextSeat = ((move.seat + 1) % 4) as SeatIndex;
+  const allBid = bids.every((b) => b !== null);
+
+  if (allBid) {
+    return advanceFromBidding(def, { ...state, bids });
+  }
+
+  const nextHookForbidden = computeHookForbidden(def, bids, nextSeat, state.dealer);
+  const nextPhase: HandPhase = {
+    kind: 'bidding',
+    bidder: nextSeat,
+    bids,
+    hookForbidden: nextHookForbidden,
+  };
+  return { ...state, bids, phase: nextPhase };
+}
+
+function computeHookForbidden(
+  def: GameDef,
+  bids: readonly (number | null)[],
+  nextBidder: SeatIndex,
+  dealer: SeatIndex,
+): number | null {
+  if (!def.bidding?.hookRule) return null;
+  if (nextBidder !== dealer) return null;
+  const sumSoFar = bids.reduce<number>((s, b) => s + (b ?? 0), 0);
+  const forbidden = def.handSize - sumSoFar;
+  return forbidden >= 0 && forbidden <= def.handSize ? forbidden : null;
+}
+
+// ─── Passing ────────────────────────────────────────────────────────────────
+
+function applyPassSelect(
+  def: GameDef,
+  state: HandState,
+  move: { seat: SeatIndex; cards: readonly Card[] },
+): HandState {
+  if (state.phase.kind !== 'passing') {
+    throw new InvalidMoveError(`pass: phase is ${state.phase.kind}, not passing`, move as Move);
+  }
+  if (!def.passing) {
+    throw new InvalidMoveError(`pass: game ${def.id} has no passing`, move as Move);
+  }
+  if (move.cards.length !== def.passing.passSize) {
+    throw new InvalidMoveError(
+      `pass: expected ${def.passing.passSize} cards, got ${move.cards.length}`, move as Move,
+    );
+  }
+  const hand = state.hands[move.seat] ?? [];
+  const handIds = new Set(hand.map((c) => c.id));
+  for (const c of move.cards) {
+    if (!handIds.has(c.id)) {
+      throw new InvalidMoveError(`pass: ${c.id} not in seat ${move.seat}'s hand`, move as Move);
+    }
+  }
+
+  const selections = state.phase.pass.selections.map((s, i) => (i === move.seat ? move.cards : s));
+  const allSelected = selections.every((s) => s !== null);
+
+  if (allSelected) {
+    return performPassSwap(def, state, { ...state.phase.pass, selections });
+  }
+
+  return {
+    ...state,
+    phase: { kind: 'passing', pass: { ...state.phase.pass, selections } },
+  };
+}
+
+function performPassSwap(def: GameDef, state: HandState, pass: PassingState): HandState {
+  // Receiver mapping is derived from direction.
+  const receiver = (passer: SeatIndex): SeatIndex => {
+    switch (pass.direction) {
+      case 'left': return ((passer + 1) % 4) as SeatIndex;
+      case 'right': return ((passer + 3) % 4) as SeatIndex;
+      case 'across': return ((passer + 2) % 4) as SeatIndex;
+      case 'none': return passer;
+    }
+  };
+
+  const newHands = state.hands.map((h) => [...h]);
+  // Step 1: remove each seat's selected cards.
+  for (const seat of SEATS) {
+    const selected = pass.selections[seat] ?? [];
+    const selectedIds = new Set(selected.map((c) => c.id));
+    newHands[seat] = newHands[seat]!.filter((c) => !selectedIds.has(c.id));
+  }
+  // Step 2: distribute to receivers.
+  for (const seat of SEATS) {
+    const selected = pass.selections[seat] ?? [];
+    const target = receiver(seat);
+    newHands[target] = [...(newHands[target] ?? []), ...selected];
+  }
+
+  // After pass, transition into 'playing'. firstLeader may now be a different
+  // seat than pre-pass (Hearts: holder of 2♣ leads, which travels with the pass).
+  return startPlaying(def, { ...state, hands: newHands });
+}
+
+// ─── Playing ────────────────────────────────────────────────────────────────
+
+function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card: Card }): HandState {
+  if (state.phase.kind !== 'playing') {
+    throw new InvalidMoveError(`play: phase is ${state.phase.kind}, not playing`, move as Move);
+  }
+  if (state.phase.currentPlayer !== move.seat) {
+    throw new InvalidMoveError(`play: out of turn (expected ${state.phase.currentPlayer})`, move as Move);
+  }
+  const legal = def.legalMoves(state, move.seat);
+  if (!legal.some((c) => c.id === move.card.id)) {
+    throw new InvalidMoveError(`play: ${move.card.id} is not legal`, move as Move);
+  }
+
+  const newHands = state.hands.map((h, i) =>
+    i === move.seat ? h.filter((c) => c.id !== move.card.id) : h,
+  );
+  const newPlays: Play[] = [...state.phase.trick.plays, { seat: move.seat, card: move.card }];
+  const newLeadSuit = nextLeadSuit(state.phase.trick.leadSuit, move.card);
+
+  const upd = def.onCardPlayed({
+    trump: state.trump,
+    breakStatus: state.breakStatus,
+    handNumber: state.handNumber,
+    plays: newPlays,
+    leadSuit: newLeadSuit,
+    card: move.card,
+  });
+
+  // Trick complete?
+  if (newPlays.length === 4) {
+    const winner = determineWinner(newPlays, newLeadSuit, upd.trump.suit);
+    const tricksPlayed = state.phase.tricksPlayed + 1;
+    const cards = newPlays.map((p) => p.card);
+
+    const newWonCards = state.wonCards.map((wc, i) => (i === winner ? [...wc, ...cards] : wc));
+    const completed: CompletedTrick = {
+      plays: newPlays,
+      leadSuit: newLeadSuit,
+      trumpSuit: upd.trump.suit,
+      winner,
+    };
+
+    const handDone = newHands.every((h) => h.length === 0);
+    if (handDone) {
+      const completed_ = [...state.completedTricks, completed];
+      const preScoring: HandState = {
+        ...state,
+        hands: newHands,
+        wonCards: newWonCards,
+        trump: upd.trump,
+        breakStatus: upd.breakStatus,
+        completedTricks: completed_,
+        // Placeholder phase; we re-set it below once the result is computed.
+        phase: { kind: 'playing', trick: { leadSuit: null, plays: [] }, currentPlayer: winner, tricksPlayed },
+      };
+      const result = def.scoring(preScoring);
+      return { ...preScoring, phase: { kind: 'scoring', result } };
+    }
+
+    return {
+      ...state,
+      hands: newHands,
+      wonCards: newWonCards,
+      trump: upd.trump,
+      breakStatus: upd.breakStatus,
+      completedTricks: [...state.completedTricks, completed],
+      phase: {
+        kind: 'playing',
+        trick: { leadSuit: null, plays: [] },
+        currentPlayer: winner,
+        tricksPlayed,
+      },
+    };
+  }
+
+  return {
+    ...state,
+    hands: newHands,
+    trump: upd.trump,
+    breakStatus: upd.breakStatus,
+    phase: {
+      kind: 'playing',
+      trick: { leadSuit: newLeadSuit, plays: newPlays },
+      currentPlayer: ((move.seat + 1) % 4) as SeatIndex,
+      tricksPlayed: state.phase.tricksPlayed,
+    },
+  };
+}
+
+// ─── Phase transitions ──────────────────────────────────────────────────────
+
+function advanceFromBidding(def: GameDef, state: HandState): HandState {
+  // Bidding done → either passing (rare; not in current games) or playing.
+  const idx = def.phaseSequence.indexOf('bidding');
+  const next = idx >= 0 ? def.phaseSequence[idx + 1] : undefined;
+  if (next === 'passing') return startPassing(def, state);
+  return startPlaying(def, state);
+}
+
+function startPassing(def: GameDef, state: HandState): HandState {
+  if (!def.passing) {
+    throw new Error(`startPassing: ${def.id} has no passing protocol`);
+  }
+  const direction = def.passing.direction(state.handNumber);
+  if (direction === 'none') {
+    return startPlaying(def, state);
+  }
+  const phase: HandPhase = {
+    kind: 'passing',
+    pass: {
+      direction,
+      selections: [null, null, null, null],
+    },
+  };
+  return { ...state, phase };
+}
+
+function startPlaying(def: GameDef, state: HandState): HandState {
+  const leader = def.firstLeader({ hands: state.hands, dealer: state.dealer });
+  const phase: HandPhase = {
+    kind: 'playing',
+    trick: { leadSuit: null, plays: [] },
+    currentPlayer: leader,
+    tricksPlayed: 0,
+  };
+  return { ...state, phase };
+}
+
+// ─── Match progression ──────────────────────────────────────────────────────
+
+export function finalizeHand(def: GameDef, state: HandState, match: MatchState): MatchState {
+  if (state.phase.kind !== 'scoring') {
+    throw new Error('finalizeHand: hand is not in scoring phase');
+  }
+  const result = state.phase.result;
+  const cumulative = match.cumulativeScores.map((s, i) => s + (result.handScores[i] ?? 0));
+  const winners = matchWinners(def, cumulative, match.targetScore);
+  return {
+    ...match,
+    cumulativeScores: cumulative,
+    handNumber: state.handNumber,
+    dealer: state.dealer,
+    hand: state,
+    winners,
+  };
+}
+
+function matchWinners(def: GameDef, scores: readonly number[], target: number): readonly SeatIndex[] | null {
+  if (def.lowScoreWins) {
+    const someoneHit = scores.some((s) => s >= target);
+    if (!someoneHit) return null;
+    const min = Math.min(...scores);
+    return SEATS.filter((i) => scores[i] === min);
+  }
+  const someoneHit = scores.some((s) => s >= target);
+  if (!someoneHit) return null;
+  const max = Math.max(...scores);
+  return SEATS.filter((i) => scores[i] === max);
+}
+
+// ─── Helpers exposed to bots ────────────────────────────────────────────────
+
+export { isSpecialCard };
+
+/** "Has the trick we're in completed?" — bots may want to query this. */
+export function isTrickComplete(state: HandState): boolean {
+  return state.phase.kind === 'playing' && state.phase.trick.plays.length === 0
+    && state.completedTricks.length > 0;
+}
+
+/** Number of standard-suited cards still in play across all hands. */
+export function cardsRemainingInPlay(state: HandState): number {
+  return state.hands.reduce((s, h) => s + h.length, 0);
+}

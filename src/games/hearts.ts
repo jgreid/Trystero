@@ -1,0 +1,99 @@
+// Hearts. 13 cards each. No trump. Before each hand (except every 4th), all
+// players simultaneously pass 3 cards in rotation: left, right, across, hold.
+// Holder of 2♣ leads first trick. Hearts can't be led until broken. Each heart
+// = 1 point, Q♠ = 13. Shoot the moon: take all 26 → opponents each get 26.
+// First to 100 LOSES — lowest score wins.
+
+import type { GameDef, HandPhase, PassingProtocol } from '../core/types.js';
+import { STANDARD_52 } from '../modules/deck.js';
+import {
+  composeLegalMoves,
+  mustFollowLead,
+  mustLeadTwoOfClubsFirstTrick,
+  cannotLeadHeartsUntilBroken,
+} from '../modules/legalMoves.js';
+import { holderOfTwoOfClubs } from '../modules/firstLeader.js';
+import { composeScoring, heartsPoints } from '../modules/scoring.js';
+
+const heartsPassing: PassingProtocol = {
+  passSize: 3,
+  direction: (handNumber) => {
+    // 1-indexed: L, R, A, hold, L, R, A, hold, ...
+    const idx = (handNumber - 1) % 4;
+    return (['left', 'right', 'across', 'none'] as const)[idx]!;
+  },
+};
+
+const passingPhase = (direction: 'left' | 'right' | 'across' | 'none'): HandPhase => ({
+  kind: 'passing',
+  pass: { direction, selections: [null, null, null, null] },
+});
+
+const playingFresh: HandPhase = {
+  kind: 'playing',
+  trick: { leadSuit: null, plays: [] },
+  currentPlayer: 0,
+  tricksPlayed: 0,
+};
+
+export const hearts: GameDef = {
+  id: 'hearts',
+  name: 'Hearts',
+  short: 'Hearts',
+
+  deck: STANDARD_52,
+  handSize: 13,
+  handsPerSeat: 4,
+
+  phaseSequence: ['passing', 'playing', 'scoring'],
+  passing: heartsPassing,
+
+  initialHandState: ({ handNumber }) => {
+    const direction = heartsPassing.direction(handNumber);
+    return {
+      trump: { suit: null, ineligible: null },
+      breakStatus: { heartsBroken: false },
+      bids: [null, null, null, null],
+      phase: direction === 'none' ? playingFresh : passingPhase(direction),
+    };
+  },
+
+  legalMoves: composeLegalMoves(
+    mustLeadTwoOfClubsFirstTrick,
+    mustFollowLead,
+    cannotLeadHeartsUntilBroken,
+  ),
+
+  onCardPlayed: (ctx) => {
+    // Hearts becomes "broken" when a heart is played off-suit (i.e., as a
+    // follower in a non-hearts trick — *not* when hearts is led).
+    if (
+      !ctx.breakStatus.heartsBroken &&
+      ctx.card.suit === 'hearts' &&
+      ctx.leadSuit !== 'hearts'
+    ) {
+      return {
+        trump: ctx.trump,
+        breakStatus: { ...ctx.breakStatus, heartsBroken: true },
+        trumpJustSet: false,
+      };
+    }
+    return { trump: ctx.trump, breakStatus: ctx.breakStatus, trumpJustSet: false };
+  },
+
+  firstLeader: holderOfTwoOfClubs,
+
+  scoring: composeScoring([heartsPoints]),
+
+  defaultTargetScore: 100,
+  targetScorePresets: [50, 100, 200],
+  lowScoreWins: true,
+
+  mctsRewardScale: 26,
+  negativeScoreShift: 0,
+
+  tacticianStyle: 'pointAvoidance',
+
+  rulesText:
+    "Avoid points. Each heart = 1, Q♠ = 13. Can't lead hearts until broken. Player with 2♣ leads first trick. Shoot the moon: take ALL 26 and opponents each get 26 instead. First to 100 LOSES. Pass 3 cards in rotation: L, R, A, hold.",
+};
