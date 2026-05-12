@@ -28,6 +28,12 @@ export interface Policies {
   readonly pass?: PassPolicy;
 }
 
+// Upper bound on iterations of the phase-walk loop. A complete hand needs:
+//   - up to 4 bids (Oh Hell, Wizard)
+//   - up to 4 pass selections (Hearts)
+//   - up to 4 × handSize plays (52 for Hearts/SS/Whist, 28 for Wizard/Oh Hell)
+// Total max ≈ 60 steps. 250 leaves comfortable headroom for any new phase
+// kinds without being so loose that a real infinite loop runs forever.
 const SAFETY_CAP = 250;
 
 export function simulateToScoring(

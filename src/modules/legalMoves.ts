@@ -87,19 +87,24 @@ export const cannotLeadHeartsUntilBroken: LegalMoveRule = (state, seat) => {
 // ─── Composition ────────────────────────────────────────────────────────────
 
 /**
- * Compose rules left-to-right. Each rule narrows the candidate set; the
- * resulting candidate set passes through `mustFollowLead` semantics by default
- * (rules that filter from the full hand re-derive based on `state.hands[seat]`,
- * not on the previous step's output). This is by design: each rule is
- * predicated on a specific game property, not on the prior filter's choices.
+ * Intersect a set of rules. Each rule is run independently against the full
+ * hand, and the result is the *intersection* of all the rules' outputs (cards
+ * present in every rule's accepted set).
  *
- * If a rule needs the prior-step's narrowed set, write the composition by hand.
+ * IMPORTANT — this is NOT left-to-right composition. Each rule is predicated
+ * on game state (e.g. "is leading?", "is hearts broken?"), not on the prior
+ * rule's output. Adding a rule that unconditionally narrows from the full
+ * hand will work correctly. Adding a rule that *requires* a particular prior
+ * narrowing will not — write the composition by hand in that case.
+ *
+ * Existing usage:
+ *   - Hearts: intersectLegalMoves(must2C, mustFollow, cantLeadHearts).
+ *     All three are state-conditional and produce subsets of the full hand,
+ *     so intersection is correct.
  */
-export function composeLegalMoves(...rules: readonly LegalMoveRule[]): LegalMoveRule {
+export function intersectLegalMoves(...rules: readonly LegalMoveRule[]): LegalMoveRule {
   if (rules.length === 0) return allInHand;
   return (state, seat) => {
-    // The natural composition for stacked filters: intersect by id.
-    // First rule produces a set; subsequent rules filter to the intersection.
     const ids = new Set<string>();
     const first = rules[0]!;
     for (const c of first(state, seat)) ids.add(c.id);
@@ -115,3 +120,6 @@ export function composeLegalMoves(...rules: readonly LegalMoveRule[]): LegalMove
     return handOf(state, seat).filter((c) => ids.has(c.id));
   };
 }
+
+/** @deprecated Use `intersectLegalMoves`. Kept for backward compatibility. */
+export const composeLegalMoves = intersectLegalMoves;

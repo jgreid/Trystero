@@ -23,8 +23,9 @@ import type {
   PRNG,
   Play,
   SeatIndex,
+  SeatTuple,
 } from './types.js';
-import { InvalidMoveError, SEATS, isSpecialCard } from './types.js';
+import { InvalidMoveError, SEATS, isSpecialCard, mapSeats, setSeat } from './types.js';
 import { buildDeck } from '../modules/deck.js';
 import { shuffle } from '../modules/prng.js';
 import { determineWinner, nextLeadSuit } from '../modules/trickWinner.js';
@@ -38,7 +39,6 @@ export function makeMatch(def: GameDef, options?: { targetScore?: number }): Mat
     cumulativeScores: [0, 0, 0, 0],
     handNumber: 0,
     dealer: 0,
-    hand: null,
     winners: null,
   };
 }
@@ -48,20 +48,28 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
   // Dealer rotates left each hand. First hand: seat 0 deals (matches v3.0).
   const dealer = ((match.handNumber === 0 ? 0 : (match.dealer + 1) % 4) as SeatIndex);
 
+  const handSize = def.handSize(handNumber);
+  if (handSize <= 0) {
+    throw new Error(`dealHand: ${def.id} returned non-positive handSize ${handSize} for hand ${handNumber}`);
+  }
   const deck = shuffle(buildDeck(def.deck), rng);
-  const hands: Card[][] = [[], [], [], []];
-  for (let i = 0; i < def.handSize * 4; i++) {
+  const hand0: Card[] = [];
+  const hand1: Card[] = [];
+  const hand2: Card[] = [];
+  const hand3: Card[] = [];
+  const hands: SeatTuple<Card[]> = [hand0, hand1, hand2, hand3];
+  for (let i = 0; i < handSize * 4; i++) {
     const seat = (i % 4) as SeatIndex;
     const card = deck[i];
     if (!card) throw new Error('dealHand: deck too small for handSize');
-    hands[seat]!.push(card);
+    hands[seat].push(card);
   }
 
   const initial = def.initialHandState({
     deck,
     hands,
     dealer,
-    handSize: def.handSize,
+    handSize,
     handNumber,
   });
 
@@ -103,7 +111,9 @@ function applyBid(def: GameDef, state: HandState, move: { seat: SeatIndex; bid: 
   if (state.phase.bidder !== move.seat) {
     throw new InvalidMoveError(`bid: out of turn (expected seat ${state.phase.bidder})`, move as Move);
   }
-  const maxBid = def.bidding.maxBid(def.handSize);
+  // Current hand size — during bidding all hands are equal, so any seat works.
+  const currentHandSize = state.hands[move.seat].length;
+  const maxBid = def.bidding.maxBid(currentHandSize);
   if (move.bid < 0 || move.bid > maxBid) {
     throw new InvalidMoveError(`bid: ${move.bid} outside [0, ${maxBid}]`, move as Move);
   }
@@ -111,8 +121,7 @@ function applyBid(def: GameDef, state: HandState, move: { seat: SeatIndex; bid: 
     throw new InvalidMoveError(`bid: ${move.bid} is forbidden by hook rule`, move as Move);
   }
 
-  const bids = [...state.bids];
-  bids[move.seat] = move.bid;
+  const bids = setSeat(state.bids, move.seat, move.bid);
   const nextSeat = ((move.seat + 1) % 4) as SeatIndex;
   const allBid = bids.every((b) => b !== null);
 
@@ -120,7 +129,7 @@ function applyBid(def: GameDef, state: HandState, move: { seat: SeatIndex; bid: 
     return advanceFromBidding(def, { ...state, bids });
   }
 
-  const nextHookForbidden = computeHookForbidden(def, bids, nextSeat, state.dealer);
+  const nextHookForbidden = computeHookForbidden(def, bids, nextSeat, state.dealer, currentHandSize);
   const nextPhase: HandPhase = {
     kind: 'bidding',
     bidder: nextSeat,
@@ -135,12 +144,13 @@ function computeHookForbidden(
   bids: readonly (number | null)[],
   nextBidder: SeatIndex,
   dealer: SeatIndex,
+  handSize: number,
 ): number | null {
   if (!def.bidding?.hookRule) return null;
   if (nextBidder !== dealer) return null;
   const sumSoFar = bids.reduce<number>((s, b) => s + (b ?? 0), 0);
-  const forbidden = def.handSize - sumSoFar;
-  return forbidden >= 0 && forbidden <= def.handSize ? forbidden : null;
+  const forbidden = handSize - sumSoFar;
+  return forbidden >= 0 && forbidden <= handSize ? forbidden : null;
 }
 
 // ─── Passing ────────────────────────────────────────────────────────────────
@@ -161,7 +171,7 @@ function applyPassSelect(
       `pass: expected ${def.passing.passSize} cards, got ${move.cards.length}`, move as Move,
     );
   }
-  const hand = state.hands[move.seat] ?? [];
+  const hand = state.hands[move.seat];
   const handIds = new Set(hand.map((c) => c.id));
   for (const c of move.cards) {
     if (!handIds.has(c.id)) {
@@ -169,7 +179,7 @@ function applyPassSelect(
     }
   }
 
-  const selections = state.phase.pass.selections.map((s, i) => (i === move.seat ? move.cards : s));
+  const selections = setSeat(state.phase.pass.selections, move.seat, move.cards);
   const allSelected = selections.every((s) => s !== null);
 
   if (allSelected) {
@@ -193,23 +203,23 @@ function performPassSwap(def: GameDef, state: HandState, pass: PassingState): Ha
     }
   };
 
-  const newHands = state.hands.map((h) => [...h]);
-  // Step 1: remove each seat's selected cards.
-  for (const seat of SEATS) {
+  // Two-phase swap: first remove each seat's selected cards, then distribute
+  // to receivers. Done as a fresh tuple build so the engine never mutates
+  // state.hands.
+  const minusSelections: SeatTuple<Card[]> = mapSeats(state.hands, (h, seat) => {
     const selected = pass.selections[seat] ?? [];
     const selectedIds = new Set(selected.map((c) => c.id));
-    newHands[seat] = newHands[seat]!.filter((c) => !selectedIds.has(c.id));
-  }
-  // Step 2: distribute to receivers.
+    return [...h].filter((c) => !selectedIds.has(c.id));
+  });
   for (const seat of SEATS) {
     const selected = pass.selections[seat] ?? [];
     const target = receiver(seat);
-    newHands[target] = [...(newHands[target] ?? []), ...selected];
+    minusSelections[target].push(...selected);
   }
 
   // After pass, transition into 'playing'. firstLeader may now be a different
   // seat than pre-pass (Hearts: holder of 2♣ leads, which travels with the pass).
-  return startPlaying(def, { ...state, hands: newHands });
+  return startPlaying(def, { ...state, hands: minusSelections });
 }
 
 // ─── Playing ────────────────────────────────────────────────────────────────
@@ -226,8 +236,10 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
     throw new InvalidMoveError(`play: ${move.card.id} is not legal`, move as Move);
   }
 
-  const newHands = state.hands.map((h, i) =>
-    i === move.seat ? h.filter((c) => c.id !== move.card.id) : h,
+  const newHands: SeatTuple<readonly Card[]> = setSeat(
+    state.hands,
+    move.seat,
+    state.hands[move.seat].filter((c) => c.id !== move.card.id),
   );
   const newPlays: Play[] = [...state.phase.trick.plays, { seat: move.seat, card: move.card }];
   const newLeadSuit = nextLeadSuit(state.phase.trick.leadSuit, move.card);
@@ -247,7 +259,11 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
     const tricksPlayed = state.phase.tricksPlayed + 1;
     const cards = newPlays.map((p) => p.card);
 
-    const newWonCards = state.wonCards.map((wc, i) => (i === winner ? [...wc, ...cards] : wc));
+    const newWonCards: SeatTuple<readonly Card[]> = setSeat(
+      state.wonCards,
+      winner,
+      [...state.wonCards[winner], ...cards],
+    );
     const completed: CompletedTrick = {
       plays: newPlays,
       leadSuit: newLeadSuit,
@@ -348,42 +364,27 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
     throw new Error('finalizeHand: hand is not in scoring phase');
   }
   const result = state.phase.result;
-  const cumulative = match.cumulativeScores.map((s, i) => s + (result.handScores[i] ?? 0));
+  const cumulative: SeatTuple<number> = mapSeats(
+    match.cumulativeScores,
+    (s, seat) => s + result.handScores[seat],
+  );
   const winners = matchWinners(def, cumulative, match.targetScore);
   return {
     ...match,
     cumulativeScores: cumulative,
     handNumber: state.handNumber,
     dealer: state.dealer,
-    hand: state,
     winners,
   };
 }
 
-function matchWinners(def: GameDef, scores: readonly number[], target: number): readonly SeatIndex[] | null {
-  if (def.lowScoreWins) {
-    const someoneHit = scores.some((s) => s >= target);
-    if (!someoneHit) return null;
-    const min = Math.min(...scores);
-    return SEATS.filter((i) => scores[i] === min);
-  }
+function matchWinners(def: GameDef, scores: SeatTuple<number>, target: number): readonly SeatIndex[] | null {
   const someoneHit = scores.some((s) => s >= target);
   if (!someoneHit) return null;
-  const max = Math.max(...scores);
-  return SEATS.filter((i) => scores[i] === max);
+  const target_ = def.lowScoreWins ? Math.min(...scores) : Math.max(...scores);
+  return SEATS.filter((i) => scores[i] === target_);
 }
 
 // ─── Helpers exposed to bots ────────────────────────────────────────────────
 
 export { isSpecialCard };
-
-/** "Has the trick we're in completed?" — bots may want to query this. */
-export function isTrickComplete(state: HandState): boolean {
-  return state.phase.kind === 'playing' && state.phase.trick.plays.length === 0
-    && state.completedTricks.length > 0;
-}
-
-/** Number of standard-suited cards still in play across all hands. */
-export function cardsRemainingInPlay(state: HandState): number {
-  return state.hands.reduce((s, h) => s + h.length, 0);
-}

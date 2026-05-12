@@ -48,6 +48,24 @@ export const cardPoints = (rank: Rank): number => (rank === 14 ? 1 : rank);
 export type SeatIndex = 0 | 1 | 2 | 3;
 export const SEATS: readonly SeatIndex[] = [0, 1, 2, 3];
 
+/**
+ * A fixed-length, per-seat tuple. With `noUncheckedIndexedAccess`,
+ * `tuple[seat]` (where seat: SeatIndex) is `T` — not `T | undefined` — because
+ * a literal-indexed tuple position is always defined.
+ */
+export type SeatTuple<T> = readonly [T, T, T, T];
+
+/** Update one seat's value in a SeatTuple. Returns a new tuple; original unchanged. */
+export const setSeat = <T>(t: SeatTuple<T>, seat: SeatIndex, val: T): SeatTuple<T> => {
+  const r: [T, T, T, T] = [t[0], t[1], t[2], t[3]];
+  r[seat] = val;
+  return r;
+};
+
+/** Map across all four seats. */
+export const mapSeats = <T, U>(t: SeatTuple<T>, fn: (val: T, seat: SeatIndex) => U): SeatTuple<U> =>
+  [fn(t[0], 0), fn(t[1], 1), fn(t[2], 2), fn(t[3], 3)];
+
 // ─── Trick ──────────────────────────────────────────────────────────────────
 
 export interface Play {
@@ -96,14 +114,14 @@ export interface BreakStatus {
 
 /** Bid = exact number of tricks claimed; null = not yet bid. */
 export type Bid = number;
-export type BidsState = readonly (Bid | null)[];
+export type BidsState = SeatTuple<Bid | null>;
 
 export type PassDirection = 'left' | 'right' | 'across' | 'none';
 
 export interface PassingState {
   readonly direction: PassDirection;
   /** Each seat's selection, or null if they haven't selected yet. */
-  readonly selections: readonly (readonly Card[] | null)[];
+  readonly selections: SeatTuple<readonly Card[] | null>;
 }
 
 // ─── Hand phase (discriminated union) ───────────────────────────────────────
@@ -122,9 +140,9 @@ export interface HandState {
   readonly handNumber: number;
   readonly dealer: SeatIndex;
   /** Cards still in each seat's hand. */
-  readonly hands: readonly (readonly Card[])[];
+  readonly hands: SeatTuple<readonly Card[]>;
   /** Cards each seat has won from completed tricks. */
-  readonly wonCards: readonly (readonly Card[])[];
+  readonly wonCards: SeatTuple<readonly Card[]>;
   readonly trump: Trump;
   readonly breakStatus: BreakStatus;
   readonly completedTricks: readonly CompletedTrick[];
@@ -137,10 +155,9 @@ export interface HandState {
 export interface MatchState {
   readonly defId: string;
   readonly targetScore: number;
-  readonly cumulativeScores: readonly number[];
+  readonly cumulativeScores: SeatTuple<number>;
   readonly handNumber: number;
   readonly dealer: SeatIndex;
-  readonly hand: HandState | null;
   readonly winners: readonly SeatIndex[] | null;
 }
 
@@ -154,10 +171,10 @@ export type Move =
 // ─── Score results ──────────────────────────────────────────────────────────
 
 export interface HandScoreResult {
-  readonly handScores: readonly number[];
-  readonly raw: readonly number[];
-  readonly floored: readonly boolean[];
-  readonly breakdown: readonly Record<string, unknown>[];
+  readonly handScores: SeatTuple<number>;
+  readonly raw: SeatTuple<number>;
+  readonly floored: SeatTuple<boolean>;
+  readonly breakdown: SeatTuple<Record<string, unknown>>;
   /** Hearts: who shot the moon (if anyone). */
   readonly shotTheMoon?: SeatIndex;
 }
@@ -171,7 +188,7 @@ import type { TacticianStyle } from '../bots/styles.js';
 
 export interface DealContext {
   readonly deck: readonly Card[];
-  readonly hands: readonly (readonly Card[])[];
+  readonly hands: SeatTuple<readonly Card[]>;
   readonly dealer: SeatIndex;
   readonly handSize: number;
   readonly handNumber: number;
@@ -200,7 +217,7 @@ export interface OnCardPlayedResult {
 }
 
 export interface FirstLeaderContext {
-  readonly hands: readonly (readonly Card[])[];
+  readonly hands: SeatTuple<readonly Card[]>;
   readonly dealer: SeatIndex;
 }
 
@@ -235,7 +252,13 @@ export interface GameDef {
   readonly short: string;
 
   readonly deck: DeckConfig;
-  readonly handSize: number;
+  /**
+   * Cards per seat for the given hand number. Most games return a constant
+   * (e.g. always 13 for Whist). Diminishing-hand games (Knockout Whist)
+   * return a decreasing sequence. Callers should treat this as the
+   * authoritative source — never assume a particular hand size.
+   */
+  readonly handSize: (handNumber: number) => number;
   readonly handsPerSeat: 4;
 
   readonly phaseSequence: readonly HandPhaseKind[];
@@ -255,15 +278,34 @@ export interface GameDef {
   /** Match winner: lowest cumulative score (Hearts) or highest. */
   readonly lowScoreWins: boolean;
 
-  // MCTS metadata — kept on the def even though MCTS is added later, because
-  // these are properties of the game's reward shape, not of any one bot.
-  readonly mctsRewardScale: number;
-  readonly negativeScoreShift: number;
-
-  /** Selects the right Tactician archetype for this game (see bots/styles.ts). */
-  readonly tacticianStyle: TacticianStyle;
+  /** Bot-specific hints. Currently only Strategist (MCTS) and Tactician read these. */
+  readonly botHints: BotHints;
 
   readonly rulesText: string;
+}
+
+/**
+ * Per-game bot hints. The engine doesn't consume these — only bots do.
+ * Grouped so the def's main interface stays focused on rules; new bots
+ * that need new hints can extend this without bloating GameDef.
+ */
+export interface BotHints {
+  /**
+   * MCTS reward normalization. UCB1 divides per-child mean by this to keep
+   * the exploit term in [0,1]. For lowScoreWins games this is the maximum
+   * possible avoided-points (e.g. Hearts = 26). For negative-payoff games
+   * (Wizard), this is the *span*: maxPositive − minNegative + the shift.
+   * If omitted, computed at validation time as `maxPositivePayoff +
+   * negativeScoreShift`.
+   */
+  readonly mctsRewardScale: number;
+  /**
+   * Shift added to raw scores before UCB1 normalization so the range starts
+   * at 0. Required for games where scores can go negative (Wizard).
+   */
+  readonly negativeScoreShift: number;
+  /** Selects the right Tactician archetype for this game (see bots/styles.ts). */
+  readonly tacticianStyle: TacticianStyle;
 }
 
 // ─── PRNG ───────────────────────────────────────────────────────────────────

@@ -63,8 +63,8 @@ function tacticianPolicies(def: GameDef): Parameters<typeof simulateToScoring>[2
 function rewardFor(def: GameDef, state: HandState, seat: SeatIndex): number {
   if (state.phase.kind !== 'scoring') return 0;
   const raw = state.phase.result.handScores[seat] ?? 0;
-  if (def.lowScoreWins) return def.mctsRewardScale - raw;
-  if (def.negativeScoreShift > 0) return raw + def.negativeScoreShift;
+  if (def.lowScoreWins) return def.botHints.mctsRewardScale - raw;
+  if (def.botHints.negativeScoreShift > 0) return raw + def.botHints.negativeScoreShift;
   return raw;
 }
 
@@ -111,7 +111,7 @@ function forecasterChooseCard(ctx: BotContext): Card {
 function forecasterChooseBid(ctx: BotContext): number {
   const { state, def, seat, rng } = ctx;
   if (!def.bidding) return tacticianBot.chooseBid!(ctx);
-  const handSize = def.handSize;
+  const handSize = state.hands[seat].length;
   const maxBid = def.bidding.maxBid(handSize);
   const policies = tacticianPolicies(def);
   const NUM_SAMPLES = 32;

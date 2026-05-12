@@ -24,7 +24,7 @@ function saboteurChooseCard(ctx: BotContext): Card {
   if (legal.length === 0) throw new Error('saboteur: no legal moves');
   if (legal.length === 1) return legal[0]!;
 
-  switch (def.tacticianStyle) {
+  switch (def.botHints.tacticianStyle) {
     case 'suitPointsSecond': {
       const trumpSuit = state.trump.suit;
       const isLeading =
@@ -65,9 +65,11 @@ function heartsSaboteurChoose(ctx: BotContext): Card {
 
 function saboteurBid(ctx: BotContext): number {
   const { state, def } = ctx;
-  const maxBid = def.bidding?.maxBid(def.handSize) ?? def.handSize;
+  const seat = state.phase.kind === 'bidding' ? state.phase.bidder : (0 as 0 | 1 | 2 | 3);
+  const handSize = state.hands[seat].length;
+  const maxBid = def.bidding?.maxBid(handSize) ?? handSize;
   // Pick the extreme furthest from a reasonable estimate (~handSize/4).
-  const reasonable = def.handSize / 4;
+  const reasonable = handSize / 4;
   let bid = reasonable < maxBid / 2 ? maxBid : 0;
   if (state.phase.kind === 'bidding' && state.phase.hookForbidden === bid) {
     bid = bid === 0 ? 1 : bid - 1;

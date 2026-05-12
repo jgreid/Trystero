@@ -3,7 +3,7 @@
 
 import type { GameDef, HandPhase } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
-import { composeLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
+import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
 import { composeScoring, trickCount } from '../modules/scoring.js';
 
@@ -20,7 +20,7 @@ export const whist: GameDef = {
   short: 'Whist',
 
   deck: STANDARD_52,
-  handSize: 13,
+  handSize: () => 13,
   handsPerSeat: 4,
 
   phaseSequence: ['playing', 'scoring'],
@@ -39,7 +39,7 @@ export const whist: GameDef = {
     };
   },
 
-  legalMoves: composeLegalMoves(mustFollowLead),
+  legalMoves: intersectLegalMoves(mustFollowLead),
   onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus, trumpJustSet: false }),
   firstLeader: leftOfDealer,
 
@@ -49,10 +49,11 @@ export const whist: GameDef = {
   targetScorePresets: [15, 30, 50],
   lowScoreWins: false,
 
-  mctsRewardScale: 13,
-  negativeScoreShift: 0,
-
-  tacticianStyle: 'trickMaximize',
+  botHints: {
+    mctsRewardScale: 13,
+    negativeScoreShift: 0,
+    tacticianStyle: 'trickMaximize',
+  },
 
   rulesText:
     "Trump is the dealer's last card, flipped at deal. Each player wins as many tricks as possible. Score = tricks won. First to 30 cumulative tricks wins.",

@@ -7,7 +7,7 @@
 import type { GameDef, HandPhase, PassingProtocol } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import {
-  composeLegalMoves,
+  intersectLegalMoves,
   mustFollowLead,
   mustLeadTwoOfClubsFirstTrick,
   cannotLeadHeartsUntilBroken,
@@ -42,7 +42,7 @@ export const hearts: GameDef = {
   short: 'Hearts',
 
   deck: STANDARD_52,
-  handSize: 13,
+  handSize: () => 13,
   handsPerSeat: 4,
 
   phaseSequence: ['passing', 'playing', 'scoring'],
@@ -58,7 +58,7 @@ export const hearts: GameDef = {
     };
   },
 
-  legalMoves: composeLegalMoves(
+  legalMoves: intersectLegalMoves(
     mustLeadTwoOfClubsFirstTrick,
     mustFollowLead,
     cannotLeadHeartsUntilBroken,
@@ -89,10 +89,13 @@ export const hearts: GameDef = {
   targetScorePresets: [50, 100, 200],
   lowScoreWins: true,
 
-  mctsRewardScale: 26,
-  negativeScoreShift: 0,
-
-  tacticianStyle: 'pointAvoidance',
+  botHints: {
+    // Hearts max points = 13 hearts + 13 (Q♠) = 26. lowScoreWins inverts:
+    // reward = 26 − points_taken.
+    mctsRewardScale: 26,
+    negativeScoreShift: 0,
+    tacticianStyle: 'pointAvoidance',
+  },
 
   rulesText:
     "Avoid points. Each heart = 1, Q♠ = 13. Can't lead hearts until broken. Player with 2♣ leads first trick. Shoot the moon: take ALL 26 and opponents each get 26 instead. First to 100 LOSES. Pass 3 cards in rotation: L, R, A, hold.",

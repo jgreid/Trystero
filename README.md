@@ -29,18 +29,27 @@ src/
 │   ├── determinize.ts  — void-respecting determinization for MC bots
 │   └── simulator.ts    — simulateToScoring: drives applyMove with policies
 ├── games/
-│   ├── sloppySeconds.ts — declarative GameDef, ~75 lines
-│   ├── whist.ts         —          ”          ~50
-│   ├── ohHell.ts        —          ”          ~65
-│   ├── hearts.ts        —          ”          ~90
-│   └── wizard.ts        —          ”          ~80
-└── bots/
-    ├── random.ts        — uniform legal pick (hook-aware bid)
-    ├── saboteur.ts      — adversarial floor; shares ssScoring with Tactician
-    ├── tactician.ts     — memory-aware, dispatches on def.tacticianStyle
-    ├── specialist.ts    — SS two-suit commitment; defers to Tactician elsewhere
-    ├── forecaster.ts    — Monte-Carlo: determinize + simulate, with MC bid + Hearts MC pass-eval
-    └── strategist.ts    — IS-MCTS with tree reuse; reasoning-peek API
+│   ├── sloppySeconds.ts    — declarative GameDef, ~75 lines
+│   ├── whist.ts            —          ”          ~50
+│   ├── ohHell.ts           —          ”          ~65
+│   ├── hearts.ts           —          ”          ~90
+│   ├── wizard.ts           —          ”          ~80
+│   └── diminishingWhist.ts —          ”          ~60  (variable hand size, 7→1 cycle)
+├── bots/
+│   ├── random.ts        — uniform legal pick (hook-aware bid)
+│   ├── saboteur.ts      — adversarial floor; shares ssScoring with Tactician
+│   ├── tactician.ts     — memory-aware, dispatches on botHints.tacticianStyle
+│   ├── specialist.ts    — SS two-suit commitment; defers to Tactician elsewhere
+│   ├── forecaster.ts    — Monte-Carlo: determinize + simulate, with MC bid + Hearts MC pass-eval
+│   └── strategist.ts    — IS-MCTS with tree reuse; reasoning-peek API
+├── wire/                — Stage 3 wire format (see STAGE3_PROTOCOL.md)
+│   ├── types.ts         — ClientMessage / ServerMessage / PlayerView / WIRE_VERSION
+│   ├── view.ts          — projectHandFor / projectMatch (hide other seats' hands)
+│   ├── validate.ts      — validateMove (Result-typed, doesn't throw)
+│   └── serialize.ts     — encode / decode (JSON + version negotiation)
+└── server/              — Reference in-process server (npm run demo)
+    ├── InProcessServer.ts — canonical reducer: validate, apply, project, broadcast
+    └── LocalClient.ts     — bot-driven client; reconstructs HandState from PlayerView
 ```
 
 The engine never branches on game identity. It takes a `GameDef` and asks it questions: `def.legalMoves(state, seat)`, `def.scoring(state)`, `def.firstLeader({hands, dealer})`. Adding a game = writing a `GameDef` against the existing modules.
@@ -50,7 +59,11 @@ The engine never branches on game identity. It takes a `GameDef` and asks it que
 ```sh
 npm install
 npm run typecheck      # tsc --noEmit
-npm test               # 77 tests across 8 files
+npm test               # 198 tests across 17 files
+npm run bench          # empirical-ladder benchmark (~2min at N=100)
+npm run bench -- 500   # tighter numbers (~10min)
+npm run demo           # in-process Stage 3 server + 4 bot clients, whist
+npm run demo -- hearts # other games: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist
 ```
 
 ## Test coverage
@@ -67,6 +80,12 @@ engine.test.ts         — full hand completion per game, scoring invariants, il
 smoke.test.ts          — every non-Strategist bot × every game × 25 hands (500 hands)
 strategist.test.ts     — Strategist completes every game; reasoning peek; cache invalidation; reward inversion
 botStrength.test.ts    — Tactician > Random (≥35%), Saboteur < Tactician (≤18%), Forecaster > Random (Whist)
+serialization.test.ts  — HandState / MatchState JSON round-trip, mid-trick restore, Wizard specials preserve identity
+wire/messages.test.ts  — wire-message round-trip per kind, wire-version negotiation, malformed-input rejection
+wire/view.test.ts      — PlayerView hides opponents' hands; passing-phase selection masking
+wire/validate.test.ts  — validateMove rejection codes (not-your-turn / illegal-move)
+diminishingWhist.test.ts — variable hand size: 7-6-5-4-3-2-1 cycle, 1-card hand completion, match termination
+server/inProcessServer.test.ts — Stage 3 reference server: handshake, validation, full match via wire
 ```
 
 Bot-strength regression numbers (CI sample sizes; full empirical ladder is a separate benchmark):
@@ -87,7 +106,11 @@ Bot-strength regression numbers (CI sample sizes; full empirical ladder is a sep
 
 ## What's not here yet
 
-The engine and all six bots are complete. Remaining work is application-layer (UI, persistence, pass-and-play) and Stage 3+ (multiplayer, new games). See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
+The engine, all six bots, and the Stage 3 wire format are complete. Remaining work:
+
+- **Transport layer for multiplayer** — Cloudflare Workers + Durable Objects, WebSocket framing, lobby / matchmaking. The wire format ([`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md)) is transport-agnostic.
+- **UI** — pass-and-play and hot-seat (browser). The engine API and the wire `PlayerView` are stable.
+- **New games** — Knockout Whist (variable hand size), Spades (partnerships), Euchre (bowers). See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md) §10 in `artifact/PROJECT.md`.
 
 ---
 

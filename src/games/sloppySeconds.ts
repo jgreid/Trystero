@@ -8,7 +8,7 @@
 
 import type { GameDef, HandPhase, OnCardPlayedContext, OnCardPlayedResult } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
-import { composeLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
+import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
 import { composeScoring, minimumFloor, secondPlaceSuitPoints } from '../modules/scoring.js';
 
@@ -51,7 +51,7 @@ export const sloppySeconds: GameDef = {
   short: 'SS',
 
   deck: STANDARD_52,
-  handSize: 13,
+  handSize: () => 13,
   handsPerSeat: 4,
 
   phaseSequence: ['playing', 'scoring'],
@@ -63,7 +63,7 @@ export const sloppySeconds: GameDef = {
     phase: startInTrick,
   }),
 
-  legalMoves: composeLegalMoves(mustFollowLead),
+  legalMoves: intersectLegalMoves(mustFollowLead),
   onCardPlayed: ssOnCardPlayed,
   firstLeader: leftOfDealer,
 
@@ -73,10 +73,11 @@ export const sloppySeconds: GameDef = {
   targetScorePresets: [100, 200, 300, 364],
   lowScoreWins: false,
 
-  mctsRewardScale: 30,
-  negativeScoreShift: 0,
-
-  tacticianStyle: 'suitPointsSecond',
+  botHints: {
+    mctsRewardScale: 30,
+    negativeScoreShift: 0,
+    tacticianStyle: 'suitPointsSecond',
+  },
 
   rulesText:
     'Score the second-most points in each suit. Trump emerges mid-hand from the second suit broken. First to 300 wins.',

@@ -18,6 +18,7 @@ import type {
   HandScoreResult,
   HandState,
   SeatIndex,
+  SeatTuple,
 } from '../core/types.js';
 import { cardPoints, STANDARD_SUITS } from '../core/types.js';
 
@@ -80,31 +81,59 @@ export const trickCount: ScoringStage = (acc, state) => {
 const readBids = (bids: BidsState): readonly number[] =>
   bids.map((b) => (b === null ? 0 : b));
 
+// ─── Bid payoff (single source of truth) ────────────────────────────────────
+//
+// Both the ScoringStage (for hand-end scoring) and the BiddingProtocol.payoff
+// (for the MC bid optimizer) consume these. Single source of truth — change
+// the formula here and both the scorer and the optimizer pick it up.
+
 /** Oh Hell: hit exactly = bid × 10 + 10; miss = 0. */
-export const ohHellBidPayoff: ScoringStage = (acc, state) => {
-  const bids = readBids(state.bids);
-  state.wonCards.forEach((wc, i) => {
-    const took = tricksWon(wc);
-    const bid = bids[i] ?? 0;
-    const score = took === bid ? bid * 10 + 10 : 0;
-    bump(acc.scores, i, score);
-    bump(acc.raw, i, score);
-    acc.breakdown[i] = { ...acc.breakdown[i], bid, tricks: took };
-  });
-};
+export const ohHellPayoff = (tricks: number, bid: number): number =>
+  tricks === bid ? bid * 10 + 10 : 0;
 
 /** Wizard: hit = 20 + 10 × bid; miss = −10 × |took − bid| (no zero floor). */
-export const wizardBidPayoff: ScoringStage = (acc, state) => {
-  const bids = readBids(state.bids);
-  state.wonCards.forEach((wc, i) => {
-    const took = tricksWon(wc);
-    const bid = bids[i] ?? 0;
-    const score = took === bid ? 20 + 10 * bid : -10 * Math.abs(took - bid);
-    bump(acc.scores, i, score);
-    bump(acc.raw, i, score);
-    acc.breakdown[i] = { ...acc.breakdown[i], bid, tricks: took };
-  });
-};
+export const wizardPayoff = (tricks: number, bid: number): number =>
+  tricks === bid ? 20 + 10 * bid : -10 * Math.abs(tricks - bid);
+
+/**
+ * Walk the (tricks, bid) corners of a payoff function over a given hand size
+ * and report the (min, max). Used by game defs to derive MCTS reward
+ * normalization parameters (`mctsRewardScale = max − min`, `negativeScoreShift
+ * = −min`) without hand-coding a constant that can drift from the formula.
+ */
+export function bidPayoffRange(
+  payoff: (tricks: number, bid: number) => number,
+  handSize: number,
+): { readonly min: number; readonly max: number } {
+  let min = Infinity;
+  let max = -Infinity;
+  for (let bid = 0; bid <= handSize; bid++) {
+    for (let tricks = 0; tricks <= handSize; tricks++) {
+      const v = payoff(tricks, bid);
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+  }
+  return { min, max };
+}
+
+const bidPayoffStage = (
+  payoff: (tricks: number, bid: number) => number,
+): ScoringStage =>
+  (acc, state) => {
+    const bids = readBids(state.bids);
+    state.wonCards.forEach((wc, i) => {
+      const took = tricksWon(wc);
+      const bid = bids[i] ?? 0;
+      const score = payoff(took, bid);
+      bump(acc.scores, i, score);
+      bump(acc.raw, i, score);
+      acc.breakdown[i] = { ...acc.breakdown[i], bid, tricks: took };
+    });
+  };
+
+export const ohHellBidPayoff: ScoringStage = bidPayoffStage(ohHellPayoff);
+export const wizardBidPayoff: ScoringStage = bidPayoffStage(wizardPayoff);
 
 /** Hearts: 1 point per heart, 13 for Q♠; shooting the moon flips scores. */
 export const heartsPoints: ScoringStage = (acc, state) => {
@@ -160,6 +189,12 @@ export const minimumFloor = (floor: number): ScoringStage =>
 
 // ─── Pipeline factory ───────────────────────────────────────────────────────
 
+/** Tuplify a length-4 array. Internal — composeScoring is the only caller. */
+const toSeatTuple = <T>(arr: readonly T[]): SeatTuple<T> => {
+  if (arr.length !== 4) throw new Error(`toSeatTuple: array length ${arr.length} (need 4)`);
+  return [arr[0]!, arr[1]!, arr[2]!, arr[3]!];
+};
+
 export function composeScoring(stages: readonly ScoringStage[]): ScoringPipeline {
   return (state: HandState): HandScoreResult => {
     const acc: ScoringAccumulator = {
@@ -170,10 +205,10 @@ export function composeScoring(stages: readonly ScoringStage[]): ScoringPipeline
     };
     for (const stage of stages) stage(acc, state);
     return {
-      handScores: acc.scores,
-      raw: acc.raw,
-      floored: acc.floored,
-      breakdown: acc.breakdown,
+      handScores: toSeatTuple(acc.scores),
+      raw: toSeatTuple(acc.raw),
+      floored: toSeatTuple(acc.floored),
+      breakdown: toSeatTuple(acc.breakdown),
       ...(acc.shotTheMoon !== undefined ? { shotTheMoon: acc.shotTheMoon } : {}),
     };
   };

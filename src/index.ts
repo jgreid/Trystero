@@ -25,3 +25,4 @@ export type {
 } from './bots/index.js';
 export { determinize } from './modules/determinize.js';
 export { simulateToScoring } from './modules/simulator.js';
+export * as wire from './wire/index.js';

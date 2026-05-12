@@ -148,7 +148,7 @@ function ssSpecialistChoose(ctx: BotContext): Card {
 
 function specialistChooseCard(ctx: BotContext): Card {
   // Specialist concept is SS-only; defer to Tactician elsewhere.
-  if (ctx.def.tacticianStyle === 'suitPointsSecond') return ssSpecialistChoose(ctx);
+  if (ctx.def.botHints.tacticianStyle === 'suitPointsSecond') return ssSpecialistChoose(ctx);
   return tacticianBot.chooseCard(ctx);
 }
 

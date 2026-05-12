@@ -1,0 +1,109 @@
+// PlayerView projection tests.
+//
+// The projection MUST hide opponents' hand contents while preserving public
+// state. These tests pin down the trust boundary.
+
+import { describe, expect, it } from 'vitest';
+import { dealHand, makeMatch } from '../../src/core/engine.js';
+import { mulberry32 } from '../../src/modules/prng.js';
+import {
+  hearts,
+  sloppySeconds,
+  whist,
+} from '../../src/games/index.js';
+import { projectHandFor, projectMatch } from '../../src/wire/view.js';
+import type { SeatIndex } from '../../src/core/types.js';
+
+describe('projectHandFor: hides opponents', () => {
+  it('reveals only the perspective seat\'s hand', () => {
+    const state = dealHand(whist, makeMatch(whist), mulberry32(1));
+    const view = projectHandFor(state, 2 as SeatIndex);
+    expect(view.seat).toBe(2);
+    expect(view.hand).toEqual(state.hands[2]);
+    // The view doesn't have a `hands[opp]` field — only `handSizes`.
+    expect(view.handSizes).toEqual([13, 13, 13, 13]);
+  });
+
+  it('reveals card counts for every seat', () => {
+    const state = dealHand(sloppySeconds, makeMatch(sloppySeconds), mulberry32(2));
+    const view = projectHandFor(state, 0 as SeatIndex);
+    expect(view.handSizes.reduce((a, b) => a + b, 0)).toBe(52);
+  });
+
+  it('preserves trump, completedTricks, bids', () => {
+    const state = dealHand(whist, makeMatch(whist), mulberry32(3));
+    const view = projectHandFor(state, 0 as SeatIndex);
+    expect(view.trump).toEqual(state.trump);
+    expect(view.completedTricks).toEqual(state.completedTricks);
+    expect(view.bids).toEqual(state.bids);
+  });
+});
+
+describe('projectHandFor: passing phase', () => {
+  it('reveals own selection in full; masks others as awaiting/committed', () => {
+    const state = dealHand(hearts, makeMatch(hearts), mulberry32(4));
+    expect(state.phase.kind).toBe('passing');
+    if (state.phase.kind !== 'passing') return;
+
+    // Pre-selection: everyone awaiting.
+    {
+      const view = projectHandFor(state, 0 as SeatIndex);
+      if (view.phase.kind !== 'passing') throw new Error('expected passing');
+      expect(view.phase.selections[0]).toEqual({ state: 'awaiting' });
+      expect(view.phase.selections[1]).toEqual({ state: 'awaiting' });
+    }
+
+    // After seat 1 commits, seat 0's view sees seat 1 as 'committed' (not the cards).
+    const seat1Pass = state.hands[1].slice(0, 3);
+    const newSelections: typeof state.phase.pass.selections = [
+      null, seat1Pass, null, null,
+    ];
+    const after: typeof state = {
+      ...state,
+      phase: {
+        kind: 'passing',
+        pass: { ...state.phase.pass, selections: newSelections },
+      },
+    };
+
+    const view = projectHandFor(after, 0 as SeatIndex);
+    if (view.phase.kind !== 'passing') throw new Error('expected passing');
+    expect(view.phase.selections[1]).toEqual({ state: 'committed' });
+    // The actual cards are NOT in the view.
+    const serialized = JSON.stringify(view.phase.selections[1]);
+    for (const card of seat1Pass) {
+      expect(serialized.includes(card.id)).toBe(false);
+    }
+  });
+
+  it('seat 1 sees its own selection in full when committed', () => {
+    const state = dealHand(hearts, makeMatch(hearts), mulberry32(5));
+    if (state.phase.kind !== 'passing') return;
+    const seat1Pass = state.hands[1].slice(0, 3);
+    const after: typeof state = {
+      ...state,
+      phase: {
+        kind: 'passing',
+        pass: { ...state.phase.pass, selections: [null, seat1Pass, null, null] },
+      },
+    };
+    const view = projectHandFor(after, 1 as SeatIndex);
+    if (view.phase.kind !== 'passing') throw new Error('expected passing');
+    expect(view.phase.selections[1]).toEqual({ state: 'visible', cards: seat1Pass });
+  });
+});
+
+describe('projectMatch: public match view', () => {
+  it('preserves all match fields verbatim', () => {
+    const match = makeMatch(sloppySeconds);
+    const view = projectMatch(match);
+    expect(view).toEqual({
+      defId: match.defId,
+      targetScore: match.targetScore,
+      cumulativeScores: match.cumulativeScores,
+      handNumber: match.handNumber,
+      dealer: match.dealer,
+      winners: match.winners,
+    });
+  });
+});

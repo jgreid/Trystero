@@ -126,6 +126,101 @@ The engine is complete. Six bots ported. The remaining work is application-layer
 5. **Full empirical-ladder benchmark.** Run the v3.0 baselines (1000 hands per match-up) to confirm Strategist hits within ±3pp of v3.0's numbers across all five games. This is computationally substantial (~hour at N=1000) so warrants its own bench script outside the test suite.
 6. **New games (Stage 4).** Knockout Whist, Spades, Euchre per PROJECT.md §10. Each will exercise a different abstraction (variable hand size, partnerships, alt deck + bowers).
 
+## Known architectural debt (documented; defer until needed)
+
+The post-Stage-2 cleanup pass closed the highest-priority items from a fresh
+code review. The following are known limitations that didn't warrant a fix
+in the current scope but should be revisited when their context arrives:
+
+1. **~~MCTS/Tactician metadata couples `GameDef` to specific bot implementations.~~**
+   *Addressed:* MCTS reward normalization and Tactician archetype now live
+   on `GameDef.botHints: BotHints` — a single grouped field. A new bot that
+   needs a new hint extends BotHints, not GameDef proper.
+2. **Game variants are not expressible.** Q♠ = 13 (Hearts) and SS floor = 5
+   are constants embedded in modules, not parameters on the def. Fine for
+   the six shipped games; awkward for variants. Either add a
+   `gameConstants` field to `GameDef` or accept that variants are factory
+   functions (`heartsVariant({queenValue: 13})`).
+3. **`phaseSequence` is static.** No way to express "skip passing on hold
+   hands" — currently handled inside `startPassing` by treating direction
+   = 'none' as a no-op. Works for Hearts; would need rework for games with
+   genuinely-conditional phases.
+
+## G-1 — variable hand size: closed
+
+`def.handSize` is now `(handNumber: number) => number`. The engine threads
+the resolved hand size through `DealContext`; all bot bid/play paths read
+the current hand size from `state.hands[seat].length` rather than the def.
+
+Demonstrated by `diminishingWhist`: 7→6→5→4→3→2→1 cards across the deal
+cycle (then repeats from 7). Cumulative tricks, first to 14 wins.
+
+Knockout Whist (full version, with seat elimination on lowest tricks) is
+deferred — it needs variable *seat count*, which is a bigger engine
+generalization. The variable-hand-size piece is in.
+4. **`OnCardPlayedContext` naming is implicit.** The context carries
+   *updated* fields (new plays array, updated leadSuit) and returns a
+   *delta* (new trump, new break). Not a bug; readers may stumble on the
+   pre/post distinction. Rename to `OnCardPlayedAfterContext` / `Result`
+   if/when this trips up a future maintainer.
+5. **Strategist tree cache memory.** Per-seat cache holds the last hand's
+   tree until the next hand replaces it. Bounded by ~one tree per seat per
+   instance; negligible for typical use, but bears watching for long
+   automated tournaments.
+6. **~~Wizard `mctsRewardScale` is implicit.~~** *Addressed:* derived at
+   load time via `bidPayoffRange(wizardPayoff, 7)` so changes to the
+   payoff formula propagate automatically.
+
+## Empirical-ladder benchmark
+
+`bench/empirical-ladder.ts` runs the documented v3.0 match-ups at a
+configurable N and compares observed win share against PROJECT.md §9
+targets. Per-hand win share (matching v3.0's "1000 hands per scenario"
+methodology), not per-match.
+
+```sh
+npm run bench          # N=100 hands per row, ~2min
+npm run bench -- 500   # tighter numbers, ~10min
+npm run bench -- 1000  # full v3.0 sample size
+```
+
+Observed at N=100 (May 2026 port):
+
+| Match-up                       | Observed | v3.0 target | Δ      |
+|--------------------------------|---------:|------------:|-------:|
+| SS:     Tactician  vs Random   |    36%   |        37%  |  −1pp  |
+| Whist:  Tactician  vs Random   |    44%   |        37%  |  +7pp  |
+| OhHell: Tactician  vs Random   |    39%   |        32%  |  +7pp  |
+| Hearts: Tactician  vs Random   |    60%   |        59%  |  +1pp  |
+| Wizard: Tactician  vs Random   |    51%   |        36%  | +15pp  |
+| SS:     Forecaster vs Tactician|    56%   |        17%  | +39pp  |
+| Whist:  Forecaster vs Tactician|    37%   |         8%  | +29pp  |
+| OhHell: Forecaster vs Tactician|    40%   |        26%  | +14pp  |
+| Hearts: Forecaster vs Tactician|    23%   |        24%  |  −1pp  |
+| Wizard: Forecaster vs Tactician|    40%   |        33%  |  +7pp  |
+| SS:     Strategist vs Tactician|    49%   |        52%  |  −3pp  |
+| Whist:  Strategist vs Tactician|    38%   |        29%  |  +9pp  |
+| OhHell: Strategist vs Tactician|    34%   |        44%  | −10pp  |
+| Hearts: Strategist vs Tactician|    23%   |        27%  |  −4pp  |
+| Wizard: Strategist vs Tactician|    27%   |        46%  | −19pp  |
+| SS:     Saboteur   vs Tactician|    15%   |         5%  | +10pp  |
+| Whist:  Saboteur   vs Tactician|    23%   |         5%  | +18pp  |
+
+**Findings to investigate at higher N:**
+- Forecaster is markedly stronger than v3.0 reports in SS / Whist (+29 to
+  +39pp). Probable cause: v3.0's Forecaster passes `applyFloor=false` to
+  MC scoring in SS, optimizing the wrong objective; the port aligns
+  Forecaster's reward with the actual scoring pipeline. The Whist gap
+  needs a different explanation — possibly determinizer differences (the
+  port throws on impossible voids; v3.0 silently falls back).
+- Wizard Strategist underperforms v3.0 (−19pp). The bench uses a reduced
+  iteration budget (80) for runtime; v3.0 uses adaptive 200/350/500.
+  Re-run with default budget (`makeStrategistBot()` in the bench) to
+  confirm before treating as a regression.
+- Saboteur is "less effectively bad" than v3.0 reports. Likely sample
+  variance at N=100 plus minor tie-breaking differences. Re-check at
+  N=500.
+
 ## Empirical baselines to validate during the rest of Stage 2
 
 From `artifact/PROJECT.md` §9. Every claim here must hold after the relevant bot lands:
