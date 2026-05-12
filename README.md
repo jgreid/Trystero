@@ -50,7 +50,9 @@ The engine never branches on game identity. It takes a `GameDef` and asks it que
 ```sh
 npm install
 npm run typecheck      # tsc --noEmit
-npm test               # 77 tests across 8 files
+npm test               # 148 tests across 12 files
+npm run bench          # empirical-ladder benchmark (~2min at N=100)
+npm run bench -- 500   # tighter numbers (~10min)
 ```
 
 ## Test coverage
@@ -67,6 +69,7 @@ engine.test.ts         — full hand completion per game, scoring invariants, il
 smoke.test.ts          — every non-Strategist bot × every game × 25 hands (500 hands)
 strategist.test.ts     — Strategist completes every game; reasoning peek; cache invalidation; reward inversion
 botStrength.test.ts    — Tactician > Random (≥35%), Saboteur < Tactician (≤18%), Forecaster > Random (Whist)
+serialization.test.ts  — HandState / MatchState JSON round-trip, mid-trick restore, Wizard specials preserve identity
 ```
 
 Bot-strength regression numbers (CI sample sizes; full empirical ladder is a separate benchmark):

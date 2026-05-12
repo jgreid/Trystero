@@ -24,7 +24,7 @@ function saboteurChooseCard(ctx: BotContext): Card {
   if (legal.length === 0) throw new Error('saboteur: no legal moves');
   if (legal.length === 1) return legal[0]!;
 
-  switch (def.tacticianStyle) {
+  switch (def.botHints.tacticianStyle) {
     case 'suitPointsSecond': {
       const trumpSuit = state.trump.suit;
       const isLeading =

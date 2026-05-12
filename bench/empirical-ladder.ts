@@ -1,0 +1,210 @@
+// Empirical-ladder benchmark.
+//
+// Runs the documented v3.0 match-ups at a configurable N (hands) and prints
+// a table comparing observed win-share against the targets from
+// artifact/PROJECT.md §9. Matches v3.0's methodology: per-HAND win share
+// over independent hands (NOT per-match — match wins compound per-hand edges
+// massively).
+//
+// Usage:
+//   tsx bench/empirical-ladder.ts             # N=100 hands (default)
+//   tsx bench/empirical-ladder.ts 500         # N=500
+//   tsx bench/empirical-ladder.ts 1000        # full v3.0 sample size
+
+import {
+  forecasterBot,
+  randomBot,
+  saboteurBot,
+  tacticianBot,
+  makeStrategistBot,
+} from '../src/bots/index.js';
+import type { BotStrategy } from '../src/bots/index.js';
+import {
+  hearts,
+  ohHell,
+  sloppySeconds,
+  whist,
+  wizard,
+} from '../src/games/index.js';
+import type { GameDef, SeatIndex } from '../src/core/types.js';
+import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
+import { mulberry32 } from '../src/modules/prng.js';
+
+// ─── Engine driver ──────────────────────────────────────────────────────────
+
+function nextMove(
+  def: GameDef,
+  bots: readonly BotStrategy[],
+  state: import('../src/core/types.js').HandState,
+  seed: number,
+): import('../src/core/types.js').Move {
+  switch (state.phase.kind) {
+    case 'bidding': {
+      const seat = state.phase.bidder;
+      const bot = bots[seat]!;
+      const ctx = { state, def, seat, rng: mulberry32(seed + seat) };
+      return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : 0 };
+    }
+    case 'passing': {
+      const next = state.phase.pass.selections.findIndex((s) => s === null);
+      const seat = next as SeatIndex;
+      const bot = bots[seat]!;
+      const ctx = { state, def, seat, rng: mulberry32(seed + 100 + seat) };
+      const cards = bot.choosePass
+        ? bot.choosePass(ctx)
+        : state.hands[seat].slice(0, def.passing?.passSize ?? 0);
+      return { kind: 'passSelect', seat, cards };
+    }
+    case 'playing': {
+      const seat = state.phase.currentPlayer;
+      const bot = bots[seat]!;
+      const ctx = { state, def, seat, rng: mulberry32(seed + 1000 + seat) };
+      return { kind: 'play', seat, card: bot.chooseCard(ctx) };
+    }
+    case 'scoring':
+      throw new Error('cannot move in scoring');
+  }
+}
+
+function playHand(def: GameDef, bots: readonly BotStrategy[], seed: number) {
+  let state = dealHand(def, makeMatch(def), mulberry32(seed));
+  let safety = 1500;
+  while (state.phase.kind !== 'scoring' && safety-- > 0) {
+    state = applyMove(def, state, nextMove(def, bots, state, seed));
+  }
+  if (safety <= 0) throw new Error(`playHand: ${def.id} did not terminate`);
+  return state;
+}
+
+/**
+ * Per-hand winners. Highest handScore (or lowest for lowScoreWins games).
+ * Ties yield shared credit, matching v3.0's "win share" semantics.
+ */
+function handWinners(def: GameDef, state: import('../src/core/types.js').HandState): SeatIndex[] {
+  if (state.phase.kind !== 'scoring') throw new Error('handWinners: not in scoring');
+  const scores = state.phase.result.handScores;
+  const target = def.lowScoreWins ? Math.min(...scores) : Math.max(...scores);
+  return [0, 1, 2, 3].filter((i) => scores[i as SeatIndex] === target) as SeatIndex[];
+}
+
+function winShare(
+  def: GameDef,
+  seatZero: BotStrategy,
+  others: BotStrategy,
+  hands: number,
+  seed: number,
+): number {
+  const bots: readonly BotStrategy[] = [seatZero, others, others, others];
+  let credit = 0;
+  for (let i = 0; i < hands; i++) {
+    const state = playHand(def, bots, seed + i * 1009);
+    const winners = handWinners(def, state);
+    if (winners.length === 0) continue;
+    if (winners.includes(0 as SeatIndex)) credit += 1 / winners.length;
+  }
+  return credit / hands;
+}
+
+// ─── Benchmark rows ─────────────────────────────────────────────────────────
+//
+// Targets are from artifact/PROJECT.md §9 ("Empirical baselines"). Each row
+// is (game, seat-0 bot, opponent bot, target win share %, tolerance ±pp).
+// The CI tolerance of ±5pp is generous because we run far fewer matches than
+// v3.0's N=1000. Bump N for tighter numbers.
+
+interface Row {
+  readonly id: string;
+  readonly def: GameDef;
+  readonly seatZero: BotStrategy;
+  readonly others: BotStrategy;
+  readonly targetPct: number; // documented v3.0 number
+}
+
+// Strategist iteration budget for the benchmark. v3.0 uses adaptive
+// 200/350/500 by cards-left; here we use a fixed lower budget so a 100-hand
+// benchmark finishes in a few minutes. For v3.0-accurate Strategist
+// numbers, change to `makeStrategistBot()` (default budget) and expect the
+// Strategist rows to dominate runtime.
+const benchStrategist = makeStrategistBot({ iterations: 80 });
+
+const rows: readonly Row[] = [
+  // Tactician vs 3×Random
+  { id: 'SS:     Tactician  vs Random   ', def: sloppySeconds, seatZero: tacticianBot,   others: randomBot,    targetPct: 37 },
+  { id: 'Whist:  Tactician  vs Random   ', def: whist,         seatZero: tacticianBot,   others: randomBot,    targetPct: 37 },
+  { id: 'OhHell: Tactician  vs Random   ', def: ohHell,        seatZero: tacticianBot,   others: randomBot,    targetPct: 32 },
+  { id: 'Hearts: Tactician  vs Random   ', def: hearts,        seatZero: tacticianBot,   others: randomBot,    targetPct: 59 },
+  { id: 'Wizard: Tactician  vs Random   ', def: wizard,        seatZero: tacticianBot,   others: randomBot,    targetPct: 36 },
+
+  // Forecaster vs 3×Tactician
+  { id: 'SS:     Forecaster vs Tactician', def: sloppySeconds, seatZero: forecasterBot,  others: tacticianBot, targetPct: 17 },
+  { id: 'Whist:  Forecaster vs Tactician', def: whist,         seatZero: forecasterBot,  others: tacticianBot, targetPct: 8  },
+  { id: 'OhHell: Forecaster vs Tactician', def: ohHell,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 26 },
+  { id: 'Hearts: Forecaster vs Tactician', def: hearts,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 24 },
+  { id: 'Wizard: Forecaster vs Tactician', def: wizard,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 33 },
+
+  // Strategist vs 3×Tactician (with reduced iteration budget — see comment above)
+  { id: 'SS:     Strategist vs Tactician', def: sloppySeconds, seatZero: benchStrategist, others: tacticianBot, targetPct: 52 },
+  { id: 'Whist:  Strategist vs Tactician', def: whist,         seatZero: benchStrategist, others: tacticianBot, targetPct: 29 },
+  { id: 'OhHell: Strategist vs Tactician', def: ohHell,        seatZero: benchStrategist, others: tacticianBot, targetPct: 44 },
+  { id: 'Hearts: Strategist vs Tactician', def: hearts,        seatZero: benchStrategist, others: tacticianBot, targetPct: 27 },
+  { id: 'Wizard: Strategist vs Tactician', def: wizard,        seatZero: benchStrategist, others: tacticianBot, targetPct: 46 },
+
+  // Saboteur floor (vs 3×Tactician — well-defined where moon-shoots can't game it)
+  { id: 'SS:     Saboteur   vs Tactician', def: sloppySeconds, seatZero: saboteurBot,    others: tacticianBot, targetPct: 5  },
+  { id: 'Whist:  Saboteur   vs Tactician', def: whist,         seatZero: saboteurBot,    others: tacticianBot, targetPct: 5  },
+];
+
+// ─── Runner ─────────────────────────────────────────────────────────────────
+
+function fmtPct(p: number): string {
+  return `${(p * 100).toFixed(1).padStart(5)}%`;
+}
+
+function delta(observed: number, targetPct: number): string {
+  const diff = observed * 100 - targetPct;
+  const sign = diff >= 0 ? '+' : '';
+  const within = Math.abs(diff) <= 5;
+  const marker = within ? ' ' : '*';
+  return `${marker} ${sign}${diff.toFixed(1).padStart(4)}pp`;
+}
+
+function main(): void {
+  const arg = process.argv[2];
+  const N = arg ? parseInt(arg, 10) : 100;
+  if (!Number.isFinite(N) || N <= 0) {
+    console.error(`bad N: ${arg}`);
+    process.exit(2);
+  }
+
+  console.log(`Trystero empirical-ladder benchmark (N=${N} hands per row)`);
+  console.log(`Target numbers from artifact/PROJECT.md §9. "*" = drift > 5pp.`);
+  console.log();
+  console.log('Match-up                          Observed   Target   Delta');
+  console.log('─'.repeat(64));
+
+  const t0 = Date.now();
+  let driftedRows = 0;
+
+  for (const row of rows) {
+    const start = Date.now();
+    const share = winShare(row.def, row.seatZero, row.others, N, 17);
+    const elapsed = ((Date.now() - start) / 1000).toFixed(1);
+    const d = delta(share, row.targetPct);
+    if (d.startsWith('*')) driftedRows++;
+    console.log(
+      `${row.id}   ${fmtPct(share)}   ${row.targetPct.toString().padStart(3)}%   ${d}   (${elapsed}s)`,
+    );
+  }
+
+  const totalSec = ((Date.now() - t0) / 1000).toFixed(1);
+  console.log('─'.repeat(64));
+  console.log(`Total: ${totalSec}s. Drifted rows (>5pp): ${driftedRows}/${rows.length}`);
+  if (driftedRows > 0) {
+    console.log();
+    console.log('NOTE: drift may reflect sample variance at small N. Bump N for tighter');
+    console.log('numbers (v3.0 reports use N=1000). Drift at N≥500 likely indicates a');
+    console.log('real divergence from v3.0.');
+  }
+}
+
+main();

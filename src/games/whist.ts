@@ -49,10 +49,11 @@ export const whist: GameDef = {
   targetScorePresets: [15, 30, 50],
   lowScoreWins: false,
 
-  mctsRewardScale: 13,
-  negativeScoreShift: 0,
-
-  tacticianStyle: 'trickMaximize',
+  botHints: {
+    mctsRewardScale: 13,
+    negativeScoreShift: 0,
+    tacticianStyle: 'trickMaximize',
+  },
 
   rulesText:
     "Trump is the dealer's last card, flipped at deal. Each player wins as many tricks as possible. Score = tricks won. First to 30 cumulative tricks wins.",

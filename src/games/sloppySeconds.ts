@@ -73,10 +73,11 @@ export const sloppySeconds: GameDef = {
   targetScorePresets: [100, 200, 300, 364],
   lowScoreWins: false,
 
-  mctsRewardScale: 30,
-  negativeScoreShift: 0,
-
-  tacticianStyle: 'suitPointsSecond',
+  botHints: {
+    mctsRewardScale: 30,
+    negativeScoreShift: 0,
+    tacticianStyle: 'suitPointsSecond',
+  },
 
   rulesText:
     'Score the second-most points in each suit. Trump emerges mid-hand from the second suit broken. First to 300 wins.',

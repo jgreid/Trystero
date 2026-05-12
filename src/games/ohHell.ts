@@ -57,10 +57,12 @@ export const ohHell: GameDef = {
   targetScorePresets: [50, 100, 200],
   lowScoreWins: false,
 
-  mctsRewardScale: 100,
-  negativeScoreShift: 0,
-
-  tacticianStyle: 'trickMaximize',
+  botHints: {
+    // Max payoff is bid 7 hit = 7×10 + 10 = 80. Scale to a round 100 for headroom.
+    mctsRewardScale: 100,
+    negativeScoreShift: 0,
+    tacticianStyle: 'trickMaximize',
+  },
 
   rulesText:
     "Each player gets 7 cards. The next card off the deck is flipped — its suit is trump. Each player bids the exact number of tricks they will win. Hit: bid × 10 + 10. Miss: 0. Hook rule: dealer bids last and may not make total = hand size.",

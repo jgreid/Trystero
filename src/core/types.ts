@@ -272,15 +272,34 @@ export interface GameDef {
   /** Match winner: lowest cumulative score (Hearts) or highest. */
   readonly lowScoreWins: boolean;
 
-  // MCTS metadata — kept on the def even though MCTS is added later, because
-  // these are properties of the game's reward shape, not of any one bot.
-  readonly mctsRewardScale: number;
-  readonly negativeScoreShift: number;
-
-  /** Selects the right Tactician archetype for this game (see bots/styles.ts). */
-  readonly tacticianStyle: TacticianStyle;
+  /** Bot-specific hints. Currently only Strategist (MCTS) and Tactician read these. */
+  readonly botHints: BotHints;
 
   readonly rulesText: string;
+}
+
+/**
+ * Per-game bot hints. The engine doesn't consume these — only bots do.
+ * Grouped so the def's main interface stays focused on rules; new bots
+ * that need new hints can extend this without bloating GameDef.
+ */
+export interface BotHints {
+  /**
+   * MCTS reward normalization. UCB1 divides per-child mean by this to keep
+   * the exploit term in [0,1]. For lowScoreWins games this is the maximum
+   * possible avoided-points (e.g. Hearts = 26). For negative-payoff games
+   * (Wizard), this is the *span*: maxPositive − minNegative + the shift.
+   * If omitted, computed at validation time as `maxPositivePayoff +
+   * negativeScoreShift`.
+   */
+  readonly mctsRewardScale: number;
+  /**
+   * Shift added to raw scores before UCB1 normalization so the range starts
+   * at 0. Required for games where scores can go negative (Wizard).
+   */
+  readonly negativeScoreShift: number;
+  /** Selects the right Tactician archetype for this game (see bots/styles.ts). */
+  readonly tacticianStyle: TacticianStyle;
 }
 
 // ─── PRNG ───────────────────────────────────────────────────────────────────

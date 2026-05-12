@@ -95,6 +95,28 @@ export const ohHellPayoff = (tricks: number, bid: number): number =>
 export const wizardPayoff = (tricks: number, bid: number): number =>
   tricks === bid ? 20 + 10 * bid : -10 * Math.abs(tricks - bid);
 
+/**
+ * Walk the (tricks, bid) corners of a payoff function over a given hand size
+ * and report the (min, max). Used by game defs to derive MCTS reward
+ * normalization parameters (`mctsRewardScale = max − min`, `negativeScoreShift
+ * = −min`) without hand-coding a constant that can drift from the formula.
+ */
+export function bidPayoffRange(
+  payoff: (tricks: number, bid: number) => number,
+  handSize: number,
+): { readonly min: number; readonly max: number } {
+  let min = Infinity;
+  let max = -Infinity;
+  for (let bid = 0; bid <= handSize; bid++) {
+    for (let tricks = 0; tricks <= handSize; tricks++) {
+      const v = payoff(tricks, bid);
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+  }
+  return { min, max };
+}
+
 const bidPayoffStage = (
   payoff: (tricks: number, bid: number) => number,
 ): ScoringStage =>

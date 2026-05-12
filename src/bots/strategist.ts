@@ -16,7 +16,7 @@
 //      reflect the algorithm's revealed preference.
 //
 // Reward normalization is read from the def: lowScoreWins → invert; positive
-// negativeScoreShift → add. UCB1 normalizes by `def.mctsRewardScale`.
+// negativeScoreShift → add. UCB1 normalizes by `def.botHints.mctsRewardScale`.
 //
 // Tree reuse cache is per-seat AND keyed by (defId, handNumber, playIds).
 // New hands invalidate the cache implicitly (handNumber differs). Switching
@@ -109,8 +109,8 @@ function tryReuse(cache: CacheEntry | undefined, def: GameDef, state: HandState)
 function rewardFor(def: GameDef, terminal: HandState, seat: SeatIndex): number {
   if (terminal.phase.kind !== 'scoring') return 0;
   const raw = terminal.phase.result.handScores[seat] ?? 0;
-  if (def.lowScoreWins) return def.mctsRewardScale - raw;
-  if (def.negativeScoreShift > 0) return raw + def.negativeScoreShift;
+  if (def.lowScoreWins) return def.botHints.mctsRewardScale - raw;
+  if (def.botHints.negativeScoreShift > 0) return raw + def.botHints.negativeScoreShift;
   return raw;
 }
 
@@ -200,7 +200,7 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
     const cardsLeft = (state.hands[seat] ?? []).length;
     const iterations = config.iterations ?? defaultIterations(cardsLeft);
     const c = config.exploration ?? DEFAULT_C;
-    const scale = def.mctsRewardScale;
+    const scale = def.botHints.mctsRewardScale;
 
     let root = tryReuse(cache.get(seat), def, state);
     if (root) {

@@ -10,8 +10,11 @@ import type { GameDef, HandPhase, BiddingProtocol, SeatIndex } from '../core/typ
 import { WIZARD_60 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLeadOrSpecial } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
-import { composeScoring, wizardBidPayoff, wizardPayoff } from '../modules/scoring.js';
+import { bidPayoffRange, composeScoring, wizardBidPayoff, wizardPayoff } from '../modules/scoring.js';
 import { isSpecialCard } from '../core/types.js';
+
+const WIZARD_HAND_SIZE = 7;
+const wizardPayoffRange = bidPayoffRange(wizardPayoff, WIZARD_HAND_SIZE);
 
 const wizardBidding: BiddingProtocol = {
   firstBidder: ({ dealer }) => (((dealer + 1) % 4) as SeatIndex),
@@ -33,7 +36,7 @@ export const wizard: GameDef = {
   short: 'Wiz',
 
   deck: WIZARD_60,
-  handSize: 7,
+  handSize: WIZARD_HAND_SIZE,
   handsPerSeat: 4,
 
   phaseSequence: ['bidding', 'playing', 'scoring'],
@@ -76,11 +79,14 @@ export const wizard: GameDef = {
   targetScorePresets: [100, 200, 400],
   lowScoreWins: false,
 
-  // Wizard's hand-score range is [−70, +90]; the shift normalizes for MCTS.
-  mctsRewardScale: 160,
-  negativeScoreShift: 70,
-
-  tacticianStyle: 'trickMaximize',
+  // Wizard's hand-score range is derived from the payoff function — currently
+  // [−70, +90] for handSize=7. shift = −min so the floor is 0; scale = max − min.
+  // If the payoff formula changes, these update automatically.
+  botHints: {
+    mctsRewardScale: wizardPayoffRange.max - wizardPayoffRange.min,
+    negativeScoreShift: -wizardPayoffRange.min,
+    tacticianStyle: 'trickMaximize',
+  },
 
   rulesText:
     "60-card deck (52 + 4 Wizards + 4 Jesters). 7 cards each. Top of deck flipped for trump (Wizard → dealer picks, Jester → no trump). Bid exact tricks. Hit: 20 + 10 × bid. Miss: −10 per trick off. Wizards always win. Jesters always lose.",

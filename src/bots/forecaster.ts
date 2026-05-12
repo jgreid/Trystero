@@ -63,8 +63,8 @@ function tacticianPolicies(def: GameDef): Parameters<typeof simulateToScoring>[2
 function rewardFor(def: GameDef, state: HandState, seat: SeatIndex): number {
   if (state.phase.kind !== 'scoring') return 0;
   const raw = state.phase.result.handScores[seat] ?? 0;
-  if (def.lowScoreWins) return def.mctsRewardScale - raw;
-  if (def.negativeScoreShift > 0) return raw + def.negativeScoreShift;
+  if (def.lowScoreWins) return def.botHints.mctsRewardScale - raw;
+  if (def.botHints.negativeScoreShift > 0) return raw + def.botHints.negativeScoreShift;
   return raw;
 }
 
