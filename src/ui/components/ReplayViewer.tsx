@@ -1,0 +1,221 @@
+// Replay viewer modal. Steps through a recorded series of HandState snapshots
+// using the existing TrickArea. Lets a player (re-)inspect every move of the
+// just-finished hand without having to play it again.
+
+import { useEffect, useState } from 'react';
+import type { CompletedTrick, HandState } from '../../core/types.js';
+import { PostHorn } from './PostHorn.js';
+import { TrickArea } from './TrickArea.js';
+
+interface ReplayViewerProps {
+  readonly snapshots: readonly HandState[];
+  readonly playerNames: readonly [string, string, string, string];
+  readonly onClose: () => void;
+}
+
+export function ReplayViewer({ snapshots, playerNames, onClose }: ReplayViewerProps) {
+  const [idx, setIdx] = useState(0);
+  const max = Math.max(0, snapshots.length - 1);
+  const cur = snapshots[Math.min(idx, max)] ?? snapshots[0];
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') setIdx((i) => Math.max(0, i - 1));
+      else if (e.key === 'ArrowRight') setIdx((i) => Math.min(max, i + 1));
+      else if (e.key === 'Home') setIdx(0);
+      else if (e.key === 'End') setIdx(max);
+      else if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [max, onClose]);
+
+  if (!cur) return null;
+
+  const trickNum =
+    cur.phase.kind === 'playing'
+      ? cur.completedTricks.length + (cur.phase.trick.plays.length > 0 ? 1 : 0)
+      : cur.completedTricks.length;
+  const totalTricks = lastSnapshotTricks(snapshots);
+  const lastTrick: CompletedTrick | null =
+    cur.completedTricks.length > 0 ? cur.completedTricks.at(-1)! : null;
+  const tricksWonRow = countTricks(cur);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4"
+      style={{ background: 'var(--t-modal-backdrop)' }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Replay viewer"
+        className="w-full overflow-y-auto rounded-lg p-6"
+        style={{
+          maxWidth: 760,
+          maxHeight: '92vh',
+          background: 'var(--t-modal-bg)',
+          border: '1px solid var(--t-gold)',
+          boxShadow: '0 0 60px rgba(201,169,97,0.2)',
+        }}
+      >
+        <div
+          className="mb-4 flex items-center justify-between border-b pb-3"
+          style={{ borderColor: 'var(--t-border-mid)' }}
+        >
+          <div className="flex items-center gap-3">
+            <PostHorn size={28} style={{ color: 'var(--t-gold)' }} />
+            <div>
+              <div
+                className="text-xs font-semibold uppercase tracking-widest"
+                style={{
+                  color: 'var(--t-text-muted)',
+                  fontFamily: 'Outfit, sans-serif',
+                  letterSpacing: '0.2em',
+                }}
+              >
+                replay · hand {cur.handNumber}
+              </div>
+              <div
+                className="text-2xl italic"
+                style={{ color: 'var(--t-text)', fontFamily: 'Cormorant Garamond, serif' }}
+              >
+                trick {trickNum} of {totalTricks}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="rounded p-1 transition-colors"
+            style={{ color: 'var(--t-text-fade)' }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--t-gold)')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--t-text-fade)')}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <line x1="6" y1="6" x2="18" y2="18" />
+              <line x1="6" y1="18" x2="18" y2="6" />
+            </svg>
+          </button>
+        </div>
+
+        {/* Trick-area slot reuses the runtime TrickArea component. */}
+        <div
+          className="mb-4 rounded-lg"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 35%, var(--t-felt-1), var(--t-felt-2) 60%, var(--t-felt-3) 100%)',
+            border: '1px solid var(--t-felt-border)',
+            boxShadow: 'inset 0 0 60px var(--t-felt-shadow)',
+            height: 280,
+            position: 'relative',
+          }}
+        >
+          <TrickArea
+            trick={
+              cur.phase.kind === 'playing' ? cur.phase.trick : { leadSuit: null, plays: [] }
+            }
+            trumpSuit={cur.trump.suit}
+            lastTrick={lastTrick}
+            playerNames={playerNames}
+          />
+        </div>
+
+        {/* Per-seat tricks-won row */}
+        <div
+          className="mb-4 grid grid-cols-4 gap-2 text-sm"
+          style={{ fontFamily: 'JetBrains Mono, monospace' }}
+        >
+          {([0, 1, 2, 3] as const).map((s) => (
+            <div
+              key={s}
+              className="rounded border px-2 py-1.5 text-center"
+              style={{
+                background: 'var(--t-panel-soft)',
+                borderColor: 'var(--t-border-soft)',
+              }}
+            >
+              <div
+                className="text-[10px] uppercase tracking-widest"
+                style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
+              >
+                {playerNames[s]}
+              </div>
+              <div style={{ color: 'var(--t-gold-bright)', fontSize: '1.1rem', fontWeight: 700 }}>
+                {tricksWonRow[s]}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Scrubber + step buttons */}
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setIdx(0)}
+            disabled={idx === 0}
+            className="rounded border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
+            style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-2)' }}
+          >
+            ⏮
+          </button>
+          <button
+            type="button"
+            onClick={() => setIdx((i) => Math.max(0, i - 1))}
+            disabled={idx === 0}
+            className="rounded border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
+            style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-2)' }}
+          >
+            prev
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={max}
+            value={idx}
+            onChange={(e) => setIdx(Number(e.target.value))}
+            className="flex-1"
+            aria-label="Replay position"
+          />
+          <button
+            type="button"
+            onClick={() => setIdx((i) => Math.min(max, i + 1))}
+            disabled={idx === max}
+            className="rounded border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
+            style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-2)' }}
+          >
+            next
+          </button>
+          <button
+            type="button"
+            onClick={() => setIdx(max)}
+            disabled={idx === max}
+            className="rounded border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
+            style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-2)' }}
+          >
+            ⏭
+          </button>
+        </div>
+        <div
+          className="mt-2 text-center text-[11px] uppercase tracking-widest"
+          style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
+        >
+          step {idx + 1} / {snapshots.length} · ← / → arrow keys
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function countTricks(state: HandState): readonly [number, number, number, number] {
+  const c: [number, number, number, number] = [0, 0, 0, 0];
+  for (const t of state.completedTricks) c[t.winner]++;
+  return c;
+}
+
+function lastSnapshotTricks(snapshots: readonly HandState[]): number {
+  const last = snapshots.at(-1);
+  if (!last) return 0;
+  return last.completedTricks.length;
+}

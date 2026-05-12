@@ -26,5 +26,5 @@
     "verbatimModuleSyntax": true
   },
   "include": ["src/**/*.ts", "tests/**/*.ts", "bench/**/*.ts", "bin/**/*.ts"],
-  "exclude": ["node_modules", "dist", "artifact"]
+  "exclude": ["node_modules", "dist", "artifact", "src/ui"]
 }

@@ -1,0 +1,216 @@
+// UI-side catalog of the games: tagline, era, intro paragraph fragments,
+// and numbered concept cards for the welcome modal. Ported from
+// artifact/trystero.jsx:4770-4866; Diminishing Whist added as a 6th option
+// validating the variable-hand-size dimension (G-1 in PROJECT.md §10.3).
+//
+// The engine's GameDef carries the rulesText (long-form, for the Settings
+// rules tab); this file carries the *welcome* copy: short, evocative,
+// onboarding-flavored.
+
+import type { ReactNode } from 'react';
+import {
+  diminishingWhist,
+  hearts,
+  ohHell,
+  sloppySeconds,
+  whist,
+  wizard,
+} from '../../games/index.js';
+import type { GameDef } from '../../core/types.js';
+
+export type GameId =
+  | 'sloppySeconds'
+  | 'whist'
+  | 'ohHell'
+  | 'hearts'
+  | 'wizard'
+  | 'diminishingWhist';
+
+export interface GameCatalogEntry {
+  readonly id: GameId;
+  readonly def: GameDef;
+  readonly era: string;
+  readonly tagline: string;
+  /** Numbered concept cards on the intro page. */
+  readonly concepts: readonly { readonly num: string; readonly text: string }[];
+  /** Render the intro paragraph. Takes a render callback to keep this file JSX-free. */
+  readonly renderIntro: (h: IntroHelpers) => ReactNode;
+}
+
+/**
+ * Helpers passed to renderIntro so the catalog stays free of inline styles
+ * and JSX. The welcome modal supplies these with the right typography.
+ */
+export interface IntroHelpers {
+  readonly name: (text: string) => ReactNode;
+  readonly emphasis: (text: string, color?: string) => ReactNode;
+  readonly italic: (text: string) => ReactNode;
+}
+
+export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
+  sloppySeconds: {
+    id: 'sloppySeconds',
+    def: sloppySeconds,
+    era: '1996',
+    tagline: 'Score second.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Sloppy Seconds')} is a trick-taking game with one twist: you score
+        the {emphasis('second-most')} points in each suit. Not the most. Not the
+        least. {italic('Second.')}
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Win some tricks. Never the most.' },
+      { num: '02', text: 'Trump emerges mid-hand from the second suit broken.' },
+      { num: '03', text: 'First to 300 wins. A scoring hand floors at 5.' },
+    ],
+  },
+  whist: {
+    id: 'whist',
+    def: whist,
+    era: '1742',
+    tagline: 'The classical pure trick-taker.',
+    renderIntro: ({ name }) => (
+      <>
+        {name('Whist')} is the simplest classic trick-taker. Win as many tricks
+        as you can. Score equals tricks won.
+      </>
+    ),
+    concepts: [
+      { num: '01', text: "13 cards each. Dealer flips their last card — its suit is trump." },
+      {
+        num: '02',
+        text: 'Follow suit if you can. Highest of led suit takes the trick — unless trumped.',
+      },
+      { num: '03', text: 'First to 30 cumulative tricks wins.' },
+    ],
+  },
+  ohHell: {
+    id: 'ohHell',
+    def: ohHell,
+    era: '1930s',
+    tagline: 'Bid exactly. Or zero.',
+    renderIntro: ({ name, emphasis }) => (
+      <>
+        {name('Oh Hell')} rewards bidding the {emphasis('exact')} number of
+        tricks you'll take. Hit your bid: scored. Miss by even one: zero.
+      </>
+    ),
+    concepts: [
+      { num: '01', text: '7 cards each. The next deck card is flipped — its suit is trump.' },
+      {
+        num: '02',
+        text: "Each player bids their exact tricks before play. Dealer bids last and can't make the bids total to hand size (the hook).",
+      },
+      { num: '03', text: 'Hit: bid × 10 + 10. Miss: 0. First to 100.' },
+    ],
+  },
+  hearts: {
+    id: 'hearts',
+    def: hearts,
+    era: '1850s',
+    tagline: 'Avoid the queen. Or take her all.',
+    renderIntro: ({ name, emphasis }) => (
+      <>
+        {name('Hearts')} is the inverse trick-taker: you want to {emphasis('avoid')}
+        {' '}points, not collect them. Each heart costs 1, the queen of spades costs
+        13. Lowest score wins.
+      </>
+    ),
+    concepts: [
+      { num: '01', text: '13 cards each. No trump. The 2♣ leads first trick.' },
+      {
+        num: '02',
+        text: 'Hearts can’t be led until "broken" — played off-suit on a non-hearts trick.',
+      },
+      {
+        num: '03',
+        text: 'Before each hand (except every 4th), pass 3 cards: hand 1 left, 2 right, 3 across, 4 hold.',
+      },
+      {
+        num: '04',
+        text: 'Shoot the moon: take ALL 26 points and your opponents each get 26. First to 100 LOSES; lowest wins.',
+      },
+    ],
+  },
+  wizard: {
+    id: 'wizard',
+    def: wizard,
+    era: '1984',
+    tagline: 'Wizards win. Jesters lose.',
+    renderIntro: ({ name, emphasis }) => (
+      <>
+        {name('Wizard')} is Oh Hell with two new cards: four{' '}
+        {emphasis('Wizards', '#c9b67e')} that always win the trick they're
+        played in, and four {emphasis('Jesters', 'var(--t-text-dim)')} that
+        always lose.
+      </>
+    ),
+    concepts: [
+      {
+        num: '01',
+        text: '7 cards from a 60-card deck (52 + 4 Wizards + 4 Jesters). Next card flipped sets trump.',
+      },
+      {
+        num: '02',
+        text: 'Bid exact tricks. No hook rule. Wizards/Jesters always legal to play.',
+      },
+      {
+        num: '03',
+        text: 'First Wizard played wins the trick. Jester led? The next non-Jester sets the lead.',
+      },
+      { num: '04', text: 'Hit bid: 20 + 10 × bid. Miss: −10 per trick off. First to 200.' },
+    ],
+  },
+  diminishingWhist: {
+    id: 'diminishingWhist',
+    def: diminishingWhist,
+    era: '—',
+    tagline: 'Hand sizes shrink. Then start over.',
+    renderIntro: ({ name, emphasis }) => (
+      <>
+        {name('Diminishing Whist')} is Whist that {emphasis('contracts')}: hand
+        1 deals seven cards each, then six, five, four, three, two, one — then
+        the cycle restarts at seven. Score is just tricks won, cumulative.
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Hand sizes follow 7-6-5-4-3-2-1 then loop.' },
+      { num: '02', text: "Trump is the dealer's last card, flipped at deal." },
+      { num: '03', text: 'Score = tricks won, cumulative. First to 14 tricks wins.' },
+      {
+        num: '04',
+        text: 'A 1-card hand is its own miniature endgame: pick your suit, pray for trump.',
+      },
+    ],
+  },
+};
+
+export const GAME_ORDER: readonly GameId[] = [
+  'sloppySeconds',
+  'whist',
+  'ohHell',
+  'hearts',
+  'wizard',
+  'diminishingWhist',
+] as const;
+
+export const getCatalogEntry = (id: GameId): GameCatalogEntry => GAME_CATALOG[id];
+
+/**
+ * Scoreboard kind hint per game. Drives which scoreboard component renders in
+ * the sidebar. 'suits' is the Sloppy-Seconds per-suit grid; 'tricks' is the
+ * Whist/Oh Hell/Wizard/Diminishing Whist tricks-board; 'avoidance' is the
+ * Hearts running board.
+ */
+export type ScoreboardKind = 'suits' | 'tricks' | 'avoidance';
+
+export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
+  sloppySeconds: 'suits',
+  whist: 'tricks',
+  ohHell: 'tricks',
+  hearts: 'avoidance',
+  wizard: 'tricks',
+  diminishingWhist: 'tricks',
+};

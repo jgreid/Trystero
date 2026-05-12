@@ -1,0 +1,116 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Trystero v3.0 theme tokens. Night palette is the default; the `.theme-light`
+ * class on the app root swaps to cream. Tokens are read by Tailwind via
+ * arbitrary values, e.g. `bg-[var(--t-panel)] text-[var(--t-gold)]`.
+ *
+ * Verbatim port from artifact/trystero.jsx:5820-5886.
+ */
+
+:root {
+  /* TRYSTERO NIGHT (default) — dark navy + gold + cream */
+  --t-bg: #06080f;
+  --t-modal-bg: #0e1426;
+  --t-modal-backdrop: rgba(0, 0, 0, 0.85);
+  --t-panel: rgba(10, 14, 25, 0.65);
+  --t-panel-soft: rgba(10, 14, 25, 0.55);
+  --t-hand-bar: rgba(255, 255, 255, 0.03);
+
+  --t-text: #fff8e0;
+  --t-text-2: #e8e2d5;
+  --t-text-3: #d8cfb8;
+  --t-text-muted: #b8ac90;
+  --t-text-dim: #9a9078;
+  --t-text-fade: #7a7460;
+  --t-text-fader: #605a48;
+
+  --t-gold: #c9a961;
+  --t-gold-bright: #f4dc8e;
+  --t-gold-mid: #e8c971;
+
+  --t-border-soft: rgba(201, 169, 97, 0.15);
+  --t-border-mid: rgba(201, 169, 97, 0.25);
+  --t-border-strong: rgba(201, 169, 97, 0.45);
+
+  --t-felt-grad-1: #131a2e;
+  --t-felt-grad-2: #0a0e1a;
+  --t-felt-1: rgba(56, 78, 66, 0.50);
+  --t-felt-2: rgba(20, 28, 42, 0.7);
+  --t-felt-3: rgba(10, 14, 25, 0.9);
+  --t-felt-shadow: rgba(0, 0, 0, 0.55);
+  --t-felt-pattern: rgba(201, 169, 97, 0.035);
+  --t-felt-border: rgba(201, 169, 97, 0.25);
+
+  --t-red: #e87070;
+}
+
+.theme-light {
+  --t-bg: #ede4cf;
+  --t-modal-bg: #f5edd8;
+  --t-modal-backdrop: rgba(40, 30, 15, 0.55);
+  --t-panel: rgba(255, 250, 240, 0.92);
+  --t-panel-soft: rgba(255, 250, 240, 0.78);
+  --t-hand-bar: rgba(60, 40, 20, 0.05);
+
+  --t-text: #1a1408;
+  --t-text-2: #2a2418;
+  --t-text-3: #4a4232;
+  --t-text-muted: #6a6450;
+  --t-text-dim: #8a8470;
+  --t-text-fade: #9a8c70;
+  --t-text-fader: #b8ad94;
+
+  --t-gold: #8a6920;
+  --t-gold-bright: #a8843c;
+  --t-gold-mid: #967520;
+
+  --t-border-soft: rgba(140, 100, 30, 0.20);
+  --t-border-mid: rgba(140, 100, 30, 0.35);
+  --t-border-strong: rgba(140, 100, 30, 0.55);
+
+  --t-felt-grad-1: #d8d0bc;
+  --t-felt-grad-2: #c0b89e;
+  --t-felt-1: rgba(170, 195, 158, 0.65);
+  --t-felt-2: rgba(180, 175, 145, 0.40);
+  --t-felt-3: rgba(220, 215, 195, 0.15);
+  --t-felt-shadow: rgba(60, 50, 30, 0.18);
+  --t-felt-pattern: rgba(140, 100, 30, 0.06);
+  --t-felt-border: rgba(140, 100, 40, 0.45);
+
+  --t-red: #a04040;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--t-bg);
+  color: var(--t-text);
+  font-family: 'Outfit', system-ui, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Manual reduce-motion class applied by Settings; mirrors the media query. */
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+html.reduce-motion .hover\:-translate-y-3:hover {
+  transform: none !important;
+}
+

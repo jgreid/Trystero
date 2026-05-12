@@ -1,0 +1,134 @@
+// Versioned localStorage persistence.
+//
+// One key, one blob: `trystero:v1`. The shape is:
+//
+//   {
+//     version: 1,
+//     settings: SettingsSnapshot,
+//     game?: { match: MatchState; hand: HandState }
+//   }
+//
+// If the version doesn't match (future schema bump), the slate gets wiped and
+// the user starts fresh.
+
+import type { HandState, MatchState } from '../../core/types.js';
+import type { GameId } from './gameCatalog.js';
+import type { BotSpeed } from './names.js';
+
+const STORAGE_KEY = 'trystero:v1';
+const SCHEMA_VERSION = 1;
+
+export type SeatStrategyId =
+  | 'human'
+  | 'random'
+  | 'saboteur'
+  | 'tactician'
+  | 'specialist'
+  | 'forecaster'
+  | 'strategist';
+
+export type Theme = 'night' | 'light';
+
+export interface SettingsSnapshot {
+  readonly gameId: GameId;
+  readonly seats: readonly [SeatStrategyId, SeatStrategyId, SeatStrategyId, SeatStrategyId];
+  readonly targetScore?: number;
+  readonly botSpeed: BotSpeed;
+  readonly theme: Theme;
+  readonly reducedMotion: boolean;
+  readonly showAllHands: boolean;
+  readonly showBotReasoning: boolean;
+  readonly showBotSpeech: boolean;
+}
+
+export interface MatchSnapshot {
+  readonly match: MatchState;
+  readonly hand: HandState;
+}
+
+export interface PersistedState {
+  readonly version: typeof SCHEMA_VERSION;
+  readonly settings: SettingsSnapshot;
+  readonly game?: MatchSnapshot;
+}
+
+export const DEFAULT_SETTINGS: SettingsSnapshot = {
+  gameId: 'whist',
+  seats: ['human', 'tactician', 'tactician', 'tactician'],
+  botSpeed: 'normal',
+  theme: 'night',
+  reducedMotion: false,
+  showAllHands: false,
+  showBotReasoning: false,
+  showBotSpeech: true,
+};
+
+// ─── I/O ────────────────────────────────────────────────────────────────────
+
+export function loadState(): PersistedState | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw === null) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isValidPersisted(parsed)) {
+      window.localStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+    return parsed;
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn('[persistence] failed to load; resetting', err);
+    return null;
+  }
+}
+
+export function saveState(state: PersistedState): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn('[persistence] save failed', err);
+  }
+}
+
+// ─── Validation ────────────────────────────────────────────────────────────
+
+const VALID_PHASE_KINDS = new Set(['bidding', 'passing', 'playing', 'scoring']);
+
+function isValidPersisted(x: unknown): x is PersistedState {
+  if (!isObject(x)) return false;
+  if (x.version !== SCHEMA_VERSION) return false;
+  if (!isObject(x.settings)) return false;
+  // If game is present, verify the engine-state shape we care about. Garbage
+  // here would crash useMatch on the first applyMove, so reject early and
+  // fall back to a fresh deal.
+  if (x.game !== undefined) {
+    if (!isObject(x.game)) return false;
+    if (!isValidMatchShape(x.game.match)) return false;
+    if (!isValidHandShape(x.game.hand)) return false;
+  }
+  return true;
+}
+
+function isValidMatchShape(x: unknown): boolean {
+  if (!isObject(x)) return false;
+  if (typeof x.defId !== 'string') return false;
+  if (typeof x.targetScore !== 'number') return false;
+  if (!Array.isArray(x.cumulativeScores) || x.cumulativeScores.length !== 4) return false;
+  return true;
+}
+
+function isValidHandShape(x: unknown): boolean {
+  if (!isObject(x)) return false;
+  if (typeof x.handNumber !== 'number') return false;
+  if (!isObject(x.phase) || typeof x.phase.kind !== 'string') return false;
+  if (!VALID_PHASE_KINDS.has(x.phase.kind)) return false;
+  if (!Array.isArray(x.hands) || x.hands.length !== 4) return false;
+  return true;
+}
+
+function isObject(x: unknown): x is Record<string, unknown> {
+  return typeof x === 'object' && x !== null;
+}

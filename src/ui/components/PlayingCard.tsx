@@ -1,0 +1,163 @@
+// Card face renderer. Port of artifact/trystero.jsx:3255-3351.
+//
+// Standard cards get a cream face, red suits get burgundy, black suits get
+// near-black. Wizards get a deep purple field with gold star; jesters get a
+// pale cream field with slate diamond. Face-down cards show the muted post
+// horn. The hover-lift + ring is gated on `onClick && !disabled`.
+
+import type { Card } from '../../core/types.js';
+import { IS_RED, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
+import { PostHorn } from './PostHorn.js';
+
+export type CardSize = 'sm' | 'md' | 'lg' | 'xl';
+
+const DIMS: Readonly<
+  Record<CardSize, { w: number; h: number; rank: number; symBig: number; corner: number }>
+> = {
+  sm: { w: 36, h: 50, rank: 14, symBig: 18, corner: 3 },
+  md: { w: 60, h: 84, rank: 24, symBig: 32, corner: 4 },
+  lg: { w: 72, h: 100, rank: 32, symBig: 42, corner: 5 },
+  xl: { w: 88, h: 122, rank: 38, symBig: 52, corner: 6 },
+};
+
+export interface PlayingCardProps {
+  readonly card: Card;
+  readonly faceDown?: boolean;
+  readonly onClick?: (card: Card) => void;
+  readonly disabled?: boolean;
+  readonly highlighted?: boolean;
+  readonly dimmed?: boolean;
+  readonly size?: CardSize;
+}
+
+export function PlayingCard({
+  card,
+  faceDown = false,
+  onClick,
+  disabled = false,
+  highlighted = false,
+  dimmed = false,
+  size = 'md',
+}: PlayingCardProps) {
+  const dims = DIMS[size];
+
+  if (faceDown) {
+    return (
+      <div
+        className="rounded-md border shrink-0"
+        style={{
+          width: dims.w,
+          height: dims.h,
+          background: 'linear-gradient(135deg, #131a2e 0%, #0a0e1a 100%)',
+          borderColor: '#2a3550',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+        }}
+      >
+        <div
+          className="flex h-full w-full items-center justify-center"
+          style={{ color: 'var(--t-gold)', opacity: 0.5 }}
+        >
+          <PostHorn size={Math.floor(dims.w * 0.45)} />
+        </div>
+      </div>
+    );
+  }
+
+  const interactive = !!onClick && !disabled;
+
+  const isWizard = card.suit === 'wizard';
+  const isJester = card.suit === 'jester';
+  let background: string;
+  let color: string;
+  let borderColor: string;
+  let cornerLabel: string;
+  let centerSym: string;
+  let centerColor: string;
+
+  if (isWizard) {
+    background = 'linear-gradient(135deg, #2d1b4e 0%, #1a0f30 100%)';
+    color = '#e9d27a';
+    borderColor = highlighted ? 'var(--t-gold)' : '#5a3f8c';
+    cornerLabel = 'W';
+    centerSym = '★';
+    centerColor = '#e9d27a';
+  } else if (isJester) {
+    background = 'linear-gradient(135deg, #efe7d4 0%, #ddd3bc 100%)';
+    color = '#5e6275';
+    borderColor = highlighted ? 'var(--t-gold)' : '#bcb29b';
+    cornerLabel = 'J';
+    centerSym = '✦';
+    centerColor = '#7a7f96';
+  } else {
+    background = '#f4ede0';
+    color = IS_RED[card.suit] ? '#8b1a1a' : '#1a1a1a';
+    borderColor = highlighted ? 'var(--t-gold)' : '#d8cfb8';
+    cornerLabel = rankLabel(card);
+    centerSym = SUIT_SYM[card.suit];
+    centerColor = color;
+  }
+
+  const cornerStyle: React.CSSProperties = {
+    color,
+    fontFamily: 'Outfit, sans-serif',
+    fontSize: dims.rank,
+    fontWeight: 700,
+    lineHeight: 1,
+    letterSpacing: '-0.02em',
+  };
+
+  const handleClick = interactive ? () => onClick!(card) : undefined;
+  const handleKey = interactive
+    ? (e: React.KeyboardEvent<HTMLDivElement>) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick!(card);
+        }
+      }
+    : undefined;
+
+  return (
+    <div
+      role={interactive ? 'button' : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-label={interactive ? `Play ${cornerLabel}${centerSym}` : undefined}
+      aria-disabled={disabled || undefined}
+      onClick={handleClick}
+      onKeyDown={handleKey}
+      className={[
+        'relative shrink-0 select-none rounded-md border-2 transition-all duration-200',
+        interactive ? 'cursor-pointer hover:-translate-y-3 hover:shadow-2xl' : '',
+        highlighted ? 'ring-2' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      style={{
+        width: dims.w,
+        height: dims.h,
+        background,
+        borderColor,
+        boxShadow: isWizard
+          ? '0 2px 10px rgba(90,63,140,0.5), 0 0 18px rgba(233,210,122,0.18)'
+          : '0 2px 6px rgba(0,0,0,0.35)',
+        opacity: dimmed ? 0.35 : 1,
+        transform: highlighted ? 'translateY(-6px)' : 'translateY(0)',
+      }}
+    >
+      {/* big centered suit/special glyph */}
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <span style={{ fontSize: dims.symBig, color: centerColor, lineHeight: 1 }}>{centerSym}</span>
+      </div>
+      {/* top-left corner */}
+      <div className="absolute" style={{ top: dims.corner, left: dims.corner + 2, ...cornerStyle }}>
+        {cornerLabel}
+      </div>
+      {/* bottom-right corner, rotated 180 */}
+      <div
+        className="absolute rotate-180"
+        style={{ bottom: dims.corner, right: dims.corner + 2, ...cornerStyle }}
+      >
+        {cornerLabel}
+      </div>
+    </div>
+  );
+}

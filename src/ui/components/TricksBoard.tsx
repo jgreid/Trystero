@@ -1,0 +1,115 @@
+// Tricks-board scoreboard variant. Used by Whist, Oh Hell, Wizard (Sprint 2
+// expands this with the bid-tension summary). Port of
+// artifact/trystero.jsx:3821-3938.
+//
+// Sprint 1: tricks won this hand + trump indicator. No bid columns yet.
+
+import type { HandState, SeatIndex, Trump } from '../../core/types.js';
+import { IS_RED, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
+
+interface TricksBoardProps {
+  readonly state: HandState;
+  readonly playerNames: readonly [string, string, string, string];
+  readonly cumulativeScores: readonly [number, number, number, number];
+}
+
+export function TricksBoard({ state, playerNames, cumulativeScores }: TricksBoardProps) {
+  const tricks = countTricks(state);
+
+  return (
+    <div
+      className="rounded-xl p-2"
+      style={{
+        background: 'var(--t-panel)',
+        border: '1px solid rgba(201,169,97,0.28)',
+        boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
+      }}
+    >
+      <div
+        className="mb-1 flex items-baseline justify-between border-b pb-1"
+        style={{ borderColor: 'var(--t-border-mid)' }}
+      >
+        <div
+          className="text-xs font-semibold uppercase tracking-widest"
+          style={{
+            color: 'var(--t-gold-bright)',
+            fontFamily: 'Outfit, sans-serif',
+            letterSpacing: '0.18em',
+          }}
+        >
+          tricks
+        </div>
+        <TrumpReadout trump={state.trump} />
+      </div>
+      <div className="space-y-1">
+        {([0, 1, 2, 3] as const).map((seat) => (
+          <div key={seat} className="flex items-center justify-between rounded px-1 py-0.5">
+            <span
+              className="text-sm"
+              style={{
+                fontFamily: 'Cormorant Garamond, serif',
+                fontStyle: 'italic',
+                color: seat === 0 ? 'var(--t-text)' : 'var(--t-text-3)',
+              }}
+            >
+              {playerNames[seat]}
+            </span>
+            <div className="flex items-baseline gap-3" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+              <span style={{ fontSize: '1.1rem', color: 'var(--t-text)', fontWeight: 700 }}>
+                {tricks[seat]}
+              </span>
+              <span className="text-xs" style={{ color: 'var(--t-text-fade)' }}>
+                trick{tricks[seat] === 1 ? '' : 's'}
+              </span>
+              <span
+                className="text-[11px] uppercase tracking-widest"
+                style={{ color: 'var(--t-gold-mid)' }}
+              >
+                {cumulativeScores[seat]}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TrumpReadout({ trump }: { trump: Trump }) {
+  return (
+    <div className="flex items-center gap-1.5 text-xs" style={{ fontFamily: 'Outfit, sans-serif' }}>
+      <span
+        className="uppercase tracking-widest"
+        style={{ color: 'var(--t-text-muted)', letterSpacing: '0.14em' }}
+      >
+        trump
+      </span>
+      <span
+        className="leading-none"
+        style={{
+          fontSize: '1.4rem',
+          color: trump.suit && IS_RED[trump.suit] ? 'var(--t-red)' : 'var(--t-gold-bright)',
+        }}
+      >
+        {trump.suit ? SUIT_SYM[trump.suit] : '—'}
+      </span>
+      {trump.flippedCard && (
+        <span
+          className="text-[10px]"
+          style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
+        >
+          ({rankLabel(trump.flippedCard)})
+        </span>
+      )}
+    </div>
+  );
+}
+
+function countTricks(state: HandState): readonly [number, number, number, number] {
+  const counts: [number, number, number, number] = [0, 0, 0, 0];
+  for (const t of state.completedTricks) counts[t.winner]++;
+  return counts;
+}
+
+// Silence unused-import lint when only used as a type internally.
+export type { SeatIndex };

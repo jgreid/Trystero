@@ -1,0 +1,401 @@
+// Game-specific scoreboard variants:
+//   <SuitsBoard>   — Sloppy Seconds: per-suit captured points, second-place gold
+//   <SuitPulse>    — Sloppy Seconds: bar chart of points still in play
+//   <HeartsBoard>  — Hearts: hearts + Q♠ + points so far, with moon watch
+//
+// All three read engine state directly (HandState + MatchState). They're sized
+// to drop into the App sidebar.
+
+import type {
+  Card,
+  HandState,
+  Suit,
+  SeatIndex,
+} from '../../core/types.js';
+import { STANDARD_SUITS } from '../../core/types.js';
+import { IS_RED, SUIT_SYM } from '../data/cardLabels.js';
+
+const POINTS_PER_RANK = (rank: number): number => (rank === 14 ? 1 : rank);
+const TOTAL_PER_SUIT = 104; // 2 + 3 + ... + 14 = 104
+
+interface BoardProps {
+  readonly state: HandState;
+  readonly playerNames: readonly [string, string, string, string];
+  readonly cumulativeScores: readonly [number, number, number, number];
+}
+
+// ─── Sloppy Seconds: per-suit captured points ───────────────────────────────
+
+export function SuitsBoard({ state, playerNames, cumulativeScores }: BoardProps) {
+  const seats = [0, 1, 2, 3] as const;
+  return (
+    <div
+      className="rounded-xl p-2"
+      style={{
+        background: 'var(--t-panel)',
+        border: '1px solid rgba(201,169,97,0.28)',
+        boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
+      }}
+    >
+      <BoardHeader title="suit standings" />
+      <div className="mb-1 grid grid-cols-[32px_1fr_1fr_1fr_1fr] gap-1 px-0.5">
+        <div />
+        {seats.map((s) => (
+          <div
+            key={s}
+            className="text-center text-xs font-bold uppercase tracking-wider"
+            style={{
+              color: s === 0 ? 'var(--t-text)' : 'var(--t-text-3)',
+              fontFamily: 'Outfit, sans-serif',
+              letterSpacing: '0.12em',
+            }}
+          >
+            {playerNames[s].slice(0, 4)}
+          </div>
+        ))}
+      </div>
+      <div className="space-y-0">
+        {STANDARD_SUITS.map((suit) => {
+          const points = seats.map((s) => pointsInSuit(state.wonCards[s], suit));
+          const max = Math.max(...points);
+          const uniq = [...new Set(points)].sort((a, b) => b - a);
+          const second = uniq[1];
+          const isTrump = state.trump.suit === suit;
+          const isOut = state.trump.ineligible === suit;
+          return (
+            <div
+              key={suit}
+              className="grid grid-cols-[32px_1fr_1fr_1fr_1fr] items-center gap-1 rounded px-0.5 py-0.5"
+              style={{ background: isTrump ? 'var(--t-border-soft)' : 'transparent' }}
+            >
+              <div className="flex items-center gap-0.5">
+                <span
+                  className="leading-none"
+                  style={{
+                    fontSize: '1.7rem',
+                    color: IS_RED[suit] ? 'var(--t-red)' : isTrump ? 'var(--t-gold-bright)' : 'var(--t-text)',
+                    opacity: isOut ? 0.4 : 1,
+                    textShadow: '0 1px 2px rgba(0,0,0,0.4)',
+                  }}
+                >
+                  {SUIT_SYM[suit]}
+                </span>
+                {isTrump && (
+                  <span
+                    className="text-[10px] font-bold leading-none"
+                    style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
+                  >
+                    T
+                  </span>
+                )}
+                {isOut && (
+                  <span
+                    className="text-[10px] leading-none"
+                    style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
+                  >
+                    ×
+                  </span>
+                )}
+              </div>
+              {seats.map((s) => {
+                const pts = points[s]!;
+                const isFirst = pts === max && max > 0;
+                const isSecond = second !== undefined && pts === second;
+                return (
+                  <div
+                    key={s}
+                    className="text-center"
+                    style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '1.4rem', lineHeight: 1.05 }}
+                  >
+                    <span
+                      style={{
+                        color: isSecond ? 'var(--t-gold-bright)' : isFirst ? 'var(--t-red)' : 'var(--t-text)',
+                        fontWeight: isSecond ? 800 : isFirst ? 700 : 600,
+                        opacity: pts === 0 ? 0.42 : 1,
+                      }}
+                    >
+                      {pts}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+      <CumulativeFooter playerNames={playerNames} scores={cumulativeScores} />
+    </div>
+  );
+}
+
+// ─── Sloppy Seconds: suit-points still in play ──────────────────────────────
+
+export function SuitPulse({ state }: { readonly state: HandState }) {
+  const trickPlays = state.phase.kind === 'playing' ? state.phase.trick.plays : [];
+  return (
+    <div
+      className="mt-2 rounded-xl p-2"
+      style={{
+        background: 'var(--t-panel)',
+        border: '1px solid var(--t-border-mid)',
+        boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
+      }}
+    >
+      <BoardHeader title="suit pulse" />
+      <div className="space-y-1.5">
+        {STANDARD_SUITS.map((suit) => {
+          let inHands = 0;
+          for (const seat of [0, 1, 2, 3] as const) {
+            for (const c of state.hands[seat]) {
+              if (c.suit === suit) inHands += POINTS_PER_RANK(c.rank);
+            }
+          }
+          let inTrick = 0;
+          for (const p of trickPlays) {
+            if (p.card.suit === suit) inTrick += POINTS_PER_RANK(p.card.rank);
+          }
+          const alive = inHands + inTrick;
+          const fillPct = (alive / TOTAL_PER_SUIT) * 100;
+          return (
+            <div key={suit} className="flex items-center gap-2 pr-2">
+              <span
+                className="text-center leading-none"
+                style={{
+                  fontSize: '1.2rem',
+                  color: IS_RED[suit] ? 'var(--t-red)' : 'var(--t-text)',
+                  width: 18,
+                  opacity: alive === 0 ? 0.35 : 1,
+                }}
+              >
+                {SUIT_SYM[suit]}
+              </span>
+              <div
+                className="h-2.5 flex-1 overflow-hidden rounded-full"
+                style={{ background: 'var(--t-border-soft)' }}
+              >
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${fillPct}%`,
+                    background:
+                      alive === 0
+                        ? 'transparent'
+                        : 'linear-gradient(90deg, var(--t-gold-mid), var(--t-gold-bright))',
+                    boxShadow: alive > 0 ? '0 0 6px var(--t-border-strong)' : 'none',
+                  }}
+                />
+              </div>
+              <div
+                className="text-right"
+                style={{
+                  fontFamily: 'JetBrains Mono, monospace',
+                  fontSize: '0.78rem',
+                  color: alive === 0 ? 'var(--t-text-fade)' : 'var(--t-text-2)',
+                  width: 42,
+                  lineHeight: 1.05,
+                }}
+              >
+                <span style={{ fontWeight: 600 }}>{alive}</span>
+                <span style={{ color: 'var(--t-text-fade)', fontSize: '0.7rem' }}>
+                  /{TOTAL_PER_SUIT}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div
+        className="mt-2 border-t pt-1.5 text-[10px] italic uppercase"
+        style={{
+          color: 'var(--t-text-fade)',
+          fontFamily: 'Outfit, sans-serif',
+          borderColor: 'var(--t-border-soft)',
+          letterSpacing: '0.2em',
+        }}
+      >
+        points still up for grabs
+      </div>
+    </div>
+  );
+}
+
+// ─── Hearts: hearts + Q♠ + total points + moon watch ────────────────────────
+
+export function HeartsBoard({ state, playerNames, cumulativeScores }: BoardProps) {
+  const seats = [0, 1, 2, 3] as const;
+  const stats = seats.map((s) => heartsStats(state.wonCards[s]));
+  const totalPoints = stats.reduce((sum, x) => sum + x.points, 0);
+  const concentratorIdx = totalPoints > 0 ? stats.findIndex((x) => x.points === totalPoints) : -1;
+  const possibleMoon = totalPoints >= 13 && concentratorIdx >= 0;
+
+  return (
+    <div
+      className="rounded-xl p-2"
+      style={{
+        background: 'var(--t-panel)',
+        border: '1px solid rgba(201,169,97,0.28)',
+        boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
+      }}
+    >
+      <div
+        className="mb-1 flex items-baseline justify-between border-b pb-1"
+        style={{ borderColor: 'var(--t-border-mid)' }}
+      >
+        <div
+          className="text-xs font-semibold uppercase tracking-widest"
+          style={{
+            color: 'var(--t-gold-bright)',
+            fontFamily: 'Outfit, sans-serif',
+            letterSpacing: '0.18em',
+          }}
+        >
+          points this hand
+        </div>
+        <div
+          className="text-[10px] uppercase tracking-widest"
+          style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
+        >
+          lower wins
+        </div>
+      </div>
+      <div className="space-y-1">
+        {seats.map((s) => {
+          const x = stats[s]!;
+          return (
+            <div key={s} className="flex items-center justify-between rounded px-1 py-0.5">
+              <div className="flex min-w-0 items-baseline gap-2">
+                <span
+                  className="truncate text-sm"
+                  style={{
+                    fontFamily: 'Cormorant Garamond, serif',
+                    fontStyle: 'italic',
+                    color: s === 0 ? 'var(--t-text)' : 'var(--t-text-3)',
+                  }}
+                >
+                  {playerNames[s]}
+                </span>
+                {x.hearts > 0 && (
+                  <span
+                    className="flex items-baseline gap-0.5 text-[10px]"
+                    style={{ color: 'var(--t-red)', fontFamily: 'JetBrains Mono, monospace' }}
+                  >
+                    <span style={{ fontSize: '0.85rem' }}>♥</span>
+                    {x.hearts}
+                  </span>
+                )}
+                {x.hasQueen && (
+                  <span
+                    className="text-[10px] font-bold"
+                    style={{ color: 'var(--t-red)', fontFamily: 'JetBrains Mono, monospace' }}
+                  >
+                    ♠Q
+                  </span>
+                )}
+              </div>
+              <div className="flex items-baseline gap-2" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                <span
+                  style={{
+                    fontSize: '1.1rem',
+                    color:
+                      x.points === 0
+                        ? 'var(--t-gold-bright)'
+                        : x.points >= 13
+                          ? 'var(--t-red)'
+                          : 'var(--t-text)',
+                    fontWeight: 700,
+                  }}
+                >
+                  {x.points}
+                </span>
+                <span className="text-xs" style={{ color: 'var(--t-text-fade)' }}>
+                  pt{x.points === 1 ? '' : 's'}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {possibleMoon && stats[concentratorIdx]!.points >= 20 && (
+        <div
+          className="mt-1.5 border-t pt-1.5 text-center text-[10px] uppercase tracking-widest"
+          style={{
+            color: 'var(--t-gold-mid)',
+            fontFamily: 'Outfit, sans-serif',
+            letterSpacing: '0.18em',
+            borderColor: 'var(--t-border-soft)',
+          }}
+        >
+          ✦ {playerNames[concentratorIdx as SeatIndex]} could shoot the moon
+        </div>
+      )}
+      <CumulativeFooter playerNames={playerNames} scores={cumulativeScores} />
+    </div>
+  );
+}
+
+// ─── Shared bits ────────────────────────────────────────────────────────────
+
+function BoardHeader({ title }: { title: string }) {
+  return (
+    <div
+      className="mb-1 border-b pb-1 text-xs font-semibold uppercase tracking-widest"
+      style={{
+        color: 'var(--t-gold-bright)',
+        fontFamily: 'Outfit, sans-serif',
+        borderColor: 'var(--t-border-mid)',
+        letterSpacing: '0.18em',
+      }}
+    >
+      {title}
+    </div>
+  );
+}
+
+function CumulativeFooter({
+  playerNames,
+  scores,
+}: {
+  readonly playerNames: readonly [string, string, string, string];
+  readonly scores: readonly [number, number, number, number];
+}) {
+  const seats = [0, 1, 2, 3] as const;
+  return (
+    <div
+      className="mt-2 grid grid-cols-4 gap-2 border-t pt-2 text-[11px] uppercase tracking-widest"
+      style={{ borderColor: 'var(--t-border-soft)', color: 'var(--t-text-muted)' }}
+    >
+      {seats.map((s) => (
+        <div key={s} className="text-center">
+          <div style={{ color: 'var(--t-text-muted)' }}>{playerNames[s].slice(0, 4)}</div>
+          <div
+            className="mt-0.5"
+            style={{
+              color: 'var(--t-gold-bright)',
+              fontFamily: 'Outfit, sans-serif',
+              fontSize: '1.05rem',
+              fontWeight: 600,
+            }}
+          >
+            {scores[s]}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function pointsInSuit(cards: readonly Card[], suit: Suit): number {
+  let total = 0;
+  for (const c of cards) if (c.suit === suit) total += POINTS_PER_RANK(c.rank);
+  return total;
+}
+
+function heartsStats(cards: readonly Card[]): { hearts: number; hasQueen: boolean; points: number } {
+  let hearts = 0;
+  let hasQueen = false;
+  for (const c of cards) {
+    if (c.suit === 'hearts') hearts++;
+    else if (c.suit === 'spades' && c.rank === 12) hasQueen = true;
+  }
+  return { hearts, hasQueen, points: hearts + (hasQueen ? 13 : 0) };
+}
