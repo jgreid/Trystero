@@ -104,16 +104,29 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   }, [match, hand, onChange]);
 
   // ─── Re-deal on def-id change ────────────────────────────────────────────
+  // `seed` and `targetScore` are intentionally NOT in the dep array: changes
+  // to them take effect on the next reset() call, not mid-match. The current
+  // values are read at re-deal time. Adding them here would create
+  // surprising no-op renders (the early-return on def.id sameness would
+  // swallow them silently).
   const defIdRef = useRef(def.id);
+  const latestSeed = useRef(seed);
+  const latestTarget = useRef(targetScore);
+  latestSeed.current = seed;
+  latestTarget.current = targetScore;
   useEffect(() => {
     if (defIdRef.current === def.id) return;
     defIdRef.current = def.id;
-    rngRef.current = seed !== undefined ? mulberry32(seed) : unseededPrng();
-    const fresh = makeMatch(def, targetScore !== undefined ? { targetScore } : undefined);
+    rngRef.current =
+      latestSeed.current !== undefined ? mulberry32(latestSeed.current) : unseededPrng();
+    const fresh = makeMatch(
+      def,
+      latestTarget.current !== undefined ? { targetScore: latestTarget.current } : undefined,
+    );
     setMatch(fresh);
     setHand(dealHand(def, fresh, rngRef.current));
     setLog([]);
-  }, [def, seed, targetScore]);
+  }, [def]);
 
   // ─── Move submission ─────────────────────────────────────────────────────
   const submit = useCallback(

@@ -19,7 +19,7 @@ import { passReceiver } from './data/seatPosition.js';
 import type { SeatPosition } from './data/seatPosition.js';
 import { STRATEGY_META } from './data/strategyMeta.js';
 import { pickBotSpeech, type SpeechEvent } from './data/botLines.js';
-import type { SeatStrategyId } from './data/persistence.js';
+import type { MatchSnapshot, SeatStrategyId } from './data/persistence.js';
 import { BidBadge } from './components/BidBadge.js';
 import { BidPicker } from './components/BidPicker.js';
 import { BotPanel } from './components/BotPanel.js';
@@ -97,8 +97,8 @@ export function App() {
   }, [settings.seats, botNames]);
 
   const onMatchChange = useCallback(
-    (snap: { match: ReturnType<typeof Object>; hand: ReturnType<typeof Object> }) => {
-      persistGame(snap as never);
+    (snap: MatchSnapshot) => {
+      persistGame(snap);
     },
     [persistGame],
   );
@@ -1016,9 +1016,3 @@ function phaseSubtitle(state: HandState, seat: SeatIndex): string | undefined {
   if (state.phase.kind === 'playing') return 'your turn to play';
   return undefined;
 }
-
-// silence unused-arg lint when seat unused in subtitle
-void phaseSubtitle;
-
-// re-export to bypass unused-import warning in TS with verbatimModuleSyntax
-export type { SeatPosition };

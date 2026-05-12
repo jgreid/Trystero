@@ -93,23 +93,39 @@ export function saveState(state: PersistedState): void {
   }
 }
 
-export function clearMatchSnapshot(): void {
-  const cur = loadState();
-  if (cur === null) return;
-  const { game: _game, ...rest } = cur;
-  saveState({ ...rest, version: SCHEMA_VERSION });
-}
-
 // ─── Validation ────────────────────────────────────────────────────────────
+
+const VALID_PHASE_KINDS = new Set(['bidding', 'passing', 'playing', 'scoring']);
 
 function isValidPersisted(x: unknown): x is PersistedState {
   if (!isObject(x)) return false;
   if (x.version !== SCHEMA_VERSION) return false;
   if (!isObject(x.settings)) return false;
-  // Coarse validation — the deeper shape is validated implicitly when we try
-  // to dispatch on it. A more thorough check could mirror the engine types,
-  // but that adds maintenance burden vs. the very low malicious-input surface
-  // here (it's the user's own browser).
+  // If game is present, verify the engine-state shape we care about. Garbage
+  // here would crash useMatch on the first applyMove, so reject early and
+  // fall back to a fresh deal.
+  if (x.game !== undefined) {
+    if (!isObject(x.game)) return false;
+    if (!isValidMatchShape(x.game.match)) return false;
+    if (!isValidHandShape(x.game.hand)) return false;
+  }
+  return true;
+}
+
+function isValidMatchShape(x: unknown): boolean {
+  if (!isObject(x)) return false;
+  if (typeof x.defId !== 'string') return false;
+  if (typeof x.targetScore !== 'number') return false;
+  if (!Array.isArray(x.cumulativeScores) || x.cumulativeScores.length !== 4) return false;
+  return true;
+}
+
+function isValidHandShape(x: unknown): boolean {
+  if (!isObject(x)) return false;
+  if (typeof x.handNumber !== 'number') return false;
+  if (!isObject(x.phase) || typeof x.phase.kind !== 'string') return false;
+  if (!VALID_PHASE_KINDS.has(x.phase.kind)) return false;
+  if (!Array.isArray(x.hands) || x.hands.length !== 4) return false;
   return true;
 }
 
