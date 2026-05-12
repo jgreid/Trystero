@@ -1,6 +1,7 @@
-// UI-side catalog of the five games: tagline, era, intro paragraph fragments,
+// UI-side catalog of the games: tagline, era, intro paragraph fragments,
 // and numbered concept cards for the welcome modal. Ported from
-// artifact/trystero.jsx:4770-4866.
+// artifact/trystero.jsx:4770-4866; Diminishing Whist added as a 6th option
+// validating the variable-hand-size dimension (G-1 in PROJECT.md §10.3).
 //
 // The engine's GameDef carries the rulesText (long-form, for the Settings
 // rules tab); this file carries the *welcome* copy: short, evocative,
@@ -8,6 +9,7 @@
 
 import type { ReactNode } from 'react';
 import {
+  diminishingWhist,
   hearts,
   ohHell,
   sloppySeconds,
@@ -16,7 +18,13 @@ import {
 } from '../../games/index.js';
 import type { GameDef } from '../../core/types.js';
 
-export type GameId = 'sloppySeconds' | 'whist' | 'ohHell' | 'hearts' | 'wizard';
+export type GameId =
+  | 'sloppySeconds'
+  | 'whist'
+  | 'ohHell'
+  | 'hearts'
+  | 'wizard'
+  | 'diminishingWhist';
 
 export interface GameCatalogEntry {
   readonly id: GameId;
@@ -155,6 +163,28 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '04', text: 'Hit bid: 20 + 10 × bid. Miss: −10 per trick off. First to 200.' },
     ],
   },
+  diminishingWhist: {
+    id: 'diminishingWhist',
+    def: diminishingWhist,
+    era: '—',
+    tagline: 'Hand sizes shrink. Then start over.',
+    renderIntro: ({ name, emphasis }) => (
+      <>
+        {name('Diminishing Whist')} is Whist that {emphasis('contracts')}: hand
+        1 deals seven cards each, then six, five, four, three, two, one — then
+        the cycle restarts at seven. Score is just tricks won, cumulative.
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Hand sizes follow 7-6-5-4-3-2-1 then loop.' },
+      { num: '02', text: "Trump is the dealer's last card, flipped at deal." },
+      { num: '03', text: 'Score = tricks won, cumulative. First to 14 tricks wins.' },
+      {
+        num: '04',
+        text: 'A 1-card hand is its own miniature endgame: pick your suit, pray for trump.',
+      },
+    ],
+  },
 };
 
 export const GAME_ORDER: readonly GameId[] = [
@@ -163,6 +193,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'ohHell',
   'hearts',
   'wizard',
+  'diminishingWhist',
 ] as const;
 
 export const getCatalogEntry = (id: GameId): GameCatalogEntry => GAME_CATALOG[id];
@@ -170,7 +201,8 @@ export const getCatalogEntry = (id: GameId): GameCatalogEntry => GAME_CATALOG[id
 /**
  * Scoreboard kind hint per game. Drives which scoreboard component renders in
  * the sidebar. 'suits' is the Sloppy-Seconds per-suit grid; 'tricks' is the
- * Whist/Oh Hell/Wizard tricks-board; 'avoidance' is the Hearts running board.
+ * Whist/Oh Hell/Wizard/Diminishing Whist tricks-board; 'avoidance' is the
+ * Hearts running board.
  */
 export type ScoreboardKind = 'suits' | 'tricks' | 'avoidance';
 
@@ -180,4 +212,5 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   ohHell: 'tricks',
   hearts: 'avoidance',
   wizard: 'tricks',
+  diminishingWhist: 'tricks',
 };

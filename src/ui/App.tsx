@@ -27,6 +27,8 @@ import { HandFan } from './components/HandFan.js';
 import { HandSummaryModal } from './components/HandSummaryModal.js';
 import { HandoffOverlay } from './components/HandoffOverlay.js';
 import { LiveAnnouncer } from './components/LiveAnnouncer.js';
+import { ReplayViewer } from './components/ReplayViewer.js';
+import { useReplayRecorder } from './hooks/useReplayRecorder.js';
 import { PassPicker } from './components/PassPicker.js';
 import { PostHorn } from './components/PostHorn.js';
 import { SettingsModal } from './components/SettingsModal.js';
@@ -323,6 +325,10 @@ export function App() {
   const lastTrick: CompletedTrick | null =
     hand.completedTricks.length > 0 ? hand.completedTricks.at(-1)! : null;
 
+  // ─── Replay recording ────────────────────────────────────────────────────
+  const replay = useReplayRecorder(hand);
+  const [replayOpen, setReplayOpen] = useState(false);
+
   // ─── ARIA live announcer ────────────────────────────────────────────────
   const lastAnnouncedTrick = useRef(0);
   const lastAnnouncedPhase = useRef<string>(hand.phase.kind);
@@ -426,7 +432,12 @@ export function App() {
               cumulativeScores={match.cumulativeScores as readonly [number, number, number, number]}
             />
           )}
-          <MatchBadge match={match} lowScoreWins={def.lowScoreWins} />
+          <MatchBadge
+            match={match}
+            lowScoreWins={def.lowScoreWins}
+            currentHandSize={hand.hands[0].length + hand.completedTricks.length}
+            handSizeVaries={gameId === 'diminishingWhist'}
+          />
           {observationMode && (
             <TournamentControls
               active={tournament?.active === true}
@@ -529,7 +540,7 @@ export function App() {
         />
       )}
 
-      {showSummary && hand.phase.kind === 'scoring' && !tournament && (
+      {showSummary && hand.phase.kind === 'scoring' && !tournament && !replayOpen && (
         <HandSummaryModal
           gameId={gameId}
           result={hand.phase.result}
@@ -537,6 +548,7 @@ export function App() {
           playerNames={playerNames}
           gameOver={gameOver}
           winnerSeats={match.winners}
+          {...(replay.snapshots.length > 1 ? { onReplay: () => setReplayOpen(true) } : {})}
           onContinue={() => {
             if (gameOver) {
               clearGame();
@@ -545,6 +557,14 @@ export function App() {
               advance();
             }
           }}
+        />
+      )}
+
+      {replayOpen && (
+        <ReplayViewer
+          snapshots={replay.snapshots}
+          playerNames={playerNames}
+          onClose={() => setReplayOpen(false)}
         />
       )}
     </div>
@@ -857,9 +877,13 @@ function SeatSlot({
 function MatchBadge({
   match,
   lowScoreWins,
+  currentHandSize,
+  handSizeVaries,
 }: {
   readonly match: { handNumber: number; targetScore: number };
   readonly lowScoreWins: boolean;
+  readonly currentHandSize: number;
+  readonly handSizeVaries: boolean;
 }) {
   return (
     <div
@@ -876,6 +900,18 @@ function MatchBadge({
       <span className="mx-1" style={{ color: 'var(--t-text)' }}>
         {match.handNumber}
       </span>
+      {handSizeVaries && (
+        <>
+          <span className="uppercase">·</span>
+          <span
+            className="mx-1"
+            style={{ color: 'var(--t-gold-mid)', fontFamily: 'JetBrains Mono, monospace' }}
+            title="cards dealt this hand"
+          >
+            {currentHandSize}c
+          </span>
+        </>
+      )}
       <span className="uppercase">·</span>
       <span className="mx-1 uppercase">target</span>
       <span style={{ color: 'var(--t-text)' }}>{match.targetScore}</span>

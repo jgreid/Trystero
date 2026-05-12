@@ -22,6 +22,7 @@ export interface HandSummaryModalProps {
   readonly winnerSeats: readonly number[] | null;
   readonly continueLabel?: string;
   readonly onContinue: () => void;
+  readonly onReplay?: () => void;
 }
 
 const SEATS = [0, 1, 2, 3] as const;
@@ -35,6 +36,7 @@ export function HandSummaryModal({
   winnerSeats,
   continueLabel,
   onContinue,
+  onReplay,
 }: HandSummaryModalProps) {
   const heading = gameOver
     ? formatWinnerHeading(winnerSeats, playerNames)
@@ -105,28 +107,54 @@ export function HandSummaryModal({
           big
         />
 
-        <button
-          type="button"
-          onClick={onContinue}
-          className="mt-6 w-full rounded-md py-3 text-sm font-semibold uppercase tracking-widest transition-colors"
-          style={{
-            background: 'transparent',
-            color: 'var(--t-gold-bright)',
-            border: '1px solid var(--t-gold)',
-            fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.18em',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = 'var(--t-gold)';
-            e.currentTarget.style.color = '#0a0e1a';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = 'transparent';
-            e.currentTarget.style.color = 'var(--t-gold-bright)';
-          }}
-        >
-          {continueLabel ?? (gameOver ? 'New Match' : 'Next Hand')}
-        </button>
+        <div className="mt-6 flex flex-col items-stretch gap-2 sm:flex-row">
+          {onReplay && (
+            <button
+              type="button"
+              onClick={onReplay}
+              className="rounded-md border px-4 py-3 text-sm font-semibold uppercase tracking-widest transition-colors sm:flex-1"
+              style={{
+                background: 'transparent',
+                color: 'var(--t-text-muted)',
+                borderColor: 'var(--t-border-mid)',
+                fontFamily: 'Outfit, sans-serif',
+                letterSpacing: '0.18em',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.color = 'var(--t-gold-bright)';
+                e.currentTarget.style.borderColor = 'var(--t-gold)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.color = 'var(--t-text-muted)';
+                e.currentTarget.style.borderColor = 'var(--t-border-mid)';
+              }}
+            >
+              Replay hand
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onContinue}
+            className="rounded-md border px-4 py-3 text-sm font-semibold uppercase tracking-widest transition-colors sm:flex-[2]"
+            style={{
+              background: 'transparent',
+              color: 'var(--t-gold-bright)',
+              borderColor: 'var(--t-gold)',
+              fontFamily: 'Outfit, sans-serif',
+              letterSpacing: '0.18em',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = 'var(--t-gold)';
+              e.currentTarget.style.color = '#0a0e1a';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = 'transparent';
+              e.currentTarget.style.color = 'var(--t-gold-bright)';
+            }}
+          >
+            {continueLabel ?? (gameOver ? 'New Match' : 'Next Hand')}
+          </button>
+        </div>
       </div>
     </div>
   );
