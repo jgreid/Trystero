@@ -135,11 +135,10 @@ Bot-strength regression numbers (CI sample sizes; full empirical ladder is a sep
 
 ## What's not here yet
 
-The engine, all six bots, and the Stage 3 wire format are complete. Remaining work:
+The engine, all six bots, the React UI (at v3.0 feature parity, including pass-and-play hot-seat), and the Stage 3 wire format are complete. Remaining work:
 
 - **Transport layer for multiplayer** — Cloudflare Workers + Durable Objects, WebSocket framing, lobby / matchmaking. The wire format ([`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md)) is transport-agnostic.
-- **UI** — pass-and-play and hot-seat (browser). The engine API and the wire `PlayerView` are stable.
-- **New games** — Knockout Whist (variable hand size), Spades (partnerships), Euchre (bowers). See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md) §10 in `artifact/PROJECT.md`.
+- **New games** — Knockout Whist (variable seat count), Spades (partnerships), Euchre (bowers). See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md) and §10 in `artifact/PROJECT.md`.
 
 ---
 
