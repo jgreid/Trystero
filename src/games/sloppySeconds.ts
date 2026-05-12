@@ -8,7 +8,7 @@
 
 import type { GameDef, HandPhase, OnCardPlayedContext, OnCardPlayedResult } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
-import { composeLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
+import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
 import { composeScoring, minimumFloor, secondPlaceSuitPoints } from '../modules/scoring.js';
 
@@ -63,7 +63,7 @@ export const sloppySeconds: GameDef = {
     phase: startInTrick,
   }),
 
-  legalMoves: composeLegalMoves(mustFollowLead),
+  legalMoves: intersectLegalMoves(mustFollowLead),
   onCardPlayed: ssOnCardPlayed,
   firstLeader: leftOfDealer,
 

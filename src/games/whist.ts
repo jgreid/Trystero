@@ -3,7 +3,7 @@
 
 import type { GameDef, HandPhase } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
-import { composeLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
+import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
 import { composeScoring, trickCount } from '../modules/scoring.js';
 
@@ -39,7 +39,7 @@ export const whist: GameDef = {
     };
   },
 
-  legalMoves: composeLegalMoves(mustFollowLead),
+  legalMoves: intersectLegalMoves(mustFollowLead),
   onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus, trumpJustSet: false }),
   firstLeader: leftOfDealer,
 

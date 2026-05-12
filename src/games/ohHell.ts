@@ -4,15 +4,15 @@
 
 import type { GameDef, HandPhase, BiddingProtocol, SeatIndex } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
-import { composeLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
+import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
-import { composeScoring, ohHellBidPayoff } from '../modules/scoring.js';
+import { composeScoring, ohHellBidPayoff, ohHellPayoff } from '../modules/scoring.js';
 
 const ohHellBidding: BiddingProtocol = {
   firstBidder: ({ dealer }) => (((dealer + 1) % 4) as SeatIndex),
   hookRule: true,
   maxBid: (handSize) => handSize,
-  payoff: (tricks, bid) => (tricks === bid ? bid * 10 + 10 : 0),
+  payoff: ohHellPayoff,
 };
 
 const biddingPhaseFor = (firstBidder: SeatIndex): HandPhase => ({
@@ -47,7 +47,7 @@ export const ohHell: GameDef = {
     };
   },
 
-  legalMoves: composeLegalMoves(mustFollowLead),
+  legalMoves: intersectLegalMoves(mustFollowLead),
   onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus, trumpJustSet: false }),
   firstLeader: leftOfDealer,
 

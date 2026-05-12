@@ -8,16 +8,16 @@
 
 import type { GameDef, HandPhase, BiddingProtocol, SeatIndex } from '../core/types.js';
 import { WIZARD_60 } from '../modules/deck.js';
-import { composeLegalMoves, mustFollowLeadOrSpecial } from '../modules/legalMoves.js';
+import { intersectLegalMoves, mustFollowLeadOrSpecial } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
-import { composeScoring, wizardBidPayoff } from '../modules/scoring.js';
+import { composeScoring, wizardBidPayoff, wizardPayoff } from '../modules/scoring.js';
 import { isSpecialCard } from '../core/types.js';
 
 const wizardBidding: BiddingProtocol = {
   firstBidder: ({ dealer }) => (((dealer + 1) % 4) as SeatIndex),
   hookRule: false,
   maxBid: (handSize) => handSize,
-  payoff: (tricks, bid) => (tricks === bid ? 20 + 10 * bid : -10 * Math.abs(tricks - bid)),
+  payoff: wizardPayoff,
 };
 
 const biddingPhaseFor = (firstBidder: SeatIndex): HandPhase => ({
@@ -66,7 +66,7 @@ export const wizard: GameDef = {
     };
   },
 
-  legalMoves: composeLegalMoves(mustFollowLeadOrSpecial),
+  legalMoves: intersectLegalMoves(mustFollowLeadOrSpecial),
   onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus, trumpJustSet: false }),
   firstLeader: leftOfDealer,
 

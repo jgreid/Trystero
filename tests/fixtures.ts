@@ -1,0 +1,212 @@
+// Shared test fixtures. Card and state builders, seat-tuple helpers, full
+// hand/match runners. Replaces the per-file copies in engine.test.ts,
+// smoke.test.ts, botStrength.test.ts, etc.
+
+import type {
+  Card,
+  CompletedTrick,
+  GameDef,
+  HandState,
+  Move,
+  Play,
+  SeatIndex,
+  SeatTuple,
+  Suit,
+} from '../src/core/types.js';
+import { applyMove, dealHand, finalizeHand, makeMatch } from '../src/core/engine.js';
+import { mulberry32 } from '../src/modules/prng.js';
+import type { BotStrategy } from '../src/bots/index.js';
+
+// ─── Card / play helpers ────────────────────────────────────────────────────
+
+export const card = (suit: string, rank: number, idSuffix = ''): Card => ({
+  suit: suit as Suit,
+  rank,
+  id: `${suit}-${rank}${idSuffix}`,
+});
+
+export const play = (seat: number, c: Card): Play => ({ seat: seat as SeatIndex, card: c });
+
+// ─── SeatTuple helpers ──────────────────────────────────────────────────────
+
+export const seatTupleOf = <T>(a: T, b: T, c: T, d: T): SeatTuple<T> => [a, b, c, d];
+
+/** Construct a SeatTuple by partial spec; unspecified seats default to `fallback`. */
+export const seatsWith = <T>(
+  fallback: T,
+  partial: Partial<Record<SeatIndex, T>> = {},
+): SeatTuple<T> =>
+  [
+    partial[0] ?? fallback,
+    partial[1] ?? fallback,
+    partial[2] ?? fallback,
+    partial[3] ?? fallback,
+  ];
+
+// ─── HandState builders ─────────────────────────────────────────────────────
+
+interface PlayingStateOpts {
+  hand: readonly Card[];
+  oppHandSizes?: SeatTuple<number>;
+  leadSuit?: Suit | null;
+  plays?: readonly Play[];
+  completedTricks?: number;
+  heartsBroken?: boolean;
+  trumpSuit?: Suit | null;
+  currentPlayer?: SeatIndex;
+}
+
+/**
+ * Construct a HandState in `playing` phase with seat 0 holding `hand` and the
+ * other seats holding placeholder (null) cards. Use for unit tests of legal
+ * moves, bot decisions, etc. — NOT for engine-driven tests, which should
+ * start from `dealHand`.
+ */
+export function playingState(opts: PlayingStateOpts): HandState {
+  const oppSizes = opts.oppHandSizes ?? ([0, 0, 0, 0] as SeatTuple<number>);
+  return {
+    handNumber: 1,
+    dealer: 0 as SeatIndex,
+    hands: [
+      opts.hand,
+      Array(oppSizes[1]).fill(null) as unknown as readonly Card[],
+      Array(oppSizes[2]).fill(null) as unknown as readonly Card[],
+      Array(oppSizes[3]).fill(null) as unknown as readonly Card[],
+    ],
+    wonCards: [[], [], [], []],
+    trump: { suit: opts.trumpSuit ?? null, ineligible: null },
+    breakStatus: { heartsBroken: opts.heartsBroken ?? false },
+    completedTricks: Array.from({ length: opts.completedTricks ?? 0 }, (_, i): CompletedTrick => ({
+      plays: [{ seat: 0 as SeatIndex, card: card('clubs', 2, `-prev${i}`) }],
+      leadSuit: 'clubs',
+      trumpSuit: null,
+      winner: 0 as SeatIndex,
+    })),
+    bids: [null, null, null, null],
+    phase: {
+      kind: 'playing',
+      trick: { leadSuit: opts.leadSuit ?? null, plays: opts.plays ?? [] },
+      currentPlayer: opts.currentPlayer ?? (0 as SeatIndex),
+      tricksPlayed: opts.completedTricks ?? 0,
+    },
+  };
+}
+
+/**
+ * Construct a HandState in `scoring` phase from per-seat wonCards. Used by
+ * scoring-stage tests that need to drive a pipeline directly without playing
+ * out a hand.
+ */
+export function scoringState(
+  wonCards: SeatTuple<readonly Card[]>,
+  bids: SeatTuple<number | null> = [null, null, null, null],
+): HandState {
+  return {
+    handNumber: 1,
+    dealer: 0 as SeatIndex,
+    hands: [[], [], [], []],
+    wonCards,
+    trump: { suit: null, ineligible: null },
+    breakStatus: {},
+    completedTricks: [],
+    bids,
+    phase: {
+      kind: 'scoring',
+      result: {
+        handScores: [0, 0, 0, 0],
+        raw: [0, 0, 0, 0],
+        floored: [false, false, false, false],
+        breakdown: [{}, {}, {}, {}],
+      },
+    },
+  };
+}
+
+// ─── Hand / match runners ───────────────────────────────────────────────────
+
+/** Pick the move the given bot would make at the current phase. */
+export function nextMove(
+  def: GameDef,
+  bots: readonly BotStrategy[],
+  state: HandState,
+  seed: number,
+): Move {
+  switch (state.phase.kind) {
+    case 'bidding': {
+      const seat = state.phase.bidder;
+      const bot = bots[seat]!;
+      const ctx = { state, def, seat, rng: mulberry32(seed + seat) };
+      return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : 0 };
+    }
+    case 'passing': {
+      const idx = state.phase.pass.selections.findIndex((s) => s === null);
+      const seat = idx as SeatIndex;
+      const bot = bots[seat]!;
+      const ctx = { state, def, seat, rng: mulberry32(seed + 100 + seat) };
+      const cards = bot.choosePass
+        ? bot.choosePass(ctx)
+        : state.hands[seat].slice(0, def.passing?.passSize ?? 0);
+      return { kind: 'passSelect', seat, cards };
+    }
+    case 'playing': {
+      const seat = state.phase.currentPlayer;
+      const bot = bots[seat]!;
+      const ctx = { state, def, seat, rng: mulberry32(seed + 1000 + seat) };
+      return { kind: 'play', seat, card: bot.chooseCard(ctx) };
+    }
+    case 'scoring':
+      throw new Error('cannot move in scoring');
+  }
+}
+
+/** Play one full hand. Returns the terminal state (phase: 'scoring'). */
+export function playHand(
+  def: GameDef,
+  bots: readonly BotStrategy[] | BotStrategy,
+  seed: number,
+): HandState {
+  const botsArr: readonly BotStrategy[] = Array.isArray(bots) ? bots : [bots, bots, bots, bots];
+  const rng = mulberry32(seed);
+  let state = dealHand(def, makeMatch(def), rng);
+  let safety = 1500;
+  while (state.phase.kind !== 'scoring' && safety-- > 0) {
+    state = applyMove(def, state, nextMove(def, botsArr, state, seed));
+  }
+  if (safety <= 0) throw new Error(`playHand: ${def.id} did not terminate`);
+  return state;
+}
+
+/** Play a full match. Returns winners (SeatIndex[]) or [] if cap reached. */
+export function playMatch(
+  def: GameDef,
+  bots: readonly BotStrategy[],
+  seed: number,
+  handCap = 200,
+): SeatIndex[] {
+  let match = makeMatch(def);
+  let handCount = 0;
+  while (match.winners === null && handCount < handCap) {
+    const state = playHand(def, bots, seed + handCount * 7);
+    match = finalizeHand(def, state, match);
+    handCount++;
+  }
+  return match.winners ? [...match.winners] : [];
+}
+
+/** Win-share for seat 0 across N matches (with shared credit on ties). */
+export function winShare(
+  def: GameDef,
+  seatZero: BotStrategy,
+  others: BotStrategy,
+  matches: number,
+  seed: number,
+): number {
+  const bots: readonly BotStrategy[] = [seatZero, others, others, others];
+  let credit = 0;
+  for (let i = 0; i < matches; i++) {
+    const winners = playMatch(def, bots, seed + i * 1009);
+    if (winners.length === 0) continue;
+    if (winners.includes(0 as SeatIndex)) credit += 1 / winners.length;
+  }
+  return credit / matches;
+}

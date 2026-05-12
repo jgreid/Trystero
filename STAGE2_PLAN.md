@@ -126,6 +126,42 @@ The engine is complete. Six bots ported. The remaining work is application-layer
 5. **Full empirical-ladder benchmark.** Run the v3.0 baselines (1000 hands per match-up) to confirm Strategist hits within ±3pp of v3.0's numbers across all five games. This is computationally substantial (~hour at N=1000) so warrants its own bench script outside the test suite.
 6. **New games (Stage 4).** Knockout Whist, Spades, Euchre per PROJECT.md §10. Each will exercise a different abstraction (variable hand size, partnerships, alt deck + bowers).
 
+## Known architectural debt (documented; defer until needed)
+
+The post-Stage-2 cleanup pass closed the highest-priority items from a fresh
+code review. The following are known limitations that didn't warrant a fix
+in the current scope but should be revisited when their context arrives:
+
+1. **MCTS/Tactician metadata couples `GameDef` to specific bot implementations.**
+   `mctsRewardScale`, `negativeScoreShift`, and `tacticianStyle` live on the
+   def. Today this is fine — Strategist and Tactician are the only consumers.
+   When a new bot wants different normalization, factor these into a
+   `botHints?: BotHints` field rather than letting the def's bag of fields
+   grow per-bot.
+2. **Game variants are not expressible.** Q♠ = 13 (Hearts) and SS floor = 5
+   are constants embedded in modules, not parameters on the def. Fine for
+   the five shipped games; awkward for variants. Either add a
+   `gameConstants` field to `GameDef` or accept that variants are factory
+   functions (`heartsVariant({queenValue: 13})`).
+3. **`phaseSequence` is static.** No way to express "skip passing on hold
+   hands" — currently handled inside `startPassing` by treating direction
+   = 'none' as a no-op. Works for Hearts; would need rework for games with
+   genuinely-conditional phases.
+4. **`OnCardPlayedContext` naming is implicit.** The context carries
+   *updated* fields (new plays array, updated leadSuit) and returns a
+   *delta* (new trump, new break). Not a bug; readers may stumble on the
+   pre/post distinction. Rename to `OnCardPlayedAfterContext` / `Result`
+   if/when this trips up a future maintainer.
+5. **Strategist tree cache memory.** Per-seat cache holds the last hand's
+   tree until the next hand replaces it. Bounded by ~one tree per seat per
+   instance; negligible for typical use, but bears watching for long
+   automated tournaments.
+6. **MCTS reward `scale` for Wizard is implicit.** `mctsRewardScale = 160`
+   is derived as `negativeScoreShift (70) + max payoff (90)`. If Wizard's
+   payoff formula changes, the scale must be updated to match. A computed
+   helper (`def.bidding?.maxPayoff(handSize) + def.negativeScoreShift`)
+   would catch the drift.
+
 ## Empirical baselines to validate during the rest of Stage 2
 
 From `artifact/PROJECT.md` §9. Every claim here must hold after the relevant bot lands:

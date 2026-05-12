@@ -7,7 +7,7 @@
 import type { GameDef, HandPhase, PassingProtocol } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import {
-  composeLegalMoves,
+  intersectLegalMoves,
   mustFollowLead,
   mustLeadTwoOfClubsFirstTrick,
   cannotLeadHeartsUntilBroken,
@@ -58,7 +58,7 @@ export const hearts: GameDef = {
     };
   },
 
-  legalMoves: composeLegalMoves(
+  legalMoves: intersectLegalMoves(
     mustLeadTwoOfClubsFirstTrick,
     mustFollowLead,
     cannotLeadHeartsUntilBroken,

@@ -1,24 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Card, HandState, SeatIndex } from '../src/core/types.js';
+import type { HandState, SeatIndex } from '../src/core/types.js';
 import { computeTableMemory, voidCount } from '../src/modules/memory.js';
-
-const card = (suit: Card['suit'], rank: number, idSuffix = ''): Card => ({
-  suit,
-  rank,
-  id: `${suit}-${rank}${idSuffix}`,
-});
+import { card, playingState } from './fixtures.js';
 
 function stateWithTricks(completedTricks: HandState['completedTricks']): HandState {
   return {
-    handNumber: 1,
-    dealer: 0 as SeatIndex,
-    hands: [[], [], [], []],
-    wonCards: [[], [], [], []],
-    trump: { suit: 'spades', ineligible: null },
-    breakStatus: {},
+    ...playingState({ hand: [], trumpSuit: 'spades' }),
     completedTricks,
-    bids: [null, null, null, null],
-    phase: { kind: 'playing', trick: { leadSuit: null, plays: [] }, currentPlayer: 0 as SeatIndex, tricksPlayed: completedTricks.length },
   };
 }
 

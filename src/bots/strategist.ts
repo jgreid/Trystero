@@ -27,25 +27,24 @@ import type {
   Card,
   GameDef,
   HandState,
-  PRNG,
   SeatIndex,
 } from '../core/types.js';
 import { applyMove } from '../core/engine.js';
 import { determinize } from '../modules/determinize.js';
+import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
+import { randomBot } from './random.js';
 import { tacticianBot } from './tactician.js';
 
 // ─── Tree node ──────────────────────────────────────────────────────────────
 
 class MctsNode {
-  parent: MctsNode | null;
   moveIn: Card | null;
   visits = 0;
   valueSum = 0;
   readonly children = new Map<string, MctsNode>();
 
-  constructor(parent: MctsNode | null, moveIn: Card | null) {
-    this.parent = parent;
+  constructor(moveIn: Card | null) {
     this.moveIn = moveIn;
   }
 }
@@ -105,7 +104,7 @@ function tryReuse(cache: CacheEntry | undefined, def: GameDef, state: HandState)
   return node;
 }
 
-// ─── Reward & rollout ───────────────────────────────────────────────────────
+// ─── Reward ─────────────────────────────────────────────────────────────────
 
 function rewardFor(def: GameDef, terminal: HandState, seat: SeatIndex): number {
   if (terminal.phase.kind !== 'scoring') return 0;
@@ -115,47 +114,21 @@ function rewardFor(def: GameDef, terminal: HandState, seat: SeatIndex): number {
   return raw;
 }
 
-const SAFETY_CAP = 250;
-
-function randomRollout(def: GameDef, start: HandState, rng: PRNG): HandState {
-  let s = start;
-  let safety = SAFETY_CAP;
-  while (s.phase.kind !== 'scoring' && safety-- > 0) {
-    switch (s.phase.kind) {
-      case 'bidding': {
-        const seat = s.phase.bidder;
-        const max = def.bidding?.maxBid(def.handSize) ?? def.handSize;
-        let bid = rng.nextInt(max + 1);
-        if (s.phase.hookForbidden !== null && bid === s.phase.hookForbidden) {
-          bid = bid > 0 ? bid - 1 : bid + 1;
-        }
-        s = applyMove(def, s, { kind: 'bid', seat, bid });
-        break;
-      }
-      case 'passing': {
-        const next = s.phase.pass.selections.findIndex((sel) => sel === null);
-        const seat = next as SeatIndex;
-        const passSize = def.passing?.passSize ?? 0;
-        const hand = [...(s.hands[seat] ?? [])];
-        const picks: Card[] = [];
-        for (let i = 0; i < passSize && hand.length > 0; i++) {
-          const idx = rng.nextInt(hand.length);
-          picks.push(hand.splice(idx, 1)[0]!);
-        }
-        s = applyMove(def, s, { kind: 'passSelect', seat, cards: picks });
-        break;
-      }
-      case 'playing': {
-        const seat = s.phase.currentPlayer;
-        const legal = def.legalMoves(s, seat);
-        if (legal.length === 0) return s;
-        const card = legal[rng.nextInt(legal.length)]!;
-        s = applyMove(def, s, { kind: 'play', seat, card });
-        break;
-      }
-    }
-  }
-  return s;
+// Random rollout policies — delegate to randomBot rather than re-implementing
+// the phase walk. The simulator drives applyMove with these; trick resolution
+// and phase transitions live entirely in the engine.
+function randomPolicies(
+  def: GameDef,
+  ctxRng: BotContext['rng'],
+): Parameters<typeof simulateToScoring>[2] {
+  const ctx = (state: HandState, seat: SeatIndex): BotContext => ({
+    state, def, seat, rng: ctxRng,
+  });
+  return {
+    play: (state, seat) => randomBot.chooseCard(ctx(state, seat)),
+    bid: (state, seat) => randomBot.chooseBid!(ctx(state, seat)),
+    pass: (state, seat) => randomBot.choosePass!(ctx(state, seat)),
+  };
 }
 
 // ─── UCB1 ───────────────────────────────────────────────────────────────────
@@ -231,10 +204,11 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
 
     let root = tryReuse(cache.get(seat), def, state);
     if (root) {
-      root.parent = null;
+      // Reused node becomes the new root; clear its inbound move so it acts
+      // as a root (the move that led to it is no longer relevant).
       root.moveIn = null;
     } else {
-      root = new MctsNode(null, null);
+      root = new MctsNode(null);
     }
 
     for (let it = 0; it < iterations; it++) {
@@ -258,7 +232,7 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
         if (untried.length > 0) {
           const move = untried[rng.nextInt(untried.length)]!;
           s = applyMove(def, s, { kind: 'play', seat: s.phase.currentPlayer, card: move });
-          const child = new MctsNode(node, move);
+          const child = new MctsNode(move);
           node.children.set(move.id, child);
           path.push(child);
           node = child;
@@ -278,8 +252,11 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
         node = selected;
       }
 
-      // SIMULATE
-      const terminal = s.phase.kind === 'scoring' ? s : randomRollout(def, s, rng);
+      // SIMULATE — random rollout via the shared simulator. Random (not
+      // Tactician) because rollout-policy bias misleads UCB1; v3.0 FE-1/FE-2.
+      const terminal = s.phase.kind === 'scoring'
+        ? s
+        : simulateToScoring(def, s, randomPolicies(def, rng));
       const reward = rewardFor(def, terminal, seat);
 
       // BACKPROPAGATE

@@ -1,44 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Card, HandState, SeatIndex } from '../src/core/types.js';
+import type { SeatIndex } from '../src/core/types.js';
 import { hearts, wizard, sloppySeconds } from '../src/games/index.js';
-
-const card = (suit: string, rank: number, idSuffix = ''): Card => ({
-  suit: suit as Card['suit'],
-  rank,
-  id: `${suit}-${rank}${idSuffix}`,
-});
-
-function playingState(opts: {
-  hand: readonly Card[];
-  leadSuit?: Card['suit'] | null;
-  plays?: { seat: SeatIndex; card: Card }[];
-  completedTricks?: number;
-  heartsBroken?: boolean;
-  trumpSuit?: Card['suit'] | null;
-}): HandState {
-  const seat = 0 as SeatIndex;
-  return {
-    handNumber: 1,
-    dealer: 0 as SeatIndex,
-    hands: [opts.hand, [], [], []],
-    wonCards: [[], [], [], []],
-    trump: { suit: opts.trumpSuit ?? null, ineligible: null },
-    breakStatus: { heartsBroken: opts.heartsBroken ?? false },
-    completedTricks: Array.from({ length: opts.completedTricks ?? 0 }, (_, i) => ({
-      plays: [{ seat: 0 as SeatIndex, card: card('clubs', 2, `-prev${i}`) }],
-      leadSuit: 'clubs' as Card['suit'],
-      trumpSuit: null,
-      winner: 0 as SeatIndex,
-    })),
-    bids: [null, null, null, null],
-    phase: {
-      kind: 'playing',
-      trick: { leadSuit: opts.leadSuit ?? null, plays: opts.plays ?? [] },
-      currentPlayer: seat,
-      tricksPlayed: opts.completedTricks ?? 0,
-    },
-  };
-}
+import { card, playingState } from './fixtures.js';
 
 describe('Hearts legal moves', () => {
   it('first trick: holder of 2♣ must lead it', () => {

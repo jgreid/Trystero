@@ -18,8 +18,9 @@ import type {
   HandState,
   PRNG,
   SeatIndex,
+  SeatTuple,
 } from '../core/types.js';
-import { isStandardSuit } from '../core/types.js';
+import { isStandardSuit, mapSeats } from '../core/types.js';
 import { buildDeck } from './deck.js';
 import { computeTableMemory } from './memory.js';
 import { shuffle } from './prng.js';
@@ -107,25 +108,22 @@ export function determinize(
     if (dealt) break;
   }
 
-  let newHands: readonly Card[][];
-  if (dealt) {
-    newHands = state.hands.map((h, i) => (i === perspective ? [...h] : [...(dealt![i] ?? [])]));
-  } else {
-    // Unconstrained fallback. Shouldn't happen with valid void inferences,
-    // but protects against numerical edge cases.
-    const shuffled = shuffle(unknown, rng);
-    let idx = 0;
-    const fallback: Card[][] = state.hands.map((h, i) => (i === perspective ? [...h] : []));
-    for (const opp of opponents) {
-      const target = targetSizes[opp] ?? 0;
-      for (let k = 0; k < target; k++) {
-        const c = shuffled[idx++];
-        if (!c) throw new DeterminizeFailedError('exhausted unknown pool');
-        fallback[opp]!.push(c);
-      }
-    }
-    newHands = fallback;
+  // If void-aware dealing fails after retries, the inferred constraints are
+  // genuinely impossible to satisfy with the available cards. Throwing here
+  // is strictly better than the v3.0 fallback of an unconstrained shuffle,
+  // which silently dealt cards of voided suits and corrupted bot reasoning.
+  // Callers (Forecaster / Strategist) wrap determinize() in try/catch and
+  // skip the iteration on failure.
+  if (!dealt) {
+    throw new DeterminizeFailedError(
+      `void-aware deal infeasible after 4 retries (perspective seat ${perspective})`,
+    );
   }
+
+  const dealtSafe = dealt;
+  const newHands: SeatTuple<readonly Card[]> = mapSeats(state.hands, (h, seat) =>
+    seat === perspective ? [...h] : [...(dealtSafe[seat] ?? [])],
+  );
 
   return { ...state, hands: newHands };
 }

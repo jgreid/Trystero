@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMove, dealHand, finalizeHand, makeMatch } from '../src/core/engine.js';
+import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import { makeStrategistBot, tacticianBot, randomBot } from '../src/bots/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import {
@@ -9,69 +9,8 @@ import {
   whist,
   wizard,
 } from '../src/games/index.js';
-import type { BotStrategy } from '../src/bots/index.js';
-import type {
-  GameDef,
-  HandState,
-  Move,
-  SeatIndex,
-} from '../src/core/types.js';
-
-function nextMove(
-  def: GameDef,
-  bots: readonly BotStrategy[],
-  state: HandState,
-  seed: number,
-): Move {
-  switch (state.phase.kind) {
-    case 'bidding': {
-      const seat = state.phase.bidder;
-      const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: mulberry32(seed + seat) };
-      return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : 0 };
-    }
-    case 'passing': {
-      const next = state.phase.pass.selections.findIndex((s) => s === null);
-      const seat = next as SeatIndex;
-      const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: mulberry32(seed + 100 + seat) };
-      const cards = bot.choosePass
-        ? bot.choosePass(ctx)
-        : (state.hands[seat] ?? []).slice(0, def.passing?.passSize ?? 0);
-      return { kind: 'passSelect', seat, cards };
-    }
-    case 'playing': {
-      const seat = state.phase.currentPlayer;
-      const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: mulberry32(seed + 1000 + seat) };
-      return { kind: 'play', seat, card: bot.chooseCard(ctx) };
-    }
-    case 'scoring':
-      throw new Error('cannot move in scoring');
-  }
-}
-
-function playHand(def: GameDef, bots: readonly BotStrategy[], seed: number): HandState {
-  const rng = mulberry32(seed);
-  let state = dealHand(def, makeMatch(def), rng);
-  let safety = 1500;
-  while (state.phase.kind !== 'scoring' && safety-- > 0) {
-    state = applyMove(def, state, nextMove(def, bots, state, seed));
-  }
-  if (safety <= 0) throw new Error(`playHand: ${def.id} did not terminate`);
-  return state;
-}
-
-function playMatch(def: GameDef, bots: readonly BotStrategy[], seed: number): SeatIndex[] {
-  let match = makeMatch(def);
-  let handCount = 0;
-  while (match.winners === null && handCount < 200) {
-    const state = playHand(def, bots, seed + handCount * 7);
-    match = finalizeHand(def, state, match);
-    handCount++;
-  }
-  return match.winners ? [...match.winners] : [];
-}
+import type { SeatIndex } from '../src/core/types.js';
+import { nextMove, playHand, playMatch } from './fixtures.js';
 
 describe('Strategist: tiny iteration budget completes hands cleanly', () => {
   // 16 iterations isn't enough to play *well*, but it should never crash.
@@ -97,31 +36,22 @@ describe('Strategist: tree reuse correctness', () => {
     const state = dealHand(def, makeMatch(def), rng);
     if (state.phase.kind !== 'playing') throw new Error('expected playing');
     const seat = state.phase.currentPlayer;
-    // Whist hand 1: 13 cards in hand. Player must have multiple legal leads.
     bot.chooseCard({ state, def, seat, rng: mulberry32(7) });
     const r = bot.lastReasoning.get(seat)!;
     expect(r).toBeDefined();
     expect(r.candidates.length).toBeGreaterThan(0);
     expect(r.candidates.every((c) => c.visits > 0)).toBe(true);
-    // Visits across the top candidates should sum to ≤ iterations (each
-    // iteration visits exactly one root child).
     const totalVisits = r.candidates.reduce((s, c) => s + c.visits, 0);
     expect(totalVisits).toBeLessThanOrEqual(32);
   }, 15_000);
 
   it('cache survives a follow-on play in the same hand', () => {
-    // After two seat-0 plays in the same hand, the tree from the second
-    // call should have inherited visits from the first call's deliberation
-    // (downstream into the relevant subtree). We can't observe inheritance
-    // directly without exposing internals; instead we verify the second
-    // call's reasoning still references the same hand and produces results.
     const bot = makeStrategistBot({ iterations: 24 });
     const def = whist;
     const rng = mulberry32(202);
     let state = dealHand(def, makeMatch(def), rng);
     if (state.phase.kind !== 'playing') throw new Error('expected playing');
     const seat0 = 0 as SeatIndex;
-    // Drive turns until seat 0 is up, twice, then check.
     let firstSeat0Plays = 0;
     let safety = 100;
     while (firstSeat0Plays < 2 && state.phase.kind !== 'scoring' && safety-- > 0) {
@@ -145,32 +75,23 @@ describe('Strategist: tree reuse correctness', () => {
     const bot = makeStrategistBot({ iterations: 16 });
     const def = whist;
 
-    // Hand 1: play one card via bot.
-    const rng1 = mulberry32(7);
-    const state1 = dealHand(def, makeMatch(def), rng1);
+    const state1 = dealHand(def, makeMatch(def), mulberry32(7));
     if (state1.phase.kind !== 'playing') throw new Error('expected playing');
     const seat = state1.phase.currentPlayer;
     bot.chooseCard({ state: state1, def, seat, rng: mulberry32(1) });
-    const r1 = bot.lastReasoning.get(seat)!;
-    expect(r1.handNumber).toBe(1);
+    expect(bot.lastReasoning.get(seat)!.handNumber).toBe(1);
 
-    // Hand 2: dealHand uses the next handNumber. Play one card.
     const match2 = { ...makeMatch(def), handNumber: 1 };
-    const rng2 = mulberry32(11);
-    const state2 = dealHand(def, match2, rng2);
+    const state2 = dealHand(def, match2, mulberry32(11));
     if (state2.phase.kind !== 'playing') throw new Error('expected playing');
     bot.chooseCard({ state: state2, def, seat: state2.phase.currentPlayer, rng: mulberry32(2) });
-    const r2 = bot.lastReasoning.get(state2.phase.currentPlayer)!;
-    expect(r2.handNumber).toBe(2);
-    // Different handNumber → fresh reasoning (not stale from hand 1).
+    expect(bot.lastReasoning.get(state2.phase.currentPlayer)!.handNumber).toBe(2);
   }, 30_000);
 });
 
 describe('Strategist: reward inversion is correct', () => {
-  // Hearts (lowScoreWins) — Strategist should at least not lose to Random
-  // *catastrophically*. With small iterations (32) we can't expect strong
-  // play, but the inversion bug would show up as Strategist taking lots
-  // of points and losing every match.
+  // Hearts (lowScoreWins). The inversion bug would show up as Strategist
+  // taking lots of points and losing every match.
   it('Hearts: small-budget Strategist beats Random head-to-head', () => {
     const bot = makeStrategistBot({ iterations: 32 });
     const matches = 5;
@@ -185,15 +106,11 @@ describe('Strategist: reward inversion is correct', () => {
     }
     const share = credit / matches;
     console.log(`  Hearts: small-budget Strategist win share vs Random = ${(share * 100).toFixed(1)}%`);
-    // Random takes hearts indiscriminately; Strategist should at minimum
-    // approximate Tactician-strength avoidance, well above 25% baseline.
     expect(share).toBeGreaterThan(0.4);
   }, 60_000);
 });
 
 describe('Strategist (default budget): beats Tactician in Whist', () => {
-  // Whist is fastest. 3 matches with default-budget Strategist; threshold
-  // generous because N is small.
   it('Whist: Strategist > Tactician (small N, generous threshold)', () => {
     const bot = makeStrategistBot({ iterations: 80 });
     const matches = 3;
@@ -211,4 +128,3 @@ describe('Strategist (default budget): beats Tactician in Whist', () => {
     expect(share).toBeGreaterThan(0.2);
   }, 120_000);
 });
-
