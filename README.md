@@ -7,8 +7,8 @@ A platform for trick-taking card games. Stage 2 of the project (the TypeScript e
 ## Where the project stands
 
 - **Stage 1 — shipped.** Single-file React artifact, five games on a true rules registry, six bots, IS-MCTS Strategist, tournament harness. Source: [`artifact/trystero.jsx`](./artifact/trystero.jsx), [`artifact/PROJECT.md`](./artifact/PROJECT.md), [`artifact/README.md`](./artifact/README.md).
-- **Stage 2 — in progress, this directory.** Real repo, TypeScript engine, composable modules, deterministic PRNG. Plan: [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
-- **Stage 3** — multiplayer (Cloudflare Workers + Durable Objects). Not started.
+- **Stage 2 — in this directory.** TypeScript engine + Vite/React UI at feature parity with the v3.0 artifact: five games, six bots, settings, persistence, pass-and-play hot-seat, speech bubbles, Strategist reasoning peek, tournament harness. Plan: [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
+- **Stage 3** — multiplayer (Cloudflare Workers + Durable Objects). Wire format and reference in-process server live in `src/wire` and `src/server`; the transport layer hasn't been built yet.
 
 ## Architecture
 
@@ -58,13 +58,42 @@ The engine never branches on game identity. It takes a `GameDef` and asks it que
 
 ```sh
 npm install
-npm run typecheck      # tsc --noEmit
+npm run typecheck      # tsc --noEmit (engine + UI projects)
 npm test               # 198 tests across 17 files
 npm run bench          # empirical-ladder benchmark (~2min at N=100)
 npm run bench -- 500   # tighter numbers (~10min)
 npm run demo           # in-process Stage 3 server + 4 bot clients, whist
 npm run demo -- hearts # other games: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist
+npm run dev            # Vite dev server for the React UI (http://localhost:5173)
+npm run ui:build       # Production bundle into dist/
 ```
+
+## UI (`src/ui/`)
+
+A React/Vite UI sits on top of the engine. Compass-rotating table, card-art
+parity with the v3.0 artifact, all five games end-to-end:
+
+- **Game picker** with per-game intro pages and `?` keyboard shortcut.
+- **Phase widgets** for seat 0 (or the active human seat in hot-seat mode):
+  `BidPicker` with hook-rule disable, `PassPicker` for Hearts, `HandFan` with
+  legal-move gating and arrow-key + Enter navigation.
+- **Scoreboards** dispatched on `gameId`: `TricksBoard`, `SuitsBoard +
+  SuitPulse`, `HeartsBoard` with moon watch.
+- **Pass-and-play hot-seat** — any subset of seats can be human; `HandoffOverlay`
+  hides the device between two humans' turns.
+- **Settings** modal with Rules / Game / Bots / Visual tabs; `,` shortcut.
+- **Persistence** via `trystero:v1` localStorage blob — settings + an
+  in-progress match resume after reload.
+- **Speech bubbles** — verbatim port of the v3.0 personality lines + frequency
+  table, gated on the settings toggle.
+- **Strategist reasoning peek** — live MCTS top-5 candidates for the playing
+  seat when running the Strategist strategy.
+- **Tournament harness** (observation mode, no human seats): Run 10 / 50 /
+  200 / 1000 with progress + ETA + Stop; per-run + cumulative stats modal
+  with strict / shared-best / shared-worst, means, medians, streaks.
+- **Themes** — night (default) + light, swap by `--t-*` CSS variable scope.
+- **a11y** — modal `aria-modal`, focus traps, hidden `aria-live` announcer for
+  trick winners and phase changes, full keyboard navigation of seat 0's hand.
 
 ## Test coverage
 

@@ -102,3 +102,15 @@ body,
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Manual reduce-motion class applied by Settings; mirrors the media query. */
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+html.reduce-motion .hover\:-translate-y-3:hover {
+  transform: none !important;
+}
+

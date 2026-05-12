@@ -26,6 +26,7 @@ import { BotPanel } from './components/BotPanel.js';
 import { HandFan } from './components/HandFan.js';
 import { HandSummaryModal } from './components/HandSummaryModal.js';
 import { HandoffOverlay } from './components/HandoffOverlay.js';
+import { LiveAnnouncer } from './components/LiveAnnouncer.js';
 import { PassPicker } from './components/PassPicker.js';
 import { PostHorn } from './components/PostHorn.js';
 import { SettingsModal } from './components/SettingsModal.js';
@@ -321,6 +322,31 @@ export function App() {
   // ─── Derived UI state ───────────────────────────────────────────────────
   const lastTrick: CompletedTrick | null =
     hand.completedTricks.length > 0 ? hand.completedTricks.at(-1)! : null;
+
+  // ─── ARIA live announcer ────────────────────────────────────────────────
+  const lastAnnouncedTrick = useRef(0);
+  const lastAnnouncedPhase = useRef<string>(hand.phase.kind);
+  const [announcement, setAnnouncement] = useState('');
+  useEffect(() => {
+    if (hand.completedTricks.length > lastAnnouncedTrick.current) {
+      lastAnnouncedTrick.current = hand.completedTricks.length;
+      const winner = lastTrick?.winner;
+      if (winner !== undefined) {
+        setAnnouncement(`${playerNames[winner]} wins the trick.`);
+      }
+    }
+    if (hand.phase.kind !== lastAnnouncedPhase.current) {
+      lastAnnouncedPhase.current = hand.phase.kind;
+      if (hand.phase.kind === 'scoring') {
+        setAnnouncement('Hand complete.');
+      } else if (hand.phase.kind === 'bidding') {
+        setAnnouncement('Bidding phase.');
+      } else if (hand.phase.kind === 'passing') {
+        setAnnouncement('Passing phase.');
+      }
+    }
+  }, [hand, lastTrick, playerNames]);
+
   const tricksWon = countTricks(hand);
   const handCounts: readonly [number, number, number, number] = [
     hand.hands[0].length,
@@ -350,6 +376,8 @@ export function App() {
       className="min-h-screen px-4 py-6 font-sans lg:px-8 lg:py-8"
       style={{ background: 'var(--t-bg)', color: 'var(--t-text)' }}
     >
+      <LiveAnnouncer message={announcement} />
+
       <Header
         gameName={def.name}
         onChangeGame={() => setWelcomeOpen(true)}
@@ -636,9 +664,9 @@ function Table({
 
   return (
     <section
-      className="relative grid gap-3"
+      className="relative grid gap-3 overflow-x-auto"
       style={{
-        gridTemplateColumns: '170px minmax(0, 1fr) 170px',
+        gridTemplateColumns: 'minmax(120px, 170px) minmax(0, 1fr) minmax(120px, 170px)',
         gridTemplateRows: 'auto 360px auto',
         background:
           'radial-gradient(circle at 50% 35%, var(--t-felt-1), var(--t-felt-2) 60%, var(--t-felt-3) 100%)',
