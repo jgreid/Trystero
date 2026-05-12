@@ -7,7 +7,7 @@ A platform for trick-taking card games. Stage 2 of the project (the TypeScript e
 ## Where the project stands
 
 - **Stage 1 — shipped.** Single-file React artifact, five games on a true rules registry, six bots, IS-MCTS Strategist, tournament harness. Source: [`artifact/trystero.jsx`](./artifact/trystero.jsx), [`artifact/PROJECT.md`](./artifact/PROJECT.md), [`artifact/README.md`](./artifact/README.md).
-- **Stage 2 — in this directory.** TypeScript engine + Vite/React UI at feature parity with the v3.0 artifact: five games, six bots, settings, persistence, pass-and-play hot-seat, speech bubbles, Strategist reasoning peek, tournament harness. Plan: [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
+- **Stage 2 — in this directory.** TypeScript engine + Vite/React UI at feature parity with the v3.0 artifact: six games (the original five plus Diminishing Whist), six bots, settings, persistence, pass-and-play hot-seat, speech bubbles, Strategist reasoning peek, tournament harness, replay viewer. Plan: [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
 - **Stage 3** — multiplayer (Cloudflare Workers + Durable Objects). Wire format and reference in-process server live in `src/wire` and `src/server`; the transport layer hasn't been built yet.
 
 ## Architecture
@@ -119,7 +119,7 @@ Chromium (~150MB). Skip this if you only run the vitest unit suite.
 ## UI (`src/ui/`)
 
 A React/Vite UI sits on top of the engine. Compass-rotating table, card-art
-parity with the v3.0 artifact, all five games end-to-end:
+parity with the v3.0 artifact, all six games end-to-end:
 
 - **Game picker** with per-game intro pages and `?` keyboard shortcut.
 - **Phase widgets** for seat 0 (or the active human seat in hot-seat mode):
@@ -165,21 +165,23 @@ diminishingWhist.test.ts — variable hand size: 7-6-5-4-3-2-1 cycle, 1-card han
 server/inProcessServer.test.ts — Stage 3 reference server: handshake, validation, full match via wire
 ```
 
-Bot-strength regression numbers (CI sample sizes; full empirical ladder is a separate benchmark):
+Bot-strength regression numbers (`tests/botStrength.test.ts`, MATCHES=30 to
+target score; full empirical ladder is a separate per-hand benchmark). These
+are *match*-win share, not per-hand — Wizard's negative-score variance makes
+match-play noisier than per-hand stats. See `STAGE2_PLAN.md` for the per-hand
+empirical ladder, which targets v3.0's PROJECT.md §9.1 numbers directly.
 
-| Match-up                                | Win share |
-|-----------------------------------------|-----------|
-| SS:     Tactician vs 3×Random           | 47%       |
-| Whist:  Tactician vs 3×Random           | 82%       |
-| OhHell: Tactician vs 3×Random           | 60%       |
-| Hearts: Tactician vs 3×Random           | 93%       |
-| Wizard: Tactician vs 3×Random           | 40%       |
-| SS:     Saboteur vs 3×Tactician         |  0%       |
-| Whist:  Saboteur vs 3×Tactician         |  5%       |
-| Hearts: Saboteur vs 3×Tactician         |  5%       |
-| Whist:  Forecaster vs 3×Random          | 80%       |
-| Hearts: Strategist (32 iter) vs 3×Random| 100%      |
-| Whist:  Strategist (80 iter) vs 3×Tactician | 67%   |
+| Match-up                                | Match-win share |
+|-----------------------------------------|----------------:|
+| SS:     Tactician vs 3×Random           |       50%       |
+| Whist:  Tactician vs 3×Random           |       87%       |
+| OhHell: Tactician vs 3×Random           |       50%       |
+| Hearts: Tactician vs 3×Random           |       97%       |
+| Wizard: Tactician vs 3×Random           |       10%       |
+| SS:     Saboteur vs 3×Tactician         |        0%       |
+| Whist:  Saboteur vs 3×Tactician         |        5%       |
+| Hearts: Saboteur vs 3×Tactician         |        5%       |
+| Whist:  Forecaster vs 3×Random          |       50%       |
 
 ## What's not here yet
 

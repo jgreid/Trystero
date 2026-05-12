@@ -89,10 +89,10 @@ modal pick up new entries automatically via the catalog.
 ## A11y conventions
 
 - All modal dialogs use `role="dialog"` + `aria-modal="true"` + `aria-label`.
-- Focus is trapped inside modals via the `useFocusTrap` pattern in
-  `SettingsModal` / `WelcomeModal` (Tab cycles within the dialog).
 - The hidden `<LiveAnnouncer>` is the single `aria-live="polite"` region for
   trick winners and phase changes.
+- Focus trapping for modals is not yet implemented — Tab can escape an open
+  modal. Tracked as a follow-up. The Esc-to-close shortcut compensates.
 - Seat 0's hand fan is keyboard-navigable: arrow keys move focus, Enter
   plays. Disabled cards have `aria-disabled="true"`.
 

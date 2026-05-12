@@ -4,11 +4,11 @@
 > are at v3.0 feature parity (six games — five v3 + bonus `diminishingWhist`
 > — six bots, pass-and-play hot-seat, settings, persistence, speech bubbles,
 > Strategist reasoning peek, tournament harness, replay viewer, themes,
-> a11y). 198 unit tests, GitHub Actions CI (typecheck + test + build +
+> a11y). 243 unit tests, GitHub Actions CI (lint + typecheck + test + build +
 > bench + Playwright e2e), hardening pass (error boundary, wire size guards,
-> determinizer failure counter, Strategist cache LRU bound). Stage 3
-> (transport) is the next deliverable; see the new `STAGE3_PLAN.md` once
-> drafted.
+> determinizer failure counter + Whist flipped-trump fix, Strategist cache
+> LRU bound). Stage 3 (transport) is the next deliverable; see the new
+> `STAGE3_PLAN.md` once drafted.
 
 This document tracks the port from the v3.0 single-file React artifact to a real TypeScript engine. It cross-references [`artifact/PROJECT.md`](./artifact/PROJECT.md) (the project log) and the code-review feedback that kicked off this stage.
 
@@ -37,7 +37,7 @@ Stage 2 is therefore not a translation. It is a refactor whose goal is to remove
 - **`Move` is a tagged union** — `bid | passSelect | play` — so the engine has one entry point (`applyMove`) across all phases.
 - **Composable modules.** Legal moves, scoring, and trick winners are composed from small named pieces (`mustFollowLead`, `cannotLeadHeartsUntilBroken`, `ohHellBidPayoff`, `secondPlaceSuitPoints`, …). Each is one short function. A game def picks and composes; the engine never sees them individually.
 - **Seeded PRNG.** `mulberry32` everywhere in core. Tests are fully deterministic; `Math.random` is banned outside of `unseededPrng()` at the application boundary.
-- **Strict TypeScript.** `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`. All five games declared via the modules with zero `any`.
+- **Strict TypeScript.** `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`. All six games declared via the modules with zero `any`.
 
 ### Games (declarative, in module-composition form)
 
@@ -64,7 +64,7 @@ All six strategies ported:
 
 ### Infrastructure
 
-- **`modules/determinize.ts`** — void-respecting determinization. Sorts opponents by void count desc; fills the most constrained first; retries up to 4× before unconstrained fallback. Wizard specials are exempt from void filters (they're always legal off any suit).
+- **`modules/determinize.ts`** — void-respecting determinization. Sorts opponents by void count desc; fills the most constrained first; retries up to 16× before throwing (no unconstrained fallback — MC callers catch and skip). Whist's flipped trump card is reserved for the dealer's hand before the constrained fill (bucket 3 fix). Wizard specials are exempt from void filters (they're always legal off any suit).
 - **`modules/simulator.ts`** — `simulateToScoring(def, state, policies)`. **Drives `applyMove` with policy calls; zero duplication of trick resolution or phase logic.** This is the v3.0 review-finding (B7, simulator dedup) closed.
 - **`modules/ssScoring.ts`** — `ssLeadScore` / `ssFollowScore` extracted from Tactician so Saboteur consumes the same scorers via argmin.
 - **`BiddingProtocol.payoff(tricks, bid)`** — pure function on the def; the MC bid optimizer evaluates candidate bids without re-running the scoring pipeline.
@@ -84,7 +84,7 @@ All six strategies ported:
 - Determinize: hand sizes preserved, voids respected, Wizard specials, Hearts passing-phase determinization
 - Simulator: reaches scoring from initial state, all cards consumed, idempotent at scoring
 - Bot strength: Tactician beats Random in every game (≥35%); Saboteur loses to Tactician (≤18%); Forecaster beats Random in Whist (≥35%)
-- Strategist: completes hands cleanly across all five games (tiny iteration budget); reasoning peek populated with visit counts; cache invalidates on hand boundary; reward inversion correct (Hearts 100% vs Random); 80-iteration Strategist beats Tactician at Whist
+- Strategist: completes hands cleanly across all six games (tiny iteration budget); reasoning peek populated with visit counts; cache invalidates on hand boundary; reward inversion correct (Hearts 100% vs Random); 80-iteration Strategist beats Tactician at Whist
 
 ## What's deferred — and why
 
@@ -155,6 +155,18 @@ in the current scope but should be revisited when their context arrives:
    hands" — currently handled inside `startPassing` by treating direction
    = 'none' as a no-op. Works for Hearts; would need rework for games with
    genuinely-conditional phases.
+4. **`OnCardPlayedContext` naming is implicit.** The context carries
+   *updated* fields (new plays array, updated leadSuit) and returns a
+   *delta* (new trump, new break). Not a bug; readers may stumble on the
+   pre/post distinction. Rename to `OnCardPlayedAfterContext` / `Result`
+   if/when this trips up a future maintainer.
+5. **Strategist tree cache memory.** Per-seat cache holds the last hand's
+   tree until the next hand replaces it. Bounded by ~one tree per seat per
+   instance; negligible for typical use, but bears watching for long
+   automated tournaments.
+6. **~~Wizard `mctsRewardScale` is implicit.~~** *Addressed:* derived at
+   load time via `bidPayoffRange(wizardPayoff, 7)` so changes to the
+   payoff formula propagate automatically.
 
 ## G-1 — variable hand size: closed
 
@@ -168,18 +180,6 @@ cycle (then repeats from 7). Cumulative tricks, first to 14 wins.
 Knockout Whist (full version, with seat elimination on lowest tricks) is
 deferred — it needs variable *seat count*, which is a bigger engine
 generalization. The variable-hand-size piece is in.
-4. **`OnCardPlayedContext` naming is implicit.** The context carries
-   *updated* fields (new plays array, updated leadSuit) and returns a
-   *delta* (new trump, new break). Not a bug; readers may stumble on the
-   pre/post distinction. Rename to `OnCardPlayedAfterContext` / `Result`
-   if/when this trips up a future maintainer.
-5. **Strategist tree cache memory.** Per-seat cache holds the last hand's
-   tree until the next hand replaces it. Bounded by ~one tree per seat per
-   instance; negligible for typical use, but bears watching for long
-   automated tournaments.
-6. **~~Wizard `mctsRewardScale` is implicit.~~** *Addressed:* derived at
-   load time via `bidPayoffRange(wizardPayoff, 7)` so changes to the
-   payoff formula propagate automatically.
 
 ## Empirical-ladder benchmark
 

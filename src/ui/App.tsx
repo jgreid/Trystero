@@ -1010,7 +1010,7 @@ function passReceiverName(
   return names[target];
 }
 
-function phaseSubtitle(state: HandState, seat: SeatIndex): string | undefined {
+function phaseSubtitle(state: HandState, _seat: SeatIndex): string | undefined {
   if (state.phase.kind === 'bidding') return 'your bid';
   if (state.phase.kind === 'passing') {
     return 'choose 3 cards to pass';

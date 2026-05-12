@@ -162,12 +162,14 @@ export function determinize(
   }
 
   // Retry count: the greedy "most-constrained-first" deal can dead-end on
-  // satisfiable CSPs depending on shuffle order. 16 fresh shuffles brings the
-  // measured failure rate from ~22% to ~5% on Whist's late-trick states (where
-  // void constraints are tightest) without materially affecting compute (each
-  // retry is O(handSize × unknown.length) — single-digit ms even at 16x).
+  // satisfiable CSPs depending on shuffle order. MAX_RETRIES fresh shuffles
+  // bring the measured failure rate from ~22% to ~5% on Whist's late-trick
+  // states (where void constraints are tightest) without materially affecting
+  // compute (each retry is O(handSize × unknown.length) — single-digit ms
+  // total even at 16x).
+  const MAX_RETRIES = 16;
   let dealt: readonly Card[][] | null = null;
-  for (let attempt = 0; attempt < 16; attempt++) {
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
     dealt = tryDeal();
     if (dealt) break;
   }
@@ -181,7 +183,7 @@ export function determinize(
   if (!dealt) {
     failureCount++;
     throw new DeterminizeFailedError(
-      `void-aware deal infeasible after 4 retries (perspective seat ${perspective})`,
+      `void-aware deal infeasible after ${MAX_RETRIES} retries (perspective seat ${perspective})`,
     );
   }
 

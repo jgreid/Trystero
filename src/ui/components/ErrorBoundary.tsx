@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { STORAGE_KEY } from '../data/persistence.js';
 
 interface Props {
   readonly children: ReactNode;
@@ -29,7 +30,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   private readonly handleClearStorage = (): void => {
     try {
-      window.localStorage.removeItem('trystero:v1');
+      window.localStorage.removeItem(STORAGE_KEY);
     } catch {
       // ignore
     }

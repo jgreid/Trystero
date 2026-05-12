@@ -136,7 +136,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
         setHand(next);
         return true;
       } catch (err) {
-        // eslint-disable-next-line no-console
+         
         console.warn('[useMatch] illegal move', move, err);
         return false;
       }
@@ -219,7 +219,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
             nextHand: next,
           });
         } catch (err) {
-          // eslint-disable-next-line no-console
+           
           console.warn('[useMatch] bot move illegal', move, err);
         }
       }

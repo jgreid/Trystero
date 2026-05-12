@@ -10,22 +10,8 @@ import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import { whist, hearts } from '../src/games/index.js';
 import { tacticianBot } from '../src/bots/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
-import type { HandState, Move, SeatIndex } from '../src/core/types.js';
-
-// Re-implements the recorder's key to guard against accidental divergence.
-// If you change the implementation in `useReplayRecorder.ts`, update this
-// fixture so the invariant is checked against the new definition.
-function snapshotKey(state: HandState): string {
-  let plays = 0;
-  if (state.phase.kind === 'playing') plays = state.phase.trick.plays.length;
-  let bids = 0;
-  for (const b of state.bids) if (b !== null) bids++;
-  let passes = 0;
-  if (state.phase.kind === 'passing') {
-    for (const sel of state.phase.pass.selections) if (sel !== null) passes++;
-  }
-  return `${state.phase.kind}|${state.completedTricks.length}|${plays}|${bids}|${passes}`;
-}
+import type { HandState, SeatIndex } from '../src/core/types.js';
+import { snapshotKey } from '../src/ui/hooks/useReplayRecorder.js';
 
 function playOneMove(def: typeof whist, state: HandState, rng: ReturnType<typeof mulberry32>): HandState {
   if (state.phase.kind === 'bidding') {

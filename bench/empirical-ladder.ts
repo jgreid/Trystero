@@ -26,7 +26,7 @@ import {
   whist,
   wizard,
 } from '../src/games/index.js';
-import type { GameDef, SeatIndex } from '../src/core/types.js';
+import type { GameDef, HandState, Move, SeatIndex } from '../src/core/types.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import { mulberry32 } from '../src/modules/prng.js';
 
@@ -57,9 +57,9 @@ function makeRngPool(seed: number): RngPool {
 function nextMove(
   def: GameDef,
   bots: readonly BotStrategy[],
-  state: import('../src/core/types.js').HandState,
+  state: HandState,
   rngPool: RngPool,
-): import('../src/core/types.js').Move {
+): Move {
   switch (state.phase.kind) {
     case 'bidding': {
       const seat = state.phase.bidder;
@@ -127,7 +127,7 @@ function playHand(
  * (v3.0's PROJECT.md numbers — Hearts ~59% Tactician, Whist ~37%, etc. —
  * empirically match the 1/N-on-ties measure, not the strict-only measure.)
  */
-function winnersOf(def: GameDef, state: import('../src/core/types.js').HandState): SeatIndex[] {
+function winnersOf(def: GameDef, state: HandState): SeatIndex[] {
   if (state.phase.kind !== 'scoring') throw new Error('winnersOf: not in scoring');
   const scores = state.phase.result.handScores;
   if (def.lowScoreWins) {
@@ -240,8 +240,10 @@ function delta(observed: number, targetPct: number): string {
 function main(): void {
   // Accept `npm run bench -- 500` or `npm run bench -- 500 --strategist=full`
   // or `npm run bench -- --strategist=full` (defaults to N=100).
+  // `--strict` exits non-zero on any drifted row (for CI gating).
   const nArg = process.argv.slice(2).find((a) => !a.startsWith('--'));
   const N = nArg ? parseInt(nArg, 10) : 100;
+  const strict = process.argv.includes('--strict');
   if (!Number.isFinite(N) || N <= 0) {
     console.error(`bad N: ${nArg}`);
     process.exit(2);
@@ -276,7 +278,11 @@ function main(): void {
     console.log();
     console.log('NOTE: drift may reflect sample variance at small N. Bump N for tighter');
     console.log('numbers (v3.0 reports use N=1000). Drift at N≥500 likely indicates a');
-    console.log('real divergence from v3.0.');
+    console.log('real divergence from v3.0 — see STAGE2_PLAN.md "What\'s left after the');
+    console.log('four buckets" for the documented gaps.');
+  }
+  if (strict && driftedRows > 0) {
+    process.exit(1);
   }
 }
 

@@ -180,7 +180,6 @@ describe('determinize: failure counter', () => {
     );
     resetDeterminizeFailures();
     expect(getDeterminizeFailures()).toBe(0);
-    // Counter stays non-negative across a normal call.
     const deck = buildDeck(sloppySeconds.deck);
     determinize(
       sloppySeconds,
@@ -188,9 +187,48 @@ describe('determinize: failure counter', () => {
       0 as SeatIndex,
       mulberry32(7),
     );
-    const after = getDeterminizeFailures();
-    expect(after).toBeGreaterThanOrEqual(0);
+    expect(getDeterminizeFailures()).toBeGreaterThanOrEqual(0);
     resetDeterminizeFailures();
     expect(getDeterminizeFailures()).toBe(0);
+  });
+
+  it('increments + throws on an infeasible CSP (all opponents void in every suit)', async () => {
+    // Construct a state where memory inference forces every opponent void in
+    // every standard suit by stitching together four completed tricks: each
+    // trick led by seat 0 in a different suit, with seats 1/2/3 sloughing
+    // off-suit. computeTableMemory will then mark all three opponents void in
+    // all four suits, leaving zero legal cards for them in the determinized
+    // world — the constraint deal is unsatisfiable.
+    const { getDeterminizeFailures, resetDeterminizeFailures, determinize: det } =
+      await import('../src/modules/determinize.js');
+    const myHand: Card[] = [card('clubs', 2), card('diamonds', 2), card('hearts', 2), card('spades', 2)];
+    const tricksByLead: Array<{ lead: 'clubs' | 'diamonds' | 'hearts' | 'spades'; cards: readonly [Card, Card, Card, Card] }> = [
+      { lead: 'clubs',    cards: [card('clubs', 3, 't0a'),    card('diamonds', 3, 't0b'), card('hearts', 3, 't0c'),   card('spades', 3, 't0d')] },
+      { lead: 'diamonds', cards: [card('diamonds', 4, 't1a'), card('hearts', 4, 't1b'),   card('spades', 4, 't1c'),   card('clubs', 4, 't1d')] },
+      { lead: 'hearts',   cards: [card('hearts', 5, 't2a'),   card('spades', 5, 't2b'),   card('clubs', 5, 't2c'),    card('diamonds', 5, 't2d')] },
+      { lead: 'spades',   cards: [card('spades', 6, 't3a'),   card('clubs', 6, 't3b'),    card('diamonds', 6, 't3c'), card('hearts', 6, 't3d')] },
+    ];
+    const completedTricks: HandState['completedTricks'] = tricksByLead.map(({ lead, cards }) => ({
+      plays: [
+        { seat: 0 as SeatIndex, card: cards[0] },
+        { seat: 1 as SeatIndex, card: cards[1] },
+        { seat: 2 as SeatIndex, card: cards[2] },
+        { seat: 3 as SeatIndex, card: cards[3] },
+      ],
+      leadSuit: lead,
+      trumpSuit: null,
+      winner: 0 as SeatIndex,
+    }));
+    const state: HandState = {
+      ...playingState({ hand: myHand, oppHandSizes: [4, 9, 9, 9] }),
+      completedTricks,
+    };
+
+    resetDeterminizeFailures();
+    expect(() => det(sloppySeconds, state, 0 as SeatIndex, mulberry32(7))).toThrow(/infeasible/);
+    expect(getDeterminizeFailures()).toBe(1);
+    // Multiple calls accumulate.
+    expect(() => det(sloppySeconds, state, 0 as SeatIndex, mulberry32(11))).toThrow(/infeasible/);
+    expect(getDeterminizeFailures()).toBe(2);
   });
 });

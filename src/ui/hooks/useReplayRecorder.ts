@@ -45,8 +45,11 @@ export function useReplayRecorder(hand: HandState): ReplayRecord {
  * Stable string key per HandState — counts completed tricks, plays in the
  * current trick, bid count, and pass-selection count. Two snapshots with the
  * same key are functionally identical for replay purposes.
+ *
+ * Exported so `tests/replay.test.ts` can verify uniqueness invariants against
+ * the actual implementation rather than a re-derived copy.
  */
-function snapshotKey(state: HandState): string {
+export function snapshotKey(state: HandState): string {
   let plays = 0;
   if (state.phase.kind === 'playing') plays = state.phase.trick.plays.length;
   let bids = 0;
