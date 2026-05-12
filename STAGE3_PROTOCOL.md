@@ -182,6 +182,22 @@ Rationale: showing the count tells UIs "all four players ready" without
 leaking the contents. Contents are revealed only once the pass-swap fires
 server-side (after which they're part of `state.hands`, projected normally).
 
+## Reference implementation
+
+`src/server/InProcessServer.ts` is the canonical server reducer. It consumes
+`ClientMessage` and broadcasts projected `ServerMessage` to subscribed
+clients via plain callbacks. No transport — drop-in for any I/O layer.
+
+`src/server/LocalClient.ts` is a bot-driven client. It receives a
+`ServerWelcome` / `ServerState`, reconstructs an engine `HandState` (with
+opponents' hands filled with placeholders — only their lengths are read
+by determinizing bots), runs a `BotStrategy`, and emits a `ClientMove`.
+
+`bin/demo.ts` wires both together: four bot-driven `LocalClient`s join,
+play a full match, and the wire trace is printed. Run with
+`npm run demo -- whist` (or any other game id; `quiet` as the second arg
+suppresses the trace).
+
 ## Server reducer pattern
 
 The engine's `applyMove` is pure. A server implementation is essentially:

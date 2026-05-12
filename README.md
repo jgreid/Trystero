@@ -42,11 +42,14 @@ src/
 │   ├── specialist.ts    — SS two-suit commitment; defers to Tactician elsewhere
 │   ├── forecaster.ts    — Monte-Carlo: determinize + simulate, with MC bid + Hearts MC pass-eval
 │   └── strategist.ts    — IS-MCTS with tree reuse; reasoning-peek API
-└── wire/                — Stage 3 (multiplayer) wire format (see STAGE3_PROTOCOL.md)
-    ├── types.ts         — ClientMessage / ServerMessage / PlayerView / WIRE_VERSION
-    ├── view.ts          — projectHandFor / projectMatch (hide other seats' hands)
-    ├── validate.ts      — validateMove (Result-typed, doesn't throw)
-    └── serialize.ts     — encode / decode (JSON + version negotiation)
+├── wire/                — Stage 3 wire format (see STAGE3_PROTOCOL.md)
+│   ├── types.ts         — ClientMessage / ServerMessage / PlayerView / WIRE_VERSION
+│   ├── view.ts          — projectHandFor / projectMatch (hide other seats' hands)
+│   ├── validate.ts      — validateMove (Result-typed, doesn't throw)
+│   └── serialize.ts     — encode / decode (JSON + version negotiation)
+└── server/              — Reference in-process server (npm run demo)
+    ├── InProcessServer.ts — canonical reducer: validate, apply, project, broadcast
+    └── LocalClient.ts     — bot-driven client; reconstructs HandState from PlayerView
 ```
 
 The engine never branches on game identity. It takes a `GameDef` and asks it questions: `def.legalMoves(state, seat)`, `def.scoring(state)`, `def.firstLeader({hands, dealer})`. Adding a game = writing a `GameDef` against the existing modules.
@@ -56,9 +59,11 @@ The engine never branches on game identity. It takes a `GameDef` and asks it que
 ```sh
 npm install
 npm run typecheck      # tsc --noEmit
-npm test               # 188 tests across 16 files
+npm test               # 198 tests across 17 files
 npm run bench          # empirical-ladder benchmark (~2min at N=100)
 npm run bench -- 500   # tighter numbers (~10min)
+npm run demo           # in-process Stage 3 server + 4 bot clients, whist
+npm run demo -- hearts # other games: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist
 ```
 
 ## Test coverage
@@ -80,6 +85,7 @@ wire/messages.test.ts  — wire-message round-trip per kind, wire-version negoti
 wire/view.test.ts      — PlayerView hides opponents' hands; passing-phase selection masking
 wire/validate.test.ts  — validateMove rejection codes (not-your-turn / illegal-move)
 diminishingWhist.test.ts — variable hand size: 7-6-5-4-3-2-1 cycle, 1-card hand completion, match termination
+server/inProcessServer.test.ts — Stage 3 reference server: handshake, validation, full match via wire
 ```
 
 Bot-strength regression numbers (CI sample sizes; full empirical ladder is a separate benchmark):
