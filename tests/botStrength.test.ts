@@ -13,7 +13,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../src/core/engine.js';
-import { randomBot, tacticianBot } from '../src/bots/index.js';
+import { forecasterBot, randomBot, saboteurBot, tacticianBot } from '../src/bots/index.js';
 import {
   hearts,
   ohHell,
@@ -90,9 +90,15 @@ function playMatch(
   return match.winners ? [...match.winners] : [];
 }
 
-/** Run N matches and return Tactician-in-seat-0 win share (with tie credit). */
-function tacticianWinShare(def: GameDef, matches: number, seed: number): number {
-  const bots: readonly BotStrategy[] = [tacticianBot, randomBot, randomBot, randomBot];
+/** Run N matches with `seatZero` in seat 0 vs. three `others`. Returns seat-0 win share. */
+function winShare(
+  def: GameDef,
+  seatZero: BotStrategy,
+  others: BotStrategy,
+  matches: number,
+  seed: number,
+): number {
+  const bots: readonly BotStrategy[] = [seatZero, others, others, others];
   let credit = 0;
   for (let i = 0; i < matches; i++) {
     const winners = playMatch(def, bots, seed + i * 1009);
@@ -105,8 +111,6 @@ function tacticianWinShare(def: GameDef, matches: number, seed: number): number 
 }
 
 describe('bot strength: Tactician beats Random in every game', () => {
-  // Small N for fast CI. Threshold is well above 25% uniform-random + slack
-  // for variance at this sample size.
   const MATCHES = 30;
   const MIN_WIN_SHARE = 0.35;
 
@@ -117,8 +121,43 @@ describe('bot strength: Tactician beats Random in every game', () => {
     ['hearts', hearts],
     ['wizard', wizard],
   ] as const)('%s: Tactician beats Random', (id, def) => {
-    const share = tacticianWinShare(def, MATCHES, 17);
+    const share = winShare(def, tacticianBot, randomBot, MATCHES, 17);
     console.log(`  ${id}: Tactician win share = ${(share * 100).toFixed(1)}%`);
     expect(share).toBeGreaterThan(MIN_WIN_SHARE);
   }, 60_000);
+});
+
+describe('bot strength: Saboteur is the floor (vs Tactician opponents)', () => {
+  // The "floor" property holds reliably only against capable opponents.
+  // v3.0 documents this in PROJECT.md FE-3: against Random, Saboteur in Hearts
+  // can accidentally shoot the moon (greedy point-taking → take all 26 →
+  // opponents each get 26). We test where the property is well-defined:
+  // Saboteur vs 3× Tactician.
+  const MATCHES = 20;
+  const MAX_WIN_SHARE = 0.18;
+
+  it.each([
+    ['sloppySeconds', sloppySeconds],
+    ['whist', whist],
+    ['hearts', hearts],
+  ] as const)('%s: Saboteur loses to Tactician', (id, def) => {
+    const share = winShare(def, saboteurBot, tacticianBot, MATCHES, 23);
+    console.log(`  ${id}: Saboteur win share vs Tactician = ${(share * 100).toFixed(1)}%`);
+    expect(share).toBeLessThan(MAX_WIN_SHARE);
+  }, 60_000);
+});
+
+describe('bot strength: Forecaster beats Random (validates MC infrastructure)', () => {
+  const MATCHES = 5;
+  const MIN_WIN_SHARE = 0.35;
+
+  // Whist only — fast game, MC is meaningful (Tactician beats Random handily,
+  // so a working Forecaster should too). Confirms determinize + simulator +
+  // Forecaster pipeline produces sensible play. Other games' Forecaster
+  // strength benchmarks live in the deferred full empirical ladder.
+  it('whist: Forecaster beats Random', () => {
+    const share = winShare(whist, forecasterBot, randomBot, MATCHES, 29);
+    console.log(`  whist: Forecaster win share = ${(share * 100).toFixed(1)}%`);
+    expect(share).toBeGreaterThan(MIN_WIN_SHARE);
+  }, 120_000);
 });

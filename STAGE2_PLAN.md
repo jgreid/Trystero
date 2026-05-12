@@ -43,14 +43,24 @@ Adding a sixth non-partnership game is mostly the same shape: pick a deck, pick 
 
 ### Bots
 
-Two strategies ported:
+Five strategies ported:
 
-- **Random.** Uniform legal pick / uniform bid / uniform pass selection.
-- **Tactician.** Memory-aware heuristic. Dispatches on `def.tacticianStyle` (`'suitPointsSecond'` for SS, `'trickMaximize'` for Whist/Oh Hell/Wizard, `'pointAvoidance'` for Hearts). This replaces v3.0's three near-duplicate Tactician implementations.
+- **Random.** Uniform legal pick / uniform bid / uniform pass selection. Hook-aware bidding (skips the dealer's forbidden value).
+- **Saboteur.** Game-aware adversarial floor. SS: argmin of Tactician's per-card score (shares `ssLeadScore`/`ssFollowScore` with Tactician — no code duplication). Trick-maximize: always lowest rank. Hearts: greedy point-taker. Bids extreme values; passes Tactician-style (FE-3 from PROJECT.md — inverse-pass enables moon-shoots).
+- **Tactician.** Memory-aware heuristic. Dispatches on `def.tacticianStyle` (`'suitPointsSecond'` / `'trickMaximize'` / `'pointAvoidance'`). One implementation, three archetypes; replaces v3.0's three near-duplicate functions.
+- **Specialist.** SS two-suit commitment with memory-aware viable-target filtering; defers to Tactician outside SS.
+- **Forecaster.** Monte-Carlo lookahead. For each legal card: K determinizations × full-hand simulation with Tactician policy × reward from def's scoring pipeline. Includes MC bid optimizer for Oh Hell / Wizard via `def.bidding.payoff` and MC pass-eval for Hearts (adversarial pass-modeling — opponents pass via Tactician on their determinized hands).
+
+### Infrastructure
+
+- **`modules/determinize.ts`** — void-respecting determinization. Sorts opponents by void count desc; fills the most constrained first; retries up to 4× before unconstrained fallback. Wizard specials are exempt from void filters (they're always legal off any suit).
+- **`modules/simulator.ts`** — `simulateToScoring(def, state, policies)`. **Drives `applyMove` with policy calls; zero duplication of trick resolution or phase logic.** This is the v3.0 review-finding (B7, simulator dedup) closed.
+- **`modules/ssScoring.ts`** — `ssLeadScore` / `ssFollowScore` extracted from Tactician so Saboteur consumes the same scorers via argmin.
+- **`BiddingProtocol.payoff(tricks, bid)`** — pure function on the def; the MC bid optimizer evaluates candidate bids without re-running the scoring pipeline.
 
 ### Tests
 
-77 tests, 8 files, all passing. Coverage:
+118 tests, 10 files, all passing. Coverage:
 
 - Deck composition (STANDARD_52, WIZARD_60, Pinochle-shaped doubles)
 - Trick resolution (wizard precedence, jester-led, effective lead, all-jesters fallback)
@@ -59,28 +69,12 @@ Two strategies ported:
 - Wizard legal moves (specials-always-legal, jester-led-then-fixed)
 - Table memory inference (with the post-v3.0 special-card skip)
 - End-to-end hand completion per game
-- Smoke: every game × every bot × 25 hands, no exceptions
-- Bot strength: Tactician beats Random in every game (≥35%)
+- Smoke: every game × every bot × 25 hands, no exceptions (5 × 5 × 25 = 625 hands)
+- Determinize: hand sizes preserved, voids respected, Wizard specials, Hearts passing-phase determinization
+- Simulator: reaches scoring from initial state, all cards consumed, idempotent at scoring
+- Bot strength: Tactician beats Random in every game (≥35%); Saboteur loses to Tactician (≤18%); Forecaster beats Random in Whist (≥35%)
 
 ## What's deferred — and why
-
-### Saboteur
-
-Easy port: `chooseCard = lowestRank(legal)` for trick-maximize games, `takePoints` for Hearts. ~30 minutes. Deferred only to keep this commit focused.
-
-### Specialist (SS two-suit commitment)
-
-Same shape as Tactician with a target-suit pre-pass. ~100 lines. Deferred.
-
-### Forecaster (Monte Carlo)
-
-Requires three new modules and one significant design decision:
-
-1. **Determinizer.** Given a player's hand and the public history, sample plausible opponent hands respecting inferred voids. Port of `determinize` from v3.0:2464–2566.
-2. **Hand simulator.** Play out from a state with a fixed rollout policy (Tactician for now). The engine has `applyMove`, but the simulator needs to drive every seat in sequence without external input. ~80 lines.
-3. **Bid optimizer.** For bidding games, simulate K worlds and pick the bid with highest expected payoff. Port of `ohHellBidMonteCarlo` and `wizardBidMonteCarlo`.
-
-**Open design question for Forecaster:** v3.0 has *three separate* Forecaster implementations (SS / Whist / Hearts) because the score function differs. With the def's `scoring` pipeline now declarative, one Forecaster should suffice — it asks the def to score the simulated terminal state. **The TS port should validate this by hitting v3.0's empirical numbers across all four games (SS ~17%, Whist ~8%, Oh Hell ~26%, Hearts ~24% from PROJECT.md §9).**
 
 ### Strategist (IS-MCTS)
 

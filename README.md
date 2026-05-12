@@ -24,7 +24,10 @@ src/
 │   ├── legalMoves.ts   — composable rules (mustFollowLead, cannotLeadHeartsUntilBroken, …)
 │   ├── firstLeader.ts  — leftOfDealer, holderOfTwoOfClubs
 │   ├── scoring.ts      — composable scoring stages (trickCount, ohHellBidPayoff, …)
-│   └── memory.ts       — table-memory inference (voids, points remaining)
+│   ├── memory.ts       — table-memory inference (voids, points remaining)
+│   ├── ssScoring.ts    — per-card scorers shared by Tactician and Saboteur
+│   ├── determinize.ts  — void-respecting determinization for MC bots
+│   └── simulator.ts    — simulateToScoring: drives applyMove with policies
 ├── games/
 │   ├── sloppySeconds.ts — declarative GameDef, ~75 lines
 │   ├── whist.ts         —          ”          ~50
@@ -32,8 +35,11 @@ src/
 │   ├── hearts.ts        —          ”          ~90
 │   └── wizard.ts        —          ”          ~80
 └── bots/
-    ├── random.ts        — uniform legal pick / uniform bid / uniform pass
-    └── tactician.ts     — memory-aware, dispatches on def.tacticianStyle
+    ├── random.ts        — uniform legal pick (hook-aware bid)
+    ├── saboteur.ts      — adversarial floor; shares ssScoring with Tactician
+    ├── tactician.ts     — memory-aware, dispatches on def.tacticianStyle
+    ├── specialist.ts    — SS two-suit commitment; defers to Tactician elsewhere
+    └── forecaster.ts    — Monte-Carlo: determinize + simulate, with MC bid + Hearts MC pass-eval
 ```
 
 The engine never branches on game identity. It takes a `GameDef` and asks it questions: `def.legalMoves(state, seat)`, `def.scoring(state)`, `def.firstLeader({hands, dealer})`. Adding a game = writing a `GameDef` against the existing modules.
@@ -54,26 +60,28 @@ trickWinner.test.ts    — wizard precedence, jester-led, effective lead
 scoring.test.ts        — all five scoring pipelines, shoot-the-moon, hook-rule miss
 legalMoves.test.ts     — Hearts 2♣ / hearts-broken, Wizard specials-always-legal
 memory.test.ts         — void inference with and without special-card pollution
+determinize.test.ts    — hand-size preservation, void respect, Wizard specials
+simulator.test.ts      — reaches scoring per game, all cards consumed, idempotent
 engine.test.ts         — full hand completion per game, scoring invariants, illegal-move rejection
-smoke.test.ts          — every game × every bot × 25 hands, no exceptions (port of v3.0 smoke24)
-botStrength.test.ts    — Tactician beats Random in every game (≥35% win share)
+smoke.test.ts          — every game × every bot × 25 hands, no exceptions (625 hands)
+botStrength.test.ts    — Tactician > Random (≥35%), Saboteur < Tactician (≤18%), Forecaster > Random (Whist)
 ```
 
-Bot-strength regression numbers (30 matches per game, Tactician in seat 0 vs. Random in seats 1–3):
+Bot-strength regression numbers:
 
-| Game            | Tactician win share |
-|-----------------|---------------------|
-| Sloppy Seconds  | 46.7%               |
-| Whist           | 81.7%               |
-| Oh Hell         | 60.0%               |
-| Hearts          | 93.3%               |
-| Wizard          | 40.0%               |
+| Game            | Tactician vs Random | Saboteur vs Tactician |
+|-----------------|---------------------|------------------------|
+| Sloppy Seconds  | 46.7%               |  0.0%                  |
+| Whist           | 81.7%               |  5.0%                  |
+| Oh Hell         | 60.0%               |  —                     |
+| Hearts          | 93.3%               |  5.0%                  |
+| Wizard          | 40.0%               |  —                     |
 
-(Uniform-random baseline: 25%. v3.0's Strategist-vs-3×Tactician numbers are higher because Strategist is much stronger than Tactician; those will be re-validated when Strategist ports.)
+Forecaster vs Random in Whist (5 matches): 80%. Full Forecaster ladder against the other games lives in subsequent work — Forecaster MC is computationally substantial (Hearts forecaster smoke runs ~1.3s/hand) so CI keeps the regression tight to Whist where the MC pipeline is exercised cheaply. Other games' Forecaster numbers will be benchmarked when Strategist lands and the full empirical ladder gets refreshed.
 
 ## What's not here yet
 
-See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md) for the full plan, but in short: Saboteur, Specialist, Forecaster (MC), Strategist (IS-MCTS), and the UI all live in subsequent phases. The current code is the engine substrate they'll bolt onto.
+See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md). Remaining work: Strategist (IS-MCTS) and the UI. The current code is the engine substrate they'll bolt onto.
 
 ---
 

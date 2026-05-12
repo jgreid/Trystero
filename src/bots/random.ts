@@ -11,9 +11,15 @@ function randomLegalCard({ state, def, seat, rng }: BotContext): Card {
   return legal[idx]!;
 }
 
-function randomBid({ def, rng }: BotContext): number {
+function randomBid({ state, def, rng }: BotContext): number {
   const max = def.bidding?.maxBid(def.handSize) ?? def.handSize;
-  return rng.nextInt(max + 1);
+  // Pick uniformly from legal bids, respecting the hook rule.
+  const hookForbidden =
+    state.phase.kind === 'bidding' ? state.phase.hookForbidden : null;
+  if (hookForbidden === null) return rng.nextInt(max + 1);
+  // Pick from {0..max} \ {hookForbidden}: max legal bids = max (one removed).
+  const pick = rng.nextInt(max);
+  return pick >= hookForbidden ? pick + 1 : pick;
 }
 
 function randomPass({ state, def, seat, rng }: BotContext): readonly Card[] {

@@ -1,0 +1,233 @@
+// Forecaster — Monte-Carlo lookahead bot.
+//
+// For each legal card, samples K determinizations and simulates the rest of
+// the hand using Tactician at every seat. Picks the card with highest mean
+// reward (lowest mean points for Hearts, normalized in the reward function).
+//
+// Bidding (Oh Hell, Wizard): K determinizations, simulate from current state,
+// record how many tricks our seat takes in each sample. For every candidate
+// bid, compute expected payoff via `def.bidding.payoff(tricks, bid)`. Pick
+// the bid with highest mean expected payoff.
+//
+// Hearts passing: K candidate pass-sets (heuristic-narrowed from C(13,3)),
+// adversarial-pass-model opponents (they pass via Tactician on their
+// determinized hands), simulate, score. Picks the lowest-mean-points set.
+
+import type {
+  Card,
+  GameDef,
+  HandState,
+  SeatIndex,
+} from '../core/types.js';
+import { applyMove } from '../core/engine.js';
+import { determinize } from '../modules/determinize.js';
+import { mulberry32 } from '../modules/prng.js';
+import { simulateToScoring } from '../modules/simulator.js';
+import type { BotContext, BotStrategy } from './types.js';
+import { tacticianBot } from './tactician.js';
+
+// ─── Sample helpers ─────────────────────────────────────────────────────────
+
+const samplesPerCard = (cardsLeft: number): number =>
+  cardsLeft >= 10 ? 16 : cardsLeft >= 5 ? 24 : 32;
+
+/** Trim 10% outliers and return the mean of the rest. */
+function trimmedMean(samples: readonly number[]): { mean: number; variance: number } {
+  if (samples.length === 0) return { mean: -Infinity, variance: 0 };
+  const sorted = [...samples].sort((a, b) => a - b);
+  const trim = Math.max(0, Math.floor(sorted.length * 0.1));
+  const middle = sorted.slice(trim, sorted.length - trim);
+  const mean = middle.reduce((a, b) => a + b, 0) / middle.length;
+  const variance = middle.reduce((a, b) => a + (b - mean) ** 2, 0) / middle.length;
+  return { mean, variance };
+}
+
+function tacticianPolicies(def: GameDef): Parameters<typeof simulateToScoring>[2] {
+  return {
+    play: (state, seat) => {
+      const rng = mulberry32(seat * 7 + 13);
+      return tacticianBot.chooseCard({ state, def, seat, rng });
+    },
+    bid: (state, seat) => {
+      const rng = mulberry32(seat * 11 + 17);
+      return tacticianBot.chooseBid!({ state, def, seat, rng });
+    },
+    pass: (state, seat) => {
+      const rng = mulberry32(seat * 13 + 19);
+      return tacticianBot.choosePass!({ state, def, seat, rng });
+    },
+  };
+}
+
+/** Score the terminal state for `seat`, normalized so higher = better. */
+function rewardFor(def: GameDef, state: HandState, seat: SeatIndex): number {
+  if (state.phase.kind !== 'scoring') return 0;
+  const raw = state.phase.result.handScores[seat] ?? 0;
+  if (def.lowScoreWins) return def.mctsRewardScale - raw;
+  if (def.negativeScoreShift > 0) return raw + def.negativeScoreShift;
+  return raw;
+}
+
+// ─── Card choice ────────────────────────────────────────────────────────────
+
+function forecasterChooseCard(ctx: BotContext): Card {
+  const { state, def, seat, rng } = ctx;
+  const legal = def.legalMoves(state, seat);
+  if (legal.length === 0) throw new Error('forecaster: no legal moves');
+  if (legal.length === 1) return legal[0]!;
+
+  const cardsLeft = (state.hands[seat] ?? []).length;
+  const N = samplesPerCard(cardsLeft);
+  const policies = tacticianPolicies(def);
+
+  type Cand = { card: Card; mean: number; variance: number };
+  const candidates: Cand[] = [];
+
+  for (const card of legal) {
+    const samples: number[] = [];
+    for (let i = 0; i < N; i++) {
+      try {
+        const det = determinize(def, state, seat, rng);
+        const afterMove = applyMove(def, det, { kind: 'play', seat, card });
+        const finalState = simulateToScoring(def, afterMove, policies);
+        samples.push(rewardFor(def, finalState, seat));
+      } catch {
+        // Skip failed determinizations / impossible follow-ons.
+      }
+    }
+    candidates.push({ card, ...trimmedMean(samples) });
+  }
+
+  // Argmax of mean; break ties by lower variance (more confident).
+  candidates.sort((a, b) => {
+    if (Math.abs(a.mean - b.mean) < 0.5) return a.variance - b.variance;
+    return b.mean - a.mean;
+  });
+  return candidates[0]!.card;
+}
+
+// ─── Bid optimization (Oh Hell, Wizard) ─────────────────────────────────────
+
+function forecasterChooseBid(ctx: BotContext): number {
+  const { state, def, seat, rng } = ctx;
+  if (!def.bidding) return tacticianBot.chooseBid!(ctx);
+  const handSize = def.handSize;
+  const maxBid = def.bidding.maxBid(handSize);
+  const policies = tacticianPolicies(def);
+  const NUM_SAMPLES = 32;
+
+  // Sample tricks-taken-by-us across determinizations using a fixed bid
+  // policy for all seats. The bids don't affect play — they only affect
+  // post-hoc scoring — so any consistent policy works for the simulation.
+  const tricksSamples: number[] = [];
+  for (let i = 0; i < NUM_SAMPLES; i++) {
+    try {
+      const det = determinize(def, state, seat, rng);
+      const final = simulateToScoring(def, det, policies);
+      const took = Math.floor((final.wonCards[seat] ?? []).length / 4);
+      tricksSamples.push(took);
+    } catch {
+      /* skip */
+    }
+  }
+  if (tricksSamples.length === 0) return tacticianBot.chooseBid!(ctx);
+
+  const hookForbidden =
+    state.phase.kind === 'bidding' ? state.phase.hookForbidden : null;
+  let bestBid = 0;
+  let bestEv = -Infinity;
+  for (let b = 0; b <= maxBid; b++) {
+    if (hookForbidden !== null && b === hookForbidden) continue;
+    let ev = 0;
+    for (const t of tricksSamples) ev += def.bidding.payoff(t, b);
+    ev /= tricksSamples.length;
+    if (ev > bestEv) {
+      bestEv = ev;
+      bestBid = b;
+    }
+  }
+  return bestBid;
+}
+
+// ─── Hearts pass MC evaluation ──────────────────────────────────────────────
+//
+// Adversarial pass-modeling: opponents pass via Tactician on their
+// determinized hands. The trick is that *all four* players pass
+// simultaneously, so we apply our candidate pass + bots' inferred passes,
+// then play out.
+//
+// Candidate set: instead of trying all C(13, 3) = 286 sets, narrow to the
+// top ~12 heuristic candidates (Tactician's pass + variations: swap one card
+// at a time with the next-most-attractive). Empirically v3.0 found this
+// captures the strong-pass space without explosion.
+
+function generateCandidatePassSets(hand: readonly Card[], baseSet: readonly Card[]): Card[][] {
+  const candidates: Card[][] = [[...baseSet]];
+  const baseIds = new Set(baseSet.map((c) => c.id));
+  const reserve = hand.filter((c) => !baseIds.has(c.id));
+  // For each card in base, swap it with each card in reserve (limited).
+  for (let i = 0; i < baseSet.length; i++) {
+    for (const swap of reserve.slice(0, 4)) {
+      const replaced = [...baseSet];
+      replaced[i] = swap;
+      candidates.push(replaced);
+    }
+  }
+  return candidates;
+}
+
+function forecasterChoosePass(ctx: BotContext): readonly Card[] {
+  const { state, def, seat, rng } = ctx;
+  if (!def.passing) return tacticianBot.choosePass!(ctx);
+  const hand = state.hands[seat] ?? [];
+  if (hand.length < def.passing.passSize) return tacticianBot.choosePass!(ctx);
+
+  const baseSet = tacticianBot.choosePass!(ctx);
+  const candidates = generateCandidatePassSets(hand, baseSet);
+  const NUM_SAMPLES = 8;
+  const policies = tacticianPolicies(def);
+
+  let bestSet = baseSet;
+  let bestMean = Infinity; // lower = better for Hearts
+
+  for (const candidate of candidates) {
+    const samples: number[] = [];
+    for (let i = 0; i < NUM_SAMPLES; i++) {
+      try {
+        let det = determinize(def, state, seat, rng);
+        if (det.phase.kind !== 'passing') continue;
+        // Apply our pass.
+        det = applyMove(def, det, { kind: 'passSelect', seat, cards: candidate });
+        // Apply the other seats' inferred passes (Tactician-style).
+        while (det.phase.kind === 'passing') {
+          const next = det.phase.pass.selections.findIndex((s) => s === null);
+          if (next < 0) break;
+          const oppSeat = next as SeatIndex;
+          const oppPass = tacticianBot.choosePass!({ state: det, def, seat: oppSeat, rng });
+          det = applyMove(def, det, { kind: 'passSelect', seat: oppSeat, cards: oppPass });
+        }
+        const final = simulateToScoring(def, det, policies);
+        if (final.phase.kind === 'scoring') {
+          samples.push(final.phase.result.handScores[seat] ?? 0);
+        }
+      } catch {
+        /* skip */
+      }
+    }
+    if (samples.length === 0) continue;
+    const { mean } = trimmedMean(samples);
+    if (mean < bestMean) {
+      bestMean = mean;
+      bestSet = [...candidate];
+    }
+  }
+  return bestSet;
+}
+
+export const forecasterBot: BotStrategy = {
+  id: 'forecaster',
+  name: 'Forecaster',
+  chooseCard: forecasterChooseCard,
+  chooseBid: forecasterChooseBid,
+  choosePass: forecasterChoosePass,
+};

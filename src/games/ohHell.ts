@@ -12,6 +12,7 @@ const ohHellBidding: BiddingProtocol = {
   firstBidder: ({ dealer }) => (((dealer + 1) % 4) as SeatIndex),
   hookRule: true,
   maxBid: (handSize) => handSize,
+  payoff: (tricks, bid) => (tricks === bid ? bid * 10 + 10 : 0),
 };
 
 const biddingPhaseFor = (firstBidder: SeatIndex): HandPhase => ({

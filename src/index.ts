@@ -7,5 +7,14 @@ export { buildDeck, sortHand, STANDARD_52, WIZARD_60 } from './modules/deck.js';
 export { computeTableMemory, voidCount } from './modules/memory.js';
 export { determineWinner, effectiveLeadSuit, nextLeadSuit, wouldWin } from './modules/trickWinner.js';
 export { ALL_GAMES, GAMES, hearts, ohHell, sloppySeconds, whist, wizard } from './games/index.js';
-export { BOTS, randomBot, tacticianBot } from './bots/index.js';
+export {
+  BOTS,
+  forecasterBot,
+  randomBot,
+  saboteurBot,
+  specialistBot,
+  tacticianBot,
+} from './bots/index.js';
 export type { BotContext, BotStrategy } from './bots/index.js';
+export { determinize } from './modules/determinize.js';
+export { simulateToScoring } from './modules/simulator.js';

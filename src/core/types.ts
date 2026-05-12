@@ -211,6 +211,13 @@ export type BiddingProtocol = {
   readonly hookRule: boolean;
   /** Maximum legal bid. Typically handSize. */
   readonly maxBid: (handSize: number) => number;
+  /**
+   * Pure scoring shortcut: given (tricks taken, bid placed), return the per-hand
+   * payoff. Used by the MC bid optimizer to evaluate candidate bids without
+   * re-running the whole scoring pipeline. Mirrors the math in ohHellBidPayoff
+   * / wizardBidPayoff.
+   */
+  readonly payoff: (tricks: number, bid: number) => number;
 };
 
 export interface PassingProtocol {

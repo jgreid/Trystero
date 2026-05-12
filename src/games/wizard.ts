@@ -17,6 +17,7 @@ const wizardBidding: BiddingProtocol = {
   firstBidder: ({ dealer }) => (((dealer + 1) % 4) as SeatIndex),
   hookRule: false,
   maxBid: (handSize) => handSize,
+  payoff: (tricks, bid) => (tricks === bid ? 20 + 10 * bid : -10 * Math.abs(tricks - bid)),
 };
 
 const biddingPhaseFor = (firstBidder: SeatIndex): HandPhase => ({
