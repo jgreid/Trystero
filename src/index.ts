@@ -10,11 +10,18 @@ export { ALL_GAMES, GAMES, hearts, ohHell, sloppySeconds, whist, wizard } from '
 export {
   BOTS,
   forecasterBot,
+  makeStrategistBot,
   randomBot,
   saboteurBot,
   specialistBot,
+  strategistBot,
   tacticianBot,
 } from './bots/index.js';
-export type { BotContext, BotStrategy } from './bots/index.js';
+export type {
+  BotContext,
+  BotStrategy,
+  Reasoning,
+  StrategistConfig,
+} from './bots/index.js';
 export { determinize } from './modules/determinize.js';
 export { simulateToScoring } from './modules/simulator.js';

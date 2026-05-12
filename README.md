@@ -39,7 +39,8 @@ src/
     ├── saboteur.ts      — adversarial floor; shares ssScoring with Tactician
     ├── tactician.ts     — memory-aware, dispatches on def.tacticianStyle
     ├── specialist.ts    — SS two-suit commitment; defers to Tactician elsewhere
-    └── forecaster.ts    — Monte-Carlo: determinize + simulate, with MC bid + Hearts MC pass-eval
+    ├── forecaster.ts    — Monte-Carlo: determinize + simulate, with MC bid + Hearts MC pass-eval
+    └── strategist.ts    — IS-MCTS with tree reuse; reasoning-peek API
 ```
 
 The engine never branches on game identity. It takes a `GameDef` and asks it questions: `def.legalMoves(state, seat)`, `def.scoring(state)`, `def.firstLeader({hands, dealer})`. Adding a game = writing a `GameDef` against the existing modules.
@@ -63,25 +64,30 @@ memory.test.ts         — void inference with and without special-card pollutio
 determinize.test.ts    — hand-size preservation, void respect, Wizard specials
 simulator.test.ts      — reaches scoring per game, all cards consumed, idempotent
 engine.test.ts         — full hand completion per game, scoring invariants, illegal-move rejection
-smoke.test.ts          — every game × every bot × 25 hands, no exceptions (625 hands)
+smoke.test.ts          — every non-Strategist bot × every game × 25 hands (500 hands)
+strategist.test.ts     — Strategist completes every game; reasoning peek; cache invalidation; reward inversion
 botStrength.test.ts    — Tactician > Random (≥35%), Saboteur < Tactician (≤18%), Forecaster > Random (Whist)
 ```
 
-Bot-strength regression numbers:
+Bot-strength regression numbers (CI sample sizes; full empirical ladder is a separate benchmark):
 
-| Game            | Tactician vs Random | Saboteur vs Tactician |
-|-----------------|---------------------|------------------------|
-| Sloppy Seconds  | 46.7%               |  0.0%                  |
-| Whist           | 81.7%               |  5.0%                  |
-| Oh Hell         | 60.0%               |  —                     |
-| Hearts          | 93.3%               |  5.0%                  |
-| Wizard          | 40.0%               |  —                     |
-
-Forecaster vs Random in Whist (5 matches): 80%. Full Forecaster ladder against the other games lives in subsequent work — Forecaster MC is computationally substantial (Hearts forecaster smoke runs ~1.3s/hand) so CI keeps the regression tight to Whist where the MC pipeline is exercised cheaply. Other games' Forecaster numbers will be benchmarked when Strategist lands and the full empirical ladder gets refreshed.
+| Match-up                                | Win share |
+|-----------------------------------------|-----------|
+| SS:     Tactician vs 3×Random           | 47%       |
+| Whist:  Tactician vs 3×Random           | 82%       |
+| OhHell: Tactician vs 3×Random           | 60%       |
+| Hearts: Tactician vs 3×Random           | 93%       |
+| Wizard: Tactician vs 3×Random           | 40%       |
+| SS:     Saboteur vs 3×Tactician         |  0%       |
+| Whist:  Saboteur vs 3×Tactician         |  5%       |
+| Hearts: Saboteur vs 3×Tactician         |  5%       |
+| Whist:  Forecaster vs 3×Random          | 80%       |
+| Hearts: Strategist (32 iter) vs 3×Random| 100%      |
+| Whist:  Strategist (80 iter) vs 3×Tactician | 67%   |
 
 ## What's not here yet
 
-See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md). Remaining work: Strategist (IS-MCTS) and the UI. The current code is the engine substrate they'll bolt onto.
+The engine and all six bots are complete. Remaining work is application-layer (UI, persistence, pass-and-play) and Stage 3+ (multiplayer, new games). See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
 
 ---
 

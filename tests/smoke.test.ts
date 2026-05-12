@@ -49,8 +49,12 @@ function playHand(def: GameDef, bot: BotStrategy, seed: number): HandState {
 }
 
 describe('smoke: every game × every bot × N hands, no exceptions', () => {
+  // Strategist is excluded — its default iteration budget makes 4×Strategist
+  // smoke take 15+ minutes. Strategist's smoke coverage lives in
+  // tests/strategist.test.ts with a tiny iteration budget.
   for (const def of ALL_GAMES) {
     for (const botId of Object.keys(BOTS)) {
+      if (botId === 'strategist') continue;
       const bot = BOTS[botId]!;
       it(`${def.id} × ${bot.id}: ${HANDS_PER_CONFIG} hands complete cleanly`, () => {
         for (let i = 0; i < HANDS_PER_CONFIG; i++) {

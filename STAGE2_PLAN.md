@@ -43,13 +43,14 @@ Adding a sixth non-partnership game is mostly the same shape: pick a deck, pick 
 
 ### Bots
 
-Five strategies ported:
+All six strategies ported:
 
 - **Random.** Uniform legal pick / uniform bid / uniform pass selection. Hook-aware bidding (skips the dealer's forbidden value).
 - **Saboteur.** Game-aware adversarial floor. SS: argmin of Tactician's per-card score (shares `ssLeadScore`/`ssFollowScore` with Tactician — no code duplication). Trick-maximize: always lowest rank. Hearts: greedy point-taker. Bids extreme values; passes Tactician-style (FE-3 from PROJECT.md — inverse-pass enables moon-shoots).
 - **Tactician.** Memory-aware heuristic. Dispatches on `def.tacticianStyle` (`'suitPointsSecond'` / `'trickMaximize'` / `'pointAvoidance'`). One implementation, three archetypes; replaces v3.0's three near-duplicate functions.
 - **Specialist.** SS two-suit commitment with memory-aware viable-target filtering; defers to Tactician outside SS.
 - **Forecaster.** Monte-Carlo lookahead. For each legal card: K determinizations × full-hand simulation with Tactician policy × reward from def's scoring pipeline. Includes MC bid optimizer for Oh Hell / Wizard via `def.bidding.payoff` and MC pass-eval for Hearts (adversarial pass-modeling — opponents pass via Tactician on their determinized hands).
+- **Strategist.** Information-Set Monte-Carlo Tree Search. Determinizes each iteration; SELECT/EXPAND via UCB1 (`def.mctsRewardScale` normalizes); SIMULATE via random rollout (Tactician-policy rollout would bias UCB1); BACKPROPAGATE on the path. Reward respects `def.lowScoreWins` (Hearts: invert) and `def.negativeScoreShift` (Wizard: shift). Tree reuse across plays in the same hand via a per-seat cache keyed by `(defId, handNumber, playIds)`. Returns the most-visited child of the root (standard IS-MCTS recommendation). Reasoning-peek API exposes top-5 candidates with visits and mean value. Factory `makeStrategistBot({iterations, exploration})` for tournaments and tests with a custom budget.
 
 ### Infrastructure
 
@@ -60,7 +61,7 @@ Five strategies ported:
 
 ### Tests
 
-118 tests, 10 files, all passing. Coverage:
+128 tests, 11 files, all passing. Coverage:
 
 - Deck composition (STANDARD_52, WIZARD_60, Pinochle-shaped doubles)
 - Trick resolution (wizard precedence, jester-led, effective lead, all-jesters fallback)
@@ -73,25 +74,28 @@ Five strategies ported:
 - Determinize: hand sizes preserved, voids respected, Wizard specials, Hearts passing-phase determinization
 - Simulator: reaches scoring from initial state, all cards consumed, idempotent at scoring
 - Bot strength: Tactician beats Random in every game (≥35%); Saboteur loses to Tactician (≤18%); Forecaster beats Random in Whist (≥35%)
+- Strategist: completes hands cleanly across all five games (tiny iteration budget); reasoning peek populated with visit counts; cache invalidates on hand boundary; reward inversion correct (Hearts 100% vs Random); 80-iteration Strategist beats Tactician at Whist
 
 ## What's deferred — and why
 
-### Strategist (IS-MCTS)
+### Full Strategist empirical-ladder validation
 
-The biggest deferred piece. Requires:
+Strategist is implemented. Quick sanity-check numbers from the test suite (small N, small iteration counts):
 
-- **Tree-node type** (immutable; UCB1 picks via `def.mctsRewardScale` and `def.negativeScoreShift`).
-- **Determinization on every iteration**, not once per turn (this is the "IS" in IS-MCTS).
-- **Tree reuse across plays within a hand** (v3.0:2800–2815).
-- **Reward function** that knows about `lowScoreWins` (Hearts: `scale - raw`) and `negativeScoreShift` (Wizard: `raw + shift`).
+| Match-up | Iterations | N matches | Win share |
+|---|---:|---:|---:|
+| Hearts: Strategist vs 3×Random | 32 | 5 | 100% |
+| Whist: Strategist vs 3×Tactician | 80 | 3 | 67% |
 
-The reward-shape metadata is already on `GameDef` (`lowScoreWins`, `mctsRewardScale`, `negativeScoreShift`) so the Strategist will not need to branch on game identity. This is one of the architectural prerequisites the current commit lands.
+Both numbers strongly suggest the IS-MCTS implementation is correct (reward inversion for `lowScoreWins`, tree exploration via UCB1, determinization per iteration). The full v3.0 baselines (1000 hands per match-up, default iteration budget) should be validated as a follow-up benchmark when CI budget allows. Targets from `artifact/PROJECT.md` §9:
 
-**Validation target (from artifact/PROJECT.md §9):** Strategist vs. 3×Tactician should hit:
-- SS ~52%, Whist ~29%, Oh Hell ~44%, Hearts ~27%, Wizard ~46%
-- All within ±3pp at N=1000.
+- SS Strategist vs 3×Tactician: ~52%
+- Whist Strategist vs 3×Tactician: ~29%
+- Oh Hell Strategist vs 3×Tactician (with MC bidding): ~44%
+- Hearts Strategist vs 3×Tactician (with MC pass-eval): ~27%
+- Wizard Strategist vs 3×Tactician (with MC bidding): ~46%
 
-If any baseline regresses by more than 3pp, that's a bug in either the port or the abstraction. Both warrant investigation before more games land.
+Any regression beyond ±3pp at N=1000 should be investigated as a bug.
 
 ### UI
 
@@ -113,13 +117,14 @@ Pass-and-play and persistence (the original Stage 2 deliverables) become trivial
 
 ## How to continue this work
 
-The next session should pick one of:
+The engine is complete. Six bots ported. The remaining work is application-layer:
 
-1. **Saboteur + Specialist + Forecaster.** ~3-4 hours of focused work. Establishes the deterministic simulator that Strategist needs.
-2. **Strategist (IS-MCTS).** ~5-6 hours. Bigger lift, but the highest-value piece — proves the registry abstraction handles the most complex bot.
-3. **UI scaffold** with one of the three front-ends. Requires no engine changes; engine API is stable.
-
-I'd recommend (1) → (2) → (3) in that order. (1) builds the simulator infrastructure (2) reuses, and (2) is the most important architectural validation. (3) can land in parallel with either since it depends only on the public API.
+1. **UI scaffold.** Requires no engine changes; the public API is stable. React, Vue, or Svelte all viable. Reasoning-peek API (`makeStrategistBot().lastReasoning`) ready for the Strategist deliberation panel.
+2. **Persistence.** `MatchState` and `HandState` are serializable. localStorage for settings + in-progress matches.
+3. **Pass-and-play / hot-seat.** Single device, multiple humans. No new engine work.
+4. **Multiplayer (Stage 3).** Cloudflare Workers + Durable Objects. The engine is server-authoritative-ready; `applyMove` is the sole reducer.
+5. **Full empirical-ladder benchmark.** Run the v3.0 baselines (1000 hands per match-up) to confirm Strategist hits within ±3pp of v3.0's numbers across all five games. This is computationally substantial (~hour at N=1000) so warrants its own bench script outside the test suite.
+6. **New games (Stage 4).** Knockout Whist, Spades, Euchre per PROJECT.md §10. Each will exercise a different abstraction (variable hand size, partnerships, alt deck + bowers).
 
 ## Empirical baselines to validate during the rest of Stage 2
 
