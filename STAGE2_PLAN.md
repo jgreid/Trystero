@@ -262,6 +262,59 @@ remain.**
    support. These two rows are left as open questions; investigate next
    by instrumenting the v3.0 artifact directly if a copy is runnable.
 
+### Bucket 3 — Whist determinizer flipped-trump bug
+
+While investigating bucket 2, the new `getDeterminizeFailures()` counter
+surfaced a real bug: the Whist determinizer was failing on 100% of
+attempts when the perspective seat was not the dealer (~75% of hands
+under the random-dealer bench). Root cause: the flipped trump card was
+added to `known` (excluded from the unknown pool) but `state.hands[dealer]`
+still includes the flipped card, so opponents needed 3 × 13 = 39 cards
+from a pool of only 38. Constraint-aware dealing dead-ended every
+attempt; the Forecaster's MC loop caught the throws and ran on **zero
+valid samples** for 3 out of 4 Whist hands, degenerating to picking
+essentially the first legal card.
+
+Fix (`src/modules/determinize.ts`): still mark the flipped card as known
+(it IS publicly visible), but reserve a slot for it in the dealer's
+hand via a new `flippedAssignment` step in `tryDeal`. OhHell/Wizard
+(flipped is a top-of-deck reveal, in no hand) take the null branch and
+behave unchanged.
+
+Validation:
+- Whist determinizer failure count over 50 Forecaster hands:
+  **28,749 → 86 (333× reduction)**.
+- All 241 tests pass; two flipped-card invariant tests added.
+- Two Strategist Whist tests that had silently been failing the
+  `random: no legal cards` path now pass because the Strategist
+  actually has a tree to descend.
+
+Bench delta (N=500, partial-credit):
+
+| Row                              | Pre-fix | Post-fix | Δ      |
+|----------------------------------|--------:|---------:|-------:|
+| Whist Forecaster vs Tactician    |  21.5%  |   28.7%  | +7.2pp |
+| Whist Strategist vs Tactician    |  19.8%  |   24.2%  | +4.4pp |
+
+The Whist Strategist row crossed into the ±5pp target band (−9.2 →
+−4.8pp ✓). Whist Forecaster moved further from v3.0's 8%, consistent
+with the bucket 2 finding that the port's MC infrastructure is
+stronger than v3.0's when the samples are honest.
+
+### Bucket 5 — Strategist iteration budget
+
+The bench's default Strategist iteration budget is 80 (gives directional
+numbers fast). v3.0's reported numbers (PROJECT.md §9.1) were measured
+at the adaptive 200/350/500-by-cards-left budget. Opt in via:
+
+```
+npm run bench -- 500 --strategist=full
+```
+
+The bench header prints which budget was used, so output is
+self-documenting. The Strategist rows dominate runtime at the full
+budget (~6× slower than iter=80).
+
 ### Bucket 2 — Forecaster overperformance investigation
 
 The Forecaster rows in the May-2026 N=1000 bench were +29 to +32pp over
