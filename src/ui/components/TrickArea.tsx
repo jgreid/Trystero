@@ -6,7 +6,7 @@
 // badge with a gold glow. When no trick is in progress, the previous trick
 // is faded in as a mini-recap.
 
-import type { ActiveTrick, CompletedTrick, Suit } from '../../core/types.js';
+import type { ActiveTrick, CompletedTrick, SeatIndex, Suit } from '../../core/types.js';
 import { seatPositionOf } from '../data/seatPosition.js';
 import { PlayingCard } from './PlayingCard.js';
 import { PostHorn } from './PostHorn.js';
@@ -23,16 +23,23 @@ interface TrickAreaProps {
   readonly trumpSuit: Suit | null;
   readonly lastTrick: CompletedTrick | null;
   readonly playerNames: readonly [string, string, string, string];
+  readonly viewerSeat?: SeatIndex;
 }
 
-export function TrickArea({ trick, trumpSuit, lastTrick, playerNames }: TrickAreaProps) {
+export function TrickArea({
+  trick,
+  trumpSuit,
+  lastTrick,
+  playerNames,
+  viewerSeat = 0,
+}: TrickAreaProps) {
   const plays = trick.plays;
   const leadSeat = plays.length > 0 ? plays[0]!.seat : null;
 
   return (
     <div className="relative h-full w-full">
       {plays.map((play) => {
-        const pos = seatPositionOf(play.seat);
+        const pos = seatPositionOf(play.seat, viewerSeat);
         const isLead = play.seat === leadSeat;
         const isTrumpCard = trumpSuit !== null && play.card.suit === trumpSuit;
         return (

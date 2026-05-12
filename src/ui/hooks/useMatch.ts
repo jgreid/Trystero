@@ -1,12 +1,8 @@
 // useMatch — React bridge over the engine.
 //
 // Holds (matchState, handState) and drives bot turns on a botSpeed cadence.
-// For Sprint 0 this is the minimum viable harness: all-bot or human-mixed,
-// auto-advance through scoring into the next hand.
-//
-// Stage-3 multiplayer will eventually replace this with a wire-format
-// subscription; for local play (pass-and-play, hot-seat, observation) the
-// engine reducer is the source of truth.
+// Seats are configured by strategy id (BotStrategyId | 'human') so the hook
+// can be hydrated from a JSON snapshot.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -24,20 +20,25 @@ import type {
   SeatIndex,
 } from '../../core/types.js';
 import { mulberry32, unseededPrng } from '../../modules/prng.js';
-import type { BotStrategy, BotContext } from '../../bots/types.js';
+import { BOTS } from '../../bots/index.js';
+import type { BotContext, BotStrategy } from '../../bots/types.js';
 import { BOT_SPEED_MS } from '../data/names.js';
 import type { BotSpeed } from '../data/names.js';
+import type { SeatStrategyId } from '../data/persistence.js';
 
-export type SeatConfig = BotStrategy | 'human';
+export type SeatConfigId = SeatStrategyId;
 
 export interface UseMatchOptions {
   readonly def: GameDef;
-  readonly seats: readonly [SeatConfig, SeatConfig, SeatConfig, SeatConfig];
+  readonly seats: readonly [SeatConfigId, SeatConfigId, SeatConfigId, SeatConfigId];
   readonly seed?: number;
   readonly botSpeed?: BotSpeed;
   readonly targetScore?: number;
-  /** Pause auto-advance after each hand. Useful for hand-summary modals. */
   readonly pauseOnHandEnd?: boolean;
+  /** Optional snapshot to revive from. If present, dealHand is NOT called. */
+  readonly snapshot?: { match: MatchState; hand: HandState } | undefined;
+  /** Called whenever (match, hand) changes — caller uses this to persist. */
+  readonly onChange?: (snap: { match: MatchState; hand: HandState }) => void;
 }
 
 export interface HandLogEntry {
@@ -50,7 +51,7 @@ export interface UseMatchResult {
   readonly match: MatchState;
   readonly hand: HandState;
   readonly log: readonly HandLogEntry[];
-  readonly seats: readonly [SeatConfig, SeatConfig, SeatConfig, SeatConfig];
+  readonly seats: readonly [SeatConfigId, SeatConfigId, SeatConfigId, SeatConfigId];
   /** Submit a move from a human seat. Returns false if the move is illegal. */
   submit(move: Move): boolean;
   /** Force-advance from `scoring` into the next deal (or game over). */
@@ -59,32 +60,39 @@ export interface UseMatchResult {
   reset(opts?: { seed?: number }): void;
 }
 
-/**
- * Drive a Trystero match in React. The hook owns engine state; the caller
- * owns the UI.
- */
-export function useMatch(opts: UseMatchOptions): UseMatchResult {
-  const { def, seats, seed, botSpeed = 'normal', targetScore, pauseOnHandEnd = false } = opts;
+const resolveBot = (id: SeatConfigId): BotStrategy | null => {
+  if (id === 'human') return null;
+  const bot = BOTS[id];
+  if (!bot) throw new Error(`useMatch: no bot registered for strategy "${id}"`);
+  return bot;
+};
 
-  // RNG: seed for replay, or unseeded for "real" play. Stored in a ref so the
-  // identity is stable across renders.
+export function useMatch(opts: UseMatchOptions): UseMatchResult {
+  const { def, seats, seed, botSpeed = 'normal', targetScore, pauseOnHandEnd = false, snapshot, onChange } = opts;
+
   const rngRef = useRef(seed !== undefined ? mulberry32(seed) : unseededPrng());
-  // A per-bot RNG so bot choices don't desync the deal stream. One PRNG per
-  // seat, seeded off the same seed-or-random stream.
   const botRngs = useRef(
     [0, 1, 2, 3].map((i) =>
       seed !== undefined ? mulberry32(seed + 1000 + i) : unseededPrng(),
     ),
   );
 
-  const [match, setMatch] = useState<MatchState>(() =>
-    makeMatch(def, targetScore !== undefined ? { targetScore } : undefined),
-  );
-  const [hand, setHand] = useState<HandState>(() => dealHand(def, match, rngRef.current));
+  const [match, setMatch] = useState<MatchState>(() => {
+    if (snapshot) return snapshot.match;
+    return makeMatch(def, targetScore !== undefined ? { targetScore } : undefined);
+  });
+  const [hand, setHand] = useState<HandState>(() => {
+    if (snapshot) return snapshot.hand;
+    return dealHand(def, match, rngRef.current);
+  });
   const [log, setLog] = useState<readonly HandLogEntry[]>([]);
 
-  // Re-deal whenever the def changes (caller wants a new game).
-  // Reset path is `reset()`; this guard is just for swapping defs entirely.
+  // ─── Bubble (match, hand) up to caller for persistence ──────────────────
+  useEffect(() => {
+    onChange?.({ match, hand });
+  }, [match, hand, onChange]);
+
+  // ─── Re-deal on def-id change ────────────────────────────────────────────
   const defIdRef = useRef(def.id);
   useEffect(() => {
     if (defIdRef.current === def.id) return;
@@ -97,7 +105,6 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   }, [def, seed, targetScore]);
 
   // ─── Move submission ─────────────────────────────────────────────────────
-
   const submit = useCallback(
     (move: Move): boolean => {
       try {
@@ -105,8 +112,6 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
         setHand(next);
         return true;
       } catch (err) {
-        // Engine throws InvalidMoveError; surface but don't crash.
-        // Bots are deterministic, so failures here are caller bugs.
         // eslint-disable-next-line no-console
         console.warn('[useMatch] illegal move', move, err);
         return false;
@@ -115,8 +120,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     [def, hand],
   );
 
-  // ─── Phase transition: hand done → finalize → deal next ─────────────────
-
+  // ─── scoring → next deal ────────────────────────────────────────────────
   const advance = useCallback(() => {
     if (hand.phase.kind !== 'scoring') return;
     const nextMatch = finalizeHand(def, hand, match);
@@ -129,11 +133,10 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
         cumulativeScores: [...nextMatch.cumulativeScores],
       },
     ]);
-    if (nextMatch.winners !== null) return; // match over
+    if (nextMatch.winners !== null) return;
     setHand(dealHand(def, nextMatch, rngRef.current));
   }, [def, hand, match]);
 
-  // Auto-advance scoring → next deal unless caller wants to hold for a modal.
   useEffect(() => {
     if (hand.phase.kind !== 'scoring') return;
     if (match.winners !== null) return;
@@ -142,30 +145,26 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   }, [hand, match, advance, pauseOnHandEnd]);
 
   // ─── Bot turn driver ─────────────────────────────────────────────────────
-
-  // Identify whose turn it is. Returns null if it's a human seat, the match is
-  // over, or we're in scoring (handled separately).
   const currentBotSeat = useMemo<{ seat: SeatIndex; strategy: BotStrategy } | null>(() => {
     if (match.winners !== null) return null;
     if (hand.phase.kind === 'scoring') return null;
 
     if (hand.phase.kind === 'bidding') {
       const seat = hand.phase.bidder;
-      const cfg = seats[seat];
-      return cfg !== 'human' ? { seat, strategy: cfg } : null;
+      const bot = resolveBot(seats[seat]);
+      return bot !== null ? { seat, strategy: bot } : null;
     }
     if (hand.phase.kind === 'playing') {
       const seat = hand.phase.currentPlayer;
-      const cfg = seats[seat];
-      return cfg !== 'human' ? { seat, strategy: cfg } : null;
+      const bot = resolveBot(seats[seat]);
+      return bot !== null ? { seat, strategy: bot } : null;
     }
     if (hand.phase.kind === 'passing') {
-      // Pick the first bot seat that hasn't selected yet.
       const sels = hand.phase.pass.selections;
       for (const i of [0, 1, 2, 3] as const) {
         if (sels[i] !== null) continue;
-        const cfg = seats[i];
-        if (cfg !== 'human') return { seat: i, strategy: cfg };
+        const bot = resolveBot(seats[i]);
+        if (bot !== null) return { seat: i, strategy: bot };
       }
       return null;
     }
@@ -190,7 +189,6 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   }, [currentBotSeat, hand, def, botSpeed, submit]);
 
   // ─── Reset ───────────────────────────────────────────────────────────────
-
   const reset = useCallback(
     (resetOpts?: { seed?: number }) => {
       const nextSeed = resetOpts?.seed ?? seed;
@@ -208,8 +206,6 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
 
   return { match, hand, log, seats, submit, advance, reset };
 }
-
-// ─── Phase-aware bot move synthesis ────────────────────────────────────────
 
 function chooseMoveForPhase(
   strategy: BotStrategy,

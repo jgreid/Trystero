@@ -6,7 +6,7 @@
 // cards are dimmed and not clickable; legal cards lift on hover.
 
 import { useMemo } from 'react';
-import type { Card, GameDef, HandState } from '../../core/types.js';
+import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
 import { PlayingCard } from './PlayingCard.js';
 
@@ -15,18 +15,19 @@ interface HandFanProps {
   readonly state: HandState;
   readonly onPlay?: (card: Card) => void;
   readonly enabled: boolean;
+  readonly viewerSeat?: SeatIndex;
 }
 
-export function HandFan({ def, state, onPlay, enabled }: HandFanProps) {
-  const hand = state.hands[0];
+export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0 }: HandFanProps) {
+  const hand = state.hands[viewerSeat];
   const sorted = useMemo(() => sortHandForDisplay(hand), [hand]);
 
   const legalIds = useMemo(() => {
     if (!enabled) return null;
     if (state.phase.kind !== 'playing') return null;
-    if (state.phase.currentPlayer !== 0) return null;
-    return new Set(def.legalMoves(state, 0).map((c) => c.id));
-  }, [def, state, enabled]);
+    if (state.phase.currentPlayer !== viewerSeat) return null;
+    return new Set(def.legalMoves(state, viewerSeat).map((c) => c.id));
+  }, [def, state, enabled, viewerSeat]);
 
   if (hand.length === 0) {
     return (

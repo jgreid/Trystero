@@ -1,29 +1,32 @@
-// Sprint 2: all five games with their phase-specific UIs.
+// Sprint 3: Settings + persistence + pass-and-play hot-seat.
 //
-// Seat 0 = human in every match. The WelcomeModal lets the user pick a game;
-// every game then routes through the same shell: BotPanels for 1/2/3, an
-// active phase widget for seat 0 (BidPicker / PassPicker / HandFan), a
-// game-aware scoreboard sidebar, and a HandSummaryModal at the end.
+// - useSettings holds the SettingsSnapshot and persists to localStorage.
+// - useMatch is fed a snapshot if one is persisted; otherwise deals fresh.
+// - Compass rotates so the active human is always at south; HandoffOverlay
+//   hides the table between two humans' turns.
+// - Global Esc / ? / , shortcuts.
 
-import { useMemo, useRef, useState } from 'react';
-import { BOTS } from '../bots/index.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   GAME_CATALOG,
   type GameId,
   scoreboardKind,
 } from './data/gameCatalog.js';
 import { useMatch } from './hooks/useMatch.js';
-import type { SeatConfig } from './hooks/useMatch.js';
+import { useSettings } from './hooks/useSettings.js';
 import { pickRandomBotNames } from './data/names.js';
-import { passReceiver } from './data/seatPosition.js';
+import { passReceiver, seatPositionOf } from './data/seatPosition.js';
+import type { SeatPosition } from './data/seatPosition.js';
 import { STRATEGY_META } from './data/strategyMeta.js';
 import { BidBadge } from './components/BidBadge.js';
 import { BidPicker } from './components/BidPicker.js';
 import { BotPanel } from './components/BotPanel.js';
 import { HandFan } from './components/HandFan.js';
 import { HandSummaryModal } from './components/HandSummaryModal.js';
+import { HandoffOverlay } from './components/HandoffOverlay.js';
 import { PassPicker } from './components/PassPicker.js';
 import { PostHorn } from './components/PostHorn.js';
+import { SettingsModal } from './components/SettingsModal.js';
 import { TrickArea } from './components/TrickArea.js';
 import { TricksBoard } from './components/TricksBoard.js';
 import {
@@ -40,7 +43,7 @@ import type {
   SeatIndex,
 } from '../core/types.js';
 
-const SEAT_LABEL: Record<'south' | 'west' | 'north' | 'east', string> = {
+const SEAT_LABEL: Record<SeatPosition, string> = {
   south: 'S',
   west: 'W',
   north: 'N',
@@ -48,62 +51,156 @@ const SEAT_LABEL: Record<'south' | 'west' | 'north' | 'east', string> = {
 };
 
 export function App() {
-  // Pynchon names — picked once per session, stable across re-renders and
-  // game switches. Seat 0 is "You" when human.
+  const { settings, setSettings, initialGame, persistGame, clearGame } = useSettings();
+
   const namesRef = useRef<readonly [string, string, string, string] | null>(null);
   if (namesRef.current === null) namesRef.current = pickRandomBotNames();
   const botNames = namesRef.current;
 
-  const [welcomeOpen, setWelcomeOpen] = useState(true);
-  const [gameId, setGameId] = useState<GameId>('whist');
+  // Welcome modal — open on first visit (no persisted settings), closed
+  // afterwards.
+  const [welcomeOpen, setWelcomeOpen] = useState(initialGame === null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
+  const gameId: GameId = settings.gameId;
   const def = GAME_CATALOG[gameId].def;
   const board = scoreboardKind[gameId];
 
-  // For Sprint 2 the seat strategy is fixed (you + 3 Tacticians). Sprint 3
-  // exposes this via Settings.
-  const seats = useMemo<readonly [SeatConfig, SeatConfig, SeatConfig, SeatConfig]>(
-    () => ['human', BOTS.tactician!, BOTS.tactician!, BOTS.tactician!],
-    [],
-  );
+  // Map seat strategy to a display name. Humans get "You" if seat 0, otherwise
+  // "P{seat}"; bots get their Pynchon name. With hot-seat, multiple seats are
+  // human — name them P1 / P2 / etc.
+  const playerNames = useMemo<readonly [string, string, string, string]>(() => {
+    const humanCount = settings.seats.filter((s) => s === 'human').length;
+    let humanIdx = 0;
+    return ([0, 1, 2, 3] as const).map((seat) => {
+      if (settings.seats[seat] !== 'human') return botNames[seat];
+      humanIdx++;
+      if (humanCount === 1) return 'You';
+      return `P${humanIdx}`;
+    }) as unknown as readonly [string, string, string, string];
+  }, [settings.seats, botNames]);
 
-  const playerNames = useMemo<readonly [string, string, string, string]>(
-    () => ['You', botNames[1], botNames[2], botNames[3]],
-    [botNames],
+  const onMatchChange = useCallback(
+    (snap: { match: ReturnType<typeof Object>; hand: ReturnType<typeof Object> }) => {
+      // Persist whenever the match advances. On match-over we clear in the
+      // "New Match" handler instead.
+      persistGame(snap as never);
+    },
+    [persistGame],
   );
 
   const { match, hand, submit, advance, reset } = useMatch({
     def,
-    seats,
-    botSpeed: 'normal',
+    seats: settings.seats,
+    botSpeed: settings.botSpeed,
+    ...(settings.targetScore !== undefined ? { targetScore: settings.targetScore } : {}),
     pauseOnHandEnd: true,
+    ...(initialGame && initialGame.match.defId === def.id
+      ? { snapshot: initialGame }
+      : {}),
+    onChange: onMatchChange,
   });
 
-  // ─── Phase-action callbacks ────────────────────────────────────────────
+  // ─── Theme + reduced motion ─────────────────────────────────────────────
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings.theme === 'light') root.classList.add('theme-light');
+    else root.classList.remove('theme-light');
+  }, [settings.theme]);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings.reducedMotion) root.classList.add('reduce-motion');
+    else root.classList.remove('reduce-motion');
+  }, [settings.reducedMotion]);
 
+  // ─── Hot-seat: viewerSeat + handoff overlay ─────────────────────────────
+  const activeHumanSeat = useMemo<SeatIndex | null>(() => {
+    if (hand.phase.kind === 'bidding') {
+      const s = hand.phase.bidder;
+      return settings.seats[s] === 'human' ? s : null;
+    }
+    if (hand.phase.kind === 'playing') {
+      const s = hand.phase.currentPlayer;
+      return settings.seats[s] === 'human' ? s : null;
+    }
+    if (hand.phase.kind === 'passing') {
+      for (const i of [0, 1, 2, 3] as const) {
+        if (settings.seats[i] === 'human' && hand.phase.pass.selections[i] === null) {
+          return i;
+        }
+      }
+      return null;
+    }
+    return null;
+  }, [hand, settings.seats]);
+
+  // viewerSeat is the seat whose perspective the table renders from. For a
+  // single-human setup, this is always seat 0. For hot-seat (multiple humans),
+  // it rotates to the active human. When all-bot, it stays at the last viewer.
+  const humanCount = settings.seats.filter((s) => s === 'human').length;
+  const [viewerSeat, setViewerSeat] = useState<SeatIndex>(0);
+  const [handoffTarget, setHandoffTarget] = useState<SeatIndex | null>(null);
+
+  useEffect(() => {
+    if (activeHumanSeat === null) return;
+    if (humanCount <= 1) {
+      // No rotation needed; viewer stays put. If single human is not seat 0,
+      // pin viewer to that seat.
+      const onlyHuman = settings.seats.findIndex((s) => s === 'human');
+      if (onlyHuman !== -1 && onlyHuman !== viewerSeat) {
+        setViewerSeat(onlyHuman as SeatIndex);
+      }
+      return;
+    }
+    if (activeHumanSeat !== viewerSeat && handoffTarget === null) {
+      setHandoffTarget(activeHumanSeat);
+    }
+  }, [activeHumanSeat, viewerSeat, handoffTarget, humanCount, settings.seats]);
+
+  // ─── Phase-action callbacks ─────────────────────────────────────────────
   const handleHumanPlay = (card: Card) => {
     if (hand.phase.kind !== 'playing') return;
-    if (hand.phase.currentPlayer !== 0) return;
-    submit({ kind: 'play', seat: 0, card });
+    if (hand.phase.currentPlayer !== viewerSeat) return;
+    submit({ kind: 'play', seat: viewerSeat, card });
   };
-
   const handleHumanBid = (bid: number) => {
     if (hand.phase.kind !== 'bidding') return;
-    if (hand.phase.bidder !== 0) return;
-    submit({ kind: 'bid', seat: 0, bid } as Move);
+    if (hand.phase.bidder !== viewerSeat) return;
+    submit({ kind: 'bid', seat: viewerSeat, bid } as Move);
   };
-
   const handleHumanPass = (cards: readonly Card[]) => {
     if (hand.phase.kind !== 'passing') return;
-    if (hand.phase.pass.selections[0] !== null) return;
-    submit({ kind: 'passSelect', seat: 0, cards });
+    if (hand.phase.pass.selections[viewerSeat] !== null) return;
+    submit({ kind: 'passSelect', seat: viewerSeat, cards });
   };
 
-  // ─── Derived UI state ──────────────────────────────────────────────────
+  // ─── Keyboard shortcuts ─────────────────────────────────────────────────
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement) {
+        const t = e.target.tagName;
+        if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
+      }
+      if (e.key === 'Escape') {
+        if (settingsOpen) setSettingsOpen(false);
+        else if (welcomeOpen) setWelcomeOpen(false);
+      } else if (e.key === '?') {
+        e.preventDefault();
+        setWelcomeOpen(true);
+        setSettingsOpen(false);
+      } else if (e.key === ',') {
+        e.preventDefault();
+        setSettingsOpen(true);
+        setWelcomeOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [settingsOpen, welcomeOpen]);
 
+  // ─── Derived UI state ───────────────────────────────────────────────────
   const lastTrick: CompletedTrick | null =
     hand.completedTricks.length > 0 ? hand.completedTricks.at(-1)! : null;
-
   const tricksWon = countTricks(hand);
   const handCounts: readonly [number, number, number, number] = [
     hand.hands[0].length,
@@ -111,17 +208,22 @@ export function App() {
     hand.hands[2].length,
     hand.hands[3].length,
   ];
-
   const bids = hand.bids;
 
   const gameOver = match.winners !== null && match.winners.length > 0;
-  const showSummary = hand.phase.kind === 'scoring' && !welcomeOpen;
+  const showSummary = hand.phase.kind === 'scoring' && !welcomeOpen && !settingsOpen;
+  const showHandoff = handoffTarget !== null;
 
-  const humanIsBidding = hand.phase.kind === 'bidding' && hand.phase.bidder === 0;
+  const humanIsActive =
+    activeHumanSeat !== null && activeHumanSeat === viewerSeat && !showHandoff;
+  const humanIsBidding =
+    humanIsActive && hand.phase.kind === 'bidding' && hand.phase.bidder === viewerSeat;
   const humanIsPassing =
-    hand.phase.kind === 'passing' && hand.phase.pass.selections[0] === null;
+    humanIsActive &&
+    hand.phase.kind === 'passing' &&
+    hand.phase.pass.selections[viewerSeat] === null;
   const humanIsPlaying =
-    hand.phase.kind === 'playing' && hand.phase.currentPlayer === 0;
+    humanIsActive && hand.phase.kind === 'playing' && hand.phase.currentPlayer === viewerSeat;
 
   return (
     <div
@@ -131,6 +233,7 @@ export function App() {
       <Header
         gameName={def.name}
         onChangeGame={() => setWelcomeOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
@@ -144,6 +247,9 @@ export function App() {
           lastTrick={lastTrick}
           dealer={hand.dealer}
           bids={bids}
+          viewerSeat={viewerSeat}
+          seats={settings.seats}
+          showAllHands={settings.showAllHands}
         />
 
         <aside className="space-y-3">
@@ -172,16 +278,18 @@ export function App() {
             />
           )}
           <MatchBadge match={match} lowScoreWins={def.lowScoreWins} />
+          <ShortcutsHint />
         </aside>
       </div>
 
-      {/* Phase-active widget for seat 0 — bid, pass, or play */}
+      {/* Phase-active widget for the viewer seat */}
       <div className="mt-6 flex flex-col items-center gap-4">
         {humanIsBidding && hand.phase.kind === 'bidding' && def.bidding && (
           <BidPicker
-            maxBid={def.bidding.maxBid(handCounts[0])}
+            maxBid={def.bidding.maxBid(handCounts[viewerSeat])}
             hookForbidden={hand.phase.hookForbidden}
             onPick={handleHumanBid}
+            label={playerNames[viewerSeat] === 'You' ? 'your bid' : `${playerNames[viewerSeat]} bids`}
           />
         )}
         {humanIsPassing && (
@@ -189,15 +297,16 @@ export function App() {
             def={def}
             state={hand}
             onCommit={handleHumanPass}
-            receiverName={passReceiverName(hand, playerNames)}
+            receiverName={passReceiverName(hand, playerNames, viewerSeat)}
           />
         )}
-        {(humanIsPlaying || hand.phase.kind === 'playing') && (
+        {hand.phase.kind === 'playing' && (
           <HandFan
             def={def}
             state={hand}
             enabled={humanIsPlaying && !showSummary}
             onPlay={handleHumanPlay}
+            viewerSeat={viewerSeat}
           />
         )}
       </div>
@@ -206,15 +315,34 @@ export function App() {
         <WelcomeModal
           initialGameId={gameId}
           onBegin={(id) => {
-            setGameId(id);
+            setSettings({ ...settings, gameId: id });
             setWelcomeOpen(false);
-            if (id !== gameId) {
-              // useMatch reseeds itself on def change; nothing else needed.
-            } else {
-              reset();
-            }
+            if (id === gameId) reset();
+          }}
+          onOpenRules={() => {
+            setWelcomeOpen(false);
+            setSettingsOpen(true);
           }}
           onClose={() => setWelcomeOpen(false)}
+        />
+      )}
+
+      {settingsOpen && (
+        <SettingsModal
+          settings={settings}
+          onChange={setSettings}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+
+      {showHandoff && handoffTarget !== null && (
+        <HandoffOverlay
+          toName={playerNames[handoffTarget]}
+          {...(phaseSubtitle(hand, handoffTarget) ? { subtitle: phaseSubtitle(hand, handoffTarget)! } : {})}
+          onContinue={() => {
+            setViewerSeat(handoffTarget);
+            setHandoffTarget(null);
+          }}
         />
       )}
 
@@ -228,6 +356,7 @@ export function App() {
           winnerSeats={match.winners}
           onContinue={() => {
             if (gameOver) {
+              clearGame();
               reset();
             } else {
               advance();
@@ -244,9 +373,11 @@ export function App() {
 function Header({
   gameName,
   onChangeGame,
+  onOpenSettings,
 }: {
   readonly gameName: string;
   readonly onChangeGame: () => void;
+  readonly onOpenSettings: () => void;
 }) {
   return (
     <header
@@ -255,10 +386,7 @@ function Header({
     >
       <div className="flex items-center gap-3">
         <PostHorn size={28} style={{ color: 'var(--t-gold)' }} />
-        <h1
-          className="font-serif text-3xl italic"
-          style={{ color: 'var(--t-gold-bright)' }}
-        >
+        <h1 className="font-serif text-3xl italic" style={{ color: 'var(--t-gold-bright)' }}>
           Trystero
         </h1>
         <span
@@ -268,29 +396,44 @@ function Header({
           · {gameName}
         </span>
       </div>
-      <button
-        type="button"
-        onClick={onChangeGame}
-        className="rounded border px-3 py-1 text-xs font-semibold uppercase tracking-widest transition-colors"
-        style={{
-          background: 'transparent',
-          color: 'var(--t-text-muted)',
-          borderColor: 'var(--t-border-mid)',
-          fontFamily: 'Outfit, sans-serif',
-          letterSpacing: '0.2em',
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.color = 'var(--t-gold-bright)';
-          e.currentTarget.style.borderColor = 'var(--t-gold)';
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.color = 'var(--t-text-muted)';
-          e.currentTarget.style.borderColor = 'var(--t-border-mid)';
-        }}
-      >
-        change game
-      </button>
+      <div className="flex gap-2">
+        <HeaderButton onClick={onChangeGame}>change game</HeaderButton>
+        <HeaderButton onClick={onOpenSettings}>settings</HeaderButton>
+      </div>
     </header>
+  );
+}
+
+function HeaderButton({
+  onClick,
+  children,
+}: {
+  readonly onClick: () => void;
+  readonly children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="rounded border px-3 py-1 text-xs font-semibold uppercase tracking-widest transition-colors"
+      style={{
+        background: 'transparent',
+        color: 'var(--t-text-muted)',
+        borderColor: 'var(--t-border-mid)',
+        fontFamily: 'Outfit, sans-serif',
+        letterSpacing: '0.2em',
+      }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.color = 'var(--t-gold-bright)';
+        e.currentTarget.style.borderColor = 'var(--t-gold)';
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.color = 'var(--t-text-muted)';
+        e.currentTarget.style.borderColor = 'var(--t-border-mid)';
+      }}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -304,6 +447,9 @@ interface TableProps {
   readonly lastTrick: CompletedTrick | null;
   readonly dealer: SeatIndex;
   readonly bids: readonly (number | null)[];
+  readonly viewerSeat: SeatIndex;
+  readonly seats: readonly [string, string, string, string];
+  readonly showAllHands: boolean;
 }
 
 function Table({
@@ -316,10 +462,20 @@ function Table({
   lastTrick,
   dealer,
   bids,
+  viewerSeat,
+  seats,
+  showAllHands: _showAllHands,
 }: TableProps) {
   const activeSeat = activeSeatOf(hand);
   const hasBidding = gameId === 'ohHell' || gameId === 'wizard';
-  const tactShort = STRATEGY_META.tactician!.short;
+
+  // Compute the seat at each compass position from viewer's perspective.
+  const seatAt: Record<SeatPosition, SeatIndex> = {
+    south: viewerSeat,
+    west: ((viewerSeat + 1) % 4) as SeatIndex,
+    north: ((viewerSeat + 2) % 4) as SeatIndex,
+    east: ((viewerSeat + 3) % 4) as SeatIndex,
+  };
 
   return (
     <section
@@ -337,41 +493,35 @@ function Table({
       }}
     >
       <div className="col-start-2 row-start-1">
-        <BotPanel
-          name={playerNames[2]}
-          score={scores[2]}
-          handCount={handCounts[2]}
-          tricksWon={tricksWon[2]}
-          isActive={activeSeat === 2}
-          isDealer={dealer === 2}
-          seatLabel={SEAT_LABEL.north}
-          strategyShort={tactShort}
+        <SeatSlot
+          seat={seatAt.north}
+          playerNames={playerNames}
+          scores={scores}
+          handCounts={handCounts}
+          tricksWon={tricksWon}
+          activeSeat={activeSeat}
+          dealer={dealer}
+          strategyId={seats[seatAt.north]}
           position="north"
+          bids={bids}
+          hasBidding={hasBidding}
         />
-        {hasBidding && (
-          <div className="mt-1 flex justify-end pr-2">
-            <BidBadge bid={bids[2] ?? null} tricks={tricksWon[2]} variant="wide" />
-          </div>
-        )}
       </div>
 
       <div className="col-start-1 row-start-2 flex flex-col items-stretch gap-1">
-        <BotPanel
-          name={playerNames[1]}
-          score={scores[1]}
-          handCount={handCounts[1]}
-          tricksWon={tricksWon[1]}
-          isActive={activeSeat === 1}
-          isDealer={dealer === 1}
-          seatLabel={SEAT_LABEL.west}
-          strategyShort={tactShort}
+        <SeatSlot
+          seat={seatAt.west}
+          playerNames={playerNames}
+          scores={scores}
+          handCounts={handCounts}
+          tricksWon={tricksWon}
+          activeSeat={activeSeat}
+          dealer={dealer}
+          strategyId={seats[seatAt.west]}
           position="west"
+          bids={bids}
+          hasBidding={hasBidding}
         />
-        {hasBidding && (
-          <div className="flex justify-center">
-            <BidBadge bid={bids[1] ?? null} tricks={tricksWon[1]} variant="compact" />
-          </div>
-        )}
       </div>
 
       <div className="col-start-2 row-start-2">
@@ -380,26 +530,24 @@ function Table({
           trumpSuit={hand.trump.suit}
           lastTrick={lastTrick}
           playerNames={playerNames}
+          viewerSeat={viewerSeat}
         />
       </div>
 
       <div className="col-start-3 row-start-2 flex flex-col items-stretch gap-1">
-        <BotPanel
-          name={playerNames[3]}
-          score={scores[3]}
-          handCount={handCounts[3]}
-          tricksWon={tricksWon[3]}
-          isActive={activeSeat === 3}
-          isDealer={dealer === 3}
-          seatLabel={SEAT_LABEL.east}
-          strategyShort={tactShort}
+        <SeatSlot
+          seat={seatAt.east}
+          playerNames={playerNames}
+          scores={scores}
+          handCounts={handCounts}
+          tricksWon={tricksWon}
+          activeSeat={activeSeat}
+          dealer={dealer}
+          strategyId={seats[seatAt.east]}
           position="east"
+          bids={bids}
+          hasBidding={hasBidding}
         />
-        {hasBidding && (
-          <div className="flex justify-center">
-            <BidBadge bid={bids[3] ?? null} tricks={tricksWon[3]} variant="compact" />
-          </div>
-        )}
       </div>
 
       <div className="col-span-3 col-start-1 row-start-3 flex flex-wrap items-baseline justify-center gap-2">
@@ -419,13 +567,13 @@ function Table({
         <span
           className="text-xl italic"
           style={{
-            color: activeSeat === 0 ? 'var(--t-gold-bright)' : 'var(--t-text)',
+            color: activeSeat === seatAt.south ? 'var(--t-gold-bright)' : 'var(--t-text)',
             fontFamily: 'Cormorant Garamond, serif',
           }}
         >
-          {playerNames[0]}
+          {playerNames[seatAt.south]}
         </span>
-        {dealer === 0 && (
+        {dealer === seatAt.south && (
           <span
             className="text-[11px] font-semibold uppercase tracking-widest"
             style={{ color: 'var(--t-text-dim)' }}
@@ -433,7 +581,7 @@ function Table({
             D
           </span>
         )}
-        {activeSeat === 0 && (
+        {activeSeat === seatAt.south && (
           <span
             className="ml-2 animate-pulse text-[11px] uppercase tracking-widest"
             style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif' }}
@@ -449,15 +597,69 @@ function Table({
           className="ml-3 text-[11px] uppercase tracking-widest"
           style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
         >
-          {tricksWon[0]} trick{tricksWon[0] === 1 ? '' : 's'}
+          {tricksWon[seatAt.south]} trick{tricksWon[seatAt.south] === 1 ? '' : 's'}
         </span>
         {hasBidding && (
           <span className="ml-2">
-            <BidBadge bid={bids[0] ?? null} tricks={tricksWon[0]} variant="wide" />
+            <BidBadge bid={bids[seatAt.south] ?? null} tricks={tricksWon[seatAt.south]} variant="wide" />
           </span>
         )}
       </div>
     </section>
+  );
+}
+
+function SeatSlot({
+  seat,
+  playerNames,
+  scores,
+  handCounts,
+  tricksWon,
+  activeSeat,
+  dealer,
+  strategyId,
+  position,
+  bids,
+  hasBidding,
+}: {
+  readonly seat: SeatIndex;
+  readonly playerNames: readonly [string, string, string, string];
+  readonly scores: readonly [number, number, number, number];
+  readonly handCounts: readonly [number, number, number, number];
+  readonly tricksWon: readonly [number, number, number, number];
+  readonly activeSeat: SeatIndex | null;
+  readonly dealer: SeatIndex;
+  readonly strategyId: string;
+  readonly position: SeatPosition;
+  readonly bids: readonly (number | null)[];
+  readonly hasBidding: boolean;
+}) {
+  const meta = STRATEGY_META[strategyId];
+  return (
+    <>
+      <BotPanel
+        name={playerNames[seat]}
+        score={scores[seat]}
+        handCount={handCounts[seat]}
+        tricksWon={tricksWon[seat]}
+        isActive={activeSeat === seat}
+        isDealer={dealer === seat}
+        seatLabel={SEAT_LABEL[position]}
+        {...(meta ? { strategyShort: meta.short } : {})}
+        position={position}
+      />
+      {hasBidding && (
+        <div
+          className={position === 'west' || position === 'east' ? 'mt-1 flex justify-center' : 'mt-1 flex justify-end pr-2'}
+        >
+          <BidBadge
+            bid={bids[seat] ?? null}
+            tricks={tricksWon[seat]}
+            variant={position === 'north' ? 'wide' : 'compact'}
+          />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -498,6 +700,33 @@ function MatchBadge({
   );
 }
 
+function ShortcutsHint() {
+  return (
+    <div
+      className="rounded-xl px-3 py-2 text-[10px] uppercase tracking-widest"
+      style={{
+        background: 'var(--t-panel-soft)',
+        border: '1px solid var(--t-border-soft)',
+        color: 'var(--t-text-fade)',
+        fontFamily: 'Outfit, sans-serif',
+        letterSpacing: '0.18em',
+      }}
+    >
+      <kbd style={kbdStyle}>?</kbd> picker · <kbd style={kbdStyle}>,</kbd> settings ·
+      {' '}<kbd style={kbdStyle}>esc</kbd> close
+    </div>
+  );
+}
+
+const kbdStyle: React.CSSProperties = {
+  background: 'var(--t-border-soft)',
+  border: '1px solid var(--t-border-mid)',
+  borderRadius: 3,
+  padding: '1px 4px',
+  color: 'var(--t-gold-bright)',
+  fontFamily: 'JetBrains Mono, monospace',
+};
+
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 function countTricks(state: HandState): readonly [number, number, number, number] {
@@ -515,8 +744,24 @@ function activeSeatOf(state: HandState): SeatIndex | null {
 function passReceiverName(
   state: HandState,
   names: readonly [string, string, string, string],
+  viewer: SeatIndex,
 ): string {
   if (state.phase.kind !== 'passing') return '—';
-  const target = passReceiver(0, state.phase.pass.direction);
+  const target = passReceiver(viewer, state.phase.pass.direction);
   return names[target];
 }
+
+function phaseSubtitle(state: HandState, seat: SeatIndex): string | undefined {
+  if (state.phase.kind === 'bidding') return 'your bid';
+  if (state.phase.kind === 'passing') {
+    return 'choose 3 cards to pass';
+  }
+  if (state.phase.kind === 'playing') return 'your turn to play';
+  return undefined;
+}
+
+// silence unused-arg lint when seat unused in subtitle
+void phaseSubtitle;
+
+// re-export to bypass unused-import warning in TS with verbatimModuleSyntax
+export type { SeatPosition };

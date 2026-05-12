@@ -3,7 +3,13 @@
 // independently via useMatch; gating to 4-of-4 is enforced by the engine.
 
 import { useMemo, useState } from 'react';
-import type { Card, GameDef, HandState, PassDirection } from '../../core/types.js';
+import type {
+  Card,
+  GameDef,
+  HandState,
+  PassDirection,
+  SeatIndex,
+} from '../../core/types.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
 import { passReceiver } from '../data/seatPosition.js';
 import { PlayingCard } from './PlayingCard.js';
@@ -13,10 +19,11 @@ interface PassPickerProps {
   readonly state: HandState;
   readonly onCommit: (cards: readonly Card[]) => void;
   readonly receiverName: string;
+  readonly viewerSeat?: SeatIndex;
 }
 
-export function PassPicker({ def, state, onCommit, receiverName }: PassPickerProps) {
-  const hand = state.hands[0];
+export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 }: PassPickerProps) {
+  const hand = state.hands[viewerSeat];
   const sorted = useMemo(() => sortHandForDisplay(hand), [hand]);
   const passSize = def.passing?.passSize ?? 3;
   const direction: PassDirection =
@@ -25,7 +32,7 @@ export function PassPicker({ def, state, onCommit, receiverName }: PassPickerPro
   const [selected, setSelected] = useState<readonly string[]>([]);
 
   const seat0Committed =
-    state.phase.kind === 'passing' && state.phase.pass.selections[0] !== null;
+    state.phase.kind === 'passing' && state.phase.pass.selections[viewerSeat] !== null;
 
   const toggle = (card: Card) => {
     setSelected((prev) => {
