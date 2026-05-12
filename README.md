@@ -102,9 +102,10 @@ npm run typecheck      # tsc --noEmit (engine + UI projects)
 npm test               # vitest run — engine + UI unit tests
 npm run test:watch     # vitest in watch mode
 npm run test:e2e       # Playwright browser smoke (needs `npm run test:e2e:install` first)
-npm run bench          # empirical-ladder benchmark (~2min at N=100)
-npm run bench -- 500   # tighter numbers (~10min)
-npm run bench -- 1000  # full v3.0 sample size (~30–60min)
+npm run bench                              # empirical-ladder, N=100, Strategist iter=80 (~2min)
+npm run bench -- 500                       # tighter numbers (~10min)
+npm run bench -- 1000                      # full v3.0 sample size (~30-60min)
+npm run bench -- 500 --strategist=full     # full adaptive Strategist budget (200/350/500); ~6× slower
 npm run demo           # in-process Stage 3 server + 4 bot clients, whist
 npm run demo -- hearts # other games: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist
 npm run dev            # Vite dev server for the React UI (http://localhost:5173)

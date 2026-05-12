@@ -159,12 +159,19 @@ interface Row {
   readonly targetPct: number; // documented v3.0 number
 }
 
-// Strategist iteration budget for the benchmark. v3.0 uses adaptive
-// 200/350/500 by cards-left; here we use a fixed lower budget so a 100-hand
-// benchmark finishes in a few minutes. For v3.0-accurate Strategist
-// numbers, change to `makeStrategistBot()` (default budget) and expect the
-// Strategist rows to dominate runtime.
-const benchStrategist = makeStrategistBot({ iterations: 80 });
+// Strategist iteration budget for the benchmark.
+//
+// Default: iter=80 (fast, gives directional Strategist numbers in seconds).
+// Full:    v3.0's adaptive 200/350/500-by-cards-left, invoked via the
+//          `--strategist=full` argument. Closer to v3.0's reported numbers
+//          but the Strategist rows dominate runtime at this budget (~6×
+//          slower than iter=80).
+//
+// Trigger: `npm run bench -- 500 --strategist=full`
+const fullStrategistBudget = process.argv.includes('--strategist=full');
+const benchStrategist = fullStrategistBudget
+  ? makeStrategistBot()
+  : makeStrategistBot({ iterations: 80 });
 
 const rows: readonly Row[] = [
   // Tactician vs 3×Random
@@ -208,15 +215,19 @@ function delta(observed: number, targetPct: number): string {
 }
 
 function main(): void {
-  const arg = process.argv[2];
-  const N = arg ? parseInt(arg, 10) : 100;
+  // Accept `npm run bench -- 500` or `npm run bench -- 500 --strategist=full`
+  // or `npm run bench -- --strategist=full` (defaults to N=100).
+  const nArg = process.argv.slice(2).find((a) => !a.startsWith('--'));
+  const N = nArg ? parseInt(nArg, 10) : 100;
   if (!Number.isFinite(N) || N <= 0) {
-    console.error(`bad N: ${arg}`);
+    console.error(`bad N: ${nArg}`);
     process.exit(2);
   }
 
+  const stratBudget = fullStrategistBudget ? 'adaptive 200/350/500' : '80';
   console.log(`Trystero empirical-ladder benchmark (N=${N} hands per row)`);
   console.log(`Target numbers from artifact/PROJECT.md §9. "*" = drift > 5pp.`);
+  console.log(`Strategist iteration budget: ${stratBudget}`);
   console.log();
   console.log('Match-up                          Observed   Target   Delta');
   console.log('─'.repeat(64));
