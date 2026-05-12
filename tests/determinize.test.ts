@@ -130,6 +130,49 @@ describe('determinize: Hearts pre-pass', () => {
   });
 });
 
+describe('determinize: Whist flipped trump', () => {
+  it('seats the flipped card with the dealer when perspective is not dealer', async () => {
+    const { dealHand, makeMatch } = await import('../src/core/engine.js');
+    const { whist } = await import('../src/games/index.js');
+    // Arrange dealer=1 so perspective=0 != dealer.
+    const base = makeMatch(whist);
+    const match = { ...base, handNumber: 4, dealer: 0 as SeatIndex };
+    const state = dealHand(whist, match, mulberry32(42));
+    expect(state.dealer).toBe(1);
+    const flipped = state.trump.flippedCard;
+    expect(flipped).toBeDefined();
+    expect(state.hands[1].some((c) => c.id === flipped!.id)).toBe(true);
+    // Determinizations from seat 0 must give the dealer the flipped card.
+    for (let i = 0; i < 20; i++) {
+      const det = determinize(whist, state, 0 as SeatIndex, mulberry32(100 + i));
+      expect(det.hands[1].some((c) => c.id === flipped!.id)).toBe(true);
+      // And the flipped card must not also be in seat 0's hand.
+      expect(det.hands[0].some((c) => c.id === flipped!.id)).toBe(false);
+      // Hand sizes preserved.
+      expect(det.hands.map((h) => h.length)).toEqual([13, 13, 13, 13]);
+    }
+  });
+
+  it('keeps the flipped card in our hand when perspective IS dealer', async () => {
+    const { dealHand, makeMatch } = await import('../src/core/engine.js');
+    const { whist } = await import('../src/games/index.js');
+    // Arrange dealer=0 so perspective=0 == dealer.
+    const base = makeMatch(whist);
+    const match = { ...base, handNumber: 4, dealer: 3 as SeatIndex };
+    const state = dealHand(whist, match, mulberry32(13));
+    expect(state.dealer).toBe(0);
+    const flipped = state.trump.flippedCard;
+    expect(flipped).toBeDefined();
+    expect(state.hands[0].some((c) => c.id === flipped!.id)).toBe(true);
+    const det = determinize(whist, state, 0 as SeatIndex, mulberry32(7));
+    expect(det.hands[0].some((c) => c.id === flipped!.id)).toBe(true);
+    // Opponents must NOT have the flipped card.
+    for (const s of [1, 2, 3] as const) {
+      expect(det.hands[s].some((c) => c.id === flipped!.id)).toBe(false);
+    }
+  });
+});
+
 describe('determinize: failure counter', () => {
   it('exposes a monotonic counter that resets cleanly', async () => {
     const { getDeterminizeFailures, resetDeterminizeFailures } = await import(
