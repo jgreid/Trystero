@@ -1,0 +1,68 @@
+// Suit & rank rendering helpers — verbatim port of v3.0 constants from
+// artifact/trystero.jsx:10-26. Centralized so every UI surface (PlayingCard,
+// MiniCard, BidBadge, scoreboard cells) renders glyphs consistently.
+
+import type { Card, Suit } from '../../core/types.js';
+
+export const SUIT_SYM: Readonly<Record<Suit, string>> = {
+  hearts: '♥',
+  diamonds: '♦',
+  clubs: '♣',
+  spades: '♠',
+  wizard: '★',
+  jester: '✦',
+};
+
+export const SUIT_NAME: Readonly<Record<Suit, string>> = {
+  hearts: 'Hearts',
+  diamonds: 'Diamonds',
+  clubs: 'Clubs',
+  spades: 'Spades',
+  wizard: 'Wizard',
+  jester: 'Jester',
+};
+
+export const IS_RED: Readonly<Record<Suit, boolean>> = {
+  hearts: true,
+  diamonds: true,
+  clubs: false,
+  spades: false,
+  wizard: false,
+  jester: false,
+};
+
+const RANK_LETTER: Readonly<Record<number, string>> = {
+  14: 'A',
+  13: 'K',
+  12: 'Q',
+  11: 'J',
+};
+
+export function rankLabel(card: Card): string {
+  if (card.suit === 'wizard') return 'W';
+  if (card.suit === 'jester') return 'J';
+  return RANK_LETTER[card.rank] ?? String(card.rank);
+}
+
+/**
+ * Match the v3.0 sort order from artifact/trystero.jsx:81-88: jesters first,
+ * then standard suits clubs→diamonds→hearts→spades, then wizards last;
+ * within a suit, low rank → high rank.
+ */
+const SUIT_ORDER: Readonly<Record<Suit, number>> = {
+  jester: -1,
+  clubs: 0,
+  diamonds: 1,
+  hearts: 2,
+  spades: 3,
+  wizard: 4,
+};
+
+export function sortHandForDisplay(hand: readonly Card[]): Card[] {
+  return [...hand].sort((a, b) => {
+    const sa = SUIT_ORDER[a.suit];
+    const sb = SUIT_ORDER[b.suit];
+    if (sa !== sb) return sa - sb;
+    return a.rank - b.rank;
+  });
+}
