@@ -29,9 +29,11 @@ import { HandSummaryModal } from './components/HandSummaryModal.js';
 import { HandoffOverlay } from './components/HandoffOverlay.js';
 import { LiveAnnouncer } from './components/LiveAnnouncer.js';
 import { useReplayRecorder } from './hooks/useReplayRecorder.js';
+import { ObservationPanel } from './components/ObservationPanel.js';
 import { PassPicker } from './components/PassPicker.js';
 import { PostHorn } from './components/PostHorn.js';
 import type { Speech } from './components/SpeechBubble.js';
+import { StatsPanel } from './components/StatsPanel.js';
 import { TrickArea } from './components/TrickArea.js';
 import { TricksBoard } from './components/TricksBoard.js';
 import {
@@ -40,7 +42,6 @@ import {
   SuitsBoard,
 } from './components/scoreboards.js';
 import { StrategistReasoningPanel } from './components/StrategistReasoningPanel.js';
-import { TournamentControls } from './components/TournamentControls.js';
 import { WelcomeModal } from './components/WelcomeModal.js';
 
 // Code-split: these surfaces are off the first-paint critical path
@@ -224,18 +225,28 @@ export function App() {
     [settings.showBotSpeech, settings.seats, gameId, setSpeechFor],
   );
 
-  const { match, hand, submit, advance, reset } = useMatch({
+  // Pause is observation-only — never gate the bot when any seat is human or
+  // a tournament is running (the tournament loop bypasses useMatch).
+  const effectivePaused =
+    settings.paused && observationMode && tournament?.active !== true;
+
+  const { match, hand, log, submit, advance, reset, stepOnce, resetStats } = useMatch({
     def,
     seats: settings.seats,
     botSpeed: settings.botSpeed,
     ...(settings.targetScore !== undefined ? { targetScore: settings.targetScore } : {}),
     pauseOnHandEnd: true,
+    paused: effectivePaused,
     ...(initialGame && initialGame.match.defId === def.id
       ? { snapshot: initialGame }
       : {}),
     onChange: onMatchChange,
     onBotMove,
   });
+
+  const togglePause = useCallback(() => {
+    setSettings({ ...settings, paused: !settings.paused });
+  }, [settings, setSettings]);
 
   // ─── Theme + reduced motion ─────────────────────────────────────────────
   useEffect(() => {
@@ -386,24 +397,75 @@ export function App() {
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-        <Table
-          hand={hand}
-          gameId={gameId}
-          playerNames={playerNames}
-          scores={match.cumulativeScores as readonly [number, number, number, number]}
-          tricksWon={tricksWon}
-          handCounts={handCounts}
-          lastTrick={lastTrick}
-          dealer={hand.dealer}
-          bids={bids}
-          viewerSeat={viewerSeat}
-          seats={settings.seats}
-          showAllHands={settings.showAllHands}
-          seatSpeech={seatSpeech}
-        />
+      {/*
+        Three-column desktop layout — restored from V3:
+        [left aside 290px][table 1fr][right aside 270px]
+        On mobile, single column. Order: table first, then left aside (stats /
+        observation), then right aside (scoreboard / match badge). Achieved
+        via DOM order + `lg:order-*` so the table never disappears below the
+        fold on phones.
+      */}
+      <div className="grid gap-6 lg:grid-cols-[290px_minmax(0,1fr)_270px]">
+        <section className="order-2 space-y-3 lg:order-1">
+          {observationMode && (
+            <ObservationPanel
+              paused={settings.paused}
+              onTogglePause={togglePause}
+              onStep={stepOnce}
+              tournament={
+                tournament?.active === true
+                  ? {
+                      active: true,
+                      completed: tournament.completed,
+                      target: tournament.target,
+                      etaSeconds: estimateEta(
+                        tournament.startedAt,
+                        tournament.completed,
+                        tournament.target,
+                      ),
+                    }
+                  : { active: false }
+              }
+              onRun={runTournament}
+              onStop={stopTournament}
+            />
+          )}
+          <StatsPanel
+            handHistory={log}
+            strategies={settings.seats}
+            playerNames={playerNames}
+            lowScoreWins={def.lowScoreWins}
+            onReset={resetStats}
+          />
+          {settings.showBotReasoning && (
+            <StrategistReasoningPeek
+              hand={hand}
+              seats={settings.seats}
+              playerNames={playerNames}
+            />
+          )}
+          <ShortcutsHint />
+        </section>
 
-        <aside className="space-y-3">
+        <main className="order-1 lg:order-2">
+          <Table
+            hand={hand}
+            gameId={gameId}
+            playerNames={playerNames}
+            scores={match.cumulativeScores as readonly [number, number, number, number]}
+            tricksWon={tricksWon}
+            handCounts={handCounts}
+            lastTrick={lastTrick}
+            dealer={hand.dealer}
+            bids={bids}
+            viewerSeat={viewerSeat}
+            seats={settings.seats}
+            showAllHands={settings.showAllHands}
+            seatSpeech={seatSpeech}
+          />
+        </main>
+
+        <aside className="order-3 space-y-3 lg:order-3">
           {board === 'tricks' && (
             <TricksBoard
               state={hand}
@@ -434,26 +496,6 @@ export function App() {
             currentHandSize={hand.hands[0].length + hand.completedTricks.length}
             handSizeVaries={gameId === 'diminishingWhist'}
           />
-          {observationMode && (
-            <TournamentControls
-              active={tournament?.active === true}
-              completed={tournament?.active === true ? tournament.completed : 0}
-              target={tournament?.active === true ? tournament.target : 0}
-              {...(tournament?.active === true
-                ? { etaSeconds: estimateEta(tournament.startedAt, tournament.completed, tournament.target) }
-                : {})}
-              onRun={runTournament}
-              onStop={stopTournament}
-            />
-          )}
-          {settings.showBotReasoning && (
-            <StrategistReasoningPeek
-              hand={hand}
-              seats={settings.seats}
-              playerNames={playerNames}
-            />
-          )}
-          <ShortcutsHint />
         </aside>
       </div>
 
@@ -488,10 +530,16 @@ export function App() {
 
       {welcomeOpen && (
         <WelcomeModal
-          initialGameId={gameId}
+          currentGameId={gameId}
+          matchInProgress={isMatchInProgress(match, hand)}
           onBegin={(id) => {
             setSettings({ ...settings, gameId: id });
             setWelcomeOpen(false);
+            // Same game → useMatch.def-change effect won't fire, so reset
+            // manually. Different game → def-change re-deals automatically,
+            // but the persisted snapshot (for the old game) needs clearing
+            // so a refresh doesn't restore the stale match.
+            clearGame();
             if (id === gameId) reset();
           }}
           onOpenRules={() => {
@@ -998,6 +1046,17 @@ function activeSeatOf(state: HandState): SeatIndex | null {
   if (state.phase.kind === 'bidding') return state.phase.bidder;
   if (state.phase.kind === 'playing') return state.phase.currentPlayer;
   return null;
+}
+
+function isMatchInProgress(
+  match: { handNumber: number; cumulativeScores: readonly number[] },
+  hand: HandState,
+): boolean {
+  if (match.handNumber > 1) return true;
+  if (match.cumulativeScores.some((s) => s !== 0)) return true;
+  if (hand.completedTricks.length > 0) return true;
+  if (hand.bids.some((b) => b !== null)) return true;
+  return false;
 }
 
 function passReceiverName(

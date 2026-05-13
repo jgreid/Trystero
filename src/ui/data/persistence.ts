@@ -39,6 +39,12 @@ export interface SettingsSnapshot {
   readonly showAllHands: boolean;
   readonly showBotReasoning: boolean;
   readonly showBotSpeech: boolean;
+  /**
+   * Observation-mode pause flag. When true and seat 0 is a bot, the bot turn
+   * driver is gated until the user clicks Step or Resume. Ignored when seat 0
+   * is human.
+   */
+  readonly paused: boolean;
 }
 
 export interface MatchSnapshot {
@@ -61,6 +67,7 @@ export const DEFAULT_SETTINGS: SettingsSnapshot = {
   showAllHands: false,
   showBotReasoning: false,
   showBotSpeech: true,
+  paused: false,
 };
 
 // ─── I/O ────────────────────────────────────────────────────────────────────

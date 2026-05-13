@@ -35,6 +35,12 @@ export interface UseMatchOptions {
   readonly botSpeed?: BotSpeed;
   readonly targetScore?: number;
   readonly pauseOnHandEnd?: boolean;
+  /**
+   * Observation-mode pause. When true, the bot turn driver is gated until the
+   * caller invokes `stepOnce()`. The caller is expected to ignore the flag
+   * when a human owns the active seat.
+   */
+  readonly paused?: boolean;
   /** Optional snapshot to revive from. If present, dealHand is NOT called. */
   readonly snapshot?: { match: MatchState; hand: HandState } | undefined;
   /** Called whenever (match, hand) changes — caller uses this to persist. */
@@ -69,6 +75,14 @@ export interface UseMatchResult {
   advance(): void;
   /** Reset and start fresh — keeps seats, optionally new seed. */
   reset(opts?: { seed?: number }): void;
+  /**
+   * One-shot bypass for `paused`: lets the current pending bot turn fire
+   * exactly once, then re-engages the pause gate. No-op when not paused or
+   * when no bot turn is pending.
+   */
+  stepOnce(): void;
+  /** Clear the hand-history log (stats panel reset) without re-dealing. */
+  resetStats(): void;
 }
 
 const resolveBot = (id: SeatConfigId): BotStrategy | null => {
@@ -79,7 +93,18 @@ const resolveBot = (id: SeatConfigId): BotStrategy | null => {
 };
 
 export function useMatch(opts: UseMatchOptions): UseMatchResult {
-  const { def, seats, seed, botSpeed = 'normal', targetScore, pauseOnHandEnd = false, snapshot, onChange, onBotMove } = opts;
+  const {
+    def,
+    seats,
+    seed,
+    botSpeed = 'normal',
+    targetScore,
+    pauseOnHandEnd = false,
+    paused = false,
+    snapshot,
+    onChange,
+    onBotMove,
+  } = opts;
 
   const rngRef = useRef(seed !== undefined ? mulberry32(seed) : unseededPrng());
   const botRngs = useRef(
@@ -195,9 +220,22 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     return null;
   }, [hand, match, seats]);
 
+  // Pause/step: when `paused` is true, the bot driver below is gated. A click
+  // on Step increments `stepCounter`; the effect compares it to the
+  // last-consumed value (held in a ref so changes inside the setTimeout don't
+  // re-fire the effect) and lets exactly one bot turn through before
+  // re-engaging the gate. Verbatim port of V3's stepOnceRef pattern.
+  const [stepCounter, setStepCounter] = useState(0);
+  const consumedStepRef = useRef(0);
+  const stepOnce = useCallback(() => {
+    setStepCounter((c) => c + 1);
+  }, []);
+
   useEffect(() => {
     if (!currentBotSeat) return;
+    if (paused && stepCounter === consumedStepRef.current) return;
     const { seat, strategy } = currentBotSeat;
+    const stepAtSchedule = stepCounter;
     const delay = BOT_SPEED_MS[botSpeed];
     const handle = window.setTimeout(() => {
       const ctx: BotContext = {
@@ -210,6 +248,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       if (move) {
         try {
           const next = applyMove(def, hand, move);
+          if (paused) consumedStepRef.current = stepAtSchedule;
           setHand(next);
           onBotMove?.({
             seat,
@@ -219,13 +258,13 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
             nextHand: next,
           });
         } catch (err) {
-           
+
           console.warn('[useMatch] bot move illegal', move, err);
         }
       }
     }, delay);
     return () => window.clearTimeout(handle);
-  }, [currentBotSeat, hand, def, botSpeed, onBotMove]);
+  }, [currentBotSeat, hand, def, botSpeed, paused, stepCounter, onBotMove]);
 
   // ─── Reset ───────────────────────────────────────────────────────────────
   const reset = useCallback(
@@ -243,7 +282,11 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     [def, seed, targetScore],
   );
 
-  return { match, hand, log, seats, submit, advance, reset };
+  const resetStats = useCallback(() => {
+    setLog([]);
+  }, []);
+
+  return { match, hand, log, seats, submit, advance, reset, stepOnce, resetStats };
 }
 
 function chooseMoveForPhase(
