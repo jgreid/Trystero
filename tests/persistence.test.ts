@@ -1,0 +1,198 @@
+// Persistence round-trip.
+//
+// The UI persists a SettingsSnapshot plus an in-progress MatchSnapshot to
+// localStorage under `trystero:v1`. A reload-equivalent should restore the
+// state and let play continue without invariant violations.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  DEFAULT_SETTINGS,
+  loadState,
+  saveState,
+  type PersistedState,
+  type SettingsSnapshot,
+} from '../src/ui/data/persistence.js';
+import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
+import { whist, hearts } from '../src/games/index.js';
+import { tacticianBot } from '../src/bots/index.js';
+import { mulberry32 } from '../src/modules/prng.js';
+import type { HandState, MatchState, Move, SeatIndex } from '../src/core/types.js';
+
+// ─── localStorage shim ─────────────────────────────────────────────────────
+
+class MemoryStorage implements Storage {
+  private readonly map = new Map<string, string>();
+  get length(): number {
+    return this.map.size;
+  }
+  clear(): void {
+    this.map.clear();
+  }
+  getItem(key: string): string | null {
+    return this.map.get(key) ?? null;
+  }
+  setItem(key: string, value: string): void {
+    this.map.set(key, value);
+  }
+  removeItem(key: string): void {
+    this.map.delete(key);
+  }
+  key(index: number): string | null {
+    return Array.from(this.map.keys())[index] ?? null;
+  }
+}
+
+beforeEach(() => {
+  const storage = new MemoryStorage();
+  // Persistence module branches on `typeof window === 'undefined'`, so we
+  // stub `window` minimally (only the `localStorage` it actually reads).
+  Object.defineProperty(globalThis, 'window', {
+    value: { localStorage: storage },
+    configurable: true,
+    writable: true,
+  });
+});
+
+afterEach(() => {
+  delete (globalThis as { window?: unknown }).window;
+});
+
+// ─── Helpers ───────────────────────────────────────────────────────────────
+
+function botPolicies() {
+  return [tacticianBot, tacticianBot, tacticianBot, tacticianBot];
+}
+
+function playOneMove(
+  def: typeof whist,
+  state: HandState,
+  rng: ReturnType<typeof mulberry32>,
+): { state: HandState; move: Move } {
+  const bots = botPolicies();
+  if (state.phase.kind === 'bidding') {
+    const seat = state.phase.bidder;
+    const bot = bots[seat]!;
+    const ctx = { state, def, seat, rng };
+    const bid = bot.chooseBid ? bot.chooseBid(ctx) : 0;
+    const move: Move = { kind: 'bid', seat, bid };
+    return { state: applyMove(def, state, move), move };
+  }
+  if (state.phase.kind === 'passing') {
+    const next = state.phase.pass.selections.findIndex((s) => s === null) as SeatIndex;
+    const bot = bots[next]!;
+    const ctx = { state, def, seat: next, rng };
+    const cards = bot.choosePass!(ctx);
+    const move: Move = { kind: 'passSelect', seat: next, cards };
+    return { state: applyMove(def, state, move), move };
+  }
+  if (state.phase.kind === 'playing') {
+    const seat = state.phase.currentPlayer;
+    const bot = bots[seat]!;
+    const ctx = { state, def, seat, rng };
+    const card = bot.chooseCard(ctx);
+    const move: Move = { kind: 'play', seat, card };
+    return { state: applyMove(def, state, move), move };
+  }
+  throw new Error(`unexpected phase: ${state.phase.kind}`);
+}
+
+// ─── Tests ─────────────────────────────────────────────────────────────────
+
+describe('persistence: settings round-trip', () => {
+  it('saves and reloads the default settings unchanged', () => {
+    const blob: PersistedState = { version: 1, settings: DEFAULT_SETTINGS };
+    saveState(blob);
+    const restored = loadState();
+    expect(restored).not.toBeNull();
+    expect(restored?.settings).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('saves and reloads custom settings unchanged', () => {
+    const custom: SettingsSnapshot = {
+      ...DEFAULT_SETTINGS,
+      gameId: 'hearts',
+      seats: ['human', 'strategist', 'tactician', 'forecaster'],
+      targetScore: 50,
+      botSpeed: 'fast',
+      theme: 'light',
+      reducedMotion: true,
+      showAllHands: true,
+      showBotReasoning: true,
+      showBotSpeech: false,
+    };
+    saveState({ version: 1, settings: custom });
+    expect(loadState()?.settings).toEqual(custom);
+  });
+
+  it('rejects mismatched schema versions', () => {
+    window.localStorage.setItem(
+      'trystero:v1',
+      JSON.stringify({ version: 999, settings: DEFAULT_SETTINGS }),
+    );
+    expect(loadState()).toBeNull();
+  });
+
+  it('survives malformed JSON without throwing', () => {
+    window.localStorage.setItem('trystero:v1', '{not valid json');
+    expect(loadState()).toBeNull();
+  });
+});
+
+describe('persistence: in-progress match round-trip', () => {
+  it('preserves a mid-trick Whist hand exactly', () => {
+    const rng = mulberry32(12345);
+    let match: MatchState = makeMatch(whist, { targetScore: 30 });
+    let hand = dealHand(whist, match, rng);
+    // Play a handful of bot moves to land mid-hand.
+    for (let i = 0; i < 10; i++) {
+      ({ state: hand } = playOneMove(whist, hand, rng));
+    }
+    expect(hand.phase.kind).toBe('playing');
+
+    const blob: PersistedState = {
+      version: 1,
+      settings: DEFAULT_SETTINGS,
+      game: { match, hand },
+    };
+    saveState(blob);
+    const restored = loadState();
+    expect(restored?.game).not.toBeUndefined();
+    expect(restored?.game?.match).toEqual(match);
+    expect(restored?.game?.hand).toEqual(hand);
+
+    // The restored hand should accept the next bot move identically to the
+    // pre-save hand. If serialization stripped anything important, applyMove
+    // would diverge.
+    const fresh = playOneMove(whist, hand, mulberry32(67890));
+    const reloaded = playOneMove(whist, restored!.game!.hand, mulberry32(67890));
+    expect(reloaded.state).toEqual(fresh.state);
+  });
+
+  it('preserves a mid-passing Hearts hand', () => {
+    const rng = mulberry32(54321);
+    const match = makeMatch(hearts, { targetScore: 100 });
+    const dealt = dealHand(hearts, match, rng);
+    // Hearts opens in passing phase (when direction != 'hold').
+    expect(['passing', 'playing']).toContain(dealt.phase.kind);
+    const blob: PersistedState = {
+      version: 1,
+      settings: { ...DEFAULT_SETTINGS, gameId: 'hearts' },
+      game: { match, hand: dealt },
+    };
+    saveState(blob);
+    const restored = loadState();
+    expect(restored?.game?.hand.phase.kind).toBe(dealt.phase.kind);
+    expect(restored?.game?.hand).toEqual(dealt);
+  });
+
+  it('rejects a game blob with a malformed hand', () => {
+    const match = makeMatch(whist, { targetScore: 30 });
+    const badBlob = {
+      version: 1,
+      settings: DEFAULT_SETTINGS,
+      game: { match, hand: { handNumber: 1 } /* missing phase */ },
+    };
+    window.localStorage.setItem('trystero:v1', JSON.stringify(badBlob));
+    expect(loadState()).toBeNull();
+  });
+});

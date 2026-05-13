@@ -10,15 +10,15 @@ import {
   whist,
   wizard,
 } from '../src/games/index.js';
-import type { GameDef } from '../src/core/types.js';
+import type { GameDef, HandState, SeatIndex } from '../src/core/types.js';
 
 function policiesForBot(def: GameDef, bot: typeof tacticianBot, seed: number) {
   return {
-    play: (state: import('../src/core/types.js').HandState, seat: import('../src/core/types.js').SeatIndex) =>
+    play: (state: HandState, seat: SeatIndex) =>
       bot.chooseCard({ state, def, seat, rng: mulberry32(seed + seat * 7) }),
-    bid: (state: import('../src/core/types.js').HandState, seat: import('../src/core/types.js').SeatIndex) =>
+    bid: (state: HandState, seat: SeatIndex) =>
       bot.chooseBid!({ state, def, seat, rng: mulberry32(seed + seat * 11) }),
-    pass: (state: import('../src/core/types.js').HandState, seat: import('../src/core/types.js').SeatIndex) =>
+    pass: (state: HandState, seat: SeatIndex) =>
       bot.choosePass!({ state, def, seat, rng: mulberry32(seed + seat * 13) }),
   };
 }

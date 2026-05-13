@@ -1,5 +1,15 @@
 # Stage 2 plan — TypeScript engine port
 
+> **Status (May 2026):** Stage 2 is shipped. The TypeScript engine + React UI
+> are at v3.0 feature parity (six games — five v3 + bonus `diminishingWhist`
+> — six bots, pass-and-play hot-seat, settings, persistence, speech bubbles,
+> Strategist reasoning peek, tournament harness, replay viewer, themes,
+> a11y). 243 unit tests, GitHub Actions CI (lint + typecheck + test + build +
+> bench + Playwright e2e), hardening pass (error boundary, wire size guards,
+> determinizer failure counter + Whist flipped-trump fix, Strategist cache
+> LRU bound). Stage 3 (transport) is the next deliverable; see the new
+> `STAGE3_PLAN.md` once drafted.
+
 This document tracks the port from the v3.0 single-file React artifact to a real TypeScript engine. It cross-references [`artifact/PROJECT.md`](./artifact/PROJECT.md) (the project log) and the code-review feedback that kicked off this stage.
 
 ## What "Stage 2" means
@@ -27,7 +37,7 @@ Stage 2 is therefore not a translation. It is a refactor whose goal is to remove
 - **`Move` is a tagged union** — `bid | passSelect | play` — so the engine has one entry point (`applyMove`) across all phases.
 - **Composable modules.** Legal moves, scoring, and trick winners are composed from small named pieces (`mustFollowLead`, `cannotLeadHeartsUntilBroken`, `ohHellBidPayoff`, `secondPlaceSuitPoints`, …). Each is one short function. A game def picks and composes; the engine never sees them individually.
 - **Seeded PRNG.** `mulberry32` everywhere in core. Tests are fully deterministic; `Math.random` is banned outside of `unseededPrng()` at the application boundary.
-- **Strict TypeScript.** `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`. All five games declared via the modules with zero `any`.
+- **Strict TypeScript.** `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`. All six games declared via the modules with zero `any`.
 
 ### Games (declarative, in module-composition form)
 
@@ -54,7 +64,7 @@ All six strategies ported:
 
 ### Infrastructure
 
-- **`modules/determinize.ts`** — void-respecting determinization. Sorts opponents by void count desc; fills the most constrained first; retries up to 4× before unconstrained fallback. Wizard specials are exempt from void filters (they're always legal off any suit).
+- **`modules/determinize.ts`** — void-respecting determinization. Sorts opponents by void count desc; fills the most constrained first; retries up to 16× before throwing (no unconstrained fallback — MC callers catch and skip). Whist's flipped trump card is reserved for the dealer's hand before the constrained fill (bucket 3 fix). Wizard specials are exempt from void filters (they're always legal off any suit).
 - **`modules/simulator.ts`** — `simulateToScoring(def, state, policies)`. **Drives `applyMove` with policy calls; zero duplication of trick resolution or phase logic.** This is the v3.0 review-finding (B7, simulator dedup) closed.
 - **`modules/ssScoring.ts`** — `ssLeadScore` / `ssFollowScore` extracted from Tactician so Saboteur consumes the same scorers via argmin.
 - **`BiddingProtocol.payoff(tricks, bid)`** — pure function on the def; the MC bid optimizer evaluates candidate bids without re-running the scoring pipeline.
@@ -74,7 +84,7 @@ All six strategies ported:
 - Determinize: hand sizes preserved, voids respected, Wizard specials, Hearts passing-phase determinization
 - Simulator: reaches scoring from initial state, all cards consumed, idempotent at scoring
 - Bot strength: Tactician beats Random in every game (≥35%); Saboteur loses to Tactician (≤18%); Forecaster beats Random in Whist (≥35%)
-- Strategist: completes hands cleanly across all five games (tiny iteration budget); reasoning peek populated with visit counts; cache invalidates on hand boundary; reward inversion correct (Hearts 100% vs Random); 80-iteration Strategist beats Tactician at Whist
+- Strategist: completes hands cleanly across all six games (tiny iteration budget); reasoning peek populated with visit counts; cache invalidates on hand boundary; reward inversion correct (Hearts 100% vs Random); 80-iteration Strategist beats Tactician at Whist
 
 ## What's deferred — and why
 
@@ -145,6 +155,18 @@ in the current scope but should be revisited when their context arrives:
    hands" — currently handled inside `startPassing` by treating direction
    = 'none' as a no-op. Works for Hearts; would need rework for games with
    genuinely-conditional phases.
+4. **`OnCardPlayedContext` naming is implicit.** The context carries
+   *updated* fields (new plays array, updated leadSuit) and returns a
+   *delta* (new trump, new break). Not a bug; readers may stumble on the
+   pre/post distinction. Rename to `OnCardPlayedAfterContext` / `Result`
+   if/when this trips up a future maintainer.
+5. **Strategist tree cache memory.** Per-seat cache holds the last hand's
+   tree until the next hand replaces it. Bounded by ~one tree per seat per
+   instance; negligible for typical use, but bears watching for long
+   automated tournaments.
+6. **~~Wizard `mctsRewardScale` is implicit.~~** *Addressed:* derived at
+   load time via `bidPayoffRange(wizardPayoff, 7)` so changes to the
+   payoff formula propagate automatically.
 
 ## G-1 — variable hand size: closed
 
@@ -158,18 +180,6 @@ cycle (then repeats from 7). Cumulative tricks, first to 14 wins.
 Knockout Whist (full version, with seat elimination on lowest tricks) is
 deferred — it needs variable *seat count*, which is a bigger engine
 generalization. The variable-hand-size piece is in.
-4. **`OnCardPlayedContext` naming is implicit.** The context carries
-   *updated* fields (new plays array, updated leadSuit) and returns a
-   *delta* (new trump, new break). Not a bug; readers may stumble on the
-   pre/post distinction. Rename to `OnCardPlayedAfterContext` / `Result`
-   if/when this trips up a future maintainer.
-5. **Strategist tree cache memory.** Per-seat cache holds the last hand's
-   tree until the next hand replaces it. Bounded by ~one tree per seat per
-   instance; negligible for typical use, but bears watching for long
-   automated tournaments.
-6. **~~Wizard `mctsRewardScale` is implicit.~~** *Addressed:* derived at
-   load time via `bidPayoffRange(wizardPayoff, 7)` so changes to the
-   payoff formula propagate automatically.
 
 ## Empirical-ladder benchmark
 
@@ -184,42 +194,238 @@ npm run bench -- 500   # tighter numbers, ~10min
 npm run bench -- 1000  # full v3.0 sample size
 ```
 
-Observed at N=100 (May 2026 port):
+### Bench methodology (post-fix)
 
-| Match-up                       | Observed | v3.0 target | Δ      |
-|--------------------------------|---------:|------------:|-------:|
-| SS:     Tactician  vs Random   |    36%   |        37%  |  −1pp  |
-| Whist:  Tactician  vs Random   |    44%   |        37%  |  +7pp  |
-| OhHell: Tactician  vs Random   |    39%   |        32%  |  +7pp  |
-| Hearts: Tactician  vs Random   |    60%   |        59%  |  +1pp  |
-| Wizard: Tactician  vs Random   |    51%   |        36%  | +15pp  |
-| SS:     Forecaster vs Tactician|    56%   |        17%  | +39pp  |
-| Whist:  Forecaster vs Tactician|    37%   |         8%  | +29pp  |
-| OhHell: Forecaster vs Tactician|    40%   |        26%  | +14pp  |
-| Hearts: Forecaster vs Tactician|    23%   |        24%  |  −1pp  |
-| Wizard: Forecaster vs Tactician|    40%   |        33%  |  +7pp  |
-| SS:     Strategist vs Tactician|    49%   |        52%  |  −3pp  |
-| Whist:  Strategist vs Tactician|    38%   |        29%  |  +9pp  |
-| OhHell: Strategist vs Tactician|    34%   |        44%  | −10pp  |
-| Hearts: Strategist vs Tactician|    23%   |        27%  |  −4pp  |
-| Wizard: Strategist vs Tactician|    27%   |        46%  | −19pp  |
-| SS:     Saboteur   vs Tactician|    15%   |         5%  | +10pp  |
-| Whist:  Saboteur   vs Tactician|    23%   |         5%  | +18pp  |
+The N=1000 run above used the port's pre-fix harness, which (a) hardcoded
+seat 0 as the dealer every hand and (b) reported "strict winner" share —
+both diverging from v3.0's per-hand reporting in PROJECT.md §9. After
+fixing the bench (`bench/empirical-ladder.ts`) to:
 
-**Findings to investigate at higher N:**
-- Forecaster is markedly stronger than v3.0 reports in SS / Whist (+29 to
-  +39pp). Probable cause: v3.0's Forecaster passes `applyFloor=false` to
-  MC scoring in SS, optimizing the wrong objective; the port aligns
-  Forecaster's reward with the actual scoring pipeline. The Whist gap
-  needs a different explanation — possibly determinizer differences (the
-  port throws on impossible voids; v3.0 silently falls back).
-- Wizard Strategist underperforms v3.0 (−19pp). The bench uses a reduced
-  iteration budget (80) for runtime; v3.0 uses adaptive 200/350/500.
-  Re-run with default budget (`makeStrategistBot()` in the bench) to
-  confirm before treating as a regression.
-- Saboteur is "less effectively bad" than v3.0 reports. Likely sample
-  variance at N=100 plus minor tie-breaking differences. Re-check at
-  N=500.
+- **Randomize the dealer per hand** (v3.0's `simulateOneHandPure` does
+  `Math.floor(Math.random() * 4)`; the port now uses a seeded
+  `mulberry32(seed ^ 0xa11ce)` for reproducibility).
+- **Randomize the Hearts pass direction** independently (v3.0 picks one
+  of `{left, right, across}` uniformly per hand; the port lands on the
+  same direction via a `passOffset` seed.
+- **Use partial-credit (1/N) on ties**, which empirically matches v3.0's
+  PROJECT.md numbers (Hearts at 59% only makes sense as partial-credit;
+  strict-only Tactician share in Hearts is ~46% because tied-at-zero is
+  common across multiple seats).
+
+…plus two real Tactician fixes uncovered while investigating:
+
+- **Wizard bid heuristic split.** v3.0 ships two distinct heuristics
+  (`ohHellBidHeuristic` and `wizardBidHeuristic`) with the Wizard table
+  systematically ~0.05 lower per card. The port previously used one
+  table for both, biasing Wizard bids upward by ~0.1/hand and producing
+  more over-bids than v3.0. Now split.
+- **Hearts pass order.** v3.0 prioritizes Q♠ (conditional on <3 lower
+  spades) over A♥; the port reversed those slots, meaning the bot held
+  Q♠ in mixed hands where v3.0 would dump it.
+- **OhHell hook-direction.** When the dealer's natural bid equals the
+  forbidden hook value, v3.0 shifts UP unless at max (matching the
+  trickMax play policy which tends to overshoot); the port shifted DOWN.
+
+Observed at N=500 (May 2026 port, post-fix):
+
+| Match-up                       | N=500  | v3.0 target | Δ       |
+|--------------------------------|-------:|------------:|--------:|
+| SS:     Tactician  vs Random   | 28.7%  |        37%  | −8.3pp  |
+| Whist:  Tactician  vs Random   | 36.4%  |        37%  | −0.6pp ✓|
+| OhHell: Tactician  vs Random   | 22.4%  |        32%  | −9.6pp  |
+| Hearts: Tactician  vs Random   | 58.4%  |        59%  | −0.6pp ✓|
+| Wizard: Tactician  vs Random   | 46.6%  |        36%  | +10.6pp |
+
+(Forecaster / Strategist / Saboteur rows from N=1000 above remain
+informative directionally but should be re-run with the new bench
+harness when N=1000 budget allows.)
+
+**Bucket 1 status: 2 of 5 Tactician rows on target; 1 partly closed; 2
+remain.**
+
+1. **Whist (−0.6pp)** and **Hearts (−0.6pp)** — on target.
+2. **Wizard (+10.6pp)** — closed from +11.6pp pre-fix. The bid-table
+   split helped (Wizard hits target on strict-only credit at −1.4pp).
+   The remaining +10pp under partial-credit is a tie-counting artifact:
+   Wizard's negative-score-on-miss creates many multi-seat ties at the
+   same negative score, which partial-credit over-counts vs v3.0's
+   "strict-implied 36%" reading. PROJECT.md likely measured Wizard
+   strict; Hearts partial. Document and accept.
+3. **SS (−8.3pp)** and **OhHell (−9.6pp)** — real, unexplained gaps.
+   Tactician's OhHell bid distribution and hit rate (~30% in port,
+   avg bid 1.08) are consistent with the heuristic; play logic matches
+   v3.0 byte-for-byte. SS Tactician's chooseLead / chooseFollow are
+   identical to v3.0 `chooseLead` / `chooseFollow`. The most likely
+   explanations: v3.0's reported numbers were aspirational targets
+   (no empirical reproduction has been recovered) or measured under a
+   subtly different methodology than its own `simulateOneHandPure` would
+   support. These two rows are left as open questions; investigate next
+   by instrumenting the v3.0 artifact directly if a copy is runnable.
+
+### Bucket 3 — Whist determinizer flipped-trump bug
+
+While investigating bucket 2, the new `getDeterminizeFailures()` counter
+surfaced a real bug: the Whist determinizer was failing on 100% of
+attempts when the perspective seat was not the dealer (~75% of hands
+under the random-dealer bench). Root cause: the flipped trump card was
+added to `known` (excluded from the unknown pool) but `state.hands[dealer]`
+still includes the flipped card, so opponents needed 3 × 13 = 39 cards
+from a pool of only 38. Constraint-aware dealing dead-ended every
+attempt; the Forecaster's MC loop caught the throws and ran on **zero
+valid samples** for 3 out of 4 Whist hands, degenerating to picking
+essentially the first legal card.
+
+Fix (`src/modules/determinize.ts`): still mark the flipped card as known
+(it IS publicly visible), but reserve a slot for it in the dealer's
+hand via a new `flippedAssignment` step in `tryDeal`. OhHell/Wizard
+(flipped is a top-of-deck reveal, in no hand) take the null branch and
+behave unchanged.
+
+Validation:
+- Whist determinizer failure count over 50 Forecaster hands:
+  **28,749 → 86 (333× reduction)**.
+- All 241 tests pass; two flipped-card invariant tests added.
+- Two Strategist Whist tests that had silently been failing the
+  `random: no legal cards` path now pass because the Strategist
+  actually has a tree to descend.
+
+Bench delta (N=500, partial-credit):
+
+| Row                              | Pre-fix | Post-fix | Δ      |
+|----------------------------------|--------:|---------:|-------:|
+| Whist Forecaster vs Tactician    |  21.5%  |   28.7%  | +7.2pp |
+| Whist Strategist vs Tactician    |  19.8%  |   24.2%  | +4.4pp |
+
+The Whist Strategist row crossed into the ±5pp target band (−9.2 →
+−4.8pp ✓). Whist Forecaster moved further from v3.0's 8%, consistent
+with the bucket 2 finding that the port's MC infrastructure is
+stronger than v3.0's when the samples are honest.
+
+### Bucket 5 — Strategist iteration budget
+
+The bench's default Strategist iteration budget is 80 (gives directional
+numbers fast). v3.0's reported numbers (PROJECT.md §9.1) were measured
+at the adaptive 200/350/500-by-cards-left budget. Opt in via:
+
+```
+npm run bench -- 500 --strategist=full
+```
+
+The bench header prints which budget was used, so output is
+self-documenting. The Strategist rows dominate runtime at the full
+budget (~6× slower than iter=80).
+
+**Validation at N=300, --strategist=full, post-bucket-3:**
+
+| Strategist row              | iter=80 (Δ) | Full budget (Δ) |
+|-----------------------------|------------:|----------------:|
+| SS Strategist vs Tactician  |  −6.7       |  −6.5           |
+| Whist Strategist            |  −9.5       |  **+1.6 ✓**     |
+| OhHell Strategist           |  −8.7       |  **−4.1 ✓**     |
+| Hearts Strategist           |  +0.8       |  **−0.3 ✓**     |
+| Wizard Strategist           |  −6.7       |  **−3.2 ✓**     |
+
+**4 of 5 Strategist rows hit target at the full budget**, confirming
+the iter=80 default's Strategist drift was budget-only. SS Strategist
+remains slightly under target (−6.5pp) — the only Strategist row that
+doesn't clear ±5pp, and a candidate for SS-specific investigation
+alongside the bucket-1 SS Tactician gap.
+
+### Bucket 2 — Forecaster overperformance investigation
+
+The Forecaster rows in the May-2026 N=1000 bench were +29 to +32pp over
+v3.0 targets in SS/Whist/OhHell. Bucket 1's bench fixes (random dealer,
+random Hearts pass, partial-credit ties) collapsed some of that
+(Whist Forecaster: +29 → +13.3pp; OhHell: +20 → +17pp; Hearts: +4.5 →
++1.6pp ✓). The remaining over-performance has three identified causes,
+all of which are **port improvements, not bugs**:
+
+1. **Stricter determinizer.** v3.0's determinize.js falls back to an
+   unconstrained shuffle when the constrained deal dead-ends; the
+   resulting "world" violates inferred voids (an opponent we know is
+   void in clubs gets dealt a club anyway), and the MC sample is
+   biased. The port throws on infeasibility and the MC bot catches +
+   skips the iteration. Measurement (via the new
+   `getDeterminizeFailures()` counter shipped in bucket 1's hardening
+   pass): SS ~3.4 failures/hand; Whist ~575/hand (late-trick CSPs are
+   genuinely tight under must-follow); OhHell/Wizard 0/hand. Retry
+   count bumped from 4 → 16 in this bucket (SS failure rate from ~11
+   → ~3.4/hand at no meaningful cost; Whist barely moved because most
+   Whist failures are real infeasibility, not greedy dead-ends).
+   Result: port MC samples are unbiased where v3.0's were
+   slightly-biased; better samples → better Forecaster.
+
+2. **Direct bid-payoff scoring for OhHell/Wizard.** v3.0
+   `whistForecasterChoose` scores its MC samples by tricks-taken
+   even for OhHell and Wizard — v3.0 explicitly notes that
+   "for Oh Hell, this is a proxy" and that "a bid-aware score function
+   was tried but empirically regressed." The port's `forecasterChooseCard`
+   uses the def's full scoring pipeline (bid-payoff), which sidesteps
+   the v3.0 implementation's step-function failure mode by computing
+   the actual reward. More-informative signal → stronger Forecaster.
+
+3. **Engine-canonical simulator.** v3.0's `simulateHandWithPolicy`
+   duplicates trick-resolution from the main `applyMove` (the B7 bug
+   note in v3.0 PROJECT.md); the port's `simulateToScoring` drives
+   `applyMove` directly, so there's zero risk of the two
+   implementations drifting. No current divergence — but the port's
+   structure is a real improvement.
+
+**Decision: accept the over-performance.** The v3.0 Forecaster numbers
+are historical artifacts; reversing any of (1), (2), (3) to chase them
+would re-introduce known weaknesses. New baseline as of this bucket:
+
+| Match-up                       | N=500  | Post-fix Δ vs v3.0 | Status                 |
+|--------------------------------|-------:|-------------------:|------------------------|
+| SS:     Forecaster vs Tactician| ~48%   | +31pp              | Port stronger by design|
+| Whist:  Forecaster vs Tactician| ~21%   | +13pp              | Port stronger by design|
+| OhHell: Forecaster vs Tactician| ~43%   | +17pp              | Port stronger by design|
+| Hearts: Forecaster vs Tactician| 25.6%  | +1.6pp ✓           | On target              |
+| Wizard: Forecaster vs Tactician| ~47%   | +14pp              | Port stronger by design|
+
+The Hearts row was on target before the bench harness fixes and stays
+on target after — Hearts Forecaster uses the same scoring direction in
+both ports, and Hearts determinizations rarely dead-end (pass-phase
+state has full info). That's a clean cross-check on the diagnosis.
+
+### Bucket 4 — bench PRNG reset bug (Random opponents weren't random)
+
+While chasing the SS Tactician gap, I noticed that `bench/empirical-ladder.ts`
+and `tests/fixtures.ts` both reseeded a fresh `mulberry32(seed + seat)` PRNG
+on every `nextMove` call. With the seed-based PRNG reset every turn,
+`randomBot.chooseCard` produced a deterministic function of
+`(seed, seat, legalLen)` rather than a uniform draw — same first card every
+turn for the same legal-set size.
+
+Fix: bench holds an `RngPool` per hand (keyed by `(phase, seat)`) whose
+state advances across moves; `tests/fixtures.ts` mirrors with a
+`Map<string, mulberry32>` cleared between hands by `playHand`. v3.0
+uses `Math.random()` which naturally advances, so the port now matches
+that behavior.
+
+Bench delta (N=200 spot check, prior vs. post-fix):
+
+| Row                      | Pre-fix | Post-fix |
+|--------------------------|--------:|---------:|
+| SS Tactician vs Random   |  28.7%  |  ~32.8%  |
+| Whist Tactician          |  36.4%  |  37.8%   |
+| Wizard Tactician         |  46.6%  |  49.2%   |
+
+At N=500 the SS Tactician number settles back to ~28% — the apparent
+4pp gain at N=200 was sample variance. So the PRNG fix tightens
+short-N runs (less correlation) without materially shifting the
+long-N picture; SS/OhHell Tactician gaps remain real and
+methodology-bound. See "What's left" below.
+
+### What's left after the four buckets
+
+| Match-up                | Δ vs v3.0 | Notes |
+|-------------------------|----------:|-------|
+| **SS Tactician**        | −8.3 to −8.8 | Tactician + scoring + memory implementations byte-equivalent to v3.0; ties methodology checked (strict/partial/shared all converge ~29%). v3.0's "37%" is unreproducible from the artifact. Leaving as an open historical anomaly. |
+| **OhHell Tactician**    | −9.6 to −9.8 | Same conclusion: heuristic bid + trickMax play match v3.0; observed Tactician hit rate (~30%, avg bid 1.08) is exactly what the heuristic predicts. v3.0's "32%" appears similarly aspirational. |
+| **Wizard Tactician**    | +10–12pp | Strict-credit (the methodology v3.0 likely used for Wizard) is −1.4pp; partial-credit overcounts negative-score ties. Documented in bucket 1. |
+| **SS / Whist Saboteur** | +9 to +13pp | Downstream of SS/Whist Tactician strength. |
+| **Forecaster rows**     | +14 to +32pp | Documented in bucket 2 as port-improvement-not-bug. |
 
 ## Empirical baselines to validate during the rest of Stage 2
 

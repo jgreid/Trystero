@@ -15,7 +15,7 @@ import type { HandState, MatchState } from '../../core/types.js';
 import type { GameId } from './gameCatalog.js';
 import type { BotSpeed } from './names.js';
 
-const STORAGE_KEY = 'trystero:v1';
+export const STORAGE_KEY = 'trystero:v1';
 const SCHEMA_VERSION = 1;
 
 export type SeatStrategyId =
@@ -77,7 +77,7 @@ export function loadState(): PersistedState | null {
     }
     return parsed;
   } catch (err) {
-    // eslint-disable-next-line no-console
+     
     console.warn('[persistence] failed to load; resetting', err);
     return null;
   }
@@ -88,7 +88,7 @@ export function saveState(state: PersistedState): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (err) {
-    // eslint-disable-next-line no-console
+     
     console.warn('[persistence] save failed', err);
   }
 }

@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck-test-build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck (engine + UI)
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Production build
+        run: npm run ui:build
+
+  bench-smoke:
+    # Advisory: runs the empirical-ladder bench at N=100 and prints results.
+    # Does NOT gate the build — known gaps vs v3.0 PROJECT.md numbers are
+    # documented in STAGE2_PLAN.md "What's left after the four buckets" and
+    # would otherwise fail every run. To gate on drift, add `-- --strict`.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Empirical-ladder bench (N=100, advisory)
+        run: npm run bench -- 100
+
+  e2e:
+    # Playwright browser smoke. Separate job so an e2e flake doesn't gate the
+    # unit suite. Chromium only — the UI is browser-agnostic enough that one
+    # engine is sufficient signal.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright browsers
+        run: npm run test:e2e:install
+      - name: Build production bundle
+        run: npm run ui:build
+      - name: Run Playwright smoke
+        run: npm run test:e2e

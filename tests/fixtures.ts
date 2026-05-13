@@ -124,6 +124,27 @@ export function scoringState(
 
 // ─── Hand / match runners ───────────────────────────────────────────────────
 
+// Per-hand PRNG cache, keyed by (seed, phase, seat). `mulberry32(seed + seat)`
+// reset on every nextMove call would give the same first value every turn —
+// `randomBot.chooseCard` would degenerate to a deterministic function of
+// (seed, seat, legalLen). The cache lets the PRNG state advance across calls
+// within a hand so Random's picks are actually random.
+const _rngCache = new Map<string, ReturnType<typeof mulberry32>>();
+function _rng(seed: number, phase: 'bid' | 'pass' | 'play', seat: SeatIndex): ReturnType<typeof mulberry32> {
+  const key = `${seed}:${phase}:${seat}`;
+  let r = _rngCache.get(key);
+  if (!r) {
+    const offset = phase === 'bid' ? 0 : phase === 'pass' ? 100 : 1000;
+    r = mulberry32(seed + offset + seat);
+    _rngCache.set(key, r);
+  }
+  return r;
+}
+/** Reset PRNG cache — call between independent runs. */
+export function resetNextMoveRngs(): void {
+  _rngCache.clear();
+}
+
 /** Pick the move the given bot would make at the current phase. */
 export function nextMove(
   def: GameDef,
@@ -135,14 +156,14 @@ export function nextMove(
     case 'bidding': {
       const seat = state.phase.bidder;
       const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: mulberry32(seed + seat) };
+      const ctx = { state, def, seat, rng: _rng(seed, 'bid', seat) };
       return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : 0 };
     }
     case 'passing': {
       const idx = state.phase.pass.selections.findIndex((s) => s === null);
       const seat = idx as SeatIndex;
       const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: mulberry32(seed + 100 + seat) };
+      const ctx = { state, def, seat, rng: _rng(seed, 'pass', seat) };
       const cards = bot.choosePass
         ? bot.choosePass(ctx)
         : state.hands[seat].slice(0, def.passing?.passSize ?? 0);
@@ -151,7 +172,7 @@ export function nextMove(
     case 'playing': {
       const seat = state.phase.currentPlayer;
       const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: mulberry32(seed + 1000 + seat) };
+      const ctx = { state, def, seat, rng: _rng(seed, 'play', seat) };
       return { kind: 'play', seat, card: bot.chooseCard(ctx) };
     }
     case 'scoring':
@@ -166,6 +187,9 @@ export function playHand(
   seed: number,
 ): HandState {
   const botsArr: readonly BotStrategy[] = Array.isArray(bots) ? bots : [bots, bots, bots, bots];
+  // Fresh PRNG pool per hand so a sequence of playHand calls (e.g. inside
+  // playMatch) doesn't share Random state across hands.
+  resetNextMoveRngs();
   const rng = mulberry32(seed);
   let state = dealHand(def, makeMatch(def), rng);
   let safety = 1500;

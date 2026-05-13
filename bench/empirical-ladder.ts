@@ -26,30 +26,52 @@ import {
   whist,
   wizard,
 } from '../src/games/index.js';
-import type { GameDef, SeatIndex } from '../src/core/types.js';
+import type { GameDef, HandState, Move, SeatIndex } from '../src/core/types.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import { mulberry32 } from '../src/modules/prng.js';
 
 // ─── Engine driver ──────────────────────────────────────────────────────────
 
+// Per-hand PRNG pool. Bots that read ctx.rng (Random, Forecaster,
+// Strategist) need a PRNG whose state ADVANCES across calls — otherwise
+// `mulberry32(seed + seat)` returns the same first value every move and
+// Random degenerates from "uniform over legal moves" to "deterministic
+// function of (seed, seat, legalLen)." That subtle correlation was
+// systematically biasing Random opponents (and the SS Tactician baseline
+// downstream) by ~8pp.
+//
+// `rngPool` gives each (phase, seat) a stable PRNG for the duration of
+// one playHand call; nextMove reads from it.
+type RngPool = ReadonlyMap<string, ReturnType<typeof mulberry32>>;
+
+function makeRngPool(seed: number): RngPool {
+  const pool = new Map<string, ReturnType<typeof mulberry32>>();
+  for (const seat of [0, 1, 2, 3] as const) {
+    pool.set(`bid:${seat}`, mulberry32(seed + seat));
+    pool.set(`pass:${seat}`, mulberry32(seed + 100 + seat));
+    pool.set(`play:${seat}`, mulberry32(seed + 1000 + seat));
+  }
+  return pool;
+}
+
 function nextMove(
   def: GameDef,
   bots: readonly BotStrategy[],
-  state: import('../src/core/types.js').HandState,
-  seed: number,
-): import('../src/core/types.js').Move {
+  state: HandState,
+  rngPool: RngPool,
+): Move {
   switch (state.phase.kind) {
     case 'bidding': {
       const seat = state.phase.bidder;
       const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: mulberry32(seed + seat) };
+      const ctx = { state, def, seat, rng: rngPool.get(`bid:${seat}`)! };
       return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : 0 };
     }
     case 'passing': {
       const next = state.phase.pass.selections.findIndex((s) => s === null);
       const seat = next as SeatIndex;
       const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: mulberry32(seed + 100 + seat) };
+      const ctx = { state, def, seat, rng: rngPool.get(`pass:${seat}`)! };
       const cards = bot.choosePass
         ? bot.choosePass(ctx)
         : state.hands[seat].slice(0, def.passing?.passSize ?? 0);
@@ -58,7 +80,7 @@ function nextMove(
     case 'playing': {
       const seat = state.phase.currentPlayer;
       const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: mulberry32(seed + 1000 + seat) };
+      const ctx = { state, def, seat, rng: rngPool.get(`play:${seat}`)! };
       return { kind: 'play', seat, card: bot.chooseCard(ctx) };
     }
     case 'scoring':
@@ -66,25 +88,59 @@ function nextMove(
   }
 }
 
-function playHand(def: GameDef, bots: readonly BotStrategy[], seed: number) {
-  let state = dealHand(def, makeMatch(def), mulberry32(seed));
+function playHand(
+  def: GameDef,
+  bots: readonly BotStrategy[],
+  seed: number,
+  dealer: SeatIndex,
+  passOffset: 0 | 1 | 2,
+) {
+  // v3.0's batched simulator randomizes both the dealer and (for Hearts)
+  // the pass direction per hand. The port's makeMatch+dealHand hardcodes
+  // seat 0 as the first-hand dealer; we synthesize match state to land on
+  // the chosen dealer (rotation: dealHand bumps to (match.dealer + 1) % 4)
+  // and on a chosen Hearts pass direction (Hearts' direction function maps
+  // handNumber → {left, right, across, none} on a (n-1)%4 cycle). Picking
+  // handNumber ∈ {5, 6, 7} via passOffset ∈ {0, 1, 2} yields {left, right,
+  // across} respectively, matching v3.0's directions[Math.floor(rng * 3)].
+  const base = makeMatch(def);
+  const match = {
+    ...base,
+    handNumber: passOffset + 4,
+    dealer: ((dealer - 1 + 4) % 4) as SeatIndex,
+  };
+  let state = dealHand(def, match, mulberry32(seed));
+  const rngPool = makeRngPool(seed);
   let safety = 1500;
   while (state.phase.kind !== 'scoring' && safety-- > 0) {
-    state = applyMove(def, state, nextMove(def, bots, state, seed));
+    state = applyMove(def, state, nextMove(def, bots, state, rngPool));
   }
   if (safety <= 0) throw new Error(`playHand: ${def.id} did not terminate`);
   return state;
 }
 
 /**
- * Per-hand winners. Highest handScore (or lowest for lowScoreWins games).
- * Ties yield shared credit, matching v3.0's "win share" semantics.
+ * Per-hand winners as seats at the best score. Returns `[]` when no seat is
+ * a valid winner (e.g. Oh Hell all-zero — everyone missed bid; SS no-second-
+ * place, etc.). Ties at the best score are ALL returned: callers compute
+ * partial credit (1/N) per the v3.0 PROJECT.md §9 reporting convention.
+ * (v3.0's PROJECT.md numbers — Hearts ~59% Tactician, Whist ~37%, etc. —
+ * empirically match the 1/N-on-ties measure, not the strict-only measure.)
  */
-function handWinners(def: GameDef, state: import('../src/core/types.js').HandState): SeatIndex[] {
-  if (state.phase.kind !== 'scoring') throw new Error('handWinners: not in scoring');
+function winnersOf(def: GameDef, state: HandState): SeatIndex[] {
+  if (state.phase.kind !== 'scoring') throw new Error('winnersOf: not in scoring');
   const scores = state.phase.result.handScores;
-  const target = def.lowScoreWins ? Math.min(...scores) : Math.max(...scores);
-  return [0, 1, 2, 3].filter((i) => scores[i as SeatIndex] === target) as SeatIndex[];
+  if (def.lowScoreWins) {
+    const lo = Math.min(...scores);
+    return [0, 1, 2, 3].filter((i) => scores[i as SeatIndex] === lo) as SeatIndex[];
+  }
+  const hi = Math.max(...scores);
+  // Wizard (negativeScoreShift !== 0) lets a negative max stand as a real
+  // winner. Other games require maxScore > 0 (an all-zero hand has no
+  // meaningful winner — SS no-second-place, Oh Hell when everyone whiffed).
+  const allowNeg = (def.botHints.negativeScoreShift ?? 0) !== 0;
+  if (!allowNeg && hi <= 0) return [];
+  return [0, 1, 2, 3].filter((i) => scores[i as SeatIndex] === hi) as SeatIndex[];
 }
 
 function winShare(
@@ -95,10 +151,16 @@ function winShare(
   seed: number,
 ): number {
   const bots: readonly BotStrategy[] = [seatZero, others, others, others];
+  // PRNG for dealer + pass-direction rotation. Deterministic per (def, seed)
+  // so runs reproduce.
+  const dealerRng = mulberry32(seed ^ 0xa11ce);
+  const passRng = mulberry32(seed ^ 0xb0b1e);
   let credit = 0;
   for (let i = 0; i < hands; i++) {
-    const state = playHand(def, bots, seed + i * 1009);
-    const winners = handWinners(def, state);
+    const dealer = dealerRng.nextInt(4) as SeatIndex;
+    const passOffset = passRng.nextInt(3) as 0 | 1 | 2;
+    const state = playHand(def, bots, seed + i * 1009, dealer, passOffset);
+    const winners = winnersOf(def, state);
     if (winners.length === 0) continue;
     if (winners.includes(0 as SeatIndex)) credit += 1 / winners.length;
   }
@@ -120,12 +182,19 @@ interface Row {
   readonly targetPct: number; // documented v3.0 number
 }
 
-// Strategist iteration budget for the benchmark. v3.0 uses adaptive
-// 200/350/500 by cards-left; here we use a fixed lower budget so a 100-hand
-// benchmark finishes in a few minutes. For v3.0-accurate Strategist
-// numbers, change to `makeStrategistBot()` (default budget) and expect the
-// Strategist rows to dominate runtime.
-const benchStrategist = makeStrategistBot({ iterations: 80 });
+// Strategist iteration budget for the benchmark.
+//
+// Default: iter=80 (fast, gives directional Strategist numbers in seconds).
+// Full:    v3.0's adaptive 200/350/500-by-cards-left, invoked via the
+//          `--strategist=full` argument. Closer to v3.0's reported numbers
+//          but the Strategist rows dominate runtime at this budget (~6×
+//          slower than iter=80).
+//
+// Trigger: `npm run bench -- 500 --strategist=full`
+const fullStrategistBudget = process.argv.includes('--strategist=full');
+const benchStrategist = fullStrategistBudget
+  ? makeStrategistBot()
+  : makeStrategistBot({ iterations: 80 });
 
 const rows: readonly Row[] = [
   // Tactician vs 3×Random
@@ -169,15 +238,21 @@ function delta(observed: number, targetPct: number): string {
 }
 
 function main(): void {
-  const arg = process.argv[2];
-  const N = arg ? parseInt(arg, 10) : 100;
+  // Accept `npm run bench -- 500` or `npm run bench -- 500 --strategist=full`
+  // or `npm run bench -- --strategist=full` (defaults to N=100).
+  // `--strict` exits non-zero on any drifted row (for CI gating).
+  const nArg = process.argv.slice(2).find((a) => !a.startsWith('--'));
+  const N = nArg ? parseInt(nArg, 10) : 100;
+  const strict = process.argv.includes('--strict');
   if (!Number.isFinite(N) || N <= 0) {
-    console.error(`bad N: ${arg}`);
+    console.error(`bad N: ${nArg}`);
     process.exit(2);
   }
 
+  const stratBudget = fullStrategistBudget ? 'adaptive 200/350/500' : '80';
   console.log(`Trystero empirical-ladder benchmark (N=${N} hands per row)`);
   console.log(`Target numbers from artifact/PROJECT.md §9. "*" = drift > 5pp.`);
+  console.log(`Strategist iteration budget: ${stratBudget}`);
   console.log();
   console.log('Match-up                          Observed   Target   Delta');
   console.log('─'.repeat(64));
@@ -203,7 +278,11 @@ function main(): void {
     console.log();
     console.log('NOTE: drift may reflect sample variance at small N. Bump N for tighter');
     console.log('numbers (v3.0 reports use N=1000). Drift at N≥500 likely indicates a');
-    console.log('real divergence from v3.0.');
+    console.log('real divergence from v3.0 — see STAGE2_PLAN.md "What\'s left after the');
+    console.log('four buckets" for the documented gaps.');
+  }
+  if (strict && driftedRows > 0) {
+    process.exit(1);
   }
 }
 

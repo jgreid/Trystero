@@ -12,6 +12,7 @@
 //   - Per-seat won-card piles (everyone can count what's been won).
 
 import type {
+  Card,
   HandPhase,
   HandState,
   MatchState,
@@ -85,7 +86,7 @@ function projectPhaseFor(phase: HandPhase, seat: SeatIndex): ProjectedPhase {
 function passSelectionFor(
   viewer: SeatIndex,
   target: SeatIndex,
-  sel: readonly import('../core/types.js').Card[] | null,
+  sel: readonly Card[] | null,
 ): PassSelectionView {
   if (viewer === target) {
     return sel === null ? { state: 'awaiting' } : { state: 'visible', cards: sel };

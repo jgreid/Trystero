@@ -13,6 +13,7 @@
 
 import type {
   Card,
+  GameDef,
   HandPhase,
   HandState,
   Move,
@@ -38,7 +39,7 @@ export interface LocalClientOptions {
   readonly bot: BotStrategy;
   readonly send: (msg: ClientMessage) => void;
   readonly rng: PRNG;
-  readonly def: import('../core/types.js').GameDef;
+  readonly def: GameDef;
   /** Debug log for moves chosen. */
   readonly onAct?: (move: Move) => void;
 }

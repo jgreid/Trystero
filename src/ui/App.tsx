@@ -6,7 +6,7 @@
 //   hides the table between two humans' turns.
 // - Global Esc / ? / , shortcuts.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   GAME_CATALOG,
   type GameId,
@@ -17,6 +17,7 @@ import { useSettings } from './hooks/useSettings.js';
 import { pickRandomBotNames } from './data/names.js';
 import { passReceiver } from './data/seatPosition.js';
 import type { SeatPosition } from './data/seatPosition.js';
+import { activeHumanSeatOf, decideHandoff } from './data/handoff.js';
 import { STRATEGY_META } from './data/strategyMeta.js';
 import { pickBotSpeech, type SpeechEvent } from './data/botLines.js';
 import type { MatchSnapshot, SeatStrategyId } from './data/persistence.js';
@@ -27,11 +28,9 @@ import { HandFan } from './components/HandFan.js';
 import { HandSummaryModal } from './components/HandSummaryModal.js';
 import { HandoffOverlay } from './components/HandoffOverlay.js';
 import { LiveAnnouncer } from './components/LiveAnnouncer.js';
-import { ReplayViewer } from './components/ReplayViewer.js';
 import { useReplayRecorder } from './hooks/useReplayRecorder.js';
 import { PassPicker } from './components/PassPicker.js';
 import { PostHorn } from './components/PostHorn.js';
-import { SettingsModal } from './components/SettingsModal.js';
 import type { Speech } from './components/SpeechBubble.js';
 import { TrickArea } from './components/TrickArea.js';
 import { TricksBoard } from './components/TricksBoard.js';
@@ -42,8 +41,22 @@ import {
 } from './components/scoreboards.js';
 import { StrategistReasoningPanel } from './components/StrategistReasoningPanel.js';
 import { TournamentControls } from './components/TournamentControls.js';
-import { TournamentSummary } from './components/TournamentSummary.js';
 import { WelcomeModal } from './components/WelcomeModal.js';
+
+// Code-split: these surfaces are off the first-paint critical path
+// (settings + summary modals are only opened on user action; replay viewer
+// and tournament summary are opened post-game). Vite emits separate chunks
+// that the browser fetches when first mounted. Saves ~30KB gzip from the
+// initial bundle.
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal.js').then((m) => ({ default: m.SettingsModal })),
+);
+const ReplayViewer = lazy(() =>
+  import('./components/ReplayViewer.js').then((m) => ({ default: m.ReplayViewer })),
+);
+const TournamentSummary = lazy(() =>
+  import('./components/TournamentSummary.js').then((m) => ({ default: m.TournamentSummary })),
+);
 import { strategistBot } from '../bots/index.js';
 import {
   cumulativeKey,
@@ -237,48 +250,31 @@ export function App() {
   }, [settings.reducedMotion]);
 
   // ─── Hot-seat: viewerSeat + handoff overlay ─────────────────────────────
-  const activeHumanSeat = useMemo<SeatIndex | null>(() => {
-    if (hand.phase.kind === 'bidding') {
-      const s = hand.phase.bidder;
-      return settings.seats[s] === 'human' ? s : null;
-    }
-    if (hand.phase.kind === 'playing') {
-      const s = hand.phase.currentPlayer;
-      return settings.seats[s] === 'human' ? s : null;
-    }
-    if (hand.phase.kind === 'passing') {
-      for (const i of [0, 1, 2, 3] as const) {
-        if (settings.seats[i] === 'human' && hand.phase.pass.selections[i] === null) {
-          return i;
-        }
-      }
-      return null;
-    }
-    return null;
-  }, [hand, settings.seats]);
+  // The decision logic lives in `data/handoff.ts` as a pure function so it
+  // can be unit-tested. This component only owns the React state.
+  const activeHumanSeat = useMemo<SeatIndex | null>(
+    () => activeHumanSeatOf(hand, settings.seats),
+    [hand, settings.seats],
+  );
 
   // viewerSeat is the seat whose perspective the table renders from. For a
   // single-human setup, this is always seat 0. For hot-seat (multiple humans),
   // it rotates to the active human. When all-bot, it stays at the last viewer.
-  const humanCount = settings.seats.filter((s) => s === 'human').length;
   const [viewerSeat, setViewerSeat] = useState<SeatIndex>(0);
   const [handoffTarget, setHandoffTarget] = useState<SeatIndex | null>(null);
 
   useEffect(() => {
-    if (activeHumanSeat === null) return;
-    if (humanCount <= 1) {
-      // No rotation needed; viewer stays put. If single human is not seat 0,
-      // pin viewer to that seat.
-      const onlyHuman = settings.seats.findIndex((s) => s === 'human');
-      if (onlyHuman !== -1 && onlyHuman !== viewerSeat) {
-        setViewerSeat(onlyHuman as SeatIndex);
-      }
-      return;
+    const decision = decideHandoff({
+      activeHuman: activeHumanSeat,
+      viewer: viewerSeat,
+      handoffTarget,
+      seats: settings.seats,
+    });
+    if (decision.viewer !== null) setViewerSeat(decision.viewer);
+    if (decision.handoffTarget !== undefined && decision.handoffTarget !== null) {
+      setHandoffTarget(decision.handoffTarget);
     }
-    if (activeHumanSeat !== viewerSeat && handoffTarget === null) {
-      setHandoffTarget(activeHumanSeat);
-    }
-  }, [activeHumanSeat, viewerSeat, handoffTarget, humanCount, settings.seats]);
+  }, [activeHumanSeat, viewerSeat, handoffTarget, settings.seats]);
 
   // ─── Phase-action callbacks ─────────────────────────────────────────────
   const handleHumanPlay = (card: Card) => {
@@ -507,11 +503,13 @@ export function App() {
       )}
 
       {settingsOpen && (
-        <SettingsModal
-          settings={settings}
-          onChange={setSettings}
-          onClose={() => setSettingsOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <SettingsModal
+            settings={settings}
+            onChange={setSettings}
+            onClose={() => setSettingsOpen(false)}
+          />
+        </Suspense>
       )}
 
       {showHandoff && handoffTarget !== null && (
@@ -526,18 +524,20 @@ export function App() {
       )}
 
       {tournament?.active === false && (
-        <TournamentSummary
-          thisRun={tournament.thisRun}
-          cumulative={cumulativeHistory[cumulativeKey(gameId, settings.seats)] ?? []}
-          playerNames={playerNames}
-          lowScoreWins={def.lowScoreWins}
-          onClose={closeTournamentSummary}
-          onRunAgain={() => {
-            const last = tournament.thisRun.length;
-            setTournament(null);
-            runTournament(last);
-          }}
-        />
+        <Suspense fallback={null}>
+          <TournamentSummary
+            thisRun={tournament.thisRun}
+            cumulative={cumulativeHistory[cumulativeKey(gameId, settings.seats)] ?? []}
+            playerNames={playerNames}
+            lowScoreWins={def.lowScoreWins}
+            onClose={closeTournamentSummary}
+            onRunAgain={() => {
+              const last = tournament.thisRun.length;
+              setTournament(null);
+              runTournament(last);
+            }}
+          />
+        </Suspense>
       )}
 
       {showSummary && hand.phase.kind === 'scoring' && !tournament && !replayOpen && (
@@ -561,11 +561,13 @@ export function App() {
       )}
 
       {replayOpen && (
-        <ReplayViewer
-          snapshots={replay.snapshots}
-          playerNames={playerNames}
-          onClose={() => setReplayOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <ReplayViewer
+            snapshots={replay.snapshots}
+            playerNames={playerNames}
+            onClose={() => setReplayOpen(false)}
+          />
+        </Suspense>
       )}
     </div>
   );
@@ -1008,7 +1010,7 @@ function passReceiverName(
   return names[target];
 }
 
-function phaseSubtitle(state: HandState, seat: SeatIndex): string | undefined {
+function phaseSubtitle(state: HandState, _seat: SeatIndex): string | undefined {
   if (state.phase.kind === 'bidding') return 'your bid';
   if (state.phase.kind === 'passing') {
     return 'choose 3 cards to pass';

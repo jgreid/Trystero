@@ -170,27 +170,68 @@ function tacticianChooseCard(ctx: BotContext): Card {
 
 // ─── Bid heuristic ──────────────────────────────────────────────────────────
 
+// Bid heuristic weights, per-game.
+//
+// v3.0 ships two distinct tables (artifact/trystero.jsx ohHellBidHeuristic
+// at 2036 vs wizardBidHeuristic at 2167). Wizard's "likely tricks" weights
+// are systematically ~0.05 lower than Oh Hell's — Wizard's 60-card deck and
+// 7-card hands mean any individual non-special card is less reliable. The
+// port used to share the Oh Hell table for both games, which biased Wizard
+// bids upward by ~0.1 per hand on average and produced more over-bids than
+// v3.0. Detected on a wizard vs Oh Hell split present in v3.0's source.
+const BID_TABLE_OHHELL = {
+  wizard: 0, // n/a
+  jester: 0, // n/a
+  trumpA: 1.0, trumpK: 0.85, trumpQ: 0.65, trumpJ: 0.45, trumpT: 0.25, trumpOther: 0.10,
+  offA: 0.75, offK: 0.40, offQ: 0.15,
+} as const;
+const BID_TABLE_WIZARD = {
+  wizard: 0.95,
+  jester: 0.0,
+  trumpA: 0.95, trumpK: 0.80, trumpQ: 0.60, trumpJ: 0.40, trumpT: 0.20, trumpOther: 0.08,
+  offA: 0.70, offK: 0.35, offQ: 0.12,
+} as const;
+
+interface BidTable {
+  readonly wizard: number;
+  readonly jester: number;
+  readonly trumpA: number;
+  readonly trumpK: number;
+  readonly trumpQ: number;
+  readonly trumpJ: number;
+  readonly trumpT: number;
+  readonly trumpOther: number;
+  readonly offA: number;
+  readonly offK: number;
+  readonly offQ: number;
+}
+
+function pickBidTable(defId: string): BidTable {
+  return defId === 'wizard' ? BID_TABLE_WIZARD : BID_TABLE_OHHELL;
+}
+
 function tacticianBid(ctx: BotContext): number {
   const { state, def, seat } = ctx;
   const hand = state.hands[seat] ?? [];
   const trumpSuit = state.trump.suit;
+  const t = pickBidTable(def.id);
   let expected = 0;
   for (const c of hand) {
     if (c.suit === 'wizard') {
-      expected += 1.0;
+      expected += t.wizard;
     } else if (c.suit === 'jester') {
-      // guaranteed loser; contributes 0
+      expected += t.jester;
     } else if (c.suit === trumpSuit) {
-      if (c.rank === 14) expected += 1.0;
-      else if (c.rank === 13) expected += 0.85;
-      else if (c.rank === 12) expected += 0.65;
-      else if (c.rank === 11) expected += 0.45;
-      else if (c.rank === 10) expected += 0.25;
-      else expected += 0.10;
+      if (c.rank === 14) expected += t.trumpA;
+      else if (c.rank === 13) expected += t.trumpK;
+      else if (c.rank === 12) expected += t.trumpQ;
+      else if (c.rank === 11) expected += t.trumpJ;
+      else if (c.rank === 10) expected += t.trumpT;
+      else expected += t.trumpOther;
     } else {
-      if (c.rank === 14) expected += 0.75;
-      else if (c.rank === 13) expected += 0.40;
-      else if (c.rank === 12) expected += 0.15;
+      if (c.rank === 14) expected += t.offA;
+      else if (c.rank === 13) expected += t.offK;
+      else if (c.rank === 12) expected += t.offQ;
     }
   }
   let bid = Math.round(expected);
@@ -198,7 +239,13 @@ function tacticianBid(ctx: BotContext): number {
   const maxBid = def.bidding?.maxBid(handSize) ?? handSize;
   bid = Math.max(0, Math.min(maxBid, bid));
   if (state.phase.kind === 'bidding' && state.phase.hookForbidden === bid) {
-    bid = bid > 0 ? bid - 1 : bid + 1;
+    // Hook-rule fallback direction matches v3.0 pickBid (artifact/trystero.jsx
+    // 2293-2299): bias UP unless we're already at the max. Tactician's play
+    // policy is trickMax, which tends to OVER-shoot the natural bid; biasing
+    // the hook shift upward keeps the bid in step with the play. The earlier
+    // (downward) bias was a small but consistent OhHell-only deficit
+    // surfaced by the v3.0-strict empirical-ladder bench.
+    bid = bid < maxBid ? bid + 1 : bid - 1;
   }
   return bid;
 }
@@ -217,17 +264,25 @@ function tacticianPass(ctx: BotContext): readonly Card[] {
     if (idx >= 0) hand.splice(idx, 1);
   };
 
+  // Order matches v3.0 heartsPassChoose (artifact/trystero.jsx:1725-1777):
+  // A♠, K♠ auto-pass; then Q♠ (conditional on <3 lower spades); then A♥;
+  // then fill from shortest suit. Putting A♥ before Q♠ — the previous order
+  // here — meant the bot held Q♠ in hands where v3.0 would dump it, and
+  // empirically lost ~3-5pp of Tactician strength in Hearts.
   const aceOfSpades = hand.find((c) => c.suit === 'spades' && c.rank === 14);
   if (aceOfSpades) take(aceOfSpades);
   const kingOfSpades = hand.find((c) => c.suit === 'spades' && c.rank === 13);
-  if (kingOfSpades) take(kingOfSpades);
-  const aceOfHearts = hand.find((c) => c.suit === 'hearts' && c.rank === 14);
-  if (aceOfHearts) take(aceOfHearts);
+  if (picks.length < passSize && kingOfSpades) take(kingOfSpades);
 
   const queenOfSpades = hand.find((c) => c.suit === 'spades' && c.rank === 12);
   if (picks.length < passSize && queenOfSpades) {
     const lowerSpades = hand.filter((c) => c.suit === 'spades' && c.rank < 12).length;
-    if (lowerSpades <= 2) take(queenOfSpades);
+    if (lowerSpades < 3) take(queenOfSpades);
+  }
+
+  if (picks.length < passSize) {
+    const aceOfHearts = hand.find((c) => c.suit === 'hearts' && c.rank === 14);
+    if (aceOfHearts) take(aceOfHearts);
   }
 
   while (picks.length < passSize && hand.length > 0) {

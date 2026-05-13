@@ -7,7 +7,7 @@ A platform for trick-taking card games. Stage 2 of the project (the TypeScript e
 ## Where the project stands
 
 - **Stage 1 — shipped.** Single-file React artifact, five games on a true rules registry, six bots, IS-MCTS Strategist, tournament harness. Source: [`artifact/trystero.jsx`](./artifact/trystero.jsx), [`artifact/PROJECT.md`](./artifact/PROJECT.md), [`artifact/README.md`](./artifact/README.md).
-- **Stage 2 — in this directory.** TypeScript engine + Vite/React UI at feature parity with the v3.0 artifact: five games, six bots, settings, persistence, pass-and-play hot-seat, speech bubbles, Strategist reasoning peek, tournament harness. Plan: [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
+- **Stage 2 — in this directory.** TypeScript engine + Vite/React UI at feature parity with the v3.0 artifact: six games (the original five plus Diminishing Whist), six bots, settings, persistence, pass-and-play hot-seat, speech bubbles, Strategist reasoning peek, tournament harness, replay viewer. Plan: [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
 - **Stage 3** — multiplayer (Cloudflare Workers + Durable Objects). Wire format and reference in-process server live in `src/wire` and `src/server`; the transport layer hasn't been built yet.
 
 ## Architecture
@@ -54,24 +54,72 @@ src/
 
 The engine never branches on game identity. It takes a `GameDef` and asks it questions: `def.legalMoves(state, seat)`, `def.scoring(state)`, `def.firstLeader({hands, dealer})`. Adding a game = writing a `GameDef` against the existing modules.
 
-## Run
+## Quick Start (playtesting)
 
 ```sh
 npm install
+npm run dev
+# open http://localhost:5173
+```
+
+That's it. The welcome modal opens on first visit; pick a game and click
+**Begin**. Bots take their turns automatically; click a card in your fan
+to play. To watch the AI play itself, open Settings (`,`) → Bots tab and
+swap seat 0 from `human` to any bot.
+
+### Keyboard shortcuts (in-app)
+
+| Key      | Action                              |
+|----------|-------------------------------------|
+| `?`      | Open the welcome / game picker      |
+| `,`      | Open settings                       |
+| `Esc`    | Close the open modal                |
+| `←`/`→`  | Move focus across cards in your fan |
+| `Enter`  | Play the focused card               |
+
+### Playtest checklist
+
+A 20-minute manual pass covers the surface area no headless test can:
+
+1. Cycle each game from the welcome modal, play one full hand each.
+2. Hot-seat: Settings → Bots → swap **two** seats to `human` and confirm
+   the **HandoffOverlay** appears between turns.
+3. Replay: finish a hand, click **Replay** on the summary modal, scrub
+   through tricks.
+4. Tournament: Settings → Bots → set all four seats to bots, then click
+   **Run 50**. Confirm the cumulative stats modal opens.
+5. Settings persistence: change theme to **light**, reload — theme stays.
+6. Strategist reasoning: Settings → Bots → seat 0 = `strategist`,
+   Visual tab → enable **Show bot reasoning**, watch the panel update
+   per turn.
+7. Speech bubbles: leave bot seats with default strategies, watch the
+   per-personality lines fire across plays / passes / queens.
+
+### All scripts
+
+```sh
 npm run typecheck      # tsc --noEmit (engine + UI projects)
-npm test               # 198 tests across 17 files
-npm run bench          # empirical-ladder benchmark (~2min at N=100)
-npm run bench -- 500   # tighter numbers (~10min)
+npm test               # vitest run — engine + UI unit tests
+npm run test:watch     # vitest in watch mode
+npm run test:e2e       # Playwright browser smoke (needs `npm run test:e2e:install` first)
+npm run bench                              # empirical-ladder, N=100, Strategist iter=80 (~2min)
+npm run bench -- 500                       # tighter numbers (~10min)
+npm run bench -- 1000                      # full v3.0 sample size (~30-60min)
+npm run bench -- 500 --strategist=full     # full adaptive Strategist budget (200/350/500); ~6× slower
 npm run demo           # in-process Stage 3 server + 4 bot clients, whist
 npm run demo -- hearts # other games: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist
 npm run dev            # Vite dev server for the React UI (http://localhost:5173)
 npm run ui:build       # Production bundle into dist/
+npm run ui:preview     # Serve the production bundle on http://localhost:4173
 ```
+
+First-time Playwright setup: `npm run test:e2e:install` downloads
+Chromium (~150MB). Skip this if you only run the vitest unit suite.
 
 ## UI (`src/ui/`)
 
 A React/Vite UI sits on top of the engine. Compass-rotating table, card-art
-parity with the v3.0 artifact, all five games end-to-end:
+parity with the v3.0 artifact, all six games end-to-end:
 
 - **Game picker** with per-game intro pages and `?` keyboard shortcut.
 - **Phase widgets** for seat 0 (or the active human seat in hot-seat mode):
@@ -117,29 +165,30 @@ diminishingWhist.test.ts — variable hand size: 7-6-5-4-3-2-1 cycle, 1-card han
 server/inProcessServer.test.ts — Stage 3 reference server: handshake, validation, full match via wire
 ```
 
-Bot-strength regression numbers (CI sample sizes; full empirical ladder is a separate benchmark):
+Bot-strength regression numbers (`tests/botStrength.test.ts`, MATCHES=30 to
+target score; full empirical ladder is a separate per-hand benchmark). These
+are *match*-win share, not per-hand — Wizard's negative-score variance makes
+match-play noisier than per-hand stats. See `STAGE2_PLAN.md` for the per-hand
+empirical ladder, which targets v3.0's PROJECT.md §9.1 numbers directly.
 
-| Match-up                                | Win share |
-|-----------------------------------------|-----------|
-| SS:     Tactician vs 3×Random           | 47%       |
-| Whist:  Tactician vs 3×Random           | 82%       |
-| OhHell: Tactician vs 3×Random           | 60%       |
-| Hearts: Tactician vs 3×Random           | 93%       |
-| Wizard: Tactician vs 3×Random           | 40%       |
-| SS:     Saboteur vs 3×Tactician         |  0%       |
-| Whist:  Saboteur vs 3×Tactician         |  5%       |
-| Hearts: Saboteur vs 3×Tactician         |  5%       |
-| Whist:  Forecaster vs 3×Random          | 80%       |
-| Hearts: Strategist (32 iter) vs 3×Random| 100%      |
-| Whist:  Strategist (80 iter) vs 3×Tactician | 67%   |
+| Match-up                                | Match-win share |
+|-----------------------------------------|----------------:|
+| SS:     Tactician vs 3×Random           |       50%       |
+| Whist:  Tactician vs 3×Random           |       87%       |
+| OhHell: Tactician vs 3×Random           |       50%       |
+| Hearts: Tactician vs 3×Random           |       97%       |
+| Wizard: Tactician vs 3×Random           |       10%       |
+| SS:     Saboteur vs 3×Tactician         |        0%       |
+| Whist:  Saboteur vs 3×Tactician         |        5%       |
+| Hearts: Saboteur vs 3×Tactician         |        5%       |
+| Whist:  Forecaster vs 3×Random          |       50%       |
 
 ## What's not here yet
 
-The engine, all six bots, and the Stage 3 wire format are complete. Remaining work:
+The engine, all six bots, the React UI (at v3.0 feature parity, including pass-and-play hot-seat), and the Stage 3 wire format are complete. Remaining work:
 
 - **Transport layer for multiplayer** — Cloudflare Workers + Durable Objects, WebSocket framing, lobby / matchmaking. The wire format ([`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md)) is transport-agnostic.
-- **UI** — pass-and-play and hot-seat (browser). The engine API and the wire `PlayerView` are stable.
-- **New games** — Knockout Whist (variable hand size), Spades (partnerships), Euchre (bowers). See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md) §10 in `artifact/PROJECT.md`.
+- **New games** — Knockout Whist (variable seat count), Spades (partnerships), Euchre (bowers). See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md) and §10 in `artifact/PROJECT.md`.
 
 ---
 

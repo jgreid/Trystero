@@ -31,6 +31,10 @@
     "../modules/**/*.ts",
     "../bots/**/*.ts",
     "../games/**/*.ts",
-    "../wire/**/*.ts"
+    "../wire/**/*.ts",
+    "../../tests/handoff.test.ts",
+    "../../tests/persistence.test.ts",
+    "../../tests/replay.test.ts",
+    "../../tests/tournament.test.ts"
   ]
 }

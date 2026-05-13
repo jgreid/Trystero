@@ -172,8 +172,17 @@ function defaultIterations(cardsLeft: number): number {
 // instantiate independent Strategists. The default exported `strategistBot`
 // shares one cache across whatever scope it's used in.
 
+// Cap on cached trees per Strategist instance. Current usage keys by
+// SeatIndex (0..3) so the natural ceiling is 4; we set the cap higher to
+// allow future partnership / seat-count generalizations and so a misuse
+// (e.g. wrapping multiple seat dispatches in one Strategist) can't grow
+// the cache unboundedly. Eviction is LRU-by-insertion: the oldest entry is
+// removed when the cap is exceeded. Maps preserve insertion order in ES2015+.
+const STRATEGIST_CACHE_CAP = 8;
+
 export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & {
   readonly lastReasoning: ReadonlyMap<SeatIndex, Reasoning>;
+  clearCache(): void;
 } {
   const cache = new Map<SeatIndex, CacheEntry>();
   const reasoningStore = new Map<SeatIndex, Reasoning>();
@@ -268,7 +277,13 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
 
     // Cache for next turn: snapshot the play sequence at *this* root.
     const snapshotIds = orderedPlayIds(state);
+    cache.delete(seat); // refresh insertion order for LRU eviction below
     cache.set(seat, { defId: def.id, handNumber: state.handNumber, playIds: snapshotIds, root });
+    while (cache.size > STRATEGIST_CACHE_CAP) {
+      const oldest = cache.keys().next().value;
+      if (oldest === undefined) break;
+      cache.delete(oldest);
+    }
 
     // Reasoning peek.
     const sorted = [...root.children.values()].sort((a, b) => b.visits - a.visits);
@@ -302,6 +317,10 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
     choosePass: tacticianBot.choosePass!,
     get lastReasoning(): ReadonlyMap<SeatIndex, Reasoning> {
       return reasoningStore;
+    },
+    clearCache(): void {
+      cache.clear();
+      reasoningStore.clear();
     },
   };
 }
