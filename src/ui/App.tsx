@@ -14,12 +14,14 @@ import {
 } from './data/gameCatalog.js';
 import { useMatch } from './hooks/useMatch.js';
 import { useSettings } from './hooks/useSettings.js';
+import { useTournament } from './hooks/useTournament.js';
+import { useSpeechBus } from './hooks/useSpeechBus.js';
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { pickRandomBotNames } from './data/names.js';
 import { passReceiver } from './data/seatPosition.js';
 import type { SeatPosition } from './data/seatPosition.js';
 import { activeHumanSeatOf, decideHandoff } from './data/handoff.js';
 import { STRATEGY_META } from './data/strategyMeta.js';
-import { pickBotSpeech, type SpeechEvent } from './data/botLines.js';
 import type { MatchSnapshot, SeatStrategyId } from './data/persistence.js';
 import { BidBadge } from './components/BidBadge.js';
 import { BidPicker } from './components/BidPicker.js';
@@ -59,12 +61,7 @@ const TournamentSummary = lazy(() =>
   import('./components/TournamentSummary.js').then((m) => ({ default: m.TournamentSummary })),
 );
 import { strategistBot } from '../bots/index.js';
-import {
-  cumulativeKey,
-  runTournamentChunked,
-  type AsyncRunHandle,
-  type HandResult,
-} from './data/tournament.js';
+import { cumulativeKey } from './data/tournament.js';
 import type {
   Card,
   CompletedTrick,
@@ -118,113 +115,16 @@ export function App() {
     [persistGame],
   );
 
-  // ─── Tournament state ───────────────────────────────────────────────────
   const observationMode = settings.seats.every((s) => s !== 'human');
-  const [cumulativeHistory, setCumulativeHistory] = useState<
-    Readonly<Record<string, readonly HandResult[]>>
-  >({});
-  const [tournament, setTournament] = useState<
-    | null
-    | { active: true; target: number; completed: number; startedAt: number }
-    | { active: false; thisRun: readonly HandResult[] }
-  >(null);
-  const tournamentHandleRef = useRef<AsyncRunHandle | null>(null);
 
-  const runTournament = useCallback(
-    (target: number) => {
-      if (tournament?.active) return;
-      const seatsKey = cumulativeKey(gameId, settings.seats);
-      setTournament({ active: true, target, completed: 0, startedAt: Date.now() });
-      const handle = runTournamentChunked(
-        { def, seats: settings.seats, target },
-        (completed) => {
-          setTournament((cur) =>
-            cur && cur.active ? { ...cur, completed } : cur,
-          );
-        },
-      );
-      tournamentHandleRef.current = handle;
-      handle.done.then((results) => {
-        tournamentHandleRef.current = null;
-        setCumulativeHistory((prev) => {
-          const existing = prev[seatsKey] ?? [];
-          return { ...prev, [seatsKey]: [...existing, ...results] };
-        });
-        setTournament({ active: false, thisRun: results });
-      });
-    },
-    [def, gameId, settings.seats, tournament],
-  );
+  const { tournament, cumulativeHistory, runTournament, stopTournament, closeTournamentSummary } =
+    useTournament({ def, gameId, seats: settings.seats });
 
-  const stopTournament = useCallback(() => {
-    tournamentHandleRef.current?.abort();
-  }, []);
-
-  const closeTournamentSummary = useCallback(() => {
-    setTournament(null);
-  }, []);
-
-  // ─── Speech state: one optional line per seat ───────────────────────────
-  const [seatSpeech, setSeatSpeech] = useState<readonly (Speech | null)[]>([null, null, null, null]);
-  const setSpeechFor = useCallback((seat: SeatIndex, text: string) => {
-    setSeatSpeech((prev) => {
-      const next = [...prev] as (Speech | null)[];
-      next[seat] = { text, at: Date.now() };
-      return next;
-    });
-  }, []);
-
-  const onBotMove = useCallback(
-    ({
-      seat,
-      strategyId,
-      move,
-      prevHand,
-      nextHand,
-    }: {
-      seat: SeatIndex;
-      strategyId: string;
-      move: Move;
-      prevHand: HandState;
-      nextHand: HandState;
-    }) => {
-      if (!settings.showBotSpeech) return;
-      const sid = strategyId as SeatStrategyId;
-      // Decide which speech events to fire. Order matters: when a play closes
-      // the trick, the trickWon event for the winner takes precedence by
-      // firing last.
-      if (move.kind === 'bid') {
-        const line = pickBotSpeech(sid, 'bid', { bid: move.bid });
-        if (line) setSpeechFor(seat, line);
-        return;
-      }
-      if (move.kind === 'passSelect') {
-        const line = pickBotSpeech(sid, 'pass');
-        if (line) setSpeechFor(seat, line);
-        return;
-      }
-      // move.kind === 'play'
-      let event: SpeechEvent = 'play';
-      if (move.card.suit === 'wizard') event = 'wizardPlay';
-      else if (move.card.suit === 'jester') event = 'jesterPlay';
-      else if (move.card.suit === 'spades' && move.card.rank === 12 && gameId === 'hearts')
-        event = 'queenDrop';
-      const playLine = pickBotSpeech(sid, event);
-      if (playLine) setSpeechFor(seat, playLine);
-
-      // Trick won?
-      if (nextHand.completedTricks.length > prevHand.completedTricks.length) {
-        const trick = nextHand.completedTricks.at(-1);
-        if (!trick) return;
-        const winner = trick.winner;
-        const winnerStrategy = settings.seats[winner];
-        if (winnerStrategy === 'human') return;
-        const wonLine = pickBotSpeech(winnerStrategy, 'trickWon');
-        if (wonLine) setSpeechFor(winner, wonLine);
-      }
-    },
-    [settings.showBotSpeech, settings.seats, gameId, setSpeechFor],
-  );
+  const { seatSpeech, onBotMove } = useSpeechBus({
+    enabled: settings.showBotSpeech,
+    seats: settings.seats,
+    gameId,
+  });
 
   // Pause is observation-only — never gate the bot when any seat is human or
   // a tournament is running (the tournament loop bypasses useMatch).
@@ -317,29 +217,7 @@ export function App() {
     submit({ kind: 'passSelect', seat: viewerSeat, cards });
   };
 
-  // ─── Keyboard shortcuts ─────────────────────────────────────────────────
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLElement) {
-        const t = e.target.tagName;
-        if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
-      }
-      if (e.key === 'Escape') {
-        if (settingsOpen) setSettingsOpen(false);
-        else if (welcomeOpen) setWelcomeOpen(false);
-      } else if (e.key === '?') {
-        e.preventDefault();
-        setWelcomeOpen(true);
-        setSettingsOpen(false);
-      } else if (e.key === ',') {
-        e.preventDefault();
-        setSettingsOpen(true);
-        setWelcomeOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [settingsOpen, welcomeOpen]);
+  useKeyboardShortcuts({ settingsOpen, welcomeOpen, setSettingsOpen, setWelcomeOpen });
 
   // ─── Derived UI state ───────────────────────────────────────────────────
   const lastTrick: CompletedTrick | null =
@@ -617,7 +495,7 @@ export function App() {
             onClose={closeTournamentSummary}
             onRunAgain={() => {
               const last = tournament.thisRun.length;
-              setTournament(null);
+              closeTournamentSummary();
               runTournament(last);
             }}
           />
