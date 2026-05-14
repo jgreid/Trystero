@@ -72,6 +72,7 @@ describe('wire: server message round-trip', () => {
       seat: 0 as SeatIndex,
       playerId: 'p1',
       stateVersion: 0,
+      resumed: false,
       match: {
         defId: 'whist',
         targetScore: 30,
@@ -80,7 +81,7 @@ describe('wire: server message round-trip', () => {
         dealer: 0 as SeatIndex,
         winners: null,
       },
-      hand: null,
+      view: null,
     };
     const result = decodeServer(encodeServer(msg));
     expect(result.ok).toBe(true);
@@ -130,6 +131,7 @@ describe('wire: version negotiation', () => {
       seat: 0,
       playerId: 'p1',
       stateVersion: 0,
+      resumed: false,
       match: {
         defId: 'whist',
         targetScore: 30,
@@ -138,7 +140,7 @@ describe('wire: version negotiation', () => {
         dealer: 0,
         winners: null,
       },
-      hand: null,
+      view: null,
     });
     const result = decodeServer(raw);
     expect(result.ok).toBe(false);

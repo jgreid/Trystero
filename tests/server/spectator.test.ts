@@ -1,0 +1,181 @@
+// Spectator subscription tests.
+//
+// Contract:
+//   - `spectate` admits a non-seated subscriber. It does NOT consume a seat
+//     (a match with 4 seated players + N spectators is still "ready").
+//   - The spectator receives `welcome` and every subsequent `state` push.
+//     The view kind is 'spectator'; there is no hand and passing selections
+//     are masked.
+//   - Spectator playerIds must not collide with seated playerIds.
+//   - Spectators cannot submit moves.
+
+import { describe, expect, it } from 'vitest';
+import { InProcessServer, LocalClient } from '../../src/server/index.js';
+import { hearts, whist } from '../../src/games/index.js';
+import { tacticianBot } from '../../src/bots/index.js';
+import { mulberry32 } from '../../src/modules/prng.js';
+import { WIRE_VERSION } from '../../src/wire/index.js';
+import type { ServerMessage } from '../../src/wire/types.js';
+
+const playerIds = ['p0', 'p1', 'p2', 'p3'] as const;
+
+describe('spectator: subscribe and observe', () => {
+  it('spectate before any seated player → spectator gets welcome (no view yet)', () => {
+    const server = new InProcessServer({ def: whist, rng: mulberry32(1) });
+    const inbox: ServerMessage[] = [];
+    server.connect('watcher', (msg) => inbox.push(msg));
+    server.handle({
+      kind: 'spectate',
+      wireVersion: WIRE_VERSION,
+      playerId: 'watcher',
+    });
+    expect(server.spectatorCount()).toBe(1);
+    const welcome = inbox.find((m) => m.kind === 'welcome');
+    expect(welcome?.kind === 'welcome' && welcome.seat).toBeNull();
+    if (welcome?.kind === 'welcome') {
+      // No hand has been dealt yet.
+      expect(welcome.view).toBeNull();
+      expect(welcome.resumed).toBe(false);
+    }
+  });
+
+  it('spectator receives state pushes once seats fill', () => {
+    const server = new InProcessServer({ def: whist, rng: mulberry32(2), targetScore: 5 });
+    const inbox: ServerMessage[] = [];
+    server.connect('watcher', (msg) => inbox.push(msg));
+    server.handle({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+    for (const playerId of playerIds) {
+      server.connect(playerId, () => undefined);
+      server.handle({ kind: 'join', wireVersion: WIRE_VERSION, playerId });
+    }
+    const stateMsg = inbox.find((m) => m.kind === 'state');
+    expect(stateMsg?.kind === 'state' && stateMsg.view?.kind).toBe('spectator');
+  });
+
+  it('spectator never sees opponent hand contents (no card IDs from any seat)', () => {
+    const server = new InProcessServer({ def: whist, rng: mulberry32(3), targetScore: 5 });
+    server.connect('watcher', () => undefined);
+    server.handle({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+    let latestSpectatorView: unknown = null;
+    server.connect('watcher', (msg) => {
+      if (msg.kind === 'state' || msg.kind === 'welcome') latestSpectatorView = msg.view;
+    });
+    for (const playerId of playerIds) {
+      server.connect(playerId, () => undefined);
+      server.handle({ kind: 'join', wireVersion: WIRE_VERSION, playerId });
+    }
+    // After seating, a state push goes out. The spectator view must have no
+    // `hand` field — it's a SpectatorView, not a PlayerView.
+    expect(latestSpectatorView).not.toBeNull();
+    expect((latestSpectatorView as { kind: string }).kind).toBe('spectator');
+    expect('hand' in (latestSpectatorView as object)).toBe(false);
+  });
+
+  it('spectator sees masked passing selections (never visible)', () => {
+    const server = new InProcessServer({ def: hearts, rng: mulberry32(4), targetScore: 50 });
+    const seatedInboxes = new Map<string, ServerMessage[]>();
+    for (const playerId of playerIds) {
+      const inbox: ServerMessage[] = [];
+      seatedInboxes.set(playerId, inbox);
+      server.connect(playerId, (msg) => inbox.push(msg));
+      server.handle({ kind: 'join', wireVersion: WIRE_VERSION, playerId });
+    }
+    const watcherInbox: ServerMessage[] = [];
+    server.connect('watcher', (msg) => watcherInbox.push(msg));
+    server.handle({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+
+    // Get p1's first state push (welcome arrives pre-deal when only 3
+    // seats have joined; the initial broadcastState fires after seat 4).
+    const initialState = seatedInboxes.get('p1')!
+      .filter((m): m is Extract<ServerMessage, { kind: 'state' }> => m.kind === 'state')
+      .at(0);
+    if (!initialState || !initialState.view || initialState.view.kind !== 'seated') {
+      throw new Error('expected seated initial state');
+    }
+    const cards = initialState.view.hand.slice(0, 3);
+    server.handle({
+      kind: 'move',
+      playerId: 'p1',
+      seq: 0,
+      basedOnStateVersion: initialState.stateVersion,
+      move: { kind: 'passSelect', seat: 1, cards },
+    });
+    // The state push the spectator just received should NOT carry the card
+    // contents of seat 1's selection.
+    const lastSpectatorState = watcherInbox
+      .filter((m): m is Extract<ServerMessage, { kind: 'state' }> => m.kind === 'state')
+      .at(-1);
+    expect(lastSpectatorState).toBeDefined();
+    if (!lastSpectatorState || !lastSpectatorState.view || lastSpectatorState.view.kind !== 'spectator') {
+      throw new Error('expected spectator state');
+    }
+    if (lastSpectatorState.view.phase.kind !== 'passing') {
+      throw new Error('expected passing phase');
+    }
+    expect(lastSpectatorState.view.phase.selections[1].state).toBe('committed');
+    const serialized = JSON.stringify(lastSpectatorState.view.phase.selections[1]);
+    for (const card of cards) {
+      expect(serialized.includes(card.id)).toBe(false);
+    }
+  });
+
+  it('spectator playerId colliding with a seated player → spectate-failed', () => {
+    const server = new InProcessServer({ def: whist, rng: mulberry32(5), targetScore: 5 });
+    for (const playerId of playerIds) {
+      server.connect(playerId, () => undefined);
+      server.handle({ kind: 'join', wireVersion: WIRE_VERSION, playerId });
+    }
+    const inbox: ServerMessage[] = [];
+    server.connect('p1', (msg) => inbox.push(msg));
+    server.handle({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'p1' });
+    const err = inbox.find((m) => m.kind === 'error');
+    expect(err?.kind === 'error' && err.code).toBe('spectate-failed');
+  });
+
+  it('spectator submitting a move → not-your-turn', () => {
+    const server = new InProcessServer({ def: whist, rng: mulberry32(6), targetScore: 5 });
+    for (const playerId of playerIds) {
+      server.connect(playerId, () => undefined);
+      server.handle({ kind: 'join', wireVersion: WIRE_VERSION, playerId });
+    }
+    const inbox: ServerMessage[] = [];
+    server.connect('watcher', (msg) => inbox.push(msg));
+    server.handle({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+    server.handle({
+      kind: 'move',
+      playerId: 'watcher',
+      seq: 0,
+      basedOnStateVersion: 1,
+      move: { kind: 'play', seat: 0, card: { suit: 'clubs', rank: 2, id: 'clubs-2' } },
+    });
+    const err = inbox.find((m) => m.kind === 'error');
+    expect(err?.kind === 'error' && err.code).toBe('not-your-turn');
+  });
+
+  it('spectator joining a concluded match also receives matchOver', () => {
+    const def = whist;
+    const server = new InProcessServer({ def, rng: mulberry32(13), targetScore: 5 });
+    const clients = playerIds.map((playerId, i) =>
+      new LocalClient({
+        playerId,
+        bot: tacticianBot,
+        send: (msg) => server.handle(msg),
+        rng: mulberry32(13 + i * 17),
+        def,
+      }),
+    );
+    playerIds.forEach((playerId, i) => {
+      server.connect(playerId, (msg) => clients[i]!.receive(msg));
+    });
+    for (const c of clients) c.join();
+    expect(server.isOver()).toBe(true);
+
+    const inbox: ServerMessage[] = [];
+    server.connect('latecomer', (msg) => inbox.push(msg));
+    server.handle({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'latecomer' });
+    const welcome = inbox.find((m) => m.kind === 'welcome');
+    const over = inbox.find((m) => m.kind === 'matchOver');
+    expect(welcome).toBeDefined();
+    expect(over).toBeDefined();
+  });
+});

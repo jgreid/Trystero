@@ -6,6 +6,14 @@
 // No transport — clients are objects with synchronous callbacks. A real
 // Workers / WebSocket implementation swaps the I/O while keeping the
 // reducer identical.
+//
+// Wire v2 surfaces:
+//   - `rejoin`: a player whose seat is still bound but whose sink was
+//     removed (transport drop) gets a fresh `welcome` with `resumed: true`
+//     and the current projected state.
+//   - `spectate`: a non-seated subscriber that receives `state` pushes with
+//     a SpectatorView (no hand, masked passing). Spectators don't consume
+//     seats and don't gate match start.
 
 import type {
   GameDef,
@@ -18,6 +26,7 @@ import { SEATS } from '../core/types.js';
 import { dealHand, finalizeHand, makeMatch } from '../core/engine.js';
 import {
   WIRE_VERSION,
+  projectForSpectator,
   projectHandFor,
   projectMatch,
   validateMove,
@@ -28,6 +37,8 @@ import type {
   ClientMessage,
   ClientMove,
   ClientPing,
+  ClientRejoin,
+  ClientSpectate,
   PlayerId,
   ServerMessage,
 } from '../wire/types.js';
@@ -52,19 +63,32 @@ export class InProcessServer {
   private stateVersion = 0;
 
   private readonly sinks = new Map<PlayerId, ServerSink>();
+  /** Seat-bound players. Survives transport drops; cleared only by `leave`. */
   private readonly seatBindings = new Map<SeatIndex, PlayerId>();
+  /** Read-only subscribers. Set, not seat-keyed — any number allowed. */
+  private readonly spectators = new Set<PlayerId>();
   private readonly lastSeqByPlayer = new Map<PlayerId, number>();
 
   constructor(private readonly opts: ServerOptions) {
     this.match = makeMatch(opts.def, opts.targetScore !== undefined ? { targetScore: opts.targetScore } : undefined);
   }
 
-  /** Subscribe a client. Must precede any further messages from the client. */
+  /**
+   * Subscribe a client (seated player OR spectator). Must precede any
+   * further messages from the client. For a reconnect, the same playerId
+   * that was previously bound to a seat can `connect` again with a fresh
+   * sink, then send `rejoin` to receive current state.
+   */
   connect(playerId: PlayerId, sink: ServerSink): void {
     this.sinks.set(playerId, sink);
   }
 
-  /** Disconnect a client. (The seat itself isn't reassigned in this demo.) */
+  /**
+   * Drop the sink for `playerId` (transport drop). The seat binding (if
+   * any) and the spectator subscription are preserved so a `rejoin` can
+   * resume cleanly. Use `handle({ kind: 'leave', ... })` for a clean exit
+   * that frees the seat.
+   */
   disconnect(playerId: PlayerId): void {
     this.sinks.delete(playerId);
   }
@@ -75,6 +99,12 @@ export class InProcessServer {
     switch (msg.kind) {
       case 'join':
         this.handleJoin(msg);
+        return;
+      case 'rejoin':
+        this.handleRejoin(msg);
+        return;
+      case 'spectate':
+        this.handleSpectate(msg);
         return;
       case 'leave':
         this.handleLeave(msg);
@@ -103,6 +133,11 @@ export class InProcessServer {
     return this.match;
   }
 
+  /** Read-only count of active spectator subscriptions. */
+  spectatorCount(): number {
+    return this.spectators.size;
+  }
+
   // ─── Message handlers ──────────────────────────────────────────────────
 
   private handleJoin(msg: ClientJoin): void {
@@ -111,6 +146,17 @@ export class InProcessServer {
         kind: 'error',
         code: 'wire-version-mismatch',
         message: `expected wireVersion=${WIRE_VERSION}, got ${msg.wireVersion}`,
+      });
+      return;
+    }
+    if (this.seatFor(msg.playerId) !== undefined) {
+      // Same playerId already seated. This is the "I forgot I was joined"
+      // case; route to rejoin semantics so the client gets fresh state.
+      this.handleRejoin({
+        kind: 'rejoin',
+        wireVersion: msg.wireVersion,
+        playerId: msg.playerId,
+        lastStateVersion: 0,
       });
       return;
     }
@@ -148,8 +194,9 @@ export class InProcessServer {
       seat,
       playerId: msg.playerId,
       stateVersion: this.stateVersion,
+      resumed: false,
       match: projectMatch(this.match),
-      hand: this.hand ? projectHandFor(this.hand, seat) : null,
+      view: this.hand ? projectHandFor(this.hand, seat) : null,
     });
 
     // Once full, push initial state to all four — they need it to act.
@@ -158,10 +205,91 @@ export class InProcessServer {
     }
   }
 
+  private handleRejoin(msg: ClientRejoin): void {
+    if (msg.wireVersion !== WIRE_VERSION) {
+      this.sendTo(msg.playerId, {
+        kind: 'error',
+        code: 'wire-version-mismatch',
+        message: `expected wireVersion=${WIRE_VERSION}, got ${msg.wireVersion}`,
+      });
+      return;
+    }
+    const seat = this.seatFor(msg.playerId);
+    if (seat === undefined) {
+      this.sendTo(msg.playerId, {
+        kind: 'error',
+        code: 'rejoin-failed',
+        message: `playerId ${msg.playerId} is not bound to a seat (call \`join\` first)`,
+      });
+      return;
+    }
+    this.sendTo(msg.playerId, {
+      kind: 'welcome',
+      wireVersion: WIRE_VERSION,
+      seat,
+      playerId: msg.playerId,
+      stateVersion: this.stateVersion,
+      resumed: true,
+      match: projectMatch(this.match),
+      view: this.hand ? projectHandFor(this.hand, seat) : null,
+    });
+    // If the match has already concluded, replay the matchOver so a fresh
+    // reconnect can render the terminal screen rather than hanging.
+    if (this.match.winners !== null) {
+      this.sendTo(msg.playerId, {
+        kind: 'matchOver',
+        winners: this.match.winners,
+        finalScores: this.match.cumulativeScores,
+      });
+    }
+  }
+
+  private handleSpectate(msg: ClientSpectate): void {
+    if (msg.wireVersion !== WIRE_VERSION) {
+      this.sendTo(msg.playerId, {
+        kind: 'error',
+        code: 'wire-version-mismatch',
+        message: `expected wireVersion=${WIRE_VERSION}, got ${msg.wireVersion}`,
+      });
+      return;
+    }
+    // A spectator's playerId must not collide with a seated player. If it
+    // does, refuse — the same id can't be both.
+    if (this.seatFor(msg.playerId) !== undefined) {
+      this.sendTo(msg.playerId, {
+        kind: 'error',
+        code: 'spectate-failed',
+        message: `playerId ${msg.playerId} is already seated; spectate with a different id`,
+      });
+      return;
+    }
+    this.spectators.add(msg.playerId);
+    this.sendTo(msg.playerId, {
+      kind: 'welcome',
+      wireVersion: WIRE_VERSION,
+      seat: null,
+      playerId: msg.playerId,
+      stateVersion: this.stateVersion,
+      resumed: false,
+      match: projectMatch(this.match),
+      view: this.hand ? projectForSpectator(this.hand) : null,
+    });
+    // If the match has already concluded, replay the matchOver so a
+    // spectator that joins post-game sees the result.
+    if (this.match.winners !== null) {
+      this.sendTo(msg.playerId, {
+        kind: 'matchOver',
+        winners: this.match.winners,
+        finalScores: this.match.cumulativeScores,
+      });
+    }
+  }
+
   private handleLeave(msg: ClientLeave): void {
     for (const [seat, pid] of this.seatBindings) {
       if (pid === msg.playerId) this.seatBindings.delete(seat);
     }
+    this.spectators.delete(msg.playerId);
     this.sinks.delete(msg.playerId);
   }
 
@@ -197,6 +325,15 @@ export class InProcessServer {
         kind: 'error',
         code: 'unknown-player',
         message: `playerId ${msg.playerId} not connected`,
+        seq: msg.seq,
+      });
+      return;
+    }
+    if (this.spectators.has(msg.playerId)) {
+      this.sendTo(msg.playerId, {
+        kind: 'error',
+        code: 'not-your-turn',
+        message: `spectator ${msg.playerId} cannot submit moves`,
         seq: msg.seq,
       });
       return;
@@ -297,8 +434,20 @@ export class InProcessServer {
         kind: 'state',
         stateVersion: this.stateVersion,
         match: projectMatch(this.match),
-        hand: this.hand ? projectHandFor(this.hand, seat) : null,
+        view: this.hand ? projectHandFor(this.hand, seat) : null,
       });
+    }
+    if (this.spectators.size > 0) {
+      const spectatorView = this.hand ? projectForSpectator(this.hand) : null;
+      const match = projectMatch(this.match);
+      for (const playerId of this.spectators) {
+        this.sendTo(playerId, {
+          kind: 'state',
+          stateVersion: this.stateVersion,
+          match,
+          view: spectatorView,
+        });
+      }
     }
   }
 }

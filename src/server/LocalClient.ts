@@ -10,6 +10,9 @@
 //     verbatim
 //   - phase: mostly verbatim; the 'passing' projection is denormalized back
 //     into the engine shape, dropping committed-but-hidden contents.
+//
+// SpectatorView messages are ignored — bots are seated players. A spectator
+// session uses a different client (see `bin/wsdemo.ts` --spectate).
 
 import type {
   Card,
@@ -24,6 +27,7 @@ import type {
 } from '../core/types.js';
 import type { BotStrategy } from '../bots/index.js';
 import type {
+  AnyView,
   ClientMessage,
   MatchView,
   PlayerId,
@@ -64,19 +68,33 @@ export class LocalClient {
     this.opts.send(msg);
   }
 
+  /**
+   * Send a rejoin handshake. Only valid after a previous `join` was
+   * acknowledged with a seat. The server replies with `welcome` carrying
+   * the current state for this seat.
+   */
+  rejoin(): void {
+    this.opts.send({
+      kind: 'rejoin',
+      wireVersion: WIRE_VERSION satisfies WireVersion,
+      playerId: this.opts.playerId,
+      lastStateVersion: this.stateVersion,
+    });
+  }
+
   /** Process an inbound server message; possibly emit a move. */
   receive(msg: ServerMessage): void {
     switch (msg.kind) {
       case 'welcome':
         this.seat = msg.seat;
         this.match = msg.match;
-        this.view = msg.hand;
+        this.view = seatedOrNull(msg.view);
         this.stateVersion = msg.stateVersion;
         this.tryAct();
         return;
       case 'state':
         this.match = msg.match;
-        this.view = msg.hand;
+        this.view = seatedOrNull(msg.view);
         this.stateVersion = msg.stateVersion;
         this.tryAct();
         return;
@@ -206,6 +224,15 @@ export class LocalClient {
       }
     }
   }
+}
+
+/**
+ * Bots can only act from a seated view; a spectator-shaped welcome/state
+ * means our seat assignment is null and there's nothing to do.
+ */
+function seatedOrNull(view: AnyView | null): PlayerView | null {
+  if (view === null) return null;
+  return view.kind === 'seated' ? view : null;
 }
 
 const placeholderCard = (idx: number): Card => ({

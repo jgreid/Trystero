@@ -1,0 +1,261 @@
+// Zod schema validation tests.
+//
+// Two contracts:
+//   1. Strict validation of ClientMessage (untrusted input). Every field of
+//      every kind is checked; tampered or out-of-range fields → ok=false.
+//   2. Shape-only validation of ServerMessage. Top-level fields are typed
+//      (`kind`, `wireVersion` on welcome, etc.) but `view` is `unknown`
+//      so the wire decoder can't drift into impossible-to-construct shapes
+//      when the projection changes.
+
+import { describe, expect, it } from 'vitest';
+import {
+  parseClientMessage,
+  parseServerMessage,
+} from '../../src/wire/schema.js';
+import { WIRE_VERSION } from '../../src/wire/types.js';
+
+describe('zod schema: ClientMessage strict validation', () => {
+  it('accepts well-formed join', () => {
+    const r = parseClientMessage({
+      kind: 'join',
+      wireVersion: WIRE_VERSION,
+      playerId: 'p1',
+      displayName: 'Alice',
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it('accepts well-formed rejoin', () => {
+    const r = parseClientMessage({
+      kind: 'rejoin',
+      wireVersion: WIRE_VERSION,
+      playerId: 'p1',
+      lastStateVersion: 42,
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it('accepts well-formed spectate', () => {
+    const r = parseClientMessage({
+      kind: 'spectate',
+      wireVersion: WIRE_VERSION,
+      playerId: 'watcher-1',
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it('rejects join with negative wireVersion via shape', () => {
+    const r = parseClientMessage({
+      kind: 'join',
+      wireVersion: 1.5,
+      playerId: 'p1',
+    });
+    // 1.5 is not an int → shape rejection BEFORE the version negotiation gate.
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe('shape');
+  });
+
+  it('flags handshake messages with mismatched wireVersion', () => {
+    for (const kind of ['join', 'rejoin', 'spectate'] as const) {
+      const payload: Record<string, unknown> = {
+        kind,
+        wireVersion: 999,
+        playerId: 'p',
+      };
+      if (kind === 'rejoin') payload.lastStateVersion = 0;
+      const r = parseClientMessage(payload);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.code).toBe('wire-version-mismatch');
+    }
+  });
+
+  it('rejects move with bid out of range (negative)', () => {
+    const r = parseClientMessage({
+      kind: 'move',
+      playerId: 'p1',
+      seq: 0,
+      basedOnStateVersion: 0,
+      move: { kind: 'bid', seat: 0, bid: -1 },
+    });
+    expect(r.ok).toBe(false);
+  });
+
+  it('rejects move with non-seat-index seat', () => {
+    const r = parseClientMessage({
+      kind: 'move',
+      playerId: 'p1',
+      seq: 0,
+      basedOnStateVersion: 0,
+      move: { kind: 'play', seat: 7, card: { suit: 'clubs', rank: 2, id: 'clubs-2' } },
+    });
+    expect(r.ok).toBe(false);
+  });
+
+  it('rejects move with unknown suit', () => {
+    const r = parseClientMessage({
+      kind: 'move',
+      playerId: 'p1',
+      seq: 0,
+      basedOnStateVersion: 0,
+      move: { kind: 'play', seat: 0, card: { suit: 'hot', rank: 2, id: 'x' } },
+    });
+    expect(r.ok).toBe(false);
+  });
+
+  it('rejects move with empty playerId', () => {
+    const r = parseClientMessage({
+      kind: 'move',
+      playerId: '',
+      seq: 0,
+      basedOnStateVersion: 0,
+      move: { kind: 'bid', seat: 0, bid: 1 },
+    });
+    expect(r.ok).toBe(false);
+  });
+
+  it('rejects out-of-order seq (negative)', () => {
+    const r = parseClientMessage({
+      kind: 'move',
+      playerId: 'p1',
+      seq: -1,
+      basedOnStateVersion: 0,
+      move: { kind: 'bid', seat: 0, bid: 1 },
+    });
+    expect(r.ok).toBe(false);
+  });
+
+  it('rejects unknown kind', () => {
+    const r = parseClientMessage({ kind: 'evict', playerId: 'p1' });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe('shape');
+  });
+
+  it('rejects null / non-object', () => {
+    expect(parseClientMessage(null).ok).toBe(false);
+    expect(parseClientMessage(42).ok).toBe(false);
+    expect(parseClientMessage('hello').ok).toBe(false);
+    expect(parseClientMessage([]).ok).toBe(false);
+  });
+
+  it('rejects move with missing fields', () => {
+    const r = parseClientMessage({ kind: 'move', playerId: 'p1', seq: 0 });
+    expect(r.ok).toBe(false);
+  });
+
+  it('strips unknown extra fields (does not reject)', () => {
+    // zod defaults to strip unknown keys; we tolerate forward-compat fields
+    // rather than rejecting on first sight.
+    const r = parseClientMessage({
+      kind: 'ping',
+      playerId: 'p1',
+      timestamp: 1,
+      extra: 'something',
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect('extra' in r.value).toBe(false);
+  });
+});
+
+describe('zod schema: ServerMessage shape validation', () => {
+  it('accepts welcome with seat=null (spectator)', () => {
+    const r = parseServerMessage({
+      kind: 'welcome',
+      wireVersion: WIRE_VERSION,
+      seat: null,
+      playerId: 'spectator',
+      stateVersion: 7,
+      resumed: false,
+      match: {
+        defId: 'whist',
+        targetScore: 30,
+        cumulativeScores: [0, 0, 0, 0],
+        handNumber: 0,
+        dealer: 0,
+        winners: null,
+      },
+      view: null,
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it('accepts welcome with resumed=true', () => {
+    const r = parseServerMessage({
+      kind: 'welcome',
+      wireVersion: WIRE_VERSION,
+      seat: 2,
+      playerId: 'p2',
+      stateVersion: 30,
+      resumed: true,
+      match: {
+        defId: 'whist',
+        targetScore: 30,
+        cumulativeScores: [3, 5, 1, 4],
+        handNumber: 2,
+        dealer: 1,
+        winners: null,
+      },
+      view: null,
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it('rejects welcome with wireVersion mismatch', () => {
+    const r = parseServerMessage({
+      kind: 'welcome',
+      wireVersion: 0,
+      seat: 0,
+      playerId: 'p',
+      stateVersion: 0,
+      resumed: false,
+      match: {
+        defId: 'whist',
+        targetScore: 30,
+        cumulativeScores: [0, 0, 0, 0],
+        handNumber: 0,
+        dealer: 0,
+        winners: null,
+      },
+      view: null,
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe('wire-version-mismatch');
+  });
+
+  it('rejects error with unknown code', () => {
+    const r = parseServerMessage({
+      kind: 'error',
+      code: 'made-up-code',
+      message: 'oops',
+    });
+    expect(r.ok).toBe(false);
+  });
+
+  it('accepts every defined error code', () => {
+    const codes = [
+      'wire-version-mismatch',
+      'not-your-turn',
+      'illegal-move',
+      'stale-state',
+      'out-of-order-seq',
+      'unknown-player',
+      'match-not-started',
+      'match-over',
+      'rejoin-failed',
+      'spectate-failed',
+    ] as const;
+    for (const code of codes) {
+      const r = parseServerMessage({ kind: 'error', code, message: 'x' });
+      expect(r.ok).toBe(true);
+    }
+  });
+
+  it('accepts matchOver with empty winners (would be unusual but shape-valid)', () => {
+    const r = parseServerMessage({
+      kind: 'matchOver',
+      winners: [],
+      finalScores: [0, 0, 0, 0],
+    });
+    expect(r.ok).toBe(true);
+  });
+});

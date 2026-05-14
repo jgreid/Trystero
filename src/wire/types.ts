@@ -22,25 +22,39 @@ import type {
   SeatTuple,
   Trump,
 } from '../core/types.js';
+export type { ActiveTrick };
 
-/** Current wire-format version. Bump on incompatible changes. */
-export const WIRE_VERSION = 1 as const;
+/**
+ * Current wire-format version.
+ *
+ * History:
+ *   1 — initial: join / leave / move / ping; welcome / state / error / pong /
+ *       matchOver. PlayerView with implicit seat.
+ *   2 — added rejoin + spectate; welcome/state carry a discriminated `view`
+ *       (PlayerView | SpectatorView | null) instead of `hand`; welcome seat
+ *       is nullable for spectators; welcome.resumed flags reconnections.
+ */
+export const WIRE_VERSION = 2 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
-/** Stable identifier for a connected player. Server-assigned at join. */
+/** Stable identifier for a connected player or spectator. Opaque to the server. */
 export type PlayerId = string;
 
-// ─── Projected phase (PlayerView-specific) ──────────────────────────────────
+// ─── Projected phases ───────────────────────────────────────────────────────
 //
-// Diverges from engine HandPhase in one place: during `passing`, the contents
-// of other seats' selections are masked. Own seat sees its own selection;
-// others see only a "committed/awaiting" marker.
+// Two slight divergences from engine HandPhase:
+//
+//  - During `passing`, a seated player sees their own selection in full and
+//    others as 'awaiting' / 'committed'. A spectator sees every seat as
+//    'awaiting' / 'committed' — they never see card contents.
+//  - All other phases pass through verbatim.
 
 export type PassSelectionView =
   | { readonly state: 'awaiting' }
   | { readonly state: 'committed' }
   | { readonly state: 'visible'; readonly cards: readonly Card[] };
 
+/** Seated player's view of the current phase. */
 export type ProjectedPhase =
   | {
       readonly kind: 'bidding';
@@ -61,9 +75,20 @@ export type ProjectedPhase =
     }
   | { readonly kind: 'scoring'; readonly result: HandScoreResult };
 
-// ─── PlayerView ─────────────────────────────────────────────────────────────
+/**
+ * Spectator's view of the current phase. Identical to ProjectedPhase except
+ * passing selections never carry card contents — every seat is just
+ * 'awaiting' | 'committed'. We reuse PassSelectionView so spectator views and
+ * seated views are structurally comparable, with the runtime invariant that a
+ * spectator's selections never hold `state: 'visible'`.
+ */
+export type SpectatorPhase = ProjectedPhase;
 
+// ─── Views ──────────────────────────────────────────────────────────────────
+
+/** A seated player's view: own hand visible, others' contents hidden. */
 export interface PlayerView {
+  readonly kind: 'seated';
   readonly handNumber: number;
   readonly dealer: SeatIndex;
   /** This player's seat assignment. */
@@ -83,6 +108,31 @@ export interface PlayerView {
   readonly bids: BidsState;
   readonly phase: ProjectedPhase;
 }
+
+/**
+ * Read-only spectator view: identical to PlayerView except no seat assignment
+ * and no hand contents (spectators see only public information).
+ */
+export interface SpectatorView {
+  readonly kind: 'spectator';
+  readonly handNumber: number;
+  readonly dealer: SeatIndex;
+
+  /** Card counts for every seat — public information. */
+  readonly handSizes: SeatTuple<number>;
+  /** Cards each seat has won from completed tricks. Public information. */
+  readonly wonCards: SeatTuple<readonly Card[]>;
+
+  readonly trump: Trump;
+  readonly breakStatus: BreakStatus;
+  readonly completedTricks: readonly CompletedTrick[];
+
+  readonly bids: BidsState;
+  readonly phase: SpectatorPhase;
+}
+
+/** Either kind of view; carried by `welcome` / `state`. */
+export type AnyView = PlayerView | SpectatorView;
 
 // ─── Match-level view ───────────────────────────────────────────────────────
 
@@ -105,7 +155,37 @@ export interface ClientJoin {
   readonly displayName?: string;
 }
 
-/** Client signals it's leaving. */
+/**
+ * Client reconnects after a transport drop. The server must already have
+ * `playerId` bound to a seat (i.e. the player had `join`-ed earlier and the
+ * binding wasn't released by a `leave`). Server replies with `welcome`
+ * carrying `resumed: true` and the current state for this seat.
+ *
+ * `lastStateVersion` is the most recent `stateVersion` the client saw. The
+ * server uses this as a hint (logging / future diff-resume); the welcome
+ * itself always carries the full current state.
+ */
+export interface ClientRejoin {
+  readonly kind: 'rejoin';
+  readonly wireVersion: WireVersion;
+  readonly playerId: PlayerId;
+  readonly lastStateVersion: number;
+}
+
+/**
+ * Client joins as a read-only spectator. Spectators don't consume a seat,
+ * receive `state` pushes with a `SpectatorView` (no hand contents), and
+ * cannot submit moves. The server may refuse spectators (policy) but the
+ * reference server admits any number.
+ */
+export interface ClientSpectate {
+  readonly kind: 'spectate';
+  readonly wireVersion: WireVersion;
+  readonly playerId: PlayerId;
+  readonly displayName?: string;
+}
+
+/** Client signals it's leaving. Server releases the seat. */
 export interface ClientLeave {
   readonly kind: 'leave';
   readonly playerId: PlayerId;
@@ -133,19 +213,31 @@ export interface ClientPing {
   readonly timestamp: number;
 }
 
-export type ClientMessage = ClientJoin | ClientLeave | ClientMove | ClientPing;
+export type ClientMessage =
+  | ClientJoin
+  | ClientRejoin
+  | ClientSpectate
+  | ClientLeave
+  | ClientMove
+  | ClientPing;
 
 // ─── Server → Client messages ───────────────────────────────────────────────
 
-/** Server's response to `join`. Assigns seat + sends initial state. */
+/**
+ * Server's response to `join`, `rejoin`, or `spectate`. Assigns a seat
+ * (or `null` for spectators) and sends initial state.
+ */
 export interface ServerWelcome {
   readonly kind: 'welcome';
   readonly wireVersion: WireVersion;
-  readonly seat: SeatIndex;
+  /** Seat assignment, or null for spectators. */
+  readonly seat: SeatIndex | null;
   readonly playerId: PlayerId;
   readonly stateVersion: number;
+  /** True if the client reconnected (rejoin), false on fresh join/spectate. */
+  readonly resumed: boolean;
   readonly match: MatchView;
-  readonly hand: PlayerView | null;
+  readonly view: AnyView | null;
 }
 
 /** Server pushes a new state to a client (projected for their seat). */
@@ -153,10 +245,10 @@ export interface ServerState {
   readonly kind: 'state';
   readonly stateVersion: number;
   readonly match: MatchView;
-  readonly hand: PlayerView | null;
+  readonly view: AnyView | null;
 }
 
-/** Server rejects a client move. */
+/** Server rejects a client move or session-level action. */
 export interface ServerError {
   readonly kind: 'error';
   readonly code: WireErrorCode;
@@ -173,7 +265,9 @@ export type WireErrorCode =
   | 'out-of-order-seq'
   | 'unknown-player'
   | 'match-not-started'
-  | 'match-over';
+  | 'match-over'
+  | 'rejoin-failed'
+  | 'spectate-failed';
 
 /** Heartbeat reply. */
 export interface ServerPong {

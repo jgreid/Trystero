@@ -11,7 +11,7 @@ import {
   sloppySeconds,
   whist,
 } from '../../src/games/index.js';
-import { projectHandFor, projectMatch } from '../../src/wire/view.js';
+import { projectForSpectator, projectHandFor, projectMatch } from '../../src/wire/view.js';
 import type { SeatIndex } from '../../src/core/types.js';
 
 describe('projectHandFor: hides opponents', () => {
@@ -90,6 +90,53 @@ describe('projectHandFor: passing phase', () => {
     const view = projectHandFor(after, 1 as SeatIndex);
     if (view.phase.kind !== 'passing') throw new Error('expected passing');
     expect(view.phase.selections[1]).toEqual({ state: 'visible', cards: seat1Pass });
+  });
+});
+
+describe('projectForSpectator: read-only view', () => {
+  it('emits a spectator-kinded view with no hand field', () => {
+    const state = dealHand(whist, makeMatch(whist), mulberry32(11));
+    const view = projectForSpectator(state);
+    expect(view.kind).toBe('spectator');
+    expect('hand' in view).toBe(false);
+    expect('seat' in view).toBe(false);
+    expect(view.handSizes).toEqual([13, 13, 13, 13]);
+  });
+
+  it('preserves trump, completed tricks, bids, breakStatus', () => {
+    const state = dealHand(whist, makeMatch(whist), mulberry32(12));
+    const view = projectForSpectator(state);
+    expect(view.trump).toEqual(state.trump);
+    expect(view.completedTricks).toEqual(state.completedTricks);
+    expect(view.bids).toEqual(state.bids);
+    expect(view.breakStatus).toEqual(state.breakStatus);
+  });
+
+  it('masks every passing selection — never reveals card contents', () => {
+    const state = dealHand(hearts, makeMatch(hearts), mulberry32(13));
+    if (state.phase.kind !== 'passing') return;
+    const seat0Pass = state.hands[0].slice(0, 3);
+    const seat2Pass = state.hands[2].slice(0, 3);
+    const after: typeof state = {
+      ...state,
+      phase: {
+        kind: 'passing',
+        pass: {
+          ...state.phase.pass,
+          selections: [seat0Pass, null, seat2Pass, null],
+        },
+      },
+    };
+    const view = projectForSpectator(after);
+    if (view.phase.kind !== 'passing') throw new Error('expected passing');
+    expect(view.phase.selections[0].state).toBe('committed');
+    expect(view.phase.selections[1].state).toBe('awaiting');
+    expect(view.phase.selections[2].state).toBe('committed');
+    expect(view.phase.selections[3].state).toBe('awaiting');
+    const serialized = JSON.stringify(view.phase.selections);
+    for (const card of [...seat0Pass, ...seat2Pass]) {
+      expect(serialized.includes(card.id)).toBe(false);
+    }
   });
 });
 

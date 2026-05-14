@@ -1,15 +1,13 @@
-// Projection: server's authoritative HandState → per-seat PlayerView.
+// Projection: server's authoritative HandState → PlayerView / SpectatorView.
 //
 // What's hidden from each client:
 //   - Other seats' hand contents (replaced by counts via `handSizes`).
 //   - During `passing`: the specific cards another seat has selected
 //     (replaced by 'awaiting' / 'committed' markers).
 //
-// What's public (unchanged from server state):
-//   - This player's own hand.
-//   - completedTricks, current trick plays.
-//   - Trump, breakStatus, bids, phase kind.
-//   - Per-seat won-card piles (everyone can count what's been won).
+// Spectators see strictly less than any seated player: no hand at all, and
+// passing selections are always masked. Everything else (trump, completed
+// tricks, won-card piles, bids, phase kind) is public and identical.
 
 import type {
   Card,
@@ -25,11 +23,14 @@ import type {
   PassSelectionView,
   PlayerView,
   ProjectedPhase,
+  SpectatorPhase,
+  SpectatorView,
 } from './types.js';
 
 /** Build a PlayerView from a full server-side HandState for `seat`. */
 export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
   return {
+    kind: 'seated',
     handNumber: state.handNumber,
     dealer: state.dealer,
     seat,
@@ -44,7 +45,26 @@ export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
   };
 }
 
-/** Build the public Match view (every seat sees this the same way). */
+/**
+ * Build a SpectatorView from a full server-side HandState. Spectators have
+ * no seat, no hand, and no visibility into passing selections.
+ */
+export function projectForSpectator(state: HandState): SpectatorView {
+  return {
+    kind: 'spectator',
+    handNumber: state.handNumber,
+    dealer: state.dealer,
+    handSizes: mapSeats(state.hands, (h) => h.length),
+    wonCards: state.wonCards,
+    trump: state.trump,
+    breakStatus: state.breakStatus,
+    completedTricks: state.completedTricks,
+    bids: state.bids,
+    phase: projectPhaseForSpectator(state.phase),
+  };
+}
+
+/** Build the public Match view (every seat/spectator sees this the same way). */
 export function projectMatch(match: MatchState): MatchView {
   return {
     defId: match.defId,
@@ -83,6 +103,31 @@ function projectPhaseFor(phase: HandPhase, seat: SeatIndex): ProjectedPhase {
   }
 }
 
+function projectPhaseForSpectator(phase: HandPhase): SpectatorPhase {
+  switch (phase.kind) {
+    case 'bidding':
+      return phase;
+    case 'playing':
+      return phase;
+    case 'scoring':
+      return phase;
+    case 'passing': {
+      const sel = phase.pass.selections;
+      const projected: SeatTuple<PassSelectionView> = [
+        maskedSelection(sel[0]),
+        maskedSelection(sel[1]),
+        maskedSelection(sel[2]),
+        maskedSelection(sel[3]),
+      ];
+      return {
+        kind: 'passing',
+        direction: phase.pass.direction,
+        selections: projected,
+      };
+    }
+  }
+}
+
 function passSelectionFor(
   viewer: SeatIndex,
   target: SeatIndex,
@@ -93,3 +138,6 @@ function passSelectionFor(
   }
   return sel === null ? { state: 'awaiting' } : { state: 'committed' };
 }
+
+const maskedSelection = (sel: readonly Card[] | null): PassSelectionView =>
+  sel === null ? { state: 'awaiting' } : { state: 'committed' };

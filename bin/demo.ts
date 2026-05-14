@@ -46,6 +46,8 @@ if (!def) {
 
 function fmtMove(msg: ClientMessage): string {
   if (msg.kind === 'join') return `join (player=${msg.playerId})`;
+  if (msg.kind === 'rejoin') return `rejoin (player=${msg.playerId}, lastSV=${msg.lastStateVersion})`;
+  if (msg.kind === 'spectate') return `spectate (player=${msg.playerId})`;
   if (msg.kind === 'leave') return `leave (player=${msg.playerId})`;
   if (msg.kind === 'ping') return `ping`;
   const m = msg.move;
@@ -56,7 +58,7 @@ function fmtMove(msg: ClientMessage): string {
 
 function fmtServer(msg: ServerMessage): string {
   if (msg.kind === 'welcome') return `welcome (seat=${msg.seat}, stateVersion=${msg.stateVersion})`;
-  if (msg.kind === 'state') return `state (stateVersion=${msg.stateVersion}, phase=${msg.hand?.phase.kind ?? 'none'})`;
+  if (msg.kind === 'state') return `state (stateVersion=${msg.stateVersion}, phase=${msg.view?.phase.kind ?? 'none'})`;
   if (msg.kind === 'error') return `ERROR ${msg.code}: ${msg.message}`;
   if (msg.kind === 'pong') return `pong`;
   return `matchOver winners=[${msg.winners.join(',')}] scores=[${msg.finalScores.join(',')}]`;

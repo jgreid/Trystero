@@ -8,7 +8,7 @@ A platform for trick-taking card games. Stage 2 of the project (the TypeScript e
 
 - **Stage 1 — shipped.** Single-file React artifact, five games on a true rules registry, six bots, IS-MCTS Strategist, tournament harness. Source: [`artifact/trystero.jsx`](./artifact/trystero.jsx), [`artifact/PROJECT.md`](./artifact/PROJECT.md), [`artifact/README.md`](./artifact/README.md).
 - **Stage 2 — in this directory.** TypeScript engine + Vite/React UI at feature parity with the v3.0 artifact: six games (the original five plus Diminishing Whist), six bots, settings, persistence, pass-and-play hot-seat, speech bubbles, Strategist reasoning peek, tournament harness, replay viewer. Plan: [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
-- **Stage 3** — multiplayer (Cloudflare Workers + Durable Objects). Wire format and reference in-process server live in `src/wire` and `src/server`; the transport layer hasn't been built yet.
+- **Stage 3** — multiplayer. Wire format (v2: rejoin + spectate, zod-validated), reference in-process server, and a Node WebSocket transport live in `src/wire` and `src/server`. Cloudflare Workers + Durable Objects deployment is the next target.
 
 ## Architecture
 
@@ -47,9 +47,12 @@ src/
 │   ├── view.ts          — projectHandFor / projectMatch (hide other seats' hands)
 │   ├── validate.ts      — validateMove (Result-typed, doesn't throw)
 │   └── serialize.ts     — encode / decode (JSON + version negotiation)
-└── server/              — Reference in-process server (npm run demo)
+└── server/              — Reference server + transports
     ├── InProcessServer.ts — canonical reducer: validate, apply, project, broadcast
-    └── LocalClient.ts     — bot-driven client; reconstructs HandState from PlayerView
+    ├── LocalClient.ts     — bot-driven client; reconstructs HandState from PlayerView
+    └── transport/
+        ├── WsServer.ts    — Node `ws` adapter for InProcessServer
+        └── WsClient.ts    — Node `ws` client wrapping LocalClient
 ```
 
 The engine never branches on game identity. It takes a `GameDef` and asks it questions: `def.legalMoves(state, seat)`, `def.scoring(state)`, `def.firstLeader({hands, dealer})`. Adding a game = writing a `GameDef` against the existing modules.
@@ -108,6 +111,9 @@ npm run bench -- 1000                      # full v3.0 sample size (~30-60min)
 npm run bench -- 500 --strategist=full     # full adaptive Strategist budget (200/350/500); ~6× slower
 npm run demo           # in-process Stage 3 server + 4 bot clients, whist
 npm run demo -- hearts # other games: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist
+npm run wsdemo                       # WebSocket transport: 4 bots over real ws frames
+npm run wsdemo -- hearts             # other game
+npm run wsdemo -- whist --spectate   # add a read-only spectator client
 npm run dev            # Vite dev server for the React UI (http://localhost:5173)
 npm run ui:build       # Production bundle into dist/
 npm run ui:preview     # Serve the production bundle on http://localhost:4173
@@ -159,10 +165,15 @@ strategist.test.ts     — Strategist completes every game; reasoning peek; cach
 botStrength.test.ts    — Tactician > Random (≥35%), Saboteur < Tactician (≤18%), Forecaster > Random (Whist)
 serialization.test.ts  — HandState / MatchState JSON round-trip, mid-trick restore, Wizard specials preserve identity
 wire/messages.test.ts  — wire-message round-trip per kind, wire-version negotiation, malformed-input rejection
-wire/view.test.ts      — PlayerView hides opponents' hands; passing-phase selection masking
+wire/schema.test.ts    — zod schemas: strict ClientMessage validation, ServerMessage shape, error-code enum
+wire/view.test.ts      — PlayerView hides opponents' hands; SpectatorView has no hand; passing-phase selection masking
 wire/validate.test.ts  — validateMove rejection codes (not-your-turn / illegal-move)
+wire/fuzz.test.ts      — decoder is total: never throws on arbitrary input
 diminishingWhist.test.ts — variable hand size: 7-6-5-4-3-2-1 cycle, 1-card hand completion, match termination
 server/inProcessServer.test.ts — Stage 3 reference server: handshake, validation, full match via wire
+server/rejoin.test.ts  — seat survives disconnect; rejoin returns resumed=true + current state
+server/spectator.test.ts — spectator subscribes without consuming a seat; never sees opponent cards
+server/wsServer.test.ts — WebSocket transport integration: real frames, rejoin after socket drop, bad-input handling
 ```
 
 Bot-strength regression numbers (`tests/botStrength.test.ts`, MATCHES=30 to
@@ -185,9 +196,10 @@ empirical ladder, which targets v3.0's PROJECT.md §9.1 numbers directly.
 
 ## What's not here yet
 
-The engine, all six bots, the React UI (at v3.0 feature parity, including pass-and-play hot-seat), and the Stage 3 wire format are complete. Remaining work:
+The engine, all six bots, the React UI (at v3.0 feature parity, including pass-and-play hot-seat), the Stage 3 wire format (v2: rejoin + spectate, zod-validated), the reference in-process server, and a Node WebSocket transport are complete. Remaining work:
 
-- **Transport layer for multiplayer** — Cloudflare Workers + Durable Objects, WebSocket framing, lobby / matchmaking. The wire format ([`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md)) is transport-agnostic.
+- **Cloudflare Workers + Durable Objects deployment** — wrap `InProcessServer` in a DO, lobby / matchmaking Worker for DO routing, deploy config. The wire format ([`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md)) is unchanged; only the transport differs from the Node `ws` reference.
+- **UI multiplayer mode** — a `useRemoteMatch` hook that mirrors `useMatch` but drives state from server pushes; settings toggle to play local vs remote.
 - **New games** — Knockout Whist (variable seat count), Spades (partnerships), Euchre (bowers). See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md) and §10 in `artifact/PROJECT.md`.
 
 ---

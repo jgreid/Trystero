@@ -42,7 +42,7 @@ describe('InProcessServer: handshake', () => {
     const { server } = wireUp(whist);
     playerIds.forEach((playerId, i) => {
       server.connect(playerId, (msg) => {
-        if (msg.kind === 'welcome') seatsAssigned[i] = msg.seat;
+        if (msg.kind === 'welcome' && msg.seat !== null) seatsAssigned[i] = msg.seat;
       });
     });
     for (const playerId of playerIds) {
@@ -60,7 +60,7 @@ describe('InProcessServer: handshake', () => {
     });
     server.handle({
       kind: 'join',
-      wireVersion: 999 as unknown as 1,
+      wireVersion: 999 as unknown as 2,
       playerId: 'p0',
     });
     expect(errors).toHaveLength(1);
@@ -211,9 +211,9 @@ describe('InProcessServer: opponents see no card-id leakage', () => {
     );
     playerIds.forEach((playerId, i) => {
       server.connect(playerId, (msg) => {
-        if (msg.kind === 'state' && playerId === 'p1' && msg.hand) {
+        if (msg.kind === 'state' && playerId === 'p1' && msg.view) {
           // Serialize and check: opponents' card ids must not appear.
-          sentToOpponent.push(JSON.stringify(msg.hand));
+          sentToOpponent.push(JSON.stringify(msg.view));
         }
         clients[i]!.receive(msg);
       });
