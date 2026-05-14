@@ -132,6 +132,33 @@ describe('spectator: subscribe and observe', () => {
     expect(err?.kind === 'error' && err.code).toBe('spectate-failed');
   });
 
+  it('join after spectate for the same playerId is rejected (symmetric to the above)', () => {
+    // Reverse direction of the previous test: spectate first, then attempt
+    // to join with the same playerId. handleJoin must refuse — a single
+    // playerId can be seated OR a spectator, never both. Earlier wire v2
+    // releases had handleSpectate's collision guard but not handleJoin's,
+    // so this path would silently register the playerId as both.
+    const server = new InProcessServer({ def: whist, rng: mulberry32(15), targetScore: 5 });
+    const inbox: ServerMessage[] = [];
+    server.connect('eve', (msg) => inbox.push(msg));
+    server.handle({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'eve' });
+    // Spectator subscribed successfully.
+    expect(server.spectatorCount()).toBe(1);
+
+    // Same playerId now sends `join`. Server must refuse.
+    server.handle({ kind: 'join', wireVersion: WIRE_VERSION, playerId: 'eve' });
+
+    // No seat assigned, spectator subscription unchanged.
+    const seatErrors = inbox.filter((m) => m.kind === 'error');
+    expect(seatErrors.length).toBeGreaterThanOrEqual(1);
+    expect(server.spectatorCount()).toBe(1);
+    // Whatever error code we returned, it should NOT silently succeed
+    // (no second welcome with a seat).
+    const welcomes = inbox.filter((m): m is Extract<ServerMessage, { kind: 'welcome' }> => m.kind === 'welcome');
+    expect(welcomes).toHaveLength(1);
+    expect(welcomes[0]!.seat).toBeNull(); // the spectator welcome
+  });
+
   it('spectator submitting a move → not-your-turn', () => {
     const server = new InProcessServer({ def: whist, rng: mulberry32(6), targetScore: 5 });
     for (const playerId of playerIds) {

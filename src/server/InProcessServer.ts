@@ -160,6 +160,17 @@ export class InProcessServer {
       });
       return;
     }
+    if (this.spectators.has(msg.playerId)) {
+      // Symmetric to handleSpectate's seat-collision check: a playerId
+      // can be seated OR a spectator, never both. A client that wants to
+      // upgrade from spectator → seated should `leave` first, then `join`.
+      this.sendTo(msg.playerId, {
+        kind: 'error',
+        code: 'unknown-player',
+        message: `playerId ${msg.playerId} is already spectating; cannot join as a seated player`,
+      });
+      return;
+    }
     if (this.seatBindings.size >= 4) {
       this.sendTo(msg.playerId, {
         kind: 'error',

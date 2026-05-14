@@ -23,6 +23,7 @@ import type {
   PassSelectionView,
   PlayerView,
   ProjectedPhase,
+  SpectatorPassSelection,
   SpectatorPhase,
   SpectatorView,
 } from './types.js';
@@ -113,7 +114,7 @@ function projectPhaseForSpectator(phase: HandPhase): SpectatorPhase {
       return phase;
     case 'passing': {
       const sel = phase.pass.selections;
-      const projected: SeatTuple<PassSelectionView> = [
+      const projected: SeatTuple<SpectatorPassSelection> = [
         maskedSelection(sel[0]),
         maskedSelection(sel[1]),
         maskedSelection(sel[2]),
@@ -139,5 +140,5 @@ function passSelectionFor(
   return sel === null ? { state: 'awaiting' } : { state: 'committed' };
 }
 
-const maskedSelection = (sel: readonly Card[] | null): PassSelectionView =>
+const maskedSelection = (sel: readonly Card[] | null): SpectatorPassSelection =>
   sel === null ? { state: 'awaiting' } : { state: 'committed' };

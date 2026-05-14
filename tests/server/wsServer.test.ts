@@ -10,7 +10,7 @@ import { tacticianBot } from '../../src/bots/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { WsClient, WsServer } from '../../src/server/index.js';
 import { WIRE_VERSION } from '../../src/wire/index.js';
-import { encodeClient } from '../../src/wire/serialize.js';
+import { decodeServer, encodeClient } from '../../src/wire/serialize.js';
 import type { ServerMessage } from '../../src/wire/types.js';
 import { Buffer } from 'node:buffer';
 import WebSocket from 'ws';
@@ -42,6 +42,15 @@ async function startServer(seed = 1, targetScore = 5): Promise<{ url: string; se
   cleanups.push(() => server.close());
   return { url: `ws://${host}:${port}`, server };
 }
+
+const closeSock = (sock: WebSocket): Promise<void> => new Promise<void>((r) => {
+  if (sock.readyState === WebSocket.CLOSED) {
+    r();
+    return;
+  }
+  sock.once('close', () => r());
+  sock.close();
+});
 
 describe('WsServer: four tactician bots play a full match over WS', () => {
   it('reaches matchOver and returns winners', async () => {
@@ -127,16 +136,74 @@ describe('WsServer: rejoin after socket drop', () => {
   }, 15_000);
 });
 
-describe('WsServer: bad input handling', () => {
-  const closeSock = (sock: WebSocket): Promise<void> => new Promise<void>((r) => {
-    if (sock.readyState === WebSocket.CLOSED) {
-      r();
-      return;
-    }
-    sock.once('close', () => r());
-    sock.close();
-  });
+describe('WsServer: supersede race', () => {
+  it('a second open socket for the same playerId does NOT wipe the new sink when the old socket closes', async () => {
+    // Regression: the close handler used to call server.disconnect(playerId)
+    // unconditionally. That call fires AFTER the supersede branch in
+    // dispatch has already registered the new socket's sink — so the old
+    // socket's close handler would silently wipe the new sink and any
+    // subsequent server-to-client message (broadcast, ping reply, etc.)
+    // would be lost.
+    //
+    // Why we use a partial seating + ping rather than four bots: with the
+    // match in progress, bot WsClients drive it to conclusion in
+    // milliseconds and we'd race against `matchOver`. Holding just one
+    // seat keeps the match in "match-not-started" with a stable server,
+    // so we can isolate the supersede + close-handler interaction.
+    const { url } = await startServer(101);
 
+    // Raw socket #1 joins as playerId 'A'. We don't fill all four seats —
+    // the match stays unstarted, no state pushes happen on their own.
+    const sockA1 = new WebSocket(url);
+    cleanups.push(() => closeSock(sockA1));
+    await new Promise<void>((r) => sockA1.once('open', () => r()));
+    sockA1.send(encodeClient({
+      kind: 'join',
+      wireVersion: WIRE_VERSION,
+      playerId: 'A',
+    }));
+    await new Promise<void>((r) => setTimeout(r, 50));
+
+    // Raw socket #2 arrives as playerId 'A' WITHOUT sockA1 closing first.
+    // dispatch's supersede branch should: (a) close sockA1 with 4000,
+    // (b) register a NEW sink under 'A', (c) handle the rejoin. The bug
+    // was that sockA1's eventual close handler would then wipe the sink
+    // registered in step (b).
+    const sockA2 = new WebSocket(url);
+    cleanups.push(() => closeSock(sockA2));
+    const onA2: ServerMessage[] = [];
+    sockA2.on('message', (data) => {
+      const dec = decodeServer(data.toString('utf-8'));
+      if (dec.ok) onA2.push(dec.value);
+    });
+    await new Promise<void>((r) => sockA2.once('open', () => r()));
+    sockA2.send(encodeClient({
+      kind: 'rejoin',
+      wireVersion: WIRE_VERSION,
+      playerId: 'A',
+      lastStateVersion: 0,
+    }));
+
+    // Wait long enough for sockA1's superseded-close event to fire on the
+    // server side. 200ms is generous for a localhost loopback.
+    await new Promise<void>((r) => setTimeout(r, 200));
+
+    // Now fire a ping. The server's reply has to find the sink we just
+    // registered for 'A' — if the close handler wiped it, no pong comes
+    // back and the assertion fails.
+    sockA2.send(encodeClient({
+      kind: 'ping',
+      playerId: 'A',
+      timestamp: 12345,
+    }));
+    await new Promise<void>((r) => setTimeout(r, 100));
+
+    expect(onA2.some((m) => m.kind === 'welcome' && m.resumed)).toBe(true);
+    expect(onA2.some((m) => m.kind === 'pong')).toBe(true);
+  }, 10_000);
+});
+
+describe('WsServer: bad input handling', () => {
   it('drops binary frames without crashing', async () => {
     const { url } = await startServer(3);
     const sock = new WebSocket(url);

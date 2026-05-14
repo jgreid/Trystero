@@ -54,6 +54,15 @@ export type PassSelectionView =
   | { readonly state: 'committed' }
   | { readonly state: 'visible'; readonly cards: readonly Card[] };
 
+/**
+ * Spectator-side narrowing of PassSelectionView. Spectators never see
+ * another player's card contents, so `state: 'visible'` is unrepresentable.
+ * The type system enforces what the runtime invariant guarantees.
+ */
+export type SpectatorPassSelection =
+  | { readonly state: 'awaiting' }
+  | { readonly state: 'committed' };
+
 /** Seated player's view of the current phase. */
 export type ProjectedPhase =
   | {
@@ -76,13 +85,31 @@ export type ProjectedPhase =
   | { readonly kind: 'scoring'; readonly result: HandScoreResult };
 
 /**
- * Spectator's view of the current phase. Identical to ProjectedPhase except
- * passing selections never carry card contents — every seat is just
- * 'awaiting' | 'committed'. We reuse PassSelectionView so spectator views and
- * seated views are structurally comparable, with the runtime invariant that a
- * spectator's selections never hold `state: 'visible'`.
+ * Spectator's view of the current phase. Identical to ProjectedPhase
+ * except passing selections cannot be `state: 'visible'` — spectators
+ * never see card contents. Encoded in the type system via
+ * `SpectatorPassSelection` so consumers don't have to handle the
+ * impossible-for-spectators 'visible' case.
  */
-export type SpectatorPhase = ProjectedPhase;
+export type SpectatorPhase =
+  | {
+      readonly kind: 'bidding';
+      readonly bidder: SeatIndex;
+      readonly bids: BidsState;
+      readonly hookForbidden: Bid | null;
+    }
+  | {
+      readonly kind: 'passing';
+      readonly direction: PassDirection;
+      readonly selections: SeatTuple<SpectatorPassSelection>;
+    }
+  | {
+      readonly kind: 'playing';
+      readonly trick: ActiveTrick;
+      readonly currentPlayer: SeatIndex;
+      readonly tricksPlayed: number;
+    }
+  | { readonly kind: 'scoring'; readonly result: HandScoreResult };
 
 // ─── Views ──────────────────────────────────────────────────────────────────
 

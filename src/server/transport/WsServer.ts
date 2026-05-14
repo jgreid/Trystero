@@ -94,18 +94,19 @@ export class WsServer {
     return this.server;
   }
 
-  /** Close all sockets and the listening server. */
+  /**
+   * Close all sockets and the listening server.
+   * `wss.close()` waits for connected clients to finish closing, so we
+   * fire the per-socket close frames and then await the single server
+   * promise rather than tracking each socket individually.
+   */
   async close(): Promise<void> {
-    const closes: Promise<void>[] = [];
     for (const sock of this.wss.clients) {
       sock.close(1001, 'server shutting down');
     }
-    closes.push(
-      new Promise<void>((resolve, reject) => {
-        this.wss.close((err) => (err ? reject(err) : resolve()));
-      }),
-    );
-    await Promise.all(closes);
+    await new Promise<void>((resolve, reject) => {
+      this.wss.close((err) => (err ? reject(err) : resolve()));
+    });
   }
 
   // ─── Connection lifecycle ──────────────────────────────────────────────
@@ -142,13 +143,19 @@ export class WsServer {
       const reason = reasonBuf.toString('utf-8');
       this.opts.onSocketEvent?.({ kind: 'close', remote, code, reason });
       const playerId = this.playerBySocket.get(sock);
-      if (playerId !== undefined) {
+      // Only release the server-side sink if THIS socket is still the
+      // active sink for `playerId`. If a fresh socket has already
+      // superseded us (see the supersede branch in `dispatch`), the
+      // server.connect call there registered the new sink under this
+      // playerId — calling disconnect now would wipe it.
+      if (
+        playerId !== undefined &&
+        this.socketsByPlayer.get(playerId) === sock
+      ) {
         // Treat socket-drop as transport disconnect, not a clean leave:
         // the seat binding survives so a `rejoin` can resume.
         this.server.disconnect(playerId);
-        if (this.socketsByPlayer.get(playerId) === sock) {
-          this.socketsByPlayer.delete(playerId);
-        }
+        this.socketsByPlayer.delete(playerId);
       }
     });
 

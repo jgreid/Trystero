@@ -42,9 +42,14 @@ import { WIRE_VERSION } from './types.js';
 
 // ─── Primitives ─────────────────────────────────────────────────────────────
 
-const seatIndexSchema = z
-  .union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])
-  .transform((v) => v as SeatIndex);
+// `z.union` of integer literals already produces the literal-union type
+// 0|1|2|3, which equals SeatIndex — no transform needed.
+const seatIndexSchema = z.union([
+  z.literal(0),
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+]);
 
 const suitSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'wizard', 'jester']);
 
