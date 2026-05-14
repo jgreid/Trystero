@@ -9,3 +9,10 @@ export { InProcessServer } from './InProcessServer.js';
 export type { ServerOptions, ServerSink, TraceEvent } from './InProcessServer.js';
 export { LocalClient } from './LocalClient.js';
 export type { LocalClientOptions } from './LocalClient.js';
+
+// WebSocket transport. Node-only — depends on `ws`. The browser-side client
+// uses the global `WebSocket` and the same wire layer; no Node code path.
+export { WsServer } from './transport/WsServer.js';
+export type { WsServerOptions, WsTraceEvent } from './transport/WsServer.js';
+export { WsClient } from './transport/WsClient.js';
+export type { WsClientOptions } from './transport/WsClient.js';

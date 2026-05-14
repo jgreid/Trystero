@@ -1,12 +1,16 @@
 // Wire-format serialization.
 //
-// Plain JSON.stringify / JSON.parse, wrapped with version checking and basic
-// shape validation. We don't (yet) ship a schema validator (zod / typebox)
-// because the wire types are small and stable; if/when this grows we can
-// drop a real validator in here without touching call sites.
+// JSON.stringify on the way out, JSON.parse + zod schema on the way in.
+// Three gates before a message reaches the reducer:
+//   1. Oversize: reject before allocating a parse buffer.
+//   2. JSON parse: structural validity.
+//   3. Zod schema: per-message-kind shape + handshake version negotiation.
+//
+// All paths return a `DecodeResult` — never throw. The fuzz suite
+// (tests/wire/fuzz.test.ts) enforces this for arbitrary input.
 
-import { WIRE_VERSION } from './types.js';
 import type { ClientMessage, ServerMessage } from './types.js';
+import { parseClientMessage, parseServerMessage } from './schema.js';
 
 // Hard cap on a single wire message. A full-hand PlayerView for the busiest
 // games (Hearts, 52 cards × ~80B of JSON per card) sits comfortably under
@@ -32,58 +36,40 @@ export interface DecodeError {
 export type DecodeResult<T> = { readonly ok: true; readonly value: T } | DecodeError;
 
 export function decodeClient(raw: string): DecodeResult<ClientMessage> {
-  if (raw.length > MAX_WIRE_BYTES) {
-    return { ok: false, code: 'oversize', message: `message exceeds ${MAX_WIRE_BYTES}B (got ${raw.length}B)` };
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch (e: unknown) {
-    return { ok: false, code: 'parse', message: e instanceof Error ? e.message : 'unknown parse error' };
-  }
-  if (!isObject(parsed) || typeof (parsed as { kind?: unknown }).kind !== 'string') {
-    return { ok: false, code: 'shape', message: 'missing or invalid "kind"' };
-  }
-  const m = parsed as { kind: string; wireVersion?: unknown };
-  // `join` messages carry the version negotiation. Other client messages
-  // assume the version was checked at handshake time.
-  if (m.kind === 'join') {
-    if (m.wireVersion !== WIRE_VERSION) {
-      return {
-        ok: false,
-        code: 'wire-version-mismatch',
-        message: `expected wireVersion=${WIRE_VERSION}, got ${String(m.wireVersion)}`,
-      };
-    }
-  }
-  return { ok: true, value: parsed as unknown as ClientMessage };
+  const pre = preDecode(raw);
+  if (!pre.ok) return pre;
+  const result = parseClientMessage(pre.value);
+  if (!result.ok) return result;
+  return { ok: true, value: result.value };
 }
 
 export function decodeServer(raw: string): DecodeResult<ServerMessage> {
+  const pre = preDecode(raw);
+  if (!pre.ok) return pre;
+  const result = parseServerMessage(pre.value);
+  if (!result.ok) return result;
+  return { ok: true, value: result.value };
+}
+
+// ─── Internal ──────────────────────────────────────────────────────────────
+
+function preDecode(raw: string): DecodeResult<unknown> {
   if (raw.length > MAX_WIRE_BYTES) {
-    return { ok: false, code: 'oversize', message: `message exceeds ${MAX_WIRE_BYTES}B (got ${raw.length}B)` };
+    return {
+      ok: false,
+      code: 'oversize',
+      message: `message exceeds ${MAX_WIRE_BYTES}B (got ${raw.length}B)`,
+    };
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch (e: unknown) {
-    return { ok: false, code: 'parse', message: e instanceof Error ? e.message : 'unknown parse error' };
+    return {
+      ok: false,
+      code: 'parse',
+      message: e instanceof Error ? e.message : 'unknown parse error',
+    };
   }
-  if (!isObject(parsed) || typeof (parsed as { kind?: unknown }).kind !== 'string') {
-    return { ok: false, code: 'shape', message: 'missing or invalid "kind"' };
-  }
-  const m = parsed as { kind: string; wireVersion?: unknown };
-  if (m.kind === 'welcome') {
-    if (m.wireVersion !== WIRE_VERSION) {
-      return {
-        ok: false,
-        code: 'wire-version-mismatch',
-        message: `expected wireVersion=${WIRE_VERSION}, got ${String(m.wireVersion)}`,
-      };
-    }
-  }
-  return { ok: true, value: parsed as unknown as ServerMessage };
+  return { ok: true, value: parsed };
 }
-
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);

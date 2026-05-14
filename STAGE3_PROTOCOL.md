@@ -5,6 +5,10 @@ specifies the **shape** of messages exchanged between client and server. The
 **transport** (WebSocket, WebTransport, IPC, RTC) is a separate layer; the
 shape is transport-agnostic.
 
+A reference WebSocket transport ships in `src/server/transport/`
+(Node-side via the `ws` package). Cloudflare Workers / Durable Objects is
+the next deployment target; the wire format is unchanged.
+
 ## Trust model
 
 The server holds the canonical `MatchState` and `HandState`. It runs the
@@ -32,17 +36,50 @@ Trust boundaries:
 
 ## Versioning
 
-`WIRE_VERSION = 1`. Both parties exchange it in the first message of a
-session (`ClientJoin` and `ServerWelcome`). Mismatch → session aborts with
-`wire-version-mismatch`. Versions bump on incompatible changes; migration
-shims would live in `src/wire/migrations/` if/when needed.
+`WIRE_VERSION = 2`. Both parties exchange it in the first message of a
+session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
+`ServerWelcome`). Mismatch → session aborts with `wire-version-mismatch`.
+Migration shims would live in `src/wire/migrations/` if/when needed.
 
 Non-handshake messages don't include `wireVersion` (it's been negotiated).
+
+### History
+
+- **v1** — initial: join / leave / move / ping; welcome / state / error /
+  pong / matchOver. State pushes carried a `hand: PlayerView | null`.
+- **v2** — added `rejoin` (resume after transport drop) and `spectate`
+  (read-only subscription). Welcome / state now carry
+  `view: PlayerView | SpectatorView | null`; welcome's `seat` is nullable
+  for spectators; welcome includes a `resumed: boolean` flag.
+
+## Schema validation
+
+`decodeClient(raw)` is a total function: any input → `DecodeResult`,
+never throws. Three gates run in order:
+
+1. **Oversize** — strings longer than `MAX_WIRE_BYTES` (64KB) are
+   rejected before `JSON.parse` allocates a buffer.
+2. **JSON parse** — structural validity.
+3. **Zod schema** — per-message-kind shape (discriminated on `kind`) plus
+   handshake version negotiation. Strict for `ClientMessage` (every field
+   validated; out-of-range values rejected). Shape-only for
+   `ServerMessage` (top-level fields typed; nested `view` passes through —
+   clients trust their own server's projection).
+
+The zod schemas live in `src/wire/schema.ts`. They use
+`z.discriminatedUnion('kind', […])` so the parsed type narrows per `kind`
+automatically.
 
 ## Client → Server
 
 ```ts
-type ClientMessage = ClientJoin | ClientLeave | ClientMove | ClientPing;
+type ClientMessage =
+  | ClientJoin
+  | ClientRejoin
+  | ClientSpectate
+  | ClientLeave
+  | ClientMove
+  | ClientPing;
 ```
 
 ### `join`
@@ -51,8 +88,53 @@ type ClientMessage = ClientJoin | ClientLeave | ClientMove | ClientPing;
 { kind: 'join', wireVersion, playerId, displayName? }
 ```
 
-Initiates a session. Server replies with `welcome` (seat assignment) or
-`error` (`wire-version-mismatch`, `match-not-started`, `unknown-player`).
+Initiates a fresh session. Server replies with `welcome` (seat assignment,
+`resumed: false`) or `error` (`wire-version-mismatch`,
+`match-not-started`).
+
+If the `playerId` is already bound to a seat, the server treats the join
+as a reconnect and routes to rejoin semantics — the same playerId can't
+hold two seats.
+
+### `rejoin`
+
+```ts
+{ kind: 'rejoin', wireVersion, playerId, lastStateVersion }
+```
+
+Reconnects after a transport drop. Requires the `playerId` to still be
+bound to a seat on the server (i.e. the player had `join`-ed earlier and
+hasn't sent `leave`). Server replies with `welcome` carrying
+`resumed: true` and the current projected state for this seat. If the
+match has already concluded, the server also replays `matchOver`.
+
+Rejection codes:
+
+- `wire-version-mismatch` — handshake version is wrong.
+- `rejoin-failed` — `playerId` is not bound to a seat (never joined, or
+  released the seat with `leave`).
+
+`lastStateVersion` is currently a hint (logged for diagnostics; the
+welcome itself carries the full current state). A future revision may use
+it to ship a state-delta instead of a full reprojection.
+
+### `spectate`
+
+```ts
+{ kind: 'spectate', wireVersion, playerId, displayName? }
+```
+
+Subscribes as a read-only spectator. Spectators do NOT consume a seat —
+a match with four seated players and any number of spectators is still
+"ready" to start. They receive `welcome` (with `seat: null`) and every
+subsequent `state` push, both carrying a `SpectatorView` (no hand
+contents; passing selections always masked as `awaiting` / `committed`).
+Spectators cannot submit moves; doing so returns `not-your-turn`.
+
+Rejection codes:
+
+- `wire-version-mismatch`
+- `spectate-failed` — `playerId` collides with a seated player.
 
 ### `leave`
 
@@ -60,8 +142,13 @@ Initiates a session. Server replies with `welcome` (seat assignment) or
 { kind: 'leave', playerId }
 ```
 
-Clean disconnect. Server marks the seat as unattended; whether the match
-continues with a bot or pauses is server policy (out of scope here).
+Clean disconnect. Server releases the seat (or removes the spectator
+subscription). A subsequent `rejoin` for the same playerId returns
+`rejoin-failed`.
+
+Distinguished from a transport-level disconnect (socket drop): a drop
+keeps the seat binding so `rejoin` can resume. Send `leave` for
+intentional exits, let the socket close for transient drops.
 
 ### `move`
 
@@ -69,20 +156,20 @@ continues with a bot or pauses is server policy (out of scope here).
 { kind: 'move', playerId, seq, basedOnStateVersion, move }
 ```
 
-The interesting one. Three guards:
+Three guards:
 
 1. **`seq`** is a per-client monotonic counter. Server rejects
-   `out-of-order-seq` if it goes backward. Lets the server be idempotent on
-   retries.
+   `out-of-order-seq` if it goes backward. Lets the server be idempotent
+   on retries.
 
-2. **`basedOnStateVersion`** is the last `stateVersion` the client saw. If
-   the server has advanced since (a bot played, another player moved),
-   server rejects with `stale-state` and the client resyncs from the next
-   `state` push. Optimistic concurrency, no locks.
+2. **`basedOnStateVersion`** is the last `stateVersion` the client saw.
+   If the server has advanced since (a bot played, another player moved),
+   server rejects with `stale-state` and the client resyncs from the
+   next `state` push. Optimistic concurrency, no locks.
 
 3. **`move`** is the engine `Move` tagged union — `bid | passSelect | play`.
-   Server validates via `validateMove` and rejects with `not-your-turn` /
-   `illegal-move` if necessary.
+   Server validates via `validateMove` and rejects with `not-your-turn`
+   or `illegal-move` if necessary.
 
 ### `ping`
 
@@ -90,35 +177,55 @@ The interesting one. Three guards:
 { kind: 'ping', playerId, timestamp }
 ```
 
-Server echoes with `pong`. Used for liveness detection and RTT measurement.
+Server echoes with `pong`. Used for liveness detection and RTT
+measurement.
 
 ## Server → Client
 
 ```ts
-type ServerMessage = ServerWelcome | ServerState | ServerError | ServerPong | ServerMatchOver;
+type ServerMessage =
+  | ServerWelcome
+  | ServerState
+  | ServerError
+  | ServerPong
+  | ServerMatchOver;
 ```
 
 ### `welcome`
 
 ```ts
-{ kind: 'welcome', wireVersion, seat, playerId, stateVersion, match, hand }
+{
+  kind: 'welcome',
+  wireVersion,
+  seat,          // SeatIndex | null  (null = spectator)
+  playerId,
+  stateVersion,
+  resumed,       // boolean — true if this was a rejoin
+  match,
+  view,          // PlayerView | SpectatorView | null
+}
 ```
 
-Sent in response to `join`. Carries the player's seat assignment and the
-initial projected state.
+Sent in response to `join`, `rejoin`, or `spectate`. Carries the
+player's seat assignment (or null) and the initial projected state.
+
+`resumed: true` indicates the welcome came from a rejoin and the
+client should drop any local optimistic state in favor of the
+server's view.
 
 ### `state`
 
 ```ts
-{ kind: 'state', stateVersion, match, hand }
+{ kind: 'state', stateVersion, match, view }
 ```
 
-Pushed after every state change. **`hand` is projected for the receiving
-seat** — `projectHandFor(state, seat)`. Different clients receive different
-`hand` payloads for the same server state.
+Pushed after every state change. **`view` is projected for the
+receiving client** — `projectHandFor(state, seat)` for seated players,
+`projectForSpectator(state)` for spectators. Different clients receive
+different `view` payloads for the same server state.
 
-`stateVersion` is monotonic across the session. Clients use the latest one
-in their next `basedOnStateVersion`.
+`stateVersion` is monotonic across the session. Clients use the latest
+one in their next `basedOnStateVersion`.
 
 ### `error`
 
@@ -126,19 +233,23 @@ in their next `basedOnStateVersion`.
 { kind: 'error', code, message, seq? }
 ```
 
-Move rejection or session-level failure. `seq` (when present) is the client
-seq that failed, so the client can correlate.
+Move rejection or session-level failure. `seq` (when present) is the
+client seq that failed, so the client can correlate.
 
 Codes:
 
 - `wire-version-mismatch` — protocol incompatible
-- `not-your-turn` — wrong phase or out-of-turn play
-- `illegal-move` — engine rejected (illegal card, bid out of range, hook rule)
+- `not-your-turn` — wrong phase, out-of-turn play, or move from a
+  spectator
+- `illegal-move` — engine rejected (illegal card, bid out of range, hook
+  rule)
 - `stale-state` — `basedOnStateVersion` is behind
 - `out-of-order-seq` — `seq` went backward or skipped
 - `unknown-player` — `playerId` not in this session
 - `match-not-started` — `move` arrived before `welcome`
 - `match-over` — `move` arrived after match end
+- `rejoin-failed` — `rejoin` for an unbound `playerId`
+- `spectate-failed` — `spectate` for a `playerId` that's already seated
 
 ### `pong`
 
@@ -152,51 +263,81 @@ Codes:
 { kind: 'matchOver', winners, finalScores }
 ```
 
-Sent once when the match concludes. `winners` may be multiple seats on a
-tie; for `lowScoreWins` games the winner has the lowest score.
+Sent once when the match concludes. `winners` may be multiple seats on
+a tie; for `lowScoreWins` games the winner has the lowest score. A
+client that joins or spectates after the match has concluded receives
+`matchOver` immediately after their `welcome` so the terminal screen
+can render without polling.
 
 ## Projection rules
 
 `projectHandFor(state, seat)` produces a `PlayerView`:
 
-- **`hand`**: the player's own cards, full contents.
-- **`handSizes`**: per-seat card counts (public — every player can count cards in person).
-- **`wonCards`**: per-seat won-card piles (public).
-- **`completedTricks`**: full history.
-- **`trump`, `breakStatus`, `bids`**: verbatim from server state.
-- **`phase`**: see below.
+- `kind: 'seated'`
+- `hand`: the player's own cards, full contents
+- `handSizes`: per-seat card counts (public — every player can count
+  cards in person)
+- `wonCards`: per-seat won-card piles (public)
+- `completedTricks`: full history
+- `trump`, `breakStatus`, `bids`: verbatim from server state
+- `phase`: see below
+
+`projectForSpectator(state)` produces a `SpectatorView`:
+
+- `kind: 'spectator'`
+- **No `seat`, no `hand`**
+- Same public fields as PlayerView
+- Passing selections **always masked** — `awaiting` or `committed`,
+  never `visible`
 
 ### Phase projection
 
-The engine `HandPhase` and the wire `ProjectedPhase` diverge in one place:
-`passing`. Other phases pass through verbatim.
+The engine `HandPhase` and the wire projected phase diverge in one
+place: `passing`. Other phases pass through verbatim.
 
 ```ts
 type PassSelectionView =
   | { state: 'awaiting' }                            // hasn't selected
   | { state: 'committed' }                           // selected; cards hidden
-  | { state: 'visible'; cards: readonly Card[] };    // own seat only
+  | { state: 'visible'; cards: readonly Card[] };    // own seat only (PlayerView)
 ```
 
 Rationale: showing the count tells UIs "all four players ready" without
-leaking the contents. Contents are revealed only once the pass-swap fires
-server-side (after which they're part of `state.hands`, projected normally).
+leaking the contents. Contents are revealed only once the pass-swap
+fires server-side (after which they're part of `state.hands`, projected
+normally).
 
-## Reference implementation
+## Reference implementations
 
-`src/server/InProcessServer.ts` is the canonical server reducer. It consumes
-`ClientMessage` and broadcasts projected `ServerMessage` to subscribed
-clients via plain callbacks. No transport — drop-in for any I/O layer.
+`src/server/InProcessServer.ts` is the canonical server reducer. It
+consumes `ClientMessage` and broadcasts projected `ServerMessage` to
+subscribed clients via plain callbacks. No transport — drop-in for any
+I/O layer.
 
 `src/server/LocalClient.ts` is a bot-driven client. It receives a
-`ServerWelcome` / `ServerState`, reconstructs an engine `HandState` (with
-opponents' hands filled with placeholders — only their lengths are read
-by determinizing bots), runs a `BotStrategy`, and emits a `ClientMove`.
+`ServerWelcome` / `ServerState`, reconstructs an engine `HandState`
+(with opponents' hands filled with placeholders — only their lengths
+are read by determinizing bots), runs a `BotStrategy`, and emits a
+`ClientMove`.
 
-`bin/demo.ts` wires both together: four bot-driven `LocalClient`s join,
-play a full match, and the wire trace is printed. Run with
-`npm run demo -- whist` (or any other game id; `quiet` as the second arg
-suppresses the trace).
+`src/server/transport/WsServer.ts` wraps `InProcessServer` with a `ws`
+WebSocketServer. Each socket binds lazily to a `playerId` on its first
+identifying message. Socket drops call `server.disconnect(playerId)`
+(keeps the seat) so a fresh socket + `rejoin` can resume cleanly.
+
+`src/server/transport/WsClient.ts` is the Node-side WebSocket client
+used by the demo and integration tests; it wraps a `LocalClient` and
+the encode/decode round-trip.
+
+`bin/demo.ts` wires everything in-process: four bot-driven
+`LocalClient`s join, play a full match, and the wire trace is printed.
+Run with `npm run demo -- whist` (or any other game id; `quiet` as the
+second arg suppresses the trace).
+
+`bin/wsdemo.ts` exercises the actual WebSocket adapter: four bots
+connect over real frames, play a full match, and optionally a spectator
+watches. Run with `npm run wsdemo -- whist` or
+`npm run wsdemo -- whist --spectate`.
 
 ## Server reducer pattern
 
@@ -233,7 +374,15 @@ function onClientMove(msg: ClientMove): void {
       kind: 'state',
       stateVersion,
       match: projectMatch(match),
-      hand: projectHandFor(hand, seat),
+      view: projectHandFor(hand, seat),
+    });
+  }
+  for (const spectatorId of spectators) {
+    send(spectatorId, {
+      kind: 'state',
+      stateVersion,
+      match: projectMatch(match),
+      view: projectForSpectator(hand),
     });
   }
 }
@@ -245,28 +394,26 @@ need the wire layer.
 
 ## What's not specified here
 
-- **Transport**. WebSocket framing, RTC data channels, message ordering
-  guarantees. The wire format assumes ordered, reliable delivery; the
-  transport layer is responsible for providing that.
-- **Authentication**. `playerId` is opaque here. Real implementations need
-  an auth layer (JWT, session cookie, OAuth) that maps a real identity to a
-  `playerId`.
-- **Lobby / matchmaking**. How players find a match and get assigned to a
-  server instance.
-- **Reconnection**. The current `welcome` returns initial state. On
-  reconnect, a future revision should support `rejoin` with the last seen
-  `stateVersion` to detect missed updates.
-- **Schema validation at runtime**. We do a coarse shape check (`kind` is a
-  string, top-level is an object). A real implementation may want zod /
-  typebox to validate field-by-field; we kept the dependency footprint
-  minimal.
+- **Cloudflare Workers / Durable Objects deployment.** The next
+  deployment target. The Durable Object holds one `InProcessServer` per
+  match; a lobby Worker assigns DO ids on `join`. The wire format is
+  unchanged; only the transport differs from the Node `ws` reference.
+- **Authentication.** `playerId` is opaque here. Real implementations
+  need an auth layer (JWT, session cookie, OAuth) that maps a real
+  identity to a `playerId`.
+- **Lobby / matchmaking.** How players find a match and get assigned to
+  a server instance.
+- **State diffs.** `state` currently re-sends the full projection. A
+  future revision could ship JSON Patch deltas against the prior
+  `stateVersion` (a `view` field would still appear in the initial
+  `welcome` for resynchronization).
 
 ## Future work
 
-- **Zod / typebox runtime schema** for every message type, replacing the
-  current ad-hoc shape checks.
-- **Compression**: server pushes can be diffs against prior `stateVersion`
-  rather than full views.
-- **Spectator mode**: a read-only `PlayerView` with no `seat` and no hand.
+- **Cloudflare transport** (Workers + DOs + WS).
+- **Compression** via state-delta pushes (see above).
 - **Chat / emotes**: a `ClientChat` / `ServerChat` pair, orthogonal to
   game-state messages.
+- **Per-seat disconnect indicator**: surface a `disconnected: SeatTuple<boolean>`
+  on the `MatchView` so UIs can show "Bob is reconnecting…" without
+  requiring out-of-band signals.
