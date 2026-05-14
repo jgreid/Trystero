@@ -517,7 +517,16 @@ export function App() {
         </aside>
       </div>
 
-      {/* Phase-active widget for the viewer seat */}
+      {/*
+        Phase-active widget for the viewer seat.
+        V3 kept the hand cards visible at all times the seat had a hand —
+        through bidding AND play — so the bidder could see what they were
+        bidding on. The bid prompt + cards stacked vertically in the hand
+        bar (artifact:7087-7160). V4 replicates the stack: BidPicker on top,
+        HandFan (disabled) below, so cards remain glanceable while bidding.
+        PassPicker has its own internal fan (it's a card-selection UI),
+        so we don't render HandFan during passing.
+      */}
       <div className="mt-4 flex flex-col items-center gap-3">
         {humanIsBidding && hand.phase.kind === 'bidding' && def.bidding && (
           <BidPicker
@@ -535,7 +544,7 @@ export function App() {
             receiverName={passReceiverName(hand, playerNames, viewerSeat)}
           />
         )}
-        {hand.phase.kind === 'playing' && (
+        {(hand.phase.kind === 'playing' || hand.phase.kind === 'bidding') && (
           <HandFan
             def={def}
             state={hand}
@@ -820,8 +829,19 @@ function Table({
         <TrickArea
           trick={hand.phase.kind === 'playing' ? hand.phase.trick : { leadSuit: null, plays: [] }}
           trumpSuit={hand.trump.suit}
+          ineligibleSuit={hand.trump.ineligible}
+          breakStatus={hand.breakStatus}
           lastTrick={lastTrick}
           resolved={resolvedTrick}
+          currentPlayer={
+            hand.phase.kind === 'playing' ? hand.phase.currentPlayer : null
+          }
+          isHumanTurn={
+            hand.phase.kind === 'playing' &&
+            hand.phase.currentPlayer === viewerSeat &&
+            seats[viewerSeat] === 'human'
+          }
+          gameId={gameId}
           playerNames={playerNames}
           viewerSeat={viewerSeat}
         />

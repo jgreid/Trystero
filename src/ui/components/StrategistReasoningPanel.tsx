@@ -17,6 +17,10 @@ export function StrategistReasoningPanel({ reasoning, playerName, seat }: PanelP
   const top5 = reasoning.candidates.slice(0, 5);
   if (top5.length === 0) return null;
 
+  // V3 (artifact:6837) ranked candidates by share of total visits — gives a
+  // quick sense of how peaked the search was.
+  const totalVisits = reasoning.candidates.reduce((s, c) => s + c.visits, 0) || 1;
+
   return (
     <div
       className="rounded-xl p-3"
@@ -56,6 +60,7 @@ export function StrategistReasoningPanel({ reasoning, playerName, seat }: PanelP
             : IS_RED[c.suit as keyof typeof IS_RED]
               ? 'var(--t-red)'
               : 'var(--t-text)';
+          const pct = Math.round((c.visits / totalVisits) * 100);
           return (
             <li
               key={c.cardId}
@@ -77,8 +82,19 @@ export function StrategistReasoningPanel({ reasoning, playerName, seat }: PanelP
                 </span>
                 <span style={{ color: cardColor, fontSize: '1.1rem' }}>{suitChar}</span>
               </div>
-              <div className="flex items-baseline gap-3 text-xs" style={{ color: 'var(--t-text-2)' }}>
-                <span title="visits">v {c.visits}</span>
+              <div
+                className="flex items-baseline gap-2 text-xs tabular-nums"
+                style={{ color: 'var(--t-text-2)' }}
+              >
+                <span title="visits" style={{ color: 'var(--t-text-fade)' }}>
+                  {c.visits}v
+                </span>
+                <span
+                  title="share of total visits"
+                  style={{ color: chosen ? 'var(--t-gold-bright)' : 'var(--t-text-3)' }}
+                >
+                  {pct}%
+                </span>
                 <span title="mean value" style={{ color: 'var(--t-gold-mid)' }}>
                   μ {c.meanValue.toFixed(2)}
                 </span>
@@ -87,6 +103,17 @@ export function StrategistReasoningPanel({ reasoning, playerName, seat }: PanelP
           );
         })}
       </ol>
+      <div
+        className="mt-2 border-t pt-1.5 text-center text-[9px] uppercase"
+        style={{
+          borderColor: 'var(--t-border-soft)',
+          color: 'var(--t-text-fader)',
+          fontFamily: 'Outfit, sans-serif',
+          letterSpacing: '0.2em',
+        }}
+      >
+        visits · share · mean value
+      </div>
     </div>
   );
 }
