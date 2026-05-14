@@ -249,6 +249,18 @@ export function App() {
     setSettings({ ...settings, paused: !settings.paused });
   }, [settings, setSettings]);
 
+  // Reset cumulative stats when the seat-strategy combo changes — the panel
+  // accumulates across hands of a single strategy lineup (V3 parity). Game
+  // change is already handled by useMatch's def-change effect (resets log).
+  const prevSeatsRef = useRef<readonly string[]>(settings.seats);
+  useEffect(() => {
+    const prev = prevSeatsRef.current;
+    const next = settings.seats;
+    if (prev.length === next.length && prev.every((v, i) => v === next[i])) return;
+    prevSeatsRef.current = next;
+    resetStats();
+  }, [settings.seats, resetStats]);
+
   // ─── Theme + reduced motion ─────────────────────────────────────────────
   useEffect(() => {
     const root = document.documentElement;
@@ -1101,6 +1113,17 @@ function isMatchInProgress(
   if (match.cumulativeScores.some((s) => s !== 0)) return true;
   if (hand.completedTricks.length > 0) return true;
   if (hand.bids.some((b) => b !== null)) return true;
+  // In-flight progress that wasn't covered by completedTricks/bids alone:
+  // a card already played in the current trick, or Hearts pass selections
+  // made. Without these, opening the splash mid-trick wrongly suppressed
+  // the "current match will be discarded" caution.
+  if (hand.phase.kind === 'playing' && hand.phase.trick.plays.length > 0) return true;
+  if (
+    hand.phase.kind === 'passing' &&
+    hand.phase.pass.selections.some((s) => s !== null)
+  ) {
+    return true;
+  }
   return false;
 }
 

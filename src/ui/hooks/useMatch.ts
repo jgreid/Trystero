@@ -244,10 +244,20 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   // the UI layer (the engine stays atomic) by tracking when completedTricks
   // grew and gating the bot driver + signaling the UI to keep the trick
   // visible during the hold.
+  //
+  // First-run sentinel (`null`): if the hook hydrates from a persisted
+  // snapshot with completedTricks already > 0, we DO NOT want to fire a
+  // spurious hold on mount — the trick was resolved long ago. The ref is
+  // null until the first effect runs, then syncs to the current count
+  // without engaging the hold.
   const [trickHoldActive, setTrickHoldActive] = useState(false);
-  const lastCompletedCountRef = useRef(0);
+  const lastCompletedCountRef = useRef<number | null>(null);
   useEffect(() => {
     const len = hand.completedTricks.length;
+    if (lastCompletedCountRef.current === null) {
+      lastCompletedCountRef.current = len;
+      return;
+    }
     if (len === 0) {
       // New hand was dealt — reset the tracker silently.
       lastCompletedCountRef.current = 0;
