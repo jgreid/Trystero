@@ -28,6 +28,48 @@ describe('Strategist: tiny iteration budget completes hands cleanly', () => {
   }
 });
 
+describe('Strategist: timeBudgetMs early-exits long iteration runs', () => {
+  // The intent of timeBudgetMs is for tight-CPU environments (e.g. CF
+  // Workers ~10ms / WS event). We ask for 100k iterations but cap at
+  // 50ms — well below the time 100k unbounded iterations would take —
+  // and assert (a) chooseCard returns a legal card, (b) wall-clock
+  // didn't blow past the budget by more than the per-iteration cost.
+  it('respects timeBudgetMs even when iterations is unbounded-large', () => {
+    const def = whist;
+    const match = makeMatch(def);
+    const hand = dealHand(def, match, mulberry32(7));
+    if (hand.phase.kind !== 'playing') throw new Error('expected playing');
+    const seat = hand.phase.currentPlayer;
+
+    const bot = makeStrategistBot({ iterations: 100_000, timeBudgetMs: 50 });
+    const t0 = Date.now();
+    const card = bot.chooseCard({ state: hand, def, seat, rng: mulberry32(11) });
+    const elapsed = Date.now() - t0;
+
+    // Card must be one of the legal moves for that seat.
+    const legalIds = new Set(def.legalMoves(hand, seat).map((c) => c.id));
+    expect(legalIds.has(card.id)).toBe(true);
+
+    // Tolerance: budget + 1 iteration's worth of work + check interval.
+    // Empirically a single Whist iteration is well under 5ms; we allow
+    // 300ms ceiling to keep the test stable on noisy CI.
+    expect(elapsed).toBeLessThan(300);
+  });
+
+  it('still completes when timeBudgetMs is generous and iterations is small', () => {
+    // Sanity: a generous time budget with a small iteration count
+    // should hit the iteration cap, not the time cap.
+    const def = whist;
+    const match = makeMatch(def);
+    const hand = dealHand(def, match, mulberry32(2));
+    if (hand.phase.kind !== 'playing') throw new Error('expected playing');
+    const seat = hand.phase.currentPlayer;
+    const bot = makeStrategistBot({ iterations: 8, timeBudgetMs: 60_000 });
+    const card = bot.chooseCard({ state: hand, def, seat, rng: mulberry32(3) });
+    expect(card).toBeDefined();
+  });
+});
+
 describe('Strategist: tree reuse correctness', () => {
   it('populates reasoning with visits on a multi-legal turn', () => {
     const bot = makeStrategistBot({ iterations: 32 });

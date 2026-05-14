@@ -158,7 +158,28 @@ export interface StrategistConfig {
   readonly iterations?: number;
   /** UCB1 exploration constant. Default sqrt(2). */
   readonly exploration?: number;
+  /**
+   * Wall-clock budget for `chooseCard` in milliseconds. When set, the
+   * MCTS iteration loop early-exits as soon as Date.now() − start >=
+   * budget. Both bounds apply (whichever fires first); leaving
+   * `iterations` at the default with `timeBudgetMs` set is the typical
+   * "do as much as you can in this time" usage.
+   *
+   * Time is sampled every `TIME_BUDGET_CHECK_INTERVAL` iterations so
+   * the syscall overhead doesn't dominate small budgets. Single-iteration
+   * cost varies with hand size (~0.1ms on warm caches; ~1ms in early-hand
+   * states with 13-card determinizations), so a 10ms budget yields
+   * 10–100 iterations in practice.
+   *
+   * Intended for environments with hard CPU caps — e.g. Cloudflare
+   * Workers (~10ms per WS event for hibernated DOs) or thin-client
+   * devices. Local play should leave this unset.
+   */
+  readonly timeBudgetMs?: number;
 }
+
+/** Sample Date.now() every N iterations rather than every iteration. */
+const TIME_BUDGET_CHECK_INTERVAL = 8;
 
 function defaultIterations(cardsLeft: number): number {
   if (cardsLeft >= 10) return 200;
@@ -220,7 +241,20 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
       root = new MctsNode(null);
     }
 
+    const budgetMs = config.timeBudgetMs;
+    const startMs = budgetMs !== undefined ? Date.now() : 0;
     for (let it = 0; it < iterations; it++) {
+      // Wall-clock budget: sample sparsely so the syscall doesn't dominate
+      // short budgets. The first iteration always runs (no chance to exceed
+      // before any work happens), so `it > 0` is the right guard.
+      if (
+        budgetMs !== undefined &&
+        it > 0 &&
+        it % TIME_BUDGET_CHECK_INTERVAL === 0 &&
+        Date.now() - startMs >= budgetMs
+      ) {
+        break;
+      }
       let world: HandState;
       try {
         world = determinize(def, state, seat, rng);
