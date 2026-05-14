@@ -46,6 +46,12 @@ import {
 import { StrategistReasoningPanel } from './components/StrategistReasoningPanel.js';
 import { WelcomeModal } from './components/WelcomeModal.js';
 
+// Remote mode is opt-in (Settings → Network); keep the WebSocket transport
+// + reconstruction off the first-paint critical path.
+const RemoteApp = lazy(() =>
+  import('./RemoteApp.js').then((m) => ({ default: m.RemoteApp })),
+);
+
 // Code-split: these surfaces are off the first-paint critical path
 // (settings + summary modals are only opened on user action; replay viewer
 // and tournament summary are opened post-game). Vite emits separate chunks
@@ -77,8 +83,32 @@ const SEAT_LABEL: Record<SeatPosition, string> = {
   east: 'E',
 };
 
+// App owns settings and routes between modes. Each branch is a distinct
+// component so React's Rules-of-Hooks count stays stable per render — the
+// branches use the shared settings via props rather than re-calling
+// useSettings (which would split state into two separate stores).
 export function App() {
-  const { settings, setSettings, initialGame, persistGame, clearGame } = useSettings();
+  const settingsResult = useSettings();
+  const { settings, setSettings } = settingsResult;
+  if (settings.mode === 'remote') {
+    return (
+      <Suspense fallback={null}>
+        <RemoteApp
+          settings={settings}
+          onSwitchToLocal={() => setSettings({ ...settings, mode: 'local' })}
+        />
+      </Suspense>
+    );
+  }
+  return <LocalApp settingsResult={settingsResult} />;
+}
+
+interface LocalAppProps {
+  readonly settingsResult: ReturnType<typeof useSettings>;
+}
+
+function LocalApp({ settingsResult }: LocalAppProps) {
+  const { settings, setSettings, initialGame, persistGame, clearGame } = settingsResult;
 
   const namesRef = useRef<readonly [string, string, string, string] | null>(null);
   if (namesRef.current === null) namesRef.current = pickRandomBotNames();

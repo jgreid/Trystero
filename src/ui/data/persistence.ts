@@ -29,6 +29,16 @@ export type SeatStrategyId =
 
 export type Theme = 'night' | 'light';
 
+/**
+ * Match driver mode.
+ *   - 'local': useMatch runs the engine locally; bots are policies in this tab.
+ *   - 'remote': useRemoteMatch consumes a server-authoritative wire transport.
+ *
+ * Remote mode is opt-in pending Cloudflare Workers + DO deployment (Phase E).
+ * The default is 'local'.
+ */
+export type MatchMode = 'local' | 'remote';
+
 export interface SettingsSnapshot {
   readonly gameId: GameId;
   readonly seats: readonly [SeatStrategyId, SeatStrategyId, SeatStrategyId, SeatStrategyId];
@@ -45,6 +55,10 @@ export interface SettingsSnapshot {
    * is human.
    */
   readonly paused: boolean;
+  /** Local engine vs. server-authoritative wire mode. Defaults to 'local'. */
+  readonly mode: MatchMode;
+  /** WebSocket URL for remote mode. Empty string when unset. */
+  readonly remoteUrl: string;
 }
 
 export interface MatchSnapshot {
@@ -68,6 +82,8 @@ export const DEFAULT_SETTINGS: SettingsSnapshot = {
   showBotReasoning: false,
   showBotSpeech: true,
   paused: false,
+  mode: 'local',
+  remoteUrl: '',
 };
 
 // ─── I/O ────────────────────────────────────────────────────────────────────
