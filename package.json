@@ -17,7 +17,8 @@
     "wsdemo": "tsx bin/wsdemo.ts",
     "dev": "vite",
     "ui:build": "vite build",
-    "ui:preview": "vite preview"
+    "ui:preview": "vite preview",
+    "bundle:check": "tsx bin/check-bundle-size.ts"
   },
   "dependencies": {
     "react": "^18.3.1",

@@ -1,0 +1,118 @@
+// Bundle size budget check.
+//
+// Run after `npm run ui:build`. Walks dist/assets/* and gzip-sizes each
+// file, then compares against per-pattern budgets defined below. Exits
+// non-zero on overshoot. Intended for CI to catch accidental bundle
+// bloat (e.g. forgetting to lazy-load a new modal, importing zod into a
+// hot path, pulling in a heavy dep).
+//
+// Budgets are in kilobytes (gzipped). They include a ~20% headroom over
+// the current measured sizes so genuine growth has room before tripping
+// the gate. When a budget trips, either:
+//   - the change really needs the headroom → bump the budget here, or
+//   - the new code shouldn't ship synchronously → lazy-import it.
+//
+// Usage:
+//   npm run ui:build && tsx bin/check-bundle-size.ts
+//   tsx bin/check-bundle-size.ts --json   # machine-readable output
+
+import { gzipSync } from 'node:zlib';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+interface Budget {
+  readonly pattern: RegExp;
+  readonly maxKbGz: number;
+  readonly description: string;
+}
+
+const DIST_DIR = 'dist/assets';
+
+// Order matters: first pattern wins. Specific patterns before generic ones.
+const BUDGETS: readonly Budget[] = [
+  { pattern: /^index-.*\.js$/, maxKbGz: 100, description: 'Main entry chunk' },
+  { pattern: /^SettingsModal-.*\.js$/, maxKbGz: 5, description: 'Settings modal (lazy)' },
+  { pattern: /^ReplayViewer-.*\.js$/, maxKbGz: 4, description: 'Replay viewer (lazy)' },
+  { pattern: /^TournamentSummary-.*\.js$/, maxKbGz: 4, description: 'Tournament summary (lazy)' },
+  { pattern: /\.css$/, maxKbGz: 8, description: 'CSS bundle' },
+  { pattern: /\.js$/, maxKbGz: 30, description: 'Other lazy chunks (catch-all)' },
+];
+
+interface FileReport {
+  readonly file: string;
+  readonly rawKb: number;
+  readonly gzKb: number;
+  readonly budgetKb: number | null;
+  readonly description: string | null;
+  readonly overBudget: boolean;
+}
+
+function findBudget(file: string): Budget | null {
+  for (const b of BUDGETS) if (b.pattern.test(file)) return b;
+  return null;
+}
+
+function kb(bytes: number): number {
+  return Math.round((bytes / 1024) * 100) / 100;
+}
+
+function main(): void {
+  const json = process.argv.includes('--json');
+  let entries: readonly string[];
+  try {
+    entries = readdirSync(DIST_DIR).sort();
+  } catch {
+    console.error(`bundle-budget: ${DIST_DIR} not found — run 'npm run ui:build' first.`);
+    process.exit(2);
+  }
+
+  const reports: FileReport[] = [];
+  for (const file of entries) {
+    const full = join(DIST_DIR, file);
+    if (!statSync(full).isFile()) continue;
+    const buf = readFileSync(full);
+    const gz = gzipSync(buf);
+    const budget = findBudget(file);
+    reports.push({
+      file,
+      rawKb: kb(buf.byteLength),
+      gzKb: kb(gz.byteLength),
+      budgetKb: budget?.maxKbGz ?? null,
+      description: budget?.description ?? null,
+      overBudget: budget !== null && gz.byteLength > budget.maxKbGz * 1024,
+    });
+  }
+
+  const overruns = reports.filter((r) => r.overBudget);
+
+  if (json) {
+    console.log(JSON.stringify({ reports, overruns: overruns.length }, null, 2));
+    process.exit(overruns.length > 0 ? 1 : 0);
+  }
+
+  console.log('Bundle size budget check (gzipped)');
+  console.log('─'.repeat(78));
+  console.log('File                                       Raw KB   Gz KB   Budget   Status');
+  console.log('─'.repeat(78));
+  for (const r of reports) {
+    const status = r.budgetKb === null
+      ? '(no budget)'
+      : r.overBudget
+        ? `OVER by ${(r.gzKb - r.budgetKb).toFixed(2)}KB`
+        : `ok (${((r.gzKb / r.budgetKb) * 100).toFixed(0)}%)`;
+    const budget = r.budgetKb === null ? '   —  ' : `${r.budgetKb.toString().padStart(5)}KB`;
+    console.log(
+      `${r.file.padEnd(42)} ${r.rawKb.toFixed(2).padStart(7)}  ${r.gzKb
+        .toFixed(2)
+        .padStart(6)}   ${budget}   ${status}`,
+    );
+  }
+  console.log('─'.repeat(78));
+  if (overruns.length > 0) {
+    console.error(`${overruns.length} file(s) over budget. See bin/check-bundle-size.ts.`);
+    process.exit(1);
+  }
+  console.log(`All ${reports.length} files within budget.`);
+}
+
+main();

@@ -1,0 +1,44 @@
+// Per-game smoke: every game in the catalog must reach a playable table.
+//
+// This catches three real failure modes the unit suite can't:
+//   1. A game's intro page crashes on render (catalog/JSX bug).
+//   2. The deal pipeline throws for a particular def (missing botHints, etc.).
+//   3. The hand fan fails to mount for a game's hand size (e.g. variable
+//      hand size in Knockout Whist tripping the layout).
+//
+// We assert presence of the per-seat hand fan, which is the canonical
+// "table is playable" signal.
+
+import { expect, test } from '@playwright/test';
+
+const GAMES: ReadonlyArray<{ readonly name: RegExp; readonly id: string }> = [
+  { name: /sloppy seconds/i, id: 'sloppySeconds' },
+  { name: /^whist$/i, id: 'whist' },
+  { name: /oh hell/i, id: 'ohHell' },
+  { name: /hearts/i, id: 'hearts' },
+  { name: /wizard/i, id: 'wizard' },
+  { name: /diminishing whist/i, id: 'diminishingWhist' },
+];
+
+for (const game of GAMES) {
+  test(`${game.id}: picker → intro → table reaches a playable hand`, async ({ page }) => {
+    // Wipe storage so every test starts on the picker (not a resumed match).
+    await page.addInitScript(() => window.localStorage.clear());
+    await page.goto('/');
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+
+    // Picker: tile labelled with game name.
+    await dialog.getByRole('button', { name: game.name }).first().click();
+
+    // Intro: Begin advances to the table.
+    await page.getByRole('button', { name: /^begin$/i }).click();
+
+    // Welcome modal closes.
+    await expect(dialog).not.toBeVisible();
+
+    // Hand fan mounts with seat-0's cards. Aria-label includes the count.
+    await expect(page.getByLabel(/Your hand: \d+ cards?/)).toBeVisible({ timeout: 10_000 });
+  });
+}

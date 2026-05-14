@@ -38,6 +38,9 @@ jobs:
       - name: Production build
         run: npm run ui:build
 
+      - name: Bundle size budget
+        run: npm run bundle:check
+
   bench-smoke:
     # Advisory: runs the empirical-ladder bench at N=100 and prints results.
     # Does NOT gate the build — known gaps vs v3.0 PROJECT.md numbers are
