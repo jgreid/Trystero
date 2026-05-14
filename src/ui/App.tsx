@@ -87,9 +87,10 @@ export function App() {
   if (namesRef.current === null) namesRef.current = pickRandomBotNames();
   const botNames = namesRef.current;
 
-  // Welcome modal — open on first visit (no persisted settings), closed
-  // afterwards.
-  const [welcomeOpen, setWelcomeOpen] = useState(initialGame === null);
+  // Welcome modal — opens on every mount (V3 parity). Even returning users
+  // see the splash; closing it (X / Esc / picking the same game) leaves any
+  // persisted match intact so they can continue.
+  const [welcomeOpen, setWelcomeOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const gameId: GameId = settings.gameId;
@@ -230,7 +231,7 @@ export function App() {
   const effectivePaused =
     settings.paused && observationMode && tournament?.active !== true;
 
-  const { match, hand, log, submit, advance, reset, stepOnce, resetStats } = useMatch({
+  const { match, hand, log, submit, advance, reset, stepOnce, resetStats, trickHoldActive } = useMatch({
     def,
     seats: settings.seats,
     botSpeed: settings.botSpeed,
@@ -370,7 +371,10 @@ export function App() {
   const bids = hand.bids;
 
   const gameOver = match.winners !== null && match.winners.length > 0;
-  const showSummary = hand.phase.kind === 'scoring' && !welcomeOpen && !settingsOpen;
+  // Defer the hand summary until the trick-hold completes — otherwise the
+  // last trick's 4 cards get covered by the modal before the player sees them.
+  const showSummary =
+    hand.phase.kind === 'scoring' && !welcomeOpen && !settingsOpen && !trickHoldActive;
   const showHandoff = handoffTarget !== null;
 
   const humanIsActive =
@@ -386,7 +390,7 @@ export function App() {
 
   return (
     <div
-      className="min-h-screen px-4 py-6 font-sans lg:px-8 lg:py-8"
+      className="min-h-screen px-4 py-4 font-sans lg:px-6 lg:py-5"
       style={{ background: 'var(--t-bg)', color: 'var(--t-text)' }}
     >
       <LiveAnnouncer message={announcement} />
@@ -405,7 +409,7 @@ export function App() {
         via DOM order + `lg:order-*` so the table never disappears below the
         fold on phones.
       */}
-      <div className="grid gap-6 lg:grid-cols-[290px_minmax(0,1fr)_270px]">
+      <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)_250px]">
         <section className="order-2 space-y-3 lg:order-1">
           {observationMode && (
             <ObservationPanel
@@ -456,6 +460,8 @@ export function App() {
             tricksWon={tricksWon}
             handCounts={handCounts}
             lastTrick={lastTrick}
+            resolvedTrick={trickHoldActive ? lastTrick : null}
+            trickHoldActive={trickHoldActive}
             dealer={hand.dealer}
             bids={bids}
             viewerSeat={viewerSeat}
@@ -500,7 +506,7 @@ export function App() {
       </div>
 
       {/* Phase-active widget for the viewer seat */}
-      <div className="mt-6 flex flex-col items-center gap-4">
+      <div className="mt-4 flex flex-col items-center gap-3">
         {humanIsBidding && hand.phase.kind === 'bidding' && def.bidding && (
           <BidPicker
             maxBid={def.bidding.maxBid(handCounts[viewerSeat])}
@@ -521,7 +527,7 @@ export function App() {
           <HandFan
             def={def}
             state={hand}
-            enabled={humanIsPlaying && !showSummary}
+            enabled={humanIsPlaying && !showSummary && !trickHoldActive}
             onPlay={handleHumanPlay}
             viewerSeat={viewerSeat}
           />
@@ -533,14 +539,23 @@ export function App() {
           currentGameId={gameId}
           matchInProgress={isMatchInProgress(match, hand)}
           onBegin={(id) => {
-            setSettings({ ...settings, gameId: id });
+            const switchingGames = id !== gameId;
+            const inProgress = isMatchInProgress(match, hand);
+            if (switchingGames) {
+              // Different game: setSettings triggers useMatch's def-change
+              // effect which deals a fresh match. Clear the persisted
+              // snapshot for the old game so a refresh can't revive it.
+              setSettings({ ...settings, gameId: id });
+              clearGame();
+            } else if (inProgress) {
+              // Same game, explicit restart (the CTA was labeled "Restart …"
+              // and the in-progress caution was shown). Discard + re-deal.
+              clearGame();
+              reset();
+            }
+            // Same game, no progress yet → splash dismissal only. Keep the
+            // hand that was already dealt at mount.
             setWelcomeOpen(false);
-            // Same game → useMatch.def-change effect won't fire, so reset
-            // manually. Different game → def-change re-deals automatically,
-            // but the persisted snapshot (for the old game) needs clearing
-            // so a refresh doesn't restore the stale match.
-            clearGame();
-            if (id === gameId) reset();
           }}
           onOpenRules={() => {
             setWelcomeOpen(false);
@@ -634,7 +649,7 @@ function Header({
 }) {
   return (
     <header
-      className="mb-6 flex items-baseline justify-between border-b pb-3"
+      className="mb-4 flex items-baseline justify-between border-b pb-2"
       style={{ borderColor: 'var(--t-border-soft)' }}
     >
       <div className="flex items-center gap-3">
@@ -698,6 +713,10 @@ interface TableProps {
   readonly tricksWon: readonly [number, number, number, number];
   readonly handCounts: readonly [number, number, number, number];
   readonly lastTrick: CompletedTrick | null;
+  /** When set, the trick-area renders this trick as held-resolved (V3 1.4s beat). */
+  readonly resolvedTrick: CompletedTrick | null;
+  /** True while the held-resolved trick is on screen — affects trick-counter math. */
+  readonly trickHoldActive: boolean;
   readonly dealer: SeatIndex;
   readonly bids: readonly (number | null)[];
   readonly viewerSeat: SeatIndex;
@@ -714,6 +733,8 @@ function Table({
   tricksWon,
   handCounts,
   lastTrick,
+  resolvedTrick,
+  trickHoldActive,
   dealer,
   bids,
   viewerSeat,
@@ -737,13 +758,15 @@ function Table({
       className="relative grid gap-3 overflow-x-auto"
       style={{
         gridTemplateColumns: 'minmax(120px, 170px) minmax(0, 1fr) minmax(120px, 170px)',
-        gridTemplateRows: 'auto 360px auto',
+        // Tightened from 360px middle row + 540 floor → 280 / 420 so the table
+        // plus hand fan fits under a ~768px laptop chrome budget.
+        gridTemplateRows: 'auto 280px auto',
         background:
           'radial-gradient(circle at 50% 35%, var(--t-felt-1), var(--t-felt-2) 60%, var(--t-felt-3) 100%)',
         border: '1px solid var(--t-felt-border)',
         borderRadius: 16,
         padding: 12,
-        minHeight: 540,
+        minHeight: 420,
         boxShadow: 'inset 0 0 60px var(--t-felt-shadow)',
       }}
     >
@@ -786,10 +809,32 @@ function Table({
           trick={hand.phase.kind === 'playing' ? hand.phase.trick : { leadSuit: null, plays: [] }}
           trumpSuit={hand.trump.suit}
           lastTrick={lastTrick}
+          resolved={resolvedTrick}
           playerNames={playerNames}
           viewerSeat={viewerSeat}
         />
       </div>
+
+      {/*
+        "Trick N / total" overlay — V3 parity (artifact:6798-6804).
+        During the hold, show the trick that's still on screen (don't preview
+        the next one); during play, show the in-progress trick number.
+      */}
+      {(hand.phase.kind === 'playing' || hand.phase.kind === 'scoring') && (() => {
+        const total = handCounts[0] + hand.completedTricks.length;
+        if (total === 0) return null;
+        const shown = trickHoldActive || hand.phase.kind === 'scoring'
+          ? hand.completedTricks.length
+          : Math.min(hand.completedTricks.length + 1, total);
+        return (
+          <div
+            className="pointer-events-none absolute left-3 top-3 text-xs uppercase tracking-widest"
+            style={{ color: 'var(--t-text-dim)', fontFamily: 'Outfit, sans-serif' }}
+          >
+            trick {shown} / {total}
+          </div>
+        );
+      })()}
 
       <div className="col-start-3 row-start-2 flex flex-col items-stretch gap-1">
         <SeatSlot
