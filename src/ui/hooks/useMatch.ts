@@ -250,8 +250,16 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   // spurious hold on mount — the trick was resolved long ago. The ref is
   // null until the first effect runs, then syncs to the current count
   // without engaging the hold.
+  //
+  // The hold timer is stored in a ref (NOT returned as the effect's cleanup)
+  // because the effect's own `setTrickHoldActive(true)` triggers a re-render
+  // → the cleanup function would fire before the timer expired and cancel
+  // it, leaving `trickHoldActive` permanently true. Storing the timer ref
+  // means it survives effect re-runs and only clears when we explicitly
+  // want it to (on a new hand).
   const [trickHoldActive, setTrickHoldActive] = useState(false);
   const lastCompletedCountRef = useRef<number | null>(null);
+  const trickHoldTimerRef = useRef<number | null>(null);
   useEffect(() => {
     const len = hand.completedTricks.length;
     if (lastCompletedCountRef.current === null) {
@@ -259,19 +267,37 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       return;
     }
     if (len === 0) {
-      // New hand was dealt — reset the tracker silently.
+      // New hand was dealt — reset the tracker and clear any pending hold.
       lastCompletedCountRef.current = 0;
-      if (trickHoldActive) setTrickHoldActive(false);
+      if (trickHoldTimerRef.current !== null) {
+        window.clearTimeout(trickHoldTimerRef.current);
+        trickHoldTimerRef.current = null;
+      }
+      setTrickHoldActive(false);
       return;
     }
     if (len > lastCompletedCountRef.current) {
       lastCompletedCountRef.current = len;
+      if (trickHoldTimerRef.current !== null) {
+        window.clearTimeout(trickHoldTimerRef.current);
+      }
       setTrickHoldActive(true);
-      const handle = window.setTimeout(() => setTrickHoldActive(false), TRICK_HOLD_MS);
-      return () => window.clearTimeout(handle);
+      trickHoldTimerRef.current = window.setTimeout(() => {
+        trickHoldTimerRef.current = null;
+        setTrickHoldActive(false);
+      }, TRICK_HOLD_MS);
     }
-    return undefined;
-  }, [hand.completedTricks.length, trickHoldActive]);
+  }, [hand.completedTricks.length]);
+  // Clear any pending hold timer on unmount.
+  useEffect(
+    () => () => {
+      if (trickHoldTimerRef.current !== null) {
+        window.clearTimeout(trickHoldTimerRef.current);
+        trickHoldTimerRef.current = null;
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!currentBotSeat) return;

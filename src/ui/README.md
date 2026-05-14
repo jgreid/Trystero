@@ -32,7 +32,8 @@ src/ui/
 │   ├── SettingsModal.tsx    Rules / Game / Bots / Visual tabs
 │   ├── SpeechBubble.tsx     per-seat ephemeral line render
 │   ├── StrategistReasoningPanel.tsx  top-5 MCTS candidates
-│   ├── TournamentControls.tsx  Run 10/50/200/1000 + Stop
+│   ├── ObservationPanel.tsx    pause/step + Run 10/50/200/1000 + Stop (left aside)
+│   ├── StatsPanel.tsx          cumulative wins/avg/total + win-share bar (left aside)
 │   ├── TournamentSummary.tsx   this-run + cumulative stats modal
 │   ├── TrickArea.tsx        compass-orientated trick display
 │   ├── TricksBoard.tsx      per-seat tricks side panel
