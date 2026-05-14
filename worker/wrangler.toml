@@ -1,0 +1,41 @@
+# Trystero Cloudflare Worker — Stage 3 deployment.
+#
+# Deploys a single Worker that:
+#   - Routes /match/:gameId/:matchId/ws to a per-match Durable Object
+#     instance (one DO per match, identified by gameId:matchId).
+#   - Hosts /healthz and /api/lobby/create-match for client convenience.
+#
+# Per-match Durable Object: MatchRoom. Wraps InProcessServer with the
+# WebSocket Hibernation API so the DO can evict from memory between
+# moves without dropping client connections.
+#
+# Deploy: from this directory, run:
+#   npm install
+#   npx wrangler deploy
+#
+# Local dev:
+#   npx wrangler dev   # starts on http://127.0.0.1:8787
+
+name = "trystero"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+# nodejs_compat is NOT enabled — the engine + wire layer use only standard
+# JS APIs. If a future feature pulls in Node built-ins, flip this on.
+
+# WebSocket hibernation requires DOs.
+[[durable_objects.bindings]]
+name = "MATCH_ROOM"
+class_name = "MatchRoom"
+
+# DO migration: classes must be declared in a migration before they can be
+# used. v1 introduces MatchRoom.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MatchRoom"]
+
+# Limits / observability — defaults are fine for v1, customize as needed.
+[observability]
+enabled = true
+
+# CORS / headers are handled in code (see src/index.ts) so the wrangler
+# config stays minimal.

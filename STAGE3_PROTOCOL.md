@@ -392,17 +392,64 @@ Bot integration: server-side bots fill empty seats by reading the same
 state and emitting `Move`s through the same `applyMove` path. They never
 need the wire layer.
 
+## Cloudflare deployment (worker/)
+
+A reference Cloudflare Workers + Durable Objects deployment lives under
+`worker/`. The Worker (`worker/src/index.ts`) is the lobby/router; the
+Durable Object (`worker/src/MatchRoom.ts`) wraps `InProcessServer` with
+the WebSocket Hibernation API.
+
+Routing:
+
+```
+GET  /healthz                              → 200 ok
+GET  /api/lobby/create-match?game=:gameId  → { matchId, url }
+GET  /match/:gameId/:matchId/ws?playerId=  → 101 WebSocket upgrade
+                                              ↓
+                          MATCH_ROOM.idFromName(`${gameId}:${matchId}`)
+```
+
+Each `(gameId, matchId)` pair routes to a single Durable Object. The
+DO holds one `InProcessServer` instance and tags each accepted WS with
+the player's `playerId` so a hibernated wakeup can route inbound
+messages back without holding closures in memory.
+
+Deploy:
+
+```sh
+cd worker
+npm install
+npx wrangler login            # one-time
+npx wrangler deploy
+```
+
+Local development:
+
+```sh
+cd worker
+npx wrangler dev              # http://127.0.0.1:8787
+# In another terminal:
+npm run dev                   # UI on http://localhost:5173
+# Settings → Network: mode = remote, URL = ws://127.0.0.1:8787/match/whist/test123/ws
+```
+
+The worker re-uses the engine + wire layer verbatim — no parallel
+implementation. CI typechecks the worker via `npm run worker:typecheck`.
+
+State persistence: v1 keeps state in DO memory only. The DO is sticky
+to a colo and survives unless evicted. On full eviction (long idle),
+the match restarts from scratch — acceptable for short trick-taking
+matches (~5 minutes). v2 would serialize match state to
+DurableObjectStorage on each move so cold-starts resume cleanly.
+
 ## What's not specified here
 
-- **Cloudflare Workers / Durable Objects deployment.** The next
-  deployment target. The Durable Object holds one `InProcessServer` per
-  match; a lobby Worker assigns DO ids on `join`. The wire format is
-  unchanged; only the transport differs from the Node `ws` reference.
 - **Authentication.** `playerId` is opaque here. Real implementations
   need an auth layer (JWT, session cookie, OAuth) that maps a real
   identity to a `playerId`.
-- **Lobby / matchmaking.** How players find a match and get assigned to
-  a server instance.
+- **Lobby / matchmaking.** Today the client picks a `matchId` (or
+  receives one from `/api/lobby/create-match`); a real matchmaker would
+  pair players based on game preference, skill, and presence.
 - **State diffs.** `state` currently re-sends the full projection. A
   future revision could ship JSON Patch deltas against the prior
   `stateVersion` (a `view` field would still appear in the initial
@@ -410,7 +457,8 @@ need the wire layer.
 
 ## Future work
 
-- **Cloudflare transport** (Workers + DOs + WS).
+- **Persistence on each move** (DO storage write) so cold-start
+  hibernation resumes mid-match instead of restarting.
 - **Compression** via state-delta pushes (see above).
 - **Chat / emotes**: a `ClientChat` / `ServerChat` pair, orthogonal to
   game-state messages.

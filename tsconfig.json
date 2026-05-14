@@ -31,10 +31,14 @@
     "dist",
     "artifact",
     "src/ui",
+    "worker",
     // UI-touching tests typecheck under src/ui/tsconfig.json instead.
     "tests/handoff.test.ts",
     "tests/persistence.test.ts",
     "tests/replay.test.ts",
-    "tests/tournament.test.ts"
+    "tests/tournament.test.ts",
+    // Worker-touching tests reach into worker/src which references
+    // @cloudflare/workers-types. They typecheck under worker/tsconfig.json.
+    "tests/worker"
   ]
 }

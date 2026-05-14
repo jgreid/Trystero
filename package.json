@@ -18,7 +18,10 @@
     "dev": "vite",
     "ui:build": "vite build",
     "ui:preview": "vite preview",
-    "bundle:check": "tsx bin/check-bundle-size.ts"
+    "bundle:check": "tsx bin/check-bundle-size.ts",
+    "worker:dev": "npm --prefix worker run dev",
+    "worker:deploy": "npm --prefix worker run deploy",
+    "worker:typecheck": "npm --prefix worker run typecheck"
   },
   "dependencies": {
     "react": "^18.3.1",
