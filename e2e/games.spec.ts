@@ -18,6 +18,7 @@ const GAMES: ReadonlyArray<{ readonly name: RegExp; readonly id: string }> = [
   { name: /hearts/i, id: 'hearts' },
   { name: /wizard/i, id: 'wizard' },
   { name: /diminishing whist/i, id: 'diminishingWhist' },
+  { name: /^spades$/i, id: 'spades' },
 ];
 
 for (const game of GAMES) {

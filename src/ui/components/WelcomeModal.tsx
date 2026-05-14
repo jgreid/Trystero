@@ -181,7 +181,7 @@ function PickerStage({
             letterSpacing: '0.04em',
           }}
         >
-          Spades · Euchre · 500 · Pinochle
+          Euchre · 500 · Pinochle · Knockout Whist
         </div>
       </div>
 

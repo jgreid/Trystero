@@ -18,6 +18,7 @@ describe('worker: gameDefForId', () => {
       'hearts',
       'wizard',
       'diminishingWhist',
+      'spades',
     ]) {
       const def = gameDefForId(id);
       expect(def).not.toBeNull();
@@ -26,7 +27,7 @@ describe('worker: gameDefForId', () => {
   });
 
   it('returns null for unknown game ids', () => {
-    expect(gameDefForId('spades')).toBeNull();
+    expect(gameDefForId('euchre')).toBeNull();
     expect(gameDefForId('')).toBeNull();
     expect(gameDefForId('../../etc/passwd')).toBeNull();
   });

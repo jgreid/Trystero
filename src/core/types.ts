@@ -108,6 +108,8 @@ export interface BreakStatus {
   readonly secondBrokenAt?: string | null;
   /** Hearts: has a heart been played off-suit yet? */
   readonly heartsBroken?: boolean;
+  /** Spades: has a spade been played off-suit yet? Mirrors heartsBroken. */
+  readonly spadesBroken?: boolean;
 }
 
 // ─── Bids and passes ────────────────────────────────────────────────────────

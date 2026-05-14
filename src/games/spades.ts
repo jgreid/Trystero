@@ -1,0 +1,142 @@
+// Spades. 4-player partnership trick-taker. Seats (0, 2) vs (1, 3).
+//
+// Spades is fixed trump. Each player bids 0..13 individually; partners'
+// bids combine into a team bid. Score per team:
+//   - made (team tricks ≥ team bid): 10 × teamBid + extra tricks
+//   - missed:                         −10 × teamBid
+// Both partners receive the same team score (engine SeatTuple<number>
+// holds without modification — see modules/scoring.ts spadesPartnerPayoff).
+// Spades may not be led until "broken" by an off-suit play
+// (cannotLeadSpadesUntilBroken).
+//
+// First team to 500 wins. Negative cumulative scores are possible but the
+// "winners" check still maximizes per-seat cumulative — partners share the
+// same cumulative because they share each per-hand value.
+//
+// v1 limitations (deliberate scope cut, can grow in follow-ups):
+//   - **No sandbag tracking.** Real Spades penalizes 100 every 10 extras.
+//     Cross-hand state would need a place to live (MatchState extension);
+//     omitted for v1.
+//   - **No nil bonus.** Bidding 0 and taking 0 gives team payoff for the
+//     partner's bid + 0 extras (no special bonus). Adding nil means a
+//     per-seat side-channel; small follow-up.
+//   - **No partner-aware Tactician.** Falls back to 'trickMaximize'.
+//     Each player tries to make their own bid; uncoordinated but valid.
+//   - **No bowers** (those are Euchre).
+//
+// What this validates (the architectural bet from STAGE2_PLAN.md):
+//   - "The phase pipeline can absorb partnerships without engine changes."
+//     CONFIRMED: scoring writes the same per-team value to both partner
+//     seats; cumulative max-seat winner check still picks the winning
+//     partnership; UI/bot read of HandState / MatchState is unchanged.
+
+import type {
+  BiddingProtocol,
+  GameDef,
+  HandPhase,
+  SeatIndex,
+} from '../core/types.js';
+import { STANDARD_52 } from '../modules/deck.js';
+import {
+  cannotLeadSpadesUntilBroken,
+  intersectLegalMoves,
+  mustFollowLead,
+} from '../modules/legalMoves.js';
+import { leftOfDealer } from '../modules/firstLeader.js';
+import {
+  composeScoring,
+  spadesPartnerPayoff,
+  spadesPartnershipPayoff,
+} from '../modules/scoring.js';
+
+const HAND_SIZE = 13;
+
+// First bidder is left of dealer; no hook (partners are encouraged to
+// bid honestly; over-bidding is partner's problem too).
+const spadesBidding: BiddingProtocol = {
+  firstBidder: ({ dealer }) => (((dealer + 1) % 4) as SeatIndex),
+  hookRule: false,
+  maxBid: () => HAND_SIZE,
+  // Per-seat best-effort approximation. Real Spades payoff is a function
+  // of partner's bid + total team tricks; the protocol API is per-seat,
+  // so this models "this seat made its individual bid in isolation." The
+  // Forecaster MC bid optimizer will under-credit good team plays — a
+  // partner-aware payoff is a follow-up that requires API extension.
+  payoff: (tricks, bid) => spadesPartnerPayoff(tricks, bid),
+};
+
+const biddingPhaseFor = (firstBidder: SeatIndex): HandPhase => ({
+  kind: 'bidding',
+  bidder: firstBidder,
+  bids: [null, null, null, null],
+  hookForbidden: null,
+});
+
+export const spades: GameDef = {
+  id: 'spades',
+  name: 'Spades',
+  short: 'SP',
+
+  deck: STANDARD_52,
+  handSize: () => HAND_SIZE,
+  handsPerSeat: 4,
+
+  phaseSequence: ['bidding', 'playing', 'scoring'],
+  bidding: spadesBidding,
+
+  initialHandState: ({ dealer }) => {
+    const firstBidder = spadesBidding.firstBidder({ dealer });
+    return {
+      // Spades is fixed trump — no flipped indicator.
+      trump: { suit: 'spades', ineligible: null },
+      breakStatus: { spadesBroken: false },
+      bids: [null, null, null, null],
+      phase: biddingPhaseFor(firstBidder),
+    };
+  },
+
+  legalMoves: intersectLegalMoves(mustFollowLead, cannotLeadSpadesUntilBroken),
+
+  onCardPlayed: (ctx) => {
+    // Spades becomes "broken" when a spade is played off-suit (i.e., as
+    // a follower in a non-spades trick). Mirrors heartsBroken in Hearts.
+    if (
+      !ctx.breakStatus.spadesBroken &&
+      ctx.card.suit === 'spades' &&
+      ctx.leadSuit !== 'spades'
+    ) {
+      return {
+        trump: ctx.trump,
+        breakStatus: { ...ctx.breakStatus, spadesBroken: true },
+        trumpJustSet: false,
+      };
+    }
+    return { trump: ctx.trump, breakStatus: ctx.breakStatus, trumpJustSet: false };
+  },
+
+  firstLeader: leftOfDealer,
+
+  scoring: composeScoring([spadesPartnershipPayoff]),
+
+  defaultTargetScore: 500,
+  targetScorePresets: [200, 500, 1000],
+  lowScoreWins: false,
+
+  botHints: {
+    // Range of per-seat per-hand team payoff:
+    //   max: team bid 26, all tricks made → 10×26 + 0 extras = 260 (extras
+    //        only happen when teamBid < 13; max+extras peaks at teamBid=12
+    //        + 1 extra = 121; teamBid=13 + 0 extras = 130; teamBid=26 = 260.
+    //        260 is the ceiling.)
+    //   min: team bid 26, took 0 → −260.
+    // Span = 520; shift = 260 to make UCB1 reward non-negative.
+    mctsRewardScale: 520,
+    negativeScoreShift: 260,
+    // Partner-aware would be ideal; trickMaximize works because each
+    // seat tries to take its own bid (partial credit for the team).
+    tacticianStyle: 'trickMaximize',
+  },
+
+  rulesText:
+    'Partnership trick-taker. Seats (0,2) vs (1,3). Spades is fixed trump. Each player bids 0..13. Team payoff: made = 10 × teamBid + extras; missed = −10 × teamBid. Spades may not be led until broken. First team to 500 wins. (v1 omits sandbags and nil bonus.)',
+};

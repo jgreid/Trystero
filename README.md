@@ -7,7 +7,7 @@ A platform for trick-taking card games. Stage 2 of the project (the TypeScript e
 ## Where the project stands
 
 - **Stage 1 — shipped.** Single-file React artifact, five games on a true rules registry, six bots, IS-MCTS Strategist, tournament harness. Source: [`artifact/trystero.jsx`](./artifact/trystero.jsx), [`artifact/PROJECT.md`](./artifact/PROJECT.md), [`artifact/README.md`](./artifact/README.md).
-- **Stage 2 — in this directory.** TypeScript engine + Vite/React UI at feature parity with the v3.0 artifact: six games (the original five plus Diminishing Whist), six bots, settings, persistence, pass-and-play hot-seat, speech bubbles, Strategist reasoning peek, tournament harness, replay viewer. Plan: [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
+- **Stage 2 — in this directory.** TypeScript engine + Vite/React UI at feature parity with the v3.0 artifact: seven games (the original five, plus Diminishing Whist for variable-hand-size, plus Spades for partnerships), six bots, settings, persistence, pass-and-play hot-seat, speech bubbles, Strategist reasoning peek, tournament harness, replay viewer. Plan: [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
 - **Stage 3** — multiplayer. Wire format (v2: rejoin + spectate, zod-validated), reference in-process server, and a Node WebSocket transport live in `src/wire` and `src/server`. Cloudflare Workers + Durable Objects deployment is the next target.
 
 ## Architecture
@@ -200,7 +200,7 @@ The engine, all six bots, the React UI (at v3.0 feature parity, including pass-a
 
 - **Cloudflare Workers + Durable Objects deployment** — reference deployment under [`worker/`](./worker). One `MatchRoom` Durable Object per match wraps `InProcessServer` with the WebSocket Hibernation API; the lobby Worker routes `/match/:gameId/:matchId/ws` to its DO. Deploy with `cd worker && npx wrangler deploy`. See [`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md#cloudflare-deployment-worker) for full deployment notes.
 - **UI multiplayer mode** — `useRemoteMatch` hook + `RemoteApp` shell now ship; the Settings → Network tab toggles `local` ↔ `remote` and accepts a server URL. Full table-rendering parity in remote mode (card play UI driven by server pushes) is the next chunk of UI work.
-- **New games** — Spades (partnerships), Euchre (bowers), Knockout Whist (variable seat count — bigger lift, requires generalizing `SeatTuple<T>` from fixed-4 to variable length). See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md) and §10 in `artifact/PROJECT.md`.
+- **New games** — Euchre (bowers), Knockout Whist (variable seat count — bigger lift, requires generalizing `SeatTuple<T>` from fixed-4 to variable length). Spades shipped with v1 partnerships; sandbag tracking + nil bonus + a partner-aware Tactician are the natural follow-ups. See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md) and §10 in `artifact/PROJECT.md`.
 
 ---
 
