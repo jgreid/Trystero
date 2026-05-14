@@ -38,8 +38,10 @@ export function HandSummaryModal({
   onContinue,
   onReplay,
 }: HandSummaryModalProps) {
+  // V3 prefixed the game-over winner line with ✦ — small punchline that
+  // tells the eye "this is the result" before the name registers.
   const heading = gameOver
-    ? formatWinnerHeading(winnerSeats, playerNames)
+    ? `✦ ${formatWinnerHeading(winnerSeats, playerNames)}`
     : 'The hand is scored';
 
   return (

@@ -29,9 +29,11 @@ import { HandSummaryModal } from './components/HandSummaryModal.js';
 import { HandoffOverlay } from './components/HandoffOverlay.js';
 import { LiveAnnouncer } from './components/LiveAnnouncer.js';
 import { useReplayRecorder } from './hooks/useReplayRecorder.js';
+import { ObservationPanel } from './components/ObservationPanel.js';
 import { PassPicker } from './components/PassPicker.js';
 import { PostHorn } from './components/PostHorn.js';
 import type { Speech } from './components/SpeechBubble.js';
+import { StatsPanel } from './components/StatsPanel.js';
 import { TrickArea } from './components/TrickArea.js';
 import { TricksBoard } from './components/TricksBoard.js';
 import {
@@ -40,7 +42,6 @@ import {
   SuitsBoard,
 } from './components/scoreboards.js';
 import { StrategistReasoningPanel } from './components/StrategistReasoningPanel.js';
-import { TournamentControls } from './components/TournamentControls.js';
 import { WelcomeModal } from './components/WelcomeModal.js';
 
 // Code-split: these surfaces are off the first-paint critical path
@@ -86,9 +87,10 @@ export function App() {
   if (namesRef.current === null) namesRef.current = pickRandomBotNames();
   const botNames = namesRef.current;
 
-  // Welcome modal — open on first visit (no persisted settings), closed
-  // afterwards.
-  const [welcomeOpen, setWelcomeOpen] = useState(initialGame === null);
+  // Welcome modal — opens on every mount (V3 parity). Even returning users
+  // see the splash; closing it (X / Esc / picking the same game) leaves any
+  // persisted match intact so they can continue.
+  const [welcomeOpen, setWelcomeOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const gameId: GameId = settings.gameId;
@@ -224,18 +226,40 @@ export function App() {
     [settings.showBotSpeech, settings.seats, gameId, setSpeechFor],
   );
 
-  const { match, hand, submit, advance, reset } = useMatch({
+  // Pause is observation-only — never gate the bot when any seat is human or
+  // a tournament is running (the tournament loop bypasses useMatch).
+  const effectivePaused =
+    settings.paused && observationMode && tournament?.active !== true;
+
+  const { match, hand, log, submit, advance, reset, stepOnce, resetStats, trickHoldActive } = useMatch({
     def,
     seats: settings.seats,
     botSpeed: settings.botSpeed,
     ...(settings.targetScore !== undefined ? { targetScore: settings.targetScore } : {}),
     pauseOnHandEnd: true,
+    paused: effectivePaused,
     ...(initialGame && initialGame.match.defId === def.id
       ? { snapshot: initialGame }
       : {}),
     onChange: onMatchChange,
     onBotMove,
   });
+
+  const togglePause = useCallback(() => {
+    setSettings({ ...settings, paused: !settings.paused });
+  }, [settings, setSettings]);
+
+  // Reset cumulative stats when the seat-strategy combo changes — the panel
+  // accumulates across hands of a single strategy lineup (V3 parity). Game
+  // change is already handled by useMatch's def-change effect (resets log).
+  const prevSeatsRef = useRef<readonly string[]>(settings.seats);
+  useEffect(() => {
+    const prev = prevSeatsRef.current;
+    const next = settings.seats;
+    if (prev.length === next.length && prev.every((v, i) => v === next[i])) return;
+    prevSeatsRef.current = next;
+    resetStats();
+  }, [settings.seats, resetStats]);
 
   // ─── Theme + reduced motion ─────────────────────────────────────────────
   useEffect(() => {
@@ -359,7 +383,10 @@ export function App() {
   const bids = hand.bids;
 
   const gameOver = match.winners !== null && match.winners.length > 0;
-  const showSummary = hand.phase.kind === 'scoring' && !welcomeOpen && !settingsOpen;
+  // Defer the hand summary until the trick-hold completes — otherwise the
+  // last trick's 4 cards get covered by the modal before the player sees them.
+  const showSummary =
+    hand.phase.kind === 'scoring' && !welcomeOpen && !settingsOpen && !trickHoldActive;
   const showHandoff = handoffTarget !== null;
 
   const humanIsActive =
@@ -375,7 +402,7 @@ export function App() {
 
   return (
     <div
-      className="min-h-screen px-4 py-6 font-sans lg:px-8 lg:py-8"
+      className="min-h-screen px-4 py-4 font-sans lg:px-6 lg:py-5"
       style={{ background: 'var(--t-bg)', color: 'var(--t-text)' }}
     >
       <LiveAnnouncer message={announcement} />
@@ -386,24 +413,77 @@ export function App() {
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-        <Table
-          hand={hand}
-          gameId={gameId}
-          playerNames={playerNames}
-          scores={match.cumulativeScores as readonly [number, number, number, number]}
-          tricksWon={tricksWon}
-          handCounts={handCounts}
-          lastTrick={lastTrick}
-          dealer={hand.dealer}
-          bids={bids}
-          viewerSeat={viewerSeat}
-          seats={settings.seats}
-          showAllHands={settings.showAllHands}
-          seatSpeech={seatSpeech}
-        />
+      {/*
+        Three-column desktop layout — restored from V3:
+        [left aside 290px][table 1fr][right aside 270px]
+        On mobile, single column. Order: table first, then left aside (stats /
+        observation), then right aside (scoreboard / match badge). Achieved
+        via DOM order + `lg:order-*` so the table never disappears below the
+        fold on phones.
+      */}
+      <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)_250px]">
+        <section className="order-2 space-y-3 lg:order-1">
+          {observationMode && (
+            <ObservationPanel
+              paused={settings.paused}
+              onTogglePause={togglePause}
+              onStep={stepOnce}
+              tournament={
+                tournament?.active === true
+                  ? {
+                      active: true,
+                      completed: tournament.completed,
+                      target: tournament.target,
+                      etaSeconds: estimateEta(
+                        tournament.startedAt,
+                        tournament.completed,
+                        tournament.target,
+                      ),
+                    }
+                  : { active: false }
+              }
+              onRun={runTournament}
+              onStop={stopTournament}
+            />
+          )}
+          <StatsPanel
+            handHistory={log}
+            strategies={settings.seats}
+            playerNames={playerNames}
+            lowScoreWins={def.lowScoreWins}
+            onReset={resetStats}
+          />
+          {settings.showBotReasoning && (
+            <StrategistReasoningPeek
+              hand={hand}
+              seats={settings.seats}
+              playerNames={playerNames}
+            />
+          )}
+          <ShortcutsHint />
+        </section>
 
-        <aside className="space-y-3">
+        <main className="order-1 lg:order-2">
+          <Table
+            hand={hand}
+            gameId={gameId}
+            playerNames={playerNames}
+            scores={match.cumulativeScores as readonly [number, number, number, number]}
+            tricksWon={tricksWon}
+            handCounts={handCounts}
+            lastTrick={lastTrick}
+            resolvedTrick={trickHoldActive ? lastTrick : null}
+            trickHoldActive={trickHoldActive}
+            dealer={hand.dealer}
+            bids={bids}
+            viewerSeat={viewerSeat}
+            seats={settings.seats}
+            showAllHands={settings.showAllHands}
+            seatSpeech={seatSpeech}
+          />
+        </main>
+
+        <aside className="order-3 space-y-3 lg:order-3">
           {board === 'tricks' && (
             <TricksBoard
               state={hand}
@@ -434,31 +514,20 @@ export function App() {
             currentHandSize={hand.hands[0].length + hand.completedTricks.length}
             handSizeVaries={gameId === 'diminishingWhist'}
           />
-          {observationMode && (
-            <TournamentControls
-              active={tournament?.active === true}
-              completed={tournament?.active === true ? tournament.completed : 0}
-              target={tournament?.active === true ? tournament.target : 0}
-              {...(tournament?.active === true
-                ? { etaSeconds: estimateEta(tournament.startedAt, tournament.completed, tournament.target) }
-                : {})}
-              onRun={runTournament}
-              onStop={stopTournament}
-            />
-          )}
-          {settings.showBotReasoning && (
-            <StrategistReasoningPeek
-              hand={hand}
-              seats={settings.seats}
-              playerNames={playerNames}
-            />
-          )}
-          <ShortcutsHint />
         </aside>
       </div>
 
-      {/* Phase-active widget for the viewer seat */}
-      <div className="mt-6 flex flex-col items-center gap-4">
+      {/*
+        Phase-active widget for the viewer seat.
+        V3 kept the hand cards visible at all times the seat had a hand —
+        through bidding AND play — so the bidder could see what they were
+        bidding on. The bid prompt + cards stacked vertically in the hand
+        bar (artifact:7087-7160). V4 replicates the stack: BidPicker on top,
+        HandFan (disabled) below, so cards remain glanceable while bidding.
+        PassPicker has its own internal fan (it's a card-selection UI),
+        so we don't render HandFan during passing.
+      */}
+      <div className="mt-4 flex flex-col items-center gap-3">
         {humanIsBidding && hand.phase.kind === 'bidding' && def.bidding && (
           <BidPicker
             maxBid={def.bidding.maxBid(handCounts[viewerSeat])}
@@ -475,11 +544,11 @@ export function App() {
             receiverName={passReceiverName(hand, playerNames, viewerSeat)}
           />
         )}
-        {hand.phase.kind === 'playing' && (
+        {(hand.phase.kind === 'playing' || hand.phase.kind === 'bidding') && (
           <HandFan
             def={def}
             state={hand}
-            enabled={humanIsPlaying && !showSummary}
+            enabled={humanIsPlaying && !showSummary && !trickHoldActive}
             onPlay={handleHumanPlay}
             viewerSeat={viewerSeat}
           />
@@ -488,11 +557,26 @@ export function App() {
 
       {welcomeOpen && (
         <WelcomeModal
-          initialGameId={gameId}
+          currentGameId={gameId}
+          matchInProgress={isMatchInProgress(match, hand)}
           onBegin={(id) => {
-            setSettings({ ...settings, gameId: id });
+            const switchingGames = id !== gameId;
+            const inProgress = isMatchInProgress(match, hand);
+            if (switchingGames) {
+              // Different game: setSettings triggers useMatch's def-change
+              // effect which deals a fresh match. Clear the persisted
+              // snapshot for the old game so a refresh can't revive it.
+              setSettings({ ...settings, gameId: id });
+              clearGame();
+            } else if (inProgress) {
+              // Same game, explicit restart (the CTA was labeled "Restart …"
+              // and the in-progress caution was shown). Discard + re-deal.
+              clearGame();
+              reset();
+            }
+            // Same game, no progress yet → splash dismissal only. Keep the
+            // hand that was already dealt at mount.
             setWelcomeOpen(false);
-            if (id === gameId) reset();
           }}
           onOpenRules={() => {
             setWelcomeOpen(false);
@@ -586,7 +670,7 @@ function Header({
 }) {
   return (
     <header
-      className="mb-6 flex items-baseline justify-between border-b pb-3"
+      className="mb-4 flex items-baseline justify-between border-b pb-2"
       style={{ borderColor: 'var(--t-border-soft)' }}
     >
       <div className="flex items-center gap-3">
@@ -650,6 +734,10 @@ interface TableProps {
   readonly tricksWon: readonly [number, number, number, number];
   readonly handCounts: readonly [number, number, number, number];
   readonly lastTrick: CompletedTrick | null;
+  /** When set, the trick-area renders this trick as held-resolved (V3 1.4s beat). */
+  readonly resolvedTrick: CompletedTrick | null;
+  /** True while the held-resolved trick is on screen — affects trick-counter math. */
+  readonly trickHoldActive: boolean;
   readonly dealer: SeatIndex;
   readonly bids: readonly (number | null)[];
   readonly viewerSeat: SeatIndex;
@@ -666,6 +754,8 @@ function Table({
   tricksWon,
   handCounts,
   lastTrick,
+  resolvedTrick,
+  trickHoldActive,
   dealer,
   bids,
   viewerSeat,
@@ -689,13 +779,15 @@ function Table({
       className="relative grid gap-3 overflow-x-auto"
       style={{
         gridTemplateColumns: 'minmax(120px, 170px) minmax(0, 1fr) minmax(120px, 170px)',
-        gridTemplateRows: 'auto 360px auto',
+        // Tightened from 360px middle row + 540 floor → 280 / 420 so the table
+        // plus hand fan fits under a ~768px laptop chrome budget.
+        gridTemplateRows: 'auto 280px auto',
         background:
           'radial-gradient(circle at 50% 35%, var(--t-felt-1), var(--t-felt-2) 60%, var(--t-felt-3) 100%)',
         border: '1px solid var(--t-felt-border)',
         borderRadius: 16,
         padding: 12,
-        minHeight: 540,
+        minHeight: 420,
         boxShadow: 'inset 0 0 60px var(--t-felt-shadow)',
       }}
     >
@@ -737,11 +829,44 @@ function Table({
         <TrickArea
           trick={hand.phase.kind === 'playing' ? hand.phase.trick : { leadSuit: null, plays: [] }}
           trumpSuit={hand.trump.suit}
+          ineligibleSuit={hand.trump.ineligible}
+          breakStatus={hand.breakStatus}
           lastTrick={lastTrick}
+          resolved={resolvedTrick}
+          currentPlayer={
+            hand.phase.kind === 'playing' ? hand.phase.currentPlayer : null
+          }
+          isHumanTurn={
+            hand.phase.kind === 'playing' &&
+            hand.phase.currentPlayer === viewerSeat &&
+            seats[viewerSeat] === 'human'
+          }
+          gameId={gameId}
           playerNames={playerNames}
           viewerSeat={viewerSeat}
         />
       </div>
+
+      {/*
+        "Trick N / total" overlay — V3 parity (artifact:6798-6804).
+        During the hold, show the trick that's still on screen (don't preview
+        the next one); during play, show the in-progress trick number.
+      */}
+      {(hand.phase.kind === 'playing' || hand.phase.kind === 'scoring') && (() => {
+        const total = handCounts[0] + hand.completedTricks.length;
+        if (total === 0) return null;
+        const shown = trickHoldActive || hand.phase.kind === 'scoring'
+          ? hand.completedTricks.length
+          : Math.min(hand.completedTricks.length + 1, total);
+        return (
+          <div
+            className="pointer-events-none absolute left-3 top-3 text-xs uppercase tracking-widest"
+            style={{ color: 'var(--t-text-dim)', fontFamily: 'Outfit, sans-serif' }}
+          >
+            trick {shown} / {total}
+          </div>
+        );
+      })()}
 
       <div className="col-start-3 row-start-2 flex flex-col items-stretch gap-1">
         <SeatSlot
@@ -998,6 +1123,28 @@ function activeSeatOf(state: HandState): SeatIndex | null {
   if (state.phase.kind === 'bidding') return state.phase.bidder;
   if (state.phase.kind === 'playing') return state.phase.currentPlayer;
   return null;
+}
+
+function isMatchInProgress(
+  match: { handNumber: number; cumulativeScores: readonly number[] },
+  hand: HandState,
+): boolean {
+  if (match.handNumber > 1) return true;
+  if (match.cumulativeScores.some((s) => s !== 0)) return true;
+  if (hand.completedTricks.length > 0) return true;
+  if (hand.bids.some((b) => b !== null)) return true;
+  // In-flight progress that wasn't covered by completedTricks/bids alone:
+  // a card already played in the current trick, or Hearts pass selections
+  // made. Without these, opening the splash mid-trick wrongly suppressed
+  // the "current match will be discarded" caution.
+  if (hand.phase.kind === 'playing' && hand.phase.trick.plays.length > 0) return true;
+  if (
+    hand.phase.kind === 'passing' &&
+    hand.phase.pass.selections.some((s) => s !== null)
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function passReceiverName(

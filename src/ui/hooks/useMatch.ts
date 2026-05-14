@@ -35,6 +35,12 @@ export interface UseMatchOptions {
   readonly botSpeed?: BotSpeed;
   readonly targetScore?: number;
   readonly pauseOnHandEnd?: boolean;
+  /**
+   * Observation-mode pause. When true, the bot turn driver is gated until the
+   * caller invokes `stepOnce()`. The caller is expected to ignore the flag
+   * when a human owns the active seat.
+   */
+  readonly paused?: boolean;
   /** Optional snapshot to revive from. If present, dealHand is NOT called. */
   readonly snapshot?: { match: MatchState; hand: HandState } | undefined;
   /** Called whenever (match, hand) changes — caller uses this to persist. */
@@ -69,6 +75,21 @@ export interface UseMatchResult {
   advance(): void;
   /** Reset and start fresh — keeps seats, optionally new seed. */
   reset(opts?: { seed?: number }): void;
+  /**
+   * One-shot bypass for `paused`: lets the current pending bot turn fire
+   * exactly once, then re-engages the pause gate. No-op when not paused or
+   * when no bot turn is pending.
+   */
+  stepOnce(): void;
+  /** Clear the hand-history log (stats panel reset) without re-dealing. */
+  resetStats(): void;
+  /**
+   * True for ~TRICK_HOLD_MS after a trick is resolved by the engine. While
+   * true, the bot driver pauses and the UI should keep the just-completed
+   * trick visible. Restores V3's 1400ms "see the trick" beat that V4's
+   * atomic applyPlay otherwise erased.
+   */
+  readonly trickHoldActive: boolean;
 }
 
 const resolveBot = (id: SeatConfigId): BotStrategy | null => {
@@ -79,7 +100,18 @@ const resolveBot = (id: SeatConfigId): BotStrategy | null => {
 };
 
 export function useMatch(opts: UseMatchOptions): UseMatchResult {
-  const { def, seats, seed, botSpeed = 'normal', targetScore, pauseOnHandEnd = false, snapshot, onChange, onBotMove } = opts;
+  const {
+    def,
+    seats,
+    seed,
+    botSpeed = 'normal',
+    targetScore,
+    pauseOnHandEnd = false,
+    paused = false,
+    snapshot,
+    onChange,
+    onBotMove,
+  } = opts;
 
   const rngRef = useRef(seed !== undefined ? mulberry32(seed) : unseededPrng());
   const botRngs = useRef(
@@ -195,10 +227,84 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     return null;
   }, [hand, match, seats]);
 
+  // Pause/step: when `paused` is true, the bot driver below is gated. A click
+  // on Step increments `stepCounter`; the effect compares it to the
+  // last-consumed value (held in a ref so changes inside the setTimeout don't
+  // re-fire the effect) and lets exactly one bot turn through before
+  // re-engaging the gate. Verbatim port of V3's stepOnceRef pattern.
+  const [stepCounter, setStepCounter] = useState(0);
+  const consumedStepRef = useRef(0);
+  const stepOnce = useCallback(() => {
+    setStepCounter((c) => c + 1);
+  }, []);
+
+  // Trick-resolve hold: when applyPlay resolves a trick, V4's engine clears
+  // trick.plays atomically — V3 instead held the 4 cards visible for 1.4s so
+  // the player could see what just happened. We re-introduce that beat in
+  // the UI layer (the engine stays atomic) by tracking when completedTricks
+  // grew and gating the bot driver + signaling the UI to keep the trick
+  // visible during the hold.
+  //
+  // First-run sentinel (`null`): if the hook hydrates from a persisted
+  // snapshot with completedTricks already > 0, we DO NOT want to fire a
+  // spurious hold on mount — the trick was resolved long ago. The ref is
+  // null until the first effect runs, then syncs to the current count
+  // without engaging the hold.
+  //
+  // The hold timer is stored in a ref (NOT returned as the effect's cleanup)
+  // because the effect's own `setTrickHoldActive(true)` triggers a re-render
+  // → the cleanup function would fire before the timer expired and cancel
+  // it, leaving `trickHoldActive` permanently true. Storing the timer ref
+  // means it survives effect re-runs and only clears when we explicitly
+  // want it to (on a new hand).
+  const [trickHoldActive, setTrickHoldActive] = useState(false);
+  const lastCompletedCountRef = useRef<number | null>(null);
+  const trickHoldTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    const len = hand.completedTricks.length;
+    if (lastCompletedCountRef.current === null) {
+      lastCompletedCountRef.current = len;
+      return;
+    }
+    if (len === 0) {
+      // New hand was dealt — reset the tracker and clear any pending hold.
+      lastCompletedCountRef.current = 0;
+      if (trickHoldTimerRef.current !== null) {
+        window.clearTimeout(trickHoldTimerRef.current);
+        trickHoldTimerRef.current = null;
+      }
+      setTrickHoldActive(false);
+      return;
+    }
+    if (len > lastCompletedCountRef.current) {
+      lastCompletedCountRef.current = len;
+      if (trickHoldTimerRef.current !== null) {
+        window.clearTimeout(trickHoldTimerRef.current);
+      }
+      setTrickHoldActive(true);
+      trickHoldTimerRef.current = window.setTimeout(() => {
+        trickHoldTimerRef.current = null;
+        setTrickHoldActive(false);
+      }, TRICK_HOLD_MS);
+    }
+  }, [hand.completedTricks.length]);
+  // Clear any pending hold timer on unmount.
+  useEffect(
+    () => () => {
+      if (trickHoldTimerRef.current !== null) {
+        window.clearTimeout(trickHoldTimerRef.current);
+        trickHoldTimerRef.current = null;
+      }
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!currentBotSeat) return;
+    if (paused && stepCounter === consumedStepRef.current) return;
     const { seat, strategy } = currentBotSeat;
-    const delay = BOT_SPEED_MS[botSpeed];
+    const stepAtSchedule = stepCounter;
+    const delay = BOT_SPEED_MS[botSpeed] + (trickHoldActive ? TRICK_HOLD_MS : 0);
     const handle = window.setTimeout(() => {
       const ctx: BotContext = {
         state: hand,
@@ -210,6 +316,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       if (move) {
         try {
           const next = applyMove(def, hand, move);
+          if (paused) consumedStepRef.current = stepAtSchedule;
           setHand(next);
           onBotMove?.({
             seat,
@@ -219,13 +326,13 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
             nextHand: next,
           });
         } catch (err) {
-           
+
           console.warn('[useMatch] bot move illegal', move, err);
         }
       }
     }, delay);
     return () => window.clearTimeout(handle);
-  }, [currentBotSeat, hand, def, botSpeed, onBotMove]);
+  }, [currentBotSeat, hand, def, botSpeed, paused, stepCounter, trickHoldActive, onBotMove]);
 
   // ─── Reset ───────────────────────────────────────────────────────────────
   const reset = useCallback(
@@ -243,8 +350,26 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     [def, seed, targetScore],
   );
 
-  return { match, hand, log, seats, submit, advance, reset };
+  const resetStats = useCallback(() => {
+    setLog([]);
+  }, []);
+
+  return {
+    match,
+    hand,
+    log,
+    seats,
+    submit,
+    advance,
+    reset,
+    stepOnce,
+    resetStats,
+    trickHoldActive,
+  };
 }
+
+/** V3's trickResolveDelay (artifact/trystero.jsx:5986). 1.4s so the player can see who took it. */
+const TRICK_HOLD_MS = 1400;
 
 function chooseMoveForPhase(
   strategy: BotStrategy,

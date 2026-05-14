@@ -78,8 +78,18 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0 }: HandFan
       aria-label={`Your hand: ${hand.length} cards`}
       tabIndex={legalSorted.length > 0 ? 0 : -1}
       onKeyDown={handleKeyDown}
-      className="flex flex-wrap items-end justify-center gap-1.5 px-3 py-2 outline-none focus:ring-2 focus:ring-[var(--t-gold)] focus:ring-offset-2 focus:ring-offset-[var(--t-bg)]"
-      style={{ background: 'var(--t-hand-bar)', borderTop: '1px solid var(--t-border-soft)' }}
+      className="flex flex-wrap items-end justify-center gap-1.5 rounded-xl px-3 py-2 outline-none transition-all focus:ring-2 focus:ring-[var(--t-gold)] focus:ring-offset-2 focus:ring-offset-[var(--t-bg)]"
+      // V3 parity (artifact:7079-7086): hand bar gets a gold border + soft
+      // glow when it's the user's turn to play, so the eye is drawn down
+      // from the felt to the cards.
+      style={{
+        background: 'var(--t-hand-bar)',
+        border: `1px solid ${legalSorted.length > 0 ? 'var(--t-gold)' : 'var(--t-border-soft)'}`,
+        boxShadow:
+          legalSorted.length > 0
+            ? '0 0 28px rgba(201,169,97,0.28), 0 4px 12px rgba(0,0,0,0.3)'
+            : '0 4px 12px rgba(0,0,0,0.2)',
+      }}
     >
       {sorted.map((card) => {
         const legal = legalIds === null ? false : legalIds.has(card.id);

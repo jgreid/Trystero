@@ -1,11 +1,18 @@
 // Smoke test: the app loads, the welcome modal appears, and a match starts.
 //
 // Verifies surface-level things the headless agent can't: card art renders,
-// the welcome modal mounts, "Begin" advances to the table, the seat-0 hand
-// has clickable cards in the fan. Does NOT validate game correctness — the
-// vitest engine suite covers that.
+// the welcome modal mounts, the picker → intro → table flow works, and
+// the seat-0 hand has clickable cards in the fan. Does NOT validate game
+// correctness — the vitest engine suite covers that.
 
 import { expect, test } from '@playwright/test';
+
+async function startMatch(page: import('@playwright/test').Page): Promise<void> {
+  // Picker stage: pick the default game (Whist) by tile.
+  await page.getByRole('button', { name: /whist/i }).first().click();
+  // Intro stage: Begin advances to the table.
+  await page.getByRole('button', { name: /^begin$/i }).click();
+}
 
 test('app loads and reaches the table', async ({ page }) => {
   await page.goto('/');
@@ -14,8 +21,7 @@ test('app loads and reaches the table', async ({ page }) => {
   const welcome = page.getByRole('dialog');
   await expect(welcome).toBeVisible({ timeout: 10_000 });
 
-  // Begin button advances to the table.
-  await page.getByRole('button', { name: /^begin$/i }).click();
+  await startMatch(page);
 
   // Header brand is rendered.
   await expect(page.getByRole('heading', { name: /trystero/i })).toBeVisible();
@@ -25,7 +31,7 @@ test('app loads and reaches the table', async ({ page }) => {
 
 test('settings shortcut opens the settings modal', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: /^begin$/i }).click();
+  await startMatch(page);
   await page.keyboard.press(',');
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -34,7 +40,7 @@ test('settings shortcut opens the settings modal', async ({ page }) => {
 
 test('? shortcut reopens the welcome modal', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: /^begin$/i }).click();
+  await startMatch(page);
   await page.keyboard.press('?');
   await expect(page.getByRole('dialog')).toBeVisible();
 });

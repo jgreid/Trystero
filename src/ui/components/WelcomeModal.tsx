@@ -1,5 +1,7 @@
-// Two-stage welcome modal: picker (5 game tiles) → intro (per-game concepts).
-// Port of artifact/trystero.jsx:4765-5189.
+// Two-stage welcome modal: picker (game tiles) → intro (per-game concepts).
+// Port of artifact/trystero.jsx:4765-5189 — restored to V3 brand-block density
+// plus a "match in progress" warning on the intro stage so switching games
+// doesn't silently discard a hand.
 
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -13,6 +15,18 @@ import { PostHorn } from './PostHorn.js';
 
 interface WelcomeModalProps {
   readonly initialGameId?: GameId;
+  /**
+   * The game currently loaded in the match. Used to label "Restart" vs "Begin"
+   * and to surface a discard-progress warning on the intro stage. Distinct from
+   * `initialGameId` (which controls which game's intro opens first).
+   */
+  readonly currentGameId?: GameId;
+  /**
+   * Whether the current match has any progress worth warning about (handNumber
+   * > 1 or any cumulative score). When true, the intro stage shows a
+   * "discard current match" caution.
+   */
+  readonly matchInProgress?: boolean;
   readonly onBegin: (id: GameId) => void;
   readonly onOpenRules?: (id: GameId) => void;
   readonly onClose?: () => void;
@@ -20,6 +34,8 @@ interface WelcomeModalProps {
 
 export function WelcomeModal({
   initialGameId,
+  currentGameId,
+  matchInProgress = false,
   onBegin,
   onOpenRules,
   onClose,
@@ -31,6 +47,8 @@ export function WelcomeModal({
     return (
       <IntroStage
         gameId={selected}
+        isSameAsCurrent={selected === currentGameId}
+        matchInProgress={matchInProgress}
         onBack={() => setStage('picker')}
         onBegin={() => onBegin(selected)}
         {...(onOpenRules ? { onOpenRules: () => onOpenRules(selected) } : {})}
@@ -41,7 +59,6 @@ export function WelcomeModal({
 
   return (
     <PickerStage
-      selected={selected}
       onSelect={(id) => {
         setSelected(id);
         setStage('intro');
@@ -54,74 +71,85 @@ export function WelcomeModal({
 // ─── Stage 1: picker ────────────────────────────────────────────────────────
 
 function PickerStage({
-  selected: _selected,
   onSelect,
   onClose,
 }: {
-  readonly selected: GameId;
   readonly onSelect: (id: GameId) => void;
   readonly onClose?: () => void;
 }) {
   return (
-    <Modal {...(onClose ? { onClose } : {})} ariaLabel="Trystero — pick a game">
+    <Modal {...(onClose ? { onClose } : {})} ariaLabel="Trystero — pick a game" maxWidth={620}>
       <Brand />
       <div
-        className="mb-5 text-center text-sm italic"
+        className="mb-3 text-center uppercase"
         style={{
-          color: 'var(--t-text-fade)',
-          fontFamily: 'Cormorant Garamond, serif',
-          letterSpacing: '0.05em',
+          fontFamily: 'Outfit, sans-serif',
+          fontSize: '0.7rem',
+          letterSpacing: '0.32em',
+          color: 'var(--t-gold)',
+          fontWeight: 600,
         }}
       >
-        “Look for the muted post horn.”
+        pick a game
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {GAME_ORDER.map((id) => {
+
+      <div className="mb-6 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        {GAME_ORDER.map((id, i) => {
           const c = GAME_CATALOG[id];
+          const isLast = i === GAME_ORDER.length - 1 && GAME_ORDER.length % 2 === 1;
           return (
             <button
               key={id}
               type="button"
               onClick={() => onSelect(id)}
-              className="group rounded-md border p-4 text-left transition-all hover:-translate-y-0.5"
+              className={`rounded px-4 py-3 text-left transition-all ${isLast ? 'sm:col-span-2' : ''}`}
               style={{
                 background: 'var(--t-panel)',
-                borderColor: 'var(--t-border-mid)',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
+                border: '1px solid var(--t-border-mid)',
+                cursor: 'pointer',
               }}
               onMouseEnter={(e) => {
                 e.currentTarget.style.borderColor = 'var(--t-gold)';
+                e.currentTarget.style.background = 'var(--t-border-soft)';
+                e.currentTarget.style.boxShadow = '0 0 18px rgba(201, 169, 97, 0.18)';
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.borderColor = 'var(--t-border-mid)';
+                e.currentTarget.style.background = 'var(--t-panel)';
+                e.currentTarget.style.boxShadow = 'none';
               }}
             >
-              <div className="flex items-baseline justify-between gap-2">
-                <span
-                  className="text-xl"
+              <div className="flex items-baseline justify-between">
+                <div
                   style={{
-                    color: 'var(--t-text)',
                     fontFamily: 'Cormorant Garamond, serif',
                     fontStyle: 'italic',
+                    fontSize: '1.4rem',
+                    fontWeight: 600,
+                    color: 'var(--t-text)',
+                    lineHeight: 1.1,
                   }}
                 >
                   {c.def.name}
-                </span>
-                <span
-                  className="text-[11px] uppercase tracking-widest"
+                </div>
+                <div
                   style={{
-                    color: 'var(--t-text-fade)',
                     fontFamily: 'JetBrains Mono, monospace',
+                    fontSize: '0.65rem',
+                    color: 'var(--t-text-fade)',
+                    letterSpacing: '0.08em',
                   }}
                 >
                   {c.era}
-                </span>
+                </div>
               </div>
               <div
-                className="mt-1 text-sm italic"
+                className="mt-1.5"
                 style={{
-                  color: 'var(--t-gold-bright)',
-                  fontFamily: 'Cormorant Garamond, serif',
+                  fontFamily: 'Outfit, sans-serif',
+                  fontSize: '0.78rem',
+                  color: 'var(--t-text-3)',
+                  letterSpacing: '0.01em',
                 }}
               >
                 {c.tagline}
@@ -129,6 +157,48 @@ function PickerStage({
             </button>
           );
         })}
+      </div>
+
+      <div
+        className="mb-4 border-b pb-4 text-center"
+        style={{ borderColor: 'var(--t-border-soft)' }}
+      >
+        <div
+          className="mb-1.5 text-[10px] uppercase"
+          style={{
+            letterSpacing: '0.25em',
+            color: 'var(--t-text-fade)',
+            fontFamily: 'Outfit, sans-serif',
+          }}
+        >
+          coming next
+        </div>
+        <div
+          className="text-sm italic"
+          style={{
+            fontFamily: 'Cormorant Garamond, serif',
+            color: 'var(--t-text-3)',
+            letterSpacing: '0.04em',
+          }}
+        >
+          Spades · Euchre · 500 · Pinochle
+        </div>
+      </div>
+
+      <div
+        className="pt-2 text-center italic"
+        style={{
+          fontFamily: 'Cormorant Garamond, serif',
+          fontSize: '0.85rem',
+          color: 'var(--t-text-fade)',
+          lineHeight: 1.5,
+        }}
+      >
+        <span style={{ color: 'var(--t-text-dim)' }}>Trystero</span> takes its name from the
+        secret postal network in Thomas Pynchon's{' '}
+        <span style={{ color: 'var(--t-text-dim)' }}>The Crying of Lot 49</span>.
+        <br />
+        Look for the muted post horn.
       </div>
     </Modal>
   );
@@ -138,18 +208,29 @@ function PickerStage({
 
 function IntroStage({
   gameId,
+  isSameAsCurrent,
+  matchInProgress,
   onBack,
   onBegin,
   onOpenRules,
   onClose,
 }: {
   readonly gameId: GameId;
+  readonly isSameAsCurrent: boolean;
+  readonly matchInProgress: boolean;
   readonly onBack: () => void;
   readonly onBegin: () => void;
   readonly onOpenRules?: () => void;
   readonly onClose?: () => void;
 }) {
   const c = GAME_CATALOG[gameId];
+  const warnDiscard = matchInProgress;
+  // Begin / Restart / Switch — three flavors of the primary CTA.
+  let primaryLabel: string;
+  if (!matchInProgress) primaryLabel = 'Begin';
+  else if (isSameAsCurrent) primaryLabel = `Restart ${c.def.name}`;
+  else primaryLabel = `Switch to ${c.def.name}`;
+
   return (
     <Modal
       {...(onClose ? { onClose } : {})}
@@ -236,6 +317,26 @@ function IntroStage({
           </div>
         ))}
       </div>
+
+      {warnDiscard && (
+        <div
+          className="mb-4 rounded-md border px-3 py-2 text-xs"
+          role="alert"
+          style={{
+            background: 'rgba(232, 112, 112, 0.08)',
+            borderColor: 'rgba(232, 112, 112, 0.45)',
+            color: 'var(--t-text-2)',
+            fontFamily: 'Outfit, sans-serif',
+            letterSpacing: '0.02em',
+          }}
+        >
+          <span style={{ color: 'var(--t-red)', fontWeight: 600, marginRight: 6 }}>
+            Heads up:
+          </span>
+          your current match will be discarded.
+        </div>
+      )}
+
       <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:justify-between">
         {onOpenRules && (
           <button
@@ -281,7 +382,7 @@ function IntroStage({
             e.currentTarget.style.color = 'var(--t-gold-bright)';
           }}
         >
-          Begin
+          {primaryLabel}
         </button>
       </div>
     </Modal>
@@ -346,17 +447,44 @@ function Modal({
 
 function Brand() {
   return (
-    <div className="mb-4 flex flex-col items-center">
-      <PostHorn size={48} style={{ color: 'var(--t-gold)' }} />
+    <div className="mb-3 text-center">
+      <div className="mb-3 flex justify-center" style={{ color: 'var(--t-gold)' }}>
+        <PostHorn size={72} />
+      </div>
       <div
-        className="mt-2 text-5xl italic"
         style={{
-          color: 'var(--t-gold-bright)',
           fontFamily: 'Cormorant Garamond, serif',
-          letterSpacing: '0.02em',
+          fontStyle: 'italic',
+          fontSize: '3rem',
+          fontWeight: 600,
+          color: 'var(--t-gold-bright)',
+          lineHeight: 1.0,
+          letterSpacing: '0.01em',
         }}
       >
         Trystero
+      </div>
+      <div
+        className="mb-2 mt-2 uppercase"
+        style={{
+          fontFamily: 'Outfit, sans-serif',
+          fontSize: '0.7rem',
+          letterSpacing: '0.32em',
+          color: 'var(--t-text-fade)',
+        }}
+      >
+        v4.0 · a trick-taking cardroom
+      </div>
+      <div
+        className="mb-5 italic"
+        style={{
+          fontFamily: 'Cormorant Garamond, serif',
+          fontSize: '1rem',
+          color: 'var(--t-text-3)',
+          letterSpacing: '0.02em',
+        }}
+      >
+        we await silent tristero's empire
       </div>
     </div>
   );

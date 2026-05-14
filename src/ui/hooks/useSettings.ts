@@ -28,8 +28,10 @@ export function useSettings(): UseSettingsResult {
   if (initialRef.current === null) initialRef.current = loadState();
   const initial = initialRef.current;
 
+  // Merge with defaults so old persisted blobs missing newer fields (e.g.
+  // `paused`, added in v4.x) load cleanly without runtime type drift.
   const [settings, setSettingsState] = useState<SettingsSnapshot>(
-    initial?.settings ?? DEFAULT_SETTINGS,
+    initial?.settings ? { ...DEFAULT_SETTINGS, ...initial.settings } : DEFAULT_SETTINGS,
   );
   const gameRef = useRef<MatchSnapshot | null>(initial?.game ?? null);
 
