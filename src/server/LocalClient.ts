@@ -15,19 +15,14 @@
 // session uses a different client (see `bin/wsdemo.ts` --spectate).
 
 import type {
-  Card,
   GameDef,
-  HandPhase,
   HandState,
   Move,
   PRNG,
-  PassingState,
   SeatIndex,
-  SeatTuple,
 } from '../core/types.js';
 import type { BotStrategy } from '../bots/index.js';
 import type {
-  AnyView,
   ClientMessage,
   MatchView,
   PlayerId,
@@ -37,6 +32,10 @@ import type {
   WireVersion,
 } from '../wire/types.js';
 import { WIRE_VERSION } from '../wire/types.js';
+import {
+  reconstructStateFromPlayerView,
+  seatedOrNull,
+} from '../wire/reconstruct.js';
 
 export interface LocalClientOptions {
   readonly playerId: PlayerId;
@@ -122,7 +121,7 @@ export class LocalClient {
     const phase = this.view.phase;
     if (!this.isMyTurn(phase, seat)) return;
 
-    const fakeState = this.reconstructState(this.view);
+    const fakeState = reconstructStateFromPlayerView(this.view);
     const move = this.decide(fakeState, seat, phase);
     if (!move) return;
 
@@ -171,72 +170,4 @@ export class LocalClient {
     }
   }
 
-  /**
-   * Build an engine HandState from a server-projected PlayerView. The bot
-   * only reads its own hand + public history, so opponents' hand contents
-   * can be placeholders. Determinizing bots (Forecaster, Strategist) read
-   * opponent hand *sizes*; we preserve those via correctly-sized arrays.
-   */
-  private reconstructState(view: PlayerView): HandState {
-    const seat = view.seat;
-    const fill = (size: number): readonly Card[] =>
-      Array.from({ length: size }, (_, i) => placeholderCard(i));
-    const hands: SeatTuple<readonly Card[]> = [
-      seat === 0 ? view.hand : fill(view.handSizes[0]),
-      seat === 1 ? view.hand : fill(view.handSizes[1]),
-      seat === 2 ? view.hand : fill(view.handSizes[2]),
-      seat === 3 ? view.hand : fill(view.handSizes[3]),
-    ];
-    return {
-      handNumber: view.handNumber,
-      dealer: view.dealer,
-      hands,
-      wonCards: view.wonCards,
-      trump: view.trump,
-      breakStatus: view.breakStatus,
-      completedTricks: view.completedTricks,
-      bids: view.bids,
-      phase: this.reconstructPhase(view.phase, seat),
-    };
-  }
-
-  private reconstructPhase(phase: ProjectedPhase, seat: SeatIndex): HandPhase {
-    switch (phase.kind) {
-      case 'bidding':
-      case 'playing':
-      case 'scoring':
-        return phase;
-      case 'passing': {
-        // The bot only needs to know its own selection. Committed slots on
-        // other seats become `null` (engine shape can't represent
-        // "selected-but-hidden", but the bot doesn't care).
-        const sel = phase.selections;
-        const own = sel[seat];
-        const ownCards: readonly Card[] | null = own.state === 'visible' ? own.cards : null;
-        const selections: SeatTuple<readonly Card[] | null> = [
-          seat === 0 ? ownCards : null,
-          seat === 1 ? ownCards : null,
-          seat === 2 ? ownCards : null,
-          seat === 3 ? ownCards : null,
-        ];
-        const pass: PassingState = { direction: phase.direction, selections };
-        return { kind: 'passing', pass };
-      }
-    }
-  }
 }
-
-/**
- * Bots can only act from a seated view; a spectator-shaped welcome/state
- * means our seat assignment is null and there's nothing to do.
- */
-function seatedOrNull(view: AnyView | null): PlayerView | null {
-  if (view === null) return null;
-  return view.kind === 'seated' ? view : null;
-}
-
-const placeholderCard = (idx: number): Card => ({
-  suit: 'jester',
-  rank: 0,
-  id: `__placeholder-${idx}`,
-});

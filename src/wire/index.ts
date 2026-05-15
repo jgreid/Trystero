@@ -15,3 +15,21 @@ export {
   decodeServer,
 } from './serialize.js';
 export type { DecodeError, DecodeResult } from './serialize.js';
+export {
+  isSeatedView,
+  isSpectatorView,
+  seatedOrNull,
+  reconstructStateFromPlayerView,
+  reconstructStateFromSpectatorView,
+} from './reconstruct.js';
+export {
+  tryMigrateClient,
+  tryMigrateServer,
+  isMigratable,
+  SUPPORTED_SOURCE_VERSIONS,
+} from './migrations/index.js';
+export type {
+  MigrationResult,
+  MigrationSuccess,
+  MigrationFailure,
+} from './migrations/index.js';

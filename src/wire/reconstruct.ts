@@ -1,0 +1,153 @@
+// Reconstruct an engine HandState from a server-projected PlayerView.
+//
+// Used by both the Node-side LocalClient (to feed engine-shaped state to
+// bot policies) and the browser-side useRemoteMatch hook (to feed
+// engine-shaped state to UI components written against HandState).
+//
+// The trust boundary stays intact: opponents' hand contents are still
+// hidden — we fill their slots with placeholder cards whose only useful
+// property is `length`, matching v3.0's "card backs" semantics.
+
+import type {
+  Card,
+  HandPhase,
+  HandState,
+  PassingState,
+  SeatIndex,
+  SeatTuple,
+} from '../core/types.js';
+import type {
+  AnyView,
+  PlayerView,
+  ProjectedPhase,
+  SpectatorView,
+} from './types.js';
+
+/** Visually distinct placeholder for an opponent's hidden card. */
+export const placeholderCard = (idx: number): Card => ({
+  suit: 'jester',
+  rank: 0,
+  id: `__placeholder-${idx}`,
+});
+
+/** Predicate: is this view a seated player view (vs. spectator)? */
+export function isSeatedView(view: AnyView | null): view is PlayerView {
+  return view !== null && view.kind === 'seated';
+}
+
+/** Predicate: is this view a spectator view? */
+export function isSpectatorView(view: AnyView | null): view is SpectatorView {
+  return view !== null && view.kind === 'spectator';
+}
+
+/**
+ * Convenience: returns the view if it's seated, else null. Mirrors
+ * LocalClient's `seatedOrNull` helper for callers that only care about
+ * the seated case.
+ */
+export function seatedOrNull(view: AnyView | null): PlayerView | null {
+  return isSeatedView(view) ? view : null;
+}
+
+/**
+ * Build an engine HandState from a server-projected PlayerView.
+ *
+ * Own-seat hand contents survive verbatim. Other seats get placeholder
+ * arrays whose `.length` matches the public `handSizes` so determinizing
+ * bots and UI count-readers see the right shape. Public state (trump,
+ * completed tricks, won cards, bids, breakStatus) passes through.
+ */
+export function reconstructStateFromPlayerView(view: PlayerView): HandState {
+  const seat = view.seat;
+  const fill = (size: number): readonly Card[] =>
+    Array.from({ length: size }, (_, i) => placeholderCard(i));
+  const hands: SeatTuple<readonly Card[]> = [
+    seat === 0 ? view.hand : fill(view.handSizes[0]),
+    seat === 1 ? view.hand : fill(view.handSizes[1]),
+    seat === 2 ? view.hand : fill(view.handSizes[2]),
+    seat === 3 ? view.hand : fill(view.handSizes[3]),
+  ];
+  return {
+    handNumber: view.handNumber,
+    dealer: view.dealer,
+    hands,
+    wonCards: view.wonCards,
+    trump: view.trump,
+    breakStatus: view.breakStatus,
+    completedTricks: view.completedTricks,
+    bids: view.bids,
+    phase: reconstructPhase(view.phase, seat),
+  };
+}
+
+/**
+ * Spectator-flavored HandState reconstruction. All seat hands are
+ * placeholders (spectators see no card contents). The passing phase
+ * cannot carry visible selections (the type system enforces this via
+ * `SpectatorPassSelection`), so the engine-shape selections are uniformly
+ * `null`.
+ */
+export function reconstructStateFromSpectatorView(view: SpectatorView): HandState {
+  const fill = (size: number): readonly Card[] =>
+    Array.from({ length: size }, (_, i) => placeholderCard(i));
+  const hands: SeatTuple<readonly Card[]> = [
+    fill(view.handSizes[0]),
+    fill(view.handSizes[1]),
+    fill(view.handSizes[2]),
+    fill(view.handSizes[3]),
+  ];
+  let phase: HandPhase;
+  switch (view.phase.kind) {
+    case 'bidding':
+    case 'playing':
+    case 'scoring':
+      phase = view.phase;
+      break;
+    case 'passing': {
+      const pass: PassingState = {
+        direction: view.phase.direction,
+        selections: [null, null, null, null],
+      };
+      phase = { kind: 'passing', pass };
+      break;
+    }
+  }
+  return {
+    handNumber: view.handNumber,
+    dealer: view.dealer,
+    hands,
+    wonCards: view.wonCards,
+    trump: view.trump,
+    breakStatus: view.breakStatus,
+    completedTricks: view.completedTricks,
+    bids: view.bids,
+    phase,
+  };
+}
+
+/**
+ * Project the wire-level ProjectedPhase back into the engine HandPhase
+ * shape. The 'passing' projection denormalizes — committed-but-hidden
+ * selections become `null` (engine-shape can't represent
+ * "selected-but-hidden", but UI/bot consumers don't need that nuance).
+ */
+function reconstructPhase(phase: ProjectedPhase, seat: SeatIndex): HandPhase {
+  switch (phase.kind) {
+    case 'bidding':
+    case 'playing':
+    case 'scoring':
+      return phase;
+    case 'passing': {
+      const own = phase.selections[seat];
+      const ownCards: readonly Card[] | null = own.state === 'visible' ? own.cards : null;
+      const selections: SeatTuple<readonly Card[] | null> = [
+        seat === 0 ? ownCards : null,
+        seat === 1 ? ownCards : null,
+        seat === 2 ? ownCards : null,
+        seat === 3 ? ownCards : null,
+      ];
+      const pass: PassingState = { direction: phase.direction, selections };
+      return { kind: 'passing', pass };
+    }
+  }
+}

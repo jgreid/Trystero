@@ -1,7 +1,7 @@
 {
   "name": "trystero",
-  "version": "0.4.0",
-  "description": "A platform for trick-taking card games. Stage 2: TypeScript engine + UI.",
+  "version": "0.4.2",
+  "description": "A platform for trick-taking card games. TypeScript engine, Vite/React UI, server-authoritative wire protocol, Cloudflare Workers + Durable Objects reference deployment.",
   "type": "module",
   "private": true,
   "scripts": {
@@ -17,7 +17,11 @@
     "wsdemo": "tsx bin/wsdemo.ts",
     "dev": "vite",
     "ui:build": "vite build",
-    "ui:preview": "vite preview"
+    "ui:preview": "vite preview",
+    "bundle:check": "tsx bin/check-bundle-size.ts",
+    "worker:dev": "npm --prefix worker run dev",
+    "worker:deploy": "npm --prefix worker run deploy",
+    "worker:typecheck": "npm --prefix worker run typecheck"
   },
   "dependencies": {
     "react": "^18.3.1",

@@ -52,9 +52,11 @@ export default [
         MouseEvent: 'readonly',
         Storage: 'readonly',
         globalThis: 'readonly',
+        WebSocket: 'readonly',
         // React via the new JSX transform; `React.CSSProperties` etc. are
         // referenced as types but no `import React` is needed at runtime.
         React: 'readonly',
+        JSX: 'readonly',
       },
     },
   },

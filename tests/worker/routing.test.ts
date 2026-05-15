@@ -1,0 +1,56 @@
+// Tests for the worker's pure helpers — gameDefForId + the routing path
+// regex. The full DO + WS plumbing requires a Workers runtime
+// (miniflare / wrangler dev / deployed) and is out of scope here; what
+// we CAN gate in unit tests is the type-safety of the boundary that
+// rejects bad input before spawning a DO.
+
+import { describe, expect, it } from 'vitest';
+import { gameDefForId } from '../../worker/src/MatchRoom.js';
+
+const MATCH_PATH = /^\/match\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)\/ws$/;
+
+describe('worker: gameDefForId', () => {
+  it('returns a GameDef for every catalog game id', () => {
+    for (const id of [
+      'sloppySeconds',
+      'whist',
+      'ohHell',
+      'hearts',
+      'wizard',
+      'diminishingWhist',
+      'spades',
+    ]) {
+      const def = gameDefForId(id);
+      expect(def).not.toBeNull();
+      expect(def!.id).toBe(id);
+    }
+  });
+
+  it('returns null for unknown game ids', () => {
+    expect(gameDefForId('euchre')).toBeNull();
+    expect(gameDefForId('')).toBeNull();
+    expect(gameDefForId('../../etc/passwd')).toBeNull();
+  });
+});
+
+describe('worker: /match/:gameId/:matchId/ws routing regex', () => {
+  it('matches valid routes and extracts gameId + matchId', () => {
+    const m = '/match/whist/abc123/ws'.match(MATCH_PATH);
+    expect(m).not.toBeNull();
+    if (m !== null) {
+      expect(m[1]).toBe('whist');
+      expect(m[2]).toBe('abc123');
+    }
+  });
+
+  it('matches alphanumeric, dash, and underscore in match ids', () => {
+    expect('/match/wizard/m_1-x9/ws'.match(MATCH_PATH)).not.toBeNull();
+  });
+
+  it('rejects routes with path-traversal or query strings inside the regex', () => {
+    expect('/match/whist/../etc/ws'.match(MATCH_PATH)).toBeNull();
+    expect('/match/whist/abc/extra/ws'.match(MATCH_PATH)).toBeNull();
+    expect('/match//abc/ws'.match(MATCH_PATH)).toBeNull();
+    expect('/match/whist/abc'.match(MATCH_PATH)).toBeNull();
+  });
+});

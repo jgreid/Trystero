@@ -392,17 +392,75 @@ Bot integration: server-side bots fill empty seats by reading the same
 state and emitting `Move`s through the same `applyMove` path. They never
 need the wire layer.
 
+## Cloudflare deployment (worker/)
+
+A reference Cloudflare Workers + Durable Objects deployment lives under
+`worker/`. The Worker (`worker/src/index.ts`) is the lobby/router; the
+Durable Object (`worker/src/MatchRoom.ts`) wraps `InProcessServer` with
+the standard (non-hibernation) WebSocket pattern: the DO stays alive
+while any WS is connected.
+
+Routing:
+
+```
+GET  /healthz                              → 200 ok
+GET  /api/lobby/create-match?game=:gameId  → { matchId, url }
+GET  /match/:gameId/:matchId/ws?playerId=  → 101 WebSocket upgrade
+                                              ↓
+                          MATCH_ROOM.idFromName(`${gameId}:${matchId}`)
+```
+
+Each `(gameId, matchId)` pair routes to a single Durable Object. The
+DO holds one `InProcessServer` instance for the lifetime of the
+match. Server broadcasts route via real closure sinks attached to
+each connected WebSocket; on close the sink is dropped but the seat
+binding survives so `rejoin` reconnects cleanly.
+
+Deploy:
+
+```sh
+cd worker
+npm install
+npx wrangler login            # one-time
+npx wrangler deploy
+```
+
+Local development:
+
+```sh
+cd worker
+npx wrangler dev              # http://127.0.0.1:8787
+# In another terminal:
+npm run dev                   # UI on http://localhost:5173
+# Settings → Network: mode = remote, URL = ws://127.0.0.1:8787/match/whist/test123/ws
+```
+
+The worker re-uses the engine + wire layer verbatim — no parallel
+implementation. CI typechecks the worker via `npm run worker:typecheck`.
+
+State persistence: v1 keeps state in DO memory only. The DO stays
+alive while at least one WebSocket is connected, so mid-match
+reconnects (via the `rejoin` wire message) hit the same instance and
+resume cleanly. On a hard restart with no connected clients (deploy,
+all-disconnect after idle), the match restarts from scratch —
+acceptable for short trick-taking matches (~5 minutes).
+
+WebSocket hibernation is **not** used in v1. Hibernation would
+require snapshotting the full `InProcessServer` state (match, hand,
+stateVersion, seatBindings, lastSeqByPlayer) into
+`DurableObjectStorage` on every move, plus rehydration logic in the
+constructor. That's the natural v2 upgrade for long-idle scenarios;
+for v1 the "stay alive while connected" pattern is correct and
+state-loss-free.
+
 ## What's not specified here
 
-- **Cloudflare Workers / Durable Objects deployment.** The next
-  deployment target. The Durable Object holds one `InProcessServer` per
-  match; a lobby Worker assigns DO ids on `join`. The wire format is
-  unchanged; only the transport differs from the Node `ws` reference.
 - **Authentication.** `playerId` is opaque here. Real implementations
   need an auth layer (JWT, session cookie, OAuth) that maps a real
   identity to a `playerId`.
-- **Lobby / matchmaking.** How players find a match and get assigned to
-  a server instance.
+- **Lobby / matchmaking.** Today the client picks a `matchId` (or
+  receives one from `/api/lobby/create-match`); a real matchmaker would
+  pair players based on game preference, skill, and presence.
 - **State diffs.** `state` currently re-sends the full projection. A
   future revision could ship JSON Patch deltas against the prior
   `stateVersion` (a `view` field would still appear in the initial
@@ -410,7 +468,10 @@ need the wire layer.
 
 ## Future work
 
-- **Cloudflare transport** (Workers + DOs + WS).
+- **WebSocket hibernation + persistence on each move.** Snapshot full
+  InProcessServer state to DurableObjectStorage on every state mutation;
+  rehydrate in the constructor. Unlocks the Hibernation API for
+  long-idle DOs at the cost of one storage write per move.
 - **Compression** via state-delta pushes (see above).
 - **Chat / emotes**: a `ClientChat` / `ServerChat` pair, orthogonal to
   game-state messages.

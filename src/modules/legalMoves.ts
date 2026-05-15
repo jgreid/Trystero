@@ -84,6 +84,21 @@ export const cannotLeadHeartsUntilBroken: LegalMoveRule = (state, seat) => {
   return nonHearts.length > 0 ? nonHearts : hand;
 };
 
+/**
+ * Spades: when leading, spades may not be led until they're broken — unless
+ * spades is all you have left. Structurally identical to
+ * cannotLeadHeartsUntilBroken.
+ */
+export const cannotLeadSpadesUntilBroken: LegalMoveRule = (state, seat) => {
+  if (state.phase.kind !== 'playing') return handOf(state, seat);
+  const isLeading = state.phase.trick.plays.length === 0;
+  if (!isLeading) return handOf(state, seat);
+  if (state.breakStatus.spadesBroken) return handOf(state, seat);
+  const hand = handOf(state, seat);
+  const nonSpades = hand.filter((c) => c.suit !== 'spades');
+  return nonSpades.length > 0 ? nonSpades : hand;
+};
+
 // ─── Composition ────────────────────────────────────────────────────────────
 
 /**

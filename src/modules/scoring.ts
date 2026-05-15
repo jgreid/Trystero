@@ -135,6 +135,66 @@ const bidPayoffStage = (
 export const ohHellBidPayoff: ScoringStage = bidPayoffStage(ohHellPayoff);
 export const wizardBidPayoff: ScoringStage = bidPayoffStage(wizardPayoff);
 
+// ─── Partnership scoring (Spades) ───────────────────────────────────────────
+//
+// Spades pairs seats (0,2) vs (1,3). Per-team payoff is:
+//   - made (team tricks ≥ team bid): 10 × teamBid + (extras × 1)
+//   - missed:                        −10 × teamBid
+// Both partners receive the same per-team value so the engine's per-seat
+// SeatTuple<number> contract holds without modification.
+//
+// v1 limitations (documented in src/games/spades.ts):
+//   - No sandbag accumulator (would need cross-hand match state).
+//   - No nil bonus (would need a per-seat side-channel; trivial follow-up).
+
+export const SPADES_PARTNERS: ReadonlyArray<readonly [SeatIndex, SeatIndex]> = [
+  [0, 2],
+  [1, 3],
+];
+
+export const spadesPartnerPayoff = (
+  teamTricks: number,
+  teamBid: number,
+): number => {
+  if (teamTricks >= teamBid) {
+    const extras = teamTricks - teamBid;
+    return 10 * teamBid + extras;
+  }
+  return -10 * teamBid;
+};
+
+export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
+  const bids = readBids(state.bids);
+  const tricksBy = state.wonCards.map(tricksWon);
+  for (const [a, b] of SPADES_PARTNERS) {
+    const teamBid = (bids[a] ?? 0) + (bids[b] ?? 0);
+    const teamTricks = (tricksBy[a] ?? 0) + (tricksBy[b] ?? 0);
+    const payoff = spadesPartnerPayoff(teamTricks, teamBid);
+    bump(acc.scores, a, payoff);
+    bump(acc.scores, b, payoff);
+    bump(acc.raw, a, payoff);
+    bump(acc.raw, b, payoff);
+    acc.breakdown[a] = {
+      ...acc.breakdown[a],
+      bid: bids[a] ?? 0,
+      tricks: tricksBy[a] ?? 0,
+      teamBid,
+      teamTricks,
+      teamPayoff: payoff,
+      partner: b,
+    };
+    acc.breakdown[b] = {
+      ...acc.breakdown[b],
+      bid: bids[b] ?? 0,
+      tricks: tricksBy[b] ?? 0,
+      teamBid,
+      teamTricks,
+      teamPayoff: payoff,
+      partner: a,
+    };
+  }
+};
+
 /** Hearts: 1 point per heart, 13 for Q♠; shooting the moon flips scores. */
 export const heartsPoints: ScoringStage = (acc, state) => {
   const pts = state.wonCards.map((wc) => {

@@ -13,6 +13,7 @@ import {
   hearts,
   ohHell,
   sloppySeconds,
+  spades,
   whist,
   wizard,
 } from '../../games/index.js';
@@ -24,7 +25,8 @@ export type GameId =
   | 'ohHell'
   | 'hearts'
   | 'wizard'
-  | 'diminishingWhist';
+  | 'diminishingWhist'
+  | 'spades';
 
 export interface GameCatalogEntry {
   readonly id: GameId;
@@ -185,6 +187,32 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       },
     ],
   },
+  spades: {
+    id: 'spades',
+    def: spades,
+    era: '1930s',
+    tagline: 'Partners. Spades win.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Spades')} is the {emphasis('partnership')} trick-taker: South &
+        North vs. West & East. Spades is always trump. Each player bids; partner
+        bids combine. Hit the team total: {italic('+10 per bid')}. Miss it:{' '}
+        {italic('−10 per bid')}.
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Seats (S, N) partner against (W, E). 13 cards each. Spades = trump.' },
+      { num: '02', text: 'Each player bids 0..13. Team bid = sum of partner bids.' },
+      {
+        num: '03',
+        text: 'Spades may not be led until broken (a spade played off-suit).',
+      },
+      {
+        num: '04',
+        text: 'Made bid: 10 × team bid + extras. Missed: −10 × team bid. First team to 500 wins.',
+      },
+    ],
+  },
 };
 
 export const GAME_ORDER: readonly GameId[] = [
@@ -194,6 +222,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'hearts',
   'wizard',
   'diminishingWhist',
+  'spades',
 ] as const;
 
 export const getCatalogEntry = (id: GameId): GameCatalogEntry => GAME_CATALOG[id];
@@ -213,4 +242,5 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   hearts: 'avoidance',
   wizard: 'tricks',
   diminishingWhist: 'tricks',
+  spades: 'tricks',
 };

@@ -5,3 +5,7 @@ coverage/
 .DS_Store
 .vscode/
 .idea/
+# Cloudflare Worker build artifacts
+worker/.wrangler/
+worker/dist/
+.dev.vars
