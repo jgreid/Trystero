@@ -23,7 +23,7 @@ import {
   ssLeadScore,
 } from '../modules/ssScoring.js';
 import type { BotContext, BotStrategy } from './types.js';
-import { randomBot } from './random.js';
+import { randomPass } from './random.js';
 
 type Mem = ReturnType<typeof computeTableMemory>;
 
@@ -210,7 +210,7 @@ function pickBidTable(defId: string): BidTable {
   return defId === 'wizard' ? BID_TABLE_WIZARD : BID_TABLE_OHHELL;
 }
 
-function tacticianBid(ctx: BotContext): number {
+export function tacticianBid(ctx: BotContext): number {
   const { state, def, seat } = ctx;
   const hand = state.hands[seat] ?? [];
   const trumpSuit = state.trump.suit;
@@ -252,7 +252,7 @@ function tacticianBid(ctx: BotContext): number {
 
 // ─── Pass heuristic (Hearts) ────────────────────────────────────────────────
 
-function tacticianPass(ctx: BotContext): readonly Card[] {
+export function tacticianPass(ctx: BotContext): readonly Card[] {
   const { state, def, seat } = ctx;
   const passSize = def.passing?.passSize ?? 3;
   const hand = [...(state.hands[seat] ?? [])];
@@ -299,7 +299,7 @@ function tacticianPass(ctx: BotContext): readonly Card[] {
   }
 
   if (picks.length < passSize) {
-    return randomBot.choosePass!(ctx);
+    return randomPass(ctx);
   }
   return picks;
 }

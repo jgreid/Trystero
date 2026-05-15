@@ -1,0 +1,106 @@
+// Bots tab: per-seat strategy dropdowns + bot speed + debug toggles.
+
+import type { SeatStrategyId } from '../../data/persistence.js';
+import { STRATEGY_META } from '../../data/strategyMeta.js';
+import type { BotSpeed } from '../../data/names.js';
+import { Row, Toggle, selectStyle } from './primitives.js';
+
+const STRATEGY_IDS: readonly SeatStrategyId[] = [
+  'human',
+  'random',
+  'saboteur',
+  'tactician',
+  'specialist',
+  'forecaster',
+  'strategist',
+];
+
+export function BotsTab({
+  seats,
+  botSpeed,
+  showAllHands,
+  showBotReasoning,
+  showBotSpeech,
+  onChangeSeat,
+  onChangeBotSpeed,
+  onChangeShowAllHands,
+  onChangeShowBotReasoning,
+  onChangeShowBotSpeech,
+}: {
+  readonly seats: readonly [SeatStrategyId, SeatStrategyId, SeatStrategyId, SeatStrategyId];
+  readonly botSpeed: BotSpeed;
+  readonly showAllHands: boolean;
+  readonly showBotReasoning: boolean;
+  readonly showBotSpeech: boolean;
+  readonly onChangeSeat: (idx: 0 | 1 | 2 | 3, strategy: SeatStrategyId) => void;
+  readonly onChangeBotSpeed: (s: BotSpeed) => void;
+  readonly onChangeShowAllHands: (v: boolean) => void;
+  readonly onChangeShowBotReasoning: (v: boolean) => void;
+  readonly onChangeShowBotSpeech: (v: boolean) => void;
+}) {
+  const seatNames: readonly [string, string, string, string] = [
+    'South (you, seat 0)',
+    'West (seat 1)',
+    'North (seat 2)',
+    'East (seat 3)',
+  ];
+  return (
+    <div className="space-y-4">
+      {([0, 1, 2, 3] as const).map((idx) => {
+        const hint = STRATEGY_META[seats[idx]]?.description;
+        return (
+          <Row key={idx} label={seatNames[idx]} {...(hint ? { hint } : {})}>
+            <select
+              value={seats[idx]}
+              onChange={(e) => onChangeSeat(idx, e.target.value as SeatStrategyId)}
+              className="rounded border px-3 py-1.5 text-sm"
+              style={selectStyle}
+            >
+              {STRATEGY_IDS.map((s) => (
+                <option key={s} value={s}>
+                  {STRATEGY_META[s]?.name ?? s}
+                </option>
+              ))}
+            </select>
+          </Row>
+        );
+      })}
+      <Row label="Bot speed">
+        <div className="flex items-center gap-2">
+          {(['fast', 'normal', 'slow'] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => onChangeBotSpeed(s)}
+              className="rounded border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
+              style={{
+                background: botSpeed === s ? 'var(--t-border-soft)' : 'transparent',
+                color: botSpeed === s ? 'var(--t-gold-bright)' : 'var(--t-text-2)',
+                borderColor: botSpeed === s ? 'var(--t-gold)' : 'var(--t-border-mid)',
+                fontFamily: 'Outfit, sans-serif',
+                letterSpacing: '0.18em',
+              }}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      </Row>
+      <Toggle
+        label="Show speech bubbles"
+        value={showBotSpeech}
+        onChange={onChangeShowBotSpeech}
+      />
+      <Toggle
+        label="Show bot reasoning (Strategist top-5)"
+        value={showBotReasoning}
+        onChange={onChangeShowBotReasoning}
+      />
+      <Toggle
+        label="Show all hands (debug)"
+        value={showAllHands}
+        onChange={onChangeShowAllHands}
+      />
+    </div>
+  );
+}

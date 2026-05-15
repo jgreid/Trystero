@@ -25,6 +25,47 @@ const corsHeaders: HeadersInit = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
+// Per-Worker-instance rate limiter for /api/lobby/create-match.
+//
+// Workers' V8 isolates persist for the lifetime of an instance (typically
+// minutes to hours), so a module-scoped Map provides meaningful flood
+// protection against a single IP without external state. Cross-instance
+// leakage is acceptable degradation for a reference deployment; production
+// traffic that warrants tighter guarantees should swap this for the
+// Cloudflare Rate Limiting binding (`wrangler.toml` → `[[unsafe.bindings]]`)
+// or a dedicated RateLimiter DO.
+const CREATE_MATCH_WINDOW_MS = 60_000;
+const CREATE_MATCH_LIMIT = 10;
+const createMatchHistory = new Map<string, number[]>();
+
+function checkCreateMatchLimit(ip: string): boolean {
+  const now = Date.now();
+  const cutoff = now - CREATE_MATCH_WINDOW_MS;
+  const history = createMatchHistory.get(ip) ?? [];
+  const recent = history.filter((t) => t > cutoff);
+  if (recent.length >= CREATE_MATCH_LIMIT) {
+    createMatchHistory.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  createMatchHistory.set(ip, recent);
+  // Opportunistic eviction so the Map doesn't grow without bound.
+  if (createMatchHistory.size > 1024) {
+    for (const [k, v] of createMatchHistory) {
+      if (v[v.length - 1]! <= cutoff) createMatchHistory.delete(k);
+    }
+  }
+  return true;
+}
+
+function clientIp(request: Request): string {
+  return (
+    request.headers.get('CF-Connecting-IP') ??
+    request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ??
+    'unknown'
+  );
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -87,13 +128,23 @@ async function handleMatchUpgrade(
   return stub.fetch(forwarded);
 }
 
-function handleCreateMatch(url: URL, _request: Request): Response {
+function handleCreateMatch(url: URL, request: Request): Response {
+  const ip = clientIp(request);
+  if (!checkCreateMatchLimit(ip)) {
+    return new Response('rate limited: too many match-creation requests', {
+      status: 429,
+      headers: {
+        ...corsHeaders,
+        'Retry-After': String(Math.ceil(CREATE_MATCH_WINDOW_MS / 1000)),
+      },
+    });
+  }
   const game = url.searchParams.get('game') ?? '';
   if (gameDefForId(game) === null) {
     return new Response(`unknown game: ${game}`, { status: 404, headers: corsHeaders });
   }
-  // Random 8-char ID. crypto.randomUUID is available in Workers; we slice
-  // it for a friendlier URL. Collisions over 32 bits are extraordinarily
+  // Random 12-char ID. crypto.randomUUID is available in Workers; we slice
+  // it for a friendlier URL. Collisions over 48 bits are extraordinarily
   // unlikely for human-scale match counts.
   const matchId = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
   const wsUrl = `${url.origin.replace(/^http/, 'ws')}/match/${game}/${matchId}/ws`;

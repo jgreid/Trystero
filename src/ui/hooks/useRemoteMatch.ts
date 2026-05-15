@@ -30,6 +30,7 @@ import type {
 import type {
   AnyView,
   ClientMessage,
+  ClientMove,
   MatchView,
   PlayerId,
   ServerMessage,
@@ -100,6 +101,17 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
 
   const seqRef = useRef(0);
   const lastSentVersionRef = useRef(0);
+  // Whether we've ever seen a `welcome`. Drives initial-handshake vs.
+  // `rejoin` on every transport 'open' transition.
+  const welcomedRef = useRef(false);
+  // Last-known server stateVersion (mirror of state, but readable from
+  // closures without re-binding the listener on every change).
+  const stateVersionRef = useRef(0);
+  // At most one in-flight move buffered while the transport is mid-reconnect.
+  // On welcome, we replay it only if the server's stateVersion still matches
+  // the move's `basedOnStateVersion` (i.e. the server never received the
+  // original submit). Otherwise it's stale and we drop it.
+  const pendingMoveRef = useRef<ClientMove | null>(null);
 
   // Stable refs to opts callbacks — listeners installed once at mount.
   const onMessageRef = useRef(onMessage);
@@ -107,24 +119,55 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
 
+  // Refs to the latest values of `role`, `playerId`, `displayName` so the
+  // status listener (installed once per transport) can read current props
+  // without resubscribing.
+  const roleRef = useRef(role);
+  roleRef.current = role;
+  const playerIdRef = useRef(playerId);
+  playerIdRef.current = playerId;
+  const displayNameRef = useRef(displayName);
+  displayNameRef.current = displayName;
+
   // Subscribe to inbound messages + transport status. The handlers use
-  // refs above so updating onMessage/onError doesn't tear down the
-  // subscription on every render.
+  // refs above so updating onMessage/onError/role/playerId doesn't tear
+  // down the subscription on every render.
   useEffect(() => {
     const offMsg = transport.onMessage((msg) => {
       onMessageRef.current?.(msg);
       switch (msg.kind) {
         case 'welcome':
+          welcomedRef.current = true;
           setSeat(msg.seat);
           setMatchView(msg.match);
           setView(msg.view);
           setStateVersion(msg.stateVersion);
+          stateVersionRef.current = msg.stateVersion;
+          lastSentVersionRef.current = 0;
           setConnected(true);
+          // Flush a pending move iff still valid for this state. Equal
+          // stateVersion means the server didn't apply our original send
+          // (transport dropped first); a higher stateVersion means the
+          // world advanced and the move is stale.
+          {
+            const pending = pendingMoveRef.current;
+            pendingMoveRef.current = null;
+            if (pending !== null && pending.basedOnStateVersion === msg.stateVersion) {
+              try {
+                transport.send(pending);
+                lastSentVersionRef.current = pending.basedOnStateVersion;
+              } catch {
+                // Race with another close — let the next reconnect retry.
+                pendingMoveRef.current = pending;
+              }
+            }
+          }
           return;
         case 'state':
           setMatchView(msg.match);
           setView(msg.view);
           setStateVersion(msg.stateVersion);
+          stateVersionRef.current = msg.stateVersion;
           return;
         case 'matchOver':
           // Server will follow up with state; nothing to do here unless we
@@ -139,7 +182,33 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     });
     const offStatus = transport.onStatusChange((s) => {
       setStatus(s);
-      if (s === 'closed' || s === 'error') setConnected(false);
+      if (s === 'open') {
+        if (welcomedRef.current) {
+          // Reconnect: ask the server to resume the existing seat binding.
+          // The server replies with a fresh welcome (resumed: true).
+          try {
+            transport.send({
+              kind: 'rejoin',
+              wireVersion: WIRE_VERSION,
+              playerId: playerIdRef.current,
+              lastStateVersion: stateVersionRef.current,
+            });
+          } catch {
+            // Race with a close — the next reconnect cycle will retry.
+          }
+        } else {
+          sendInitialHandshake(
+            transport,
+            roleRef.current,
+            playerIdRef.current,
+            displayNameRef.current,
+          );
+        }
+      } else {
+        // Anything that isn't 'open' invalidates the connected flag so
+        // submit() routes to the pending-move queue instead of throwing.
+        setConnected(false);
+      }
     });
     return () => {
       offMsg();
@@ -147,29 +216,22 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     };
   }, [transport]);
 
-  // Open + handshake on mount. The handshake message kind depends on role.
-  // Re-runs are guarded by the transport's own `already opened` rejection,
-  // but in StrictMode + dev the effect mounts twice — we accept the extra
-  // open() rejection silently.
+  // Open the transport on mount. The status listener above handles every
+  // handshake (initial + reconnect), so this effect is purely about
+  // kicking off open(). In StrictMode + dev the effect mounts twice; the
+  // transport's open()-while-open rejection is swallowed.
   useEffect(() => {
     if (!autoConnect) return;
     if (transport.status === 'open') {
-      sendHandshake(transport, role, playerId, displayName);
+      // Status listener won't fire — manually trigger initial handshake.
+      // (Status didn't transition, so the onStatusChange branch above is
+      // a no-op for this case.)
+      sendInitialHandshake(transport, role, playerId, displayName);
       return;
     }
-    let cancelled = false;
-    transport
-      .open()
-      .then(() => {
-        if (cancelled) return;
-        sendHandshake(transport, role, playerId, displayName);
-      })
-      .catch(() => {
-        // Status callback already fired with 'error'; no extra work here.
-      });
-    return () => {
-      cancelled = true;
-    };
+    transport.open().catch(() => {
+      // Status callback fires with 'error' or 'reconnecting'.
+    });
   }, [transport, role, playerId, displayName, autoConnect]);
 
   // Compute the engine-shape hand from whatever view we have. Memoized
@@ -188,28 +250,34 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
 
   const submit = useCallback(
     (move: Move): boolean => {
-      if (!connected || transport.status !== 'open') return false;
       if (seat === null) return false;
       if (view === null || !isSeatedView(view)) return false;
       if (view.phase.kind === SCORING_PHASE_KIND) return false;
       // Optimistic concurrency: refuse a second submit on the same
       // stateVersion until the server's reply lands.
       if (lastSentVersionRef.current === stateVersion) return false;
-      lastSentVersionRef.current = stateVersion;
-      const msg: ClientMessage = {
+      const msg: ClientMove = {
         kind: 'move',
         playerId,
         seq: seqRef.current++,
         basedOnStateVersion: stateVersion,
         move,
       };
+      lastSentVersionRef.current = stateVersion;
+      if (!connected || transport.status !== 'open') {
+        // Queue: replay on reconnect iff the server's stateVersion still
+        // matches. Newest queued move wins.
+        pendingMoveRef.current = msg;
+        return true;
+      }
       try {
         transport.send(msg);
         return true;
       } catch {
-        // Race: transport closed between status check and send. The
-        // status callback will have fired by now.
-        return false;
+        // Race: transport flipped to reconnecting between the status
+        // check and send. Queue for the reconnect flush.
+        pendingMoveRef.current = msg;
+        return true;
       }
     },
     [connected, transport, seat, view, stateVersion, playerId],
@@ -248,7 +316,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   };
 }
 
-function sendHandshake(
+function sendInitialHandshake(
   transport: RemoteTransport,
   role: RemoteRole,
   playerId: PlayerId,

@@ -33,8 +33,8 @@ import { applyMove } from '../core/engine.js';
 import { determinize } from '../modules/determinize.js';
 import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
-import { randomBot } from './random.js';
-import { tacticianBot } from './tactician.js';
+import { randomBid, randomChooseCard, randomPass } from './random.js';
+import { tacticianBid, tacticianPass } from './tactician.js';
 
 // ─── Tree node ──────────────────────────────────────────────────────────────
 
@@ -125,9 +125,9 @@ function randomPolicies(
     state, def, seat, rng: ctxRng,
   });
   return {
-    play: (state, seat) => randomBot.chooseCard(ctx(state, seat)),
-    bid: (state, seat) => randomBot.chooseBid!(ctx(state, seat)),
-    pass: (state, seat) => randomBot.choosePass!(ctx(state, seat)),
+    play: (state, seat) => randomChooseCard(ctx(state, seat)),
+    bid: (state, seat) => randomBid(ctx(state, seat)),
+    pass: (state, seat) => randomPass(ctx(state, seat)),
   };
 }
 
@@ -347,8 +347,8 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
     id: 'strategist',
     name: 'Strategist',
     chooseCard,
-    chooseBid: tacticianBot.chooseBid!,
-    choosePass: tacticianBot.choosePass!,
+    chooseBid: tacticianBid,
+    choosePass: tacticianPass,
     get lastReasoning(): ReadonlyMap<SeatIndex, Reasoning> {
       return reasoningStore;
     },

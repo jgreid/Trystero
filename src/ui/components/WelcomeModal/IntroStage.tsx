@@ -1,0 +1,216 @@
+// Per-game intro stage: rules teaser + concept list + primary CTA.
+
+import { GAME_CATALOG, type GameId, type IntroHelpers } from '../../data/gameCatalog.js';
+import { Modal } from './Modal.js';
+
+const introHelpers: IntroHelpers = {
+  name: (text) => (
+    <span
+      style={{
+        fontFamily: 'Cormorant Garamond, serif',
+        fontStyle: 'italic',
+        fontSize: '1.25rem',
+        color: 'var(--t-gold-bright)',
+      }}
+    >
+      {text}
+    </span>
+  ),
+  emphasis: (text, color = 'var(--t-gold-bright)') => (
+    <span style={{ color, fontWeight: 600 }}>{text}</span>
+  ),
+  italic: (text) => (
+    <span
+      style={{
+        fontFamily: 'Cormorant Garamond, serif',
+        fontStyle: 'italic',
+        color: 'var(--t-text)',
+      }}
+    >
+      {text}
+    </span>
+  ),
+};
+
+export function IntroStage({
+  gameId,
+  isSameAsCurrent,
+  matchInProgress,
+  onBack,
+  onBegin,
+  onOpenRules,
+  onClose,
+}: {
+  readonly gameId: GameId;
+  readonly isSameAsCurrent: boolean;
+  readonly matchInProgress: boolean;
+  readonly onBack: () => void;
+  readonly onBegin: () => void;
+  readonly onOpenRules?: () => void;
+  readonly onClose?: () => void;
+}) {
+  const c = GAME_CATALOG[gameId];
+  const warnDiscard = matchInProgress;
+  // Begin / Restart / Switch — three flavors of the primary CTA.
+  let primaryLabel: string;
+  if (!matchInProgress) primaryLabel = 'Begin';
+  else if (isSameAsCurrent) primaryLabel = `Restart ${c.def.name}`;
+  else primaryLabel = `Switch to ${c.def.name}`;
+
+  return (
+    <Modal
+      {...(onClose ? { onClose } : {})}
+      ariaLabel={`${c.def.name} — intro`}
+      maxWidth={580}
+    >
+      <div className="mb-2 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={onBack}
+          className="rounded px-2 py-1 text-[11px] uppercase tracking-widest transition-colors"
+          style={{
+            color: 'var(--t-text-fade)',
+            fontFamily: 'Outfit, sans-serif',
+            letterSpacing: '0.18em',
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.color = 'var(--t-gold-bright)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.color = 'var(--t-text-fade)';
+          }}
+        >
+          ← back
+        </button>
+        <span
+          className="text-[11px] uppercase tracking-widest"
+          style={{
+            color: 'var(--t-text-fade)',
+            fontFamily: 'JetBrains Mono, monospace',
+          }}
+        >
+          {c.era}
+        </span>
+      </div>
+      <div
+        className="mb-1 text-center text-4xl"
+        style={{
+          color: 'var(--t-text)',
+          fontFamily: 'Cormorant Garamond, serif',
+          fontStyle: 'italic',
+        }}
+      >
+        {c.def.name}
+      </div>
+      <div
+        className="mb-6 text-center text-base italic"
+        style={{
+          color: 'var(--t-gold-bright)',
+          fontFamily: 'Cormorant Garamond, serif',
+          letterSpacing: '0.05em',
+        }}
+      >
+        {c.tagline}
+      </div>
+      <p
+        className="mb-6 text-base leading-relaxed"
+        style={{ color: 'var(--t-text-2)', fontFamily: 'Cormorant Garamond, serif' }}
+      >
+        {c.renderIntro(introHelpers)}
+      </p>
+      <div className="mb-6 space-y-3">
+        {c.concepts.map((concept) => (
+          <div
+            key={concept.num}
+            className="flex items-baseline gap-3 rounded-md border px-3 py-2.5"
+            style={{
+              background: 'var(--t-panel-soft)',
+              borderColor: 'var(--t-border-soft)',
+            }}
+          >
+            <span
+              className="font-mono text-xs uppercase tracking-widest"
+              style={{ color: 'var(--t-gold-bright)' }}
+            >
+              {concept.num}
+            </span>
+            <span
+              className="text-sm leading-snug"
+              style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
+            >
+              {concept.text}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {warnDiscard && (
+        <div
+          className="mb-4 rounded-md border px-3 py-2 text-xs"
+          role="alert"
+          style={{
+            background: 'rgba(232, 112, 112, 0.08)',
+            borderColor: 'rgba(232, 112, 112, 0.45)',
+            color: 'var(--t-text-2)',
+            fontFamily: 'Outfit, sans-serif',
+            letterSpacing: '0.02em',
+          }}
+        >
+          <span style={{ color: 'var(--t-red)', fontWeight: 600, marginRight: 6 }}>
+            Heads up:
+          </span>
+          your current match will be discarded.
+        </div>
+      )}
+
+      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:justify-between">
+        {onOpenRules && (
+          <button
+            type="button"
+            onClick={onOpenRules}
+            className="rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
+            style={{
+              background: 'transparent',
+              color: 'var(--t-text-muted)',
+              borderColor: 'var(--t-border-mid)',
+              fontFamily: 'Outfit, sans-serif',
+              letterSpacing: '0.18em',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.color = 'var(--t-gold-bright)';
+              e.currentTarget.style.borderColor = 'var(--t-gold)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.color = 'var(--t-text-muted)';
+              e.currentTarget.style.borderColor = 'var(--t-border-mid)';
+            }}
+          >
+            Full Rules
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onBegin}
+          className="rounded-md border px-6 py-2 text-sm font-semibold uppercase tracking-widest transition-colors"
+          style={{
+            background: 'transparent',
+            color: 'var(--t-gold-bright)',
+            borderColor: 'var(--t-gold)',
+            fontFamily: 'Outfit, sans-serif',
+            letterSpacing: '0.2em',
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.background = 'var(--t-gold)';
+            e.currentTarget.style.color = '#0a0e1a';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.background = 'transparent';
+            e.currentTarget.style.color = 'var(--t-gold-bright)';
+          }}
+        >
+          {primaryLabel}
+        </button>
+      </div>
+    </Modal>
+  );
+}

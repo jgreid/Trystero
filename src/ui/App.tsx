@@ -1,10 +1,11 @@
-// Sprint 3: Settings + persistence + pass-and-play hot-seat.
+// Top-level routing: local vs remote mode. Local mode is the rich
+// pass-and-play / tournament / replay experience built on `useMatch`;
+// remote mode (Settings → Network) is a thin shell over `useRemoteMatch`.
 //
-// - useSettings holds the SettingsSnapshot and persists to localStorage.
-// - useMatch is fed a snapshot if one is persisted; otherwise deals fresh.
-// - Compass rotates so the active human is always at south; HandoffOverlay
-//   hides the table between two humans' turns.
-// - Global Esc / ? / , shortcuts.
+// Layout structure here is a thin orchestrator over hooks + extracted
+// presentational components. The table, header, badges, etc., all live
+// under `components/` so RemoteApp can adopt the same chrome without
+// reaching into App.tsx.
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -19,31 +20,28 @@ import { useSpeechBus } from './hooks/useSpeechBus.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { pickRandomBotNames } from './data/names.js';
 import { passReceiver } from './data/seatPosition.js';
-import type { SeatPosition } from './data/seatPosition.js';
 import { activeHumanSeatOf, decideHandoff } from './data/handoff.js';
-import { STRATEGY_META } from './data/strategyMeta.js';
-import type { MatchSnapshot, SeatStrategyId } from './data/persistence.js';
-import { BidBadge } from './components/BidBadge.js';
+import type { MatchSnapshot } from './data/persistence.js';
 import { BidPicker } from './components/BidPicker.js';
-import { BotPanel } from './components/BotPanel.js';
 import { HandFan } from './components/HandFan.js';
 import { HandSummaryModal } from './components/HandSummaryModal.js';
 import { HandoffOverlay } from './components/HandoffOverlay.js';
+import { Header } from './components/Header.js';
 import { LiveAnnouncer } from './components/LiveAnnouncer.js';
+import { MatchBadge } from './components/MatchBadge.js';
 import { useReplayRecorder } from './hooks/useReplayRecorder.js';
 import { ObservationPanel } from './components/ObservationPanel.js';
 import { PassPicker } from './components/PassPicker.js';
-import { PostHorn } from './components/PostHorn.js';
-import type { Speech } from './components/SpeechBubble.js';
+import { ShortcutsHint } from './components/ShortcutsHint.js';
 import { StatsPanel } from './components/StatsPanel.js';
-import { TrickArea } from './components/TrickArea.js';
+import { StrategistReasoningPeek } from './components/StrategistReasoningPeek.js';
+import { Table } from './components/Table.js';
 import { TricksBoard } from './components/TricksBoard.js';
 import {
   HeartsBoard,
   SuitPulse,
   SuitsBoard,
 } from './components/scoreboards.js';
-import { StrategistReasoningPanel } from './components/StrategistReasoningPanel.js';
 import { WelcomeModal } from './components/WelcomeModal.js';
 
 // Remote mode is opt-in (Settings → Network); keep the WebSocket transport
@@ -66,7 +64,6 @@ const ReplayViewer = lazy(() =>
 const TournamentSummary = lazy(() =>
   import('./components/TournamentSummary.js').then((m) => ({ default: m.TournamentSummary })),
 );
-import { strategistBot } from '../bots/index.js';
 import { cumulativeKey } from './data/tournament.js';
 import type {
   Card,
@@ -75,13 +72,6 @@ import type {
   Move,
   SeatIndex,
 } from '../core/types.js';
-
-const SEAT_LABEL: Record<SeatPosition, string> = {
-  south: 'S',
-  west: 'W',
-  north: 'N',
-  east: 'E',
-};
 
 // App owns settings and routes between modes. Each branch is a distinct
 // component so React's Rules-of-Hooks count stays stable per render — the
@@ -507,7 +497,7 @@ function LocalApp({ settingsResult }: LocalAppProps) {
       {showHandoff && handoffTarget !== null && (
         <HandoffOverlay
           toName={playerNames[handoffTarget]}
-          {...(phaseSubtitle(hand, handoffTarget) ? { subtitle: phaseSubtitle(hand, handoffTarget)! } : {})}
+          {...(phaseSubtitle(hand) ? { subtitle: phaseSubtitle(hand)! } : {})}
           onContinue={() => {
             setViewerSeat(handoffTarget);
             setHandoffTarget(null);
@@ -565,452 +555,6 @@ function LocalApp({ settingsResult }: LocalAppProps) {
   );
 }
 
-// ─── Layout pieces ──────────────────────────────────────────────────────────
-
-function Header({
-  gameName,
-  onChangeGame,
-  onOpenSettings,
-}: {
-  readonly gameName: string;
-  readonly onChangeGame: () => void;
-  readonly onOpenSettings: () => void;
-}) {
-  return (
-    <header
-      className="mb-4 flex items-baseline justify-between border-b pb-2"
-      style={{ borderColor: 'var(--t-border-soft)' }}
-    >
-      <div className="flex items-center gap-3">
-        <PostHorn size={28} style={{ color: 'var(--t-gold)' }} />
-        <h1 className="font-serif text-3xl italic" style={{ color: 'var(--t-gold-bright)' }}>
-          Trystero
-        </h1>
-        <span
-          className="text-xs uppercase tracking-widest"
-          style={{ color: 'var(--t-text-muted)', letterSpacing: '0.2em' }}
-        >
-          · {gameName}
-        </span>
-      </div>
-      <div className="flex gap-2">
-        <HeaderButton onClick={onChangeGame}>change game</HeaderButton>
-        <HeaderButton onClick={onOpenSettings}>settings</HeaderButton>
-      </div>
-    </header>
-  );
-}
-
-function HeaderButton({
-  onClick,
-  children,
-}: {
-  readonly onClick: () => void;
-  readonly children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="rounded border px-3 py-1 text-xs font-semibold uppercase tracking-widest transition-colors"
-      style={{
-        background: 'transparent',
-        color: 'var(--t-text-muted)',
-        borderColor: 'var(--t-border-mid)',
-        fontFamily: 'Outfit, sans-serif',
-        letterSpacing: '0.2em',
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.color = 'var(--t-gold-bright)';
-        e.currentTarget.style.borderColor = 'var(--t-gold)';
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.color = 'var(--t-text-muted)';
-        e.currentTarget.style.borderColor = 'var(--t-border-mid)';
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
-interface TableProps {
-  readonly hand: HandState;
-  readonly gameId: GameId;
-  readonly playerNames: readonly [string, string, string, string];
-  readonly scores: readonly [number, number, number, number];
-  readonly tricksWon: readonly [number, number, number, number];
-  readonly handCounts: readonly [number, number, number, number];
-  readonly lastTrick: CompletedTrick | null;
-  /** When set, the trick-area renders this trick as held-resolved (V3 1.4s beat). */
-  readonly resolvedTrick: CompletedTrick | null;
-  /** True while the held-resolved trick is on screen — affects trick-counter math. */
-  readonly trickHoldActive: boolean;
-  readonly dealer: SeatIndex;
-  readonly bids: readonly (number | null)[];
-  readonly viewerSeat: SeatIndex;
-  readonly seats: readonly [string, string, string, string];
-  readonly showAllHands: boolean;
-  readonly seatSpeech: readonly (Speech | null)[];
-}
-
-function Table({
-  hand,
-  gameId,
-  playerNames,
-  scores,
-  tricksWon,
-  handCounts,
-  lastTrick,
-  resolvedTrick,
-  trickHoldActive,
-  dealer,
-  bids,
-  viewerSeat,
-  seats,
-  showAllHands: _showAllHands,
-  seatSpeech,
-}: TableProps) {
-  const activeSeat = activeSeatOf(hand);
-  const hasBidding = gameId === 'ohHell' || gameId === 'wizard';
-
-  // Compute the seat at each compass position from viewer's perspective.
-  const seatAt: Record<SeatPosition, SeatIndex> = {
-    south: viewerSeat,
-    west: ((viewerSeat + 1) % 4) as SeatIndex,
-    north: ((viewerSeat + 2) % 4) as SeatIndex,
-    east: ((viewerSeat + 3) % 4) as SeatIndex,
-  };
-
-  return (
-    <section
-      className="relative grid gap-3 overflow-x-auto"
-      style={{
-        gridTemplateColumns: 'minmax(120px, 170px) minmax(0, 1fr) minmax(120px, 170px)',
-        // Tightened from 360px middle row + 540 floor → 280 / 420 so the table
-        // plus hand fan fits under a ~768px laptop chrome budget.
-        gridTemplateRows: 'auto 280px auto',
-        background:
-          'radial-gradient(circle at 50% 35%, var(--t-felt-1), var(--t-felt-2) 60%, var(--t-felt-3) 100%)',
-        border: '1px solid var(--t-felt-border)',
-        borderRadius: 16,
-        padding: 12,
-        minHeight: 420,
-        boxShadow: 'inset 0 0 60px var(--t-felt-shadow)',
-      }}
-    >
-      <div className="col-start-2 row-start-1">
-        <SeatSlot
-          seat={seatAt.north}
-          playerNames={playerNames}
-          scores={scores}
-          handCounts={handCounts}
-          tricksWon={tricksWon}
-          activeSeat={activeSeat}
-          dealer={dealer}
-          strategyId={seats[seatAt.north]}
-          position="north"
-          bids={bids}
-          hasBidding={hasBidding}
-          speech={seatSpeech[seatAt.north] ?? null}
-        />
-      </div>
-
-      <div className="col-start-1 row-start-2 flex flex-col items-stretch gap-1">
-        <SeatSlot
-          seat={seatAt.west}
-          playerNames={playerNames}
-          scores={scores}
-          handCounts={handCounts}
-          tricksWon={tricksWon}
-          activeSeat={activeSeat}
-          dealer={dealer}
-          strategyId={seats[seatAt.west]}
-          position="west"
-          bids={bids}
-          hasBidding={hasBidding}
-          speech={seatSpeech[seatAt.west] ?? null}
-        />
-      </div>
-
-      <div className="col-start-2 row-start-2">
-        <TrickArea
-          trick={hand.phase.kind === 'playing' ? hand.phase.trick : { leadSuit: null, plays: [] }}
-          trumpSuit={hand.trump.suit}
-          ineligibleSuit={hand.trump.ineligible}
-          breakStatus={hand.breakStatus}
-          lastTrick={lastTrick}
-          resolved={resolvedTrick}
-          currentPlayer={
-            hand.phase.kind === 'playing' ? hand.phase.currentPlayer : null
-          }
-          isHumanTurn={
-            hand.phase.kind === 'playing' &&
-            hand.phase.currentPlayer === viewerSeat &&
-            seats[viewerSeat] === 'human'
-          }
-          gameId={gameId}
-          playerNames={playerNames}
-          viewerSeat={viewerSeat}
-        />
-      </div>
-
-      {/*
-        "Trick N / total" overlay — V3 parity (artifact:6798-6804).
-        During the hold, show the trick that's still on screen (don't preview
-        the next one); during play, show the in-progress trick number.
-      */}
-      {(hand.phase.kind === 'playing' || hand.phase.kind === 'scoring') && (() => {
-        const total = handCounts[0] + hand.completedTricks.length;
-        if (total === 0) return null;
-        const shown = trickHoldActive || hand.phase.kind === 'scoring'
-          ? hand.completedTricks.length
-          : Math.min(hand.completedTricks.length + 1, total);
-        return (
-          <div
-            className="pointer-events-none absolute left-3 top-3 text-xs uppercase tracking-widest"
-            style={{ color: 'var(--t-text-dim)', fontFamily: 'Outfit, sans-serif' }}
-          >
-            trick {shown} / {total}
-          </div>
-        );
-      })()}
-
-      <div className="col-start-3 row-start-2 flex flex-col items-stretch gap-1">
-        <SeatSlot
-          seat={seatAt.east}
-          playerNames={playerNames}
-          scores={scores}
-          handCounts={handCounts}
-          tricksWon={tricksWon}
-          activeSeat={activeSeat}
-          dealer={dealer}
-          strategyId={seats[seatAt.east]}
-          position="east"
-          bids={bids}
-          hasBidding={hasBidding}
-          speech={seatSpeech[seatAt.east] ?? null}
-        />
-      </div>
-
-      <div className="col-span-3 col-start-1 row-start-3 flex flex-wrap items-baseline justify-center gap-2">
-        <span
-          className="text-[11px] font-semibold uppercase leading-none"
-          style={{
-            color: 'var(--t-gold-bright)',
-            background: 'var(--t-border-soft)',
-            border: '1px solid rgba(201,169,97,0.45)',
-            fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.18em',
-            padding: '2px 5px',
-          }}
-        >
-          {SEAT_LABEL.south}
-        </span>
-        <span
-          className="text-xl italic"
-          style={{
-            color: activeSeat === seatAt.south ? 'var(--t-gold-bright)' : 'var(--t-text)',
-            fontFamily: 'Cormorant Garamond, serif',
-          }}
-        >
-          {playerNames[seatAt.south]}
-        </span>
-        {dealer === seatAt.south && (
-          <span
-            className="text-[11px] font-semibold uppercase tracking-widest"
-            style={{ color: 'var(--t-text-dim)' }}
-          >
-            D
-          </span>
-        )}
-        {activeSeat === seatAt.south && (
-          <span
-            className="ml-2 animate-pulse text-[11px] uppercase tracking-widest"
-            style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif' }}
-          >
-            {hand.phase.kind === 'bidding'
-              ? 'your bid'
-              : hand.phase.kind === 'passing'
-                ? 'choose 3'
-                : 'your turn'}
-          </span>
-        )}
-        <span
-          className="ml-3 text-[11px] uppercase tracking-widest"
-          style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
-        >
-          {tricksWon[seatAt.south]} trick{tricksWon[seatAt.south] === 1 ? '' : 's'}
-        </span>
-        {hasBidding && (
-          <span className="ml-2">
-            <BidBadge bid={bids[seatAt.south] ?? null} tricks={tricksWon[seatAt.south]} variant="wide" />
-          </span>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function SeatSlot({
-  seat,
-  playerNames,
-  scores,
-  handCounts,
-  tricksWon,
-  activeSeat,
-  dealer,
-  strategyId,
-  position,
-  bids,
-  hasBidding,
-  speech,
-}: {
-  readonly seat: SeatIndex;
-  readonly playerNames: readonly [string, string, string, string];
-  readonly scores: readonly [number, number, number, number];
-  readonly handCounts: readonly [number, number, number, number];
-  readonly tricksWon: readonly [number, number, number, number];
-  readonly activeSeat: SeatIndex | null;
-  readonly dealer: SeatIndex;
-  readonly strategyId: string;
-  readonly position: SeatPosition;
-  readonly bids: readonly (number | null)[];
-  readonly hasBidding: boolean;
-  readonly speech: Speech | null;
-}) {
-  const meta = STRATEGY_META[strategyId];
-  return (
-    <>
-      <BotPanel
-        name={playerNames[seat]}
-        score={scores[seat]}
-        handCount={handCounts[seat]}
-        tricksWon={tricksWon[seat]}
-        isActive={activeSeat === seat}
-        isDealer={dealer === seat}
-        seatLabel={SEAT_LABEL[position]}
-        {...(meta ? { strategyShort: meta.short } : {})}
-        position={position}
-        speech={speech}
-      />
-      {hasBidding && (
-        <div
-          className={position === 'west' || position === 'east' ? 'mt-1 flex justify-center' : 'mt-1 flex justify-end pr-2'}
-        >
-          <BidBadge
-            bid={bids[seat] ?? null}
-            tricks={tricksWon[seat]}
-            variant={position === 'north' ? 'wide' : 'compact'}
-          />
-        </div>
-      )}
-    </>
-  );
-}
-
-function MatchBadge({
-  match,
-  lowScoreWins,
-  currentHandSize,
-  handSizeVaries,
-}: {
-  readonly match: { handNumber: number; targetScore: number };
-  readonly lowScoreWins: boolean;
-  readonly currentHandSize: number;
-  readonly handSizeVaries: boolean;
-}) {
-  return (
-    <div
-      className="rounded-xl px-3 py-2 text-xs"
-      style={{
-        background: 'var(--t-panel-soft)',
-        border: '1px solid var(--t-border-soft)',
-        color: 'var(--t-text-muted)',
-        fontFamily: 'Outfit, sans-serif',
-        letterSpacing: '0.14em',
-      }}
-    >
-      <span className="uppercase">hand</span>
-      <span className="mx-1" style={{ color: 'var(--t-text)' }}>
-        {match.handNumber}
-      </span>
-      {handSizeVaries && (
-        <>
-          <span className="uppercase">·</span>
-          <span
-            className="mx-1"
-            style={{ color: 'var(--t-gold-mid)', fontFamily: 'JetBrains Mono, monospace' }}
-            title="cards dealt this hand"
-          >
-            {currentHandSize}c
-          </span>
-        </>
-      )}
-      <span className="uppercase">·</span>
-      <span className="mx-1 uppercase">target</span>
-      <span style={{ color: 'var(--t-text)' }}>{match.targetScore}</span>
-      {lowScoreWins && (
-        <span
-          className="ml-2 italic"
-          style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}
-        >
-          (low score wins)
-        </span>
-      )}
-    </div>
-  );
-}
-
-function StrategistReasoningPeek({
-  hand,
-  seats,
-  playerNames,
-}: {
-  readonly hand: HandState;
-  readonly seats: readonly [SeatStrategyId, SeatStrategyId, SeatStrategyId, SeatStrategyId];
-  readonly playerNames: readonly [string, string, string, string];
-}) {
-  if (hand.phase.kind !== 'playing') return null;
-  const seat = hand.phase.currentPlayer;
-  if (seats[seat] !== 'strategist') return null;
-  const reasoning = strategistBot.lastReasoning.get(seat) ?? null;
-  return (
-    <StrategistReasoningPanel
-      reasoning={reasoning}
-      playerName={playerNames[seat]}
-      seat={seat}
-    />
-  );
-}
-
-function ShortcutsHint() {
-  return (
-    <div
-      className="rounded-xl px-3 py-2 text-[10px] uppercase tracking-widest"
-      style={{
-        background: 'var(--t-panel-soft)',
-        border: '1px solid var(--t-border-soft)',
-        color: 'var(--t-text-fade)',
-        fontFamily: 'Outfit, sans-serif',
-        letterSpacing: '0.18em',
-      }}
-    >
-      <kbd style={kbdStyle}>?</kbd> picker · <kbd style={kbdStyle}>,</kbd> settings ·
-      {' '}<kbd style={kbdStyle}>esc</kbd> close
-    </div>
-  );
-}
-
-const kbdStyle: React.CSSProperties = {
-  background: 'var(--t-border-soft)',
-  border: '1px solid var(--t-border-mid)',
-  borderRadius: 3,
-  padding: '1px 4px',
-  color: 'var(--t-gold-bright)',
-  fontFamily: 'JetBrains Mono, monospace',
-};
-
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 function countTricks(state: HandState): readonly [number, number, number, number] {
@@ -1025,12 +569,6 @@ function estimateEta(startedAt: number, completed: number, target: number): numb
   const rate = completed / elapsed;
   if (rate <= 0) return 0;
   return (target - completed) / rate;
-}
-
-function activeSeatOf(state: HandState): SeatIndex | null {
-  if (state.phase.kind === 'bidding') return state.phase.bidder;
-  if (state.phase.kind === 'playing') return state.phase.currentPlayer;
-  return null;
 }
 
 function isMatchInProgress(
@@ -1065,7 +603,7 @@ function passReceiverName(
   return names[target];
 }
 
-function phaseSubtitle(state: HandState, _seat: SeatIndex): string | undefined {
+function phaseSubtitle(state: HandState): string | undefined {
   if (state.phase.kind === 'bidding') return 'your bid';
   if (state.phase.kind === 'passing') {
     return 'choose 3 cards to pass';
