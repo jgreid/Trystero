@@ -11,14 +11,19 @@
 
 import { expect, test } from '@playwright/test';
 
+// Picker tile button names are formed from the button's concatenated
+// text content (name + era + tagline), so anchored regexes won't match.
+// Each tile's GAME NAME is unique within the catalog, so a substring
+// match suffices. .first() defends against future tiles whose tagline
+// or era happens to share a word.
 const GAMES: ReadonlyArray<{ readonly name: RegExp; readonly id: string }> = [
   { name: /sloppy seconds/i, id: 'sloppySeconds' },
-  { name: /^whist$/i, id: 'whist' },
+  { name: /whist/i, id: 'whist' }, // matches Whist (.first()) before Diminishing Whist
   { name: /oh hell/i, id: 'ohHell' },
   { name: /hearts/i, id: 'hearts' },
   { name: /wizard/i, id: 'wizard' },
   { name: /diminishing whist/i, id: 'diminishingWhist' },
-  { name: /^spades$/i, id: 'spades' },
+  { name: /spades/i, id: 'spades' },
 ];
 
 for (const game of GAMES) {

@@ -38,17 +38,26 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
     return id;
   }, []);
 
-  // The transport instance is stable across renders — recreating on every
-  // render would tear the socket down. Reset only when the URL actually
-  // changes.
+  // Transport lifecycle: one instance per (remoteUrl). The initial
+  // instance is constructed lazily (React-approved useRef pattern); URL
+  // changes are handled by an effect so the close-and-rebuild side
+  // effect doesn't run inside render.
   const transportRef = useRef<RemoteTransport | null>(null);
   const transportUrlRef = useRef<string | null>(null);
-  if (transportRef.current === null || transportUrlRef.current !== settings.remoteUrl) {
-    transportRef.current?.close();
+  if (transportRef.current === null) {
     transportRef.current = new WebSocketRemoteTransport(settings.remoteUrl);
     transportUrlRef.current = settings.remoteUrl;
   }
-  const transport = transportRef.current;
+  const [transport, setTransport] = useState<RemoteTransport>(transportRef.current);
+
+  useEffect(() => {
+    if (transportUrlRef.current === settings.remoteUrl) return;
+    const next = new WebSocketRemoteTransport(settings.remoteUrl);
+    transportRef.current?.close();
+    transportRef.current = next;
+    transportUrlRef.current = settings.remoteUrl;
+    setTransport(next);
+  }, [settings.remoteUrl]);
 
   // Tear the socket down on unmount.
   useEffect(() => {

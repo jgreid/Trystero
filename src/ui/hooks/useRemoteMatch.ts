@@ -20,7 +20,7 @@
 // engine-shaped HandState (with all-placeholder seat hands), so existing
 // table rendering keeps working — it just can't surface a viewer hand.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   GameDef,
   HandState,
@@ -175,15 +175,19 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     };
   }, [transport, role, playerId, displayName, autoConnect]);
 
-  // Compute the engine-shape hand from whatever view we have.
-  const hand: HandState | null = (() => {
+  // Compute the engine-shape hand from whatever view we have. Memoized
+  // so consumers' useMemo / useEffect deps don't churn on every render.
+  const hand = useMemo<HandState | null>(() => {
     if (view === null) return null;
     if (isSeatedView(view)) return reconstructStateFromPlayerView(view);
     if (isSpectatorView(view)) return reconstructStateFromSpectatorView(view);
     return null;
-  })();
+  }, [view]);
 
-  const match: MatchState | null = matchView !== null ? toMatchState(matchView) : null;
+  const match = useMemo<MatchState | null>(
+    () => (matchView !== null ? toMatchState(matchView) : null),
+    [matchView],
+  );
 
   const submit = useCallback(
     (move: Move): boolean => {

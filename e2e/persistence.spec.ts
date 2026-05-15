@@ -1,12 +1,18 @@
 // Persistence: trystero:v1 in localStorage survives a reload.
 //
 // Asserts the picker is skipped on the second visit (because settings
-// + match snapshot are restored), and that a settings change persists.
+// + match snapshot are restored), and that the storage key is written.
+//
+// Playwright creates a fresh browser context per test by default, so no
+// explicit storage-clear is needed at the start — each test begins with
+// an empty origin store. (Earlier versions of this spec used
+// `addInitScript(() => localStorage.clear())`, which runs on every page
+// load including the reload below and silently broke the persistence
+// assertion. Removed.)
 
 import { expect, test } from '@playwright/test';
 
 test('selected game persists across reload (no picker on second visit)', async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.clear());
   await page.goto('/');
 
   // First visit: pick Hearts.
@@ -23,7 +29,6 @@ test('selected game persists across reload (no picker on second visit)', async (
 });
 
 test('localStorage carries the trystero:v1 key after starting a match', async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.clear());
   await page.goto('/');
 
   await page.getByRole('button', { name: /whist/i }).first().click();
