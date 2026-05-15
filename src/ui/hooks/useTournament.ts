@@ -1,7 +1,7 @@
 // Tournament hook. Owns the tournament-run state machine + the cumulative
 // per-(game, seats) history. Extracted from App.tsx so the local-vs-remote
-// match swap (Phase D) doesn't have to drag tournament wiring along — only
-// the local mode runs tournaments today.
+// match swap stays clean: only the local mode runs tournaments today, and
+// the remote shell doesn't have to drag tournament wiring along.
 //
 // Lifecycle:
 //   - `runTournament(N)` kicks off N hands via runTournamentChunked.

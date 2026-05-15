@@ -1,14 +1,17 @@
 // Remote-mode shell — minimal UI driven by useRemoteMatch.
 //
-// Scope today: prove the round trip end-to-end. The user picks a server
-// URL in settings, this component opens the WebSocket, joins, and shows
-// connection state + match metadata + the active phase. Card play /
-// bidding / passing UI is intentionally NOT wired yet — that's a
-// follow-up once Phase E ships a deployed server, because remote-mode
-// UI parity is a separate undertaking from the connectivity proof.
+// Scope in v4.2: prove the wire round-trip end-to-end. The user picks a
+// server URL in settings, this component opens the WebSocket, joins,
+// and shows connection state + match metadata + the active phase. Full
+// table rendering + card play / bidding / passing UI is deliberately
+// deferred — the existing local-mode components (HandFan, BidPicker,
+// PassPicker, TrickArea, scoreboards) need a small refactor to consume
+// either a useMatch or a useRemoteMatch result. That's the next chunk.
 //
 // Lifecycle: closing this component (mode flip back to local) calls
-// `leave()` which closes the socket cleanly.
+// transport.close() on unmount, which the wire layer handles cleanly
+// (the server keeps the seat binding so rejoin works after the user
+// reconnects).
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GAME_CATALOG, type GameId } from './data/gameCatalog.js';
@@ -69,7 +72,6 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const { match, hand, seat, status, connected, stateVersion } = useRemoteMatch({
-    def,
     transport,
     playerId,
     role: 'seated',
@@ -129,9 +131,12 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
         className="mt-6 max-w-prose text-sm italic"
         style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}
       >
-        Remote-mode UI is in development. This shell verifies the wire round-trip
-        end-to-end. Full table rendering, card play, and bidding land alongside
-        the Cloudflare Workers + Durable Objects deployment.
+        Remote mode currently surfaces the wire round-trip status. The full
+        table — hand fan, bidding, passing, scoreboards — will land in the
+        next iteration. Run a local server with{' '}
+        <code style={{ fontFamily: 'JetBrains Mono, monospace' }}>cd worker &amp;&amp; npx wrangler dev</code>{' '}
+        and point Settings → Network at it (e.g.{' '}
+        <code style={{ fontFamily: 'JetBrains Mono, monospace' }}>ws://127.0.0.1:8787/match/whist/test/ws</code>).
       </p>
     </div>
   );

@@ -22,7 +22,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
-  GameDef,
   HandState,
   MatchState,
   Move,
@@ -47,7 +46,6 @@ import type { RemoteTransport, TransportStatus } from '../data/remoteTransport.j
 export type RemoteRole = 'seated' | 'spectator';
 
 export interface UseRemoteMatchOptions {
-  readonly def: GameDef;
   readonly transport: RemoteTransport;
   readonly playerId: PlayerId;
   readonly role: RemoteRole;
@@ -84,7 +82,6 @@ const SCORING_PHASE_KIND = 'scoring' as const;
 
 export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResult {
   const {
-    def,
     transport,
     playerId,
     role,
@@ -237,11 +234,6 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     }
     transport.close();
   }, [transport, playerId]);
-
-  // Note: `def` is included for parity with useMatch (callers will need it
-  // for rules text + bot-hint reads even in remote mode), but the hook
-  // doesn't read it directly — the server is the rules authority.
-  void def;
 
   return {
     match,

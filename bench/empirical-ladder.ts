@@ -7,9 +7,11 @@
 // massively).
 //
 // Usage:
-//   tsx bench/empirical-ladder.ts             # N=100 hands (default)
-//   tsx bench/empirical-ladder.ts 500         # N=500
-//   tsx bench/empirical-ladder.ts 1000        # full v3.0 sample size
+//   tsx bench/empirical-ladder.ts                       # N=100 hands (default)
+//   tsx bench/empirical-ladder.ts 500                   # N=500
+//   tsx bench/empirical-ladder.ts 1000                  # full v3.0 sample size
+//   tsx bench/empirical-ladder.ts 500 --strict          # CI gate: fail on drift > 8pp
+//   tsx bench/empirical-ladder.ts 500 --strategist=full # full adaptive 200/350/500 budget
 
 import {
   forecasterBot,

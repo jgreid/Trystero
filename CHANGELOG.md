@@ -1,0 +1,135 @@
+# Changelog
+
+Notable changes to Trystero. Versioning follows the project's "v4.x"
+lineage (the v3.0 single-file React artifact under `artifact/` is the
+historical baseline; v4.x is the TypeScript engine + UI port).
+
+## v4.2 — Stage 3 connectivity + Spades + infrastructure
+
+The landmark Stage-3 release. Adds the seventh game (Spades, the first
+partnerships test), the browser-side hook + reference Cloudflare
+deployment for server-authoritative multiplayer, and infrastructure
+that keeps it honest.
+
+### Added
+
+- **Spades** — partnership trick-taker. Seats (0, 2) vs (1, 3), fixed
+  trump, spades-broken legal rule. Per-team scoring routes the same
+  payoff to both partner seats so `SeatTuple<number>` is preserved
+  without engine changes — partner cumulative scores stay in lockstep
+  by construction. v1 limitations documented inline: no sandbags,
+  no nil bonus, no partner-aware Tactician (falls back to
+  `trickMaximize`).
+- **`useRemoteMatch` hook + `RemoteApp` shell.** Browser-side hook
+  that mirrors `useMatch`'s surface, driven by server pushes over a
+  `RemoteTransport` (WebSocket reference impl ships). The connection
+  shell is lazy-loaded (16KB gzipped) and rendered only when
+  `settings.mode === 'remote'`.
+- **`worker/`** — Cloudflare Workers + Durable Objects reference
+  deployment. `MatchRoom` wraps `InProcessServer` one-per-match;
+  lobby Worker routes `/match/:gameId/:matchId/ws` to its DO via
+  `idFromName`. Engine + wire layer reused verbatim. Independent
+  workspace with its own `package.json`, `tsconfig.json`,
+  `wrangler.toml`.
+- **`src/wire/reconstruct.ts`** — shared `PlayerView` /
+  `SpectatorView` → `HandState` reconstruction. Used by both the
+  Node-side `LocalClient` and the browser-side `useRemoteMatch`
+  hook.
+- **`src/wire/migrations/`** — typed slot for future wire-version
+  migration shims. Identity migration for `WIRE_VERSION = 2`; rejects
+  unknown source versions. Pinned by 10 contract tests.
+- **`bin/check-bundle-size.ts`** — gzip-sizes `dist/assets` and gates
+  against per-pattern budgets (main 100KB gz, lazy chunks ≤ 30KB gz,
+  CSS 8KB gz). Wired into CI after `ui:build`.
+- **Bench `--strict` mode** — per-row `knownDeltaPct` absorbs
+  documented v3.0 baseline gaps (see `STAGE2_PLAN.md` "What's left
+  after the four buckets") so `--strict` is CI-usable. Default
+  tolerance widened to 8pp.
+- **`StrategistConfig.timeBudgetMs`** — wall-clock budget for
+  `chooseCard`. Useful for tight-CPU environments (Cloudflare DO
+  WebSocket message budget, slow-device thin clients). Default unset
+  preserves v3.0 behavior exactly.
+- **E2E specs (Playwright)** — `games.spec.ts` covers all seven games
+  via picker → intro → table reaches a playable hand;
+  `persistence.spec.ts` verifies `trystero:v1` localStorage survives
+  reload with the right game id.
+- **Settings → Network tab** — `mode: 'local' | 'remote'` toggle and
+  WebSocket URL field. `settings.mode` and `settings.remoteUrl` join
+  the persisted blob; old persisted state migrates cleanly via the
+  existing `{ ...DEFAULT_SETTINGS, ...persisted }` merge.
+
+### Changed
+
+- **`App.tsx` decomposition** — extracted `useTournament`,
+  `useSpeechBus`, `useKeyboardShortcuts` into `src/ui/hooks/`. App.tsx
+  shrank from 1167 → 1045 lines without behavior change. App is now a
+  thin router between local mode (`LocalApp`) and remote mode
+  (`RemoteApp`); the routing preserves React's Rules of Hooks by
+  threading `useSettings` once at the top and passing the result down.
+- **`LocalClient` refactor** — view reconstruction moved into
+  `src/wire/reconstruct.ts`, shared with the browser-side hook.
+- **Wire barrel** — `src/wire/index.ts` now re-exports the migrations
+  surface (`tryMigrateClient`, `tryMigrateServer`, `isMigratable`,
+  `SUPPORTED_SOURCE_VERSIONS`).
+- **Bench output** — per-row "(known)" tag flags documented
+  baseline-offset rows; warning fires when `--strict` is requested at
+  N < 500 (1-sigma variance > 2pp).
+
+### Fixed
+
+- **E2E persistence spec** — earlier draft used
+  `addInitScript(() => localStorage.clear())` which runs on every page
+  load including reloads, silently wiping the persisted match before
+  the test could verify persistence. Replaced with a localStorage
+  inspection that doesn't rely on the welcome-modal flow (the modal is
+  intentionally re-opened on every mount, V3 parity).
+- **E2E games spec** — earlier draft used anchored regexes
+  (`/^spades$/i`); picker tile button accessible names concatenate
+  name + era + tagline so anchored patterns never matched. Unanchored
+  with `.first()`.
+- **Cloudflare Worker WS lifecycle** — earlier draft used the
+  WebSocket Hibernation API, which loses in-memory state
+  (`InProcessServer.match`, `seatBindings`, `stateVersion`) on DO
+  eviction; only the WS that sent a message got its sink reconnected;
+  `deserializeAttachment()` returns `undefined` not `null` (the
+  null-check would crash). Switched to the standard non-hibernation
+  pattern (`server.accept()` + event listeners): the DO stays alive
+  while any WS is connected, state persists in-memory naturally,
+  broadcasts reach every connected client. Hibernation moved to
+  documented future work (requires full state serialization).
+- **`useRemoteMatch` reference churn** — `hand` was recomputed via
+  an IIFE every render and `match` via a ternary, producing fresh
+  object identities each pass and churning consumer
+  `useMemo`/`useEffect` deps. Both wrapped in `useMemo`.
+- **`RemoteApp` transport URL change** — close-and-rebuild side
+  effect ran during render. Moved to a `useEffect` keyed on
+  `settings.remoteUrl`; lazy-init of the initial transport stays in
+  render (approved `useRef` pattern).
+
+### Infrastructure
+
+- 335 unit tests (was 300); CI green across Node 20 and 22 matrix;
+  bundle budget enforced; worker typecheck wired into the same
+  workflow. New tests:
+  `tests/spades.test.ts`, `tests/strategist.test.ts` (+2),
+  `tests/wire/migrations.test.ts`, `tests/wire/reconstruct.test.ts`,
+  `tests/ui/inMemoryRemoteTransport.test.ts`,
+  `tests/worker/routing.test.ts`.
+
+## v4.0 / v4.1 (pre-v4.2)
+
+See git log up to `45b3209` ("Merge pull request #6"): TypeScript
+engine port at feature parity with v3.0 (`artifact/trystero.jsx`),
+six games on the rules registry (Sloppy Seconds, Whist, Oh Hell,
+Hearts, Wizard, Diminishing Whist), six bots (Random, Saboteur,
+Tactician, Specialist, Forecaster, Strategist), Vite/React UI with
+pass-and-play hot-seat + replay viewer + tournament harness, Stage 3
+wire format v2 (`rejoin` + `spectate`, zod-validated), Node
+WebSocket reference transport. See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md)
+and [`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md).
+
+## Stage 1 (v3.0)
+
+`artifact/trystero.jsx` (~7.4K lines, single-file React) — the
+architectural proof. Five games on a rules registry, six bots, IS-MCTS
+Strategist, tournament harness. See [`artifact/PROJECT.md`](./artifact/PROJECT.md).

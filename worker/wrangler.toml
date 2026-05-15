@@ -1,4 +1,4 @@
-# Trystero Cloudflare Worker — Stage 3 deployment.
+# Trystero Cloudflare Worker — Stage 3 reference deployment.
 #
 # Deploys a single Worker that:
 #   - Routes /match/:gameId/:matchId/ws to a per-match Durable Object
@@ -6,11 +6,14 @@
 #   - Hosts /healthz and /api/lobby/create-match for client convenience.
 #
 # Per-match Durable Object: MatchRoom. Wraps InProcessServer with the
-# WebSocket Hibernation API so the DO can evict from memory between
-# moves without dropping client connections.
+# standard (non-hibernation) WebSocket pattern: the DO stays alive while
+# any WebSocket is connected, so InProcessServer state lives in-memory
+# throughout the match. Hibernation requires full state serialization
+# and is documented as v2 work in STAGE3_PROTOCOL.md.
 #
 # Deploy: from this directory, run:
 #   npm install
+#   npx wrangler login    # one-time
 #   npx wrangler deploy
 #
 # Local dev:
@@ -22,20 +25,20 @@ compatibility_date = "2025-04-01"
 # nodejs_compat is NOT enabled — the engine + wire layer use only standard
 # JS APIs. If a future feature pulls in Node built-ins, flip this on.
 
-# WebSocket hibernation requires DOs.
 [[durable_objects.bindings]]
 name = "MATCH_ROOM"
 class_name = "MatchRoom"
 
-# DO migration: classes must be declared in a migration before they can be
-# used. v1 introduces MatchRoom.
+# Class declaration: a DO class must appear in a migration before it can
+# be bound. new_sqlite_classes uses the SQLite-backed storage engine,
+# which is the recommended default for new DOs. v1 of the worker today
+# doesn't write to storage; the declaration keeps the door open for v2
+# state-persistence-on-each-move without a follow-up migration.
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["MatchRoom"]
 
-# Limits / observability — defaults are fine for v1, customize as needed.
 [observability]
 enabled = true
 
-# CORS / headers are handled in code (see src/index.ts) so the wrangler
-# config stays minimal.
+# CORS headers are emitted in code (see src/index.ts).

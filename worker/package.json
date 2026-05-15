@@ -1,7 +1,7 @@
 {
   "name": "trystero-worker",
-  "version": "0.1.0",
-  "description": "Cloudflare Worker + Durable Object deployment for Trystero Stage 3.",
+  "version": "0.4.2",
+  "description": "Cloudflare Worker + Durable Object reference deployment for Trystero Stage 3.",
   "private": true,
   "type": "module",
   "scripts": {

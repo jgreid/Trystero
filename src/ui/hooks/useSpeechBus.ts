@@ -1,7 +1,7 @@
 // Speech bus. Owns the per-seat speech-bubble state and the onBotMove
 // callback that maps engine moves to chatter lines. Extracted from App.tsx
-// so the trigger logic is unit-testable in isolation and so the local↔remote
-// match swap (Phase D) can wire the same callback to either source.
+// so the trigger logic is unit-testable in isolation and so the local-mode
+// useMatch + remote-mode useRemoteMatch can both feed it.
 //
 // The bus only fires when `enabled` is true (settings.showBotSpeech) — the
 // guard lives here so callers don't need to short-circuit at every site.

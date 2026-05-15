@@ -2,13 +2,14 @@
 
 > *"It's the only thing they leave us, the right to imagine."* — Pynchon, *The Crying of Lot 49*
 
-A platform for trick-taking card games. Stage 2 of the project (the TypeScript engine port) lives here. The v3.0 single-file React artifact — the one that proved the architecture across five games — is preserved under [`artifact/`](./artifact/).
+A platform for trick-taking card games. TypeScript engine + Vite/React UI + a server-authoritative wire protocol with a reference Cloudflare Workers + Durable Objects deployment. The v3.0 single-file React artifact — the one that proved the architecture across five games — is preserved under [`artifact/`](./artifact/).
 
-## Where the project stands
+## Where the project stands (v4.2)
 
 - **Stage 1 — shipped.** Single-file React artifact, five games on a true rules registry, six bots, IS-MCTS Strategist, tournament harness. Source: [`artifact/trystero.jsx`](./artifact/trystero.jsx), [`artifact/PROJECT.md`](./artifact/PROJECT.md), [`artifact/README.md`](./artifact/README.md).
-- **Stage 2 — in this directory.** TypeScript engine + Vite/React UI at feature parity with the v3.0 artifact: seven games (the original five, plus Diminishing Whist for variable-hand-size, plus Spades for partnerships), six bots, settings, persistence, pass-and-play hot-seat, speech bubbles, Strategist reasoning peek, tournament harness, replay viewer. Plan: [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
-- **Stage 3** — multiplayer. Wire format (v2: rejoin + spectate, zod-validated), reference in-process server, and a Node WebSocket transport live in `src/wire` and `src/server`. Cloudflare Workers + Durable Objects deployment is the next target.
+- **Stage 2 — shipped.** TypeScript engine + Vite/React UI at feature parity with the v3.0 artifact, then beyond it: **seven games** (the original five, plus Diminishing Whist for variable-hand-size, plus Spades for partnerships), six bots, settings, persistence, pass-and-play hot-seat, speech bubbles, Strategist reasoning peek, tournament harness, replay viewer. Plan: [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
+- **Stage 3 — wire format + reference deployment shipped.** Wire protocol (v2: rejoin + spectate, zod-validated) lives in `src/wire`. Reference in-process server + Node WebSocket transport in `src/server`. Cloudflare Workers + Durable Objects reference deployment in [`worker/`](./worker/). Browser-side `useRemoteMatch` hook + Settings → Network tab. Spec: [`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md).
+- **Remaining for Stage 3** — full table-rendering parity in remote mode (card-play UI driven by server pushes); see "What's next" below.
 
 ## Architecture
 
@@ -34,25 +35,42 @@ src/
 │   ├── ohHell.ts           —          ”          ~65
 │   ├── hearts.ts           —          ”          ~90
 │   ├── wizard.ts           —          ”          ~80
-│   └── diminishingWhist.ts —          ”          ~60  (variable hand size, 7→1 cycle)
+│   ├── diminishingWhist.ts —          ”          ~60  (variable hand size, 7→1 cycle)
+│   └── spades.ts           —          ”         ~120  (partnerships, fixed trump, spades-broken)
 ├── bots/
 │   ├── random.ts        — uniform legal pick (hook-aware bid)
 │   ├── saboteur.ts      — adversarial floor; shares ssScoring with Tactician
 │   ├── tactician.ts     — memory-aware, dispatches on botHints.tacticianStyle
 │   ├── specialist.ts    — SS two-suit commitment; defers to Tactician elsewhere
 │   ├── forecaster.ts    — Monte-Carlo: determinize + simulate, with MC bid + Hearts MC pass-eval
-│   └── strategist.ts    — IS-MCTS with tree reuse; reasoning-peek API
+│   └── strategist.ts    — IS-MCTS with tree reuse + optional timeBudgetMs; reasoning-peek API
 ├── wire/                — Stage 3 wire format (see STAGE3_PROTOCOL.md)
 │   ├── types.ts         — ClientMessage / ServerMessage / PlayerView / WIRE_VERSION
-│   ├── view.ts          — projectHandFor / projectMatch (hide other seats' hands)
+│   ├── view.ts          — projectHandFor / projectForSpectator / projectMatch
 │   ├── validate.ts      — validateMove (Result-typed, doesn't throw)
-│   └── serialize.ts     — encode / decode (JSON + version negotiation)
-└── server/              — Reference server + transports
-    ├── InProcessServer.ts — canonical reducer: validate, apply, project, broadcast
-    ├── LocalClient.ts     — bot-driven client; reconstructs HandState from PlayerView
-    └── transport/
-        ├── WsServer.ts    — Node `ws` adapter for InProcessServer
-        └── WsClient.ts    — Node `ws` client wrapping LocalClient
+│   ├── serialize.ts     — encode / decode (JSON + version negotiation)
+│   ├── reconstruct.ts   — PlayerView / SpectatorView → HandState (shared by Node + browser clients)
+│   └── migrations/      — typed slot for future v2→v3 migration shims
+├── server/              — Reference server + transports
+│   ├── InProcessServer.ts — canonical reducer: validate, apply, project, broadcast
+│   ├── LocalClient.ts     — bot-driven client; consumes server PlayerView
+│   └── transport/
+│       ├── WsServer.ts    — Node `ws` adapter for InProcessServer
+│       └── WsClient.ts    — Node `ws` client wrapping LocalClient
+└── ui/                  — Vite/React UI
+    ├── App.tsx          — thin router: local vs remote mode
+    ├── RemoteApp.tsx    — connection shell driven by useRemoteMatch (lazy chunk)
+    ├── hooks/           — useMatch, useRemoteMatch, useSettings, useTournament,
+    │                      useSpeechBus, useKeyboardShortcuts, useReplayRecorder
+    ├── components/      — table, hand fan, modals, scoreboards
+    └── data/            — gameCatalog, persistence, names, botLines, tournament,
+                           remoteTransport (WebSocket browser transport)
+
+worker/                  — Stage 3 Cloudflare Workers deployment (see STAGE3_PROTOCOL.md)
+├── src/index.ts         — lobby Worker: routes /match/:gameId/:matchId/ws to a DO
+├── src/MatchRoom.ts     — per-match Durable Object wrapping InProcessServer
+├── wrangler.toml        — DO binding + migration
+└── package.json         — independent workspace (wrangler + workers-types)
 ```
 
 The engine never branches on game identity. It takes a `GameDef` and asks it questions: `def.legalMoves(state, seat)`, `def.scoring(state)`, `def.firstLeader({hands, dealer})`. Adding a game = writing a `GameDef` against the existing modules.
@@ -101,22 +119,27 @@ A 20-minute manual pass covers the surface area no headless test can:
 ### All scripts
 
 ```sh
-npm run typecheck      # tsc --noEmit (engine + UI projects)
-npm test               # vitest run — engine + UI unit tests
-npm run test:watch     # vitest in watch mode
-npm run test:e2e       # Playwright browser smoke (needs `npm run test:e2e:install` first)
+npm run typecheck         # tsc --noEmit (engine + UI projects)
+npm run worker:typecheck  # tsc --noEmit for the Cloudflare Worker project
+npm test                  # vitest run — engine + UI + wire + worker unit tests
+npm run test:watch        # vitest in watch mode
+npm run test:e2e          # Playwright browser smoke (needs `npm run test:e2e:install` first)
 npm run bench                              # empirical-ladder, N=100, Strategist iter=80 (~2min)
 npm run bench -- 500                       # tighter numbers (~10min)
 npm run bench -- 1000                      # full v3.0 sample size (~30-60min)
 npm run bench -- 500 --strategist=full     # full adaptive Strategist budget (200/350/500); ~6× slower
+npm run bench -- 500 --strict              # fail on drift > 8pp from documented current baseline
 npm run demo           # in-process Stage 3 server + 4 bot clients, whist
-npm run demo -- hearts # other games: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist
+npm run demo -- hearts # other games: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist | spades
 npm run wsdemo                       # WebSocket transport: 4 bots over real ws frames
 npm run wsdemo -- hearts             # other game
 npm run wsdemo -- whist --spectate   # add a read-only spectator client
 npm run dev            # Vite dev server for the React UI (http://localhost:5173)
 npm run ui:build       # Production bundle into dist/
+npm run bundle:check   # Gate dist/assets against per-pattern gzipped size budgets
 npm run ui:preview     # Serve the production bundle on http://localhost:4173
+npm run worker:dev     # `wrangler dev` for the Cloudflare Worker (http://127.0.0.1:8787)
+npm run worker:deploy  # `wrangler deploy` (one-time `wrangler login` first)
 ```
 
 First-time Playwright setup: `npm run test:e2e:install` downloads
@@ -125,7 +148,7 @@ Chromium (~150MB). Skip this if you only run the vitest unit suite.
 ## UI (`src/ui/`)
 
 A React/Vite UI sits on top of the engine. Compass-rotating table, card-art
-parity with the v3.0 artifact, all six games end-to-end:
+parity with the v3.0 artifact, all seven games end-to-end:
 
 - **Game picker** with per-game intro pages and `?` keyboard shortcut.
 - **Phase widgets** for seat 0 (or the active human seat in hot-seat mode):
@@ -135,7 +158,7 @@ parity with the v3.0 artifact, all six games end-to-end:
   SuitPulse`, `HeartsBoard` with moon watch.
 - **Pass-and-play hot-seat** — any subset of seats can be human; `HandoffOverlay`
   hides the device between two humans' turns.
-- **Settings** modal with Rules / Game / Bots / Visual tabs; `,` shortcut.
+- **Settings** modal with Rules / Game / Bots / Visual / Network tabs; `,` shortcut.
 - **Persistence** via `trystero:v1` localStorage blob — settings + an
   in-progress match resume after reload.
 - **Speech bubbles** — verbatim port of the v3.0 personality lines + frequency
@@ -148,6 +171,11 @@ parity with the v3.0 artifact, all six games end-to-end:
 - **Themes** — night (default) + light, swap by `--t-*` CSS variable scope.
 - **a11y** — modal `aria-modal`, focus traps, hidden `aria-live` announcer for
   trick winners and phase changes, full keyboard navigation of seat 0's hand.
+- **Remote mode** — Settings → Network toggles `local` ↔ `remote` and accepts
+  a WebSocket URL. The `useRemoteMatch` hook mirrors `useMatch`'s surface so
+  the engine reconstruction, hand-fan, and scoreboards can consume either
+  source. The `RemoteApp` shell is lazy-loaded (16KB gzipped) and rendered
+  only when remote mode is active.
 
 ## Test coverage
 
@@ -160,20 +188,25 @@ memory.test.ts         — void inference with and without special-card pollutio
 determinize.test.ts    — hand-size preservation, void respect, Wizard specials
 simulator.test.ts      — reaches scoring per game, all cards consumed, idempotent
 engine.test.ts         — full hand completion per game, scoring invariants, illegal-move rejection
-smoke.test.ts          — every non-Strategist bot × every game × 25 hands (500 hands)
-strategist.test.ts     — Strategist completes every game; reasoning peek; cache invalidation; reward inversion
+smoke.test.ts          — every non-Strategist bot × every game × 25 hands (525 hands across 7 games)
+strategist.test.ts     — Strategist completes every game; reasoning peek; cache invalidation; reward inversion; timeBudgetMs early-exit
 botStrength.test.ts    — Tactician > Random (≥35%), Saboteur < Tactician (≤18%), Forecaster > Random (Whist)
 serialization.test.ts  — HandState / MatchState JSON round-trip, mid-trick restore, Wizard specials preserve identity
+spades.test.ts         — partnership scoring (per-team payoff to both partners), spades-broken legal rule, smoke
 wire/messages.test.ts  — wire-message round-trip per kind, wire-version negotiation, malformed-input rejection
 wire/schema.test.ts    — zod schemas: strict ClientMessage validation, ServerMessage shape, error-code enum
 wire/view.test.ts      — PlayerView hides opponents' hands; SpectatorView has no hand; passing-phase selection masking
 wire/validate.test.ts  — validateMove rejection codes (not-your-turn / illegal-move)
 wire/fuzz.test.ts      — decoder is total: never throws on arbitrary input
+wire/reconstruct.test.ts — PlayerView / SpectatorView → HandState; placeholder card identity; predicates
+wire/migrations.test.ts — typed migration API surface (identity for current WIRE_VERSION; rejects unknown)
 diminishingWhist.test.ts — variable hand size: 7-6-5-4-3-2-1 cycle, 1-card hand completion, match termination
 server/inProcessServer.test.ts — Stage 3 reference server: handshake, validation, full match via wire
 server/rejoin.test.ts  — seat survives disconnect; rejoin returns resumed=true + current state
 server/spectator.test.ts — spectator subscribes without consuming a seat; never sees opponent cards
 server/wsServer.test.ts — WebSocket transport integration: real frames, rejoin after socket drop, bad-input handling
+ui/inMemoryRemoteTransport.test.ts — RemoteTransport contract end-to-end against InProcessServer
+worker/routing.test.ts — gameDefForId catalog mapping; lobby path regex (no traversal, alnum + _-)
 ```
 
 Bot-strength regression numbers (`tests/botStrength.test.ts`, MATCHES=30 to
@@ -194,13 +227,21 @@ empirical ladder, which targets v3.0's PROJECT.md §9.1 numbers directly.
 | Hearts: Saboteur vs 3×Tactician         |        5%       |
 | Whist:  Forecaster vs 3×Random          |       50%       |
 
-## What's not here yet
+## What's next
 
-The engine, all six bots, the React UI (at v3.0 feature parity, including pass-and-play hot-seat), the Stage 3 wire format (v2: rejoin + spectate, zod-validated), the reference in-process server, and a Node WebSocket transport are complete. Remaining work:
+v4.2 closes the Stage 3 connectivity story (wire + reference server + reference deployment + browser hook). The natural next chunks:
 
-- **Cloudflare Workers + Durable Objects deployment** — reference deployment under [`worker/`](./worker). One `MatchRoom` Durable Object per match wraps `InProcessServer` with the WebSocket Hibernation API; the lobby Worker routes `/match/:gameId/:matchId/ws` to its DO. Deploy with `cd worker && npx wrangler deploy`. See [`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md#cloudflare-deployment-worker) for full deployment notes.
-- **UI multiplayer mode** — `useRemoteMatch` hook + `RemoteApp` shell now ship; the Settings → Network tab toggles `local` ↔ `remote` and accepts a server URL. Full table-rendering parity in remote mode (card play UI driven by server pushes) is the next chunk of UI work.
-- **New games** — Euchre (bowers), Knockout Whist (variable seat count — bigger lift, requires generalizing `SeatTuple<T>` from fixed-4 to variable length). Spades shipped with v1 partnerships; sandbag tracking + nil bonus + a partner-aware Tactician are the natural follow-ups. See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md) and §10 in `artifact/PROJECT.md`.
+- **Full remote-mode UI parity.** `RemoteApp` today is a connection-status shell. Wire it up to render the table + hand fan + bid/pass/play widgets against the `hand` reconstructed by `useRemoteMatch`. Most of the work is removing local-mode assumptions from the existing components.
+- **Worker hibernation + state persistence.** Snapshot `InProcessServer` state to `DurableObjectStorage` on every move; rehydrate in the constructor. Unlocks the Hibernation API for long-idle DOs at the cost of one storage write per move.
+- **Spades v2.** Sandbag tracking (needs cross-hand match-state extension), nil bonus (needs a per-seat side channel), and a partner-aware Tactician style.
+- **Euchre.** Bowers (left jack becomes effective trump) is the first real stress test of `trickWinner`'s game-agnostic claim. Probably one new module: `bowerTrumpPromotion`.
+- **Knockout Whist (full).** Variable seat count is a deeper refactor: every `SeatTuple<T>` would generalize from fixed-4 to variable length. Big lift; deferred until Spades / Euchre confirm the rest of the abstractions hold.
+
+See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md) and §10 of [`artifact/PROJECT.md`](./artifact/PROJECT.md) for the architectural rationale.
+
+## Changelog
+
+See [`CHANGELOG.md`](./CHANGELOG.md).
 
 ---
 

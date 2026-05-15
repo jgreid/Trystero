@@ -34,8 +34,8 @@ export type Theme = 'night' | 'light';
  *   - 'local': useMatch runs the engine locally; bots are policies in this tab.
  *   - 'remote': useRemoteMatch consumes a server-authoritative wire transport.
  *
- * Remote mode is opt-in pending Cloudflare Workers + DO deployment (Phase E).
- * The default is 'local'.
+ * Defaults to 'local'. Switch via Settings → Network; the user supplies a
+ * WebSocket URL pointing at a deployed worker (see worker/ + STAGE3_PROTOCOL).
  */
 export type MatchMode = 'local' | 'remote';
 
