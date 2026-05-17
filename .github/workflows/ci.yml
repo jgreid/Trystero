@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # Weekly nightly bench gate (Saturday 06:00 UTC). Runs the empirical
+    # ladder at N=300 with --strict so documented v3.0 baseline drift
+    # surfaces automatically. ~6 minutes at the default Strategist budget.
+    - cron: '0 6 * * 6'
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -49,10 +54,10 @@ jobs:
         run: npm run bundle:check
 
   bench-smoke:
-    # Advisory: runs the empirical-ladder bench at N=100 and prints results.
-    # Does NOT gate the build — known gaps vs v3.0 PROJECT.md numbers are
-    # documented in STAGE2_PLAN.md "What's left after the four buckets" and
-    # would otherwise fail every run. To gate on drift, add `-- --strict`.
+    # Advisory on every PR/push: runs the empirical-ladder bench at N=100
+    # and prints results. Does NOT gate the build — at N=100 the 1-sigma
+    # binomial variance is ~5pp, too noisy for per-PR gating. The nightly
+    # `bench-gate` job (below) handles drift detection with N=300 --strict.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -63,6 +68,24 @@ jobs:
       - run: npm ci
       - name: Empirical-ladder bench (N=100, advisory)
         run: npm run bench -- 100
+
+  bench-gate:
+    # Nightly drift gate. Runs only on the schedule trigger (weekly Saturday)
+    # so PRs aren't blocked by a 6-minute job. Uses `--strict` with the
+    # documented per-row knownDeltaPct offsets (see bench/empirical-ladder.ts
+    # and STAGE2_PLAN.md). A failure here means a bot got materially weaker
+    # or stronger vs its baseline and warrants investigation.
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Empirical-ladder bench (N=300, --strict gate)
+        run: npm run bench -- 300 --strict
 
   e2e:
     # Playwright browser smoke. Separate job so an e2e flake doesn't gate the
@@ -82,3 +105,13 @@ jobs:
         run: npm run ui:build
       - name: Run Playwright smoke
         run: npm run test:e2e
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: ignore

@@ -13,7 +13,7 @@ import { cardPoints, isStandardSuit, STANDARD_SUITS } from '../core/types.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { nextLeadSuit, wouldWin } from '../modules/trickWinner.js';
 import type { BotContext, BotStrategy } from './types.js';
-import { tacticianBot } from './tactician.js';
+import { tacticianBid, tacticianBot, tacticianPass } from './tactician.js';
 
 function specialistTargets(hand: readonly Card[]): Suit[] {
   const scores: Partial<Record<Suit, number>> = {};
@@ -156,6 +156,6 @@ export const specialistBot: BotStrategy = {
   id: 'specialist',
   name: 'Specialist',
   chooseCard: specialistChooseCard,
-  chooseBid: tacticianBot.chooseBid!,
-  choosePass: tacticianBot.choosePass!,
+  chooseBid: tacticianBid,
+  choosePass: tacticianPass,
 };

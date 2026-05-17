@@ -1,0 +1,308 @@
+// The four-compass card table.
+//
+// Compass-positions are computed from `viewerSeat` so the active human is
+// always at south during hot-seat play. The TrickArea sits at center; bot
+// panels (with their speech bubbles + per-seat bid badges) ring the felt.
+//
+// All inputs are server-state-shaped: HandState, scores, trick counts,
+// bids, etc. This keeps the component reusable by RemoteApp (driven by
+// useRemoteMatch's reconstructed HandState) without coupling to local-mode
+// useMatch internals.
+
+import type { GameId } from '../data/gameCatalog.js';
+import type { SeatPosition } from '../data/seatPosition.js';
+import { STRATEGY_META } from '../data/strategyMeta.js';
+import type { CompletedTrick, HandState, SeatIndex } from '../../core/types.js';
+import { BidBadge } from './BidBadge.js';
+import { BotPanel } from './BotPanel.js';
+import type { Speech } from './SpeechBubble.js';
+import { TrickArea } from './TrickArea.js';
+
+const SEAT_LABEL: Record<SeatPosition, string> = {
+  south: 'S',
+  west: 'W',
+  north: 'N',
+  east: 'E',
+};
+
+export interface TableProps {
+  readonly hand: HandState;
+  readonly gameId: GameId;
+  readonly playerNames: readonly [string, string, string, string];
+  readonly scores: readonly [number, number, number, number];
+  readonly tricksWon: readonly [number, number, number, number];
+  readonly handCounts: readonly [number, number, number, number];
+  readonly lastTrick: CompletedTrick | null;
+  /** When set, the trick-area renders this trick as held-resolved (V3 1.4s beat). */
+  readonly resolvedTrick: CompletedTrick | null;
+  /** True while the held-resolved trick is on screen — affects trick-counter math. */
+  readonly trickHoldActive: boolean;
+  readonly dealer: SeatIndex;
+  readonly bids: readonly (number | null)[];
+  readonly viewerSeat: SeatIndex;
+  readonly seats: readonly [string, string, string, string];
+  readonly showAllHands: boolean;
+  readonly seatSpeech: readonly (Speech | null)[];
+}
+
+export function Table({
+  hand,
+  gameId,
+  playerNames,
+  scores,
+  tricksWon,
+  handCounts,
+  lastTrick,
+  resolvedTrick,
+  trickHoldActive,
+  dealer,
+  bids,
+  viewerSeat,
+  seats,
+  showAllHands: _showAllHands,
+  seatSpeech,
+}: TableProps) {
+  const activeSeat = activeSeatOf(hand);
+  const hasBidding = gameId === 'ohHell' || gameId === 'wizard';
+
+  // Compute the seat at each compass position from viewer's perspective.
+  const seatAt: Record<SeatPosition, SeatIndex> = {
+    south: viewerSeat,
+    west: ((viewerSeat + 1) % 4) as SeatIndex,
+    north: ((viewerSeat + 2) % 4) as SeatIndex,
+    east: ((viewerSeat + 3) % 4) as SeatIndex,
+  };
+
+  return (
+    <section
+      className="relative grid gap-3 overflow-x-auto"
+      style={{
+        gridTemplateColumns: 'minmax(120px, 170px) minmax(0, 1fr) minmax(120px, 170px)',
+        // Tightened from 360px middle row + 540 floor → 280 / 420 so the table
+        // plus hand fan fits under a ~768px laptop chrome budget.
+        gridTemplateRows: 'auto 280px auto',
+        background:
+          'radial-gradient(circle at 50% 35%, var(--t-felt-1), var(--t-felt-2) 60%, var(--t-felt-3) 100%)',
+        border: '1px solid var(--t-felt-border)',
+        borderRadius: 16,
+        padding: 12,
+        minHeight: 420,
+        boxShadow: 'inset 0 0 60px var(--t-felt-shadow)',
+      }}
+    >
+      <div className="col-start-2 row-start-1">
+        <SeatSlot
+          seat={seatAt.north}
+          playerNames={playerNames}
+          scores={scores}
+          handCounts={handCounts}
+          tricksWon={tricksWon}
+          activeSeat={activeSeat}
+          dealer={dealer}
+          strategyId={seats[seatAt.north]}
+          position="north"
+          bids={bids}
+          hasBidding={hasBidding}
+          speech={seatSpeech[seatAt.north] ?? null}
+        />
+      </div>
+
+      <div className="col-start-1 row-start-2 flex flex-col items-stretch gap-1">
+        <SeatSlot
+          seat={seatAt.west}
+          playerNames={playerNames}
+          scores={scores}
+          handCounts={handCounts}
+          tricksWon={tricksWon}
+          activeSeat={activeSeat}
+          dealer={dealer}
+          strategyId={seats[seatAt.west]}
+          position="west"
+          bids={bids}
+          hasBidding={hasBidding}
+          speech={seatSpeech[seatAt.west] ?? null}
+        />
+      </div>
+
+      <div className="col-start-2 row-start-2">
+        <TrickArea
+          trick={hand.phase.kind === 'playing' ? hand.phase.trick : { leadSuit: null, plays: [] }}
+          trumpSuit={hand.trump.suit}
+          ineligibleSuit={hand.trump.ineligible}
+          breakStatus={hand.breakStatus}
+          lastTrick={lastTrick}
+          resolved={resolvedTrick}
+          currentPlayer={
+            hand.phase.kind === 'playing' ? hand.phase.currentPlayer : null
+          }
+          isHumanTurn={
+            hand.phase.kind === 'playing' &&
+            hand.phase.currentPlayer === viewerSeat &&
+            seats[viewerSeat] === 'human'
+          }
+          gameId={gameId}
+          playerNames={playerNames}
+          viewerSeat={viewerSeat}
+        />
+      </div>
+
+      {/*
+        "Trick N / total" overlay — V3 parity (artifact:6798-6804).
+        During the hold, show the trick that's still on screen (don't preview
+        the next one); during play, show the in-progress trick number.
+      */}
+      {(hand.phase.kind === 'playing' || hand.phase.kind === 'scoring') && (() => {
+        const total = handCounts[0] + hand.completedTricks.length;
+        if (total === 0) return null;
+        const shown = trickHoldActive || hand.phase.kind === 'scoring'
+          ? hand.completedTricks.length
+          : Math.min(hand.completedTricks.length + 1, total);
+        return (
+          <div
+            className="pointer-events-none absolute left-3 top-3 text-xs uppercase tracking-widest"
+            style={{ color: 'var(--t-text-dim)', fontFamily: 'Outfit, sans-serif' }}
+          >
+            trick {shown} / {total}
+          </div>
+        );
+      })()}
+
+      <div className="col-start-3 row-start-2 flex flex-col items-stretch gap-1">
+        <SeatSlot
+          seat={seatAt.east}
+          playerNames={playerNames}
+          scores={scores}
+          handCounts={handCounts}
+          tricksWon={tricksWon}
+          activeSeat={activeSeat}
+          dealer={dealer}
+          strategyId={seats[seatAt.east]}
+          position="east"
+          bids={bids}
+          hasBidding={hasBidding}
+          speech={seatSpeech[seatAt.east] ?? null}
+        />
+      </div>
+
+      <div className="col-span-3 col-start-1 row-start-3 flex flex-wrap items-baseline justify-center gap-2">
+        <span
+          className="text-[11px] font-semibold uppercase leading-none"
+          style={{
+            color: 'var(--t-gold-bright)',
+            background: 'var(--t-border-soft)',
+            border: '1px solid rgba(201,169,97,0.45)',
+            fontFamily: 'Outfit, sans-serif',
+            letterSpacing: '0.18em',
+            padding: '2px 5px',
+          }}
+        >
+          {SEAT_LABEL.south}
+        </span>
+        <span
+          className="text-xl italic"
+          style={{
+            color: activeSeat === seatAt.south ? 'var(--t-gold-bright)' : 'var(--t-text)',
+            fontFamily: 'Cormorant Garamond, serif',
+          }}
+        >
+          {playerNames[seatAt.south]}
+        </span>
+        {dealer === seatAt.south && (
+          <span
+            className="text-[11px] font-semibold uppercase tracking-widest"
+            style={{ color: 'var(--t-text-dim)' }}
+          >
+            D
+          </span>
+        )}
+        {activeSeat === seatAt.south && (
+          <span
+            className="ml-2 animate-pulse text-[11px] uppercase tracking-widest"
+            style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif' }}
+          >
+            {hand.phase.kind === 'bidding'
+              ? 'your bid'
+              : hand.phase.kind === 'passing'
+                ? 'choose 3'
+                : 'your turn'}
+          </span>
+        )}
+        <span
+          className="ml-3 text-[11px] uppercase tracking-widest"
+          style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
+        >
+          {tricksWon[seatAt.south]} trick{tricksWon[seatAt.south] === 1 ? '' : 's'}
+        </span>
+        {hasBidding && (
+          <span className="ml-2">
+            <BidBadge bid={bids[seatAt.south] ?? null} tricks={tricksWon[seatAt.south]} variant="wide" />
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function SeatSlot({
+  seat,
+  playerNames,
+  scores,
+  handCounts,
+  tricksWon,
+  activeSeat,
+  dealer,
+  strategyId,
+  position,
+  bids,
+  hasBidding,
+  speech,
+}: {
+  readonly seat: SeatIndex;
+  readonly playerNames: readonly [string, string, string, string];
+  readonly scores: readonly [number, number, number, number];
+  readonly handCounts: readonly [number, number, number, number];
+  readonly tricksWon: readonly [number, number, number, number];
+  readonly activeSeat: SeatIndex | null;
+  readonly dealer: SeatIndex;
+  readonly strategyId: string;
+  readonly position: SeatPosition;
+  readonly bids: readonly (number | null)[];
+  readonly hasBidding: boolean;
+  readonly speech: Speech | null;
+}) {
+  const meta = STRATEGY_META[strategyId];
+  return (
+    <>
+      <BotPanel
+        name={playerNames[seat]}
+        score={scores[seat]}
+        handCount={handCounts[seat]}
+        tricksWon={tricksWon[seat]}
+        isActive={activeSeat === seat}
+        isDealer={dealer === seat}
+        seatLabel={SEAT_LABEL[position]}
+        {...(meta ? { strategyShort: meta.short } : {})}
+        position={position}
+        speech={speech}
+      />
+      {hasBidding && (
+        <div
+          className={position === 'west' || position === 'east' ? 'mt-1 flex justify-center' : 'mt-1 flex justify-end pr-2'}
+        >
+          <BidBadge
+            bid={bids[seat] ?? null}
+            tricks={tricksWon[seat]}
+            variant={position === 'north' ? 'wide' : 'compact'}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Seat currently acting (bidder or playing-player), or null in non-active phases. */
+export function activeSeatOf(state: HandState): SeatIndex | null {
+  if (state.phase.kind === 'bidding') return state.phase.bidder;
+  if (state.phase.kind === 'playing') return state.phase.currentPlayer;
+  return null;
+}

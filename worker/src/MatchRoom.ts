@@ -143,9 +143,18 @@ export class MatchRoom implements DurableObject {
     server.connect(playerId, (msg: ServerMessage) => {
       try {
         ws.send(encodeServer(msg));
-      } catch {
+      } catch (err) {
         // Socket is closing/closed — drop the sink so future sends
         // don't try again. Seat binding stays so rejoin works.
+        // Log for observability: Workers' runtime forwards console.error
+        // into `wrangler tail`. Includes the kind so a stuck or
+        // over-broadcasting server is debuggable.
+        console.error('[MatchRoom] ws.send failed', {
+          matchKey: this.matchKey,
+          playerId,
+          kind: msg.kind,
+          err: err instanceof Error ? err.message : String(err),
+        });
         server.disconnect(playerId);
       }
     });
@@ -161,6 +170,11 @@ export class MatchRoom implements DurableObject {
       if (!raw) return;
       const decoded = decodeClient(raw);
       if (!decoded.ok) {
+        console.error('[MatchRoom] decode failed', {
+          matchKey: this.matchKey,
+          playerId,
+          code: decoded.code,
+        });
         try {
           ws.close(1003, `decode failed: ${decoded.code}`);
         } catch {

@@ -24,7 +24,7 @@ import { determinize } from '../modules/determinize.js';
 import { mulberry32 } from '../modules/prng.js';
 import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
-import { tacticianBot } from './tactician.js';
+import { tacticianBid, tacticianBot, tacticianPass } from './tactician.js';
 
 // ─── Sample helpers ─────────────────────────────────────────────────────────
 
@@ -50,11 +50,11 @@ function tacticianPolicies(def: GameDef): Parameters<typeof simulateToScoring>[2
     },
     bid: (state, seat) => {
       const rng = mulberry32(seat * 11 + 17);
-      return tacticianBot.chooseBid!({ state, def, seat, rng });
+      return tacticianBid({ state, def, seat, rng });
     },
     pass: (state, seat) => {
       const rng = mulberry32(seat * 13 + 19);
-      return tacticianBot.choosePass!({ state, def, seat, rng });
+      return tacticianPass({ state, def, seat, rng });
     },
   };
 }
@@ -110,7 +110,7 @@ function forecasterChooseCard(ctx: BotContext): Card {
 
 function forecasterChooseBid(ctx: BotContext): number {
   const { state, def, seat, rng } = ctx;
-  if (!def.bidding) return tacticianBot.chooseBid!(ctx);
+  if (!def.bidding) return tacticianBid(ctx);
   const handSize = state.hands[seat].length;
   const maxBid = def.bidding.maxBid(handSize);
   const policies = tacticianPolicies(def);
@@ -130,7 +130,7 @@ function forecasterChooseBid(ctx: BotContext): number {
       /* skip */
     }
   }
-  if (tricksSamples.length === 0) return tacticianBot.chooseBid!(ctx);
+  if (tricksSamples.length === 0) return tacticianBid(ctx);
 
   const hookForbidden =
     state.phase.kind === 'bidding' ? state.phase.hookForbidden : null;
@@ -178,11 +178,11 @@ function generateCandidatePassSets(hand: readonly Card[], baseSet: readonly Card
 
 function forecasterChoosePass(ctx: BotContext): readonly Card[] {
   const { state, def, seat, rng } = ctx;
-  if (!def.passing) return tacticianBot.choosePass!(ctx);
+  if (!def.passing) return tacticianPass(ctx);
   const hand = state.hands[seat] ?? [];
-  if (hand.length < def.passing.passSize) return tacticianBot.choosePass!(ctx);
+  if (hand.length < def.passing.passSize) return tacticianPass(ctx);
 
-  const baseSet = tacticianBot.choosePass!(ctx);
+  const baseSet = tacticianPass(ctx);
   const candidates = generateCandidatePassSets(hand, baseSet);
   const NUM_SAMPLES = 8;
   const policies = tacticianPolicies(def);
@@ -203,7 +203,7 @@ function forecasterChoosePass(ctx: BotContext): readonly Card[] {
           const next = det.phase.pass.selections.findIndex((s) => s === null);
           if (next < 0) break;
           const oppSeat = next as SeatIndex;
-          const oppPass = tacticianBot.choosePass!({ state: det, def, seat: oppSeat, rng });
+          const oppPass = tacticianPass({ state: det, def, seat: oppSeat, rng });
           det = applyMove(def, det, { kind: 'passSelect', seat: oppSeat, cards: oppPass });
         }
         const final = simulateToScoring(def, det, policies);

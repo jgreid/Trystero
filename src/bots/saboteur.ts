@@ -16,7 +16,7 @@ import type { Card } from '../core/types.js';
 import { argByScore, ssFollowScore, ssLeadScore } from '../modules/ssScoring.js';
 import { wouldWin } from '../modules/trickWinner.js';
 import type { BotContext, BotStrategy } from './types.js';
-import { randomBot } from './random.js';
+import { randomPass } from './random.js';
 
 function saboteurChooseCard(ctx: BotContext): Card {
   const { state, def, seat } = ctx;
@@ -85,7 +85,7 @@ function saboteurPass(ctx: BotContext): readonly Card[] {
   // lives in chooseCard, not passing).
   const passSize = ctx.def.passing?.passSize ?? 3;
   const hand = [...(ctx.state.hands[ctx.seat] ?? [])];
-  if (hand.length < passSize) return randomBot.choosePass!(ctx);
+  if (hand.length < passSize) return randomPass(ctx);
   // Take the 3 cards most likely to make opponents miserable: high spades and
   // high hearts. (Identical to Tactician's logic — see FE-3 in PROJECT.md.)
   const sorted = [...hand].sort((a, b) => {

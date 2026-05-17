@@ -9,7 +9,13 @@
 import type { ClientMessage, ServerMessage } from '../../wire/types.js';
 import { decodeServer, encodeClient } from '../../wire/serialize.js';
 
-export type TransportStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
+export type TransportStatus =
+  | 'idle'
+  | 'connecting'
+  | 'open'
+  | 'reconnecting'
+  | 'closed'
+  | 'error';
 
 export interface RemoteTransport {
   /** Open the connection. Resolves when the transport is ready to send. */
@@ -29,13 +35,40 @@ export interface RemoteTransport {
   close(): void;
 }
 
+export interface ReconnectConfig {
+  /** Initial backoff in milliseconds. Doubles each failed attempt. */
+  readonly initialDelayMs: number;
+  /** Upper bound on backoff. Cap so retries don't drift toward minutes. */
+  readonly maxDelayMs: number;
+  /** Multiplicative jitter on each delay: actual = delay × (1 ± jitter). */
+  readonly jitter: number;
+  /**
+   * Maximum reconnect attempts before giving up and emitting 'error'.
+   * `Infinity` means retry forever (until the consumer calls close()).
+   */
+  readonly maxAttempts: number;
+}
+
+export const DEFAULT_RECONNECT_CONFIG: ReconnectConfig = {
+  initialDelayMs: 250,
+  maxDelayMs: 8000,
+  jitter: 0.25,
+  maxAttempts: 8,
+};
+
 /**
  * Browser WebSocket transport. Uses the wire format's serialize/decode
  * helpers so framing matches the server reference exactly.
  *
- * Lifecycle: `open()` returns a promise that resolves on the WS 'open'
- * event. `send()` throws after `close()` — callers that race a close
- * should listen to status transitions.
+ * Lifecycle:
+ *   - `open()` resolves on the first WS 'open' event.
+ *   - On an unexpected close (the consumer did NOT call `close()`), the
+ *     transport transitions to `'reconnecting'` and tries to reopen with
+ *     exponential backoff. Each successful reconnect re-emits `'open'`,
+ *     so consumers can re-handshake (the wire protocol's `rejoin` lives
+ *     at a higher layer — that's the hook's job).
+ *   - `close()` is terminal: the reconnect loop stops, the socket closes,
+ *     and any subsequent `send()` throws.
  */
 export class WebSocketRemoteTransport implements RemoteTransport {
   private ws: WebSocket | null = null;
@@ -43,44 +76,37 @@ export class WebSocketRemoteTransport implements RemoteTransport {
   private readonly messageHandlers = new Set<(msg: ServerMessage) => void>();
   private readonly statusHandlers = new Set<(s: TransportStatus, err?: Error) => void>();
 
-  constructor(private readonly url: string) {}
+  private readonly reconnect: ReconnectConfig;
+  private intentionalClose = false;
+  private hasConnectedOnce = false;
+  private reconnectAttempts = 0;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private openResolvers: { resolve: () => void; reject: (e: Error) => void } | null = null;
+
+  constructor(
+    private readonly url: string,
+    reconnectOverrides?: Partial<ReconnectConfig>,
+  ) {
+    this.reconnect = { ...DEFAULT_RECONNECT_CONFIG, ...reconnectOverrides };
+  }
 
   get status(): TransportStatus {
     return this.currentStatus;
   }
 
   open(): Promise<void> {
-    if (this.ws !== null) {
-      return Promise.reject(new Error('transport already opened'));
+    if (this.intentionalClose) {
+      return Promise.reject(new Error('transport closed by consumer'));
     }
-    this.setStatus('connecting');
+    if (this.ws !== null && this.currentStatus === 'open') {
+      return Promise.resolve();
+    }
+    if (this.openResolvers !== null) {
+      return Promise.reject(new Error('transport already opening'));
+    }
     return new Promise<void>((resolve, reject) => {
-      const ws = new WebSocket(this.url);
-      this.ws = ws;
-      ws.onopen = () => {
-        this.setStatus('open');
-        resolve();
-      };
-      ws.onmessage = (event) => {
-        const data = typeof event.data === 'string' ? event.data : '';
-        if (!data) return;
-        const result = decodeServer(data);
-        if (result.ok) {
-          for (const h of this.messageHandlers) h(result.value);
-        }
-        // Decode failures are silently dropped — the protocol is
-        // server-trusted, so a malformed server message is a wire bug,
-        // not a client-recoverable condition. Logging is the consumer's
-        // responsibility (status callback fires on transport errors).
-      };
-      ws.onerror = () => {
-        const err = new Error(`WebSocket error: ${this.url}`);
-        this.setStatus('error', err);
-        reject(err);
-      };
-      ws.onclose = () => {
-        this.setStatus('closed');
-      };
+      this.openResolvers = { resolve, reject };
+      this.attemptConnect();
     });
   }
 
@@ -102,6 +128,11 @@ export class WebSocketRemoteTransport implements RemoteTransport {
   }
 
   close(): void {
+    this.intentionalClose = true;
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     if (this.ws !== null) {
       try {
         this.ws.close();
@@ -110,10 +141,95 @@ export class WebSocketRemoteTransport implements RemoteTransport {
       }
       this.ws = null;
     }
+    if (this.openResolvers !== null) {
+      this.openResolvers.reject(new Error('transport closed before open'));
+      this.openResolvers = null;
+    }
     if (this.currentStatus !== 'closed') this.setStatus('closed');
   }
 
+  // ─── Internals ───────────────────────────────────────────────────────────
+
+  private attemptConnect(): void {
+    if (this.intentionalClose) return;
+    this.setStatus(this.hasConnectedOnce ? 'reconnecting' : 'connecting');
+
+    const ws = new WebSocket(this.url);
+    this.ws = ws;
+
+    ws.onopen = () => {
+      this.hasConnectedOnce = true;
+      this.reconnectAttempts = 0;
+      this.setStatus('open');
+      if (this.openResolvers !== null) {
+        const { resolve } = this.openResolvers;
+        this.openResolvers = null;
+        resolve();
+      }
+    };
+
+    ws.onmessage = (event) => {
+      const data = typeof event.data === 'string' ? event.data : '';
+      if (!data) return;
+      const result = decodeServer(data);
+      if (result.ok) {
+        for (const h of this.messageHandlers) h(result.value);
+      }
+      // Decode failures are silently dropped — the protocol is
+      // server-trusted, so a malformed server message is a wire bug,
+      // not a client-recoverable condition.
+    };
+
+    ws.onerror = () => {
+      // We don't emit 'error' here directly — the onclose that follows
+      // will route through scheduleReconnect (or, if we never opened,
+      // reject the pending open() promise).
+    };
+
+    ws.onclose = () => {
+      this.ws = null;
+      if (this.intentionalClose) return;
+      if (!this.hasConnectedOnce) {
+        // Never opened — the open() promise is still pending. Treat as
+        // a fatal error if we've exhausted attempts; otherwise retry.
+        this.scheduleReconnect();
+        return;
+      }
+      // Was open at least once; transition to reconnecting and retry.
+      this.scheduleReconnect();
+    };
+  }
+
+  private scheduleReconnect(): void {
+    if (this.intentionalClose) return;
+    if (this.reconnectAttempts >= this.reconnect.maxAttempts) {
+      const err = new Error(
+        `WebSocket reconnect failed after ${this.reconnectAttempts} attempts: ${this.url}`,
+      );
+      if (this.openResolvers !== null) {
+        const { reject } = this.openResolvers;
+        this.openResolvers = null;
+        reject(err);
+      }
+      this.setStatus('error', err);
+      return;
+    }
+    const base = Math.min(
+      this.reconnect.maxDelayMs,
+      this.reconnect.initialDelayMs * 2 ** this.reconnectAttempts,
+    );
+    const jitter = base * this.reconnect.jitter * (Math.random() * 2 - 1);
+    const delay = Math.max(0, Math.round(base + jitter));
+    this.reconnectAttempts += 1;
+    this.setStatus(this.hasConnectedOnce ? 'reconnecting' : 'connecting');
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.attemptConnect();
+    }, delay);
+  }
+
   private setStatus(s: TransportStatus, err?: Error): void {
+    if (this.currentStatus === s) return;
     this.currentStatus = s;
     for (const h of this.statusHandlers) h(s, err);
   }
