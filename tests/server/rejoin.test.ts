@@ -187,4 +187,47 @@ describe('rejoin: seat survives disconnect', () => {
     const err = inbox.find((m) => m.kind === 'error');
     expect(err?.kind === 'error' && err.code).toBe('rejoin-failed');
   });
+
+  it('leave clears the per-player seq cursor (a re-join with reset seq is not seq-rejected)', () => {
+    const { server, received } = setup();
+    // p0 leads in Whist. Advance p0's seq cursor with a real move.
+    const p0State = received.get('p0')!
+      .filter((m): m is Extract<ServerMessage, { kind: 'state' }> => m.kind === 'state')
+      .at(-1);
+    if (!p0State || p0State.view?.kind !== 'seated' || p0State.view.phase.kind !== 'playing') {
+      throw new Error('expected p0 seated + playing');
+    }
+    server.handle({
+      kind: 'move',
+      playerId: 'p0',
+      seq: 9,
+      basedOnStateVersion: p0State.stateVersion,
+      move: { kind: 'play', seat: 0, card: p0State.view.hand[0]! },
+    });
+
+    // p0 leaves (frees the seat), then a *fresh* client re-joins — its seq
+    // resets to 0. The stale cursor (9) must not survive the leave, else the
+    // seq check (which precedes the seat check) would reject this move.
+    server.handle({ kind: 'leave', playerId: 'p0' });
+    const inbox: ServerMessage[] = [];
+    server.connect('p0', (msg) => inbox.push(msg));
+    server.handle({ kind: 'join', wireVersion: WIRE_VERSION, playerId: 'p0' });
+    const welcome = inbox.find((m) => m.kind === 'welcome');
+    if (welcome?.kind !== 'welcome' || welcome.view?.kind !== 'seated') {
+      throw new Error('expected seated welcome on re-join');
+    }
+
+    inbox.length = 0;
+    server.handle({
+      kind: 'move',
+      playerId: 'p0',
+      seq: 0,
+      basedOnStateVersion: welcome.stateVersion,
+      move: { kind: 'play', seat: welcome.seat!, card: welcome.view.hand[0]! },
+    });
+    const err = inbox.find(
+      (m): m is Extract<ServerMessage, { kind: 'error' }> => m.kind === 'error',
+    );
+    expect(err?.code).not.toBe('out-of-order-seq');
+  });
 });

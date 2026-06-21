@@ -302,6 +302,13 @@ export class InProcessServer {
     }
     this.spectators.delete(msg.playerId);
     this.sinks.delete(msg.playerId);
+    // `leave` is a clean exit that frees the seat — drop the per-player seq
+    // cursor too. Otherwise a later re-`join` under the same playerId (whose
+    // fresh client resets seq to 0) would have its first move rejected as
+    // `out-of-order-seq` against the stale cursor, and the map would grow
+    // unbounded across churned players. (A transport `disconnect` keeps the
+    // cursor so an in-session `rejoin` stays monotonic — only `leave` clears.)
+    this.lastSeqByPlayer.delete(msg.playerId);
   }
 
   private handlePing(msg: ClientPing): void {
