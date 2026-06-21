@@ -9,3 +9,6 @@ coverage/
 worker/.wrangler/
 worker/dist/
 .dev.vars
+# Playwright e2e outputs
+test-results/
+playwright-report/

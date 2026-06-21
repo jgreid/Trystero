@@ -35,6 +35,13 @@ historical baseline; v4.x is the TypeScript engine + UI port).
   `__placeholder-0` into three hands; card ids are a global key (Sets/Maps,
   dedup), so it now runs a single counter across all hidden hands. Public
   `placeholderCard(idx)` is unchanged. Regression test added.
+- **Hearts e2e "reaches a playable hand" timed out.** The per-game e2e
+  waited for the hand fan, but Hearts opens in the passing phase, which
+  renders `PassPicker` (not `HandFan`), so the label never appeared. The
+  pass picker now carries an accessible `role="group"` / `aria-label`
+  (parallel to the hand fan, an a11y win in its own right), and the e2e
+  accepts either surface as the "table is playable" signal. (Pre-existing
+  failure on `main`, surfaced by this PR's CI.)
 
 ## v4.2 — Stage 3 connectivity + Spades + infrastructure
 

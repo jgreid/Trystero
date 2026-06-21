@@ -53,6 +53,8 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
 
   return (
     <div
+      role="group"
+      aria-label={`Pass ${passSize} cards`}
       className="flex flex-col items-center gap-3 rounded-xl border px-4 py-3"
       style={{
         background: 'var(--t-panel)',
