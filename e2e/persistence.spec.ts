@@ -19,7 +19,10 @@ test('selected game id persists across reload', async ({ page }) => {
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   await dialog.getByRole('button', { name: /hearts/i }).first().click();
   await page.getByRole('button', { name: /^begin$/i }).click();
-  await expect(page.getByLabel(/Your hand: \d+ cards?/)).toBeVisible({ timeout: 10_000 });
+  // Hearts opens in the passing phase (pass picker), not the hand fan.
+  await expect(
+    page.getByLabel(/Your hand: \d+ cards?/).or(page.getByLabel(/Pass \d+ cards?/)),
+  ).toBeVisible({ timeout: 10_000 });
 
   // Reload. The welcome modal re-opens (V3 parity), but the persistence
   // layer's data should still hold the game id we selected.

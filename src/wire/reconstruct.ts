@@ -59,8 +59,12 @@ export function seatedOrNull(view: AnyView | null): PlayerView | null {
  */
 export function reconstructStateFromPlayerView(view: PlayerView): HandState {
   const seat = view.seat;
+  // Running counter so placeholder ids are unique *across* opponent hands, not
+  // just within one. Card ids are a global key (Sets/Maps, dedup); restarting
+  // the index per seat would mint the same `__placeholder-0` into three hands.
+  let next = 0;
   const fill = (size: number): readonly Card[] =>
-    Array.from({ length: size }, (_, i) => placeholderCard(i));
+    Array.from({ length: size }, () => placeholderCard(next++));
   const hands: SeatTuple<readonly Card[]> = [
     seat === 0 ? view.hand : fill(view.handSizes[0]),
     seat === 1 ? view.hand : fill(view.handSizes[1]),
@@ -88,8 +92,9 @@ export function reconstructStateFromPlayerView(view: PlayerView): HandState {
  * `null`.
  */
 export function reconstructStateFromSpectatorView(view: SpectatorView): HandState {
+  let next = 0;
   const fill = (size: number): readonly Card[] =>
-    Array.from({ length: size }, (_, i) => placeholderCard(i));
+    Array.from({ length: size }, () => placeholderCard(next++));
   const hands: SeatTuple<readonly Card[]> = [
     fill(view.handSizes[0]),
     fill(view.handSizes[1]),

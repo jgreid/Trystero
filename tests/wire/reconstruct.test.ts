@@ -69,6 +69,17 @@ describe('wire/reconstruct', () => {
       }
     });
 
+    it('placeholder ids are globally unique across opponent hands', () => {
+      const { hand } = fixtureHand();
+      const view = projectHandFor(hand, 1);
+      if (view === null) throw new Error('expected non-null view');
+      const reconstructed = reconstructStateFromPlayerView(view);
+      const placeholderIds = ([0, 2, 3] as const).flatMap((seat) =>
+        reconstructed.hands[seat].map((c) => c.id),
+      );
+      expect(new Set(placeholderIds).size).toBe(placeholderIds.length);
+    });
+
     it('public state passes through verbatim', () => {
       const { hand } = fixtureHand();
       const view = projectHandFor(hand, 0);

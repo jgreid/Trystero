@@ -4,6 +4,45 @@ Notable changes to Trystero. Versioning follows the project's "v4.x"
 lineage (the v3.0 single-file React artifact under `artifact/` is the
 historical baseline; v4.x is the TypeScript engine + UI port).
 
+## Unreleased — maintenance pass
+
+### Security
+
+- **Bump `ws` to `^8.21.0`** — closes GHSA-96hv-2xvq-fx4p (high-severity
+  memory-exhaustion DoS from tiny WebSocket fragments) in the Node
+  transport (`src/server/transport/`). Transitive `js-yaml` / `@babel/core`
+  advisories patched via the lockfile. (The remaining `vite` / `vitest`
+  dev-toolchain advisories need major-version migrations and are deferred.)
+
+### Fixed
+
+- **`InProcessServer` leaked per-player sequence cursors on `leave`.**
+  `handleLeave` cleared the seat binding, sink, and spectator subscription
+  but not `lastSeqByPlayer`. A later re-`join` under the same `playerId`
+  (whose fresh client resets `seq` to 0) had its first move wrongly
+  rejected as `out-of-order-seq` — because the seq check precedes the seat
+  check — and the map grew unbounded across churned players. The cursor is
+  now dropped on `leave` only (a transport `disconnect` still keeps it so an
+  in-session `rejoin` stays monotonic). Regression test added.
+- **Worker `MatchRoom` reconnect-supersede race.** A second socket for the
+  same `playerId` registered a new sink, but the first socket's later
+  `close` called `server.disconnect(playerId)` unconditionally and wiped
+  it, silently muting the live client. `MatchRoom` now tracks the active
+  socket per player and only releases on close if it is still current —
+  mirroring the guard already proven in `WsServer`.
+- **Duplicate placeholder card ids across opponent hands.** `reconstruct`
+  restarted its placeholder index per seat, minting the same
+  `__placeholder-0` into three hands; card ids are a global key (Sets/Maps,
+  dedup), so it now runs a single counter across all hidden hands. Public
+  `placeholderCard(idx)` is unchanged. Regression test added.
+- **Hearts e2e "reaches a playable hand" timed out.** The per-game e2e
+  waited for the hand fan, but Hearts opens in the passing phase, which
+  renders `PassPicker` (not `HandFan`), so the label never appeared. The
+  pass picker now carries an accessible `role="group"` / `aria-label`
+  (parallel to the hand fan, an a11y win in its own right), and the e2e
+  accepts either surface as the "table is playable" signal. (Pre-existing
+  failure on `main`, surfaced by this PR's CI.)
+
 ## v4.2 — Stage 3 connectivity + Spades + infrastructure
 
 The landmark Stage-3 release. Adds the seventh game (Spades, the first

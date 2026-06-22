@@ -44,7 +44,12 @@ for (const game of GAMES) {
     // Welcome modal closes.
     await expect(dialog).not.toBeVisible();
 
-    // Hand fan mounts with seat-0's cards. Aria-label includes the count.
-    await expect(page.getByLabel(/Your hand: \d+ cards?/)).toBeVisible({ timeout: 10_000 });
+    // The seat-0 interactive surface mounts. For most games that's the hand
+    // fan (playing/bidding); Hearts opens in the passing phase, which renders
+    // the pass picker instead. Either is the canonical "table is playable"
+    // signal — both carry seat-0's cards and prove the deal pipeline ran.
+    await expect(
+      page.getByLabel(/Your hand: \d+ cards?/).or(page.getByLabel(/Pass \d+ cards?/)),
+    ).toBeVisible({ timeout: 10_000 });
   });
 }

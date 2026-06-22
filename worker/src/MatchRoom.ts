@@ -62,6 +62,14 @@ function seedFromString(s: string): number {
 export class MatchRoom implements DurableObject {
   private server: InProcessServer | null = null;
   private matchKey: string | null = null;
+  /**
+   * The currently-active socket per playerId. A reconnect (second socket for
+   * the same id) supersedes the first; without tracking this, the *first*
+   * socket's later `close` would call `server.disconnect(playerId)` and wipe
+   * the sink the *second* socket just registered, silently muting the live
+   * client. Mirrors the supersede guard in src/server/transport/WsServer.ts.
+   */
+  private readonly socketsByPlayer = new Map<string, WebSocket>();
 
   constructor(
     // state is reserved for future storage-backed persistence.
@@ -138,6 +146,19 @@ export class MatchRoom implements DurableObject {
     const server = this.server;
     if (server === null) return;
 
+    // If a previous socket is still bound to this playerId, evict it so the
+    // new socket becomes the sole sink. Its `close` will fire later but the
+    // guard below keeps it from disconnecting the superseding socket.
+    const previous = this.socketsByPlayer.get(playerId);
+    if (previous !== undefined && previous !== ws) {
+      try {
+        previous.close(4000, 'superseded by reconnect');
+      } catch {
+        /* already closing/closed */
+      }
+    }
+    this.socketsByPlayer.set(playerId, ws);
+
     // Sink: server → this WebSocket. The runtime owns ws.send; we just
     // adapt the typed ServerMessage.
     server.connect(playerId, (msg: ServerMessage) => {
@@ -155,7 +176,7 @@ export class MatchRoom implements DurableObject {
           kind: msg.kind,
           err: err instanceof Error ? err.message : String(err),
         });
-        server.disconnect(playerId);
+        this.releaseSocket(ws, playerId);
       }
     });
 
@@ -188,12 +209,24 @@ export class MatchRoom implements DurableObject {
     // On close: drop the sink but preserve the seat binding so a
     // subsequent rejoin attaches a fresh sink.
     ws.addEventListener('close', () => {
-      server.disconnect(playerId);
+      this.releaseSocket(ws, playerId);
     });
 
     // On error: treat as close. The runtime will emit close after.
     ws.addEventListener('error', () => {
-      server.disconnect(playerId);
+      this.releaseSocket(ws, playerId);
     });
+  }
+
+  /**
+   * Release `ws` as the sink for `playerId` — but only if it is still the
+   * active socket. A superseded socket closing later must not tear down the
+   * reconnecting socket's binding. The seat binding survives either way so a
+   * `rejoin` can resume.
+   */
+  private releaseSocket(ws: WebSocket, playerId: string): void {
+    if (this.socketsByPlayer.get(playerId) !== ws) return;
+    this.socketsByPlayer.delete(playerId);
+    this.server?.disconnect(playerId);
   }
 }
