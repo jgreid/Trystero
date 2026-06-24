@@ -9,7 +9,7 @@ A platform for trick-taking card games. TypeScript engine + Vite/React UI + a se
 - **Stage 1 — shipped.** Single-file React artifact, five games on a true rules registry, six bots, IS-MCTS Strategist, tournament harness. Source: [`artifact/trystero.jsx`](./artifact/trystero.jsx), [`artifact/PROJECT.md`](./artifact/PROJECT.md), [`artifact/README.md`](./artifact/README.md).
 - **Stage 2 — shipped.** TypeScript engine + Vite/React UI at feature parity with the v3.0 artifact, then beyond it: **seven games** (the original five, plus Diminishing Whist for variable-hand-size, plus Spades for partnerships), six bots, settings, persistence, pass-and-play hot-seat, speech bubbles, Strategist reasoning peek, tournament harness, replay viewer. Plan: [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
 - **Stage 3 — wire format + reference deployment shipped.** Wire protocol (v2: rejoin + spectate, zod-validated) lives in `src/wire`. Reference in-process server + Node WebSocket transport in `src/server`. Cloudflare Workers + Durable Objects reference deployment in [`worker/`](./worker/). Browser-side `useRemoteMatch` hook + Settings → Network tab. Spec: [`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md).
-- **Remaining for Stage 3** — full table-rendering parity in remote mode (card-play UI driven by server pushes); see "What's next" below.
+- **Stage 3 — remote-mode table rendering shipped.** `RemoteApp` renders the full felt (table, hand fan, bid/pass/play widgets, scoreboards) driven by `useRemoteMatch` server pushes, reusing the same presentational components as local mode. What's left is orchestration, not rendering — server-side bot fill so a lone browser can play, and per-hand pacing; see "What's next" below.
 
 ## Architecture
 
@@ -59,7 +59,7 @@ src/
 │       └── WsClient.ts    — Node `ws` client wrapping LocalClient
 └── ui/                  — Vite/React UI
     ├── App.tsx          — thin router: local vs remote mode
-    ├── RemoteApp.tsx    — connection shell driven by useRemoteMatch (lazy chunk)
+    ├── RemoteApp.tsx    — full remote table driven by useRemoteMatch (lazy chunk)
     ├── hooks/           — useMatch, useRemoteMatch, useSettings, useTournament,
     │                      useSpeechBus, useKeyboardShortcuts, useReplayRecorder
     ├── components/      — table, hand fan, modals, scoreboards
@@ -231,7 +231,7 @@ empirical ladder, which targets v3.0's PROJECT.md §9.1 numbers directly.
 
 v4.2 closes the Stage 3 connectivity story (wire + reference server + reference deployment + browser hook). The natural next chunks:
 
-- **Full remote-mode UI parity.** `RemoteApp` today is a connection-status shell. Wire it up to render the table + hand fan + bid/pass/play widgets against the `hand` reconstructed by `useRemoteMatch`. Most of the work is removing local-mode assumptions from the existing components.
+- **Remote-mode multiplayer orchestration.** Remote-mode *rendering* is done — `RemoteApp` now draws the full table (hand fan, bid/pass/play, scoreboards) from `useRemoteMatch` pushes, reusing the local-mode presentational components plus a thin `data/remoteView.ts` view-model. What remains is making a remote match *playable solo and well-paced*: **server-side bot fill** (the reference server seats only real players, so a lone browser waits at "table filling" — fill empty seats with the existing bots so one human can play three bots), a **per-hand summary** (the server auto-advances scoring → deal in one move, so clients never see a non-terminal `scoring` view; add a brief server-side pause + summary push), and a **client-side trick-hold beat** to restore the 1.4s "see who took it" pause that the local engine has but server pushes erase. Spectator polish (read-only table is wired; needs a dedicated entry point).
 - **Worker hibernation + state persistence.** Snapshot `InProcessServer` state to `DurableObjectStorage` on every move; rehydrate in the constructor. Unlocks the Hibernation API for long-idle DOs at the cost of one storage write per move.
 - **Spades v2.** Sandbag tracking (needs cross-hand match-state extension), nil bonus (needs a per-seat side channel), and a partner-aware Tactician style.
 - **Euchre.** Bowers (left jack becomes effective trump) is the first real stress test of `trickWinner`'s game-agnostic claim. Probably one new module: `bowerTrumpPromotion`.
