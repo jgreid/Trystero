@@ -2,7 +2,7 @@
 // selection; the "commit" button submits a passSelect move. Bots commit
 // independently via useMatch; gating to 4-of-4 is enforced by the engine.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   Card,
   GameDef,
@@ -30,6 +30,15 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
     state.phase.kind === 'passing' ? state.phase.pass.direction : 'none';
 
   const [selected, setSelected] = useState<readonly string[]>([]);
+
+  // Drop any in-progress selection when the hand or viewer changes underneath
+  // us (a new deal, or a pass-and-play seat handoff). Otherwise stale card ids
+  // can survive: the commit guard checks the raw `selected.length` while the
+  // resolved card array filters out ids no longer in hand, so the button stays
+  // enabled but commits fewer than `passSize` cards — a silent no-op.
+  useEffect(() => {
+    setSelected([]);
+  }, [viewerSeat, state.handNumber]);
 
   const seat0Committed =
     state.phase.kind === 'passing' && state.phase.pass.selections[viewerSeat] !== null;

@@ -172,14 +172,29 @@ function applyPassSelect(
     );
   }
   const hand = state.hands[move.seat];
-  const handIds = new Set(hand.map((c) => c.id));
+  const byId = new Map(hand.map((c) => [c.id, c]));
+  // Validate membership AND uniqueness, and canonicalize to the engine's own
+  // card objects (by id). Without the uniqueness check a client could pass the
+  // same id N times: performPassSwap removes it once (via a Set) but
+  // distributes the whole array, duplicating the card and inflating the deck
+  // past 52 — corrupting every id-keyed Set/Map downstream. And as in
+  // applyPlay, rebuilding from the hand prevents a forged suit/rank from
+  // travelling to the receiver.
+  const seen = new Set<string>();
+  const cards: Card[] = [];
   for (const c of move.cards) {
-    if (!handIds.has(c.id)) {
+    const canonical = byId.get(c.id);
+    if (canonical === undefined) {
       throw new InvalidMoveError(`pass: ${c.id} not in seat ${move.seat}'s hand`, move as Move);
     }
+    if (seen.has(c.id)) {
+      throw new InvalidMoveError(`pass: duplicate card ${c.id} in selection`, move as Move);
+    }
+    seen.add(c.id);
+    cards.push(canonical);
   }
 
-  const selections = setSeat(state.phase.pass.selections, move.seat, move.cards);
+  const selections = setSeat(state.phase.pass.selections, move.seat, cards);
   const allSelected = selections.every((s) => s !== null);
 
   if (allSelected) {
@@ -232,17 +247,24 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
     throw new InvalidMoveError(`play: out of turn (expected ${state.phase.currentPlayer})`, move as Move);
   }
   const legal = def.legalMoves(state, move.seat);
-  if (!legal.some((c) => c.id === move.card.id)) {
+  // Match by id, then use the engine's OWN canonical card object — never the
+  // client-supplied `move.card`. The wire schema validates a card's shape but
+  // not that its suit/rank agree with its id, so a hostile client could send
+  // e.g. { suit:'wizard', rank:15, id:'diamonds-13' } and corrupt lead-suit
+  // and trick resolution. Canonicalizing here closes the hole for every caller
+  // (engine, in-process server, and the network reducer via validateMove).
+  const card = legal.find((c) => c.id === move.card.id);
+  if (card === undefined) {
     throw new InvalidMoveError(`play: ${move.card.id} is not legal`, move as Move);
   }
 
   const newHands: SeatTuple<readonly Card[]> = setSeat(
     state.hands,
     move.seat,
-    state.hands[move.seat].filter((c) => c.id !== move.card.id),
+    state.hands[move.seat].filter((c) => c.id !== card.id),
   );
-  const newPlays: Play[] = [...state.phase.trick.plays, { seat: move.seat, card: move.card }];
-  const newLeadSuit = nextLeadSuit(state.phase.trick.leadSuit, move.card);
+  const newPlays: Play[] = [...state.phase.trick.plays, { seat: move.seat, card }];
+  const newLeadSuit = nextLeadSuit(state.phase.trick.leadSuit, card);
 
   const upd = def.onCardPlayed({
     trump: state.trump,
@@ -250,7 +272,7 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
     handNumber: state.handNumber,
     plays: newPlays,
     leadSuit: newLeadSuit,
-    card: move.card,
+    card,
   });
 
   // Trick complete?

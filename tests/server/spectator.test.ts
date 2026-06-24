@@ -179,6 +179,45 @@ describe('spectator: subscribe and observe', () => {
     expect(err?.kind === 'error' && err.code).toBe('not-your-turn');
   });
 
+  it('a dropped spectator is reclaimed on disconnect (no subscription leak)', () => {
+    // A transport drop calls `disconnect`, not a clean `leave`. A spectator
+    // has no resumable seat, so its subscription must be freed there — else
+    // `spectators` grows unbounded across spectator churn and every broadcast
+    // wastes work on dead ids.
+    const server = new InProcessServer({ def: whist, rng: mulberry32(21) });
+    server.connect('w1', () => undefined);
+    server.handle({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'w1' });
+    expect(server.spectatorCount()).toBe(1);
+    server.disconnect('w1');
+    expect(server.spectatorCount()).toBe(0);
+
+    // Churn many distinct spectators through connect → spectate → disconnect.
+    for (let i = 0; i < 100; i++) {
+      const id = `churn-${i}`;
+      server.connect(id, () => undefined);
+      server.handle({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: id });
+      server.disconnect(id);
+    }
+    expect(server.spectatorCount()).toBe(0);
+  });
+
+  it('disconnecting a SEATED player keeps the seat bound (rejoin still resumes)', () => {
+    // Guards the asymmetry introduced alongside spectator reclaim: only
+    // non-seated ids are dropped on disconnect; seated players keep their
+    // binding (and seq cursor) so an in-session rejoin works.
+    const server = new InProcessServer({ def: whist, rng: mulberry32(22), targetScore: 5 });
+    for (const playerId of playerIds) {
+      server.connect(playerId, () => undefined);
+      server.handle({ kind: 'join', wireVersion: WIRE_VERSION, playerId });
+    }
+    server.disconnect('p1');
+    const inbox: ServerMessage[] = [];
+    server.connect('p1', (msg) => inbox.push(msg));
+    server.handle({ kind: 'rejoin', wireVersion: WIRE_VERSION, playerId: 'p1', lastStateVersion: 0 });
+    const welcome = inbox.find((m) => m.kind === 'welcome');
+    expect(welcome?.kind === 'welcome' && welcome.seat).toBe(1);
+  });
+
   it('spectator joining a concluded match also receives matchOver', () => {
     const def = whist;
     const server = new InProcessServer({ def, rng: mulberry32(13), targetScore: 5 });

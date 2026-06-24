@@ -91,6 +91,16 @@ export class InProcessServer {
    */
   disconnect(playerId: PlayerId): void {
     this.sinks.delete(playerId);
+    // A non-seated subscriber (a spectator, or a connection that never took a
+    // seat) has no resumable state, and a dropped socket can't send `leave`.
+    // Reclaim its spectator subscription and seq cursor here so they don't
+    // leak: otherwise `spectators` grows unbounded across spectator churn and
+    // every `broadcastState` wastes work iterating dead ids. Seated players
+    // keep both so an in-session `rejoin` resumes cleanly.
+    if (this.seatFor(playerId) === undefined) {
+      this.spectators.delete(playerId);
+      this.lastSeqByPlayer.delete(playerId);
+    }
   }
 
   /** Drive the reducer with one incoming message. */

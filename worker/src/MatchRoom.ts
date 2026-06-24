@@ -203,6 +203,26 @@ export class MatchRoom implements DurableObject {
         }
         return;
       }
+      // Enforce socket identity: this socket connected as `playerId` (from the
+      // URL), so it may only act as that id. The reducer keys seat lookup,
+      // move authorization, and the seq cursor off the *message body's*
+      // playerId — without this guard a connected client could forge
+      // `playerId` to play another seat's cards, bid/pass on their behalf, or
+      // `leave` their seat. Mirrors WsServer's one-socket-one-identity rule.
+      if (decoded.value.playerId !== playerId) {
+        console.error('[MatchRoom] playerId mismatch', {
+          matchKey: this.matchKey,
+          socketPlayer: playerId,
+          claimed: decoded.value.playerId,
+          kind: decoded.value.kind,
+        });
+        try {
+          ws.close(1008, 'playerId mismatch');
+        } catch {
+          /* already closing/closed */
+        }
+        return;
+      }
       server.handle(decoded.value);
     });
 
