@@ -4,7 +4,28 @@ Notable changes to Trystero. Versioning follows the project's "v4.x"
 lineage (the v3.0 single-file React artifact under `artifact/` is the
 historical baseline; v4.x is the TypeScript engine + UI port).
 
-## Unreleased — maintenance pass
+## Unreleased
+
+### Added
+
+- **Remote-mode table parity.** `RemoteApp` is no longer a connection-status
+  shell — it now renders the full felt (the same presentational `Table`,
+  scoreboards, `HandFan`, `BidPicker`, `PassPicker`, `MatchBadge` as local
+  mode) driven entirely by `useRemoteMatch`'s server pushes. The components
+  were already server-state-shaped; the only new code is a thin
+  view-model (`data/remoteView.ts`) that synthesizes the inputs the wire
+  protocol doesn't carry — display names (`You` / `Seat N`), per-seat
+  strategy ids (ours `human`, opponents a no-label sentinel), trick/card
+  counts, and turn gating (`remoteActionState`). Moves are
+  optimistic-concurrency-gated: the action widgets disable while a move is in
+  flight so a double-click can't race the authoritative reply. Adds the
+  connection states LocalApp never sees — connecting, "waiting for the table
+  to fill" (the reference server seats only real players), and a match-over
+  banner — plus a live announcer and a collapsible connection-details strip.
+  Pure view-model logic is unit-tested against real engine/`reconstruct`
+  output. Known follow-ups (separate roadmap chunks): server-side bot fill so
+  a lone browser can play, a per-hand summary (the server auto-advances
+  scoring → deal in one step today), and a client-side trick-hold beat.
 
 ### Security
 

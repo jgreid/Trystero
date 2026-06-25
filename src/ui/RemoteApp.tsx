@@ -1,26 +1,71 @@
-// Remote-mode shell — minimal UI driven by useRemoteMatch.
+// Remote-mode UI — the full table, driven by useRemoteMatch.
 //
-// Scope in v4.2: prove the wire round-trip end-to-end. The user picks a
-// server URL in settings, this component opens the WebSocket, joins,
-// and shows connection state + match metadata + the active phase. Full
-// table rendering + card play / bidding / passing UI is deliberately
-// deferred — the existing local-mode components (HandFan, BidPicker,
-// PassPicker, TrickArea, scoreboards) need a small refactor to consume
-// either a useMatch or a useRemoteMatch result. That's the next chunk.
+// This is the same felt as local mode: the presentational Table, scoreboards,
+// HandFan, BidPicker and PassPicker are server-state-shaped and reused
+// verbatim. The differences from LocalApp are all upstream of those
+// components:
 //
-// Lifecycle: closing this component (mode flip back to local) calls
-// transport.close() on unmount, which the wire layer handles cleanly
-// (the server keeps the seat binding so rejoin works after the user
-// reconnects).
+//   - State comes from a server push (useRemoteMatch) instead of a local
+//     engine (useMatch). There is no bot driver, no hot-seat handoff, and no
+//     trick-hold beat — those are local-only concerns.
+//   - `viewerSeat` is our server-assigned seat (fixed for the session), not a
+//     rotating hot-seat.
+//   - Moves are optimistic-concurrency-gated: submit() sends, and the
+//     authoritative state arrives back as a push. We disable the action
+//     widgets while a move is in flight so a double-click can't desync.
+//   - The wire protocol doesn't carry display names or per-seat strategies,
+//     so those are synthesized in data/remoteView.ts.
+//
+// Two states the reference server produces that LocalApp never sees:
+//   - hand === null after welcome: the match hasn't dealt yet because the
+//     table isn't full (the reference server seats only real players — there
+//     is no server-side bot fill). We show a "waiting for the table" panel.
+//   - match.winners !== null: the match concluded. We surface a banner and
+//     leave the final trick on the felt.
+//
+// Note on per-hand summaries: the reference server auto-advances scoring →
+// next deal inside one move (clients never receive a non-terminal `scoring`
+// view), so there is no inter-hand summary modal here as there is in local
+// mode. That's a server pacing decision, not a UI gap.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { GAME_CATALOG, type GameId } from './data/gameCatalog.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  GAME_CATALOG,
+  scoreboardKind,
+  type GameId,
+} from './data/gameCatalog.js';
 import type { SettingsSnapshot } from './data/persistence.js';
 import { useRemoteMatch } from './hooks/useRemoteMatch.js';
 import {
   WebSocketRemoteTransport,
   type RemoteTransport,
+  type TransportStatus,
 } from './data/remoteTransport.js';
+import {
+  handCountsBySeat,
+  remoteActionState,
+  remoteSeatNames,
+  remoteSeatStrategies,
+  tricksWonBySeat,
+} from './data/remoteView.js';
+import { passReceiver } from './data/seatPosition.js';
+import { BidPicker } from './components/BidPicker.js';
+import { HandFan } from './components/HandFan.js';
+import { LiveAnnouncer } from './components/LiveAnnouncer.js';
+import { MatchBadge } from './components/MatchBadge.js';
+import { PassPicker } from './components/PassPicker.js';
+import { Table } from './components/Table.js';
+import { TricksBoard } from './components/TricksBoard.js';
+import { HeartsBoard, SuitPulse, SuitsBoard } from './components/scoreboards.js';
+import type {
+  Card,
+  CompletedTrick,
+  GameDef,
+  HandState,
+  MatchState,
+  Move,
+  SeatIndex,
+} from '../core/types.js';
 
 interface RemoteAppProps {
   readonly settings: SettingsSnapshot;
@@ -28,7 +73,8 @@ interface RemoteAppProps {
 }
 
 export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.Element {
-  const def = GAME_CATALOG[settings.gameId as GameId].def;
+  const gameId = settings.gameId as GameId;
+  const def = GAME_CATALOG[gameId].def;
   // Stable playerId per browser session — survives reloads via sessionStorage
   // so a refresh-rejoin keeps the same identity. (Not localStorage: a fresh
   // tab should be a fresh session.)
@@ -41,10 +87,9 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
     return id;
   }, []);
 
-  // Transport lifecycle: one instance per (remoteUrl). The initial
-  // instance is constructed lazily (React-approved useRef pattern); URL
-  // changes are handled by an effect so the close-and-rebuild side
-  // effect doesn't run inside render.
+  // Transport lifecycle: one instance per (remoteUrl). The initial instance is
+  // constructed lazily (React-approved useRef pattern); URL changes are handled
+  // by an effect so the close-and-rebuild side effect doesn't run in render.
   const transportRef = useRef<RemoteTransport | null>(null);
   const transportUrlRef = useRef<string | null>(null);
   if (transportRef.current === null) {
@@ -71,75 +116,439 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
   }, []);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const { match, hand, seat, status, connected, stateVersion } = useRemoteMatch({
+  // One move in flight at a time: the stateVersion the pending move was based
+  // on. While set, the action widgets are disabled so a double-submit can't
+  // race the server's authoritative reply.
+  const [pendingVersion, setPendingVersion] = useState<number | null>(null);
+
+  const { match, hand, seat, status, connected, stateVersion, submit } = useRemoteMatch({
     transport,
     playerId,
     role: 'seated',
-    onError: (msg) => setErrorMsg(`${msg.code}: ${msg.message}`),
+    onError: (msg) => {
+      setErrorMsg(`${msg.code}: ${msg.message}`);
+      setPendingVersion(null); // a rejected move is no longer in flight
+    },
+    onMessage: () => setErrorMsg(null), // any successful push clears a stale error
   });
+
+  // Clear the in-flight gate once the server's reply advances the state past
+  // the version we acted on. The 5s fallback covers a silently-dropped move
+  // (no state push, no error) so the widgets don't latch disabled forever.
+  useEffect(() => {
+    if (pendingVersion !== null && pendingVersion !== stateVersion) setPendingVersion(null);
+  }, [stateVersion, pendingVersion]);
+  useEffect(() => {
+    if (pendingVersion === null) return;
+    const t = window.setTimeout(() => setPendingVersion(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [pendingVersion]);
+
+  const submitMove = useCallback(
+    (move: Move) => {
+      if (submit(move)) setPendingVersion(stateVersion);
+    },
+    [submit, stateVersion],
+  );
+
+  const matchOver = match !== null && match.winners !== null && match.winners.length > 0;
+  const inFlight = pendingVersion !== null;
 
   return (
     <div
-      className="min-h-screen px-4 py-4 font-sans"
+      className="min-h-screen px-4 py-4 font-sans lg:px-6 lg:py-5"
       style={{ background: 'var(--t-bg)', color: 'var(--t-text)' }}
     >
       <header
-        className="mb-4 flex items-baseline justify-between border-b pb-2"
+        className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b pb-2"
         style={{ borderColor: 'var(--t-border-soft)' }}
       >
-        <h1 className="font-serif text-3xl italic" style={{ color: 'var(--t-gold-bright)' }}>
-          Trystero · Remote
-        </h1>
-        <button
-          type="button"
-          onClick={onSwitchToLocal}
-          className="rounded border px-3 py-1 text-xs uppercase tracking-widest"
-          style={{
-            background: 'transparent',
-            color: 'var(--t-text-muted)',
-            borderColor: 'var(--t-border-mid)',
-            fontFamily: 'Outfit, sans-serif',
-          }}
-        >
-          back to local
-        </button>
+        <div className="flex items-baseline gap-3">
+          <h1 className="font-serif text-3xl italic" style={{ color: 'var(--t-gold-bright)' }}>
+            Trystero · Remote
+          </h1>
+          <span
+            className="text-xs uppercase tracking-widest"
+            style={{ color: 'var(--t-text-muted)', letterSpacing: '0.2em' }}
+          >
+            · {def.name}
+          </span>
+        </div>
+        <div className="flex items-center gap-3">
+          <StatusPill status={status} connected={connected} />
+          <button
+            type="button"
+            onClick={onSwitchToLocal}
+            className="rounded border px-3 py-1 text-xs uppercase tracking-widest"
+            style={{
+              background: 'transparent',
+              color: 'var(--t-text-muted)',
+              borderColor: 'var(--t-border-mid)',
+              fontFamily: 'Outfit, sans-serif',
+            }}
+          >
+            back to local
+          </button>
+        </div>
       </header>
 
+      {matchOver && match !== null && (
+        <Banner tone="gold">
+          Match over — {describeWinners(match.winners, seat)}.
+        </Banner>
+      )}
+      {errorMsg !== null && !matchOver && <Banner tone="rose">{errorMsg}</Banner>}
+
+      {hand !== null && match !== null ? (
+        <RemoteBoard
+          def={def}
+          gameId={gameId}
+          hand={hand}
+          match={match}
+          seat={seat}
+          submitMove={submitMove}
+          inFlight={inFlight}
+          matchOver={matchOver}
+        />
+      ) : (
+        <WaitingPanel connected={connected} seat={seat} remoteUrl={settings.remoteUrl} />
+      )}
+
+      <Diagnostics
+        gameName={def.name}
+        remoteUrl={settings.remoteUrl}
+        playerId={playerId}
+        status={status}
+        connected={connected}
+        seat={seat}
+        stateVersion={stateVersion}
+        handNumber={match?.handNumber ?? null}
+        phase={hand?.phase.kind ?? null}
+      />
+    </div>
+  );
+}
+
+// ─── The board (rendered only with a dealt hand) ────────────────────────────
+
+interface RemoteBoardProps {
+  readonly def: GameDef;
+  readonly gameId: GameId;
+  readonly hand: HandState;
+  readonly match: MatchState;
+  readonly seat: SeatIndex | null;
+  readonly submitMove: (move: Move) => void;
+  readonly inFlight: boolean;
+  readonly matchOver: boolean;
+}
+
+function RemoteBoard({
+  def,
+  gameId,
+  hand,
+  match,
+  seat,
+  submitMove,
+  inFlight,
+  matchOver,
+}: RemoteBoardProps): JSX.Element {
+  const viewerSeat = (seat ?? 0) as SeatIndex;
+  const playerNames = remoteSeatNames(seat);
+  const seatStrategies = remoteSeatStrategies(seat);
+  const tricksWon = tricksWonBySeat(hand);
+  const handCounts = handCountsBySeat(hand);
+  const scores = match.cumulativeScores as readonly [number, number, number, number];
+  const board = scoreboardKind[gameId];
+  const action = remoteActionState(hand, seat);
+
+  const lastTrick: CompletedTrick | null =
+    hand.completedTricks.length > 0 ? hand.completedTricks.at(-1)! : null;
+
+  // ─── ARIA live announcer: trick winners + phase transitions ──────────────
+  const lastAnnouncedTrick = useRef(hand.completedTricks.length);
+  const lastAnnouncedPhase = useRef(hand.phase.kind);
+  const [announcement, setAnnouncement] = useState('');
+  useEffect(() => {
+    if (hand.completedTricks.length > lastAnnouncedTrick.current) {
+      lastAnnouncedTrick.current = hand.completedTricks.length;
+      const winner = lastTrick?.winner;
+      if (winner !== undefined) setAnnouncement(`${playerNames[winner]} wins the trick.`);
+    } else if (hand.completedTricks.length < lastAnnouncedTrick.current) {
+      // A fresh hand was dealt — reset the tracker.
+      lastAnnouncedTrick.current = hand.completedTricks.length;
+    }
+    if (hand.phase.kind !== lastAnnouncedPhase.current) {
+      lastAnnouncedPhase.current = hand.phase.kind;
+      if (hand.phase.kind === 'bidding') setAnnouncement('Bidding phase.');
+      else if (hand.phase.kind === 'passing') setAnnouncement('Passing phase.');
+      else if (hand.phase.kind === 'scoring') setAnnouncement('Hand complete.');
+    }
+  }, [hand, lastTrick, playerNames]);
+
+  // ─── Action handlers ─────────────────────────────────────────────────────
+  const onBid = (bid: number) => {
+    if (seat === null || hand.phase.kind !== 'bidding' || hand.phase.bidder !== seat) return;
+    submitMove({ kind: 'bid', seat, bid } as Move);
+  };
+  const onPass = (cards: readonly Card[]) => {
+    if (seat === null || hand.phase.kind !== 'passing' || hand.phase.pass.selections[seat] !== null) {
+      return;
+    }
+    submitMove({ kind: 'passSelect', seat, cards });
+  };
+  const onPlay = (card: Card) => {
+    if (seat === null || hand.phase.kind !== 'playing' || hand.phase.currentPlayer !== seat) return;
+    submitMove({ kind: 'play', seat, card });
+  };
+
+  const showHandFan = seat !== null && (hand.phase.kind === 'playing' || hand.phase.kind === 'bidding');
+
+  return (
+    <>
+      <LiveAnnouncer message={announcement} />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_250px]">
+        <main className="order-1">
+          <Table
+            hand={hand}
+            gameId={gameId}
+            playerNames={playerNames}
+            scores={scores}
+            tricksWon={tricksWon}
+            handCounts={handCounts}
+            lastTrick={lastTrick}
+            resolvedTrick={null}
+            trickHoldActive={false}
+            dealer={hand.dealer}
+            bids={hand.bids}
+            viewerSeat={viewerSeat}
+            seats={seatStrategies}
+            showAllHands={false}
+            seatSpeech={[null, null, null, null]}
+          />
+        </main>
+
+        <aside className="order-2 space-y-3">
+          {board === 'tricks' && (
+            <TricksBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />
+          )}
+          {board === 'suits' && (
+            <>
+              <SuitsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />
+              <SuitPulse state={hand} />
+            </>
+          )}
+          {board === 'avoidance' && (
+            <HeartsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />
+          )}
+          <MatchBadge
+            match={match}
+            lowScoreWins={def.lowScoreWins}
+            currentHandSize={hand.hands[viewerSeat].length + hand.completedTricks.length}
+            handSizeVaries={gameId === 'diminishingWhist'}
+          />
+        </aside>
+      </div>
+
+      {/* Phase-action widgets for the seated viewer. */}
+      {seat !== null && !matchOver && (
+        <div className="mt-4 flex flex-col items-center gap-3">
+          {inFlight ? (
+            <p
+              className="text-xs uppercase tracking-widest"
+              style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
+            >
+              sent — waiting for the server…
+            </p>
+          ) : (
+            <>
+              {action.isBidding && hand.phase.kind === 'bidding' && def.bidding && (
+                <BidPicker
+                  maxBid={def.bidding.maxBid(handCounts[viewerSeat])}
+                  hookForbidden={hand.phase.hookForbidden}
+                  onPick={onBid}
+                  label={playerNames[viewerSeat] === 'You' ? 'your bid' : `${playerNames[viewerSeat]} bids`}
+                />
+              )}
+              {action.isPassing && (
+                <PassPicker
+                  def={def}
+                  state={hand}
+                  onCommit={onPass}
+                  receiverName={passReceiverName(hand, playerNames, viewerSeat)}
+                  viewerSeat={viewerSeat}
+                />
+              )}
+            </>
+          )}
+          {showHandFan && (
+            <HandFan
+              def={def}
+              state={hand}
+              enabled={action.isPlaying && !inFlight && !matchOver}
+              onPlay={onPlay}
+              viewerSeat={viewerSeat}
+            />
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+// ─── Connection / waiting states ────────────────────────────────────────────
+
+function WaitingPanel({
+  connected,
+  seat,
+  remoteUrl,
+}: {
+  readonly connected: boolean;
+  readonly seat: SeatIndex | null;
+  readonly remoteUrl: string;
+}): JSX.Element {
+  const headline = !connected
+    ? 'Connecting to the server…'
+    : seat === null
+      ? 'Spectating — waiting for the match to begin.'
+      : `Seated at seat ${seat + 1}. Waiting for all four seats to fill…`;
+  return (
+    <section
+      className="rounded p-6 text-sm"
+      style={{
+        background: 'var(--t-panel-soft)',
+        border: '1px solid var(--t-border-soft)',
+      }}
+    >
+      <p className="font-serif text-xl italic" style={{ color: 'var(--t-gold-bright)' }}>
+        {headline}
+      </p>
+      {remoteUrl === '' ? (
+        <p className="mt-3 max-w-prose" style={{ color: 'var(--t-text-fade)' }}>
+          No server URL set. Open Settings → Network and point it at a running match,
+          e.g. <Code>ws://127.0.0.1:8787/match/whist/test/ws</Code>.
+        </p>
+      ) : (
+        <p
+          className="mt-3 max-w-prose text-sm italic"
+          style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}
+        >
+          The reference server deals only once all four seats are bound by real
+          players. Run a local server with{' '}
+          <Code>cd worker &amp;&amp; npx wrangler dev</Code> and connect three more
+          clients (or the <Code>wsdemo</Code> bots) to fill the table.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Diagnostics({
+  gameName,
+  remoteUrl,
+  playerId,
+  status,
+  connected,
+  seat,
+  stateVersion,
+  handNumber,
+  phase,
+}: {
+  readonly gameName: string;
+  readonly remoteUrl: string;
+  readonly playerId: string;
+  readonly status: TransportStatus;
+  readonly connected: boolean;
+  readonly seat: SeatIndex | null;
+  readonly stateVersion: number;
+  readonly handNumber: number | null;
+  readonly phase: string | null;
+}): JSX.Element {
+  return (
+    <details className="mt-6">
+      <summary
+        className="cursor-pointer text-xs uppercase tracking-widest"
+        style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.18em' }}
+      >
+        connection details
+      </summary>
       <section
-        className="rounded p-4 text-sm"
+        className="mt-2 rounded p-4 text-sm"
         style={{
           background: 'var(--t-panel-soft)',
           border: '1px solid var(--t-border-soft)',
           fontFamily: 'JetBrains Mono, monospace',
         }}
       >
-        <Row label="game"        value={def.name} />
-        <Row label="server"      value={settings.remoteUrl || '(unset — set it in Settings)'} />
-        <Row label="playerId"    value={playerId} />
-        <Row label="transport"   value={status} />
-        <Row label="connected"   value={connected ? 'yes' : 'no'} />
-        <Row label="seat"        value={seat === null ? '—' : `seat ${seat}`} />
+        <Row label="game" value={gameName} />
+        <Row label="server" value={remoteUrl || '(unset — set it in Settings)'} />
+        <Row label="playerId" value={playerId} />
+        <Row label="transport" value={status} />
+        <Row label="connected" value={connected ? 'yes' : 'no'} />
+        <Row label="seat" value={seat === null ? '— (spectating / unseated)' : `seat ${seat + 1}`} />
         <Row label="stateVersion" value={String(stateVersion)} />
-        <Row label="match.handNumber" value={match ? String(match.handNumber) : '—'} />
-        <Row label="hand.phase"  value={hand ? hand.phase.kind : '—'} />
-        {errorMsg !== null && (
-          <Row label="error" value={errorMsg} color="var(--t-rose, #c97070)" />
-        )}
+        <Row label="match.handNumber" value={handNumber === null ? '—' : String(handNumber)} />
+        <Row label="hand.phase" value={phase ?? '—'} />
       </section>
+    </details>
+  );
+}
 
-      <p
-        className="mt-6 max-w-prose text-sm italic"
-        style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}
-      >
-        Remote mode currently surfaces the wire round-trip status. The full
-        table — hand fan, bidding, passing, scoreboards — will land in the
-        next iteration. Run a local server with{' '}
-        <code style={{ fontFamily: 'JetBrains Mono, monospace' }}>cd worker &amp;&amp; npx wrangler dev</code>{' '}
-        and point Settings → Network at it (e.g.{' '}
-        <code style={{ fontFamily: 'JetBrains Mono, monospace' }}>ws://127.0.0.1:8787/match/whist/test/ws</code>).
-      </p>
+// ─── Small presentational bits ──────────────────────────────────────────────
+
+function StatusPill({
+  status,
+  connected,
+}: {
+  readonly status: TransportStatus;
+  readonly connected: boolean;
+}): JSX.Element {
+  const color = connected
+    ? 'var(--t-emerald, #6bbf8a)'
+    : status === 'reconnecting' || status === 'connecting'
+      ? 'var(--t-gold-mid)'
+      : 'var(--t-rose, #c97070)';
+  const label = connected ? 'live' : status;
+  return (
+    <span
+      className="flex items-center gap-1.5 text-xs uppercase tracking-widest"
+      style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
+    >
+      <span
+        aria-hidden
+        style={{ width: 8, height: 8, borderRadius: '50%', background: color, display: 'inline-block' }}
+      />
+      {label}
+    </span>
+  );
+}
+
+function Banner({
+  tone,
+  children,
+}: {
+  readonly tone: 'gold' | 'rose';
+  readonly children: React.ReactNode;
+}): JSX.Element {
+  const color = tone === 'gold' ? 'var(--t-gold-bright)' : 'var(--t-rose, #c97070)';
+  return (
+    <div
+      role="status"
+      className="mb-4 rounded px-4 py-2 text-sm"
+      style={{
+        background: 'var(--t-panel-soft)',
+        border: `1px solid ${color}`,
+        color,
+        fontFamily: 'Outfit, sans-serif',
+        letterSpacing: '0.04em',
+      }}
+    >
+      {children}
     </div>
   );
+}
+
+function Code({ children }: { readonly children: React.ReactNode }): JSX.Element {
+  return <code style={{ fontFamily: 'JetBrains Mono, monospace' }}>{children}</code>;
 }
 
 function Row({
@@ -150,11 +559,30 @@ function Row({
   readonly label: string;
   readonly value: string;
   readonly color?: string;
-}) {
+}): JSX.Element {
   return (
     <div className="flex items-baseline justify-between gap-4 py-1">
       <span style={{ color: 'var(--t-text-fade)', letterSpacing: '0.12em' }}>{label}</span>
       <span style={{ color: color ?? 'var(--t-text)' }}>{value}</span>
     </div>
   );
+}
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
+function passReceiverName(
+  state: HandState,
+  names: readonly [string, string, string, string],
+  viewer: SeatIndex,
+): string {
+  if (state.phase.kind !== 'passing') return '—';
+  return names[passReceiver(viewer, state.phase.pass.direction)];
+}
+
+function describeWinners(winners: readonly SeatIndex[] | null, seat: SeatIndex | null): string {
+  if (winners === null || winners.length === 0) return 'no winner';
+  if (seat !== null && winners.includes(seat)) return 'you win';
+  const label = (s: SeatIndex): string => `Seat ${s + 1}`;
+  if (winners.length === 1) return `${label(winners[0]!)} wins`;
+  return `${winners.map(label).join(' & ')} win`;
 }

@@ -125,7 +125,7 @@ npm run bench -- 500                    # tighter numbers (~10 min)
 npm run bench -- 1000                   # full v3.0 sample size (~30–60 min)
 npm run bench -- 500 --strategist=full  # full adaptive Strategist budget (~6× slower)
 npm run demo                            # in-process Stage 3 server + 4 bot clients, whist
-npm run demo -- hearts                  # other game: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist
+npm run demo -- hearts                  # other game: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist | spades
 npm run demo -- whist quiet             # suppress the per-message trace
 npm run dev                             # Vite dev server (http://localhost:5173)
 npm run ui:build                        # Production bundle into dist/
@@ -136,7 +136,7 @@ npm run ui:preview                      # Serve the prod bundle on http://localh
 
 A clean smoke test of the surface area no headless suite covers. Use the in-app keyboard shortcuts: `?` = welcome / game picker, `,` = settings, `Esc` = close modal, `←`/`→` = move card focus, `Enter` = play focused card.
 
-1. **All six games launch.** Cycle through the welcome modal (`?`), play one full hand each of: Sloppy Seconds, Whist, Oh Hell, Hearts, Wizard, Diminishing Whist.
+1. **All seven games launch.** Cycle through the welcome modal (`?`), play one full hand each of: Sloppy Seconds, Whist, Oh Hell, Hearts, Wizard, Diminishing Whist, Spades.
 2. **Hot-seat handoff.** Settings (`,`) → **Bots** → swap two seats to `human`. Between those seats' turns the `HandoffOverlay` should hide the table.
 3. **Replay.** Finish a hand, click **Replay** on the summary modal, scrub through the tricks.
 4. **Tournament harness.** Settings → **Bots** → all four seats to bots → click **Run 50**. Confirm the cumulative-stats modal opens, with strict / shared-best / shared-worst columns plus means, medians, streaks.
