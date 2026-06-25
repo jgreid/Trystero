@@ -136,7 +136,7 @@ npm run ui:preview                      # Serve the prod bundle on http://localh
 
 A clean smoke test of the surface area no headless suite covers. Use the in-app keyboard shortcuts: `?` = welcome / game picker, `,` = settings, `Esc` = close modal, `←`/`→` = move card focus, `Enter` = play focused card.
 
-1. **All six games launch.** Cycle through the welcome modal (`?`), play one full hand each of: Sloppy Seconds, Whist, Oh Hell, Hearts, Wizard, Diminishing Whist.
+1. **All seven games launch.** Cycle through the welcome modal (`?`), play one full hand each of: Sloppy Seconds, Whist, Oh Hell, Hearts, Wizard, Diminishing Whist, Spades.
 2. **Hot-seat handoff.** Settings (`,`) → **Bots** → swap two seats to `human`. Between those seats' turns the `HandoffOverlay` should hide the table.
 3. **Replay.** Finish a hand, click **Replay** on the summary modal, scrub through the tricks.
 4. **Tournament harness.** Settings → **Bots** → all four seats to bots → click **Run 50**. Confirm the cumulative-stats modal opens, with strict / shared-best / shared-worst columns plus means, medians, streaks.

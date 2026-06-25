@@ -169,13 +169,15 @@ parity with the v3.0 artifact, all seven games end-to-end:
   200 / 1000 with progress + ETA + Stop; per-run + cumulative stats modal
   with strict / shared-best / shared-worst, means, medians, streaks.
 - **Themes** — night (default) + light, swap by `--t-*` CSS variable scope.
-- **a11y** — modal `aria-modal`, focus traps, hidden `aria-live` announcer for
+- **a11y** — modal `aria-modal` + Esc-to-close, hidden `aria-live` announcer for
   trick winners and phase changes, full keyboard navigation of seat 0's hand.
 - **Remote mode** — Settings → Network toggles `local` ↔ `remote` and accepts
-  a WebSocket URL. The `useRemoteMatch` hook mirrors `useMatch`'s surface so
-  the engine reconstruction, hand-fan, and scoreboards can consume either
-  source. The `RemoteApp` shell is lazy-loaded (16KB gzipped) and rendered
-  only when remote mode is active.
+  a WebSocket URL. The `useRemoteMatch` hook mirrors `useMatch`'s surface, so
+  `RemoteApp` renders the full table — felt, hand fan, bid/pass/play widgets,
+  scoreboards — from server pushes using the same presentational components as
+  local mode (plus a thin `data/remoteView.ts` view-model for the inputs the
+  wire protocol doesn't carry). Lazy-loaded (~19KB gzipped), rendered only when
+  remote mode is active.
 
 ## Test coverage
 
@@ -206,6 +208,7 @@ server/rejoin.test.ts  — seat survives disconnect; rejoin returns resumed=true
 server/spectator.test.ts — spectator subscribes without consuming a seat; never sees opponent cards
 server/wsServer.test.ts — WebSocket transport integration: real frames, rejoin after socket drop, bad-input handling
 ui/inMemoryRemoteTransport.test.ts — RemoteTransport contract end-to-end against InProcessServer
+ui/remoteView.test.ts  — remote view-model: seat-name/strategy synthesis, turn gating vs engine output
 worker/routing.test.ts — gameDefForId catalog mapping; lobby path regex (no traversal, alnum + _-)
 ```
 
