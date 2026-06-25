@@ -174,6 +174,14 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           // want to render a transient overlay.
           return;
         case 'error':
+          // A rejected move releases the optimistic-concurrency latch so the
+          // player can correct and resubmit against the *same* stateVersion.
+          // (A successful move self-heals: the server bumps stateVersion on
+          // every applied move, so the latched version can never re-match —
+          // but a rejection leaves stateVersion unchanged, which would
+          // otherwise soft-lock submission at that version.) Gate on `seq`
+          // so only move responses clear it, not handshake-level errors.
+          if (msg.seq !== undefined) lastSentVersionRef.current = 0;
           onErrorRef.current?.(msg);
           return;
         case 'pong':

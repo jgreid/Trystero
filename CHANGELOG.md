@@ -13,6 +13,28 @@ historical baseline; v4.x is the TypeScript engine + UI port).
   transport (`src/server/transport/`). Transitive `js-yaml` / `@babel/core`
   advisories patched via the lockfile. (The remaining `vite` / `vitest`
   dev-toolchain advisories need major-version migrations and are deferred.)
+- **Engine trusted client-supplied card `suit`/`rank`.** `applyPlay` matched
+  a play by `id` only, then stored the client's card object verbatim into
+  `completedTricks` / `wonCards` and fed it to `nextLeadSuit`,
+  `onCardPlayed`, and `determineWinner`. A hostile client could send a real
+  id with a forged suit/rank (e.g. `{suit:'wizard', rank:15,
+  id:'diamonds-13'}`) and corrupt the lead suit and trick winner. Both
+  `applyPlay` and `applyPassSelect` now canonicalize by `id` against the
+  engine's own hand, so forged fields are ignored. Reachable end-to-end via
+  the wire reducer (`validateMove` → `applyMove`). Regression tests added.
+- **`passSelect` accepted duplicate card ids → deck inflation.** Membership
+  was checked per card but uniqueness was not; `performPassSwap` removed a
+  duplicated id once (via a `Set`) but distributed the whole array, so
+  passing `[A,A,A]` grew the 52-card deck to 54 and duplicated a global card
+  id across hands. Duplicate selections are now rejected. Regression test
+  added.
+- **Worker `MatchRoom` did not bind the socket to its `playerId`.** The DO
+  authenticates a socket's identity from the URL `?playerId=` but then fed
+  message bodies to the reducer without checking that the body's `playerId`
+  matched. A connected client could forge the field to play another seat's
+  cards, bid/pass on their behalf, or `leave` their seat. `MatchRoom` now
+  rejects (close 1008) any frame whose `playerId` differs from the socket's
+  — mirroring `WsServer`'s one-socket-one-identity rule.
 
 ### Fixed
 
@@ -42,6 +64,26 @@ historical baseline; v4.x is the TypeScript engine + UI port).
   (parallel to the hand fan, an a11y win in its own right), and the e2e
   accepts either surface as the "table is playable" signal. (Pre-existing
   failure on `main`, surfaced by this PR's CI.)
+- **`InProcessServer` leaked spectator subscriptions on transport drop.**
+  `disconnect` removed only the sink; a spectator (which can never send a
+  clean `leave` after its socket dies) stayed in the `spectators` set
+  forever, so the set grew unbounded across spectator churn and every
+  `broadcastState` wasted work iterating dead ids. `disconnect` now reclaims
+  the spectator subscription and seq cursor for any non-seated id; seated
+  players keep both so `rejoin` still resumes. Regression test added.
+- **Remote-mode move submission could soft-lock after a rejected move.**
+  `useRemoteMatch` latches `lastSentVersionRef` on send for optimistic
+  concurrency, but only cleared it on `welcome`. A *successful* move
+  self-heals (the server bumps `stateVersion`), but a *rejected* move leaves
+  the version unchanged, so the latch blocked every resubmit at that version
+  — wedging the player until reconnect. The latch is now released when a
+  move-response `error` arrives.
+- **`PassPicker` kept a stale selection across a hand/seat change.** The
+  local card selection was reset on commit but not when the hand or viewer
+  changed underneath (new deal, pass-and-play handoff). A surviving selection
+  of ids no longer in hand left the commit button enabled (it checks the raw
+  count) while committing fewer than `passSize` cards — a silent no-op. The
+  selection now resets when `viewerSeat` or the hand number changes.
 
 ## v4.2 — Stage 3 connectivity + Spades + infrastructure
 
