@@ -15,6 +15,7 @@ import {
   hearts,
   ohHell,
   sloppySeconds,
+  spades,
   whist,
   wizard,
   diminishingWhist,
@@ -29,7 +30,7 @@ import type {
 } from '../src/wire/index.js';
 
 const GAMES: Record<string, GameDef> = {
-  sloppySeconds, whist, ohHell, hearts, wizard, diminishingWhist,
+  sloppySeconds, whist, ohHell, hearts, wizard, diminishingWhist, spades,
 };
 
 const gameId = process.argv[2] ?? 'whist';

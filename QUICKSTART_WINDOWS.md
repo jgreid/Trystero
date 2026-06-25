@@ -125,7 +125,7 @@ npm run bench -- 500                    # tighter numbers (~10 min)
 npm run bench -- 1000                   # full v3.0 sample size (~30–60 min)
 npm run bench -- 500 --strategist=full  # full adaptive Strategist budget (~6× slower)
 npm run demo                            # in-process Stage 3 server + 4 bot clients, whist
-npm run demo -- hearts                  # other game: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist
+npm run demo -- hearts                  # other game: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist | spades
 npm run demo -- whist quiet             # suppress the per-message trace
 npm run dev                             # Vite dev server (http://localhost:5173)
 npm run ui:build                        # Production bundle into dist/
