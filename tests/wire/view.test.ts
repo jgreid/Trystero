@@ -153,4 +153,12 @@ describe('projectMatch: public match view', () => {
       winners: match.winners,
     });
   });
+
+  it('omits aux when absent and carries it (Spades bags) when present', () => {
+    const plain = projectMatch(makeMatch(sloppySeconds));
+    expect('aux' in plain).toBe(false);
+
+    const withBags = projectMatch({ ...makeMatch(sloppySeconds), aux: { bags: [3, 7] } });
+    expect(withBags.aux).toEqual({ bags: [3, 7] });
+  });
 });

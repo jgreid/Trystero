@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { InProcessServer, LocalClient } from '../../src/server/index.js';
 import { BOTS, tacticianBot } from '../../src/bots/index.js';
-import { whist, hearts, ohHell, bridge } from '../../src/games/index.js';
+import { whist, hearts, ohHell, bridge, bridgeImps } from '../../src/games/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { WIRE_VERSION } from '../../src/wire/index.js';
 import type {
@@ -180,6 +180,14 @@ describe('InProcessServer: full match via wire', () => {
     // controllerForSeat authorization (declarer submitting the dummy's plays),
     // and post-opening-lead dummy exposure in the projection.
     const { server, clients } = wireUp(bridge, 29, { targetScore: 100 });
+    for (const c of clients) c.join();
+    expect(server.isOver()).toBe(true);
+    expect(server.getMatch().winners).not.toBeNull();
+  }, 60_000);
+
+  it('Bridge (IMPs) match reaches matchOver over the wire', () => {
+    // Same online path as Bridge; only the board→match scoring differs (IMPs).
+    const { server, clients } = wireUp(bridgeImps, 31, { targetScore: 15 });
     for (const c of clients) c.join();
     expect(server.isOver()).toBe(true);
     expect(server.getMatch().winners).not.toBeNull();

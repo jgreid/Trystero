@@ -222,6 +222,26 @@ describe('Spades engine smoke', () => {
     expect(tricks(0) + tricks(1) + tricks(2) + tricks(3)).toBe(13);
   });
 
+  it('accepts a nil (bid 0) through applyMove and scores it end-to-end', () => {
+    let hand = dealHand(spades, makeMatch(spades), mulberry32(2024));
+    while (hand.phase.kind === 'bidding') {
+      const seat = hand.phase.bidder;
+      hand = applyMove(spades, hand, { kind: 'bid', seat, bid: seat === 0 ? 0 : 3 });
+    }
+    while (hand.phase.kind === 'playing') {
+      const seat = hand.phase.currentPlayer;
+      const legal = spades.legalMoves(hand, seat);
+      hand = applyMove(spades, hand, { kind: 'play', seat, card: legal[0]! });
+    }
+    expect(hand.phase.kind).toBe('scoring');
+    if (hand.phase.kind !== 'scoring') return;
+    const bd0 = hand.phase.result.breakdown[0] as { nil?: boolean; nilBonus?: number };
+    expect(bd0.nil).toBe(true);
+    // Nil succeeds iff seat 0 took no tricks; the ±100 is consistent either way.
+    const seat0Tricks = Math.floor(hand.wonCards[0].length / 4);
+    expect(bd0.nilBonus).toBe(seat0Tricks === 0 ? 100 : -100);
+  });
+
   it('match-winner check still works for the winning partnership', () => {
     // Synthesize a match where team A is at the target. Both partners
     // share the same cumulative score (because partnership scoring writes
