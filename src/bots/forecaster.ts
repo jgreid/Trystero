@@ -24,7 +24,7 @@ import { determinize } from '../modules/determinize.js';
 import { mulberry32 } from '../modules/prng.js';
 import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
-import { tacticianBid, tacticianBot, tacticianPass } from './tactician.js';
+import { tacticianBid, tacticianBot, tacticianCall, tacticianPass } from './tactician.js';
 
 // ─── Sample helpers ─────────────────────────────────────────────────────────
 
@@ -230,4 +230,5 @@ export const forecasterBot: BotStrategy = {
   chooseCard: forecasterChooseCard,
   chooseBid: forecasterChooseBid,
   choosePass: forecasterChoosePass,
+  chooseCall: tacticianCall,
 };

@@ -34,7 +34,7 @@ import { determinize } from '../modules/determinize.js';
 import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { randomBid, randomChooseCard, randomPass } from './random.js';
-import { tacticianBid, tacticianPass } from './tactician.js';
+import { tacticianBid, tacticianCall, tacticianPass } from './tactician.js';
 
 // ─── Tree node ──────────────────────────────────────────────────────────────
 
@@ -349,6 +349,7 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
     chooseCard,
     chooseBid: tacticianBid,
     choosePass: tacticianPass,
+    chooseCall: tacticianCall,
     get lastReasoning(): ReadonlyMap<SeatIndex, Reasoning> {
       return reasoningStore;
     },

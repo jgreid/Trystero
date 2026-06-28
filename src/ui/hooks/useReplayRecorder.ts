@@ -58,5 +58,9 @@ export function snapshotKey(state: HandState): string {
   if (state.phase.kind === 'passing') {
     for (const sel of state.phase.pass.selections) if (sel !== null) passes++;
   }
-  return `${state.phase.kind}|${state.completedTricks.length}|${plays}|${bids}|${passes}`;
+  // Bridge's auction has no per-seat `bids` and no trick, so it would otherwise
+  // collapse to a single snapshot — key it on the call count instead.
+  let calls = 0;
+  if (state.phase.kind === 'auction') calls = state.phase.calls.length;
+  return `${state.phase.kind}|${state.completedTricks.length}|${plays}|${bids}|${passes}|${calls}`;
 }
