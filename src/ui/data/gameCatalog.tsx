@@ -10,6 +10,7 @@
 import type { ReactNode } from 'react';
 import {
   bridge,
+  bridgeImps,
   diminishingWhist,
   hearts,
   ohHell,
@@ -28,7 +29,8 @@ export type GameId =
   | 'wizard'
   | 'diminishingWhist'
   | 'spades'
-  | 'bridge';
+  | 'bridge'
+  | 'bridgeImps';
 
 export interface GameCatalogEntry {
   readonly id: GameId;
@@ -244,8 +246,31 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       },
       {
         num: '05',
-        text: 'Make the contract for trick points + bonuses; go down and the defenders score. (v1: not vulnerable.)',
+        text: 'Make the contract for trick points + bonuses; go down and the defenders score. Vulnerability follows the 16-board cycle.',
       },
+    ],
+  },
+  bridgeImps: {
+    id: 'bridgeImps',
+    def: bridgeImps,
+    era: '1960s',
+    tagline: 'Bridge, scored at IMPs.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Bridge (IMPs)')} plays exactly like {emphasis('Bridge')} — same
+        auction, same dummy, same vulnerability — but scores each board at{' '}
+        {italic('IMPs')}: the raw point swing is run through the standard table so
+        one big doubled game can’t run away with the match.
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Identical play to Bridge: auction, contract, exposed dummy, 13 tricks.' },
+      {
+        num: '02',
+        text: 'Each board’s raw swing converts to IMPs via the standard table (100→3, 420→9, 1100→15).',
+      },
+      { num: '03', text: 'The side that wins the board takes the IMPs. First partnership to the target wins.' },
+      { num: '04', text: 'IMPs compress big numbers — the tournament way to keep a single board from deciding everything.' },
     ],
   },
 };
@@ -259,6 +284,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'diminishingWhist',
   'spades',
   'bridge',
+  'bridgeImps',
 ] as const;
 
 export const getCatalogEntry = (id: GameId): GameCatalogEntry => GAME_CATALOG[id];
@@ -280,4 +306,5 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   diminishingWhist: 'tricks',
   spades: 'tricks',
   bridge: 'tricks',
+  bridgeImps: 'tricks',
 };

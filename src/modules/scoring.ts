@@ -330,13 +330,23 @@ export function bridgeScoreRange(): { readonly min: number; readonly max: number
  */
 export function bridgeSeatReward(state: HandState, seat: SeatIndex): number {
   if (state.phase.kind !== 'scoring' || !state.contract) return 0;
-  const hs = state.phase.result.handScores;
   const c = state.contract;
-  const defenders = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => s !== c.declarer && s !== c.dummy);
-  const declaringScore = hs[c.declarer] ?? 0; // side points when made, else 0
-  const defendingScore = hs[defenders[0]!] ?? 0; // penalty points when set, else 0
+  // Recompute the RAW board swing from the contract + tricks taken, rather than
+  // reading handScores. In real raw-point play this is identical to side −
+  // defenders; the difference is the IMP-scored variant, whose handScores are
+  // IMPs (0..24). Keeping the search reward in raw points preserves the
+  // per-trick gradient (−50 vs −100, +420 vs +450) and the mctsRewardScale the
+  // bot hints assume, so the bots play the same strong card game under either
+  // scoring.
+  const declarerTricks =
+    tricksWon(state.wonCards[c.declarer]) + tricksWon(state.wonCards[c.dummy]);
+  const { side, defenders } = bridgeContractScore(
+    c,
+    declarerTricks,
+    state.declarerVulnerable ?? false,
+  );
   const onDeclaring = seat === c.declarer || seat === c.dummy;
-  return onDeclaring ? declaringScore - defendingScore : defendingScore - declaringScore;
+  return onDeclaring ? side - defenders : defenders - side;
 }
 
 /**
@@ -381,6 +391,81 @@ const strainLabel = (s: Strain): string =>
   s === 'notrump' ? 'NT' : s === 'clubs' ? '♣' : s === 'diamonds' ? '♦' : s === 'hearts' ? '♥' : '♠';
 
 const doublingLabel = (d: Doubling): string => (d === 'doubled' ? 'X' : d === 'redoubled' ? 'XX' : '');
+
+const bridgeRole = (contract: Contract, seat: SeatIndex): string =>
+  seat === contract.declarer ? 'declarer' : seat === contract.dummy ? 'dummy' : 'defender';
+
+// ─── Bridge IMP (duplicate) scoring ─────────────────────────────────────────
+//
+// Single-table swing-IMPs. Authentic duplicate IMPs compare a board's raw score
+// to another table's result; with one table there is no field, so we IMP the
+// board's own raw partnership swing against zero and award the IMPs to the side
+// that won the board, racing to an IMP target. This keeps the appeal of IMP play
+// — the non-linear table compresses big numbers so a single doubled game can no
+// longer run away with the match — without needing a double-dummy par solver
+// (which the repo doesn't have). It rides the existing per-hand scoring + sum-to-
+// target aggregation unchanged: the stage simply writes IMP integers instead of
+// raw points. (Par-IMPs and matchpoints would need a solver / a field and a new
+// match-aggregation seam; deferred.)
+
+/** Lower point-difference bound for each IMP value 1..24 (WBF / Law 78 table). */
+const IMP_LOWER_BOUNDS: readonly number[] = [
+  20, 50, 90, 130, 170, 220, 270, 320, 370, 430, 500, 600, 750, 900, 1100,
+  1300, 1500, 1750, 2000, 2250, 2500, 3000, 3500, 4000,
+];
+
+/** Convert an absolute point difference to IMPs (0..24) via the standard table. */
+export function impsFromDiff(diff: number): number {
+  const d = Math.abs(diff);
+  let imps = 0;
+  for (const bound of IMP_LOWER_BOUNDS) {
+    if (d >= bound) imps++;
+    else break;
+  }
+  return imps;
+}
+
+/**
+ * Bridge IMP scoring stage. Computes the board's raw swing the way `bridgeScoring`
+ * does, converts |swing| to IMPs, and dual-writes the IMPs to the side that won
+ * the board (0 to the other side). Passed-out hands score 0 all round.
+ */
+export const bridgeImpScoring: ScoringStage = (acc, state) => {
+  const contract = state.contract;
+  if (!contract) {
+    for (let i = 0 as SeatIndex; i < 4; i = ((i + 1) as SeatIndex)) {
+      acc.breakdown[i] = { ...acc.breakdown[i], passedOut: true };
+    }
+    return;
+  }
+  const declarerSide: readonly SeatIndex[] = [contract.declarer, contract.dummy];
+  const defenders = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => !declarerSide.includes(s));
+  const declarerTricks =
+    tricksWon(state.wonCards[contract.declarer]) + tricksWon(state.wonCards[contract.dummy]);
+  const { side, defenders: penalty, breakdown } = bridgeContractScore(
+    contract,
+    declarerTricks,
+    state.declarerVulnerable ?? false,
+  );
+  const swing = side - penalty; // >0 declaring side won the board, <0 defenders won
+  const imps = impsFromDiff(swing);
+  const winners = swing >= 0 ? declarerSide : defenders;
+  const contractLabel = `${contract.level}${strainLabel(contract.strain)}${doublingLabel(contract.doubling)}`;
+  const winnerSet = new Set<SeatIndex>(winners);
+  for (const seat of [0, 1, 2, 3] as SeatIndex[]) {
+    const earned = winnerSet.has(seat) ? imps : 0;
+    bump(acc.scores, seat, earned);
+    bump(acc.raw, seat, earned);
+    acc.breakdown[seat] = {
+      ...acc.breakdown[seat],
+      ...breakdown,
+      role: bridgeRole(contract, seat),
+      contract: contractLabel,
+      rawSwing: Math.abs(swing),
+      imps: earned,
+    };
+  }
+};
 
 /** Hearts: 1 point per heart, 13 for Q♠; shooting the moon flips scores. */
 export const heartsPoints: ScoringStage = (acc, state) => {

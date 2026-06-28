@@ -10,6 +10,7 @@ import { bridge } from '../src/games/bridge.js';
 import { bridgeContractScore, bridgeSeatReward } from '../src/modules/scoring.js';
 import { terminalReward } from '../src/bots/reward.js';
 import type {
+  Card,
   Contract,
   HandScoreResult,
   HandState,
@@ -35,7 +36,17 @@ function scoringStateFor(contract: Contract, declarerTricks: number, vul: boolea
     floored: [false, false, false, false],
     breakdown: [{}, {}, {}, {}],
   };
-  return { ...base, contract, declarerVulnerable: vul, phase: { kind: 'scoring', result } };
+  // bridgeSeatReward recomputes the raw swing from the won-card counts, so give
+  // the declaring side `declarerTricks` tricks and a defender the rest (13).
+  const trickCards = (n: number, tag: string) =>
+    Array.from({ length: n * 4 }, (_, i) => ({ suit: 'clubs' as const, rank: 2, id: `${tag}-${i}` }));
+  const aDefender = ([0, 1, 2, 3] as SeatIndex[]).find(
+    (s) => s !== contract.declarer && s !== contract.dummy,
+  )!;
+  const wonCards = [[], [], [], []] as unknown as HandState['wonCards'];
+  (wonCards as Card[][])[contract.declarer] = trickCards(declarerTricks, 'dec');
+  (wonCards as Card[][])[aDefender] = trickCards(13 - declarerTricks, 'def');
+  return { ...base, contract, declarerVulnerable: vul, wonCards, phase: { kind: 'scoring', result } };
 }
 
 const contract = (
