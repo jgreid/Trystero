@@ -13,7 +13,7 @@ import {
   type SettingsSnapshot,
 } from '../src/ui/data/persistence.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
-import { whist, hearts } from '../src/games/index.js';
+import { whist, hearts, bridge } from '../src/games/index.js';
 import { tacticianBot } from '../src/bots/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import type { HandState, MatchState, Move, SeatIndex } from '../src/core/types.js';
@@ -183,6 +183,38 @@ describe('persistence: in-progress match round-trip', () => {
     const restored = loadState();
     expect(restored?.game?.hand.phase.kind).toBe(dealt.phase.kind);
     expect(restored?.game?.hand).toEqual(dealt);
+  });
+
+  it('preserves a mid-auction Bridge hand (the auction phase is a valid persisted shape)', () => {
+    // Regression: VALID_PHASE_KINDS once omitted 'auction', so reloading the
+    // page mid-auction wiped the board and re-dealt. A persisted auction-phase
+    // HandState must round-trip intact.
+    const rng = mulberry32(98765);
+    const match = makeMatch(bridge, { targetScore: 500 });
+    let hand = dealHand(bridge, match, rng);
+    expect(hand.phase.kind).toBe('auction');
+    // Make a couple of real calls so the auction is genuinely in progress.
+    if (hand.phase.kind === 'auction') {
+      const opener = hand.phase.toCall;
+      hand = applyMove(bridge, hand, {
+        kind: 'call',
+        seat: opener,
+        call: { kind: 'bid', level: 1, strain: 'clubs' },
+      } as Move);
+      const next = ((opener + 1) % 4) as SeatIndex;
+      hand = applyMove(bridge, hand, { kind: 'call', seat: next, call: { kind: 'pass' } } as Move);
+    }
+    expect(hand.phase.kind).toBe('auction');
+
+    saveState({
+      version: 1,
+      settings: { ...DEFAULT_SETTINGS, gameId: 'bridge' },
+      game: { match, hand },
+    });
+    const restored = loadState();
+    expect(restored?.game).not.toBeUndefined();
+    expect(restored?.game?.hand.phase.kind).toBe('auction');
+    expect(restored?.game?.hand).toEqual(hand);
   });
 
   it('rejects a game blob with a malformed hand', () => {

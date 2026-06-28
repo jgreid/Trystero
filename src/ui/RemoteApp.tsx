@@ -49,8 +49,11 @@ import {
   tricksWonBySeat,
 } from './data/remoteView.js';
 import { passReceiver } from './data/seatPosition.js';
+import { AuctionBox } from './components/AuctionBox.js';
 import { BidPicker } from './components/BidPicker.js';
+import { DummyHand } from './components/DummyHand.js';
 import { HandFan } from './components/HandFan.js';
+import { VulnerabilityBadge } from './components/VulnerabilityBadge.js';
 import { LiveAnnouncer } from './components/LiveAnnouncer.js';
 import { MatchBadge } from './components/MatchBadge.js';
 import { PassPicker } from './components/PassPicker.js';
@@ -58,6 +61,7 @@ import { Table } from './components/Table.js';
 import { TricksBoard } from './components/TricksBoard.js';
 import { HeartsBoard, SuitPulse, SuitsBoard } from './components/scoreboards.js';
 import type {
+  Call,
   Card,
   CompletedTrick,
   GameDef,
@@ -280,6 +284,7 @@ function RemoteBoard({
     if (hand.phase.kind !== lastAnnouncedPhase.current) {
       lastAnnouncedPhase.current = hand.phase.kind;
       if (hand.phase.kind === 'bidding') setAnnouncement('Bidding phase.');
+      else if (hand.phase.kind === 'auction') setAnnouncement('Auction phase.');
       else if (hand.phase.kind === 'passing') setAnnouncement('Passing phase.');
       else if (hand.phase.kind === 'scoring') setAnnouncement('Hand complete.');
     }
@@ -290,6 +295,10 @@ function RemoteBoard({
     if (seat === null || hand.phase.kind !== 'bidding' || hand.phase.bidder !== seat) return;
     submitMove({ kind: 'bid', seat, bid } as Move);
   };
+  const onCall = (call: Call) => {
+    if (seat === null || hand.phase.kind !== 'auction' || hand.phase.toCall !== seat) return;
+    submitMove({ kind: 'call', seat, call });
+  };
   const onPass = (cards: readonly Card[]) => {
     if (seat === null || hand.phase.kind !== 'passing' || hand.phase.pass.selections[seat] !== null) {
       return;
@@ -297,11 +306,21 @@ function RemoteBoard({
     submitMove({ kind: 'passSelect', seat, cards });
   };
   const onPlay = (card: Card) => {
-    if (seat === null || hand.phase.kind !== 'playing' || hand.phase.currentPlayer !== seat) return;
-    submitMove({ kind: 'play', seat, card });
+    if (seat === null || hand.phase.kind !== 'playing') return;
+    // Bridge: the declarer also plays the dummy's turns. Submit for the seat on
+    // turn (the card source); the server authorizes via controllerForSeat.
+    const cp = hand.phase.currentPlayer;
+    const controller = hand.contract && cp === hand.contract.dummy ? hand.contract.declarer : cp;
+    if (controller !== seat) return;
+    submitMove({ kind: 'play', seat: cp, card });
   };
 
-  const showHandFan = seat !== null && (hand.phase.kind === 'playing' || hand.phase.kind === 'bidding');
+  const contract = hand.contract ?? null;
+  const viewerIsDeclarer = contract != null && contract.declarer === viewerSeat;
+  const dummyExposed = hand.phase.kind === 'playing' && hand.exposedSeat != null;
+  const showHandFan =
+    seat !== null &&
+    (hand.phase.kind === 'playing' || hand.phase.kind === 'bidding' || hand.phase.kind === 'auction');
 
   return (
     <>
@@ -340,6 +359,9 @@ function RemoteBoard({
           {board === 'avoidance' && (
             <HeartsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />
           )}
+          {hand.vulnerability && (
+            <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />
+          )}
           <MatchBadge
             match={match}
             lowScoreWins={def.lowScoreWins}
@@ -369,6 +391,15 @@ function RemoteBoard({
                   label={playerNames[viewerSeat] === 'You' ? 'your bid' : `${playerNames[viewerSeat]} bids`}
                 />
               )}
+              {action.isAuction && (
+                <AuctionBox
+                  def={def}
+                  state={hand}
+                  seat={viewerSeat}
+                  onCall={onCall}
+                  label={playerNames[viewerSeat] === 'You' ? 'your call' : `${playerNames[viewerSeat]} calls`}
+                />
+              )}
               {action.isPassing && (
                 <PassPicker
                   def={def}
@@ -379,6 +410,19 @@ function RemoteBoard({
                 />
               )}
             </>
+          )}
+          {/* Bridge: the exposed dummy — face-up to all once the opening lead is
+              made; interactive only for the declarer (HandFan further restricts
+              to the dummy's turn). */}
+          {dummyExposed && hand.exposedSeat != null && (
+            <DummyHand
+              def={def}
+              state={hand}
+              dummySeat={hand.exposedSeat}
+              dummyName={playerNames[hand.exposedSeat]}
+              enabled={viewerIsDeclarer && !inFlight && !matchOver}
+              {...(viewerIsDeclarer ? { onPlay } : {})}
+            />
           )}
           {showHandFan && (
             <HandFan

@@ -10,11 +10,13 @@
 
 import type {
   ActiveTrick,
+  AuctionPhase,
   Bid,
   BidsState,
   BreakStatus,
   Card,
   CompletedTrick,
+  Contract,
   HandScoreResult,
   Move,
   PassDirection,
@@ -23,6 +25,16 @@ import type {
   Trump,
 } from '../core/types.js';
 export type { ActiveTrick };
+
+/**
+ * Per-partnership vulnerability for the current board (Bridge). v1 is always
+ * { ns: false, ew: false } (constant non-vulnerable); the board-number cycle
+ * lands in Stage 7. Carried on every view so the UI badge can render it.
+ */
+export interface Vulnerability {
+  readonly ns: boolean;
+  readonly ew: boolean;
+}
 
 /**
  * Current wire-format version.
@@ -71,6 +83,8 @@ export type ProjectedPhase =
       readonly bids: BidsState;
       readonly hookForbidden: Bid | null;
     }
+  // Bridge's auction is fully public — projected verbatim, no per-viewer masking.
+  | AuctionPhase
   | {
       readonly kind: 'passing';
       readonly direction: PassDirection;
@@ -98,6 +112,8 @@ export type SpectatorPhase =
       readonly bids: BidsState;
       readonly hookForbidden: Bid | null;
     }
+  // Bridge's auction is fully public — projected verbatim, no per-viewer masking.
+  | AuctionPhase
   | {
       readonly kind: 'passing';
       readonly direction: PassDirection;
@@ -133,6 +149,19 @@ export interface PlayerView {
   readonly completedTricks: readonly CompletedTrick[];
 
   readonly bids: BidsState;
+
+  // ── Bridge (null/empty for every other game) ──
+  /** The resolved contract once the auction closes; null during the auction/other games. */
+  readonly contract: Contract | null;
+  /** The exposed dummy seat (after the opening lead); null until then. */
+  readonly dummySeat: SeatIndex | null;
+  /**
+   * The dummy's full hand, revealed to EVERY viewer after the opening lead —
+   * the single sanctioned relaxation of hidden-hand hiding. null until exposed.
+   */
+  readonly dummyHand: readonly Card[] | null;
+  readonly vulnerability: Vulnerability;
+
   readonly phase: ProjectedPhase;
 }
 
@@ -155,6 +184,13 @@ export interface SpectatorView {
   readonly completedTricks: readonly CompletedTrick[];
 
   readonly bids: BidsState;
+
+  // ── Bridge: the auction and the exposed dummy are public to spectators too ──
+  readonly contract: Contract | null;
+  readonly dummySeat: SeatIndex | null;
+  readonly dummyHand: readonly Card[] | null;
+  readonly vulnerability: Vulnerability;
+
   readonly phase: SpectatorPhase;
 }
 

@@ -18,9 +18,11 @@ interface HandFanProps {
   readonly onPlay?: (card: Card) => void;
   readonly enabled: boolean;
   readonly viewerSeat?: SeatIndex;
+  /** Accessible label for the fan; defaults to "Your hand". Used to label the dummy. */
+  readonly ariaLabel?: string;
 }
 
-export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0 }: HandFanProps) {
+export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel }: HandFanProps) {
   const hand = state.hands[viewerSeat];
   const sorted = useMemo(() => sortHandForDisplay(hand), [hand]);
 
@@ -75,7 +77,7 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0 }: HandFan
     <div
       ref={containerRef}
       role="group"
-      aria-label={`Your hand: ${hand.length} cards`}
+      aria-label={ariaLabel ?? `Your hand: ${hand.length} cards`}
       tabIndex={legalSorted.length > 0 ? 0 : -1}
       onKeyDown={handleKeyDown}
       className="flex flex-wrap items-end justify-center gap-1.5 rounded-xl px-3 py-2 outline-none transition-all focus:ring-2 focus:ring-[var(--t-gold)] focus:ring-offset-2 focus:ring-offset-[var(--t-bg)]"

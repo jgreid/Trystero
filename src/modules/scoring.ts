@@ -15,10 +15,13 @@
 import type {
   BidsState,
   Card,
+  Contract,
+  Doubling,
   HandScoreResult,
   HandState,
   SeatIndex,
   SeatTuple,
+  Strain,
 } from '../core/types.js';
 import { cardPoints, STANDARD_SUITS } from '../core/types.js';
 
@@ -194,6 +197,190 @@ export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
     };
   }
 };
+
+// ─── Bridge contract scoring ────────────────────────────────────────────────
+//
+// Duplicate-style per-board scoring. `bridgeContractScore` is the single source
+// of truth (pure, exhaustively tested — see tests/bridgeScoring.test.ts), reused
+// by the scoring stage and the bot reward. Both partners of a side receive the
+// same per-board value (the Spades dual-write pattern) so the per-seat
+// SeatTuple<number> contract and matchWinners hold without modification.
+//
+// Convention: the declaring side's points (when made) and the defenders'
+// penalty points (when defeated) are both POSITIVE; the other side gets 0. This
+// keeps every board a non-negative gain to exactly one side, which the
+// "first partnership to targetScore wins" match model consumes directly.
+
+/** Per-odd-trick base value: minors 20, majors 30, NT 30 (NT adds +10 for the first trick). */
+function perTrickValue(strain: Strain): number {
+  return strain === 'clubs' || strain === 'diamonds' ? 20 : 30;
+}
+
+/** Per-overtrick value, keyed on doubling/vulnerability (doubled/redoubled ignore strain). */
+function overtrickValue(strain: Strain, vul: boolean, doubling: Doubling): number {
+  if (doubling === 'doubled') return vul ? 200 : 100;
+  if (doubling === 'redoubled') return vul ? 400 : 200;
+  return perTrickValue(strain);
+}
+
+/**
+ * Undertrick penalty (positive). Undoubled is linear; doubled is the cumulative
+ * non-linear ladder; redoubled is exactly twice the doubled total. Depends only
+ * on undertrick count, vulnerability, and doubling — never strain or level.
+ */
+export function undertrickPenalty(undertricks: number, vul: boolean, doubling: Doubling): number {
+  if (undertricks <= 0) return 0;
+  if (doubling === 'none') return (vul ? 100 : 50) * undertricks;
+  let total = 0;
+  for (let i = 1; i <= undertricks; i++) {
+    if (vul) total += i === 1 ? 200 : 300;
+    else total += i === 1 ? 100 : i <= 3 ? 200 : 300;
+  }
+  return doubling === 'redoubled' ? total * 2 : total;
+}
+
+export interface BridgeScoreOutcome {
+  /** Points to the DECLARING side (>0 when made, 0 when defeated). */
+  readonly side: number;
+  /** Penalty points to the DEFENDING side (>0 when defeated, 0 when made). */
+  readonly defenders: number;
+  readonly breakdown: Record<string, unknown>;
+}
+
+/**
+ * Pure contract scorer. Given the contract, the number of tricks the declaring
+ * side won (0–13), and the declaring side's vulnerability, returns the board's
+ * points. The game/part-score boundary is computed on the DOUBLED trick score
+ * (so 2♥ doubled = 120 = game), and NT scores 40 for the first odd trick + 30
+ * each thereafter. See STAGE6_BRIDGE_PLAN.md §7 for the full table + KAV.
+ */
+export function bridgeContractScore(
+  contract: Contract,
+  declarerTricks: number,
+  vul: boolean,
+): BridgeScoreOutcome {
+  const { level, strain, doubling } = contract;
+  const book = 6 + level;
+  const mult = doubling === 'doubled' ? 2 : doubling === 'redoubled' ? 4 : 1;
+  const ntFirstBonus = strain === 'notrump' ? 10 : 0;
+  const trickScore = (perTrickValue(strain) * level + ntFirstBonus) * mult;
+
+  if (declarerTricks >= book) {
+    const overtricks = declarerTricks - book;
+    const isGame = trickScore >= 100;
+    const gameBonus = isGame ? (vul ? 500 : 300) : 50;
+    const slamBonus = level === 7 ? (vul ? 1500 : 1000) : level === 6 ? (vul ? 750 : 500) : 0;
+    const insult = doubling === 'doubled' ? 50 : doubling === 'redoubled' ? 100 : 0;
+    const overtrickScore = overtricks * overtrickValue(strain, vul, doubling);
+    const side = trickScore + gameBonus + slamBonus + insult + overtrickScore;
+    return {
+      side,
+      defenders: 0,
+      breakdown: {
+        made: true, contractTricks: book, declarerTricks, overtricks, vulnerable: vul,
+        trickScore, gameBonus, slamBonus, insult, overtrickScore, total: side,
+      },
+    };
+  }
+
+  const undertricks = book - declarerTricks;
+  const penalty = undertrickPenalty(undertricks, vul, doubling);
+  return {
+    side: 0,
+    defenders: penalty,
+    breakdown: {
+      made: false, contractTricks: book, declarerTricks, undertricks, vulnerable: vul, penalty,
+    },
+  };
+}
+
+/**
+ * Per-partnership vulnerability for a board, via the canonical 16-board duplicate
+ * cycle (index 0 = N-S, 1 = E-W). Deterministic from the board number — no
+ * cross-deal state. (None: 1,8,11,14 · N-S: 2,5,12,15 · E-W: 3,6,9,16 ·
+ * Both: 4,7,10,13.)
+ */
+const VULNERABILITY_CYCLE: readonly { readonly ns: boolean; readonly ew: boolean }[] = [
+  { ns: false, ew: false }, { ns: true, ew: false }, { ns: false, ew: true }, { ns: true, ew: true }, // boards 1–4
+  { ns: true, ew: false }, { ns: false, ew: true }, { ns: true, ew: true }, { ns: false, ew: false }, // 5–8
+  { ns: false, ew: true }, { ns: true, ew: true }, { ns: false, ew: false }, { ns: true, ew: false }, // 9–12
+  { ns: true, ew: true }, { ns: false, ew: false }, { ns: true, ew: false }, { ns: false, ew: true }, // 13–16
+];
+
+export function vulnerabilityForBoard(boardNumber: number): { readonly ns: boolean; readonly ew: boolean } {
+  const idx = (((boardNumber - 1) % 16) + 16) % 16;
+  return VULNERABILITY_CYCLE[idx]!;
+}
+
+/** Span of realistic per-board scores, for MCTS reward normalization (botHints). */
+export function bridgeScoreRange(): { readonly min: number; readonly max: number } {
+  // Scores are non-negative in the v1 model; the realistic ceiling is a
+  // redoubled vulnerable grand slam (7NT XX vul) = 880 + 500 + 1500 + 100 = 2980.
+  return { min: 0, max: 2980 };
+}
+
+/**
+ * Per-SIDE terminal reward for a seat (the search bots' `botHints.seatReward`).
+ * Unlike per-seat handScores (which is 0 for a side that "lost" the board), this
+ * is the SIGNED board swing from the seat's side: positive when its side comes
+ * out ahead (declarer makes / defenders set), negative by the magnitude when it
+ * comes out behind (declarer goes down / defenders let it make). This makes the
+ * declarer minimise undertricks when beaten and the defenders hold declarer to
+ * the fewest overtricks — which per-seat scores can't express.
+ */
+export function bridgeSeatReward(state: HandState, seat: SeatIndex): number {
+  if (state.phase.kind !== 'scoring' || !state.contract) return 0;
+  const hs = state.phase.result.handScores;
+  const c = state.contract;
+  const defenders = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => s !== c.declarer && s !== c.dummy);
+  const declaringScore = hs[c.declarer] ?? 0; // side points when made, else 0
+  const defendingScore = hs[defenders[0]!] ?? 0; // penalty points when set, else 0
+  const onDeclaring = seat === c.declarer || seat === c.dummy;
+  return onDeclaring ? declaringScore - defendingScore : defendingScore - declaringScore;
+}
+
+/**
+ * Bridge scoring stage. Reads the resolved contract + declarer vulnerability off
+ * HandState, sums the declaring side's tricks, and dual-writes the board's
+ * points to both partners of each side. Passed-out hands (no contract) zero out.
+ */
+export const bridgeScoring: ScoringStage = (acc, state) => {
+  const contract = state.contract;
+  if (!contract) {
+    for (let i = 0 as SeatIndex; i < 4; i = ((i + 1) as SeatIndex)) {
+      acc.breakdown[i] = { ...acc.breakdown[i], passedOut: true };
+    }
+    return;
+  }
+  const declarerSide: readonly SeatIndex[] = [contract.declarer, contract.dummy];
+  const defenders = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => !declarerSide.includes(s));
+  const declarerTricks = tricksWon(state.wonCards[contract.declarer]) + tricksWon(state.wonCards[contract.dummy]);
+  const { side, defenders: penalty, breakdown } = bridgeContractScore(
+    contract,
+    declarerTricks,
+    state.declarerVulnerable ?? false,
+  );
+
+  const contractLabel = `${contract.level}${strainLabel(contract.strain)}${doublingLabel(contract.doubling)}`;
+  for (const seat of declarerSide) {
+    bump(acc.scores, seat, side);
+    bump(acc.raw, seat, side);
+    acc.breakdown[seat] = {
+      ...acc.breakdown[seat], ...breakdown,
+      role: seat === contract.declarer ? 'declarer' : 'dummy', contract: contractLabel,
+    };
+  }
+  for (const seat of defenders) {
+    bump(acc.scores, seat, penalty);
+    bump(acc.raw, seat, penalty);
+    acc.breakdown[seat] = { ...acc.breakdown[seat], ...breakdown, role: 'defender', contract: contractLabel };
+  }
+};
+
+const strainLabel = (s: Strain): string =>
+  s === 'notrump' ? 'NT' : s === 'clubs' ? '♣' : s === 'diamonds' ? '♦' : s === 'hearts' ? '♥' : '♠';
+
+const doublingLabel = (d: Doubling): string => (d === 'doubled' ? 'X' : d === 'redoubled' ? 'XX' : '');
 
 /** Hearts: 1 point per heart, 13 for Q♠; shooting the moon flips scores. */
 export const heartsPoints: ScoringStage = (acc, state) => {

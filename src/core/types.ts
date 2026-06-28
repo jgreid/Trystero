@@ -126,10 +126,79 @@ export interface PassingState {
   readonly selections: SeatTuple<readonly Card[] | null>;
 }
 
+// ─── Auction (Bridge) ───────────────────────────────────────────────────────
+//
+// Bridge replaces the single-number-per-seat `bidding` phase with a multi-round
+// AUCTION of calls. These types are additive — the numeric `Bid` path above is
+// untouched, so the trick-count bidding games (Oh Hell, Wizard, Spades) keep
+// working unchanged. See STAGE6_BRIDGE_PLAN.md §3 D1.
+
+/** Trump denomination of a bid: a standard suit or No-Trump. `notrump` stays OUT of `Suit`. */
+export type Strain = StandardSuit | 'notrump';
+
+/** Contract level 1–7 = odd tricks above the 6-trick "book" (1 ⇒ 7 tricks, 7 ⇒ 13). */
+export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+/** Doubling state of the standing bid / final contract. */
+export type Doubling = 'none' | 'doubled' | 'redoubled';
+
+/** One auction call. A bid names a level+strain; pass/double/redouble are bare. */
+export type Call =
+  | { readonly kind: 'bid'; readonly level: Level; readonly strain: Strain }
+  | { readonly kind: 'pass' }
+  | { readonly kind: 'double' }
+  | { readonly kind: 'redouble' };
+
+/** A call tagged with the seat that made it. The auction's ordered history is `SeatedCall[]`. */
+export interface SeatedCall {
+  readonly seat: SeatIndex;
+  readonly call: Call;
+}
+
+/**
+ * The resolved contract, derived once at auction-end and stamped onto HandState.
+ * `declarer` is the FIRST member of the contract side to have named the final
+ * strain (not necessarily the last bidder); `dummy` is the declarer's partner.
+ */
+export interface Contract {
+  readonly level: Level;
+  readonly strain: Strain;
+  readonly doubling: Doubling;
+  readonly declarer: SeatIndex;
+  readonly dummy: SeatIndex;
+}
+
+/** Static, rules-level partnership pairing, e.g. `[[0,2],[1,3]]`. */
+export type Partnerships =
+  readonly [readonly [SeatIndex, SeatIndex], readonly [SeatIndex, SeatIndex]];
+
+/** Partner of a seat in the standard cross-table pairing (0↔2, 1↔3). */
+export const partnerOf = (seat: SeatIndex): SeatIndex => (((seat + 2) % 4) as SeatIndex);
+
+/** Which partnership (0 or 1) a seat belongs to, given a partnership pairing. */
+export const teamOf = (partnerships: Partnerships, seat: SeatIndex): 0 | 1 =>
+  partnerships[0][0] === seat || partnerships[0][1] === seat ? 0 : 1;
+
 // ─── Hand phase (discriminated union) ───────────────────────────────────────
 
 export type HandPhase =
   | { readonly kind: 'bidding'; readonly bidder: SeatIndex; readonly bids: BidsState; readonly hookForbidden: Bid | null }
+  | {
+      /**
+       * Bridge's multi-round auction. A genuinely distinct kind from 'bidding'
+       * (whose `bids` is one number per seat). The auction ends after three
+       * consecutive passes following a bid, or four opening passes (passed out).
+       */
+      readonly kind: 'auction';
+      readonly toCall: SeatIndex;
+      readonly calls: readonly SeatedCall[];
+      /** The highest bid so far and who made it; null until someone bids. */
+      readonly standingBid: { readonly level: Level; readonly strain: Strain; readonly by: SeatIndex } | null;
+      /** Doubling state of the standing bid. */
+      readonly doubling: Doubling;
+      /** Consecutive passes since the last bid (or from the auction's start). */
+      readonly consecutivePasses: number;
+    }
   | { readonly kind: 'passing'; readonly pass: PassingState }
   | { readonly kind: 'playing'; readonly trick: ActiveTrick; readonly currentPlayer: SeatIndex; readonly tricksPlayed: number }
   | { readonly kind: 'scoring'; readonly result: HandScoreResult };
@@ -150,6 +219,29 @@ export interface HandState {
   readonly completedTricks: readonly CompletedTrick[];
   readonly bids: BidsState;
   readonly phase: HandPhase;
+  /**
+   * Bridge: the contract resolved at auction-end (declarer/dummy/level/strain/
+   * doubling). null/absent for non-auction games and before the auction closes.
+   */
+  readonly contract?: Contract | null;
+  /**
+   * Bridge: this board's per-partnership vulnerability, stamped at deal time
+   * from the board number (the 16-board duplicate cycle). The UI badge reads it;
+   * scoring reads the resolved `declarerVulnerable` below.
+   */
+  readonly vulnerability?: { readonly ns: boolean; readonly ew: boolean };
+  /**
+   * Bridge: whether the declaring side is vulnerable, resolved at auction-end
+   * from `vulnerability` + the declaring side. The pure scoring stage reads only
+   * this (it never sees MatchState).
+   */
+  readonly declarerVulnerable?: boolean;
+  /**
+   * The seat whose hand is publicly exposed (Bridge's dummy), set by the engine
+   * once the opening lead is played; null otherwise. The projection layer reveals
+   * this seat's cards — the single sanctioned relaxation of hidden-hand hiding.
+   */
+  readonly exposedSeat?: SeatIndex | null;
 }
 
 // ─── Match state ────────────────────────────────────────────────────────────
@@ -161,12 +253,19 @@ export interface MatchState {
   readonly handNumber: number;
   readonly dealer: SeatIndex;
   readonly winners: readonly SeatIndex[] | null;
+  /**
+   * Bridge: per-partnership vulnerability for the current board. Derived state
+   * (v1: constant { ns:false, ew:false }). Surfaced for the UI badge; the scorer
+   * uses HandState.declarerVulnerable instead.
+   */
+  readonly vulnerability?: { readonly ns: boolean; readonly ew: boolean };
 }
 
 // ─── Moves ──────────────────────────────────────────────────────────────────
 
 export type Move =
   | { readonly kind: 'bid'; readonly seat: SeatIndex; readonly bid: Bid }
+  | { readonly kind: 'call'; readonly seat: SeatIndex; readonly call: Call }
   | { readonly kind: 'passSelect'; readonly seat: SeatIndex; readonly cards: readonly Card[] }
   | { readonly kind: 'play'; readonly seat: SeatIndex; readonly card: Card };
 
@@ -221,6 +320,8 @@ export interface OnCardPlayedResult {
 export interface FirstLeaderContext {
   readonly hands: SeatTuple<readonly Card[]>;
   readonly dealer: SeatIndex;
+  /** The resolved contract, for declarer-relative rules (Bridge); null otherwise. */
+  readonly contract: Contract | null;
 }
 
 export type BiddingProtocol = {
@@ -242,6 +343,25 @@ export type BiddingProtocol = {
 export interface PassingProtocol {
   readonly passSize: number;
   readonly direction: (handNumber: number) => PassDirection;
+}
+
+/** The auction phase, named for protocol signatures. */
+export type AuctionPhase = Extract<HandPhase, { kind: 'auction' }>;
+
+/**
+ * Multi-round auction protocol (Bridge). Mirrors the optional `bidding?`/
+ * `passing?` seams: the engine asks the def these questions and never names
+ * Bridge. Backed by the pure validator in modules/auction.ts.
+ */
+export interface AuctionProtocol {
+  /** Whose call opens the auction (Bridge: the dealer). */
+  readonly firstCaller: (ctx: { dealer: SeatIndex }) => SeatIndex;
+  /** Is `call` legal given the auction so far and the caller's partnership (0|1)? */
+  readonly isLegalCall: (phase: AuctionPhase, call: Call, callerSide: 0 | 1) => boolean;
+  /** Has the auction ended (3 passes after a bid, or 4 opening passes)? */
+  readonly isComplete: (phase: AuctionPhase) => boolean;
+  /** Resolve the final contract (incl. declarer/dummy), or null if passed out. */
+  readonly deriveContract: (calls: readonly SeatedCall[], partnerships: Partnerships) => Contract | null;
 }
 
 /**
@@ -266,6 +386,25 @@ export interface GameDef {
   readonly phaseSequence: readonly HandPhaseKind[];
   readonly bidding?: BiddingProtocol;
   readonly passing?: PassingProtocol;
+  /** Bridge: the multi-round auction protocol (used when phaseSequence has 'auction'). */
+  readonly auction?: AuctionProtocol;
+  /** Fixed partnership pairing for partnership games (Bridge, Spades): `[[0,2],[1,3]]`. */
+  readonly partnerships?: Partnerships;
+  /**
+   * Bridge: this board's per-partnership vulnerability as a function of the board
+   * number (the 16-board duplicate cycle). Stamped onto HandState at deal time;
+   * `partnerships[0]` is treated as N-S, `partnerships[1]` as E-W. Absent for
+   * games without vulnerability.
+   */
+  readonly vulnerabilityForBoard?: (boardNumber: number) => { readonly ns: boolean; readonly ew: boolean };
+  /**
+   * Which seat is authorized to submit moves for `seat` (default: identity).
+   * Bridge maps the dummy seat to the declarer once the contract is set, so the
+   * declarer plays the dummy's cards. Consumed by the SERVER's authorization
+   * check and the client/bot turn driver — NOT by the engine kernel (the engine
+   * is submitter-agnostic; it only validates `currentPlayer === move.seat`).
+   */
+  readonly controllerForSeat?: (state: HandState, seat: SeatIndex) => SeatIndex;
 
   readonly initialHandState: (ctx: DealContext) => InitialHandState;
   readonly legalMoves: LegalMoveRule;
@@ -308,6 +447,14 @@ export interface BotHints {
   readonly negativeScoreShift: number;
   /** Selects the right Tactician archetype for this game (see bots/styles.ts). */
   readonly tacticianStyle: TacticianStyle;
+  /**
+   * Optional per-seat terminal reward for the search bots (Forecaster /
+   * Strategist), overriding the default `handScores[seat]`. Partnership-contract
+   * games (Bridge) supply a per-SIDE reward — making the contract vs going down
+   * by N — so declarer and defenders optimize the contract outcome rather than
+   * just their own seat's points. Pure function of the terminal (scoring) state.
+   */
+  readonly seatReward?: (state: HandState, seat: SeatIndex) => number;
 }
 
 // ─── PRNG ───────────────────────────────────────────────────────────────────

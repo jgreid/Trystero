@@ -24,6 +24,7 @@ const GAMES: ReadonlyArray<{ readonly name: RegExp; readonly id: string }> = [
   { name: /wizard/i, id: 'wizard' },
   { name: /diminishing whist/i, id: 'diminishingWhist' },
   { name: /spades/i, id: 'spades' },
+  { name: /bridge/i, id: 'bridge' }, // opens in the auction; the hand fan still mounts
 ];
 
 for (const game of GAMES) {

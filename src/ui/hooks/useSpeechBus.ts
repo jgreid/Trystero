@@ -67,6 +67,10 @@ export function useSpeechBus({
         if (line) setSpeechFor(seat, line);
         return;
       }
+      if (move.kind === 'call') {
+        // Auction calls get no bot chatter in v1 (cosmetic; can add lines later).
+        return;
+      }
       // move.kind === 'play'
       let event: SpeechEvent = 'play';
       if (move.card.suit === 'wizard') event = 'wizardPlay';

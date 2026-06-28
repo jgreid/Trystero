@@ -1,6 +1,6 @@
 // Bot registry. Forecaster and Strategist are deferred — see STAGE2_PLAN.md.
 
-import { randomBot } from './random.js';
+import { randomBot, randomCall } from './random.js';
 import { tacticianBot } from './tactician.js';
 import { saboteurBot } from './saboteur.js';
 import { specialistBot } from './specialist.js';
@@ -19,6 +19,7 @@ export const BOTS: Readonly<Record<string, BotStrategy>> = {
 
 export {
   randomBot,
+  randomCall,
   tacticianBot,
   saboteurBot,
   specialistBot,

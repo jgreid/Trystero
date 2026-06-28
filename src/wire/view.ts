@@ -28,8 +28,21 @@ import type {
   SpectatorView,
 } from './types.js';
 
+// Bridge dummy exposure: the engine stamps `exposedSeat` once the opening lead
+// is played; the projection then reveals that seat's hand to EVERYONE (seated
+// players and spectators alike). Before the opening lead it is null, so the
+// dummy stays hidden like any other hand. This is the one deliberate, scoped
+// exception to "the client never sees other seats' hands".
+const dummyExposureOf = (state: HandState): { dummySeat: SeatIndex | null; dummyHand: readonly Card[] | null } => {
+  const dummySeat = state.exposedSeat ?? null;
+  return { dummySeat, dummyHand: dummySeat !== null ? state.hands[dummySeat] : null };
+};
+
+const NOT_VULNERABLE = { ns: false, ew: false } as const;
+
 /** Build a PlayerView from a full server-side HandState for `seat`. */
 export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
+  const { dummySeat, dummyHand } = dummyExposureOf(state);
   return {
     kind: 'seated',
     handNumber: state.handNumber,
@@ -42,6 +55,10 @@ export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
     breakStatus: state.breakStatus,
     completedTricks: state.completedTricks,
     bids: state.bids,
+    contract: state.contract ?? null,
+    dummySeat,
+    dummyHand,
+    vulnerability: state.vulnerability ?? NOT_VULNERABLE,
     phase: projectPhaseFor(state.phase, seat),
   };
 }
@@ -51,6 +68,7 @@ export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
  * no seat, no hand, and no visibility into passing selections.
  */
 export function projectForSpectator(state: HandState): SpectatorView {
+  const { dummySeat, dummyHand } = dummyExposureOf(state);
   return {
     kind: 'spectator',
     handNumber: state.handNumber,
@@ -61,6 +79,10 @@ export function projectForSpectator(state: HandState): SpectatorView {
     breakStatus: state.breakStatus,
     completedTricks: state.completedTricks,
     bids: state.bids,
+    contract: state.contract ?? null,
+    dummySeat,
+    dummyHand,
+    vulnerability: state.vulnerability ?? NOT_VULNERABLE,
     phase: projectPhaseForSpectator(state.phase),
   };
 }
@@ -82,6 +104,9 @@ export function projectMatch(match: MatchState): MatchView {
 function projectPhaseFor(phase: HandPhase, seat: SeatIndex): ProjectedPhase {
   switch (phase.kind) {
     case 'bidding':
+      return phase;
+    case 'auction':
+      // Fully public: the auction is identical for every viewer.
       return phase;
     case 'playing':
       return phase;
@@ -107,6 +132,9 @@ function projectPhaseFor(phase: HandPhase, seat: SeatIndex): ProjectedPhase {
 function projectPhaseForSpectator(phase: HandPhase): SpectatorPhase {
   switch (phase.kind) {
     case 'bidding':
+      return phase;
+    case 'auction':
+      // Fully public: spectators see the whole auction.
       return phase;
     case 'playing':
       return phase;

@@ -8,6 +8,7 @@ import type { HandScoreResult, MatchState } from '../../core/types.js';
 import type { GameId } from '../data/gameCatalog.js';
 import { PostHorn } from './PostHorn.js';
 import { BidTookDiffRows, BidTookRows } from './HandSummaryModal/BidBreakdowns.js';
+import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
 import { HeartsBreakdown } from './HandSummaryModal/HeartsBreakdown.js';
 import { ScoreRow, SeatHeader, SEATS } from './HandSummaryModal/primitives.js';
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
@@ -94,6 +95,7 @@ export function HandSummaryModal({
         {gameId === 'ohHell' && <BidTookRows result={result} />}
         {gameId === 'wizard' && <BidTookDiffRows result={result} />}
         {gameId === 'hearts' && <HeartsBreakdown result={result} playerNames={playerNames} />}
+        {gameId === 'bridge' && <BridgeBreakdown result={result} playerNames={playerNames} />}
 
         <ScoreRow
           label="hand"

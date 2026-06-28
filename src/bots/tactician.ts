@@ -15,6 +15,7 @@ import type {
   Suit,
 } from '../core/types.js';
 import { STANDARD_SUITS } from '../core/types.js';
+import { bridgeBidder } from './bridgeBidder.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { wouldWin } from '../modules/trickWinner.js';
 import {
@@ -304,10 +305,14 @@ export function tacticianPass(ctx: BotContext): readonly Card[] {
   return picks;
 }
 
+/** Shared Bridge auction policy, reused by specialist/forecaster/strategist. */
+export const tacticianCall = bridgeBidder;
+
 export const tacticianBot: BotStrategy = {
   id: 'tactician',
   name: 'Tactician',
   chooseCard: tacticianChooseCard,
   chooseBid: tacticianBid,
   choosePass: tacticianPass,
+  chooseCall: tacticianCall,
 };

@@ -9,19 +9,31 @@ import type {
   GameDef,
   HandState,
   Move,
+  Partnerships,
   SeatIndex,
 } from '../../core/types.js';
 import { mulberry32 } from '../../modules/prng.js';
 import type { BotContext, BotStrategy } from '../../bots/types.js';
-import { BOTS } from '../../bots/index.js';
+import { BOTS, randomCall } from '../../bots/index.js';
 import type { SeatStrategyId } from './persistence.js';
 
 export interface HandResult {
   readonly handNumber: number;
   /** Per-seat hand score. */
   readonly scores: readonly [number, number, number, number];
-  /** Strict winner seat (null if tied — common in low-score-wins games). */
+  /**
+   * Strict winner seat (null if tied, OR if a partnership won — a single seat
+   * can't represent a pair). Kept for free-for-all consumers; partnership-aware
+   * code should read `winners`.
+   */
   readonly winner: SeatIndex | null;
+  /**
+   * The winning seat(s): one seat for a free-for-all win, BOTH partners for a
+   * partnership win, empty on a tie. This is the partnership-correct field —
+   * without it, partnership games (Spades, Bridge) report every hand as a tie
+   * because partners share the top score.
+   */
+  readonly winners: readonly SeatIndex[];
 }
 
 export interface TournamentStats {
@@ -72,6 +84,12 @@ function nextMove(
       const ctx: BotContext = { state, def, seat, rng: mulberry32(seed + seat) };
       return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : 0 };
     }
+    case 'auction': {
+      const seat = state.phase.toCall;
+      const bot = bots[seat]!;
+      const ctx: BotContext = { state, def, seat, rng: mulberry32(seed + seat) };
+      return { kind: 'call', seat, call: bot.chooseCall ? bot.chooseCall(ctx) : randomCall(ctx) };
+    }
     case 'passing': {
       const next = state.phase.pass.selections.findIndex((s) => s === null);
       const seat = next as SeatIndex;
@@ -108,21 +126,41 @@ function playOneHand(
     throw new Error(`tournament: ${def.id} hand did not terminate`);
   }
   const scores = state.phase.result.handScores;
+  const winners = winnersOf(scores, def.lowScoreWins, def.partnerships);
   return {
     handNumber,
     scores: [scores[0], scores[1], scores[2], scores[3]] as const,
-    winner: winnerOf(scores, def.lowScoreWins),
+    winner: winners.length === 1 ? winners[0]! : null,
+    winners,
   };
 }
 
-function winnerOf(
+/**
+ * The winning seat(s) of a hand. Free-for-all: the uniquely best seat, or none
+ * on a tie. Partnership: the uniquely best partnership's BOTH seats (partners
+ * share the top score, so a per-seat strict winner never exists), or none when
+ * the two partnerships tie.
+ */
+function winnersOf(
   scores: readonly [number, number, number, number],
   lowScoreWins: boolean,
-): SeatIndex | null {
+  partnerships?: Partnerships,
+): readonly SeatIndex[] {
+  const better = (a: number, b: number) => (lowScoreWins ? a < b : a > b);
+
+  if (partnerships) {
+    const [pa, pb] = partnerships;
+    const aScore = scores[pa[0]];
+    const bScore = scores[pb[0]];
+    if (better(aScore, bScore)) return pa;
+    if (better(bScore, aScore)) return pb;
+    return []; // partnerships tied
+  }
+
   const target = lowScoreWins ? Math.min(...scores) : Math.max(...scores);
   const seats: SeatIndex[] = [];
   for (const s of [0, 1, 2, 3] as const) if (scores[s] === target) seats.push(s);
-  return seats.length === 1 ? seats[0]! : null;
+  return seats.length === 1 ? seats : [];
 }
 
 // ─── Sync (small N) and async-chunked (large N) drivers ─────────────────────
@@ -221,15 +259,17 @@ export function statsFor(history: readonly HandResult[], lowScoreWins: boolean):
       if (h.scores[i] > maxes[i]) maxes[i] = h.scores[i];
       if (h.scores[i] === 0) zeros[i]++;
       allScores[i]!.push(h.scores[i]);
-      if (h.winner === i) {
+      // Partnership-aware: a hand credits every winning seat (both partners on a
+      // partnership win), so Spades/Bridge no longer report every hand as a tie.
+      if (h.winners.includes(i)) {
         cur[i]++;
+        wins[i]++;
         if (cur[i] > longest[i]) longest[i] = cur[i];
       } else {
         cur[i] = 0;
       }
     }
-    if (h.winner === null) tiedHands++;
-    else wins[h.winner]++;
+    if (h.winners.length === 0) tiedHands++;
     const lo = Math.min(...h.scores);
     const hi = Math.max(...h.scores);
     const bestVal = lowScoreWins ? lo : hi;

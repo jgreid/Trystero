@@ -16,6 +16,7 @@
 import {
   forecasterBot,
   randomBot,
+  randomCall,
   saboteurBot,
   tacticianBot,
   makeStrategistBot,
@@ -78,6 +79,12 @@ function nextMove(
         ? bot.choosePass(ctx)
         : state.hands[seat].slice(0, def.passing?.passSize ?? 0);
       return { kind: 'passSelect', seat, cards };
+    }
+    case 'auction': {
+      const seat = state.phase.toCall;
+      const bot = bots[seat]!;
+      const ctx = { state, def, seat, rng: rngPool.get(`bid:${seat}`)! };
+      return { kind: 'call', seat, call: bot.chooseCall ? bot.chooseCall(ctx) : randomCall(ctx) };
     }
     case 'playing': {
       const seat = state.phase.currentPlayer;

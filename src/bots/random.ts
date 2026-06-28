@@ -1,7 +1,8 @@
 // Random bot. Uniformly picks a legal card, uniform bid, uniform pass selection.
 // Baseline. Useful as a sanity opponent and as a fallback rollout policy.
 
-import type { Card, GameDef, HandState, PRNG, SeatIndex } from '../core/types.js';
+import type { Call, Card, GameDef, HandState, PRNG, SeatIndex, Strain } from '../core/types.js';
+import { teamOf } from '../core/types.js';
 import type { BotContext, BotStrategy } from './types.js';
 
 export function randomChooseCard({ state, def, seat, rng }: BotContext): Card {
@@ -35,12 +36,37 @@ export function randomPass({ state, def, seat, rng }: BotContext): readonly Card
   return picks;
 }
 
+const ALL_STRAINS: readonly Strain[] = ['clubs', 'diamonds', 'hearts', 'spades', 'notrump'];
+const ALL_LEVELS = [1, 2, 3, 4, 5, 6, 7] as const;
+
+/**
+ * Bridge: pick a uniform LEGAL auction call. Enumerates every candidate call
+ * (pass / double / redouble / 35 bids) and filters via the def's auction
+ * protocol — so it stays independent of the auction module's internals and
+ * works as the baseline / rollout / fallback call policy. Pass is always legal,
+ * so the legal set is never empty.
+ */
+export function randomCall({ state, def, seat, rng }: BotContext): Call {
+  if (state.phase.kind !== 'auction') throw new Error('randomCall: not in auction phase');
+  if (!def.auction || !def.partnerships) throw new Error('randomCall: game has no auction/partnerships');
+  const phase = state.phase;
+  const side = teamOf(def.partnerships, seat);
+  const candidates: Call[] = [{ kind: 'pass' }, { kind: 'double' }, { kind: 'redouble' }];
+  for (const level of ALL_LEVELS) {
+    for (const strain of ALL_STRAINS) candidates.push({ kind: 'bid', level, strain });
+  }
+  const legal = candidates.filter((c) => def.auction!.isLegalCall(phase, c, side));
+  if (legal.length === 0) return { kind: 'pass' };
+  return legal[rng.nextInt(legal.length)]!;
+}
+
 export const randomBot: BotStrategy = {
   id: 'random',
   name: 'Random',
   chooseCard: randomChooseCard,
   chooseBid: randomBid,
   choosePass: randomPass,
+  chooseCall: randomCall,
 };
 
 // Internal use: pickRandomLegal for rollout policies / smoke harnesses.

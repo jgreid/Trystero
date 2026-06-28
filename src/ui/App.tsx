@@ -22,8 +22,11 @@ import { pickRandomBotNames } from './data/names.js';
 import { passReceiver } from './data/seatPosition.js';
 import { activeHumanSeatOf, decideHandoff } from './data/handoff.js';
 import type { MatchSnapshot } from './data/persistence.js';
+import { AuctionBox } from './components/AuctionBox.js';
 import { BidPicker } from './components/BidPicker.js';
+import { DummyHand } from './components/DummyHand.js';
 import { HandFan } from './components/HandFan.js';
+import { VulnerabilityBadge } from './components/VulnerabilityBadge.js';
 import { HandSummaryModal } from './components/HandSummaryModal.js';
 import { HandoffOverlay } from './components/HandoffOverlay.js';
 import { Header } from './components/Header.js';
@@ -66,6 +69,7 @@ const TournamentSummary = lazy(() =>
 );
 import { cumulativeKey } from './data/tournament.js';
 import type {
+  Call,
   Card,
   CompletedTrick,
   HandState,
@@ -221,15 +225,25 @@ function LocalApp({ settingsResult }: LocalAppProps) {
   }, [activeHumanSeat, viewerSeat, handoffTarget, settings.seats]);
 
   // ─── Phase-action callbacks ─────────────────────────────────────────────
+  const contract = hand.contract ?? null;
   const handleHumanPlay = (card: Card) => {
     if (hand.phase.kind !== 'playing') return;
-    if (hand.phase.currentPlayer !== viewerSeat) return;
-    submit({ kind: 'play', seat: viewerSeat, card });
+    const cp = hand.phase.currentPlayer;
+    // Bridge: the declarer also plays the dummy's turns. The move is recorded
+    // for the seat on turn (the card source); only its controller may submit it.
+    const controller = contract && cp === contract.dummy ? contract.declarer : cp;
+    if (controller !== viewerSeat) return;
+    submit({ kind: 'play', seat: cp, card });
   };
   const handleHumanBid = (bid: number) => {
     if (hand.phase.kind !== 'bidding') return;
     if (hand.phase.bidder !== viewerSeat) return;
     submit({ kind: 'bid', seat: viewerSeat, bid } as Move);
+  };
+  const handleHumanCall = (call: Call) => {
+    if (hand.phase.kind !== 'auction') return;
+    if (hand.phase.toCall !== viewerSeat) return;
+    submit({ kind: 'call', seat: viewerSeat, call });
   };
   const handleHumanPass = (cards: readonly Card[]) => {
     if (hand.phase.kind !== 'passing') return;
@@ -265,6 +279,8 @@ function LocalApp({ settingsResult }: LocalAppProps) {
         setAnnouncement('Hand complete.');
       } else if (hand.phase.kind === 'bidding') {
         setAnnouncement('Bidding phase.');
+      } else if (hand.phase.kind === 'auction') {
+        setAnnouncement('Auction phase.');
       } else if (hand.phase.kind === 'passing') {
         setAnnouncement('Passing phase.');
       }
@@ -291,12 +307,20 @@ function LocalApp({ settingsResult }: LocalAppProps) {
     activeHumanSeat !== null && activeHumanSeat === viewerSeat && !showHandoff;
   const humanIsBidding =
     humanIsActive && hand.phase.kind === 'bidding' && hand.phase.bidder === viewerSeat;
+  const humanIsAuctioning =
+    humanIsActive && hand.phase.kind === 'auction' && hand.phase.toCall === viewerSeat;
   const humanIsPassing =
     humanIsActive &&
     hand.phase.kind === 'passing' &&
     hand.phase.pass.selections[viewerSeat] === null;
-  const humanIsPlaying =
-    humanIsActive && hand.phase.kind === 'playing' && hand.phase.currentPlayer === viewerSeat;
+  // Bridge: the viewer is "playing" when it's their own seat's turn OR (they are
+  // the declarer and it is the dummy's turn). humanIsActive already encodes the
+  // controller mapping (activeHumanSeatOf), so this holds for declarer-plays-dummy.
+  const humanIsPlaying = humanIsActive && hand.phase.kind === 'playing';
+  // The declarer sees the dummy as interactive; everyone sees it face-up once
+  // it's exposed (after the opening lead).
+  const viewerIsDeclarer = contract != null && contract.declarer === viewerSeat;
+  const dummyExposed = hand.phase.kind === 'playing' && hand.exposedSeat != null;
 
   return (
     <div
@@ -406,6 +430,9 @@ function LocalApp({ settingsResult }: LocalAppProps) {
               cumulativeScores={match.cumulativeScores as readonly [number, number, number, number]}
             />
           )}
+          {hand.vulnerability && (
+            <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />
+          )}
           <MatchBadge
             match={match}
             lowScoreWins={def.lowScoreWins}
@@ -434,6 +461,15 @@ function LocalApp({ settingsResult }: LocalAppProps) {
             label={playerNames[viewerSeat] === 'You' ? 'your bid' : `${playerNames[viewerSeat]} bids`}
           />
         )}
+        {humanIsAuctioning && (
+          <AuctionBox
+            def={def}
+            state={hand}
+            seat={viewerSeat}
+            onCall={handleHumanCall}
+            label={playerNames[viewerSeat] === 'You' ? 'your call' : `${playerNames[viewerSeat]} calls`}
+          />
+        )}
         {humanIsPassing && (
           <PassPicker
             def={def}
@@ -442,7 +478,22 @@ function LocalApp({ settingsResult }: LocalAppProps) {
             receiverName={passReceiverName(hand, playerNames, viewerSeat)}
           />
         )}
-        {(hand.phase.kind === 'playing' || hand.phase.kind === 'bidding') && (
+        {/* Bridge: the exposed dummy, face-up to all once the opening lead is made;
+            interactive only for the declarer (HandFan further restricts to the
+            dummy's turn). */}
+        {dummyExposed && hand.exposedSeat != null && (
+          <DummyHand
+            def={def}
+            state={hand}
+            dummySeat={hand.exposedSeat}
+            dummyName={playerNames[hand.exposedSeat]}
+            enabled={viewerIsDeclarer && !showSummary && !trickHoldActive}
+            {...(viewerIsDeclarer ? { onPlay: handleHumanPlay } : {})}
+          />
+        )}
+        {(hand.phase.kind === 'playing' ||
+          hand.phase.kind === 'bidding' ||
+          hand.phase.kind === 'auction') && (
           <HandFan
             def={def}
             state={hand}
@@ -605,6 +656,7 @@ function passReceiverName(
 
 function phaseSubtitle(state: HandState): string | undefined {
   if (state.phase.kind === 'bidding') return 'your bid';
+  if (state.phase.kind === 'auction') return 'your call';
   if (state.phase.kind === 'passing') {
     return 'choose 3 cards to pass';
   }

@@ -389,13 +389,20 @@ export class InProcessServer {
     }
     this.lastSeqByPlayer.set(msg.playerId, msg.seq);
 
-    // Verify the move is from the right seat.
+    // Verify the move is from the player authorized to act for that seat. For
+    // every game this is "you may only move your own seat"; Bridge's
+    // controllerForSeat lets the declarer's player submit moves for the dummy
+    // seat (declarer plays the dummy). The engine still validates that move.seat
+    // is the seat on turn — only WHO may submit it gains this indirection.
     const seat = this.seatFor(msg.playerId);
-    if (seat === undefined || seat !== msg.move.seat) {
+    const controller = this.opts.def.controllerForSeat
+      ? this.opts.def.controllerForSeat(this.hand, msg.move.seat)
+      : msg.move.seat;
+    if (seat === undefined || seat !== controller) {
       this.sendTo(msg.playerId, {
         kind: 'error',
         code: 'not-your-turn',
-        message: `playerId ${msg.playerId} is at seat ${String(seat)}, move claims seat ${msg.move.seat}`,
+        message: `playerId ${msg.playerId} is at seat ${String(seat)}, not authorized to act for seat ${msg.move.seat}`,
         seq: msg.seq,
       });
       return;

@@ -12,20 +12,25 @@
 //     roll its scores into the match.
 
 import type {
+  AuctionPhase,
+  Call,
   Card,
   CompletedTrick,
+  Contract,
   GameDef,
   HandPhase,
+  HandScoreResult,
   HandState,
   MatchState,
   Move,
   PassingState,
   PRNG,
   Play,
+  SeatedCall,
   SeatIndex,
   SeatTuple,
 } from './types.js';
-import { InvalidMoveError, SEATS, isSpecialCard, mapSeats, setSeat } from './types.js';
+import { InvalidMoveError, SEATS, isSpecialCard, mapSeats, setSeat, teamOf } from './types.js';
 import { buildDeck } from '../modules/deck.js';
 import { shuffle } from '../modules/prng.js';
 import { determineWinner, nextLeadSuit } from '../modules/trickWinner.js';
@@ -83,6 +88,9 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     completedTricks: [],
     bids: initial.bids,
     phase: initial.phase,
+    // Bridge: stamp this board's vulnerability from the board number (absent for
+    // games without it, so their HandState is byte-identical).
+    ...(def.vulnerabilityForBoard ? { vulnerability: def.vulnerabilityForBoard(handNumber) } : {}),
   };
 }
 
@@ -92,6 +100,8 @@ export function applyMove(def: GameDef, state: HandState, move: Move): HandState
   switch (move.kind) {
     case 'bid':
       return applyBid(def, state, move);
+    case 'call':
+      return applyCall(def, state, move);
     case 'passSelect':
       return applyPassSelect(def, state, move);
     case 'play':
@@ -151,6 +161,113 @@ function computeHookForbidden(
   const sumSoFar = bids.reduce<number>((s, b) => s + (b ?? 0), 0);
   const forbidden = handSize - sumSoFar;
   return forbidden >= 0 && forbidden <= handSize ? forbidden : null;
+}
+
+// ─── Auction (Bridge) ───────────────────────────────────────────────────────
+//
+// The auction is a distinct phase from single-round `bidding`. The engine's role
+// is generic orchestration: it guards turn order, asks `def.auction` whether a
+// call is legal / the auction is complete, folds the call into the phase, and on
+// completion asks the def to derive the contract. All Bridge-specific knowledge
+// (bid ordering, declarer = first-of-side-to-name-strain) lives behind the
+// AuctionProtocol; the engine never branches on game identity.
+
+function applyCall(def: GameDef, state: HandState, move: { seat: SeatIndex; call: Call }): HandState {
+  if (state.phase.kind !== 'auction') {
+    throw new InvalidMoveError(`call: phase is ${state.phase.kind}, not auction`, move as Move);
+  }
+  if (!def.auction) {
+    throw new InvalidMoveError(`call: game ${def.id} has no auction`, move as Move);
+  }
+  if (!def.partnerships) {
+    throw new InvalidMoveError(`call: game ${def.id} has an auction but no partnerships`, move as Move);
+  }
+  const phase = state.phase;
+  if (phase.toCall !== move.seat) {
+    throw new InvalidMoveError(`call: out of turn (expected seat ${phase.toCall})`, move as Move);
+  }
+  const side = teamOf(def.partnerships, move.seat);
+  if (!def.auction.isLegalCall(phase, move.call, side)) {
+    throw new InvalidMoveError(`call: ${describeCall(move.call)} is not legal`, move as Move);
+  }
+
+  const nextPhase = foldCall(phase, { seat: move.seat, call: move.call });
+
+  if (def.auction.isComplete(nextPhase)) {
+    const contract = def.auction.deriveContract(nextPhase.calls, def.partnerships);
+    return advanceFromAuction(def, { ...state, phase: nextPhase }, contract);
+  }
+  return { ...state, phase: nextPhase };
+}
+
+/**
+ * Fold a call into the auction phase. Generic: it interprets the call against
+ * the phase shape (standingBid / doubling / consecutivePasses) without any
+ * bid-ordering knowledge — ordering only governs *legality*, which the protocol
+ * already checked. A bid resets doubling and the pass count; double/redouble set
+ * the doubling state and reset the pass count; a pass increments it.
+ */
+function foldCall(phase: AuctionPhase, sc: SeatedCall): AuctionPhase {
+  const calls = [...phase.calls, sc];
+  const toCall = ((sc.seat + 1) % 4) as SeatIndex;
+  switch (sc.call.kind) {
+    case 'bid':
+      return {
+        kind: 'auction',
+        toCall,
+        calls,
+        standingBid: { level: sc.call.level, strain: sc.call.strain, by: sc.seat },
+        doubling: 'none',
+        consecutivePasses: 0,
+      };
+    case 'double':
+      return { ...phase, toCall, calls, doubling: 'doubled', consecutivePasses: 0 };
+    case 'redouble':
+      return { ...phase, toCall, calls, doubling: 'redoubled', consecutivePasses: 0 };
+    case 'pass':
+      return { ...phase, toCall, calls, consecutivePasses: phase.consecutivePasses + 1 };
+  }
+}
+
+function describeCall(call: Call): string {
+  switch (call.kind) {
+    case 'bid':
+      return `${call.level}${call.strain}`;
+    case 'pass':
+      return 'pass';
+    case 'double':
+      return 'double';
+    case 'redouble':
+      return 'redouble';
+  }
+}
+
+const ZERO_SCORE_RESULT: HandScoreResult = {
+  handScores: [0, 0, 0, 0],
+  raw: [0, 0, 0, 0],
+  floored: [false, false, false, false],
+  breakdown: [{ passedOut: true }, { passedOut: true }, { passedOut: true }, { passedOut: true }],
+};
+
+function advanceFromAuction(def: GameDef, state: HandState, contract: Contract | null): HandState {
+  // Passed-out hand (no contract): score 0 for everyone and advance. No redeal
+  // in v1 — a passed-out board is a real zero board (STAGE6_BRIDGE_PLAN.md D7).
+  if (contract === null) {
+    return { ...state, contract: null, phase: { kind: 'scoring', result: ZERO_SCORE_RESULT } };
+  }
+  const trumpSuit = contract.strain === 'notrump' ? null : contract.strain;
+  // Resolve the declaring side's vulnerability from this board's vulnerability
+  // (stamped at deal time) — game-agnostic via def.partnerships (pair 0 = N-S).
+  const vul = state.vulnerability ?? { ns: false, ew: false };
+  const declarerSide = def.partnerships ? teamOf(def.partnerships, contract.declarer) : 0;
+  const declarerVulnerable = declarerSide === 0 ? vul.ns : vul.ew;
+  const withContract: HandState = {
+    ...state,
+    trump: { suit: trumpSuit, ineligible: null },
+    contract,
+    declarerVulnerable,
+  };
+  return startPlaying(def, withContract);
 }
 
 // ─── Passing ────────────────────────────────────────────────────────────────
@@ -266,6 +383,18 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
   const newPlays: Play[] = [...state.phase.trick.plays, { seat: move.seat, card }];
   const newLeadSuit = nextLeadSuit(state.phase.trick.leadSuit, card);
 
+  // Bridge: the opening lead (first play of the playing phase) exposes the
+  // dummy. We stamp a single engine-owned `exposedSeat` so the projection /
+  // determinize / UI never re-derive (and desync) the exposure moment. Empty
+  // for every non-auction game and every later play, so those paths are
+  // byte-identical to before (the field stays absent / carried via `...state`).
+  const exposedOverride =
+    state.contract != null &&
+    state.completedTricks.length === 0 &&
+    state.phase.trick.plays.length === 0
+      ? { exposedSeat: state.contract.dummy }
+      : {};
+
   const upd = def.onCardPlayed({
     trump: state.trump,
     breakStatus: state.breakStatus,
@@ -298,6 +427,7 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
       const completed_ = [...state.completedTricks, completed];
       const preScoring: HandState = {
         ...state,
+        ...exposedOverride,
         hands: newHands,
         wonCards: newWonCards,
         trump: upd.trump,
@@ -312,6 +442,7 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
 
     return {
       ...state,
+      ...exposedOverride,
       hands: newHands,
       wonCards: newWonCards,
       trump: upd.trump,
@@ -328,6 +459,7 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
 
   return {
     ...state,
+    ...exposedOverride,
     hands: newHands,
     trump: upd.trump,
     breakStatus: upd.breakStatus,
@@ -369,7 +501,7 @@ function startPassing(def: GameDef, state: HandState): HandState {
 }
 
 function startPlaying(def: GameDef, state: HandState): HandState {
-  const leader = def.firstLeader({ hands: state.hands, dealer: state.dealer });
+  const leader = def.firstLeader({ hands: state.hands, dealer: state.dealer, contract: state.contract ?? null });
   const phase: HandPhase = {
     kind: 'playing',
     trick: { leadSuit: null, plays: [] },
