@@ -26,6 +26,7 @@ import { AuctionBox } from './components/AuctionBox.js';
 import { BidPicker } from './components/BidPicker.js';
 import { DummyHand } from './components/DummyHand.js';
 import { HandFan } from './components/HandFan.js';
+import { VulnerabilityBadge } from './components/VulnerabilityBadge.js';
 import { HandSummaryModal } from './components/HandSummaryModal.js';
 import { HandoffOverlay } from './components/HandoffOverlay.js';
 import { Header } from './components/Header.js';
@@ -428,6 +429,9 @@ function LocalApp({ settingsResult }: LocalAppProps) {
               playerNames={playerNames}
               cumulativeScores={match.cumulativeScores as readonly [number, number, number, number]}
             />
+          )}
+          {hand.vulnerability && (
+            <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />
           )}
           <MatchBadge
             match={match}

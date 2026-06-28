@@ -294,6 +294,24 @@ export function bridgeContractScore(
   };
 }
 
+/**
+ * Per-partnership vulnerability for a board, via the canonical 16-board duplicate
+ * cycle (index 0 = N-S, 1 = E-W). Deterministic from the board number — no
+ * cross-deal state. (None: 1,8,11,14 · N-S: 2,5,12,15 · E-W: 3,6,9,16 ·
+ * Both: 4,7,10,13.)
+ */
+const VULNERABILITY_CYCLE: readonly { readonly ns: boolean; readonly ew: boolean }[] = [
+  { ns: false, ew: false }, { ns: true, ew: false }, { ns: false, ew: true }, { ns: true, ew: true }, // boards 1–4
+  { ns: true, ew: false }, { ns: false, ew: true }, { ns: true, ew: true }, { ns: false, ew: false }, // 5–8
+  { ns: false, ew: true }, { ns: true, ew: true }, { ns: false, ew: false }, { ns: true, ew: false }, // 9–12
+  { ns: true, ew: true }, { ns: false, ew: false }, { ns: true, ew: false }, { ns: false, ew: true }, // 13–16
+];
+
+export function vulnerabilityForBoard(boardNumber: number): { readonly ns: boolean; readonly ew: boolean } {
+  const idx = (((boardNumber - 1) % 16) + 16) % 16;
+  return VULNERABILITY_CYCLE[idx]!;
+}
+
 /** Span of realistic per-board scores, for MCTS reward normalization (botHints). */
 export function bridgeScoreRange(): { readonly min: number; readonly max: number } {
   // Scores are non-negative in the v1 model; the realistic ceiling is a

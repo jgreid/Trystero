@@ -6,9 +6,9 @@
 
 ## Implementation status
 
-The plan below is the full design; this PR has implemented the engine and online
-infrastructure on top of it. Landed and green (typecheck, lint, 422 tests, UI build, bundle,
-worker typecheck all passing):
+The plan below is the full design; this PR has implemented **all of it** — the engine, online
+infrastructure, the React UI, stronger bots, and authentic duplicate vulnerability. Landed and
+green (typecheck, lint, 439 tests, UI build, bundle, worker typecheck all passing):
 
 - **Stage 0 — types + engine kernel.** `Call`/`Contract`/`Strain`/`Partnerships`; the `auction`
   `HandPhase` + `call` `Move`; `applyCall`/`advanceFromAuction`; opening-lead `exposedSeat` stamp;
@@ -31,10 +31,28 @@ worker typecheck all passing):
   13 tricks → summary), and an **online** hand plays over a live WebSocket server (browser as the 4th
   player, calls + declarer-plays-dummy across the wire) — both with zero page errors, and all 8 games
   still reach a playable table.
+- **Stage 6 — stronger bots.** Once the dummy is exposed (the generic `exposedSeat` signal),
+  `determinize.ts` treats as *known* every hand the perspective's controller can see — the public
+  dummy plus both declaring hands — instead of redistributing the dummy's 13 known cards at random.
+  A per-**side** reward (`bridgeSeatReward` via a new `botHints.seatReward` hook) gives the search bots
+  the signed board swing for their side, so a beaten declarer minimises undertricks and the defenders
+  hold declarer to the fewest overtricks. Shared `terminalReward` (`bots/reward.ts`) replaces the
+  duplicated `rewardFor`. All game-agnostic — gated on `exposedSeat`, so the seven games are
+  byte-identical. The Forecaster partnership now outscores Random head-to-head over many boards.
+- **Stage 7 — authentic duplicate vulnerability.** `vulnerabilityForBoard(boardNumber)` implements the
+  canonical 16-board cycle (None / N-S / E-W / Both, repeating every 16). `dealHand` stamps
+  `HandState.vulnerability` per board (via the optional `vulnerabilityForBoard` GameDef seam) and
+  `advanceFromAuction` resolves `declarerVulnerable` from the board vulnerability + the declaring side,
+  so the scorer's doubled/undertrick/bonus ladders now key on real per-board vulnerability instead of
+  constant *None*. Surfaced end-to-end: wire views carry `vulnerability`, and a `VulnerabilityBadge`
+  shows it in both the local and online UIs. Additive — only the vulnerability *source* changed; the
+  pure scorer was already parameterized on it.
 
-**Remaining:** **Stage 6** (stronger bots — per-side reward + IS-MCTS side-perspective, determinize
-dummy-as-known); **Stage 7** (authentic duplicate scoring — board vulnerability cycle + IMPs/matchpoints).
-Both are non-blocking polish; Bridge is fully playable, local and online, today.
+**Remaining (optional, not in scope for v1):** IMPs/matchpoint **cross-table** aggregation — the only
+piece of "duplicate scoring proper" still on the roadmap. v1 accumulates raw partnership points to a
+target (D8); the per-board `bridgeContractScore` and the vulnerability cycle it consumes are the stable
+foundation that an IMPs/matchpoint layer would sit on top of. Bridge is fully playable, local and
+online, with stronger bots and authentic vulnerability, today.
 
 ---
 

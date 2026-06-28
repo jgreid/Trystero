@@ -88,6 +88,9 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     completedTricks: [],
     bids: initial.bids,
     phase: initial.phase,
+    // Bridge: stamp this board's vulnerability from the board number (absent for
+    // games without it, so their HandState is byte-identical).
+    ...(def.vulnerabilityForBoard ? { vulnerability: def.vulnerabilityForBoard(handNumber) } : {}),
   };
 }
 
@@ -253,9 +256,11 @@ function advanceFromAuction(def: GameDef, state: HandState, contract: Contract |
     return { ...state, contract: null, phase: { kind: 'scoring', result: ZERO_SCORE_RESULT } };
   }
   const trumpSuit = contract.strain === 'notrump' ? null : contract.strain;
-  // v1: vulnerability is constant None (STAGE6_BRIDGE_PLAN.md D5). The board-cycle
-  // resolution will replace this single line in Stage 7.
-  const declarerVulnerable = false;
+  // Resolve the declaring side's vulnerability from this board's vulnerability
+  // (stamped at deal time) — game-agnostic via def.partnerships (pair 0 = N-S).
+  const vul = state.vulnerability ?? { ns: false, ew: false };
+  const declarerSide = def.partnerships ? teamOf(def.partnerships, contract.declarer) : 0;
+  const declarerVulnerable = declarerSide === 0 ? vul.ns : vul.ew;
   const withContract: HandState = {
     ...state,
     trump: { suit: trumpSuit, ineligible: null },

@@ -21,7 +21,7 @@ import type { AuctionProtocol, GameDef, HandPhase, Partnerships, SeatIndex } fro
 import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDeclarer } from '../modules/firstLeader.js';
-import { composeScoring, bridgeScoring, bridgeSeatReward } from '../modules/scoring.js';
+import { composeScoring, bridgeScoring, bridgeSeatReward, vulnerabilityForBoard } from '../modules/scoring.js';
 import {
   deriveContract,
   firstCaller,
@@ -61,6 +61,8 @@ export const bridge: GameDef = {
   phaseSequence: ['auction', 'playing', 'scoring'],
   auction: bridgeAuction,
   partnerships: BRIDGE_PARTNERSHIPS,
+  // Vulnerability follows the canonical 16-board duplicate cycle (pair 0 = N-S).
+  vulnerabilityForBoard,
 
   // Declarer plays the dummy's cards: the controller of the dummy seat is the
   // declarer once the contract is set. Consumed by the server's authorization
@@ -112,5 +114,6 @@ export const bridge: GameDef = {
     'declarer’s partner becomes the dummy, exposed face-up and played by the declarer. Score per ' +
     'board: made contracts earn trick points + part-score/game/slam bonuses (doubled/redoubled and ' +
     'vulnerability adjust the stakes); defeated contracts pay undertrick penalties to the defenders. ' +
-    'First partnership to the target wins. (v1: constant non-vulnerable, raw-point scoring, simple bots.)',
+    'Vulnerability follows the standard 16-board cycle, raising both the bonuses and the penalties. ' +
+    'First partnership to the target wins.',
 };

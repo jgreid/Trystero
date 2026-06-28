@@ -53,6 +53,7 @@ import { AuctionBox } from './components/AuctionBox.js';
 import { BidPicker } from './components/BidPicker.js';
 import { DummyHand } from './components/DummyHand.js';
 import { HandFan } from './components/HandFan.js';
+import { VulnerabilityBadge } from './components/VulnerabilityBadge.js';
 import { LiveAnnouncer } from './components/LiveAnnouncer.js';
 import { MatchBadge } from './components/MatchBadge.js';
 import { PassPicker } from './components/PassPicker.js';
@@ -357,6 +358,9 @@ function RemoteBoard({
           )}
           {board === 'avoidance' && (
             <HeartsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />
+          )}
+          {hand.vulnerability && (
+            <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />
           )}
           <MatchBadge
             match={match}

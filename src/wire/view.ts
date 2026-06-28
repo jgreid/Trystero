@@ -38,8 +38,7 @@ const dummyExposureOf = (state: HandState): { dummySeat: SeatIndex | null; dummy
   return { dummySeat, dummyHand: dummySeat !== null ? state.hands[dummySeat] : null };
 };
 
-// v1: vulnerability is constant non-vulnerable (STAGE6_BRIDGE_PLAN.md D5).
-const VULNERABILITY_V1 = { ns: false, ew: false } as const;
+const NOT_VULNERABLE = { ns: false, ew: false } as const;
 
 /** Build a PlayerView from a full server-side HandState for `seat`. */
 export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
@@ -59,7 +58,7 @@ export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
     contract: state.contract ?? null,
     dummySeat,
     dummyHand,
-    vulnerability: VULNERABILITY_V1,
+    vulnerability: state.vulnerability ?? NOT_VULNERABLE,
     phase: projectPhaseFor(state.phase, seat),
   };
 }
@@ -83,7 +82,7 @@ export function projectForSpectator(state: HandState): SpectatorView {
     contract: state.contract ?? null,
     dummySeat,
     dummyHand,
-    vulnerability: VULNERABILITY_V1,
+    vulnerability: state.vulnerability ?? NOT_VULNERABLE,
     phase: projectPhaseForSpectator(state.phase),
   };
 }

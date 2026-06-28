@@ -225,8 +225,15 @@ export interface HandState {
    */
   readonly contract?: Contract | null;
   /**
-   * Bridge: whether the declaring side is vulnerable, resolved at auction-end.
-   * The pure scoring stage reads only this (it never sees MatchState). v1 = false.
+   * Bridge: this board's per-partnership vulnerability, stamped at deal time
+   * from the board number (the 16-board duplicate cycle). The UI badge reads it;
+   * scoring reads the resolved `declarerVulnerable` below.
+   */
+  readonly vulnerability?: { readonly ns: boolean; readonly ew: boolean };
+  /**
+   * Bridge: whether the declaring side is vulnerable, resolved at auction-end
+   * from `vulnerability` + the declaring side. The pure scoring stage reads only
+   * this (it never sees MatchState).
    */
   readonly declarerVulnerable?: boolean;
   /**
@@ -383,6 +390,13 @@ export interface GameDef {
   readonly auction?: AuctionProtocol;
   /** Fixed partnership pairing for partnership games (Bridge, Spades): `[[0,2],[1,3]]`. */
   readonly partnerships?: Partnerships;
+  /**
+   * Bridge: this board's per-partnership vulnerability as a function of the board
+   * number (the 16-board duplicate cycle). Stamped onto HandState at deal time;
+   * `partnerships[0]` is treated as N-S, `partnerships[1]` as E-W. Absent for
+   * games without vulnerability.
+   */
+  readonly vulnerabilityForBoard?: (boardNumber: number) => { readonly ns: boolean; readonly ew: boolean };
   /**
    * Which seat is authorized to submit moves for `seat` (default: identity).
    * Bridge maps the dummy seat to the declarer once the contract is set, so the
