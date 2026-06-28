@@ -23,9 +23,16 @@ export function activeHumanSeatOf(hand: HandState, seats: Seats): SeatIndex | nu
     const s = hand.phase.bidder;
     return seats[s] === 'human' ? s : null;
   }
-  if (hand.phase.kind === 'playing') {
-    const s = hand.phase.currentPlayer;
+  if (hand.phase.kind === 'auction') {
+    const s = hand.phase.toCall;
     return seats[s] === 'human' ? s : null;
+  }
+  if (hand.phase.kind === 'playing') {
+    const cp = hand.phase.currentPlayer;
+    // Bridge: the declarer controls (and plays) the dummy's turn, so the human
+    // on the clock is the declarer, not the dummy seat.
+    const controller = hand.contract && cp === hand.contract.dummy ? hand.contract.declarer : cp;
+    return seats[controller] === 'human' ? controller : null;
   }
   if (hand.phase.kind === 'passing') {
     for (const i of [0, 1, 2, 3] as const) {

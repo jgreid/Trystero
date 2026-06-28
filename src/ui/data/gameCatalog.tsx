@@ -9,6 +9,7 @@
 
 import type { ReactNode } from 'react';
 import {
+  bridge,
   diminishingWhist,
   hearts,
   ohHell,
@@ -26,7 +27,8 @@ export type GameId =
   | 'hearts'
   | 'wizard'
   | 'diminishingWhist'
-  | 'spades';
+  | 'spades'
+  | 'bridge';
 
 export interface GameCatalogEntry {
   readonly id: GameId;
@@ -213,6 +215,39 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       },
     ],
   },
+  bridge: {
+    id: 'bridge',
+    def: bridge,
+    era: '1920s',
+    tagline: 'The auction. The dummy. The contract.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Bridge')} is the {emphasis('partnership')} masterpiece. A
+        multi-round {italic('auction')} sets the contract; the declarer’s partner
+        becomes the {emphasis('dummy')}, laid face-up and played by the declarer.
+        Make your contract for points — or set the opponents.
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Partners (S, N) vs (W, E). 13 cards each. Dealer opens the auction.' },
+      {
+        num: '02',
+        text: 'Bid a level (1–7) and a strain (♣ ♦ ♥ ♠ NT), or Pass / Double / Redouble. Three passes end it.',
+      },
+      {
+        num: '03',
+        text: 'The final bid is the contract; its strain is trump (or No-Trump). The first of the side to name it declares.',
+      },
+      {
+        num: '04',
+        text: 'Left of declarer leads; the dummy is exposed and played by the declarer.',
+      },
+      {
+        num: '05',
+        text: 'Make the contract for trick points + bonuses; go down and the defenders score. (v1: not vulnerable.)',
+      },
+    ],
+  },
 };
 
 export const GAME_ORDER: readonly GameId[] = [
@@ -223,6 +258,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'wizard',
   'diminishingWhist',
   'spades',
+  'bridge',
 ] as const;
 
 export const getCatalogEntry = (id: GameId): GameCatalogEntry => GAME_CATALOG[id];
@@ -243,4 +279,5 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   wizard: 'tricks',
   diminishingWhist: 'tricks',
   spades: 'tricks',
+  bridge: 'tricks',
 };

@@ -21,6 +21,7 @@ import type {
 } from '../../core/types.js';
 import { mulberry32, unseededPrng } from '../../modules/prng.js';
 import { BOTS } from '../../bots/index.js';
+import { randomCall } from '../../bots/random.js';
 import type { BotContext, BotStrategy } from '../../bots/types.js';
 import { BOT_SPEED_MS } from '../data/names.js';
 import type { BotSpeed } from '../data/names.js';
@@ -210,9 +211,19 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       const bot = resolveBot(seats[seat]);
       return bot !== null ? { seat, strategy: bot } : null;
     }
+    if (hand.phase.kind === 'auction') {
+      const seat = hand.phase.toCall;
+      const bot = resolveBot(seats[seat]);
+      return bot !== null ? { seat, strategy: bot } : null;
+    }
     if (hand.phase.kind === 'playing') {
       const seat = hand.phase.currentPlayer;
-      const bot = resolveBot(seats[seat]);
+      // Bridge: when it is the dummy's turn, the CONTROLLER (declarer) acts. If
+      // the controller is a human, no bot fires (the human plays the dummy).
+      const controller = def.controllerForSeat ? def.controllerForSeat(hand, seat) : seat;
+      const bot = resolveBot(seats[controller]);
+      // The bot still produces a move for the actor seat (`seat`) — chooseCard
+      // reads hand.hands[seat] (the dummy's cards) and emits move.seat = seat.
       return bot !== null ? { seat, strategy: bot } : null;
     }
     if (hand.phase.kind === 'passing') {
@@ -225,7 +236,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       return null;
     }
     return null;
-  }, [hand, match, seats]);
+  }, [hand, match, seats, def]);
 
   // Pause/step: when `paused` is true, the bot driver below is gated. A click
   // on Step increments `stepCounter`; the effect compares it to the
@@ -382,6 +393,10 @@ function chooseMoveForPhase(
     }
     const bid = strategy.chooseBid(ctx);
     return { kind: 'bid', seat: ctx.seat, bid };
+  }
+  if (state.phase.kind === 'auction') {
+    const call = strategy.chooseCall ? strategy.chooseCall(ctx) : randomCall(ctx);
+    return { kind: 'call', seat: ctx.seat, call };
   }
   if (state.phase.kind === 'passing') {
     if (!strategy.choosePass) {
