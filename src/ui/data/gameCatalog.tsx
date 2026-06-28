@@ -215,6 +215,10 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
         num: '04',
         text: 'Made bid: 10 × team bid + extras. Missed: −10 × team bid. First team to 500 wins.',
       },
+      {
+        num: '05',
+        text: 'Bid 0 to go nil: +100 to the team if you take no tricks, −100 if you take any.',
+      },
     ],
   },
   bridge: {

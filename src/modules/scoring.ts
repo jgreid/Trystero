@@ -146,9 +146,11 @@ export const wizardBidPayoff: ScoringStage = bidPayoffStage(wizardPayoff);
 // Both partners receive the same per-team value so the engine's per-seat
 // SeatTuple<number> contract holds without modification.
 //
-// v1 limitations (documented in src/games/spades.ts):
-//   - No sandbag accumulator (would need cross-hand match state).
-//   - No nil bonus (would need a per-seat side-channel; trivial follow-up).
+// Nil is supported: a seat that bids exactly 0 scores ±SPADES_NIL_BONUS for the
+// team (see spadesNilAdjust). Blind nil (declared before seeing the hand) would
+// need a bid-representation extension and a UI affordance — deferred.
+// Sandbags (the −100 per 10 accumulated overtricks penalty) need cross-hand
+// match state; that rides the engine's finalizeMatch accumulator seam.
 
 export const SPADES_PARTNERS: ReadonlyArray<readonly [SeatIndex, SeatIndex]> = [
   [0, 2],
@@ -166,13 +168,31 @@ export const spadesPartnerPayoff = (
   return -10 * teamBid;
 };
 
+/** Standard nil award: a nil contract is worth ±this to the team. */
+export const SPADES_NIL_BONUS = 100;
+
+/**
+ * Per-seat nil adjustment. A "nil" is an explicit bid of exactly 0: +bonus if
+ * that seat took no tricks, −bonus if it took any. A null/absent bid or any
+ * positive bid is not a nil and adjusts nothing. The nil bidder's tricks still
+ * count toward the team total (so a failed nil's tricks become team bags) — the
+ * team contract is the partner's bid, since nil contributes 0 to it.
+ */
+export function spadesNilAdjust(bid: number | null, tricks: number): number {
+  if (bid !== 0) return 0;
+  return tricks === 0 ? SPADES_NIL_BONUS : -SPADES_NIL_BONUS;
+}
+
 export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
   const bids = readBids(state.bids);
   const tricksBy = state.wonCards.map(tricksWon);
   for (const [a, b] of SPADES_PARTNERS) {
     const teamBid = (bids[a] ?? 0) + (bids[b] ?? 0);
     const teamTricks = (tricksBy[a] ?? 0) + (tricksBy[b] ?? 0);
-    const payoff = spadesPartnerPayoff(teamTricks, teamBid);
+    const nilA = spadesNilAdjust(state.bids[a] ?? null, tricksBy[a] ?? 0);
+    const nilB = spadesNilAdjust(state.bids[b] ?? null, tricksBy[b] ?? 0);
+    const base = spadesPartnerPayoff(teamTricks, teamBid);
+    const payoff = base + nilA + nilB;
     bump(acc.scores, a, payoff);
     bump(acc.scores, b, payoff);
     bump(acc.raw, a, payoff);
@@ -183,7 +203,10 @@ export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
       tricks: tricksBy[a] ?? 0,
       teamBid,
       teamTricks,
+      teamBase: base,
       teamPayoff: payoff,
+      nil: (state.bids[a] ?? null) === 0,
+      nilBonus: nilA,
       partner: b,
     };
     acc.breakdown[b] = {
@@ -192,7 +215,10 @@ export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
       tricks: tricksBy[b] ?? 0,
       teamBid,
       teamTricks,
+      teamBase: base,
       teamPayoff: payoff,
+      nil: (state.bids[b] ?? null) === 0,
+      nilBonus: nilB,
       partner: a,
     };
   }
