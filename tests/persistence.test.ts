@@ -13,7 +13,7 @@ import {
   type SettingsSnapshot,
 } from '../src/ui/data/persistence.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
-import { whist, hearts, bridge } from '../src/games/index.js';
+import { whist, hearts, bridge, spades } from '../src/games/index.js';
 import { tacticianBot } from '../src/bots/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import type { HandState, MatchState, Move, SeatIndex } from '../src/core/types.js';
@@ -215,6 +215,20 @@ describe('persistence: in-progress match round-trip', () => {
     expect(restored?.game).not.toBeUndefined();
     expect(restored?.game?.hand.phase.kind).toBe('auction');
     expect(restored?.game?.hand).toEqual(hand);
+  });
+
+  it('preserves the Spades sandbag accumulator (MatchState.aux) across reload', () => {
+    const rng = mulberry32(7);
+    const match = { ...makeMatch(spades, { targetScore: 500 }), aux: { bags: [7, 3] } };
+    const hand = dealHand(spades, match, rng);
+    saveState({
+      version: 1,
+      settings: { ...DEFAULT_SETTINGS, gameId: 'spades' },
+      game: { match, hand },
+    });
+    const restored = loadState();
+    expect(restored?.game?.match).toEqual(match);
+    expect((restored?.game?.match.aux as { bags?: number[] }).bags).toEqual([7, 3]);
   });
 
   it('rejects a game blob with a malformed hand', () => {

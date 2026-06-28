@@ -17,8 +17,11 @@ import type {
   Card,
   Contract,
   Doubling,
+  FinalizeMatchContext,
+  FinalizeMatchResult,
   HandScoreResult,
   HandState,
+  MatchAux,
   SeatIndex,
   SeatTuple,
   Strain,
@@ -170,6 +173,52 @@ export const spadesPartnerPayoff = (
 
 /** Standard nil award: a nil contract is worth ±this to the team. */
 export const SPADES_NIL_BONUS = 100;
+
+/** Sandbags: every SPADES_BAG_THRESHOLD accumulated overtricks costs the team SPADES_BAG_PENALTY. */
+export const SPADES_BAG_PENALTY = 100;
+export const SPADES_BAG_THRESHOLD = 10;
+
+/** Per-team bags (overtricks) earned this hand: max(0, teamTricks − teamBid). */
+export function spadesHandBags(state: HandState): readonly [number, number] {
+  const bids = readBids(state.bids);
+  const tricksBy = state.wonCards.map(tricksWon);
+  const teamBags = SPADES_PARTNERS.map(([a, b]) => {
+    const teamBid = (bids[a] ?? 0) + (bids[b] ?? 0);
+    const teamTricks = (tricksBy[a] ?? 0) + (tricksBy[b] ?? 0);
+    return Math.max(0, teamTricks - teamBid);
+  });
+  return [teamBags[0] ?? 0, teamBags[1] ?? 0];
+}
+
+const readSpadesBags = (aux: MatchAux | undefined): [number, number] => {
+  const bags = (aux as { readonly bags?: readonly number[] } | undefined)?.bags;
+  return [bags?.[0] ?? 0, bags?.[1] ?? 0];
+};
+
+/**
+ * Spades sandbags as a `GameDef.finalizeMatch` hook. Accumulates each hand's
+ * per-team overtricks in `MatchState.aux.bags`; every 10 accumulated bags costs
+ * that team 100 points (applied as a per-seat scoreDelta to both partners) and
+ * the running count keeps the remainder. Pure: the running bags are read from
+ * the prior aux and the next aux is returned.
+ */
+export function spadesSandbagFinalize(ctx: FinalizeMatchContext): FinalizeMatchResult {
+  const prev = readSpadesBags(ctx.aux);
+  const handBags = spadesHandBags(ctx.hand);
+  const totals: [number, number] = [prev[0] + handBags[0], prev[1] + handBags[1]];
+  const penalty: [number, number] = [0, 0];
+  for (const t of [0, 1] as const) {
+    while (totals[t] >= SPADES_BAG_THRESHOLD) {
+      penalty[t] -= SPADES_BAG_PENALTY;
+      totals[t] -= SPADES_BAG_THRESHOLD;
+    }
+  }
+  const aux: MatchAux = { bags: totals };
+  // Team 0 = seats 0,2; team 1 = seats 1,3 (SPADES_PARTNERS).
+  if (penalty[0] === 0 && penalty[1] === 0) return { aux };
+  const scoreDelta: SeatTuple<number> = [penalty[0], penalty[1], penalty[0], penalty[1]];
+  return { aux, scoreDelta };
+}
 
 /**
  * Per-seat nil adjustment. A "nil" is an explicit bid of exactly 0: +bonus if
