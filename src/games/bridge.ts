@@ -97,9 +97,13 @@ export const bridge: GameDef = {
   lowScoreWins: false,
 
   botHints: {
-    // The search bots use the per-SIDE reward (bridgeSeatReward), which is SIGNED
-    // — roughly [-3000, +2980] (a big set vs a redoubled vulnerable grand slam).
-    // negativeScoreShift lifts it non-negative for UCB1; mctsRewardScale is the span.
+    // The search bots use the per-SIDE reward (bridgeSeatReward), which is SIGNED.
+    // Its theoretical range is ±7600 (a redoubled vulnerable contract set 13), but
+    // those doubled-catastrophe extremes are vanishingly rare; these constants size
+    // the band for the realistic swing (undoubled is ±2220, most doubled outcomes
+    // sit inside ±3000). terminalReward shifts by negativeScoreShift and clamps into
+    // [0, mctsRewardScale], so the rare ±7600 tail saturates rather than driving
+    // UCB1 negative — keeping the common-case exploit signal well-scaled.
     mctsRewardScale: 6000,
     negativeScoreShift: 3000,
     tacticianStyle: 'trickMaximize',

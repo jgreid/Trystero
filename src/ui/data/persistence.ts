@@ -118,7 +118,7 @@ export function saveState(state: PersistedState): void {
 
 // ─── Validation ────────────────────────────────────────────────────────────
 
-const VALID_PHASE_KINDS = new Set(['bidding', 'passing', 'playing', 'scoring']);
+const VALID_PHASE_KINDS = new Set(['bidding', 'auction', 'passing', 'playing', 'scoring']);
 
 function isValidPersisted(x: unknown): x is PersistedState {
   if (!isObject(x)) return false;

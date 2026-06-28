@@ -15,6 +15,16 @@ export function terminalReward(def: GameDef, terminal: HandState, seat: SeatInde
     ? def.botHints.seatReward(terminal, seat)
     : (terminal.phase.result.handScores[seat] ?? 0);
   if (def.lowScoreWins) return def.botHints.mctsRewardScale - raw;
-  if (def.botHints.negativeScoreShift > 0) return raw + def.botHints.negativeScoreShift;
+  if (def.botHints.negativeScoreShift > 0) {
+    // Clamp into [0, scale] so UCB1's exploit term (valueSum/visits)/scale stays
+    // in [0, 1] and never goes negative. For games whose (scale, shift) already
+    // bound the raw range (e.g. Wizard's scale=max−min, shift=−min) this is a
+    // no-op. It matters for Bridge: the signed per-side swing reaches ±7600 for a
+    // redoubled vulnerable contract set many tricks — beyond the ±3000 the
+    // constants assume — and only the rare doubled-catastrophe tail saturates,
+    // leaving the common-case calibration intact.
+    const shifted = raw + def.botHints.negativeScoreShift;
+    return Math.max(0, Math.min(def.botHints.mctsRewardScale, shifted));
+  }
   return raw;
 }
