@@ -433,6 +433,14 @@ export interface BotHints {
   readonly negativeScoreShift: number;
   /** Selects the right Tactician archetype for this game (see bots/styles.ts). */
   readonly tacticianStyle: TacticianStyle;
+  /**
+   * Optional per-seat terminal reward for the search bots (Forecaster /
+   * Strategist), overriding the default `handScores[seat]`. Partnership-contract
+   * games (Bridge) supply a per-SIDE reward — making the contract vs going down
+   * by N — so declarer and defenders optimize the contract outcome rather than
+   * just their own seat's points. Pure function of the terminal (scoring) state.
+   */
+  readonly seatReward?: (state: HandState, seat: SeatIndex) => number;
 }
 
 // ─── PRNG ───────────────────────────────────────────────────────────────────

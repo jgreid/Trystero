@@ -302,6 +302,26 @@ export function bridgeScoreRange(): { readonly min: number; readonly max: number
 }
 
 /**
+ * Per-SIDE terminal reward for a seat (the search bots' `botHints.seatReward`).
+ * Unlike per-seat handScores (which is 0 for a side that "lost" the board), this
+ * is the SIGNED board swing from the seat's side: positive when its side comes
+ * out ahead (declarer makes / defenders set), negative by the magnitude when it
+ * comes out behind (declarer goes down / defenders let it make). This makes the
+ * declarer minimise undertricks when beaten and the defenders hold declarer to
+ * the fewest overtricks — which per-seat scores can't express.
+ */
+export function bridgeSeatReward(state: HandState, seat: SeatIndex): number {
+  if (state.phase.kind !== 'scoring' || !state.contract) return 0;
+  const hs = state.phase.result.handScores;
+  const c = state.contract;
+  const defenders = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => s !== c.declarer && s !== c.dummy);
+  const declaringScore = hs[c.declarer] ?? 0; // side points when made, else 0
+  const defendingScore = hs[defenders[0]!] ?? 0; // penalty points when set, else 0
+  const onDeclaring = seat === c.declarer || seat === c.dummy;
+  return onDeclaring ? declaringScore - defendingScore : defendingScore - declaringScore;
+}
+
+/**
  * Bridge scoring stage. Reads the resolved contract + declarer vulnerability off
  * HandState, sums the declaring side's tricks, and dual-writes the board's
  * points to both partners of each side. Passed-out hands (no contract) zero out.

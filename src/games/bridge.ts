@@ -21,7 +21,7 @@ import type { AuctionProtocol, GameDef, HandPhase, Partnerships, SeatIndex } fro
 import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDeclarer } from '../modules/firstLeader.js';
-import { composeScoring, bridgeScoring, bridgeScoreRange } from '../modules/scoring.js';
+import { composeScoring, bridgeScoring, bridgeSeatReward } from '../modules/scoring.js';
 import {
   deriveContract,
   firstCaller,
@@ -48,8 +48,6 @@ const openingAuctionPhase = (dealer: SeatIndex): HandPhase => ({
   doubling: 'none',
   consecutivePasses: 0,
 });
-
-const { max: bridgeRewardMax } = bridgeScoreRange();
 
 export const bridge: GameDef = {
   id: 'bridge',
@@ -97,11 +95,13 @@ export const bridge: GameDef = {
   lowScoreWins: false,
 
   botHints: {
-    // Scores are non-negative in v1; the realistic ceiling is a redoubled
-    // vulnerable grand slam (~2980). No negative shift needed.
-    mctsRewardScale: bridgeRewardMax,
-    negativeScoreShift: 0,
+    // The search bots use the per-SIDE reward (bridgeSeatReward), which is SIGNED
+    // — roughly [-3000, +2980] (a big set vs a redoubled vulnerable grand slam).
+    // negativeScoreShift lifts it non-negative for UCB1; mctsRewardScale is the span.
+    mctsRewardScale: 6000,
+    negativeScoreShift: 3000,
     tacticianStyle: 'trickMaximize',
+    seatReward: bridgeSeatReward,
   },
 
   rulesText:

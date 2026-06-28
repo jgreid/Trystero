@@ -34,6 +34,7 @@ import { determinize } from '../modules/determinize.js';
 import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { randomBid, randomChooseCard, randomPass } from './random.js';
+import { terminalReward } from './reward.js';
 import { tacticianBid, tacticianCall, tacticianPass } from './tactician.js';
 
 // ─── Tree node ──────────────────────────────────────────────────────────────
@@ -105,14 +106,6 @@ function tryReuse(cache: CacheEntry | undefined, def: GameDef, state: HandState)
 }
 
 // ─── Reward ─────────────────────────────────────────────────────────────────
-
-function rewardFor(def: GameDef, terminal: HandState, seat: SeatIndex): number {
-  if (terminal.phase.kind !== 'scoring') return 0;
-  const raw = terminal.phase.result.handScores[seat] ?? 0;
-  if (def.lowScoreWins) return def.botHints.mctsRewardScale - raw;
-  if (def.botHints.negativeScoreShift > 0) return raw + def.botHints.negativeScoreShift;
-  return raw;
-}
 
 // Random rollout policies — delegate to randomBot rather than re-implementing
 // the phase walk. The simulator drives applyMove with these; trick resolution
@@ -300,7 +293,7 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
       const terminal = s.phase.kind === 'scoring'
         ? s
         : simulateToScoring(def, s, randomPolicies(def, rng));
-      const reward = rewardFor(def, terminal, seat);
+      const reward = terminalReward(def, terminal, seat);
 
       // BACKPROPAGATE
       for (const n of path) {

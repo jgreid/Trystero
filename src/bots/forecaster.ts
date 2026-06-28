@@ -16,7 +16,6 @@
 import type {
   Card,
   GameDef,
-  HandState,
   SeatIndex,
 } from '../core/types.js';
 import { applyMove } from '../core/engine.js';
@@ -24,6 +23,7 @@ import { determinize } from '../modules/determinize.js';
 import { mulberry32 } from '../modules/prng.js';
 import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
+import { terminalReward } from './reward.js';
 import { tacticianBid, tacticianBot, tacticianCall, tacticianPass } from './tactician.js';
 
 // ─── Sample helpers ─────────────────────────────────────────────────────────
@@ -59,15 +59,6 @@ function tacticianPolicies(def: GameDef): Parameters<typeof simulateToScoring>[2
   };
 }
 
-/** Score the terminal state for `seat`, normalized so higher = better. */
-function rewardFor(def: GameDef, state: HandState, seat: SeatIndex): number {
-  if (state.phase.kind !== 'scoring') return 0;
-  const raw = state.phase.result.handScores[seat] ?? 0;
-  if (def.lowScoreWins) return def.botHints.mctsRewardScale - raw;
-  if (def.botHints.negativeScoreShift > 0) return raw + def.botHints.negativeScoreShift;
-  return raw;
-}
-
 // ─── Card choice ────────────────────────────────────────────────────────────
 
 function forecasterChooseCard(ctx: BotContext): Card {
@@ -90,7 +81,7 @@ function forecasterChooseCard(ctx: BotContext): Card {
         const det = determinize(def, state, seat, rng);
         const afterMove = applyMove(def, det, { kind: 'play', seat, card });
         const finalState = simulateToScoring(def, afterMove, policies);
-        samples.push(rewardFor(def, finalState, seat));
+        samples.push(terminalReward(def, finalState, seat));
       } catch {
         // Skip failed determinizations / impossible follow-ons.
       }

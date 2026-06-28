@@ -92,6 +92,29 @@ export function determinize(
   // hand (Whist's case), `flippedAssignment` below seats it explicitly.
   if (state.trump.flippedCard) known.add(state.trump.flippedCard.id);
 
+  // Bridge dummy + declaring-side information. Once the dummy is exposed (after
+  // the opening lead, signalled by `state.exposedSeat`), its whole hand is
+  // public to everyone, AND the declaring CONTROLLER — the declarer — sees BOTH
+  // of its hands. Generalize via the controller mapping + the exposedSeat
+  // signal so determinize stays game-agnostic. Gating on exposure keeps the
+  // pre-lead information set honest (nobody, not even the declarer, sees the
+  // dummy before the opening lead). The seats we treat as known are excluded
+  // from BOTH the unknown pool and the fill list below — keeping them in sync
+  // is what avoids the short-unknown-pool failure the flipped-card bug taught.
+  const knownHandSeats = new Set<SeatIndex>([perspective]);
+  if (state.exposedSeat != null) {
+    knownHandSeats.add(state.exposedSeat);
+    const controllerOf = (s: SeatIndex): SeatIndex =>
+      def.controllerForSeat ? def.controllerForSeat(state, s) : s;
+    const myController = controllerOf(perspective);
+    for (const s of [0, 1, 2, 3] as SeatIndex[]) {
+      if (controllerOf(s) === myController) knownHandSeats.add(s);
+    }
+    for (const s of knownHandSeats) {
+      if (s !== perspective) state.hands[s].forEach((c) => known.add(c.id));
+    }
+  }
+
   const unknown = fullDeck.filter((c) => !known.has(c.id));
 
   // If the flipped card lives in an opponent's hand (Whist when perspective
@@ -117,7 +140,9 @@ export function determinize(
   const mem = computeTableMemory(state);
   const voids = mem.voids;
 
-  const opponents: SeatIndex[] = [0, 1, 2, 3].filter((i) => i !== perspective) as SeatIndex[];
+  // Seats we must fill from the unknown pool = everyone whose hand we don't
+  // already know (own hand, exposed dummy, declaring partner's hand).
+  const opponents: SeatIndex[] = [0, 1, 2, 3].filter((i) => !knownHandSeats.has(i as SeatIndex)) as SeatIndex[];
 
   // Fill the most constrained opponent first.
   const voidCountFor = (seat: SeatIndex): number => {
@@ -189,7 +214,7 @@ export function determinize(
 
   const dealtSafe = dealt;
   const newHands: SeatTuple<readonly Card[]> = mapSeats(state.hands, (h, seat) =>
-    seat === perspective ? [...h] : [...(dealtSafe[seat] ?? [])],
+    knownHandSeats.has(seat) ? [...h] : [...(dealtSafe[seat] ?? [])],
   );
 
   return { ...state, hands: newHands };
