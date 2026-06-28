@@ -15,6 +15,41 @@ describe('Hearts legal moves', () => {
     expect(legal[0]?.rank).toBe(2);
   });
 
+  it('first trick: may not discard a point card (heart or Q♠) when void in the lead', () => {
+    const state = playingState({
+      hand: [card('hearts', 9), card('spades', 12), card('diamonds', 4)],
+      leadSuit: 'clubs',
+      plays: [{ seat: 1 as SeatIndex, card: card('clubs', 2, '-lead') }],
+      completedTricks: 0,
+    });
+    const legal = hearts.legalMoves(state, 0 as SeatIndex);
+    expect(legal).toHaveLength(1);
+    expect(legal[0]?.suit).toBe('diamonds');
+  });
+
+  it('first trick: may play a point card only when that is all you hold', () => {
+    const state = playingState({
+      hand: [card('hearts', 9), card('spades', 12)],
+      leadSuit: 'clubs',
+      plays: [{ seat: 1 as SeatIndex, card: card('clubs', 2, '-lead') }],
+      completedTricks: 0,
+    });
+    const legal = hearts.legalMoves(state, 0 as SeatIndex);
+    expect(legal).toHaveLength(2); // forced — only point cards remain
+  });
+
+  it('after the first trick the no-points rule lifts: a discard may be a point', () => {
+    const state = playingState({
+      hand: [card('hearts', 9), card('diamonds', 4)],
+      leadSuit: 'clubs',
+      plays: [{ seat: 1 as SeatIndex, card: card('clubs', 5, '-lead') }],
+      completedTricks: 1,
+      heartsBroken: true,
+    });
+    const legal = hearts.legalMoves(state, 0 as SeatIndex);
+    expect(legal).toHaveLength(2); // void in clubs, trick 2+, may dump the heart
+  });
+
   it('cannot lead hearts until broken', () => {
     const state = playingState({
       hand: [card('hearts', 9), card('hearts', 11), card('clubs', 5), card('spades', 7)],
