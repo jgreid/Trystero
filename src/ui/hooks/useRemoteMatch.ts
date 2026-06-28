@@ -364,5 +364,6 @@ function toMatchState(v: MatchView): MatchState {
     handNumber: v.handNumber,
     dealer: v.dealer,
     winners: v.winners,
+    ...(v.aux ? { aux: v.aux } : {}),
   };
 }

@@ -128,7 +128,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '01', text: '13 cards each. No trump. The 2♣ leads first trick.' },
       {
         num: '02',
-        text: 'Hearts can’t be led until "broken" — played off-suit on a non-hearts trick.',
+        text: 'Hearts can’t be led until "broken" — played off-suit on a non-hearts trick. No point cards on the first trick.',
       },
       {
         num: '03',

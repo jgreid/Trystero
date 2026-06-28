@@ -261,8 +261,8 @@ export interface MatchState {
   readonly dealer: SeatIndex;
   readonly winners: readonly SeatIndex[] | null;
   /**
-   * Bridge: per-partnership vulnerability for the current board. Derived state
-   * (v1: constant { ns:false, ew:false }). Surfaced for the UI badge; the scorer
+   * Bridge: per-partnership vulnerability for the current board, from the
+   * standard 16-board duplicate cycle. Surfaced for the UI badge; the scorer
    * uses HandState.declarerVulnerable instead.
    */
   readonly vulnerability?: { readonly ns: boolean; readonly ew: boolean };

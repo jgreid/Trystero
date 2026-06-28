@@ -18,6 +18,7 @@ import type {
   CompletedTrick,
   Contract,
   HandScoreResult,
+  MatchAux,
   Move,
   PassDirection,
   SeatIndex,
@@ -27,9 +28,9 @@ import type {
 export type { ActiveTrick };
 
 /**
- * Per-partnership vulnerability for the current board (Bridge). v1 is always
- * { ns: false, ew: false } (constant non-vulnerable); the board-number cycle
- * lands in Stage 7. Carried on every view so the UI badge can render it.
+ * Per-partnership vulnerability for the current board (Bridge), from the
+ * standard 16-board duplicate cycle. Carried on every view so the UI badge can
+ * render it.
  */
 export interface Vulnerability {
   readonly ns: boolean;
@@ -206,6 +207,8 @@ export interface MatchView {
   readonly handNumber: number;
   readonly dealer: SeatIndex;
   readonly winners: readonly SeatIndex[] | null;
+  /** Cross-hand accumulator (Spades sandbag counts); public, display-only. */
+  readonly aux?: MatchAux;
 }
 
 // ─── Client → Server messages ───────────────────────────────────────────────

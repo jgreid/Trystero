@@ -1,0 +1,56 @@
+// Spades hand-summary breakdown: one line per partnership — the team bid/took
+// and made/set, any nil result, and the running sandbag count (from
+// MatchState.aux, the cross-hand accumulator). Reads the per-seat breakdown
+// blob written by spadesPartnershipPayoff.
+
+import type { HandScoreResult, MatchState } from '../../../core/types.js';
+
+interface SpadesBreakdownProps {
+  readonly result: HandScoreResult;
+  readonly match: MatchState;
+  readonly playerNames: readonly [string, string, string, string];
+}
+
+/** Partnerships: team 0 = seats 0,2; team 1 = seats 1,3 (matches SPADES_PARTNERS). */
+const TEAMS: readonly (readonly [number, number])[] = [
+  [0, 2],
+  [1, 3],
+];
+
+type SpadesSeatBd = {
+  readonly teamBid?: number;
+  readonly teamTricks?: number;
+  readonly nil?: boolean;
+  readonly nilBonus?: number;
+};
+
+export function SpadesBreakdown({ result, match, playerNames }: SpadesBreakdownProps) {
+  const bags = (match.aux as { readonly bags?: readonly number[] } | undefined)?.bags;
+
+  return (
+    <div
+      className="mb-3 flex flex-col items-center gap-1 text-sm"
+      style={{ color: 'var(--t-gold-mid)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}
+    >
+      {TEAMS.map(([a, b], teamIdx) => {
+        const bd = (result.breakdown[a] ?? {}) as SpadesSeatBd;
+        const teamBid = bd.teamBid ?? 0;
+        const teamTricks = bd.teamTricks ?? 0;
+        const made = teamTricks >= teamBid;
+        const nils = [a, b]
+          .filter((s) => (result.breakdown[s] as SpadesSeatBd | undefined)?.nil)
+          .map((s) => {
+            const ok = ((result.breakdown[s] as SpadesSeatBd | undefined)?.nilBonus ?? 0) > 0;
+            return `${playerNames[s]} nil ${ok ? '✓' : '✗'}`;
+          });
+        const bagCount = bags?.[teamIdx];
+        const parts = [
+          `${playerNames[a]} & ${playerNames[b]}: bid ${teamBid}, took ${teamTricks} — ${made ? 'made' : 'set'}`,
+          ...nils,
+          ...(bagCount != null ? [`${bagCount} bag${bagCount === 1 ? '' : 's'}`] : []),
+        ];
+        return <div key={teamIdx}>{parts.join(' · ')}</div>;
+      })}
+    </div>
+  );
+}

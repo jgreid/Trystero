@@ -1,8 +1,9 @@
 // Hearts. 13 cards each. No trump. Before each hand (except every 4th), all
 // players simultaneously pass 3 cards in rotation: left, right, across, hold.
-// Holder of 2♣ leads first trick. Hearts can't be led until broken. Each heart
-// = 1 point, Q♠ = 13. Shoot the moon: take all 26 → opponents each get 26.
-// First to 100 LOSES — lowest score wins.
+// Holder of 2♣ leads first trick. Hearts can't be led until broken, and no point
+// cards (hearts or Q♠) may be played on the first trick. Each heart = 1 point,
+// Q♠ = 13. Shoot the moon: take all 26 → opponents each get 26. First to 100
+// LOSES — lowest score wins.
 
 import type { GameDef, HandPhase, PassingProtocol } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
