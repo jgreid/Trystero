@@ -23,11 +23,18 @@ worker typecheck all passing):
 - **Stage 5 — online wire + server.** `call` schema; dummy-exposure projection (`view`/`reconstruct`);
   contract/vulnerability on views; controller-aware server authorization; `LocalClient`
   declarer-plays-dummy. A full Bridge match plays through `InProcessServer` with bot clients.
+- **Stage 4 — the React UI (local + remote).** `AuctionBox` (level×strain grid + pass/double/redouble,
+  legal-call gated), the exposed `DummyHand`, the `bridge` catalog entry, a `BridgeBreakdown` summary,
+  and controller-aware hooks (`useMatch`, `remoteActionState`, the handoff) so a human declarer plays
+  the dummy by clicking and a bot declarer plays it automatically. **Verified in a real browser**:
+  a full local hand plays end to end (auction → contract → dummy exposed → declarer plays both hands →
+  13 tricks → summary), and an **online** hand plays over a live WebSocket server (browser as the 4th
+  player, calls + declarer-plays-dummy across the wire) — both with zero page errors, and all 8 games
+  still reach a playable table.
 
-**Remaining:** **Stage 4 — the React UI** (auction box, exposed-dummy rendering, contract/vulnerability
-badges, catalog entry, controller-aware hooks); **Stage 6** (stronger bots, determinize
-dummy-as-known); **Stage 7** (duplicate scoring + vulnerability cycle). Bridge is intentionally not yet
-in the UI catalog, so the existing UI/e2e are untouched.
+**Remaining:** **Stage 6** (stronger bots — per-side reward + IS-MCTS side-perspective, determinize
+dummy-as-known); **Stage 7** (authentic duplicate scoring — board vulnerability cycle + IMPs/matchpoints).
+Both are non-blocking polish; Bridge is fully playable, local and online, today.
 
 ---
 
