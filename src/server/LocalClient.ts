@@ -22,6 +22,7 @@ import type {
   SeatIndex,
 } from '../core/types.js';
 import type { BotStrategy } from '../bots/index.js';
+import { randomCall } from '../bots/random.js';
 import type {
   ClientMessage,
   MatchView,
@@ -139,6 +140,8 @@ export class LocalClient {
     switch (phase.kind) {
       case 'bidding':
         return phase.bidder === seat;
+      case 'auction':
+        return phase.toCall === seat;
       case 'passing':
         return phase.selections[seat].state === 'awaiting';
       case 'playing':
@@ -154,6 +157,10 @@ export class LocalClient {
       case 'bidding': {
         const bid = this.opts.bot.chooseBid ? this.opts.bot.chooseBid(ctx) : 0;
         return { kind: 'bid', seat, bid };
+      }
+      case 'auction': {
+        const call = this.opts.bot.chooseCall ? this.opts.bot.chooseCall(ctx) : randomCall(ctx);
+        return { kind: 'call', seat, call };
       }
       case 'passing': {
         const cards = this.opts.bot.choosePass

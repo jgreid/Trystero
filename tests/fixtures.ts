@@ -16,6 +16,7 @@ import type {
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../src/core/engine.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import type { BotStrategy } from '../src/bots/index.js';
+import { randomCall } from '../src/bots/random.js';
 
 // ─── Card / play helpers ────────────────────────────────────────────────────
 
@@ -158,6 +159,13 @@ export function nextMove(
       const bot = bots[seat]!;
       const ctx = { state, def, seat, rng: _rng(seed, 'bid', seat) };
       return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : 0 };
+    }
+    case 'auction': {
+      const seat = state.phase.toCall;
+      const bot = bots[seat]!;
+      const ctx = { state, def, seat, rng: _rng(seed, 'bid', seat) };
+      // Every bot survives the auction via the randomCall fallback.
+      return { kind: 'call', seat, call: bot.chooseCall ? bot.chooseCall(ctx) : randomCall(ctx) };
     }
     case 'passing': {
       const idx = state.phase.pass.selections.findIndex((s) => s === null);

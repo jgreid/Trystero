@@ -39,18 +39,27 @@ Spades validated (`scoring.ts:166`) carries Bridge's asymmetric scoring without 
   final strain* rule; dummy = declarer's partner; opening lead = left of declarer.
 - **Play**: 13 tricks, follow-suit, trump-from-contract / NT, **declarer controls dummy**, dummy
   exposed after the opening lead.
-- **Duplicate-style per-board scoring**, vulnerability deterministic from the board number, via a
-  single pure, exhaustively-tested `bridgeContractScore`.
-- **Bots**: a rule-based HCP+distribution `chooseCall` bidder for credible (not expert) auctions,
-  plus a default legal-random call fallback for every other bot; trick play with the dummy seated
-  as *known* in determinization. (Stronger IS-MCTS declarer/defender search is Stage 6.)
+- **Per-board contract scoring** via a single pure, exhaustively-tested `bridgeContractScore`.
+  The scorer takes vulnerability as an explicit input; **v1 holds it constant at *None*** (decision
+  below) so the MVP is the simplest correct thing. The match accumulates raw partnership points to a
+  target (like every other game), with the board-number vulnerability cycle and authentic duplicate
+  (IMPs/matchpoint) aggregation as a **planned later stage** (§14 Stage 7), not a "won't do".
+- **Bots**: deliberately **basic** for v1 — the primary use case is *four humans playing online*,
+  not beating expert AI. A compact rule-based `chooseCall` bidder gives legal, non-insane contracts,
+  with a legal-random fallback so every bot survives the auction; trick play reuses the existing
+  search with the dummy seated as *known*. (Stronger IS-MCTS declarer/defender search is Stage 6.)
 - Local **UI** (auction box, exposed dummy, contract/vulnerability badges, bridge summary) and
   **remote/wire** parity (`WIRE_VERSION 2→3`, dummy-exposure projection, migration).
 
-### Deferred (documented "deliberate scope cut", à la Spades sandbags/nil)
+### Deferred to a later stage (planned, on the roadmap)
+- **Duplicate scoring proper**: the board-number vulnerability cycle (§7) and IMPs/matchpoint
+  cross-table aggregation. v1 ships constant-*None* vulnerability + raw point accumulation; the pure
+  scorer is already parameterized on vulnerability so this is an additive layer (§14 Stage 7).
+
+### Deferred (documented "deliberate scope cut", à la Spades sandbags/nil; no committed timeline)
 Rubber bridge (below/above the line, rubber bonuses, honors); Chicago/4-deal carried part-scores;
-IMPs/matchpoint cross-table comparison; claims/concessions; bidding conventions and alerts;
-the insufficient-bid / lead-out-of-turn law adjustments; strong declarer/defender search.
+claims/concessions; bidding conventions and alerts; the insufficient-bid / lead-out-of-turn law
+adjustments; strong declarer/defender search.
 
 ---
 
@@ -124,33 +133,44 @@ it reads `state.trump`). Then:
   excludes that seat from the `opponents` re-deal pool — generalizing the existing Whist
   flipped-card precedent. (See §8.2 for the short-pool hazard this must avoid.)
 
-### D5 — Duplicate per-board scoring; vulnerability derived from the board number
+### D5 — Per-board contract scoring; **v1 vulnerability is constant *None***
 Each board is scored **independently** by a pure function — the cleanest, most testable starting
-point and no cross-hand state. Vulnerability is a deterministic function of the board number
-(`handNumber`) via the canonical 16-board cycle, resolved to two representations:
-- `MatchState.vulnerability: { ns: boolean; ew: boolean }` (derived; for the UI badge which needs
-  both sides) — surfaced on `MatchView`.
-- `HandState.declarerVulnerable: boolean` (resolved at auction-end once the declaring side is known;
-  the **only** thing the pure scoring stage reads, since it sees only HandState).
+point and no cross-hand state. The pure `bridgeContractScore` takes a `vulnerable: boolean` input, so
+the vulnerability *source* is decoupled from the scorer. For the **MVP, vulnerability is constant
+*None*** (`declarerVulnerable = false`) — the simplest correct thing, and it keeps `MatchState`
+unchanged. Representations, wired now so the later cycle is a drop-in:
+- `HandState.declarerVulnerable: boolean` (resolved at auction-end; the **only** thing the pure
+  scoring stage reads, since it sees only HandState). v1 always resolves it to `false`.
+- `MatchState.vulnerability?: { ns: boolean; ew: boolean }` and `MatchView` — surfaced for the UI
+  badge; v1 reports `{ ns:false, ew:false }`.
 
-### D6 — Bots: rule-based bidder + dummy-as-known play; every bot gets a call fallback
-Add optional `chooseCall?(ctx) => Call` to `BotStrategy`. Implement `bridgeBidder` (HCP A=4/K=3/Q=2/J=1
-+ distribution points, a compact Standard-American-ish table → legal, non-insane contracts). The
-auction driver (`nextMove`, `simulator`) calls `bot.chooseCall?.(ctx) ?? randomCall(ctx)` so **every**
-bot (and the smoke matrix over `ALL_GAMES`) works without each bot implementing bidding. Play reuses
-the existing search with the dummy seated as known (D4). A per-side `bridgeReward` and IS-MCTS
-side-perspective (declarer owns declarer+dummy decision nodes) is Stage 6 depth, not v1.
+**Stage 7 (planned):** replace the constant with `vulnerabilityForBoard(handNumber)` (canonical
+16-board cycle, §7) and add IMPs/matchpoint aggregation. Only the resolution site and the match
+aggregation change; the scorer and its tests do not.
+
+### D6 — Bots: deliberately basic for v1 (the use case is humans, not AI-vs-AI)
+The primary v1 use case is **four humans playing online**, so the bots only need to be *competent
+seat-fillers*, not strong opponents. Add optional `chooseCall?(ctx) => Call` to `BotStrategy`.
+Implement a compact `bridgeBidder` (HCP A=4/K=3/Q=2/J=1 + distribution points → legal, non-insane
+contracts); even a near-trivial table is acceptable for v1. The auction driver (`nextMove`,
+`simulator`) calls `bot.chooseCall?.(ctx) ?? randomCall(ctx)` so **every** bot (and the smoke matrix
+over `ALL_GAMES`) works without each bot implementing bidding. Play reuses the existing search with
+the dummy seated as known (D4). A per-side `bridgeReward` and IS-MCTS side-perspective (declarer owns
+declarer+dummy decision nodes) is Stage 6 depth, explicitly **not** v1.
 
 ### D7 — Passed-out hands score 0–0 and advance (no redeal) in v1
 A 4-pass auction yields no contract. `advanceFromAuction` routes straight to a `scoring` phase with a
 zero `HandScoreResult` (no `startPlaying`). No redeal, no dealHand/finalizeHand change. Documented
 simplification (real duplicate would re-table the board).
 
-### D8 — "Match" = raw partnership points accumulated to a target
+### D8 — v1 "match" = raw partnership points to a target; duplicate aggregation is Stage 7
 Authentic duplicate scores boards via IMPs/matchpoints across tables, which a single-table app cannot
-do. v1 accumulates each board's signed partnership score into `cumulativeScores` (dual-write, like
-Spades) and ends the match at a target — the same construct every other game uses. Documented as a
-deliberate simplification; IMPs/MP comparison is deferred.
+do directly. **v1** accumulates each board's signed partnership score into `cumulativeScores`
+(dual-write, like Spades) and ends the match at a target — the same construct every other game uses.
+This is the MVP. **Stage 7 (planned, in this plan):** add authentic duplicate aggregation
+(IMPs via the standard table, or matchpoints against a datum) layered over the same per-board scorer,
+plus the board-number vulnerability cycle (D5). The per-board `bridgeContractScore` is the stable
+foundation both modes share.
 
 ---
 
@@ -560,9 +580,14 @@ are the **last** things to touch the 7-game parity surface.
 - **Stage 5 — Remote/wire** (parallel with 4). `WIRE_VERSION 2→3`, `call` schema, auction projection,
   dummy exposure in `view`/`reconstruct`, controller-aware server auth + `LocalClient` dummy dispatch,
   v2→v3 + replay/persistence migration. *Gate*: wire view/schema/migration/fuzz + server parity green.
-- **Stage 6 — Stronger bots & deferred extras (non-blocking).** Per-side `bridgeReward` +
-  side-perspective IS-MCTS; richer bidding; partnership-aware bench row; (later) rubber/Chicago,
-  IMPs/MP, honors, claims, conventions. None gate the playable product.
+- **Stage 6 — Stronger bots (non-blocking).** Per-side `bridgeReward` + side-perspective IS-MCTS;
+  richer bidding; partnership-aware bench row. None gate the playable product.
+- **Stage 7 — Authentic duplicate scoring (planned).** Replace constant-*None* vulnerability with
+  `vulnerabilityForBoard(handNumber)` (the 16-board cycle, §7); add IMPs/matchpoint aggregation over
+  the same per-board `bridgeContractScore`. Additive: only the vulnerability-resolution site and the
+  match-aggregation layer change; the scorer and its KAV tests are untouched.
+- **Later / no committed timeline.** Rubber & Chicago stateful scoring, honors, claims/concessions,
+  bidding conventions, insufficient-bid law.
 
 ---
 
@@ -594,12 +619,12 @@ are the **last** things to touch the 7-game parity surface.
 - Partner scoring writes equal per-team values to both partner seats so `matchWinners`' per-seat
   max-check still selects the winning partnership (the Spades-validated bet).
 
-## 17. Open questions for sign-off
-1. **Match framing.** Accept the v1 simplification of raw partnership-points-to-a-target (D8), or hold
-   for a more authentic duplicate (IMPs/MP) framing? (Affects only the match-end UX, not the engine.)
-2. **Bidder ambition.** Is a deliberately simple rule-based bidder (legal, non-insane) acceptable for
-   v1 (à la Spades' deferred partner-aware play), with stronger bidding/play as Stage 6?
-3. **Vulnerability schedule.** Adopt the canonical 16-board duplicate cycle from `handNumber`, or
-   start with a constant (None) and add the cycle later?
-4. **Doc placement.** This file is `BRIDGE_PLAN.md` at the repo root (matching `STAGE2_PLAN.md` /
-   `STAGE3_PROTOCOL.md`); rename to `STAGE6_BRIDGE_PLAN.md` to match `PROJECT.md`'s "Stage 6+" framing?
+## 17. Resolved decisions (sign-off received)
+1. **Match framing.** v1 ships raw partnership-points-to-a-target (D8); authentic duplicate
+   (IMPs/matchpoints) is on the roadmap as **Stage 7**, layered over the same per-board scorer.
+2. **Bidder ambition.** Bots are deliberately **basic** for v1 (D6) — the use case is four humans
+   playing online, not challenging expert AI. Stronger search is Stage 6.
+3. **Vulnerability.** v1 holds vulnerability **constant at *None*** (D5); the board-number cycle and
+   duplicate aggregation land in **Stage 7**. The pure scorer is already parameterized on it.
+4. **Doc placement.** This file is `STAGE6_BRIDGE_PLAN.md`, matching `PROJECT.md`'s "Stage 6+" framing
+   for Bridge.

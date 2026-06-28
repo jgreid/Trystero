@@ -88,7 +88,7 @@ describe('tricksWonBySeat / handCountsBySeat', () => {
 describe('remoteActionState', () => {
   it('yields no action for a spectator or a null hand', () => {
     expect(remoteActionState(null, S(0))).toEqual({
-      isOurTurn: false, isBidding: false, isPassing: false, isPlaying: false,
+      isOurTurn: false, isBidding: false, isAuction: false, isPassing: false, isPlaying: false,
     });
     const playing = withPhase({
       kind: 'playing',

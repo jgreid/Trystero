@@ -53,6 +53,11 @@ function fmtMove(msg: ClientMessage): string {
   if (msg.kind === 'ping') return `ping`;
   const m = msg.move;
   if (m.kind === 'bid') return `bid seat=${m.seat} value=${m.bid}`;
+  if (m.kind === 'call') {
+    const c = m.call;
+    const desc = c.kind === 'bid' ? `${c.level}${c.strain}` : c.kind;
+    return `call seat=${m.seat} ${desc}`;
+  }
   if (m.kind === 'play') return `play seat=${m.seat} card=${m.card.suit}-${m.card.rank}`;
   return `pass seat=${m.seat} count=${m.cards.length}`;
 }

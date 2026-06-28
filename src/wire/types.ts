@@ -10,6 +10,7 @@
 
 import type {
   ActiveTrick,
+  AuctionPhase,
   Bid,
   BidsState,
   BreakStatus,
@@ -71,6 +72,8 @@ export type ProjectedPhase =
       readonly bids: BidsState;
       readonly hookForbidden: Bid | null;
     }
+  // Bridge's auction is fully public — projected verbatim, no per-viewer masking.
+  | AuctionPhase
   | {
       readonly kind: 'passing';
       readonly direction: PassDirection;
@@ -98,6 +101,8 @@ export type SpectatorPhase =
       readonly bids: BidsState;
       readonly hookForbidden: Bid | null;
     }
+  // Bridge's auction is fully public — projected verbatim, no per-viewer masking.
+  | AuctionPhase
   | {
       readonly kind: 'passing';
       readonly direction: PassDirection;

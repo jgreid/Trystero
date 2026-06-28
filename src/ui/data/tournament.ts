@@ -13,7 +13,7 @@ import type {
 } from '../../core/types.js';
 import { mulberry32 } from '../../modules/prng.js';
 import type { BotContext, BotStrategy } from '../../bots/types.js';
-import { BOTS } from '../../bots/index.js';
+import { BOTS, randomCall } from '../../bots/index.js';
 import type { SeatStrategyId } from './persistence.js';
 
 export interface HandResult {
@@ -71,6 +71,12 @@ function nextMove(
       const bot = bots[seat]!;
       const ctx: BotContext = { state, def, seat, rng: mulberry32(seed + seat) };
       return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : 0 };
+    }
+    case 'auction': {
+      const seat = state.phase.toCall;
+      const bot = bots[seat]!;
+      const ctx: BotContext = { state, def, seat, rng: mulberry32(seed + seat) };
+      return { kind: 'call', seat, call: bot.chooseCall ? bot.chooseCall(ctx) : randomCall(ctx) };
     }
     case 'passing': {
       const next = state.phase.pass.selections.findIndex((s) => s === null);

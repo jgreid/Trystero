@@ -59,6 +59,7 @@ export interface RemoteActionState {
   /** Our seat is the one the engine is waiting on, in an actionable phase. */
   readonly isOurTurn: boolean;
   readonly isBidding: boolean;
+  readonly isAuction: boolean;
   readonly isPassing: boolean;
   readonly isPlaying: boolean;
 }
@@ -66,6 +67,7 @@ export interface RemoteActionState {
 const NO_ACTION: RemoteActionState = {
   isOurTurn: false,
   isBidding: false,
+  isAuction: false,
   isPassing: false,
   isPlaying: false,
 };
@@ -88,15 +90,19 @@ export function remoteActionState(
   switch (phase.kind) {
     case 'bidding': {
       const ours = phase.bidder === seat;
-      return { isOurTurn: ours, isBidding: ours, isPassing: false, isPlaying: false };
+      return { isOurTurn: ours, isBidding: ours, isAuction: false, isPassing: false, isPlaying: false };
+    }
+    case 'auction': {
+      const ours = phase.toCall === seat;
+      return { isOurTurn: ours, isBidding: false, isAuction: ours, isPassing: false, isPlaying: false };
     }
     case 'passing': {
       const ours = phase.pass.selections[seat] === null;
-      return { isOurTurn: ours, isBidding: false, isPassing: ours, isPlaying: false };
+      return { isOurTurn: ours, isBidding: false, isAuction: false, isPassing: ours, isPlaying: false };
     }
     case 'playing': {
       const ours = phase.currentPlayer === seat;
-      return { isOurTurn: ours, isBidding: false, isPassing: false, isPlaying: ours };
+      return { isOurTurn: ours, isBidding: false, isAuction: false, isPassing: false, isPlaying: ours };
     }
     case 'scoring':
       return NO_ACTION;

@@ -83,6 +83,9 @@ function projectPhaseFor(phase: HandPhase, seat: SeatIndex): ProjectedPhase {
   switch (phase.kind) {
     case 'bidding':
       return phase;
+    case 'auction':
+      // Fully public: the auction is identical for every viewer.
+      return phase;
     case 'playing':
       return phase;
     case 'scoring':
@@ -107,6 +110,9 @@ function projectPhaseFor(phase: HandPhase, seat: SeatIndex): ProjectedPhase {
 function projectPhaseForSpectator(phase: HandPhase): SpectatorPhase {
   switch (phase.kind) {
     case 'bidding':
+      return phase;
+    case 'auction':
+      // Fully public: spectators see the whole auction.
       return phase;
     case 'playing':
       return phase;

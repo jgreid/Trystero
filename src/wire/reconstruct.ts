@@ -104,6 +104,7 @@ export function reconstructStateFromSpectatorView(view: SpectatorView): HandStat
   let phase: HandPhase;
   switch (view.phase.kind) {
     case 'bidding':
+    case 'auction':
     case 'playing':
     case 'scoring':
       phase = view.phase;
@@ -139,6 +140,7 @@ export function reconstructStateFromSpectatorView(view: SpectatorView): HandStat
 function reconstructPhase(phase: ProjectedPhase, seat: SeatIndex): HandPhase {
   switch (phase.kind) {
     case 'bidding':
+    case 'auction':
     case 'playing':
     case 'scoring':
       return phase;
