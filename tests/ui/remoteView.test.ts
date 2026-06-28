@@ -125,6 +125,25 @@ describe('remoteActionState', () => {
     expect(remoteActionState(withPhase(phase), S(0))).toMatchObject({ isOurTurn: false, isPlaying: false });
   });
 
+  it('Bridge: the declarer is on the clock during the dummy’s turn', () => {
+    const playing: HandState = {
+      ...withPhase({ kind: 'playing', trick: { leadSuit: null, plays: [] }, currentPlayer: S(2), tricksPlayed: 0 }),
+      contract: { level: 1, strain: 'notrump', doubling: 'none', declarer: S(0), dummy: S(2) },
+    };
+    // currentPlayer is the dummy (2); the declarer (0) controls and plays it.
+    expect(remoteActionState(playing, S(0)).isPlaying).toBe(true); // declarer acts
+    expect(remoteActionState(playing, S(2)).isPlaying).toBe(false); // dummy is passive
+    expect(remoteActionState(playing, S(1)).isPlaying).toBe(false); // defender waits
+  });
+
+  it('Bridge: gates the auction on being the seat to call', () => {
+    const phase: HandPhase = {
+      kind: 'auction', toCall: S(1), calls: [], standingBid: null, doubling: 'none', consecutivePasses: 0,
+    };
+    expect(remoteActionState(withPhase(phase), S(1))).toMatchObject({ isOurTurn: true, isAuction: true });
+    expect(remoteActionState(withPhase(phase), S(0))).toMatchObject({ isOurTurn: false, isAuction: false });
+  });
+
   it('never offers an action in the scoring phase', () => {
     const phase: HandPhase = { kind: 'scoring', result: {
       handScores: [0, 0, 0, 0], raw: [0, 0, 0, 0],

@@ -101,7 +101,10 @@ export function remoteActionState(
       return { isOurTurn: ours, isBidding: false, isAuction: false, isPassing: ours, isPlaying: false };
     }
     case 'playing': {
-      const ours = phase.currentPlayer === seat;
+      const cp = phase.currentPlayer;
+      // Bridge: the declarer controls (and plays) the dummy's turn.
+      const controller = hand.contract && cp === hand.contract.dummy ? hand.contract.declarer : cp;
+      const ours = controller === seat;
       return { isOurTurn: ours, isBidding: false, isAuction: false, isPassing: false, isPlaying: ours };
     }
     case 'scoring':
