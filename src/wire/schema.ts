@@ -86,8 +86,28 @@ const movePassSelectSchema = z.object({
   cards: z.array(cardSchema),
 });
 
+// Bridge auction call. A bid names a level (1–7) and a strain; pass/double/
+// redouble are bare. Validated strictly since calls arrive from untrusted clients.
+const strainSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'notrump']);
+const levelSchema = z.union([
+  z.literal(1), z.literal(2), z.literal(3), z.literal(4),
+  z.literal(5), z.literal(6), z.literal(7),
+]);
+const callSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('bid'), level: levelSchema, strain: strainSchema }),
+  z.object({ kind: z.literal('pass') }),
+  z.object({ kind: z.literal('double') }),
+  z.object({ kind: z.literal('redouble') }),
+]);
+const moveCallSchema = z.object({
+  kind: z.literal('call'),
+  seat: seatIndexSchema,
+  call: callSchema,
+});
+
 const moveSchema = z.discriminatedUnion('kind', [
   moveBidSchema,
+  moveCallSchema,
   movePlaySchema,
   movePassSelectSchema,
 ]);

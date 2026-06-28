@@ -65,12 +65,14 @@ export function reconstructStateFromPlayerView(view: PlayerView): HandState {
   let next = 0;
   const fill = (size: number): readonly Card[] =>
     Array.from({ length: size }, () => placeholderCard(next++));
-  const hands: SeatTuple<readonly Card[]> = [
-    seat === 0 ? view.hand : fill(view.handSizes[0]),
-    seat === 1 ? view.hand : fill(view.handSizes[1]),
-    seat === 2 ? view.hand : fill(view.handSizes[2]),
-    seat === 3 ? view.hand : fill(view.handSizes[3]),
-  ];
+  // Own hand is verbatim; the exposed dummy's hand is the REAL cards (so a
+  // declarer's bot can pick legally from it); every other seat is placeholders.
+  const handFor = (s: SeatIndex): readonly Card[] => {
+    if (s === seat) return view.hand;
+    if (view.dummySeat === s && view.dummyHand) return view.dummyHand;
+    return fill(view.handSizes[s]);
+  };
+  const hands: SeatTuple<readonly Card[]> = [handFor(0), handFor(1), handFor(2), handFor(3)];
   return {
     handNumber: view.handNumber,
     dealer: view.dealer,
@@ -80,6 +82,8 @@ export function reconstructStateFromPlayerView(view: PlayerView): HandState {
     breakStatus: view.breakStatus,
     completedTricks: view.completedTricks,
     bids: view.bids,
+    contract: view.contract,
+    exposedSeat: view.dummySeat,
     phase: reconstructPhase(view.phase, seat),
   };
 }
@@ -95,12 +99,10 @@ export function reconstructStateFromSpectatorView(view: SpectatorView): HandStat
   let next = 0;
   const fill = (size: number): readonly Card[] =>
     Array.from({ length: size }, () => placeholderCard(next++));
-  const hands: SeatTuple<readonly Card[]> = [
-    fill(view.handSizes[0]),
-    fill(view.handSizes[1]),
-    fill(view.handSizes[2]),
-    fill(view.handSizes[3]),
-  ];
+  // Spectators see the exposed dummy's real cards (public after the opening lead).
+  const handFor = (s: SeatIndex): readonly Card[] =>
+    view.dummySeat === s && view.dummyHand ? view.dummyHand : fill(view.handSizes[s]);
+  const hands: SeatTuple<readonly Card[]> = [handFor(0), handFor(1), handFor(2), handFor(3)];
   let phase: HandPhase;
   switch (view.phase.kind) {
     case 'bidding':
@@ -127,6 +129,8 @@ export function reconstructStateFromSpectatorView(view: SpectatorView): HandStat
     breakStatus: view.breakStatus,
     completedTricks: view.completedTricks,
     bids: view.bids,
+    contract: view.contract,
+    exposedSeat: view.dummySeat,
     phase,
   };
 }

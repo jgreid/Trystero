@@ -120,10 +120,12 @@ export class LocalClient {
     if (this.done || this.seat === null || this.view === null) return;
     const seat = this.seat;
     const phase = this.view.phase;
-    if (!this.isMyTurn(phase, seat)) return;
-
     const fakeState = reconstructStateFromPlayerView(this.view);
-    const move = this.decide(fakeState, seat, phase);
+    // The seat we should produce a move for. Normally our own seat; in Bridge,
+    // when we are the declarer and it is the dummy's turn, we act for the dummy.
+    const actorSeat = this.actorSeatFor(fakeState, phase, seat);
+    if (actorSeat === null) return;
+    const move = this.decide(fakeState, actorSeat, phase);
     if (!move) return;
 
     this.opts.onAct?.(move);
@@ -136,18 +138,28 @@ export class LocalClient {
     });
   }
 
-  private isMyTurn(phase: ProjectedPhase, seat: SeatIndex): boolean {
+  /**
+   * The seat this client should produce a move for right now, or null. Normally
+   * our own seat when it is on turn; for Bridge, when we are the declarer and the
+   * dummy is on turn, we act for the dummy seat (declarer plays the dummy).
+   */
+  private actorSeatFor(state: HandState, phase: ProjectedPhase, mySeat: SeatIndex): SeatIndex | null {
     switch (phase.kind) {
       case 'bidding':
-        return phase.bidder === seat;
+        return phase.bidder === mySeat ? mySeat : null;
       case 'auction':
-        return phase.toCall === seat;
+        return phase.toCall === mySeat ? mySeat : null;
       case 'passing':
-        return phase.selections[seat].state === 'awaiting';
-      case 'playing':
-        return phase.currentPlayer === seat;
+        return phase.selections[mySeat].state === 'awaiting' ? mySeat : null;
+      case 'playing': {
+        const cp = phase.currentPlayer;
+        const controller = this.opts.def.controllerForSeat
+          ? this.opts.def.controllerForSeat(state, cp)
+          : cp;
+        return controller === mySeat ? cp : null;
+      }
       case 'scoring':
-        return false;
+        return null;
     }
   }
 
