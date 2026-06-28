@@ -37,15 +37,15 @@ function scoringStateFor(contract: Contract, declarerTricks: number, vul: boolea
   const aDefender = ([0, 1, 2, 3] as SeatIndex[]).find(
     (s) => s !== contract.declarer && s !== contract.dummy,
   )!;
-  const wonCards = [[], [], [], []] as unknown as HandState['wonCards'];
-  (wonCards as Card[][])[contract.declarer] = trickCards(declarerTricks, 'dec');
-  (wonCards as Card[][])[aDefender] = trickCards(13 - declarerTricks, 'def');
+  const wonCards: Card[][] = [[], [], [], []];
+  wonCards[contract.declarer] = trickCards(declarerTricks, 'dec');
+  wonCards[aDefender] = trickCards(13 - declarerTricks, 'def');
   return {
     ...base,
     contract,
     declarerVulnerable: vul,
-    wonCards,
-    phase: { kind: 'playing', trick: { leadSuit: null, plays: [] }, currentPlayer: 0, tricksPlayed: 13 },
+    wonCards: wonCards as unknown as HandState['wonCards'],
+    phase: { kind: 'scoring', result: { handScores: [0, 0, 0, 0], raw: [0, 0, 0, 0], floored: [false, false, false, false], breakdown: [{}, {}, {}, {}] } },
   };
 }
 
