@@ -1,8 +1,35 @@
 # Bridge Implementation Plan
 
-> Status: **proposed**. Target: add **Contract Bridge** as a first-class game in the
+> Status: **in progress**. Target: add **Contract Bridge** as a first-class game in the
 > Trystero engine, end-to-end (engine → bots → wire/remote → UI), without breaking the
 > seven shipping games. This document is the full, staged implementation plan.
+
+## Implementation status
+
+The plan below is the full design; this PR has implemented the engine and online
+infrastructure on top of it. Landed and green (typecheck, lint, 422 tests, UI build, bundle,
+worker typecheck all passing):
+
+- **Stage 0 — types + engine kernel.** `Call`/`Contract`/`Strain`/`Partnerships`; the `auction`
+  `HandPhase` + `call` `Move`; `applyCall`/`advanceFromAuction`; opening-lead `exposedSeat` stamp;
+  `controllerForSeat`/`partnerships`/`auction` GameDef seams. The engine turn-check is unchanged —
+  declarer-plays-dummy is a server/client authorization concern (the corrected design, §3 D3).
+- **Stage 1 — scoring.** Pure `bridgeContractScore` + `bridgeScoring`, locked by the §7 KAV table.
+- **Stage 2 — auction state machine.** `src/modules/auction.ts` (legality, termination, declarer
+  derivation), incl. the West-bid-1S/East-bid-4S declarer vector.
+- **Stage 3 — the Bridge game.** `src/games/bridge.ts` registered in `ALL_GAMES`; a simple sane
+  `bridgeBidder`; the replay-`snapshotKey` and partnership win-share fixes. Smoke runs
+  `bridge × every bot`.
+- **Stage 5 — online wire + server.** `call` schema; dummy-exposure projection (`view`/`reconstruct`);
+  contract/vulnerability on views; controller-aware server authorization; `LocalClient`
+  declarer-plays-dummy. A full Bridge match plays through `InProcessServer` with bot clients.
+
+**Remaining:** **Stage 4 — the React UI** (auction box, exposed-dummy rendering, contract/vulnerability
+badges, catalog entry, controller-aware hooks); **Stage 6** (stronger bots, determinize
+dummy-as-known); **Stage 7** (duplicate scoring + vulnerability cycle). Bridge is intentionally not yet
+in the UI catalog, so the existing UI/e2e are untouched.
+
+---
 
 Bridge is the hardest game in the canon. `PROJECT.md` §10.2 classes it as an *expert add*
 ("essentially a new engine") and §11 puts it at *Stage 6+*. The design document calls out
