@@ -242,6 +242,14 @@ export interface HandState {
    * this seat's cards — the single sanctioned relaxation of hidden-hand hiding.
    */
   readonly exposedSeat?: SeatIndex | null;
+  /**
+   * Bridge: the full, ordered auction (every seat's call) preserved once the
+   * auction closes, so the UI can show who bid what for the rest of the hand —
+   * the live `calls` only live on the `auction` phase, which is gone during play.
+   * Absent for non-auction games and during the auction itself (read `phase.calls`
+   * while bidding is live).
+   */
+  readonly auctionRecord?: readonly SeatedCall[];
 }
 
 // ─── Match state ────────────────────────────────────────────────────────────

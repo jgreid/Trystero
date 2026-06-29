@@ -250,10 +250,20 @@ const ZERO_SCORE_RESULT: HandScoreResult = {
 };
 
 function advanceFromAuction(def: GameDef, state: HandState, contract: Contract | null): HandState {
+  // Preserve the completed auction so the UI can show who bid what for the rest
+  // of the hand. The live `calls` only exist on the auction phase, which is about
+  // to be replaced by 'playing' / 'scoring'.
+  const auctionRecord: readonly SeatedCall[] =
+    state.phase.kind === 'auction' ? state.phase.calls : state.auctionRecord ?? [];
   // Passed-out hand (no contract): score 0 for everyone and advance. No redeal
   // in v1 — a passed-out board is a real zero board (STAGE6_BRIDGE_PLAN.md D7).
   if (contract === null) {
-    return { ...state, contract: null, phase: { kind: 'scoring', result: ZERO_SCORE_RESULT } };
+    return {
+      ...state,
+      contract: null,
+      auctionRecord,
+      phase: { kind: 'scoring', result: ZERO_SCORE_RESULT },
+    };
   }
   const trumpSuit = contract.strain === 'notrump' ? null : contract.strain;
   // Resolve the declaring side's vulnerability from this board's vulnerability
@@ -265,6 +275,7 @@ function advanceFromAuction(def: GameDef, state: HandState, contract: Contract |
     ...state,
     trump: { suit: trumpSuit, ineligible: null },
     contract,
+    auctionRecord,
     declarerVulnerable,
   };
   return startPlaying(def, withContract);

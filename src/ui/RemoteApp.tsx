@@ -50,6 +50,7 @@ import {
 } from './data/remoteView.js';
 import { passReceiver } from './data/seatPosition.js';
 import { AuctionBox } from './components/AuctionBox.js';
+import { AuctionLedger } from './components/AuctionLedger.js';
 import { BidPicker } from './components/BidPicker.js';
 import { DummyHand } from './components/DummyHand.js';
 import { HandFan } from './components/HandFan.js';
@@ -318,6 +319,9 @@ function RemoteBoard({
   const contract = hand.contract ?? null;
   const viewerIsDeclarer = contract != null && contract.declarer === viewerSeat;
   const dummyExposed = hand.phase.kind === 'playing' && hand.exposedSeat != null;
+  const auctionCalls = hand.phase.kind === 'auction' ? hand.phase.calls : hand.auctionRecord ?? [];
+  const showAuctionLedger =
+    def.auction != null && (hand.phase.kind === 'auction' || auctionCalls.length > 0);
   const showHandFan =
     seat !== null &&
     (hand.phase.kind === 'playing' || hand.phase.kind === 'bidding' || hand.phase.kind === 'auction');
@@ -347,6 +351,17 @@ function RemoteBoard({
         </main>
 
         <aside className="order-2 space-y-3">
+          {showAuctionLedger && (
+            <AuctionLedger
+              calls={auctionCalls}
+              dealer={hand.dealer}
+              viewerSeat={viewerSeat}
+              playerNames={playerNames}
+              contract={contract}
+              toCall={hand.phase.kind === 'auction' ? hand.phase.toCall : null}
+              complete={hand.phase.kind !== 'auction'}
+            />
+          )}
           {board === 'tricks' && (
             <TricksBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />
           )}
@@ -421,6 +436,8 @@ function RemoteBoard({
               dummySeat={hand.exposedSeat}
               dummyName={playerNames[hand.exposedSeat]}
               enabled={viewerIsDeclarer && !inFlight && !matchOver}
+              viewerIsDeclarer={viewerIsDeclarer}
+              {...(contract ? { declarerName: playerNames[contract.declarer] } : {})}
               {...(viewerIsDeclarer ? { onPlay } : {})}
             />
           )}
