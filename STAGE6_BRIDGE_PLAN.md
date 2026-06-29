@@ -1,14 +1,19 @@
 # Bridge Implementation Plan
 
-> Status: **in progress**. Target: add **Contract Bridge** as a first-class game in the
-> Trystero engine, end-to-end (engine → bots → wire/remote → UI), without breaking the
-> seven shipping games. This document is the full, staged implementation plan.
+> **Status: SHIPPED (1.0).** Contract Bridge — including the 16-board vulnerability cycle and a
+> Bridge (IMPs) variant — is a first-class game, end-to-end (engine → bots → wire/remote → UI),
+> with the other games unchanged. **This document is the original implementation plan, kept as
+> design rationale.** The "Implementation status" section below records what landed; the prose
+> further down is the as-planned design and still says things like "v1 = constant None" or
+> "Stage 7 deferred" — those were planned phases that have since shipped. For the current,
+> authoritative state see [`CHANGELOG.md`](./CHANGELOG.md); for the deferred roadmap (par-IMPs,
+> matchpoints, new games) see [`GAME_IMPROVEMENTS.md`](./GAME_IMPROVEMENTS.md).
 
 ## Implementation status
 
-The plan below is the full design; this PR has implemented **all of it** — the engine, online
-infrastructure, the React UI, stronger bots, and authentic duplicate vulnerability. Landed and
-green (typecheck, lint, 439 tests, UI build, bundle, worker typecheck all passing):
+The plan below is the full design; **all of it shipped** — the engine, online infrastructure,
+the React UI, stronger bots, authentic duplicate vulnerability, and the Bridge (IMPs) variant.
+Landed and green (typecheck, lint, full suite, UI build, bundle, worker typecheck all passing):
 
 - **Stage 0 — types + engine kernel.** `Call`/`Contract`/`Strain`/`Partnerships`; the `auction`
   `HandPhase` + `call` `Move`; `applyCall`/`advanceFromAuction`; opening-lead `exposedSeat` stamp;
@@ -29,7 +34,7 @@ green (typecheck, lint, 439 tests, UI build, bundle, worker typecheck all passin
   the dummy by clicking and a bot declarer plays it automatically. **Verified in a real browser**:
   a full local hand plays end to end (auction → contract → dummy exposed → declarer plays both hands →
   13 tricks → summary), and an **online** hand plays over a live WebSocket server (browser as the 4th
-  player, calls + declarer-plays-dummy across the wire) — both with zero page errors, and all 8 games
+  player, calls + declarer-plays-dummy across the wire) — both with zero page errors, and all games
   still reach a playable table.
 - **Stage 6 — stronger bots.** Once the dummy is exposed (the generic `exposedSeat` signal),
   `determinize.ts` treats as *known* every hand the perspective's controller can see — the public
@@ -48,11 +53,14 @@ green (typecheck, lint, 439 tests, UI build, bundle, worker typecheck all passin
   shows it in both the local and online UIs. Additive — only the vulnerability *source* changed; the
   pure scorer was already parameterized on it.
 
-**Remaining (optional, not in scope for v1):** IMPs/matchpoint **cross-table** aggregation — the only
-piece of "duplicate scoring proper" still on the roadmap. v1 accumulates raw partnership points to a
-target (D8); the per-board `bridgeContractScore` and the vulnerability cycle it consumes are the stable
-foundation that an IMPs/matchpoint layer would sit on top of. Bridge is fully playable, local and
-online, with stronger bots and authentic vulnerability, today.
+- **Bridge (IMPs)** (1.0). A sibling `bridgeImps` GameDef scores each board at swing-IMPs (the raw
+  partnership swing → IMPs via the standard table, raced to an IMP target) on the existing
+  sum-to-target aggregation; the search bots keep their raw-swing reward. See `GAME_IMPROVEMENTS.md`.
+
+**Remaining (roadmap, see `GAME_IMPROVEMENTS.md`):** par-IMPs (needs a double-dummy solver) and
+true cross-table matchpoints (need a simulated field). The base game still also offers raw-point
+accumulation to a target. The per-board `bridgeContractScore` + the vulnerability cycle are the stable
+foundation any of these would sit on.
 
 ---
 

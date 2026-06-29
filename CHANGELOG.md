@@ -1,13 +1,36 @@
 # Changelog
 
-Notable changes to Trystero. Versioning follows the project's "v4.x"
-lineage (the v3.0 single-file React artifact under `artifact/` is the
-historical baseline; v4.x is the TypeScript engine + UI port).
+Notable changes to Trystero. The v3.0 single-file React artifact under
+`artifact/` is the historical baseline; the TypeScript engine + UI port (the
+"v4.x" development lineage) reaches its first stable semver release at **1.0.0**.
 
-## Unreleased
+## 1.0.0
+
+First stable release. The full game canon — **nine games** including Contract
+Bridge — with online play, the bot ladder, and a finalized engine API.
 
 ### Added
 
+- **Contract Bridge.** The canon's hardest game, added end-to-end behind
+  game-agnostic declarative seams (the engine never names Bridge): a multi-round
+  auction (`AuctionProtocol`), partnerships, the contract / declarer / dummy, the
+  declarer playing the exposed dummy (a server+client authorization concern via
+  `controllerForSeat`, not an engine branch), duplicate contract scoring with the
+  full doubled/redoubled undertrick ladders, and the standard **16-board
+  vulnerability cycle**. Plays local and online; the IS-MCTS bots reason over the
+  exposed dummy as a known hand with a per-side reward.
+- **Bridge (IMPs).** A sibling variant that scores each board at swing-IMPs (the
+  raw point swing → IMPs via the standard table, raced to an IMP target) instead
+  of raw points, taming single-board variance. Rides the existing sum-to-target
+  match aggregation; the bots keep their raw-swing reward.
+- **Hearts: no points on the first trick** — the near-universal rule, as a
+  composable legal-move filter.
+- **Spades: nil** (bid 0 for ±100 to the team) **and sandbags** (10 accumulated
+  overtricks dock the team 100), completing the game's standard scoring.
+- **Engine: `finalizeMatch` cross-hand accumulator seam** (`MatchState.aux` + an
+  optional `GameDef.finalizeMatch` hook). Default-off, so non-accumulator games
+  are byte-identical; it carries the Spades bag counts and unblocks any
+  running-counter rule.
 - **Remote-mode table parity.** `RemoteApp` is no longer a connection-status
   shell — it now renders the full felt (the same presentational `Table`,
   scoreboards, `HandFan`, `BidPicker`, `PassPicker`, `MatchBadge` as local
@@ -26,6 +49,15 @@ historical baseline; v4.x is the TypeScript engine + UI port).
   output. Known follow-ups (separate roadmap chunks): server-side bot fill so
   a lone browser can play, a per-hand summary (the server auto-advances
   scoring → deal in one step today), and a client-side trick-hold beat.
+
+### Changed
+
+- **Spades scoring is now complete** — supersedes the v4.2 note that it "omits
+  sandbags and nil bonus." Both ship (see Added). The remaining v4.2 limitation,
+  a partner-aware Tactician, is still open.
+- **`MatchState` / `MatchView` gain an optional `aux` field** and `GameDef` an
+  optional `finalizeMatch` hook (additive; the wire protocol stays at v2 — `aux`
+  rides the view pass-through). The seven pre-Bridge games are unchanged.
 
 ### Security
 
