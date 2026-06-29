@@ -26,6 +26,7 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
       contractTricks?: number;
       overtricks?: number;
       undertricks?: number;
+      imps?: number;
     };
     const contract = bd.contract ?? '—';
     const made = bd.made === true;
@@ -34,7 +35,16 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
         ? `made +${bd.overtricks}`
         : 'made'
       : `down ${bd.undertricks ?? 0}`;
-    text = `${contract} by ${playerNames[declarerSeat]} — ${resultText} · took ${bd.declarerTricks ?? 0} of ${bd.contractTricks ?? 0}`;
+    // IMP-scored boards (bridgeImps) carry an `imps` key; show the board's IMP
+    // value (the winning side's award) so the swing-to-IMP result is visible.
+    const isImpBoard = typeof bd.imps === 'number';
+    const boardImps = isImpBoard
+      ? Math.max(...SEATS.map((s) => (result.breakdown[s] as { imps?: number } | undefined)?.imps ?? 0))
+      : 0;
+    const impLine = isImpBoard
+      ? ` · ${boardImps} IMP${boardImps === 1 ? '' : 's'}${made ? '' : ' to defenders'}`
+      : '';
+    text = `${contract} by ${playerNames[declarerSeat]} — ${resultText} · took ${bd.declarerTricks ?? 0} of ${bd.contractTricks ?? 0}${impLine}`;
   }
 
   return (

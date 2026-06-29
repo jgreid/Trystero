@@ -69,6 +69,28 @@ export const mustLeadTwoOfClubsFirstTrick: LegalMoveRule = (state, seat) => {
   return twoOfClubs ? [twoOfClubs] : hand;
 };
 
+/** A Hearts point card: any heart, or the Q♠ (spades rank 12). */
+const isHeartsPoint = (c: Card): boolean =>
+  c.suit === 'hearts' || (c.suit === 'spades' && c.rank === 12);
+
+/**
+ * Hearts: on the first trick you may not play a point card (a heart or the Q♠) —
+ * not as a discard when void in the led suit, nor (vacuously) as the lead. The
+ * sole exception is a hand of nothing but point cards, where the full hand is
+ * legal. A state-conditional subset of the full hand, so it composes via
+ * `intersectLegalMoves` alongside the other Hearts rules. The intersection can
+ * never be emptied: trick one is always led with the 2♣ (a non-point), so a
+ * club-holding follower keeps their clubs and a void follower keeps their
+ * non-points (or, failing that, falls back to the full hand here).
+ */
+export const noPointsOnFirstTrick: LegalMoveRule = (state, seat) => {
+  if (state.phase.kind !== 'playing') return handOf(state, seat);
+  if (state.completedTricks.length !== 0) return handOf(state, seat);
+  const hand = handOf(state, seat);
+  const nonPoints = hand.filter((c) => !isHeartsPoint(c));
+  return nonPoints.length > 0 ? nonPoints : hand;
+};
+
 /**
  * Hearts: when leading, hearts may not be led until they're broken — unless
  * hearts is all you have left. (Q♠ is not separately restricted by this rule

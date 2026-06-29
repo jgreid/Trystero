@@ -1,4 +1,5 @@
-// Bot registry. Forecaster and Strategist are deferred — see STAGE2_PLAN.md.
+// Bot registry. Six bots: Random, Saboteur, Tactician, Specialist, and the two
+// search bots Forecaster (Monte-Carlo) and Strategist (IS-MCTS).
 
 import { randomBot, randomCall } from './random.js';
 import { tacticianBot } from './tactician.js';

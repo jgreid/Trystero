@@ -175,6 +175,8 @@ const matchViewSchema = z.object({
   handNumber: z.number().int(),
   dealer: seatIndexSchema,
   winners: z.array(seatIndexSchema).nullable(),
+  // Cross-hand accumulator (Spades bags); passed through without deep validation.
+  aux: z.record(z.string(), z.unknown()).optional(),
 });
 
 const serverWelcomeSchema = z.object({

@@ -8,13 +8,22 @@ import {
   statsFor,
   type HandResult,
 } from '../src/ui/data/tournament.js';
-import { whist } from '../src/games/index.js';
+import { whist, bridgeImps } from '../src/games/index.js';
 
 const seats = ['tactician', 'random', 'random', 'random'] as const;
 
 describe('tournament: sync run', () => {
   it('returns N results with valid winner shape', () => {
     const results = runTournamentSync({ def: whist, seats, target: 5, seed: 7 });
+    expect(results).toHaveLength(5);
+    for (const r of results) {
+      expect(r.scores).toHaveLength(4);
+      expect(r.winner === null || (r.winner >= 0 && r.winner <= 3)).toBe(true);
+    }
+  });
+
+  it('runs a new game (Bridge IMPs) through the tournament harness', () => {
+    const results = runTournamentSync({ def: bridgeImps, seats, target: 5, seed: 11 });
     expect(results).toHaveLength(5);
     for (const r of results) {
       expect(r.scores).toHaveLength(4);

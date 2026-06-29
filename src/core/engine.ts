@@ -518,10 +518,23 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
     throw new Error('finalizeHand: hand is not in scoring phase');
   }
   const result = state.phase.result;
-  const cumulative: SeatTuple<number> = mapSeats(
+  const summed: SeatTuple<number> = mapSeats(
     match.cumulativeScores,
     (s, seat) => s + result.handScores[seat],
   );
+  // Optional cross-hand hook (Spades sandbags): may carry an accumulator and
+  // adjust the summed cumulative. Absent for every other game, so the fold stays
+  // the plain sum and no `aux` key is added.
+  let cumulative = summed;
+  let aux = match.aux;
+  if (def.finalizeMatch) {
+    const out = def.finalizeMatch({ aux: match.aux, hand: state, handScores: result.handScores });
+    aux = out.aux;
+    if (out.scoreDelta) {
+      const delta = out.scoreDelta;
+      cumulative = mapSeats(summed, (s, seat) => s + (delta[seat] ?? 0));
+    }
+  }
   const winners = matchWinners(def, cumulative, match.targetScore);
   return {
     ...match,
@@ -529,6 +542,7 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
     handNumber: state.handNumber,
     dealer: state.dealer,
     winners,
+    ...(def.finalizeMatch ? { aux } : {}),
   };
 }
 

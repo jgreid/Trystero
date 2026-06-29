@@ -13,13 +13,15 @@
 // "winners" check still maximizes per-seat cumulative — partners share the
 // same cumulative because they share each per-hand value.
 //
+// Nil: bidding exactly 0 is a nil contract — +100 to the team if that seat
+// takes no tricks, −100 if it takes any (spadesNilAdjust). Blind nil (declared
+// sight-unseen for ±200) needs a bid-representation + UI extension; deferred.
+//
+// Sandbags: 10 accumulated overtricks (bags) cost the team 100 points. The
+// running per-team count lives in MatchState.aux, threaded across hands by the
+// engine's finalizeMatch seam (spadesSandbagFinalize).
+//
 // v1 limitations (deliberate scope cut, can grow in follow-ups):
-//   - **No sandbag tracking.** Real Spades penalizes 100 every 10 extras.
-//     Cross-hand state would need a place to live (MatchState extension);
-//     omitted for v1.
-//   - **No nil bonus.** Bidding 0 and taking 0 gives team payoff for the
-//     partner's bid + 0 extras (no special bonus). Adding nil means a
-//     per-seat side-channel; small follow-up.
 //   - **No partner-aware Tactician.** Falls back to 'trickMaximize'.
 //     Each player tries to make their own bid; uncoordinated but valid.
 //   - **No bowers** (those are Euchre).
@@ -47,6 +49,7 @@ import {
   composeScoring,
   spadesPartnerPayoff,
   spadesPartnershipPayoff,
+  spadesSandbagFinalize,
 } from '../modules/scoring.js';
 
 const HAND_SIZE = 13;
@@ -117,6 +120,9 @@ export const spades: GameDef = {
   firstLeader: leftOfDealer,
 
   scoring: composeScoring([spadesPartnershipPayoff]),
+  // Sandbags: 10 accumulated overtricks cost the team 100 points (cross-hand
+  // state lives in MatchState.aux, threaded by the engine's finalizeMatch seam).
+  finalizeMatch: spadesSandbagFinalize,
 
   defaultTargetScore: 500,
   targetScorePresets: [200, 500, 1000],
@@ -138,5 +144,5 @@ export const spades: GameDef = {
   },
 
   rulesText:
-    'Partnership trick-taker. Seats (0,2) vs (1,3). Spades is fixed trump. Each player bids 0..13. Team payoff: made = 10 × teamBid + extras; missed = −10 × teamBid. Spades may not be led until broken. First team to 500 wins. (v1 omits sandbags and nil bonus.)',
+    'Partnership trick-taker. Seats (0,2) vs (1,3). Spades is fixed trump. Each player bids 0..13. Team payoff: made = 10 × teamBid + extras; missed = −10 × teamBid. Bid 0 for nil: +100 to the team if you take no tricks, −100 if you take any. Spades may not be led until broken. Sandbags: every 10 accumulated overtricks cost the team 100 points. First team to 500 wins.',
 };

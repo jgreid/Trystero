@@ -11,17 +11,23 @@
 // `controllerForSeat` (dummy → declarer), which the server and client/bot turn
 // driver consult (the engine kernel stays submitter-agnostic).
 //
-// v1 scope cuts (deliberate, documented): vulnerability is constant None;
-// scoring is per-board raw points accumulated to a target (duplicate
-// IMPs/matchpoints + the board vulnerability cycle are Stage 7); bidding is the
-// simple sane `bridgeBidder` (expert strength is Stage 6); a passed-out board
-// scores 0 and advances (no redeal).
+// Scoring: vulnerability follows the canonical 16-board duplicate cycle, and the
+// base game accumulates per-board raw points to a target. A sibling `bridgeImps`
+// variant scores the same boards at swing-IMPs (see below). Still simple by
+// design: bidding is the sane `bridgeBidder` (not expert), and a passed-out board
+// scores 0 and advances (no redeal). Par-IMPs and matchpoints remain future work.
 
 import type { AuctionProtocol, GameDef, HandPhase, Partnerships, SeatIndex } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDeclarer } from '../modules/firstLeader.js';
-import { composeScoring, bridgeScoring, bridgeSeatReward, vulnerabilityForBoard } from '../modules/scoring.js';
+import {
+  composeScoring,
+  bridgeScoring,
+  bridgeImpScoring,
+  bridgeSeatReward,
+  vulnerabilityForBoard,
+} from '../modules/scoring.js';
 import {
   deriveContract,
   firstCaller,
@@ -120,4 +126,30 @@ export const bridge: GameDef = {
     'vulnerability adjust the stakes); defeated contracts pay undertrick penalties to the defenders. ' +
     'Vulnerability follows the standard 16-board cycle, raising both the bonuses and the penalties. ' +
     'First partnership to the target wins.',
+};
+
+// ─── IMP-scored variant ───────────────────────────────────────────────────────
+//
+// Identical to Bridge in every rule of play; only the board-to-match scoring
+// differs. Each board's raw partnership swing is converted to IMPs (the standard
+// table) and awarded to the side that won the board, racing to an IMP target.
+// This tames the raw-point variance — a single big doubled game can no longer
+// run away with the match. The search bots keep their RAW per-side reward
+// (bridgeSeatReward recomputes the raw swing), so card play is just as strong;
+// only the match accounting changes. See modules/scoring.ts for the model.
+export const bridgeImps: GameDef = {
+  ...bridge,
+  id: 'bridgeImps',
+  name: 'Bridge (IMPs)',
+  short: 'IMP',
+  scoring: composeScoring([bridgeImpScoring]),
+  defaultTargetScore: 30,
+  targetScorePresets: [15, 30, 60],
+  rulesText:
+    'Contract Bridge scored at IMPs. Play is identical to Bridge — the auction sets the ' +
+    'contract, the declarer plays the dummy, vulnerability follows the 16-board cycle. The ' +
+    'difference is the match scoring: each board’s raw point swing is converted to IMPs via the ' +
+    'standard table (e.g. 100→3, 420→9, 500→11, 1100→15) and awarded to the side that won the ' +
+    'board. IMPs compress the big numbers, so one doubled game no longer decides the match. ' +
+    'First partnership to the IMP target wins.',
 };

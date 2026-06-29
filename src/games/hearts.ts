@@ -1,8 +1,9 @@
 // Hearts. 13 cards each. No trump. Before each hand (except every 4th), all
 // players simultaneously pass 3 cards in rotation: left, right, across, hold.
-// Holder of 2♣ leads first trick. Hearts can't be led until broken. Each heart
-// = 1 point, Q♠ = 13. Shoot the moon: take all 26 → opponents each get 26.
-// First to 100 LOSES — lowest score wins.
+// Holder of 2♣ leads first trick. Hearts can't be led until broken, and no point
+// cards (hearts or Q♠) may be played on the first trick. Each heart = 1 point,
+// Q♠ = 13. Shoot the moon: take all 26 → opponents each get 26. First to 100
+// LOSES — lowest score wins.
 
 import type { GameDef, HandPhase, PassingProtocol } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
@@ -11,6 +12,7 @@ import {
   mustFollowLead,
   mustLeadTwoOfClubsFirstTrick,
   cannotLeadHeartsUntilBroken,
+  noPointsOnFirstTrick,
 } from '../modules/legalMoves.js';
 import { holderOfTwoOfClubs } from '../modules/firstLeader.js';
 import { composeScoring, heartsPoints } from '../modules/scoring.js';
@@ -62,6 +64,7 @@ export const hearts: GameDef = {
     mustLeadTwoOfClubsFirstTrick,
     mustFollowLead,
     cannotLeadHeartsUntilBroken,
+    noPointsOnFirstTrick,
   ),
 
   onCardPlayed: (ctx) => {
@@ -98,5 +101,5 @@ export const hearts: GameDef = {
   },
 
   rulesText:
-    "Avoid points. Each heart = 1, Q♠ = 13. Can't lead hearts until broken. Player with 2♣ leads first trick. Shoot the moon: take ALL 26 and opponents each get 26 instead. First to 100 LOSES. Pass 3 cards in rotation: L, R, A, hold.",
+    "Avoid points. Each heart = 1, Q♠ = 13. Can't lead hearts until broken, and no point cards may be played on the first trick (unless that's all you hold). Player with 2♣ leads first trick. Shoot the moon: take ALL 26 and opponents each get 26 instead. First to 100 LOSES. Pass 3 cards in rotation: L, R, A, hold.",
 };

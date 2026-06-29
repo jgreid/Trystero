@@ -17,8 +17,11 @@ import type {
   Card,
   Contract,
   Doubling,
+  FinalizeMatchContext,
+  FinalizeMatchResult,
   HandScoreResult,
   HandState,
+  MatchAux,
   SeatIndex,
   SeatTuple,
   Strain,
@@ -146,9 +149,11 @@ export const wizardBidPayoff: ScoringStage = bidPayoffStage(wizardPayoff);
 // Both partners receive the same per-team value so the engine's per-seat
 // SeatTuple<number> contract holds without modification.
 //
-// v1 limitations (documented in src/games/spades.ts):
-//   - No sandbag accumulator (would need cross-hand match state).
-//   - No nil bonus (would need a per-seat side-channel; trivial follow-up).
+// Nil is supported: a seat that bids exactly 0 scores ±SPADES_NIL_BONUS for the
+// team (see spadesNilAdjust). Blind nil (declared before seeing the hand) would
+// need a bid-representation extension and a UI affordance — deferred.
+// Sandbags (the −100 per 10 accumulated overtricks penalty) need cross-hand
+// match state; that rides the engine's finalizeMatch accumulator seam.
 
 export const SPADES_PARTNERS: ReadonlyArray<readonly [SeatIndex, SeatIndex]> = [
   [0, 2],
@@ -166,13 +171,77 @@ export const spadesPartnerPayoff = (
   return -10 * teamBid;
 };
 
+/** Standard nil award: a nil contract is worth ±this to the team. */
+export const SPADES_NIL_BONUS = 100;
+
+/** Sandbags: every SPADES_BAG_THRESHOLD accumulated overtricks costs the team SPADES_BAG_PENALTY. */
+export const SPADES_BAG_PENALTY = 100;
+export const SPADES_BAG_THRESHOLD = 10;
+
+/** Per-team bags (overtricks) earned this hand: max(0, teamTricks − teamBid). */
+export function spadesHandBags(state: HandState): readonly [number, number] {
+  const bids = readBids(state.bids);
+  const tricksBy = state.wonCards.map(tricksWon);
+  const teamBags = SPADES_PARTNERS.map(([a, b]) => {
+    const teamBid = (bids[a] ?? 0) + (bids[b] ?? 0);
+    const teamTricks = (tricksBy[a] ?? 0) + (tricksBy[b] ?? 0);
+    return Math.max(0, teamTricks - teamBid);
+  });
+  return [teamBags[0] ?? 0, teamBags[1] ?? 0];
+}
+
+const readSpadesBags = (aux: MatchAux | undefined): [number, number] => {
+  const bags = (aux as { readonly bags?: readonly number[] } | undefined)?.bags;
+  return [bags?.[0] ?? 0, bags?.[1] ?? 0];
+};
+
+/**
+ * Spades sandbags as a `GameDef.finalizeMatch` hook. Accumulates each hand's
+ * per-team overtricks in `MatchState.aux.bags`; every 10 accumulated bags costs
+ * that team 100 points (applied as a per-seat scoreDelta to both partners) and
+ * the running count keeps the remainder. Pure: the running bags are read from
+ * the prior aux and the next aux is returned.
+ */
+export function spadesSandbagFinalize(ctx: FinalizeMatchContext): FinalizeMatchResult {
+  const prev = readSpadesBags(ctx.aux);
+  const handBags = spadesHandBags(ctx.hand);
+  const totals: [number, number] = [prev[0] + handBags[0], prev[1] + handBags[1]];
+  const penalty: [number, number] = [0, 0];
+  for (const t of [0, 1] as const) {
+    while (totals[t] >= SPADES_BAG_THRESHOLD) {
+      penalty[t] -= SPADES_BAG_PENALTY;
+      totals[t] -= SPADES_BAG_THRESHOLD;
+    }
+  }
+  const aux: MatchAux = { bags: totals };
+  // Team 0 = seats 0,2; team 1 = seats 1,3 (SPADES_PARTNERS).
+  if (penalty[0] === 0 && penalty[1] === 0) return { aux };
+  const scoreDelta: SeatTuple<number> = [penalty[0], penalty[1], penalty[0], penalty[1]];
+  return { aux, scoreDelta };
+}
+
+/**
+ * Per-seat nil adjustment. A "nil" is an explicit bid of exactly 0: +bonus if
+ * that seat took no tricks, −bonus if it took any. A null/absent bid or any
+ * positive bid is not a nil and adjusts nothing. The nil bidder's tricks still
+ * count toward the team total (so a failed nil's tricks become team bags) — the
+ * team contract is the partner's bid, since nil contributes 0 to it.
+ */
+export function spadesNilAdjust(bid: number | null, tricks: number): number {
+  if (bid !== 0) return 0;
+  return tricks === 0 ? SPADES_NIL_BONUS : -SPADES_NIL_BONUS;
+}
+
 export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
   const bids = readBids(state.bids);
   const tricksBy = state.wonCards.map(tricksWon);
   for (const [a, b] of SPADES_PARTNERS) {
     const teamBid = (bids[a] ?? 0) + (bids[b] ?? 0);
     const teamTricks = (tricksBy[a] ?? 0) + (tricksBy[b] ?? 0);
-    const payoff = spadesPartnerPayoff(teamTricks, teamBid);
+    const nilA = spadesNilAdjust(state.bids[a] ?? null, tricksBy[a] ?? 0);
+    const nilB = spadesNilAdjust(state.bids[b] ?? null, tricksBy[b] ?? 0);
+    const base = spadesPartnerPayoff(teamTricks, teamBid);
+    const payoff = base + nilA + nilB;
     bump(acc.scores, a, payoff);
     bump(acc.scores, b, payoff);
     bump(acc.raw, a, payoff);
@@ -183,7 +252,10 @@ export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
       tricks: tricksBy[a] ?? 0,
       teamBid,
       teamTricks,
+      teamBase: base,
       teamPayoff: payoff,
+      nil: (state.bids[a] ?? null) === 0,
+      nilBonus: nilA,
       partner: b,
     };
     acc.breakdown[b] = {
@@ -192,7 +264,10 @@ export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
       tricks: tricksBy[b] ?? 0,
       teamBid,
       teamTricks,
+      teamBase: base,
       teamPayoff: payoff,
+      nil: (state.bids[b] ?? null) === 0,
+      nilBonus: nilB,
       partner: a,
     };
   }
@@ -330,13 +405,23 @@ export function bridgeScoreRange(): { readonly min: number; readonly max: number
  */
 export function bridgeSeatReward(state: HandState, seat: SeatIndex): number {
   if (state.phase.kind !== 'scoring' || !state.contract) return 0;
-  const hs = state.phase.result.handScores;
   const c = state.contract;
-  const defenders = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => s !== c.declarer && s !== c.dummy);
-  const declaringScore = hs[c.declarer] ?? 0; // side points when made, else 0
-  const defendingScore = hs[defenders[0]!] ?? 0; // penalty points when set, else 0
+  // Recompute the RAW board swing from the contract + tricks taken, rather than
+  // reading handScores. In real raw-point play this is identical to side −
+  // defenders; the difference is the IMP-scored variant, whose handScores are
+  // IMPs (0..24). Keeping the search reward in raw points preserves the
+  // per-trick gradient (−50 vs −100, +420 vs +450) and the mctsRewardScale the
+  // bot hints assume, so the bots play the same strong card game under either
+  // scoring.
+  const declarerTricks =
+    tricksWon(state.wonCards[c.declarer]) + tricksWon(state.wonCards[c.dummy]);
+  const { side, defenders } = bridgeContractScore(
+    c,
+    declarerTricks,
+    state.declarerVulnerable ?? false,
+  );
   const onDeclaring = seat === c.declarer || seat === c.dummy;
-  return onDeclaring ? declaringScore - defendingScore : defendingScore - declaringScore;
+  return onDeclaring ? side - defenders : defenders - side;
 }
 
 /**
@@ -381,6 +466,81 @@ const strainLabel = (s: Strain): string =>
   s === 'notrump' ? 'NT' : s === 'clubs' ? '♣' : s === 'diamonds' ? '♦' : s === 'hearts' ? '♥' : '♠';
 
 const doublingLabel = (d: Doubling): string => (d === 'doubled' ? 'X' : d === 'redoubled' ? 'XX' : '');
+
+const bridgeRole = (contract: Contract, seat: SeatIndex): string =>
+  seat === contract.declarer ? 'declarer' : seat === contract.dummy ? 'dummy' : 'defender';
+
+// ─── Bridge IMP (duplicate) scoring ─────────────────────────────────────────
+//
+// Single-table swing-IMPs. Authentic duplicate IMPs compare a board's raw score
+// to another table's result; with one table there is no field, so we IMP the
+// board's own raw partnership swing against zero and award the IMPs to the side
+// that won the board, racing to an IMP target. This keeps the appeal of IMP play
+// — the non-linear table compresses big numbers so a single doubled game can no
+// longer run away with the match — without needing a double-dummy par solver
+// (which the repo doesn't have). It rides the existing per-hand scoring + sum-to-
+// target aggregation unchanged: the stage simply writes IMP integers instead of
+// raw points. (Par-IMPs and matchpoints would need a solver / a field and a new
+// match-aggregation seam; deferred.)
+
+/** Lower point-difference bound for each IMP value 1..24 (WBF / Law 78 table). */
+const IMP_LOWER_BOUNDS: readonly number[] = [
+  20, 50, 90, 130, 170, 220, 270, 320, 370, 430, 500, 600, 750, 900, 1100,
+  1300, 1500, 1750, 2000, 2250, 2500, 3000, 3500, 4000,
+];
+
+/** Convert an absolute point difference to IMPs (0..24) via the standard table. */
+export function impsFromDiff(diff: number): number {
+  const d = Math.abs(diff);
+  let imps = 0;
+  for (const bound of IMP_LOWER_BOUNDS) {
+    if (d >= bound) imps++;
+    else break;
+  }
+  return imps;
+}
+
+/**
+ * Bridge IMP scoring stage. Computes the board's raw swing the way `bridgeScoring`
+ * does, converts |swing| to IMPs, and dual-writes the IMPs to the side that won
+ * the board (0 to the other side). Passed-out hands score 0 all round.
+ */
+export const bridgeImpScoring: ScoringStage = (acc, state) => {
+  const contract = state.contract;
+  if (!contract) {
+    for (let i = 0 as SeatIndex; i < 4; i = ((i + 1) as SeatIndex)) {
+      acc.breakdown[i] = { ...acc.breakdown[i], passedOut: true };
+    }
+    return;
+  }
+  const declarerSide: readonly SeatIndex[] = [contract.declarer, contract.dummy];
+  const defenders = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => !declarerSide.includes(s));
+  const declarerTricks =
+    tricksWon(state.wonCards[contract.declarer]) + tricksWon(state.wonCards[contract.dummy]);
+  const { side, defenders: penalty, breakdown } = bridgeContractScore(
+    contract,
+    declarerTricks,
+    state.declarerVulnerable ?? false,
+  );
+  const swing = side - penalty; // >0 declaring side won the board, <0 defenders won
+  const imps = impsFromDiff(swing);
+  const winners = swing >= 0 ? declarerSide : defenders;
+  const contractLabel = `${contract.level}${strainLabel(contract.strain)}${doublingLabel(contract.doubling)}`;
+  const winnerSet = new Set<SeatIndex>(winners);
+  for (const seat of [0, 1, 2, 3] as SeatIndex[]) {
+    const earned = winnerSet.has(seat) ? imps : 0;
+    bump(acc.scores, seat, earned);
+    bump(acc.raw, seat, earned);
+    acc.breakdown[seat] = {
+      ...acc.breakdown[seat],
+      ...breakdown,
+      role: bridgeRole(contract, seat),
+      contract: contractLabel,
+      rawSwing: Math.abs(swing),
+      imps: earned,
+    };
+  }
+};
 
 /** Hearts: 1 point per heart, 13 for Q♠; shooting the moon flips scores. */
 export const heartsPoints: ScoringStage = (acc, state) => {

@@ -11,6 +11,7 @@ import { BidTookDiffRows, BidTookRows } from './HandSummaryModal/BidBreakdowns.j
 import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
 import { HeartsBreakdown } from './HandSummaryModal/HeartsBreakdown.js';
 import { ScoreRow, SeatHeader, SEATS } from './HandSummaryModal/primitives.js';
+import { SpadesBreakdown } from './HandSummaryModal/SpadesBreakdown.js';
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
 
 export interface HandSummaryModalProps {
@@ -95,7 +96,12 @@ export function HandSummaryModal({
         {gameId === 'ohHell' && <BidTookRows result={result} />}
         {gameId === 'wizard' && <BidTookDiffRows result={result} />}
         {gameId === 'hearts' && <HeartsBreakdown result={result} playerNames={playerNames} />}
-        {gameId === 'bridge' && <BridgeBreakdown result={result} playerNames={playerNames} />}
+        {gameId === 'spades' && (
+          <SpadesBreakdown result={result} match={match} playerNames={playerNames} />
+        )}
+        {(gameId === 'bridge' || gameId === 'bridgeImps') && (
+          <BridgeBreakdown result={result} playerNames={playerNames} />
+        )}
 
         <ScoreRow
           label="hand"

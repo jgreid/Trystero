@@ -1,5 +1,12 @@
 # Stage 2 plan — TypeScript engine port
 
+> **Historical planning doc.** This captures Stage 2 (the TypeScript engine port) as it stood at
+> the time and is preserved for context — its game/bot/test counts are frozen at that era. The
+> project has since shipped Stage 3 (wire/server/worker), partnerships, **Contract Bridge** and a
+> **Bridge (IMPs)** variant, Spades nil/sandbags, and more — **nine games** in all. For the current
+> state see [`CHANGELOG.md`](./CHANGELOG.md), [`README.md`](./README.md), and
+> [`GAME_IMPROVEMENTS.md`](./GAME_IMPROVEMENTS.md).
+
 > **Status (May 2026):** Stage 2 is shipped. The TypeScript engine + React UI
 > are at v3.0 feature parity (six games — five v3 + bonus `diminishingWhist`
 > — six bots, pass-and-play hot-seat, settings, persistence, speech bubbles,

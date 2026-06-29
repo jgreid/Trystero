@@ -246,6 +246,13 @@ export interface HandState {
 
 // ─── Match state ────────────────────────────────────────────────────────────
 
+/**
+ * Opaque cross-hand match accumulator. A place for state that must persist
+ * between hands of a match (Spades sandbags), shaped by the game's
+ * `finalizeMatch` hook. Absent for games with no cross-hand state.
+ */
+export type MatchAux = Readonly<Record<string, unknown>>;
+
 export interface MatchState {
   readonly defId: string;
   readonly targetScore: number;
@@ -254,11 +261,30 @@ export interface MatchState {
   readonly dealer: SeatIndex;
   readonly winners: readonly SeatIndex[] | null;
   /**
-   * Bridge: per-partnership vulnerability for the current board. Derived state
-   * (v1: constant { ns:false, ew:false }). Surfaced for the UI badge; the scorer
+   * Bridge: per-partnership vulnerability for the current board, from the
+   * standard 16-board duplicate cycle. Surfaced for the UI badge; the scorer
    * uses HandState.declarerVulnerable instead.
    */
   readonly vulnerability?: { readonly ns: boolean; readonly ew: boolean };
+  /** Cross-hand accumulator (Spades sandbags); set by `finalizeMatch`. */
+  readonly aux?: MatchAux;
+}
+
+/** Input to `GameDef.finalizeMatch`: the just-scored hand and its per-seat scores. */
+export interface FinalizeMatchContext {
+  readonly aux: MatchAux | undefined;
+  readonly hand: HandState;
+  readonly handScores: SeatTuple<number>;
+}
+
+/**
+ * Output of `GameDef.finalizeMatch`: the next accumulator, plus an optional
+ * per-seat delta to add to the summed cumulative (e.g. the Spades −100-per-10-
+ * bags penalty).
+ */
+export interface FinalizeMatchResult {
+  readonly aux: MatchAux;
+  readonly scoreDelta?: SeatTuple<number>;
 }
 
 // ─── Moves ──────────────────────────────────────────────────────────────────
@@ -412,6 +438,16 @@ export interface GameDef {
   readonly firstLeader: (ctx: FirstLeaderContext) => SeatIndex;
 
   readonly scoring: ScoringPipeline;
+
+  /**
+   * Optional cross-hand match hook, run by `finalizeHand` AFTER the per-hand
+   * scores are summed into the cumulative. Lets a game accumulate state across
+   * hands (Spades sandbags) and adjust the cumulative (the −100-per-10-bags
+   * penalty) via a per-seat `scoreDelta`. Pure. Absent for games with no
+   * cross-hand state, so their `MatchState.aux` stays undefined and the fold is
+   * the plain sum — byte-identical to before this seam existed.
+   */
+  readonly finalizeMatch?: (ctx: FinalizeMatchContext) => FinalizeMatchResult;
 
   readonly defaultTargetScore: number;
   readonly targetScorePresets: readonly number[];

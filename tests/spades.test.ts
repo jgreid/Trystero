@@ -15,6 +15,7 @@ import { mulberry32 } from '../src/modules/prng.js';
 import { spades } from '../src/games/index.js';
 import {
   composeScoring,
+  spadesNilAdjust,
   spadesPartnerPayoff,
   spadesPartnershipPayoff,
 } from '../src/modules/scoring.js';
@@ -101,6 +102,63 @@ describe('spadesPartnershipPayoff', () => {
   });
 });
 
+// ─── Nil ────────────────────────────────────────────────────────────────────
+
+describe('spadesNilAdjust', () => {
+  it('only a bid of exactly 0 is a nil', () => {
+    expect(spadesNilAdjust(1, 0)).toBe(0);
+    expect(spadesNilAdjust(null, 0)).toBe(0);
+  });
+  it('+100 for a made nil, −100 for a broken nil', () => {
+    expect(spadesNilAdjust(0, 0)).toBe(100);
+    expect(spadesNilAdjust(0, 1)).toBe(-100);
+    expect(spadesNilAdjust(0, 5)).toBe(-100);
+  });
+});
+
+describe('spadesPartnershipPayoff: nil', () => {
+  const score = composeScoring([spadesPartnershipPayoff]);
+  const handsByTricks = (t0: number, t1: number, t2: number, t3: number): WonTuple => {
+    const make = (n: number): readonly Card[] =>
+      Array.from({ length: n * 4 }, (_, i) => card('clubs', (i % 13) + 2, `-${i}`));
+    return [make(t0), make(t1), make(t2), make(t3)];
+  };
+
+  it('a made nil adds +100 on top of the partner’s contract', () => {
+    // Team A: seat 0 nil (bid 0, took 0), seat 2 bid 4 took 4. Team B fills out.
+    const wc = handsByTricks(0, 5, 4, 4);
+    const r = score(scoringState(wc, [0, 5, 4, 4]));
+    // base: teamBid 4, teamTricks 4 → made 40; +100 nil = 140.
+    expect(r.handScores[0]).toBe(140);
+    expect(r.handScores[2]).toBe(140);
+    const bd0 = r.breakdown[0] as Record<string, unknown>;
+    expect(bd0.nil).toBe(true);
+    expect(bd0.nilBonus).toBe(100);
+    expect(bd0.teamBase).toBe(40);
+  });
+
+  it('a broken nil subtracts 100; its tricks still count as team bags', () => {
+    // Team A: seat 0 nil but took 2, seat 2 bid 4 took 4. teamTricks 6, teamBid 4.
+    const wc = handsByTricks(2, 4, 4, 3);
+    const r = score(scoringState(wc, [0, 4, 4, 3]));
+    // base: teamBid 4, teamTricks 6 → made 40 + 2 bags = 42; −100 nil = −58.
+    expect(r.handScores[0]).toBe(-58);
+    expect(r.handScores[2]).toBe(-58);
+    const bd0 = r.breakdown[0] as Record<string, unknown>;
+    expect(bd0.nil).toBe(true);
+    expect(bd0.nilBonus).toBe(-100);
+  });
+
+  it('a non-nil hand is unaffected (no bid of 0)', () => {
+    const wc = handsByTricks(4, 3, 3, 3);
+    const r = score(scoringState(wc, [3, 3, 3, 3]));
+    expect(r.handScores[0]).toBe(61); // unchanged from the base-formula test
+    const bd0 = r.breakdown[0] as Record<string, unknown>;
+    expect(bd0.nil).toBe(false);
+    expect(bd0.nilBonus).toBe(0);
+  });
+});
+
 // ─── Spades-broken rule ─────────────────────────────────────────────────────
 
 describe('cannotLeadSpadesUntilBroken', () => {
@@ -162,6 +220,26 @@ describe('Spades engine smoke', () => {
     // 13 tricks total split between teams.
     const tricks = (seat: SeatIndex) => Math.floor(final.wonCards[seat].length / 4);
     expect(tricks(0) + tricks(1) + tricks(2) + tricks(3)).toBe(13);
+  });
+
+  it('accepts a nil (bid 0) through applyMove and scores it end-to-end', () => {
+    let hand = dealHand(spades, makeMatch(spades), mulberry32(2024));
+    while (hand.phase.kind === 'bidding') {
+      const seat = hand.phase.bidder;
+      hand = applyMove(spades, hand, { kind: 'bid', seat, bid: seat === 0 ? 0 : 3 });
+    }
+    while (hand.phase.kind === 'playing') {
+      const seat = hand.phase.currentPlayer;
+      const legal = spades.legalMoves(hand, seat);
+      hand = applyMove(spades, hand, { kind: 'play', seat, card: legal[0]! });
+    }
+    expect(hand.phase.kind).toBe('scoring');
+    if (hand.phase.kind !== 'scoring') return;
+    const bd0 = hand.phase.result.breakdown[0] as { nil?: boolean; nilBonus?: number };
+    expect(bd0.nil).toBe(true);
+    // Nil succeeds iff seat 0 took no tricks; the ±100 is consistent either way.
+    const seat0Tricks = Math.floor(hand.wonCards[0].length / 4);
+    expect(bd0.nilBonus).toBe(seat0Tricks === 0 ? 100 : -100);
   });
 
   it('match-winner check still works for the winning partnership', () => {
