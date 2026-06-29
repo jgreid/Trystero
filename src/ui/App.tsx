@@ -23,6 +23,7 @@ import { passReceiver } from './data/seatPosition.js';
 import { activeHumanSeatOf, decideHandoff } from './data/handoff.js';
 import type { MatchSnapshot } from './data/persistence.js';
 import { AuctionBox } from './components/AuctionBox.js';
+import { AuctionLedger } from './components/AuctionLedger.js';
 import { BidPicker } from './components/BidPicker.js';
 import { DummyHand } from './components/DummyHand.js';
 import { HandFan } from './components/HandFan.js';
@@ -74,6 +75,7 @@ import type {
   CompletedTrick,
   HandState,
   Move,
+  SeatedCall,
   SeatIndex,
 } from '../core/types.js';
 
@@ -322,6 +324,13 @@ function LocalApp({ settingsResult }: LocalAppProps) {
   const viewerIsDeclarer = contract != null && contract.declarer === viewerSeat;
   const dummyExposed = hand.phase.kind === 'playing' && hand.exposedSeat != null;
 
+  // Auction ledger: live calls during the auction, the preserved record after.
+  // Shown for any game with an auction, from the first call until the hand ends.
+  const auctionCalls: readonly SeatedCall[] =
+    hand.phase.kind === 'auction' ? hand.phase.calls : hand.auctionRecord ?? [];
+  const showAuctionLedger =
+    def.auction != null && (hand.phase.kind === 'auction' || auctionCalls.length > 0);
+
   return (
     <div
       className="min-h-screen px-4 py-4 font-sans lg:px-6 lg:py-5"
@@ -406,6 +415,17 @@ function LocalApp({ settingsResult }: LocalAppProps) {
         </main>
 
         <aside className="order-3 space-y-3 lg:order-3">
+          {showAuctionLedger && (
+            <AuctionLedger
+              calls={auctionCalls}
+              dealer={hand.dealer}
+              viewerSeat={viewerSeat}
+              playerNames={playerNames}
+              contract={contract}
+              toCall={hand.phase.kind === 'auction' ? hand.phase.toCall : null}
+              complete={hand.phase.kind !== 'auction'}
+            />
+          )}
           {board === 'tricks' && (
             <TricksBoard
               state={hand}
@@ -488,6 +508,8 @@ function LocalApp({ settingsResult }: LocalAppProps) {
             dummySeat={hand.exposedSeat}
             dummyName={playerNames[hand.exposedSeat]}
             enabled={viewerIsDeclarer && !showSummary && !trickHoldActive}
+            viewerIsDeclarer={viewerIsDeclarer}
+            {...(contract ? { declarerName: playerNames[contract.declarer] } : {})}
             {...(viewerIsDeclarer ? { onPlay: handleHumanPlay } : {})}
           />
         )}

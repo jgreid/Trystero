@@ -84,6 +84,7 @@ export function reconstructStateFromPlayerView(view: PlayerView): HandState {
     bids: view.bids,
     contract: view.contract,
     exposedSeat: view.dummySeat,
+    auctionRecord: view.auctionRecord,
     vulnerability: view.vulnerability,
     phase: reconstructPhase(view.phase, seat),
   };
@@ -132,6 +133,7 @@ export function reconstructStateFromSpectatorView(view: SpectatorView): HandStat
     bids: view.bids,
     contract: view.contract,
     exposedSeat: view.dummySeat,
+    auctionRecord: view.auctionRecord,
     vulnerability: view.vulnerability,
     phase,
   };

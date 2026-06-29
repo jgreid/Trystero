@@ -95,6 +95,39 @@ describe('bridge: contract, declarer, dummy, and exposure', () => {
     expect(s.exposedSeat).toBe(2); // dummy = partner of declarer 0
   });
 
+  it('preserves the full auction in auctionRecord once it closes (survives into play)', () => {
+    let s = dealHand(bridge, makeMatch(bridge), mulberry32(7));
+    expect(s.auctionRecord).toBeUndefined(); // not stamped while the auction is live
+    const calls = [
+      { seat: 0 as SeatIndex, call: { kind: 'bid', level: 1, strain: 'hearts' } as Call },
+      { seat: 1 as SeatIndex, call: { kind: 'pass' } as Call },
+      { seat: 2 as SeatIndex, call: { kind: 'pass' } as Call },
+      { seat: 3 as SeatIndex, call: { kind: 'pass' } as Call },
+    ];
+    s = applyCalls(s, calls);
+    expect(s.phase.kind).toBe('playing');
+    // The complete, ordered call history is preserved for the rest of the hand.
+    expect(s.auctionRecord).toEqual(calls);
+    // And it survives the opening lead (carried via ...state through play).
+    if (s.phase.kind !== 'playing') throw new Error('expected playing');
+    const leader = s.phase.currentPlayer;
+    s = applyMove(bridge, s, { kind: 'play', seat: leader, card: bridge.legalMoves(s, leader)[0]! });
+    expect(s.auctionRecord).toEqual(calls);
+  });
+
+  it('preserves the auction on a passed-out board too', () => {
+    let s = dealHand(bridge, makeMatch(bridge), mulberry32(123));
+    s = applyCalls(s, [
+      { seat: 0, call: { kind: 'pass' } },
+      { seat: 1, call: { kind: 'pass' } },
+      { seat: 2, call: { kind: 'pass' } },
+      { seat: 3, call: { kind: 'pass' } },
+    ]);
+    expect(s.phase.kind).toBe('scoring');
+    expect(s.auctionRecord).toHaveLength(4);
+    expect(s.auctionRecord?.every((c) => c.call.kind === 'pass')).toBe(true);
+  });
+
   it('No-Trump contracts set a null trump', () => {
     let s = dealHand(bridge, makeMatch(bridge), mulberry32(99));
     s = applyCalls(s, [

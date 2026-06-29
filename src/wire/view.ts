@@ -58,6 +58,7 @@ export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
     contract: state.contract ?? null,
     dummySeat,
     dummyHand,
+    auctionRecord: state.auctionRecord ?? [],
     vulnerability: state.vulnerability ?? NOT_VULNERABLE,
     phase: projectPhaseFor(state.phase, seat),
   };
@@ -82,6 +83,7 @@ export function projectForSpectator(state: HandState): SpectatorView {
     contract: state.contract ?? null,
     dummySeat,
     dummyHand,
+    auctionRecord: state.auctionRecord ?? [],
     vulnerability: state.vulnerability ?? NOT_VULNERABLE,
     phase: projectPhaseForSpectator(state.phase),
   };

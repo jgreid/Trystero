@@ -21,6 +21,7 @@ import type {
   MatchAux,
   Move,
   PassDirection,
+  SeatedCall,
   SeatIndex,
   SeatTuple,
   Trump,
@@ -161,6 +162,12 @@ export interface PlayerView {
    * the single sanctioned relaxation of hidden-hand hiding. null until exposed.
    */
   readonly dummyHand: readonly Card[] | null;
+  /**
+   * The completed auction, public to every viewer, so the UI can show who bid
+   * what for the rest of the hand. Empty during the auction (read `phase.calls`
+   * live) and for non-auction games.
+   */
+  readonly auctionRecord: readonly SeatedCall[];
   readonly vulnerability: Vulnerability;
 
   readonly phase: ProjectedPhase;
@@ -190,6 +197,8 @@ export interface SpectatorView {
   readonly contract: Contract | null;
   readonly dummySeat: SeatIndex | null;
   readonly dummyHand: readonly Card[] | null;
+  /** The completed auction — public to spectators too. Empty during the auction. */
+  readonly auctionRecord: readonly SeatedCall[];
   readonly vulnerability: Vulnerability;
 
   readonly phase: SpectatorPhase;

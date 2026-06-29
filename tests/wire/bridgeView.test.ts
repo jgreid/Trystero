@@ -64,6 +64,24 @@ describe('wire: Bridge dummy exposure', () => {
     expect(spec.dummyHand).toEqual(realDummyHand);
   });
 
+  it('carries the completed auction to every viewer and through reconstruction', () => {
+    let s = toContract();
+    if (s.phase.kind !== 'playing') throw new Error('expected playing');
+    // The record was stamped at auction-end (1H by 0, then three passes).
+    expect(s.auctionRecord).toHaveLength(4);
+
+    for (const viewer of [0, 1, 2, 3] as SeatIndex[]) {
+      const v = projectHandFor(s, viewer);
+      expect(v.auctionRecord).toEqual(s.auctionRecord);
+    }
+    const spec = projectForSpectator(s);
+    expect(spec.auctionRecord).toEqual(s.auctionRecord);
+
+    // Reconstruction (remote-mode HandState) restores it verbatim.
+    const recon = reconstructStateFromPlayerView(projectHandFor(s, 3));
+    expect(recon.auctionRecord).toEqual(s.auctionRecord);
+  });
+
   it('never leaks the two concealed hands — only the dummy is revealed', () => {
     let s = toContract();
     if (s.phase.kind !== 'playing') throw new Error('expected playing');
