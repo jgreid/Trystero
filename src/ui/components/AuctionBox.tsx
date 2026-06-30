@@ -56,7 +56,7 @@ export function AuctionBox({ def, state, seat, onCall, label }: AuctionBoxProps)
     <div
       role="group"
       aria-label="Auction call picker"
-      className="flex flex-col items-center gap-2 rounded-xl border px-4 py-3"
+      className="flex flex-col items-center gap-2 rounded-xl border px-3 py-3"
       style={{
         background: 'var(--t-panel)',
         borderColor: 'var(--t-border-mid)',
@@ -93,7 +93,7 @@ export function AuctionBox({ def, state, seat, onCall, label }: AuctionBoxProps)
                     color: enabled ? (red ? '#e06666' : 'var(--t-gold-bright)') : 'var(--t-text-fade)',
                     borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
                     fontFamily: 'JetBrains Mono, monospace',
-                    minWidth: 42,
+                    minWidth: 40,
                   }}
                 >
                   {level}{glyph}
