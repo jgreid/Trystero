@@ -6,11 +6,12 @@
 
 import { useState } from 'react';
 import type { GameId } from '../data/gameCatalog.js';
-import type {
-  MatchMode,
-  SeatStrategyId,
-  SettingsSnapshot,
-  Theme,
+import {
+  withGameSwitch,
+  type MatchMode,
+  type SeatStrategyId,
+  type SettingsSnapshot,
+  type Theme,
 } from '../data/persistence.js';
 import type { BotSpeed } from '../data/names.js';
 import { PostHorn } from './PostHorn.js';
@@ -32,7 +33,7 @@ interface SettingsModalProps {
 export function SettingsModal({ settings, onChange, onClose }: SettingsModalProps) {
   const [tab, setTab] = useState<Tab>('game');
 
-  const setGameId = (gameId: GameId) => onChange({ ...settings, gameId });
+  const setGameId = (gameId: GameId) => onChange(withGameSwitch(settings, gameId));
   const setSeat = (idx: 0 | 1 | 2 | 3, strategy: SeatStrategyId) => {
     const seats: [SeatStrategyId, SeatStrategyId, SeatStrategyId, SeatStrategyId] = [
       settings.seats[0],

@@ -36,6 +36,7 @@ import type { BotContext, BotStrategy } from './types.js';
 import { randomBid, randomChooseCard, randomPass } from './random.js';
 import { terminalReward } from './reward.js';
 import { tacticianBid, tacticianCall, tacticianPass } from './tactician.js';
+import { pimcAnalyze } from './bridgePlay.js';
 
 // ─── Tree node ──────────────────────────────────────────────────────────────
 
@@ -208,6 +209,30 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
     }
     const legal = def.legalMoves(state, seat);
     if (legal.length === 0) throw new Error('strategist: no legal moves');
+
+    // Bridge: play with the double-dummy PIMC engine rather than IS-MCTS. The
+    // exposed dummy makes determinizations far tighter, and exact endgame solving
+    // is what lifts play to a competent-human standard. Reasoning peek reuses the
+    // same per-seat store, with PIMC's vote/expected-trick data as the candidates.
+    if (def.botHints.useDoubleDummy) {
+      const { card, candidates } = pimcAnalyze(ctx);
+      cache.delete(seat); // IS-MCTS tree cache is meaningless for the PIMC path
+      reasoningStore.set(seat, {
+        defId: def.id,
+        seat,
+        handNumber: state.handNumber,
+        chosen: card.id,
+        candidates: candidates.slice(0, 5).map((c) => ({
+          cardId: c.cardId,
+          suit: c.suit,
+          rank: c.rank,
+          visits: c.votes,
+          meanValue: c.meanValue,
+        })),
+      });
+      return card;
+    }
+
     if (legal.length === 1) {
       cache.delete(seat);
       reasoningStore.set(seat, {

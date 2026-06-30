@@ -55,6 +55,6 @@ export const STRATEGY_META: Readonly<Record<string, StrategyMeta>> = {
     name: 'Strategist',
     short: 'Strat',
     description:
-      'Information-Set MCTS. Builds a tree of imagined futures and learns which branches keep paying off via UCB1 tree exploration.',
+      'Information-Set MCTS. Builds a tree of imagined futures and learns which branches keep paying off via UCB1 tree exploration. In Bridge it switches to a double-dummy engine: it samples plausible layouts, solves each exactly, and plays the move that wins most often.',
   },
 };

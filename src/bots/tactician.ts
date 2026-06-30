@@ -14,10 +14,10 @@ import type {
   SeatIndex,
   Suit,
 } from '../core/types.js';
-import { STANDARD_SUITS } from '../core/types.js';
+import { STANDARD_SUITS, partnerOf } from '../core/types.js';
 import { bridgeBidder } from './bridgeBidder.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
-import { wouldWin } from '../modules/trickWinner.js';
+import { determineWinner, wouldWin } from '../modules/trickWinner.js';
 import {
   argByScore,
   ssFollowScore,
@@ -38,6 +38,7 @@ export function trickMaximizeChoose(
   seat: SeatIndex,
   legal: readonly Card[],
   mem: Mem,
+  partnered = false,
 ): Card {
   if (legal.length === 1) return legal[0]!;
   const trumpSuit = state.trump.suit;
@@ -70,6 +71,17 @@ export function trickMaximizeChoose(
 
   if (state.phase.kind !== 'playing') return legal[0]!;
   const trick = state.phase.trick;
+
+  // Partnership awareness (Bridge): if your partner already holds the trick,
+  // don't overtake or ruff it — trust the win and play your lowest discard,
+  // preserving trumps. This is correct third/fourth-hand play and removes the
+  // single worst rule-based blunder (throwing a trump on partner's own winning
+  // trump). Gated on `partnered`, so the solitaire trick games are unchanged.
+  if (partnered && plays.some((p) => p.seat === partnerOf(seat))) {
+    const winnerSeat = determineWinner([...plays], trick.leadSuit, trumpSuit);
+    if (winnerSeat === partnerOf(seat)) return lowestDiscard(legal, trumpSuit);
+  }
+
   const winners = legal.filter((c) => wouldWin(c, trick, trumpSuit));
   if (winners.length > 0) {
     const remainingAfter = 4 - plays.length - 1;
@@ -80,8 +92,13 @@ export function trickMaximizeChoose(
     }
     return [...winners].sort((a, b) => a.rank - b.rank)[0]!;
   }
-  const nonTrumpLegal = legal.filter((c) => c.suit !== trumpSuit);
-  const pool = nonTrumpLegal.length > 0 ? nonTrumpLegal : legal;
+  return lowestDiscard(legal, trumpSuit);
+}
+
+/** Lowest card to throw under a trick we're not contesting — pitch off-suit before trump. */
+function lowestDiscard(legal: readonly Card[], trumpSuit: Suit | null): Card {
+  const nonTrump = legal.filter((c) => c.suit !== trumpSuit);
+  const pool = nonTrump.length > 0 ? nonTrump : legal;
   return [...pool].sort((a, b) => a.rank - b.rank)[0]!;
 }
 
@@ -163,7 +180,7 @@ function tacticianChooseCard(ctx: BotContext): Card {
       return argByScore(legal, scorer, 'max');
     }
     case 'trickMaximize':
-      return trickMaximizeChoose(state, seat, legal, mem);
+      return trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null);
     case 'pointAvoidance':
       return pointAvoidanceChoose(state, seat, legal);
   }

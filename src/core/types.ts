@@ -499,6 +499,14 @@ export interface BotHints {
    * just their own seat's points. Pure function of the terminal (scoring) state.
    */
   readonly seatReward?: (state: HandState, seat: SeatIndex) => number;
+  /**
+   * When set, the Strategist plays cards with the double-dummy PIMC engine
+   * (modules/doubleDummy.ts + bots/bridgePlay.ts) instead of IS-MCTS. Only the
+   * standard-52, single-trump/No-Trump contract game (Bridge) sets this; the
+   * solver is specialised to that shape. The auction still uses the shared
+   * bidder, and IS-MCTS remains the default for every other game.
+   */
+  readonly useDoubleDummy?: boolean;
 }
 
 // ─── PRNG ───────────────────────────────────────────────────────────────────

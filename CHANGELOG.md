@@ -4,6 +4,35 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 `artifact/` is the historical baseline; the TypeScript engine + UI port (the
 "v4.x" development lineage) reaches its first stable semver release at **1.0.0**.
 
+## Unreleased
+
+### Added
+
+- **Double-dummy Bridge card play (Strategist).** A new exact double-dummy
+  solver (`modules/doubleDummy.ts`) — alpha-beta with zero-window probing, a
+  flagged transposition table, and equivalence collapsing over a bitmask board —
+  drives a Perfect-Information Monte-Carlo card player (`bots/bridgePlay.ts`):
+  it samples plausible layouts consistent with what the seat knows (the exposed
+  dummy is already seated as known), solves each exactly, and plays the move
+  optimal across the most layouts. The Strategist uses this for Bridge and
+  Bridge (IMPs) instead of IS-MCTS, lifting declarer and defensive play to a
+  competent-human standard — it draws trumps, finesses, counts the endgame, and
+  never overruffs its own partner. The auction still uses the shared bidder, and
+  every other game keeps IS-MCTS. The reasoning peek shows per-move votes and
+  expected double-dummy tricks. Selected automatically for Bridge via a new
+  per-game recommended-bot default; the engine still never names Bridge (gated on
+  the `useDoubleDummy` bot hint).
+
+### Fixed
+
+- **Rule-based bots no longer waste a card beating their own partner.** The
+  trick-maximizing Tactician (also the search bots' rollout/fallback policy) was
+  partnership-blind: it treated a partner's winning card as an enemy to beat,
+  so in Bridge it would overruff or overtake its own partner's winning trick for
+  no reason ("dumping a smaller trump on your own higher trump"). It now trusts a
+  winning partner and plays its lowest discard — correct third/fourth-hand play.
+  Gated on `partnerships`, so the solitaire trick games are untouched.
+
 ## 1.0.0
 
 First stable release. The full game canon — **nine games** including Contract
