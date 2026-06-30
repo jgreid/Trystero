@@ -10,6 +10,7 @@
 
 import type { SeatStrategyId } from '../data/persistence.js';
 import { STRATEGY_META } from '../data/strategyMeta.js';
+import { formatScore } from '../data/formatScore.js';
 
 interface HandHistoryEntry {
   readonly handScores: readonly number[];
@@ -196,7 +197,7 @@ export function StatsPanel({
               color: 'var(--t-text-muted)',
             }}
           >
-            {t}
+            {formatScore(t)}
           </div>
         ))}
       </div>

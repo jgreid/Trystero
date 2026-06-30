@@ -479,9 +479,12 @@ const bridgeRole = (contract: Contract, seat: SeatIndex): string =>
 // — the non-linear table compresses big numbers so a single doubled game can no
 // longer run away with the match — without needing a double-dummy par solver
 // (which the repo doesn't have). It rides the existing per-hand scoring + sum-to-
-// target aggregation unchanged: the stage simply writes IMP integers instead of
-// raw points. (Par-IMPs and matchpoints would need a solver / a field and a new
-// match-aggregation seam; deferred.)
+// target aggregation unchanged: the stage simply writes IMP values instead of
+// raw points. Those values are on the continuous BBO-style scale (`impScale`, to
+// one decimal) rather than whole table IMPs — heads-up IMPs are whole numbers,
+// but the tenths-of-an-IMP feel of cross-IMP/Butler play reads more naturally and
+// the sum-to-target match math is unaffected. (Par-IMPs and matchpoints would
+// need a solver / a field and a new match-aggregation seam; deferred.)
 
 /** Lower point-difference bound for each IMP value 1..24 (WBF / Law 78 table). */
 const IMP_LOWER_BOUNDS: readonly number[] = [
@@ -498,6 +501,29 @@ export function impsFromDiff(diff: number): number {
     else break;
   }
   return imps;
+}
+
+/**
+ * Continuous ("BBO-style") IMP scale, to one decimal place. The standard table
+ * (`impsFromDiff`) is a step function — every swing in a band scores the same
+ * whole IMP. On BBO and in cross-IMP / Butler events, results read in tenths
+ * because each board is averaged against a field of tables; a single bots table
+ * has no field, so this instead interpolates the table linearly: each band's
+ * lower bound anchors its whole-IMP value (20→1.0, 50→2.0, …, 4000→24.0) and a
+ * swing partway up a band reads partway to the next IMP (420 → 9.8, not 9). It
+ * agrees with `impsFromDiff` exactly at the band boundaries and is capped at 24.
+ */
+export function impScale(diff: number): number {
+  const d = Math.abs(diff);
+  if (d <= 0) return 0;
+  // anchors[k] is the swing at which the value reaches exactly k IMPs.
+  const anchors = [0, ...IMP_LOWER_BOUNDS];
+  for (let k = 0; k < anchors.length - 1; k++) {
+    const lo = anchors[k]!;
+    const hi = anchors[k + 1]!;
+    if (d < hi) return Math.round((k + (d - lo) / (hi - lo)) * 10) / 10;
+  }
+  return 24;
 }
 
 /** HCP for a single hand (A=4, K=3, Q=2, J=1). Local so scoring doesn't depend on the bots layer. */
@@ -523,9 +549,10 @@ export function estimatePassoutPar(combinedHcp: number, vul: boolean): number {
 
 /**
  * Bridge IMP scoring stage. Computes the board's raw swing the way `bridgeScoring`
- * does, converts |swing| to IMPs, and dual-writes the IMPs to the side that won
- * the board (0 to the other side). Passed-out hands are scored against an
- * estimated par (see the `!contract` branch) so leaving a game unbid still costs.
+ * does, converts |swing| to IMPs on the continuous BBO-style scale (`impScale`,
+ * to one decimal), and dual-writes the IMPs to the side that won the board (0 to
+ * the other side). Passed-out hands are scored against an estimated par (see the
+ * `!contract` branch) so leaving a game unbid still costs.
  */
 export const bridgeImpScoring: ScoringStage = (acc, state) => {
   const contract = state.contract;
@@ -543,7 +570,7 @@ export const bridgeImpScoring: ScoringStage = (acc, state) => {
       ? state.vulnerability?.ns ?? false
       : state.vulnerability?.ew ?? false;
     const parValue = estimatePassoutPar(hcpBySide[strongSide], vul);
-    const imps = impsFromDiff(parValue);
+    const imps = impScale(parValue);
     const winners = new Set<SeatIndex>(strongSide === 0 ? [1, 3] : [0, 2]);
     for (const seat of [0, 1, 2, 3] as SeatIndex[]) {
       const earned = imps > 0 && winners.has(seat) ? imps : 0;
@@ -569,7 +596,7 @@ export const bridgeImpScoring: ScoringStage = (acc, state) => {
     state.declarerVulnerable ?? false,
   );
   const swing = side - penalty; // >0 declaring side won the board, <0 defenders won
-  const imps = impsFromDiff(swing);
+  const imps = impScale(swing);
   const winners = swing >= 0 ? declarerSide : defenders;
   const contractLabel = `${contract.level}${strainLabel(contract.strain)}${doublingLabel(contract.doubling)}`;
   const winnerSet = new Set<SeatIndex>(winners);

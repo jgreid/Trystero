@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { dealHand, makeMatch } from '../src/core/engine.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { bridge, bridgeImps } from '../src/games/bridge.js';
-import { impsFromDiff, bridgeContractScore, estimatePassoutPar } from '../src/modules/scoring.js';
+import { impsFromDiff, impScale, bridgeContractScore, estimatePassoutPar } from '../src/modules/scoring.js';
 import type { Card, Contract, HandState, SeatIndex } from '../src/core/types.js';
 
 describe('impsFromDiff: the standard IMP conversion table', () => {
@@ -26,6 +26,40 @@ describe('impsFromDiff: the standard IMP conversion table', () => {
   });
   it('never exceeds 24 (the table ceiling)', () => {
     for (const d of [4000, 5000, 99999]) expect(impsFromDiff(d)).toBeLessThanOrEqual(24);
+  });
+});
+
+describe('impScale: the continuous BBO-style IMP scale (tenths)', () => {
+  it('is 0 at a 0 swing', () => {
+    expect(impScale(0)).toBe(0);
+  });
+  it('agrees with the standard table exactly at every band lower bound', () => {
+    const bounds: [number, number][] = [
+      [20, 1], [50, 2], [90, 3], [130, 4], [370, 9], [430, 10], [500, 11],
+      [600, 12], [1100, 15], [1500, 17], [2000, 19], [4000, 24],
+    ];
+    for (const [diff, imps] of bounds) {
+      expect(impScale(diff)).toBeCloseTo(imps);
+      expect(impScale(diff)).toBe(impsFromDiff(diff));
+    }
+  });
+  it('reads in tenths between the band boundaries', () => {
+    expect(impScale(420)).toBeCloseTo(9.8); // near the top of the 9-IMP band
+    expect(impScale(620)).toBeCloseTo(12.1);
+    expect(impScale(35)).toBeCloseTo(1.5); // halfway up the first band
+  });
+  it('is monotonically non-decreasing in the swing', () => {
+    let prev = -1;
+    for (let d = 0; d <= 4200; d += 25) {
+      const v = impScale(d);
+      expect(v).toBeGreaterThanOrEqual(prev);
+      prev = v;
+    }
+  });
+  it('caps at 24 and is symmetric in the sign of the swing', () => {
+    expect(impScale(4000)).toBe(24);
+    expect(impScale(99999)).toBe(24);
+    expect(impScale(-420)).toBeCloseTo(impScale(420));
   });
 });
 
@@ -57,23 +91,25 @@ const contract = (
 
 describe('bridgeImps scoring stage: swing-IMPs to the winning side', () => {
   it('awards a made game’s IMPs to the declaring side, 0 to defenders', () => {
-    // 4♠ making exactly = 420 not vul → 9 IMPs.
+    // 4♠ making exactly = 420 not vul. Whole-table IMPs = 9; the continuous
+    // BBO-style scale reads 9.8 (420 sits near the top of the 9-IMP band).
     const s = scoringStateFor(contract(4, 'spades', 'none'), 10, false);
     const r = bridgeImps.scoring(s);
     expect(impsFromDiff(bridgeContractScore(contract(4, 'spades', 'none'), 10, false).side)).toBe(9);
-    expect(r.handScores[0]).toBe(9); // declarer
-    expect(r.handScores[2]).toBe(9); // dummy — dual-write
+    expect(r.handScores[0]).toBeCloseTo(impScale(420)); // declarer
+    expect(r.handScores[0]).toBeCloseTo(9.8);
+    expect(r.handScores[2]).toBeCloseTo(impScale(420)); // dummy — dual-write
     expect(r.handScores[1]).toBe(0); // defenders
     expect(r.handScores[3]).toBe(0);
   });
 
   it('awards a defeated contract’s IMPs to the defenders, 0 to declarer', () => {
-    // 4♠ doubled down 3 vulnerable = 800 → 13 IMPs, to the defenders.
+    // 4♠ doubled down 3 vulnerable = 800 → 13.3 IMPs (BBO scale), to the defenders.
     const s = scoringStateFor(contract(4, 'spades', 'doubled'), 7, true);
     const penalty = bridgeContractScore(contract(4, 'spades', 'doubled'), 7, true).defenders;
     const r = bridgeImps.scoring(s);
-    expect(r.handScores[1]).toBe(impsFromDiff(penalty));
-    expect(r.handScores[3]).toBe(impsFromDiff(penalty));
+    expect(r.handScores[1]).toBeCloseTo(impScale(penalty));
+    expect(r.handScores[3]).toBeCloseTo(impScale(penalty));
     expect(r.handScores[0]).toBe(0);
     expect(r.handScores[2]).toBe(0);
     expect(r.handScores[1]).toBeGreaterThan(0);
@@ -162,10 +198,10 @@ describe('bridgeImps passed-out boards: scored against an estimated par', () => 
     const ew1 = honors('hearts', [13]); // K = 3
     const ew3 = honors('spades', [12]); // Q = 2 (E-W = 5)
     const r = bridgeImps.scoring(passoutState([ns0, ew1, ns2, ew3], { ns: true, ew: false }));
-    const expected = impsFromDiff(estimatePassoutPar(26, true)); // 620 → 12 IMPs
-    expect(expected).toBe(12);
-    expect(r.handScores[1]).toBe(expected); // E-W (defending side wins the board)
-    expect(r.handScores[3]).toBe(expected);
+    const expected = impScale(estimatePassoutPar(26, true)); // 620 → 12.1 IMPs (BBO scale)
+    expect(expected).toBeCloseTo(12.1);
+    expect(r.handScores[1]).toBeCloseTo(expected); // E-W (defending side wins the board)
+    expect(r.handScores[3]).toBeCloseTo(expected);
     expect(r.handScores[0]).toBe(0); // N-S left their game unbid
     expect(r.handScores[2]).toBe(0);
   });
@@ -176,7 +212,7 @@ describe('bridgeImps passed-out boards: scored against an estimated par', () => 
     const ew1 = honors('hearts', [13]);
     const ew3 = honors('spades', [12]);
     const nonVul = bridgeImps.scoring(passoutState([ns0, ew1, ns2, ew3], { ns: false, ew: false }));
-    expect(nonVul.handScores[1]).toBe(impsFromDiff(420)); // 9
+    expect(nonVul.handScores[1]).toBeCloseTo(impScale(420)); // 9.8
     expect(nonVul.handScores[1]).toBeLessThan(12);
   });
 
@@ -186,9 +222,9 @@ describe('bridgeImps passed-out boards: scored against an estimated par', () => 
     const ns0 = honors('hearts', [13]);
     const ns2 = honors('spades', [12]);
     const r = bridgeImps.scoring(passoutState([ns0, ew1, ns2, ew3], { ns: false, ew: true }));
-    const expected = impsFromDiff(estimatePassoutPar(26, true)); // E-W vulnerable
-    expect(r.handScores[0]).toBe(expected); // N-S wins the board
-    expect(r.handScores[2]).toBe(expected);
+    const expected = impScale(estimatePassoutPar(26, true)); // E-W vulnerable
+    expect(r.handScores[0]).toBeCloseTo(expected); // N-S wins the board
+    expect(r.handScores[2]).toBeCloseTo(expected);
     expect(r.handScores[1]).toBe(0);
     expect(r.handScores[3]).toBe(0);
   });
