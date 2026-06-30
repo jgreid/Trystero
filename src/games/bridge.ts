@@ -114,6 +114,10 @@ export const bridge: GameDef = {
     negativeScoreShift: 3000,
     tacticianStyle: 'trickMaximize',
     seatReward: bridgeSeatReward,
+    // Card play is double-dummy PIMC (see bots/bridgePlay.ts): the Strategist
+    // samples plausible layouts and solves each exactly. The bridgeImps variant
+    // inherits this via spread.
+    useDoubleDummy: true,
   },
 
   rulesText:

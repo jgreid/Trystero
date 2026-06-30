@@ -72,6 +72,42 @@ export interface PersistedState {
   readonly game?: MatchSnapshot;
 }
 
+/**
+ * Per-game recommended bot for the non-human seats. Most games play well with
+ * the rule-based Tactician; Bridge rewards real calculation, so it recommends
+ * the Strategist (double-dummy PIMC card play). Switching games upgrades any
+ * seat still on the previous game's recommendation to the new one, so picking
+ * Bridge gives strong opponents out of the box without clobbering a seat the
+ * user set on purpose. See SettingsModal.setGameId.
+ */
+export const RECOMMENDED_BOT: Readonly<Record<GameId, SeatStrategyId>> = {
+  sloppySeconds: 'tactician',
+  whist: 'tactician',
+  ohHell: 'tactician',
+  hearts: 'tactician',
+  wizard: 'tactician',
+  diminishingWhist: 'tactician',
+  spades: 'tactician',
+  bridge: 'strategist',
+  bridgeImps: 'strategist',
+};
+
+/**
+ * Switch the selected game, upgrading bot seats still on the *previous* game's
+ * recommended bot to the new game's recommendation. Human seats and bots the
+ * user deliberately set to something else are left untouched. This is what
+ * makes Bridge default to the Strategist's double-dummy play without clobbering
+ * an explicit choice. Used by every game-switch path (Welcome modal, Settings).
+ */
+export function withGameSwitch(settings: SettingsSnapshot, gameId: GameId): SettingsSnapshot {
+  const prevRec = RECOMMENDED_BOT[settings.gameId];
+  const nextRec = RECOMMENDED_BOT[gameId];
+  const seats = settings.seats.map((s) =>
+    s !== 'human' && s === prevRec ? nextRec : s,
+  ) as [SeatStrategyId, SeatStrategyId, SeatStrategyId, SeatStrategyId];
+  return { ...settings, gameId, seats };
+}
+
 export const DEFAULT_SETTINGS: SettingsSnapshot = {
   gameId: 'whist',
   seats: ['human', 'tactician', 'tactician', 'tactician'],

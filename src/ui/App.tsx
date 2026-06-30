@@ -21,7 +21,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { pickRandomBotNames } from './data/names.js';
 import { passReceiver } from './data/seatPosition.js';
 import { activeHumanSeatOf, decideHandoff } from './data/handoff.js';
-import type { MatchSnapshot } from './data/persistence.js';
+import { withGameSwitch, type MatchSnapshot } from './data/persistence.js';
 import { AuctionBox } from './components/AuctionBox.js';
 import { AuctionLedger } from './components/AuctionLedger.js';
 import { BidPicker } from './components/BidPicker.js';
@@ -545,7 +545,9 @@ function LocalApp({ settingsResult }: LocalAppProps) {
               // Different game: setSettings triggers useMatch's def-change
               // effect which deals a fresh match. Clear the persisted
               // snapshot for the old game so a refresh can't revive it.
-              setSettings({ ...settings, gameId: id });
+              // withGameSwitch also upgrades bot seats to the new game's
+              // recommended engine (Bridge → Strategist double-dummy play).
+              setSettings(withGameSwitch(settings, id));
               clearGame();
             } else if (inProgress) {
               // Same game, explicit restart (the CTA was labeled "Restart …"
