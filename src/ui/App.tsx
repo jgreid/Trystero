@@ -354,6 +354,30 @@ function LocalApp({ settingsResult }: LocalAppProps) {
       */}
       <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)_250px]">
         <section className="order-2 space-y-3 lg:order-1">
+          {/*
+            The bid/call panel lives at the TOP of the left column so it sits
+            beside the table — in view without scrolling past the felt, and
+            using the otherwise-empty left rail. (Bridge's tall auction grid in
+            particular pushed the page below the fold when it rendered under the
+            table.) The cards stay glanceable in the HandFan beneath the table.
+          */}
+          {humanIsAuctioning && (
+            <AuctionBox
+              def={def}
+              state={hand}
+              seat={viewerSeat}
+              onCall={handleHumanCall}
+              label={playerNames[viewerSeat] === 'You' ? 'your call' : `${playerNames[viewerSeat]} calls`}
+            />
+          )}
+          {humanIsBidding && hand.phase.kind === 'bidding' && def.bidding && (
+            <BidPicker
+              maxBid={def.bidding.maxBid(handCounts[viewerSeat])}
+              hookForbidden={hand.phase.hookForbidden}
+              onPick={handleHumanBid}
+              label={playerNames[viewerSeat] === 'You' ? 'your bid' : `${playerNames[viewerSeat]} bids`}
+            />
+          )}
           {observationMode && (
             <ObservationPanel
               paused={settings.paused}
@@ -464,32 +488,14 @@ function LocalApp({ settingsResult }: LocalAppProps) {
 
       {/*
         Phase-active widget for the viewer seat.
-        V3 kept the hand cards visible at all times the seat had a hand —
-        through bidding AND play — so the bidder could see what they were
-        bidding on. The bid prompt + cards stacked vertically in the hand
-        bar (artifact:7087-7160). V4 replicates the stack: BidPicker on top,
-        HandFan (disabled) below, so cards remain glanceable while bidding.
-        PassPicker has its own internal fan (it's a card-selection UI),
-        so we don't render HandFan during passing.
+        The bid/call pickers (BidPicker / AuctionBox) now live in the left
+        column (see above) so they don't push the play area below the fold;
+        the HandFan stays here so the cards remain glanceable while bidding —
+        the V3 stack, split across the two regions. PassPicker has its own
+        internal fan (it's a card-selection UI), so we don't render HandFan
+        during passing.
       */}
       <div className="mt-4 flex flex-col items-center gap-3">
-        {humanIsBidding && hand.phase.kind === 'bidding' && def.bidding && (
-          <BidPicker
-            maxBid={def.bidding.maxBid(handCounts[viewerSeat])}
-            hookForbidden={hand.phase.hookForbidden}
-            onPick={handleHumanBid}
-            label={playerNames[viewerSeat] === 'You' ? 'your bid' : `${playerNames[viewerSeat]} bids`}
-          />
-        )}
-        {humanIsAuctioning && (
-          <AuctionBox
-            def={def}
-            state={hand}
-            seat={viewerSeat}
-            onCall={handleHumanCall}
-            label={playerNames[viewerSeat] === 'You' ? 'your call' : `${playerNames[viewerSeat]} calls`}
-          />
-        )}
         {humanIsPassing && (
           <PassPicker
             def={def}
@@ -500,8 +506,10 @@ function LocalApp({ settingsResult }: LocalAppProps) {
         )}
         {/* Bridge: the exposed dummy, face-up to all once the opening lead is made;
             interactive only for the declarer (HandFan further restricts to the
-            dummy's turn). */}
-        {dummyExposed && hand.exposedSeat != null && (
+            dummy's turn). When the VIEWER is the dummy, this panel would just
+            duplicate their own hand (already shown in the HandFan below), so it
+            is suppressed — the declarer plays it and the viewer sees it once. */}
+        {dummyExposed && hand.exposedSeat != null && hand.exposedSeat !== viewerSeat && (
           <DummyHand
             def={def}
             state={hand}

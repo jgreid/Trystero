@@ -150,6 +150,7 @@ export const bridgeImps: GameDef = {
     'contract, the declarer plays the dummy, vulnerability follows the 16-board cycle. The ' +
     'difference is the match scoring: each board’s raw point swing is converted to IMPs via the ' +
     'standard table (e.g. 100→3, 420→9, 500→11, 1100→15) and awarded to the side that won the ' +
-    'board. IMPs compress the big numbers, so one doubled game no longer decides the match. ' +
-    'First partnership to the IMP target wins.',
+    'board. IMPs compress the big numbers, so one doubled game no longer decides the match. A ' +
+    'passed-out board is scored against an estimated par, so leaving a makeable game unbid still ' +
+    'concedes IMPs to the opponents. First partnership to the IMP target wins.',
 };

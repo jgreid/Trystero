@@ -500,16 +500,62 @@ export function impsFromDiff(diff: number): number {
   return imps;
 }
 
+/** HCP for a single hand (A=4, K=3, Q=2, J=1). Local so scoring doesn't depend on the bots layer. */
+const HCP_BY_RANK: Record<number, number> = { 14: 4, 13: 3, 12: 2, 11: 1 };
+const handHcp = (cards: readonly Card[]): number =>
+  cards.reduce((s, c) => s + (HCP_BY_RANK[c.rank] ?? 0), 0);
+
+/**
+ * Estimate the raw points a side could make ("par") from its combined HCP and
+ * vulnerability. This is a transparent HCP ladder, NOT a double-dummy solver —
+ * it exists only to give passed-out boards a consequence (a 4-pass auction
+ * leaves no contract to score against zero). Only genuine game-or-better values
+ * (≈25 combined HCP) return a non-zero par; a weaker passed-out board is a wash,
+ * because passing it out was not clearly an error. The honest double-dummy par
+ * remains future work (it needs a solver — see GAME_IMPROVEMENTS.md).
+ */
+export function estimatePassoutPar(combinedHcp: number, vul: boolean): number {
+  if (combinedHcp >= 37) return vul ? 2210 : 1510; // grand slam
+  if (combinedHcp >= 33) return vul ? 1430 : 980;  // small slam
+  if (combinedHcp >= 25) return vul ? 620 : 420;   // game
+  return 0;
+}
+
 /**
  * Bridge IMP scoring stage. Computes the board's raw swing the way `bridgeScoring`
  * does, converts |swing| to IMPs, and dual-writes the IMPs to the side that won
- * the board (0 to the other side). Passed-out hands score 0 all round.
+ * the board (0 to the other side). Passed-out hands are scored against an
+ * estimated par (see the `!contract` branch) so leaving a game unbid still costs.
  */
 export const bridgeImpScoring: ScoringStage = (acc, state) => {
   const contract = state.contract;
   if (!contract) {
-    for (let i = 0 as SeatIndex; i < 4; i = ((i + 1) as SeatIndex)) {
-      acc.breakdown[i] = { ...acc.breakdown[i], passedOut: true };
+    // Passed out. Rather than a free 0–0, compare the deal to an estimated par:
+    // the side with the values that could have bid game/slam but didn't concedes
+    // the board to its opponents (who, vs par, escaped conceding it). Below game
+    // values it's a genuine wash (0 IMPs all round).
+    const hcpBySide: readonly [number, number] = [
+      handHcp(state.hands[0]) + handHcp(state.hands[2]),
+      handHcp(state.hands[1]) + handHcp(state.hands[3]),
+    ];
+    const strongSide: 0 | 1 = hcpBySide[0] >= hcpBySide[1] ? 0 : 1;
+    const vul = strongSide === 0
+      ? state.vulnerability?.ns ?? false
+      : state.vulnerability?.ew ?? false;
+    const parValue = estimatePassoutPar(hcpBySide[strongSide], vul);
+    const imps = impsFromDiff(parValue);
+    const winners = new Set<SeatIndex>(strongSide === 0 ? [1, 3] : [0, 2]);
+    for (const seat of [0, 1, 2, 3] as SeatIndex[]) {
+      const earned = imps > 0 && winners.has(seat) ? imps : 0;
+      bump(acc.scores, seat, earned);
+      bump(acc.raw, seat, earned);
+      acc.breakdown[seat] = {
+        ...acc.breakdown[seat],
+        passedOut: true,
+        imps: earned,
+        parValue,
+        parSide: parValue > 0 ? (strongSide === 0 ? 'NS' : 'EW') : null,
+      };
     }
     return;
   }
