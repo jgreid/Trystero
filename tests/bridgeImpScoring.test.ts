@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { dealHand, makeMatch } from '../src/core/engine.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { bridge, bridgeImps } from '../src/games/bridge.js';
-import { impsFromDiff, bridgeContractScore } from '../src/modules/scoring.js';
+import { impsFromDiff, bridgeContractScore, estimatePassoutPar } from '../src/modules/scoring.js';
 import type { Card, Contract, HandState, SeatIndex } from '../src/core/types.js';
 
 describe('impsFromDiff: the standard IMP conversion table', () => {
@@ -110,5 +110,86 @@ describe('bridgeImps scoring stage: swing-IMPs to the winning side', () => {
     expect(bridgeImps.auction).toBe(bridge.auction);
     expect(bridgeImps.partnerships).toBe(bridge.partnerships);
     expect(bridgeImps.vulnerabilityForBoard).toBe(bridge.vulnerabilityForBoard);
+  });
+});
+
+describe('estimatePassoutPar: the HCP ladder', () => {
+  it('returns 0 below game values', () => {
+    for (const hcp of [0, 12, 20, 24]) expect(estimatePassoutPar(hcp, false)).toBe(0);
+  });
+  it('returns a game value at ~25 HCP, vulnerability-adjusted', () => {
+    expect(estimatePassoutPar(25, false)).toBe(420);
+    expect(estimatePassoutPar(25, true)).toBe(620);
+  });
+  it('climbs to slam values', () => {
+    expect(estimatePassoutPar(33, false)).toBe(980);
+    expect(estimatePassoutPar(37, true)).toBe(2210);
+  });
+});
+
+describe('bridgeImps passed-out boards: scored against an estimated par', () => {
+  const card = (suit: Card['suit'], rank: number): Card => ({ suit, rank, id: `${suit}-${rank}` });
+  const honors = (suit: Card['suit'], ranks: number[]): Card[] => ranks.map((r) => card(suit, r));
+
+  /** A scoring-phase HandState for a passed-out board: no contract, hands intact. */
+  function passoutState(hands: Card[][], vul: { ns: boolean; ew: boolean }): HandState {
+    const base = dealHand(bridgeImps, makeMatch(bridgeImps), mulberry32(7));
+    return {
+      ...base,
+      contract: null,
+      vulnerability: vul,
+      hands: hands as unknown as HandState['hands'],
+      wonCards: [[], [], [], []] as unknown as HandState['wonCards'],
+      phase: { kind: 'scoring', result: { handScores: [0, 0, 0, 0], raw: [0, 0, 0, 0], floored: [false, false, false, false], breakdown: [{}, {}, {}, {}] } },
+    } as HandState;
+  }
+
+  it('a weak passout (neither side has game values) is a wash — 0 IMPs all round', () => {
+    // Side N-S = 22 HCP, E-W = 10; both below the ~25 game threshold.
+    const ns0 = honors('clubs', [14, 13]).concat(honors('hearts', [14])); // A K | A = 11
+    const ns2 = honors('spades', [14, 13]).concat(honors('diamonds', [14])); // A K | A = 11  (N-S = 22)
+    const ew1 = honors('hearts', [13, 12]); // K Q = 5
+    const ew3 = honors('spades', [12, 11]).concat(honors('clubs', [12])); // Q J | Q = 5 (E-W = 10)
+    const r = bridgeImps.scoring(passoutState([ns0, ew1, ns2, ew3], { ns: false, ew: false }));
+    expect(r.handScores).toEqual([0, 0, 0, 0]);
+    expect((r.breakdown[0] as { passedOut?: boolean }).passedOut).toBe(true);
+  });
+
+  it('passing out a vulnerable game concedes IMPs to the opponents', () => {
+    // N-S = 26 HCP (game values), vulnerable. E-W wins the board vs par.
+    const ns0 = honors('clubs', [14, 13]).concat(honors('hearts', [14, 12])); // A K | A Q = 13
+    const ns2 = honors('spades', [14, 13]).concat(honors('diamonds', [14, 12])); // A K | A Q = 13 (N-S = 26)
+    const ew1 = honors('hearts', [13]); // K = 3
+    const ew3 = honors('spades', [12]); // Q = 2 (E-W = 5)
+    const r = bridgeImps.scoring(passoutState([ns0, ew1, ns2, ew3], { ns: true, ew: false }));
+    const expected = impsFromDiff(estimatePassoutPar(26, true)); // 620 → 12 IMPs
+    expect(expected).toBe(12);
+    expect(r.handScores[1]).toBe(expected); // E-W (defending side wins the board)
+    expect(r.handScores[3]).toBe(expected);
+    expect(r.handScores[0]).toBe(0); // N-S left their game unbid
+    expect(r.handScores[2]).toBe(0);
+  });
+
+  it('awards fewer IMPs for a non-vulnerable game than a vulnerable one', () => {
+    const ns0 = honors('clubs', [14, 13]).concat(honors('hearts', [14, 12])); // 13
+    const ns2 = honors('spades', [14, 13]).concat(honors('diamonds', [14, 12])); // 13 (26)
+    const ew1 = honors('hearts', [13]);
+    const ew3 = honors('spades', [12]);
+    const nonVul = bridgeImps.scoring(passoutState([ns0, ew1, ns2, ew3], { ns: false, ew: false }));
+    expect(nonVul.handScores[1]).toBe(impsFromDiff(420)); // 9
+    expect(nonVul.handScores[1]).toBeLessThan(12);
+  });
+
+  it('assigns the IMPs to N-S when E-W is the side that passed out a game', () => {
+    const ew1 = honors('clubs', [14, 13]).concat(honors('hearts', [14, 12])); // 13
+    const ew3 = honors('spades', [14, 13]).concat(honors('diamonds', [14, 12])); // 13 (E-W = 26)
+    const ns0 = honors('hearts', [13]);
+    const ns2 = honors('spades', [12]);
+    const r = bridgeImps.scoring(passoutState([ns0, ew1, ns2, ew3], { ns: false, ew: true }));
+    const expected = impsFromDiff(estimatePassoutPar(26, true)); // E-W vulnerable
+    expect(r.handScores[0]).toBe(expected); // N-S wins the board
+    expect(r.handScores[2]).toBe(expected);
+    expect(r.handScores[1]).toBe(0);
+    expect(r.handScores[3]).toBe(0);
   });
 });

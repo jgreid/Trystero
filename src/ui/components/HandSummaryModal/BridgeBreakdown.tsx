@@ -17,7 +17,15 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
 
   let text: string;
   if (declarerSeat === undefined) {
-    text = 'Passed out — no contract.';
+    // Passed out. The IMP variant scores it against an estimated par, so a
+    // makeable game left unbid still swings IMPs; show that when it happened.
+    const passoutImps = Math.max(
+      0,
+      ...SEATS.map((s) => (result.breakdown[s] as { imps?: number } | undefined)?.imps ?? 0),
+    );
+    text = passoutImps > 0
+      ? `Passed out — a makeable game left unbid · ${passoutImps} IMP${passoutImps === 1 ? '' : 's'} to the opponents.`
+      : 'Passed out — no contract.';
   } else {
     const bd = result.breakdown[declarerSeat] as {
       contract?: string;
