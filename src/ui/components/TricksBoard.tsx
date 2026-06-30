@@ -6,6 +6,7 @@
 
 import type { HandState, SeatIndex, Trump } from '../../core/types.js';
 import { IS_RED, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
+import { formatScore } from '../data/formatScore.js';
 
 interface TricksBoardProps {
   readonly state: HandState;
@@ -65,7 +66,7 @@ export function TricksBoard({ state, playerNames, cumulativeScores }: TricksBoar
                 className="text-[11px] uppercase tracking-widest"
                 style={{ color: 'var(--t-gold-mid)' }}
               >
-                {cumulativeScores[seat]}
+                {formatScore(cumulativeScores[seat])}
               </span>
             </div>
           </div>

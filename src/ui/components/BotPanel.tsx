@@ -5,6 +5,7 @@
 import type { SeatPosition } from '../data/seatPosition.js';
 import type { CSSProperties } from 'react';
 import { SpeechBubble, type Speech } from './SpeechBubble.js';
+import { formatScore } from '../data/formatScore.js';
 
 export interface BotPanelProps {
   readonly name: string;
@@ -62,7 +63,7 @@ function VerticalPanel({
           className="text-2xl font-light leading-none"
           style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
         >
-          {score}
+          {formatScore(score)}
         </div>
       </div>
       <div
@@ -134,7 +135,7 @@ function HorizontalPanel({
             className="text-2xl font-light leading-none"
             style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
           >
-            {score}
+            {formatScore(score)}
           </div>
         </div>
       </div>

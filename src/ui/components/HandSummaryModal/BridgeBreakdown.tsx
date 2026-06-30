@@ -4,6 +4,7 @@
 
 import type { HandScoreResult } from '../../../core/types.js';
 import { SEATS } from './primitives.js';
+import { formatScore } from '../../data/formatScore.js';
 
 interface BridgeBreakdownProps {
   readonly result: HandScoreResult;
@@ -24,7 +25,7 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
       ...SEATS.map((s) => (result.breakdown[s] as { imps?: number } | undefined)?.imps ?? 0),
     );
     text = passoutImps > 0
-      ? `Passed out — a makeable game left unbid · ${passoutImps} IMP${passoutImps === 1 ? '' : 's'} to the opponents.`
+      ? `Passed out — a makeable game left unbid · ${formatScore(passoutImps)} IMP${passoutImps === 1 ? '' : 's'} to the opponents.`
       : 'Passed out — no contract.';
   } else {
     const bd = result.breakdown[declarerSeat] as {
@@ -50,7 +51,7 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
       ? Math.max(...SEATS.map((s) => (result.breakdown[s] as { imps?: number } | undefined)?.imps ?? 0))
       : 0;
     const impLine = isImpBoard
-      ? ` · ${boardImps} IMP${boardImps === 1 ? '' : 's'}${made ? '' : ' to defenders'}`
+      ? ` · ${formatScore(boardImps)} IMP${boardImps === 1 ? '' : 's'}${made ? '' : ' to defenders'}`
       : '';
     text = `${contract} by ${playerNames[declarerSeat]} — ${resultText} · took ${bd.declarerTricks ?? 0} of ${bd.contractTricks ?? 0}${impLine}`;
   }

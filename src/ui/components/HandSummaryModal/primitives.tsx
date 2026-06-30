@@ -8,6 +8,7 @@
 // rendering toggle for the match-cumulative row.
 
 import type { HandScoreResult } from '../../../core/types.js';
+import { formatScore } from '../../data/formatScore.js';
 
 export const SEATS = [0, 1, 2, 3] as const;
 
@@ -92,7 +93,7 @@ export function ScoreRow({
             lineHeight: big ? 1.05 : undefined,
           }}
         >
-          {v}
+          {formatScore(v)}
         </div>
       ))}
     </div>
