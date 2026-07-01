@@ -215,6 +215,27 @@ export function playMatch(
   seed: number,
   handCap = 200,
 ): SeatIndex[] {
+  return playMatchResult(def, bots, seed, handCap).winners;
+}
+
+/** Outcome of a match: whether the target was reached, the winners, and final scores. */
+export interface MatchResult {
+  /** True if some seat hit the target; false if the hand cap was reached first. */
+  readonly decided: boolean;
+  /** Target winners (empty when undecided at the cap). */
+  readonly winners: SeatIndex[];
+  /** Final cumulative scores at match end (whether by target or cap). */
+  readonly scores: SeatTuple<number>;
+  readonly hands: number;
+}
+
+/** Play a match to the target OR the hand cap, reporting the final scores either way. */
+export function playMatchResult(
+  def: GameDef,
+  bots: readonly BotStrategy[],
+  seed: number,
+  handCap = 200,
+): MatchResult {
   let match = makeMatch(def);
   let handCount = 0;
   while (match.winners === null && handCount < handCap) {
@@ -222,7 +243,12 @@ export function playMatch(
     match = finalizeHand(def, state, match);
     handCount++;
   }
-  return match.winners ? [...match.winners] : [];
+  return {
+    decided: match.winners !== null,
+    winners: match.winners ? [...match.winners] : [],
+    scores: match.cumulativeScores,
+    hands: handCount,
+  };
 }
 
 /** Win-share for seat 0 across N matches (with shared credit on ties). */
@@ -241,4 +267,32 @@ export function winShare(
     if (winners.includes(0 as SeatIndex)) credit += 1 / winners.length;
   }
   return credit / matches;
+}
+
+/**
+ * Score-lead share for seat 0: the fraction of matches in which seat 0 holds the
+ * LEADING cumulative score at match end (best = lowest for lowScoreWins games,
+ * highest otherwise), whether or not the target was reached. Unlike winShare,
+ * this is a meaningful skill signal even for games whose target the bots rarely
+ * reach (Wizard's negative-score model), where winShare degenerates to noise.
+ * Ties split credit. Also reports how many of the matches actually terminated.
+ */
+export function scoreLeadShare(
+  def: GameDef,
+  seatZero: BotStrategy,
+  others: BotStrategy,
+  matches: number,
+  seed: number,
+): { share: number; decided: number } {
+  const bots: readonly BotStrategy[] = [seatZero, others, others, others];
+  let credit = 0;
+  let decided = 0;
+  for (let i = 0; i < matches; i++) {
+    const { scores, decided: d } = playMatchResult(def, bots, seed + i * 1009);
+    if (d) decided++;
+    const best = def.lowScoreWins ? Math.min(...scores) : Math.max(...scores);
+    const leaders = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => scores[s] === best);
+    if (leaders.includes(0 as SeatIndex)) credit += 1 / leaders.length;
+  }
+  return { share: credit / matches, decided };
 }

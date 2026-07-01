@@ -16,6 +16,7 @@
 import type {
   Card,
   GameDef,
+  HandState,
   SeatIndex,
 } from '../core/types.js';
 import { applyMove } from '../core/engine.js';
@@ -71,19 +72,33 @@ function forecasterChooseCard(ctx: BotContext): Card {
   const N = samplesPerCard(cardsLeft);
   const policies = tacticianPolicies(def);
 
+  // Common random numbers: sample the world set ONCE and evaluate every
+  // candidate card on the SAME determinized worlds. Re-sampling per candidate
+  // (as before) meant two near-equal cards were compared on different worlds, so
+  // sampling luck alone could flip the argmax and break seeded reproducibility.
+  // applyMove/simulateToScoring never mutate their input (immutable engine), so
+  // reusing each world across candidates is safe.
+  const worlds: HandState[] = [];
+  for (let i = 0; i < N; i++) {
+    try {
+      worlds.push(determinize(def, state, seat, rng));
+    } catch {
+      // Skip infeasible determinizations.
+    }
+  }
+
   type Cand = { card: Card; mean: number; variance: number };
   const candidates: Cand[] = [];
 
   for (const card of legal) {
     const samples: number[] = [];
-    for (let i = 0; i < N; i++) {
+    for (const world of worlds) {
       try {
-        const det = determinize(def, state, seat, rng);
-        const afterMove = applyMove(def, det, { kind: 'play', seat, card });
+        const afterMove = applyMove(def, world, { kind: 'play', seat, card });
         const finalState = simulateToScoring(def, afterMove, policies);
         samples.push(terminalReward(def, finalState, seat));
       } catch {
-        // Skip failed determinizations / impossible follow-ons.
+        // Skip impossible follow-ons for this (card, world).
       }
     }
     candidates.push({ card, ...trimmedMean(samples) });
@@ -179,7 +194,7 @@ function forecasterChoosePass(ctx: BotContext): readonly Card[] {
   const policies = tacticianPolicies(def);
 
   let bestSet = baseSet;
-  let bestMean = Infinity; // lower = better for Hearts
+  let bestMean = -Infinity; // terminalReward: higher = better for this seat
 
   for (const candidate of candidates) {
     const samples: number[] = [];
@@ -198,8 +213,11 @@ function forecasterChoosePass(ctx: BotContext): readonly Card[] {
           det = applyMove(def, det, { kind: 'passSelect', seat: oppSeat, cards: oppPass });
         }
         const final = simulateToScoring(def, det, policies);
+        // Use the shared terminal-reward normalization (higher = better for the
+        // seat, Hearts' lower-is-better inverted there) rather than raw
+        // handScores, so pass evaluation is on the same contract as card play.
         if (final.phase.kind === 'scoring') {
-          samples.push(final.phase.result.handScores[seat] ?? 0);
+          samples.push(terminalReward(def, final, seat));
         }
       } catch {
         /* skip */
@@ -207,7 +225,7 @@ function forecasterChoosePass(ctx: BotContext): readonly Card[] {
     }
     if (samples.length === 0) continue;
     const { mean } = trimmedMean(samples);
-    if (mean < bestMean) {
+    if (mean > bestMean) {
       bestMean = mean;
       bestSet = [...candidate];
     }

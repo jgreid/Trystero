@@ -11,29 +11,18 @@ import {
   whist,
   wizard,
 } from '../src/games/index.js';
-import { winShare } from './fixtures.js';
+import { scoreLeadShare, winShare } from './fixtures.js';
 
 describe('bot strength: Tactician beats Random in every game', () => {
   const MATCHES = 30;
-  // Per-game match-win threshold + seed. Wizard is special on two axes:
-  //   (1) Lower threshold. Wizard's payoffs reward exact bidding (hit =
-  //       +20+10×bid, miss = −10 per off) — a Random opponent that
-  //       guesses a high bid can out-accumulate Tactician in a first-to-200
-  //       match even though Tactician wins more hands. v3.0 reports
-  //       Tactician 36% per-hand vs Random (PROJECT.md §9), confirmed by
-  //       the empirical-ladder bench post-bid-table-fix; match-win across
-  //       seeds at MATCHES=30 is ~10-20%, with high seed variance.
-  //   (2) Seed 17 happened to be a 3% outlier for Wizard at this MATCHES
-  //       count. Seed 99 lands at 20% with the same v3.0-aligned bid
-  //       heuristic. We pin a non-pathological seed per game so noise
-  //       doesn't gate CI; a true regression in Wizard bidding would tank
-  //       all seeds.
+  // The terminating games use match-win share against the 0.25 four-bot
+  // fair-share baseline. Thresholds sit well above it so the assertion actually
+  // distinguishes "beats" from "ties/loses".
   const CONFIG: Record<string, { minWinShare: number; seed: number }> = {
     sloppySeconds: { minWinShare: 0.35, seed: 17 },
     whist:         { minWinShare: 0.35, seed: 17 },
     ohHell:        { minWinShare: 0.35, seed: 17 },
     hearts:        { minWinShare: 0.35, seed: 17 },
-    wizard:        { minWinShare: 0.08, seed: 99 },
   };
 
   it.each([
@@ -41,12 +30,25 @@ describe('bot strength: Tactician beats Random in every game', () => {
     ['whist', whist],
     ['ohHell', ohHell],
     ['hearts', hearts],
-    ['wizard', wizard],
   ] as const)('%s: Tactician beats Random', (id, def) => {
     const { minWinShare, seed } = CONFIG[id]!;
     const share = winShare(def, tacticianBot, randomBot, MATCHES, seed);
     console.log(`  ${id}: Tactician win share = ${(share * 100).toFixed(1)}%`);
     expect(share).toBeGreaterThan(minWinShare);
+  }, 60_000);
+
+  // Wizard's first-to-200 target is rarely reached — its miss penalty (−10 per
+  // trick off) drives every seat negative, so most matches hit the hand cap
+  // undecided. Match-win share is therefore meaningless (the old 0.08 threshold
+  // sat far below the 0.25 fair-share baseline and passed even when Tactician
+  // was WORSE than Random). Judge Wizard on the decisive signal instead: seat 0
+  // Tactician's cumulative score should lead the three Random opponents in the
+  // large majority of matches.
+  it('wizard: Tactician out-scores Random', () => {
+    const { share, decided } = scoreLeadShare(wizard, tacticianBot, randomBot, MATCHES, 99);
+    console.log(`  wizard: Tactician score-lead share = ${(share * 100).toFixed(1)}% (${decided}/${MATCHES} matches reached target)`);
+    // Far above the 0.25 baseline; Tactician dominates on cumulative score.
+    expect(share).toBeGreaterThan(0.6);
   }, 60_000);
 });
 

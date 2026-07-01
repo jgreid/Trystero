@@ -7,8 +7,13 @@
 //
 // Policies for non-playing phases (bidding, passing) are optional. If a bot
 // hasn't supplied them, we default to:
-//   - bid: 0
+//   - bid: 0 (or 1 when Oh Hell's hook rule forbids 0 for the dealer)
 //   - pass: first N cards of the seat's hand
+//
+// The auction phase (Bridge) is NOT driven here — Bridge card play uses the
+// double-dummy PIMC engine, and simulation always starts after the auction has
+// resolved to a contract. An auction-phase input is a caller error and throws
+// immediately rather than spinning to the safety cap.
 
 import type {
   Card,
@@ -47,7 +52,11 @@ export function simulateToScoring(
     switch (s.phase.kind) {
       case 'bidding': {
         const seat = s.phase.bidder;
-        const bid = policies.bid ? policies.bid(s, seat) : 0;
+        // Default bid 0 — but Oh Hell's hook rule can forbid 0 for the dealer,
+        // which would throw InvalidMoveError out of the simulation. Bid 1 in
+        // that case (always legal for handSize ≥ 1).
+        const forbidden = s.phase.hookForbidden;
+        const bid = policies.bid ? policies.bid(s, seat) : forbidden === 0 ? 1 : 0;
         s = applyMove(def, s, { kind: 'bid', seat, bid });
         break;
       }
@@ -67,6 +76,10 @@ export function simulateToScoring(
         s = applyMove(def, s, { kind: 'play', seat, card });
         break;
       }
+      default:
+        // 'auction' (or any future phase the simulator doesn't drive). Fail fast
+        // and diagnosably instead of spinning to the safety cap.
+        throw new Error(`simulator: unsupported phase '${s.phase.kind}' for ${def.id}`);
     }
   }
   if (s.phase.kind !== 'scoring') {

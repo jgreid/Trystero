@@ -10,11 +10,12 @@
 //     same Strategist instance.
 
 import { describe, expect, it } from 'vitest';
-import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
+import { dealHand, makeMatch } from '../src/core/engine.js';
 import { makeStrategistBot } from '../src/bots/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { whist } from '../src/games/index.js';
 import type { SeatIndex } from '../src/core/types.js';
+import { card, playingState } from './fixtures.js';
 
 describe('Strategist reasoning peek: invariants', () => {
   it('chosen card matches the top-visited candidate', () => {
@@ -44,28 +45,25 @@ describe('Strategist reasoning peek: invariants', () => {
   }, 15_000);
 
   it('singleton-legal short-circuit emits empty candidates', () => {
-    // Drive Whist to a state where seat 0 has exactly one card left.
+    // Deterministically construct the singleton state: seat 0 on lead with
+    // exactly one card left. (The prior version drove random play and guarded
+    // its only assertion behind a seed-dependent condition, so a regression that
+    // emitted non-empty candidates would still pass green.)
     const bot = makeStrategistBot({ iterations: 8 });
     const def = whist;
-    // Build a contrived state: 12 tricks played, one card per hand.
-    const state = dealHand(def, makeMatch(def), mulberry32(11));
-    if (state.phase.kind !== 'playing') throw new Error('expected playing');
-    // Play until seat 0 has a single card remaining.
-    let s = state;
-    let safety = 200;
-    while (s.phase.kind === 'playing' && (s.hands[0]?.length ?? 0) > 1 && safety-- > 0) {
-      const seat = s.phase.currentPlayer;
-      const legal = def.legalMoves(s, seat);
-      s = applyMove(def, s, { kind: 'play', seat, card: legal[0]! });
-    }
-    if (s.phase.kind !== 'playing') return; // hand already over — skip the assertion
-    expect((s.hands[0] ?? []).length).toBeLessThanOrEqual(1);
-    // If it's seat 0's turn with one card, we get the singleton branch.
-    if (s.phase.currentPlayer === 0 && (s.hands[0] ?? []).length === 1) {
-      bot.chooseCard({ state: s, def, seat: 0 as SeatIndex, rng: mulberry32(5) });
-      const r = bot.lastReasoning.get(0 as SeatIndex)!;
-      expect(r.candidates).toEqual([]);
-    }
+    const s = playingState({
+      hand: [card('clubs', 7)],
+      currentPlayer: 0 as SeatIndex,
+      completedTricks: 12,
+    });
+    const legal = def.legalMoves(s, 0 as SeatIndex);
+    expect(legal).toHaveLength(1); // precondition: genuinely the singleton branch
+
+    const chosen = bot.chooseCard({ state: s, def, seat: 0 as SeatIndex, rng: mulberry32(5) });
+    expect(chosen.id).toBe(legal[0]!.id);
+    const r = bot.lastReasoning.get(0 as SeatIndex)!;
+    expect(r.chosen).toBe(legal[0]!.id);
+    expect(r.candidates).toEqual([]);
   });
 
   it('clearCache() empties both the tree cache and reasoning store', () => {

@@ -214,3 +214,43 @@ describe('Jacoby transfer then 4NT is Blackwood, not quantitative', () => {
     expect(c).toEqual(bid(5, 'hearts'));
   });
 });
+
+describe('Blackwood placement stays in the agreed trump (never PASS into the response strain)', () => {
+  it('minor-suit sign-off after an ace response that outranks 5-of-trump', () => {
+    // Clubs agreed (1♣–3♣); I ask 4NT; partner shows 2 aces with 5♥. I hold 0
+    // aces (total 2, two missing) → sign off. 5♣ is below the artificial 5♥, so
+    // a bare bid(5,♣) degraded to PASS and stranded the contract in 5♥; the
+    // sign-off must instead stay in clubs (stepping up to 6♣).
+    const myHand = hand([13, 12, 11, 10, 9, 8], [13, 12], [13, 12], [13, 12, 2]); // 0 aces
+    expect(myHand.filter((c) => c.rank === 14).length).toBe(0);
+    const calls: SeatedCall[] = [
+      sBid(0, 1, 'clubs'), sPass(1), sBid(2, 3, 'clubs'), sPass(3),
+      sBid(0, 4, 'notrump'), sPass(1), sBid(2, 5, 'hearts'), sPass(3),
+    ];
+    const c = call({ hands: only(myHand, 0), seat: 0, toCall: 0, calls, standingBid: { level: 5, strain: 'hearts', by: 2 } });
+    expect(c.kind).toBe('bid');
+    if (c.kind === 'bid') {
+      expect(c.strain).toBe('clubs');
+      expect(c.level).toBeGreaterThanOrEqual(6);
+    }
+  });
+
+  it('5NT king-ask small-slam placement below a high king response lands in trump or 6NT, not PASS', () => {
+    // Clubs agreed; after Blackwood + 5NT king-ask, partner shows 2 kings with
+    // 6♥. With insufficient kings I place the small slam — 6♣ is below 6♥, so
+    // rather than PASS into 6♥ the placement is 6♣ (illegal here) → 6NT.
+    const myHand = hand([14, 12, 11, 10, 9, 8, 7], [14, 12], [14, 3], [12, 2]); // 3 aces, 0 kings
+    const calls: SeatedCall[] = [
+      sBid(0, 1, 'clubs'), sPass(1), sBid(2, 3, 'clubs'), sPass(3),
+      sBid(0, 4, 'notrump'), sPass(1), sBid(2, 5, 'spades'), sPass(3),
+      sBid(0, 5, 'notrump'), sPass(1), sBid(2, 6, 'hearts'), sPass(3),
+    ];
+    const c = call({ hands: only(myHand, 0), seat: 0, toCall: 0, calls, standingBid: { level: 6, strain: 'hearts', by: 2 } });
+    expect(c.kind).toBe('bid');
+    if (c.kind === 'bid') {
+      // Either 6-of-trump if it were legal (it isn't, below 6♥) or 6NT — never PASS.
+      expect(c.level).toBe(6);
+      expect(['clubs', 'notrump']).toContain(c.strain);
+    }
+  });
+});

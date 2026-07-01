@@ -42,6 +42,15 @@ export function trickMaximizeChoose(
 ): Card {
   if (legal.length === 1) return legal[0]!;
   const trumpSuit = state.trump.suit;
+
+  // Bid-zero (a Spades nil, or an Oh Hell / Wizard bid of 0): the aim is to take
+  // NO tricks, so avoid winning rather than maximize. Without this, a Tactician
+  // that bid nil in Spades deterministically busts its own bid (and the tricks
+  // become team bags). Whist has no bids (null), so this never fires there.
+  if (state.bids[seat] === 0) {
+    return avoidTricksChoose(state, seat, legal, trumpSuit);
+  }
+
   const myTrumpCount = trumpSuit
     ? (state.hands[seat] ?? []).filter((c) => c.suit === trumpSuit).length
     : 0;
@@ -100,6 +109,32 @@ function lowestDiscard(legal: readonly Card[], trumpSuit: Suit | null): Card {
   const nonTrump = legal.filter((c) => c.suit !== trumpSuit);
   const pool = nonTrump.length > 0 ? nonTrump : legal;
   return [...pool].sort((a, b) => a.rank - b.rank)[0]!;
+}
+
+/**
+ * Bid-zero play: take as few tricks as possible. Lead low; when following, duck
+ * with the HIGHEST card that still loses (safely shedding a dangerous high
+ * card); if every legal card would win, take the trick with the lowest winner
+ * to keep higher cards for later ducks.
+ */
+function avoidTricksChoose(
+  state: HandState,
+  seat: SeatIndex,
+  legal: readonly Card[],
+  trumpSuit: Suit | null,
+): Card {
+  if (legal.length === 1) return legal[0]!;
+  const plays = activeTrickPlays(state);
+  if (plays.length === 0 || state.phase.kind !== 'playing') {
+    // Leading (or non-playing fallback): lead the lowest card — least likely to win.
+    return [...legal].sort((a, b) => a.rank - b.rank)[0]!;
+  }
+  const trick = state.phase.trick;
+  const losers = legal.filter((c) => !wouldWin(c, trick, trumpSuit));
+  if (losers.length > 0) {
+    return [...losers].sort((a, b) => b.rank - a.rank)[0]!;
+  }
+  return [...legal].sort((a, b) => a.rank - b.rank)[0]!;
 }
 
 // ─── Style 3: Hearts (point avoidance) ──────────────────────────────────────

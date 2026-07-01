@@ -276,14 +276,18 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
 
     const budgetMs = config.timeBudgetMs;
     const startMs = budgetMs !== undefined ? Date.now() : 0;
+    // For a small hard budget, check the clock every iteration so we can't
+    // overrun by up to a full check-interval of ~1ms iterations (which would
+    // defeat a ~10ms Cloudflare-Worker cap). The syscall is cheap next to an
+    // iteration, so per-iteration sampling for small budgets is negligible.
+    const checkEvery = budgetMs !== undefined && budgetMs <= 50 ? 1 : TIME_BUDGET_CHECK_INTERVAL;
     for (let it = 0; it < iterations; it++) {
-      // Wall-clock budget: sample sparsely so the syscall doesn't dominate
-      // short budgets. The first iteration always runs (no chance to exceed
-      // before any work happens), so `it > 0` is the right guard.
+      // Wall-clock budget: sample per `checkEvery`. The first iteration always
+      // runs (no chance to exceed before any work happens), so `it > 0` guards it.
       if (
         budgetMs !== undefined &&
         it > 0 &&
-        it % TIME_BUDGET_CHECK_INTERVAL === 0 &&
+        it % checkEvery === 0 &&
         Date.now() - startMs >= budgetMs
       ) {
         break;
@@ -295,50 +299,58 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
         continue;
       }
 
-      let node = root;
-      let s: HandState = world;
-      const path: MctsNode[] = [root];
+      // Isolate one iteration: a throw from applyMove / the simulator (an
+      // engine invariant on a pathological determinized line) drops just this
+      // sample instead of aborting the whole move and falling back to a weak
+      // default. Mirrors the determinize guard above and Forecaster's loop.
+      try {
+        let node = root;
+        let s: HandState = world;
+        const path: MctsNode[] = [root];
 
-      // SELECT + EXPAND
-      while (s.phase.kind !== 'scoring') {
-        if (s.phase.kind !== 'playing') break;
-        const moves = def.legalMoves(s, s.phase.currentPlayer);
-        if (moves.length === 0) break;
-        const untried = moves.filter((m) => !node.children.has(m.id));
-        if (untried.length > 0) {
-          const move = untried[rng.nextInt(untried.length)]!;
-          s = applyMove(def, s, { kind: 'play', seat: s.phase.currentPlayer, card: move });
-          const child = new MctsNode(move);
-          node.children.set(move.id, child);
-          path.push(child);
-          node = child;
-          break;
+        // SELECT + EXPAND
+        while (s.phase.kind !== 'scoring') {
+          if (s.phase.kind !== 'playing') break;
+          const moves = def.legalMoves(s, s.phase.currentPlayer);
+          if (moves.length === 0) break;
+          const untried = moves.filter((m) => !node.children.has(m.id));
+          if (untried.length > 0) {
+            const move = untried[rng.nextInt(untried.length)]!;
+            s = applyMove(def, s, { kind: 'play', seat: s.phase.currentPlayer, card: move });
+            const child = new MctsNode(move);
+            node.children.set(move.id, child);
+            path.push(child);
+            node = child;
+            break;
+          }
+          const ucbChoices = moves
+            .map((m) => node.children.get(m.id))
+            .filter((n): n is MctsNode => n !== undefined);
+          const selected = ucb1Best(ucbChoices, node.visits, c, scale);
+          if (!selected || selected.moveIn === null) break;
+          s = applyMove(def, s, {
+            kind: 'play',
+            seat: s.phase.currentPlayer,
+            card: selected.moveIn,
+          });
+          path.push(selected);
+          node = selected;
         }
-        const ucbChoices = moves
-          .map((m) => node.children.get(m.id))
-          .filter((n): n is MctsNode => n !== undefined);
-        const selected = ucb1Best(ucbChoices, node.visits, c, scale);
-        if (!selected || selected.moveIn === null) break;
-        s = applyMove(def, s, {
-          kind: 'play',
-          seat: s.phase.currentPlayer,
-          card: selected.moveIn,
-        });
-        path.push(selected);
-        node = selected;
-      }
 
-      // SIMULATE — random rollout via the shared simulator. Random (not
-      // Tactician) because rollout-policy bias misleads UCB1; v3.0 FE-1/FE-2.
-      const terminal = s.phase.kind === 'scoring'
-        ? s
-        : simulateToScoring(def, s, randomPolicies(def, rng));
-      const reward = terminalReward(def, terminal, seat);
+        // SIMULATE — random rollout via the shared simulator. Random (not
+        // Tactician) because rollout-policy bias misleads UCB1; v3.0 FE-1/FE-2.
+        const terminal = s.phase.kind === 'scoring'
+          ? s
+          : simulateToScoring(def, s, randomPolicies(def, rng));
+        const reward = terminalReward(def, terminal, seat);
 
-      // BACKPROPAGATE
-      for (const n of path) {
-        n.visits++;
-        n.valueSum += reward;
+        // BACKPROPAGATE
+        for (const n of path) {
+          n.visits++;
+          n.valueSum += reward;
+        }
+      } catch {
+        continue;
       }
     }
 

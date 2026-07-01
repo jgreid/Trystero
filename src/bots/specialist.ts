@@ -8,10 +8,10 @@
 // Outside SS, the commitment concept doesn't translate — Specialist defers
 // to Tactician for Whist / Oh Hell / Wizard / Hearts (matches v3.0).
 
-import type { Card, HandState, SeatIndex, Suit } from '../core/types.js';
+import type { Card, HandState, Play, SeatIndex, Suit } from '../core/types.js';
 import { cardPoints, isStandardSuit, STANDARD_SUITS } from '../core/types.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
-import { nextLeadSuit, wouldWin } from '../modules/trickWinner.js';
+import { wouldWin } from '../modules/trickWinner.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { tacticianBid, tacticianBot, tacticianCall, tacticianPass } from './tactician.js';
 
@@ -48,7 +48,8 @@ function rankBehindInSuit(state: HandState, seat: SeatIndex, suit: Suit): number
 function ssSpecialistChoose(ctx: BotContext): Card {
   const { state, def, seat } = ctx;
   const legal = def.legalMoves(state, seat);
-  if (legal.length <= 1) return legal[0]!;
+  if (legal.length === 0) throw new Error('specialist: no legal moves');
+  if (legal.length === 1) return legal[0]!;
 
   const mem = computeTableMemory(state);
   const player = state.hands[seat] ?? [];
@@ -76,11 +77,8 @@ function ssSpecialistChoose(ctx: BotContext): Card {
     const myRank = rankBehindInSuit(state, seat, card.suit);
     const myPts = pointsTakenInSuit(state.wonCards[seat] ?? [], card.suit);
 
-    // wouldWin: probe with the candidate appended.
-    const probeTrick = trick
-      ? { ...trick, plays }
-      : { leadSuit: null, plays: [] as readonly { seat: SeatIndex; card: Card }[] };
-    void nextLeadSuit; // re-export hint for future heuristic refinements
+    // wouldWin: probe with the candidate appended to the current trick.
+    const probeTrick = trick ?? { leadSuit: null, plays: [] as readonly Play[] };
     const wins = wouldWin(card, probeTrick, trumpSuit);
 
     if (plays.length === 0) {
