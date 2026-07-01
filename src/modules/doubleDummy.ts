@@ -26,6 +26,7 @@
 
 import type { Card, SeatIndex, StandardSuit } from '../core/types.js';
 import { STANDARD_SUITS } from '../core/types.js';
+import { mulberry32 } from './prng.js';
 
 // ─── Encoding ────────────────────────────────────────────────────────────────
 
@@ -115,6 +116,82 @@ const EXACT = 0;
 const LOWER = 1; // value is a lower bound (a beta cutoff happened)
 const UPPER = 2; // value is an upper bound (no move beat alpha)
 
+// ─── Zobrist hashing + transposition table ─────────────────────────────────
+//
+// The TT is keyed by a 64-bit Zobrist hash of the layout (which cards each seat
+// still holds) plus the seat to move, updated incrementally in play()/unplay()
+// so a boundary node's key costs two XORs rather than a rebuilt ~40-char string.
+// Storage is a module-level, generation-stamped, 4-way set-associative
+// typed-array table reused across solves (no per-solve allocation); each Solver
+// bumps the generation so a prior solve's entries — possibly a different trump or
+// side — read as empty. The full 64-bit key is stored and verified on probe, so
+// index collisions are misses (never wrong values) and a true 64-bit collision is
+// ~2^-64. Determinism is preserved (fixed-seed Zobrist words; generation isolation
+// makes each solve independent of TT history).
+
+const ZOB_LO = new Int32Array(256); // indexed by (seat<<6)|(suit<<4)|rank
+const ZOB_HI = new Int32Array(256);
+const ZOB_MOVE_LO = new Int32Array(4);
+const ZOB_MOVE_HI = new Int32Array(4);
+{
+  const rng = mulberry32(0x1dd50f2b);
+  const word = (): number => ((rng.next() * 0x1_0000_0000) >>> 0) | 0;
+  for (let i = 0; i < 256; i++) {
+    ZOB_LO[i] = word();
+    ZOB_HI[i] = word();
+  }
+  for (let m = 0; m < 4; m++) {
+    ZOB_MOVE_LO[m] = word();
+    ZOB_MOVE_HI[m] = word();
+  }
+}
+
+const TT_BITS = 20;
+const TT_SIZE = 1 << TT_BITS;
+const TT_MASK = TT_SIZE - 1;
+const TT_WAYS = 4;
+const ttKeyLo = new Int32Array(TT_SIZE);
+const ttKeyHi = new Int32Array(TT_SIZE);
+const ttPacked = new Int32Array(TT_SIZE); // (value << 2) | flag, always ≥ 0
+const ttGen = new Int32Array(TT_SIZE); // generation stamp; 0 = never written
+let ttGeneration = 0;
+
+/** Begin a fresh TT view for a new solve; returns its generation stamp. */
+function ttNewGeneration(): number {
+  ttGeneration = (ttGeneration + 1) | 0;
+  if (ttGeneration === 0) ttGeneration = 1; // 0 is the "empty" sentinel
+  return ttGeneration;
+}
+
+/** Probe the TT; returns the packed (value<<2|flag), or -1 on miss. */
+function ttProbe(keyLo: number, keyHi: number, gen: number): number {
+  const base = keyLo & TT_MASK;
+  for (let w = 0; w < TT_WAYS; w++) {
+    const i = (base + w) & TT_MASK;
+    if (ttGen[i] === gen && ttKeyLo[i] === keyLo && ttKeyHi[i] === keyHi) return ttPacked[i]!;
+  }
+  return -1;
+}
+
+/** Store into the TT: fill an empty/own slot in the set, else replace the base. */
+function ttStore(keyLo: number, keyHi: number, gen: number, packed: number): void {
+  const base = keyLo & TT_MASK;
+  for (let w = 0; w < TT_WAYS; w++) {
+    const i = (base + w) & TT_MASK;
+    if (ttGen[i] !== gen || (ttKeyLo[i] === keyLo && ttKeyHi[i] === keyHi)) {
+      ttGen[i] = gen;
+      ttKeyLo[i] = keyLo;
+      ttKeyHi[i] = keyHi;
+      ttPacked[i] = packed;
+      return;
+    }
+  }
+  ttGen[base] = gen;
+  ttKeyLo[base] = keyLo;
+  ttKeyHi[base] = keyHi;
+  ttPacked[base] = packed;
+}
+
 // ─── Solver ──────────────────────────────────────────────────────────────────
 
 /** Thrown when a solve exceeds its node budget; callers fall back to heuristics. */
@@ -140,22 +217,33 @@ class Solver {
   private readonly initToMove: number;
   private readonly initTrick: Trick;
   private readonly initLeadSuit: number;
-  private readonly tt = new Map<string, number>(); // packed: (value << 2) | flag
+  /** Incremental 64-bit Zobrist hash of the current layout (cards still in hands). */
+  private hashLo = 0;
+  private hashHi = 0;
+  /** This solve's TT generation stamp (isolates it from prior solves). */
+  private readonly gen: number = ttNewGeneration();
 
   constructor(pos: DDPosition, maxPair: number) {
     const hands: number[][] = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
     const present = [0, 0, 0, 0];
+    let hl = 0;
+    let hh = 0;
     for (let seat = 0; seat < 4; seat++) {
       for (const c of pos.hands[seat] ?? []) {
         const s = cardSuit(c);
-        const bit = 1 << cardRank(c);
-        hands[seat]![s]! |= bit;
-        present[s]! |= bit;
+        const r = cardRank(c);
+        hands[seat]![s]! |= 1 << r;
+        present[s]! |= 1 << r;
         this.cardsLeft++;
+        const zi = (seat << 6) | (s << 4) | r;
+        hl ^= ZOB_LO[zi]!;
+        hh ^= ZOB_HI[zi]!;
       }
     }
     this.hands = hands;
     this.present = present;
+    this.hashLo = hl;
+    this.hashHi = hh;
     this.trump = pos.trump;
     this.maxPair = maxPair;
     this.initToMove = pos.toMove;
@@ -265,18 +353,26 @@ class Solver {
 
   private play(seat: number, card: number): void {
     const s = cardSuit(card);
-    const bit = 1 << cardRank(card);
+    const r = cardRank(card);
+    const bit = 1 << r;
     this.hands[seat]![s]! &= ~bit;
     this.present[s]! &= ~bit; // the rank had a unique holder, so this clears it globally
     this.cardsLeft--;
+    const zi = (seat << 6) | (s << 4) | r;
+    this.hashLo ^= ZOB_LO[zi]!;
+    this.hashHi ^= ZOB_HI[zi]!;
   }
 
   private unplay(seat: number, card: number): void {
     const s = cardSuit(card);
-    const bit = 1 << cardRank(card);
+    const r = cardRank(card);
+    const bit = 1 << r;
     this.hands[seat]![s]! |= bit;
     this.present[s]! |= bit;
     this.cardsLeft++;
+    const zi = (seat << 6) | (s << 4) | r; // XOR is its own inverse — restores the hash
+    this.hashLo ^= ZOB_LO[zi]!;
+    this.hashHi ^= ZOB_HI[zi]!;
   }
 
   // ── Move generation ──
@@ -319,19 +415,6 @@ class Solver {
     return out;
   }
 
-  // ── Transposition key ──
-
-  /** Called only at trick boundaries: full layout (all four hands) + who's on lead. */
-  private key(toMove: number): string {
-    const h = this.hands;
-    return (
-      h[0]![0]! + ',' + h[0]![1]! + ',' + h[0]![2]! + ',' + h[0]![3]! + '|' +
-      h[1]![0]! + ',' + h[1]![1]! + ',' + h[1]![2]! + ',' + h[1]![3]! + '|' +
-      h[2]![0]! + ',' + h[2]![1]! + ',' + h[2]![2]! + ',' + h[2]![3]! + '|' +
-      h[3]![0]! + ',' + h[3]![1]! + ',' + h[3]![2]! + ',' + h[3]![3]! + '#' + toMove
-    );
-  }
-
   // ── Core alpha-beta ──
 
   search(trick: Trick, toMove: number, leadSuit: number, alpha: number, beta: number): number {
@@ -342,11 +425,13 @@ class Solver {
     const atBoundary = trick.length === 0;
     const alpha0 = alpha;
     const beta0 = beta;
-    let k = '';
+    let kLo = 0;
+    let kHi = 0;
     if (atBoundary) {
-      k = this.key(toMove);
-      const packed = this.tt.get(k);
-      if (packed !== undefined) {
+      kLo = (this.hashLo ^ ZOB_MOVE_LO[toMove]!) | 0;
+      kHi = (this.hashHi ^ ZOB_MOVE_HI[toMove]!) | 0;
+      const packed = ttProbe(kLo, kHi, this.gen);
+      if (packed >= 0) {
         const flag = packed & 3;
         const val = packed >> 2;
         if (flag === EXACT) return val;
@@ -391,7 +476,7 @@ class Solver {
 
     if (atBoundary) {
       const flag = value <= alpha0 ? UPPER : value >= beta0 ? LOWER : EXACT;
-      this.tt.set(k, (value << 2) | flag);
+      ttStore(kLo, kHi, this.gen, (value << 2) | flag);
     }
     return value;
   }
