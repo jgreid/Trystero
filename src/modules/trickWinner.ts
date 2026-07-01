@@ -5,9 +5,9 @@
 // for SS / Whist / Oh Hell / Hearts and also handles Wizard's edge cases:
 //
 //   1. First wizard played wins (always — beats trump, beats lead).
-//   2. Effective lead = first non-special card's suit. If a special was led,
-//      the lead "fixes" on the first real card; until then, no follower can
-//      win on lead.
+//   2. Effective lead = first non-special card's suit. A led JESTER "fixes" the
+//      lead on the first subsequent real card; a led WIZARD imposes no suit at
+//      all (followers may play anything and the wizard wins outright).
 //   3. Highest trump wins if any trumps played.
 //   4. Highest card of effective lead wins.
 //   5. Edge: all-jesters trick → leader wins by default.
@@ -17,6 +17,10 @@ import { isSpecialCard } from '../core/types.js';
 
 export function effectiveLeadSuit(plays: readonly Play[], rawLead: Suit | null): Suit | null {
   if (rawLead && rawLead !== 'wizard' && rawLead !== 'jester') return rawLead;
+  // A LED wizard imposes no suit at all — followers may play anything and the
+  // wizard wins outright, so there is never an "effective lead" to follow. Only
+  // a led JESTER lets the first subsequent non-special card fix the suit.
+  if (rawLead === 'wizard' || plays[0]?.card.suit === 'wizard') return null;
   const firstNonSpecial = plays.find((p) => !isSpecialCard(p.card));
   return firstNonSpecial ? firstNonSpecial.card.suit : null;
 }
@@ -66,6 +70,11 @@ export function nextLeadSuit(currentLead: Suit | null, card: Card): Suit {
   if (currentLead && currentLead !== 'wizard' && currentLead !== 'jester') {
     return currentLead;
   }
+  // A led wizard never "fixes": the trick has no suit to follow for its entire
+  // life, so the stored lead stays 'wizard'. (This keeps void-inference honest —
+  // a follower playing off-suit after a led wizard was under no obligation, so
+  // no void can be inferred.) A led jester still fixes on the first real card.
+  if (currentLead === 'wizard') return 'wizard';
   if (isSpecialCard(card)) return currentLead ?? card.suit;
   return card.suit;
 }

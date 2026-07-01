@@ -144,14 +144,18 @@ export const wizardBidPayoff: ScoringStage = bidPayoffStage(wizardPayoff);
 // ─── Partnership scoring (Spades) ───────────────────────────────────────────
 //
 // Spades pairs seats (0,2) vs (1,3). Per-team payoff is:
-//   - made (team tricks ≥ team bid): 10 × teamBid + (extras × 1)
-//   - missed:                        −10 × teamBid
+//   - made (contract tricks ≥ contract bid): 10 × contractBid + (bags × 1)
+//   - missed:                                −10 × contractBid
 // Both partners receive the same per-team value so the engine's per-seat
 // SeatTuple<number> contract holds without modification.
 //
-// Nil is supported: a seat that bids exactly 0 scores ±SPADES_NIL_BONUS for the
-// team (see spadesNilAdjust). Blind nil (declared before seeing the hand) would
-// need a bid-representation extension and a UI affordance — deferred.
+// Nil (standard rule): a seat that bids exactly 0 scores ±SPADES_NIL_BONUS for
+// the team (see spadesNilAdjust), and — importantly — a nil bidder's tricks do
+// NOT count toward making the partner's contract. The contract is the sum of the
+// team's POSITIVE bids, made from the non-nil partners' own tricks; the nil
+// bidder's tricks only ever join the overtricks as bags. (See spadesTeamOutcome.)
+// Blind nil (declared before seeing the hand) would need a bid-representation
+// extension and a UI affordance — deferred.
 // Sandbags (the −100 per 10 accumulated overtricks penalty) need cross-hand
 // match state; that rides the engine's finalizeMatch accumulator seam.
 
@@ -160,6 +164,7 @@ export const SPADES_PARTNERS: ReadonlyArray<readonly [SeatIndex, SeatIndex]> = [
   [1, 3],
 ];
 
+/** Base team payoff for a team with NO nil bidder: made = 10×bid + extras; missed = −10×bid. */
 export const spadesPartnerPayoff = (
   teamTricks: number,
   teamBid: number,
@@ -171,6 +176,42 @@ export const spadesPartnerPayoff = (
   return -10 * teamBid;
 };
 
+export interface SpadesTeamOutcome {
+  /** Sum of the team's positive (non-nil) bids — the contract to make. */
+  readonly contractBid: number;
+  /** Tricks won by the team's non-nil seats (the only tricks that make the contract). */
+  readonly contractTricks: number;
+  /** All tricks won by the team (non-nil + nil bidders). */
+  readonly totalTricks: number;
+  readonly made: boolean;
+  /** Team base score, before the per-seat nil ±SPADES_NIL_BONUS adjustments. */
+  readonly base: number;
+  /** Overtricks (bags) accrued this hand — includes a failed nil bidder's tricks. */
+  readonly bags: number;
+}
+
+/**
+ * Resolve a Spades team's per-hand outcome under the standard nil rule. The
+ * contract is the sum of the team's positive bids, made from the non-nil
+ * partners' own tricks; a nil bidder's tricks never help make it and instead
+ * join the team's bags. Reduces to the plain `spadesPartnerPayoff` math when
+ * neither partner bid nil.
+ */
+export function spadesTeamOutcome(
+  bidA: number,
+  bidB: number,
+  tricksA: number,
+  tricksB: number,
+): SpadesTeamOutcome {
+  const contractBid = (bidA === 0 ? 0 : bidA) + (bidB === 0 ? 0 : bidB);
+  const contractTricks = (bidA === 0 ? 0 : tricksA) + (bidB === 0 ? 0 : tricksB);
+  const totalTricks = tricksA + tricksB;
+  const made = contractTricks >= contractBid;
+  const base = made ? 10 * contractBid + (totalTricks - contractBid) : -10 * contractBid;
+  const bags = made ? totalTricks - contractBid : totalTricks - contractTricks;
+  return { contractBid, contractTricks, totalTricks, made, base, bags };
+}
+
 /** Standard nil award: a nil contract is worth ±this to the team. */
 export const SPADES_NIL_BONUS = 100;
 
@@ -178,15 +219,13 @@ export const SPADES_NIL_BONUS = 100;
 export const SPADES_BAG_PENALTY = 100;
 export const SPADES_BAG_THRESHOLD = 10;
 
-/** Per-team bags (overtricks) earned this hand: max(0, teamTricks − teamBid). */
+/** Per-team bags (overtricks) earned this hand — includes a failed nil bidder's tricks. */
 export function spadesHandBags(state: HandState): readonly [number, number] {
   const bids = readBids(state.bids);
   const tricksBy = state.wonCards.map(tricksWon);
-  const teamBags = SPADES_PARTNERS.map(([a, b]) => {
-    const teamBid = (bids[a] ?? 0) + (bids[b] ?? 0);
-    const teamTricks = (tricksBy[a] ?? 0) + (tricksBy[b] ?? 0);
-    return Math.max(0, teamTricks - teamBid);
-  });
+  const teamBags = SPADES_PARTNERS.map(([a, b]) =>
+    spadesTeamOutcome(bids[a] ?? 0, bids[b] ?? 0, tricksBy[a] ?? 0, tricksBy[b] ?? 0).bags,
+  );
   return [teamBags[0] ?? 0, teamBags[1] ?? 0];
 }
 
@@ -236,24 +275,28 @@ export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
   const bids = readBids(state.bids);
   const tricksBy = state.wonCards.map(tricksWon);
   for (const [a, b] of SPADES_PARTNERS) {
-    const teamBid = (bids[a] ?? 0) + (bids[b] ?? 0);
-    const teamTricks = (tricksBy[a] ?? 0) + (tricksBy[b] ?? 0);
+    const outcome = spadesTeamOutcome(bids[a] ?? 0, bids[b] ?? 0, tricksBy[a] ?? 0, tricksBy[b] ?? 0);
     const nilA = spadesNilAdjust(state.bids[a] ?? null, tricksBy[a] ?? 0);
     const nilB = spadesNilAdjust(state.bids[b] ?? null, tricksBy[b] ?? 0);
-    const base = spadesPartnerPayoff(teamTricks, teamBid);
+    const base = outcome.base;
     const payoff = base + nilA + nilB;
     bump(acc.scores, a, payoff);
     bump(acc.scores, b, payoff);
     bump(acc.raw, a, payoff);
     bump(acc.raw, b, payoff);
+    const shared = {
+      teamBid: outcome.contractBid,
+      teamTricks: outcome.totalTricks,
+      teamBase: base,
+      teamPayoff: payoff,
+      teamMade: outcome.made,
+      teamBags: outcome.bags,
+    };
     acc.breakdown[a] = {
       ...acc.breakdown[a],
       bid: bids[a] ?? 0,
       tricks: tricksBy[a] ?? 0,
-      teamBid,
-      teamTricks,
-      teamBase: base,
-      teamPayoff: payoff,
+      ...shared,
       nil: (state.bids[a] ?? null) === 0,
       nilBonus: nilA,
       partner: b,
@@ -262,10 +305,7 @@ export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
       ...acc.breakdown[b],
       bid: bids[b] ?? 0,
       tricks: tricksBy[b] ?? 0,
-      teamBid,
-      teamTricks,
-      teamBase: base,
-      teamPayoff: payoff,
+      ...shared,
       nil: (state.bids[b] ?? null) === 0,
       nilBonus: nilB,
       partner: a,
@@ -385,13 +425,6 @@ const VULNERABILITY_CYCLE: readonly { readonly ns: boolean; readonly ew: boolean
 export function vulnerabilityForBoard(boardNumber: number): { readonly ns: boolean; readonly ew: boolean } {
   const idx = (((boardNumber - 1) % 16) + 16) % 16;
   return VULNERABILITY_CYCLE[idx]!;
-}
-
-/** Span of realistic per-board scores, for MCTS reward normalization (botHints). */
-export function bridgeScoreRange(): { readonly min: number; readonly max: number } {
-  // Scores are non-negative in the v1 model; the realistic ceiling is a
-  // redoubled vulnerable grand slam (7NT XX vul) = 880 + 500 + 1500 + 100 = 2980.
-  return { min: 0, max: 2980 };
 }
 
 /**

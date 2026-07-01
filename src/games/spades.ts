@@ -50,6 +50,7 @@ import {
   spadesPartnerPayoff,
   spadesPartnershipPayoff,
   spadesSandbagFinalize,
+  SPADES_NIL_BONUS,
 } from '../modules/scoring.js';
 
 const HAND_SIZE = 13;
@@ -65,7 +66,11 @@ const spadesBidding: BiddingProtocol = {
   // so this models "this seat made its individual bid in isolation." The
   // Forecaster MC bid optimizer will under-credit good team plays — a
   // partner-aware payoff is a follow-up that requires API extension.
-  payoff: (tricks, bid) => spadesPartnerPayoff(tricks, bid),
+  // A nil bid (0) is scored on the nil contract (±100), NOT the trick formula:
+  // spadesPartnerPayoff(tricks, 0) is a positive `tricks`, which would make the
+  // optimizer see breaking a nil as a small *gain*.
+  payoff: (tricks, bid) =>
+    bid === 0 ? (tricks === 0 ? SPADES_NIL_BONUS : -SPADES_NIL_BONUS) : spadesPartnerPayoff(tricks, bid),
 };
 
 const biddingPhaseFor = (firstBidder: SeatIndex): HandPhase => ({
@@ -129,14 +134,13 @@ export const spades: GameDef = {
   lowScoreWins: false,
 
   botHints: {
-    // Range of per-seat per-hand team payoff:
-    //   max: team bid 26, all tricks made → 10×26 + 0 extras = 260 (extras
-    //        only happen when teamBid < 13; max+extras peaks at teamBid=12
-    //        + 1 extra = 121; teamBid=13 + 0 extras = 130; teamBid=26 = 260.
-    //        260 is the ceiling.)
-    //   min: team bid 26, took 0 → −260.
-    // Span = 520; shift = 260 to make UCB1 reward non-negative.
-    mctsRewardScale: 520,
+    // Range of per-seat per-hand team payoff (only 13 tricks exist, so a team
+    // bid above 13 can never be made):
+    //   max: contract bid 13, all 13 made → 130, plus a partner nil made (+100)
+    //        → 230 ceiling.
+    //   min: contract bid 26 (both partners bid 13), took 0 → −260 floor.
+    // Span = max − min = 230 − (−260) = 490; shift = −min = 260 (UCB1 non-neg).
+    mctsRewardScale: 490,
     negativeScoreShift: 260,
     // Partner-aware would be ideal; trickMaximize works because each
     // seat tries to take its own bid (partial credit for the team).

@@ -1,8 +1,9 @@
 // Composable legal-move rules.
 //
-// Each rule is a pure filter: given the candidate set (initially the player's
-// full hand), return a possibly-narrower set. `composeLegalMoves(...rules)`
-// chains them left-to-right. A game def picks the rules it needs.
+// Each rule is a pure filter: given the game state and seat, return a subset of
+// that seat's hand. `intersectLegalMoves(...rules)` runs every rule
+// independently against the full hand and keeps the intersection of their
+// outputs. A game def picks the rules it needs.
 //
 // This replaces the v3.0 pattern where each game overrode a monolithic
 // `getLegalMoves(state, playerIdx)`. Hearts in particular layered three
@@ -43,10 +44,16 @@ export const mustFollowLead: LegalMoveRule = (state, seat) => {
 /**
  * Wizard's variant: specials are ALWAYS legal, even when you have followers.
  * Lead follows the first non-special play; until then, anything's legal.
+ *
+ * A LED wizard is special: it imposes no suit-following obligation for the whole
+ * trick (official Wizard rule — the wizard wins and everyone may play anything),
+ * so the full hand stays legal. Only a led JESTER lets the first subsequent
+ * non-special card fix the suit to follow.
  */
 export const mustFollowLeadOrSpecial: LegalMoveRule = (state, seat) => {
   const hand = handOf(state, seat);
   const plays = trickPlaysOrEmpty(state);
+  if (plays[0]?.card.suit === 'wizard') return hand;
   const firstNonSpecial = plays.find((p) => !isSpecialCard(p.card));
   const effLead = firstNonSpecial ? firstNonSpecial.card.suit : null;
   if (!effLead) return hand;
@@ -157,6 +164,3 @@ export function intersectLegalMoves(...rules: readonly LegalMoveRule[]): LegalMo
     return handOf(state, seat).filter((c) => ids.has(c.id));
   };
 }
-
-/** @deprecated Use `intersectLegalMoves`. Kept for backward compatibility. */
-export const composeLegalMoves = intersectLegalMoves;

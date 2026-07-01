@@ -87,12 +87,19 @@ describe('effectiveLeadSuit', () => {
   it('returns raw lead when standard', () => {
     expect(effectiveLeadSuit([], 'hearts')).toBe('hearts');
   });
-  it('resolves wizard-led to first non-special suit', () => {
+  it('a led wizard imposes no effective lead (nobody must follow)', () => {
     const plays = [
       p(0, c('wizard', 15, '-1')),
       p(1, c('clubs', 7)),
     ];
-    expect(effectiveLeadSuit(plays, 'wizard')).toBe('clubs');
+    expect(effectiveLeadSuit(plays, 'wizard')).toBe(null);
+  });
+  it('resolves jester-led to first non-special suit', () => {
+    const plays = [
+      p(0, c('jester', 0, '-1')),
+      p(1, c('clubs', 7)),
+    ];
+    expect(effectiveLeadSuit(plays, 'jester')).toBe('clubs');
   });
   it('returns null when all plays are specials', () => {
     const plays = [p(0, c('jester', 0, '-1')), p(1, c('jester', 0, '-2'))];
@@ -104,8 +111,11 @@ describe('nextLeadSuit', () => {
   it('keeps a fixed lead', () => {
     expect(nextLeadSuit('hearts', c('clubs', 7))).toBe('hearts');
   });
-  it('fixes a wizard lead on the first non-special', () => {
-    expect(nextLeadSuit('wizard', c('clubs', 7))).toBe('clubs');
+  it('a led wizard never fixes — the lead stays wizard for the whole trick', () => {
+    expect(nextLeadSuit('wizard', c('clubs', 7))).toBe('wizard');
+  });
+  it('fixes a jester lead on the first non-special', () => {
+    expect(nextLeadSuit('jester', c('clubs', 7))).toBe('clubs');
   });
   it('keeps a special lead when another special is played', () => {
     expect(nextLeadSuit('jester', c('jester', 0))).toBe('jester');

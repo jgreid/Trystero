@@ -157,6 +157,21 @@ describe('spadesPartnershipPayoff: nil', () => {
     expect(bd0.nil).toBe(false);
     expect(bd0.nilBonus).toBe(0);
   });
+
+  it('a failed nil bidder’s tricks do NOT make the partner’s contract (standard rule)', () => {
+    // Team A: seat 0 nil took 2 (failed), seat 2 bid 4 but took only 2. Under the
+    // standard rule the contract is seat 2's bid (4), made from seat 2's OWN
+    // tricks (2) → SET (−40); nil broken (−100) ⇒ −140. The nil bidder's 2 tricks
+    // are bags, not contract-makers. (Pooling them would wrongly read as made 4/4.)
+    const wc = handsByTricks(2, 5, 2, 4);
+    const r = score(scoringState(wc, [0, 5, 4, 4]));
+    expect(r.handScores[0]).toBe(-140);
+    expect(r.handScores[2]).toBe(-140);
+    const bd0 = r.breakdown[0] as Record<string, unknown>;
+    expect(bd0.teamMade).toBe(false);
+    expect(bd0.teamBase).toBe(-40);
+    expect(bd0.teamBags).toBe(2); // the failed nil's 2 tricks are bags
+  });
 });
 
 // ─── Spades-broken rule ─────────────────────────────────────────────────────

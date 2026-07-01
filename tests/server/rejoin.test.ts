@@ -60,20 +60,27 @@ describe('rejoin: seat survives disconnect', () => {
     // we just inspect that the server's stateVersion advanced past 1 and
     // that rejoin reports that newer version.
     server.disconnect('p2');
-    // p0 plays a card via direct handle (we know seat 0 leads in Whist).
-    const lastView = received.get('p0')!
+    // The seat on lead in Whist is left-of-dealer (seat 1), not seat 0. Read the
+    // actual current player off a state push and play that seat's card.
+    const p0View = received.get('p0')!
       .filter((m): m is Extract<ServerMessage, { kind: 'state' }> => m.kind === 'state')
       .at(-1);
-    if (!lastView) throw new Error('no state push for p0');
-    if (lastView.view?.kind !== 'seated') throw new Error('expected seated');
-    if (lastView.view.phase.kind !== 'playing') throw new Error('expected playing');
-    const card = lastView.view.hand[0]!;
+    if (!p0View) throw new Error('no state push for p0');
+    if (p0View.view?.kind !== 'seated') throw new Error('expected seated');
+    if (p0View.view.phase.kind !== 'playing') throw new Error('expected playing');
+    const leader = p0View.view.phase.currentPlayer;
+    const leaderId = `p${leader}`;
+    const leaderView = received.get(leaderId)!
+      .filter((m): m is Extract<ServerMessage, { kind: 'state' }> => m.kind === 'state')
+      .at(-1);
+    if (leaderView?.view?.kind !== 'seated') throw new Error('expected leader seated view');
+    const card = leaderView.view.hand[0]!;
     server.handle({
       kind: 'move',
-      playerId: 'p0',
+      playerId: leaderId,
       seq: 0,
-      basedOnStateVersion: lastView.stateVersion,
-      move: { kind: 'play', seat: 0, card },
+      basedOnStateVersion: leaderView.stateVersion,
+      move: { kind: 'play', seat: leader, card },
     });
     const inbox: ServerMessage[] = [];
     server.connect('p2', (msg) => inbox.push(msg));
@@ -190,7 +197,8 @@ describe('rejoin: seat survives disconnect', () => {
 
   it('leave clears the per-player seq cursor (a re-join with reset seq is not seq-rejected)', () => {
     const { server, received } = setup();
-    // p0 leads in Whist. Advance p0's seq cursor with a real move.
+    // Advance p0's seq cursor. The seq is recorded before turn validation, so
+    // this pins the cursor to 9 whether or not seat 0 is actually on lead.
     const p0State = received.get('p0')!
       .filter((m): m is Extract<ServerMessage, { kind: 'state' }> => m.kind === 'state')
       .at(-1);

@@ -120,6 +120,21 @@ describe('Wizard legal moves', () => {
     expect(legal).toHaveLength(3);
   });
 
+  it('wizard-led imposes NO follow suit, even after a real card is played', () => {
+    // Official Wizard rule: a led wizard sets no suit. A later real card must not
+    // retroactively force followers to follow it — every card stays legal.
+    const state = playingState({
+      hand: [card('clubs', 5), card('hearts', 9), card('spades', 12)],
+      leadSuit: 'wizard', // stays 'wizard' for the whole trick (see nextLeadSuit)
+      plays: [
+        { seat: 1 as SeatIndex, card: card('wizard', 15, '-lead') },
+        { seat: 2 as SeatIndex, card: card('hearts', 7, '-real') },
+      ],
+    });
+    const legal = wizard.legalMoves(state, 0 as SeatIndex);
+    expect(legal).toHaveLength(3); // clubs, hearts, spades all legal
+  });
+
   it('jester-led, then real card played: must follow that suit', () => {
     const state = playingState({
       hand: [card('clubs', 5), card('hearts', 9), card('spades', 12)],
