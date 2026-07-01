@@ -59,6 +59,13 @@ function seedFromString(s: string): number {
   return h >>> 0;
 }
 
+/** Hard ceiling on concurrent sockets in one room: 4 seats + a spectator allowance. */
+const MAX_CONNECTIONS = 64;
+/** Reject inbound frames larger than this before decoding (matches the wire cap). */
+const MAX_WIRE_BYTES = 64 * 1024;
+/** Evict a room whose sockets have been silent this long (cost/leak guard). */
+const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
+
 export class MatchRoom implements DurableObject {
   private server: InProcessServer | null = null;
   private matchKey: string | null = null;
@@ -70,13 +77,17 @@ export class MatchRoom implements DurableObject {
    * client. Mirrors the supersede guard in src/server/transport/WsServer.ts.
    */
   private readonly socketsByPlayer = new Map<string, WebSocket>();
+  private readonly state: DurableObjectState;
+  /** Last time any socket connected or sent a message (ms); drives idle eviction. */
+  private lastActivity = 0;
 
   constructor(
-    // state is reserved for future storage-backed persistence.
-    _state: DurableObjectState,
+    state: DurableObjectState,
     // env is reserved for future bindings (R2 logs, secrets, etc.)
     _env: unknown,
-  ) {}
+  ) {
+    this.state = state;
+  }
 
   /**
    * Accepts the WebSocket upgrade and wires it to the in-memory
@@ -117,6 +128,14 @@ export class MatchRoom implements DurableObject {
       }
     }
 
+    // Per-room connection ceiling. Without it, an attacker could attach
+    // thousands of spectator sockets (each with a distinct ?playerId=) to one
+    // room, amplifying every broadcast into thousands of encode+send calls and
+    // holding that many live sockets — a memory/CPU DoS scoped to the room.
+    if (this.socketsByPlayer.size >= MAX_CONNECTIONS) {
+      return new Response('room full', { status: 503 });
+    }
+
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
@@ -125,6 +144,36 @@ export class MatchRoom implements DurableObject {
     this.wireSocketToServer(server, playerId);
 
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /**
+   * Idle sweep. If no socket has connected or sent a message within
+   * IDLE_TIMEOUT_MS, close every socket and drop the in-memory server so the
+   * runtime can evict this Durable Object — otherwise a room where clients go
+   * silent (or a socket that never closes cleanly) stays billed indefinitely.
+   */
+  async alarm(): Promise<void> {
+    const idleFor = Date.now() - this.lastActivity;
+    if (idleFor >= IDLE_TIMEOUT_MS) {
+      for (const ws of this.socketsByPlayer.values()) {
+        try {
+          ws.close(1001, 'idle timeout');
+        } catch {
+          /* already closing/closed */
+        }
+      }
+      this.socketsByPlayer.clear();
+      this.server = null;
+      this.matchKey = null;
+      return;
+    }
+    // Activity since the alarm was armed — re-arm for the remaining window.
+    await this.state.storage.setAlarm(Date.now() + (IDLE_TIMEOUT_MS - idleFor));
+  }
+
+  /** Record inbound activity (connect / message) for the idle sweep. */
+  private markActivity(): void {
+    this.lastActivity = Date.now();
   }
 
   // ─── Internals ───────────────────────────────────────────────────────────
@@ -145,6 +194,13 @@ export class MatchRoom implements DurableObject {
   private wireSocketToServer(ws: WebSocket, playerId: string): void {
     const server = this.server;
     if (server === null) return;
+
+    // Record activity and (re-)arm the idle sweep. setAlarm overwrites any
+    // pending alarm, so we arm on connect; the alarm handler re-arms itself
+    // from the in-memory lastActivity (updated cheaply on each message) so a
+    // busy match doesn't write storage on every move.
+    this.markActivity();
+    void this.state.storage.setAlarm(Date.now() + IDLE_TIMEOUT_MS);
 
     // If a previous socket is still bound to this playerId, evict it so the
     // new socket becomes the sole sink. Its `close` will fire later but the
@@ -182,6 +238,27 @@ export class MatchRoom implements DurableObject {
 
     // Inbound: WebSocket → server.handle.
     ws.addEventListener('message', (event: MessageEvent) => {
+      this.markActivity();
+      // Reject oversize frames at the transport boundary, before allocating a
+      // decoded string. A string frame's UTF-16 length over-approximates its
+      // byte length, so this is a conservative guard for both cases.
+      if (event.data instanceof ArrayBuffer) {
+        if (event.data.byteLength > MAX_WIRE_BYTES) {
+          try {
+            ws.close(1009, 'message too big');
+          } catch {
+            /* already closing/closed */
+          }
+          return;
+        }
+      } else if (typeof event.data === 'string' && event.data.length > MAX_WIRE_BYTES) {
+        try {
+          ws.close(1009, 'message too big');
+        } catch {
+          /* already closing/closed */
+        }
+        return;
+      }
       const raw =
         typeof event.data === 'string'
           ? event.data
@@ -223,7 +300,26 @@ export class MatchRoom implements DurableObject {
         }
         return;
       }
-      server.handle(decoded.value);
+      // Contain a reducer throw to this socket. validateMove already converts an
+      // InvalidMoveError into a wire error, but any OTHER engine throw (a
+      // scoring / deal invariant during the hand-end transition) would escape
+      // the message listener uncaught and surface as an unhandled exception,
+      // tearing down the connection/DO instead of a clean per-socket failure.
+      try {
+        server.handle(decoded.value);
+      } catch (err) {
+        console.error('[MatchRoom] handle threw', {
+          matchKey: this.matchKey,
+          playerId,
+          kind: decoded.value.kind,
+          err: err instanceof Error ? err.message : String(err),
+        });
+        try {
+          ws.close(1011, 'internal error');
+        } catch {
+          /* already closing/closed */
+        }
+      }
     });
 
     // On close: drop the sink but preserve the seat binding so a

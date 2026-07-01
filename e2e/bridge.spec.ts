@@ -36,9 +36,11 @@ test('bridge: auction → contract → dummy exposed → declarer plays dummy', 
     if (!sawDummy && (await dummyLabel.isVisible().catch(() => false))) sawDummy = true;
     if (sawDummy) sinceDummy++;
     // Stop once the dummy is exposed and we've exercised play (the human declarer
-    // clicking own + dummy cards), or after a short idle window if the human is a
-    // defender / has no card to play right now.
-    if (sawDummy && (playClicks >= 4 || sinceDummy > 30)) break;
+    // clicking own + dummy cards), or after an idle window if the human has no
+    // card to play right now. Seat 0 is the hand-1 dealer (first caller) and
+    // opens 1NT here, so the human is the declarer in the common case and DOES
+    // get cards to play (own hand + dummy).
+    if (sawDummy && (playClicks >= 4 || sinceDummy > 60)) break;
 
     if (await auction.isVisible().catch(() => false)) {
       if (!opened && (await open1NT.isEnabled().catch(() => false))) {
@@ -63,5 +65,6 @@ test('bridge: auction → contract → dummy exposed → declarer plays dummy', 
   }
 
   expect(sawDummy, 'the dummy should be exposed after the opening lead').toBe(true);
+  expect(playClicks, 'play should actually be exercised — at least one card clicked').toBeGreaterThan(0);
   expect(pageErrors, `no uncaught page errors:\n${pageErrors.join('\n')}`).toEqual([]);
 });

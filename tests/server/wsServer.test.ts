@@ -245,6 +245,35 @@ describe('WsServer: bad input handling', () => {
     expect(sock.readyState).toBe(WebSocket.OPEN);
   }, 5_000);
 
+  it('re-join on the same socket after a leave re-registers the sink (no zombie seat)', async () => {
+    const { url } = await startServer(7);
+    const sock = new WebSocket(url);
+    cleanups.push(() => closeSock(sock));
+    await new Promise<void>((r) => sock.once('open', () => r()));
+
+    const received: ServerMessage[] = [];
+    sock.on('message', (data) => {
+      try {
+        received.push(JSON.parse(data.toString('utf-8')) as ServerMessage);
+      } catch {
+        /* ignore */
+      }
+    });
+
+    sock.send(encodeClient({ kind: 'join', wireVersion: WIRE_VERSION, playerId: 'p0' }));
+    await new Promise<void>((r) => setTimeout(r, 50));
+    sock.send(encodeClient({ kind: 'leave', playerId: 'p0' }));
+    await new Promise<void>((r) => setTimeout(r, 50));
+
+    received.length = 0; // discard the first welcome
+    sock.send(encodeClient({ kind: 'join', wireVersion: WIRE_VERSION, playerId: 'p0' }));
+    await new Promise<void>((r) => setTimeout(r, 100));
+
+    // Before the fix, `leave` dropped the sink and the re-join's welcome (plus
+    // all later state) was silently discarded — a seated-but-unreachable zombie.
+    expect(received.some((m) => m.kind === 'welcome')).toBe(true);
+  }, 5_000);
+
   it('rejects playerId switching on a single socket', async () => {
     const { url } = await startServer(6);
     const sock = new WebSocket(url);

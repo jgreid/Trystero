@@ -73,6 +73,12 @@ export interface UseRemoteMatchResult {
   readonly stateVersion: number;
   /** Submit a move. False if not connected, not our turn, or no view yet. */
   submit(move: Move): boolean;
+  /**
+   * Release the optimistic-concurrency latch when a submitted move goes
+   * unacknowledged (e.g. a UI timeout), so subsequent submits aren't refused
+   * against the unchanged stateVersion.
+   */
+  cancelPending(): void;
   /** Send a ping. Server replies with pong (caller can wire latency display). */
   ping(): void;
   /** Send a leave message and close the transport. */
@@ -311,6 +317,16 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     transport.close();
   }, [transport, playerId]);
 
+  // Release the optimistic-concurrency latch (and drop any queued move) when a
+  // submitted move goes unacknowledged. Without this, a UI fallback that
+  // re-enables the action widgets on a timeout produces enabled-but-dead
+  // controls: submit() keeps refusing because lastSentVersionRef still equals
+  // the current stateVersion. Callers pair this with clearing their own gate.
+  const cancelPending = useCallback(() => {
+    lastSentVersionRef.current = 0;
+    pendingMoveRef.current = null;
+  }, []);
+
   return {
     match,
     hand,
@@ -319,6 +335,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     connected,
     stateVersion,
     submit,
+    cancelPending,
     ping,
     leave,
   };

@@ -153,9 +153,9 @@ describe('Strategist: reward inversion is correct', () => {
 });
 
 describe('Strategist (default budget): beats Tactician in Whist', () => {
-  it('Whist: Strategist > Tactician (small N, generous threshold)', () => {
+  it('Whist: Strategist > Tactician (above the 0.25 four-bot baseline)', () => {
     const bot = makeStrategistBot({ iterations: 80 });
-    const matches = 3;
+    const matches = 8;
     let credit = 0;
     for (let i = 0; i < matches; i++) {
       const winners = playMatch(
@@ -167,6 +167,8 @@ describe('Strategist (default budget): beats Tactician in Whist', () => {
     }
     const share = credit / matches;
     console.log(`  Whist: Strategist (80 iter) win share vs Tactician = ${(share * 100).toFixed(1)}%`);
-    expect(share).toBeGreaterThan(0.2);
+    // Threshold sits above the 0.25 fair-share baseline so the assertion truly
+    // distinguishes "beats" from "ties" (Strategist wins ~100% here).
+    expect(share).toBeGreaterThan(0.5);
   }, 120_000);
 });

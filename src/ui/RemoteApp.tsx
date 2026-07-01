@@ -126,7 +126,7 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
   // race the server's authoritative reply.
   const [pendingVersion, setPendingVersion] = useState<number | null>(null);
 
-  const { match, hand, seat, status, connected, stateVersion, submit } = useRemoteMatch({
+  const { match, hand, seat, status, connected, stateVersion, submit, cancelPending } = useRemoteMatch({
     transport,
     playerId,
     role: 'seated',
@@ -145,9 +145,15 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
   }, [stateVersion, pendingVersion]);
   useEffect(() => {
     if (pendingVersion === null) return;
-    const t = window.setTimeout(() => setPendingVersion(null), 5000);
+    const t = window.setTimeout(() => {
+      // Silent drop (no state push, no error): release BOTH the local gate and
+      // the hook's optimistic-concurrency latch, else the re-enabled widgets
+      // would be dead (submit keeps refusing on the unchanged stateVersion).
+      cancelPending();
+      setPendingVersion(null);
+    }, 5000);
     return () => window.clearTimeout(t);
-  }, [pendingVersion]);
+  }, [pendingVersion, cancelPending]);
 
   const submitMove = useCallback(
     (move: Move) => {
@@ -272,7 +278,9 @@ function RemoteBoard({
   // ─── ARIA live announcer: trick winners + phase transitions ──────────────
   const lastAnnouncedTrick = useRef(hand.completedTricks.length);
   const lastAnnouncedPhase = useRef(hand.phase.kind);
-  const [announcement, setAnnouncement] = useState('');
+  const [announcement, setAnnouncementState] = useState({ text: '', seq: 0 });
+  // Nonce so a repeated identical announcement still re-announces (see LiveAnnouncer).
+  const setAnnouncement = (text: string) => setAnnouncementState((a) => ({ text, seq: a.seq + 1 }));
   useEffect(() => {
     if (hand.completedTricks.length > lastAnnouncedTrick.current) {
       lastAnnouncedTrick.current = hand.completedTricks.length;
@@ -328,7 +336,7 @@ function RemoteBoard({
 
   return (
     <>
-      <LiveAnnouncer message={announcement} />
+      <LiveAnnouncer message={announcement.text} nonce={announcement.seq} />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_250px]">
         <main className="order-1">
           <Table
@@ -380,7 +388,7 @@ function RemoteBoard({
           <MatchBadge
             match={match}
             lowScoreWins={def.lowScoreWins}
-            currentHandSize={hand.hands[viewerSeat].length + hand.completedTricks.length}
+            currentHandSize={def.handSize(hand.handNumber)}
             handSizeVaries={gameId === 'diminishingWhist'}
           />
         </aside>

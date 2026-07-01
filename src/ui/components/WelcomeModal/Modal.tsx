@@ -1,6 +1,7 @@
 // Shared modal chrome: backdrop, dialog frame, optional close button.
 
 import type { ReactNode } from 'react';
+import { useFocusTrap } from '../../hooks/useFocusTrap.js';
 
 export function Modal({
   children,
@@ -13,16 +14,19 @@ export function Modal({
   readonly ariaLabel: string;
   readonly maxWidth?: number;
 }) {
+  const trapRef = useFocusTrap<HTMLDivElement>();
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4"
       style={{ background: 'var(--t-modal-backdrop)' }}
     >
       <div
+        ref={trapRef}
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel}
-        className="relative my-auto w-full rounded-lg p-7"
+        tabIndex={-1}
+        className="relative my-auto w-full rounded-lg p-7 outline-none"
         style={{
           maxWidth,
           background: 'var(--t-modal-bg)',

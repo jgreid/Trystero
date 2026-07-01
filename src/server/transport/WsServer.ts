@@ -16,6 +16,7 @@
 
 import { WebSocketServer } from 'ws';
 import type { WebSocket } from 'ws';
+import { clearInterval, setInterval } from 'node:timers';
 import type { AddressInfo } from 'node:net';
 import type { Server as HttpServer, IncomingMessage } from 'node:http';
 import { InProcessServer } from '../InProcessServer.js';
@@ -39,6 +40,17 @@ export interface WsServerOptions extends ServerOptions {
   readonly httpServer?: HttpServer;
   /** Maximum incoming message bytes (frame). Defaults to 64KB. */
   readonly maxPayloadBytes?: number;
+  /**
+   * Outbound backpressure ceiling: a socket whose buffered bytes exceed this is
+   * dropped rather than buffered unboundedly. Defaults to 8MB.
+   */
+  readonly maxBufferedBytes?: number;
+  /**
+   * Ping/idle-reap interval in ms. Each interval, sockets that haven't ponged
+   * since the last tick are terminated (reaping half-open TCP connections that
+   * would otherwise hold a seat binding forever). Defaults to 30s; 0 disables.
+   */
+  readonly heartbeatMs?: number;
   /** Optional hook for transport-level logging. */
   readonly onSocketEvent?: (event: WsTraceEvent) => void;
 }
@@ -51,12 +63,18 @@ export type WsTraceEvent =
   | { readonly kind: 'tx-error'; readonly remote: string; readonly playerId: PlayerId | null; readonly message: string };
 
 const DEFAULT_MAX_PAYLOAD = 64 * 1024;
+const DEFAULT_MAX_BUFFERED = 8 * 1024 * 1024;
+const DEFAULT_HEARTBEAT_MS = 30_000;
 
 export class WsServer {
   private readonly wss: WebSocketServer;
   private readonly server: InProcessServer;
   private readonly socketsByPlayer = new Map<PlayerId, WebSocket>();
   private readonly playerBySocket = new WeakMap<WebSocket, PlayerId>();
+  private readonly maxBufferedBytes: number;
+  /** Sockets seen alive (ponged / connected) since the last heartbeat tick. */
+  private readonly aliveSockets = new WeakSet<WebSocket>();
+  private readonly heartbeat: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly opts: WsServerOptions) {
     const { def, rng, targetScore, onTrace, ...transport } = opts;
@@ -67,6 +85,7 @@ export class WsServer {
       ...(onTrace !== undefined ? { onTrace } : {}),
     };
     this.server = new InProcessServer(serverOpts);
+    this.maxBufferedBytes = transport.maxBufferedBytes ?? DEFAULT_MAX_BUFFERED;
     this.wss = transport.httpServer
       ? new WebSocketServer({
           server: transport.httpServer,
@@ -78,6 +97,30 @@ export class WsServer {
           maxPayload: transport.maxPayloadBytes ?? DEFAULT_MAX_PAYLOAD,
         });
     this.wss.on('connection', this.onConnection);
+
+    const heartbeatMs = transport.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
+    if (heartbeatMs > 0) {
+      const timer = setInterval(() => this.reapAndPing(), heartbeatMs);
+      // Don't let the heartbeat keep the Node process alive on its own.
+      timer.unref?.();
+      this.heartbeat = timer;
+    }
+  }
+
+  /** Terminate sockets that haven't ponged since the last tick; ping the rest. */
+  private reapAndPing(): void {
+    for (const sock of this.wss.clients) {
+      if (!this.aliveSockets.has(sock)) {
+        sock.terminate();
+        continue;
+      }
+      this.aliveSockets.delete(sock);
+      try {
+        sock.ping();
+      } catch {
+        /* socket already closing */
+      }
+    }
   }
 
   /** Resolves once the WS server is ready to accept connections. */
@@ -101,6 +144,7 @@ export class WsServer {
    * promise rather than tracking each socket individually.
    */
   async close(): Promise<void> {
+    if (this.heartbeat !== null) clearInterval(this.heartbeat);
     for (const sock of this.wss.clients) {
       sock.close(1001, 'server shutting down');
     }
@@ -114,6 +158,11 @@ export class WsServer {
   private readonly onConnection = (sock: WebSocket, req: IncomingMessage): void => {
     const remote = `${req.socket.remoteAddress ?? '?'}:${req.socket.remotePort ?? 0}`;
     this.opts.onSocketEvent?.({ kind: 'open', remote });
+
+    // Heartbeat liveness: mark alive on connect and on every pong. The reaper
+    // terminates sockets not seen alive since the previous tick.
+    this.aliveSockets.add(sock);
+    sock.on('pong', () => this.aliveSockets.add(sock));
 
     sock.on('message', (data, isBinary) => {
       if (isBinary) {
@@ -177,11 +226,17 @@ export class WsServer {
       return;
     }
 
-    if (known === undefined) {
-      // First identifying message: bind socket → playerId and wire up the
-      // server sink for this id. If a different socket was previously
-      // sinking to this playerId (e.g. a stale tab), evict it first so the
-      // new socket receives subsequent pushes.
+    // (Re)register the sink on the first message from a socket AND on every
+    // identifying message (join / rejoin / spectate). The latter is essential:
+    // a `leave` drops the server-side sink, so a subsequent `join`/`rejoin` on
+    // the SAME still-open socket must re-attach it — otherwise the player is
+    // seated (or resumed) but permanently unreachable (welcome + all state
+    // pushes silently dropped). InProcessServer.connect is a plain Map.set, so
+    // re-registering the same socket is idempotent.
+    const identifying = msg.kind === 'join' || msg.kind === 'rejoin' || msg.kind === 'spectate';
+    if (known === undefined || identifying) {
+      // If a different socket was previously sinking to this playerId (e.g. a
+      // stale tab), evict it first so the new socket receives subsequent pushes.
       const previous = this.socketsByPlayer.get(msg.playerId);
       if (previous !== undefined && previous !== sock) {
         previous.close(4000, 'superseded by reconnect');
@@ -191,12 +246,50 @@ export class WsServer {
       this.server.connect(msg.playerId, (serverMsg: ServerMessage) =>
         this.safeSend(sock, msg.playerId, serverMsg),
       );
-      this.opts.onSocketEvent?.({ kind: 'bind', remote, playerId: msg.playerId });
+      if (known === undefined) {
+        this.opts.onSocketEvent?.({ kind: 'bind', remote, playerId: msg.playerId });
+      }
     }
-    this.server.handle(msg);
+
+    // Contain a reducer throw to this socket. validateMove converts
+    // InvalidMoveError into a wire error, but any OTHER engine throw (a scoring
+    // / deal invariant during the hand-end transition) would otherwise escape
+    // the 'message' handler and crash the whole process, dropping every match.
+    try {
+      this.server.handle(msg);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.opts.onSocketEvent?.({ kind: 'rx-error', remote, code: 'handle-threw', message });
+      try {
+        sock.close(1011, 'internal error');
+      } catch {
+        /* already closing/closed */
+      }
+    }
   }
 
   private safeSend(sock: WebSocket, playerId: PlayerId | null, msg: ServerMessage): void {
+    // Backpressure guard: a client that stops draining its socket (paused tab,
+    // throttled link) would otherwise let `bufferedAmount` grow without bound as
+    // full state snapshots keep broadcasting — an OOM amplification, worst-case
+    // multiplied across many spectators. Past the cap, drop the client. Closing
+    // (rather than calling server.disconnect here) defers cleanup to the async
+    // 'close' handler, avoiding re-entrant mutation of the server's sink map
+    // mid-broadcast.
+    if (sock.bufferedAmount > this.maxBufferedBytes) {
+      this.opts.onSocketEvent?.({
+        kind: 'tx-error',
+        remote: '?',
+        playerId,
+        message: `backpressure: ${sock.bufferedAmount} bytes buffered, dropping client`,
+      });
+      try {
+        sock.close(1013, 'backpressure');
+      } catch {
+        /* already closing/closed */
+      }
+      return;
+    }
     try {
       sock.send(encodeServer(msg));
     } catch (err: unknown) {

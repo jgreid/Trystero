@@ -30,6 +30,30 @@ export const placeholderCard = (idx: number): Card => ({
   id: `__placeholder-${idx}`,
 });
 
+/**
+ * Re-derive the declaring side's vulnerability that the engine stamps at
+ * auction-end. It's pure public information (the declarer, from the completed
+ * auction, plus the board's per-partnership vulnerability — both already on the
+ * wire), so recomputing it here keeps Bridge bots correctly calibrated on
+ * vulnerable boards without widening the view. Assumes the standard cross-table
+ * pairing (N-S = seats 0 & 2), the only pairing the projection supports.
+ */
+function declarerVulnerable(
+  contract: NonNullable<PlayerView['contract']>,
+  vul: PlayerView['vulnerability'],
+): boolean {
+  const declarerIsNorthSouth = contract.declarer % 2 === 0;
+  return declarerIsNorthSouth ? vul.ns : vul.ew;
+}
+
+/** Spread fragment: `{ declarerVulnerable }` for a Bridge contract, `{}` otherwise. */
+function declarerVulnerableFields(
+  contract: PlayerView['contract'],
+  vul: PlayerView['vulnerability'],
+): { declarerVulnerable?: boolean } {
+  return contract ? { declarerVulnerable: declarerVulnerable(contract, vul) } : {};
+}
+
 /** Predicate: is this view a seated player view (vs. spectator)? */
 export function isSeatedView(view: AnyView | null): view is PlayerView {
   return view !== null && view.kind === 'seated';
@@ -86,6 +110,7 @@ export function reconstructStateFromPlayerView(view: PlayerView): HandState {
     exposedSeat: view.dummySeat,
     auctionRecord: view.auctionRecord,
     vulnerability: view.vulnerability,
+    ...declarerVulnerableFields(view.contract, view.vulnerability),
     phase: reconstructPhase(view.phase, seat),
   };
 }
@@ -135,6 +160,7 @@ export function reconstructStateFromSpectatorView(view: SpectatorView): HandStat
     exposedSeat: view.dummySeat,
     auctionRecord: view.auctionRecord,
     vulnerability: view.vulnerability,
+    ...declarerVulnerableFields(view.contract, view.vulnerability),
     phase,
   };
 }

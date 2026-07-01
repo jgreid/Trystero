@@ -176,7 +176,7 @@ export class InProcessServer {
       // upgrade from spectator → seated should `leave` first, then `join`.
       this.sendTo(msg.playerId, {
         kind: 'error',
-        code: 'unknown-player',
+        code: 'role-conflict',
         message: `playerId ${msg.playerId} is already spectating; cannot join as a seated player`,
       });
       return;
@@ -184,7 +184,7 @@ export class InProcessServer {
     if (this.seatBindings.size >= 4) {
       this.sendTo(msg.playerId, {
         kind: 'error',
-        code: 'match-not-started',
+        code: 'table-full',
         message: 'all seats filled',
       });
       return;
@@ -198,7 +198,7 @@ export class InProcessServer {
       }
     }
     if (seat === undefined) {
-      this.sendTo(msg.playerId, { kind: 'error', code: 'match-not-started', message: 'no seat' });
+      this.sendTo(msg.playerId, { kind: 'error', code: 'table-full', message: 'no seat' });
       return;
     }
     this.seatBindings.set(seat, msg.playerId);
@@ -307,6 +307,14 @@ export class InProcessServer {
   }
 
   private handleLeave(msg: ClientLeave): void {
+    // `leave` frees the seat unconditionally, even mid-hand. This is a
+    // deliberate reference-server simplification: with no server-side bot
+    // backfill, a freed seat mid-hand stalls turn progression until a NEW
+    // player `join`s and takes that seat (handleJoin assigns the lowest free
+    // seat) and resumes play. A client that only wants to pause should drop the
+    // transport (a `disconnect`, which keeps the binding for `rejoin`) rather
+    // than `leave`. Production deployments that need graceful mid-hand exit
+    // should add bot backfill or a match-abort transition (see STAGE3_PROTOCOL).
     for (const [seat, pid] of this.seatBindings) {
       if (pid === msg.playerId) this.seatBindings.delete(seat);
     }
@@ -377,8 +385,10 @@ export class InProcessServer {
       });
       return;
     }
-    // Stale-state check.
-    if (msg.basedOnStateVersion < this.stateVersion) {
+    // Stale-state check — exact optimistic concurrency. An honest client always
+    // acts on the last stateVersion it saw, which equals the server's current
+    // version; anything else (behind OR a fabricated future version) is rejected.
+    if (msg.basedOnStateVersion !== this.stateVersion) {
       this.sendTo(msg.playerId, {
         kind: 'error',
         code: 'stale-state',

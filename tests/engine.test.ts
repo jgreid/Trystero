@@ -33,6 +33,30 @@ describe('engine: hand completion', () => {
   }
 });
 
+describe('engine: firstLeader is honored when a hand deals straight into play', () => {
+  it('Hearts hold hand (no-pass) opens with the 2♣ holder, not seat 0', () => {
+    // handNumber 4 → passing direction 'none' (the every-4th "hold" hand), so
+    // the hand deals directly into the playing phase. The opening leader must
+    // still be resolved via firstLeader (holder of 2♣), not a literal seat 0.
+    const match = { ...makeMatch(hearts), handNumber: 3, dealer: 2 as SeatIndex };
+    const hand = dealHand(hearts, match, mulberry32(1));
+    expect(hand.phase.kind).toBe('playing');
+    if (hand.phase.kind !== 'playing') return;
+    const holder = SEATS.find((s) =>
+      hand.hands[s].some((c) => c.suit === 'clubs' && c.rank === 2));
+    expect(holder).toBeDefined();
+    expect(hand.phase.currentPlayer).toBe(holder);
+  });
+
+  it('Whist deals into play with left-of-dealer leading', () => {
+    const hand = dealHand(whist, makeMatch(whist), mulberry32(5));
+    expect(hand.phase.kind).toBe('playing');
+    if (hand.phase.kind !== 'playing') return;
+    // First hand deals with seat 0 as dealer, so left-of-dealer (seat 1) leads.
+    expect(hand.phase.currentPlayer).toBe(1);
+  });
+});
+
 describe('engine: scoring invariants', () => {
   it('Whist hand scores sum to handSize', () => {
     const state = playHand(whist, randomBot, 1);

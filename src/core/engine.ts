@@ -78,6 +78,17 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     handNumber,
   });
 
+  // A def that deals straight into the `playing` phase (Whist; Hearts' every-4th
+  // "hold" hand) must still honor its `firstLeader` — otherwise whatever literal
+  // `currentPlayer` the def stamped (historically seat 0) leads, silently
+  // bypassing rules like "holder of 2♣ leads" / "left of dealer". Normalize here
+  // so `firstLeader` is the single source of truth for the opening leader on
+  // every path, matching what `startPlaying` does after bidding/passing/auction.
+  const phase: HandPhase =
+    initial.phase.kind === 'playing'
+      ? { ...initial.phase, currentPlayer: def.firstLeader({ hands, dealer, contract: null }) }
+      : initial.phase;
+
   return {
     handNumber,
     dealer,
@@ -87,7 +98,7 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     breakStatus: initial.breakStatus,
     completedTricks: [],
     bids: initial.bids,
-    phase: initial.phase,
+    phase,
     // Bridge: stamp this board's vulnerability from the board number (absent for
     // games without it, so their HandState is byte-identical).
     ...(def.vulnerabilityForBoard ? { vulnerability: def.vulnerabilityForBoard(handNumber) } : {}),
@@ -255,15 +266,20 @@ function advanceFromAuction(def: GameDef, state: HandState, contract: Contract |
   // to be replaced by 'playing' / 'scoring'.
   const auctionRecord: readonly SeatedCall[] =
     state.phase.kind === 'auction' ? state.phase.calls : state.auctionRecord ?? [];
-  // Passed-out hand (no contract): score 0 for everyone and advance. No redeal
-  // in v1 — a passed-out board is a real zero board (STAGE6_BRIDGE_PLAN.md D7).
+  // Passed-out hand (no contract): still run the def's scoring pipeline rather
+  // than short-circuiting to a hard zero. Raw-point Bridge scores it as a 0-0
+  // wash (bridgeScoring's `!contract` branch), but Bridge (IMPs) scores a
+  // passed-out board against an estimated par (bridgeImpScoring) so leaving a
+  // makeable game unbid still concedes IMPs — hard-coding ZERO_SCORE_RESULT here
+  // made that documented behavior unreachable. No redeal in v1 (STAGE6 D7).
   if (contract === null) {
-    return {
+    const preScoring: HandState = {
       ...state,
       contract: null,
       auctionRecord,
       phase: { kind: 'scoring', result: ZERO_SCORE_RESULT },
     };
+    return { ...preScoring, phase: { kind: 'scoring', result: def.scoring(preScoring) } };
   }
   const trumpSuit = contract.strain === 'notrump' ? null : contract.strain;
   // Resolve the declaring side's vulnerability from this board's vulnerability
@@ -278,7 +294,12 @@ function advanceFromAuction(def: GameDef, state: HandState, contract: Contract |
     auctionRecord,
     declarerVulnerable,
   };
-  return startPlaying(def, withContract);
+  // Honor any phase the def sequences between 'auction' and 'playing' (mirrors
+  // advanceFromBidding). Bridge goes straight to 'playing'; the lookup keeps the
+  // auction path from hard-coding that assumption.
+  const idx = def.phaseSequence.indexOf('auction');
+  const next = idx >= 0 ? def.phaseSequence[idx + 1] : undefined;
+  return next === 'passing' ? startPassing(def, withContract) : startPlaying(def, withContract);
 }
 
 // ─── Passing ────────────────────────────────────────────────────────────────
@@ -298,6 +319,13 @@ function applyPassSelect(
     throw new InvalidMoveError(
       `pass: expected ${def.passing.passSize} cards, got ${move.cards.length}`, move as Move,
     );
+  }
+  // Commit-once: a seat that has already selected its pass may not overwrite it
+  // before the swap resolves. Bidding gets this for free from its turn cursor;
+  // passing is simultaneous, so guard it explicitly (matches the projection,
+  // which shows a committed seat as locked).
+  if (state.phase.pass.selections[move.seat] !== null) {
+    throw new InvalidMoveError('pass: seat has already committed its selection', move as Move);
   }
   const hand = state.hands[move.seat];
   const byId = new Map(hand.map((c) => [c.id, c]));

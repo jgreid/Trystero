@@ -190,6 +190,20 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
   const legal = (call: Call): boolean => isLegalCall(phase, call, mySide, partnerships);
   const safe = (call: Call): Call => (legal(call) ? call : PASS);
   const bid = (level: number, strain: Strain): Call => safe({ kind: 'bid', level: level as Level, strain });
+  /**
+   * Cheapest legal bid in `strain` at or above `minLevel`, or null if none.
+   * Used to place a Blackwood/king-ask sign-off in the AGREED TRUMP even when
+   * the artificial ace/king response has pushed the auction past the intended
+   * level — so it never degrades to PASS, which would abandon the contract in
+   * the meaningless response strain (a misfit).
+   */
+  const cheapestLegalInStrain = (strain: Strain, minLevel: number): Call | null => {
+    for (let lvl = Math.max(1, minLevel); lvl <= 7; lvl++) {
+      const call: Call = { kind: 'bid', level: lvl as Level, strain };
+      if (legal(call)) return call;
+    }
+    return null;
+  };
 
   const pair = partnerships[mySide];
   const partnerSeat: SeatIndex = pair[0] === seat ? pair[1] : pair[0];
@@ -230,7 +244,10 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
   if (sb && sb.by === partnerSeat && sb.level === 4 && sb.strain === 'notrump') {
     if (iOpenedNT && !agreedTrump() && !completedTransferMajor) {
       const twoNT = myBids.some((b) => b.level === 2 && b.strain === 'notrump');
-      const acceptFrom = twoNT ? 20 : 16; // 2NT opener 20–21 / 1NT opener 16–17
+      // A 2NT opener (20–21) accepts the quantitative raise only at its maximum
+      // (21) — accepting on the 20-count minimum made the invitation a no-op
+      // (a forced, poor 6NT). A 1NT opener (15–17) still accepts on 16–17.
+      const acceptFrom = twoNT ? 21 : 16;
       return hcp >= acceptFrom ? bid(6, 'notrump') : PASS;
     }
     const aces = aceCount(hand);
@@ -249,9 +266,13 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
     const t = slamTrump();
     if (t) {
       const total = aceCount(hand) + acesFromStep(sb.strain, aceCount(hand));
-      if (total <= 2) return bid(5, t);   // two aces missing → sign off
-      if (total === 3) return bid(6, t);  // one missing → small slam
-      return bid(5, 'notrump');           // all four → ask for kings
+      // Sign off / place the slam in the AGREED TRUMP. The artificial ace
+      // response can sit above 5-of-trump (e.g. trump ♣, response 5♥), so use
+      // the cheapest legal level in trump rather than a bare bid(5,t) that would
+      // PASS and strand the contract in the response strain.
+      if (total <= 2) return cheapestLegalInStrain(t, 5) ?? PASS; // two missing → sign off
+      if (total === 3) return cheapestLegalInStrain(t, 6) ?? PASS; // one missing → small slam
+      return bid(5, 'notrump');                                    // all four → ask for kings
     }
   }
   // Place the grand after partner answered MY 5NT king-ask.
@@ -260,7 +281,11 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
     const t = slamTrump();
     if (t) {
       const totalK = kingCount(hand) + kingsFromStep(sb.strain, kingCount(hand));
-      return totalK >= 3 ? bid(7, t) : bid(6, t);
+      if (totalK >= 3) return bid(7, t); // enough kings → grand (7-of-trump always legal here)
+      // Small slam in trump. If the artificial king response sits at/above
+      // 6-of-trump (e.g. trump ♣, response 6♥), place 6NT rather than PASS into
+      // the response strain or overbid to a grand off a king.
+      return legal({ kind: 'bid', level: 6, strain: t }) ? bid(6, t) : bid(6, 'notrump');
     }
   }
 

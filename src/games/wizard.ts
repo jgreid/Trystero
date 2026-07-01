@@ -47,7 +47,10 @@ export const wizard: GameDef = {
     if (!flipped) throw new Error('wizard: not enough cards for trump flip');
     let trumpSuit: 'clubs' | 'diamonds' | 'hearts' | 'spades' | null;
     if (flipped.suit === 'wizard') {
-      // Dealer picks trump. Heuristic: longest non-special suit; ties → spades.
+      // Dealer picks trump. Heuristic: longest non-special suit. Ties resolve to
+      // the first such suit encountered in the dealer's hand (a stable sort keeps
+      // insertion order); 'spades' is only the fallback when the dealer holds no
+      // standard cards at all (all wizards/jesters).
       const counts: Record<string, number> = {};
       const dealerHand = hands[dealer] ?? [];
       for (const c of dealerHand) {

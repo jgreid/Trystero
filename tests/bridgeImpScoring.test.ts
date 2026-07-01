@@ -2,11 +2,53 @@
 // scoring stage / bridgeImps variant.
 
 import { describe, expect, it } from 'vitest';
-import { dealHand, makeMatch } from '../src/core/engine.js';
+import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { bridge, bridgeImps } from '../src/games/bridge.js';
 import { impsFromDiff, impScale, bridgeContractScore, estimatePassoutPar } from '../src/modules/scoring.js';
 import type { Card, Contract, HandState, SeatIndex } from '../src/core/types.js';
+
+describe('bridgeImps: passed-out board runs the par-IMP scorer (engine path)', () => {
+  // Regression: advanceFromAuction used to short-circuit a passed-out board to a
+  // hard ZERO_SCORE_RESULT and never call def.scoring, making bridgeImpScoring's
+  // documented passed-out par-IMP branch unreachable dead code.
+  const passOut = (seed: number): HandState => {
+    let hand = dealHand(bridgeImps, makeMatch(bridgeImps), mulberry32(seed));
+    for (let i = 0; i < 4; i++) {
+      if (hand.phase.kind !== 'auction') throw new Error('expected auction phase');
+      hand = applyMove(bridgeImps, hand, { kind: 'call', seat: hand.phase.toCall, call: { kind: 'pass' } });
+    }
+    return hand;
+  };
+
+  it('scores the deal against par rather than a flat zero', () => {
+    const hand = passOut(3);
+    expect(hand.phase.kind).toBe('scoring');
+    if (hand.phase.kind !== 'scoring') return;
+    const bd0 = hand.phase.result.breakdown[0] as { passedOut?: boolean; parValue?: number };
+    expect(bd0.passedOut).toBe(true);
+    // parValue is written ONLY by bridgeImpScoring's passout branch; the old
+    // ZERO_SCORE_RESULT breakdown had no such field.
+    expect(typeof bd0.parValue).toBe('number');
+  });
+
+  it('awards par IMPs to the opponents when a game-values deal is passed out', () => {
+    // Scan for a seed whose passed-out deal has game-or-better par, then assert
+    // the board is not a wash (some side collects IMPs).
+    let found = false;
+    for (let seed = 1; seed <= 60 && !found; seed++) {
+      const hand = passOut(seed);
+      if (hand.phase.kind !== 'scoring') continue;
+      const bd0 = hand.phase.result.breakdown[0] as { parValue?: number };
+      if ((bd0.parValue ?? 0) > 0) {
+        found = true;
+        const total = hand.phase.result.handScores.reduce((s, x) => s + x, 0);
+        expect(total).toBeGreaterThan(0);
+      }
+    }
+    expect(found).toBe(true);
+  });
+});
 
 describe('impsFromDiff: the standard IMP conversion table', () => {
   it('0 IMPs below 20 points', () => {

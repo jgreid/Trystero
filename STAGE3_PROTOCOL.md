@@ -34,6 +34,29 @@ Trust boundaries:
 | Won-card piles       | full               | full (public)        |
 | PRNG seed            | server-only        | never sent           |
 
+### Known limitations (reference deployment)
+
+The reference server and Worker are intentionally minimal. Two properties a
+production deployment should add:
+
+- **`playerId` is the sole credential.** A socket that presents another player's
+  `playerId` can bind as, and act for, that player (the transport enforces
+  one-socket-one-identity, but the id itself is unauthenticated). A real
+  deployment should issue an unguessable, server-side session/reconnect token in
+  `welcome` and require it on `rejoin`/`move` and on any attempt to supersede an
+  active `playerId`. Keep `playerId` as a display/routing key, not the
+  authenticator.
+- **Mid-hand `leave` frees the seat.** With no server-side bot backfill, a
+  seated player's `leave` during an active hand frees the seat and stalls turn
+  progression until a new player joins that seat (or the match is abandoned). A
+  client that only wants to pause should drop the transport (a `disconnect`,
+  which keeps the binding for `rejoin`) rather than `leave`. Add bot backfill or
+  a match-abort transition for graceful mid-hand exit.
+
+The Worker adds production guards the in-process server doesn't need: a per-room
+connection cap, oversize-frame rejection, an idle-timeout alarm that evicts
+silent rooms, and an env-driven CORS/Origin allowlist (`ALLOWED_ORIGINS`).
+
 ## Versioning
 
 `WIRE_VERSION = 2`. Both parties exchange it in the first message of a

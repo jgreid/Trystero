@@ -3,7 +3,8 @@
 // just-finished hand without having to play it again.
 
 import { useEffect, useState } from 'react';
-import type { CompletedTrick, HandState } from '../../core/types.js';
+import type { CompletedTrick, HandState, SeatIndex } from '../../core/types.js';
+import type { GameId } from '../data/gameCatalog.js';
 import { PostHorn } from './PostHorn.js';
 import { TrickArea } from './TrickArea.js';
 
@@ -11,9 +12,12 @@ interface ReplayViewerProps {
   readonly snapshots: readonly HandState[];
   readonly playerNames: readonly [string, string, string, string];
   readonly onClose: () => void;
+  /** Seat whose perspective the table renders from (hot-seat), default 0. */
+  readonly viewerSeat?: SeatIndex;
+  readonly gameId?: GameId;
 }
 
-export function ReplayViewer({ snapshots, playerNames, onClose }: ReplayViewerProps) {
+export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, gameId }: ReplayViewerProps) {
   const [idx, setIdx] = useState(0);
   const max = Math.max(0, snapshots.length - 1);
   const cur = snapshots[Math.min(idx, max)] ?? snapshots[0];
@@ -119,6 +123,8 @@ export function ReplayViewer({ snapshots, playerNames, onClose }: ReplayViewerPr
             trumpSuit={cur.trump.suit}
             lastTrick={lastTrick}
             playerNames={playerNames}
+            viewerSeat={viewerSeat}
+            {...(gameId !== undefined ? { gameId } : {})}
           />
         </div>
 

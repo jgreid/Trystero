@@ -265,10 +265,20 @@ function LocalApp({ settingsResult }: LocalAppProps) {
   const [replayOpen, setReplayOpen] = useState(false);
 
   // ─── ARIA live announcer ────────────────────────────────────────────────
-  const lastAnnouncedTrick = useRef(0);
+  // Init to the current trick count so reviving a mid-hand snapshot doesn't
+  // fire a spurious "wins the trick" on mount.
+  const lastAnnouncedTrick = useRef(hand.completedTricks.length);
   const lastAnnouncedPhase = useRef<string>(hand.phase.kind);
-  const [announcement, setAnnouncement] = useState('');
+  const [announcement, setAnnouncementState] = useState({ text: '', seq: 0 });
+  // Bump a nonce on every announcement so a repeated identical message (same
+  // seat winning back-to-back tricks) still re-announces (see LiveAnnouncer).
+  const setAnnouncement = (text: string) => setAnnouncementState((a) => ({ text, seq: a.seq + 1 }));
   useEffect(() => {
+    // A new hand restarts the trick counter at 0; reset the high-water mark so
+    // trick-win announcements resume (the ref is monotonic within a hand only).
+    if (hand.completedTricks.length < lastAnnouncedTrick.current) {
+      lastAnnouncedTrick.current = hand.completedTricks.length;
+    }
     if (hand.completedTricks.length > lastAnnouncedTrick.current) {
       lastAnnouncedTrick.current = hand.completedTricks.length;
       const winner = lastTrick?.winner;
@@ -337,7 +347,7 @@ function LocalApp({ settingsResult }: LocalAppProps) {
       className="min-h-screen px-4 py-4 font-sans lg:px-6 lg:py-5"
       style={{ background: 'var(--t-bg)', color: 'var(--t-text)' }}
     >
-      <LiveAnnouncer message={announcement} />
+      <LiveAnnouncer message={announcement.text} nonce={announcement.seq} />
 
       <Header
         gameName={def.name}
@@ -480,7 +490,7 @@ function LocalApp({ settingsResult }: LocalAppProps) {
           <MatchBadge
             match={match}
             lowScoreWins={def.lowScoreWins}
-            currentHandSize={hand.hands[0].length + hand.completedTricks.length}
+            currentHandSize={def.handSize(hand.handNumber)}
             handSizeVaries={gameId === 'diminishingWhist'}
           />
           <ShortcutsHint />
@@ -644,6 +654,8 @@ function LocalApp({ settingsResult }: LocalAppProps) {
             snapshots={replay.snapshots}
             playerNames={playerNames}
             onClose={() => setReplayOpen(false)}
+            viewerSeat={viewerSeat}
+            gameId={gameId}
           />
         </Suspense>
       )}

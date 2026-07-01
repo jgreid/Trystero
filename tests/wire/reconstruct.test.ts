@@ -3,10 +3,11 @@
 // useRemoteMatch hook) keeps the trust boundary intact.
 
 import { describe, expect, it } from 'vitest';
-import { whist } from '../../src/games/index.js';
-import { dealHand, makeMatch } from '../../src/core/engine.js';
+import { bridge, whist } from '../../src/games/index.js';
+import { applyMove, dealHand, makeMatch } from '../../src/core/engine.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { projectForSpectator, projectHandFor } from '../../src/wire/index.js';
+import type { HandState } from '../../src/core/types.js';
 import {
   isSeatedView,
   isSpectatorView,
@@ -21,6 +22,19 @@ function fixtureHand() {
   const match = makeMatch(def);
   const hand = dealHand(def, match, mulberry32(42));
   return { def, match, hand };
+}
+
+/** Deal a Bridge board at a given board number, then drive a 1NT-by-dealer auction. */
+function bridgeContractHand(boardNumber: number, seed: number): HandState {
+  const match = { ...makeMatch(bridge), handNumber: boardNumber - 1 };
+  let hand = dealHand(bridge, match, mulberry32(seed));
+  if (hand.phase.kind !== 'auction') throw new Error('expected auction');
+  const opener = hand.phase.toCall;
+  hand = applyMove(bridge, hand, { kind: 'call', seat: opener, call: { kind: 'bid', level: 1, strain: 'notrump' } });
+  while (hand.phase.kind === 'auction') {
+    hand = applyMove(bridge, hand, { kind: 'call', seat: hand.phase.toCall, call: { kind: 'pass' } });
+  }
+  return hand;
 }
 
 describe('wire/reconstruct', () => {
@@ -90,6 +104,35 @@ describe('wire/reconstruct', () => {
       expect(r.trump).toEqual(hand.trump);
       expect(r.bids).toEqual(hand.bids);
       expect(r.completedTricks).toEqual(hand.completedTricks);
+    });
+  });
+
+  describe('Bridge: declarerVulnerable survives the round-trip', () => {
+    // Regression: reconstruct dropped HandState.declarerVulnerable, so remote
+    // Bridge bots (which reason over the reconstructed view) scored every
+    // vulnerable board with non-vulnerable payoffs.
+    for (const boardNumber of [1, 2, 3, 7]) {
+      it(`board ${boardNumber}: seated + spectator reconstructions match the engine`, () => {
+        const hand = bridgeContractHand(boardNumber, 7);
+        expect(hand.phase.kind).toBe('playing');
+        expect(typeof hand.declarerVulnerable).toBe('boolean');
+
+        const seat = hand.contract!.declarer;
+        const seatedView = projectHandFor(hand, seat);
+        const seatedR = reconstructStateFromPlayerView(seatedView);
+        expect(seatedR.declarerVulnerable).toBe(hand.declarerVulnerable);
+
+        const specR = reconstructStateFromSpectatorView(projectForSpectator(hand));
+        expect(specR.declarerVulnerable).toBe(hand.declarerVulnerable);
+      });
+    }
+
+    it('covers a genuinely vulnerable declaring side (not just the false case)', () => {
+      // Board 7 is Both-vulnerable, so whoever declares is vulnerable.
+      const hand = bridgeContractHand(7, 7);
+      expect(hand.declarerVulnerable).toBe(true);
+      const r = reconstructStateFromPlayerView(projectHandFor(hand, hand.contract!.declarer));
+      expect(r.declarerVulnerable).toBe(true);
     });
   });
 
