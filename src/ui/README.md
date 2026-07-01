@@ -24,6 +24,8 @@ src/ui/
 │   ├── BidPicker.tsx        bid input with hook-rule disable
 │   ├── BidBadge.tsx         per-seat bid display (compact + wide variants)
 │   ├── HandFan.tsx          viewer-seat cards with legal-move gating + keyboard nav
+│   ├── DummyHand.tsx        Bridge: exposed dummy, face-up to all after the opening lead
+│   ├── DeclarerPeek.tsx     Bridge: declarer's hand, read-only, shown to a human dummy
 │   ├── PassPicker.tsx       Hearts/Spades N-card pass commit UI
 │   ├── PlayingCard.tsx      full card art
 │   ├── MiniCard.tsx         compact card glyph (trick history)
@@ -42,7 +44,7 @@ src/ui/
 │   ├── StrategistReasoningPeek.tsx   left-aside reasoning summary
 │   ├── SpeechBubble.tsx     per-seat ephemeral line render
 │   ├── LiveAnnouncer.tsx    aria-live region for trick winners + phase changes
-│   ├── ShortcutsHint.tsx    keyboard-shortcut legend
+│   ├── ShortcutsHint.tsx    keyboard-shortcut legend (right sidebar)
 │   └── PostHorn.tsx         brand glyph
 ├── hooks/
 │   ├── useMatch.ts          local engine bridge: (matchState, handState); bot driver

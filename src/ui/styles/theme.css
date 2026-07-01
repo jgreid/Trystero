@@ -45,6 +45,14 @@
   --t-felt-border: rgba(201, 169, 97, 0.25);
 
   --t-red: #e87070;
+
+  /* Four-color suit palette (see cardLabels.SUIT_COLOR). Bright enough to read
+     on the dark navy panels; the light theme overrides these with darker,
+     saturated tones that hold contrast on the cream panels. */
+  --t-suit-hearts: #e8706b;
+  --t-suit-diamonds: #e8a23c;
+  --t-suit-clubs: #57c07b;
+  --t-suit-spades: #7fb0ee;
 }
 
 .theme-light {
@@ -81,6 +89,13 @@
   --t-felt-border: rgba(140, 100, 40, 0.45);
 
   --t-red: #a04040;
+
+  /* Four-color suit palette — darker/saturated so ♣ and ♠ stay legible on the
+     cream panels (the night values would wash out on light backgrounds). */
+  --t-suit-hearts: #c0392b;
+  --t-suit-diamonds: #b0730c;
+  --t-suit-clubs: #1f8a4c;
+  --t-suit-spades: #2f6fb0;
 }
 
 html,

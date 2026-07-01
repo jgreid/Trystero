@@ -48,7 +48,7 @@ export function StatsPanel({
   const maxWins = Math.max(...wins);
   const bestAvg = lowScoreWins ? Math.min(...avgs) : Math.max(...avgs);
 
-  const COLS = 'grid grid-cols-[34px_1fr_1fr_1fr_1fr] items-baseline gap-1';
+  const COLS = 'grid grid-cols-[38px_1fr_1fr_1fr_1fr] items-baseline gap-1';
   const rowLabel = (text: string) => (
     <div
       className="text-[10px] uppercase tracking-widest"
