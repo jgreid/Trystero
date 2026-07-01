@@ -36,7 +36,9 @@ import type { BotContext, BotStrategy } from './types.js';
 import { randomBid, randomChooseCard, randomPass } from './random.js';
 import { terminalReward } from './reward.js';
 import { tacticianBid, tacticianCall, tacticianPass } from './tactician.js';
-import { pimcAnalyze } from './bridgePlay.js';
+import { pimcAnalyze, DEFAULT_PIMC_CONFIG } from './bridgePlay.js';
+import { makeBridgeBidder } from './bridgeBidder.js';
+import type { BridgePersona } from './bridgePersona.js';
 
 // ─── Tree node ──────────────────────────────────────────────────────────────
 
@@ -170,6 +172,12 @@ export interface StrategistConfig {
    * devices. Local play should leave this unset.
    */
   readonly timeBudgetMs?: number;
+  /**
+   * Bridge playing-style persona. When set, the bot bids with the persona's
+   * bidder and leads with its opening-lead disposition. Omit for the tuned
+   * Standard style (identical to before personas existed).
+   */
+  readonly persona?: BridgePersona;
 }
 
 /** Sample Date.now() every N iterations rather than every iteration. */
@@ -202,6 +210,13 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
   const cache = new Map<SeatIndex, CacheEntry>();
   const reasoningStore = new Map<SeatIndex, Reasoning>();
 
+  // Persona wiring (Bridge). Default (no persona) = the tuned Standard bidder and
+  // standard leads, i.e. identical to before personas existed.
+  const bidder = config.persona ? makeBridgeBidder(config.persona) : tacticianCall;
+  const pimcConfig = config.persona
+    ? { ...DEFAULT_PIMC_CONFIG, leadStyle: config.persona.leadStyle }
+    : DEFAULT_PIMC_CONFIG;
+
   function chooseCard(ctx: BotContext): Card {
     const { state, def, seat, rng } = ctx;
     if (state.phase.kind !== 'playing') {
@@ -215,7 +230,7 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
     // is what lifts play to a competent-human standard. Reasoning peek reuses the
     // same per-seat store, with PIMC's vote/expected-trick data as the candidates.
     if (def.botHints.useDoubleDummy) {
-      const { card, candidates } = pimcAnalyze(ctx);
+      const { card, candidates } = pimcAnalyze(ctx, pimcConfig);
       cache.delete(seat); // IS-MCTS tree cache is meaningless for the PIMC path
       reasoningStore.set(seat, {
         defId: def.id,
@@ -367,7 +382,7 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
     chooseCard,
     chooseBid: tacticianBid,
     choosePass: tacticianPass,
-    chooseCall: tacticianCall,
+    chooseCall: bidder,
     get lastReasoning(): ReadonlyMap<SeatIndex, Reasoning> {
       return reasoningStore;
     },

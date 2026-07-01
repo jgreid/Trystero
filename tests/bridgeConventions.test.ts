@@ -111,11 +111,12 @@ describe('bridgeBidder Stayman', () => {
     expect(c).toEqual(bid(2, 'clubs'));
   });
 
-  it('responder does not use Stayman without a four-card major', () => {
-    // 9 HCP but 3-3-3-4 with the length in clubs → no major, no Stayman.
+  it('does not use Stayman without a four-card major — invites in notrump instead', () => {
+    // 9 HCP, 3-3-3-4, no four-card major: no Stayman, but 9 opposite a 15–17
+    // 1NT is ~24–26 combined, so the invitational 2NT (not a pass) is correct.
     const h = hand([14, 9, 5, 2], [13, 8, 4], [12, 7, 3], [10, 6, 2]);
     const c = call({ hands: [[], [], h, []], seat: 2, toCall: 2, calls: after1NT, standingBid: sb1NT });
-    expect(c).toEqual({ kind: 'pass' });
+    expect(c).toEqual(bid(2, 'notrump'));
   });
 
   it('opener rebids 2♥ over 2♣ holding four hearts', () => {

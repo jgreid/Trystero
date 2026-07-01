@@ -8,6 +8,87 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 
 ### Added
 
+- **Bridge playing-style personas (`bots/bridgePersona.ts`).** Strength tiers
+  (Random … Strategist) decide how well a bot searches; a persona decides its
+  *style* within that strength, the way real players are "aggressive," "sound,"
+  "tricky." A persona is a small bag of dials the bidder and opening-lead engine
+  read — opening discipline, game/slam/competitive "shade" (points shaved off a
+  threshold), and lead disposition — so one dial moves a whole family of decisions
+  coherently. Ships **Standard** (the tuned baseline, all dials neutral —
+  behaviour identical to before), **Dasher** (aggressive: light openers, thin
+  games and fragile slams, hard competition, active leads), and **Anchor**
+  (conservative: sound openers, solid games only, quiet competition, passive
+  leads). Wired through `makeStrategistBot({ persona })` (and `makeBridgeBidder`).
+  Over 2000 boards the profiles separate cleanly — pass-out rate Anchor 21% ·
+  Standard 9% · Dasher 2%; slam-reach 33% · 44% · 56% — with no behaviour change
+  when no persona is set. UI seat-selection is the natural follow-up.
+- **Constructive Bridge bidding — the bots now reach their games and slams.** The
+  auction bidder (`bots/bridgeBidder.ts`) was deliberately timid: opener bid once
+  and passed, responder made at most one non-forcing raise, and 1NT was never
+  raised to game without a four-card major — so a partnership with 26+ combined
+  points died in a partscore. A simulation graded against the human table
+  yardstick (combined HCP + best fit → the contract that *should* be reached) put
+  game-reach at **8.6%** of the boards that had a game on, and slam-reach at 0%.
+  It is now a light Standard American point-count system: responder captaincy
+  that jumps straight to the right level (single / limit / game raises), opener
+  rebids that show the strength the opening hid, and an invitation-accept layer
+  so 25+ combined lands in game. Same simulation now: game-reach **76%**,
+  slam-reach **44%**, a **68%** make-rate on the games it bids, and only ~3% thin
+  (< 23 HCP) games. Head-to-head with identical double-dummy card play it beats
+  the old timid bidder decisively on raw points. The constructive tree also stays
+  alive over opponent interference instead of falling silent.
+- **Standard bidding conventions.** On top of the existing weak-twos / Stayman /
+  Blackwood-answer, the bidder now knows the gadgets a human partner will try:
+  **2NT (20–21) and strong 2♣ (22+, game-forcing) openings** and **weak 3-level
+  preempts**; **Jacoby transfers** over 1NT (both seats); **Blackwood 4NT** it can
+  now *initiate* — asking, then placing the small slam / signing off / driving the
+  5NT king-ask for a grand — plus **quantitative 4NT** over a natural notrump
+  auction (distinguished from Blackwood by whether a trump is agreed); and
+  **takeout doubles** of an opponent's opening with a mandatory advance (never
+  left in as a penalty double). Each fires only in its exact sequence and degrades
+  to a legal call; a 200-auction fuzz asserts no illegal call is ever produced and
+  every auction terminates.
+- **Auction-aware Bridge opening leads (`bots/bridgeLead.ts`).** The card play
+  only solves the endgame double-dummy; the first ~6 tricks were the generic
+  trick-maximiser, which on opening lead just led "the suit with the fewest known
+  voids, high card if no trumps are out" — i.e. it happily led away from kings and
+  crashed its own honours, gifting declarer the trick that floats a fragile slam.
+  The Strategist's defenders now lead by standard rules: partner's bid suit, top
+  of a solid honour sequence, a small singleton for a ruff vs a suit contract,
+  fourth-best vs notrump, and — the point — a passive honour-preserving lead (a
+  trump, or a no-honour suit) rather than breaking a new honour suit, especially
+  against a slam. Declarer's leads and all follow-play are unchanged. Effect
+  (400-board self-play): declarer's make-rate falls from **64% → 54%** and mean
+  result from +0.04 to **−0.32 tricks** — i.e. the defence now finds the killing
+  lead instead of handing over tricks. Because only the defence changed, this is a
+  strict gain in human play (the bot defends much better; its declaring is
+  untouched). It also surfaces the next bottleneck: declarer's *early* play (trump
+  management, suit establishment) is now the weaker half and is the natural
+  follow-up.
+- **Bridge declarer play — trump management + notrump hold-up (`bots/bridgeDeclarer.ts`).**
+  The card play only solves the last ~7 cards double-dummy; before that the
+  generic trick-maximiser never leads a trump on its own, so a suit-contract
+  declarer never *drew* trumps and leaked solid contracts to defensive ruffs. The
+  Strategist's declarer now (a) pulls the defenders' trumps when it has control
+  and no ruffing value in the short hand, and (b) plays the notrump **hold-up**
+  (the rule of seven — ducking a defender's long-suit lead with a lone ace to sever
+  their communication). Both read only public info plus the declarer's own two
+  hands. Trump management lifts declarer's make-rate **54% → 58%** over 400
+  self-play boards and, on the solid 28–30 HCP games it had been misplaying,
+  **65% → 71%**. The hold-up is bench-neutral (the trick-maximiser already plays
+  second-hand-low, and the double-dummy endgame recovers many hold-up positions),
+  but it is correct play that matters more against human defenders than against
+  the bench's double-dummy defence. Deeper exact play is *not* the cheap next
+  lever: measured double-dummy solve cost is ~13 ms at 6 cards/hand but ~490 ms at
+  8, so pushing the endgame solver deeper (which would improve declarer and
+  defence together) needs a faster solver — the highest-value future direction.
+- **Bridge bot evaluation harness (`bench/bridge-eval.ts`).** Simulates N boards
+  and grades bidding (HCP + fit → expected contract) and play (replays each board
+  with PIMC, reporting contract make-rate, defensive set-rate, and result vs
+  contract), plus an A/B mode that pits a candidate bidder against a baseline with
+  identical card play for a clean raw-point differential. `tsx bench/bridge-eval.ts
+  1000` for bidding, `--play` / `--ab` for the rest.
+
 - **Double-dummy Bridge card play (Strategist).** A new exact double-dummy
   solver (`modules/doubleDummy.ts`) — alpha-beta with zero-window probing, a
   flagged transposition table, and equivalence collapsing over a bitmask board —
