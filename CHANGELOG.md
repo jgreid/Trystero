@@ -6,6 +6,24 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 
 ## Unreleased
 
+### Changed
+
+- **Double-dummy solver ~2× faster (Zobrist transposition table).** The solver's
+  transposition table was keyed by a rebuilt ~40-character string per
+  trick-boundary node (`Map<string, …>`) — enormous allocation and hashing on the
+  hottest path. It now uses a 64-bit **Zobrist** hash updated incrementally in
+  play/undo (two XORs, no string) into a module-level, generation-stamped, 4-way
+  set-associative **typed-array** table reused across solves. Full 64-bit keys are
+  stored and verified, so index collisions are misses (never wrong values) and a
+  true collision is ~2⁻⁶⁴; results are byte-identical and deterministic. Measured
+  ~1.8–2.1× at 5–8 cards/hand (an 8-card solve 484 ms → 231 ms). This is Phase 1 of
+  `DD_SOLVER_PLAN.md`; the node-count reducers (quick-tricks bounds, rank
+  normalization) in later phases multiply on top and are what unlock a deeper
+  `ddMaxCards` and true double-dummy par grading. Guarded by a new differential
+  test (`tests/doubleDummyDifferential.test.ts`) that pins every result to a frozen
+  pre-optimization oracle (`modules/doubleDummyRef.ts`), plus a benchmark
+  (`bench/dd-bench.ts`).
+
 ### Added
 
 - **Bridge table readability pass (UI).** Four fixes from play-testing feedback.
