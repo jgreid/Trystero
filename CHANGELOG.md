@@ -51,6 +51,16 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
   untouched). It also surfaces the next bottleneck: declarer's *early* play (trump
   management, suit establishment) is now the weaker half and is the natural
   follow-up.
+- **Bridge declarer trump management (`bots/bridgeDeclarer.ts`).** The card play
+  only solves the last ~7 cards double-dummy; before that the generic
+  trick-maximiser never leads a trump on its own, so a suit-contract declarer
+  never *drew* trumps and leaked solid contracts to defensive ruffs. The
+  Strategist's declarer now pulls the defenders' trumps when it has control (and
+  no ruffing value in the short hand), reading only public info plus its own two
+  hands. Over 400 self-play boards this lifts declarer's make-rate **54% → 58%**
+  and, on the solid 28–30 HCP games it had been misplaying, **65% → 71%** — the
+  half of the game the improved opening leads had exposed. Suit establishment and
+  notrump hold-up are the natural next declarer levers.
 - **Bridge bot evaluation harness (`bench/bridge-eval.ts`).** Simulates N boards
   and grades bidding (HCP + fit → expected contract) and play (replays each board
   with PIMC, reporting contract make-rate, defensive set-rate, and result vs

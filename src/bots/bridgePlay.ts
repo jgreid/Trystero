@@ -26,6 +26,7 @@ import type { Card, HandState, StandardSuit } from '../core/types.js';
 import { determinize } from '../modules/determinize.js';
 import { computeTableMemory } from '../modules/memory.js';
 import { chooseBridgeLead } from './bridgeLead.js';
+import { chooseDeclarerLead } from './bridgeDeclarer.js';
 import {
   DDBudgetError,
   ddBestMoves,
@@ -85,10 +86,14 @@ function heuristicCard(ctx: BotContext, legal: readonly Card[]): Card {
   const contract = state.contract;
   if (
     contract && def.partnerships && state.phase.kind === 'playing' &&
-    state.phase.trick.plays.length === 0 &&
-    seat !== contract.declarer && seat !== contract.dummy
+    state.phase.trick.plays.length === 0
   ) {
-    return chooseBridgeLead(state, seat, legal, def.partnerships);
+    if (seat !== contract.declarer && seat !== contract.dummy) {
+      return chooseBridgeLead(state, seat, legal, def.partnerships);
+    }
+    // Declarer/dummy on lead: draw trumps with control, else fall through.
+    const declLead = chooseDeclarerLead(state, seat, legal, def.partnerships);
+    if (declLead) return declLead;
   }
   const mem = computeTableMemory(state);
   return trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null);
