@@ -8,6 +8,31 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 
 ### Added
 
+- **Constructive Bridge bidding — the bots now reach their games.** The auction
+  bidder (`bots/bridgeBidder.ts`) was deliberately timid: opener bid once and
+  passed, responder made at most one non-forcing raise, and 1NT was never raised
+  to game without a four-card major — so a partnership with 26+ combined points
+  died in a partscore. A 1000-board simulation graded against the human table
+  yardstick (combined HCP + best fit → the contract that *should* be reached)
+  put game-reach at **8.6%** of the boards that had a game on. It is now a
+  point-count system: 2NT openings (20–21), responder captaincy that jumps
+  straight to the right level (single / limit / game raises, 1NT→3NT, quantitative
+  slam tries), opener rebids that show the strength the opening hid, and an
+  invitation-accept layer so 25+ combined lands in game. Same simulation:
+  game-reach **72%**, with a **62.5%** make-rate on the games it bids and only
+  ~3% thin (< 23 HCP) games. Head-to-head with identical double-dummy card play,
+  the new bidder outscores the old one by **+65% raw points** over 200 boards
+  (declaring 30 games to the old bidder's 2). Every convention (weak twos,
+  Stayman both seats, Blackwood answers) and the legal-or-pass safety net are
+  preserved; the constructive tree now also stays alive over opponent
+  interference instead of falling silent.
+- **Bridge bot evaluation harness (`bench/bridge-eval.ts`).** Simulates N boards
+  and grades bidding (HCP + fit → expected contract) and play (replays each board
+  with PIMC, reporting contract make-rate, defensive set-rate, and result vs
+  contract), plus an A/B mode that pits a candidate bidder against a baseline with
+  identical card play for a clean raw-point differential. `tsx bench/bridge-eval.ts
+  1000` for bidding, `--play` / `--ab` for the rest.
+
 - **Double-dummy Bridge card play (Strategist).** A new exact double-dummy
   solver (`modules/doubleDummy.ts`) — alpha-beta with zero-window probing, a
   flagged transposition table, and equivalence collapsing over a bitmask board —
