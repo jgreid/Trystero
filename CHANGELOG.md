@@ -8,24 +8,32 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 
 ### Added
 
-- **Constructive Bridge bidding — the bots now reach their games.** The auction
-  bidder (`bots/bridgeBidder.ts`) was deliberately timid: opener bid once and
-  passed, responder made at most one non-forcing raise, and 1NT was never raised
-  to game without a four-card major — so a partnership with 26+ combined points
-  died in a partscore. A 1000-board simulation graded against the human table
-  yardstick (combined HCP + best fit → the contract that *should* be reached)
-  put game-reach at **8.6%** of the boards that had a game on. It is now a
-  point-count system: 2NT openings (20–21), responder captaincy that jumps
-  straight to the right level (single / limit / game raises, 1NT→3NT, quantitative
-  slam tries), opener rebids that show the strength the opening hid, and an
-  invitation-accept layer so 25+ combined lands in game. Same simulation:
-  game-reach **72%**, with a **62.5%** make-rate on the games it bids and only
-  ~3% thin (< 23 HCP) games. Head-to-head with identical double-dummy card play,
-  the new bidder outscores the old one by **+65% raw points** over 200 boards
-  (declaring 30 games to the old bidder's 2). Every convention (weak twos,
-  Stayman both seats, Blackwood answers) and the legal-or-pass safety net are
-  preserved; the constructive tree now also stays alive over opponent
-  interference instead of falling silent.
+- **Constructive Bridge bidding — the bots now reach their games and slams.** The
+  auction bidder (`bots/bridgeBidder.ts`) was deliberately timid: opener bid once
+  and passed, responder made at most one non-forcing raise, and 1NT was never
+  raised to game without a four-card major — so a partnership with 26+ combined
+  points died in a partscore. A simulation graded against the human table
+  yardstick (combined HCP + best fit → the contract that *should* be reached) put
+  game-reach at **8.6%** of the boards that had a game on, and slam-reach at 0%.
+  It is now a light Standard American point-count system: responder captaincy
+  that jumps straight to the right level (single / limit / game raises), opener
+  rebids that show the strength the opening hid, and an invitation-accept layer
+  so 25+ combined lands in game. Same simulation now: game-reach **76%**,
+  slam-reach **44%**, a **68%** make-rate on the games it bids, and only ~3% thin
+  (< 23 HCP) games. Head-to-head with identical double-dummy card play it beats
+  the old timid bidder decisively on raw points. The constructive tree also stays
+  alive over opponent interference instead of falling silent.
+- **Standard bidding conventions.** On top of the existing weak-twos / Stayman /
+  Blackwood-answer, the bidder now knows the gadgets a human partner will try:
+  **2NT (20–21) and strong 2♣ (22+, game-forcing) openings** and **weak 3-level
+  preempts**; **Jacoby transfers** over 1NT (both seats); **Blackwood 4NT** it can
+  now *initiate* — asking, then placing the small slam / signing off / driving the
+  5NT king-ask for a grand — plus **quantitative 4NT** over a natural notrump
+  auction (distinguished from Blackwood by whether a trump is agreed); and
+  **takeout doubles** of an opponent's opening with a mandatory advance (never
+  left in as a penalty double). Each fires only in its exact sequence and degrades
+  to a legal call; a 200-auction fuzz asserts no illegal call is ever produced and
+  every auction terminates.
 - **Bridge bot evaluation harness (`bench/bridge-eval.ts`).** Simulates N boards
   and grades bidding (HCP + fit → expected contract) and play (replays each board
   with PIMC, reporting contract make-rate, defensive set-rate, and result vs
