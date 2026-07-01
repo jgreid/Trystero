@@ -14,24 +14,18 @@
 // "out"), which requires variable seat count — a bigger engine change.
 // That's deferred; this game tests just G-1.
 
-import type { GameDef, HandPhase } from '../core/types.js';
+import type { GameDef } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
 import { composeScoring, trickCount } from '../modules/scoring.js';
+import { flippedTrumpInitial } from './phases.js';
 
 const MAX_HAND_SIZE = 7;
 /** Hand 1 → 7 cards, hand 2 → 6, …, hand 7 → 1, hand 8 → 7, repeating. */
 const diminishingHandSize = (handNumber: number): number => {
   const idx = ((handNumber - 1) % MAX_HAND_SIZE);
   return MAX_HAND_SIZE - idx;
-};
-
-const startInTrick: HandPhase = {
-  kind: 'playing',
-  trick: { leadSuit: null, plays: [] },
-  currentPlayer: 0,
-  tricksPlayed: 0,
 };
 
 export const diminishingWhist: GameDef = {
@@ -41,26 +35,13 @@ export const diminishingWhist: GameDef = {
 
   deck: STANDARD_52,
   handSize: diminishingHandSize,
-  handsPerSeat: 4,
 
   phaseSequence: ['playing', 'scoring'],
 
-  initialHandState: ({ hands, dealer }) => {
-    const dealerHand = hands[dealer];
-    if (!dealerHand || dealerHand.length === 0) {
-      throw new Error('diminishingWhist: dealer has no hand');
-    }
-    const flipped = dealerHand[dealerHand.length - 1]!;
-    return {
-      trump: { suit: flipped.suit, ineligible: null, flippedCard: flipped },
-      breakStatus: {},
-      bids: [null, null, null, null],
-      phase: startInTrick,
-    };
-  },
+  initialHandState: flippedTrumpInitial('diminishingWhist'),
 
   legalMoves: intersectLegalMoves(mustFollowLead),
-  onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus, trumpJustSet: false }),
+  onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus }),
   firstLeader: leftOfDealer,
 
   scoring: composeScoring([trickCount]),

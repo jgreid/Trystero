@@ -6,7 +6,7 @@ A platform for trick-taking card games. TypeScript engine + Vite/React UI + a se
 
 ## Where the project stands (2.0.0)
 
-- **Stage 1 — shipped.** Single-file React artifact, five games on a true rules registry, six bots, an IS-MCTS Strategist (with an exact double-dummy PIMC path for Bridge), tournament harness. Source: [`artifact/trystero.jsx`](./artifact/trystero.jsx), [`artifact/PROJECT.md`](./artifact/PROJECT.md), [`artifact/README.md`](./artifact/README.md).
+- **Stage 1 — shipped.** Single-file React artifact, five games on a true rules registry, six bots, an IS-MCTS Strategist, tournament harness. Source: [`artifact/trystero.jsx`](./artifact/trystero.jsx), [`artifact/PROJECT.md`](./artifact/PROJECT.md), [`artifact/README.md`](./artifact/README.md).
 - **Stage 2 — shipped.** TypeScript engine + Vite/React UI at feature parity with the v3.0 artifact, then beyond it: the original five games, plus Diminishing Whist for variable-hand-size and Spades for partnerships, six bots, settings, persistence, pass-and-play hot-seat, speech bubbles, Strategist reasoning peek, tournament harness, replay viewer. Plan: [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
 - **Stage 3 — wire format + reference deployment shipped.** Wire protocol (v2: rejoin + spectate, zod-validated) lives in `src/wire`. Reference in-process server + Node WebSocket transport in `src/server`. Cloudflare Workers + Durable Objects reference deployment in [`worker/`](./worker/). Browser-side `useRemoteMatch` hook + Settings → Network tab. Spec: [`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md).
 - **Stage 3 — remote-mode table rendering shipped.** `RemoteApp` renders the full felt (table, hand fan, bid/pass/play widgets, scoreboards) driven by `useRemoteMatch` server pushes, reusing the same presentational components as local mode. What's left is orchestration, not rendering — server-side bot fill so a lone browser can play, and per-hand pacing; see "What's next" below.
@@ -201,18 +201,18 @@ trickWinner.test.ts    — wizard precedence, jester-led, effective lead
 scoring.test.ts        — the base scoring pipelines, shoot-the-moon, hook-rule miss
 bridgeScoring.test.ts  — duplicate contract scoring (doubled/redoubled ladders, slam/insult)
 bridgeImpScoring.test.ts — the IMP conversion table + swing-IMP awards
-spades.test.ts         — partnership payoff, nil; spadesSandbags.test.ts — the bag accumulator
+spades.test.ts         — partnership scoring (per-team payoff to both partners), nil, spades-broken legal rule, smoke
+spadesSandbags.test.ts — the bag accumulator
 auction.test.ts        — the Bridge auction state machine (legality, declarer derivation)
 legalMoves.test.ts     — Hearts 2♣ / hearts-broken, Wizard specials-always-legal
 memory.test.ts         — void inference with and without special-card pollution
 determinize.test.ts    — hand-size preservation, void respect, Wizard specials
 simulator.test.ts      — reaches scoring per game, all cards consumed, idempotent
 engine.test.ts         — full hand completion per game, scoring invariants, illegal-move rejection
-smoke.test.ts          — every non-Strategist bot × every game × 25 hands (1350 hands across 9 games)
+smoke.test.ts          — every non-Strategist bot × every game × 25 hands (1125 hands across 9 games)
 strategist.test.ts     — Strategist completes every game; reasoning peek; cache invalidation; reward inversion; timeBudgetMs early-exit
 botStrength.test.ts    — Tactician > Random (≥35%), Saboteur < Tactician (≤18%), Forecaster > Random (Whist)
 serialization.test.ts  — HandState / MatchState JSON round-trip, mid-trick restore, Wizard specials preserve identity
-spades.test.ts         — partnership scoring (per-team payoff to both partners), spades-broken legal rule, smoke
 wire/messages.test.ts  — wire-message round-trip per kind, wire-version negotiation, malformed-input rejection
 wire/schema.test.ts    — zod schemas: strict ClientMessage validation, ServerMessage shape, error-code enum
 wire/view.test.ts      — PlayerView hides opponents' hands; SpectatorView has no hand; passing-phase selection masking
@@ -227,6 +227,7 @@ server/spectator.test.ts — spectator subscribes without consuming a seat; neve
 server/wsServer.test.ts — WebSocket transport integration: real frames, rejoin after socket drop, bad-input handling
 ui/inMemoryRemoteTransport.test.ts — RemoteTransport contract end-to-end against InProcessServer
 ui/remoteView.test.ts  — remote view-model: seat-name/strategy synthesis, turn gating vs engine output
+ui/components.test.tsx — React Testing Library (jsdom): LiveAnnouncer ARIA + re-announce, SpeechBubble, ShortcutsHint, PostHorn
 worker/routing.test.ts — gameDefForId catalog mapping; lobby path regex (no traversal, alnum + _-)
 ```
 
@@ -254,7 +255,7 @@ empirical ladder, which targets v3.0's PROJECT.md §9.1 numbers directly.
 
 - **Remote-mode multiplayer orchestration.** Remote-mode *rendering* is done — `RemoteApp` now draws the full table (hand fan, bid/pass/play, scoreboards) from `useRemoteMatch` pushes, reusing the local-mode presentational components plus a thin `data/remoteView.ts` view-model. What remains is making a remote match *playable solo and well-paced*: **server-side bot fill** (the reference server seats only real players, so a lone browser waits at "table filling" — fill empty seats with the existing bots so one human can play three bots), a **per-hand summary** (the server auto-advances scoring → deal in one move, so clients never see a non-terminal `scoring` view; add a brief server-side pause + summary push), and a **client-side trick-hold beat** to restore the 1.4s "see who took it" pause that the local engine has but server pushes erase. Spectator polish (read-only table is wired; needs a dedicated entry point).
 - **Worker hibernation + state persistence.** Snapshot `InProcessServer` state to `DurableObjectStorage` on every move; rehydrate in the constructor. Unlocks the Hibernation API for long-idle DOs at the cost of one storage write per move.
-- **Spades v2.** Nil and sandbag tracking shipped in 1.0 (sandbags on the new `finalizeMatch` accumulator seam), with standard nil scoring — a nil bidder's tricks count only as bags, never toward the partner's contract — and the Tactician now ducks under its own nil bid rather than busting it. Still open: blind nil and a fully partner-aware Tactician (partners don't yet coordinate bids/play).
+- **Spades v2.** Nil and sandbag tracking shipped in 1.0 (sandbags on the `finalizeMatch` accumulator seam); 2.0.0 corrected nil scoring — a nil bidder's tricks count only as bags, never toward the partner's contract — and made the Tactician duck under its own nil bid rather than busting it. Still open: blind nil and a fully partner-aware Tactician (partners don't yet coordinate bids/play).
 - **Euchre.** Bowers (left jack becomes effective trump) is the first real stress test of `trickWinner`'s game-agnostic claim. Probably one new module: `bowerTrumpPromotion`.
 - **Knockout Whist (full).** Variable seat count is a deeper refactor: every `SeatTuple<T>` would generalize from fixed-4 to variable length. Big lift; deferred until Spades / Euchre confirm the rest of the abstractions hold.
 

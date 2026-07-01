@@ -4,6 +4,13 @@
 > Strategist's Bridge card play (PIMC) and the yardstick this project keeps
 > wanting for grading. Its speed is now the binding constraint on both. This is a
 > costed plan to make it ~10–100× faster while preserving exactness.
+>
+> **As-shipped status:** Phase 0 (differential harness + frozen oracle in
+> `doubleDummyRef.ts`) and Phase 1 (incremental Zobrist key into a
+> generation-stamped, set-associative typed-array transposition table) landed in
+> 2.0. The "string-keyed Map" bottleneck described in §2 and the imperative
+> "replace the string key" steps in §3–§4 describe the *pre-optimization*
+> baseline and are kept as design rationale; Phases 2–4 remain future work.
 
 ## 1. Why this is the next lever
 
@@ -114,12 +121,12 @@ identical void/length structure collapse). Threading is **out of scope**
 
 Each phase is independently shippable and gated on the differential test (§5).
 
-- **Phase 0 — Harness + oracle (0.5 day).** Add a micro-benchmark (positions ×
+- **Phase 0 — Harness + oracle (0.5 day). — DONE in 2.0.** Add a micro-benchmark (positions ×
   timing, reusing the `_ddprobe` approach) and a **differential test**: generate
   thousands of random legal positions at 4–13 cards/hand and assert the new
   solver returns the *identical* trick count and an equivalent best-move set to
   the current solver. Keep the current solver in-tree as the oracle until Phase 4.
-- **Phase 1 — TT rewrite (A) (1–1.5 days).** Zobrist key + typed-array table.
+- **Phase 1 — TT rewrite (A) (1–1.5 days). — DONE in 2.0.** Zobrist key + typed-array table.
   Target: ≥3–5× at 7–8 cards, no behaviour change. Gate on differential test +
   the existing `doubleDummy.test.ts`.
 - **Phase 2 — Quick-tricks bounds (B) (1.5–2 days).** The pruning core. Target:

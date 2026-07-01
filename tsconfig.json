@@ -37,6 +37,8 @@
     "tests/persistence.test.ts",
     "tests/replay.test.ts",
     "tests/tournament.test.ts",
+    // React Testing Library component tests (jsdom + JSX) — src/ui/tsconfig.json.
+    "tests/ui",
     // Worker-touching tests reach into worker/src which references
     // @cloudflare/workers-types. They typecheck under worker/tsconfig.json.
     "tests/worker"

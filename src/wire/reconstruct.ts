@@ -54,6 +54,29 @@ function declarerVulnerableFields(
   return contract ? { declarerVulnerable: declarerVulnerable(contract, vul) } : {};
 }
 
+/**
+ * The public HandState fields both reconstructions share verbatim — everything
+ * except `hands` (which differs by viewer: own-hand vs. all-placeholder) and
+ * `phase` (denormalized differently per view). Kept in one place so the ~11-field
+ * projection can't drift between the seated and spectator paths.
+ */
+function commonReconstructFields(view: AnyView): Omit<HandState, 'hands' | 'phase'> {
+  return {
+    handNumber: view.handNumber,
+    dealer: view.dealer,
+    wonCards: view.wonCards,
+    trump: view.trump,
+    breakStatus: view.breakStatus,
+    completedTricks: view.completedTricks,
+    bids: view.bids,
+    contract: view.contract,
+    exposedSeat: view.dummySeat,
+    auctionRecord: view.auctionRecord,
+    vulnerability: view.vulnerability,
+    ...declarerVulnerableFields(view.contract, view.vulnerability),
+  };
+}
+
 /** Predicate: is this view a seated player view (vs. spectator)? */
 export function isSeatedView(view: AnyView | null): view is PlayerView {
   return view !== null && view.kind === 'seated';
@@ -98,19 +121,8 @@ export function reconstructStateFromPlayerView(view: PlayerView): HandState {
   };
   const hands: SeatTuple<readonly Card[]> = [handFor(0), handFor(1), handFor(2), handFor(3)];
   return {
-    handNumber: view.handNumber,
-    dealer: view.dealer,
+    ...commonReconstructFields(view),
     hands,
-    wonCards: view.wonCards,
-    trump: view.trump,
-    breakStatus: view.breakStatus,
-    completedTricks: view.completedTricks,
-    bids: view.bids,
-    contract: view.contract,
-    exposedSeat: view.dummySeat,
-    auctionRecord: view.auctionRecord,
-    vulnerability: view.vulnerability,
-    ...declarerVulnerableFields(view.contract, view.vulnerability),
     phase: reconstructPhase(view.phase, seat),
   };
 }
@@ -129,7 +141,7 @@ export function reconstructStateFromSpectatorView(view: SpectatorView): HandStat
   // Spectators see the exposed dummy's real cards (public after the opening lead).
   const handFor = (s: SeatIndex): readonly Card[] =>
     view.dummySeat === s && view.dummyHand ? view.dummyHand : fill(view.handSizes[s]);
-  const hands: SeatTuple<readonly Card[]> = [handFor(0), handFor(1), handFor(2), handFor(3)];
+  const specHands: SeatTuple<readonly Card[]> = [handFor(0), handFor(1), handFor(2), handFor(3)];
   let phase: HandPhase;
   switch (view.phase.kind) {
     case 'bidding':
@@ -148,19 +160,8 @@ export function reconstructStateFromSpectatorView(view: SpectatorView): HandStat
     }
   }
   return {
-    handNumber: view.handNumber,
-    dealer: view.dealer,
-    hands,
-    wonCards: view.wonCards,
-    trump: view.trump,
-    breakStatus: view.breakStatus,
-    completedTricks: view.completedTricks,
-    bids: view.bids,
-    contract: view.contract,
-    exposedSeat: view.dummySeat,
-    auctionRecord: view.auctionRecord,
-    vulnerability: view.vulnerability,
-    ...declarerVulnerableFields(view.contract, view.vulnerability),
+    ...commonReconstructFields(view),
+    hands: specHands,
     phase,
   };
 }

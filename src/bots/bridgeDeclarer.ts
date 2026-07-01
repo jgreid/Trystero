@@ -13,6 +13,7 @@
 // sees the dummy), so it never peeks at the defenders' cards.
 
 import type { Card, HandState, Partnerships, SeatIndex, StandardSuit } from '../core/types.js';
+import { STANDARD_SUITS } from '../core/types.js';
 import { computeTableMemory } from '../modules/memory.js';
 
 const countSuit = (hand: readonly Card[], suit: StandardSuit): number =>
@@ -22,7 +23,7 @@ const countSuit = (hand: readonly Card[], suit: StandardSuit): number =>
 function hasRuffValue(hand: readonly Card[], trump: StandardSuit): boolean {
   const trumps = countSuit(hand, trump);
   if (trumps === 0) return false;
-  for (const s of ['clubs', 'diamonds', 'hearts', 'spades'] as StandardSuit[]) {
+  for (const s of STANDARD_SUITS) {
     if (s === trump) continue;
     if (countSuit(hand, s) <= 1) return true; // a void or singleton wants a ruff
   }
@@ -36,7 +37,7 @@ function hasRuffValue(hand: readonly Card[], trump: StandardSuit): boolean {
  */
 export function chooseDeclarerLead(
   state: HandState,
-  seat: SeatIndex,
+  _seat: SeatIndex,
   legal: readonly Card[],
   _partnerships: Partnerships,
 ): Card | null {

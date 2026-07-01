@@ -25,7 +25,6 @@ import type { BotStrategy } from '../bots/index.js';
 import { randomCall } from '../bots/random.js';
 import type {
   ClientMessage,
-  MatchView,
   PlayerId,
   PlayerView,
   ProjectedPhase,
@@ -51,7 +50,6 @@ export interface LocalClientOptions {
 export class LocalClient {
   private seat: SeatIndex | null = null;
   private view: PlayerView | null = null;
-  private match: MatchView | null = null;
   private stateVersion = 0;
   private seq = 0;
   private done = false;
@@ -87,13 +85,11 @@ export class LocalClient {
     switch (msg.kind) {
       case 'welcome':
         this.seat = msg.seat;
-        this.match = msg.match;
         this.view = seatedOrNull(msg.view);
         this.stateVersion = msg.stateVersion;
         this.tryAct();
         return;
       case 'state':
-        this.match = msg.match;
         this.view = seatedOrNull(msg.view);
         this.stateVersion = msg.stateVersion;
         this.tryAct();

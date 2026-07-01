@@ -11,16 +11,8 @@
 
 import { InProcessServer, LocalClient } from '../src/server/index.js';
 import { BOTS } from '../src/bots/index.js';
-import {
-  hearts,
-  ohHell,
-  sloppySeconds,
-  spades,
-  whist,
-  wizard,
-  diminishingWhist,
-} from '../src/games/index.js';
-import type { GameDef } from '../src/core/types.js';
+// The full registry (all nine games incl. bridge / bridgeImps) — self-updating.
+import { GAMES } from '../src/games/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import type { TraceEvent } from '../src/server/index.js';
 import type {
@@ -28,10 +20,6 @@ import type {
   PlayerId,
   ServerMessage,
 } from '../src/wire/index.js';
-
-const GAMES: Record<string, GameDef> = {
-  sloppySeconds, whist, ohHell, hearts, wizard, diminishingWhist, spades,
-};
 
 const gameId = process.argv[2] ?? 'whist';
 const mode = process.argv[3] ?? 'verbose';

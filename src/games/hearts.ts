@@ -16,6 +16,7 @@ import {
 } from '../modules/legalMoves.js';
 import { holderOfTwoOfClubs } from '../modules/firstLeader.js';
 import { composeScoring, heartsPoints } from '../modules/scoring.js';
+import { freshPlayingPhase } from './phases.js';
 
 const heartsPassing: PassingProtocol = {
   passSize: 3,
@@ -31,13 +32,6 @@ const passingPhase = (direction: 'left' | 'right' | 'across' | 'none'): HandPhas
   pass: { direction, selections: [null, null, null, null] },
 });
 
-const playingFresh: HandPhase = {
-  kind: 'playing',
-  trick: { leadSuit: null, plays: [] },
-  currentPlayer: 0,
-  tricksPlayed: 0,
-};
-
 export const hearts: GameDef = {
   id: 'hearts',
   name: 'Hearts',
@@ -45,7 +39,6 @@ export const hearts: GameDef = {
 
   deck: STANDARD_52,
   handSize: () => 13,
-  handsPerSeat: 4,
 
   phaseSequence: ['passing', 'playing', 'scoring'],
   passing: heartsPassing,
@@ -56,7 +49,7 @@ export const hearts: GameDef = {
       trump: { suit: null, ineligible: null },
       breakStatus: { heartsBroken: false },
       bids: [null, null, null, null],
-      phase: direction === 'none' ? playingFresh : passingPhase(direction),
+      phase: direction === 'none' ? freshPlayingPhase : passingPhase(direction),
     };
   },
 
@@ -68,20 +61,20 @@ export const hearts: GameDef = {
   ),
 
   onCardPlayed: (ctx) => {
-    // Hearts becomes "broken" when a heart is played off-suit (i.e., as a
-    // follower in a non-hearts trick — *not* when hearts is led).
+    // Hearts becomes "broken" the moment a heart is played to any trick —
+    // whether discarded off-suit or led (a heart may only be led once hearts are
+    // already broken or the hand is hearts-only, and either way that play breaks
+    // them, so subsequent seats are no longer barred from leading hearts).
     if (
       !ctx.breakStatus.heartsBroken &&
-      ctx.card.suit === 'hearts' &&
-      ctx.leadSuit !== 'hearts'
+      ctx.card.suit === 'hearts'
     ) {
       return {
         trump: ctx.trump,
         breakStatus: { ...ctx.breakStatus, heartsBroken: true },
-        trumpJustSet: false,
       };
     }
-    return { trump: ctx.trump, breakStatus: ctx.breakStatus, trumpJustSet: false };
+    return { trump: ctx.trump, breakStatus: ctx.breakStatus };
   },
 
   firstLeader: holderOfTwoOfClubs,

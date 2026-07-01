@@ -190,6 +190,9 @@ function isValidHandShape(x: unknown): boolean {
   // render on `hands[i].length`. Same for completedTricks, read by scoreboards.
   if (!x.hands.every(Array.isArray)) return false;
   if (!Array.isArray(x.completedTricks)) return false;
+  // `bids` is iterated by useReplayRecorder.snapshotKey; a non-array here would
+  // crash on resume just like a bad `hands`.
+  if (!Array.isArray(x.bids)) return false;
   return true;
 }
 

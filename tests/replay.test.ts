@@ -67,7 +67,11 @@ describe('replay: snapshot key', () => {
   it('Hearts passing phase yields one new key per commit', () => {
     const rng = mulberry32(7);
     let state = dealHand(hearts, makeMatch(hearts, { targetScore: 100 }), rng);
-    if (state.phase.kind !== 'passing') return; // hold hand — skip
+    // Hearts hand 1 always opens in the passing phase (pass direction is a
+    // deterministic function of handNumber, not the seed). Assert it loudly so
+    // a future change to the pass schedule fails here instead of silently
+    // turning this into a zero-assertion no-op.
+    expect(state.phase.kind).toBe('passing');
     const beforeKeys = new Set<string>();
     beforeKeys.add(snapshotKey(state));
     while (state.phase.kind === 'passing') {

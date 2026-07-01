@@ -26,7 +26,7 @@ import type {
   SeatTuple,
   Strain,
 } from '../core/types.js';
-import { cardPoints, STANDARD_SUITS } from '../core/types.js';
+import { cardPoints, SEATS, STANDARD_SUITS } from '../core/types.js';
 
 export interface ScoringAccumulator {
   /** Running per-seat scores (mutable within a single pipeline run). */
@@ -49,7 +49,24 @@ export type ScoringStage = (acc: ScoringAccumulator, state: HandState) => void;
 
 export type ScoringPipeline = (state: HandState) => HandScoreResult;
 
-const tricksWon = (wonCards: readonly Card[]): number => Math.floor(wonCards.length / 4);
+/** Tricks a seat won, from its captured-card pile (4 cards per trick). */
+export const tricksWon = (wonCards: readonly Card[]): number => Math.floor(wonCards.length / 4);
+
+/**
+ * Split the four seats into the declaring side and the defenders for a resolved
+ * Bridge contract, and total the declaring side's tricks. Shared by the point
+ * and IMP scoring stages so the "declarer + dummy vs. the rest" partition lives
+ * in exactly one place.
+ */
+const declaringSideInfo = (
+  contract: Contract,
+  wonCards: SeatTuple<readonly Card[]>,
+): { declarerSide: readonly SeatIndex[]; defenders: readonly SeatIndex[]; declarerTricks: number } => {
+  const declarerSide: readonly SeatIndex[] = [contract.declarer, contract.dummy];
+  const defenders = SEATS.filter((s) => !declarerSide.includes(s));
+  const declarerTricks = tricksWon(wonCards[contract.declarer]) + tricksWon(wonCards[contract.dummy]);
+  return { declarerSide, defenders, declarerTricks };
+};
 
 const pointsInSuit = (wonCards: readonly Card[], suit: string): number =>
   wonCards.filter((c) => c.suit === suit).reduce((s, c) => s + cardPoints(c.rank), 0);
@@ -465,14 +482,12 @@ export function bridgeSeatReward(state: HandState, seat: SeatIndex): number {
 export const bridgeScoring: ScoringStage = (acc, state) => {
   const contract = state.contract;
   if (!contract) {
-    for (let i = 0 as SeatIndex; i < 4; i = ((i + 1) as SeatIndex)) {
+    for (const i of SEATS) {
       acc.breakdown[i] = { ...acc.breakdown[i], passedOut: true };
     }
     return;
   }
-  const declarerSide: readonly SeatIndex[] = [contract.declarer, contract.dummy];
-  const defenders = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => !declarerSide.includes(s));
-  const declarerTricks = tricksWon(state.wonCards[contract.declarer]) + tricksWon(state.wonCards[contract.dummy]);
+  const { declarerSide, defenders, declarerTricks } = declaringSideInfo(contract, state.wonCards);
   const { side, defenders: penalty, breakdown } = bridgeContractScore(
     contract,
     declarerTricks,
@@ -485,13 +500,16 @@ export const bridgeScoring: ScoringStage = (acc, state) => {
     bump(acc.raw, seat, side);
     acc.breakdown[seat] = {
       ...acc.breakdown[seat], ...breakdown,
-      role: seat === contract.declarer ? 'declarer' : 'dummy', contract: contractLabel,
+      role: bridgeRole(contract, seat), contract: contractLabel,
     };
   }
   for (const seat of defenders) {
     bump(acc.scores, seat, penalty);
     bump(acc.raw, seat, penalty);
-    acc.breakdown[seat] = { ...acc.breakdown[seat], ...breakdown, role: 'defender', contract: contractLabel };
+    acc.breakdown[seat] = {
+      ...acc.breakdown[seat], ...breakdown,
+      role: bridgeRole(contract, seat), contract: contractLabel,
+    };
   }
 };
 
@@ -510,8 +528,10 @@ const bridgeRole = (contract: Contract, seat: SeatIndex): string =>
 // board's own raw partnership swing against zero and award the IMPs to the side
 // that won the board, racing to an IMP target. This keeps the appeal of IMP play
 // — the non-linear table compresses big numbers so a single doubled game can no
-// longer run away with the match — without needing a double-dummy par solver
-// (which the repo doesn't have). It rides the existing per-hand scoring + sum-to-
+// longer run away with the match — without needing a double-dummy par
+// calculation. (The repo ships an exact double-dummy trick solver in
+// modules/doubleDummy.ts, used by the Bridge bot, but no par-enumeration layer
+// over candidate strains/declarers on top of it.) It rides the existing per-hand scoring + sum-to-
 // target aggregation unchanged: the stage simply writes IMP values instead of
 // raw points. Those values are on the continuous BBO-style scale (`impScale`, to
 // one decimal) rather than whole table IMPs — heads-up IMPs are whole numbers,
@@ -571,7 +591,9 @@ const handHcp = (cards: readonly Card[]): number =>
  * leaves no contract to score against zero). Only genuine game-or-better values
  * (≈25 combined HCP) return a non-zero par; a weaker passed-out board is a wash,
  * because passing it out was not clearly an error. The honest double-dummy par
- * remains future work (it needs a solver — see GAME_IMPROVEMENTS.md).
+ * remains future work: the DD trick solver exists (modules/doubleDummy.ts), but
+ * the par-search over candidate contracts on top of it does not — see
+ * GAME_IMPROVEMENTS.md.
  */
 export function estimatePassoutPar(combinedHcp: number, vul: boolean): number {
   if (combinedHcp >= 37) return vul ? 2210 : 1510; // grand slam
@@ -605,7 +627,7 @@ export const bridgeImpScoring: ScoringStage = (acc, state) => {
     const parValue = estimatePassoutPar(hcpBySide[strongSide], vul);
     const imps = impScale(parValue);
     const winners = new Set<SeatIndex>(strongSide === 0 ? [1, 3] : [0, 2]);
-    for (const seat of [0, 1, 2, 3] as SeatIndex[]) {
+    for (const seat of SEATS) {
       const earned = imps > 0 && winners.has(seat) ? imps : 0;
       bump(acc.scores, seat, earned);
       bump(acc.raw, seat, earned);
@@ -619,10 +641,7 @@ export const bridgeImpScoring: ScoringStage = (acc, state) => {
     }
     return;
   }
-  const declarerSide: readonly SeatIndex[] = [contract.declarer, contract.dummy];
-  const defenders = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => !declarerSide.includes(s));
-  const declarerTricks =
-    tricksWon(state.wonCards[contract.declarer]) + tricksWon(state.wonCards[contract.dummy]);
+  const { declarerSide, defenders, declarerTricks } = declaringSideInfo(contract, state.wonCards);
   const { side, defenders: penalty, breakdown } = bridgeContractScore(
     contract,
     declarerTricks,
@@ -633,7 +652,7 @@ export const bridgeImpScoring: ScoringStage = (acc, state) => {
   const winners = swing >= 0 ? declarerSide : defenders;
   const contractLabel = `${contract.level}${strainLabel(contract.strain)}${doublingLabel(contract.doubling)}`;
   const winnerSet = new Set<SeatIndex>(winners);
-  for (const seat of [0, 1, 2, 3] as SeatIndex[]) {
+  for (const seat of SEATS) {
     const earned = winnerSet.has(seat) ? imps : 0;
     bump(acc.scores, seat, earned);
     bump(acc.raw, seat, earned);
@@ -669,7 +688,10 @@ export const heartsPoints: ScoringStage = (acc, state) => {
         ...acc.breakdown[i],
         hearts: state.wonCards[i]?.filter((c) => c.suit === 'hearts').length ?? 0,
         queen: state.wonCards[i]?.some((c) => c.suit === 'spades' && c.rank === 12) ?? false,
-        points: pts[i] ?? 0,
+        // Report the SCORED value (shooter 0, everyone else 26), not the raw
+        // capture — the summary modal reads `points` for its number+colour, and
+        // the shooter takes 0 while the table takes 26. Raw capture stays in acc.raw.
+        points: adjusted,
         shotTheMoon: i === shooter,
       };
     });

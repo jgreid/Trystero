@@ -25,6 +25,10 @@ export default [
         process: 'readonly',
         setTimeout: 'readonly',
         clearTimeout: 'readonly',
+        setInterval: 'readonly',
+        clearInterval: 'readonly',
+        // Universal (Node 18+, browsers, workers) — used by the wire codec.
+        TextEncoder: 'readonly',
       },
     },
     plugins: { '@typescript-eslint': tsPlugin },
@@ -40,7 +44,7 @@ export default [
   },
   {
     // UI code runs in the browser; window/document/HTMLElement live here.
-    files: ['src/ui/**/*.ts', 'src/ui/**/*.tsx', 'tests/handoff.test.ts', 'tests/persistence.test.ts', 'tests/replay.test.ts', 'tests/tournament.test.ts'],
+    files: ['src/ui/**/*.ts', 'src/ui/**/*.tsx', 'tests/handoff.test.ts', 'tests/persistence.test.ts', 'tests/replay.test.ts', 'tests/tournament.test.ts', 'tests/ui/**/*.ts', 'tests/ui/**/*.tsx'],
     languageOptions: {
       globals: {
         window: 'readonly',

@@ -152,6 +152,12 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     defIdRef.current = def.id;
     rngRef.current =
       latestSeed.current !== undefined ? mulberry32(latestSeed.current) : unseededPrng();
+    // Reseed the bot RNGs too, matching reset(): otherwise a game switch would
+    // leave bots running from their previously-advanced state rather than a
+    // deterministic reseed derived from the current seed.
+    botRngs.current = [0, 1, 2, 3].map((i) =>
+      latestSeed.current !== undefined ? mulberry32(latestSeed.current + 1000 + i) : unseededPrng(),
+    );
     const fresh = makeMatch(
       def,
       latestTarget.current !== undefined ? { targetScore: latestTarget.current } : undefined,

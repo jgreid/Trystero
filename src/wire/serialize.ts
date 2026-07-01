@@ -53,12 +53,20 @@ export function decodeServer(raw: string): DecodeResult<ServerMessage> {
 
 // ─── Internal ──────────────────────────────────────────────────────────────
 
+// Reused across calls. TextEncoder (not Node's Buffer) so the wire module stays
+// portable across Node, the browser, and Workers.
+const TEXT_ENCODER = new TextEncoder();
+
 function preDecode(raw: string): DecodeResult<unknown> {
-  if (raw.length > MAX_WIRE_BYTES) {
+  // Measure UTF-8 BYTES, not UTF-16 code units: a multi-byte string has more
+  // bytes than `.length`, so the old `raw.length` guard under-counted and let
+  // oversized frames through.
+  const bytes = TEXT_ENCODER.encode(raw).length;
+  if (bytes > MAX_WIRE_BYTES) {
     return {
       ok: false,
       code: 'oversize',
-      message: `message exceeds ${MAX_WIRE_BYTES}B (got ${raw.length}B)`,
+      message: `message exceeds ${MAX_WIRE_BYTES}B (got ${bytes}B)`,
     };
   }
   let parsed: unknown;

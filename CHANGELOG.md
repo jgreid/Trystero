@@ -4,6 +4,69 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 `artifact/` is the historical baseline; the TypeScript engine + UI port (the
 "v4.x" development lineage) reaches its first stable semver release at **1.0.0**.
 
+## 2.1.0 — 2026-07-01
+
+Second deep-review pass: a repeat tip-to-tail sweep for correctness, dead code,
+duplication, and stale documentation, ahead of extended user testing. No
+public-API or wire changes; behaviour is unchanged except for the bot/bench
+correctness fixes noted below.
+
+### Added
+
+- **React Testing Library harness.** The UI, previously covered only by
+  Playwright e2e + manual testing, now has a unit-level component-test seam:
+  `tests/ui/**/*.tsx` render in a jsdom environment (scoped via
+  `environmentMatchGlobs`) with a first batch of tests over `LiveAnnouncer`
+  (including the repeated-message re-announce contract), `SpeechBubble`,
+  `ShortcutsHint`, and `PostHorn`. New dev deps: `@testing-library/react`,
+  `@testing-library/dom`, `jsdom`.
+
+### Fixed
+
+- **Bridge PIMC — one bad world no longer aborts the whole move.** A
+  `DDBudgetError` in a single sampled world now skips that world and continues
+  the search instead of discarding the entire move's analysis.
+- **Hearts / Spades — leading the point suit breaks it.** Leading a heart (resp.
+  spade) now sets the broken flag, which previously only a discard did; the stale
+  condition could over-restrict later leads.
+- **Wire size guard counts UTF-8 bytes.** The oversize-frame check measured
+  UTF-16 code units, under-counting multi-byte payloads; `serialize.ts` and the
+  Worker now measure real bytes against one shared `MAX_WIRE_BYTES`.
+- **Remote client keepalive.** The browser remote client sends a periodic `ping`
+  so an active-but-quiet table isn't evicted by the Worker's idle sweep.
+- **Persistence — reject a corrupt `bids` blob** on load instead of crashing on
+  resume.
+- **WsClient reconnect** must reuse the same instance (the bot driver and seq
+  cursor live there); it now throws on misuse, and the test asserts resumed play.
+- **useMatch reseeds bot RNGs on game switch**, matching `reset()`.
+- **Bench (bridge-eval) off-by-one.** Boards were dealt one hand-number too high,
+  stamping the wrong board vulnerability into scoring; fixed to match the tests.
+- **Bridge lead** no longer trusts an artificial partner 2♣/2♦/2♥ response to our
+  1NT (Stayman / Jacoby transfer) as natural length on opening lead.
+
+### Changed (internal cleanup)
+
+- Removed dead fields and scaffolding: `MatchState.vulnerability`,
+  `GameDef.handsPerSeat`, `OnCardPlayedResult.trumpJustSet`, `LocalClient.match`,
+  and assorted unused re-exports / test locals.
+- De-duplicated shared logic: a `src/games/phases.ts` for the fresh play/bid
+  phases and the Whist-family trump flip; a core `controllerOf` helper (declarer
+  controls the dummy); shared `tricksWon` / `bridgeRole` / declaring-side split in
+  scoring; unified `STRAIN_ORDER` and `isStandardSuit`/`STANDARD_SUITS` usage;
+  seat iteration standardized on `SEATS`; one reconstruction projection shared by
+  the seated and spectator paths.
+- Worker routing test now iterates the live `GAMES` catalog (pins Bridge and
+  Bridge IMPs); a replay test asserts its precondition instead of silently
+  skipping.
+
+### Documentation
+
+- Corrected stale counts, attributions, and claims across `README`,
+  `QUICKSTART_WINDOWS`, `STAGE3_PROTOCOL`, `DD_SOLVER_PLAN`, `STAGE6_BRIDGE_PLAN`,
+  `src/ui/README`, and many source-file headers/comments (retry counts, the
+  now-shipped double-dummy solver, the Bridge `call` move and projection fields,
+  focus-trap coverage, the Worker idle model, and more).
+
 ## 2.0.0 — 2026-07-01
 
 Major release. Promotes the accumulated post-1.0 work — the double-dummy PIMC

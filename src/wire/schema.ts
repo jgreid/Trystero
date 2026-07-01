@@ -5,9 +5,9 @@
 // or returns a structured rejection.
 //
 // Why zod here:
-//   - ClientMessages come from untrusted clients. The current ad-hoc shape
-//     check only validates `kind`; a malformed `move` field would propagate
-//     into the engine and surface as an InvalidMoveError or worse.
+//   - ClientMessages come from untrusted clients. A `kind`-only shape check
+//     would let a malformed `move` field propagate into the engine and surface
+//     as an InvalidMoveError or worse, so we validate every field with zod.
 //   - Discriminated unions over `kind` give us per-message-shape narrowing
 //     for free, so the server reducer never has to defensively type-check.
 //
@@ -64,9 +64,6 @@ const bidSchema = z.number().int().min(0);
 // Length-4 tuple helper. `z.tuple` is exact-length in v3.
 const seatTuple = <T extends z.ZodTypeAny>(item: T) =>
   z.tuple([item, item, item, item]);
-
-// (BidsState would be `seatTuple(bidSchema.nullable())`, but we pass
-// bids through `z.unknown()` inside the server view — see header.)
 
 // ─── Move ───────────────────────────────────────────────────────────────────
 

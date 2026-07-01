@@ -6,8 +6,11 @@
 // respecting inferred voids.
 //
 // Void-aware deal: sort opponents by descending void count and fill the most
-// constrained first. If a dead end is hit, retry up to 4 times with reshuffles;
-// fall back to unconstrained shuffle as a last resort.
+// constrained first. If a dead end is hit, retry with fresh reshuffles up to
+// MAX_RETRIES (16) times; if the void constraints remain infeasible, throw
+// DeterminizeFailedError (callers catch it and skip the sample). There is no
+// unconstrained-shuffle fallback — that would deal into voided suits and
+// corrupt the void inference the whole determinization depends on.
 //
 // Wizard specials (suit='wizard' / 'jester') have no standard suit and
 // therefore can never violate a void constraint — they're allocated freely.
@@ -20,7 +23,7 @@ import type {
   SeatIndex,
   SeatTuple,
 } from '../core/types.js';
-import { isStandardSuit, mapSeats } from '../core/types.js';
+import { isStandardSuit, mapSeats, SEATS } from '../core/types.js';
 import { buildDeck } from './deck.js';
 import { computeTableMemory } from './memory.js';
 import { shuffle } from './prng.js';
@@ -107,7 +110,7 @@ export function determinize(
     const controllerOf = (s: SeatIndex): SeatIndex =>
       def.controllerForSeat ? def.controllerForSeat(state, s) : s;
     const myController = controllerOf(perspective);
-    for (const s of [0, 1, 2, 3] as SeatIndex[]) {
+    for (const s of SEATS) {
       if (controllerOf(s) === myController) knownHandSeats.add(s);
     }
     for (const s of knownHandSeats) {

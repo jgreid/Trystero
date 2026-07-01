@@ -6,7 +6,7 @@ import { defineConfig, devices } from '@playwright/test';
 // iterate against the dev server, run `npm run dev` in one terminal and
 // `npx playwright test` in another (Playwright detects the running server
 // at port 5173 via `reuseExistingServer`).
-const PORT = process.env.CI ? 4173 : 4173;
+const PORT = 4173;
 
 export default defineConfig({
   testDir: './e2e',

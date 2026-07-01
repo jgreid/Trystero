@@ -9,20 +9,18 @@ import { gameDefForId } from '../../worker/src/MatchRoom.js';
 // Import the REAL router pattern/parser so drift in the worker's routing is
 // caught here instead of silently diverging from a test-local copy.
 import { MATCH_PATH_RE, parseMatchPath } from '../../worker/src/index.js';
+// The live catalog, so newly-added games (e.g. bridge / bridgeImps) are
+// automatically pinned instead of a hardcoded list drifting out of date.
+import { GAMES } from '../../src/games/index.js';
 
 const MATCH_PATH = MATCH_PATH_RE;
 
 describe('worker: gameDefForId', () => {
   it('returns a GameDef for every catalog game id', () => {
-    for (const id of [
-      'sloppySeconds',
-      'whist',
-      'ohHell',
-      'hearts',
-      'wizard',
-      'diminishingWhist',
-      'spades',
-    ]) {
+    const ids = Object.keys(GAMES);
+    expect(ids).toContain('bridge');
+    expect(ids).toContain('bridgeImps');
+    for (const id of ids) {
       const def = gameDefForId(id);
       expect(def).not.toBeNull();
       expect(def!.id).toBe(id);

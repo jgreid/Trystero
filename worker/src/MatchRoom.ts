@@ -1,7 +1,7 @@
 // MatchRoom — Durable Object that owns one trick-taking match.
 //
 // Wraps the Stage 3 InProcessServer with a standard WebSocket per-DO
-// pattern: the DO stays alive while any WebSocket is connected, the
+// pattern: the DO stays alive while it is connected AND active, the
 // InProcessServer's match state (current hand, scores, seat bindings,
 // stateVersion) lives in-memory throughout, and broadcasts naturally
 // reach every connected client because their sinks are real closures.
@@ -9,19 +9,23 @@
 // One MatchRoom per (gameId, matchId). The Worker (../index.ts) routes
 // /match/:gameId/:matchId/ws → idFromName(`${gameId}:${matchId}`).
 //
-// State persistence model: in-memory only for v1. The DO stays alive
-// while at least one WS is open, so state survives mid-match drops
-// (the wire protocol's `rejoin` reconnects on the same instance). On
-// a hard restart with no connected clients (deploy, eviction after
-// all-disconnect), the match restarts from scratch — acceptable for
-// short trick-taking matches.
+// State persistence model: in-memory only. Match state lives in the DO
+// instance and survives mid-match transport drops (the wire protocol's
+// `rejoin` reconnects on the same instance). It is lost on a hard restart
+// with no connected clients — a deploy, or the idle-timeout alarm evicting
+// a room after IDLE_TIMEOUT_MS of *inbound-message* silence (see `alarm()`
+// below) — which restarts the match from scratch, acceptable for short
+// trick-taking matches. Note that idle eviction keys off message silence,
+// not raw connection liveness, so it is itself a mid-match state-loss path:
+// a room with connected-but-silent sockets can be evicted. Browser clients
+// send a periodic keepalive `ping` (see the UI's useRemoteMatch) so an active
+// table stays well inside the timeout even during slow human turns.
 //
 // Hibernation deliberately NOT used: the Hibernation API requires the
 // in-memory server state to be reconstructible from serialized data,
 // which would mean snapshotting the full InProcessServer (match, hand,
 // stateVersion, seatBindings) into DurableObjectStorage on every move.
-// That's a real implementation, but v2's scope. For v1, "stay alive
-// while connected" is correct semantics with no state-loss footguns.
+// That's a real implementation, deferred.
 //
 // Future work to enable hibernation safely:
 //   - Add (de)serialization to InProcessServer covering match, hand,
@@ -32,7 +36,7 @@
 //     attachment-stored playerId.
 
 import { InProcessServer } from '../../src/server/InProcessServer.js';
-import { decodeClient, encodeServer } from '../../src/wire/serialize.js';
+import { decodeClient, encodeServer, MAX_WIRE_BYTES } from '../../src/wire/serialize.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { GAMES } from '../../src/games/index.js';
 import type { GameDef } from '../../src/core/types.js';
@@ -61,8 +65,7 @@ function seedFromString(s: string): number {
 
 /** Hard ceiling on concurrent sockets in one room: 4 seats + a spectator allowance. */
 const MAX_CONNECTIONS = 64;
-/** Reject inbound frames larger than this before decoding (matches the wire cap). */
-const MAX_WIRE_BYTES = 64 * 1024;
+// Inbound frame cap: the shared wire cap (MAX_WIRE_BYTES, imported above).
 /** Evict a room whose sockets have been silent this long (cost/leak guard). */
 const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -239,19 +242,17 @@ export class MatchRoom implements DurableObject {
     // Inbound: WebSocket → server.handle.
     ws.addEventListener('message', (event: MessageEvent) => {
       this.markActivity();
-      // Reject oversize frames at the transport boundary, before allocating a
-      // decoded string. A string frame's UTF-16 length over-approximates its
-      // byte length, so this is a conservative guard for both cases.
-      if (event.data instanceof ArrayBuffer) {
-        if (event.data.byteLength > MAX_WIRE_BYTES) {
-          try {
-            ws.close(1009, 'message too big');
-          } catch {
-            /* already closing/closed */
-          }
-          return;
-        }
-      } else if (typeof event.data === 'string' && event.data.length > MAX_WIRE_BYTES) {
+      // Reject oversize frames at the transport boundary. Measure UTF-8 BYTES
+      // for both branches: a string frame's UTF-16 `.length` UNDER-counts bytes
+      // for multi-byte characters, so the old length check let oversized frames
+      // through. ArrayBuffer.byteLength is already exact.
+      const frameBytes =
+        event.data instanceof ArrayBuffer
+          ? event.data.byteLength
+          : typeof event.data === 'string'
+            ? new TextEncoder().encode(event.data).length
+            : 0;
+      if (frameBytes > MAX_WIRE_BYTES) {
         try {
           ws.close(1009, 'message too big');
         } catch {

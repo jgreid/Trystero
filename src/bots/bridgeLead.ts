@@ -22,7 +22,7 @@
 //      new honour suit if a passive lead exists; against a slam, a trump or a
 //      no-honour suit rather than away from any honour.
 
-import type { Card, HandState, Partnerships, SeatIndex, StandardSuit, Strain } from '../core/types.js';
+import type { Card, HandState, Partnerships, SeatedCall, SeatIndex, StandardSuit, Strain } from '../core/types.js';
 import { STANDARD_SUITS, partnerOf, teamOf } from '../core/types.js';
 import type { LeadStyle } from './bridgePersona.js';
 
@@ -63,6 +63,46 @@ function suitsBidBy(auction: readonly { seat: SeatIndex; call: { kind: string; s
     if (call.kind === 'bid' && call.strain && call.strain !== 'notrump' && seats.includes(seat)) {
       out.add(call.strain as StandardSuit);
     }
+  }
+  return out;
+}
+
+/**
+ * Strains partner named that are ARTIFICIAL in this engine's bidding system and
+ * so must NOT be trusted as natural length on opening lead: a partner 2♣ / 2♦ /
+ * 2♥ response to our own side's uncontested 1NT opening — Stayman (2♣, asks for
+ * a major) and Jacoby transfers (2♦→hearts, 2♥→spades), where the named suit is
+ * a convention, not a real holding. Removing these from the "lead partner's
+ * suit" rule only skips a false-trust lead; the choice then falls through to the
+ * sound honour-sequence / passive rules, so this can never make the lead worse.
+ */
+function artificialPartnerStrains(
+  auction: readonly SeatedCall[],
+  mySeat: SeatIndex,
+  partnerSeat: SeatIndex,
+): Set<StandardSuit> {
+  const out = new Set<StandardSuit>();
+  const firstBidIdx = auction.findIndex((e) => e.call.kind === 'bid');
+  if (firstBidIdx < 0) return out;
+  const opening = auction[firstBidIdx]!;
+  // Only the simple case: our side opened a 1NT that partner responded to.
+  if (opening.seat !== mySeat && opening.seat !== partnerSeat) return out;
+  if (opening.call.kind !== 'bid' || opening.call.level !== 1 || opening.call.strain !== 'notrump') return out;
+  const responder = opening.seat === mySeat ? partnerSeat : mySeat;
+  if (responder !== partnerSeat) return out; // partner must be the responder
+  for (let i = firstBidIdx + 1; i < auction.length; i++) {
+    const e = auction[i]!;
+    // An opponent bidding over 1NT turns the convention off — stop trusting nothing.
+    if (e.call.kind === 'bid' && e.seat !== mySeat && e.seat !== partnerSeat) break;
+    if (e.seat !== partnerSeat) continue;
+    if (
+      e.call.kind === 'bid' &&
+      e.call.level === 2 &&
+      (e.call.strain === 'clubs' || e.call.strain === 'diamonds' || e.call.strain === 'hearts')
+    ) {
+      out.add(e.call.strain);
+    }
+    break; // only partner's first response can be the artificial call
   }
   return out;
 }
@@ -122,7 +162,10 @@ export function chooseBridgeLead(
 
   const auction = state.auctionRecord ?? [];
   const partnerSeat = partnerOf(seat);
-  const partnerSuits = suitsBidBy(auction, [partnerSeat]);
+  const artificial = artificialPartnerStrains(auction, seat, partnerSeat);
+  const partnerSuits = new Set(
+    [...suitsBidBy(auction, [partnerSeat])].filter((s) => !artificial.has(s)),
+  );
   const declaringSide = teamOf(partnerships, contract.declarer);
   const oppSeats = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => teamOf(partnerships, s) === declaringSide);
   const oppSuits = suitsBidBy(auction, oppSeats);

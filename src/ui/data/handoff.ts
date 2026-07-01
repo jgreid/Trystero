@@ -10,6 +10,7 @@
 // decision.
 
 import type { HandState, SeatIndex } from '../../core/types.js';
+import { controllerOf } from '../../core/types.js';
 import type { SeatStrategyId } from './persistence.js';
 
 export type Seats = readonly [SeatStrategyId, SeatStrategyId, SeatStrategyId, SeatStrategyId];
@@ -31,7 +32,7 @@ export function activeHumanSeatOf(hand: HandState, seats: Seats): SeatIndex | nu
     const cp = hand.phase.currentPlayer;
     // Bridge: the declarer controls (and plays) the dummy's turn, so the human
     // on the clock is the declarer, not the dummy seat.
-    const controller = hand.contract && cp === hand.contract.dummy ? hand.contract.declarer : cp;
+    const controller = controllerOf(hand, cp);
     return seats[controller] === 'human' ? controller : null;
   }
   if (hand.phase.kind === 'passing') {

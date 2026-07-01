@@ -6,18 +6,18 @@
 // so the Saboteur can opt out (v3.0's Saboteur used base scoring only).
 
 import type { Card, HandState, SeatIndex, Suit } from '../core/types.js';
-import { cardPoints, isStandardSuit, STANDARD_SUITS } from '../core/types.js';
+import { cardPoints, isStandardSuit, SEATS } from '../core/types.js';
 import type { TableMemory } from './memory.js';
 import { voidCount } from './memory.js';
 import { wouldWin } from './trickWinner.js';
 
-const pointsTakenInSuit = (wonCards: readonly Card[], suit: Suit): number =>
+export const pointsTakenInSuit = (wonCards: readonly Card[], suit: Suit): number =>
   wonCards.filter((c) => c.suit === suit).reduce((s, c) => s + cardPoints(c.rank), 0);
 
-const rankBehindInSuit = (state: HandState, seat: SeatIndex, suit: Suit): number => {
+export const rankBehindInSuit = (state: HandState, seat: SeatIndex, suit: Suit): number => {
   const mine = pointsTakenInSuit(state.wonCards[seat] ?? [], suit);
   let ahead = 0;
-  for (let i = 0 as SeatIndex; i < 4; i = ((i + 1) as SeatIndex)) {
+  for (const i of SEATS) {
     if (i === seat) continue;
     if (pointsTakenInSuit(state.wonCards[i] ?? [], suit) > mine) ahead++;
   }
@@ -133,5 +133,3 @@ export function argByScore(
   }
   return best;
 }
-
-export { STANDARD_SUITS };
