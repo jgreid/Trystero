@@ -27,6 +27,7 @@ import { determinize } from '../modules/determinize.js';
 import { computeTableMemory } from '../modules/memory.js';
 import { chooseBridgeLead } from './bridgeLead.js';
 import { chooseDeclarerLead } from './bridgeDeclarer.js';
+import type { LeadStyle } from './bridgePersona.js';
 import {
   DDBudgetError,
   ddBestMoves,
@@ -49,6 +50,8 @@ export interface PimcConfig {
    * deterministic runs (tests/bench) — then exactly `maxWorlds` are sampled.
    */
   readonly timeBudgetMs?: number;
+  /** Persona opening-lead disposition for the defensive-lead heuristic. */
+  readonly leadStyle?: LeadStyle;
 }
 
 /** Interactive default: strong, and snappy (sub-second) on the endgame. */
@@ -77,7 +80,7 @@ export interface PimcResult {
 }
 
 /** The partnership-aware rule-based fallback (never overtakes partner). */
-function heuristicCard(ctx: BotContext, legal: readonly Card[]): Card {
+function heuristicCard(ctx: BotContext, legal: readonly Card[], leadStyle: LeadStyle = 'standard'): Card {
   const { state, def, seat } = ctx;
   // Defensive leads (this seat on lead, not declarer/dummy) use the auction-aware
   // opening-lead rules rather than the generic trick-maximiser — the lead is
@@ -89,7 +92,7 @@ function heuristicCard(ctx: BotContext, legal: readonly Card[]): Card {
     state.phase.trick.plays.length === 0
   ) {
     if (seat !== contract.declarer && seat !== contract.dummy) {
-      return chooseBridgeLead(state, seat, legal, def.partnerships);
+      return chooseBridgeLead(state, seat, legal, def.partnerships, leadStyle);
     }
     // Declarer/dummy on lead: draw trumps with control, else fall through.
     const declLead = chooseDeclarerLead(state, seat, legal, def.partnerships);
@@ -119,7 +122,7 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
   // Above the size cap (or in a No-Trump deck the solver can't represent — it
   // only handles the four standard suits), use the heuristic.
   if (myCards.length > config.ddMaxCards) {
-    return { card: heuristicCard(ctx, legal), candidates: [], usedSearch: false };
+    return { card: heuristicCard(ctx, legal, config.leadStyle), candidates: [], usedSearch: false };
   }
 
   // Map each legal card to its solver encoding; the double-dummy "best moves"
@@ -163,7 +166,7 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
   }
 
   if (votes.size === 0) {
-    return { card: heuristicCard(ctx, legal), candidates: [], usedSearch: false };
+    return { card: heuristicCard(ctx, legal, config.leadStyle), candidates: [], usedSearch: false };
   }
 
   // Rank by votes (most-often-optimal); tie-break by higher mean DD value, then

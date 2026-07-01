@@ -40,6 +40,7 @@ import type { Call, Card, Partnerships, SeatIndex, StandardSuit, Strain } from '
 import { STANDARD_SUITS, teamOf } from '../core/types.js';
 import type { BotContext } from './types.js';
 import { isLegalCall, legalCalls } from '../modules/auction.js';
+import { type BridgePersona, STANDARD_PERSONA } from './bridgePersona.js';
 
 type BidCall = Extract<Call, { kind: 'bid' }>;
 type Level = BidCall['level'];
@@ -163,10 +164,13 @@ const PARTNERSHIPS: Partnerships = [[0, 2], [1, 3]];
 const isBid = (c: Call): c is BidCall => c.kind === 'bid';
 
 /**
- * Choose an auction call. Reads the auction off ctx.state.phase; returns a legal
- * call (pass on anything uncertain).
+ * Build a bidder for a given playing-style persona. The returned function reads
+ * the auction off ctx.state.phase and returns a legal call (pass on anything
+ * uncertain). The persona's dials shade the opening / game / slam / competitive
+ * thresholds; `STANDARD_PERSONA` (all neutral) is the tuned baseline.
  */
-export function bridgeBidder(ctx: BotContext): Call {
+export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ctx: BotContext) => Call {
+  return function bridgeBidder(ctx: BotContext): Call {
   const { state, seat, def } = ctx;
   if (state.phase.kind !== 'auction') return { kind: 'pass' };
   const phase = state.phase;
@@ -175,6 +179,13 @@ export function bridgeBidder(ctx: BotContext): Call {
   const hand = state.hands[seat];
   const hcp = highCardPoints(hand);
   const PASS: Call = { kind: 'pass' };
+
+  // Persona shading: shave `shade` points off a threshold (positive = act on
+  // lighter values). Game/slam/compete families each move on one dial.
+  const openHcpMin = persona.openingHcpMin;
+  const game = (base: number): number => base - persona.gameShade;
+  const slam = (base: number): number => base - persona.slamShade;
+  const compete = (base: number): number => base - persona.competeShade;
 
   const legal = (call: Call): boolean => isLegalCall(phase, call, mySide, partnerships);
   const safe = (call: Call): Call => (legal(call) ? call : PASS);
@@ -290,7 +301,7 @@ export function bridgeBidder(ctx: BotContext): Call {
     if (isBalanced(hand) && hcp >= 15 && hcp <= 17) return bid(1, 'notrump');
     if (isBalanced(hand) && hcp >= 20 && hcp <= 21) return bid(2, 'notrump');
     if (hcp >= 22) return bid(2, 'clubs'); // strong, artificial, game-forcing
-    if (hcp >= 13) return bid(1, longestSuit(hand));
+    if (hcp >= openHcpMin) return bid(1, longestSuit(hand));
     if (hcp >= 5 && hcp <= 10) {
       const seven = sevenCardSuit(hand);
       if (seven) return bid(3, seven);       // preemptive 3-level opening
@@ -344,7 +355,7 @@ export function bridgeBidder(ctx: BotContext): Call {
   }
   // Opponents own the contract. Consider a takeout double of a one-level suit
   // opening (classic shape), else overcall our longest suit.
-  if (sb.level === 1 && sb.strain !== 'notrump' && hcp >= 13 &&
+  if (sb.level === 1 && sb.strain !== 'notrump' && hcp >= compete(13) &&
       lengthIn(hand, sb.strain as StandardSuit) <= 2 &&
       STANDARD_SUITS.filter((s) => s !== sb.strain).every((s) => lengthIn(hand, s) >= 3) &&
       legal({ kind: 'double' })) {
@@ -356,8 +367,8 @@ export function bridgeBidder(ctx: BotContext): Call {
     .filter((c): c is BidCall => c.kind === 'bid' && c.strain === suit)
     .sort((a, b) => a.level - b.level)[0];
   if (cheapest) {
-    if (hcp >= 12 && cheapest.level <= 2) return cheapest;
-    if (hcp >= 13 && cheapest.level === 3 && suitLen >= 6) return cheapest;
+    if (hcp >= compete(12) && cheapest.level <= 2) return cheapest;
+    if (hcp >= compete(13) && cheapest.level === 3 && suitLen >= 6) return cheapest;
   }
   return PASS;
 
@@ -470,16 +481,16 @@ export function bridgeBidder(ctx: BotContext): Call {
       if (spades5 && lengthIn(hand, 'spades') >= lengthIn(hand, 'hearts')) return bid(2, 'hearts'); // → spades
       if (hearts5) return bid(2, 'diamonds'); // → hearts
       if (hcp >= 8 && hasFourCardMajor(hand)) return bid(2, 'clubs'); // Stayman
-      if (hcp >= 16) return bid(4, 'notrump'); // quantitative slam try (~31–33)
-      if (hcp >= 10) return bid(3, 'notrump'); // game
+      if (hcp >= slam(16)) return bid(4, 'notrump'); // quantitative slam try (~31–33)
+      if (hcp >= game(10)) return bid(3, 'notrump'); // game
       if (hcp >= 8) return bid(2, 'notrump');  // invite
       return PASS;
     }
     // Opposite 2NT (20–21).
     if (open.level === 2 && O === 'notrump') {
-      if (hcp >= 13) return bid(6, 'notrump'); // ~33+ → small slam
-      if (hcp >= 11) return bid(4, 'notrump'); // ~31–32 → quantitative
-      if (hcp >= 5) return bid(3, 'notrump');  // ~25+ → game
+      if (hcp >= slam(13)) return bid(6, 'notrump'); // ~33+ → small slam
+      if (hcp >= slam(11)) return bid(4, 'notrump'); // ~31–32 → quantitative
+      if (hcp >= game(5)) return bid(3, 'notrump');  // ~25+ → game
       return PASS;
     }
     // Opposite a weak two (preemptive, 5–10).
@@ -513,8 +524,8 @@ export function bridgeBidder(ctx: BotContext): Call {
     // known, so a shapely hand drives game). Slam-going hands ask via Blackwood.
     const fit = support >= 4 || (isMajor(O) && support >= 3);
     if (fit) {
-      if (total >= 19) return bid(4, 'notrump'); // Blackwood (trump = O via support)
-      if (total >= 13) return isMajor(O) ? bid(4, O) : (isBalanced(hand) ? bid(3, 'notrump') : bid(5, O));
+      if (total >= slam(19)) return bid(4, 'notrump'); // Blackwood (trump = O via support)
+      if (total >= game(13)) return isMajor(O) ? bid(4, O) : (isBalanced(hand) ? bid(3, 'notrump') : bid(5, O));
       if (total >= 10) return bid(3, O); // limit raise (invitational)
       // Single raise: 6+ HCP, or a distributional raise on a big (5-card+) fit —
       // partner may have a monster and it costs almost nothing.
@@ -527,7 +538,7 @@ export function bridgeBidder(ctx: BotContext): Call {
       const oneLevel = newSuitAtOneLevel(O);
       if (oneLevel) return bid(1, oneLevel);
     }
-    if (hcp >= 13) return bid(3, 'notrump'); // game values, no fit → notrump game
+    if (hcp >= game(13)) return bid(3, 'notrump'); // game values, no fit → notrump game
     if (hcp >= 11) {
       const twoLevel = newSuitAtTwoLevel(O);
       if (twoLevel) return bid(2, twoLevel); // a natural two-over-one
@@ -577,13 +588,13 @@ export function bridgeBidder(ctx: BotContext): Call {
     // Partner raised my suit. Push on with extras the opening hid.
     if (P.strain === O && O !== 'notrump' && P.level > open.level) {
       if (P.level === 2) {
-        if (total >= 18) return isMajor(O) ? bid(4, O) : (noShortSuit(hand) ? bid(3, 'notrump') : bid(5, O));
+        if (total >= game(18)) return isMajor(O) ? bid(4, O) : (noShortSuit(hand) ? bid(3, 'notrump') : bid(5, O));
         if (total >= 16) return bid(3, O); // game invitation
         return PASS;
       }
       if (P.level === 3) {
-        if (total >= 20) return bid(4, 'notrump');                          // slam try (Blackwood)
-        if (total >= 13) return isMajor(O) ? bid(4, O) : (noShortSuit(hand) ? bid(3, 'notrump') : bid(5, O));
+        if (total >= slam(20)) return bid(4, 'notrump');                    // slam try (Blackwood)
+        if (total >= game(13)) return isMajor(O) ? bid(4, O) : (noShortSuit(hand) ? bid(3, 'notrump') : bid(5, O));
         return PASS;
       }
       return PASS; // partner already forced to game
@@ -591,7 +602,7 @@ export function bridgeBidder(ctx: BotContext): Call {
 
     // Partner responded 1NT (6–10). Only move with real extras.
     if (P.level === 1 && P.strain === 'notrump') {
-      if (hcp >= 18) {
+      if (hcp >= game(18)) {
         const six = longMajorSix(hand);
         return six ? bid(4, six) : bid(3, 'notrump');
       }
@@ -672,7 +683,11 @@ export function bridgeBidder(ctx: BotContext): Call {
     }
     return PASS;
   }
+  };
 }
+
+/** The default (Standard-persona) bidder. Existing call sites import this. */
+export const bridgeBidder = makeBridgeBidder();
 
 /** Strain ordering, low → high (clubs 0 … notrump 4). Local to avoid a module import cycle. */
 function strainRank(s: Strain): number {

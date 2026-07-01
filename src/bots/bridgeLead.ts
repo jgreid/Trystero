@@ -24,6 +24,7 @@
 
 import type { Card, HandState, Partnerships, SeatIndex, StandardSuit, Strain } from '../core/types.js';
 import { STANDARD_SUITS, partnerOf, teamOf } from '../core/types.js';
+import type { LeadStyle } from './bridgePersona.js';
 
 const isHonor = (rank: number): boolean => rank >= 11; // J,Q,K,A
 
@@ -109,6 +110,7 @@ export function chooseBridgeLead(
   seat: SeatIndex,
   legal: readonly Card[],
   partnerships: Partnerships,
+  leadStyle: LeadStyle = 'standard',
 ): Card {
   const contract = state.contract;
   if (!contract || legal.length === 0) return legal[0]!;
@@ -159,7 +161,8 @@ export function chooseBridgeLead(
 
   // 3. vs a suit contract: a small singleton in a side suit is a classic ruff
   //    try. Skip a stiff honour (leading it away is a loser) and the trump suit.
-  if (trump && !isSlam) {
+  //    A passive persona forgoes the ruff try (it can cost a trump trick).
+  if (trump && !isSlam && leadStyle !== 'passive') {
     let stiff: Card | null = null;
     for (const s of STANDARD_SUITS) {
       if (s === trump) continue;
@@ -171,11 +174,12 @@ export function chooseBridgeLead(
     if (stiff) return stiff;
   }
 
-  // 4. vs notrump: fourth-best from the longest, strongest suit we haven't been
-  //    warned off (prefer length, then honour strength, avoiding opponents' suits).
-  if (isNT) {
+  // 4. vs notrump (or an active persona vs anything): fourth-best from the
+  //    longest, strongest suit — the attacking lead that sets up length tricks.
+  if (isNT || leadStyle === 'active') {
     let best: { suit: StandardSuit; cards: Card[] } | null = null;
     for (const s of STANDARD_SUITS) {
+      if (s === trump) continue; // don't "attack" by leading the trump suit
       const cards = suits.get(s);
       if (!cards) continue;
       const better =
@@ -188,21 +192,23 @@ export function chooseBridgeLead(
     if (best) return fourthBestOrLow(best.cards);
   }
 
-  // 5. Safe fallback: the suit least likely to cost a trick. Against a slam,
-  //    prefer a passive trump lead over broaching any honour suit.
+  // 5. Safe fallback: the suit least likely to cost a trick. When cautious
+  //    (against a slam, or a passive persona), prefer a passive trump lead over
+  //    broaching any honour suit.
+  const beCautious = isSlam || leadStyle === 'passive';
   let choice: { suit: StandardSuit; cards: Card[]; risk: number } | null = null;
   for (const s of STANDARD_SUITS) {
     const cards = suits.get(s);
     if (!cards) continue;
     let risk = giftRisk(cards);
     if (s === trump) risk += 1; // mild: leading trumps can cost a trump trick, but is passive
-    if (isSlam && s !== trump && giftRisk(cards) >= 3) risk += 3; // don't gift a slam a trick
+    if (beCautious && s !== trump && giftRisk(cards) >= 3) risk += 3; // don't gift a trick
     if (!choice || risk < choice.risk) choice = { suit: s, cards, risk };
   }
   if (choice) {
-    // Against a slam, if the cheapest side-suit lead still risks an honour and we
-    // hold trumps, lead a low trump instead (fully passive).
-    if (isSlam && trump && choice.risk >= 3) {
+    // If the cheapest side-suit lead still risks an honour and we hold trumps,
+    // lead a low trump instead (fully passive).
+    if (beCautious && trump && choice.risk >= 3) {
       const tr = suits.get(trump);
       if (tr) return tr[tr.length - 1]!;
     }

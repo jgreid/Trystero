@@ -37,7 +37,8 @@
 
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import { bridge } from '../src/games/bridge.js';
-import { bridgeBidder, highCardPoints } from '../src/bots/bridgeBidder.js';
+import { bridgeBidder, makeBridgeBidder, highCardPoints } from '../src/bots/bridgeBidder.js';
+import { BRIDGE_PERSONAS, type BridgePersona } from '../src/bots/bridgePersona.js';
 import { pimcChooseCard, type PimcConfig } from '../src/bots/bridgePlay.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { STANDARD_SUITS, teamOf } from '../src/core/types.js';
@@ -222,13 +223,14 @@ interface Bad {
   readonly severity: number;
 }
 
-function runBidding(N: number, baseSeed: number, numExamples: number, verboseMiss: number): void {
-  console.log(`Trystero Bridge bidding diagnostics — N=${N} boards, seed=${baseSeed}`);
+function runBidding(N: number, baseSeed: number, numExamples: number, verboseMiss: number, persona: BridgePersona): void {
+  console.log(`Trystero Bridge bidding diagnostics — N=${N} boards, seed=${baseSeed}, persona=${persona.name}`);
   console.log(`Yardstick: combined HCP + best fit → expected contract (the human table standard).`);
   console.log('─'.repeat(74));
 
   const dealerRng = mulberry32(baseSeed ^ 0xa11ce);
-  const bidders: Bidder[] = [bridgeBidder, bridgeBidder, bridgeBidder, bridgeBidder];
+  const bidder = makeBridgeBidder(persona) as Bidder;
+  const bidders: Bidder[] = [bidder, bidder, bidder, bidder];
   let missDumped = 0;
 
   let boards = 0;
@@ -452,6 +454,8 @@ async function main(): Promise<void> {
   const numExamples = exArg ? parseInt(exArg.split('=')[1]!, 10) : 6;
   const vmArg = argv.find((a) => a.startsWith('--verbose-miss='));
   const verboseMiss = vmArg ? parseInt(vmArg.split('=')[1]!, 10) : 0;
+  const pArg = argv.find((a) => a.startsWith('--persona='));
+  const persona = BRIDGE_PERSONAS[pArg ? pArg.split('=')[1]! : 'standard'] ?? BRIDGE_PERSONAS.standard!;
 
   if (!Number.isFinite(N) || N <= 0) {
     console.error(`bad N: ${nArg}`);
@@ -460,7 +464,7 @@ async function main(): Promise<void> {
 
   if (argv.includes('--play')) runPlay(N, baseSeed);
   else if (argv.includes('--ab')) await runAB(N, baseSeed);
-  else runBidding(N, baseSeed, numExamples, verboseMiss);
+  else runBidding(N, baseSeed, numExamples, verboseMiss, persona);
 }
 
 void main();

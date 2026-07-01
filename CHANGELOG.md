@@ -8,6 +8,20 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 
 ### Added
 
+- **Bridge playing-style personas (`bots/bridgePersona.ts`).** Strength tiers
+  (Random … Strategist) decide how well a bot searches; a persona decides its
+  *style* within that strength, the way real players are "aggressive," "sound,"
+  "tricky." A persona is a small bag of dials the bidder and opening-lead engine
+  read — opening discipline, game/slam/competitive "shade" (points shaved off a
+  threshold), and lead disposition — so one dial moves a whole family of decisions
+  coherently. Ships **Standard** (the tuned baseline, all dials neutral —
+  behaviour identical to before), **Dasher** (aggressive: light openers, thin
+  games and fragile slams, hard competition, active leads), and **Anchor**
+  (conservative: sound openers, solid games only, quiet competition, passive
+  leads). Wired through `makeStrategistBot({ persona })` (and `makeBridgeBidder`).
+  Over 2000 boards the profiles separate cleanly — pass-out rate Anchor 21% ·
+  Standard 9% · Dasher 2%; slam-reach 33% · 44% · 56% — with no behaviour change
+  when no persona is set. UI seat-selection is the natural follow-up.
 - **Constructive Bridge bidding — the bots now reach their games and slams.** The
   auction bidder (`bots/bridgeBidder.ts`) was deliberately timid: opener bid once
   and passed, responder made at most one non-forcing raise, and 1NT was never

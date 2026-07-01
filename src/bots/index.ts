@@ -28,6 +28,14 @@ export {
   strategistBot,
   makeStrategistBot,
 };
+export { makeBridgeBidder } from './bridgeBidder.js';
+export {
+  BRIDGE_PERSONAS,
+  STANDARD_PERSONA,
+  DASHER_PERSONA,
+  ANCHOR_PERSONA,
+} from './bridgePersona.js';
 export type { Reasoning, StrategistConfig } from './strategist.js';
 export type { BotStrategy, BotContext } from './types.js';
 export type { TacticianStyle } from './styles.js';
+export type { BridgePersona, LeadStyle } from './bridgePersona.js';
