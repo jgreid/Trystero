@@ -6,8 +6,11 @@
 
 import { describe, expect, it } from 'vitest';
 import { gameDefForId } from '../../worker/src/MatchRoom.js';
+// Import the REAL router pattern/parser so drift in the worker's routing is
+// caught here instead of silently diverging from a test-local copy.
+import { MATCH_PATH_RE, parseMatchPath } from '../../worker/src/index.js';
 
-const MATCH_PATH = /^\/match\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)\/ws$/;
+const MATCH_PATH = MATCH_PATH_RE;
 
 describe('worker: gameDefForId', () => {
   it('returns a GameDef for every catalog game id', () => {
@@ -35,12 +38,13 @@ describe('worker: gameDefForId', () => {
 
 describe('worker: /match/:gameId/:matchId/ws routing regex', () => {
   it('matches valid routes and extracts gameId + matchId', () => {
-    const m = '/match/whist/abc123/ws'.match(MATCH_PATH);
-    expect(m).not.toBeNull();
-    if (m !== null) {
-      expect(m[1]).toBe('whist');
-      expect(m[2]).toBe('abc123');
-    }
+    const parsed = parseMatchPath('/match/whist/abc123/ws');
+    expect(parsed).toEqual({ gameId: 'whist', matchId: 'abc123' });
+  });
+
+  it('parseMatchPath returns null for non-match paths', () => {
+    expect(parseMatchPath('/healthz')).toBeNull();
+    expect(parseMatchPath('/match/whist/../etc/ws')).toBeNull();
   });
 
   it('matches alphanumeric, dash, and underscore in match ids', () => {

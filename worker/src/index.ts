@@ -17,13 +17,65 @@ export { MatchRoom };
 
 interface Env {
   readonly MATCH_ROOM: DurableObjectNamespace;
+  /**
+   * Comma-separated origin allowlist (e.g. "https://app.example,https://staging.example").
+   * When set, CORS echoes only allowlisted origins and the WS upgrade rejects
+   * others with 403. When UNSET, CORS is permissive ('*') and the WS path is
+   * open — convenient for local `wrangler dev`, but production deployments
+   * should set this to scope the service to the intended UI origin(s).
+   */
+  readonly ALLOWED_ORIGINS?: string;
 }
 
-const corsHeaders: HeadersInit = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-};
+const CORS_METHODS = 'GET, OPTIONS';
+const CORS_ALLOW_HEADERS = 'Content-Type';
+
+/** Parsed allowlist, or null when unconfigured (permissive dev mode). */
+function allowedOrigins(env: Env): readonly string[] | null {
+  const raw = env.ALLOWED_ORIGINS?.trim();
+  if (!raw) return null;
+  return raw.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+/** Is `origin` permitted? Permissive (true) when no allowlist is configured. */
+function isOriginAllowed(origin: string | null, env: Env): boolean {
+  const list = allowedOrigins(env);
+  if (list === null) return true;
+  return origin !== null && list.includes(origin);
+}
+
+/**
+ * Per-request CORS headers. With no allowlist, wildcard (dev). With an
+ * allowlist, echo the request Origin only when allowlisted (plus `Vary: Origin`);
+ * a disallowed origin gets no ACAO header, so the browser blocks the read.
+ */
+function corsHeadersFor(request: Request, env: Env): Record<string, string> {
+  const base: Record<string, string> = {
+    'Access-Control-Allow-Methods': CORS_METHODS,
+    'Access-Control-Allow-Headers': CORS_ALLOW_HEADERS,
+  };
+  const list = allowedOrigins(env);
+  if (list === null) {
+    base['Access-Control-Allow-Origin'] = '*';
+    return base;
+  }
+  const origin = request.headers.get('Origin');
+  if (origin !== null && list.includes(origin)) {
+    base['Access-Control-Allow-Origin'] = origin;
+    base['Vary'] = 'Origin';
+  }
+  return base;
+}
+
+/** The /match/:gameId/:matchId/ws route pattern (exported so tests use one source). */
+export const MATCH_PATH_RE = /^\/match\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)\/ws$/;
+
+/** Parse a /match/... path into its ids, or null if it doesn't match. */
+export function parseMatchPath(path: string): { gameId: string; matchId: string } | null {
+  const m = path.match(MATCH_PATH_RE);
+  if (m === null) return null;
+  return { gameId: m[1]!, matchId: m[2]! };
+}
 
 // Per-Worker-instance rate limiter for /api/lobby/create-match.
 //
@@ -70,26 +122,26 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
+    const cors = corsHeadersFor(request, env);
 
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: corsHeaders });
+      return new Response(null, { status: 204, headers: cors });
     }
 
     if (path === '/healthz') {
-      return jsonResponse({ ok: true, ts: Date.now() });
+      return jsonResponse({ ok: true, ts: Date.now() }, 200, cors);
     }
 
     if (path === '/api/lobby/create-match') {
-      return handleCreateMatch(url, request);
+      return handleCreateMatch(url, request, cors);
     }
 
-    const match = path.match(/^\/match\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)\/ws$/);
-    if (match !== null) {
-      const [, gameId, matchId] = match as [string, string, string];
-      return handleMatchUpgrade(request, env, gameId, matchId, url);
+    const parsed = parseMatchPath(path);
+    if (parsed !== null) {
+      return handleMatchUpgrade(request, env, parsed.gameId, parsed.matchId, url, cors);
     }
 
-    return new Response('not found', { status: 404, headers: corsHeaders });
+    return new Response('not found', { status: 404, headers: cors });
   },
 };
 
@@ -99,19 +151,24 @@ async function handleMatchUpgrade(
   gameId: string,
   matchId: string,
   url: URL,
+  cors: Record<string, string>,
 ): Promise<Response> {
+  // The WS upgrade bypasses CORS preflight, so gate the Origin here directly.
+  if (!isOriginAllowed(request.headers.get('Origin'), env)) {
+    return new Response('forbidden origin', { status: 403, headers: cors });
+  }
   if (gameDefForId(gameId) === null) {
-    return new Response(`unknown gameId: ${gameId}`, { status: 404, headers: corsHeaders });
+    return new Response(`unknown gameId: ${gameId}`, { status: 404, headers: cors });
   }
   if (request.headers.get('Upgrade') !== 'websocket') {
     return new Response('expected WebSocket upgrade', {
       status: 426,
-      headers: corsHeaders,
+      headers: cors,
     });
   }
   const playerId = url.searchParams.get('playerId') ?? '';
   if (!playerId) {
-    return new Response('missing ?playerId=', { status: 400, headers: corsHeaders });
+    return new Response('missing ?playerId=', { status: 400, headers: cors });
   }
 
   const id = env.MATCH_ROOM.idFromName(`${gameId}:${matchId}`);
@@ -128,32 +185,32 @@ async function handleMatchUpgrade(
   return stub.fetch(forwarded);
 }
 
-function handleCreateMatch(url: URL, request: Request): Response {
+function handleCreateMatch(url: URL, request: Request, cors: Record<string, string>): Response {
   const ip = clientIp(request);
   if (!checkCreateMatchLimit(ip)) {
     return new Response('rate limited: too many match-creation requests', {
       status: 429,
       headers: {
-        ...corsHeaders,
+        ...cors,
         'Retry-After': String(Math.ceil(CREATE_MATCH_WINDOW_MS / 1000)),
       },
     });
   }
   const game = url.searchParams.get('game') ?? '';
   if (gameDefForId(game) === null) {
-    return new Response(`unknown game: ${game}`, { status: 404, headers: corsHeaders });
+    return new Response(`unknown game: ${game}`, { status: 404, headers: cors });
   }
   // Random 12-char ID. crypto.randomUUID is available in Workers; we slice
   // it for a friendlier URL. Collisions over 48 bits are extraordinarily
   // unlikely for human-scale match counts.
   const matchId = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
   const wsUrl = `${url.origin.replace(/^http/, 'ws')}/match/${game}/${matchId}/ws`;
-  return jsonResponse({ matchId, url: wsUrl });
+  return jsonResponse({ matchId, url: wsUrl }, 200, cors);
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(body: unknown, status = 200, cors: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json', ...corsHeaders },
+    headers: { 'Content-Type': 'application/json', ...cors },
   });
 }
