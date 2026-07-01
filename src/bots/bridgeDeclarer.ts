@@ -67,3 +67,56 @@ export function chooseDeclarerLead(
   if (myTrumps.length === 0) return null;
   return myTrumps[0]!;
 }
+
+const RANKS_HONOR_KQ = new Set([13, 12]);
+
+/**
+ * Notrump hold-up. When a defender attacks a suit in which our side has a single
+ * ace stopper, ducking early rounds severs the defenders' communication in that
+ * suit (the classic "rule of seven": duck 7 − (our combined length) times). The
+ * greedy trick-maximiser instead grabs the ace on the first round, handing the
+ * defenders a running suit once they regain the lead.
+ *
+ * Called when the declarer/dummy seat is FOLLOWING a defender's lead. Returns the
+ * card to duck with, or null to defer to the trick-maximiser (which will win).
+ * Reads only public info plus the declarer's own two hands.
+ */
+export function chooseDeclarerFollow(
+  state: HandState,
+  _seat: SeatIndex,
+  legal: readonly Card[],
+  _partnerships: Partnerships,
+): Card | null {
+  const contract = state.contract;
+  if (!contract || contract.strain !== 'notrump') return null;
+  if (state.phase.kind !== 'playing') return null;
+  const trick = state.phase.trick;
+  if (trick.plays.length === 0) return null; // we are leading, not following
+  const led = trick.leadSuit;
+  if (led === null || led === 'wizard' || led === 'jester') return null;
+  const suit = led as StandardSuit;
+
+  // Only hold up against a DEFENSIVE attack (a defender led the suit).
+  const leader = trick.plays[0]!.seat;
+  if (leader === contract.declarer || leader === contract.dummy) return null;
+
+  // I must be following the suit, hold the ace (the stopper), and have a low card
+  // to duck with (a stiff ace can't be held up).
+  const myInSuit = legal.filter((c) => c.suit === suit);
+  if (!myInSuit.some((c) => c.rank === 14)) return null;
+  const low = myInSuit.filter((c) => c.rank !== 14).sort((a, b) => a.rank - b.rank)[0];
+  if (!low) return null;
+
+  // Single stopper only: no King or Queen in the combined holding (with a second
+  // high card there's a stopper to spare, or partner may already be winning).
+  const declS = (state.hands[contract.declarer] ?? []).filter((c) => c.suit === suit);
+  const dummyS = (state.hands[contract.dummy] ?? []).filter((c) => c.suit === suit);
+  const combined = [...declS, ...dummyS];
+  if (combined.some((c) => RANKS_HONOR_KQ.has(c.rank))) return null;
+
+  const holdUp = Math.max(0, 7 - combined.length); // rule of seven
+  const roundsPlayed = state.completedTricks.filter((t) => t.leadSuit === suit).length;
+  if (roundsPlayed >= holdUp) return null; // time to take the ace — win normally
+
+  return low; // duck
+}

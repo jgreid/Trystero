@@ -3,9 +3,9 @@
 // ruffing value, and never in notrump.
 
 import { describe, expect, it } from 'vitest';
-import { chooseDeclarerLead } from '../src/bots/bridgeDeclarer.js';
+import { chooseDeclarerLead, chooseDeclarerFollow } from '../src/bots/bridgeDeclarer.js';
 import { BRIDGE_PARTNERSHIPS } from '../src/games/bridge.js';
-import type { Card, Contract, HandState, Strain, StandardSuit, SeatIndex } from '../src/core/types.js';
+import type { Card, CompletedTrick, Contract, HandState, Strain, StandardSuit, SeatIndex } from '../src/core/types.js';
 
 function h(clubs: number[], diamonds: number[], hearts: number[], spades: number[]): Card[] {
   const out: Card[] = [];
@@ -58,5 +58,58 @@ describe('bridge declarer: trump management', () => {
     const decl = h([10, 8, 4], [13, 6], [14, 7, 3], [14, 13, 12, 11, 5]);
     const dummy = h([9, 5, 3], [9, 4, 2], [8, 5, 2], [9, 7, 4, 2]);
     expect(declLead({ decl, dummy, strain: 'notrump' })).toBeNull();
+  });
+});
+
+// ─── Notrump hold-up (rule of seven) ──────────────────────────────────────────
+
+const heart = (rank: number): Card => ({ suit: 'hearts', rank, id: `hearts-${rank}` });
+const priorHeartTrick = (): CompletedTrick =>
+  ({ plays: [{ seat: 1 as SeatIndex, card: heart(2) }], leadSuit: 'hearts', trumpSuit: null, winner: 0 as SeatIndex });
+
+/** Declarer (seat 0) follows a heart led by defender seat 3, in the given strain. */
+function declFollow(opts: { decl: Card[]; dummyHearts: number[]; strain: Strain; rounds?: number; leader?: SeatIndex }): Card | null {
+  const contract: Contract = { level: opts.strain === 'notrump' ? 3 : 4, strain: opts.strain, doubling: 'none', declarer: 0 as SeatIndex, dummy: 2 as SeatIndex };
+  const dummy = opts.dummyHearts.map(heart);
+  const state = {
+    handNumber: 1, dealer: 0 as SeatIndex, hands: [opts.decl, [], dummy, []], wonCards: [[], [], [], []],
+    trump: { suit: opts.strain === 'notrump' ? null : (opts.strain as StandardSuit), ineligible: null }, breakStatus: {},
+    completedTricks: Array.from({ length: opts.rounds ?? 0 }, priorHeartTrick),
+    bids: [null, null, null, null], contract,
+    phase: {
+      kind: 'playing',
+      trick: { leadSuit: 'hearts' as StandardSuit, plays: [{ seat: (opts.leader ?? 3) as SeatIndex, card: heart(6) }] },
+      currentPlayer: 0 as SeatIndex,
+      tricksPlayed: opts.rounds ?? 0,
+    },
+  } as unknown as HandState;
+  return chooseDeclarerFollow(state, 0 as SeatIndex, opts.decl, BRIDGE_PARTNERSHIPS);
+}
+
+describe('bridge declarer: notrump hold-up (rule of seven)', () => {
+  it('ducks with a lone ace on the first round (combined 5 → hold up twice)', () => {
+    const decl = h([10, 8, 4], [13, 6, 2], [14, 5, 3], [9, 7]); // ♥ A 5 3
+    expect(declFollow({ decl, dummyHearts: [7, 4], strain: 'notrump' })).toMatchObject({ suit: 'hearts', rank: 3 });
+  });
+
+  it('takes the ace once the hold-up count is used up', () => {
+    const decl = h([10, 8, 4], [13, 6, 2], [14, 5, 3], [9, 7]);
+    // combined 5 → hold up 2; two heart rounds already played → win now.
+    expect(declFollow({ decl, dummyHearts: [7, 4], strain: 'notrump', rounds: 2 })).toBeNull();
+  });
+
+  it('does not hold up with a second stopper (a king in the combined holding)', () => {
+    const decl = h([10, 8, 4], [13, 6, 2], [14, 5, 3], [9, 7]);
+    expect(declFollow({ decl, dummyHearts: [13, 4], strain: 'notrump' })).toBeNull(); // ♥K in dummy
+  });
+
+  it('does not hold up in a suit contract', () => {
+    const decl = h([10, 8, 4], [13, 6, 2], [14, 5, 3], [9, 7]);
+    expect(declFollow({ decl, dummyHearts: [7, 4], strain: 'spades' })).toBeNull();
+  });
+
+  it('does not hold up when partner (declarer side) led the suit', () => {
+    const decl = h([10, 8, 4], [13, 6, 2], [14, 5, 3], [9, 7]);
+    expect(declFollow({ decl, dummyHearts: [7, 4], strain: 'notrump', leader: 2 as SeatIndex })).toBeNull();
   });
 });

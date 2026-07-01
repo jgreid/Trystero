@@ -26,7 +26,7 @@ import type { Card, HandState, StandardSuit } from '../core/types.js';
 import { determinize } from '../modules/determinize.js';
 import { computeTableMemory } from '../modules/memory.js';
 import { chooseBridgeLead } from './bridgeLead.js';
-import { chooseDeclarerLead } from './bridgeDeclarer.js';
+import { chooseDeclarerLead, chooseDeclarerFollow } from './bridgeDeclarer.js';
 import type { LeadStyle } from './bridgePersona.js';
 import {
   DDBudgetError,
@@ -87,16 +87,22 @@ function heuristicCard(ctx: BotContext, legal: readonly Card[], leadStyle: LeadS
   // often the whole hand and the endgame solver can't undo a trick given away on
   // it. Declarer's leads and all follow-play stay on the trick-maximiser.
   const contract = state.contract;
-  if (
-    contract && def.partnerships && state.phase.kind === 'playing' &&
-    state.phase.trick.plays.length === 0
-  ) {
-    if (seat !== contract.declarer && seat !== contract.dummy) {
+  if (contract && def.partnerships && state.phase.kind === 'playing') {
+    const onLead = state.phase.trick.plays.length === 0;
+    const declarerSide = seat === contract.declarer || seat === contract.dummy;
+    if (onLead && !declarerSide) {
       return chooseBridgeLead(state, seat, legal, def.partnerships, leadStyle);
     }
-    // Declarer/dummy on lead: draw trumps with control, else fall through.
-    const declLead = chooseDeclarerLead(state, seat, legal, def.partnerships);
-    if (declLead) return declLead;
+    if (onLead && declarerSide) {
+      // Declarer/dummy on lead: draw trumps with control, else fall through.
+      const declLead = chooseDeclarerLead(state, seat, legal, def.partnerships);
+      if (declLead) return declLead;
+    }
+    if (!onLead && declarerSide) {
+      // Declarer/dummy following a defensive lead: hold up a lone stopper (NT).
+      const duck = chooseDeclarerFollow(state, seat, legal, def.partnerships);
+      if (duck) return duck;
+    }
   }
   const mem = computeTableMemory(state);
   return trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null);

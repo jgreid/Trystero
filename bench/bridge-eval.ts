@@ -342,6 +342,8 @@ function runPlay(N: number, baseSeed: number): void {
   let made = 0;
   let resultSum = 0; // Σ (declarerTricks − contractTricks)
   const gameContracts = { total: 0, made: 0 };
+  const gameNT = { total: 0, made: 0 };
+  const gameSuit = { total: 0, made: 0 };
   // Game make-rate split by the declaring side's combined HCP (sound vs thin),
   // and the down-margin distribution — to separate correct aggression (thin
   // games that are +EV but coin-flips) from misplay / real overbids.
@@ -370,7 +372,9 @@ function runPlay(N: number, baseSeed: number): void {
       const bucket = hcp < 25 ? '≤24' : hcp <= 27 ? '25–27' : hcp <= 30 ? '28–30' : '31+';
       const gb = gameByHcp.get(bucket) ?? { total: 0, made: 0 };
       gb.total++;
-      if (dt >= need) { gameContracts.made++; gb.made++; }
+      const strainBucket = c.strain === 'notrump' ? gameNT : gameSuit;
+      strainBucket.total++;
+      if (dt >= need) { gameContracts.made++; gb.made++; strainBucket.made++; }
       else if (need - dt === 1) downOne++;
       else downMore++;
       gameByHcp.set(bucket, gb);
@@ -382,6 +386,8 @@ function runPlay(N: number, baseSeed: number): void {
   console.log(`Contracts played:        ${played}`);
   console.log(`Made:                    ${made}  (${pct(made, played)})`);
   console.log(`Game contracts made:     ${gameContracts.made}/${gameContracts.total}  (${pct(gameContracts.made, gameContracts.total)})`);
+  console.log(`   notrump games:        ${gameNT.made}/${gameNT.total}  (${pct(gameNT.made, gameNT.total)})`);
+  console.log(`   suit games:           ${gameSuit.made}/${gameSuit.total}  (${pct(gameSuit.made, gameSuit.total)})`);
   for (const bucket of ['≤24', '25–27', '28–30', '31+']) {
     const gb = gameByHcp.get(bucket);
     if (gb) console.log(`   declarer ${bucket.padEnd(5)} HCP:  ${String(gb.made).padStart(3)}/${String(gb.total).padStart(3)}  (${pct(gb.made, gb.total)})`);

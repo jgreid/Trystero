@@ -65,16 +65,23 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
   untouched). It also surfaces the next bottleneck: declarer's *early* play (trump
   management, suit establishment) is now the weaker half and is the natural
   follow-up.
-- **Bridge declarer trump management (`bots/bridgeDeclarer.ts`).** The card play
-  only solves the last ~7 cards double-dummy; before that the generic
-  trick-maximiser never leads a trump on its own, so a suit-contract declarer
-  never *drew* trumps and leaked solid contracts to defensive ruffs. The
-  Strategist's declarer now pulls the defenders' trumps when it has control (and
-  no ruffing value in the short hand), reading only public info plus its own two
-  hands. Over 400 self-play boards this lifts declarer's make-rate **54% → 58%**
-  and, on the solid 28–30 HCP games it had been misplaying, **65% → 71%** — the
-  half of the game the improved opening leads had exposed. Suit establishment and
-  notrump hold-up are the natural next declarer levers.
+- **Bridge declarer play — trump management + notrump hold-up (`bots/bridgeDeclarer.ts`).**
+  The card play only solves the last ~7 cards double-dummy; before that the
+  generic trick-maximiser never leads a trump on its own, so a suit-contract
+  declarer never *drew* trumps and leaked solid contracts to defensive ruffs. The
+  Strategist's declarer now (a) pulls the defenders' trumps when it has control
+  and no ruffing value in the short hand, and (b) plays the notrump **hold-up**
+  (the rule of seven — ducking a defender's long-suit lead with a lone ace to sever
+  their communication). Both read only public info plus the declarer's own two
+  hands. Trump management lifts declarer's make-rate **54% → 58%** over 400
+  self-play boards and, on the solid 28–30 HCP games it had been misplaying,
+  **65% → 71%**. The hold-up is bench-neutral (the trick-maximiser already plays
+  second-hand-low, and the double-dummy endgame recovers many hold-up positions),
+  but it is correct play that matters more against human defenders than against
+  the bench's double-dummy defence. Deeper exact play is *not* the cheap next
+  lever: measured double-dummy solve cost is ~13 ms at 6 cards/hand but ~490 ms at
+  8, so pushing the endgame solver deeper (which would improve declarer and
+  defence together) needs a faster solver — the highest-value future direction.
 - **Bridge bot evaluation harness (`bench/bridge-eval.ts`).** Simulates N boards
   and grades bidding (HCP + fit → expected contract) and play (replays each board
   with PIMC, reporting contract make-rate, defensive set-rate, and result vs
