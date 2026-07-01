@@ -1,8 +1,10 @@
 // Trick resolution.
 //
-// One universal function handles all five games. The wizard/jester checks are
-// no-ops for non-Wizard decks (no specials present), so this works correctly
-// for SS / Whist / Oh Hell / Hearts and also handles Wizard's edge cases:
+// One universal function resolves the winner for every game (currently nine).
+// The trump/lead logic is generic; the wizard/jester checks are no-ops for
+// non-Wizard decks (no specials present), so it works for every standard-deck
+// game (SS / Whist / Oh Hell / Hearts / Spades / Diminishing Whist / Bridge /
+// Bridge IMPs) and also handles Wizard's edge cases:
 //
 //   1. First wizard played wins (always — beats trump, beats lead).
 //   2. Effective lead = first non-special card's suit. A led JESTER "fixes" the

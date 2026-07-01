@@ -53,6 +53,7 @@ src/ui/
 │   ├── useTournament.ts     sync / chunked tournament run loop
 │   ├── useSpeechBus.ts      bot-move → per-seat speech events
 │   ├── useKeyboardShortcuts.ts  global ? / , / Esc bindings
+│   ├── useFocusTrap.ts      cycle Tab/Shift+Tab within a dialog; restore focus on close
 │   └── useReplayRecorder.ts snapshot accumulator keyed by phase progress
 └── data/                    pure helpers (no React)
     ├── gameCatalog.tsx      GameId → GameDef + scoreboardKind metadata
@@ -113,8 +114,11 @@ modal pick up new entries automatically via the catalog.
 - All modal dialogs use `role="dialog"` + `aria-modal="true"` + `aria-label`.
 - The hidden `<LiveAnnouncer>` is the single `aria-live="polite"` region for
   trick winners and phase changes.
-- Focus trapping for modals is not yet implemented — Tab can escape an open
-  modal. Tracked as a follow-up. The Esc-to-close shortcut compensates.
+- The welcome/picker modals trap focus via `useFocusTrap` (Tab/Shift+Tab cycle
+  within the dialog; focus returns to the opener on close), complementing
+  Esc-to-close. `SettingsModal`, `HandSummaryModal`, `ReplayViewer`,
+  `TournamentSummary`, and `HandoffOverlay` render their own `role="dialog"`
+  chrome and do not yet share this trap.
 - Seat 0's hand fan is keyboard-navigable: arrow keys move focus, Enter
   plays. Disabled cards have `aria-disabled="true"`.
 

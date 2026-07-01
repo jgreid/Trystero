@@ -464,7 +464,11 @@ export interface GameDef {
   /** Match winner: lowest cumulative score (Hearts) or highest. */
   readonly lowScoreWins: boolean;
 
-  /** Bot-specific hints. Currently only Strategist (MCTS) and Tactician read these. */
+  /**
+   * Bot-specific hints. Tactician, Saboteur, and Specialist read `tacticianStyle`;
+   * Forecaster and Strategist read the reward fields (via bots/reward.ts), and the
+   * Strategist also reads `useDoubleDummy`. The engine itself consumes none of them.
+   */
   readonly botHints: BotHints;
 
   readonly rulesText: string;
@@ -481,8 +485,9 @@ export interface BotHints {
    * the exploit term in [0,1]. For lowScoreWins games this is the maximum
    * possible avoided-points (e.g. Hearts = 26). For negative-payoff games
    * (Wizard), this is the *span*: maxPositive − minNegative + the shift.
-   * If omitted, computed at validation time as `maxPositivePayoff +
-   * negativeScoreShift`.
+   * Games with a bid/trick payoff formula can derive it via
+   * `bidPayoffRange(payoff, handSize)` in modules/scoring.ts (`scale = max − min`),
+   * as Wizard does; the others hard-code the constant.
    */
   readonly mctsRewardScale: number;
   /**

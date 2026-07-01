@@ -1,6 +1,6 @@
 // Per-seat bot panel. Horizontal variant for North; vertical for East/West.
-// Sprint 1 ships a simplified port — no speech bubbles yet (Sprint 4), no bid
-// badge yet (Sprint 2). Structural parity with artifact/trystero.jsx:3476-3730.
+// Renders name, score, trick/hand counts, chips, and (when present) a speech
+// bubble. No bid badge yet.
 
 import type { SeatPosition } from '../data/seatPosition.js';
 import type { CSSProperties } from 'react';

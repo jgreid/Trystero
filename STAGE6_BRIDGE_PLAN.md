@@ -8,6 +8,12 @@
 > "Stage 7 deferred" — those were planned phases that have since shipped. For the current,
 > authoritative state see [`CHANGELOG.md`](./CHANGELOG.md); for the deferred roadmap (par-IMPs,
 > matchpoints, new games) see [`GAME_IMPROVEMENTS.md`](./GAME_IMPROVEMENTS.md).
+>
+> **As-shipped correction:** the Bridge wire changes (the `call` move; the
+> `contract`/`dummy`/`vulnerability`/`auctionRecord` projection fields) landed
+> *additively within `WIRE_VERSION` 2* — there was no 2→3 bump and no
+> `migrations/v2-to-v3.ts`. The "2 → 3" / "v2→v3" references in §10, §13/§14 and
+> the scope list describe the as-planned approach, not what shipped.
 
 ## Implementation status
 

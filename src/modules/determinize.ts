@@ -6,8 +6,11 @@
 // respecting inferred voids.
 //
 // Void-aware deal: sort opponents by descending void count and fill the most
-// constrained first. If a dead end is hit, retry up to 4 times with reshuffles;
-// fall back to unconstrained shuffle as a last resort.
+// constrained first. If a dead end is hit, retry with fresh reshuffles up to
+// MAX_RETRIES (16) times; if the void constraints remain infeasible, throw
+// DeterminizeFailedError (callers catch it and skip the sample). There is no
+// unconstrained-shuffle fallback — that would deal into voided suits and
+// corrupt the void inference the whole determinization depends on.
 //
 // Wizard specials (suit='wizard' / 'jester') have no standard suit and
 // therefore can never violate a void constraint — they're allocated freely.

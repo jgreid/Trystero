@@ -528,8 +528,10 @@ const bridgeRole = (contract: Contract, seat: SeatIndex): string =>
 // board's own raw partnership swing against zero and award the IMPs to the side
 // that won the board, racing to an IMP target. This keeps the appeal of IMP play
 // — the non-linear table compresses big numbers so a single doubled game can no
-// longer run away with the match — without needing a double-dummy par solver
-// (which the repo doesn't have). It rides the existing per-hand scoring + sum-to-
+// longer run away with the match — without needing a double-dummy par
+// calculation. (The repo ships an exact double-dummy trick solver in
+// modules/doubleDummy.ts, used by the Bridge bot, but no par-enumeration layer
+// over candidate strains/declarers on top of it.) It rides the existing per-hand scoring + sum-to-
 // target aggregation unchanged: the stage simply writes IMP values instead of
 // raw points. Those values are on the continuous BBO-style scale (`impScale`, to
 // one decimal) rather than whole table IMPs — heads-up IMPs are whole numbers,
@@ -589,7 +591,9 @@ const handHcp = (cards: readonly Card[]): number =>
  * leaves no contract to score against zero). Only genuine game-or-better values
  * (≈25 combined HCP) return a non-zero par; a weaker passed-out board is a wash,
  * because passing it out was not clearly an error. The honest double-dummy par
- * remains future work (it needs a solver — see GAME_IMPROVEMENTS.md).
+ * remains future work: the DD trick solver exists (modules/doubleDummy.ts), but
+ * the par-search over candidate contracts on top of it does not — see
+ * GAME_IMPROVEMENTS.md.
  */
 export function estimatePassoutPar(combinedHcp: number, vul: boolean): number {
   if (combinedHcp >= 37) return vul ? 2210 : 1510; // grand slam

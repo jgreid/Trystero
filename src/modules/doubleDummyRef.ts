@@ -4,7 +4,8 @@
 // (tests/doubleDummyDifferential.test.ts) can assert that the optimized
 // `doubleDummy.ts` returns byte-identical trick counts on positions too large for
 // the brute-force reference. Do NOT optimize this file — that would defeat its
-// purpose. Delete it once the optimization work lands and is trusted (Phase 4).
+// purpose. Keep it in tree as the frozen differential oracle for as long as
+// `doubleDummy.ts` is trusted to be correct by comparison against it.
 //
 // ─────────────────────────────────────────────────────────────────────────────
 //

@@ -1,7 +1,7 @@
 // MatchRoom — Durable Object that owns one trick-taking match.
 //
 // Wraps the Stage 3 InProcessServer with a standard WebSocket per-DO
-// pattern: the DO stays alive while any WebSocket is connected, the
+// pattern: the DO stays alive while it is connected AND active, the
 // InProcessServer's match state (current hand, scores, seat bindings,
 // stateVersion) lives in-memory throughout, and broadcasts naturally
 // reach every connected client because their sinks are real closures.
@@ -13,16 +13,19 @@
 // instance and survives mid-match transport drops (the wire protocol's
 // `rejoin` reconnects on the same instance). It is lost on a hard restart
 // with no connected clients — a deploy, or the idle-timeout alarm evicting
-// a room after IDLE_TIMEOUT_MS of message silence (see `alarm()` below) —
-// which restarts the match from scratch, acceptable for short trick-taking
-// matches.
+// a room after IDLE_TIMEOUT_MS of *inbound-message* silence (see `alarm()`
+// below) — which restarts the match from scratch, acceptable for short
+// trick-taking matches. Note that idle eviction keys off message silence,
+// not raw connection liveness, so it is itself a mid-match state-loss path:
+// a room with connected-but-silent sockets can be evicted. Browser clients
+// send a periodic keepalive `ping` (see the UI's useRemoteMatch) so an active
+// table stays well inside the timeout even during slow human turns.
 //
 // Hibernation deliberately NOT used: the Hibernation API requires the
 // in-memory server state to be reconstructible from serialized data,
 // which would mean snapshotting the full InProcessServer (match, hand,
 // stateVersion, seatBindings) into DurableObjectStorage on every move.
-// That's a real implementation, deferred. "Stay alive while active" is
-// correct semantics with no state-loss footguns.
+// That's a real implementation, deferred.
 //
 // Future work to enable hibernation safely:
 //   - Add (de)serialization to InProcessServer covering match, hand,

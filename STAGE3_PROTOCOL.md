@@ -112,8 +112,9 @@ type ClientMessage =
 ```
 
 Initiates a fresh session. Server replies with `welcome` (seat assignment,
-`resumed: false`) or `error` (`wire-version-mismatch`,
-`match-not-started`).
+`resumed: false`) or `error` (`wire-version-mismatch`, `role-conflict` when the
+`playerId` is already bound in a spectator role, `table-full` when all four
+seats are already assigned).
 
 If the `playerId` is already bound to a seat, the server treats the join
 as a reconnect and routes to rejoin semantics — the same playerId can't
@@ -190,9 +191,12 @@ Three guards:
    server rejects with `stale-state` and the client resyncs from the
    next `state` push. Optimistic concurrency, no locks.
 
-3. **`move`** is the engine `Move` tagged union — `bid | passSelect | play`.
-   Server validates via `validateMove` and rejects with `not-your-turn`
-   or `illegal-move` if necessary.
+3. **`move`** is the engine `Move` tagged union — `bid | call | passSelect | play`.
+   The Bridge `call` move is `{ kind: 'call', seat, call }` where `call` is
+   `{kind:'bid', level, strain} | {kind:'pass'} | {kind:'double'} | {kind:'redouble'}`
+   (level 1–7; strain one of clubs|diamonds|hearts|spades|notrump). Server
+   validates via `validateMove` and rejects with `not-your-turn` or
+   `illegal-move` if necessary.
 
 ### `ping`
 
@@ -273,6 +277,9 @@ Codes:
 - `match-over` — `move` arrived after match end
 - `rejoin-failed` — `rejoin` for an unbound `playerId`
 - `spectate-failed` — `spectate` for a `playerId` that's already seated
+- `table-full` — all four seats are already assigned; a `join` has no room
+- `role-conflict` — `playerId` is already bound in the incompatible role (a
+  spectator attempting to `join` as a seated player, or vice versa)
 
 ### `pong`
 
@@ -303,13 +310,21 @@ can render without polling.
 - `wonCards`: per-seat won-card piles (public)
 - `completedTricks`: full history
 - `trump`, `breakStatus`, `bids`: verbatim from server state
+- `contract`: the resolved Bridge contract, or null (non-Bridge / pre-auction)
+- `dummySeat` / `dummyHand`: the exposed dummy's seat and full hand once the
+  opening lead is played (both null until then). This is the one sanctioned
+  relaxation of hidden-hand hiding — after the lead the dummy's cards are
+  public, so every view reveals them.
+- `auctionRecord`: the completed Bridge auction (empty for non-auction games)
+- `vulnerability`: this board's per-partnership NS/EW vulnerability (Bridge)
 - `phase`: see below
 
 `projectForSpectator(state)` produces a `SpectatorView`:
 
 - `kind: 'spectator'`
 - **No `seat`, no `hand`**
-- Same public fields as PlayerView
+- Same public fields as PlayerView, including the Bridge fields above
+  (`contract`, `dummySeat`/`dummyHand`, `auctionRecord`, `vulnerability`)
 - Passing selections **always masked** — `awaiting` or `committed`,
   never `visible`
 

@@ -152,7 +152,7 @@ Run the whole suite with `npm test`. The notable files (see `tests/`):
 | Test file                       | What it pins down                                                        |
 |---------------------------------|--------------------------------------------------------------------------|
 | `engine.test.ts`                | Full-hand completion per game, scoring invariants, illegal-move rejection. |
-| `smoke.test.ts`                 | Every non-Strategist bot × every game × 25 hands (1350 hands across 9 games). The big regression net. |
+| `smoke.test.ts`                 | Every non-Strategist bot × every game × 25 hands (1125 hands across 9 games). The big regression net. |
 | `strategist.test.ts`            | Strategist completes every game; reasoning peek; cache invalidation; reward inversion. |
 | `botStrength.test.ts`           | Tactician > Random (≥35%), Saboteur < Tactician (≤18%), Forecaster > Random (Whist). |
 | `trickWinner.test.ts`           | Wizard precedence, jester-led, effective lead.                           |

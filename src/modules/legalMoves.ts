@@ -142,9 +142,9 @@ export const cannotLeadSpadesUntilBroken: LegalMoveRule = (state, seat) => {
  * narrowing will not — write the composition by hand in that case.
  *
  * Existing usage:
- *   - Hearts: intersectLegalMoves(must2C, mustFollow, cantLeadHearts).
- *     All three are state-conditional and produce subsets of the full hand,
- *     so intersection is correct.
+ *   - Hearts: intersectLegalMoves(must2C, mustFollow, cantLeadHearts,
+ *     noPointsOnFirstTrick). All four are state-conditional and produce subsets
+ *     of the full hand, so intersection is correct.
  */
 export function intersectLegalMoves(...rules: readonly LegalMoveRule[]): LegalMoveRule {
   if (rules.length === 0) return allInHand;
