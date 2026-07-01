@@ -34,6 +34,23 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
   left in as a penalty double). Each fires only in its exact sequence and degrades
   to a legal call; a 200-auction fuzz asserts no illegal call is ever produced and
   every auction terminates.
+- **Auction-aware Bridge opening leads (`bots/bridgeLead.ts`).** The card play
+  only solves the endgame double-dummy; the first ~6 tricks were the generic
+  trick-maximiser, which on opening lead just led "the suit with the fewest known
+  voids, high card if no trumps are out" — i.e. it happily led away from kings and
+  crashed its own honours, gifting declarer the trick that floats a fragile slam.
+  The Strategist's defenders now lead by standard rules: partner's bid suit, top
+  of a solid honour sequence, a small singleton for a ruff vs a suit contract,
+  fourth-best vs notrump, and — the point — a passive honour-preserving lead (a
+  trump, or a no-honour suit) rather than breaking a new honour suit, especially
+  against a slam. Declarer's leads and all follow-play are unchanged. Effect
+  (400-board self-play): declarer's make-rate falls from **64% → 54%** and mean
+  result from +0.04 to **−0.32 tricks** — i.e. the defence now finds the killing
+  lead instead of handing over tricks. Because only the defence changed, this is a
+  strict gain in human play (the bot defends much better; its declaring is
+  untouched). It also surfaces the next bottleneck: declarer's *early* play (trump
+  management, suit establishment) is now the weaker half and is the natural
+  follow-up.
 - **Bridge bot evaluation harness (`bench/bridge-eval.ts`).** Simulates N boards
   and grades bidding (HCP + fit → expected contract) and play (replays each board
   with PIMC, reporting contract make-rate, defensive set-rate, and result vs

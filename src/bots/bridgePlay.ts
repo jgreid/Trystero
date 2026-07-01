@@ -25,6 +25,7 @@
 import type { Card, HandState, StandardSuit } from '../core/types.js';
 import { determinize } from '../modules/determinize.js';
 import { computeTableMemory } from '../modules/memory.js';
+import { chooseBridgeLead } from './bridgeLead.js';
 import {
   DDBudgetError,
   ddBestMoves,
@@ -77,6 +78,18 @@ export interface PimcResult {
 /** The partnership-aware rule-based fallback (never overtakes partner). */
 function heuristicCard(ctx: BotContext, legal: readonly Card[]): Card {
   const { state, def, seat } = ctx;
+  // Defensive leads (this seat on lead, not declarer/dummy) use the auction-aware
+  // opening-lead rules rather than the generic trick-maximiser — the lead is
+  // often the whole hand and the endgame solver can't undo a trick given away on
+  // it. Declarer's leads and all follow-play stay on the trick-maximiser.
+  const contract = state.contract;
+  if (
+    contract && def.partnerships && state.phase.kind === 'playing' &&
+    state.phase.trick.plays.length === 0 &&
+    seat !== contract.declarer && seat !== contract.dummy
+  ) {
+    return chooseBridgeLead(state, seat, legal, def.partnerships);
+  }
   const mem = computeTableMemory(state);
   return trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null);
 }
