@@ -4,7 +4,68 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 `artifact/` is the historical baseline; the TypeScript engine + UI port (the
 "v4.x" development lineage) reaches its first stable semver release at **1.0.0**.
 
-## Unreleased
+## 2.0.0 — 2026-07-01
+
+Major release. Promotes the accumulated post-1.0 work — the double-dummy PIMC
+Bridge card-play engine, the constructive Bridge bidder, playing-style personas,
+and a ~2× faster Zobrist double-dummy solver — into a tagged version, alongside a
+full tip-to-tail correctness / robustness / accessibility / security review.
+
+### Fixed (full-codebase review)
+
+- **Engine — `firstLeader` honored on direct-to-play deals.** Games that dealt
+  straight into the playing phase (Whist, Sloppy Seconds, Diminishing Whist, and
+  Hearts' every-4th "hold" hand) hard-coded `currentPlayer: 0`, so **every hand**
+  of the no-bidding games opened with seat 0 regardless of dealer rotation, and
+  Hearts hold hands ignored the holder-of-2♣ rule. `dealHand` now routes a fresh
+  playing phase through `firstLeader`, the single source of truth.
+- **Wizard — a led wizard imposes no follow suit.** Playing a real card after a
+  led wizard wrongly forced later followers to follow that card's suit (and let
+  table-memory infer false voids). A led wizard now sets no suit for the trick.
+- **Spades — standard nil scoring.** A nil bidder's tricks no longer count toward
+  making the partner's contract; they are only ever bags. The MC bid optimizer's
+  nil payoff sign was also inverted (it read breaking a nil as a small *gain*),
+  and the Tactician now ducks under its own nil bid rather than busting it.
+- **Bridge (IMPs) — passed-out boards scored against par.** A four-pass auction
+  hard-coded a zero score and skipped `def.scoring`, making the documented
+  passed-out par-IMP penalty unreachable; the pipeline now runs for passed-out
+  boards.
+- **Bridge bidder — slam sign-offs stay in the agreed trump.** Blackwood /
+  king-ask placements below the artificial ace/king response degraded to PASS,
+  stranding the contract in the response strain; they now bid the cheapest legal
+  level in trump (or NT). A quantitative 4NT over 2NT now needs the 21-count
+  maximum to accept (was a no-op at the 20 minimum).
+- **Wire — `declarerVulnerable` survives the round-trip.** Remote Bridge bots
+  reason over a reconstructed view that dropped the declaring side's
+  vulnerability, so they mis-scored every vulnerable board; it is now re-derived
+  from the (already public) contract + board vulnerability. Added `table-full` /
+  `role-conflict` error codes and made phase-mismatch classification uniform.
+- **Reference server / Worker — hardening.** A reducer throw is now contained to
+  the offending socket instead of crashing the process/DO; outbound backpressure
+  drops a stalled client instead of buffering unboundedly; a leave-then-rejoin on
+  the same socket no longer strands a seated-but-unreachable player; exact
+  optimistic-concurrency on `stateVersion`. The Worker adds a per-room connection
+  cap, oversize-frame rejection, an idle-timeout alarm that evicts silent rooms,
+  and an env-driven CORS/Origin allowlist. A server ping/idle heartbeat reaps
+  half-open sockets. (The `playerId`-as-sole-credential trust model is documented
+  as a known limitation pending session tokens.)
+- **Bots — quality + safety.** The Forecaster evaluates every candidate card on a
+  shared set of determinized worlds (common random numbers), so sampling luck no
+  longer flips the choice (Whist Forecaster win-share 50%→80%); the Strategist
+  isolates each MCTS iteration and honors small hard time budgets tightly; the
+  Specialist throws on an empty legal set instead of returning undefined.
+- **UI / accessibility.** Keyboard card play uses native per-card focus as the
+  single source of truth (the roving highlight could desync from DOM focus so
+  Enter played the wrong card); the live region re-announces repeated identical
+  messages; trick-win announcements resume every hand; the replay viewer renders
+  from the viewer's seat; modals trap focus; the remote "silent drop" fallback no
+  longer leaves the action widgets enabled-but-dead; the tournament hook aborts on
+  unmount; corrupt saved-game blobs are rejected before they can crash a render.
+- **Tests + docs.** Replaced meaningless bot-strength thresholds (the Wizard case
+  passed even when the bot was worse than Random) with score-based, terminating
+  metrics; made a vacuous reasoning-peek assertion deterministic; the barrel now
+  exports all nine games (guarded by a test); README architecture map, bot list,
+  and "what's next" reconciled with the shipped code.
 
 ### Changed
 
