@@ -115,7 +115,12 @@ export function chooseDeclarerFollow(
   if (combined.some((c) => RANKS_HONOR_KQ.has(c.rank))) return null;
 
   const holdUp = Math.max(0, 7 - combined.length); // rule of seven
-  const roundsPlayed = state.completedTricks.filter((t) => t.leadSuit === suit).length;
+  // Count only rounds the DEFENDERS led — a round declarer led itself doesn't
+  // advance the communication cut and must not consume a hold-up.
+  const roundsPlayed = state.completedTricks.filter((t) => {
+    const ldr = t.plays[0]?.seat;
+    return t.leadSuit === suit && ldr !== undefined && ldr !== contract.declarer && ldr !== contract.dummy;
+  }).length;
   if (roundsPlayed >= holdUp) return null; // time to take the ace — win normally
 
   return low; // duck

@@ -237,6 +237,7 @@ function runBidding(N: number, baseSeed: number, numExamples: number, verboseMis
   let passedOut = 0;
   let passedOutWithGame = 0;
   const owner = { game: 0, gameReached: 0, slam: 0, slamReached: 0, part: 0 };
+  let outbidByOpp = 0; // owning side had game values but the OPPONENTS declared
   let overbid = 0; // reached ≥ game but combined HCP < 23 (thin)
   let contracts = 0;
   // Reached-level histogram for boards whose owning side has game values.
@@ -286,6 +287,7 @@ function runBidding(N: number, baseSeed: number, numExamples: number, verboseMis
       if (gotGame) mb.reachedGame++;
       missByBucket.set(bucket, mb);
       if (!gotGame) {
+        if (c !== null && declSide !== owningSide) outbidByOpp++; // lost to competition, not underbid
         const [a, b] = seatsOf(owningSide);
         bad.push({
           seed,
@@ -314,6 +316,7 @@ function runBidding(N: number, baseSeed: number, numExamples: number, verboseMis
   console.log(`  …that had game values: ${passedOutWithGame}`);
   console.log(`\nOWNING SIDE reaching its level (conservative HCP+fit yardstick):`);
   console.log(`  Game zone boards:      ${owner.game}  →  reached game+ ${owner.gameReached}  (${pct(owner.gameReached, owner.game)})   [MISS ${pct(owner.game - owner.gameReached, owner.game)}]`);
+  console.log(`    …of the misses, outbid by opponents (not underbid): ${outbidByOpp}`);
   console.log(`  Slam zone boards:      ${owner.slam}  →  reached slam ${owner.slamReached}  (${pct(owner.slamReached, owner.slam)})`);
   console.log(`  Thin games (<23 HCP):  ${overbid}  (${pct(overbid, contracts)} of contracts)`);
 

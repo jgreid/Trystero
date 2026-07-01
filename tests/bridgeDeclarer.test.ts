@@ -64,23 +64,27 @@ describe('bridge declarer: trump management', () => {
 // ─── Notrump hold-up (rule of seven) ──────────────────────────────────────────
 
 const heart = (rank: number): Card => ({ suit: 'hearts', rank, id: `hearts-${rank}` });
-const priorHeartTrick = (): CompletedTrick =>
-  ({ plays: [{ seat: 1 as SeatIndex, card: heart(2) }], leadSuit: 'hearts', trumpSuit: null, winner: 0 as SeatIndex });
+const heartTrickLedBy = (seat: SeatIndex): CompletedTrick =>
+  ({ plays: [{ seat, card: heart(2) }], leadSuit: 'hearts', trumpSuit: null, winner: 0 as SeatIndex });
 
 /** Declarer (seat 0) follows a heart led by defender seat 3, in the given strain. */
-function declFollow(opts: { decl: Card[]; dummyHearts: number[]; strain: Strain; rounds?: number; leader?: SeatIndex }): Card | null {
+function declFollow(opts: { decl: Card[]; dummyHearts: number[]; strain: Strain; rounds?: number; declRounds?: number; leader?: SeatIndex }): Card | null {
   const contract: Contract = { level: opts.strain === 'notrump' ? 3 : 4, strain: opts.strain, doubling: 'none', declarer: 0 as SeatIndex, dummy: 2 as SeatIndex };
   const dummy = opts.dummyHearts.map(heart);
+  const completedTricks = [
+    ...Array.from({ length: opts.declRounds ?? 0 }, () => heartTrickLedBy(0 as SeatIndex)), // declarer-led
+    ...Array.from({ length: opts.rounds ?? 0 }, () => heartTrickLedBy(1 as SeatIndex)),      // defender-led
+  ];
   const state = {
     handNumber: 1, dealer: 0 as SeatIndex, hands: [opts.decl, [], dummy, []], wonCards: [[], [], [], []],
     trump: { suit: opts.strain === 'notrump' ? null : (opts.strain as StandardSuit), ineligible: null }, breakStatus: {},
-    completedTricks: Array.from({ length: opts.rounds ?? 0 }, priorHeartTrick),
+    completedTricks,
     bids: [null, null, null, null], contract,
     phase: {
       kind: 'playing',
       trick: { leadSuit: 'hearts' as StandardSuit, plays: [{ seat: (opts.leader ?? 3) as SeatIndex, card: heart(6) }] },
       currentPlayer: 0 as SeatIndex,
-      tricksPlayed: opts.rounds ?? 0,
+      tricksPlayed: completedTricks.length,
     },
   } as unknown as HandState;
   return chooseDeclarerFollow(state, 0 as SeatIndex, opts.decl, BRIDGE_PARTNERSHIPS);
@@ -111,5 +115,13 @@ describe('bridge declarer: notrump hold-up (rule of seven)', () => {
   it('does not hold up when partner (declarer side) led the suit', () => {
     const decl = h([10, 8, 4], [13, 6, 2], [14, 5, 3], [9, 7]);
     expect(declFollow({ decl, dummyHearts: [7, 4], strain: 'notrump', leader: 2 as SeatIndex })).toBeNull();
+  });
+
+  it('counts only defender-led rounds toward the hold-up (a declarer-led round does not consume one)', () => {
+    const decl = h([10, 8, 4], [13, 6, 2], [14, 5, 3], [9, 7]); // combined 5 → hold up twice
+    // One defender-led heart + one declarer-led heart: only 1 defensive round so
+    // far, so we must still duck (the declarer-led round must not count).
+    expect(declFollow({ decl, dummyHearts: [7, 4], strain: 'notrump', rounds: 1, declRounds: 1 }))
+      .toMatchObject({ suit: 'hearts', rank: 3 });
   });
 });

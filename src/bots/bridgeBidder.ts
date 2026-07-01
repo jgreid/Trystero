@@ -215,10 +215,20 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
   // ── Slam machinery (Blackwood / quantitative / 5NT king-ask) ─────────────
   // Checked first: 4NT/5NT own their sequences regardless of the tree below.
 
+  // A completed Jacoby transfer agrees the transferred major, so partner's later
+  // 4NT is Blackwood — NOT a quantitative notrump raise. (agreedTrump() alone
+  // misses this: the transferrer never *names* the major, opener does.)
+  const completedTransferMajor: StandardSuit | null =
+    iOpened1NT && partnerBids.some((b) => b.level === 2 && b.strain === 'diamonds') && myBids.some((b) => b.level === 2 && b.strain === 'hearts')
+      ? 'hearts'
+      : iOpened1NT && partnerBids.some((b) => b.level === 2 && b.strain === 'hearts') && myBids.some((b) => b.level === 2 && b.strain === 'spades')
+        ? 'spades'
+        : null;
+
   // Answer partner's 4NT — Blackwood ace-ask, unless it is a quantitative raise
   // of my own notrump opening (no trump agreed), which I accept/decline instead.
   if (sb && sb.by === partnerSeat && sb.level === 4 && sb.strain === 'notrump') {
-    if (iOpenedNT && !agreedTrump()) {
+    if (iOpenedNT && !agreedTrump() && !completedTransferMajor) {
       const twoNT = myBids.some((b) => b.level === 2 && b.strain === 'notrump');
       const acceptFrom = twoNT ? 20 : 16; // 2NT opener 20–21 / 1NT opener 16–17
       return hcp >= acceptFrom ? bid(6, 'notrump') : PASS;

@@ -196,3 +196,21 @@ describe('takeout doubles', () => {
     expect(c).toEqual(bid(1, 'spades'));
   });
 });
+
+describe('Jacoby transfer then 4NT is Blackwood, not quantitative', () => {
+  it('opener answers the ace step after 1NT – 2♦ (transfer) – 2♥ – 4NT', () => {
+    // Opener (seat 0) opened 1NT with two aces and completed a heart transfer;
+    // partner's 4NT is Blackwood (hearts agreed), so answer 5♥ = two aces —
+    // NOT a quantitative 6NT/pass.
+    const opener = hand([14, 13, 6], [14, 8, 5], [13, 7, 4], [11, 10, 3, 2]); // ♣AK ♦A ♥K ♠J = 15, 2 aces
+    expect(opener.filter((c) => c.rank === 14).length).toBe(2);
+    const calls: SeatedCall[] = [
+      sBid(0, 1, 'notrump'), sPass(1),
+      sBid(2, 2, 'diamonds'), sPass(3),
+      sBid(0, 2, 'hearts'), sPass(1),
+      sBid(2, 4, 'notrump'), sPass(3),
+    ];
+    const c = call({ hands: only(opener, 0), seat: 0, toCall: 0, calls, standingBid: { level: 4, strain: 'notrump', by: 2 } });
+    expect(c).toEqual(bid(5, 'hearts'));
+  });
+});
