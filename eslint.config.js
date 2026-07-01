@@ -44,7 +44,7 @@ export default [
   },
   {
     // UI code runs in the browser; window/document/HTMLElement live here.
-    files: ['src/ui/**/*.ts', 'src/ui/**/*.tsx', 'tests/handoff.test.ts', 'tests/persistence.test.ts', 'tests/replay.test.ts', 'tests/tournament.test.ts'],
+    files: ['src/ui/**/*.ts', 'src/ui/**/*.tsx', 'tests/handoff.test.ts', 'tests/persistence.test.ts', 'tests/replay.test.ts', 'tests/tournament.test.ts', 'tests/ui/**/*.ts', 'tests/ui/**/*.tsx'],
     languageOptions: {
       globals: {
         window: 'readonly',

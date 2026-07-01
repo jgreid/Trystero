@@ -35,6 +35,7 @@
     "../../tests/handoff.test.ts",
     "../../tests/persistence.test.ts",
     "../../tests/replay.test.ts",
-    "../../tests/tournament.test.ts"
+    "../../tests/tournament.test.ts",
+    "../../tests/ui"
   ]
 }

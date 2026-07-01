@@ -11,6 +11,16 @@ duplication, and stale documentation, ahead of extended user testing. No
 public-API or wire changes; behaviour is unchanged except for the bot/bench
 correctness fixes noted below.
 
+### Added
+
+- **React Testing Library harness.** The UI, previously covered only by
+  Playwright e2e + manual testing, now has a unit-level component-test seam:
+  `tests/ui/**/*.tsx` render in a jsdom environment (scoped via
+  `environmentMatchGlobs`) with a first batch of tests over `LiveAnnouncer`
+  (including the repeated-message re-announce contract), `SpeechBubble`,
+  `ShortcutsHint`, and `PostHorn`. New dev deps: `@testing-library/react`,
+  `@testing-library/dom`, `jsdom`.
+
 ### Fixed
 
 - **Bridge PIMC — one bad world no longer aborts the whole move.** A

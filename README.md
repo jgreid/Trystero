@@ -227,6 +227,7 @@ server/spectator.test.ts — spectator subscribes without consuming a seat; neve
 server/wsServer.test.ts — WebSocket transport integration: real frames, rejoin after socket drop, bad-input handling
 ui/inMemoryRemoteTransport.test.ts — RemoteTransport contract end-to-end against InProcessServer
 ui/remoteView.test.ts  — remote view-model: seat-name/strategy synthesis, turn gating vs engine output
+ui/components.test.tsx — React Testing Library (jsdom): LiveAnnouncer ARIA + re-announce, SpeechBubble, ShortcutsHint, PostHorn
 worker/routing.test.ts — gameDefForId catalog mapping; lobby path regex (no traversal, alnum + _-)
 ```
 
