@@ -31,7 +31,9 @@ export function validateMove(def: GameDef, state: HandState, move: Move): Valida
 
 function classify(message: string): WireErrorCode {
   if (/out of turn/i.test(message)) return 'not-your-turn';
-  if (/not bidding|not passing|not playing/i.test(message)) return 'not-your-turn';
-  if (/hook rule|outside|is not legal|not in seat/i.test(message)) return 'illegal-move';
+  // "<kind>: phase is X, not <bidding|auction|passing|playing>" — the action
+  // doesn't match the current phase. Classified uniformly for all four move
+  // kinds (previously bid/pass/play → not-your-turn but call → illegal-move).
+  if (/phase is .+, not (bidding|auction|passing|playing)/i.test(message)) return 'not-your-turn';
   return 'illegal-move';
 }

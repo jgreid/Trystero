@@ -243,6 +243,8 @@ describe('zod schema: ServerMessage shape validation', () => {
       'match-over',
       'rejoin-failed',
       'spectate-failed',
+      'table-full',
+      'role-conflict',
     ] as const;
     for (const code of codes) {
       const r = parseServerMessage({ kind: 'error', code, message: 'x' });

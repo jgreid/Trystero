@@ -176,7 +176,7 @@ export class InProcessServer {
       // upgrade from spectator → seated should `leave` first, then `join`.
       this.sendTo(msg.playerId, {
         kind: 'error',
-        code: 'unknown-player',
+        code: 'role-conflict',
         message: `playerId ${msg.playerId} is already spectating; cannot join as a seated player`,
       });
       return;
@@ -184,7 +184,7 @@ export class InProcessServer {
     if (this.seatBindings.size >= 4) {
       this.sendTo(msg.playerId, {
         kind: 'error',
-        code: 'match-not-started',
+        code: 'table-full',
         message: 'all seats filled',
       });
       return;
@@ -198,7 +198,7 @@ export class InProcessServer {
       }
     }
     if (seat === undefined) {
-      this.sendTo(msg.playerId, { kind: 'error', code: 'match-not-started', message: 'no seat' });
+      this.sendTo(msg.playerId, { kind: 'error', code: 'table-full', message: 'no seat' });
       return;
     }
     this.seatBindings.set(seat, msg.playerId);

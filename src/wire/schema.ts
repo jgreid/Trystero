@@ -210,6 +210,8 @@ const serverErrorSchema = z.object({
     'match-over',
     'rejoin-failed',
     'spectate-failed',
+    'table-full',
+    'role-conflict',
   ]),
   message: z.string(),
   seq: z.number().int().optional(),

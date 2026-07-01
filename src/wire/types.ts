@@ -342,7 +342,11 @@ export type WireErrorCode =
   | 'match-not-started'
   | 'match-over'
   | 'rejoin-failed'
-  | 'spectate-failed';
+  | 'spectate-failed'
+  /** The four seats are already assigned — no room for another seated player. */
+  | 'table-full'
+  /** The playerId is already bound in an incompatible role (e.g. seated ↔ spectating). */
+  | 'role-conflict';
 
 /** Heartbeat reply. */
 export interface ServerPong {
