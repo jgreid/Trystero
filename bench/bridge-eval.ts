@@ -173,7 +173,11 @@ function auctionStr(board: Board): string {
 // Deterministic (no wall-clock budget) so runs reproduce. Lighter than the
 // interactive default (maxWorlds 20 / ddMaxCards 7) so a few-hundred-board
 // replay finishes in bench time; still comfortably out-plays the heuristic.
-const PLAY_CONFIG: PimcConfig = { maxWorlds: 8, ddMaxCards: 6, nodeCap: 400_000 };
+// Set PIMC_STRONG=1 to replay with the full interactive strength (slower) — used
+// to separate "declarer play" from "aggressive-but-correct bidding" in make-rate.
+const PLAY_CONFIG: PimcConfig = process.env.PIMC_STRONG
+  ? { maxWorlds: 20, ddMaxCards: 7, nodeCap: 600_000 }
+  : { maxWorlds: 8, ddMaxCards: 6, nodeCap: 400_000 };
 const tricksWon = (wc: readonly Card[]): number => Math.floor(wc.length / 4);
 
 /** Replay the board's card play with PIMC; return final scoring state. */
@@ -336,6 +340,12 @@ function runPlay(N: number, baseSeed: number): void {
   let made = 0;
   let resultSum = 0; // Σ (declarerTricks − contractTricks)
   const gameContracts = { total: 0, made: 0 };
+  // Game make-rate split by the declaring side's combined HCP (sound vs thin),
+  // and the down-margin distribution — to separate correct aggression (thin
+  // games that are +EV but coin-flips) from misplay / real overbids.
+  const gameByHcp = new Map<string, { total: number; made: number }>();
+  let downOne = 0;
+  let downMore = 0;
   const t0 = Date.now();
 
   for (let i = 0; i < N; i++) {
@@ -353,14 +363,29 @@ function runPlay(N: number, baseSeed: number): void {
     if (dt >= need) made++;
     if (c.level >= gameLevel(c.strain)) {
       gameContracts.total++;
-      if (dt >= need) gameContracts.made++;
+      const declSide = teamOf(bridge.partnerships!, c.declarer) as Side;
+      const hcp = evalSide(board.hands, declSide).hcp;
+      const bucket = hcp < 25 ? '≤24' : hcp <= 27 ? '25–27' : hcp <= 30 ? '28–30' : '31+';
+      const gb = gameByHcp.get(bucket) ?? { total: 0, made: 0 };
+      gb.total++;
+      if (dt >= need) { gameContracts.made++; gb.made++; }
+      else if (need - dt === 1) downOne++;
+      else downMore++;
+      gameByHcp.set(bucket, gb);
     }
     if ((i + 1) % 100 === 0) process.stderr.write(`  …${i + 1}/${N} (${((Date.now() - t0) / 1000).toFixed(0)}s)\n`);
   }
 
+  console.log(`PIMC config:             ${process.env.PIMC_STRONG ? 'STRONG (worlds 20, dd≤7)' : 'light (worlds 8, dd≤6)'}`);
   console.log(`Contracts played:        ${played}`);
   console.log(`Made:                    ${made}  (${pct(made, played)})`);
   console.log(`Game contracts made:     ${gameContracts.made}/${gameContracts.total}  (${pct(gameContracts.made, gameContracts.total)})`);
+  for (const bucket of ['≤24', '25–27', '28–30', '31+']) {
+    const gb = gameByHcp.get(bucket);
+    if (gb) console.log(`   declarer ${bucket.padEnd(5)} HCP:  ${String(gb.made).padStart(3)}/${String(gb.total).padStart(3)}  (${pct(gb.made, gb.total)})`);
+  }
+  const gamesDown = gameContracts.total - gameContracts.made;
+  console.log(`Games down by 1 / by 2+: ${downOne} / ${downMore}  (of ${gamesDown} games down; down-1 are the coin-flips)`);
   console.log(`Mean result vs contract: ${(resultSum / Math.max(1, played)).toFixed(2)} tricks  (>0 overtricks on average, <0 going down)`);
   console.log(`\n(${((Date.now() - t0) / 1000).toFixed(1)}s)`);
 }
