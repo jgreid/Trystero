@@ -6,12 +6,13 @@
 // Wizards always win the trick they're played in (first wizard if multiple).
 // Jesters always lose. Specials are *always* legal to play.
 
-import type { GameDef, HandPhase, BiddingProtocol, SeatIndex } from '../core/types.js';
+import type { GameDef, BiddingProtocol, SeatIndex } from '../core/types.js';
 import { WIZARD_60 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLeadOrSpecial } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
 import { bidPayoffRange, composeScoring, wizardBidPayoff, wizardPayoff } from '../modules/scoring.js';
 import { isSpecialCard } from '../core/types.js';
+import { biddingPhaseFor } from './phases.js';
 
 const WIZARD_HAND_SIZE = 7;
 const wizardPayoffRange = bidPayoffRange(wizardPayoff, WIZARD_HAND_SIZE);
@@ -23,13 +24,6 @@ const wizardBidding: BiddingProtocol = {
   payoff: wizardPayoff,
 };
 
-const biddingPhaseFor = (firstBidder: SeatIndex): HandPhase => ({
-  kind: 'bidding',
-  bidder: firstBidder,
-  bids: [null, null, null, null],
-  hookForbidden: null,
-});
-
 export const wizard: GameDef = {
   id: 'wizard',
   name: 'Wizard',
@@ -37,7 +31,6 @@ export const wizard: GameDef = {
 
   deck: WIZARD_60,
   handSize: () => WIZARD_HAND_SIZE,
-  handsPerSeat: 4,
 
   phaseSequence: ['bidding', 'playing', 'scoring'],
   bidding: wizardBidding,
@@ -73,7 +66,7 @@ export const wizard: GameDef = {
   },
 
   legalMoves: intersectLegalMoves(mustFollowLeadOrSpecial),
-  onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus, trumpJustSet: false }),
+  onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus }),
   firstLeader: leftOfDealer,
 
   scoring: composeScoring([wizardBidPayoff]),

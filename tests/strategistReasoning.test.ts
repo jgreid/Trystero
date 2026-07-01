@@ -6,8 +6,6 @@
 //     candidates list).
 //   - The reasoning is always for the same seat the caller asked about.
 //   - `clearCache()` empties both the tree cache and reasoningStore.
-//   - LRU-bounded cache never exceeds the cap when multiple seats use the
-//     same Strategist instance.
 
 import { describe, expect, it } from 'vitest';
 import { dealHand, makeMatch } from '../src/core/engine.js';

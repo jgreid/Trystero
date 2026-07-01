@@ -167,12 +167,10 @@ describe('bridgeBidder Blackwood ace-response', () => {
   for (const [aces, strain] of aceStep) {
     it(`responds 5${strain[0]?.toUpperCase()} showing ${aces} ace(s)`, () => {
       // Build a hand with exactly `aces` aces (rank 14) and otherwise low cards.
-      const aceSuits: StandardSuit[] = ['clubs', 'diamonds', 'hearts', 'spades'];
       const clubs = [aces > 0 ? 14 : 9, 8, 7, 6];
       const diamonds = [aces > 1 ? 14 : 5, 4, 3];
       const hearts = [aces > 2 ? 14 : 8, 6, 2];
       const spades = [10, 9, 5];
-      void aceSuits;
       const h = hand(clubs, diamonds, hearts, spades);
       expect(h.filter((c) => c.rank === 14).length).toBe(aces);
       const c = call({ hands: [[], [], h, []], seat: 2, toCall: 2, calls: calls4NT, standingBid: sb4NT });

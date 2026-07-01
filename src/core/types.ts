@@ -252,6 +252,15 @@ export interface HandState {
   readonly auctionRecord?: readonly SeatedCall[];
 }
 
+/**
+ * The seat that controls (and plays) a given seat's turn. Bridge's declarer
+ * plays the dummy's cards once the contract is set; every other seat controls
+ * itself. One source of truth for the "declarer controls the dummy" rule, shared
+ * by the engine, server, bots, and UI turn drivers.
+ */
+export const controllerOf = (hand: HandState, seat: SeatIndex): SeatIndex =>
+  hand.contract && seat === hand.contract.dummy ? hand.contract.declarer : seat;
+
 // ─── Match state ────────────────────────────────────────────────────────────
 
 /**
@@ -268,12 +277,6 @@ export interface MatchState {
   readonly handNumber: number;
   readonly dealer: SeatIndex;
   readonly winners: readonly SeatIndex[] | null;
-  /**
-   * Bridge: per-partnership vulnerability for the current board, from the
-   * standard 16-board duplicate cycle. Surfaced for the UI badge; the scorer
-   * uses HandState.declarerVulnerable instead.
-   */
-  readonly vulnerability?: { readonly ns: boolean; readonly ew: boolean };
   /** Cross-hand accumulator (Spades sandbags); set by `finalizeMatch`. */
   readonly aux?: MatchAux;
 }
@@ -348,7 +351,6 @@ export interface OnCardPlayedContext {
 export interface OnCardPlayedResult {
   readonly trump: Trump;
   readonly breakStatus: BreakStatus;
-  readonly trumpJustSet: boolean;
 }
 
 export interface FirstLeaderContext {
@@ -415,7 +417,6 @@ export interface GameDef {
    * authoritative source — never assume a particular hand size.
    */
   readonly handSize: (handNumber: number) => number;
-  readonly handsPerSeat: 4;
 
   readonly phaseSequence: readonly HandPhaseKind[];
   readonly bidding?: BiddingProtocol;

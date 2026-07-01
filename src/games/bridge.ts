@@ -18,6 +18,7 @@
 // scores 0 and advances (no redeal). Par-IMPs and matchpoints remain future work.
 
 import type { AuctionProtocol, GameDef, HandPhase, Partnerships, SeatIndex } from '../core/types.js';
+import { controllerOf } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDeclarer } from '../modules/firstLeader.js';
@@ -62,7 +63,6 @@ export const bridge: GameDef = {
 
   deck: STANDARD_52,
   handSize: () => HAND_SIZE,
-  handsPerSeat: 4,
 
   phaseSequence: ['auction', 'playing', 'scoring'],
   auction: bridgeAuction,
@@ -73,8 +73,7 @@ export const bridge: GameDef = {
   // Declarer plays the dummy's cards: the controller of the dummy seat is the
   // declarer once the contract is set. Consumed by the server's authorization
   // check and the client/bot turn driver; identity for every other seat.
-  controllerForSeat: (state, seat) =>
-    state.contract && seat === state.contract.dummy ? state.contract.declarer : seat,
+  controllerForSeat: (state, seat) => controllerOf(state, seat),
 
   initialHandState: ({ dealer }) => ({
     // Trump is unknown until the auction resolves it from the contract strain.
@@ -91,7 +90,6 @@ export const bridge: GameDef = {
   onCardPlayed: (ctx) => ({
     trump: ctx.trump,
     breakStatus: ctx.breakStatus,
-    trumpJustSet: false,
   }),
 
   firstLeader: leftOfDeclarer,

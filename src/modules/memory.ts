@@ -13,7 +13,7 @@
 // track the four real suits).
 
 import type { HandState, SeatIndex, StandardSuit } from '../core/types.js';
-import { STANDARD_SUITS, isSpecialCard, isStandardSuit } from '../core/types.js';
+import { isSpecialCard, isStandardSuit } from '../core/types.js';
 
 export interface TableMemory {
   readonly remainingBySuit: Readonly<Record<StandardSuit, number>>;
@@ -25,6 +25,9 @@ export interface TableMemory {
   readonly leadCount: readonly number[];
 }
 
+// A raw-RANK sum (2…14, Ace=14), NOT the cardPoints scoring scale — this counter
+// tracks how much high-card "weight" remains in each suit for the memory-aware
+// bots, so it deliberately uses face rank rather than the scorer's point values.
 const FULL_SUIT_POINTS = 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12 + 13 + 14; // 104
 
 const newVoids = (): Record<StandardSuit, boolean> => ({
@@ -98,6 +101,3 @@ export function voidCount(mem: TableMemory, suit: StandardSuit, exceptSeat: Seat
   }
   return count;
 }
-
-// Re-export the suit names module-locally for callers that need them.
-export { STANDARD_SUITS };

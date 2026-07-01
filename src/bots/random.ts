@@ -1,8 +1,9 @@
 // Random bot. Uniformly picks a legal card, uniform bid, uniform pass selection.
 // Baseline. Useful as a sanity opponent and as a fallback rollout policy.
 
-import type { Call, Card, GameDef, HandState, PRNG, SeatIndex, Strain } from '../core/types.js';
+import type { Call, Card, GameDef, HandState, PRNG, SeatIndex } from '../core/types.js';
 import { teamOf } from '../core/types.js';
+import { STRAIN_ORDER } from '../modules/auction.js';
 import type { BotContext, BotStrategy } from './types.js';
 
 export function randomChooseCard({ state, def, seat, rng }: BotContext): Card {
@@ -36,7 +37,6 @@ export function randomPass({ state, def, seat, rng }: BotContext): readonly Card
   return picks;
 }
 
-const ALL_STRAINS: readonly Strain[] = ['clubs', 'diamonds', 'hearts', 'spades', 'notrump'];
 const ALL_LEVELS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 /**
@@ -53,7 +53,7 @@ export function randomCall({ state, def, seat, rng }: BotContext): Call {
   const side = teamOf(def.partnerships, seat);
   const candidates: Call[] = [{ kind: 'pass' }, { kind: 'double' }, { kind: 'redouble' }];
   for (const level of ALL_LEVELS) {
-    for (const strain of ALL_STRAINS) candidates.push({ kind: 'bid', level, strain });
+    for (const strain of STRAIN_ORDER) candidates.push({ kind: 'bid', level, strain });
   }
   const legal = candidates.filter((c) => def.auction!.isLegalCall(phase, c, side));
   if (legal.length === 0) return { kind: 'pass' };

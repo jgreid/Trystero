@@ -87,6 +87,9 @@ export interface UseRemoteMatchResult {
 
 const SCORING_PHASE_KIND = 'scoring' as const;
 
+/** Keepalive ping cadence — well under the reference Worker's idle-eviction window. */
+const REMOTE_KEEPALIVE_MS = 45_000;
+
 export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResult {
   const {
     transport,
@@ -305,6 +308,17 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
       /* swallow — same race as submit */
     }
   }, [transport, playerId]);
+
+  // Keepalive: the reference Worker evicts a room after IDLE_TIMEOUT_MS of
+  // inbound-message silence, which would otherwise kill a room during a long,
+  // quiet human turn. A periodic `ping` (an application message, well under the
+  // idle window) keeps the room's activity clock fresh. Harmless for the
+  // in-process / WS server, which has no idle timeout.
+  useEffect(() => {
+    if (!connected) return;
+    const id = setInterval(ping, REMOTE_KEEPALIVE_MS);
+    return () => clearInterval(id);
+  }, [connected, ping]);
 
   const leave = useCallback(() => {
     if (transport.status === 'open') {

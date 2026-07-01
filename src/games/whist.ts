@@ -1,18 +1,12 @@
 // Whist. Dealer's last-dealt card flipped: its suit is trump. No bidding,
 // no passing. Score = tricks won. First to 30 cumulative tricks.
 
-import type { GameDef, HandPhase } from '../core/types.js';
+import type { GameDef } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
 import { composeScoring, trickCount } from '../modules/scoring.js';
-
-const startInTrick: HandPhase = {
-  kind: 'playing',
-  trick: { leadSuit: null, plays: [] },
-  currentPlayer: 0,
-  tricksPlayed: 0,
-};
+import { flippedTrumpInitial } from './phases.js';
 
 export const whist: GameDef = {
   id: 'whist',
@@ -21,26 +15,13 @@ export const whist: GameDef = {
 
   deck: STANDARD_52,
   handSize: () => 13,
-  handsPerSeat: 4,
 
   phaseSequence: ['playing', 'scoring'],
 
-  initialHandState: ({ hands, dealer }) => {
-    // Dealer's last-dealt card is the flipped indicator. In a left-to-right
-    // round-robin deal, dealer's last card is the last entry in their hand.
-    const dealerHand = hands[dealer];
-    if (!dealerHand || dealerHand.length === 0) throw new Error('whist: dealer has no hand');
-    const flipped = dealerHand[dealerHand.length - 1]!;
-    return {
-      trump: { suit: flipped.suit, ineligible: null, flippedCard: flipped },
-      breakStatus: {},
-      bids: [null, null, null, null],
-      phase: startInTrick,
-    };
-  },
+  initialHandState: flippedTrumpInitial('whist'),
 
   legalMoves: intersectLegalMoves(mustFollowLead),
-  onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus, trumpJustSet: false }),
+  onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus }),
   firstLeader: leftOfDealer,
 
   scoring: composeScoring([trickCount]),

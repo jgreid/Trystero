@@ -10,6 +10,7 @@
 // -able without a DOM.
 
 import type { HandState, SeatIndex } from '../../core/types.js';
+import { controllerOf } from '../../core/types.js';
 
 export type SeatTupleStr = readonly [string, string, string, string];
 export type SeatTupleNum = readonly [number, number, number, number];
@@ -103,7 +104,7 @@ export function remoteActionState(
     case 'playing': {
       const cp = phase.currentPlayer;
       // Bridge: the declarer controls (and plays) the dummy's turn.
-      const controller = hand.contract && cp === hand.contract.dummy ? hand.contract.declarer : cp;
+      const controller = controllerOf(hand, cp);
       const ours = controller === seat;
       return { isOurTurn: ours, isBidding: false, isAuction: false, isPassing: false, isPlaying: ours };
     }

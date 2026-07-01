@@ -17,12 +17,13 @@
 //     principles (and, critically, never overtakes its own partner).
 //
 // The split is by hand size with a hard per-solve node budget, so play stays
-// snappy and never hangs: if a solve blows its budget we fall back for that
-// move. The endgame is where precise trump/discard/finesse decisions — and the
-// "dumping a trump on your own winner" blunders — actually bite, so solving it
-// exactly is most of the strength gain.
+// snappy and never hangs: if one sampled layout blows its budget we skip just
+// that world and keep voting with the rest. The endgame is where precise
+// trump/discard/finesse decisions — and the "dumping a trump on your own
+// winner" blunders — actually bite, so solving it exactly is most of the gain.
 
 import type { Card, HandState, StandardSuit } from '../core/types.js';
+import { isStandardSuit } from '../core/types.js';
 import { determinize } from '../modules/determinize.js';
 import { computeTableMemory } from '../modules/memory.js';
 import { chooseBridgeLead } from './bridgeLead.js';
@@ -124,9 +125,10 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
   }
 
   const myCards = state.hands[seat] ?? [];
+  // No-Trump contracts ARE solved exactly (trumpSuit is null → NO_TRUMP in the
+  // solver); only the hand-size cap gates the exact solve.
   const trumpSuit = trumpStandardSuit(state);
-  // Above the size cap (or in a No-Trump deck the solver can't represent — it
-  // only handles the four standard suits), use the heuristic.
+  // Above the size cap a full solve is too slow — use the heuristic instead.
   if (myCards.length > config.ddMaxCards) {
     return { card: heuristicCard(ctx, legal, config.leadStyle), candidates: [], usedSearch: false };
   }
@@ -142,33 +144,37 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
   let worldsRun = 0;
   const start = config.timeBudgetMs !== undefined ? Date.now() : 0;
 
-  try {
-    for (let w = 0; w < config.maxWorlds; w++) {
-      if (
-        config.timeBudgetMs !== undefined &&
-        worldsRun > 0 &&
-        Date.now() - start >= config.timeBudgetMs
-      ) {
-        break;
-      }
-      let world: HandState;
-      try {
-        world = determinize(def, state, seat, rng);
-      } catch {
-        continue; // infeasible void constraints — skip this sample
-      }
-      const trick = world.phase.kind === 'playing' ? world.phase.trick.plays : [];
-      const pos = ddPositionFromCards(world.hands, trumpSuit, trick, seat);
+  for (let w = 0; w < config.maxWorlds; w++) {
+    if (
+      config.timeBudgetMs !== undefined &&
+      worldsRun > 0 &&
+      Date.now() - start >= config.timeBudgetMs
+    ) {
+      break;
+    }
+    let world: HandState;
+    try {
+      world = determinize(def, state, seat, rng);
+    } catch {
+      continue; // infeasible void constraints — skip this sample
+    }
+    const trick = world.phase.kind === 'playing' ? world.phase.trick.plays : [];
+    const pos = ddPositionFromCards(world.hands, trumpSuit, trick, seat);
+    // Guard the solve PER WORLD: one layout blowing its node budget skips just
+    // that sample, rather than aborting every remaining world and starving the
+    // vote. Votes already tallied are unaffected; the votes.size===0 fallback
+    // below still covers the (rare) case where every world overflowed.
+    try {
       const { value, best } = ddBestMoves(pos, config.nodeCap);
       for (const enc of best) {
         votes.set(enc, (votes.get(enc) ?? 0) + 1);
         valueSum.set(enc, (valueSum.get(enc) ?? 0) + value);
       }
-      worldsRun++;
+    } catch (err) {
+      if (err instanceof DDBudgetError) continue;
+      throw err;
     }
-  } catch (err) {
-    if (!(err instanceof DDBudgetError)) throw err;
-    // A solve blew its node budget. Use whatever votes we have; if none, fall back.
+    worldsRun++;
   }
 
   if (votes.size === 0) {
@@ -208,7 +214,7 @@ export function pimcChooseCard(ctx: BotContext, config: PimcConfig = DEFAULT_PIM
 /** The contract trump as a standard suit (null for No-Trump or no contract). */
 function trumpStandardSuit(state: HandState): StandardSuit | null {
   const s = state.trump.suit;
-  return s === 'clubs' || s === 'diamonds' || s === 'hearts' || s === 'spades' ? s : null;
+  return isStandardSuit(s) ? s : null;
 }
 
 /** Fallback id→card map when a representative isn't directly a legal card. */

@@ -113,18 +113,12 @@ describe('WsServer: rejoin after socket drop', () => {
     clients[1]!.close();
     await new Promise<void>((r) => setTimeout(r, 50));
 
-    // Open a fresh socket as B and `rejoin`. The new welcome should carry
-    // resumed: true and the current stateVersion.
-    const reB = new WsClient({
-      url,
-      playerId: 'B',
-      def: whist,
-      bot: tacticianBot,
-      onMessage: messageLoggers[1]!,
-    });
-    cleanups.push(() => reB.close());
-    await reB.open();
-    reB.rejoin();
+    // Reconnect by REUSING B's original WsClient instance: open a fresh socket
+    // on it and `rejoin`. Reuse preserves the bot driver (this.bot) and its
+    // per-client seq cursor, so B resumes acting. A brand-new WsClient would
+    // start seq at 0 and be rejected as out-of-order (see WsClient header).
+    await clients[1]!.open();
+    clients[1]!.rejoin();
     await new Promise<void>((r) => setTimeout(r, 50));
 
     const welcomeOnRejoin = inboxes.get('B')!
@@ -133,7 +127,23 @@ describe('WsServer: rejoin after socket drop', () => {
     expect(welcomeOnRejoin).toBeDefined();
     expect(welcomeOnRejoin?.resumed).toBe(true);
     expect(welcomeOnRejoin?.seat).toBe(1);
-  }, 15_000);
+
+    // Regression guard: the reconnected bot must actually resume play. With B
+    // inert (the pre-fix behaviour), the match could never reach a winner —
+    // so requiring it to conclude pins the resume path.
+    const concluded = new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error('match did not conclude after rejoin — bot did not resume')),
+        10_000,
+      );
+      void Promise.all(clients.map((c) => c.done$())).then(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+    await concluded;
+    expect(server.inner().isOver()).toBe(true);
+  }, 20_000);
 });
 
 describe('WsServer: supersede race', () => {

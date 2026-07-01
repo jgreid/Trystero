@@ -39,7 +39,7 @@
 import type { Call, Card, Partnerships, SeatIndex, StandardSuit, Strain } from '../core/types.js';
 import { STANDARD_SUITS, teamOf } from '../core/types.js';
 import type { BotContext } from './types.js';
-import { isLegalCall, legalCalls } from '../modules/auction.js';
+import { isLegalCall, legalCalls, STRAIN_ORDER } from '../modules/auction.js';
 import { type BridgePersona, STANDARD_PERSONA } from './bridgePersona.js';
 
 type BidCall = Extract<Call, { kind: 'bid' }>;
@@ -724,7 +724,5 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
 /** The default (Standard-persona) bidder. Existing call sites import this. */
 export const bridgeBidder = makeBridgeBidder();
 
-/** Strain ordering, low → high (clubs 0 … notrump 4). Local to avoid a module import cycle. */
-function strainRank(s: Strain): number {
-  return s === 'clubs' ? 0 : s === 'diamonds' ? 1 : s === 'hearts' ? 2 : s === 'spades' ? 3 : 4;
-}
+/** Strain ordering, low → high (clubs 0 … notrump 4); shared with auction.ts. */
+const strainRank = (s: Strain): number => STRAIN_ORDER.indexOf(s);

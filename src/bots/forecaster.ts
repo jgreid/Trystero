@@ -22,6 +22,7 @@ import type {
 import { applyMove } from '../core/engine.js';
 import { determinize } from '../modules/determinize.js';
 import { mulberry32 } from '../modules/prng.js';
+import { tricksWon } from '../modules/scoring.js';
 import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { terminalReward } from './reward.js';
@@ -117,7 +118,7 @@ function forecasterChooseCard(ctx: BotContext): Card {
 function forecasterChooseBid(ctx: BotContext): number {
   const { state, def, seat, rng } = ctx;
   if (!def.bidding) return tacticianBid(ctx);
-  const handSize = state.hands[seat].length;
+  const handSize = (state.hands[seat] ?? []).length;
   const maxBid = def.bidding.maxBid(handSize);
   const policies = tacticianPolicies(def);
   const NUM_SAMPLES = 32;
@@ -130,7 +131,7 @@ function forecasterChooseBid(ctx: BotContext): number {
     try {
       const det = determinize(def, state, seat, rng);
       const final = simulateToScoring(def, det, policies);
-      const took = Math.floor((final.wonCards[seat] ?? []).length / 4);
+      const took = tricksWon(final.wonCards[seat] ?? []);
       tricksSamples.push(took);
     } catch {
       /* skip */

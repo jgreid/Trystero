@@ -25,6 +25,10 @@ export default [
         process: 'readonly',
         setTimeout: 'readonly',
         clearTimeout: 'readonly',
+        setInterval: 'readonly',
+        clearInterval: 'readonly',
+        // Universal (Node 18+, browsers, workers) — used by the wire codec.
+        TextEncoder: 'readonly',
       },
     },
     plugins: { '@typescript-eslint': tsPlugin },

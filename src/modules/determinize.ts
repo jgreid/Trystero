@@ -20,7 +20,7 @@ import type {
   SeatIndex,
   SeatTuple,
 } from '../core/types.js';
-import { isStandardSuit, mapSeats } from '../core/types.js';
+import { isStandardSuit, mapSeats, SEATS } from '../core/types.js';
 import { buildDeck } from './deck.js';
 import { computeTableMemory } from './memory.js';
 import { shuffle } from './prng.js';
@@ -107,7 +107,7 @@ export function determinize(
     const controllerOf = (s: SeatIndex): SeatIndex =>
       def.controllerForSeat ? def.controllerForSeat(state, s) : s;
     const myController = controllerOf(perspective);
-    for (const s of [0, 1, 2, 3] as SeatIndex[]) {
+    for (const s of SEATS) {
       if (controllerOf(s) === myController) knownHandSeats.add(s);
     }
     for (const s of knownHandSeats) {

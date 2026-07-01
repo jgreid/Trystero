@@ -6,25 +6,19 @@
 // Score: in each suit, only the seat with the SECOND-most card-points credits
 // (and they credit their actual point total). Optional minimum floor.
 
-import type { GameDef, HandPhase, OnCardPlayedContext, OnCardPlayedResult } from '../core/types.js';
+import type { GameDef, OnCardPlayedContext, OnCardPlayedResult } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
 import { composeScoring, minimumFloor, secondPlaceSuitPoints } from '../modules/scoring.js';
+import { freshPlayingPhase } from './phases.js';
 
 const HAND_FLOOR = 5;
-
-const startInTrick: HandPhase = {
-  kind: 'playing',
-  trick: { leadSuit: null, plays: [] },
-  currentPlayer: 0,
-  tricksPlayed: 0,
-};
 
 const ssOnCardPlayed = (ctx: OnCardPlayedContext): OnCardPlayedResult => {
   // Emergent trump: first off-suit play marks ineligible; second off-suit sets trump.
   if (ctx.plays.length <= 1 || ctx.card.suit === ctx.leadSuit) {
-    return { trump: ctx.trump, breakStatus: ctx.breakStatus, trumpJustSet: false };
+    return { trump: ctx.trump, breakStatus: ctx.breakStatus };
   }
   const brokenSuit = ctx.card.suit;
   const pos = `h${ctx.handNumber}t${ctx.plays.length}`;
@@ -32,17 +26,15 @@ const ssOnCardPlayed = (ctx: OnCardPlayedContext): OnCardPlayedResult => {
     return {
       trump: { ...ctx.trump, ineligible: brokenSuit },
       breakStatus: { ...ctx.breakStatus, firstBrokenAt: pos },
-      trumpJustSet: false,
     };
   }
   if (ctx.breakStatus.secondBrokenAt == null && brokenSuit !== ctx.trump.ineligible) {
     return {
       trump: { ...ctx.trump, suit: brokenSuit },
       breakStatus: { ...ctx.breakStatus, secondBrokenAt: pos },
-      trumpJustSet: true,
     };
   }
-  return { trump: ctx.trump, breakStatus: ctx.breakStatus, trumpJustSet: false };
+  return { trump: ctx.trump, breakStatus: ctx.breakStatus };
 };
 
 export const sloppySeconds: GameDef = {
@@ -52,7 +44,6 @@ export const sloppySeconds: GameDef = {
 
   deck: STANDARD_52,
   handSize: () => 13,
-  handsPerSeat: 4,
 
   phaseSequence: ['playing', 'scoring'],
 
@@ -60,7 +51,7 @@ export const sloppySeconds: GameDef = {
     trump: { suit: null, ineligible: null },
     breakStatus: { firstBrokenAt: null, secondBrokenAt: null },
     bids: [null, null, null, null],
-    phase: startInTrick,
+    phase: freshPlayingPhase,
   }),
 
   legalMoves: intersectLegalMoves(mustFollowLead),

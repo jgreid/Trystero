@@ -8,9 +8,10 @@
 // Outside SS, the commitment concept doesn't translate — Specialist defers
 // to Tactician for Whist / Oh Hell / Wizard / Hearts (matches v3.0).
 
-import type { Card, HandState, Play, SeatIndex, Suit } from '../core/types.js';
+import type { Card, Play, Suit } from '../core/types.js';
 import { cardPoints, isStandardSuit, STANDARD_SUITS } from '../core/types.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
+import { pointsTakenInSuit, rankBehindInSuit } from '../modules/ssScoring.js';
 import { wouldWin } from '../modules/trickWinner.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { tacticianBid, tacticianBot, tacticianCall, tacticianPass } from './tactician.js';
@@ -27,22 +28,6 @@ function specialistTargets(hand: readonly Card[]): Suit[] {
     scores[suit] = cards.length * 2 - Math.abs(avg - 8) * 0.4;
   }
   return [...STANDARD_SUITS].sort((a, b) => (scores[b] ?? 0) - (scores[a] ?? 0)).slice(0, 2);
-}
-
-function pointsTakenInSuit(wonCards: readonly Card[], suit: Suit): number {
-  return wonCards
-    .filter((c) => c.suit === suit)
-    .reduce((s, c) => s + cardPoints(c.rank), 0);
-}
-
-function rankBehindInSuit(state: HandState, seat: SeatIndex, suit: Suit): number {
-  const mine = pointsTakenInSuit(state.wonCards[seat] ?? [], suit);
-  let ahead = 0;
-  for (let i = 0 as SeatIndex; i < 4; i = ((i + 1) as SeatIndex)) {
-    if (i === seat) continue;
-    if (pointsTakenInSuit(state.wonCards[i] ?? [], suit) > mine) ahead++;
-  }
-  return ahead;
 }
 
 function ssSpecialistChoose(ctx: BotContext): Card {

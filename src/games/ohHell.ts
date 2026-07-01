@@ -2,11 +2,12 @@
 // player bids exact tricks; dealer bids last and is hooked (can't make the
 // bids total to hand size). Hit your bid: bid × 10 + 10. Miss: 0.
 
-import type { GameDef, HandPhase, BiddingProtocol, SeatIndex } from '../core/types.js';
+import type { GameDef, BiddingProtocol, SeatIndex } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
 import { composeScoring, ohHellBidPayoff, ohHellPayoff } from '../modules/scoring.js';
+import { biddingPhaseFor } from './phases.js';
 
 const ohHellBidding: BiddingProtocol = {
   firstBidder: ({ dealer }) => (((dealer + 1) % 4) as SeatIndex),
@@ -15,13 +16,6 @@ const ohHellBidding: BiddingProtocol = {
   payoff: ohHellPayoff,
 };
 
-const biddingPhaseFor = (firstBidder: SeatIndex): HandPhase => ({
-  kind: 'bidding',
-  bidder: firstBidder,
-  bids: [null, null, null, null],
-  hookForbidden: null,
-});
-
 export const ohHell: GameDef = {
   id: 'ohHell',
   name: 'Oh Hell',
@@ -29,7 +23,6 @@ export const ohHell: GameDef = {
 
   deck: STANDARD_52,
   handSize: () => 7,
-  handsPerSeat: 4,
 
   phaseSequence: ['bidding', 'playing', 'scoring'],
   bidding: ohHellBidding,
@@ -48,7 +41,7 @@ export const ohHell: GameDef = {
   },
 
   legalMoves: intersectLegalMoves(mustFollowLead),
-  onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus, trumpJustSet: false }),
+  onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus }),
   firstLeader: leftOfDealer,
 
   scoring: composeScoring([ohHellBidPayoff]),

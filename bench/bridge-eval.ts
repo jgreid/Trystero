@@ -138,7 +138,6 @@ interface Board {
   readonly seed: number;
   readonly dealer: SeatIndex;
   readonly hands: readonly (readonly Card[])[];
-  readonly vul: { readonly ns: boolean; readonly ew: boolean };
   readonly afterAuction: HandState;
   readonly contract: Contract | null;
   readonly auction: readonly { seat: SeatIndex; call: Call }[];
@@ -151,10 +150,12 @@ const callStr = (call: Call): string =>
 /** Deal a board and run the auction with the given per-seat bidders. */
 function dealAndBid(seed: number, boardNumber: number, dealer: SeatIndex, bidders: readonly Bidder[]): Board {
   const base = makeMatch(bridge);
-  const match = { ...base, handNumber: boardNumber, dealer: ((dealer - 1 + 4) % 4) as SeatIndex };
+  // dealHand bumps handNumber by 1, so pass boardNumber-1 to land on boardNumber
+  // (matches tests/bridgeVulnerability.test.ts) — otherwise the stamped board
+  // vulnerability, and thus declarerVulnerable in afterAuction scoring, is off by one.
+  const match = { ...base, handNumber: boardNumber - 1, dealer: ((dealer - 1 + 4) % 4) as SeatIndex };
   let state = dealHand(bridge, match, mulberry32(seed));
   const hands = state.hands.map((h) => [...h]);
-  const vul = state.vulnerability ?? { ns: false, ew: false };
 
   const auction: { seat: SeatIndex; call: Call }[] = [];
   let safety = 80;
@@ -164,7 +165,7 @@ function dealAndBid(seed: number, boardNumber: number, dealer: SeatIndex, bidder
     auction.push({ seat, call });
     state = applyMove(bridge, state, { kind: 'call', seat, call });
   }
-  return { seed, dealer, hands, vul, afterAuction: state, contract: state.contract ?? null, auction };
+  return { seed, dealer, hands, afterAuction: state, contract: state.contract ?? null, auction };
 }
 
 function auctionStr(board: Board): string {

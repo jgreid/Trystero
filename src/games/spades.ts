@@ -35,7 +35,6 @@
 import type {
   BiddingProtocol,
   GameDef,
-  HandPhase,
   SeatIndex,
 } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
@@ -52,6 +51,7 @@ import {
   spadesSandbagFinalize,
   SPADES_NIL_BONUS,
 } from '../modules/scoring.js';
+import { biddingPhaseFor } from './phases.js';
 
 const HAND_SIZE = 13;
 
@@ -73,13 +73,6 @@ const spadesBidding: BiddingProtocol = {
     bid === 0 ? (tricks === 0 ? SPADES_NIL_BONUS : -SPADES_NIL_BONUS) : spadesPartnerPayoff(tricks, bid),
 };
 
-const biddingPhaseFor = (firstBidder: SeatIndex): HandPhase => ({
-  kind: 'bidding',
-  bidder: firstBidder,
-  bids: [null, null, null, null],
-  hookForbidden: null,
-});
-
 export const spades: GameDef = {
   id: 'spades',
   name: 'Spades',
@@ -87,7 +80,6 @@ export const spades: GameDef = {
 
   deck: STANDARD_52,
   handSize: () => HAND_SIZE,
-  handsPerSeat: 4,
 
   phaseSequence: ['bidding', 'playing', 'scoring'],
   bidding: spadesBidding,
@@ -106,20 +98,19 @@ export const spades: GameDef = {
   legalMoves: intersectLegalMoves(mustFollowLead, cannotLeadSpadesUntilBroken),
 
   onCardPlayed: (ctx) => {
-    // Spades becomes "broken" when a spade is played off-suit (i.e., as
-    // a follower in a non-spades trick). Mirrors heartsBroken in Hearts.
+    // Spades becomes "broken" the moment a spade is played to any trick —
+    // discarded off-suit or led (a spade may only be led once broken or when
+    // it's all that remains). Mirrors heartsBroken in Hearts.
     if (
       !ctx.breakStatus.spadesBroken &&
-      ctx.card.suit === 'spades' &&
-      ctx.leadSuit !== 'spades'
+      ctx.card.suit === 'spades'
     ) {
       return {
         trump: ctx.trump,
         breakStatus: { ...ctx.breakStatus, spadesBroken: true },
-        trumpJustSet: false,
       };
     }
-    return { trump: ctx.trump, breakStatus: ctx.breakStatus, trumpJustSet: false };
+    return { trump: ctx.trump, breakStatus: ctx.breakStatus };
   },
 
   firstLeader: leftOfDealer,

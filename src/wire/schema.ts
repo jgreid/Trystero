@@ -65,9 +65,6 @@ const bidSchema = z.number().int().min(0);
 const seatTuple = <T extends z.ZodTypeAny>(item: T) =>
   z.tuple([item, item, item, item]);
 
-// (BidsState would be `seatTuple(bidSchema.nullable())`, but we pass
-// bids through `z.unknown()` inside the server view — see header.)
-
 // ─── Move ───────────────────────────────────────────────────────────────────
 
 const moveBidSchema = z.object({

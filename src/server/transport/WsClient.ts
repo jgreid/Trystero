@@ -10,7 +10,13 @@
 //   2. On open: optionally `client.join()` or `client.spectate()`.
 //      A bot-driven LocalClient picks up the welcome and starts acting.
 //   3. On socket drop while the match is live: call `open()` again and
-//      `rejoin()` — the server will resume the seat binding.
+//      `rejoin()` ON THE SAME INSTANCE — the server resumes the seat binding.
+//      Reuse matters: the bot driver (`this.bot`) and its per-client `seq`
+//      cursor live on the instance, and the server's seq cursor persists
+//      across a rejoin (only `leave` clears it). A brand-new WsClient would
+//      start `seq` at 0 and have its first move rejected as `out-of-order-seq`,
+//      so its bot would seat-but-never-act. `rejoin()` throws if called on a
+//      bot client that never `join()`-ed, to surface that misuse loudly.
 
 import WebSocket from 'ws';
 import type { GameDef } from '../../core/types.js';
@@ -99,8 +105,18 @@ export class WsClient {
     });
   }
 
-  /** Send `rejoin`. Use after open()-ing a fresh socket post-drop. */
+  /**
+   * Send `rejoin` after re-`open()`-ing this instance's socket post-drop. Must
+   * be called on the SAME instance that `join()`-ed (see the lifecycle note in
+   * the file header): the bot driver and seq cursor must survive the drop.
+   */
   rejoin(): void {
+    if (this.opts.bot && !this.bot) {
+      throw new Error(
+        'rejoin() called on a bot client that never join()-ed — reconnect must ' +
+          'reuse the same WsClient instance so the bot driver and seq cursor survive.',
+      );
+    }
     this.sendRaw({
       kind: 'rejoin',
       wireVersion: WIRE_VERSION satisfies WireVersion,

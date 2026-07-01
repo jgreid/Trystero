@@ -66,7 +66,7 @@ function heartsSaboteurChoose(ctx: BotContext): Card {
 function saboteurBid(ctx: BotContext): number {
   const { state, def } = ctx;
   const seat = state.phase.kind === 'bidding' ? state.phase.bidder : (0 as 0 | 1 | 2 | 3);
-  const handSize = state.hands[seat].length;
+  const handSize = (state.hands[seat] ?? []).length;
   const maxBid = def.bidding?.maxBid(handSize) ?? handSize;
   // Pick the extreme furthest from a reasonable estimate (~handSize/4).
   const reasonable = handSize / 4;
