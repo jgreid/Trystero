@@ -15,7 +15,7 @@
 // Aborting via `stopTournament()` cancels the in-flight handle. The promise
 // still resolves with whatever results were emitted before abort.
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GameDef } from '../../core/types.js';
 import {
   cumulativeKey,
@@ -54,6 +54,15 @@ export function useTournament({
   >({});
   const [tournament, setTournament] = useState<TournamentSlot>(null);
   const handleRef = useRef<AsyncRunHandle | null>(null);
+  const mountedRef = useRef(true);
+
+  // On unmount, abort the in-flight run so its setTimeout-driven chunk chain
+  // stops burning CPU, and flip the mounted flag so the `done` continuation
+  // below doesn't setState on an unmounted component.
+  useEffect(() => () => {
+    mountedRef.current = false;
+    handleRef.current?.abort();
+  }, []);
 
   const runTournament = useCallback(
     (target: number) => {
@@ -66,6 +75,7 @@ export function useTournament({
       handleRef.current = handle;
       handle.done.then((results) => {
         handleRef.current = null;
+        if (!mountedRef.current) return;
         setCumulativeHistory((prev) => {
           const existing = prev[seatsKey] ?? [];
           return { ...prev, [seatsKey]: [...existing, ...results] };

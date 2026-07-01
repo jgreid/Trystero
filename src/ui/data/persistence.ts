@@ -185,6 +185,11 @@ function isValidHandShape(x: unknown): boolean {
   if (!isObject(x.phase) || typeof x.phase.kind !== 'string') return false;
   if (!VALID_PHASE_KINDS.has(x.phase.kind)) return false;
   if (!Array.isArray(x.hands) || x.hands.length !== 4) return false;
+  // Each seat's hand must itself be an array — a shape-valid-but-corrupt blob
+  // with non-array entries would pass the length check and then crash the first
+  // render on `hands[i].length`. Same for completedTricks, read by scoreboards.
+  if (!x.hands.every(Array.isArray)) return false;
+  if (!Array.isArray(x.completedTricks)) return false;
   return true;
 }
 

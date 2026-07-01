@@ -4,10 +4,13 @@
 // and gates clicks on it, so the affordance is always consistent with what
 // applyMove will accept.
 //
-// Keyboard: left/right arrows move the focus across legal cards; Enter / Space
-// plays the focused card. Tab moves into the fan and onto the first legal card.
+// Keyboard: each legal card is a native focusable button, so Tab moves through
+// the legal cards and Enter / Space plays the focused one. DOM focus is the
+// single source of truth — the focus ring shows exactly which card will play,
+// so the visual highlight can never drift out of sync with keyboard focus (the
+// bug when a container-level roving highlight was tracked separately).
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
 import { PlayingCard } from './PlayingCard.js';
@@ -33,32 +36,10 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
     return new Set(def.legalMoves(state, viewerSeat).map((c) => c.id));
   }, [def, state, enabled, viewerSeat]);
 
-  const legalSorted = useMemo(() => {
-    if (legalIds === null) return [];
-    return sorted.filter((c) => legalIds.has(c.id));
-  }, [sorted, legalIds]);
-
-  const [focusIdx, setFocusIdx] = useState(0);
-  useEffect(() => {
-    setFocusIdx(0);
-  }, [hand]);
-
-  const containerRef = useRef<HTMLDivElement | null>(null);
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (legalSorted.length === 0) return;
-    if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      setFocusIdx((i) => (i - 1 + legalSorted.length) % legalSorted.length);
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      setFocusIdx((i) => (i + 1) % legalSorted.length);
-    } else if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      const card = legalSorted[focusIdx];
-      if (card && onPlay) onPlay(card);
-    }
-  };
+  const hasLegal = useMemo(
+    () => (legalIds === null ? false : sorted.some((c) => legalIds.has(c.id))),
+    [sorted, legalIds],
+  );
 
   if (hand.length === 0) {
     return (
@@ -71,39 +52,31 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
     );
   }
 
-  const focusedCardId = legalSorted[focusIdx]?.id;
-
   return (
     <div
-      ref={containerRef}
       role="group"
       aria-label={ariaLabel ?? `Your hand: ${hand.length} cards`}
-      tabIndex={legalSorted.length > 0 ? 0 : -1}
-      onKeyDown={handleKeyDown}
-      className="flex flex-wrap items-end justify-center gap-1.5 rounded-xl px-3 py-2 outline-none transition-all focus:ring-2 focus:ring-[var(--t-gold)] focus:ring-offset-2 focus:ring-offset-[var(--t-bg)]"
+      className="flex flex-wrap items-end justify-center gap-1.5 rounded-xl px-3 py-2"
       // V3 parity (artifact:7079-7086): hand bar gets a gold border + soft
       // glow when it's the user's turn to play, so the eye is drawn down
       // from the felt to the cards.
       style={{
         background: 'var(--t-hand-bar)',
-        border: `1px solid ${legalSorted.length > 0 ? 'var(--t-gold)' : 'var(--t-border-soft)'}`,
-        boxShadow:
-          legalSorted.length > 0
-            ? '0 0 28px rgba(201,169,97,0.28), 0 4px 12px rgba(0,0,0,0.3)'
-            : '0 4px 12px rgba(0,0,0,0.2)',
+        border: `1px solid ${hasLegal ? 'var(--t-gold)' : 'var(--t-border-soft)'}`,
+        boxShadow: hasLegal
+          ? '0 0 28px rgba(201,169,97,0.28), 0 4px 12px rgba(0,0,0,0.3)'
+          : '0 4px 12px rgba(0,0,0,0.2)',
       }}
     >
       {sorted.map((card) => {
         const legal = legalIds === null ? false : legalIds.has(card.id);
         const dimmed = legalIds !== null && !legal;
-        const isFocused = legal && card.id === focusedCardId;
         return (
           <PlayingCard
             key={card.id}
             card={card}
             size="lg"
             dimmed={dimmed}
-            highlighted={isFocused}
             {...(legal && onPlay ? { onClick: onPlay } : { disabled: true })}
           />
         );

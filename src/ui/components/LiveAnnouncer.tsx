@@ -3,9 +3,19 @@
 
 interface LiveAnnouncerProps {
   readonly message: string;
+  /**
+   * A monotonically-increasing counter bumped on every announcement. Two
+   * consecutive identical messages (e.g. the same seat winning back-to-back
+   * tricks) would otherwise leave the live region's text unchanged and go
+   * un-announced; toggling an appended zero-width space on the nonce forces the
+   * text node to change so the screen reader re-reads it. ZWSP is non-printing
+   * and ignored by screen readers.
+   */
+  readonly nonce?: number;
 }
 
-export function LiveAnnouncer({ message }: LiveAnnouncerProps) {
+export function LiveAnnouncer({ message, nonce = 0 }: LiveAnnouncerProps) {
+  const content = message && nonce % 2 === 1 ? `${message}\u200B` : message;
   return (
     <div
       role="status"
@@ -23,7 +33,7 @@ export function LiveAnnouncer({ message }: LiveAnnouncerProps) {
         border: 0,
       }}
     >
-      {message}
+      {content}
     </div>
   );
 }
