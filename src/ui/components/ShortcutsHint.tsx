@@ -1,4 +1,4 @@
-// Static "? picker · , settings · esc close" hint in the left aside.
+// Static "? picker · , settings · esc close" hint in the right sidebar.
 
 const kbdStyle: React.CSSProperties = {
   background: 'var(--t-border-soft)',
@@ -12,9 +12,9 @@ const kbdStyle: React.CSSProperties = {
 export function ShortcutsHint() {
   return (
     <div
-      // One line, no wrap: the three hints share a row even in the narrow left
-      // column. Tighter tracking + a slightly smaller glyph keep it on a single
-      // line; the panel never grows a second row.
+      // One line, no wrap: the three hints share a row even in the narrow
+      // sidebar column. Tighter tracking + a slightly smaller glyph keep it on a
+      // single line; the panel never grows a second row.
       className="overflow-hidden whitespace-nowrap rounded-xl px-3 py-2 text-[10px] uppercase"
       style={{
         background: 'var(--t-panel-soft)',
