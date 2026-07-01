@@ -25,6 +25,7 @@ import { withGameSwitch, type MatchSnapshot } from './data/persistence.js';
 import { AuctionBox } from './components/AuctionBox.js';
 import { AuctionLedger } from './components/AuctionLedger.js';
 import { BidPicker } from './components/BidPicker.js';
+import { DeclarerPeek } from './components/DeclarerPeek.js';
 import { DummyHand } from './components/DummyHand.js';
 import { HandFan } from './components/HandFan.js';
 import { VulnerabilityBadge } from './components/VulnerabilityBadge.js';
@@ -415,7 +416,6 @@ function LocalApp({ settingsResult }: LocalAppProps) {
               playerNames={playerNames}
             />
           )}
-          <ShortcutsHint />
         </section>
 
         <main className="order-1 lg:order-2">
@@ -483,6 +483,7 @@ function LocalApp({ settingsResult }: LocalAppProps) {
             currentHandSize={hand.hands[0].length + hand.completedTricks.length}
             handSizeVaries={gameId === 'diminishingWhist'}
           />
+          <ShortcutsHint />
         </aside>
       </div>
 
@@ -519,6 +520,18 @@ function LocalApp({ settingsResult }: LocalAppProps) {
             viewerIsDeclarer={viewerIsDeclarer}
             {...(contract ? { declarerName: playerNames[contract.declarer] } : {})}
             {...(viewerIsDeclarer ? { onPlay: handleHumanPlay } : {})}
+          />
+        )}
+        {/* Bridge: when the VIEWER is the dummy, their bot partner (the declarer)
+            plays out the hand. Reveal the declarer's cards face-up (read-only) so
+            the human dummy can follow the play instead of staring at the felt.
+            The viewer's own (dummy) hand is still the exposed HandFan below. */}
+        {dummyExposed && hand.exposedSeat === viewerSeat && contract && !viewerIsDeclarer && (
+          <DeclarerPeek
+            def={def}
+            state={hand}
+            declarerSeat={contract.declarer}
+            declarerName={playerNames[contract.declarer]}
           />
         )}
         {(hand.phase.kind === 'playing' ||

@@ -4,16 +4,17 @@
 // Shows the standing contract so the bidder knows what they're raising over.
 
 import { useMemo } from 'react';
-import type { Call, GameDef, HandState, SeatIndex, Strain } from '../../core/types.js';
+import type { Call, GameDef, HandState, SeatIndex, StandardSuit, Strain } from '../../core/types.js';
 import { teamOf } from '../../core/types.js';
 import { legalCalls } from '../../modules/auction.js';
+import { SUIT_COLOR } from '../data/cardLabels.js';
 
-const STRAINS: readonly { readonly strain: Strain; readonly glyph: string; readonly red: boolean }[] = [
-  { strain: 'clubs', glyph: '♣', red: false },
-  { strain: 'diamonds', glyph: '♦', red: true },
-  { strain: 'hearts', glyph: '♥', red: true },
-  { strain: 'spades', glyph: '♠', red: false },
-  { strain: 'notrump', glyph: 'NT', red: false },
+const STRAINS: readonly { readonly strain: Strain; readonly glyph: string }[] = [
+  { strain: 'clubs', glyph: '♣' },
+  { strain: 'diamonds', glyph: '♦' },
+  { strain: 'hearts', glyph: '♥' },
+  { strain: 'spades', glyph: '♠' },
+  { strain: 'notrump', glyph: 'NT' },
 ];
 const LEVELS = [1, 2, 3, 4, 5, 6, 7] as const;
 const STRAIN_WORD: Record<Strain, string> = {
@@ -22,6 +23,10 @@ const STRAIN_WORD: Record<Strain, string> = {
 
 const callKey = (c: Call): string => (c.kind === 'bid' ? `bid-${c.level}-${c.strain}` : c.kind);
 const glyphFor = (strain: Strain): string => STRAINS.find((s) => s.strain === strain)!.glyph;
+// Four-color glyphs so ♠ and ♣ never blur together on the small buttons; NT
+// keeps the panel's gold accent since it has no suit hue.
+const strainColor = (strain: Strain): string =>
+  strain === 'notrump' ? 'var(--t-gold-bright)' : SUIT_COLOR[strain as StandardSuit];
 
 interface AuctionBoxProps {
   readonly def: GameDef;
@@ -77,7 +82,7 @@ export function AuctionBox({ def, state, seat, onCall, label }: AuctionBoxProps)
       <div className="flex flex-col gap-1">
         {LEVELS.map((level) => (
           <div key={level} className="flex items-center justify-center gap-1">
-            {STRAINS.map(({ strain, glyph, red }) => {
+            {STRAINS.map(({ strain, glyph }) => {
               const call: Call = { kind: 'bid', level, strain };
               const enabled = isLegal(call);
               return (
@@ -90,13 +95,15 @@ export function AuctionBox({ def, state, seat, onCall, label }: AuctionBoxProps)
                   className={btn(enabled)}
                   style={{
                     background: 'transparent',
-                    color: enabled ? (red ? '#e06666' : 'var(--t-gold-bright)') : 'var(--t-text-fade)',
+                    color: enabled ? strainColor(strain) : 'var(--t-text-fade)',
                     borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
                     fontFamily: 'JetBrains Mono, monospace',
-                    minWidth: 40,
+                    fontSize: '1.05rem',
+                    minWidth: 46,
                   }}
                 >
-                  {level}{glyph}
+                  <span style={{ color: 'var(--t-text-2)' }}>{level}</span>
+                  <span style={{ fontSize: '1.2em', marginLeft: 1 }}>{glyph}</span>
                 </button>
               );
             })}

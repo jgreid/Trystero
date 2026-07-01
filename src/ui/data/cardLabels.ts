@@ -31,6 +31,22 @@ export const IS_RED: Readonly<Record<Suit, boolean>> = {
   jester: false,
 };
 
+// Four-color suit palette. The two-color scheme (IS_RED) leaves ♣ and ♠ sharing
+// a single "black" color, and on small controls (the bid panel) they blur into
+// each other — hard to tell 2♠ from 2♣ at a glance. The four-color-deck
+// convention gives every suit its own hue (clubs green, spades blue). The hues
+// resolve from theme variables (--t-suit-*) so they stay legible in both the
+// night and light themes; use this where suit legibility matters more than table
+// realism, and keep IS_RED for the felt cards themselves.
+export const SUIT_COLOR: Readonly<Record<Suit, string>> = {
+  hearts: 'var(--t-suit-hearts)',
+  diamonds: 'var(--t-suit-diamonds)',
+  clubs: 'var(--t-suit-clubs)',
+  spades: 'var(--t-suit-spades)',
+  wizard: 'var(--t-gold-bright)',
+  jester: 'var(--t-gold-bright)',
+};
+
 const RANK_LETTER: Readonly<Record<number, string>> = {
   14: 'A',
   13: 'K',

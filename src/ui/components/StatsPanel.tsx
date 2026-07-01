@@ -48,9 +48,19 @@ export function StatsPanel({
   const maxWins = Math.max(...wins);
   const bestAvg = lowScoreWins ? Math.min(...avgs) : Math.max(...avgs);
 
+  const COLS = 'grid grid-cols-[38px_1fr_1fr_1fr_1fr] items-baseline gap-1';
+  const rowLabel = (text: string) => (
+    <div
+      className="text-[10px] uppercase tracking-widest"
+      style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
+    >
+      {text}
+    </div>
+  );
+
   return (
     <div
-      className="rounded-xl p-3"
+      className="rounded-xl p-2.5"
       style={{
         background: 'var(--t-panel-soft)',
         border: '1px solid var(--t-border-mid)',
@@ -58,7 +68,7 @@ export function StatsPanel({
       }}
     >
       <div
-        className="mb-2 flex items-center justify-between border-b pb-2"
+        className="mb-1.5 flex items-center justify-between border-b pb-1.5"
         style={{ borderColor: 'var(--t-border-mid)' }}
       >
         <div
@@ -83,53 +93,27 @@ export function StatsPanel({
         </button>
       </div>
 
-      {/* Header row — player name initials */}
-      <div
-        className="mb-1.5 grid grid-cols-[44px_1fr_1fr_1fr_1fr] gap-1 text-[11px] font-semibold uppercase tracking-wider"
-        style={{ fontFamily: 'Outfit, sans-serif' }}
-      >
+      {/* Header — name over its strategy, merged into one compact row */}
+      <div className={`mb-1.5 ${COLS}`} style={{ fontFamily: 'Outfit, sans-serif' }}>
         <div />
         {playerNames.map((n, i) => (
-          <div
-            key={i}
-            className="text-center"
-            style={{ color: i === 0 ? 'var(--t-gold-mid)' : 'var(--t-text-3)' }}
-          >
-            {n.slice(0, 4)}
+          <div key={i} className="text-center leading-tight">
+            <div
+              className="text-[11px] font-semibold uppercase tracking-wider"
+              style={{ color: i === 0 ? 'var(--t-gold-mid)' : 'var(--t-text-3)' }}
+            >
+              {n.slice(0, 4)}
+            </div>
+            <div className="text-[9px] uppercase tracking-widest" style={{ color: 'var(--t-text-muted)' }}>
+              {STRATEGY_META[strategies[i]!]?.short ?? strategies[i]}
+            </div>
           </div>
         ))}
       </div>
 
-      {/* Strategy short row */}
-      <div
-        className="mb-2 grid grid-cols-[44px_1fr_1fr_1fr_1fr] items-center gap-1"
-        style={{ fontFamily: 'Outfit, sans-serif' }}
-      >
-        <div
-          className="text-[10px] uppercase tracking-widest"
-          style={{ color: 'var(--t-text-muted)' }}
-        >
-          strat
-        </div>
-        {strategies.map((s, i) => (
-          <div
-            key={i}
-            className="text-center text-[10px] uppercase tracking-widest"
-            style={{ color: 'var(--t-gold-mid)' }}
-          >
-            {STRATEGY_META[s]?.short ?? s}
-          </div>
-        ))}
-      </div>
-
-      {/* Hand wins row — count + % */}
-      <div className="mb-1.5 grid grid-cols-[44px_1fr_1fr_1fr_1fr] items-baseline gap-1">
-        <div
-          className="text-[11px] uppercase tracking-widest"
-          style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
-        >
-          wins
-        </div>
+      {/* Wins — count and % on one line */}
+      <div className={`mb-1 ${COLS}`}>
+        {rowLabel('wins')}
         {wins.map((w, i) => {
           const isLeader = w === maxWins && w > 0;
           return (
@@ -140,26 +124,20 @@ export function StatsPanel({
                 fontFamily: 'JetBrains Mono, monospace',
                 color: isLeader ? 'var(--t-gold-mid)' : 'var(--t-text-2)',
                 fontWeight: isLeader ? 700 : 500,
-                lineHeight: 1.05,
               }}
             >
-              <div style={{ fontSize: '1.1rem' }}>{w}</div>
-              <div className="text-[10px]" style={{ color: 'var(--t-text-fade)' }}>
-                {Math.round((w / N) * 100)}%
-              </div>
+              <span style={{ fontSize: '1rem' }}>{w}</span>
+              <span className="text-[10px]" style={{ color: 'var(--t-text-fade)' }}>
+                {' '}· {Math.round((w / N) * 100)}%
+              </span>
             </div>
           );
         })}
       </div>
 
-      {/* Avg row */}
-      <div className="mb-1.5 grid grid-cols-[44px_1fr_1fr_1fr_1fr] items-baseline gap-1">
-        <div
-          className="text-[11px] uppercase tracking-widest"
-          style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
-        >
-          avg
-        </div>
+      {/* Avg */}
+      <div className={`mb-1 ${COLS}`}>
+        {rowLabel('avg')}
         {avgs.map((a, i) => {
           const isLeader = a === bestAvg;
           return (
@@ -168,7 +146,7 @@ export function StatsPanel({
               className="text-center"
               style={{
                 fontFamily: 'JetBrains Mono, monospace',
-                fontSize: '1rem',
+                fontSize: '0.95rem',
                 color: isLeader ? 'var(--t-gold-mid)' : 'var(--t-text-2)',
                 fontWeight: isLeader ? 700 : 500,
               }}
@@ -179,21 +157,16 @@ export function StatsPanel({
         })}
       </div>
 
-      {/* Total row */}
-      <div className="grid grid-cols-[44px_1fr_1fr_1fr_1fr] items-baseline gap-1">
-        <div
-          className="text-[11px] uppercase tracking-widest"
-          style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
-        >
-          total
-        </div>
+      {/* Total */}
+      <div className={COLS}>
+        {rowLabel('total')}
         {totals.map((t, i) => (
           <div
             key={i}
             className="text-center"
             style={{
               fontFamily: 'JetBrains Mono, monospace',
-              fontSize: '0.85rem',
+              fontSize: '0.8rem',
               color: 'var(--t-text-muted)',
             }}
           >
@@ -202,21 +175,9 @@ export function StatsPanel({
         ))}
       </div>
 
-      {/* Win share bar */}
-      <div
-        className="mt-2.5 border-t pt-2"
-        style={{ borderColor: 'var(--t-border-mid)' }}
-      >
-        <div
-          className="mb-1.5 text-[10px] uppercase tracking-widest"
-          style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
-        >
-          win share
-        </div>
-        <div
-          className="flex h-2.5 overflow-hidden rounded-full"
-          style={{ background: 'var(--t-border-soft)' }}
-        >
+      {/* Win-share bar */}
+      <div className="mt-1.5 border-t pt-1.5" style={{ borderColor: 'var(--t-border-mid)' }}>
+        <div className="flex h-2 overflow-hidden rounded-full" style={{ background: 'var(--t-border-soft)' }}>
           {wins.map((w, i) => {
             const pct = (w / N) * 100;
             const bgColors = ['var(--t-gold-mid)', '#a89060', '#7a6a48', '#4a4030'];

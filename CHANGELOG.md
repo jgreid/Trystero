@@ -26,6 +26,21 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 
 ### Added
 
+- **Bridge table readability pass (UI).** Four fixes from play-testing feedback.
+  (1) The bid picker (`AuctionBox`) enlarges the level×strain glyphs and adopts a
+  four-color-deck palette so ♠ (blue) and ♣ (green) no longer blur together —
+  driven by a shared `SUIT_COLOR` map (`ui/data/cardLabels.ts`) that resolves
+  from theme variables (`--t-suit-*`), keeping contrast in both night and light
+  themes; the felt cards keep the two-color scheme. (2) The hand-summary result
+  (`HandSummaryModal/BridgeBreakdown`) now leads with a large **MADE / DOWN**
+  badge (green/red) beside the four-colored contract, with tricks taken and any
+  IMP swing on a quieter line. (3) The cumulative `StatsPanel` is shorter — the
+  strategy row folds into the name header, the wins cell collapses to a single
+  `count · %` line, and padding tightens — and the keyboard-shortcut hint moves
+  from the left column to the right sidebar. (4) A new read-only `DeclarerPeek`
+  reveals the declarer's hand to a **human sitting as dummy** (whose bot partner
+  is playing the contract) so they can follow the line of play; it is shown only
+  to the dummy about their own partner, never to a defender.
 - **Bridge playing-style personas (`bots/bridgePersona.ts`).** Strength tiers
   (Random … Strategist) decide how well a bot searches; a persona decides its
   *style* within that strength, the way real players are "aggressive," "sound,"
