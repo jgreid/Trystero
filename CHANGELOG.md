@@ -4,6 +4,42 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 `artifact/` is the historical baseline; the TypeScript engine + UI port (the
 "v4.x" development lineage) reaches its first stable semver release at **1.0.0**.
 
+## 2.2.0 — 2026-07-02
+
+Third deep-review pass, focused on Bridge correctness and viewer-perspective
+consistency. Findings were surfaced by a multi-angle adversarial review and each
+reproduced before fixing. No public-API or wire changes; behaviour changes are
+limited to the three fixes below.
+
+### Fixed
+
+- **Bridge (IMPs) — the match now ends when a side reaches the IMP target.** The
+  IMP variant scores boards on a one-decimal scale (`impScale`), and summing
+  those floats could land a hair below an integer target — e.g. `6.6 + 11.2 +
+  12.2 = 29.999999999999996` — so `finalizeHand`'s exact `score >= target` check
+  missed a target the scoreboard already rounded to and displayed as reached, and
+  the match silently dealt on past its own win condition. The running cumulative
+  is now snapped to a millionth before the win check, shedding IEEE-754 drift;
+  integer-scoring games are byte-identical (`Math.round(n) === n`).
+- **Auction ledger compass letters are now absolute, matching vulnerability.**
+  The ledger labelled each seat's column with a *viewer-relative* compass (the
+  viewer always South), but Bridge vulnerability and scoring are *absolute* —
+  seats {0,2} = N-S, {1,3} = E-W. For any viewer not at seat 0 (all of remote
+  play, and hot-seat after a handoff) the ledger named the opposite pair from the
+  vulnerability badge on the same screen, telling e.g. a seat-1 player they were
+  N-S when they were E-W — a rules-relevant contradiction. The ledger now uses
+  the fixed seat→compass mapping (0=S, 1=W, 2=N, 3=E); the table *layout* stays
+  viewer-relative (you still sit at the bottom).
+
+### Changed
+
+- **Bridge (IMPs) rules text now describes the scale it actually uses.** The
+  in-app rules and game catalog claimed the standard whole-IMP table
+  (`100→3, 420→9`), but scoring uses a continuous BBO/Butler-style interpolation
+  scored in tenths (`100→3.3, 420→9.8`); the boundary examples (`500→11`,
+  `1100→15`) happened to agree, masking the mismatch. The text now states the
+  continuous-tenths scale.
+
 ## 2.1.0 — 2026-07-01
 
 Second deep-review pass: a repeat tip-to-tail sweep for correctness, dead code,

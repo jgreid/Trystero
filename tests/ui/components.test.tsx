@@ -11,6 +11,8 @@ import { LiveAnnouncer } from '../../src/ui/components/LiveAnnouncer.js';
 import { SpeechBubble } from '../../src/ui/components/SpeechBubble.js';
 import { ShortcutsHint } from '../../src/ui/components/ShortcutsHint.js';
 import { PostHorn } from '../../src/ui/components/PostHorn.js';
+import { AuctionLedger } from '../../src/ui/components/AuctionLedger.js';
+import type { SeatIndex } from '../../src/core/types.js';
 
 describe('LiveAnnouncer', () => {
   it('exposes a polite, atomic status region carrying the message', () => {
@@ -68,5 +70,43 @@ describe('PostHorn', () => {
     expect(container.querySelector('rect')).not.toBeNull();
     rerender(<PostHorn size={40} muted={false} />);
     expect(container.querySelector('rect')).toBeNull();
+  });
+});
+
+describe('AuctionLedger compass labels', () => {
+  // Regression: the ledger labelled each seat's column with a VIEWER-RELATIVE
+  // compass (the viewer always 'S'). But Bridge vulnerability and scoring are
+  // ABSOLUTE — seats {0,2} = N-S, {1,3} = E-W (VulnerabilityBadge, the engine's
+  // declarerVulnerable resolution, vulnerabilityForBoard). For a viewer at seat
+  // 1/2/3 (all of remote play, and hot-seat after handoff) the ledger named the
+  // wrong pair, directly contradicting the vulnerability badge on the same
+  // screen. The compass letter must be absolute regardless of viewerSeat.
+  const names: readonly [string, string, string, string] = ['Sam', 'Wei', 'Nora', 'Eve'];
+  const compassForSeatName = (name: string): string | null => {
+    // Each column is `<span>{compass}</span><span title={name}>{name}</span>`.
+    const nameSpan = screen.getByTitle(name);
+    return nameSpan.previousElementSibling?.textContent ?? null;
+  };
+
+  it('labels seats by absolute compass (0=S,1=W,2=N,3=E) even for a seat-1 viewer', () => {
+    render(
+      <AuctionLedger
+        calls={[]}
+        dealer={0}
+        viewerSeat={1 as SeatIndex}
+        playerNames={names}
+        contract={null}
+        toCall={0 as SeatIndex}
+        complete={false}
+      />,
+    );
+    // Seat 1's own column must read 'W' (it is E-W), NOT 'S' — the pre-fix bug
+    // told a seat-1 viewer they were the N-S pair.
+    expect(compassForSeatName('Wei')).toContain('W');
+    expect(compassForSeatName('Wei')).not.toContain('S');
+    // Seat 0 is the dealer → 'S · D'; the rest follow the fixed mapping.
+    expect(compassForSeatName('Sam')).toContain('S');
+    expect(compassForSeatName('Nora')).toContain('N');
+    expect(compassForSeatName('Eve')).toContain('E');
   });
 });

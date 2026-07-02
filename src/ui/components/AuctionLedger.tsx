@@ -81,7 +81,15 @@ export function AuctionLedger({
                 className="text-[10px] font-semibold uppercase tracking-wider"
                 style={{ color: isViewer ? 'var(--t-gold-bright)' : 'var(--t-text-dim)' }}
               >
-                {COMPASS_LETTER[seatPositionOf(seat, viewerSeat)]}
+                {/* ABSOLUTE compass (seat 0=S, 1=W, 2=N, 3=E), NOT viewer-relative.
+                    In Bridge the compass letters name the fixed N-S / E-W pairs that
+                    vulnerability (VulnerabilityBadge, vulnerabilityForBoard) and the
+                    engine's declarerVulnerable resolution key off — seats {0,2}=N-S,
+                    {1,3}=E-W. Labelling this viewer-relative (the viewer always 'S')
+                    told a seat-1/2/3 viewer they were in the opposite pair from what
+                    the vulnerability badge showed. The table LAYOUT stays
+                    viewer-relative (you sit at the bottom); only this label is fixed. */}
+                {COMPASS_LETTER[seatPositionOf(seat)]}
                 {isDealer ? ' · D' : ''}
                 {isDeclarer ? ' · decl' : ''}
               </span>
