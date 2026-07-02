@@ -208,10 +208,18 @@ function LocalApp({ settingsResult }: LocalAppProps) {
     [hand, settings.seats],
   );
 
-  // viewerSeat is the seat whose perspective the table renders from. For a
-  // single-human setup, this is always seat 0. For hot-seat (multiple humans),
-  // it rotates to the active human. When all-bot, it stays at the last viewer.
-  const [viewerSeat, setViewerSeat] = useState<SeatIndex>(0);
+  // viewerSeat is the seat whose perspective the table renders from. A single
+  // human views from their OWN seat — which may not be seat 0, since any seat can
+  // be set to 'human' — so initialize to that seat (not a hard-coded 0) to avoid
+  // briefly showing a bot opponent's hand before the handoff effect corrects it.
+  // Hot-seat (multiple humans) rotates to the active human via decideHandoff;
+  // all-bot keeps the last viewer.
+  const [viewerSeat, setViewerSeat] = useState<SeatIndex>(() => {
+    const humanSeats = settings.seats.filter((s) => s === 'human').length;
+    return humanSeats === 1
+      ? (settings.seats.findIndex((s) => s === 'human') as SeatIndex)
+      : 0;
+  });
   const [handoffTarget, setHandoffTarget] = useState<SeatIndex | null>(null);
 
   useEffect(() => {

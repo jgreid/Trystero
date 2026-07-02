@@ -241,4 +241,18 @@ describe('persistence: in-progress match round-trip', () => {
     window.localStorage.setItem('trystero:v1', JSON.stringify(badBlob));
     expect(loadState()).toBeNull();
   });
+
+  it('rejects a game blob whose defId names a game we no longer ship', () => {
+    // Version skew: a save from a build with a game that has since been removed
+    // or renamed. Shape is otherwise valid, but useMatch looks the def up by id
+    // and would crash on undefined — so load must reject it and start fresh.
+    const state = dealHand(whist, makeMatch(whist, { targetScore: 30 }), mulberry32(1));
+    const staleBlob = {
+      version: 1,
+      settings: DEFAULT_SETTINGS,
+      game: { match: { ...makeMatch(whist), defId: 'euchre' /* not in GAMES */ }, hand: state },
+    };
+    window.localStorage.setItem('trystero:v1', JSON.stringify(staleBlob));
+    expect(loadState()).toBeNull();
+  });
 });

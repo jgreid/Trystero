@@ -238,4 +238,59 @@ describe('rejoin: seat survives disconnect', () => {
     );
     expect(err?.code).not.toBe('out-of-order-seq');
   });
+
+  it('rejoin (after a transport drop) resets the seq cursor so a fresh client is not soft-locked', () => {
+    // Regression: a browser page RELOAD keeps the same sessionStorage playerId
+    // (so it rejoins the SAME seat) but its client restarts its seq counter at 0.
+    // The seq cursor is preserved across `disconnect` (unlike `leave`), so before
+    // the fix the reloaded client's seq-0 moves were rejected as out-of-order-seq
+    // and the board looked frozen. `rejoin` must clear the cursor.
+    const { server, received } = setup();
+    const p0State = received.get('p0')!
+      .filter((m): m is Extract<ServerMessage, { kind: 'state' }> => m.kind === 'state')
+      .at(-1);
+    if (!p0State || p0State.view?.kind !== 'seated' || p0State.view.phase.kind !== 'playing') {
+      throw new Error('expected p0 seated + playing');
+    }
+    // Pin p0's cursor to 9 (recorded before turn validation, so it sticks even if
+    // seat 0 is not on lead).
+    server.handle({
+      kind: 'move',
+      playerId: 'p0',
+      seq: 9,
+      basedOnStateVersion: p0State.stateVersion,
+      move: { kind: 'play', seat: 0, card: p0State.view.hand[0]! },
+    });
+
+    // Transport drop (NOT leave): the seat binding survives for rejoin.
+    server.disconnect('p0');
+    const inbox: ServerMessage[] = [];
+    server.connect('p0', (msg) => inbox.push(msg));
+    server.handle({
+      kind: 'rejoin',
+      wireVersion: WIRE_VERSION,
+      playerId: 'p0',
+      lastStateVersion: 0,
+    });
+    const welcome = inbox.find((m) => m.kind === 'welcome');
+    if (welcome?.kind !== 'welcome' || welcome.view?.kind !== 'seated') {
+      throw new Error('expected resumed seated welcome on rejoin');
+    }
+    expect(welcome.resumed).toBe(true);
+
+    // A fresh-client move with seq 0 must NOT be seq-rejected (the cursor was
+    // cleared by rejoin); it may still be rejected as not-your-turn.
+    inbox.length = 0;
+    server.handle({
+      kind: 'move',
+      playerId: 'p0',
+      seq: 0,
+      basedOnStateVersion: welcome.stateVersion,
+      move: { kind: 'play', seat: welcome.seat!, card: welcome.view.hand[0]! },
+    });
+    const err = inbox.find(
+      (m): m is Extract<ServerMessage, { kind: 'error' }> => m.kind === 'error',
+    );
+    expect(err?.code).not.toBe('out-of-order-seq');
+  });
 });

@@ -77,18 +77,24 @@ export interface HandoffDecision {
  */
 export function decideHandoff(input: HandoffInput): HandoffDecision {
   const { activeHuman, viewer, handoffTarget, seats } = input;
-  if (activeHuman === null) {
-    return { viewer: null, handoffTarget: undefined };
-  }
   const humanCount = seats.filter((s) => s === 'human').length;
-  if (humanCount === 0) {
-    return { viewer: null, handoffTarget: undefined };
-  }
+  // Single human: always view from THEIR seat, even during bot turns. This must
+  // run BEFORE the `activeHuman === null` early return below — that return fires
+  // on every bot turn, and without pinning first, a lone human seated anywhere
+  // but seat 0 (a fully supported config: BotsTab lets any seat be human) keeps
+  // viewing seat 0 (a bot opponent) with its cards face-up until their own first
+  // turn. There is no HandoffOverlay in single-human mode to hide it.
   if (humanCount === 1) {
     const onlyHuman = seats.findIndex((s) => s === 'human') as SeatIndex | -1;
     if (onlyHuman !== -1 && onlyHuman !== viewer) {
       return { viewer: onlyHuman, handoffTarget: undefined };
     }
+    return { viewer: null, handoffTarget: undefined };
+  }
+  if (activeHuman === null) {
+    return { viewer: null, handoffTarget: undefined };
+  }
+  if (humanCount === 0) {
     return { viewer: null, handoffTarget: undefined };
   }
   // 2+ humans

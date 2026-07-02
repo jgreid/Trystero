@@ -574,6 +574,15 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
       cumulative = mapSeats(summed, (s, seat) => s + (delta[seat] ?? 0));
     }
   }
+  // Shed IEEE-754 drift from the running total. The IMP-scored Bridge variant
+  // contributes one-decimal values (modules/scoring.ts `impScale`), whose float
+  // sums can land a hair below an integer target — e.g. 6.6 + 11.2 + 12.2 =
+  // 29.999999999999996 — which made matchWinners' exact `score >= target` check
+  // miss a target the UI already rounds to and displays as reached, so the match
+  // silently dealt another hand past its own win condition. Snapping to a
+  // millionth fixes the comparison and keeps stored scores clean for every
+  // downstream reader; integer-scoring games are unaffected (Math.round(n)===n).
+  cumulative = mapSeats(cumulative, (s) => Math.round(s * 1e6) / 1e6);
   const winners = matchWinners(def, cumulative, match.targetScore);
   return {
     ...match,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../src/core/engine.js';
 import { randomBot, tacticianBot } from '../src/bots/index.js';
 import {
+  bridgeImps,
   hearts,
   ohHell,
   sloppySeconds,
@@ -9,7 +10,7 @@ import {
   wizard,
 } from '../src/games/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
-import type { SeatIndex } from '../src/core/types.js';
+import type { HandState, SeatIndex } from '../src/core/types.js';
 import { playHand } from './fixtures.js';
 
 const SEATS = [0, 1, 2, 3] as const;
@@ -86,6 +87,50 @@ describe('engine: match accumulation', () => {
     const state = playHand(whist, randomBot, 123);
     const match = finalizeHand(whist, state, makeMatch(whist));
     expect(match.cumulativeScores.reduce((a, b) => a + b, 0)).toBe(whist.handSize(1));
+  });
+
+  // Regression: the IMP-scored Bridge variant contributes one-decimal board
+  // values (impScale), whose float sums can land a hair below an integer target
+  // — e.g. 6.6 + 11.2 + 12.2 = 29.999999999999996 — which made matchWinners'
+  // exact `score >= target` check miss a target the UI already rounds to and
+  // displays as reached, so the match silently dealt on past its win condition.
+  it('Bridge (IMPs): reaches the win target despite one-decimal float drift', () => {
+    // Document the IEEE-754 drift the fix guards against.
+    expect(6.6 + 11.2 + 12.2).toBeLessThan(30);
+
+    // A scoring-phase HandState carrying pre-set IMP hand scores (dual-written
+    // to a partnership, seats 0 & 2), the shape bridgeImpScoring produces.
+    const impState = (handNumber: number, teamImps: number): HandState =>
+      ({
+        handNumber,
+        dealer: 0,
+        hands: [[], [], [], []],
+        wonCards: [[], [], [], []],
+        trump: { suit: null, ineligible: null },
+        breakStatus: {},
+        completedTricks: [],
+        bids: [null, null, null, null],
+        phase: {
+          kind: 'scoring',
+          result: {
+            handScores: [teamImps, 0, teamImps, 0],
+            raw: [teamImps, 0, teamImps, 0],
+            floored: [false, false, false, false],
+            breakdown: [{}, {}, {}, {}],
+          },
+        },
+      }) as HandState;
+
+    let match = makeMatch(bridgeImps); // target 30 IMPs
+    match = finalizeHand(bridgeImps, impState(1, 6.6), match);
+    expect(match.winners).toBeNull();
+    match = finalizeHand(bridgeImps, impState(2, 11.2), match);
+    expect(match.winners).toBeNull();
+    match = finalizeHand(bridgeImps, impState(3, 12.2), match);
+    // Team 0 (seats 0 & 2) has reached exactly 30 — the match must be won.
+    expect(match.cumulativeScores[0]).toBeCloseTo(30, 6);
+    expect(match.winners).not.toBeNull();
+    expect(match.winners).toEqual([0, 2]);
   });
 });
 

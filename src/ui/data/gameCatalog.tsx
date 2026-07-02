@@ -263,7 +263,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       <>
         {name('Bridge (IMPs)')} plays exactly like {emphasis('Bridge')} — same
         auction, same dummy, same vulnerability — but scores each board at{' '}
-        {italic('IMPs')}: the raw point swing is run through the standard table so
+        {italic('IMPs')}: the raw point swing is run through an IMP scale so
         one big doubled game can’t run away with the match.
       </>
     ),
@@ -271,7 +271,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '01', text: 'Identical play to Bridge: auction, contract, exposed dummy, 13 tricks.' },
       {
         num: '02',
-        text: 'Each board’s raw swing converts to IMPs via the standard table (100→3, 420→9, 1100→15).',
+        text: 'Each board’s raw swing converts to IMPs on a continuous scale from the standard table, scored in tenths (100→3.3, 420→9.8, 1100→15).',
       },
       { num: '03', text: 'The side that wins the board takes the IMPs. First partnership to the target wins.' },
       { num: '04', text: 'IMPs compress big numbers — the tournament way to keep a single board from deciding everything.' },

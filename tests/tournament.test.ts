@@ -92,6 +92,28 @@ describe('tournament: stats', () => {
     const winSum = stats.wins[0] + stats.wins[1] + stats.wins[2] + stats.wins[3];
     expect(winSum + stats.tiedHands).toBe(20);
   });
+
+  it('computes the true median (averages the two central values for even N)', () => {
+    // Regression: an even number of hands previously returned the upper-middle
+    // element (10) instead of the average of the two central values (5).
+    const h = (n: number, s: readonly [number, number, number, number]): HandResult => ({
+      handNumber: n,
+      scores: s,
+      winner: null,
+      winners: [],
+    });
+    const history: HandResult[] = [
+      h(1, [0, 3, 0, 0]),
+      h(2, [0, 3, 0, 0]),
+      h(3, [10, 3, 0, 0]),
+      h(4, [10, 3, 0, 0]),
+    ];
+    const stats = statsFor(history, false);
+    // seat 0 scores [0,0,10,10] → median 5 (even N averages the two central).
+    expect(stats.medians[0]).toBe(5);
+    // seat 1 scores [3,3,3,3] → median 3 (sanity: constant series).
+    expect(stats.medians[1]).toBe(3);
+  });
 });
 
 describe('tournament: cumulativeKey', () => {

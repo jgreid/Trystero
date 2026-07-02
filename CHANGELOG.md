@@ -4,6 +4,85 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 `artifact/` is the historical baseline; the TypeScript engine + UI port (the
 "v4.x" development lineage) reaches its first stable semver release at **1.0.0**.
 
+## 2.2.0 — 2026-07-02
+
+Third deep-review pass, across two rounds. Round one focused on Bridge
+correctness; round two swept the areas the first fleet never reached — the
+non-bridge bots, the React hooks/state, UI components/a11y, the test suite, an
+adversarial engine fuzz, and server/protocol edge cases. Every fix below was
+reproduced before it was made. No public-API or wire changes.
+
+Engine core came through the adversarial fuzz clean: 9 games × 60 seeds × up to
+3 hands each held every invariant (turn-order, hand-size conservation, no
+duplicate card ids, `legalMoves ⊆ hand` and non-empty on turn, valid trick
+winners, determinize preserving sizes/voids/perspective, finite scores). The
+non-bridge bots review found no illegal-move or NaN paths.
+
+### Fixed
+
+- **Remote refresh no longer soft-locks the board (server).** The per-player seq
+  cursor is preserved across a transport `disconnect` so an in-session reconnect
+  stays monotonic — but a browser page reload keeps the same `sessionStorage`
+  playerId (rejoining the *same* seat) while its client restarts its seq counter
+  at 0. With the old cursor still at N, the reloaded client's first N+1 legal
+  moves were rejected as `out-of-order-seq` and the board looked frozen after F5.
+  `rejoin` now clears the cursor; the `basedOnStateVersion` optimistic-concurrency
+  check independently guards against stale/duplicate moves, so this is safe for
+  both the Node `WsClient` and the browser.
+- **Switching the remote server URL mid-session reconnects cleanly (UI).**
+  `useRemoteMatch`'s handshake refs (`welcomedRef` et al.) survived a new
+  transport instance, so after `settings.remoteUrl` changed the hook sent
+  `rejoin` to a server that never welcomed the player → `rejoin-failed`, leaving
+  the client stuck with no seat until a full reload. The transport effect now
+  resets those refs so a new transport performs the initial `join`.
+- **A lone human seated away from seat 0 no longer sees an opponent's hand.**
+  `decideHandoff` returned early on every bot turn *before* pinning the sole
+  human's viewer, so a single human at a non-zero seat (a supported config) kept
+  viewing seat 0 — a bot — with its cards face-up until their first turn (no
+  handoff overlay covers single-human mode). The single-human pin now runs first,
+  and `App` initializes the viewer to the sole human's seat.
+- **Tournament median is now the true median.** For an even number of hands the
+  stat returned the upper-middle element instead of the average of the two central
+  values (e.g. `[0,0,10,10]` reported 10, not 5).
+- **Persistence rejects a save naming a game we no longer ship.** A version-skewed
+  blob whose `defId` isn't in the registry passed shape validation and then
+  hard-crashed `useMatch` (which looks the def up by id) on resume; it is now
+  rejected on load, falling back to a fresh deal like a version mismatch.
+- **"Show all hands (debug)" now actually shows all hands.** The Settings → Bots
+  toggle was silently a no-op (`Table` destructured the prop as `_showAllHands`
+  and ignored it). It now reveals the three opponent hands face-up (compact
+  `MiniCard` rows in each seat, sorted like the viewer's own fan) in local play;
+  remote play leaves it off (opponent cards aren't on the client there).
+
+#### Round one — Bridge
+
+- **Bridge (IMPs) — the match now ends when a side reaches the IMP target.** The
+  IMP variant scores boards on a one-decimal scale (`impScale`), and summing
+  those floats could land a hair below an integer target — e.g. `6.6 + 11.2 +
+  12.2 = 29.999999999999996` — so `finalizeHand`'s exact `score >= target` check
+  missed a target the scoreboard already rounded to and displayed as reached, and
+  the match silently dealt on past its own win condition. The running cumulative
+  is now snapped to a millionth before the win check, shedding IEEE-754 drift;
+  integer-scoring games are byte-identical (`Math.round(n) === n`).
+- **Auction ledger compass letters are now absolute, matching vulnerability.**
+  The ledger labelled each seat's column with a *viewer-relative* compass (the
+  viewer always South), but Bridge vulnerability and scoring are *absolute* —
+  seats {0,2} = N-S, {1,3} = E-W. For any viewer not at seat 0 (all of remote
+  play, and hot-seat after a handoff) the ledger named the opposite pair from the
+  vulnerability badge on the same screen, telling e.g. a seat-1 player they were
+  N-S when they were E-W — a rules-relevant contradiction. The ledger now uses
+  the fixed seat→compass mapping (0=S, 1=W, 2=N, 3=E); the table *layout* stays
+  viewer-relative (you still sit at the bottom).
+
+### Changed
+
+- **Bridge (IMPs) rules text now describes the scale it actually uses.** The
+  in-app rules and game catalog claimed the standard whole-IMP table
+  (`100→3, 420→9`), but scoring uses a continuous BBO/Butler-style interpolation
+  scored in tenths (`100→3.3, 420→9.8`); the boundary examples (`500→11`,
+  `1100→15`) happened to agree, masking the mismatch. The text now states the
+  continuous-tenths scale.
+
 ## 2.1.0 — 2026-07-01
 
 Second deep-review pass: a repeat tip-to-tail sweep for correctness, dead code,
