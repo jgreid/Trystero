@@ -12,9 +12,11 @@
 import type { GameId } from '../data/gameCatalog.js';
 import type { SeatPosition } from '../data/seatPosition.js';
 import { STRATEGY_META } from '../data/strategyMeta.js';
-import type { CompletedTrick, HandState, SeatIndex } from '../../core/types.js';
+import { sortHandForDisplay } from '../data/cardLabels.js';
+import type { Card, CompletedTrick, HandState, SeatIndex } from '../../core/types.js';
 import { BidBadge } from './BidBadge.js';
 import { BotPanel } from './BotPanel.js';
+import { MiniCard } from './MiniCard.js';
 import type { Speech } from './SpeechBubble.js';
 import { TrickArea } from './TrickArea.js';
 
@@ -59,7 +61,7 @@ export function Table({
   bids,
   viewerSeat,
   seats,
-  showAllHands: _showAllHands,
+  showAllHands,
   seatSpeech,
 }: TableProps) {
   const activeSeat = activeSeatOf(hand);
@@ -72,6 +74,13 @@ export function Table({
     north: ((viewerSeat + 2) % 4) as SeatIndex,
     east: ((viewerSeat + 3) % 4) as SeatIndex,
   };
+
+  // "Show all hands" (local observation/debug aid): reveal the three OPPONENT
+  // seats' cards face-up (the viewer's own hand is already the fan below the
+  // felt). Only ever true in local mode, where `hand.hands` holds real cards;
+  // RemoteApp hard-codes it false and its opponent hands are placeholders.
+  const revealFor = (seat: SeatIndex): readonly Card[] | null =>
+    showAllHands && seat !== viewerSeat ? hand.hands[seat] : null;
 
   return (
     <section
@@ -104,6 +113,7 @@ export function Table({
           bids={bids}
           hasBidding={hasBidding}
           speech={seatSpeech[seatAt.north] ?? null}
+          revealCards={revealFor(seatAt.north)}
         />
       </div>
 
@@ -121,6 +131,7 @@ export function Table({
           bids={bids}
           hasBidding={hasBidding}
           speech={seatSpeech[seatAt.west] ?? null}
+          revealCards={revealFor(seatAt.west)}
         />
       </div>
 
@@ -181,6 +192,7 @@ export function Table({
           bids={bids}
           hasBidding={hasBidding}
           speech={seatSpeech[seatAt.east] ?? null}
+          revealCards={revealFor(seatAt.east)}
         />
       </div>
 
@@ -256,6 +268,7 @@ function SeatSlot({
   bids,
   hasBidding,
   speech,
+  revealCards,
 }: {
   readonly seat: SeatIndex;
   readonly playerNames: readonly [string, string, string, string];
@@ -269,6 +282,8 @@ function SeatSlot({
   readonly bids: readonly (number | null)[];
   readonly hasBidding: boolean;
   readonly speech: Speech | null;
+  /** "Show all hands": this seat's cards to reveal face-up, or null when off. */
+  readonly revealCards: readonly Card[] | null;
 }) {
   const meta = STRATEGY_META[strategyId];
   return (
@@ -294,6 +309,17 @@ function SeatSlot({
             tricks={tricksWon[seat]}
             variant={position === 'north' ? 'wide' : 'compact'}
           />
+        </div>
+      )}
+      {revealCards !== null && revealCards.length > 0 && (
+        <div
+          className="mt-1 flex flex-wrap justify-center pl-2"
+          role="group"
+          aria-label={`${playerNames[seat]}'s hand (revealed): ${revealCards.length} cards`}
+        >
+          {sortHandForDisplay(revealCards).map((card) => (
+            <MiniCard key={card.id} card={card} />
+          ))}
         </div>
       )}
     </>

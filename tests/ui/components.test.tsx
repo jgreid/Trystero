@@ -12,7 +12,8 @@ import { SpeechBubble } from '../../src/ui/components/SpeechBubble.js';
 import { ShortcutsHint } from '../../src/ui/components/ShortcutsHint.js';
 import { PostHorn } from '../../src/ui/components/PostHorn.js';
 import { AuctionLedger } from '../../src/ui/components/AuctionLedger.js';
-import type { SeatIndex } from '../../src/core/types.js';
+import { Table } from '../../src/ui/components/Table.js';
+import type { Card, HandState, SeatIndex } from '../../src/core/types.js';
 
 describe('LiveAnnouncer', () => {
   it('exposes a polite, atomic status region carrying the message', () => {
@@ -108,5 +109,56 @@ describe('AuctionLedger compass labels', () => {
     expect(compassForSeatName('Sam')).toContain('S');
     expect(compassForSeatName('Nora')).toContain('N');
     expect(compassForSeatName('Eve')).toContain('E');
+  });
+});
+
+describe('Table: "Show all hands (debug)"', () => {
+  const card = (suit: Card['suit'], rank: number, id: string): Card => ({ suit, rank, id });
+  const tableHand = (): HandState => ({
+    handNumber: 1,
+    dealer: 0 as SeatIndex,
+    hands: [
+      [card('clubs', 5, 'c5'), card('hearts', 10, 'h10')], // seat 0 (viewer)
+      [card('spades', 2, 's2'), card('spades', 9, 's9')], // seat 1 (west)
+      [card('diamonds', 14, 'd14'), card('clubs', 3, 'c3')], // seat 2 (north)
+      [card('hearts', 7, 'h7'), card('diamonds', 4, 'd4')], // seat 3 (east)
+    ],
+    wonCards: [[], [], [], []],
+    trump: { suit: 'spades', ineligible: null },
+    breakStatus: {},
+    completedTricks: [],
+    bids: [null, null, null, null],
+    phase: { kind: 'playing', trick: { leadSuit: null, plays: [] }, currentPlayer: 0, tricksPlayed: 0 },
+  });
+
+  const tableProps = (showAllHands: boolean) =>
+    ({
+      hand: tableHand(),
+      gameId: 'spades' as const,
+      playerNames: ['You', 'West', 'North', 'East'] as [string, string, string, string],
+      scores: [0, 0, 0, 0] as [number, number, number, number],
+      tricksWon: [0, 0, 0, 0] as [number, number, number, number],
+      handCounts: [2, 2, 2, 2] as [number, number, number, number],
+      lastTrick: null,
+      resolvedTrick: null,
+      trickHoldActive: false,
+      dealer: 0 as SeatIndex,
+      bids: [null, null, null, null],
+      viewerSeat: 0 as SeatIndex,
+      seats: ['human', 'tactician', 'tactician', 'tactician'] as [string, string, string, string],
+      showAllHands,
+      seatSpeech: [null, null, null, null],
+    });
+
+  it('reveals the three opponent hands face-up when enabled (not the viewer\'s)', () => {
+    render(<Table {...tableProps(true)} />);
+    // One revealed group per opponent seat (west/north/east) — never the viewer.
+    const revealed = screen.getAllByRole('group', { name: /hand \(revealed\)/i });
+    expect(revealed).toHaveLength(3);
+  });
+
+  it('reveals nothing when disabled (the pre-fix behaviour of the no-op toggle)', () => {
+    render(<Table {...tableProps(false)} />);
+    expect(screen.queryAllByRole('group', { name: /hand \(revealed\)/i })).toHaveLength(0);
   });
 });

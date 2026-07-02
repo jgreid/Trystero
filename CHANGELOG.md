@@ -48,6 +48,11 @@ non-bridge bots review found no illegal-move or NaN paths.
   blob whose `defId` isn't in the registry passed shape validation and then
   hard-crashed `useMatch` (which looks the def up by id) on resume; it is now
   rejected on load, falling back to a fresh deal like a version mismatch.
+- **"Show all hands (debug)" now actually shows all hands.** The Settings → Bots
+  toggle was silently a no-op (`Table` destructured the prop as `_showAllHands`
+  and ignored it). It now reveals the three opponent hands face-up (compact
+  `MiniCard` rows in each seat, sorted like the viewer's own fan) in local play;
+  remote play leaves it off (opponent cards aren't on the client there).
 
 #### Round one — Bridge
 
