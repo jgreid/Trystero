@@ -6,12 +6,50 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 
 ## 2.2.0 — 2026-07-02
 
-Third deep-review pass, focused on Bridge correctness and viewer-perspective
-consistency. Findings were surfaced by a multi-angle adversarial review and each
-reproduced before fixing. No public-API or wire changes; behaviour changes are
-limited to the three fixes below.
+Third deep-review pass, across two rounds. Round one focused on Bridge
+correctness; round two swept the areas the first fleet never reached — the
+non-bridge bots, the React hooks/state, UI components/a11y, the test suite, an
+adversarial engine fuzz, and server/protocol edge cases. Every fix below was
+reproduced before it was made. No public-API or wire changes.
+
+Engine core came through the adversarial fuzz clean: 9 games × 60 seeds × up to
+3 hands each held every invariant (turn-order, hand-size conservation, no
+duplicate card ids, `legalMoves ⊆ hand` and non-empty on turn, valid trick
+winners, determinize preserving sizes/voids/perspective, finite scores). The
+non-bridge bots review found no illegal-move or NaN paths.
 
 ### Fixed
+
+- **Remote refresh no longer soft-locks the board (server).** The per-player seq
+  cursor is preserved across a transport `disconnect` so an in-session reconnect
+  stays monotonic — but a browser page reload keeps the same `sessionStorage`
+  playerId (rejoining the *same* seat) while its client restarts its seq counter
+  at 0. With the old cursor still at N, the reloaded client's first N+1 legal
+  moves were rejected as `out-of-order-seq` and the board looked frozen after F5.
+  `rejoin` now clears the cursor; the `basedOnStateVersion` optimistic-concurrency
+  check independently guards against stale/duplicate moves, so this is safe for
+  both the Node `WsClient` and the browser.
+- **Switching the remote server URL mid-session reconnects cleanly (UI).**
+  `useRemoteMatch`'s handshake refs (`welcomedRef` et al.) survived a new
+  transport instance, so after `settings.remoteUrl` changed the hook sent
+  `rejoin` to a server that never welcomed the player → `rejoin-failed`, leaving
+  the client stuck with no seat until a full reload. The transport effect now
+  resets those refs so a new transport performs the initial `join`.
+- **A lone human seated away from seat 0 no longer sees an opponent's hand.**
+  `decideHandoff` returned early on every bot turn *before* pinning the sole
+  human's viewer, so a single human at a non-zero seat (a supported config) kept
+  viewing seat 0 — a bot — with its cards face-up until their first turn (no
+  handoff overlay covers single-human mode). The single-human pin now runs first,
+  and `App` initializes the viewer to the sole human's seat.
+- **Tournament median is now the true median.** For an even number of hands the
+  stat returned the upper-middle element instead of the average of the two central
+  values (e.g. `[0,0,10,10]` reported 10, not 5).
+- **Persistence rejects a save naming a game we no longer ship.** A version-skewed
+  blob whose `defId` isn't in the registry passed shape validation and then
+  hard-crashed `useMatch` (which looks the def up by id) on resume; it is now
+  rejected on load, falling back to a fresh deal like a version mismatch.
+
+#### Round one — Bridge
 
 - **Bridge (IMPs) — the match now ends when a side reaches the IMP target.** The
   IMP variant scores boards on a one-decimal scale (`impScale`), and summing

@@ -142,6 +142,20 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   // refs above so updating onMessage/onError/role/playerId doesn't tear
   // down the subscription on every render.
   useEffect(() => {
+    // A NEW transport instance is a fresh connection (RemoteApp rebuilds the
+    // transport when settings.remoteUrl changes). Reset the handshake refs so the
+    // new transport's first 'open' performs the initial join/spectate handshake
+    // instead of taking the `welcomedRef` branch and sending `rejoin` to a server
+    // that never welcomed this player (which replies `rejoin-failed` and leaves
+    // the client stuck until a full page reload). Also drop any pending move and
+    // the stale seq/version cursors so they start clean against the new server.
+    welcomedRef.current = false;
+    stateVersionRef.current = 0;
+    lastSentVersionRef.current = 0;
+    pendingMoveRef.current = null;
+    seqRef.current = 0;
+    setConnected(false);
+
     const offMsg = transport.onMessage((msg) => {
       onMessageRef.current?.(msg);
       switch (msg.kind) {

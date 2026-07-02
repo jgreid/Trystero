@@ -284,7 +284,10 @@ export function statsFor(history: readonly HandResult[], lowScoreWins: boolean):
   const medians = allScores.map((s) => {
     if (s.length === 0) return 0;
     const sorted = [...s].sort((a, b) => a - b);
-    return sorted[Math.floor(sorted.length / 2)] ?? 0;
+    const m = sorted.length;
+    // Even N: average the two central elements (the true median). Previously this
+    // returned the upper-middle element, overstating the median for even samples.
+    return m % 2 ? (sorted[(m - 1) / 2] ?? 0) : ((sorted[m / 2 - 1] ?? 0) + (sorted[m / 2] ?? 0)) / 2;
   }) as [number, number, number, number];
 
   // Replace any -Infinity (no hands) with 0 for display.

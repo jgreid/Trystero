@@ -112,6 +112,24 @@ describe('decideHandoff', () => {
     ).toEqual({ viewer: null, handoffTarget: undefined });
   });
 
+  it('pins a lone human at a NON-zero seat even during a bot turn (no card leak)', () => {
+    // Regression: with the human seated away from seat 0, a bot turn makes
+    // activeHuman null. The single-human pin must still fire (it now runs before
+    // the activeHuman===null early return) so the viewer moves off seat 0 — else
+    // the human would read seat 0's (a bot's) hand face-up until their own turn.
+    const SEATS_1H_AT_2: Seats = ['tactician', 'tactician', 'human', 'tactician'];
+    expect(
+      decideHandoff({ activeHuman: null, viewer: 0, handoffTarget: null, seats: SEATS_1H_AT_2 }),
+    ).toEqual({ viewer: 2, handoffTarget: undefined });
+  });
+
+  it('leaves a correctly-pinned lone human untouched during bot turns', () => {
+    const SEATS_1H_AT_2: Seats = ['tactician', 'tactician', 'human', 'tactician'];
+    expect(
+      decideHandoff({ activeHuman: null, viewer: 2, handoffTarget: null, seats: SEATS_1H_AT_2 }),
+    ).toEqual({ viewer: null, handoffTarget: undefined });
+  });
+
   it('opens a handoff overlay when active human ≠ viewer (multi-human, no pending)', () => {
     expect(
       decideHandoff({ activeHuman: 1, viewer: 0, handoffTarget: null, seats: SEATS_2H }),

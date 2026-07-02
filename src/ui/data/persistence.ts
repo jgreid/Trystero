@@ -12,6 +12,7 @@
 // the user starts fresh.
 
 import type { HandState, MatchState } from '../../core/types.js';
+import { GAMES } from '../../games/index.js';
 import type { GameId } from './gameCatalog.js';
 import type { BotSpeed } from './names.js';
 
@@ -174,6 +175,11 @@ function isValidPersisted(x: unknown): x is PersistedState {
 function isValidMatchShape(x: unknown): boolean {
   if (!isObject(x)) return false;
   if (typeof x.defId !== 'string') return false;
+  // The defId must name a game we still ship. A save from an older/renamed build
+  // (version skew) whose game no longer exists would otherwise pass shape
+  // validation and then hard-crash useMatch, which looks the def up by id. Reject
+  // it here so load() falls back to a fresh deal, exactly like a version mismatch.
+  if (!(x.defId in GAMES)) return false;
   if (typeof x.targetScore !== 'number') return false;
   if (!Array.isArray(x.cumulativeScores) || x.cumulativeScores.length !== 4) return false;
   return true;

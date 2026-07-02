@@ -244,6 +244,18 @@ export class InProcessServer {
       });
       return;
     }
+    // Reset the per-player seq cursor on rejoin. The cursor is preserved across a
+    // transport `disconnect` so an in-session reconnect stays monotonic — but a
+    // client that remounts fresh (a browser page RELOAD, which keeps the same
+    // sessionStorage playerId and so rejoins the SAME seat) restarts its counter
+    // at 0. With the old cursor still at N, that client's first N+1 moves were
+    // rejected as `out-of-order-seq` and the board looked frozen after F5. The
+    // seq cursor is only a per-connection ordering guard; duplicate/stale moves
+    // are independently rejected by the `basedOnStateVersion` optimistic-
+    // concurrency check, so clearing it on rejoin is safe for both the Node
+    // WsClient (its seq keeps climbing, still > -1) and the browser (restarts at
+    // 0 > -1). This path also covers handleJoin's join→rejoin routing.
+    this.lastSeqByPlayer.delete(msg.playerId);
     this.sendTo(msg.playerId, {
       kind: 'welcome',
       wireVersion: WIRE_VERSION,
