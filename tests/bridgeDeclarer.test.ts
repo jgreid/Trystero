@@ -64,8 +64,8 @@ describe('bridge declarer: trump management', () => {
 // ─── Notrump hold-up (rule of seven) ──────────────────────────────────────────
 
 const heart = (rank: number): Card => ({ suit: 'hearts', rank, id: `hearts-${rank}` });
-const heartTrickLedBy = (seat: SeatIndex): CompletedTrick =>
-  ({ plays: [{ seat, card: heart(2) }], leadSuit: 'hearts', trumpSuit: null, winner: 0 as SeatIndex });
+const heartTrickLedBy = (seat: SeatIndex, plays?: { seat: SeatIndex; card: Card }[]): CompletedTrick =>
+  ({ plays: plays ?? [{ seat, card: heart(2) }], leadSuit: 'hearts', trumpSuit: null, winner: 0 as SeatIndex });
 
 /** Declarer (seat 0) follows a heart led by defender seat 3, in the given strain. */
 function declFollow(opts: { decl: Card[]; dummyHearts: number[]; strain: Strain; rounds?: number; declRounds?: number; leader?: SeatIndex }): Card | null {
@@ -118,10 +118,41 @@ describe('bridge declarer: notrump hold-up (rule of seven)', () => {
   });
 
   it('counts only defender-led rounds toward the hold-up (a declarer-led round does not consume one)', () => {
-    const decl = h([10, 8, 4], [13, 6, 2], [14, 5, 3], [9, 7]); // combined 5 → hold up twice
-    // One defender-led heart + one declarer-led heart: only 1 defensive round so
-    // far, so we must still duck (the declarer-led round must not count).
-    expect(declFollow({ decl, dummyHearts: [7, 4], strain: 'notrump', rounds: 1, declRounds: 1 }))
+    const decl = h([10, 8, 4], [13, 6, 2], [14, 5, 3], [9, 7]);
+    // Current combined 5 + the heart declarer contributed to the declarer-led
+    // round = original 6 → hold up once. Zero DEFENDER-led rounds so far, so we
+    // must still duck; a buggy counter that consumed the declarer-led round
+    // (roundsPlayed = 1 ≥ 1) would take the ace here.
+    expect(declFollow({ decl, dummyHearts: [7, 4], strain: 'notrump', declRounds: 1 }))
       .toMatchObject({ suit: 'hearts', rank: 3 });
+  });
+
+  it('takes the ace on schedule when past rounds depleted the combined holding', () => {
+    // A54 opposite 763: original combined 6 → rule of seven says duck exactly
+    // once. After one real defender-led round (declarer played the 4, dummy the
+    // 3), the hands are A5 / 76. The old code recomputed the hold-up count
+    // from the CURRENT combined length (7 − 4 = 3 rounds), so the declarer
+    // kept ducking until the ace was bare instead of winning round 2.
+    const decl = h([10, 8, 4], [13, 6, 2], [14, 5], [9, 7]); // ♥ A 5 left
+    const round1 = heartTrickLedBy(1 as SeatIndex, [
+      { seat: 1 as SeatIndex, card: heart(12) },
+      { seat: 2 as SeatIndex, card: heart(3) },
+      { seat: 3 as SeatIndex, card: heart(2) },
+      { seat: 0 as SeatIndex, card: heart(4) },
+    ]);
+    const contract: Contract = { level: 3, strain: 'notrump', doubling: 'none', declarer: 0 as SeatIndex, dummy: 2 as SeatIndex };
+    const state = {
+      handNumber: 1, dealer: 0 as SeatIndex, hands: [decl, [], [heart(7), heart(6)], []], wonCards: [[], [], [], []],
+      trump: { suit: null, ineligible: null }, breakStatus: {},
+      completedTricks: [round1],
+      bids: [null, null, null, null], contract,
+      phase: {
+        kind: 'playing',
+        trick: { leadSuit: 'hearts' as StandardSuit, plays: [{ seat: 1 as SeatIndex, card: heart(11) }] },
+        currentPlayer: 0 as SeatIndex,
+        tricksPlayed: 1,
+      },
+    } as unknown as HandState;
+    expect(chooseDeclarerFollow(state, 0 as SeatIndex, decl, BRIDGE_PARTNERSHIPS)).toBeNull();
   });
 });

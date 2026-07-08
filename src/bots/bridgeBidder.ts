@@ -143,20 +143,24 @@ function weakTwoSuit(hand: readonly Card[]): StandardSuit | null {
 }
 
 /** Aces shown by a Blackwood step, resolving the 5♣ = 0-or-4 case by my own count. */
-function acesFromStep(step: Strain, myAces: number): number {
+function acesFromStep(step: Strain, _myAces: number): number {
   if (step === 'diamonds') return 1;
   if (step === 'hearts') return 2;
   if (step === 'spades') return 3;
-  // clubs = 0 or 4: partner can only hold 4 if I hold none.
-  return myAces === 0 ? 4 : 0;
+  // clubs = 0 or 4. If I hold an ace, partner cannot hold 4, so it's 0. If I
+  // hold none, the ambiguity is real — and 0 is overwhelmingly more likely
+  // than 4 (an aceless asker rarely faces a 4-ace partner). Reading it as 4
+  // drove the asker to slam missing all four aces; assume 0 and sign off.
+  return 0;
 }
 
 /** Kings shown by a 5NT-response step (same shape as the ace steps). */
-function kingsFromStep(step: Strain, myKings: number): number {
+function kingsFromStep(step: Strain, _myKings: number): number {
   if (step === 'diamonds') return 1;
   if (step === 'hearts') return 2;
   if (step === 'spades') return 3;
-  return myKings === 0 ? 4 : 0;
+  // clubs = 0 or 4: same conservative read as acesFromStep.
+  return 0;
 }
 
 const PARTNERSHIPS: Partnerships = [[0, 2], [1, 3]];
@@ -629,7 +633,12 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
       }
       if (P.level === 3) {
         if (total >= slam(20)) return bid(4, 'notrump');                    // slam try (Blackwood)
-        if (total >= game(13)) return isMajor(O) ? bid(4, O) : (noShortSuit(hand) ? bid(3, 'notrump') : bid(5, O));
+        // Partner's limit raise shows 10–12 support points; game needs ~25
+        // combined, so accept with 14+ and decline with a dead-minimum
+        // opener. (game(13) was tautological — every opener satisfied it by
+        // construction, so the PASS below was dead code and 3-level limit
+        // raises played identically to game raises.)
+        if (total >= game(14)) return isMajor(O) ? bid(4, O) : (noShortSuit(hand) ? bid(3, 'notrump') : bid(5, O));
         return PASS;
       }
       return PASS; // partner already forced to game
@@ -684,9 +693,14 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
     const total = hcp + shortnessPoints(hand);
     const agreed = myFirst.strain;
 
-    // Opener invited by jump-raising the suit we agreed. Accept with our maximum.
+    // Opener invited by jump-raising the suit we agreed. Accept with our
+    // maximum — in a major that's 4M; in a minor 4m is still a partscore
+    // (opener passes it), so game is 3NT with a flat hand or 5m otherwise.
     if (P.strain === O && O !== 'notrump' && P.level === 3 && lengthIn(hand, O as StandardSuit) >= 3) {
-      if (total >= 8) return bid(4, O);
+      if (total >= 8) {
+        if (isMajor(O)) return bid(4, O);
+        return isBalanced(hand) ? bid(3, 'notrump') : bid(5, O);
+      }
       return PASS;
     }
     // Opener invited in notrump (2NT).
@@ -697,7 +711,13 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
     // Opener raised our new suit. Continue to game/invite by combined strength.
     if (P.strain === agreed && agreed !== 'notrump' && P.level > myFirst.level) {
       if (P.level >= (isMajor(agreed) ? 4 : 5)) return PASS; // already game
-      if (P.level === 3) return total >= 8 ? bid(4, agreed) : PASS; // accept invite
+      if (P.level === 3) {
+        // Accept the invite: 4M in a major; in a minor 4m is a dead
+        // partscore (opener passes it), so place game in 3NT or 5m.
+        if (total < 8) return PASS;
+        if (isMajor(agreed)) return bid(4, agreed);
+        return isBalanced(hand) ? bid(3, 'notrump') : bid(5, agreed);
+      }
       if (total >= 12) return isMajor(agreed) ? bid(4, agreed) : (isBalanced(hand) ? bid(3, 'notrump') : bid(5, agreed));
       if (total >= 10) return bid(3, agreed);
       return PASS;

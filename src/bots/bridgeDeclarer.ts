@@ -115,7 +115,23 @@ export function chooseDeclarerFollow(
   const combined = [...declS, ...dummyS];
   if (combined.some((c) => RANKS_HONOR_KQ.has(c.rank))) return null;
 
-  const holdUp = Math.max(0, 7 - combined.length); // rule of seven
+  // Rule of seven counts from the ORIGINAL combined length. Using the current
+  // (depleted) holding is a ratchet: each defender-led round removes ~2
+  // combined cards while roundsPlayed grows by 1, so `7 - combined` recedes
+  // faster than the round counter advances and the ace is never taken
+  // voluntarily. Reconstruct the original length from the cards declarer and
+  // dummy have already contributed to this suit (completed tricks plus any
+  // play by our side earlier in the current trick).
+  const ourSidePlayed = (plays: readonly { seat: SeatIndex; card: Card }[]): number =>
+    plays.filter(
+      (p) =>
+        p.card.suit === suit &&
+        (p.seat === contract.declarer || p.seat === contract.dummy),
+    ).length;
+  const alreadyPlayed =
+    state.completedTricks.reduce((n, t) => n + ourSidePlayed(t.plays), 0) +
+    ourSidePlayed(trick.plays);
+  const holdUp = Math.max(0, 7 - (combined.length + alreadyPlayed)); // rule of seven
   // Count only rounds the DEFENDERS led — a round declarer led itself doesn't
   // advance the communication cut and must not consume a hold-up.
   const roundsPlayed = state.completedTricks.filter((t) => {

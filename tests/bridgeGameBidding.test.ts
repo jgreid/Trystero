@@ -185,3 +185,53 @@ describe('bridgeBidder — always returns a legal call', () => {
     }
   });
 });
+
+describe('bridgeBidder — limit raises are a real invitation', () => {
+  it('declines a limit raise with a flat dead-minimum opener', () => {
+    // 1♥ – (P) – 3♥ (limit, 10–12) – (P); opener is a flat 13 with no
+    // shortness → ~23 combined, not game values. The old game(13) threshold
+    // was satisfied by every opener by construction, so limit raises played
+    // identically to game raises.
+    const calls: SeatedCall[] = [...opened(1, 'hearts'), seatedBid(2, 3, 'hearts'), seatedPass(3)];
+    const sb = { level: 3 as Level, strain: 'hearts' as Strain, by: 2 as SeatIndex };
+    const h = hand([13, 7, 4], [12, 9, 6], [14, 11, 8, 5], [13, 8, 2]); // ♣K ♦Q ♥AJ ♠K = 13, 4-3-3-3
+    expect(highCardPoints(h)).toBe(13);
+    const c = call({ hands: [h, [], [], []], seat: 0, toCall: 0, calls, standingBid: sb });
+    expect(c).toEqual(pass());
+  });
+});
+
+describe('bridgeBidder — accepted minor invitations land in GAME', () => {
+  it('accepts opener\'s 3♣ invite with 3NT (balanced), not a 4♣ partscore', () => {
+    // 1♣ – (P) – 2♣ – (P) – 3♣ (invite) – (P); responder has 9 balanced.
+    // 4♣ is a dead partscore (opener passes it); game is 3NT or 5♣.
+    const calls: SeatedCall[] = [
+      ...opened(1, 'clubs'),
+      seatedBid(2, 2, 'clubs'),
+      seatedPass(3),
+      seatedBid(0, 3, 'clubs'),
+      seatedPass(1),
+    ];
+    const sb = { level: 3 as Level, strain: 'clubs' as Strain, by: 0 as SeatIndex };
+    const h = hand([13, 9, 4], [12, 8, 3], [13, 7, 2], [11, 6, 5, 2]); // 9 HCP, 3-3-3-4
+    expect(highCardPoints(h)).toBe(9);
+    const c = call({ hands: [[], [], h, []], seat: 2, toCall: 2, calls, standingBid: sb });
+    expect(c).toEqual(bid(3, 'notrump'));
+  });
+
+  it('accepts opener\'s raise of a new minor with 3NT (balanced), not 4♣', () => {
+    // 1♠ – (P) – 2♣ – (P) – 3♣ (raise) – (P); responder 11 balanced → 3NT.
+    const calls: SeatedCall[] = [
+      ...opened(1, 'spades'),
+      seatedBid(2, 2, 'clubs'),
+      seatedPass(3),
+      seatedBid(0, 3, 'clubs'),
+      seatedPass(1),
+    ];
+    const sb = { level: 3 as Level, strain: 'clubs' as Strain, by: 0 as SeatIndex };
+    const h = hand([14, 12, 8, 5], [13, 7, 3], [12, 9, 4], [10, 6, 2]); // 11 HCP, 4-3-3-3
+    expect(highCardPoints(h)).toBe(11);
+    const c = call({ hands: [[], [], h, []], seat: 2, toCall: 2, calls, standingBid: sb });
+    expect(c).toEqual(bid(3, 'notrump'));
+  });
+});

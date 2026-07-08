@@ -13,6 +13,7 @@ import type { GameId } from '../data/gameCatalog.js';
 import type { SeatPosition } from '../data/seatPosition.js';
 import { STRATEGY_META } from '../data/strategyMeta.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
+import { controllerOf } from '../../core/types.js';
 import type { Card, CompletedTrick, HandState, SeatIndex } from '../../core/types.js';
 import { BidBadge } from './BidBadge.js';
 import { BotPanel } from './BotPanel.js';
@@ -65,7 +66,7 @@ export function Table({
   seatSpeech,
 }: TableProps) {
   const activeSeat = activeSeatOf(hand);
-  const hasBidding = gameId === 'ohHell' || gameId === 'wizard';
+  const hasBidding = gameId === 'ohHell' || gameId === 'wizard' || gameId === 'spades';
 
   // Compute the seat at each compass position from viewer's perspective.
   const seatAt: Record<SeatPosition, SeatIndex> = {
@@ -148,7 +149,12 @@ export function Table({
           }
           isHumanTurn={
             hand.phase.kind === 'playing' &&
-            hand.phase.currentPlayer === viewerSeat &&
+            // Bridge: the declarer controls the dummy's turns, so "the viewer
+            // must act" is a controller question, not a currentPlayer one. A
+            // human dummy on the dummy's turn has no move (their bot/partner
+            // declarer plays it); a human declarer DOES act on the dummy's
+            // turn. controllerOf is the identity for every other game.
+            controllerOf(hand, hand.phase.currentPlayer) === viewerSeat &&
             seats[viewerSeat] === 'human'
           }
           gameId={gameId}
@@ -163,7 +169,13 @@ export function Table({
         the next one); during play, show the in-progress trick number.
       */}
       {(hand.phase.kind === 'playing' || hand.phase.kind === 'scoring') && (() => {
-        const total = handCounts[0] + hand.completedTricks.length;
+        // Max across seats, not seat 0's count: the engine removes a card from
+        // the hand the moment it's played, so once seat 0 has played into the
+        // OPEN trick its count is one short and the denominator would flicker
+        // (worst case "trick 12 / 12" on the final trick of a 13-trick hand).
+        // A seat that hasn't played to the open trick still holds one card per
+        // remaining trick, open trick included.
+        const total = Math.max(...handCounts) + hand.completedTricks.length;
         if (total === 0) return null;
         const shown = trickHoldActive || hand.phase.kind === 'scoring'
           ? hand.completedTricks.length

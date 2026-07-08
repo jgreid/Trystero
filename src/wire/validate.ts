@@ -29,11 +29,19 @@ export function validateMove(def: GameDef, state: HandState, move: Move): Valida
   }
 }
 
+// Both patterns are ANCHORED to the `<kind>: ` prefix the engine puts first.
+// Parts of some messages are attacker-controlled (the client-supplied card id
+// is interpolated into "play: <id> is not legal" / "pass: <id> not in seat
+// N's hand"), so an unanchored match would let a crafted id containing
+// "out of turn" flip the returned code.
+const OUT_OF_TURN = /^(bid|call|pass|play): out of turn/;
+// "<kind>: phase is X, not <bidding|auction|passing|playing>" — the action
+// doesn't match the current phase. Classified uniformly for all four move
+// kinds (previously bid/pass/play → not-your-turn but call → illegal-move).
+const WRONG_PHASE = /^(bid|call|pass|play): phase is \w+, not (bidding|auction|passing|playing)$/;
+
 function classify(message: string): WireErrorCode {
-  if (/out of turn/i.test(message)) return 'not-your-turn';
-  // "<kind>: phase is X, not <bidding|auction|passing|playing>" — the action
-  // doesn't match the current phase. Classified uniformly for all four move
-  // kinds (previously bid/pass/play → not-your-turn but call → illegal-move).
-  if (/phase is .+, not (bidding|auction|passing|playing)/i.test(message)) return 'not-your-turn';
+  if (OUT_OF_TURN.test(message)) return 'not-your-turn';
+  if (WRONG_PHASE.test(message)) return 'not-your-turn';
   return 'illegal-move';
 }

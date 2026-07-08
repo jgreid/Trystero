@@ -174,7 +174,10 @@ function formatWinnerHeading(
   if (!winnerSeats || winnerSeats.length === 0) return 'Match complete';
   if (winnerSeats.length === 1) {
     const seat = winnerSeats[0]!;
-    return seat === 0 ? `${names[0]} win` : `${names[seat]} wins`;
+    // "You" conjugates as second person; any other name (a bot, or a named
+    // hot-seat human) is third person. Keying off seat 0 was wrong whenever
+    // the human sat elsewhere ("Slothrop win" / "You wins").
+    return names[seat] === 'You' ? 'You win' : `${names[seat]} wins`;
   }
   const tied = winnerSeats.map((s) => names[s]).join(', ');
   return `${tied} tie`;

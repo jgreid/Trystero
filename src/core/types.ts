@@ -39,7 +39,7 @@ export interface Card {
 export const isSpecialCard = (card: Card): boolean =>
   card.suit === 'wizard' || card.suit === 'jester';
 
-/** Per-rank card-point value for scoring (J=11 → 1, plus A→1 in some games). */
+/** Per-rank card-point value for scoring: aces (rank 14) count 1, every other rank counts its face value. */
 export const cardPoints = (rank: Rank): number => (rank === 14 ? 1 : rank);
 
 // ─── Seats ──────────────────────────────────────────────────────────────────

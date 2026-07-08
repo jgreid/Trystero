@@ -155,6 +155,15 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     pendingMoveRef.current = null;
     seqRef.current = 0;
     setConnected(false);
+    // Also clear the rendered view state. Leaving it populated kept the OLD
+    // server's board on screen (and actionable) while the new connection
+    // handshakes — a move clicked then would be queued with the old server's
+    // stateVersion and could auto-flush against the new server if the
+    // versions happened to coincide.
+    setView(null);
+    setMatchView(null);
+    setSeat(null);
+    setStateVersion(0);
 
     const offMsg = transport.onMessage((msg) => {
       onMessageRef.current?.(msg);

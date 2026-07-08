@@ -91,8 +91,11 @@ export function BotsTab({
         value={showBotSpeech}
         onChange={onChangeShowBotSpeech}
       />
+      {/* The peek lists literal cards from the Strategist's hidden hand, so
+          like "Show all hands" it is a debug/observation aid — label it as
+          revealing cards so a player doesn't flip it on mid-match unawares. */}
       <Toggle
-        label="Show bot reasoning (Strategist top-5)"
+        label="Show bot reasoning (reveals Strategist cards, debug)"
         value={showBotReasoning}
         onChange={onChangeShowBotReasoning}
       />

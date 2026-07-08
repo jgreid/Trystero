@@ -14,7 +14,12 @@ import {
 export interface UseSettingsResult {
   readonly settings: SettingsSnapshot;
   setSettings(next: SettingsSnapshot): void;
-  /** Current game snapshot, if persisted (e.g., refreshed mid-hand). */
+  /**
+   * Latest persisted game snapshot, for reviving a match at mount (a page
+   * refresh, or LocalApp remounting after a local → remote → local mode
+   * round-trip). Kept current across the session — consumers read it in
+   * mount-time initializers only.
+   */
   readonly initialGame: MatchSnapshot | null;
   /** Save the current match/hand for resume. */
   persistGame(snap: MatchSnapshot): void;
@@ -62,7 +67,12 @@ export function useSettings(): UseSettingsResult {
   return {
     settings,
     setSettings,
-    initialGame: initial?.game ?? null,
+    // gameRef (not the mount-time `initial`) so a LocalApp that unmounts and
+    // remounts within one session — Settings → Network: remote, then back —
+    // revives the CURRENT match. Reviving the App-mount-time snapshot rolled
+    // the board back to page-load state, and the immediate onChange →
+    // persistGame then overwrote the newer save with the rolled-back one.
+    initialGame: gameRef.current,
     persistGame,
     clearGame,
   };

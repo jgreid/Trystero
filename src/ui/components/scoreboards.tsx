@@ -45,7 +45,7 @@ export function SuitsBoard({ state, playerNames, cumulativeScores }: BoardProps)
             key={s}
             className="text-center text-xs font-bold uppercase tracking-wider"
             style={{
-              color: s === 0 ? 'var(--t-text)' : 'var(--t-text-3)',
+              color: playerNames[s] === 'You' ? 'var(--t-text)' : 'var(--t-text-3)',
               fontFamily: 'Outfit, sans-serif',
               letterSpacing: '0.12em',
             }}
@@ -269,7 +269,7 @@ export function HeartsBoard({ state, playerNames, cumulativeScores }: BoardProps
                   style={{
                     fontFamily: 'Cormorant Garamond, serif',
                     fontStyle: 'italic',
-                    color: s === 0 ? 'var(--t-text)' : 'var(--t-text-3)',
+                    color: playerNames[s] === 'You' ? 'var(--t-text)' : 'var(--t-text-3)',
                   }}
                 >
                   {playerNames[s]}

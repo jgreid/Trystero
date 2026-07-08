@@ -50,18 +50,6 @@ export function gameDefForId(id: string): GameDef | null {
   return GAMES[id as keyof typeof GAMES] ?? null;
 }
 
-/**
- * Hash a string into a non-negative 32-bit integer (FNV-1a). Used as a
- * PRNG seed so a given matchId is reproducible across restarts.
- */
-function seedFromString(s: string): number {
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
 
 /** Hard ceiling on concurrent sockets in one room: 4 seats + a spectator allowance. */
 const MAX_CONNECTIONS = 64;
@@ -135,7 +123,14 @@ export class MatchRoom implements DurableObject {
     // thousands of spectator sockets (each with a distinct ?playerId=) to one
     // room, amplifying every broadcast into thousands of encode+send calls and
     // holding that many live sockets — a memory/CPU DoS scoped to the room.
-    if (this.socketsByPlayer.size >= MAX_CONNECTIONS) {
+    // A reconnect for a playerId already in the map supersedes its old socket
+    // (net size change: zero), so it is exempt — otherwise a seated player
+    // whose connection half-opened could be locked out of a spectator-full
+    // room until the stale socket's close finally fired.
+    if (
+      this.socketsByPlayer.size >= MAX_CONNECTIONS &&
+      !this.socketsByPlayer.has(playerId)
+    ) {
       return new Response('room full', { status: 503 });
     }
 
@@ -188,9 +183,18 @@ export class MatchRoom implements DurableObject {
       throw new Error(`MatchRoom.bootServer: unknown gameId ${gameId}`);
     }
     this.matchKey = `${gameId}:${matchId}`;
+    // The deal seed must NOT be derivable from the match URL: the shuffle
+    // (mulberry32 + dealHand) ships in the open-source client, so a seed
+    // hashed from `${gameId}:${matchId}` (as an earlier version did) let any
+    // participant recompute all four hands of every deal locally — defeating
+    // the "PRNG seed: server-only" row of the STAGE3_PROTOCOL trust model.
+    // A fresh random seed per boot also means a room rebooted after idle
+    // eviction or a deploy deals new cards instead of replaying deals the
+    // players have already seen face-up. (Match state is in-memory only, so
+    // a restart is a from-scratch match either way.)
     this.server = new InProcessServer({
       def,
-      rng: mulberry32(seedFromString(this.matchKey)),
+      rng: mulberry32(crypto.getRandomValues(new Uint32Array(1))[0]!),
     });
   }
 
