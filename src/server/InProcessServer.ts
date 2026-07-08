@@ -224,6 +224,19 @@ export class InProcessServer {
     if (this.seatBindings.size === 4 && this.hand) {
       this.broadcastState();
     }
+
+    // A seat can be free post-conclusion (a `leave` after the match ends), so
+    // a fresh join can land in a concluded match. Replay the matchOver just
+    // like rejoin/spectate do — otherwise the newcomer gets a welcome and then
+    // silence: no move is ever accepted (`match-over`) and clients that key
+    // "done" off this message (WsClient.done$, LocalClient.isDone) hang.
+    if (this.match.winners !== null) {
+      this.sendTo(msg.playerId, {
+        kind: 'matchOver',
+        winners: this.match.winners,
+        finalScores: this.match.cumulativeScores,
+      });
+    }
   }
 
   private handleRejoin(msg: ClientRejoin): void {
@@ -441,24 +454,35 @@ export class InProcessServer {
       });
       return;
     }
-    this.hand = result.state;
-    this.stateVersion++;
-
-    // Hand-end → finalize, then deal next or end match.
-    if (this.hand.phase.kind === 'scoring') {
-      this.match = finalizeHand(this.opts.def, this.hand, this.match);
-      if (this.match.winners) {
-        // Broadcast final state then matchOver.
-        this.broadcastState();
-        this.broadcast({
-          kind: 'matchOver',
-          winners: this.match.winners,
-          finalScores: this.match.cumulativeScores,
-        });
-        return;
+    // Compute the ENTIRE transition — including the hand-end finalize and the
+    // next deal — before committing any of it. The transports contain a throw
+    // to the offending socket, so if finalizeHand/dealHand threw after a
+    // partial commit (hand replaced, stateVersion bumped, no broadcast sent),
+    // every other client would be silently wedged: their moves all bounce
+    // `stale-state` against a version they never received, forever.
+    let nextHand = result.state;
+    let nextMatch = this.match;
+    let versionBump = 1;
+    if (nextHand.phase.kind === 'scoring') {
+      nextMatch = finalizeHand(this.opts.def, nextHand, this.match);
+      if (nextMatch.winners === null) {
+        nextHand = dealHand(this.opts.def, nextMatch, this.opts.rng);
+        versionBump = 2; // one for the move, one for the fresh deal
       }
-      this.hand = dealHand(this.opts.def, this.match, this.opts.rng);
-      this.stateVersion++;
+    }
+    this.hand = nextHand;
+    this.match = nextMatch;
+    this.stateVersion += versionBump;
+
+    if (nextMatch.winners) {
+      // Broadcast final state then matchOver.
+      this.broadcastState();
+      this.broadcast({
+        kind: 'matchOver',
+        winners: nextMatch.winners,
+        finalScores: nextMatch.cumulativeScores,
+      });
+      return;
     }
 
     this.broadcastState();

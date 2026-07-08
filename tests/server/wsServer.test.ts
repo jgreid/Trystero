@@ -354,3 +354,19 @@ describe('WsServer: spectator via WS', () => {
     }
   }, 45_000);
 });
+
+describe('WsServer: bind failure', () => {
+  it('listening() rejects on EADDRINUSE instead of crashing the process or hanging', async () => {
+    // Regression: with no 'error' listener on the WebSocketServer, a bind
+    // failure was an unhandled EventEmitter 'error' (process crash), and
+    // listening() awaited a 'listening' event that never fires (deadlock).
+    const first = new WsServer({ def: whist, rng: mulberry32(1) });
+    cleanups.push(() => first.close());
+    const { port } = await first.listening();
+
+    const second = new WsServer({ def: whist, rng: mulberry32(2), port });
+    // close() on a never-listening server can itself error; swallow it.
+    cleanups.push(() => second.close().catch(() => undefined));
+    await expect(second.listening()).rejects.toThrow(/EADDRINUSE|address/i);
+  });
+});

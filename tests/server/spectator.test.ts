@@ -245,3 +245,40 @@ describe('spectator: subscribe and observe', () => {
     expect(over).toBeDefined();
   });
 });
+
+describe('fresh join into a concluded match', () => {
+  // Regression: rejoin and spectate both replayed matchOver for a concluded
+  // match, but a fresh `join` (possible whenever a `leave` freed a seat after
+  // the match ended) got only a welcome and then silence — no move is ever
+  // accepted (`match-over`) and done-detection that keys off the matchOver
+  // message (WsClient.done$, LocalClient.isDone) hung forever.
+  it('replays matchOver to a fresh join into a freed seat', () => {
+    const def = whist;
+    const server = new InProcessServer({ def, rng: mulberry32(13), targetScore: 5 });
+    const clients = playerIds.map((playerId, i) =>
+      new LocalClient({
+        playerId,
+        bot: tacticianBot,
+        send: (msg) => server.handle(msg),
+        rng: mulberry32(13 + i * 17),
+        def,
+      }),
+    );
+    playerIds.forEach((playerId, i) => {
+      server.connect(playerId, (msg) => clients[i]!.receive(msg));
+    });
+    for (const c of clients) c.join();
+    expect(server.isOver()).toBe(true);
+
+    // A player leaves post-conclusion, freeing their seat.
+    server.handle({ kind: 'leave', playerId: 'p1' });
+
+    const inbox: ServerMessage[] = [];
+    server.connect('newcomer', (msg) => inbox.push(msg));
+    server.handle({ kind: 'join', wireVersion: WIRE_VERSION, playerId: 'newcomer' });
+    const welcome = inbox.find((m) => m.kind === 'welcome');
+    const over = inbox.find((m) => m.kind === 'matchOver');
+    expect(welcome?.kind === 'welcome' && welcome.seat).toBe(1);
+    expect(over).toBeDefined();
+  });
+});

@@ -75,6 +75,8 @@ export class WsServer {
   /** Sockets seen alive (ponged / connected) since the last heartbeat tick. */
   private readonly aliveSockets = new WeakSet<WebSocket>();
   private readonly heartbeat: ReturnType<typeof setInterval> | null = null;
+  /** First fatal server error (e.g. EADDRINUSE at bind); listening() rejects with it. */
+  private serverError: Error | null = null;
 
   constructor(private readonly opts: WsServerOptions) {
     const { def, rng, targetScore, onTrace, ...transport } = opts;
@@ -97,6 +99,19 @@ export class WsServer {
           maxPayload: transport.maxPayloadBytes ?? DEFAULT_MAX_PAYLOAD,
         });
     this.wss.on('connection', this.onConnection);
+    // Without an 'error' listener, a bind failure (EADDRINUSE etc.) is an
+    // unhandled EventEmitter 'error' that tears down the whole Node process —
+    // the exact class of crash the per-socket containment exists to prevent.
+    // Record the first error so listening() rejects instead of hanging.
+    this.wss.on('error', (err: Error) => {
+      this.serverError ??= err;
+      this.opts.onSocketEvent?.({
+        kind: 'rx-error',
+        remote: '?',
+        code: 'server-error',
+        message: err.message,
+      });
+    });
 
     const heartbeatMs = transport.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
     if (heartbeatMs > 0) {
@@ -123,10 +138,26 @@ export class WsServer {
     }
   }
 
-  /** Resolves once the WS server is ready to accept connections. */
+  /**
+   * Resolves once the WS server is ready to accept connections; rejects if
+   * the server errored first (e.g. the port is already in use) — otherwise
+   * callers awaiting a failed bind would deadlock.
+   */
   async listening(): Promise<{ port: number; host: string }> {
+    if (this.serverError !== null) throw this.serverError;
     if (this.wss.address() === null) {
-      await new Promise<void>((resolve) => this.wss.once('listening', () => resolve()));
+      await new Promise<void>((resolve, reject) => {
+        const onListening = (): void => {
+          this.wss.off('error', onError);
+          resolve();
+        };
+        const onError = (err: Error): void => {
+          this.wss.off('listening', onListening);
+          reject(err);
+        };
+        this.wss.once('listening', onListening);
+        this.wss.once('error', onError);
+      });
     }
     const addr = this.wss.address() as AddressInfo;
     return { port: addr.port, host: addr.address };

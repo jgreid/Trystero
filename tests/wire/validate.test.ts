@@ -52,3 +52,35 @@ describe('validateMove: rejection codes', () => {
     if (!result.ok) expect(result.code).toBe('illegal-move');
   });
 });
+
+describe('validateMove: classification is not steered by client-supplied ids', () => {
+  // Regression: classify() used unanchored regexes over the error message,
+  // but the client-supplied card id is interpolated into "play: <id> is not
+  // legal" — a crafted id containing "out of turn" flipped the code from
+  // 'illegal-move' to 'not-your-turn'.
+  it('illegal-move for a forged id containing "out of turn"', () => {
+    const state = dealHand(whist, makeMatch(whist), mulberry32(5));
+    if (state.phase.kind !== 'playing') throw new Error('expected playing');
+    const seat = state.phase.currentPlayer;
+    const result = validateMove(whist, state, {
+      kind: 'play',
+      seat,
+      card: { suit: 'clubs', rank: 2, id: 'totally out of turn' },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe('illegal-move');
+  });
+
+  it('illegal-move for a forged id mimicking the wrong-phase message', () => {
+    const state = dealHand(whist, makeMatch(whist), mulberry32(6));
+    if (state.phase.kind !== 'playing') throw new Error('expected playing');
+    const seat = state.phase.currentPlayer;
+    const result = validateMove(whist, state, {
+      kind: 'play',
+      seat,
+      card: { suit: 'clubs', rank: 2, id: 'z phase is x, not playing' },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe('illegal-move');
+  });
+});
