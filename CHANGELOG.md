@@ -4,6 +4,170 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 `artifact/` is the historical baseline; the TypeScript engine + UI port (the
 "v4.x" development lineage) reaches its first stable semver release at **1.0.0**.
 
+## 2.3.0 — 2026-07-08
+
+Fourth deep-review pass. Eight parallel reviews swept every subsystem; the
+engine core, scoring/auction modules, double-dummy solver, and wire projection
+layer came through clean this round — the surviving findings clustered in the
+worker/server transports, the Monte-Carlo bots, and the UI shell. Every fix
+below was traced (and where possible reproduced at runtime) before it was made.
+
+### Security
+
+- **Worker deals are no longer computable by clients.** The reference
+  Cloudflare deployment seeded each room's PRNG with a hash of
+  `${gameId}:${matchId}` — data every participant holds (it IS the invite
+  URL). Since the shuffle ships in the open-source client, any player could
+  replay `mulberry32(seedFromString(key))` locally and read all four hands of
+  every deal: undetectable perfect-information cheating, contradicting the
+  "PRNG seed: server-only" row of the STAGE3_PROTOCOL trust model. The room
+  now seeds from `crypto.getRandomValues` at boot, which also stops a room
+  rebooted after idle-eviction/deploy from re-dealing cards players had
+  already seen face-up.
+- **Wire error codes can't be steered by forged card ids.** `classify()`
+  regex-matched the whole `InvalidMoveError` message, but the client-supplied
+  card id is interpolated into it — an id containing "out of turn" flipped
+  `illegal-move` into `not-your-turn`. The patterns are now anchored to the
+  engine's `<kind>: ` prefix, ahead of any client-controlled text.
+
+### Fixed — server & transports
+
+- **A `WsServer` bind failure no longer kills the whole Node process.** The
+  `WebSocketServer` had no `'error'` listener, so EADDRINUSE at bind was an
+  unhandled EventEmitter error — the exact whole-process crash the per-socket
+  containment was built to prevent — and `listening()` awaited an event that
+  never fires. Errors are now captured and `listening()` rejects.
+- **A fresh `join` into a concluded match receives `matchOver`.** Rejoin and
+  spectate both replayed it, but a new player joining a seat freed after the
+  match ended got a welcome and then silence: no move is ever accepted
+  (`match-over`) and done-detection keyed off the message hung forever.
+- **The hand-end transition is atomic.** `handleMove` committed the new hand
+  and bumped `stateVersion` *before* running `finalizeHand`/`dealHand`; a
+  throw there (contained per-socket by the transports) left the room wedged —
+  every other client's moves bounced `stale-state` against a version they
+  never received. The full transition is now computed before any commit.
+- **A seated player can reconnect to a spectator-full room (Worker).** The
+  MAX_CONNECTIONS check counted the reconnecting player's own half-open
+  socket, so at the cap their reconnect got 503 "room full" until the stale
+  socket's close fired. A playerId already in the socket map (a supersede,
+  net size change zero) is now exempt from the cap.
+
+### Fixed — bots
+
+- **Hearts pass evaluation no longer simulates corrupted worlds.**
+  `determinize` kept other seats' committed pass selections — card objects
+  from their *real* hands — in the resampled world. Completing the pass then
+  produced hands of wrong sizes with duplicate card ids (59/60 sampled worlds
+  in the repro), so the Forecaster's per-sample try/catch silently starved and
+  its pass optimizer degenerated to the Tactician base pass for 3 of 4 seats.
+  Resampled seats' selections now reset to null (the perspective's own
+  committed selection references its kept hand and stays). This was also a
+  hidden-information leak into the sampled world.
+- **Forecaster bid EV evaluates 0/nil bids under duck play.** Since 2.0.0 the
+  Tactician's card play branches on its own bid (0 → duck everything), so
+  grading `payoff(t, 0)` against trick-hunting samples systematically buried
+  0-bids (and Spades nil). The optimizer now samples two distributions on the
+  same determinized worlds — normal bidding and our-seat-forced-to-0 — and
+  scores each candidate bid against the matching one.
+- **Forecaster's card choice uses a consistent comparator.** The old sort
+  treated "means within 0.5" as equal — a non-transitive relation, making the
+  result TimSort-implementation-defined and breaking the seeded
+  reproducibility the common-random-numbers sampling exists to provide. Now a
+  deterministic scan: argmax of mean, lowest variance among near-ties.
+- **Bridge declarer takes the hold-up ace on schedule.** The rule-of-seven
+  count was recomputed from the *current* combined length, which shrinks ~2
+  per round while the round counter grows 1 — a ratchet that never triggered,
+  so the declarer ducked until the ace was bare. The count now reconstructs
+  the original combined length from cards already played to the suit.
+- **Limit raises are a real invitation.** Opener's accept threshold
+  `total >= game(13)` was satisfied by every opener by construction (all
+  three personas open with at least that), so the decline branch was dead
+  code and 3-level limit raises played identically to game raises — game on
+  ~23 combined with a flat minimum. Threshold is now `game(14)`.
+- **Accepted minor-suit invitations land in game, not 4m.** Both
+  responder-rebid accept branches bid `4` of the agreed suit unconditionally;
+  in a minor that's a partscore opener then passes, stranding 25+ combined in
+  4♣/4♦. A minor accept now places 3NT with a balanced hand, else 5m.
+- **Blackwood 5♣ is read as 0 aces, not 4, by an aceless asker.** The
+  optimistic read drove slams (and 5NT king-asks) missing all four aces; the
+  conservative standard resolution signs off. Same fix for the 5NT/6♣ king
+  reply.
+
+### Fixed — UI
+
+- **Hearts passing no longer leaks seat 0's hand or soft-locks (local mode).**
+  LocalApp rendered `PassPicker` without `viewerSeat`, so the picker always
+  showed **seat 0's** 13 cards — a bot's hand, or another human's in hot-seat —
+  for any viewer seated elsewhere, and committing submitted seat-0 card ids as
+  the viewer's selection, which the engine rejected; once bot seat 0 committed,
+  the picker dimmed to "waiting…" forever and the hand was stuck. RemoteApp
+  already passed the prop.
+- **Switching local → remote → local no longer rolls the match back and
+  clobbers the save.** `useSettings` handed consumers the App-mount-time
+  snapshot; LocalApp fully remounts on the mode round-trip, so it revived the
+  page-load state and the immediate `persistGame` overwrote the newer save
+  with it. It now hands out the live snapshot ref.
+- **Version-skewed persisted settings are repaired, not crashed on.** The game
+  snapshot's `defId` was validated but settings weren't: an unshipped
+  `gameId` crashed at mount (`GAME_CATALOG[gameId].def`), an unknown seat
+  strategy threw in `resolveBot`, a bad `botSpeed` made the bot delay NaN.
+  Settings are now sanitized field-by-field against defaults on load.
+- **A pending hot-seat handoff is cancelled if its target stops being human.**
+  Settings is reachable over the overlay (the `,` shortcut); switching the
+  target seat to a bot and clicking Continue parked the viewer on the bot's
+  seat with its hand face-up.
+- **DeclarerPeek requires a bot declarer.** With two humans (declarer +
+  dummy), the declarer's 13 cards mounted on the dummy's screen behind the
+  92%-alpha handoff overlay — one overlay-timing change away from a full leak.
+- **Bridge turn cues respect declarer-controls-dummy.** The felt's
+  "your turn" / "N is playing…" line keyed off `currentPlayer == viewerSeat`,
+  so a human dummy was told to act (looked like a hang) and a human declarer
+  got no cue on the dummy's turn. It now uses the controller mapping.
+- **The trick counter's denominator no longer flickers mid-trick.**
+  `handCounts[0] + completedTricks` dropped by one after seat 0 played into
+  the open trick (worst case: "trick 12 / 12" on the final trick). Now
+  `max(handCounts) + completedTricks`.
+- **Spades bids are visible during play.** The per-seat BidBadge was gated to
+  Oh Hell/Wizard, so all four Spades bids — including a nil — were displayed
+  nowhere for the whole play phase.
+- **Scoreboards highlight the actual human.** Five components hard-coded
+  seat/index 0 as the emphasized "you" row (and the winner heading produced
+  "Slothrop win" / "You wins" for a non-seat-0 human). Emphasis now keys off
+  the seat named "You".
+- **The auction ledger's turn marker survives round boundaries.** The pulsing
+  "…" rendered only in an empty cell of the last existing row, which doesn't
+  exist when `calls.length % 4 === 0` — it vanished at the start of the
+  auction and of every round. A live auction now opens the next row.
+- **Tournament summary reads the run it just finished.** Results were filed
+  under the run-start `(game, seats)` key but the summary read the *current*
+  key, so changing settings mid-run showed an empty/mislabeled cumulative
+  section. The completed run now carries its key.
+- **Tournament bots get real randomness.** The driver rebuilt each seat's RNG
+  from the same per-hand seed on *every* decision, so a seat's random stream
+  replayed identically each move — Random's choice was a per-hand constant and
+  the Monte-Carlo bots resampled the same worlds every move, biasing the
+  strength comparisons the tournament exists to make. Per-seat streams now
+  persist across the hand (mirroring `useMatch`).
+- **A remote transport swap clears the old server's board.** `useRemoteMatch`
+  reset its handshake refs on a new transport but kept the rendered view, so
+  the previous server's table stayed on screen (and actionable) during the new
+  handshake, and a move clicked then could auto-flush against the new server
+  if the state versions coincided.
+- **"Show bot reasoning" is labeled as revealing cards.** The Strategist peek
+  lists literal cards from the bot's hidden hand; the toggle now says so
+  (matching the "Show all hands (debug)" precedent) instead of sounding like
+  innocuous commentary.
+
+### Known non-fixes (documented for the next pass)
+
+- The Strategist's IS-MCTS selects with the root seat's reward at *opponent*
+  decision nodes (maximax — opponents modeled as cooperative). A real fix
+  changes play strength and needs a bench-baseline update alongside it.
+- The Worker sink has no outbound backpressure guard (the Node `WsServer`
+  got one in 2.1.0); Workers' non-hibernating sockets don't expose
+  `bufferedAmount`, so an app-level ack scheme is needed.
+- Seats have no priority over spectators at the Worker connection cap.
+
 ## 2.2.0 — 2026-07-02
 
 Third deep-review pass, across two rounds. Round one focused on Bridge
