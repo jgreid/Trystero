@@ -100,7 +100,7 @@ export function StatsPanel({
           <div key={i} className="text-center leading-tight">
             <div
               className="text-[11px] font-semibold uppercase tracking-wider"
-              style={{ color: i === 0 ? 'var(--t-gold-mid)' : 'var(--t-text-3)' }}
+              style={{ color: n === 'You' ? 'var(--t-gold-mid)' : 'var(--t-text-3)' }}
             >
               {n.slice(0, 4)}
             </div>

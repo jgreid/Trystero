@@ -45,7 +45,15 @@ export function AuctionLedger({
   complete,
 }: AuctionLedgerProps) {
   const columns = auctionColumns(dealer);
-  const rows = auctionRows(calls);
+  const filledRows = auctionRows(calls);
+  // A live auction whose call count is a multiple of four (including the
+  // very first call) has no trailing empty cell, so the "…" seat-on-turn
+  // marker below would have nowhere to render and vanish for a beat at the
+  // start of every round. Open the next round's row while the auction runs.
+  const rows =
+    !complete && calls.length % 4 === 0
+      ? [...filledRows, [null, null, null, null] as const]
+      : filledRows;
   const finalIdx = finalBidIndex(calls);
   const finalCell = finalIdx === null ? null : cellOf(finalIdx);
 

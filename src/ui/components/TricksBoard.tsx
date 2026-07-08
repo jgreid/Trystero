@@ -50,7 +50,7 @@ export function TricksBoard({ state, playerNames, cumulativeScores }: TricksBoar
               style={{
                 fontFamily: 'Cormorant Garamond, serif',
                 fontStyle: 'italic',
-                color: seat === 0 ? 'var(--t-text)' : 'var(--t-text-3)',
+                color: playerNames[seat] === 'You' ? 'var(--t-text)' : 'var(--t-text-3)',
               }}
             >
               {playerNames[seat]}

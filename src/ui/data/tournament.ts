@@ -10,6 +10,7 @@ import type {
   HandState,
   Move,
   Partnerships,
+  PRNG,
   SeatIndex,
 } from '../../core/types.js';
 import { mulberry32 } from '../../modules/prng.js';
@@ -75,26 +76,26 @@ function nextMove(
   def: GameDef,
   bots: readonly BotStrategy[],
   state: HandState,
-  seed: number,
+  rngs: readonly PRNG[],
 ): Move {
   switch (state.phase.kind) {
     case 'bidding': {
       const seat = state.phase.bidder;
       const bot = bots[seat]!;
-      const ctx: BotContext = { state, def, seat, rng: mulberry32(seed + seat) };
+      const ctx: BotContext = { state, def, seat, rng: rngs[seat]! };
       return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : 0 };
     }
     case 'auction': {
       const seat = state.phase.toCall;
       const bot = bots[seat]!;
-      const ctx: BotContext = { state, def, seat, rng: mulberry32(seed + seat) };
+      const ctx: BotContext = { state, def, seat, rng: rngs[seat]! };
       return { kind: 'call', seat, call: bot.chooseCall ? bot.chooseCall(ctx) : randomCall(ctx) };
     }
     case 'passing': {
       const next = state.phase.pass.selections.findIndex((s) => s === null);
       const seat = next as SeatIndex;
       const bot = bots[seat]!;
-      const ctx: BotContext = { state, def, seat, rng: mulberry32(seed + 100 + seat) };
+      const ctx: BotContext = { state, def, seat, rng: rngs[seat]! };
       const cards = bot.choosePass
         ? bot.choosePass(ctx)
         : state.hands[seat].slice(0, def.passing?.passSize ?? 0);
@@ -103,7 +104,7 @@ function nextMove(
     case 'playing': {
       const seat = state.phase.currentPlayer;
       const bot = bots[seat]!;
-      const ctx: BotContext = { state, def, seat, rng: mulberry32(seed + 1000 + seat) };
+      const ctx: BotContext = { state, def, seat, rng: rngs[seat]! };
       return { kind: 'play', seat, card: bot.chooseCard(ctx) };
     }
     case 'scoring':
@@ -118,9 +119,16 @@ function playOneHand(
   handNumber: number,
 ): HandResult {
   let state = dealHand(def, makeMatch(def), mulberry32(seed));
+  // Persistent per-seat RNG streams for the whole hand (mirrors useMatch's
+  // botRngs). Rebuilding mulberry32(seed + seat) inside every nextMove call
+  // replayed the identical random sequence on each decision — Random's draw
+  // became a per-hand constant and the Monte-Carlo bots resampled the same
+  // determinized worlds every move, correlating decisions within a hand and
+  // biasing the strength comparisons the tournament exists to make.
+  const rngs = ([0, 1, 2, 3] as const).map((s) => mulberry32(seed + 1000 + s));
   let safety = 1500;
   while (state.phase.kind !== 'scoring' && safety-- > 0) {
-    state = applyMove(def, state, nextMove(def, bots, state, seed));
+    state = applyMove(def, state, nextMove(def, bots, state, rngs));
   }
   if (state.phase.kind !== 'scoring') {
     throw new Error(`tournament: ${def.id} hand did not terminate`);

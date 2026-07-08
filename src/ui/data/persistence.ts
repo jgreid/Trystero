@@ -14,7 +14,7 @@
 import type { HandState, MatchState } from '../../core/types.js';
 import { GAMES } from '../../games/index.js';
 import type { GameId } from './gameCatalog.js';
-import type { BotSpeed } from './names.js';
+import { BOT_SPEED_MS, type BotSpeed } from './names.js';
 
 export const STORAGE_KEY = 'trystero:v1';
 const SCHEMA_VERSION = 1;
@@ -135,7 +135,13 @@ export function loadState(): PersistedState | null {
       window.localStorage.removeItem(STORAGE_KEY);
       return null;
     }
-    return parsed;
+    // The GAME snapshot is validated strictly above (reject → fresh deal),
+    // but SETTINGS skew is repaired field-by-field instead: a save from an
+    // older/renamed build with an unshipped gameId, unknown seat strategy, or
+    // bad botSpeed would otherwise crash at mount (GAME_CATALOG[gameId].def,
+    // resolveBot throw) or silently misbehave (NaN bot delay) — and rejecting
+    // the whole blob would throw away a healthy match over a cosmetic field.
+    return { ...parsed, settings: sanitizeSettings(parsed.settings) };
   } catch (err) {
      
     console.warn('[persistence] failed to load; resetting', err);
@@ -200,6 +206,51 @@ function isValidHandShape(x: unknown): boolean {
   // crash on resume just like a bad `hands`.
   if (!Array.isArray(x.bids)) return false;
   return true;
+}
+
+const SEAT_STRATEGIES: ReadonlySet<string> = new Set<SeatStrategyId>([
+  'human',
+  'random',
+  'saboteur',
+  'tactician',
+  'specialist',
+  'forecaster',
+  'strategist',
+]);
+
+/** Repair persisted settings field-by-field, falling back to defaults. */
+export function sanitizeSettings(x: unknown): SettingsSnapshot {
+  if (!isObject(x)) return DEFAULT_SETTINGS;
+  const merged = { ...DEFAULT_SETTINGS, ...x };
+  const gameId: GameId =
+    typeof merged.gameId === 'string' && merged.gameId in GAMES
+      ? (merged.gameId as GameId)
+      : DEFAULT_SETTINGS.gameId;
+  const seats =
+    Array.isArray(merged.seats) &&
+    merged.seats.length === 4 &&
+    merged.seats.every((s) => typeof s === 'string' && SEAT_STRATEGIES.has(s))
+      ? (merged.seats as SettingsSnapshot['seats'])
+      : DEFAULT_SETTINGS.seats;
+  const botSpeed: BotSpeed =
+    typeof merged.botSpeed === 'string' && merged.botSpeed in BOT_SPEED_MS
+      ? (merged.botSpeed as BotSpeed)
+      : DEFAULT_SETTINGS.botSpeed;
+  const targetScore =
+    typeof merged.targetScore === 'number' && Number.isFinite(merged.targetScore)
+      ? merged.targetScore
+      : undefined;
+  const { targetScore: _dropped, ...rest } = merged;
+  void _dropped;
+  return {
+    ...(rest as unknown as SettingsSnapshot),
+    gameId,
+    seats,
+    botSpeed,
+    ...(targetScore !== undefined ? { targetScore } : {}),
+    remoteUrl: typeof merged.remoteUrl === 'string' ? merged.remoteUrl : '',
+    mode: merged.mode === 'remote' ? 'remote' : 'local',
+  };
 }
 
 function isObject(x: unknown): x is Record<string, unknown> {

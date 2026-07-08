@@ -28,7 +28,17 @@ import type { SeatStrategyId } from '../data/persistence.js';
 export type TournamentSlot =
   | null
   | { readonly active: true; readonly target: number; readonly completed: number; readonly startedAt: number }
-  | { readonly active: false; readonly thisRun: readonly HandResult[] };
+  | {
+      readonly active: false;
+      readonly thisRun: readonly HandResult[];
+      /**
+       * The cumulativeKey the run's results were filed under — captured at
+       * run START. The summary must read cumulative history through this key:
+       * Settings stays usable mid-run, so the current (gameId, seats) may
+       * have changed while the run kept simulating the old lineup.
+       */
+      readonly key: string;
+    };
 
 export interface UseTournamentOptions {
   readonly def: GameDef;
@@ -80,7 +90,7 @@ export function useTournament({
           const existing = prev[seatsKey] ?? [];
           return { ...prev, [seatsKey]: [...existing, ...results] };
         });
-        setTournament({ active: false, thisRun: results });
+        setTournament({ active: false, thisRun: results, key: seatsKey });
       });
     },
     [def, gameId, seats, tournament],

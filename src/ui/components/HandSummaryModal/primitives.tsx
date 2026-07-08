@@ -120,7 +120,7 @@ export function SeatHeader({
         <div
           key={s}
           className="text-center"
-          style={{ color: s === 0 ? 'var(--t-gold-bright)' : 'var(--t-text-3)' }}
+          style={{ color: playerNames[s] === 'You' ? 'var(--t-gold-bright)' : 'var(--t-text-3)' }}
         >
           {playerNames[s]}
         </div>

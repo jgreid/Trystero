@@ -256,3 +256,56 @@ describe('persistence: in-progress match round-trip', () => {
     expect(loadState()).toBeNull();
   });
 });
+
+describe('persistence: settings version-skew is repaired, not crashed on', () => {
+  // Regression: the game snapshot's defId was validated (reject → fresh deal)
+  // but settings were accepted as any object — a persisted gameId for a
+  // renamed/removed game crashed LocalApp at mount (GAME_CATALOG[gameId].def),
+  // an unknown seat strategy threw in resolveBot, and a bad botSpeed made the
+  // bot delay NaN. Skewed fields now fall back to defaults field-by-field.
+  it('repairs an unshipped gameId to the default', () => {
+    window.localStorage.setItem(
+      'trystero:v1',
+      JSON.stringify({ version: 1, settings: { ...DEFAULT_SETTINGS, gameId: 'canasta' } }),
+    );
+    expect(loadState()?.settings.gameId).toBe(DEFAULT_SETTINGS.gameId);
+  });
+
+  it('repairs unknown seat strategies and botSpeed while keeping healthy fields', () => {
+    window.localStorage.setItem(
+      'trystero:v1',
+      JSON.stringify({
+        version: 1,
+        settings: {
+          ...DEFAULT_SETTINGS,
+          theme: 'light',
+          seats: ['human', 'grandmaster', 'tactician', 'tactician'],
+          botSpeed: 'ludicrous',
+        },
+      }),
+    );
+    const s = loadState()?.settings;
+    expect(s?.seats).toEqual(DEFAULT_SETTINGS.seats);
+    expect(s?.botSpeed).toBe(DEFAULT_SETTINGS.botSpeed);
+    expect(s?.theme).toBe('light'); // untouched field survives the repair
+  });
+
+  it('drops a non-numeric targetScore instead of persisting it', () => {
+    window.localStorage.setItem(
+      'trystero:v1',
+      JSON.stringify({ version: 1, settings: { ...DEFAULT_SETTINGS, targetScore: 'lots' } }),
+    );
+    expect(loadState()?.settings.targetScore).toBeUndefined();
+  });
+
+  it('falls back to defaults when settings is not an object at all', () => {
+    window.localStorage.setItem(
+      'trystero:v1',
+      JSON.stringify({ version: 1, settings: 42 }),
+    );
+    const restored = loadState();
+    // Shape validation still accepts the blob only if settings is an object;
+    // a non-object settings rejects the blob entirely (fresh start).
+    expect(restored).toBeNull();
+  });
+});

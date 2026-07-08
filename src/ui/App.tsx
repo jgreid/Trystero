@@ -69,7 +69,6 @@ const ReplayViewer = lazy(() =>
 const TournamentSummary = lazy(() =>
   import('./components/TournamentSummary.js').then((m) => ({ default: m.TournamentSummary })),
 );
-import { cumulativeKey } from './data/tournament.js';
 import type {
   Call,
   Card,
@@ -121,9 +120,10 @@ function LocalApp({ settingsResult }: LocalAppProps) {
   const def = GAME_CATALOG[gameId].def;
   const board = scoreboardKind[gameId];
 
-  // Map seat strategy to a display name. Humans get "You" if seat 0, otherwise
-  // "P{seat}"; bots get their Pynchon name. With hot-seat, multiple seats are
-  // human — name them P1 / P2 / etc.
+  // Map seat strategy to a display name. A single human gets "You" whatever
+  // seat they occupy; bots get their Pynchon name. With hot-seat, multiple
+  // seats are human — name them P1 / P2 / etc. Downstream components key the
+  // viewer-emphasis styling off the literal name 'You'.
   const playerNames = useMemo<readonly [string, string, string, string]>(() => {
     const humanCount = settings.seats.filter((s) => s === 'human').length;
     let humanIdx = 0;
@@ -223,6 +223,14 @@ function LocalApp({ settingsResult }: LocalAppProps) {
   const [handoffTarget, setHandoffTarget] = useState<SeatIndex | null>(null);
 
   useEffect(() => {
+    // A pending handoff can go stale: Settings is reachable over the overlay
+    // (the `,` shortcut), so the target seat may have been switched to a bot.
+    // Following through would park the viewer on the bot's seat and render
+    // its hand face-up — cancel the handoff instead.
+    if (handoffTarget !== null && settings.seats[handoffTarget] !== 'human') {
+      setHandoffTarget(null);
+      return;
+    }
     const decision = decideHandoff({
       activeHuman: activeHumanSeat,
       viewer: viewerSeat,
@@ -519,6 +527,7 @@ function LocalApp({ settingsResult }: LocalAppProps) {
           <PassPicker
             def={def}
             state={hand}
+            viewerSeat={viewerSeat}
             onCommit={handleHumanPass}
             receiverName={passReceiverName(hand, playerNames, viewerSeat)}
           />
@@ -540,11 +549,14 @@ function LocalApp({ settingsResult }: LocalAppProps) {
             {...(viewerIsDeclarer ? { onPlay: handleHumanPlay } : {})}
           />
         )}
-        {/* Bridge: when the VIEWER is the dummy, their bot partner (the declarer)
+        {/* Bridge: when the VIEWER is the dummy, their BOT partner (the declarer)
             plays out the hand. Reveal the declarer's cards face-up (read-only) so
             the human dummy can follow the play instead of staring at the felt.
-            The viewer's own (dummy) hand is still the exposed HandFan below. */}
-        {dummyExposed && hand.exposedSeat === viewerSeat && contract && !viewerIsDeclarer && (
+            The viewer's own (dummy) hand is still the exposed HandFan below.
+            Gated to a bot declarer: in hot-seat with a human declarer, this
+            would mount the other human's 13 cards on the dummy's screen. */}
+        {dummyExposed && hand.exposedSeat === viewerSeat && contract && !viewerIsDeclarer &&
+          settings.seats[contract.declarer] !== 'human' && (
           <DeclarerPeek
             def={def}
             state={hand}
@@ -623,7 +635,7 @@ function LocalApp({ settingsResult }: LocalAppProps) {
         <Suspense fallback={null}>
           <TournamentSummary
             thisRun={tournament.thisRun}
-            cumulative={cumulativeHistory[cumulativeKey(gameId, settings.seats)] ?? []}
+            cumulative={cumulativeHistory[tournament.key] ?? []}
             playerNames={playerNames}
             lowScoreWins={def.lowScoreWins}
             onClose={closeTournamentSummary}
