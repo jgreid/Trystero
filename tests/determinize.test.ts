@@ -232,3 +232,55 @@ describe('determinize: failure counter', () => {
     expect(getDeterminizeFailures()).toBe(2);
   });
 });
+
+describe('determinize: passing phase with committed selections', () => {
+  // Regression: passing is simultaneous-commit but bot drivers commit
+  // sequentially, so a later seat determinizes a state that already carries
+  // earlier seats' committed selections — card objects from their REAL
+  // hands. Carrying those into the sampled world corrupted the eventual
+  // performPassSwap (wrong hand sizes, duplicate card ids) in ~59/60 worlds,
+  // silently starving the Forecaster's pass optimizer of samples. Resampled
+  // seats' selections must reset to null; the perspective's own stays.
+  it('resets other seats’ committed pass selections; swap stays conservation-clean', async () => {
+    const { applyMove, dealHand, makeMatch } = await import('../src/core/engine.js');
+    const match = makeMatch(hearts);
+    let state = dealHand(hearts, match, mulberry32(42));
+    if (state.phase.kind !== 'passing') throw new Error('expected passing');
+
+    // Seat 0 commits its pass first (as the sequential drivers do).
+    const sel0 = state.hands[0].slice(0, 3);
+    state = applyMove(hearts, state, { kind: 'passSelect', seat: 0 as SeatIndex, cards: sel0 });
+    if (state.phase.kind !== 'passing') throw new Error('expected passing');
+    expect(state.phase.pass.selections[0]).not.toBeNull();
+
+    // Seat 1 determinizes: seat 0's selection must be gone, seat 1's hand kept.
+    let det = determinize(hearts, state, 1 as SeatIndex, mulberry32(7));
+    if (det.phase.kind !== 'passing') throw new Error('expected passing');
+    expect(det.phase.pass.selections[0]).toBeNull();
+
+    // Completing the pass in the sampled world conserves all 52 cards.
+    det = applyMove(hearts, det, { kind: 'passSelect', seat: 1 as SeatIndex, cards: det.hands[1].slice(0, 3) });
+    while (det.phase.kind === 'passing') {
+      const next = det.phase.pass.selections.findIndex((s) => s === null);
+      if (next < 0) break;
+      const seat = next as SeatIndex;
+      det = applyMove(hearts, det, { kind: 'passSelect', seat, cards: det.hands[seat].slice(0, 3) });
+    }
+    const sizes = det.hands.map((h) => h.length);
+    const all = det.hands.flat().map((c) => c.id);
+    expect(sizes).toEqual([13, 13, 13, 13]);
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it('keeps the perspective seat’s own committed selection', async () => {
+    const { applyMove, dealHand, makeMatch } = await import('../src/core/engine.js');
+    let state = dealHand(hearts, makeMatch(hearts), mulberry32(9));
+    if (state.phase.kind !== 'passing') throw new Error('expected passing');
+    const sel0 = state.hands[0].slice(0, 3);
+    state = applyMove(hearts, state, { kind: 'passSelect', seat: 0 as SeatIndex, cards: sel0 });
+
+    const det = determinize(hearts, state, 0 as SeatIndex, mulberry32(11));
+    if (det.phase.kind !== 'passing') throw new Error('expected passing');
+    expect(det.phase.pass.selections[0]).toEqual(sel0);
+  });
+});

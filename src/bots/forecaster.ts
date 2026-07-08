@@ -5,9 +5,11 @@
 // reward (lowest mean points for Hearts, normalized in the reward function).
 //
 // Bidding (Oh Hell, Wizard): K determinizations, simulate from current state,
-// record how many tricks our seat takes in each sample. For every candidate
-// bid, compute expected payoff via `def.bidding.payoff(tricks, bid)`. Pick
-// the bid with highest mean expected payoff.
+// record how many tricks our seat takes in each sample — under trick-hunting
+// play for nonzero candidate bids and under duck play for a 0 bid (Tactician's
+// play branches on its own bid). For every candidate bid, compute expected
+// payoff via `def.bidding.payoff(tricks, bid)` against the matching
+// distribution. Pick the bid with highest mean expected payoff.
 //
 // Hearts passing: K candidate pass-sets (heuristic-narrowed from C(13,3)),
 // adversarial-pass-model opponents (they pass via Tactician on their
@@ -105,12 +107,21 @@ function forecasterChooseCard(ctx: BotContext): Card {
     candidates.push({ card, ...trimmedMean(samples) });
   }
 
-  // Argmax of mean; break ties by lower variance (more confident).
-  candidates.sort((a, b) => {
-    if (Math.abs(a.mean - b.mean) < 0.5) return a.variance - b.variance;
-    return b.mean - a.mean;
-  });
-  return candidates[0]!.card;
+  // Argmax of mean; among candidates within 0.5 of the best mean, prefer
+  // lower variance (more confident). Done as a scan rather than a sort:
+  // "approximately equal mean" is not transitive, so a comparator built on it
+  // is inconsistent and Array.sort's result would depend on TimSort internals
+  // — breaking the seeded reproducibility the common-random-numbers sampling
+  // above exists to provide.
+  const bestMean = Math.max(...candidates.map((c) => c.mean));
+  let best = candidates[0]!;
+  for (const c of candidates) {
+    const cClose = bestMean - c.mean < 0.5;
+    const bestClose = bestMean - best.mean < 0.5;
+    if (!cClose) continue;
+    if (!bestClose || c.variance < best.variance) best = c;
+  }
+  return best.card;
 }
 
 // ─── Bid optimization (Oh Hell, Wizard) ─────────────────────────────────────
@@ -123,31 +134,60 @@ function forecasterChooseBid(ctx: BotContext): number {
   const policies = tacticianPolicies(def);
   const NUM_SAMPLES = 32;
 
-  // Sample tricks-taken-by-us across determinizations using a fixed bid
-  // policy for all seats. The bids don't affect play — they only affect
-  // post-hoc scoring — so any consistent policy works for the simulation.
-  const tricksSamples: number[] = [];
+  const hookForbidden =
+    state.phase.kind === 'bidding' ? state.phase.hookForbidden : null;
+
+  // Tactician's card play branches on the seat's OWN bid — a 0 bid ducks
+  // every trick, anything else hunts tricks (tactician.ts). So one
+  // tricks-taken distribution cannot grade every candidate bid: evaluating
+  // payoff(t, 0) on trick-hunting samples systematically undervalues 0/nil
+  // bids. Play distinguishes only bid==0 from bid>0, so two distributions
+  // cover the candidate space exactly: one with our seat bidding via
+  // Tactician (trick-hunting play), one with our seat forced to bid 0
+  // (duck play). Common random numbers: both are simulated on the SAME
+  // determinized worlds so the 0-vs-nonzero comparison isn't polluted by
+  // sampling luck.
+  const tacticianSimBid = policies.bid;
+  const duckPolicies: typeof policies = {
+    ...policies,
+    bid: (s, b) =>
+      b === seat ? 0 : tacticianSimBid ? tacticianSimBid(s, b) : 0,
+  };
+  const wantDuck = hookForbidden !== 0; // sample ducks only if bid 0 is legal
+  const huntSamples: number[] = [];
+  const duckSamples: number[] = [];
   for (let i = 0; i < NUM_SAMPLES; i++) {
+    let det: HandState;
     try {
-      const det = determinize(def, state, seat, rng);
+      det = determinize(def, state, seat, rng);
+    } catch {
+      continue; // infeasible world
+    }
+    try {
       const final = simulateToScoring(def, det, policies);
-      const took = tricksWon(final.wonCards[seat] ?? []);
-      tricksSamples.push(took);
+      huntSamples.push(tricksWon(final.wonCards[seat] ?? []));
     } catch {
       /* skip */
     }
+    if (wantDuck) {
+      try {
+        const final = simulateToScoring(def, det, duckPolicies);
+        duckSamples.push(tricksWon(final.wonCards[seat] ?? []));
+      } catch {
+        /* skip */
+      }
+    }
   }
-  if (tricksSamples.length === 0) return tacticianBid(ctx);
+  if (huntSamples.length === 0) return tacticianBid(ctx);
 
-  const hookForbidden =
-    state.phase.kind === 'bidding' ? state.phase.hookForbidden : null;
   let bestBid = 0;
   let bestEv = -Infinity;
   for (let b = 0; b <= maxBid; b++) {
     if (hookForbidden !== null && b === hookForbidden) continue;
+    const samples = b === 0 && duckSamples.length > 0 ? duckSamples : huntSamples;
     let ev = 0;
-    for (const t of tricksSamples) ev += def.bidding.payoff(t, b);
-    ev /= tricksSamples.length;
+    for (const t of samples) ev += def.bidding.payoff(t, b);
+    ev /= samples.length;
     if (ev > bestEv) {
       bestEv = ev;
       bestBid = b;

@@ -220,5 +220,24 @@ export function determinize(
     knownHandSeats.has(seat) ? [...h] : [...(dealtSafe[seat] ?? [])],
   );
 
+  // Passing phase: other seats' committed selections are hidden information
+  // referencing their REAL hands. Carrying them into the sampled world both
+  // leaks that information and corrupts the simulation — performPassSwap
+  // filters each hand by selection ids (mostly absent from the resampled
+  // hand) and then pushes the original selected card objects into the
+  // receiver, yielding wrong hand sizes and duplicate card ids. Reset every
+  // resampled seat's selection to null; the perspective's own committed
+  // selection references its real (kept) hand and stays.
+  if (state.phase.kind === 'passing') {
+    const selections = mapSeats(state.phase.pass.selections, (sel, seat) =>
+      knownHandSeats.has(seat) ? sel : null,
+    );
+    return {
+      ...state,
+      hands: newHands,
+      phase: { ...state.phase, pass: { ...state.phase.pass, selections } },
+    };
+  }
+
   return { ...state, hands: newHands };
 }
