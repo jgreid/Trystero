@@ -18,8 +18,9 @@
 //
 // Two states the reference server produces that LocalApp never sees:
 //   - hand === null after welcome: the match hasn't dealt yet because the
-//     table isn't full (the reference server seats only real players — there
-//     is no server-side bot fill). We show a "waiting for the table" panel.
+//     table isn't full. Rooms created with bot seats (Settings → Network)
+//     fill server-side right after we join; otherwise the "waiting for the
+//     table" panel shows an invite link to seat real players.
 //   - match.winners !== null: the match concluded. We surface a banner and
 //     leave the final trick on the felt.
 //
@@ -38,9 +39,11 @@ import type { SettingsSnapshot } from './data/persistence.js';
 import { useRemoteMatch } from './hooks/useRemoteMatch.js';
 import {
   WebSocketRemoteTransport,
+  withPlayerId,
   type RemoteTransport,
   type TransportStatus,
 } from './data/remoteTransport.js';
+import { buildInviteLink } from './data/inviteLink.js';
 import {
   handCountsBySeat,
   remoteActionState,
@@ -92,25 +95,33 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
     return id;
   }, []);
 
-  // Transport lifecycle: one instance per (remoteUrl). The initial instance is
+  // The URL the socket actually opens: the user's remoteUrl with our playerId
+  // as a query param. The reference Worker requires it at the upgrade and
+  // enforces URL-playerId === wire-body-playerId, so connecting with the bare
+  // remoteUrl can never reach a Cloudflare room. (The Node WsServer ignores
+  // the param.) Display surfaces keep showing the bare remoteUrl — the
+  // playerId is this session's identity and must not leak into shared text.
+  const wsUrl = useMemo(() => withPlayerId(settings.remoteUrl, playerId), [settings.remoteUrl, playerId]);
+
+  // Transport lifecycle: one instance per (wsUrl). The initial instance is
   // constructed lazily (React-approved useRef pattern); URL changes are handled
   // by an effect so the close-and-rebuild side effect doesn't run in render.
   const transportRef = useRef<RemoteTransport | null>(null);
   const transportUrlRef = useRef<string | null>(null);
   if (transportRef.current === null) {
-    transportRef.current = new WebSocketRemoteTransport(settings.remoteUrl);
-    transportUrlRef.current = settings.remoteUrl;
+    transportRef.current = new WebSocketRemoteTransport(wsUrl);
+    transportUrlRef.current = wsUrl;
   }
   const [transport, setTransport] = useState<RemoteTransport>(transportRef.current);
 
   useEffect(() => {
-    if (transportUrlRef.current === settings.remoteUrl) return;
-    const next = new WebSocketRemoteTransport(settings.remoteUrl);
+    if (transportUrlRef.current === wsUrl) return;
+    const next = new WebSocketRemoteTransport(wsUrl);
     transportRef.current?.close();
     transportRef.current = next;
-    transportUrlRef.current = settings.remoteUrl;
+    transportUrlRef.current = wsUrl;
     setTransport(next);
-  }, [settings.remoteUrl]);
+  }, [wsUrl]);
 
   // Tear the socket down on unmount.
   useEffect(() => {
@@ -222,7 +233,12 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
           matchOver={matchOver}
         />
       ) : (
-        <WaitingPanel connected={connected} seat={seat} remoteUrl={settings.remoteUrl} />
+        <WaitingPanel
+          connected={connected}
+          seat={seat}
+          remoteUrl={settings.remoteUrl}
+          gameId={gameId}
+        />
       )}
 
       <Diagnostics
@@ -470,16 +486,25 @@ function WaitingPanel({
   connected,
   seat,
   remoteUrl,
+  gameId,
 }: {
   readonly connected: boolean;
   readonly seat: SeatIndex | null;
   readonly remoteUrl: string;
+  readonly gameId: GameId;
 }): JSX.Element {
   const headline = !connected
     ? 'Connecting to the server…'
     : seat === null
       ? 'Spectating — waiting for the match to begin.'
-      : `Seated at seat ${seat + 1}. Waiting for all four seats to fill…`;
+      : `Seated at seat ${seat + 1}. Waiting for the remaining seats…`;
+  // Invite link for THIS room: the bare remoteUrl (never the playerId'd
+  // socket URL — that's this session's identity) wrapped in the app's own
+  // address, so a friend who opens it lands at this table.
+  const invite =
+    remoteUrl !== '' && typeof window !== 'undefined'
+      ? buildInviteLink(window.location.href, { wsUrl: remoteUrl, gameId })
+      : null;
   return (
     <section
       className="rounded p-6 text-sm"
@@ -493,21 +518,70 @@ function WaitingPanel({
       </p>
       {remoteUrl === '' ? (
         <p className="mt-3 max-w-prose" style={{ color: 'var(--t-text-fade)' }}>
-          No server URL set. Open Settings → Network and point it at a running match,
+          No room URL set. Open Settings → Network to create a match (with bot
+          seats, so you can play immediately) or paste a room URL,
           e.g. <Code>ws://127.0.0.1:8787/match/whist/test/ws</Code>.
         </p>
       ) : (
-        <p
-          className="mt-3 max-w-prose text-sm italic"
-          style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}
-        >
-          The reference server deals only once all four seats are bound by real
-          players. Run a local server with{' '}
-          <Code>cd worker &amp;&amp; npx wrangler dev</Code> and connect three more
-          clients (or the <Code>wsdemo</Code> bots) to fill the table.
-        </p>
+        <>
+          <p
+            className="mt-3 max-w-prose text-sm italic"
+            style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}
+          >
+            The table deals once all four seats are filled. Rooms created with
+            bot seats fill those automatically; share the invite link below to
+            seat your friends at the rest.
+          </p>
+          {invite !== null && <InviteRow invite={invite} />}
+        </>
       )}
     </section>
+  );
+}
+
+function InviteRow({ invite }: { readonly invite: string }): JSX.Element {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard?.writeText(invite).then(
+      () => {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1500);
+      },
+      () => {
+        /* clipboard unavailable — the link stays selectable in the field */
+      },
+    );
+  };
+  return (
+    <div className="mt-3 flex max-w-xl items-center gap-2">
+      <input
+        type="text"
+        readOnly
+        value={invite}
+        onFocus={(e) => e.currentTarget.select()}
+        aria-label="Invite link"
+        className="w-full rounded border px-3 py-1.5 text-xs"
+        style={{
+          background: 'var(--t-panel)',
+          color: 'var(--t-text)',
+          borderColor: 'var(--t-border-mid)',
+          fontFamily: 'JetBrains Mono, monospace',
+        }}
+      />
+      <button
+        type="button"
+        onClick={copy}
+        className="whitespace-nowrap rounded border px-3 py-1.5 text-xs uppercase tracking-widest"
+        style={{
+          background: 'transparent',
+          color: 'var(--t-text-muted)',
+          borderColor: 'var(--t-border-mid)',
+          fontFamily: 'Outfit, sans-serif',
+        }}
+      >
+        {copied ? 'copied!' : 'copy invite'}
+      </button>
+    </div>
   );
 }
 

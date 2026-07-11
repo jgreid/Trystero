@@ -1,0 +1,77 @@
+// Lobby client — create a match against the reference Worker.
+//
+// The Worker exposes GET /api/lobby/create-match?game=X&bots=N, which mints
+// a matchId and returns the room's WebSocket URL (bot-fill config included).
+// Everything here is pure URL work except `createRemoteMatch`, which takes a
+// fetch implementation so tests can stub the network.
+
+export interface CreatedMatch {
+  readonly matchId: string;
+  /** The room's WebSocket URL — becomes settings.remoteUrl / the invite link. */
+  readonly wsUrl: string;
+}
+
+/**
+ * Normalize a user-entered lobby address into an http(s) base with no
+ * trailing slash. Accepts http(s)://, ws(s):// (scheme converted), or a bare
+ * host[:port] — bare localhost/127.0.0.1 get http:// (wrangler dev serves
+ * plain HTTP), anything else https://. Returns null for the unusable.
+ */
+export function normalizeLobbyBase(input: string): string | null {
+  const trimmed = input.trim();
+  if (trimmed === '') return null;
+  let candidate = trimmed;
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(candidate)) {
+    const host = candidate.split('/')[0]!;
+    const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+    candidate = `${isLocal ? 'http' : 'https'}://${candidate}`;
+  }
+  let u: URL;
+  try {
+    u = new URL(candidate);
+  } catch {
+    return null;
+  }
+  if (u.protocol === 'ws:') u.protocol = 'http:';
+  else if (u.protocol === 'wss:') u.protocol = 'https:';
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+  // Keep a path prefix (a Worker can be mounted under one) but never a
+  // trailing slash, so createMatchUrl can append cleanly.
+  const path = u.pathname.replace(/\/+$/, '');
+  return `${u.origin}${path}`;
+}
+
+/** The create-match endpoint URL for a normalized base. */
+export function createMatchUrl(base: string, gameId: string, bots: number): string {
+  return `${base}/api/lobby/create-match?game=${encodeURIComponent(gameId)}&bots=${bots}`;
+}
+
+/**
+ * Ask the lobby Worker for a fresh match. Throws with a human-readable
+ * message on network failure, HTTP error, or a malformed response body.
+ */
+export async function createRemoteMatch(
+  lobbyBase: string,
+  gameId: string,
+  bots: number,
+  fetchImpl: typeof fetch = fetch,
+): Promise<CreatedMatch> {
+  const base = normalizeLobbyBase(lobbyBase);
+  if (base === null) {
+    throw new Error(`invalid lobby server address: "${lobbyBase}"`);
+  }
+  const res = await fetchImpl(createMatchUrl(base, gameId, bots));
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`create-match failed (${res.status}): ${body || res.statusText}`);
+  }
+  const data: unknown = await res.json();
+  if (typeof data !== 'object' || data === null) {
+    throw new Error('create-match: malformed response');
+  }
+  const { matchId, url } = data as { matchId?: unknown; url?: unknown };
+  if (typeof matchId !== 'string' || typeof url !== 'string') {
+    throw new Error('create-match: malformed response');
+  }
+  return { matchId, wsUrl: url };
+}

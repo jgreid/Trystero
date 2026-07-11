@@ -1,0 +1,140 @@
+// Server-side bot fill — seat bot-driven LocalClients on an InProcessServer
+// so a partial table (a lone browser, or two friends) can play immediately.
+//
+// The reference server deals only when all four seats are bound; without
+// fill, a single human waits at "table filling" forever. Deployments call
+// `fillSeatsWithBots` once a human has joined (worker/src/MatchRoom.ts does
+// this on the first `join`) to top the table up.
+//
+// Bot moves go out through a one-slot timer per bot rather than synchronously:
+//   - pacing: an instant reply erases the "opponent is thinking" beat and
+//     lands three cards at once in the human's UI;
+//   - coalescing: a bot that fills the table receives two pushes for the same
+//     state (its `welcome`, then the table-full broadcast), and LocalClient
+//     re-decides on every push. The one-slot timer collapses the duplicate
+//     decision instead of sending a second move the server would bounce as
+//     stale-state (harmless, but noisy).
+// `join` is sent synchronously so seat assignment is deterministic for the
+// caller. A server throw while handling a bot message is contained and
+// reported via `onError` — a bot must never take the transport layer down.
+//
+// Workers note: this module must stay importable without Node built-ins or
+// the `ws` package (MatchRoom imports it directly, not via server/index.ts).
+
+import type { GameDef } from '../core/types.js';
+import type { BotStrategy } from '../bots/types.js';
+import { tacticianBot } from '../bots/tactician.js';
+import { mulberry32 } from '../modules/prng.js';
+import type { ClientMessage, PlayerId } from '../wire/types.js';
+import type { InProcessServer } from './InProcessServer.js';
+import { LocalClient } from './LocalClient.js';
+
+export interface BotFillOptions {
+  readonly def: GameDef;
+  /**
+   * How many bots to seat. Joins beyond the free-seat count bounce off the
+   * server as `table-full` (contained); callers that care should clamp to
+   * `4 - server.seatedCount()` first.
+   */
+  readonly count: number;
+  /** Seeds the bots' decision RNGs (one derived stream per bot). */
+  readonly seed: number;
+  /**
+   * Bot policy for every filled seat. Defaults to the Tactician: cheap
+   * enough for a Workers CPU budget, competent in all nine games, and it
+   * carries a Bridge `chooseCall`.
+   */
+  readonly strategy?: BotStrategy;
+  /**
+   * Delay before each bot move is sent. Defaults to 0, which still defers
+   * to a timer tick (the coalescing above needs the deferral either way).
+   */
+  readonly moveDelayMs?: number;
+  /** Called when the server throws while handling a bot message. */
+  readonly onError?: (err: unknown, botId: PlayerId) => void;
+}
+
+export interface BotFillHandle {
+  readonly botIds: readonly PlayerId[];
+  /**
+   * Cancel any scheduled bot move and stop scheduling new ones (idle
+   * teardown). Seats stay bound — the room is being evicted anyway.
+   */
+  stop(): void;
+}
+
+export function fillSeatsWithBots(
+  server: InProcessServer,
+  opts: BotFillOptions,
+): BotFillHandle {
+  const strategy = opts.strategy ?? tacticianBot;
+  const moveDelayMs = opts.moveDelayMs ?? 0;
+  const idRng = mulberry32(opts.seed);
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  let stopped = false;
+
+  const botIds: PlayerId[] = [];
+  for (let i = 0; i < opts.count; i++) {
+    // Random suffix so a client can't pre-claim (or later impersonate) a bot
+    // seat by guessing a predictable id. Not a credential — the reference
+    // deployment has none — just not an invitation.
+    const botId: PlayerId = `bot-${i + 1}-${Math.floor(idRng.next() * 36 ** 6)
+      .toString(36)
+      .padStart(6, '0')}`;
+    botIds.push(botId);
+
+    const deliver = (msg: ClientMessage): void => {
+      if (stopped) return;
+      try {
+        server.handle(msg);
+      } catch (err) {
+        opts.onError?.(err, botId);
+      }
+    };
+
+    // One-slot scheduler: at most one pending move per bot; a newer decision
+    // replaces the queued one (they share the same basedOnStateVersion, so
+    // only one can ever apply).
+    let queued: ClientMessage | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const send = (msg: ClientMessage): void => {
+      if (stopped) return;
+      if (msg.kind !== 'move') {
+        deliver(msg);
+        return;
+      }
+      queued = msg;
+      if (timer === null) {
+        timer = setTimeout(() => {
+          timers.delete(timer!);
+          timer = null;
+          const next = queued;
+          queued = null;
+          if (next !== null) deliver(next);
+        }, moveDelayMs);
+        timers.add(timer);
+      }
+    };
+
+    const client = new LocalClient({
+      playerId: botId,
+      bot: strategy,
+      send,
+      rng: mulberry32((opts.seed ^ ((i + 1) * 0x9e3779b9)) >>> 0),
+      def: opts.def,
+    });
+    server.connect(botId, (msg) => {
+      if (!stopped) client.receive(msg);
+    });
+    client.join();
+  }
+
+  return {
+    botIds,
+    stop(): void {
+      stopped = true;
+      for (const t of timers) clearTimeout(t);
+      timers.clear();
+    },
+  };
+}

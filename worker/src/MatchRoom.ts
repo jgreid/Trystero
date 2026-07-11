@@ -36,6 +36,7 @@
 //     attachment-stored playerId.
 
 import { InProcessServer } from '../../src/server/InProcessServer.js';
+import { fillSeatsWithBots, type BotFillHandle } from '../../src/server/botFill.js';
 import { decodeClient, encodeServer, MAX_WIRE_BYTES } from '../../src/wire/serialize.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { GAMES } from '../../src/games/index.js';
@@ -50,16 +51,45 @@ export function gameDefForId(id: string): GameDef | null {
   return GAMES[id as keyof typeof GAMES] ?? null;
 }
 
+/**
+ * Parse a `bots` query value into a seat count. Anything that isn't an
+ * integer 0–3 collapses to the nearest sane value: non-numeric → 0,
+ * out-of-range clamps. Shared by the lobby (create-match echoes it into the
+ * room URL) and the DO (reads it at boot).
+ */
+export function parseBotCount(raw: string | null): number {
+  if (raw === null || raw === '') return 0;
+  const n = Number(raw);
+  if (!Number.isInteger(n)) return 0;
+  return Math.max(0, Math.min(3, n));
+}
+
 
 /** Hard ceiling on concurrent sockets in one room: 4 seats + a spectator allowance. */
 const MAX_CONNECTIONS = 64;
 // Inbound frame cap: the shared wire cap (MAX_WIRE_BYTES, imported above).
 /** Evict a room whose sockets have been silent this long (cost/leak guard). */
 const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
+/**
+ * Pause before each server-side bot move. Purely pacing: without it every
+ * bot reply lands in the same push burst as the human's own move and the
+ * table reads as teleporting. Long enough to register as a beat, short
+ * enough that three bot turns stay under ~2s.
+ */
+const BOT_MOVE_DELAY_MS = 650;
 
 export class MatchRoom implements DurableObject {
   private server: InProcessServer | null = null;
   private matchKey: string | null = null;
+  private def: GameDef | null = null;
+  /**
+   * Seats reserved for server-side bots, from the room URL's `bots` param
+   * (minted by the lobby's create-match, read once at boot). Bots are seated
+   * lazily on the first human `join` — not at boot — so the creating human
+   * lands at seat 0 and `4 - botCount` seats stay open for further humans.
+   */
+  private botCount = 0;
+  private botFill: BotFillHandle | null = null;
   /**
    * The currently-active socket per playerId. A reconnect (second socket for
    * the same id) supersedes the first; without tracking this, the *first*
@@ -106,8 +136,11 @@ export class MatchRoom implements DurableObject {
     // Boot the server lazily on first request. matchKey is sticky for
     // the lifetime of this DO instance; a second request to a
     // different (gameId, matchId) would be a routing bug upstream and
-    // we reject it.
+    // we reject it. The first connection's `bots` param fixes the room's
+    // bot-fill config — later connections carry the same invite URL, and a
+    // divergent hand-crafted value is simply ignored.
     if (this.server === null) {
+      this.botCount = parseBotCount(url.searchParams.get('bots'));
       this.bootServer(gameId, matchId);
     } else {
       const expected = `${gameId}:${matchId}`;
@@ -161,8 +194,11 @@ export class MatchRoom implements DurableObject {
         }
       }
       this.socketsByPlayer.clear();
+      this.botFill?.stop();
+      this.botFill = null;
       this.server = null;
       this.matchKey = null;
+      this.def = null;
       return;
     }
     // Activity since the alarm was armed — re-arm for the remaining window.
@@ -183,6 +219,7 @@ export class MatchRoom implements DurableObject {
       throw new Error(`MatchRoom.bootServer: unknown gameId ${gameId}`);
     }
     this.matchKey = `${gameId}:${matchId}`;
+    this.def = def;
     // The deal seed must NOT be derivable from the match URL: the shuffle
     // (mulberry32 + dealHand) ships in the open-source client, so a seed
     // hashed from `${gameId}:${matchId}` (as an earlier version did) let any
@@ -324,7 +361,11 @@ export class MatchRoom implements DurableObject {
         } catch {
           /* already closing/closed */
         }
+        return;
       }
+      // A human is seated — top the table up with the configured bots so the
+      // match can deal without waiting for four real connections.
+      if (decoded.value.kind === 'join') this.maybeFillBots();
     });
 
     // On close: drop the sink but preserve the seat binding so a
@@ -336,6 +377,36 @@ export class MatchRoom implements DurableObject {
     // On error: treat as close. The runtime will emit close after.
     ws.addEventListener('error', () => {
       this.releaseSocket(ws, playerId);
+    });
+  }
+
+  /**
+   * Seat the configured number of bots, once, after at least one human has
+   * taken a seat. Clamped to the free seats so a room created with `bots=2`
+   * still leaves a chair for a second human. Bots never fill an empty room:
+   * a join that bounced (version mismatch, table full) leaves seatedCount at
+   * zero and defers the fill to the next successful join.
+   */
+  private maybeFillBots(): void {
+    const server = this.server;
+    if (server === null || this.def === null) return;
+    if (this.botFill !== null || this.botCount === 0) return;
+    const seated = server.seatedCount();
+    if (seated === 0) return;
+    const count = Math.min(this.botCount, 4 - seated);
+    if (count <= 0) return;
+    this.botFill = fillSeatsWithBots(server, {
+      def: this.def,
+      count,
+      seed: crypto.getRandomValues(new Uint32Array(1))[0]!,
+      moveDelayMs: BOT_MOVE_DELAY_MS,
+      onError: (err, botId) => {
+        console.error('[MatchRoom] bot move failed', {
+          matchKey: this.matchKey,
+          botId,
+          err: err instanceof Error ? err.message : String(err),
+        });
+      },
     });
   }
 

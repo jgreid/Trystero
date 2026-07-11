@@ -21,6 +21,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { pickRandomBotNames } from './data/names.js';
 import { passReceiver } from './data/seatPosition.js';
 import { activeHumanSeatOf, decideHandoff } from './data/handoff.js';
+import { parseInviteHash } from './data/inviteLink.js';
 import { withGameSwitch, type MatchSnapshot } from './data/persistence.js';
 import { AuctionBox } from './components/AuctionBox.js';
 import { AuctionLedger } from './components/AuctionLedger.js';
@@ -86,6 +87,26 @@ import type {
 export function App() {
   const settingsResult = useSettings();
   const { settings, setSettings } = settingsResult;
+
+  // Invite-link entry: a `#join?ws=…&game=…` fragment (see data/inviteLink.ts)
+  // switches this session into remote mode pointed at the shared room. Applied
+  // once at mount, then stripped from the address bar so a reload doesn't
+  // re-apply a stale invite over whatever the user changed since. The guard
+  // ref keeps the effect one-shot even as `settings` churns the deps.
+  const inviteHandled = useRef(false);
+  useEffect(() => {
+    if (inviteHandled.current || typeof window === 'undefined') return;
+    inviteHandled.current = true;
+    const invite = parseInviteHash(window.location.hash);
+    if (invite === null || !(invite.gameId in GAME_CATALOG)) return;
+    setSettings({
+      ...withGameSwitch(settings, invite.gameId as GameId),
+      mode: 'remote',
+      remoteUrl: invite.wsUrl,
+    });
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }, [settings, setSettings]);
+
   if (settings.mode === 'remote') {
     return (
       <Suspense fallback={null}>

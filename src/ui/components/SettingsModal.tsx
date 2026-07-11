@@ -53,6 +53,7 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
   const setShowBotSpeech = (showBotSpeech: boolean) => onChange({ ...settings, showBotSpeech });
   const setMode = (mode: MatchMode) => onChange({ ...settings, mode });
   const setRemoteUrl = (remoteUrl: string) => onChange({ ...settings, remoteUrl });
+  const setLobbyUrl = (lobbyUrl: string) => onChange({ ...settings, lobbyUrl });
   const setTargetScore = (targetScore: number | undefined) => {
     if (targetScore === undefined) {
       const { targetScore: _ts, ...rest } = settings;
@@ -166,9 +167,12 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
           {tab === 'network' && (
             <NetworkTab
               mode={settings.mode}
+              gameId={settings.gameId}
               remoteUrl={settings.remoteUrl}
+              lobbyUrl={settings.lobbyUrl}
               onChangeMode={setMode}
               onChangeRemoteUrl={setRemoteUrl}
+              onChangeLobbyUrl={setLobbyUrl}
             />
           )}
         </div>

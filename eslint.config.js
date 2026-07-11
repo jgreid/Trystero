@@ -27,8 +27,13 @@ export default [
         clearTimeout: 'readonly',
         setInterval: 'readonly',
         clearInterval: 'readonly',
-        // Universal (Node 18+, browsers, workers) — used by the wire codec.
+        // Universal (Node 18+, browsers, workers) — used by the wire codec,
+        // URL helpers (invite links, lobby client), and the lobby fetch.
         TextEncoder: 'readonly',
+        URL: 'readonly',
+        URLSearchParams: 'readonly',
+        fetch: 'readonly',
+        Response: 'readonly',
       },
     },
     plugins: { '@typescript-eslint': tsPlugin },
@@ -57,6 +62,7 @@ export default [
         Storage: 'readonly',
         globalThis: 'readonly',
         WebSocket: 'readonly',
+        navigator: 'readonly',
         // React via the new JSX transform; `React.CSSProperties` etc. are
         // referenced as types but no `import React` is needed at runtime.
         React: 'readonly',

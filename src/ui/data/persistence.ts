@@ -60,6 +60,11 @@ export interface SettingsSnapshot {
   readonly mode: MatchMode;
   /** WebSocket URL for remote mode. Empty string when unset. */
   readonly remoteUrl: string;
+  /**
+   * Lobby server address for create-match (the deployed Worker's origin,
+   * e.g. "http://127.0.0.1:8787"). Empty string when unset.
+   */
+  readonly lobbyUrl: string;
 }
 
 export interface MatchSnapshot {
@@ -121,6 +126,7 @@ export const DEFAULT_SETTINGS: SettingsSnapshot = {
   paused: false,
   mode: 'local',
   remoteUrl: '',
+  lobbyUrl: '',
 };
 
 // ─── I/O ────────────────────────────────────────────────────────────────────
@@ -249,6 +255,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     botSpeed,
     ...(targetScore !== undefined ? { targetScore } : {}),
     remoteUrl: typeof merged.remoteUrl === 'string' ? merged.remoteUrl : '',
+    lobbyUrl: typeof merged.lobbyUrl === 'string' ? merged.lobbyUrl : '',
     mode: merged.mode === 'remote' ? 'remote' : 'local',
   };
 }

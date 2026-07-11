@@ -2,16 +2,21 @@
 // per-match Durable Object. The DO owns the engine + WebSocket state.
 //
 // Endpoints:
-//   GET  /healthz                          → 200 ok
-//   GET  /api/lobby/create-match?game=X    → { matchId, url } (server-suggested)
-//   GET  /match/:gameId/:matchId/ws        → WebSocket upgrade
+//   GET  /healthz                                  → 200 ok
+//   GET  /api/lobby/create-match?game=X&bots=N     → { matchId, url, game, bots }
+//   GET  /match/:gameId/:matchId/ws?playerId=…     → WebSocket upgrade
+//
+// `bots` (0–3, default 0) reserves seats for server-side bot fill: the DO
+// seats that many bots after the first human joins, so a lone browser can
+// play. It rides in the returned room URL (`?bots=N`), which is what invite
+// links share — every participant carries the same room config.
 //
 // CORS: same-origin in production (the static UI is served by Pages or a
 // separate origin); we surface basic permissive CORS headers for the dev
 // scenario where the UI runs on localhost:5173 talking to wrangler dev
 // on 127.0.0.1:8787.
 
-import { MatchRoom, gameDefForId } from './MatchRoom.js';
+import { MatchRoom, gameDefForId, parseBotCount } from './MatchRoom.js';
 
 export { MatchRoom };
 
@@ -175,11 +180,13 @@ async function handleMatchUpgrade(
   const stub = env.MATCH_ROOM.get(id);
 
   // Forward the upgrade. The DO's fetch() consumes gameId/matchId/playerId
-  // from query params (Workers' DO API doesn't propagate path params).
+  // (and the bot-fill count) from query params (Workers' DO API doesn't
+  // propagate path params).
+  const bots = parseBotCount(url.searchParams.get('bots'));
   const forwarded = new Request(
     `https://do/match?gameId=${encodeURIComponent(gameId)}&matchId=${encodeURIComponent(
       matchId,
-    )}&playerId=${encodeURIComponent(playerId)}`,
+    )}&playerId=${encodeURIComponent(playerId)}&bots=${bots}`,
     request,
   );
   return stub.fetch(forwarded);
@@ -200,12 +207,17 @@ function handleCreateMatch(url: URL, request: Request, cors: Record<string, stri
   if (gameDefForId(game) === null) {
     return new Response(`unknown game: ${game}`, { status: 404, headers: cors });
   }
+  const bots = parseBotCount(url.searchParams.get('bots'));
   // Random 12-char ID. crypto.randomUUID is available in Workers; we slice
   // it for a friendlier URL. Collisions over 48 bits are extraordinarily
   // unlikely for human-scale match counts.
   const matchId = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
-  const wsUrl = `${url.origin.replace(/^http/, 'ws')}/match/${game}/${matchId}/ws`;
-  return jsonResponse({ matchId, url: wsUrl }, 200, cors);
+  // Bot fill rides in the room URL so every client that shares the invite
+  // carries the same config (the DO reads it once, at boot).
+  const wsUrl = `${url.origin.replace(/^http/, 'ws')}/match/${game}/${matchId}/ws${
+    bots > 0 ? `?bots=${bots}` : ''
+  }`;
+  return jsonResponse({ matchId, url: wsUrl, game, bots }, 200, cors);
 }
 
 function jsonResponse(body: unknown, status = 200, cors: Record<string, string> = {}): Response {
