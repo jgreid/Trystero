@@ -133,6 +133,11 @@ export class InProcessServer {
     return this.seatBindings.size === 4;
   }
 
+  /** Number of seats currently bound to players (0–4). */
+  seatedCount(): number {
+    return this.seatBindings.size;
+  }
+
   /** Whether the match has concluded. */
   isOver(): boolean {
     return this.match.winners !== null;

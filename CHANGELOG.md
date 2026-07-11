@@ -4,6 +4,54 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 `artifact/` is the historical baseline; the TypeScript engine + UI port (the
 "v4.x" development lineage) reaches its first stable semver release at **1.0.0**.
 
+## Unreleased
+
+Remote multiplayer becomes end-to-end playable against the reference
+Cloudflare deployment: the browser can actually connect to it, a lone human
+can play (server-side bot fill), and matches are created and shared from the
+UI (invite links) instead of hand-typed WebSocket URLs.
+
+### Fixed
+
+- **The browser UI can now connect to the Cloudflare Worker at all.** The
+  Worker rejects a WebSocket upgrade without `?playerId=` (400) and the
+  MatchRoom DO closes any socket whose wire-body playerId differs from the
+  URL's — but the browser transport opened `settings.remoteUrl` verbatim, so
+  the reference UI could only ever reach the Node `WsServer` (which binds
+  playerId lazily from the message body). The transport now appends the
+  session's playerId via `withPlayerId` (`src/ui/data/remoteTransport.ts`);
+  display surfaces keep showing the bare room URL so the session identity
+  never leaks into shared text.
+- **Settings → Network's placeholder showed a URL the router would reject**
+  (`ws://localhost:8787/match/whist` — missing the `/:matchId/ws` suffix).
+
+### Added
+
+- **Server-side bot fill** (`src/server/botFill.ts`): rooms created with
+  `bots=N` (0–3) top the table up with server-side Tacticians after the first
+  human joins, so a lone browser plays immediately and a `bots=2` room still
+  seats a second human. Bot moves are paced (~650 ms) through a one-slot
+  coalescing timer per bot (no duplicate moves from the welcome + table-full
+  double push) and a server throw on a bot message is contained. The DO stops
+  bot timers on idle eviction. The bot count rides in the room URL minted by
+  create-match, so every invited client carries the same room config.
+- **Create-match + invite links in the UI.** Settings → Network gains a lobby
+  flow: point at the Worker (`lobbyUrl`, persisted), pick bot seats, and
+  **Create match** calls `/api/lobby/create-match?game=X&bots=N`, points
+  remote mode at the fresh room, and yields a copyable **invite link** — the
+  app's own URL with a `#join?ws=…&game=…` fragment. `App.tsx` applies the
+  fragment once at mount (validated: ws:/wss: scheme only, catalog game ids
+  only) and strips it from the address bar. The remote waiting panel shows
+  the same invite + copy affordance while seats are open.
+
+### Tests
+
+- `server/botFill.test.ts` (lone-human match to completion, two-human room,
+  free-seat clamping, `stop()`); `ui/remoteTransport.test.ts` (`withPlayerId`);
+  `ui/inviteLink.test.ts` (round-trip + hostile-fragment rejection);
+  `ui/lobby.test.ts` (address normalization, create-match contract);
+  `worker/routing.test.ts` gains bot-count parsing.
+
 ## 2.3.0 — 2026-07-08
 
 Fourth deep-review pass. Eight parallel reviews swept every subsystem; the

@@ -57,6 +57,27 @@ export const DEFAULT_RECONNECT_CONFIG: ReconnectConfig = {
 };
 
 /**
+ * Return `url` with its `playerId` query param set to `playerId`.
+ *
+ * The reference Worker requires the playerId in the WebSocket URL: the lobby
+ * rejects an upgrade without `?playerId=` (400), and the MatchRoom DO closes
+ * any socket whose wire-body playerId differs from the URL's. The Node
+ * WsServer binds playerId lazily from the message body and ignores the URL,
+ * so the param is harmless there. An empty or unparseable `url` is returned
+ * unchanged — the WebSocket constructor surfaces the real error.
+ */
+export function withPlayerId(url: string, playerId: string): string {
+  if (url === '' || playerId === '') return url;
+  try {
+    const u = new URL(url);
+    u.searchParams.set('playerId', playerId);
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
+/**
  * Browser WebSocket transport. Uses the wire format's serialize/decode
  * helpers so framing matches the server reference exactly.
  *

@@ -5,7 +5,7 @@
 // rejects bad input before spawning a DO.
 
 import { describe, expect, it } from 'vitest';
-import { gameDefForId } from '../../worker/src/MatchRoom.js';
+import { gameDefForId, parseBotCount } from '../../worker/src/MatchRoom.js';
 // Import the REAL router pattern/parser so drift in the worker's routing is
 // caught here instead of silently diverging from a test-local copy.
 import { MATCH_PATH_RE, parseMatchPath } from '../../worker/src/index.js';
@@ -54,5 +54,26 @@ describe('worker: /match/:gameId/:matchId/ws routing regex', () => {
     expect('/match/whist/abc/extra/ws'.match(MATCH_PATH)).toBeNull();
     expect('/match//abc/ws'.match(MATCH_PATH)).toBeNull();
     expect('/match/whist/abc'.match(MATCH_PATH)).toBeNull();
+  });
+});
+
+describe('worker: parseBotCount (bot-fill seat reservation)', () => {
+  it('parses in-range integers', () => {
+    expect(parseBotCount('0')).toBe(0);
+    expect(parseBotCount('1')).toBe(1);
+    expect(parseBotCount('3')).toBe(3);
+  });
+
+  it('clamps out-of-range values', () => {
+    expect(parseBotCount('7')).toBe(3);
+    expect(parseBotCount('-1')).toBe(0);
+  });
+
+  it('collapses absent or non-integer input to 0', () => {
+    expect(parseBotCount(null)).toBe(0);
+    expect(parseBotCount('')).toBe(0);
+    expect(parseBotCount('abc')).toBe(0);
+    expect(parseBotCount('2.5')).toBe(0);
+    expect(parseBotCount('NaN')).toBe(0);
   });
 });

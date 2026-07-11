@@ -9,6 +9,8 @@ export { InProcessServer } from './InProcessServer.js';
 export type { ServerOptions, ServerSink, TraceEvent } from './InProcessServer.js';
 export { LocalClient } from './LocalClient.js';
 export type { LocalClientOptions } from './LocalClient.js';
+export { fillSeatsWithBots } from './botFill.js';
+export type { BotFillHandle, BotFillOptions } from './botFill.js';
 
 // WebSocket transport. Node-only — depends on `ws`. The browser-side client
 // uses the global `WebSocket` and the same wire layer; no Node code path.

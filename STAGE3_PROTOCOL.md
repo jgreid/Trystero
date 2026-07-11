@@ -46,12 +46,13 @@ production deployment should add:
   `welcome` and require it on `rejoin`/`move` and on any attempt to supersede an
   active `playerId`. Keep `playerId` as a display/routing key, not the
   authenticator.
-- **Mid-hand `leave` frees the seat.** With no server-side bot backfill, a
-  seated player's `leave` during an active hand frees the seat and stalls turn
+- **Mid-hand `leave` frees the seat.** Bot fill runs once, at join time (see
+  the Cloudflare section) — there is no mid-hand backfill, so a seated
+  player's `leave` during an active hand frees the seat and stalls turn
   progression until a new player joins that seat (or the match is abandoned). A
   client that only wants to pause should drop the transport (a `disconnect`,
-  which keeps the binding for `rejoin`) rather than `leave`. Add bot backfill or
-  a match-abort transition for graceful mid-hand exit.
+  which keeps the binding for `rejoin`) rather than `leave`. Add mid-hand bot
+  backfill or a match-abort transition for graceful exit.
 
 The Worker adds production guards the in-process server doesn't need: a per-room
 connection cap, oversize-frame rejection, an idle-timeout alarm that evicts
@@ -441,10 +442,10 @@ while any WS is connected.
 Routing:
 
 ```
-GET  /healthz                              → 200 ok
-GET  /api/lobby/create-match?game=:gameId  → { matchId, url }
-GET  /match/:gameId/:matchId/ws?playerId=  → 101 WebSocket upgrade
-                                              ↓
+GET  /healthz                                       → 200 ok
+GET  /api/lobby/create-match?game=:gameId&bots=:n   → { matchId, url, game, bots }
+GET  /match/:gameId/:matchId/ws?playerId=[&bots=:n] → 101 WebSocket upgrade
+                                                       ↓
                           MATCH_ROOM.idFromName(`${gameId}:${matchId}`)
 ```
 
@@ -453,6 +454,21 @@ DO holds one `InProcessServer` instance for the lifetime of the
 match. Server broadcasts route via real closure sinks attached to
 each connected WebSocket; on close the sink is dropped but the seat
 binding survives so `rejoin` reconnects cleanly.
+
+The WebSocket upgrade **requires `?playerId=`** in the URL, and the DO
+closes (1008) any socket whose wire-body playerId differs from it —
+one socket, one identity. Browser clients append the param
+automatically (`withPlayerId` in `src/ui/data/remoteTransport.ts`).
+
+**Server-side bot fill**: `bots` (0–3, default 0) reserves seats the
+room fills with server-side Tactician bots (`src/server/botFill.ts`)
+after the first human `join` — the creator lands at seat 0 and a lone
+browser plays immediately. The count rides in the room URL minted by
+create-match, so every client sharing an invite carries the same
+config; the DO reads it once, at boot. Bot moves are paced (~650 ms)
+and clamped to the free seats, so a `bots=2` room still seats a second
+human. Mid-hand `leave` still frees a seat without backfill (fill runs
+once, at join time).
 
 Deploy:
 
@@ -470,7 +486,9 @@ cd worker
 npx wrangler dev              # http://127.0.0.1:8787
 # In another terminal:
 npm run dev                   # UI on http://localhost:5173
-# Settings → Network: mode = remote, URL = ws://127.0.0.1:8787/match/whist/test123/ws
+# Settings → Network: lobby server = http://127.0.0.1:8787 → "create match"
+# (bot seats fill server-side; share the invite link to seat friends), or
+# paste a room URL by hand: ws://127.0.0.1:8787/match/whist/test123/ws
 ```
 
 The worker re-uses the engine + wire layer verbatim — no parallel
