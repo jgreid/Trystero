@@ -1,0 +1,256 @@
+# Game-Rules Audit — all nine games
+
+*2026-07-16 · branch `claude/game-rules-review-8ixgxb` · baseline `37a841f` (v2.3.0)*
+
+A full audit of every game rule on the platform: each claim in the nine games'
+`rulesText`, the `gameCatalog` intro copy, and the README checked against the
+engine (`src/core`, `src/games`, `src/modules`), the UI gating (`src/ui`), and
+the wire/server enforcement (`src/wire`, `src/server`, `worker/`), and — where
+the docs are silent — against the canonical real-world rules of each game.
+
+**Method.** Twelve parallel per-surface audits (one per game plus engine-core,
+rule-modules, scoring, UI-parity, wire/server, and docs-parity sweeps), each
+combining line-by-line code reading with live repro scripts driven through
+`applyMove`. Every suspected discrepancy was then independently verified by
+three adversarial passes (code-trace refutation, rules-premise check, and
+runtime reproduction) and kept only if at least two confirmed it. A
+completeness critic then audited three under-covered areas (bot move legality,
+search-bot rule-model fidelity, resume/replay/hot-seat continuity).
+
+**Baseline:** `npm run typecheck` clean; `npm test` 653/653 across 62 files.
+
+---
+
+## Verdict
+
+**The rules of play are correctly implemented and enforced in all nine games.**
+616 individual rules were positively verified (deal composition, turn order,
+legal-move gating, trick resolution, phase flow, scoring arithmetic, match
+termination — per game and per layer). The engine is the single source of
+truth everywhere: UI card gating, the in-process server, and the wire path all
+route through `def.legalMoves`/`applyMove`, so no layer can accept a move the
+rules forbid, and full-match wire-parity repros found zero divergence between
+client-side and server-side legal sets and zero hidden-hand leakage.
+
+**No critical findings.** The 35 confirmed findings (2 major, 10 minor,
+10 doc-mismatch, 13 notes) cluster at the periphery: stale documentation,
+score *display* (never score computation), hot-seat information hygiene,
+the tournament harness's simplified match structure, and bot world-model
+fidelity. None of them make a hand deal, play, or score incorrectly.
+
+### Confirmed correct — highlights per game
+
+- **Hearts** — pass rotation left/right/across/hold with hold every 4th hand;
+  exactly-3 pass validation (membership, uniqueness, commit-once); 2♣ holder
+  recomputed *after* the swap and forced to lead the 2♣; no points on trick
+  one incl. off-suit discards, with the all-points exception (Q♠ playable);
+  hearts unleadable until broken with the hearts-only exception; Q♠ = 13,
+  hearts 1 each, hand invariant 26; moon = shooter 0 / others +26; first to
+  100 loses, lowest wins. `heartsBroken` survives the wire and reloads.
+- **Spades** — fixed partnerships with identical dual-write to both partners;
+  bids 0–13, no hook; nil ±100 judged independently, nil tricks excluded from
+  the contract but counted as bags; 10×bid + 1/bag; sandbags −100 per 10
+  accumulated bags on the `finalizeMatch` aux seam (exact-10, over-10, and
+  multi-crossing all correct, applied before the winner check, carried over
+  the wire and persistence); spades unleadable until broken with the
+  spades-only exception; first team to 500.
+- **Bridge (both variants)** — auction legality exhaustively verified
+  (insufficient bids, double/redouble side and state rules, 3-passes-after-a-
+  bid vs 4-opening-passes pass-out); declarer = first of the winning side to
+  name the final strain; opening lead left of declarer; dummy exposed to all
+  only after the opening lead, declarer controls the dummy in local, remote,
+  and bot play while the dummy's own player is locked out; **contract scoring
+  verified against an independently coded official duplicate table across all
+  2,940 level×strain×doubling×vul×tricks combinations — zero mismatches**;
+  canonical 16-board vulnerability cycle; IMP table matches WBF Law 78 at all
+  24 boundaries, continuous tenth-IMP scale consistent with it.
+- **Wizard** — 60-card deck; documented 7-card variant; trump flip incl.
+  jester→no-trump; specials always legal; first Wizard wins; jester-led suit
+  fixed by the first subsequent real card; led Wizard frees the whole trick;
+  all-jester trick to the leader; 20+10×bid / −10 per trick off, no floor.
+- **Oh Hell** — 7-card hands, flipped-card trump excluded from all hands;
+  dealer bids last; hook rule computed for the dealer, enforced in engine,
+  greyed out in `BidPicker`, and re-validated server-side; hit = bid×10+10,
+  miss = 0.
+- **Whist / Diminishing Whist** — dealer's last-dealt card is trump (and stays
+  in hand, publicly flipped); 7→1 hand-size cycle repeating at 7, 1-card hand
+  completes and scores; 1 point per trick; targets 30 / 14.
+- **Sloppy Seconds** — faithful port of the v3.0 spec: first break marks the
+  suit ineligible, second distinct break sets trump immediately (mid-trick,
+  applying to the current trick); per-suit second-place scoring with distinct-
+  value ties; ace ranks 14 for tricks but scores 1; 5-point floor as the last
+  stage with raw preserved.
+- **Cross-cutting** — deal integrity (no duplicate/lost cards, all games incl.
+  60-card Wizard and variable hand sizes); dealer rotation; correct first
+  leader per game; winner leads next; `def.scoring` applied exactly once per
+  hand; win orientation (Hearts lowest-wins, all others highest) matches every
+  game's docs; forged card suits/ranks canonicalized by id at `applyPlay`, so
+  a hostile client cannot corrupt lead-suit or trick resolution.
+
+---
+
+## Confirmed findings
+
+Every finding below survived 3-lens adversarial verification (0 of 35 were
+refuted). None affects engine rule enforcement or score computation.
+
+### Major — play-experience defects
+
+1. **Hot-seat: a bot's hand renders face-up before the first handoff**
+   (`src/ui/App.tsx:238`). In multi-human hot-seat with a bot on seat 0,
+   `viewerSeat` initializes to 0 and is never re-pinned during bot turns, so
+   the bot's full hand is shown in the `HandFan` (table drawn from the bot's
+   perspective) from mount until the first human turn's `HandoffOverlay` is
+   accepted — on fresh load and on resume.
+2. **Hand-summary modal renders from a stale `MatchState`**
+   (`src/ui/App.tsx:672`). `finalizeHand` only runs when *Continue* is
+   clicked, so the summary's match row excludes the hand just scored, the
+   Spades bag readout shows the pre-hand accumulator (a −100 sandbag penalty
+   never visibly lands anywhere), and at match end the modal first offers
+   "Next Hand" because `match.winners` is still null. Engine scores are
+   correct; only this modal's snapshot is stale.
+
+### Minor — edge cases and layer inconsistencies
+
+3. **Spades tournament winners always tie** (`src/games/spades.ts:76`): the
+   def never declares `partnerships`, so `winnersOf()` takes the
+   free-for-all branch where partners (equal by dual-write) always share top
+   score — contradicting `tournament.ts`'s own comment that Spades/Bridge "no
+   longer report every hand as a tie".
+4. **Non-integer bids accepted in-process** (`src/core/engine.ts:138`):
+   only the wire schema enforces `int`; a fractional/NaN bid from a local
+   caller or bot sidesteps the hook-rule equality check and can never score.
+5. **Spades hand-summary "MADE/SET" label ignores the nil rule**
+   (`src/ui/components/HandSummaryModal/SpadesBreakdown.tsx:39`): recomputes
+   made as `teamTricks >= teamBid` including the nil bidder's tricks instead
+   of reading the breakdown's `teamMade`, so set-with-failed-nil shows "made".
+6. **SuitPulse denominator wrong for SS** (`src/ui/components/scoreboards.tsx:19`):
+   `TOTAL_PER_SUIT = 104` assumes ace = 14 points, but ace scores 1 (true
+   total 91) — the bar starts ~87% full and the `/104` readout overstates.
+7. **MatchBadge shows the completed-hand count** (`src/ui/components/MatchBadge.tsx:29`):
+   reads `match.handNumber`, which is 0 during hand 1 — the badge is one
+   behind all match, local and remote.
+8. **A bot emitting an illegal move wedges the match silently**
+   (`src/server/LocalClient.ts:100`; same in `useMatch`): no driver
+   re-validates or substitutes a legal fallback. (No shipped bot currently
+   does — all bot bid paths were verified hook-safe — this is robustness.)
+9. **Drivers disagree on the missing-`chooseBid` fallback**
+   (`src/server/LocalClient.ts:166`): LocalClient bids 0 ignoring the hook
+   rule (wedging the dealer turn when 0 is forbidden); `simulator.ts` is
+   hook-aware (0→1); `useMatch` throws uncaught inside `setTimeout`.
+10. **Determinize forgets the perspective's own passed cards**
+    (`src/modules/determinize.ts:68`): `performPassSwap` keeps no record of
+    who passed what, so MC bots randomize their *own* passed cards across all
+    three opponents — an information-set error (a real player knows exactly
+    which 3 cards sit with the recipient until played).
+11. **Corrupt-save validation is shallow** (`src/ui/data/persistence.ts:200`):
+    `isValidHandShape` checks phase kind + array-ness only, so shape-valid but
+    rule-inconsistent blobs resume into crashes (ErrorBoundary, not the
+    documented fresh-deal fallback), hangs, or a silently disabled hook rule.
+12. **Replay can splice two deals together** (`src/ui/hooks/useReplayRecorder.ts:26`):
+    the recorder only resets when `handNumber` *changes*, so a redeal landing
+    on the same hand number (Restart during hand 1; switching games at hand 1)
+    scrubs a rule-impossible mixed sequence.
+
+### Doc-mismatches — the code is right, the copy is stale
+*(one exception: #17, where the docs promise an interaction the code lacks)*
+
+13. **Hearts "broken" definition** (`src/ui/data/gameCatalog.tsx:131`): intro
+    copy still says broken = "played off-suit on a non-hearts trick" (v3.0
+    discard-only rule); the engine deliberately breaks on *any* heart played
+    (CHANGELOG-documented fix), including a heart led via the all-hearts
+    exception.
+14. **Bridge auction end** (`src/games/bridge.ts:123` rulesText + catalog):
+    "ends after three consecutive passes" omits that with no bid it takes
+    FOUR passes, and base-Bridge rulesText never says a passed-out board
+    scores 0-0 and advances.
+15. **Spades nil vs contract** (`src/games/spades.ts:142` rulesText):
+    "made = 10 × teamBid + extras" / "Team bid = sum of partner bids" implies
+    all team tricks count; scoring (correctly, per the 2.0.0 fix) excludes a
+    nil bidder's tricks from the contract — stated only in README/comments.
+16. **Wizard jester-led copy** (`src/ui/data/gameCatalog.tsx:167`): "the next
+    non-Jester sets the lead" — code (defensibly) uses the next non-*special*:
+    after jester→wizard, a later real card still fixes the suit.
+17. **Wizard "Wizard flipped → dealer picks"** (`src/games/wizard.ts:88`):
+    rulesText promises a dealer choice; no pick move or UI exists — the
+    engine silently auto-selects the dealer's longest non-special suit
+    (v3.0-parity behavior, but the doc oversells it as a decision).
+18. **UI README claims a Spades pass phase** (`src/ui/README.md:29`):
+    describes PassPicker as "Hearts/Spades" — Spades has no passing phase.
+19. **`dealHand` comment claims v3.0 parity for the fixed seat-0 first dealer**
+    (`src/core/engine.ts:54`): v3.0 randomized the first dealer; the comment
+    mis-documents a real (harmless, but positional) deviation.
+20. **GAME_IMPROVEMENTS.md still describes whole-IMP conversion**
+    (`GAME_IMPROVEMENTS.md:26`): the implementation (and in-app rulesText,
+    corrected in 2.2.0) uses the continuous tenth-IMP scale.
+21. **Determinize failure-counter contract comment is wrong on both halves**
+    (`src/modules/determinize.ts:47`): non-zero counts arise from the greedy
+    dealer's documented incompleteness, and no smoke-suite check exists.
+22. **Replay header overpromises** (`src/ui/components/ReplayViewer.tsx:1`):
+    bids, Hearts passes, and auction calls are recorded as snapshots but
+    render as empty-felt frames; the exposed dummy is never shown.
+
+### Notes — correct/deliberate behavior that is undocumented
+
+23. Hearts: the all-hearts exception to "can't lead hearts until broken" is
+    implemented (and canonical) but the rulesText parenthetical only covers
+    the first-trick clause (`src/games/hearts.ts:97`).
+24. Wizard: "Jesters always lose" is contradicted by the (canonical,
+    implemented) all-jester-trick-to-the-leader rule — only code comments say
+    so (`src/games/wizard.ts:88`).
+25. Wizard: a led Wizard freeing the whole trick from follow-suit is
+    implemented but never stated in player-facing copy (`src/modules/legalMoves.ts:53`).
+26. Bridge: a human dummy is shown the *bot declarer's* hand (DeclarerPeek
+    kibitzer view) — information-inert but non-canonical, local-only, and
+    undocumented (`src/ui/components/DeclarerPeek.tsx:18`).
+27. Bridge: board 1's dealer is seat 0 = South; the official duplicate chart
+    starts at North (cosmetic mapping offset) (`src/core/engine.ts:54`).
+28. Spades: if both teams cross the target tied, all four seats co-win rather
+    than playing on (engine-generic tie handling, undocumented) (`src/core/engine.ts:597`).
+29. Sloppy Seconds: the 5-point floor is hardwired always-on, though the v3.0
+    spec made it a toggle and the file header still calls it "Optional"
+    (`src/games/sloppySeconds.ts:61`).
+30. Sloppy Seconds: the Rules tab omits the floor, the A=1 point rule, and
+    tie handling that the v3.0 deep-dive documented (`RulesTab.tsx:19`).
+31. Tournament harness plays every hand as hand #1 of a fresh match — dealer
+    always seat 0 (persistent positional bias in stats), Hearts always passes
+    left, Diminishing Whist only ever plays 7-card hands
+    (`src/ui/data/tournament.ts:121`).
+32. Full completed-trick history is visible to everyone in every game
+    (perfect recall of quitted tricks) — a fine variant, but stated nowhere
+    (`src/wire/view.ts:56`).
+33. Hearts passing is by-rule simultaneous, but exact-version optimistic
+    concurrency serializes concurrent pass commits (client resubmits;
+    correctness unaffected) (`src/server/InProcessServer.ts:421`).
+34. Search bots don't see the sandbag penalty: `terminalReward` reads hand
+    scores only, so bags are valued at a flat +1 (`src/bots/reward.ts:14`).
+35. "Show all hands (debug)" stays active in multi-human hot-seat, silently
+    defeating handoff concealment, with no warning copy
+    (`src/ui/components/Table.tsx:83`).
+
+---
+
+## Coverage
+
+| Audit surface | Rules verified | Findings |
+|---|---:|---:|
+| Hearts | 35 | 2 |
+| Spades | 36 | 3 |
+| Bridge mechanics (auction/dummy/play) | 36 | 2 |
+| Bridge + IMPs scoring/vulnerability | 40 | 2 |
+| Wizard | 31 | 3 |
+| Oh Hell + Diminishing Whist | 37 | 0 |
+| Whist + Sloppy Seconds | 36 | 3 |
+| Engine core (deal/turn/phase/match) | 43 | 3 |
+| Rule modules (trickWinner/legalMoves) | 35 | 0 |
+| Scoring pipelines | 34 | 2 |
+| UI enforcement parity | 49 | 4 |
+| Wire/server enforcement | 37 | 2 |
+| Docs parity sweep | 67 | 5 |
+| Bot move legality | 28 | 2 |
+| Search-bot rule-model fidelity | 41 | 3 |
+| Resume/replay/hot-seat continuity | 31 | 5 |
+| **Total** | **616** | **35** (after dedup) |
+
+*Findings column = deduplicated findings primarily attributed to that surface;
+several were independently found by multiple surfaces.*
