@@ -71,7 +71,22 @@ A second pass then took the score-*display* minor group (3 findings):
   `MatchState.handNumber` (completed hands), fixing the one-behind display in
   local and remote play.
 
-The remaining 7 minor findings (3, 4, 8–12) and the 13 notes are still open.
+A third pass took the engine/driver correctness group (3 findings):
+
+- **Spades tournament partnership tie** (3) — the Spades `GameDef` now
+  declares `partnerships: [[0,2],[1,3]]`, so the tournament harness's
+  `winnersOf()` credits both partners on a team win instead of the
+  free-for-all branch reporting every hand as a tie.
+- **Non-integer bids** (4) — `applyBid` now rejects a non-integer/NaN bid
+  (`Number.isInteger`), so in-process callers are guarded like the wire
+  schema already was; a fractional bid can no longer dodge the hook rule or
+  sit un-hittable.
+- **Bot bid-fallback harmonization** (9) — a shared `fallbackBid(hookForbidden)`
+  helper (0, or 1 when the hook forbids 0) now backs all three drivers
+  (simulator, LocalClient, useMatch), replacing LocalClient's wedging bare-0
+  default and useMatch's uncaught throw.
+
+The remaining 4 minor findings (8, 10, 11, 12) and the 13 notes are still open.
 
 ### Confirmed correct — highlights per game
 

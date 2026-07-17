@@ -179,6 +179,18 @@ export const partnerOf = (seat: SeatIndex): SeatIndex => (((seat + 2) % 4) as Se
 export const teamOf = (partnerships: Partnerships, seat: SeatIndex): 0 | 1 =>
   partnerships[0][0] === seat || partnerships[0][1] === seat ? 0 : 1;
 
+/**
+ * The bid a driver submits for a bidding strategy that has no `chooseBid`.
+ * Defaults to 0, but bids 1 when 0 is forbidden by the Oh Hell hook rule (the
+ * dealer's `hookForbidden`). 1 is always legal there — `hookForbidden` is a
+ * single value and the hand size is ≥ 1 — so this never trips the engine's bid
+ * checks. Shared by the bot drivers (simulator, LocalClient, useMatch) so they
+ * agree, instead of one bidding 0 and wedging the dealer turn, one defaulting
+ * safely, and one throwing uncaught.
+ */
+export const fallbackBid = (hookForbidden: number | null): number =>
+  hookForbidden === 0 ? 1 : 0;
+
 // ─── Hand phase (discriminated union) ───────────────────────────────────────
 
 export type HandPhase =

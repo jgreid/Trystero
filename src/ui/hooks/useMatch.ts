@@ -19,6 +19,7 @@ import type {
   Move,
   SeatIndex,
 } from '../../core/types.js';
+import { fallbackBid } from '../../core/types.js';
 import { mulberry32, unseededPrng } from '../../modules/prng.js';
 import { BOTS } from '../../bots/index.js';
 import { randomCall } from '../../bots/random.js';
@@ -394,10 +395,10 @@ function chooseMoveForPhase(
   state: HandState,
 ): Move | null {
   if (state.phase.kind === 'bidding') {
-    if (!strategy.chooseBid) {
-      throw new Error(`bot ${strategy.id} can't bid but the phase is bidding`);
-    }
-    const bid = strategy.chooseBid(ctx);
+    // A strategy without chooseBid falls back to the shared hook-aware default
+    // (0, or 1 when the hook forbids 0) — matching the simulator and LocalClient
+    // drivers — instead of throwing uncaught inside the bot-turn setTimeout.
+    const bid = strategy.chooseBid ? strategy.chooseBid(ctx) : fallbackBid(state.phase.hookForbidden);
     return { kind: 'bid', seat: ctx.seat, bid };
   }
   if (state.phase.kind === 'auction') {

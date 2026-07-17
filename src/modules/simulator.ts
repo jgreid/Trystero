@@ -21,6 +21,7 @@ import type {
   HandState,
   SeatIndex,
 } from '../core/types.js';
+import { fallbackBid } from '../core/types.js';
 import { applyMove } from '../core/engine.js';
 
 export type PlayPolicy = (state: HandState, seat: SeatIndex) => Card;
@@ -53,10 +54,9 @@ export function simulateToScoring(
       case 'bidding': {
         const seat = s.phase.bidder;
         // Default bid 0 — but Oh Hell's hook rule can forbid 0 for the dealer,
-        // which would throw InvalidMoveError out of the simulation. Bid 1 in
-        // that case (always legal for handSize ≥ 1).
-        const forbidden = s.phase.hookForbidden;
-        const bid = policies.bid ? policies.bid(s, seat) : forbidden === 0 ? 1 : 0;
+        // which would throw InvalidMoveError out of the simulation. fallbackBid
+        // bids 1 in that case (always legal for handSize ≥ 1).
+        const bid = policies.bid ? policies.bid(s, seat) : fallbackBid(s.phase.hookForbidden);
         s = applyMove(def, s, { kind: 'bid', seat, bid });
         break;
       }

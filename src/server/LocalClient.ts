@@ -21,6 +21,7 @@ import type {
   PRNG,
   SeatIndex,
 } from '../core/types.js';
+import { fallbackBid } from '../core/types.js';
 import type { BotStrategy } from '../bots/index.js';
 import { randomCall } from '../bots/random.js';
 import type {
@@ -163,7 +164,11 @@ export class LocalClient {
     const ctx = { state, def: this.opts.def, seat, rng: this.opts.rng };
     switch (phase.kind) {
       case 'bidding': {
-        const bid = this.opts.bot.chooseBid ? this.opts.bot.chooseBid(ctx) : 0;
+        // A bot without chooseBid uses the shared hook-aware default (0, or 1
+        // when the hook forbids 0) rather than a bare 0, which would be rejected
+        // for the Oh Hell dealer and — since this client doesn't retry on an
+        // error — silently wedge the match.
+        const bid = this.opts.bot.chooseBid ? this.opts.bot.chooseBid(ctx) : fallbackBid(phase.hookForbidden);
         return { kind: 'bid', seat, bid };
       }
       case 'auction': {

@@ -5,9 +5,9 @@
 
 import { describe, expect, it } from 'vitest';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
-import { hearts, whist } from '../src/games/index.js';
+import { hearts, ohHell, whist } from '../src/games/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
-import { InvalidMoveError } from '../src/core/types.js';
+import { InvalidMoveError, fallbackBid } from '../src/core/types.js';
 import { STANDARD_SUITS } from '../src/core/types.js';
 import type { Card, SeatIndex, Suit } from '../src/core/types.js';
 
@@ -79,5 +79,63 @@ describe('engine hardening: passSelect rejects duplicates and canonicalizes', ()
     const ids = new Set(state.hands.flat().map((c) => c.id));
     expect(total).toBe(52);
     expect(ids.size).toBe(52); // no duplicates introduced
+  });
+});
+
+// ─── Bidding hardening: whole-number bids + hook-aware driver fallback ──────
+
+describe('engine hardening: bids must be whole trick counts', () => {
+  const ohHellBidState = () => {
+    const s = dealHand(ohHell, makeMatch(ohHell), mulberry32(3));
+    if (s.phase.kind !== 'bidding') throw new Error('expected bidding');
+    return s;
+  };
+
+  it('rejects a fractional bid (only the wire schema caught this before)', () => {
+    const s = ohHellBidState();
+    if (s.phase.kind !== 'bidding') throw new Error('expected bidding');
+    const seat = s.phase.bidder;
+    expect(() => applyMove(ohHell, s, { kind: 'bid', seat, bid: 1.5 })).toThrow(InvalidMoveError);
+  });
+
+  it('rejects a NaN bid', () => {
+    const s = ohHellBidState();
+    if (s.phase.kind !== 'bidding') throw new Error('expected bidding');
+    const seat = s.phase.bidder;
+    expect(() => applyMove(ohHell, s, { kind: 'bid', seat, bid: NaN })).toThrow(InvalidMoveError);
+  });
+
+  it('still accepts an ordinary whole-number bid', () => {
+    const s = ohHellBidState();
+    if (s.phase.kind !== 'bidding') throw new Error('expected bidding');
+    const seat = s.phase.bidder;
+    expect(() => applyMove(ohHell, s, { kind: 'bid', seat, bid: 2 })).not.toThrow();
+  });
+});
+
+describe('fallbackBid: shared bot-driver default', () => {
+  it('defaults to 0, but bids 1 when the hook forbids 0', () => {
+    expect(fallbackBid(null)).toBe(0);
+    expect(fallbackBid(3)).toBe(0);
+    expect(fallbackBid(0)).toBe(1);
+  });
+
+  it('is always legal for the Oh Hell dealer even when 0 is hook-forbidden (no wedge)', () => {
+    // Drive Oh Hell bidding so the dealer (seat 0; firstBidder is dealer+1 = 1)
+    // faces hookForbidden === 0 — the first three bids sum to the hand size (7).
+    let s = dealHand(ohHell, makeMatch(ohHell), mulberry32(1));
+    for (const bid of [3, 3, 1]) {
+      if (s.phase.kind !== 'bidding') throw new Error('expected bidding');
+      s = applyMove(ohHell, s, { kind: 'bid', seat: s.phase.bidder, bid });
+    }
+    if (s.phase.kind !== 'bidding') throw new Error('expected bidding (dealer on the clock)');
+    expect(s.phase.bidder).toBe(0); // the dealer
+    expect(s.phase.hookForbidden).toBe(0);
+    // The shared fallback bids 1 here, which the engine accepts — previously a
+    // bare-0 default would have been rejected and wedged the turn.
+    const bid = fallbackBid(s.phase.hookForbidden);
+    expect(bid).toBe(1);
+    const next = applyMove(ohHell, s, { kind: 'bid', seat: s.phase.bidder, bid });
+    expect(next.phase.kind).toBe('playing'); // all four bids in → play begins
   });
 });

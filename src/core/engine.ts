@@ -136,6 +136,14 @@ function applyBid(def: GameDef, state: HandState, move: { seat: SeatIndex; bid: 
   // Current hand size — during bidding all hands are equal, so any seat works.
   const currentHandSize = state.hands[move.seat].length;
   const maxBid = def.bidding.maxBid(currentHandSize);
+  // Bids are whole trick counts. Only the wire schema enforced this before, so
+  // an in-process caller (bot, direct engine use, useMatch.submit) could commit
+  // a fractional or NaN bid — which then dodges the hook rule's equality check
+  // and can never be "hit" (tricks === bid is always false). Reject it here so
+  // every path is guarded. (NaN fails Number.isInteger, so it's caught too.)
+  if (!Number.isInteger(move.bid)) {
+    throw new InvalidMoveError(`bid: ${move.bid} is not a whole number of tricks`, move as Move);
+  }
   if (move.bid < 0 || move.bid > maxBid) {
     throw new InvalidMoveError(`bid: ${move.bid} outside [0, ${maxBid}]`, move as Move);
   }
