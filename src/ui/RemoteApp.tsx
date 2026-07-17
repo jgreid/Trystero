@@ -402,7 +402,8 @@ function RemoteBoard({
             <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />
           )}
           <MatchBadge
-            match={match}
+            handNumber={hand.handNumber}
+            targetScore={match.targetScore}
             lowScoreWins={def.lowScoreWins}
             currentHandSize={def.handSize(hand.handNumber)}
             handSizeVaries={gameId === 'diminishingWhist'}

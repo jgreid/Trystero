@@ -13,7 +13,16 @@ import { ShortcutsHint } from '../../src/ui/components/ShortcutsHint.js';
 import { PostHorn } from '../../src/ui/components/PostHorn.js';
 import { AuctionLedger } from '../../src/ui/components/AuctionLedger.js';
 import { Table } from '../../src/ui/components/Table.js';
-import type { Card, HandState, SeatIndex } from '../../src/core/types.js';
+import { MatchBadge } from '../../src/ui/components/MatchBadge.js';
+import { SuitPulse } from '../../src/ui/components/scoreboards.js';
+import { SpadesBreakdown } from '../../src/ui/components/HandSummaryModal/SpadesBreakdown.js';
+import type {
+  Card,
+  HandScoreResult,
+  HandState,
+  MatchState,
+  SeatIndex,
+} from '../../src/core/types.js';
 
 describe('LiveAnnouncer', () => {
   it('exposes a polite, atomic status region carrying the message', () => {
@@ -160,5 +169,78 @@ describe('Table: "Show all hands (debug)"', () => {
   it('reveals nothing when disabled (the pre-fix behaviour of the no-op toggle)', () => {
     render(<Table {...tableProps(false)} />);
     expect(screen.queryAllByRole('group', { name: /hand \(revealed\)/i })).toHaveLength(0);
+  });
+});
+
+// ─── Score-display fixes (game-rules audit follow-up) ──────────────────────
+
+describe('MatchBadge', () => {
+  it('shows the current (1-based) hand number, not the completed-hand count', () => {
+    // Regression: the badge used to read MatchState.handNumber (completed hands,
+    // 0 during hand 1), so it sat one behind all match. It now takes the live
+    // HandState.handNumber.
+    const { container } = render(
+      <MatchBadge
+        handNumber={1}
+        targetScore={100}
+        lowScoreWins={false}
+        currentHandSize={13}
+        handSizeVaries={false}
+      />,
+    );
+    const flat = container.textContent?.replace(/\s+/g, '') ?? '';
+    expect(flat).toContain('hand1');
+    expect(flat).not.toContain('hand0');
+    expect(flat).toContain('target100');
+  });
+});
+
+describe('SuitPulse', () => {
+  it('uses 91 (ace = 1 point) as the per-suit denominator, not 104', () => {
+    const fullSpades: Card[] = Array.from({ length: 13 }, (_, i) => ({
+      suit: 'spades',
+      rank: i + 2,
+      id: `spades-${i + 2}`,
+    })) as Card[];
+    const state = {
+      handNumber: 1,
+      dealer: 0 as SeatIndex,
+      hands: [fullSpades, [], [], []],
+      bids: [null, null, null, null],
+      trump: { suit: null, ineligible: null },
+      breakStatus: { broken: false },
+      wonCards: [[], [], [], []],
+      completedTricks: [],
+      phase: { kind: 'playing', currentPlayer: 0, trick: { leadSuit: null, plays: [] }, tricksPlayed: 0 },
+    } as unknown as HandState;
+    const { container } = render(<SuitPulse state={state} />);
+    const text = container.textContent ?? '';
+    // A whole suit still in hand is worth exactly 91, and the denominator reads 91.
+    expect(text).toContain('/91');
+    expect(text).not.toContain('/104');
+    expect(text).toContain('91/91');
+  });
+});
+
+describe('SpadesBreakdown', () => {
+  const names = ['P1', 'P2', 'P3', 'P4'] as [string, string, string, string];
+  const match = { aux: { bags: [2, 0] } } as unknown as MatchState;
+
+  it('labels a set-with-failed-nil hand "set", not "made" (reads teamMade)', () => {
+    // Team 0 (seats 0,2): contract bid 4, but a failed nil pushed TOTAL tricks
+    // to 5. teamTricks(5) >= teamBid(4) would naively read "made"; the engine's
+    // teamMade=false (contract tricks alone fell short) must win.
+    const result = {
+      handScores: [0, 0, 0, 0],
+      breakdown: [
+        { teamBid: 4, teamTricks: 5, teamMade: false, nil: true, nilBonus: -100 },
+        { teamBid: 3, teamTricks: 8, teamMade: true },
+        {},
+        {},
+      ],
+    } as unknown as HandScoreResult;
+    render(<SpadesBreakdown result={result} match={match} playerNames={names} />);
+    expect(screen.getByText(/bid 4, took 5 — set/)).toBeTruthy();
+    expect(screen.queryByText(/bid 4, took 5 — made/)).toBeNull();
   });
 });

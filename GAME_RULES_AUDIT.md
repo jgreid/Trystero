@@ -55,7 +55,23 @@ definition (13), Bridge auction-end / pass-out (14), Spades nil-vs-contract
 (15), Wizard jester-led (16) and Wizard-flip trump (17), UI README Spades
 pass phase (18), `dealHand` first-dealer comment (19), GAME_IMPROVEMENTS IMP
 scale (20), determinize failure-counter comment (21), ReplayViewer header
-(22). The minor findings and notes remain open.
+(22).
+
+A second pass then took the score-*display* minor group (3 findings):
+
+- **Spades made/set label** (5) — `SpadesBreakdown` now reads the engine's
+  nil-aware `teamMade` flag instead of recomputing `teamTricks >= teamBid`
+  over total tricks, so a set-with-failed-nil hand is no longer labeled
+  "made".
+- **SuitPulse denominator** (6) — the per-suit total is derived from
+  `POINTS_PER_RANK` (ace = 1), giving 91 instead of the hard-coded 104, so
+  the bar can fill and the `/N` readout is accurate.
+- **MatchBadge hand number** (7) — the badge takes the live
+  `HandState.handNumber` (1-based, current hand) instead of
+  `MatchState.handNumber` (completed hands), fixing the one-behind display in
+  local and remote play.
+
+The remaining 7 minor findings (3, 4, 8–12) and the 13 notes are still open.
 
 ### Confirmed correct — highlights per game
 
