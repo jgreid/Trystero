@@ -1,14 +1,22 @@
 // Compact "hand N · target X" badge that sits in the right-aside column.
 
 interface MatchBadgeProps {
-  readonly match: { handNumber: number; targetScore: number };
+  /**
+   * The 1-based number of the hand in progress. Source this from the current
+   * HandState's handNumber, NOT MatchState.handNumber — the latter counts
+   * COMPLETED hands (0 until the first finalize), so it reads one behind for
+   * the whole hand.
+   */
+  readonly handNumber: number;
+  readonly targetScore: number;
   readonly lowScoreWins: boolean;
   readonly currentHandSize: number;
   readonly handSizeVaries: boolean;
 }
 
 export function MatchBadge({
-  match,
+  handNumber,
+  targetScore,
   lowScoreWins,
   currentHandSize,
   handSizeVaries,
@@ -26,7 +34,7 @@ export function MatchBadge({
     >
       <span className="uppercase">hand</span>
       <span className="mx-1" style={{ color: 'var(--t-text)' }}>
-        {match.handNumber}
+        {handNumber}
       </span>
       {handSizeVaries && (
         <>
@@ -42,7 +50,7 @@ export function MatchBadge({
       )}
       <span className="uppercase">·</span>
       <span className="mx-1 uppercase">target</span>
-      <span style={{ color: 'var(--t-text)' }}>{match.targetScore}</span>
+      <span style={{ color: 'var(--t-text)' }}>{targetScore}</span>
       {lowScoreWins && (
         <span
           className="ml-2 italic"

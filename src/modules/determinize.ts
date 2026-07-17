@@ -44,9 +44,11 @@ class DeterminizeFailedError extends Error implements DeterminizeError {
 // available cards). MC bots (Forecaster/Strategist) catch these and skip the
 // iteration silently — the counter is the way to see how often that happens.
 // Read with `getDeterminizeFailures()`; reset with `resetDeterminizeFailures()`.
-// Non-zero counts during the smoke suite mean some game's memory inference
-// has drifted into impossible territory; investigate before treating it as
-// normal.
+// A low rate of failures is expected: the greedy void-aware dealer can fail on
+// some *satisfiable* constraint sets, and MC bots just skip those iterations.
+// A sustained spike (not the occasional failure) is the signal worth
+// investigating — it can mean a game's memory inference is producing genuinely
+// impossible worlds.
 let failureCount = 0;
 export function getDeterminizeFailures(): number {
   return failureCount;

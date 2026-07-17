@@ -20,6 +20,7 @@ const TEAMS: readonly (readonly [number, number])[] = [
 type SpadesSeatBd = {
   readonly teamBid?: number;
   readonly teamTricks?: number;
+  readonly teamMade?: boolean;
   readonly nil?: boolean;
   readonly nilBonus?: number;
 };
@@ -36,7 +37,11 @@ export function SpadesBreakdown({ result, match, playerNames }: SpadesBreakdownP
         const bd = (result.breakdown[a] ?? {}) as SpadesSeatBd;
         const teamBid = bd.teamBid ?? 0;
         const teamTricks = bd.teamTricks ?? 0;
-        const made = teamTricks >= teamBid;
+        // Read the engine's nil-aware made/set flag rather than recomputing
+        // teamTricks >= teamBid: teamTricks is TOTAL team tricks (incl. a nil
+        // bidder's), so the naive compare mislabels a set-with-failed-nil hand
+        // as "made". teamMade uses contract tricks only (nil tricks excluded).
+        const made = bd.teamMade ?? teamTricks >= teamBid;
         const nils = [a, b]
           .filter((s) => (result.breakdown[s] as SpadesSeatBd | undefined)?.nil)
           .map((s) => {

@@ -23,7 +23,7 @@ Three structural facts decide whether a feature is cheap or a rewrite:
 | Change | Kind | Notes |
 | --- | --- | --- |
 | **Hearts: no points on the first trick** | rule (legalMoves) | Near-universal Hearts rule; can't empty the legal set. |
-| **Bridge (IMPs)** | new variant game | Swing-IMPs: each board's raw swing → IMPs via the standard table, raced to an IMP target. Tames raw-point variance. Rides the existing sum-to-target aggregation; bots keep their raw-swing reward so play is just as strong. |
+| **Bridge (IMPs)** | new variant game | Swing-IMPs: each board's raw swing → IMPs via a continuous scale interpolated from the standard table (scored in tenths), raced to an IMP target. Tames raw-point variance. Rides the existing sum-to-target aggregation; bots keep their raw-swing reward so play is just as strong. |
 | **Spades: nil bonus** | scoring | Bid 0 = nil: ±100 to the team. Failed-nil tricks count as team bags. |
 | **Engine: `finalizeMatch` accumulator seam** | engine | `MatchState.aux` + optional `GameDef.finalizeMatch` hook in `finalizeHand`. Default = plain sum, so the other games stay byte-identical. |
 | **Spades: sandbags** | scoring (on the seam) | 10 accumulated overtricks dock the team 100. Scored authoritatively in `finalizeHand`, so it works local + online with no wire change; round-trips persistence. |

@@ -85,5 +85,5 @@ export const wizard: GameDef = {
   },
 
   rulesText:
-    "60-card deck (52 + 4 Wizards + 4 Jesters). 7 cards each. Top of deck flipped for trump (Wizard → dealer picks, Jester → no trump). Bid exact tricks. Hit: 20 + 10 × bid. Miss: −10 per trick off. Wizards always win. Jesters always lose.",
+    "60-card deck (52 + 4 Wizards + 4 Jesters). 7 cards each. Top of deck flipped for trump (Wizard → the dealer's longest suit becomes trump, Jester → no trump). Bid exact tricks. Hit: 20 + 10 × bid. Miss: −10 per trick off. Wizards always win. Jesters always lose.",
 };

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   activeHumanSeatOf,
   decideHandoff,
+  initialViewerSeat,
   type Seats,
 } from '../src/ui/data/handoff.js';
 import type { HandState, SeatIndex } from '../src/core/types.js';
@@ -81,6 +82,28 @@ describe('activeHumanSeatOf', () => {
         SEATS_1H,
       ),
     ).toBeNull();
+  });
+});
+
+// ─── initialViewerSeat ────────────────────────────────────────────────────
+
+describe('initialViewerSeat', () => {
+  it('pins a lone human to their own seat, wherever it is', () => {
+    expect(initialViewerSeat(SEATS_1H)).toBe(0);
+    expect(initialViewerSeat(['tactician', 'tactician', 'human', 'tactician'])).toBe(2);
+  });
+
+  it('never starts on a bot seat in hot-seat: uses the first human', () => {
+    // Regression: seat 0 is a bot, seats 1 & 2 are human. Initializing to 0
+    // would render the bot's hand face-up until the first handoff overlay.
+    expect(initialViewerSeat(['tactician', 'human', 'human', 'tactician'])).toBe(1);
+    // First human already at seat 0 → unchanged.
+    expect(initialViewerSeat(SEATS_2H)).toBe(0);
+    expect(initialViewerSeat(SEATS_4H)).toBe(0);
+  });
+
+  it('keeps seat 0 for all-bot observation (nothing to hide)', () => {
+    expect(initialViewerSeat(SEATS_0H)).toBe(0);
   });
 });
 

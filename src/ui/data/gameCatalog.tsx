@@ -128,7 +128,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '01', text: '13 cards each. No trump. The 2♣ leads first trick.' },
       {
         num: '02',
-        text: 'Hearts can’t be led until "broken" — played off-suit on a non-hearts trick. No point cards on the first trick.',
+        text: 'Hearts can’t be led until "broken" — once any heart has been played. No point cards on the first trick.',
       },
       {
         num: '03',
@@ -164,7 +164,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       },
       {
         num: '03',
-        text: 'First Wizard played wins the trick. Jester led? The next non-Jester sets the lead.',
+        text: 'First Wizard played wins the trick. Jester led? The next real card (not a Wizard or Jester) sets the suit to follow.',
       },
       { num: '04', text: 'Hit bid: 20 + 10 × bid. Miss: −10 per trick off. First to 200.' },
     ],
@@ -238,7 +238,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '01', text: 'Partners (S, N) vs (W, E). 13 cards each. Dealer opens the auction.' },
       {
         num: '02',
-        text: 'Bid a level (1–7) and a strain (♣ ♦ ♥ ♠ NT), or Pass / Double / Redouble. Three passes end it.',
+        text: 'Bid a level (1–7) and a strain (♣ ♦ ♥ ♠ NT), or Pass / Double / Redouble. Three passes after a bid end it.',
       },
       {
         num: '03',

@@ -16,7 +16,14 @@ import { STANDARD_SUITS } from '../../core/types.js';
 import { IS_RED, SUIT_SYM } from '../data/cardLabels.js';
 
 const POINTS_PER_RANK = (rank: number): number => (rank === 14 ? 1 : rank);
-const TOTAL_PER_SUIT = 104; // 2 + 3 + ... + 14 = 104
+// Max points capturable in one suit. The ace ranks highest for tricks but is
+// worth only 1 point in Sloppy Seconds (POINTS_PER_RANK), so the suit total is
+// 2 + 3 + … + 13 + 1 = 91, not 104. Derived from POINTS_PER_RANK so the bar's
+// denominator can't drift from the actual point rule.
+const TOTAL_PER_SUIT = Array.from({ length: 13 }, (_, i) => POINTS_PER_RANK(i + 2)).reduce(
+  (sum, p) => sum + p,
+  0,
+);
 
 interface BoardProps {
   readonly state: HandState;

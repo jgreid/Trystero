@@ -20,7 +20,7 @@ import { useSpeechBus } from './hooks/useSpeechBus.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { pickRandomBotNames } from './data/names.js';
 import { passReceiver } from './data/seatPosition.js';
-import { activeHumanSeatOf, decideHandoff } from './data/handoff.js';
+import { activeHumanSeatOf, decideHandoff, initialViewerSeat } from './data/handoff.js';
 import { parseInviteHash } from './data/inviteLink.js';
 import { withGameSwitch, type MatchSnapshot } from './data/persistence.js';
 import { AuctionBox } from './components/AuctionBox.js';
@@ -79,6 +79,7 @@ import type {
   SeatedCall,
   SeatIndex,
 } from '../core/types.js';
+import { finalizeHand } from '../core/engine.js';
 
 // App owns settings and routes between modes. Each branch is a distinct
 // component so React's Rules-of-Hooks count stays stable per render — the
@@ -229,18 +230,18 @@ function LocalApp({ settingsResult }: LocalAppProps) {
     [hand, settings.seats],
   );
 
-  // viewerSeat is the seat whose perspective the table renders from. A single
-  // human views from their OWN seat — which may not be seat 0, since any seat can
-  // be set to 'human' — so initialize to that seat (not a hard-coded 0) to avoid
-  // briefly showing a bot opponent's hand before the handoff effect corrects it.
-  // Hot-seat (multiple humans) rotates to the active human via decideHandoff;
-  // all-bot keeps the last viewer.
-  const [viewerSeat, setViewerSeat] = useState<SeatIndex>(() => {
-    const humanSeats = settings.seats.filter((s) => s === 'human').length;
-    return humanSeats === 1
-      ? (settings.seats.findIndex((s) => s === 'human') as SeatIndex)
-      : 0;
-  });
+  // viewerSeat is the seat whose perspective the table renders from. Never
+  // initialize it onto a bot's seat — that seat's hand renders face-up in the
+  // HandFan and the table draws from its perspective. A single human views from
+  // their OWN seat (which may not be seat 0, since any seat can be 'human'); in
+  // hot-seat (2+ humans) start on the FIRST human seat so no bot hand is shown
+  // before the handoff state machine (decideHandoff) rotates to the active
+  // human. All-bot observation has nothing to hide, so it keeps seat 0. This
+  // covers both fresh load and resume-from-localStorage, since it keys off the
+  // seat layout, not the revived hand.
+  const [viewerSeat, setViewerSeat] = useState<SeatIndex>(() =>
+    initialViewerSeat(settings.seats),
+  );
   const [handoffTarget, setHandoffTarget] = useState<SeatIndex | null>(null);
 
   useEffect(() => {
@@ -346,7 +347,18 @@ function LocalApp({ settingsResult }: LocalAppProps) {
   ];
   const bids = hand.bids;
 
-  const gameOver = match.winners !== null && match.winners.length > 0;
+  // useMatch.advance() (fired by the summary's Continue) is what finalizes the
+  // hand into the match — committing the post-hand cumulative totals, the Spades
+  // sandbag penalty, and any match winner. Until then `match` still reflects the
+  // state BEFORE this hand. Project the finalized match now so the hand-summary
+  // modal shows post-hand totals and the correct game-over state instead of a
+  // stale pre-hand snapshot. finalizeHand is pure, so this never mutates `match`;
+  // Continue still runs the real advance() against the hook's own state.
+  const finalizedMatch = useMemo(
+    () => (hand.phase.kind === 'scoring' ? finalizeHand(def, hand, match) : match),
+    [def, hand, match],
+  );
+  const gameOver = finalizedMatch.winners !== null && finalizedMatch.winners.length > 0;
   // Defer the hand summary until the trick-hold completes — otherwise the
   // last trick's 4 cards get covered by the modal before the player sees them.
   const showSummary =
@@ -525,7 +537,8 @@ function LocalApp({ settingsResult }: LocalAppProps) {
             <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />
           )}
           <MatchBadge
-            match={match}
+            handNumber={hand.handNumber}
+            targetScore={match.targetScore}
             lowScoreWins={def.lowScoreWins}
             currentHandSize={def.handSize(hand.handNumber)}
             handSizeVaries={gameId === 'diminishingWhist'}
@@ -673,10 +686,10 @@ function LocalApp({ settingsResult }: LocalAppProps) {
         <HandSummaryModal
           gameId={gameId}
           result={hand.phase.result}
-          match={match}
+          match={finalizedMatch}
           playerNames={playerNames}
           gameOver={gameOver}
-          winnerSeats={match.winners}
+          winnerSeats={finalizedMatch.winners}
           {...(replay.snapshots.length > 1 ? { onReplay: () => setReplayOpen(true) } : {})}
           onContinue={() => {
             if (gameOver) {
