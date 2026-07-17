@@ -46,6 +46,19 @@ export function activeHumanSeatOf(hand: HandState, seats: Seats): SeatIndex | nu
   return null;
 }
 
+/**
+ * The seat the table should render from at mount, before the handoff state
+ * machine has run. Must never be a bot seat — that seat's hand renders face-up
+ * in the HandFan and the table draws from its perspective. Returns the first
+ * human seat, or seat 0 when every seat is a bot (observation mode has nothing
+ * to hide). In hot-seat (2+ humans) the handoff state machine takes over from
+ * this seat and rotates to the active human.
+ */
+export function initialViewerSeat(seats: Seats): SeatIndex {
+  const firstHuman = seats.findIndex((s) => s === 'human');
+  return firstHuman === -1 ? 0 : (firstHuman as SeatIndex);
+}
+
 export interface HandoffInput {
   readonly activeHuman: SeatIndex | null;
   readonly viewer: SeatIndex;

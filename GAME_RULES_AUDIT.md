@@ -38,6 +38,25 @@ score *display* (never score computation), hot-seat information hygiene,
 the tournament harness's simplified match structure, and bot world-model
 fidelity. None of them make a hand deal, play, or score incorrectly.
 
+### Update — follow-up fixes applied
+
+A first remediation pass landed the two majors and the whole doc-mismatch
+batch (12 findings). Code fixes:
+
+- **Major 1** — `initialViewerSeat()` extracted to `data/handoff.ts` (unit-
+  tested) and used for the mount viewer, so hot-seat never starts on a bot's
+  seat and its hand is never shown before the first handoff.
+- **Major 2** — the hand-summary modal now renders a `finalizeHand`-projected
+  match (`App.tsx`), so it shows post-hand totals, the Spades sandbag penalty
+  landing, and the correct game-over heading/label in a single Continue.
+
+Doc corrections (code was right; the copy now matches): Hearts "broken"
+definition (13), Bridge auction-end / pass-out (14), Spades nil-vs-contract
+(15), Wizard jester-led (16) and Wizard-flip trump (17), UI README Spades
+pass phase (18), `dealHand` first-dealer comment (19), GAME_IMPROVEMENTS IMP
+scale (20), determinize failure-counter comment (21), ReplayViewer header
+(22). The minor findings and notes remain open.
+
 ### Confirmed correct — highlights per game
 
 - **Hearts** — pass rotation left/right/across/hold with hold every 4th hand;

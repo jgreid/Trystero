@@ -50,7 +50,8 @@ export function makeMatch(def: GameDef, options?: { targetScore?: number }): Mat
 
 export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState {
   const handNumber = match.handNumber + 1;
-  // Dealer rotates left each hand. First hand: seat 0 deals (matches v3.0).
+  // Dealer rotates left each hand. First hand: seat 0 deals — fixed for
+  // reproducibility (the v3.0 artifact randomized the opening dealer).
   const dealer = ((match.handNumber === 0 ? 0 : (match.dealer + 1) % 4) as SeatIndex);
 
   const handSize = def.handSize(handNumber);

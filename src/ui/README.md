@@ -26,7 +26,7 @@ src/ui/
 │   ├── HandFan.tsx          viewer-seat cards with legal-move gating + keyboard nav
 │   ├── DummyHand.tsx        Bridge: exposed dummy, face-up to all after the opening lead
 │   ├── DeclarerPeek.tsx     Bridge: declarer's hand, read-only, shown to a human dummy
-│   ├── PassPicker.tsx       Hearts/Spades N-card pass commit UI
+│   ├── PassPicker.tsx       Hearts 3-card pass commit UI
 │   ├── PlayingCard.tsx      full card art
 │   ├── MiniCard.tsx         compact card glyph (trick history)
 │   ├── MatchBadge.tsx       hand N · target · low-score-wins badge

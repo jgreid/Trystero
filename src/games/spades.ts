@@ -139,5 +139,5 @@ export const spades: GameDef = {
   },
 
   rulesText:
-    'Partnership trick-taker. Seats (0,2) vs (1,3). Spades is fixed trump. Each player bids 0..13. Team payoff: made = 10 × teamBid + extras; missed = −10 × teamBid. Bid 0 for nil: +100 to the team if you take no tricks, −100 if you take any. Spades may not be led until broken. Sandbags: every 10 accumulated overtricks cost the team 100 points. First team to 500 wins.',
+    'Partnership trick-taker. Seats (0,2) vs (1,3). Spades is fixed trump. Each player bids 0..13. Team payoff: made = 10 × teamBid + extras; missed = −10 × teamBid. Bid 0 for nil: +100 to the team if you take no tricks, −100 if you take any; tricks the nil bidder wins never count toward the team contract, only as bags. Spades may not be led until broken. Sandbags: every 10 accumulated overtricks cost the team 100 points. First team to 500 wins.',
 };

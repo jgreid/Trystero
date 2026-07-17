@@ -1,6 +1,9 @@
-// Replay viewer modal. Steps through a recorded series of HandState snapshots
-// using the existing TrickArea. Lets a player (re-)inspect every move of the
-// just-finished hand without having to play it again.
+// Replay viewer modal. Steps through the recorded series of HandState snapshots
+// using the existing TrickArea, letting a player walk the just-finished hand's
+// trick play again without replaying it. Pre-play snapshots (bids, Hearts pass
+// selections, auction calls) are present in the series but render only as the
+// pre-trick table — the viewer surfaces the card play, not those earlier
+// decisions.
 
 import { useEffect, useState } from 'react';
 import type { CompletedTrick, HandState, SeatIndex } from '../../core/types.js';
