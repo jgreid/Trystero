@@ -112,11 +112,51 @@ A fourth pass took the remaining driver/continuity robustness group (3 findings)
   `progressOrdinal` that strictly increases through a single deal and drops on a
   fresh one. A partial deal can no longer be spliced onto the next.
 
-The remaining minor finding (10, determinize forgetting the perspective's own
-passed cards) and the 13 notes are still open. Finding 10 is deferred because it
-requires threading passed-card provenance through `HandState` — a core state
-contract change with wire-projection privacy implications — rather than a
-localized fix.
+A fifth pass took all 13 notes (23–35) plus a dedicated cross-file
+consistency sweep (rules are stated in each game's `rulesText`, the
+`gameCatalog` concepts/intro — both surfaced by the Settings *Rules* tab —
+plus README/CHANGELOG/GAME_IMPROVEMENTS and code comments).
+
+Player-facing copy made precise: Hearts' all-hearts lead exception (23, in
+`rulesText` + the catalog concept); Wizard's first-Wizard-wins, led-Wizard-
+frees-follow, and all-Jesters-to-the-leader rules (24, 25, in `rulesText` +
+concept); Sloppy Seconds' aces-count-1, distinct-value second-place tie, and
+always-on 5-point floor (30, in `rulesText`); Spades' sandbag penalty and
+nil-contract exclusion added to the catalog (previously code/`rulesText` only);
+and the Bridge four-opening-passes pass-out added to the catalog.
+
+Code comments documenting deliberate behavior: DeclarerPeek as a non-canonical,
+local-only, information-inert kibitzer view (26); Bridge board-1 dealer = South,
+a cosmetic offset from the official chart that doesn't affect scoring (27);
+`matchWinners` ties → all-tied seats co-win, no play-on (28); the SS floor is
+always-on, not "Optional" (29); the tournament harness plays every hand as hand
+#1, so dealer is always seat 0 / Hearts always passes left / Diminishing Whist
+is always 7-card (31); full completed-trick history is public by design —
+perfect recall (32); Hearts simultaneous passing is serialized by exact
+optimistic concurrency (33); per-hand `terminalReward` doesn't model the Spades
+sandbag penalty, so search bots value each bag at +1 (34); and a
+"Show all hands" warning now appears in Settings when it's enabled alongside
+more than one human seat, since it defeats hot-seat handoff concealment (35).
+
+Cross-file conflicts fixed beyond the 13: the `bridgeImps` header still said
+"the standard table" (whole-IMP) though the code and `rulesText` use the
+continuous tenth-IMP scale; the shared Bridge header's "passed-out board scores
+0" was true only for base Bridge (the IMP variant scores against par); and the
+Wizard trump-flip comment's "Dealer picks trump" overstated an automatic
+heuristic (no pick move/UI exists).
+
+Deliberately left: the Wizard tagline/intro ("Wizards win, Jesters lose") stays
+evocative onboarding copy — the reference surfaces (`rulesText` + concepts) now
+carry the exact rules, per the catalog's own "short, evocative" contract. The
+legacy `artifact/` v3.0 README (which describes the old discard-only "broken"
+rule) is left untouched as a historical snapshot. A few consistent-but-redundant
+prose copies (e.g. the Hearts passing schedule stated in header + `rulesText` +
+catalog) were noted as drift risks but not restructured.
+
+The only remaining open item is minor finding 10 (determinize forgetting the
+perspective's own passed cards). It is deferred because it requires threading
+passed-card provenance through `HandState` — a core state-contract change with
+wire-projection privacy implications — rather than a localized fix.
 
 ### Confirmed correct — highlights per game
 

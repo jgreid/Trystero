@@ -8,6 +8,12 @@
 // Spectators see strictly less than any seated player: no hand at all, and
 // passing selections are always masked. Everything else (trump, completed
 // tricks, won-card piles, bids, phase kind) is public and identical.
+//
+// Deliberate variant — perfect recall of quitted tricks: the FULL
+// `completedTricks` history (every card of every finished trick) is public to
+// everyone, all hand. Some real-world play hides quitted tricks and tests memory;
+// this platform keeps them visible in every game. It's a scoped, intentional
+// choice, not a leak — no seat's still-held cards are ever exposed this way.
 
 import type {
   Card,

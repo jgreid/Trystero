@@ -4,6 +4,12 @@
 // the human can follow their partner's line of play. It is shown ONLY to the
 // dummy about their own declaring partner, so it never leaks a hand a defender
 // (or a human declarer, who already sees their own cards) shouldn't see.
+//
+// This is a deliberate LOCAL-PLAY-ONLY convenience and is NON-CANONICAL: in real
+// Bridge the dummy sees only their own (exposed) hand, never the declarer's. It's
+// information-inert here — the dummy makes no decisions — and it has no wire
+// equivalent (the server projection exposes only the dummy after the opening
+// lead, never the declarer's hand to the dummy), so remote play never shows it.
 
 import type { GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { HandFan } from './HandFan.js';

@@ -11,6 +11,12 @@ import type { GameDef, HandState, SeatIndex } from '../core/types.js';
 
 export function terminalReward(def: GameDef, terminal: HandState, seat: SeatIndex): number {
   if (terminal.phase.kind !== 'scoring') return 0;
+  // Per-HAND reward only: this reads the just-scored hand, never the match. It
+  // therefore does NOT model Spades' cross-hand sandbag penalty (the −100 per 10
+  // accumulated bags applied by finalizeMatch), so each overtrick/"bag" is valued
+  // at its flat +1 hand-score here. Search bots (Forecaster/Strategist) thus don't
+  // defensively avoid bag accumulation — an accepted limitation, since the reward
+  // signal is deliberately hand-local.
   const raw = def.botHints.seatReward
     ? def.botHints.seatReward(terminal, seat)
     : (terminal.phase.result.handScores[seat] ?? 0);

@@ -418,6 +418,12 @@ export class InProcessServer {
     // Stale-state check — exact optimistic concurrency. An honest client always
     // acts on the last stateVersion it saw, which equals the server's current
     // version; anything else (behind OR a fabricated future version) is rejected.
+    //
+    // Hearts passing is simultaneous by the rules, but this serializes it: the
+    // first pass commit bumps stateVersion, so a second seat's pass built on the
+    // pre-commit version is rejected here as stale and the client resubmits on the
+    // fresh version. Correctness is unaffected — pass selections stay hidden until
+    // all four are in, so their commit ORDER is irrelevant; only the round trip is.
     if (msg.basedOnStateVersion !== this.stateVersion) {
       this.sendTo(msg.playerId, {
         kind: 'error',

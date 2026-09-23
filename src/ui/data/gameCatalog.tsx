@@ -128,7 +128,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '01', text: '13 cards each. No trump. The 2♣ leads first trick.' },
       {
         num: '02',
-        text: 'Hearts can’t be led until "broken" — once any heart has been played. No point cards on the first trick.',
+        text: 'Hearts can’t be led until "broken" — once any heart has been played — unless hearts is all you hold. No point cards on the first trick.',
       },
       {
         num: '03',
@@ -164,7 +164,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       },
       {
         num: '03',
-        text: 'First Wizard played wins the trick. Jester led? The next real card (not a Wizard or Jester) sets the suit to follow.',
+        text: 'First Wizard played wins the trick; a led Wizard frees everyone from following suit. Jester led? The next real card (not a Wizard or Jester) sets the suit to follow — and a trick of all Jesters goes to the leader.',
       },
       { num: '04', text: 'Hit bid: 20 + 10 × bid. Miss: −10 per trick off. First to 200.' },
     ],
@@ -213,11 +213,11 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       },
       {
         num: '04',
-        text: 'Made bid: 10 × team bid + extras. Missed: −10 × team bid. First team to 500 wins.',
+        text: 'Made bid: 10 × team bid + 1 per overtrick ("bag"). Missed: −10 × team bid. But every 10 bags a team piles up costs it 100 points. First team to 500 wins.',
       },
       {
         num: '05',
-        text: 'Bid 0 to go nil: +100 to the team if you take no tricks, −100 if you take any.',
+        text: 'Bid 0 to go nil: +100 to the team if you take no tricks, −100 if you take any. A nil bidder’s tricks never count toward the team contract — only as bags.',
       },
     ],
   },
@@ -238,7 +238,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '01', text: 'Partners (S, N) vs (W, E). 13 cards each. Dealer opens the auction.' },
       {
         num: '02',
-        text: 'Bid a level (1–7) and a strain (♣ ♦ ♥ ♠ NT), or Pass / Double / Redouble. Three passes after a bid end it.',
+        text: 'Bid a level (1–7) and a strain (♣ ♦ ♥ ♠ NT), or Pass / Double / Redouble. Three passes after a bid end it; four opening passes pass the board out.',
       },
       {
         num: '03',

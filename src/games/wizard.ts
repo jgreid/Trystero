@@ -3,8 +3,10 @@
 // special suit becomes trump; if a Jester, no trump. Bid exact tricks (no hook).
 // Hit: 20 + 10 × bid. Miss: −10 × |took − bid|. Negative scores possible.
 //
-// Wizards always win the trick they're played in (first wizard if multiple).
-// Jesters always lose. Specials are *always* legal to play.
+// Wizards always win the trick they're played in (the FIRST wizard if several).
+// A LED wizard imposes no follow-suit obligation — everyone may play anything and
+// the wizard wins outright. Jesters always lose, EXCEPT a trick of nothing but
+// Jesters, which goes to the leader. Specials are *always* legal to play.
 
 import type { GameDef, BiddingProtocol, SeatIndex } from '../core/types.js';
 import { WIZARD_60 } from '../modules/deck.js';
@@ -40,8 +42,9 @@ export const wizard: GameDef = {
     if (!flipped) throw new Error('wizard: not enough cards for trump flip');
     let trumpSuit: 'clubs' | 'diamonds' | 'hearts' | 'spades' | null;
     if (flipped.suit === 'wizard') {
-      // Dealer picks trump. Heuristic: longest non-special suit. Ties resolve to
-      // the first such suit encountered in the dealer's hand (a stable sort keeps
+      // Trump is chosen AUTOMATICALLY here — there is no dealer "pick" move or UI.
+      // Heuristic: the dealer's longest non-special suit. Ties resolve to the
+      // first such suit encountered in the dealer's hand (a stable sort keeps
       // insertion order); 'spades' is only the fallback when the dealer holds no
       // standard cards at all (all wizards/jesters).
       const counts: Record<string, number> = {};
@@ -85,5 +88,5 @@ export const wizard: GameDef = {
   },
 
   rulesText:
-    "60-card deck (52 + 4 Wizards + 4 Jesters). 7 cards each. Top of deck flipped for trump (Wizard → the dealer's longest suit becomes trump, Jester → no trump). Bid exact tricks. Hit: 20 + 10 × bid. Miss: −10 per trick off. Wizards always win. Jesters always lose.",
+    "60-card deck (52 + 4 Wizards + 4 Jesters). 7 cards each. Top of deck flipped for trump (Wizard → the dealer's longest suit becomes trump, Jester → no trump). Bid exact tricks. Hit: 20 + 10 × bid. Miss: −10 per trick off. The first Wizard played wins the trick, and leading a Wizard frees everyone from following suit. Jesters always lose — except a trick of nothing but Jesters, which goes to the player who led.",
 };

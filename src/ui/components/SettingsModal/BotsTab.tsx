@@ -44,6 +44,10 @@ export function BotsTab({
     'North (seat 2)',
     'East (seat 3)',
   ];
+  // "Show all hands" reveals every seat face-up. With more than one human seat
+  // (hot-seat play) that defeats the between-turns handoff concealment, so warn
+  // when both are on together.
+  const humanSeats = seats.filter((s) => s === 'human').length;
   return (
     <div className="space-y-4">
       {([0, 1, 2, 3] as const).map((idx) => {
@@ -104,6 +108,15 @@ export function BotsTab({
         value={showAllHands}
         onChange={onChangeShowAllHands}
       />
+      {showAllHands && humanSeats > 1 && (
+        <p
+          className="text-xs"
+          style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif' }}
+        >
+          Heads up: with more than one human seat this reveals every hand and
+          defeats the hot-seat handoff screen between turns.
+        </p>
+      )}
     </div>
   );
 }

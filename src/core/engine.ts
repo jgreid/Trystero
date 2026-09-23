@@ -607,6 +607,12 @@ function matchWinners(def: GameDef, scores: SeatTuple<number>, target: number): 
   const someoneHit = scores.some((s) => s >= target);
   if (!someoneHit) return null;
   const target_ = def.lowScoreWins ? Math.min(...scores) : Math.max(...scores);
+  // Every seat tied at the extreme co-wins — there is no tiebreak or play-on.
+  // For partnership games (Spades, Bridge) partners share a score by dual-write,
+  // so a decisive hand returns that team's two seats. If BOTH teams cross the
+  // target on the same hand with an equal top score, all four seats co-win rather
+  // than the match continuing. (Undocumented in player copy; a deliberate
+  // simplification of the generic winner rule.)
   return SEATS.filter((i) => scores[i] === target_);
 }
 
