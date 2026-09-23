@@ -22,6 +22,7 @@ import type {
   SeatIndex,
 } from '../core/types.js';
 import { fallbackBid } from '../core/types.js';
+import { legalizeBotMove } from '../core/botMove.js';
 import type { BotStrategy } from '../bots/index.js';
 import { randomCall } from '../bots/random.js';
 import type {
@@ -122,7 +123,16 @@ export class LocalClient {
     // when we are the declarer and it is the dummy's turn, we act for the dummy.
     const actorSeat = this.actorSeatFor(fakeState, phase, seat);
     if (actorSeat === null) return;
-    const move = this.decide(fakeState, actorSeat, phase);
+    const candidate = this.decide(fakeState, actorSeat, phase);
+    if (!candidate) return;
+
+    // Re-validate the bot's move against the reconstructed state and swap in a
+    // guaranteed-legal fallback if it's illegal. Without this an illegal move is
+    // rejected by the server (an `error` message this client ignores) and the
+    // seat never advances — wedging the match. Validating a seat's OWN move on
+    // the reconstruction is exact: own-move legality never depends on opponents'
+    // hidden cards. No shipped bot needs this; it's a robustness guard.
+    const move = legalizeBotMove(this.opts.def, fakeState, actorSeat, candidate);
     if (!move) return;
 
     this.opts.onAct?.(move);

@@ -13,7 +13,7 @@ import {
   type SettingsSnapshot,
 } from '../src/ui/data/persistence.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
-import { whist, hearts, bridge, spades } from '../src/games/index.js';
+import { whist, hearts, bridge, spades, ohHell } from '../src/games/index.js';
 import { tacticianBot } from '../src/bots/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import type { HandState, MatchState, Move, SeatIndex } from '../src/core/types.js';
@@ -254,6 +254,76 @@ describe('persistence: in-progress match round-trip', () => {
     };
     window.localStorage.setItem('trystero:v1', JSON.stringify(staleBlob));
     expect(loadState()).toBeNull();
+  });
+});
+
+describe('persistence: deep hand-shape validation rejects crash-inducing blobs', () => {
+  // The hand shape is validated beyond "phase.kind is a known string": a blob
+  // whose phase body is missing its required fields, or whose seat-indexing
+  // fields are out of range, passes a shallow check and then crashes on resume.
+  // Each case below starts from a genuine dealt hand and corrupts ONE field, so
+  // the rejection is attributable to that field alone.
+  const match = makeMatch(whist, { targetScore: 30 });
+
+  function loadWithHand(hand: unknown): PersistedState | null {
+    window.localStorage.setItem(
+      'trystero:v1',
+      JSON.stringify({ version: 1, settings: DEFAULT_SETTINGS, game: { match, hand } }),
+    );
+    return loadState();
+  }
+
+  const whistHand = dealHand(whist, match, mulberry32(1)); // 'playing'
+  const heartsHand = dealHand(hearts, makeMatch(hearts, { targetScore: 100 }), mulberry32(2)); // 'passing'
+  const bridgeHand = dealHand(bridge, makeMatch(bridge, { targetScore: 500 }), mulberry32(3)); // 'auction'
+
+  it('accepts a freshly dealt hand for every phase kind', () => {
+    expect(whistHand.phase.kind).toBe('playing');
+    expect(heartsHand.phase.kind).toBe('passing');
+    expect(bridgeHand.phase.kind).toBe('auction');
+    expect(loadWithHand(whistHand)?.game?.hand).toEqual(whistHand);
+    expect(loadWithHand(heartsHand)?.game?.hand).toEqual(heartsHand);
+    expect(loadWithHand(bridgeHand)?.game?.hand).toEqual(bridgeHand);
+    // A bidding-phase game too (Oh Hell opens in 'bidding').
+    const ohHellHand = dealHand(ohHell, makeMatch(ohHell, { targetScore: 50 }), mulberry32(4));
+    expect(ohHellHand.phase.kind).toBe('bidding');
+    expect(loadWithHand(ohHellHand)?.game?.hand).toEqual(ohHellHand);
+  });
+
+  it('rejects an out-of-range dealer', () => {
+    expect(loadWithHand({ ...whistHand, dealer: 9 })).toBeNull();
+    expect(loadWithHand({ ...whistHand, dealer: -1 })).toBeNull();
+  });
+
+  it('rejects a non-object trump or breakStatus', () => {
+    expect(loadWithHand({ ...whistHand, trump: null })).toBeNull();
+    expect(loadWithHand({ ...whistHand, breakStatus: 42 })).toBeNull();
+  });
+
+  it('rejects a malformed wonCards tuple', () => {
+    expect(loadWithHand({ ...whistHand, wonCards: [[], [], []] })).toBeNull(); // wrong length
+    expect(loadWithHand({ ...whistHand, wonCards: [[], [], [], 5] })).toBeNull(); // non-array entry
+  });
+
+  it('rejects a bids tuple of the wrong length', () => {
+    expect(loadWithHand({ ...whistHand, bids: [null, null, null] })).toBeNull();
+  });
+
+  it('rejects a playing phase missing its trick or with a bad currentPlayer', () => {
+    expect(loadWithHand({ ...whistHand, phase: { kind: 'playing', currentPlayer: 0, tricksPlayed: 0 } })).toBeNull();
+    expect(loadWithHand({ ...whistHand, phase: { ...whistHand.phase, currentPlayer: 7 } })).toBeNull();
+  });
+
+  it('rejects a scoring phase with no result', () => {
+    expect(loadWithHand({ ...whistHand, phase: { kind: 'scoring' } })).toBeNull();
+  });
+
+  it('rejects an auction phase with no calls array', () => {
+    expect(loadWithHand({ ...bridgeHand, phase: { kind: 'auction', toCall: 0 } })).toBeNull();
+  });
+
+  it('rejects a passing phase with no selections tuple', () => {
+    expect(loadWithHand({ ...heartsHand, phase: { kind: 'passing', pass: {} } })).toBeNull();
   });
 });
 

@@ -86,7 +86,37 @@ A third pass took the engine/driver correctness group (3 findings):
   (simulator, LocalClient, useMatch), replacing LocalClient's wedging bare-0
   default and useMatch's uncaught throw.
 
-The remaining 4 minor findings (8, 10, 11, 12) and the 13 notes are still open.
+A fourth pass took the remaining driver/continuity robustness group (3 findings):
+
+- **Illegal bot move no longer wedges the match** (8) — a new
+  `src/core/botMove.ts` provides `fallbackMove` (a guaranteed-legal move per
+  phase) plus `legalizeBotMove` / `applyBotMoveWithFallback`. The two real
+  drivers now re-validate a bot's candidate and substitute a legal fallback:
+  `useMatch` applies it locally, `LocalClient` swaps it before sending over the
+  wire. Validating a seat's OWN move on the reconstructed view is exact
+  (own-move legality never depends on opponents' hidden cards), so there are no
+  false positives. No shipped bot triggers this; it's a robustness guard, and it
+  warns when it fires.
+- **Deeper corrupt-save validation** (11) — `isValidHandShape` now validates the
+  phase's discriminated-union *shape* (a `playing` phase must carry a `trick`, a
+  `scoring` phase a `result`, an `auction` its `calls`, …) plus the seat-indexing
+  and tuple fields (`dealer`, `wonCards`, `trump`, `breakStatus`, `bids`) that a
+  resume reads. This rejects shape-valid-but-crashing blobs into the documented
+  fresh-deal fallback instead of an ErrorBoundary. It stays purely structural —
+  every check holds for any engine-produced state, so a healthy save is never
+  rejected — and deliberately does not attempt full rule-consistency (that would
+  risk false-rejecting good saves).
+- **Replay deal-splice fixed** (12) — `useReplayRecorder` now resets the
+  snapshot stack on a redeal that lands on the *same* hand number (Restart during
+  hand 1, or switching games at hand 1), detected via a monotonic
+  `progressOrdinal` that strictly increases through a single deal and drops on a
+  fresh one. A partial deal can no longer be spliced onto the next.
+
+The remaining minor finding (10, determinize forgetting the perspective's own
+passed cards) and the 13 notes are still open. Finding 10 is deferred because it
+requires threading passed-card provenance through `HandState` — a core state
+contract change with wire-projection privacy implications — rather than a
+localized fix.
 
 ### Confirmed correct — highlights per game
 
