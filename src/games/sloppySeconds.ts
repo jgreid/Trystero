@@ -4,7 +4,11 @@
 // the *second* off-suit play (the first off-suit play "breaks" a suit, marking
 // it ineligible; the second off-suit play sets the surviving off-suit as trump).
 // Score: in each suit, only the seat with the SECOND-most card-points credits
-// (and they credit their actual point total). Optional minimum floor.
+// (and they credit their actual point total; aces count 1, not 14 — see
+// cardPoints). A 5-point minimum floor is then ALWAYS applied — a seat scoring
+// 1–4 is raised to 5, a seat scoring 0 stays 0, and the raw total is preserved.
+// (The v3.0 spec made the floor a toggle; here composeScoring hard-wires
+// minimumFloor(5), so it is not optional.)
 
 import type { GameDef, OnCardPlayedContext, OnCardPlayedResult } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
@@ -71,5 +75,5 @@ export const sloppySeconds: GameDef = {
   },
 
   rulesText:
-    'Score the second-most points in each suit. Trump emerges mid-hand from the second suit broken. First to 300 wins.',
+    'Score the second-most card-points in each suit — ranked by distinct total, so if seats tie at that second-highest value they all credit it (aces count 1, not their face 14). Trump emerges mid-hand from the second suit broken (the first off-suit play marks a suit ineligible; the second sets trump). Every scoring hand is floored to a 5-point minimum. First to 300 wins.',
 };

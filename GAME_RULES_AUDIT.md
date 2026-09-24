@@ -71,7 +71,92 @@ A second pass then took the score-*display* minor group (3 findings):
   `MatchState.handNumber` (completed hands), fixing the one-behind display in
   local and remote play.
 
-The remaining 7 minor findings (3, 4, 8–12) and the 13 notes are still open.
+A third pass took the engine/driver correctness group (3 findings):
+
+- **Spades tournament partnership tie** (3) — the Spades `GameDef` now
+  declares `partnerships: [[0,2],[1,3]]`, so the tournament harness's
+  `winnersOf()` credits both partners on a team win instead of the
+  free-for-all branch reporting every hand as a tie.
+- **Non-integer bids** (4) — `applyBid` now rejects a non-integer/NaN bid
+  (`Number.isInteger`), so in-process callers are guarded like the wire
+  schema already was; a fractional bid can no longer dodge the hook rule or
+  sit un-hittable.
+- **Bot bid-fallback harmonization** (9) — a shared `fallbackBid(hookForbidden)`
+  helper (0, or 1 when the hook forbids 0) now backs all three drivers
+  (simulator, LocalClient, useMatch), replacing LocalClient's wedging bare-0
+  default and useMatch's uncaught throw.
+
+A fourth pass took the remaining driver/continuity robustness group (3 findings):
+
+- **Illegal bot move no longer wedges the match** (8) — a new
+  `src/core/botMove.ts` provides `fallbackMove` (a guaranteed-legal move per
+  phase) plus `legalizeBotMove` / `applyBotMoveWithFallback`. The two real
+  drivers now re-validate a bot's candidate and substitute a legal fallback:
+  `useMatch` applies it locally, `LocalClient` swaps it before sending over the
+  wire. Validating a seat's OWN move on the reconstructed view is exact
+  (own-move legality never depends on opponents' hidden cards), so there are no
+  false positives. No shipped bot triggers this; it's a robustness guard, and it
+  warns when it fires.
+- **Deeper corrupt-save validation** (11) — `isValidHandShape` now validates the
+  phase's discriminated-union *shape* (a `playing` phase must carry a `trick`, a
+  `scoring` phase a `result`, an `auction` its `calls`, …) plus the seat-indexing
+  and tuple fields (`dealer`, `wonCards`, `trump`, `breakStatus`, `bids`) that a
+  resume reads. This rejects shape-valid-but-crashing blobs into the documented
+  fresh-deal fallback instead of an ErrorBoundary. It stays purely structural —
+  every check holds for any engine-produced state, so a healthy save is never
+  rejected — and deliberately does not attempt full rule-consistency (that would
+  risk false-rejecting good saves).
+- **Replay deal-splice fixed** (12) — `useReplayRecorder` now resets the
+  snapshot stack on a redeal that lands on the *same* hand number (Restart during
+  hand 1, or switching games at hand 1), detected via a monotonic
+  `progressOrdinal` that strictly increases through a single deal and drops on a
+  fresh one. A partial deal can no longer be spliced onto the next.
+
+A fifth pass took all 13 notes (23–35) plus a dedicated cross-file
+consistency sweep (rules are stated in each game's `rulesText`, the
+`gameCatalog` concepts/intro — both surfaced by the Settings *Rules* tab —
+plus README/CHANGELOG/GAME_IMPROVEMENTS and code comments).
+
+Player-facing copy made precise: Hearts' all-hearts lead exception (23, in
+`rulesText` + the catalog concept); Wizard's first-Wizard-wins, led-Wizard-
+frees-follow, and all-Jesters-to-the-leader rules (24, 25, in `rulesText` +
+concept); Sloppy Seconds' aces-count-1, distinct-value second-place tie, and
+always-on 5-point floor (30, in `rulesText`); Spades' sandbag penalty and
+nil-contract exclusion added to the catalog (previously code/`rulesText` only);
+and the Bridge four-opening-passes pass-out added to the catalog.
+
+Code comments documenting deliberate behavior: DeclarerPeek as a non-canonical,
+local-only, information-inert kibitzer view (26); Bridge board-1 dealer = South,
+a cosmetic offset from the official chart that doesn't affect scoring (27);
+`matchWinners` ties → all-tied seats co-win, no play-on (28); the SS floor is
+always-on, not "Optional" (29); the tournament harness plays every hand as hand
+#1, so dealer is always seat 0 / Hearts always passes left / Diminishing Whist
+is always 7-card (31); full completed-trick history is public by design —
+perfect recall (32); Hearts simultaneous passing is serialized by exact
+optimistic concurrency (33); per-hand `terminalReward` doesn't model the Spades
+sandbag penalty, so search bots value each bag at +1 (34); and a
+"Show all hands" warning now appears in Settings when it's enabled alongside
+more than one human seat, since it defeats hot-seat handoff concealment (35).
+
+Cross-file conflicts fixed beyond the 13: the `bridgeImps` header still said
+"the standard table" (whole-IMP) though the code and `rulesText` use the
+continuous tenth-IMP scale; the shared Bridge header's "passed-out board scores
+0" was true only for base Bridge (the IMP variant scores against par); and the
+Wizard trump-flip comment's "Dealer picks trump" overstated an automatic
+heuristic (no pick move/UI exists).
+
+Deliberately left: the Wizard tagline/intro ("Wizards win, Jesters lose") stays
+evocative onboarding copy — the reference surfaces (`rulesText` + concepts) now
+carry the exact rules, per the catalog's own "short, evocative" contract. The
+legacy `artifact/` v3.0 README (which describes the old discard-only "broken"
+rule) is left untouched as a historical snapshot. A few consistent-but-redundant
+prose copies (e.g. the Hearts passing schedule stated in header + `rulesText` +
+catalog) were noted as drift risks but not restructured.
+
+The only remaining open item is minor finding 10 (determinize forgetting the
+perspective's own passed cards). It is deferred because it requires threading
+passed-card provenance through `HandState` — a core state-contract change with
+wire-projection privacy implications — rather than a localized fix.
 
 ### Confirmed correct — highlights per game
 

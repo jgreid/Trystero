@@ -11,7 +11,7 @@ import { whist, hearts } from '../src/games/index.js';
 import { tacticianBot } from '../src/bots/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import type { HandState, SeatIndex } from '../src/core/types.js';
-import { snapshotKey } from '../src/ui/hooks/useReplayRecorder.js';
+import { snapshotKey, progressOrdinal } from '../src/ui/hooks/useReplayRecorder.js';
 
 function playOneMove(def: typeof whist, state: HandState, rng: ReturnType<typeof mulberry32>): HandState {
   if (state.phase.kind === 'bidding') {
@@ -80,5 +80,55 @@ describe('replay: snapshot key', () => {
     }
     // 4 passes → at least 4 distinct keys observed across the passing phase.
     expect(beforeKeys.size).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('replay: progress ordinal (redeal detection)', () => {
+  it('strictly increases across every step of a Whist hand through scoring', () => {
+    const rng = mulberry32(101);
+    let state = dealHand(whist, makeMatch(whist, { targetScore: 30 }), rng);
+    let prev = progressOrdinal(state);
+    while (state.phase.kind !== 'scoring') {
+      state = playOneMove(whist, state, rng);
+      const cur = progressOrdinal(state);
+      expect(cur).toBeGreaterThan(prev);
+      prev = cur;
+    }
+  });
+
+  it('strictly increases across a Hearts hand (passing → playing → scoring)', () => {
+    const rng = mulberry32(202);
+    let state = dealHand(hearts, makeMatch(hearts, { targetScore: 100 }), rng);
+    expect(state.phase.kind).toBe('passing');
+    let prev = progressOrdinal(state);
+    while (state.phase.kind !== 'scoring') {
+      state = playOneMove(hearts, state, rng);
+      const cur = progressOrdinal(state);
+      expect(cur).toBeGreaterThan(prev);
+      prev = cur;
+    }
+  });
+
+  it('a fresh deal ranks at or below any in-progress state of the same hand (Restart)', () => {
+    // A Restart during hand 1 re-deals at the same hand number. The recorder
+    // keys the redeal off "the ordinal did not advance", so a fresh deal must
+    // never out-rank a partial one it would be splicing onto.
+    const rng = mulberry32(303);
+    let mid = dealHand(whist, makeMatch(whist, { targetScore: 30 }), rng);
+    for (let i = 0; i < 6; i++) mid = playOneMove(whist, mid, rng);
+    expect(mid.phase.kind).toBe('playing');
+    const fresh = dealHand(whist, makeMatch(whist, { targetScore: 30 }), mulberry32(999));
+    expect(fresh.handNumber).toBe(mid.handNumber);
+    expect(progressOrdinal(fresh)).toBeLessThanOrEqual(progressOrdinal(mid));
+  });
+
+  it('a fresh deal of a different game also ranks at or below (switch game at hand 1)', () => {
+    const rng = mulberry32(404);
+    let mid = dealHand(whist, makeMatch(whist, { targetScore: 30 }), rng);
+    for (let i = 0; i < 4; i++) mid = playOneMove(whist, mid, rng);
+    const freshHearts = dealHand(hearts, makeMatch(hearts, { targetScore: 100 }), mulberry32(7));
+    expect(freshHearts.handNumber).toBe(mid.handNumber);
+    // Hearts opens in passing (ordinal 0); the mid-Whist hand is in play.
+    expect(progressOrdinal(freshHearts)).toBeLessThanOrEqual(progressOrdinal(mid));
   });
 });

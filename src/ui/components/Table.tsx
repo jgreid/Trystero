@@ -80,6 +80,12 @@ export function Table({
   // seats' cards face-up (the viewer's own hand is already the fan below the
   // felt). Only ever true in local mode, where `hand.hands` holds real cards;
   // RemoteApp hard-codes it false and its opponent hands are placeholders.
+  //
+  // Caveat: in multi-human HOT-SEAT play this defeats handoff concealment —
+  // opponent seats stay face-up between turns instead of being hidden until the
+  // HandoffOverlay is accepted, so the next human sees everyone's cards. It's an
+  // observation aid meant for solo-vs-bots watching; SettingsModal's toggle warns
+  // when it's enabled alongside more than one human seat.
   const revealFor = (seat: SeatIndex): readonly Card[] | null =>
     showAllHands && seat !== viewerSeat ? hand.hands[seat] : null;
 

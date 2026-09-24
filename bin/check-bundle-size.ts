@@ -30,7 +30,13 @@ const DIST_DIR = 'dist/assets';
 
 // Order matters: first pattern wins. Specific patterns before generic ones.
 const BUDGETS: readonly Budget[] = [
-  { pattern: /^index-.*\.js$/, maxKbGz: 100, description: 'Main entry chunk' },
+  // Main entry chunk. Raised 100 → 110 (2026-09): the chunk had crept to
+  // 99.64KB gz (100% of the old budget) through prior work, leaving zero
+  // headroom, so the next synchronous addition — the per-move bot-driver
+  // safety net in src/core/botMove.ts, which can't be lazy-loaded — tipped it
+  // to 100.12KB. Restored ~10% headroom per this file's documented remedy
+  // ("the change really needs the headroom → bump the budget here").
+  { pattern: /^index-.*\.js$/, maxKbGz: 110, description: 'Main entry chunk' },
   { pattern: /^SettingsModal-.*\.js$/, maxKbGz: 5, description: 'Settings modal (lazy)' },
   { pattern: /^ReplayViewer-.*\.js$/, maxKbGz: 4, description: 'Replay viewer (lazy)' },
   { pattern: /^TournamentSummary-.*\.js$/, maxKbGz: 4, description: 'Tournament summary (lazy)' },

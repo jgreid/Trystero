@@ -19,6 +19,8 @@ import type {
   Move,
   SeatIndex,
 } from '../../core/types.js';
+import { fallbackBid } from '../../core/types.js';
+import { applyBotMoveWithFallback } from '../../core/botMove.js';
 import { mulberry32, unseededPrng } from '../../modules/prng.js';
 import { BOTS } from '../../bots/index.js';
 import { randomCall } from '../../bots/random.js';
@@ -331,20 +333,24 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       };
       const move = chooseMoveForPhase(strategy, ctx, hand);
       if (move) {
-        try {
-          const next = applyMove(def, hand, move);
+        // Re-validate the bot's move and substitute a guaranteed-legal fallback
+        // if it's illegal, so a buggy bot degrades to legal play instead of
+        // wedging the seat (applyMove would otherwise throw and leave the state
+        // frozen, with no re-fire to recover). No shipped bot triggers this.
+        const applied = applyBotMoveWithFallback(def, hand, seat, move, (candidate, fallback, err) => {
+
+          console.warn('[useMatch] bot move illegal; substituting legal fallback', candidate, fallback, err);
+        });
+        if (applied) {
           if (paused) consumedStepRef.current = stepAtSchedule;
-          setHand(next);
+          setHand(applied.next);
           onBotMove?.({
             seat,
             strategyId: strategy.id,
-            move,
+            move: applied.move,
             prevHand: hand,
-            nextHand: next,
+            nextHand: applied.next,
           });
-        } catch (err) {
-
-          console.warn('[useMatch] bot move illegal', move, err);
         }
       }
     }, delay);
@@ -394,10 +400,10 @@ function chooseMoveForPhase(
   state: HandState,
 ): Move | null {
   if (state.phase.kind === 'bidding') {
-    if (!strategy.chooseBid) {
-      throw new Error(`bot ${strategy.id} can't bid but the phase is bidding`);
-    }
-    const bid = strategy.chooseBid(ctx);
+    // A strategy without chooseBid falls back to the shared hook-aware default
+    // (0, or 1 when the hook forbids 0) — matching the simulator and LocalClient
+    // drivers — instead of throwing uncaught inside the bot-turn setTimeout.
+    const bid = strategy.chooseBid ? strategy.chooseBid(ctx) : fallbackBid(state.phase.hookForbidden);
     return { kind: 'bid', seat: ctx.seat, bid };
   }
   if (state.phase.kind === 'auction') {

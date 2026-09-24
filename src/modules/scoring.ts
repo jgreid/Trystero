@@ -22,6 +22,7 @@ import type {
   HandScoreResult,
   HandState,
   MatchAux,
+  Partnerships,
   SeatIndex,
   SeatTuple,
   Strain,
@@ -176,7 +177,7 @@ export const wizardBidPayoff: ScoringStage = bidPayoffStage(wizardPayoff);
 // Sandbags (the −100 per 10 accumulated overtricks penalty) need cross-hand
 // match state; that rides the engine's finalizeMatch accumulator seam.
 
-export const SPADES_PARTNERS: ReadonlyArray<readonly [SeatIndex, SeatIndex]> = [
+export const SPADES_PARTNERS: Partnerships = [
   [0, 2],
   [1, 3],
 ];

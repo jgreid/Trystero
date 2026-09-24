@@ -1,7 +1,9 @@
 // Replay recorder. Subscribes to a hand's state stream and accumulates one
 // snapshot per (handNumber, completedTricks.length, trick.plays.length)
-// transition. When the hand starts over (handNumber bumps), the snapshot
-// stack resets.
+// transition. The snapshot stack resets when a NEW deal begins — either the
+// hand number bumps, or a redeal lands on the SAME hand number (Restart during
+// hand 1, or switching games at hand 1), detected by the deal's progress going
+// backwards (see progressOrdinal).
 //
 // This is the piggyback on the engine's JSON-roundtrippability — every
 // snapshot is a structural clone of the HandState, so the ReplayViewer can
@@ -21,17 +23,36 @@ export function useReplayRecorder(hand: HandState): ReplayRecord {
     snapshots: [hand],
   });
   const lastSnapshotKey = useRef<string>(snapshotKey(hand));
+  const lastOrdinal = useRef<number>(progressOrdinal(hand));
 
   useEffect(() => {
+    const k = snapshotKey(hand);
+    const ord = progressOrdinal(hand);
+    const resetTo = (): void => {
+      setRecord({ handNumber: hand.handNumber, snapshots: [hand] });
+      lastSnapshotKey.current = k;
+      lastOrdinal.current = ord;
+    };
+
     if (hand.handNumber !== record.handNumber) {
       // New hand started — reset.
-      setRecord({ handNumber: hand.handNumber, snapshots: [hand] });
-      lastSnapshotKey.current = snapshotKey(hand);
+      resetTo();
       return;
     }
-    const k = snapshotKey(hand);
+    // Same state re-emitted (initial mount, or an inert re-render): dedupe. This
+    // runs before the redeal check so mount doesn't spuriously reset.
     if (k === lastSnapshotKey.current) return;
+    if (ord <= lastOrdinal.current) {
+      // Same hand number, but the deal's progress did not advance — a fresh deal
+      // was spliced onto this hand number (Restart during hand 1, or switching
+      // games at hand 1). Every in-hand step strictly advances the ordinal, so a
+      // non-advance can only be a redeal. Reset instead of appending a
+      // rule-impossible mixed sequence.
+      resetTo();
+      return;
+    }
     lastSnapshotKey.current = k;
+    lastOrdinal.current = ord;
     setRecord((r) => ({
       handNumber: r.handNumber,
       snapshots: [...r.snapshots, hand],
@@ -63,4 +84,40 @@ export function snapshotKey(state: HandState): string {
   let calls = 0;
   if (state.phase.kind === 'auction') calls = state.phase.calls.length;
   return `${state.phase.kind}|${state.completedTricks.length}|${plays}|${bids}|${passes}|${calls}`;
+}
+
+/**
+ * A monotonic measure of how far a SINGLE deal has progressed. It strictly
+ * increases with every game-relevant step of one deal (each bid/call/pass, each
+ * card, each completed trick, and the final transition to scoring) and resets
+ * low when a fresh deal begins. The recorder uses "the ordinal did not advance"
+ * as the signal for a redeal onto the same hand number.
+ *
+ * Phase rank dominates (pre-play < playing < scoring) so a fresh deal — which
+ * restarts at the pre-play phase, or at playing with zero completed tricks — is
+ * always ordered before the tail of the deal that preceded it.
+ *
+ * Exported so `tests/replay.test.ts` can assert the monotonicity invariant
+ * against the real implementation.
+ */
+export function progressOrdinal(state: HandState): number {
+  const PHASE = 1_000_000;
+  switch (state.phase.kind) {
+    case 'bidding': {
+      let committed = 0;
+      for (const b of state.bids) if (b !== null) committed++;
+      return committed;
+    }
+    case 'auction':
+      return state.phase.calls.length;
+    case 'passing': {
+      let committed = 0;
+      for (const sel of state.phase.pass.selections) if (sel !== null) committed++;
+      return committed;
+    }
+    case 'playing':
+      return PHASE + state.completedTricks.length * 100 + state.phase.trick.plays.length;
+    case 'scoring':
+      return 2 * PHASE + state.completedTricks.length * 100;
+  }
 }

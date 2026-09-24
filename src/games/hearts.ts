@@ -94,5 +94,5 @@ export const hearts: GameDef = {
   },
 
   rulesText:
-    "Avoid points. Each heart = 1, Q♠ = 13. Can't lead hearts until broken, and no point cards may be played on the first trick (unless that's all you hold). Player with 2♣ leads first trick. Shoot the moon: take ALL 26 and opponents each get 26 instead. First to 100 LOSES. Pass 3 cards in rotation: L, R, A, hold.",
+    "Avoid points. Each heart = 1, Q♠ = 13. Can't lead hearts until broken (unless hearts is all you hold), and no point cards may be played on the first trick (unless that's all you hold). Player with 2♣ leads first trick. Shoot the moon: take ALL 26 and opponents each get 26 instead. First to 100 LOSES. Pass 3 cards in rotation: L, R, A, hold.",
 };

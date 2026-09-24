@@ -136,6 +136,14 @@ function applyBid(def: GameDef, state: HandState, move: { seat: SeatIndex; bid: 
   // Current hand size — during bidding all hands are equal, so any seat works.
   const currentHandSize = state.hands[move.seat].length;
   const maxBid = def.bidding.maxBid(currentHandSize);
+  // Bids are whole trick counts. Only the wire schema enforced this before, so
+  // an in-process caller (bot, direct engine use, useMatch.submit) could commit
+  // a fractional or NaN bid — which then dodges the hook rule's equality check
+  // and can never be "hit" (tricks === bid is always false). Reject it here so
+  // every path is guarded. (NaN fails Number.isInteger, so it's caught too.)
+  if (!Number.isInteger(move.bid)) {
+    throw new InvalidMoveError(`bid: ${move.bid} is not a whole number of tricks`, move as Move);
+  }
   if (move.bid < 0 || move.bid > maxBid) {
     throw new InvalidMoveError(`bid: ${move.bid} outside [0, ${maxBid}]`, move as Move);
   }
@@ -599,6 +607,12 @@ function matchWinners(def: GameDef, scores: SeatTuple<number>, target: number): 
   const someoneHit = scores.some((s) => s >= target);
   if (!someoneHit) return null;
   const target_ = def.lowScoreWins ? Math.min(...scores) : Math.max(...scores);
+  // Every seat tied at the extreme co-wins — there is no tiebreak or play-on.
+  // For partnership games (Spades, Bridge) partners share a score by dual-write,
+  // so a decisive hand returns that team's two seats. If BOTH teams cross the
+  // target on the same hand with an equal top score, all four seats co-win rather
+  // than the match continuing. (Undocumented in player copy; a deliberate
+  // simplification of the generic winner rule.)
   return SEATS.filter((i) => scores[i] === target_);
 }
 

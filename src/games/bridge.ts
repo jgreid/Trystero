@@ -14,8 +14,10 @@
 // Scoring: vulnerability follows the canonical 16-board duplicate cycle, and the
 // base game accumulates per-board raw points to a target. A sibling `bridgeImps`
 // variant scores the same boards at swing-IMPs (see below). Still simple by
-// design: bidding is the sane `bridgeBidder` (not expert), and a passed-out board
-// scores 0 and advances (no redeal). Par-IMPs and matchpoints remain future work.
+// design: bidding is the sane `bridgeBidder` (not expert). In BASE Bridge a
+// passed-out board scores 0 and advances (no redeal); the IMP variant instead
+// scores a pass-out against estimated par (see bridgeImps below), so the two
+// differ here. Par-IMPs (for scored boards) and matchpoints remain future work.
 
 import type { AuctionProtocol, GameDef, HandPhase, Partnerships, SeatIndex } from '../core/types.js';
 import { controllerOf } from '../core/types.js';
@@ -67,7 +69,12 @@ export const bridge: GameDef = {
   phaseSequence: ['auction', 'playing', 'scoring'],
   auction: bridgeAuction,
   partnerships: BRIDGE_PARTNERSHIPS,
-  // Vulnerability follows the canonical 16-board duplicate cycle (pair 0 = N-S).
+  // Vulnerability follows the canonical 16-board duplicate cycle (pair 0 = N-S),
+  // keyed off the board number. Note a cosmetic offset from the official
+  // duplicate chart: here board 1's dealer is seat 0 (= South, via the generic
+  // "seat 0 deals hand 1" rule in engine.dealHand), whereas the official chart
+  // has North deal board 1. This shifts only the dealer LABEL — the vulnerability
+  // schedule and all scoring key off the board number, so play is unaffected.
   vulnerabilityForBoard,
 
   // Declarer plays the dummy's cards: the controller of the dummy seat is the
@@ -134,8 +141,10 @@ export const bridge: GameDef = {
 // ─── IMP-scored variant ───────────────────────────────────────────────────────
 //
 // Identical to Bridge in every rule of play; only the board-to-match scoring
-// differs. Each board's raw partnership swing is converted to IMPs (the standard
-// table) and awarded to the side that won the board, racing to an IMP target.
+// differs. Each board's raw partnership swing is converted to IMPs on a
+// continuous tenth-IMP scale interpolated from the standard table (impScale in
+// modules/scoring.ts — NOT the whole-IMP table) and awarded to the side that won
+// the board, racing to an IMP target.
 // This tames the raw-point variance — a single big doubled game can no longer
 // run away with the match. The search bots keep their RAW per-side reward
 // (bridgeSeatReward recomputes the raw swing), so card play is just as strong;

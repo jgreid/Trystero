@@ -197,20 +197,86 @@ function isValidMatchShape(x: unknown): boolean {
   return true;
 }
 
+/** A seat index that indexes a 4-tuple safely: an integer in 0..3. */
+function isSeat(x: unknown): boolean {
+  return typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 3;
+}
+
+/**
+ * Validate the phase's discriminated-union SHAPE — not just that `kind` is a
+ * known string. A blob whose `kind` is valid but whose phase body is missing
+ * its required fields (a 'playing' phase with no `trick`, a 'scoring' phase with
+ * no `result`, an 'auction' with no `calls`) passes a kind-only check and then
+ * crashes the first render or bot turn that reads those fields — the exact
+ * "shape-valid but rule-inconsistent" resume-crash this guards against.
+ *
+ * Purely structural: every check here holds for *any* HandState the engine
+ * produces, so a healthy save is never rejected. It deliberately does NOT
+ * attempt full rule-consistency (e.g. that bids sum correctly, or that a trick's
+ * plays follow suit) — that would mean re-running the engine and risks
+ * false-rejecting good saves; a rule-inconsistent-but-shape-valid blob is
+ * out of scope and still resumes.
+ */
+function isValidPhaseShape(phase: Record<string, unknown>): boolean {
+  switch (phase.kind) {
+    case 'bidding':
+      // `bidder` indexes seat tuples; `bids` is iterated on resume.
+      return isSeat(phase.bidder) && Array.isArray(phase.bids) && phase.bids.length === 4;
+    case 'auction':
+      // `toCall` indexes seat tuples; `calls` is read by snapshotKey and the UI.
+      return isSeat(phase.toCall) && Array.isArray(phase.calls);
+    case 'passing': {
+      // `pass.selections` (a 4-tuple) is iterated by snapshotKey and the UI.
+      const pass = phase.pass;
+      return (
+        isObject(pass) && Array.isArray(pass.selections) && pass.selections.length === 4
+      );
+    }
+    case 'playing': {
+      // `trick.plays` drives legalMoves + render; `currentPlayer` indexes seats.
+      const trick = phase.trick;
+      return isObject(trick) && Array.isArray(trick.plays) && isSeat(phase.currentPlayer);
+    }
+    case 'scoring': {
+      // `result.handScores` (a 4-tuple) is read by the hand-summary modal.
+      const result = phase.result;
+      return (
+        isObject(result) &&
+        Array.isArray(result.handScores) &&
+        result.handScores.length === 4
+      );
+    }
+    default:
+      return false;
+  }
+}
+
 function isValidHandShape(x: unknown): boolean {
   if (!isObject(x)) return false;
   if (typeof x.handNumber !== 'number') return false;
+  // `dealer` indexes seat tuples across the engine and UI (turn order, badges);
+  // an out-of-range value silently corrupts seat math rather than crashing loudly.
+  if (!isSeat(x.dealer)) return false;
   if (!isObject(x.phase) || typeof x.phase.kind !== 'string') return false;
   if (!VALID_PHASE_KINDS.has(x.phase.kind)) return false;
+  if (!isValidPhaseShape(x.phase)) return false;
   if (!Array.isArray(x.hands) || x.hands.length !== 4) return false;
   // Each seat's hand must itself be an array — a shape-valid-but-corrupt blob
   // with non-array entries would pass the length check and then crash the first
-  // render on `hands[i].length`. Same for completedTricks, read by scoreboards.
+  // render on `hands[i].length`. Same for wonCards + completedTricks below.
   if (!x.hands.every(Array.isArray)) return false;
+  // `wonCards` is a per-seat 4-tuple of arrays, read by the scoreboards and by
+  // determinize (`state.wonCards.forEach`); a bad shape crashes on resume.
+  if (!Array.isArray(x.wonCards) || x.wonCards.length !== 4) return false;
+  if (!x.wonCards.every(Array.isArray)) return false;
+  // `trump` (.suit/.flippedCard) and `breakStatus` (.heartsBroken/…) are read by
+  // legalMoves and determinize; a non-object here crashes the first bot turn.
+  if (!isObject(x.trump)) return false;
+  if (!isObject(x.breakStatus)) return false;
   if (!Array.isArray(x.completedTricks)) return false;
-  // `bids` is iterated by useReplayRecorder.snapshotKey; a non-array here would
-  // crash on resume just like a bad `hands`.
-  if (!Array.isArray(x.bids)) return false;
+  // `bids` is a per-seat 4-tuple, iterated by useReplayRecorder.snapshotKey; a
+  // non-array or wrong length would crash or misindex on resume.
+  if (!Array.isArray(x.bids) || x.bids.length !== 4) return false;
   return true;
 }
 

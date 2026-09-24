@@ -8,7 +8,7 @@ import {
   statsFor,
   type HandResult,
 } from '../src/ui/data/tournament.js';
-import { whist, bridgeImps } from '../src/games/index.js';
+import { whist, bridgeImps, spades } from '../src/games/index.js';
 
 const seats = ['tactician', 'random', 'random', 'random'] as const;
 
@@ -35,6 +35,24 @@ describe('tournament: sync run', () => {
     const a = runTournamentSync({ def: whist, seats, target: 4, seed: 42 });
     const b = runTournamentSync({ def: whist, seats, target: 4, seed: 42 });
     expect(a).toEqual(b);
+  });
+
+  it('credits both partners on a Spades team win (not every hand a tie)', () => {
+    // Regression: Spades declared no `partnerships`, so winnersOf() took the
+    // free-for-all branch where the winning team's two seats share the top
+    // score → treated as a tie, so EVERY hand reported winners: [].
+    const results = runTournamentSync({ def: spades, seats, target: 30, seed: 5 });
+    const decisive = results.filter((r) => r.winners.length > 0);
+    expect(decisive.length).toBeGreaterThan(0);
+    for (const r of decisive) {
+      // A team win credits exactly the two partners of one team: (0,2) or (1,3).
+      expect(r.winners.length).toBe(2);
+      const sorted = [...r.winners].sort((a, b) => a - b);
+      expect(sorted[1]! - sorted[0]!).toBe(2);
+      expect(r.winner).toBeNull(); // no single strict winner for a partnership
+    }
+    const stats = statsFor(results, false);
+    expect(stats.tiedHands).toBeLessThan(results.length);
   });
 });
 

@@ -50,6 +50,7 @@ import {
   spadesPartnershipPayoff,
   spadesSandbagFinalize,
   SPADES_NIL_BONUS,
+  SPADES_PARTNERS,
 } from '../modules/scoring.js';
 import { biddingPhaseFor } from './phases.js';
 
@@ -114,6 +115,12 @@ export const spades: GameDef = {
   },
 
   firstLeader: leftOfDealer,
+
+  // Fixed partnerships (0,2) vs (1,3). Declared so partnership-aware consumers
+  // (the tournament harness's winnersOf) credit both partners on a team win
+  // instead of falling into the free-for-all branch, which — because partners
+  // share the top score — reported every Spades hand as a tie.
+  partnerships: SPADES_PARTNERS,
 
   scoring: composeScoring([spadesPartnershipPayoff]),
   // Sandbags: 10 accumulated overtricks cost the team 100 points (cross-hand

@@ -118,6 +118,13 @@ function playOneHand(
   seed: number,
   handNumber: number,
 ): HandResult {
+  // Every tournament hand is dealt as hand #1 of a FRESH match (makeMatch →
+  // handNumber 0, dealHand → 1). This is a deliberate simplification — the
+  // harness measures per-hand bot strength, not full-match play — but it bakes in
+  // structure the reader of these stats should know:
+  //   - the dealer is always seat 0 (a persistent positional bias),
+  //   - Hearts always passes LEFT (direction is a function of handNumber == 1),
+  //   - Diminishing Whist only ever plays its 7-card first hand (never 6→1).
   let state = dealHand(def, makeMatch(def), mulberry32(seed));
   // Persistent per-seat RNG streams for the whole hand (mirrors useMatch's
   // botRngs). Rebuilding mulberry32(seed + seat) inside every nextMove call
