@@ -120,6 +120,26 @@ export function determinize(
     }
   }
 
+  // Perspective's own passed cards (Hearts): a player knows exactly which cards
+  // they handed to which opponent, and those cards sit in that opponent's hand
+  // until played. Seat the still-unplayed ones with that recipient explicitly and
+  // drop them from the unknown pool — otherwise the deal below would scatter a
+  // seat's own passed cards randomly across all three opponents (the information-
+  // set error this fixes). Only the perspective's OWN pass entry is read; another
+  // seat's pass is never consulted (and never reaches a client anyway). A played
+  // passed card is already in `known` via wonCards/trick, so `!known.has` keeps
+  // exactly the ones still outstanding.
+  const passedAssignments: { seat: SeatIndex; card: Card }[] = [];
+  const ownPass = state.passLog?.[perspective];
+  if (ownPass && ownPass.to !== perspective) {
+    for (const c of ownPass.cards) {
+      if (!known.has(c.id)) {
+        known.add(c.id);
+        passedAssignments.push({ seat: ownPass.to, card: c });
+      }
+    }
+  }
+
   const unknown = fullDeck.filter((c) => !known.has(c.id));
 
   // If the flipped card lives in an opponent's hand (Whist when perspective
@@ -169,6 +189,13 @@ export function determinize(
     // as usual.
     if (flippedAssignment) {
       dealt[flippedAssignment.seat]!.push(flippedAssignment.card);
+    }
+
+    // Seat the perspective's known passed cards with their recipient before the
+    // void-aware fill. Like the flipped card, these are known facts (not drawn
+    // from the pool), and their slots count toward the recipient's target below.
+    for (const pa of passedAssignments) {
+      dealt[pa.seat]!.push(pa.card);
     }
 
     for (const opp of opponents) {

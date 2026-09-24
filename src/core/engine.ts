@@ -24,6 +24,7 @@ import type {
   MatchState,
   Move,
   PassingState,
+  PassRecord,
   PRNG,
   Play,
   SeatedCall,
@@ -397,9 +398,19 @@ function performPassSwap(def: GameDef, state: HandState, pass: PassingState): Ha
     minusSelections[target].push(...selected);
   }
 
+  // Record each seat's outgoing pass (canonical card objects, which are the very
+  // cards now sitting in the receiver's hand). Kept on HandState for the rest of
+  // the hand so imperfect-information bots know where their own passed cards went
+  // — see `PassRecord` and `determinize`. A self-directed pass (only possible via
+  // a 'none' direction, which never enters the passing phase) records nothing.
+  const passLog: SeatTuple<PassRecord | null> = mapSeats(pass.selections, (sel, seat) => {
+    const target = receiver(seat);
+    return sel && sel.length > 0 && target !== seat ? { to: target, cards: sel } : null;
+  });
+
   // After pass, transition into 'playing'. firstLeader may now be a different
   // seat than pre-pass (Hearts: holder of 2♣ leads, which travels with the pass).
-  return startPlaying(def, { ...state, hands: minusSelections });
+  return startPlaying(def, { ...state, hands: minusSelections, passLog });
 }
 
 // ─── Playing ────────────────────────────────────────────────────────────────

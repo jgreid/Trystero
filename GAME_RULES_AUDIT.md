@@ -153,10 +153,29 @@ rule) is left untouched as a historical snapshot. A few consistent-but-redundant
 prose copies (e.g. the Hearts passing schedule stated in header + `rulesText` +
 catalog) were noted as drift risks but not restructured.
 
-The only remaining open item is minor finding 10 (determinize forgetting the
-perspective's own passed cards). It is deferred because it requires threading
-passed-card provenance through `HandState` — a core state-contract change with
-wire-projection privacy implications — rather than a localized fix.
+A sixth pass closed the last open finding, 10 (determinize forgetting the
+perspective's own passed cards):
+
+- **Pass-memory** (10) — the engine now stamps `HandState.passLog` at the pass
+  swap (`performPassSwap`): per seat, the cards it passed and the recipient (a
+  new `PassRecord`). `determinize` reads only the *perspective's own* entry and
+  seats its still-unplayed passed cards with that known recipient — dropping them
+  from the unknown pool and pre-seating them like the flipped trump card — so MC
+  bots (Forecaster/Strategist) no longer scatter their own passed cards across
+  all three opponents. A played passed card is already in `known` via
+  `wonCards`/the trick, so only outstanding cards are constrained; the deal stays
+  conservation-clean.
+
+  On the privacy concern that made this a deferred item: `passLog` is
+  **server-authoritative / local only**. The wire projection and reconstruction
+  build views field-by-field (no spread), so it is never projected — no client
+  ever learns another seat's pass, and a determinizing bot reads only its own
+  entry. Remote-bot play (`LocalClient`) therefore keeps today's behavior with
+  zero new leak surface; the fidelity gain lands in local play, where the MC bots
+  actually run against humans. A wire-carried variant (so remote bots also get
+  the constraint) remains an optional future follow-up.
+
+**All 35 findings and 13 notes from this audit are now resolved.**
 
 ### Confirmed correct — highlights per game
 
