@@ -6,6 +6,24 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 
 ## Unreleased
 
+### Changed — TypeScript 7 (ROADMAP item 4.3, third step)
+
+- **Type checking runs on TypeScript 7's native compiler.** `typescript@7`
+  is the Go port: `tsc` only, no JavaScript compiler API. It is installed
+  under the npm alias `typescript-native`, and `typecheck`, `build` and the
+  Worker's `typecheck` call its binary directly
+  (`node node_modules/typescript-native/bin/tsc …`). All three projects
+  check clean with no source changes; the root check drops from ~3.5 s to
+  ~0.6 s of compiler time.
+- **`typescript` 5.9 → 6.0.3 stays installed for the linter.** ESLint's
+  TypeScript parser (typescript-eslint 8.70, peer range `<6.1`) needs the
+  JS compiler API that 7 no longer ships, so the last JS-based line is kept
+  for it alone. 6.0 is the bridge release that already enforces 7's
+  deprecations, and the three tsconfigs (bundler resolution, ESNext
+  modules) needed nothing. The Worker package drops its own `typescript`
+  (wrangler bundles the one it needs).
+- Remaining in 4.3: zod 4.
+
 ### Changed — Tailwind 4 (ROADMAP item 4.3, second step)
 
 - **Tailwind CSS 3.4 → 4.3**, run as the `@tailwindcss/vite` plugin (the

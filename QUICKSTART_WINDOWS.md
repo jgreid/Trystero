@@ -114,7 +114,7 @@ The first time you run `npm run dev` or `npm run test:e2e`, Windows Defender Fir
 Same as `README.md`, with the syntax shown for PowerShell:
 
 ```powershell
-npm run typecheck                       # tsc --noEmit (engine + UI projects)
+npm run typecheck                       # TypeScript 7 native tsc --noEmit (engine + UI projects)
 npm test                                # vitest run — engine + UI unit tests
 npm run test:watch                      # vitest in watch mode
 npm run lint                            # ESLint over src, tests, bench, bin
