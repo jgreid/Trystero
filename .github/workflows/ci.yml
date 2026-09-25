@@ -5,9 +5,9 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    # Weekly nightly bench gate (Saturday 06:00 UTC). Runs the empirical
-    # ladder at N=300 with --strict so documented v3.0 baseline drift
-    # surfaces automatically. ~6 minutes at the default Strategist budget.
+    # Weekly bench gate (Saturday 06:00 UTC). Runs the empirical ladder at
+    # N=300 with --strict and the full Strategist budget so documented v3.0
+    # baseline drift surfaces automatically. ~10 minutes.
     - cron: '0 6 * * 6'
 
 concurrency:
@@ -70,11 +70,16 @@ jobs:
         run: npm run bench -- 100
 
   bench-gate:
-    # Nightly drift gate. Runs only on the schedule trigger (weekly Saturday)
-    # so PRs aren't blocked by a 6-minute job. Uses `--strict` with the
-    # documented per-row knownDeltaPct offsets (see bench/empirical-ladder.ts
-    # and STAGE2_PLAN.md). A failure here means a bot got materially weaker
-    # or stronger vs its baseline and warrants investigation.
+    # Weekly drift gate. Runs only on the schedule trigger (Saturday) so PRs
+    # aren't blocked by a ~10-minute job. Uses `--strict` with the documented
+    # per-row knownDeltaPct offsets (see bench/empirical-ladder.ts and
+    # STAGE2_PLAN.md). A failure here means a bot got materially weaker or
+    # stronger vs its baseline and warrants investigation.
+    #
+    # `--strategist=full` is required: the Strategist targets were measured
+    # at the adaptive 200/350/500 iteration budget. At the default iter=80
+    # budget two Strategist rows sit ~9pp under target (deterministic seed),
+    # which kept this gate red from its first run until 2.4.0.
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:
@@ -84,8 +89,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Empirical-ladder bench (N=300, --strict gate)
-        run: npm run bench -- 300 --strict
+      - name: Empirical-ladder bench (N=300, --strict gate, full Strategist budget)
+        run: npm run bench -- 300 --strict --strategist=full
 
   e2e:
     # Playwright browser smoke. Separate job so an e2e flake doesn't gate the

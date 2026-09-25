@@ -227,7 +227,11 @@ const rows: readonly Row[] = [
   { id: 'Hearts: Forecaster vs Tactician', def: hearts,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 24 },
   { id: 'Wizard: Forecaster vs Tactician', def: wizard,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 33, knownDeltaPct: +14 },
 
-  // Strategist vs 3×Tactician (with reduced iteration budget — see comment above)
+  // Strategist vs 3×Tactician. The targets were measured at v3.0's full
+  // adaptive budget, so they only gate meaningfully under `--strategist=full`
+  // (which CI's weekly bench-gate passes). At the default iter=80 budget the
+  // SS and OhHell rows land ~9pp under target on the fixed seed — directional
+  // numbers, not a regression. `--strict` warns when run at the reduced budget.
   { id: 'SS:     Strategist vs Tactician', def: sloppySeconds, seatZero: benchStrategist, others: tacticianBot, targetPct: 52 },
   { id: 'Whist:  Strategist vs Tactician', def: whist,         seatZero: benchStrategist, others: tacticianBot, targetPct: 29 },
   { id: 'OhHell: Strategist vs Tactician', def: ohHell,        seatZero: benchStrategist, others: tacticianBot, targetPct: 44 },
@@ -283,6 +287,12 @@ function main(): void {
   );
   console.log(`"(known)" = STAGE2_PLAN-documented offset from v3.0 baked into the gate.`);
   console.log(`Strategist iteration budget: ${stratBudget}`);
+  if (strict && !fullStrategistBudget) {
+    console.log(
+      `WARNING: --strict without --strategist=full: the Strategist targets were`,
+    );
+    console.log(`         measured at the full adaptive budget; expect ~9pp shortfalls.`);
+  }
   if (strict && N < 500) {
     console.log(
       `WARNING: --strict at N=${N}: 1-sigma binomial variance is ~${(50 / Math.sqrt(N)).toFixed(1)}pp.`,
