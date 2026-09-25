@@ -1,8 +1,18 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+// The app shows its own version (Welcome modal brand line). Read it from
+// package.json at build time so it can never drift from the release.
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
+
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+  },
   // Tailwind 4 runs as a Vite plugin (the route Tailwind recommends for Vite
   // projects): no PostCSS config, no autoprefixer — Tailwind's Lightning CSS
   // pipeline handles vendor prefixes. Theme + directives live in

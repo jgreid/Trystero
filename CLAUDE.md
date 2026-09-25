@@ -5,7 +5,8 @@ engine, a Vite/React UI, a server-authoritative wire protocol, and a Cloudflare
 Workers + Durable Objects reference deployment. Read `README.md` for the
 architecture map and `ROADMAP.md` for what is planned next; the `STAGE*_PLAN.md`
 and `*_PLAN.md` files are design rationale, `GAME_RULES_AUDIT.md` is the
-rules verification record, and `CHANGELOG.md` is the authoritative history.
+rules verification record, `CHANGELOG.md` is the authoritative history, and
+`V3_HARDENING_PLAN.md` is the review + plan for the 3.0.0 hardening release.
 
 ## Commands
 
@@ -17,7 +18,7 @@ npm test                   # vitest — ~2.5 min, the smoke suite dominates
 npx vitest run tests/<file>          # one file
 npm run ui:build && npm run bundle:check   # production bundle + gzipped size budgets
 npm run test:e2e           # Playwright (starts vite preview + bin/e2e-room-server.ts)
-npm run bench -- 300 --strict --strategist=full   # the weekly CI gate, ~8 min
+npm run bench -- 300 --strict --strategist=full   # the weekly CI gate, ~8-10 min
 ```
 
 Two TypeScript packages are installed on purpose: `typescript-native`
@@ -40,9 +41,11 @@ bundle check. CI runs all of them on Node 22 and 24, plus e2e, on every PR;
   declarative `GameDef` under `src/games/`. Do not special-case a game id in
   core, wire, or server code.
 - **No `Math.random` in core, modules, games, bots, or server.** Everything
-  takes a `PRNG` (`src/modules/prng.ts`, seedable mulberry32). Tests use
-  fixed seeds; a test that depends on an unseeded random must assert a
-  property that holds for every seed.
+  takes a `PRNG` (`src/modules/prng.ts`, seedable mulberry32). The one
+  sanctioned exception is `unseededPrng()` in `prng.ts` itself, for callers
+  outside those directories (the UI, `WsClient`). Tests use fixed seeds; a
+  test that depends on an unseeded random must assert a property that holds
+  for every seed.
 - **Hidden information stays hidden.** Wire views (`src/wire/view.ts`) and
   reconstruction (`src/wire/reconstruct.ts`) are built field-by-field, never
   by spreading `HandState`. Anything new on `HandState` is server-only until

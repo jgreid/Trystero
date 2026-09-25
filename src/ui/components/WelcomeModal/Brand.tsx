@@ -30,7 +30,7 @@ export function Brand() {
           color: 'var(--t-text-fade)',
         }}
       >
-        v4.0 · a trick-taking cardroom
+        v{__APP_VERSION__} · a trick-taking cardroom
       </div>
       <div
         className="mb-5 italic"

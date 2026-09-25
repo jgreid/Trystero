@@ -1,7 +1,7 @@
 # Changelog
 
-Notable changes to Trystero. The v3.0 single-file React artifact under
-`artifact/` is the historical baseline; the TypeScript engine + UI port (the
+Notable changes to Trystero. The Stage 1 single-file React artifact
+(artifact v3.0) under `artifact/` is the historical baseline; the TypeScript engine + UI port (the
 "v4.x" development lineage) reaches its first stable semver release at **1.0.0**.
 
 ## Unreleased
@@ -114,7 +114,7 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   `@theme` block in `src/ui/styles/theme.css`. The official upgrade tool
   renamed utilities across 25 component files, all meaning-preserving
   (`rounded` → `rounded-sm`, `outline-none` → `outline-hidden`, `blur-sm` →
-  `blur-xs`, `x-[var(--t-…)]` → `x-(--t-…)`); a base-layer rule keeps v3's
+  `blur-xs`, `x-[var(--t-…)]` → `x-(--t-…)`); a base-layer rule keeps Tailwind v3's
   default border color. CSS chunk 4.6 → 6.6 KB gz of 8.
 - **TypeScript 7** (the Go compiler; `tsc` only, no JS API) runs type
   checking and the engine build for all three projects via the npm alias
@@ -147,6 +147,40 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   newest-wins, chained holds, submit refused, welcome clears, `0` disables);
   `ui/networkTab.test.tsx` (one settings write for room + role);
   `ui/inviteLink.test.ts` and `persistence.test.ts` gain the spectator role.
+  Suite: 741 tests across 72 files.
+
+### Docs — review and the 3.0.0 hardening plan
+
+- **`V3_HARDENING_PLAN.md`.** A whole-tree review (five parallel read-only
+  passes: documentation drift, server/worker/wire, UI, engine/games/bots,
+  tests/CI) and the sequenced plan to a 3.0.0 release that is ready for
+  robust user testing. Headline findings, all reproduced: an absent remote
+  player stalls the table forever (the UI never sends `leave`, nothing
+  broadcasts presence); spectators can never reconnect (`rejoin` is sent
+  regardless of role); remote mode does not work under `npm run dev` (React
+  StrictMode closes the transport and nothing rebuilds it); Whist /
+  Diminishing Whist determinization is wrong for every non-dealer seat fed
+  from the wire (the flipped card is searched for in placeholder hands —
+  nothing shipped hits it, since server-side fill is the Tactician); the
+  double-dummy solver allocates 16 MB at import on the first-paint path; the
+  felt is unusable at phone width. Seven workstreams over three milestones.
+- **Documentation drift reconciled** (50 items found; the mechanical ones
+  fixed here): README's architecture map and a complete grouped test
+  inventory (it listed 44 of 72 unit files and one of five e2e specs), script
+  list, keyboard table (the fan is Tab + Enter/Space, not arrow keys), the
+  reasoning-peek toggle's tab, the stale Wizard bot-strength row, and
+  "What's next"; ROADMAP's intro, status notes and numbering note;
+  STAGE3_PROTOCOL's "next deployment target", migrations slot,
+  `lastStateVersion`, `/healthz` shape, the create-match rate limit, the
+  `handSummaryMs`/`onCommit` refinements and `MatchView.aux`; the Windows
+  quickstart's Vitest 5 flags, `--port`, spec list and script subset;
+  CLAUDE.md's `unseededPrng` carve-out; banners on GAME_IMPROVEMENTS,
+  STAGE2_PLAN's inner status block and `artifact/README.md`; `src/ui/README.md`
+  rows. "v3.0" now means the release; the artifact is "the Stage 1 artifact
+  (artifact v3.0)".
+- **The Welcome modal shows the real version.** `__APP_VERSION__` is defined
+  from `package.json` at build time (Vite and Vitest) and replaces the
+  hard-coded "v4.0".
 
 ## 2.4.0 — 2026-09-25
 

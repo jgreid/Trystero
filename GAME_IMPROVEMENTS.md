@@ -1,5 +1,11 @@
 # Game-mode review & improvements
 
+> **Historical (1.0).** The "implemented" table below shipped in 1.0; the
+> costed roadmap moved to [`ROADMAP.md`](./ROADMAP.md) items 5–8 (the
+> "partner-aware bots … both currently fall back to trickMaximize" line is
+> stale: the Tactician already carries a partner-trust gate for both Spades
+> and Bridge). Kept as design rationale.
+
 > A review of every existing game + the engine for high-value / low-effort
 > improvements, plus a survey of new games the engine could absorb. This PR
 > implements the cheap, high-ROI wins; the rest is a costed roadmap.

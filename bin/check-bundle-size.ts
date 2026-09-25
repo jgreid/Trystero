@@ -30,12 +30,6 @@ const DIST_DIR = 'dist/assets';
 
 // Order matters: first pattern wins. Specific patterns before generic ones.
 const BUDGETS: readonly Budget[] = [
-  // Main entry chunk. Raised 100 → 110 (2026-09): the chunk had crept to
-  // 99.64KB gz (100% of the old budget) through prior work, leaving zero
-  // headroom, so the next synchronous addition — the per-move bot-driver
-  // safety net in src/core/botMove.ts, which can't be lazy-loaded — tipped it
-  // to 100.12KB. Restored ~10% headroom per this file's documented remedy
-  // ("the change really needs the headroom → bump the budget here").
   // React's runtime (react + react-dom + scheduler) is split into its own
   // chunk (vite.config.ts advancedChunks) so the main-chunk row gates only
   // OUR code. React 19's client runtime is ~66 KB gz (18's was ~42); the

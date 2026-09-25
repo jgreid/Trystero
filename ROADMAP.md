@@ -4,22 +4,32 @@
 dependency; each item is scoped so it can ship as one PR with its own tests.
 Historical plan docs (`STAGE2_PLAN.md`, `STAGE3_PROTOCOL.md`,
 `STAGE6_BRIDGE_PLAN.md`, `DD_SOLVER_PLAN.md`, `GAME_IMPROVEMENTS.md`) remain
-the design rationale; this file is the ordered to-do list.*
+the design rationale; this file is the ordered to-do list. Items 1–2 (the
+browser ↔ Worker connection and the game-rules audit) shipped in 2.4.0 and
+were removed; numbering starts at 3 so CHANGELOG references stay valid.*
+
+> **Update 2026-09-25.** Items 3 and 4 have shipped (status notes below).
+> The next release is **3.0.0**, a hardening release for user testing; its
+> plan lives in [`V3_HARDENING_PLAN.md`](./V3_HARDENING_PLAN.md) and takes
+> precedence over the sequencing here. Items 5–8 below are the 3.1+ content
+> roadmap.
 
 ## Where 2.4.0 leaves us
 
 - Nine games, six bots, exact double-dummy Bridge, a full game-rules audit
   with every finding closed.
 - Remote play works end-to-end against the Cloudflare Worker: connect, bot
-  fill, invite links. It is *playable*, not yet *comfortable* — the table
-  never pauses between tricks or hands, and a Worker restart drops the match.
-- CI is green on every job, including (as of 2.4.0) the weekly bench gate.
-- The dev toolchain is one to three majors behind on every axis.
+  fill, invite links — and, since 2.4.0 (unreleased), it has the beats of the
+  local table (trick hold, hand summary), spectator links, and Durable Object
+  persistence, so a Worker restart no longer drops a live table.
+- CI is green on every job, including the weekly bench gate; the toolchain is
+  current (ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4, TypeScript 7,
+  zod 4, Node 22/24).
 
-The two threads that matter most now are **remote play you would actually sit
-down to** (item 3) and **a toolchain that stays maintainable** (item 4). Both
-are prerequisites for the game-content work after them, because new games and
-bots land on remote play too and every PR pays the toolchain cost.
+What remote play still lacks is *survivability* with real people — an absent
+seat stalls the table, spectators can't reconnect, phones can't use the
+layout — which is what the 3.0.0 hardening plan addresses. The content items
+below (5–8) build on that.
 
 ---
 
@@ -34,7 +44,8 @@ remote mode from "demonstrably works" to "the way you play with friends".
 > as designed below, with one refinement: the next hand is dealt eagerly at
 > the hand-ending move and only its commit + broadcast is deferred, so the
 > timer can never throw and the RNG order is identical to the synchronous
-> path.
+> path. Tests: `tests/server/handSummary.test.ts` (not `inProcessServer`),
+> `tests/ui/remoteTrickHold.test.tsx` (not `remoteMatch*`).
 
 **Problem.** Local play has two pauses the engine imposes: a ~1.4 s hold on a
 completed trick (`useMatch.trickHoldActive`) and a modal hand summary that
@@ -101,9 +112,12 @@ completes; no change to `WIRE_VERSION`.
 > restart) rather than in the constructor, which also serves the idle-evicted
 > case; and the idle sweep keeps the record (purged after 24 h of silence)
 > instead of deleting it, so "back after dinner" resumes. The hold in
-> progress is snapshotted and re-armed. **Phase 3, hibernation, is not
+> progress is snapshotted and re-armed. Tests: `tests/server/snapshot.test.ts`
+> and `tests/worker/matchRoom.test.ts` (the real Durable Object class under a
+> fake runtime — no Miniflare needed). **Phase 3, hibernation, is not
 > done**: the room's timers (paced bot moves, the hand-summary pause) don't
-> survive hibernation and would need re-deriving on wake.
+> survive hibernation and would need re-deriving on wake; the design is in
+> `V3_HARDENING_PLAN.md` D9.
 
 **Problem.** `MatchRoom` holds `InProcessServer` in memory only. A deploy, an
 idle eviction, or any DO restart restarts the match from a fresh deal for
@@ -166,7 +180,8 @@ abandoned room leaves no storage rows.
 > **Status: shipped** with 3a. Implemented as a per-test-room server
 > (`bin/e2e-room-server.ts`) rather than a single `WsServer` room, so retries
 > never collide with a stale seat binding; it mirrors the Worker's URL and
-> playerId contract, which is the deployment being tested.
+> playerId contract, which is the deployment being tested. Spec:
+> `e2e/remote.spec.ts`.
 
 **Problem.** Playwright covers local play only; every remote regression so
 far was caught by unit tests or by hand. Items 3a and 3b change remote
@@ -213,7 +228,8 @@ deprecated Node 20 runtime.
 **Design.** Three PRs, smallest blast radius first. Each runs the full local
 suite plus `npm run ui:build && npm run bundle:check` before pushing; the
 bundle budget is the tripwire for a bundler change silently growing the main
-chunk (currently 91 % of budget).
+chunk (91 % of budget before the refresh; 78 % of a smaller budget after the
+React runtime was split into its own chunk).
 
 1. *Tooling, no rendering impact.* ESLint 10 + `@eslint/js` 10 +
    typescript-eslint latest (flat config is already in use, so this is
