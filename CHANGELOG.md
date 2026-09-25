@@ -6,6 +6,31 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 
 ## Unreleased
 
+### Changed — dependency refresh (ROADMAP item 4, steps 4.1–4.2)
+
+- **Tooling (4.1).** ESLint 9.39 → 10.11 with `@eslint/js` 10 (the flat
+  config needed no changes), typescript-eslint 8.59 → 8.70, Playwright 1.60
+  → 1.63, Testing Library patch bumps, `@types/node` 22 latest, tsx, ws,
+  autoprefixer, postcss. Worker: wrangler 4.91 → 4.140 with
+  `@cloudflare/workers-types` 5; the Node-only `ws` transports are excluded
+  from the Worker's tsconfig (MatchRoom never imports them; the root project
+  still typechecks them). GitHub Actions checkout / setup-node /
+  upload-artifact to v5.
+- **Build and test runners (4.2).** Vite 5 → 8 (`@vitejs/plugin-react` 6),
+  Vitest 2 → 5, jsdom 25 → 30. `vitest.config.ts` moves from the removed
+  `environmentMatchGlobs` to two `projects` — `engine` (node, every
+  `.test.ts`) and `ui` (jsdom, `tests/ui/**/*.test.tsx`) — extending the root
+  config. Vite 8's chunking is different: the main entry chunk drops from
+  100.6 to 91.8 KB gz and two small shared lazy chunks appear (both under the
+  existing catch-all budget); no source change. The lockfile was regenerated
+  so the runner majors resolve together. `npm audit`: 12 findings → 0.
+- **Node 20 retired.** jsdom 30 (undici 8) needs Node ≥ 22.22, and Node 20
+  reached end-of-life in April 2026: the CI matrix is now Node 22 and 24, and
+  `package.json` declares `engines.node: ">=22.22.2"`. The Windows quickstart
+  says the same.
+- Left for their own PR (4.3): React 19, Tailwind 4, TypeScript 7 — and zod
+  4, which sits under the wire schemas.
+
 Remote play gets its pacing: the beats the local engine imposes — a pause on
 the resolved trick, a readable hand summary — now exist at a remote table
 too, and a read-only spectator link can be shared alongside the invite.

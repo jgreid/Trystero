@@ -21,7 +21,8 @@ npm run bench -- 300 --strict --strategist=full   # the weekly CI gate, ~8 min
 ```
 
 Before pushing, run typecheck, worker typecheck, lint, `npm test`, and the
-bundle check. CI runs all of them on Node 20 and 22, plus e2e, on every PR.
+bundle check. CI runs all of them on Node 22 and 24, plus e2e, on every PR;
+`package.json` declares `engines.node` ≥ 22.22 (jsdom 30 / undici 8 need it).
 
 ## Conventions that matter
 

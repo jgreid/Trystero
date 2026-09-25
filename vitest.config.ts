@@ -13,9 +13,10 @@ import react from '@vitejs/plugin-react';
 // (or run a single file: `npx vitest run tests/<file>`).
 //
 // Environment: engine tests run in the default `node` env (fast, no DOM).
-// React component tests under `tests/ui/` need a DOM, so `environmentMatchGlobs`
-// gives just that directory a `jsdom` environment — the heavy engine files stay
-// node-only.
+// React component tests under `tests/ui/*.tsx` need a DOM, so a second
+// project (Vitest 5 dropped `environmentMatchGlobs` in favour of `projects`)
+// gives just those files a `jsdom` environment — the heavy engine files stay
+// node-only. Both projects extend this root config (plugins, resolve).
 export default defineConfig({
   // The React plugin transforms JSX in the `tests/ui/**` component tests;
   // `resolve.extensions` mirrors vite.config.ts so the engine's `.js` import
@@ -26,19 +27,36 @@ export default defineConfig({
     extensions: ['.tsx', '.ts', '.jsx', '.js'],
   },
   test: {
-    include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
     // Playwright lives under e2e/ — exclude so `npm test` stays node-only.
     exclude: ['e2e/**', 'node_modules/**'],
-    // Only the React component tests (.tsx) need a DOM; the sibling
-    // transport/view `.test.ts` files stay in the fast default node env.
-    environmentMatchGlobs: [['tests/ui/**/*.tsx', 'jsdom']],
     pool: 'threads',
-    poolOptions: {
-      threads: {
-        singleThread: false,
-      },
-    },
     globals: false,
     reporters: 'default',
+    // The smoke and bot-strength files run whole matches synchronously; a
+    // single case can take ~30 s (Hearts × Forecaster). Vitest 5 enforces the
+    // per-test timeout on synchronous tests too (Vitest 2 only raced async
+    // ones), so the default 5 s would fail them. This is a budget for the
+    // known-slow engine cases, not a change to what they assert.
+    testTimeout: 120_000,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'engine',
+          include: ['tests/**/*.test.ts'],
+          environment: 'node',
+        },
+      },
+      {
+        // Only the React component tests (.tsx) need a DOM; the sibling
+        // transport/view `.test.ts` files stay in the fast node project.
+        extends: true,
+        test: {
+          name: 'ui',
+          include: ['tests/ui/**/*.test.tsx'],
+          environment: 'jsdom',
+        },
+      },
+    ],
   },
 });

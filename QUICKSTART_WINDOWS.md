@@ -10,7 +10,7 @@ For the canonical architecture overview and full script reference, see [`README.
 
 | Tool          | Version          | Notes                                                       |
 |---------------|------------------|-------------------------------------------------------------|
-| Node.js       | 20.x or 22.x LTS | CI runs on both. Avoid odd-numbered (non-LTS) releases.     |
+| Node.js       | 22.x (≥ 22.22) or 24.x LTS | CI runs on both; `package.json` declares `engines.node`. Avoid odd-numbered (non-LTS) releases. |
 | npm           | bundled with Node | `package-lock.json` is committed — use `npm`, not yarn/pnpm. |
 | Git for Windows | latest         | Brings `git` and a usable Bash if you want one.             |
 | Modern Chromium-based browser | latest | For `npm run dev` (Edge, Chrome, Brave all work). |
@@ -32,7 +32,7 @@ scoop install nodejs-lts
 Verify:
 
 ```powershell
-node --version   # v20.x or v22.x
+node --version   # v22.x (22.22 or later) or v24.x
 npm  --version
 git  --version
 ```
