@@ -30,5 +30,12 @@
     "../src/server/**/*.ts",
     "../src/bots/**/*.ts"
   ],
-  "exclude": ["node_modules", "../node_modules", "../e2e", "../src/ui"]
+  "exclude": [
+    "node_modules",
+    "../node_modules",
+    "../e2e",
+    "../src/ui",
+    "../src/server/transport",
+    "../src/server/index.ts"
+  ]
 }
