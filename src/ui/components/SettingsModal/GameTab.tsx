@@ -21,7 +21,7 @@ export function GameTab({
         <select
           value={gameId}
           onChange={(e) => onChangeGameId(e.target.value as GameId)}
-          className="rounded border px-3 py-1.5 text-sm"
+          className="rounded-sm border px-3 py-1.5 text-sm"
           style={selectStyle}
         >
           {GAME_ORDER.map((id) => (
@@ -40,7 +40,7 @@ export function GameTab({
                 key={preset}
                 type="button"
                 onClick={() => onChangeTargetScore(preset === def.defaultTargetScore ? undefined : preset)}
-                className="rounded border px-3 py-1.5 text-sm font-semibold transition-colors"
+                className="rounded-sm border px-3 py-1.5 text-sm font-semibold transition-colors"
                 style={{
                   background: active ? 'var(--t-border-soft)' : 'transparent',
                   color: active ? 'var(--t-gold-bright)' : 'var(--t-text-2)',

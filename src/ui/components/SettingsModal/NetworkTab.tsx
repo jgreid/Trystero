@@ -113,7 +113,7 @@ export function NetworkTab({
               key={m}
               type="button"
               onClick={() => onChangeMode(m)}
-              className="rounded border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
+              className="rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
               style={pickerButtonStyle(mode === m)}
             >
               {m}
@@ -131,7 +131,7 @@ export function NetworkTab({
           value={lobbyUrl}
           onChange={(e) => onChangeLobbyUrl(e.target.value)}
           placeholder="http://127.0.0.1:8787"
-          className="rounded border px-3 py-1.5 text-sm"
+          className="rounded-sm border px-3 py-1.5 text-sm"
           style={inputStyle}
         />
       </Row>
@@ -146,7 +146,7 @@ export function NetworkTab({
               key={n}
               type="button"
               onClick={() => setBots(n)}
-              className="rounded border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
+              className="rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
               style={pickerButtonStyle(bots === n)}
             >
               {n}
@@ -161,7 +161,7 @@ export function NetworkTab({
             type="button"
             onClick={() => void create()}
             disabled={busy || lobbyUrl.trim() === ''}
-            className="rounded border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest disabled:opacity-40"
+            className="rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest disabled:opacity-40"
             style={pickerButtonStyle(true)}
           >
             {busy ? 'creating…' : `create ${gameName} match`}
@@ -180,13 +180,13 @@ export function NetworkTab({
                   value={invite}
                   onFocus={(e) => e.currentTarget.select()}
                   aria-label="Invite link"
-                  className="rounded border px-3 py-1.5 text-xs"
+                  className="rounded-sm border px-3 py-1.5 text-xs"
                   style={inputStyle}
                 />
                 <button
                   type="button"
                   onClick={copyInvite}
-                  className="rounded border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest"
+                  className="rounded-sm border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest"
                   style={pickerButtonStyle(false)}
                 >
                   {copied ? 'copied!' : 'copy'}
@@ -200,13 +200,13 @@ export function NetworkTab({
                     value={watchLink}
                     onFocus={(e) => e.currentTarget.select()}
                     aria-label="Spectator link"
-                    className="rounded border px-3 py-1.5 text-xs"
+                    className="rounded-sm border px-3 py-1.5 text-xs"
                     style={inputStyle}
                   />
                   <button
                     type="button"
                     onClick={copyWatch}
-                    className="rounded border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest"
+                    className="rounded-sm border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest"
                     style={pickerButtonStyle(false)}
                   >
                     {copiedWatch ? 'copied!' : 'copy watch'}
@@ -225,7 +225,7 @@ export function NetworkTab({
               <button
                 type="button"
                 onClick={() => onChangeMode('remote')}
-                className="rounded border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
+                className="rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
                 style={pickerButtonStyle(true)}
               >
                 go to the table
@@ -242,7 +242,7 @@ export function NetworkTab({
               key={r}
               type="button"
               onClick={() => onChangeRemoteRole(r)}
-              className="rounded border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
+              className="rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
               style={pickerButtonStyle(remoteRole === r)}
             >
               {r === 'seated' ? 'player' : 'spectator'}
@@ -257,7 +257,7 @@ export function NetworkTab({
           value={remoteUrl}
           onChange={(e) => onChangeRemoteUrl(e.target.value)}
           placeholder="ws://127.0.0.1:8787/match/whist/lobby1/ws"
-          className="rounded border px-3 py-1.5 text-sm"
+          className="rounded-sm border px-3 py-1.5 text-sm"
           style={inputStyle}
         />
       </Row>

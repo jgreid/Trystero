@@ -47,7 +47,7 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label }: BidPickerPro
                 'rounded-md border px-3 py-1.5 text-sm font-semibold transition-colors',
                 disabled
                   ? 'cursor-not-allowed opacity-30'
-                  : 'cursor-pointer hover:bg-[var(--t-gold)] hover:text-[#0a0e1a]',
+                  : 'cursor-pointer hover:bg-(--t-gold) hover:text-[#0a0e1a]',
               ].join(' ')}
               style={{
                 background: 'transparent',

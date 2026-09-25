@@ -58,7 +58,7 @@ export function ObservationPanel({
           type="button"
           onClick={onTogglePause}
           disabled={tournament.active}
-          className="flex-1 rounded py-1.5 text-[11px] uppercase tracking-widest transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex-1 rounded-sm py-1.5 text-[11px] uppercase tracking-widest transition-colors disabled:cursor-not-allowed disabled:opacity-40"
           style={{
             background: paused ? 'var(--t-gold)' : 'transparent',
             color: paused ? '#0a0e1a' : 'var(--t-gold)',
@@ -73,7 +73,7 @@ export function ObservationPanel({
           <button
             type="button"
             onClick={onStep}
-            className="flex-1 rounded py-1.5 text-[11px] uppercase tracking-widest transition-colors"
+            className="flex-1 rounded-sm py-1.5 text-[11px] uppercase tracking-widest transition-colors"
             style={{
               background: 'transparent',
               color: 'var(--t-gold)',
@@ -110,7 +110,7 @@ function TournamentIdle({ onRun }: { readonly onRun: (target: number) => void })
             key={n}
             type="button"
             onClick={() => onRun(n)}
-            className="flex-1 rounded py-1.5 text-[11px] uppercase tracking-widest transition-colors"
+            className="flex-1 rounded-sm py-1.5 text-[11px] uppercase tracking-widest transition-colors"
             style={{
               background: 'transparent',
               color: 'var(--t-text-3)',
@@ -135,7 +135,7 @@ function TournamentIdle({ onRun }: { readonly onRun: (target: number) => void })
         type="button"
         onClick={() => onRun(PRESETS[3])}
         title="Fast batched simulation — no per-hand UI"
-        className="w-full rounded py-1.5 text-[11px] uppercase tracking-widest transition-colors"
+        className="w-full rounded-sm py-1.5 text-[11px] uppercase tracking-widest transition-colors"
         style={{
           background: 'transparent',
           color: 'var(--t-gold-mid)',
@@ -198,7 +198,7 @@ function TournamentActive({
       <button
         type="button"
         onClick={onStop}
-        className="w-full rounded py-1 text-[10px] uppercase tracking-widest"
+        className="w-full rounded-sm py-1 text-[10px] uppercase tracking-widest"
         style={{
           background: 'transparent',
           color: 'var(--t-red)',

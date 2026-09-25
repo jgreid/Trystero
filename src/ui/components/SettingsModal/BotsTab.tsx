@@ -57,7 +57,7 @@ export function BotsTab({
             <select
               value={seats[idx]}
               onChange={(e) => onChangeSeat(idx, e.target.value as SeatStrategyId)}
-              className="rounded border px-3 py-1.5 text-sm"
+              className="rounded-sm border px-3 py-1.5 text-sm"
               style={selectStyle}
             >
               {STRATEGY_IDS.map((s) => (
@@ -76,7 +76,7 @@ export function BotsTab({
               key={s}
               type="button"
               onClick={() => onChangeBotSpeed(s)}
-              className="rounded border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
+              className="rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
               style={{
                 background: botSpeed === s ? 'var(--t-border-soft)' : 'transparent',
                 color: botSpeed === s ? 'var(--t-gold-bright)' : 'var(--t-text-2)',

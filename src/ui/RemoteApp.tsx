@@ -234,7 +234,7 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
           <button
             type="button"
             onClick={onSwitchToLocal}
-            className="rounded border px-3 py-1 text-xs uppercase tracking-widest"
+            className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
             style={{
               background: 'transparent',
               color: 'var(--t-text-muted)',
@@ -562,7 +562,7 @@ function WaitingPanel({
     : null;
   return (
     <section
-      className="rounded p-6 text-sm"
+      className="rounded-sm p-6 text-sm"
       style={{
         background: 'var(--t-panel-soft)',
         border: '1px solid var(--t-border-soft)',
@@ -624,7 +624,7 @@ function InviteRow({
         value={invite}
         onFocus={(e) => e.currentTarget.select()}
         aria-label={label}
-        className="w-full rounded border px-3 py-1.5 text-xs"
+        className="w-full rounded-sm border px-3 py-1.5 text-xs"
         style={{
           background: 'var(--t-panel)',
           color: 'var(--t-text)',
@@ -635,7 +635,7 @@ function InviteRow({
       <button
         type="button"
         onClick={copy}
-        className="whitespace-nowrap rounded border px-3 py-1.5 text-xs uppercase tracking-widest"
+        className="whitespace-nowrap rounded-sm border px-3 py-1.5 text-xs uppercase tracking-widest"
         style={{
           background: 'transparent',
           color: 'var(--t-text-muted)',
@@ -679,7 +679,7 @@ function Diagnostics({
         connection details
       </summary>
       <section
-        className="mt-2 rounded p-4 text-sm"
+        className="mt-2 rounded-sm p-4 text-sm"
         style={{
           background: 'var(--t-panel-soft)',
           border: '1px solid var(--t-border-soft)',
@@ -740,7 +740,7 @@ function Banner({
   return (
     <div
       role="status"
-      className="mb-4 rounded px-4 py-2 text-sm"
+      className="mb-4 rounded-sm px-4 py-2 text-sm"
       style={{
         background: 'var(--t-panel-soft)',
         border: `1px solid ${color}`,

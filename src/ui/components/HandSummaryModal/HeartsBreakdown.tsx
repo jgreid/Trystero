@@ -33,7 +33,7 @@ export function HeartsBreakdown({
       />
       {shotSeat !== undefined && (
         <div
-          className="mt-2 rounded border px-3 py-2 text-center text-sm uppercase tracking-widest"
+          className="mt-2 rounded-sm border px-3 py-2 text-center text-sm uppercase tracking-widest"
           style={{
             color: 'var(--t-gold-bright)',
             borderColor: 'var(--t-gold)',

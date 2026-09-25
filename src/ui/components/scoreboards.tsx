@@ -72,7 +72,7 @@ export function SuitsBoard({ state, playerNames, cumulativeScores }: BoardProps)
           return (
             <div
               key={suit}
-              className="grid grid-cols-[32px_1fr_1fr_1fr_1fr] items-center gap-1 rounded px-0.5 py-0.5"
+              className="grid grid-cols-[32px_1fr_1fr_1fr_1fr] items-center gap-1 rounded-sm px-0.5 py-0.5"
               style={{ background: isTrump ? 'var(--t-border-soft)' : 'transparent' }}
             >
               <div className="flex items-center gap-0.5">
@@ -269,7 +269,7 @@ export function HeartsBoard({ state, playerNames, cumulativeScores }: BoardProps
         {seats.map((s) => {
           const x = stats[s]!;
           return (
-            <div key={s} className="flex items-center justify-between rounded px-1 py-0.5">
+            <div key={s} className="flex items-center justify-between rounded-sm px-1 py-0.5">
               <div className="flex min-w-0 items-baseline gap-2">
                 <span
                   className="truncate text-sm"

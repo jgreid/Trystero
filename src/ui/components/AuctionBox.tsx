@@ -54,7 +54,7 @@ export function AuctionBox({ def, state, seat, onCall, label }: AuctionBoxProps)
   const btn = (enabled: boolean) =>
     [
       'rounded-md border px-2 py-1.5 text-sm font-semibold transition-colors',
-      enabled ? 'cursor-pointer hover:bg-[var(--t-gold)] hover:text-[#0a0e1a]' : 'cursor-not-allowed opacity-25',
+      enabled ? 'cursor-pointer hover:bg-(--t-gold) hover:text-[#0a0e1a]' : 'cursor-not-allowed opacity-25',
     ].join(' ');
 
   return (

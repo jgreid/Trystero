@@ -95,7 +95,7 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded p-1 transition-colors"
+            className="rounded-sm p-1 transition-colors"
             style={{ color: 'var(--t-text-fade)' }}
             onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--t-gold)')}
             onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--t-text-fade)')}
@@ -139,7 +139,7 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
           {([0, 1, 2, 3] as const).map((s) => (
             <div
               key={s}
-              className="rounded border px-2 py-1.5 text-center"
+              className="rounded-sm border px-2 py-1.5 text-center"
               style={{
                 background: 'var(--t-panel-soft)',
                 borderColor: 'var(--t-border-soft)',
@@ -164,7 +164,7 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
             type="button"
             onClick={() => setIdx(0)}
             disabled={idx === 0}
-            className="rounded border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
+            className="rounded-sm border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
             style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-2)' }}
           >
             ⏮
@@ -173,7 +173,7 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
             type="button"
             onClick={() => setIdx((i) => Math.max(0, i - 1))}
             disabled={idx === 0}
-            className="rounded border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
+            className="rounded-sm border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
             style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-2)' }}
           >
             prev
@@ -191,7 +191,7 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
             type="button"
             onClick={() => setIdx((i) => Math.min(max, i + 1))}
             disabled={idx === max}
-            className="rounded border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
+            className="rounded-sm border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
             style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-2)' }}
           >
             next
@@ -200,7 +200,7 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
             type="button"
             onClick={() => setIdx(max)}
             disabled={idx === max}
-            className="rounded border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
+            className="rounded-sm border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
             style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-2)' }}
           >
             ⏭

@@ -1,8 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  plugins: [react()],
+  // Tailwind 4 runs as a Vite plugin (the route Tailwind recommends for Vite
+  // projects): no PostCSS config, no autoprefixer — Tailwind's Lightning CSS
+  // pipeline handles vendor prefixes. Theme + directives live in
+  // src/ui/styles/theme.css (`@import 'tailwindcss'` + `@theme`).
+  plugins: [tailwindcss(), react()],
   resolve: {
     // The engine ships ESM with `.js` import specifiers; let Vite resolve them
     // from `.ts` sources at dev time without a build step.

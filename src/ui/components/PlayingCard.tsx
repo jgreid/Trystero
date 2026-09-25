@@ -129,7 +129,7 @@ export function PlayingCard({
         // A visible focus ring is essential for keyboard play: it is the single
         // source of truth for which card Enter/Space will play.
         interactive
-          ? 'cursor-pointer hover:-translate-y-3 hover:shadow-2xl outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-gold)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--t-bg)]'
+          ? 'cursor-pointer hover:-translate-y-3 hover:shadow-2xl outline-hidden focus-visible:ring-2 focus-visible:ring-(--t-gold) focus-visible:ring-offset-2 focus-visible:ring-offset-(--t-bg)'
           : '',
         highlighted ? 'ring-2' : '',
       ]

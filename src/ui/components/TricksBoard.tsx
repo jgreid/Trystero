@@ -44,7 +44,7 @@ export function TricksBoard({ state, playerNames, cumulativeScores }: TricksBoar
       </div>
       <div className="space-y-1">
         {([0, 1, 2, 3] as const).map((seat) => (
-          <div key={seat} className="flex items-center justify-between rounded px-1 py-0.5">
+          <div key={seat} className="flex items-center justify-between rounded-sm px-1 py-0.5">
             <span
               className="text-sm"
               style={{

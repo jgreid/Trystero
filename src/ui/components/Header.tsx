@@ -50,7 +50,7 @@ function HeaderButton({
     <button
       type="button"
       onClick={onClick}
-      className="rounded border px-3 py-1 text-xs font-semibold uppercase tracking-widest transition-colors"
+      className="rounded-sm border px-3 py-1 text-xs font-semibold uppercase tracking-widest transition-colors"
       style={{
         background: 'transparent',
         color: 'var(--t-text-muted)',
