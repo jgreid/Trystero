@@ -48,6 +48,41 @@ too, and a read-only spectator link can be shared alongside the invite.
   `ui/remoteTrickHold.test.tsx` (real recorded pushes replayed: hold, buffer
   newest-wins, chained holds, submit refused, welcome clears, `0` disables);
   `ui/inviteLink.test.ts` and `persistence.test.ts` gain the spectator role.
+### Added — Worker state persistence (ROADMAP item 3b)
+
+- **A restarted room resumes where it was.** `InProcessServer` gains
+  `snapshot()` / `InProcessServer.restore()` — plain JSON data covering
+  match, hand, stateVersion, seat bindings, seq cursors, the PRNG state word
+  and a hand-summary hold in progress — and an `onCommit` hook fired after
+  every committed change (a seat bound or freed, a move, the deferred deal;
+  never a ping). `MatchRoom` writes the room record to Durable Object storage
+  on each commit and, on the first connection after a restart (deploy,
+  runtime eviction, idle sweep), restores the server from it before serving:
+  the bots re-seat under their original ids via `rejoin` (`fillSeatsWithBots`
+  `resume`), and a returning browser's `join`/`rejoin` lands on the same hand,
+  same cards, same turn, with `resumed: true`.
+- **Deals never repeat.** `mulberry32` now exposes its state word
+  (`SeedablePRNG.state()`); the snapshot carries it, so a restored room deals
+  the cards it would have dealt, never ones players already saw. The eagerly
+  dealt next hand of a hold in progress rides in the snapshot too.
+- **Record lifecycle.** The idle sweep (10 min of inbound silence) now only
+  releases the live room — sockets, bots, timers — and keeps the record so a
+  returning player resumes; a room silent for 24 h is purged. A record the
+  server can't restore (a game no longer shipped, a foreign snapshot) is
+  discarded and the room boots fresh instead of wedging. Hibernation remains
+  future work (the room's timers would need re-deriving on wake).
+
+### Tests
+
+- `server/snapshot.test.ts` (round-trip, identical views and next state,
+  PRNG continuity across the next deal, a re-armed hold dealing the same
+  hand, opaque-PRNG fallback, version/game rejection, `onCommit` cadence,
+  bot-fill `resume` to completion); `prng.test.ts` (state capture);
+  `worker/matchRoom.test.ts` drives the real Durable Object class under a
+  fake runtime: join → bots → record; a second instance on the same storage
+  restores the identical hand and plays on; a corrupt record boots fresh;
+  the idle sweep keeps the record and the purge deletes it.
+
 - **Remote-mode Playwright spec** (`e2e/remote.spec.ts`, ROADMAP item 3c):
   an invite link seats a real browser at a bot-filled table, a card
   round-trips through the server, and the trick counter advances; a

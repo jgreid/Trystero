@@ -95,6 +95,16 @@ completes; no change to `WIRE_VERSION`.
 
 ### 3b. Worker state persistence (then hibernation)
 
+> **Status: phases 1–2 shipped** (snapshot/restore + Durable Object
+> integration, see CHANGELOG "Unreleased"). Two refinements over the design
+> below: restore happens lazily in `fetch` (the first connection after a
+> restart) rather than in the constructor, which also serves the idle-evicted
+> case; and the idle sweep keeps the record (purged after 24 h of silence)
+> instead of deleting it, so "back after dinner" resumes. The hold in
+> progress is snapshotted and re-armed. **Phase 3, hibernation, is not
+> done**: the room's timers (paced bot moves, the hand-summary pause) don't
+> survive hibernation and would need re-deriving on wake.
+
 **Problem.** `MatchRoom` holds `InProcessServer` in memory only. A deploy, an
 idle eviction, or any DO restart restarts the match from a fresh deal for
 everyone. The file header documents this as acceptable "for short matches";
@@ -337,7 +347,7 @@ game PR second.
 | # | Item | Depends on | Effort |
 |---|------|-----------|--------|
 | 3a | Remote pacing + spectator link — **shipped** | — | 1–2 d |
-| 3b | Worker persistence + hibernation | 3a (timer lifecycle) | 2–3 d |
+| 3b | Worker persistence — **shipped**; hibernation open | 3a (timer lifecycle) | 2–3 d |
 | 3c | Remote Playwright spec — **shipped** | 3a | 0.5 d |
 | 4.1 | Tooling deps + Actions v5 | — | 0.5 d |
 | 4.2 | Vite 8 / Vitest 5 / jsdom 30 | 4.1 | 1 d |

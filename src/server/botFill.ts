@@ -52,6 +52,12 @@ export interface BotFillOptions {
   readonly moveDelayMs?: number;
   /** Called when the server throws while handling a bot message. */
   readonly onError?: (err: unknown, botId: PlayerId) => void;
+  /**
+   * Re-seat bots on a server restored from a snapshot: these exact ids are
+   * already bound to seats, so each bot `rejoin`s instead of `join`ing.
+   * `count` is ignored (the list is the count).
+   */
+  readonly resume?: readonly PlayerId[];
 }
 
 export interface BotFillHandle {
@@ -74,13 +80,18 @@ export function fillSeatsWithBots(
   let stopped = false;
 
   const botIds: PlayerId[] = [];
-  for (let i = 0; i < opts.count; i++) {
+  const resume = opts.resume ?? null;
+  const count = resume !== null ? resume.length : opts.count;
+  for (let i = 0; i < count; i++) {
     // Random suffix so a client can't pre-claim (or later impersonate) a bot
     // seat by guessing a predictable id. Not a credential — the reference
     // deployment has none — just not an invitation.
-    const botId: PlayerId = `bot-${i + 1}-${Math.floor(idRng.next() * 36 ** 6)
-      .toString(36)
-      .padStart(6, '0')}`;
+    const botId: PlayerId =
+      resume !== null
+        ? resume[i]!
+        : `bot-${i + 1}-${Math.floor(idRng.next() * 36 ** 6)
+            .toString(36)
+            .padStart(6, '0')}`;
     botIds.push(botId);
 
     const deliver = (msg: ClientMessage): void => {
@@ -126,7 +137,8 @@ export function fillSeatsWithBots(
     server.connect(botId, (msg) => {
       if (!stopped) client.receive(msg);
     });
-    client.join();
+    if (resume !== null) client.rejoin();
+    else client.join();
   }
 
   return {

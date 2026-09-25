@@ -494,20 +494,25 @@ npm run dev                   # UI on http://localhost:5173
 The worker re-uses the engine + wire layer verbatim — no parallel
 implementation. CI typechecks the worker via `npm run worker:typecheck`.
 
-State persistence: v1 keeps state in DO memory only. The DO stays
-alive while at least one WebSocket is connected, so mid-match
-reconnects (via the `rejoin` wire message) hit the same instance and
-resume cleanly. On a hard restart with no connected clients (deploy,
-all-disconnect after idle), the match restarts from scratch —
-acceptable for short trick-taking matches (~5 minutes).
+State persistence: the match lives in DO memory while the room is
+active and is snapshotted to `DurableObjectStorage` on every committed
+change (`InProcessServer.snapshot()` via its `onCommit` hook — match,
+hand, stateVersion, seat bindings, seq cursors, the PRNG state word, and
+a hand-summary hold in progress), under a single `room` key. Mid-match
+reconnects (`rejoin`) hit the live instance; after a hard restart
+(deploy, runtime eviction, the idle sweep) the first connection restores
+the server from the record before serving, the server-side bots re-seat
+under their original ids, and a returning client's `rejoin` (or a `join`
+from a bound id) resumes the same hand, same cards, same turn. The PRNG
+state travels with the snapshot, so a restored room deals the cards it
+would have dealt — never ones players already saw. The record survives
+idle eviction (which now only releases sockets, bots and timers) and is
+purged after 24 hours of silence.
 
-WebSocket hibernation is **not** used in v1. Hibernation would
-require snapshotting the full `InProcessServer` state (match, hand,
-stateVersion, seatBindings, lastSeqByPlayer) into
-`DurableObjectStorage` on every move, plus rehydration logic in the
-constructor. That's the natural v2 upgrade for long-idle scenarios;
-for v1 the "stay alive while connected" pattern is correct and
-state-loss-free.
+WebSocket hibernation is still **not** used. The remaining obstacle is
+no longer state — it is the room's timers: paced bot moves and the
+hand-summary pause don't survive hibernation and would have to be
+re-derived on wake (from the snapshot's phase and a persisted "due at").
 
 ## What's not specified here
 
@@ -524,10 +529,9 @@ state-loss-free.
 
 ## Future work
 
-- **WebSocket hibernation + persistence on each move.** Snapshot full
-  InProcessServer state to DurableObjectStorage on every state mutation;
-  rehydrate in the constructor. Unlocks the Hibernation API for
-  long-idle DOs at the cost of one storage write per move.
+- **WebSocket hibernation.** Persistence on each commit is in place (see
+  above); what remains is re-deriving the room's timers on wake so the
+  DO can hibernate between messages.
 - **Compression** via state-delta pushes (see above).
 - **Chat / emotes**: a `ClientChat` / `ServerChat` pair, orthogonal to
   game-state messages.

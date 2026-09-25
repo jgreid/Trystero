@@ -1,0 +1,265 @@
+// MatchRoom persistence, driven with a fake Durable Object runtime.
+//
+// The Workers runtime isn't available under vitest, but MatchRoom touches
+// only a small surface of it: `state.storage` (get/put/delete/setAlarm), the
+// `WebSocketPair` + `Response(101)` upgrade idiom, and `crypto`. Faking those
+// lets the real DO class run end-to-end here: a browser "joins", bots fill
+// and play, the record lands in storage; a second MatchRoom instance on the
+// SAME storage (a restart) restores the identical hand and the player's
+// rejoin resumes it; the idle sweep releases the live room but keeps the
+// record, and the purge deletes it.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MatchRoom, ROOM_STORAGE_KEY, PURGE_AFTER_MS, type PersistedRoom } from '../../worker/src/MatchRoom.js';
+import { decodeServer, encodeClient } from '../../src/wire/serialize.js';
+import { WIRE_VERSION } from '../../src/wire/types.js';
+import type { ClientMessage, ServerMessage } from '../../src/wire/types.js';
+
+// ─── Fakes ──────────────────────────────────────────────────────────────────
+
+class FakeStorage {
+  readonly map = new Map<string, unknown>();
+  alarmAt: number | null = null;
+  async get<T>(key: string): Promise<T | undefined> {
+    const v = this.map.get(key);
+    return v === undefined ? undefined : (structuredClone(v) as T);
+  }
+  async put(key: string, value: unknown): Promise<void> {
+    this.map.set(key, structuredClone(value));
+  }
+  async delete(key: string): Promise<boolean> {
+    return this.map.delete(key);
+  }
+  async setAlarm(at: number): Promise<void> {
+    this.alarmAt = at;
+  }
+}
+
+type Listener = (event: { data?: unknown }) => void;
+
+class FakeSocket {
+  readonly sent: string[] = [];
+  closed: { code: number; reason: string } | null = null;
+  private readonly listeners = new Map<string, Set<Listener>>();
+  accept(): void {}
+  send(data: string): void {
+    if (this.closed !== null) throw new Error('socket closed');
+    this.sent.push(data);
+  }
+  close(code: number, reason: string): void {
+    if (this.closed !== null) return;
+    this.closed = { code, reason };
+    this.emit('close', {});
+  }
+  addEventListener(type: string, fn: Listener): void {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+    this.listeners.get(type)!.add(fn);
+  }
+  emit(type: string, event: { data?: unknown }): void {
+    for (const fn of this.listeners.get(type) ?? []) fn(event);
+  }
+  /** Deliver a client message as the browser would. */
+  deliver(msg: ClientMessage): void {
+    this.emit('message', { data: encodeClient(msg) });
+  }
+  /** Decode everything the server pushed to this socket. */
+  received(): ServerMessage[] {
+    return this.sent.map((raw) => {
+      const d = decodeServer(raw);
+      if (!d.ok) throw new Error(`bad server frame: ${d.code}`);
+      return d.value;
+    });
+  }
+}
+
+let lastPair: { client: FakeSocket; server: FakeSocket } | null = null;
+class FakeWebSocketPair {
+  0: FakeSocket;
+  1: FakeSocket;
+  constructor() {
+    this[0] = new FakeSocket();
+    this[1] = new FakeSocket();
+    lastPair = { client: this[0], server: this[1] };
+  }
+}
+class FakeResponse {
+  readonly status: number;
+  readonly webSocket: unknown;
+  private readonly body: string;
+  constructor(body: string | null, init?: { status?: number; webSocket?: unknown }) {
+    this.body = body ?? '';
+    this.status = init?.status ?? 200;
+    this.webSocket = init?.webSocket;
+  }
+  async text(): Promise<string> {
+    return this.body;
+  }
+}
+
+function upgradeRequest(query: Record<string, string>): Request {
+  const url = `https://room.test/ws?${new URLSearchParams(query).toString()}`;
+  return { url, headers: new Headers({ Upgrade: 'websocket' }) } as unknown as Request;
+}
+
+const g = globalThis as unknown as Record<string, unknown>;
+let savedPair: unknown;
+let savedResponse: unknown;
+
+beforeEach(() => {
+  savedPair = g['WebSocketPair'];
+  savedResponse = g['Response'];
+  g['WebSocketPair'] = FakeWebSocketPair;
+  g['Response'] = FakeResponse;
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-09-25T12:00:00Z'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  g['WebSocketPair'] = savedPair;
+  g['Response'] = savedResponse;
+  lastPair = null;
+});
+
+/** Let fire-and-forget storage writes settle. */
+async function flush(): Promise<void> {
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+}
+
+function newRoom(storage: FakeStorage): MatchRoom {
+  const state = { storage } as unknown as DurableObjectState;
+  return new MatchRoom(state, {});
+}
+
+const ROOM = { gameId: 'whist', matchId: 'm1' } as const;
+
+/** Connect `playerId` and send its join; returns the server-side socket. */
+async function connectAndJoin(room: MatchRoom, playerId: string, bots = '3'): Promise<FakeSocket> {
+  const res = (await room.fetch(upgradeRequest({ ...ROOM, playerId, bots }))) as unknown as FakeResponse;
+  expect(res.status).toBe(101);
+  const sock = lastPair!.server;
+  sock.deliver({ kind: 'join', wireVersion: WIRE_VERSION, playerId });
+  await flush();
+  return sock;
+}
+
+const lastView = (sock: FakeSocket) => {
+  const msgs = sock.received();
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i]!;
+    if (m.kind === 'state' || m.kind === 'welcome') return { view: m.view, stateVersion: m.stateVersion };
+  }
+  throw new Error('no state seen');
+};
+
+describe('MatchRoom: persistence across a restart', () => {
+  it('writes the room record on every commit and a new instance restores the same hand', async () => {
+    const storage = new FakeStorage();
+    const room1 = newRoom(storage);
+    const sock1 = await connectAndJoin(room1, 'human');
+
+    // Bots filled and the table dealt; the record is in storage with the bot ids.
+    const rec = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    expect(rec.version).toBe(1);
+    expect(rec.gameId).toBe('whist');
+    expect(rec.botIds).toHaveLength(3);
+    expect(rec.snapshot.seatBindings).toHaveLength(4);
+    expect(rec.snapshot.hand).not.toBeNull();
+    expect(rec.snapshot.rng).not.toBeNull();
+
+    // Let the paced bots play up to the human's turn.
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    const before = lastView(sock1);
+    const recAfterBots = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    expect(recAfterBots.snapshot.stateVersion).toBe(before.stateVersion);
+
+    // Restart: a fresh instance over the same storage. The browser reloads
+    // and sends `join` with its remembered playerId → routed to rejoin.
+    const room2 = newRoom(storage);
+    const sock2 = await connectAndJoin(room2, 'human');
+    const welcome = sock2.received().find((m) => m.kind === 'welcome');
+    expect(welcome?.kind).toBe('welcome');
+    if (welcome?.kind === 'welcome') {
+      expect(welcome.resumed).toBe(true);
+      expect(welcome.seat).toBe(0);
+      expect(welcome.stateVersion).toBe(before.stateVersion);
+      expect(welcome.view).toEqual(before.view);
+    }
+
+    // The restored room is live: the human plays, the bots (resumed under
+    // their original ids) answer, and the record keeps advancing.
+    const view = welcome?.kind === 'welcome' ? welcome.view : null;
+    if (view === null || view.kind !== 'seated' || view.phase.kind !== 'playing') {
+      throw new Error('expected the human on turn in a playing phase');
+    }
+    const lead = view.phase.trick.leadSuit;
+    const card =
+      view.hand.find((c) => lead === null || c.suit === lead) ??
+      view.hand[0]!;
+    sock2.deliver({
+      kind: 'move',
+      playerId: 'human',
+      seq: 0,
+      basedOnStateVersion: welcome!.stateVersion,
+      move: { kind: 'play', seat: 0, card },
+    });
+    await flush();
+    const afterMove = lastView(sock2);
+    expect(afterMove.stateVersion).toBe(before.stateVersion + 1);
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    const later = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    expect(later.snapshot.stateVersion).toBeGreaterThan(before.stateVersion + 1);
+    expect(later.botIds).toEqual(rec.botIds);
+  });
+
+  it('a record it cannot restore is discarded and the room boots fresh', async () => {
+    const storage = new FakeStorage();
+    const good = newRoom(storage);
+    await connectAndJoin(good, 'human');
+    const rec = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    // Corrupt it: a snapshot for another game.
+    await storage.put(ROOM_STORAGE_KEY, {
+      ...rec,
+      snapshot: { ...rec.snapshot, match: { ...rec.snapshot.match, defId: 'hearts' } },
+    });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const room = newRoom(storage);
+    const sock = await connectAndJoin(room, 'human');
+    errors.mockRestore();
+    const welcome = sock.received().find((m) => m.kind === 'welcome');
+    expect(welcome?.kind === 'welcome' && welcome.resumed).toBe(false);
+    const fresh = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    expect(fresh.snapshot.match.defId).toBe('whist');
+  });
+});
+
+describe('MatchRoom: idle sweep keeps the record, purge deletes it', () => {
+  it('releases the live room after IDLE_TIMEOUT_MS, forgets it after PURGE_AFTER_MS', async () => {
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    const sock = await connectAndJoin(room, 'human');
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    expect(sock.closed).toBeNull();
+
+    // Ten minutes of silence: sockets closed, record kept, purge alarm armed.
+    vi.setSystemTime(Date.now() + 10 * 60 * 1000 + 1);
+    await room.alarm();
+    expect(sock.closed?.code).toBe(1001);
+    expect(await storage.get(ROOM_STORAGE_KEY)).toBeDefined();
+    expect(storage.alarmAt).not.toBeNull();
+
+    // A returning player before the purge restores the table.
+    const back = await connectAndJoin(room, 'human');
+    const welcome = back.received().find((m) => m.kind === 'welcome');
+    expect(welcome?.kind === 'welcome' && welcome.resumed).toBe(true);
+
+    // A day of silence: the record is purged (on a fresh instance, as after
+    // an eviction — the in-memory clock is empty and the record's is used).
+    vi.setSystemTime(Date.now() + PURGE_AFTER_MS + 1);
+    const evicted = newRoom(storage);
+    await evicted.alarm();
+    expect(await storage.get(ROOM_STORAGE_KEY)).toBeUndefined();
+  });
+});
