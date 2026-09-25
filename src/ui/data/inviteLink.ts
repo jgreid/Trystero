@@ -50,9 +50,9 @@ export function parseInviteHash(hash: string): InvitePayload | null {
   } catch {
     return null;
   }
-  // `role` is optional; when present it must be exactly the one value we
-  // understand. Anything else is a malformed (or tampered) link, not a seat.
+  // `role` is optional: absent or `seated` means take a seat, `spectator`
+  // means watch. Anything else is a malformed (or tampered) link, not a seat.
   const role = params.get('role');
-  if (role !== null && role !== 'spectator') return null;
+  if (role !== null && role !== 'seated' && role !== 'spectator') return null;
   return role === 'spectator' ? { wsUrl, gameId, role } : { wsUrl, gameId };
 }

@@ -53,11 +53,33 @@ export interface BotFillOptions {
   /** Called when the server throws while handling a bot message. */
   readonly onError?: (err: unknown, botId: PlayerId) => void;
   /**
-   * Re-seat bots on a server restored from a snapshot: these exact ids are
-   * already bound to seats, so each bot `rejoin`s instead of `join`ing.
-   * `count` is ignored (the list is the count).
+   * Use these exact ids instead of minting them (`count` is then the list's
+   * length). A host that persists the room mints them up front with
+   * `mintBotIds` so the record its bots' own joins commit already carries
+   * them.
+   */
+  readonly ids?: readonly PlayerId[];
+  /**
+   * Re-seat bots on a server restored from a snapshot: the ids are already
+   * bound to seats, so each bot `rejoin`s instead of `join`ing. Implies
+   * `ids`.
    */
   readonly resume?: readonly PlayerId[];
+}
+
+/**
+ * Bot playerIds for `fillSeatsWithBots`. A random suffix so a client can't
+ * pre-claim (or later impersonate) a bot seat by guessing a predictable id —
+ * not a credential (the reference deployment has none), just not an
+ * invitation.
+ */
+export function mintBotIds(count: number, seed: number): PlayerId[] {
+  const rng = mulberry32(seed);
+  return Array.from({ length: count }, (_, i) =>
+    `bot-${i + 1}-${Math.floor(rng.next() * 36 ** 6)
+      .toString(36)
+      .padStart(6, '0')}`,
+  );
 }
 
 export interface BotFillHandle {
@@ -75,24 +97,13 @@ export function fillSeatsWithBots(
 ): BotFillHandle {
   const strategy = opts.strategy ?? tacticianBot;
   const moveDelayMs = opts.moveDelayMs ?? 0;
-  const idRng = mulberry32(opts.seed);
   const timers = new Set<ReturnType<typeof setTimeout>>();
   let stopped = false;
 
-  const botIds: PlayerId[] = [];
   const resume = opts.resume ?? null;
-  const count = resume !== null ? resume.length : opts.count;
-  for (let i = 0; i < count; i++) {
-    // Random suffix so a client can't pre-claim (or later impersonate) a bot
-    // seat by guessing a predictable id. Not a credential — the reference
-    // deployment has none — just not an invitation.
-    const botId: PlayerId =
-      resume !== null
-        ? resume[i]!
-        : `bot-${i + 1}-${Math.floor(idRng.next() * 36 ** 6)
-            .toString(36)
-            .padStart(6, '0')}`;
-    botIds.push(botId);
+  const botIds: readonly PlayerId[] = resume ?? opts.ids ?? mintBotIds(opts.count, opts.seed);
+  for (let i = 0; i < botIds.length; i++) {
+    const botId = botIds[i]!;
 
     const deliver = (msg: ClientMessage): void => {
       if (stopped) return;

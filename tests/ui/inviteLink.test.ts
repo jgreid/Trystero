@@ -84,8 +84,15 @@ describe('spectator links', () => {
     expect(parsed && 'role' in parsed).toBe(false);
   });
 
-  it('rejects any role other than spectator', () => {
-    for (const bad of ['seated', 'admin', 'Spectator', '', 'dealer']) {
+  it('accepts an explicit seated role as the default', () => {
+    expect(parseInviteHash(`#join?ws=${encodeURIComponent(WS)}&game=hearts&role=seated`)).toEqual({
+      wsUrl: WS,
+      gameId: 'hearts',
+    });
+  });
+
+  it('rejects any role other than seated or spectator', () => {
+    for (const bad of ['admin', 'Spectator', '', 'dealer']) {
       expect(
         parseInviteHash(`#join?ws=${encodeURIComponent(WS)}&game=hearts&role=${bad}`),
       ).toBeNull();

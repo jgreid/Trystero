@@ -13,7 +13,7 @@
 //   - `onCommit` fires on every committed change and never on pings.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { InProcessServer, LocalClient, fillSeatsWithBots } from '../../src/server/index.js';
+import { InProcessServer, LocalClient, fillSeatsWithBots, mintBotIds } from '../../src/server/index.js';
 import type { ServerSnapshot } from '../../src/server/index.js';
 import { tacticianBot } from '../../src/bots/index.js';
 import { hearts, whist } from '../../src/games/index.js';
@@ -227,6 +227,55 @@ describe('InProcessServer: snapshot / restore', () => {
     }
   });
 
+  it('dispose() keeps the deferred deal, so a snapshot taken afterwards still restores it', () => {
+    vi.useFakeTimers();
+    try {
+      const original = stalledTable(whist, 63, { handSummaryMs: 4000 });
+      const p0 = new LocalClient({
+        playerId: 'p0',
+        bot: tacticianBot,
+        send: (msg) => original.server.handle(msg),
+        rng: mulberry32(63),
+        def: whist,
+      });
+      original.server.connect('p0', (m) => p0.receive(m));
+      p0.rejoin();
+      expect(original.server.isHoldingHandSummary()).toBe(true);
+      // Host teardown order: dispose, then persist.
+      original.server.dispose();
+      const snap = roundTrip(original.server.snapshot());
+      expect(snap.pendingAdvance).not.toBeNull();
+      const restored = InProcessServer.restore({ def: whist, rng: mulberry32(0), handSummaryMs: 4000 }, snap);
+      const pushes: StateMsg[] = [];
+      restored.connect('p0', (m) => {
+        if (m.kind === 'state') pushes.push(m);
+      });
+      vi.advanceTimersByTime(4000);
+      expect(pushes[0]?.view?.handNumber).toBe(2);
+      restored.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('refuses a snapshot whose mid-match scoring hand has no deferred deal (a room that could never advance)', () => {
+    const { server } = stalledTable(whist, 65, { handSummaryMs: 4000 });
+    const p0 = new LocalClient({
+      playerId: 'p0',
+      bot: tacticianBot,
+      send: (msg) => server.handle(msg),
+      rng: mulberry32(65),
+      def: whist,
+    });
+    server.connect('p0', (m) => p0.receive(m));
+    p0.rejoin();
+    const snap = server.snapshot();
+    expect(snap.hand?.phase.kind).toBe('scoring');
+    const wedged: ServerSnapshot = { ...snap, pendingAdvance: null };
+    expect(() => InProcessServer.restore({ def: whist, rng: mulberry32(0) }, wedged)).toThrow(/pending deal/);
+    server.dispose();
+  });
+
   it('falls back to the given PRNG when the snapshot has no state word', () => {
     // A PRNG that can't be captured (no `state()`): `rng` is null in the snapshot.
     const opaque: PRNG = { next: () => 0.5, nextInt: (n) => Math.floor(0.5 * n) };
@@ -293,6 +342,20 @@ describe('InProcessServer: onCommit', () => {
     // The deal commit, then the bots' hand-2 moves.
     expect(commits).toBeGreaterThan(atHold);
     server.dispose();
+  });
+});
+
+describe('fillSeatsWithBots: ids', () => {
+  it('seats the ids the host minted, so a record written on the bots\' own joins carries them', () => {
+    const server = new InProcessServer({ def: whist, rng: mulberry32(103) });
+    const ids = mintBotIds(3, 9);
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(3);
+    for (const id of ids) expect(id).toMatch(/^bot-\d-[0-9a-z]{6}$/);
+    const fill = fillSeatsWithBots(server, { def: whist, count: 3, seed: 9, ids });
+    expect(fill.botIds).toEqual(ids);
+    expect(server.snapshot().seatBindings.map(([, pid]) => pid)).toEqual(ids);
+    fill.stop();
   });
 });
 

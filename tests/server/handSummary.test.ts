@@ -154,12 +154,15 @@ describe('InProcessServer: hand-summary pause', () => {
     expect(server.getMatch().winners).not.toBeNull();
   });
 
-  it('dispose() cancels the pending deal', () => {
+  it('dispose() cancels the timer but keeps the deferred deal for snapshot()', () => {
     const { server, states } = table({ handSummaryMs: 4000 });
     expect(server.isHoldingHandSummary()).toBe(true);
     const pushes = states().length;
     server.dispose();
-    expect(server.isHoldingHandSummary()).toBe(false);
+    // Still "holding": the deal is deferred, not dropped (snapshot.test.ts
+    // covers restoring it). Only the timer is gone, so nothing fires.
+    expect(server.isHoldingHandSummary()).toBe(true);
+    expect(server.snapshot().pendingAdvance).not.toBeNull();
     vi.advanceTimersByTime(10_000);
     expect(states().length).toBe(pushes);
     expect(server.getMatch().handNumber).toBe(0);

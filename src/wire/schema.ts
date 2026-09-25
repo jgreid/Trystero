@@ -10,6 +10,9 @@
 //     as an InvalidMoveError or worse, so we validate every field with zod.
 //   - Discriminated unions over `kind` give us per-message-shape narrowing
 //     for free, so the server reducer never has to defensively type-check.
+//   - `zod/mini`, not `zod`: the functional, tree-shakeable API. This module
+//     ships in the browser's lazy remote chunk, and zod 4's classic API costs
+//     ~26 KB gz there against mini's ~5 (zod 3 was ~13).
 //
 // Validation policy:
 //   - ClientMessage schemas are **strict**: every field is validated.
@@ -19,7 +22,7 @@
 //     malformed *incoming* messages from clients.
 //   - Both are total functions: any input → ok | structured error. No throws.
 
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type {
   Bid,
   Card,
@@ -53,16 +56,19 @@ const seatIndexSchema = z.union([
 
 const suitSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'wizard', 'jester']);
 
+const nonEmptyString = () => z.string().check(z.minLength(1));
+const nonNegativeInt = () => z.int().check(z.nonnegative());
+
 const cardSchema = z.object({
   suit: suitSchema,
-  rank: z.number().int(),
-  id: z.string().min(1),
+  rank: z.int(),
+  id: nonEmptyString(),
 });
 
-const bidSchema = z.number().int().min(0);
+const bidSchema = nonNegativeInt();
 
-// Length-4 tuple helper. `z.tuple` is exact-length in v3.
-const seatTuple = <T extends z.ZodTypeAny>(item: T) =>
+// Length-4 tuple helper (`z.tuple` is exact-length: no extra or missing items).
+const seatTuple = <T extends z.ZodMiniType>(item: T) =>
   z.tuple([item, item, item, item]);
 
 // ─── Move ───────────────────────────────────────────────────────────────────
@@ -113,42 +119,42 @@ const moveSchema = z.discriminatedUnion('kind', [
 
 const clientJoinSchema = z.object({
   kind: z.literal('join'),
-  wireVersion: z.number().int(),
-  playerId: z.string().min(1),
-  displayName: z.string().optional(),
+  wireVersion: z.int(),
+  playerId: nonEmptyString(),
+  displayName: z.optional(z.string()),
 });
 
 const clientRejoinSchema = z.object({
   kind: z.literal('rejoin'),
-  wireVersion: z.number().int(),
-  playerId: z.string().min(1),
-  lastStateVersion: z.number().int().nonnegative(),
+  wireVersion: z.int(),
+  playerId: nonEmptyString(),
+  lastStateVersion: nonNegativeInt(),
 });
 
 const clientSpectateSchema = z.object({
   kind: z.literal('spectate'),
-  wireVersion: z.number().int(),
-  playerId: z.string().min(1),
-  displayName: z.string().optional(),
+  wireVersion: z.int(),
+  playerId: nonEmptyString(),
+  displayName: z.optional(z.string()),
 });
 
 const clientLeaveSchema = z.object({
   kind: z.literal('leave'),
-  playerId: z.string().min(1),
+  playerId: nonEmptyString(),
 });
 
 const clientMoveSchema = z.object({
   kind: z.literal('move'),
-  playerId: z.string().min(1),
-  seq: z.number().int().nonnegative(),
-  basedOnStateVersion: z.number().int().nonnegative(),
+  playerId: nonEmptyString(),
+  seq: nonNegativeInt(),
+  basedOnStateVersion: nonNegativeInt(),
   move: moveSchema,
 });
 
 const clientPingSchema = z.object({
   kind: z.literal('ping'),
-  playerId: z.string().min(1),
-  timestamp: z.number().int(),
+  playerId: nonEmptyString(),
+  timestamp: z.int(),
 });
 
 const clientMessageSchema = z.discriminatedUnion('kind', [
@@ -169,29 +175,29 @@ const matchViewSchema = z.object({
   defId: z.string(),
   targetScore: z.number(),
   cumulativeScores: seatTuple(z.number()),
-  handNumber: z.number().int(),
+  handNumber: z.int(),
   dealer: seatIndexSchema,
-  winners: z.array(seatIndexSchema).nullable(),
+  winners: z.nullable(z.array(seatIndexSchema)),
   // Cross-hand accumulator (Spades bags); passed through without deep validation.
-  aux: z.record(z.string(), z.unknown()).optional(),
+  aux: z.optional(z.record(z.string(), z.unknown())),
 });
 
 const serverWelcomeSchema = z.object({
   kind: z.literal('welcome'),
-  wireVersion: z.number().int(),
-  seat: seatIndexSchema.nullable(),
+  wireVersion: z.int(),
+  seat: z.nullable(seatIndexSchema),
   playerId: z.string(),
-  stateVersion: z.number().int().nonnegative(),
+  stateVersion: nonNegativeInt(),
   resumed: z.boolean(),
   match: matchViewSchema,
-  view: z.unknown().nullable(),
+  view: z.nullable(z.unknown()),
 });
 
 const serverStateSchema = z.object({
   kind: z.literal('state'),
-  stateVersion: z.number().int().nonnegative(),
+  stateVersion: nonNegativeInt(),
   match: matchViewSchema,
-  view: z.unknown().nullable(),
+  view: z.nullable(z.unknown()),
 });
 
 const serverErrorSchema = z.object({
@@ -211,7 +217,7 @@ const serverErrorSchema = z.object({
     'role-conflict',
   ]),
   message: z.string(),
-  seq: z.number().int().optional(),
+  seq: z.optional(z.int()),
 });
 
 const serverPongSchema = z.object({
@@ -284,10 +290,10 @@ export function parseServerMessage(parsed: unknown): SchemaResult<ServerMessage>
   return { ok: true, value: msg };
 }
 
-function firstIssue(err: z.ZodError): string {
+function firstIssue(err: z.core.$ZodError): string {
   const issue = err.issues[0];
   if (!issue) return 'schema rejection';
-  const path = issue.path.length > 0 ? issue.path.join('.') : '<root>';
+  const path = issue.path.length > 0 ? issue.path.map(String).join('.') : '<root>';
   return `${path}: ${issue.message}`;
 }
 
