@@ -35,6 +35,7 @@ export function NetworkTab({
   onChangeRemoteUrl,
   onChangeLobbyUrl,
   onChangeRemoteRole,
+  onChangeRemoteRoom,
 }: {
   readonly mode: MatchMode;
   readonly gameId: GameId;
@@ -45,6 +46,8 @@ export function NetworkTab({
   readonly onChangeRemoteUrl: (u: string) => void;
   readonly onChangeLobbyUrl: (u: string) => void;
   readonly onChangeRemoteRole: (r: RemoteRole) => void;
+  /** Set the room URL and the join role in ONE settings write (see SettingsModal). */
+  readonly onChangeRemoteRoom: (u: string, r: RemoteRole) => void;
 }) {
   // Seats reserved for server-side bots at match creation. Default 3: the
   // most common case is one human who wants to play right now.
@@ -70,9 +73,9 @@ export function NetworkTab({
       // Point remote mode at the fresh room, but DON'T flip the mode here —
       // flipping unmounts this modal (App swaps to RemoteApp) and would
       // vanish the invite link before it can be copied. Creating a match
-      // means taking a seat at it.
-      onChangeRemoteUrl(wsUrl);
-      onChangeRemoteRole('seated');
+      // means taking a seat at it — one write for both fields, since two
+      // successive setters would each spread the same stale snapshot.
+      onChangeRemoteRoom(wsUrl, 'seated');
       if (typeof window === 'undefined') {
         setInvite(wsUrl);
       } else {

@@ -56,6 +56,12 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
   const setRemoteUrl = (remoteUrl: string) => onChange({ ...settings, remoteUrl });
   const setLobbyUrl = (lobbyUrl: string) => onChange({ ...settings, lobbyUrl });
   const setRemoteRole = (remoteRole: RemoteRole) => onChange({ ...settings, remoteRole });
+  // One write for both fields: `onChange` replaces the whole snapshot and each
+  // setter above spreads the SAME `settings` closure, so two back-to-back calls
+  // would have the second silently undo the first (the freshly minted room URL
+  // lost to a stale spread). Creating a match sets the room and the role together.
+  const setRemoteRoom = (remoteUrl: string, remoteRole: RemoteRole) =>
+    onChange({ ...settings, remoteUrl, remoteRole });
   const setTargetScore = (targetScore: number | undefined) => {
     if (targetScore === undefined) {
       const { targetScore: _ts, ...rest } = settings;
@@ -177,6 +183,7 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
               onChangeRemoteUrl={setRemoteUrl}
               onChangeLobbyUrl={setLobbyUrl}
               onChangeRemoteRole={setRemoteRole}
+              onChangeRemoteRoom={setRemoteRoom}
             />
           )}
         </div>

@@ -7,8 +7,9 @@ import { defineConfig, devices } from '@playwright/test';
 // `npx playwright test` in another (Playwright detects the running server
 // at port 5173 via `reuseExistingServer`).
 const PORT = 4173;
-// bin/e2e-room-server.ts (remote-mode spec). Keep in sync with E2E_ROOM_PORT.
-const ROOM_PORT = 8788;
+// bin/e2e-room-server.ts (remote-mode spec) — it and e2e/remote.spec.ts read
+// the same E2E_ROOM_PORT override, so one env var moves all three.
+const ROOM_PORT = Number(process.env.E2E_ROOM_PORT ?? 8788);
 
 export default defineConfig({
   testDir: './e2e',

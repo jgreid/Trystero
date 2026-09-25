@@ -114,6 +114,15 @@ export class MatchRoom implements DurableObject {
   private matchId: string | null = null;
   private def: GameDef | null = null;
   /**
+   * Ids of the server-side bots bound to seats — what the record carries so a
+   * restore can re-seat them. Tracked here rather than read off `botFill`,
+   * because the bots' own joins/rejoins commit (and persist) BEFORE
+   * `fillSeatsWithBots` returns its handle: on a resume the ids are known up
+   * front and set first; on a fresh fill they are minted inside the call, so
+   * `maybeFillBots` persists once more after assigning them.
+   */
+  private botIds: readonly string[] = [];
+  /**
    * Seats reserved for server-side bots, from the room URL's `bots` param
    * (minted by the lobby's create-match, read once at boot). Bots are seated
    * lazily on the first human `join` — not at boot — so the creating human
@@ -241,19 +250,25 @@ export class MatchRoom implements DurableObject {
    */
   async alarm(): Promise<void> {
     const now = Date.now();
-    let lastActivity = this.lastActivity;
-    if (this.server === null) {
-      const saved = await this.state.storage.get<PersistedRoom>(ROOM_STORAGE_KEY);
-      if (saved === undefined) return; // nothing to sweep
-      lastActivity = Math.max(lastActivity, saved.lastActivity);
-    }
-    const idleFor = now - lastActivity;
-    if (idleFor < IDLE_TIMEOUT_MS) {
-      // Activity since the alarm was armed — re-arm for the remaining window.
-      await this.state.storage.setAlarm(now + (IDLE_TIMEOUT_MS - idleFor));
+    if (this.server !== null) {
+      const idleFor = now - this.lastActivity;
+      if (idleFor < IDLE_TIMEOUT_MS) {
+        // Activity since the alarm was armed — re-arm for the remaining window.
+        await this.state.storage.setAlarm(now + (IDLE_TIMEOUT_MS - idleFor));
+        return;
+      }
+      // Write the record once more so its activity clock reflects the last
+      // ping/connect (only commits persist otherwise), then release.
+      this.persist();
+      this.releaseRoom();
+      await this.state.storage.setAlarm(now + (PURGE_AFTER_MS - idleFor));
       return;
     }
-    this.releaseRoom();
+    // Already released (or a fresh instance woken just for this alarm): the
+    // only remaining question is the purge, judged by the record's own clock.
+    const saved = await this.state.storage.get<PersistedRoom>(ROOM_STORAGE_KEY);
+    if (saved === undefined) return; // nothing to sweep
+    const idleFor = now - saved.lastActivity;
     if (idleFor >= PURGE_AFTER_MS) {
       await this.state.storage.delete(ROOM_STORAGE_KEY);
       return;
@@ -263,16 +278,22 @@ export class MatchRoom implements DurableObject {
 
   /** Close sockets and drop the live room; the persisted record is untouched. */
   private releaseRoom(): void {
-    for (const ws of this.socketsByPlayer.values()) {
+    // Forget the sockets BEFORE closing them: their close events route through
+    // releaseSocket, whose "still the active socket?" guard must fail here —
+    // otherwise a server-initiated close would count as player activity and
+    // push the record's clock (and the purge) out by a sweep interval.
+    const sockets = [...this.socketsByPlayer.values()];
+    this.socketsByPlayer.clear();
+    for (const ws of sockets) {
       try {
         ws.close(1001, 'idle timeout');
       } catch {
         /* already closing/closed */
       }
     }
-    this.socketsByPlayer.clear();
     this.botFill?.stop();
     this.botFill = null;
+    this.botIds = [];
     this.server?.dispose();
     this.server = null;
     this.matchKey = null;
@@ -309,6 +330,11 @@ export class MatchRoom implements DurableObject {
   private restoreRoom(saved: PersistedRoom): boolean {
     const def = gameDefForId(saved.gameId);
     if (def === null) return false;
+    // A concluded match is not worth restoring: every seat is still bound, so
+    // a friend reopening the invite link would get `table-full` for a day.
+    // Boot fresh instead — the room URL becomes a new match, as it always did
+    // once the old room had been evicted.
+    if (saved.snapshot.match.winners !== null) return false;
     let server: InProcessServer;
     try {
       server = InProcessServer.restore(this.serverOptions(def), saved.snapshot);
@@ -327,6 +353,7 @@ export class MatchRoom implements DurableObject {
     this.botCount = saved.botCount;
     this.lastActivity = saved.lastActivity;
     this.server = server;
+    this.botIds = saved.botIds;
     if (saved.botIds.length > 0) {
       this.botFill = fillSeatsWithBots(server, {
         ...this.botFillOptions(def),
@@ -379,21 +406,29 @@ export class MatchRoom implements DurableObject {
   private persist(): void {
     const server = this.server;
     if (server === null || this.gameId === null || this.matchId === null) return;
+    const logFailure = (err: unknown): void => {
+      console.error('[MatchRoom] persist failed', {
+        matchKey: this.matchKey,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    };
+    if (server.isOver()) {
+      // The match is done: the live instance still replays `matchOver` to
+      // anyone who reconnects, but there is nothing to resume after a restart
+      // (see restoreRoom). Drop the record so the room URL can host a new match.
+      this.state.storage.delete(ROOM_STORAGE_KEY).catch(logFailure);
+      return;
+    }
     const record: PersistedRoom = {
       version: 1,
       gameId: this.gameId,
       matchId: this.matchId,
       botCount: this.botCount,
-      botIds: this.botFill?.botIds ?? [],
+      botIds: this.botIds,
       lastActivity: this.lastActivity,
       snapshot: server.snapshot(),
     };
-    this.state.storage.put(ROOM_STORAGE_KEY, record).catch((err: unknown) => {
-      console.error('[MatchRoom] persist failed', {
-        matchKey: this.matchKey,
-        err: err instanceof Error ? err.message : String(err),
-      });
-    });
+    this.state.storage.put(ROOM_STORAGE_KEY, record).catch(logFailure);
   }
 
   private wireSocketToServer(ws: WebSocket, playerId: string): void {
@@ -557,8 +592,9 @@ export class MatchRoom implements DurableObject {
     const count = Math.min(this.botCount, 4 - seated);
     if (count <= 0) return;
     this.botFill = fillSeatsWithBots(server, { ...this.botFillOptions(this.def), count });
-    // The bots' joins committed before `this.botFill` existed, so the record
-    // written then has no bot ids; write it again now that it can carry them.
+    // The bots' joins committed before their ids were known, so the record
+    // written then has none; carry them now and write it again.
+    this.botIds = this.botFill.botIds;
     this.persist();
   }
 
@@ -572,5 +608,10 @@ export class MatchRoom implements DurableObject {
     if (this.socketsByPlayer.get(playerId) !== ws) return;
     this.socketsByPlayer.delete(playerId);
     this.server?.disconnect(playerId);
+    // Record the activity clock at the moment a player leaves: pings don't
+    // persist, so without this a table that idled with tabs open would look
+    // to the purge like it went silent at its last move.
+    this.markActivity();
+    this.persist();
   }
 }

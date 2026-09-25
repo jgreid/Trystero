@@ -12,7 +12,8 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
-const ROOM_PORT = 8788;
+// Same default as bin/e2e-room-server.ts and playwright.config.ts.
+const ROOM_PORT = Number(process.env['E2E_ROOM_PORT'] ?? 8788);
 
 function freshRoom(gameId: string): string {
   const id = `pw-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

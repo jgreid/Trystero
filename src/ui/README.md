@@ -77,9 +77,14 @@ src/ui/
 - **`useRemoteMatch`** is the server-authoritative bridge for remote mode.
   It mirrors `useMatch`'s surface (`match`, `hand`, `submit`) but the state
   arrives as wire pushes — `submit` sends a move and the authoritative state
-  comes back from the server. There is no local bot driver. `data/remoteView.ts`
-  synthesizes the table inputs the wire protocol doesn't carry (display names,
-  per-seat strategy ids, turn gating).
+  comes back from the server. There is no local bot driver. It does own the
+  trick-hold beat: a push that completes a trick is rendered and held ~1.4 s,
+  pushes arriving meanwhile are buffered (newest wins), and `submit` refuses
+  during the hold. `data/remoteView.ts` synthesizes the table inputs the wire
+  protocol doesn't carry (display names, per-seat strategy ids, turn gating).
+  `RemoteApp` shows the hand summary for a `scoring` push (the server pauses
+  before dealing on) and takes the join role (player / spectator) from
+  `settings.remoteRole`.
 - **`useSettings`** is the settings + persistence layer. Reads/writes
   `trystero:v1`. Exposes `persistGame(snapshot)` so `LocalApp` can mirror
   the live match state.

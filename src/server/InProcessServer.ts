@@ -394,8 +394,7 @@ export class InProcessServer {
     // concurrency check, so clearing it on rejoin is safe for both the Node
     // WsClient (its seq keeps climbing, still > -1) and the browser (restarts at
     // 0 > -1). This path also covers handleJoin's join→rejoin routing.
-    this.lastSeqByPlayer.delete(msg.playerId);
-    this.opts.onCommit?.();
+    if (this.lastSeqByPlayer.delete(msg.playerId)) this.opts.onCommit?.();
     this.sendTo(msg.playerId, {
       kind: 'welcome',
       wireVersion: WIRE_VERSION,
@@ -467,8 +466,12 @@ export class InProcessServer {
     // transport (a `disconnect`, which keeps the binding for `rejoin`) rather
     // than `leave`. Production deployments that need graceful mid-hand exit
     // should add bot backfill or a match-abort transition (see STAGE3_PROTOCOL).
+    let changed = false;
     for (const [seat, pid] of this.seatBindings) {
-      if (pid === msg.playerId) this.seatBindings.delete(seat);
+      if (pid === msg.playerId) {
+        this.seatBindings.delete(seat);
+        changed = true;
+      }
     }
     this.spectators.delete(msg.playerId);
     this.sinks.delete(msg.playerId);
@@ -478,8 +481,10 @@ export class InProcessServer {
     // `out-of-order-seq` against the stale cursor, and the map would grow
     // unbounded across churned players. (A transport `disconnect` keeps the
     // cursor so an in-session `rejoin` stays monotonic — only `leave` clears.)
-    this.lastSeqByPlayer.delete(msg.playerId);
-    this.opts.onCommit?.();
+    if (this.lastSeqByPlayer.delete(msg.playerId)) changed = true;
+    // Only a real change commits: a `leave` from an unseated id (a spectator,
+    // a socket that never joined) must not cost the host a snapshot + write.
+    if (changed) this.opts.onCommit?.();
   }
 
   private handlePing(msg: ClientPing): void {

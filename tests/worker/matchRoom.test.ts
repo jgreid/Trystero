@@ -219,6 +219,57 @@ describe('MatchRoom: persistence across a restart', () => {
     expect(later.botIds).toEqual(rec.botIds);
   });
 
+  it('the record keeps its bot ids when a spectator is the first to reconnect', async () => {
+    // Regression: the bots' rejoins committed (and persisted) before the room
+    // knew their ids, so a spectator-first restore wrote botIds: [] — and the
+    // NEXT restore then seated no bots against four still-bound seats.
+    const storage = new FakeStorage();
+    const room1 = newRoom(storage);
+    await connectAndJoin(room1, 'human');
+    const rec = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    expect(rec.botIds).toHaveLength(3);
+
+    const room2 = newRoom(storage);
+    const res = (await room2.fetch(upgradeRequest({ ...ROOM, playerId: 'watcher', bots: '3' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    lastPair!.server.deliver({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+    await flush();
+    const afterSpectate = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    expect(afterSpectate.botIds).toEqual(rec.botIds);
+
+    // And a third restart still seats them.
+    const room3 = newRoom(storage);
+    const sock = await connectAndJoin(room3, 'human');
+    const welcome = sock.received().find((m) => m.kind === 'welcome');
+    expect(welcome?.kind === 'welcome' && welcome.resumed).toBe(true);
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    const later = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    expect(later.botIds).toEqual(rec.botIds);
+  });
+
+  it('a concluded match is not restored: the room URL hosts a fresh match', async () => {
+    const storage = new FakeStorage();
+    await connectAndJoin(newRoom(storage), 'human');
+    const rec = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    await storage.put(ROOM_STORAGE_KEY, {
+      ...rec,
+      snapshot: { ...rec.snapshot, match: { ...rec.snapshot.match, winners: [0, 2] } },
+    });
+    const room = newRoom(storage);
+    // The fresh boot reads the room config from THIS connection: two bot
+    // seats, so a seat stays open for the friend below.
+    const sock = await connectAndJoin(room, 'human', '2');
+    const welcome = sock.received().find((m) => m.kind === 'welcome');
+    expect(welcome?.kind === 'welcome' && welcome.resumed).toBe(false);
+    // A friend with a new id can take a seat (the old bindings are gone).
+    const friend = await connectAndJoin(room, 'friend', '2');
+    const w2 = friend.received().find((m) => m.kind === 'welcome');
+    expect(w2?.kind).toBe('welcome');
+    const fresh = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    expect(fresh.snapshot.match.winners).toBeNull();
+  });
+
   it('a record it cannot restore is discarded and the room boots fresh', async () => {
     const storage = new FakeStorage();
     const good = newRoom(storage);
@@ -249,12 +300,30 @@ describe('MatchRoom: idle sweep keeps the record, purge deletes it', () => {
     await flush();
     expect(sock.closed).toBeNull();
 
-    // Ten minutes of silence: sockets closed, record kept, purge alarm armed.
-    vi.setSystemTime(Date.now() + 10 * 60 * 1000 + 1);
+    // A spectator attaches and stays connected (but silent) throughout.
+    const res = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'watcher', bots: '3' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    const watcher = lastPair!.server;
+    watcher.deliver({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+
+    // The player closes the tab an hour later: the record's activity clock
+    // moves to that moment (pings never persist; the socket close does).
+    vi.setSystemTime(Date.now() + 60 * 60 * 1000);
+    const closedAt = Date.now();
+    sock.close(1001, 'tab closed');
+    await flush();
+    expect((await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.lastActivity).toBe(closedAt);
+
+    // Ten minutes of silence: live room released (the watcher's socket is
+    // closed by the sweep — which must NOT count as activity), record kept,
+    // purge alarm armed relative to the real last activity.
+    vi.setSystemTime(closedAt + 10 * 60 * 1000 + 1);
     await room.alarm();
-    expect(sock.closed?.code).toBe(1001);
-    expect(await storage.get(ROOM_STORAGE_KEY)).toBeDefined();
-    expect(storage.alarmAt).not.toBeNull();
+    await flush();
+    expect(watcher.closed?.code).toBe(1001);
+    const kept = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    expect(kept.lastActivity).toBe(closedAt);
+    expect(storage.alarmAt).toBe(closedAt + PURGE_AFTER_MS);
 
     // A returning player before the purge restores the table.
     const back = await connectAndJoin(room, 'human');

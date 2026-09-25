@@ -239,13 +239,20 @@ server/rejoin.test.ts  — seat survives disconnect; rejoin returns resumed=true
 server/spectator.test.ts — spectator subscribes without consuming a seat; never sees opponent cards
 server/wsServer.test.ts — WebSocket transport integration: real frames, rejoin after socket drop, bad-input handling
 server/botFill.test.ts — server-side bot fill: lone human plays to completion, seat clamping, stop()
+server/handSummary.test.ts — hand-summary pause: scoring push then deal (+2), moves rejected meanwhile, rejoin, dispose(), bot fill through the pause
+server/snapshot.test.ts — snapshot/restore: identical views + next state, PRNG continuity, re-armed hold, onCommit cadence, bot-fill resume
+prng.test.ts           — mulberry32 state capture resumes the exact stream
 ui/inMemoryRemoteTransport.test.ts — RemoteTransport contract end-to-end against InProcessServer
 ui/remoteTransport.test.ts — withPlayerId: the ?playerId= half of the Worker handshake
 ui/remoteView.test.ts  — remote view-model: seat-name/strategy synthesis, turn gating vs engine output
 ui/inviteLink.test.ts  — invite build/parse round-trip; hostile-fragment rejection (schemes, ids)
 ui/lobby.test.ts       — lobby-address normalization; create-match contract vs stubbed fetch
+ui/networkTab.test.tsx — create-match writes room URL + role in one settings write
+ui/remoteTrickHold.test.tsx — client trick hold: recorded pushes replayed; buffer newest-wins; submit refused; welcome clears
 ui/components.test.tsx — React Testing Library (jsdom): LiveAnnouncer ARIA + re-announce, SpeechBubble, ShortcutsHint, PostHorn
 worker/routing.test.ts — gameDefForId catalog mapping; lobby path regex (no traversal, alnum + _-); bot-count parsing
+worker/matchRoom.test.ts — the Durable Object under a fake runtime: record on commit, restore across a restart, spectator-first restore, concluded match not restored, idle sweep + purge
+e2e/remote.spec.ts     — Playwright: invite link → bot-filled table → a card round-trips; spectator link watches without a seat
 ```
 
 Bot-strength regression numbers (`tests/botStrength.test.ts`, MATCHES=30 to

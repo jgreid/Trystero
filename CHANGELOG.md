@@ -47,7 +47,22 @@ too, and a read-only spectator link can be shared alongside the invite.
   pauses, `dispose()`, synchronous default, bot fill through the pause);
   `ui/remoteTrickHold.test.tsx` (real recorded pushes replayed: hold, buffer
   newest-wins, chained holds, submit refused, welcome clears, `0` disables);
-  `ui/inviteLink.test.ts` and `persistence.test.ts` gain the spectator role.
+  `ui/inviteLink.test.ts` and `persistence.test.ts` gain the spectator role;
+  `ui/networkTab.test.tsx` pins that creating a match writes the room URL and
+  the join role in one settings write (two successive single-field setters
+  each spread the same stale snapshot, and the second undid the first).
+
+### Added — remote-mode Playwright spec (ROADMAP item 3c)
+
+- `e2e/remote.spec.ts`: an invite link seats a real browser at a bot-filled
+  table, a card round-trips through the server, and the trick counter
+  advances; a spectator link watches the same room without a seat. Backed by
+  `bin/e2e-room-server.ts`, a Node stand-in for the Worker (same
+  `/match/:gameId/:roomId/ws?playerId=` contract, one isolated room per test
+  attempt, three server-side bots, a short hand-summary pause), started by
+  `playwright.config.ts` alongside the preview server. `E2E_ROOM_PORT` moves
+  all three off the default 8788.
+
 ### Added — Worker state persistence (ROADMAP item 3b)
 
 - **A restarted room resumes where it was.** `InProcessServer` gains
@@ -67,10 +82,14 @@ too, and a read-only spectator link can be shared alongside the invite.
   dealt next hand of a hold in progress rides in the snapshot too.
 - **Record lifecycle.** The idle sweep (10 min of inbound silence) now only
   releases the live room — sockets, bots, timers — and keeps the record so a
-  returning player resumes; a room silent for 24 h is purged. A record the
-  server can't restore (a game no longer shipped, a foreign snapshot) is
-  discarded and the room boots fresh instead of wedging. Hibernation remains
-  future work (the room's timers would need re-deriving on wake).
+  returning player resumes; a room silent for 24 h is purged, judged from the
+  record's own activity clock (refreshed on every commit, on each socket
+  close, and at the sweep, so a table that idled with tabs open is not
+  purged early). A concluded match is never persisted or restored — the room
+  URL hosts a fresh match, as before — and a record the server can't restore
+  (a game no longer shipped, a foreign snapshot) is discarded and the room
+  boots fresh instead of wedging. Hibernation remains future work (the
+  room's timers would need re-deriving on wake).
 
 ### Tests
 
@@ -80,17 +99,10 @@ too, and a read-only spectator link can be shared alongside the invite.
   bot-fill `resume` to completion); `prng.test.ts` (state capture);
   `worker/matchRoom.test.ts` drives the real Durable Object class under a
   fake runtime: join → bots → record; a second instance on the same storage
-  restores the identical hand and plays on; a corrupt record boots fresh;
-  the idle sweep keeps the record and the purge deletes it.
-
-- **Remote-mode Playwright spec** (`e2e/remote.spec.ts`, ROADMAP item 3c):
-  an invite link seats a real browser at a bot-filled table, a card
-  round-trips through the server, and the trick counter advances; a
-  spectator link watches the same room without a seat. Backed by
-  `bin/e2e-room-server.ts`, a Node stand-in for the Worker (same
-  `/match/:gameId/:roomId/ws?playerId=` contract, one isolated room per test
-  attempt, three server-side bots, a short hand-summary pause), started by
-  `playwright.config.ts` alongside the preview server.
+  restores the identical hand and plays on; a spectator-first restore keeps
+  the bot ids; a concluded match boots fresh; a corrupt record boots fresh;
+  a socket close moves the activity clock; the idle sweep keeps the record
+  and the purge deletes it.
 
 ## 2.4.0 — 2026-09-25
 
