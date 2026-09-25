@@ -10,7 +10,7 @@ rules verification record, and `CHANGELOG.md` is the authoritative history.
 ## Commands
 
 ```sh
-npm run typecheck          # engine + UI (tsc --noEmit)
+npm run typecheck          # engine + UI, on TypeScript 7's native tsc (see below)
 npm run worker:typecheck   # the Cloudflare Worker project (needs `cd worker && npm install` once)
 npm run lint               # eslint src tests bench bin   (e2e/ is not linted)
 npm test                   # vitest — ~2.5 min, the smoke suite dominates
@@ -19,6 +19,14 @@ npm run ui:build && npm run bundle:check   # production bundle + gzipped size bu
 npm run test:e2e           # Playwright (starts vite preview + bin/e2e-room-server.ts)
 npm run bench -- 300 --strict --strategist=full   # the weekly CI gate, ~8 min
 ```
+
+Two TypeScript packages are installed on purpose: `typescript-native`
+(an npm alias for `typescript@7`, the Go compiler — no JavaScript API) runs
+`tsc` for `typecheck` and `build`, and `typescript` (6.x, the last JS-based
+line) exists only because ESLint's TypeScript parser needs the compiler API.
+Do not "fix" the duplication; drop `typescript` 6 once typescript-eslint
+supports 7. The build and test runners transpile with esbuild/oxc and use
+neither.
 
 Before pushing, run typecheck, worker typecheck, lint, `npm test`, and the
 bundle check. CI runs all of them on Node 22 and 24, plus e2e, on every PR;

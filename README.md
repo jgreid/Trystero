@@ -134,8 +134,8 @@ A 20-minute manual pass covers the surface area no headless test can:
 ### All scripts
 
 ```sh
-npm run typecheck         # tsc --noEmit (engine + UI projects)
-npm run worker:typecheck  # tsc --noEmit for the Cloudflare Worker project
+npm run typecheck         # TypeScript 7 native tsc --noEmit (engine + UI projects)
+npm run worker:typecheck  # same, for the Cloudflare Worker project
 npm test                  # vitest run — engine + UI + wire + worker unit tests
 npm run test:watch        # vitest in watch mode
 npm run test:e2e          # Playwright browser smoke (needs `npm run test:e2e:install` first)
