@@ -23,6 +23,9 @@ src/ui/
 │   ├── BotPanel.tsx         seat tile (name / score / hand-count / dealer / strategy)
 │   ├── BidPicker.tsx        bid input with hook-rule disable
 │   ├── BidBadge.tsx         per-seat bid display (compact + wide variants)
+│   ├── AuctionBox.tsx       Bridge: call picker (level/strain, pass/double/redouble)
+│   ├── AuctionLedger.tsx    Bridge: the auction so far, by seat
+│   ├── VulnerabilityBadge.tsx Bridge: this board's NS/EW vulnerability
 │   ├── HandFan.tsx          viewer-seat cards with legal-move gating + keyboard nav
 │   ├── DummyHand.tsx        Bridge: exposed dummy, face-up to all after the opening lead
 │   ├── DeclarerPeek.tsx     Bridge: declarer's hand, read-only, shown to a human dummy
@@ -63,6 +66,10 @@ src/ui/
     ├── handoff.ts           hot-seat state-machine (pure)
     ├── strategyMeta.ts      strategyId → short label + tooltip
     ├── persistence.ts       trystero:v1 localStorage I/O
+    ├── auctionLedger.ts     Bridge auction → ledger rows (pure)
+    ├── formatScore.ts       score formatting
+    ├── lobby.ts             create-match client (address normalization, fetch contract)
+    ├── inviteLink.ts        #join?ws=…&game=…[&role=spectator] build / parse
     ├── tournament.ts        sync + chunked run; per-hand result + stats
     ├── names.ts             Pynchon-themed bot names + BOT_SPEED_MS
     ├── botLines.ts          v3.0 personality lines + frequencies
@@ -124,8 +131,9 @@ modal pick up new entries automatically via the catalog.
   Esc-to-close. `SettingsModal`, `HandSummaryModal`, `ReplayViewer`,
   `TournamentSummary`, and `HandoffOverlay` render their own `role="dialog"`
   chrome and do not yet share this trap.
-- Seat 0's hand fan is keyboard-navigable: arrow keys move focus, Enter
-  plays. Disabled cards have `aria-disabled="true"`.
+- The viewer's hand fan is keyboard-navigable: every legal card is a native
+  button, so Tab / Shift+Tab move focus and Enter / Space play. Disabled cards
+  have `aria-disabled="true"`.
 
 ## Theming
 

@@ -6,8 +6,9 @@ specifies the **shape** of messages exchanged between client and server. The
 shape is transport-agnostic.
 
 A reference WebSocket transport ships in `src/server/transport/`
-(Node-side via the `ws` package). Cloudflare Workers / Durable Objects is
-the next deployment target; the wire format is unchanged.
+(Node-side via the `ws` package); the Cloudflare Workers / Durable Objects
+deployment ships under `worker/` (see the Cloudflare section below). The
+wire format is the same on every transport.
 
 ## Trust model
 
@@ -56,14 +57,18 @@ production deployment should add:
 
 The Worker adds production guards the in-process server doesn't need: a per-room
 connection cap, oversize-frame rejection, an idle-timeout alarm that evicts
-silent rooms, and an env-driven CORS/Origin allowlist (`ALLOWED_ORIGINS`).
+silent rooms, a per-IP rate limit on `create-match` (10/min, `429` +
+`Retry-After`), and an env-driven CORS/Origin allowlist (`ALLOWED_ORIGINS`;
+permissive when unset — set it on any public deployment).
 
 ## Versioning
 
 `WIRE_VERSION = 2`. Both parties exchange it in the first message of a
 session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
 `ServerWelcome`). Mismatch → session aborts with `wire-version-mismatch`.
-Migration shims would live in `src/wire/migrations/` if/when needed.
+A typed migration slot lives in `src/wire/migrations/` (`tryMigrateClient`
+/ `tryMigrateServer`: identity for the current version, rejects unknown
+sources); a future bump adds its shim there.
 
 Non-handshake messages don't include `wireVersion` (it's been negotiated).
 
@@ -140,9 +145,10 @@ Rejection codes:
 - `rejoin-failed` — `playerId` is not bound to a seat (never joined, or
   released the seat with `leave`).
 
-`lastStateVersion` is currently a hint (logged for diagnostics; the
-welcome itself carries the full current state). A future revision may use
-it to ship a state-delta instead of a full reprojection.
+`lastStateVersion` is currently ignored by the reference server (the
+welcome itself carries the full current state; `bin/demo.ts` prints it in
+its trace). A future revision may use it to ship a state-delta instead of a
+full reprojection.
 
 ### `spectate`
 
@@ -347,6 +353,14 @@ leaking the contents. Contents are revealed only once the pass-swap
 fires server-side (after which they're part of `state.hands`, projected
 normally).
 
+### Match projection
+
+`projectMatch(match)` produces the `MatchView` carried by `welcome` and
+`state`: `defId`, `targetScore`, `cumulativeScores`, `handNumber`, `dealer`,
+`winners`, and `aux` — the game's cross-hand accumulator (Spades sandbags),
+which is public. Nothing server-only (`passLog`, the PRNG) is ever
+projected.
+
 ## Reference implementations
 
 `src/server/InProcessServer.ts` is the canonical server reducer. It
@@ -428,6 +442,12 @@ function onClientMove(msg: ClientMove): void {
 }
 ```
 
+Two refinements the reference server adds to this sketch: with
+`handSummaryMs > 0` the `scoring` state is broadcast first and the
+finalize + deal are committed by a timer one push later (clients project the
+post-hand totals themselves), and an `onCommit` hook fires after every
+committed change so a host can persist `snapshot()`.
+
 Bot integration: server-side bots fill empty seats by reading the same
 state and emitting `Move`s through the same `applyMove` path. They never
 need the wire layer.
@@ -443,7 +463,7 @@ while any WS is connected.
 Routing:
 
 ```
-GET  /healthz                                       → 200 ok
+GET  /healthz                                       → 200 { ok, ts }
 GET  /api/lobby/create-match?game=:gameId&bots=:n   → { matchId, url, game, bots }
 GET  /match/:gameId/:matchId/ws?playerId=[&bots=:n] → 101 WebSocket upgrade
                                                        ↓

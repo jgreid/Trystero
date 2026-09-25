@@ -1,0 +1,475 @@
+# Trystero 3.0 — hardening plan
+
+*Written 2026-09-25 against `main` at `0e8f7ab` (2.4.0 plus the unreleased
+remote-pacing, persistence and toolchain work). This is the ordered plan to
+take the platform from "works for its author" to **3.0.0: ready for robust
+user testing** — friends on laptops and phones, on real networks, without the
+author at the keyboard. It supersedes the sequencing in `ROADMAP.md` for the
+3.0 line; ROADMAP items 5–8 (new games, stronger partnership bots) move to
+3.1+.*
+
+**Naming.** `3.0.0` is the platform's semver release (package.json is 2.4.0
+today). The single-file React artifact under `artifact/` is also called
+"v3.0" throughout the historical docs; from here on prose says **"the Stage 1
+artifact (artifact v3.0)"** for that, **"wire v3"** for `WIRE_VERSION = 3`,
+and **"3.0.0"** for the release. Where this plan says "v3.0" it means the
+release.
+
+---
+
+## 0. Summary
+
+The review found a codebase that is in unusually good shape at its core and
+soft at its edges:
+
+- **Engine, rules, scoring, wire projection, server reducer: correct.** All
+  checks are green on the current head (engine + UI typecheck, worker
+  typecheck, lint, 741 tests in 72 files, production build, bundle budgets).
+  The game-rules audit's verdict still holds. One real engine defect surfaced
+  (determinization over a reconstructed Whist view, K5 below), and it does not
+  affect any shipped path today.
+- **Remote play is playable, not survivable.** One dropped phone stalls the
+  table for the other three forever; spectators can never reconnect; the
+  browser stops retrying after ~32 s; remote mode does not work under
+  `npm run dev` at all (React StrictMode closes the transport). None of this
+  is visible in the current tests because every server test uses the
+  Tactician and every e2e test uses the production preview.
+- **The UI is desktop-only.** At phone width the trick area is ~55 px wide and
+  the fan wraps to four rows. There is no build id, no way to copy a
+  diagnostic, no default server to point at, and errors are raw wire codes.
+- **Deployment is manual and open.** Nothing deploys the UI; the Worker's
+  origin allowlist is unset by default; any `/match/…/ws` request can spawn a
+  Durable Object and a 24-hour record.
+- **The docs drifted in their copies.** Every fact that is stated in more than
+  one place has fallen behind somewhere (50 itemised drift points; the
+  mechanical ones are fixed in the PR that adds this file). The authoritative
+  sources are sound.
+
+The plan is seven workstreams in three milestones. **A** (foundations) and
+**B** (remote survivability) are the critical path; **C** (engine fixes and
+compaction) is cheap and can go in parallel; **D** (deploy, security, ops) and
+**E** (phones, failure states, diagnostics) make the beta shareable; **F**
+(tests and CI) hardens what B–E add; **G** is the user-testing programme
+itself. Roughly 35–45 focused days, or about eight weeks at a side-project
+cadence.
+
+| Milestone | Means | Workstreams | Gate |
+|---|---|---|---|
+| **3.0.0-alpha** | "It doesn't fall over" — internal, author + one friend | A, B, C | §8 alpha checklist |
+| **3.0.0-beta.1** | "Usable on a phone by people I'm not sitting next to" | D, E, F (part) | §8 beta checklist |
+| **3.0.0** | Open user testing, tagged release | F (rest), G | §8 release checklist |
+
+---
+
+## 1. Definition of done for "robust user testing"
+
+3.0.0 is done when all of the following are true and each is backed by a test
+or a documented manual check in §8:
+
+1. **Reachability.** A tester opens one public URL on a laptop or a phone and
+   is playing a local match within two taps. The build shows its version and
+   git SHA. "Play online" needs no server address typed.
+2. **Remote survivability.** Four people on different networks finish a
+   remote match. During it: one drops for two minutes and returns to the same
+   seat with the same hand; one leaves for good and the table keeps playing
+   (a bot takes the seat); a spectator's connection blips and recovers; the
+   host ends the match and the room URL can host a new one.
+3. **Every failure has a face and a way forward.** Connection loss shows a
+   banner with a Reconnect action, a protocol-version mismatch says "reload",
+   a full table offers "watch instead", a crash screen offers "copy
+   diagnostics". Nothing silently discards a move.
+4. **Phones.** No horizontal page scroll at 375 px; four played cards never
+   overlap; the fan is reachable without scrolling; tap targets are ≥ 44 px.
+5. **One-action deploy, locked down.** A tag deploys the UI and the Worker;
+   the Worker only accepts the UI's origin; abuse guards exist on every public
+   route; the logs answer "who could not join and why".
+6. **Docs match code, once.** Every fact has one authoritative home; the
+   copies either link to it or are generated from it.
+7. **CI is fast and honest.** A PR gets a signal in under five minutes; the
+   full suite, e2e (desktop + mobile) and bench run on `main`; no test uses
+   wall-clock sleeps as synchronisation; flaky retries are counted, not hidden.
+
+---
+
+## 2. Where the code stands (verified on this head)
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` (engine + UI, TS 7 native) | clean, ~2 s |
+| `npm run worker:typecheck` | clean |
+| `npm run lint` | clean |
+| `npm test` | 72 files, 741 tests, all pass, 134 s wall (smoke.test.ts alone 117 s) |
+| `npm run ui:build && npm run bundle:check` | 8 files within budget: app chunk 50.7 KB gz of 65, React vendor 65.9 of 75, RemoteApp (lazy) 15.4 of 30, CSS 6.6 of 8 |
+| e2e | 5 specs / 15 tests, Chromium desktop only, production preview (not run here; CI runs them) |
+
+Per layer, one line each:
+
+- **Engine / modules / games** — correct against the stated rules; no
+  game-id branching in core, wire, server or worker; no `Math.random` outside
+  the documented `unseededPrng`; hidden information is projected
+  field-by-field with no leak. Defects: K5 (wire-path determinization), K6
+  (16 MB solver table allocated at import), one convention smell (K13).
+- **Wire / server** — reducer sound: exact optimistic concurrency, seq reset
+  on rejoin, atomic hand-end transition, snapshot/restore/dispose consistent;
+  largest push measured 8.5 KB against a 64 KB cap. Gaps are policy, not
+  correctness: no presence, no absent-seat handling, no abandon/rematch.
+- **Worker** — connection cap, frame cap, idle sweep, purge, create-match rate
+  limit and persistence all present. Gaps: origin allowlist unset by default,
+  upgrade route unguarded, error-only logging, no deploy path.
+- **UI** — local play is polished (keyboard play, ARIA live region, validated
+  saves, lazy chunks). Gaps: phones, remote failure states, StrictMode,
+  diagnostics, and ~40 % duplication between `App.tsx` and `RemoteApp.tsx`.
+- **Tests / CI** — broad and deterministic; zero `.skip`/`.only`. Gaps: the
+  local game loop (`useMatch`), the Worker's `fetch` handler, the
+  drop→rejoin path and everything on a phone are untested; the suite runs
+  twice per CI run; the weekly bench gate was red for months unnoticed.
+- **Docs** — authoritative files are right; copies drifted (README test list
+  missed 29 unit files and 4 e2e specs; ROADMAP intro predates the work it
+  tracks; the UI shows "v4.0").
+
+---
+
+## 3. Findings register
+
+IDs are referenced by the workstreams. Severity: **B** blocker for user
+testing, **H** high, **M** medium, **L** low. "Verified" means reproduced or
+re-read during this review, not just reported.
+
+### 3.1 Correctness (code behaves wrongly)
+
+| ID | Sev | Finding | Where | Fix in |
+|---|---|---|---|---|
+| K1 | B | An absent player stalls the table forever. `disconnect()` keeps the seat bound by design, nothing broadcasts presence, no grace timer or takeover exists, and the UI never sends `leave` (verified: `RemoteApp` does not use it). New ids get `table-full`; the record persists 24 h. | `src/server/InProcessServer.ts:202-214`, `worker/src/MatchRoom.ts:602-611`, `src/ui/RemoteApp.tsx:148-158` | B1–B3 |
+| K2 | B | Spectators can never reconnect; seated clients strand on `rejoin-failed`. The reconnect handshake sends `rejoin` regardless of role (verified: unconditional at `useRemoteMatch.ts:308`), and the hook has no handling for `rejoin-failed`/`unknown-player` — the error becomes a banner and the board is dead until reload. | `src/ui/hooks/useRemoteMatch.ts:300-323`, `InProcessServer.ts:386-394` | B5 |
+| K3 | B | Reconnect gives up after 8 attempts (~32 s) with no manual retry; meanwhile the action dock stays enabled, a tap queues a move, and 5 s later `cancelPending()` discards it silently. Only an 8 px dot changes. | `src/ui/data/remoteTransport.ts:52-57,224-237`, `RemoteApp.tsx:175-185,465-523` | B5, E3 |
+| K4 | B | Remote mode is dead under `npm run dev`: StrictMode's simulated unmount runs the cleanup that closes the transport (terminal) and nulls the ref; the remount never rebuilds it (verified with a StrictMode component render: one socket created and closed, transport `closed`). Production preview is unaffected, which is why e2e never saw it. | `src/ui/RemoteApp.tsx:115-140`, `useRemoteMatch.ts:341-353`, `remoteTransport.ts:119-121` | B6 |
+| K5 | H | Whist / Diminishing Whist determinization is wrong for every non-dealer seat fed from the wire: the flipped trump card is removed from the unknown pool and then searched for in opponents' *real* hands, which a reconstructed view fills with placeholders. Verified: Whist non-dealer seats fail 0/40 samples; Diminishing Whist samples never seat the flipped card with the dealer. Local play is unaffected; today's server-side fill is the Tactician, so nothing shipped hits it — but any `LocalClient`/`WsClient` running Forecaster or Strategist degenerates to `legal[0]`. | `src/modules/determinize.ts:85-97,150-163`, `src/wire/reconstruct.ts:117-120` | C1 |
+| K6 | H | The double-dummy solver allocates four `Int32Array(1<<20)` at module scope — 16.0 MB of ArrayBuffers on import (verified) — and it is on the first-paint import chain (`App` → `useMatch` → `BOTS` → `strategist` → `bridgePlay` → `doubleDummy`). Invisible to the gzip budget; paid by every visitor. | `src/modules/doubleDummy.ts:149-157` | C2 |
+| K7 | H | Hearts passing is serialised by exact optimistic concurrency, so the second human to pass sees a red `stale-state: …` banner and must re-click. | `InProcessServer.ts:559-572`, `RemoteApp.tsx:162-165` | B8 |
+| K8 | M | `MatchRoom` and the e2e room server register the sink once per socket; `handleLeave` deletes it, so `leave` then `join` on one socket seats a player with no sink (`WsServer` fixes and tests this; the DO does not). Latent until B3 makes `leave` common. | `worker/src/MatchRoom.ts:457`, `InProcessServer.ts:486`, `bin/e2e-room-server.ts:97` | B9 |
+| K9 | M | "Play again" at the same URL is impossible while anyone is connected: the record is deleted at `matchOver` but the live DO keeps the concluded server with four bound seats, and the 45 s keepalive keeps it from idling. | `MatchRoom.ts:412-418`, `useRemoteMatch.ts:109,422-426` | B4, D8 |
+| K10 | M | A bot that throws wedges the local table silently: the turn runs inside a timer with no try/catch; the boundary only sees render errors. | `src/ui/hooks/useMatch.ts:321-358` | E7 |
+| K11 | M | After a redeploy a stale hashed chunk 404s into the root `ErrorBoundary`; "Try again" re-imports the same rejected chunk. No `vite:preloadError` listener. | `src/ui/App.tsx:55-72`, `ErrorBoundary.tsx:27-29` | E7 |
+| K12 | M | Persistence has no migration path (any `SCHEMA_VERSION` bump wipes settings, lobby URL and the match) and a bad *game* blob wipes the settings too (the test codifies the wipe). | `src/ui/data/persistence.ts:11-12,145-147,177-188` | E7 |
+| K13 | M | `tactician.ts` branches on `defId === 'wizard'` — the one game-identity branch in the tree; a future special-deck game silently gets the Oh Hell bid table. | `src/bots/tactician.ts:262-264` | C3 |
+| K14 | M | The bot-move driver is duplicated five times and three copies (`tournament.ts`, `empirical-ladder.ts`, `tests/fixtures.ts`) still use the bare-`0` bid fallback that `fallbackBid` was introduced to remove. Latent (every shipped bot has `chooseBid`). | `src/server/LocalClient.ts:173-201`, `useMatch.ts:397-425`, `src/ui/data/tournament.ts:75-113`, `bench/empirical-ladder.ts:60-98`, `tests/fixtures.ts:150-185` | C4 |
+| K15 | L | `encodeCard` casts `c.suit as StandardSuit`; a special card would decode to `undefined` behind a `!`. Unreachable while `useDoubleDummy` is Bridge-only. | `src/modules/doubleDummy.ts:39-43` | C7 |
+| K16 | L | `ReplayViewer` handles ArrowLeft/Right on `window` while the focused range input handles them natively: two steps per key. | `src/ui/components/ReplayViewer.tsx:28-38,181-189` | E8 |
+| K17 | L | West/East seat panels are fixed at 380 px while the felt's middle track is 280 px; the panels likely overflow into the South strip (verify visually). | `src/ui/components/BotPanel.tsx:58`, `Table.tsx:99` | E1 |
+| K18 | L | Five of six modals declare `aria-modal` but do not trap or move focus; only Settings closes on Esc. | `SettingsModal.tsx:79-83`, `HandSummaryModal.tsx:51-55`, `ReplayViewer.tsx:56-60`, `TournamentSummary.tsx:34-38`, `HandoffOverlay.tsx:16-22` | E8 |
+
+### 3.2 Security and abuse surface (production guards)
+
+| ID | Sev | Finding | Where | Fix in |
+|---|---|---|---|---|
+| S1 | H | `ALLOWED_ORIGINS` unset ⇒ CORS `*` and an open WebSocket path. `wrangler.toml` has no `[vars]`; the deploy recipe never mentions it. | `worker/src/index.ts:23-32,38-50`, `worker/wrangler.toml` | D2 |
+| S2 | H | Any `/match/<game>/<anything>/ws` upgrade spawns a Durable Object, arms an alarm, and on close persists a record (even with zero joins) that lives 24 h. Only `create-match` is rate-limited. | `index.ts:144-192`, `MatchRoom.ts:193-196,403-429,610` | D3 |
+| S3 | M | Per-socket message floods and outbound backpressure are unbounded in the DO (`WsServer` has a `bufferedAmount` guard; `MatchRoom` has none); `playerId`/`displayName` have no length cap and `playerId` is persisted. | `MatchRoom.ts:477-562`, `src/wire/schema.ts:59,124,138` | D4 |
+| S4 | M | The 64-socket room cap can be filled by anyone holding the link; late friends get 503. | `MatchRoom.ts:66,215-220` | D5 |
+| S5 | L | `playerId` is the only credential (documented). Practical risk is low: it never leaves the owner's socket. Client ids come from `Math.random` (~41 bits). | `RemoteApp.tsx:97-104`, `STAGE3_PROTOCOL.md` "Known limitations" | B7 |
+| S6 | L | A failed `storage.put` is logged and dropped; clients believe state is durable when it is not. | `MatchRoom.ts:403-429` | D7 |
+| S7 | L | Lazy boot is serialised only by DO input gates around `storage.get`; a future non-storage await there would double-boot. | `MatchRoom.ts:180-196` | D7 |
+| S8 | L | `compatibility_date = "2025-04-01"` is ~18 months old. | `worker/wrangler.toml:26` | D7 |
+
+### 3.3 Tester-facing gaps (missing, not broken)
+
+| ID | Sev | Finding | Where | Fix in |
+|---|---|---|---|---|
+| U1 | B | Phone layout unusable: fixed 3-column felt (two 120–170 px side columns, 12 px gaps) leaves ~55 px for the trick area at 375 px; four 72×100 cards overlap; the 13-card fan wraps to four rows below a 420 px-minimum felt; Settings inputs have `minWidth: 320` inside a ~287 px modal; no breakpoints anywhere in `theme.css`; no safe-area inset, favicon, manifest or `theme-color`. | `Table.tsx:94-107`, `TrickArea.tsx:21-26,317`, `HandFan.tsx:59`, `NetworkTab.tsx:12-18`, `SettingsModal.tsx:76-141`, `index.html` | E1 |
+| U2 | B | No server to point at: `lobbyUrl`/`remoteUrl` default to `''`, no `VITE_*` env is read anywhere, and "Create match" is disabled until a Worker address is typed into Settings → Network. | `persistence.ts:121-135`, `NetworkTab.tsx:129-163` | E2, D1 |
+| U3 | H | Errors are raw wire codes; a `wire-version-mismatch` after a deploy is a dead end; the error banner is cleared by the 45 s `pong`. | `RemoteApp.tsx:162-166`, `remoteTransport.ts:195-201` | E4 |
+| U4 | H | A fresh tab is a new identity (`sessionStorage`), so reopening an invite from a messaging app returns `table-full` while the old seat stays bound. | `RemoteApp.tsx:97-104` | B7 |
+| U5 | M | Remote mode has no Settings, shortcuts or theme: the theme/reduced-motion classes are applied only by `LocalApp`'s effects, so a session that boots into remote mode never gets its theme. | `App.tsx:215-224,296`, `RemoteApp.tsx:217-248` | E6 |
+| U6 | M | Bot search runs on the main thread. Bridge's recommended Strategist (PIMC, 500 ms budget checked only between worlds) freezes input for ≥ 0.5 s on each of ~39 bot plays per hand; other games' Strategist has no time budget at all. No Web Worker exists. | `useMatch.ts:321-358`, `src/bots/bridgePlay.ts:59-64,144-151`, `strategist.ts:188-192` | E9 |
+| U7 | H | No build id anywhere; the Welcome modal hard-codes "v4.0" (package.json is 2.4.0); remote Diagnostics has no copy button and local mode has none; local deals are unseeded so a "weird hand" cannot be reproduced. | `WelcomeModal/Brand.tsx:33`, `RemoteApp.tsx:652-701`, `useMatch.ts:119` | A3, E5 |
+| U8 | M | Hover-only affordances (`hover:-translate-y-3` legal cue, `onMouseEnter` styling that sticks after a tap) and sub-44 px targets (header buttons ~26 px, unpadded StatsPanel reset, replay scrubber). | `PlayingCard.tsx:132`, `Header.tsx:61-68`, `StatsPanel.tsx:80-93`, `ReplayViewer.tsx:163-207` | E8 |
+| U9 | M | Copy-invite is silent on `http://` origins (`navigator.clipboard` undefined), no share sheet, and a `localhost` invite is built without warning. | `RemoteApp.tsx:608-618`, `NetworkTab.tsx:92-103` | E2 |
+| U10 | L | The Welcome modal opens on every mount, over a resumed match; phone testers reload often. | `App.tsx:136-139` | E11 |
+| U11 | L | An invalid or expired invite fragment is silently ignored. | `App.tsx:101-102` | E11 |
+| U12 | H | No hosting for the UI (CI builds and discards the bundle); Worker logging is error-only with no request id; `/healthz` reports no version. | `.github/workflows/ci.yml`, `MatchRoom.ts` (8 `console.error` sites), `index.ts` | D1, D6 |
+
+### 3.4 Consistency and currency (documentation)
+
+The full 50-item list is in the PR that adds this file; the mechanical items
+are fixed there. What remains for the workstreams:
+
+| ID | Finding | Fix in |
+|---|---|---|
+| D1 | Facts stated in several places drift: the script list (4 copies), test inventory (3), project-state summary (3), remaining-work list (4), hibernation status (5). Every drift item found was a copy behind its source. | A1 |
+| D2 | "v3.0" means three things (the artifact, wire version 3, Tailwind 3) in ~90 places including ~25 source comments. | A2 |
+| D3 | `worker/package.json` is `0.5.0`, mentioned nowhere. | A4 |
+| D4 | Bench timings appear in three docs with no source; the weekly gate is "~8 min" in two places and "~10 min" in two others. | A1 |
+| D5 | Header comments that describe behaviour the code no longer has: `determinize.ts:85-97` (self-contradicting flipped-card paragraph), `saboteur.ts:80-90` ("identical to Tactician" — it is a third heuristic), `spades.ts:104-105` and `tactician.ts:84-88` (the partner-trust gate already applies to Spades), `scoring.ts:7-13` (stage list incomplete), `bridgeBidder.ts:145-164` (docstring describes an unused count), `LocalClient.ts:7-8` (false for Whist, see K5). | C6 |
+| D6 | `artifact/legacy-tests/*.js` is run by nothing and referenced by nothing. | A5 |
+| D7 | README's bot-strength table has a Wizard row (10 %) that no longer corresponds to any assertion (the test asserts score-lead share > 60 %). | A1 (fixed) |
+
+### 3.5 Compactness (duplication and dead code)
+
+| ID | Finding | Est. saving | Fix in |
+|---|---|---|---|
+| P1 | `App.tsx` (777) and `RemoteApp.tsx` (795) duplicate the trick/phase announcer effect, the sidebar stack, the action dock incl. Bridge dummy wiring, the page shell, `passReceiverName`; `countTricks` exists four times. | RemoteApp roughly halves | E10 |
+| P2 | Bot-move driver ×5 (see K14). | ~80 lines | C4 |
+| P3 | `specialist.ts:69-110` is a verbatim copy of `ssScoring.ts:35-100` with biases appended. | ~35 | C5 |
+| P4 | `randomCall` re-enumerates the 38 calls `auction.legalCalls` already produces; `strainRank` is declared twice. | ~15 | C5 |
+| P5 | `GAMES: Record<string, GameDef>` loses key typing; `ALL_GAMES` is a hand-maintained copy; the unknown-id lookup is repeated in four places. | ~15 | C5 |
+| P6 | The cross-table pairing is hard-wired in five places while `Partnerships` is threaded as if configurable. | ~6 | C5 |
+| P7 | Dead exports: `pickRandomLegal` (0 callers), `DeterminizeError`, `activeSeatOf`, `getCatalogEntry`, `SEAT_POSITION`, `PYNCHON_NAMES`, `DEFAULT_RECONNECT_CONFIG`, `leave`/`ping` from `useRemoteMatch`, ~40 exported symbols referenced nowhere. | ~30 + noise | C5, E10 |
+| P8 | `src/modules/doubleDummyRef.ts` (454 lines) is a test oracle imported only by a test and a bench; it lives in `src/` and is kept out of the bundle by the import graph alone. | 454 out of the product tree | C5 |
+| P9 | `unseededPrng` (`Math.random`) lives in `src/modules`, inside the directory CLAUDE.md forbids it in. | — | C5 |
+| P10 | Hot paths: `intersectLegalMoves` with one rule builds two `Set`s per call inside every rollout; `determinize` rebuilds the deck per sample. | perf, not lines | C10 |
+
+### 3.6 Tests and CI
+
+| ID | Finding | Fix in |
+|---|---|---|
+| T1 | Untested and user-critical: `useMatch` (the whole local loop), `useSettings`, `ErrorBoundary`, every interactive component, `worker/src/index.ts`'s `fetch` handler (CORS, 403/426/400/404/429). | F2, F3 |
+| T2 | No test drives drop → reconnect → `rejoin` → `welcome{resumed}` → play continues; no e2e goes offline mid-match; no spectator reconnect test. | F1 |
+| T3 | 13 wall-clock sleeps used as synchronisation in `wsServer.test.ts`; a 300 ms wall-clock assertion in `strategist.test.ts`; global `testTimeout` 120 s. | F4 |
+| T4 | Bot-strength tests are fixed-seed determinism checks with thin margins (Forecaster "≥ 2 of 5", Bridge single 24-hand total with zero margin); any change in PRNG consumption order shifts every trajectory at once. | F4 |
+| T5 | `e2e/bridge.spec.ts` has a designed-in ~1.7 % failure rate (unseeded deals, 4 restarts); Playwright retries hide flakes (`retries: 2`, list reporter, no `failOnFlakyTests`). | F5 |
+| T6 | The full suite runs on both Node 22 and 24; the slow files (smoke, botStrength, strategist, bridgeBotStrength, doubleDummy*) carry no Node-version signal. | F6 |
+| T7 | CI mechanics: worker uses `npm install` despite a lockfile; setup-node cache ignores the worker lockfile; Playwright browsers re-downloaded every run; the HTML report upload path never exists; the schedule can be cancelled by a push to `main`; no `permissions:`/`timeout-minutes`; no coverage, dependabot, CodeQL, audit or deploy jobs; "nightly" comment for a weekly job. | F6, F7 |
+| T8 | Not linted or typechecked: `e2e/`, `worker/src`, and the root config files; no `react-hooks`, `jsx-a11y` or type-aware rules; `tests/ui/setup.ts` imported by hand. | F8 |
+| T9 | The weekly bench gate is single-seed (a determinism check, not a statistical one), sits 1.5 pp from tripping on one row, runs N=300 against the script's own "N ≥ 500" advice, has no Bridge row, and failed unnoticed for months. | F9 |
+| T10 | Local play is unseeded (`useMatch` uses `unseededPrng()`), so neither testers nor e2e can reproduce a deal. | E5, F5 |
+
+---
+
+## 4. Workstreams
+
+Each item names the finding it closes, the files, the tests that prove it,
+and an acceptance check. Effort is in focused days. Items within a workstream
+are ordered; workstreams can interleave as the milestone table in §7 shows.
+
+### A. Foundations: one truth per fact, a version you can see
+
+*Goal: nobody has to ask "which version is this?" or "is this doc current?".*
+
+| # | Item | Closes | Files | Effort |
+|---|---|---|---|---|
+| A1 | **Doc reconciliation** (in the PR adding this file): README architecture map, complete grouped test inventory, script list, keyboard table, playtest steps, "what's next"; ROADMAP intro and status notes; STAGE3_PROTOCOL stale phrasing (deployment target, migrations slot, `lastStateVersion`, rate limit, `handSummaryMs`/`onCommit` in the reducer sketch, `MatchView.aux`); QUICKSTART (Vitest 5 flags, `--port`, tabs, specs, second port); CLAUDE.md (`unseededPrng` carve-out, bench timing); GAME_IMPROVEMENTS and STAGE2 banners; `artifact/README.md` banner; `src/ui/README.md` rows. Establish the **single-source rule**: scripts live in `package.json`; history in CHANGELOG; to-do in ROADMAP/this plan; the wire spec in STAGE3_PROTOCOL; everything else links. | D1, D4, D7 | docs | 1 (done) |
+| A2 | **Naming pass.** Replace "v3.0"-meaning-the-artifact with "the Stage 1 artifact (artifact v3.0)" in the root docs and CI comments; leave source comments alone unless touched (they are unambiguous in context). CHANGELOG's next heading is `3.0.0`. | D2 | docs, `ci.yml` | 0.5 |
+| A3 | **Build identity.** `vite.config.ts` `define`s `__APP_VERSION__` (from package.json; done in this PR) and `__GIT_SHA__` (from `git rev-parse --short HEAD`, `unknown` outside git); shown in the Welcome brand, the crash screen, remote Diagnostics and `/healthz`. | U7 | `vite.config.ts`, `vitest.config.ts`, `src/ui/vite-env.d.ts`, `Brand.tsx`, `ErrorBoundary.tsx`, `worker/src/index.ts` | 0.5 |
+| A4 | **Worker version** tracks the root (`worker/package.json` `version` = root, bumped by the release script) or is removed with a note. | D3 | `worker/package.json` | 0.1 |
+| A5 | **Repo hygiene**: `LICENSE` (owner decision, see §6), `SECURITY.md` (how to report), `.nvmrc`/`.node-version` = 22 and `engine-strict=true` in `.npmrc`, `.editorconfig`, `.gitattributes` (`* text=auto eol=lf`; the Windows quickstart already warns about its absence), `.github/ISSUE_TEMPLATE/bug_report.md` with a "paste diagnostics" block, `.github/pull_request_template.md` mirroring CLAUDE.md's pre-push list, delete `artifact/legacy-tests/` or mark it archived. | D6 | repo root, `.github/` | 0.5 |
+| A6 | **`npm run check`** aggregates typecheck + worker typecheck + lint + fast tests + build + bundle gate, so "before pushing" is one command; CLAUDE.md points at it. | — | `package.json`, `CLAUDE.md` | 0.2 |
+
+**Acceptance.** The version in the Welcome modal equals `package.json`; a
+grep for "v3.0" in root docs finds only the disambiguated phrase; `npm run
+check` is green.
+
+### B. Remote play that survives real people (critical path)
+
+*Goal: DoD item 2. Every item here is exercised by the four-person scenario in
+§8.*
+
+This workstream bumps **`WIRE_VERSION` to 3** and lands the changes together
+behind the existing typed migration slot (`src/wire/migrations/`): presence,
+`abandon`, length caps (D4), and an optional per-seat `displayName`. Batching
+avoids three separate version bumps and gives "wire v3 ships with 3.0.0" a
+clean meaning. Old clients get `wire-version-mismatch`, which E4 turns into
+"reload".
+
+| # | Item | Closes | Design | Tests | Effort |
+|---|---|---|---|---|---|
+| B1 | **Seat presence on the wire.** `ServerWelcome`/`ServerState` gain `presence: SeatTuple<'connected' \| 'away' \| 'bot' \| 'empty'>` (a deliberate field-by-field projection in `view.ts`, public data). `InProcessServer` derives it from sinks + seat bindings + a bot-id set the host registers, and broadcasts a state push on every connect/disconnect (no version bump; `stateVersion` unchanged so moves are unaffected). The seat panel renders "away" / "bot"; the trick area's "X is playing…" becomes "X is away — a bot takes over in 0:42". | K1, U5 | `server/presence.test.ts`, `wire/view.test.ts`, `ui/components.test.tsx` | 1.5 |
+| B2 | **Absent-seat policy: grace, then bot takeover, human return supersedes.** A `SeatSteward` in `src/server/` (shared by `WsServer`, `MatchRoom` and `bin/e2e-room-server.ts`) arms a per-seat grace (`awayGraceMs`, default 90 s; 0 in tests) when a seated player's sink is dropped. On expiry it attaches a `LocalClient` (Tactician) **under the same `playerId`** via `server.connect(playerId, botSink)` + `rejoin`, so the seat plays on with no binding change; when the human's socket returns, `wireSocketToServer`'s supersede path replaces the sink and the steward stands the bot down. Snapshot carries the steward's due-times so a restore re-arms them. Mid-hand `leave` follows the same path immediately (the seat is never freed mid-hand). | K1 | `server/seatSteward.test.ts` (grace, takeover mid-trick, human returns mid-hold, restore re-arms), `worker/matchRoom.test.ts` (socket close arms the steward; release stops it), e2e reconnect spec (F1) | 2.5 |
+| B3 | **Leave and abandon.** "Leave table" in the remote header sends `leave` (which now hands the seat to the steward rather than freeing it) and clears `remoteUrl`. A new `ClientAbandon` (any seated human; wire v3) ends the match for everyone: the server broadcasts `matchOver` with `winners: []` and `reason: 'abandoned'`, and the Worker deletes the record so the URL hosts a fresh match. The UI confirms before sending. | K1 | `server/abandon.test.ts`, schema strictness test for the new kind, `ui/remoteApp.test.tsx` | 1 |
+| B4 | **Rematch.** At `matchOver` the remote banner offers "Play again": the creator's client calls create-match with the same game and bot count and shares the new invite in-place; the old room is released after a 60 s grace (D8) so its URL is reusable too. | K9 | `ui/remoteApp.test.tsx`, `worker/matchRoom.test.ts` (release after grace) | 0.5 |
+| B5 | **Reconnect that does not give up.** Transport: `maxAttempts: Infinity`, delay capped at 15 s, reconnect immediately on `window` `online` and on `visibilitychange` → visible, `attempt` exposed on status. Hook: on `open` after a welcome send `spectate` when `role !== 'seated'`, else `rejoin`; on `rejoin-failed` or `unknown-player` reset the handshake refs and send the initial handshake; keep a queued move until reconnect or explicit cancel (never discard on a timer). UI (E3) shows the banner and disables the dock while `!connected`. | K2, K3 | `ui/webSocketTransport.test.ts` (infinite backoff, online/visibility triggers), `ui/remoteMatchReconnect.test.tsx` rewritten to drive drop → rejoin → resumed → play, spectator reconnect, `rejoin-failed` fallback | 1.5 |
+| B6 | **StrictMode-safe transport lifecycle.** The transport is created inside the effect that opens it and closed in that effect's cleanup (or `close()` becomes non-terminal and the open effect rebuilds on `closed`). Add a `<StrictMode><RemoteApp/></StrictMode>` component test with a mock WebSocket asserting one live socket after mount. | K4 | `ui/remoteAppStrictMode.test.tsx` | 0.5 |
+| B7 | **Identity that survives a new tab.** Key the player id in `localStorage` per room URL (`trystero:identity:<room>`), minted with `crypto.randomUUID()`; a reopened invite reclaims the seat through `rejoin`. Keep `sessionStorage` semantics for "a fresh tab on a *different* room is a new player". | U4, S5 | `ui/identity.test.ts` | 0.5 |
+| B8 | **Hearts pass without the red banner.** In the hook, a `stale-state` reply to a `passSelect` whose own selection is still `awaiting` in the next push is resubmitted once against the new version; the error map (E4) never shows `stale-state` to a human. | K7 | `ui/remotePassResubmit.test.tsx` against a bridged `InProcessServer` with three fast bots | 0.5 |
+| B9 | **Sink parity in the DO and the e2e server.** Re-register the sink on identifying messages in `MatchRoom`'s listener (as `WsServer` does), or stop `handleLeave` deleting sinks (sinks are transport-owned). Add the `leave` → `join` on one socket test to `matchRoom.test.ts`. | K8 | `worker/matchRoom.test.ts` | 0.3 |
+
+**Acceptance.** The §8 four-person scenario passes on the Node room server
+(e2e) and manually against the deployed Worker. `npm run wsdemo` and the
+existing server tests still pass with `awayGraceMs: 0`.
+
+### C. Engine and bots: the one defect, the one hog, and the compaction
+
+*Goal: byte-identical play for the nine games, ~200 fewer product lines,
+16 MB less memory on first paint.*
+
+| # | Item | Closes | Design | Tests | Effort |
+|---|---|---|---|---|---|
+| C1 | **Wire-path determinization.** Add `flippedCardHolder?: SeatIndex` to `Trump`, stamped by `flippedTrumpInitial` in `games/phases.ts` for the Whist family (Oh Hell/Wizard leave it unset), projected verbatim (public), and used by `determinize` instead of scanning opponents' hands. `reconstructStateFromPlayerView` seats the real card in that seat's placeholders. Delete the contradictory paragraph in `determinize.ts:85-97`; fix `LocalClient.ts:7-8`. | K5, D5 | `determinize.test.ts`: over `reconstructStateFromPlayerView(projectHandFor(whist, nonDealer))` succeeds and seats the flipped card with the dealer, for all four seats and both Whist variants; `serialization.test.ts` round-trips the new field | 1 |
+| C2 | **Lazy, right-sized solver table.** Allocate the transposition table on first `Solver` construction; `TT_BITS` 18 (4 MB) covers the production `nodeCap` of 600 k; the bench may request 20. Then `strategist.ts` dynamically imports `bridgePlay.js` only when `def.botHints.useDoubleDummy` is set, moving the solver and the bidder (~750 lines) out of the app chunk. Verify with a heap measurement in a test and the bundle report. | K6 | `doubleDummy.test.ts` (no ArrayBuffers before first solve), `bundle:check` row for the new lazy chunk | 1 |
+| C3 | **Tactician bid table keyed on the deck**, not the game id (`def.deck.specials?.length`), or a `botHints.bidTable` hint. | K13 | `smoke.test.ts` byte-identical (compare a fixed-seed trajectory before/after) | 0.3 |
+| C4 | **One bot driver.** `chooseMoveForPhase(strategy, ctx)` in `src/core/botMove.ts` (which already owns `fallbackMove`) used by `LocalClient`, `useMatch`, `tournament.ts`, `bench/empirical-ladder.ts` and `tests/fixtures.ts`. Removes the three bare-`0` fallbacks. | K14, P2 | `botMove.test.ts` (a `chooseBid`-less bot on the Oh Hell dealer seat bids 1 in every driver) | 0.5 |
+| C5 | **Compaction sweep.** Specialist reuses `ssLeadScore`/`ssFollowScore`; `randomCall` = `legalCalls[rng]` and `strainRank` exported once; `GAMES` `as const satisfies …` with `GameId = keyof typeof GAMES`, `ALL_GAMES = Object.values(GAMES)`, one `gameById()` used by the Worker, `bin/*` and the e2e server; a single `CROSS_TABLE` constant with a comment that only that pairing is supported; delete the dead exports in P7; move `doubleDummyRef.ts` to `tests/oracles/`; move `unseededPrng` to `src/ui/data/` and give `WsClient` an `rng` option. | P3–P9 | existing suites unchanged; `barrel.test.ts` updated | 1 |
+| C6 | **Header-comment truth pass** for the six files in D5, plus `scoring.ts`'s stage list. | D5 | — | 0.3 |
+| C7 | **Type-hole guards.** `encodeCard` throws on a special suit; `dealHand` asserts the hook-rule invariant (`firstBidder` is dealer+1 when `hookRule`); `memory.ts` documents its 13-card/104-point assumption. | K15 | `doubleDummy.test.ts`, `engineHardening.test.ts` | 0.3 |
+| C8 | **Edge-case tests that are cheap and missing**: a Diminishing Whist 1-card hand dealt and played through `applyMove`; the all-four-tie `matchWinners` branch; the largest server push for every game stays under `MAX_WIRE_BYTES` (today 8.5 KB vs 64 KB). | — | `diminishingWhist.test.ts`, `engine.test.ts`, `wire/pushSize.test.ts` | 0.5 |
+| C9 | *(optional)* Project the viewer's **own** `passLog` entry to the viewer only, so remote search bots keep the pass-memory fidelity local bots have. Leaks nothing (it is the viewer's own information). | — | `wire/view.test.ts` (other seats' entries never appear) | 0.3 |
+| C10 | **Hot-path relief**: `intersectLegalMoves` returns the single rule directly (behaviour-identical); cache `buildDeck` per `DeckConfig` in a `WeakMap`. Measure with `bench -- 100` before/after. | P10 | existing suites | 0.3 |
+
+**Acceptance.** `npm test` green with the smoke and serialization suites
+unchanged; `bench -- 300` within noise of the documented rows; the import of
+`src/ui/App.tsx` allocates no solver memory.
+
+### D. Deployment, security and operations
+
+*Goal: DoD item 5. One tag, one action, a locked-down Worker, logs that
+answer questions.*
+
+| # | Item | Closes | Design | Effort |
+|---|---|---|---|---|
+| D1 | **Hosting and a deploy workflow.** Cloudflare Pages for the UI (pairs with the Worker, one account, free tier). `.github/workflows/deploy.yml` on tag `v*`: build with `VITE_LOBBY_URL` and `VITE_APP_ORIGIN` for the environment, `wrangler pages deploy dist`, `wrangler deploy` for the Worker; a `staging` environment deploys from `main`. PR CI adds `wrangler deploy --dry-run`. Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (repository secrets; never in the tree). | U12, U2 | 1 |
+| D2 | **Origins locked.** `[env.production.vars] ALLOWED_ORIGINS = "https://<pages-host>"` (and staging); `handleMatchUpgrade` fails closed when the allowlist is unset unless `DEV_OPEN_ORIGINS=1` (documented for `wrangler dev`). The deploy recipe in STAGE3_PROTOCOL says so. | S1 | 0.3 |
+| D3 | **Issued rooms only.** `create-match` calls the DO stub once (`POST /issue`) to write an `issued` marker; `MatchRoom.fetch` refuses to boot fresh without it (restores still work). Rate-limit the upgrade route per IP like create-match; `persist()` skips when `seatedCount() === 0`. | S2 | 0.7 |
+| D4 | **Per-socket limits.** Token bucket per socket (e.g. 20 msg/s, close 1008 on breach); `bufferedAmount`-style backpressure mirror of `WsServer`; `z.maxLength(64)` on `playerId`/`displayName` (wire v3, with B). | S3 | 0.5 |
+| D5 | **Roles at the upgrade.** `?role=spectator` on the socket URL reserves the seat allowance for players; spectator cap 32, seats never blocked by watchers. | S4 | 0.3 |
+| D6 | **Observability.** One structured `console.log` per upgrade (ray id, game, matchId, hashed playerId, origin, outcome), per socket open/close (code/reason) and per join/rejoin/spectate/leave/abandon in the DO keyed by `matchKey`; `stateVersion` on "handle threw"; `/healthz` returns `{ ok, version, sha }`. A `docs/RUNBOOK.md` (or a section in STAGE3_PROTOCOL) covers `wrangler tail`, the three things to check when "a friend couldn't join", and how to purge a room. | U12 | 0.7 |
+| D7 | **DO hygiene.** `blockConcurrencyWhile` around the lazy boot; on `storage.put` failure close all sockets 1011 so clients reconnect and restore from the last good record; bump `compatibility_date`; CI runs `npm ci` in `worker/` with `cache-dependency-path` for both lockfiles. | S6, S7, S8 | 0.3 |
+| D8 | **Post-match release.** After `matchOver`, `MatchRoom` releases the live room after a 60 s grace so the URL can host a new match (pairs with B4). | K9 | 0.2 |
+| D9 | *(deferred to 3.1 unless DO cost bites)* **Hibernation.** Design captured: replace the two `setTimeout`s (bot pacing, hand-summary hold) and the steward's grace with one `scheduleNext()` on the single DO alarm, persist `holdDueAt`/`botDueAt`/`awayDueAt`, `acceptWebSocket` + `serializeAttachment({ playerId, role })`, rebuild sinks from `getWebSockets()` on wake, replace the 45 s JSON ping with a constant text pair via `setWebSocketAutoResponse`, key idle release off `getWebSockets().length === 0`. | — | 3 (later) |
+
+**Acceptance.** `git tag v3.0.0-beta.1 && git push --tags` deploys both; a
+`curl` with a foreign `Origin` gets 403; an upgrade to an unissued room gets
+404; `wrangler tail` shows a join line for every seat in a test match.
+
+### E. The UI testers will actually meet: phones, failure states, diagnostics
+
+*Goal: DoD items 1, 3, 4. Do E10 first so every other item lands once.*
+
+| # | Item | Closes | Design | Tests | Effort |
+|---|---|---|---|---|---|
+| E10 | **De-duplicate the two apps.** Extract `useTrickAnnouncer`, `<Sidebar>`, `<ActionDock>` (incl. Bridge dummy wiring), `<AppShell>` (header + status + banners); one `countTricks`; one `passReceiverName`. `RemoteApp` roughly halves. | P1 | existing UI tests; snapshot-free component tests for the extracted pieces | 1.5 |
+| E1 | **Phone layout.** Below `md`: stacked felt (North strip, West/East as one-line chips, full-width trick area with a 220 px minimum, South fan pinned with `position: sticky; bottom: 0` and `padding-bottom: env(safe-area-inset-bottom)`); card size from a CSS variable (`lg` ≥ 768, `md` ≥ 480, `sm` below); `BotPanel` heights from the grid (`height: 100%`, `minHeight: 0`); Settings modal `w-full min-w-0` inputs, wrapping tabs, `p-4 sm:p-7`; `viewport-fit=cover`, `theme-color`, favicon, `manifest.webmanifest`, apple-touch-icon (a `public/` dir). | U1, K17 | Playwright `mobile` project (`devices['iPhone 13']`): `scrollWidth <= innerWidth` on every screen, four played cards' bounding boxes disjoint, the fan visible without scrolling, settings modal fits | 2.5 |
+| E2 | **"Play online" in two taps.** Welcome modal gains "Play online → new table" that uses the built-in lobby (`VITE_LOBBY_URL`, overridable in Settings → Network) and lands on a share panel: `navigator.share` when present, clipboard with `execCommand('copy')` fallback, "select and copy" on failure, a warning when the app origin is `localhost`. | U2, U9 | `ui/welcomeOnline.test.tsx`, `ui/share.test.ts` | 1 |
+| E3 | **Connection UX** (with B5): `ConnectionBanner` keyed on transport status ("Reconnecting… attempt n", "Connection lost — Reconnect"), dock disabled while `!connected`, the queued move shown as "will send when reconnected" with a cancel. | K3 | `ui/remoteApp.test.tsx` | 0.5 |
+| E4 | **Error copy.** A `describeWireError(code)` map (never shows `stale-state`; `wire-version-mismatch` → "A new version is available — reload"; `table-full` → "This table is full — watch instead?" with a one-tap switch to spectator; `rejoin-failed` handled in B5). Move errors clear on the next `state`, not on `pong`. Decode failures `console.warn` in dev. | U3 | `ui/wireErrors.test.ts` | 0.5 |
+| E5 | **Diagnostics.** "Copy diagnostics" (version, sha, mode, game, room, playerId, seat, stateVersion, hand/phase, seed, user agent) in remote Diagnostics, a new local Diagnostics (Settings → Rules tab footer), and the crash screen. Local deals get a seed: `useMatch` draws one from `crypto.getRandomValues` at each deal, keeps it in the snapshot, shows it in Diagnostics, and honours `?seed=` (dev/e2e). | U7, T10 | `ui/diagnostics.test.tsx`, `useMatch` seed test | 1 |
+| E6 | **Remote parity.** Theme/reduced-motion effects lifted into `App`; the shared `<AppShell>` gives remote mode the Header with Settings and the shortcuts hook. | U5 | `ui/remoteApp.test.tsx` (theme class applied) | 0.5 |
+| E7 | **Robustness.** Bot turn in `useMatch` wrapped in try/catch with `fallbackMove` and a toast, plus a watchdog (bot on turn, no state change for 10 s → retry then fallback). `vite:preloadError` → reload once; per-surface error boundaries around `SettingsModal` and `RemoteApp` with a "copy diagnostics" button. Persistence: a `migrate(raw)` chain keyed on `version`; a rejected game blob drops only `game`. | K10, K11, K12 | `ui/useMatch.test.tsx` (throwing bot), `ui/errorBoundary.test.tsx`, `persistence.test.ts` (v1 → v2 migration; bad game keeps settings — flips the current assertion) | 1 |
+| E8 | **Touch and a11y.** Hover styles under `@media (hover: hover)`; `min-h-11` on all tap targets; an always-visible legal-card cue (border/glow, not translate-on-hover); one shared `<Modal>` (focus trap + Esc + optional backdrop close) adopted by the five untrapped dialogs; ReplayViewer ignores arrow keys when the slider has focus; fix the README/UI-README arrow-key claim (done in this PR). | U8, K16, K18 | `ui/modal.test.tsx` (trap + Esc + focus return), an `axe` pass on the four main screens in Playwright | 1 |
+| E9 | **Bot compute off the main thread.** Run `chooseMoveForPhase` in a Web Worker (`src/ui/workers/bot.worker.ts`; the engine is pure and state is JSON-safe); `useMatch` already treats the bot turn as an async step. Interim if the Worker slips: scale `timeBudgetMs` by `navigator.hardwareConcurrency` and default Bridge to the Tactician below `md`. | U6 | `ui/botWorker.test.ts` (same move as in-thread for a fixed seed), Playwright: input responsive during a Bridge bot turn | 1.5 |
+| E11 | **Small things testers notice.** Skip the Welcome modal when a match is in progress (header has "change game"); "That invite link is invalid" for a bad fragment; `eslint-plugin-react-hooks` at `warn` with the three deliberate narrow-deps sites annotated. | U10, U11 | `ui/app.test.tsx` | 0.5 |
+
+**Acceptance.** The Playwright `mobile` project passes; an `axe` run reports
+no serious violations; the crash screen's diagnostics paste into a GitHub
+issue and identify the build.
+
+### F. Tests and CI that catch what B–E add
+
+*Goal: DoD item 7.*
+
+| # | Item | Closes | Effort |
+|---|---|---|---|
+| F1 | **Reconnect coverage.** Hook-level: drop → `rejoin` → `welcome{resumed}` → play continues, spectator reconnect, `rejoin-failed` fallback (with B5). e2e: `context.setOffline(true)` mid-hand → banner → `setOffline(false)` → same hand, same cards; reload mid-remote-match keeps the seat; restart `bin/e2e-room-server.ts` mid-hand (the ROADMAP's own acceptance line, never automated). | T2 | 1 |
+| F2 | **Worker `fetch` handler tests** with a fake `Env`/`MATCH_ROOM` stub: OPTIONS/CORS with and without the allowlist, 403 foreign origin, 400 missing playerId, 404/426, create-match 429 after 10 hits, `clientIp` precedence, `/healthz` shape. `matchRoom.test.ts` gains playerId-mismatch (1008), oversize (1009), decode-failed (1003), the 503 cap, DO-side supersede, alarm re-arm while active. | T1 | 1 |
+| F3 | **The local loop.** `useMatch` hook tests (pacing, hot-seat handoff, reset/reseed, snapshot resume, throwing bot); `useSettings`; `ErrorBoundary`; `HandFan`/`PassPicker`/`BidPicker` keyboard paths; a `<StrictMode><App/></StrictMode>` render. e2e: hot-seat handoff, settings round-trip (theme, bot speed, seat strategy, target), tournament Run 10, replay viewer, hand-summary → next hand, match end banner, Bridge over remote. | T1 | 2 |
+| F4 | **Determinism over wall-clock.** `vi.waitFor` replaces the 13 sleeps in `wsServer.test.ts`; `strategist.test.ts` asserts iterations, not milliseconds; global `testTimeout` 15 s with explicit budgets on the slow files; `setupFiles` for the `ui` project; bot-strength tests documented as fixed-seed determinism checks with real margins (Forecaster ≥ 20 matches or moved to the bench; Bridge ≥ 1.2× points). | T3, T4 | 0.7 |
+| F5 | **Honest e2e.** `e2e/bridge.spec.ts` on a fixed `?seed=` where the human declares (E5); `failOnFlakyTests: true`; `reporter: CI ? [['list'], ['html', { open: 'never' }]] : 'list'` so the failure artifact exists; `reuseExistingServer: false` for the room server or a build-hash check on `/healthz`. | T5 | 0.5 |
+| F6 | **Tiered suite and CI mechanics.** Vitest projects `fast` (everything but the six slow files) and `slow`; `npm run test:fast` / `test:slow`; CI runs `fast` on Node 22 + 24 and `slow` once; `permissions: contents: read`, `timeout-minutes`, `cancel-in-progress` only for PRs, `if: github.event_name != 'schedule'` on PR jobs, Playwright browser cache keyed on the pinned version (`"@playwright/test": "1.63.0"`, `install --with-deps`), fix the "nightly" comment. Target: PR signal < 5 min. | T6, T7 | 0.7 |
+| F7 | **Supply chain and release.** `dependabot.yml` (root, `worker/`, actions; weekly, grouped), CodeQL, `npm audit --audit-level=high` (advisory first), `@vitest/coverage-v8` with a `test:coverage` script and artifact upload (thresholds on `src/wire`, `src/server`, `worker/src` once measured), the deploy workflow from D1. | T7 | 0.7 |
+| F8 | **Lint everything that ships.** `eslint src tests bench bin e2e worker/src`; `e2e/` and root config files in a tsconfig; `globals` package instead of hand lists; `eslint-plugin-react-hooks`, `jsx-a11y` for `src/ui`, and type-aware `no-floating-promises`/`no-misused-promises`/`switch-exhaustiveness-check` for `src/**` via `projectService`. Update CLAUDE.md's "e2e is not linted". | T8 | 0.7 |
+| F9 | **A bench gate you can trust.** Weekly job at N=500 over three seeds, comparing the mean (or a 95 % CI) against the baseline; a Bridge row (Forecaster vs Random points per board); on failure open or update a GitHub issue via `actions/github-script`; README states that `knownDeltaPct` measures "same as the May-2026 baseline", not "as strong as the artifact". | T9 | 0.7 |
+
+**Acceptance.** A PR gets typecheck + lint + fast tests + build + bundle in
+under five minutes; `main` gets the slow tier, desktop + mobile e2e and
+coverage; a deliberately flaky test fails CI.
+
+### G. The user-testing programme
+
+*Goal: turn "ready" into evidence.*
+
+| # | Item | Effort |
+|---|---|---|
+| G1 | **Tester kit** (`docs/TESTING.md`, linked from the Welcome modal's "help"): the URL, what to expect, the 20-minute local checklist (exists in README), a new 30-minute **remote script** for four devices (at least one phone): create, invite, play a hand, drop one player for two minutes, leave one player for good, add a spectator, abandon, rematch. What to report and how (copy diagnostics → issue template). | 0.5 |
+| G2 | **Feedback path.** GitHub issue template with a diagnostics block; an in-app "Report a problem" that opens a pre-filled new-issue URL (no backend, no analytics). | 0.3 |
+| G3 | **Telemetry-lite.** No client analytics in 3.0. The Worker's structured logs (D6) are the metric source: matches created, completed, abandoned, takeovers, reconnects — a weekly `wrangler tail`-derived tally is enough for a friends-scale test. | 0.2 |
+| G4 | **Cadence and exit criteria.** Two-week cycles: triage Monday, fix, redeploy from a tag Friday. Exit from beta when: ≥ 10 remote matches completed by ≥ 3 groups with zero stalls; zero open P0/P1; no crash-screen report in the last cycle; the mobile e2e project has been green for two weeks. | — |
+| G5 | **Release.** `CHANGELOG.md` `3.0.0` entry (this plan's items, in the existing style); README "Where the project stands (3.0.0)"; ROADMAP re-based on 3.1 (items 5–8); tag `v3.0.0`; the deploy workflow ships it. | 0.3 |
+
+---
+
+## 5. Explicit non-goals for 3.0
+
+Deferred to 3.1+, in the order ROADMAP already has them: partner-aware Spades
+and Bridge Tactician and the bag-aware reward (ROADMAP 5), Euchre and the
+`effectiveSuit` seam (6), blind nil, the live sandbag counter, Hearts
+variants, tournament-harness realism, double-dummy phases 2–4 (7), Knockout
+Whist, Bridge matchpoints (8). Also out: an authentication layer beyond the
+per-room identity in B7 (the reconnect-token design in STAGE3_PROTOCOL's
+"Known limitations" stays a 3.1 item), state-delta pushes, chat, and
+hibernation (D9) unless Durable Object cost becomes visible during testing.
+
+## 6. Decisions needed from the owner
+
+1. **License.** The repo has none; a public test URL and a public repo want
+   one (MIT or Apache-2.0 are the usual choices for this kind of project).
+2. **Hosting.** Cloudflare Pages is recommended (same account and token as
+   the Worker; the invite origin and `ALLOWED_ORIGINS` line up). GitHub Pages
+   works but splits the deploy.
+3. **Wire v3.** Recommended: bump once, in B, with presence + abandon + length
+   caps. Alternative: keep v2 and add fields only (presence and length caps
+   are additive; `abandon` is not).
+4. **Absent-seat defaults.** 90 s grace then Tactician takeover is proposed.
+   Alternatives: pause the table with a countdown (worse for the other three),
+   or takeover immediately (worse for the phone that just locked).
+5. **The Stage 1 artifact.** Keep `artifact/` in-tree with a banner
+   (recommended, it is the design record) or move it to a `stage1-artifact`
+   tag and delete it from `main` (−840 KB, −7,400 lines).
+
+## 7. Sequencing
+
+| Order | Item(s) | Depends on | Days | Milestone |
+|---|---|---|---|---|
+| 1 | A1, A3 (version) — *this PR* | — | 1 | alpha |
+| 2 | A2, A4, A5, A6 | — | 1.3 | alpha |
+| 3 | C1, C2, C3, C4 | — | 2.8 | alpha |
+| 4 | B6, B5, B1, B2 | — | 6 | alpha |
+| 5 | B3, B4, B7, B8, B9 (wire v3 lands here) | B1, B2 | 2.8 | alpha |
+| 6 | C5–C10 | C4 | 2.7 | alpha |
+| 7 | E10, E1 | — (E10 before every other E item) | 4 | beta |
+| 8 | D1, D2, D3, D6 | — | 2.7 | beta |
+| 9 | E2, E3, E4, E5, E6 | B5, D1, E10 | 3.5 | beta |
+| 10 | D4, D5, D7, D8 | B3 | 1.3 | beta |
+| 11 | E7, E8, E11 | E10 | 2.5 | beta |
+| 12 | F1, F2, F4, F5, F6 | B, D | 3.9 | beta |
+| 13 | E9 | C4 | 1.5 | beta |
+| 14 | F3, F7, F8, F9 | — | 4.1 | release |
+| 15 | G1–G5 | everything | 1.3 | release |
+
+Rows 3, 4 and 8 are independent and can run as parallel branches. Row 7 is
+the biggest single risk (layout work is iterative); start it as soon as row 4
+is understood. Total ≈ 39 days.
+
+## 8. Milestone checklists
+
+**3.0.0-alpha** (rows 1–6). `npm run check` green; K1–K9, K13, K14 closed;
+the four-person scenario passes on the Node room server e2e; `npm run dev`
+remote play works; importing the app allocates no solver memory.
+
+**3.0.0-beta.1** (rows 7–13). Deployed from a tag to a public origin with
+`ALLOWED_ORIGINS` set; the mobile e2e project is green; a phone can play a
+local match and a remote match without horizontal scroll; every wire error
+maps to copy with an action; "copy diagnostics" works in both modes and on
+the crash screen; PR CI < 5 min.
+
+**Manual remote script (run before each beta tag, four devices, one phone):**
+create a Hearts table with one bot → share the invite by the share sheet →
+three humans join → play two hands → player B goes offline for two minutes
+(airplane mode) and returns to the same seat and hand → player C leaves for
+good and a bot takes over within the grace → a spectator joins by the watch
+link, backgrounds the tab for a minute, returns and still sees the table →
+player A abandons → "Play again" produces a fresh table at a new URL and the
+old URL also hosts a new match a minute later.
+
+**3.0.0** (rows 14–15). Coverage report published; dependabot and CodeQL
+running; the bench gate green on three seeds; the tester kit linked from the
+app; G4's exit criteria met from at least one two-week beta cycle;
+`CHANGELOG.md` `3.0.0` written; tag pushed; deploy workflow ran.
+
+---
+
+*Appendix — how this review was done.* Five parallel read-only reviews
+(documentation drift; server/worker/wire; UI; engine/games/bots; tests/CI)
+over the whole tree, each returning file:line evidence, followed by a
+consolidation pass that re-read the server reducer, the Durable Object, the
+remote hook and transport, the core types and engine kernel, and reproduced
+the three headline findings (K4 with a StrictMode component render, K5 with a
+determinize-over-reconstructed-view script, K6 with a heap measurement). The
+full check suite was run on the head this plan describes.

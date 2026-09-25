@@ -1,5 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+
+// Mirrors vite.config.ts: the UI reads `__APP_VERSION__` (Welcome brand line),
+// so jsdom component tests need the same define.
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
 
 // Vitest config.
 //
@@ -18,6 +25,9 @@ import react from '@vitejs/plugin-react';
 // gives just those files a `jsdom` environment — the heavy engine files stay
 // node-only. Both projects extend this root config (plugins, resolve).
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+  },
   // The React plugin transforms JSX in the `tests/ui/**` component tests;
   // `resolve.extensions` mirrors vite.config.ts so the engine's `.js` import
   // specifiers resolve from `.ts`/`.tsx` sources without a build step. Both are

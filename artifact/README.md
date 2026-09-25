@@ -1,5 +1,12 @@
 # Trystero
 
+> **Historical — the Stage 1 artifact (artifact v3.0).** This directory
+> preserves the single-file React prototype that validated the architecture.
+> The platform now lives at the repository root (TypeScript engine, Vite/React
+> UI, wire protocol, Cloudflare Worker); see the root `README.md`,
+> `CHANGELOG.md` and `ROADMAP.md` for the current state. Nothing here is built
+> or tested by the root toolchain.
+
 > *"It's the only thing they leave us, the right to imagine."*
 > — Pynchon, *The Crying of Lot 49*
 

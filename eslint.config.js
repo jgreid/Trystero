@@ -82,6 +82,8 @@ export default [
         // referenced as types but no `import React` is needed at runtime.
         React: 'readonly',
         JSX: 'readonly',
+        // Build-time constant (vite.config.ts / vitest.config.ts `define`).
+        __APP_VERSION__: 'readonly',
       },
     },
   },

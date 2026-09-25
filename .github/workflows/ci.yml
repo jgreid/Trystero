@@ -7,7 +7,7 @@ on:
   schedule:
     # Weekly bench gate (Saturday 06:00 UTC). Runs the empirical ladder at
     # N=300 with --strict and the full Strategist budget so documented v3.0
-    # baseline drift surfaces automatically. ~10 minutes.
+    # baseline drift surfaces automatically. ~8-10 minutes.
     - cron: '0 6 * * 6'
 
 concurrency:
@@ -59,7 +59,7 @@ jobs:
   bench-smoke:
     # Advisory on every PR/push: runs the empirical-ladder bench at N=100
     # and prints results. Does NOT gate the build — at N=100 the 1-sigma
-    # binomial variance is ~5pp, too noisy for per-PR gating. The nightly
+    # binomial variance is ~5pp, too noisy for per-PR gating. The weekly
     # `bench-gate` job (below) handles drift detection with N=300 --strict.
     runs-on: ubuntu-latest
     steps:
@@ -74,7 +74,7 @@ jobs:
 
   bench-gate:
     # Weekly drift gate. Runs only on the schedule trigger (Saturday) so PRs
-    # aren't blocked by a ~10-minute job. Uses `--strict` with the documented
+    # aren't blocked by a ~8-10 minute job. Uses `--strict` with the documented
     # per-row knownDeltaPct offsets (see bench/empirical-ladder.ts and
     # STAGE2_PLAN.md). A failure here means a bot got materially weaker or
     # stronger vs its baseline and warrants investigation.

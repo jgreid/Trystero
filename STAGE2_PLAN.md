@@ -14,8 +14,8 @@
 > a11y). 243 unit tests, GitHub Actions CI (lint + typecheck + test + build +
 > bench + Playwright e2e), hardening pass (error boundary, wire size guards,
 > determinizer failure counter + Whist flipped-trump fix, Strategist cache
-> LRU bound). Stage 3 (transport) is the next deliverable; see the new
-> `STAGE3_PLAN.md` once drafted.
+> LRU bound). Stage 3 (transport) shipped next; see
+> `STAGE3_PROTOCOL.md`.
 
 This document tracks the port from the v3.0 single-file React artifact to a real TypeScript engine. It cross-references [`artifact/PROJECT.md`](./artifact/PROJECT.md) (the project log) and the code-review feedback that kicked off this stage.
 
