@@ -51,6 +51,16 @@ export interface ServerOptions {
   readonly targetScore?: number;
   /** If provided, called for every message — useful for the demo's tracing. */
   readonly onTrace?: (event: TraceEvent) => void;
+  /**
+   * Per-hand summary pause. When > 0, a hand-ending move first broadcasts the
+   * `scoring` state and holds it for this many ms before the next hand is dealt
+   * and broadcast — the beat a table needs to read the hand's result (the
+   * local UI's HandSummaryModal). When 0 or absent (the default), scoring →
+   * next deal collapses into the one move, synchronously, as before: the
+   * behaviour every in-process caller (tests, demos, bot harnesses) relies on.
+   * A concluded match never pauses: its final `scoring` state stays up.
+   */
+  readonly handSummaryMs?: number;
 }
 
 export type TraceEvent =
@@ -68,6 +78,13 @@ export class InProcessServer {
   /** Read-only subscribers. Set, not seat-keyed — any number allowed. */
   private readonly spectators = new Set<PlayerId>();
   private readonly lastSeqByPlayer = new Map<PlayerId, number>();
+  /**
+   * The next hand, already finalized + dealt, waiting out the hand-summary
+   * pause. Computed eagerly at the hand-ending move so the timer can't throw
+   * (dealHand/finalizeHand have already run) and the RNG is consumed in the
+   * same order as the synchronous path.
+   */
+  private pendingAdvance: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly opts: ServerOptions) {
     this.match = makeMatch(opts.def, opts.targetScore !== undefined ? { targetScore: opts.targetScore } : undefined);
@@ -151,6 +168,24 @@ export class InProcessServer {
   /** Read-only count of active spectator subscriptions. */
   spectatorCount(): number {
     return this.spectators.size;
+  }
+
+  /** True while a scored hand is being held before the next deal. */
+  isHoldingHandSummary(): boolean {
+    return this.pendingAdvance !== null;
+  }
+
+  /**
+   * Cancel a pending hand-summary advance. Call when the hosting transport
+   * shuts the room down (idle eviction, process exit) so a timer can't fire
+   * into dead sinks. The state is left as-is; a disposed server is not meant
+   * to be reused.
+   */
+  dispose(): void {
+    if (this.pendingAdvance !== null) {
+      clearTimeout(this.pendingAdvance);
+      this.pendingAdvance = null;
+    }
   }
 
   // ─── Message handlers ──────────────────────────────────────────────────
@@ -474,11 +509,22 @@ export class InProcessServer {
     let nextHand = result.state;
     let nextMatch = this.match;
     let versionBump = 1;
+    let deferred: { readonly match: MatchState; readonly hand: HandState } | null = null;
     if (nextHand.phase.kind === 'scoring') {
       nextMatch = finalizeHand(this.opts.def, nextHand, this.match);
       if (nextMatch.winners === null) {
-        nextHand = dealHand(this.opts.def, nextMatch, this.opts.rng);
-        versionBump = 2; // one for the move, one for the fresh deal
+        const dealt = dealHand(this.opts.def, nextMatch, this.opts.rng);
+        if ((this.opts.handSummaryMs ?? 0) > 0) {
+          // Hold the scored hand: commit the scoring state now (against the
+          // PRE-hand match, exactly the engine's local shape, so clients project
+          // the post-hand totals with finalizeHand the way the local UI does),
+          // and defer the finalized match + fresh deal to the timer.
+          deferred = { match: nextMatch, hand: dealt };
+          nextMatch = this.match;
+        } else {
+          nextHand = dealt;
+          versionBump = 2; // one for the move, one for the fresh deal
+        }
       }
     }
     this.hand = nextHand;
@@ -497,6 +543,17 @@ export class InProcessServer {
     }
 
     this.broadcastState();
+
+    if (deferred !== null) {
+      const next = deferred;
+      this.pendingAdvance = setTimeout(() => {
+        this.pendingAdvance = null;
+        this.hand = next.hand;
+        this.match = next.match;
+        this.stateVersion += 1; // the fresh deal
+        this.broadcastState();
+      }, this.opts.handSummaryMs);
+    }
   }
 
   // ─── Helpers ───────────────────────────────────────────────────────────

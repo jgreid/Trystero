@@ -199,8 +199,12 @@ parity with the v3.0 artifact, all nine games end-to-end:
   `useMatch`'s surface, so `RemoteApp` renders the full table — felt, hand
   fan, bid/pass/play widgets, scoreboards — from server pushes using the same
   presentational components as local mode (plus a thin `data/remoteView.ts`
-  view-model for the inputs the wire protocol doesn't carry). Lazy-loaded,
-  rendered only when remote mode is active.
+  view-model for the inputs the wire protocol doesn't carry). The table keeps
+  local mode's beats: a 1.4 s hold on the resolved trick (client-side, pushes
+  buffered meanwhile) and a hand summary while the server pauses before the
+  next deal. A second, read-only **spectator link** seats nobody; **Join as**
+  in the Network tab picks player vs. spectator. Lazy-loaded, rendered only
+  when remote mode is active.
 
 ## Test coverage
 
@@ -266,7 +270,7 @@ empirical ladder, which targets v3.0's PROJECT.md §9.1 numbers directly.
 
 2.4.0 closes the game-rules audit and makes remote play usable end-to-end (bot fill, invite links). The sequenced plan — remote pacing and Worker persistence, the dependency refresh, then partner-aware bots and Euchre — lives in [`ROADMAP.md`](./ROADMAP.md). In brief:
 
-- **Remote-mode pacing + persistence.** A **per-hand summary** (the server auto-advances scoring → deal in one move, so clients never see a non-terminal `scoring` view; add a brief server-side pause + summary push), a **client-side trick-hold beat** to restore the 1.4s "see who took it" pause that server pushes erase, a dedicated spectator entry point, and **Worker state persistence** — snapshot `InProcessServer` to `DurableObjectStorage` per move and rehydrate in the constructor, so a deploy or idle eviction no longer drops a live table (and the Hibernation API becomes available).
+- **Worker state persistence.** Remote pacing shipped after 2.4.0 (server-side hand-summary pause, client-side trick hold, hand summary modal, spectator links). What remains is persistence: snapshot `InProcessServer` to `DurableObjectStorage` per move and rehydrate in the constructor, so a deploy or idle eviction no longer drops a live table (and the Hibernation API becomes available) — plus one remote-mode Playwright spec.
 - **Dependency refresh.** Vite 5 → 8, Vitest 2 → 5, ESLint 9 → 10, Playwright and Testing Library first; React 19 and Tailwind 4 as a separate, rendering-affecting PR.
 - **Spades v2.** Nil and sandbag tracking shipped in 1.0 (sandbags on the `finalizeMatch` accumulator seam); 2.0.0 corrected nil scoring — a nil bidder's tricks count only as bags, never toward the partner's contract — and made the Tactician duck under its own nil bid rather than busting it. Still open: blind nil and a fully partner-aware Tactician (partners don't yet coordinate bids/play).
 - **Euchre.** Bowers (left jack becomes effective trump) is the first real stress test of `trickWinner`'s game-agnostic claim. Probably one new module: `bowerTrumpPromotion`.

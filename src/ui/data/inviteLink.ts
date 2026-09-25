@@ -15,12 +15,18 @@ export interface InvitePayload {
   readonly wsUrl: string;
   /** Game id the joiner's client should render with (e.g. 'hearts'). */
   readonly gameId: string;
+  /**
+   * `'spectator'` for a read-only link: the opener subscribes with `spectate`
+   * instead of taking a seat. Absent (the default) means join as a player.
+   */
+  readonly role?: 'spectator';
 }
 
 /** Build an invite link on top of `appHref` (any existing fragment is replaced). */
 export function buildInviteLink(appHref: string, invite: InvitePayload): string {
   const base = appHref.split('#')[0]!;
   const params = new URLSearchParams({ ws: invite.wsUrl, game: invite.gameId });
+  if (invite.role === 'spectator') params.set('role', 'spectator');
   return `${base}#join?${params.toString()}`;
 }
 
@@ -44,5 +50,9 @@ export function parseInviteHash(hash: string): InvitePayload | null {
   } catch {
     return null;
   }
-  return { wsUrl, gameId };
+  // `role` is optional; when present it must be exactly the one value we
+  // understand. Anything else is a malformed (or tampered) link, not a seat.
+  const role = params.get('role');
+  if (role !== null && role !== 'spectator') return null;
+  return role === 'spectator' ? { wsUrl, gameId, role } : { wsUrl, gameId };
 }

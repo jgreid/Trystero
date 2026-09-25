@@ -104,6 +104,7 @@ export function App() {
       ...withGameSwitch(settings, invite.gameId as GameId),
       mode: 'remote',
       remoteUrl: invite.wsUrl,
+      remoteRole: invite.role ?? 'seated',
     });
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }, [settings, setSettings]);

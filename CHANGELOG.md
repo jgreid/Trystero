@@ -6,6 +6,49 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 
 ## Unreleased
 
+Remote play gets its pacing: the beats the local engine imposes — a pause on
+the resolved trick, a readable hand summary — now exist at a remote table
+too, and a read-only spectator link can be shared alongside the invite.
+
+### Added — remote pacing (ROADMAP item 3a)
+
+- **Server-side hand-summary pause.** `InProcessServer` takes
+  `handSummaryMs`: a hand-ending move now broadcasts the `scoring` state and
+  holds it before the finalized match and the fresh deal go out one push
+  later. The scoring push carries the *pre-hand* match (the engine's local
+  shape), so clients project the post-hand totals with `finalizeHand` exactly
+  as the local UI does; a concluded match never pauses. The next hand is
+  dealt eagerly at the hand-ending move (the timer only commits + broadcasts),
+  so the transition stays atomic and the RNG order is unchanged. Moves during
+  the pause bounce as `not-your-turn`; rejoin returns the scoring view. The
+  Worker's `MatchRoom` sets a 6.5 s pause (≈5 s of summary after the final
+  trick's hold) and disposes the timer on idle eviction; `WsServer.close()` disposes it too. Absent the option (every
+  in-process caller, test, and demo), the transition stays synchronous.
+- **Client-side trick hold.** `useRemoteMatch` applies a push that completes
+  a trick, then holds for `trickHoldMs` (default 1.4 s, the local beat).
+  Pushes during the hold are buffered, newest wins, and applied when it ends
+  (which may start the next hold); `submit()` refuses during the hold and the
+  widgets are disabled, so no move is built on a stale version. A
+  re-handshake clears the hold. `RemoteApp` renders the resolved trick on the
+  felt meanwhile, as local mode does.
+- **Remote hand summary.** `RemoteApp` shows `HandSummaryModal` for a
+  `scoring` push once the last trick's hold has run — projected through
+  `finalizeHand` mid-match, read as-is at match end — with a Dismiss/Close
+  button (the server advances on its own).
+- **Spectator links.** Invite links take `&role=spectator`; the Network tab
+  and the waiting panel offer a second "spectator link", and a **Join as**
+  picker (player / spectator) persists as `settings.remoteRole`. The fragment
+  parser rejects any other role value.
+
+### Tests
+
+- `server/handSummary.test.ts` (scoring push + hold, +2 across the boundary,
+  moves rejected during the pause, rejoin sees scoring, match end never
+  pauses, `dispose()`, synchronous default, bot fill through the pause);
+  `ui/remoteTrickHold.test.tsx` (real recorded pushes replayed: hold, buffer
+  newest-wins, chained holds, submit refused, welcome clears, `0` disables);
+  `ui/inviteLink.test.ts` and `persistence.test.ts` gain the spectator role.
+
 ## 2.4.0 — 2026-09-25
 
 Two threads land together. Remote multiplayer becomes end-to-end playable

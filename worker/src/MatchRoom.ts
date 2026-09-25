@@ -78,6 +78,16 @@ const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
  */
 const BOT_MOVE_DELAY_MS = 650;
 
+/**
+ * How long a scored hand stays on the table before the next deal is dealt and
+ * pushed (InProcessServer `handSummaryMs`). The browser spends the first
+ * ~1.4 s of it holding the final trick on the felt and then shows the hand
+ * summary, so this leaves about five seconds to read the scores — long enough
+ * for a scoreboard, short enough that a bots-only stretch doesn't drag. Bots
+ * never act on a `scoring` state, so the pause costs no extra timers.
+ */
+const HAND_SUMMARY_MS = 6500;
+
 export class MatchRoom implements DurableObject {
   private server: InProcessServer | null = null;
   private matchKey: string | null = null;
@@ -196,6 +206,7 @@ export class MatchRoom implements DurableObject {
       this.socketsByPlayer.clear();
       this.botFill?.stop();
       this.botFill = null;
+      this.server?.dispose();
       this.server = null;
       this.matchKey = null;
       this.def = null;
@@ -232,6 +243,7 @@ export class MatchRoom implements DurableObject {
     this.server = new InProcessServer({
       def,
       rng: mulberry32(crypto.getRandomValues(new Uint32Array(1))[0]!),
+      handSummaryMs: HAND_SUMMARY_MS,
     });
   }
 

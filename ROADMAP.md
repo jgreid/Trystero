@@ -30,6 +30,12 @@ remote mode from "demonstrably works" to "the way you play with friends".
 
 ### 3a. Pacing — the beats server pushes erase
 
+> **Status: shipped** (after 2.4.0, see CHANGELOG "Unreleased"). Implemented
+> as designed below, with one refinement: the next hand is dealt eagerly at
+> the hand-ending move and only its commit + broadcast is deferred, so the
+> timer can never throw and the RNG order is identical to the synchronous
+> path.
+
 **Problem.** Local play has two pauses the engine imposes: a ~1.4 s hold on a
 completed trick (`useMatch.trickHoldActive`) and a modal hand summary that
 waits for *Continue*. Remote play has neither: `InProcessServer.handleMove`
@@ -325,7 +331,7 @@ game PR second.
 
 | # | Item | Depends on | Effort |
 |---|------|-----------|--------|
-| 3a | Remote pacing + spectator link | — | 1–2 d |
+| 3a | Remote pacing + spectator link — **shipped** | — | 1–2 d |
 | 3b | Worker persistence + hibernation | 3a (timer lifecycle) | 2–3 d |
 | 3c | Remote Playwright spec | 3a | 0.5 d |
 | 4.1 | Tooling deps + Actions v5 | — | 0.5 d |

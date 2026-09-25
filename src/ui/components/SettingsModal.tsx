@@ -9,6 +9,7 @@ import type { GameId } from '../data/gameCatalog.js';
 import {
   withGameSwitch,
   type MatchMode,
+  type RemoteRole,
   type SeatStrategyId,
   type SettingsSnapshot,
   type Theme,
@@ -54,6 +55,7 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
   const setMode = (mode: MatchMode) => onChange({ ...settings, mode });
   const setRemoteUrl = (remoteUrl: string) => onChange({ ...settings, remoteUrl });
   const setLobbyUrl = (lobbyUrl: string) => onChange({ ...settings, lobbyUrl });
+  const setRemoteRole = (remoteRole: RemoteRole) => onChange({ ...settings, remoteRole });
   const setTargetScore = (targetScore: number | undefined) => {
     if (targetScore === undefined) {
       const { targetScore: _ts, ...rest } = settings;
@@ -170,9 +172,11 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
               gameId={settings.gameId}
               remoteUrl={settings.remoteUrl}
               lobbyUrl={settings.lobbyUrl}
+              remoteRole={settings.remoteRole}
               onChangeMode={setMode}
               onChangeRemoteUrl={setRemoteUrl}
               onChangeLobbyUrl={setLobbyUrl}
+              onChangeRemoteRole={setRemoteRole}
             />
           )}
         </div>
