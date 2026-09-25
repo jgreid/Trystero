@@ -187,7 +187,10 @@ describe('MatchRoom: persistence across a restart', () => {
     }
 
     // The restored room is live: the human plays, the bots (resumed under
-    // their original ids) answer, and the record keeps advancing.
+    // their original ids) answer when it is their turn, and the record tracks
+    // every committed state. (Whether the bots move in the window depends on
+    // who won the trick — the room seed is random — so the assertion is that
+    // the record matches the latest state the human was pushed, not a count.)
     const view = welcome?.kind === 'welcome' ? welcome.view : null;
     if (view === null || view.kind !== 'seated' || view.phase.kind !== 'playing') {
       throw new Error('expected the human on turn in a playing phase');
@@ -209,7 +212,10 @@ describe('MatchRoom: persistence across a restart', () => {
     await vi.advanceTimersByTimeAsync(3000);
     await flush();
     const later = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
-    expect(later.snapshot.stateVersion).toBeGreaterThan(before.stateVersion + 1);
+    const latest = lastView(sock2);
+    expect(latest.stateVersion).toBeGreaterThanOrEqual(before.stateVersion + 1);
+    expect(later.snapshot.stateVersion).toBe(latest.stateVersion);
+    expect(later.snapshot.hand?.completedTricks).toEqual(latest.view?.completedTricks);
     expect(later.botIds).toEqual(rec.botIds);
   });
 
