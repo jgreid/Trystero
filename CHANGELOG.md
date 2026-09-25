@@ -127,6 +127,74 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   reject. The classic zod 4 API would have cost ~26 KB gz in the browser's
   lazy remote chunk (zod 3: ~13); mini costs ~5.
 
+### Fixed — remote play (ROADMAP → V3_HARDENING_PLAN B5/B6)
+
+- **StrictMode-safe transport lifecycle (K4).** `RemoteApp` creates the
+  `WebSocketRemoteTransport` inside the effect keyed on the socket URL and
+  closes it in that effect's cleanup, rendering a `RemoteSession` (keyed on
+  the URL) only once a transport exists. Before, the transport was built
+  during render behind a ref and closed — terminally — in an unmount cleanup,
+  so under React StrictMode the simulated unmount closed it, the remount never
+  rebuilt it, and the hook's `open()` rejected: remote play was dead under
+  `npm run dev` (the production preview, without StrictMode, never showed
+  it). Now the simulated unmount closes an instance that never opened and the
+  remount builds a fresh one; `close()` stays terminal. Tests:
+  `ui/remoteAppStrictMode` (one live socket after a StrictMode mount, `join`
+  after open, URL swap, unmount).
+- **Reconnect that does not give up (K3).** `DEFAULT_RECONNECT_CONFIG` is
+  `maxAttempts: Infinity` with the backoff capped at 15 s (it gave up after 8
+  attempts, ~32 s, with no way back but a reload). The transport exposes
+  `attempt` and `reconnectNow()`, and in a browser retries immediately on
+  `window` `online` and on `visibilitychange` → visible while it is trying.
+  `reconnectNow()` skips a pending backoff and also aborts a socket still
+  CONNECTING (a network switch black-holes the in-flight socket until the
+  browser's own connect timeout, which left the button and the wake events
+  dead for tens of seconds) — at most once per attempt, so a burst of clicks
+  or wake events cannot tear down every socket it spawns; the wake events
+  additionally leave a socket alone for its first `WAKE_STALL_MS` (2 s),
+  since browsers fire `online` late and a healthy handshake must not be
+  restarted by it. `open()` during a reconnect joins the loop instead of
+  spawning a second socket; a restart from `'error'` counts as attempt 1.
+  The hook exposes `reconnectAttempt` / `reconnectNow`. `RemoteApp` shows a
+  `ConnectionBanner` — "Reconnecting… (attempt n)" after a drop,
+  "Connecting… (attempt n)" while a first connect keeps failing (a wrong
+  address is no longer an endless spinner), "Connection lost" when a finite
+  transport gives up — with **Reconnect now** wherever a retry is possible;
+  makes the action dock inert while not connected (the pickers stay mounted,
+  so a half-made Hearts pass survives a blip); and its 5 s in-flight fallback
+  only runs while connected — a card sent just before a drop keeps the dock
+  gated until the resumed welcome shows it applied or the fallback re-enables
+  it, and the hook's queued move (submitted while the socket is down) is
+  resolved only by the next welcome, never by that timer. Tests:
+  `ui/webSocketTransport` (defaults pinned, 20 drops with the delay capped,
+  `reconnectNow` during backoff / mid-attempt (once per attempt) / from
+  error, `open()` during a reconnect, wake events including the stall
+  threshold and an event burst), `ui/remoteAppConnection` (gate survives the
+  outage, dock disabled, `rejoin` on the reopened socket, fallback fires only
+  once connected), `ui/remoteAppConnectionLost` ("Connection lost" and its
+  button with a one-shot transport), `ui/remoteAppStrictMode` (the button
+  aborts a CONNECTING socket; the first-connect banner).
+- **Role-aware re-handshake (K2).** On reopen a seated client sends `rejoin`;
+  a spectator re-sends `spectate` (the server drops a spectator's
+  subscription on disconnect, so `rejoin` bounced and a spectator could never
+  come back). On `rejoin-failed` or `unknown-player` the hook resets its
+  handshake refs — and the rendered board with them, so nothing can be
+  submitted against the forgotten server's stateVersion while the fallback is
+  in flight, and a refused fallback (`table-full`) shows the waiting panel,
+  not a dead board — and re-sends the initial `join` / `spectate`, so a client
+  is never stranded on a banner; a `join` for an id the server still has
+  bound routes to rejoin server-side, so nothing is lost when it does. The
+  fallback fires at most once per connection (re-armed by every `open` and
+  every welcome), so a transport whose identity guard refuses the fallback's
+  own `join` with the same code cannot make it loop; `RemoteApp` no longer
+  shows these two codes as an error banner, since the hook answers them
+  itself. Tests: `ui/remoteMatchReconnect` (rewritten against a bridged
+  `InProcessServer` with bot-filled seats: seated drop → `rejoin` → resumed →
+  play, spectator reconnect, `rejoin-failed` fallback against a fresh server,
+  the board cleared before the fallback welcome, `table-full` on the
+  fallback, `unknown-player`, the loop-breaker against a refusing transport,
+  a queued move flushed on reconnect at the same version, transport swap).
+
 ### Tests
 
 - `server/handSummary.test.ts` (scoring push + hold, +2 across the boundary,
@@ -147,7 +215,7 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   newest-wins, chained holds, submit refused, welcome clears, `0` disables);
   `ui/networkTab.test.tsx` (one settings write for room + role);
   `ui/inviteLink.test.ts` and `persistence.test.ts` gain the spectator role.
-  Suite: 741 tests across 72 files.
+  Suite: 777 tests across 75 files.
 
 ### Docs — review and the 3.0.0 hardening plan
 

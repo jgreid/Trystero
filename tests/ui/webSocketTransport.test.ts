@@ -6,78 +6,27 @@
 // layer is bypassed (we don't send any frames); these tests pin the
 // state-machine semantics.
 
+/* global Event, EventTarget */
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  WAKE_STALL_MS,
+  DEFAULT_RECONNECT_CONFIG,
   WebSocketRemoteTransport,
   type TransportStatus,
 } from '../../src/ui/data/remoteTransport.js';
+import { MockWebSocket, installMockWebSocket, instances, liveInstances } from './mockWebSocket.js';
 
-// ─── MockWebSocket harness ──────────────────────────────────────────────────
-
-type Instance = MockWebSocket;
-const instances: Instance[] = [];
-
-class MockWebSocket {
-  static readonly CONNECTING = 0;
-  static readonly OPEN = 1;
-  static readonly CLOSING = 2;
-  static readonly CLOSED = 3;
-
-  public readyState: number = MockWebSocket.CONNECTING;
-  public onopen: ((ev?: unknown) => void) | null = null;
-  public onmessage: ((ev: { data: unknown }) => void) | null = null;
-  public onerror: ((ev?: unknown) => void) | null = null;
-  public onclose: ((ev?: unknown) => void) | null = null;
-
-  constructor(public url: string) {
-    instances.push(this);
-  }
-
-  send(_data: string): void {
-    /* not exercised here */
-  }
-
-  close(): void {
-    if (this.readyState === MockWebSocket.CLOSED) return;
-    this.readyState = MockWebSocket.CLOSED;
-    // Note: the production transport sets `intentionalClose = true` before
-    // calling close(), so its onclose handler is a no-op on this path. We
-    // still fire the event for symmetry.
-    this.onclose?.();
-  }
-
-  // Test helpers — drive the mock from the outside.
-  simulateOpen(): void {
-    this.readyState = MockWebSocket.OPEN;
-    this.onopen?.();
-  }
-
-  simulateClose(): void {
-    if (this.readyState === MockWebSocket.CLOSED) return;
-    this.readyState = MockWebSocket.CLOSED;
-    this.onclose?.();
-  }
-
-  simulateError(): void {
-    this.onerror?.();
-  }
-}
-
-let originalWebSocket: typeof globalThis.WebSocket | undefined;
+let restore: () => void = () => {};
 
 beforeEach(() => {
-  instances.length = 0;
-  originalWebSocket = globalThis.WebSocket;
-  (globalThis as unknown as { WebSocket: typeof MockWebSocket }).WebSocket = MockWebSocket;
+  restore = installMockWebSocket();
   vi.useFakeTimers();
 });
 
 afterEach(() => {
   vi.useRealTimers();
-  if (originalWebSocket !== undefined) {
-    (globalThis as unknown as { WebSocket: typeof globalThis.WebSocket }).WebSocket =
-      originalWebSocket;
-  }
+  restore();
 });
 
 function transportWithCapturedStatuses(url = 'ws://test/match'): {
@@ -251,5 +200,396 @@ describe('WebSocketRemoteTransport: jitter', () => {
     await vi.advanceTimersByTimeAsync(501);
     expect(instances.length).toBeGreaterThan(before);
     transport.close();
+  });
+});
+
+// ─── B5: reconnect that does not give up ───────────────────────────────────
+
+/** The true defaults (250 / 15 000 / Infinity) with deterministic delays. */
+function defaultTransport(url = 'ws://test/match'): WebSocketRemoteTransport {
+  return new WebSocketRemoteTransport(url, { jitter: 0 });
+}
+
+/**
+ * The node project has no window/document. Stub EventTargets on globalThis
+ * BEFORE open() — the wake listeners install on the first open — and delete
+ * them afterwards so every other case proves open() tolerates their absence.
+ */
+function stubBrowserGlobals() {
+  const win = new EventTarget();
+  const doc = Object.assign(new EventTarget(), {
+    visibilityState: 'visible' as 'visible' | 'hidden',
+  });
+  const g = globalThis as unknown as { window?: unknown; document?: unknown };
+  g.window = win;
+  g.document = doc;
+  return {
+    win,
+    doc,
+    restore: () => {
+      delete g.window;
+      delete g.document;
+    },
+  };
+}
+
+describe('WebSocketRemoteTransport: default reconnect policy', () => {
+  it('pins the defaults: 250 ms doubling to 15 s, 25% jitter, unlimited attempts', () => {
+    expect(DEFAULT_RECONNECT_CONFIG).toEqual({
+      initialDelayMs: 250,
+      maxDelayMs: 15_000,
+      jitter: 0.25,
+      maxAttempts: Infinity,
+    });
+  });
+
+  it('keeps reconnecting past 20 consecutive drops with the delay capped at maxDelayMs; attempt counts and resets', async () => {
+    const transport = defaultTransport();
+    const statuses: TransportStatus[] = [];
+    transport.onStatusChange((s) => statuses.push(s));
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+    expect(transport.attempt).toBe(0);
+
+    for (let i = 0; i < 20; i++) {
+      const before = instances.length;
+      instances[instances.length - 1]!.simulateClose();
+      expect(transport.attempt).toBe(i + 1);
+      expect(transport.status).toBe('reconnecting');
+      const expected = Math.min(15_000, 250 * 2 ** i);
+      await vi.advanceTimersByTimeAsync(expected - 1);
+      expect(instances.length).toBe(before);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(instances.length).toBe(before + 1);
+    }
+    expect(instances).toHaveLength(21);
+    // Never 'error' — and one forced notification per scheduled attempt so a
+    // consumer can re-read `attempt` each time.
+    expect(transport.status).toBe('reconnecting');
+    expect(statuses.filter((s) => s === 'reconnecting')).toHaveLength(20);
+    expect(statuses).not.toContain('error');
+
+    instances.at(-1)!.simulateOpen();
+    expect(transport.status).toBe('open');
+    expect(transport.attempt).toBe(0);
+  });
+});
+
+describe('WebSocketRemoteTransport: reconnectNow()', () => {
+  it('during backoff spawns a socket immediately and cancels the timer', async () => {
+    const transport = defaultTransport();
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+
+    instances[0]!.simulateClose();
+    expect(instances).toHaveLength(1);
+    transport.reconnectNow();
+    expect(instances).toHaveLength(2);
+    // This IS the scheduled attempt, just early: the counter is unchanged.
+    expect(transport.attempt).toBe(1);
+
+    // The cancelled timer never fires a second socket.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(instances).toHaveLength(2);
+
+    instances[1]!.simulateOpen();
+    expect(transport.status).toBe('open');
+    expect(transport.attempt).toBe(0);
+  });
+
+  it('is a no-op when idle, open and closed', async () => {
+    const transport = defaultTransport();
+    // idle: nothing to retry before open().
+    transport.reconnectNow();
+    expect(instances).toHaveLength(0);
+
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+    // open: never spawn a second socket next to a live one.
+    transport.reconnectNow();
+    expect(instances).toHaveLength(1);
+    expect(transport.status).toBe('open');
+
+    // closed: terminal.
+    instances[0]!.simulateClose();
+    transport.close();
+    transport.reconnectNow();
+    expect(instances).toHaveLength(1);
+    expect(transport.status).toBe('closed');
+  });
+
+  it('mid-attempt aborts the CONNECTING socket at most once per attempt', async () => {
+    const transport = defaultTransport();
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+    instances[0]!.simulateClose();
+    await vi.advanceTimersByTimeAsync(250);
+    expect(instances).toHaveLength(2);
+
+    transport.reconnectNow();
+    expect(instances).toHaveLength(3);
+    // A second click while the replacement is CONNECTING is a no-op: the
+    // replacement gets its chance.
+    transport.reconnectNow();
+    transport.reconnectNow();
+    expect(instances).toHaveLength(3);
+    expect(liveInstances()).toEqual([instances[2]]);
+
+    // Its failure is a new attempt (backoff), which may be aborted once again.
+    instances[2]!.simulateClose();
+    expect(transport.attempt).toBe(2);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(instances).toHaveLength(4);
+    transport.reconnectNow();
+    expect(instances).toHaveLength(5);
+    expect(liveInstances()).toEqual([instances[4]]);
+  });
+
+  it('mid-attempt aborts the CONNECTING socket and opens a fresh one, without scheduling another', async () => {
+    // A network switch black-holes the in-flight socket on the dead route;
+    // without this the button and the wake events were dead until the
+    // browser's own connect timeout.
+    const transport = defaultTransport();
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+
+    instances[0]!.simulateClose();
+    await vi.advanceTimersByTimeAsync(250);
+    expect(instances).toHaveLength(2);
+    const stale = instances[1]!;
+    expect(stale.readyState).toBe(MockWebSocket.CONNECTING);
+    expect(transport.attempt).toBe(1);
+
+    transport.reconnectNow();
+    expect(instances).toHaveLength(3);
+    expect(stale.readyState).toBe(MockWebSocket.CLOSED);
+    expect(liveInstances()).toEqual([instances[2]]);
+    // Same attempt, retried — not a new one.
+    expect(transport.attempt).toBe(1);
+    expect(transport.status).toBe('reconnecting');
+
+    // The aborted socket's close never routed through scheduleReconnect and no
+    // timer is pending: nothing else spawns while #3 is CONNECTING.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(instances).toHaveLength(3);
+
+    instances[2]!.simulateOpen();
+    expect(transport.status).toBe('open');
+    expect(transport.attempt).toBe(0);
+  });
+
+  it('mid-attempt before the first open keeps the pending open() promise', async () => {
+    const transport = defaultTransport();
+    const opened = transport.open();
+    expect(instances).toHaveLength(1);
+    transport.reconnectNow();
+    expect(instances).toHaveLength(2);
+    expect(instances[0]!.readyState).toBe(MockWebSocket.CLOSED);
+    expect(transport.status).toBe('connecting');
+    instances[1]!.simulateOpen();
+    await opened;
+    expect(transport.status).toBe('open');
+  });
+
+  it("restarts from 'error' with a finite maxAttempts", async () => {
+    const { transport } = transportWithCapturedStatuses();
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+    instances[0]!.simulateClose();
+    for (let i = 0; i < 5; i++) {
+      await vi.advanceTimersByTimeAsync(10_000);
+      instances[instances.length - 1]!.simulateClose();
+    }
+    expect(transport.status).toBe('error');
+    const n = instances.length;
+
+    transport.reconnectNow();
+    expect(instances).toHaveLength(n + 1);
+    expect(transport.status).toBe('reconnecting');
+    // The restart is attempt #1 of the new loop (1-based while in flight —
+    // the banner renders it).
+    expect(transport.attempt).toBe(1);
+    instances[n]!.simulateOpen();
+    expect(transport.status).toBe('open');
+    expect(transport.attempt).toBe(0);
+  });
+});
+
+describe('WebSocketRemoteTransport: open() during a reconnect', () => {
+  it('during backoff does not spawn a second socket; it resolves on the next open', async () => {
+    const transport = defaultTransport();
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+
+    instances[0]!.simulateClose();
+    expect(instances).toHaveLength(1);
+    // The hook's open effect re-runs on a role/playerId/displayName change;
+    // it used to spawn a socket next to the one the timer was about to.
+    const again = transport.open();
+    expect(instances).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(instances).toHaveLength(2);
+    expect(liveInstances()).toHaveLength(1);
+
+    instances[1]!.simulateOpen();
+    await again;
+    expect(transport.status).toBe('open');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(instances).toHaveLength(2);
+  });
+
+  it('while a socket is CONNECTING after a drop does not spawn a second one', async () => {
+    const transport = defaultTransport();
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+    instances[0]!.simulateClose();
+    await vi.advanceTimersByTimeAsync(250);
+    expect(instances).toHaveLength(2);
+
+    const again = transport.open();
+    expect(instances).toHaveLength(2);
+    instances[1]!.simulateOpen();
+    await again;
+    expect(transport.status).toBe('open');
+  });
+
+  it('during backoff rejects when close() ends the loop first', async () => {
+    const transport = defaultTransport();
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+    instances[0]!.simulateClose();
+    const again = transport.open();
+    transport.close();
+    await expect(again).rejects.toThrow(/closed/);
+    expect(instances).toHaveLength(1);
+  });
+});
+
+describe('WebSocketRemoteTransport: browser wake events', () => {
+  let globals: ReturnType<typeof stubBrowserGlobals>;
+
+  beforeEach(() => {
+    globals = stubBrowserGlobals();
+  });
+
+  afterEach(() => {
+    globals.restore();
+  });
+
+  let current: WebSocketRemoteTransport | null = null;
+  /** The transport `openAndDrop()` built (the mock instances don't know their owner). */
+  const transportOf = (_ws: MockWebSocket): WebSocketRemoteTransport => current!;
+
+  async function openAndDrop(): Promise<WebSocketRemoteTransport> {
+    const transport = defaultTransport();
+    current = transport;
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+    instances[0]!.simulateClose();
+    expect(transport.status).toBe('reconnecting');
+    return transport;
+  }
+
+  it("window 'online' during backoff spawns an attempt immediately", async () => {
+    await openAndDrop();
+    expect(instances).toHaveLength(1);
+    globals.win.dispatchEvent(new Event('online'));
+    expect(instances).toHaveLength(2);
+    // The backoff timer was cancelled; nothing more spawns.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(instances).toHaveLength(2);
+  });
+
+  it("window 'online' leaves a fresh CONNECTING socket alone but aborts one stalled ≥ WAKE_STALL_MS", async () => {
+    // wifi → LTE: the backoff already fired and #2 is black-holed on the dead
+    // route; 'online' must not wait for the browser's connect timeout. But
+    // browsers also fire 'online' LATE — often after a healthy attempt has
+    // already started — so a socket that began connecting moments ago is left
+    // to finish.
+    await openAndDrop();
+    await vi.advanceTimersByTimeAsync(250);
+    expect(instances).toHaveLength(2);
+
+    await vi.advanceTimersByTimeAsync(WAKE_STALL_MS - 1);
+    globals.win.dispatchEvent(new Event('online'));
+    expect(instances).toHaveLength(2); // fresh: left alone
+    expect(instances[1]!.readyState).toBe(MockWebSocket.CONNECTING);
+
+    await vi.advanceTimersByTimeAsync(1);
+    globals.win.dispatchEvent(new Event('online'));
+    expect(instances).toHaveLength(3); // stalled: aborted and retried
+    expect(instances[1]!.readyState).toBe(MockWebSocket.CLOSED);
+    expect(liveInstances()).toEqual([instances[2]]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(instances).toHaveLength(3);
+  });
+
+  it('a burst of wake events aborts a stalled socket at most once per attempt', async () => {
+    await openAndDrop();
+    await vi.advanceTimersByTimeAsync(250 + WAKE_STALL_MS);
+    expect(instances).toHaveLength(2);
+    for (let i = 0; i < 5; i++) {
+      globals.win.dispatchEvent(new Event('online'));
+      globals.doc.dispatchEvent(new Event('visibilitychange'));
+    }
+    // One abort: the replacement (#3) is left to finish, however many events
+    // land on it — even once it too has been connecting past the threshold.
+    expect(instances).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(WAKE_STALL_MS);
+    globals.win.dispatchEvent(new Event('online'));
+    expect(instances).toHaveLength(3);
+    expect(liveInstances()).toEqual([instances[2]]);
+
+    // The replacement failing is a NEW attempt (backoff, attempt 2): it may
+    // be aborted once again.
+    instances[2]!.simulateClose();
+    expect(transportOf(instances[2]!).attempt).toBe(2);
+    await vi.advanceTimersByTimeAsync(500 + WAKE_STALL_MS);
+    expect(instances).toHaveLength(4);
+    globals.win.dispatchEvent(new Event('online'));
+    expect(instances).toHaveLength(5);
+    expect(liveInstances()).toEqual([instances[4]]);
+  });
+
+  it('visibilitychange → visible spawns; hidden does not', async () => {
+    await openAndDrop();
+    globals.doc.visibilityState = 'hidden';
+    globals.doc.dispatchEvent(new Event('visibilitychange'));
+    expect(instances).toHaveLength(1);
+    globals.doc.visibilityState = 'visible';
+    globals.doc.dispatchEvent(new Event('visibilitychange'));
+    expect(instances).toHaveLength(2);
+  });
+
+  it('is inert while open', async () => {
+    const transport = defaultTransport();
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+    globals.win.dispatchEvent(new Event('online'));
+    globals.doc.dispatchEvent(new Event('visibilitychange'));
+    expect(instances).toHaveLength(1);
+    expect(transport.status).toBe('open');
+  });
+
+  it('after close() neither event spawns a socket', async () => {
+    const transport = await openAndDrop();
+    transport.close();
+    const n = instances.length;
+    globals.win.dispatchEvent(new Event('online'));
+    globals.doc.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(instances).toHaveLength(n);
+    expect(transport.status).toBe('closed');
   });
 });
