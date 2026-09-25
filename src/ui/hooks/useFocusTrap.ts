@@ -18,7 +18,9 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
-export function useFocusTrap<T extends HTMLElement>(): RefObject<T> {
+// React 19 types: `useRef<T>(null)` is a `RefObject<T | null>` (the ref may
+// be unattached), and that is the shape a JSX `ref` prop accepts.
+export function useFocusTrap<T extends HTMLElement>(): RefObject<T | null> {
   const ref = useRef<T>(null);
 
   useEffect(() => {

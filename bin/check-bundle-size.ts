@@ -36,7 +36,14 @@ const BUDGETS: readonly Budget[] = [
   // safety net in src/core/botMove.ts, which can't be lazy-loaded — tipped it
   // to 100.12KB. Restored ~10% headroom per this file's documented remedy
   // ("the change really needs the headroom → bump the budget here").
-  { pattern: /^index-.*\.js$/, maxKbGz: 110, description: 'Main entry chunk' },
+  // React's runtime (react + react-dom + scheduler) is split into its own
+  // chunk (vite.config.ts advancedChunks) so the main-chunk row gates only
+  // OUR code. React 19's client runtime is ~66 KB gz (18's was ~42); the
+  // budget leaves room for a minor React release, not another major.
+  { pattern: /^vendor-react-.*\.js$/, maxKbGz: 75, description: 'React runtime (vendor)' },
+  // Our code on the first-paint path: ~51 KB gz at the React 19 split (it was
+  // ~110 KB with React inside, which is why the budget used to be 110).
+  { pattern: /^index-.*\.js$/, maxKbGz: 65, description: 'Main entry chunk (app code)' },
   { pattern: /^SettingsModal-.*\.js$/, maxKbGz: 5, description: 'Settings modal (lazy)' },
   { pattern: /^ReplayViewer-.*\.js$/, maxKbGz: 4, description: 'Replay viewer (lazy)' },
   { pattern: /^TournamentSummary-.*\.js$/, maxKbGz: 4, description: 'Tournament summary (lazy)' },

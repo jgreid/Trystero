@@ -6,6 +6,22 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 
 ## Unreleased
 
+### Changed — React 19 (ROADMAP item 4.3, first step)
+
+- **React 18.3 → 19.3** with `@types/react` / `@types/react-dom` 19. Two
+  type-level changes were all the code needed: the global `JSX` namespace is
+  gone from the React 19 types, so `RemoteApp.tsx` imports `type { JSX }`
+  from `react`; and `useRef<T>(null)` is now a `RefObject<T | null>`, which
+  `useFocusTrap` returns as such. No runtime code changed; every jsdom and
+  Playwright test passes unmodified.
+- **React's runtime is its own chunk.** React 19's client runtime is ~66 KB
+  gz against 18's ~42, which pushed the main chunk over its budget. Rather
+  than absorb that into "our code", `vite.config.ts` splits react, react-dom
+  and scheduler into `vendor-react-*.js` (rolldown `advancedChunks`), which
+  the browser caches across app deploys. `bin/check-bundle-size.ts` gates it
+  at 75 KB gz and the main entry chunk — now app code only, ~51 KB gz — at
+  65 KB.
+
 ### Changed — dependency refresh (ROADMAP item 4, steps 4.1–4.2)
 
 - **Tooling (4.1).** ESLint 9.39 → 10.11 with `@eslint/js` 10 (the flat
