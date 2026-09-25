@@ -192,6 +192,14 @@ asserts the trick beat.
 
 ## 4. Dependency refresh
 
+> **Status: 4.1 and 4.2 shipped** (see CHANGELOG "Unreleased"). One
+> refinement: the lockfile had to be regenerated for the runner majors to
+> resolve together (npm resolved against the stale tree otherwise), and the
+> Node-only `ws` transports are excluded from the Worker tsconfig under
+> `@cloudflare/workers-types` 5. **4.3 is open**: React 19, Tailwind 4,
+> TypeScript 7 — plus zod 4 (under `src/wire` schemas), which this plan had
+> not listed.
+
 **Problem.** `npm outdated`: Vite 5 → 8, Vitest 2 → 5, ESLint 9 → 10 (with
 `@eslint/js` 10 and typescript-eslint 8.70), jsdom 25 → 30, Playwright 1.60
 → 1.63, Testing Library minors, `@types/node` 22 → 26, TypeScript 5.9 → 7.
@@ -349,8 +357,8 @@ game PR second.
 | 3a | Remote pacing + spectator link — **shipped** | — | 1–2 d |
 | 3b | Worker persistence — **shipped**; hibernation open | 3a (timer lifecycle) | 2–3 d |
 | 3c | Remote Playwright spec — **shipped** | 3a | 0.5 d |
-| 4.1 | Tooling deps + Actions v5 | — | 0.5 d |
-| 4.2 | Vite 8 / Vitest 5 / jsdom 30 | 4.1 | 1 d |
+| 4.1 | Tooling deps + Actions v5 — **shipped** | — | 0.5 d |
+| 4.2 | Vite 8 / Vitest 5 / jsdom 30 — **shipped** | 4.1 | 1 d |
 | 4.3 | React 19 / Tailwind 4 / TS 7 | 4.2 | 1–2 d |
 | 5 | Partner-aware bots + bag-aware reward | — | 2–3 d |
 | 6 | Euchre (seam PR, then game PR) | 5 optional | 4–6 d |
