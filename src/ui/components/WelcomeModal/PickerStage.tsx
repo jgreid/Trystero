@@ -36,7 +36,7 @@ export function PickerStage({
               key={id}
               type="button"
               onClick={() => onSelect(id)}
-              className={`rounded px-4 py-3 text-left transition-all ${isLast ? 'sm:col-span-2' : ''}`}
+              className={`rounded-sm px-4 py-3 text-left transition-all ${isLast ? 'sm:col-span-2' : ''}`}
               style={{
                 background: 'var(--t-panel)',
                 border: '1px solid var(--t-border-mid)',

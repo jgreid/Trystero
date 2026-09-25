@@ -62,7 +62,7 @@ export function BidBadge({ bid, tricks, variant = 'wide' }: BidBadgeProps) {
   if (variant === 'compact') {
     return (
       <span
-        className="inline-flex items-baseline gap-1 rounded px-1.5 py-0.5 text-[10px] uppercase"
+        className="inline-flex items-baseline gap-1 rounded-sm px-1.5 py-0.5 text-[10px] uppercase"
         style={style}
       >
         <span className="font-semibold">{tricks}</span>
@@ -74,7 +74,7 @@ export function BidBadge({ bid, tricks, variant = 'wide' }: BidBadgeProps) {
 
   return (
     <span
-      className="inline-flex items-baseline gap-1.5 rounded px-2 py-0.5 text-[11px] uppercase"
+      className="inline-flex items-baseline gap-1.5 rounded-sm px-2 py-0.5 text-[11px] uppercase"
       style={style}
     >
       <span className="font-semibold">bid {bid}</span>

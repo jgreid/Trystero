@@ -54,7 +54,7 @@ export function Toggle({
         role="switch"
         aria-checked={value}
         onClick={() => onChange(!value)}
-        className="flex items-center gap-2 rounded border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
+        className="flex items-center gap-2 rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
         style={{
           background: value ? 'var(--t-border-soft)' : 'transparent',
           color: value ? 'var(--t-gold-bright)' : 'var(--t-text-3)',

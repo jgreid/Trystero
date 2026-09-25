@@ -54,7 +54,7 @@ function VerticalPanel({
 }: BotPanelProps) {
   return (
     <div
-      className="flex flex-col rounded-xl backdrop-blur-sm transition-all duration-300"
+      className="flex flex-col rounded-xl backdrop-blur-xs transition-all duration-300"
       style={{ ...frame(isActive), padding: '0.8rem 0.7rem', height: 380 }}
     >
       <div className="mb-2 flex items-center justify-between">
@@ -67,7 +67,7 @@ function VerticalPanel({
         </div>
       </div>
       <div
-        className="mb-1.5 break-words text-lg leading-tight"
+        className="mb-1.5 wrap-break-word text-lg leading-tight"
         style={{
           color: isActive ? 'var(--t-text)' : 'var(--t-text-3)',
           fontFamily: 'Cormorant Garamond, serif',
@@ -110,7 +110,7 @@ function HorizontalPanel({
 }: BotPanelProps) {
   return (
     <div
-      className="flex h-full flex-col rounded-xl backdrop-blur-sm transition-all duration-300"
+      className="flex h-full flex-col rounded-xl backdrop-blur-xs transition-all duration-300"
       style={{ ...frame(isActive), padding: '0.7rem 1rem' }}
     >
       <div className="flex items-baseline justify-between gap-2">
@@ -163,7 +163,7 @@ function HorizontalPanel({
 function SeatChip({ label }: { label: string }) {
   return (
     <span
-      className="shrink-0 rounded text-[11px] font-semibold uppercase leading-none"
+      className="shrink-0 rounded-sm text-[11px] font-semibold uppercase leading-none"
       style={{
         color: 'var(--t-gold-bright)',
         background: 'var(--t-border-soft)',
@@ -181,7 +181,7 @@ function SeatChip({ label }: { label: string }) {
 function StrategyChip({ short }: { short: string }) {
   return (
     <span
-      className="rounded text-[10px] uppercase tracking-widest"
+      className="rounded-sm text-[10px] uppercase tracking-widest"
       style={{
         color: 'var(--t-gold-mid)',
         background: 'var(--t-border-soft)',

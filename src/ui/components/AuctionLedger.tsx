@@ -124,7 +124,7 @@ export function AuctionLedger({
               return (
                 <div
                   key={key}
-                  className={`rounded py-1 text-center text-[12px] ${awaitingHere ? 'animate-pulse' : ''}`}
+                  className={`rounded-sm py-1 text-center text-[12px] ${awaitingHere ? 'animate-pulse' : ''}`}
                   style={{ color: 'var(--t-text-fade)' }}
                 >
                   {awaitingHere ? '…' : ''}
@@ -135,7 +135,7 @@ export function AuctionLedger({
             return (
               <div
                 key={key}
-                className="rounded py-1 text-center text-[12px] font-semibold"
+                className="rounded-sm py-1 text-center text-[12px] font-semibold"
                 style={{
                   color: lbl.kind === 'pass' ? 'var(--t-text-fade)' : lbl.red ? '#e06666' : 'var(--t-gold-bright)',
                   background: isFinalBid ? 'var(--t-border-soft)' : 'transparent',

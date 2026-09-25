@@ -67,7 +67,7 @@ export function IntroStage({
         <button
           type="button"
           onClick={onBack}
-          className="rounded px-2 py-1 text-[11px] uppercase tracking-widest transition-colors"
+          className="rounded-sm px-2 py-1 text-[11px] uppercase tracking-widest transition-colors"
           style={{
             color: 'var(--t-text-fade)',
             fontFamily: 'Outfit, sans-serif',

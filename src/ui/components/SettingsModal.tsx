@@ -105,7 +105,7 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded p-1 transition-colors"
+            className="rounded-sm p-1 transition-colors"
             style={{ color: 'var(--t-text-fade)' }}
             onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--t-gold)')}
             onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--t-text-fade)')}

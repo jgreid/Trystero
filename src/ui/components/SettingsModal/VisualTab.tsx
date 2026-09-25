@@ -23,7 +23,7 @@ export function VisualTab({
               key={t}
               type="button"
               onClick={() => onChangeTheme(t)}
-              className="rounded border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
+              className="rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
               style={{
                 background: theme === t ? 'var(--t-border-soft)' : 'transparent',
                 color: theme === t ? 'var(--t-gold-bright)' : 'var(--t-text-2)',

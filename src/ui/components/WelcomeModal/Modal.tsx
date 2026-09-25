@@ -26,7 +26,7 @@ export function Modal({
         aria-modal="true"
         aria-label={ariaLabel}
         tabIndex={-1}
-        className="relative my-auto w-full rounded-lg p-7 outline-none"
+        className="relative my-auto w-full rounded-lg p-7 outline-hidden"
         style={{
           maxWidth,
           background: 'var(--t-modal-bg)',
@@ -39,7 +39,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="absolute right-3 top-3 rounded p-1 transition-colors"
+            className="absolute right-3 top-3 rounded-sm p-1 transition-colors"
             style={{ color: 'var(--t-text-fade)' }}
             onMouseEnter={(e) => {
               e.currentTarget.style.color = 'var(--t-gold)';

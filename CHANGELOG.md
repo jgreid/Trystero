@@ -6,6 +6,29 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 
 ## Unreleased
 
+### Changed — Tailwind 4 (ROADMAP item 4.3, second step)
+
+- **Tailwind CSS 3.4 → 4.3**, run as the `@tailwindcss/vite` plugin (the
+  route Tailwind recommends for Vite): `postcss.config.js`, `autoprefixer`
+  and the `postcss` dev dependency are gone — Tailwind's Lightning CSS
+  pipeline prefixes — and `tailwind.config.js` is replaced by CSS:
+  `src/ui/styles/theme.css` starts with `@import 'tailwindcss'` and an
+  `@theme` block carrying the three font families. Content detection is
+  automatic.
+- **Utility renames** applied by the official upgrade tool across 25
+  component files, all meaning-preserving: `rounded` → `rounded-sm` (same
+  0.25 rem), `outline-none` → `outline-hidden` (same transparent outline),
+  `blur-sm` → `blur-xs` (same 4 px), and the `x-[var(--t-…)]` arbitrary-value
+  form → v4's `x-(--t-…)` shorthand (543 occurrences). The `--t-*` theme tokens and the `.theme-light` swap are
+  untouched.
+- **Border color compatibility.** v4 defaults an unstyled `border` to
+  `currentcolor` (v3 used gray-200); the tool's base-layer rule keeps the
+  v3 default so nothing changes visually. Removing it means giving every
+  `border` without an explicit color one — a later cleanup.
+- CSS chunk 4.6 → 6.6 KB gz (v4 preflight + the compat layer), inside its
+  8 KB budget. No runtime code changed; unit, jsdom and Playwright suites
+  pass unmodified.
+
 ### Changed — React 19 (ROADMAP item 4.3, first step)
 
 - **React 18.3 → 19.3** with `@types/react` / `@types/react-dom` 19. Two

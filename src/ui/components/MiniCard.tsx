@@ -32,7 +32,7 @@ export function MiniCard({ card, faded = false }: MiniCardProps) {
 
   return (
     <div
-      className="relative shrink-0 rounded"
+      className="relative shrink-0 rounded-sm"
       style={{
         width: 22,
         height: 30,

@@ -64,7 +64,7 @@ export function StrategistReasoningPanel({ reasoning, playerName, seat }: PanelP
           return (
             <li
               key={c.cardId}
-              className="flex items-baseline justify-between gap-2 rounded px-2 py-1"
+              className="flex items-baseline justify-between gap-2 rounded-sm px-2 py-1"
               style={{
                 background: chosen ? 'var(--t-border-soft)' : 'transparent',
                 fontFamily: 'JetBrains Mono, monospace',
