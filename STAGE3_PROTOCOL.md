@@ -90,9 +90,10 @@ never throws. Three gates run in order:
    `ServerMessage` (top-level fields typed; nested `view` passes through —
    clients trust their own server's projection).
 
-The zod schemas live in `src/wire/schema.ts`. They use
-`z.discriminatedUnion('kind', […])` so the parsed type narrows per `kind`
-automatically.
+The zod schemas live in `src/wire/schema.ts`, written against `zod/mini`
+(the tree-shakeable API, since the module ships in the browser's remote
+chunk). They use `z.discriminatedUnion('kind', […])` so the parsed type
+narrows per `kind` automatically.
 
 ## Client → Server
 

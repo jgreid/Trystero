@@ -33,7 +33,7 @@
 // snapshot in place it is now a bounded change; see ROADMAP.md.
 
 import { InProcessServer, type ServerSnapshot } from '../../src/server/InProcessServer.js';
-import { fillSeatsWithBots, type BotFillHandle } from '../../src/server/botFill.js';
+import { fillSeatsWithBots, mintBotIds, type BotFillHandle } from '../../src/server/botFill.js';
 import { decodeClient, encodeServer, MAX_WIRE_BYTES } from '../../src/wire/serialize.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { GAMES } from '../../src/games/index.js';
@@ -115,11 +115,8 @@ export class MatchRoom implements DurableObject {
   private def: GameDef | null = null;
   /**
    * Ids of the server-side bots bound to seats — what the record carries so a
-   * restore can re-seat them. Tracked here rather than read off `botFill`,
-   * because the bots' own joins/rejoins commit (and persist) BEFORE
-   * `fillSeatsWithBots` returns its handle: on a resume the ids are known up
-   * front and set first; on a fresh fill they are minted inside the call, so
-   * `maybeFillBots` persists once more after assigning them.
+   * restore can re-seat them. Set BEFORE the bots join or rejoin, because
+   * their own handshakes commit (and persist) the record.
    */
   private botIds: readonly string[] = [];
   /**
@@ -591,11 +588,9 @@ export class MatchRoom implements DurableObject {
     if (seated === 0) return;
     const count = Math.min(this.botCount, 4 - seated);
     if (count <= 0) return;
-    this.botFill = fillSeatsWithBots(server, { ...this.botFillOptions(this.def), count });
-    // The bots' joins committed before their ids were known, so the record
-    // written then has none; carry them now and write it again.
-    this.botIds = this.botFill.botIds;
-    this.persist();
+    const options = this.botFillOptions(this.def);
+    this.botIds = mintBotIds(count, options.seed);
+    this.botFill = fillSeatsWithBots(server, { ...options, count, ids: this.botIds });
   }
 
   /**

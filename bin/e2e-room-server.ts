@@ -32,6 +32,8 @@ const BOT_SEATS = 3;
 interface Room {
   readonly server: InProcessServer;
   readonly bots: BotFillHandle;
+  /** Active socket per playerId, so a stale socket's late close can't drop a reconnect's sink. */
+  readonly sockets: Map<string, WebSocket>;
 }
 
 const rooms = new Map<string, Room>();
@@ -50,7 +52,7 @@ function roomFor(gameId: string, roomId: string): Room | null {
     handSummaryMs: HAND_SUMMARY_MS,
   });
   const bots = fillSeatsWithBots(server, { def, count: BOT_SEATS, seed: seed ^ 0x9e3779b9 });
-  const room = { server, bots };
+  const room = { server, bots, sockets: new Map<string, WebSocket>() };
   rooms.set(key, room);
   return room;
 }
@@ -81,12 +83,22 @@ http.on('upgrade', (req, socket, head) => {
     return;
   }
   wss.handleUpgrade(req, socket, head, (ws: WebSocket) => {
-    const { server } = room;
+    const { server, sockets } = room;
+    // Same supersede rule as MatchRoom / WsServer: a reconnect for a playerId
+    // replaces the previous socket, and only the socket that is still the
+    // active one may release the sink when it closes.
+    sockets.get(playerId)?.close(4000, 'superseded by reconnect');
+    sockets.set(playerId, ws);
+    const release = (): void => {
+      if (sockets.get(playerId) !== ws) return;
+      sockets.delete(playerId);
+      server.disconnect(playerId);
+    };
     server.connect(playerId, (msg) => {
       try {
         ws.send(encodeServer(msg));
       } catch {
-        server.disconnect(playerId);
+        release();
       }
     });
     ws.on('message', (data, isBinary) => {
@@ -104,7 +116,7 @@ http.on('upgrade', (req, socket, head) => {
         ws.close(1011, 'internal error');
       }
     });
-    ws.on('close', () => server.disconnect(playerId));
+    ws.on('close', release);
   });
 });
 

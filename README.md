@@ -275,10 +275,9 @@ empirical ladder, which targets v3.0's PROJECT.md §9.1 numbers directly.
 
 ## What's next
 
-2.4.0 closes the game-rules audit and makes remote play usable end-to-end (bot fill, invite links). The sequenced plan — remote pacing and Worker persistence, the dependency refresh, then partner-aware bots and Euchre — lives in [`ROADMAP.md`](./ROADMAP.md). In brief:
+2.4.0 closed the game-rules audit and made remote play usable end-to-end. Since then (unreleased): remote pacing, spectator links, Durable Object persistence, a remote Playwright spec, and a full toolchain refresh (ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24). The sequenced plan lives in [`ROADMAP.md`](./ROADMAP.md); what remains, in order:
 
-- **Remote play — pacing and persistence shipped after 2.4.0.** Server-side hand-summary pause, client-side trick hold, hand summary modal, spectator links, a remote Playwright spec, and Worker state persistence: the room is snapshotted to Durable Object storage on every commit and restored on the next connection after a deploy or eviction, with the PRNG state carried so deals never repeat. Still open there: the WebSocket Hibernation API (the room's timers need re-deriving on wake).
-- **Dependency refresh.** Vite 5 → 8, Vitest 2 → 5, ESLint 9 → 10, Playwright and Testing Library first; React 19 and Tailwind 4 as a separate, rendering-affecting PR.
+- **Worker hibernation.** Persistence is in place; the room's timers (paced bot moves, the hand-summary pause) need re-deriving on wake before the DO can use the WebSocket Hibernation API.
 - **Spades v2.** Nil and sandbag tracking shipped in 1.0 (sandbags on the `finalizeMatch` accumulator seam); 2.0.0 corrected nil scoring — a nil bidder's tricks count only as bags, never toward the partner's contract — and made the Tactician duck under its own nil bid rather than busting it. Still open: blind nil and a fully partner-aware Tactician (partners don't yet coordinate bids/play).
 - **Euchre.** Bowers (left jack becomes effective trump) is the first real stress test of `trickWinner`'s game-agnostic claim. Probably one new module: `bowerTrumpPromotion`.
 - **Knockout Whist (full).** Variable seat count is a deeper refactor: every `SeatTuple<T>` would generalize from fixed-4 to variable length. Big lift; deferred until Spades / Euchre confirm the rest of the abstractions hold.

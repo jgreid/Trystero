@@ -120,7 +120,8 @@ export class InProcessServer {
    * same order as the synchronous path.
    */
   private pendingAdvance: {
-    readonly timer: ReturnType<typeof setTimeout>;
+    /** null once `dispose()` has cancelled the timer; the data stays. */
+    timer: ReturnType<typeof setTimeout> | null;
     readonly match: MatchState;
     readonly hand: HandState;
   } | null = null;
@@ -154,6 +155,13 @@ export class InProcessServer {
     for (const [pid, seq] of snap.lastSeqByPlayer) server.lastSeqByPlayer.set(pid, seq);
     if (snap.pendingAdvance !== null) {
       server.scheduleAdvance(snap.pendingAdvance.match, snap.pendingAdvance.hand);
+    } else if (snap.hand?.phase.kind === 'scoring' && snap.match.winners === null) {
+      // A mid-match scoring hand with no deferred deal can never advance: no
+      // move is legal in `scoring`, and the RNG has already produced the
+      // next deal this snapshot lost. Refuse rather than restore a wedge.
+      throw new Error(
+        'InProcessServer.restore: snapshot holds a mid-match scoring hand with no pending deal',
+      );
     }
     return server;
   }
@@ -255,21 +263,22 @@ export class InProcessServer {
     return this.spectators.size;
   }
 
-  /** True while a scored hand is being held before the next deal. */
+  /** True while a scored hand is held before the next deal (also after `dispose()`, until restored). */
   isHoldingHandSummary(): boolean {
     return this.pendingAdvance !== null;
   }
 
   /**
-   * Cancel a pending hand-summary advance. Call when the hosting transport
+   * Cancel a pending hand-summary timer. Call when the hosting transport
    * shuts the room down (idle eviction, process exit) so a timer can't fire
-   * into dead sinks. The state is left as-is; a disposed server is not meant
-   * to be reused.
+   * into dead sinks. The deferred deal itself is kept, so `snapshot()` after
+   * `dispose()` still carries it and a `restore` re-arms it; a disposed
+   * server is otherwise not meant to be reused.
    */
   dispose(): void {
-    if (this.pendingAdvance !== null) {
+    if (this.pendingAdvance?.timer != null) {
       clearTimeout(this.pendingAdvance.timer);
-      this.pendingAdvance = null;
+      this.pendingAdvance.timer = null;
     }
   }
 
@@ -642,7 +651,7 @@ export class InProcessServer {
 
   /** Arm the hand-summary pause; the timer commits + broadcasts the next hand. */
   private scheduleAdvance(match: MatchState, hand: HandState): void {
-    if (this.pendingAdvance !== null) clearTimeout(this.pendingAdvance.timer);
+    if (this.pendingAdvance?.timer != null) clearTimeout(this.pendingAdvance.timer);
     const timer = setTimeout(() => {
       this.pendingAdvance = null;
       this.hand = hand;

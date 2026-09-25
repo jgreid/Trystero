@@ -6,185 +6,147 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 
 ## Unreleased
 
-### Changed — TypeScript 7 (ROADMAP item 4.3, third step)
+Remote play gets the beats the local engine imposes — a pause on the resolved
+trick, a readable hand summary — plus spectator links, Durable Object
+persistence (a Worker restart no longer drops a live table) and a remote
+Playwright spec. The toolchain is brought current: ESLint 10, Vite 8, Vitest 5,
+React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
 
-- **Type checking runs on TypeScript 7's native compiler.** `typescript@7`
-  is the Go port: `tsc` only, no JavaScript compiler API. It is installed
-  under the npm alias `typescript-native`, and `typecheck`, `build` and the
-  Worker's `typecheck` call its binary directly
-  (`node node_modules/typescript-native/bin/tsc …`). All three projects
-  check clean with no source changes; the root check drops from ~3.5 s to
-  ~0.6 s of compiler time.
-- **`typescript` 5.9 → 6.0.3 stays installed for the linter.** ESLint's
-  TypeScript parser (typescript-eslint 8.70, peer range `<6.1`) needs the
-  JS compiler API that 7 no longer ships, so the last JS-based line is kept
-  for it alone. 6.0 is the bridge release that already enforces 7's
-  deprecations, and the three tsconfigs (bundler resolution, ESNext
-  modules) needed nothing. The Worker package drops its own `typescript`
-  (wrangler bundles the one it needs).
-- Remaining in 4.3: zod 4.
-
-### Changed — Tailwind 4 (ROADMAP item 4.3, second step)
-
-- **Tailwind CSS 3.4 → 4.3**, run as the `@tailwindcss/vite` plugin (the
-  route Tailwind recommends for Vite): `postcss.config.js`, `autoprefixer`
-  and the `postcss` dev dependency are gone — Tailwind's Lightning CSS
-  pipeline prefixes — and `tailwind.config.js` is replaced by CSS:
-  `src/ui/styles/theme.css` starts with `@import 'tailwindcss'` and an
-  `@theme` block carrying the three font families. Content detection is
-  automatic.
-- **Utility renames** applied by the official upgrade tool across 25
-  component files, all meaning-preserving: `rounded` → `rounded-sm` (same
-  0.25 rem), `outline-none` → `outline-hidden` (same transparent outline),
-  `blur-sm` → `blur-xs` (same 4 px), and the `x-[var(--t-…)]` arbitrary-value
-  form → v4's `x-(--t-…)` shorthand (543 occurrences). The `--t-*` theme tokens and the `.theme-light` swap are
-  untouched.
-- **Border color compatibility.** v4 defaults an unstyled `border` to
-  `currentcolor` (v3 used gray-200); the tool's base-layer rule keeps the
-  v3 default so nothing changes visually. Removing it means giving every
-  `border` without an explicit color one — a later cleanup.
-- CSS chunk 4.6 → 6.6 KB gz (v4 preflight + the compat layer), inside its
-  8 KB budget. No runtime code changed; unit, jsdom and Playwright suites
-  pass unmodified.
-
-### Changed — React 19 (ROADMAP item 4.3, first step)
-
-- **React 18.3 → 19.3** with `@types/react` / `@types/react-dom` 19. Two
-  type-level changes were all the code needed: the global `JSX` namespace is
-  gone from the React 19 types, so `RemoteApp.tsx` imports `type { JSX }`
-  from `react`; and `useRef<T>(null)` is now a `RefObject<T | null>`, which
-  `useFocusTrap` returns as such. No runtime code changed; every jsdom and
-  Playwright test passes unmodified.
-- **React's runtime is its own chunk.** React 19's client runtime is ~66 KB
-  gz against 18's ~42, which pushed the main chunk over its budget. Rather
-  than absorb that into "our code", `vite.config.ts` splits react, react-dom
-  and scheduler into `vendor-react-*.js` (rolldown `advancedChunks`), which
-  the browser caches across app deploys. `bin/check-bundle-size.ts` gates it
-  at 75 KB gz and the main entry chunk — now app code only, ~51 KB gz — at
-  65 KB.
-
-### Changed — dependency refresh (ROADMAP item 4, steps 4.1–4.2)
-
-- **Tooling (4.1).** ESLint 9.39 → 10.11 with `@eslint/js` 10 (the flat
-  config needed no changes), typescript-eslint 8.59 → 8.70, Playwright 1.60
-  → 1.63, Testing Library patch bumps, `@types/node` 22 latest, tsx, ws,
-  autoprefixer, postcss. Worker: wrangler 4.91 → 4.140 with
-  `@cloudflare/workers-types` 5; the Node-only `ws` transports are excluded
-  from the Worker's tsconfig (MatchRoom never imports them; the root project
-  still typechecks them). GitHub Actions checkout / setup-node /
-  upload-artifact to v5.
-- **Build and test runners (4.2).** Vite 5 → 8 (`@vitejs/plugin-react` 6),
-  Vitest 2 → 5, jsdom 25 → 30. `vitest.config.ts` moves from the removed
-  `environmentMatchGlobs` to two `projects` — `engine` (node, every
-  `.test.ts`) and `ui` (jsdom, `tests/ui/**/*.test.tsx`) — extending the root
-  config. Vite 8's chunking is different: the main entry chunk drops from
-  100.6 to 91.8 KB gz and two small shared lazy chunks appear (both under the
-  existing catch-all budget); no source change. The lockfile was regenerated
-  so the runner majors resolve together. `npm audit`: 12 findings → 0.
-- **Node 20 retired.** jsdom 30 (undici 8) needs Node ≥ 22.22, and Node 20
-  reached end-of-life in April 2026: the CI matrix is now Node 22 and 24, and
-  `package.json` declares `engines.node: ">=22.22.2"`. The Windows quickstart
-  says the same.
-- Left for their own PR (4.3): React 19, Tailwind 4, TypeScript 7 — and zod
-  4, which sits under the wire schemas.
-
-Remote play gets its pacing: the beats the local engine imposes — a pause on
-the resolved trick, a readable hand summary — now exist at a remote table
-too, and a read-only spectator link can be shared alongside the invite.
-
-### Added — remote pacing (ROADMAP item 3a)
+### Added — remote pacing (ROADMAP 3a)
 
 - **Server-side hand-summary pause.** `InProcessServer` takes
-  `handSummaryMs`: a hand-ending move now broadcasts the `scoring` state and
-  holds it before the finalized match and the fresh deal go out one push
-  later. The scoring push carries the *pre-hand* match (the engine's local
-  shape), so clients project the post-hand totals with `finalizeHand` exactly
-  as the local UI does; a concluded match never pauses. The next hand is
-  dealt eagerly at the hand-ending move (the timer only commits + broadcasts),
-  so the transition stays atomic and the RNG order is unchanged. Moves during
-  the pause bounce as `not-your-turn`; rejoin returns the scoring view. The
-  Worker's `MatchRoom` sets a 6.5 s pause (≈5 s of summary after the final
-  trick's hold) and disposes the timer on idle eviction; `WsServer.close()` disposes it too. Absent the option (every
-  in-process caller, test, and demo), the transition stays synchronous.
+  `handSummaryMs`: a hand-ending move broadcasts the `scoring` state and holds
+  it before the finalized match and the fresh deal go out one push later. The
+  scoring push carries the *pre-hand* match (the engine's local shape), so
+  clients project the post-hand totals with `finalizeHand` exactly as the
+  local UI does; a concluded match never pauses. The next hand is dealt
+  eagerly at the hand-ending move (the timer only commits + broadcasts), so
+  the transition stays atomic and the RNG order is unchanged. Moves during the
+  pause bounce as `not-your-turn`; rejoin returns the scoring view;
+  `dispose()` cancels the timer. Absent the option (every in-process caller,
+  test and demo) the transition stays synchronous. The Worker sets 6.5 s
+  (≈5 s of summary after the final trick's hold).
 - **Client-side trick hold.** `useRemoteMatch` applies a push that completes
   a trick, then holds for `trickHoldMs` (default 1.4 s, the local beat).
   Pushes during the hold are buffered, newest wins, and applied when it ends
   (which may start the next hold); `submit()` refuses during the hold and the
   widgets are disabled, so no move is built on a stale version. A
   re-handshake clears the hold. `RemoteApp` renders the resolved trick on the
-  felt meanwhile, as local mode does.
-- **Remote hand summary.** `RemoteApp` shows `HandSummaryModal` for a
-  `scoring` push once the last trick's hold has run — projected through
-  `finalizeHand` mid-match, read as-is at match end — with a Dismiss/Close
-  button (the server advances on its own).
-- **Spectator links.** Invite links take `&role=spectator`; the Network tab
-  and the waiting panel offer a second "spectator link", and a **Join as**
-  picker (player / spectator) persists as `settings.remoteRole`. The fragment
-  parser rejects any other role value.
-
-### Tests
-
-- `server/handSummary.test.ts` (scoring push + hold, +2 across the boundary,
-  moves rejected during the pause, rejoin sees scoring, match end never
-  pauses, `dispose()`, synchronous default, bot fill through the pause);
-  `ui/remoteTrickHold.test.tsx` (real recorded pushes replayed: hold, buffer
-  newest-wins, chained holds, submit refused, welcome clears, `0` disables);
-  `ui/inviteLink.test.ts` and `persistence.test.ts` gain the spectator role;
-  `ui/networkTab.test.tsx` pins that creating a match writes the room URL and
-  the join role in one settings write (two successive single-field setters
+  felt meanwhile and shows `HandSummaryModal` for a `scoring` push once the
+  hold has run (projected through `finalizeHand` mid-match, read as-is at
+  match end), with a Dismiss/Close button — the server advances on its own.
+- **Spectator links.** Invite links take `&role=spectator` (`seated` is
+  accepted as the explicit default; anything else is rejected); the Network
+  tab and the waiting panel offer a second "spectator link", and a **Join as**
+  picker persists as `settings.remoteRole`. Creating a match writes the room
+  URL and the role in one settings write (two successive single-field setters
   each spread the same stale snapshot, and the second undid the first).
 
-### Added — remote-mode Playwright spec (ROADMAP item 3c)
+### Added — Worker state persistence (ROADMAP 3b)
+
+- **A restarted room resumes where it was.** `InProcessServer` gains
+  `snapshot()` / `InProcessServer.restore()` — plain JSON data covering
+  match, hand, stateVersion, seat bindings, seq cursors, the PRNG state word
+  and a hand-summary hold in progress (kept through `dispose()`, so a
+  snapshot taken at teardown still carries the deferred deal; a snapshot with
+  a mid-match scoring hand and no deferred deal is refused rather than
+  restored as a room that can never advance) — and an `onCommit` hook fired
+  after every committed change (a seat bound or freed, a move, the deferred
+  deal; never a ping or a no-op `leave`). `MatchRoom` writes the room record
+  to Durable Object storage on each commit and, on the first connection after
+  a restart (deploy, runtime eviction, idle sweep), restores the server from
+  it before serving: the bots re-seat under their original ids via `rejoin`
+  (`fillSeatsWithBots` `resume`; the ids are minted up front with
+  `mintBotIds` so the bots' own joins commit a complete record), and a
+  returning browser's `join`/`rejoin` lands on the same hand, same cards,
+  same turn, with `resumed: true`.
+- **Deals never repeat.** `mulberry32` exposes its state word
+  (`SeedablePRNG.state()`); the snapshot carries it, so a restored room deals
+  the cards it would have dealt, never ones players already saw.
+- **Record lifecycle.** The idle sweep (10 min of inbound silence) only
+  releases the live room — sockets, bots, timers — and keeps the record so a
+  returning player resumes; a room silent for 24 h is purged, judged from the
+  record's own activity clock (refreshed on every commit, on each socket
+  close, and at the sweep; a server-initiated close never counts). A
+  concluded match is never persisted or restored — the room URL hosts a fresh
+  match, as before — and a record the server can't restore is discarded and
+  the room boots fresh instead of wedging. Hibernation remains future work
+  (the room's timers would need re-deriving on wake).
+
+### Added — remote-mode Playwright spec (ROADMAP 3c)
 
 - `e2e/remote.spec.ts`: an invite link seats a real browser at a bot-filled
   table, a card round-trips through the server, and the trick counter
   advances; a spectator link watches the same room without a seat. Backed by
   `bin/e2e-room-server.ts`, a Node stand-in for the Worker (same
   `/match/:gameId/:roomId/ws?playerId=` contract, one isolated room per test
-  attempt, three server-side bots, a short hand-summary pause), started by
-  `playwright.config.ts` alongside the preview server. `E2E_ROOM_PORT` moves
-  all three off the default 8788.
+  attempt, three server-side bots, a short hand-summary pause, the same
+  socket-supersede rule as `MatchRoom`), started by `playwright.config.ts`
+  alongside the preview server. `E2E_ROOM_PORT` moves all three off 8788.
 
-### Added — Worker state persistence (ROADMAP item 3b)
+### Changed — dependency refresh (ROADMAP 4)
 
-- **A restarted room resumes where it was.** `InProcessServer` gains
-  `snapshot()` / `InProcessServer.restore()` — plain JSON data covering
-  match, hand, stateVersion, seat bindings, seq cursors, the PRNG state word
-  and a hand-summary hold in progress — and an `onCommit` hook fired after
-  every committed change (a seat bound or freed, a move, the deferred deal;
-  never a ping). `MatchRoom` writes the room record to Durable Object storage
-  on each commit and, on the first connection after a restart (deploy,
-  runtime eviction, idle sweep), restores the server from it before serving:
-  the bots re-seat under their original ids via `rejoin` (`fillSeatsWithBots`
-  `resume`), and a returning browser's `join`/`rejoin` lands on the same hand,
-  same cards, same turn, with `resumed: true`.
-- **Deals never repeat.** `mulberry32` now exposes its state word
-  (`SeedablePRNG.state()`); the snapshot carries it, so a restored room deals
-  the cards it would have dealt, never ones players already saw. The eagerly
-  dealt next hand of a hold in progress rides in the snapshot too.
-- **Record lifecycle.** The idle sweep (10 min of inbound silence) now only
-  releases the live room — sockets, bots, timers — and keeps the record so a
-  returning player resumes; a room silent for 24 h is purged, judged from the
-  record's own activity clock (refreshed on every commit, on each socket
-  close, and at the sweep, so a table that idled with tabs open is not
-  purged early). A concluded match is never persisted or restored — the room
-  URL hosts a fresh match, as before — and a record the server can't restore
-  (a game no longer shipped, a foreign snapshot) is discarded and the room
-  boots fresh instead of wedging. Hibernation remains future work (the
-  room's timers would need re-deriving on wake).
+- **Tooling.** ESLint 9.39 → 10.11 with `@eslint/js` 10 (flat config
+  unchanged), typescript-eslint 8.59 → 8.70, Playwright 1.60 → 1.63, Testing
+  Library patch bumps, `@types/node` 22 latest, tsx, ws. Worker: wrangler
+  4.91 → 4.140 with `@cloudflare/workers-types` 5; the Node-only `ws`
+  transports are excluded from the Worker's tsconfig (MatchRoom never imports
+  them; the root project still typechecks them). GitHub Actions checkout /
+  setup-node / upload-artifact to v5.
+- **Runners.** Vite 5 → 8 (`@vitejs/plugin-react` 6), Vitest 2 → 5, jsdom
+  25 → 30. `vitest.config.ts` moves from the removed `environmentMatchGlobs`
+  to two `projects` — `engine` (node) and `ui` (jsdom) — and sets
+  `testTimeout: 120 s` because Vitest 5 enforces the per-test timeout on
+  synchronous tests too (the smoke cases run whole matches synchronously;
+  assertions unchanged). `npm audit`: 12 findings → 0.
+- **Node 20 retired.** jsdom 30 (undici 8) needs Node ≥ 22.22 and Node 20
+  reached end-of-life in April 2026: the CI matrix is Node 22 and 24, and
+  `package.json` declares `engines.node: ">=22.22.2"`.
+- **React 18.3 → 19.3.** Two type-level changes were all the code needed
+  (the global `JSX` namespace is gone, so `RemoteApp.tsx` imports it;
+  `useRef<T>(null)` is a `RefObject<T | null>`, which `useFocusTrap` returns).
+  React 19's runtime is ~24 KB gz larger than 18's, so `vite.config.ts`
+  splits react, react-dom and scheduler into `vendor-react-*.js` (rolldown
+  `codeSplitting`), cached across app deploys and budgeted at 75 KB gz; the
+  main entry chunk is app code only (~51 KB gz, budget 65).
+- **Tailwind 3.4 → 4.3** as the `@tailwindcss/vite` plugin: PostCSS config,
+  autoprefixer and postcss are gone, and `tailwind.config.js` becomes an
+  `@theme` block in `src/ui/styles/theme.css`. The official upgrade tool
+  renamed utilities across 25 component files, all meaning-preserving
+  (`rounded` → `rounded-sm`, `outline-none` → `outline-hidden`, `blur-sm` →
+  `blur-xs`, `x-[var(--t-…)]` → `x-(--t-…)`); a base-layer rule keeps v3's
+  default border color. CSS chunk 4.6 → 6.6 KB gz of 8.
+- **TypeScript 7** (the Go compiler; `tsc` only, no JS API) runs type
+  checking and the engine build for all three projects via the npm alias
+  `typescript-native`, called by path — root check ~3.5 s → ~0.6 s.
+  `typescript` 5.9 → 6.0.3 stays installed for typescript-eslint's
+  compiler-API needs alone; drop it once that project supports 7.
+- **zod 3.25 → 4.6, via `zod/mini`.** The wire schemas move to zod 4's
+  functional, tree-shakeable API (`z.int()`, `z.optional(x)`,
+  `z.string().check(z.minLength(1))`) with no change to what they accept or
+  reject. The classic zod 4 API would have cost ~26 KB gz in the browser's
+  lazy remote chunk (zod 3: ~13); mini costs ~5.
 
 ### Tests
 
-- `server/snapshot.test.ts` (round-trip, identical views and next state,
-  PRNG continuity across the next deal, a re-armed hold dealing the same
-  hand, opaque-PRNG fallback, version/game rejection, `onCommit` cadence,
-  bot-fill `resume` to completion); `prng.test.ts` (state capture);
-  `worker/matchRoom.test.ts` drives the real Durable Object class under a
+- `server/handSummary.test.ts` (scoring push + hold, +2 across the boundary,
+  moves rejected during the pause, rejoin sees scoring, match end never
+  pauses, `dispose()`, synchronous default, bot fill through the pause);
+  `server/snapshot.test.ts` (round-trip, identical views and next state, PRNG
+  continuity across the next deal, a re-armed hold dealing the same hand,
+  dispose-then-snapshot, refusal of a wedged snapshot, opaque-PRNG fallback,
+  version/game rejection, `onCommit` cadence, bot-fill `ids` and `resume`);
+  `prng.test.ts` (state capture).
+- `worker/matchRoom.test.ts` drives the real Durable Object class under a
   fake runtime: join → bots → record; a second instance on the same storage
   restores the identical hand and plays on; a spectator-first restore keeps
-  the bot ids; a concluded match boots fresh; a corrupt record boots fresh;
-  a socket close moves the activity clock; the idle sweep keeps the record
-  and the purge deletes it.
+  the bot ids; a concluded match boots fresh; a corrupt record boots fresh; a
+  socket close moves the activity clock; the idle sweep keeps the record and
+  the purge deletes it.
+- `ui/remoteTrickHold.test.tsx` (real recorded pushes replayed: hold, buffer
+  newest-wins, chained holds, submit refused, welcome clears, `0` disables);
+  `ui/networkTab.test.tsx` (one settings write for room + role);
+  `ui/inviteLink.test.ts` and `persistence.test.ts` gain the spectator role.
 
 ## 2.4.0 — 2026-09-25
 
