@@ -48,6 +48,14 @@ too, and a read-only spectator link can be shared alongside the invite.
   `ui/remoteTrickHold.test.tsx` (real recorded pushes replayed: hold, buffer
   newest-wins, chained holds, submit refused, welcome clears, `0` disables);
   `ui/inviteLink.test.ts` and `persistence.test.ts` gain the spectator role.
+- **Remote-mode Playwright spec** (`e2e/remote.spec.ts`, ROADMAP item 3c):
+  an invite link seats a real browser at a bot-filled table, a card
+  round-trips through the server, and the trick counter advances; a
+  spectator link watches the same room without a seat. Backed by
+  `bin/e2e-room-server.ts`, a Node stand-in for the Worker (same
+  `/match/:gameId/:roomId/ws?playerId=` contract, one isolated room per test
+  attempt, three server-side bots, a short hand-summary pause), started by
+  `playwright.config.ts` alongside the preview server.
 
 ## 2.4.0 — 2026-09-25
 

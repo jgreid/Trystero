@@ -1,0 +1,113 @@
+// Multi-room WebSocket server for the Playwright remote-mode spec.
+//
+// Mirrors the reference Cloudflare deployment's contract on a plain Node
+// socket so the browser UI can be driven end-to-end without wrangler:
+//
+//   ws://127.0.0.1:8788/match/:gameId/:roomId/ws?playerId=<id>
+//
+// Each roomId is an isolated InProcessServer (a fresh room per test attempt,
+// so retries never collide with a stale seat binding), pre-filled with three
+// server-side Tactician bots so the first browser to join deals immediately.
+// The playerId comes from the URL, exactly as the Worker requires — the
+// browser transport appends it (`withPlayerId`) — and a socket may only act
+// as that id. A short hand-summary pause is configured so the spec can see
+// the `scoring` beat without waiting on the Worker's 6.5 s.
+//
+// Not a production server: no heartbeat, no backpressure, no origin checks.
+// Those live in src/server/transport/WsServer.ts and worker/src/.
+//
+// Run: `npx tsx bin/e2e-room-server.ts` (port 8788; E2E_ROOM_PORT overrides).
+
+import { createServer } from 'node:http';
+import { WebSocketServer, type WebSocket } from 'ws';
+import { InProcessServer, fillSeatsWithBots, type BotFillHandle } from '../src/server/index.js';
+import { GAMES } from '../src/games/index.js';
+import { mulberry32 } from '../src/modules/prng.js';
+import { decodeClient, encodeServer } from '../src/wire/serialize.js';
+
+const PORT = Number(process.env['E2E_ROOM_PORT'] ?? 8788);
+const HAND_SUMMARY_MS = 1500;
+const BOT_SEATS = 3;
+
+interface Room {
+  readonly server: InProcessServer;
+  readonly bots: BotFillHandle;
+}
+
+const rooms = new Map<string, Room>();
+const ROUTE = /^\/match\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)\/ws$/;
+
+function roomFor(gameId: string, roomId: string): Room | null {
+  const key = `${gameId}:${roomId}`;
+  const existing = rooms.get(key);
+  if (existing) return existing;
+  const def = GAMES[gameId as keyof typeof GAMES];
+  if (!def) return null;
+  const seed = (Date.now() ^ rooms.size) >>> 0;
+  const server = new InProcessServer({
+    def,
+    rng: mulberry32(seed),
+    handSummaryMs: HAND_SUMMARY_MS,
+  });
+  const bots = fillSeatsWithBots(server, { def, count: BOT_SEATS, seed: seed ^ 0x9e3779b9 });
+  const room = { server, bots };
+  rooms.set(key, room);
+  return room;
+}
+
+const http = createServer((req, res) => {
+  if (req.url === '/healthz') {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end('ok');
+    return;
+  }
+  res.writeHead(404);
+  res.end();
+});
+
+const wss = new WebSocketServer({ noServer: true });
+
+http.on('upgrade', (req, socket, head) => {
+  const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+  const match = ROUTE.exec(url.pathname);
+  const playerId = url.searchParams.get('playerId') ?? '';
+  if (match === null || playerId === '') {
+    socket.destroy();
+    return;
+  }
+  const room = roomFor(match[1]!, match[2]!);
+  if (room === null) {
+    socket.destroy();
+    return;
+  }
+  wss.handleUpgrade(req, socket, head, (ws: WebSocket) => {
+    const { server } = room;
+    server.connect(playerId, (msg) => {
+      try {
+        ws.send(encodeServer(msg));
+      } catch {
+        server.disconnect(playerId);
+      }
+    });
+    ws.on('message', (data, isBinary) => {
+      if (isBinary) return;
+      const decoded = decodeClient(data.toString('utf-8'));
+      if (!decoded.ok) return;
+      if (decoded.value.playerId !== playerId) {
+        ws.close(1008, 'playerId mismatch');
+        return;
+      }
+      try {
+        server.handle(decoded.value);
+      } catch (err) {
+        console.error('[e2e-room] handle threw', err);
+        ws.close(1011, 'internal error');
+      }
+    });
+    ws.on('close', () => server.disconnect(playerId));
+  });
+});
+
+http.listen(PORT, '127.0.0.1', () => {
+  console.log(`e2e room server listening on http://127.0.0.1:${PORT} (ws at /match/:gameId/:roomId/ws)`);
+});

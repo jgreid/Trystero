@@ -153,6 +153,11 @@ abandoned room leaves no storage rows.
 
 ### 3c. One remote-mode Playwright spec
 
+> **Status: shipped** with 3a. Implemented as a per-test-room server
+> (`bin/e2e-room-server.ts`) rather than a single `WsServer` room, so retries
+> never collide with a stale seat binding; it mirrors the Worker's URL and
+> playerId contract, which is the deployment being tested.
+
 **Problem.** Playwright covers local play only; every remote regression so
 far was caught by unit tests or by hand. Items 3a and 3b change remote
 behavior and need a browser-level check.
@@ -333,7 +338,7 @@ game PR second.
 |---|------|-----------|--------|
 | 3a | Remote pacing + spectator link — **shipped** | — | 1–2 d |
 | 3b | Worker persistence + hibernation | 3a (timer lifecycle) | 2–3 d |
-| 3c | Remote Playwright spec | 3a | 0.5 d |
+| 3c | Remote Playwright spec — **shipped** | 3a | 0.5 d |
 | 4.1 | Tooling deps + Actions v5 | — | 0.5 d |
 | 4.2 | Vite 8 / Vitest 5 / jsdom 30 | 4.1 | 1 d |
 | 4.3 | React 19 / Tailwind 4 / TS 7 | 4.2 | 1–2 d |
