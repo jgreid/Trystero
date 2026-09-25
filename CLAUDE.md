@@ -48,8 +48,9 @@ bundle check. CI runs all of them on Node 22 and 24, plus e2e, on every PR;
   substitute a legal fallback (`src/core/botMove.ts`), but a bot that relies
   on it is a bug.
 - **Bundle budgets are real.** `bin/check-bundle-size.ts` gates gzipped chunk
-  sizes; the main chunk sits near its ceiling. Lazy-load surfaces that are
-  off the first-paint path.
+  sizes. React's runtime is split into `vendor-react-*.js` (vite.config.ts)
+  so the main-chunk budget measures our code only. Lazy-load surfaces that
+  are off the first-paint path.
 - **Strict TypeScript.** `exactOptionalPropertyTypes` and
   `noUncheckedIndexedAccess` are on: spread optional fields conditionally and
   index with `!` only where the invariant is documented.

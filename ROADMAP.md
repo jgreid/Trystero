@@ -200,6 +200,9 @@ asserts the trick beat.
 > CI leg (end-of-life April 2026) was retired for Node 22 + 24 and
 > `engines.node` declared. **4.3 is open**: React 19, Tailwind 4, TypeScript
 > 7 — plus zod 4 (under `src/wire` schemas), which this plan had not listed.
+> **React 19 shipped** (types-only code changes; React's runtime split into a
+> `vendor-react` chunk with its own budget). Tailwind 4, TypeScript 7 and
+> zod 4 remain.
 
 **Problem.** `npm outdated`: Vite 5 → 8, Vitest 2 → 5, ESLint 9 → 10 (with
 `@eslint/js` 10 and typescript-eslint 8.70), jsdom 25 → 30, Playwright 1.60
@@ -360,7 +363,7 @@ game PR second.
 | 3c | Remote Playwright spec — **shipped** | 3a | 0.5 d |
 | 4.1 | Tooling deps + Actions v5 — **shipped** | — | 0.5 d |
 | 4.2 | Vite 8 / Vitest 5 / jsdom 30 (Node 22 + 24 matrix) — **shipped** | 4.1 | 1 d |
-| 4.3 | React 19 / Tailwind 4 / TS 7 | 4.2 | 1–2 d |
+| 4.3 | React 19 — **shipped**; Tailwind 4 / TS 7 / zod 4 open | 4.2 | 1–2 d |
 | 5 | Partner-aware bots + bag-aware reward | — | 2–3 d |
 | 6 | Euchre (seam PR, then game PR) | 5 optional | 4–6 d |
 | 7 | Small content items | 6 for the wire bump | 0.5–1 d each |
