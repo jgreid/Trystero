@@ -17,7 +17,9 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
   still typechecks them). GitHub Actions checkout / setup-node /
   upload-artifact to v5.
 - **Build and test runners (4.2).** Vite 5 → 8 (`@vitejs/plugin-react` 6),
-  Vitest 2 → 5, jsdom 25 → 30. `vitest.config.ts` moves from the removed
+  Vitest 2 → 5, jsdom 25 → 29 (jsdom 30 requires Node ≥ 22.22 and CI still
+  runs the Node 20 matrix leg; moving to 30 rides the Node-20 retirement
+  decision in 4.3). `vitest.config.ts` moves from the removed
   `environmentMatchGlobs` to two `projects` — `engine` (node, every
   `.test.ts`) and `ui` (jsdom, `tests/ui/**/*.test.tsx`) — extending the root
   config. Vite 8's chunking is different: the main entry chunk drops from
