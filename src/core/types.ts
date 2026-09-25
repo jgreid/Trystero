@@ -126,6 +126,24 @@ export interface PassingState {
   readonly selections: SeatTuple<readonly Card[] | null>;
 }
 
+/**
+ * A record of one seat's completed outgoing pass (Hearts): the cards it passed
+ * and the seat that received them. Stamped onto HandState at the pass swap and
+ * kept for the rest of the hand. Its purpose is information-set fidelity for
+ * imperfect-information bots: a real player knows exactly which cards they handed
+ * to which opponent, and that those cards sit in that opponent's hand until
+ * played — so determinize must not randomize a seat's own passed cards across
+ * every opponent.
+ *
+ * Server-authoritative / local only: it is NOT projected onto the wire (the
+ * projection lists fields explicitly and omits it), so no client ever learns
+ * another seat's pass. A determinizing bot reads only its OWN entry.
+ */
+export interface PassRecord {
+  readonly to: SeatIndex;
+  readonly cards: readonly Card[];
+}
+
 // ─── Auction (Bridge) ───────────────────────────────────────────────────────
 //
 // Bridge replaces the single-number-per-seat `bidding` phase with a multi-round
@@ -262,6 +280,13 @@ export interface HandState {
    * while bidding is live).
    */
   readonly auctionRecord?: readonly SeatedCall[];
+  /**
+   * Hearts: each seat's completed outgoing pass, stamped at the pass swap and
+   * kept for the rest of the hand (absent for non-passing games, "hold" hands,
+   * and before the swap). Read only by `determinize` (for the perspective's own
+   * entry) — never projected onto the wire, so it leaks nothing.
+   */
+  readonly passLog?: SeatTuple<PassRecord | null>;
 }
 
 /**
