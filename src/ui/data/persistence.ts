@@ -39,6 +39,8 @@ export type Theme = 'night' | 'light';
  * WebSocket URL pointing at a deployed worker (see worker/ + STAGE3_PROTOCOL).
  */
 export type MatchMode = 'local' | 'remote';
+/** How a remote session attaches to its room: at a seat, or watching. */
+export type RemoteRole = 'seated' | 'spectator';
 
 export interface SettingsSnapshot {
   readonly gameId: GameId;
@@ -65,6 +67,8 @@ export interface SettingsSnapshot {
    * e.g. "http://127.0.0.1:8787"). Empty string when unset.
    */
   readonly lobbyUrl: string;
+  /** Join the remote room as a player or as a read-only spectator. */
+  readonly remoteRole: RemoteRole;
 }
 
 export interface MatchSnapshot {
@@ -127,6 +131,7 @@ export const DEFAULT_SETTINGS: SettingsSnapshot = {
   mode: 'local',
   remoteUrl: '',
   lobbyUrl: '',
+  remoteRole: 'seated',
 };
 
 // ─── I/O ────────────────────────────────────────────────────────────────────
@@ -323,6 +328,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     remoteUrl: typeof merged.remoteUrl === 'string' ? merged.remoteUrl : '',
     lobbyUrl: typeof merged.lobbyUrl === 'string' ? merged.lobbyUrl : '',
     mode: merged.mode === 'remote' ? 'remote' : 'local',
+    remoteRole: merged.remoteRole === 'spectator' ? 'spectator' : 'seated',
   };
 }
 

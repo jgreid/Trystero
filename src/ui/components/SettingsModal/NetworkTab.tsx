@@ -6,7 +6,7 @@ import type { GameId } from '../../data/gameCatalog.js';
 import { GAME_CATALOG } from '../../data/gameCatalog.js';
 import { buildInviteLink } from '../../data/inviteLink.js';
 import { createRemoteMatch } from '../../data/lobby.js';
-import type { MatchMode } from '../../data/persistence.js';
+import type { MatchMode, RemoteRole } from '../../data/persistence.js';
 import { Row } from './primitives.js';
 
 const inputStyle: React.CSSProperties = {
@@ -30,17 +30,24 @@ export function NetworkTab({
   gameId,
   remoteUrl,
   lobbyUrl,
+  remoteRole,
   onChangeMode,
   onChangeRemoteUrl,
   onChangeLobbyUrl,
+  onChangeRemoteRole,
+  onChangeRemoteRoom,
 }: {
   readonly mode: MatchMode;
   readonly gameId: GameId;
   readonly remoteUrl: string;
   readonly lobbyUrl: string;
+  readonly remoteRole: RemoteRole;
   readonly onChangeMode: (m: MatchMode) => void;
   readonly onChangeRemoteUrl: (u: string) => void;
   readonly onChangeLobbyUrl: (u: string) => void;
+  readonly onChangeRemoteRole: (r: RemoteRole) => void;
+  /** Set the room URL and the join role in ONE settings write (see SettingsModal). */
+  readonly onChangeRemoteRoom: (u: string, r: RemoteRole) => void;
 }) {
   // Seats reserved for server-side bots at match creation. Default 3: the
   // most common case is one human who wants to play right now.
@@ -49,6 +56,10 @@ export function NetworkTab({
   const [createError, setCreateError] = useState<string | null>(null);
   const [invite, setInvite] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedWatch, setCopiedWatch] = useState(false);
+  // The spectator link for the same room — derived from the invite, since
+  // both wrap the room URL the create call returned.
+  const [watchLink, setWatchLink] = useState<string | null>(null);
 
   const gameName = GAME_CATALOG[gameId].def.name;
 
@@ -56,17 +67,21 @@ export function NetworkTab({
     setBusy(true);
     setCreateError(null);
     setInvite(null);
+    setWatchLink(null);
     try {
       const { wsUrl } = await createRemoteMatch(lobbyUrl, gameId, bots);
       // Point remote mode at the fresh room, but DON'T flip the mode here —
       // flipping unmounts this modal (App swaps to RemoteApp) and would
-      // vanish the invite link before it can be copied.
-      onChangeRemoteUrl(wsUrl);
-      setInvite(
-        typeof window === 'undefined'
-          ? wsUrl
-          : buildInviteLink(window.location.href, { wsUrl, gameId }),
-      );
+      // vanish the invite link before it can be copied. Creating a match
+      // means taking a seat at it — one write for both fields, since two
+      // successive setters would each spread the same stale snapshot.
+      onChangeRemoteRoom(wsUrl, 'seated');
+      if (typeof window === 'undefined') {
+        setInvite(wsUrl);
+      } else {
+        setInvite(buildInviteLink(window.location.href, { wsUrl, gameId }));
+        setWatchLink(buildInviteLink(window.location.href, { wsUrl, gameId, role: 'spectator' }));
+      }
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -74,18 +89,20 @@ export function NetworkTab({
     }
   };
 
-  const copyInvite = () => {
-    if (invite === null) return;
-    void navigator.clipboard?.writeText(invite).then(
+  const copyText = (text: string | null, flag: (v: boolean) => void) => {
+    if (text === null) return;
+    void navigator.clipboard?.writeText(text).then(
       () => {
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1500);
+        flag(true);
+        window.setTimeout(() => flag(false), 1500);
       },
       () => {
         /* clipboard unavailable — the link is selectable in the field */
       },
     );
   };
+  const copyInvite = () => copyText(invite, setCopied);
+  const copyWatch = () => copyText(watchLink, setCopiedWatch);
 
   return (
     <div className="space-y-4">
@@ -175,12 +192,35 @@ export function NetworkTab({
                   {copied ? 'copied!' : 'copy'}
                 </button>
               </div>
+              {watchLink !== null && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    readOnly
+                    value={watchLink}
+                    onFocus={(e) => e.currentTarget.select()}
+                    aria-label="Spectator link"
+                    className="rounded border px-3 py-1.5 text-xs"
+                    style={inputStyle}
+                  />
+                  <button
+                    type="button"
+                    onClick={copyWatch}
+                    className="rounded border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest"
+                    style={pickerButtonStyle(false)}
+                  >
+                    {copiedWatch ? 'copied!' : 'copy watch'}
+                  </button>
+                </div>
+              )}
               <p
                 className="max-w-prose text-xs italic"
                 style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}
               >
-                Send the link to your friends, then take your seat. Bot seats
-                fill automatically once you join.
+                Send the first link to your friends, then take your seat. Bot
+                seats fill automatically once you join. The second link is
+                read-only: anyone who opens it watches the table without
+                taking a seat.
               </p>
               <button
                 type="button"
@@ -192,6 +232,22 @@ export function NetworkTab({
               </button>
             </div>
           )}
+        </div>
+      </Row>
+
+      <Row label="Join as" hint="Spectators watch the table; they never take a seat.">
+        <div className="flex items-center gap-2">
+          {(['seated', 'spectator'] as const).map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => onChangeRemoteRole(r)}
+              className="rounded border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
+              style={pickerButtonStyle(remoteRole === r)}
+            >
+              {r === 'seated' ? 'player' : 'spectator'}
+            </button>
+          ))}
         </div>
       </Row>
 

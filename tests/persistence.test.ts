@@ -360,6 +360,19 @@ describe('persistence: settings version-skew is repaired, not crashed on', () =>
     expect(s?.theme).toBe('light'); // untouched field survives the repair
   });
 
+  it('repairs an unknown remoteRole to seated and keeps a valid spectator', () => {
+    const base: PersistedState = { version: 1, settings: DEFAULT_SETTINGS };
+    const bad = { ...base, settings: { ...DEFAULT_SETTINGS, remoteRole: 'dealer' } };
+    window.localStorage.setItem('trystero:v1', JSON.stringify(bad));
+    expect(loadState()?.settings.remoteRole).toBe('seated');
+    const missing = { ...base, settings: { ...DEFAULT_SETTINGS, remoteRole: undefined } };
+    window.localStorage.setItem('trystero:v1', JSON.stringify(missing));
+    expect(loadState()?.settings.remoteRole).toBe('seated');
+    const good = { ...base, settings: { ...DEFAULT_SETTINGS, remoteRole: 'spectator' } };
+    window.localStorage.setItem('trystero:v1', JSON.stringify(good));
+    expect(loadState()?.settings.remoteRole).toBe('spectator');
+  });
+
   it('drops a non-numeric targetScore instead of persisting it', () => {
     window.localStorage.setItem(
       'trystero:v1',

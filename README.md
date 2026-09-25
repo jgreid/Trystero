@@ -4,12 +4,13 @@
 
 A platform for trick-taking card games. TypeScript engine + Vite/React UI + a server-authoritative wire protocol with a reference Cloudflare Workers + Durable Objects deployment. The v3.0 single-file React artifact — the one that proved the architecture across five games — is preserved under [`artifact/`](./artifact/).
 
-## Where the project stands (2.0.0)
+## Where the project stands (2.4.0)
 
 - **Stage 1 — shipped.** Single-file React artifact, five games on a true rules registry, six bots, an IS-MCTS Strategist, tournament harness. Source: [`artifact/trystero.jsx`](./artifact/trystero.jsx), [`artifact/PROJECT.md`](./artifact/PROJECT.md), [`artifact/README.md`](./artifact/README.md).
 - **Stage 2 — shipped.** TypeScript engine + Vite/React UI at feature parity with the v3.0 artifact, then beyond it: the original five games, plus Diminishing Whist for variable-hand-size and Spades for partnerships, six bots, settings, persistence, pass-and-play hot-seat, speech bubbles, Strategist reasoning peek, tournament harness, replay viewer. Plan: [`STAGE2_PLAN.md`](./STAGE2_PLAN.md).
 - **Stage 3 — wire format + reference deployment shipped.** Wire protocol (v2: rejoin + spectate, zod-validated) lives in `src/wire`. Reference in-process server + Node WebSocket transport in `src/server`. Cloudflare Workers + Durable Objects reference deployment in [`worker/`](./worker/). Browser-side `useRemoteMatch` hook + Settings → Network tab. Spec: [`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md).
-- **Stage 3 — remote-mode table rendering shipped.** `RemoteApp` renders the full felt (table, hand fan, bid/pass/play widgets, scoreboards) driven by `useRemoteMatch` server pushes, reusing the same presentational components as local mode. What's left is orchestration, not rendering — server-side bot fill so a lone browser can play, and per-hand pacing; see "What's next" below.
+- **Stage 3 — remote play shipped end-to-end.** `RemoteApp` renders the full felt (table, hand fan, bid/pass/play widgets, scoreboards) driven by `useRemoteMatch` server pushes, reusing the same presentational components as local mode. The browser connects to the Worker with the `?playerId=` handshake, Settings → Network creates a match with **server-side bot fill** (a lone browser plays three server-side Tacticians at once), and an **invite link** drops friends straight at the table. Since 2.4.0: trick and hand-summary pacing, spectator links, and Durable Object persistence (a restart no longer drops a live table). See [`ROADMAP.md`](./ROADMAP.md).
+- **Game-rules audit — closed.** All nine games were audited rule-by-rule against the engine, UI gating, and wire enforcement ([`GAME_RULES_AUDIT.md`](./GAME_RULES_AUDIT.md)): 616 rules verified, no critical findings, and all 35 peripheral findings remediated in 2.4.0.
 - **Contract Bridge — shipped.** The full canon is now **nine games**: the auction, the exposed dummy played by the declarer, duplicate contract scoring, and the 16-board vulnerability cycle — plus a **Bridge (IMPs)** swing-IMP variant. Bridge plays local and online. Card play uses an exact **double-dummy solver** (`modules/doubleDummy.ts`) driving a Perfect-Information Monte-Carlo player (PIMC, `bots/bridgePlay.ts`): it samples layouts consistent with the seat's knowledge — the exposed dummy already seated as known — and solves each exactly, while the auction runs the constructive `bridgeBidder` (with optional playing-style personas). Every other game keeps IS-MCTS. This release also adds Hearts' no-points-on-the-first-trick rule and completes Spades scoring (nil + sandbags, the latter on a new engine `finalizeMatch` accumulator seam). Reviews + roadmap: [`STAGE6_BRIDGE_PLAN.md`](./STAGE6_BRIDGE_PLAN.md), [`GAME_IMPROVEMENTS.md`](./GAME_IMPROVEMENTS.md), [`DD_SOLVER_PLAN.md`](./DD_SOLVER_PLAN.md).
 
 ## Architecture
@@ -198,8 +199,12 @@ parity with the v3.0 artifact, all nine games end-to-end:
   `useMatch`'s surface, so `RemoteApp` renders the full table — felt, hand
   fan, bid/pass/play widgets, scoreboards — from server pushes using the same
   presentational components as local mode (plus a thin `data/remoteView.ts`
-  view-model for the inputs the wire protocol doesn't carry). Lazy-loaded,
-  rendered only when remote mode is active.
+  view-model for the inputs the wire protocol doesn't carry). The table keeps
+  local mode's beats: a 1.4 s hold on the resolved trick (client-side, pushes
+  buffered meanwhile) and a hand summary while the server pauses before the
+  next deal. A second, read-only **spectator link** seats nobody; **Join as**
+  in the Network tab picks player vs. spectator. Lazy-loaded, rendered only
+  when remote mode is active.
 
 ## Test coverage
 
@@ -234,13 +239,20 @@ server/rejoin.test.ts  — seat survives disconnect; rejoin returns resumed=true
 server/spectator.test.ts — spectator subscribes without consuming a seat; never sees opponent cards
 server/wsServer.test.ts — WebSocket transport integration: real frames, rejoin after socket drop, bad-input handling
 server/botFill.test.ts — server-side bot fill: lone human plays to completion, seat clamping, stop()
+server/handSummary.test.ts — hand-summary pause: scoring push then deal (+2), moves rejected meanwhile, rejoin, dispose(), bot fill through the pause
+server/snapshot.test.ts — snapshot/restore: identical views + next state, PRNG continuity, re-armed hold, onCommit cadence, bot-fill resume
+prng.test.ts           — mulberry32 state capture resumes the exact stream
 ui/inMemoryRemoteTransport.test.ts — RemoteTransport contract end-to-end against InProcessServer
 ui/remoteTransport.test.ts — withPlayerId: the ?playerId= half of the Worker handshake
 ui/remoteView.test.ts  — remote view-model: seat-name/strategy synthesis, turn gating vs engine output
 ui/inviteLink.test.ts  — invite build/parse round-trip; hostile-fragment rejection (schemes, ids)
 ui/lobby.test.ts       — lobby-address normalization; create-match contract vs stubbed fetch
+ui/networkTab.test.tsx — create-match writes room URL + role in one settings write
+ui/remoteTrickHold.test.tsx — client trick hold: recorded pushes replayed; buffer newest-wins; submit refused; welcome clears
 ui/components.test.tsx — React Testing Library (jsdom): LiveAnnouncer ARIA + re-announce, SpeechBubble, ShortcutsHint, PostHorn
 worker/routing.test.ts — gameDefForId catalog mapping; lobby path regex (no traversal, alnum + _-); bot-count parsing
+worker/matchRoom.test.ts — the Durable Object under a fake runtime: record on commit, restore across a restart, spectator-first restore, concluded match not restored, idle sweep + purge
+e2e/remote.spec.ts     — Playwright: invite link → bot-filled table → a card round-trips; spectator link watches without a seat
 ```
 
 Bot-strength regression numbers (`tests/botStrength.test.ts`, MATCHES=30 to
@@ -263,10 +275,10 @@ empirical ladder, which targets v3.0's PROJECT.md §9.1 numbers directly.
 
 ## What's next
 
-2.0.0 promotes the accumulated post-1.0 work into a tagged release — the constructive Bridge bidder, playing-style personas, and a ~2×-faster Zobrist double-dummy solver (Phase 1 of [`DD_SOLVER_PLAN.md`](./DD_SOLVER_PLAN.md)) — alongside a full-codebase correctness/robustness/a11y pass (see the CHANGELOG). The Stage 3 connectivity story (wire + reference server + reference deployment + browser hook) is in place. The natural next chunks:
+2.4.0 closes the game-rules audit and makes remote play usable end-to-end (bot fill, invite links). The sequenced plan — remote pacing and Worker persistence, the dependency refresh, then partner-aware bots and Euchre — lives in [`ROADMAP.md`](./ROADMAP.md). In brief:
 
-- **Remote-mode pacing.** Remote matches are now *playable solo end-to-end*: the browser connects to the Worker with the required `?playerId=` handshake, Settings → Network creates a match with **server-side bot fill** (empty seats become server-side Tacticians the moment a human joins), and an **invite link** drops friends straight at the table. What remains is pacing polish: a **per-hand summary** (the server auto-advances scoring → deal in one move, so clients never see a non-terminal `scoring` view; add a brief server-side pause + summary push), a **client-side trick-hold beat** to restore the 1.4s "see who took it" pause that the local engine has but server pushes erase, and spectator polish (read-only table is wired; needs a dedicated entry point).
-- **Worker hibernation + state persistence.** Snapshot `InProcessServer` state to `DurableObjectStorage` on every move; rehydrate in the constructor. Unlocks the Hibernation API for long-idle DOs at the cost of one storage write per move.
+- **Remote play — pacing and persistence shipped after 2.4.0.** Server-side hand-summary pause, client-side trick hold, hand summary modal, spectator links, a remote Playwright spec, and Worker state persistence: the room is snapshotted to Durable Object storage on every commit and restored on the next connection after a deploy or eviction, with the PRNG state carried so deals never repeat. Still open there: the WebSocket Hibernation API (the room's timers need re-deriving on wake).
+- **Dependency refresh.** Vite 5 → 8, Vitest 2 → 5, ESLint 9 → 10, Playwright and Testing Library first; React 19 and Tailwind 4 as a separate, rendering-affecting PR.
 - **Spades v2.** Nil and sandbag tracking shipped in 1.0 (sandbags on the `finalizeMatch` accumulator seam); 2.0.0 corrected nil scoring — a nil bidder's tricks count only as bags, never toward the partner's contract — and made the Tactician duck under its own nil bid rather than busting it. Still open: blind nil and a fully partner-aware Tactician (partners don't yet coordinate bids/play).
 - **Euchre.** Bowers (left jack becomes effective trump) is the first real stress test of `trickWinner`'s game-agnostic claim. Probably one new module: `bowerTrumpPromotion`.
 - **Knockout Whist (full).** Variable seat count is a deeper refactor: every `SeatTuple<T>` would generalize from fixed-4 to variable length. Big lift; deferred until Spades / Euchre confirm the rest of the abstractions hold.

@@ -24,6 +24,7 @@ import type {
 } from '../core/types.js';
 import { SEATS } from '../core/types.js';
 import { dealHand, finalizeHand, makeMatch } from '../core/engine.js';
+import { isSeedablePrng, mulberry32 } from '../modules/prng.js';
 import {
   WIRE_VERSION,
   projectForSpectator,
@@ -51,6 +52,50 @@ export interface ServerOptions {
   readonly targetScore?: number;
   /** If provided, called for every message — useful for the demo's tracing. */
   readonly onTrace?: (event: TraceEvent) => void;
+  /**
+   * Per-hand summary pause. When > 0, a hand-ending move first broadcasts the
+   * `scoring` state and holds it for this many ms before the next hand is dealt
+   * and broadcast — the beat a table needs to read the hand's result (the
+   * local UI's HandSummaryModal). When 0 or absent (the default), scoring →
+   * next deal collapses into the one move, synchronously, as before: the
+   * behaviour every in-process caller (tests, demos, bot harnesses) relies on.
+   * A concluded match never pauses: its final `scoring` state stays up.
+   */
+  readonly handSummaryMs?: number;
+  /**
+   * Called after every committed change to the persisted state — a seat
+   * bound or freed, a move applied, the deferred deal committed. A host that
+   * persists the room (the Worker's Durable Object) takes `snapshot()` here.
+   * Never called for transport-only changes (sinks, spectators) or pings.
+   */
+  readonly onCommit?: () => void;
+}
+
+/**
+ * Everything that constitutes a match's identity, as plain JSON-safe data:
+ * the state a host must persist so a restarted process can `restore` the
+ * room and every player can `rejoin` it. Sinks and spectators are transport
+ * state and are NOT included — clients re-attach.
+ */
+export interface ServerSnapshot {
+  readonly version: 1;
+  readonly match: MatchState;
+  readonly hand: HandState | null;
+  readonly stateVersion: number;
+  readonly seatBindings: readonly (readonly [SeatIndex, PlayerId])[];
+  readonly lastSeqByPlayer: readonly (readonly [PlayerId, number])[];
+  /**
+   * The deal stream's state word (see `SeedablePRNG`), so a restored room
+   * deals the cards this one would have — never re-dealing cards players
+   * have already seen. `null` when the configured PRNG can't be captured;
+   * `restore` then uses the PRNG it is given.
+   */
+  readonly rng: number | null;
+  /**
+   * A hand-summary hold in progress: the already-finalized match and dealt
+   * hand waiting on the timer. `restore` re-arms the pause.
+   */
+  readonly pendingAdvance: { readonly match: MatchState; readonly hand: HandState } | null;
 }
 
 export type TraceEvent =
@@ -68,9 +113,66 @@ export class InProcessServer {
   /** Read-only subscribers. Set, not seat-keyed — any number allowed. */
   private readonly spectators = new Set<PlayerId>();
   private readonly lastSeqByPlayer = new Map<PlayerId, number>();
+  /**
+   * The next hand, already finalized + dealt, waiting out the hand-summary
+   * pause. Computed eagerly at the hand-ending move so the timer can't throw
+   * (dealHand/finalizeHand have already run) and the RNG is consumed in the
+   * same order as the synchronous path.
+   */
+  private pendingAdvance: {
+    readonly timer: ReturnType<typeof setTimeout>;
+    readonly match: MatchState;
+    readonly hand: HandState;
+  } | null = null;
 
   constructor(private readonly opts: ServerOptions) {
     this.match = makeMatch(opts.def, opts.targetScore !== undefined ? { targetScore: opts.targetScore } : undefined);
+  }
+
+  /**
+   * Rebuild a server from a `snapshot()`. `opts.def` must be the same game;
+   * `opts.rng` is used only when the snapshot carries no PRNG state. Seat
+   * bindings and seq cursors come back exactly, so bound players `rejoin`
+   * (a `join` from a bound id routes to rejoin) and a hold in progress is
+   * re-armed for the full `handSummaryMs`.
+   */
+  static restore(opts: ServerOptions, snap: ServerSnapshot): InProcessServer {
+    if (snap.version !== 1) {
+      throw new Error(`InProcessServer.restore: unsupported snapshot version ${String(snap.version)}`);
+    }
+    if (snap.match.defId !== opts.def.id) {
+      throw new Error(
+        `InProcessServer.restore: snapshot is for ${snap.match.defId}, server is ${opts.def.id}`,
+      );
+    }
+    const rng = snap.rng !== null ? mulberry32(snap.rng) : opts.rng;
+    const server = new InProcessServer({ ...opts, rng });
+    server.match = snap.match;
+    server.hand = snap.hand;
+    server.stateVersion = snap.stateVersion;
+    for (const [seat, pid] of snap.seatBindings) server.seatBindings.set(seat, pid);
+    for (const [pid, seq] of snap.lastSeqByPlayer) server.lastSeqByPlayer.set(pid, seq);
+    if (snap.pendingAdvance !== null) {
+      server.scheduleAdvance(snap.pendingAdvance.match, snap.pendingAdvance.hand);
+    }
+    return server;
+  }
+
+  /** Plain-data capture of the match for persistence (see `ServerSnapshot`). */
+  snapshot(): ServerSnapshot {
+    return {
+      version: 1,
+      match: this.match,
+      hand: this.hand,
+      stateVersion: this.stateVersion,
+      seatBindings: [...this.seatBindings.entries()],
+      lastSeqByPlayer: [...this.lastSeqByPlayer.entries()],
+      rng: isSeedablePrng(this.opts.rng) ? this.opts.rng.state() : null,
+      pendingAdvance:
+        this.pendingAdvance !== null
+          ? { match: this.pendingAdvance.match, hand: this.pendingAdvance.hand }
+          : null,
+    };
   }
 
   /**
@@ -153,6 +255,24 @@ export class InProcessServer {
     return this.spectators.size;
   }
 
+  /** True while a scored hand is being held before the next deal. */
+  isHoldingHandSummary(): boolean {
+    return this.pendingAdvance !== null;
+  }
+
+  /**
+   * Cancel a pending hand-summary advance. Call when the hosting transport
+   * shuts the room down (idle eviction, process exit) so a timer can't fire
+   * into dead sinks. The state is left as-is; a disposed server is not meant
+   * to be reused.
+   */
+  dispose(): void {
+    if (this.pendingAdvance !== null) {
+      clearTimeout(this.pendingAdvance.timer);
+      this.pendingAdvance = null;
+    }
+  }
+
   // ─── Message handlers ──────────────────────────────────────────────────
 
   private handleJoin(msg: ClientJoin): void {
@@ -213,6 +333,7 @@ export class InProcessServer {
       this.hand = dealHand(this.opts.def, this.match, this.opts.rng);
       this.stateVersion++;
     }
+    this.opts.onCommit?.();
 
     this.sendTo(msg.playerId, {
       kind: 'welcome',
@@ -273,7 +394,7 @@ export class InProcessServer {
     // concurrency check, so clearing it on rejoin is safe for both the Node
     // WsClient (its seq keeps climbing, still > -1) and the browser (restarts at
     // 0 > -1). This path also covers handleJoin's join→rejoin routing.
-    this.lastSeqByPlayer.delete(msg.playerId);
+    if (this.lastSeqByPlayer.delete(msg.playerId)) this.opts.onCommit?.();
     this.sendTo(msg.playerId, {
       kind: 'welcome',
       wireVersion: WIRE_VERSION,
@@ -345,8 +466,12 @@ export class InProcessServer {
     // transport (a `disconnect`, which keeps the binding for `rejoin`) rather
     // than `leave`. Production deployments that need graceful mid-hand exit
     // should add bot backfill or a match-abort transition (see STAGE3_PROTOCOL).
+    let changed = false;
     for (const [seat, pid] of this.seatBindings) {
-      if (pid === msg.playerId) this.seatBindings.delete(seat);
+      if (pid === msg.playerId) {
+        this.seatBindings.delete(seat);
+        changed = true;
+      }
     }
     this.spectators.delete(msg.playerId);
     this.sinks.delete(msg.playerId);
@@ -356,7 +481,10 @@ export class InProcessServer {
     // `out-of-order-seq` against the stale cursor, and the map would grow
     // unbounded across churned players. (A transport `disconnect` keeps the
     // cursor so an in-session `rejoin` stays monotonic — only `leave` clears.)
-    this.lastSeqByPlayer.delete(msg.playerId);
+    if (this.lastSeqByPlayer.delete(msg.playerId)) changed = true;
+    // Only a real change commits: a `leave` from an unseated id (a spectator,
+    // a socket that never joined) must not cost the host a snapshot + write.
+    if (changed) this.opts.onCommit?.();
   }
 
   private handlePing(msg: ClientPing): void {
@@ -474,16 +602,29 @@ export class InProcessServer {
     let nextHand = result.state;
     let nextMatch = this.match;
     let versionBump = 1;
+    let deferred: { readonly match: MatchState; readonly hand: HandState } | null = null;
     if (nextHand.phase.kind === 'scoring') {
       nextMatch = finalizeHand(this.opts.def, nextHand, this.match);
       if (nextMatch.winners === null) {
-        nextHand = dealHand(this.opts.def, nextMatch, this.opts.rng);
-        versionBump = 2; // one for the move, one for the fresh deal
+        const dealt = dealHand(this.opts.def, nextMatch, this.opts.rng);
+        if ((this.opts.handSummaryMs ?? 0) > 0) {
+          // Hold the scored hand: commit the scoring state now (against the
+          // PRE-hand match, exactly the engine's local shape, so clients project
+          // the post-hand totals with finalizeHand the way the local UI does),
+          // and defer the finalized match + fresh deal to the timer.
+          deferred = { match: nextMatch, hand: dealt };
+          nextMatch = this.match;
+        } else {
+          nextHand = dealt;
+          versionBump = 2; // one for the move, one for the fresh deal
+        }
       }
     }
     this.hand = nextHand;
     this.match = nextMatch;
     this.stateVersion += versionBump;
+    if (deferred !== null) this.scheduleAdvance(deferred.match, deferred.hand);
+    this.opts.onCommit?.();
 
     if (nextMatch.winners) {
       // Broadcast final state then matchOver.
@@ -497,6 +638,20 @@ export class InProcessServer {
     }
 
     this.broadcastState();
+  }
+
+  /** Arm the hand-summary pause; the timer commits + broadcasts the next hand. */
+  private scheduleAdvance(match: MatchState, hand: HandState): void {
+    if (this.pendingAdvance !== null) clearTimeout(this.pendingAdvance.timer);
+    const timer = setTimeout(() => {
+      this.pendingAdvance = null;
+      this.hand = hand;
+      this.match = match;
+      this.stateVersion += 1; // the fresh deal
+      this.opts.onCommit?.();
+      this.broadcastState();
+    }, this.opts.handSummaryMs ?? 0);
+    this.pendingAdvance = { timer, match, hand };
   }
 
   // ─── Helpers ───────────────────────────────────────────────────────────

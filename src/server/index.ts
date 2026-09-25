@@ -6,7 +6,7 @@
 // I/O, keep the reducer.
 
 export { InProcessServer } from './InProcessServer.js';
-export type { ServerOptions, ServerSink, TraceEvent } from './InProcessServer.js';
+export type { ServerOptions, ServerSink, ServerSnapshot, TraceEvent } from './InProcessServer.js';
 export { LocalClient } from './LocalClient.js';
 export type { LocalClientOptions } from './LocalClient.js';
 export { fillSeatsWithBots } from './botFill.js';

@@ -67,3 +67,28 @@ describe('parseInviteHash', () => {
     });
   });
 });
+
+describe('spectator links', () => {
+  it('round-trips the spectator role', () => {
+    const link = buildInviteLink('https://app.example/', { wsUrl: WS, gameId: 'hearts', role: 'spectator' });
+    expect(link).toContain('role=spectator');
+    const hash = `#${link.split('#')[1]!}`;
+    expect(parseInviteHash(hash)).toEqual({ wsUrl: WS, gameId: 'hearts', role: 'spectator' });
+  });
+
+  it('a seated link carries no role param and parses without one', () => {
+    const link = buildInviteLink('https://app.example/', { wsUrl: WS, gameId: 'hearts' });
+    expect(link).not.toContain('role=');
+    const parsed = parseInviteHash(`#${link.split('#')[1]!}`);
+    expect(parsed).toEqual({ wsUrl: WS, gameId: 'hearts' });
+    expect(parsed && 'role' in parsed).toBe(false);
+  });
+
+  it('rejects any role other than spectator', () => {
+    for (const bad of ['seated', 'admin', 'Spectator', '', 'dealer']) {
+      expect(
+        parseInviteHash(`#join?ws=${encodeURIComponent(WS)}&game=hearts&role=${bad}`),
+      ).toBeNull();
+    }
+  });
+});

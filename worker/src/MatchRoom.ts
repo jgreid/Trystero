@@ -9,33 +9,30 @@
 // One MatchRoom per (gameId, matchId). The Worker (../index.ts) routes
 // /match/:gameId/:matchId/ws → idFromName(`${gameId}:${matchId}`).
 //
-// State persistence model: in-memory only. Match state lives in the DO
-// instance and survives mid-match transport drops (the wire protocol's
-// `rejoin` reconnects on the same instance). It is lost on a hard restart
-// with no connected clients — a deploy, or the idle-timeout alarm evicting
-// a room after IDLE_TIMEOUT_MS of *inbound-message* silence (see `alarm()`
-// below) — which restarts the match from scratch, acceptable for short
-// trick-taking matches. Note that idle eviction keys off message silence,
-// not raw connection liveness, so it is itself a mid-match state-loss path:
-// a room with connected-but-silent sockets can be evicted. Browser clients
-// send a periodic keepalive `ping` (see the UI's useRemoteMatch) so an active
-// table stays well inside the timeout even during slow human turns.
+// State persistence model: the match lives in memory while the room is
+// active AND is snapshotted to Durable Object storage on every committed
+// change (InProcessServer `onCommit` → `snapshot()`), under one key. A DO
+// restart — a deploy, a runtime eviction, the idle sweep below — no longer
+// loses the table: the next `fetch` restores the room from storage before
+// serving (`restoreRoom`), the server-side bots re-seat with their original
+// ids via `rejoin`, and browsers reconnect with `rejoin` (or a `join` from a
+// bound id, which the reducer routes to rejoin). The PRNG state word is part
+// of the snapshot, so a restored room deals the cards it WOULD have dealt —
+// it never re-deals ones players already saw.
 //
-// Hibernation deliberately NOT used: the Hibernation API requires the
-// in-memory server state to be reconstructible from serialized data,
-// which would mean snapshotting the full InProcessServer (match, hand,
-// stateVersion, seatBindings) into DurableObjectStorage on every move.
-// That's a real implementation, deferred.
+// Lifecycle of the record: written on every commit; kept through idle
+// eviction (the alarm releases the live room — sockets, bots, timers — but
+// leaves the snapshot so returning players resume); deleted only once the
+// room has been silent for PURGE_AFTER_MS (an abandoned match must not
+// persist forever). Idle eviction keys off inbound-message silence, so
+// browser clients send a periodic keepalive `ping` (see useRemoteMatch).
 //
-// Future work to enable hibernation safely:
-//   - Add (de)serialization to InProcessServer covering match, hand,
-//     stateVersion, seatBindings, lastSeqByPlayer.
-//   - Persist on every state mutation.
-//   - In the constructor, restore from storage before any fetch() runs.
-//   - In webSocketMessage, route to the rehydrated server using the
-//     attachment-stored playerId.
+// Hibernation (the WebSocket Hibernation API) is still NOT used: the room's
+// timers — paced bot moves and the hand-summary pause — don't survive
+// hibernation, and re-deriving them on wake is the remaining work. With the
+// snapshot in place it is now a bounded change; see ROADMAP.md.
 
-import { InProcessServer } from '../../src/server/InProcessServer.js';
+import { InProcessServer, type ServerSnapshot } from '../../src/server/InProcessServer.js';
 import { fillSeatsWithBots, type BotFillHandle } from '../../src/server/botFill.js';
 import { decodeClient, encodeServer, MAX_WIRE_BYTES } from '../../src/wire/serialize.js';
 import { mulberry32 } from '../../src/modules/prng.js';
@@ -78,10 +75,53 @@ const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
  */
 const BOT_MOVE_DELAY_MS = 650;
 
+/**
+ * How long a scored hand stays on the table before the next deal is dealt and
+ * pushed (InProcessServer `handSummaryMs`). The browser spends the first
+ * ~1.4 s of it holding the final trick on the felt and then shows the hand
+ * summary, so this leaves about five seconds to read the scores — long enough
+ * for a scoreboard, short enough that a bots-only stretch doesn't drag. Bots
+ * never act on a `scoring` state, so the pause costs no extra timers.
+ */
+const HAND_SUMMARY_MS = 6500;
+
+/** Storage key for the room record; one record per DO. */
+export const ROOM_STORAGE_KEY = 'room';
+/**
+ * A room silent this long is forgotten: its record is deleted and the next
+ * connection starts a fresh match. Well beyond any plausible "back after
+ * dinner"; well short of storage accumulating every match ever created.
+ */
+export const PURGE_AFTER_MS = 24 * 60 * 60 * 1000;
+
+/** The persisted room: the server snapshot plus what `fetch` needs to rebuild it. */
+export interface PersistedRoom {
+  readonly version: 1;
+  readonly gameId: string;
+  readonly matchId: string;
+  readonly botCount: number;
+  /** Ids of the server-side bots already bound to seats (resume via `rejoin`). */
+  readonly botIds: readonly string[];
+  /** Last inbound activity (ms epoch) at the time of the write; drives the purge. */
+  readonly lastActivity: number;
+  readonly snapshot: ServerSnapshot;
+}
+
 export class MatchRoom implements DurableObject {
   private server: InProcessServer | null = null;
   private matchKey: string | null = null;
+  private gameId: string | null = null;
+  private matchId: string | null = null;
   private def: GameDef | null = null;
+  /**
+   * Ids of the server-side bots bound to seats — what the record carries so a
+   * restore can re-seat them. Tracked here rather than read off `botFill`,
+   * because the bots' own joins/rejoins commit (and persist) BEFORE
+   * `fillSeatsWithBots` returns its handle: on a resume the ids are known up
+   * front and set first; on a fresh fill they are minted inside the call, so
+   * `maybeFillBots` persists once more after assigning them.
+   */
+  private botIds: readonly string[] = [];
   /**
    * Seats reserved for server-side bots, from the room URL's `bots` param
    * (minted by the lobby's create-match, read once at boot). Bots are seated
@@ -133,15 +173,30 @@ export class MatchRoom implements DurableObject {
       return new Response('expected WebSocket upgrade', { status: 426 });
     }
 
-    // Boot the server lazily on first request. matchKey is sticky for
-    // the lifetime of this DO instance; a second request to a
-    // different (gameId, matchId) would be a routing bug upstream and
-    // we reject it. The first connection's `bots` param fixes the room's
+    // Boot the server lazily on first request — from the persisted record
+    // when this room has one (a restart mid-match), else fresh. matchKey is
+    // sticky for the lifetime of this DO instance; a second request to a
+    // different (gameId, matchId) would be a routing bug upstream and we
+    // reject it. The first connection's `bots` param fixes the room's
     // bot-fill config — later connections carry the same invite URL, and a
     // divergent hand-crafted value is simply ignored.
     if (this.server === null) {
-      this.botCount = parseBotCount(url.searchParams.get('bots'));
-      this.bootServer(gameId, matchId);
+      const saved = await this.state.storage.get<PersistedRoom>(ROOM_STORAGE_KEY);
+      if (
+        saved !== undefined &&
+        saved.version === 1 &&
+        saved.gameId === gameId &&
+        saved.matchId === matchId &&
+        !this.restoreRoom(saved)
+      ) {
+        // Unreadable record (a game we no longer ship, a snapshot the server
+        // rejects): forget it and start over rather than wedge the room.
+        await this.state.storage.delete(ROOM_STORAGE_KEY);
+      }
+      if (this.server === null) {
+        this.botCount = parseBotCount(url.searchParams.get('bots'));
+        this.bootServer(gameId, matchId);
+      }
     } else {
       const expected = `${gameId}:${matchId}`;
       if (this.matchKey !== expected) {
@@ -178,31 +233,73 @@ export class MatchRoom implements DurableObject {
   }
 
   /**
-   * Idle sweep. If no socket has connected or sent a message within
-   * IDLE_TIMEOUT_MS, close every socket and drop the in-memory server so the
-   * runtime can evict this Durable Object — otherwise a room where clients go
-   * silent (or a socket that never closes cleanly) stays billed indefinitely.
+   * Idle sweep, in two stages keyed off inbound-message silence:
+   *
+   *   1. After IDLE_TIMEOUT_MS: close every socket and release the live room
+   *      (bots, timers, the in-memory server) so the runtime can evict this
+   *      Durable Object — otherwise a room where clients go silent (or a
+   *      socket that never closes cleanly) stays billed indefinitely. The
+   *      persisted record STAYS, so a returning player's next connection
+   *      restores the table exactly where it was.
+   *   2. After PURGE_AFTER_MS: delete the record. An abandoned match must not
+   *      persist forever.
+   *
+   * The alarm may fire on a fresh instance (after an eviction), where the
+   * in-memory activity clock is empty; the record carries the last known
+   * activity for that case.
    */
   async alarm(): Promise<void> {
-    const idleFor = Date.now() - this.lastActivity;
-    if (idleFor >= IDLE_TIMEOUT_MS) {
-      for (const ws of this.socketsByPlayer.values()) {
-        try {
-          ws.close(1001, 'idle timeout');
-        } catch {
-          /* already closing/closed */
-        }
+    const now = Date.now();
+    if (this.server !== null) {
+      const idleFor = now - this.lastActivity;
+      if (idleFor < IDLE_TIMEOUT_MS) {
+        // Activity since the alarm was armed — re-arm for the remaining window.
+        await this.state.storage.setAlarm(now + (IDLE_TIMEOUT_MS - idleFor));
+        return;
       }
-      this.socketsByPlayer.clear();
-      this.botFill?.stop();
-      this.botFill = null;
-      this.server = null;
-      this.matchKey = null;
-      this.def = null;
+      // Write the record once more so its activity clock reflects the last
+      // ping/connect (only commits persist otherwise), then release.
+      this.persist();
+      this.releaseRoom();
+      await this.state.storage.setAlarm(now + (PURGE_AFTER_MS - idleFor));
       return;
     }
-    // Activity since the alarm was armed — re-arm for the remaining window.
-    await this.state.storage.setAlarm(Date.now() + (IDLE_TIMEOUT_MS - idleFor));
+    // Already released (or a fresh instance woken just for this alarm): the
+    // only remaining question is the purge, judged by the record's own clock.
+    const saved = await this.state.storage.get<PersistedRoom>(ROOM_STORAGE_KEY);
+    if (saved === undefined) return; // nothing to sweep
+    const idleFor = now - saved.lastActivity;
+    if (idleFor >= PURGE_AFTER_MS) {
+      await this.state.storage.delete(ROOM_STORAGE_KEY);
+      return;
+    }
+    await this.state.storage.setAlarm(now + (PURGE_AFTER_MS - idleFor));
+  }
+
+  /** Close sockets and drop the live room; the persisted record is untouched. */
+  private releaseRoom(): void {
+    // Forget the sockets BEFORE closing them: their close events route through
+    // releaseSocket, whose "still the active socket?" guard must fail here —
+    // otherwise a server-initiated close would count as player activity and
+    // push the record's clock (and the purge) out by a sweep interval.
+    const sockets = [...this.socketsByPlayer.values()];
+    this.socketsByPlayer.clear();
+    for (const ws of sockets) {
+      try {
+        ws.close(1001, 'idle timeout');
+      } catch {
+        /* already closing/closed */
+      }
+    }
+    this.botFill?.stop();
+    this.botFill = null;
+    this.botIds = [];
+    this.server?.dispose();
+    this.server = null;
+    this.matchKey = null;
+    this.gameId = null;
+    this.matchId = null;
+    this.def = null;
   }
 
   /** Record inbound activity (connect / message) for the idle sweep. */
@@ -219,20 +316,119 @@ export class MatchRoom implements DurableObject {
       throw new Error(`MatchRoom.bootServer: unknown gameId ${gameId}`);
     }
     this.matchKey = `${gameId}:${matchId}`;
+    this.gameId = gameId;
+    this.matchId = matchId;
     this.def = def;
+    this.server = new InProcessServer(this.serverOptions(def));
+  }
+
+  /**
+   * Rebuild the live room from its persisted record. Returns false if the
+   * record can't be used (unknown game, snapshot rejected), leaving the
+   * instance untouched so the caller can boot fresh.
+   */
+  private restoreRoom(saved: PersistedRoom): boolean {
+    const def = gameDefForId(saved.gameId);
+    if (def === null) return false;
+    // A concluded match is not worth restoring: every seat is still bound, so
+    // a friend reopening the invite link would get `table-full` for a day.
+    // Boot fresh instead — the room URL becomes a new match, as it always did
+    // once the old room had been evicted.
+    if (saved.snapshot.match.winners !== null) return false;
+    let server: InProcessServer;
+    try {
+      server = InProcessServer.restore(this.serverOptions(def), saved.snapshot);
+    } catch (err) {
+      console.error('[MatchRoom] restore failed', {
+        gameId: saved.gameId,
+        matchId: saved.matchId,
+        err: err instanceof Error ? err.message : String(err),
+      });
+      return false;
+    }
+    this.matchKey = `${saved.gameId}:${saved.matchId}`;
+    this.gameId = saved.gameId;
+    this.matchId = saved.matchId;
+    this.def = def;
+    this.botCount = saved.botCount;
+    this.lastActivity = saved.lastActivity;
+    this.server = server;
+    this.botIds = saved.botIds;
+    if (saved.botIds.length > 0) {
+      this.botFill = fillSeatsWithBots(server, {
+        ...this.botFillOptions(def),
+        count: saved.botIds.length,
+        resume: saved.botIds,
+      });
+    }
+    return true;
+  }
+
+  private serverOptions(def: GameDef) {
     // The deal seed must NOT be derivable from the match URL: the shuffle
     // (mulberry32 + dealHand) ships in the open-source client, so a seed
     // hashed from `${gameId}:${matchId}` (as an earlier version did) let any
     // participant recompute all four hands of every deal locally — defeating
     // the "PRNG seed: server-only" row of the STAGE3_PROTOCOL trust model.
-    // A fresh random seed per boot also means a room rebooted after idle
-    // eviction or a deploy deals new cards instead of replaying deals the
-    // players have already seen face-up. (Match state is in-memory only, so
-    // a restart is a from-scratch match either way.)
-    this.server = new InProcessServer({
+    // On a restore the snapshot's own PRNG state takes precedence, so the
+    // stream continues where it left off; this fresh seed only ever seeds a
+    // brand-new room.
+    return {
       def,
       rng: mulberry32(crypto.getRandomValues(new Uint32Array(1))[0]!),
-    });
+      handSummaryMs: HAND_SUMMARY_MS,
+      onCommit: () => this.persist(),
+    };
+  }
+
+  private botFillOptions(def: GameDef) {
+    return {
+      def,
+      seed: crypto.getRandomValues(new Uint32Array(1))[0]!,
+      moveDelayMs: BOT_MOVE_DELAY_MS,
+      onError: (err: unknown, botId: string) => {
+        console.error('[MatchRoom] bot move failed', {
+          matchKey: this.matchKey,
+          botId,
+          err: err instanceof Error ? err.message : String(err),
+        });
+      },
+    };
+  }
+
+  /**
+   * Write the room record. Called by the server after every committed change
+   * (synchronously, inside the reducer); the storage write is fire-and-forget
+   * — Durable Object storage coalesces writes and the output gate holds
+   * outbound messages until they're durable, so clients never observe a
+   * state the record doesn't have.
+   */
+  private persist(): void {
+    const server = this.server;
+    if (server === null || this.gameId === null || this.matchId === null) return;
+    const logFailure = (err: unknown): void => {
+      console.error('[MatchRoom] persist failed', {
+        matchKey: this.matchKey,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    };
+    if (server.isOver()) {
+      // The match is done: the live instance still replays `matchOver` to
+      // anyone who reconnects, but there is nothing to resume after a restart
+      // (see restoreRoom). Drop the record so the room URL can host a new match.
+      this.state.storage.delete(ROOM_STORAGE_KEY).catch(logFailure);
+      return;
+    }
+    const record: PersistedRoom = {
+      version: 1,
+      gameId: this.gameId,
+      matchId: this.matchId,
+      botCount: this.botCount,
+      botIds: this.botIds,
+      lastActivity: this.lastActivity,
+      snapshot: server.snapshot(),
+    };
+    this.state.storage.put(ROOM_STORAGE_KEY, record).catch(logFailure);
   }
 
   private wireSocketToServer(ws: WebSocket, playerId: string): void {
@@ -395,19 +591,11 @@ export class MatchRoom implements DurableObject {
     if (seated === 0) return;
     const count = Math.min(this.botCount, 4 - seated);
     if (count <= 0) return;
-    this.botFill = fillSeatsWithBots(server, {
-      def: this.def,
-      count,
-      seed: crypto.getRandomValues(new Uint32Array(1))[0]!,
-      moveDelayMs: BOT_MOVE_DELAY_MS,
-      onError: (err, botId) => {
-        console.error('[MatchRoom] bot move failed', {
-          matchKey: this.matchKey,
-          botId,
-          err: err instanceof Error ? err.message : String(err),
-        });
-      },
-    });
+    this.botFill = fillSeatsWithBots(server, { ...this.botFillOptions(this.def), count });
+    // The bots' joins committed before their ids were known, so the record
+    // written then has none; carry them now and write it again.
+    this.botIds = this.botFill.botIds;
+    this.persist();
   }
 
   /**
@@ -420,5 +608,10 @@ export class MatchRoom implements DurableObject {
     if (this.socketsByPlayer.get(playerId) !== ws) return;
     this.socketsByPlayer.delete(playerId);
     this.server?.disconnect(playerId);
+    // Record the activity clock at the moment a player leaves: pings don't
+    // persist, so without this a table that idled with tabs open would look
+    // to the purge like it went silent at its last move.
+    this.markActivity();
+    this.persist();
   }
 }

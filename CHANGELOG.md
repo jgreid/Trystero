@@ -6,10 +6,114 @@ Notable changes to Trystero. The v3.0 single-file React artifact under
 
 ## Unreleased
 
-Remote multiplayer becomes end-to-end playable against the reference
-Cloudflare deployment: the browser can actually connect to it, a lone human
-can play (server-side bot fill), and matches are created and shared from the
-UI (invite links) instead of hand-typed WebSocket URLs.
+Remote play gets its pacing: the beats the local engine imposes — a pause on
+the resolved trick, a readable hand summary — now exist at a remote table
+too, and a read-only spectator link can be shared alongside the invite.
+
+### Added — remote pacing (ROADMAP item 3a)
+
+- **Server-side hand-summary pause.** `InProcessServer` takes
+  `handSummaryMs`: a hand-ending move now broadcasts the `scoring` state and
+  holds it before the finalized match and the fresh deal go out one push
+  later. The scoring push carries the *pre-hand* match (the engine's local
+  shape), so clients project the post-hand totals with `finalizeHand` exactly
+  as the local UI does; a concluded match never pauses. The next hand is
+  dealt eagerly at the hand-ending move (the timer only commits + broadcasts),
+  so the transition stays atomic and the RNG order is unchanged. Moves during
+  the pause bounce as `not-your-turn`; rejoin returns the scoring view. The
+  Worker's `MatchRoom` sets a 6.5 s pause (≈5 s of summary after the final
+  trick's hold) and disposes the timer on idle eviction; `WsServer.close()` disposes it too. Absent the option (every
+  in-process caller, test, and demo), the transition stays synchronous.
+- **Client-side trick hold.** `useRemoteMatch` applies a push that completes
+  a trick, then holds for `trickHoldMs` (default 1.4 s, the local beat).
+  Pushes during the hold are buffered, newest wins, and applied when it ends
+  (which may start the next hold); `submit()` refuses during the hold and the
+  widgets are disabled, so no move is built on a stale version. A
+  re-handshake clears the hold. `RemoteApp` renders the resolved trick on the
+  felt meanwhile, as local mode does.
+- **Remote hand summary.** `RemoteApp` shows `HandSummaryModal` for a
+  `scoring` push once the last trick's hold has run — projected through
+  `finalizeHand` mid-match, read as-is at match end — with a Dismiss/Close
+  button (the server advances on its own).
+- **Spectator links.** Invite links take `&role=spectator`; the Network tab
+  and the waiting panel offer a second "spectator link", and a **Join as**
+  picker (player / spectator) persists as `settings.remoteRole`. The fragment
+  parser rejects any other role value.
+
+### Tests
+
+- `server/handSummary.test.ts` (scoring push + hold, +2 across the boundary,
+  moves rejected during the pause, rejoin sees scoring, match end never
+  pauses, `dispose()`, synchronous default, bot fill through the pause);
+  `ui/remoteTrickHold.test.tsx` (real recorded pushes replayed: hold, buffer
+  newest-wins, chained holds, submit refused, welcome clears, `0` disables);
+  `ui/inviteLink.test.ts` and `persistence.test.ts` gain the spectator role;
+  `ui/networkTab.test.tsx` pins that creating a match writes the room URL and
+  the join role in one settings write (two successive single-field setters
+  each spread the same stale snapshot, and the second undid the first).
+
+### Added — remote-mode Playwright spec (ROADMAP item 3c)
+
+- `e2e/remote.spec.ts`: an invite link seats a real browser at a bot-filled
+  table, a card round-trips through the server, and the trick counter
+  advances; a spectator link watches the same room without a seat. Backed by
+  `bin/e2e-room-server.ts`, a Node stand-in for the Worker (same
+  `/match/:gameId/:roomId/ws?playerId=` contract, one isolated room per test
+  attempt, three server-side bots, a short hand-summary pause), started by
+  `playwright.config.ts` alongside the preview server. `E2E_ROOM_PORT` moves
+  all three off the default 8788.
+
+### Added — Worker state persistence (ROADMAP item 3b)
+
+- **A restarted room resumes where it was.** `InProcessServer` gains
+  `snapshot()` / `InProcessServer.restore()` — plain JSON data covering
+  match, hand, stateVersion, seat bindings, seq cursors, the PRNG state word
+  and a hand-summary hold in progress — and an `onCommit` hook fired after
+  every committed change (a seat bound or freed, a move, the deferred deal;
+  never a ping). `MatchRoom` writes the room record to Durable Object storage
+  on each commit and, on the first connection after a restart (deploy,
+  runtime eviction, idle sweep), restores the server from it before serving:
+  the bots re-seat under their original ids via `rejoin` (`fillSeatsWithBots`
+  `resume`), and a returning browser's `join`/`rejoin` lands on the same hand,
+  same cards, same turn, with `resumed: true`.
+- **Deals never repeat.** `mulberry32` now exposes its state word
+  (`SeedablePRNG.state()`); the snapshot carries it, so a restored room deals
+  the cards it would have dealt, never ones players already saw. The eagerly
+  dealt next hand of a hold in progress rides in the snapshot too.
+- **Record lifecycle.** The idle sweep (10 min of inbound silence) now only
+  releases the live room — sockets, bots, timers — and keeps the record so a
+  returning player resumes; a room silent for 24 h is purged, judged from the
+  record's own activity clock (refreshed on every commit, on each socket
+  close, and at the sweep, so a table that idled with tabs open is not
+  purged early). A concluded match is never persisted or restored — the room
+  URL hosts a fresh match, as before — and a record the server can't restore
+  (a game no longer shipped, a foreign snapshot) is discarded and the room
+  boots fresh instead of wedging. Hibernation remains future work (the
+  room's timers would need re-deriving on wake).
+
+### Tests
+
+- `server/snapshot.test.ts` (round-trip, identical views and next state,
+  PRNG continuity across the next deal, a re-armed hold dealing the same
+  hand, opaque-PRNG fallback, version/game rejection, `onCommit` cadence,
+  bot-fill `resume` to completion); `prng.test.ts` (state capture);
+  `worker/matchRoom.test.ts` drives the real Durable Object class under a
+  fake runtime: join → bots → record; a second instance on the same storage
+  restores the identical hand and plays on; a spectator-first restore keeps
+  the bot ids; a concluded match boots fresh; a corrupt record boots fresh;
+  a socket close moves the activity clock; the idle sweep keeps the record
+  and the purge deletes it.
+
+## 2.4.0 — 2026-09-25
+
+Two threads land together. Remote multiplayer becomes end-to-end playable
+against the reference Cloudflare deployment: the browser can actually connect
+to it, a lone human can play (server-side bot fill), and matches are created
+and shared from the UI (invite links) instead of hand-typed WebSocket URLs.
+And a full game-rules audit of all nine games (`GAME_RULES_AUDIT.md`: 616
+rules verified, 35 peripheral findings, zero critical) had every finding
+remediated — two play-experience majors, ten minors, and a sweep of stale
+player-facing copy.
 
 ### Fixed
 
@@ -44,6 +148,83 @@ UI (invite links) instead of hand-typed WebSocket URLs.
   only) and strips it from the address bar. The remote waiting panel shows
   the same invite + copy affordance while seats are open.
 
+### Fixed — game-rules audit (play experience)
+
+- **Hot-seat no longer shows a bot's hand before the first handoff.** With a
+  bot on seat 0 and two or more humans, the mount viewer was pinned to seat 0
+  and the bot's full fan rendered until the first `HandoffOverlay`. The mount
+  viewer is now `initialViewerSeat()` (`src/ui/data/handoff.ts`), the first
+  human seat.
+- **The hand-summary modal renders the post-hand match.** It previously
+  showed the pre-`finalizeHand` snapshot, so the scored hand was missing from
+  the match row, a Spades sandbag penalty never visibly landed, and match end
+  first offered "Next Hand". `App.tsx` now projects the summary through
+  `finalizeHand`.
+- **Spades MADE/SET label honors the nil rule** — `SpadesBreakdown` reads the
+  engine's `teamMade` instead of recomputing over total tricks.
+- **SuitPulse denominator** derives from `POINTS_PER_RANK` (91, ace = 1)
+  instead of a hard-coded 104, so the bar can fill.
+- **MatchBadge shows the current hand**, not the completed-hand count.
+- **"Show all hands (debug)" warns** when enabled alongside more than one
+  human seat, since it defeats hot-seat concealment.
+
+### Fixed — game-rules audit (engine, drivers, continuity)
+
+- **Spades declares `partnerships`**, so the tournament harness credits both
+  partners on a team win instead of reporting every hand as a tie.
+- **Non-integer bids are rejected in-process** (`applyBid` requires
+  `Number.isInteger`), matching the wire schema; a fractional bid can no
+  longer dodge the hook rule.
+- **Bot bid fallback harmonized** across simulator, `LocalClient`, and
+  `useMatch` via a shared hook-aware `fallbackBid` (0, or 1 when the hook
+  forbids 0). `LocalClient` used to wedge the dealer turn with a bare 0;
+  `useMatch` threw inside a timer.
+- **An illegal bot move no longer wedges the match.** New `src/core/botMove.ts`
+  (`fallbackMove`, `legalizeBotMove`, `applyBotMoveWithFallback`): both real
+  drivers re-validate a bot's candidate and substitute a guaranteed-legal
+  fallback (with a warning). No shipped bot triggers it; it is a safety net.
+- **Corrupt-save validation is structural, not just kind-deep.**
+  `isValidHandShape` checks the phase's discriminated-union shape and the
+  seat-indexed tuples a resume reads, so a shape-valid-but-crashing blob
+  falls back to a fresh deal instead of the ErrorBoundary. Healthy saves are
+  never rejected.
+- **Replay can no longer splice two deals.** `useReplayRecorder` resets on a
+  redeal that lands on the same hand number (Restart during hand 1, switching
+  games at hand 1), detected via a monotonic `progressOrdinal`.
+- **MC bots remember their own Hearts pass.** The engine stamps
+  `HandState.passLog` at the swap; `determinize` seats the perspective's own
+  still-unplayed passed cards with the known recipient instead of scattering
+  them across all three opponents. `passLog` is server-authoritative / local
+  only — never projected onto the wire, so no client learns another seat's
+  pass.
+
+### Docs — game-rules audit
+
+Player-facing copy corrected where the code was right and the words were
+stale: Hearts "broken" definition and the all-hearts lead exception; Bridge
+four-opening-passes pass-out and passed-out scoring; Spades nil-vs-contract,
+sandbag penalty in the catalog; Wizard jester-led, led-Wizard-frees-follow,
+all-Jesters-to-leader, and the automatic (not dealer-chosen) trump on a
+flipped Wizard; Sloppy Seconds aces-count-1, distinct-value ties, always-on
+floor. Deliberate behaviors documented in code comments (DeclarerPeek
+kibitzer view, board-1 dealer = South, co-win ties, tournament harness plays
+every hand as hand #1, public trick history, serialized Hearts passing,
+search bots value bags at +1). `GAME_IMPROVEMENTS.md`, the `dealHand`
+first-dealer comment, the determinize failure-counter comment, the UI README
+Spades pass claim, and the ReplayViewer header were all reconciled.
+
+### CI
+
+- **The weekly bench gate can pass.** Every scheduled `bench-gate` run since
+  June had failed on the same two seeded rows (Sloppy Seconds and Oh Hell,
+  Strategist vs Tactician, ~9pp under target). The v3.0 targets were measured
+  at the full adaptive Strategist budget while the gate ran the 80-iteration
+  budget. The job now passes `--strategist=full`; at N=300 that yields 0/17
+  drifted rows (largest Strategist shortfall −6.5pp) in ~8 minutes. `--strict`
+  without the full budget prints a warning.
+- Main-chunk bundle budget raised 100 → 110 KB gz (the chunk had reached
+  100% of the old budget; the per-move bot safety net tipped it over).
+
 ### Tests
 
 - `server/botFill.test.ts` (lone-human match to completion, two-human room,
@@ -51,6 +232,13 @@ UI (invite links) instead of hand-typed WebSocket URLs.
   `ui/inviteLink.test.ts` (round-trip + hostile-fragment rejection);
   `ui/lobby.test.ts` (address normalization, create-match contract);
   `worker/routing.test.ts` gains bot-count parsing.
+- Audit remediation: `handoff.test.ts`, `botMove.test.ts`,
+  `server/localClientFallback.test.ts`, `passMemory.test.ts`,
+  `persistence.test.ts` (structural validation), `replay.test.ts` +
+  `ui/replayRecorder.test.tsx` (deal-splice), `tournament.test.ts` (Spades
+  partnerships), `engineHardening.test.ts` (integer bids), and
+  `ui/components.test.tsx` (show-all-hands warning). Suite: 701 tests across
+  66 files.
 
 ## 2.3.0 — 2026-07-08
 

@@ -48,6 +48,21 @@ export default [
     },
   },
   {
+    // Worker tests drive the Durable Object class under a fake runtime: the
+    // fetch-API globals Node provides plus the Workers types they stand in for.
+    files: ['tests/worker/**/*.ts'],
+    languageOptions: {
+      globals: {
+        Headers: 'readonly',
+        Request: 'readonly',
+        DurableObjectState: 'readonly',
+        structuredClone: 'readonly',
+        globalThis: 'readonly',
+        crypto: 'readonly',
+      },
+    },
+  },
+  {
     // UI code runs in the browser; window/document/HTMLElement live here.
     files: ['src/ui/**/*.ts', 'src/ui/**/*.tsx', 'tests/handoff.test.ts', 'tests/persistence.test.ts', 'tests/replay.test.ts', 'tests/tournament.test.ts', 'tests/ui/**/*.ts', 'tests/ui/**/*.tsx'],
     languageOptions: {

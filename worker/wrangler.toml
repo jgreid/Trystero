@@ -7,9 +7,11 @@
 #
 # Per-match Durable Object: MatchRoom. Wraps InProcessServer with the
 # standard (non-hibernation) WebSocket pattern: the DO stays alive while
-# any WebSocket is connected, so InProcessServer state lives in-memory
-# throughout the match. Hibernation requires full state serialization
-# and is documented as v2 work in STAGE3_PROTOCOL.md.
+# any WebSocket is connected. The match is snapshotted to DO storage on
+# every committed change and restored on the next connection after a
+# restart (deploy, eviction, idle sweep), so a live table survives them.
+# Hibernation is still not used — the room's timers (paced bot moves, the
+# hand-summary pause) would need re-deriving on wake; see STAGE3_PROTOCOL.md.
 #
 # Deploy: from this directory, run:
 #   npm install
@@ -31,9 +33,8 @@ class_name = "MatchRoom"
 
 # Class declaration: a DO class must appear in a migration before it can
 # be bound. new_sqlite_classes uses the SQLite-backed storage engine,
-# which is the recommended default for new DOs. v1 of the worker today
-# doesn't write to storage; the declaration keeps the door open for v2
-# state-persistence-on-each-move without a follow-up migration.
+# which is the recommended default for new DOs. The room record (one
+# key, `room`) lives in this storage; see MatchRoom.ts for its lifecycle.
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["MatchRoom"]

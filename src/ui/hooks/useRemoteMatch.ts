@@ -11,9 +11,12 @@
 //     hand transitions and match resets. The result still exposes them
 //     for shape-compat; calling them is a debug-only signal.
 //
-// Trick-hold + bot driver are absent — bot policies run server-side, and
-// the trick-hold beat is a UI nicety that should be re-introduced as a
-// purely client-side timer if needed.
+// The bot driver is absent — bot policies run server-side. The trick-hold
+// beat IS here, purely client-side: when a push lands with one more completed
+// trick than the felt shows, the hook applies it (so the resolved trick is on
+// the felt) and holds for `trickHoldMs`; pushes that arrive during the hold
+// are buffered (newest wins, since only the newest can be acted on) and
+// applied when the hold ends. Own moves are never delayed — only rendering.
 //
 // Spectator support: when the server welcomes us as a spectator (seat=null),
 // `view` carries a SpectatorView. The `hand` projection still produces an
@@ -43,8 +46,11 @@ import {
   reconstructStateFromSpectatorView,
 } from '../../wire/reconstruct.js';
 import type { RemoteTransport, TransportStatus } from '../data/remoteTransport.js';
+import type { RemoteRole } from '../data/persistence.js';
 
-export type RemoteRole = 'seated' | 'spectator';
+export type { RemoteRole };
+
+type ServerState = Extract<ServerMessage, { kind: 'state' }>;
 
 export interface UseRemoteMatchOptions {
   readonly transport: RemoteTransport;
@@ -57,6 +63,12 @@ export interface UseRemoteMatchOptions {
   readonly onMessage?: (msg: ServerMessage) => void;
   /** Called for every server error. */
   readonly onError?: (msg: Extract<ServerMessage, { kind: 'error' }>) => void;
+  /**
+   * How long a just-completed trick stays on the felt before the next push
+   * is rendered. Defaults to the local engine's 1.4 s beat; 0 disables the
+   * hold (tests, or a "fast" preference).
+   */
+  readonly trickHoldMs?: number;
 }
 
 export interface UseRemoteMatchResult {
@@ -71,6 +83,12 @@ export interface UseRemoteMatchResult {
   readonly connected: boolean;
   /** Last seen server stateVersion (for diagnostics + optimistic concurrency). */
   readonly stateVersion: number;
+  /**
+   * True for `trickHoldMs` after a push that completed a trick. The felt keeps
+   * the resolved trick up and the action widgets are disabled; the newest push
+   * received meanwhile is applied when the hold ends.
+   */
+  readonly trickHoldActive: boolean;
   /** Submit a move. False if not connected, not our turn, or no view yet. */
   submit(move: Move): boolean;
   /**
@@ -90,6 +108,13 @@ const SCORING_PHASE_KIND = 'scoring' as const;
 /** Keepalive ping cadence — well under the reference Worker's idle-eviction window. */
 const REMOTE_KEEPALIVE_MS = 45_000;
 
+/** Default trick-hold beat — mirrors useMatch's TRICK_HOLD_MS. */
+const REMOTE_TRICK_HOLD_MS = 1400;
+
+function completedTrickCount(view: AnyView | null): number {
+  return view === null ? 0 : view.completedTricks.length;
+}
+
 export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResult {
   const {
     transport,
@@ -99,6 +124,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     autoConnect = true,
     onMessage,
     onError,
+    trickHoldMs = REMOTE_TRICK_HOLD_MS,
   } = opts;
 
   const [status, setStatus] = useState<TransportStatus>(transport.status);
@@ -107,6 +133,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   const [seat, setSeat] = useState<SeatIndex | null>(null);
   const [stateVersion, setStateVersion] = useState(0);
   const [connected, setConnected] = useState(false);
+  const [trickHoldActive, setTrickHoldActive] = useState(false);
 
   const seqRef = useRef(0);
   const lastSentVersionRef = useRef(0);
@@ -121,6 +148,14 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   // the move's `basedOnStateVersion` (i.e. the server never received the
   // original submit). Otherwise it's stale and we drop it.
   const pendingMoveRef = useRef<ClientMove | null>(null);
+  // Trick-hold machinery. `shownTricksRef` is the completed-trick count of the
+  // view currently rendered; a push that raises it starts a hold. While the
+  // hold timer runs, `bufferedStateRef` keeps the newest push for when it ends.
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bufferedStateRef = useRef<ServerState | null>(null);
+  const shownTricksRef = useRef(0);
+  const trickHoldMsRef = useRef(trickHoldMs);
+  trickHoldMsRef.current = trickHoldMs;
 
   // Stable refs to opts callbacks — listeners installed once at mount.
   const onMessageRef = useRef(onMessage);
@@ -165,11 +200,53 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     setSeat(null);
     setStateVersion(0);
 
+    const clearHold = (): void => {
+      if (holdTimerRef.current !== null) {
+        clearTimeout(holdTimerRef.current);
+        holdTimerRef.current = null;
+      }
+      bufferedStateRef.current = null;
+      setTrickHoldActive(false);
+    };
+    clearHold();
+    shownTricksRef.current = 0;
+
+    const applyState = (m: ServerState): void => {
+      // A push whose completed-trick count exceeds what the felt shows just
+      // resolved a trick: render it, then hold. A lower count is a fresh deal
+      // (no hold). During a hold only the newest push is kept; it is applied —
+      // and may itself start the next hold — when the timer fires.
+      if (holdTimerRef.current !== null) {
+        bufferedStateRef.current = m;
+        return;
+      }
+      const incoming = completedTrickCount(m.view);
+      const trickResolved = incoming > shownTricksRef.current;
+      shownTricksRef.current = incoming;
+      setMatchView(m.match);
+      setView(m.view);
+      setStateVersion(m.stateVersion);
+      const holdMs = trickHoldMsRef.current;
+      if (trickResolved && holdMs > 0) {
+        setTrickHoldActive(true);
+        holdTimerRef.current = setTimeout(() => {
+          holdTimerRef.current = null;
+          setTrickHoldActive(false);
+          const buffered = bufferedStateRef.current;
+          bufferedStateRef.current = null;
+          if (buffered !== null) applyState(buffered);
+        }, holdMs);
+      }
+    };
+
     const offMsg = transport.onMessage((msg) => {
       onMessageRef.current?.(msg);
       switch (msg.kind) {
         case 'welcome':
           welcomedRef.current = true;
+          // A (re)handshake is a fresh authoritative snapshot: drop any hold.
+          clearHold();
+          shownTricksRef.current = completedTrickCount(msg.view);
           setSeat(msg.seat);
           setMatchView(msg.match);
           setView(msg.view);
@@ -196,10 +273,10 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           }
           return;
         case 'state':
-          setMatchView(msg.match);
-          setView(msg.view);
-          setStateVersion(msg.stateVersion);
+          // Latest version the server has told us about (drives `rejoin`'s
+          // lastStateVersion) — even when the render of it is held back.
           stateVersionRef.current = msg.stateVersion;
+          applyState(msg);
           return;
         case 'matchOver':
           // Server will follow up with state; nothing to do here unless we
@@ -253,6 +330,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     return () => {
       offMsg();
       offStatus();
+      clearHold();
     };
   }, [transport]);
 
@@ -293,6 +371,10 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
       if (seat === null) return false;
       if (view === null || !isSeatedView(view)) return false;
       if (view.phase.kind === SCORING_PHASE_KIND) return false;
+      // During a trick hold the rendered state may be behind a buffered push;
+      // a move built on it would bounce as stale-state. The widgets are
+      // disabled meanwhile; this is the belt to that suspender.
+      if (trickHoldActive) return false;
       // Optimistic concurrency: refuse a second submit on the same
       // stateVersion until the server's reply lands.
       if (lastSentVersionRef.current === stateVersion) return false;
@@ -320,7 +402,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
         return true;
       }
     },
-    [connected, transport, seat, view, stateVersion, playerId],
+    [connected, transport, seat, view, stateVersion, playerId, trickHoldActive],
   );
 
   const ping = useCallback(() => {
@@ -371,6 +453,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     status,
     connected,
     stateVersion,
+    trickHoldActive,
     submit,
     cancelPending,
     ping,

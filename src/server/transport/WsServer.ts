@@ -176,6 +176,7 @@ export class WsServer {
    */
   async close(): Promise<void> {
     if (this.heartbeat !== null) clearInterval(this.heartbeat);
+    this.server.dispose();
     for (const sock of this.wss.clients) {
       sock.close(1001, 'server shutting down');
     }

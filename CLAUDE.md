@@ -1,0 +1,77 @@
+# CLAUDE.md — working in this repository
+
+Trystero is a platform for trick-taking card games: a game-agnostic TypeScript
+engine, a Vite/React UI, a server-authoritative wire protocol, and a Cloudflare
+Workers + Durable Objects reference deployment. Read `README.md` for the
+architecture map and `ROADMAP.md` for what is planned next; the `STAGE*_PLAN.md`
+and `*_PLAN.md` files are design rationale, `GAME_RULES_AUDIT.md` is the
+rules verification record, and `CHANGELOG.md` is the authoritative history.
+
+## Commands
+
+```sh
+npm run typecheck          # engine + UI (tsc --noEmit)
+npm run worker:typecheck   # the Cloudflare Worker project (needs `cd worker && npm install` once)
+npm run lint               # eslint src tests bench bin   (e2e/ is not linted)
+npm test                   # vitest — ~2.5 min, the smoke suite dominates
+npx vitest run tests/<file>          # one file
+npm run ui:build && npm run bundle:check   # production bundle + gzipped size budgets
+npm run test:e2e           # Playwright (starts vite preview + bin/e2e-room-server.ts)
+npm run bench -- 300 --strict --strategist=full   # the weekly CI gate, ~8 min
+```
+
+Before pushing, run typecheck, worker typecheck, lint, `npm test`, and the
+bundle check. CI runs all of them on Node 20 and 22, plus e2e, on every PR.
+
+## Conventions that matter
+
+- **The engine never branches on game identity.** `src/core/engine.ts` only
+  asks a `GameDef` questions (`legalMoves`, `scoring`, `firstLeader`, …). A
+  new rule is a composable module under `src/modules/`, a new game is a
+  declarative `GameDef` under `src/games/`. Do not special-case a game id in
+  core, wire, or server code.
+- **No `Math.random` in core, modules, games, bots, or server.** Everything
+  takes a `PRNG` (`src/modules/prng.ts`, seedable mulberry32). Tests use
+  fixed seeds; a test that depends on an unseeded random must assert a
+  property that holds for every seed.
+- **Hidden information stays hidden.** Wire views (`src/wire/view.ts`) and
+  reconstruction (`src/wire/reconstruct.ts`) are built field-by-field, never
+  by spreading `HandState`. Anything new on `HandState` is server-only until
+  it is deliberately projected.
+- **The server is the reducer.** `InProcessServer` validates with
+  `validateMove` and applies with `applyMove`; every transport (Node
+  `WsServer`, the Worker's `MatchRoom`, the e2e room server) only moves bytes.
+  Its state is a plain-data `snapshot()`; the Worker persists it on every
+  `onCommit`.
+- **Bots must always produce a legal move.** Drivers re-validate and
+  substitute a legal fallback (`src/core/botMove.ts`), but a bot that relies
+  on it is a bug.
+- **Bundle budgets are real.** `bin/check-bundle-size.ts` gates gzipped chunk
+  sizes; the main chunk sits near its ceiling. Lazy-load surfaces that are
+  off the first-paint path.
+- **Strict TypeScript.** `exactOptionalPropertyTypes` and
+  `noUncheckedIndexedAccess` are on: spread optional fields conditionally and
+  index with `!` only where the invariant is documented.
+
+## Tests
+
+- Unit tests live in `tests/` (mirroring `src/`), run in Node; only
+  `tests/ui/**/*.tsx` gets jsdom. Worker tests under `tests/worker/` drive the
+  real Durable Object class with fake storage / `WebSocketPair` / `Response`.
+- Server tests drive `InProcessServer` with bot-driven `LocalClient`s through
+  the wire format; a passive recorder seat is the standard way to stall play
+  at a chosen point.
+- Playwright specs in `e2e/` run against the production bundle; the remote
+  spec uses one isolated room per test attempt so retries never collide.
+
+## When you change something
+
+- Add a `CHANGELOG.md` entry under **Unreleased** in the existing style
+  (what changed, why, and the tests that cover it).
+- Keep `README.md` (architecture map, test list, "What's next"),
+  `ROADMAP.md` status lines, and the relevant `STAGE*` document consistent
+  with the code; the game-rules audit showed doc drift is the usual defect.
+- Player-facing rule text lives in each game's `rulesText` and the
+  `gameCatalog` concepts — change both when a rule's wording changes.
+- Do not skip, disable, or loosen a test to get green; fix the cause or make
+  the assertion robust to the seed.

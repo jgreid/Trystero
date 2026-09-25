@@ -6,8 +6,9 @@
 // components:
 //
 //   - State comes from a server push (useRemoteMatch) instead of a local
-//     engine (useMatch). There is no bot driver, no hot-seat handoff, and no
-//     trick-hold beat — those are local-only concerns.
+//     engine (useMatch). There is no bot driver and no hot-seat handoff —
+//     those are local-only concerns. The trick-hold beat is client-side in
+//     the hook (pushes during the hold are buffered, newest wins).
 //   - `viewerSeat` is our server-assigned seat (fixed for the session), not a
 //     rotating hot-seat.
 //   - Moves are optimistic-concurrency-gated: submit() sends, and the
@@ -24,18 +25,23 @@
 //   - match.winners !== null: the match concluded. We surface a banner and
 //     leave the final trick on the felt.
 //
-// Note on per-hand summaries: the reference server auto-advances scoring →
-// next deal inside one move (clients never receive a non-terminal `scoring`
-// view), so there is no inter-hand summary modal here as there is in local
-// mode. That's a server pacing decision, not a UI gap.
+// Per-hand summaries: a server configured with `handSummaryMs` (the Worker
+// is) pushes the `scoring` state and holds it before dealing on. That state is
+// the engine's local shape — scored hand, PRE-hand match — so the summary
+// projects the post-hand totals with `finalizeHand` exactly as LocalApp does.
+// The server advances on its own; "dismiss" only hides the modal early. At
+// match end the server has already committed the finalized match, so the
+// modal reads it as-is. A server without the pause never shows a `scoring`
+// view and the modal simply never appears.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { finalizeHand } from '../core/engine.js';
 import {
   GAME_CATALOG,
   scoreboardKind,
   type GameId,
 } from './data/gameCatalog.js';
-import type { SettingsSnapshot } from './data/persistence.js';
+import type { RemoteRole, SettingsSnapshot } from './data/persistence.js';
 import { useRemoteMatch } from './hooks/useRemoteMatch.js';
 import {
   WebSocketRemoteTransport,
@@ -57,6 +63,7 @@ import { AuctionLedger } from './components/AuctionLedger.js';
 import { BidPicker } from './components/BidPicker.js';
 import { DummyHand } from './components/DummyHand.js';
 import { HandFan } from './components/HandFan.js';
+import { HandSummaryModal } from './components/HandSummaryModal.js';
 import { VulnerabilityBadge } from './components/VulnerabilityBadge.js';
 import { LiveAnnouncer } from './components/LiveAnnouncer.js';
 import { MatchBadge } from './components/MatchBadge.js';
@@ -137,10 +144,20 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
   // race the server's authoritative reply.
   const [pendingVersion, setPendingVersion] = useState<number | null>(null);
 
-  const { match, hand, seat, status, connected, stateVersion, submit, cancelPending } = useRemoteMatch({
+  const {
+    match,
+    hand,
+    seat,
+    status,
+    connected,
+    stateVersion,
+    trickHoldActive,
+    submit,
+    cancelPending,
+  } = useRemoteMatch({
     transport,
     playerId,
-    role: 'seated',
+    role: settings.remoteRole,
     onError: (msg) => {
       setErrorMsg(`${msg.code}: ${msg.message}`);
       setPendingVersion(null); // a rejected move is no longer in flight
@@ -175,6 +192,21 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
 
   const matchOver = match !== null && match.winners !== null && match.winners.length > 0;
   const inFlight = pendingVersion !== null;
+
+  // Hand summary: shown for a `scoring` push once the last trick's hold has
+  // run, until the server deals on (a new stateVersion) or the viewer
+  // dismisses it. Mid-match the server holds the PRE-hand match alongside the
+  // scored hand, so the totals are projected here; at match end it has
+  // already committed the finalized match.
+  const [summaryDismissedAt, setSummaryDismissedAt] = useState<number | null>(null);
+  const scoring = hand !== null && match !== null && hand.phase.kind === 'scoring';
+  const summaryMatch = useMemo<MatchState | null>(() => {
+    if (hand === null || match === null || hand.phase.kind !== 'scoring') return null;
+    return match.winners === null ? finalizeHand(def, hand, match) : match;
+  }, [def, hand, match]);
+  const showSummary =
+    scoring && summaryMatch !== null && !trickHoldActive && summaryDismissedAt !== stateVersion;
+  const playerNames = remoteSeatNames(seat);
 
   return (
     <div
@@ -231,13 +263,28 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
           submitMove={submitMove}
           inFlight={inFlight}
           matchOver={matchOver}
+          trickHoldActive={trickHoldActive}
         />
       ) : (
         <WaitingPanel
           connected={connected}
           seat={seat}
+          role={settings.remoteRole}
           remoteUrl={settings.remoteUrl}
           gameId={gameId}
+        />
+      )}
+
+      {showSummary && hand !== null && hand.phase.kind === 'scoring' && summaryMatch !== null && (
+        <HandSummaryModal
+          gameId={gameId}
+          result={hand.phase.result}
+          match={summaryMatch}
+          playerNames={playerNames}
+          gameOver={matchOver}
+          winnerSeats={summaryMatch.winners}
+          continueLabel={matchOver ? 'Close' : 'Dismiss'}
+          onContinue={() => setSummaryDismissedAt(stateVersion)}
         />
       )}
 
@@ -267,6 +314,7 @@ interface RemoteBoardProps {
   readonly submitMove: (move: Move) => void;
   readonly inFlight: boolean;
   readonly matchOver: boolean;
+  readonly trickHoldActive: boolean;
 }
 
 function RemoteBoard({
@@ -278,6 +326,7 @@ function RemoteBoard({
   submitMove,
   inFlight,
   matchOver,
+  trickHoldActive,
 }: RemoteBoardProps): JSX.Element {
   const viewerSeat = (seat ?? 0) as SeatIndex;
   const playerNames = remoteSeatNames(seat);
@@ -363,8 +412,8 @@ function RemoteBoard({
             tricksWon={tricksWon}
             handCounts={handCounts}
             lastTrick={lastTrick}
-            resolvedTrick={null}
-            trickHoldActive={false}
+            resolvedTrick={trickHoldActive ? lastTrick : null}
+            trickHoldActive={trickHoldActive}
             dealer={hand.dealer}
             bids={hand.bids}
             viewerSeat={viewerSeat}
@@ -460,7 +509,7 @@ function RemoteBoard({
               state={hand}
               dummySeat={hand.exposedSeat}
               dummyName={playerNames[hand.exposedSeat]}
-              enabled={viewerIsDeclarer && !inFlight && !matchOver}
+              enabled={viewerIsDeclarer && !inFlight && !matchOver && !trickHoldActive}
               viewerIsDeclarer={viewerIsDeclarer}
               {...(contract ? { declarerName: playerNames[contract.declarer] } : {})}
               {...(viewerIsDeclarer ? { onPlay } : {})}
@@ -470,7 +519,7 @@ function RemoteBoard({
             <HandFan
               def={def}
               state={hand}
-              enabled={action.isPlaying && !inFlight && !matchOver}
+              enabled={action.isPlaying && !inFlight && !matchOver && !trickHoldActive}
               onPlay={onPlay}
               viewerSeat={viewerSeat}
             />
@@ -486,26 +535,30 @@ function RemoteBoard({
 function WaitingPanel({
   connected,
   seat,
+  role,
   remoteUrl,
   gameId,
 }: {
   readonly connected: boolean;
   readonly seat: SeatIndex | null;
+  readonly role: RemoteRole;
   readonly remoteUrl: string;
   readonly gameId: GameId;
 }): JSX.Element {
   const headline = !connected
     ? 'Connecting to the server…'
-    : seat === null
+    : role === 'spectator' || seat === null
       ? 'Spectating — waiting for the match to begin.'
       : `Seated at seat ${seat + 1}. Waiting for the remaining seats…`;
-  // Invite link for THIS room: the bare remoteUrl (never the playerId'd
+  // Invite links for THIS room: the bare remoteUrl (never the playerId'd
   // socket URL — that's this session's identity) wrapped in the app's own
-  // address, so a friend who opens it lands at this table.
-  const invite =
-    remoteUrl !== '' && typeof window !== 'undefined'
-      ? buildInviteLink(window.location.href, { wsUrl: remoteUrl, gameId })
-      : null;
+  // address, so a friend who opens it lands at this table — at a seat, or
+  // (the second link) watching.
+  const canLink = remoteUrl !== '' && typeof window !== 'undefined';
+  const invite = canLink ? buildInviteLink(window.location.href, { wsUrl: remoteUrl, gameId }) : null;
+  const watch = canLink
+    ? buildInviteLink(window.location.href, { wsUrl: remoteUrl, gameId, role: 'spectator' })
+    : null;
   return (
     <section
       className="rounded p-6 text-sm"
@@ -533,14 +586,23 @@ function WaitingPanel({
             bot seats fill those automatically; share the invite link below to
             seat your friends at the rest.
           </p>
-          {invite !== null && <InviteRow invite={invite} />}
+          {invite !== null && <InviteRow invite={invite} label="Invite link" action="copy invite" />}
+          {watch !== null && <InviteRow invite={watch} label="Spectator link" action="copy watch" />}
         </>
       )}
     </section>
   );
 }
 
-function InviteRow({ invite }: { readonly invite: string }): JSX.Element {
+function InviteRow({
+  invite,
+  label,
+  action,
+}: {
+  readonly invite: string;
+  readonly label: string;
+  readonly action: string;
+}): JSX.Element {
   const [copied, setCopied] = useState(false);
   const copy = () => {
     void navigator.clipboard?.writeText(invite).then(
@@ -560,7 +622,7 @@ function InviteRow({ invite }: { readonly invite: string }): JSX.Element {
         readOnly
         value={invite}
         onFocus={(e) => e.currentTarget.select()}
-        aria-label="Invite link"
+        aria-label={label}
         className="w-full rounded border px-3 py-1.5 text-xs"
         style={{
           background: 'var(--t-panel)',
@@ -580,7 +642,7 @@ function InviteRow({ invite }: { readonly invite: string }): JSX.Element {
           fontFamily: 'Outfit, sans-serif',
         }}
       >
-        {copied ? 'copied!' : 'copy invite'}
+        {copied ? 'copied!' : action}
       </button>
     </div>
   );
