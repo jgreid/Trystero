@@ -108,7 +108,8 @@ jobs:
         env:
           APP_ORIGIN: ${{ vars.APP_ORIGIN }}
         run: |
-          if [ "$TARGET" = production ]; then env_flag=""; else env_flag="--env staging"; fi
+          # `--env=""` is the top-level (production) Worker, said explicitly.
+          if [ "$TARGET" = production ]; then env_flag='--env='; else env_flag="--env staging"; fi
           version=$(node -p "require('../package.json').version")
           npx wrangler deploy $env_flag \
             --var "ALLOWED_ORIGINS:$APP_ORIGIN" \

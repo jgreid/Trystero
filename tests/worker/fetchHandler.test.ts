@@ -130,6 +130,14 @@ describe('the upgrade route', () => {
     expect(JSON.stringify(line)).not.toContain('secret-id');
   });
 
+  it('forwards role=spectator to the room (its spectator allowance, D5)', async () => {
+    const { env, calls } = fakeEnv({ ALLOWED_ORIGINS: UI });
+    await worker.fetch(upgrade(UI, '1.2.3.4', '/match/whist/abc123/ws?playerId=w&role=spectator'), env);
+    await worker.fetch(upgrade(UI, '1.2.3.4', '/match/whist/abc123/ws?playerId=p&role=admin'), env);
+    expect(calls[0]!.url).toContain('&role=spectator');
+    expect(calls[1]!.url).not.toContain('role=');
+  });
+
   it('keeps its 400 / 404 / 426 answers', async () => {
     const { env } = fakeEnv({ ALLOWED_ORIGINS: UI });
     expect((await worker.fetch(upgrade(UI, '1.1.1.1', '/match/euchre/abc/ws?playerId=p'), env)).status).toBe(404);

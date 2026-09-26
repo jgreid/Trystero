@@ -253,6 +253,45 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Security — per-socket limits, split room caps, safer boots and writes (V3_HARDENING_PLAN D4/D5/D7)
+
+- **A message budget per socket (D4, S3).** Each socket in a room has a
+  token bucket that bursts to 40 messages and refills at 20/s. A socket that
+  empties it is closed `1008 too many messages` and logged as
+  `rate-limited`. Real clients send a handful of messages a minute. The
+  64-character identity caps shipped with wire v3. The Workers `WebSocket`
+  has no `bufferedAmount`, so there is no counterpart to `WsServer`'s
+  backpressure guard; STAGE3_PROTOCOL says so.
+- **Watchers can't lock out players (D5, S4).** The room's single 64-socket
+  cap is now two allowances of 32: players and spectators. The browser
+  opens a watch link's socket with `?role=spectator` (`withPlayerId`'s new
+  role argument, so switching role opens a fresh socket), and the Worker
+  forwards it. That socket counts against the spectators and is closed
+  `1008` if it tries to take a seat. A reconnect for an id already present
+  stays exempt.
+- **DO hygiene (D7, S6/S7/S8).**
+  - The lazy boot (restore or fresh start) moved into `boot()` and runs under
+    `blockConcurrencyWhile`, so two first connections cannot both boot the
+    room.
+  - A failed record write releases the live room: sockets close
+    `1011 storage unavailable`, and the next connection restores the last
+    good record. Before, the failure was only logged, and clients believed
+    in state that a restart would lose.
+  - `compatibility_date` is now 2026-09-01.
+  - CI installs the Worker with `npm ci`, keyed on both lockfiles, and deploys
+    and dry-runs name the top-level environment (`--env=`).
+- **Tests.** In `worker/matchRoom.test.ts`:
+  - a steady 10 msg/s client survives, while a 41-message burst is closed;
+  - 32 watchers are admitted, the 33rd gets `503`, a player still gets in,
+    and a watcher's `join` is closed;
+  - a failed write drops the room with `1011`, and the next connection
+    resumes at the last good state version;
+  - the boot runs once, under `blockConcurrencyWhile`.
+
+  `worker/fetchHandler.test.ts` checks that `role=spectator` is forwarded
+  (and that other roles are not). `ui/remoteTransport.test.ts` covers the
+  role parameter.
+
 ### Added — failure states with a way forward (V3_HARDENING_PLAN E2–E6)
 
 - **Play online in two taps (E2, U2/U9).**

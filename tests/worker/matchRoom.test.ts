@@ -13,6 +13,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AWAY_GRACE_MS,
   ISSUED_STORAGE_KEY,
+  MAX_PLAYER_SOCKETS,
+  MAX_SPECTATOR_SOCKETS,
+  MESSAGE_BURST,
   MatchRoom,
   POST_MATCH_RELEASE_MS,
   ROOM_STORAGE_KEY,
@@ -141,7 +144,10 @@ async function flush(): Promise<void> {
 const storageOf = new WeakMap<MatchRoom, FakeStorage>();
 
 function newRoom(storage: FakeStorage, env: { DEV_MODE?: string } = {}): MatchRoom {
-  const state = { storage } as unknown as DurableObjectState;
+  const state = {
+    storage,
+    blockConcurrencyWhile: <T,>(fn: () => Promise<T>): Promise<T> => fn(),
+  } as unknown as DurableObjectState;
   const room = new MatchRoom(state, env);
   storageOf.set(room, storage);
   return room;
@@ -635,5 +641,91 @@ describe('MatchRoom: issued rooms only (D3)', () => {
     expect(sock.closed).toEqual({ code: 1000, reason: 'room purged' });
     expect(storage.map.size).toBe(0);
     expect(storage.alarmAt).toBeNull();
+  });
+});
+
+describe('MatchRoom: per-socket limits and hygiene (D4 / D5 / D7)', () => {
+  const quiet = () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  };
+
+  it('a socket that floods past its message budget is closed 1008; a steady client is not', async () => {
+    quiet();
+    const room = newRoom(new FakeStorage());
+    const steady = await connectAndJoin(room, 'steady');
+    for (let i = 0; i < 100; i++) {
+      steady.deliver({ kind: 'ping', playerId: 'steady', timestamp: i });
+      await vi.advanceTimersByTimeAsync(100); // 10 msg/s, under the 20/s refill
+    }
+    expect(steady.closed).toBeNull();
+    const flood = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'flood', bots: '3' }))) as unknown as FakeResponse;
+    expect(flood.status).toBe(101);
+    const sock = lastPair!.server;
+    for (let i = 0; i <= MESSAGE_BURST; i++) sock.deliver({ kind: 'ping', playerId: 'flood', timestamp: i });
+    expect(sock.closed).toEqual({ code: 1008, reason: 'too many messages' });
+  });
+
+  it('spectators fill their own allowance, never the players\'; a spectator socket cannot take a seat', async () => {
+    quiet();
+    const room = newRoom(new FakeStorage());
+    await issue(room, '0');
+    for (let i = 0; i < MAX_SPECTATOR_SOCKETS; i++) {
+      const r = (await room.fetch(upgradeRequest({ ...ROOM, playerId: `w${i}`, role: 'spectator' }))) as unknown as FakeResponse;
+      expect(r.status).toBe(101);
+    }
+    const over = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'w-extra', role: 'spectator' }))) as unknown as FakeResponse;
+    expect(over.status).toBe(503);
+    expect(await over.text()).toBe('too many spectators');
+    // A friend arriving to play still gets in.
+    const friend = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'friend' }))) as unknown as FakeResponse;
+    expect(friend.status).toBe(101);
+    // And a watcher's socket cannot be used to sit down.
+    const w = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'w0', role: 'spectator' }))) as unknown as FakeResponse;
+    expect(w.status).toBe(101); // a reconnect for an id already present is exempt
+    const ws = lastPair!.server;
+    ws.deliver({ kind: 'join', wireVersion: WIRE_VERSION, playerId: 'w0' });
+    expect(ws.closed).toEqual({ code: 1008, reason: 'spectator socket cannot take a seat' });
+    expect(MAX_PLAYER_SOCKETS).toBeGreaterThanOrEqual(4);
+  });
+
+  it('a failed record write drops the live room (1011) so the next connection restores the last good record', async () => {
+    quiet();
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    const sock = await connectAndJoin(room, 'human');
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    const good = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    storage.put = async () => Promise.reject(new Error('storage offline'));
+    // A reconnect commits (the seq cursor reset) and the write fails.
+    const again = await connectAndJoin(room, 'human');
+    await flush();
+    expect(again.closed).toEqual({ code: 1011, reason: 'storage unavailable' });
+    expect(sock.closed).not.toBeNull();
+    // The storage recovers; the next connection restores the last good record.
+    delete (storage as { put?: unknown }).put;
+    const back = await connectAndJoin(room, 'human');
+    const welcome = back.received().find((m) => m.kind === 'welcome');
+    expect(welcome?.kind === 'welcome' && welcome.resumed).toBe(true);
+    expect(welcome?.kind === 'welcome' && welcome.stateVersion).toBe(good.snapshot.stateVersion);
+  });
+
+  it('the lazy boot runs under blockConcurrencyWhile', async () => {
+    const storage = new FakeStorage();
+    let blocked = 0;
+    const state = {
+      storage,
+      blockConcurrencyWhile: async <T,>(fn: () => Promise<T>): Promise<T> => {
+        blocked++;
+        return fn();
+      },
+    } as unknown as DurableObjectState;
+    const room = new MatchRoom(state, {});
+    storageOf.set(room, storage);
+    await connectAndJoin(room, 'human');
+    expect(blocked).toBe(1);
+    await connectAndJoin(room, 'friend');
+    expect(blocked).toBe(1); // already booted
   });
 });

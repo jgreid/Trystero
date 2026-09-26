@@ -180,7 +180,12 @@ export function RemoteApp({
   // remoteUrl can never reach a Cloudflare room. (The Node WsServer ignores
   // the param.) Display surfaces keep showing the bare remoteUrl — the
   // playerId is this session's identity and must not leak into shared text.
-  const wsUrl = useMemo(() => withPlayerId(settings.remoteUrl, playerId), [settings.remoteUrl, playerId]);
+  // A spectator says so in the URL too (the Worker's spectator allowance, D5),
+  // so switching role opens a fresh socket.
+  const wsUrl = useMemo(
+    () => withPlayerId(settings.remoteUrl, playerId, settings.remoteRole),
+    [settings.remoteUrl, playerId, settings.remoteRole],
+  );
 
   // Transport lifecycle: born in this effect, closed in its cleanup, one per
   // wsUrl. Nothing is constructed during render, so StrictMode's simulated

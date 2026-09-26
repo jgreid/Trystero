@@ -74,8 +74,23 @@ export function parseBotCount(raw: string | null): number {
 }
 
 
-/** Hard ceiling on concurrent sockets in one room: 4 seats + a spectator allowance. */
-const MAX_CONNECTIONS = 64;
+/**
+ * Socket ceilings (D5), split by the role the socket declared at the upgrade
+ * (`?role=spectator`): watchers can fill their own allowance but never the
+ * players', so a link shared widely cannot lock a late friend out of a seat.
+ * A reconnect for an id that already has a socket supersedes it and is exempt.
+ */
+export const MAX_PLAYER_SOCKETS = 32;
+export const MAX_SPECTATOR_SOCKETS = 32;
+
+/**
+ * Per-socket message budget (D4): a token bucket of MESSAGE_BURST that refills
+ * at MESSAGE_RATE per second. A real client sends a handful of messages a
+ * minute (moves, a 45 s keepalive); a socket that empties the bucket is
+ * flooding and is closed with 1008.
+ */
+export const MESSAGE_RATE = 20;
+export const MESSAGE_BURST = 40;
 // Inbound frame cap: the shared wire cap (MAX_WIRE_BYTES, imported above).
 /** Evict a room whose sockets have been silent this long (cost/leak guard). */
 const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
@@ -158,6 +173,20 @@ export interface PersistedRoom {
   readonly snapshot: ServerSnapshot;
 }
 
+/** A per-socket token bucket (see MESSAGE_RATE). */
+class MessageBudget {
+  private tokens = MESSAGE_BURST;
+  private last = Date.now();
+  /** Spend one token; false when the bucket is empty. */
+  take(now = Date.now()): boolean {
+    this.tokens = Math.min(MESSAGE_BURST, this.tokens + ((now - this.last) / 1000) * MESSAGE_RATE);
+    this.last = now;
+    if (this.tokens < 1) return false;
+    this.tokens -= 1;
+    return true;
+  }
+}
+
 export class MatchRoom implements DurableObject {
   private server: InProcessServer | null = null;
   private matchKey: string | null = null;
@@ -188,6 +217,8 @@ export class MatchRoom implements DurableObject {
    * client. Mirrors the supersede guard in src/server/transport/WsServer.ts.
    */
   private readonly socketsByPlayer = new Map<string, WebSocket>();
+  /** Ids whose current socket declared `?role=spectator` (D5's separate allowance). */
+  private readonly spectatorSockets = new Set<string>();
   private readonly state: DurableObjectState;
   /** Last time any socket connected or sent a message (ms); drives idle eviction. */
   private lastActivity = 0;
@@ -235,32 +266,12 @@ export class MatchRoom implements DurableObject {
     // bot-fill config — later connections carry the same invite URL, and a
     // divergent hand-crafted value is simply ignored.
     if (this.server === null) {
-      const saved = await this.state.storage.get<PersistedRoom>(ROOM_STORAGE_KEY);
-      if (
-        saved !== undefined &&
-        saved.version === 1 &&
-        saved.gameId === gameId &&
-        saved.matchId === matchId &&
-        !this.restoreRoom(saved)
-      ) {
-        // Unreadable record (a game we no longer ship, a snapshot the server
-        // rejects): forget it and start over rather than wedge the room.
-        await this.state.storage.delete(ROOM_STORAGE_KEY);
-      }
-      if (this.server === null) {
-        // A fresh match needs the room to have been issued (D3); the marker's
-        // bot count is the room's. Only DEV_MODE boots an unissued room.
-        const issued = await this.state.storage.get<IssuedRoom>(ISSUED_STORAGE_KEY);
-        if (issued !== undefined && issued.gameId === gameId && issued.matchId === matchId) {
-          this.botCount = issued.botCount;
-        } else if (this.adHocRooms) {
-          this.botCount = parseBotCount(url.searchParams.get('bots'));
-        } else {
-          logEvent('room-refused', { room: `${gameId}:${matchId}`, reason: 'not issued' });
-          return new Response('unknown room', { status: 404 });
-        }
-        this.bootServer(gameId, matchId);
-      }
+      // The boot awaits storage; `blockConcurrencyWhile` holds every other
+      // request and event until it is done, so two first connections cannot
+      // both boot the room (D7, S7) — the input gate alone only covers the
+      // storage reads themselves, not any future await between them.
+      const refused = await this.state.blockConcurrencyWhile(() => this.boot(url, gameId, matchId));
+      if (refused !== null) return refused;
     } else {
       const expected = `${gameId}:${matchId}`;
       if (this.matchKey !== expected) {
@@ -279,11 +290,14 @@ export class MatchRoom implements DurableObject {
     // (net size change: zero), so it is exempt — otherwise a seated player
     // whose connection half-opened could be locked out of a spectator-full
     // room until the stale socket's close finally fired.
-    if (
-      this.socketsByPlayer.size >= MAX_CONNECTIONS &&
-      !this.socketsByPlayer.has(playerId)
-    ) {
-      return new Response('room full', { status: 503 });
+    const asSpectator = url.searchParams.get('role') === 'spectator';
+    if (!this.socketsByPlayer.has(playerId)) {
+      const spectators = this.spectatorSockets.size;
+      const players = this.socketsByPlayer.size - spectators;
+      if (asSpectator ? spectators >= MAX_SPECTATOR_SOCKETS : players >= MAX_PLAYER_SOCKETS) {
+        logEvent('room-full', { room: this.matchKey, role: asSpectator ? 'spectator' : 'player' });
+        return new Response(asSpectator ? 'too many spectators' : 'room full', { status: 503 });
+      }
     }
 
     const pair = new WebSocketPair();
@@ -291,9 +305,46 @@ export class MatchRoom implements DurableObject {
     const server = pair[1];
 
     server.accept();
-    this.wireSocketToServer(server, playerId);
+    this.wireSocketToServer(server, playerId, asSpectator);
 
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /**
+   * Boot the room for its first connection: restore the saved match, or
+   * start a fresh one if the room was issued (or DEV_MODE). Returns a refusal
+   * to send instead, or null. Runs under `blockConcurrencyWhile`, and re-checks
+   * because a request that queued behind another's boot finds the room up.
+   */
+  private async boot(url: URL, gameId: string, matchId: string): Promise<Response | null> {
+    if (this.server !== null) return null;
+    const saved = await this.state.storage.get<PersistedRoom>(ROOM_STORAGE_KEY);
+    if (
+      saved !== undefined &&
+      saved.version === 1 &&
+      saved.gameId === gameId &&
+      saved.matchId === matchId &&
+      !this.restoreRoom(saved)
+    ) {
+      // Unreadable record (a game we no longer ship, a snapshot the server
+      // rejects): forget it and start over rather than wedge the room.
+      await this.state.storage.delete(ROOM_STORAGE_KEY);
+    }
+    if (this.server === null) {
+      // A fresh match needs the room to have been issued (D3); the marker's
+      // bot count is the room's. Only DEV_MODE boots an unissued room.
+      const issued = await this.state.storage.get<IssuedRoom>(ISSUED_STORAGE_KEY);
+      if (issued !== undefined && issued.gameId === gameId && issued.matchId === matchId) {
+        this.botCount = issued.botCount;
+      } else if (this.adHocRooms) {
+        this.botCount = parseBotCount(url.searchParams.get('bots'));
+      } else {
+        logEvent('room-refused', { room: `${gameId}:${matchId}`, reason: 'not issued' });
+        return new Response('unknown room', { status: 404 });
+      }
+      this.bootServer(gameId, matchId);
+    }
+    return null;
   }
 
   /**
@@ -388,6 +439,7 @@ export class MatchRoom implements DurableObject {
     // push the record's clock (and the purge) out by a sweep interval.
     const sockets = [...this.socketsByPlayer.values()];
     this.socketsByPlayer.clear();
+    this.spectatorSockets.clear();
     for (const ws of sockets) {
       try {
         ws.close(code, reason);
@@ -536,6 +588,15 @@ export class MatchRoom implements DurableObject {
     const logFailure = (err: unknown): void => {
       logError('persist-failed', { room: this.matchKey, err: errorMessage(err) });
     };
+    // A failed write means the record is behind what the clients were told
+    // (D7, S6). Drop the live room: every socket closes 1011, the clients
+    // reconnect, and the next connection restores from the last good record —
+    // a short rewind everyone sees, rather than a table that silently cannot
+    // survive a restart.
+    const onWriteFailure = (err: unknown): void => {
+      logFailure(err);
+      if (this.server === server) this.releaseRoom(1011, 'storage unavailable');
+    };
     if (server.isOver()) {
       // The match is done: the live instance still replays `matchOver` to
       // anyone who reconnects, but there is nothing to resume after a restart
@@ -571,7 +632,7 @@ export class MatchRoom implements DurableObject {
       lastActivity: this.lastActivity,
       snapshot: server.snapshot(),
     };
-    this.state.storage.put(ROOM_STORAGE_KEY, record).catch(logFailure);
+    this.state.storage.put(ROOM_STORAGE_KEY, record).catch(onWriteFailure);
   }
 
   /** Move the issued marker's `lastUsed` to now (when there is one). */
@@ -582,7 +643,7 @@ export class MatchRoom implements DurableObject {
     }
   }
 
-  private wireSocketToServer(ws: WebSocket, playerId: string): void {
+  private wireSocketToServer(ws: WebSocket, playerId: string, asSpectator = false): void {
     const server = this.server;
     if (server === null) return;
 
@@ -615,6 +676,8 @@ export class MatchRoom implements DurableObject {
         }
       }
       this.socketsByPlayer.set(playerId, ws);
+      if (asSpectator) this.spectatorSockets.add(playerId);
+      else this.spectatorSockets.delete(playerId);
 
       // The player is back (or was never away): cancel a running grace or
       // stand the stand-in down BEFORE this socket becomes the sink.
@@ -644,8 +707,18 @@ export class MatchRoom implements DurableObject {
     attach();
 
     // Inbound: WebSocket → server.handle.
+    const budget = new MessageBudget();
     ws.addEventListener('message', (event: MessageEvent) => {
       this.markActivity();
+      if (!budget.take()) {
+        logError('rate-limited', { room: this.matchKey, player: playerTag(playerId) });
+        try {
+          ws.close(1008, 'too many messages');
+        } catch {
+          /* already closing/closed */
+        }
+        return;
+      }
       // Reject oversize frames at the transport boundary. Measure UTF-8 BYTES
       // for both branches: a string frame's UTF-16 `.length` UNDER-counts bytes
       // for multi-byte characters, so the old length check let oversized frames
@@ -707,6 +780,16 @@ export class MatchRoom implements DurableObject {
       // the message listener uncaught and surface as an unhandled exception,
       // tearing down the connection/DO instead of a clean per-socket failure.
       const kind = decoded.value.kind;
+      // A socket that declared itself a spectator at the upgrade came in on
+      // the spectator allowance; it may not take a seat (D5).
+      if (asSpectator && (kind === 'join' || kind === 'rejoin')) {
+        try {
+          ws.close(1008, 'spectator socket cannot take a seat');
+        } catch {
+          /* already closing/closed */
+        }
+        return;
+      }
       if (
         (kind === 'join' || kind === 'rejoin' || kind === 'spectate') &&
         this.socketsByPlayer.get(playerId) !== ws
@@ -746,6 +829,7 @@ export class MatchRoom implements DurableObject {
       // its eventual close cannot disconnect the stand-in's sink.
       if (kind === 'leave' && this.socketsByPlayer.get(playerId) === ws) {
         this.socketsByPlayer.delete(playerId);
+        this.spectatorSockets.delete(playerId);
       }
       // A human is seated — top the table up with the configured bots so the
       // match can deal without waiting for four real connections.
@@ -799,6 +883,7 @@ export class MatchRoom implements DurableObject {
   private releaseSocket(ws: WebSocket, playerId: string): void {
     if (this.socketsByPlayer.get(playerId) !== ws) return;
     this.socketsByPlayer.delete(playerId);
+    this.spectatorSockets.delete(playerId);
     this.server?.disconnect(playerId);
     // A seated human's drop starts the away grace (spectators and bots: no-op).
     this.steward?.noteDisconnect(playerId);

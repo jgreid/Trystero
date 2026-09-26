@@ -60,7 +60,12 @@ production deployment should add:
   match over for everyone sends `abandon`.
 
 The Worker adds production guards the in-process server doesn't need:
-- a per-room connection cap;
+- per-room socket caps, split by role: 32 player sockets and 32 spectator
+  sockets. A socket that opens with `?role=spectator` (the browser adds it
+  for a watch link) counts against the spectators' allowance and cannot take
+  a seat. A reconnect for an id that already has a socket is exempt;
+- a per-socket message budget: a token bucket of 40 that refills at 20/s.
+  A socket that empties it is closed `1008`;
 - oversize-frame rejection;
 - an idle-timeout alarm that evicts silent rooms;
 - per-IP rate limits on `create-match` (10/min) and on the WebSocket
@@ -681,6 +686,14 @@ npm run dev                   # UI on http://localhost:5173
 
 The worker re-uses the engine + wire layer verbatim — no parallel
 implementation. CI typechecks the worker via `npm run worker:typecheck`.
+
+The lazy boot (restore or fresh) runs under `blockConcurrencyWhile`, so two
+first connections cannot both boot the room. If a record write fails, the
+room is dropped: every socket closes `1011 storage unavailable`, and the next
+connection restores from the last good record, so a failed write is never
+silently acknowledged. The Workers `WebSocket` exposes no `bufferedAmount`,
+so the Node `WsServer`'s backpressure guard has no Durable Object
+counterpart. A client that stops reading is closed by the runtime instead.
 
 State persistence: the match lives in DO memory while the room is
 active and is snapshotted to `DurableObjectStorage` on every committed

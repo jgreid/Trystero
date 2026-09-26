@@ -85,14 +85,19 @@ export const DEFAULT_RECONNECT_CONFIG: ReconnectConfig = {
  * rejects an upgrade without `?playerId=` (400), and the MatchRoom DO closes
  * any socket whose wire-body playerId differs from the URL's. The Node
  * WsServer binds playerId lazily from the message body and ignores the URL,
- * so the param is harmless there. An empty or unparseable `url` is returned
+ * so the param is harmless there. `role: 'spectator'` adds `&role=spectator`.
+ * An empty or unparseable `url` is returned
  * unchanged — the WebSocket constructor surfaces the real error.
  */
-export function withPlayerId(url: string, playerId: string): string {
+export function withPlayerId(url: string, playerId: string, role?: 'seated' | 'spectator'): string {
   if (url === '' || playerId === '') return url;
   try {
     const u = new URL(url);
     u.searchParams.set('playerId', playerId);
+    // A watcher says so at the upgrade: the reference Worker counts it against
+    // the room's spectator allowance, never the players' (V3_HARDENING_PLAN D5).
+    if (role === 'spectator') u.searchParams.set('role', 'spectator');
+    else u.searchParams.delete('role');
     return u.toString();
   } catch {
     return url;

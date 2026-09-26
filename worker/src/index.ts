@@ -271,10 +271,12 @@ async function upgradeOutcome(
   // (and the bot-fill count) from query params (Workers' DO API doesn't
   // propagate path params).
   const bots = parseBotCount(url.searchParams.get('bots'));
+  // `role=spectator` puts the socket on the room's spectator allowance (D5).
+  const role = url.searchParams.get('role') === 'spectator' ? '&role=spectator' : '';
   const forwarded = new Request(
     `https://do/match?gameId=${encodeURIComponent(gameId)}&matchId=${encodeURIComponent(
       matchId,
-    )}&playerId=${encodeURIComponent(playerId)}&bots=${bots}`,
+    )}&playerId=${encodeURIComponent(playerId)}&bots=${bots}${role}`,
     request,
   );
   return stub.fetch(forwarded);

@@ -56,13 +56,20 @@ its `status`:
    player to leave. A seated player who dropped keeps their seat, and their
    `rejoin` reclaims it from the same browser. `429` on the upgrade means
    one IP opened more than 60 connections in a minute, usually a reconnect
-   loop or a script.
+   loop or a script. `503` with a `room-full` line means 32 player sockets
+   (or, with `role: spectator`, 32 watchers) are already open. Watchers never
+   use the players' allowance.
 
 Also useful:
 - `stand-in` / `stand-down`: a player went away for 90 s and a bot took the
   seat, then they came back.
 - `socket-close` with code `1008`: a client sent another player's id.
 - `1009`: a frame over 64 KB.
+- `1008 too many messages`: a socket sent more than its budget (a 40-message
+  burst, then 20/s); a `rate-limited` line names it.
+- `1011 storage unavailable`: a record write failed and the room dropped
+  itself so the clients reload the last good state; look for
+  `persist-failed`.
 - `1011`: a server error; look for the `handle-threw` line with its
   `stateVersion`.
 
