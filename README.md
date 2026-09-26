@@ -238,7 +238,7 @@ parity with the Stage 1 artifact, all nine games end-to-end:
 
 ## Test coverage
 
-`npm test` runs 77 vitest files (800 tests) under `tests/`, mirroring `src/`;
+`npm test` runs 77 vitest files (805 tests) under `tests/`, mirroring `src/`;
 `npm run test:e2e` runs 5 Playwright specs against the production bundle.
 Grouped by area (one line per file where it isn't obvious from the name):
 

@@ -14,8 +14,7 @@
 // One WsServer hosts ONE match. For multi-match service, instantiate one
 // WsServer per match (e.g. one Cloudflare Durable Object per match).
 
-import { WebSocketServer } from 'ws';
-import type { WebSocket } from 'ws';
+import { WebSocket, WebSocketServer } from 'ws';
 import { clearInterval, setInterval } from 'node:timers';
 import type { AddressInfo } from 'node:net';
 import type { Server as HttpServer, IncomingMessage } from 'node:http';
@@ -349,6 +348,10 @@ export class WsServer {
       }
       return;
     }
+    // A socket already closing (its 'close' handler releases the sink) can't
+    // take a frame: `ws` would throw, and on shutdown every presence push the
+    // closes provoke would land here as a spurious `tx-error`.
+    if (sock.readyState !== WebSocket.OPEN) return;
     try {
       sock.send(encodeServer(msg));
     } catch (err: unknown) {

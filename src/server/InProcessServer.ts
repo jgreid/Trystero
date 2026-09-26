@@ -211,8 +211,10 @@ export class InProcessServer {
     // A seated player's transport (re)attaching is a presence change the
     // table should see. Their own handshake reply carries the same presence,
     // so their fresh sink is skipped — nothing reaches a client before its
-    // welcome.
-    if (this.seatFor(playerId) !== undefined) this.broadcastPresence(playerId);
+    // welcome. A bot-driven id reads `bot` with or without a sink: no change.
+    if (this.seatFor(playerId) !== undefined && !this.botDriven.has(playerId)) {
+      this.broadcastPresence(playerId);
+    }
   }
 
   /**
@@ -664,6 +666,9 @@ export class InProcessServer {
       });
       return;
     }
+    // The cursor advances before the move is validated: a rejected illegal
+    // move consumes its seq, so a retry needs a fresh one (the browser hook
+    // and `WsClient` both count per submit, so neither is affected).
     this.lastSeqByPlayer.set(msg.playerId, msg.seq);
 
     // Verify the move is from the player authorized to act for that seat. For
@@ -788,7 +793,10 @@ export class InProcessServer {
   }
 
   private broadcastState(except?: PlayerId): void {
-    const presence = this.presence();
+    // Presence is read per send, not once up front: a sink whose socket send
+    // throws makes some hosts (the Worker's MatchRoom, the e2e room server)
+    // `disconnect()` re-entrantly, and the recipients after it must see the
+    // tuple that drop produced, not the one this loop started with.
     for (const [seat, playerId] of this.seatBindings) {
       if (playerId === except) continue;
       this.sendTo(playerId, {
@@ -796,7 +804,7 @@ export class InProcessServer {
         stateVersion: this.stateVersion,
         match: projectMatch(this.match),
         view: this.hand ? projectHandFor(this.hand, seat) : null,
-        presence,
+        presence: this.presence(),
       });
     }
     if (this.spectators.size > 0) {
@@ -809,7 +817,7 @@ export class InProcessServer {
           stateVersion: this.stateVersion,
           match,
           view: spectatorView,
-          presence,
+          presence: this.presence(),
         });
       }
     }

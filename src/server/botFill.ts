@@ -9,10 +9,10 @@
 // Bot moves go out through a one-slot timer per bot rather than synchronously:
 //   - pacing: an instant reply erases the "opponent is thinking" beat and
 //     lands three cards at once in the human's UI;
-//   - coalescing: a bot that fills the table receives two pushes for the same
-//     state (its `welcome`, then the table-full broadcast), and LocalClient
-//     re-decides on every push. The one-slot timer collapses the duplicate
-//     decision instead of sending a second move the server would bounce as
+//   - coalescing: a newer push can land before the timer fires (LocalClient
+//     skips a repeat of the version it already acted on, but a real change
+//     can still arrive first). The one-slot timer keeps only the latest
+//     decision instead of sending a move the server would bounce as
 //     stale-state (harmless, but noisy).
 // `join` is sent synchronously so seat assignment is deterministic for the
 // caller. A server throw while handling a bot message is contained and
@@ -158,7 +158,15 @@ export function pacedBotClient(server: InProcessServer, opts: PacedBotClientOpti
   // sees this id as a connected human.
   server.markBot(opts.playerId);
   server.connect(opts.playerId, (msg) => {
-    if (!stopped) client.receive(msg);
+    if (stopped) return;
+    if (msg.kind === 'error' && msg.code === 'table-full') {
+      // The join bounced: this id never got a seat, so its mark and sink
+      // would otherwise linger for the room's lifetime.
+      stopped = true;
+      server.detachBot(opts.playerId);
+      return;
+    }
+    client.receive(msg);
   });
   return {
     client,

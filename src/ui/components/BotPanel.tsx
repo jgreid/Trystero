@@ -209,7 +209,7 @@ function StrategyChip({ short }: { short: string }) {
  * fill bot, or a stand-in for an away player). Connected and empty seats
  * draw nothing.
  */
-function PresenceChip({ presence }: { presence: SeatPresence }) {
+export function PresenceChip({ presence }: { presence: SeatPresence }) {
   if (presence !== 'away' && presence !== 'bot') return null;
   const away = presence === 'away';
   return (

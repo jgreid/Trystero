@@ -229,10 +229,29 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   plays the seat, a return inside the grace, a return after the takeover —
   the stand-in never moves again — spectators / strangers / fill bots
   ignored, a silent re-attach is not taken over, `stop()`, restore +
-  `armAllAway`), `worker/matchRoom.test.ts` (a closed tab's seat gets a
-  stand-in after `AWAY_GRACE_MS` and the reconnect takes it back; a restart
-  re-arms the grace and a reconnect cancels it). Three existing tests that
-  read "the first state push" now skip the presence-only pushes.
+  `armAllAway`, a concluded match gets no stand-in), `worker/matchRoom.test.ts`
+  (a closed tab's seat gets a stand-in after `AWAY_GRACE_MS` and the
+  reconnect takes it back; a restart re-arms the grace and a reconnect
+  cancels it), `server/wsServer.test.ts` (the opt-in steward over a real
+  socket: away, then bot-driven, then the player's `rejoin` on a fresh socket
+  stands the bot down, with a second recorder seat holding the match still).
+  Four existing test files that read "the first state push" or "every push"
+  (`rejoin`, `spectator`, `wsServer`, the trick-hold recorder) now skip the
+  presence-only pushes, and `LocalClient` no longer re-decides on a push at
+  the version it already acted on (a presence-only push), as the protocol
+  now requires.
+- **Review fixes folded in before merge.** A broadcast reads presence per
+  recipient, not once up front: the Worker's `MatchRoom` and the e2e room
+  server call `disconnect()` from inside a sink whose send threw, and the
+  seats after it were handed the tuple the loop started with (the dropped
+  player still `connected`). A bot taking a seat is one push, not two (its
+  `connect` no longer re-broadcasts a presence its mark already sent). A
+  fill join that bounces `table-full` releases its mark and sink instead of
+  leaving them in the room for good. The Node `WsServer` sends nothing to a
+  socket that is not open, so the presence pushes a shutdown provokes no
+  longer surface as `tx-error` traces. Tests: `server/presence.test.ts` (a
+  sink that drops its player mid-broadcast; one push per takeover),
+  `server/botFill.test.ts` (bounced ids leave nothing behind).
 
 ### Tests
 
@@ -254,7 +273,7 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   newest-wins, chained holds, submit refused, welcome clears, `0` disables);
   `ui/networkTab.test.tsx` (one settings write for room + role);
   `ui/inviteLink.test.ts` and `persistence.test.ts` gain the spectator role.
-  Suite: 800 tests across 77 files.
+  Suite: 805 tests across 77 files.
 
 ### Docs — review and the 3.0.0 hardening plan
 

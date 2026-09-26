@@ -33,8 +33,12 @@ interface Harness {
   comeBack(): void;
 }
 
-function harness(seed = 1): Harness {
-  const server = new InProcessServer({ def: whist, rng: mulberry32(seed) });
+function harness(seed = 1, targetScore?: number): Harness {
+  const server = new InProcessServer({
+    def: whist,
+    rng: mulberry32(seed),
+    ...(targetScore !== undefined ? { targetScore } : {}),
+  });
   const fill = fillSeatsWithBots(server, { def: whist, count: 3, seed: seed + 100 });
   const takeovers: string[] = [];
   const standDowns: string[] = [];
@@ -211,6 +215,29 @@ describe('seat steward: grace, then a stand-in', () => {
     h.steward.noteDisconnect('me');
     await vi.advanceTimersByTimeAsync(GRACE * 2);
     expect(h.takeovers).toEqual(['me@3']);
+    h.fill.stop();
+  });
+
+  it('a concluded match gets no stand-in', async () => {
+    // First to 3 tricks: the hand the stand-in plays out also ends the match.
+    const h = harness(1, 3);
+    h.attach();
+    await untilOurTurn(h.server);
+    h.drop();
+    await vi.advanceTimersByTimeAsync(GRACE);
+    expect(h.takeovers).toEqual(['me@3']);
+    // Four bots now: the hand plays out and the match concludes.
+    await vi.runAllTimersAsync();
+    expect(h.server.isOver()).toBe(true);
+    // The player looks in on the result and leaves again: nothing to play.
+    h.comeBack();
+    expect(h.steward.isStandingIn('me')).toBe(false);
+    h.drop();
+    expect(h.server.presence()[3]).toBe('away');
+    await vi.advanceTimersByTimeAsync(GRACE * 2);
+    expect(h.takeovers).toEqual(['me@3']);
+    expect(h.server.isBotDriven('me')).toBe(false);
+    h.steward.stop();
     h.fill.stop();
   });
 });

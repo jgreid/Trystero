@@ -91,11 +91,16 @@ export class LocalClient {
         this.stateVersion = msg.stateVersion;
         this.tryAct();
         return;
-      case 'state':
+      case 'state': {
+        // A push at the version we already acted on only changed presence
+        // (STAGE3_PROTOCOL "state"): re-deciding would cost a full search and
+        // resend a move the server would bounce as stale.
+        const repeat = msg.stateVersion === this.stateVersion && this.view !== null;
         this.view = seatedOrNull(msg.view);
         this.stateVersion = msg.stateVersion;
-        this.tryAct();
+        if (!repeat) this.tryAct();
         return;
+      }
       case 'matchOver':
         this.done = true;
         return;

@@ -114,6 +114,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-09-25T12:00:00Z'));
 });
 afterEach(() => {
+  vi.restoreAllMocks(); // console spies must not outlive a failing assertion
   vi.useRealTimers();
   g['WebSocketPair'] = savedPair;
   g['Response'] = savedResponse;

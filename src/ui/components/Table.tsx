@@ -17,7 +17,7 @@ import { controllerOf } from '../../core/types.js';
 import type { Card, CompletedTrick, HandState, SeatIndex, SeatTuple } from '../../core/types.js';
 import type { SeatPresence } from '../../wire/types.js';
 import { BidBadge } from './BidBadge.js';
-import { BotPanel } from './BotPanel.js';
+import { BotPanel, PresenceChip } from './BotPanel.js';
 import { MiniCard } from './MiniCard.js';
 import type { Speech } from './SpeechBubble.js';
 import { TrickArea } from './TrickArea.js';
@@ -171,9 +171,12 @@ export function Table({
             seats[viewerSeat] === 'human'
           }
           currentPlayerAway={
+            // The controller, not the seat on turn: a Bridge dummy's turn is
+            // the declarer's to play, so it is the declarer's absence that
+            // stalls the table.
             presence !== undefined &&
             hand.phase.kind === 'playing' &&
-            presence[hand.phase.currentPlayer] === 'away'
+            presence[controllerOf(hand, hand.phase.currentPlayer)] === 'away'
           }
           gameId={gameId}
           playerNames={playerNames}
@@ -258,6 +261,8 @@ export function Table({
             D
           </span>
         )}
+        {/* A spectator's south seat is somebody else's: show its presence too. */}
+        {presence !== undefined && <PresenceChip presence={presence[seatAt.south]} />}
         {activeSeat === seatAt.south && (
           <span
             className="ml-2 animate-pulse text-[11px] uppercase tracking-widest"

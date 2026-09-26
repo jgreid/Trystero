@@ -8,7 +8,9 @@
 
 import { describe, expect, it } from 'vitest';
 import { whist } from '../../src/games/index.js';
-import { InProcessServer, fillSeatsWithBots } from '../../src/server/index.js';
+import { InProcessServer, LocalClient, fillSeatsWithBots, pacedBotClient } from '../../src/server/index.js';
+import { tacticianBot } from '../../src/bots/index.js';
+import type { ClientMessage } from '../../src/wire/types.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { WIRE_VERSION } from '../../src/wire/types.js';
 import type { ServerMessage } from '../../src/wire/types.js';
@@ -140,5 +142,82 @@ describe('presence: transport drops and returns', () => {
     expect(server.presence()).toEqual(['connected', 'connected', 'connected', 'empty']);
     expect(states(inboxes.get('p1')!).at(-1)!.presence).toEqual(['connected', 'connected', 'connected', 'empty']);
     expect(server.isBotDriven('p4')).toBe(false);
+  });
+});
+
+describe('presence: a sink that drops its player mid-broadcast', () => {
+  it('every later recipient still gets the tuple that drop produced', () => {
+    // The Worker's MatchRoom and the e2e room server call `disconnect()` from
+    // inside a sink whose socket send threw. The broadcast in progress must
+    // not hand the seats after it the presence it started with.
+    const server = new InProcessServer({ def: whist, rng: mulberry32(3) });
+    const p1 = seatHuman(server, 'p1');
+    const p2: Inbox = [];
+    let dropped = false;
+    server.connect('p2', (m) => {
+      p2.push(m);
+      if (m.kind === 'state' && m.view !== null && !dropped) {
+        dropped = true;
+        server.disconnect('p2');
+      }
+    });
+    server.handle({ kind: 'join', wireVersion: WIRE_VERSION, playerId: 'p2' });
+    const p3 = seatHuman(server, 'p3');
+    const p4 = seatHuman(server, 'p4'); // the deal: p2 drops while it is being pushed
+    expect(dropped).toBe(true);
+    const after = ['connected', 'away', 'connected', 'connected'];
+    expect(server.presence()).toEqual(after);
+    for (const inbox of [p1, p3, p4]) expect(states(inbox).at(-1)!.presence).toEqual(after);
+  });
+});
+
+describe('presence: a bot taking a seat', () => {
+  it('is one push, not two (the mark, then the sink)', () => {
+    const server = new InProcessServer({ def: whist, rng: mulberry32(2) });
+    const p1 = seatHuman(server, 'p1');
+    for (const id of ['p2', 'p3', 'p4']) seatHuman(server, id);
+    server.disconnect('p3');
+    const before = p1.length;
+    const paced = pacedBotClient(server, {
+      playerId: 'p3',
+      strategy: tacticianBot,
+      rng: mulberry32(1),
+      def: whist,
+      moveDelayMs: 0,
+    });
+    paced.client.rejoin();
+    expect(p1).toHaveLength(before + 1);
+    expect(states(p1).at(-1)!.presence).toEqual(['connected', 'connected', 'bot', 'connected']);
+    paced.stop();
+  });
+});
+
+describe('presence: the reference bot client treats a repeated stateVersion as a re-render', () => {
+  it('LocalClient decides once per version, so a presence-only push costs no second move', () => {
+    const server = new InProcessServer({ def: whist, rng: mulberry32(4) });
+    seatHuman(server, 'p0'); // seat 0 deals the first hand, so seat 1 leads it
+    const sent: ClientMessage[] = [];
+    // A recording client at seat 1: its moves are captured, not delivered,
+    // so the server never advances and every later push repeats the version.
+    const client = new LocalClient({
+      playerId: 'bot1',
+      bot: tacticianBot,
+      send: (m) => {
+        sent.push(m);
+        if (m.kind !== 'move') server.handle(m);
+      },
+      rng: mulberry32(1),
+      def: whist,
+    });
+    server.connect('bot1', (m) => client.receive(m));
+    client.join();
+    for (const id of ['p2', 'p3']) seatHuman(server, id);
+    const moves = () => sent.filter((m) => m.kind === 'move').length;
+    expect(moves()).toBe(1); // on lead after the deal: one decision
+    server.disconnect('p2');
+    server.connect('p2', () => {});
+    server.markBot('p3');
+    server.detachBot('p3');
+    expect(moves()).toBe(1);
   });
 });

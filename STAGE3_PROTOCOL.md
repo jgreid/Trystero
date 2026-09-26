@@ -55,8 +55,11 @@ production deployment should add:
   which keeps the binding for `rejoin`) rather than `leave`: a dropped seat
   is `away`, and the hosts run a **seat steward** (`src/server/seatSteward.ts`)
   that gives it a grace period and then seats a stand-in bot under the same
-  `playerId` until the player returns. `leave` bypasses the steward; a
-  match-abort transition for graceful exit is still to come.
+  `playerId` until the player returns (never once the match has concluded).
+  The steward does not yet ask whether anyone else is still at the table: a
+  lone human's three fill bots play on with a stand-in until the idle sweep.
+  `leave` bypasses the steward; a match-abort transition for graceful exit is
+  still to come.
 
 The Worker adds production guards the in-process server doesn't need: a per-room
 connection cap, oversize-frame rejection, an idle-timeout alarm that evicts

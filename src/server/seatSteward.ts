@@ -22,7 +22,13 @@
 // `armAllAway` starts the grace for each of them; the ones who come back
 // cancel it, the rest get stand-ins. Which seats are fill bots is the host's
 // knowledge (they are marked bot-driven as they re-seat), and the steward
-// never touches them.
+// never touches them. A concluded match gets no stand-in: there is nothing
+// left to play, and the result screen should not show a seat as `bot`.
+//
+// Known gap: a lone human with three fill bots who goes away gets a stand-in
+// too, and the four bots play the match out to nobody until the host's idle
+// sweep. Deferring the takeover while no one else is at the table is a
+// product call still open (V3_HARDENING_PLAN B2).
 //
 // Timers use the host's `setTimeout` (a Durable Object's, Node's); vitest's
 // fake timers drive them in tests. Nothing here is persisted — a restored
@@ -61,8 +67,8 @@ export interface SeatStewardOptions {
 export interface SeatStewardHandle {
   /**
    * A transport for `playerId` dropped. Arms the grace when the id is a seated
-   * human; ignored for spectators, strangers, bot-driven ids, and a seat whose
-   * grace is already running.
+   * human; ignored for spectators, strangers, bot-driven ids, a seat whose
+   * grace is already running, and a concluded match.
    */
   noteDisconnect(playerId: PlayerId): void;
   /**
@@ -96,7 +102,7 @@ export function attachSeatSteward(server: InProcessServer, opts: SeatStewardOpti
 
   const takeover = (playerId: PlayerId): void => {
     graces.delete(playerId);
-    if (stopped) return;
+    if (stopped || server.isOver()) return;
     const seat = server.seatOf(playerId);
     // Left, or came back through a path that never told us: nothing to do.
     if (seat === undefined || server.isConnected(playerId) || server.isBotDriven(playerId)) return;
@@ -117,16 +123,18 @@ export function attachSeatSteward(server: InProcessServer, opts: SeatStewardOpti
     opts.onTakeover?.(playerId, seat);
   };
 
+  const noteDisconnect = (playerId: PlayerId): void => {
+    if (stopped || server.isOver()) return;
+    if (server.seatOf(playerId) === undefined) return;
+    if (server.isBotDriven(playerId) || standIns.has(playerId) || graces.has(playerId)) return;
+    graces.set(
+      playerId,
+      setTimeout(() => takeover(playerId), opts.awayGraceMs),
+    );
+  };
+
   return {
-    noteDisconnect(playerId) {
-      if (stopped) return;
-      if (server.seatOf(playerId) === undefined) return;
-      if (server.isBotDriven(playerId) || standIns.has(playerId) || graces.has(playerId)) return;
-      graces.set(
-        playerId,
-        setTimeout(() => takeover(playerId), opts.awayGraceMs),
-      );
-    },
+    noteDisconnect,
     noteReconnect(playerId) {
       cancelGrace(playerId);
       const standIn = standIns.get(playerId);
@@ -141,7 +149,7 @@ export function attachSeatSteward(server: InProcessServer, opts: SeatStewardOpti
     },
     armAllAway() {
       for (const [, pid] of server.seatedPlayers()) {
-        if (!server.isConnected(pid)) this.noteDisconnect(pid);
+        if (!server.isConnected(pid)) noteDisconnect(pid);
       }
     },
     standingIn() {
