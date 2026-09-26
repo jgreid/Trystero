@@ -5,7 +5,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import './setup.js';
 import { backdropClose, useDialog } from '../../src/ui/hooks/useDialog.js';
 import { ReplayViewer } from '../../src/ui/components/ReplayViewer.js';
 import { applyMove, dealHand, makeMatch } from '../../src/core/engine.js';

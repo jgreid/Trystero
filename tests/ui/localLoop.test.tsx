@@ -11,7 +11,6 @@
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
-import './setup.js';
 import { useMatch } from '../../src/ui/hooks/useMatch.js';
 import { useSettings } from '../../src/ui/hooks/useSettings.js';
 import { App } from '../../src/ui/App.js';

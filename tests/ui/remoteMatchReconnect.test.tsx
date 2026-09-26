@@ -21,7 +21,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import './setup.js';
 import { whist } from '../../src/games/index.js';
 import { InProcessServer, fillSeatsWithBots, type BotFillHandle } from '../../src/server/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';

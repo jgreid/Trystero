@@ -8,6 +8,8 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
   version: string;
 };
 
+const SMOKE = 'tests/smoke.test.ts';
+
 // Vitest config.
 //
 // File-level parallelism via `pool: 'threads'`: each test file runs in its
@@ -43,19 +45,35 @@ export default defineConfig({
     pool: 'threads',
     globals: false,
     reporters: 'default',
-    // The smoke and bot-strength files run whole matches synchronously; a
-    // single case can take ~30 s (Hearts × Forecaster). Vitest 5 enforces the
-    // per-test timeout on synchronous tests too (Vitest 2 only raced async
-    // ones), so the default 5 s would fail them. This is a budget for the
-    // known-slow engine cases, not a change to what they assert.
-    testTimeout: 120_000,
+    // A 15 s default: every ordinary case finishes in well under 5 s locally,
+    // so this is ≥ 3× headroom for a slow CI machine while still failing a
+    // hung async test fast. Vitest 5 enforces the per-test timeout on
+    // synchronous tests too (Vitest 2 only raced async ones), so the genuinely
+    // slow engine cases carry explicit budgets, each ≥ 3× (usually ≥ 4×) their
+    // local duration: per-`it` timeouts in botStrength, bridgeBotStrength and
+    // strategist, and the `smoke` project below.
+    testTimeout: 15_000,
     projects: [
       {
         extends: true,
         test: {
           name: 'engine',
           include: ['tests/**/*.test.ts'],
+          exclude: ['e2e/**', 'node_modules/**', SMOKE],
           environment: 'node',
+        },
+      },
+      {
+        // The smoke suite plays 25 whole hands per game × bot synchronously;
+        // its Forecaster cases take ~12-22 s each locally (Hearts, Sloppy
+        // Seconds slowest). 90 s is ≥ 4× the slowest. Same node environment
+        // as `engine` — this project exists only to carry that budget.
+        extends: true,
+        test: {
+          name: 'smoke',
+          include: [SMOKE],
+          environment: 'node',
+          testTimeout: 90_000,
         },
       },
       {
@@ -66,6 +84,9 @@ export default defineConfig({
           name: 'ui',
           include: ['tests/ui/**/*.test.tsx'],
           environment: 'jsdom',
+          // RTL's automatic cleanup keys off a global `afterEach`, which
+          // `globals: false` withholds; setup.ts registers it for every file.
+          setupFiles: ['tests/ui/setup.ts'],
         },
       },
     ],

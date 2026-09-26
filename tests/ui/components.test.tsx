@@ -6,7 +6,6 @@
 // `tests/ui/**` a jsdom environment (see vitest.config.ts).
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import './setup.js';
 import { LiveAnnouncer } from '../../src/ui/components/LiveAnnouncer.js';
 import { SpeechBubble } from '../../src/ui/components/SpeechBubble.js';
 import { ShortcutsHint } from '../../src/ui/components/ShortcutsHint.js';

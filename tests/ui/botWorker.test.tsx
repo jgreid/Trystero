@@ -8,7 +8,6 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import './setup.js';
 import { handleBotRequest, runBotRequest, type BotReply, type BotRequest } from '../../src/ui/workers/botProtocol.js';
 import { BotRunner, botReasoning } from '../../src/ui/data/botRunner.js';
 import { useMatch } from '../../src/ui/hooks/useMatch.js';

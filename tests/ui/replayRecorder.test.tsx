@@ -5,7 +5,6 @@
 
 import { describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import './setup.js';
 import { applyMove, dealHand, makeMatch } from '../../src/core/engine.js';
 import { whist, hearts } from '../../src/games/index.js';
 import { tacticianBot } from '../../src/bots/index.js';

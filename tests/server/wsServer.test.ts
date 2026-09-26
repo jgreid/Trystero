@@ -3,12 +3,21 @@
 // Exercises the actual `ws` Node implementation: TCP socket, frame
 // boundaries, JSON encode/decode round-trip, socket-drop → server.disconnect
 // → rejoin. We start on port 0 so each test grabs a free port.
+//
+// Synchronisation is condition-based, never wall-clock: every wait is a
+// `vi.waitFor` on the thing the test needs to have happened (a frame
+// received, a close code, a server-side trace event, a seat's presence).
+// A test that must prove something did NOT happen sends a follow-up frame
+// the server answers in order on the same socket (the transport keepalive)
+// and waits for that reply, which proves the earlier frames were already
+// processed — no "sleep and hope" settle.
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { whist } from '../../src/games/index.js';
 import { tacticianBot } from '../../src/bots/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { WsClient, WsServer } from '../../src/server/index.js';
+import type { WsTraceEvent } from '../../src/server/index.js';
 import { WIRE_VERSION } from '../../src/wire/index.js';
 import { decodeServer, encodeClient, KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE } from '../../src/wire/serialize.js';
 import type { ServerMessage } from '../../src/wire/types.js';
@@ -33,7 +42,7 @@ afterEach(async () => {
 async function startServer(
   seed = 1,
   targetScore = 5,
-  extra: { awayGraceMs?: number } = {},
+  extra: { awayGraceMs?: number; onSocketEvent?: (event: WsTraceEvent) => void } = {},
 ): Promise<{ url: string; server: WsServer }> {
   const server = new WsServer({
     def: whist,
@@ -47,6 +56,19 @@ async function startServer(
   cleanups.push(() => server.close());
   return { url: `ws://${host}:${port}`, server };
 }
+
+/**
+ * Condition wait for this file: polls `cond` until it holds. The deadline is a
+ * failure bound for a condition that never comes true, not a synchronisation
+ * delay — a passing wait returns as soon as the condition is observed.
+ */
+const until = (cond: () => boolean, what: string, timeout = 3_000): Promise<void> =>
+  vi.waitFor(
+    () => {
+      if (!cond()) throw new Error(`timed out waiting for ${what}`);
+    },
+    { timeout, interval: 5 },
+  );
 
 const closeSock = (sock: WebSocket): Promise<void> => new Promise<void>((r) => {
   if (sock.readyState === WebSocket.CLOSED) {
@@ -109,14 +131,20 @@ describe('WsServer: rejoin after socket drop', () => {
     await Promise.all(clients.map((c) => c.open()));
     for (const c of clients) c.join();
 
-    // Wait a tick for handshake + initial state push to land.
-    await new Promise<void>((r) => setTimeout(r, 50));
-
+    // Handshakes + the deal have landed once every seat has its welcome and
+    // the table is dealt.
+    await until(
+      () => playerIds.every((id) => inboxes.get(id)!.some((m) => m.kind === 'welcome')),
+      'all four welcomes',
+    );
+    await until(() => server.inner().isReady(), 'the deal');
     expect(server.inner().isReady()).toBe(true);
 
-    // Drop B's socket. The seat binding survives.
+    // Drop B's socket. The seat binding survives: the server's close handler
+    // has run once B's seat reads `away` (bound, no sink).
     clients[1]!.close();
-    await new Promise<void>((r) => setTimeout(r, 50));
+    await until(() => server.inner().presence()[1] === 'away', "B's seat to read away");
+    expect(server.inner().seatOf('B')).toBe(1);
 
     // Reconnect by REUSING B's original WsClient instance: open a fresh socket
     // on it and `rejoin`. Reuse preserves the bot driver (this.bot) and its
@@ -124,7 +152,10 @@ describe('WsServer: rejoin after socket drop', () => {
     // start seq at 0 and be rejected as out-of-order (see WsClient header).
     await clients[1]!.open();
     clients[1]!.rejoin();
-    await new Promise<void>((r) => setTimeout(r, 50));
+    await until(
+      () => inboxes.get('B')!.filter((m) => m.kind === 'welcome').length >= 2,
+      "B's rejoin welcome",
+    );
 
     const welcomeOnRejoin = inboxes.get('B')!
       .filter((m): m is Extract<ServerMessage, { kind: 'welcome' }> => m.kind === 'welcome')
@@ -165,19 +196,25 @@ describe('WsServer: supersede race', () => {
     // milliseconds and we'd race against `matchOver`. Holding just one
     // seat keeps the match in "match-not-started" with a stable server,
     // so we can isolate the supersede + close-handler interaction.
-    const { url } = await startServer(101);
+    const trace: WsTraceEvent[] = [];
+    const { url } = await startServer(101, 5, { onSocketEvent: (e) => trace.push(e) });
 
     // Raw socket #1 joins as playerId 'A'. We don't fill all four seats —
     // the match stays unstarted, no state pushes happen on their own.
     const sockA1 = new WebSocket(url);
     cleanups.push(() => closeSock(sockA1));
+    const onA1: ServerMessage[] = [];
+    sockA1.on('message', (data) => {
+      const dec = decodeServer(data.toString('utf-8'));
+      if (dec.ok) onA1.push(dec.value);
+    });
     await new Promise<void>((r) => sockA1.once('open', () => r()));
     sockA1.send(encodeClient({
       kind: 'join',
       wireVersion: WIRE_VERSION,
       playerId: 'A',
     }));
-    await new Promise<void>((r) => setTimeout(r, 50));
+    await until(() => onA1.some((m) => m.kind === 'welcome'), "sockA1's welcome");
 
     // Raw socket #2 arrives as playerId 'A' WITHOUT sockA1 closing first.
     // dispatch's supersede branch should: (a) close sockA1 with 4000,
@@ -199,9 +236,14 @@ describe('WsServer: supersede race', () => {
       lastStateVersion: 0,
     }));
 
-    // Wait long enough for sockA1's superseded-close event to fire on the
-    // server side. 200ms is generous for a localhost loopback.
-    await new Promise<void>((r) => setTimeout(r, 200));
+    // Wait for sockA1's superseded-close to fire on the SERVER side — that
+    // close handler is the one that used to wipe the new sink. The server's
+    // trace records it (code 4000) only once the handler has run.
+    await until(
+      () => trace.some((e) => e.kind === 'close' && e.code === 4000),
+      "the server's close handler for the superseded socket",
+    );
+    await until(() => onA2.some((m) => m.kind === 'welcome' && m.resumed), "sockA2's resumed welcome");
 
     // Now fire a ping. The server's reply has to find the sink we just
     // registered for 'A' — if the close handler wiped it, no pong comes
@@ -211,7 +253,7 @@ describe('WsServer: supersede race', () => {
       playerId: 'A',
       timestamp: 12345,
     }));
-    await new Promise<void>((r) => setTimeout(r, 100));
+    await until(() => onA2.some((m) => m.kind === 'pong'), 'the pong on the superseding socket');
 
     expect(onA2.some((m) => m.kind === 'welcome' && m.resumed)).toBe(true);
     expect(onA2.some((m) => m.kind === 'pong')).toBe(true);
@@ -228,7 +270,7 @@ describe('WsServer: bad input handling', () => {
     let closedWithCode: number | null = null;
     sock.once('close', (code) => { closedWithCode = code; });
     sock.send(Buffer.from([0xde, 0xad, 0xbe, 0xef]));
-    await new Promise<void>((r) => setTimeout(r, 100));
+    await until(() => closedWithCode !== null, 'the close after a binary frame');
     expect(closedWithCode).toBe(1003);
   }, 5_000);
 
@@ -245,7 +287,7 @@ describe('WsServer: bad input handling', () => {
       wireVersion: 999 as unknown as typeof WIRE_VERSION,
       playerId: 'p1',
     }));
-    await new Promise<void>((r) => setTimeout(r, 100));
+    await until(() => received.some((m) => m.includes('wire-version-mismatch')), 'the mismatch reply');
     expect(received.some((m) => m.includes('wire-version-mismatch'))).toBe(true);
   }, 5_000);
 
@@ -261,13 +303,23 @@ describe('WsServer: bad input handling', () => {
   }, 5_000);
 
   it('drops malformed JSON silently (no reply, no crash)', async () => {
-    const { url } = await startServer(5);
+    const trace: WsTraceEvent[] = [];
+    const { url } = await startServer(5, 5, { onSocketEvent: (e) => trace.push(e) });
     const sock = new WebSocket(url);
     cleanups.push(() => closeSock(sock));
     await new Promise<void>((r) => sock.once('open', () => r()));
+    const received: string[] = [];
+    sock.on('message', (data) => received.push(data.toString('utf-8')));
     sock.send('not json');
     sock.send('{"kind":42}');
-    await new Promise<void>((r) => setTimeout(r, 100));
+    // Proving a negative without a sleep: frames on one socket are handled in
+    // order, so once the keepalive sent AFTER the two bad frames is answered,
+    // both bad frames have been processed — and must have produced nothing.
+    sock.send(KEEPALIVE_REQUEST);
+    await until(() => received.includes(KEEPALIVE_RESPONSE), 'the follow-up keepalive reply');
+    expect(received).toEqual([KEEPALIVE_RESPONSE]);
+    // The server saw and rejected both frames (not merely lost them).
+    expect(trace.filter((e) => e.kind === 'rx-error')).toHaveLength(2);
     expect(sock.readyState).toBe(WebSocket.OPEN);
   }, 5_000);
 
@@ -286,14 +338,24 @@ describe('WsServer: bad input handling', () => {
       }
     });
 
+    const keepalives: string[] = [];
+    sock.on('message', (data) => {
+      const raw = data.toString('utf-8');
+      if (raw === KEEPALIVE_RESPONSE) keepalives.push(raw);
+    });
+
     sock.send(encodeClient({ kind: 'join', wireVersion: WIRE_VERSION, playerId: 'p0' }));
-    await new Promise<void>((r) => setTimeout(r, 50));
+    await until(() => received.some((m) => m.kind === 'welcome'), 'the first welcome');
     sock.send(encodeClient({ kind: 'leave', playerId: 'p0' }));
-    await new Promise<void>((r) => setTimeout(r, 50));
+    // `leave` drops the sink, so nothing player-level answers it; the
+    // transport keepalive is answered in order on this socket, so its reply
+    // proves the leave has been processed.
+    sock.send(KEEPALIVE_REQUEST);
+    await until(() => keepalives.length === 1, 'the keepalive after leave');
 
     received.length = 0; // discard the first welcome
     sock.send(encodeClient({ kind: 'join', wireVersion: WIRE_VERSION, playerId: 'p0' }));
-    await new Promise<void>((r) => setTimeout(r, 100));
+    await until(() => received.some((m) => m.kind === 'welcome'), 'the re-join welcome');
 
     // Before the fix, `leave` dropped the sink and the re-join's welcome (plus
     // all later state) was silently discarded — a seated-but-unreachable zombie.
@@ -324,7 +386,10 @@ describe('WsServer: bad input handling', () => {
       playerId: 'imposter',
       timestamp: 1,
     }));
-    await new Promise<void>((r) => setTimeout(r, 100));
+    await until(
+      () => received.some((m) => m.kind === 'error' && m.code === 'unknown-player'),
+      'the unknown-player error',
+    );
     expect(received.some((m) => m.kind === 'error' && m.code === 'unknown-player')).toBe(true);
   }, 5_000);
 });
@@ -379,13 +444,6 @@ describe('WsServer: away-seat steward (opt-in `awayGraceMs`)', () => {
   type State = Extract<ServerMessage, { kind: 'state' }>;
   const isState = (m: ServerMessage): m is State => m.kind === 'state';
 
-  async function waitFor(cond: () => boolean, what: string, timeoutMs = 3_000): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    while (!cond()) {
-      if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
-      await new Promise<void>((r) => setTimeout(r, 5));
-    }
-  }
 
   /** A raw socket that handshakes as `playerId`, records every frame and never plays. */
   async function rawSeat(
@@ -403,7 +461,7 @@ describe('WsServer: away-seat steward (opt-in `awayGraceMs`)', () => {
     });
     await new Promise<void>((r) => sock.once('open', () => r()));
     sock.send(encodeClient({ ...handshake, wireVersion: WIRE_VERSION }));
-    await waitFor(() => inbox.some((m) => m.kind === 'welcome'), `${handshake.playerId}'s welcome`);
+    await until(() => inbox.some((m) => m.kind === 'welcome'), `${handshake.playerId}'s welcome`);
     return { sock, inbox };
   }
 
@@ -419,29 +477,29 @@ describe('WsServer: away-seat steward (opt-in `awayGraceMs`)', () => {
     cleanups.push(() => a.close());
     await a.open();
     a.join();
-    await waitFor(() => inner.seatOf('A') === 0, "A's seat");
+    await until(() => inner.seatOf('A') === 0, "A's seat");
     const b = await rawSeat(url, { kind: 'join', playerId: 'B' });
     const c = new WsClient({ url, playerId: 'C', def: whist, bot: tacticianBot });
     cleanups.push(() => c.close());
     await c.open();
     c.join();
-    await waitFor(() => inner.seatOf('C') === 2, "C's seat");
+    await until(() => inner.seatOf('C') === 2, "C's seat");
     const d = await rawSeat(url, { kind: 'join', playerId: 'D' });
-    await waitFor(() => inner.isReady(), 'the deal');
+    await until(() => inner.isReady(), 'the deal');
     expect(inner.seatOf('B')).toBe(1);
     expect(inner.presence()).toEqual(['connected', 'connected', 'connected', 'connected']);
     const v0 = inner.snapshot().stateVersion; // B is on lead; nothing moves
 
     // B's socket drops: the seat is away and the table waits.
     await closeSock(b.sock);
-    await waitFor(() => inner.presence()[1] === 'away', "B's seat to read away");
+    await until(() => inner.presence()[1] === 'away', "B's seat to read away");
     expect(inner.isBotDriven('B')).toBe(false);
     expect(inner.snapshot().stateVersion).toBe(v0);
 
     // The grace runs out: a stand-in leads for B and play reaches D.
-    await waitFor(() => inner.isBotDriven('B'), 'the stand-in');
+    await until(() => inner.isBotDriven('B'), 'the stand-in');
     expect(inner.presence()[1]).toBe('bot');
-    await waitFor(() => inner.snapshot().stateVersion > v0, 'the stand-in to play');
+    await until(() => inner.snapshot().stateVersion > v0, 'the stand-in to play');
     // D saw both transitions on the wire, at the version B left.
     const seen = d.inbox.filter(isState).filter((m) => m.stateVersion === v0).map((m) => m.presence?.[1]);
     expect(seen).toContain('away');
@@ -455,7 +513,7 @@ describe('WsServer: away-seat steward (opt-in `awayGraceMs`)', () => {
     expect(welcome).toMatchObject({ kind: 'welcome', resumed: true, seat: 1 });
     expect(welcome?.kind === 'welcome' && welcome.presence).toEqual(['connected', 'connected', 'connected', 'connected']);
     expect(inner.isBotDriven('B')).toBe(false);
-    await waitFor(() => d.inbox.filter(isState).at(-1)?.presence?.[1] === 'connected', "D to see B back");
+    await until(() => d.inbox.filter(isState).at(-1)?.presence?.[1] === 'connected', "D to see B back");
   }, 15_000);
 });
 

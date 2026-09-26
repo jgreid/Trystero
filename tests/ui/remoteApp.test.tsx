@@ -10,7 +10,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import './setup.js';
 import { RemoteApp } from '../../src/ui/RemoteApp.js';
 import { DEFAULT_SETTINGS, type SettingsSnapshot } from '../../src/ui/data/persistence.js';
 import { whist } from '../../src/games/index.js';

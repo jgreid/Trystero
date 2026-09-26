@@ -12,7 +12,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import './setup.js';
 import { whist } from '../../src/games/index.js';
 import { InProcessServer, LocalClient } from '../../src/server/index.js';
 import { tacticianBot } from '../../src/bots/index.js';

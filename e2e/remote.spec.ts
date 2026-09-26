@@ -146,3 +146,74 @@ test('a server restart mid-hand: the browser reconnects to the restored room, sa
   await page.getByRole('button', { name: /^Play / }).first().click();
   await expect(page.getByLabel(new RegExp(`^Your hand: ${count - 1} cards?$`))).toBeVisible({ timeout: 10_000 });
 });
+
+// ─── Bridge over the wire (V3_HARDENING_PLAN F3) ───────────────────────────
+// The room is unseeded, so the browser may sit anywhere in the auction and
+// may end up declarer, dummy or a defender: the loop answers whatever the
+// table asks of it (pass in the auction, the first legal card in play) and
+// only asserts what holds for every seat. The server bots answer at once, so
+// after each action the loop waits for the table to record it (the ledger
+// or the cards change), never for the control to disappear — it is often
+// back before a check could see it gone.
+
+test('bridge over remote: the auction is shown, the browser calls through it, and card play begins', async ({ page }) => {
+  test.setTimeout(120_000);
+  const ws = freshRoom('bridge');
+  await openFresh(page, inviteUrl(ws, 'bridge'));
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByLabel(/^Your hand: 13 cards$/)).toBeVisible({ timeout: 10_000 });
+
+  // The deal opens in the auction: the ledger is up before any card is played.
+  const ledger = page.getByRole('region', { name: 'Auction record' });
+  await expect(ledger).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/^trick \d+ \/ 13$/)).toHaveCount(0);
+
+  const picker = page.getByRole('group', { name: 'Auction call picker' });
+  const pass = picker.getByRole('button', { name: /^Pass$/ });
+  const card = page.getByRole('button', { name: /^Play / }).first();
+  const fan = page.getByLabel(/^Your hand: \d+ cards?$/);
+  const dummy = page.getByText(/^Dummy ·/);
+  // Trick 2 open (or later): the opening trick is complete, so every seat,
+  // the dummy included, has played a card.
+  const pastFirstTrick = page.getByText(/^trick ([2-9]|1[0-3]) \/ 13$/);
+  // A passed-out board is scored and redealt; dismiss its summary if it lingers.
+  const summary = page.getByRole('dialog', { name: /^(Hand|Match) complete$/ });
+
+  const text = (l: ReturnType<Page['getByText']>) => l.innerText({ timeout: 1_000 }).catch(() => '');
+  const tableState = async () =>
+    [await text(ledger), await fan.getAttribute('aria-label', { timeout: 1_000 }).catch(() => ''), await text(page.getByText(/^trick \d+ \/ 13$/)), await page.getByRole('button', { name: /^Play / }).count()].join('|');
+
+  let calls = 0;
+  let sawDummy = false;
+  for (let i = 0; i < 200; i++) {
+    await expect(pastFirstTrick.or(pass).or(card).or(summary)).toBeVisible({ timeout: 30_000 });
+    if (!sawDummy && (await dummy.isVisible())) sawDummy = true;
+    if (await pastFirstTrick.isVisible()) break;
+    const before = await tableState();
+    if (await pass.isVisible()) {
+      await pass.click();
+      calls++;
+    } else if (await card.isVisible()) {
+      await card.click();
+    } else if (await summary.isVisible()) {
+      await summary.getByRole('button', { name: /^(dismiss|close)$/i }).click().catch(() => {});
+      await expect(summary).toHaveCount(0, { timeout: 10_000 });
+      continue;
+    } else {
+      continue;
+    }
+    await expect.poll(tableState, { timeout: 10_000 }).not.toBe(before);
+  }
+
+  await expect(pastFirstTrick).toBeVisible();
+  expect(calls, 'the browser should have made at least one auction call').toBeGreaterThan(0);
+  // Every seat has played to trick 1, the viewer's own hand included (a
+  // viewer-dummy's card is played by the declarer).
+  await expect(page.getByLabel(/^Your hand: (1[0-2]|\d) cards?$/)).toBeVisible();
+  // The dummy is face-up to everyone but the dummy: either we saw its panel,
+  // or we are the dummy (our own fan is the exposed hand).
+  if (!sawDummy) sawDummy = await dummy.isVisible();
+  test.info().annotations.push({ type: 'bridge seat', description: sawDummy ? 'declarer or defender' : 'dummy' });
+  // The auction record stays on screen through play.
+  await expect(ledger).toBeVisible();
+});

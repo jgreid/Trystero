@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import { makeStrategistBot, tacticianBot, randomBot } from '../src/bots/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
@@ -9,7 +9,7 @@ import {
   whist,
   wizard,
 } from '../src/games/index.js';
-import type { SeatIndex } from '../src/core/types.js';
+import type { HandState, SeatIndex } from '../src/core/types.js';
 import { nextMove, playHand, playMatch } from './fixtures.js';
 
 describe('Strategist: tiny iteration budget completes hands cleanly', () => {
@@ -30,43 +30,72 @@ describe('Strategist: tiny iteration budget completes hands cleanly', () => {
 
 describe('Strategist: timeBudgetMs early-exits long iteration runs', () => {
   // The intent of timeBudgetMs is for tight-CPU environments (e.g. CF
-  // Workers ~10ms / WS event). We ask for 100k iterations but cap at
-  // 50ms — well below the time 100k unbounded iterations would take —
-  // and assert (a) chooseCard returns a legal card, (b) wall-clock
-  // didn't blow past the budget by more than the per-iteration cost.
+  // Workers ~10ms / WS event). These tests assert WORK DONE, not wall-clock:
+  // the Strategist's only clock is `Date.now()`, so it is replaced by a fake
+  // that advances exactly 1 ms per read. The loop samples the clock once at
+  // the start and once per iteration (budgets ≤ 50 ms check every iteration),
+  // so a 50 ms budget must stop the search after exactly 50 completed
+  // iterations — independent of how fast the machine is. Completed iterations
+  // are observable as the root children's visit total in `lastReasoning`.
+  //
+  // The position is a Whist follower's turn with 2..5 legal cards, so every
+  // root child fits in the reasoning's top-5 candidates and their visit sum
+  // IS the iteration count. It is found deterministically from fixed seeds.
+  function followerPosition(): { hand: HandState; seat: SeatIndex; legal: number } {
+    const def = whist;
+    let hand = dealHand(def, makeMatch(def), mulberry32(7));
+    for (let safety = 0; safety < 52; safety++) {
+      if (hand.phase.kind !== 'playing') break;
+      const seat = hand.phase.currentPlayer;
+      const legal = def.legalMoves(hand, seat).length;
+      if (hand.phase.trick.plays.length > 0 && legal >= 2 && legal <= 5) return { hand, seat, legal };
+      hand = applyMove(def, hand, nextMove(def, [tacticianBot, tacticianBot, tacticianBot, tacticianBot], hand, 7));
+    }
+    throw new Error('no 2..5-legal follower position on this seed');
+  }
+
+  function visitTotal(bot: ReturnType<typeof makeStrategistBot>, seat: SeatIndex, legal: number): number {
+    const r = bot.lastReasoning.get(seat)!;
+    expect(r).toBeDefined();
+    // Every legal card was expanded, so the top-5 list holds all root children.
+    expect(r.candidates).toHaveLength(legal);
+    return r.candidates.reduce((sum, c) => sum + c.visits, 0);
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('respects timeBudgetMs even when iterations is unbounded-large', () => {
     const def = whist;
-    const match = makeMatch(def);
-    const hand = dealHand(def, match, mulberry32(7));
-    if (hand.phase.kind !== 'playing') throw new Error('expected playing');
-    const seat = hand.phase.currentPlayer;
+    const { hand, seat, legal } = followerPosition();
+
+    let fakeNow = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => fakeNow++);
 
     const bot = makeStrategistBot({ iterations: 100_000, timeBudgetMs: 50 });
-    const t0 = Date.now();
     const card = bot.chooseCard({ state: hand, def, seat, rng: mulberry32(11) });
-    const elapsed = Date.now() - t0;
 
     // Card must be one of the legal moves for that seat.
     const legalIds = new Set(def.legalMoves(hand, seat).map((c) => c.id));
     expect(legalIds.has(card.id)).toBe(true);
 
-    // Tolerance: budget + 1 iteration's worth of work + check interval.
-    // Empirically a single Whist iteration is well under 5ms; we allow
-    // 300ms ceiling to keep the test stable on noisy CI.
-    expect(elapsed).toBeLessThan(300);
+    // The budget, not the 100k iteration cap, ended the search: exactly one
+    // iteration per elapsed fake millisecond.
+    expect(visitTotal(bot, seat, legal)).toBe(50);
   });
 
   it('still completes when timeBudgetMs is generous and iterations is small', () => {
     // Sanity: a generous time budget with a small iteration count
     // should hit the iteration cap, not the time cap.
     const def = whist;
-    const match = makeMatch(def);
-    const hand = dealHand(def, match, mulberry32(2));
-    if (hand.phase.kind !== 'playing') throw new Error('expected playing');
-    const seat = hand.phase.currentPlayer;
+    const { hand, seat, legal } = followerPosition();
+    let fakeNow = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => fakeNow++);
     const bot = makeStrategistBot({ iterations: 8, timeBudgetMs: 60_000 });
     const card = bot.chooseCard({ state: hand, def, seat, rng: mulberry32(3) });
-    expect(card).toBeDefined();
+    expect(new Set(def.legalMoves(hand, seat).map((c) => c.id)).has(card.id)).toBe(true);
+    expect(visitTotal(bot, seat, legal)).toBe(8);
   });
 });
 
