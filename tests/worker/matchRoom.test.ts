@@ -23,7 +23,7 @@ import {
   PURGE_AFTER_MS,
   type PersistedRoom,
 } from '../../worker/src/MatchRoom.js';
-import { decodeServer, encodeClient, KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE } from '../../src/wire/serialize.js';
+import { decodeServer, encodeClient, KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE, MAX_WIRE_BYTES } from '../../src/wire/serialize.js';
 import { WIRE_VERSION } from '../../src/wire/types.js';
 import type { ClientMessage, ServerMessage } from '../../src/wire/types.js';
 
@@ -948,5 +948,145 @@ describe('MatchRoom: hibernation (D9)', () => {
     expect(sock.closed?.reason).toBe('room purged');
     await room.webSocketClose(sock as unknown as WebSocket, 1000, 'room purged');
     expect(storage.map.size).toBe(0);
+  });
+});
+
+describe('MatchRoom: socket hygiene (F2)', () => {
+  const quiet = () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  };
+  const presenceOf = (sock: FakeSocket) => {
+    const msgs = sock.received();
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const m = msgs[i]!;
+      if ((m.kind === 'state' || m.kind === 'welcome') && m.presence) return m.presence;
+    }
+    throw new Error('no presence seen');
+  };
+
+  it('a socket that speaks for another playerId is closed 1008 and the forged message is not applied', async () => {
+    quiet();
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    // No bots: two humans seated, nothing dealt — so a leave would free a seat.
+    const human = await connectAndJoin(room, 'human', '0');
+    const friend = await connectAndJoin(room, 'friend', '0');
+    human.deliver({ kind: 'leave', playerId: 'friend' });
+    await flush();
+    expect(human.closed).toEqual({ code: 1008, reason: 'playerId mismatch' });
+    // The friend kept its seat (the record, written at the human's close, says so).
+    expect(friend.closed).toBeNull();
+    const rec = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    expect(rec.snapshot.seatBindings.map(([, pid]) => pid)).toContain('friend');
+    // And the friend can still act as itself.
+    friend.deliver({ kind: 'ping', playerId: 'friend', timestamp: 1 });
+    await flush();
+    expect(friend.closed).toBeNull();
+    expect(friend.received().some((m) => m.kind === 'pong')).toBe(true);
+  });
+
+  it('a frame over MAX_WIRE_BYTES is closed 1009 — measured in UTF-8 bytes, not string length', async () => {
+    quiet();
+    const room = newRoom(new FakeStorage());
+    const ascii = await connectAndJoin(room, 'a', '0');
+    await ascii.deliverRaw('x'.repeat(MAX_WIRE_BYTES + 1));
+    expect(ascii.closed).toEqual({ code: 1009, reason: 'message too big' });
+
+    // Two bytes per character: under the cap by .length, over it in bytes.
+    const wide = await connectAndJoin(room, 'b', '0');
+    const frame = 'é'.repeat(MAX_WIRE_BYTES / 2 + 1);
+    expect(frame.length).toBeLessThan(MAX_WIRE_BYTES);
+    await wide.deliverRaw(frame);
+    expect(wide.closed).toEqual({ code: 1009, reason: 'message too big' });
+
+    // A frame at the cap is not "too big" (it fails decoding instead).
+    const edge = await connectAndJoin(room, 'c', '0');
+    await edge.deliverRaw('x'.repeat(MAX_WIRE_BYTES));
+    expect(edge.closed?.code).toBe(1003);
+  });
+
+  it('a frame that does not decode is closed 1003 with the decode failure as the reason', async () => {
+    quiet();
+    const room = newRoom(new FakeStorage());
+    const garbage = await connectAndJoin(room, 'a', '0');
+    await garbage.deliverRaw('{not json');
+    expect(garbage.closed?.code).toBe(1003);
+    expect(garbage.closed?.reason).toMatch(/^decode failed/);
+    expect(garbage.closed?.reason).toBe('decode failed: parse');
+
+    // Well-formed JSON that is not a client message fails the same way.
+    const shapeless = await connectAndJoin(room, 'b', '0');
+    await shapeless.deliverRaw(JSON.stringify({ kind: 'teleport', playerId: 'b' }));
+    expect(shapeless.closed?.code).toBe(1003);
+    expect(shapeless.closed?.reason).toMatch(/^decode failed/);
+  });
+
+  it('a second upgrade for the same playerId supersedes the first (4000); the old socket\'s late close leaves the new one be', async () => {
+    quiet();
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    const first = await connectAndJoin(room, 'human');
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    const res = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'watcher', role: 'spectator' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    const watcher = lastPair!.server;
+    watcher.deliver({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+    await flush();
+    expect(presenceOf(watcher)).toEqual(['connected', 'bot', 'bot', 'bot']);
+
+    // The same tab reconnects (a network blip) before the old socket died.
+    const second = await connectAndJoin(room, 'human');
+    expect(first.closed).toEqual({ code: 4000, reason: 'superseded by reconnect' });
+    expect(second.closed).toBeNull();
+    const welcome = second.received().find((m) => m.kind === 'welcome');
+    expect(welcome?.kind === 'welcome' && welcome.resumed).toBe(true);
+
+    // The runtime delivers the old socket's close later: it no longer owns
+    // the id, so the seat stays connected and no away grace starts.
+    const pushedBefore = second.sent.length;
+    await room.webSocketClose(first as unknown as WebSocket, 4000, 'superseded by reconnect');
+    await flush();
+    expect(presenceOf(watcher)).toEqual(['connected', 'bot', 'bot', 'bot']);
+    await vi.advanceTimersByTimeAsync(AWAY_GRACE_MS + 1000);
+    await flush();
+    expect(presenceOf(watcher)).toEqual(['connected', 'bot', 'bot', 'bot']);
+    expect(presenceOf(second)).toEqual(['connected', 'bot', 'bot', 'bot']);
+
+    // And the new socket is still the sink: the human's move is answered on it.
+    const { view, stateVersion } = lastView(second);
+    if (view === null || view.kind !== 'seated' || view.phase.kind !== 'playing') {
+      throw new Error('expected the human on turn in a playing phase');
+    }
+    const lead = view.phase.trick.leadSuit;
+    const card = view.hand.find((c) => lead === null || c.suit === lead) ?? view.hand[0]!;
+    second.deliver({ kind: 'move', playerId: 'human', seq: 0, basedOnStateVersion: stateVersion, move: { kind: 'play', seat: 0, card } });
+    await flush();
+    expect(second.sent.length).toBeGreaterThan(pushedBefore);
+    expect(lastView(second).stateVersion).toBe(stateVersion + 1);
+    expect(second.closed).toBeNull();
+  });
+
+  it('the alarm re-arms from a recently active socket\'s lastSeen instead of releasing the room', async () => {
+    quiet();
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    const sock = await connectAndJoin(room, 'human', '0');
+    // Four minutes later the socket speaks; seven minutes after that the alarm fires.
+    vi.setSystemTime(Date.now() + 4 * 60 * 1000);
+    const spokeAt = Date.now();
+    sock.deliver({ kind: 'ping', playerId: 'human', timestamp: 1 });
+    await flush();
+    vi.setSystemTime(spokeAt + 7 * 60 * 1000);
+    await room.alarm();
+    await flush();
+    expect(sock.closed).toBeNull();
+    expect(storage.alarmAt).toBe(spokeAt + IDLE_TIMEOUT_MS);
+    // The room is still live: the socket is still answered.
+    sock.deliver({ kind: 'ping', playerId: 'human', timestamp: 2 });
+    await flush();
+    expect(sock.received().filter((m) => m.kind === 'pong')).toHaveLength(2);
+    expect(sock.closed).toBeNull();
   });
 });

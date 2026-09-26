@@ -501,6 +501,28 @@ describe('WebSocketRemoteTransport: browser wake events', () => {
     return transport;
   }
 
+  it("window 'offline' drops an open socket at once; the 'online' after it reconnects (F1)", async () => {
+    const transport = defaultTransport();
+    current = transport;
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+    expect(transport.status).toBe('open');
+    // DevTools' offline emulation, or a real outage the socket has not
+    // noticed yet: the socket never reports a close.
+    globals.win.dispatchEvent(new Event('offline'));
+    expect(transport.status).toBe('reconnecting');
+    expect(instances[0]!.readyState).toBe(MockWebSocket.CLOSED);
+    globals.win.dispatchEvent(new Event('online'));
+    expect(instances).toHaveLength(2);
+    instances[1]!.simulateOpen();
+    expect(transport.status).toBe('open');
+    // 'offline' while not open is inert.
+    transport.close();
+    globals.win.dispatchEvent(new Event('offline'));
+    expect(instances).toHaveLength(2);
+  });
+
   it("window 'online' during backoff spawns an attempt immediately", async () => {
     await openAndDrop();
     expect(instances).toHaveLength(1);

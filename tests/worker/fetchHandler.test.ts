@@ -12,6 +12,7 @@ import worker, {
   upgradeLimiter,
   type Env,
 } from '../../worker/src/index.js';
+import { MAX_IDENTITY_LENGTH } from '../../src/wire/types.js';
 
 interface Recorded {
   readonly name: string;
@@ -171,5 +172,114 @@ describe('/healthz and /admin/purge (D6)', () => {
     expect(calls[0]).toEqual({ name: 'whist:abc123', url: 'https://do/purge', method: 'POST' });
     const bad = new Request('https://w.example/admin/purge?game=euchre&match=x', { method: 'POST', headers: { Authorization: 'Bearer s3cret' } });
     expect((await worker.fetch(bad, env)).status).toBe(400);
+  });
+});
+
+
+describe('remaining fetch-handler gaps (F2)', () => {
+  const preflight = (path: string, origin: string | null) =>
+    new Request(`https://w.example${path}`, {
+      method: 'OPTIONS',
+      headers: origin === null ? {} : { Origin: origin, 'Access-Control-Request-Method': 'GET' },
+    });
+
+  it('answers a CORS preflight 204 with no body, echoing only an allowlisted origin', async () => {
+    const { env, calls } = fakeEnv({ ALLOWED_ORIGINS: UI });
+    const ok = await worker.fetch(preflight('/api/lobby/create-match', UI), env);
+    expect(ok.status).toBe(204);
+    expect(await ok.text()).toBe('');
+    expect(ok.headers.get('Access-Control-Allow-Origin')).toBe(UI);
+    expect(ok.headers.get('Vary')).toBe('Origin');
+    expect(ok.headers.get('Access-Control-Allow-Methods')).toBe('GET, OPTIONS');
+    expect(ok.headers.get('Access-Control-Allow-Headers')).toBe('Content-Type');
+    // A foreign origin still gets its 204 (the preflight is answered before
+    // any routing) but no grant, so the browser blocks the real request.
+    const foreign = await worker.fetch(preflight('/api/lobby/create-match', 'https://evil.example'), env);
+    expect(foreign.status).toBe(204);
+    expect(foreign.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    expect(foreign.headers.get('Vary')).toBeNull();
+    // Preflights never reach a Durable Object, not even on the room route.
+    const onRoom = await worker.fetch(preflight('/match/whist/abc123/ws?playerId=p1', UI), env);
+    expect(onRoom.status).toBe(204);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('a preflight without an allowlist: 204 and no grant, or \'*\' under DEV_MODE', async () => {
+    const closed = await worker.fetch(preflight('/healthz', UI), fakeEnv().env);
+    expect(closed.status).toBe(204);
+    expect(closed.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    const dev = await worker.fetch(preflight('/healthz', null), fakeEnv({ DEV_MODE: '1' }).env);
+    expect(dev.status).toBe(204);
+    expect(dev.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    expect(dev.headers.get('Vary')).toBeNull();
+  });
+
+  it('clientIp: CF-Connecting-IP wins over X-Forwarded-For', async () => {
+    const { env } = fakeEnv({ ALLOWED_ORIGINS: UI });
+    const req = (headers: Record<string, string>) =>
+      new Request('https://w.example/api/lobby/create-match?game=whist', { headers });
+    for (let i = 0; i < CREATE_MATCH_LIMIT; i++) {
+      expect((await worker.fetch(req({ 'CF-Connecting-IP': '198.51.100.20', 'X-Forwarded-For': '198.51.100.30' }), env)).status).toBe(200);
+    }
+    // The CF address was charged, the forwarded one was not.
+    expect((await worker.fetch(req({ 'CF-Connecting-IP': '198.51.100.20', 'X-Forwarded-For': '198.51.100.99' }), env)).status).toBe(429);
+    expect((await worker.fetch(req({ 'X-Forwarded-For': '198.51.100.30' }), env)).status).toBe(200);
+  });
+
+  it('clientIp: without CF-Connecting-IP, the first X-Forwarded-For hop (trimmed) is the key', async () => {
+    const { env } = fakeEnv({ ALLOWED_ORIGINS: UI });
+    const req = (xff: string) =>
+      new Request('https://w.example/api/lobby/create-match?game=whist', { headers: { 'X-Forwarded-For': xff } });
+    for (let i = 0; i < CREATE_MATCH_LIMIT; i++) {
+      expect((await worker.fetch(req(' 203.0.113.50 , 10.0.0.1'), env)).status).toBe(200);
+    }
+    expect((await worker.fetch(req('203.0.113.50'), env)).status).toBe(429);
+    // The proxy hop behind it was never a key.
+    expect((await worker.fetch(req('10.0.0.1'), env)).status).toBe(200);
+  });
+
+  it('clientIp: with neither header every request shares one \'unknown\' bucket', async () => {
+    const { env } = fakeEnv({ ALLOWED_ORIGINS: UI });
+    const bare = () => new Request('https://w.example/api/lobby/create-match?game=whist');
+    for (let i = 0; i < CREATE_MATCH_LIMIT; i++) expect((await worker.fetch(bare(), env)).status).toBe(200);
+    expect((await worker.fetch(bare(), env)).status).toBe(429);
+    // A request that does carry an address is not in that bucket.
+    const addressed = new Request('https://w.example/api/lobby/create-match?game=whist', { headers: { 'CF-Connecting-IP': '198.51.100.77' } });
+    expect((await worker.fetch(addressed, env)).status).toBe(200);
+  });
+
+  it('refuses an over-long playerId (400) without touching a Durable Object', async () => {
+    const { env, calls } = fakeEnv({ ALLOWED_ORIGINS: UI });
+    const long = 'p'.repeat(MAX_IDENTITY_LENGTH + 1);
+    const res = await worker.fetch(upgrade(UI, '1.1.1.2', `/match/whist/abc/ws?playerId=${long}`), env);
+    expect(res.status).toBe(400);
+    expect(await res.text()).toBe('playerId too long');
+    const atCap = 'p'.repeat(MAX_IDENTITY_LENGTH);
+    expect((await worker.fetch(upgrade(UI, '1.1.1.2', `/match/whist/abc/ws?playerId=${atCap}`), env)).status).toBe(204);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('answers 404 for an unknown path and for create-match of an unknown game, issuing nothing', async () => {
+    const { env, calls } = fakeEnv({ ALLOWED_ORIGINS: UI });
+    const nowhere = await worker.fetch(new Request('https://w.example/nope', { headers: { Origin: UI } }), env);
+    expect(nowhere.status).toBe(404);
+    expect(nowhere.headers.get('Access-Control-Allow-Origin')).toBe(UI);
+    // A route-shaped path with an illegal id character is not the room route.
+    expect((await worker.fetch(upgrade(UI, '1.1.1.3', '/match/whist/a.b/ws?playerId=p'), env)).status).toBe(404);
+    const game = await worker.fetch(new Request('https://w.example/api/lobby/create-match?game=euchre'), env);
+    expect(game.status).toBe(404);
+    expect(await game.text()).toBe('unknown game: euchre');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('/healthz is JSON with exactly ok, version, sha and the current ts', async () => {
+    const res = await worker.fetch(new Request('https://w.example/healthz'), fakeEnv({ APP_VERSION: '3.0.0', GIT_SHA: 'def5678' }).env);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('application/json');
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(['ok', 'sha', 'ts', 'version']);
+    expect(body['ok']).toBe(true);
+    expect(typeof body['ts']).toBe('number');
+    expect(Math.abs((body['ts'] as number) - Date.now())).toBeLessThan(5_000);
   });
 });

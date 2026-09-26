@@ -28,10 +28,13 @@ function inviteUrl(wsUrl: string, gameId: string, role?: 'spectator'): string {
 
 async function openFresh(page: Page, url: string): Promise<void> {
   // Every test starts from empty storage: no resumed local match, no stale
-  // remote settings, and a fresh per-tab playerId.
+  // remote settings, and a fresh per-tab playerId. Once per tab: a reload
+  // (F1) must find what the first load saved.
   await page.addInitScript(() => {
+    if (window.sessionStorage.getItem('pw-fresh') !== null) return;
     window.localStorage.clear();
     window.sessionStorage.clear();
+    window.sessionStorage.setItem('pw-fresh', '1');
   });
   await page.goto(url);
 }
@@ -89,4 +92,57 @@ test('a spectator link watches the table without a seat', async ({ browser }) =>
 
   await playerContext.close();
   await watcherContext.close();
+});
+
+// ─── Reconnects (V3_HARDENING_PLAN F1) ─────────────────────────────────────
+// Each case waits for our turn first: the table is then frozen until we
+// play (the bots only act on theirs), so "the same hand" is well-defined.
+
+/** Take a seat at a fresh bot-filled table and wait until it is our turn. */
+async function seatedOnTurn(page: Page, gameId = 'whist'): Promise<{ ws: string; roomId: string }> {
+  const ws = freshRoom(gameId);
+  await openFresh(page, inviteUrl(ws, gameId));
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('button', { name: /^Play / }).first()).toBeVisible({ timeout: 10_000 });
+  return { ws, roomId: ws.split('/').at(-2)! };
+}
+
+/** What the viewer holds, as the fan renders it (rank + suit glyphs, in order). */
+const handText = (page: Page) => page.getByLabel(/^Your hand: \d+ cards?$/).innerText();
+
+test('offline mid-hand: the banner says so, and coming back resumes the same hand', async ({ page, context }) => {
+  await seatedOnTurn(page);
+  const before = await handText(page);
+  await context.setOffline(true);
+  await expect(page.getByText(/Reconnecting…|Connecting…|Connection lost/)).toBeVisible({ timeout: 15_000 });
+  await context.setOffline(false);
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Reconnecting…|Connecting…|Connection lost/)).toHaveCount(0);
+  expect(await handText(page)).toBe(before);
+  // And the seat is still ours to play.
+  await expect(page.getByRole('button', { name: /^Play / }).first()).toBeVisible({ timeout: 10_000 });
+});
+
+test('a reload mid-match keeps the seat and the cards', async ({ page }) => {
+  await seatedOnTurn(page);
+  const before = await handText(page);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: /trystero · remote/i })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 10_000 });
+  expect(await handText(page)).toBe(before);
+  await expect(page.getByRole('button', { name: /^Play / }).first()).toBeVisible({ timeout: 10_000 });
+});
+
+test('a server restart mid-hand: the browser reconnects to the restored room, same hand, and play goes on', async ({ page }) => {
+  const { roomId } = await seatedOnTurn(page);
+  const before = await handText(page);
+  const restart = await page.request.post(`http://127.0.0.1:${ROOM_PORT}/__restart?game=whist&room=${roomId}`);
+  expect(restart.status()).toBe(204);
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 20_000 });
+  expect(await handText(page)).toBe(before);
+  // The restored room plays on: our card goes through, the bots answer.
+  const cards = await page.getByLabel(/^Your hand: \d+ cards?$/).getAttribute('aria-label');
+  const count = Number(/(\d+) cards?/.exec(cards ?? '')![1]);
+  await page.getByRole('button', { name: /^Play / }).first().click();
+  await expect(page.getByLabel(new RegExp(`^Your hand: ${count - 1} cards?$`))).toBeVisible({ timeout: 10_000 });
 });

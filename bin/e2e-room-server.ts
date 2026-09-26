@@ -15,6 +15,13 @@
 // steward's grace is short (E2E_AWAY_GRACE_MS, default 8 s) so a spec can
 // watch a stand-in take an away seat.
 //
+// `POST /__restart?game=:gameId&room=:roomId` stands in for a Worker restart
+// (a deploy, an eviction): the room's snapshot goes through JSON as it would
+// through Durable Object storage, every socket is closed 1012, and the room
+// is rebuilt from the snapshot — the bots resume under their ids and every
+// human's grace re-arms, exactly as MatchRoom.restoreRoom does. F1's e2e
+// spec drives a browser through it mid-hand.
+//
 // Not a production server: no heartbeat, no backpressure, no origin checks.
 // Those live in src/server/transport/WsServer.ts and worker/src/.
 //
@@ -68,10 +75,40 @@ function roomFor(gameId: string, roomId: string): Room | null {
   return room;
 }
 
+/** Simulate a restart of one room (see the header). False when there is no such room. */
+function restartRoom(gameId: string, roomId: string): boolean {
+  const key = `${gameId}:${roomId}`;
+  const old = rooms.get(key);
+  const def = GAMES[gameId as keyof typeof GAMES];
+  if (!old || !def) return false;
+  const snapshot = JSON.parse(JSON.stringify(old.server.snapshot())) as ReturnType<InProcessServer['snapshot']>;
+  const botIds = old.bots.botIds;
+  // Forget the room first, so the sockets' closes release nothing live.
+  rooms.delete(key);
+  old.bots.stop();
+  old.steward.stop();
+  old.server.dispose();
+  for (const ws of old.sockets.values()) ws.close(1012, 'service restart');
+  const seed = (Date.now() ^ 0x7e57) >>> 0;
+  const server = InProcessServer.restore({ def, rng: mulberry32(seed), handSummaryMs: HAND_SUMMARY_MS }, snapshot);
+  const bots = fillSeatsWithBots(server, { def, count: botIds.length, seed, resume: botIds });
+  const steward = attachSeatSteward(server, { def, awayGraceMs: AWAY_GRACE_MS, seed: seed ^ 0x5eed });
+  steward.armAllAway();
+  rooms.set(key, { server, bots, steward, sockets: new Map<string, WebSocket>() });
+  return true;
+}
+
 const http = createServer((req, res) => {
   if (req.url === '/healthz') {
     res.writeHead(200, { 'content-type': 'text/plain' });
     res.end('ok');
+    return;
+  }
+  const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+  if (req.method === 'POST' && url.pathname === '/__restart') {
+    const ok = restartRoom(url.searchParams.get('game') ?? '', url.searchParams.get('room') ?? '');
+    res.writeHead(ok ? 204 : 404);
+    res.end();
     return;
   }
   res.writeHead(404);

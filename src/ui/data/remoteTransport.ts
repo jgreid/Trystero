@@ -147,7 +147,11 @@ export class WebSocketRemoteTransport implements RemoteTransport {
   private reconnectAttempts = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private openResolvers: { resolve: () => void; reject: (e: Error) => void } | null = null;
-  private wake: { readonly online: () => void; readonly visibility: () => void } | null = null;
+  private wake: {
+    readonly online: () => void;
+    readonly offline: () => void;
+    readonly visibility: () => void;
+  } | null = null;
   /** When the socket currently CONNECTING was created (ms); the wake events leave a fresh one alone. */
   private connectingSince = 0;
   /** `reconnectNow()` may abort a CONNECTING socket once per attempt; the replacement gets its chance. */
@@ -326,9 +330,29 @@ export class WebSocketRemoteTransport implements RemoteTransport {
     const visibility = (): void => {
       if (document.visibilityState === 'visible') wake();
     };
+    // The browser says the network is gone: an open socket is dead even if
+    // it has not noticed (its close can take tens of seconds, or — under
+    // DevTools' offline emulation — never come). Drop it now, so the banner
+    // says so at once and the `online` that follows reconnects straight away.
+    const offline = (): void => {
+      if (this.currentStatus !== 'open' || this.ws === null) return;
+      const dead = this.ws;
+      dead.onopen = null;
+      dead.onmessage = null;
+      dead.onerror = null;
+      dead.onclose = null;
+      this.ws = null;
+      try {
+        dead.close();
+      } catch {
+        // Ignore — it may already be gone.
+      }
+      this.scheduleReconnect();
+    };
     window.addEventListener('online', wake);
+    window.addEventListener('offline', offline);
     document.addEventListener('visibilitychange', visibility);
-    this.wake = { online: wake, visibility };
+    this.wake = { online: wake, offline, visibility };
   }
 
   private removeWakeListeners(): void {
@@ -336,6 +360,7 @@ export class WebSocketRemoteTransport implements RemoteTransport {
     if (w === null) return;
     this.wake = null;
     window.removeEventListener('online', w.online);
+    window.removeEventListener('offline', w.offline);
     document.removeEventListener('visibilitychange', w.visibility);
   }
 
