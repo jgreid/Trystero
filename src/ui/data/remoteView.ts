@@ -13,7 +13,6 @@ import type { HandState, SeatIndex } from '../../core/types.js';
 import { controllerOf } from '../../core/types.js';
 
 export type SeatTupleStr = readonly [string, string, string, string];
-export type SeatTupleNum = readonly [number, number, number, number];
 
 /**
  * Display names for the four seats from our perspective. The wire protocol
@@ -38,23 +37,6 @@ export function remoteSeatNames(seat: SeatIndex | null): SeatTupleStr {
 export function remoteSeatStrategies(seat: SeatIndex | null): SeatTupleStr {
   const id = (i: SeatIndex): string => (i === seat ? 'human' : 'remote');
   return [id(0), id(1), id(2), id(3)];
-}
-
-/** Tricks won per seat, tallied from completed tricks. */
-export function tricksWonBySeat(hand: HandState): SeatTupleNum {
-  const c: [number, number, number, number] = [0, 0, 0, 0];
-  for (const t of hand.completedTricks) c[t.winner]++;
-  return c;
-}
-
-/** Card counts per seat (public information, present even for hidden hands). */
-export function handCountsBySeat(hand: HandState): SeatTupleNum {
-  return [
-    hand.hands[0].length,
-    hand.hands[1].length,
-    hand.hands[2].length,
-    hand.hands[3].length,
-  ];
 }
 
 /** What, if anything, the seated viewer may do in the current phase. */

@@ -253,6 +253,132 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Changed — one table shell for both apps (V3_HARDENING_PLAN E10)
+
+- **Shared pieces.** `App` (local) and `RemoteApp` now render the same
+  pieces. Each was previously written out twice (P1):
+  - `useTrickAnnouncer` for the screen reader;
+  - `<Sidebar>`: the auction ledger, the scoreboard for the game,
+    vulnerability, and the match badge;
+  - `<PhasePickers>`: the bid picker and auction box, with "your bid" or
+    "P2 bids";
+  - `<ActionDock>`: the pass picker, Bridge's dummy, a human dummy's view of
+    a bot declarer's cards, and the hand fan. It keeps the inert, dimmed
+    controls while a reconnect is pending;
+  - `<AppShell>` and `<Notice>`: the page, the announcer, and the banners
+    under the header;
+  - a `<Header>` that takes its title and buttons as children. Remote play
+    now uses it, so it gains the post horn and the same button style.
+- **One copy of each helper.** `data/tableCounts.ts` holds the one
+  `tricksWonBySeat` / `handCountsBySeat` / `passReceiverName`. They replace
+  four copies of `countTricks` and two of `passReceiverName`.
+- **Size.** `App.tsx` goes from 906 to 725 lines. The remote board goes from
+  about 245 lines to 150. `RemoteApp.tsx` goes from 1347 to 1164, not the
+  plan's "half": what remains is remote-only (waiting panel, invite row,
+  diagnostics, session actions, play again, connection banner).
+- **One behaviour change.** In remote play, the viewer who is Bridge's
+  dummy no longer sees a second copy of their own hand above the fan. Local
+  play already worked this way.
+- **Tests.** `ui/tableShell.test.tsx` covers:
+  - the announcer: no replay on mount, a repeat winner re-announced, phase
+    lines;
+  - the sidebar per game;
+  - the picker labels;
+  - the dock's Bridge wiring: the declarer plays the dummy, a defender only
+    sees it, the dummy sees its own fan plus a bot declarer's cards;
+  - the inert pass picker offline;
+  - the header;
+  - the tallies.
+
+  `ui/remoteView.test.ts` now imports the tallies from `tableCounts`.
+
+### Changed — bots think off the main thread (V3_HARDENING_PLAN E9)
+
+- **A Web Worker for bot decisions (U6).** The local table's bots now
+  decide in `src/ui/workers/bot.worker.ts`. A Strategist search no longer
+  freezes taps and animations. On a phone-speed CPU that search is 200–350
+  ms a move for the IS-MCTS in the non-Bridge games (which has no time
+  budget), and up to 500 ms for Bridge's PIMC.
+  - The worker and the in-thread path run the same `runBotRequest`
+    (`botProtocol.ts`), so a move is the same either way for a fixed seed.
+  - The seat's PRNG is sent as its state word and comes back advanced.
+  - The Strategist's reasoning comes back with the move, so the reasoning
+    peek works in both modes (`botReasoning`).
+  - The worker loads the Bridge solver on its own side.
+- **The fallback is exactly the old behaviour.** `BotRunner`
+  (`ui/data/botRunner.ts`) thinks in-thread, and answers synchronously,
+  whenever there is no `Worker`. That covers jsdom, a browser that refuses
+  the worker, and a worker that crashed; a crashed worker's pending
+  requests are answered in-thread.
+- **`useMatch`** drops a worker answer that arrives after the table moved
+  on (a reset, a game switch, or the watchdog's own move). The per-phase
+  dispatch moved to `bots/chooseMove.ts`.
+- **Bundle.** The worker is its own chunk: 22.9 KB gz, budget 28, loaded on
+  the first bot turn. The main chunk grows 0.6 KB.
+- **Tests.**
+  - `ui/botWorker.test.tsx`:
+    - the protocol makes the in-thread decisions and PRNG stream for three
+      bots in three games;
+    - failures come back as `ok: false`;
+    - the Bridge play is loaded before the Strategist plays;
+    - `BotRunner` in-thread, through a Worker, and after a crash;
+    - `useMatch` plays a trick through a fake Worker and drops an answer
+      held across a reset.
+  - `e2e/botWorker.spec.ts`: four Hearts Strategists at 6× CPU throttle
+    leave under 1.2 s of main-thread stalls over two tricks. That was 0.3 s
+    with the worker and 2.2 s in-thread when it was written. It does not use
+    the Long Tasks API, because Chromium reports the worker's tasks to the
+    page.
+
+### Changed — the Worker hibernates (V3_HARDENING_PLAN D9)
+
+- **Hibernatable sockets.** `MatchRoom` accepts its sockets with
+  `state.acceptWebSocket` and handles them in `webSocketMessage` /
+  `webSocketClose` / `webSocketError`. A quiet room is now evicted from
+  memory while its sockets stay connected, and is not billed for that
+  time. A quiet room is one with a human thinking, or a table of open tabs
+  over dinner.
+- **Waking.** Each socket carries a small `SocketAttachment`: its player id,
+  its role, whether it is watching, when it last spoke, and whether its
+  match ended. The next event wakes a fresh instance, and `wake()` rebuilds
+  the room.
+  - It restores the room from the record, as a restart does.
+  - It re-attaches every open socket and re-subscribes the watchers
+    (`InProcessServer.resubscribe`), without sending anything to a client.
+  - A socket of a finished match is closed `1000 match over`.
+  - The close that answers the room's own release does not wake it again.
+- **A constant keepalive.** The browser's 45 s heartbeat is now the text
+  frame `ping`, answered `pong` (`KEEPALIVE_REQUEST` / `KEEPALIVE_RESPONSE`).
+  The Worker registers the pair with `setWebSocketAutoResponse`, so the
+  runtime answers it without waking the room. `WsServer` and the e2e room
+  server answer it too. It is outside the JSON protocol and costs no
+  message budget. The JSON `ping` / `pong` stays for timestamped round
+  trips, and older browsers that still send it keep working.
+  `RemoteTransport` gains an optional `keepalive()`.
+- **The idle sweep counts sockets, not messages.** The alarm closes a
+  socket that has sent neither a message nor a keepalive for 10 minutes
+  (`1001 idle timeout`, logged `socket-idle`). The room is released, with
+  its record kept, once no socket is left and it has been quiet that long.
+  A room of open tabs is no longer evicted just for being quiet.
+- **Timers are not moved to the alarm.** Paced bot moves, the hand-summary
+  hold, the away grace and the post-match release stay `setTimeout`s. A
+  pending timer keeps the object awake, and all four are short. An eviction
+  re-derives them: the hold is re-armed, the bots resume, and humans with no
+  open socket get a fresh grace. The plan's single-alarm scheduler is not
+  needed.
+- **Tests.**
+  - The fake runtime in `worker/matchRoom.test.ts` now implements the
+    Hibernation API: accepted sockets, attachments and the auto-response.
+    A second instance on the same state is the woken object.
+  - New cases: a wake with no handshake where play continues; a watcher
+    still subscribed after a wake; a close that wakes the room and starts
+    the grace; keepalives holding a socket open while a silent one is
+    closed, then the release; the fallback keepalive costs no budget; a
+    finished match's sockets closed on a wake; a release's close not waking
+    the room.
+  - `server/wsServer.test.ts` and `ui/webSocketTransport.test.ts` cover the
+    keepalive pair.
+
 ### Fixed — robustness, touch and accessibility (V3_HARDENING_PLAN E7/E8/E11)
 
 - **A failing bot can't wedge the table (E7, K10).**

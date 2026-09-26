@@ -66,7 +66,6 @@ import type { JSX } from 'react';
 import { finalizeHand } from '../core/engine.js';
 import {
   GAME_CATALOG,
-  scoreboardKind,
   type GameId,
 } from './data/gameCatalog.js';
 import type { RemoteRole, SettingsSnapshot } from './data/persistence.js';
@@ -87,27 +86,16 @@ import { CopyButton } from './components/CopyButton.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { botCountFromRoomUrl, createRemoteMatch, lobbyBaseForRoom } from './data/lobby.js';
-import {
-  handCountsBySeat,
-  remoteActionState,
-  remoteSeatNames,
-  remoteSeatStrategies,
-  tricksWonBySeat,
-} from './data/remoteView.js';
-import { passReceiver } from './data/seatPosition.js';
-import { AuctionBox } from './components/AuctionBox.js';
-import { AuctionLedger } from './components/AuctionLedger.js';
-import { BidPicker } from './components/BidPicker.js';
-import { DummyHand } from './components/DummyHand.js';
-import { HandFan } from './components/HandFan.js';
+import { remoteActionState, remoteSeatNames, remoteSeatStrategies } from './data/remoteView.js';
 import { HandSummaryModal } from './components/HandSummaryModal.js';
-import { VulnerabilityBadge } from './components/VulnerabilityBadge.js';
 import { LiveAnnouncer } from './components/LiveAnnouncer.js';
-import { MatchBadge } from './components/MatchBadge.js';
-import { PassPicker } from './components/PassPicker.js';
+import { AppShell, Notice } from './components/AppShell.js';
+import { Header, HeaderButton } from './components/Header.js';
+import { Sidebar } from './components/Sidebar.js';
+import { ActionDock, PhasePickers } from './components/ActionDock.js';
+import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
+import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { Table } from './components/Table.js';
-import { TricksBoard } from './components/TricksBoard.js';
-import { HeartsBoard, SuitPulse, SuitsBoard } from './components/scoreboards.js';
 import type {
   Call,
   Card,
@@ -265,58 +253,18 @@ function RemoteFrame({
   readonly children: React.ReactNode;
 }): JSX.Element {
   return (
-    <div
-      className="min-h-screen px-4 py-4 font-sans lg:px-6 lg:py-5"
-      style={{ background: 'var(--t-bg)', color: 'var(--t-text)' }}
-    >
-      <header
-        className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b pb-2"
-        style={{ borderColor: 'var(--t-border-soft)' }}
-      >
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
-          <h1 className="font-serif text-3xl italic" style={{ color: 'var(--t-gold-bright)' }}>
-            Trystero · Remote
-          </h1>
-          <span
-            className="text-xs uppercase tracking-widest"
-            style={{ color: 'var(--t-text-muted)', letterSpacing: '0.2em' }}
-          >
-            · {gameName}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
+    <AppShell
+      header={
+        <Header gameName={gameName} title="Trystero · Remote">
           <StatusPill status={status} connected={connected} />
           {actions}
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
-            style={{
-              background: 'transparent',
-              color: 'var(--t-text-muted)',
-              borderColor: 'var(--t-border-mid)',
-              fontFamily: 'Outfit, sans-serif',
-            }}
-          >
-            settings
-          </button>
-          <button
-            type="button"
-            onClick={onSwitchToLocal}
-            className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
-            style={{
-              background: 'transparent',
-              color: 'var(--t-text-muted)',
-              borderColor: 'var(--t-border-mid)',
-              fontFamily: 'Outfit, sans-serif',
-            }}
-          >
-            back to local
-          </button>
-        </div>
-      </header>
+          <HeaderButton onClick={onOpenSettings}>settings</HeaderButton>
+          <HeaderButton onClick={onSwitchToLocal}>back to local</HeaderButton>
+        </Header>
+      }
+    >
       {children}
-    </div>
+    </AppShell>
   );
 }
 
@@ -500,7 +448,7 @@ function RemoteSession({
       )}
 
       {matchOver && match !== null && (
-        <Banner tone="gold">
+        <Notice tone="gold">
           <span>{describeMatchEnd(matchEnd, match.winners, seat)}</span>
           {seat !== null && onChangeRoom && (
             <PlayAgain
@@ -510,11 +458,11 @@ function RemoteSession({
               onChangeRoom={onChangeRoom}
             />
           )}
-        </Banner>
+        </Notice>
       )}
       {settingsModal}
       {error !== null && !matchOver && (
-        <Banner tone="rose">
+        <Notice tone="rose">
           <span>{error.text}</span>
           {error.action !== undefined && (error.action === 'reload' || onChangeSettings) && (
             <button
@@ -526,7 +474,7 @@ function RemoteSession({
               {error.actionLabel}
             </button>
           )}
-        </Banner>
+        </Notice>
       )}
 
       {hand !== null && match !== null ? (
@@ -627,38 +575,11 @@ function RemoteBoard({
   const viewerSeat = (seat ?? 0) as SeatIndex;
   const playerNames = remoteSeatNames(seat);
   const seatStrategies = remoteSeatStrategies(seat);
-  const tricksWon = tricksWonBySeat(hand);
-  const handCounts = handCountsBySeat(hand);
   const scores = match.cumulativeScores as readonly [number, number, number, number];
-  const board = scoreboardKind[gameId];
   const action = remoteActionState(hand, seat);
-
   const lastTrick: CompletedTrick | null =
     hand.completedTricks.length > 0 ? hand.completedTricks.at(-1)! : null;
-
-  // ─── ARIA live announcer: trick winners + phase transitions ──────────────
-  const lastAnnouncedTrick = useRef(hand.completedTricks.length);
-  const lastAnnouncedPhase = useRef(hand.phase.kind);
-  const [announcement, setAnnouncementState] = useState({ text: '', seq: 0 });
-  // Nonce so a repeated identical announcement still re-announces (see LiveAnnouncer).
-  const setAnnouncement = (text: string) => setAnnouncementState((a) => ({ text, seq: a.seq + 1 }));
-  useEffect(() => {
-    if (hand.completedTricks.length > lastAnnouncedTrick.current) {
-      lastAnnouncedTrick.current = hand.completedTricks.length;
-      const winner = lastTrick?.winner;
-      if (winner !== undefined) setAnnouncement(`${playerNames[winner]} wins the trick.`);
-    } else if (hand.completedTricks.length < lastAnnouncedTrick.current) {
-      // A fresh hand was dealt — reset the tracker.
-      lastAnnouncedTrick.current = hand.completedTricks.length;
-    }
-    if (hand.phase.kind !== lastAnnouncedPhase.current) {
-      lastAnnouncedPhase.current = hand.phase.kind;
-      if (hand.phase.kind === 'bidding') setAnnouncement('Bidding phase.');
-      else if (hand.phase.kind === 'auction') setAnnouncement('Auction phase.');
-      else if (hand.phase.kind === 'passing') setAnnouncement('Passing phase.');
-      else if (hand.phase.kind === 'scoring') setAnnouncement('Hand complete.');
-    }
-  }, [hand, lastTrick, playerNames]);
+  const announcement = useTrickAnnouncer(hand, playerNames);
 
   // ─── Action handlers ─────────────────────────────────────────────────────
   const onBid = (bid: number) => {
@@ -684,16 +605,9 @@ function RemoteBoard({
     if (controller !== seat) return;
     submitMove({ kind: 'play', seat: cp, card });
   };
-
-  const contract = hand.contract ?? null;
-  const viewerIsDeclarer = contract != null && contract.declarer === viewerSeat;
-  const dummyExposed = hand.phase.kind === 'playing' && hand.exposedSeat != null;
-  const auctionCalls = hand.phase.kind === 'auction' ? hand.phase.calls : hand.auctionRecord ?? [];
-  const showAuctionLedger =
-    def.auction != null && (hand.phase.kind === 'auction' || auctionCalls.length > 0);
-  const showHandFan =
-    seat !== null &&
-    (hand.phase.kind === 'playing' || hand.phase.kind === 'bidding' || hand.phase.kind === 'auction');
+  // Nothing can be played while the socket is down, a move is unconfirmed,
+  // the match is over or the finished trick is still on the felt.
+  const tableFree = connected && !inFlight && !matchOver && !trickHoldActive;
 
   return (
     <>
@@ -705,8 +619,8 @@ function RemoteBoard({
             gameId={gameId}
             playerNames={playerNames}
             scores={scores}
-            tricksWon={tricksWon}
-            handCounts={handCounts}
+            tricksWon={tricksWonBySeat(hand)}
+            handCounts={handCountsBySeat(hand)}
             lastTrick={lastTrick}
             resolvedTrick={trickHoldActive ? lastTrick : null}
             trickHoldActive={trickHoldActive}
@@ -719,135 +633,72 @@ function RemoteBoard({
             {...(presence ? { presence } : {})}
           />
         </main>
-
-        <aside className="order-2 space-y-3">
-          {showAuctionLedger && (
-            <AuctionLedger
-              calls={auctionCalls}
-              dealer={hand.dealer}
-              viewerSeat={viewerSeat}
-              playerNames={playerNames}
-              contract={contract}
-              toCall={hand.phase.kind === 'auction' ? hand.phase.toCall : null}
-              complete={hand.phase.kind !== 'auction'}
-            />
-          )}
-          {board === 'tricks' && (
-            <TricksBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />
-          )}
-          {board === 'suits' && (
-            <>
-              <SuitsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />
-              <SuitPulse state={hand} />
-            </>
-          )}
-          {board === 'avoidance' && (
-            <HeartsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />
-          )}
-          {hand.vulnerability && (
-            <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />
-          )}
-          <MatchBadge
-            handNumber={hand.handNumber}
-            targetScore={match.targetScore}
-            lowScoreWins={def.lowScoreWins}
-            currentHandSize={def.handSize(hand.handNumber)}
-            handSizeVaries={gameId === 'diminishingWhist'}
-          />
-        </aside>
+        <Sidebar
+          def={def}
+          gameId={gameId}
+          hand={hand}
+          match={match}
+          playerNames={playerNames}
+          viewerSeat={viewerSeat}
+          className="order-2 space-y-3"
+        />
       </div>
 
       {/* Phase-action widgets for the seated viewer. */}
       {seat !== null && !matchOver && (
-        // `t-fan-dock`: sticky along the bottom edge below 768 px (theme.css).
-        <div className="t-fan-dock mt-4 flex flex-col items-center gap-3">
-          {inFlight ? (
-            // E3: say where the move is. Queued = it never left this device and
-            // goes out on the reconnect (or not, if cancelled); otherwise it
-            // was sent and the server's answer is what we wait for.
-            <p
-              className="flex flex-wrap items-center justify-center gap-2 text-xs uppercase tracking-widest"
-              style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
-            >
-              {queued
-                ? 'will send when reconnected'
-                : connected
-                  ? 'sent — waiting for the server…'
-                  : 'sent — waiting for the connection to come back…'}
-              {queued && (
-                <button
-                  type="button"
-                  onClick={onCancelQueued}
-                  className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
-                  style={{ background: 'transparent', color: 'var(--t-text-muted)', borderColor: 'var(--t-border-mid)' }}
-                >
-                  cancel
-                </button>
-              )}
-            </p>
-          ) : (
-            // Kept mounted while the socket is down so a half-made choice (a
-            // Hearts pass selection) survives a blip; `inert` makes the whole
-            // dock non-interactive for mouse and keyboard, and the dimming
-            // says why.
-            <div
-              inert={connected ? undefined : true}
-              aria-disabled={!connected}
-              className={connected ? undefined : 'pointer-events-none opacity-60'}
-            >
-              {action.isBidding && hand.phase.kind === 'bidding' && def.bidding && (
-                <BidPicker
-                  maxBid={def.bidding.maxBid(handCounts[viewerSeat])}
-                  hookForbidden={hand.phase.hookForbidden}
-                  onPick={onBid}
-                  label={playerNames[viewerSeat] === 'You' ? 'your bid' : `${playerNames[viewerSeat]} bids`}
-                />
-              )}
-              {action.isAuction && (
-                <AuctionBox
-                  def={def}
-                  state={hand}
-                  seat={viewerSeat}
-                  onCall={onCall}
-                  label={playerNames[viewerSeat] === 'You' ? 'your call' : `${playerNames[viewerSeat]} calls`}
-                />
-              )}
-              {action.isPassing && (
-                <PassPicker
-                  def={def}
-                  state={hand}
-                  onCommit={onPass}
-                  receiverName={passReceiverName(hand, playerNames, viewerSeat)}
-                  viewerSeat={viewerSeat}
-                />
-              )}
-            </div>
-          )}
-          {/* Bridge: the exposed dummy — face-up to all once the opening lead is
-              made; interactive only for the declarer (HandFan further restricts
-              to the dummy's turn). */}
-          {dummyExposed && hand.exposedSeat != null && (
-            <DummyHand
-              def={def}
-              state={hand}
-              dummySeat={hand.exposedSeat}
-              dummyName={playerNames[hand.exposedSeat]}
-              enabled={viewerIsDeclarer && connected && !inFlight && !matchOver && !trickHoldActive}
-              viewerIsDeclarer={viewerIsDeclarer}
-              {...(contract ? { declarerName: playerNames[contract.declarer] } : {})}
-              {...(viewerIsDeclarer ? { onPlay } : {})}
-            />
-          )}
-          {showHandFan && (
-            <HandFan
-              def={def}
-              state={hand}
-              enabled={action.isPlaying && connected && !inFlight && !matchOver && !trickHoldActive}
-              onPlay={onPlay}
-              viewerSeat={viewerSeat}
-            />
-          )}
-        </div>
+        <ActionDock
+          def={def}
+          hand={hand}
+          viewerSeat={viewerSeat}
+          playerNames={playerNames}
+          status={
+            inFlight ? (
+              // E3: say where the move is. Queued = it never left this device and
+              // goes out on the reconnect (or not, if cancelled); otherwise it
+              // was sent and the server's answer is what we wait for.
+              <p
+                className="flex flex-wrap items-center justify-center gap-2 text-xs uppercase tracking-widest"
+                style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
+              >
+                {queued
+                  ? 'will send when reconnected'
+                  : connected
+                    ? 'sent — waiting for the server…'
+                    : 'sent — waiting for the connection to come back…'}
+                {queued && (
+                  <button
+                    type="button"
+                    onClick={onCancelQueued}
+                    className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+                    style={{ background: 'transparent', color: 'var(--t-text-muted)', borderColor: 'var(--t-border-mid)' }}
+                  >
+                    cancel
+                  </button>
+                )}
+              </p>
+            ) : null
+          }
+          controls={
+            inFlight ? null : (
+              <PhasePickers
+                def={def}
+                hand={hand}
+                viewerSeat={viewerSeat}
+                playerNames={playerNames}
+                bidding={action.isBidding}
+                calling={action.isAuction}
+                onBid={onBid}
+                onCall={onCall}
+              />
+            )
+          }
+          live={connected}
+          passing={action.isPassing && !inFlight}
+          onPass={onPass}
+          canPlay={action.isPlaying && tableFree}
+          canPlayDummy={tableFree}
+          onPlay={onPlay}
+        />
       )}
     </>
   );
@@ -1268,31 +1119,6 @@ function StatusPill({
   );
 }
 
-function Banner({
-  tone,
-  children,
-}: {
-  readonly tone: 'gold' | 'rose';
-  readonly children: React.ReactNode;
-}): JSX.Element {
-  const color = tone === 'gold' ? 'var(--t-gold-bright)' : 'var(--t-rose, #c97070)';
-  return (
-    <div
-      role="status"
-      className="mb-4 rounded-sm px-4 py-2 text-sm"
-      style={{
-        background: 'var(--t-panel-soft)',
-        border: `1px solid ${color}`,
-        color,
-        fontFamily: 'Outfit, sans-serif',
-        letterSpacing: '0.04em',
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
 function Code({ children }: { readonly children: React.ReactNode }): JSX.Element {
   return <code style={{ fontFamily: 'JetBrains Mono, monospace' }}>{children}</code>;
 }
@@ -1315,15 +1141,6 @@ function Row({
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
-
-function passReceiverName(
-  state: HandState,
-  names: readonly [string, string, string, string],
-  viewer: SeatIndex,
-): string {
-  if (state.phase.kind !== 'passing') return '—';
-  return names[passReceiver(viewer, state.phase.pass.direction)];
-}
 
 function describeMatchEnd(
   end: RemoteMatchEnd | null,

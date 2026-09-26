@@ -10,7 +10,7 @@ import { tacticianBot } from '../../src/bots/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { WsClient, WsServer } from '../../src/server/index.js';
 import { WIRE_VERSION } from '../../src/wire/index.js';
-import { decodeServer, encodeClient } from '../../src/wire/serialize.js';
+import { decodeServer, encodeClient, KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE } from '../../src/wire/serialize.js';
 import type { ServerMessage } from '../../src/wire/types.js';
 import { Buffer } from 'node:buffer';
 import WebSocket from 'ws';
@@ -247,6 +247,17 @@ describe('WsServer: bad input handling', () => {
     }));
     await new Promise<void>((r) => setTimeout(r, 100));
     expect(received.some((m) => m.includes('wire-version-mismatch'))).toBe(true);
+  }, 5_000);
+
+  it('answers the constant keepalive with its constant reply (D9)', async () => {
+    const { url } = await startServer(15);
+    const sock = new WebSocket(url);
+    cleanups.push(() => closeSock(sock));
+    await new Promise<void>((r) => sock.once('open', () => r()));
+    const reply = new Promise<string>((r) => sock.once('message', (data) => r(data.toString('utf-8'))));
+    sock.send(KEEPALIVE_REQUEST);
+    expect(await reply).toBe(KEEPALIVE_RESPONSE);
+    expect(sock.readyState).toBe(WebSocket.OPEN);
   }, 5_000);
 
   it('drops malformed JSON silently (no reply, no crash)', async () => {

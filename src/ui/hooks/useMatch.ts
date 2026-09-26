@@ -18,19 +18,18 @@ import {
   makeMatch,
 } from '../../core/engine.js';
 import type {
-  Card,
   GameDef,
   HandState,
   MatchState,
   Move,
   SeatIndex,
 } from '../../core/types.js';
-import { fallbackBid } from '../../core/types.js';
 import { applyBotMoveWithFallback, fallbackMove } from '../../core/botMove.js';
 import { mulberry32, unseededPrng } from '../../modules/prng.js';
 import { BOTS } from '../../bots/index.js';
-import { randomCall } from '../../bots/random.js';
-import type { BotContext, BotStrategy } from '../../bots/types.js';
+import type { BotStrategy } from '../../bots/types.js';
+import { BotRunner } from '../data/botRunner.js';
+import type { BotReply } from '../workers/botProtocol.js';
 import { BOT_SPEED_MS } from '../data/names.js';
 import type { BotSpeed } from '../data/names.js';
 import type { SeatStrategyId } from '../data/persistence.js';
@@ -184,6 +183,12 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     return dealHand(d, m, mulberry32(s));
   };
   const [log, setLog] = useState<readonly HandLogEntry[]>([]);
+  // The hand on screen, for a bot answer that arrives after it moved on.
+  const latestHand = useRef(hand);
+  latestHand.current = hand;
+  // Where the bots think: a Web Worker when there is one (E9). One per table.
+  const [runner] = useState(() => new BotRunner());
+  useEffect(() => () => runner.dispose(), [runner]);
 
   // ─── Bubble (match, hand) up to caller for persistence ──────────────────
   useEffect(() => {
@@ -382,7 +387,8 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     const { seat, strategy } = currentBotSeat;
     // The Strategist's Bridge play is a lazy chunk: wait for it (a no-op for
     // every other bot and game) rather than play this turn at fallback strength.
-    const loading = strategy.prepare?.(def);
+    // A worker loads it on its own side, so only the in-thread path waits here.
+    const loading = runner.offThread ? null : strategy.prepare?.(def);
     if (loading) {
       let live = true;
       const bump = (): void => {
@@ -395,47 +401,62 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     }
     const stepAtSchedule = stepCounter;
     const delay = BOT_SPEED_MS[botSpeed] + (trickHoldActive ? TRICK_HOLD_MS : 0);
-    const handle = window.setTimeout(() => {
-      const ctx: BotContext = {
-        state: hand,
-        def,
-        seat,
-        rng: botRngs.current[seat]!,
-      };
-      // A strategy that throws must not wedge the table: the turn runs in a
-      // timer, where an exception is lost and the seat would wait forever (K10).
+    let live = true;
+    // Apply a decision, if it is still for the table on screen: an answer
+    // from the worker can arrive after a reset, a game switch, or the
+    // watchdog's own move.
+    const finish = (reply: BotReply): void => {
+      if (!live || latestHand.current !== hand) return;
       let move: Move | null;
-      try {
-        move = chooseMoveForPhase(strategy, ctx, hand);
-      } catch (error) {
-        console.error('[useMatch] bot threw; playing a fallback move', strategy.id, error);
+      if (reply.ok) {
+        botRngs.current[seat] = mulberry32(reply.rngState);
+        move = reply.move;
+      } else {
+        // A strategy that throws must not wedge the table: the turn runs in a
+        // timer (or a worker), where an exception is lost and the seat would
+        // wait forever (K10).
+        console.error('[useMatch] bot threw; playing a fallback move', strategy.id, reply.error);
         move = fallbackMove(def, hand, seat);
-        onBotErrorRef.current?.({ seat, strategyId: strategy.id, kind: 'threw', error });
+        onBotErrorRef.current?.({ seat, strategyId: strategy.id, kind: 'threw', error: new Error(reply.error) });
       }
-      if (move) {
-        // Re-validate the bot's move and substitute a guaranteed-legal fallback
-        // if it's illegal, so a buggy bot degrades to legal play instead of
-        // wedging the seat (applyMove would otherwise throw and leave the state
-        // frozen, with no re-fire to recover). No shipped bot triggers this.
-        const applied = applyBotMoveWithFallback(def, hand, seat, move, (candidate, fallback, err) => {
-
-          console.warn('[useMatch] bot move illegal; substituting legal fallback', candidate, fallback, err);
+      if (!move) return;
+      // Re-validate the bot's move and substitute a guaranteed-legal fallback
+      // if it's illegal, so a buggy bot degrades to legal play instead of
+      // wedging the seat (applyMove would otherwise throw and leave the state
+      // frozen, with no re-fire to recover). No shipped bot triggers this.
+      const applied = applyBotMoveWithFallback(def, hand, seat, move, (candidate, fallback, err) => {
+        console.warn('[useMatch] bot move illegal; substituting legal fallback', candidate, fallback, err);
+      });
+      if (applied) {
+        if (paused) consumedStepRef.current = stepAtSchedule;
+        setHand(applied.next);
+        onBotMove?.({
+          seat,
+          strategyId: strategy.id,
+          move: applied.move,
+          prevHand: hand,
+          nextHand: applied.next,
         });
-        if (applied) {
-          if (paused) consumedStepRef.current = stepAtSchedule;
-          setHand(applied.next);
-          onBotMove?.({
-            seat,
-            strategyId: strategy.id,
-            move: applied.move,
-            prevHand: hand,
-            nextHand: applied.next,
-          });
-        }
       }
+    };
+    const handle = window.setTimeout(() => {
+      // Off the main thread where there is a Web Worker (E9); in-thread and
+      // synchronous otherwise. The seat's PRNG travels as its state word.
+      const reply = runner.choose({
+        strategyId: strategy.id,
+        defId: def.id,
+        state: hand,
+        seat,
+        rngState: botRngs.current[seat]!.state(),
+      });
+      if (reply instanceof Promise) void reply.then(finish);
+      else finish(reply);
     }, delay);
-    return () => window.clearTimeout(handle);
-  }, [currentBotSeat, hand, def, botSpeed, paused, stepCounter, trickHoldActive, onBotMove, botPrepTick]);
+    return () => {
+      live = false;
+      window.clearTimeout(handle);
+    };
+  }, [currentBotSeat, hand, def, botSpeed, paused, stepCounter, trickHoldActive, onBotMove, botPrepTick, runner]);
 
   // ─── Bot watchdog (E7) ───────────────────────────────────────────────────
   // A bot turn that never lands (a timer lost to a backgrounded tab, a lazy
@@ -508,32 +529,3 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
 /** V3's trickResolveDelay (artifact/trystero.jsx:5986). 1.4s so the player can see who took it. */
 const TRICK_HOLD_MS = 1400;
 
-function chooseMoveForPhase(
-  strategy: BotStrategy,
-  ctx: BotContext,
-  state: HandState,
-): Move | null {
-  if (state.phase.kind === 'bidding') {
-    // A strategy without chooseBid falls back to the shared hook-aware default
-    // (0, or 1 when the hook forbids 0) — matching the simulator and LocalClient
-    // drivers — instead of throwing uncaught inside the bot-turn setTimeout.
-    const bid = strategy.chooseBid ? strategy.chooseBid(ctx) : fallbackBid(state.phase.hookForbidden);
-    return { kind: 'bid', seat: ctx.seat, bid };
-  }
-  if (state.phase.kind === 'auction') {
-    const call = strategy.chooseCall ? strategy.chooseCall(ctx) : randomCall(ctx);
-    return { kind: 'call', seat: ctx.seat, call };
-  }
-  if (state.phase.kind === 'passing') {
-    if (!strategy.choosePass) {
-      throw new Error(`bot ${strategy.id} can't pass but the phase is passing`);
-    }
-    const cards = strategy.choosePass(ctx);
-    return { kind: 'passSelect', seat: ctx.seat, cards };
-  }
-  if (state.phase.kind === 'playing') {
-    const card: Card = strategy.chooseCard(ctx);
-    return { kind: 'play', seat: ctx.seat, card };
-  }
-  return null;
-}

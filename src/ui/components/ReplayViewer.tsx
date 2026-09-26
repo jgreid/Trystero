@@ -11,6 +11,7 @@ import type { GameId } from '../data/gameCatalog.js';
 import { PostHorn } from './PostHorn.js';
 import { TrickArea } from './TrickArea.js';
 import { backdropClose, useDialog } from '../hooks/useDialog.js';
+import { tricksWonBySeat } from '../data/tableCounts.js';
 
 interface ReplayViewerProps {
   readonly snapshots: readonly HandState[];
@@ -50,7 +51,7 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
   const totalTricks = lastSnapshotTricks(snapshots);
   const lastTrick: CompletedTrick | null =
     cur.completedTricks.length > 0 ? cur.completedTricks.at(-1)! : null;
-  const tricksWonRow = countTricks(cur);
+  const tricksWonRow = tricksWonBySeat(cur);
 
   return (
     <div
@@ -220,12 +221,6 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
       </div>
     </div>
   );
-}
-
-function countTricks(state: HandState): readonly [number, number, number, number] {
-  const c: [number, number, number, number] = [0, 0, 0, 0];
-  for (const t of state.completedTricks) c[t.winner]++;
-  return c;
 }
 
 function lastSnapshotTricks(snapshots: readonly HandState[]): number {

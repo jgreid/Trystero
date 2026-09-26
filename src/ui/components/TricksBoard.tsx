@@ -7,6 +7,7 @@
 import type { HandState, SeatIndex, Trump } from '../../core/types.js';
 import { IS_RED, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
 import { formatScore } from '../data/formatScore.js';
+import { tricksWonBySeat } from '../data/tableCounts.js';
 
 interface TricksBoardProps {
   readonly state: HandState;
@@ -15,7 +16,7 @@ interface TricksBoardProps {
 }
 
 export function TricksBoard({ state, playerNames, cumulativeScores }: TricksBoardProps) {
-  const tricks = countTricks(state);
+  const tricks = tricksWonBySeat(state);
 
   return (
     <div
@@ -104,12 +105,6 @@ function TrumpReadout({ trump }: { trump: Trump }) {
       )}
     </div>
   );
-}
-
-function countTricks(state: HandState): readonly [number, number, number, number] {
-  const counts: [number, number, number, number] = [0, 0, 0, 0];
-  for (const t of state.completedTricks) counts[t.winner]++;
-  return counts;
 }
 
 // Silence unused-import lint when only used as a type internally.

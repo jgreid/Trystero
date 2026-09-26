@@ -11,7 +11,6 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import {
   GAME_CATALOG,
   type GameId,
-  scoreboardKind,
 } from './data/gameCatalog.js';
 import { useMatch } from './hooks/useMatch.js';
 import { useSettings } from './hooks/useSettings.js';
@@ -19,37 +18,25 @@ import { useTournament } from './hooks/useTournament.js';
 import { useSpeechBus } from './hooks/useSpeechBus.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { pickRandomBotNames } from './data/names.js';
-import { passReceiver } from './data/seatPosition.js';
+import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { activeHumanSeatOf, decideHandoff, initialViewerSeat } from './data/handoff.js';
 import { parseInviteHash } from './data/inviteLink.js';
 import { withGameSwitch, type MatchSnapshot } from './data/persistence.js';
 import { formatDiagnostics } from './data/diagnostics.js';
 import { effectiveLobbyUrl } from './data/buildConfig.js';
-import { AuctionBox } from './components/AuctionBox.js';
-import { AuctionLedger } from './components/AuctionLedger.js';
-import { BidPicker } from './components/BidPicker.js';
-import { DeclarerPeek } from './components/DeclarerPeek.js';
-import { DummyHand } from './components/DummyHand.js';
-import { HandFan } from './components/HandFan.js';
-import { VulnerabilityBadge } from './components/VulnerabilityBadge.js';
 import { HandSummaryModal } from './components/HandSummaryModal.js';
 import { HandoffOverlay } from './components/HandoffOverlay.js';
-import { Header } from './components/Header.js';
-import { LiveAnnouncer } from './components/LiveAnnouncer.js';
-import { MatchBadge } from './components/MatchBadge.js';
+import { Header, HeaderButton } from './components/Header.js';
+import { AppShell, Notice } from './components/AppShell.js';
+import { Sidebar } from './components/Sidebar.js';
+import { ActionDock, PhasePickers } from './components/ActionDock.js';
+import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
 import { useReplayRecorder } from './hooks/useReplayRecorder.js';
 import { ObservationPanel } from './components/ObservationPanel.js';
-import { PassPicker } from './components/PassPicker.js';
 import { ShortcutsHint } from './components/ShortcutsHint.js';
 import { StatsPanel } from './components/StatsPanel.js';
 import { StrategistReasoningPeek } from './components/StrategistReasoningPeek.js';
 import { Table } from './components/Table.js';
-import { TricksBoard } from './components/TricksBoard.js';
-import {
-  HeartsBoard,
-  SuitPulse,
-  SuitsBoard,
-} from './components/scoreboards.js';
 import { WelcomeModal } from './components/WelcomeModal.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 
@@ -79,7 +66,6 @@ import type {
   CompletedTrick,
   HandState,
   Move,
-  SeatedCall,
   SeatIndex,
 } from '../core/types.js';
 import { finalizeHand } from '../core/engine.js';
@@ -192,7 +178,6 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
 
   const gameId: GameId = settings.gameId;
   const def = GAME_CATALOG[gameId].def;
-  const board = scoreboardKind[gameId];
 
   // Map seat strategy to a display name. A single human gets "You" whatever
   // seat they occupy; bots get their Pynchon name. With hot-seat, multiple
@@ -365,48 +350,10 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   const [replayOpen, setReplayOpen] = useState(false);
 
   // ─── ARIA live announcer ────────────────────────────────────────────────
-  // Init to the current trick count so reviving a mid-hand snapshot doesn't
-  // fire a spurious "wins the trick" on mount.
-  const lastAnnouncedTrick = useRef(hand.completedTricks.length);
-  const lastAnnouncedPhase = useRef<string>(hand.phase.kind);
-  const [announcement, setAnnouncementState] = useState({ text: '', seq: 0 });
-  // Bump a nonce on every announcement so a repeated identical message (same
-  // seat winning back-to-back tricks) still re-announces (see LiveAnnouncer).
-  const setAnnouncement = (text: string) => setAnnouncementState((a) => ({ text, seq: a.seq + 1 }));
-  useEffect(() => {
-    // A new hand restarts the trick counter at 0; reset the high-water mark so
-    // trick-win announcements resume (the ref is monotonic within a hand only).
-    if (hand.completedTricks.length < lastAnnouncedTrick.current) {
-      lastAnnouncedTrick.current = hand.completedTricks.length;
-    }
-    if (hand.completedTricks.length > lastAnnouncedTrick.current) {
-      lastAnnouncedTrick.current = hand.completedTricks.length;
-      const winner = lastTrick?.winner;
-      if (winner !== undefined) {
-        setAnnouncement(`${playerNames[winner]} wins the trick.`);
-      }
-    }
-    if (hand.phase.kind !== lastAnnouncedPhase.current) {
-      lastAnnouncedPhase.current = hand.phase.kind;
-      if (hand.phase.kind === 'scoring') {
-        setAnnouncement('Hand complete.');
-      } else if (hand.phase.kind === 'bidding') {
-        setAnnouncement('Bidding phase.');
-      } else if (hand.phase.kind === 'auction') {
-        setAnnouncement('Auction phase.');
-      } else if (hand.phase.kind === 'passing') {
-        setAnnouncement('Passing phase.');
-      }
-    }
-  }, [hand, lastTrick, playerNames]);
+  const announcement = useTrickAnnouncer(hand, playerNames);
 
-  const tricksWon = countTricks(hand);
-  const handCounts: readonly [number, number, number, number] = [
-    hand.hands[0].length,
-    hand.hands[1].length,
-    hand.hands[2].length,
-    hand.hands[3].length,
-  ];
+  const tricksWon = tricksWonBySeat(hand);
+  const handCounts = handCountsBySeat(hand);
   const bids = hand.bids;
 
   // useMatch.advance() (fired by the summary's Continue) is what finalizes the
@@ -441,60 +388,40 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // the declarer and it is the dummy's turn). humanIsActive already encodes the
   // controller mapping (activeHumanSeatOf), so this holds for declarer-plays-dummy.
   const humanIsPlaying = humanIsActive && hand.phase.kind === 'playing';
-  // The declarer sees the dummy as interactive; everyone sees it face-up once
-  // it's exposed (after the opening lead).
-  const viewerIsDeclarer = contract != null && contract.declarer === viewerSeat;
-  const dummyExposed = hand.phase.kind === 'playing' && hand.exposedSeat != null;
-
-  // Auction ledger: live calls during the auction, the preserved record after.
-  // Shown for any game with an auction, from the first call until the hand ends.
-  const auctionCalls: readonly SeatedCall[] =
-    hand.phase.kind === 'auction' ? hand.phase.calls : hand.auctionRecord ?? [];
-  const showAuctionLedger =
-    def.auction != null && (hand.phase.kind === 'auction' || auctionCalls.length > 0);
 
   return (
-    <div
-      className="min-h-screen px-4 py-4 font-sans lg:px-6 lg:py-5"
-      style={{ background: 'var(--t-bg)', color: 'var(--t-text)' }}
+    <AppShell
+      announcement={announcement}
+      header={
+        <Header gameName={def.name}>
+          <HeaderButton onClick={() => setWelcomeOpen(true)}>change game</HeaderButton>
+          <HeaderButton onClick={() => setSettingsOpen(true)}>settings</HeaderButton>
+        </Header>
+      }
+      banners={
+        <>
+          {onDismissInvalidInvite && (
+            // Fixed above the modal layer: the Welcome splash may be open under it.
+            <div
+              role="alert"
+              className="fixed inset-x-4 top-4 z-[60] mx-auto flex max-w-xl items-center justify-between gap-3 rounded-sm px-4 py-2 text-sm"
+              style={{ background: 'var(--t-modal-bg)', border: '1px solid var(--t-gold)', color: 'var(--t-text)' }}
+            >
+              <span>That invite link is invalid or incomplete. Ask for a fresh link, or start a table here.</span>
+              <button
+                type="button"
+                onClick={onDismissInvalidInvite}
+                className="t-hover-text min-h-11 shrink-0 px-2 text-xs uppercase tracking-widest"
+                style={{ color: 'var(--t-gold)' }}
+              >
+                dismiss
+              </button>
+            </div>
+          )}
+          {botNotice !== null && <Notice tone="gold">{botNotice}</Notice>}
+        </>
+      }
     >
-      <LiveAnnouncer message={announcement.text} nonce={announcement.seq} />
-
-      <Header
-        gameName={def.name}
-        onChangeGame={() => setWelcomeOpen(true)}
-        onOpenSettings={() => setSettingsOpen(true)}
-      />
-
-      {onDismissInvalidInvite && (
-        // Fixed above the modal layer: the Welcome splash may be open under it.
-        <div
-          role="alert"
-          className="fixed inset-x-4 top-4 z-[60] mx-auto flex max-w-xl items-center justify-between gap-3 rounded-sm px-4 py-2 text-sm"
-          style={{ background: 'var(--t-modal-bg)', border: '1px solid var(--t-gold)', color: 'var(--t-text)' }}
-        >
-          <span>That invite link is invalid or incomplete. Ask for a fresh link, or start a table here.</span>
-          <button
-            type="button"
-            onClick={onDismissInvalidInvite}
-            className="t-hover-text min-h-11 shrink-0 px-2 text-xs uppercase tracking-widest"
-            style={{ color: 'var(--t-gold)' }}
-          >
-            dismiss
-          </button>
-        </div>
-      )}
-
-      {botNotice !== null && (
-        <div
-          role="status"
-          className="mb-4 rounded-sm px-4 py-2 text-sm"
-          style={{ background: 'var(--t-panel-soft)', border: '1px solid var(--t-gold)', color: 'var(--t-gold-bright)' }}
-        >
-          {botNotice}
-        </div>
-      )}
-
       {/*
         Three-column desktop layout — restored from V3:
         [left aside 290px][table 1fr][right aside 270px]
@@ -512,23 +439,16 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             particular pushed the page below the fold when it rendered under the
             table.) The cards stay glanceable in the HandFan beneath the table.
           */}
-          {humanIsAuctioning && (
-            <AuctionBox
-              def={def}
-              state={hand}
-              seat={viewerSeat}
-              onCall={handleHumanCall}
-              label={playerNames[viewerSeat] === 'You' ? 'your call' : `${playerNames[viewerSeat]} calls`}
-            />
-          )}
-          {humanIsBidding && hand.phase.kind === 'bidding' && def.bidding && (
-            <BidPicker
-              maxBid={def.bidding.maxBid(handCounts[viewerSeat])}
-              hookForbidden={hand.phase.hookForbidden}
-              onPick={handleHumanBid}
-              label={playerNames[viewerSeat] === 'You' ? 'your bid' : `${playerNames[viewerSeat]} bids`}
-            />
-          )}
+          <PhasePickers
+            def={def}
+            hand={hand}
+            viewerSeat={viewerSeat}
+            playerNames={playerNames}
+            bidding={humanIsBidding}
+            calling={humanIsAuctioning}
+            onBid={handleHumanBid}
+            onCall={handleHumanCall}
+          />
           {observationMode && (
             <ObservationPanel
               paused={settings.paused}
@@ -588,121 +508,36 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           />
         </main>
 
-        <aside className="order-3 space-y-3 lg:order-3">
-          {showAuctionLedger && (
-            <AuctionLedger
-              calls={auctionCalls}
-              dealer={hand.dealer}
-              viewerSeat={viewerSeat}
-              playerNames={playerNames}
-              contract={contract}
-              toCall={hand.phase.kind === 'auction' ? hand.phase.toCall : null}
-              complete={hand.phase.kind !== 'auction'}
-            />
-          )}
-          {board === 'tricks' && (
-            <TricksBoard
-              state={hand}
-              playerNames={playerNames}
-              cumulativeScores={match.cumulativeScores as readonly [number, number, number, number]}
-            />
-          )}
-          {board === 'suits' && (
-            <>
-              <SuitsBoard
-                state={hand}
-                playerNames={playerNames}
-                cumulativeScores={match.cumulativeScores as readonly [number, number, number, number]}
-              />
-              <SuitPulse state={hand} />
-            </>
-          )}
-          {board === 'avoidance' && (
-            <HeartsBoard
-              state={hand}
-              playerNames={playerNames}
-              cumulativeScores={match.cumulativeScores as readonly [number, number, number, number]}
-            />
-          )}
-          {hand.vulnerability && (
-            <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />
-          )}
-          <MatchBadge
-            handNumber={hand.handNumber}
-            targetScore={match.targetScore}
-            lowScoreWins={def.lowScoreWins}
-            currentHandSize={def.handSize(hand.handNumber)}
-            handSizeVaries={gameId === 'diminishingWhist'}
-          />
+        <Sidebar
+          def={def}
+          gameId={gameId}
+          hand={hand}
+          match={match}
+          playerNames={playerNames}
+          viewerSeat={viewerSeat}
+          className="order-3 space-y-3 lg:order-3"
+        >
           <ShortcutsHint />
-        </aside>
+        </Sidebar>
       </div>
 
       {/*
-        Phase-active widget for the viewer seat.
-        The bid/call pickers (BidPicker / AuctionBox) now live in the left
-        column (see above) so they don't push the play area below the fold;
-        the HandFan stays here so the cards remain glanceable while bidding —
-        the V3 stack, split across the two regions. PassPicker has its own
-        internal fan (it's a card-selection UI), so we don't render HandFan
-        during passing.
+        The dock under the felt: the pass picker (it has its own card fan), the
+        Bridge dummy, and the hand fan — kept visible while bidding, the V3
+        stack. The bid/call pickers live in the left column above.
       */}
-      {/* `t-fan-dock`: below 768 px the dock sticks to the bottom of the
-          viewport (theme.css), so the cards are always in reach. */}
-      <div className="t-fan-dock mt-4 flex flex-col items-center gap-3">
-        {humanIsPassing && (
-          <PassPicker
-            def={def}
-            state={hand}
-            viewerSeat={viewerSeat}
-            onCommit={handleHumanPass}
-            receiverName={passReceiverName(hand, playerNames, viewerSeat)}
-          />
-        )}
-        {/* Bridge: the exposed dummy, face-up to all once the opening lead is made;
-            interactive only for the declarer (HandFan further restricts to the
-            dummy's turn). When the VIEWER is the dummy, this panel would just
-            duplicate their own hand (already shown in the HandFan below), so it
-            is suppressed — the declarer plays it and the viewer sees it once. */}
-        {dummyExposed && hand.exposedSeat != null && hand.exposedSeat !== viewerSeat && (
-          <DummyHand
-            def={def}
-            state={hand}
-            dummySeat={hand.exposedSeat}
-            dummyName={playerNames[hand.exposedSeat]}
-            enabled={viewerIsDeclarer && !showSummary && !trickHoldActive}
-            viewerIsDeclarer={viewerIsDeclarer}
-            {...(contract ? { declarerName: playerNames[contract.declarer] } : {})}
-            {...(viewerIsDeclarer ? { onPlay: handleHumanPlay } : {})}
-          />
-        )}
-        {/* Bridge: when the VIEWER is the dummy, their BOT partner (the declarer)
-            plays out the hand. Reveal the declarer's cards face-up (read-only) so
-            the human dummy can follow the play instead of staring at the felt.
-            The viewer's own (dummy) hand is still the exposed HandFan below.
-            Gated to a bot declarer: in hot-seat with a human declarer, this
-            would mount the other human's 13 cards on the dummy's screen. */}
-        {dummyExposed && hand.exposedSeat === viewerSeat && contract && !viewerIsDeclarer &&
-          settings.seats[contract.declarer] !== 'human' && (
-          <DeclarerPeek
-            def={def}
-            state={hand}
-            declarerSeat={contract.declarer}
-            declarerName={playerNames[contract.declarer]}
-          />
-        )}
-        {(hand.phase.kind === 'playing' ||
-          hand.phase.kind === 'bidding' ||
-          hand.phase.kind === 'auction') && (
-          <HandFan
-            def={def}
-            state={hand}
-            enabled={humanIsPlaying && !showSummary && !trickHoldActive}
-            onPlay={handleHumanPlay}
-            viewerSeat={viewerSeat}
-          />
-        )}
-      </div>
+      <ActionDock
+        def={def}
+        hand={hand}
+        viewerSeat={viewerSeat}
+        playerNames={playerNames}
+        passing={humanIsPassing}
+        onPass={handleHumanPass}
+        canPlay={humanIsPlaying && !showSummary && !trickHoldActive}
+        canPlayDummy={!showSummary && !trickHoldActive}
+        onPlay={handleHumanPlay}
+        declarerIsBot={contract !== null && settings.seats[contract.declarer] !== 'human'}
+      />
 
       {welcomeOpen && (
         <WelcomeModal
@@ -834,7 +669,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           />
         </Suspense>
       )}
-    </div>
+    </AppShell>
   );
 }
 
@@ -847,12 +682,6 @@ function seedFromUrl(): number | null {
   if (raw === null || !/^\d{1,10}$/.test(raw)) return null;
   const n = Number(raw);
   return n < 2 ** 32 ? n : null;
-}
-
-function countTricks(state: HandState): readonly [number, number, number, number] {
-  const c: [number, number, number, number] = [0, 0, 0, 0];
-  for (const t of state.completedTricks) c[t.winner]++;
-  return c;
 }
 
 function estimateEta(startedAt: number, completed: number, target: number): number {
@@ -883,16 +712,6 @@ function isMatchInProgress(
     return true;
   }
   return false;
-}
-
-function passReceiverName(
-  state: HandState,
-  names: readonly [string, string, string, string],
-  viewer: SeatIndex,
-): string {
-  if (state.phase.kind !== 'passing') return '—';
-  const target = passReceiver(viewer, state.phase.pass.direction);
-  return names[target];
 }
 
 function phaseSubtitle(state: HandState): string | undefined {

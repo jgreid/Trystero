@@ -118,10 +118,13 @@ completes; no change to `WIRE_VERSION`.
 > instead of deleting it, so "back after dinner" resumes. The hold in
 > progress is snapshotted and re-armed. Tests: `tests/server/snapshot.test.ts`
 > and `tests/worker/matchRoom.test.ts` (the real Durable Object class under a
-> fake runtime — no Miniflare needed). **Phase 3, hibernation, is not
-> done**: the room's timers (paced bot moves, the hand-summary pause) don't
-> survive hibernation and would need re-deriving on wake; the design is in
-> `V3_HARDENING_PLAN.md` D9.
+> fake runtime — no Miniflare needed). **Phase 3, hibernation, shipped as
+> `V3_HARDENING_PLAN.md` D9**: sockets are hibernatable with a per-socket
+> attachment, a wake restores from the record and re-attaches every open
+> socket without a handshake, and the keepalive is a constant pair the
+> runtime answers itself. The room's short timers stay `setTimeout`s (a
+> pending one keeps the object awake) and are re-derived if it is evicted
+> anyway.
 
 **Problem.** `MatchRoom` holds `InProcessServer` in memory only. A deploy, an
 idle eviction, or any DO restart restarts the match from a fresh deal for
@@ -378,7 +381,7 @@ game PR second.
 | # | Item | Depends on | Effort |
 |---|------|-----------|--------|
 | 3a | Remote pacing + spectator link — **shipped** | — | 1–2 d |
-| 3b | Worker persistence — **shipped**; hibernation open | 3a (timer lifecycle) | 2–3 d |
+| 3b | Worker persistence and hibernation — **shipped** | 3a (timer lifecycle) | 2–3 d |
 | 3c | Remote Playwright spec — **shipped** | 3a | 0.5 d |
 | 4.1 | Tooling deps + Actions v5 — **shipped** | — | 0.5 d |
 | 4.2 | Vite 8 / Vitest 5 / jsdom 30 (Node 22 + 24 matrix) — **shipped** | 4.1 | 1 d |

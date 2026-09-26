@@ -37,15 +37,37 @@
 // every human is away until they reconnect, so the steward is re-armed for
 // all of them and the ones who come back cancel it.
 //
-// Hibernation (the WebSocket Hibernation API) is still NOT used: the room's
-// timers — paced bot moves, the hand-summary pause, the steward's grace —
-// don't survive hibernation, and re-deriving them on wake is the remaining
-// work. With the snapshot in place it is now a bounded change; see ROADMAP.md.
+// Hibernation (D9): sockets are accepted through the WebSocket Hibernation
+// API (`state.acceptWebSocket`), so a room whose table is quiet — a human
+// thinking, everyone gone to dinner with tabs open — is evicted from memory
+// while its sockets stay connected, and is billed for none of that time.
+// Each socket carries a small attachment (who it is, how it came in, when it
+// was last heard from) that survives the eviction. The next event on any
+// socket, or the alarm, wakes the object in a fresh instance: `wake()`
+// restores the room from its record exactly as a restart does, then
+// re-attaches every open socket from its attachment — no handshake, no
+// message to the clients. The keepalive is a constant text pair
+// (KEEPALIVE_REQUEST → KEEPALIVE_RESPONSE) that the runtime answers itself
+// (`setWebSocketAutoResponse`), so it never wakes the room.
+//
+// The room's timers — paced bot moves, the hand-summary pause, the steward's
+// grace, the post-match release — stay ordinary `setTimeout`s: a pending
+// timer keeps the object from hibernating, and all of them are short. If the
+// runtime evicts the object anyway (a deploy, a restart), the wake re-derives
+// them: the restore re-arms a pending hand-summary hold, the bots resume on
+// their rejoin, every human without an open socket gets a fresh grace, and a
+// socket of a finished match is closed as the post-match release would have.
 
 import { InProcessServer, type ServerSnapshot } from '../../src/server/InProcessServer.js';
 import { fillSeatsWithBots, mintBotIds, type BotFillHandle } from '../../src/server/botFill.js';
 import { attachSeatSteward, type SeatStewardHandle } from '../../src/server/seatSteward.js';
-import { decodeClient, encodeServer, MAX_WIRE_BYTES } from '../../src/wire/serialize.js';
+import {
+  decodeClient,
+  encodeServer,
+  KEEPALIVE_REQUEST,
+  KEEPALIVE_RESPONSE,
+  MAX_WIRE_BYTES,
+} from '../../src/wire/serialize.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { GAMES } from '../../src/games/index.js';
 import type { GameDef } from '../../src/core/types.js';
@@ -92,8 +114,12 @@ export const MAX_SPECTATOR_SOCKETS = 32;
 export const MESSAGE_RATE = 20;
 export const MESSAGE_BURST = 40;
 // Inbound frame cap: the shared wire cap (MAX_WIRE_BYTES, imported above).
-/** Evict a room whose sockets have been silent this long (cost/leak guard). */
-const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
+/**
+ * Close a socket silent this long — no message and no keepalive (the browser
+ * sends one every 45 s) — and release a room with no socket left once it
+ * has been quiet this long (cost/leak guard).
+ */
+export const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
 /**
  * Pause before each server-side bot move. Purely pacing: without it every
  * bot reply lands in the same push burst as the human's own move and the
@@ -173,6 +199,49 @@ export interface PersistedRoom {
   readonly snapshot: ServerSnapshot;
 }
 
+/**
+ * What a socket carries through hibernation (`serializeAttachment`, well
+ * under its 2 KB cap). Enough to re-attach it to a rebuilt room without a
+ * handshake, and for the idle sweep to judge it.
+ */
+export interface SocketAttachment {
+  readonly v: 1;
+  readonly playerId: string;
+  /** Came in with `?role=spectator` (D5's separate allowance). */
+  readonly spectator: boolean;
+  /** Has an accepted `spectate` subscription to restore on wake. */
+  readonly watching: boolean;
+  /** Last inbound message (ms epoch); keepalives are the runtime's timestamp. */
+  readonly lastSeen: number;
+  /** The match this socket saw has ended: a wake closes it (post-match release). */
+  readonly over: boolean;
+  /** The room closed it (a release): its late close event must not wake the room. */
+  readonly released: boolean;
+  /** The room, for a wake with neither a record nor a marker (DEV_MODE). */
+  readonly gameId: string;
+  readonly matchId: string;
+  readonly botCount: number;
+}
+
+function attachmentOf(ws: WebSocket): SocketAttachment | null {
+  try {
+    const a = ws.deserializeAttachment() as SocketAttachment | null;
+    return a !== null && typeof a === 'object' && a.v === 1 ? a : null;
+  } catch {
+    return null;
+  }
+}
+
+function updateAttachment(ws: WebSocket, patch: Partial<SocketAttachment>): void {
+  const a = attachmentOf(ws);
+  if (a === null) return;
+  try {
+    ws.serializeAttachment({ ...a, ...patch });
+  } catch {
+    /* socket already gone */
+  }
+}
+
 /** A per-socket token bucket (see MESSAGE_RATE). */
 class MessageBudget {
   private tokens = MESSAGE_BURST;
@@ -219,6 +288,8 @@ export class MatchRoom implements DurableObject {
   private readonly socketsByPlayer = new Map<string, WebSocket>();
   /** Ids whose current socket declared `?role=spectator` (D5's separate allowance). */
   private readonly spectatorSockets = new Set<string>();
+  /** Per-socket message budgets; a woken instance starts every socket afresh. */
+  private readonly budgets = new WeakMap<WebSocket, MessageBudget>();
   private readonly state: DurableObjectState;
   /** Last time any socket connected or sent a message (ms); drives idle eviction. */
   private lastActivity = 0;
@@ -231,6 +302,10 @@ export class MatchRoom implements DurableObject {
   constructor(state: DurableObjectState, env: RoomEnv | undefined) {
     this.state = state;
     this.adHocRooms = env?.DEV_MODE === '1';
+    // The runtime answers the keepalive itself, without waking the room.
+    if (typeof WebSocketRequestResponsePair !== 'undefined') {
+      state.setWebSocketAutoResponse(new WebSocketRequestResponsePair(KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE));
+    }
   }
 
   /**
@@ -265,6 +340,8 @@ export class MatchRoom implements DurableObject {
     // reject it. The first connection's `bots` param fixes the room's
     // bot-fill config — later connections carry the same invite URL, and a
     // divergent hand-crafted value is simply ignored.
+    // A hibernated room still has sockets: wake it before counting them.
+    if (this.server === null) await this.wakeIfHibernated();
     if (this.server === null) {
       // The boot awaits storage; `blockConcurrencyWhile` holds every other
       // request and event until it is done, so two first connections cannot
@@ -304,8 +381,23 @@ export class MatchRoom implements DurableObject {
     const client = pair[0];
     const server = pair[1];
 
-    server.accept();
-    this.wireSocketToServer(server, playerId, asSpectator);
+    // Hibernatable: the runtime holds the socket while this object is
+    // evicted, and delivers its events to webSocketMessage / webSocketClose.
+    this.state.acceptWebSocket(server);
+    const attachment: SocketAttachment = {
+      v: 1,
+      playerId,
+      spectator: asSpectator,
+      watching: false,
+      lastSeen: Date.now(),
+      over: false,
+      released: false,
+      gameId,
+      matchId,
+      botCount: this.botCount,
+    };
+    server.serializeAttachment(attachment);
+    this.openSocket(server, playerId, asSpectator);
 
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -348,35 +440,47 @@ export class MatchRoom implements DurableObject {
   }
 
   /**
-   * Idle sweep, in two stages keyed off inbound-message silence:
+   * Idle sweep, in two stages:
    *
-   *   1. After IDLE_TIMEOUT_MS: close every socket and release the live room
-   *      (bots, timers, the in-memory server) so the runtime can evict this
-   *      Durable Object — otherwise a room where clients go silent (or a
-   *      socket that never closes cleanly) stays billed indefinitely. The
-   *      persisted record STAYS, so a returning player's next connection
-   *      restores the table exactly where it was.
+   *   1. Every socket silent for IDLE_TIMEOUT_MS — no message and no
+   *      keepalive — is closed (a tab that died without a close frame). Once
+   *      no socket is left and the room has been quiet that long, the live
+   *      room (bots, timers, the in-memory server) is released. The persisted
+   *      record STAYS, so a returning player's next connection restores the
+   *      table exactly where it was. A room whose tabs are open costs nothing
+   *      while it hibernates, so it is not evicted for being quiet.
    *   2. After PURGE_AFTER_MS: delete the record. An abandoned match must not
    *      persist forever.
    *
-   * The alarm may fire on a fresh instance (after an eviction), where the
-   * in-memory activity clock is empty; the record carries the last known
-   * activity for that case.
+   * The alarm may fire on a fresh instance: a hibernated room with open
+   * sockets is woken first; one with none judges the purge by the record's
+   * own clock.
    */
   async alarm(): Promise<void> {
+    await this.wakeIfHibernated();
     const now = Date.now();
     if (this.server !== null) {
+      let nextCheck = Infinity;
+      for (const [playerId, ws] of [...this.socketsByPlayer]) {
+        const seen = this.lastHeard(ws);
+        if (now - seen >= IDLE_TIMEOUT_MS) this.dropSilentSocket(ws, playerId);
+        else nextCheck = Math.min(nextCheck, seen + IDLE_TIMEOUT_MS);
+      }
+      if (this.socketsByPlayer.size > 0) {
+        await this.state.storage.setAlarm(nextCheck);
+        return;
+      }
       const idleFor = now - this.lastActivity;
       if (idleFor < IDLE_TIMEOUT_MS) {
-        // Activity since the alarm was armed — re-arm for the remaining window.
+        // The last socket went recently — re-arm for the remaining window.
         await this.state.storage.setAlarm(now + (IDLE_TIMEOUT_MS - idleFor));
         return;
       }
       // Write the record once more so its activity clock reflects the last
-      // ping/connect (only commits persist otherwise), then release.
+      // message or close (only commits persist otherwise), then release.
       this.persist();
       this.releaseRoom();
-      await this.state.storage.setAlarm(now + (PURGE_AFTER_MS - idleFor));
+      await this.state.storage.setAlarm(this.lastActivityOr(now) + PURGE_AFTER_MS);
       return;
     }
     // Already released (or a fresh instance woken just for this alarm): the
@@ -395,6 +499,134 @@ export class MatchRoom implements DurableObject {
       return;
     }
     await this.state.storage.setAlarm(now + (PURGE_AFTER_MS - idleFor));
+  }
+
+  /** The room's activity clock, or `fallback` before anything happened. */
+  private lastActivityOr(fallback: number): number {
+    return this.lastActivity > 0 ? this.lastActivity : fallback;
+  }
+
+  /** When `ws` was last heard from: its last message or the runtime's last keepalive. */
+  private lastHeard(ws: WebSocket): number {
+    const message = attachmentOf(ws)?.lastSeen ?? 0;
+    let keepalive = 0;
+    try {
+      keepalive = this.state.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
+    } catch {
+      /* not a hibernatable socket */
+    }
+    return Math.max(message, keepalive);
+  }
+
+  /**
+   * Close a socket the sweep found silent. Its player is away (a seated
+   * human's grace starts), but a server-side close is not activity: the
+   * room's clock and the record stay where the player left them.
+   */
+  private dropSilentSocket(ws: WebSocket, playerId: string): void {
+    this.socketsByPlayer.delete(playerId);
+    this.spectatorSockets.delete(playerId);
+    this.server?.disconnect(playerId);
+    this.steward?.noteDisconnect(playerId);
+    logEvent('socket-idle', { room: this.matchKey, player: playerTag(playerId) });
+    try {
+      ws.close(1001, 'idle timeout');
+    } catch {
+      /* already closing/closed */
+    }
+  }
+
+  // ─── Hibernation ─────────────────────────────────────────────────────────
+
+  /**
+   * Rebuild a room evicted while its sockets stayed open (see the header).
+   * A no-op when the room is live or no socket is open. Runs under
+   * `blockConcurrencyWhile`, like the boot, so the events queued behind it
+   * find the room up.
+   */
+  private async wakeIfHibernated(also?: WebSocket): Promise<void> {
+    if (this.server !== null) return;
+    const sockets = this.state.getWebSockets();
+    if (also !== undefined && !sockets.includes(also)) sockets.push(also);
+    if (sockets.length === 0) return;
+    await this.state.blockConcurrencyWhile(() => this.wake(sockets));
+  }
+
+  private async wake(sockets: WebSocket[]): Promise<void> {
+    if (this.server !== null) return;
+    const live: [WebSocket, SocketAttachment][] = [];
+    for (const ws of sockets) {
+      const a = attachmentOf(ws);
+      if (a !== null && a.released) continue; // closing already
+      if (a === null) {
+        // Not one of ours (or unreadable): it cannot be re-attached.
+        try {
+          ws.close(1011, 'internal error');
+        } catch {
+          /* already closed */
+        }
+      } else if (a.over) {
+        // The match it watched ended and the post-match release was lost
+        // with the eviction: do what it would have done.
+        try {
+          ws.close(1000, 'match over');
+        } catch {
+          /* already closed */
+        }
+      } else {
+        live.push([ws, a]);
+      }
+    }
+    const first = live[0]?.[1];
+    if (first === undefined) return;
+    const saved = await this.state.storage.get<PersistedRoom>(ROOM_STORAGE_KEY);
+    const restored =
+      saved !== undefined &&
+      saved.version === 1 &&
+      saved.gameId === first.gameId &&
+      saved.matchId === first.matchId &&
+      this.restoreRoom(saved);
+    if (!restored) {
+      // No usable record: nobody held a seat (only watchers, or a socket that
+      // never joined). The sockets were admitted, so no marker check.
+      this.botCount = first.botCount;
+      this.bootServer(first.gameId, first.matchId);
+    }
+    // (`this.server` was set by the restore or the boot above.)
+    const server = this.server as InProcessServer | null;
+    for (const [ws, a] of live) {
+      this.lastActivity = Math.max(this.lastActivity, a.lastSeen);
+      this.attachSink(ws, a.playerId, a.spectator);
+      if (a.watching) server?.resubscribe(a.playerId);
+    }
+    logEvent('room-woken', { room: this.matchKey, sockets: live.length, restored });
+  }
+
+  /** Hibernation API: a message on one of this room's sockets. */
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (this.server === null) await this.wakeIfHibernated(ws);
+    this.onMessage(ws, message);
+  }
+
+  /** Hibernation API: the client closed its socket. */
+  async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
+    // The close answering a release (idle, match over, purge) is not an
+    // event for a room that no longer exists.
+    if (this.server === null && attachmentOf(ws)?.released !== true) await this.wakeIfHibernated(ws);
+    const playerId = attachmentOf(ws)?.playerId ?? '';
+    logEvent('socket-close', { room: this.matchKey, player: playerTag(playerId), code, reason });
+    this.releaseSocket(ws, playerId);
+    try {
+      ws.close(code === 1005 ? 1000 : code, reason); // complete the closing handshake
+    } catch {
+      /* already closed */
+    }
+  }
+
+  /** Hibernation API: the socket failed; the runtime follows up with a close. */
+  async webSocketError(ws: WebSocket): Promise<void> {
+    if (this.server === null && attachmentOf(ws)?.released !== true) await this.wakeIfHibernated(ws);
+    this.releaseSocket(ws, attachmentOf(ws)?.playerId ?? '');
   }
 
   /** `POST /issue` from create-match: record that this room exists (D3). */
@@ -437,10 +669,12 @@ export class MatchRoom implements DurableObject {
     // releaseSocket, whose "still the active socket?" guard must fail here —
     // otherwise a server-initiated close would count as player activity and
     // push the record's clock (and the purge) out by a sweep interval.
-    const sockets = [...this.socketsByPlayer.values()];
+    // Every open socket, including one a hibernated instance never re-attached.
+    const sockets = [...new Set([...this.socketsByPlayer.values(), ...this.state.getWebSockets()])];
     this.socketsByPlayer.clear();
     this.spectatorSockets.clear();
     for (const ws of sockets) {
+      updateAttachment(ws, { released: true });
       try {
         ws.close(code, reason);
       } catch {
@@ -518,7 +752,7 @@ export class MatchRoom implements DurableObject {
     }
     // Every human is away until they reconnect: start their grace now. The
     // connection that triggered this restore cancels its own a moment later
-    // (wireSocketToServer → noteReconnect).
+    // (attachSink → noteReconnect).
     this.steward = attachSeatSteward(server, this.stewardOptions(def));
     this.steward.armAllAway();
     logEvent('room-restored', {
@@ -608,6 +842,8 @@ export class MatchRoom implements DurableObject {
       // And release the live room a minute from now, so the URL is free for a
       // new match even while the players' tabs stay open (their clients close
       // on this instead of reconnecting — useRemoteMatch).
+      // A wake after an eviction closes these sockets instead (see wake()).
+      for (const ws of this.socketsByPlayer.values()) updateAttachment(ws, { over: true });
       if (this.postMatchTimer === null) {
         this.postMatchTimer = setTimeout(() => {
           this.postMatchTimer = null;
@@ -643,14 +879,13 @@ export class MatchRoom implements DurableObject {
     }
   }
 
-  private wireSocketToServer(ws: WebSocket, playerId: string, asSpectator = false): void {
-    const server = this.server;
-    if (server === null) return;
-
+  /** A freshly upgraded socket: activity, the idle alarm, and its sink. */
+  private openSocket(ws: WebSocket, playerId: string, asSpectator: boolean): void {
+    if (this.server === null) return;
     // Record activity and (re-)arm the idle sweep. setAlarm overwrites any
     // pending alarm, so we arm on connect; the alarm handler re-arms itself
-    // from the in-memory lastActivity (updated cheaply on each message) so a
-    // busy match doesn't write storage on every move.
+    // from the sockets' own clocks, so a busy match doesn't write storage on
+    // every move.
     this.markActivity();
     void this.state.storage.setAlarm(Date.now() + IDLE_TIMEOUT_MS);
     logEvent('socket-open', {
@@ -658,200 +893,218 @@ export class MatchRoom implements DurableObject {
       player: playerTag(playerId),
       sockets: this.socketsByPlayer.size + (this.socketsByPlayer.has(playerId) ? 0 : 1),
     });
+    this.attachSink(ws, playerId, asSpectator);
+  }
 
-    // Make this socket the sink for `playerId`: at connect, and again on any
-    // identifying message (join / rejoin / spectate) that finds it is not —
-    // a `leave` on this socket gave the sink up, and a `join` after it on the
-    // same socket must get its welcome (K8; WsServer has always done this).
-    const attach = (): void => {
-      // If a previous socket is still bound to this playerId, evict it so the
-      // new socket becomes the sole sink. Its `close` will fire later but the
-      // guard in releaseSocket keeps it from disconnecting this one.
-      const previous = this.socketsByPlayer.get(playerId);
-      if (previous !== undefined && previous !== ws) {
-        try {
-          previous.close(4000, 'superseded by reconnect');
-        } catch {
-          /* already closing/closed */
-        }
-      }
-      this.socketsByPlayer.set(playerId, ws);
-      if (asSpectator) this.spectatorSockets.add(playerId);
-      else this.spectatorSockets.delete(playerId);
-
-      // The player is back (or was never away): cancel a running grace or
-      // stand the stand-in down BEFORE this socket becomes the sink.
-      this.steward?.noteReconnect(playerId);
-
-      // Sink: server → this WebSocket. The runtime owns ws.send; we just
-      // adapt the typed ServerMessage.
-      server.connect(playerId, (msg: ServerMessage) => {
-        try {
-          ws.send(encodeServer(msg));
-        } catch (err) {
-          // Socket is closing/closed — drop the sink so future sends
-          // don't try again. Seat binding stays so rejoin works.
-          // Log for observability: Workers' runtime forwards console.error
-          // into `wrangler tail`. Includes the kind so a stuck or
-          // over-broadcasting server is debuggable.
-          logError('send-failed', {
-            room: this.matchKey,
-            player: playerTag(playerId),
-            kind: msg.kind,
-            err: errorMessage(err),
-          });
-          this.releaseSocket(ws, playerId);
-        }
-      });
-    };
-    attach();
-
-    // Inbound: WebSocket → server.handle.
-    const budget = new MessageBudget();
-    ws.addEventListener('message', (event: MessageEvent) => {
-      this.markActivity();
-      if (!budget.take()) {
-        logError('rate-limited', { room: this.matchKey, player: playerTag(playerId) });
-        try {
-          ws.close(1008, 'too many messages');
-        } catch {
-          /* already closing/closed */
-        }
-        return;
-      }
-      // Reject oversize frames at the transport boundary. Measure UTF-8 BYTES
-      // for both branches: a string frame's UTF-16 `.length` UNDER-counts bytes
-      // for multi-byte characters, so the old length check let oversized frames
-      // through. ArrayBuffer.byteLength is already exact.
-      const frameBytes =
-        event.data instanceof ArrayBuffer
-          ? event.data.byteLength
-          : typeof event.data === 'string'
-            ? new TextEncoder().encode(event.data).length
-            : 0;
-      if (frameBytes > MAX_WIRE_BYTES) {
-        try {
-          ws.close(1009, 'message too big');
-        } catch {
-          /* already closing/closed */
-        }
-        return;
-      }
-      const raw =
-        typeof event.data === 'string'
-          ? event.data
-          : event.data instanceof ArrayBuffer
-            ? new TextDecoder().decode(event.data)
-            : '';
-      if (!raw) return;
-      const decoded = decodeClient(raw);
-      if (!decoded.ok) {
-        logError('decode-failed', { room: this.matchKey, player: playerTag(playerId), code: decoded.code });
-        try {
-          ws.close(1003, `decode failed: ${decoded.code}`);
-        } catch {
-          /* already closed */
-        }
-        return;
-      }
-      // Enforce socket identity: this socket connected as `playerId` (from the
-      // URL), so it may only act as that id. The reducer keys seat lookup,
-      // move authorization, and the seq cursor off the *message body's*
-      // playerId — without this guard a connected client could forge
-      // `playerId` to play another seat's cards, bid/pass on their behalf, or
-      // `leave` their seat. Mirrors WsServer's one-socket-one-identity rule.
-      if (decoded.value.playerId !== playerId) {
-        logError('player-mismatch', {
-          room: this.matchKey,
-          player: playerTag(playerId),
-          claimed: playerTag(decoded.value.playerId),
-          kind: decoded.value.kind,
-        });
-        try {
-          ws.close(1008, 'playerId mismatch');
-        } catch {
-          /* already closing/closed */
-        }
-        return;
-      }
-      // Contain a reducer throw to this socket. validateMove already converts an
-      // InvalidMoveError into a wire error, but any OTHER engine throw (a
-      // scoring / deal invariant during the hand-end transition) would escape
-      // the message listener uncaught and surface as an unhandled exception,
-      // tearing down the connection/DO instead of a clean per-socket failure.
-      const kind = decoded.value.kind;
-      // A socket that declared itself a spectator at the upgrade came in on
-      // the spectator allowance; it may not take a seat (D5).
-      if (asSpectator && (kind === 'join' || kind === 'rejoin')) {
-        try {
-          ws.close(1008, 'spectator socket cannot take a seat');
-        } catch {
-          /* already closing/closed */
-        }
-        return;
-      }
-      if (
-        (kind === 'join' || kind === 'rejoin' || kind === 'spectate') &&
-        this.socketsByPlayer.get(playerId) !== ws
-      ) {
-        attach();
-      }
+  /**
+   * Make `ws` the sink for `playerId`: at connect, on a wake, and again on
+   * any identifying message (join / rejoin / spectate) that finds it is not —
+   * a `leave` on this socket gave the sink up, and a `join` after it on the
+   * same socket must get its welcome (K8; WsServer has always done this).
+   */
+  private attachSink(ws: WebSocket, playerId: string, asSpectator: boolean): void {
+    const server = this.server;
+    if (server === null) return;
+    // If a previous socket is still bound to this playerId, evict it so the
+    // new socket becomes the sole sink. Its `close` will fire later but the
+    // guard in releaseSocket keeps it from disconnecting this one.
+    const previous = this.socketsByPlayer.get(playerId);
+    if (previous !== undefined && previous !== ws) {
       try {
-        server.handle(decoded.value);
+        previous.close(4000, 'superseded by reconnect');
+      } catch {
+        /* already closing/closed */
+      }
+    }
+    this.socketsByPlayer.set(playerId, ws);
+    if (asSpectator) this.spectatorSockets.add(playerId);
+    else this.spectatorSockets.delete(playerId);
+
+    // The player is back (or was never away): cancel a running grace or
+    // stand the stand-in down BEFORE this socket becomes the sink.
+    this.steward?.noteReconnect(playerId);
+
+    // Sink: server → this WebSocket. The runtime owns ws.send; we just
+    // adapt the typed ServerMessage.
+    server.connect(playerId, (msg: ServerMessage) => {
+      try {
+        ws.send(encodeServer(msg));
       } catch (err) {
-        logError('handle-threw', {
+        // Socket is closing/closed — drop the sink so future sends
+        // don't try again. Seat binding stays so rejoin works.
+        // Log for observability: Workers' runtime forwards console.error
+        // into `wrangler tail`. Includes the kind so a stuck or
+        // over-broadcasting server is debuggable.
+        logError('send-failed', {
           room: this.matchKey,
           player: playerTag(playerId),
-          kind: decoded.value.kind,
-          stateVersion: server.snapshot().stateVersion,
+          kind: msg.kind,
           err: errorMessage(err),
         });
-        try {
-          ws.close(1011, 'internal error');
-        } catch {
-          /* already closing/closed */
-        }
-        return;
+        this.releaseSocket(ws, playerId);
       }
-      // Handshakes and exits, one line each: who, which seat it landed on.
-      if (kind === 'join' || kind === 'rejoin' || kind === 'spectate' || kind === 'leave' || kind === 'abandon') {
-        const seat = server.seatOf(playerId);
-        logEvent(kind, {
-          room: this.matchKey,
-          player: playerTag(playerId),
-          seat: seat ?? null,
-          seated: server.seatedCount(),
-          over: server.isOver(),
-        });
-      }
-      // A `leave` gave up this socket's claim on the id: the server dropped
-      // the sink, and mid-match a stand-in now owns it. Forget the socket so
-      // its eventual close cannot disconnect the stand-in's sink.
-      if (kind === 'leave' && this.socketsByPlayer.get(playerId) === ws) {
-        this.socketsByPlayer.delete(playerId);
-        this.spectatorSockets.delete(playerId);
-      }
-      // A human is seated — top the table up with the configured bots so the
-      // match can deal without waiting for four real connections.
-      if (kind === 'join') this.maybeFillBots();
     });
+  }
 
-    // On close: drop the sink but preserve the seat binding so a
-    // subsequent rejoin attaches a fresh sink.
-    ws.addEventListener('close', (event: CloseEvent) => {
-      logEvent('socket-close', {
+  /** Inbound: WebSocket → server.handle. */
+  private onMessage(ws: WebSocket, data: string | ArrayBuffer): void {
+    const server = this.server;
+    const attachment = attachmentOf(ws);
+    if (server === null || attachment === null) {
+      try {
+        ws.close(1011, 'internal error');
+      } catch {
+        /* already closing/closed */
+      }
+      return;
+    }
+    const { playerId, spectator: asSpectator } = attachment;
+    this.markActivity();
+    updateAttachment(ws, { lastSeen: this.lastActivity });
+    // The runtime answers the keepalive itself; this is the fallback for a
+    // runtime (or a test) without auto-response. It costs no budget.
+    if (data === KEEPALIVE_REQUEST) {
+      try {
+        ws.send(KEEPALIVE_RESPONSE);
+      } catch {
+        /* closing */
+      }
+      return;
+    }
+    let budget = this.budgets.get(ws);
+    if (budget === undefined) {
+      budget = new MessageBudget();
+      this.budgets.set(ws, budget);
+    }
+    if (!budget.take()) {
+      logError('rate-limited', { room: this.matchKey, player: playerTag(playerId) });
+      try {
+        ws.close(1008, 'too many messages');
+      } catch {
+        /* already closing/closed */
+      }
+      return;
+    }
+    // Reject oversize frames at the transport boundary. Measure UTF-8 BYTES
+    // for both branches: a string frame's UTF-16 `.length` UNDER-counts bytes
+    // for multi-byte characters, so the old length check let oversized frames
+    // through. ArrayBuffer.byteLength is already exact.
+    const frameBytes =
+      data instanceof ArrayBuffer
+        ? data.byteLength
+        : typeof data === 'string'
+          ? new TextEncoder().encode(data).length
+          : 0;
+    if (frameBytes > MAX_WIRE_BYTES) {
+      try {
+        ws.close(1009, 'message too big');
+      } catch {
+        /* already closing/closed */
+      }
+      return;
+    }
+    const raw =
+      typeof data === 'string'
+        ? data
+        : data instanceof ArrayBuffer
+          ? new TextDecoder().decode(data)
+          : '';
+    if (!raw) return;
+    const decoded = decodeClient(raw);
+    if (!decoded.ok) {
+      logError('decode-failed', { room: this.matchKey, player: playerTag(playerId), code: decoded.code });
+      try {
+        ws.close(1003, `decode failed: ${decoded.code}`);
+      } catch {
+        /* already closed */
+      }
+      return;
+    }
+    // Enforce socket identity: this socket connected as `playerId` (from the
+    // URL), so it may only act as that id. The reducer keys seat lookup,
+    // move authorization, and the seq cursor off the *message body's*
+    // playerId — without this guard a connected client could forge
+    // `playerId` to play another seat's cards, bid/pass on their behalf, or
+    // `leave` their seat. Mirrors WsServer's one-socket-one-identity rule.
+    if (decoded.value.playerId !== playerId) {
+      logError('player-mismatch', {
         room: this.matchKey,
         player: playerTag(playerId),
-        code: event?.code ?? null,
-        reason: event?.reason ?? null,
+        claimed: playerTag(decoded.value.playerId),
+        kind: decoded.value.kind,
       });
-      this.releaseSocket(ws, playerId);
-    });
-
-    // On error: treat as close. The runtime will emit close after.
-    ws.addEventListener('error', () => {
-      this.releaseSocket(ws, playerId);
-    });
+      try {
+        ws.close(1008, 'playerId mismatch');
+      } catch {
+        /* already closing/closed */
+      }
+      return;
+    }
+    const kind = decoded.value.kind;
+    // A socket that declared itself a spectator at the upgrade came in on
+    // the spectator allowance; it may not take a seat (D5).
+    if (asSpectator && (kind === 'join' || kind === 'rejoin')) {
+      try {
+        ws.close(1008, 'spectator socket cannot take a seat');
+      } catch {
+        /* already closing/closed */
+      }
+      return;
+    }
+    if (
+      (kind === 'join' || kind === 'rejoin' || kind === 'spectate') &&
+      this.socketsByPlayer.get(playerId) !== ws
+    ) {
+      this.attachSink(ws, playerId, asSpectator);
+    }
+    // Contain a reducer throw to this socket. validateMove already converts an
+    // InvalidMoveError into a wire error, but any OTHER engine throw (a
+    // scoring / deal invariant during the hand-end transition) would escape
+    // the handler uncaught and surface as an unhandled exception, tearing
+    // down the connection/DO instead of a clean per-socket failure.
+    try {
+      server.handle(decoded.value);
+    } catch (err) {
+      logError('handle-threw', {
+        room: this.matchKey,
+        player: playerTag(playerId),
+        kind: decoded.value.kind,
+        stateVersion: server.snapshot().stateVersion,
+        err: errorMessage(err),
+      });
+      try {
+        ws.close(1011, 'internal error');
+      } catch {
+        /* already closing/closed */
+      }
+      return;
+    }
+    // Handshakes and exits, one line each: who, which seat it landed on.
+    if (kind === 'join' || kind === 'rejoin' || kind === 'spectate' || kind === 'leave' || kind === 'abandon') {
+      const seat = server.seatOf(playerId);
+      logEvent(kind, {
+        room: this.matchKey,
+        player: playerTag(playerId),
+        seat: seat ?? null,
+        seated: server.seatedCount(),
+        over: server.isOver(),
+      });
+    }
+    // Remember a watcher's subscription for a wake (it is not in the snapshot).
+    if (kind === 'spectate' && server.seatOf(playerId) === undefined) {
+      updateAttachment(ws, { watching: true });
+    }
+    // A `leave` gave up this socket's claim on the id: the server dropped
+    // the sink, and mid-match a stand-in now owns it. Forget the socket so
+    // its eventual close cannot disconnect the stand-in's sink.
+    if (kind === 'leave' && this.socketsByPlayer.get(playerId) === ws) {
+      this.socketsByPlayer.delete(playerId);
+      this.spectatorSockets.delete(playerId);
+      updateAttachment(ws, { watching: false });
+    }
+    // A human is seated — top the table up with the configured bots so the
+    // match can deal without waiting for four real connections.
+    if (kind === 'join') this.maybeFillBots();
   }
 
   /**

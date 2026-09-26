@@ -1,0 +1,187 @@
+// V3_HARDENING_PLAN E10: the pieces App and RemoteApp now share — the trick
+// announcer, the score sidebar, the pickers and the action dock (incl. the
+// Bridge dummy wiring), the header, and the per-seat tallies.
+
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, renderHook, screen, within } from '@testing-library/react';
+import './setup.js';
+import { useTrickAnnouncer } from '../../src/ui/hooks/useTrickAnnouncer.js';
+import { Sidebar } from '../../src/ui/components/Sidebar.js';
+import { ActionDock, PhasePickers } from '../../src/ui/components/ActionDock.js';
+import { Header, HeaderButton } from '../../src/ui/components/Header.js';
+import { handCountsBySeat, passReceiverName, tricksWonBySeat } from '../../src/ui/data/tableCounts.js';
+import { runBotRequest } from '../../src/ui/workers/botProtocol.js';
+import { applyMove, dealHand, makeMatch } from '../../src/core/engine.js';
+import { bridge, hearts, ohHell, whist } from '../../src/games/index.js';
+import { mulberry32 } from '../../src/modules/prng.js';
+import type { GameDef, HandState, SeatIndex } from '../../src/core/types.js';
+
+const NAMES = ['You', 'West', 'North', 'East'] as const;
+
+function actor(state: HandState): SeatIndex {
+  if (state.phase.kind === 'auction') return state.phase.toCall;
+  if (state.phase.kind === 'bidding') return state.phase.bidder;
+  if (state.phase.kind === 'playing') return state.phase.currentPlayer;
+  throw new Error(`no single actor in ${state.phase.kind}`);
+}
+
+/** Let the Tactician play `def` from `state` until `done` holds. */
+function playUntil(def: GameDef, state: HandState, done: (s: HandState) => boolean): HandState {
+  let s = state;
+  for (let i = 0; i < 200 && !done(s); i++) {
+    const r = runBotRequest({ id: 0, strategyId: 'tactician', defId: def.id, state: s, seat: actor(s), rngState: i });
+    if (!r.ok || !r.move) throw new Error('bot stalled');
+    s = applyMove(def, s, r.move);
+  }
+  return s;
+}
+
+/** A Bridge hand just after the opening lead: the dummy is face-up and on turn. */
+function bridgeAfterLead(): HandState {
+  const dealt = dealHand(bridge, makeMatch(bridge), mulberry32(4));
+  return playUntil(bridge, dealt, (s) => s.phase.kind === 'playing' && s.exposedSeat != null);
+}
+
+describe('useTrickAnnouncer', () => {
+  it('announces each trick winner and phase change, never a trick won before mount', () => {
+    let hand = dealHand(whist, makeMatch(whist), mulberry32(1));
+    hand = playUntil(whist, hand, (s) => s.completedTricks.length === 1);
+    const { result, rerender } = renderHook(({ h }) => useTrickAnnouncer(h, NAMES), { initialProps: { h: hand } });
+    expect(result.current).toEqual({ text: '', seq: 0 });
+    hand = playUntil(whist, hand, (s) => s.completedTricks.length === 2);
+    rerender({ h: hand });
+    const winner = hand.completedTricks.at(-1)!.winner;
+    expect(result.current).toEqual({ text: `${NAMES[winner]} wins the trick.`, seq: 1 });
+    // The same seat winning again still re-announces: the nonce moves.
+    hand = playUntil(whist, hand, (s) => s.completedTricks.length === 3);
+    rerender({ h: hand });
+    expect(result.current.seq).toBe(2);
+    hand = playUntil(whist, hand, (s) => s.phase.kind === 'scoring');
+    rerender({ h: hand });
+    expect(result.current.text).toBe('Hand complete.');
+  });
+});
+
+describe('Sidebar', () => {
+  it('shows the game\'s scoreboard and the match badge, and its children', () => {
+    const hand = dealHand(hearts, makeMatch(hearts), mulberry32(2));
+    render(
+      <Sidebar def={hearts} gameId="hearts" hand={hand} match={makeMatch(hearts)} playerNames={NAMES} viewerSeat={0} className="x">
+        <p>extra panel</p>
+      </Sidebar>,
+    );
+    expect(screen.queryByLabelText('Auction record')).toBeNull();
+    expect(screen.getByText('extra panel')).toBeTruthy();
+    expect(screen.getByText('target')).toBeTruthy(); // the match badge
+  });
+
+  it('shows the Bridge auction record once there are calls', () => {
+    const hand = bridgeAfterLead();
+    render(<Sidebar def={bridge} gameId="bridge" hand={hand} match={makeMatch(bridge)} playerNames={NAMES} viewerSeat={0} className="x" />);
+    expect(screen.getByLabelText('Auction record')).toBeTruthy();
+  });
+});
+
+describe('PhasePickers', () => {
+  it('labels the pick for the one human, and names the seat in hot-seat', () => {
+    const hand = dealHand(ohHell, makeMatch(ohHell), mulberry32(3));
+    const seat = actor(hand);
+    const onBid = vi.fn();
+    const names = NAMES.map((n, i) => (i === seat ? 'You' : n)) as unknown as typeof NAMES;
+    const { unmount } = render(
+      <PhasePickers def={ohHell} hand={hand} viewerSeat={seat} playerNames={names} bidding calling={false} onBid={onBid} onCall={() => {}} />,
+    );
+    expect(screen.getByText('your bid')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Bid 1' }));
+    expect(onBid).toHaveBeenCalledWith(1);
+    unmount();
+    const hotSeat = NAMES.map((n, i) => (i === seat ? 'P2' : n)) as unknown as typeof NAMES;
+    render(<PhasePickers def={ohHell} hand={hand} viewerSeat={seat} playerNames={hotSeat} bidding calling={false} onBid={onBid} onCall={() => {}} />);
+    expect(screen.getByText('P2 bids')).toBeTruthy();
+  });
+});
+
+describe('ActionDock: the Bridge dummy wiring', () => {
+  const hand = bridgeAfterLead();
+  const contract = hand.contract!;
+  const dock = (viewerSeat: SeatIndex, extra: Partial<Parameters<typeof ActionDock>[0]> = {}) =>
+    render(
+      <ActionDock
+        def={bridge}
+        hand={hand}
+        viewerSeat={viewerSeat}
+        playerNames={NAMES}
+        passing={false}
+        onPass={() => {}}
+        canPlay={false}
+        canPlayDummy
+        onPlay={() => {}}
+        {...extra}
+      />,
+    );
+
+  it('the declarer sees the dummy and plays it on the dummy\'s turn', () => {
+    const onPlay = vi.fn();
+    dock(contract.declarer, { onPlay });
+    const dummy = screen.getByRole('group', { name: /^Dummy hand/ });
+    const playable = within(dummy).getAllByRole('button').find((b) => !(b as HTMLButtonElement).disabled)!;
+    fireEvent.click(playable);
+    expect(onPlay).toHaveBeenCalledTimes(1);
+  });
+
+  it('a defender sees the dummy face-up but cannot play it', () => {
+    const defender = ((contract.declarer + 1) % 4) as SeatIndex;
+    dock(defender);
+    const dummy = screen.getByRole('group', { name: /^Dummy hand/ });
+    expect(within(dummy).queryAllByRole('button').every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+    expect(dummy.getAttribute('aria-label')).toMatch(/: 13 cards$/); // face-up, all thirteen
+  });
+
+  it('the dummy sees only its own fan — plus the declarer\'s cards when the declarer is a bot', () => {
+    const { unmount } = dock(contract.dummy);
+    expect(screen.queryByRole('group', { name: /^Dummy hand/ })).toBeNull();
+    expect(screen.queryByRole('group', { name: /^Declarer hand/ })).toBeNull();
+    expect(screen.getByRole('group', { name: /^Your hand/ })).toBeTruthy();
+    unmount();
+    dock(contract.dummy, { declarerIsBot: true });
+    expect(screen.getByRole('group', { name: /^Declarer hand/ })).toBeTruthy();
+  });
+});
+
+describe('ActionDock: the pass', () => {
+  it('keeps the pass picker mounted but inert while the connection is down', () => {
+    const hand = dealHand(hearts, makeMatch(hearts), mulberry32(2));
+    const { container } = render(
+      <ActionDock def={hearts} hand={hand} viewerSeat={0} playerNames={NAMES} live={false} passing onPass={() => {}} canPlay={false} canPlayDummy={false} onPlay={() => {}} />,
+    );
+    const picker = screen.getByRole('group', { name: /^Pass \d cards/ });
+    expect(picker.closest('[inert]')).not.toBeNull();
+    expect(container.querySelector('[aria-disabled="true"]')).not.toBeNull();
+  });
+});
+
+describe('Header', () => {
+  it('shows the title, the game and whatever buttons the app passes', () => {
+    const onClick = vi.fn();
+    render(
+      <Header gameName="Whist" title="Trystero · Remote">
+        <HeaderButton onClick={onClick}>back to local</HeaderButton>
+      </Header>,
+    );
+    expect(screen.getByRole('heading', { name: 'Trystero · Remote' })).toBeTruthy();
+    expect(screen.getByText('· Whist')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'back to local' }));
+    expect(onClick).toHaveBeenCalled();
+  });
+});
+
+describe('tableCounts', () => {
+  it('tallies tricks and cards per seat, and names the pass receiver', () => {
+    const dealt = dealHand(hearts, makeMatch(hearts), mulberry32(2));
+    expect(handCountsBySeat(dealt)).toEqual([13, 13, 13, 13]);
+    expect(tricksWonBySeat(dealt)).toEqual([0, 0, 0, 0]);
+    expect(passReceiverName(dealt, NAMES, 0)).toBe('West'); // hand 1 passes left
+    const w = dealHand(whist, makeMatch(whist), mulberry32(1));
+    expect(passReceiverName(w, NAMES, 0)).toBe('—');
+  });
+});

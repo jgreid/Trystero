@@ -67,7 +67,10 @@ The Worker adds production guards the in-process server doesn't need:
 - a per-socket message budget: a token bucket of 40 that refills at 20/s.
   A socket that empties it is closed `1008`;
 - oversize-frame rejection;
-- an idle-timeout alarm that evicts silent rooms;
+- an idle-timeout alarm that closes sockets silent for 10 minutes and
+  releases a room with none left;
+- WebSocket hibernation: a quiet room leaves memory while its sockets stay
+  open (see "Hibernation");
 - per-IP rate limits on `create-match` (10/min) and on the WebSocket
   upgrade (60/min), both answering `429` + `Retry-After`;
 - **issued rooms only**: a room exists once `create-match` has issued it,
@@ -269,8 +272,19 @@ Three guards:
 { kind: 'ping', playerId, timestamp }
 ```
 
-Server echoes with `pong`. Used for liveness detection and RTT
-measurement.
+Server echoes with `pong`. Used for RTT measurement.
+
+### Keepalive (transport level)
+
+The browser's heartbeat is NOT a JSON message: every 45 s it sends the
+constant text frame `ping` (`KEEPALIVE_REQUEST` in `src/wire/serialize.ts`)
+and every server answers the constant `pong` (`KEEPALIVE_RESPONSE`). Being
+constant lets the Worker register it with `setWebSocketAutoResponse`, so the
+runtime answers it without waking a hibernated room. It is never valid JSON,
+so neither decoder sees it, and it spends no message budget. `WsServer` and
+the e2e room server answer it the same way. The JSON `ping` above stays for
+callers that want a timestamped round trip; older browsers that still send
+it keep working.
 
 ## Server → Client
 
@@ -540,9 +554,10 @@ need the wire layer.
 
 A reference Cloudflare Workers + Durable Objects deployment lives under
 `worker/`. The Worker (`worker/src/index.ts`) is the lobby/router; the
-Durable Object (`worker/src/MatchRoom.ts`) wraps `InProcessServer` with
-the standard (non-hibernation) WebSocket pattern: the DO stays alive
-while any WS is connected.
+Durable Object (`worker/src/MatchRoom.ts`) wraps `InProcessServer` and
+accepts its sockets through the WebSocket Hibernation API, so a quiet room
+is evicted from memory while its sockets stay connected (see
+"Hibernation" below).
 
 Routing:
 
@@ -715,10 +730,42 @@ abandoned — deletes the record at once and releases the live room
 the room URL hosts a fresh match from then on. "Play again" in the browser
 creates a new room on the same lobby with the same game and bot count.
 
-WebSocket hibernation is still **not** used. The remaining obstacle is
-no longer state — it is the room's timers: paced bot moves and the
-hand-summary pause don't survive hibernation and would have to be
-re-derived on wake (from the snapshot's phase and a persisted "due at").
+### Hibernation
+
+Sockets are accepted with `state.acceptWebSocket` and their events arrive
+at `webSocketMessage` / `webSocketClose` / `webSocketError`. A room with
+nothing pending — a human thinking, a table of open tabs over dinner — is
+evicted from memory and billed for none of that time, while its sockets
+stay connected.
+
+- **Attachments.** Each socket carries `SocketAttachment`
+  (`serializeAttachment`): its `playerId`, whether it came in as a
+  spectator, whether it holds a `spectate` subscription, when it last sent a
+  message, and whether its match has ended. That, plus the room record, is
+  everything a wake needs.
+- **Wake.** The next event on any socket, a new upgrade, or the alarm lands
+  on a fresh instance. `wake()` (under `blockConcurrencyWhile`) restores the
+  room from its record exactly as a restart does, then re-attaches every
+  open socket as that id's sink and re-subscribes the watchers. Nothing is
+  sent: no client sees a wake. Without a record (only watchers, or a socket
+  that never joined) it boots the room fresh from the attachment.
+- **Timers.** Paced bot moves (650 ms), the hand-summary hold (6.5 s), the
+  away grace (90 s) and the post-match release (60 s) stay `setTimeout`s. A
+  pending timer keeps the object from hibernating, and all of them are
+  short. If the runtime evicts it anyway, the wake re-derives them: the
+  restore re-arms a pending hold, the bots resume on their rejoin, a human
+  with no open socket gets a fresh grace, and a socket whose match had ended
+  (`over` in its attachment) is closed `1000 match over`.
+- **Keepalive.** The constant pair above, answered by the runtime.
+- **Idle sweep.** The alarm closes any socket silent for 10 minutes — no
+  message, and no keepalive by the runtime's
+  `getWebSocketAutoResponseTimestamp` — with `1001 idle timeout`. Once no
+  socket is left and the room has been quiet that long, the live room is
+  released and the record kept, as before. A room of open tabs is no longer
+  evicted just for being quiet: while it hibernates it costs nothing.
+- **A release's own close.** Sockets the room closes itself (idle, match
+  over, purge) are marked `released` first, so the close event that answers
+  them does not wake the room it just released.
 
 ## What's not specified here
 
@@ -735,9 +782,6 @@ re-derived on wake (from the snapshot's phase and a persisted "due at").
 
 ## Future work
 
-- **WebSocket hibernation.** Persistence on each commit is in place (see
-  above); what remains is re-deriving the room's timers on wake so the
-  DO can hibernate between messages.
 - **Compression** via state-delta pushes (see above).
 - **Chat / emotes**: a `ClientChat` / `ServerChat` pair, orthogonal to
   game-state messages.

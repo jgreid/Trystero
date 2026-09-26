@@ -16,6 +16,7 @@ import {
   type TransportStatus,
 } from '../../src/ui/data/remoteTransport.js';
 import { MockWebSocket, installMockWebSocket, instances, liveInstances } from './mockWebSocket.js';
+import { KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE } from '../../src/wire/serialize.js';
 
 let restore: () => void = () => {};
 
@@ -591,5 +592,23 @@ describe('WebSocketRemoteTransport: browser wake events', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(instances).toHaveLength(n);
     expect(transport.status).toBe('closed');
+  });
+});
+
+describe('WebSocketRemoteTransport: the constant keepalive (D9)', () => {
+  it('sends KEEPALIVE_REQUEST only while open, and never hands KEEPALIVE_RESPONSE to a handler', async () => {
+    const { transport } = transportWithCapturedStatuses();
+    const opened = transport.open();
+    transport.keepalive(); // connecting: nothing to send yet
+    expect(instances[0]!.sent).toEqual([]);
+    instances[0]!.simulateOpen();
+    await opened;
+    const seen: unknown[] = [];
+    transport.onMessage((m) => seen.push(m));
+    transport.keepalive();
+    expect(instances[0]!.sent).toEqual([KEEPALIVE_REQUEST]);
+    instances[0]!.onmessage?.({ data: KEEPALIVE_RESPONSE });
+    expect(seen).toEqual([]);
+    transport.close();
   });
 });

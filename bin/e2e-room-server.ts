@@ -31,7 +31,7 @@ import {
 } from '../src/server/index.js';
 import { GAMES } from '../src/games/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
-import { decodeClient, encodeServer } from '../src/wire/serialize.js';
+import { decodeClient, encodeServer, KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE } from '../src/wire/serialize.js';
 
 const PORT = Number(process.env['E2E_ROOM_PORT'] ?? 8788);
 const HAND_SUMMARY_MS = 1500;
@@ -122,7 +122,13 @@ http.on('upgrade', (req, socket, head) => {
     attach();
     ws.on('message', (data, isBinary) => {
       if (isBinary) return;
-      const decoded = decodeClient(data.toString('utf-8'));
+      const raw = data.toString('utf-8');
+      // The constant transport keepalive, answered as the Worker's runtime does.
+      if (raw === KEEPALIVE_REQUEST) {
+        ws.send(KEEPALIVE_RESPONSE);
+        return;
+      }
+      const decoded = decodeClient(raw);
       if (!decoded.ok) return;
       if (decoded.value.playerId !== playerId) {
         ws.close(1008, 'playerId mismatch');

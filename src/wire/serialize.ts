@@ -19,6 +19,17 @@ import { parseClientMessage, parseServerMessage } from './schema.js';
 // before parsing so we never allocate the JSON.parse buffer.
 export const MAX_WIRE_BYTES = 64 * 1024;
 
+/**
+ * Transport keepalive (D9): a constant text frame and its constant reply,
+ * outside the JSON protocol. Constant so the Worker can answer it with
+ * `setWebSocketAutoResponse` without waking a hibernated Durable Object;
+ * every transport answers it the same way. It is never a valid JSON
+ * message, so no decoder ever sees it. The JSON `ping` / `pong` stays for
+ * callers that want a timestamped round trip.
+ */
+export const KEEPALIVE_REQUEST = 'ping';
+export const KEEPALIVE_RESPONSE = 'pong';
+
 export function encodeClient(msg: ClientMessage): string {
   return JSON.stringify(msg);
 }
