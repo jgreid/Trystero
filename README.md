@@ -220,13 +220,20 @@ parity with the Stage 1 artifact, all nine games end-to-end:
   view-model for the inputs the wire protocol doesn't carry). The table keeps
   local mode's beats: a 1.4 s hold on the resolved trick (client-side, pushes
   buffered meanwhile) and a hand summary while the server pauses before the
-  next deal. A second, read-only **spectator link** seats nobody; **Join as**
+  next deal. A dropped socket reconnects indefinitely (backoff capped at 15 s,
+  immediately when the network comes back, the tab becomes visible, or
+  **Reconnect now** is pressed — also when an attempt has stalled while
+  connecting), re-handshakes by role (`rejoin` seated, `spectate` spectating)
+  and falls back to a fresh `join` if the server has forgotten the seat. The
+  action dock is inert while the socket is down; a card sent just before a
+  drop keeps the dock gated until the resumed welcome shows it applied or the
+  5 s fallback re-enables it. A second, read-only **spectator link** seats nobody; **Join as**
   in the Network tab picks player vs. spectator. Lazy-loaded, rendered only
   when remote mode is active.
 
 ## Test coverage
 
-`npm test` runs 72 vitest files (741 tests) under `tests/`, mirroring `src/`;
+`npm test` runs 75 vitest files (777 tests) under `tests/`, mirroring `src/`;
 `npm run test:e2e` runs 5 Playwright specs against the production bundle.
 Grouped by area (one line per file where it isn't obvious from the name):
 
@@ -276,7 +283,9 @@ UI, node (tests/ui/ + tests/{handoff,persistence,replay,tournament})
   remoteView, inviteLink (hostile fragments), lobby (address normalization, create-match), auctionLedger
 UI, jsdom (tests/ui/*.tsx)
   components      — LiveAnnouncer ARIA, SpeechBubble, ShortcutsHint, PostHorn, show-all-hands warning
-  networkTab, remoteTrickHold, remoteMatchReconnect, replayRecorder
+  networkTab, remoteTrickHold, remoteMatchReconnect, remoteAppStrictMode, remoteAppConnection,
+  remoteAppConnectionLost,
+  replayRecorder
 e2e (Playwright, chromium desktop, production preview)
   smoke, games (all nine reach the table), persistence, bridge (auction → dummy → play),
   remote (invite link → bot-filled table → a card round-trips; spectator link)

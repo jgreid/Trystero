@@ -91,7 +91,12 @@ src/ui/
   protocol doesn't carry (display names, per-seat strategy ids, turn gating).
   `RemoteApp` shows the hand summary for a `scoring` push (the server pauses
   before dealing on) and takes the join role (player / spectator) from
-  `settings.remoteRole`.
+  `settings.remoteRole`. Reconnects are role-aware — a seated client sends
+  `rejoin`, a spectator re-sends `spectate` — and `rejoin-failed` /
+  `unknown-player` fall back to the initial handshake; the hook exposes
+  `reconnectAttempt` / `reconnectNow()`. `RemoteApp` owns the transport in an
+  effect keyed on the socket URL (created there, closed in its cleanup —
+  StrictMode-safe) and mounts one `RemoteSession` per transport.
 - **`useSettings`** is the settings + persistence layer. Reads/writes
   `trystero:v1`. Exposes `persistGame(snapshot)` so `LocalApp` can mirror
   the live match state.

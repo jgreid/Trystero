@@ -33,6 +33,16 @@
 // match end the server has already committed the finalized match, so the
 // modal reads it as-is. A server without the pause never shows a `scoring`
 // view and the modal simply never appears.
+//
+// Lifecycle: `RemoteApp` owns the transport — born in the effect keyed on the
+// socket URL, closed in that effect's cleanup — and mounts one `RemoteSession`
+// per transport (keyed on the URL), which is where `useRemoteMatch` runs.
+// Nothing is constructed during render, so React StrictMode's simulated
+// unmount/remount closes an instance that never opened and builds a fresh
+// one; the session only ever sees the survivor. While the socket is down the
+// session shows a `ConnectionBanner` ("Reconnecting… (attempt n)" with a
+// Reconnect-now button), makes the action dock inert, and keeps an in-flight
+// gate (and the hook's queued move) until the welcome resolves it.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
@@ -88,12 +98,18 @@ interface RemoteAppProps {
   readonly onSwitchToLocal: () => void;
 }
 
+interface TransportSlot {
+  readonly wsUrl: string;
+  readonly transport: RemoteTransport;
+}
+
 export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.Element {
   const gameId = settings.gameId as GameId;
   const def = GAME_CATALOG[gameId].def;
   // Stable playerId per browser session — survives reloads via sessionStorage
   // so a refresh-rejoin keeps the same identity. (Not localStorage: a fresh
-  // tab should be a fresh session.)
+  // tab should be a fresh session.) Idempotent under StrictMode's double
+  // render: the second read finds the first write.
   const playerId = useMemo(() => {
     if (typeof window === 'undefined') return 'anon';
     const existing = window.sessionStorage.getItem('trystero:playerId');
@@ -111,34 +127,116 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
   // playerId is this session's identity and must not leak into shared text.
   const wsUrl = useMemo(() => withPlayerId(settings.remoteUrl, playerId), [settings.remoteUrl, playerId]);
 
-  // Transport lifecycle: one instance per (wsUrl). The initial instance is
-  // constructed lazily (React-approved useRef pattern); URL changes are handled
-  // by an effect so the close-and-rebuild side effect doesn't run in render.
-  const transportRef = useRef<RemoteTransport | null>(null);
-  const transportUrlRef = useRef<string | null>(null);
-  if (transportRef.current === null) {
-    transportRef.current = new WebSocketRemoteTransport(wsUrl);
-    transportUrlRef.current = wsUrl;
-  }
-  const [transport, setTransport] = useState<RemoteTransport>(transportRef.current);
-
+  // Transport lifecycle: born in this effect, closed in its cleanup, one per
+  // wsUrl. Nothing is constructed during render, so StrictMode's simulated
+  // unmount (cleanup + re-run) closes one instance and builds a fresh one —
+  // the session below only ever sees the survivor. close() stays terminal, so
+  // a closed instance is never reused. A URL change runs the cleanup (closing
+  // the old socket) and creates the next; unmount closes the live one.
+  const [slot, setSlot] = useState<TransportSlot | null>(null);
   useEffect(() => {
-    if (transportUrlRef.current === wsUrl) return;
-    const next = new WebSocketRemoteTransport(wsUrl);
-    transportRef.current?.close();
-    transportRef.current = next;
-    transportUrlRef.current = wsUrl;
-    setTransport(next);
+    const transport = new WebSocketRemoteTransport(wsUrl);
+    setSlot({ wsUrl, transport });
+    return () => transport.close();
   }, [wsUrl]);
 
-  // Tear the socket down on unmount.
-  useEffect(() => {
-    return () => {
-      transportRef.current?.close();
-      transportRef.current = null;
-    };
-  }, []);
+  // A slot for a stale URL is a transport the cleanup above is closing: render
+  // the frame without a session for that one commit (same header/pill DOM, so
+  // nothing jumps and the e2e heading stays put).
+  const live = slot !== null && slot.wsUrl === wsUrl ? slot.transport : null;
+  if (live === null) {
+    return (
+      <RemoteFrame gameName={def.name} status="connecting" connected={false} onSwitchToLocal={onSwitchToLocal}>
+        <WaitingPanel
+          connected={false}
+          seat={null}
+          role={settings.remoteRole}
+          remoteUrl={settings.remoteUrl}
+          gameId={gameId}
+        />
+      </RemoteFrame>
+    );
+  }
+  return (
+    <RemoteSession
+      key={wsUrl}
+      transport={live}
+      playerId={playerId}
+      settings={settings}
+      onSwitchToLocal={onSwitchToLocal}
+    />
+  );
+}
 
+// ─── The frame: header + status pill around whatever the session shows ──────
+
+function RemoteFrame({
+  gameName,
+  status,
+  connected,
+  onSwitchToLocal,
+  children,
+}: {
+  readonly gameName: string;
+  readonly status: TransportStatus;
+  readonly connected: boolean;
+  readonly onSwitchToLocal: () => void;
+  readonly children: React.ReactNode;
+}): JSX.Element {
+  return (
+    <div
+      className="min-h-screen px-4 py-4 font-sans lg:px-6 lg:py-5"
+      style={{ background: 'var(--t-bg)', color: 'var(--t-text)' }}
+    >
+      <header
+        className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b pb-2"
+        style={{ borderColor: 'var(--t-border-soft)' }}
+      >
+        <div className="flex items-baseline gap-3">
+          <h1 className="font-serif text-3xl italic" style={{ color: 'var(--t-gold-bright)' }}>
+            Trystero · Remote
+          </h1>
+          <span
+            className="text-xs uppercase tracking-widest"
+            style={{ color: 'var(--t-text-muted)', letterSpacing: '0.2em' }}
+          >
+            · {gameName}
+          </span>
+        </div>
+        <div className="flex items-center gap-3">
+          <StatusPill status={status} connected={connected} />
+          <button
+            type="button"
+            onClick={onSwitchToLocal}
+            className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+            style={{
+              background: 'transparent',
+              color: 'var(--t-text-muted)',
+              borderColor: 'var(--t-border-mid)',
+              fontFamily: 'Outfit, sans-serif',
+            }}
+          >
+            back to local
+          </button>
+        </div>
+      </header>
+      {children}
+    </div>
+  );
+}
+
+// ─── The session: one per transport ─────────────────────────────────────────
+
+interface RemoteSessionProps {
+  readonly transport: RemoteTransport;
+  readonly playerId: string;
+  readonly settings: SettingsSnapshot;
+  readonly onSwitchToLocal: () => void;
+}
+
+function RemoteSession({ transport, playerId, settings, onSwitchToLocal }: RemoteSessionProps): JSX.Element {
+  const gameId = settings.gameId as GameId;
+  const def = GAME_CATALOG[gameId].def;
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   // One move in flight at a time: the stateVersion the pending move was based
   // on. While set, the action widgets are disabled so a double-submit can't
@@ -153,36 +251,46 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
     connected,
     stateVersion,
     trickHoldActive,
+    reconnectAttempt,
     submit,
     cancelPending,
+    reconnectNow,
   } = useRemoteMatch({
     transport,
     playerId,
     role: settings.remoteRole,
     onError: (msg) => {
-      setErrorMsg(`${msg.code}: ${msg.message}`);
+      // The hook answers these two itself with a fresh handshake (see
+      // useRemoteMatch); the banner would only flash until its welcome lands.
+      if (msg.code !== 'rejoin-failed' && msg.code !== 'unknown-player') {
+        setErrorMsg(`${msg.code}: ${msg.message}`);
+      }
       setPendingVersion(null); // a rejected move is no longer in flight
     },
     onMessage: () => setErrorMsg(null), // any successful push clears a stale error
   });
 
   // Clear the in-flight gate once the server's reply advances the state past
-  // the version we acted on. The 5s fallback covers a silently-dropped move
-  // (no state push, no error) so the widgets don't latch disabled forever.
+  // the version we acted on.
   useEffect(() => {
     if (pendingVersion !== null && pendingVersion !== stateVersion) setPendingVersion(null);
   }, [stateVersion, pendingVersion]);
+  // 5 s fallback: a silent drop on a LIVE connection only (no state push, no
+  // error). While disconnected the gate stays and the hook keeps any queued
+  // move for the welcome-time flush (K3); the timer re-arms on reconnect, and
+  // a stale queued move is dropped by the welcome's stateVersion check, never
+  // by this timer.
   useEffect(() => {
-    if (pendingVersion === null) return;
+    if (pendingVersion === null || !connected) return;
     const t = window.setTimeout(() => {
-      // Silent drop (no state push, no error): release BOTH the local gate and
-      // the hook's optimistic-concurrency latch, else the re-enabled widgets
-      // would be dead (submit keeps refusing on the unchanged stateVersion).
+      // Release BOTH the local gate and the hook's optimistic-concurrency
+      // latch, else the re-enabled widgets would be dead (submit keeps
+      // refusing on the unchanged stateVersion).
       cancelPending();
       setPendingVersion(null);
     }, 5000);
     return () => window.clearTimeout(t);
-  }, [pendingVersion, cancelPending]);
+  }, [pendingVersion, connected, cancelPending]);
 
   const submitMove = useCallback(
     (move: Move) => {
@@ -210,42 +318,13 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
   const playerNames = remoteSeatNames(seat);
 
   return (
-    <div
-      className="min-h-screen px-4 py-4 font-sans lg:px-6 lg:py-5"
-      style={{ background: 'var(--t-bg)', color: 'var(--t-text)' }}
-    >
-      <header
-        className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b pb-2"
-        style={{ borderColor: 'var(--t-border-soft)' }}
-      >
-        <div className="flex items-baseline gap-3">
-          <h1 className="font-serif text-3xl italic" style={{ color: 'var(--t-gold-bright)' }}>
-            Trystero · Remote
-          </h1>
-          <span
-            className="text-xs uppercase tracking-widest"
-            style={{ color: 'var(--t-text-muted)', letterSpacing: '0.2em' }}
-          >
-            · {def.name}
-          </span>
-        </div>
-        <div className="flex items-center gap-3">
-          <StatusPill status={status} connected={connected} />
-          <button
-            type="button"
-            onClick={onSwitchToLocal}
-            className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
-            style={{
-              background: 'transparent',
-              color: 'var(--t-text-muted)',
-              borderColor: 'var(--t-border-mid)',
-              fontFamily: 'Outfit, sans-serif',
-            }}
-          >
-            back to local
-          </button>
-        </div>
-      </header>
+    <RemoteFrame gameName={def.name} status={status} connected={connected} onSwitchToLocal={onSwitchToLocal}>
+      <ConnectionBanner
+        status={status}
+        connected={connected}
+        attempt={reconnectAttempt}
+        onReconnectNow={reconnectNow}
+      />
 
       {matchOver && match !== null && (
         <Banner tone="gold">
@@ -263,6 +342,7 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
           seat={seat}
           submitMove={submitMove}
           inFlight={inFlight}
+          connected={connected}
           matchOver={matchOver}
           trickHoldActive={trickHoldActive}
         />
@@ -300,7 +380,7 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
         handNumber={match?.handNumber ?? null}
         phase={hand?.phase.kind ?? null}
       />
-    </div>
+    </RemoteFrame>
   );
 }
 
@@ -314,6 +394,8 @@ interface RemoteBoardProps {
   readonly seat: SeatIndex | null;
   readonly submitMove: (move: Move) => void;
   readonly inFlight: boolean;
+  /** Handshake acknowledged on the current socket; the dock is inert otherwise. */
+  readonly connected: boolean;
   readonly matchOver: boolean;
   readonly trickHoldActive: boolean;
 }
@@ -326,6 +408,7 @@ function RemoteBoard({
   seat,
   submitMove,
   inFlight,
+  connected,
   matchOver,
   trickHoldActive,
 }: RemoteBoardProps): JSX.Element {
@@ -472,7 +555,15 @@ function RemoteBoard({
               sent — waiting for the server…
             </p>
           ) : (
-            <>
+            // Kept mounted while the socket is down so a half-made choice (a
+            // Hearts pass selection) survives a blip; `inert` makes the whole
+            // dock non-interactive for mouse and keyboard, and the dimming
+            // says why.
+            <div
+              inert={connected ? undefined : true}
+              aria-disabled={!connected}
+              className={connected ? undefined : 'pointer-events-none opacity-60'}
+            >
               {action.isBidding && hand.phase.kind === 'bidding' && def.bidding && (
                 <BidPicker
                   maxBid={def.bidding.maxBid(handCounts[viewerSeat])}
@@ -499,7 +590,7 @@ function RemoteBoard({
                   viewerSeat={viewerSeat}
                 />
               )}
-            </>
+            </div>
           )}
           {/* Bridge: the exposed dummy — face-up to all once the opening lead is
               made; interactive only for the declarer (HandFan further restricts
@@ -510,7 +601,7 @@ function RemoteBoard({
               state={hand}
               dummySeat={hand.exposedSeat}
               dummyName={playerNames[hand.exposedSeat]}
-              enabled={viewerIsDeclarer && !inFlight && !matchOver && !trickHoldActive}
+              enabled={viewerIsDeclarer && connected && !inFlight && !matchOver && !trickHoldActive}
               viewerIsDeclarer={viewerIsDeclarer}
               {...(contract ? { declarerName: playerNames[contract.declarer] } : {})}
               {...(viewerIsDeclarer ? { onPlay } : {})}
@@ -520,7 +611,7 @@ function RemoteBoard({
             <HandFan
               def={def}
               state={hand}
-              enabled={action.isPlaying && !inFlight && !matchOver && !trickHoldActive}
+              enabled={action.isPlaying && connected && !inFlight && !matchOver && !trickHoldActive}
               onPlay={onPlay}
               viewerSeat={viewerSeat}
             />
@@ -701,6 +792,70 @@ function Diagnostics({
 }
 
 // ─── Small presentational bits ──────────────────────────────────────────────
+
+/**
+ * Shown while the socket is down: after it had connected once
+ * ("Reconnecting…"), while a first connect keeps failing ("Connecting…", from
+ * the first retry on — a wrong or unreachable server address must not look
+ * like a spinner), or after the transport has given up ("Connection lost").
+ * Hidden while connected and before the first retry. The text is never the bare word "live" (the e2e spec matches
+ * that on the pill). On 'error' (a finite `maxAttempts` only) the button's
+ * `reconnectNow()` restarts the loop; on 'closed' (terminal — a mounted
+ * session only gets there via `leave()`) there is nothing to press, so no
+ * button.
+ */
+function ConnectionBanner({
+  status,
+  connected,
+  attempt,
+  onReconnectNow,
+}: {
+  readonly status: TransportStatus;
+  readonly connected: boolean;
+  readonly attempt: number;
+  readonly onReconnectNow: () => void;
+}): JSX.Element | null {
+  if (connected) return null;
+  // 'reconnecting' means the transport had connected once; 'connecting' with
+  // a retry count means the first connect keeps failing.
+  const trying = status === 'reconnecting' || (status === 'connecting' && attempt > 0);
+  const lost = status === 'error' || status === 'closed';
+  if (!trying && !lost) return null;
+  const color = lost ? 'var(--t-rose, #c97070)' : 'var(--t-gold-bright)';
+  const label = lost
+    ? 'Connection lost'
+    : `${status === 'reconnecting' ? 'Reconnecting' : 'Connecting'}… (attempt ${attempt})`;
+  return (
+    <div
+      role="status"
+      className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-sm px-4 py-2 text-sm"
+      style={{
+        background: 'var(--t-panel-soft)',
+        border: `1px solid ${color}`,
+        color,
+        fontFamily: 'Outfit, sans-serif',
+        letterSpacing: '0.04em',
+      }}
+    >
+      <span>{label}</span>
+      {status !== 'closed' && (
+        <button
+          type="button"
+          onClick={onReconnectNow}
+          className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+          style={{
+            background: 'transparent',
+            color: 'var(--t-text-muted)',
+            borderColor: 'var(--t-border-mid)',
+            fontFamily: 'Outfit, sans-serif',
+          }}
+        >
+          Reconnect now
+        </button>
+      )}
+    </div>
+  );
+}
 
 function StatusPill({
   status,

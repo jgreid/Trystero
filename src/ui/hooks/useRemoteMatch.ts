@@ -22,6 +22,19 @@
 // `view` carries a SpectatorView. The `hand` projection still produces an
 // engine-shaped HandState (with all-placeholder seat hands), so existing
 // table rendering keeps working — it just can't surface a viewer hand.
+//
+// Reconnect: every transport 'open' after a welcome re-handshakes by role — a
+// seated client sends `rejoin` (the server keeps its seat binding across a
+// drop), a spectator re-sends `spectate` (the server drops a spectator's
+// subscription on disconnect, so `rejoin` would bounce). A `rejoin-failed` or
+// `unknown-player` reply means the server has no session for us on this
+// connection: the handshake refs and the rendered board are reset together
+// and the initial join/spectate goes out again, so a client is never stranded
+// and nothing can be submitted against the forgotten server. At most one move
+// submitted while disconnected is queued and resolved ONLY at the next
+// welcome — flushed when the server's stateVersion still matches, discarded
+// as stale otherwise; no timer ever clears it (`cancelPending()` is the only
+// explicit cancel).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
@@ -89,6 +102,8 @@ export interface UseRemoteMatchResult {
    * received meanwhile is applied when the hold ends.
    */
   readonly trickHoldActive: boolean;
+  /** Reconnect attempt in progress (transport `attempt`); 0 while connected or before the first drop. */
+  readonly reconnectAttempt: number;
   /** Submit a move. False if not connected, not our turn, or no view yet. */
   submit(move: Move): boolean;
   /**
@@ -101,6 +116,8 @@ export interface UseRemoteMatchResult {
   ping(): void;
   /** Send a leave message and close the transport. */
   leave(): void;
+  /** Skip the current backoff and try to reconnect now (no-op on transports without it). */
+  reconnectNow(): void;
 }
 
 const SCORING_PHASE_KIND = 'scoring' as const;
@@ -134,6 +151,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   const [stateVersion, setStateVersion] = useState(0);
   const [connected, setConnected] = useState(false);
   const [trickHoldActive, setTrickHoldActive] = useState(false);
+  const [reconnectAttempt, setReconnectAttempt] = useState(transport.attempt ?? 0);
 
   const seqRef = useRef(0);
   const lastSentVersionRef = useRef(0);
@@ -148,6 +166,11 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   // the move's `basedOnStateVersion` (i.e. the server never received the
   // original submit). Otherwise it's stale and we drop it.
   const pendingMoveRef = useRef<ClientMove | null>(null);
+  // The rejoin-failed / unknown-player fallback fires at most once per
+  // connection (re-armed on every 'open' and every welcome). Against the
+  // reference servers no loop is possible; this guards any transport whose
+  // identity check answers the fallback's own `join` with `unknown-player`.
+  const fallbackArmedRef = useRef(true);
   // Trick-hold machinery. `shownTricksRef` is the completed-trick count of the
   // view currently rendered; a push that raises it starts a hold. While the
   // hold timer runs, `bufferedStateRef` keeps the newest push for when it ends.
@@ -184,22 +207,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     // that never welcomed this player (which replies `rejoin-failed` and leaves
     // the client stuck until a full page reload). Also drop any pending move and
     // the stale seq/version cursors so they start clean against the new server.
-    welcomedRef.current = false;
-    stateVersionRef.current = 0;
-    lastSentVersionRef.current = 0;
-    pendingMoveRef.current = null;
-    seqRef.current = 0;
-    setConnected(false);
-    // Also clear the rendered view state. Leaving it populated kept the OLD
-    // server's board on screen (and actionable) while the new connection
-    // handshakes — a move clicked then would be queued with the old server's
-    // stateVersion and could auto-flush against the new server if the
-    // versions happened to coincide.
-    setView(null);
-    setMatchView(null);
-    setSeat(null);
-    setStateVersion(0);
-
+    //
     const clearHold = (): void => {
       if (holdTimerRef.current !== null) {
         clearTimeout(holdTimerRef.current);
@@ -208,8 +216,37 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
       bufferedStateRef.current = null;
       setTrickHoldActive(false);
     };
-    clearHold();
-    shownTricksRef.current = 0;
+
+    // The one place that forgets a server: on a transport swap and on
+    // rejoin-failed / unknown-player. It clears the handshake refs AND the
+    // rendered state together: leaving the view populated kept the OLD
+    // server's board on screen (and `submit()` past its seat/view checks)
+    // while the new handshake was in flight — a move made then was queued
+    // with the old server's stateVersion and could auto-flush against the
+    // new server on a coincidental version match.
+    const resetHandshake = (): void => {
+      welcomedRef.current = false;
+      // The server clears its seq cursor on (re)join routing, so restarting
+      // at 0 is safe.
+      seqRef.current = 0;
+      stateVersionRef.current = 0;
+      lastSentVersionRef.current = 0;
+      // A queued move built on the old server's version must never auto-flush
+      // on a coincidental match against a fresh table.
+      pendingMoveRef.current = null;
+      setConnected(false);
+      setView(null);
+      setMatchView(null);
+      setSeat(null);
+      setStateVersion(0);
+      clearHold();
+      shownTricksRef.current = 0;
+    };
+    resetHandshake();
+    // The useState initial values were captured at the first render; a NEW
+    // transport prop starts at 'idle' / 0.
+    setStatus(transport.status);
+    setReconnectAttempt(transport.attempt ?? 0);
 
     const applyState = (m: ServerState): void => {
       // A push whose completed-trick count exceeds what the felt shows just
@@ -244,6 +281,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
       switch (msg.kind) {
         case 'welcome':
           welcomedRef.current = true;
+          fallbackArmedRef.current = true;
           // A (re)handshake is a fresh authoritative snapshot: drop any hold.
           clearHold();
           shownTricksRef.current = completedTrickCount(msg.view);
@@ -254,10 +292,14 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           stateVersionRef.current = msg.stateVersion;
           lastSentVersionRef.current = 0;
           setConnected(true);
-          // Flush a pending move iff still valid for this state. Equal
-          // stateVersion means the server didn't apply our original send
-          // (transport dropped first); a higher stateVersion means the
-          // world advanced and the move is stale.
+          // The queued-move contract: the queue is resolved ONLY here. Equal
+          // stateVersion means the server never applied our original send
+          // (the transport dropped first) → flush it. Otherwise the server's
+          // state supersedes it and it is discarded as stale (RemoteApp's gate
+          // clears because `stateVersion` changed). A send race re-queues it.
+          // No timer ever clears the queue; `cancelPending()` is the only
+          // explicit cancel, and RemoteApp's 5 s fallback only runs while
+          // connected.
           {
             const pending = pendingMoveRef.current;
             pendingMoveRef.current = null;
@@ -291,7 +333,36 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           // otherwise soft-lock submission at that version.) Gate on `seq`
           // so only move responses clear it, not handshake-level errors.
           if (msg.seq !== undefined) lastSentVersionRef.current = 0;
+          // Surface first: with a synchronous transport the re-handshake below
+          // delivers the next `welcome` INSIDE send(), and onMessage must clear
+          // the banner AFTER onError set it.
           onErrorRef.current?.(msg);
+          if (msg.code === 'rejoin-failed' || msg.code === 'unknown-player') {
+            // The server has no session for us on this connection (spectator
+            // subscription gone, seat released / fresh room, sink never
+            // registered). Start over with the initial handshake for the
+            // current role; a `join` for an id the server still has bound
+            // routes to rejoin server-side, so nothing is lost when it does.
+            // The board is cleared with the refs, so nothing can be submitted
+            // against the forgotten server's version while the fallback
+            // handshake is in flight; if that handshake is itself refused
+            // (`table-full` — the seat went while we were away — or
+            // `spectate-failed`) the WaitingPanel shows, not a dead board.
+            // Once per connection: a second such error before the next 'open'
+            // is not answered, so a server that rejects the fallback's own
+            // handshake with the same code cannot make this loop.
+            if (!fallbackArmedRef.current) return;
+            fallbackArmedRef.current = false;
+            resetHandshake();
+            if (transport.status === 'open') {
+              sendInitialHandshake(
+                transport,
+                roleRef.current,
+                playerIdRef.current,
+                displayNameRef.current,
+              );
+            }
+          }
           return;
         case 'pong':
           return;
@@ -299,32 +370,39 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     });
     const offStatus = transport.onStatusChange((s) => {
       setStatus(s);
-      if (s === 'open') {
-        if (welcomedRef.current) {
-          // Reconnect: ask the server to resume the existing seat binding.
-          // The server replies with a fresh welcome (resumed: true).
-          try {
-            transport.send({
-              kind: 'rejoin',
-              wireVersion: WIRE_VERSION,
-              playerId: playerIdRef.current,
-              lastStateVersion: stateVersionRef.current,
-            });
-          } catch {
-            // Race with a close — the next reconnect cycle will retry.
-          }
-        } else {
-          sendInitialHandshake(
-            transport,
-            roleRef.current,
-            playerIdRef.current,
-            displayNameRef.current,
-          );
-        }
-      } else {
+      setReconnectAttempt(s === 'open' ? 0 : (transport.attempt ?? 0));
+      if (s === 'open') fallbackArmedRef.current = true;
+      if (s !== 'open') {
         // Anything that isn't 'open' invalidates the connected flag so
         // submit() routes to the pending-move queue instead of throwing.
+        // Idempotent for the repeated 'reconnecting' notifications.
         setConnected(false);
+        return;
+      }
+      if (welcomedRef.current && roleRef.current === 'seated') {
+        // Reconnect with a seat binding the server keeps across a drop. The
+        // server replies with a fresh welcome (resumed: true).
+        try {
+          transport.send({
+            kind: 'rejoin',
+            wireVersion: WIRE_VERSION,
+            playerId: playerIdRef.current,
+            lastStateVersion: stateVersionRef.current,
+          });
+        } catch {
+          // Race with a close — the next 'open' retries.
+        }
+      } else {
+        // First connection — or a spectator reopening: the server drops a
+        // spectator's subscription on disconnect (InProcessServer.disconnect),
+        // so `spectate` is the only handshake that re-attaches it; `rejoin`
+        // would bounce as rejoin-failed.
+        sendInitialHandshake(
+          transport,
+          roleRef.current,
+          playerIdRef.current,
+          displayNameRef.current,
+        );
       }
     });
     return () => {
@@ -446,6 +524,10 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     pendingMoveRef.current = null;
   }, []);
 
+  const reconnectNow = useCallback(() => {
+    transport.reconnectNow?.();
+  }, [transport]);
+
   return {
     match,
     hand,
@@ -454,10 +536,12 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     connected,
     stateVersion,
     trickHoldActive,
+    reconnectAttempt,
     submit,
     cancelPending,
     ping,
     leave,
+    reconnectNow,
   };
 }
 
