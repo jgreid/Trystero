@@ -42,6 +42,7 @@ import type {
   MatchState,
   Move,
   SeatIndex,
+  SeatTuple,
 } from '../../core/types.js';
 import type {
   AnyView,
@@ -49,6 +50,7 @@ import type {
   ClientMove,
   MatchView,
   PlayerId,
+  SeatPresence,
   ServerMessage,
 } from '../../wire/types.js';
 import { WIRE_VERSION } from '../../wire/types.js';
@@ -104,6 +106,13 @@ export interface UseRemoteMatchResult {
   readonly trickHoldActive: boolean;
   /** Reconnect attempt in progress (transport `attempt`); 0 while connected or before the first drop. */
   readonly reconnectAttempt: number;
+  /**
+   * Who is behind each seat (connected / away / bot / empty), from the
+   * latest welcome or push; null before the welcome or from a server that
+   * predates the field. Applied the moment it arrives, even during a trick
+   * hold — it is not game state.
+   */
+  readonly presence: SeatTuple<SeatPresence> | null;
   /** Submit a move. False if not connected, not our turn, or no view yet. */
   submit(move: Move): boolean;
   /**
@@ -152,6 +161,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   const [connected, setConnected] = useState(false);
   const [trickHoldActive, setTrickHoldActive] = useState(false);
   const [reconnectAttempt, setReconnectAttempt] = useState(transport.attempt ?? 0);
+  const [presence, setPresence] = useState<SeatTuple<SeatPresence> | null>(null);
 
   const seqRef = useRef(0);
   const lastSentVersionRef = useRef(0);
@@ -239,6 +249,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
       setMatchView(null);
       setSeat(null);
       setStateVersion(0);
+      setPresence(null);
       clearHold();
       shownTricksRef.current = 0;
     };
@@ -289,6 +300,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           setMatchView(msg.match);
           setView(msg.view);
           setStateVersion(msg.stateVersion);
+          setPresence(msg.presence ?? null);
           stateVersionRef.current = msg.stateVersion;
           lastSentVersionRef.current = 0;
           setConnected(true);
@@ -318,6 +330,8 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           // Latest version the server has told us about (drives `rejoin`'s
           // lastStateVersion) — even when the render of it is held back.
           stateVersionRef.current = msg.stateVersion;
+          // Presence is not game state: show "away" now, not after the hold.
+          if (msg.presence !== undefined) setPresence(msg.presence);
           applyState(msg);
           return;
         case 'matchOver':
@@ -537,6 +551,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     stateVersion,
     trickHoldActive,
     reconnectAttempt,
+    presence,
     submit,
     cancelPending,
     ping,

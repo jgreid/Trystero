@@ -13,6 +13,7 @@ import { ShortcutsHint } from '../../src/ui/components/ShortcutsHint.js';
 import { PostHorn } from '../../src/ui/components/PostHorn.js';
 import { AuctionLedger } from '../../src/ui/components/AuctionLedger.js';
 import { Table } from '../../src/ui/components/Table.js';
+import { BotPanel } from '../../src/ui/components/BotPanel.js';
 import { MatchBadge } from '../../src/ui/components/MatchBadge.js';
 import { SuitPulse } from '../../src/ui/components/scoreboards.js';
 import { SpadesBreakdown } from '../../src/ui/components/HandSummaryModal/SpadesBreakdown.js';
@@ -242,5 +243,39 @@ describe('SpadesBreakdown', () => {
     render(<SpadesBreakdown result={result} match={match} playerNames={names} />);
     expect(screen.getByText(/bid 4, took 5 — set/)).toBeTruthy();
     expect(screen.queryByText(/bid 4, took 5 — made/)).toBeNull();
+  });
+});
+
+describe('BotPanel: presence chip (remote mode)', () => {
+  const base = {
+    name: 'Seat 2',
+    score: 0,
+    handCount: 13,
+    tricksWon: 0,
+    isActive: false,
+    isDealer: false,
+    position: 'north' as const,
+  };
+
+  it('draws "away" and "bot", nothing for connected / empty / absent', () => {
+    const { rerender } = render(<BotPanel {...base} presence="away" />);
+    const away = screen.getByText('away');
+    expect(away).toBeTruthy();
+    expect(away.getAttribute('title')).toMatch(/waiting/);
+    rerender(<BotPanel {...base} presence="bot" />);
+    expect(screen.getByText('bot')).toBeTruthy();
+    expect(screen.queryByText('away')).toBeNull();
+    rerender(<BotPanel {...base} presence="connected" />);
+    expect(screen.queryByText('bot')).toBeNull();
+    rerender(<BotPanel {...base} presence="empty" />);
+    expect(screen.queryByText('away')).toBeNull();
+    rerender(<BotPanel {...base} />);
+    expect(screen.queryByText('away')).toBeNull();
+    expect(screen.queryByText('bot')).toBeNull();
+  });
+
+  it('the vertical panel draws it too', () => {
+    render(<BotPanel {...base} position="west" presence="away" />);
+    expect(screen.getByText('away')).toBeTruthy();
   });
 });

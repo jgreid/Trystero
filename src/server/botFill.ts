@@ -21,7 +21,7 @@
 // Workers note: this module must stay importable without Node built-ins or
 // the `ws` package (MatchRoom imports it directly, not via server/index.ts).
 
-import type { GameDef } from '../core/types.js';
+import type { GameDef, PRNG } from '../core/types.js';
 import type { BotStrategy } from '../bots/types.js';
 import { tacticianBot } from '../bots/tactician.js';
 import { mulberry32 } from '../modules/prng.js';
@@ -91,73 +91,117 @@ export interface BotFillHandle {
   stop(): void;
 }
 
+export interface PacedBotClientOptions {
+  readonly playerId: PlayerId;
+  readonly strategy: BotStrategy;
+  readonly rng: PRNG;
+  readonly def: GameDef;
+  /** Delay before each move is sent (0 still defers to a timer tick). */
+  readonly moveDelayMs: number;
+  readonly onError?: (err: unknown, playerId: PlayerId) => void;
+}
+
+export interface PacedBotClient {
+  readonly client: LocalClient;
+  /** Cancel a scheduled move and ignore everything from now on. */
+  stop(): void;
+}
+
+/**
+ * A `LocalClient` wired to `server` whose moves go out through a one-slot
+ * paced timer (see the module header) and whose server throws are contained.
+ * Connects the client's sink; the caller sends the handshake (`join` for a
+ * fresh seat, `rejoin` for one the server already holds). Shared by bot fill
+ * and the seat steward's stand-ins.
+ */
+export function pacedBotClient(server: InProcessServer, opts: PacedBotClientOptions): PacedBotClient {
+  let stopped = false;
+  const deliver = (msg: ClientMessage): void => {
+    if (stopped) return;
+    try {
+      server.handle(msg);
+    } catch (err) {
+      opts.onError?.(err, opts.playerId);
+    }
+  };
+
+  // One-slot scheduler: at most one pending move per bot; a newer decision
+  // replaces the queued one (they share the same basedOnStateVersion, so
+  // only one can ever apply).
+  let queued: ClientMessage | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const send = (msg: ClientMessage): void => {
+    if (stopped) return;
+    if (msg.kind !== 'move') {
+      deliver(msg);
+      return;
+    }
+    queued = msg;
+    if (timer === null) {
+      timer = setTimeout(() => {
+        timer = null;
+        const next = queued;
+        queued = null;
+        if (next !== null) deliver(next);
+      }, opts.moveDelayMs);
+    }
+  };
+
+  const client = new LocalClient({
+    playerId: opts.playerId,
+    bot: opts.strategy,
+    send,
+    rng: opts.rng,
+    def: opts.def,
+  });
+  // The presence mark precedes the sink and the handshake, so the table never
+  // sees this id as a connected human.
+  server.markBot(opts.playerId);
+  server.connect(opts.playerId, (msg) => {
+    if (!stopped) client.receive(msg);
+  });
+  return {
+    client,
+    stop(): void {
+      stopped = true;
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      queued = null;
+    },
+  };
+}
+
 export function fillSeatsWithBots(
   server: InProcessServer,
   opts: BotFillOptions,
 ): BotFillHandle {
   const strategy = opts.strategy ?? tacticianBot;
   const moveDelayMs = opts.moveDelayMs ?? 0;
-  const timers = new Set<ReturnType<typeof setTimeout>>();
-  let stopped = false;
+  const clients: PacedBotClient[] = [];
 
   const resume = opts.resume ?? null;
   const botIds: readonly PlayerId[] = resume ?? opts.ids ?? mintBotIds(opts.count, opts.seed);
   for (let i = 0; i < botIds.length; i++) {
     const botId = botIds[i]!;
-
-    const deliver = (msg: ClientMessage): void => {
-      if (stopped) return;
-      try {
-        server.handle(msg);
-      } catch (err) {
-        opts.onError?.(err, botId);
-      }
-    };
-
-    // One-slot scheduler: at most one pending move per bot; a newer decision
-    // replaces the queued one (they share the same basedOnStateVersion, so
-    // only one can ever apply).
-    let queued: ClientMessage | null = null;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const send = (msg: ClientMessage): void => {
-      if (stopped) return;
-      if (msg.kind !== 'move') {
-        deliver(msg);
-        return;
-      }
-      queued = msg;
-      if (timer === null) {
-        timer = setTimeout(() => {
-          timers.delete(timer!);
-          timer = null;
-          const next = queued;
-          queued = null;
-          if (next !== null) deliver(next);
-        }, moveDelayMs);
-        timers.add(timer);
-      }
-    };
-
-    const client = new LocalClient({
+    const paced = pacedBotClient(server, {
       playerId: botId,
-      bot: strategy,
-      send,
+      strategy,
       rng: mulberry32((opts.seed ^ ((i + 1) * 0x9e3779b9)) >>> 0),
       def: opts.def,
+      moveDelayMs,
+      ...(opts.onError ? { onError: opts.onError } : {}),
     });
-    server.connect(botId, (msg) => {
-      if (!stopped) client.receive(msg);
-    });
-    if (resume !== null) client.rejoin();
-    else client.join();
+    clients.push(paced);
+    if (resume !== null) paced.client.rejoin();
+    else paced.client.join();
   }
 
   return {
     botIds,
     stop(): void {
-      stopped = true;
-      for (const t of timers) clearTimeout(t);
-      timers.clear();
+      for (const c of clients) c.stop();
     },
   };
 }

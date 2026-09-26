@@ -349,8 +349,12 @@ describe('WsServer: spectator via WS', () => {
       (m): m is Extract<ServerMessage, { kind: 'state' }> => m.kind === 'state',
     );
     expect(stateMessages.length).toBeGreaterThan(0);
+    // Presence-only pushes (seats filling, a socket dropping) carry no view;
+    // every push that does carry one is spectator-projected.
+    expect(stateMessages.some((m) => m.view !== null)).toBe(true);
     for (const msg of stateMessages) {
-      expect(msg.view?.kind).toBe('spectator');
+      if (msg.view === null) continue;
+      expect(msg.view.kind).toBe('spectator');
     }
   }, 45_000);
 });

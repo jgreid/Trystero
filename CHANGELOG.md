@@ -195,6 +195,45 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   fallback, `unknown-player`, the loop-breaker against a refusing transport,
   a queued move flushed on reconnect at the same version, transport swap).
 
+### Added — seat presence and an away-seat steward (V3_HARDENING_PLAN B1/B2)
+
+- **Every `welcome` and `state` says who is behind each seat.** A new
+  optional `presence` tuple (`connected` / `away` / `bot` / `empty`, public,
+  no ids) rides on both messages, and a change that only affects presence —
+  a seat bound before the deal, a seated player's transport dropped or
+  re-attached, a bot marked or unmarked — re-pushes `state` with an
+  unchanged `stateVersion` (and no view before the deal). Additive within
+  wire v2: the server-message schemas are shape-only and a client falls back
+  to "no presence" from an older server. `InProcessServer` learns which ids
+  are bot-driven from its hosts (`markBot` / `detachBot`; bot fill marks its
+  bots before they join). In the UI the seat panels draw an **away** / **bot**
+  chip, the felt's centre says "Seat 3 is away…" instead of "is playing…",
+  and the waiting panel counts "N of 4 seated". Tests:
+  `server/presence.test.ts`, `wire/schema.test.ts` (tuple validated, absent
+  accepted), `ui/components.test.tsx` (the chips), `ui/remoteMatchReconnect`
+  (the hook follows presence-only pushes even during a trick hold).
+- **A closed laptop no longer stalls the table.** `src/server/seatSteward.ts`
+  is the hosts' away-seat policy: when a seated human's socket drops, the
+  seat waits a grace period (`MatchRoom`: 90 s — a locked phone, a network
+  switch, a reload) and then a stand-in Tactician takes it **under the same
+  `playerId`** — a paced `LocalClient` attaches as the seat's sink and
+  `rejoin`s, no binding changes, the seat reads `bot`, and the other three
+  keep playing. The player's next socket supersedes the stand-in before its
+  own `rejoin` lands; a return inside the grace just cancels it. After a
+  restart every human is away until they reconnect, so the steward is
+  re-armed for all of them on restore. The Node `WsServer` runs the same
+  steward when given `awayGraceMs`; the e2e room server uses an 8 s grace.
+  The paced one-slot bot client is factored out of bot fill
+  (`pacedBotClient`) so fill bots and stand-ins share it. Tests:
+  `server/seatSteward.test.ts` (full grace with the seat away, takeover
+  plays the seat, a return inside the grace, a return after the takeover —
+  the stand-in never moves again — spectators / strangers / fill bots
+  ignored, a silent re-attach is not taken over, `stop()`, restore +
+  `armAllAway`), `worker/matchRoom.test.ts` (a closed tab's seat gets a
+  stand-in after `AWAY_GRACE_MS` and the reconnect takes it back; a restart
+  re-arms the grace and a reconnect cancels it). Three existing tests that
+  read "the first state push" now skip the presence-only pushes.
+
 ### Tests
 
 - `server/handSummary.test.ts` (scoring push + hold, +2 across the boundary,
@@ -215,7 +254,7 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   newest-wins, chained holds, submit refused, welcome clears, `0` disables);
   `ui/networkTab.test.tsx` (one settings write for room + role);
   `ui/inviteLink.test.ts` and `persistence.test.ts` gain the spectator role.
-  Suite: 777 tests across 75 files.
+  Suite: 800 tests across 77 files.
 
 ### Docs — review and the 3.0.0 hardening plan
 

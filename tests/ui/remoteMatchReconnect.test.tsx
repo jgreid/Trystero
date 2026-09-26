@@ -506,6 +506,42 @@ describe('useRemoteMatch: reconnect surface', () => {
   });
 });
 
+describe('useRemoteMatch: presence', () => {
+  it('is null before the welcome, then follows every push — including presence-only pushes during a hold', async () => {
+    // Three bots, a human anchor at seat 3, and the hook as a spectator: the
+    // anchor's socket dropping and returning is what the spectator sees.
+    const server = seatedTable(5);
+    server.connect('anchor', () => {});
+    server.handle({ kind: 'join', wireVersion: WIRE_VERSION, playerId: 'anchor' });
+    const t = bridged('watcher', server);
+    const { result } = renderHook(() =>
+      // A long hold so the presence-only push must bypass it; opened by hand
+      // below so the pre-welcome value can be seen.
+      useRemoteMatch({
+        transport: t,
+        playerId: 'watcher',
+        role: 'spectator',
+        trickHoldMs: 60_000,
+        autoConnect: false,
+      }),
+    );
+    expect(result.current.presence).toBeNull();
+    await act(async () => {
+      await t.open();
+    });
+    expect(result.current.presence).toEqual(['bot', 'bot', 'bot', 'connected']);
+
+    act(() => server.disconnect('anchor'));
+    expect(result.current.presence).toEqual(['bot', 'bot', 'bot', 'away']);
+    act(() => server.connect('anchor', () => {}));
+    expect(result.current.presence).toEqual(['bot', 'bot', 'bot', 'connected']);
+    act(() => server.markBot('anchor'));
+    expect(result.current.presence![3]).toBe('bot');
+    act(() => server.detachBot('anchor'));
+    expect(result.current.presence![3]).toBe('away');
+  });
+});
+
 describe('useRemoteMatch: transport swap re-handshakes with join', () => {
   it('joins the new server (not rejoin) when the transport instance changes', async () => {
     const serverA = new InProcessServer({ def: whist, rng: mulberry32(1) });

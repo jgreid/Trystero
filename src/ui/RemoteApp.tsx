@@ -91,7 +91,9 @@ import type {
   MatchState,
   Move,
   SeatIndex,
+  SeatTuple,
 } from '../core/types.js';
+import type { SeatPresence } from '../wire/types.js';
 
 interface RemoteAppProps {
   readonly settings: SettingsSnapshot;
@@ -252,6 +254,7 @@ function RemoteSession({ transport, playerId, settings, onSwitchToLocal }: Remot
     stateVersion,
     trickHoldActive,
     reconnectAttempt,
+    presence,
     submit,
     cancelPending,
     reconnectNow,
@@ -345,6 +348,7 @@ function RemoteSession({ transport, playerId, settings, onSwitchToLocal }: Remot
           connected={connected}
           matchOver={matchOver}
           trickHoldActive={trickHoldActive}
+          presence={presence}
         />
       ) : (
         <WaitingPanel
@@ -353,6 +357,7 @@ function RemoteSession({ transport, playerId, settings, onSwitchToLocal }: Remot
           role={settings.remoteRole}
           remoteUrl={settings.remoteUrl}
           gameId={gameId}
+          presence={presence}
         />
       )}
 
@@ -398,6 +403,8 @@ interface RemoteBoardProps {
   readonly connected: boolean;
   readonly matchOver: boolean;
   readonly trickHoldActive: boolean;
+  /** Who is behind each seat, from the latest push (null from an older server). */
+  readonly presence: SeatTuple<SeatPresence> | null;
 }
 
 function RemoteBoard({
@@ -411,6 +418,7 @@ function RemoteBoard({
   connected,
   matchOver,
   trickHoldActive,
+  presence,
 }: RemoteBoardProps): JSX.Element {
   const viewerSeat = (seat ?? 0) as SeatIndex;
   const playerNames = remoteSeatNames(seat);
@@ -504,6 +512,7 @@ function RemoteBoard({
             seats={seatStrategies}
             showAllHands={false}
             seatSpeech={[null, null, null, null]}
+            {...(presence ? { presence } : {})}
           />
         </main>
 
@@ -630,18 +639,22 @@ function WaitingPanel({
   role,
   remoteUrl,
   gameId,
+  presence = null,
 }: {
   readonly connected: boolean;
   readonly seat: SeatIndex | null;
   readonly role: RemoteRole;
   readonly remoteUrl: string;
   readonly gameId: GameId;
+  /** Who is behind each seat, when the server has told us. */
+  readonly presence?: SeatTuple<SeatPresence> | null;
 }): JSX.Element {
   const headline = !connected
     ? 'Connecting to the server…'
     : role === 'spectator' || seat === null
       ? 'Spectating — waiting for the match to begin.'
       : `Seated at seat ${seat + 1}. Waiting for the remaining seats…`;
+  const seated = presence === null ? null : presence.filter((p) => p !== 'empty').length;
   // Invite links for THIS room: the bare remoteUrl (never the playerId'd
   // socket URL — that's this session's identity) wrapped in the app's own
   // address, so a friend who opens it lands at this table — at a seat, or
@@ -662,6 +675,14 @@ function WaitingPanel({
       <p className="font-serif text-xl italic" style={{ color: 'var(--t-gold-bright)' }}>
         {headline}
       </p>
+      {connected && seated !== null && (
+        <p
+          className="mt-1 text-xs uppercase tracking-widest"
+          style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
+        >
+          {seated} of 4 seated
+        </p>
+      )}
       {remoteUrl === '' ? (
         <p className="mt-3 max-w-prose" style={{ color: 'var(--t-text-fade)' }}>
           No room URL set. Open Settings → Network to create a match (with bot

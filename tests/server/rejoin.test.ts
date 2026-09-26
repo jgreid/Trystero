@@ -100,11 +100,12 @@ describe('rejoin: seat survives disconnect', () => {
 
   it('rejoin during passing phase reveals own selection in the welcome', () => {
     const { server, received } = setup(hearts);
-    // First seated `state` push for p1 (welcome arrives before the deal
-    // when only 3 seats are taken; broadcastState fires after the 4th join).
+    // First DEALT `state` push for p1: its welcome arrives before the deal
+    // (only 3 seats taken), the later seats' joins push presence-only states
+    // with no view, and broadcastState fires with the view after the 4th join.
     const initialState = received.get('p1')!
       .filter((m): m is Extract<ServerMessage, { kind: 'state' }> => m.kind === 'state')
-      .at(0);
+      .find((m) => m.view !== null);
     if (!initialState || !initialState.view || initialState.view.kind !== 'seated') {
       throw new Error('expected seated initial state');
     }

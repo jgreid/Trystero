@@ -48,7 +48,9 @@ describe('spectator: subscribe and observe', () => {
       server.connect(playerId, () => undefined);
       server.handle({ kind: 'join', wireVersion: WIRE_VERSION, playerId });
     }
-    const stateMsg = inbox.find((m) => m.kind === 'state');
+    // The seats filling push presence-only states (no view) first; the deal
+    // is the first push with a view, and it is spectator-projected.
+    const stateMsg = inbox.find((m) => m.kind === 'state' && m.view !== null);
     expect(stateMsg?.kind === 'state' && stateMsg.view?.kind).toBe('spectator');
   });
 
@@ -84,11 +86,12 @@ describe('spectator: subscribe and observe', () => {
     server.connect('watcher', (msg) => watcherInbox.push(msg));
     server.handle({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
 
-    // Get p1's first state push (welcome arrives pre-deal when only 3
-    // seats have joined; the initial broadcastState fires after seat 4).
+    // Get p1's first DEALT state push (its welcome arrives pre-deal when only
+    // 3 seats have joined; later joins push presence-only states with no
+    // view; the initial broadcastState fires with the view after seat 4).
     const initialState = seatedInboxes.get('p1')!
       .filter((m): m is Extract<ServerMessage, { kind: 'state' }> => m.kind === 'state')
-      .at(0);
+      .find((m) => m.view !== null);
     if (!initialState || !initialState.view || initialState.view.kind !== 'seated') {
       throw new Error('expected seated initial state');
     }

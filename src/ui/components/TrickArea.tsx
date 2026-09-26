@@ -44,6 +44,8 @@ interface TrickAreaProps {
   readonly currentPlayer?: SeatIndex | null;
   /** True when the current player is the viewer (human at south). */
   readonly isHumanTurn?: boolean;
+  /** Remote mode: the current player's connection is down (the seat is waiting). */
+  readonly currentPlayerAway?: boolean;
   /** Identifies game type for trump/break badge logic. */
   readonly gameId?: GameId;
   readonly playerNames: readonly [string, string, string, string];
@@ -59,6 +61,7 @@ export function TrickArea({
   resolved = null,
   currentPlayer = null,
   isHumanTurn = false,
+  currentPlayerAway = false,
   gameId,
   playerNames,
   viewerSeat = 0,
@@ -85,6 +88,7 @@ export function TrickArea({
         currentPlayer={currentPlayer}
         playerNames={playerNames}
         isHumanTurn={isHumanTurn}
+        away={currentPlayerAway}
         trickPlayCount={plays.length}
       />
       <TrumpStrip
@@ -279,17 +283,20 @@ function ResolvedTrickView({
 //   - your turn        (monospace, gold-bright, when human is up)
 //   - {name} leads     (when the trick is empty)
 //   - {name} is playing… (when a bot is deliberating)
+//   - {name} is away…    (remote: the seat's connection dropped; waiting)
 // Hidden during the resolved-trick hold (the winner readout already says it).
 
 function CenterStatus({
   currentPlayer,
   playerNames,
   isHumanTurn,
+  away,
   trickPlayCount,
 }: {
   readonly currentPlayer: SeatIndex | null;
   readonly playerNames: readonly [string, string, string, string];
   readonly isHumanTurn: boolean;
+  readonly away: boolean;
   readonly trickPlayCount: number;
 }) {
   if (currentPlayer === null) return null;
@@ -299,6 +306,8 @@ function CenterStatus({
   if (isHumanTurn) {
     text = '— your turn —';
     active = true;
+  } else if (away) {
+    text = `${name} is away…`;
   } else if (trickPlayCount === 0) {
     text = `${name} leads`;
   } else {

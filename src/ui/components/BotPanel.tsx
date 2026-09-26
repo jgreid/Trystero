@@ -4,6 +4,7 @@
 
 import type { SeatPosition } from '../data/seatPosition.js';
 import type { CSSProperties } from 'react';
+import type { SeatPresence } from '../../wire/types.js';
 import { SpeechBubble, type Speech } from './SpeechBubble.js';
 import { formatScore } from '../data/formatScore.js';
 
@@ -18,6 +19,8 @@ export interface BotPanelProps {
   readonly strategyShort?: string;
   readonly position: SeatPosition;
   readonly speech?: Speech | null;
+  /** Remote mode: who is behind the seat. Absent in local mode (nothing is drawn). */
+  readonly presence?: SeatPresence;
 }
 
 const ACTIVE_GLOW =
@@ -51,6 +54,7 @@ function VerticalPanel({
   seatLabel,
   strategyShort,
   speech,
+  presence,
 }: BotPanelProps) {
   return (
     <div
@@ -79,6 +83,7 @@ function VerticalPanel({
       </div>
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
         {strategyShort && <StrategyChip short={strategyShort} />}
+        {presence !== undefined && <PresenceChip presence={presence} />}
         {isDealer && <DealerChip />}
         {isActive && <ActiveDot />}
       </div>
@@ -107,6 +112,7 @@ function HorizontalPanel({
   seatLabel,
   strategyShort,
   speech,
+  presence,
 }: BotPanelProps) {
   return (
     <div
@@ -131,6 +137,7 @@ function HorizontalPanel({
         </div>
         <div className="flex items-baseline gap-3">
           {strategyShort && <StrategyChip short={strategyShort} />}
+          {presence !== undefined && <PresenceChip presence={presence} />}
           <div
             className="text-2xl font-light leading-none"
             style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
@@ -192,6 +199,33 @@ function StrategyChip({ short }: { short: string }) {
       }}
     >
       {short}
+    </span>
+  );
+}
+
+/**
+ * Remote mode only: "away" (the player's connection dropped; the seat waits,
+ * then a stand-in takes it) or "bot" (a server-side bot drives the seat — a
+ * fill bot, or a stand-in for an away player). Connected and empty seats
+ * draw nothing.
+ */
+function PresenceChip({ presence }: { presence: SeatPresence }) {
+  if (presence !== 'away' && presence !== 'bot') return null;
+  const away = presence === 'away';
+  return (
+    <span
+      className="rounded-sm text-[10px] uppercase tracking-widest"
+      title={away ? 'connection dropped — waiting, then a bot stands in' : 'played by a server-side bot'}
+      style={{
+        color: away ? 'var(--t-rose, #c97070)' : 'var(--t-text-dim)',
+        background: 'var(--t-border-soft)',
+        border: `1px solid ${away ? 'var(--t-rose, #c97070)' : 'var(--t-border-mid)'}`,
+        fontFamily: 'Outfit, sans-serif',
+        padding: '2px 5px',
+        fontWeight: 600,
+      }}
+    >
+      {presence}
     </span>
   );
 }

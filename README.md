@@ -73,7 +73,8 @@ src/
 │   ├── index.ts           — barrel (Node-only: re-exports the ws transports)
 │   ├── InProcessServer.ts — canonical reducer: validate, apply, project, broadcast; snapshot/restore
 │   ├── LocalClient.ts     — bot-driven client; consumes server PlayerView
-│   ├── botFill.ts         — server-side bot fill: top a partial table up with bots
+│   ├── botFill.ts         — server-side bot fill: top a partial table up with bots (+ the paced bot client)
+│   ├── seatSteward.ts     — away-seat policy: grace period, then a stand-in bot under the same playerId
 │   └── transport/
 │       ├── WsServer.ts    — Node `ws` adapter for InProcessServer
 │       └── WsClient.ts    — Node `ws` client wrapping LocalClient
@@ -227,13 +228,17 @@ parity with the Stage 1 artifact, all nine games end-to-end:
   and falls back to a fresh `join` if the server has forgotten the seat. The
   action dock is inert while the socket is down; a card sent just before a
   drop keeps the dock gated until the resumed welcome shows it applied or the
-  5 s fallback re-enables it. A second, read-only **spectator link** seats nobody; **Join as**
+  5 s fallback re-enables it. Every push also carries who is behind each seat
+  (**presence**): the seat panels mark an **away** player or a **bot**, the
+  felt says "Seat 3 is away…", and an absent player's seat is given 90 s and
+  then a stand-in bot under the same id until they return, so one closed
+  laptop no longer stalls the other three. A second, read-only **spectator link** seats nobody; **Join as**
   in the Network tab picks player vs. spectator. Lazy-loaded, rendered only
   when remote mode is active.
 
 ## Test coverage
 
-`npm test` runs 75 vitest files (777 tests) under `tests/`, mirroring `src/`;
+`npm test` runs 77 vitest files (800 tests) under `tests/`, mirroring `src/`;
 `npm run test:e2e` runs 5 Playwright specs against the production bundle.
 Grouped by area (one line per file where it isn't obvious from the name):
 
@@ -274,9 +279,11 @@ Server (tests/server/)
   rejoin, spectator, wsServer (real frames), botFill, localClientFallback
   handSummary     — scoring push then deal (+2), moves rejected meanwhile, rejoin, dispose()
   snapshot        — snapshot/restore: identical views, PRNG continuity, re-armed hold, onCommit cadence
+  presence        — per-seat presence on welcome/state; presence-only pushes; bot marks
+  seatSteward     — grace then stand-in; return cancels or supersedes; restore re-arms; stop()
 Worker (tests/worker/)
   routing         — catalog mapping; lobby path regex; bot-count parsing
-  matchRoom       — the Durable Object under a fake runtime: persist, restore, sweep, purge
+  matchRoom       — the Durable Object under a fake runtime: persist, restore, sweep, purge, away-seat stand-in
 UI, node (tests/ui/ + tests/{handoff,persistence,replay,tournament})
   handoff, persistence (structural validation), replay (deal-splice), tournament (partnerships)
   inMemoryRemoteTransport, remoteTransport (withPlayerId), webSocketTransport (reconnect/backoff),

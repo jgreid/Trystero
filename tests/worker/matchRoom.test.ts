@@ -10,7 +10,7 @@
 // record, and the purge deletes it.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MatchRoom, ROOM_STORAGE_KEY, PURGE_AFTER_MS, type PersistedRoom } from '../../worker/src/MatchRoom.js';
+import { AWAY_GRACE_MS, MatchRoom, ROOM_STORAGE_KEY, PURGE_AFTER_MS, type PersistedRoom } from '../../worker/src/MatchRoom.js';
 import { decodeServer, encodeClient } from '../../src/wire/serialize.js';
 import { WIRE_VERSION } from '../../src/wire/types.js';
 import type { ClientMessage, ServerMessage } from '../../src/wire/types.js';
@@ -336,5 +336,88 @@ describe('MatchRoom: idle sweep keeps the record, purge deletes it', () => {
     const evicted = newRoom(storage);
     await evicted.alarm();
     expect(await storage.get(ROOM_STORAGE_KEY)).toBeUndefined();
+  });
+});
+
+describe('MatchRoom: an away seat gets a stand-in, and the player takes it back', () => {
+  const presenceOf = (sock: FakeSocket) => {
+    const msgs = sock.received();
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const m = msgs[i]!;
+      if ((m.kind === 'state' || m.kind === 'welcome') && m.presence) return m.presence;
+    }
+    throw new Error('no presence seen');
+  };
+  const stateVersionOf = (rec: PersistedRoom) => rec.snapshot.stateVersion;
+
+  it('after AWAY_GRACE_MS a stand-in plays the closed tab\'s seat; a reconnect stands it down', async () => {
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    const sock = await connectAndJoin(room, 'human');
+    // Bots play up to the human's turn; a spectator watches the presence.
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    const res = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'watcher', bots: '3' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    const watcher = lastPair!.server;
+    watcher.deliver({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+    await flush();
+    expect(presenceOf(watcher)).toEqual(['connected', 'bot', 'bot', 'bot']);
+    const v0 = stateVersionOf((await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!);
+
+    // The tab closes: the seat is away, the table waits.
+    sock.close(1001, 'tab closed');
+    await flush();
+    expect(presenceOf(watcher)).toEqual(['away', 'bot', 'bot', 'bot']);
+    await vi.advanceTimersByTimeAsync(AWAY_GRACE_MS - 1);
+    await flush();
+    expect(stateVersionOf((await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!)).toBe(v0);
+
+    // Grace over: a stand-in takes the seat and the match moves on; every
+    // move it makes is committed like any other.
+    const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await vi.advanceTimersByTimeAsync(1);
+    await flush();
+    expect(presenceOf(watcher)).toEqual(['bot', 'bot', 'bot', 'bot']);
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    expect(stateVersionOf((await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!)).toBeGreaterThan(v0);
+
+    // The player reopens the tab: the stand-in stands down before the human's
+    // rejoin lands, and the seat is theirs again.
+    const back = await connectAndJoin(room, 'human');
+    logs.mockRestore();
+    const welcome = back.received().find((m) => m.kind === 'welcome');
+    expect(welcome?.kind === 'welcome' && welcome.resumed).toBe(true);
+    expect(welcome?.kind === 'welcome' && welcome.seat).toBe(0);
+    expect(welcome?.kind === 'welcome' && welcome.presence).toEqual(['connected', 'bot', 'bot', 'bot']);
+    expect(presenceOf(watcher)).toEqual(['connected', 'bot', 'bot', 'bot']);
+  });
+
+  it('a restart re-arms the grace for the absent human; their reconnect cancels it', async () => {
+    const storage = new FakeStorage();
+    const room1 = newRoom(storage);
+    await connectAndJoin(room1, 'human');
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+
+    // A fresh instance restores the room for a spectator; the human is
+    // bound and absent, so the grace runs from here.
+    const room2 = newRoom(storage);
+    const res = (await room2.fetch(upgradeRequest({ ...ROOM, playerId: 'watcher', bots: '3' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    const watcher = lastPair!.server;
+    watcher.deliver({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+    await flush();
+    expect(presenceOf(watcher)).toEqual(['away', 'bot', 'bot', 'bot']);
+
+    // The human is back before the grace ends: connected, no stand-in.
+    await vi.advanceTimersByTimeAsync(AWAY_GRACE_MS / 2);
+    const back = await connectAndJoin(room2, 'human');
+    const welcome = back.received().find((m) => m.kind === 'welcome');
+    expect(welcome?.kind === 'welcome' && welcome.resumed).toBe(true);
+    await vi.advanceTimersByTimeAsync(AWAY_GRACE_MS);
+    await flush();
+    expect(presenceOf(watcher)).toEqual(['connected', 'bot', 'bot', 'bot']);
   });
 });

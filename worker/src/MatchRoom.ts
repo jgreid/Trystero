@@ -27,13 +27,22 @@
 // persist forever). Idle eviction keys off inbound-message silence, so
 // browser clients send a periodic keepalive `ping` (see useRemoteMatch).
 //
+// Absent players: a seated human whose socket drops keeps the seat (a
+// `rejoin` resumes it) and the table sees the seat as `away`. A seat steward
+// (src/server/seatSteward.ts) gives them AWAY_GRACE_MS to come back, then a
+// stand-in Tactician takes the seat under the same playerId so the other
+// three can keep playing; the human's return supersedes it. After a restart
+// every human is away until they reconnect, so the steward is re-armed for
+// all of them and the ones who come back cancel it.
+//
 // Hibernation (the WebSocket Hibernation API) is still NOT used: the room's
-// timers — paced bot moves and the hand-summary pause — don't survive
-// hibernation, and re-deriving them on wake is the remaining work. With the
-// snapshot in place it is now a bounded change; see ROADMAP.md.
+// timers — paced bot moves, the hand-summary pause, the steward's grace —
+// don't survive hibernation, and re-deriving them on wake is the remaining
+// work. With the snapshot in place it is now a bounded change; see ROADMAP.md.
 
 import { InProcessServer, type ServerSnapshot } from '../../src/server/InProcessServer.js';
 import { fillSeatsWithBots, mintBotIds, type BotFillHandle } from '../../src/server/botFill.js';
+import { attachSeatSteward, type SeatStewardHandle } from '../../src/server/seatSteward.js';
 import { decodeClient, encodeServer, MAX_WIRE_BYTES } from '../../src/wire/serialize.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { GAMES } from '../../src/games/index.js';
@@ -85,6 +94,13 @@ const BOT_MOVE_DELAY_MS = 650;
  */
 const HAND_SUMMARY_MS = 6500;
 
+/**
+ * How long an away seat waits for its player before a stand-in bot takes it
+ * (see the header). Long enough to lock a phone, switch networks or reload;
+ * short enough that three friends are not held hostage by a fourth's dinner.
+ */
+export const AWAY_GRACE_MS = 90 * 1000;
+
 /** Storage key for the room record; one record per DO. */
 export const ROOM_STORAGE_KEY = 'room';
 /**
@@ -127,6 +143,8 @@ export class MatchRoom implements DurableObject {
    */
   private botCount = 0;
   private botFill: BotFillHandle | null = null;
+  /** Grace timers and stand-ins for away seats; lives and dies with the live room. */
+  private steward: SeatStewardHandle | null = null;
   /**
    * The currently-active socket per playerId. A reconnect (second socket for
    * the same id) supersedes the first; without tracking this, the *first*
@@ -291,6 +309,8 @@ export class MatchRoom implements DurableObject {
     this.botFill?.stop();
     this.botFill = null;
     this.botIds = [];
+    this.steward?.stop();
+    this.steward = null;
     this.server?.dispose();
     this.server = null;
     this.matchKey = null;
@@ -317,6 +337,7 @@ export class MatchRoom implements DurableObject {
     this.matchId = matchId;
     this.def = def;
     this.server = new InProcessServer(this.serverOptions(def));
+    this.steward = attachSeatSteward(this.server, this.stewardOptions(def));
   }
 
   /**
@@ -358,7 +379,38 @@ export class MatchRoom implements DurableObject {
         resume: saved.botIds,
       });
     }
+    // Every human is away until they reconnect: start their grace now. The
+    // connection that triggered this restore cancels its own a moment later
+    // (wireSocketToServer → noteReconnect).
+    this.steward = attachSeatSteward(server, this.stewardOptions(def));
+    this.steward.armAllAway();
     return true;
+  }
+
+  private stewardOptions(def: GameDef) {
+    return {
+      def,
+      awayGraceMs: AWAY_GRACE_MS,
+      seed: crypto.getRandomValues(new Uint32Array(1))[0]!,
+      moveDelayMs: BOT_MOVE_DELAY_MS,
+      onError: (err: unknown, playerId: string) => {
+        console.error('[MatchRoom] stand-in move failed', {
+          matchKey: this.matchKey,
+          playerId,
+          err: err instanceof Error ? err.message : String(err),
+        });
+      },
+      onTakeover: (playerId: string, seat: number) => {
+        console.log('[MatchRoom] stand-in took an away seat', { matchKey: this.matchKey, playerId, seat });
+      },
+      onStandDown: (playerId: string, seat: number) => {
+        console.log('[MatchRoom] player is back; stand-in stood down', {
+          matchKey: this.matchKey,
+          playerId,
+          seat,
+        });
+      },
+    };
   }
 
   private serverOptions(def: GameDef) {
@@ -451,6 +503,10 @@ export class MatchRoom implements DurableObject {
       }
     }
     this.socketsByPlayer.set(playerId, ws);
+
+    // The player is back (or was never away): cancel a running grace or stand
+    // the stand-in down BEFORE this socket becomes the sink.
+    this.steward?.noteReconnect(playerId);
 
     // Sink: server → this WebSocket. The runtime owns ws.send; we just
     // adapt the typed ServerMessage.
@@ -603,6 +659,8 @@ export class MatchRoom implements DurableObject {
     if (this.socketsByPlayer.get(playerId) !== ws) return;
     this.socketsByPlayer.delete(playerId);
     this.server?.disconnect(playerId);
+    // A seated human's drop starts the away grace (spectators and bots: no-op).
+    this.steward?.noteDisconnect(playerId);
     // Record the activity clock at the moment a player leaves: pings don't
     // persist, so without this a table that idled with tabs open would look
     // to the purge like it went silent at its last move.

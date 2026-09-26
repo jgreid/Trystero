@@ -96,7 +96,10 @@ src/ui/
   `unknown-player` fall back to the initial handshake; the hook exposes
   `reconnectAttempt` / `reconnectNow()`. `RemoteApp` owns the transport in an
   effect keyed on the socket URL (created there, closed in its cleanup —
-  StrictMode-safe) and mounts one `RemoteSession` per transport.
+  StrictMode-safe) and mounts one `RemoteSession` per transport. The hook
+  also exposes `presence` (who is behind each seat, from every push); the
+  seat panels draw an "away" / "bot" chip from it, the trick area says
+  "X is away…", and the waiting panel counts the seats filled.
 - **`useSettings`** is the settings + persistence layer. Reads/writes
   `trystero:v1`. Exposes `persistGame(snapshot)` so `LocalApp` can mirror
   the live match state.

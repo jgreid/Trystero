@@ -299,6 +299,20 @@ export type ClientMessage =
 // ─── Server → Client messages ───────────────────────────────────────────────
 
 /**
+ * Who is behind a seat right now — public information, so every client
+ * (spectators included) can show "Bob is away" or "a bot is standing in":
+ *   - `connected`: a player whose transport is attached;
+ *   - `away`: a player whose seat binding survives but whose transport has
+ *     dropped (a `rejoin` will resume it; the host may hand the seat to a
+ *     stand-in bot after a grace period);
+ *   - `bot`: a server-side bot drives the seat — a fill bot, or a stand-in
+ *     for an away player (whose return supersedes it);
+ *   - `empty`: nobody is bound to the seat yet.
+ * Never reveals hidden information: no ids, no hands.
+ */
+export type SeatPresence = 'connected' | 'away' | 'bot' | 'empty';
+
+/**
  * Server's response to `join`, `rejoin`, or `spectate`. Assigns a seat
  * (or `null` for spectators) and sends initial state.
  */
@@ -313,14 +327,27 @@ export interface ServerWelcome {
   readonly resumed: boolean;
   readonly match: MatchView;
   readonly view: AnyView | null;
+  /**
+   * Per-seat presence at the time of this message. Optional on the wire so a
+   * client can still read pushes from a server that predates it (an additive
+   * field within wire v2); the reference server always sends it.
+   */
+  readonly presence?: SeatTuple<SeatPresence>;
 }
 
-/** Server pushes a new state to a client (projected for their seat). */
+/**
+ * Server pushes a new state to a client (projected for their seat). Also
+ * re-pushed, with an unchanged `stateVersion`, when only `presence` changed
+ * (a seat's transport attached or dropped, a stand-in bot took over or stood
+ * down, a seat was bound before the deal).
+ */
 export interface ServerState {
   readonly kind: 'state';
   readonly stateVersion: number;
   readonly match: MatchView;
   readonly view: AnyView | null;
+  /** See `ServerWelcome.presence`. */
+  readonly presence?: SeatTuple<SeatPresence>;
 }
 
 /** Server rejects a client move or session-level action. */

@@ -11,7 +11,9 @@
 // The playerId comes from the URL, exactly as the Worker requires — the
 // browser transport appends it (`withPlayerId`) — and a socket may only act
 // as that id. A short hand-summary pause is configured so the spec can see
-// the `scoring` beat without waiting on the Worker's 6.5 s.
+// the `scoring` beat without waiting on the Worker's 6.5 s, and the seat
+// steward's grace is short (E2E_AWAY_GRACE_MS, default 8 s) so a spec can
+// watch a stand-in take an away seat.
 //
 // Not a production server: no heartbeat, no backpressure, no origin checks.
 // Those live in src/server/transport/WsServer.ts and worker/src/.
@@ -20,7 +22,13 @@
 
 import { createServer } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { InProcessServer, fillSeatsWithBots, type BotFillHandle } from '../src/server/index.js';
+import {
+  InProcessServer,
+  attachSeatSteward,
+  fillSeatsWithBots,
+  type BotFillHandle,
+  type SeatStewardHandle,
+} from '../src/server/index.js';
 import { GAMES } from '../src/games/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { decodeClient, encodeServer } from '../src/wire/serialize.js';
@@ -28,10 +36,12 @@ import { decodeClient, encodeServer } from '../src/wire/serialize.js';
 const PORT = Number(process.env['E2E_ROOM_PORT'] ?? 8788);
 const HAND_SUMMARY_MS = 1500;
 const BOT_SEATS = 3;
+const AWAY_GRACE_MS = Number(process.env['E2E_AWAY_GRACE_MS'] ?? 8000);
 
 interface Room {
   readonly server: InProcessServer;
   readonly bots: BotFillHandle;
+  readonly steward: SeatStewardHandle;
   /** Active socket per playerId, so a stale socket's late close can't drop a reconnect's sink. */
   readonly sockets: Map<string, WebSocket>;
 }
@@ -52,7 +62,8 @@ function roomFor(gameId: string, roomId: string): Room | null {
     handSummaryMs: HAND_SUMMARY_MS,
   });
   const bots = fillSeatsWithBots(server, { def, count: BOT_SEATS, seed: seed ^ 0x9e3779b9 });
-  const room = { server, bots, sockets: new Map<string, WebSocket>() };
+  const steward = attachSeatSteward(server, { def, awayGraceMs: AWAY_GRACE_MS, seed: seed ^ 0x5eed });
+  const room = { server, bots, steward, sockets: new Map<string, WebSocket>() };
   rooms.set(key, room);
   return room;
 }
@@ -83,7 +94,7 @@ http.on('upgrade', (req, socket, head) => {
     return;
   }
   wss.handleUpgrade(req, socket, head, (ws: WebSocket) => {
-    const { server, sockets } = room;
+    const { server, sockets, steward } = room;
     // Same supersede rule as MatchRoom / WsServer: a reconnect for a playerId
     // replaces the previous socket, and only the socket that is still the
     // active one may release the sink when it closes.
@@ -93,7 +104,9 @@ http.on('upgrade', (req, socket, head) => {
       if (sockets.get(playerId) !== ws) return;
       sockets.delete(playerId);
       server.disconnect(playerId);
+      steward.noteDisconnect(playerId);
     };
+    steward.noteReconnect(playerId);
     server.connect(playerId, (msg) => {
       try {
         ws.send(encodeServer(msg));
