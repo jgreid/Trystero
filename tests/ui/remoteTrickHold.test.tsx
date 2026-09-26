@@ -47,7 +47,9 @@ function recordHand(): { welcome: WelcomeMsg; states: StateMsg[] } {
   // Seat 0 first so its welcome carries no view yet; the table-full join deals.
   for (const c of clients) c.join();
   const welcome = inbox.find((m): m is WelcomeMsg => m.kind === 'welcome')!;
-  const states = inbox.filter((m): m is StateMsg => m.kind === 'state');
+  // Dealt pushes only: the other seats' joins push presence-only states (no
+  // view) that have no trick to hold.
+  const states = inbox.filter((m): m is StateMsg => m.kind === 'state' && m.view !== null);
   return { welcome, states };
 }
 

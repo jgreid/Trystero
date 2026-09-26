@@ -26,10 +26,11 @@ were removed; numbering starts at 3 so CHANGELOG references stay valid.*
   current (ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4, TypeScript 7,
   zod 4, Node 22/24).
 
-What remote play still lacks is *survivability* with real people — an absent
-seat stalls the table, spectators can't reconnect, phones can't use the
-layout — which is what the 3.0.0 hardening plan addresses. The content items
-below (5–8) build on that.
+What remote play still lacked was *survivability* with real people — an
+absent seat stalled the table, spectators couldn't reconnect, phones can't
+use the layout. The 3.0.0 hardening plan tracks that work (its B5/B6 and
+B1/B2 rows have shipped: reconnect that never gives up, seat presence, a
+stand-in for an away seat); the content items below (5–8) build on it.
 
 ---
 

@@ -52,8 +52,14 @@ production deployment should add:
   player's `leave` during an active hand frees the seat and stalls turn
   progression until a new player joins that seat (or the match is abandoned). A
   client that only wants to pause should drop the transport (a `disconnect`,
-  which keeps the binding for `rejoin`) rather than `leave`. Add mid-hand bot
-  backfill or a match-abort transition for graceful exit.
+  which keeps the binding for `rejoin`) rather than `leave`: a dropped seat
+  is `away`, and the hosts run a **seat steward** (`src/server/seatSteward.ts`)
+  that gives it a grace period and then seats a stand-in bot under the same
+  `playerId` until the player returns (never once the match has concluded).
+  The steward does not yet ask whether anyone else is still at the table: a
+  lone human's three fill bots play on with a stand-in until the idle sweep.
+  `leave` bypasses the steward; a match-abort transition for graceful exit is
+  still to come.
 
 The Worker adds production guards the in-process server doesn't need: a per-room
 connection cap, oversize-frame rejection, an idle-timeout alarm that evicts
@@ -238,6 +244,7 @@ type ServerMessage =
   resumed,       // boolean — true if this was a rejoin
   match,
   view,          // PlayerView | SpectatorView | null
+  presence?,     // SeatTuple<'connected' | 'away' | 'bot' | 'empty'>
 }
 ```
 
@@ -251,7 +258,7 @@ server's view.
 ### `state`
 
 ```ts
-{ kind: 'state', stateVersion, match, view }
+{ kind: 'state', stateVersion, match, view, presence? }
 ```
 
 Pushed after every state change. **`view` is projected for the
@@ -261,6 +268,30 @@ different `view` payloads for the same server state.
 
 `stateVersion` is monotonic across the session. Clients use the latest
 one in their next `basedOnStateVersion`.
+
+Also pushed, with an **unchanged** `stateVersion`, when only `presence`
+changed — a seat bound before the deal (then `view` is `null`), a seated
+player's transport dropped or re-attached, a bot marked or unmarked. A
+client must treat a repeated `stateVersion` as a re-render, not a new
+state.
+
+### Presence
+
+`presence` (on `welcome` and `state`) says who is behind each seat, and is
+public — spectators get it too. It never carries ids or hands:
+
+- `connected` — a player whose transport is attached;
+- `away` — the seat binding survives but the transport dropped (a `rejoin`
+  resumes it; the host may hand the seat to a stand-in after a grace);
+- `bot` — a server-side bot drives the seat: a fill bot, or a stand-in for
+  an away player, whose return supersedes it;
+- `empty` — nobody is bound.
+
+The field is optional on the wire so a client can still read a server that
+predates it (additive within wire v2); the reference server always sends it.
+Which ids are bot-driven is transport knowledge (`InProcessServer.markBot`,
+`detachBot`) and is not persisted — a host re-marks its bots as it re-seats
+them after a restore.
 
 ### `error`
 
@@ -490,6 +521,19 @@ config; the DO reads it once, at boot. Bot moves are paced (~650 ms)
 and clamped to the free seats, so a `bots=2` room still seats a second
 human. Mid-hand `leave` still frees a seat without backfill (fill runs
 once, at join time).
+
+**Absent players**: a seated human whose socket drops keeps the seat and
+the table sees it as `away` (the `presence` field). The room's seat
+steward (`src/server/seatSteward.ts`) waits `AWAY_GRACE_MS` (90 s — a
+locked phone, a network switch, a reload) and then seats a stand-in
+Tactician **under the same `playerId`**: no binding changes, the seat
+reads `bot`, and the other three keep playing. The player's next socket
+supersedes the stand-in before its own `rejoin` lands (`noteReconnect`
+runs before the sink is attached). After a restart every human is away
+until they reconnect, so the steward is re-armed for all of them on
+restore. The Node `WsServer` runs the same steward when given
+`awayGraceMs`; the e2e room server uses a short grace (`E2E_AWAY_GRACE_MS`,
+8 s).
 
 Deploy:
 

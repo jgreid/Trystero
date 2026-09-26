@@ -261,3 +261,48 @@ describe('zod schema: ServerMessage shape validation', () => {
     expect(r.ok).toBe(true);
   });
 });
+
+describe('zod schema: ServerMessage presence (optional, additive within wire v2)', () => {
+  const state = {
+    kind: 'state',
+    stateVersion: 3,
+    match: { defId: 'whist', targetScore: 7, cumulativeScores: [0, 0, 0, 0], handNumber: 0, dealer: 0, winners: null },
+    view: null,
+  };
+
+  it('accepts a full presence tuple and passes it through', () => {
+    const r = parseServerMessage({ ...state, presence: ['connected', 'away', 'bot', 'empty'] });
+    expect(r.ok).toBe(true);
+    if (r.ok && r.value.kind === 'state') {
+      expect(r.value.presence).toEqual(['connected', 'away', 'bot', 'empty']);
+    }
+  });
+
+  it('accepts its absence (a server that predates the field)', () => {
+    const r = parseServerMessage(state);
+    expect(r.ok).toBe(true);
+    if (r.ok && r.value.kind === 'state') expect(r.value.presence).toBeUndefined();
+  });
+
+  it('rejects a malformed tuple: wrong length, unknown value', () => {
+    expect(parseServerMessage({ ...state, presence: ['connected', 'away', 'bot'] }).ok).toBe(false);
+    expect(parseServerMessage({ ...state, presence: ['connected', 'away', 'bot', 'human'] }).ok).toBe(false);
+    expect(parseServerMessage({ ...state, presence: 'connected' }).ok).toBe(false);
+  });
+
+  it('rides on welcome too', () => {
+    const r = parseServerMessage({
+      kind: 'welcome',
+      wireVersion: WIRE_VERSION,
+      seat: 0,
+      playerId: 'p',
+      stateVersion: 0,
+      resumed: false,
+      match: state.match,
+      view: null,
+      presence: ['connected', 'empty', 'empty', 'empty'],
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok && r.value.kind === 'welcome') expect(r.value.presence?.[0]).toBe('connected');
+  });
+});

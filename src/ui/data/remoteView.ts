@@ -30,8 +30,10 @@ export function remoteSeatNames(seat: SeatIndex | null): SeatTupleStr {
  * Per-seat strategy ids for the Table's `seats` prop. Our seat is 'human' —
  * the TrickArea keys its is-human-turn highlight off `seats[viewerSeat] ===
  * 'human'`. Opponents get a 'remote' sentinel that is deliberately absent
- * from STRATEGY_META, so no bot short-label is drawn: the wire protocol never
- * reveals whether an opponent is a bot or a human, and we must not imply one.
+ * from STRATEGY_META, so no bot short-label is drawn: the wire protocol does
+ * not say WHICH bot drives a seat. Whether a seat is bot-driven, away or
+ * connected is public (`presence` on every push) and is drawn by the seat
+ * panel's presence chip instead.
  */
 export function remoteSeatStrategies(seat: SeatIndex | null): SeatTupleStr {
   const id = (i: SeatIndex): string => (i === seat ? 'human' : 'remote');

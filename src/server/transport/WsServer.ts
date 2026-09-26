@@ -14,13 +14,14 @@
 // One WsServer hosts ONE match. For multi-match service, instantiate one
 // WsServer per match (e.g. one Cloudflare Durable Object per match).
 
-import { WebSocketServer } from 'ws';
-import type { WebSocket } from 'ws';
+import { WebSocket, WebSocketServer } from 'ws';
 import { clearInterval, setInterval } from 'node:timers';
 import type { AddressInfo } from 'node:net';
 import type { Server as HttpServer, IncomingMessage } from 'node:http';
 import { InProcessServer } from '../InProcessServer.js';
 import type { ServerOptions, TraceEvent } from '../InProcessServer.js';
+import { attachSeatSteward, type SeatStewardHandle } from '../seatSteward.js';
+import type { BotStrategy } from '../../bots/types.js';
 import { decodeClient, encodeServer } from '../../wire/serialize.js';
 import type {
   ClientMessage,
@@ -53,6 +54,15 @@ export interface WsServerOptions extends ServerOptions {
   readonly heartbeatMs?: number;
   /** Optional hook for transport-level logging. */
   readonly onSocketEvent?: (event: WsTraceEvent) => void;
+  /**
+   * Absent-seat policy (src/server/seatSteward.ts): when set, a seated
+   * player whose socket drops keeps the seat for this many ms, then a
+   * stand-in bot takes it under the same playerId until the player returns.
+   * Unset (the default) keeps the reference behaviour — the seat waits.
+   */
+  readonly awayGraceMs?: number;
+  /** Stand-in policy for `awayGraceMs`; defaults to the Tactician. */
+  readonly standInStrategy?: BotStrategy;
 }
 
 export type WsTraceEvent =
@@ -77,6 +87,7 @@ export class WsServer {
   private readonly heartbeat: ReturnType<typeof setInterval> | null = null;
   /** First fatal server error (e.g. EADDRINUSE at bind); listening() rejects with it. */
   private serverError: Error | null = null;
+  private readonly steward: SeatStewardHandle | null = null;
 
   constructor(private readonly opts: WsServerOptions) {
     const { def, rng, targetScore, onTrace, ...transport } = opts;
@@ -87,6 +98,16 @@ export class WsServer {
       ...(onTrace !== undefined ? { onTrace } : {}),
     };
     this.server = new InProcessServer(serverOpts);
+    if (transport.awayGraceMs !== undefined) {
+      this.steward = attachSeatSteward(this.server, {
+        def,
+        awayGraceMs: transport.awayGraceMs,
+        // The deal stream must not be consumed for this: a fixed seed keeps
+        // deals identical with or without a steward.
+        seed: 0x5eed,
+        ...(transport.standInStrategy ? { strategy: transport.standInStrategy } : {}),
+      });
+    }
     this.maxBufferedBytes = transport.maxBufferedBytes ?? DEFAULT_MAX_BUFFERED;
     this.wss = transport.httpServer
       ? new WebSocketServer({
@@ -176,6 +197,7 @@ export class WsServer {
    */
   async close(): Promise<void> {
     if (this.heartbeat !== null) clearInterval(this.heartbeat);
+    this.steward?.stop();
     this.server.dispose();
     for (const sock of this.wss.clients) {
       sock.close(1001, 'server shutting down');
@@ -237,6 +259,7 @@ export class WsServer {
         // the seat binding survives so a `rejoin` can resume.
         this.server.disconnect(playerId);
         this.socketsByPlayer.delete(playerId);
+        this.steward?.noteDisconnect(playerId);
       }
     });
 
@@ -275,6 +298,9 @@ export class WsServer {
       }
       this.playerBySocket.set(sock, msg.playerId);
       this.socketsByPlayer.set(msg.playerId, sock);
+      // A returning player cancels their grace / stands the stand-in down
+      // before this socket becomes the sink.
+      this.steward?.noteReconnect(msg.playerId);
       this.server.connect(msg.playerId, (serverMsg: ServerMessage) =>
         this.safeSend(sock, msg.playerId, serverMsg),
       );
@@ -322,6 +348,10 @@ export class WsServer {
       }
       return;
     }
+    // A socket already closing (its 'close' handler releases the sink) can't
+    // take a frame: `ws` would throw, and on shutdown every presence push the
+    // closes provoke would land here as a spurious `tx-error`.
+    if (sock.readyState !== WebSocket.OPEN) return;
     try {
       sock.send(encodeServer(msg));
     } catch (err: unknown) {

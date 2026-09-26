@@ -14,9 +14,10 @@ import type { SeatPosition } from '../data/seatPosition.js';
 import { STRATEGY_META } from '../data/strategyMeta.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
 import { controllerOf } from '../../core/types.js';
-import type { Card, CompletedTrick, HandState, SeatIndex } from '../../core/types.js';
+import type { Card, CompletedTrick, HandState, SeatIndex, SeatTuple } from '../../core/types.js';
+import type { SeatPresence } from '../../wire/types.js';
 import { BidBadge } from './BidBadge.js';
-import { BotPanel } from './BotPanel.js';
+import { BotPanel, PresenceChip } from './BotPanel.js';
 import { MiniCard } from './MiniCard.js';
 import type { Speech } from './SpeechBubble.js';
 import { TrickArea } from './TrickArea.js';
@@ -46,6 +47,8 @@ export interface TableProps {
   readonly seats: readonly [string, string, string, string];
   readonly showAllHands: boolean;
   readonly seatSpeech: readonly (Speech | null)[];
+  /** Remote mode: who is behind each seat (see wire `SeatPresence`). Absent locally. */
+  readonly presence?: SeatTuple<SeatPresence>;
 }
 
 export function Table({
@@ -64,8 +67,10 @@ export function Table({
   seats,
   showAllHands,
   seatSpeech,
+  presence,
 }: TableProps) {
   const activeSeat = activeSeatOf(hand);
+  const presenceAt = (seat: SeatIndex) => (presence ? { presence: presence[seat] } : {});
   const hasBidding = gameId === 'ohHell' || gameId === 'wizard' || gameId === 'spades';
 
   // Compute the seat at each compass position from viewer's perspective.
@@ -121,6 +126,7 @@ export function Table({
           hasBidding={hasBidding}
           speech={seatSpeech[seatAt.north] ?? null}
           revealCards={revealFor(seatAt.north)}
+          {...presenceAt(seatAt.north)}
         />
       </div>
 
@@ -139,6 +145,7 @@ export function Table({
           hasBidding={hasBidding}
           speech={seatSpeech[seatAt.west] ?? null}
           revealCards={revealFor(seatAt.west)}
+          {...presenceAt(seatAt.west)}
         />
       </div>
 
@@ -162,6 +169,14 @@ export function Table({
             // turn. controllerOf is the identity for every other game.
             controllerOf(hand, hand.phase.currentPlayer) === viewerSeat &&
             seats[viewerSeat] === 'human'
+          }
+          currentPlayerAway={
+            // The controller, not the seat on turn: a Bridge dummy's turn is
+            // the declarer's to play, so it is the declarer's absence that
+            // stalls the table.
+            presence !== undefined &&
+            hand.phase.kind === 'playing' &&
+            presence[controllerOf(hand, hand.phase.currentPlayer)] === 'away'
           }
           gameId={gameId}
           playerNames={playerNames}
@@ -211,6 +226,7 @@ export function Table({
           hasBidding={hasBidding}
           speech={seatSpeech[seatAt.east] ?? null}
           revealCards={revealFor(seatAt.east)}
+          {...presenceAt(seatAt.east)}
         />
       </div>
 
@@ -245,6 +261,8 @@ export function Table({
             D
           </span>
         )}
+        {/* A spectator's south seat is somebody else's: show its presence too. */}
+        {presence !== undefined && <PresenceChip presence={presence[seatAt.south]} />}
         {activeSeat === seatAt.south && (
           <span
             className="ml-2 animate-pulse text-[11px] uppercase tracking-widest"
@@ -287,6 +305,7 @@ function SeatSlot({
   hasBidding,
   speech,
   revealCards,
+  presence,
 }: {
   readonly seat: SeatIndex;
   readonly playerNames: readonly [string, string, string, string];
@@ -302,6 +321,7 @@ function SeatSlot({
   readonly speech: Speech | null;
   /** "Show all hands": this seat's cards to reveal face-up, or null when off. */
   readonly revealCards: readonly Card[] | null;
+  readonly presence?: SeatPresence;
 }) {
   const meta = STRATEGY_META[strategyId];
   return (
@@ -317,6 +337,7 @@ function SeatSlot({
         {...(meta ? { strategyShort: meta.short } : {})}
         position={position}
         speech={speech}
+        {...(presence !== undefined ? { presence } : {})}
       />
       {hasBidding && (
         <div

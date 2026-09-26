@@ -14,6 +14,15 @@
 //   - `spectate`: a non-seated subscriber that receives `state` pushes with
 //     a SpectatorView (no hand, masked passing). Spectators don't consume
 //     seats and don't gate match start.
+//
+// Presence: every `welcome` / `state` carries a per-seat `presence` tuple
+// (connected / away / bot / empty — see wire/types.ts), and a change that
+// only affects presence (a seated player's sink attached or dropped, a bot
+// marked or unmarked, a seat bound before the deal) re-pushes `state` with an
+// unchanged `stateVersion`. Which ids are bot-driven is transport knowledge
+// (bot fill, a stand-in steward) told to the server via `markBot`; it is not
+// persisted — a host that restores a room re-marks its bots as it re-seats
+// them.
 
 import type {
   GameDef,
@@ -21,8 +30,9 @@ import type {
   MatchState,
   PRNG,
   SeatIndex,
+  SeatTuple,
 } from '../core/types.js';
-import { SEATS } from '../core/types.js';
+import { SEATS, mapSeats } from '../core/types.js';
 import { dealHand, finalizeHand, makeMatch } from '../core/engine.js';
 import { isSeedablePrng, mulberry32 } from '../modules/prng.js';
 import {
@@ -41,6 +51,7 @@ import type {
   ClientRejoin,
   ClientSpectate,
   PlayerId,
+  SeatPresence,
   ServerMessage,
 } from '../wire/types.js';
 
@@ -113,6 +124,12 @@ export class InProcessServer {
   /** Read-only subscribers. Set, not seat-keyed — any number allowed. */
   private readonly spectators = new Set<PlayerId>();
   private readonly lastSeqByPlayer = new Map<PlayerId, number>();
+  /**
+   * Ids driven by a server-side bot (a fill bot, or a stand-in for an away
+   * player). Transport knowledge, told to the server with `markBot`; feeds
+   * `presence()` only.
+   */
+  private readonly botDriven = new Set<PlayerId>();
   /**
    * The next hand, already finalized + dealt, waiting out the hand-summary
    * pause. Computed eagerly at the hand-ending move so the timer can't throw
@@ -191,6 +208,13 @@ export class InProcessServer {
    */
   connect(playerId: PlayerId, sink: ServerSink): void {
     this.sinks.set(playerId, sink);
+    // A seated player's transport (re)attaching is a presence change the
+    // table should see. Their own handshake reply carries the same presence,
+    // so their fresh sink is skipped — nothing reaches a client before its
+    // welcome. A bot-driven id reads `bot` with or without a sink: no change.
+    if (this.seatFor(playerId) !== undefined && !this.botDriven.has(playerId)) {
+      this.broadcastPresence(playerId);
+    }
   }
 
   /**
@@ -210,7 +234,10 @@ export class InProcessServer {
     if (this.seatFor(playerId) === undefined) {
       this.spectators.delete(playerId);
       this.lastSeqByPlayer.delete(playerId);
+      return;
     }
+    // A seated player went away: tell the table (the dropped sink is gone).
+    this.broadcastPresence();
   }
 
   /** Drive the reducer with one incoming message. */
@@ -261,6 +288,64 @@ export class InProcessServer {
   /** Read-only count of active spectator subscriptions. */
   spectatorCount(): number {
     return this.spectators.size;
+  }
+
+  /** The seat `playerId` is bound to, or undefined (spectators, strangers). */
+  seatOf(playerId: PlayerId): SeatIndex | undefined {
+    return this.seatFor(playerId);
+  }
+
+  /** Every bound seat with its player id (a copy). */
+  seatedPlayers(): readonly (readonly [SeatIndex, PlayerId])[] {
+    return [...this.seatBindings.entries()];
+  }
+
+  /** Whether a transport sink is currently attached for `playerId`. */
+  isConnected(playerId: PlayerId): boolean {
+    return this.sinks.has(playerId);
+  }
+
+  /**
+   * Record that `playerId` is driven by a server-side bot (a fill bot before
+   * it joins, or a stand-in taking over an away player's seat). Idempotent.
+   * A seated id's change is pushed to the table as presence.
+   */
+  markBot(playerId: PlayerId): void {
+    if (this.botDriven.has(playerId)) return;
+    this.botDriven.add(playerId);
+    if (this.seatFor(playerId) !== undefined) this.broadcastPresence();
+  }
+
+  /** The human is back behind `playerId` (a stand-in stood down). Idempotent. */
+  unmarkBot(playerId: PlayerId): void {
+    if (!this.botDriven.delete(playerId)) return;
+    if (this.seatFor(playerId) !== undefined) this.broadcastPresence();
+  }
+
+  isBotDriven(playerId: PlayerId): boolean {
+    return this.botDriven.has(playerId);
+  }
+
+  /**
+   * A stand-in bot leaves `playerId`'s seat: drop its sink and its bot mark
+   * in one step, so the table sees a single push (`away` if the seat is
+   * still bound) instead of a misleading `connected` in between. The human's
+   * own `connect` then pushes `connected`.
+   */
+  detachBot(playerId: PlayerId): void {
+    const hadSink = this.sinks.delete(playerId);
+    const wasBot = this.botDriven.delete(playerId);
+    if ((hadSink || wasBot) && this.seatFor(playerId) !== undefined) this.broadcastPresence();
+  }
+
+  /** Per-seat presence right now (public; see `SeatPresence`). */
+  presence(): SeatTuple<SeatPresence> {
+    return mapSeats([0, 1, 2, 3] as const, (_, seat): SeatPresence => {
+      const pid = this.seatBindings.get(seat);
+      if (pid === undefined) return 'empty';
+      if (this.botDriven.has(pid)) return 'bot';
+      return this.sinks.has(pid) ? 'connected' : 'away';
+    });
   }
 
   /** True while a scored hand is held before the next deal (also after `dispose()`, until restored). */
@@ -353,11 +438,16 @@ export class InProcessServer {
       resumed: false,
       match: projectMatch(this.match),
       view: this.hand ? projectHandFor(this.hand, seat) : null,
+      presence: this.presence(),
     });
 
-    // Once full, push initial state to all four — they need it to act.
     if (this.seatBindings.size === 4 && this.hand) {
+      // Once full, push initial state to all four — they need it to act.
       this.broadcastState();
+    } else {
+      // Not yet dealt: the others learn a seat filled ("2 of 4 seated"). The
+      // joiner's welcome already carries it.
+      this.broadcastPresence(msg.playerId);
     }
 
     // A seat can be free post-conclusion (a `leave` after the match ends), so
@@ -413,6 +503,7 @@ export class InProcessServer {
       resumed: true,
       match: projectMatch(this.match),
       view: this.hand ? projectHandFor(this.hand, seat) : null,
+      presence: this.presence(),
     });
     // If the match has already concluded, replay the matchOver so a fresh
     // reconnect can render the terminal screen rather than hanging.
@@ -454,6 +545,7 @@ export class InProcessServer {
       resumed: false,
       match: projectMatch(this.match),
       view: this.hand ? projectForSpectator(this.hand) : null,
+      presence: this.presence(),
     });
     // If the match has already concluded, replay the matchOver so a
     // spectator that joins post-game sees the result.
@@ -484,6 +576,7 @@ export class InProcessServer {
     }
     this.spectators.delete(msg.playerId);
     this.sinks.delete(msg.playerId);
+    this.botDriven.delete(msg.playerId);
     // `leave` is a clean exit that frees the seat — drop the per-player seq
     // cursor too. Otherwise a later re-`join` under the same playerId (whose
     // fresh client resets seq to 0) would have its first move rejected as
@@ -493,7 +586,10 @@ export class InProcessServer {
     if (this.lastSeqByPlayer.delete(msg.playerId)) changed = true;
     // Only a real change commits: a `leave` from an unseated id (a spectator,
     // a socket that never joined) must not cost the host a snapshot + write.
-    if (changed) this.opts.onCommit?.();
+    if (changed) {
+      this.opts.onCommit?.();
+      this.broadcastPresence(); // a seat is empty now
+    }
   }
 
   private handlePing(msg: ClientPing): void {
@@ -570,6 +666,9 @@ export class InProcessServer {
       });
       return;
     }
+    // The cursor advances before the move is validated: a rejected illegal
+    // move consumes its seq, so a retry needs a fresh one (the browser hook
+    // and `WsClient` both count per submit, so neither is affected).
     this.lastSeqByPlayer.set(msg.playerId, msg.seq);
 
     // Verify the move is from the player authorized to act for that seat. For
@@ -684,24 +783,41 @@ export class InProcessServer {
     }
   }
 
-  private broadcastState(): void {
+  /**
+   * Re-push the current state because only `presence` changed. `except` is a
+   * sink that will get the same presence in its own handshake reply and must
+   * not see a push before its welcome.
+   */
+  private broadcastPresence(except?: PlayerId): void {
+    this.broadcastState(except);
+  }
+
+  private broadcastState(except?: PlayerId): void {
+    // Presence is read per send, not once up front: a sink whose socket send
+    // throws makes some hosts (the Worker's MatchRoom, the e2e room server)
+    // `disconnect()` re-entrantly, and the recipients after it must see the
+    // tuple that drop produced, not the one this loop started with.
     for (const [seat, playerId] of this.seatBindings) {
+      if (playerId === except) continue;
       this.sendTo(playerId, {
         kind: 'state',
         stateVersion: this.stateVersion,
         match: projectMatch(this.match),
         view: this.hand ? projectHandFor(this.hand, seat) : null,
+        presence: this.presence(),
       });
     }
     if (this.spectators.size > 0) {
       const spectatorView = this.hand ? projectForSpectator(this.hand) : null;
       const match = projectMatch(this.match);
       for (const playerId of this.spectators) {
+        if (playerId === except) continue;
         this.sendTo(playerId, {
           kind: 'state',
           stateVersion: this.stateVersion,
           match,
           view: spectatorView,
+          presence: this.presence(),
         });
       }
     }

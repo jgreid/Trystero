@@ -30,13 +30,18 @@ afterEach(async () => {
   }
 });
 
-async function startServer(seed = 1, targetScore = 5): Promise<{ url: string; server: WsServer }> {
+async function startServer(
+  seed = 1,
+  targetScore = 5,
+  extra: { awayGraceMs?: number } = {},
+): Promise<{ url: string; server: WsServer }> {
   const server = new WsServer({
     def: whist,
     rng: mulberry32(seed),
     targetScore,
     port: 0,
     host: '127.0.0.1',
+    ...extra,
   });
   const { port, host } = await server.listening();
   cleanups.push(() => server.close());
@@ -349,10 +354,98 @@ describe('WsServer: spectator via WS', () => {
       (m): m is Extract<ServerMessage, { kind: 'state' }> => m.kind === 'state',
     );
     expect(stateMessages.length).toBeGreaterThan(0);
+    // Presence-only pushes (seats filling, a socket dropping) carry no view;
+    // every push that does carry one is spectator-projected.
+    expect(stateMessages.some((m) => m.view !== null)).toBe(true);
     for (const msg of stateMessages) {
-      expect(msg.view?.kind).toBe('spectator');
+      if (msg.view === null) continue;
+      expect(msg.view.kind).toBe('spectator');
     }
   }, 45_000);
+});
+
+describe('WsServer: away-seat steward (opt-in `awayGraceMs`)', () => {
+  type State = Extract<ServerMessage, { kind: 'state' }>;
+  const isState = (m: ServerMessage): m is State => m.kind === 'state';
+
+  async function waitFor(cond: () => boolean, what: string, timeoutMs = 3_000): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    while (!cond()) {
+      if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+      await new Promise<void>((r) => setTimeout(r, 5));
+    }
+  }
+
+  /** A raw socket that handshakes as `playerId`, records every frame and never plays. */
+  async function rawSeat(
+    url: string,
+    handshake:
+      | { kind: 'join'; playerId: string }
+      | { kind: 'rejoin'; playerId: string; lastStateVersion: number },
+  ): Promise<{ sock: WebSocket; inbox: ServerMessage[] }> {
+    const sock = new WebSocket(url);
+    cleanups.push(() => closeSock(sock));
+    const inbox: ServerMessage[] = [];
+    sock.on('message', (data) => {
+      const decoded = decodeServer(data.toString('utf-8'));
+      if (decoded.ok) inbox.push(decoded.value);
+    });
+    await new Promise<void>((r) => sock.once('open', () => r()));
+    sock.send(encodeClient({ ...handshake, wireVersion: WIRE_VERSION }));
+    await waitFor(() => inbox.some((m) => m.kind === 'welcome'), `${handshake.playerId}'s welcome`);
+    return { sock, inbox };
+  }
+
+  it("a dropped seat is away, then bot-driven after the grace; the player's rejoin stands the bot down", async () => {
+    const { url, server } = await startServer(21, 5, { awayGraceMs: 150 });
+    const inner = server.inner();
+
+    // Seats in join order. B and D are recorders that never play, so the
+    // table stalls on them: seat 1 leads the first hand, so it stalls on B
+    // at once, and once a stand-in plays B's turns it stalls again on D —
+    // the match can never run away while B is gone.
+    const a = new WsClient({ url, playerId: 'A', def: whist, bot: tacticianBot });
+    cleanups.push(() => a.close());
+    await a.open();
+    a.join();
+    await waitFor(() => inner.seatOf('A') === 0, "A's seat");
+    const b = await rawSeat(url, { kind: 'join', playerId: 'B' });
+    const c = new WsClient({ url, playerId: 'C', def: whist, bot: tacticianBot });
+    cleanups.push(() => c.close());
+    await c.open();
+    c.join();
+    await waitFor(() => inner.seatOf('C') === 2, "C's seat");
+    const d = await rawSeat(url, { kind: 'join', playerId: 'D' });
+    await waitFor(() => inner.isReady(), 'the deal');
+    expect(inner.seatOf('B')).toBe(1);
+    expect(inner.presence()).toEqual(['connected', 'connected', 'connected', 'connected']);
+    const v0 = inner.snapshot().stateVersion; // B is on lead; nothing moves
+
+    // B's socket drops: the seat is away and the table waits.
+    await closeSock(b.sock);
+    await waitFor(() => inner.presence()[1] === 'away', "B's seat to read away");
+    expect(inner.isBotDriven('B')).toBe(false);
+    expect(inner.snapshot().stateVersion).toBe(v0);
+
+    // The grace runs out: a stand-in leads for B and play reaches D.
+    await waitFor(() => inner.isBotDriven('B'), 'the stand-in');
+    expect(inner.presence()[1]).toBe('bot');
+    await waitFor(() => inner.snapshot().stateVersion > v0, 'the stand-in to play');
+    // D saw both transitions on the wire, at the version B left.
+    const seen = d.inbox.filter(isState).filter((m) => m.stateVersion === v0).map((m) => m.presence?.[1]);
+    expect(seen).toContain('away');
+    expect(seen).toContain('bot');
+
+    // B returns on a fresh socket: the stand-in stops before B's own rejoin
+    // lands, and the welcome already reads the seat as B's.
+    const lastSeen = b.inbox.filter(isState).at(-1)?.stateVersion ?? v0;
+    const back = await rawSeat(url, { kind: 'rejoin', playerId: 'B', lastStateVersion: lastSeen });
+    const welcome = back.inbox.find((m) => m.kind === 'welcome');
+    expect(welcome).toMatchObject({ kind: 'welcome', resumed: true, seat: 1 });
+    expect(welcome?.kind === 'welcome' && welcome.presence).toEqual(['connected', 'connected', 'connected', 'connected']);
+    expect(inner.isBotDriven('B')).toBe(false);
+    await waitFor(() => d.inbox.filter(isState).at(-1)?.presence?.[1] === 'connected', "D to see B back");
+  }, 15_000);
 });
 
 describe('WsServer: bind failure', () => {

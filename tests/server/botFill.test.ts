@@ -77,6 +77,13 @@ describe('fillSeatsWithBots', () => {
     // table-full errors, which LocalClient ignores.
     const fill = fillSeatsWithBots(server, { def: whist, count: 3, seed: 44 });
     expect(server.seatedCount()).toBe(4);
+    // The bounced ids left nothing behind: no bot mark, no sink.
+    const bounced = fill.botIds.filter((id) => server.seatOf(id) === undefined);
+    expect(bounced).toHaveLength(2);
+    for (const id of bounced) {
+      expect(server.isBotDriven(id)).toBe(false);
+      expect(server.isConnected(id)).toBe(false);
+    }
     await waitFor(() => server.isOver());
     expect(server.isOver()).toBe(true);
     fill.stop();

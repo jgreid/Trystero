@@ -182,6 +182,10 @@ const matchViewSchema = z.object({
   aux: z.optional(z.record(z.string(), z.unknown())),
 });
 
+// Per-seat presence (public). Optional: a client must still accept pushes
+// from a server that predates the field.
+const seatPresenceSchema = z.enum(['connected', 'away', 'bot', 'empty']);
+
 const serverWelcomeSchema = z.object({
   kind: z.literal('welcome'),
   wireVersion: z.int(),
@@ -191,6 +195,7 @@ const serverWelcomeSchema = z.object({
   resumed: z.boolean(),
   match: matchViewSchema,
   view: z.nullable(z.unknown()),
+  presence: z.optional(seatTuple(seatPresenceSchema)),
 });
 
 const serverStateSchema = z.object({
@@ -198,6 +203,7 @@ const serverStateSchema = z.object({
   stateVersion: nonNegativeInt(),
   match: matchViewSchema,
   view: z.nullable(z.unknown()),
+  presence: z.optional(seatTuple(seatPresenceSchema)),
 });
 
 const serverErrorSchema = z.object({
