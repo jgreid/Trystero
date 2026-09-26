@@ -253,6 +253,38 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Changed — one bot driver, and no game-id branch in the bots (V3_HARDENING_PLAN C3/C4)
+
+- **One driver (C4, K14/P2).** `chooseMoveForPhase(bot, ctx)` in
+  `core/botMove.ts`, next to the fallback move, is now the only per-phase
+  bot dispatch. Five copies used it before this change's refactor: the
+  local UI loop (in-thread and in the bot worker), `LocalClient`,
+  `tournament.ts`, `bench/empirical-ladder.ts` and `tests/fixtures.ts`. A
+  bot that leaves a decision out now gets the same default in every driver:
+  - with no `chooseBid`, the hook-aware fallback bid. Three drivers used a
+    bare `0` there, which the engine rejects for the Oh Hell dealer; the
+    tournament runner threw on it;
+  - with no `chooseCall`, a random legal call. `randomCall` moved into core
+    as `randomLegalCall` so core never imports the bots; `bots/random.ts`
+    re-exports it;
+  - with no `choosePass`, the first cards of the hand. The UI used to throw.
+  - `bots/chooseMove.ts` (from E9) is gone.
+- **The bid table is keyed on the deck (C3, K13).** The Tactician picks its
+  Wizard weights for a deck with special cards (`def.deck.specials`) rather
+  than for `defId === 'wizard'`. That was the last game-identity branch in
+  the bots.
+- **Behaviour is unchanged.** `tests/botTrajectory.test.ts` pins 99
+  fixed-seed trajectories, recorded before either change: every game × four
+  bot mixes through the fixtures, the tournament runner and the UI driver,
+  plus a Forecaster hand. Both changes leave every hash as it was.
+- **Tests.**
+  - `botMove.test.ts` covers the shared driver's defaults: the bid-less
+    dealer bids 1, a pass-less bot passes its first cards, a call-less bot
+    makes a legal call.
+  - `botTrajectory.test.ts` runs the same bid-less dealer through the
+    fixtures, the UI driver, the tournament runner and `LocalClient` over an
+    `InProcessServer`.
+
 ### Changed — one table shell for both apps (V3_HARDENING_PLAN E10)
 
 - **Shared pieces.** `App` (local) and `RemoteApp` now render the same

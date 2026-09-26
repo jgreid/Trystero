@@ -6,7 +6,7 @@
 
 import type { HandState, Move, SeatIndex } from '../../core/types.js';
 import { BOTS, strategistBot, type Reasoning } from '../../bots/index.js';
-import { chooseMoveForPhase } from '../../bots/chooseMove.js';
+import { chooseMoveForPhase } from '../../core/botMove.js';
 import { GAMES } from '../../games/index.js';
 import { mulberry32 } from '../../modules/prng.js';
 
@@ -46,7 +46,7 @@ export function runBotRequest(req: BotRequest): BotReply {
   try {
     const { strategy, def } = resolve(req);
     const rng = mulberry32(req.rngState);
-    const move = chooseMoveForPhase(strategy, { state: req.state, def, seat: req.seat, rng }, req.state);
+    const move = chooseMoveForPhase(strategy, { state: req.state, def, seat: req.seat, rng });
     const reasoning = req.strategyId === strategistBot.id ? (strategistBot.lastReasoning.get(req.seat) ?? null) : null;
     return { id: req.id, ok: true, move, rngState: rng.state(), reasoning };
   } catch (err) {

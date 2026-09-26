@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyBotMoveWithFallback,
+  chooseMoveForPhase,
   fallbackMove,
   legalizeBotMove,
 } from '../src/core/botMove.js';
@@ -151,5 +152,41 @@ describe('legalizeBotMove', () => {
     expect(safe).not.toBeNull();
     expect(safe).not.toEqual(illegal);
     expect(() => applyMove(whist, state, safe!)).not.toThrow();
+  });
+});
+
+describe('chooseMoveForPhase: the one driver (C4)', () => {
+  const bidless = { id: 'bidless', chooseCard: () => { throw new Error('unused'); } };
+
+  it('a bot without chooseBid bids the hook-aware fallback, never a bare 0', () => {
+    // Oh Hell hand 1: seat 0 deals and bids last on seven cards. Seat 1 bids 7,
+    // seats 2 and 3 bid 0, so the hook forbids the dealer's 0.
+    let state = dealt(ohHell, 1, 50);
+    for (const bid of [7, 0, 0]) {
+      if (state.phase.kind !== 'bidding') throw new Error('expected bidding');
+      state = applyMove(ohHell, state, { kind: 'bid', seat: state.phase.bidder, bid });
+    }
+    expect(state.phase.kind === 'bidding' && state.phase.bidder).toBe(0);
+    expect(state.phase.kind === 'bidding' && state.phase.hookForbidden).toBe(0);
+    const move = chooseMoveForPhase(bidless, { state, def: ohHell, seat: 0, rng: mulberry32(1) });
+    expect(move).toEqual({ kind: 'bid', seat: 0, bid: 1 });
+    expect(() => applyMove(ohHell, state, move!)).not.toThrow();
+  });
+
+  it('a bot without choosePass passes its first cards; without chooseCall, a random legal call', () => {
+    const passing = dealt(hearts, 2, 100);
+    const pass = chooseMoveForPhase(bidless, { state: passing, def: hearts, seat: 0, rng: mulberry32(1) });
+    expect(pass).toEqual({ kind: 'passSelect', seat: 0, cards: passing.hands[0].slice(0, 3) });
+    const auction = dealt(bridge, 3, 500);
+    if (auction.phase.kind !== 'auction') throw new Error('expected auction');
+    const seat = auction.phase.toCall;
+    const call = chooseMoveForPhase(bidless, { state: auction, def: bridge, seat, rng: mulberry32(5) });
+    expect(call?.kind).toBe('call');
+    expect(() => applyMove(bridge, auction, call!)).not.toThrow();
+  });
+
+  it('scoring has no move', () => {
+    const state = dealt(whist, 1, 30);
+    expect(chooseMoveForPhase(bidless, { state: { ...state, phase: { kind: 'scoring' } } as unknown as HandState, def: whist, seat: 0, rng: mulberry32(1) })).toBeNull();
   });
 });

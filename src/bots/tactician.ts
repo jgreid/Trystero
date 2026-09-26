@@ -8,6 +8,7 @@
 // The SS per-card scoring is in `modules/ssScoring.ts` so Saboteur can reuse it.
 
 import type {
+  GameDef,
   Card,
   HandState,
   Play,
@@ -259,15 +260,21 @@ interface BidTable {
   readonly offQ: number;
 }
 
-function pickBidTable(defId: string): BidTable {
-  return defId === 'wizard' ? BID_TABLE_WIZARD : BID_TABLE_OHHELL;
+/**
+ * The Wizard weights are for a deck with special cards (wizards / jesters);
+ * every standard-deck bidding game uses the Oh Hell weights. Keyed on the
+ * deck, not the game id, so a future special-deck game gets the right table
+ * and the bots never branch on game identity (C3, K13).
+ */
+function pickBidTable(def: GameDef): BidTable {
+  return (def.deck.specials?.length ?? 0) > 0 ? BID_TABLE_WIZARD : BID_TABLE_OHHELL;
 }
 
 export function tacticianBid(ctx: BotContext): number {
   const { state, def, seat } = ctx;
   const hand = state.hands[seat] ?? [];
   const trumpSuit = state.trump.suit;
-  const t = pickBidTable(def.id);
+  const t = pickBidTable(def);
   let expected = 0;
   for (const c of hand) {
     if (c.suit === 'wizard') {

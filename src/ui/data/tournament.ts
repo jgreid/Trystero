@@ -14,8 +14,9 @@ import type {
   SeatIndex,
 } from '../../core/types.js';
 import { mulberry32 } from '../../modules/prng.js';
-import { prepareBots, type BotContext, type BotStrategy } from '../../bots/types.js';
-import { BOTS, randomCall } from '../../bots/index.js';
+import { prepareBots, type BotStrategy } from '../../bots/types.js';
+import { BOTS } from '../../bots/index.js';
+import { chooseMoveForPhase } from '../../core/botMove.js';
 import type { SeatStrategyId } from './persistence.js';
 
 export interface HandResult {
@@ -78,35 +79,23 @@ function nextMove(
   state: HandState,
   rngs: readonly PRNG[],
 ): Move {
+  const seat = actorSeat(state);
+  const move = chooseMoveForPhase(bots[seat]!, { state, def, seat, rng: rngs[seat]! });
+  if (move === null) throw new Error('nextMove: scoring phase has no move');
+  return move;
+}
+
+/** Whose decision it is: the bidder, the caller, the first seat yet to pass, the player on turn. */
+function actorSeat(state: HandState): SeatIndex {
   switch (state.phase.kind) {
-    case 'bidding': {
-      const seat = state.phase.bidder;
-      const bot = bots[seat]!;
-      const ctx: BotContext = { state, def, seat, rng: rngs[seat]! };
-      return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : 0 };
-    }
-    case 'auction': {
-      const seat = state.phase.toCall;
-      const bot = bots[seat]!;
-      const ctx: BotContext = { state, def, seat, rng: rngs[seat]! };
-      return { kind: 'call', seat, call: bot.chooseCall ? bot.chooseCall(ctx) : randomCall(ctx) };
-    }
-    case 'passing': {
-      const next = state.phase.pass.selections.findIndex((s) => s === null);
-      const seat = next as SeatIndex;
-      const bot = bots[seat]!;
-      const ctx: BotContext = { state, def, seat, rng: rngs[seat]! };
-      const cards = bot.choosePass
-        ? bot.choosePass(ctx)
-        : state.hands[seat].slice(0, def.passing?.passSize ?? 0);
-      return { kind: 'passSelect', seat, cards };
-    }
-    case 'playing': {
-      const seat = state.phase.currentPlayer;
-      const bot = bots[seat]!;
-      const ctx: BotContext = { state, def, seat, rng: rngs[seat]! };
-      return { kind: 'play', seat, card: bot.chooseCard(ctx) };
-    }
+    case 'bidding':
+      return state.phase.bidder;
+    case 'auction':
+      return state.phase.toCall;
+    case 'passing':
+      return state.phase.pass.selections.findIndex((s) => s === null) as SeatIndex;
+    case 'playing':
+      return state.phase.currentPlayer;
     case 'scoring':
       throw new Error('nextMove: scoring phase has no move');
   }

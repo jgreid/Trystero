@@ -16,7 +16,7 @@ import type {
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../src/core/engine.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import type { BotStrategy } from '../src/bots/index.js';
-import { randomCall } from '../src/bots/random.js';
+import { chooseMoveForPhase } from '../src/core/botMove.js';
 
 // ─── Card / play helpers ────────────────────────────────────────────────────
 
@@ -153,39 +153,25 @@ export function nextMove(
   state: HandState,
   seed: number,
 ): Move {
-  switch (state.phase.kind) {
-    case 'bidding': {
-      const seat = state.phase.bidder;
-      const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: _rng(seed, 'bid', seat) };
-      return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : 0 };
+  // Each phase draws from its own per-seat stream (the auction shares the
+  // bidding one); the shared driver (C4) makes the decision.
+  const [seat, stream] = ((): [SeatIndex, 'bid' | 'pass' | 'play'] => {
+    switch (state.phase.kind) {
+      case 'bidding':
+        return [state.phase.bidder, 'bid'];
+      case 'auction':
+        return [state.phase.toCall, 'bid'];
+      case 'passing':
+        return [state.phase.pass.selections.findIndex((s) => s === null) as SeatIndex, 'pass'];
+      case 'playing':
+        return [state.phase.currentPlayer, 'play'];
+      case 'scoring':
+        throw new Error('cannot move in scoring');
     }
-    case 'auction': {
-      const seat = state.phase.toCall;
-      const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: _rng(seed, 'bid', seat) };
-      // Every bot survives the auction via the randomCall fallback.
-      return { kind: 'call', seat, call: bot.chooseCall ? bot.chooseCall(ctx) : randomCall(ctx) };
-    }
-    case 'passing': {
-      const idx = state.phase.pass.selections.findIndex((s) => s === null);
-      const seat = idx as SeatIndex;
-      const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: _rng(seed, 'pass', seat) };
-      const cards = bot.choosePass
-        ? bot.choosePass(ctx)
-        : state.hands[seat].slice(0, def.passing?.passSize ?? 0);
-      return { kind: 'passSelect', seat, cards };
-    }
-    case 'playing': {
-      const seat = state.phase.currentPlayer;
-      const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: _rng(seed, 'play', seat) };
-      return { kind: 'play', seat, card: bot.chooseCard(ctx) };
-    }
-    case 'scoring':
-      throw new Error('cannot move in scoring');
-  }
+  })();
+  const move = chooseMoveForPhase(bots[seat]!, { state, def, seat, rng: _rng(seed, stream, seat) });
+  if (move === null) throw new Error('cannot move in scoring');
+  return move;
 }
 
 /** Play one full hand. Returns the terminal state (phase: 'scoring'). */

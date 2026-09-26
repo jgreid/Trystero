@@ -22,9 +22,89 @@
 // It exists so a future or third-party bot with a bug degrades to legal play
 // instead of freezing the table.
 
-import type { GameDef, HandState, Move, SeatIndex } from './types.js';
-import { fallbackBid } from './types.js';
+import type { Call, Card, GameDef, HandState, Move, PRNG, SeatIndex } from './types.js';
+import { fallbackBid, teamOf } from './types.js';
 import { applyMove } from './engine.js';
+import { STRAIN_ORDER } from '../modules/auction.js';
+
+// ─── One bot decision, for every driver (C4) ────────────────────────────────
+
+/** What a driver hands a bot: the state, the game, the seat to act for, its PRNG. */
+export interface MoveContext {
+  readonly state: HandState;
+  readonly def: GameDef;
+  readonly seat: SeatIndex;
+  readonly rng: PRNG;
+}
+
+/**
+ * The decisions a bot can make — structurally a `BotStrategy`
+ * (src/bots/types.ts), restated here so core never imports the bots.
+ */
+export interface MoveChooser {
+  readonly id: string;
+  readonly chooseCard: (ctx: MoveContext) => Card;
+  readonly chooseBid?: (ctx: MoveContext) => number;
+  readonly choosePass?: (ctx: MoveContext) => readonly Card[];
+  readonly chooseCall?: (ctx: MoveContext) => Call;
+}
+
+const ALL_LEVELS = [1, 2, 3, 4, 5, 6, 7] as const;
+
+/**
+ * Bridge: a uniform LEGAL auction call. Enumerates every candidate call (pass
+ * / double / redouble / 35 bids) and filters through the def's auction
+ * protocol, so it stays independent of the auction module's internals. Pass
+ * is always legal, so the set is never empty. The call a bot without
+ * `chooseCall` makes, and the Random bot's policy (`randomCall`).
+ */
+export function randomLegalCall({ state, def, seat, rng }: MoveContext): Call {
+  if (state.phase.kind !== 'auction') throw new Error('randomCall: not in auction phase');
+  if (!def.auction || !def.partnerships) throw new Error('randomCall: game has no auction/partnerships');
+  const phase = state.phase;
+  const side = teamOf(def.partnerships, seat);
+  const candidates: Call[] = [{ kind: 'pass' }, { kind: 'double' }, { kind: 'redouble' }];
+  for (const level of ALL_LEVELS) {
+    for (const strain of STRAIN_ORDER) candidates.push({ kind: 'bid', level, strain });
+  }
+  const legal = candidates.filter((c) => def.auction!.isLegalCall(phase, c, side));
+  if (legal.length === 0) return { kind: 'pass' };
+  return legal[rng.nextInt(legal.length)]!;
+}
+
+/**
+ * The move `bot` makes for `ctx.seat` in whatever phase `ctx.state` is in, or
+ * null in `scoring`. The one driver every caller shares — the local UI loop
+ * (in-thread and in the bot worker), `LocalClient`, the tournament runner,
+ * the bench and the test fixtures — so a bot that leaves a decision out gets
+ * the same default everywhere:
+ *   - no `chooseBid`: the hook-aware fallback (0, or 1 when the hook forbids 0);
+ *   - no `chooseCall`: a random legal call;
+ *   - no `choosePass`: the first `passSize` cards of the hand.
+ * The bot's own choice is NOT validated here: drivers pass it through
+ * `legalizeBotMove` / `applyBotMoveWithFallback`. May throw (the bot's code).
+ */
+export function chooseMoveForPhase(bot: MoveChooser, ctx: MoveContext): Move | null {
+  const { state, def, seat } = ctx;
+  switch (state.phase.kind) {
+    case 'bidding':
+      return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : fallbackBid(state.phase.hookForbidden) };
+    case 'auction':
+      return { kind: 'call', seat, call: bot.chooseCall ? bot.chooseCall(ctx) : randomLegalCall(ctx) };
+    case 'passing': {
+      const cards = bot.choosePass
+        ? bot.choosePass(ctx)
+        : (state.hands[seat] ?? []).slice(0, def.passing?.passSize ?? 0);
+      return { kind: 'passSelect', seat, cards };
+    }
+    case 'playing':
+      return { kind: 'play', seat, card: bot.chooseCard(ctx) };
+    case 'scoring':
+      return null;
+  }
+}
+
+// ─── The safety net ─────────────────────────────────────────────────────────
 
 /**
  * A guaranteed-legal move for whatever phase `state` is in, for `seat`:

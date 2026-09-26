@@ -23,10 +23,8 @@ import type {
   PRNG,
   SeatIndex,
 } from '../core/types.js';
-import { fallbackBid } from '../core/types.js';
-import { legalizeBotMove } from '../core/botMove.js';
+import { chooseMoveForPhase, legalizeBotMove } from '../core/botMove.js';
 import type { BotStrategy } from '../bots/index.js';
-import { randomCall } from '../bots/random.js';
 import type {
   ClientMessage,
   PlayerId,
@@ -146,7 +144,7 @@ export class LocalClient {
     // when we are the declarer and it is the dummy's turn, we act for the dummy.
     const actorSeat = this.actorSeatFor(fakeState, phase, seat);
     if (actorSeat === null) return;
-    const candidate = this.decide(fakeState, actorSeat, phase);
+    const candidate = this.decide(fakeState, actorSeat);
     if (!candidate) return;
 
     // Re-validate the bot's move against the reconstructed state and swap in a
@@ -193,34 +191,12 @@ export class LocalClient {
     }
   }
 
-  private decide(state: HandState, seat: SeatIndex, phase: ProjectedPhase): Move | null {
-    const ctx = { state, def: this.opts.def, seat, rng: this.opts.rng };
-    switch (phase.kind) {
-      case 'bidding': {
-        // A bot without chooseBid uses the shared hook-aware default (0, or 1
-        // when the hook forbids 0) rather than a bare 0, which would be rejected
-        // for the Oh Hell dealer and — since this client doesn't retry on an
-        // error — silently wedge the match.
-        const bid = this.opts.bot.chooseBid ? this.opts.bot.chooseBid(ctx) : fallbackBid(phase.hookForbidden);
-        return { kind: 'bid', seat, bid };
-      }
-      case 'auction': {
-        const call = this.opts.bot.chooseCall ? this.opts.bot.chooseCall(ctx) : randomCall(ctx);
-        return { kind: 'call', seat, call };
-      }
-      case 'passing': {
-        const cards = this.opts.bot.choosePass
-          ? this.opts.bot.choosePass(ctx)
-          : (state.hands[seat] ?? []).slice(0, this.opts.def.passing?.passSize ?? 0);
-        return { kind: 'passSelect', seat, cards };
-      }
-      case 'playing': {
-        const card = this.opts.bot.chooseCard(ctx);
-        return { kind: 'play', seat, card };
-      }
-      case 'scoring':
-        return null;
-    }
+  private decide(state: HandState, seat: SeatIndex): Move | null {
+    // The shared driver (C4): a bot without chooseBid bids the hook-aware
+    // default rather than a bare 0, which the Oh Hell dealer may not bid —
+    // and since this client doesn't retry on an error, would wedge the match.
+    return chooseMoveForPhase(this.opts.bot, { state, def: this.opts.def, seat, rng: this.opts.rng });
   }
+
 
 }

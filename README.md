@@ -22,7 +22,8 @@ src/
 ├── core/
 │   ├── types.ts        — GameDef, HandState, HandPhase (discriminated), Move
 │   ├── engine.ts       — dealHand, applyMove, finalizeHand, makeMatch
-│   └── botMove.ts      — bot-driver safety net: fallbackMove / legalizeBotMove
+│   └── botMove.ts      — the one bot driver (chooseMoveForPhase) + its safety net:
+│                         fallbackMove / legalizeBotMove
 ├── modules/
 │   ├── prng.ts         — seeded mulberry32 + shuffle (+ unseededPrng for non-test callers)
 │   ├── deck.ts         — declarative deck composition
@@ -272,7 +273,8 @@ Engine & modules
   simulator       — reaches scoring per game, all cards consumed, idempotent
   diminishingWhist — 7-6-5-4-3-2-1 cycle, 1-card hand completion, match termination
   spades, spadesSandbags    — partnership payoff, nil, spades-broken rule, the bag accumulator
-  botMove         — fallbackMove / legalizeBotMove per phase
+  botMove         — chooseMoveForPhase defaults; fallbackMove / legalizeBotMove per phase
+  botTrajectory   — 99 golden fixed-seed trajectories across drivers; a bid-less dealer bids 1 in every driver
   barrel          — the public export surface of src/index.ts
 Bridge
   auction         — the auction state machine (legality, declarer derivation)

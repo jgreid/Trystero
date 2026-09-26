@@ -16,7 +16,6 @@
 import {
   forecasterBot,
   randomBot,
-  randomCall,
   saboteurBot,
   tacticianBot,
   makeStrategistBot,
@@ -31,6 +30,7 @@ import {
 } from '../src/games/index.js';
 import type { GameDef, HandState, Move, SeatIndex } from '../src/core/types.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
+import { chooseMoveForPhase } from '../src/core/botMove.js';
 import { mulberry32 } from '../src/modules/prng.js';
 
 // ─── Engine driver ──────────────────────────────────────────────────────────
@@ -63,38 +63,25 @@ function nextMove(
   state: HandState,
   rngPool: RngPool,
 ): Move {
-  switch (state.phase.kind) {
-    case 'bidding': {
-      const seat = state.phase.bidder;
-      const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: rngPool.get(`bid:${seat}`)! };
-      return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : 0 };
+  // Each phase draws from its own per-seat stream (the auction shares the
+  // bidding one), exactly as before the drivers were unified (C4).
+  const [seat, stream] = ((): [SeatIndex, string] => {
+    switch (state.phase.kind) {
+      case 'bidding':
+        return [state.phase.bidder, 'bid'];
+      case 'auction':
+        return [state.phase.toCall, 'bid'];
+      case 'passing':
+        return [state.phase.pass.selections.findIndex((s) => s === null) as SeatIndex, 'pass'];
+      case 'playing':
+        return [state.phase.currentPlayer, 'play'];
+      case 'scoring':
+        throw new Error('cannot move in scoring');
     }
-    case 'passing': {
-      const next = state.phase.pass.selections.findIndex((s) => s === null);
-      const seat = next as SeatIndex;
-      const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: rngPool.get(`pass:${seat}`)! };
-      const cards = bot.choosePass
-        ? bot.choosePass(ctx)
-        : state.hands[seat].slice(0, def.passing?.passSize ?? 0);
-      return { kind: 'passSelect', seat, cards };
-    }
-    case 'auction': {
-      const seat = state.phase.toCall;
-      const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: rngPool.get(`bid:${seat}`)! };
-      return { kind: 'call', seat, call: bot.chooseCall ? bot.chooseCall(ctx) : randomCall(ctx) };
-    }
-    case 'playing': {
-      const seat = state.phase.currentPlayer;
-      const bot = bots[seat]!;
-      const ctx = { state, def, seat, rng: rngPool.get(`play:${seat}`)! };
-      return { kind: 'play', seat, card: bot.chooseCard(ctx) };
-    }
-    case 'scoring':
-      throw new Error('cannot move in scoring');
-  }
+  })();
+  const move = chooseMoveForPhase(bots[seat]!, { state, def, seat, rng: rngPool.get(`${stream}:${seat}`)! });
+  if (move === null) throw new Error('cannot move in scoring');
+  return move;
 }
 
 function playHand(
