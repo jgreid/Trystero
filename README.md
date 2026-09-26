@@ -176,7 +176,7 @@ npm run ui:build       # Production bundle into dist/
 npm run bundle:check   # Gate dist/assets against per-pattern gzipped size budgets
 npm run ui:preview     # Serve the production bundle on http://localhost:4173
 npm run worker:dev     # `wrangler dev` for the Cloudflare Worker (http://127.0.0.1:8787)
-npm run worker:deploy  # `wrangler deploy` (one-time `wrangler login` first)
+npm run worker:deploy  # `wrangler deploy` by hand (one-time `wrangler login`); CI deploys from tags — see STAGE3_PROTOCOL "Deploying"
 ```
 
 First-time Playwright setup: `npm run test:e2e:install` downloads
@@ -298,7 +298,7 @@ UI, node (tests/ui/ + tests/{handoff,persistence,replay,tournament})
   handoff, persistence (structural validation), replay (deal-splice), tournament (partnerships)
   inMemoryRemoteTransport, remoteTransport (withPlayerId), webSocketTransport (reconnect/backoff),
   remoteView, inviteLink (hostile fragments), lobby (address normalization, create-match, room helpers),
-  auctionLedger, identity (per-room player ids)
+  auctionLedger, identity (per-room player ids), buildConfig (the VITE_LOBBY_URL fallback)
 UI, jsdom (tests/ui/*.tsx)
   components      — LiveAnnouncer ARIA, SpeechBubble, ShortcutsHint, PostHorn, show-all-hands warning
   networkTab, remoteTrickHold, remoteMatchReconnect, remoteAppStrictMode, remoteAppConnection,

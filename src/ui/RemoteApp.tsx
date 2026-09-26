@@ -73,6 +73,7 @@ import {
 } from './data/remoteTransport.js';
 import { buildInviteLink } from './data/inviteLink.js';
 import { playerIdForRoom } from './data/identity.js';
+import { BUILT_IN_LOBBY_URL } from './data/buildConfig.js';
 import { botCountFromRoomUrl, createRemoteMatch, lobbyBaseForRoom } from './data/lobby.js';
 import {
   handCountsBySeat,
@@ -975,7 +976,12 @@ function PlayAgain({
 }): JSX.Element | null {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const lobby = lobbyUrl.trim() !== '' ? lobbyUrl : lobbyBaseForRoom(remoteUrl);
+  // The player's own lobby setting, else the Worker that served this room,
+  // else the build's built-in lobby.
+  const lobby =
+    lobbyUrl.trim() !== ''
+      ? lobbyUrl
+      : (lobbyBaseForRoom(remoteUrl) ?? (BUILT_IN_LOBBY_URL !== '' ? BUILT_IN_LOBBY_URL : null));
   if (lobby === null) return null;
   const again = async (): Promise<void> => {
     setBusy(true);

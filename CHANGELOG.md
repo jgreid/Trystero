@@ -253,6 +253,36 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Added — a deploy workflow (V3_HARDENING_PLAN D1)
+
+- **One action per environment.** `.github/workflows/deploy.yml` deploys
+  the Worker and the UI together:
+  - a `v*` tag goes to production (`wrangler deploy`, Pages production
+    branch);
+  - a push to `main` goes to staging (`wrangler deploy --env staging`,
+    Pages `staging` alias);
+  - a manual dispatch goes to either.
+
+  Each run does the fast gates (typecheck, worker typecheck, lint, build,
+  bundle budget), then builds the UI with that environment's
+  `VITE_LOBBY_URL` and deploys the Worker with its `APP_ORIGIN` as
+  `ALLOWED_ORIGINS`. It then pushes `dist/` to Pages and polls `/healthz`.
+- **Staging has its own Worker.** `wrangler.toml` gains `[env.staging]`
+  (`trystero-staging`), a separate Worker with its own Durable Object
+  namespace.
+- **Config lives in repository settings.** Secrets
+  (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) and variables stay out
+  of the tree. The workflow is gated on a `DEPLOY_ENABLED` repository
+  variable, so it skips instead of failing until the owner has done the
+  one-time setup (STAGE3_PROTOCOL "Deploying"). A missing variable fails
+  the run with a message naming it.
+- **PR CI builds both Worker environments.** It runs
+  `wrangler deploy --dry-run` for each.
+- **The UI knows its own server.** `src/ui/data/buildConfig.ts` reads
+  `VITE_LOBBY_URL`. Settings → Network uses it when its lobby field is
+  empty (and shows it as the placeholder), so a deployed build's "Create
+  match" works without typing an address. Test: `ui/buildConfig.test.ts`.
+
 ### Changed — wire v3: leave, abandon, rematch, identity (V3_HARDENING_PLAN B3/B4/B7/B8/B9, D8)
 
 - **`WIRE_VERSION` is 3.** A v2 client gets `wire-version-mismatch` at its

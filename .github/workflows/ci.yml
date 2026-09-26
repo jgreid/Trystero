@@ -44,6 +44,14 @@ jobs:
       - name: Typecheck (worker)
         run: npm run worker:typecheck
 
+      - name: Worker bundles for both environments (wrangler dry-run)
+        # What deploy.yml ships, built without credentials: catches a config
+        # or bundling break on the PR instead of at the tag.
+        working-directory: worker
+        run: |
+          npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/worker-prod"
+          npx wrangler deploy --dry-run --env staging --outdir "$RUNNER_TEMP/worker-staging"
+
       - name: Lint
         run: npm run lint
 

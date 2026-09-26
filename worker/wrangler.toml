@@ -13,10 +13,14 @@
 # Hibernation is still not used — the room's timers (paced bot moves, the
 # hand-summary pause) would need re-deriving on wake; see STAGE3_PROTOCOL.md.
 #
-# Deploy: from this directory, run:
-#   npm install
+# Deploy: `.github/workflows/deploy.yml` deploys the top-level (production)
+# Worker on a `v*` tag and `--env staging` on every push to `main` (see
+# STAGE3_PROTOCOL.md "Deploying"). By hand, from this directory:
+#   npm ci
 #   npx wrangler login    # one-time
-#   npx wrangler deploy
+#   npx wrangler deploy                 # production ("trystero")
+#   npx wrangler deploy --env staging   # staging ("trystero-staging")
+# The workflow passes ALLOWED_ORIGINS (the UI's Pages origin) with `--var`.
 #
 # Local dev:
 #   npx wrangler dev   # starts on http://127.0.0.1:8787
@@ -43,3 +47,13 @@ new_sqlite_classes = ["MatchRoom"]
 enabled = true
 
 # CORS headers are emitted in code (see src/index.ts).
+
+# Staging: its own Worker and its own Durable Object namespace (rooms never
+# cross environments). `durable_objects` is not inherited by environments, so
+# the binding is repeated; the top-level `migrations` apply to both.
+[env.staging]
+name = "trystero-staging"
+
+[[env.staging.durable_objects.bindings]]
+name = "MATCH_ROOM"
+class_name = "MatchRoom"

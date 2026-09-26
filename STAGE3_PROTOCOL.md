@@ -574,13 +574,52 @@ restore. The Node `WsServer` runs the same steward when given
 `awayGraceMs`; the e2e room server uses a short grace (`E2E_AWAY_GRACE_MS`,
 8 s).
 
-Deploy:
+### Deploying
+
+`.github/workflows/deploy.yml` ships the Worker and the UI together, in one
+action per environment:
+
+| Trigger | Environment | Worker | UI (Cloudflare Pages) |
+|---|---|---|---|
+| tag `v*` | `production` | `wrangler deploy` (`trystero`) | production branch (`main`) |
+| push to `main` | `staging` | `wrangler deploy --env staging` (`trystero-staging`) | `staging` branch alias |
+| manual dispatch | either | — | — |
+
+Each run fast-gates (typecheck × 3, lint, build, bundle budget; the commit
+already passed CI), builds the UI with that environment's `VITE_LOBBY_URL`
+baked in — so "Create match" works without anyone typing a server
+address — deploys the Worker with `--var ALLOWED_ORIGINS:<APP_ORIGIN>`,
+deploys `dist/` to Pages, and polls `/healthz`. Staging is its own Worker with
+its own Durable Object namespace (`[env.staging]` in `wrangler.toml`), so
+test rooms never touch production ones. PR CI builds both Worker
+environments with `wrangler deploy --dry-run`.
+
+One-time setup, all in the repository's settings (nothing secret lives in
+the tree):
+
+1. Create the Pages project once: `cd worker && npx wrangler pages project
+   create <name> --production-branch main`.
+2. Repository **secrets**: `CLOUDFLARE_API_TOKEN` (scopes: Workers Scripts
+   Edit, Cloudflare Pages Edit, Account Settings Read) and
+   `CLOUDFLARE_ACCOUNT_ID`.
+3. Repository **variables**: `PAGES_PROJECT` (the name from step 1) and
+   `DEPLOY_ENABLED = true`. Until the latter is set the workflow skips, so a
+   fork or an unconfigured repo never shows a red deploy.
+4. GitHub **environments** `production` and `staging`, each with variables
+   `VITE_LOBBY_URL` (that environment's Worker, e.g.
+   `https://trystero.<account>.workers.dev`) and `APP_ORIGIN` (that
+   environment's UI origin, e.g. `https://<project>.pages.dev` or
+   `https://staging.<project>.pages.dev`). A missing value fails the run
+   with a message naming it.
+
+By hand (the same two targets):
 
 ```sh
 cd worker
-npm install
-npx wrangler login            # one-time
-npx wrangler deploy
+npm ci
+npx wrangler login                      # one-time
+npx wrangler deploy                     # production
+npx wrangler deploy --env staging       # staging
 ```
 
 Local development:
