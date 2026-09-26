@@ -345,10 +345,15 @@ export class WebSocketRemoteTransport implements RemoteTransport {
       const result = decodeServer(data);
       if (result.ok) {
         for (const h of this.messageHandlers) h(result.value);
+        return;
       }
-      // Decode failures are silently dropped — the protocol is
-      // server-trusted, so a malformed server message is a wire bug,
-      // not a client-recoverable condition.
+      // A frame this client cannot decode is dropped — the protocol is
+      // server-trusted, so it is a wire bug (or a server running another
+      // version), not something the client can recover from. Say so in
+      // development, where it is usually a half-deployed change (E4).
+      if (import.meta.env?.DEV) {
+        console.warn('[remoteTransport] dropped an undecodable server frame', result.code, result.message);
+      }
     };
 
     ws.onerror = () => {

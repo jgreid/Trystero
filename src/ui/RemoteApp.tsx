@@ -36,6 +36,12 @@
 // Identity: the player id is per room, in localStorage (data/identity.ts), so
 // reopening an invite in a new tab reclaims the seat.
 //
+// Parity with local mode (E6): the header has Settings (and the `,` shortcut)
+// — the game itself is the room's, so the Game tab only says so — and the
+// theme is applied by App for both modes. Server errors read as plain words
+// with a way forward (data/wireErrors.ts, E4); "copy diagnostics" (E5) and a
+// share sheet for invites (E2) use data/share.ts.
+//
 // Per-hand summaries: a server configured with `handSummaryMs` (the Worker
 // is) pushes the `scoring` state and holds it before dealing on. That state is
 // the engine's local shape — scored hand, PRE-hand match — so the summary
@@ -55,7 +61,7 @@
 // Reconnect-now button), makes the action dock inert, and keeps an in-flight
 // gate (and the hook's queued move) until the welcome resolves it.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { finalizeHand } from '../core/engine.js';
 import {
@@ -74,6 +80,11 @@ import {
 import { buildInviteLink } from './data/inviteLink.js';
 import { playerIdForRoom } from './data/identity.js';
 import { BUILT_IN_LOBBY_URL } from './data/buildConfig.js';
+import { describeWireError, type WireErrorCopy } from './data/wireErrors.js';
+import { formatDiagnostics, playerTag } from './data/diagnostics.js';
+import { isLocalOnlyOrigin } from './data/share.js';
+import { CopyButton } from './components/CopyButton.js';
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { botCountFromRoomUrl, createRemoteMatch, lobbyBaseForRoom } from './data/lobby.js';
 import {
   handCountsBySeat,
@@ -110,8 +121,15 @@ import type {
 import type { SeatPresence } from '../wire/types.js';
 import type { RemoteMatchEnd } from './hooks/useRemoteMatch.js';
 
+// Its own lazy chunk, as in local mode (shared with LocalApp's import).
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal.js').then((m) => ({ default: m.SettingsModal })),
+);
+
 interface RemoteAppProps {
   readonly settings: SettingsSnapshot;
+  /** Settings edits made from the remote header (theme, network, …). */
+  readonly onChangeSettings?: (next: SettingsSnapshot) => void;
   readonly onSwitchToLocal: () => void;
   /** "Leave table": forget the room and return to local play. Defaults to `onSwitchToLocal`. */
   readonly onLeaveRoom?: () => void;
@@ -129,9 +147,27 @@ export function RemoteApp({
   onSwitchToLocal,
   onLeaveRoom = onSwitchToLocal,
   onChangeRoom,
+  onChangeSettings,
 }: RemoteAppProps): JSX.Element {
   const gameId = settings.gameId as GameId;
   const def = GAME_CATALOG[gameId].def;
+  // Settings (E6): the modal is RemoteApp's; the session supplies diagnostics.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const noop = useCallback(() => {}, []);
+  useKeyboardShortcuts({ settingsOpen, welcomeOpen: false, setSettingsOpen, setWelcomeOpen: noop });
+  const diagnosticsRef = useRef<(() => string) | null>(null);
+  const settingsModal = settingsOpen ? (
+    <Suspense fallback={null}>
+      <SettingsModal
+        settings={settings}
+        onChange={onChangeSettings ?? noop}
+        onClose={() => setSettingsOpen(false)}
+        gameLocked={`This room plays ${def.name}. To play something else, leave the table (or switch to local) and start a new one.`}
+        diagnostics={() => diagnosticsRef.current?.() ?? formatDiagnostics({ mode: 'remote', game: gameId })}
+      />
+    </Suspense>
+  ) : null;
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
   // Per-room player id (data/identity.ts): any tab of this browser that opens
   // this room is the same player, so a reopened invite reclaims the seat.
   // Idempotent under StrictMode's double render: the second read finds the
@@ -165,7 +201,14 @@ export function RemoteApp({
   const live = slot !== null && slot.wsUrl === wsUrl ? slot.transport : null;
   if (live === null) {
     return (
-      <RemoteFrame gameName={def.name} status="connecting" connected={false} onSwitchToLocal={onSwitchToLocal}>
+      <RemoteFrame
+        gameName={def.name}
+        status="connecting"
+        connected={false}
+        onSwitchToLocal={onSwitchToLocal}
+        onOpenSettings={openSettings}
+      >
+        {settingsModal}
         <WaitingPanel
           connected={false}
           seat={null}
@@ -185,6 +228,10 @@ export function RemoteApp({
       onSwitchToLocal={onSwitchToLocal}
       onLeaveRoom={onLeaveRoom}
       {...(onChangeRoom ? { onChangeRoom } : {})}
+      {...(onChangeSettings ? { onChangeSettings } : {})}
+      onOpenSettings={openSettings}
+      diagnosticsRef={diagnosticsRef}
+      settingsModal={settingsModal}
     />
   );
 }
@@ -196,6 +243,7 @@ function RemoteFrame({
   status,
   connected,
   onSwitchToLocal,
+  onOpenSettings,
   actions,
   children,
 }: {
@@ -203,6 +251,7 @@ function RemoteFrame({
   readonly status: TransportStatus;
   readonly connected: boolean;
   readonly onSwitchToLocal: () => void;
+  readonly onOpenSettings: () => void;
   /** Session controls (leave / end match) shown beside the status pill. */
   readonly actions?: React.ReactNode;
   readonly children: React.ReactNode;
@@ -232,6 +281,19 @@ function RemoteFrame({
           {actions}
           <button
             type="button"
+            onClick={onOpenSettings}
+            className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+            style={{
+              background: 'transparent',
+              color: 'var(--t-text-muted)',
+              borderColor: 'var(--t-border-mid)',
+              fontFamily: 'Outfit, sans-serif',
+            }}
+          >
+            settings
+          </button>
+          <button
+            type="button"
             onClick={onSwitchToLocal}
             className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
             style={{
@@ -259,6 +321,11 @@ interface RemoteSessionProps {
   readonly onSwitchToLocal: () => void;
   readonly onLeaveRoom: () => void;
   readonly onChangeRoom?: (wsUrl: string) => void;
+  readonly onChangeSettings?: (next: SettingsSnapshot) => void;
+  readonly onOpenSettings: () => void;
+  /** Where this session publishes its diagnostics builder for the Settings modal. */
+  readonly diagnosticsRef: React.MutableRefObject<(() => string) | null>;
+  readonly settingsModal: React.ReactNode;
 }
 
 function RemoteSession({
@@ -268,10 +335,16 @@ function RemoteSession({
   onSwitchToLocal,
   onLeaveRoom,
   onChangeRoom,
+  onChangeSettings,
+  onOpenSettings,
+  diagnosticsRef,
+  settingsModal,
 }: RemoteSessionProps): JSX.Element {
   const gameId = settings.gameId as GameId;
   const def = GAME_CATALOG[gameId].def;
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // The last server refusal, in words (E4). Cleared by the next state push —
+  // not by any message: a keepalive `pong` used to wipe it within 45 s.
+  const [error, setError] = useState<WireErrorCopy | null>(null);
   // One move in flight at a time: the stateVersion the pending move was based
   // on. While set, the action widgets are disabled so a double-submit can't
   // race the server's authoritative reply.
@@ -288,6 +361,7 @@ function RemoteSession({
     reconnectAttempt,
     presence,
     matchEnd,
+    queued,
     submit,
     cancelPending,
     reconnectNow,
@@ -298,15 +372,44 @@ function RemoteSession({
     playerId,
     role: settings.remoteRole,
     onError: (msg) => {
-      // The hook answers these two itself with a fresh handshake (see
-      // useRemoteMatch); the banner would only flash until its welcome lands.
-      if (msg.code !== 'rejoin-failed' && msg.code !== 'unknown-player') {
-        setErrorMsg(`${msg.code}: ${msg.message}`);
-      }
+      // Codes the client answers itself (a fresh handshake, a resubmitted
+      // pass, the next push) map to null and are never shown.
+      const copy = describeWireError(msg.code);
+      if (copy !== null) setError(copy);
       setPendingVersion(null); // a rejected move is no longer in flight
     },
-    onMessage: () => setErrorMsg(null), // any successful push clears a stale error
+    onMessage: (msg) => {
+      if (msg.kind === 'state' || msg.kind === 'welcome') setError(null);
+    },
   });
+
+  const onErrorAction = (copy: WireErrorCopy): void => {
+    if (copy.action === 'reload') window.location.reload();
+    else if (copy.action === 'spectate' && onChangeSettings) {
+      setError(null);
+      onChangeSettings({ ...settings, remoteRole: 'spectator' });
+    }
+  };
+
+  // Diagnostics for this session (E5): the panel's copy button and the
+  // Settings modal's Rules footer read the same text.
+  const diagnostics = (): string =>
+    formatDiagnostics({
+      mode: 'remote',
+      game: gameId,
+      room: settings.remoteUrl.replace(/\?.*$/, ''),
+      role: settings.remoteRole,
+      player: playerTag(playerId),
+      seat: seat === null ? 'none' : `seat ${seat + 1}`,
+      transport: status,
+      connected,
+      stateVersion,
+      hand: match?.handNumber,
+      phase: hand?.phase.kind,
+      presence: presence?.join(','),
+      ended: matchEnd?.reason,
+    });
+  diagnosticsRef.current = diagnostics;
 
   // Clear the in-flight gate once the server's reply advances the state past
   // the version we acted on.
@@ -366,6 +469,7 @@ function RemoteSession({
       status={status}
       connected={connected}
       onSwitchToLocal={onSwitchToLocal}
+      onOpenSettings={onOpenSettings}
       actions={
         seat !== null ? (
           <SessionActions
@@ -400,7 +504,22 @@ function RemoteSession({
           )}
         </Banner>
       )}
-      {errorMsg !== null && !matchOver && <Banner tone="rose">{errorMsg}</Banner>}
+      {settingsModal}
+      {error !== null && !matchOver && (
+        <Banner tone="rose">
+          <span>{error.text}</span>
+          {error.action !== undefined && (error.action === 'reload' || onChangeSettings) && (
+            <button
+              type="button"
+              onClick={() => onErrorAction(error)}
+              className="ml-3 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+              style={{ background: 'transparent', color: 'inherit', borderColor: 'currentColor' }}
+            >
+              {error.actionLabel}
+            </button>
+          )}
+        </Banner>
+      )}
 
       {hand !== null && match !== null ? (
         <RemoteBoard
@@ -411,6 +530,11 @@ function RemoteSession({
           seat={seat}
           submitMove={submitMove}
           inFlight={inFlight}
+          queued={queued}
+          onCancelQueued={() => {
+            cancelPending();
+            setPendingVersion(null);
+          }}
           connected={connected}
           matchOver={matchOver}
           trickHoldActive={trickHoldActive}
@@ -441,6 +565,7 @@ function RemoteSession({
       )}
 
       <Diagnostics
+        copy={diagnostics}
         gameName={def.name}
         remoteUrl={settings.remoteUrl}
         playerId={playerId}
@@ -465,6 +590,9 @@ interface RemoteBoardProps {
   readonly seat: SeatIndex | null;
   readonly submitMove: (move: Move) => void;
   readonly inFlight: boolean;
+  /** The in-flight move is queued for the reconnect (never reached the server). */
+  readonly queued: boolean;
+  readonly onCancelQueued: () => void;
   /** Handshake acknowledged on the current socket; the dock is inert otherwise. */
   readonly connected: boolean;
   readonly matchOver: boolean;
@@ -481,6 +609,8 @@ function RemoteBoard({
   seat,
   submitMove,
   inFlight,
+  queued,
+  onCancelQueued,
   connected,
   matchOver,
   trickHoldActive,
@@ -624,11 +754,28 @@ function RemoteBoard({
         // `t-fan-dock`: sticky along the bottom edge below 768 px (theme.css).
         <div className="t-fan-dock mt-4 flex flex-col items-center gap-3">
           {inFlight ? (
+            // E3: say where the move is. Queued = it never left this device and
+            // goes out on the reconnect (or not, if cancelled); otherwise it
+            // was sent and the server's answer is what we wait for.
             <p
-              className="text-xs uppercase tracking-widest"
+              className="flex flex-wrap items-center justify-center gap-2 text-xs uppercase tracking-widest"
               style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
             >
-              sent — waiting for the server…
+              {queued
+                ? 'will send when reconnected'
+                : connected
+                  ? 'sent — waiting for the server…'
+                  : 'sent — waiting for the connection to come back…'}
+              {queued && (
+                <button
+                  type="button"
+                  onClick={onCancelQueued}
+                  className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+                  style={{ background: 'transparent', color: 'var(--t-text-muted)', borderColor: 'var(--t-border-mid)' }}
+                >
+                  cancel
+                </button>
+              )}
             </p>
           ) : (
             // Kept mounted while the socket is down so a half-made choice (a
@@ -766,14 +913,26 @@ function WaitingPanel({
             bot seats fill those automatically; share the invite link below to
             seat your friends at the rest.
           </p>
-          {invite !== null && <InviteRow invite={invite} label="Invite link" action="copy invite" />}
-          {watch !== null && <InviteRow invite={watch} label="Spectator link" action="copy watch" />}
+          {invite !== null && isLocalOnlyOrigin(invite) && (
+            <p className="mt-3 max-w-prose text-xs" role="note" style={{ color: 'var(--t-rose, #c97070)' }}>
+              These links point at this computer ({new URL(invite).host}), so nobody else can open
+              them. Open Trystero from its public address, or your machine&apos;s network address,
+              to invite friends.
+            </p>
+          )}
+          {invite !== null && <InviteRow invite={invite} label="Invite link" action="share invite" />}
+          {watch !== null && <InviteRow invite={watch} label="Spectator link" action="share watch link" />}
         </>
       )}
     </section>
   );
 }
 
+/**
+ * One shareable link: the field (always selectable, so a blocked clipboard
+ * still leaves a way to copy it) and a button that opens the share sheet
+ * where the device has one, else copies (E2, data/share.ts).
+ */
 function InviteRow({
   invite,
   label,
@@ -783,18 +942,6 @@ function InviteRow({
   readonly label: string;
   readonly action: string;
 }): JSX.Element {
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    void navigator.clipboard?.writeText(invite).then(
-      () => {
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1500);
-      },
-      () => {
-        /* clipboard unavailable — the link stays selectable in the field */
-      },
-    );
-  };
   return (
     <div className="mt-3 flex max-w-xl items-center gap-2">
       <input
@@ -803,7 +950,7 @@ function InviteRow({
         value={invite}
         onFocus={(e) => e.currentTarget.select()}
         aria-label={label}
-        className="w-full rounded-sm border px-3 py-1.5 text-xs"
+        className="w-full min-w-0 rounded-sm border px-3 py-1.5 text-xs"
         style={{
           background: 'var(--t-panel)',
           color: 'var(--t-text)',
@@ -811,24 +958,24 @@ function InviteRow({
           fontFamily: 'JetBrains Mono, monospace',
         }}
       />
-      <button
-        type="button"
-        onClick={copy}
-        className="whitespace-nowrap rounded-sm border px-3 py-1.5 text-xs uppercase tracking-widest"
+      <CopyButton
+        text={invite}
+        label={action}
+        shareTitle="Join my Trystero table"
+        className="min-h-11 whitespace-nowrap rounded-sm border px-3 py-1.5 text-xs uppercase tracking-widest"
         style={{
           background: 'transparent',
           color: 'var(--t-text-muted)',
           borderColor: 'var(--t-border-mid)',
           fontFamily: 'Outfit, sans-serif',
         }}
-      >
-        {copied ? 'copied!' : action}
-      </button>
+      />
     </div>
   );
 }
 
 function Diagnostics({
+  copy,
   gameName,
   remoteUrl,
   playerId,
@@ -839,6 +986,7 @@ function Diagnostics({
   handNumber,
   phase,
 }: {
+  readonly copy: () => string;
   readonly gameName: string;
   readonly remoteUrl: string;
   readonly playerId: string;
@@ -874,6 +1022,14 @@ function Diagnostics({
         <Row label="stateVersion" value={String(stateVersion)} />
         <Row label="match.handNumber" value={handNumber === null ? '—' : String(handNumber)} />
         <Row label="hand.phase" value={phase ?? '—'} />
+        <div className="mt-2 flex justify-end">
+          <CopyButton
+            text={copy}
+            label="copy diagnostics"
+            className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+            style={{ background: 'transparent', color: 'var(--t-text-muted)', borderColor: 'var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}
+          />
+        </div>
       </section>
     </details>
   );

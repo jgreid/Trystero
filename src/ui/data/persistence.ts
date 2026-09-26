@@ -74,6 +74,8 @@ export interface SettingsSnapshot {
 export interface MatchSnapshot {
   readonly match: MatchState;
   readonly hand: HandState;
+  /** The seed the hand was dealt from (useMatch, E5). Absent in saves that predate it. */
+  readonly dealSeed?: number;
 }
 
 export interface PersistedState {
@@ -185,6 +187,10 @@ function isValidPersisted(x: unknown): x is PersistedState {
     if (!isObject(x.game)) return false;
     if (!isValidMatchShape(x.game.match)) return false;
     if (!isValidHandShape(x.game.hand)) return false;
+    const seed = x.game.dealSeed;
+    if (seed !== undefined && !(typeof seed === 'number' && Number.isInteger(seed) && seed >= 0 && seed < 2 ** 32)) {
+      return false;
+    }
   }
   return true;
 }

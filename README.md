@@ -115,7 +115,11 @@ npm run dev
 That's it. The welcome modal opens on first visit; pick a game and click
 **Begin**. Bots take their turns automatically; click a card in your fan
 to play. To watch the AI play itself, open Settings (`,`) → Bots tab and
-swap seat 0 from `human` to any bot.
+swap seat 0 from `human` to any bot. On a build that knows its server
+(`VITE_LOBBY_URL`, set by the deploy workflow) the intro also offers **Play
+online with 1–3 friends → create table**, which opens a remote table with a
+share link. Add `?seed=N` to the URL for a reproducible local match; the
+deal seed of every hand is in Settings → Rules → copy diagnostics.
 
 ### Keyboard shortcuts (in-app)
 
@@ -301,11 +305,14 @@ UI, node (tests/ui/ + tests/{handoff,persistence,replay,tournament})
   handoff, persistence (structural validation), replay (deal-splice), tournament (partnerships)
   inMemoryRemoteTransport, remoteTransport (withPlayerId), webSocketTransport (reconnect/backoff),
   remoteView, inviteLink (hostile fragments), lobby (address normalization, create-match, room helpers),
-  auctionLedger, identity (per-room player ids), buildConfig (the VITE_LOBBY_URL fallback)
+  auctionLedger, identity (per-room player ids), buildConfig (the VITE_LOBBY_URL fallback),
+  share (share sheet / clipboard / execCommand / localhost), wireErrors (every code has copy or is silent)
 UI, jsdom (tests/ui/*.tsx)
   components      — LiveAnnouncer ARIA, SpeechBubble, ShortcutsHint, PostHorn, show-all-hands warning
   networkTab, remoteTrickHold, remoteMatchReconnect, remoteAppStrictMode, remoteAppConnection,
   remoteAppConnectionLost, remoteApp (leave / end match / play again / identity), remotePassResubmit,
+  remoteAppUx (error copy + actions, queued move, remote Settings, copy diagnostics),
+  localUx (deal seeds, crash screen, Play online, theme in remote mode),
   replayRecorder
 e2e (Playwright on Chromium, production preview; projects `chromium` desktop + `mobile` iPhone 13)
   smoke, games (all nine reach the table), persistence, bridge (auction → dummy → play),

@@ -23,6 +23,8 @@ import { passReceiver } from './data/seatPosition.js';
 import { activeHumanSeatOf, decideHandoff, initialViewerSeat } from './data/handoff.js';
 import { parseInviteHash } from './data/inviteLink.js';
 import { withGameSwitch, type MatchSnapshot } from './data/persistence.js';
+import { formatDiagnostics } from './data/diagnostics.js';
+import { effectiveLobbyUrl } from './data/buildConfig.js';
 import { AuctionBox } from './components/AuctionBox.js';
 import { AuctionLedger } from './components/AuctionLedger.js';
 import { BidPicker } from './components/BidPicker.js';
@@ -89,6 +91,21 @@ export function App() {
   const settingsResult = useSettings();
   const { settings, setSettings } = settingsResult;
 
+  // ─── Theme + reduced motion (both modes, E6) ────────────────────────────
+  // Applied here, above the mode switch: a session that booted straight into
+  // remote mode (an invite link) used to never get its theme, because only
+  // LocalApp ran these effects.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings.theme === 'light') root.classList.add('theme-light');
+    else root.classList.remove('theme-light');
+  }, [settings.theme]);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings.reducedMotion) root.classList.add('reduce-motion');
+    else root.classList.remove('reduce-motion');
+  }, [settings.reducedMotion]);
+
   // Invite-link entry: a `#join?ws=…&game=…` fragment (see data/inviteLink.ts)
   // switches this session into remote mode pointed at the shared room. Applied
   // once at mount, then stripped from the address bar so a reload doesn't
@@ -117,6 +134,7 @@ export function App() {
           onSwitchToLocal={() => setSettings({ ...settings, mode: 'local' })}
           onLeaveRoom={() => setSettings({ ...settings, mode: 'local', remoteUrl: '' })}
           onChangeRoom={(wsUrl) => setSettings({ ...settings, remoteUrl: wsUrl, remoteRole: 'seated' })}
+          onChangeSettings={setSettings}
         />
       </Suspense>
     );
@@ -183,14 +201,19 @@ function LocalApp({ settingsResult }: LocalAppProps) {
   const effectivePaused =
     settings.paused && observationMode && tournament?.active !== true;
 
-  const { match, hand, log, submit, advance, reset, stepOnce, resetStats, trickHoldActive } = useMatch({
+  // `?seed=N` (dev / e2e, E5): a reproducible match — every deal comes from a
+  // stream seeded by N, and a saved match is not revived over it.
+  const urlSeed = useMemo(() => seedFromUrl(), []);
+
+  const { match, hand, log, submit, advance, reset, stepOnce, resetStats, trickHoldActive, dealSeed } = useMatch({
     def,
     seats: settings.seats,
+    ...(urlSeed !== null ? { seed: urlSeed } : {}),
     botSpeed: settings.botSpeed,
     ...(settings.targetScore !== undefined ? { targetScore: settings.targetScore } : {}),
     pauseOnHandEnd: true,
     paused: effectivePaused,
-    ...(initialGame && initialGame.match.defId === def.id
+    ...(initialGame && initialGame.match.defId === def.id && urlSeed === null
       ? { snapshot: initialGame }
       : {}),
     onChange: onMatchChange,
@@ -212,18 +235,6 @@ function LocalApp({ settingsResult }: LocalAppProps) {
     prevSeatsRef.current = next;
     resetStats();
   }, [settings.seats, resetStats]);
-
-  // ─── Theme + reduced motion ─────────────────────────────────────────────
-  useEffect(() => {
-    const root = document.documentElement;
-    if (settings.theme === 'light') root.classList.add('theme-light');
-    else root.classList.remove('theme-light');
-  }, [settings.theme]);
-  useEffect(() => {
-    const root = document.documentElement;
-    if (settings.reducedMotion) root.classList.add('reduce-motion');
-    else root.classList.remove('reduce-motion');
-  }, [settings.reducedMotion]);
 
   // ─── Hot-seat: viewerSeat + handoff overlay ─────────────────────────────
   // The decision logic lives in `data/handoff.ts` as a pure function so it
@@ -646,6 +657,16 @@ function LocalApp({ settingsResult }: LocalAppProps) {
             setSettingsOpen(true);
           }}
           onClose={() => setWelcomeOpen(false)}
+          {...(effectiveLobbyUrl(settings.lobbyUrl) !== ''
+            ? {
+                onPlayOnline: async (id: GameId, friends: number) => {
+                  // lobby.ts stays in its lazy chunk: only this click needs it.
+                  const { createRemoteMatch } = await import('./data/lobby.js');
+                  const { wsUrl } = await createRemoteMatch(effectiveLobbyUrl(settings.lobbyUrl), id, 3 - friends);
+                  setSettings({ ...withGameSwitch(settings, id), mode: 'remote', remoteUrl: wsUrl, remoteRole: 'seated' });
+                },
+              }
+            : {})}
         />
       )}
 
@@ -655,6 +676,20 @@ function LocalApp({ settingsResult }: LocalAppProps) {
             settings={settings}
             onChange={setSettings}
             onClose={() => setSettingsOpen(false)}
+            diagnostics={() =>
+              formatDiagnostics({
+                mode: 'local',
+                game: gameId,
+                seats: settings.seats.join(','),
+                hand: match.handNumber,
+                dealer: `seat ${hand.dealer + 1}`,
+                phase: hand.phase.kind,
+                'deal seed': dealSeed,
+                'match seed': urlSeed,
+                scores: match.cumulativeScores.join(','),
+                target: match.targetScore,
+              })
+            }
           />
         </Suspense>
       )}
@@ -723,6 +758,15 @@ function LocalApp({ settingsResult }: LocalAppProps) {
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
+
+/** `?seed=N` from the page URL: a non-negative 32-bit integer, else null. */
+function seedFromUrl(): number | null {
+  if (typeof window === 'undefined') return null;
+  const raw = new URLSearchParams(window.location.search).get('seed');
+  if (raw === null || !/^\d{1,10}$/.test(raw)) return null;
+  const n = Number(raw);
+  return n < 2 ** 32 ? n : null;
+}
 
 function countTricks(state: HandState): readonly [number, number, number, number] {
   const c: [number, number, number, number] = [0, 0, 0, 0];

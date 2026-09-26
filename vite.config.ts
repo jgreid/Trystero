@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -9,9 +10,22 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
   version: string;
 };
 
+// And the commit it was built from, for Diagnostics and the crash screen:
+// CI's GITHUB_SHA, else the checkout's HEAD, else "unknown" (a tarball build).
+function gitSha(): string {
+  const fromCi = process.env['GITHUB_SHA'];
+  if (fromCi) return fromCi.slice(0, 7);
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    __GIT_SHA__: JSON.stringify(gitSha()),
   },
   // Tailwind 4 runs as a Vite plugin (the route Tailwind recommends for Vite
   // projects): no PostCSS config, no autoprefixer — Tailwind's Lightning CSS

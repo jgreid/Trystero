@@ -8,13 +8,30 @@ export function GameTab({
   targetScore,
   onChangeGameId,
   onChangeTargetScore,
+  locked,
 }: {
   readonly gameId: GameId;
   readonly targetScore: number | undefined;
   readonly onChangeGameId: (g: GameId) => void;
   readonly onChangeTargetScore: (t: number | undefined) => void;
+  /** Remote mode: the room fixes the game and its target; say why instead of offering them. */
+  readonly locked?: string;
 }) {
   const def = GAME_CATALOG[gameId].def;
+  if (locked !== undefined) {
+    return (
+      <div className="space-y-3">
+        <Row label="Game">
+          <span className="text-sm" style={{ color: 'var(--t-text)' }}>
+            {def.name}
+          </span>
+        </Row>
+        <p className="text-sm italic" style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}>
+          {locked}
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="space-y-5">
       <Row label="Game">

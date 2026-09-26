@@ -2,6 +2,7 @@
 
 import { GAME_CATALOG, type GameId, type IntroHelpers } from '../../data/gameCatalog.js';
 import { Modal } from './Modal.js';
+import { PlayOnline, type FriendCount } from './PlayOnline.js';
 
 const introHelpers: IntroHelpers = {
   name: (text) => (
@@ -40,6 +41,7 @@ export function IntroStage({
   onBegin,
   onOpenRules,
   onClose,
+  onPlayOnline,
 }: {
   readonly gameId: GameId;
   readonly isSameAsCurrent: boolean;
@@ -48,6 +50,8 @@ export function IntroStage({
   readonly onBegin: () => void;
   readonly onOpenRules?: () => void;
   readonly onClose?: () => void;
+  /** Present when a lobby is configured: offer "Play online" (E2). */
+  readonly onPlayOnline?: (friends: FriendCount) => Promise<void>;
 }) {
   const c = GAME_CATALOG[gameId];
   const warnDiscard = matchInProgress;
@@ -211,6 +215,7 @@ export function IntroStage({
           {primaryLabel}
         </button>
       </div>
+      {onPlayOnline && <PlayOnline gameName={c.def.name} onCreate={onPlayOnline} />}
     </Modal>
   );
 }

@@ -75,6 +75,8 @@ export default [
         KeyboardEvent: 'readonly',
         MouseEvent: 'readonly',
         Storage: 'readonly',
+        Navigator: 'readonly',
+        Document: 'readonly',
         globalThis: 'readonly',
         WebSocket: 'readonly',
         navigator: 'readonly',
@@ -84,6 +86,7 @@ export default [
         JSX: 'readonly',
         // Build-time constant (vite.config.ts / vitest.config.ts `define`).
         __APP_VERSION__: 'readonly',
+        __GIT_SHA__: 'readonly',
       },
     },
   },

@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { STORAGE_KEY } from '../data/persistence.js';
+import { BUILD, formatDiagnostics } from '../data/diagnostics.js';
+import { CopyButton } from './CopyButton.js';
 
 interface Props {
   readonly children: ReactNode;
@@ -64,7 +66,12 @@ export class ErrorBoundary extends Component<Props, State> {
           Trystero · something broke
         </h1>
         <p style={{ color: '#bcb39a', marginBottom: '1rem' }}>
-          A render error escaped the app. The text below helps me track it down.
+          A render error escaped the app. &ldquo;Copy diagnostics&rdquo; puts everything
+          needed to track it down on your clipboard — paste it into a bug report.
+          <br />
+          <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 12 }}>
+            Trystero {BUILD.version} ({BUILD.sha})
+          </span>
         </p>
         <pre
           style={{
@@ -84,7 +91,19 @@ export class ErrorBoundary extends Component<Props, State> {
           {'\n\n'}
           {stack}
         </pre>
-        <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem' }}>
+        <div style={{ marginTop: '1rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <CopyButton
+            text={() =>
+              formatDiagnostics({
+                mode: 'crash',
+                error: `${err.name}: ${err.message}`,
+                path: typeof window !== 'undefined' ? window.location.pathname + window.location.search : null,
+                stack: stack.split('\n').slice(0, 12).join('\n'),
+              })
+            }
+            label="Copy diagnostics"
+            style={btn}
+          />
           <button
             type="button"
             onClick={this.handleReset}

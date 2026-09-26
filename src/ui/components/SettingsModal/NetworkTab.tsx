@@ -7,6 +7,8 @@ import { GAME_CATALOG } from '../../data/gameCatalog.js';
 import { buildInviteLink } from '../../data/inviteLink.js';
 import { createRemoteMatch } from '../../data/lobby.js';
 import { BUILT_IN_LOBBY_URL, effectiveLobbyUrl } from '../../data/buildConfig.js';
+import { isLocalOnlyOrigin } from '../../data/share.js';
+import { CopyButton } from '../CopyButton.js';
 import type { MatchMode, RemoteRole } from '../../data/persistence.js';
 import { Row } from './primitives.js';
 
@@ -55,8 +57,6 @@ export function NetworkTab({
   const [busy, setBusy] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [invite, setInvite] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [copiedWatch, setCopiedWatch] = useState(false);
   // The spectator link for the same room — derived from the invite, since
   // both wrap the room URL the create call returned.
   const [watchLink, setWatchLink] = useState<string | null>(null);
@@ -92,20 +92,6 @@ export function NetworkTab({
     }
   };
 
-  const copyText = (text: string | null, flag: (v: boolean) => void) => {
-    if (text === null) return;
-    void navigator.clipboard?.writeText(text).then(
-      () => {
-        flag(true);
-        window.setTimeout(() => flag(false), 1500);
-      },
-      () => {
-        /* clipboard unavailable — the link is selectable in the field */
-      },
-    );
-  };
-  const copyInvite = () => copyText(invite, setCopied);
-  const copyWatch = () => copyText(watchLink, setCopiedWatch);
 
   return (
     <div className="space-y-4">
@@ -190,14 +176,13 @@ export function NetworkTab({
                   className="rounded-sm border px-3 py-1.5 text-xs w-full min-w-0 sm:min-w-80"
                   style={inputStyle}
                 />
-                <button
-                  type="button"
-                  onClick={copyInvite}
-                  className="rounded-sm border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest"
+                <CopyButton
+                  text={invite}
+                  label="share"
+                  shareTitle="Join my Trystero table"
+                  className="min-h-11 whitespace-nowrap rounded-sm border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest"
                   style={pickerButtonStyle(false)}
-                >
-                  {copied ? 'copied!' : 'copy'}
-                </button>
+                />
               </div>
               {watchLink !== null && (
                 <div className="flex items-center gap-2">
@@ -210,15 +195,21 @@ export function NetworkTab({
                     className="rounded-sm border px-3 py-1.5 text-xs w-full min-w-0 sm:min-w-80"
                     style={inputStyle}
                   />
-                  <button
-                    type="button"
-                    onClick={copyWatch}
-                    className="rounded-sm border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest"
+                  <CopyButton
+                    text={watchLink}
+                    label="share watch"
+                    shareTitle="Watch my Trystero table"
+                    className="min-h-11 whitespace-nowrap rounded-sm border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest"
                     style={pickerButtonStyle(false)}
-                  >
-                    {copiedWatch ? 'copied!' : 'copy watch'}
-                  </button>
+                  />
                 </div>
+              )}
+              {isLocalOnlyOrigin(invite) && (
+                <p className="max-w-prose text-xs" role="note" style={{ color: 'var(--t-rose, #c97070)' }}>
+                  This page is served from this computer, so these links only open here.
+                  Use Trystero&apos;s public address (or this machine&apos;s network
+                  address) to invite anyone else.
+                </p>
               )}
               <p
                 className="max-w-prose text-xs italic"

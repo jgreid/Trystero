@@ -29,9 +29,16 @@ interface SettingsModalProps {
   readonly settings: SettingsSnapshot;
   readonly onChange: (next: SettingsSnapshot) => void;
   readonly onClose: () => void;
+  /**
+   * Why the game can't be changed from here (remote mode: the room decides),
+   * or absent. The Game tab shows it instead of the picker.
+   */
+  readonly gameLocked?: string;
+  /** "Copy diagnostics" text for the Rules tab footer (E5), built at click time. */
+  readonly diagnostics?: () => string;
 }
 
-export function SettingsModal({ settings, onChange, onClose }: SettingsModalProps) {
+export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnostics }: SettingsModalProps) {
   const [tab, setTab] = useState<Tab>('game');
 
   const setGameId = (gameId: GameId) => onChange(withGameSwitch(settings, gameId));
@@ -141,13 +148,16 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
         </div>
 
         <div className="min-h-[280px]">
-          {tab === 'rules' && <RulesTab gameId={settings.gameId} />}
+          {tab === 'rules' && (
+            <RulesTab gameId={settings.gameId} {...(diagnostics ? { diagnostics } : {})} />
+          )}
           {tab === 'game' && (
             <GameTab
               gameId={settings.gameId}
               targetScore={settings.targetScore}
               onChangeGameId={setGameId}
               onChangeTargetScore={setTargetScore}
+              {...(gameLocked !== undefined ? { locked: gameLocked } : {})}
             />
           )}
           {tab === 'bots' && (

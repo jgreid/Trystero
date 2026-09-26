@@ -253,6 +253,72 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Added — failure states with a way forward (V3_HARDENING_PLAN E2–E6)
+
+- **Play online in two taps (E2, U2/U9).**
+  - The Welcome modal's intro stage has **Play online with 1 / 2 / 3
+    friends → create table**. It creates a room on the built-in lobby
+    (`VITE_LOBBY_URL`, or Settings → Network) with bots in the other seats,
+    and moves the tab into it. The room's waiting panel carries the invite.
+    `lobby.ts` stays lazy: the click imports it.
+  - Invites now go through `data/share.ts` and a `CopyButton`, in the
+    waiting panel and the Network tab. They open the OS share sheet where
+    there is one, else copy with the async clipboard, else with
+    `execCommand('copy')`. When all of that fails the button says "select and
+    copy", instead of doing nothing as it did on plain-http origins.
+  - An invite built on a `localhost` page warns that nobody else can open it.
+
+  Tests: `ui/share.test.ts`, `ui/localUx.test.tsx` (the picker → create flow,
+  a refused lobby, no section without a lobby, App landing in remote mode at
+  the new room).
+- **A move made offline says so (E3, K3).** A move the hook queued while the
+  socket was down now reads "will send when reconnected" and can be
+  **cancelled**. A move sent just before the drop reads "sent — waiting for
+  the connection to come back…". The hook exposes `queued`. Test:
+  `ui/remoteAppUx.test.tsx`.
+- **Server errors in words (E4, U3).** `data/wireErrors.ts` maps every wire
+  error code to plain copy:
+  - `wire-version-mismatch` → "A new version of Trystero is available", with
+    a **reload** button;
+  - `table-full` → "This table is full", with **watch instead**, which
+    switches the tab to spectating;
+  - `stale-state`, `rejoin-failed`, `unknown-player` and `out-of-order-seq`
+    are never shown, because the client answers them itself.
+
+  The banner used to be cleared by any message, so a keepalive `pong` wiped
+  it within 45 s. Now only the next `state` or `welcome` clears it. In
+  development, the transport warns about a frame it cannot decode. Tests:
+  `ui/wireErrors.test.ts`, `ui/remoteAppUx.test.tsx`.
+- **Copy diagnostics everywhere (E5, U7/T10).** The builder is
+  `data/diagnostics.ts`, and the build now has an id: `__GIT_SHA__` (CI's
+  `GITHUB_SHA`, else `git rev-parse`). One block, starting
+  `trystero: <version> (<sha>)`, is copied from:
+  - remote Diagnostics: room, role, seat, transport, state version, phase,
+    presence, and a player tag (the same FNV tag the Worker logs, never the
+    id);
+  - Settings → Rules in both modes (local adds seats, hand, dealer, deal
+    seed, match seed, scores);
+  - the crash screen (error, path, stack head), which also shows the build.
+
+  Local deals are reproducible now:
+  - each hand is `dealHand(…, mulberry32(dealSeed))`, with the seed drawn
+    from Web Crypto or from the `seed` option's stream;
+  - the seed is kept in the saved snapshot (validated on load; older saves
+    have none);
+  - `?seed=N` seeds the whole match and skips reviving a save.
+
+  Test: `ui/localUx.test.tsx`.
+- **Remote mode is a first-class screen (E6, U5).** App applies the theme and
+  reduced motion for both modes: a session that booted into remote mode
+  from an invite never got its theme before. The remote header gains
+  **settings** (and the `,` shortcut). The Game tab there shows the room's
+  game and says why it can't change, instead of a picker that would desync
+  the board. Tests: `ui/localUx.test.tsx` (theme in remote mode),
+  `ui/remoteAppUx.test.tsx` (header button, `,`, the locked Game tab).
+- **Bundle.** The main chunk is 52.0 KB gz (was 49.8; budget 65), since the
+  Welcome modal's Play online block and the crash screen's copy button ship
+  on first paint. RemoteApp is 19.0 of 30.
+
 ### Security — a locked-down Worker (V3_HARDENING_PLAN D2/D3/D6)
 
 - **Origins fail closed (D2, S1).** With `ALLOWED_ORIGINS` unset the Worker
