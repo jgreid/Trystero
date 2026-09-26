@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_SETTINGS,
   loadState,
+  migrate,
+  STORAGE_KEY,
   saveState,
   type PersistedState,
   type SettingsSnapshot,
@@ -124,12 +126,19 @@ describe('persistence: settings round-trip', () => {
     expect(loadState()?.settings).toEqual(custom);
   });
 
-  it('rejects mismatched schema versions', () => {
-    window.localStorage.setItem(
-      'trystero:v1',
-      JSON.stringify({ version: 999, settings: DEFAULT_SETTINGS }),
-    );
+  it('ignores a blob from a newer build without deleting it', () => {
+    const newer = JSON.stringify({ version: 999, settings: DEFAULT_SETTINGS });
+    window.localStorage.setItem('trystero:v1', newer);
     expect(loadState()).toBeNull();
+    // A downgrade leaves the newer save alone; the next save overwrites it.
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(newer);
+  });
+
+  it('rejects a blob with no usable version', () => {
+    for (const version of [undefined, 0, 1.5, '1']) {
+      window.localStorage.setItem('trystero:v1', JSON.stringify({ version, settings: DEFAULT_SETTINGS }));
+      expect(loadState()).toBeNull();
+    }
   });
 
   it('survives malformed JSON without throwing', () => {
@@ -231,15 +240,31 @@ describe('persistence: in-progress match round-trip', () => {
     expect((restored?.game?.match.aux as { bags?: number[] }).bags).toEqual([7, 3]);
   });
 
-  it('rejects a game blob with a malformed hand', () => {
+  it('drops a game blob with a malformed hand but keeps the settings', () => {
     const match = makeMatch(whist, { targetScore: 30 });
+    const settings: SettingsSnapshot = { ...DEFAULT_SETTINGS, lobbyUrl: 'https://lobby.example', theme: 'light' };
     const badBlob = {
       version: 1,
-      settings: DEFAULT_SETTINGS,
+      settings,
       game: { match, hand: { handNumber: 1 } /* missing phase */ },
     };
     window.localStorage.setItem('trystero:v1', JSON.stringify(badBlob));
-    expect(loadState()).toBeNull();
+    const restored = loadState();
+    // K12: this used to wipe the whole blob, lobby address and all.
+    expect(restored?.settings).toEqual(settings);
+    expect(restored?.game).toBeUndefined();
+  });
+
+  it('drops a game blob with an out-of-range deal seed but keeps the settings', () => {
+    const match = makeMatch(whist, { targetScore: 30 });
+    const hand = dealHand(whist, match, mulberry32(1));
+    window.localStorage.setItem(
+      'trystero:v1',
+      JSON.stringify({ version: 1, settings: DEFAULT_SETTINGS, game: { match, hand, dealSeed: -3 } }),
+    );
+    const restored = loadState();
+    expect(restored?.settings).toEqual(DEFAULT_SETTINGS);
+    expect(restored?.game).toBeUndefined();
   });
 
   it('rejects a game blob whose defId names a game we no longer ship', () => {
@@ -253,11 +278,47 @@ describe('persistence: in-progress match round-trip', () => {
       game: { match: { ...makeMatch(whist), defId: 'euchre' /* not in GAMES */ }, hand: state },
     };
     window.localStorage.setItem('trystero:v1', JSON.stringify(staleBlob));
-    expect(loadState()).toBeNull();
+    const restored = loadState();
+    expect(restored?.settings).toEqual(DEFAULT_SETTINGS);
+    expect(restored?.game).toBeUndefined();
   });
 });
 
-describe('persistence: deep hand-shape validation rejects crash-inducing blobs', () => {
+describe('persistence: migrate() walks older blobs up the version chain', () => {
+  const v1 = { version: 1, settings: { gameId: 'whist', speed: 'fast' } };
+  // A hypothetical v2 that renamed settings.speed → settings.botSpeed.
+  const migrations = {
+    1: (blob: Record<string, unknown>) => {
+      const { speed, ...rest } = blob.settings as Record<string, unknown>;
+      return { ...blob, settings: { ...rest, botSpeed: speed } };
+    },
+  };
+
+  it('upgrades v1 → v2 through the step and stamps the new version', () => {
+    expect(migrate(v1, migrations, 2)).toEqual({
+      version: 2,
+      settings: { gameId: 'whist', botSpeed: 'fast' },
+    });
+  });
+
+  it('passes a current blob through untouched', () => {
+    expect(migrate({ version: 2, settings: {} }, migrations, 2)).toEqual({ version: 2, settings: {} });
+  });
+
+  it('returns null for a gap in the chain, a newer blob, or a non-object', () => {
+    expect(migrate(v1, migrations, 3)).toBeNull(); // no step 2 → 3
+    expect(migrate({ version: 4 }, migrations, 3)).toBeNull();
+    expect(migrate('nope', migrations, 2)).toBeNull();
+    expect(migrate(null, migrations, 2)).toBeNull();
+  });
+
+  it('is the identity at the shipped schema version', () => {
+    const blob = { version: 1, settings: DEFAULT_SETTINGS };
+    expect(migrate(blob)).toEqual(blob);
+  });
+});
+
+describe('persistence: deep hand-shape validation drops crash-inducing game blobs', () => {
   // The hand shape is validated beyond "phase.kind is a known string": a blob
   // whose phase body is missing its required fields, or whose seat-indexing
   // fields are out of range, passes a shallow check and then crashes on resume.
@@ -265,12 +326,15 @@ describe('persistence: deep hand-shape validation rejects crash-inducing blobs',
   // the rejection is attributable to that field alone.
   const match = makeMatch(whist, { targetScore: 30 });
 
-  function loadWithHand(hand: unknown): PersistedState | null {
+  /** The restored hand, or null when the game was dropped (settings always survive). */
+  function loadWithHand(hand: unknown): unknown {
     window.localStorage.setItem(
       'trystero:v1',
       JSON.stringify({ version: 1, settings: DEFAULT_SETTINGS, game: { match, hand } }),
     );
-    return loadState();
+    const restored = loadState();
+    expect(restored?.settings).toEqual(DEFAULT_SETTINGS);
+    return restored?.game?.hand ?? null;
   }
 
   const whistHand = dealHand(whist, match, mulberry32(1)); // 'playing'
@@ -281,13 +345,13 @@ describe('persistence: deep hand-shape validation rejects crash-inducing blobs',
     expect(whistHand.phase.kind).toBe('playing');
     expect(heartsHand.phase.kind).toBe('passing');
     expect(bridgeHand.phase.kind).toBe('auction');
-    expect(loadWithHand(whistHand)?.game?.hand).toEqual(whistHand);
-    expect(loadWithHand(heartsHand)?.game?.hand).toEqual(heartsHand);
-    expect(loadWithHand(bridgeHand)?.game?.hand).toEqual(bridgeHand);
+    expect(loadWithHand(whistHand)).toEqual(whistHand);
+    expect(loadWithHand(heartsHand)).toEqual(heartsHand);
+    expect(loadWithHand(bridgeHand)).toEqual(bridgeHand);
     // A bidding-phase game too (Oh Hell opens in 'bidding').
     const ohHellHand = dealHand(ohHell, makeMatch(ohHell, { targetScore: 50 }), mulberry32(4));
     expect(ohHellHand.phase.kind).toBe('bidding');
-    expect(loadWithHand(ohHellHand)?.game?.hand).toEqual(ohHellHand);
+    expect(loadWithHand(ohHellHand)).toEqual(ohHellHand);
   });
 
   it('rejects an out-of-range dealer', () => {

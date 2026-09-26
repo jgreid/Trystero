@@ -3,6 +3,12 @@
 // Holds (matchState, handState) and drives bot turns on a botSpeed cadence.
 // Seats are configured by strategy id (BotStrategyId | 'human') so the hook
 // can be hydrated from a JSON snapshot.
+//
+// Deal seeds (V3_HARDENING_PLAN E5): every hand is dealt from its own 32-bit
+// seed — `dealHand(def, match, mulberry32(dealSeed))` — drawn from Web Crypto,
+// or from a stream seeded by the `seed` option (tests, e2e, `?seed=`). The
+// current hand's seed is exposed, kept in the snapshot, and shown in
+// Diagnostics, so "that hand was weird" names a reproducible deal.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -20,7 +26,7 @@ import type {
   SeatIndex,
 } from '../../core/types.js';
 import { fallbackBid } from '../../core/types.js';
-import { applyBotMoveWithFallback } from '../../core/botMove.js';
+import { applyBotMoveWithFallback, fallbackMove } from '../../core/botMove.js';
 import { mulberry32, unseededPrng } from '../../modules/prng.js';
 import { BOTS } from '../../bots/index.js';
 import { randomCall } from '../../bots/random.js';
@@ -45,9 +51,9 @@ export interface UseMatchOptions {
    */
   readonly paused?: boolean;
   /** Optional snapshot to revive from. If present, dealHand is NOT called. */
-  readonly snapshot?: { match: MatchState; hand: HandState } | undefined;
+  readonly snapshot?: { match: MatchState; hand: HandState; dealSeed?: number } | undefined;
   /** Called whenever (match, hand) changes — caller uses this to persist. */
-  readonly onChange?: (snap: { match: MatchState; hand: HandState }) => void;
+  readonly onChange?: (snap: { match: MatchState; hand: HandState; dealSeed?: number }) => void;
   /**
    * Called after a bot's move is submitted (after applyMove). The caller can
    * use this to wire speech / animation events. Not fired for human moves.
@@ -59,7 +65,25 @@ export interface UseMatchOptions {
     prevHand: HandState;
     nextHand: HandState;
   }) => void;
+  /**
+   * A bot failed its turn (E7): its strategy threw, or its turn never fired
+   * (the watchdog). A legal fallback move was played in its place, so the
+   * table never wedges; the caller tells the player.
+   */
+  readonly onBotError?: (info: {
+    seat: SeatIndex;
+    strategyId: string;
+    kind: 'threw' | 'stalled';
+    error?: unknown;
+  }) => void;
 }
+
+/**
+ * How long a bot's turn may go without a move before the watchdog steps in:
+ * first it re-schedules the turn, and if that also produces nothing it plays
+ * the guaranteed-legal fallback (E7).
+ */
+export const BOT_WATCHDOG_MS = 10_000;
 
 export interface HandLogEntry {
   readonly handNumber: number;
@@ -93,6 +117,15 @@ export interface UseMatchResult {
    * atomic applyPlay otherwise erased.
    */
   readonly trickHoldActive: boolean;
+  /** The seed the current hand was dealt from; null for a hand revived from a save that predates seeds. */
+  readonly dealSeed: number | null;
+}
+
+/** A fresh 32-bit deal seed from Web Crypto (Math.random only where there is none). */
+function cryptoSeed(): number {
+  const c = (globalThis as { crypto?: typeof globalThis.crypto }).crypto;
+  if (c && typeof c.getRandomValues === 'function') return c.getRandomValues(new Uint32Array(1))[0]!;
+  return Math.floor(unseededPrng().next() * 2 ** 32) >>> 0;
 }
 
 const resolveBot = (id: SeatConfigId): BotStrategy | null => {
@@ -114,9 +147,18 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     snapshot,
     onChange,
     onBotMove,
+    onBotError,
   } = opts;
+  const onBotErrorRef = useRef(onBotError);
+  onBotErrorRef.current = onBotError;
 
-  const rngRef = useRef(seed !== undefined ? mulberry32(seed) : unseededPrng());
+  // Where deal seeds come from: a stream seeded by `seed`, else Web Crypto.
+  const seedStream = useRef(seed !== undefined ? mulberry32(seed) : null);
+  const nextDealSeed = (): number =>
+    seedStream.current !== null ? Math.floor(seedStream.current.next() * 2 ** 32) >>> 0 : cryptoSeed();
+  // The first deal happens inside the `hand` initializer; its seed seeds the
+  // `dealSeed` state below.
+  const firstSeedRef = useRef<number | null>(null);
   const botRngs = useRef(
     [0, 1, 2, 3].map((i) =>
       seed !== undefined ? mulberry32(seed + 1000 + i) : unseededPrng(),
@@ -129,14 +171,24 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   });
   const [hand, setHand] = useState<HandState>(() => {
     if (snapshot) return snapshot.hand;
-    return dealHand(def, match, rngRef.current);
+    firstSeedRef.current = nextDealSeed();
+    return dealHand(def, match, mulberry32(firstSeedRef.current));
   });
+  const [dealSeed, setDealSeed] = useState<number | null>(() =>
+    snapshot ? (snapshot.dealSeed ?? null) : firstSeedRef.current,
+  );
+  /** Deal `m`'s next hand from a fresh seed, recording the seed. */
+  const deal = (d: GameDef, m: MatchState): HandState => {
+    const s = nextDealSeed();
+    setDealSeed(s);
+    return dealHand(d, m, mulberry32(s));
+  };
   const [log, setLog] = useState<readonly HandLogEntry[]>([]);
 
   // ─── Bubble (match, hand) up to caller for persistence ──────────────────
   useEffect(() => {
-    onChange?.({ match, hand });
-  }, [match, hand, onChange]);
+    onChange?.({ match, hand, ...(dealSeed !== null ? { dealSeed } : {}) });
+  }, [match, hand, dealSeed, onChange]);
 
   // ─── Re-deal on def-id change ────────────────────────────────────────────
   // `seed` and `targetScore` are intentionally NOT in the dep array: changes
@@ -152,8 +204,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   useEffect(() => {
     if (defIdRef.current === def.id) return;
     defIdRef.current = def.id;
-    rngRef.current =
-      latestSeed.current !== undefined ? mulberry32(latestSeed.current) : unseededPrng();
+    seedStream.current = latestSeed.current !== undefined ? mulberry32(latestSeed.current) : null;
     // Reseed the bot RNGs too, matching reset(): otherwise a game switch would
     // leave bots running from their previously-advanced state rather than a
     // deterministic reseed derived from the current seed.
@@ -165,8 +216,10 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       latestTarget.current !== undefined ? { targetScore: latestTarget.current } : undefined,
     );
     setMatch(fresh);
-    setHand(dealHand(def, fresh, rngRef.current));
+    setHand(deal(def, fresh));
     setLog([]);
+    // `deal` reads refs only; it is a fresh closure each render by design.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- def-change only; seed/target apply on the next deal
   }, [def]);
 
   // ─── Move submission ─────────────────────────────────────────────────────
@@ -199,7 +252,9 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       },
     ]);
     if (nextMatch.winners !== null) return;
-    setHand(dealHand(def, nextMatch, rngRef.current));
+    setHand(deal(def, nextMatch));
+    // `deal` reads refs only (see the def-change effect).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `deal` reads refs only
   }, [def, hand, match]);
 
   useEffect(() => {
@@ -347,7 +402,16 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
         seat,
         rng: botRngs.current[seat]!,
       };
-      const move = chooseMoveForPhase(strategy, ctx, hand);
+      // A strategy that throws must not wedge the table: the turn runs in a
+      // timer, where an exception is lost and the seat would wait forever (K10).
+      let move: Move | null;
+      try {
+        move = chooseMoveForPhase(strategy, ctx, hand);
+      } catch (error) {
+        console.error('[useMatch] bot threw; playing a fallback move', strategy.id, error);
+        move = fallbackMove(def, hand, seat);
+        onBotErrorRef.current?.({ seat, strategyId: strategy.id, kind: 'threw', error });
+      }
       if (move) {
         // Re-validate the bot's move and substitute a guaranteed-legal fallback
         // if it's illegal, so a buggy bot degrades to legal play instead of
@@ -373,19 +437,52 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     return () => window.clearTimeout(handle);
   }, [currentBotSeat, hand, def, botSpeed, paused, stepCounter, trickHoldActive, onBotMove, botPrepTick]);
 
+  // ─── Bot watchdog (E7) ───────────────────────────────────────────────────
+  // A bot turn that never lands (a timer lost to a backgrounded tab, a lazy
+  // engine that never loads) would leave the seat waiting forever. Past
+  // BOT_WATCHDOG_MS on the same hand, re-schedule the turn once; past it
+  // again, play the fallback move.
+  const watchdogRetries = useRef<{ hand: HandState | null; retries: number }>({ hand: null, retries: 0 });
+  useEffect(() => {
+    if (!currentBotSeat || paused) return;
+    const { seat, strategy } = currentBotSeat;
+    const t = window.setTimeout(() => {
+      const w = watchdogRetries.current;
+      if (w.hand !== hand) {
+        watchdogRetries.current = { hand, retries: 1 };
+        setBotPrepTick((n) => n + 1); // re-run the bot turn effect
+        return;
+      }
+      const move = fallbackMove(def, hand, seat);
+      if (move === null) return;
+      try {
+        const next = applyMove(def, hand, move);
+        console.error('[useMatch] bot turn stalled; played a fallback move', strategy.id);
+        setHand(next);
+        onBotErrorRef.current?.({ seat, strategyId: strategy.id, kind: 'stalled' });
+        onBotMove?.({ seat, strategyId: strategy.id, move, prevHand: hand, nextHand: next });
+      } catch {
+        /* the fallback is legal by construction; nothing else to try */
+      }
+    }, BOT_WATCHDOG_MS);
+    return () => window.clearTimeout(t);
+  }, [currentBotSeat, hand, def, paused, onBotMove, botPrepTick]);
+
   // ─── Reset ───────────────────────────────────────────────────────────────
   const reset = useCallback(
     (resetOpts?: { seed?: number }) => {
       const nextSeed = resetOpts?.seed ?? seed;
-      rngRef.current = nextSeed !== undefined ? mulberry32(nextSeed) : unseededPrng();
+      seedStream.current = nextSeed !== undefined ? mulberry32(nextSeed) : null;
       botRngs.current = [0, 1, 2, 3].map((i) =>
         nextSeed !== undefined ? mulberry32(nextSeed + 1000 + i) : unseededPrng(),
       );
       const fresh = makeMatch(def, targetScore !== undefined ? { targetScore } : undefined);
       setMatch(fresh);
-      setHand(dealHand(def, fresh, rngRef.current));
+      setHand(deal(def, fresh));
       setLog([]);
     },
+    // `deal` reads refs only (see the def-change effect).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `deal` reads refs only
     [def, seed, targetScore],
   );
 
@@ -404,6 +501,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     stepOnce,
     resetStats,
     trickHoldActive,
+    dealSeed,
   };
 }
 

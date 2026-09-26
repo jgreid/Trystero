@@ -1,8 +1,16 @@
 // Rules tab: renders the active game's rules text + concept list.
 
 import { GAME_CATALOG, type GameId } from '../../data/gameCatalog.js';
+import { CopyButton } from '../CopyButton.js';
 
-export function RulesTab({ gameId }: { readonly gameId: GameId }) {
+export function RulesTab({
+  gameId,
+  diagnostics,
+}: {
+  readonly gameId: GameId;
+  /** Diagnostics text for the footer's copy button (E5); no footer without it. */
+  readonly diagnostics?: () => string;
+}) {
   const c = GAME_CATALOG[gameId];
   return (
     <div className="space-y-4">
@@ -40,6 +48,22 @@ export function RulesTab({ gameId }: { readonly gameId: GameId }) {
           </div>
         ))}
       </div>
+      {diagnostics !== undefined && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs"
+          style={{ borderColor: 'var(--t-border-soft)', color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
+        >
+          <span>
+            Trystero {__APP_VERSION__} ({__GIT_SHA__}) · something odd? Copy this into a bug report.
+          </span>
+          <CopyButton
+            text={diagnostics}
+            label="copy diagnostics"
+            className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+            style={{ background: 'transparent', color: 'var(--t-text-muted)', borderColor: 'var(--t-border-mid)' }}
+          />
+        </div>
+      )}
     </div>
   );
 }

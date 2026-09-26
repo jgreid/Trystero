@@ -59,11 +59,25 @@ production deployment should add:
   bots play on with a stand-in until the idle sweep. A player who wants the
   match over for everyone sends `abandon`.
 
-The Worker adds production guards the in-process server doesn't need: a per-room
-connection cap, oversize-frame rejection, an idle-timeout alarm that evicts
-silent rooms, a per-IP rate limit on `create-match` (10/min, `429` +
-`Retry-After`), and an env-driven CORS/Origin allowlist (`ALLOWED_ORIGINS`;
-permissive when unset — set it on any public deployment).
+The Worker adds production guards the in-process server doesn't need:
+- per-room socket caps, split by role: 32 player sockets and 32 spectator
+  sockets. A socket that opens with `?role=spectator` (the browser adds it
+  for a watch link) counts against the spectators' allowance and cannot take
+  a seat. A reconnect for an id that already has a socket is exempt;
+- a per-socket message budget: a token bucket of 40 that refills at 20/s.
+  A socket that empties it is closed `1008`;
+- oversize-frame rejection;
+- an idle-timeout alarm that evicts silent rooms;
+- per-IP rate limits on `create-match` (10/min) and on the WebSocket
+  upgrade (60/min), both answering `429` + `Retry-After`;
+- **issued rooms only**: a room exists once `create-match` has issued it,
+  and any other `/match/…/ws` URL gets `404` without spawning a Durable
+  Object;
+- an Origin allowlist (`ALLOWED_ORIGINS`) that **fails closed**: unset, no
+  origin may connect.
+
+`DEV_MODE=1` (set by `npm run worker:dev`) opens origins and admits ad-hoc
+rooms for local `wrangler dev`; a deployment never sets it.
 
 ## Versioning
 
@@ -533,12 +547,48 @@ while any WS is connected.
 Routing:
 
 ```
-GET  /healthz                                       → 200 { ok, ts }
+GET  /healthz                                       → 200 { ok, version, sha, ts }
 GET  /api/lobby/create-match?game=:gameId&bots=:n   → { matchId, url, game, bots }
+                                                       (issues the room: POST /issue to its DO)
 GET  /match/:gameId/:matchId/ws?playerId=[&bots=:n] → 101 WebSocket upgrade
+                                                       (403 foreign origin, 429 rate, 404 unissued)
                                                        ↓
                           MATCH_ROOM.idFromName(`${gameId}:${matchId}`)
+POST /admin/purge?game=:gameId&match=:matchId       → 204 (Bearer ADMIN_TOKEN; 404 when unset)
 ```
+
+**Issued rooms.** `create-match` asks the new room's Durable Object to
+write an `issued` marker (the game, the match id, the bot count) before
+it returns the URL. A Durable Object with neither that marker nor a saved
+match answers an upgrade with `404` and stores nothing, so a typo'd or
+scripted room URL costs no Durable Object, alarm or record. The marker's
+bot count is the room's; the URL's `bots` is only a hint. A room that holds
+no seat (spectators only, or its last seat left before the deal) writes no
+record. The marker lives until the room has been idle for
+`PURGE_AFTER_MS`, counted from the end of its last match, or from its
+issue if nobody ever played; then the URL is dead.
+
+**Origins.** `ALLOWED_ORIGINS` is a comma-separated list of UI origins.
+CORS echoes a listed `Origin`, and an upgrade from any other origin gets
+`403`. With the variable unset the Worker **fails closed**: no CORS grant
+and every upgrade refused. The deploy workflow sets it from each
+environment's `APP_ORIGIN`. `DEV_MODE=1` is the local-development switch:
+any origin, and rooms `create-match` never issued (a URL typed by hand).
+An explicit `ALLOWED_ORIGINS` still wins over it.
+
+**Logs.** The Worker writes one JSON line per event to `console.log`:
+
+| Event | Where | Fields |
+|---|---|---|
+| `upgrade`, `create-match` | Worker | ray id, room, player tag, origin, status |
+| `socket-open`, `socket-close` | room | code and reason on close |
+| `join`, `rejoin`, `spectate`, `leave`, `abandon` | room | seat, seats bound, whether the match is over |
+| `stand-in`, `stand-down` | room | seat |
+| `room-refused`, `room-restored`, `room-purged` | room | — |
+| errors (`handle-threw` with the state version, `persist-failed`, …) | room | written with `level: 'error'` |
+
+Player ids are never logged, only an FNV tag. [`docs/RUNBOOK.md`](./docs/RUNBOOK.md)
+is how to read them.
 
 Each `(gameId, matchId)` pair routes to a single Durable Object. The
 DO holds one `InProcessServer` instance for the lifetime of the
@@ -626,7 +676,7 @@ Local development:
 
 ```sh
 cd worker
-npx wrangler dev              # http://127.0.0.1:8787
+npm run dev                   # wrangler dev with DEV_MODE=1, http://127.0.0.1:8787
 # In another terminal:
 npm run dev                   # UI on http://localhost:5173
 # Settings → Network: lobby server = http://127.0.0.1:8787 → "create match"
@@ -636,6 +686,14 @@ npm run dev                   # UI on http://localhost:5173
 
 The worker re-uses the engine + wire layer verbatim — no parallel
 implementation. CI typechecks the worker via `npm run worker:typecheck`.
+
+The lazy boot (restore or fresh) runs under `blockConcurrencyWhile`, so two
+first connections cannot both boot the room. If a record write fails, the
+room is dropped: every socket closes `1011 storage unavailable`, and the next
+connection restores from the last good record, so a failed write is never
+silently acknowledged. The Workers `WebSocket` exposes no `bufferedAmount`,
+so the Node `WsServer`'s backpressure guard has no Durable Object
+counterpart. A client that stops reading is closed by the runtime instead.
 
 State persistence: the match lives in DO memory while the room is
 active and is snapshotted to `DurableObjectStorage` on every committed

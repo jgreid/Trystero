@@ -8,6 +8,7 @@
 import js from '@eslint/js';
 import tsParser from '@typescript-eslint/parser';
 import tsPlugin from '@typescript-eslint/eslint-plugin';
+import reactHooks from 'eslint-plugin-react-hooks';
 
 export default [
   {
@@ -75,6 +76,8 @@ export default [
         KeyboardEvent: 'readonly',
         MouseEvent: 'readonly',
         Storage: 'readonly',
+        Navigator: 'readonly',
+        Document: 'readonly',
         globalThis: 'readonly',
         WebSocket: 'readonly',
         navigator: 'readonly',
@@ -84,7 +87,20 @@ export default [
         JSX: 'readonly',
         // Build-time constant (vite.config.ts / vitest.config.ts `define`).
         __APP_VERSION__: 'readonly',
+        __GIT_SHA__: 'readonly',
       },
+    },
+  },
+  {
+    // The two classic hook rules only (E11), at `warn` so a new finding
+    // shows in review without blocking CI. The v7 React Compiler rules stay
+    // off: the UI is not compiled with it. Deliberately narrow dependency
+    // lists carry an `eslint-disable-next-line` with the reason.
+    files: ['src/ui/**/*.ts', 'src/ui/**/*.tsx'],
+    plugins: { 'react-hooks': reactHooks },
+    rules: {
+      'react-hooks/rules-of-hooks': 'warn',
+      'react-hooks/exhaustive-deps': 'warn',
     },
   },
 ];

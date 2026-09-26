@@ -1,0 +1,107 @@
+# Trystero runbook
+
+This is for the person running a deployment: the Cloudflare Worker, its
+Durable Objects and the Pages UI. For the wire protocol and the Worker's
+design, see [`STAGE3_PROTOCOL.md`](../STAGE3_PROTOCOL.md); its "Deploying"
+section covers the one-time setup.
+
+## Is it up, and which build is it?
+
+```sh
+curl -s https://<worker-host>/healthz
+# {"ok":true,"version":"3.0.0","sha":"abc1234","ts":…}
+```
+
+`version` and `sha` come from the deploy workflow. `dev` / `unknown` means
+the Worker was deployed by hand without `--var APP_VERSION:… --var GIT_SHA:…`.
+The UI's Welcome modal shows its own version, and the two should match.
+
+## Watching the logs
+
+```sh
+cd worker
+npx wrangler tail                    # production
+npx wrangler tail --env staging      # staging
+npx wrangler tail --search <matchId> # one room
+npx wrangler tail --format json | jq 'select(.logs[0].message[0] | contains("\"evt\":\"upgrade\""))'
+```
+
+Every line is one JSON object with an `evt` field; the table of events is in
+STAGE3_PROTOCOL ("Logs"). Rooms are named `gameId:matchId`, and the
+`matchId` is the second-to-last segment of the invite's room URL. Players
+appear as an 8-hex-digit `player` tag, never as their id: the id is the
+player's only credential.
+
+Workers Logs (`[observability]` in `wrangler.toml`) keeps the same lines,
+searchable in the Cloudflare dashboard, when nobody was tailing at the time.
+
+## "A friend couldn't join"
+
+Ask for the invite link (it holds the room URL) or the room's match id, then
+look for their `upgrade` line (`wrangler tail --search <matchId>`) and read
+its `status`:
+
+1. **`403`: the origin is not allowed.** The line's `origin` is the page they
+   opened. If it is the real UI, it is missing from `ALLOWED_ORIGINS`, which
+   comes from the environment's `APP_ORIGIN` variable in GitHub. A preview
+   deployment or `localhost` build is refused by design. No `upgrade` line at
+   all means their browser never reached the Worker: a wrong server address
+   in Settings → Network, or a network that blocks WebSockets.
+2. **`404`: the room does not exist.** There is a `room-refused` line with
+   `reason: not issued`. Either the URL was typed by hand or truncated when
+   it was shared, or the room was purged after 24 h idle. Create a new match.
+3. **`101` but no seat.** The upgrade worked; look at the room's next lines.
+   A `join` with `seat: null` means the table was full: four seats bound
+   (`seated: 4`). They can open the spectator link instead, or wait for a
+   player to leave. A seated player who dropped keeps their seat, and their
+   `rejoin` reclaims it from the same browser. `429` on the upgrade means
+   one IP opened more than 60 connections in a minute, usually a reconnect
+   loop or a script. `503` with a `room-full` line means 32 player sockets
+   (or, with `role: spectator`, 32 watchers) are already open. Watchers never
+   use the players' allowance.
+
+Also useful:
+- `stand-in` / `stand-down`: a player went away for 90 s and a bot took the
+  seat, then they came back.
+- `socket-close` with code `1008`: a client sent another player's id.
+- `1009`: a frame over 64 KB.
+- `1008 too many messages`: a socket sent more than its budget (a 40-message
+  burst, then 20/s); a `rate-limited` line names it.
+- `1011 storage unavailable`: a record write failed and the room dropped
+  itself so the clients reload the last good state; look for
+  `persist-failed`.
+- `1011`: a server error; look for the `handle-threw` line with its
+  `stateVersion`.
+
+## Purging a room
+
+A room forgets itself 24 h after it was last used. To forget one now (a
+stuck table, or a room URL that leaked), set an admin token once per
+environment:
+
+```sh
+cd worker
+npx wrangler secret put ADMIN_TOKEN                 # production
+npx wrangler secret put ADMIN_TOKEN --env staging
+```
+
+and then:
+
+```sh
+curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "https://<worker-host>/admin/purge?game=<gameId>&match=<matchId>"
+# 204: sockets closed with "room purged"; the record and the issued
+# marker are deleted; the room URL now answers 404.
+```
+
+Without `ADMIN_TOKEN` the route does not exist (`404`). The purge shows in
+the tail as `purge` (the Worker) and `room-purged` (`reason: admin`).
+
+## Rolling back
+
+Redeploy an earlier tag: in the Deploy workflow's "Run workflow" dialog, pick
+the tag and `production`. You can also run `npx wrangler rollback` in
+`worker/`, and use the Pages dashboard's "Rollback" for the UI. Live rooms
+survive a Worker redeploy (each Durable Object restores from its record on
+the next connection). Browsers still running an older wire version see a
+version mismatch and are asked to reload.

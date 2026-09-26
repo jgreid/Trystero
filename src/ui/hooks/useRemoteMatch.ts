@@ -139,6 +139,11 @@ export interface UseRemoteMatchResult {
   readonly presence: SeatTuple<SeatPresence> | null;
   /** Set once the server's `matchOver` arrives (replayed on a rejoin). */
   readonly matchEnd: RemoteMatchEnd | null;
+  /**
+   * True while a move submitted with the socket down waits for the reconnect
+   * (resolved by the next welcome, or `cancelPending()`).
+   */
+  readonly queued: boolean;
   /** Submit a move. False if not connected, not our turn, or no view yet. */
   submit(move: Move): boolean;
   /**
@@ -211,6 +216,12 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   // the move's `basedOnStateVersion` (i.e. the server never received the
   // original submit). Otherwise it's stale and we drop it.
   const pendingMoveRef = useRef<ClientMove | null>(null);
+  // Mirror of "a move is queued" for the UI (E3: "will send when reconnected").
+  const [queued, setQueued] = useState(false);
+  const setPending = (m: ClientMove | null): void => {
+    pendingMoveRef.current = m;
+    setQueued(m !== null);
+  };
   // The last move sent (for B8's pass resubmit) and the latest view the server
   // pushed — even one the trick hold is still buffering.
   const lastMoveRef = useRef<ClientMove | null>(null);
@@ -283,7 +294,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
       lastSentVersionRef.current = 0;
       // A queued move built on the old server's version must never auto-flush
       // on a coincidental match against a fresh table.
-      pendingMoveRef.current = null;
+      setPending(null);
       lastMoveRef.current = null;
       latestViewRef.current = null;
       setConnected(false);
@@ -386,14 +397,14 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           // connected.
           {
             const pending = pendingMoveRef.current;
-            pendingMoveRef.current = null;
+            setPending(null);
             if (pending !== null && pending.basedOnStateVersion === msg.stateVersion) {
               try {
                 transport.send(pending);
                 lastSentVersionRef.current = pending.basedOnStateVersion;
               } catch {
                 // Race with another close — let the next reconnect retry.
-                pendingMoveRef.current = pending;
+                setPending(pending);
               }
             }
           }
@@ -564,7 +575,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
       if (!connected || transport.status !== 'open') {
         // Queue: replay on reconnect iff the server's stateVersion still
         // matches. Newest queued move wins.
-        pendingMoveRef.current = msg;
+        setPending(msg);
         return true;
       }
       try {
@@ -573,7 +584,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
       } catch {
         // Race: transport flipped to reconnecting between the status
         // check and send. Queue for the reconnect flush.
-        pendingMoveRef.current = msg;
+        setPending(msg);
         return true;
       }
     },
@@ -628,7 +639,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   // the current stateVersion. Callers pair this with clearing their own gate.
   const cancelPending = useCallback(() => {
     lastSentVersionRef.current = 0;
-    pendingMoveRef.current = null;
+    setPending(null);
   }, []);
 
   const reconnectNow = useCallback(() => {
@@ -646,6 +657,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     reconnectAttempt,
     presence,
     matchEnd,
+    queued,
     submit,
     cancelPending,
     ping,

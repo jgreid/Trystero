@@ -85,14 +85,19 @@ export const DEFAULT_RECONNECT_CONFIG: ReconnectConfig = {
  * rejects an upgrade without `?playerId=` (400), and the MatchRoom DO closes
  * any socket whose wire-body playerId differs from the URL's. The Node
  * WsServer binds playerId lazily from the message body and ignores the URL,
- * so the param is harmless there. An empty or unparseable `url` is returned
+ * so the param is harmless there. `role: 'spectator'` adds `&role=spectator`.
+ * An empty or unparseable `url` is returned
  * unchanged — the WebSocket constructor surfaces the real error.
  */
-export function withPlayerId(url: string, playerId: string): string {
+export function withPlayerId(url: string, playerId: string, role?: 'seated' | 'spectator'): string {
   if (url === '' || playerId === '') return url;
   try {
     const u = new URL(url);
     u.searchParams.set('playerId', playerId);
+    // A watcher says so at the upgrade: the reference Worker counts it against
+    // the room's spectator allowance, never the players' (V3_HARDENING_PLAN D5).
+    if (role === 'spectator') u.searchParams.set('role', 'spectator');
+    else u.searchParams.delete('role');
     return u.toString();
   } catch {
     return url;
@@ -345,10 +350,15 @@ export class WebSocketRemoteTransport implements RemoteTransport {
       const result = decodeServer(data);
       if (result.ok) {
         for (const h of this.messageHandlers) h(result.value);
+        return;
       }
-      // Decode failures are silently dropped — the protocol is
-      // server-trusted, so a malformed server message is a wire bug,
-      // not a client-recoverable condition.
+      // A frame this client cannot decode is dropped — the protocol is
+      // server-trusted, so it is a wire bug (or a server running another
+      // version), not something the client can recover from. Say so in
+      // development, where it is usually a half-deployed change (E4).
+      if (import.meta.env?.DEV) {
+        console.warn('[remoteTransport] dropped an undecodable server frame', result.code, result.message);
+      }
     };
 
     ws.onerror = () => {

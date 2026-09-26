@@ -2,51 +2,79 @@
 // per-match Durable Object. The DO owns the engine + WebSocket state.
 //
 // Endpoints:
-//   GET  /healthz                                  → 200 ok
+//   GET  /healthz                                  → 200 { ok, version, sha, ts }
 //   GET  /api/lobby/create-match?game=X&bots=N     → { matchId, url, game, bots }
 //   GET  /match/:gameId/:matchId/ws?playerId=…     → WebSocket upgrade
+//   POST /admin/purge?game=X&match=Y               → 204 (Bearer ADMIN_TOKEN; absent without it)
 //
 // `bots` (0–3, default 0) reserves seats for server-side bot fill: the DO
 // seats that many bots after the first human joins, so a lone browser can
 // play. It rides in the returned room URL (`?bots=N`), which is what invite
 // links share — every participant carries the same room config.
 //
-// CORS: same-origin in production (the static UI is served by Pages or a
-// separate origin); we surface basic permissive CORS headers for the dev
-// scenario where the UI runs on localhost:5173 talking to wrangler dev
-// on 127.0.0.1:8787.
+// Origins (D2): the Worker serves only the UI origins in ALLOWED_ORIGINS —
+// CORS echoes an allowlisted Origin and the WebSocket upgrade refuses any
+// other with 403. With no allowlist it FAILS CLOSED (no CORS grant, every
+// upgrade 403) unless DEV_MODE=1, which `npm run worker:dev` sets for
+// `wrangler dev`: then CORS is '*' and any origin may connect.
+//
+// Issued rooms (D3): a room exists only once create-match has issued it —
+// the Worker asks the room's Durable Object to write an `issued` marker, and
+// a DO without a marker or a saved match refuses to boot (404). So a typo'd
+// or scripted /match/…/ws URL cannot spawn a Durable Object, an alarm and a
+// 24-hour record. DEV_MODE also admits ad-hoc rooms (a room URL typed by
+// hand against `wrangler dev`). create-match and the upgrade route are both
+// rate-limited per IP.
+//
+// Logs (D6): one structured line per create-match and per upgrade (see
+// log.ts); the room logs sockets and handshakes. docs/RUNBOOK.md reads them.
 
 import { MatchRoom, gameDefForId, parseBotCount } from './MatchRoom.js';
 import { MAX_IDENTITY_LENGTH } from '../../src/wire/types.js';
+import { logEvent, playerTag } from './log.js';
 
 export { MatchRoom };
 
-interface Env {
+export interface Env {
   readonly MATCH_ROOM: DurableObjectNamespace;
   /**
    * Comma-separated origin allowlist (e.g. "https://app.example,https://staging.example").
-   * When set, CORS echoes only allowlisted origins and the WS upgrade rejects
-   * others with 403. When UNSET, CORS is permissive ('*') and the WS path is
-   * open — convenient for local `wrangler dev`, but production deployments
-   * should set this to scope the service to the intended UI origin(s).
+   * CORS echoes only allowlisted origins and the WS upgrade rejects others
+   * with 403. Unset means NOTHING is allowed, unless DEV_MODE is on.
    */
   readonly ALLOWED_ORIGINS?: string;
+  /**
+   * "1" for local development (`npm run worker:dev`): any origin, and ad-hoc
+   * rooms that create-match never issued. Never set on a deployment.
+   */
+  readonly DEV_MODE?: string;
+  /** Build identity for /healthz, passed by deploy.yml with `--var`. */
+  readonly APP_VERSION?: string;
+  readonly GIT_SHA?: string;
+  /** Bearer token for /admin/purge. Unset (the default) disables the route. */
+  readonly ADMIN_TOKEN?: string;
 }
+
+export const isDevMode = (env: { readonly DEV_MODE?: string }): boolean => env.DEV_MODE === '1';
 
 const CORS_METHODS = 'GET, OPTIONS';
 const CORS_ALLOW_HEADERS = 'Content-Type';
 
-/** Parsed allowlist, or null when unconfigured (permissive dev mode). */
-function allowedOrigins(env: Env): readonly string[] | null {
+/**
+ * The origin policy: a list of allowed origins, '*' (DEV_MODE with no list),
+ * or an empty list — unconfigured, fail closed. An explicit list wins over
+ * DEV_MODE, so a dev Worker can still be scoped.
+ */
+function allowedOrigins(env: Env): readonly string[] | '*' {
   const raw = env.ALLOWED_ORIGINS?.trim();
-  if (!raw) return null;
-  return raw.split(',').map((s) => s.trim()).filter(Boolean);
+  if (raw) return raw.split(',').map((s) => s.trim()).filter(Boolean);
+  return isDevMode(env) ? '*' : [];
 }
 
-/** Is `origin` permitted? Permissive (true) when no allowlist is configured. */
-function isOriginAllowed(origin: string | null, env: Env): boolean {
+/** Is `origin` permitted? */
+export function isOriginAllowed(origin: string | null, env: Env): boolean {
   const list = allowedOrigins(env);
-  if (list === null) return true;
+  if (list === '*') return true;
   return origin !== null && list.includes(origin);
 }
 
@@ -61,7 +89,7 @@ function corsHeadersFor(request: Request, env: Env): Record<string, string> {
     'Access-Control-Allow-Headers': CORS_ALLOW_HEADERS,
   };
   const list = allowedOrigins(env);
-  if (list === null) {
+  if (list === '*') {
     base['Access-Control-Allow-Origin'] = '*';
     return base;
   }
@@ -83,38 +111,56 @@ export function parseMatchPath(path: string): { gameId: string; matchId: string 
   return { gameId: m[1]!, matchId: m[2]! };
 }
 
-// Per-Worker-instance rate limiter for /api/lobby/create-match.
+// Per-Worker-instance, per-IP rate limits for create-match and the upgrade.
 //
 // Workers' V8 isolates persist for the lifetime of an instance (typically
 // minutes to hours), so a module-scoped Map provides meaningful flood
 // protection against a single IP without external state. Cross-instance
 // leakage is acceptable degradation for a reference deployment; production
 // traffic that warrants tighter guarantees should swap this for the
-// Cloudflare Rate Limiting binding (`wrangler.toml` → `[[unsafe.bindings]]`)
-// or a dedicated RateLimiter DO.
-const CREATE_MATCH_WINDOW_MS = 60_000;
-const CREATE_MATCH_LIMIT = 10;
-const createMatchHistory = new Map<string, number[]>();
+// Cloudflare Rate Limiting binding or a dedicated RateLimiter DO.
+export class RateLimiter {
+  private readonly history = new Map<string, number[]>();
+  constructor(
+    readonly limit: number,
+    readonly windowMs: number,
+  ) {}
 
-function checkCreateMatchLimit(ip: string): boolean {
-  const now = Date.now();
-  const cutoff = now - CREATE_MATCH_WINDOW_MS;
-  const history = createMatchHistory.get(ip) ?? [];
-  const recent = history.filter((t) => t > cutoff);
-  if (recent.length >= CREATE_MATCH_LIMIT) {
-    createMatchHistory.set(ip, recent);
-    return false;
-  }
-  recent.push(now);
-  createMatchHistory.set(ip, recent);
-  // Opportunistic eviction so the Map doesn't grow without bound.
-  if (createMatchHistory.size > 1024) {
-    for (const [k, v] of createMatchHistory) {
-      if (v[v.length - 1]! <= cutoff) createMatchHistory.delete(k);
+  /** Record a hit for `key`; false when it is over the limit (the hit is not counted). */
+  hit(key: string, now: number = Date.now()): boolean {
+    const cutoff = now - this.windowMs;
+    const recent = (this.history.get(key) ?? []).filter((t) => t > cutoff);
+    if (recent.length >= this.limit) {
+      this.history.set(key, recent);
+      return false;
     }
+    recent.push(now);
+    this.history.set(key, recent);
+    // Opportunistic eviction so the Map doesn't grow without bound.
+    if (this.history.size > 1024) {
+      for (const [k, v] of this.history) {
+        if (v[v.length - 1]! <= cutoff) this.history.delete(k);
+      }
+    }
+    return true;
   }
-  return true;
+
+  reset(): void {
+    this.history.clear();
+  }
 }
+
+const CREATE_MATCH_WINDOW_MS = 60_000;
+export const CREATE_MATCH_LIMIT = 10;
+/**
+ * Upgrades per IP per minute. Generous: a table behind one NAT (four players,
+ * a few spectators, reconnect loops capped at one try per 15 s) stays far
+ * below it; a script spraying room URLs does not.
+ */
+export const UPGRADE_LIMIT = 60;
+const UPGRADE_WINDOW_MS = 60_000;
+export const createMatchLimiter = new RateLimiter(CREATE_MATCH_LIMIT, CREATE_MATCH_WINDOW_MS);
+export const upgradeLimiter = new RateLimiter(UPGRADE_LIMIT, UPGRADE_WINDOW_MS);
 
 function clientIp(request: Request): string {
   return (
@@ -135,11 +181,19 @@ export default {
     }
 
     if (path === '/healthz') {
-      return jsonResponse({ ok: true, ts: Date.now() }, 200, cors);
+      return jsonResponse(
+        { ok: true, version: env.APP_VERSION ?? 'dev', sha: env.GIT_SHA ?? 'unknown', ts: Date.now() },
+        200,
+        cors,
+      );
     }
 
     if (path === '/api/lobby/create-match') {
-      return handleCreateMatch(url, request, cors);
+      return handleCreateMatch(url, request, env, cors);
+    }
+
+    if (path === '/admin/purge') {
+      return handlePurge(url, request, env);
     }
 
     const parsed = parseMatchPath(path);
@@ -159,9 +213,37 @@ async function handleMatchUpgrade(
   url: URL,
   cors: Record<string, string>,
 ): Promise<Response> {
+  const response = await upgradeOutcome(request, env, gameId, matchId, url, cors);
+  // One line per upgrade attempt, whatever happened: the first thing to read
+  // when "a friend couldn't join" (docs/RUNBOOK.md).
+  const playerId = url.searchParams.get('playerId') ?? '';
+  logEvent('upgrade', {
+    ray: request.headers.get('CF-Ray'),
+    room: `${gameId}:${matchId}`,
+    player: playerId === '' ? null : playerTag(playerId),
+    origin: request.headers.get('Origin'),
+    status: response.status,
+  });
+  return response;
+}
+
+async function upgradeOutcome(
+  request: Request,
+  env: Env,
+  gameId: string,
+  matchId: string,
+  url: URL,
+  cors: Record<string, string>,
+): Promise<Response> {
   // The WS upgrade bypasses CORS preflight, so gate the Origin here directly.
   if (!isOriginAllowed(request.headers.get('Origin'), env)) {
     return new Response('forbidden origin', { status: 403, headers: cors });
+  }
+  if (!upgradeLimiter.hit(clientIp(request))) {
+    return new Response('rate limited: too many connection attempts', {
+      status: 429,
+      headers: { ...cors, 'Retry-After': String(Math.ceil(UPGRADE_WINDOW_MS / 1000)) },
+    });
   }
   if (gameDefForId(gameId) === null) {
     return new Response(`unknown gameId: ${gameId}`, { status: 404, headers: cors });
@@ -189,18 +271,26 @@ async function handleMatchUpgrade(
   // (and the bot-fill count) from query params (Workers' DO API doesn't
   // propagate path params).
   const bots = parseBotCount(url.searchParams.get('bots'));
+  // `role=spectator` puts the socket on the room's spectator allowance (D5).
+  const role = url.searchParams.get('role') === 'spectator' ? '&role=spectator' : '';
   const forwarded = new Request(
     `https://do/match?gameId=${encodeURIComponent(gameId)}&matchId=${encodeURIComponent(
       matchId,
-    )}&playerId=${encodeURIComponent(playerId)}&bots=${bots}`,
+    )}&playerId=${encodeURIComponent(playerId)}&bots=${bots}${role}`,
     request,
   );
   return stub.fetch(forwarded);
 }
 
-function handleCreateMatch(url: URL, request: Request, cors: Record<string, string>): Response {
+async function handleCreateMatch(
+  url: URL,
+  request: Request,
+  env: Env,
+  cors: Record<string, string>,
+): Promise<Response> {
   const ip = clientIp(request);
-  if (!checkCreateMatchLimit(ip)) {
+  if (!createMatchLimiter.hit(ip)) {
+    logEvent('create-match', { ray: request.headers.get('CF-Ray'), status: 429 });
     return new Response('rate limited: too many match-creation requests', {
       status: 429,
       headers: {
@@ -218,12 +308,64 @@ function handleCreateMatch(url: URL, request: Request, cors: Record<string, stri
   // it for a friendlier URL. Collisions over 48 bits are extraordinarily
   // unlikely for human-scale match counts.
   const matchId = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+  // Issue the room (D3): its Durable Object records that it exists, with the
+  // bot count, before anyone can connect to it.
+  const stub = env.MATCH_ROOM.get(env.MATCH_ROOM.idFromName(`${game}:${matchId}`));
+  const issued = await stub.fetch(
+    new Request(
+      `https://do/issue?gameId=${encodeURIComponent(game)}&matchId=${encodeURIComponent(matchId)}&bots=${bots}`,
+      { method: 'POST' },
+    ),
+  );
+  if (!issued.ok) {
+    logEvent('create-match', { ray: request.headers.get('CF-Ray'), room: `${game}:${matchId}`, status: 500 });
+    return new Response('could not create the room', { status: 500, headers: cors });
+  }
+  logEvent('create-match', {
+    ray: request.headers.get('CF-Ray'),
+    room: `${game}:${matchId}`,
+    bots,
+    origin: request.headers.get('Origin'),
+    status: 200,
+  });
   // Bot fill rides in the room URL so every client that shares the invite
-  // carries the same config (the DO reads it once, at boot).
+  // carries the same config (the issued marker is what the DO trusts).
   const wsUrl = `${url.origin.replace(/^http/, 'ws')}/match/${game}/${matchId}/ws${
     bots > 0 ? `?bots=${bots}` : ''
   }`;
   return jsonResponse({ matchId, url: wsUrl, game, bots }, 200, cors);
+}
+
+/**
+ * Forget a room now (docs/RUNBOOK.md): its Durable Object closes every socket,
+ * drops the live match and deletes its record and issued marker, so its URL
+ * is dead. Exists only when ADMIN_TOKEN is set, and needs it as a Bearer token.
+ */
+async function handlePurge(url: URL, request: Request, env: Env): Promise<Response> {
+  const token = env.ADMIN_TOKEN;
+  if (!token) return new Response('not found', { status: 404 });
+  if (request.method !== 'POST') return new Response('method not allowed', { status: 405 });
+  if (!timingSafeEqual(request.headers.get('Authorization') ?? '', `Bearer ${token}`)) {
+    logEvent('purge', { ray: request.headers.get('CF-Ray'), status: 401 });
+    return new Response('unauthorized', { status: 401 });
+  }
+  const game = url.searchParams.get('game') ?? '';
+  const match = url.searchParams.get('match') ?? '';
+  if (gameDefForId(game) === null || !/^[a-zA-Z0-9_-]+$/.test(match)) {
+    return new Response('bad room', { status: 400 });
+  }
+  const stub = env.MATCH_ROOM.get(env.MATCH_ROOM.idFromName(`${game}:${match}`));
+  const res = await stub.fetch(new Request('https://do/purge', { method: 'POST' }));
+  logEvent('purge', { ray: request.headers.get('CF-Ray'), room: `${game}:${match}`, status: res.status });
+  return new Response(null, { status: res.ok ? 204 : 500 });
+}
+
+/** Constant-time string comparison (length leaks; content does not). */
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
 }
 
 function jsonResponse(body: unknown, status = 200, cors: Record<string, string> = {}): Response {

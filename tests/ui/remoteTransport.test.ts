@@ -37,4 +37,9 @@ describe('withPlayerId', () => {
   it('is a no-op for an empty playerId', () => {
     expect(withPlayerId('ws://x/ws', '')).toBe('ws://x/ws');
   });
+
+  it('adds role=spectator for a watcher, and drops a stale role otherwise (D5)', () => {
+    expect(withPlayerId('ws://x/match/whist/m/ws', 'w', 'spectator')).toBe('ws://x/match/whist/m/ws?playerId=w&role=spectator');
+    expect(withPlayerId('ws://x/match/whist/m/ws?role=spectator', 'p', 'seated')).toBe('ws://x/match/whist/m/ws?playerId=p');
+  });
 });

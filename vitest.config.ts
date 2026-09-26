@@ -27,6 +27,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    __GIT_SHA__: JSON.stringify('test'),
   },
   // The React plugin transforms JSX in the `tests/ui/**` component tests;
   // `resolve.extensions` mirrors vite.config.ts so the engine's `.js` import

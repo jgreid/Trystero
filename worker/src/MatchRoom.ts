@@ -50,6 +50,7 @@ import { mulberry32 } from '../../src/modules/prng.js';
 import { GAMES } from '../../src/games/index.js';
 import type { GameDef } from '../../src/core/types.js';
 import type { ServerMessage } from '../../src/wire/types.js';
+import { errorMessage, logError, logEvent, playerTag } from './log.js';
 
 /**
  * Resolve a gameId to its GameDef. Unknown ids return null so the
@@ -73,8 +74,23 @@ export function parseBotCount(raw: string | null): number {
 }
 
 
-/** Hard ceiling on concurrent sockets in one room: 4 seats + a spectator allowance. */
-const MAX_CONNECTIONS = 64;
+/**
+ * Socket ceilings (D5), split by the role the socket declared at the upgrade
+ * (`?role=spectator`): watchers can fill their own allowance but never the
+ * players', so a link shared widely cannot lock a late friend out of a seat.
+ * A reconnect for an id that already has a socket supersedes it and is exempt.
+ */
+export const MAX_PLAYER_SOCKETS = 32;
+export const MAX_SPECTATOR_SOCKETS = 32;
+
+/**
+ * Per-socket message budget (D4): a token bucket of MESSAGE_BURST that refills
+ * at MESSAGE_RATE per second. A real client sends a handful of messages a
+ * minute (moves, a 45 s keepalive); a socket that empties the bucket is
+ * flooding and is closed with 1008.
+ */
+export const MESSAGE_RATE = 20;
+export const MESSAGE_BURST = 40;
 // Inbound frame cap: the shared wire cap (MAX_WIRE_BYTES, imported above).
 /** Evict a room whose sockets have been silent this long (cost/leak guard). */
 const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
@@ -112,6 +128,29 @@ export const AWAY_GRACE_MS = 90 * 1000;
  */
 export const POST_MATCH_RELEASE_MS = 60 * 1000;
 
+/**
+ * Storage key for the issued marker (D3): create-match writes it through
+ * `POST /issue` before handing out the room URL, and a room with neither a
+ * marker nor a saved match refuses to boot, so no URL spawns a room that
+ * create-match did not mint. It carries the bot count the room was created
+ * with — the URL's `bots` param is only a hint once a marker exists.
+ */
+export const ISSUED_STORAGE_KEY = 'issued';
+
+export interface IssuedRoom {
+  readonly version: 1;
+  readonly gameId: string;
+  readonly matchId: string;
+  readonly botCount: number;
+  /** Issue time, then refreshed whenever a match in the room ends; drives the purge. */
+  readonly lastUsed: number;
+}
+
+/** The DO's view of the Worker env: only the dev switch (see index.ts). */
+export interface RoomEnv {
+  readonly DEV_MODE?: string;
+}
+
 /** Storage key for the room record; one record per DO. */
 export const ROOM_STORAGE_KEY = 'room';
 /**
@@ -132,6 +171,20 @@ export interface PersistedRoom {
   /** Last inbound activity (ms epoch) at the time of the write; drives the purge. */
   readonly lastActivity: number;
   readonly snapshot: ServerSnapshot;
+}
+
+/** A per-socket token bucket (see MESSAGE_RATE). */
+class MessageBudget {
+  private tokens = MESSAGE_BURST;
+  private last = Date.now();
+  /** Spend one token; false when the bucket is empty. */
+  take(now = Date.now()): boolean {
+    this.tokens = Math.min(MESSAGE_BURST, this.tokens + ((now - this.last) / 1000) * MESSAGE_RATE);
+    this.last = now;
+    if (this.tokens < 1) return false;
+    this.tokens -= 1;
+    return true;
+  }
 }
 
 export class MatchRoom implements DurableObject {
@@ -164,18 +217,20 @@ export class MatchRoom implements DurableObject {
    * client. Mirrors the supersede guard in src/server/transport/WsServer.ts.
    */
   private readonly socketsByPlayer = new Map<string, WebSocket>();
+  /** Ids whose current socket declared `?role=spectator` (D5's separate allowance). */
+  private readonly spectatorSockets = new Set<string>();
   private readonly state: DurableObjectState;
   /** Last time any socket connected or sent a message (ms); drives idle eviction. */
   private lastActivity = 0;
   /** Armed once the match is over; releases the live room (see POST_MATCH_RELEASE_MS). */
   private postMatchTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(
-    state: DurableObjectState,
-    // env is reserved for future bindings (R2 logs, secrets, etc.)
-    _env: unknown,
-  ) {
+  /** DEV_MODE: boot rooms create-match never issued (a URL typed against `wrangler dev`). */
+  private readonly adHocRooms: boolean;
+
+  constructor(state: DurableObjectState, env: RoomEnv | undefined) {
     this.state = state;
+    this.adHocRooms = env?.DEV_MODE === '1';
   }
 
   /**
@@ -185,6 +240,8 @@ export class MatchRoom implements DurableObject {
    */
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === 'POST' && url.pathname === '/issue') return this.issue(url);
+    if (request.method === 'POST' && url.pathname === '/purge') return this.purge();
     const gameId = url.searchParams.get('gameId') ?? '';
     const matchId = url.searchParams.get('matchId') ?? '';
     const playerId = url.searchParams.get('playerId') ?? '';
@@ -209,22 +266,12 @@ export class MatchRoom implements DurableObject {
     // bot-fill config — later connections carry the same invite URL, and a
     // divergent hand-crafted value is simply ignored.
     if (this.server === null) {
-      const saved = await this.state.storage.get<PersistedRoom>(ROOM_STORAGE_KEY);
-      if (
-        saved !== undefined &&
-        saved.version === 1 &&
-        saved.gameId === gameId &&
-        saved.matchId === matchId &&
-        !this.restoreRoom(saved)
-      ) {
-        // Unreadable record (a game we no longer ship, a snapshot the server
-        // rejects): forget it and start over rather than wedge the room.
-        await this.state.storage.delete(ROOM_STORAGE_KEY);
-      }
-      if (this.server === null) {
-        this.botCount = parseBotCount(url.searchParams.get('bots'));
-        this.bootServer(gameId, matchId);
-      }
+      // The boot awaits storage; `blockConcurrencyWhile` holds every other
+      // request and event until it is done, so two first connections cannot
+      // both boot the room (D7, S7) — the input gate alone only covers the
+      // storage reads themselves, not any future await between them.
+      const refused = await this.state.blockConcurrencyWhile(() => this.boot(url, gameId, matchId));
+      if (refused !== null) return refused;
     } else {
       const expected = `${gameId}:${matchId}`;
       if (this.matchKey !== expected) {
@@ -243,11 +290,14 @@ export class MatchRoom implements DurableObject {
     // (net size change: zero), so it is exempt — otherwise a seated player
     // whose connection half-opened could be locked out of a spectator-full
     // room until the stale socket's close finally fired.
-    if (
-      this.socketsByPlayer.size >= MAX_CONNECTIONS &&
-      !this.socketsByPlayer.has(playerId)
-    ) {
-      return new Response('room full', { status: 503 });
+    const asSpectator = url.searchParams.get('role') === 'spectator';
+    if (!this.socketsByPlayer.has(playerId)) {
+      const spectators = this.spectatorSockets.size;
+      const players = this.socketsByPlayer.size - spectators;
+      if (asSpectator ? spectators >= MAX_SPECTATOR_SOCKETS : players >= MAX_PLAYER_SOCKETS) {
+        logEvent('room-full', { room: this.matchKey, role: asSpectator ? 'spectator' : 'player' });
+        return new Response(asSpectator ? 'too many spectators' : 'room full', { status: 503 });
+      }
     }
 
     const pair = new WebSocketPair();
@@ -255,9 +305,46 @@ export class MatchRoom implements DurableObject {
     const server = pair[1];
 
     server.accept();
-    this.wireSocketToServer(server, playerId);
+    this.wireSocketToServer(server, playerId, asSpectator);
 
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /**
+   * Boot the room for its first connection: restore the saved match, or
+   * start a fresh one if the room was issued (or DEV_MODE). Returns a refusal
+   * to send instead, or null. Runs under `blockConcurrencyWhile`, and re-checks
+   * because a request that queued behind another's boot finds the room up.
+   */
+  private async boot(url: URL, gameId: string, matchId: string): Promise<Response | null> {
+    if (this.server !== null) return null;
+    const saved = await this.state.storage.get<PersistedRoom>(ROOM_STORAGE_KEY);
+    if (
+      saved !== undefined &&
+      saved.version === 1 &&
+      saved.gameId === gameId &&
+      saved.matchId === matchId &&
+      !this.restoreRoom(saved)
+    ) {
+      // Unreadable record (a game we no longer ship, a snapshot the server
+      // rejects): forget it and start over rather than wedge the room.
+      await this.state.storage.delete(ROOM_STORAGE_KEY);
+    }
+    if (this.server === null) {
+      // A fresh match needs the room to have been issued (D3); the marker's
+      // bot count is the room's. Only DEV_MODE boots an unissued room.
+      const issued = await this.state.storage.get<IssuedRoom>(ISSUED_STORAGE_KEY);
+      if (issued !== undefined && issued.gameId === gameId && issued.matchId === matchId) {
+        this.botCount = issued.botCount;
+      } else if (this.adHocRooms) {
+        this.botCount = parseBotCount(url.searchParams.get('bots'));
+      } else {
+        logEvent('room-refused', { room: `${gameId}:${matchId}`, reason: 'not issued' });
+        return new Response('unknown room', { status: 404 });
+      }
+      this.bootServer(gameId, matchId);
+    }
+    return null;
   }
 
   /**
@@ -295,13 +382,49 @@ export class MatchRoom implements DurableObject {
     // Already released (or a fresh instance woken just for this alarm): the
     // only remaining question is the purge, judged by the record's own clock.
     const saved = await this.state.storage.get<PersistedRoom>(ROOM_STORAGE_KEY);
-    if (saved === undefined) return; // nothing to sweep
-    const idleFor = now - saved.lastActivity;
+    const issued = await this.state.storage.get<IssuedRoom>(ISSUED_STORAGE_KEY);
+    // The room was last used at its record's activity clock, else (no match
+    // saved: never played, or finished) at the marker's.
+    const lastUsed = saved?.lastActivity ?? issued?.lastUsed;
+    if (lastUsed === undefined) return; // nothing to sweep
+    const idleFor = now - lastUsed;
     if (idleFor >= PURGE_AFTER_MS) {
-      await this.state.storage.delete(ROOM_STORAGE_KEY);
+      // Record and marker go together: the URL stops working.
+      await this.state.storage.delete([ROOM_STORAGE_KEY, ISSUED_STORAGE_KEY]);
+      logEvent('room-purged', { room: saved ? `${saved.gameId}:${saved.matchId}` : issued ? `${issued.gameId}:${issued.matchId}` : null });
       return;
     }
     await this.state.storage.setAlarm(now + (PURGE_AFTER_MS - idleFor));
+  }
+
+  /** `POST /issue` from create-match: record that this room exists (D3). */
+  private async issue(url: URL): Promise<Response> {
+    const gameId = url.searchParams.get('gameId') ?? '';
+    const matchId = url.searchParams.get('matchId') ?? '';
+    if (gameDefForId(gameId) === null || matchId === '') {
+      return new Response('bad issue request', { status: 400 });
+    }
+    const marker: IssuedRoom = {
+      version: 1,
+      gameId,
+      matchId,
+      botCount: parseBotCount(url.searchParams.get('bots')),
+      lastUsed: Date.now(),
+    };
+    await this.state.storage.put(ISSUED_STORAGE_KEY, marker);
+    // An issued room nobody ever joins is swept like an idle one.
+    await this.state.storage.setAlarm(Date.now() + PURGE_AFTER_MS);
+    return new Response(null, { status: 204 });
+  }
+
+  /** `POST /purge` from the Worker's admin route: forget this room entirely. */
+  private async purge(): Promise<Response> {
+    const room = this.matchKey;
+    this.releaseRoom(1000, 'room purged');
+    await this.state.storage.delete([ROOM_STORAGE_KEY, ISSUED_STORAGE_KEY]);
+    await this.state.storage.deleteAlarm();
+    logEvent('room-purged', { room, reason: 'admin' });
+    return new Response(null, { status: 204 });
   }
 
   /** Close sockets and drop the live room; the persisted record is untouched. */
@@ -316,6 +439,7 @@ export class MatchRoom implements DurableObject {
     // push the record's clock (and the purge) out by a sweep interval.
     const sockets = [...this.socketsByPlayer.values()];
     this.socketsByPlayer.clear();
+    this.spectatorSockets.clear();
     for (const ws of sockets) {
       try {
         ws.close(code, reason);
@@ -374,11 +498,7 @@ export class MatchRoom implements DurableObject {
     try {
       server = InProcessServer.restore(this.serverOptions(def), saved.snapshot);
     } catch (err) {
-      console.error('[MatchRoom] restore failed', {
-        gameId: saved.gameId,
-        matchId: saved.matchId,
-        err: err instanceof Error ? err.message : String(err),
-      });
+      logError('restore-failed', { room: `${saved.gameId}:${saved.matchId}`, err: errorMessage(err) });
       return false;
     }
     this.matchKey = `${saved.gameId}:${saved.matchId}`;
@@ -401,6 +521,11 @@ export class MatchRoom implements DurableObject {
     // (wireSocketToServer → noteReconnect).
     this.steward = attachSeatSteward(server, this.stewardOptions(def));
     this.steward.armAllAway();
+    logEvent('room-restored', {
+      room: this.matchKey,
+      stateVersion: saved.snapshot.stateVersion,
+      seated: saved.snapshot.seatBindings.length,
+    });
     return true;
   }
 
@@ -411,21 +536,13 @@ export class MatchRoom implements DurableObject {
       seed: crypto.getRandomValues(new Uint32Array(1))[0]!,
       moveDelayMs: BOT_MOVE_DELAY_MS,
       onError: (err: unknown, playerId: string) => {
-        console.error('[MatchRoom] stand-in move failed', {
-          matchKey: this.matchKey,
-          playerId,
-          err: err instanceof Error ? err.message : String(err),
-        });
+        logError('stand-in-move-failed', { room: this.matchKey, player: playerTag(playerId), err: errorMessage(err) });
       },
       onTakeover: (playerId: string, seat: number) => {
-        console.log('[MatchRoom] stand-in took an away seat', { matchKey: this.matchKey, playerId, seat });
+        logEvent('stand-in', { room: this.matchKey, player: playerTag(playerId), seat });
       },
       onStandDown: (playerId: string, seat: number) => {
-        console.log('[MatchRoom] player is back; stand-in stood down', {
-          matchKey: this.matchKey,
-          playerId,
-          seat,
-        });
+        logEvent('stand-down', { room: this.matchKey, player: playerTag(playerId), seat });
       },
     };
   }
@@ -453,11 +570,7 @@ export class MatchRoom implements DurableObject {
       seed: crypto.getRandomValues(new Uint32Array(1))[0]!,
       moveDelayMs: BOT_MOVE_DELAY_MS,
       onError: (err: unknown, botId: string) => {
-        console.error('[MatchRoom] bot move failed', {
-          matchKey: this.matchKey,
-          botId,
-          err: err instanceof Error ? err.message : String(err),
-        });
+        logError('bot-move-failed', { room: this.matchKey, bot: botId, err: errorMessage(err) });
       },
     };
   }
@@ -473,16 +586,25 @@ export class MatchRoom implements DurableObject {
     const server = this.server;
     if (server === null || this.gameId === null || this.matchId === null) return;
     const logFailure = (err: unknown): void => {
-      console.error('[MatchRoom] persist failed', {
-        matchKey: this.matchKey,
-        err: err instanceof Error ? err.message : String(err),
-      });
+      logError('persist-failed', { room: this.matchKey, err: errorMessage(err) });
+    };
+    // A failed write means the record is behind what the clients were told
+    // (D7, S6). Drop the live room: every socket closes 1011, the clients
+    // reconnect, and the next connection restores from the last good record —
+    // a short rewind everyone sees, rather than a table that silently cannot
+    // survive a restart.
+    const onWriteFailure = (err: unknown): void => {
+      logFailure(err);
+      if (this.server === server) this.releaseRoom(1011, 'storage unavailable');
     };
     if (server.isOver()) {
       // The match is done: the live instance still replays `matchOver` to
       // anyone who reconnects, but there is nothing to resume after a restart
       // (see restoreRoom). Drop the record so the room URL can host a new match.
       this.state.storage.delete(ROOM_STORAGE_KEY).catch(logFailure);
+      // The room was just used: the marker's clock moves, so the purge counts
+      // from the end of this match, not from when the room was issued.
+      void this.touchIssued().catch(logFailure);
       // And release the live room a minute from now, so the URL is free for a
       // new match even while the players' tabs stay open (their clients close
       // on this instead of reconnecting — useRemoteMatch).
@@ -494,6 +616,13 @@ export class MatchRoom implements DurableObject {
       }
       return;
     }
+    // Nobody holds a seat (a spectator-only room, or the last seat left
+    // before the deal): there is nothing to resume, and a stored record would
+    // re-bind whoever left. Keep storage empty instead.
+    if (server.seatedCount() === 0) {
+      this.state.storage.delete(ROOM_STORAGE_KEY).catch(logFailure);
+      return;
+    }
     const record: PersistedRoom = {
       version: 1,
       gameId: this.gameId,
@@ -503,10 +632,18 @@ export class MatchRoom implements DurableObject {
       lastActivity: this.lastActivity,
       snapshot: server.snapshot(),
     };
-    this.state.storage.put(ROOM_STORAGE_KEY, record).catch(logFailure);
+    this.state.storage.put(ROOM_STORAGE_KEY, record).catch(onWriteFailure);
   }
 
-  private wireSocketToServer(ws: WebSocket, playerId: string): void {
+  /** Move the issued marker's `lastUsed` to now (when there is one). */
+  private async touchIssued(): Promise<void> {
+    const issued = await this.state.storage.get<IssuedRoom>(ISSUED_STORAGE_KEY);
+    if (issued !== undefined) {
+      await this.state.storage.put(ISSUED_STORAGE_KEY, { ...issued, lastUsed: Date.now() });
+    }
+  }
+
+  private wireSocketToServer(ws: WebSocket, playerId: string, asSpectator = false): void {
     const server = this.server;
     if (server === null) return;
 
@@ -516,6 +653,11 @@ export class MatchRoom implements DurableObject {
     // busy match doesn't write storage on every move.
     this.markActivity();
     void this.state.storage.setAlarm(Date.now() + IDLE_TIMEOUT_MS);
+    logEvent('socket-open', {
+      room: this.matchKey,
+      player: playerTag(playerId),
+      sockets: this.socketsByPlayer.size + (this.socketsByPlayer.has(playerId) ? 0 : 1),
+    });
 
     // Make this socket the sink for `playerId`: at connect, and again on any
     // identifying message (join / rejoin / spectate) that finds it is not —
@@ -534,6 +676,8 @@ export class MatchRoom implements DurableObject {
         }
       }
       this.socketsByPlayer.set(playerId, ws);
+      if (asSpectator) this.spectatorSockets.add(playerId);
+      else this.spectatorSockets.delete(playerId);
 
       // The player is back (or was never away): cancel a running grace or
       // stand the stand-in down BEFORE this socket becomes the sink.
@@ -550,11 +694,11 @@ export class MatchRoom implements DurableObject {
           // Log for observability: Workers' runtime forwards console.error
           // into `wrangler tail`. Includes the kind so a stuck or
           // over-broadcasting server is debuggable.
-          console.error('[MatchRoom] ws.send failed', {
-            matchKey: this.matchKey,
-            playerId,
+          logError('send-failed', {
+            room: this.matchKey,
+            player: playerTag(playerId),
             kind: msg.kind,
-            err: err instanceof Error ? err.message : String(err),
+            err: errorMessage(err),
           });
           this.releaseSocket(ws, playerId);
         }
@@ -563,8 +707,18 @@ export class MatchRoom implements DurableObject {
     attach();
 
     // Inbound: WebSocket → server.handle.
+    const budget = new MessageBudget();
     ws.addEventListener('message', (event: MessageEvent) => {
       this.markActivity();
+      if (!budget.take()) {
+        logError('rate-limited', { room: this.matchKey, player: playerTag(playerId) });
+        try {
+          ws.close(1008, 'too many messages');
+        } catch {
+          /* already closing/closed */
+        }
+        return;
+      }
       // Reject oversize frames at the transport boundary. Measure UTF-8 BYTES
       // for both branches: a string frame's UTF-16 `.length` UNDER-counts bytes
       // for multi-byte characters, so the old length check let oversized frames
@@ -592,11 +746,7 @@ export class MatchRoom implements DurableObject {
       if (!raw) return;
       const decoded = decodeClient(raw);
       if (!decoded.ok) {
-        console.error('[MatchRoom] decode failed', {
-          matchKey: this.matchKey,
-          playerId,
-          code: decoded.code,
-        });
+        logError('decode-failed', { room: this.matchKey, player: playerTag(playerId), code: decoded.code });
         try {
           ws.close(1003, `decode failed: ${decoded.code}`);
         } catch {
@@ -611,10 +761,10 @@ export class MatchRoom implements DurableObject {
       // `playerId` to play another seat's cards, bid/pass on their behalf, or
       // `leave` their seat. Mirrors WsServer's one-socket-one-identity rule.
       if (decoded.value.playerId !== playerId) {
-        console.error('[MatchRoom] playerId mismatch', {
-          matchKey: this.matchKey,
-          socketPlayer: playerId,
-          claimed: decoded.value.playerId,
+        logError('player-mismatch', {
+          room: this.matchKey,
+          player: playerTag(playerId),
+          claimed: playerTag(decoded.value.playerId),
           kind: decoded.value.kind,
         });
         try {
@@ -630,6 +780,16 @@ export class MatchRoom implements DurableObject {
       // the message listener uncaught and surface as an unhandled exception,
       // tearing down the connection/DO instead of a clean per-socket failure.
       const kind = decoded.value.kind;
+      // A socket that declared itself a spectator at the upgrade came in on
+      // the spectator allowance; it may not take a seat (D5).
+      if (asSpectator && (kind === 'join' || kind === 'rejoin')) {
+        try {
+          ws.close(1008, 'spectator socket cannot take a seat');
+        } catch {
+          /* already closing/closed */
+        }
+        return;
+      }
       if (
         (kind === 'join' || kind === 'rejoin' || kind === 'spectate') &&
         this.socketsByPlayer.get(playerId) !== ws
@@ -639,11 +799,12 @@ export class MatchRoom implements DurableObject {
       try {
         server.handle(decoded.value);
       } catch (err) {
-        console.error('[MatchRoom] handle threw', {
-          matchKey: this.matchKey,
-          playerId,
+        logError('handle-threw', {
+          room: this.matchKey,
+          player: playerTag(playerId),
           kind: decoded.value.kind,
-          err: err instanceof Error ? err.message : String(err),
+          stateVersion: server.snapshot().stateVersion,
+          err: errorMessage(err),
         });
         try {
           ws.close(1011, 'internal error');
@@ -652,11 +813,23 @@ export class MatchRoom implements DurableObject {
         }
         return;
       }
+      // Handshakes and exits, one line each: who, which seat it landed on.
+      if (kind === 'join' || kind === 'rejoin' || kind === 'spectate' || kind === 'leave' || kind === 'abandon') {
+        const seat = server.seatOf(playerId);
+        logEvent(kind, {
+          room: this.matchKey,
+          player: playerTag(playerId),
+          seat: seat ?? null,
+          seated: server.seatedCount(),
+          over: server.isOver(),
+        });
+      }
       // A `leave` gave up this socket's claim on the id: the server dropped
       // the sink, and mid-match a stand-in now owns it. Forget the socket so
       // its eventual close cannot disconnect the stand-in's sink.
       if (kind === 'leave' && this.socketsByPlayer.get(playerId) === ws) {
         this.socketsByPlayer.delete(playerId);
+        this.spectatorSockets.delete(playerId);
       }
       // A human is seated — top the table up with the configured bots so the
       // match can deal without waiting for four real connections.
@@ -665,7 +838,13 @@ export class MatchRoom implements DurableObject {
 
     // On close: drop the sink but preserve the seat binding so a
     // subsequent rejoin attaches a fresh sink.
-    ws.addEventListener('close', () => {
+    ws.addEventListener('close', (event: CloseEvent) => {
+      logEvent('socket-close', {
+        room: this.matchKey,
+        player: playerTag(playerId),
+        code: event?.code ?? null,
+        reason: event?.reason ?? null,
+      });
       this.releaseSocket(ws, playerId);
     });
 
@@ -704,6 +883,7 @@ export class MatchRoom implements DurableObject {
   private releaseSocket(ws: WebSocket, playerId: string): void {
     if (this.socketsByPlayer.get(playerId) !== ws) return;
     this.socketsByPlayer.delete(playerId);
+    this.spectatorSockets.delete(playerId);
     this.server?.disconnect(playerId);
     // A seated human's drop starts the away grace (spectators and bots: no-op).
     this.steward?.noteDisconnect(playerId);

@@ -115,7 +115,11 @@ npm run dev
 That's it. The welcome modal opens on first visit; pick a game and click
 **Begin**. Bots take their turns automatically; click a card in your fan
 to play. To watch the AI play itself, open Settings (`,`) → Bots tab and
-swap seat 0 from `human` to any bot.
+swap seat 0 from `human` to any bot. On a build that knows its server
+(`VITE_LOBBY_URL`, set by the deploy workflow) the intro also offers **Play
+online with 1–3 friends → create table**, which opens a remote table with a
+share link. Add `?seed=N` to the URL for a reproducible local match; the
+deal seed of every hand is in Settings → Rules → copy diagnostics.
 
 ### Keyboard shortcuts (in-app)
 
@@ -175,7 +179,7 @@ npm run dev            # Vite dev server for the React UI (http://localhost:5173
 npm run ui:build       # Production bundle into dist/
 npm run bundle:check   # Gate dist/assets against per-pattern gzipped size budgets
 npm run ui:preview     # Serve the production bundle on http://localhost:4173
-npm run worker:dev     # `wrangler dev` for the Cloudflare Worker (http://127.0.0.1:8787)
+npm run worker:dev     # `wrangler dev` with DEV_MODE=1 (any origin, ad-hoc rooms), http://127.0.0.1:8787
 npm run worker:deploy  # `wrangler deploy` by hand (one-time `wrangler login`); CI deploys from tags — see STAGE3_PROTOCOL "Deploying"
 ```
 
@@ -206,7 +210,8 @@ parity with the Stage 1 artifact, all nine games end-to-end:
   200 / 1000 with progress + ETA + Stop; per-run + cumulative stats modal
   with strict / shared-best / shared-worst, means, medians, streaks.
 - **Themes** — night (default) + light, swap by `--t-*` CSS variable scope.
-- **a11y** — modal `aria-modal` + Esc-to-close, hidden `aria-live` announcer for
+- **a11y** — every dialog traps focus, returns it on close and closes on Esc
+  (`useDialog`); WCAG AA text contrast in both themes (an axe e2e pass); hidden `aria-live` announcer for
   trick winners and phase changes, full keyboard navigation of seat 0's hand.
 - **Remote mode** — Settings → Network toggles `local` ↔ `remote`. Point it at
   a lobby server (the deployed Worker, or `wrangler dev`) and click **Create
@@ -292,23 +297,31 @@ Server (tests/server/)
   abandon         — wire v3 abandon: final state + matchOver{abandoned}, replays, hold dropped, snapshot
 Worker (tests/worker/)
   routing         — catalog mapping; lobby path regex; bot-count parsing
+  fetchHandler    — the Worker's fetch: fail-closed origins, DEV_MODE, create-match issuing the room,
+                    per-IP limits, the structured upgrade line, /healthz, the admin purge
   matchRoom       — the Durable Object under a fake runtime: persist, restore, sweep, purge, away-seat stand-in,
-                    leave → join on one socket, mid-match leave, abandon, post-match release
+                    leave → join on one socket, mid-match leave, abandon, post-match release,
+                    unissued rooms refused, DEV_MODE ad-hoc rooms, seat-less rooms unsaved, purge
 UI, node (tests/ui/ + tests/{handoff,persistence,replay,tournament})
-  handoff, persistence (structural validation), replay (deal-splice), tournament (partnerships)
+  handoff, persistence (structural validation, migrate chain, bad game keeps settings), replay (deal-splice), tournament (partnerships)
   inMemoryRemoteTransport, remoteTransport (withPlayerId), webSocketTransport (reconnect/backoff),
   remoteView, inviteLink (hostile fragments), lobby (address normalization, create-match, room helpers),
-  auctionLedger, identity (per-room player ids), buildConfig (the VITE_LOBBY_URL fallback)
+  auctionLedger, identity (per-room player ids), buildConfig (the VITE_LOBBY_URL fallback),
+  share (share sheet / clipboard / execCommand / localhost), wireErrors (every code has copy or is silent)
 UI, jsdom (tests/ui/*.tsx)
   components      — LiveAnnouncer ARIA, SpeechBubble, ShortcutsHint, PostHorn, show-all-hands warning
   networkTab, remoteTrickHold, remoteMatchReconnect, remoteAppStrictMode, remoteAppConnection,
   remoteAppConnectionLost, remoteApp (leave / end match / play again / identity), remotePassResubmit,
-  replayRecorder
+  remoteAppUx (error copy + actions, queued move, remote Settings, copy diagnostics),
+  localUx (deal seeds, crash screen, Play online, theme in remote mode),
+  robustness (throwing / stalled bot, surface error boundary, Welcome skip, invalid invite),
+  dialogs (useDialog trap + Esc + focus return + backdrop, replay single-step keys), replayRecorder
 e2e (Playwright on Chromium, production preview; projects `chromium` desktop + `mobile` iPhone 13)
   smoke, games (all nine reach the table), persistence, bridge (auction → dummy → play),
   remote (invite link → bot-filled table → a card round-trips; spectator link),
   mobile (no horizontal scroll, four trick cards apart at 390 and 320 px, fan in reach, 44 px
-  tap targets, Settings fits on every tab, a remote table at phone width)
+  tap targets, Settings fits on every tab, a remote table at phone width),
+  a11y (axe: no serious violations on picker / intro / table / Settings, both themes)
 ```
 
 Bot-strength regression numbers (`tests/botStrength.test.ts`: 30 matches to

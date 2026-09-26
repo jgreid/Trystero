@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { GameId } from '../data/gameCatalog.js';
 import { IntroStage } from './WelcomeModal/IntroStage.js';
 import { PickerStage } from './WelcomeModal/PickerStage.js';
+import type { FriendCount } from './WelcomeModal/PlayOnline.js';
 
 interface WelcomeModalProps {
   readonly initialGameId?: GameId;
@@ -24,6 +25,8 @@ interface WelcomeModalProps {
   readonly onBegin: (id: GameId) => void;
   readonly onOpenRules?: (id: GameId) => void;
   readonly onClose?: () => void;
+  /** Create a remote table for `id` with `friends` human seats (E2); absent without a lobby. */
+  readonly onPlayOnline?: (id: GameId, friends: FriendCount) => Promise<void>;
 }
 
 export function WelcomeModal({
@@ -33,6 +36,7 @@ export function WelcomeModal({
   onBegin,
   onOpenRules,
   onClose,
+  onPlayOnline,
 }: WelcomeModalProps) {
   const [stage, setStage] = useState<'picker' | 'intro'>(initialGameId ? 'intro' : 'picker');
   const [selected, setSelected] = useState<GameId>(initialGameId ?? 'sloppySeconds');
@@ -47,6 +51,7 @@ export function WelcomeModal({
         onBegin={() => onBegin(selected)}
         {...(onOpenRules ? { onOpenRules: () => onOpenRules(selected) } : {})}
         {...(onClose ? { onClose } : {})}
+        {...(onPlayOnline ? { onPlayOnline: (friends: FriendCount) => onPlayOnline(selected, friends) } : {})}
       />
     );
   }

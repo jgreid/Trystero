@@ -5,6 +5,7 @@
 import type { HandResult, TournamentStats } from '../data/tournament.js';
 import { statsFor } from '../data/tournament.js';
 import { PostHorn } from './PostHorn.js';
+import { backdropClose, useDialog } from '../hooks/useDialog.js';
 
 interface TournamentSummaryProps {
   readonly thisRun: readonly HandResult[];
@@ -23,6 +24,7 @@ export function TournamentSummary({
   onClose,
   onRunAgain,
 }: TournamentSummaryProps) {
+  const dialogRef = useDialog<HTMLDivElement>(onClose);
   const runStats = statsFor(thisRun, lowScoreWins);
   const cumStats = statsFor(cumulative, lowScoreWins);
 
@@ -30,8 +32,11 @@ export function TournamentSummary({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4"
       style={{ background: 'var(--t-modal-backdrop)' }}
+      onClick={backdropClose(onClose)}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Tournament summary"
@@ -91,21 +96,13 @@ export function TournamentSummary({
             <button
               type="button"
               onClick={onRunAgain}
-              className="rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
+              className="t-hover-fill rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
               style={{
                 background: 'transparent',
                 color: 'var(--t-gold-bright)',
                 borderColor: 'var(--t-gold)',
                 fontFamily: 'Outfit, sans-serif',
                 letterSpacing: '0.18em',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = 'var(--t-gold)';
-                e.currentTarget.style.color = '#0a0e1a';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = 'transparent';
-                e.currentTarget.style.color = 'var(--t-gold-bright)';
               }}
             >
               run again
@@ -114,21 +111,13 @@ export function TournamentSummary({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
+            className="t-hover-outline rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
             style={{
               background: 'transparent',
               color: 'var(--t-text-muted)',
               borderColor: 'var(--t-border-mid)',
               fontFamily: 'Outfit, sans-serif',
               letterSpacing: '0.18em',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = 'var(--t-gold-bright)';
-              e.currentTarget.style.borderColor = 'var(--t-gold)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = 'var(--t-text-muted)';
-              e.currentTarget.style.borderColor = 'var(--t-border-mid)';
             }}
           >
             close

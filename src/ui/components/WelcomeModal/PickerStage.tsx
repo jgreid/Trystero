@@ -36,21 +36,11 @@ export function PickerStage({
               key={id}
               type="button"
               onClick={() => onSelect(id)}
-              className={`rounded-sm px-4 py-3 text-left transition-all ${isLast ? 'sm:col-span-2' : ''}`}
+              className={`t-hover-tile rounded-sm px-4 py-3 text-left transition-all ${isLast ? 'sm:col-span-2' : ''}`}
               style={{
                 background: 'var(--t-panel)',
                 border: '1px solid var(--t-border-mid)',
                 cursor: 'pointer',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = 'var(--t-gold)';
-                e.currentTarget.style.background = 'var(--t-border-soft)';
-                e.currentTarget.style.boxShadow = '0 0 18px rgba(201, 169, 97, 0.18)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = 'var(--t-border-mid)';
-                e.currentTarget.style.background = 'var(--t-panel)';
-                e.currentTarget.style.boxShadow = 'none';
               }}
             >
               <div className="flex items-baseline justify-between">

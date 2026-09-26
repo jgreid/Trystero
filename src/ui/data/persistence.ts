@@ -8,8 +8,12 @@
 //     game?: { match: MatchState; hand: HandState }
 //   }
 //
-// If the version doesn't match (future schema bump), the slate gets wiped and
-// the user starts fresh.
+// The key never changes: a schema bump adds a step to MIGRATIONS, and load
+// walks an older blob up to SCHEMA_VERSION one version at a time (E7). A blob
+// from a newer build, or one with no migration path, is ignored (the next save
+// overwrites it). Validation is split: settings are repaired field-by-field,
+// and a game snapshot that fails its shape check is dropped on its own, so a
+// corrupt match never costs the player their settings or lobby address.
 
 import type { HandState, MatchState } from '../../core/types.js';
 import { GAMES } from '../../games/index.js';
@@ -17,7 +21,7 @@ import type { GameId } from './gameCatalog.js';
 import { BOT_SPEED_MS, type BotSpeed } from './names.js';
 
 export const STORAGE_KEY = 'trystero:v1';
-const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 1;
 
 export type SeatStrategyId =
   | 'human'
@@ -74,6 +78,8 @@ export interface SettingsSnapshot {
 export interface MatchSnapshot {
   readonly match: MatchState;
   readonly hand: HandState;
+  /** The seed the hand was dealt from (useMatch, E5). Absent in saves that predate it. */
+  readonly dealSeed?: number;
 }
 
 export interface PersistedState {
@@ -141,23 +147,58 @@ export function loadState(): PersistedState | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw === null) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (!isValidPersisted(parsed)) {
-      window.localStorage.removeItem(STORAGE_KEY);
-      return null;
+    const migrated = migrate(JSON.parse(raw));
+    if (migrated === null || !isObject(migrated.settings)) return null;
+    // SETTINGS skew is repaired field-by-field: a save from an older/renamed
+    // build with an unshipped gameId, unknown seat strategy, or bad botSpeed
+    // would otherwise crash at mount (GAME_CATALOG[gameId].def, resolveBot
+    // throw) or silently misbehave (NaN bot delay). The GAME snapshot is
+    // validated strictly and dropped alone when it fails (reject → fresh deal).
+    const settings = sanitizeSettings(migrated.settings);
+    const game = migrated.game;
+    if (game !== undefined && !isValidGame(game)) {
+      console.warn('[persistence] saved match failed validation; starting a fresh deal');
+      return { version: SCHEMA_VERSION, settings };
     }
-    // The GAME snapshot is validated strictly above (reject → fresh deal),
-    // but SETTINGS skew is repaired field-by-field instead: a save from an
-    // older/renamed build with an unshipped gameId, unknown seat strategy, or
-    // bad botSpeed would otherwise crash at mount (GAME_CATALOG[gameId].def,
-    // resolveBot throw) or silently misbehave (NaN bot delay) — and rejecting
-    // the whole blob would throw away a healthy match over a cosmetic field.
-    return { ...parsed, settings: sanitizeSettings(parsed.settings) };
+    return { version: SCHEMA_VERSION, settings, ...(game !== undefined ? { game } : {}) };
   } catch (err) {
-     
     console.warn('[persistence] failed to load; resetting', err);
     return null;
   }
+}
+
+/** Upgrades a blob of version `v` to `v + 1`. */
+export type Migration = (blob: Record<string, unknown>) => Record<string, unknown>;
+
+/**
+ * `MIGRATIONS[v]` upgrades a version-`v` blob to version `v + 1`. Empty while
+ * the schema is at its first version; a schema bump adds the step from the
+ * previous version here rather than wiping the player's saved state.
+ */
+export const MIGRATIONS: Readonly<Record<number, Migration>> = {};
+
+/**
+ * Walk `raw` up to `target` through `migrations`. Returns null for a
+ * non-object, a non-integer version, a version newer than `target` (a
+ * downgrade: leave it alone), or a gap in the chain.
+ */
+export function migrate(
+  raw: unknown,
+  migrations: Readonly<Record<number, Migration>> = MIGRATIONS,
+  target: number = SCHEMA_VERSION,
+): Record<string, unknown> | null {
+  if (!isObject(raw)) return null;
+  let blob = raw;
+  let version = blob.version;
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) return null;
+  if (version > target) return null;
+  while (version < target) {
+    const step: Migration | undefined = migrations[version];
+    if (!step) return null;
+    blob = { ...step(blob), version: version + 1 };
+    version += 1;
+  }
+  return blob;
 }
 
 export function saveState(state: PersistedState): void {
@@ -174,17 +215,15 @@ export function saveState(state: PersistedState): void {
 
 const VALID_PHASE_KINDS = new Set(['bidding', 'auction', 'passing', 'playing', 'scoring']);
 
-function isValidPersisted(x: unknown): x is PersistedState {
+function isValidGame(x: unknown): x is MatchSnapshot {
+  // Garbage here would crash useMatch on the first applyMove, so reject early
+  // and fall back to a fresh deal.
   if (!isObject(x)) return false;
-  if (x.version !== SCHEMA_VERSION) return false;
-  if (!isObject(x.settings)) return false;
-  // If game is present, verify the engine-state shape we care about. Garbage
-  // here would crash useMatch on the first applyMove, so reject early and
-  // fall back to a fresh deal.
-  if (x.game !== undefined) {
-    if (!isObject(x.game)) return false;
-    if (!isValidMatchShape(x.game.match)) return false;
-    if (!isValidHandShape(x.game.hand)) return false;
+  if (!isValidMatchShape(x.match)) return false;
+  if (!isValidHandShape(x.hand)) return false;
+  const seed = x.dealSeed;
+  if (seed !== undefined && !(typeof seed === 'number' && Number.isInteger(seed) && seed >= 0 && seed < 2 ** 32)) {
+    return false;
   }
   return true;
 }
