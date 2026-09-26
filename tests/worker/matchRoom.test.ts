@@ -10,7 +10,15 @@
 // record, and the purge deletes it.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AWAY_GRACE_MS, MatchRoom, POST_MATCH_RELEASE_MS, ROOM_STORAGE_KEY, PURGE_AFTER_MS, type PersistedRoom } from '../../worker/src/MatchRoom.js';
+import {
+  AWAY_GRACE_MS,
+  ISSUED_STORAGE_KEY,
+  MatchRoom,
+  POST_MATCH_RELEASE_MS,
+  ROOM_STORAGE_KEY,
+  PURGE_AFTER_MS,
+  type PersistedRoom,
+} from '../../worker/src/MatchRoom.js';
 import { decodeServer, encodeClient } from '../../src/wire/serialize.js';
 import { WIRE_VERSION } from '../../src/wire/types.js';
 import type { ClientMessage, ServerMessage } from '../../src/wire/types.js';
@@ -27,11 +35,15 @@ class FakeStorage {
   async put(key: string, value: unknown): Promise<void> {
     this.map.set(key, structuredClone(value));
   }
-  async delete(key: string): Promise<boolean> {
+  async delete(key: string | string[]): Promise<boolean | number> {
+    if (Array.isArray(key)) return key.filter((k) => this.map.delete(k)).length;
     return this.map.delete(key);
   }
   async setAlarm(at: number): Promise<void> {
     this.alarmAt = at;
+  }
+  async deleteAlarm(): Promise<void> {
+    this.alarmAt = null;
   }
 }
 
@@ -126,15 +138,33 @@ async function flush(): Promise<void> {
   for (let i = 0; i < 5; i++) await Promise.resolve();
 }
 
-function newRoom(storage: FakeStorage): MatchRoom {
+const storageOf = new WeakMap<MatchRoom, FakeStorage>();
+
+function newRoom(storage: FakeStorage, env: { DEV_MODE?: string } = {}): MatchRoom {
   const state = { storage } as unknown as DurableObjectState;
-  return new MatchRoom(state, {});
+  const room = new MatchRoom(state, env);
+  storageOf.set(room, storage);
+  return room;
+}
+
+/** create-match's `POST /issue` for ROOM with `bots` — what every real room gets first (D3). */
+async function issue(room: MatchRoom, bots = '3', match = ROOM): Promise<void> {
+  const req = {
+    url: `https://do/issue?gameId=${match.gameId}&matchId=${match.matchId}&bots=${bots}`,
+    method: 'POST',
+    headers: new Headers(),
+  } as unknown as Request;
+  const res = (await room.fetch(req)) as unknown as FakeResponse;
+  expect(res.status).toBe(204);
 }
 
 const ROOM = { gameId: 'whist', matchId: 'm1' } as const;
 
 /** Connect `playerId` and send its join; returns the server-side socket. */
 async function connectAndJoin(room: MatchRoom, playerId: string, bots = '3'): Promise<FakeSocket> {
+  // The first connection to a room this test never issued issues it, with
+  // the bot count the test asked for.
+  if (!storageOf.get(room)!.map.has(ISSUED_STORAGE_KEY)) await issue(room, bots);
   const res = (await room.fetch(upgradeRequest({ ...ROOM, playerId, bots }))) as unknown as FakeResponse;
   expect(res.status).toBe(101);
   const sock = lastPair!.server;
@@ -257,14 +287,15 @@ describe('MatchRoom: persistence across a restart', () => {
       ...rec,
       snapshot: { ...rec.snapshot, match: { ...rec.snapshot.match, winners: [0, 2] } },
     });
+    // The fresh boot reads the room config from the issued marker, never the
+    // URL (D3): reissue with two bot seats, so a seat stays open for the friend.
     const room = newRoom(storage);
-    // The fresh boot reads the room config from THIS connection: two bot
-    // seats, so a seat stays open for the friend below.
-    const sock = await connectAndJoin(room, 'human', '2');
+    await issue(room, '2');
+    const sock = await connectAndJoin(room, 'human', '3');
     const welcome = sock.received().find((m) => m.kind === 'welcome');
     expect(welcome?.kind === 'welcome' && welcome.resumed).toBe(false);
     // A friend with a new id can take a seat (the old bindings are gone).
-    const friend = await connectAndJoin(room, 'friend', '2');
+    const friend = await connectAndJoin(room, 'friend', '3');
     const w2 = friend.received().find((m) => m.kind === 'welcome');
     expect(w2?.kind).toBe('welcome');
     const fresh = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
@@ -533,4 +564,76 @@ describe('MatchRoom: leave, abandon and sink parity (wire v3, B3/B9)', () => {
     await vi.advanceTimersByTimeAsync(POST_MATCH_RELEASE_MS);
     expect(watcher.closed).toEqual({ code: 1000, reason: 'match over' });
   }, 60_000);
+});
+
+describe('MatchRoom: issued rooms only (D3)', () => {
+  it('an upgrade to a room create-match never issued gets 404 and leaves storage empty', async () => {
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const res = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'p', bots: '3' }))) as unknown as FakeResponse;
+    logs.mockRestore();
+    expect(res.status).toBe(404);
+    expect(storage.map.size).toBe(0);
+    expect(storage.alarmAt).toBeNull();
+  });
+
+  it('DEV_MODE boots an ad-hoc room from the URL (wrangler dev)', async () => {
+    const storage = new FakeStorage();
+    const room = newRoom(storage, { DEV_MODE: '1' });
+    const res = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'p', bots: '1' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    const sock = lastPair!.server;
+    sock.deliver({ kind: 'join', wireVersion: WIRE_VERSION, playerId: 'p' });
+    await flush();
+    // One bot from the URL, so two seats bound and nothing dealt yet.
+    expect((await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.snapshot.seatBindings).toHaveLength(2);
+  });
+
+  it('a spectator-only room writes no record', async () => {
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    await issue(room);
+    const res = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'w', bots: '3' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    const watcher = lastPair!.server;
+    watcher.deliver({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'w' });
+    watcher.close(1000, 'bye');
+    await flush();
+    expect(storage.map.has(ROOM_STORAGE_KEY)).toBe(false);
+    expect(storage.map.has(ISSUED_STORAGE_KEY)).toBe(true);
+  });
+
+  it('an issued room nobody joins is purged, marker and all, after PURGE_AFTER_MS', async () => {
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    await issue(room);
+    expect(storage.alarmAt).toBe(Date.now() + PURGE_AFTER_MS);
+    vi.setSystemTime(Date.now() + PURGE_AFTER_MS);
+    const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await room.alarm();
+    logs.mockRestore();
+    expect(storage.map.size).toBe(0);
+    // The URL is dead now.
+    const again = (await newRoom(storage).fetch(
+      upgradeRequest({ ...ROOM, playerId: 'p', bots: '3' }),
+    )) as unknown as FakeResponse;
+    expect(again.status).toBe(404);
+  });
+
+  it('POST /purge closes the sockets and forgets the room', async () => {
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    const sock = await connectAndJoin(room, 'human');
+    expect(storage.map.has(ROOM_STORAGE_KEY)).toBe(true);
+    const res = (await room.fetch({
+      url: 'https://do/purge',
+      method: 'POST',
+      headers: new Headers(),
+    } as unknown as Request)) as unknown as FakeResponse;
+    expect(res.status).toBe(204);
+    expect(sock.closed).toEqual({ code: 1000, reason: 'room purged' });
+    expect(storage.map.size).toBe(0);
+    expect(storage.alarmAt).toBeNull();
+  });
 });

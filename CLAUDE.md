@@ -6,7 +6,9 @@ Workers + Durable Objects reference deployment. Read `README.md` for the
 architecture map and `ROADMAP.md` for what is planned next; the `STAGE*_PLAN.md`
 and `*_PLAN.md` files are design rationale, `GAME_RULES_AUDIT.md` is the
 rules verification record, `CHANGELOG.md` is the authoritative history, and
-`V3_HARDENING_PLAN.md` is the review + plan for the 3.0.0 hardening release.
+`V3_HARDENING_PLAN.md` is the review + plan for the 3.0.0 hardening release, and
+`docs/RUNBOOK.md` is how to operate a deployment (logs, "a friend could not
+join", purging a room).
 
 ## Commands
 

@@ -175,7 +175,7 @@ npm run dev            # Vite dev server for the React UI (http://localhost:5173
 npm run ui:build       # Production bundle into dist/
 npm run bundle:check   # Gate dist/assets against per-pattern gzipped size budgets
 npm run ui:preview     # Serve the production bundle on http://localhost:4173
-npm run worker:dev     # `wrangler dev` for the Cloudflare Worker (http://127.0.0.1:8787)
+npm run worker:dev     # `wrangler dev` with DEV_MODE=1 (any origin, ad-hoc rooms), http://127.0.0.1:8787
 npm run worker:deploy  # `wrangler deploy` by hand (one-time `wrangler login`); CI deploys from tags — see STAGE3_PROTOCOL "Deploying"
 ```
 
@@ -292,8 +292,11 @@ Server (tests/server/)
   abandon         — wire v3 abandon: final state + matchOver{abandoned}, replays, hold dropped, snapshot
 Worker (tests/worker/)
   routing         — catalog mapping; lobby path regex; bot-count parsing
+  fetchHandler    — the Worker's fetch: fail-closed origins, DEV_MODE, create-match issuing the room,
+                    per-IP limits, the structured upgrade line, /healthz, the admin purge
   matchRoom       — the Durable Object under a fake runtime: persist, restore, sweep, purge, away-seat stand-in,
-                    leave → join on one socket, mid-match leave, abandon, post-match release
+                    leave → join on one socket, mid-match leave, abandon, post-match release,
+                    unissued rooms refused, DEV_MODE ad-hoc rooms, seat-less rooms unsaved, purge
 UI, node (tests/ui/ + tests/{handoff,persistence,replay,tournament})
   handoff, persistence (structural validation), replay (deal-splice), tournament (partnerships)
   inMemoryRemoteTransport, remoteTransport (withPlayerId), webSocketTransport (reconnect/backoff),

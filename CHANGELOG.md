@@ -253,6 +253,55 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Security — a locked-down Worker (V3_HARDENING_PLAN D2/D3/D6)
+
+- **Origins fail closed (D2, S1).** With `ALLOWED_ORIGINS` unset the Worker
+  used to answer CORS with `*` and let any origin open a socket. Now it
+  grants no CORS and refuses every upgrade (`403`) unless `DEV_MODE=1`.
+  `npm run worker:dev` sets that flag for `wrangler dev`: any origin, and
+  ad-hoc rooms. An explicit allowlist still wins over it. The deploy
+  workflow already sets the allowlist from each environment's `APP_ORIGIN`.
+  Test: `worker/fetchHandler.test.ts`.
+- **Issued rooms only (D3, S2).** Before, any `/match/<game>/<anything>/ws`
+  spawned a Durable Object, an alarm and a 24-hour record.
+  - `create-match` now asks the new room's Durable Object to write an
+    `issued` marker (`POST /issue`) before returning the URL.
+  - A Durable Object with neither a marker nor a saved match answers an
+    upgrade with `404` and stores nothing.
+  - The marker's bot count is the room's; the URL's `bots` is only a hint.
+  - The marker is purged with the record after 24 h idle, counted from the
+    end of the room's last match, or from its issue if it never hosted one.
+  - A room that holds no seat (spectators only, or the last seat left before
+    the deal) writes no record and deletes a stale one.
+  - The upgrade route is rate-limited per IP (60/min) like `create-match`.
+    Both now share one `RateLimiter`.
+
+  Tests: `worker/fetchHandler.test.ts` (the issue call, a failed issue is a
+  500, both limits), `worker/matchRoom.test.ts` (unissued → 404 with empty
+  storage, DEV_MODE ad-hoc boot, the marker's bots win, spectator-only rooms
+  unsaved, an issued room nobody joins is purged). Every existing room test
+  now issues its room first.
+- **Logs that answer questions (D6, U12).**
+  - `worker/src/log.ts` writes one JSON line per event: `upgrade` and
+    `create-match` in the Worker (ray id, room, player tag, origin, status);
+    `socket-open`/`socket-close` (with code and reason); `join`, `rejoin`,
+    `spectate`, `leave`, `abandon` (seat, seats bound, match over);
+    `stand-in`/`stand-down`; and `room-refused`, `-restored`, `-purged`.
+  - The former `console.error` sites are structured too; `handle-threw`
+    carries the state version.
+  - Player ids, the only credential, are logged as an 8-hex FNV tag.
+  - `/healthz` returns `{ ok, version, sha, ts }` from `APP_VERSION` /
+    `GIT_SHA`, which deploy.yml now passes.
+  - A new `POST /admin/purge` forgets a room now: sockets closed, record and
+    marker deleted. It needs `ADMIN_TOKEN` as a Bearer token and does not
+    exist when that secret is unset.
+  - [`docs/RUNBOOK.md`](./docs/RUNBOOK.md) covers `wrangler tail`, the three
+    checks for "a friend couldn't join", purging and rollback.
+
+  Tests: `worker/fetchHandler.test.ts` (the upgrade line has a tag and never
+  the id, `/healthz`, purge's 404/401/204/400), `worker/matchRoom.test.ts`
+  (`/purge`).
+
 ### Fixed — phone layout (V3_HARDENING_PLAN E1)
 
 - **The felt stacks below 768 px (U1).** The table layout moves from inline
