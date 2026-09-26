@@ -135,13 +135,23 @@ describe('presence: transport drops and returns', () => {
     expect(server.isBotDriven('later')).toBe(true);
   });
 
-  it('leave empties the seat and forgets a bot mark', () => {
+  it('a mid-match leave keeps the seat and reads it away (wire v3)', () => {
     const { server, inboxes } = table();
-    server.markBot('p4');
     server.handle({ kind: 'leave', playerId: 'p4' });
-    expect(server.presence()).toEqual(['connected', 'connected', 'connected', 'empty']);
-    expect(states(inboxes.get('p1')!).at(-1)!.presence).toEqual(['connected', 'connected', 'connected', 'empty']);
-    expect(server.isBotDriven('p4')).toBe(false);
+    expect(server.presence()).toEqual(['connected', 'connected', 'connected', 'away']);
+    expect(states(inboxes.get('p1')!).at(-1)!.presence).toEqual(['connected', 'connected', 'connected', 'away']);
+    expect(server.seatOf('p4')).toBe(3);
+  });
+
+  it('a pre-deal leave empties the seat and forgets a bot mark', () => {
+    const server = new InProcessServer({ def: whist, rng: mulberry32(1) });
+    const p1 = seatHuman(server, 'p1');
+    seatHuman(server, 'p2');
+    server.markBot('p2');
+    server.handle({ kind: 'leave', playerId: 'p2' });
+    expect(server.presence()).toEqual(['connected', 'empty', 'empty', 'empty']);
+    expect(states(p1).at(-1)!.presence).toEqual(['connected', 'empty', 'empty', 'empty']);
+    expect(server.isBotDriven('p2')).toBe(false);
   });
 });
 

@@ -13,7 +13,7 @@ import {
   parseClientMessage,
   parseServerMessage,
 } from '../../src/wire/schema.js';
-import { WIRE_VERSION } from '../../src/wire/types.js';
+import { MAX_IDENTITY_LENGTH, WIRE_VERSION } from '../../src/wire/types.js';
 
 describe('zod schema: ClientMessage strict validation', () => {
   it('accepts well-formed join', () => {
@@ -157,6 +157,36 @@ describe('zod schema: ClientMessage strict validation', () => {
   });
 });
 
+describe('zod schema: wire v3 client additions', () => {
+  it('accepts abandon and rejects it without a playerId', () => {
+    expect(parseClientMessage({ kind: 'abandon', playerId: 'p1' }).ok).toBe(true);
+    expect(parseClientMessage({ kind: 'abandon' }).ok).toBe(false);
+  });
+
+  it('caps playerId and displayName at MAX_IDENTITY_LENGTH', () => {
+    const at = 'x'.repeat(MAX_IDENTITY_LENGTH);
+    const over = 'x'.repeat(MAX_IDENTITY_LENGTH + 1);
+    const join = (playerId: string, displayName?: string) =>
+      parseClientMessage({
+        kind: 'join',
+        wireVersion: WIRE_VERSION,
+        playerId,
+        ...(displayName !== undefined ? { displayName } : {}),
+      });
+    expect(join(at).ok).toBe(true);
+    expect(join(over).ok).toBe(false);
+    expect(join('p1', at).ok).toBe(true);
+    expect(join('p1', over).ok).toBe(false);
+    expect(parseClientMessage({ kind: 'ping', playerId: over, timestamp: 1 }).ok).toBe(false);
+  });
+
+  it('a v2 handshake is a version mismatch', () => {
+    const r = parseClientMessage({ kind: 'join', wireVersion: 2, playerId: 'p1' });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe('wire-version-mismatch');
+  });
+});
+
 describe('zod schema: ServerMessage shape validation', () => {
   it('accepts welcome with seat=null (spectator)', () => {
     const r = parseServerMessage({
@@ -252,17 +282,26 @@ describe('zod schema: ServerMessage shape validation', () => {
     }
   });
 
-  it('accepts matchOver with empty winners (would be unusual but shape-valid)', () => {
+  it('accepts an abandoned matchOver (empty winners, abandonedBy)', () => {
     const r = parseServerMessage({
       kind: 'matchOver',
       winners: [],
       finalScores: [0, 0, 0, 0],
+      reason: 'abandoned',
+      abandonedBy: 2,
     });
     expect(r.ok).toBe(true);
   });
+
+  it('wire v3: matchOver needs a reason from the known set', () => {
+    const base = { kind: 'matchOver', winners: [0], finalScores: [10, 0, 0, 0] };
+    expect(parseServerMessage(base).ok).toBe(false);
+    expect(parseServerMessage({ ...base, reason: 'complete' }).ok).toBe(true);
+    expect(parseServerMessage({ ...base, reason: 'timeout' }).ok).toBe(false);
+  });
 });
 
-describe('zod schema: ServerMessage presence (optional, additive within wire v2)', () => {
+describe('zod schema: ServerMessage presence (optional)', () => {
   const state = {
     kind: 'state',
     stateVersion: 3,

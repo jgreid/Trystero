@@ -22,8 +22,19 @@
 //     table isn't full. Rooms created with bot seats (Settings → Network)
 //     fill server-side right after we join; otherwise the "waiting for the
 //     table" panel shows an invite link to seat real players.
-//   - match.winners !== null: the match concluded. We surface a banner and
-//     leave the final trick on the felt.
+//   - match.winners !== null: the match concluded — played out, or abandoned
+//     by a player (wire v3; `winners` is then empty). We surface a banner,
+//     leave the final trick on the felt, and offer "Play again": a fresh room
+//     from the same lobby, same game and bot count, whose invite shows in the
+//     waiting panel.
+//
+// Leaving (wire v3): "Leave table" sends `leave` — mid-match the server keeps
+// the seat and a stand-in plays it — and returns this tab to local mode with
+// the room forgotten. "End match" (seated, confirmed inline) sends `abandon`,
+// which ends the match for everyone.
+//
+// Identity: the player id is per room, in localStorage (data/identity.ts), so
+// reopening an invite in a new tab reclaims the seat.
 //
 // Per-hand summaries: a server configured with `handSummaryMs` (the Worker
 // is) pushes the `scoring` state and holds it before dealing on. That state is
@@ -61,6 +72,8 @@ import {
   type TransportStatus,
 } from './data/remoteTransport.js';
 import { buildInviteLink } from './data/inviteLink.js';
+import { playerIdForRoom } from './data/identity.js';
+import { botCountFromRoomUrl, createRemoteMatch, lobbyBaseForRoom } from './data/lobby.js';
 import {
   handCountsBySeat,
   remoteActionState,
@@ -94,10 +107,15 @@ import type {
   SeatTuple,
 } from '../core/types.js';
 import type { SeatPresence } from '../wire/types.js';
+import type { RemoteMatchEnd } from './hooks/useRemoteMatch.js';
 
 interface RemoteAppProps {
   readonly settings: SettingsSnapshot;
   readonly onSwitchToLocal: () => void;
+  /** "Leave table": forget the room and return to local play. Defaults to `onSwitchToLocal`. */
+  readonly onLeaveRoom?: () => void;
+  /** "Play again": point this tab at a freshly created room, seated. */
+  readonly onChangeRoom?: (wsUrl: string) => void;
 }
 
 interface TransportSlot {
@@ -105,21 +123,19 @@ interface TransportSlot {
   readonly transport: RemoteTransport;
 }
 
-export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.Element {
+export function RemoteApp({
+  settings,
+  onSwitchToLocal,
+  onLeaveRoom = onSwitchToLocal,
+  onChangeRoom,
+}: RemoteAppProps): JSX.Element {
   const gameId = settings.gameId as GameId;
   const def = GAME_CATALOG[gameId].def;
-  // Stable playerId per browser session — survives reloads via sessionStorage
-  // so a refresh-rejoin keeps the same identity. (Not localStorage: a fresh
-  // tab should be a fresh session.) Idempotent under StrictMode's double
-  // render: the second read finds the first write.
-  const playerId = useMemo(() => {
-    if (typeof window === 'undefined') return 'anon';
-    const existing = window.sessionStorage.getItem('trystero:playerId');
-    if (existing !== null) return existing;
-    const id = `p-${Math.random().toString(36).slice(2, 10)}`;
-    window.sessionStorage.setItem('trystero:playerId', id);
-    return id;
-  }, []);
+  // Per-room player id (data/identity.ts): any tab of this browser that opens
+  // this room is the same player, so a reopened invite reclaims the seat.
+  // Idempotent under StrictMode's double render: the second read finds the
+  // first write.
+  const playerId = useMemo(() => playerIdForRoom(settings.remoteUrl), [settings.remoteUrl]);
 
   // The URL the socket actually opens: the user's remoteUrl with our playerId
   // as a query param. The reference Worker requires it at the upgrade and
@@ -166,6 +182,8 @@ export function RemoteApp({ settings, onSwitchToLocal }: RemoteAppProps): JSX.El
       playerId={playerId}
       settings={settings}
       onSwitchToLocal={onSwitchToLocal}
+      onLeaveRoom={onLeaveRoom}
+      {...(onChangeRoom ? { onChangeRoom } : {})}
     />
   );
 }
@@ -177,12 +195,15 @@ function RemoteFrame({
   status,
   connected,
   onSwitchToLocal,
+  actions,
   children,
 }: {
   readonly gameName: string;
   readonly status: TransportStatus;
   readonly connected: boolean;
   readonly onSwitchToLocal: () => void;
+  /** Session controls (leave / end match) shown beside the status pill. */
+  readonly actions?: React.ReactNode;
   readonly children: React.ReactNode;
 }): JSX.Element {
   return (
@@ -205,8 +226,9 @@ function RemoteFrame({
             · {gameName}
           </span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <StatusPill status={status} connected={connected} />
+          {actions}
           <button
             type="button"
             onClick={onSwitchToLocal}
@@ -234,9 +256,18 @@ interface RemoteSessionProps {
   readonly playerId: string;
   readonly settings: SettingsSnapshot;
   readonly onSwitchToLocal: () => void;
+  readonly onLeaveRoom: () => void;
+  readonly onChangeRoom?: (wsUrl: string) => void;
 }
 
-function RemoteSession({ transport, playerId, settings, onSwitchToLocal }: RemoteSessionProps): JSX.Element {
+function RemoteSession({
+  transport,
+  playerId,
+  settings,
+  onSwitchToLocal,
+  onLeaveRoom,
+  onChangeRoom,
+}: RemoteSessionProps): JSX.Element {
   const gameId = settings.gameId as GameId;
   const def = GAME_CATALOG[gameId].def;
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -255,9 +286,12 @@ function RemoteSession({ transport, playerId, settings, onSwitchToLocal }: Remot
     trickHoldActive,
     reconnectAttempt,
     presence,
+    matchEnd,
     submit,
     cancelPending,
     reconnectNow,
+    leave,
+    abandon,
   } = useRemoteMatch({
     transport,
     playerId,
@@ -302,7 +336,12 @@ function RemoteSession({ transport, playerId, settings, onSwitchToLocal }: Remot
     [submit, stateVersion],
   );
 
-  const matchOver = match !== null && match.winners !== null && match.winners.length > 0;
+  // Over when the match has winners — or none, when a player abandoned it.
+  const matchOver = match !== null && match.winners !== null;
+  const leaveTable = useCallback(() => {
+    leave();
+    onLeaveRoom();
+  }, [leave, onLeaveRoom]);
   const inFlight = pendingVersion !== null;
 
   // Hand summary: shown for a `scoring` push once the last trick's hold has
@@ -321,17 +360,43 @@ function RemoteSession({ transport, playerId, settings, onSwitchToLocal }: Remot
   const playerNames = remoteSeatNames(seat);
 
   return (
-    <RemoteFrame gameName={def.name} status={status} connected={connected} onSwitchToLocal={onSwitchToLocal}>
-      <ConnectionBanner
-        status={status}
-        connected={connected}
-        attempt={reconnectAttempt}
-        onReconnectNow={reconnectNow}
-      />
+    <RemoteFrame
+      gameName={def.name}
+      status={status}
+      connected={connected}
+      onSwitchToLocal={onSwitchToLocal}
+      actions={
+        seat !== null ? (
+          <SessionActions
+            canAbandon={connected && !matchOver}
+            onAbandon={abandon}
+            onLeave={leaveTable}
+          />
+        ) : null
+      }
+    >
+      {/* After the match the transport is closed on purpose (useRemoteMatch):
+          no reconnect banner for a finished table. */}
+      {!matchOver && (
+        <ConnectionBanner
+          status={status}
+          connected={connected}
+          attempt={reconnectAttempt}
+          onReconnectNow={reconnectNow}
+        />
+      )}
 
       {matchOver && match !== null && (
         <Banner tone="gold">
-          Match over — {describeWinners(match.winners, seat)}.
+          <span>{describeMatchEnd(matchEnd, match.winners, seat)}</span>
+          {seat !== null && onChangeRoom && (
+            <PlayAgain
+              lobbyUrl={settings.lobbyUrl}
+              remoteUrl={settings.remoteUrl}
+              gameId={gameId}
+              onChangeRoom={onChangeRoom}
+            />
+          )}
         </Banner>
       )}
       {errorMsg !== null && !matchOver && <Banner tone="rose">{errorMsg}</Banner>}
@@ -812,6 +877,133 @@ function Diagnostics({
   );
 }
 
+// ─── Session controls ───────────────────────────────────────────────────────
+
+const headerButtonStyle: React.CSSProperties = {
+  background: 'transparent',
+  color: 'var(--t-text-muted)',
+  borderColor: 'var(--t-border-mid)',
+  fontFamily: 'Outfit, sans-serif',
+};
+
+/**
+ * "Leave table" (a stand-in keeps the seat mid-match) and "End match", which
+ * asks once inline before sending `abandon` — it ends the match for all four.
+ */
+function SessionActions({
+  canAbandon,
+  onAbandon,
+  onLeave,
+}: {
+  readonly canAbandon: boolean;
+  readonly onAbandon: () => boolean;
+  readonly onLeave: () => void;
+}): JSX.Element {
+  const [confirming, setConfirming] = useState(false);
+  if (confirming && canAbandon) {
+    return (
+      <span
+        role="group"
+        aria-label="Confirm ending the match"
+        className="flex items-center gap-2 text-xs"
+        style={{ color: 'var(--t-rose, #c97070)', fontFamily: 'Outfit, sans-serif' }}
+      >
+        End the match for everyone?
+        <button
+          type="button"
+          onClick={() => {
+            onAbandon();
+            setConfirming(false);
+          }}
+          className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+          style={{ ...headerButtonStyle, color: 'var(--t-rose, #c97070)' }}
+        >
+          yes, end it
+        </button>
+        <button
+          type="button"
+          onClick={() => setConfirming(false)}
+          className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+          style={headerButtonStyle}
+        >
+          keep playing
+        </button>
+      </span>
+    );
+  }
+  return (
+    <>
+      {canAbandon && (
+        <button
+          type="button"
+          onClick={() => setConfirming(true)}
+          className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+          style={headerButtonStyle}
+        >
+          end match
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={onLeave}
+        className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+        style={headerButtonStyle}
+      >
+        leave table
+      </button>
+    </>
+  );
+}
+
+/**
+ * "Play again" after the match: create a fresh room on the same lobby (Settings,
+ * else the Worker that served this room) with the same game and bot count, and
+ * move this tab into it — its waiting panel carries the new invite to share.
+ * The old room is released a minute after the match (MatchRoom), so its URL
+ * hosts a new match too.
+ */
+function PlayAgain({
+  lobbyUrl,
+  remoteUrl,
+  gameId,
+  onChangeRoom,
+}: {
+  readonly lobbyUrl: string;
+  readonly remoteUrl: string;
+  readonly gameId: GameId;
+  readonly onChangeRoom: (wsUrl: string) => void;
+}): JSX.Element | null {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const lobby = lobbyUrl.trim() !== '' ? lobbyUrl : lobbyBaseForRoom(remoteUrl);
+  if (lobby === null) return null;
+  const again = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { wsUrl } = await createRemoteMatch(lobby, gameId, botCountFromRoomUrl(remoteUrl));
+      onChangeRoom(wsUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <span className="ml-3 inline-flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void again()}
+        className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+        style={{ ...headerButtonStyle, color: 'var(--t-gold-bright)', borderColor: 'var(--t-gold)' }}
+      >
+        {busy ? 'creating…' : 'play again'}
+      </button>
+      {error !== null && <span style={{ color: 'var(--t-rose, #c97070)' }}>{error}</span>}
+    </span>
+  );
+}
+
 // ─── Small presentational bits ──────────────────────────────────────────────
 
 /**
@@ -960,6 +1152,19 @@ function passReceiverName(
 ): string {
   if (state.phase.kind !== 'passing') return '—';
   return names[passReceiver(viewer, state.phase.pass.direction)];
+}
+
+function describeMatchEnd(
+  end: RemoteMatchEnd | null,
+  winners: readonly SeatIndex[] | null,
+  seat: SeatIndex | null,
+): string {
+  if (end?.reason === 'abandoned') {
+    if (end.abandonedBy === null) return 'Match ended early.';
+    if (end.abandonedBy === seat) return 'You ended the match.';
+    return `Match ended early by Seat ${end.abandonedBy + 1}.`;
+  }
+  return `Match over — ${describeWinners(winners, seat)}.`;
 }
 
 function describeWinners(winners: readonly SeatIndex[] | null, seat: SeatIndex | null): string {

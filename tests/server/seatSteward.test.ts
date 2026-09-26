@@ -120,6 +120,25 @@ describe('seat steward: grace, then a stand-in', () => {
     h.fill.stop();
   });
 
+  it('a mid-match leave skips the grace: the stand-in plays at once (wire v3)', async () => {
+    const h = harness();
+    h.attach();
+    await untilOurTurn(h.server);
+    const v0 = version(h.server);
+    h.server.handle({ kind: 'leave', playerId: 'me' });
+    expect(h.takeovers).toEqual(['me@3']);
+    expect(h.server.seatOf('me')).toBe(3); // the seat is kept, not freed
+    expect(h.server.presence()[3]).toBe('bot');
+    await vi.advanceTimersByTimeAsync(5);
+    expect(version(h.server)).toBeGreaterThan(v0);
+    // Coming back under the same id supersedes the stand-in, as after a drop.
+    h.comeBack();
+    expect(h.standDowns).toEqual(['me@3']);
+    expect(h.server.presence()[3]).toBe('connected');
+    h.steward.stop();
+    h.fill.stop();
+  });
+
   it('a return inside the grace cancels it; no stand-in ever appears', async () => {
     const h = harness();
     h.attach();

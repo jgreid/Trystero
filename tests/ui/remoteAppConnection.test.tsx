@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import './setup.js';
 import { RemoteApp } from '../../src/ui/RemoteApp.js';
+import { roomIdentityKey } from '../../src/ui/data/identity.js';
 import { DEFAULT_SETTINGS, type SettingsSnapshot } from '../../src/ui/data/persistence.js';
 import { whist } from '../../src/games/index.js';
 import { dealHand, makeMatch } from '../../src/core/engine.js';
@@ -47,6 +48,7 @@ beforeEach(() => {
   restore = installMockWebSocket();
   vi.useFakeTimers();
   window.sessionStorage.clear();
+  window.localStorage.clear();
 });
 
 afterEach(() => {
@@ -62,7 +64,7 @@ const welcome = (resumed: boolean): ServerMessage => ({
   kind: 'welcome',
   wireVersion: WIRE_VERSION,
   seat,
-  playerId: window.sessionStorage.getItem('trystero:playerId') ?? 'anon',
+  playerId: window.localStorage.getItem(roomIdentityKey(settings.remoteUrl)) ?? 'anon',
   stateVersion: 1,
   resumed,
   match: projectMatch(match),

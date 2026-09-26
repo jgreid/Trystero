@@ -17,6 +17,7 @@
 // on 127.0.0.1:8787.
 
 import { MatchRoom, gameDefForId, parseBotCount } from './MatchRoom.js';
+import { MAX_IDENTITY_LENGTH } from '../../src/wire/types.js';
 
 export { MatchRoom };
 
@@ -174,6 +175,11 @@ async function handleMatchUpgrade(
   const playerId = url.searchParams.get('playerId') ?? '';
   if (!playerId) {
     return new Response('missing ?playerId=', { status: 400, headers: cors });
+  }
+  // The wire caps identities (v3); an id the schema would refuse can never
+  // send a valid message, so don't spawn a room for it.
+  if (playerId.length > MAX_IDENTITY_LENGTH) {
+    return new Response('playerId too long', { status: 400, headers: cors });
   }
 
   const id = env.MATCH_ROOM.idFromName(`${gameId}:${matchId}`);

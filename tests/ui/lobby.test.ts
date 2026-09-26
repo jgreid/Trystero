@@ -3,6 +3,8 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  botCountFromRoomUrl,
+  lobbyBaseForRoom,
   createMatchUrl,
   createRemoteMatch,
   normalizeLobbyBase,
@@ -81,5 +83,22 @@ describe('createRemoteMatch', () => {
     await expect(
       createRemoteMatch('http://x', 'whist', 3, stub(200, JSON.stringify({ nope: 1 }))),
     ).rejects.toThrow(/malformed response/);
+  });
+});
+
+describe('room URL helpers (Play again)', () => {
+  it('lobbyBaseForRoom: the Worker origin with ws → http', () => {
+    expect(lobbyBaseForRoom('wss://w.example.dev/match/whist/abc/ws?bots=3')).toBe('https://w.example.dev');
+    expect(lobbyBaseForRoom('ws://127.0.0.1:8787/match/whist/abc/ws')).toBe('http://127.0.0.1:8787');
+    expect(lobbyBaseForRoom('nonsense')).toBeNull();
+    expect(lobbyBaseForRoom('ftp://x/y')).toBeNull();
+  });
+
+  it('botCountFromRoomUrl: the echoed bots param, clamped', () => {
+    expect(botCountFromRoomUrl('wss://w/match/whist/abc/ws?bots=3')).toBe(3);
+    expect(botCountFromRoomUrl('wss://w/match/whist/abc/ws?bots=9')).toBe(3);
+    expect(botCountFromRoomUrl('wss://w/match/whist/abc/ws')).toBe(0);
+    expect(botCountFromRoomUrl('wss://w/match/whist/abc/ws?bots=x')).toBe(0);
+    expect(botCountFromRoomUrl('garbage')).toBe(0);
   });
 });

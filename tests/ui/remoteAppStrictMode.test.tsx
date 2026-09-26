@@ -18,6 +18,7 @@ import { StrictMode } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import './setup.js';
 import { RemoteApp } from '../../src/ui/RemoteApp.js';
+import { roomIdentityKey } from '../../src/ui/data/identity.js';
 import { DEFAULT_SETTINGS, type SettingsSnapshot } from '../../src/ui/data/persistence.js';
 import { MockWebSocket, installMockWebSocket, instances, lastSent, liveInstances } from './mockWebSocket.js';
 
@@ -34,6 +35,7 @@ beforeEach(() => {
   restore = installMockWebSocket();
   vi.useFakeTimers();
   window.sessionStorage.clear();
+  window.localStorage.clear();
 });
 
 afterEach(() => {
@@ -61,7 +63,7 @@ describe('RemoteApp under StrictMode: transport lifecycle', () => {
     expect(instances).toHaveLength(1);
     expect(liveInstances()).toHaveLength(1);
     const ws = instances[0]!;
-    const playerId = window.sessionStorage.getItem('trystero:playerId');
+    const playerId = window.localStorage.getItem(roomIdentityKey(settings.remoteUrl));
     expect(playerId).not.toBeNull();
     expect(new URL(ws.url).searchParams.get('playerId')).toBe(playerId);
 

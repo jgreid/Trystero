@@ -323,6 +323,13 @@ export class WsServer {
       } catch {
         /* already closing/closed */
       }
+      return;
+    }
+    // A `leave` gave up this socket's claim on the id: the server dropped the
+    // sink, and mid-match a stand-in may own it now. This socket's close must
+    // not disconnect that sink; an identifying message re-registers it above.
+    if (msg.kind === 'leave' && this.socketsByPlayer.get(msg.playerId) === sock) {
+      this.socketsByPlayer.delete(msg.playerId);
     }
   }
 

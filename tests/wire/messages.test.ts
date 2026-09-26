@@ -105,6 +105,7 @@ describe('wire: server message round-trip', () => {
       kind: 'matchOver',
       winners: [0 as SeatIndex, 2 as SeatIndex],
       finalScores: [30, 15, 30, 5],
+      reason: 'complete',
     };
     const result = decodeServer(encodeServer(msg));
     expect(result.ok).toBe(true);

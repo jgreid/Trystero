@@ -181,9 +181,12 @@ describe('rejoin: seat survives disconnect', () => {
     }
   });
 
-  it('leave releases the seat (followed by rejoin → rejoin-failed)', () => {
-    const { server } = setup();
+  it('a pre-deal leave releases the seat (followed by rejoin → rejoin-failed)', () => {
+    const server = new InProcessServer({ def: whist, rng: mulberry32(1), targetScore: 10 });
+    server.connect('p1', () => {});
+    server.handle({ kind: 'join', wireVersion: WIRE_VERSION, playerId: 'p1' });
     server.handle({ kind: 'leave', playerId: 'p1' });
+    expect(server.seatOf('p1')).toBeUndefined();
     const inbox: ServerMessage[] = [];
     server.connect('p1', (msg) => inbox.push(msg));
     server.handle({

@@ -253,6 +253,87 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Changed — wire v3: leave, abandon, rematch, identity (V3_HARDENING_PLAN B3/B4/B7/B8/B9, D8)
+
+- **`WIRE_VERSION` is 3.** A v2 client gets `wire-version-mismatch` at its
+  handshake. There is no v2 → v3 shim, because a v2 client could not read a v3
+  server's replies anyway. What changed:
+  - a new `abandon` message;
+  - `matchOver` now requires `reason: 'complete' | 'abandoned'` (plus
+    `abandonedBy`);
+  - a mid-match `leave` keeps the seat;
+  - `playerId` and `displayName` are capped at 64 characters
+    (`MAX_IDENTITY_LENGTH`). The Worker refuses a longer `?playerId=` at the
+    upgrade.
+
+  Tests: `wire/schema.test.ts` (abandon, the caps, a v2 handshake,
+  `matchOver.reason`), `wire/messages.test.ts`.
+- **Leaving no longer stalls the table (B3).** A mid-match `leave` used to
+  free the seat, and the other three waited for a stranger to join it. Now
+  the server keeps the binding, drops the sink (the seat reads `away`) and
+  tells `onSeatLeft` listeners. The seat steward skips the grace and seats
+  its stand-in at once. The same id coming back supersedes the stand-in, as
+  after a drop. Before the first deal and after the match, `leave` still
+  frees the seat.
+- **Any seated player can end the match for everyone.** `abandon` concludes
+  the match with `winners: []` at the current scores and drops a
+  hand-summary hold in progress (its deferred deal never lands). The server
+  pushes the final state, then `matchOver { reason: 'abandoned', abandonedBy }`.
+  That message is replayed to later rejoins and spectators, and `abandonedBy`
+  survives a snapshot. The remote header gains **leave table** and **end
+  match**; end match asks once, inline, before sending. An abandoned match
+  reads "Match ended early by Seat N" (or "You ended the match") and hides the
+  dock. Tests: `server/abandon.test.ts` (final state + matchOver to all
+  four, spectator refused, pre-deal abandon, replays, snapshot/restore, the
+  hold dropped, `reason: 'complete'` for a played-out match),
+  `server/seatSteward.test.ts` (a mid-match leave: stand-in at once, seat
+  kept, the return stands it down), `server/presence.test.ts` and
+  `server/rejoin.test.ts` (mid-match leave keeps the seat away; pre-deal
+  leave frees it — the previous assertions encoded the old semantics),
+  `ui/remoteApp.test.tsx`.
+- **Sink parity for `leave` (B9, K8).** `MatchRoom` and the e2e room server
+  now re-attach a socket as the sink on any `join` / `rejoin` / `spectate`
+  that finds it is not, as `WsServer` always has. Before, a `leave` then a
+  `join` on one socket seated a player with no sink. All three transports
+  also forget a socket that sent `leave`, so its later close cannot
+  disconnect the stand-in that now owns the id. Tests:
+  `worker/matchRoom.test.ts` (leave → join on one socket gets the second
+  welcome; a mid-match leave's stand-in keeps playing after the socket
+  closes, and the same id reclaims the seat; both fail without the fix).
+- **Play again (B4) and post-match release (D8, K9).** A concluded match
+  deletes its record at once, as before. `MatchRoom` now also releases the
+  live room `POST_MATCH_RELEASE_MS` (60 s) later, closing its sockets with
+  `1000 match over`, so the URL hosts a fresh match even while tabs stay
+  open. Before, four bound seats and the keepalive held it forever. After a
+  `matchOver` the hook closes its transport rather than reconnecting into
+  that next match. A finished match's banner offers **play again** to any
+  seated player: it creates a room with the same game and bot count (the
+  lobby from Settings, else the room URL's own Worker; the bot count from its
+  `bots` param) and moves the tab in, and the new invite shows in the waiting
+  panel. Tests: `worker/matchRoom.test.ts` (released a minute after an
+  abandon, then the URL boots fresh; released after a match played out by
+  four bots), `ui/remoteApp.test.tsx` (abandoned banner, no reconnect after
+  the release, play again hits `create-match?game=whist&bots=2` and switches
+  rooms), `ui/lobby.test.ts` (`lobbyBaseForRoom`, `botCountFromRoomUrl`).
+- **A reopened invite reclaims the seat (B7, U4/S5).** Player ids are per
+  room in localStorage (`trystero:identity:<origin+path>`,
+  `src/ui/data/identity.ts`). Before, they were per tab in sessionStorage,
+  so an invite reopened from a messaging app got `table-full` while the old
+  seat stayed bound. Ids are minted with `crypto.randomUUID()` (~41 random
+  bits before). A tab's pre-3.0 session id is adopted for its room, so a
+  reload across the upgrade keeps the seat. Two tabs of one browser on one
+  room are now one player. Tests: `ui/identity.test.ts`,
+  `ui/remoteApp.test.tsx` (a second mount with fresh sessionStorage connects
+  as the same player; another room is another player).
+- **Simultaneous Hearts passes stop showing a red banner (B8, K7).** When
+  another seat's pass commits while ours is in flight, ours bounces
+  `stale-state`. The hook now resubmits the same cards against the new
+  version, when the latest push still shows our selection awaiting, and does
+  not report the error. It retries at most three times (one per other seat).
+  Tests: `ui/remotePassResubmit.test.tsx`, against a real server with the
+  crossing forced by holding the bridge's inbound side (it fails without the
+  resubmit); a stale-state with nothing newer to build on is still reported.
+
 ### Fixed — engine: wire-path Whist determinization and the solver's memory (V3_HARDENING_PLAN C1/C2)
 
 - **A wire-fed search bot can play Whist again (K5).** The Whist family's

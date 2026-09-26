@@ -60,7 +60,7 @@ describe('InProcessServer: handshake', () => {
     });
     server.handle({
       kind: 'join',
-      wireVersion: 999 as unknown as 2,
+      wireVersion: 999 as unknown as 3,
       playerId: 'p0',
     });
     expect(errors).toHaveLength(1);

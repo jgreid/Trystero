@@ -98,22 +98,28 @@ http.on('upgrade', (req, socket, head) => {
     // Same supersede rule as MatchRoom / WsServer: a reconnect for a playerId
     // replaces the previous socket, and only the socket that is still the
     // active one may release the sink when it closes.
-    sockets.get(playerId)?.close(4000, 'superseded by reconnect');
-    sockets.set(playerId, ws);
     const release = (): void => {
       if (sockets.get(playerId) !== ws) return;
       sockets.delete(playerId);
       server.disconnect(playerId);
       steward.noteDisconnect(playerId);
     };
-    steward.noteReconnect(playerId);
-    server.connect(playerId, (msg) => {
-      try {
-        ws.send(encodeServer(msg));
-      } catch {
-        release();
-      }
-    });
+    // Make this socket the sink — at connect, and again on an identifying
+    // message after a `leave` on this socket gave the sink up (K8).
+    const attach = (): void => {
+      const previous = sockets.get(playerId);
+      if (previous !== undefined && previous !== ws) previous.close(4000, 'superseded by reconnect');
+      sockets.set(playerId, ws);
+      steward.noteReconnect(playerId);
+      server.connect(playerId, (msg) => {
+        try {
+          ws.send(encodeServer(msg));
+        } catch {
+          release();
+        }
+      });
+    };
+    attach();
     ws.on('message', (data, isBinary) => {
       if (isBinary) return;
       const decoded = decodeClient(data.toString('utf-8'));
@@ -122,12 +128,20 @@ http.on('upgrade', (req, socket, head) => {
         ws.close(1008, 'playerId mismatch');
         return;
       }
+      const kind = decoded.value.kind;
+      if ((kind === 'join' || kind === 'rejoin' || kind === 'spectate') && sockets.get(playerId) !== ws) {
+        attach();
+      }
       try {
         server.handle(decoded.value);
       } catch (err) {
         console.error('[e2e-room] handle threw', err);
         ws.close(1011, 'internal error');
+        return;
       }
+      // A `leave` gave the id up (mid-match a stand-in owns it now): this
+      // socket's close must not disconnect that sink.
+      if (kind === 'leave' && sockets.get(playerId) === ws) sockets.delete(playerId);
     });
     ws.on('close', release);
   });

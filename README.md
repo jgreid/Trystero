@@ -214,8 +214,12 @@ parity with the Stage 1 artifact, all nine games end-to-end:
   plays three server-side Tacticians immediately), then share the generated
   **invite link** — friends who open it land straight at the table (`#join`
   fragment, parsed at mount). A raw room URL can still be pasted by hand. The
-  transport appends this session's `playerId` to the socket URL, which the
-  Worker requires at the upgrade. The `useRemoteMatch` hook mirrors
+  transport appends this browser's per-room `playerId` (localStorage, so a
+  reopened invite reclaims the seat) to the socket URL, which the Worker
+  requires at the upgrade. The header has **leave table** (a stand-in bot
+  takes the seat mid-match) and **end match** (confirmed inline; ends it for
+  everyone); a finished match offers **play again** — a fresh room on the same
+  lobby with the same bots, whose invite shows in the waiting panel. The `useRemoteMatch` hook mirrors
   `useMatch`'s surface, so `RemoteApp` renders the full table — felt, hand
   fan, bid/pass/play widgets, scoreboards — from server pushes using the same
   presentational components as local mode (plus a thin `data/remoteView.ts`
@@ -283,18 +287,22 @@ Server (tests/server/)
   handSummary     — scoring push then deal (+2), moves rejected meanwhile, rejoin, dispose()
   snapshot        — snapshot/restore: identical views, PRNG continuity, re-armed hold, onCommit cadence
   presence        — per-seat presence on welcome/state; presence-only pushes; bot marks
-  seatSteward     — grace then stand-in; return cancels or supersedes; restore re-arms; stop()
+  seatSteward     — grace then stand-in; a mid-match leave skips the grace; return cancels or
+                    supersedes; restore re-arms; stop()
+  abandon         — wire v3 abandon: final state + matchOver{abandoned}, replays, hold dropped, snapshot
 Worker (tests/worker/)
   routing         — catalog mapping; lobby path regex; bot-count parsing
-  matchRoom       — the Durable Object under a fake runtime: persist, restore, sweep, purge, away-seat stand-in
+  matchRoom       — the Durable Object under a fake runtime: persist, restore, sweep, purge, away-seat stand-in,
+                    leave → join on one socket, mid-match leave, abandon, post-match release
 UI, node (tests/ui/ + tests/{handoff,persistence,replay,tournament})
   handoff, persistence (structural validation), replay (deal-splice), tournament (partnerships)
   inMemoryRemoteTransport, remoteTransport (withPlayerId), webSocketTransport (reconnect/backoff),
-  remoteView, inviteLink (hostile fragments), lobby (address normalization, create-match), auctionLedger
+  remoteView, inviteLink (hostile fragments), lobby (address normalization, create-match, room helpers),
+  auctionLedger, identity (per-room player ids)
 UI, jsdom (tests/ui/*.tsx)
   components      — LiveAnnouncer ARIA, SpeechBubble, ShortcutsHint, PostHorn, show-all-hands warning
   networkTab, remoteTrickHold, remoteMatchReconnect, remoteAppStrictMode, remoteAppConnection,
-  remoteAppConnectionLost,
+  remoteAppConnectionLost, remoteApp (leave / end match / play again / identity), remotePassResubmit,
   replayRecorder
 e2e (Playwright, chromium desktop, production preview)
   smoke, games (all nine reach the table), persistence, bridge (auction → dummy → play),

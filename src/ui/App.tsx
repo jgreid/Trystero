@@ -115,6 +115,8 @@ export function App() {
         <RemoteApp
           settings={settings}
           onSwitchToLocal={() => setSettings({ ...settings, mode: 'local' })}
+          onLeaveRoom={() => setSettings({ ...settings, mode: 'local', remoteUrl: '' })}
+          onChangeRoom={(wsUrl) => setSettings({ ...settings, remoteUrl: wsUrl, remoteRole: 'seated' })}
         />
       </Suspense>
     );
