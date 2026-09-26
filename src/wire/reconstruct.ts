@@ -16,6 +16,7 @@ import type {
   SeatIndex,
   SeatTuple,
 } from '../core/types.js';
+import { setSeat } from '../core/types.js';
 import type {
   AnyView,
   PlayerView,
@@ -77,6 +78,30 @@ function commonReconstructFields(view: AnyView): Omit<HandState, 'hands' | 'phas
   };
 }
 
+/**
+ * Seat the public flipped trump card (Whist family) in its holder's hand while
+ * the holder still has it: every player saw it dealt, so the reconstruction
+ * shows it rather than a placeholder in its slot. Only a placeholder hand is
+ * touched — the viewer's own hand and an exposed dummy are real already — and a
+ * played card (in a won trick or on the table) is left where it is.
+ */
+function seatFlippedCard(
+  hands: SeatTuple<readonly Card[]>,
+  view: AnyView,
+  realSeats: ReadonlySet<SeatIndex>,
+): SeatTuple<readonly Card[]> {
+  const card = view.trump.flippedCard;
+  const holder = view.trump.flippedCardHolder;
+  if (!card || holder == null || realSeats.has(holder)) return hands;
+  const held = hands[holder];
+  if (held.length === 0) return hands;
+  const played =
+    view.wonCards.some((won) => won.some((c) => c.id === card.id)) ||
+    (view.phase.kind === 'playing' && view.phase.trick.plays.some((p) => p.card.id === card.id));
+  if (played) return hands;
+  return setSeat(hands, holder, [...held.slice(0, -1), card]);
+}
+
 /** Predicate: is this view a seated player view (vs. spectator)? */
 export function isSeatedView(view: AnyView | null): view is PlayerView {
   return view !== null && view.kind === 'seated';
@@ -101,7 +126,8 @@ export function seatedOrNull(view: AnyView | null): PlayerView | null {
  *
  * Own-seat hand contents survive verbatim. Other seats get placeholder
  * arrays whose `.length` matches the public `handSizes` so determinizing
- * bots and UI count-readers see the right shape. Public state (trump,
+ * bots and UI count-readers see the right shape — except that a still-held
+ * Whist flipped trump card is seated with its holder (`seatFlippedCard`). Public state (trump,
  * completed tricks, won cards, bids, breakStatus) passes through.
  */
 export function reconstructStateFromPlayerView(view: PlayerView): HandState {
@@ -119,7 +145,9 @@ export function reconstructStateFromPlayerView(view: PlayerView): HandState {
     if (view.dummySeat === s && view.dummyHand) return view.dummyHand;
     return fill(view.handSizes[s]);
   };
-  const hands: SeatTuple<readonly Card[]> = [handFor(0), handFor(1), handFor(2), handFor(3)];
+  const realSeats = new Set<SeatIndex>([seat]);
+  if (view.dummySeat != null && view.dummyHand) realSeats.add(view.dummySeat);
+  const hands = seatFlippedCard([handFor(0), handFor(1), handFor(2), handFor(3)], view, realSeats);
   return {
     ...commonReconstructFields(view),
     hands,
@@ -141,7 +169,9 @@ export function reconstructStateFromSpectatorView(view: SpectatorView): HandStat
   // Spectators see the exposed dummy's real cards (public after the opening lead).
   const handFor = (s: SeatIndex): readonly Card[] =>
     view.dummySeat === s && view.dummyHand ? view.dummyHand : fill(view.handSizes[s]);
-  const specHands: SeatTuple<readonly Card[]> = [handFor(0), handFor(1), handFor(2), handFor(3)];
+  const realSeats = new Set<SeatIndex>();
+  if (view.dummySeat != null && view.dummyHand) realSeats.add(view.dummySeat);
+  const specHands = seatFlippedCard([handFor(0), handFor(1), handFor(2), handFor(3)], view, realSeats);
   let phase: HandPhase;
   switch (view.phase.kind) {
     case 'bidding':

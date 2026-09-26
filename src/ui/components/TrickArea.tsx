@@ -102,8 +102,13 @@ export function TrickArea({
         const isLead = play.seat === leadSeat;
         const isTrumpCard = trumpSuit !== null && play.card.suit === trumpSuit;
         return (
-          <div key={play.seat} className="absolute transition-all duration-500" style={POSITION_STYLE[pos]}>
-            <PlayingCard card={play.card} size="lg" />
+          <div
+            key={play.seat}
+            data-testid="trick-card"
+            className="absolute transition-all duration-500"
+            style={POSITION_STYLE[pos]}
+          >
+            <PlayingCard card={play.card} size="table" />
             <div className="mt-1.5 text-center" style={{ fontFamily: 'Outfit, sans-serif' }}>
               {isLead && (
                 <div
@@ -198,6 +203,7 @@ function ResolvedTrickView({
         return (
           <div
             key={play.seat}
+            data-testid="trick-card"
             className="absolute transition-all duration-500"
             style={{
               ...POSITION_STYLE[pos],
@@ -207,7 +213,7 @@ function ResolvedTrickView({
               opacity: isWinner ? 1 : 0.78,
             }}
           >
-            <PlayingCard card={play.card} size="lg" highlighted={isWinner} />
+            <PlayingCard card={play.card} size="table" highlighted={isWinner} />
             <div className="mt-1.5 text-center" style={{ fontFamily: 'Outfit, sans-serif' }}>
               {isWinner && (
                 <div

@@ -24,7 +24,9 @@
 // eviction (the alarm releases the live room — sockets, bots, timers — but
 // leaves the snapshot so returning players resume); deleted only once the
 // room has been silent for PURGE_AFTER_MS (an abandoned match must not
-// persist forever). Idle eviction keys off inbound-message silence, so
+// persist forever). A finished match (played out or abandoned) deletes the
+// record at once and releases the live room POST_MATCH_RELEASE_MS later, so
+// the room URL can host a new match. Idle eviction keys off inbound-message silence, so
 // browser clients send a periodic keepalive `ping` (see useRemoteMatch).
 //
 // Absent players: a seated human whose socket drops keeps the seat (a
@@ -101,6 +103,15 @@ const HAND_SUMMARY_MS = 6500;
  */
 export const AWAY_GRACE_MS = 90 * 1000;
 
+/**
+ * How long a finished match (played out or abandoned) stays live before the
+ * room is released: long enough to read the result and press "Play again";
+ * after it the sockets close and the room URL hosts a fresh match — the live
+ * server would otherwise keep four bound seats, and the 45 s keepalive would
+ * keep it from ever idling out (K9).
+ */
+export const POST_MATCH_RELEASE_MS = 60 * 1000;
+
 /** Storage key for the room record; one record per DO. */
 export const ROOM_STORAGE_KEY = 'room';
 /**
@@ -156,6 +167,8 @@ export class MatchRoom implements DurableObject {
   private readonly state: DurableObjectState;
   /** Last time any socket connected or sent a message (ms); drives idle eviction. */
   private lastActivity = 0;
+  /** Armed once the match is over; releases the live room (see POST_MATCH_RELEASE_MS). */
+  private postMatchTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     state: DurableObjectState,
@@ -292,7 +305,11 @@ export class MatchRoom implements DurableObject {
   }
 
   /** Close sockets and drop the live room; the persisted record is untouched. */
-  private releaseRoom(): void {
+  private releaseRoom(code = 1001, reason = 'idle timeout'): void {
+    if (this.postMatchTimer !== null) {
+      clearTimeout(this.postMatchTimer);
+      this.postMatchTimer = null;
+    }
     // Forget the sockets BEFORE closing them: their close events route through
     // releaseSocket, whose "still the active socket?" guard must fail here —
     // otherwise a server-initiated close would count as player activity and
@@ -301,7 +318,7 @@ export class MatchRoom implements DurableObject {
     this.socketsByPlayer.clear();
     for (const ws of sockets) {
       try {
-        ws.close(1001, 'idle timeout');
+        ws.close(code, reason);
       } catch {
         /* already closing/closed */
       }
@@ -466,6 +483,15 @@ export class MatchRoom implements DurableObject {
       // anyone who reconnects, but there is nothing to resume after a restart
       // (see restoreRoom). Drop the record so the room URL can host a new match.
       this.state.storage.delete(ROOM_STORAGE_KEY).catch(logFailure);
+      // And release the live room a minute from now, so the URL is free for a
+      // new match even while the players' tabs stay open (their clients close
+      // on this instead of reconnecting — useRemoteMatch).
+      if (this.postMatchTimer === null) {
+        this.postMatchTimer = setTimeout(() => {
+          this.postMatchTimer = null;
+          this.releaseRoom(1000, 'match over');
+        }, POST_MATCH_RELEASE_MS);
+      }
       return;
     }
     const record: PersistedRoom = {
@@ -491,43 +517,50 @@ export class MatchRoom implements DurableObject {
     this.markActivity();
     void this.state.storage.setAlarm(Date.now() + IDLE_TIMEOUT_MS);
 
-    // If a previous socket is still bound to this playerId, evict it so the
-    // new socket becomes the sole sink. Its `close` will fire later but the
-    // guard below keeps it from disconnecting the superseding socket.
-    const previous = this.socketsByPlayer.get(playerId);
-    if (previous !== undefined && previous !== ws) {
-      try {
-        previous.close(4000, 'superseded by reconnect');
-      } catch {
-        /* already closing/closed */
+    // Make this socket the sink for `playerId`: at connect, and again on any
+    // identifying message (join / rejoin / spectate) that finds it is not —
+    // a `leave` on this socket gave the sink up, and a `join` after it on the
+    // same socket must get its welcome (K8; WsServer has always done this).
+    const attach = (): void => {
+      // If a previous socket is still bound to this playerId, evict it so the
+      // new socket becomes the sole sink. Its `close` will fire later but the
+      // guard in releaseSocket keeps it from disconnecting this one.
+      const previous = this.socketsByPlayer.get(playerId);
+      if (previous !== undefined && previous !== ws) {
+        try {
+          previous.close(4000, 'superseded by reconnect');
+        } catch {
+          /* already closing/closed */
+        }
       }
-    }
-    this.socketsByPlayer.set(playerId, ws);
+      this.socketsByPlayer.set(playerId, ws);
 
-    // The player is back (or was never away): cancel a running grace or stand
-    // the stand-in down BEFORE this socket becomes the sink.
-    this.steward?.noteReconnect(playerId);
+      // The player is back (or was never away): cancel a running grace or
+      // stand the stand-in down BEFORE this socket becomes the sink.
+      this.steward?.noteReconnect(playerId);
 
-    // Sink: server → this WebSocket. The runtime owns ws.send; we just
-    // adapt the typed ServerMessage.
-    server.connect(playerId, (msg: ServerMessage) => {
-      try {
-        ws.send(encodeServer(msg));
-      } catch (err) {
-        // Socket is closing/closed — drop the sink so future sends
-        // don't try again. Seat binding stays so rejoin works.
-        // Log for observability: Workers' runtime forwards console.error
-        // into `wrangler tail`. Includes the kind so a stuck or
-        // over-broadcasting server is debuggable.
-        console.error('[MatchRoom] ws.send failed', {
-          matchKey: this.matchKey,
-          playerId,
-          kind: msg.kind,
-          err: err instanceof Error ? err.message : String(err),
-        });
-        this.releaseSocket(ws, playerId);
-      }
-    });
+      // Sink: server → this WebSocket. The runtime owns ws.send; we just
+      // adapt the typed ServerMessage.
+      server.connect(playerId, (msg: ServerMessage) => {
+        try {
+          ws.send(encodeServer(msg));
+        } catch (err) {
+          // Socket is closing/closed — drop the sink so future sends
+          // don't try again. Seat binding stays so rejoin works.
+          // Log for observability: Workers' runtime forwards console.error
+          // into `wrangler tail`. Includes the kind so a stuck or
+          // over-broadcasting server is debuggable.
+          console.error('[MatchRoom] ws.send failed', {
+            matchKey: this.matchKey,
+            playerId,
+            kind: msg.kind,
+            err: err instanceof Error ? err.message : String(err),
+          });
+          this.releaseSocket(ws, playerId);
+        }
+      });
+    };
+    attach();
 
     // Inbound: WebSocket → server.handle.
     ws.addEventListener('message', (event: MessageEvent) => {
@@ -596,6 +629,13 @@ export class MatchRoom implements DurableObject {
       // scoring / deal invariant during the hand-end transition) would escape
       // the message listener uncaught and surface as an unhandled exception,
       // tearing down the connection/DO instead of a clean per-socket failure.
+      const kind = decoded.value.kind;
+      if (
+        (kind === 'join' || kind === 'rejoin' || kind === 'spectate') &&
+        this.socketsByPlayer.get(playerId) !== ws
+      ) {
+        attach();
+      }
       try {
         server.handle(decoded.value);
       } catch (err) {
@@ -612,9 +652,15 @@ export class MatchRoom implements DurableObject {
         }
         return;
       }
+      // A `leave` gave up this socket's claim on the id: the server dropped
+      // the sink, and mid-match a stand-in now owns it. Forget the socket so
+      // its eventual close cannot disconnect the stand-in's sink.
+      if (kind === 'leave' && this.socketsByPlayer.get(playerId) === ws) {
+        this.socketsByPlayer.delete(playerId);
+      }
       // A human is seated — top the table up with the configured bots so the
       // match can deal without waiting for four real connections.
-      if (decoded.value.kind === 'join') this.maybeFillBots();
+      if (kind === 'join') this.maybeFillBots();
     });
 
     // On close: drop the sink but preserve the seat binding so a

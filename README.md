@@ -35,7 +35,7 @@ src/
 │   ├── determinize.ts  — void-respecting determinization for MC bots
 │   ├── simulator.ts    — simulateToScoring: drives applyMove with policies
 │   ├── auction.ts      — Bridge auction state machine (legal calls, declarer)
-│   ├── doubleDummy.ts  — exact double-dummy solver (alpha-beta + Zobrist TT)
+│   ├── doubleDummy.ts  — exact double-dummy solver (alpha-beta + Zobrist TT, allocated on first solve)
 │   └── doubleDummyRef.ts — frozen reference oracle (differential test + bench only)
 ├── games/              — one declarative GameDef per game (40–170 lines each)
 │   ├── index.ts        — GAMES registry + ALL_GAMES
@@ -58,6 +58,7 @@ src/
 │   ├── bridgeBidder.ts  — constructive Standard-American auction bidding
 │   ├── bridgePersona.ts — playing-style dials (Standard / Dasher / Anchor)
 │   ├── bridgePlay.ts    — double-dummy PIMC card play (uses modules/doubleDummy)
+│   ├── bridgePlayLoader.ts — lazy import of bridgePlay (its own chunk); the Strategist's `prepare`
 │   ├── bridgeDeclarer.ts— declarer/defense heuristics layered on the solver
 │   └── bridgeLead.ts    — opening-lead engine
 ├── wire/                — Stage 3 wire format (see STAGE3_PROTOCOL.md)
@@ -175,7 +176,7 @@ npm run ui:build       # Production bundle into dist/
 npm run bundle:check   # Gate dist/assets against per-pattern gzipped size budgets
 npm run ui:preview     # Serve the production bundle on http://localhost:4173
 npm run worker:dev     # `wrangler dev` for the Cloudflare Worker (http://127.0.0.1:8787)
-npm run worker:deploy  # `wrangler deploy` (one-time `wrangler login` first)
+npm run worker:deploy  # `wrangler deploy` by hand (one-time `wrangler login`); CI deploys from tags — see STAGE3_PROTOCOL "Deploying"
 ```
 
 First-time Playwright setup: `npm run test:e2e:install` downloads
@@ -213,8 +214,12 @@ parity with the Stage 1 artifact, all nine games end-to-end:
   plays three server-side Tacticians immediately), then share the generated
   **invite link** — friends who open it land straight at the table (`#join`
   fragment, parsed at mount). A raw room URL can still be pasted by hand. The
-  transport appends this session's `playerId` to the socket URL, which the
-  Worker requires at the upgrade. The `useRemoteMatch` hook mirrors
+  transport appends this browser's per-room `playerId` (localStorage, so a
+  reopened invite reclaims the seat) to the socket URL, which the Worker
+  requires at the upgrade. The header has **leave table** (a stand-in bot
+  takes the seat mid-match) and **end match** (confirmed inline; ends it for
+  everyone); a finished match offers **play again** — a fresh room on the same
+  lobby with the same bots, whose invite shows in the waiting panel. The `useRemoteMatch` hook mirrors
   `useMatch`'s surface, so `RemoteApp` renders the full table — felt, hand
   fan, bid/pass/play widgets, scoreboards — from server pushes using the same
   presentational components as local mode (plus a thin `data/remoteView.ts`
@@ -253,7 +258,8 @@ Engine & modules
   serialization   — HandState / MatchState JSON round-trip, mid-trick restore, Wizard identity
   prng            — mulberry32 state capture resumes the exact stream
   memory, passMemory        — void inference; MC bots remember their own Hearts pass
-  determinize, determinizeBridge — hand-size preservation, void respect, specials; dummy/declarer knowledge
+  determinize, determinizeBridge — hand-size preservation, void respect, specials; dummy/declarer knowledge;
+                    the Whist flipped card over a reconstructed wire view, every seat
   simulator       — reaches scoring per game, all cards consumed, idempotent
   diminishingWhist — 7-6-5-4-3-2-1 cycle, 1-card hand completion, match termination
   spades, spadesSandbags    — partnership payoff, nil, spades-broken rule, the bag accumulator
@@ -267,6 +273,7 @@ Bridge
   bridgeLead, bridgeDeclarer, bridgeCardPlay, bridgePersona, bridgeReward — play engines + per-side reward
   bridgeBotStrength — Forecaster partnership outscores Random over 24 boards
   doubleDummy, doubleDummyDifferential — solver exactness; differential test against the frozen oracle
+  doubleDummyTable — no solver memory before the first solve (4 MB after); bridgePlay loads lazily
 Bots
   smoke           — every non-Strategist bot × every game × 25 hands (1125 hands across 9 games)
   strategist, strategistReasoning — completes every game; reasoning peek; cache invalidation;
@@ -280,22 +287,28 @@ Server (tests/server/)
   handSummary     — scoring push then deal (+2), moves rejected meanwhile, rejoin, dispose()
   snapshot        — snapshot/restore: identical views, PRNG continuity, re-armed hold, onCommit cadence
   presence        — per-seat presence on welcome/state; presence-only pushes; bot marks
-  seatSteward     — grace then stand-in; return cancels or supersedes; restore re-arms; stop()
+  seatSteward     — grace then stand-in; a mid-match leave skips the grace; return cancels or
+                    supersedes; restore re-arms; stop()
+  abandon         — wire v3 abandon: final state + matchOver{abandoned}, replays, hold dropped, snapshot
 Worker (tests/worker/)
   routing         — catalog mapping; lobby path regex; bot-count parsing
-  matchRoom       — the Durable Object under a fake runtime: persist, restore, sweep, purge, away-seat stand-in
+  matchRoom       — the Durable Object under a fake runtime: persist, restore, sweep, purge, away-seat stand-in,
+                    leave → join on one socket, mid-match leave, abandon, post-match release
 UI, node (tests/ui/ + tests/{handoff,persistence,replay,tournament})
   handoff, persistence (structural validation), replay (deal-splice), tournament (partnerships)
   inMemoryRemoteTransport, remoteTransport (withPlayerId), webSocketTransport (reconnect/backoff),
-  remoteView, inviteLink (hostile fragments), lobby (address normalization, create-match), auctionLedger
+  remoteView, inviteLink (hostile fragments), lobby (address normalization, create-match, room helpers),
+  auctionLedger, identity (per-room player ids), buildConfig (the VITE_LOBBY_URL fallback)
 UI, jsdom (tests/ui/*.tsx)
   components      — LiveAnnouncer ARIA, SpeechBubble, ShortcutsHint, PostHorn, show-all-hands warning
   networkTab, remoteTrickHold, remoteMatchReconnect, remoteAppStrictMode, remoteAppConnection,
-  remoteAppConnectionLost,
+  remoteAppConnectionLost, remoteApp (leave / end match / play again / identity), remotePassResubmit,
   replayRecorder
-e2e (Playwright, chromium desktop, production preview)
+e2e (Playwright on Chromium, production preview; projects `chromium` desktop + `mobile` iPhone 13)
   smoke, games (all nine reach the table), persistence, bridge (auction → dummy → play),
-  remote (invite link → bot-filled table → a card round-trips; spectator link)
+  remote (invite link → bot-filled table → a card round-trips; spectator link),
+  mobile (no horizontal scroll, four trick cards apart at 390 and 320 px, fan in reach, 44 px
+  tap targets, Settings fits on every tab, a remote table at phone width)
 ```
 
 Bot-strength regression numbers (`tests/botStrength.test.ts`: 30 matches to

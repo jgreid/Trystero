@@ -75,3 +75,39 @@ export async function createRemoteMatch(
   }
   return { matchId, wsUrl: url };
 }
+
+/**
+ * The lobby a room URL was minted by: the Worker that serves the room also
+ * serves create-match, so its origin (ws → http) is the lobby base. Null for
+ * an unparseable URL. Used by "Play again" when Settings has no lobby set.
+ */
+export function lobbyBaseForRoom(roomUrl: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(roomUrl.trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol === 'ws:') u.protocol = 'http:';
+  else if (u.protocol === 'wss:') u.protocol = 'https:';
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+  return u.origin;
+}
+
+/**
+ * The bot-seat count a room was created with (the `bots` param create-match
+ * echoes into the URL); 0 when absent or unreadable. Mirrors the Worker's
+ * `parseBotCount` clamp to 0–3.
+ */
+export function botCountFromRoomUrl(roomUrl: string): number {
+  let raw: string | null;
+  try {
+    raw = new URL(roomUrl.trim()).searchParams.get('bots');
+  } catch {
+    return 0;
+  }
+  if (raw === null || raw === '') return 0;
+  const n = Number(raw);
+  if (!Number.isInteger(n)) return 0;
+  return Math.max(0, Math.min(3, n));
+}

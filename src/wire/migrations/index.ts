@@ -15,10 +15,12 @@
 // should abort with `wire-version-mismatch` (the same behavior as today).
 //
 // The current state is intentional: no migrations exist because there
-// is exactly one supported wire version (v2). v1 was never released
-// publicly, so we don't carry a v1→v2 shim. When v3 lands, add a
-// `v2-to-v3.ts` module that exports `migrateClientV2ToV3` /
-// `migrateServerV2ToV3`, then wire those into the switch below.
+// is exactly one supported wire version (v3). v1 was never released
+// publicly. v2 → v3 has no shim either: a v2 browser could not read a v3
+// server's replies (its decoder rejects the v3 welcome), so accepting its
+// requests would only strand it — the handshake's `wire-version-mismatch`
+// ("reload" in the UI) is the right answer. A future bump that CAN be
+// bridged adds a `vN-to-vM.ts` module and wires it into the switch below.
 
 import { WIRE_VERSION } from '../types.js';
 

@@ -253,6 +253,200 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Fixed — phone layout (V3_HARDENING_PLAN E1)
+
+- **The felt stacks below 768 px (U1).** The table layout moves from inline
+  styles to `.t-felt` grid areas in `theme.css`. On desktop it is unchanged:
+  West | trick | East, with North above. Below 768 px it stacks: North, then
+  West and East side by side as compact panels (no face-down stacks or
+  speech; "N cards" as text), then a full-width trick area with a 240 px
+  floor, then the South strip. At 375 px the trick area used to be about
+  55 px wide and the four cards overlapped.
+- **Cards shrink instead of wrapping.** A new `table` card size reads
+  `--t-card-*` variables: 72 px wide at ≥ 768 px, 52 at ≥ 480, 44 below. It
+  is used by the hand fan and the trick area, so 13 cards fit in two rows of
+  seven at 375 px (it was four rows), and every card stays a ≥ 44 px tap
+  target.
+- **The fan is always in reach.** Below 768 px the action dock sticks to the
+  bottom of the viewport, clear of the home indicator (`viewport-fit=cover`
+  + `env(safe-area-inset-bottom)`).
+- **Side panels fit their row (K17).** The West/East panels fill the felt's
+  280 px row instead of a fixed 380 px that overflowed into the South strip.
+- **Header and Settings fit a phone.** The header wraps: at 390 px its two
+  buttons had made the page 425 px wide, which a mobile browser answers by
+  zooming the whole app out. The Settings modal pads `p-4 sm:p-7`, its tabs
+  wrap, and the Network inputs lose their 320 px minimum below `sm`.
+- **One trick counter.** "trick N / total" is a single element that CSS
+  moves from the felt's corner into the South strip on a phone.
+- **Home-screen ready.** `index.html` gains `theme-color`, a favicon, an
+  apple-touch-icon and `manifest.webmanifest`; `public/` holds the post-horn
+  icon as SVG plus 180/192/512 PNGs.
+- **Tests.** `e2e/mobile.spec.ts` runs in a new `mobile` Playwright project
+  (iPhone 13 metrics on Chromium; the desktop project ignores it). It checks:
+  no horizontal scroll on the welcome modal, the table and every Settings
+  tab, measured against the device width, since a zoomed-out page widens
+  `innerWidth` too; the four trick cards' boxes are disjoint at 390 and at
+  320 px; the fan is on screen at scroll 0, in at most two rows, with
+  ≥ 44 px cards; the Settings modal is inside the screen on every tab; a
+  remote table at phone width. The existing specs pass unchanged.
+
+### Added — a deploy workflow (V3_HARDENING_PLAN D1)
+
+- **One action per environment.** `.github/workflows/deploy.yml` deploys
+  the Worker and the UI together:
+  - a `v*` tag goes to production (`wrangler deploy`, Pages production
+    branch);
+  - a push to `main` goes to staging (`wrangler deploy --env staging`,
+    Pages `staging` alias);
+  - a manual dispatch goes to either.
+
+  Each run does the fast gates (typecheck, worker typecheck, lint, build,
+  bundle budget), then builds the UI with that environment's
+  `VITE_LOBBY_URL` and deploys the Worker with its `APP_ORIGIN` as
+  `ALLOWED_ORIGINS`. It then pushes `dist/` to Pages and polls `/healthz`.
+- **Staging has its own Worker.** `wrangler.toml` gains `[env.staging]`
+  (`trystero-staging`), a separate Worker with its own Durable Object
+  namespace.
+- **Config lives in repository settings.** Secrets
+  (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) and variables stay out
+  of the tree. The workflow is gated on a `DEPLOY_ENABLED` repository
+  variable, so it skips instead of failing until the owner has done the
+  one-time setup (STAGE3_PROTOCOL "Deploying"). A missing variable fails
+  the run with a message naming it.
+- **PR CI builds both Worker environments.** It runs
+  `wrangler deploy --dry-run` for each.
+- **The UI knows its own server.** `src/ui/data/buildConfig.ts` reads
+  `VITE_LOBBY_URL`. Settings → Network uses it when its lobby field is
+  empty (and shows it as the placeholder), so a deployed build's "Create
+  match" works without typing an address. Test: `ui/buildConfig.test.ts`.
+
+### Changed — wire v3: leave, abandon, rematch, identity (V3_HARDENING_PLAN B3/B4/B7/B8/B9, D8)
+
+- **`WIRE_VERSION` is 3.** A v2 client gets `wire-version-mismatch` at its
+  handshake. There is no v2 → v3 shim, because a v2 client could not read a v3
+  server's replies anyway. What changed:
+  - a new `abandon` message;
+  - `matchOver` now requires `reason: 'complete' | 'abandoned'` (plus
+    `abandonedBy`);
+  - a mid-match `leave` keeps the seat;
+  - `playerId` and `displayName` are capped at 64 characters
+    (`MAX_IDENTITY_LENGTH`). The Worker refuses a longer `?playerId=` at the
+    upgrade.
+
+  Tests: `wire/schema.test.ts` (abandon, the caps, a v2 handshake,
+  `matchOver.reason`), `wire/messages.test.ts`.
+- **Leaving no longer stalls the table (B3).** A mid-match `leave` used to
+  free the seat, and the other three waited for a stranger to join it. Now
+  the server keeps the binding, drops the sink (the seat reads `away`) and
+  tells `onSeatLeft` listeners. The seat steward skips the grace and seats
+  its stand-in at once. The same id coming back supersedes the stand-in, as
+  after a drop. Before the first deal and after the match, `leave` still
+  frees the seat.
+- **Any seated player can end the match for everyone.** `abandon` concludes
+  the match with `winners: []` at the current scores and drops a
+  hand-summary hold in progress (its deferred deal never lands). The server
+  pushes the final state, then `matchOver { reason: 'abandoned', abandonedBy }`.
+  That message is replayed to later rejoins and spectators, and `abandonedBy`
+  survives a snapshot. The remote header gains **leave table** and **end
+  match**; end match asks once, inline, before sending. An abandoned match
+  reads "Match ended early by Seat N" (or "You ended the match") and hides the
+  dock. Tests: `server/abandon.test.ts` (final state + matchOver to all
+  four, spectator refused, pre-deal abandon, replays, snapshot/restore, the
+  hold dropped, `reason: 'complete'` for a played-out match),
+  `server/seatSteward.test.ts` (a mid-match leave: stand-in at once, seat
+  kept, the return stands it down), `server/presence.test.ts` and
+  `server/rejoin.test.ts` (mid-match leave keeps the seat away; pre-deal
+  leave frees it — the previous assertions encoded the old semantics),
+  `ui/remoteApp.test.tsx`.
+- **Sink parity for `leave` (B9, K8).** `MatchRoom` and the e2e room server
+  now re-attach a socket as the sink on any `join` / `rejoin` / `spectate`
+  that finds it is not, as `WsServer` always has. Before, a `leave` then a
+  `join` on one socket seated a player with no sink. All three transports
+  also forget a socket that sent `leave`, so its later close cannot
+  disconnect the stand-in that now owns the id. Tests:
+  `worker/matchRoom.test.ts` (leave → join on one socket gets the second
+  welcome; a mid-match leave's stand-in keeps playing after the socket
+  closes, and the same id reclaims the seat; both fail without the fix).
+- **Play again (B4) and post-match release (D8, K9).** A concluded match
+  deletes its record at once, as before. `MatchRoom` now also releases the
+  live room `POST_MATCH_RELEASE_MS` (60 s) later, closing its sockets with
+  `1000 match over`, so the URL hosts a fresh match even while tabs stay
+  open. Before, four bound seats and the keepalive held it forever. After a
+  `matchOver` the hook closes its transport rather than reconnecting into
+  that next match. A finished match's banner offers **play again** to any
+  seated player: it creates a room with the same game and bot count (the
+  lobby from Settings, else the room URL's own Worker; the bot count from its
+  `bots` param) and moves the tab in, and the new invite shows in the waiting
+  panel. Tests: `worker/matchRoom.test.ts` (released a minute after an
+  abandon, then the URL boots fresh; released after a match played out by
+  four bots), `ui/remoteApp.test.tsx` (abandoned banner, no reconnect after
+  the release, play again hits `create-match?game=whist&bots=2` and switches
+  rooms), `ui/lobby.test.ts` (`lobbyBaseForRoom`, `botCountFromRoomUrl`).
+- **A reopened invite reclaims the seat (B7, U4/S5).** Player ids are per
+  room in localStorage (`trystero:identity:<origin+path>`,
+  `src/ui/data/identity.ts`). Before, they were per tab in sessionStorage,
+  so an invite reopened from a messaging app got `table-full` while the old
+  seat stayed bound. Ids are minted with `crypto.randomUUID()` (~41 random
+  bits before). A tab's pre-3.0 session id is adopted for its room, so a
+  reload across the upgrade keeps the seat. Two tabs of one browser on one
+  room are now one player. Tests: `ui/identity.test.ts`,
+  `ui/remoteApp.test.tsx` (a second mount with fresh sessionStorage connects
+  as the same player; another room is another player).
+- **Simultaneous Hearts passes stop showing a red banner (B8, K7).** When
+  another seat's pass commits while ours is in flight, ours bounces
+  `stale-state`. The hook now resubmits the same cards against the new
+  version, when the latest push still shows our selection awaiting, and does
+  not report the error. It retries at most three times (one per other seat).
+  Tests: `ui/remotePassResubmit.test.tsx`, against a real server with the
+  crossing forced by holding the bridge's inbound side (it fails without the
+  resubmit); a stale-state with nothing newer to build on is still reported.
+
+### Fixed — engine: wire-path Whist determinization and the solver's memory (V3_HARDENING_PLAN C1/C2)
+
+- **A wire-fed search bot can play Whist again (K5).** The Whist family's
+  flipped trump card lives in the dealer's hand, and `determinize` found its
+  holder by scanning the opponents' *real* hands — which a state
+  reconstructed from a `PlayerView` fills with placeholders. The card was
+  dropped from the unknown pool and never seated, so every non-dealer seat's
+  sample came up one card short: 0 of 40 Whist samples succeeded and the
+  Forecaster / Strategist degenerated to `legal[0]` behind any
+  `LocalClient` / `WsClient`. `Trump` gains a public `flippedCardHolder`,
+  stamped with the dealer by `flippedTrumpInitial` (Oh Hell and Wizard flip a
+  top-of-deck card no hand holds and leave it unset) and projected verbatim;
+  `determinize` seats the still-held card with that seat, and
+  `reconstructStateFromPlayerView` / `…SpectatorView` show the real card in
+  the holder's last slot until it is played. A local save from before the
+  stamp falls back to the scan, which is sound on real hands. Local play was
+  never affected (same samples, same RNG order). Tests:
+  `determinize.test.ts` (both Whist variants × four dealers × every seat,
+  over a JSON round-tripped projection: the dealer holds the flipped card,
+  sizes match, no placeholder or duplicate survives; a played flipped card is
+  seated nowhere — 8 of these fail without the fix), `wire/reconstruct.test.ts`
+  (seated and spectator reconstruction, a played card left on the table),
+  `serialization.test.ts` (the holder survives JSON and the projection; none
+  for Oh Hell / Wizard).
+- **16 MB less memory on first paint (K6).** The double-dummy solver's
+  transposition table — four `Int32Array(1 << 20)` at module scope — is now
+  allocated on the first solve, at 2^18 entries (4 MB), which covers the
+  production PIMC node cap of 600 k; `setDDTableBits` lets the dd bench keep
+  2^20. And the Strategist reaches `bridgePlay.ts` (PIMC, the solver, the
+  lead and declarer heuristics) through a dynamic import in
+  `bots/bridgePlayLoader.ts`, so it is its own `bridgePlay-*.js` chunk
+  (4.3 KB gz, budgeted at 6) and the main chunk drops 50.9 → 49.6 KB gz.
+  Bot moves stay synchronous: a new optional `BotStrategy.prepare(def)`
+  returns a promise while a bot has something to load, and the drivers that
+  can wait do — `useMatch` holds the bot turn until it resolves, the chunked
+  tournament runner and `LocalClient` load before acting (`prepareBots`
+  never rejects). A caller that does not wait still gets a legal move: until
+  the chunk is in, the Strategist plays the Tactician's card at Bridge and
+  starts the load; a failed load is remembered, so no driver retries it
+  every turn. The Bridge bidder stays in the main chunk (the Tactician's
+  auction uses it). Tests: `doubleDummyTable.test.ts` (no table memory and
+  under 1 MB of ArrayBuffers on import, 4 MB after the first solve; a resize
+  changes no result; importing the bot registry loads neither module;
+  `prepare` null off Bridge, a promise until loaded, null after; the
+  pre-load card is the Tactician's, the post-load one comes from PIMC).
+
 ### Tests
 
 - `server/handSummary.test.ts` (scoring push + hold, +2 across the boundary,

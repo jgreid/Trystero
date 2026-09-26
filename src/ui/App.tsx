@@ -115,6 +115,8 @@ export function App() {
         <RemoteApp
           settings={settings}
           onSwitchToLocal={() => setSettings({ ...settings, mode: 'local' })}
+          onLeaveRoom={() => setSettings({ ...settings, mode: 'local', remoteUrl: '' })}
+          onChangeRoom={(wsUrl) => setSettings({ ...settings, remoteUrl: wsUrl, remoteRole: 'seated' })}
         />
       </Suspense>
     );
@@ -557,7 +559,9 @@ function LocalApp({ settingsResult }: LocalAppProps) {
         internal fan (it's a card-selection UI), so we don't render HandFan
         during passing.
       */}
-      <div className="mt-4 flex flex-col items-center gap-3">
+      {/* `t-fan-dock`: below 768 px the dock sticks to the bottom of the
+          viewport (theme.css), so the cards are always in reach. */}
+      <div className="t-fan-dock mt-4 flex flex-col items-center gap-3">
         {humanIsPassing && (
           <PassPicker
             def={def}

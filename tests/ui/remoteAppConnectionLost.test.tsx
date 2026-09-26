@@ -38,6 +38,7 @@ beforeEach(() => {
   restore = installMockWebSocket();
   vi.useFakeTimers();
   window.sessionStorage.clear();
+  window.localStorage.clear();
 });
 
 afterEach(() => {

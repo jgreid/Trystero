@@ -14,7 +14,7 @@ import type {
   SeatIndex,
 } from '../../core/types.js';
 import { mulberry32 } from '../../modules/prng.js';
-import type { BotContext, BotStrategy } from '../../bots/types.js';
+import { prepareBots, type BotContext, type BotStrategy } from '../../bots/types.js';
 import { BOTS, randomCall } from '../../bots/index.js';
 import type { SeatStrategyId } from './persistence.js';
 
@@ -190,7 +190,8 @@ export interface RunOptions {
 
 /**
  * Synchronous run — finishes in one tick. Use for N ≤ 50 or for non-UI
- * contexts. Returns the full result array.
+ * contexts. Returns the full result array. It cannot wait for a lazily loaded
+ * bot engine: await `prepareBots` first, or such a bot plays its fallback.
  */
 export function runTournamentSync(opts: RunOptions): HandResult[] {
   const bots = resolveBots(opts.seats);
@@ -224,6 +225,9 @@ export function runTournamentChunked(
   const results: HandResult[] = [];
 
   const done = new Promise<HandResult[]>((resolve) => {
+    // Load any lazy bot engine first (the Strategist's Bridge play) so the
+    // run is played at full strength; `prepareBots` never rejects.
+    void prepareBots(bots, opts.def).then(runNextChunk);
     function runNextChunk() {
       if (aborted) {
         resolve(results);
@@ -242,7 +246,6 @@ export function runTournamentChunked(
         resolve(results);
       }
     }
-    runNextChunk();
   });
 
   return {

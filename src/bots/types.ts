@@ -19,4 +19,18 @@ export interface BotStrategy {
   readonly choosePass?: (ctx: BotContext) => readonly Card[];
   /** Bridge: choose an auction call. Optional — drivers fall back to randomCall. */
   readonly chooseCall?: (ctx: BotContext) => Call;
+  /**
+   * Optional: load code this bot needs to play `def` at full strength (a lazy
+   * chunk). Returns a promise while there is something to wait for, `null`
+   * when the bot is ready (or there is nothing to load, or loading already
+   * failed). Drivers that can wait — the local UI loop, the tournament runner,
+   * `LocalClient` — call it before a move; the choose* methods never throw for
+   * want of it, they degrade to a weaker legal move.
+   */
+  readonly prepare?: (def: GameDef) => Promise<void> | null;
+}
+
+/** Wait until every bot is ready for `def` (see `BotStrategy.prepare`). Never rejects. */
+export async function prepareBots(bots: readonly BotStrategy[], def: GameDef): Promise<void> {
+  await Promise.all(bots.map((b) => b.prepare?.(def)?.catch(() => undefined)));
 }

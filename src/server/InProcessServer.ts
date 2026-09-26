@@ -15,6 +15,14 @@
 //     a SpectatorView (no hand, masked passing). Spectators don't consume
 //     seats and don't gate match start.
 //
+// Wire v3 surfaces:
+//   - `leave` mid-match keeps the seat bound (the other three are mid-hand)
+//     and tells `onSeatLeft` listeners — the host's seat steward hands the
+//     seat to a stand-in at once. Before the deal or after the match it frees
+//     the seat as before.
+//   - `abandon`: any seated player concludes the match with no winners;
+//     `matchOver` carries `reason: 'abandoned'` and `abandonedBy`.
+//
 // Presence: every `welcome` / `state` carries a per-seat `presence` tuple
 // (connected / away / bot / empty — see wire/types.ts), and a change that
 // only affects presence (a seated player's sink attached or dropped, a bot
@@ -43,6 +51,7 @@ import {
   validateMove,
 } from '../wire/index.js';
 import type {
+  ClientAbandon,
   ClientJoin,
   ClientLeave,
   ClientMessage,
@@ -52,6 +61,7 @@ import type {
   ClientSpectate,
   PlayerId,
   SeatPresence,
+  ServerMatchOver,
   ServerMessage,
 } from '../wire/types.js';
 
@@ -107,6 +117,11 @@ export interface ServerSnapshot {
    * hand waiting on the timer. `restore` re-arms the pause.
    */
   readonly pendingAdvance: { readonly match: MatchState; readonly hand: HandState } | null;
+  /**
+   * The seat whose player abandoned the match (wire v3), when it was. Absent
+   * otherwise, so older snapshots read the same.
+   */
+  readonly abandonedBy?: SeatIndex;
 }
 
 export type TraceEvent =
@@ -130,6 +145,10 @@ export class InProcessServer {
    * `presence()` only.
    */
   private readonly botDriven = new Set<PlayerId>();
+  /** Set when a seated player abandoned the match (see `handleAbandon`). */
+  private abandonedBy: SeatIndex | null = null;
+  /** Hosts' hooks for a mid-match `leave` (the seat steward). */
+  private readonly seatLeftListeners = new Set<(playerId: PlayerId, seat: SeatIndex) => void>();
   /**
    * The next hand, already finalized + dealt, waiting out the hand-summary
    * pause. Computed eagerly at the hand-ending move so the timer can't throw
@@ -170,6 +189,7 @@ export class InProcessServer {
     server.stateVersion = snap.stateVersion;
     for (const [seat, pid] of snap.seatBindings) server.seatBindings.set(seat, pid);
     for (const [pid, seq] of snap.lastSeqByPlayer) server.lastSeqByPlayer.set(pid, seq);
+    if (snap.abandonedBy !== undefined) server.abandonedBy = snap.abandonedBy;
     if (snap.pendingAdvance !== null) {
       server.scheduleAdvance(snap.pendingAdvance.match, snap.pendingAdvance.hand);
     } else if (snap.hand?.phase.kind === 'scoring' && snap.match.winners === null) {
@@ -197,6 +217,19 @@ export class InProcessServer {
         this.pendingAdvance !== null
           ? { match: this.pendingAdvance.match, hand: this.pendingAdvance.hand }
           : null,
+      ...(this.abandonedBy !== null ? { abandonedBy: this.abandonedBy } : {}),
+    };
+  }
+
+  /**
+   * Subscribe to mid-match `leave`s: the seat stays bound and away, and the
+   * listener (the host's seat steward) decides who plays it. Returns an
+   * unsubscribe function.
+   */
+  onSeatLeft(listener: (playerId: PlayerId, seat: SeatIndex) => void): () => void {
+    this.seatLeftListeners.add(listener);
+    return () => {
+      this.seatLeftListeners.delete(listener);
     };
   }
 
@@ -256,6 +289,9 @@ export class InProcessServer {
       case 'leave':
         this.handleLeave(msg);
         return;
+      case 'abandon':
+        this.handleAbandon(msg);
+        return;
       case 'move':
         this.handleMove(msg);
         return;
@@ -275,9 +311,14 @@ export class InProcessServer {
     return this.seatBindings.size;
   }
 
-  /** Whether the match has concluded. */
+  /** Whether the match has concluded (played out or abandoned). */
   isOver(): boolean {
     return this.match.winners !== null;
+  }
+
+  /** Whether a player ended the match early with `abandon`. */
+  isAbandoned(): boolean {
+    return this.abandonedBy !== null;
   }
 
   /** Read-only access to current match state (for demos / inspection). */
@@ -456,11 +497,7 @@ export class InProcessServer {
     // silence: no move is ever accepted (`match-over`) and clients that key
     // "done" off this message (WsClient.done$, LocalClient.isDone) hang.
     if (this.match.winners !== null) {
-      this.sendTo(msg.playerId, {
-        kind: 'matchOver',
-        winners: this.match.winners,
-        finalScores: this.match.cumulativeScores,
-      });
+      this.sendTo(msg.playerId, this.matchOverMessage(this.match.winners));
     }
   }
 
@@ -508,11 +545,7 @@ export class InProcessServer {
     // If the match has already concluded, replay the matchOver so a fresh
     // reconnect can render the terminal screen rather than hanging.
     if (this.match.winners !== null) {
-      this.sendTo(msg.playerId, {
-        kind: 'matchOver',
-        winners: this.match.winners,
-        finalScores: this.match.cumulativeScores,
-      });
+      this.sendTo(msg.playerId, this.matchOverMessage(this.match.winners));
     }
   }
 
@@ -550,27 +583,32 @@ export class InProcessServer {
     // If the match has already concluded, replay the matchOver so a
     // spectator that joins post-game sees the result.
     if (this.match.winners !== null) {
-      this.sendTo(msg.playerId, {
-        kind: 'matchOver',
-        winners: this.match.winners,
-        finalScores: this.match.cumulativeScores,
-      });
+      this.sendTo(msg.playerId, this.matchOverMessage(this.match.winners));
     }
   }
 
   private handleLeave(msg: ClientLeave): void {
-    // `leave` frees the seat unconditionally, even mid-hand. This is a
-    // deliberate reference-server simplification: with no server-side bot
-    // backfill, a freed seat mid-hand stalls turn progression until a NEW
-    // player `join`s and takes that seat (handleJoin assigns the lowest free
-    // seat) and resumes play. A client that only wants to pause should drop the
-    // transport (a `disconnect`, which keeps the binding for `rejoin`) rather
-    // than `leave`. Production deployments that need graceful mid-hand exit
-    // should add bot backfill or a match-abort transition (see STAGE3_PROTOCOL).
+    const seat = this.seatFor(msg.playerId);
+    // Mid-match (dealt, not concluded) a seated player's `leave` keeps the
+    // seat: freeing it would stall the other three until a stranger joined.
+    // The binding stays, the sink goes (the seat reads `away`), and the
+    // host's seat steward hands it to a stand-in at once; the same id coming
+    // back supersedes the stand-in like any reconnect. The seq cursor goes
+    // with the sink — a returning client starts counting afresh.
+    if (seat !== undefined && this.hand !== null && this.match.winners === null) {
+      const hadSink = this.sinks.delete(msg.playerId);
+      if (this.lastSeqByPlayer.delete(msg.playerId)) this.opts.onCommit?.();
+      if (hadSink && !this.botDriven.has(msg.playerId)) this.broadcastPresence();
+      for (const listener of [...this.seatLeftListeners]) listener(msg.playerId, seat);
+      return;
+    }
+    // Otherwise — before the first deal, or once the match is over — `leave`
+    // frees the seat, so the waiting room (or a finished table) has room for
+    // someone else.
     let changed = false;
-    for (const [seat, pid] of this.seatBindings) {
+    for (const [s, pid] of this.seatBindings) {
       if (pid === msg.playerId) {
-        this.seatBindings.delete(seat);
+        this.seatBindings.delete(s);
         changed = true;
       }
     }
@@ -590,6 +628,38 @@ export class InProcessServer {
       this.opts.onCommit?.();
       this.broadcastPresence(); // a seat is empty now
     }
+  }
+
+  /**
+   * Any seated player ends the match for everyone (wire v3). The match is
+   * concluded with no winners at its current scores; a hand-summary hold in
+   * progress is dropped (its deferred deal is never played). The table sees
+   * the final `state` and then `matchOver { reason: 'abandoned' }`.
+   */
+  private handleAbandon(msg: ClientAbandon): void {
+    const seat = this.seatFor(msg.playerId);
+    if (seat === undefined) {
+      this.sendTo(msg.playerId, {
+        kind: 'error',
+        code: 'not-your-turn',
+        message: `only a seated player can abandon the match`,
+      });
+      return;
+    }
+    if (this.match.winners !== null) {
+      this.sendTo(msg.playerId, { kind: 'error', code: 'match-over', message: 'match is concluded' });
+      return;
+    }
+    if (this.pendingAdvance !== null) {
+      if (this.pendingAdvance.timer !== null) clearTimeout(this.pendingAdvance.timer);
+      this.pendingAdvance = null;
+    }
+    this.abandonedBy = seat;
+    this.match = { ...this.match, winners: [] };
+    this.stateVersion += 1;
+    this.opts.onCommit?.();
+    this.broadcastState();
+    this.broadcast(this.matchOverMessage([]));
   }
 
   private handlePing(msg: ClientPing): void {
@@ -737,11 +807,7 @@ export class InProcessServer {
     if (nextMatch.winners) {
       // Broadcast final state then matchOver.
       this.broadcastState();
-      this.broadcast({
-        kind: 'matchOver',
-        winners: nextMatch.winners,
-        finalScores: nextMatch.cumulativeScores,
-      });
+      this.broadcast(this.matchOverMessage(nextMatch.winners));
       return;
     }
 
@@ -763,6 +829,18 @@ export class InProcessServer {
   }
 
   // ─── Helpers ───────────────────────────────────────────────────────────
+
+  private matchOverMessage(winners: readonly SeatIndex[]): ServerMatchOver {
+    return this.abandonedBy !== null
+      ? {
+          kind: 'matchOver',
+          winners,
+          finalScores: this.match.cumulativeScores,
+          reason: 'abandoned',
+          abandonedBy: this.abandonedBy,
+        }
+      : { kind: 'matchOver', winners, finalScores: this.match.cumulativeScores, reason: 'complete' };
+  }
 
   private seatFor(playerId: PlayerId): SeatIndex | undefined {
     for (const [seat, pid] of this.seatBindings) {

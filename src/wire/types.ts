@@ -47,12 +47,21 @@ export interface Vulnerability {
  *   2 — added rejoin + spectate; welcome/state carry a discriminated `view`
  *       (PlayerView | SpectatorView | null) instead of `hand`; welcome seat
  *       is nullable for spectators; welcome.resumed flags reconnections.
+ *       (Later additive: per-seat `presence` on welcome/state.)
+ *   3 — the 3.0.0 hardening release: `abandon` (any seated player ends the
+ *       match for everyone), `matchOver.reason` (+ `abandonedBy`), a
+ *       mid-match `leave` keeps the seat for a stand-in instead of freeing
+ *       it, and `playerId` / `displayName` are capped at
+ *       `MAX_IDENTITY_LENGTH` characters.
  */
-export const WIRE_VERSION = 2 as const;
+export const WIRE_VERSION = 3 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
 export type PlayerId = string;
+
+/** Longest `playerId` / `displayName` the schema accepts (wire v3). */
+export const MAX_IDENTITY_LENGTH = 64;
 
 // ─── Projected phases ───────────────────────────────────────────────────────
 //
@@ -260,9 +269,26 @@ export interface ClientSpectate {
   readonly displayName?: string;
 }
 
-/** Client signals it's leaving. Server releases the seat. */
+/**
+ * Client signals it's leaving. Before the first deal, or once the match is
+ * over, the server releases the seat. Mid-match (wire v3) the seat is NOT
+ * freed — three other players are mid-hand — and the host's seat steward
+ * hands it to a stand-in bot at once; the same `playerId` coming back later
+ * supersedes the stand-in, exactly as after a dropped connection.
+ */
 export interface ClientLeave {
   readonly kind: 'leave';
+  readonly playerId: PlayerId;
+}
+
+/**
+ * Any seated player ends the match for everyone (wire v3). The server
+ * concludes it with no winners and broadcasts `state` then `matchOver` with
+ * `reason: 'abandoned'`; a host that persists rooms forgets the record, so the
+ * room URL can host a fresh match.
+ */
+export interface ClientAbandon {
+  readonly kind: 'abandon';
   readonly playerId: PlayerId;
 }
 
@@ -293,6 +319,7 @@ export type ClientMessage =
   | ClientRejoin
   | ClientSpectate
   | ClientLeave
+  | ClientAbandon
   | ClientMove
   | ClientPing;
 
@@ -328,9 +355,8 @@ export interface ServerWelcome {
   readonly match: MatchView;
   readonly view: AnyView | null;
   /**
-   * Per-seat presence at the time of this message. Optional on the wire so a
-   * client can still read pushes from a server that predates it (an additive
-   * field within wire v2); the reference server always sends it.
+   * Per-seat presence at the time of this message. Optional on the wire (it
+   * arrived additively late in wire v2); the reference server always sends it.
    */
   readonly presence?: SeatTuple<SeatPresence>;
 }
@@ -382,11 +408,18 @@ export interface ServerPong {
   readonly serverTimestamp: number;
 }
 
+/** How a match ended: played to its target, or ended early by a player. */
+export type MatchEndReason = 'complete' | 'abandoned';
+
 /** Match concluded. */
 export interface ServerMatchOver {
   readonly kind: 'matchOver';
+  /** Empty for an abandoned match. */
   readonly winners: readonly SeatIndex[];
   readonly finalScores: SeatTuple<number>;
+  readonly reason: MatchEndReason;
+  /** The seat whose player abandoned the match (`reason: 'abandoned'` only). */
+  readonly abandonedBy?: SeatIndex;
 }
 
 export type ServerMessage =

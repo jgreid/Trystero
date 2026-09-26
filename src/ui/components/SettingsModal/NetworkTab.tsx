@@ -6,6 +6,7 @@ import type { GameId } from '../../data/gameCatalog.js';
 import { GAME_CATALOG } from '../../data/gameCatalog.js';
 import { buildInviteLink } from '../../data/inviteLink.js';
 import { createRemoteMatch } from '../../data/lobby.js';
+import { BUILT_IN_LOBBY_URL, effectiveLobbyUrl } from '../../data/buildConfig.js';
 import type { MatchMode, RemoteRole } from '../../data/persistence.js';
 import { Row } from './primitives.js';
 
@@ -14,7 +15,6 @@ const inputStyle: React.CSSProperties = {
   color: 'var(--t-text)',
   borderColor: 'var(--t-border-mid)',
   fontFamily: 'JetBrains Mono, monospace',
-  minWidth: 320,
 };
 
 const pickerButtonStyle = (active: boolean): React.CSSProperties => ({
@@ -62,6 +62,9 @@ export function NetworkTab({
   const [watchLink, setWatchLink] = useState<string | null>(null);
 
   const gameName = GAME_CATALOG[gameId].def.name;
+  // A deployed build carries its own lobby (VITE_LOBBY_URL); the field
+  // overrides it when filled in.
+  const lobby = effectiveLobbyUrl(lobbyUrl);
 
   const create = async () => {
     setBusy(true);
@@ -69,7 +72,7 @@ export function NetworkTab({
     setInvite(null);
     setWatchLink(null);
     try {
-      const { wsUrl } = await createRemoteMatch(lobbyUrl, gameId, bots);
+      const { wsUrl } = await createRemoteMatch(lobby, gameId, bots);
       // Point remote mode at the fresh room, but DON'T flip the mode here —
       // flipping unmounts this modal (App swaps to RemoteApp) and would
       // vanish the invite link before it can be copied. Creating a match
@@ -124,14 +127,18 @@ export function NetworkTab({
 
       <Row
         label="Lobby server"
-        hint="The deployed Worker (or wrangler dev) that mints matches."
+        hint={
+          BUILT_IN_LOBBY_URL !== ''
+            ? 'Leave empty to use this build\'s own server; fill in to use another Worker (or wrangler dev).'
+            : 'The deployed Worker (or wrangler dev) that mints matches.'
+        }
       >
         <input
           type="text"
           value={lobbyUrl}
           onChange={(e) => onChangeLobbyUrl(e.target.value)}
-          placeholder="http://127.0.0.1:8787"
-          className="rounded-sm border px-3 py-1.5 text-sm"
+          placeholder={BUILT_IN_LOBBY_URL !== '' ? BUILT_IN_LOBBY_URL : 'http://127.0.0.1:8787'}
+          className="rounded-sm border px-3 py-1.5 text-sm w-full min-w-0 sm:min-w-80"
           style={inputStyle}
         />
       </Row>
@@ -160,7 +167,7 @@ export function NetworkTab({
           <button
             type="button"
             onClick={() => void create()}
-            disabled={busy || lobbyUrl.trim() === ''}
+            disabled={busy || lobby === ''}
             className="rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest disabled:opacity-40"
             style={pickerButtonStyle(true)}
           >
@@ -180,7 +187,7 @@ export function NetworkTab({
                   value={invite}
                   onFocus={(e) => e.currentTarget.select()}
                   aria-label="Invite link"
-                  className="rounded-sm border px-3 py-1.5 text-xs"
+                  className="rounded-sm border px-3 py-1.5 text-xs w-full min-w-0 sm:min-w-80"
                   style={inputStyle}
                 />
                 <button
@@ -200,7 +207,7 @@ export function NetworkTab({
                     value={watchLink}
                     onFocus={(e) => e.currentTarget.select()}
                     aria-label="Spectator link"
-                    className="rounded-sm border px-3 py-1.5 text-xs"
+                    className="rounded-sm border px-3 py-1.5 text-xs w-full min-w-0 sm:min-w-80"
                     style={inputStyle}
                   />
                   <button
@@ -257,7 +264,7 @@ export function NetworkTab({
           value={remoteUrl}
           onChange={(e) => onChangeRemoteUrl(e.target.value)}
           placeholder="ws://127.0.0.1:8787/match/whist/lobby1/ws"
-          className="rounded-sm border px-3 py-1.5 text-sm"
+          className="rounded-sm border px-3 py-1.5 text-sm w-full min-w-0 sm:min-w-80"
           style={inputStyle}
         />
       </Row>

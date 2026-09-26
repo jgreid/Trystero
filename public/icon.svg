@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Trystero: the muted post horn (src/ui/components/PostHorn.tsx), gold on night navy. -->
+  <rect width="64" height="64" rx="12" fill="#06080f"/>
+  <g fill="#c9a961">
+    <path d="M 12 32 Q 12 18 26 18 L 42 18 Q 56 18 56 30 L 56 36 Q 56 42 50 42 L 44 42 L 44 36 L 50 36 L 50 30 Q 50 24 42 24 L 26 24 Q 18 24 18 32 Q 18 40 26 40 L 32 40 L 32 46 L 26 46 Q 12 46 12 32 Z"/>
+    <rect x="36" y="14" width="4" height="34" transform="rotate(35 38 31)"/>
+    <circle cx="14" cy="32" r="3"/>
+  </g>
+</svg>

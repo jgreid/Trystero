@@ -27,7 +27,10 @@ export const biddingPhaseFor = (firstBidder: SeatIndex): HandPhase => ({
 /**
  * Whist-family initial state: the dealer's last-dealt card is flipped and its
  * suit becomes trump. In a left-to-right round-robin deal, that card is the
- * last entry in the dealer's hand. `gameId` is only used for the error message.
+ * last entry in the dealer's hand. The dealer is stamped as the card's
+ * `flippedCardHolder` (public: everyone saw it dealt), which is what lets a
+ * wire-fed bot's determinization seat it. `gameId` is only used for the error
+ * message.
  */
 export const flippedTrumpInitial =
   (gameId: string) =>
@@ -36,7 +39,7 @@ export const flippedTrumpInitial =
     if (!dealerHand || dealerHand.length === 0) throw new Error(`${gameId}: dealer has no hand`);
     const flipped = dealerHand[dealerHand.length - 1]!;
     return {
-      trump: { suit: flipped.suit, ineligible: null, flippedCard: flipped },
+      trump: { suit: flipped.suit, ineligible: null, flippedCard: flipped, flippedCardHolder: dealer },
       breakStatus: {},
       bids: [null, null, null, null],
       phase: freshPlayingPhase,

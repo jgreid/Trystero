@@ -318,10 +318,26 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     [],
   );
 
+  // Bumped when a bot's lazily loaded engine arrives, re-running the turn effect.
+  const [botPrepTick, setBotPrepTick] = useState(0);
+
   useEffect(() => {
     if (!currentBotSeat) return;
     if (paused && stepCounter === consumedStepRef.current) return;
     const { seat, strategy } = currentBotSeat;
+    // The Strategist's Bridge play is a lazy chunk: wait for it (a no-op for
+    // every other bot and game) rather than play this turn at fallback strength.
+    const loading = strategy.prepare?.(def);
+    if (loading) {
+      let live = true;
+      const bump = (): void => {
+        if (live) setBotPrepTick((t) => t + 1);
+      };
+      loading.then(bump, bump);
+      return () => {
+        live = false;
+      };
+    }
     const stepAtSchedule = stepCounter;
     const delay = BOT_SPEED_MS[botSpeed] + (trickHoldActive ? TRICK_HOLD_MS : 0);
     const handle = window.setTimeout(() => {
@@ -355,7 +371,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       }
     }, delay);
     return () => window.clearTimeout(handle);
-  }, [currentBotSeat, hand, def, botSpeed, paused, stepCounter, trickHoldActive, onBotMove]);
+  }, [currentBotSeat, hand, def, botSpeed, paused, stepCounter, trickHoldActive, onBotMove, botPrepTick]);
 
   // ─── Reset ───────────────────────────────────────────────────────────────
   const reset = useCallback(

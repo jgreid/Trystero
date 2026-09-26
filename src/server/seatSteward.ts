@@ -18,6 +18,11 @@
 //      own `rejoin` lands on a seat that is theirs again. A return inside
 //      the grace just cancels the timer.
 //
+// A mid-match `leave` (wire v3) skips the grace: the player said they are
+// going, so the server keeps the seat and tells the steward (`onSeatLeft`),
+// and a stand-in takes it at once. Coming back later under the same id still
+// supersedes the stand-in.
+//
 // After a host restart every seated human is away until they reconnect, so
 // `armAllAway` starts the grace for each of them; the ones who come back
 // cancel it, the rest get stand-ins. Which seats are fill bots is the host's
@@ -133,6 +138,13 @@ export function attachSeatSteward(server: InProcessServer, opts: SeatStewardOpti
     );
   };
 
+  // A mid-match `leave`: no grace — the player said they are going.
+  const offSeatLeft = server.onSeatLeft((playerId) => {
+    if (stopped || standIns.has(playerId) || server.isBotDriven(playerId)) return;
+    cancelGrace(playerId);
+    takeover(playerId);
+  });
+
   return {
     noteDisconnect,
     noteReconnect(playerId) {
@@ -160,6 +172,7 @@ export function attachSeatSteward(server: InProcessServer, opts: SeatStewardOpti
     },
     stop() {
       stopped = true;
+      offSeatLeft();
       for (const t of graces.values()) clearTimeout(t);
       graces.clear();
       for (const [pid, s] of standIns) {

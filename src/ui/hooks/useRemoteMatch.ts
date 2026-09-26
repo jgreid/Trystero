@@ -35,6 +35,21 @@
 // welcome — flushed when the server's stateVersion still matches, discarded
 // as stale otherwise; no timer ever clears it (`cancelPending()` is the only
 // explicit cancel).
+//
+// Simultaneous Hearts passes (B8): the server serialises pass commits with
+// exact optimistic concurrency, so when two humans pass at once the second
+// pass bounces `stale-state` against the first one's commit. That is not the
+// player's mistake: if the latest push still shows our selection awaiting, the
+// hook resubmits the same cards against the current version and never reports
+// the error. At most three resubmits per pass — only three other seats can
+// commit ahead of us.
+//
+// Match end (wire v3): the `matchOver` message says why (`complete` or
+// `abandoned`, with the seat that abandoned) and is exposed as `matchEnd`.
+// Once it has arrived there is nothing left to resume, so a later drop — the
+// Worker releases a finished room a minute after its end — closes the
+// transport instead of reconnecting: a reconnect would land in a fresh match
+// at the same URL and pull the viewer off the result screen.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
@@ -48,6 +63,7 @@ import type {
   AnyView,
   ClientMessage,
   ClientMove,
+  MatchEndReason,
   MatchView,
   PlayerId,
   SeatPresence,
@@ -86,6 +102,14 @@ export interface UseRemoteMatchOptions {
   readonly trickHoldMs?: number;
 }
 
+/** How the match ended, from the server's `matchOver`. */
+export interface RemoteMatchEnd {
+  readonly reason: MatchEndReason;
+  /** The seat whose player abandoned the match (`reason: 'abandoned'`). */
+  readonly abandonedBy: SeatIndex | null;
+  readonly winners: readonly SeatIndex[];
+}
+
 export interface UseRemoteMatchResult {
   /** Server-authoritative match state (null until welcome arrives). */
   readonly match: MatchState | null;
@@ -113,6 +137,8 @@ export interface UseRemoteMatchResult {
    * hold — it is not game state.
    */
   readonly presence: SeatTuple<SeatPresence> | null;
+  /** Set once the server's `matchOver` arrives (replayed on a rejoin). */
+  readonly matchEnd: RemoteMatchEnd | null;
   /** Submit a move. False if not connected, not our turn, or no view yet. */
   submit(move: Move): boolean;
   /**
@@ -123,8 +149,14 @@ export interface UseRemoteMatchResult {
   cancelPending(): void;
   /** Send a ping. Server replies with pong (caller can wire latency display). */
   ping(): void;
-  /** Send a leave message and close the transport. */
+  /**
+   * Send a leave message and close the transport. Mid-match the server keeps
+   * the seat and a stand-in plays it; before the deal or after the match the
+   * seat is freed.
+   */
   leave(): void;
+  /** End the match for everyone (wire v3 `abandon`). False if not seated or not connected. */
+  abandon(): boolean;
   /** Skip the current backoff and try to reconnect now (no-op on transports without it). */
   reconnectNow(): void;
 }
@@ -162,6 +194,9 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   const [trickHoldActive, setTrickHoldActive] = useState(false);
   const [reconnectAttempt, setReconnectAttempt] = useState(transport.attempt ?? 0);
   const [presence, setPresence] = useState<SeatTuple<SeatPresence> | null>(null);
+  const [matchEnd, setMatchEnd] = useState<RemoteMatchEnd | null>(null);
+  // Mirror for the status listener: after the match there is nothing to resume.
+  const matchEndedRef = useRef(false);
 
   const seqRef = useRef(0);
   const lastSentVersionRef = useRef(0);
@@ -176,6 +211,11 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   // the move's `basedOnStateVersion` (i.e. the server never received the
   // original submit). Otherwise it's stale and we drop it.
   const pendingMoveRef = useRef<ClientMove | null>(null);
+  // The last move sent (for B8's pass resubmit) and the latest view the server
+  // pushed — even one the trick hold is still buffering.
+  const lastMoveRef = useRef<ClientMove | null>(null);
+  const passRetriesRef = useRef(0);
+  const latestViewRef = useRef<AnyView | null>(null);
   // The rejoin-failed / unknown-player fallback fires at most once per
   // connection (re-armed on every 'open' and every welcome). Against the
   // reference servers no loop is possible; this guards any transport whose
@@ -244,12 +284,16 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
       // A queued move built on the old server's version must never auto-flush
       // on a coincidental match against a fresh table.
       pendingMoveRef.current = null;
+      lastMoveRef.current = null;
+      latestViewRef.current = null;
       setConnected(false);
       setView(null);
       setMatchView(null);
       setSeat(null);
       setStateVersion(0);
       setPresence(null);
+      setMatchEnd(null);
+      matchEndedRef.current = false;
       clearHold();
       shownTricksRef.current = 0;
     };
@@ -287,6 +331,33 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
       }
     };
 
+    // B8: a pass that lost the race to another seat's commit goes again,
+    // unchanged, against the version that commit produced — if the server
+    // still shows our selection awaiting. Returns true when it did.
+    const resubmitStalePass = (seq: number | undefined): boolean => {
+      const last = lastMoveRef.current;
+      const latest = latestViewRef.current;
+      if (last === null || seq !== last.seq || last.move.kind !== 'passSelect') return false;
+      if (latest === null || !isSeatedView(latest) || latest.phase.kind !== 'passing') return false;
+      if (latest.phase.selections[latest.seat].state !== 'awaiting') return false;
+      if (stateVersionRef.current === last.basedOnStateVersion) return false; // nothing newer to build on
+      if (passRetriesRef.current >= 3) return false;
+      passRetriesRef.current += 1;
+      const retry: ClientMove = {
+        ...last,
+        seq: seqRef.current++,
+        basedOnStateVersion: stateVersionRef.current,
+      };
+      try {
+        transport.send(retry);
+      } catch {
+        return false;
+      }
+      lastMoveRef.current = retry;
+      lastSentVersionRef.current = retry.basedOnStateVersion;
+      return true;
+    };
+
     const offMsg = transport.onMessage((msg) => {
       onMessageRef.current?.(msg);
       switch (msg.kind) {
@@ -302,6 +373,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           setStateVersion(msg.stateVersion);
           setPresence(msg.presence ?? null);
           stateVersionRef.current = msg.stateVersion;
+          latestViewRef.current = msg.view;
           lastSentVersionRef.current = 0;
           setConnected(true);
           // The queued-move contract: the queue is resolved ONLY here. Equal
@@ -330,15 +402,21 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           // Latest version the server has told us about (drives `rejoin`'s
           // lastStateVersion) — even when the render of it is held back.
           stateVersionRef.current = msg.stateVersion;
+          latestViewRef.current = msg.view;
           // Presence is not game state: show "away" now, not after the hold.
           if (msg.presence !== undefined) setPresence(msg.presence);
           applyState(msg);
           return;
         case 'matchOver':
-          // Server will follow up with state; nothing to do here unless we
-          // want to render a transient overlay.
+          matchEndedRef.current = true;
+          setMatchEnd({
+            reason: msg.reason,
+            abandonedBy: msg.abandonedBy ?? null,
+            winners: msg.winners,
+          });
           return;
         case 'error':
+          if (msg.code === 'stale-state' && resubmitStalePass(msg.seq)) return;
           // A rejected move releases the optimistic-concurrency latch so the
           // player can correct and resubmit against the *same* stateVersion.
           // (A successful move self-heals: the server bumps stateVersion on
@@ -391,6 +469,9 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
         // submit() routes to the pending-move queue instead of throwing.
         // Idempotent for the repeated 'reconnecting' notifications.
         setConnected(false);
+        // A finished match has nothing to resume: stop here rather than
+        // reconnect into whatever the room URL hosts next (see header).
+        if (matchEndedRef.current && (s === 'reconnecting' || s === 'error')) transport.close();
         return;
       }
       if (welcomedRef.current && roleRef.current === 'seated') {
@@ -478,6 +559,8 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
         move,
       };
       lastSentVersionRef.current = stateVersion;
+      lastMoveRef.current = msg;
+      passRetriesRef.current = 0;
       if (!connected || transport.status !== 'open') {
         // Queue: replay on reconnect iff the server's stateVersion still
         // matches. Newest queued move wins.
@@ -528,6 +611,16 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     transport.close();
   }, [transport, playerId]);
 
+  const abandon = useCallback((): boolean => {
+    if (seat === null || !connected || transport.status !== 'open') return false;
+    try {
+      transport.send({ kind: 'abandon', playerId });
+      return true;
+    } catch {
+      return false;
+    }
+  }, [transport, playerId, seat, connected]);
+
   // Release the optimistic-concurrency latch (and drop any queued move) when a
   // submitted move goes unacknowledged. Without this, a UI fallback that
   // re-enables the action widgets on a timeout produces enabled-but-dead
@@ -552,10 +645,12 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     trickHoldActive,
     reconnectAttempt,
     presence,
+    matchEnd,
     submit,
     cancelPending,
     ping,
     leave,
+    abandon,
     reconnectNow,
   };
 }

@@ -41,7 +41,7 @@ import type {
   ServerMessage,
   SpectatorView,
 } from './types.js';
-import { WIRE_VERSION } from './types.js';
+import { MAX_IDENTITY_LENGTH, WIRE_VERSION } from './types.js';
 
 // ─── Primitives ─────────────────────────────────────────────────────────────
 
@@ -58,6 +58,10 @@ const suitSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'wizard', 'j
 
 const nonEmptyString = () => z.string().check(z.minLength(1));
 const nonNegativeInt = () => z.int().check(z.nonnegative());
+// Identity strings are persisted (seat bindings, seq cursors) and echoed to
+// logs; an uncapped id is a free storage/amplification lever (wire v3).
+const playerIdSchema = () => z.string().check(z.minLength(1), z.maxLength(MAX_IDENTITY_LENGTH));
+const displayNameSchema = () => z.optional(z.string().check(z.maxLength(MAX_IDENTITY_LENGTH)));
 
 const cardSchema = z.object({
   suit: suitSchema,
@@ -120,32 +124,37 @@ const moveSchema = z.discriminatedUnion('kind', [
 const clientJoinSchema = z.object({
   kind: z.literal('join'),
   wireVersion: z.int(),
-  playerId: nonEmptyString(),
-  displayName: z.optional(z.string()),
+  playerId: playerIdSchema(),
+  displayName: displayNameSchema(),
 });
 
 const clientRejoinSchema = z.object({
   kind: z.literal('rejoin'),
   wireVersion: z.int(),
-  playerId: nonEmptyString(),
+  playerId: playerIdSchema(),
   lastStateVersion: nonNegativeInt(),
 });
 
 const clientSpectateSchema = z.object({
   kind: z.literal('spectate'),
   wireVersion: z.int(),
-  playerId: nonEmptyString(),
-  displayName: z.optional(z.string()),
+  playerId: playerIdSchema(),
+  displayName: displayNameSchema(),
 });
 
 const clientLeaveSchema = z.object({
   kind: z.literal('leave'),
-  playerId: nonEmptyString(),
+  playerId: playerIdSchema(),
+});
+
+const clientAbandonSchema = z.object({
+  kind: z.literal('abandon'),
+  playerId: playerIdSchema(),
 });
 
 const clientMoveSchema = z.object({
   kind: z.literal('move'),
-  playerId: nonEmptyString(),
+  playerId: playerIdSchema(),
   seq: nonNegativeInt(),
   basedOnStateVersion: nonNegativeInt(),
   move: moveSchema,
@@ -153,7 +162,7 @@ const clientMoveSchema = z.object({
 
 const clientPingSchema = z.object({
   kind: z.literal('ping'),
-  playerId: nonEmptyString(),
+  playerId: playerIdSchema(),
   timestamp: z.int(),
 });
 
@@ -162,6 +171,7 @@ const clientMessageSchema = z.discriminatedUnion('kind', [
   clientRejoinSchema,
   clientSpectateSchema,
   clientLeaveSchema,
+  clientAbandonSchema,
   clientMoveSchema,
   clientPingSchema,
 ]);
@@ -182,8 +192,8 @@ const matchViewSchema = z.object({
   aux: z.optional(z.record(z.string(), z.unknown())),
 });
 
-// Per-seat presence (public). Optional: a client must still accept pushes
-// from a server that predates the field.
+// Per-seat presence (public). Optional on the wire (it arrived additively in
+// wire v2); the reference server always sends it.
 const seatPresenceSchema = z.enum(['connected', 'away', 'bot', 'empty']);
 
 const serverWelcomeSchema = z.object({
@@ -236,6 +246,8 @@ const serverMatchOverSchema = z.object({
   kind: z.literal('matchOver'),
   winners: z.array(seatIndexSchema),
   finalScores: seatTuple(z.number()),
+  reason: z.enum(['complete', 'abandoned']),
+  abandonedBy: z.optional(seatIndexSchema),
 });
 
 const serverMessageSchema = z.discriminatedUnion('kind', [

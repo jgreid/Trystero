@@ -10,7 +10,7 @@
 // record, and the purge deletes it.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AWAY_GRACE_MS, MatchRoom, ROOM_STORAGE_KEY, PURGE_AFTER_MS, type PersistedRoom } from '../../worker/src/MatchRoom.js';
+import { AWAY_GRACE_MS, MatchRoom, POST_MATCH_RELEASE_MS, ROOM_STORAGE_KEY, PURGE_AFTER_MS, type PersistedRoom } from '../../worker/src/MatchRoom.js';
 import { decodeServer, encodeClient } from '../../src/wire/serialize.js';
 import { WIRE_VERSION } from '../../src/wire/types.js';
 import type { ClientMessage, ServerMessage } from '../../src/wire/types.js';
@@ -421,4 +421,116 @@ describe('MatchRoom: an away seat gets a stand-in, and the player takes it back'
     await flush();
     expect(presenceOf(watcher)).toEqual(['connected', 'bot', 'bot', 'bot']);
   });
+});
+
+describe('MatchRoom: leave, abandon and sink parity (wire v3, B3/B9)', () => {
+  const presenceOf = (sock: FakeSocket) => {
+    const msgs = sock.received();
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const m = msgs[i]!;
+      if ((m.kind === 'state' || m.kind === 'welcome') && m.presence) return m.presence;
+    }
+    throw new Error('no presence seen');
+  };
+  const welcomesOf = (sock: FakeSocket) => sock.received().filter((m) => m.kind === 'welcome');
+
+  it('leave then join on one socket gets the second welcome (K8)', async () => {
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    // No bots: nothing is dealt, so this leave frees the seat.
+    const sock = await connectAndJoin(room, 'solo', '0');
+    expect(welcomesOf(sock)).toHaveLength(1);
+    sock.deliver({ kind: 'leave', playerId: 'solo' });
+    sock.deliver({ kind: 'join', wireVersion: WIRE_VERSION, playerId: 'solo' });
+    await flush();
+    const welcomes = welcomesOf(sock);
+    expect(welcomes).toHaveLength(2);
+    expect(welcomes[1]!.kind === 'welcome' && welcomes[1]!.seat).toBe(0);
+  });
+
+  it('a mid-match leave hands the seat to a stand-in at once; the socket closing later leaves it be', async () => {
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    const sock = await connectAndJoin(room, 'human');
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    const res = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'watcher', bots: '3' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    const watcher = lastPair!.server;
+    watcher.deliver({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+    await flush();
+
+    const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
+    sock.deliver({ kind: 'leave', playerId: 'human' });
+    await flush();
+    // No grace: the stand-in is already there.
+    expect(presenceOf(watcher)).toEqual(['bot', 'bot', 'bot', 'bot']);
+    const v0 = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.snapshot.stateVersion;
+    // The leaving tab's socket closes: it no longer owns the id, so the
+    // stand-in keeps its sink and keeps playing.
+    sock.close(1000, 'left');
+    await vi.advanceTimersByTimeAsync(5000);
+    await flush();
+    expect(presenceOf(watcher)).toEqual(['bot', 'bot', 'bot', 'bot']);
+    expect((await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.snapshot.stateVersion).toBeGreaterThan(v0);
+    // The same id coming back takes the seat back.
+    const back = await connectAndJoin(room, 'human');
+    logs.mockRestore();
+    const welcome = welcomesOf(back)[0];
+    expect(welcome?.kind === 'welcome' && welcome.resumed).toBe(true);
+    expect(welcome?.kind === 'welcome' && welcome.seat).toBe(0);
+    expect(presenceOf(watcher)).toEqual(['connected', 'bot', 'bot', 'bot']);
+  });
+
+  it('abandon ends the match for everyone and deletes the record', async () => {
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    const sock = await connectAndJoin(room, 'human');
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    expect(storage.map.has(ROOM_STORAGE_KEY)).toBe(true);
+    sock.deliver({ kind: 'abandon', playerId: 'human' });
+    await flush();
+    const over = sock.received().find((m) => m.kind === 'matchOver');
+    expect(over).toEqual({
+      kind: 'matchOver',
+      winners: [],
+      finalScores: expect.any(Array),
+      reason: 'abandoned',
+      abandonedBy: 0,
+    });
+    expect(storage.map.has(ROOM_STORAGE_KEY)).toBe(false);
+
+    // D8: a minute later the live room is released — the socket closes with
+    // "match over" and the same URL boots a fresh match.
+    await vi.advanceTimersByTimeAsync(POST_MATCH_RELEASE_MS - 1);
+    expect(sock.closed).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sock.closed).toEqual({ code: 1000, reason: 'match over' });
+    const next = await connectAndJoin(room, 'human');
+    const welcome = next.received().find((m) => m.kind === 'welcome');
+    expect(welcome?.kind === 'welcome' && welcome.resumed).toBe(false);
+    expect(next.received().some((m) => m.kind === 'matchOver')).toBe(false);
+  });
+
+  it('a match played to the end is released after the same grace', async () => {
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    const sock = await connectAndJoin(room, 'human', '3');
+    const res = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'watcher', bots: '3' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    const watcher = lastPair!.server;
+    watcher.deliver({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+    const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
+    // Hand the seat to a stand-in and let four bots play the match out.
+    sock.deliver({ kind: 'leave', playerId: 'human' });
+    const overSeen = () => watcher.received().some((m) => m.kind === 'matchOver');
+    for (let i = 0; i < 2000 && !overSeen(); i++) await vi.advanceTimersByTimeAsync(5_000);
+    logs.mockRestore();
+    expect(watcher.received().find((m) => m.kind === 'matchOver')).toMatchObject({ reason: 'complete' });
+    expect(storage.map.has(ROOM_STORAGE_KEY)).toBe(false);
+    expect(watcher.closed).toBeNull();
+    await vi.advanceTimersByTimeAsync(POST_MATCH_RELEASE_MS);
+    expect(watcher.closed).toEqual({ code: 1000, reason: 'match over' });
+  }, 60_000);
 });

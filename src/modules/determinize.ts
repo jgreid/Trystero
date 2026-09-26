@@ -74,28 +74,20 @@ export function determinize(
   if (state.phase.kind === 'playing') {
     state.phase.trick.plays.forEach((p) => known.add(p.card.id));
   }
-  // Flipped trump-indicator handling. The flipped card is publicly visible
-  // and game-mode-dependent:
-  //   - Whist: the flipped card IS in the dealer's hand (last-dealt card).
-  //     It's known publicly but it physically lives in the dealer's hand,
-  //     so it needs to be part of the dealer's allotment when we're
-  //     determinizing FROM SOMEONE ELSE'S PERSPECTIVE.
-  //   - Oh Hell / Wizard: the flipped card is a top-of-deck reveal NOT in
-  //     any hand. It's globally known and excluded from the unknown pool.
-  // Detect which case by checking if the flipped card is present in any
-  // hand. If yes (Whist), don't exclude it from unknown — it'll be dealt
-  // back to the dealer below. If no (OhHell/Wizard), exclude it.
-  //
-  // Previous bug: blindly adding the flipped card to `known` made
-  // Whist's `unknown` short by one card whenever perspective ≠ dealer,
-  // causing the constrained-deal to fail 100% of the time (3 opponents
-  // need 3×N cards but unknown supplies only 3×N − 1). The Forecaster
-  // then ran on zero successful MC samples for 3 out of 4 Whist hands
-  // and degenerated to picking the first legal card.
-  // Always exclude the flipped card from the unknown pool — it's publicly
-  // known regardless of where it physically lives. If it's in someone's
-  // hand (Whist's case), `flippedAssignment` below seats it explicitly.
-  if (state.trump.flippedCard) known.add(state.trump.flippedCard.id);
+  // Flipped trump indicator. The card is public either way, so it never goes
+  // into the unknown pool. Where it lives depends on the game:
+  //   - Whist family: it was dealt into a hand (the dealer's last card), and
+  //     `trump.flippedCardHolder` names that seat. Until the holder plays it,
+  //     it must be part of the holder's allotment — `flippedAssignment` below
+  //     seats it there explicitly (when the holder's hand is not already known).
+  //   - Oh Hell / Wizard: a top-of-deck reveal no hand holds; no holder.
+  // Excluding it from the pool without seating it would leave the pool one card
+  // short of the opponents' hand sizes and fail every deal.
+  // `flippedSeen`: already in our own hand, a won trick or the current trick —
+  // i.e. not sitting unseen in an opponent's hand.
+  const flipped = state.trump.flippedCard;
+  const flippedSeen = flipped != null && known.has(flipped.id);
+  if (flipped) known.add(flipped.id);
 
   // Bridge dummy + declaring-side information. Once the dummy is exposed (after
   // the opening lead, signalled by `state.exposedSeat`), its whole hand is
@@ -142,24 +134,23 @@ export function determinize(
 
   const unknown = fullDeck.filter((c) => !known.has(c.id));
 
-  // If the flipped card lives in an opponent's hand (Whist when perspective
-  // ≠ dealer), reserve a slot for it in that opponent. We deal it into the
-  // opponent first; their remaining slots fill from `unknown`. For
-  // OhHell/Wizard (flipped is a top-of-deck reveal, not in any hand)
-  // this stays null and the flipped card is simply excluded from the pool.
+  // Seat the still-held flipped card with its holder when that hand is one we
+  // resample. The holder comes from the public `flippedCardHolder` stamp, never
+  // from scanning opponents' hands: a state reconstructed from the wire fills
+  // those with placeholders. A state without the stamp (a local save from
+  // before it existed) falls back to the scan, which is sound there because a
+  // local state holds real hands.
+  const flippedHolder: SeatIndex | null = (() => {
+    if (!flipped || flippedSeen) return null;
+    if (state.trump.flippedCardHolder != null) return state.trump.flippedCardHolder;
+    for (const s of SEATS) {
+      if (state.hands[s].some((c) => c.id === flipped.id)) return s;
+    }
+    return null;
+  })();
   const flippedAssignment: { seat: SeatIndex; card: Card } | null =
-    state.trump.flippedCard
-      ? (() => {
-          for (const s of [0, 1, 2, 3] as const) {
-            if (s === perspective) continue;
-            if (
-              state.hands[s].some((c) => c.id === state.trump.flippedCard!.id)
-            ) {
-              return { seat: s as SeatIndex, card: state.trump.flippedCard! };
-            }
-          }
-          return null;
-        })()
+    flipped && flippedHolder != null && !knownHandSeats.has(flippedHolder)
+      ? { seat: flippedHolder, card: flipped }
       : null;
 
   const mem = computeTableMemory(state);
@@ -184,8 +175,8 @@ export function determinize(
     const remaining = [...pool];
     const dealt: Card[][] = [[], [], [], []];
 
-    // Whist case: seat the publicly-known flipped trump card with the
-    // dealer first. The rest of that opponent's hand fills from `remaining`
+    // Whist case: seat the publicly-known flipped trump card with its
+    // holder (the dealer) first. The rest of that opponent's hand fills from `remaining`
     // as usual.
     if (flippedAssignment) {
       dealt[flippedAssignment.seat]!.push(flippedAssignment.card);

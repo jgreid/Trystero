@@ -47,19 +47,17 @@ production deployment should add:
   `welcome` and require it on `rejoin`/`move` and on any attempt to supersede an
   active `playerId`. Keep `playerId` as a display/routing key, not the
   authenticator.
-- **Mid-hand `leave` frees the seat.** Bot fill runs once, at join time (see
-  the Cloudflare section) — there is no mid-hand backfill, so a seated
-  player's `leave` during an active hand frees the seat and stalls turn
-  progression until a new player joins that seat (or the match is abandoned). A
-  client that only wants to pause should drop the transport (a `disconnect`,
-  which keeps the binding for `rejoin`) rather than `leave`: a dropped seat
-  is `away`, and the hosts run a **seat steward** (`src/server/seatSteward.ts`)
-  that gives it a grace period and then seats a stand-in bot under the same
-  `playerId` until the player returns (never once the match has concluded).
-  The steward does not yet ask whether anyone else is still at the table: a
-  lone human's three fill bots play on with a stand-in until the idle sweep.
-  `leave` bypasses the steward; a match-abort transition for graceful exit is
-  still to come.
+- **Absent and leaving players get a stand-in, not an empty chair.** Bot fill
+  runs once, at join time (see the Cloudflare section); a seat whose player
+  goes away is handled by the hosts' **seat steward**
+  (`src/server/seatSteward.ts`). A dropped transport keeps the binding for
+  `rejoin` and the seat reads `away`; after a grace period a stand-in bot plays
+  it under the same `playerId` until the player returns (never once the match
+  has concluded). A mid-match `leave` (wire v3) skips the grace: the server
+  keeps the seat and the stand-in takes it at once. The steward does not yet
+  ask whether anyone else is still at the table: a lone human's three fill
+  bots play on with a stand-in until the idle sweep. A player who wants the
+  match over for everyone sends `abandon`.
 
 The Worker adds production guards the in-process server doesn't need: a per-room
 connection cap, oversize-frame rejection, an idle-timeout alarm that evicts
@@ -69,12 +67,15 @@ permissive when unset — set it on any public deployment).
 
 ## Versioning
 
-`WIRE_VERSION = 2`. Both parties exchange it in the first message of a
+`WIRE_VERSION = 3`. Both parties exchange it in the first message of a
 session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
 `ServerWelcome`). Mismatch → session aborts with `wire-version-mismatch`.
 A typed migration slot lives in `src/wire/migrations/` (`tryMigrateClient`
 / `tryMigrateServer`: identity for the current version, rejects unknown
-sources); a future bump adds its shim there.
+sources); a future bump adds its shim there. No v2 → v3 shim exists: a v2
+client could not read a v3 server's replies anyway (its decoder rejects a
+`welcome` at another version), so the handshake's `wire-version-mismatch` —
+"a new version is available, reload" in the UI — is the whole story.
 
 Non-handshake messages don't include `wireVersion` (it's been negotiated).
 
@@ -85,7 +86,16 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
 - **v2** — added `rejoin` (resume after transport drop) and `spectate`
   (read-only subscription). Welcome / state now carry
   `view: PlayerView | SpectatorView | null`; welcome's `seat` is nullable
-  for spectators; welcome includes a `resumed: boolean` flag.
+  for spectators; welcome includes a `resumed: boolean` flag. Later,
+  additively: an optional per-seat `presence` on welcome / state.
+- **v3** — the 3.0.0 hardening release. `abandon` (any seated player ends
+  the match for everyone); `matchOver` gains a required
+  `reason: 'complete' | 'abandoned'` and, when abandoned, `abandonedBy`
+  (the seat); a **mid-match** `leave` keeps the seat bound (away, then a
+  stand-in) instead of freeing it — before the deal and after the match it
+  still frees it; `playerId` and `displayName` are capped at 64 characters
+  (`MAX_IDENTITY_LENGTH`), and the Worker refuses a longer `playerId` at the
+  upgrade.
 
 ## Schema validation
 
@@ -114,6 +124,7 @@ type ClientMessage =
   | ClientRejoin
   | ClientSpectate
   | ClientLeave
+  | ClientAbandon
   | ClientMove
   | ClientPing;
 ```
@@ -180,13 +191,39 @@ Rejection codes:
 { kind: 'leave', playerId }
 ```
 
-Clean disconnect. Server releases the seat (or removes the spectator
-subscription). A subsequent `rejoin` for the same playerId returns
-`rejoin-failed`.
+Intentional exit. What it does depends on where the match is:
+
+- **Before the first deal, or once the match is over**: the server releases
+  the seat (or removes the spectator subscription). A subsequent `rejoin`
+  for the same playerId returns `rejoin-failed`.
+- **Mid-match** (wire v3): the seat is *not* freed — three other players are
+  mid-hand. The binding stays, the sink is dropped (the seat reads `away`),
+  and the server tells its `onSeatLeft` listeners; the hosts' seat steward
+  seats a stand-in bot under the same playerId at once. The same playerId
+  coming back later (`join` or `rejoin`) supersedes the stand-in, as after a
+  drop. Hosts without a steward leave the seat `away`.
 
 Distinguished from a transport-level disconnect (socket drop): a drop
-keeps the seat binding so `rejoin` can resume. Send `leave` for
-intentional exits, let the socket close for transient drops.
+keeps the seat binding and waits out the steward's grace before a
+stand-in plays. The transports treat a `leave` as giving up the socket's
+claim on the id — its later close does not disconnect whatever now holds
+that sink — and re-attach the socket on its next `join` / `rejoin` /
+`spectate`.
+
+### `abandon`
+
+```ts
+{ kind: 'abandon', playerId }
+```
+
+Wire v3. Any **seated** player ends the match for everyone: the server
+concludes it with no winners at the current scores (`match.winners = []`),
+drops a hand-summary hold in progress, bumps `stateVersion`, pushes the final
+`state` to everyone and then `matchOver { reason: 'abandoned', abandonedBy }`.
+A spectator or stranger gets `not-your-turn`; a concluded match,
+`match-over`. The Worker deletes the room record at once (as for any
+concluded match) and releases the live room a minute later, so the URL
+hosts a fresh match. The browser asks for confirmation before sending it.
 
 ### `move`
 
@@ -329,10 +366,12 @@ Codes:
 ### `matchOver`
 
 ```ts
-{ kind: 'matchOver', winners, finalScores }
+{ kind: 'matchOver', winners, finalScores, reason, abandonedBy? }
 ```
 
-Sent once when the match concludes. `winners` may be multiple seats on
+Sent once when the match concludes. `reason` is `'complete'` when it was
+played to its target and `'abandoned'` when a player sent `abandon` —
+`winners` is then empty and `abandonedBy` names that player's seat. `winners` may be multiple seats on
 a tie; for `lowScoreWins` games the winner has the lowest score. A
 client that joins or spectates after the match has concluded receives
 `matchOver` immediately after their `welcome` so the terminal screen
@@ -448,7 +487,7 @@ function onClientMove(msg: ClientMove): void {
   if (hand.phase.kind === 'scoring') {
     match = finalizeHand(def, hand, match);
     if (match.winners) {
-      broadcast({ kind: 'matchOver', winners: match.winners, finalScores: match.cumulativeScores });
+      broadcast({ kind: 'matchOver', winners: match.winners, finalScores: match.cumulativeScores, reason: 'complete' });
     } else {
       hand = dealHand(def, match, rng);
       stateVersion++;
@@ -519,8 +558,8 @@ browser plays immediately. The count rides in the room URL minted by
 create-match, so every client sharing an invite carries the same
 config; the DO reads it once, at boot. Bot moves are paced (~650 ms)
 and clamped to the free seats, so a `bots=2` room still seats a second
-human. Mid-hand `leave` still frees a seat without backfill (fill runs
-once, at join time).
+human. A mid-match `leave` hands the seat to the seat steward's stand-in
+at once (below); before the deal it frees the seat.
 
 **Absent players**: a seated human whose socket drops keeps the seat and
 the table sees it as `away` (the `presence` field). The room's seat
@@ -535,13 +574,52 @@ restore. The Node `WsServer` runs the same steward when given
 `awayGraceMs`; the e2e room server uses a short grace (`E2E_AWAY_GRACE_MS`,
 8 s).
 
-Deploy:
+### Deploying
+
+`.github/workflows/deploy.yml` ships the Worker and the UI together, in one
+action per environment:
+
+| Trigger | Environment | Worker | UI (Cloudflare Pages) |
+|---|---|---|---|
+| tag `v*` | `production` | `wrangler deploy` (`trystero`) | production branch (`main`) |
+| push to `main` | `staging` | `wrangler deploy --env staging` (`trystero-staging`) | `staging` branch alias |
+| manual dispatch | either | — | — |
+
+Each run fast-gates (typecheck × 3, lint, build, bundle budget; the commit
+already passed CI), builds the UI with that environment's `VITE_LOBBY_URL`
+baked in — so "Create match" works without anyone typing a server
+address — deploys the Worker with `--var ALLOWED_ORIGINS:<APP_ORIGIN>`,
+deploys `dist/` to Pages, and polls `/healthz`. Staging is its own Worker with
+its own Durable Object namespace (`[env.staging]` in `wrangler.toml`), so
+test rooms never touch production ones. PR CI builds both Worker
+environments with `wrangler deploy --dry-run`.
+
+One-time setup, all in the repository's settings (nothing secret lives in
+the tree):
+
+1. Create the Pages project once: `cd worker && npx wrangler pages project
+   create <name> --production-branch main`.
+2. Repository **secrets**: `CLOUDFLARE_API_TOKEN` (scopes: Workers Scripts
+   Edit, Cloudflare Pages Edit, Account Settings Read) and
+   `CLOUDFLARE_ACCOUNT_ID`.
+3. Repository **variables**: `PAGES_PROJECT` (the name from step 1) and
+   `DEPLOY_ENABLED = true`. Until the latter is set the workflow skips, so a
+   fork or an unconfigured repo never shows a red deploy.
+4. GitHub **environments** `production` and `staging`, each with variables
+   `VITE_LOBBY_URL` (that environment's Worker, e.g.
+   `https://trystero.<account>.workers.dev`) and `APP_ORIGIN` (that
+   environment's UI origin, e.g. `https://<project>.pages.dev` or
+   `https://staging.<project>.pages.dev`). A missing value fails the run
+   with a message naming it.
+
+By hand (the same two targets):
 
 ```sh
 cd worker
-npm install
-npx wrangler login            # one-time
-npx wrangler deploy
+npm ci
+npx wrangler login                      # one-time
+npx wrangler deploy                     # production
+npx wrangler deploy --env staging       # staging
 ```
 
 Local development:
@@ -572,7 +650,12 @@ from a bound id) resumes the same hand, same cards, same turn. The PRNG
 state travels with the snapshot, so a restored room deals the cards it
 would have dealt — never ones players already saw. The record survives
 idle eviction (which now only releases sockets, bots and timers) and is
-purged after 24 hours of silence.
+purged after 24 hours of silence. A concluded match — played out or
+abandoned — deletes the record at once and releases the live room
+`POST_MATCH_RELEASE_MS` (60 s) later, closing its sockets with
+`1000 match over`; the browser does not reconnect after a `matchOver`, and
+the room URL hosts a fresh match from then on. "Play again" in the browser
+creates a new room on the same lobby with the same game and bot count.
 
 WebSocket hibernation is still **not** used. The remaining obstacle is
 no longer state — it is the room's timers: paced bot moves and the

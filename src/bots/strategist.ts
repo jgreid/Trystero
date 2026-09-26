@@ -35,8 +35,8 @@ import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { randomBid, randomChooseCard, randomPass } from './random.js';
 import { terminalReward } from './reward.js';
-import { tacticianBid, tacticianCall, tacticianPass } from './tactician.js';
-import { pimcAnalyze, DEFAULT_PIMC_CONFIG } from './bridgePlay.js';
+import { tacticianBid, tacticianBot, tacticianCall, tacticianPass } from './tactician.js';
+import { bridgePlayIfLoaded, bridgePlayLoadFailed, loadBridgePlay } from './bridgePlayLoader.js';
 import { makeBridgeBidder } from './bridgeBidder.js';
 import type { BridgePersona } from './bridgePersona.js';
 
@@ -213,9 +213,13 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
   // Persona wiring (Bridge). Default (no persona) = the tuned Standard bidder and
   // standard leads, i.e. identical to before personas existed.
   const bidder = config.persona ? makeBridgeBidder(config.persona) : tacticianCall;
-  const pimcConfig = config.persona
-    ? { ...DEFAULT_PIMC_CONFIG, leadStyle: config.persona.leadStyle }
-    : DEFAULT_PIMC_CONFIG;
+  const leadStyle = config.persona?.leadStyle;
+
+  // Bridge card play lives in a lazily loaded chunk (bridgePlayLoader.ts).
+  function prepare(def: GameDef): Promise<void> | null {
+    if (!def.botHints.useDoubleDummy || bridgePlayIfLoaded() || bridgePlayLoadFailed()) return null;
+    return loadBridgePlay().then(() => undefined);
+  }
 
   function chooseCard(ctx: BotContext): Card {
     const { state, def, seat, rng } = ctx;
@@ -230,7 +234,21 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
     // is what lifts play to a competent-human standard. Reasoning peek reuses the
     // same per-seat store, with PIMC's vote/expected-trick data as the candidates.
     if (def.botHints.useDoubleDummy) {
-      const { card, candidates } = pimcAnalyze(ctx, pimcConfig);
+      const bridgePlay = bridgePlayIfLoaded();
+      if (!bridgePlay) {
+        // Not loaded yet (the driver did not await `prepare`) or the chunk
+        // failed: play the Tactician's card — legal, partnership-aware, and
+        // what PIMC itself plays before the endgame — and start the load.
+        void prepare(def)?.catch(() => undefined);
+        cache.delete(seat);
+        reasoningStore.delete(seat);
+        return tacticianBot.chooseCard(ctx);
+      }
+      const pimcConfig =
+        leadStyle !== undefined
+          ? { ...bridgePlay.DEFAULT_PIMC_CONFIG, leadStyle }
+          : bridgePlay.DEFAULT_PIMC_CONFIG;
+      const { card, candidates } = bridgePlay.pimcAnalyze(ctx, pimcConfig);
       cache.delete(seat); // IS-MCTS tree cache is meaningless for the PIMC path
       reasoningStore.set(seat, {
         defId: def.id,
@@ -395,6 +413,7 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
     chooseBid: tacticianBid,
     choosePass: tacticianPass,
     chooseCall: bidder,
+    prepare,
     get lastReasoning(): ReadonlyMap<SeatIndex, Reasoning> {
       return reasoningStore;
     },

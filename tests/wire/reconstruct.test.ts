@@ -70,17 +70,51 @@ describe('wire/reconstruct', () => {
       const view = projectHandFor(hand, 1);
       if (view === null) throw new Error('expected non-null view');
       const reconstructed = reconstructStateFromPlayerView(view);
+      const flippedId = hand.trump.flippedCard!.id;
 
       // Own hand survives by content equality.
       expect(reconstructed.hands[1]).toEqual(hand.hands[1]);
 
-      // Other seats are placeholder arrays of the right length.
+      // Other seats are placeholder arrays of the right length — bar the
+      // public Whist flipped card, seated with the dealer (seat 0 here).
       for (const seat of [0, 2, 3] as const) {
         expect(reconstructed.hands[seat].length).toBe(hand.hands[seat].length);
         for (const card of reconstructed.hands[seat]) {
+          if (seat === hand.dealer && card.id === flippedId) continue;
           expect(card.id.startsWith('__placeholder-')).toBe(true);
         }
       }
+    });
+
+    it('seats the still-held Whist flipped card with its holder (K5)', () => {
+      const { hand } = fixtureHand();
+      const flipped = hand.trump.flippedCard!;
+      expect(hand.trump.flippedCardHolder).toBe(hand.dealer);
+      for (const seat of [1, 2, 3] as const) {
+        const r = reconstructStateFromPlayerView(projectHandFor(hand, seat));
+        expect(r.hands[hand.dealer].at(-1)).toEqual(flipped);
+        expect(r.hands.flat().filter((c) => c.id === flipped.id)).toHaveLength(1);
+      }
+      // The dealer's own view is verbatim and holds it once.
+      const own = reconstructStateFromPlayerView(projectHandFor(hand, hand.dealer));
+      expect(own.hands[hand.dealer]).toEqual(hand.hands[hand.dealer]);
+      expect(own.hands.flat().filter((c) => c.id === flipped.id)).toHaveLength(1);
+    });
+
+    it('leaves a played flipped card on the table, not in the holder\'s hand', () => {
+      const { def, hand } = fixtureHand();
+      const flipped = hand.trump.flippedCard!;
+      let state = hand;
+      let guard = 60;
+      while (guard-- > 0 && state.phase.kind === 'playing') {
+        const turn = state.phase.currentPlayer;
+        const legal = def.legalMoves(state, turn);
+        const card = turn === hand.dealer ? (legal.find((c) => c.id === flipped.id) ?? legal[0]!) : legal[0]!;
+        state = applyMove(def, state, { kind: 'play', seat: turn, card });
+        if (card.id === flipped.id) break;
+      }
+      const r = reconstructStateFromPlayerView(projectHandFor(state, 1));
+      expect(r.hands.flat().some((c) => c.id === flipped.id)).toBe(false);
     });
 
     it('placeholder ids are globally unique across opponent hands', () => {
@@ -141,12 +175,16 @@ describe('wire/reconstruct', () => {
       const { hand } = fixtureHand();
       const view = projectForSpectator(hand);
       const r = reconstructStateFromSpectatorView(view);
+      const flippedId = hand.trump.flippedCard!.id;
       for (const seat of [0, 1, 2, 3] as const) {
         expect(r.hands[seat].length).toBe(hand.hands[seat].length);
         for (const card of r.hands[seat]) {
+          // The public Whist flipped card is the one real card, with the dealer.
+          if (seat === hand.dealer && card.id === flippedId) continue;
           expect(card.id.startsWith('__placeholder-')).toBe(true);
         }
       }
+      expect(r.hands[hand.dealer].at(-1)?.id).toBe(flippedId);
     });
 
     it('public scaffold passes through verbatim', () => {

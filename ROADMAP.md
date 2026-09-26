@@ -27,10 +27,13 @@ were removed; numbering starts at 3 so CHANGELOG references stay valid.*
   zod 4, Node 22/24).
 
 What remote play still lacked was *survivability* with real people — an
-absent seat stalled the table, spectators couldn't reconnect, phones can't
-use the layout. The 3.0.0 hardening plan tracks that work (its B5/B6 and
-B1/B2 rows have shipped: reconnect that never gives up, seat presence, a
-stand-in for an away seat); the content items below (5–8) build on it.
+absent seat stalled the table, spectators couldn't reconnect, phones couldn't
+use the layout. The 3.0.0 hardening plan tracks that work. Its B-row items
+have all shipped: reconnect that never gives up, seat presence, a stand-in
+for an away seat, and — with wire v3 — leave / abandon / rematch, a per-room
+identity and silent pass resubmits. So have C1/C2 (the Whist wire-path
+determinization and the lazy solver table), D1 (a deploy workflow) and E1
+(the phone layout). The content items below (5–8) build on it.
 
 ---
 

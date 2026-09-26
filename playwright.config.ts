@@ -26,6 +26,14 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
+      testIgnore: /mobile\.spec\.ts/,
+    },
+    {
+      // Phone layout (V3_HARDENING_PLAN E1): iPhone 13 metrics, touch and a
+      // mobile UA, on Chromium — the one engine CI installs.
+      name: 'mobile',
+      use: { ...devices['iPhone 13'], browserName: 'chromium' },
+      testMatch: /mobile\.spec\.ts/,
     },
   ],
   webServer: [

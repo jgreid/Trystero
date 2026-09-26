@@ -173,6 +173,63 @@ describe('determinize: Whist flipped trump', () => {
   });
 });
 
+describe('determinize: Whist flipped trump over a reconstructed wire view (K5)', async () => {
+  const { applyMove, dealHand, makeMatch } = await import('../src/core/engine.js');
+  const { whist, diminishingWhist } = await import('../src/games/index.js');
+  const { projectHandFor } = await import('../src/wire/view.js');
+  const { reconstructStateFromPlayerView } = await import('../src/wire/reconstruct.js');
+  const roundTrip = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+
+  for (const def of [whist, diminishingWhist]) {
+    for (const dealer of [0, 1, 2, 3] as const) {
+      it(`${def.id}, dealer ${dealer}: every seat's wire-fed sample seats the flipped card with the dealer`, () => {
+        // Past the first hand the dealer rotates left from `match.dealer`.
+        const match = { ...makeMatch(def), handNumber: 1, dealer: ((dealer + 3) % 4) as SeatIndex };
+        const state = dealHand(def, match, mulberry32(500 + dealer));
+        expect(state.dealer).toBe(dealer);
+        const flipped = state.trump.flippedCard!;
+        expect(state.trump.flippedCardHolder).toBe(dealer);
+        for (const seat of [0, 1, 2, 3] as const) {
+          const view = roundTrip(projectHandFor(state, seat));
+          expect(view.trump.flippedCardHolder).toBe(dealer);
+          const rebuilt = reconstructStateFromPlayerView(view);
+          for (let i = 0; i < 10; i++) {
+            const det = determinize(def, rebuilt, seat, mulberry32(900 + 10 * seat + i));
+            expect(det.hands[dealer].some((c) => c.id === flipped.id)).toBe(true);
+            expect(det.hands.map((h) => h.length)).toEqual(state.hands.map((h) => h.length));
+            const ids = det.hands.flat().map((c) => c.id);
+            expect(new Set(ids).size).toBe(ids.length);
+            expect(ids.some((id) => id.startsWith('__placeholder'))).toBe(false);
+          }
+        }
+      });
+    }
+  }
+
+  it('once the dealer has played the flipped card, samples no longer seat it anywhere', () => {
+    const match = { ...makeMatch(whist), handNumber: 1, dealer: 3 as SeatIndex };
+    let state = dealHand(whist, match, mulberry32(77));
+    const dealer = state.dealer;
+    const flipped = state.trump.flippedCard!;
+    // Play the hand forward until the dealer plays the flipped card.
+    let guard = 60;
+    while (guard-- > 0 && state.phase.kind === 'playing') {
+      const turn = state.phase.currentPlayer;
+      const legal = whist.legalMoves(state, turn);
+      const card =
+        turn === dealer ? (legal.find((c) => c.id === flipped.id) ?? legal[0]!) : legal[0]!;
+      state = applyMove(whist, state, { kind: 'play', seat: turn, card });
+      if (card.id === flipped.id) break;
+    }
+    expect(state.hands[dealer].some((c) => c.id === flipped.id)).toBe(false);
+    const seat = ((dealer + 1) % 4) as SeatIndex;
+    const rebuilt = reconstructStateFromPlayerView(roundTrip(projectHandFor(state, seat)));
+    const det = determinize(whist, rebuilt, seat, mulberry32(5));
+    expect(det.hands.flat().some((c) => c.id === flipped.id)).toBe(false);
+    expect(det.hands.map((h) => h.length)).toEqual(state.hands.map((h) => h.length));
+  });
+});
+
 describe('determinize: failure counter', () => {
   it('exposes a monotonic counter that resets cleanly', async () => {
     const { getDeterminizeFailures, resetDeterminizeFailures } = await import(
