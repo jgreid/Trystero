@@ -253,6 +253,52 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Fixed — engine: wire-path Whist determinization and the solver's memory (V3_HARDENING_PLAN C1/C2)
+
+- **A wire-fed search bot can play Whist again (K5).** The Whist family's
+  flipped trump card lives in the dealer's hand, and `determinize` found its
+  holder by scanning the opponents' *real* hands — which a state
+  reconstructed from a `PlayerView` fills with placeholders. The card was
+  dropped from the unknown pool and never seated, so every non-dealer seat's
+  sample came up one card short: 0 of 40 Whist samples succeeded and the
+  Forecaster / Strategist degenerated to `legal[0]` behind any
+  `LocalClient` / `WsClient`. `Trump` gains a public `flippedCardHolder`,
+  stamped with the dealer by `flippedTrumpInitial` (Oh Hell and Wizard flip a
+  top-of-deck card no hand holds and leave it unset) and projected verbatim;
+  `determinize` seats the still-held card with that seat, and
+  `reconstructStateFromPlayerView` / `…SpectatorView` show the real card in
+  the holder's last slot until it is played. A local save from before the
+  stamp falls back to the scan, which is sound on real hands. Local play was
+  never affected (same samples, same RNG order). Tests:
+  `determinize.test.ts` (both Whist variants × four dealers × every seat,
+  over a JSON round-tripped projection: the dealer holds the flipped card,
+  sizes match, no placeholder or duplicate survives; a played flipped card is
+  seated nowhere — 8 of these fail without the fix), `wire/reconstruct.test.ts`
+  (seated and spectator reconstruction, a played card left on the table),
+  `serialization.test.ts` (the holder survives JSON and the projection; none
+  for Oh Hell / Wizard).
+- **16 MB less memory on first paint (K6).** The double-dummy solver's
+  transposition table — four `Int32Array(1 << 20)` at module scope — is now
+  allocated on the first solve, at 2^18 entries (4 MB), which covers the
+  production PIMC node cap of 600 k; `setDDTableBits` lets the dd bench keep
+  2^20. And the Strategist reaches `bridgePlay.ts` (PIMC, the solver, the
+  lead and declarer heuristics) through a dynamic import in
+  `bots/bridgePlayLoader.ts`, so it is its own `bridgePlay-*.js` chunk
+  (4.3 KB gz, budgeted at 6) and the main chunk drops 50.9 → 49.6 KB gz.
+  Bot moves stay synchronous: a new optional `BotStrategy.prepare(def)`
+  returns a promise while a bot has something to load, and the drivers that
+  can wait do — `useMatch` holds the bot turn until it resolves, the chunked
+  tournament runner and `LocalClient` load before acting (`prepareBots`
+  never rejects). A caller that does not wait still gets a legal move: until
+  the chunk is in, the Strategist plays the Tactician's card at Bridge and
+  starts the load; a failed load is remembered, so no driver retries it
+  every turn. The Bridge bidder stays in the main chunk (the Tactician's
+  auction uses it). Tests: `doubleDummyTable.test.ts` (no table memory and
+  under 1 MB of ArrayBuffers on import, 4 MB after the first solve; a resize
+  changes no result; importing the bot registry loads neither module;
+  `prepare` null off Bridge, a promise until loaded, null after; the
+  pre-load card is the Tactician's, the post-load one comes from PIMC).
+
 ### Tests
 
 - `server/handSummary.test.ts` (scoring push + hold, +2 across the boundary,

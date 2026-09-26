@@ -5,7 +5,9 @@
 // minimal HandState from the view that's sufficient for bot decisions:
 //   - own hand: as-given
 //   - opponents' hands: arrays of correct length filled with placeholders
-//     (only their .length is read by determinize-based bots)
+//     (only their .length is read by determinize-based bots), except that a
+//     still-held Whist flipped trump card is seated with its public holder
+//     (`trump.flippedCardHolder`), which is also what determinize reads
 //   - public state (trump, completedTricks, wonCards, bids, breakStatus):
 //     verbatim
 //   - phase: mostly verbatim; the 'passing' projection is denormalized back
@@ -55,6 +57,8 @@ export class LocalClient {
   private stateVersion = 0;
   private seq = 0;
   private done = false;
+  /** A `bot.prepare` load is in flight; its completion re-runs `tryAct`. */
+  private preparing = false;
 
   constructor(private readonly opts: LocalClientOptions) {}
 
@@ -121,6 +125,20 @@ export class LocalClient {
 
   private tryAct(): void {
     if (this.done || this.seat === null || this.view === null) return;
+    // A bot with a lazily loaded engine (the Strategist at Bridge) gets it
+    // before its first move; pushes that land meanwhile only update the view,
+    // and the load's completion acts once, on the latest one.
+    if (this.preparing) return;
+    const loading = this.opts.bot.prepare?.(this.opts.def);
+    if (loading) {
+      this.preparing = true;
+      const resume = (): void => {
+        this.preparing = false;
+        this.tryAct();
+      };
+      loading.then(resume, resume);
+      return;
+    }
     const seat = this.seat;
     const phase = this.view.phase;
     const fakeState = reconstructStateFromPlayerView(this.view);

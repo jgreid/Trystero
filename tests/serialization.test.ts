@@ -106,6 +106,17 @@ describe('serialization: card identity preserved across round-trip', () => {
     expect(restoredIds.length).toBe(52);
   });
 
+  it('the Whist flipped-card holder survives a round-trip and the wire projection', async () => {
+    const { projectHandFor } = await import('../src/wire/view.js');
+    const state = dealHand(whist, makeMatch(whist), mulberry32(29));
+    expect(state.trump.flippedCardHolder).toBe(state.dealer);
+    expect(roundTrip(state).trump.flippedCardHolder).toBe(state.dealer);
+    expect(roundTrip(projectHandFor(state, 2)).trump.flippedCardHolder).toBe(state.dealer);
+    // Oh Hell / Wizard flip a top-of-deck card no hand holds: no holder.
+    expect(dealHand(ohHell, makeMatch(ohHell), mulberry32(29)).trump.flippedCardHolder).toBeUndefined();
+    expect(dealHand(wizard, makeMatch(wizard), mulberry32(29)).trump.flippedCardHolder).toBeUndefined();
+  });
+
   it('Wizard specials keep their suit and id', () => {
     const rng = mulberry32(17);
     const state = dealHand(wizard, makeMatch(wizard), rng);

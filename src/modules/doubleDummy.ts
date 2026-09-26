@@ -122,7 +122,8 @@ const UPPER = 2; // value is an upper bound (no move beat alpha)
 // still holds) plus the seat to move, updated incrementally in play()/unplay()
 // so a boundary node's key costs two XORs rather than a rebuilt ~40-char string.
 // Storage is a module-level, generation-stamped, 4-way set-associative
-// typed-array table reused across solves (no per-solve allocation); each Solver
+// typed-array table, allocated on the first solve and reused across solves (no
+// per-solve allocation); each Solver
 // bumps the generation so a prior solve's entries — possibly a different trump or
 // side — read as empty. The full 64-bit key is stored and verified on probe, so
 // index collisions are misses (never wrong values) and a true 64-bit collision is
@@ -146,50 +147,95 @@ const ZOB_MOVE_HI = new Int32Array(4);
   }
 }
 
-const TT_BITS = 20;
-const TT_SIZE = 1 << TT_BITS;
-const TT_MASK = TT_SIZE - 1;
+// The table is allocated on the first solve, not at import: this module sits on
+// the Strategist's Bridge path, and four eager `Int32Array(1 << 20)` were 16 MB
+// of ArrayBuffers paid by every visitor to the app. 2^18 entries (4 MB) cover
+// the production PIMC `nodeCap` of 600 k with room to spare — a 4-way set holds
+// far more than a capped solve stores. Offline tools that solve uncapped
+// positions (the dd bench) can ask for a larger table with `setDDTableBits`.
+export const DEFAULT_TT_BITS = 18;
 const TT_WAYS = 4;
-const ttKeyLo = new Int32Array(TT_SIZE);
-const ttKeyHi = new Int32Array(TT_SIZE);
-const ttPacked = new Int32Array(TT_SIZE); // (value << 2) | flag, always ≥ 0
-const ttGen = new Int32Array(TT_SIZE); // generation stamp; 0 = never written
+let ttBits = DEFAULT_TT_BITS;
+let ttMask = 0;
+let ttKeyLo: Int32Array | null = null;
+let ttKeyHi: Int32Array | null = null;
+let ttPacked: Int32Array | null = null; // (value << 2) | flag, always ≥ 0
+let ttGen: Int32Array | null = null; // generation stamp; 0 = never written
 let ttGeneration = 0;
+
+/**
+ * Size the transposition table as 2^bits entries (4 × 4 bytes each), from the
+ * next solve on. The current table is dropped; nothing is allocated until a
+ * solve needs it. Bench/test knob — the product never calls it.
+ */
+export function setDDTableBits(bits: number): void {
+  if (!Number.isInteger(bits) || bits < 8 || bits > 24) {
+    throw new Error(`setDDTableBits: bits must be an integer in 8..24 (got ${bits})`);
+  }
+  ttBits = bits;
+  ttKeyLo = ttKeyHi = ttPacked = ttGen = null;
+}
+
+/** Bytes currently held by the transposition table (0 before the first solve). */
+export function ddTableBytes(): number {
+  return ttGen === null ? 0 : 4 * ttGen.byteLength;
+}
+
+/** Allocate the table on first use (or after a resize). */
+function ttEnsure(): void {
+  if (ttGen !== null) return;
+  const size = 1 << ttBits;
+  ttMask = size - 1;
+  ttKeyLo = new Int32Array(size);
+  ttKeyHi = new Int32Array(size);
+  ttPacked = new Int32Array(size);
+  ttGen = new Int32Array(size);
+}
 
 /** Begin a fresh TT view for a new solve; returns its generation stamp. */
 function ttNewGeneration(): number {
+  ttEnsure();
   ttGeneration = (ttGeneration + 1) | 0;
   if (ttGeneration === 0) ttGeneration = 1; // 0 is the "empty" sentinel
   return ttGeneration;
 }
 
 /** Probe the TT; returns the packed (value<<2|flag), or -1 on miss. */
+// Probe and store run only inside a solve, after `ttNewGeneration` allocated the
+// table, hence the `!`s.
 function ttProbe(keyLo: number, keyHi: number, gen: number): number {
-  const base = keyLo & TT_MASK;
+  const tGen = ttGen!;
+  const tLo = ttKeyLo!;
+  const tHi = ttKeyHi!;
+  const base = keyLo & ttMask;
   for (let w = 0; w < TT_WAYS; w++) {
-    const i = (base + w) & TT_MASK;
-    if (ttGen[i] === gen && ttKeyLo[i] === keyLo && ttKeyHi[i] === keyHi) return ttPacked[i]!;
+    const i = (base + w) & ttMask;
+    if (tGen[i] === gen && tLo[i] === keyLo && tHi[i] === keyHi) return ttPacked![i]!;
   }
   return -1;
 }
 
 /** Store into the TT: fill an empty/own slot in the set, else replace the base. */
 function ttStore(keyLo: number, keyHi: number, gen: number, packed: number): void {
-  const base = keyLo & TT_MASK;
+  const tGen = ttGen!;
+  const tLo = ttKeyLo!;
+  const tHi = ttKeyHi!;
+  const tPacked = ttPacked!;
+  const base = keyLo & ttMask;
   for (let w = 0; w < TT_WAYS; w++) {
-    const i = (base + w) & TT_MASK;
-    if (ttGen[i] !== gen || (ttKeyLo[i] === keyLo && ttKeyHi[i] === keyHi)) {
-      ttGen[i] = gen;
-      ttKeyLo[i] = keyLo;
-      ttKeyHi[i] = keyHi;
-      ttPacked[i] = packed;
+    const i = (base + w) & ttMask;
+    if (tGen[i] !== gen || (tLo[i] === keyLo && tHi[i] === keyHi)) {
+      tGen[i] = gen;
+      tLo[i] = keyLo;
+      tHi[i] = keyHi;
+      tPacked[i] = packed;
       return;
     }
   }
-  ttGen[base] = gen;
-  ttKeyLo[base] = keyLo;
-  ttKeyHi[base] = keyHi;
-  ttPacked[base] = packed;
+  tGen[base] = gen;
+  tLo[base] = keyLo;
+  tHi[base] = keyHi;
+  tPacked[base] = packed;
 }
 
 // ─── Solver ──────────────────────────────────────────────────────────────────

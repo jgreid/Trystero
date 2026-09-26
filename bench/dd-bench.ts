@@ -8,7 +8,7 @@
 //   tsx bench/dd-bench.ts            # default sizes/trials
 //   tsx bench/dd-bench.ts 40         # 40 trials per size
 
-import { ddBestMoves, ddPositionFromCards, DDBudgetError } from '../src/modules/doubleDummy.js';
+import { ddBestMoves, ddPositionFromCards, DDBudgetError, setDDTableBits } from '../src/modules/doubleDummy.js';
 import { ddBestMoves as ddBestMovesRef } from '../src/modules/doubleDummyRef.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { STANDARD_SUITS, type Card, type SeatIndex, type StandardSuit } from '../src/core/types.js';
@@ -30,6 +30,10 @@ function randomDeal(seed: number, cardsPerHand: number): Card[][] {
 }
 
 const CAP = 8_000_000;
+
+// Uncapped-ish solves at full hand sizes want the pre-3.0 table (2^20 entries,
+// 16 MB); the product default (2^18) is sized for the 600 k PIMC node cap.
+setDDTableBits(20);
 
 function timeSolver(solve: (p: ReturnType<typeof ddPositionFromCards>) => unknown, perHand: number, trials: number): { mean: number; worst: number; over: number } {
   let total = 0;

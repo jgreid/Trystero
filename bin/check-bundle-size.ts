@@ -41,6 +41,10 @@ const BUDGETS: readonly Budget[] = [
   { pattern: /^SettingsModal-.*\.js$/, maxKbGz: 5, description: 'Settings modal (lazy)' },
   { pattern: /^ReplayViewer-.*\.js$/, maxKbGz: 4, description: 'Replay viewer (lazy)' },
   { pattern: /^TournamentSummary-.*\.js$/, maxKbGz: 4, description: 'Tournament summary (lazy)' },
+  // The Strategist's Bridge card play (PIMC + the double-dummy solver + the
+  // lead/declarer heuristics), dynamically imported by bridgePlayLoader.ts:
+  // ~4.3 KB gz when it was split out of the main chunk.
+  { pattern: /^bridgePlay-.*\.js$/, maxKbGz: 6, description: 'Bridge card play + DD solver (lazy)' },
   { pattern: /\.css$/, maxKbGz: 8, description: 'CSS bundle' },
   { pattern: /\.js$/, maxKbGz: 30, description: 'Other lazy chunks (catch-all)' },
 ];

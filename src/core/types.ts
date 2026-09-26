@@ -98,6 +98,16 @@ export interface Trump {
   readonly ineligible: Suit | null;
   /** For games that flip a trump card (Whist, Oh Hell, Wizard). UI-visible. */
   readonly flippedCard?: Card;
+  /**
+   * The seat whose hand the flipped card was dealt into (Whist family: the
+   * dealer's last card). Stays set after that seat plays it — readers check
+   * the tricks to know whether it is still held. Unset when the flip is a
+   * top-of-deck reveal that no hand holds (Oh Hell, Wizard). Public: every
+   * player saw the card land, so it is projected verbatim and lets
+   * determinization over a reconstructed view (whose opponent hands are
+   * placeholders) seat the card without scanning real hands.
+   */
+  readonly flippedCardHolder?: SeatIndex;
 }
 
 /** Game-specific "what's been broken" state. Schema is per-game (see BreakStatus). */

@@ -35,7 +35,7 @@ src/
 │   ├── determinize.ts  — void-respecting determinization for MC bots
 │   ├── simulator.ts    — simulateToScoring: drives applyMove with policies
 │   ├── auction.ts      — Bridge auction state machine (legal calls, declarer)
-│   ├── doubleDummy.ts  — exact double-dummy solver (alpha-beta + Zobrist TT)
+│   ├── doubleDummy.ts  — exact double-dummy solver (alpha-beta + Zobrist TT, allocated on first solve)
 │   └── doubleDummyRef.ts — frozen reference oracle (differential test + bench only)
 ├── games/              — one declarative GameDef per game (40–170 lines each)
 │   ├── index.ts        — GAMES registry + ALL_GAMES
@@ -58,6 +58,7 @@ src/
 │   ├── bridgeBidder.ts  — constructive Standard-American auction bidding
 │   ├── bridgePersona.ts — playing-style dials (Standard / Dasher / Anchor)
 │   ├── bridgePlay.ts    — double-dummy PIMC card play (uses modules/doubleDummy)
+│   ├── bridgePlayLoader.ts — lazy import of bridgePlay (its own chunk); the Strategist's `prepare`
 │   ├── bridgeDeclarer.ts— declarer/defense heuristics layered on the solver
 │   └── bridgeLead.ts    — opening-lead engine
 ├── wire/                — Stage 3 wire format (see STAGE3_PROTOCOL.md)
@@ -253,7 +254,8 @@ Engine & modules
   serialization   — HandState / MatchState JSON round-trip, mid-trick restore, Wizard identity
   prng            — mulberry32 state capture resumes the exact stream
   memory, passMemory        — void inference; MC bots remember their own Hearts pass
-  determinize, determinizeBridge — hand-size preservation, void respect, specials; dummy/declarer knowledge
+  determinize, determinizeBridge — hand-size preservation, void respect, specials; dummy/declarer knowledge;
+                    the Whist flipped card over a reconstructed wire view, every seat
   simulator       — reaches scoring per game, all cards consumed, idempotent
   diminishingWhist — 7-6-5-4-3-2-1 cycle, 1-card hand completion, match termination
   spades, spadesSandbags    — partnership payoff, nil, spades-broken rule, the bag accumulator
@@ -267,6 +269,7 @@ Bridge
   bridgeLead, bridgeDeclarer, bridgeCardPlay, bridgePersona, bridgeReward — play engines + per-side reward
   bridgeBotStrength — Forecaster partnership outscores Random over 24 boards
   doubleDummy, doubleDummyDifferential — solver exactness; differential test against the frozen oracle
+  doubleDummyTable — no solver memory before the first solve (4 MB after); bridgePlay loads lazily
 Bots
   smoke           — every non-Strategist bot × every game × 25 hands (1125 hands across 9 games)
   strategist, strategistReasoning — completes every game; reasoning peek; cache invalidation;
