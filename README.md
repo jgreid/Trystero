@@ -301,7 +301,8 @@ Worker (tests/worker/)
                     per-IP limits, the structured upgrade line, /healthz, the admin purge
   matchRoom       — the Durable Object under a fake runtime: persist, restore, sweep, purge, away-seat stand-in,
                     leave → join on one socket, mid-match leave, abandon, post-match release,
-                    unissued rooms refused, DEV_MODE ad-hoc rooms, seat-less rooms unsaved, purge
+                    unissued rooms refused, DEV_MODE ad-hoc rooms, seat-less rooms unsaved, purge,
+                    hibernation (wake without a handshake, watchers kept, keepalive, idle sockets)
 UI, node (tests/ui/ + tests/{handoff,persistence,replay,tournament})
   handoff, persistence (structural validation, migrate chain, bad game keeps settings), replay (deal-splice), tournament (partnerships)
   inMemoryRemoteTransport, remoteTransport (withPlayerId), webSocketTransport (reconnect/backoff),
@@ -362,7 +363,7 @@ the review findings and the sequenced workstreams; in one line each:
 - **G. The user-testing programme** — tester kit, feedback path, exit criteria.
 
 The content roadmap after that (partner-aware Spades/Bridge bots, Euchre,
-blind nil, Hearts variants, Knockout Whist, hibernation) is
+blind nil, Hearts variants, Knockout Whist) is
 [`ROADMAP.md`](./ROADMAP.md) items 5–8. See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md) and §10 of [`artifact/PROJECT.md`](./artifact/PROJECT.md) for the architectural rationale.
 
 ## Changelog

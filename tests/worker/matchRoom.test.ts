@@ -12,6 +12,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AWAY_GRACE_MS,
+  IDLE_TIMEOUT_MS,
   ISSUED_STORAGE_KEY,
   MAX_PLAYER_SOCKETS,
   MAX_SPECTATOR_SOCKETS,
@@ -22,7 +23,7 @@ import {
   PURGE_AFTER_MS,
   type PersistedRoom,
 } from '../../worker/src/MatchRoom.js';
-import { decodeServer, encodeClient } from '../../src/wire/serialize.js';
+import { decodeServer, encodeClient, KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE } from '../../src/wire/serialize.js';
 import { WIRE_VERSION } from '../../src/wire/types.js';
 import type { ClientMessage, ServerMessage } from '../../src/wire/types.js';
 
@@ -50,40 +51,89 @@ class FakeStorage {
   }
 }
 
-type Listener = (event: { data?: unknown }) => void;
+/**
+ * The Hibernation API side of the runtime: accepted sockets, their
+ * attachments' home, the keepalive auto-response. A second MatchRoom built on
+ * the SAME FakeState is the object woken after hibernation (sockets still
+ * open); one built on a new FakeState over the same storage is a restart.
+ */
+class FakeState {
+  room: MatchRoom | null = null;
+  readonly sockets: FakeSocket[] = [];
+  autoResponse: { request: string; response: string } | null = null;
+  blocked = 0;
+  constructor(readonly storage: FakeStorage) {}
+  blockConcurrencyWhile<T>(fn: () => Promise<T>): Promise<T> {
+    this.blocked++;
+    return fn();
+  }
+  acceptWebSocket(ws: FakeSocket): void {
+    ws.state = this;
+    this.sockets.push(ws);
+  }
+  getWebSockets(): FakeSocket[] {
+    return this.sockets.filter((s) => s.closed === null);
+  }
+  setWebSocketAutoResponse(pair: { request: string; response: string }): void {
+    this.autoResponse = pair;
+  }
+  getWebSocketAutoResponseTimestamp(ws: FakeSocket): Date | null {
+    return ws.autoResponseAt === null ? null : new Date(ws.autoResponseAt);
+  }
+}
+
+class FakeRequestResponsePair {
+  constructor(
+    readonly request: string,
+    readonly response: string,
+  ) {}
+}
 
 class FakeSocket {
   readonly sent: string[] = [];
   closed: { code: number; reason: string } | null = null;
-  private readonly listeners = new Map<string, Set<Listener>>();
-  accept(): void {}
+  state: FakeState | null = null;
+  autoResponseAt: number | null = null;
+  private attachment: unknown = null;
   send(data: string): void {
     if (this.closed !== null) throw new Error('socket closed');
     this.sent.push(data);
   }
+  /** A close from either end; the runtime reports it to the room. */
   close(code: number, reason: string): void {
     if (this.closed !== null) return;
     this.closed = { code, reason };
-    this.emit('close', {});
+    void this.state?.room?.webSocketClose(this as unknown as WebSocket, code, reason);
   }
-  addEventListener(type: string, fn: Listener): void {
-    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
-    this.listeners.get(type)!.add(fn);
+  serializeAttachment(value: unknown): void {
+    this.attachment = structuredClone(value);
   }
-  emit(type: string, event: { data?: unknown }): void {
-    for (const fn of this.listeners.get(type) ?? []) fn(event);
+  deserializeAttachment(): unknown {
+    return structuredClone(this.attachment);
+  }
+  /** Deliver a raw frame as the runtime would. */
+  deliverRaw(data: string): Promise<void> {
+    return this.state!.room!.webSocketMessage(this as unknown as WebSocket, data);
   }
   /** Deliver a client message as the browser would. */
   deliver(msg: ClientMessage): void {
-    this.emit('message', { data: encodeClient(msg) });
+    void this.deliverRaw(encodeClient(msg));
   }
-  /** Decode everything the server pushed to this socket. */
+  /** The browser's keepalive: answered by the runtime, the room never sees it. */
+  keepalive(): void {
+    const pair = this.state!.autoResponse!;
+    this.autoResponseAt = Date.now();
+    this.sent.push(pair.response);
+  }
+  /** Decode everything the server pushed to this socket (keepalive replies aside). */
   received(): ServerMessage[] {
-    return this.sent.map((raw) => {
-      const d = decodeServer(raw);
-      if (!d.ok) throw new Error(`bad server frame: ${d.code}`);
-      return d.value;
-    });
+    return this.sent
+      .filter((raw) => raw !== KEEPALIVE_RESPONSE)
+      .map((raw) => {
+        const d = decodeServer(raw);
+        if (!d.ok) throw new Error(`bad server frame: ${d.code}`);
+        return d.value;
+      });
   }
 }
 
@@ -119,12 +169,15 @@ function upgradeRequest(query: Record<string, string>): Request {
 const g = globalThis as unknown as Record<string, unknown>;
 let savedPair: unknown;
 let savedResponse: unknown;
+let savedRrp: unknown;
 
 beforeEach(() => {
   savedPair = g['WebSocketPair'];
   savedResponse = g['Response'];
+  savedRrp = g['WebSocketRequestResponsePair'];
   g['WebSocketPair'] = FakeWebSocketPair;
   g['Response'] = FakeResponse;
+  g['WebSocketRequestResponsePair'] = FakeRequestResponsePair;
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-09-25T12:00:00Z'));
 });
@@ -133,6 +186,7 @@ afterEach(() => {
   vi.useRealTimers();
   g['WebSocketPair'] = savedPair;
   g['Response'] = savedResponse;
+  g['WebSocketRequestResponsePair'] = savedRrp;
   lastPair = null;
 });
 
@@ -143,13 +197,17 @@ async function flush(): Promise<void> {
 
 const storageOf = new WeakMap<MatchRoom, FakeStorage>();
 
-function newRoom(storage: FakeStorage, env: { DEV_MODE?: string } = {}): MatchRoom {
-  const state = {
-    storage,
-    blockConcurrencyWhile: <T,>(fn: () => Promise<T>): Promise<T> => fn(),
-  } as unknown as DurableObjectState;
-  const room = new MatchRoom(state, env);
+const stateOf = new WeakMap<MatchRoom, FakeState>();
+
+/**
+ * A MatchRoom on `storage`. Pass an existing room's `state` to build the
+ * instance the runtime wakes after hibernation (same open sockets).
+ */
+function newRoom(storage: FakeStorage, env: { DEV_MODE?: string } = {}, state = new FakeState(storage)): MatchRoom {
+  const room = new MatchRoom(state as unknown as DurableObjectState, env);
+  state.room = room;
   storageOf.set(room, storage);
+  stateOf.set(room, state);
   return room;
 }
 
@@ -713,19 +771,182 @@ describe('MatchRoom: per-socket limits and hygiene (D4 / D5 / D7)', () => {
 
   it('the lazy boot runs under blockConcurrencyWhile', async () => {
     const storage = new FakeStorage();
-    let blocked = 0;
-    const state = {
-      storage,
-      blockConcurrencyWhile: async <T,>(fn: () => Promise<T>): Promise<T> => {
-        blocked++;
-        return fn();
-      },
-    } as unknown as DurableObjectState;
-    const room = new MatchRoom(state, {});
-    storageOf.set(room, storage);
+    const room = newRoom(storage);
     await connectAndJoin(room, 'human');
-    expect(blocked).toBe(1);
+    expect(stateOf.get(room)!.blocked).toBe(1);
     await connectAndJoin(room, 'friend');
-    expect(blocked).toBe(1); // already booted
+    expect(stateOf.get(room)!.blocked).toBe(1); // already booted
+  });
+
+});
+
+describe('MatchRoom: hibernation (D9)', () => {
+  const quiet = () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  };
+  /**
+   * The runtime evicts the object while its sockets stay open: the in-memory
+   * room and its timers are gone, and the next event lands on a fresh
+   * instance over the same state.
+   */
+  function hibernate(room: MatchRoom): MatchRoom {
+    vi.clearAllTimers();
+    return newRoom(storageOf.get(room)!, {}, stateOf.get(room)!);
+  }
+  const playFor = (sock: FakeSocket, seq: number) => {
+    const { view, stateVersion } = lastView(sock);
+    if (view === null || view.kind !== 'seated' || view.phase.kind !== 'playing') {
+      throw new Error('expected the human on turn in a playing phase');
+    }
+    const lead = view.phase.trick.leadSuit;
+    const card = view.hand.find((c) => lead === null || c.suit === lead) ?? view.hand[0]!;
+    sock.deliver({ kind: 'move', playerId: 'human', seq, basedOnStateVersion: stateVersion, move: { kind: 'play', seat: 0, card } });
+  };
+
+  it('registers the keepalive auto-response and accepts sockets through the Hibernation API', async () => {
+    const room = newRoom(new FakeStorage());
+    const sock = await connectAndJoin(room, 'human');
+    const state = stateOf.get(room)!;
+    expect(state.autoResponse).toEqual({ request: KEEPALIVE_REQUEST, response: KEEPALIVE_RESPONSE });
+    expect(state.getWebSockets()).toEqual([sock]);
+  });
+
+  it('a hibernated room wakes on the next message, with no handshake, and play continues', async () => {
+    quiet();
+    const storage = new FakeStorage();
+    const room1 = newRoom(storage);
+    const sock = await connectAndJoin(room1, 'human');
+    await vi.advanceTimersByTimeAsync(3000); // the bots play up to the human
+    await flush();
+    const before = lastView(sock);
+    const framesBefore = sock.sent.length;
+
+    hibernate(room1);
+    playFor(sock, 0);
+    await flush();
+
+    // Nothing re-handshook: the first frame after the wake is the move's state.
+    const after = sock.received().slice(framesBefore);
+    expect(after.some((m) => m.kind === 'welcome')).toBe(false);
+    expect(after[0]?.kind).toBe('state');
+    expect(lastView(sock).stateVersion).toBe(before.stateVersion + 1);
+    // The resumed bots answer, and every commit still lands in the record.
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    const rec = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    expect(rec.snapshot.stateVersion).toBe(lastView(sock).stateVersion);
+    expect(rec.snapshot.stateVersion).toBeGreaterThan(before.stateVersion);
+  });
+
+  it('a watcher stays subscribed across a wake', async () => {
+    quiet();
+    const storage = new FakeStorage();
+    const room1 = newRoom(storage);
+    const sock = await connectAndJoin(room1, 'human');
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    const res = (await room1.fetch(upgradeRequest({ ...ROOM, playerId: 'watcher', role: 'spectator' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    const watcher = lastPair!.server;
+    watcher.deliver({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+    await flush();
+    const seen = watcher.sent.length;
+
+    hibernate(room1);
+    playFor(sock, 0);
+    await flush();
+    const pushed = watcher.received().slice(seen);
+    expect(pushed.some((m) => m.kind === 'state')).toBe(true);
+    expect(pushed.some((m) => m.kind === 'welcome')).toBe(false);
+  });
+
+  it('a close on a hibernated room wakes it: the seat goes away and its grace runs', async () => {
+    quiet();
+    const storage = new FakeStorage();
+    const room1 = newRoom(storage);
+    const sock = await connectAndJoin(room1, 'human');
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    const v0 = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.snapshot.stateVersion;
+
+    hibernate(room1);
+    sock.close(1001, 'tab closed');
+    await flush();
+    // The stand-in takes the seat after the grace, and the match moves on.
+    await vi.advanceTimersByTimeAsync(AWAY_GRACE_MS + 3000);
+    await flush();
+    expect((await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.snapshot.stateVersion).toBeGreaterThan(v0);
+  });
+
+  it('keepalives hold a quiet socket open; a socket silent for IDLE_TIMEOUT_MS is closed, then the room released', async () => {
+    quiet();
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    const sock = await connectAndJoin(room, 'human');
+    const res = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'watcher', role: 'spectator' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    const watcher = lastPair!.server;
+    watcher.deliver({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+
+    // Twelve quiet minutes: the player's tab keeps sending keepalives (answered
+    // by the runtime — the room never sees them), the watcher's died silently.
+    for (let t = 0; t < 12 * 60; t += 45) {
+      vi.setSystemTime(Date.now() + 45_000);
+      sock.keepalive();
+    }
+    await room.alarm();
+    await flush();
+    expect(sock.closed).toBeNull();
+    expect(watcher.closed).toEqual({ code: 1001, reason: 'idle timeout' });
+    expect(storage.alarmAt).not.toBeNull();
+
+    // The player's tab dies too; ten more minutes and the room is released,
+    // record kept.
+    vi.setSystemTime(Date.now() + IDLE_TIMEOUT_MS + 1);
+    await room.alarm();
+    await flush();
+    expect(sock.closed).toEqual({ code: 1001, reason: 'idle timeout' });
+    await room.alarm();
+    expect(storage.map.has(ROOM_STORAGE_KEY)).toBe(true);
+    expect(storage.alarmAt).toBeGreaterThan(Date.now());
+  });
+
+  it('the fallback keepalive answer, for a runtime without auto-response, costs no message budget', async () => {
+    const room = newRoom(new FakeStorage());
+    const sock = await connectAndJoin(room, 'human');
+    for (let i = 0; i <= MESSAGE_BURST * 2; i++) await sock.deliverRaw(KEEPALIVE_REQUEST);
+    expect(sock.closed).toBeNull();
+    expect(sock.sent.filter((f) => f === KEEPALIVE_RESPONSE)).toHaveLength(MESSAGE_BURST * 2 + 1);
+  });
+
+  it('a socket of a finished match is closed on a wake, as the post-match release would have', async () => {
+    quiet();
+    const storage = new FakeStorage();
+    const room1 = newRoom(storage);
+    const sock = await connectAndJoin(room1, 'human');
+    const other = await connectAndJoin(room1, 'friend', '3');
+    sock.deliver({ kind: 'abandon', playerId: 'human' });
+    await flush();
+    expect(sock.received().some((m) => m.kind === 'matchOver')).toBe(true);
+
+    hibernate(room1);
+    other.deliver({ kind: 'ping', playerId: 'friend', timestamp: 1 });
+    await flush();
+    expect(sock.closed).toEqual({ code: 1000, reason: 'match over' });
+    expect(other.closed).toEqual({ code: 1000, reason: 'match over' });
+  });
+
+  it('the close that answers a release does not wake the room again', async () => {
+    quiet();
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    const sock = await connectAndJoin(room, 'human');
+    await room.fetch({ url: 'https://do/purge', method: 'POST', headers: new Headers() } as unknown as Request);
+    expect(sock.closed?.reason).toBe('room purged');
+    await room.webSocketClose(sock as unknown as WebSocket, 1000, 'room purged');
+    expect(storage.map.size).toBe(0);
   });
 });

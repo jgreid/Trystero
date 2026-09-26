@@ -63,6 +63,13 @@ its `status`:
 Also useful:
 - `stand-in` / `stand-down`: a player went away for 90 s and a bot took the
   seat, then they came back.
+- `room-woken`: a hibernated room (quiet, sockets still open) came back into
+  memory for the next message. Normal; `restored: false` means it had no
+  record (only watchers).
+- `socket-idle` and a close `1001 idle timeout`: a socket sent nothing, not
+  even the 45 s keepalive, for 10 minutes (usually a phone that slept or
+  lost its network without closing). The player's seat is away and their
+  reconnect resumes it.
 - `socket-close` with code `1008`: a client sent another player's id.
 - `1009`: a frame over 64 KB.
 - `1008 too many messages`: a socket sent more than its budget (a 40-message

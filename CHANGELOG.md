@@ -253,6 +253,55 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Changed — the Worker hibernates (V3_HARDENING_PLAN D9)
+
+- **Hibernatable sockets.** `MatchRoom` accepts its sockets with
+  `state.acceptWebSocket` and handles them in `webSocketMessage` /
+  `webSocketClose` / `webSocketError`. A quiet room is now evicted from
+  memory while its sockets stay connected, and is not billed for that
+  time. A quiet room is one with a human thinking, or a table of open tabs
+  over dinner.
+- **Waking.** Each socket carries a small `SocketAttachment`: its player id,
+  its role, whether it is watching, when it last spoke, and whether its
+  match ended. The next event wakes a fresh instance, and `wake()` rebuilds
+  the room.
+  - It restores the room from the record, as a restart does.
+  - It re-attaches every open socket and re-subscribes the watchers
+    (`InProcessServer.resubscribe`), without sending anything to a client.
+  - A socket of a finished match is closed `1000 match over`.
+  - The close that answers the room's own release does not wake it again.
+- **A constant keepalive.** The browser's 45 s heartbeat is now the text
+  frame `ping`, answered `pong` (`KEEPALIVE_REQUEST` / `KEEPALIVE_RESPONSE`).
+  The Worker registers the pair with `setWebSocketAutoResponse`, so the
+  runtime answers it without waking the room. `WsServer` and the e2e room
+  server answer it too. It is outside the JSON protocol and costs no
+  message budget. The JSON `ping` / `pong` stays for timestamped round
+  trips, and older browsers that still send it keep working.
+  `RemoteTransport` gains an optional `keepalive()`.
+- **The idle sweep counts sockets, not messages.** The alarm closes a
+  socket that has sent neither a message nor a keepalive for 10 minutes
+  (`1001 idle timeout`, logged `socket-idle`). The room is released, with
+  its record kept, once no socket is left and it has been quiet that long.
+  A room of open tabs is no longer evicted just for being quiet.
+- **Timers are not moved to the alarm.** Paced bot moves, the hand-summary
+  hold, the away grace and the post-match release stay `setTimeout`s. A
+  pending timer keeps the object awake, and all four are short. An eviction
+  re-derives them: the hold is re-armed, the bots resume, and humans with no
+  open socket get a fresh grace. The plan's single-alarm scheduler is not
+  needed.
+- **Tests.**
+  - The fake runtime in `worker/matchRoom.test.ts` now implements the
+    Hibernation API: accepted sockets, attachments and the auto-response.
+    A second instance on the same state is the woken object.
+  - New cases: a wake with no handshake where play continues; a watcher
+    still subscribed after a wake; a close that wakes the room and starts
+    the grace; keepalives holding a socket open while a silent one is
+    closed, then the release; the fallback keepalive costs no budget; a
+    finished match's sockets closed on a wake; a release's close not waking
+    the room.
+  - `server/wsServer.test.ts` and `ui/webSocketTransport.test.ts` cover the
+    keepalive pair.
+
 ### Fixed — robustness, touch and accessibility (V3_HARDENING_PLAN E7/E8/E11)
 
 - **A failing bot can't wedge the table (E7, K10).**

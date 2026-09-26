@@ -7,7 +7,7 @@
 // WebTransport / WebRTC backend swap in without touching the hook.
 
 import type { ClientMessage, ServerMessage } from '../../wire/types.js';
-import { decodeServer, encodeClient } from '../../wire/serialize.js';
+import { decodeServer, encodeClient, KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE } from '../../wire/serialize.js';
 
 export type TransportStatus =
   | 'idle'
@@ -47,6 +47,12 @@ export interface RemoteTransport {
    * No-op when idle, open, or closed.
    */
   reconnectNow?(): void;
+  /**
+   * Send the constant transport keepalive (KEEPALIVE_REQUEST), which the
+   * Worker answers without waking a hibernated room (D9). No-op unless open.
+   * Absent on transports with no socket to keep alive.
+   */
+  keepalive?(): void;
 }
 
 export interface ReconnectConfig {
@@ -206,6 +212,15 @@ export class WebSocketRemoteTransport implements RemoteTransport {
     this.ws.send(encodeClient(msg));
   }
 
+  keepalive(): void {
+    if (this.ws === null || this.currentStatus !== 'open') return;
+    try {
+      this.ws.send(KEEPALIVE_REQUEST);
+    } catch {
+      /* closing: the reconnect loop takes over */
+    }
+  }
+
   onMessage(handler: (msg: ServerMessage) => void): () => void {
     this.messageHandlers.add(handler);
     return () => this.messageHandlers.delete(handler);
@@ -346,7 +361,7 @@ export class WebSocketRemoteTransport implements RemoteTransport {
 
     ws.onmessage = (event) => {
       const data = typeof event.data === 'string' ? event.data : '';
-      if (!data) return;
+      if (!data || data === KEEPALIVE_RESPONSE) return;
       const result = decodeServer(data);
       if (result.ok) {
         for (const h of this.messageHandlers) h(result.value);

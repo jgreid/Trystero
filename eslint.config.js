@@ -57,6 +57,7 @@ export default [
         Headers: 'readonly',
         Request: 'readonly',
         DurableObjectState: 'readonly',
+        WebSocket: 'readonly',
         structuredClone: 'readonly',
         globalThis: 'readonly',
         crypto: 'readonly',

@@ -22,7 +22,7 @@ import { InProcessServer } from '../InProcessServer.js';
 import type { ServerOptions, TraceEvent } from '../InProcessServer.js';
 import { attachSeatSteward, type SeatStewardHandle } from '../seatSteward.js';
 import type { BotStrategy } from '../../bots/types.js';
-import { decodeClient, encodeServer } from '../../wire/serialize.js';
+import { decodeClient, encodeServer, KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE } from '../../wire/serialize.js';
 import type {
   ClientMessage,
   PlayerId,
@@ -225,6 +225,12 @@ export class WsServer {
         return;
       }
       const raw = data.toString('utf-8');
+      // The constant transport keepalive (D9): answered here, never decoded.
+      if (raw === KEEPALIVE_REQUEST) {
+        this.aliveSockets.add(sock);
+        if (sock.readyState === WebSocket.OPEN) sock.send(KEEPALIVE_RESPONSE);
+        return;
+      }
       const decoded = decodeClient(raw);
       if (!decoded.ok) {
         this.opts.onSocketEvent?.({ kind: 'rx-error', remote, code: decoded.code, message: decoded.message });

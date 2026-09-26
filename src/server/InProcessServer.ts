@@ -549,6 +549,18 @@ export class InProcessServer {
     }
   }
 
+  /**
+   * Re-subscribe a spectator without a handshake: a host that rebuilt this
+   * server from a snapshot (a Durable Object waking from hibernation) knows
+   * which of its still-open sockets were watching, and they already hold a
+   * welcome. Subscriptions are transport state and are not in the snapshot.
+   * No-op for a seated id.
+   */
+  resubscribe(playerId: PlayerId): void {
+    if (this.seatFor(playerId) !== undefined) return;
+    this.spectators.add(playerId);
+  }
+
   private handleSpectate(msg: ClientSpectate): void {
     if (msg.wireVersion !== WIRE_VERSION) {
       this.sendTo(msg.playerId, {

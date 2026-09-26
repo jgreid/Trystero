@@ -600,16 +600,20 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     }
   }, [transport, playerId]);
 
-  // Keepalive: the reference Worker evicts a room after IDLE_TIMEOUT_MS of
-  // inbound-message silence, which would otherwise kill a room during a long,
-  // quiet human turn. A periodic `ping` (an application message, well under the
-  // idle window) keeps the room's activity clock fresh. Harmless for the
-  // in-process / WS server, which has no idle timeout.
+  // Keepalive: the reference Worker closes a socket it has not heard from in
+  // IDLE_TIMEOUT_MS (a tab that died without a close frame), so a long, quiet
+  // human turn needs a heartbeat well inside that window. It is the constant
+  // transport frame (D9), which the Worker answers without waking a
+  // hibernated room; a transport without one falls back to the JSON `ping`.
   useEffect(() => {
     if (!connected) return;
-    const id = setInterval(ping, REMOTE_KEEPALIVE_MS);
+    const beat = (): void => {
+      if (transport.keepalive) transport.keepalive();
+      else ping();
+    };
+    const id = setInterval(beat, REMOTE_KEEPALIVE_MS);
     return () => clearInterval(id);
-  }, [connected, ping]);
+  }, [connected, ping, transport]);
 
   const leave = useCallback(() => {
     if (transport.status === 'open') {
