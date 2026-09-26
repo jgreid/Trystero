@@ -105,7 +105,8 @@ jobs:
 
   e2e:
     # Playwright browser smoke. Separate job so an e2e flake doesn't gate the
-    # unit suite. Chromium only — the UI is browser-agnostic enough that one
+    # unit suite. Two projects, both on Chromium: desktop, and `mobile` (iPhone
+    # 13 metrics; e2e/mobile.spec.ts). Chromium only — the UI is browser-agnostic enough that one
     # engine is sufficient signal.
     runs-on: ubuntu-latest
     steps:

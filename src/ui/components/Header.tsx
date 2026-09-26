@@ -16,10 +16,10 @@ interface HeaderProps {
 export function Header({ gameName, onChangeGame, onOpenSettings }: HeaderProps) {
   return (
     <header
-      className="mb-4 flex items-baseline justify-between border-b pb-2"
+      className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-2"
       style={{ borderColor: 'var(--t-border-soft)' }}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <PostHorn size={28} style={{ color: 'var(--t-gold)' }} />
         <h1 className="font-serif text-3xl italic" style={{ color: 'var(--t-gold-bright)' }}>
           Trystero
@@ -31,7 +31,7 @@ export function Header({ gameName, onChangeGame, onOpenSettings }: HeaderProps) 
           · {gameName}
         </span>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <HeaderButton onClick={onChangeGame}>change game</HeaderButton>
         <HeaderButton onClick={onOpenSettings}>settings</HeaderButton>
       </div>
@@ -50,7 +50,7 @@ function HeaderButton({
     <button
       type="button"
       onClick={onClick}
-      className="rounded-sm border px-3 py-1 text-xs font-semibold uppercase tracking-widest transition-colors"
+      className="whitespace-nowrap rounded-sm border px-3 py-1 text-xs font-semibold uppercase tracking-widest transition-colors"
       style={{
         background: 'transparent',
         color: 'var(--t-text-muted)',

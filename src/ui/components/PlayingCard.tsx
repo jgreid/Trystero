@@ -9,15 +9,31 @@ import type { Card } from '../../core/types.js';
 import { IS_RED, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
 import { PostHorn } from './PostHorn.js';
 
-export type CardSize = 'sm' | 'md' | 'lg' | 'xl';
+/**
+ * `table` is the responsive size used by the hand fan and the trick area: its
+ * dimensions are the `--t-card-*` CSS variables (theme.css), which shrink the
+ * cards below 768 px and 480 px instead of letting a hand wrap to four rows.
+ */
+export type CardSize = 'sm' | 'md' | 'lg' | 'xl' | 'table';
+
+type Dim = number | string;
 
 const DIMS: Readonly<
-  Record<CardSize, { w: number; h: number; rank: number; symBig: number; corner: number }>
+  Record<CardSize, { w: Dim; h: Dim; rank: Dim; symBig: Dim; corner: Dim; cornerX: Dim; horn: number }>
 > = {
-  sm: { w: 36, h: 50, rank: 14, symBig: 18, corner: 3 },
-  md: { w: 60, h: 84, rank: 24, symBig: 32, corner: 4 },
-  lg: { w: 72, h: 100, rank: 32, symBig: 42, corner: 5 },
-  xl: { w: 88, h: 122, rank: 38, symBig: 52, corner: 6 },
+  sm: { w: 36, h: 50, rank: 14, symBig: 18, corner: 3, cornerX: 5, horn: 16 },
+  md: { w: 60, h: 84, rank: 24, symBig: 32, corner: 4, cornerX: 6, horn: 27 },
+  lg: { w: 72, h: 100, rank: 32, symBig: 42, corner: 5, cornerX: 7, horn: 32 },
+  xl: { w: 88, h: 122, rank: 38, symBig: 52, corner: 6, cornerX: 8, horn: 39 },
+  table: {
+    w: 'var(--t-card-w)',
+    h: 'var(--t-card-h)',
+    rank: 'var(--t-card-rank)',
+    symBig: 'var(--t-card-sym)',
+    corner: 'var(--t-card-corner)',
+    cornerX: 'calc(var(--t-card-corner) + 2px)',
+    horn: 24,
+  },
 };
 
 export interface PlayingCardProps {
@@ -57,7 +73,7 @@ export function PlayingCard({
           className="flex h-full w-full items-center justify-center"
           style={{ color: 'var(--t-gold)', opacity: 0.5 }}
         >
-          <PostHorn size={Math.floor(dims.w * 0.45)} />
+          <PostHorn size={dims.horn} />
         </div>
       </div>
     );
@@ -152,13 +168,13 @@ export function PlayingCard({
         <span style={{ fontSize: dims.symBig, color: centerColor, lineHeight: 1 }}>{centerSym}</span>
       </div>
       {/* top-left corner */}
-      <div className="absolute" style={{ top: dims.corner, left: dims.corner + 2, ...cornerStyle }}>
+      <div className="absolute" style={{ top: dims.corner, left: dims.cornerX, ...cornerStyle }}>
         {cornerLabel}
       </div>
       {/* bottom-right corner, rotated 180 */}
       <div
         className="absolute rotate-180"
-        style={{ bottom: dims.corner, right: dims.corner + 2, ...cornerStyle }}
+        style={{ bottom: dims.corner, right: dims.cornerX, ...cornerStyle }}
       >
         {cornerLabel}
       </div>

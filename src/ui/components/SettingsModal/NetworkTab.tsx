@@ -15,7 +15,6 @@ const inputStyle: React.CSSProperties = {
   color: 'var(--t-text)',
   borderColor: 'var(--t-border-mid)',
   fontFamily: 'JetBrains Mono, monospace',
-  minWidth: 320,
 };
 
 const pickerButtonStyle = (active: boolean): React.CSSProperties => ({
@@ -139,7 +138,7 @@ export function NetworkTab({
           value={lobbyUrl}
           onChange={(e) => onChangeLobbyUrl(e.target.value)}
           placeholder={BUILT_IN_LOBBY_URL !== '' ? BUILT_IN_LOBBY_URL : 'http://127.0.0.1:8787'}
-          className="rounded-sm border px-3 py-1.5 text-sm"
+          className="rounded-sm border px-3 py-1.5 text-sm w-full min-w-0 sm:min-w-80"
           style={inputStyle}
         />
       </Row>
@@ -188,7 +187,7 @@ export function NetworkTab({
                   value={invite}
                   onFocus={(e) => e.currentTarget.select()}
                   aria-label="Invite link"
-                  className="rounded-sm border px-3 py-1.5 text-xs"
+                  className="rounded-sm border px-3 py-1.5 text-xs w-full min-w-0 sm:min-w-80"
                   style={inputStyle}
                 />
                 <button
@@ -208,7 +207,7 @@ export function NetworkTab({
                     value={watchLink}
                     onFocus={(e) => e.currentTarget.select()}
                     aria-label="Spectator link"
-                    className="rounded-sm border px-3 py-1.5 text-xs"
+                    className="rounded-sm border px-3 py-1.5 text-xs w-full min-w-0 sm:min-w-80"
                     style={inputStyle}
                   />
                   <button
@@ -265,7 +264,7 @@ export function NetworkTab({
           value={remoteUrl}
           onChange={(e) => onChangeRemoteUrl(e.target.value)}
           placeholder="ws://127.0.0.1:8787/match/whist/lobby1/ws"
-          className="rounded-sm border px-3 py-1.5 text-sm"
+          className="rounded-sm border px-3 py-1.5 text-sm w-full min-w-0 sm:min-w-80"
           style={inputStyle}
         />
       </Row>

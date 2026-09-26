@@ -253,6 +253,43 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Fixed — phone layout (V3_HARDENING_PLAN E1)
+
+- **The felt stacks below 768 px (U1).** The table layout moves from inline
+  styles to `.t-felt` grid areas in `theme.css`. On desktop it is unchanged:
+  West | trick | East, with North above. Below 768 px it stacks: North, then
+  West and East side by side as compact panels (no face-down stacks or
+  speech; "N cards" as text), then a full-width trick area with a 240 px
+  floor, then the South strip. At 375 px the trick area used to be about
+  55 px wide and the four cards overlapped.
+- **Cards shrink instead of wrapping.** A new `table` card size reads
+  `--t-card-*` variables: 72 px wide at ≥ 768 px, 52 at ≥ 480, 44 below. It
+  is used by the hand fan and the trick area, so 13 cards fit in two rows of
+  seven at 375 px (it was four rows), and every card stays a ≥ 44 px tap
+  target.
+- **The fan is always in reach.** Below 768 px the action dock sticks to the
+  bottom of the viewport, clear of the home indicator (`viewport-fit=cover`
+  + `env(safe-area-inset-bottom)`).
+- **Side panels fit their row (K17).** The West/East panels fill the felt's
+  280 px row instead of a fixed 380 px that overflowed into the South strip.
+- **Header and Settings fit a phone.** The header wraps: at 390 px its two
+  buttons had made the page 425 px wide, which a mobile browser answers by
+  zooming the whole app out. The Settings modal pads `p-4 sm:p-7`, its tabs
+  wrap, and the Network inputs lose their 320 px minimum below `sm`.
+- **One trick counter.** "trick N / total" is a single element that CSS
+  moves from the felt's corner into the South strip on a phone.
+- **Home-screen ready.** `index.html` gains `theme-color`, a favicon, an
+  apple-touch-icon and `manifest.webmanifest`; `public/` holds the post-horn
+  icon as SVG plus 180/192/512 PNGs.
+- **Tests.** `e2e/mobile.spec.ts` runs in a new `mobile` Playwright project
+  (iPhone 13 metrics on Chromium; the desktop project ignores it). It checks:
+  no horizontal scroll on the welcome modal, the table and every Settings
+  tab, measured against the device width, since a zoomed-out page widens
+  `innerWidth` too; the four trick cards' boxes are disjoint at 390 and at
+  320 px; the fan is on screen at scroll 0, in at most two rows, with
+  ≥ 44 px cards; the Settings modal is inside the screen on every tab; a
+  remote table at phone width. The existing specs pass unchanged.
+
 ### Added — a deploy workflow (V3_HARDENING_PLAN D1)
 
 - **One action per environment.** `.github/workflows/deploy.yml` deploys

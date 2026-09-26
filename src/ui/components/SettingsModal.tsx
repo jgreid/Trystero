@@ -73,14 +73,14 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-2 sm:p-4"
       style={{ background: 'var(--t-modal-backdrop)' }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Settings"
-        className="relative my-auto w-full rounded-lg p-7"
+        className="relative my-auto w-full min-w-0 rounded-lg p-4 sm:p-7"
         style={{
           maxWidth: 720,
           background: 'var(--t-modal-bg)',
@@ -118,7 +118,7 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
         </div>
 
         <div
-          className="mb-4 flex gap-1 border-b"
+          className="mb-4 flex flex-wrap gap-1 border-b"
           style={{ borderColor: 'var(--t-border-soft)' }}
         >
           {TABS.map((t) => (

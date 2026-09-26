@@ -56,7 +56,7 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
     <div
       role="group"
       aria-label={ariaLabel ?? `Your hand: ${hand.length} cards`}
-      className="flex flex-wrap items-end justify-center gap-1.5 rounded-xl px-3 py-2"
+      className="t-fan flex flex-wrap items-end justify-center gap-1.5 rounded-xl px-3 py-2"
       // V3 parity (artifact:7079-7086): hand bar gets a gold border + soft
       // glow when it's the user's turn to play, so the eye is drawn down
       // from the felt to the cards.
@@ -75,7 +75,7 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
           <PlayingCard
             key={card.id}
             card={card}
-            size="lg"
+            size="table"
             dimmed={dimmed}
             {...(legal && onPlay ? { onClick: onPlay } : { disabled: true })}
           />

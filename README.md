@@ -304,9 +304,11 @@ UI, jsdom (tests/ui/*.tsx)
   networkTab, remoteTrickHold, remoteMatchReconnect, remoteAppStrictMode, remoteAppConnection,
   remoteAppConnectionLost, remoteApp (leave / end match / play again / identity), remotePassResubmit,
   replayRecorder
-e2e (Playwright, chromium desktop, production preview)
+e2e (Playwright on Chromium, production preview; projects `chromium` desktop + `mobile` iPhone 13)
   smoke, games (all nine reach the table), persistence, bridge (auction → dummy → play),
-  remote (invite link → bot-filled table → a card round-trips; spectator link)
+  remote (invite link → bot-filled table → a card round-trips; spectator link),
+  mobile (no horizontal scroll, four trick cards apart at 390 and 320 px, fan in reach, 44 px
+  tap targets, Settings fits on every tab, a remote table at phone width)
 ```
 
 Bot-strength regression numbers (`tests/botStrength.test.ts`: 30 matches to

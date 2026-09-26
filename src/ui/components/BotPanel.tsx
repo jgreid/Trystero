@@ -1,6 +1,12 @@
 // Per-seat bot panel. Horizontal variant for North; vertical for East/West.
 // Renders name, score, trick/hand counts, chips, and (when present) a speech
 // bubble. No bid badge yet.
+//
+// The vertical panel fills its grid cell (the felt's 280 px middle row) rather
+// than a fixed 380 px that overflowed into the South strip (K17). Below 768 px
+// both variants drop the face-down stacks and the speech bubble
+// (`.t-hide-phone`) and show the card count as text: West and East sit side by
+// side as compact panels above the trick area.
 
 import type { SeatPosition } from '../data/seatPosition.js';
 import type { CSSProperties } from 'react';
@@ -58,8 +64,8 @@ function VerticalPanel({
 }: BotPanelProps) {
   return (
     <div
-      className="flex flex-col rounded-xl backdrop-blur-xs transition-all duration-300"
-      style={{ ...frame(isActive), padding: '0.8rem 0.7rem', height: 380 }}
+      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl backdrop-blur-xs transition-all duration-300"
+      style={{ ...frame(isActive), padding: '0.8rem 0.7rem' }}
     >
       <div className="mb-2 flex items-center justify-between">
         {seatLabel && <SeatChip label={seatLabel} />}
@@ -87,12 +93,21 @@ function VerticalPanel({
         {isDealer && <DealerChip />}
         {isActive && <ActiveDot />}
       </div>
-      {speech !== undefined && <SpeechBubble speech={speech} />}
-      <FaceDownStack count={handCount} />
-      <TrickCount value={tricksWon} />
+      {speech !== undefined && (
+        <div className="t-hide-phone">
+          <SpeechBubble speech={speech} />
+        </div>
+      )}
+      <div className="t-hide-phone flex min-h-0 flex-1 flex-col">
+        <FaceDownStack count={handCount} />
+      </div>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <TrickCount value={tricksWon} />
+        <CardCount value={handCount} />
+      </div>
       {isActive && handCount > 0 && (
         <span
-          className="mt-auto animate-pulse text-[10px] uppercase tracking-widest"
+          className="t-hide-phone mt-auto animate-pulse text-[10px] uppercase tracking-widest"
           style={{ color: 'var(--t-gold-mid)' }}
         >
           playing…
@@ -147,13 +162,16 @@ function HorizontalPanel({
         </div>
       </div>
       {speech !== undefined && (
-        <div className="mt-1">
+        <div className="t-hide-phone mt-1">
           <SpeechBubble speech={speech} />
         </div>
       )}
-      <div className="mt-2 flex flex-1 items-center gap-3">
-        <FaceDownStack count={handCount} horizontal />
+      <div className="mt-2 flex flex-1 flex-wrap items-center gap-3">
+        <span className="t-hide-phone">
+          <FaceDownStack count={handCount} horizontal />
+        </span>
         <TrickCount value={tricksWon} />
+        <CardCount value={handCount} />
         {isActive && handCount > 0 && (
           <span
             className="ml-auto animate-pulse text-[10px] uppercase tracking-widest"
@@ -296,6 +314,18 @@ function FaceDownStack({ count, horizontal = false }: { count: number; horizonta
         {count}
       </span>
     </div>
+  );
+}
+
+/** The hand size as text — phones only, where the face-down stack is hidden. */
+function CardCount({ value }: { value: number }) {
+  return (
+    <span
+      className="t-phone-only text-[11px] uppercase tracking-widest"
+      style={{ color: 'var(--t-text-dim)', fontFamily: 'Outfit, sans-serif' }}
+    >
+      {value} card{value === 1 ? '' : 's'}
+    </span>
   );
 }
 

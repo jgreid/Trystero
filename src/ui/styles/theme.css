@@ -151,3 +151,105 @@ html.reduce-motion .hover\:-translate-y-3:hover {
   transform: none !important;
 }
 
+
+/*
+ * Responsive layout (V3_HARDENING_PLAN E1). Two breakpoints, matching
+ * Tailwind's `sm` (640) loosely and `md` (768) exactly:
+ *   ≥ 768   the three-column felt: West | trick | East, North above, South below;
+ *   < 768   a stacked felt: North, then West + East side by side as compact
+ *           panels, a full-width trick area, the South strip; the hand fan
+ *           sticks to the bottom of the viewport.
+ * Card size is a CSS variable so the trick area and the fan shrink with the
+ * screen instead of wrapping: 72 px wide at ≥ 768, 52 at ≥ 480, 44 below
+ * (44 px is the smallest comfortable tap target; 13 cards fit in two rows
+ * of seven at 375 px).
+ */
+:root {
+  --t-card-w: 72px;
+  --t-card-h: 100px;
+  --t-card-rank: 32px;
+  --t-card-sym: 42px;
+  --t-card-corner: 5px;
+  --t-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (max-width: 767.98px) {
+  :root {
+    --t-card-w: 52px;
+    --t-card-h: 72px;
+    --t-card-rank: 22px;
+    --t-card-sym: 28px;
+    --t-card-corner: 4px;
+  }
+}
+
+@media (max-width: 479.98px) {
+  :root {
+    --t-card-w: 44px;
+    --t-card-h: 62px;
+    --t-card-rank: 19px;
+    --t-card-sym: 24px;
+    --t-card-corner: 3px;
+  }
+}
+
+body {
+  /* Notches and home indicators (index.html sets viewport-fit=cover). */
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.t-felt {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  min-height: 420px;
+  grid-template-columns: minmax(120px, 170px) minmax(0, 1fr) minmax(120px, 170px);
+  /* 280 px middle row / 420 floor: the table plus hand fan fits under a
+     ~768 px laptop chrome budget. */
+  grid-template-rows: auto 280px auto;
+  grid-template-areas:
+    '.     north .'
+    'west  trick east'
+    'south south south';
+}
+.t-felt-north { grid-area: north; }
+.t-felt-west { grid-area: west; }
+.t-felt-trick { grid-area: trick; position: relative; }
+.t-felt-east { grid-area: east; }
+.t-felt-south { grid-area: south; }
+
+.t-phone-only { display: none; }
+.t-trick-counter { position: absolute; left: 12px; top: 12px; }
+
+@media (max-width: 767.98px) {
+  .t-felt {
+    gap: 8px;
+    padding: 8px;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    /* The trick area keeps four cards apart at every width ≥ 320. */
+    grid-template-rows: auto auto minmax(240px, auto) auto;
+    grid-template-areas:
+      'north north'
+      'west  east'
+      'trick trick'
+      'south south';
+  }
+  .t-hide-phone { display: none !important; }
+  .t-trick-counter { position: static; margin-left: 0.75rem; }
+  .t-phone-only { display: initial; }
+
+  /* The fan rides along the bottom edge so it is always in reach. */
+  .t-fan-dock {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    padding-bottom: var(--t-safe-bottom);
+    background: var(--t-bg);
+  }
+  .t-fan {
+    gap: 2px !important;
+    padding: 6px !important;
+  }
+}

@@ -4,6 +4,10 @@
 // always at south during hot-seat play. The TrickArea sits at center; bot
 // panels (with their speech bubbles + per-seat bid badges) ring the felt.
 //
+// Layout lives in theme.css (`.t-felt`, grid areas): three columns at ≥ 768 px,
+// a stacked felt below it (North, West + East side by side, a full-width
+// trick area, the South strip).
+//
 // All inputs are server-state-shaped: HandState, scores, trick counts,
 // bids, etc. This keeps the component reusable by RemoteApp (driven by
 // useRemoteMatch's reconstructed HandState) without coupling to local-mode
@@ -94,24 +98,37 @@ export function Table({
   const revealFor = (seat: SeatIndex): readonly Card[] | null =>
     showAllHands && seat !== viewerSeat ? hand.hands[seat] : null;
 
+  // "Trick N / total" — V3 parity (artifact:6798-6804). During the hold, show
+  // the trick that's still on screen (don't preview the next one); during
+  // play, show the in-progress trick number. Max across seats, not seat 0's
+  // count: the engine removes a card from the hand the moment it's played, so
+  // once seat 0 has played into the OPEN trick its count is one short and the
+  // denominator would flicker (worst case "trick 12 / 12" on the final trick of
+  // a 13-trick hand). A seat that hasn't played to the open trick still holds
+  // one card per remaining trick, open trick included.
+  const trickCounter = ((): string | null => {
+    if (hand.phase.kind !== 'playing' && hand.phase.kind !== 'scoring') return null;
+    const total = Math.max(...handCounts) + hand.completedTricks.length;
+    if (total === 0) return null;
+    const shown =
+      trickHoldActive || hand.phase.kind === 'scoring'
+        ? hand.completedTricks.length
+        : Math.min(hand.completedTricks.length + 1, total);
+    return `trick ${shown} / ${total}`;
+  })();
+
   return (
     <section
-      className="relative grid gap-3 overflow-x-auto"
+      className="t-felt relative"
       style={{
-        gridTemplateColumns: 'minmax(120px, 170px) minmax(0, 1fr) minmax(120px, 170px)',
-        // Tightened from 360px middle row + 540 floor → 280 / 420 so the table
-        // plus hand fan fits under a ~768px laptop chrome budget.
-        gridTemplateRows: 'auto 280px auto',
         background:
           'radial-gradient(circle at 50% 35%, var(--t-felt-1), var(--t-felt-2) 60%, var(--t-felt-3) 100%)',
         border: '1px solid var(--t-felt-border)',
         borderRadius: 16,
-        padding: 12,
-        minHeight: 420,
         boxShadow: 'inset 0 0 60px var(--t-felt-shadow)',
       }}
     >
-      <div className="col-start-2 row-start-1">
+      <div className="t-felt-north min-w-0">
         <SeatSlot
           seat={seatAt.north}
           playerNames={playerNames}
@@ -130,7 +147,7 @@ export function Table({
         />
       </div>
 
-      <div className="col-start-1 row-start-2 flex flex-col items-stretch gap-1">
+      <div className="t-felt-west flex min-h-0 min-w-0 flex-col items-stretch gap-1">
         <SeatSlot
           seat={seatAt.west}
           playerNames={playerNames}
@@ -149,7 +166,7 @@ export function Table({
         />
       </div>
 
-      <div className="col-start-2 row-start-2">
+      <div className="t-felt-trick min-w-0">
         <TrickArea
           trick={hand.phase.kind === 'playing' ? hand.phase.trick : { leadSuit: null, plays: [] }}
           trumpSuit={hand.trump.suit}
@@ -184,34 +201,7 @@ export function Table({
         />
       </div>
 
-      {/*
-        "Trick N / total" overlay — V3 parity (artifact:6798-6804).
-        During the hold, show the trick that's still on screen (don't preview
-        the next one); during play, show the in-progress trick number.
-      */}
-      {(hand.phase.kind === 'playing' || hand.phase.kind === 'scoring') && (() => {
-        // Max across seats, not seat 0's count: the engine removes a card from
-        // the hand the moment it's played, so once seat 0 has played into the
-        // OPEN trick its count is one short and the denominator would flicker
-        // (worst case "trick 12 / 12" on the final trick of a 13-trick hand).
-        // A seat that hasn't played to the open trick still holds one card per
-        // remaining trick, open trick included.
-        const total = Math.max(...handCounts) + hand.completedTricks.length;
-        if (total === 0) return null;
-        const shown = trickHoldActive || hand.phase.kind === 'scoring'
-          ? hand.completedTricks.length
-          : Math.min(hand.completedTricks.length + 1, total);
-        return (
-          <div
-            className="pointer-events-none absolute left-3 top-3 text-xs uppercase tracking-widest"
-            style={{ color: 'var(--t-text-dim)', fontFamily: 'Outfit, sans-serif' }}
-          >
-            trick {shown} / {total}
-          </div>
-        );
-      })()}
-
-      <div className="col-start-3 row-start-2 flex flex-col items-stretch gap-1">
+      <div className="t-felt-east flex min-h-0 min-w-0 flex-col items-stretch gap-1">
         <SeatSlot
           seat={seatAt.east}
           playerNames={playerNames}
@@ -230,7 +220,7 @@ export function Table({
         />
       </div>
 
-      <div className="col-span-3 col-start-1 row-start-3 flex flex-wrap items-baseline justify-center gap-2">
+      <div className="t-felt-south flex flex-wrap items-baseline justify-center gap-2">
         <span
           className="text-[11px] font-semibold uppercase leading-none"
           style={{
@@ -284,6 +274,16 @@ export function Table({
         {hasBidding && (
           <span className="ml-2">
             <BidBadge bid={bids[seatAt.south] ?? null} tricks={tricksWon[seatAt.south]} variant="wide" />
+          </span>
+        )}
+        {/* `.t-trick-counter`: pinned to the felt's top-left corner at ≥ 768 px;
+            inline here on a phone, where that corner is North's panel. */}
+        {trickCounter !== null && (
+          <span
+            className="t-trick-counter pointer-events-none text-xs uppercase tracking-widest"
+            style={{ color: 'var(--t-text-dim)', fontFamily: 'Outfit, sans-serif' }}
+          >
+            {trickCounter}
           </span>
         )}
       </div>

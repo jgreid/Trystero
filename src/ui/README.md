@@ -14,7 +14,7 @@ src/ui/
 ├── App.tsx                  thin router: LocalApp (rich pass-and-play) vs RemoteApp
 ├── RemoteApp.tsx            full remote table over useRemoteMatch (lazy chunk)
 ├── tsconfig.json            UI project (DOM lib + jsx)
-├── styles/theme.css         CSS variables (--t-*); night/light themes
+├── styles/theme.css         CSS variables (--t-*); night/light themes; the responsive felt (.t-felt, --t-card-*)
 ├── components/              presentational; no engine calls
 │   ├── ErrorBoundary.tsx    catches render escapes; "clear saved match + reload"
 │   ├── Header.tsx           title bar: game name + change-game / settings

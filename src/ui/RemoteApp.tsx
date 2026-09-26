@@ -216,7 +216,7 @@ function RemoteFrame({
         className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b pb-2"
         style={{ borderColor: 'var(--t-border-soft)' }}
       >
-        <div className="flex items-baseline gap-3">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
           <h1 className="font-serif text-3xl italic" style={{ color: 'var(--t-gold-bright)' }}>
             Trystero · Remote
           </h1>
@@ -621,7 +621,8 @@ function RemoteBoard({
 
       {/* Phase-action widgets for the seated viewer. */}
       {seat !== null && !matchOver && (
-        <div className="mt-4 flex flex-col items-center gap-3">
+        // `t-fan-dock`: sticky along the bottom edge below 768 px (theme.css).
+        <div className="t-fan-dock mt-4 flex flex-col items-center gap-3">
           {inFlight ? (
             <p
               className="text-xs uppercase tracking-widest"
