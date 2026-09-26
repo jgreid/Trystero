@@ -253,6 +253,44 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Changed — bots think off the main thread (V3_HARDENING_PLAN E9)
+
+- **A Web Worker for bot decisions (U6).** The local table's bots now
+  decide in `src/ui/workers/bot.worker.ts`. A Strategist search no longer
+  freezes taps and animations. On a phone-speed CPU that search is 200–350
+  ms a move for the IS-MCTS in the non-Bridge games (which has no time
+  budget), and up to 500 ms for Bridge's PIMC.
+  - The worker and the in-thread path run the same `runBotRequest`
+    (`botProtocol.ts`), so a move is the same either way for a fixed seed.
+  - The seat's PRNG is sent as its state word and comes back advanced.
+  - The Strategist's reasoning comes back with the move, so the reasoning
+    peek works in both modes (`botReasoning`).
+  - The worker loads the Bridge solver on its own side.
+- **The fallback is exactly the old behaviour.** `BotRunner`
+  (`ui/data/botRunner.ts`) thinks in-thread, and answers synchronously,
+  whenever there is no `Worker`. That covers jsdom, a browser that refuses
+  the worker, and a worker that crashed; a crashed worker's pending
+  requests are answered in-thread.
+- **`useMatch`** drops a worker answer that arrives after the table moved
+  on (a reset, a game switch, or the watchdog's own move). The per-phase
+  dispatch moved to `bots/chooseMove.ts`.
+- **Bundle.** The worker is its own chunk: 22.9 KB gz, budget 28, loaded on
+  the first bot turn. The main chunk grows 0.6 KB.
+- **Tests.**
+  - `ui/botWorker.test.tsx`:
+    - the protocol makes the in-thread decisions and PRNG stream for three
+      bots in three games;
+    - failures come back as `ok: false`;
+    - the Bridge play is loaded before the Strategist plays;
+    - `BotRunner` in-thread, through a Worker, and after a crash;
+    - `useMatch` plays a trick through a fake Worker and drops an answer
+      held across a reset.
+  - `e2e/botWorker.spec.ts`: four Hearts Strategists at 6× CPU throttle
+    leave under 1.2 s of main-thread stalls over two tricks. That was 0.3 s
+    with the worker and 2.2 s in-thread when it was written. It does not use
+    the Long Tasks API, because Chromium reports the worker's tasks to the
+    page.
+
 ### Changed — the Worker hibernates (V3_HARDENING_PLAN D9)
 
 - **Hibernatable sockets.** `MatchRoom` accepts its sockets with

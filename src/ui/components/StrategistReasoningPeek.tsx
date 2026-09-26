@@ -1,8 +1,9 @@
 // Lightweight wrapper that renders the StrategistReasoningPanel only when
 // the currently-active seat is a Strategist. Pulls the most recent
-// reasoning from the singleton strategistBot's per-seat store.
+// reasoning for the seat from botRunner's store, which the bot's replies
+// fill whether it thought in-thread or in the worker.
 
-import { strategistBot } from '../../bots/index.js';
+import { botReasoning } from '../data/botRunner.js';
 import type { HandState, SeatIndex } from '../../core/types.js';
 import type { SeatStrategyId } from '../data/persistence.js';
 import { StrategistReasoningPanel } from './StrategistReasoningPanel.js';
@@ -21,7 +22,8 @@ export function StrategistReasoningPeek({
   if (hand.phase.kind !== 'playing') return null;
   const seat: SeatIndex = hand.phase.currentPlayer;
   if (seats[seat] !== 'strategist') return null;
-  const reasoning = strategistBot.lastReasoning.get(seat) ?? null;
+  // Computed wherever the bot thought (in-thread or the worker, E9).
+  const reasoning = botReasoning(seat);
   return (
     <StrategistReasoningPanel
       reasoning={reasoning}

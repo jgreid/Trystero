@@ -85,13 +85,17 @@ src/
     ├── RemoteApp.tsx    — full remote table driven by useRemoteMatch (lazy chunk)
     ├── styles/theme.css — Tailwind 4 @theme + the --t-* night/light variables
     ├── hooks/           — useMatch, useRemoteMatch, useSettings, useTournament,
-    │                      useSpeechBus, useKeyboardShortcuts, useFocusTrap, useReplayRecorder
+    │                      useSpeechBus, useKeyboardShortcuts, useFocusTrap, useDialog,
+    │                      useReplayRecorder
+    ├── workers/         — bot.worker.ts + botProtocol.ts: bot decisions off the main
+    │                      thread (botRunner in data/ picks worker or in-thread)
     ├── components/      — table, hand fan, modals, scoreboards
     └── data/            — gameCatalog, persistence, names, botLines, tournament,
                            cardLabels, seatPosition, formatScore, handoff,
                            auctionLedger, strategyMeta, remoteTransport +
                            remoteView (WebSocket browser transport + projection),
-                           lobby + inviteLink (create-match client, share links)
+                           lobby + inviteLink (create-match client, share links),
+                           botRunner (the local bots' worker, or in-thread)
 
 worker/                  — Stage 3 Cloudflare Workers deployment (see STAGE3_PROTOCOL.md)
 ├── src/index.ts         — lobby Worker: routes /match/:gameId/:matchId/ws to a DO;
@@ -315,6 +319,7 @@ UI, jsdom (tests/ui/*.tsx)
   remoteAppConnectionLost, remoteApp (leave / end match / play again / identity), remotePassResubmit,
   remoteAppUx (error copy + actions, queued move, remote Settings, copy diagnostics),
   localUx (deal seeds, crash screen, Play online, theme in remote mode),
+  botWorker (worker protocol = in-thread move for a fixed seed, BotRunner fallbacks, useMatch via a Worker),
   robustness (throwing / stalled bot, surface error boundary, Welcome skip, invalid invite),
   dialogs (useDialog trap + Esc + focus return + backdrop, replay single-step keys), replayRecorder
 e2e (Playwright on Chromium, production preview; projects `chromium` desktop + `mobile` iPhone 13)
@@ -322,7 +327,8 @@ e2e (Playwright on Chromium, production preview; projects `chromium` desktop + `
   remote (invite link → bot-filled table → a card round-trips; spectator link),
   mobile (no horizontal scroll, four trick cards apart at 390 and 320 px, fan in reach, 44 px
   tap targets, Settings fits on every tab, a remote table at phone width),
-  a11y (axe: no serious violations on picker / intro / table / Settings, both themes)
+  a11y (axe: no serious violations on picker / intro / table / Settings, both themes),
+  botWorker (four Strategists at 6× CPU throttle leave the main thread free)
 ```
 
 Bot-strength regression numbers (`tests/botStrength.test.ts`: 30 matches to

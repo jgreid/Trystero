@@ -57,9 +57,14 @@ src/ui/
 │   ├── useSpeechBus.ts      bot-move → per-seat speech events
 │   ├── useKeyboardShortcuts.ts  global ? / , / Esc bindings
 │   ├── useFocusTrap.ts      cycle Tab/Shift+Tab within a dialog; restore focus on close
+│   ├── useDialog.ts         focus trap + Esc-to-close + backdropClose for every dialog
 │   └── useReplayRecorder.ts snapshot accumulator keyed by phase progress
+├── workers/
+│   ├── bot.worker.ts        the local bots' Web Worker (E9)
+│   └── botProtocol.ts       request/reply types + runBotRequest (shared with in-thread)
 └── data/                    pure helpers (no React)
     ├── gameCatalog.tsx      GameId → GameDef + scoreboardKind metadata
+    ├── botRunner.ts         bot decisions: the worker, or in-thread without one
     ├── remoteTransport.ts   WebSocket browser transport (RemoteTransport)
     ├── remoteView.ts        remote view-model: names, seat strategies, turn gating
     ├── seatPosition.ts      seat↔compass mapping (rotates with viewer)
@@ -80,7 +85,10 @@ src/ui/
 
 - **`useMatch`** is the local engine bridge. Holds `(matchState, handState)`,
   drives bot turns on a `BOT_SPEED_MS` cadence, fires `onChange` for
-  persistence and `onBotMove` for speech.
+  persistence and `onBotMove` for speech. Each bot decision goes through a
+  `BotRunner`: to `workers/bot.worker.ts` when the browser has Web Workers,
+  in-thread and synchronously when not. An answer for a table that has
+  moved on is dropped.
 - **`useRemoteMatch`** is the server-authoritative bridge for remote mode.
   It mirrors `useMatch`'s surface (`match`, `hand`, `submit`) but the state
   arrives as wire pushes — `submit` sends a move and the authoritative state
