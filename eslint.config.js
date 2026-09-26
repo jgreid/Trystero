@@ -73,6 +73,7 @@ export default [
         document: 'readonly',
         HTMLElement: 'readonly',
         HTMLDivElement: 'readonly',
+        HTMLButtonElement: 'readonly',
         HTMLInputElement: 'readonly',
         KeyboardEvent: 'readonly',
         MessageEvent: 'readonly',

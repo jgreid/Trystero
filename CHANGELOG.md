@@ -253,6 +253,45 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Changed — one table shell for both apps (V3_HARDENING_PLAN E10)
+
+- **Shared pieces.** `App` (local) and `RemoteApp` now render the same
+  pieces. Each was previously written out twice (P1):
+  - `useTrickAnnouncer` for the screen reader;
+  - `<Sidebar>`: the auction ledger, the scoreboard for the game,
+    vulnerability, and the match badge;
+  - `<PhasePickers>`: the bid picker and auction box, with "your bid" or
+    "P2 bids";
+  - `<ActionDock>`: the pass picker, Bridge's dummy, a human dummy's view of
+    a bot declarer's cards, and the hand fan. It keeps the inert, dimmed
+    controls while a reconnect is pending;
+  - `<AppShell>` and `<Notice>`: the page, the announcer, and the banners
+    under the header;
+  - a `<Header>` that takes its title and buttons as children. Remote play
+    now uses it, so it gains the post horn and the same button style.
+- **One copy of each helper.** `data/tableCounts.ts` holds the one
+  `tricksWonBySeat` / `handCountsBySeat` / `passReceiverName`. They replace
+  four copies of `countTricks` and two of `passReceiverName`.
+- **Size.** `App.tsx` goes from 906 to 725 lines. The remote board goes from
+  about 245 lines to 150. `RemoteApp.tsx` goes from 1347 to 1164, not the
+  plan's "half": what remains is remote-only (waiting panel, invite row,
+  diagnostics, session actions, play again, connection banner).
+- **One behaviour change.** In remote play, the viewer who is Bridge's
+  dummy no longer sees a second copy of their own hand above the fan. Local
+  play already worked this way.
+- **Tests.** `ui/tableShell.test.tsx` covers:
+  - the announcer: no replay on mount, a repeat winner re-announced, phase
+    lines;
+  - the sidebar per game;
+  - the picker labels;
+  - the dock's Bridge wiring: the declarer plays the dummy, a defender only
+    sees it, the dummy sees its own fan plus a bot declarer's cards;
+  - the inert pass picker offline;
+  - the header;
+  - the tallies.
+
+  `ui/remoteView.test.ts` now imports the tallies from `tableCounts`.
+
 ### Changed — bots think off the main thread (V3_HARDENING_PLAN E9)
 
 - **A Web Worker for bot decisions (U6).** The local table's bots now

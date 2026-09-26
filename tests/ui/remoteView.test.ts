@@ -17,13 +17,8 @@ import { ohHell, whist } from '../../src/games/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { projectHandFor } from '../../src/wire/index.js';
 import { reconstructStateFromPlayerView } from '../../src/wire/reconstruct.js';
-import {
-  handCountsBySeat,
-  remoteActionState,
-  remoteSeatNames,
-  remoteSeatStrategies,
-  tricksWonBySeat,
-} from '../../src/ui/data/remoteView.js';
+import { remoteActionState, remoteSeatNames, remoteSeatStrategies } from '../../src/ui/data/remoteView.js';
+import { handCountsBySeat, tricksWonBySeat } from '../../src/ui/data/tableCounts.js';
 
 const S = (n: number): SeatIndex => n as SeatIndex;
 

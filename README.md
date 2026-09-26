@@ -320,6 +320,7 @@ UI, jsdom (tests/ui/*.tsx)
   remoteAppUx (error copy + actions, queued move, remote Settings, copy diagnostics),
   localUx (deal seeds, crash screen, Play online, theme in remote mode),
   botWorker (worker protocol = in-thread move for a fixed seed, BotRunner fallbacks, useMatch via a Worker),
+  tableShell (useTrickAnnouncer, Sidebar, PhasePickers, ActionDock's Bridge dummy wiring, Header, tableCounts),
   robustness (throwing / stalled bot, surface error boundary, Welcome skip, invalid invite),
   dialogs (useDialog trap + Esc + focus return + backdrop, replay single-step keys), replayRecorder
 e2e (Playwright on Chromium, production preview; projects `chromium` desktop + `mobile` iPhone 13)

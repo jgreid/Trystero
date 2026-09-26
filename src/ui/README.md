@@ -37,6 +37,10 @@ src/ui/
 │   ├── TricksBoard.tsx      per-seat tricks side panel
 │   ├── HandSummaryModal.tsx end-of-hand score summary + Replay/Continue (+ HandSummaryModal/)
 │   ├── SettingsModal.tsx    Rules / Game / Bots / Visual / Network tabs (+ SettingsModal/)
+│   ├── AppShell.tsx         page shell (announcer, header, banners) + Notice; both apps
+│   ├── Header.tsx           title + game + the buttons each app passes (HeaderButton)
+│   ├── Sidebar.tsx          score column: auction ledger, scoreboard, badges; both apps
+│   ├── ActionDock.tsx       PhasePickers + the dock: pass picker, Bridge dummy, hand fan
 │   ├── WelcomeModal.tsx     game picker + per-game intro (+ WelcomeModal/ stages)
 │   ├── HandoffOverlay.tsx   pass-the-device curtain between two humans
 │   ├── ReplayViewer.tsx     trick-by-trick scrubber over recorded snapshots
@@ -58,6 +62,7 @@ src/ui/
 │   ├── useKeyboardShortcuts.ts  global ? / , / Esc bindings
 │   ├── useFocusTrap.ts      cycle Tab/Shift+Tab within a dialog; restore focus on close
 │   ├── useDialog.ts         focus trap + Esc-to-close + backdropClose for every dialog
+│   ├── useTrickAnnouncer.ts trick winners + phase changes for <LiveAnnouncer> (both apps)
 │   └── useReplayRecorder.ts snapshot accumulator keyed by phase progress
 ├── workers/
 │   ├── bot.worker.ts        the local bots' Web Worker (E9)
@@ -65,6 +70,7 @@ src/ui/
 └── data/                    pure helpers (no React)
     ├── gameCatalog.tsx      GameId → GameDef + scoreboardKind metadata
     ├── botRunner.ts         bot decisions: the worker, or in-thread without one
+    ├── tableCounts.ts       tricksWonBySeat, handCountsBySeat, passReceiverName
     ├── remoteTransport.ts   WebSocket browser transport (RemoteTransport)
     ├── remoteView.ts        remote view-model: names, seat strategies, turn gating
     ├── seatPosition.ts      seat↔compass mapping (rotates with viewer)

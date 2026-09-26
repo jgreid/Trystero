@@ -1,19 +1,20 @@
-// Top-of-page chrome — title + "change game" / "settings" buttons.
-//
-// Pure presentational; takes callbacks for the two button actions and the
-// current game name (already resolved by the caller from settings.gameId).
-// Lives in its own file so RemoteApp can adopt the same chrome without
-// reaching into App.tsx.
+// Top-of-page chrome — the post horn, the title and the game, and the
+// buttons on the right. The same in both apps (E10): local passes "change
+// game" / "settings"; remote adds its status pill, session actions and
+// "back to local", under the title "Trystero · Remote".
 
+import type { ReactNode } from 'react';
 import { PostHorn } from './PostHorn.js';
 
 interface HeaderProps {
   readonly gameName: string;
-  readonly onChangeGame: () => void;
-  readonly onOpenSettings: () => void;
+  /** Defaults to "Trystero". */
+  readonly title?: string;
+  /** The right-hand side: HeaderButtons and anything else. */
+  readonly children?: ReactNode;
 }
 
-export function Header({ gameName, onChangeGame, onOpenSettings }: HeaderProps) {
+export function Header({ gameName, title = 'Trystero', children }: HeaderProps) {
   return (
     <header
       className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-2"
@@ -22,7 +23,7 @@ export function Header({ gameName, onChangeGame, onOpenSettings }: HeaderProps) 
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <PostHorn size={28} style={{ color: 'var(--t-gold)' }} />
         <h1 className="font-serif text-3xl italic" style={{ color: 'var(--t-gold-bright)' }}>
-          Trystero
+          {title}
         </h1>
         <span
           className="text-xs uppercase tracking-widest"
@@ -31,20 +32,17 @@ export function Header({ gameName, onChangeGame, onOpenSettings }: HeaderProps) 
           · {gameName}
         </span>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <HeaderButton onClick={onChangeGame}>change game</HeaderButton>
-        <HeaderButton onClick={onOpenSettings}>settings</HeaderButton>
-      </div>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
     </header>
   );
 }
 
-function HeaderButton({
+export function HeaderButton({
   onClick,
   children,
 }: {
   readonly onClick: () => void;
-  readonly children: React.ReactNode;
+  readonly children: ReactNode;
 }) {
   return (
     <button
