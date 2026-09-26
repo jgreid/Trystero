@@ -71,17 +71,11 @@ export function IntroStage({
         <button
           type="button"
           onClick={onBack}
-          className="rounded-sm px-2 py-1 text-[11px] uppercase tracking-widest transition-colors"
+          className="t-hover-text rounded-sm px-2 py-1 text-[11px] uppercase tracking-widest transition-colors"
           style={{
             color: 'var(--t-text-fade)',
             fontFamily: 'Outfit, sans-serif',
             letterSpacing: '0.18em',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.color = 'var(--t-gold-bright)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.color = 'var(--t-text-fade)';
           }}
         >
           ← back
@@ -172,21 +166,13 @@ export function IntroStage({
           <button
             type="button"
             onClick={onOpenRules}
-            className="rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
+            className="t-hover-outline rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
             style={{
               background: 'transparent',
               color: 'var(--t-text-muted)',
               borderColor: 'var(--t-border-mid)',
               fontFamily: 'Outfit, sans-serif',
               letterSpacing: '0.18em',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = 'var(--t-gold-bright)';
-              e.currentTarget.style.borderColor = 'var(--t-gold)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = 'var(--t-text-muted)';
-              e.currentTarget.style.borderColor = 'var(--t-border-mid)';
             }}
           >
             Full Rules
@@ -195,21 +181,13 @@ export function IntroStage({
         <button
           type="button"
           onClick={onBegin}
-          className="rounded-md border px-6 py-2 text-sm font-semibold uppercase tracking-widest transition-colors"
+          className="t-hover-fill rounded-md border px-6 py-2 text-sm font-semibold uppercase tracking-widest transition-colors"
           style={{
             background: 'transparent',
             color: 'var(--t-gold-bright)',
             borderColor: 'var(--t-gold)',
             fontFamily: 'Outfit, sans-serif',
             letterSpacing: '0.2em',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = 'var(--t-gold)';
-            e.currentTarget.style.color = '#0a0e1a';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = 'transparent';
-            e.currentTarget.style.color = 'var(--t-gold-bright)';
           }}
         >
           {primaryLabel}

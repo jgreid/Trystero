@@ -210,7 +210,8 @@ parity with the Stage 1 artifact, all nine games end-to-end:
   200 / 1000 with progress + ETA + Stop; per-run + cumulative stats modal
   with strict / shared-best / shared-worst, means, medians, streaks.
 - **Themes** — night (default) + light, swap by `--t-*` CSS variable scope.
-- **a11y** — modal `aria-modal` + Esc-to-close, hidden `aria-live` announcer for
+- **a11y** — every dialog traps focus, returns it on close and closes on Esc
+  (`useDialog`); WCAG AA text contrast in both themes (an axe e2e pass); hidden `aria-live` announcer for
   trick winners and phase changes, full keyboard navigation of seat 0's hand.
 - **Remote mode** — Settings → Network toggles `local` ↔ `remote`. Point it at
   a lobby server (the deployed Worker, or `wrangler dev`) and click **Create
@@ -302,7 +303,7 @@ Worker (tests/worker/)
                     leave → join on one socket, mid-match leave, abandon, post-match release,
                     unissued rooms refused, DEV_MODE ad-hoc rooms, seat-less rooms unsaved, purge
 UI, node (tests/ui/ + tests/{handoff,persistence,replay,tournament})
-  handoff, persistence (structural validation), replay (deal-splice), tournament (partnerships)
+  handoff, persistence (structural validation, migrate chain, bad game keeps settings), replay (deal-splice), tournament (partnerships)
   inMemoryRemoteTransport, remoteTransport (withPlayerId), webSocketTransport (reconnect/backoff),
   remoteView, inviteLink (hostile fragments), lobby (address normalization, create-match, room helpers),
   auctionLedger, identity (per-room player ids), buildConfig (the VITE_LOBBY_URL fallback),
@@ -313,12 +314,14 @@ UI, jsdom (tests/ui/*.tsx)
   remoteAppConnectionLost, remoteApp (leave / end match / play again / identity), remotePassResubmit,
   remoteAppUx (error copy + actions, queued move, remote Settings, copy diagnostics),
   localUx (deal seeds, crash screen, Play online, theme in remote mode),
-  replayRecorder
+  robustness (throwing / stalled bot, surface error boundary, Welcome skip, invalid invite),
+  dialogs (useDialog trap + Esc + focus return + backdrop, replay single-step keys), replayRecorder
 e2e (Playwright on Chromium, production preview; projects `chromium` desktop + `mobile` iPhone 13)
   smoke, games (all nine reach the table), persistence, bridge (auction → dummy → play),
   remote (invite link → bot-filled table → a card round-trips; spectator link),
   mobile (no horizontal scroll, four trick cards apart at 390 and 320 px, fan in reach, 44 px
-  tap targets, Settings fits on every tab, a remote table at phone width)
+  tap targets, Settings fits on every tab, a remote table at phone width),
+  a11y (axe: no serious violations on picker / intro / table / Settings, both themes)
 ```
 
 Bot-strength regression numbers (`tests/botStrength.test.ts`: 30 matches to

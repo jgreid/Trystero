@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_SETTINGS,
+  SCHEMA_VERSION,
   type MatchSnapshot,
   type PersistedState,
   type SettingsSnapshot,
@@ -42,8 +43,8 @@ export function useSettings(): UseSettingsResult {
 
   useEffect(() => {
     const persisted: PersistedState = gameRef.current
-      ? { version: 1, settings, game: gameRef.current }
-      : { version: 1, settings };
+      ? { version: SCHEMA_VERSION, settings, game: gameRef.current }
+      : { version: SCHEMA_VERSION, settings };
     saveState(persisted);
   }, [settings]);
 
@@ -54,14 +55,14 @@ export function useSettings(): UseSettingsResult {
   const persistGame = useCallback(
     (snap: MatchSnapshot) => {
       gameRef.current = snap;
-      saveState({ version: 1, settings, game: snap });
+      saveState({ version: SCHEMA_VERSION, settings, game: snap });
     },
     [settings],
   );
 
   const clearGame = useCallback(() => {
     gameRef.current = null;
-    saveState({ version: 1, settings });
+    saveState({ version: SCHEMA_VERSION, settings });
   }, [settings]);
 
   return {

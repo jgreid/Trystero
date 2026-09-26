@@ -51,6 +51,7 @@ import {
   SuitsBoard,
 } from './components/scoreboards.js';
 import { WelcomeModal } from './components/WelcomeModal.js';
+import { ErrorBoundary } from './components/ErrorBoundary.js';
 
 // Remote mode is opt-in (Settings → Network); keep the WebSocket transport
 // + reconstruction off the first-paint critical path.
@@ -112,22 +113,35 @@ export function App() {
   // re-apply a stale invite over whatever the user changed since. The guard
   // ref keeps the effect one-shot even as `settings` churns the deps.
   const inviteHandled = useRef(false);
+  const [inviteInvalid, setInviteInvalid] = useState(false);
   useEffect(() => {
     if (inviteHandled.current || typeof window === 'undefined') return;
     inviteHandled.current = true;
+    if (!window.location.hash.startsWith('#join')) return;
     const invite = parseInviteHash(window.location.hash);
-    if (invite === null || !(invite.gameId in GAME_CATALOG)) return;
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    if (invite === null || !(invite.gameId in GAME_CATALOG)) {
+      // A truncated or tampered link used to be ignored silently (E11).
+      setInviteInvalid(true);
+      return;
+    }
     setSettings({
       ...withGameSwitch(settings, invite.gameId as GameId),
       mode: 'remote',
       remoteUrl: invite.wsUrl,
       remoteRole: invite.role ?? 'seated',
     });
-    window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }, [settings, setSettings]);
 
   if (settings.mode === 'remote') {
     return (
+      <ErrorBoundary
+        surface={{
+          title: 'Remote play',
+          actionLabel: 'back to local',
+          onAction: () => setSettings({ ...settings, mode: 'local' }),
+        }}
+      >
       <Suspense fallback={null}>
         <RemoteApp
           settings={settings}
@@ -137,26 +151,43 @@ export function App() {
           onChangeSettings={setSettings}
         />
       </Suspense>
+      </ErrorBoundary>
     );
   }
-  return <LocalApp settingsResult={settingsResult} />;
+  return (
+    <LocalApp
+      settingsResult={settingsResult}
+      {...(inviteInvalid ? { onDismissInvalidInvite: () => setInviteInvalid(false) } : {})}
+    />
+  );
 }
 
 interface LocalAppProps {
   readonly settingsResult: ReturnType<typeof useSettings>;
+  /** Present while the "invalid invite link" banner should show (E11). */
+  readonly onDismissInvalidInvite?: () => void;
 }
 
-function LocalApp({ settingsResult }: LocalAppProps) {
+function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   const { settings, setSettings, initialGame, persistGame, clearGame } = settingsResult;
 
   const namesRef = useRef<readonly [string, string, string, string] | null>(null);
   if (namesRef.current === null) namesRef.current = pickRandomBotNames();
   const botNames = namesRef.current;
 
-  // Welcome modal — opens on every mount (V3 parity). Even returning users
-  // see the splash; closing it (X / Esc / picking the same game) leaves any
-  // persisted match intact so they can continue.
-  const [welcomeOpen, setWelcomeOpen] = useState(true);
+  // Welcome modal — opens on mount unless a saved match with progress is
+  // about to resume (E11: phone testers reload often, and the header's
+  // "change game" reopens it). Closing it (X / Esc / picking the same game)
+  // leaves any persisted match intact so they can continue.
+  const [welcomeOpen, setWelcomeOpen] = useState(
+    () =>
+      !(
+        initialGame !== null &&
+        initialGame.match.defId === GAME_CATALOG[settings.gameId].def.id &&
+        seedFromUrl() === null &&
+        isMatchInProgress(initialGame.match, initialGame.hand)
+      ),
+  );
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const gameId: GameId = settings.gameId;
@@ -201,6 +232,22 @@ function LocalApp({ settingsResult }: LocalAppProps) {
   const effectivePaused =
     settings.paused && observationMode && tournament?.active !== true;
 
+  // A bot that failed its turn played a safe card instead (E7): say so briefly.
+  const [botNotice, setBotNotice] = useState<string | null>(null);
+  const onBotError = useCallback(
+    (info: { seat: SeatIndex; kind: 'threw' | 'stalled' }) => {
+      setBotNotice(
+        `${botNames[info.seat]}'s bot ${info.kind === 'threw' ? 'hit a problem' : 'stopped responding'} and played a safe move instead.`,
+      );
+    },
+    [botNames],
+  );
+  useEffect(() => {
+    if (botNotice === null) return;
+    const t = window.setTimeout(() => setBotNotice(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [botNotice]);
+
   // `?seed=N` (dev / e2e, E5): a reproducible match — every deal comes from a
   // stream seeded by N, and a saved match is not revived over it.
   const urlSeed = useMemo(() => seedFromUrl(), []);
@@ -218,6 +265,7 @@ function LocalApp({ settingsResult }: LocalAppProps) {
       : {}),
     onChange: onMatchChange,
     onBotMove,
+    onBotError: onBotError,
   });
 
   const togglePause = useCallback(() => {
@@ -417,6 +465,35 @@ function LocalApp({ settingsResult }: LocalAppProps) {
         onChangeGame={() => setWelcomeOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
       />
+
+      {onDismissInvalidInvite && (
+        // Fixed above the modal layer: the Welcome splash may be open under it.
+        <div
+          role="alert"
+          className="fixed inset-x-4 top-4 z-[60] mx-auto flex max-w-xl items-center justify-between gap-3 rounded-sm px-4 py-2 text-sm"
+          style={{ background: 'var(--t-modal-bg)', border: '1px solid var(--t-gold)', color: 'var(--t-text)' }}
+        >
+          <span>That invite link is invalid or incomplete. Ask for a fresh link, or start a table here.</span>
+          <button
+            type="button"
+            onClick={onDismissInvalidInvite}
+            className="t-hover-text min-h-11 shrink-0 px-2 text-xs uppercase tracking-widest"
+            style={{ color: 'var(--t-gold)' }}
+          >
+            dismiss
+          </button>
+        </div>
+      )}
+
+      {botNotice !== null && (
+        <div
+          role="status"
+          className="mb-4 rounded-sm px-4 py-2 text-sm"
+          style={{ background: 'var(--t-panel-soft)', border: '1px solid var(--t-gold)', color: 'var(--t-gold-bright)' }}
+        >
+          {botNotice}
+        </div>
+      )}
 
       {/*
         Three-column desktop layout — restored from V3:
@@ -671,6 +748,9 @@ function LocalApp({ settingsResult }: LocalAppProps) {
       )}
 
       {settingsOpen && (
+        <ErrorBoundary
+          surface={{ title: 'Settings', actionLabel: 'close', onAction: () => setSettingsOpen(false) }}
+        >
         <Suspense fallback={null}>
           <SettingsModal
             settings={settings}
@@ -692,6 +772,7 @@ function LocalApp({ settingsResult }: LocalAppProps) {
             }
           />
         </Suspense>
+        </ErrorBoundary>
       )}
 
       {showHandoff && handoffTarget !== null && (

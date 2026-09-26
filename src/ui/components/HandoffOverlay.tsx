@@ -4,6 +4,7 @@
 // they're holding the device.
 
 import { PostHorn } from './PostHorn.js';
+import { useDialog } from '../hooks/useDialog.js';
 
 interface HandoffOverlayProps {
   readonly toName: string;
@@ -12,8 +13,13 @@ interface HandoffOverlayProps {
 }
 
 export function HandoffOverlay({ toName, subtitle, onContinue }: HandoffOverlayProps) {
+  // No Esc: the overlay hides the next player's hand until they choose to
+  // look. Focus is still trapped so Tab can't reach the table behind it.
+  const dialogRef = useDialog<HTMLDivElement>();
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="fixed inset-0 z-40 flex items-center justify-center p-6"
       style={{ background: 'rgba(0, 0, 0, 0.92)' }}
       role="dialog"
@@ -55,21 +61,13 @@ export function HandoffOverlay({ toName, subtitle, onContinue }: HandoffOverlayP
         <button
           type="button"
           onClick={onContinue}
-          className="rounded-md border px-8 py-3 text-sm font-semibold uppercase tracking-widest transition-colors"
+          className="t-hover-fill rounded-md border px-8 py-3 text-sm font-semibold uppercase tracking-widest transition-colors"
           style={{
             background: 'transparent',
             color: 'var(--t-gold-bright)',
             borderColor: 'var(--t-gold)',
             fontFamily: 'Outfit, sans-serif',
             letterSpacing: '0.2em',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = 'var(--t-gold)';
-            e.currentTarget.style.color = '#0a0e1a';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = 'transparent';
-            e.currentTarget.style.color = 'var(--t-gold-bright)';
           }}
         >
           ready

@@ -36,6 +36,7 @@ export function GameTab({
     <div className="space-y-5">
       <Row label="Game">
         <select
+          aria-label="Game"
           value={gameId}
           onChange={(e) => onChangeGameId(e.target.value as GameId)}
           className="rounded-sm border px-3 py-1.5 text-sm"

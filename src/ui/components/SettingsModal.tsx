@@ -21,6 +21,7 @@ import { GameTab } from './SettingsModal/GameTab.js';
 import { NetworkTab } from './SettingsModal/NetworkTab.js';
 import { RulesTab } from './SettingsModal/RulesTab.js';
 import { VisualTab } from './SettingsModal/VisualTab.js';
+import { backdropClose, useDialog } from '../hooks/useDialog.js';
 
 type Tab = 'rules' | 'game' | 'bots' | 'visual' | 'network';
 const TABS: readonly Tab[] = ['rules', 'game', 'bots', 'visual', 'network'];
@@ -40,6 +41,7 @@ interface SettingsModalProps {
 
 export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnostics }: SettingsModalProps) {
   const [tab, setTab] = useState<Tab>('game');
+  const dialogRef = useDialog<HTMLDivElement>(onClose);
 
   const setGameId = (gameId: GameId) => onChange(withGameSwitch(settings, gameId));
   const setSeat = (idx: 0 | 1 | 2 | 3, strategy: SeatStrategyId) => {
@@ -82,8 +84,11 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-2 sm:p-4"
       style={{ background: 'var(--t-modal-backdrop)' }}
+      onClick={backdropClose(onClose)}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Settings"
@@ -112,10 +117,8 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-sm p-1 transition-colors"
+            className="t-hover-text flex min-h-11 min-w-11 items-center justify-center rounded-sm p-1 transition-colors"
             style={{ color: 'var(--t-text-fade)' }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--t-gold)')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--t-text-fade)')}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="6" y1="6" x2="18" y2="18" />
@@ -133,7 +136,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
               key={t}
               type="button"
               onClick={() => setTab(t)}
-              className="rounded-t-md px-3 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
+              className="min-h-11 rounded-t-md px-3 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
               style={{
                 color: tab === t ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
                 background: tab === t ? 'var(--t-border-soft)' : 'transparent',

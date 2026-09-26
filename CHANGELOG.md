@@ -253,6 +253,70 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Fixed — robustness, touch and accessibility (V3_HARDENING_PLAN E7/E8/E11)
+
+- **A failing bot can't wedge the table (E7, K10).**
+  - `useMatch` runs each bot turn in a `try`/`catch`. A strategy that throws
+    plays `fallbackMove` instead, and the App shows "X's bot hit a problem
+    and played a safe move instead" for six seconds (`onBotError`).
+  - A watchdog covers a bot turn that never lands (a lost timer, a lazy
+    engine that never loads). After `BOT_WATCHDOG_MS` (10 s) with no move it
+    re-runs the turn once. After another 10 s it plays the fallback move and
+    reports `stalled`.
+- **Stale chunks and surface crashes (E7, K11).**
+  - A `vite:preloadError` after a redeploy reloads the page once. A
+    `sessionStorage` stamp stops a reload loop within 60 s.
+  - Remote play and both Settings modals sit in their own `ErrorBoundary`.
+    Its compact panel names the surface and offers **Copy diagnostics** and
+    a way out ("back to local", "close"). The rest of the app keeps
+    running.
+- **Persistence migrates instead of wiping (E7, K12).**
+  - `migrate(raw)` walks an older blob up the `MIGRATIONS` chain to
+    `SCHEMA_VERSION`. It is empty at version 1, so a schema bump now means
+    adding a step, not losing everyone's settings.
+  - A blob from a newer build is ignored but not deleted, so a downgrade
+    doesn't lose it. The next save overwrites it.
+  - A saved match that fails validation is dropped on its own. The
+    settings and lobby address survive. Before, one corrupt hand wiped
+    everything.
+- **Touch and accessibility (E8, U8/K16/K18).**
+  - Every `onMouseEnter`/`onMouseLeave` style swap (16 sites) is gone.
+    Hover styles are the `t-hover-*` classes under `@media (hover: hover)`,
+    so they no longer stick after a tap.
+  - Header, Settings tabs, the StatsPanel reset, remote-header actions and
+    replay controls are at least 44 px tall (`min-h-11`).
+  - Playable cards always show a gold border and glow, not only on hover.
+  - A shared `useDialog` hook gives the hand summary, replay, tournament
+    summary, hand-off, Settings and Welcome dialogs the same focus trap and
+    focus return. It adds Esc-to-close where the dialog has a close action,
+    and `backdropClose` closes on a backdrop click.
+  - The replay viewer no longer steps twice on an arrow key while the
+    slider has focus.
+  - An axe pass found contrast failures. The night theme's `--t-text-fade`
+    and `--t-text-fader` tiers, and the light theme's lower text tiers and
+    golds, now hold WCAG AA 4.5:1. The Settings selects have accessible
+    names.
+- **Small things testers notice (E11, U10/U11).**
+  - The Welcome splash stays closed when a saved match with progress
+    resumes. **change game** still opens it.
+  - A `#join` fragment that doesn't parse, or names a game we don't ship,
+    shows "That invite link is invalid or incomplete" instead of being
+    ignored. The fragment is stripped either way.
+  - `eslint-plugin-react-hooks` runs `rules-of-hooks` and `exhaustive-deps`
+    at `warn` on `src/ui`. The three deliberate narrow-deps sites in
+    `useMatch` are annotated. The v7 React Compiler rules stay off.
+- **Tests.**
+  - `ui/robustness.test.tsx`: a throwing bot and a stalled bot turn, the
+    surface boundary's diagnostics and action, the Welcome skip and keep
+    cases, and both invalid-invite cases.
+  - `ui/dialogs.test.tsx`: trap, Esc, focus return and backdrop close; the
+    replay's single step per key and Esc.
+  - `persistence.test.ts`: the migration chain (v1 → v2, pass-through, gaps
+    and newer blobs). A bad game blob now keeps the settings; this flips
+    the old wipe assertions.
+  - `e2e/a11y.spec.ts`: no serious or critical axe violations on the
+    picker, intro, table and Settings, in both themes.
+
 ### Security — per-socket limits, split room caps, safer boots and writes (V3_HARDENING_PLAN D4/D5/D7)
 
 - **A message budget per socket (D4, S3).** Each socket in a room has a

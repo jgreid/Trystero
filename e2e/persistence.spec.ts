@@ -1,9 +1,9 @@
 // Persistence: trystero:v1 in localStorage survives a reload and carries
 // the selected game id.
 //
-// Note: the welcome modal is intentionally re-opened on every mount
-// (V3 parity, see App.tsx LocalApp). So "the picker is skipped" is NOT
-// the right invariant to test — instead we verify the persistence
+// Note: the welcome modal re-opens on mount unless a match with progress
+// resumes (E11, see App.tsx LocalApp), so whether it shows after the reload
+// depends on how far the bots got — instead we verify the persistence
 // layer's data survives, by reading the localStorage key directly.
 //
 // Playwright creates a fresh browser context per test, so each `test`
@@ -24,8 +24,8 @@ test('selected game id persists across reload', async ({ page }) => {
     page.getByLabel(/Your hand: \d+ cards?/).or(page.getByLabel(/Pass \d+ cards?/)),
   ).toBeVisible({ timeout: 10_000 });
 
-  // Reload. The welcome modal re-opens (V3 parity), but the persistence
-  // layer's data should still hold the game id we selected.
+  // Reload. The persistence layer's data should still hold the game id we
+  // selected.
   await page.reload();
 
   const gameId = await page.evaluate(() => {

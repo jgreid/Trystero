@@ -84,6 +84,7 @@ import { describeWireError, type WireErrorCopy } from './data/wireErrors.js';
 import { formatDiagnostics, playerTag } from './data/diagnostics.js';
 import { isLocalOnlyOrigin } from './data/share.js';
 import { CopyButton } from './components/CopyButton.js';
+import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { botCountFromRoomUrl, createRemoteMatch, lobbyBaseForRoom } from './data/lobby.js';
 import {
@@ -157,6 +158,7 @@ export function RemoteApp({
   useKeyboardShortcuts({ settingsOpen, welcomeOpen: false, setSettingsOpen, setWelcomeOpen: noop });
   const diagnosticsRef = useRef<(() => string) | null>(null);
   const settingsModal = settingsOpen ? (
+    <ErrorBoundary surface={{ title: 'Settings', actionLabel: 'close', onAction: () => setSettingsOpen(false) }}>
     <Suspense fallback={null}>
       <SettingsModal
         settings={settings}
@@ -166,6 +168,7 @@ export function RemoteApp({
         diagnostics={() => diagnosticsRef.current?.() ?? formatDiagnostics({ mode: 'remote', game: gameId })}
       />
     </Suspense>
+    </ErrorBoundary>
   ) : null;
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   // Per-room player id (data/identity.ts): any tab of this browser that opens
@@ -287,7 +290,7 @@ function RemoteFrame({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+            className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
             style={{
               background: 'transparent',
               color: 'var(--t-text-muted)',
@@ -300,7 +303,7 @@ function RemoteFrame({
           <button
             type="button"
             onClick={onSwitchToLocal}
-            className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+            className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
             style={{
               background: 'transparent',
               color: 'var(--t-text-muted)',
@@ -775,7 +778,7 @@ function RemoteBoard({
                 <button
                   type="button"
                   onClick={onCancelQueued}
-                  className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+                  className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
                   style={{ background: 'transparent', color: 'var(--t-text-muted)', borderColor: 'var(--t-border-mid)' }}
                 >
                   cancel
@@ -1078,7 +1081,7 @@ function SessionActions({
             onAbandon();
             setConfirming(false);
           }}
-          className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+          className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
           style={{ ...headerButtonStyle, color: 'var(--t-rose, #c97070)' }}
         >
           yes, end it
@@ -1086,7 +1089,7 @@ function SessionActions({
         <button
           type="button"
           onClick={() => setConfirming(false)}
-          className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+          className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
           style={headerButtonStyle}
         >
           keep playing
@@ -1100,7 +1103,7 @@ function SessionActions({
         <button
           type="button"
           onClick={() => setConfirming(true)}
-          className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+          className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
           style={headerButtonStyle}
         >
           end match
@@ -1109,7 +1112,7 @@ function SessionActions({
       <button
         type="button"
         onClick={onLeave}
-        className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+        className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
         style={headerButtonStyle}
       >
         leave table
@@ -1162,7 +1165,7 @@ function PlayAgain({
         type="button"
         disabled={busy}
         onClick={() => void again()}
-        className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+        className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
         style={{ ...headerButtonStyle, color: 'var(--t-gold-bright)', borderColor: 'var(--t-gold)' }}
       >
         {busy ? 'creating…' : 'play again'}
@@ -1223,7 +1226,7 @@ function ConnectionBanner({
         <button
           type="button"
           onClick={onReconnectNow}
-          className="rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+          className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
           style={{
             background: 'transparent',
             color: 'var(--t-text-muted)',

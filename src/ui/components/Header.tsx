@@ -50,21 +50,13 @@ function HeaderButton({
     <button
       type="button"
       onClick={onClick}
-      className="whitespace-nowrap rounded-sm border px-3 py-1 text-xs font-semibold uppercase tracking-widest transition-colors"
+      className="t-hover-outline min-h-11 whitespace-nowrap rounded-sm border px-3 py-1 text-xs font-semibold uppercase tracking-widest transition-colors"
       style={{
         background: 'transparent',
         color: 'var(--t-text-muted)',
         borderColor: 'var(--t-border-mid)',
         fontFamily: 'Outfit, sans-serif',
         letterSpacing: '0.2em',
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.color = 'var(--t-gold-bright)';
-        e.currentTarget.style.borderColor = 'var(--t-gold)';
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.color = 'var(--t-text-muted)';
-        e.currentTarget.style.borderColor = 'var(--t-border-mid)';
       }}
     >
       {children}

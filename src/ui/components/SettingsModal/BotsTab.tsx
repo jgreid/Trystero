@@ -55,6 +55,7 @@ export function BotsTab({
         return (
           <Row key={idx} label={seatNames[idx]} {...(hint ? { hint } : {})}>
             <select
+              aria-label={seatNames[idx]}
               value={seats[idx]}
               onChange={(e) => onChangeSeat(idx, e.target.value as SeatStrategyId)}
               className="rounded-sm border px-3 py-1.5 text-sm"

@@ -80,14 +80,8 @@ export function StatsPanel({
         <button
           type="button"
           onClick={onReset}
-          className="text-[10px] uppercase tracking-widest transition-colors"
+          className="t-hover-text -my-3 min-h-11 px-2 text-[10px] uppercase tracking-widest transition-colors"
           style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.color = 'var(--t-gold-bright)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.color = 'var(--t-text-fade)';
-          }}
         >
           reset
         </button>

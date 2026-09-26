@@ -26,7 +26,7 @@ import type {
   SeatIndex,
 } from '../../core/types.js';
 import { fallbackBid } from '../../core/types.js';
-import { applyBotMoveWithFallback } from '../../core/botMove.js';
+import { applyBotMoveWithFallback, fallbackMove } from '../../core/botMove.js';
 import { mulberry32, unseededPrng } from '../../modules/prng.js';
 import { BOTS } from '../../bots/index.js';
 import { randomCall } from '../../bots/random.js';
@@ -65,7 +65,25 @@ export interface UseMatchOptions {
     prevHand: HandState;
     nextHand: HandState;
   }) => void;
+  /**
+   * A bot failed its turn (E7): its strategy threw, or its turn never fired
+   * (the watchdog). A legal fallback move was played in its place, so the
+   * table never wedges; the caller tells the player.
+   */
+  readonly onBotError?: (info: {
+    seat: SeatIndex;
+    strategyId: string;
+    kind: 'threw' | 'stalled';
+    error?: unknown;
+  }) => void;
 }
+
+/**
+ * How long a bot's turn may go without a move before the watchdog steps in:
+ * first it re-schedules the turn, and if that also produces nothing it plays
+ * the guaranteed-legal fallback (E7).
+ */
+export const BOT_WATCHDOG_MS = 10_000;
 
 export interface HandLogEntry {
   readonly handNumber: number;
@@ -129,7 +147,10 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     snapshot,
     onChange,
     onBotMove,
+    onBotError,
   } = opts;
+  const onBotErrorRef = useRef(onBotError);
+  onBotErrorRef.current = onBotError;
 
   // Where deal seeds come from: a stream seeded by `seed`, else Web Crypto.
   const seedStream = useRef(seed !== undefined ? mulberry32(seed) : null);
@@ -198,6 +219,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     setHand(deal(def, fresh));
     setLog([]);
     // `deal` reads refs only; it is a fresh closure each render by design.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- def-change only; seed/target apply on the next deal
   }, [def]);
 
   // ─── Move submission ─────────────────────────────────────────────────────
@@ -232,6 +254,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     if (nextMatch.winners !== null) return;
     setHand(deal(def, nextMatch));
     // `deal` reads refs only (see the def-change effect).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `deal` reads refs only
   }, [def, hand, match]);
 
   useEffect(() => {
@@ -379,7 +402,16 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
         seat,
         rng: botRngs.current[seat]!,
       };
-      const move = chooseMoveForPhase(strategy, ctx, hand);
+      // A strategy that throws must not wedge the table: the turn runs in a
+      // timer, where an exception is lost and the seat would wait forever (K10).
+      let move: Move | null;
+      try {
+        move = chooseMoveForPhase(strategy, ctx, hand);
+      } catch (error) {
+        console.error('[useMatch] bot threw; playing a fallback move', strategy.id, error);
+        move = fallbackMove(def, hand, seat);
+        onBotErrorRef.current?.({ seat, strategyId: strategy.id, kind: 'threw', error });
+      }
       if (move) {
         // Re-validate the bot's move and substitute a guaranteed-legal fallback
         // if it's illegal, so a buggy bot degrades to legal play instead of
@@ -405,6 +437,37 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     return () => window.clearTimeout(handle);
   }, [currentBotSeat, hand, def, botSpeed, paused, stepCounter, trickHoldActive, onBotMove, botPrepTick]);
 
+  // ─── Bot watchdog (E7) ───────────────────────────────────────────────────
+  // A bot turn that never lands (a timer lost to a backgrounded tab, a lazy
+  // engine that never loads) would leave the seat waiting forever. Past
+  // BOT_WATCHDOG_MS on the same hand, re-schedule the turn once; past it
+  // again, play the fallback move.
+  const watchdogRetries = useRef<{ hand: HandState | null; retries: number }>({ hand: null, retries: 0 });
+  useEffect(() => {
+    if (!currentBotSeat || paused) return;
+    const { seat, strategy } = currentBotSeat;
+    const t = window.setTimeout(() => {
+      const w = watchdogRetries.current;
+      if (w.hand !== hand) {
+        watchdogRetries.current = { hand, retries: 1 };
+        setBotPrepTick((n) => n + 1); // re-run the bot turn effect
+        return;
+      }
+      const move = fallbackMove(def, hand, seat);
+      if (move === null) return;
+      try {
+        const next = applyMove(def, hand, move);
+        console.error('[useMatch] bot turn stalled; played a fallback move', strategy.id);
+        setHand(next);
+        onBotErrorRef.current?.({ seat, strategyId: strategy.id, kind: 'stalled' });
+        onBotMove?.({ seat, strategyId: strategy.id, move, prevHand: hand, nextHand: next });
+      } catch {
+        /* the fallback is legal by construction; nothing else to try */
+      }
+    }, BOT_WATCHDOG_MS);
+    return () => window.clearTimeout(t);
+  }, [currentBotSeat, hand, def, paused, onBotMove, botPrepTick]);
+
   // ─── Reset ───────────────────────────────────────────────────────────────
   const reset = useCallback(
     (resetOpts?: { seed?: number }) => {
@@ -419,6 +482,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       setLog([]);
     },
     // `deal` reads refs only (see the def-change effect).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `deal` reads refs only
     [def, seed, targetScore],
   );
 

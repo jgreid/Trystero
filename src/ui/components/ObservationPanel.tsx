@@ -110,21 +110,13 @@ function TournamentIdle({ onRun }: { readonly onRun: (target: number) => void })
             key={n}
             type="button"
             onClick={() => onRun(n)}
-            className="flex-1 rounded-sm py-1.5 text-[11px] uppercase tracking-widest transition-colors"
+            className="t-hover-outline flex-1 rounded-sm py-1.5 text-[11px] uppercase tracking-widest transition-colors"
             style={{
               background: 'transparent',
               color: 'var(--t-text-3)',
               border: '1px solid var(--t-border-mid)',
               fontFamily: 'Outfit, sans-serif',
               letterSpacing: '0.18em',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = 'var(--t-gold-bright)';
-              e.currentTarget.style.borderColor = 'var(--t-gold)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = 'var(--t-text-3)';
-              e.currentTarget.style.borderColor = 'var(--t-border-mid)';
             }}
           >
             run {n}
@@ -135,21 +127,13 @@ function TournamentIdle({ onRun }: { readonly onRun: (target: number) => void })
         type="button"
         onClick={() => onRun(PRESETS[3])}
         title="Fast batched simulation — no per-hand UI"
-        className="w-full rounded-sm py-1.5 text-[11px] uppercase tracking-widest transition-colors"
+        className="t-hover-fill w-full rounded-sm py-1.5 text-[11px] uppercase tracking-widest transition-colors"
         style={{
           background: 'transparent',
           color: 'var(--t-gold-mid)',
           border: '1px solid var(--t-border-strong)',
           fontFamily: 'Outfit, sans-serif',
           letterSpacing: '0.18em',
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.background = 'var(--t-gold)';
-          e.currentTarget.style.color = '#0a0e1a';
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.background = 'transparent';
-          e.currentTarget.style.color = 'var(--t-gold-mid)';
         }}
       >
         run 1000{' '}

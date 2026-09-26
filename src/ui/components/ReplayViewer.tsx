@@ -10,6 +10,7 @@ import type { CompletedTrick, HandState, SeatIndex } from '../../core/types.js';
 import type { GameId } from '../data/gameCatalog.js';
 import { PostHorn } from './PostHorn.js';
 import { TrickArea } from './TrickArea.js';
+import { backdropClose, useDialog } from '../hooks/useDialog.js';
 
 interface ReplayViewerProps {
   readonly snapshots: readonly HandState[];
@@ -25,17 +26,20 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
   const max = Math.max(0, snapshots.length - 1);
   const cur = snapshots[Math.min(idx, max)] ?? snapshots[0];
 
+  const dialogRef = useDialog<HTMLDivElement>(onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // The scrubber moves itself on arrow keys: handling them here as well
+      // stepped twice per press (K16).
+      if (e.target instanceof HTMLInputElement && e.target.type === 'range') return;
       if (e.key === 'ArrowLeft') setIdx((i) => Math.max(0, i - 1));
       else if (e.key === 'ArrowRight') setIdx((i) => Math.min(max, i + 1));
       else if (e.key === 'Home') setIdx(0);
       else if (e.key === 'End') setIdx(max);
-      else if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [max, onClose]);
+  }, [max]);
 
   if (!cur) return null;
 
@@ -52,8 +56,11 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4"
       style={{ background: 'var(--t-modal-backdrop)' }}
+      onClick={backdropClose(onClose)}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Replay viewer"
@@ -95,10 +102,8 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-sm p-1 transition-colors"
+            className="t-hover-text flex min-h-11 min-w-11 items-center justify-center rounded-sm p-1 transition-colors"
             style={{ color: 'var(--t-text-fade)' }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--t-gold)')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--t-text-fade)')}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="6" y1="6" x2="18" y2="18" />
@@ -164,7 +169,7 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
             type="button"
             onClick={() => setIdx(0)}
             disabled={idx === 0}
-            className="rounded-sm border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
+            className="min-h-11 min-w-11 rounded-sm border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
             style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-2)' }}
           >
             ⏮
@@ -173,7 +178,7 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
             type="button"
             onClick={() => setIdx((i) => Math.max(0, i - 1))}
             disabled={idx === 0}
-            className="rounded-sm border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
+            className="min-h-11 min-w-11 rounded-sm border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
             style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-2)' }}
           >
             prev
@@ -184,14 +189,14 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
             max={max}
             value={idx}
             onChange={(e) => setIdx(Number(e.target.value))}
-            className="flex-1"
+            className="min-h-11 min-w-0 flex-1"
             aria-label="Replay position"
           />
           <button
             type="button"
             onClick={() => setIdx((i) => Math.min(max, i + 1))}
             disabled={idx === max}
-            className="rounded-sm border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
+            className="min-h-11 min-w-11 rounded-sm border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
             style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-2)' }}
           >
             next
@@ -200,7 +205,7 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
             type="button"
             onClick={() => setIdx(max)}
             disabled={idx === max}
-            className="rounded-sm border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
+            className="min-h-11 min-w-11 rounded-sm border px-2 py-1 text-xs uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-30"
             style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-2)' }}
           >
             ⏭

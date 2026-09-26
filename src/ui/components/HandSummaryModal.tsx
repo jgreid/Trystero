@@ -13,6 +13,7 @@ import { HeartsBreakdown } from './HandSummaryModal/HeartsBreakdown.js';
 import { ScoreRow, SeatHeader, SEATS } from './HandSummaryModal/primitives.js';
 import { SpadesBreakdown } from './HandSummaryModal/SpadesBreakdown.js';
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
+import { useDialog } from '../hooks/useDialog.js';
 
 export interface HandSummaryModalProps {
   readonly gameId: GameId;
@@ -39,6 +40,8 @@ export function HandSummaryModal({
 }: HandSummaryModalProps) {
   // V3 prefixed the game-over winner line with ✦ — small punchline that
   // tells the eye "this is the result" before the name registers.
+  // Esc is the Continue button (E8: every dialog traps focus and closes on Esc).
+  const dialogRef = useDialog<HTMLDivElement>(onContinue);
   const heading = gameOver
     ? `✦ ${formatWinnerHeading(winnerSeats, playerNames)}`
     : 'The hand is scored';
@@ -49,6 +52,8 @@ export function HandSummaryModal({
       style={{ background: 'var(--t-modal-backdrop)' }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={gameOver ? 'Match complete' : 'Hand complete'}
@@ -119,21 +124,13 @@ export function HandSummaryModal({
             <button
               type="button"
               onClick={onReplay}
-              className="rounded-md border px-4 py-3 text-sm font-semibold uppercase tracking-widest transition-colors sm:flex-1"
+              className="t-hover-outline rounded-md border px-4 py-3 text-sm font-semibold uppercase tracking-widest transition-colors sm:flex-1"
               style={{
                 background: 'transparent',
                 color: 'var(--t-text-muted)',
                 borderColor: 'var(--t-border-mid)',
                 fontFamily: 'Outfit, sans-serif',
                 letterSpacing: '0.18em',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.color = 'var(--t-gold-bright)';
-                e.currentTarget.style.borderColor = 'var(--t-gold)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.color = 'var(--t-text-muted)';
-                e.currentTarget.style.borderColor = 'var(--t-border-mid)';
               }}
             >
               Replay hand
@@ -142,21 +139,13 @@ export function HandSummaryModal({
           <button
             type="button"
             onClick={onContinue}
-            className="rounded-md border px-4 py-3 text-sm font-semibold uppercase tracking-widest transition-colors sm:flex-2"
+            className="t-hover-fill rounded-md border px-4 py-3 text-sm font-semibold uppercase tracking-widest transition-colors sm:flex-2"
             style={{
               background: 'transparent',
               color: 'var(--t-gold-bright)',
               borderColor: 'var(--t-gold)',
               fontFamily: 'Outfit, sans-serif',
               letterSpacing: '0.18em',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = 'var(--t-gold)';
-              e.currentTarget.style.color = '#0a0e1a';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'transparent';
-              e.currentTarget.style.color = 'var(--t-gold-bright)';
             }}
           >
             {continueLabel ?? (gameOver ? 'New Match' : 'Next Hand')}

@@ -46,8 +46,10 @@
   --t-text-3: #d8cfb8;
   --t-text-muted: #b8ac90;
   --t-text-dim: #9a9078;
-  --t-text-fade: #7a7460;
-  --t-text-fader: #605a48;
+  /* fade/fader were #7a7460/#605a48 (3.9:1 and 2.9:1 on the modal navy);
+     lifted to hold WCAG AA 4.5:1 for their small type (E8 axe pass). */
+  --t-text-fade: #8f8870;
+  --t-text-fader: #8b846d;
 
   --t-gold: #c9a961;
   --t-gold-bright: #f4dc8e;
@@ -88,14 +90,18 @@
   --t-text: #1a1408;
   --t-text-2: #2a2418;
   --t-text-3: #4a4232;
-  --t-text-muted: #6a6450;
-  --t-text-dim: #8a8470;
-  --t-text-fade: #9a8c70;
-  --t-text-fader: #b8ad94;
+  /* The lower tiers were 3.2:1 down to 2:1 on cream; darkened to hold
+     WCAG AA 4.5:1 on --t-bg (E8). */
+  --t-text-muted: #5a5444;
+  --t-text-dim: #625b49;
+  --t-text-fade: #676050;
+  --t-text-fader: #6b6451;
 
-  --t-gold: #8a6920;
-  --t-gold-bright: #a8843c;
-  --t-gold-mid: #967520;
+  /* Darkened from #8a6920 / #a8843c / #967520, which fell to 2.5–4.4:1 on
+     the cream panels (E8 axe pass); all three now hold 4.5:1 on --t-bg. */
+  --t-gold: #6a5117;
+  --t-gold-bright: #6b5527;
+  --t-gold-mid: #70561a;
 
   --t-border-soft: rgba(140, 100, 30, 0.20);
   --t-border-mid: rgba(140, 100, 30, 0.35);
@@ -251,5 +257,30 @@ body {
   .t-fan {
     gap: 2px !important;
     padding: 6px !important;
+  }
+}
+
+/*
+ * Hover affordances (V3_HARDENING_PLAN E8), only where a pointer can hover:
+ * the old onMouseEnter style mutations stuck after a tap on a phone (touch
+ * emulates mouseenter and never sends the leave). `!important` beats the
+ * components' inline base styles.
+ */
+@media (hover: hover) {
+  .t-hover-fill:hover:not(:disabled) {
+    background: var(--t-gold) !important;
+    color: #0a0e1a !important;
+  }
+  .t-hover-outline:hover:not(:disabled) {
+    color: var(--t-gold-bright) !important;
+    border-color: var(--t-gold) !important;
+  }
+  .t-hover-text:hover:not(:disabled) {
+    color: var(--t-gold-bright) !important;
+  }
+  .t-hover-tile:hover {
+    border-color: var(--t-gold) !important;
+    background: var(--t-border-soft) !important;
+    box-shadow: 0 0 18px rgba(201, 169, 97, 0.18) !important;
   }
 }

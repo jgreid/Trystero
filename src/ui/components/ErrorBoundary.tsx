@@ -5,6 +5,17 @@ import { CopyButton } from './CopyButton.js';
 
 interface Props {
   readonly children: ReactNode;
+  /**
+   * A surface boundary (E7): render this compact panel instead of the
+   * full-page crash screen, so a broken Settings modal or remote session
+   * does not take the whole app down with it.
+   */
+  readonly surface?: {
+    readonly title: string;
+    /** The way out (close the modal, go back to local play). */
+    readonly actionLabel: string;
+    readonly onAction: () => void;
+  };
 }
 
 interface State {
@@ -43,6 +54,41 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.error === null) return this.props.children;
     const err = this.state.error;
     const stack = this.state.info?.componentStack ?? err.stack ?? '(no stack)';
+    const diagnostics = (): string =>
+      formatDiagnostics({
+        mode: this.props.surface ? `crash in ${this.props.surface.title}` : 'crash',
+        error: `${err.name}: ${err.message}`,
+        path: typeof window !== 'undefined' ? window.location.pathname + window.location.search : null,
+        stack: stack.split('\n').slice(0, 12).join('\n'),
+      });
+    const surface = this.props.surface;
+    if (surface) {
+      return (
+        <div
+          role="alert"
+          className="m-4 rounded-md border p-4 text-sm"
+          style={{ background: 'var(--t-modal-bg, #0e1426)', borderColor: 'var(--t-rose, #c97070)', color: 'var(--t-text, #fff8e0)' }}
+        >
+          <p className="mb-1 font-semibold">{surface.title} hit an error.</p>
+          <p className="mb-3" style={{ color: 'var(--t-text-muted, #b8ac90)' }}>
+            {err.message} — the rest of Trystero still works. Copy the diagnostics into a bug report.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <CopyButton text={diagnostics} label="Copy diagnostics" style={btn} />
+            <button
+              type="button"
+              style={btn}
+              onClick={() => {
+                this.handleReset();
+                surface.onAction();
+              }}
+            >
+              {surface.actionLabel}
+            </button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div
         role="alert"
@@ -92,18 +138,7 @@ export class ErrorBoundary extends Component<Props, State> {
           {stack}
         </pre>
         <div style={{ marginTop: '1rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <CopyButton
-            text={() =>
-              formatDiagnostics({
-                mode: 'crash',
-                error: `${err.name}: ${err.message}`,
-                path: typeof window !== 'undefined' ? window.location.pathname + window.location.search : null,
-                stack: stack.split('\n').slice(0, 12).join('\n'),
-              })
-            }
-            label="Copy diagnostics"
-            style={btn}
-          />
+          <CopyButton text={diagnostics} label="Copy diagnostics" style={btn} />
           <button
             type="button"
             onClick={this.handleReset}

@@ -3,7 +3,10 @@
 // Standard cards get a cream face, red suits get burgundy, black suits get
 // near-black. Wizards get a deep purple field with gold star; jesters get a
 // pale cream field with slate diamond. Face-down cards show the muted post
-// horn. The hover-lift + ring is gated on `onClick && !disabled`.
+// horn. A playable card (`onClick && !disabled`) always shows a gold edge and
+// glow — the cue must not depend on hovering, which a phone cannot do (E8);
+// the hover lift is extra, and Tailwind 4 only applies it where a pointer can
+// hover.
 
 import type { Card } from '../../core/types.js';
 import { IS_RED, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
@@ -122,6 +125,10 @@ export function PlayingCard({
     letterSpacing: '-0.02em',
   };
 
+  // The playable cue: gold edge + soft glow, visible without a hover.
+  if (interactive && !highlighted) borderColor = 'var(--t-gold)';
+  const playableGlow = '0 0 0 1px var(--t-gold), 0 0 12px rgba(201,169,97,0.45)';
+
   const handleClick = interactive ? () => onClick!(card) : undefined;
   const handleKey = interactive
     ? (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -158,7 +165,9 @@ export function PlayingCard({
         borderColor,
         boxShadow: isWizard
           ? '0 2px 10px rgba(90,63,140,0.5), 0 0 18px rgba(233,210,122,0.18)'
-          : '0 2px 6px rgba(0,0,0,0.35)',
+          : interactive
+            ? `${playableGlow}, 0 2px 6px rgba(0,0,0,0.35)`
+            : '0 2px 6px rgba(0,0,0,0.35)',
         opacity: dimmed ? 0.35 : 1,
         transform: highlighted ? 'translateY(-6px)' : 'translateY(0)',
       }}
