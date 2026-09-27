@@ -91,6 +91,8 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
       ? { ...initial.phase, currentPlayer: def.firstLeader({ hands, dealer, contract: null }) }
       : initial.phase;
 
+  assertHookRuleInvariant(def, dealer, phase);
+
   return {
     handNumber,
     dealer,
@@ -105,6 +107,33 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     // games without it, so their HandState is byte-identical).
     ...(def.vulnerabilityForBoard ? { vulnerability: def.vulnerabilityForBoard(handNumber) } : {}),
   };
+}
+
+/**
+ * The hook rule (`computeHookForbidden`) constrains only the DEALER's bid and
+ * assumes the dealer bids last, which holds only when bidding opens left of the
+ * dealer. A def that sets `hookRule` but opens bidding elsewhere would hook a
+ * seat that is not last to bid — a silently wrong rule — so reject it at the
+ * deal. Checks both the protocol's `firstBidder` and the bidder the def's
+ * `initialHandState` actually stamped (the two are separate code paths in a
+ * def). Never fires for a shipped game (C7).
+ */
+function assertHookRuleInvariant(def: GameDef, dealer: SeatIndex, phase: HandPhase): void {
+  if (!def.bidding?.hookRule) return;
+  const expected = ((dealer + 1) % 4) as SeatIndex;
+  const declared = def.bidding.firstBidder({ dealer });
+  if (declared !== expected) {
+    throw new Error(
+      `dealHand: ${def.id} has hookRule but bidding.firstBidder is seat ${declared} for dealer ${dealer}; ` +
+        `the hook requires the first bidder to be dealer+1 (seat ${expected}) so the dealer bids last`,
+    );
+  }
+  if (phase.kind === 'bidding' && phase.bidder !== expected) {
+    throw new Error(
+      `dealHand: ${def.id} has hookRule but its initial bidding phase opens with seat ${phase.bidder} for dealer ${dealer}; ` +
+        `the hook requires the first bidder to be dealer+1 (seat ${expected}) so the dealer bids last`,
+    );
+  }
 }
 
 // ─── Move application ───────────────────────────────────────────────────────

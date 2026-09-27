@@ -37,9 +37,9 @@
 // is no per-match options channel, so the conventions are always on.
 
 import type { Call, Card, Partnerships, SeatIndex, StandardSuit, Strain } from '../core/types.js';
-import { STANDARD_SUITS, teamOf } from '../core/types.js';
+import { CROSS_TABLE, STANDARD_SUITS, teamOf } from '../core/types.js';
 import type { BotContext } from './types.js';
-import { isLegalCall, legalCalls, STRAIN_ORDER } from '../modules/auction.js';
+import { isLegalCall, legalCalls, strainRank } from '../modules/auction.js';
 import { type BridgePersona, STANDARD_PERSONA } from './bridgePersona.js';
 
 type BidCall = Extract<Call, { kind: 'bid' }>;
@@ -142,7 +142,11 @@ function weakTwoSuit(hand: readonly Card[]): StandardSuit | null {
   return best;
 }
 
-/** Aces shown by a Blackwood step, resolving the 5♣ = 0-or-4 case by my own count. */
+/**
+ * Aces shown by a Blackwood step. The 5♣ = 0-or-4 response is always read as 0:
+ * the asker's own ace count (`_myAces`) is accepted but deliberately unused —
+ * see the clubs branch for why 0 is the safe read either way.
+ */
 function acesFromStep(step: Strain, _myAces: number): number {
   if (step === 'diamonds') return 1;
   if (step === 'hearts') return 2;
@@ -150,11 +154,15 @@ function acesFromStep(step: Strain, _myAces: number): number {
   // clubs = 0 or 4. If I hold an ace, partner cannot hold 4, so it's 0. If I
   // hold none, the ambiguity is real — and 0 is overwhelmingly more likely
   // than 4 (an aceless asker rarely faces a 4-ace partner). Reading it as 4
-  // drove the asker to slam missing all four aces; assume 0 and sign off.
+  // drove the asker to slam missing all four aces. Both cases resolve to 0, so
+  // the count is never consulted: assume 0 and sign off.
   return 0;
 }
 
-/** Kings shown by a 5NT-response step (same shape as the ace steps). */
+/**
+ * Kings shown by a 5NT-response step (same shape as the ace steps); the 0-or-4
+ * clubs step is always read as 0 and `_myKings` is likewise unused.
+ */
 function kingsFromStep(step: Strain, _myKings: number): number {
   if (step === 'diamonds') return 1;
   if (step === 'hearts') return 2;
@@ -163,7 +171,7 @@ function kingsFromStep(step: Strain, _myKings: number): number {
   return 0;
 }
 
-const PARTNERSHIPS: Partnerships = [[0, 2], [1, 3]];
+const PARTNERSHIPS: Partnerships = CROSS_TABLE;
 
 const isBid = (c: Call): c is BidCall => c.kind === 'bid';
 
@@ -745,4 +753,3 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
 export const bridgeBidder = makeBridgeBidder();
 
 /** Strain ordering, low → high (clubs 0 … notrump 4); shared with auction.ts. */
-const strainRank = (s: Strain): number => STRAIN_ORDER.indexOf(s);

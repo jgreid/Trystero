@@ -11,6 +11,15 @@
 // skipped during counting and never imply voids — they're always legal off
 // any suit. Wizard/jester suits aren't keys in voids/remainingBySuit (we only
 // track the four real suits).
+//
+// Deck assumption (C7): the starting counts are hard-coded for a full
+// 2..14 rank range in each of the four standard suits — 13 cards and a
+// 104-point raw-rank sum (FULL_SUIT_POINTS) per suit. Every shipped deck
+// satisfies it (STANDARD_52, and WIZARD_60 = STANDARD_52 plus specials, which
+// are skipped here). The GameDef is not an input, so a def with a shortened
+// deck (a stripped 32-card piquet deck, a Euchre 24) would over-count
+// `remainingBySuit` / `remainingPointsBySuit` / `trumpRemaining` until these
+// are derived from `def.deck.rankRange` instead.
 
 import type { HandState, SeatIndex, StandardSuit } from '../core/types.js';
 import { isSpecialCard, isStandardSuit } from '../core/types.js';

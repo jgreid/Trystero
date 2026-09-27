@@ -7,7 +7,7 @@
 import type { HandState, Move, SeatIndex } from '../../core/types.js';
 import { BOTS, strategistBot, type Reasoning } from '../../bots/index.js';
 import { chooseMoveForPhase } from '../../core/botMove.js';
-import { GAMES } from '../../games/index.js';
+import { gameById } from '../../games/index.js';
 import { mulberry32 } from '../../modules/prng.js';
 
 export interface BotRequest {
@@ -35,7 +35,7 @@ export type BotReply =
 /** Look up the strategy and game a request names. */
 function resolve(req: BotRequest) {
   const strategy = BOTS[req.strategyId];
-  const def = GAMES[req.defId as keyof typeof GAMES];
+  const def = gameById(req.defId);
   if (!strategy) throw new Error(`no bot registered for strategy "${req.strategyId}"`);
   if (!def) throw new Error(`unknown game "${req.defId}"`);
   return { strategy, def };

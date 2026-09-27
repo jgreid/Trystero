@@ -2,13 +2,15 @@
 
 export * from './core/types.js';
 export { applyMove, dealHand, finalizeHand, makeMatch } from './core/engine.js';
-export { mulberry32, shuffle, unseededPrng } from './modules/prng.js';
+export { mulberry32, shuffle } from './modules/prng.js';
 export { buildDeck, sortHand, STANDARD_52, WIZARD_60 } from './modules/deck.js';
 export { computeTableMemory, voidCount } from './modules/memory.js';
 export { determineWinner, effectiveLeadSuit, nextLeadSuit, wouldWin } from './modules/trickWinner.js';
 export {
   ALL_GAMES,
   GAMES,
+  gameById,
+  isGameId,
   bridge,
   bridgeImps,
   diminishingWhist,
@@ -19,6 +21,7 @@ export {
   whist,
   wizard,
 } from './games/index.js';
+export type { GameId } from './games/index.js';
 export {
   BOTS,
   forecasterBot,

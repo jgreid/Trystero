@@ -13,10 +13,13 @@ join", purging a room).
 ## Commands
 
 ```sh
+npm run check              # the pre-push gate in one command: typecheck, worker typecheck,
+                           # lint, test:fast, ui:build and bundle:check (~1 min)
 npm run typecheck          # engine + UI, on TypeScript 7's native tsc (see below)
 npm run worker:typecheck   # the Cloudflare Worker project (needs `cd worker && npm install` once)
 npm run lint               # eslint src tests bench bin   (e2e/ is not linted)
-npm test                   # vitest — ~2.5 min, the smoke suite dominates
+npm test                   # vitest — ~2 min, the smoke suite dominates
+npm run test:fast          # vitest without the smoke suite (the engine and ui projects)
 npx vitest run tests/<file>          # one file
 npm run ui:build && npm run bundle:check   # production bundle + gzipped size budgets
 npm run test:e2e           # Playwright (starts vite preview + bin/e2e-room-server.ts)
@@ -31,8 +34,8 @@ Do not "fix" the duplication; drop `typescript` 6 once typescript-eslint
 supports 7. The build and test runners transpile with esbuild/oxc and use
 neither.
 
-Before pushing, run typecheck, worker typecheck, lint, `npm test`, and the
-bundle check. CI runs all of them on Node 22 and 24, plus e2e, on every PR;
+Before pushing, run `npm run check`, and `npm test` when the engine, the bots
+or a game changed (the smoke suite is the one thing `check` leaves out). CI runs all of them on Node 22 and 24, plus e2e, on every PR;
 `package.json` declares `engines.node` ≥ 22.22 (jsdom 30 / undici 8 need it).
 
 ## Conventions that matter
@@ -44,8 +47,9 @@ bundle check. CI runs all of them on Node 22 and 24, plus e2e, on every PR;
   core, wire, or server code.
 - **No `Math.random` in core, modules, games, bots, or server.** Everything
   takes a `PRNG` (`src/modules/prng.ts`, seedable mulberry32). The one
-  sanctioned exception is `unseededPrng()` in `prng.ts` itself, for callers
-  outside those directories (the UI, `WsClient`). Tests use fixed seeds; a
+  sanctioned exception is `unseededPrng()` in `src/ui/data/unseededPrng.ts`,
+  for the UI only; `WsClient` takes an `rng` option and otherwise seeds one
+  from Web Crypto. Tests use fixed seeds; a
   test that depends on an unseeded random must assert a property that holds
   for every seed.
 - **Hidden information stays hidden.** Wire views (`src/wire/view.ts`) and

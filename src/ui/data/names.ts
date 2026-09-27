@@ -3,7 +3,7 @@
 // Gravity's Rainbow, Vineland, Mason & Dixon, Against the Day, Inherent Vice,
 // Bleeding Edge.
 
-export const PYNCHON_NAMES = [
+const PYNCHON_NAMES = [
   'Slothrop', 'Pirate', 'Geli', 'Säure', 'Profane', 'Genghis', 'Yashmeen',
   'Fleetwood', 'Cyprian', 'Sportello', 'Bigfoot', 'Tchitcherine', 'Pökler',
   'Pudding', 'Bodine', 'Fallopian', 'Driblette', 'Cherrycoke', 'Maxine',

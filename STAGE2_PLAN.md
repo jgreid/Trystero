@@ -1,5 +1,9 @@
 # Stage 2 plan — TypeScript engine port
 
+> **Naming.** Throughout this document "v3.0" means the Stage 1 single-file
+> React artifact (artifact v3.0, under `artifact/`) — not the 3.0.0 release of
+> this repository, and not wire protocol version 3.
+
 > **Historical planning doc.** This captures Stage 2 (the TypeScript engine port) as it stood at
 > the time and is preserved for context — its game/bot/test counts are frozen at that era. The
 > project has since shipped Stage 3 (wire/server/worker), partnerships, **Contract Bridge** and a

@@ -2,7 +2,10 @@
 //
 // Dispatches on the def's `tacticianStyle`:
 //   suitPointsSecond → Sloppy Seconds: lead/follow tuned for second-place credit
-//   trickMaximize    → Whist / Oh Hell / Wizard: maximize tricks, mind trumps
+//   trickMaximize    → Whist / Diminishing Whist / Oh Hell / Wizard / Spades /
+//                      Bridge: maximize tricks, mind trumps (a bid of zero
+//                      flips to trick avoidance; partnership games add the
+//                      partner-trust gate below)
 //   pointAvoidance   → Hearts: minimize points taken, dump Q♠
 //
 // The SS per-card scoring is in `modules/ssScoring.ts` so Saboteur can reuse it.
@@ -82,11 +85,13 @@ export function trickMaximizeChoose(
   if (state.phase.kind !== 'playing') return legal[0]!;
   const trick = state.phase.trick;
 
-  // Partnership awareness (Bridge): if your partner already holds the trick,
-  // don't overtake or ruff it — trust the win and play your lowest discard,
-  // preserving trumps. This is correct third/fourth-hand play and removes the
-  // single worst rule-based blunder (throwing a trump on partner's own winning
-  // trump). Gated on `partnered`, so the solitaire trick games are unchanged.
+  // Partnership awareness (Bridge and Spades): if your partner already holds
+  // the trick, don't overtake or ruff it — trust the win and play your lowest
+  // discard, preserving trumps. This is correct third/fourth-hand play and
+  // removes the single worst rule-based blunder (throwing a trump on partner's
+  // own winning trump). Gated on `partnered` — true for any def that declares
+  // `partnerships`, which today is Bridge and Spades — so the solitaire trick
+  // games (Whist, Diminishing Whist, Oh Hell, Wizard) are unchanged.
   if (partnered && plays.some((p) => p.seat === partnerOf(seat))) {
     const winnerSeat = determineWinner([...plays], trick.leadSuit, trumpSuit);
     if (winnerSeat === partnerOf(seat)) return lowestDiscard(legal, trumpSuit);

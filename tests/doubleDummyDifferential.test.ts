@@ -18,7 +18,7 @@ import {
   ddSolve,
   type DDPosition,
 } from '../src/modules/doubleDummy.js';
-import { ddBestMoves as ddBestMovesRef, ddSolve as ddSolveRef } from '../src/modules/doubleDummyRef.js';
+import { ddBestMoves as ddBestMovesRef, ddSolve as ddSolveRef } from './oracles/doubleDummyRef.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { STANDARD_SUITS, type Card, type SeatIndex, type StandardSuit } from '../src/core/types.js';
 

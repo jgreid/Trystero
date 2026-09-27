@@ -9,8 +9,12 @@
 //     logic, not a per-card scorer; inverting it cleanly means going low.
 //   - Hearts: greedy point-taker. The inverse of pointAvoidance.
 //
-// Bid: deliberately wrong. We bid an extreme value far from the heuristic
-// estimate to maximize miss probability.
+// Bid: deliberately wrong. We bid an extreme value (0 or maxBid) far from a
+// ~handSize/4 estimate to maximize miss probability, nudged off a
+// hook-forbidden value.
+//
+// Pass (Hearts): a third, self-contained heuristic — high spades, then high
+// hearts, then highest rank (see saboteurPass).
 
 import type { Card } from '../core/types.js';
 import { argByScore, ssFollowScore, ssLeadScore } from '../modules/ssScoring.js';
@@ -78,16 +82,18 @@ function saboteurBid(ctx: BotContext): number {
 }
 
 function saboteurPass(ctx: BotContext): readonly Card[] {
-  // Hearts saboteur pass: dump LOW cards (the inverse of Tactician's
-  // dump-high strategy). v3.0 reverted this to Tactician's choice after FE-3
-  // showed inverse-pass accidentally enables shoot-the-moon. We mirror that
-  // decision: Saboteur passes Tactician-style for Hearts (the personality
-  // lives in chooseCard, not passing).
+  // Hearts saboteur pass: its own "danger-first" heuristic — neither the
+  // inverse (dump-low) pass, which v3.0 dropped after FE-3 showed it
+  // accidentally enables shoot-the-moon, nor Tactician's `tacticianPass`
+  // (A♠/K♠, conditional Q♠, A♥, then shortest-suit fill). The personality
+  // lives in chooseCard, not in passing.
   const passSize = ctx.def.passing?.passSize ?? 3;
   const hand = [...(ctx.state.hands[ctx.seat] ?? [])];
   if (hand.length < passSize) return randomPass(ctx);
-  // Take the 3 cards most likely to make opponents miserable: high spades and
-  // high hearts. (Identical to Tactician's logic — see FE-3 in PROJECT.md.)
+  // Rank by danger and pass the top `passSize`: Q♠/K♠/A♠ first, then K♥/A♥,
+  // then everything else by plain rank (suit ignored). Unlike Tactician it
+  // always passes Q♠ and never plays for a void. Fewer cards in hand than
+  // `passSize` falls back to a random pass.
   const sorted = [...hand].sort((a, b) => {
     const danger = (c: Card): number => {
       if (c.suit === 'spades' && c.rank >= 12) return 100 + c.rank;

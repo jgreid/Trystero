@@ -16,7 +16,7 @@
 // corrupt match never costs the player their settings or lobby address.
 
 import type { HandState, MatchState } from '../../core/types.js';
-import { GAMES } from '../../games/index.js';
+import { gameById, isGameId } from '../../games/index.js';
 import type { GameId } from './gameCatalog.js';
 import { BOT_SPEED_MS, type BotSpeed } from './names.js';
 
@@ -235,7 +235,7 @@ function isValidMatchShape(x: unknown): boolean {
   // (version skew) whose game no longer exists would otherwise pass shape
   // validation and then hard-crash useMatch, which looks the def up by id. Reject
   // it here so load() falls back to a fresh deal, exactly like a version mismatch.
-  if (!(x.defId in GAMES)) return false;
+  if (gameById(x.defId) === null) return false;
   if (typeof x.targetScore !== 'number') return false;
   if (!Array.isArray(x.cumulativeScores) || x.cumulativeScores.length !== 4) return false;
   return true;
@@ -339,8 +339,8 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
   if (!isObject(x)) return DEFAULT_SETTINGS;
   const merged = { ...DEFAULT_SETTINGS, ...x };
   const gameId: GameId =
-    typeof merged.gameId === 'string' && merged.gameId in GAMES
-      ? (merged.gameId as GameId)
+    typeof merged.gameId === 'string' && isGameId(merged.gameId)
+      ? merged.gameId
       : DEFAULT_SETTINGS.gameId;
   const seats =
     Array.isArray(merged.seats) &&

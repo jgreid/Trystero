@@ -18,19 +18,12 @@ import {
   spades,
   whist,
   wizard,
+  type GameId,
 } from '../../games/index.js';
 import type { GameDef } from '../../core/types.js';
 
-export type GameId =
-  | 'sloppySeconds'
-  | 'whist'
-  | 'ohHell'
-  | 'hearts'
-  | 'wizard'
-  | 'diminishingWhist'
-  | 'spades'
-  | 'bridge'
-  | 'bridgeImps';
+/** The registry's own key type (`keyof typeof GAMES`), re-exported for the UI. */
+export type { GameId };
 
 export interface GameCatalogEntry {
   readonly id: GameId;
@@ -290,8 +283,6 @@ export const GAME_ORDER: readonly GameId[] = [
   'bridge',
   'bridgeImps',
 ] as const;
-
-export const getCatalogEntry = (id: GameId): GameCatalogEntry => GAME_CATALOG[id];
 
 /**
  * Scoreboard kind hint per game. Drives which scoreboard component renders in

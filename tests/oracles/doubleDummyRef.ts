@@ -5,7 +5,9 @@
 // `doubleDummy.ts` returns byte-identical trick counts on positions too large for
 // the brute-force reference. Do NOT optimize this file — that would defeat its
 // purpose. Keep it in tree as the frozen differential oracle for as long as
-// `doubleDummy.ts` is trusted to be correct by comparison against it.
+// `doubleDummy.ts` is trusted to be correct by comparison against it. It lives
+// under tests/oracles/ (imported by that test and bench/dd-bench.ts), outside
+// the product tree, so no import graph can pull it into the bundle.
 //
 // ─────────────────────────────────────────────────────────────────────────────
 //
@@ -35,8 +37,8 @@
 // Suits are encoded 0..3 to match STANDARD_SUITS (clubs, diamonds, hearts,
 // spades); a card is `suit*16 + rank` (rank 2..14).
 
-import type { Card, SeatIndex, StandardSuit } from '../core/types.js';
-import { STANDARD_SUITS } from '../core/types.js';
+import type { Card, SeatIndex, StandardSuit } from '../../src/core/types.js';
+import { STANDARD_SUITS } from '../../src/core/types.js';
 
 // ─── Encoding ────────────────────────────────────────────────────────────────
 

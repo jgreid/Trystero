@@ -5,12 +5,20 @@
 // `HandState` at hand-end, when the phase is `scoring`.
 //
 // Stages:
-//   - secondPlaceSuitPoints  (Sloppy Seconds)
-//   - trickCount             (Whist)
-//   - ohHellBidPayoff        (Oh Hell)
-//   - wizardBidPayoff        (Wizard)
-//   - heartsPoints           (Hearts — handles shoot-the-moon)
-//   - minimumFloor           (Sloppy Seconds floor)
+//   - secondPlaceSuitPoints    (Sloppy Seconds)
+//   - minimumFloor(floor)      (Sloppy Seconds floor; a stage factory)
+//   - trickCount               (Whist, Diminishing Whist)
+//   - ohHellBidPayoff          (Oh Hell)
+//   - wizardBidPayoff          (Wizard)
+//   - spadesPartnershipPayoff  (Spades — team contract + nil; bags in breakdown)
+//   - bridgeScoring            (Bridge — made contracts pay the declaring side,
+//                                undertricks pay the defenders; passed out = 0)
+//   - bridgeImpScoring         (Bridge (IMPs) — the board's swing converted to
+//                                IMPs; passed-out boards vs. an estimated par)
+//   - heartsPoints             (Hearts — handles shoot-the-moon)
+//
+// Cross-hand state is not a stage: Spades' sandbag penalty runs in the
+// match-level `spadesSandbagFinalize` hook (GameDef.finalizeMatch).
 
 import type {
   BidsState,
@@ -27,7 +35,7 @@ import type {
   SeatTuple,
   Strain,
 } from '../core/types.js';
-import { cardPoints, SEATS, STANDARD_SUITS } from '../core/types.js';
+import { cardPoints, CROSS_TABLE, SEATS, STANDARD_SUITS } from '../core/types.js';
 
 export interface ScoringAccumulator {
   /** Running per-seat scores (mutable within a single pipeline run). */
@@ -177,10 +185,7 @@ export const wizardBidPayoff: ScoringStage = bidPayoffStage(wizardPayoff);
 // Sandbags (the −100 per 10 accumulated overtricks penalty) need cross-hand
 // match state; that rides the engine's finalizeMatch accumulator seam.
 
-export const SPADES_PARTNERS: Partnerships = [
-  [0, 2],
-  [1, 3],
-];
+export const SPADES_PARTNERS: Partnerships = CROSS_TABLE;
 
 /** Base team payoff for a team with NO nil bidder: made = 10×bid + extras; missed = −10×bid. */
 export const spadesPartnerPayoff = (
@@ -627,7 +632,8 @@ export const bridgeImpScoring: ScoringStage = (acc, state) => {
       : state.vulnerability?.ew ?? false;
     const parValue = estimatePassoutPar(hcpBySide[strongSide], vul);
     const imps = impScale(parValue);
-    const winners = new Set<SeatIndex>(strongSide === 0 ? [1, 3] : [0, 2]);
+    // The side that did NOT hold the cards collects the passed-out par.
+    const winners = new Set<SeatIndex>(CROSS_TABLE[strongSide === 0 ? 1 : 0]);
     for (const seat of SEATS) {
       const earned = imps > 0 && winners.has(seat) ? imps : 0;
       bump(acc.scores, seat, earned);

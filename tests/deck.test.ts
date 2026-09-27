@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDeck, sortHand, STANDARD_52, WIZARD_60 } from '../src/modules/deck.js';
-import { isSpecialCard } from '../src/core/types.js';
+import { isSpecialCard, type Card } from '../src/core/types.js';
 
 describe('buildDeck', () => {
   it('STANDARD_52 produces 52 cards, 13 per suit', () => {
@@ -45,5 +45,18 @@ describe('buildDeck', () => {
     const sorted = sortHand(hand);
     expect(sorted[0]?.suit).toBe('jester');
     expect(sorted[sorted.length - 1]?.suit).toBe('wizard');
+  });
+});
+
+describe('buildDeck caches per config (C10)', () => {
+  it('returns the same frozen deck for the same config, a fresh one for another', () => {
+    const a = buildDeck(STANDARD_52);
+    expect(buildDeck(STANDARD_52)).toBe(a);
+    expect(Object.isFrozen(a)).toBe(true);
+    expect(() => (a as Card[]).push(a[0]!)).toThrow();
+    const copy = { ...STANDARD_52 };
+    const b = buildDeck(copy);
+    expect(b).not.toBe(a);
+    expect(b).toEqual(a);
   });
 });

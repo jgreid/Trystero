@@ -25,7 +25,7 @@ src/
 │   └── botMove.ts      — the one bot driver (chooseMoveForPhase) + its safety net:
 │                         fallbackMove / legalizeBotMove
 ├── modules/
-│   ├── prng.ts         — seeded mulberry32 + shuffle (+ unseededPrng for non-test callers)
+│   ├── prng.ts         — seeded mulberry32 + shuffle (the UI's unseededPrng lives in ui/data/)
 │   ├── deck.ts         — declarative deck composition
 │   ├── trickWinner.ts  — universal trick resolution (wizard > trump > lead)
 │   ├── legalMoves.ts   — composable rules (mustFollowLead, cannotLeadHeartsUntilBroken, …)
@@ -36,10 +36,10 @@ src/
 │   ├── determinize.ts  — void-respecting determinization for MC bots
 │   ├── simulator.ts    — simulateToScoring: drives applyMove with policies
 │   ├── auction.ts      — Bridge auction state machine (legal calls, declarer)
-│   ├── doubleDummy.ts  — exact double-dummy solver (alpha-beta + Zobrist TT, allocated on first solve)
-│   └── doubleDummyRef.ts — frozen reference oracle (differential test + bench only)
+│   └── doubleDummy.ts  — exact double-dummy solver (alpha-beta + Zobrist TT, allocated on first solve;
+│                         its frozen reference oracle is tests/oracles/doubleDummyRef.ts)
 ├── games/              — one declarative GameDef per game (40–170 lines each)
-│   ├── index.ts        — GAMES registry + ALL_GAMES
+│   ├── index.ts        — GAMES registry (typed ids) + ALL_GAMES + gameById
 │   ├── phases.ts       — shared initial-phase helpers (flipped trump, bidding, passing)
 │   ├── sloppySeconds.ts, whist.ts, ohHell.ts, hearts.ts, wizard.ts
 │   ├── diminishingWhist.ts — variable hand size, 7→1 cycle
@@ -96,7 +96,8 @@ src/
                            auctionLedger, strategyMeta, remoteTransport +
                            remoteView (WebSocket browser transport + projection),
                            lobby + inviteLink (create-match client, share links),
-                           botRunner (the local bots' worker, or in-thread)
+                           botRunner (the local bots' worker, or in-thread),
+                           unseededPrng (the one Math.random, for the UI)
 
 worker/                  — Stage 3 Cloudflare Workers deployment (see STAGE3_PROTOCOL.md)
 ├── src/index.ts         — lobby Worker: routes /match/:gameId/:matchId/ws to a DO;
@@ -157,13 +158,14 @@ A 20-minute manual pass covers the surface area no headless test can:
 ### All scripts
 
 ```sh
+npm run check             # everything "before pushing" asks: typecheck, worker typecheck, lint,
+                          # test:fast, ui:build and bundle:check (~1 min; CI also runs the smoke suite)
 npm run typecheck         # TypeScript 7 native tsc --noEmit (engine + UI projects)
 npm run worker:typecheck  # same, for the Cloudflare Worker project
 npm run lint              # eslint src tests bench bin (e2e/ and worker/ are not linted yet)
 npm run build             # emit the engine to dist/ (declarations + maps)
-npm run lint              # eslint src tests bench bin (e2e/ and worker/ are not linted yet)
-npm run build             # emit the engine to dist/ (declarations + maps)
-npm test                  # vitest run — engine + UI + wire + worker unit tests (~2.5 min; smoke dominates)
+npm test                  # vitest run — engine + UI + wire + worker unit tests (~2 min; smoke dominates)
+npm run test:fast         # the same without the smoke suite (the engine and ui Vitest projects)
 npm run test:watch        # vitest in watch mode
 npm run test:e2e          # Playwright browser smoke (needs `npm run test:e2e:install` first)
 npm run bench                              # empirical-ladder, N=100, Strategist iter=80 (~2min)
@@ -171,7 +173,6 @@ npm run bench -- 500                       # tighter numbers (~10min)
 npm run bench -- 1000                      # the Stage 1 artifact's sample size (~30-60min)
 npm run bench -- 500 --strategist=full     # full adaptive Strategist budget (200/350/500); ~6× slower
 npm run bench -- 500 --strict              # fail on drift > 8pp from documented current baseline
-npm run bench -- 300 --strict --strategist=full   # the weekly CI gate (~8-10 min)
 npm run bench -- 300 --strict --strategist=full   # the weekly CI gate (~8-10 min)
 npx tsx bench/dd-bench.ts                   # double-dummy solver benchmark (timings per cards/hand)
 npx tsx bench/bridge-eval.ts               # Bridge bot evaluation (auction + double-dummy play)
@@ -264,7 +265,7 @@ Engine & modules
   legalMoves      — Hearts 2♣ / hearts-broken, Wizard specials-always-legal
   scoring         — the base scoring pipelines, shoot-the-moon, hook-rule miss
   engine          — full hand completion per game, scoring invariants, illegal-move rejection
-  engineHardening — integer-only bids, hook rule at the dealer
+  engineHardening — integer-only bids, hook rule at the dealer, the deal's hook-rule invariant
   serialization   — HandState / MatchState JSON round-trip, mid-trick restore, Wizard identity
   prng            — mulberry32 state capture resumes the exact stream
   memory, passMemory        — void inference; MC bots remember their own Hearts pass
@@ -283,7 +284,8 @@ Bridge
   bridgeConventions, bridgeGameBidding, bridgeSlamConventions — the constructive bidder
   bridgeLead, bridgeDeclarer, bridgeCardPlay, bridgePersona, bridgeReward — play engines + per-side reward
   bridgeBotStrength — Forecaster partnership outscores Random over 24 boards
-  doubleDummy, doubleDummyDifferential — solver exactness; differential test against the frozen oracle
+  doubleDummy, doubleDummyDifferential — solver exactness (special suits refused); differential test
+                    against the frozen oracle (tests/oracles/)
   doubleDummyTable — no solver memory before the first solve (4 MB after); bridgePlay loads lazily
 Bots
   smoke           — every non-Strategist bot × every game × 25 hands (1125 hands across 9 games)
@@ -291,7 +293,8 @@ Bots
                     reward inversion; timeBudgetMs early-exit
   botStrength     — Tactician > Random (≥35%), Saboteur < Tactician (≤18%), Forecaster > Random (Whist)
 Wire (tests/wire/)
-  messages, schema, view, bridgeView, validate, fuzz (decoder is total), reconstruct, migrations
+  messages, schema, view (incl. the viewer's own Hearts pass), bridgeView, validate, fuzz (decoder
+  is total), reconstruct, migrations, pushSize (every game's largest push vs the 64 KB cap)
 Server (tests/server/)
   inProcessServer — handshake, validation, full match via wire
   rejoin, spectator, wsServer (real frames), botFill, localClientFallback
@@ -381,6 +384,10 @@ blind nil, Hearts variants, Knockout Whist) is
 ## Changelog
 
 See [`CHANGELOG.md`](./CHANGELOG.md).
+
+## License
+
+[MIT](./LICENSE). To report a security problem, see [`SECURITY.md`](./SECURITY.md).
 
 ---
 

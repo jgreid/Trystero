@@ -18,6 +18,7 @@
 import type {
   Card,
   HandPhase,
+  PassRecord,
   HandState,
   MatchState,
   SeatIndex,
@@ -66,8 +67,15 @@ export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
     dummyHand,
     auctionRecord: state.auctionRecord ?? [],
     vulnerability: state.vulnerability ?? NOT_VULNERABLE,
+    ...ownPassFor(state, seat),
     phase: projectPhaseFor(state.phase, seat),
   };
+}
+
+/** The seat's own completed pass (C9), copied field by field; never another seat's. */
+function ownPassFor(state: HandState, seat: SeatIndex): { ownPass: PassRecord } | Record<never, never> {
+  const own = state.passLog?.[seat];
+  return own ? { ownPass: { to: own.to, cards: own.cards } } : {};
 }
 
 /**

@@ -57,9 +57,10 @@ export const mustFollowLeadOrSpecial: LegalMoveRule = (state, seat) => {
   const firstNonSpecial = plays.find((p) => !isSpecialCard(p.card));
   const effLead = firstNonSpecial ? firstNonSpecial.card.suit : null;
   if (!effLead) return hand;
-  const followers = hand.filter((c) => c.suit === effLead);
-  if (followers.length === 0) return hand;
-  return [...followers, ...hand.filter((c) => isSpecialCard(c))];
+  if (!hand.some((c) => c.suit === effLead)) return hand;
+  // In hand order, like every rule (intersectLegalMoves returns a lone rule
+  // as is): the followers and the specials, which may always be played.
+  return hand.filter((c) => c.suit === effLead || isSpecialCard(c));
 };
 
 /**
@@ -148,6 +149,11 @@ export const cannotLeadSpadesUntilBroken: LegalMoveRule = (state, seat) => {
  */
 export function intersectLegalMoves(...rules: readonly LegalMoveRule[]): LegalMoveRule {
   if (rules.length === 0) return allInHand;
+  // One rule: intersecting it with the hand is the rule itself — every rule
+  // returns a subset of the hand, in hand order, and callers never mutate the
+  // result — so skip the two Sets it would build per call inside every
+  // rollout (C10, P10).
+  if (rules.length === 1) return rules[0]!;
   return (state, seat) => {
     const ids = new Set<string>();
     const first = rules[0]!;

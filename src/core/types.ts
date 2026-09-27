@@ -200,7 +200,16 @@ export interface Contract {
 export type Partnerships =
   readonly [readonly [SeatIndex, SeatIndex], readonly [SeatIndex, SeatIndex]];
 
-/** Partner of a seat in the standard cross-table pairing (0↔2, 1↔3). */
+/**
+ * The cross-table pairing: seats 0 & 2 (N-S, partnership 0) against 1 & 3
+ * (E-W, partnership 1). It is the ONLY pairing supported. `Partnerships` is
+ * threaded through the auction and bots as a value, but `partnerOf`, the
+ * wire's N-S/E-W vulnerability projection and the UI's seat compass all
+ * assume it, so a GameDef with any other pairing is not supported.
+ */
+export const CROSS_TABLE: Partnerships = [[0, 2], [1, 3]];
+
+/** Partner of a seat in the `CROSS_TABLE` pairing (0↔2, 1↔3). */
 export const partnerOf = (seat: SeatIndex): SeatIndex => (((seat + 2) % 4) as SeatIndex);
 
 /** Which partnership (0 or 1) a seat belongs to, given a partnership pairing. */

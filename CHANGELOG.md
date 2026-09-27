@@ -4,7 +4,7 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 (artifact v3.0) under `artifact/` is the historical baseline; the TypeScript engine + UI port (the
 "v4.x" development lineage) reaches its first stable semver release at **1.0.0**.
 
-## Unreleased
+## Unreleased (3.0.0)
 
 Remote play gets the beats the local engine imposes — a pause on the resolved
 trick, a readable hand summary — plus spectator links, Durable Object
@@ -252,6 +252,87 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   longer surface as `tx-error` traces. Tests: `server/presence.test.ts` (a
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
+
+### Changed — repo hygiene and an engine clean-up (V3_HARDENING_PLAN A2/A4–A6, C5–C10)
+
+- **License and repo files (A5).**
+  - Trystero is now **MIT-licensed** (`LICENSE`, and `"license": "MIT"` in
+    both package.json files).
+  - `SECURITY.md` explains how to report a problem privately.
+  - `.nvmrc` pins Node 22, and `.npmrc` sets `engine-strict=true`.
+  - `.editorconfig` and `.gitattributes` normalise to LF.
+  - A bug-report template has a place to paste diagnostics, and a PR
+    template carries the pre-push checklist.
+  - `artifact/legacy-tests/`, which nothing ran, is gone.
+- **One pre-push command (A6).** `npm run check` runs typecheck, worker
+  typecheck, lint, `test:fast` (the unit tests without the smoke suite),
+  `ui:build` and `bundle:check`. CLAUDE.md and the README point at it.
+- **One version (A4).** `worker/package.json` now tracks the root version
+  (2.4.0). `tests/version.test.ts` fails if a bump forgets one of them.
+- **Naming (A2).** Where the root docs and the CI comments meant the Stage 1
+  artifact by "v3.0", they now say "the Stage 1 artifact (artifact v3.0)".
+  STAGE2_PLAN has a naming note instead. The CHANGELOG heading is now
+  `Unreleased (3.0.0)`.
+- **Compaction (C5).**
+  - Specialist reuses the Sloppy Seconds scorers instead of a copy of them.
+  - `strainRank` is exported once.
+  - `randomLegalCall` picks from `legalCalls`, in the same order, so it
+    makes the same pick.
+  - `GAMES` keeps its key types, so `GameId` is its keys. `ALL_GAMES` is
+    derived from it, and `gameById` / `isGameId` replace four hand-rolled
+    lookups.
+  - `CROSS_TABLE` names the one supported partnership pairing where it was
+    hard-wired.
+  - Dead exports are gone, and the double-dummy oracle moved to
+    `tests/oracles/`.
+  - `unseededPrng` now lives in `src/ui/data/`, the one place `Math.random`
+    is allowed, and `WsClient` takes an `rng` option or seeds one from Web
+    Crypto.
+  - **Breaking:** `unseededPrng` is no longer in the public barrel.
+- **Fixed: prototype keys counted as game ids (C5).** Persistence checked
+  game ids with `in GAMES`, which accepts `'toString'`, `'constructor'` and
+  `'__proto__'`. The new lookups check the object's own keys only.
+- **Comments that were wrong (C6).** The header comments in determinize,
+  saboteur, tactician, spades, scoring (all nine stages), bridgeBidder and
+  `LocalClient` now describe what the code does.
+- **Guards (C7).**
+  - `encodeCard` throws on a special suit instead of encoding garbage.
+  - `dealHand` asserts that a hook-rule game's first bidder sits left of the
+    dealer. That includes a def that opens bidding through its own
+    `initialHandState`.
+  - `memory.ts` documents its 13-card, 104-point assumption.
+- **The viewer's own Hearts pass reaches the viewer (C9).**
+  - `PlayerView.ownPass` carries the seat's own completed pass, and never
+    another seat's.
+  - `reconstruct` turns it back into a pass log holding only the viewer's
+    entry, so a remote bot seats the cards it passed with their recipient,
+    as a local bot does.
+  - The field is additive and the server's view is not deep-validated, so
+    there is no wire bump.
+- **Faster hot paths (C10).**
+  - `intersectLegalMoves` hands back a single rule unchanged. That was only
+    behaviour-identical once Wizard's `mustFollowLeadOrSpecial` returned its
+    cards in hand order like every other rule; the golden trajectories
+    caught the difference.
+  - `buildDeck` caches a frozen deck per config.
+  - A single-rule `legalMoves` call went from 0.45 µs to 0.01 µs, and a
+    Whist Strategist decision from about 24 ms to about 15 ms.
+- **Tests (C8 and the rest).**
+  - `diminishingWhist.test.ts`: a one-card hand is dealt and played through
+    to scoring.
+  - `engine.test.ts`: every branch where all four seats tie.
+  - `wire/pushSize.test.ts`: every game's largest push stays under the
+    64 KB cap. The largest measured is 8,030 bytes, and each game's is
+    pinned.
+  - `engineHardening.test.ts`: the hook-rule invariant.
+  - `doubleDummy.test.ts`: special suits are refused.
+  - `wire/view.test.ts`: `ownPass` is the viewer's own, it never leaks, and a
+    remote bot's determinization seats the passed cards.
+  - `legalMoves.test.ts`: every game's legal moves are a subset of the hand
+    in hand order.
+  - `deck.test.ts`: the deck cache.
+  - `worker/routing.test.ts`: `gameById` refuses prototype keys.
+  - The 99 golden bot trajectories are unchanged throughout.
 
 ### Tests — reconnects, the Worker handler, the local loop, determinism (V3_HARDENING_PLAN F1–F4)
 

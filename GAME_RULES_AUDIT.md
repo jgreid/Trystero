@@ -148,7 +148,7 @@ heuristic (no pick move/UI exists).
 Deliberately left: the Wizard tagline/intro ("Wizards win, Jesters lose") stays
 evocative onboarding copy — the reference surfaces (`rulesText` + concepts) now
 carry the exact rules, per the catalog's own "short, evocative" contract. The
-legacy `artifact/` v3.0 README (which describes the old discard-only "broken"
+artifact v3.0 README in `artifact/` (which describes the old discard-only "broken"
 rule) is left untouched as a historical snapshot. A few consistent-but-redundant
 prose copies (e.g. the Hearts passing schedule stated in header + `rulesText` +
 catalog) were noted as drift risks but not restructured.
@@ -214,7 +214,7 @@ perspective's own passed cards):
 - **Whist / Diminishing Whist** — dealer's last-dealt card is trump (and stays
   in hand, publicly flipped); 7→1 hand-size cycle repeating at 7, 1-card hand
   completes and scores; 1 point per trick; targets 30 / 14.
-- **Sloppy Seconds** — faithful port of the v3.0 spec: first break marks the
+- **Sloppy Seconds** — faithful port of the artifact v3.0 spec: first break marks the
   suit ineligible, second distinct break sets trump immediately (mid-trick,
   applying to the current trick); per-suit second-place scoring with distinct-
   value ties; ace ranks 14 for tricks but scores 1; 5-point floor as the last
@@ -295,7 +295,7 @@ refuted). None affects engine rule enforcement or score computation.
 *(one exception: #17, where the docs promise an interaction the code lacks)*
 
 13. **Hearts "broken" definition** (`src/ui/data/gameCatalog.tsx:131`): intro
-    copy still says broken = "played off-suit on a non-hearts trick" (v3.0
+    copy still says broken = "played off-suit on a non-hearts trick" (artifact v3.0
     discard-only rule); the engine deliberately breaks on *any* heart played
     (CHANGELOG-documented fix), including a heart led via the all-hearts
     exception.
@@ -313,11 +313,11 @@ refuted). None affects engine rule enforcement or score computation.
 17. **Wizard "Wizard flipped → dealer picks"** (`src/games/wizard.ts:88`):
     rulesText promises a dealer choice; no pick move or UI exists — the
     engine silently auto-selects the dealer's longest non-special suit
-    (v3.0-parity behavior, but the doc oversells it as a decision).
+    (artifact v3.0-parity behavior, but the doc oversells it as a decision).
 18. **UI README claims a Spades pass phase** (`src/ui/README.md:29`):
     describes PassPicker as "Hearts/Spades" — Spades has no passing phase.
-19. **`dealHand` comment claims v3.0 parity for the fixed seat-0 first dealer**
-    (`src/core/engine.ts:54`): v3.0 randomized the first dealer; the comment
+19. **`dealHand` comment claims artifact v3.0 parity for the fixed seat-0 first dealer**
+    (`src/core/engine.ts:54`): artifact v3.0 randomized the first dealer; the comment
     mis-documents a real (harmless, but positional) deviation.
 20. **GAME_IMPROVEMENTS.md still describes whole-IMP conversion**
     (`GAME_IMPROVEMENTS.md:26`): the implementation (and in-app rulesText,
@@ -346,11 +346,11 @@ refuted). None affects engine rule enforcement or score computation.
     starts at North (cosmetic mapping offset) (`src/core/engine.ts:54`).
 28. Spades: if both teams cross the target tied, all four seats co-win rather
     than playing on (engine-generic tie handling, undocumented) (`src/core/engine.ts:597`).
-29. Sloppy Seconds: the 5-point floor is hardwired always-on, though the v3.0
+29. Sloppy Seconds: the 5-point floor is hardwired always-on, though the artifact v3.0
     spec made it a toggle and the file header still calls it "Optional"
     (`src/games/sloppySeconds.ts:61`).
 30. Sloppy Seconds: the Rules tab omits the floor, the A=1 point rule, and
-    tie handling that the v3.0 deep-dive documented (`RulesTab.tsx:19`).
+    tie handling that the artifact v3.0 deep-dive documented (`RulesTab.tsx:19`).
 31. Tournament harness plays every hand as hand #1 of a fresh match — dealer
     always seat 0 (persistent positional bias in stats), Hearts always passes
     left, Diminishing Whist only ever plays 7-card hands

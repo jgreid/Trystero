@@ -18,8 +18,9 @@
 //      so its bot would seat-but-never-act. `rejoin()` throws if called on a
 //      bot client that never `join()`-ed, to surface that misuse loudly.
 
+import { getRandomValues } from 'node:crypto';
 import WebSocket from 'ws';
-import type { GameDef } from '../../core/types.js';
+import type { GameDef, PRNG } from '../../core/types.js';
 import type { BotStrategy } from '../../bots/index.js';
 import { decodeServer, encodeClient } from '../../wire/serialize.js';
 import { LocalClient } from '../LocalClient.js';
@@ -30,7 +31,7 @@ import type {
   WireVersion,
 } from '../../wire/types.js';
 import { WIRE_VERSION } from '../../wire/types.js';
-import { unseededPrng } from '../../modules/prng.js';
+import { mulberry32 } from '../../modules/prng.js';
 
 export interface WsClientOptions {
   readonly url: string;
@@ -38,6 +39,12 @@ export interface WsClientOptions {
   readonly def: GameDef;
   /** If supplied, the client plays as a seated bot. Omit for spectator-only. */
   readonly bot?: BotStrategy;
+  /**
+   * The bot's PRNG. Pass a seeded one (`mulberry32(seed)`) for a reproducible
+   * run; omitted, it is a `mulberry32` seeded from `crypto.getRandomValues`
+   * (never `Math.random`, which src/server does not use).
+   */
+  readonly rng?: PRNG;
   readonly displayName?: string;
   /** Called once when the match concludes (matchOver received). */
   readonly onMatchOver?: (final: Extract<ServerMessage, { kind: 'matchOver' }>) => void;
@@ -45,6 +52,11 @@ export interface WsClientOptions {
   readonly onMessage?: (msg: ServerMessage) => void;
   /** Called on transport-level errors / abnormal closures. */
   readonly onError?: (err: Error) => void;
+}
+
+/** A `mulberry32` seeded from the platform CSPRNG: the default bot stream. */
+function cryptoSeededPrng(): PRNG {
+  return mulberry32(getRandomValues(new Uint32Array(1))[0]!);
 }
 
 export class WsClient {
@@ -93,7 +105,7 @@ export class WsClient {
         playerId: this.opts.playerId,
         bot: this.opts.bot,
         send: (m: ClientMessage) => this.sendRaw(m),
-        rng: unseededPrng(),
+        rng: this.opts.rng ?? cryptoSeededPrng(),
         def: this.opts.def,
       });
     }

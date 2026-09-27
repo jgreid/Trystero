@@ -25,7 +25,8 @@ import type {
   SeatIndex,
 } from '../../core/types.js';
 import { applyBotMoveWithFallback, fallbackMove } from '../../core/botMove.js';
-import { mulberry32, unseededPrng } from '../../modules/prng.js';
+import { mulberry32 } from '../../modules/prng.js';
+import { unseededPrng } from '../data/unseededPrng.js';
 import { BOTS } from '../../bots/index.js';
 import type { BotStrategy } from '../../bots/types.js';
 import { BotRunner } from '../data/botRunner.js';

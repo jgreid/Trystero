@@ -16,7 +16,7 @@ import type {
   SeatIndex,
   SeatTuple,
 } from '../core/types.js';
-import { setSeat } from '../core/types.js';
+import { CROSS_TABLE, setSeat, teamOf } from '../core/types.js';
 import type {
   AnyView,
   PlayerView,
@@ -36,14 +36,14 @@ export const placeholderCard = (idx: number): Card => ({
  * auction-end. It's pure public information (the declarer, from the completed
  * auction, plus the board's per-partnership vulnerability — both already on the
  * wire), so recomputing it here keeps Bridge bots correctly calibrated on
- * vulnerable boards without widening the view. Assumes the standard cross-table
- * pairing (N-S = seats 0 & 2), the only pairing the projection supports.
+ * vulnerable boards without widening the view. Assumes `CROSS_TABLE` (N-S =
+ * partnership 0, seats 0 & 2), the only pairing the projection supports.
  */
 function declarerVulnerable(
   contract: NonNullable<PlayerView['contract']>,
   vul: PlayerView['vulnerability'],
 ): boolean {
-  const declarerIsNorthSouth = contract.declarer % 2 === 0;
+  const declarerIsNorthSouth = teamOf(CROSS_TABLE, contract.declarer) === 0;
   return declarerIsNorthSouth ? vul.ns : vul.ew;
 }
 
@@ -151,6 +151,8 @@ export function reconstructStateFromPlayerView(view: PlayerView): HandState {
   return {
     ...commonReconstructFields(view),
     hands,
+    // Our own pass only (C9): determinize reads just the perspective's entry.
+    ...(view.ownPass ? { passLog: setSeat([null, null, null, null], seat, view.ownPass) } : {}),
     phase: reconstructPhase(view.phase, seat),
   };
 }

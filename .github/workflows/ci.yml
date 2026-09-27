@@ -6,7 +6,7 @@ on:
   pull_request:
   schedule:
     # Weekly bench gate (Saturday 06:00 UTC). Runs the empirical ladder at
-    # N=300 with --strict and the full Strategist budget so documented v3.0
+    # N=300 with --strict and the full Strategist budget so the documented Stage 1 artifact (artifact v3.0)
     # baseline drift surfaces automatically. ~8-10 minutes.
     - cron: '0 6 * * 6'
 

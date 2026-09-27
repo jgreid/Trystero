@@ -25,7 +25,7 @@
 // spades); a card is `suit*16 + rank` (rank 2..14).
 
 import type { Card, SeatIndex, StandardSuit } from '../core/types.js';
-import { STANDARD_SUITS } from '../core/types.js';
+import { isStandardSuit, STANDARD_SUITS } from '../core/types.js';
 import { mulberry32 } from './prng.js';
 
 // ─── Encoding ────────────────────────────────────────────────────────────────
@@ -35,8 +35,21 @@ const encode = (suit: number, rank: number): number => suit * 16 + rank;
 const cardSuit = (c: number): number => c >> 4;
 const cardRank = (c: number): number => c & 15;
 
-/** Encode a real Card to the solver's compact integer. */
-export const encodeCard = (c: Card): number => encode(suitIndex(c.suit as StandardSuit), c.rank);
+/**
+ * Encode a real Card to the solver's compact integer. The solver models only
+ * the four standard suits; a special card (Wizard's wizard / jester) has no
+ * suit index and would silently encode to a garbage integer that decodes to
+ * `undefined`, so it is rejected loudly instead. Unreachable today — only
+ * Bridge sets `botHints.useDoubleDummy` — but a guard, not a cast (C7, K15).
+ */
+export const encodeCard = (c: Card): number => {
+  if (!isStandardSuit(c.suit)) {
+    throw new Error(
+      `doubleDummy.encodeCard: card ${c.id} has special suit '${c.suit}'; the double-dummy solver supports only standard suits`,
+    );
+  }
+  return encode(suitIndex(c.suit), c.rank);
+};
 
 /** Decode a solver card back to (suit, rank). */
 export function decodeCard(card: number): { suit: StandardSuit; rank: number } {

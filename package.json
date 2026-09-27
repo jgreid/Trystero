@@ -4,6 +4,7 @@
   "description": "A platform for trick-taking card games. TypeScript engine, Vite/React UI, server-authoritative wire protocol, Cloudflare Workers + Durable Objects reference deployment.",
   "type": "module",
   "private": true,
+  "license": "MIT",
   "engines": {
     "node": ">=22.22.2"
   },
@@ -11,6 +12,7 @@
     "build": "node node_modules/typescript-native/bin/tsc -p tsconfig.json",
     "typecheck": "node node_modules/typescript-native/bin/tsc -p tsconfig.json --noEmit && node node_modules/typescript-native/bin/tsc -p src/ui/tsconfig.json --noEmit",
     "test": "vitest run",
+    "test:fast": "vitest run --project engine --project ui",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install chromium",
@@ -24,7 +26,8 @@
     "bundle:check": "tsx bin/check-bundle-size.ts",
     "worker:dev": "npm --prefix worker run dev",
     "worker:deploy": "npm --prefix worker run deploy",
-    "worker:typecheck": "npm --prefix worker run typecheck"
+    "worker:typecheck": "npm --prefix worker run typecheck",
+    "check": "npm run typecheck && npm run worker:typecheck && npm run lint && npm run test:fast && npm run ui:build && npm run bundle:check"
   },
   "dependencies": {
     "react": "^19.3.0",

@@ -69,18 +69,10 @@ import {
   MAX_WIRE_BYTES,
 } from '../../src/wire/serialize.js';
 import { mulberry32 } from '../../src/modules/prng.js';
-import { GAMES } from '../../src/games/index.js';
+import { gameById } from '../../src/games/index.js';
 import type { GameDef } from '../../src/core/types.js';
 import type { ServerMessage } from '../../src/wire/types.js';
 import { errorMessage, logError, logEvent, playerTag } from './log.js';
-
-/**
- * Resolve a gameId to its GameDef. Unknown ids return null so the
- * Worker can reject with a 404 before spawning the DO.
- */
-export function gameDefForId(id: string): GameDef | null {
-  return GAMES[id as keyof typeof GAMES] ?? null;
-}
 
 /**
  * Parse a `bots` query value into a seat count. Anything that isn't an
@@ -326,7 +318,7 @@ export class MatchRoom implements DurableObject {
         status: 400,
       });
     }
-    if (gameDefForId(gameId) === null) {
+    if (gameById(gameId) === null) {
       return new Response('unknown gameId', { status: 404 });
     }
     if (request.headers.get('Upgrade') !== 'websocket') {
@@ -633,7 +625,7 @@ export class MatchRoom implements DurableObject {
   private async issue(url: URL): Promise<Response> {
     const gameId = url.searchParams.get('gameId') ?? '';
     const matchId = url.searchParams.get('matchId') ?? '';
-    if (gameDefForId(gameId) === null || matchId === '') {
+    if (gameById(gameId) === null || matchId === '') {
       return new Response('bad issue request', { status: 400 });
     }
     const marker: IssuedRoom = {
@@ -702,7 +694,7 @@ export class MatchRoom implements DurableObject {
   // ─── Internals ───────────────────────────────────────────────────────────
 
   private bootServer(gameId: string, matchId: string): void {
-    const def = gameDefForId(gameId);
+    const def = gameById(gameId);
     if (def === null) {
       // Caller validated gameId in fetch(), so this should be unreachable.
       throw new Error(`MatchRoom.bootServer: unknown gameId ${gameId}`);
@@ -721,7 +713,7 @@ export class MatchRoom implements DurableObject {
    * instance untouched so the caller can boot fresh.
    */
   private restoreRoom(saved: PersistedRoom): boolean {
-    const def = gameDefForId(saved.gameId);
+    const def = gameById(saved.gameId);
     if (def === null) return false;
     // A concluded match is not worth restoring: every seat is still bound, so
     // a friend reopening the invite link would get `table-full` for a day.

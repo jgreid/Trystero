@@ -179,3 +179,19 @@ describe('doubleDummy: card encoding round-trips', () => {
     }
   });
 });
+
+describe('doubleDummy: encodeCard rejects special cards (C7, K15)', () => {
+  it('throws a descriptive error on a wizard or jester instead of encoding garbage', () => {
+    const wizardCard: Card = { suit: 'wizard', rank: 15, id: 'wizard-1' };
+    const jesterCard: Card = { suit: 'jester', rank: 0, id: 'jester-1' };
+    expect(() => encodeCard(wizardCard)).toThrow(/special suit 'wizard'.*standard suits/);
+    expect(() => encodeCard(jesterCard)).toThrow(/special suit 'jester'.*standard suits/);
+  });
+
+  it('a special card anywhere in a position is rejected when the position is built', () => {
+    const hands = randomDeal(7, 2);
+    const wizardCard: Card = { suit: 'wizard', rank: 15, id: 'wizard-2' };
+    const withWizard = hands.map((h, i) => (i === 1 ? [...h.slice(1), wizardCard] : h));
+    expect(() => ddPositionFromCards(withWizard, 'spades', [], 0)).toThrow(/special suit 'wizard'/);
+  });
+});

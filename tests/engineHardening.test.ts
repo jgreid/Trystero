@@ -5,11 +5,11 @@
 
 import { describe, expect, it } from 'vitest';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
-import { hearts, ohHell, whist } from '../src/games/index.js';
+import { ALL_GAMES, hearts, ohHell, whist } from '../src/games/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { InvalidMoveError, fallbackBid } from '../src/core/types.js';
 import { STANDARD_SUITS } from '../src/core/types.js';
-import type { Card, SeatIndex, Suit } from '../src/core/types.js';
+import type { Card, GameDef, MatchState, SeatIndex, Suit } from '../src/core/types.js';
 
 const otherSuit = (s: Suit): Suit => STANDARD_SUITS.find((x) => x !== s)!;
 
@@ -137,5 +137,66 @@ describe('fallbackBid: shared bot-driver default', () => {
     expect(bid).toBe(1);
     const next = applyMove(ohHell, s, { kind: 'bid', seat: s.phase.bidder, bid });
     expect(next.phase.kind).toBe('playing'); // all four bids in → play begins
+  });
+});
+
+describe('engine hardening: dealHand asserts the hook-rule invariant (C7)', () => {
+  // The hook forbids only the DEALER's bid, which is correct only when the
+  // dealer bids last, i.e. bidding opens at dealer+1.
+  const matchAtHand = (def: GameDef, handNumber: number, dealer: SeatIndex): MatchState => ({
+    ...makeMatch(def),
+    handNumber,
+    dealer,
+  });
+
+  it('throws for a hookRule def whose bidding.firstBidder is not dealer+1', () => {
+    const bidding = ohHell.bidding!;
+    const broken: GameDef = {
+      ...ohHell,
+      id: 'brokenHookFirstBidder',
+      bidding: { ...bidding, firstBidder: ({ dealer }) => dealer },
+    };
+    expect(() => dealHand(broken, makeMatch(broken), mulberry32(1))).toThrow(
+      /brokenHookFirstBidder has hookRule but bidding\.firstBidder is seat 0 for dealer 0.*dealer\+1 \(seat 1\)/,
+    );
+  });
+
+  it('throws for a hookRule def whose initialHandState opens bidding at the wrong seat', () => {
+    const broken: GameDef = {
+      ...ohHell,
+      id: 'brokenHookInitial',
+      initialHandState: (ctx) => {
+        const init = ohHell.initialHandState(ctx);
+        return { ...init, phase: { kind: 'bidding', bidder: ((ctx.dealer + 2) % 4) as SeatIndex, bids: [null, null, null, null], hookForbidden: null } };
+      },
+    };
+    // Dealer 1 (second hand): bidding wrongly opens at seat 3 instead of seat 2.
+    expect(() => dealHand(broken, matchAtHand(broken, 1, 0), mulberry32(2))).toThrow(
+      /brokenHookInitial has hookRule but its initial bidding phase opens with seat 3 for dealer 1/,
+    );
+  });
+
+  it('does not fire for the same wrong first bidder when hookRule is off', () => {
+    const bidding = ohHell.bidding!;
+    const noHook: GameDef = {
+      ...ohHell,
+      id: 'noHookAnyFirstBidder',
+      bidding: { ...bidding, hookRule: false, firstBidder: ({ dealer }) => dealer },
+    };
+    expect(() => dealHand(noHook, makeMatch(noHook), mulberry32(1))).not.toThrow();
+  });
+
+  it('never fires for any shipped game, across seeds and every dealer seat', () => {
+    for (const def of ALL_GAMES) {
+      for (let seed = 1; seed <= 5; seed++) {
+        for (let h = 0; h < 4; h++) {
+          const prevDealer = ((h + 3) % 4) as SeatIndex;
+          const state = dealHand(def, matchAtHand(def, h, prevDealer), mulberry32(seed * 31 + h));
+          if (def.bidding?.hookRule && state.phase.kind === 'bidding') {
+            expect(state.phase.bidder).toBe((state.dealer + 1) % 4);
+          }
+        }
+      }
+    }
   });
 });
