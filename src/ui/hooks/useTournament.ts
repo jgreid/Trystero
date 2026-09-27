@@ -83,7 +83,8 @@ export function useTournament({
         setTournament((cur) => (cur && cur.active ? { ...cur, completed } : cur));
       });
       handleRef.current = handle;
-      handle.done.then((results) => {
+      // `done` never rejects (it resolves with partial results on abort).
+      void handle.done.then((results) => {
         handleRef.current = null;
         if (!mountedRef.current) return;
         setCumulativeHistory((prev) => {

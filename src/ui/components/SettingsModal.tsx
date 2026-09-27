@@ -84,6 +84,8 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-2 sm:p-4"
       style={{ background: 'var(--t-modal-backdrop)' }}
+      // Mouse-only convenience: keyboard users close with Escape (useDialog).
+      role="presentation"
       onClick={backdropClose(onClose)}
     >
       <div

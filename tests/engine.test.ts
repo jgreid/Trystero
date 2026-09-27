@@ -6,11 +6,12 @@ import {
   hearts,
   ohHell,
   sloppySeconds,
+  spades,
   whist,
   wizard,
 } from '../src/games/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
-import type { HandState, SeatIndex } from '../src/core/types.js';
+import type { HandState, SeatIndex, SeatTuple } from '../src/core/types.js';
 import { playHand } from './fixtures.js';
 
 const SEATS = [0, 1, 2, 3] as const;
@@ -131,6 +132,69 @@ describe('engine: match accumulation', () => {
     expect(match.cumulativeScores[0]).toBeCloseTo(30, 6);
     expect(match.winners).not.toBeNull();
     expect(match.winners).toEqual([0, 2]);
+  });
+});
+
+describe('engine: matchWinners all-four-tie branch (C8)', () => {
+  // A scoring-phase HandState carrying preset hand scores — the shape any
+  // scoring pipeline produces — so finalizeHand's winner check can be driven
+  // to exact cumulative totals.
+  const scoredState = (handNumber: number, handScores: SeatTuple<number>): HandState =>
+    ({
+      handNumber,
+      dealer: 0,
+      hands: [[], [], [], []],
+      wonCards: [[], [], [], []],
+      trump: { suit: null, ineligible: null },
+      breakStatus: {},
+      completedTricks: [],
+      bids: [null, null, null, null],
+      phase: {
+        kind: 'scoring',
+        result: {
+          handScores,
+          raw: handScores,
+          floored: [false, false, false, false],
+          breakdown: [{}, {}, {}, {}],
+        },
+      },
+    }) as HandState;
+
+  it('all four seats tied exactly at the target co-win (high score wins)', () => {
+    const match = finalizeHand(whist, scoredState(1, [10, 10, 10, 10]), makeMatch(whist, { targetScore: 10 }));
+    expect(match.cumulativeScores).toEqual([10, 10, 10, 10]);
+    expect(match.winners).toEqual([0, 1, 2, 3]);
+  });
+
+  it('all four seats tied over the target co-win (high score wins)', () => {
+    let match = makeMatch(whist, { targetScore: 10 });
+    match = finalizeHand(whist, scoredState(1, [6, 6, 6, 6]), match);
+    expect(match.winners).toBeNull();
+    match = finalizeHand(whist, scoredState(2, [7, 7, 7, 7]), match);
+    expect(match.cumulativeScores).toEqual([13, 13, 13, 13]);
+    expect(match.winners).toEqual([0, 1, 2, 3]);
+  });
+
+  it('all four tied over the target co-win when low score wins (Hearts)', () => {
+    const match = finalizeHand(hearts, scoredState(1, [100, 100, 100, 100]), makeMatch(hearts, { targetScore: 100 }));
+    expect(hearts.lowScoreWins).toBe(true);
+    expect(match.winners).toEqual([0, 1, 2, 3]);
+  });
+
+  it('both partnerships crossing the target with equal scores → all four co-win (Spades)', () => {
+    // Partners share a dual-written score, so equal team totals make all four
+    // seats tie at the top. Scores are chosen with no bags so the Spades
+    // sandbag hook leaves them unchanged.
+    const match = finalizeHand(spades, scoredState(1, [520, 520, 520, 520]), makeMatch(spades, { targetScore: 500 }));
+    expect(match.cumulativeScores).toEqual([520, 520, 520, 520]);
+    expect(match.winners).toEqual([0, 1, 2, 3]);
+  });
+
+  it('a four-way tie below the target is not a win; one seat ahead breaks the tie', () => {
+    let match = finalizeHand(whist, scoredState(1, [9, 9, 9, 9]), makeMatch(whist, { targetScore: 10 }));
+    expect(match.winners).toBeNull();
+    match = finalizeHand(whist, scoredState(2, [2, 1, 1, 1]), match);
+    expect(match.winners).toEqual([0]);
   });
 });
 

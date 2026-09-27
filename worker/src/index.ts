@@ -29,7 +29,8 @@
 // Logs (D6): one structured line per create-match and per upgrade (see
 // log.ts); the room logs sockets and handshakes. docs/RUNBOOK.md reads them.
 
-import { MatchRoom, gameDefForId, parseBotCount } from './MatchRoom.js';
+import { MatchRoom, parseBotCount } from './MatchRoom.js';
+import { gameById } from '../../src/games/index.js';
 import { MAX_IDENTITY_LENGTH } from '../../src/wire/types.js';
 import { logEvent, playerTag } from './log.js';
 
@@ -245,7 +246,7 @@ async function upgradeOutcome(
       headers: { ...cors, 'Retry-After': String(Math.ceil(UPGRADE_WINDOW_MS / 1000)) },
     });
   }
-  if (gameDefForId(gameId) === null) {
+  if (gameById(gameId) === null) {
     return new Response(`unknown gameId: ${gameId}`, { status: 404, headers: cors });
   }
   if (request.headers.get('Upgrade') !== 'websocket') {
@@ -300,7 +301,7 @@ async function handleCreateMatch(
     });
   }
   const game = url.searchParams.get('game') ?? '';
-  if (gameDefForId(game) === null) {
+  if (gameById(game) === null) {
     return new Response(`unknown game: ${game}`, { status: 404, headers: cors });
   }
   const bots = parseBotCount(url.searchParams.get('bots'));
@@ -351,7 +352,7 @@ async function handlePurge(url: URL, request: Request, env: Env): Promise<Respon
   }
   const game = url.searchParams.get('game') ?? '';
   const match = url.searchParams.get('match') ?? '';
-  if (gameDefForId(game) === null || !/^[a-zA-Z0-9_-]+$/.test(match)) {
+  if (gameById(game) === null || !/^[a-zA-Z0-9_-]+$/.test(match)) {
     return new Response('bad room', { status: 400 });
   }
   const stub = env.MATCH_ROOM.get(env.MATCH_ROOM.idFromName(`${game}:${match}`));

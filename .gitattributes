@@ -1,0 +1,15 @@
+# Normalise line endings to LF in the repository and in every checkout, so
+# a Windows clone does not rewrite every file (and the formatters, the bundle
+# budget and the golden test hashes see the same bytes everywhere).
+* text=auto eol=lf
+
+# Binary assets: never touched.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.zip binary

@@ -1,0 +1,40 @@
+# Weekly, grouped dependency updates (V3_HARDENING_PLAN F7): one PR per
+# ecosystem per week instead of one per package, so CI runs once per batch.
+# Majors come separately — they are the ones that need reading.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Pinned exactly: ci.yml caches the browsers keyed on this version and
+      # `typescript` 6 exists only for typescript-eslint (see CLAUDE.md).
+      - dependency-name: '@playwright/test'
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: npm
+    directory: /worker
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      worker-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ['*']

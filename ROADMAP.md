@@ -299,7 +299,7 @@ Partners do not coordinate bids or plan play around each other's contracts.
 **Tests.** Extend `botStrength.test.ts` with a Spades partnership row
 (team-aware Tactician pair vs plain Tactician pair, ≥ 60 % match-win share at
 N=30) and a nil-cover scenario test on a fixed deal. Bench: add a Spades row
-to `empirical-ladder.ts` with a fresh baseline (no v3.0 target exists).
+to `empirical-ladder.ts` with a fresh baseline (the Stage 1 artifact (artifact v3.0) published no target for it).
 
 **Effort.** 2–3 days. Ships as one PR; the reward change is a separate
 commit so its bench effect is attributable.

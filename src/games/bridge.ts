@@ -20,7 +20,7 @@
 // differ here. Par-IMPs (for scored boards) and matchpoints remain future work.
 
 import type { AuctionProtocol, GameDef, HandPhase, Partnerships, SeatIndex } from '../core/types.js';
-import { controllerOf } from '../core/types.js';
+import { controllerOf, CROSS_TABLE } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDeclarer } from '../modules/firstLeader.js';
@@ -40,7 +40,8 @@ import {
 
 const HAND_SIZE = 13;
 
-export const BRIDGE_PARTNERSHIPS: Partnerships = [[0, 2], [1, 3]];
+/** Bridge's pairing: the cross-table one, the only pairing supported (see `CROSS_TABLE`). */
+export const BRIDGE_PARTNERSHIPS: Partnerships = CROSS_TABLE;
 
 const bridgeAuction: AuctionProtocol = {
   firstCaller,

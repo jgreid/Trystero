@@ -25,7 +25,7 @@
 import type { Call, Card, GameDef, HandState, Move, PRNG, SeatIndex } from './types.js';
 import { fallbackBid, teamOf } from './types.js';
 import { applyMove } from './engine.js';
-import { STRAIN_ORDER } from '../modules/auction.js';
+import { legalCalls } from '../modules/auction.js';
 
 // ─── One bot decision, for every driver (C4) ────────────────────────────────
 
@@ -49,25 +49,21 @@ export interface MoveChooser {
   readonly chooseCall?: (ctx: MoveContext) => Call;
 }
 
-const ALL_LEVELS = [1, 2, 3, 4, 5, 6, 7] as const;
-
 /**
- * Bridge: a uniform LEGAL auction call. Enumerates every candidate call (pass
- * / double / redouble / 35 bids) and filters through the def's auction
- * protocol, so it stays independent of the auction module's internals. Pass
+ * Bridge: a uniform LEGAL auction call — a uniform pick from the auction
+ * module's `legalCalls` (pass, double, redouble, then the 35 bids low → high;
+ * that order is what the fixed-seed trajectories pin), re-checked against the
+ * def's own auction protocol, which is what `applyMove` validates with. Pass
  * is always legal, so the set is never empty. The call a bot without
  * `chooseCall` makes, and the Random bot's policy (`randomCall`).
  */
 export function randomLegalCall({ state, def, seat, rng }: MoveContext): Call {
   if (state.phase.kind !== 'auction') throw new Error('randomCall: not in auction phase');
-  if (!def.auction || !def.partnerships) throw new Error('randomCall: game has no auction/partnerships');
+  const auction = def.auction;
+  if (!auction || !def.partnerships) throw new Error('randomCall: game has no auction/partnerships');
   const phase = state.phase;
   const side = teamOf(def.partnerships, seat);
-  const candidates: Call[] = [{ kind: 'pass' }, { kind: 'double' }, { kind: 'redouble' }];
-  for (const level of ALL_LEVELS) {
-    for (const strain of STRAIN_ORDER) candidates.push({ kind: 'bid', level, strain });
-  }
-  const legal = candidates.filter((c) => def.auction!.isLegalCall(phase, c, side));
+  const legal = legalCalls(phase, side, def.partnerships).filter((c) => auction.isLegalCall(phase, c, side));
   if (legal.length === 0) return { kind: 'pass' };
   return legal[rng.nextInt(legal.length)]!;
 }

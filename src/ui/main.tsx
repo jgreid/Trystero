@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
+import { loadState } from './data/persistence.js';
 import './styles/theme.css';
 
 // After a redeploy, an open tab's lazy chunks (Settings, remote play, …) are
@@ -27,6 +28,15 @@ window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault();
   window.location.reload();
 });
+
+// The theme and reduced-motion classes go on <html> before the first render.
+// App's effects keep them in sync afterwards, but an effect runs after the
+// first paint: a light-theme player saw the night palette first, and every
+// `transition-colors` element then faded to the light palette over ~150 ms
+// (which also let axe catch mid-fade colours in e2e/a11y.spec.ts).
+const saved = loadState()?.settings;
+if (saved?.theme === 'light') document.documentElement.classList.add('theme-light');
+if (saved?.reducedMotion) document.documentElement.classList.add('reduce-motion');
 
 const rootEl = document.getElementById('root');
 if (!rootEl) throw new Error('#root not found');

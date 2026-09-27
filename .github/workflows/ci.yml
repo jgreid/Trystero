@@ -5,18 +5,29 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    # Weekly bench gate (Saturday 06:00 UTC). Runs the empirical ladder at
-    # N=300 with --strict and the full Strategist budget so documented v3.0
-    # baseline drift surfaces automatically. ~8-10 minutes.
+    # Weekly bench gate (Saturday 06:00 UTC): the multi-seed empirical-ladder
+    # gate below, so drift from the recorded baselines surfaces on its own.
     - cron: '0 6 * * 6'
+  # Run the bench gate (and the PR jobs) by hand from the Actions tab.
+  workflow_dispatch:
+
+# Read-only token for every job unless a job asks for more (F6).
+permissions:
+  contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  # A new push supersedes a PR run; a push to main or the weekly gate always
+  # runs to completion so its result is on record.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   typecheck-test-build:
+    # Everything fast, on both Node lines. The six slow test files run once,
+    # in `slow-tests` below, in parallel with this (F6).
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -59,8 +70,8 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Test
-        run: npm test
+      - name: Test (engine + UI projects)
+        run: npm run test:fast
 
       - name: Production build
         run: npm run ui:build
@@ -68,12 +79,82 @@ jobs:
       - name: Bundle size budget
         run: npm run bundle:check
 
+  slow-tests:
+    # The `slow` Vitest project (smoke, botStrength, doubleDummyDifferential,
+    # bridgeBotStrength, strategist, doubleDummy — ~2 of the suite's ~2.5
+    # minutes). Pure engine code, so one Node line is enough signal.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Test (slow project)
+        run: npm run test:slow
+
+  coverage:
+    # v8 coverage of src/ over the whole suite, uploaded as an artifact (F7).
+    # Report only for now: thresholds follow once a baseline is measured.
+    # Pushes to main only: instrumented, the suite takes ~5 minutes, which
+    # would make this the slowest job on every PR (the F6 target is < 5 min).
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Test with coverage
+        run: npm run test:coverage
+      - name: Coverage summary
+        if: always()
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            node -e "const t=require('./coverage/coverage-summary.json').total; console.log(['lines','statements','functions','branches'].map(k=>k+': '+t[k].pct+'%').join('  '))" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  audit:
+    # Advisory (F7): a high-severity advisory in a dependency shows up as a
+    # failed-but-allowed job; Dependabot opens the fix PR.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: npm audit (root)
+        run: npm audit --audit-level=high
+      - name: npm audit (worker)
+        if: always()
+        working-directory: worker
+        run: npm audit --audit-level=high
+
   bench-smoke:
     # Advisory on every PR/push: runs the empirical-ladder bench at N=100
     # and prints results. Does NOT gate the build — at N=100 the 1-sigma
     # binomial variance is ~5pp, too noisy for per-PR gating. The weekly
-    # `bench-gate` job (below) handles drift detection with N=300 --strict.
+    # `bench-gate` job (below) handles drift detection.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -85,18 +166,22 @@ jobs:
         run: npm run bench -- 100
 
   bench-gate:
-    # Weekly drift gate. Runs only on the schedule trigger (Saturday) so PRs
-    # aren't blocked by a ~8-10 minute job. Uses `--strict` with the documented
-    # per-row knownDeltaPct offsets (see bench/empirical-ladder.ts and
-    # STAGE2_PLAN.md). A failure here means a bot got materially weaker or
-    # stronger vs its baseline and warrants investigation.
+    # Weekly drift gate (V3_HARDENING_PLAN F9). N=500 hands per seed over three
+    # seeds, full Strategist budget; each row passes unless its recorded
+    # baseline lies outside the observed 95 % interval by more than the row's
+    # tolerance (3pp win share; 18 points/board for Bridge). The baselines are
+    # "what the bots scored on 2026-09-27", so a red gate means the bots' play
+    # changed — not that they fell below the Stage 1 artifact (artifact v3.0).
+    # See bench/ladder-stats.ts for the statistic. ~10 min on 4 vCPUs.
     #
-    # `--strategist=full` is required: the Strategist targets were measured
-    # at the adaptive 200/350/500 iteration budget. At the default iter=80
-    # budget two Strategist rows sit ~9pp under target (deterministic seed),
-    # which kept this gate red from its first run until 2.4.0.
-    if: github.event_name == 'schedule'
+    # On failure it opens (or comments on) one tracking issue, so a red run
+    # can't sit unnoticed the way the single-seed gate did.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -104,15 +189,53 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Empirical-ladder bench (N=300, --strict gate, full Strategist budget)
-        run: npm run bench -- 300 --strict --strategist=full
+      - name: Empirical-ladder gate (N=500 × 3 seeds, 95 % CI, full Strategist budget)
+        run: npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json
+      - name: Upload gate result
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: bench-gate
+          path: bench-gate.json
+          retention-days: 90
+          if-no-files-found: ignore
+      - name: Open or update the tracking issue
+        if: failure()
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require('fs');
+            const title = 'Weekly bench gate failed';
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            let body = `The weekly empirical-ladder gate failed: ${run}\n\n`;
+            if (fs.existsSync('bench-gate.json')) {
+              const r = JSON.parse(fs.readFileSync('bench-gate.json', 'utf8'));
+              body += `Commit \`${r.gitSha ?? context.sha}\`; ${r.failedRows.length} row(s) outside tolerance:\n\n`;
+              body += r.failedRows.map((row) => `- ${row}`).join('\n') + '\n\n';
+              body += '```\n' + r.table + '\n```\n';
+            } else {
+              body += 'No bench-gate.json was written: the run failed before the gate finished (see the log).\n';
+            }
+            const { data: open } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo, state: 'open', per_page: 100,
+            });
+            const existing = open.find((i) => i.title === title && !i.pull_request);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner, repo: context.repo.repo, issue_number: existing.number, body,
+              });
+            } else {
+              await github.rest.issues.create({ owner: context.repo.owner, repo: context.repo.repo, title, body });
+            }
 
   e2e:
     # Playwright browser smoke. Separate job so an e2e flake doesn't gate the
     # unit suite. Two projects, both on Chromium: desktop, and `mobile` (iPhone
     # 13 metrics; e2e/mobile.spec.ts). Chromium only — the UI is browser-agnostic enough that one
     # engine is sufficient signal.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -120,8 +243,23 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Install Playwright browsers
-        run: npm run test:e2e:install
+      # @playwright/test is pinned exactly in package.json, so the installed
+      # version is the cache key: a bump downloads a matching Chromium once.
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      - name: Install Playwright Chromium + system deps
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install Playwright system deps (browsers cached)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - name: Build production bundle
         run: npm run ui:build
       - name: Run Playwright smoke

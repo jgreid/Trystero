@@ -1,7 +1,9 @@
 // Seedable pseudo-random number generator (mulberry32).
 //
 // Why seedable: tests must be deterministic, and Monte Carlo bots need to be
-// reproducible when investigating regressions. Math.random() is banned in core.
+// reproducible when investigating regressions. Math.random() is banned in core,
+// modules, games, bots and server; the UI's unseeded stream lives in
+// src/ui/data/unseededPrng.ts.
 
 import type { PRNG } from '../core/types.js';
 
@@ -52,9 +54,4 @@ export function shuffle<T>(arr: readonly T[], rng: PRNG): T[] {
     a[j] = ai;
   }
   return a;
-}
-
-/** PRNG seeded from Math.random — for non-test code paths. */
-export function unseededPrng(): SeedablePRNG {
-  return mulberry32(Math.floor(Math.random() * 2 ** 31));
 }

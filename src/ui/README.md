@@ -83,7 +83,7 @@ src/ui/
     ├── inviteLink.ts        #join?ws=…&game=…[&role=spectator] build / parse
     ├── tournament.ts        sync + chunked run; per-hand result + stats
     ├── names.ts             Pynchon-themed bot names + BOT_SPEED_MS
-    ├── botLines.ts          v3.0 personality lines + frequencies
+    ├── botLines.ts          the Stage 1 artifact's personality lines + frequencies
     └── cardLabels.ts        rank/suit display strings
 ```
 

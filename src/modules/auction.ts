@@ -8,7 +8,7 @@
 // and is wired into the GameDef's AuctionProtocol.
 //
 // Partnerships are passed in (rather than assumed) so the module is agnostic to
-// the pairing; Bridge supplies [[0,2],[1,3]].
+// the pairing; Bridge supplies CROSS_TABLE ([[0,2],[1,3]]).
 
 import type {
   AuctionPhase,
@@ -25,7 +25,8 @@ import { teamOf } from '../core/types.js';
 /** Strain ordering, low → high: clubs < diamonds < hearts < spades < no-trump. */
 export const STRAIN_ORDER: readonly Strain[] = ['clubs', 'diamonds', 'hearts', 'spades', 'notrump'];
 
-const strainRank = (s: Strain): number => STRAIN_ORDER.indexOf(s);
+/** A strain's position in `STRAIN_ORDER` (clubs 0 … no-trump 4). */
+export const strainRank = (s: Strain): number => STRAIN_ORDER.indexOf(s);
 
 /** Is bid (level,strain) strictly higher than the standing bid (or is there none)? */
 function bidExceeds(

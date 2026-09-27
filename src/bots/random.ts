@@ -1,7 +1,7 @@
 // Random bot. Uniformly picks a legal card, uniform bid, uniform pass selection.
 // Baseline. Useful as a sanity opponent and as a fallback rollout policy.
 
-import type { Call, Card, GameDef, HandState, PRNG, SeatIndex } from '../core/types.js';
+import type { Call, Card } from '../core/types.js';
 import { randomLegalCall } from '../core/botMove.js';
 import type { BotContext, BotStrategy } from './types.js';
 
@@ -47,10 +47,3 @@ export const randomBot: BotStrategy = {
   choosePass: randomPass,
   chooseCall: randomCall,
 };
-
-// Internal use: pickRandomLegal for rollout policies / smoke harnesses.
-export function pickRandomLegal(
-  ctx: { state: HandState; def: GameDef; seat: SeatIndex; rng: PRNG },
-): Card {
-  return randomChooseCard(ctx as BotContext);
-}

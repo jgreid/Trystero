@@ -24,7 +24,23 @@ export interface DeckConfig {
   readonly copies?: number;
 }
 
+/**
+ * Decks already built, per config object (C10, P10): a game's `def.deck` is one
+ * constant, and `determinize` rebuilt it for every sample of every rollout.
+ * The cached array is frozen, so a caller that tried to mutate a shared deck
+ * would throw rather than corrupt everyone else's.
+ */
+const builtDecks = new WeakMap<DeckConfig, readonly Card[]>();
+
 export function buildDeck(config: DeckConfig): readonly Card[] {
+  const cached = builtDecks.get(config);
+  if (cached !== undefined) return cached;
+  const deck = Object.freeze(buildDeckUncached(config));
+  builtDecks.set(config, deck);
+  return deck;
+}
+
+function buildDeckUncached(config: DeckConfig): Card[] {
   const suits = config.suits ?? STANDARD_SUITS;
   const [low, high] = config.rankRange;
   const copies = config.copies ?? 1;

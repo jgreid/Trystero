@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { SeatIndex } from '../src/core/types.js';
-import { hearts, wizard, sloppySeconds } from '../src/games/index.js';
-import { card, playingState } from './fixtures.js';
+import { GAMES, hearts, wizard, sloppySeconds } from '../src/games/index.js';
+import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
+import { mulberry32 } from '../src/modules/prng.js';
+import { tacticianBot } from '../src/bots/index.js';
+import { card, nextMove, playingState } from './fixtures.js';
 
 describe('Hearts legal moves', () => {
   it('first trick: holder of 2♣ must lead it', () => {
@@ -182,4 +185,30 @@ describe('SS legal moves (baseline)', () => {
     const legal = sloppySeconds.legalMoves(state, 0 as SeatIndex);
     expect(legal).toHaveLength(2);
   });
+});
+
+// C10: intersectLegalMoves hands back a lone rule unchanged, which is only the
+// old behaviour if every rule returns a subset of the hand IN HAND ORDER (the
+// old intersection re-filtered the hand). Pin that for every game, at every
+// decision of a bot-played hand.
+describe('every game\'s legal moves are a hand-ordered subset of the hand (C10)', () => {
+  for (const def of Object.values(GAMES)) {
+    it(def.id, () => {
+      for (const seed of [1, 2, 3]) {
+        let state = dealHand(def, makeMatch(def), mulberry32(seed));
+        for (let i = 0; i < 400 && state.phase.kind !== 'scoring'; i++) {
+          if (state.phase.kind === 'playing') {
+            const seat = state.phase.currentPlayer;
+            const hand = state.hands[seat];
+            const legal = def.legalMoves(state, seat);
+            const positions = legal.map((c) => hand.findIndex((h) => h.id === c.id));
+            expect(positions.every((p) => p >= 0)).toBe(true);
+            expect(positions).toEqual([...positions].sort((a, b) => a - b));
+            expect(new Set(positions).size).toBe(positions.length);
+          }
+          state = applyMove(def, state, nextMove(def, [tacticianBot, tacticianBot, tacticianBot, tacticianBot], state, seed));
+        }
+      }
+    });
+  }
 });

@@ -22,8 +22,10 @@
 // engine's finalizeMatch seam (spadesSandbagFinalize).
 //
 // v1 limitations (deliberate scope cut, can grow in follow-ups):
-//   - **No partner-aware Tactician.** Falls back to 'trickMaximize'.
-//     Each player tries to make their own bid; uncoordinated but valid.
+//   - **Only partly partner-aware Tactician.** It uses 'trickMaximize', whose
+//     partner-trust gate (Spades declares `partnerships`) stops a seat from
+//     overtaking or ruffing a trick its partner already holds. Bidding and
+//     the rest of play are per-seat: each player tries to make their own bid.
 //   - **No bowers** (those are Euchre).
 //
 // What this validates (the architectural bet from STAGE2_PLAN.md):
@@ -140,8 +142,10 @@ export const spades: GameDef = {
     // Span = max − min = 230 − (−260) = 490; shift = −min = 260 (UCB1 non-neg).
     mctsRewardScale: 490,
     negativeScoreShift: 260,
-    // Partner-aware would be ideal; trickMaximize works because each
-    // seat tries to take its own bid (partial credit for the team).
+    // trickMaximize: each seat tries to take its own bid (partial credit for
+    // the team), and — because `partnerships` is declared — it already trusts
+    // a trick its partner holds instead of overtaking it. Partner-aware
+    // bidding is still a follow-up.
     tacticianStyle: 'trickMaximize',
   },
 

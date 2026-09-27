@@ -4,7 +4,7 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 (artifact v3.0) under `artifact/` is the historical baseline; the TypeScript engine + UI port (the
 "v4.x" development lineage) reaches its first stable semver release at **1.0.0**.
 
-## Unreleased
+## Unreleased (3.0.0)
 
 Remote play gets the beats the local engine imposes — a pause on the resolved
 trick, a readable hand summary — plus spectator links, Durable Object
@@ -253,6 +253,87 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Changed — repo hygiene and an engine clean-up (V3_HARDENING_PLAN A2/A4–A6, C5–C10)
+
+- **License and repo files (A5).**
+  - Trystero is now **MIT-licensed** (`LICENSE`, and `"license": "MIT"` in
+    both package.json files).
+  - `SECURITY.md` explains how to report a problem privately.
+  - `.nvmrc` pins Node 22, and `.npmrc` sets `engine-strict=true`.
+  - `.editorconfig` and `.gitattributes` normalise to LF.
+  - A bug-report template has a place to paste diagnostics, and a PR
+    template carries the pre-push checklist.
+  - `artifact/legacy-tests/`, which nothing ran, is gone.
+- **One pre-push command (A6).** `npm run check` runs typecheck, worker
+  typecheck, lint, `test:fast` (the unit tests without the smoke suite),
+  `ui:build` and `bundle:check`. CLAUDE.md and the README point at it.
+- **One version (A4).** `worker/package.json` now tracks the root version
+  (2.4.0). `tests/version.test.ts` fails if a bump forgets one of them.
+- **Naming (A2).** Where the root docs and the CI comments meant the Stage 1
+  artifact by "v3.0", they now say "the Stage 1 artifact (artifact v3.0)".
+  STAGE2_PLAN has a naming note instead. The CHANGELOG heading is now
+  `Unreleased (3.0.0)`.
+- **Compaction (C5).**
+  - Specialist reuses the Sloppy Seconds scorers instead of a copy of them.
+  - `strainRank` is exported once.
+  - `randomLegalCall` picks from `legalCalls`, in the same order, so it
+    makes the same pick.
+  - `GAMES` keeps its key types, so `GameId` is its keys. `ALL_GAMES` is
+    derived from it, and `gameById` / `isGameId` replace four hand-rolled
+    lookups.
+  - `CROSS_TABLE` names the one supported partnership pairing where it was
+    hard-wired.
+  - Dead exports are gone, and the double-dummy oracle moved to
+    `tests/oracles/`.
+  - `unseededPrng` now lives in `src/ui/data/`, the one place `Math.random`
+    is allowed, and `WsClient` takes an `rng` option or seeds one from Web
+    Crypto.
+  - **Breaking:** `unseededPrng` is no longer in the public barrel.
+- **Fixed: prototype keys counted as game ids (C5).** Persistence checked
+  game ids with `in GAMES`, which accepts `'toString'`, `'constructor'` and
+  `'__proto__'`. The new lookups check the object's own keys only.
+- **Comments that were wrong (C6).** The header comments in determinize,
+  saboteur, tactician, spades, scoring (all nine stages), bridgeBidder and
+  `LocalClient` now describe what the code does.
+- **Guards (C7).**
+  - `encodeCard` throws on a special suit instead of encoding garbage.
+  - `dealHand` asserts that a hook-rule game's first bidder sits left of the
+    dealer. That includes a def that opens bidding through its own
+    `initialHandState`.
+  - `memory.ts` documents its 13-card, 104-point assumption.
+- **The viewer's own Hearts pass reaches the viewer (C9).**
+  - `PlayerView.ownPass` carries the seat's own completed pass, and never
+    another seat's.
+  - `reconstruct` turns it back into a pass log holding only the viewer's
+    entry, so a remote bot seats the cards it passed with their recipient,
+    as a local bot does.
+  - The field is additive and the server's view is not deep-validated, so
+    there is no wire bump.
+- **Faster hot paths (C10).**
+  - `intersectLegalMoves` hands back a single rule unchanged. That was only
+    behaviour-identical once Wizard's `mustFollowLeadOrSpecial` returned its
+    cards in hand order like every other rule; the golden trajectories
+    caught the difference.
+  - `buildDeck` caches a frozen deck per config.
+  - A single-rule `legalMoves` call went from 0.45 µs to 0.01 µs, and a
+    Whist Strategist decision from about 24 ms to about 15 ms.
+- **Tests (C8 and the rest).**
+  - `diminishingWhist.test.ts`: a one-card hand is dealt and played through
+    to scoring.
+  - `engine.test.ts`: every branch where all four seats tie.
+  - `wire/pushSize.test.ts`: every game's largest push stays under the
+    64 KB cap. The largest measured is 8,030 bytes, and each game's is
+    pinned.
+  - `engineHardening.test.ts`: the hook-rule invariant.
+  - `doubleDummy.test.ts`: special suits are refused.
+  - `wire/view.test.ts`: `ownPass` is the viewer's own, it never leaks, and a
+    remote bot's determinization seats the passed cards.
+  - `legalMoves.test.ts`: every game's legal moves are a subset of the hand
+    in hand order.
+  - `deck.test.ts`: the deck cache.
+  - `worker/routing.test.ts`: `gameById` refuses prototype keys.
+  - The 99 golden bot trajectories are unchanged throughout.
+
 ### Tests — reconnects, the Worker handler, the local loop, determinism (V3_HARDENING_PLAN F1–F4)
 
 - **Reconnects end to end (F1, T2).** `e2e/remote.spec.ts` now covers:
@@ -316,6 +397,128 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
     24/24.
   - `npm test` takes about 115 s, up from about 100 s, because of the longer
     Forecaster sample.
+
+### Changed — honest e2e, tiered CI, supply chain, lint everything (V3_HARDENING_PLAN F5–F9)
+
+- **The Bridge e2e is deterministic (F5, T5).**
+  - `e2e/bridge.spec.ts` plays `?seed=28`. On that seed the scripted human
+    opens 1NT and becomes the declarer.
+  - The spec used to deal at random and restart whenever the human ended up
+    as the dummy, and failed about 1.7% of the time by design.
+  - It now asserts that it plays at least two cards from the declarer's
+    own hand and at least two from the dummy's. If a bot change ever moves
+    the contract, the first assertion fails and says so.
+  - In CI, Playwright fails a test that passes only on a retry
+    (`failOnFlakyTests`), and writes the HTML report that the failure upload
+    expects. The room server is never reused from another checkout.
+- **Fixed: the light theme faded in from the night palette.**
+  - The theme class was set by an effect, which runs after the first paint.
+    So every `transition-colors` element faded from night to light over
+    about 150 ms on load.
+  - `failOnFlakyTests` exposed this on its first CI run: axe in the
+    light-theme a11y spec sometimes measured mid-fade colours and failed
+    once before passing on the retry.
+  - `main.tsx` now puts the saved theme and reduced-motion classes on
+    `<html>` before React renders.
+  - `e2e/a11y.spec.ts` asserts that no colour transition is running when
+    the picker appears. That assertion failed on the old code and passes now.
+- **CodeQL on this repo:**
+  - The job needs `actions: read`, which its first run lacked.
+  - Results upload to code scanning only when the repository variable
+    `CODE_SCANNING` is `true`. Code scanning isn't enabled on this private
+    repo, and the upload failed the job.
+  - The SARIF file is always kept as an artifact, and the job summary gives
+    the number of findings.
+- **Tiered suite (F6, T6).**
+  - The six files that take most of `npm test` are in a Vitest project named
+    `slow`, with a 90 s budget: smoke, botStrength, doubleDummyDifferential,
+    bridgeBotStrength, strategist and doubleDummy.
+  - `npm run test:fast` runs the `engine` and `ui` projects in about 40 s.
+    `npm run test:slow` runs about 1m40s.
+  - `npm test` still runs everything.
+- **CI mechanics (F6, T7).**
+  - The Node 22 + 24 matrix runs the fast tier. `slow-tests` runs once,
+    alongside it.
+  - Every job has `timeout-minutes`, and the workflow token is
+    `contents: read`.
+  - Only a PR run is cancelled by a newer push. A push to `main` or the
+    weekly gate always finishes.
+  - PR jobs skip the schedule trigger.
+  - `@playwright/test` is pinned to 1.63.0. The e2e job caches
+    `~/.cache/ms-playwright` keyed on that version: `install --with-deps` on
+    a miss, `install-deps` on a hit.
+- **Supply chain (F7, T7).**
+  - `.github/dependabot.yml` updates root npm, `worker/` npm and GitHub
+    Actions weekly, grouped by minor/patch. `@playwright/test` is limited to
+    patch updates, since the browser cache is keyed on it.
+  - `codeql.yml` runs CodeQL (JavaScript/TypeScript) over `src`,
+    `worker/src` and `bin` on PRs, on pushes and weekly.
+  - An advisory `audit` job runs `npm audit --audit-level=high` for both
+    lockfiles.
+  - `npm run test:coverage` (`@vitest/coverage-v8`) reports v8 coverage of
+    `src/`. A `coverage` job on pushes to `main` uploads it as an artifact
+    and writes the totals to the job summary. It only runs on `main`
+    because, instrumented, the suite takes about 5 minutes.
+  - The first measurement is 87.7% of lines, 85.0% of statements, 81.9% of
+    functions and 75.3% of branches. Thresholds come later, from that
+    baseline.
+  - The deploy workflow already shipped with D1.
+- **Lint everything that ships (F8, T8).**
+  - `npm run lint` now also covers `e2e/`, `worker/src` and the root config
+    files.
+  - `tsconfig.e2e.json` typechecks the Playwright specs and
+    `playwright.config.ts` / `vite.config.ts` / `vitest.config.ts` as part
+    of `npm run typecheck`. It found an `exactOptionalPropertyTypes` error
+    in `workers:`.
+  - Globals come from the `globals` package, per environment: Node for the
+    engine, the browser for the UI, and service-worker plus Cloudflare for
+    `worker/src`, where Node globals are switched off. `no-undef` still
+    keeps the engine free of `window` and the Worker free of `process`.
+  - `eslint-plugin-jsx-a11y`'s recommended rules apply to `src/ui` at error.
+    The package declares ESLint ≤ 9 as a peer, so an `overrides` entry lets
+    it run on 10.
+  - Type-aware `no-floating-promises`, `no-misused-promises` and
+    `switch-exhaustiveness-check` apply to `src/**` and `worker/src` via
+    `projectService`.
+  - Fixed findings:
+    - the three modal backdrops are `role="presentation"`, since Escape is
+      the keyboard path;
+    - the tournament's `done.then` is explicitly `void`;
+    - an inline `import()` type in an e2e spec;
+    - a stale `/* global */` in a UI test.
+- **A bench gate you can trust (F9, T9).**
+  - The weekly gate used to be a single seed at N=300, which is a
+    determinism check, not a statistical one. One row was 1.5pp from
+    tripping, and the gate had failed unnoticed for months.
+  - It now runs `npm run bench -- 500 --seeds=3 --strict --strategist=full
+    --json bench-gate.json`:
+    - it pools 1500 hands per row over seeds 17, 10000017 and 20000017;
+    - a row fails when its recorded baseline lies outside the observed 95%
+      interval (mean ± 1.96·s/√n over the pooled hands) by more than 3pp,
+      or 18 points per board for Bridge.
+  - The tolerance is about 2.6 standard errors. A change that should not
+    affect strength fails the whole table about 3% of the time, and a real
+    shift of 5–6pp is still caught.
+  - The interval uses the per-hand standard error. The three-seed spread has
+    only two degrees of freedom, so an interval built on it would be wide and
+    noisy.
+  - Every hand is seeded, so unchanged code reproduces the baselines
+    (recorded 2026-09-27) exactly.
+  - **New Bridge row:** Forecaster partners against Random partners, scored
+    as net points per board. Win share would sit near 100% against random
+    bidding.
+  - The JSON result (schema `trystero-bench-gate/1`) is uploaded as an
+    artifact. On a failure, `actions/github-script` opens a "Weekly bench
+    gate failed" issue, or comments on the open one, with the failed rows
+    and the table.
+  - `workflow_dispatch` runs the gate by hand. It takes about 10 minutes on
+    4 cores.
+  - `--jobs`, `--only` and the old single-seed `--strict` keep working, and
+    `npm run bench -- 100` prints the same numbers as before.
+  - The README now says that both the gate and `knownDeltaPct` measure drift
+    from a recorded baseline, not strength relative to the Stage 1 artifact.
+  - Covered by `tests/bench-ladder-stats.test.ts`: the interval, the gate
+    rule and the seed-overlap check.
 
 ### Changed — one bot driver, and no game-id branch in the bots (V3_HARDENING_PLAN C3/C4)
 

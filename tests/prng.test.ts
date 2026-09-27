@@ -2,7 +2,8 @@
 // stream — the seam a persisted server resumes its deal stream on.
 
 import { describe, expect, it } from 'vitest';
-import { isSeedablePrng, mulberry32, shuffle, unseededPrng } from '../src/modules/prng.js';
+import { isSeedablePrng, mulberry32, shuffle } from '../src/modules/prng.js';
+import { unseededPrng } from '../src/ui/data/unseededPrng.js';
 import type { PRNG } from '../src/core/types.js';
 
 describe('mulberry32: state()', () => {

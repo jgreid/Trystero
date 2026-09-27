@@ -23,6 +23,17 @@ for (const theme of ['night', 'light'] as const) {
     }
     await page.goto('/?seed=11');
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    // The saved theme is on <html> before the first paint (src/ui/main.tsx), so
+    // nothing fades from the night palette. When it was applied by an effect,
+    // ~100 colour transitions ran here and axe could measure mid-fade colours.
+    const colourFades = await page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter((a) => a instanceof CSSTransition && /(^|-)color$/.test(a.transitionProperty) && a.transitionProperty !== 'outline-color')
+          .length,
+    );
+    expect(colourFades, 'no palette fade on load').toBe(0);
     await expectNoSeriousViolations(page, `${theme} picker`);
 
     await page.getByRole('button', { name: /whist/i }).first().click();

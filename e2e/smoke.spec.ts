@@ -5,9 +5,9 @@
 // the seat-0 hand has clickable cards in the fan. Does NOT validate game
 // correctness — the vitest engine suite covers that.
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-async function startMatch(page: import('@playwright/test').Page): Promise<void> {
+async function startMatch(page: Page): Promise<void> {
   // Picker stage: pick the default game (Whist) by tile.
   await page.getByRole('button', { name: /whist/i }).first().click();
   // Intro stage: Begin advances to the table.

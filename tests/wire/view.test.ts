@@ -4,7 +4,9 @@
 // state. These tests pin down the trust boundary.
 
 import { describe, expect, it } from 'vitest';
-import { dealHand, makeMatch } from '../../src/core/engine.js';
+import { applyMove, dealHand, makeMatch } from '../../src/core/engine.js';
+import { determinize } from '../../src/modules/determinize.js';
+import { reconstructStateFromPlayerView } from '../../src/wire/reconstruct.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import {
   hearts,
@@ -160,5 +162,54 @@ describe('projectMatch: public match view', () => {
 
     const withBags = projectMatch({ ...makeMatch(sloppySeconds), aux: { bags: [3, 7] } });
     expect(withBags.aux).toEqual({ bags: [3, 7] });
+  });
+});
+
+describe("the viewer's own Hearts pass (C9)", () => {
+  // A Hearts hand just after the pass swap: every seat passed its first three cards.
+  function afterPass() {
+    let s = dealHand(hearts, makeMatch(hearts), mulberry32(12));
+    for (const seat of [0, 1, 2, 3] as const) {
+      s = applyMove(hearts, s, { kind: 'passSelect', seat, cards: s.hands[seat].slice(0, 3) });
+    }
+    expect(s.phase.kind).toBe('playing');
+    expect(s.passLog).toBeDefined();
+    return s;
+  }
+
+  it("each seat sees its own pass and nobody else's; spectators see none", () => {
+    const s = afterPass();
+    for (const seat of [0, 1, 2, 3] as const) {
+      const view = projectHandFor(s, seat);
+      expect(view.ownPass).toEqual(s.passLog![seat]);
+      // No other seat's pass is in the view anywhere.
+      const text = JSON.stringify(view);
+      for (const other of [0, 1, 2, 3] as const) {
+        if (other === seat) continue;
+        const theirs = s.passLog![other]!;
+        const received = theirs.to === seat; // the viewer holds those cards now: already in its hand
+        if (!received) for (const c of theirs.cards) {
+          if (s.hands[seat].some((h) => h.id === c.id)) continue;
+          expect(text.includes(`"${c.id}"`)).toBe(false);
+        }
+      }
+    }
+    expect('ownPass' in projectForSpectator(s)).toBe(false);
+    // Before the swap there is nothing to project.
+    const dealt = dealHand(hearts, makeMatch(hearts), mulberry32(12));
+    expect('ownPass' in projectHandFor(dealt, 0)).toBe(false);
+  });
+
+  it("a remote bot's determinization seats the cards it passed with their recipient", () => {
+    const s = afterPass();
+    const seat = 0 as SeatIndex;
+    const rebuilt = reconstructStateFromPlayerView(projectHandFor(s, seat));
+    expect(rebuilt.passLog?.[seat]).toEqual(s.passLog![seat]);
+    expect(rebuilt.passLog?.filter((p) => p !== null)).toHaveLength(1);
+    const { to, cards } = s.passLog![seat]!;
+    for (let i = 0; i < 20; i++) {
+      const world = determinize(hearts, rebuilt, seat, mulberry32(100 + i));
+      for (const c of cards) expect(world.hands[to].some((h) => h.id === c.id)).toBe(true);
+    }
   });
 });

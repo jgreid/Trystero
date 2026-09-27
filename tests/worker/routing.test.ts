@@ -1,36 +1,40 @@
-// Tests for the worker's pure helpers — gameDefForId + the routing path
+// Tests for the worker's pure helpers — the gameById lookup it routes on + the routing path
 // regex. The full DO + WS plumbing requires a Workers runtime
 // (miniflare / wrangler dev / deployed) and is out of scope here; what
 // we CAN gate in unit tests is the type-safety of the boundary that
 // rejects bad input before spawning a DO.
 
 import { describe, expect, it } from 'vitest';
-import { gameDefForId, parseBotCount } from '../../worker/src/MatchRoom.js';
+import { parseBotCount } from '../../worker/src/MatchRoom.js';
 // Import the REAL router pattern/parser so drift in the worker's routing is
 // caught here instead of silently diverging from a test-local copy.
 import { MATCH_PATH_RE, parseMatchPath } from '../../worker/src/index.js';
 // The live catalog, so newly-added games (e.g. bridge / bridgeImps) are
 // automatically pinned instead of a hardcoded list drifting out of date.
-import { GAMES } from '../../src/games/index.js';
+import { GAMES, gameById } from '../../src/games/index.js';
 
 const MATCH_PATH = MATCH_PATH_RE;
 
-describe('worker: gameDefForId', () => {
+describe('worker: gameById', () => {
   it('returns a GameDef for every catalog game id', () => {
     const ids = Object.keys(GAMES);
     expect(ids).toContain('bridge');
     expect(ids).toContain('bridgeImps');
     for (const id of ids) {
-      const def = gameDefForId(id);
+      const def = gameById(id);
       expect(def).not.toBeNull();
       expect(def!.id).toBe(id);
     }
   });
 
   it('returns null for unknown game ids', () => {
-    expect(gameDefForId('euchre')).toBeNull();
-    expect(gameDefForId('')).toBeNull();
-    expect(gameDefForId('../../etc/passwd')).toBeNull();
+    expect(gameById('euchre')).toBeNull();
+    expect(gameById('')).toBeNull();
+    expect(gameById('../../etc/passwd')).toBeNull();
+    // Own keys only: an Object.prototype member is not a game.
+    expect(gameById('toString')).toBeNull();
+    expect(gameById('__proto__')).toBeNull();
+    expect(gameById('constructor')).toBeNull();
   });
 });
 

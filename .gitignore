@@ -12,3 +12,4 @@ worker/dist/
 # Playwright e2e outputs
 test-results/
 playwright-report/
+bench-gate.json

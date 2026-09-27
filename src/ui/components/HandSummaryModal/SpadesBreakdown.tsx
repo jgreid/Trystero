@@ -3,19 +3,13 @@
 // MatchState.aux, the cross-hand accumulator). Reads the per-seat breakdown
 // blob written by spadesPartnershipPayoff.
 
-import type { HandScoreResult, MatchState } from '../../../core/types.js';
+import { CROSS_TABLE, type HandScoreResult, type MatchState } from '../../../core/types.js';
 
 interface SpadesBreakdownProps {
   readonly result: HandScoreResult;
   readonly match: MatchState;
   readonly playerNames: readonly [string, string, string, string];
 }
-
-/** Partnerships: team 0 = seats 0,2; team 1 = seats 1,3 (matches SPADES_PARTNERS). */
-const TEAMS: readonly (readonly [number, number])[] = [
-  [0, 2],
-  [1, 3],
-];
 
 type SpadesSeatBd = {
   readonly teamBid?: number;
@@ -33,7 +27,8 @@ export function SpadesBreakdown({ result, match, playerNames }: SpadesBreakdownP
       className="mb-3 flex flex-col items-center gap-1 text-sm"
       style={{ color: 'var(--t-gold-mid)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}
     >
-      {TEAMS.map(([a, b], teamIdx) => {
+      {/* Team 0 = seats 0 & 2, team 1 = seats 1 & 3: the only pairing supported. */}
+      {CROSS_TABLE.map(([a, b], teamIdx) => {
         const bd = (result.breakdown[a] ?? {}) as SpadesSeatBd;
         const teamBid = bd.teamBid ?? 0;
         const teamTricks = bd.teamTricks ?? 0;

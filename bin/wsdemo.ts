@@ -18,7 +18,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { BOTS } from '../src/bots/index.js';
 // The full registry (all nine games incl. bridge / bridgeImps) — self-updating.
-import { GAMES } from '../src/games/index.js';
+import { GAMES, gameById } from '../src/games/index.js';
 import type { GameDef } from '../src/core/types.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { WsServer, WsClient } from '../src/server/index.js';
@@ -30,7 +30,7 @@ const verbose = mode !== 'quiet';
 const spectate = process.argv.includes('--spectate');
 
 const lookupDef = (id: string): GameDef => {
-  const g = GAMES[id];
+  const g = gameById(id);
   if (!g) {
     console.error(`unknown game: ${id}. options: ${Object.keys(GAMES).join(', ')}`);
     process.exit(2);
@@ -62,12 +62,13 @@ async function main(): Promise<void> {
 
   const playerIds = ['Alice', 'Bob', 'Carla', 'Dieter'];
   const clients = playerIds.map(
-    (playerId) =>
+    (playerId, i) =>
       new WsClient({
         url,
         playerId,
         def,
         bot: BOTS.tactician!,
+        rng: mulberry32(2026 + 1000 + i),
       }),
   );
 

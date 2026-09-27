@@ -8,7 +8,19 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
   version: string;
 };
 
-const SMOKE = 'tests/smoke.test.ts';
+// The six files that dominate `npm test` (V3_HARDENING_PLAN F6), measured
+// locally: smoke ~80 s, botStrength ~17 s, doubleDummyDifferential ~6 s,
+// bridgeBotStrength ~5.5 s, strategist ~4 s, doubleDummy ~2.4 s. Every other
+// file is under 2 s. They run in the `slow` project so the PR matrix can run
+// `test:fast` on each Node line and `test:slow` once.
+const SLOW = [
+  'tests/smoke.test.ts',
+  'tests/botStrength.test.ts',
+  'tests/doubleDummyDifferential.test.ts',
+  'tests/bridgeBotStrength.test.ts',
+  'tests/strategist.test.ts',
+  'tests/doubleDummy.test.ts',
+];
 
 // Vitest config.
 //
@@ -51,27 +63,37 @@ export default defineConfig({
     // synchronous tests too (Vitest 2 only raced async ones), so the genuinely
     // slow engine cases carry explicit budgets, each ≥ 3× (usually ≥ 4×) their
     // local duration: per-`it` timeouts in botStrength, bridgeBotStrength and
-    // strategist, and the `smoke` project below.
+    // strategist, and the `slow` project below.
     testTimeout: 15_000,
+    // `npm run test:coverage` (F7): v8 coverage of the shipped source, as a CI
+    // artifact. No thresholds yet — they get set from the first measured run
+    // so they gate regressions instead of an arbitrary number.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.d.ts'],
+      reporter: ['text-summary', 'html', 'lcov', 'json-summary'],
+      reportsDirectory: 'coverage',
+    },
     projects: [
       {
         extends: true,
         test: {
           name: 'engine',
           include: ['tests/**/*.test.ts'],
-          exclude: ['e2e/**', 'node_modules/**', SMOKE],
+          exclude: ['e2e/**', 'node_modules/**', ...SLOW],
           environment: 'node',
         },
       },
       {
-        // The smoke suite plays 25 whole hands per game × bot synchronously;
-        // its Forecaster cases take ~12-22 s each locally (Hearts, Sloppy
-        // Seconds slowest). 90 s is ≥ 4× the slowest. Same node environment
-        // as `engine` — this project exists only to carry that budget.
+        // The slow files above. The smoke suite plays 25 whole hands per game ×
+        // bot synchronously; its Forecaster cases take ~12-22 s each locally
+        // (Hearts, Sloppy Seconds slowest), so 90 s is ≥ 4× the slowest. Same
+        // node environment as `engine`; the others keep their per-`it` budgets.
         extends: true,
         test: {
-          name: 'smoke',
-          include: [SMOKE],
+          name: 'slow',
+          include: SLOW,
           environment: 'node',
           testTimeout: 90_000,
         },

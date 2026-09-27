@@ -152,8 +152,6 @@ export interface UseRemoteMatchResult {
    * against the unchanged stateVersion.
    */
   cancelPending(): void;
-  /** Send a ping. Server replies with pong (caller can wire latency display). */
-  ping(): void;
   /**
    * Send a leave message and close the transport. Mid-match the server keeps
    * the seat and a stand-in plays it; before the deal or after the match the
@@ -664,7 +662,6 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     queued,
     submit,
     cancelPending,
-    ping,
     leave,
     abandon,
     reconnectNow,

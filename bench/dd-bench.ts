@@ -9,7 +9,7 @@
 //   tsx bench/dd-bench.ts 40         # 40 trials per size
 
 import { ddBestMoves, ddPositionFromCards, DDBudgetError, setDDTableBits } from '../src/modules/doubleDummy.js';
-import { ddBestMoves as ddBestMovesRef } from '../src/modules/doubleDummyRef.js';
+import { ddBestMoves as ddBestMovesRef } from '../tests/oracles/doubleDummyRef.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { STANDARD_SUITS, type Card, type SeatIndex, type StandardSuit } from '../src/core/types.js';
 

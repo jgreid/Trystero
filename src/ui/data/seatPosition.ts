@@ -8,7 +8,7 @@ import type { SeatIndex } from '../../core/types.js';
 
 export type SeatPosition = 'south' | 'west' | 'north' | 'east';
 
-export const SEAT_POSITION: readonly [SeatPosition, SeatPosition, SeatPosition, SeatPosition] = [
+const SEAT_POSITION: readonly [SeatPosition, SeatPosition, SeatPosition, SeatPosition] = [
   'south',
   'west',
   'north',

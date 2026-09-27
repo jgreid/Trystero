@@ -1,0 +1,15 @@
+{
+  // Playwright specs and the root tool configs (V3_HARDENING_PLAN F8). They
+  // run under Node but hand callbacks to the browser (`page.evaluate`,
+  // `addInitScript`), so DOM types are in scope alongside Node's.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["e2e/**/*.ts", "playwright.config.ts", "vite.config.ts", "vitest.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}

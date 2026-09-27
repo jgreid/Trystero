@@ -36,7 +36,7 @@ import {
   type BotFillHandle,
   type SeatStewardHandle,
 } from '../src/server/index.js';
-import { GAMES } from '../src/games/index.js';
+import { gameById } from '../src/games/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { decodeClient, encodeServer, KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE } from '../src/wire/serialize.js';
 
@@ -60,7 +60,7 @@ function roomFor(gameId: string, roomId: string): Room | null {
   const key = `${gameId}:${roomId}`;
   const existing = rooms.get(key);
   if (existing) return existing;
-  const def = GAMES[gameId as keyof typeof GAMES];
+  const def = gameById(gameId);
   if (!def) return null;
   const seed = (Date.now() ^ rooms.size) >>> 0;
   const server = new InProcessServer({
@@ -79,7 +79,7 @@ function roomFor(gameId: string, roomId: string): Room | null {
 function restartRoom(gameId: string, roomId: string): boolean {
   const key = `${gameId}:${roomId}`;
   const old = rooms.get(key);
-  const def = GAMES[gameId as keyof typeof GAMES];
+  const def = gameById(gameId);
   if (!old || !def) return false;
   const snapshot = JSON.parse(JSON.stringify(old.server.snapshot())) as ReturnType<InProcessServer['snapshot']>;
   const botIds = old.bots.botIds;

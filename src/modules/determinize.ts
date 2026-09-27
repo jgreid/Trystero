@@ -12,6 +12,14 @@
 // unconstrained-shuffle fallback — that would deal into voided suits and
 // corrupt the void inference the whole determinization depends on.
 //
+// Publicly known placements are seated before the random fill rather than
+// drawn from the pool: a still-held Whist flipped trump card goes to its
+// public holder, and (Hearts) the perspective's own passed cards go to the
+// seat they were passed to. Hands the perspective already knows are kept
+// verbatim and never resampled: its own, and — once a Bridge dummy is exposed
+// after the opening lead — the dummy's hand plus every hand the perspective's
+// controller plays (so the declarer knows both declaring hands).
+//
 // Wizard specials (suit='wizard' / 'jester') have no standard suit and
 // therefore can never violate a void constraint — they're allocated freely.
 
@@ -28,7 +36,7 @@ import { buildDeck } from './deck.js';
 import { computeTableMemory } from './memory.js';
 import { shuffle } from './prng.js';
 
-export interface DeterminizeError extends Error {
+interface DeterminizeError extends Error {
   readonly reason: string;
 }
 
@@ -74,17 +82,20 @@ export function determinize(
   if (state.phase.kind === 'playing') {
     state.phase.trick.plays.forEach((p) => known.add(p.card.id));
   }
-  // Flipped trump indicator. The card is public either way, so it never goes
-  // into the unknown pool. Where it lives depends on the game:
-  //   - Whist family: it was dealt into a hand (the dealer's last card), and
-  //     `trump.flippedCardHolder` names that seat. Until the holder plays it,
-  //     it must be part of the holder's allotment — `flippedAssignment` below
-  //     seats it there explicitly (when the holder's hand is not already known).
-  //   - Oh Hell / Wizard: a top-of-deck reveal no hand holds; no holder.
-  // Excluding it from the pool without seating it would leave the pool one card
-  // short of the opponents' hand sizes and fail every deal.
+  // Flipped trump indicator. The card is public, so it never goes into the
+  // unknown pool (it is added to `known` below). Where it lives depends on the
+  // game:
+  //   - Whist family: it was dealt into the dealer's hand, and the public
+  //     `trump.flippedCardHolder` stamp names that seat. While the holder still
+  //     has it, `flippedAssignment` below seats it with the holder explicitly
+  //     (unless the holder's hand is one we already know — our own, or a hand
+  //     exposed to us), and the rest of that hand fills from the pool.
+  //   - Oh Hell / Wizard: a top-of-deck reveal that no hand holds; there is no
+  //     holder, so dropping it from the pool is all that is needed.
+  // Excluding a held flipped card from the pool without seating it would leave
+  // the pool one card short of the holder's hand size and fail every deal.
   // `flippedSeen`: already in our own hand, a won trick or the current trick —
-  // i.e. not sitting unseen in an opponent's hand.
+  // i.e. not sitting unseen in anyone's hand, so there is nothing to seat.
   const flipped = state.trump.flippedCard;
   const flippedSeen = flipped != null && known.has(flipped.id);
   if (flipped) known.add(flipped.id);
@@ -175,9 +186,9 @@ export function determinize(
     const remaining = [...pool];
     const dealt: Card[][] = [[], [], [], []];
 
-    // Whist case: seat the publicly-known flipped trump card with its
-    // holder (the dealer) first. The rest of that opponent's hand fills from `remaining`
-    // as usual.
+    // Whist family: seat the publicly-known flipped trump card with its
+    // holder (the dealer) first. The rest of that seat's hand fills from
+    // `remaining` as usual.
     if (flippedAssignment) {
       dealt[flippedAssignment.seat]!.push(flippedAssignment.card);
     }

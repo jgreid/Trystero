@@ -21,6 +21,7 @@ import type {
   MatchAux,
   Move,
   PassDirection,
+  PassRecord,
   SeatedCall,
   SeatIndex,
   SeatTuple,
@@ -178,6 +179,14 @@ export interface PlayerView {
    */
   readonly auctionRecord: readonly SeatedCall[];
   readonly vulnerability: Vulnerability;
+  /**
+   * Hearts: THIS seat's own completed pass — to whom and which cards — after
+   * the swap (C9). The viewer's own information, so it leaks nothing; another
+   * seat's pass never appears. Lets a remote bot's determinization seat the
+   * cards it passed, as a local one does. Absent otherwise (and from a server
+   * that predates it: an additive field, no wire bump).
+   */
+  readonly ownPass?: PassRecord;
 
   readonly phase: ProjectedPhase;
 }

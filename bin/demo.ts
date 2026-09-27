@@ -12,7 +12,7 @@
 import { InProcessServer, LocalClient } from '../src/server/index.js';
 import { BOTS } from '../src/bots/index.js';
 // The full registry (all nine games incl. bridge / bridgeImps) — self-updating.
-import { GAMES } from '../src/games/index.js';
+import { GAMES, gameById } from '../src/games/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import type { TraceEvent } from '../src/server/index.js';
 import type {
@@ -25,7 +25,7 @@ const gameId = process.argv[2] ?? 'whist';
 const mode = process.argv[3] ?? 'verbose';
 const verbose = mode !== 'quiet';
 
-const def = GAMES[gameId];
+const def = gameById(gameId);
 if (!def) {
   console.error(`unknown game: ${gameId}. options: ${Object.keys(GAMES).join(', ')}`);
   process.exit(2);

@@ -4,12 +4,18 @@
 // but a real (untrusted) client only sees a `PlayerView`. We reconstruct a
 // minimal HandState from the view that's sufficient for bot decisions:
 //   - own hand: as-given
-//   - opponents' hands: arrays of correct length filled with placeholders
-//     (only their .length is read by determinize-based bots), except that a
-//     still-held Whist flipped trump card is seated with its public holder
-//     (`trump.flippedCardHolder`), which is also what determinize reads
-//   - public state (trump, completedTricks, wonCards, bids, breakStatus):
-//     verbatim
+//   - an exposed Bridge dummy's hand: the real cards (public after the
+//     opening lead; the declarer's bot plays from it)
+//   - every other hand: an array of the correct length filled with
+//     placeholders (determinize-based bots read only its .length), except
+//     that a still-held Whist-family flipped trump card is seated with its
+//     public holder (`trump.flippedCardHolder`). Determinize seats that card
+//     from the same stamp, never by scanning placeholder hands.
+//   - public state (trump, completedTricks, wonCards, bids, breakStatus,
+//     contract / auction / vulnerability): verbatim
+//   - the Hearts pass log: our OWN entry only (`PlayerView.ownPass`, C9), so a
+//     remote bot's determinization seats the cards it passed, as a local one
+//     does; another seat's pass never reaches a client
 //   - phase: mostly verbatim; the 'passing' projection is denormalized back
 //     into the engine shape, dropping committed-but-hidden contents.
 //

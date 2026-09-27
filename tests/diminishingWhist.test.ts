@@ -87,6 +87,58 @@ describe('diminishingWhist: hand completion', () => {
   });
 });
 
+describe('diminishingWhist: 1-card hand through applyMove to scoring (C8)', () => {
+  // Found from the schedule rather than hard-coded, so a schedule change
+  // re-targets the test instead of silently testing a bigger hand.
+  const oneCardHand = Array.from({ length: 14 }, (_, i) => i + 1).find(
+    (n) => diminishingWhist.handSize(n) === 1,
+  )!;
+
+  for (const seed of [11, 12, 13, 14]) {
+    it(`seed ${seed}: hand ${oneCardHand} deals 1 card each, the dealer holds the flipped trump, and one trick scores 1`, () => {
+      expect(oneCardHand).toBeDefined();
+      let match = { ...makeMatch(diminishingWhist), handNumber: oneCardHand - 1, dealer: 2 as SeatIndex };
+      let state = dealHand(diminishingWhist, match, mulberry32(seed));
+      const dealer = state.dealer;
+      expect(dealer).toBe(3);
+      for (const seat of [0, 1, 2, 3] as const) expect(state.hands[seat]).toHaveLength(1);
+      // Whist family: the dealer's last (here: only) card is the flipped trump.
+      expect(state.trump.flippedCard?.id).toBe(state.hands[dealer][0]!.id);
+      expect(state.trump.flippedCardHolder).toBe(dealer);
+      expect(state.trump.suit).toBe(state.hands[dealer][0]!.suit);
+      if (state.phase.kind !== 'playing') throw new Error('expected playing');
+      // Left of dealer leads.
+      expect(state.phase.currentPlayer).toBe((dealer + 1) % 4);
+
+      // Every seat has exactly one legal card; play them in turn order.
+      for (let k = 0; k < 4; k++) {
+        if (state.phase.kind !== 'playing') throw new Error('hand ended early');
+        const seat = state.phase.currentPlayer;
+        const legal = diminishingWhist.legalMoves(state, seat);
+        expect(legal).toHaveLength(1);
+        state = applyMove(diminishingWhist, state, { kind: 'play', seat, card: legal[0]! });
+      }
+
+      expect(state.phase.kind).toBe('scoring');
+      if (state.phase.kind !== 'scoring') throw new Error('expected scoring');
+      expect(state.completedTricks).toHaveLength(1);
+      const winner = state.completedTricks[0]!.winner;
+      expect(state.hands.every((h) => h.length === 0)).toBe(true);
+      const scores = state.phase.result.handScores;
+      expect(scores[winner]).toBe(1);
+      expect(scores.reduce((a, b) => a + b, 0)).toBe(1);
+
+      match = finalizeHand(diminishingWhist, state, match);
+      expect(match.handNumber).toBe(oneCardHand);
+      expect(match.cumulativeScores[winner]).toBe(1);
+      // The cycle restarts: the next deal is back to the full hand size.
+      const next = dealHand(diminishingWhist, match, mulberry32(seed + 100));
+      expect(next.hands[0]).toHaveLength(diminishingWhist.handSize(oneCardHand + 1));
+      expect(next.hands[0]).toHaveLength(7);
+    });
+  }
+});
+
 describe('diminishingWhist: smoke across all bots', () => {
   for (const botId of Object.keys(BOTS)) {
     // Strategist is slow; covered by 1-hand check below at small budget.

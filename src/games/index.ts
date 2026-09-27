@@ -1,4 +1,4 @@
-// Game registry. Adding a game is two lines: import + push.
+// Game registry. Adding a game is two lines: import + a `GAMES` entry.
 
 import type { GameDef } from '../core/types.js';
 import { sloppySeconds } from './sloppySeconds.js';
@@ -10,7 +10,12 @@ import { diminishingWhist } from './diminishingWhist.js';
 import { spades } from './spades.js';
 import { bridge, bridgeImps } from './bridge.js';
 
-export const GAMES: Readonly<Record<string, GameDef>> = {
+/**
+ * Every shipped game, keyed by its `GameDef.id`. Keys are typed (`GameId`);
+ * code holding an untrusted string (a URL, a saved blob, a wire message) goes
+ * through `gameById`, never `GAMES[id]`.
+ */
+export const GAMES = {
   sloppySeconds,
   whist,
   ohHell,
@@ -20,18 +25,22 @@ export const GAMES: Readonly<Record<string, GameDef>> = {
   spades,
   bridge,
   bridgeImps,
-};
+} as const satisfies Readonly<Record<string, GameDef>>;
 
-export const ALL_GAMES: readonly GameDef[] = [
-  sloppySeconds,
-  whist,
-  ohHell,
-  hearts,
-  wizard,
-  diminishingWhist,
-  spades,
-  bridge,
-  bridgeImps,
-];
+/** The id of a shipped game. */
+export type GameId = keyof typeof GAMES;
+
+/** Every shipped game, in registry order. */
+export const ALL_GAMES: readonly GameDef[] = Object.values(GAMES);
+
+/** Is `id` the id of a shipped game? Own keys only — `'toString'` is not a game. */
+export function isGameId(id: string): id is GameId {
+  return Object.hasOwn(GAMES, id);
+}
+
+/** The shipped game with this id, or null for anything else (unknown, empty, prototype keys). */
+export function gameById(id: string): GameDef | null {
+  return isGameId(id) ? GAMES[id] : null;
+}
 
 export { sloppySeconds, whist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps };

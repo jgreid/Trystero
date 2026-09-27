@@ -44,7 +44,11 @@ export function useDialog<T extends HTMLElement>(onEscape?: () => void): RefObje
   return ref;
 }
 
-/** An `onClick` for a modal's backdrop: closes only on a click on the backdrop itself. */
+/**
+ * An `onClick` for a modal's backdrop: closes only on a click on the backdrop
+ * itself. The backdrop carries `role="presentation"` (jsx-a11y): the click is
+ * a mouse shortcut for the Escape key `useDialog` already handles.
+ */
 export function backdropClose(onClose: () => void) {
   return (e: { target: unknown; currentTarget: unknown }): void => {
     if (e.target === e.currentTarget) onClose();
