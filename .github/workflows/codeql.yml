@@ -42,3 +42,31 @@ jobs:
       - uses: github/codeql-action/analyze@v4
         with:
           category: /language:javascript-typescript
+          # Code scanning must be enabled for the repository (on a private
+          # repo that needs GitHub Code Security) before results can be
+          # uploaded; until then the upload fails the job. Set the repository
+          # variable CODE_SCANNING=true once it is on. Either way the SARIF is
+          # kept as an artifact and its result count goes in the job summary.
+          upload: ${{ vars.CODE_SCANNING == 'true' && 'always' || 'never' }}
+          output: codeql-results
+      - name: Findings summary
+        if: always()
+        run: |
+          node -e "
+            const fs = require('fs');
+            const dir = 'codeql-results';
+            if (!fs.existsSync(dir)) process.exit(0);
+            let n = 0;
+            for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.sarif'))) {
+              for (const run of JSON.parse(fs.readFileSync(dir + '/' + f, 'utf8')).runs) n += (run.results ?? []).length;
+            }
+            console.log('CodeQL findings: ' + n);
+          " | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload SARIF
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: codeql-sarif
+          path: codeql-results/
+          retention-days: 30
+          if-no-files-found: ignore

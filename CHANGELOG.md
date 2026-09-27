@@ -422,7 +422,13 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
     `<html>` before React renders.
   - `e2e/a11y.spec.ts` asserts that no colour transition is running when
     the picker appears. That assertion failed on the old code and passes now.
-- **CodeQL** needs `actions: read`, which its first run lacked.
+- **CodeQL on this repo:**
+  - The job needs `actions: read`, which its first run lacked.
+  - Results upload to code scanning only when the repository variable
+    `CODE_SCANNING` is `true`. Code scanning isn't enabled on this private
+    repo, and the upload failed the job.
+  - The SARIF file is always kept as an artifact, and the job summary gives
+    the number of findings.
 - **Tiered suite (F6, T6).**
   - The six files that take most of `npm test` are in a Vitest project named
     `slow`, with a 90 s budget: smoke, botStrength, doubleDummyDifferential,
