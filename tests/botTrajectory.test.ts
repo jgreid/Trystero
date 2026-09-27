@@ -1,0 +1,282 @@
+// Golden fixed-seed trajectories for the bot drivers (V3_HARDENING_PLAN C3,
+// C4). Every hash below was recorded BEFORE the Tactician's bid table was
+// keyed on the deck (C3) and before the five move drivers were folded into
+// one `chooseMoveForPhase` (C4): both are refactors, so every driver must
+// make exactly the moves, and draw exactly the random numbers, it made
+// before. A change that moves a hash changes bot behaviour — re-record only
+// on purpose, and say why in the CHANGELOG.
+
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { GAMES } from '../src/games/index.js';
+import { BOTS, forecasterBot, randomBot, saboteurBot, specialistBot, tacticianBot } from '../src/bots/index.js';
+import type { BotStrategy } from '../src/bots/types.js';
+import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
+import type { GameDef, HandState, Move, SeatIndex } from '../src/core/types.js';
+import { ohHell } from '../src/games/index.js';
+import { InProcessServer, LocalClient } from '../src/server/index.js';
+import { mulberry32 } from '../src/modules/prng.js';
+import { runTournamentSync } from '../src/ui/data/tournament.js';
+import { runBotRequest } from '../src/ui/workers/botProtocol.js';
+import { nextMove, playHand } from './fixtures.js';
+
+/** FNV-1a over a JSON rendering: a short, stable fingerprint of a trajectory. */
+function fingerprint(value: unknown): string {
+  const s = JSON.stringify(value);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+const terminal = (s: HandState) => ({
+  tricks: s.completedTricks.map((t) => [t.winner, t.plays.map((p) => p.card.id)]),
+  bids: s.bids,
+  scores: s.phase.kind === 'scoring' ? s.phase.result.handScores : null,
+});
+
+const MIXES: readonly [string, readonly BotStrategy[]][] = [
+  ['tactician', [tacticianBot, tacticianBot, tacticianBot, tacticianBot]],
+  ['random', [randomBot, randomBot, randomBot, randomBot]],
+  ['saboteur+tactician', [saboteurBot, tacticianBot, tacticianBot, tacticianBot]],
+  ['specialist', [specialistBot, specialistBot, specialistBot, specialistBot]],
+];
+
+/** Whose decision it is (for the in-thread UI driver). */
+function actor(def: GameDef, state: HandState): SeatIndex {
+  switch (state.phase.kind) {
+    case 'bidding':
+      return state.phase.bidder;
+    case 'auction':
+      return state.phase.toCall;
+    case 'passing':
+      return state.phase.pass.selections.findIndex((x) => x === null) as SeatIndex;
+    case 'playing':
+      return state.phase.currentPlayer;
+    default:
+      throw new Error('scoring');
+  }
+}
+
+/** The local UI's driver (useMatch → runBotRequest), one seat stream each. */
+function playWithUiDriver(def: GameDef, strategyId: string, seed: number): HandState {
+  let state = dealHand(def, makeMatch(def), mulberry32(seed));
+  const rngs = [0, 1, 2, 3].map((i) => mulberry32(seed + 1000 + i).state());
+  for (let n = 0; n < 1500 && state.phase.kind !== 'scoring'; n++) {
+    const seat = actor(def, state);
+    const reply = runBotRequest({ id: 0, strategyId, defId: def.id, state, seat, rngState: rngs[seat]! });
+    if (!reply.ok || !reply.move) throw new Error(`ui driver: ${reply.ok ? 'no move' : reply.error}`);
+    rngs[seat] = reply.rngState;
+    state = applyMove(def, state, reply.move);
+  }
+  return state;
+}
+
+function trajectories(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const def of Object.values(GAMES)) {
+    for (const [name, bots] of MIXES) {
+      out[`fixtures ${def.id} ${name}`] = fingerprint([11, 12].map((seed) => terminal(playHand(def, bots, seed))));
+    }
+    for (const seat of ['tactician', 'random', 'saboteur', 'specialist'] as const) {
+      const results = runTournamentSync({ def, seats: [seat, 'tactician', 'tactician', 'tactician'], target: 2, seed: 21 });
+      out[`tournament ${def.id} ${seat}`] = fingerprint(results);
+    }
+    for (const strategyId of ['tactician', 'random', 'saboteur']) {
+      out[`ui ${def.id} ${strategyId}`] = fingerprint(terminal(playWithUiDriver(def, strategyId, 31)));
+    }
+  }
+  out['fixtures whist forecaster'] = fingerprint(terminal(playHand(GAMES.whist!, forecasterBot, 5)));
+  return out;
+}
+
+const GOLDEN: Record<string, string> = {
+  'fixtures sloppySeconds tactician': '7da06623',
+  'fixtures sloppySeconds random': '44536bdf',
+  'fixtures sloppySeconds saboteur+tactician': '4bbebd57',
+  'fixtures sloppySeconds specialist': 'a7507eca',
+  'tournament sloppySeconds tactician': '1e4ed259',
+  'tournament sloppySeconds random': '3373956e',
+  'tournament sloppySeconds saboteur': '4147f755',
+  'tournament sloppySeconds specialist': '98f61c59',
+  'ui sloppySeconds tactician': '7415496d',
+  'ui sloppySeconds random': 'fa92d5bf',
+  'ui sloppySeconds saboteur': 'c2b0f0c3',
+  'fixtures whist tactician': '4e9409c2',
+  'fixtures whist random': 'd15d9f2e',
+  'fixtures whist saboteur+tactician': '71fc14e0',
+  'fixtures whist specialist': '4e9409c2',
+  'tournament whist tactician': '5fa4b6de',
+  'tournament whist random': 'a65cc868',
+  'tournament whist saboteur': '86a9f4b6',
+  'tournament whist specialist': '5fa4b6de',
+  'ui whist tactician': '12c0e72e',
+  'ui whist random': '7ed31312',
+  'ui whist saboteur': '940bcd8f',
+  'fixtures ohHell tactician': 'f0b42a91',
+  'fixtures ohHell random': 'a3c616d5',
+  'fixtures ohHell saboteur+tactician': '6dde1f2c',
+  'fixtures ohHell specialist': 'f0b42a91',
+  'tournament ohHell tactician': 'c9c74332',
+  'tournament ohHell random': '920afc4e',
+  'tournament ohHell saboteur': '920afc4e',
+  'tournament ohHell specialist': 'c9c74332',
+  'ui ohHell tactician': '69e09183',
+  'ui ohHell random': '0849e83a',
+  'ui ohHell saboteur': 'b18a2c40',
+  'fixtures hearts tactician': '9b1fb190',
+  'fixtures hearts random': '67b71c7b',
+  'fixtures hearts saboteur+tactician': '456e6f13',
+  'fixtures hearts specialist': '9b1fb190',
+  'tournament hearts tactician': '1e96f1c4',
+  'tournament hearts random': '4e4c039a',
+  'tournament hearts saboteur': '139fd2a8',
+  'tournament hearts specialist': '1e96f1c4',
+  'ui hearts tactician': 'b37ba17f',
+  'ui hearts random': '5fec520d',
+  'ui hearts saboteur': '0256043b',
+  'fixtures wizard tactician': 'd77e6bd8',
+  'fixtures wizard random': 'c54280a2',
+  'fixtures wizard saboteur+tactician': '26ad5fce',
+  'fixtures wizard specialist': 'd77e6bd8',
+  'tournament wizard tactician': 'd44ec132',
+  'tournament wizard random': '16e1717b',
+  'tournament wizard saboteur': '4f28ee63',
+  'tournament wizard specialist': 'd44ec132',
+  'ui wizard tactician': '65e09c30',
+  'ui wizard random': '0e1df1c9',
+  'ui wizard saboteur': '91e271f7',
+  'fixtures diminishingWhist tactician': 'd9e231b9',
+  'fixtures diminishingWhist random': '5e3bb03d',
+  'fixtures diminishingWhist saboteur+tactician': 'b544e1d3',
+  'fixtures diminishingWhist specialist': 'd9e231b9',
+  'tournament diminishingWhist tactician': '06002620',
+  'tournament diminishingWhist random': '06002620',
+  'tournament diminishingWhist saboteur': '31591478',
+  'tournament diminishingWhist specialist': '06002620',
+  'ui diminishingWhist tactician': '7c281cdc',
+  'ui diminishingWhist random': '727add2c',
+  'ui diminishingWhist saboteur': 'c20737fd',
+  'fixtures spades tactician': '50df21b2',
+  'fixtures spades random': 'c8dcce8c',
+  'fixtures spades saboteur+tactician': 'dbc49ac0',
+  'fixtures spades specialist': '50df21b2',
+  'tournament spades tactician': '3072b28a',
+  'tournament spades random': '43ca28de',
+  'tournament spades saboteur': '67b940f2',
+  'tournament spades specialist': '3072b28a',
+  'ui spades tactician': '8f0fd86a',
+  'ui spades random': '84d03d07',
+  'ui spades saboteur': '80d6a9a5',
+  'fixtures bridge tactician': 'fc63c414',
+  'fixtures bridge random': 'c6f5fb9f',
+  'fixtures bridge saboteur+tactician': 'c45087f3',
+  'fixtures bridge specialist': 'fc63c414',
+  'tournament bridge tactician': '0d94aa50',
+  'tournament bridge random': '0baf4382',
+  'tournament bridge saboteur': '1ff36dba',
+  'tournament bridge specialist': '0d94aa50',
+  'ui bridge tactician': '6b0511c0',
+  'ui bridge random': '7ced5ea1',
+  'ui bridge saboteur': '21e53f52',
+  'fixtures bridgeImps tactician': '4bc7a672',
+  'fixtures bridgeImps random': '3237d341',
+  'fixtures bridgeImps saboteur+tactician': '12dc1a63',
+  'fixtures bridgeImps specialist': '4bc7a672',
+  'tournament bridgeImps tactician': '3787108e',
+  'tournament bridgeImps random': 'e52cde5e',
+  'tournament bridgeImps saboteur': 'bbc1e6a2',
+  'tournament bridgeImps specialist': '3787108e',
+  'ui bridgeImps tactician': 'fb853de6',
+  'ui bridgeImps random': 'e4345c0f',
+  'ui bridgeImps saboteur': 'a6350340',
+  'fixtures whist forecaster': '1232e337',
+};
+
+// ─── Every driver gives a bid-less bot the same hook-aware default (C4) ─────
+
+/** Seat 1 bids the whole hand, seats 2–3 bid 0: the hook forbids the dealer's 0. */
+const firstMax: BotStrategy = {
+  id: 'firstMax',
+  name: 'First max',
+  chooseCard: tacticianBot.chooseCard,
+  chooseBid: ({ state, seat }) => (state.bids.every((b) => b === null) ? state.hands[seat].length : 0),
+};
+/** Knows how to play, not how to bid. */
+const bidless: BotStrategy = { id: 'bidless', name: 'Bidless', chooseCard: tacticianBot.chooseCard };
+const DEALER_BIDS_LAST = [bidless, firstMax, firstMax, firstMax];
+
+/** Oh Hell hand 1 through its auction; seat 0 deals (so it bids last). */
+function bidsVia(next: (state: HandState) => Move): readonly (number | null)[] {
+  let state = dealHand(ohHell, makeMatch(ohHell), mulberry32(1));
+  expect(state.dealer).toBe(0);
+  while (state.phase.kind === 'bidding') state = applyMove(ohHell, state, next(state));
+  return state.bids;
+}
+
+describe('a bot without chooseBid, on the Oh Hell dealer seat, bids 1 in every driver (C4)', () => {
+  const registry = BOTS as Record<string, BotStrategy>;
+  beforeAll(() => {
+    registry['bidless'] = bidless;
+    registry['firstMax'] = firstMax;
+  });
+  afterAll(() => {
+    delete registry['bidless'];
+    delete registry['firstMax'];
+  });
+
+  it('the test fixtures', () => {
+    expect(bidsVia((s) => nextMove(ohHell, DEALER_BIDS_LAST, s, 3))).toEqual([1, 7, 0, 0]);
+  });
+
+  it('the local UI loop (useMatch → runBotRequest, in-thread or in the worker)', () => {
+    expect(
+      bidsVia((s) => {
+        const seat = actor(ohHell, s);
+        const r = runBotRequest({ id: 0, strategyId: DEALER_BIDS_LAST[seat]!.id, defId: 'ohHell', state: s, seat, rngState: 1 });
+        if (!r.ok || !r.move) throw new Error('no move');
+        return r.move;
+      }),
+    ).toEqual([1, 7, 0, 0]);
+  });
+
+  it('the tournament runner (a bare 0 used to be rejected by the engine here)', () => {
+    const seats = ['bidless', 'firstMax', 'firstMax', 'firstMax'] as unknown as Parameters<typeof runTournamentSync>[0]['seats'];
+    expect(() => runTournamentSync({ def: ohHell, seats, target: 1, seed: 1 })).not.toThrow();
+  });
+
+  it('LocalClient over the wire', async () => {
+    const server = new InProcessServer({ def: ohHell, rng: mulberry32(1) });
+    // The server picks the first dealer, so each seat's bot has no chooseBid
+    // exactly when its seat deals (read at decision time, after the deal).
+    // (A getter the strict optional-property types can't express: cast.)
+    const botFor = (playerId: string): BotStrategy =>
+      ({
+        id: 'seatAware',
+        name: 'Seat-aware',
+        chooseCard: tacticianBot.chooseCard,
+        get chooseBid() {
+          return server.snapshot().hand?.dealer === server.seatOf(playerId) ? undefined : firstMax.chooseBid;
+        },
+      }) as unknown as BotStrategy;
+    for (let i = 0; i < 4; i++) {
+      const c = new LocalClient({ playerId: `p${i}`, bot: botFor(`p${i}`), send: (m) => server.handle(m), rng: mulberry32(i), def: ohHell });
+      server.connect(`p${i}`, (m) => c.receive(m));
+      c.join();
+    }
+    await vi.waitFor(() => {
+      expect(server.snapshot().hand?.bids.every((b) => b !== null)).toBe(true);
+    });
+    const hand = server.snapshot().hand!;
+    // The dealer bid last, into a forbidden 0: the shared default bid 1.
+    expect(hand.bids[hand.dealer]).toBe(1);
+    expect(hand.bids.reduce((a, b) => a! + b!, 0)).toBe(8);
+  });
+});
+
+describe('bot driver trajectories are unchanged (C3 / C4)', () => {
+  it('every game × bot mix × driver plays the recorded moves', () => {
+    expect(trajectories()).toEqual(GOLDEN);
+  });
+});

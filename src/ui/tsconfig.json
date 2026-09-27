@@ -36,6 +36,7 @@
     "../../tests/persistence.test.ts",
     "../../tests/replay.test.ts",
     "../../tests/tournament.test.ts",
+    "../../tests/botTrajectory.test.ts",
     "../../tests/ui"
   ]
 }

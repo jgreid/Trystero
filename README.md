@@ -22,7 +22,8 @@ src/
 ├── core/
 │   ├── types.ts        — GameDef, HandState, HandPhase (discriminated), Move
 │   ├── engine.ts       — dealHand, applyMove, finalizeHand, makeMatch
-│   └── botMove.ts      — bot-driver safety net: fallbackMove / legalizeBotMove
+│   └── botMove.ts      — the one bot driver (chooseMoveForPhase) + its safety net:
+│                         fallbackMove / legalizeBotMove
 ├── modules/
 │   ├── prng.ts         — seeded mulberry32 + shuffle (+ unseededPrng for non-test callers)
 │   ├── deck.ts         — declarative deck composition
@@ -272,7 +273,8 @@ Engine & modules
   simulator       — reaches scoring per game, all cards consumed, idempotent
   diminishingWhist — 7-6-5-4-3-2-1 cycle, 1-card hand completion, match termination
   spades, spadesSandbags    — partnership payoff, nil, spades-broken rule, the bag accumulator
-  botMove         — fallbackMove / legalizeBotMove per phase
+  botMove         — chooseMoveForPhase defaults; fallbackMove / legalizeBotMove per phase
+  botTrajectory   — 99 golden fixed-seed trajectories across drivers; a bid-less dealer bids 1 in every driver
   barrel          — the public export surface of src/index.ts
 Bridge
   auction         — the auction state machine (legality, declarer derivation)
@@ -319,13 +321,16 @@ UI, jsdom (tests/ui/*.tsx)
   remoteAppConnectionLost, remoteApp (leave / end match / play again / identity), remotePassResubmit,
   remoteAppUx (error copy + actions, queued move, remote Settings, copy diagnostics),
   localUx (deal seeds, crash screen, Play online, theme in remote mode),
+  localLoop (useMatch pacing / hold / pause-step / reset / advance, useSettings, keyboard paths, StrictMode App),
   botWorker (worker protocol = in-thread move for a fixed seed, BotRunner fallbacks, useMatch via a Worker),
   tableShell (useTrickAnnouncer, Sidebar, PhasePickers, ActionDock's Bridge dummy wiring, Header, tableCounts),
   robustness (throwing / stalled bot, surface error boundary, Welcome skip, invalid invite),
   dialogs (useDialog trap + Esc + focus return + backdrop, replay single-step keys), replayRecorder
 e2e (Playwright on Chromium, production preview; projects `chromium` desktop + `mobile` iPhone 13)
   smoke, games (all nine reach the table), persistence, bridge (auction → dummy → play),
-  remote (invite link → bot-filled table → a card round-trips; spectator link),
+  remote (invite link → bot-filled table → a card round-trips; spectator link; offline mid-hand,
+  reload mid-match and a room restart mid-hand all resume the same hand; Bridge over the wire),
+  local (hot-seat hand-off, settings across a reload, Run 10, replay viewer, next hand, match end),
   mobile (no horizontal scroll, four trick cards apart at 390 and 320 px, fan in reach, 44 px
   tap targets, Settings fits on every tab, a remote table at phone width),
   a11y (axe: no serious violations on picker / intro / table / Settings, both themes),

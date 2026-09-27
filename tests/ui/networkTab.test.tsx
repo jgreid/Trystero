@@ -10,7 +10,6 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import './setup.js';
 import { NetworkTab } from '../../src/ui/components/SettingsModal/NetworkTab.js';
 
 const WS = 'ws://127.0.0.1:8787/match/whist/abc123/ws?bots=3';

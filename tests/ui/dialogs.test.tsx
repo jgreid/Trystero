@@ -5,7 +5,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import './setup.js';
 import { backdropClose, useDialog } from '../../src/ui/hooks/useDialog.js';
 import { ReplayViewer } from '../../src/ui/components/ReplayViewer.js';
 import { applyMove, dealHand, makeMatch } from '../../src/core/engine.js';
@@ -56,6 +55,35 @@ describe('useDialog (E8)', () => {
     fireEvent.keyDown(last, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(opener);
+  });
+
+  it('closes on Esc even after focus has fallen out of the dialog (F3)', () => {
+    render(<Opener />);
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    // A focused control that disables itself drops focus to <body>.
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('with one dialog over another, Esc closes only the top one', () => {
+    function Stacked() {
+      const [under, setUnder] = useState(true);
+      const [over, setOver] = useState(true);
+      return (
+        <>
+          {under && <Dialog onClose={() => setUnder(false)} />}
+          {over && <Dialog onClose={() => setOver(false)} />}
+        </>
+      );
+    }
+    render(<Stacked />);
+    expect(screen.getAllByRole('dialog')).toHaveLength(2);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryAllByRole('dialog')).toHaveLength(0);
   });
 
   it('ignores Esc when the dialog has no close action', () => {

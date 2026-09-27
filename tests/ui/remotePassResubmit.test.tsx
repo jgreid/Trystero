@@ -11,7 +11,6 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import './setup.js';
 import { hearts } from '../../src/games/index.js';
 import { InProcessServer } from '../../src/server/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';

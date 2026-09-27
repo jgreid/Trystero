@@ -8,11 +8,10 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import './setup.js';
 import { handleBotRequest, runBotRequest, type BotReply, type BotRequest } from '../../src/ui/workers/botProtocol.js';
 import { BotRunner, botReasoning } from '../../src/ui/data/botRunner.js';
 import { useMatch } from '../../src/ui/hooks/useMatch.js';
-import { chooseMoveForPhase } from '../../src/bots/chooseMove.js';
+import { chooseMoveForPhase } from '../../src/core/botMove.js';
 import { BOTS } from '../../src/bots/index.js';
 import { applyMove, dealHand, makeMatch } from '../../src/core/engine.js';
 import { bridge, hearts, ohHell, whist } from '../../src/games/index.js';
@@ -71,7 +70,7 @@ describe('the worker protocol makes the in-thread move (E9)', () => {
         for (let i = 0; i < 6; i++) {
           const seat = actor(state);
           const rng = mulberry32(1000 + i * 17);
-          const move = chooseMoveForPhase(strategy, { state, def, seat, rng }, state)!;
+          const move = chooseMoveForPhase(strategy, { state, def, seat, rng })!;
           inThread.push([move, rng.state()]);
           state = applyMove(def, state, move);
         }

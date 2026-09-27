@@ -106,7 +106,7 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
           type="button"
           onClick={commit}
           disabled={selected.length !== passSize || seat0Committed}
-          className="rounded-md border px-3 py-1 text-sm font-semibold uppercase tracking-widest transition-colors disabled:cursor-not-allowed disabled:opacity-30"
+          className="min-h-11 rounded-md border px-3 py-1 text-sm font-semibold uppercase tracking-widest transition-colors disabled:cursor-not-allowed disabled:opacity-30"
           style={{
             background: 'transparent',
             color: 'var(--t-gold-bright)',

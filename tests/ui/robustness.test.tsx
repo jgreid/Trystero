@@ -8,7 +8,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
-import './setup.js';
 import { BOT_WATCHDOG_MS, useMatch } from '../../src/ui/hooks/useMatch.js';
 import { ErrorBoundary } from '../../src/ui/components/ErrorBoundary.js';
 import { App } from '../../src/ui/App.js';

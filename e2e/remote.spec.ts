@@ -28,10 +28,13 @@ function inviteUrl(wsUrl: string, gameId: string, role?: 'spectator'): string {
 
 async function openFresh(page: Page, url: string): Promise<void> {
   // Every test starts from empty storage: no resumed local match, no stale
-  // remote settings, and a fresh per-tab playerId.
+  // remote settings, and a fresh per-tab playerId. Once per tab: a reload
+  // (F1) must find what the first load saved.
   await page.addInitScript(() => {
+    if (window.sessionStorage.getItem('pw-fresh') !== null) return;
     window.localStorage.clear();
     window.sessionStorage.clear();
+    window.sessionStorage.setItem('pw-fresh', '1');
   });
   await page.goto(url);
 }
@@ -89,4 +92,148 @@ test('a spectator link watches the table without a seat', async ({ browser }) =>
 
   await playerContext.close();
   await watcherContext.close();
+});
+
+// ─── Reconnects (V3_HARDENING_PLAN F1) ─────────────────────────────────────
+// Each case waits for our turn first: the table is then frozen until we
+// play (the bots only act on theirs), so "the same hand" is well-defined.
+
+/** Take a seat at a fresh bot-filled table and wait until it is our turn. */
+async function seatedOnTurn(page: Page, gameId = 'whist'): Promise<{ ws: string; roomId: string }> {
+  const ws = freshRoom(gameId);
+  await openFresh(page, inviteUrl(ws, gameId));
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('button', { name: /^Play / }).first()).toBeVisible({ timeout: 10_000 });
+  return { ws, roomId: ws.split('/').at(-2)! };
+}
+
+/** What the viewer holds, as the fan renders it (rank + suit glyphs, in order). */
+const handText = (page: Page) => page.getByLabel(/^Your hand: \d+ cards?$/).innerText();
+
+test('offline mid-hand: the banner says so, and coming back resumes the same hand', async ({ page, context }) => {
+  await seatedOnTurn(page);
+  const before = await handText(page);
+  await context.setOffline(true);
+  await expect(page.getByText(/Reconnecting…|Connecting…|Connection lost/)).toBeVisible({ timeout: 15_000 });
+  await context.setOffline(false);
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Reconnecting…|Connecting…|Connection lost/)).toHaveCount(0);
+  expect(await handText(page)).toBe(before);
+  // And the seat is still ours to play.
+  await expect(page.getByRole('button', { name: /^Play / }).first()).toBeVisible({ timeout: 10_000 });
+});
+
+test('a reload mid-match keeps the seat and the cards', async ({ page }) => {
+  await seatedOnTurn(page);
+  const before = await handText(page);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: /trystero · remote/i })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 10_000 });
+  expect(await handText(page)).toBe(before);
+  await expect(page.getByRole('button', { name: /^Play / }).first()).toBeVisible({ timeout: 10_000 });
+});
+
+test('a server restart mid-hand: the browser reconnects to the restored room, same hand, and play goes on', async ({ page }) => {
+  const { roomId } = await seatedOnTurn(page);
+  const before = await handText(page);
+  const restart = await page.request.post(`http://127.0.0.1:${ROOM_PORT}/__restart?game=whist&room=${roomId}`);
+  expect(restart.status()).toBe(204);
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 20_000 });
+  expect(await handText(page)).toBe(before);
+  // The restored room plays on: our card goes through, the bots answer.
+  const cards = await page.getByLabel(/^Your hand: \d+ cards?$/).getAttribute('aria-label');
+  const count = Number(/(\d+) cards?/.exec(cards ?? '')![1]);
+  await page.getByRole('button', { name: /^Play / }).first().click();
+  await expect(page.getByLabel(new RegExp(`^Your hand: ${count - 1} cards?$`))).toBeVisible({ timeout: 10_000 });
+});
+
+// ─── Bridge over the wire (V3_HARDENING_PLAN F3) ───────────────────────────
+// The room is unseeded, so the browser may sit anywhere in the auction and
+// may end up declarer, dummy or a defender: the loop answers whatever the
+// table asks of it (pass in the auction, the first legal card in play) and
+// only asserts what holds for every seat. The server bots answer at once, so
+// after each action the loop waits for the table to record it (the ledger
+// or the cards change), never for the control to disappear — it is often
+// back before a check could see it gone.
+
+test('bridge over remote: the auction is shown, the browser calls through it, and card play begins', async ({ page }) => {
+  test.setTimeout(120_000);
+  const ws = freshRoom('bridge');
+  await openFresh(page, inviteUrl(ws, 'bridge'));
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByLabel(/^Your hand: 13 cards$/)).toBeVisible({ timeout: 10_000 });
+
+  // The deal opens in the auction: the ledger is up before any card is played.
+  const ledger = page.getByRole('region', { name: 'Auction record' });
+  await expect(ledger).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/^trick \d+ \/ 13$/)).toHaveCount(0);
+
+  const picker = page.getByRole('group', { name: 'Auction call picker' });
+  const pass = picker.getByRole('button', { name: /^Pass$/ });
+  const card = page.getByRole('button', { name: /^Play / }).first();
+  const fan = page.getByLabel(/^Your hand: \d+ cards?$/);
+  const dummy = page.getByText(/^Dummy ·/);
+  // Trick 2 open (or later): the opening trick is complete, so every seat,
+  // the dummy included, has played a card.
+  const pastFirstTrick = page.getByText(/^trick ([2-9]|1[0-3]) \/ 13$/);
+  // A passed-out board is scored and redealt; dismiss its summary if it lingers.
+  const summary = page.getByRole('dialog', { name: /^(Hand|Match) complete$/ });
+
+  const text = (l: ReturnType<Page['getByText']>) => l.innerText({ timeout: 1_000 }).catch(() => '');
+  const tableState = async () =>
+    [
+      await text(ledger),
+      await fan.getAttribute('aria-label', { timeout: 1_000 }).catch(() => ''),
+      await text(page.getByText(/^trick \d+ \/ 13$/)),
+      await page.getByRole('button', { name: /^Play / }).count(),
+    ].join('|');
+
+  let calls = 0;
+  let sawDummy = false;
+  let reachedAt: string | null = null;
+  for (let i = 0; i < 200 && reachedAt === null; i++) {
+    await expect(pastFirstTrick.or(pass).or(card).or(summary).first()).toBeVisible({ timeout: 30_000 });
+    if (!sawDummy && (await dummy.isVisible())) sawDummy = true;
+    if (await pastFirstTrick.isVisible()) {
+      reachedAt = ((await pastFirstTrick.textContent()) ?? '').trim(); // textContent: the counter is CSS-uppercased
+      break;
+    }
+    const before = await tableState();
+    if (await pass.isVisible()) {
+      await pass.click();
+      calls++;
+    } else if (await card.isVisible()) {
+      await card.click();
+    } else if (await summary.isVisible()) {
+      await summary.getByRole('button', { name: /^(dismiss|close)$/i }).click().catch(() => {});
+      await expect(summary).toHaveCount(0, { timeout: 10_000 });
+      continue;
+    } else {
+      continue;
+    }
+    await expect.poll(tableState, { timeout: 10_000 }).not.toBe(before);
+  }
+
+  expect(reachedAt, 'card play should get past the first trick').not.toBeNull();
+  expect(calls, 'the browser should have made at least one auction call').toBeGreaterThan(0);
+  if (reachedAt !== 'trick 13 / 13') {
+    // Mid-play: every seat has played to trick 1, the viewer's own hand
+    // included, and the viewer still holds the rest.
+    const label = await fan.getAttribute('aria-label');
+    expect(Number(/(\d+) cards?/.exec(label ?? '')![1])).toBeLessThan(13);
+  } else {
+    // The whole contract was played before the browser looked: that only
+    // happens when the viewer is the dummy (the server's declarer plays both
+    // hands at once, and a defender or declarer would have had to act). It is
+    // the scoring screen: all 13 tricks were played, and the fan is gone.
+    expect(sawDummy, 'a viewer who saw a separate dummy panel must have had to play').toBe(false);
+    await expect(fan).toHaveCount(0);
+  }
+  if (!sawDummy && reachedAt !== 'trick 13 / 13') sawDummy = await dummy.isVisible();
+  test.info().annotations.push({
+    type: 'bridge seat',
+    description: reachedAt === 'trick 13 / 13' ? 'dummy' : sawDummy ? 'declarer or defender' : 'dummy (mid-play)',
+  });
+  // The contract's auction record stays on screen through play.
+  await expect(ledger).toBeVisible();
 });

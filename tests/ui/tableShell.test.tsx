@@ -4,7 +4,6 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, renderHook, screen, within } from '@testing-library/react';
-import './setup.js';
 import { useTrickAnnouncer } from '../../src/ui/hooks/useTrickAnnouncer.js';
 import { Sidebar } from '../../src/ui/components/Sidebar.js';
 import { ActionDock, PhasePickers } from '../../src/ui/components/ActionDock.js';

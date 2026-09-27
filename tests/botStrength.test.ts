@@ -1,6 +1,18 @@
 // Bot-strength regression. Cheap "did the bot regress?" checks; the full
 // empirical ladder (Strategist vs Tactician, etc.) lives outside the CI test
-// suite — see STAGE2_PLAN.md.
+// suite — see STAGE2_PLAN.md and `npm run bench`.
+//
+// What these tests are: FIXED-SEED DETERMINISM CHECKS, not statistical
+// estimates. Every match is a pure function of its seed (mulberry32 streams,
+// no Math.random), so each assertion re-plays one fixed sample and checks a
+// threshold against it. Two consequences:
+//   - a pass does not measure strength to any confidence; the weekly bench
+//     (`npm run bench -- 300 --strict`) is the statistical gate;
+//   - any change in PRNG consumption order (an extra draw in a bot, a
+//     reordered deal) shifts every trajectory at once, so each threshold is
+//     set with a real margin between it and both the fair-share baseline
+//     (0.25 of four seats) and the value the current sample produces — a
+//     re-shuffled sample of the same strength should still clear it.
 
 import { describe, expect, it } from 'vitest';
 import { forecasterBot, randomBot, saboteurBot, tacticianBot } from '../src/bots/index.js';
@@ -73,15 +85,21 @@ describe('bot strength: Saboteur is the floor (vs Tactician opponents)', () => {
 });
 
 describe('bot strength: Forecaster beats Random (validates MC infrastructure)', () => {
-  const MATCHES = 5;
-  const MIN_WIN_SHARE = 0.35;
+  // 20 matches (V3 hardening F4; was 5, where "≥ 2 of 5" could flip on one
+  // re-shuffled match). On the fixed seed the current Forecaster takes 14/20
+  // (70 %); the bar is 9/20 — well clear of the 0.25 fair-share baseline and
+  // of the observed value, so a PRNG-order change that re-deals the sample
+  // does not flip it unless Forecaster really got weaker.
+  const MATCHES = 20;
+  const MIN_WIN_SHARE = 0.45;
 
   // Whist only — fast game, MC is meaningful. Confirms determinize + simulator
   // + Forecaster pipeline produces sensible play. Other games' Forecaster
   // strength benchmarks live in the deferred full empirical ladder.
+  // Budget: ~16 s alone, ~25 s beside the other heavy files; 120 s is ≥ 4×.
   it('whist: Forecaster beats Random', () => {
     const share = winShare(whist, forecasterBot, randomBot, MATCHES, 29);
-    console.log(`  whist: Forecaster win share = ${(share * 100).toFixed(1)}%`);
-    expect(share).toBeGreaterThan(MIN_WIN_SHARE);
+    console.log(`  whist: Forecaster win share = ${(share * 100).toFixed(1)}% over ${MATCHES} matches`);
+    expect(share).toBeGreaterThanOrEqual(MIN_WIN_SHARE);
   }, 120_000);
 });
