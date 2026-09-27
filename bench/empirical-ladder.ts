@@ -1,4 +1,4 @@
-// Empirical-ladder benchmark.
+// Empirical-ladder benchmark and the weekly bench gate.
 //
 // Runs the documented v3.0 match-ups at a configurable N (hands) and prints
 // a table comparing observed win-share against the targets from
@@ -6,13 +6,55 @@
 // over independent hands (NOT per-match — match wins compound per-hand edges
 // massively).
 //
+// Two modes:
+//
+//   LEGACY (no --seeds): one fixed seed (17), the v3.0-target table below.
+//   `--strict` exits 1 when |observed − (target + knownDeltaPct)| > 8pp on
+//   any row. This is the advisory PR job's output (`npm run bench -- 100`);
+//   it is a determinism/sanity check, not a statistical test.
+//
+//   GATE (--seeds=K or --seeds=a,b,c): N hands per seed per row, pooled over
+//   the seeds, plus a Bridge row (Forecaster partnership vs Random
+//   partnership, mean NET points per board). Each row reports the pooled
+//   mean and its 95 % confidence interval — mean ± 1.96·s/√n, with s the
+//   per-hand sample standard deviation over ALL pooled hands (for a 0/1
+//   outcome that is the binomial standard error; the sample variance also
+//   covers 1/k tie credit and Bridge's unbounded points). Hands are
+//   independent (own deal seed each), so this is the honest SE; the
+//   seed-to-seed spread (2 d.o.f. at three seeds) is shown per seed but not
+//   used. Full rationale: bench/ladder-stats.ts. With `--strict` the run
+//   exits 1 when, on any row, the recorded baseline lies outside that
+//   interval by more than the row's tolerance. `--json <path>` writes the
+//   machine-readable result (see `GateReport` below) for CI.
+//
+// WHAT THE GATE MEASURES: drift from the RECORDED baseline (GATE_BASELINES,
+// measured on this code base, dated below). It does NOT measure strength
+// relative to the Stage 1 / v3.0 artifact — that is what the legacy table's
+// target and `knownDeltaPct` columns show, and several rows sit 10-30pp from
+// their v3.0 target by documented design (STAGE2_PLAN.md). A green gate
+// means "plays the same as on the baseline date", nothing more; a deliberate
+// strength change must re-measure and re-record the baselines.
+//
 // Usage:
 //   tsx bench/empirical-ladder.ts                       # N=100 hands (default)
 //   tsx bench/empirical-ladder.ts 500                   # N=500
 //   tsx bench/empirical-ladder.ts 1000                  # full v3.0 sample size
-//   tsx bench/empirical-ladder.ts 500 --strict          # CI gate: fail on drift > 8pp
+//   tsx bench/empirical-ladder.ts 500 --strict          # legacy gate: fail on drift > 8pp
 //   tsx bench/empirical-ladder.ts 500 --strategist=full # full adaptive 200/350/500 budget
-
+//
+//   # The weekly CI gate (N=500 per seed × 3 seeds, CI-based, JSON result):
+//   tsx bench/empirical-ladder.ts 500 --seeds=3 --strict --strategist=full --json bench-gate.json
+//
+// Gate-mode flags:
+//   --seeds=K        the first K of DEFAULT_GATE_SEEDS (17, 10000017, …)
+//   --seeds=a,b,c    explicit base seeds (must not overlap: see overlappingSeeds)
+//   --strict         exit 1 when any row fails its gate (exit 2 on bad usage)
+//   --json <path>    also write the GateReport JSON (`--json=<path>` works too)
+//   --jobs=K         worker processes (default: available CPUs; 1 = in-process).
+//                    Results are identical for every K — each (row, seed) job
+//                    is a pure function of its seed.
+//   --only=<text>    run only rows whose id contains <text> (local iteration;
+//                    the report then covers just those rows)
 import {
   forecasterBot,
   randomBot,
@@ -31,7 +73,13 @@ import {
 import type { GameDef, HandState, Move, SeatIndex } from '../src/core/types.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import { chooseMoveForPhase } from '../src/core/botMove.js';
+import { bridge } from '../src/games/bridge.js';
 import { mulberry32 } from '../src/modules/prng.js';
+import { fork } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { gateDecision, overlappingSeeds, summarize, Z95 } from './ladder-stats.js';
 
 // ─── Engine driver ──────────────────────────────────────────────────────────
 
@@ -139,6 +187,34 @@ function winnersOf(def: GameDef, state: HandState): SeatIndex[] {
   return [0, 1, 2, 3].filter((i) => scores[i as SeatIndex] === hi) as SeatIndex[];
 }
 
+/**
+ * Per-hand credit for seat 0 over `hands` independent hands: 1 for an
+ * outright win, 1/k for a k-way tie at the best score, 0 otherwise (and 0 for
+ * a hand with no valid winner). The mean is the row's win share.
+ */
+function shareSamples(
+  def: GameDef,
+  seatZero: BotStrategy,
+  others: BotStrategy,
+  hands: number,
+  seed: number,
+): number[] {
+  const bots: readonly BotStrategy[] = [seatZero, others, others, others];
+  // PRNG for dealer + pass-direction rotation. Deterministic per (def, seed)
+  // so runs reproduce.
+  const dealerRng = mulberry32(seed ^ 0xa11ce);
+  const passRng = mulberry32(seed ^ 0xb0b1e);
+  const credits: number[] = [];
+  for (let i = 0; i < hands; i++) {
+    const dealer = dealerRng.nextInt(4) as SeatIndex;
+    const passOffset = passRng.nextInt(3) as 0 | 1 | 2;
+    const state = playHand(def, bots, seed + i * 1009, dealer, passOffset);
+    const winners = winnersOf(def, state);
+    credits.push(winners.includes(0 as SeatIndex) ? 1 / winners.length : 0);
+  }
+  return credits;
+}
+
 function winShare(
   def: GameDef,
   seatZero: BotStrategy,
@@ -146,21 +222,40 @@ function winShare(
   hands: number,
   seed: number,
 ): number {
-  const bots: readonly BotStrategy[] = [seatZero, others, others, others];
-  // PRNG for dealer + pass-direction rotation. Deterministic per (def, seed)
-  // so runs reproduce.
-  const dealerRng = mulberry32(seed ^ 0xa11ce);
-  const passRng = mulberry32(seed ^ 0xb0b1e);
+  // Summed in hand order exactly as before the samples refactor (adding the
+  // 0 credits is exact), so legacy output is bit-for-bit unchanged.
   let credit = 0;
-  for (let i = 0; i < hands; i++) {
-    const dealer = dealerRng.nextInt(4) as SeatIndex;
-    const passOffset = passRng.nextInt(3) as 0 | 1 | 2;
-    const state = playHand(def, bots, seed + i * 1009, dealer, passOffset);
-    const winners = winnersOf(def, state);
-    if (winners.length === 0) continue;
-    if (winners.includes(0 as SeatIndex)) credit += 1 / winners.length;
-  }
+  for (const c of shareSamples(def, seatZero, others, hands, seed)) credit += c;
   return credit / hands;
+}
+
+/**
+ * Bridge: `ns` partnership on seats 0/2, `ew` on seats 1/3, `boards`
+ * independent boards. Returns each board's NET points for N/S (N/S score −
+ * E/W score; bridgeScoring pays exactly one side per board, so this is the
+ * swing, and a passed-out board is 0). Board numbers cycle 1..16 so the
+ * vulnerability schedule is sampled evenly; the dealer is drawn per board.
+ */
+function bridgeNetSamples(ns: BotStrategy, ew: BotStrategy, boards: number, seed: number): number[] {
+  const bots: readonly BotStrategy[] = [ns, ew, ns, ew];
+  const dealerRng = mulberry32(seed ^ 0xa11ce);
+  const out: number[] = [];
+  for (let i = 0; i < boards; i++) {
+    const dealer = dealerRng.nextInt(4) as SeatIndex;
+    const handSeed = seed + i * 1009;
+    // dealHand bumps handNumber and rotates the dealer by one (see playHand).
+    const match = { ...makeMatch(bridge), handNumber: i % 16, dealer: ((dealer - 1 + 4) % 4) as SeatIndex };
+    let state = dealHand(bridge, match, mulberry32(handSeed));
+    const rngPool = makeRngPool(handSeed);
+    let safety = 1500;
+    while (state.phase.kind !== 'scoring' && safety-- > 0) {
+      state = applyMove(bridge, state, nextMove(bridge, bots, state, rngPool));
+    }
+    if (state.phase.kind !== 'scoring') throw new Error('bridgeNetSamples: board did not terminate');
+    const hs = state.phase.result.handScores;
+    out.push(hs[0] - hs[1]);
+  }
+  return out;
 }
 
 // ─── Benchmark rows ─────────────────────────────────────────────────────────
@@ -255,18 +350,7 @@ function delta(observed: number, row: Row): { display: string; drifted: boolean 
   };
 }
 
-function main(): void {
-  // Accept `npm run bench -- 500` or `npm run bench -- 500 --strategist=full`
-  // or `npm run bench -- --strategist=full` (defaults to N=100).
-  // `--strict` exits non-zero on any drifted row (for CI gating).
-  const nArg = process.argv.slice(2).find((a) => !a.startsWith('--'));
-  const N = nArg ? parseInt(nArg, 10) : 100;
-  const strict = process.argv.includes('--strict');
-  if (!Number.isFinite(N) || N <= 0) {
-    console.error(`bad N: ${nArg}`);
-    process.exit(2);
-  }
-
+function runLegacy(N: number, strict: boolean): void {
   const stratBudget = fullStrategistBudget ? 'adaptive 200/350/500' : '80';
   console.log(`Trystero empirical-ladder benchmark (N=${N} hands per row)`);
   console.log(
@@ -321,4 +405,431 @@ function main(): void {
   }
 }
 
-main();
+// ─── Gate mode (--seeds) ────────────────────────────────────────────────────
+//
+// Baselines the gate compares against: the pooled mean of each row, measured
+// with the weekly configuration (N=500 per seed, seeds 17 / 10000017 /
+// 20000017, --strategist=full). These are "what this code base did on the
+// recorded date" — NOT the v3.0 targets and NOT a claim of strength relative
+// to the Stage 1 artifact (for that, read the legacy table's Delta column).
+//
+// Tolerance. The interval already absorbs the new run's sampling noise; the
+// tolerance absorbs the rest: (a) the baseline is itself an estimate (SE
+// ≈ 0.8-1.3pp per share row at 1500 hands, ≈ 7 pts/board for Bridge), so after a
+// behaviour-neutral change that reshuffles trajectories the new-minus-baseline
+// difference has SE ≈ √2·SE; and (b) eighteen rows are tested at once. With a
+// 3pp tolerance a share row fails only when |observed − baseline| > 1.96·SE +
+// 3pp ≈ 3.2 SEs of the difference (p ≈ 0.0015 per row, ≈ 3 % for the whole
+// table) — while any real shift beyond ~5-6pp is caught. An unchanged code
+// base reproduces the baseline bit-for-bit (every job is seeded), so a red
+// gate always means the bots' play changed.
+//
+// Measured 2026-09-27 on a 4-core container: 9m54s wall (--jobs=4), 28.7
+// CPU-minutes — Hearts Strategist (~11 CPU-min) and Hearts Forecaster (~6)
+// dominate. On a 2-vCPU runner expect ~15-20 min. (The Bridge row's three
+// per-seed means landing within 1 point of each other is chance: at N=100 the
+// same seeds spread 600-654.)
+//
+// When a change deliberately moves a row: re-run the weekly command, paste the
+// new pooled means here, and bump the date. Do not widen a tolerance to pass.
+const GATE_BASELINE_DATE = '2026-09-27';
+const GATE_BASELINE_CONFIG = 'N=500 per seed × seeds 17,10000017,20000017, --strategist=full';
+const DEFAULT_GATE_TOLERANCE_PCT = 3;
+
+/** Pooled mean per row id (whitespace-normalized); % for win share, points/board for Bridge. */
+const GATE_BASELINES: Readonly<Record<string, number>> = {
+  'SS: Tactician vs Random': 28.8, // SE 1.16; per seed 27.2 / 29.1 / 30.1
+  'Whist: Tactician vs Random': 37.3, // SE 1.16; per seed 36.5 / 40.8 / 34.5
+  'OhHell: Tactician vs Random': 25.3, // SE 1.11; per seed 27.5 / 23.6 / 24.9
+  'Hearts: Tactician vs Random': 59.1, // SE 1.09; per seed 59.4 / 58.0 / 59.8
+  'Wizard: Tactician vs Random': 50.0, // SE 1.15; per seed 51.2 / 49.2 / 49.6
+  'SS: Forecaster vs Tactician': 51.4, // SE 1.28; per seed 47.0 / 54.5 / 52.7
+  'Whist: Forecaster vs Tactician': 26.5, // SE 1.04; per seed 25.9 / 27.4 / 26.2
+  'OhHell: Forecaster vs Tactician': 44.4, // SE 1.21; per seed 46.3 / 46.3 / 40.7
+  'Hearts: Forecaster vs Tactician': 25.1, // SE 0.99; per seed 25.4 / 24.7 / 25.1
+  'Wizard: Forecaster vs Tactician': 45.8, // SE 1.18; per seed 45.5 / 46.2 / 45.5
+  'SS: Strategist vs Tactician': 45.0, // SE 1.28; per seed 46.4 / 46.2 / 42.3
+  'Whist: Strategist vs Tactician': 30.7, // SE 1.10; per seed 30.6 / 33.1 / 28.5
+  'OhHell: Strategist vs Tactician': 37.5, // SE 1.15; per seed 36.9 / 40.6 / 35.1
+  'Hearts: Strategist vs Tactician': 27.4, // SE 1.03; per seed 27.4 / 27.0 / 27.8
+  'Wizard: Strategist vs Tactician': 42.8, // SE 1.15; per seed 41.2 / 42.2 / 44.8
+  'SS: Saboteur vs Tactician': 19.3, // SE 1.01; per seed 17.6 / 20.6 / 19.6
+  'Whist: Saboteur vs Tactician': 13.1, // SE 0.79; per seed 14.2 / 13.6 / 11.3
+  'Bridge: Forecaster vs Random (net pts/board)': 610.8, // SE 6.96; per seed 610.5 / 610.8 / 611.1
+};
+
+/**
+ * Bridge row tolerance, points per board: ≈ 2.6 × the baseline's SE (6.96), the
+ * same ratio as 3pp to the share rows' ~1.15pp SE, i.e. the same ~3.2σ rule.
+ */
+const BRIDGE_TOLERANCE_POINTS = 18;
+
+/** Default base seeds: 17 (so seed 1 of a gate run IS the legacy run) then 10M apart — no deal overlap below N≈9900. */
+function defaultGateSeeds(count: number): number[] {
+  return Array.from({ length: count }, (_, k) => 17 + k * 10_000_000);
+}
+
+type GateMetric = 'winShare' | 'pointsPerBoard';
+
+interface GateRow {
+  /** Whitespace-normalized row id, e.g. "SS: Tactician vs Random". */
+  readonly id: string;
+  readonly metric: GateMetric;
+  /** Samples are multiplied by this for display/JSON (100 → percent). */
+  readonly scale: number;
+  readonly unit: '%' | 'points/board';
+  readonly samples: (n: number, seed: number) => number[];
+  readonly baseline: number | undefined;
+  readonly tolerance: number;
+  /** v3.0 target, win-share rows only (context; not gated). */
+  readonly targetPct?: number;
+  /** Scheduling hint: lower runs first so the slow rows don't straggle. */
+  readonly cost: number;
+}
+
+const normId = (id: string): string => id.replace(/\s+/g, ' ').trim();
+
+const gateRows: readonly GateRow[] = [
+  ...rows.map((row): GateRow => {
+    const id = normId(row.id);
+    return {
+      id,
+      metric: 'winShare',
+      scale: 100,
+      unit: '%',
+      samples: (n, seed) => shareSamples(row.def, row.seatZero, row.others, n, seed),
+      baseline: GATE_BASELINES[id],
+      tolerance: DEFAULT_GATE_TOLERANCE_PCT,
+      targetPct: row.targetPct,
+      cost: row.seatZero === benchStrategist ? 1 : row.seatZero === forecasterBot ? 2 : 3,
+    };
+  }),
+  {
+    // Forecaster partnership (N/S) vs Random partnership (E/W): mean NET
+    // points per board. A win share would saturate here (Forecaster wins
+    // almost every board against random calls), so the row gates the size of
+    // the edge instead.
+    id: 'Bridge: Forecaster vs Random (net pts/board)',
+    metric: 'pointsPerBoard',
+    scale: 1,
+    unit: 'points/board',
+    samples: (n, seed) => bridgeNetSamples(forecasterBot, randomBot, n, seed),
+    baseline: GATE_BASELINES['Bridge: Forecaster vs Random (net pts/board)'],
+    tolerance: BRIDGE_TOLERANCE_POINTS,
+    cost: 0,
+  },
+];
+
+interface GateJob {
+  readonly rowIndex: number;
+  readonly seed: number;
+  readonly n: number;
+}
+
+interface GateJobResult extends GateJob {
+  readonly samples: number[];
+  readonly ms: number;
+}
+
+function runJob(job: GateJob): GateJobResult {
+  // Start every job from a cold Strategist so a (row, seed) result never
+  // depends on which job ran before it in the same process.
+  benchStrategist.clearCache();
+  const start = Date.now();
+  const samples = gateRows[job.rowIndex]!.samples(job.n, job.seed);
+  return { ...job, samples, ms: Date.now() - start };
+}
+
+/** Child-process side: answer jobs until the parent disconnects. */
+function runWorker(): void {
+  process.on('message', (job: GateJob) => {
+    try {
+      process.send!({ ok: runJob(job) });
+    } catch (err) {
+      process.send!({ error: err instanceof Error ? (err.stack ?? err.message) : String(err) });
+    }
+  });
+}
+
+async function runJobs(jobs: readonly GateJob[], parallel: number): Promise<GateJobResult[]> {
+  if (parallel <= 1) return jobs.map(runJob);
+  const queue = [...jobs];
+  const results: GateJobResult[] = [];
+  const script = fileURLToPath(import.meta.url);
+  const childArgs = ['--ladder-worker', ...(fullStrategistBudget ? ['--strategist=full'] : [])];
+  const workers = Array.from({ length: Math.min(parallel, jobs.length) }, () =>
+    new Promise<void>((resolve, reject) => {
+      const child = fork(script, childArgs, { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+      const next = (): void => {
+        const job = queue.shift();
+        if (job) child.send(job);
+        else {
+          child.disconnect();
+          resolve();
+        }
+      };
+      child.on('message', (msg: { ok?: GateJobResult; error?: string }) => {
+        if (msg.error !== undefined || !msg.ok) {
+          child.kill();
+          reject(new Error(`bench worker failed: ${msg.error ?? 'no result'}`));
+          return;
+        }
+        results.push(msg.ok);
+        const r = msg.ok;
+        process.stderr.write(
+          `  done ${gateRows[r.rowIndex]!.id} seed=${r.seed} (${(r.ms / 1000).toFixed(1)}s; ${results.length}/${jobs.length})\n`,
+        );
+        next();
+      });
+      child.on('exit', (code) => {
+        if (code !== 0 && code !== null) reject(new Error(`bench worker exited with code ${code}`));
+      });
+      next();
+    }),
+  );
+  await Promise.all(workers);
+  return results;
+}
+
+/** The `--json` document. Values are in display units (percent for win share). */
+interface GateReport {
+  readonly schema: 'trystero-bench-gate/1';
+  readonly generatedAt: string;
+  /** `GITHUB_SHA` when set (CI), else null. */
+  readonly gitSha: string | null;
+  /** Hands (boards for Bridge) per seed per row. */
+  readonly n: number;
+  readonly seeds: readonly number[];
+  readonly strategistBudget: 'full' | 'iter80';
+  readonly confidence: 0.95;
+  readonly statistic: string;
+  readonly baselineDate: string;
+  readonly baselineConfig: string;
+  /** Whether this run used the configuration the baselines were measured with. */
+  readonly matchesBaselineConfig: boolean;
+  /** The `--only` filter when rows were subset, else null. */
+  readonly only: string | null;
+  readonly passed: boolean;
+  readonly failedRows: readonly string[];
+  readonly wallSeconds: number;
+  readonly rows: readonly {
+    readonly id: string;
+    readonly metric: GateMetric;
+    readonly unit: '%' | 'points/board';
+    /** Pooled sample count (n × seeds). */
+    readonly count: number;
+    readonly mean: number;
+    readonly stdError: number;
+    readonly ci95: readonly [number, number];
+    readonly perSeed: readonly { readonly seed: number; readonly mean: number }[];
+    readonly baseline: number | null;
+    readonly tolerance: number;
+    /** Distance of the baseline outside the CI (0 inside); fails when > tolerance. */
+    readonly baselineOutsideCi: number | null;
+    readonly passed: boolean;
+    readonly targetPct: number | null;
+    readonly cpuSeconds: number;
+  }[];
+  /** The console table, for pasting into an issue body. */
+  readonly table: string;
+}
+
+function parseSeeds(spec: string): number[] {
+  if (spec.includes(',')) {
+    const seeds = spec.split(',').filter((x) => x.trim() !== '').map((x) => Number(x.trim()));
+    if (seeds.length === 0 || seeds.some((x) => !Number.isInteger(x) || x < 0)) {
+      throw new Error(`bad --seeds list: ${spec}`);
+    }
+    if (new Set(seeds).size !== seeds.length) throw new Error(`duplicate seed in --seeds: ${spec}`);
+    return seeds;
+  }
+  const count = Number(spec);
+  if (!Number.isInteger(count) || count < 1 || count > 20) throw new Error(`bad --seeds count: ${spec} (1..20, or a comma list)`);
+  return defaultGateSeeds(count);
+}
+
+async function runGate(opts: {
+  N: number;
+  seeds: readonly number[];
+  strict: boolean;
+  jsonPath: string | undefined;
+  jobs: number;
+  only: string | undefined;
+}): Promise<void> {
+  const { N, seeds, strict, jsonPath, jobs, only } = opts;
+  const selected = gateRows
+    .map((row, rowIndex) => ({ row, rowIndex }))
+    .filter(({ row }) => only === undefined || row.id.toLowerCase().includes(only.toLowerCase()));
+  if (selected.length === 0) {
+    console.error(`--only=${only ?? ''} matches no row`);
+    process.exit(2);
+  }
+  const defaultSeeds = defaultGateSeeds(3);
+  const matchesBaselineConfig =
+    N === 500 && fullStrategistBudget && seeds.length === 3 && seeds.every((s, i) => s === defaultSeeds[i]);
+
+  const header: string[] = [];
+  header.push(`Trystero bench gate — N=${N} per seed × ${seeds.length} seed(s) = ${N * seeds.length} pooled hands (boards) per row`);
+  header.push(`Seeds: ${seeds.join(', ')}   Strategist budget: ${fullStrategistBudget ? 'adaptive 200/350/500' : '80'}   Jobs: ${jobs}`);
+  header.push(`Statistic: pooled per-hand mean; 95% CI = mean ± ${Z95.toFixed(2)}·s/√n over all pooled hands.`);
+  header.push(`A row FAILS when its recorded baseline lies outside the CI by more than its tolerance.`);
+  header.push(`Baselines: ${GATE_BASELINE_DATE} (${GATE_BASELINE_CONFIG}).`);
+  header.push(`This measures drift from the recorded baseline, NOT strength vs the v3.0 / Stage 1 artifact.`);
+  if (!matchesBaselineConfig) {
+    header.push(`NOTE: not the baseline configuration — the CI still applies, but expect wider intervals.`);
+  }
+  for (const line of header) console.log(line);
+  console.log();
+
+  const t0 = Date.now();
+  const jobList: GateJob[] = [];
+  for (const { rowIndex } of [...selected].sort((a, b) => a.row.cost - b.row.cost)) {
+    for (const seed of seeds) jobList.push({ rowIndex, seed, n: N });
+  }
+  const results = await runJobs(jobList, jobs);
+  const wallSeconds = (Date.now() - t0) / 1000;
+
+  const fmt = (_row: GateRow, v: number): string => v.toFixed(1);
+  const table: string[] = [];
+  const colHead = `${'Match-up'.padEnd(46)} ${'Mean'.padStart(7)}  ${'95% CI'.padEnd(17)} ${'Baseline'.padStart(8)} ${'Tol'.padStart(6)}  ${'Per seed'.padEnd(22)} Result`;
+  table.push(colHead);
+  table.push('─'.repeat(colHead.length + 4));
+
+  const reportRows: GateReport['rows'][number][] = [];
+  for (const { row, rowIndex } of selected) {
+    const perSeedResults = seeds.map((seed) => results.find((r) => r.rowIndex === rowIndex && r.seed === seed)!);
+    const pooled = perSeedResults.flatMap((r) => r.samples.map((x) => x * row.scale));
+    const sum = summarize(pooled);
+    const perSeed = perSeedResults.map((r) => ({ seed: r.seed, mean: summarize(r.samples.map((x) => x * row.scale)).mean }));
+    const decision = row.baseline === undefined ? null : gateDecision(sum, row.baseline, row.tolerance);
+    const passed = decision?.passed ?? false;
+    const unitMark = row.metric === 'winShare' ? '%' : '';
+    const result = decision === null ? 'FAIL (no baseline)' : passed ? 'ok' : `FAIL (${fmt(row, decision.outside)} outside CI)`;
+    table.push(
+      `${row.id.padEnd(46)} ${(fmt(row, sum.mean) + unitMark).padStart(7)}  ${`[${fmt(row, sum.lo)}, ${fmt(row, sum.hi)}]`.padEnd(17)} ${(row.baseline === undefined ? '—' : fmt(row, row.baseline) + unitMark).padStart(8)} ${('±' + fmt(row, row.tolerance)).padStart(6)}  ${perSeed.map((p) => fmt(row, p.mean)).join(' ').padEnd(22)} ${result}`,
+    );
+    reportRows.push({
+      id: row.id,
+      metric: row.metric,
+      unit: row.unit,
+      count: sum.n,
+      mean: sum.mean,
+      stdError: sum.se,
+      ci95: [sum.lo, sum.hi],
+      perSeed,
+      baseline: row.baseline ?? null,
+      tolerance: row.tolerance,
+      baselineOutsideCi: decision?.outside ?? null,
+      passed,
+      targetPct: row.targetPct ?? null,
+      cpuSeconds: perSeedResults.reduce((a, r) => a + r.ms, 0) / 1000,
+    });
+  }
+  const failedRows = reportRows.filter((r) => !r.passed).map((r) => r.id);
+  table.push('─'.repeat(colHead.length + 4));
+  table.push(
+    `Wall time: ${wallSeconds.toFixed(1)}s. Failed rows: ${failedRows.length}/${reportRows.length}` +
+      (failedRows.length > 0 ? ` — ${failedRows.join('; ')}` : ''),
+  );
+  for (const line of table) console.log(line);
+
+  if (jsonPath !== undefined) {
+    const report: GateReport = {
+      schema: 'trystero-bench-gate/1',
+      generatedAt: new Date().toISOString(),
+      gitSha: process.env.GITHUB_SHA ?? null,
+      n: N,
+      seeds,
+      strategistBudget: fullStrategistBudget ? 'full' : 'iter80',
+      confidence: 0.95,
+      statistic: 'pooled per-hand mean; 95% CI = mean ± 1.96·s/√n (s = per-hand sample SD over all seeds)',
+      baselineDate: GATE_BASELINE_DATE,
+      baselineConfig: GATE_BASELINE_CONFIG,
+      matchesBaselineConfig,
+      only: only ?? null,
+      passed: failedRows.length === 0,
+      failedRows,
+      wallSeconds,
+      rows: reportRows,
+      table: [...header, '', ...table].join('\n'),
+    };
+    writeFileSync(jsonPath, JSON.stringify(report, null, 2) + '\n');
+    console.log(`Wrote ${jsonPath}`);
+  }
+  if (strict && failedRows.length > 0) process.exit(1);
+}
+
+// ─── Entry point ────────────────────────────────────────────────────────────
+
+async function main(): Promise<void> {
+  const argv = process.argv.slice(2);
+  if (argv.includes('--ladder-worker')) {
+    runWorker();
+    return;
+  }
+  // `--json <path>` takes the next argument; everything else is `--flag` or
+  // `--flag=value`, and the first bare argument is N.
+  let jsonPath: string | undefined;
+  const positional: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a === '--json') jsonPath = argv[++i];
+    else if (a.startsWith('--json=')) jsonPath = a.slice('--json='.length);
+    else if (!a.startsWith('--')) positional.push(a);
+  }
+  const flag = (name: string): string | undefined =>
+    argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+  const nArg = positional[0];
+  const N = nArg ? parseInt(nArg, 10) : 100;
+  const strict = argv.includes('--strict');
+  if (!Number.isFinite(N) || N <= 0) {
+    console.error(`bad N: ${nArg}`);
+    process.exit(2);
+  }
+
+  const seedsSpec = flag('seeds');
+  if (seedsSpec === undefined) {
+    if (jsonPath !== undefined || flag('only') !== undefined) {
+      console.error('--json and --only need gate mode: add --seeds=K (e.g. --seeds=3)');
+      process.exit(2);
+    }
+    runLegacy(N, strict);
+    return;
+  }
+
+  if (argv.includes('--json') && (jsonPath === undefined || jsonPath === '')) {
+    console.error('--json needs a path');
+    process.exit(2);
+  }
+  let seeds: number[];
+  try {
+    seeds = parseSeeds(seedsSpec);
+  } catch (err) {
+    console.error((err as Error).message);
+    process.exit(2);
+  }
+  const overlaps = overlappingSeeds(seeds, N);
+  if (overlaps.length > 0) {
+    console.error(
+      `seeds ${overlaps.map(([a, b]) => `${a}/${b}`).join(', ')} overlap at N=${N} (a run uses seed + i·1009): ` +
+        'the pooled hands would not be independent. Space seeds further apart.',
+    );
+    process.exit(2);
+  }
+  if (strict && !fullStrategistBudget) {
+    console.error('--seeds … --strict needs --strategist=full: the gate baselines were measured at the full budget.');
+    process.exit(2);
+  }
+  const jobsArg = flag('jobs');
+  const jobs = jobsArg === undefined ? availableParallelism() : parseInt(jobsArg, 10);
+  if (!Number.isInteger(jobs) || jobs < 1) {
+    console.error(`bad --jobs: ${jobsArg}`);
+    process.exit(2);
+  }
+  await runGate({ N, seeds, strict, jsonPath, jobs, only: flag('only') });
+}
+
+void main().catch((err: unknown) => {
+  console.error(err);
+  process.exit(1);
+});

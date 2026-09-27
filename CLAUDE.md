@@ -26,7 +26,8 @@ npm run test:coverage      # the whole suite under v8 coverage → coverage/ (~5
 npx vitest run tests/<file>          # one file
 npm run ui:build && npm run bundle:check   # production bundle + gzipped size budgets
 npm run test:e2e           # Playwright (starts vite preview + bin/e2e-room-server.ts)
-npm run bench -- 300 --strict --strategist=full   # the weekly CI gate, ~8-10 min
+npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json
+                           # the weekly CI gate: 95 % CI per row vs recorded baselines, ~10 min
 ```
 
 Two TypeScript packages are installed on purpose: `typescript-native`

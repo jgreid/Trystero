@@ -174,8 +174,9 @@ npm run bench                              # empirical-ladder, N=100, Strategist
 npm run bench -- 500                       # tighter numbers (~10min)
 npm run bench -- 1000                      # the Stage 1 artifact's sample size (~30-60min)
 npm run bench -- 500 --strategist=full     # full adaptive Strategist budget (200/350/500); ~6× slower
-npm run bench -- 500 --strict              # fail on drift > 8pp from documented current baseline
-npm run bench -- 300 --strict --strategist=full   # the weekly CI gate (~8-10 min)
+npm run bench -- 500 --strict              # single seed: fail on drift > 8pp from the documented targets
+npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json   # the weekly CI gate (~10 min on 4 cores)
+npm run bench -- 50 --seeds=2 --only=Whist  # gate mode on a subset, for local iteration
 npx tsx bench/dd-bench.ts                   # double-dummy solver benchmark (timings per cards/hand)
 npx tsx bench/bridge-eval.ts               # Bridge bot evaluation (auction + double-dummy play)
 npm run demo           # in-process Stage 3 server + 4 bot clients, whist
@@ -190,6 +191,17 @@ npm run ui:preview     # Serve the production bundle on http://localhost:4173
 npm run worker:dev     # `wrangler dev` with DEV_MODE=1 (any origin, ad-hoc rooms), http://127.0.0.1:8787
 npm run worker:deploy  # `wrangler deploy` by hand (one-time `wrangler login`); CI deploys from tags — see STAGE3_PROTOCOL "Deploying"
 ```
+
+The weekly gate (`bench/ladder-stats.ts`, V3_HARDENING_PLAN F9) pools N hands
+over several seeds per row and fails a row only when its recorded baseline lies
+outside the observed 95 % confidence interval by more than a tolerance (3pp;
+18 points/board for the Bridge row, Forecaster vs Random). Both it and the
+single-seed `knownDeltaPct` offsets measure **drift**: "the bots still play the
+way they did when the baseline was recorded" (May 2026 for the offsets,
+2026-09-27 for the gate), not "the bots are as strong as the Stage 1 artifact
+(artifact v3.0)". Runs are fully seeded, so unchanged code reproduces the
+baseline exactly and a red gate always means the bots' play changed. On a
+failure CI opens or updates a "Weekly bench gate failed" issue.
 
 First-time Playwright setup: `npm run test:e2e:install` downloads
 Chromium (~150MB). Skip this if you only run the vitest unit suite.

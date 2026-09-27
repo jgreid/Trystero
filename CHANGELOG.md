@@ -398,7 +398,7 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   - `npm test` takes about 115 s, up from about 100 s, because of the longer
     Forecaster sample.
 
-### Changed — honest e2e, tiered CI, supply chain, lint everything (V3_HARDENING_PLAN F5–F8)
+### Changed — honest e2e, tiered CI, supply chain, lint everything (V3_HARDENING_PLAN F5–F9)
 
 - **The Bridge e2e is deterministic (F5, T5).**
   - `e2e/bridge.spec.ts` plays `?seed=28`. On that seed the scripted human
@@ -468,6 +468,39 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
     - the tournament's `done.then` is explicitly `void`;
     - an inline `import()` type in an e2e spec;
     - a stale `/* global */` in a UI test.
+- **A bench gate you can trust (F9, T9).**
+  - The weekly gate used to be a single seed at N=300, which is a
+    determinism check, not a statistical one. One row was 1.5pp from
+    tripping, and the gate had failed unnoticed for months.
+  - It now runs `npm run bench -- 500 --seeds=3 --strict --strategist=full
+    --json bench-gate.json`:
+    - it pools 1500 hands per row over seeds 17, 10000017 and 20000017;
+    - a row fails when its recorded baseline lies outside the observed 95%
+      interval (mean ± 1.96·s/√n over the pooled hands) by more than 3pp,
+      or 18 points per board for Bridge.
+  - The tolerance is about 2.6 standard errors. A change that should not
+    affect strength fails the whole table about 3% of the time, and a real
+    shift of 5–6pp is still caught.
+  - The interval uses the per-hand standard error. The three-seed spread has
+    only two degrees of freedom, so an interval built on it would be wide and
+    noisy.
+  - Every hand is seeded, so unchanged code reproduces the baselines
+    (recorded 2026-09-27) exactly.
+  - **New Bridge row:** Forecaster partners against Random partners, scored
+    as net points per board. Win share would sit near 100% against random
+    bidding.
+  - The JSON result (schema `trystero-bench-gate/1`) is uploaded as an
+    artifact. On a failure, `actions/github-script` opens a "Weekly bench
+    gate failed" issue, or comments on the open one, with the failed rows
+    and the table.
+  - `workflow_dispatch` runs the gate by hand. It takes about 10 minutes on
+    4 cores.
+  - `--jobs`, `--only` and the old single-seed `--strict` keep working, and
+    `npm run bench -- 100` prints the same numbers as before.
+  - The README now says that both the gate and `knownDeltaPct` measure drift
+    from a recorded baseline, not strength relative to the Stage 1 artifact.
+  - Covered by `tests/bench-ladder-stats.test.ts`: the interval, the gate
+    rule and the seed-overlap check.
 
 ### Changed — one bot driver, and no game-id branch in the bots (V3_HARDENING_PLAN C3/C4)
 
