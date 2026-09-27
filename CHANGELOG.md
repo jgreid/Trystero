@@ -411,6 +411,18 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   - In CI, Playwright fails a test that passes only on a retry
     (`failOnFlakyTests`), and writes the HTML report that the failure upload
     expects. The room server is never reused from another checkout.
+- **Fixed: the light theme faded in from the night palette.**
+  - The theme class was set by an effect, which runs after the first paint.
+    So every `transition-colors` element faded from night to light over
+    about 150 ms on load.
+  - `failOnFlakyTests` exposed this on its first CI run: axe in the
+    light-theme a11y spec sometimes measured mid-fade colours and failed
+    once before passing on the retry.
+  - `main.tsx` now puts the saved theme and reduced-motion classes on
+    `<html>` before React renders.
+  - `e2e/a11y.spec.ts` asserts that no colour transition is running when
+    the picker appears. That assertion failed on the old code and passes now.
+- **CodeQL** needs `actions: read`, which its first run lacked.
 - **Tiered suite (F6, T6).**
   - The six files that take most of `npm test` are in a Vitest project named
     `slow`, with a 90 s budget: smoke, botStrength, doubleDummyDifferential,
