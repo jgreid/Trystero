@@ -16,8 +16,13 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: 'list',
+  // A test that passes only on a retry fails the run (F5): a flake is a bug
+  // to fix, not a pass. Retries still run, so the report shows both attempts.
+  failOnFlakyTests: !!process.env.CI,
+  // Serial in CI; locally Playwright's default (half the cores).
+  ...(process.env.CI ? { workers: 1 } : {}),
+  // CI keeps an HTML report too: ci.yml uploads playwright-report/ on failure.
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'on-first-retry',
@@ -49,7 +54,9 @@ export default defineConfig({
       // rooms pre-filled with bots). See bin/e2e-room-server.ts.
       command: 'npx tsx bin/e2e-room-server.ts',
       url: `http://127.0.0.1:${ROOM_PORT}/healthz`,
-      reuseExistingServer: !process.env.CI,
+      // Always a fresh one: a room server left running from another checkout
+      // (or before an edit to bin/ or src/server/) would test stale code.
+      reuseExistingServer: false,
       timeout: 60_000,
     },
   ],

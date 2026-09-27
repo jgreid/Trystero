@@ -398,6 +398,77 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   - `npm test` takes about 115 s, up from about 100 s, because of the longer
     Forecaster sample.
 
+### Changed — honest e2e, tiered CI, supply chain, lint everything (V3_HARDENING_PLAN F5–F8)
+
+- **The Bridge e2e is deterministic (F5, T5).**
+  - `e2e/bridge.spec.ts` plays `?seed=28`. On that seed the scripted human
+    opens 1NT and becomes the declarer.
+  - The spec used to deal at random and restart whenever the human ended up
+    as the dummy, and failed about 1.7% of the time by design.
+  - It now asserts that it plays at least two cards from the declarer's
+    own hand and at least two from the dummy's. If a bot change ever moves
+    the contract, the first assertion fails and says so.
+  - In CI, Playwright fails a test that passes only on a retry
+    (`failOnFlakyTests`), and writes the HTML report that the failure upload
+    expects. The room server is never reused from another checkout.
+- **Tiered suite (F6, T6).**
+  - The six files that take most of `npm test` are in a Vitest project named
+    `slow`, with a 90 s budget: smoke, botStrength, doubleDummyDifferential,
+    bridgeBotStrength, strategist and doubleDummy.
+  - `npm run test:fast` runs the `engine` and `ui` projects in about 40 s.
+    `npm run test:slow` runs about 1m40s.
+  - `npm test` still runs everything.
+- **CI mechanics (F6, T7).**
+  - The Node 22 + 24 matrix runs the fast tier. `slow-tests` runs once,
+    alongside it.
+  - Every job has `timeout-minutes`, and the workflow token is
+    `contents: read`.
+  - Only a PR run is cancelled by a newer push. A push to `main` or the
+    weekly gate always finishes.
+  - PR jobs skip the schedule trigger.
+  - `@playwright/test` is pinned to 1.63.0. The e2e job caches
+    `~/.cache/ms-playwright` keyed on that version: `install --with-deps` on
+    a miss, `install-deps` on a hit.
+- **Supply chain (F7, T7).**
+  - `.github/dependabot.yml` updates root npm, `worker/` npm and GitHub
+    Actions weekly, grouped by minor/patch. `@playwright/test` is limited to
+    patch updates, since the browser cache is keyed on it.
+  - `codeql.yml` runs CodeQL (JavaScript/TypeScript) over `src`,
+    `worker/src` and `bin` on PRs, on pushes and weekly.
+  - An advisory `audit` job runs `npm audit --audit-level=high` for both
+    lockfiles.
+  - `npm run test:coverage` (`@vitest/coverage-v8`) reports v8 coverage of
+    `src/`. A `coverage` job on pushes to `main` uploads it as an artifact
+    and writes the totals to the job summary. It only runs on `main`
+    because, instrumented, the suite takes about 5 minutes.
+  - The first measurement is 87.7% of lines, 85.0% of statements, 81.9% of
+    functions and 75.3% of branches. Thresholds come later, from that
+    baseline.
+  - The deploy workflow already shipped with D1.
+- **Lint everything that ships (F8, T8).**
+  - `npm run lint` now also covers `e2e/`, `worker/src` and the root config
+    files.
+  - `tsconfig.e2e.json` typechecks the Playwright specs and
+    `playwright.config.ts` / `vite.config.ts` / `vitest.config.ts` as part
+    of `npm run typecheck`. It found an `exactOptionalPropertyTypes` error
+    in `workers:`.
+  - Globals come from the `globals` package, per environment: Node for the
+    engine, the browser for the UI, and service-worker plus Cloudflare for
+    `worker/src`, where Node globals are switched off. `no-undef` still
+    keeps the engine free of `window` and the Worker free of `process`.
+  - `eslint-plugin-jsx-a11y`'s recommended rules apply to `src/ui` at error.
+    The package declares ESLint ≤ 9 as a peer, so an `overrides` entry lets
+    it run on 10.
+  - Type-aware `no-floating-promises`, `no-misused-promises` and
+    `switch-exhaustiveness-check` apply to `src/**` and `worker/src` via
+    `projectService`.
+  - Fixed findings:
+    - the three modal backdrops are `role="presentation"`, since Escape is
+      the keyboard path;
+    - the tournament's `done.then` is explicitly `void`;
+    - an inline `import()` type in an e2e spec;
+    - a stale `/* global */` in a UI test.
+
 ### Changed — one bot driver, and no game-id branch in the bots (V3_HARDENING_PLAN C3/C4)
 
 - **One driver (C4, K14/P2).** `chooseMoveForPhase(bot, ctx)` in

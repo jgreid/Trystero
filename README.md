@@ -159,13 +159,15 @@ A 20-minute manual pass covers the surface area no headless test can:
 
 ```sh
 npm run check             # everything "before pushing" asks: typecheck, worker typecheck, lint,
-                          # test:fast, ui:build and bundle:check (~1 min; CI also runs the smoke suite)
-npm run typecheck         # TypeScript 7 native tsc --noEmit (engine + UI projects)
+                          # test:fast, ui:build and bundle:check (~1 min; CI also runs the slow project)
+npm run typecheck         # TypeScript 7 native tsc --noEmit (engine, UI, and e2e + root configs)
 npm run worker:typecheck  # same, for the Cloudflare Worker project
-npm run lint              # eslint src tests bench bin (e2e/ and worker/ are not linted yet)
+npm run lint              # eslint src tests bench bin e2e worker/src and the root configs
 npm run build             # emit the engine to dist/ (declarations + maps)
 npm test                  # vitest run — engine + UI + wire + worker unit tests (~2 min; smoke dominates)
-npm run test:fast         # the same without the smoke suite (the engine and ui Vitest projects)
+npm run test:fast         # the engine and ui Vitest projects (~40 s)
+npm run test:slow         # the `slow` project: smoke, botStrength, strategist, bridgeBotStrength, doubleDummy*
+npm run test:coverage     # the whole suite under v8 coverage → coverage/
 npm run test:watch        # vitest in watch mode
 npm run test:e2e          # Playwright browser smoke (needs `npm run test:e2e:install` first)
 npm run bench                              # empirical-ladder, N=100, Strategist iter=80 (~2min)

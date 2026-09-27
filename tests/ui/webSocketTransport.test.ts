@@ -6,8 +6,6 @@
 // layer is bypassed (we don't send any frames); these tests pin the
 // state-machine semantics.
 
-/* global Event, EventTarget */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   WAKE_STALL_MS,

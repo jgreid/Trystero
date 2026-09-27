@@ -1,0 +1,41 @@
+name: CodeQL
+
+# Static analysis of the TypeScript/JavaScript (V3_HARDENING_PLAN F7): on PRs
+# to main, pushes to main, and weekly so new queries run over unchanged code.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 5 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          # Source only: no build step is needed for JS/TS, and bundles or
+          # node_modules would only add noise.
+          config: |
+            paths:
+              - src
+              - worker/src
+              - bin
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:javascript-typescript

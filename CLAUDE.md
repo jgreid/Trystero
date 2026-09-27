@@ -15,11 +15,14 @@ join", purging a room).
 ```sh
 npm run check              # the pre-push gate in one command: typecheck, worker typecheck,
                            # lint, test:fast, ui:build and bundle:check (~1 min)
-npm run typecheck          # engine + UI, on TypeScript 7's native tsc (see below)
+npm run typecheck          # engine, UI and e2e/configs, on TypeScript 7's native tsc (see below)
 npm run worker:typecheck   # the Cloudflare Worker project (needs `cd worker && npm install` once)
-npm run lint               # eslint src tests bench bin   (e2e/ is not linted)
-npm test                   # vitest — ~2 min, the smoke suite dominates
-npm run test:fast          # vitest without the smoke suite (the engine and ui projects)
+npm run lint               # eslint src tests bench bin e2e worker/src + root configs
+                           # (type-aware promise/switch rules on src/** and worker/src)
+npm test                   # vitest, every project — ~2.5 min, the smoke suite dominates
+npm run test:fast          # the engine and ui projects (~40 s)
+npm run test:slow          # the six slow files: smoke, botStrength, strategist, doubleDummy* ... (~1m40s)
+npm run test:coverage      # the whole suite under v8 coverage → coverage/ (~5 min)
 npx vitest run tests/<file>          # one file
 npm run ui:build && npm run bundle:check   # production bundle + gzipped size budgets
 npm run test:e2e           # Playwright (starts vite preview + bin/e2e-room-server.ts)
@@ -35,7 +38,8 @@ supports 7. The build and test runners transpile with esbuild/oxc and use
 neither.
 
 Before pushing, run `npm run check`, and `npm test` when the engine, the bots
-or a game changed (the smoke suite is the one thing `check` leaves out). CI runs all of them on Node 22 and 24, plus e2e, on every PR;
+or a game changed (the `slow` project is the one thing `check` leaves out). CI runs
+the fast tier on Node 22 and 24, the `slow` project once, plus e2e, on every PR;
 `package.json` declares `engines.node` ≥ 22.22 (jsdom 30 / undici 8 need it).
 
 ## Conventions that matter
