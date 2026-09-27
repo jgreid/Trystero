@@ -181,14 +181,23 @@ test('bridge over remote: the auction is shown, the browser calls through it, an
 
   const text = (l: ReturnType<Page['getByText']>) => l.innerText({ timeout: 1_000 }).catch(() => '');
   const tableState = async () =>
-    [await text(ledger), await fan.getAttribute('aria-label', { timeout: 1_000 }).catch(() => ''), await text(page.getByText(/^trick \d+ \/ 13$/)), await page.getByRole('button', { name: /^Play / }).count()].join('|');
+    [
+      await text(ledger),
+      await fan.getAttribute('aria-label', { timeout: 1_000 }).catch(() => ''),
+      await text(page.getByText(/^trick \d+ \/ 13$/)),
+      await page.getByRole('button', { name: /^Play / }).count(),
+    ].join('|');
 
   let calls = 0;
   let sawDummy = false;
-  for (let i = 0; i < 200; i++) {
-    await expect(pastFirstTrick.or(pass).or(card).or(summary)).toBeVisible({ timeout: 30_000 });
+  let reachedAt: string | null = null;
+  for (let i = 0; i < 200 && reachedAt === null; i++) {
+    await expect(pastFirstTrick.or(pass).or(card).or(summary).first()).toBeVisible({ timeout: 30_000 });
     if (!sawDummy && (await dummy.isVisible())) sawDummy = true;
-    if (await pastFirstTrick.isVisible()) break;
+    if (await pastFirstTrick.isVisible()) {
+      reachedAt = ((await pastFirstTrick.textContent()) ?? '').trim(); // textContent: the counter is CSS-uppercased
+      break;
+    }
     const before = await tableState();
     if (await pass.isVisible()) {
       await pass.click();
@@ -205,15 +214,26 @@ test('bridge over remote: the auction is shown, the browser calls through it, an
     await expect.poll(tableState, { timeout: 10_000 }).not.toBe(before);
   }
 
-  await expect(pastFirstTrick).toBeVisible();
+  expect(reachedAt, 'card play should get past the first trick').not.toBeNull();
   expect(calls, 'the browser should have made at least one auction call').toBeGreaterThan(0);
-  // Every seat has played to trick 1, the viewer's own hand included (a
-  // viewer-dummy's card is played by the declarer).
-  await expect(page.getByLabel(/^Your hand: (1[0-2]|\d) cards?$/)).toBeVisible();
-  // The dummy is face-up to everyone but the dummy: either we saw its panel,
-  // or we are the dummy (our own fan is the exposed hand).
-  if (!sawDummy) sawDummy = await dummy.isVisible();
-  test.info().annotations.push({ type: 'bridge seat', description: sawDummy ? 'declarer or defender' : 'dummy' });
-  // The auction record stays on screen through play.
+  if (reachedAt !== 'trick 13 / 13') {
+    // Mid-play: every seat has played to trick 1, the viewer's own hand
+    // included, and the viewer still holds the rest.
+    const label = await fan.getAttribute('aria-label');
+    expect(Number(/(\d+) cards?/.exec(label ?? '')![1])).toBeLessThan(13);
+  } else {
+    // The whole contract was played before the browser looked: that only
+    // happens when the viewer is the dummy (the server's declarer plays both
+    // hands at once, and a defender or declarer would have had to act). It is
+    // the scoring screen: all 13 tricks were played, and the fan is gone.
+    expect(sawDummy, 'a viewer who saw a separate dummy panel must have had to play').toBe(false);
+    await expect(fan).toHaveCount(0);
+  }
+  if (!sawDummy && reachedAt !== 'trick 13 / 13') sawDummy = await dummy.isVisible();
+  test.info().annotations.push({
+    type: 'bridge seat',
+    description: reachedAt === 'trick 13 / 13' ? 'dummy' : sawDummy ? 'declarer or defender' : 'dummy (mid-play)',
+  });
+  // The contract's auction record stays on screen through play.
   await expect(ledger).toBeVisible();
 });

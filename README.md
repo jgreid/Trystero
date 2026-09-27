@@ -321,13 +321,16 @@ UI, jsdom (tests/ui/*.tsx)
   remoteAppConnectionLost, remoteApp (leave / end match / play again / identity), remotePassResubmit,
   remoteAppUx (error copy + actions, queued move, remote Settings, copy diagnostics),
   localUx (deal seeds, crash screen, Play online, theme in remote mode),
+  localLoop (useMatch pacing / hold / pause-step / reset / advance, useSettings, keyboard paths, StrictMode App),
   botWorker (worker protocol = in-thread move for a fixed seed, BotRunner fallbacks, useMatch via a Worker),
   tableShell (useTrickAnnouncer, Sidebar, PhasePickers, ActionDock's Bridge dummy wiring, Header, tableCounts),
   robustness (throwing / stalled bot, surface error boundary, Welcome skip, invalid invite),
   dialogs (useDialog trap + Esc + focus return + backdrop, replay single-step keys), replayRecorder
 e2e (Playwright on Chromium, production preview; projects `chromium` desktop + `mobile` iPhone 13)
   smoke, games (all nine reach the table), persistence, bridge (auction → dummy → play),
-  remote (invite link → bot-filled table → a card round-trips; spectator link),
+  remote (invite link → bot-filled table → a card round-trips; spectator link; offline mid-hand,
+  reload mid-match and a room restart mid-hand all resume the same hand; Bridge over the wire),
+  local (hot-seat hand-off, settings across a reload, Run 10, replay viewer, next hand, match end),
   mobile (no horizontal scroll, four trick cards apart at 390 and 320 px, fan in reach, 44 px
   tap targets, Settings fits on every tab, a remote table at phone width),
   a11y (axe: no serious violations on picker / intro / table / Settings, both themes),

@@ -1,0 +1,320 @@
+// The local loop, end-to-end in a real browser (V3_HARDENING_PLAN F3).
+//
+// The unit suite drives `useMatch` and the components under jsdom; this is
+// where the whole local experience runs against the production bundle:
+// hot-seat handoff, the settings round-trip through localStorage, the
+// observation panel's tournament, the replay viewer, the hand summary's
+// Continue, and the match-end banner.
+//
+// Every test starts from a seeded `trystero:v1` settings blob (fast bots) and
+// a fixed `?seed=` so the deals are reproducible. Nothing sleeps to
+// synchronise: each step waits on a UI condition with an explicit budget. A
+// Whist hand at the fast bot speed takes ~40 s (52 plays at 400 ms plus the
+// 1.4 s trick hold), which is what the per-test timeouts are sized for.
+
+import { expect, test, type Page } from '@playwright/test';
+
+type Seat = 'human' | 'random' | 'tactician';
+
+interface LocalSetup {
+  /** Partial SettingsSnapshot; persistence.sanitizeSettings fills the rest. */
+  readonly settings?: Readonly<Record<string, unknown>>;
+  readonly seed?: number;
+  /** Picker tile to start from (a substring of the tile's accessible name). */
+  readonly tile?: RegExp;
+}
+
+const ALL_BOTS: readonly Seat[] = ['tactician', 'tactician', 'tactician', 'tactician'];
+
+/**
+ * Open the app with the given settings persisted, pick a game on the Welcome
+ * modal and begin. Storage is written once per tab (a sessionStorage flag),
+ * so a reload finds what the page itself saved since.
+ */
+async function startLocal(page: Page, setup: LocalSetup = {}): Promise<void> {
+  const settings = setup.settings ?? {};
+  await page.addInitScript((s) => {
+    if (window.sessionStorage.getItem('pw-seeded') !== null) return;
+    window.localStorage.clear();
+    if (s !== null) {
+      window.localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: s }));
+    }
+    window.sessionStorage.setItem('pw-seeded', '1');
+  }, Object.keys(settings).length > 0 ? settings : null);
+  await page.goto(setup.seed !== undefined ? `/?seed=${setup.seed}` : '/');
+
+  const welcome = page.getByRole('dialog');
+  await expect(welcome).toBeVisible({ timeout: 10_000 });
+  await welcome.getByRole('button', { name: setup.tile ?? /whist/i }).first().click();
+  // Bots play under the splash, so the CTA may already read "Restart Whist".
+  await page.getByRole('button', { name: /^(begin|restart\b.*)$/i }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+/** The persisted settings blob, as the page wrote it. */
+function storedSettings(page: Page): Promise<Record<string, unknown> | null> {
+  return page.evaluate(() => {
+    const raw = window.localStorage.getItem('trystero:v1');
+    if (raw === null) return null;
+    try {
+      return (JSON.parse(raw) as { settings?: Record<string, unknown> }).settings ?? null;
+    } catch {
+      return null;
+    }
+  });
+}
+
+/** The right-rail "hand N · target X" badge (its spans concatenate without spaces). */
+const matchBadge = (page: Page) => page.getByText(/^hand\s*\d+.*·\s*target\s*\d+/i);
+
+/** The per-hand summary dialog (Hand complete / Match complete). */
+const handSummary = (page: Page) => page.getByRole('dialog', { name: /^(Hand|Match) complete$/ });
+
+// ─── 1. Hot-seat handoff ────────────────────────────────────────────────────
+
+test('hot-seat: the turn passing to the other human raises the handoff curtain, and ready shows their hand', async ({ page }) => {
+  test.setTimeout(90_000);
+  await startLocal(page, {
+    seed: 11,
+    settings: { gameId: 'whist', seats: ['human', 'tactician', 'human', 'tactician'], botSpeed: 'fast' },
+  });
+
+  const fan = page.getByLabel(/^Your hand: \d+ cards?$/);
+  const playable = page.getByRole('button', { name: /^Play / });
+  const curtain = page.getByRole('dialog', { name: /^Pass device to P[12]$/ });
+
+  // Play P1's cards (and any P2 turns we have already been handed) until the
+  // turn moves to the human who is not holding the device.
+  let handedTo: string | null = null;
+  let before = '';
+  for (let i = 0; i < 40 && handedTo === null; i++) {
+    await expect(curtain.or(playable).first()).toBeVisible({ timeout: 20_000 });
+    if (await curtain.isVisible()) {
+      handedTo = (await curtain.getAttribute('aria-label'))!.replace('Pass device to ', '');
+      // The fan behind the curtain is still the previous holder's.
+      before = await fan.innerText();
+      break;
+    }
+    const cards = await fan.getAttribute('aria-label');
+    await playable.first().click();
+    // The click went through: the fan shrank, or the curtain came up at once.
+    await expect
+      .poll(async () => (await curtain.isVisible()) || (await fan.getAttribute('aria-label')) !== cards, {
+        timeout: 10_000,
+      })
+      .toBe(true);
+  }
+  expect(handedTo, 'the handoff curtain should appear within the first tricks').not.toBeNull();
+
+  // The curtain names the next player and hides the table until they are ready.
+  await expect(curtain.getByText('pass to')).toBeVisible();
+  await expect(curtain.getByText(handedTo!, { exact: true })).toBeVisible();
+  await expect(curtain.getByText('your turn to play')).toBeVisible();
+  await curtain.getByRole('button', { name: /^ready$/i }).click();
+  await expect(curtain).toHaveCount(0);
+
+  // Now it is that player's hand on screen, and it is theirs to play.
+  await expect(playable.first()).toBeVisible({ timeout: 10_000 });
+  const after = await fan.innerText();
+  expect(after).not.toBe(before);
+  const n = Number(/(\d+) cards?/.exec((await fan.getAttribute('aria-label')) ?? '')![1]);
+  await playable.first().click();
+  await expect(page.getByLabel(new RegExp(`^Your hand: ${n - 1} cards?$`))).toBeVisible({ timeout: 10_000 });
+
+  // The other human is next to act after this player (the seats alternate
+  // with a bot between them): the curtain comes back up for them.
+  const other = handedTo === 'P1' ? 'P2' : 'P1';
+  const back = page.getByRole('dialog', { name: `Pass device to ${other}` });
+  await expect(back).toBeVisible({ timeout: 20_000 });
+  await back.getByRole('button', { name: /^ready$/i }).click();
+  await expect(back).toHaveCount(0);
+  await expect(playable.first()).toBeVisible({ timeout: 10_000 });
+  expect(await fan.innerText()).not.toBe(after);
+});
+
+// ─── 2. Settings round-trip ────────────────────────────────────────────────
+
+test('settings round-trip: theme, bot speed, a seat strategy and the target survive a reload', async ({ page }) => {
+  test.setTimeout(60_000);
+  await startLocal(page, { seed: 3 });
+  const html = page.locator('html');
+  await expect(html).not.toHaveClass(/theme-light/);
+
+  await page.getByRole('button', { name: /^settings$/i }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings).toBeVisible({ timeout: 10_000 });
+
+  // Game tab (the default): target 15 instead of Whist's default 30.
+  await settings.getByRole('button', { name: /^15$/ }).click();
+  // Bots tab: slow bots, and West becomes a Random bot.
+  await settings.getByRole('button', { name: /^bots$/i }).click();
+  await settings.getByRole('button', { name: /^slow$/i }).click();
+  await settings.getByLabel('West (seat 1)').selectOption('random');
+  // Visual tab: the light theme applies at once.
+  await settings.getByRole('button', { name: /^visual$/i }).click();
+  await settings.getByRole('button', { name: /^light$/i }).click();
+  await expect(html).toHaveClass(/theme-light/);
+
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+
+  const saved = {
+    theme: 'light',
+    botSpeed: 'slow',
+    targetScore: 15,
+    seats: ['human', 'random', 'tactician', 'tactician'],
+  };
+  await expect.poll(() => storedSettings(page)).toMatchObject(saved);
+
+  await page.reload();
+  // The theme is applied on boot, before any interaction.
+  await expect(html).toHaveClass(/theme-light/, { timeout: 10_000 });
+  expect(await storedSettings(page)).toMatchObject(saved);
+
+  // The Welcome modal may reopen on boot (no progress to resume): dismiss it.
+  const welcome = page.getByRole('dialog');
+  if (await welcome.isVisible()) {
+    await page.keyboard.press('Escape');
+    await expect(welcome).toHaveCount(0);
+  }
+  // The Settings UI reads the same values back.
+  await page.getByRole('button', { name: /^settings$/i }).click();
+  await expect(settings).toBeVisible({ timeout: 10_000 });
+  await settings.getByRole('button', { name: /^bots$/i }).click();
+  await expect(settings.getByLabel('West (seat 1)')).toHaveValue('random');
+  await expect(settings.getByLabel('North (seat 2)')).toHaveValue('tactician');
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  // And the match itself runs to the persisted target.
+  await expect(matchBadge(page)).toHaveText(/target\s*15/i);
+});
+
+// ─── 3. Tournament: Run 10 ─────────────────────────────────────────────────
+
+test('observation mode: Run 10 plays a tournament and the summary reports 10 hands', async ({ page }) => {
+  test.setTimeout(120_000);
+  await startLocal(page, { seed: 5, settings: { gameId: 'whist', seats: ALL_BOTS, botSpeed: 'fast' } });
+
+  await expect(page.getByText(/^observation$/i)).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('button', { name: /^run 10$/i }).click();
+
+  const summary = page.getByRole('dialog', { name: 'Tournament summary' });
+  await expect(summary).toBeVisible({ timeout: 90_000 });
+  await expect(summary.getByText(/^tournament complete$/i)).toBeVisible();
+  await expect(summary.getByText(/^10 hands$/)).toBeVisible();
+  await expect(summary.getByText(/^this run$/i)).toBeVisible();
+  // One stats row per seat; the per-seat win counts cover at most the 10 hands.
+  const rows = summary.locator('tbody tr');
+  await expect(rows).toHaveCount(4);
+  let wins = 0;
+  for (let i = 0; i < 4; i++) {
+    const cell = await rows.nth(i).locator('td').nth(1).innerText();
+    wins += Number(/^\s*(\d+)/.exec(cell)![1]);
+  }
+  expect(wins).toBeGreaterThan(0);
+  expect(wins).toBeLessThanOrEqual(20); // partnership games credit both partners
+
+  await summary.getByRole('button', { name: /^close$/i }).click();
+  await expect(summary).toHaveCount(0);
+});
+
+// ─── 4. Replay viewer ──────────────────────────────────────────────────────
+
+test('replay viewer: from the hand summary, step with next and ArrowRight, close with Esc', async ({ page }) => {
+  test.setTimeout(150_000);
+  await startLocal(page, { seed: 7, settings: { gameId: 'whist', seats: ALL_BOTS, botSpeed: 'fast' } });
+
+  const summary = handSummary(page);
+  await expect(summary).toBeVisible({ timeout: 120_000 });
+  await summary.getByRole('button', { name: /^replay hand$/i }).click();
+
+  const replay = page.getByRole('dialog', { name: 'Replay viewer' });
+  await expect(replay).toBeVisible({ timeout: 10_000 });
+  const counter = replay.getByText(/^step \d+ \/ \d+/);
+  await expect(counter).toHaveText(/^step 1 \/ \d+/);
+  const total = Number(/\/ (\d+)/.exec(await counter.innerText())![1]);
+  expect(total).toBeGreaterThan(2);
+  await expect(replay.getByText(/^replay · hand 1$/i)).toBeVisible();
+
+  await replay.getByRole('button', { name: /^next$/i }).click();
+  await expect(counter).toHaveText(new RegExp(`^step 2 / ${total}`));
+  await page.keyboard.press('ArrowRight');
+  await expect(counter).toHaveText(new RegExp(`^step 3 / ${total}`));
+
+  await page.keyboard.press('Escape');
+  await expect(replay).toHaveCount(0);
+  // Back on the hand summary it was opened from.
+  await expect(summary).toBeVisible();
+
+  // Reopened, it starts over; End jumps to the last trick, and Esc still
+  // closes it — End disables the focused step button and drops focus to
+  // <body>, which Esc used to be lost in (useDialog now listens on document).
+  await summary.getByRole('button', { name: /^replay hand$/i }).click();
+  await expect(counter).toHaveText(/^step 1 \/ \d+/, { timeout: 10_000 });
+  await replay.getByRole('button', { name: 'next' }).click();
+  await page.keyboard.press('End');
+  await expect(counter).toHaveText(new RegExp(`^step ${total} / ${total}`));
+  await expect(replay.getByText(/^trick 13 of 13$/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(replay).toHaveCount(0);
+  // Only the replay closed: the summary under it is still up.
+  await expect(summary).toBeVisible();
+});
+
+// ─── 5. Hand summary → next hand ───────────────────────────────────────────
+
+test('hand summary: Continue deals hand 2', async ({ page }) => {
+  test.setTimeout(150_000);
+  await startLocal(page, { seed: 9, settings: { gameId: 'whist', seats: ALL_BOTS, botSpeed: 'fast' } });
+  await expect(matchBadge(page)).toHaveText(/^hand\s*1\b/i, { timeout: 10_000 });
+
+  const summary = handSummary(page);
+  await expect(summary).toBeVisible({ timeout: 120_000 });
+  await expect(summary).toHaveAccessibleName('Hand complete');
+  await expect(summary.getByText(/^hand complete$/i)).toBeVisible();
+  await expect(summary.getByText('The hand is scored')).toBeVisible();
+
+  await summary.getByRole('button', { name: /^next hand$/i }).click();
+  await expect(summary).toHaveCount(0);
+  await expect(matchBadge(page)).toHaveText(/^hand\s*2\b/i, { timeout: 10_000 });
+  // A fresh deal: the felt's counter is back at the first trick.
+  await expect(page.getByText(/^trick 1 \/ 13$/)).toBeVisible({ timeout: 10_000 });
+});
+
+// ─── 6. Match end ──────────────────────────────────────────────────────────
+
+test('match end: a one-point match ends after the first hand and names the winner', async ({ page }) => {
+  test.setTimeout(150_000);
+  await startLocal(page, {
+    seed: 13,
+    settings: { gameId: 'whist', seats: ALL_BOTS, botSpeed: 'fast', targetScore: 1 },
+  });
+  await expect(matchBadge(page)).toHaveText(/target\s*1$/i, { timeout: 10_000 });
+
+  const summary = handSummary(page);
+  await expect(summary).toBeVisible({ timeout: 120_000 });
+  // A Whist hand always gives one side at least one odd trick: target 1 is hit.
+  await expect(summary).toHaveAccessibleName('Match complete');
+  await expect(summary.getByText(/^match complete$/i)).toBeVisible();
+
+  const heading = summary.getByText(/^✦ /);
+  await expect(heading).toBeVisible();
+  const text = (await heading.innerText()).replace(/^✦\s*/, '');
+  const named = /^(.+?) (?:wins|win|tie)$/.exec(text);
+  expect(named, `winner heading: "${text}"`).not.toBeNull();
+  // Every name in the heading is one of the four players at the table.
+  // (The seat header is the summary's first five-column row: a blank cell,
+  // then the four names; textContent, since the header is CSS-uppercased.)
+  const players = (await summary.locator('div.grid-cols-5').first().locator('> div').allTextContents())
+    .map((t) => t.trim())
+    .filter((t) => t !== '');
+  expect(players).toHaveLength(4);
+  for (const name of named![1]!.split(', ')) {
+    expect(players, `"${name}" should be a player at the table`).toContain(name);
+  }
+
+  // The match is over: Continue offers a new match, which starts from hand 1.
+  await summary.getByRole('button', { name: /^new match$/i }).click();
+  await expect(summary).toHaveCount(0);
+  await expect(matchBadge(page)).toHaveText(/^hand\s*1\b/i, { timeout: 10_000 });
+});

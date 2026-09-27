@@ -253,6 +253,70 @@ React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
   sink that drops its player mid-broadcast; one push per takeover),
   `server/botFill.test.ts` (bounced ids leave nothing behind).
 
+### Tests — reconnects, the Worker handler, the local loop, determinism (V3_HARDENING_PLAN F1–F4)
+
+- **Reconnects end to end (F1, T2).** `e2e/remote.spec.ts` now covers:
+  - going offline mid-hand: the banner shows, and when the connection
+    returns the browser has the same hand and it is still its turn;
+  - a reload mid-match: the same seat and the same cards;
+  - a room restart mid-hand. `bin/e2e-room-server.ts` gains
+    `POST /__restart`, which works like a Worker restart: the snapshot goes
+    through JSON, the sockets close 1012, and the room is restored with the
+    bots resumed. The browser reconnects to the same hand and play goes on.
+- **Offline is noticed at once.** The browser transport now drops an open
+  socket on the window `offline` event, so the banner says so straight
+  away. A dead socket can take tens of seconds to report its close, and
+  under DevTools' offline emulation it never does. The `online` event that
+  follows reconnects immediately (B5). Covered in
+  `ui/webSocketTransport.test.ts`.
+- **The Worker's edges (F2, T1).**
+  - `worker/fetchHandler.test.ts` covers:
+    - the CORS preflight with and without an allowlist, and under DEV_MODE;
+    - which client address counts for rate limits: CF-Connecting-IP, else
+      the first X-Forwarded-For hop, else one shared bucket;
+    - the 400 for an over-long playerId;
+    - the 404s for an unknown path or game;
+    - the exact `/healthz` shape.
+  - `worker/matchRoom.test.ts` covers:
+    - a forged playerId: closed 1008 and not applied;
+    - an oversize frame: 1009, measured in UTF-8 bytes;
+    - an undecodable frame: 1003;
+    - the supersede: the old socket's late close leaves the new one bound;
+    - the alarm re-arming from an active socket's clock.
+- **The local loop (F3, T1).**
+  - `ui/localLoop.test.tsx` covers `useMatch` bot pacing, the trick hold,
+    pause and step, reset and reseed, and `advance` to the next deal. It
+    also covers `useSettings` round-trips, the keyboard paths through a
+    card, the pass picker and the bid picker, and
+    `<StrictMode><App/></StrictMode>`.
+  - `e2e/local.spec.ts` covers the hot-seat hand-off, a settings round-trip
+    across a reload, a tournament Run 10, the replay viewer, the hand
+    summary to the next hand, and the match-end result. Bridge over remote
+    is in `e2e/remote.spec.ts` and holds for whichever seat the browser
+    gets.
+- **Fixed: Esc was lost in the replay viewer.** After End disabled the
+  focused "next" button, focus fell out of the dialog to `<body>` and Esc no
+  longer reached it. `useDialog` now handles Esc on `document` for the
+  topmost open dialog only, so the hand summary under the replay stays open.
+  Covered in `ui/dialogs.test.tsx`. The Hearts pass picker's commit button
+  also gains its 44 px height.
+- **Determinism over wall-clock (F4, T3/T4).**
+  - The 13 sleeps in `server/wsServer.test.ts` are now `vi.waitFor` on the
+    thing waited for. The malformed-JSON case proves the bad frames were
+    processed by a keepalive round trip, instead of waiting 100 ms.
+  - `strategist.test.ts` counts iterations under a stepped clock, not
+    milliseconds.
+  - `testTimeout` drops from 120 s to 15 s. The smoke suite gets its own
+    Vitest project with 90 s, and the slow files carry explicit budgets.
+  - The `ui` project has `setupFiles`, so each file no longer imports
+    `./setup.js`.
+  - The bot-strength tests are documented as fixed-seed determinism checks.
+    Forecaster plays 20 matches and must win at least 45%; it won 14/20.
+    Bridge must score at least 1.2× and win at least 20 of 24 boards; it won
+    24/24.
+  - `npm test` takes about 115 s, up from about 100 s, because of the longer
+    Forecaster sample.
+
 ### Changed — one bot driver, and no game-id branch in the bots (V3_HARDENING_PLAN C3/C4)
 
 - **One driver (C4, K14/P2).** `chooseMoveForPhase(bot, ctx)` in
