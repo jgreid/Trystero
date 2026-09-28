@@ -381,7 +381,9 @@ artifact's PROJECT.md §9.1 numbers directly.
 
 The next release is **3.0.0**, a hardening release for user testing rather
 than a content release. [`V3_HARDENING_PLAN.md`](./V3_HARDENING_PLAN.md) has
-the review findings and the sequenced workstreams; in one line each:
+the review findings and the sequenced workstreams (52 of 58 shipped; the
+2026-09-28 readiness review and the plan to the tag is
+[`V3_RELEASE_READINESS.md`](./V3_RELEASE_READINESS.md)); in one line each:
 
 - **A. Foundations** — one source per fact in the docs, a visible version + build id.
 - **B. Remote play that survives real people** — seat presence, a grace period then bot takeover for an absent seat, leave / abandon / rematch, reconnect that never gives up, StrictMode-safe transport (wire v3).

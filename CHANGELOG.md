@@ -12,6 +12,17 @@ persistence (a Worker restart no longer drops a live table) and a remote
 Playwright spec. The toolchain is brought current: ESLint 10, Vite 8, Vitest 5,
 React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
 
+### Docs — readiness review (2026-09-28)
+
+- `V3_RELEASE_READINESS.md` measures this head (check, slow tier, coverage,
+  Playwright, CI history), records what a fresh review of the shipped code
+  found (R1–R30: the two-tab supersede loop, undetected half-open sockets,
+  a stand-in reverting to a fresh grace on every wake, the solo-player
+  takeover, `abandon` during a hold, the dead-room trap, phone polish, the
+  wall-clock e2e assertion that turned `main` red, the unmeasured Worker
+  coverage, and 40 doc-drift rows) and sequences the rest of 3.0.0 as four
+  gates. No code changes.
+
 ### Added — remote pacing (ROADMAP 3a)
 
 - **Server-side hand-summary pause.** `InProcessServer` takes
