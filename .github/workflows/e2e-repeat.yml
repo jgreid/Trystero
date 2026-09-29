@@ -1,0 +1,114 @@
+name: e2e repeat
+
+# Nightly flake census (V3_RELEASE_READINESS gate 1.4). Every Playwright test
+# runs three times with no retries, on the same production bundle and room
+# server the PR job uses, and bin/e2e-flake-report.ts tallies the attempts
+# into the job summary. The PR job fails a test that passes only on a retry
+# (`failOnFlakyTests`), which is right for a merge gate but turns a 1 %
+# flake into a red `main` once a month with no history behind it; this job
+# is where that history lives.
+#
+# The tally is advisory: the job is green whenever the run completed, and a
+# failure shows up as a "Nightly e2e flake report" issue (opened, or
+# commented on if one is already open), like the weekly bench gate. The job
+# is red only when the run itself broke (no report was written).
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+    inputs:
+      repeats:
+        description: Times to run each test
+        type: number
+        default: 3
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-repeat
+  cancel-in-progress: false
+
+jobs:
+  repeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: write
+    env:
+      REPEATS: ${{ inputs.repeats || 3 }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The same browser cache as ci.yml's e2e job, keyed on the pinned
+      # @playwright/test version.
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      - name: Install Playwright Chromium + system deps
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install Playwright system deps (browsers cached)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Build production bundle
+        run: npm run ui:build
+      - name: Run every e2e test ${{ env.REPEATS }} times, no retries
+        # A failed attempt is what this job measures, so it must not end the
+        # job; the tally step below decides what to show.
+        continue-on-error: true
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-repeat.json
+        run: npx playwright test --repeat-each "$REPEATS" --retries 0 --reporter json
+      - name: Tally the attempts
+        id: tally
+        # Fails (and so does the job) only when e2e-repeat.json is missing:
+        # the run broke before it could measure anything.
+        run: |
+          npx tsx bin/e2e-flake-report.ts e2e-repeat.json | tee flake-report.md >> "$GITHUB_STEP_SUMMARY"
+          npx tsx bin/e2e-flake-report.ts e2e-repeat.json --json > flake-summary.json
+          echo "failed=$(node -p "require('./flake-summary.json').failed")" >> "$GITHUB_OUTPUT"
+      - name: Upload the report and traces
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-repeat
+          path: |
+            e2e-repeat.json
+            flake-report.md
+            test-results/
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: Open or update the tracking issue
+        if: steps.tally.outputs.failed != '0'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('fs');
+            const title = 'Nightly e2e flake report';
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const table = fs.readFileSync('flake-report.md', 'utf8').replace(/^## .*\n/, '');
+            const body = `Run ${run} on \`${context.sha.slice(0, 7)}\`, ${process.env.REPEATS} attempts per test, no retries:\n\n${table}\nTraces for the failed attempts are in the run's \`e2e-repeat\` artifact.`;
+            const { data: open } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo, state: 'open', per_page: 100,
+            });
+            const existing = open.find((i) => i.title === title && !i.pull_request);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner, repo: context.repo.repo, issue_number: existing.number, body,
+              });
+            } else {
+              await github.rest.issues.create({ owner: context.repo.owner, repo: context.repo.repo, title, body });
+            }

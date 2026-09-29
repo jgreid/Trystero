@@ -22,7 +22,8 @@ npm run lint               # eslint src tests bench bin e2e worker/src + root co
 npm test                   # vitest, every project — ~2.5 min, the smoke suite dominates
 npm run test:fast          # the engine and ui projects (~40 s)
 npm run test:slow          # the six slow files: smoke, botStrength, strategist, doubleDummy* ... (~1m40s)
-npm run test:coverage      # the whole suite under v8 coverage → coverage/ (~5 min)
+npm run test:coverage      # the whole suite under v8 coverage → coverage/ (~5 min); per-directory
+                           # floors in vitest.config.ts fail it on a regression (src/ and worker/src)
 npx vitest run tests/<file>          # one file
 npm run ui:build && npm run bundle:check   # production bundle + gzipped size budgets
 npm run test:e2e           # Playwright (starts vite preview + bin/e2e-room-server.ts)
