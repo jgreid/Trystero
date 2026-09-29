@@ -12,6 +12,66 @@ persistence (a Worker restart no longer drops a live table) and a remote
 Playwright spec. The toolchain is brought current: ESLint 10, Vite 8, Vitest 5,
 React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
 
+### Fixed — the browser survives a second tab, a sleeping phone and a dead room (V3_RELEASE_READINESS gate 2, browser half)
+
+- **A second tab no longer fights the first (R1).** Every server closes the
+  socket a reconnect replaces with `4000 'superseded by reconnect'`; the
+  browser transport treated that like any drop and reconnected, which
+  superseded the other tab, which reconnected, every 250 ms for as long as
+  both lived — and burned the household's upgrade budget doing it. The
+  close code is now terminal (`SUPERSEDED_CLOSE_CODE`): the transport stops
+  with `lastClose` saying why, the banner reads "This table is open in
+  another tab or app on this device", and only **take over here** reconnects
+  (`reconnectNow`), superseding the other tab on purpose. The Worker's upgrade
+  limiter is keyed on IP *and* room, so a storm on one table can no longer
+  lock a household out of every other table for the rest of the minute.
+- **A socket that says open but is dead is noticed (R2).** The 45 s keepalive
+  now expects an answer: nothing back within `KEEPALIVE_TIMEOUT_MS` (10 s)
+  drops the socket into the reconnect loop, and any inbound frame proves it
+  alive, not only the `pong`. A tab coming back to the foreground sends a
+  keepalive at once. Before, a phone that slept kept a "live" pill for
+  minutes while every tap went into the void and the seat only turned
+  `away` after the Worker's 10-minute sweep.
+- **A room that never answers has a way out (R6).** After
+  `DEAD_ROOM_ATTEMPTS` (4) first connects with no welcome — a room purged
+  after a day, a wrong address — the banner says the table isn't reachable
+  and offers **keep trying** and **start a new table** (back to local play,
+  the room forgotten). A room that answered once is a reconnect, never
+  "unreachable".
+- **Phones (R13–R20).** `loadState()` / `saveState()` survive a
+  `localStorage` getter that throws (site data blocked: a white page before
+  the error boundary existed). The crash screen gains a plain **Reload** that
+  keeps the saved match. A phone held sideways gets the phone layout (the
+  breakpoints are by width *or* by height under 520 px), and when it is also
+  wide the side panels flank the trick area so the whole trick is above the
+  docked fan at 844 × 390. `touch-action:
+  manipulation` on every control, so a fast second tap plays a card instead
+  of zooming. On a phone the session controls fold into one **session** menu
+  in the header (`useMediaQuery`, one copy in the DOM), so the felt stays on
+  screen above the fan. Eleven sub-44 px controls (the Network tab's pickers
+  and create button, the intro's back / Full rules / Begin, the observation
+  panel's buttons, the tournament summary's) are 44 px tall. "This table is
+  full" says what to do when the seat is held from another browser or app on
+  the same device. The bot watchdog allows `BOT_PREPARE_WATCHDOG_MS` (30 s)
+  while a lazy engine loads, so a slow phone on a slow network is a wait,
+  not a stall. A `?seed=` match no longer overwrites the saved match.
+- Not done here: seat names (R23) need the server to carry a name per seat,
+  an additive wire field; a small cross-layer PR of its own.
+- Tests: `ui/webSocketTransport.test.ts` (a 4000 close before and after the
+  first open, any other code still reconnects, the keepalive deadline and
+  what clears it, the foreground keepalive, `close()` disarms it),
+  `ui/remoteAppRecovery.test.tsx` (the superseded banner and take-over, the
+  unreachable banner and its way out, a room that answered once is never
+  unreachable), `persistence.test.ts` (a throwing getter),
+  `ui/robustness.test.tsx` (the reload button; the load budget),
+  `worker/fetchHandler.test.ts` (another room is not limited),
+  `e2e/mobile.spec.ts` (the trick area and the fan on screen together; a
+  phone held sideways, all four cards of a trick above the fan),
+  `e2e/remote.spec.ts` (a seeded Bridge deal where the browser is the dummy:
+  the e2e room server takes `?seed=` on a room URL; a DOM recorder in the
+  page keeps the evidence, since the bot declarer plays the whole hand out
+  in about a second).
+
 ### Fixed — the table survives evictions, empty rooms and bot bugs (V3_RELEASE_READINESS gate 2, server half)
 
 - **A stand-in survives an eviction (R3).** The room record carries

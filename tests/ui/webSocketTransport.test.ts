@@ -8,6 +8,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  KEEPALIVE_TIMEOUT_MS,
+  SUPERSEDED_CLOSE_CODE,
   WAKE_STALL_MS,
   DEFAULT_RECONNECT_CONFIG,
   WebSocketRemoteTransport,
@@ -630,5 +632,136 @@ describe('WebSocketRemoteTransport: the constant keepalive (D9)', () => {
     instances[0]!.onmessage?.({ data: KEEPALIVE_RESPONSE });
     expect(seen).toEqual([]);
     transport.close();
+  });
+});
+
+describe('WebSocketRemoteTransport: superseded by another connection (R1)', () => {
+  it('a 4000 close is terminal: no reconnect is scheduled, the reason is kept, and reconnectNow() takes the seat back', async () => {
+    const globals = stubBrowserGlobals();
+    const { transport, statuses } = transportWithCapturedStatuses();
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+
+    // The server closes this socket because a second tab connected as the
+    // same player. Before, this scheduled a reconnect, which superseded the
+    // other tab, which reconnected, …: a 250 ms ping-pong for as long as
+    // both tabs lived.
+    instances[0]!.readyState = MockWebSocket.CLOSED;
+    instances[0]!.onclose?.({ code: SUPERSEDED_CLOSE_CODE, reason: 'superseded by reconnect' });
+    expect(transport.status).toBe('error');
+    expect(transport.lastClose).toEqual({ code: SUPERSEDED_CLOSE_CODE, reason: 'superseded by reconnect' });
+    expect(statuses.at(-1)).toBe('error');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(instances).toHaveLength(1);
+
+    // Wake events do not fight the other tab either.
+    globals.win.dispatchEvent(new Event('online'));
+    globals.doc.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(instances).toHaveLength(1);
+
+    // The deliberate way back in.
+    transport.reconnectNow();
+    expect(instances).toHaveLength(2);
+    expect(transport.lastClose).toBeNull();
+    instances[1]!.simulateOpen();
+    expect(transport.status).toBe('open');
+    transport.close();
+    globals.restore();
+  });
+
+  it('a 4000 close before the first open rejects open() instead of retrying', async () => {
+    const { transport } = transportWithCapturedStatuses();
+    const opened = transport.open();
+    instances[0]!.readyState = MockWebSocket.CLOSED;
+    instances[0]!.onclose?.({ code: SUPERSEDED_CLOSE_CODE, reason: 'superseded by reconnect' });
+    await expect(opened).rejects.toThrow(/superseded/);
+    expect(instances).toHaveLength(1);
+  });
+
+  it('any other close code still reconnects, and lastClose says which', async () => {
+    const { transport } = transportWithCapturedStatuses();
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+    instances[0]!.readyState = MockWebSocket.CLOSED;
+    instances[0]!.onclose?.({ code: 1012, reason: 'service restart' });
+    expect(transport.status).toBe('reconnecting');
+    expect(transport.lastClose).toEqual({ code: 1012, reason: 'service restart' });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(instances).toHaveLength(2);
+    instances[1]!.simulateOpen();
+    expect(transport.lastClose).toBeNull();
+  });
+});
+
+describe('WebSocketRemoteTransport: a keepalive that goes unanswered (R2)', () => {
+  it('drops the socket after KEEPALIVE_TIMEOUT_MS with no frame back, and reconnects', async () => {
+    const { transport } = transportWithCapturedStatuses();
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+    transport.keepalive();
+    expect(instances[0]!.sent).toEqual([KEEPALIVE_REQUEST]);
+    await vi.advanceTimersByTimeAsync(KEEPALIVE_TIMEOUT_MS - 1);
+    expect(transport.status).toBe('open');
+    await vi.advanceTimersByTimeAsync(1);
+    // The dead socket is detached and closed; the loop takes over.
+    expect(instances[0]!.readyState).toBe(MockWebSocket.CLOSED);
+    expect(transport.status).toBe('reconnecting');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(instances).toHaveLength(2);
+  });
+
+  it('the pong, or any other inbound frame, clears the deadline', async () => {
+    const { transport } = transportWithCapturedStatuses();
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+    transport.keepalive();
+    await vi.advanceTimersByTimeAsync(KEEPALIVE_TIMEOUT_MS / 2);
+    instances[0]!.onmessage?.({ data: KEEPALIVE_RESPONSE });
+    await vi.advanceTimersByTimeAsync(KEEPALIVE_TIMEOUT_MS);
+    expect(transport.status).toBe('open');
+    expect(instances).toHaveLength(1);
+    // A state push counts too.
+    transport.keepalive();
+    await vi.advanceTimersByTimeAsync(KEEPALIVE_TIMEOUT_MS / 2);
+    instances[0]!.onmessage?.({ data: '{"kind":"pong","clientTimestamp":1,"serverTimestamp":2}' });
+    await vi.advanceTimersByTimeAsync(KEEPALIVE_TIMEOUT_MS);
+    expect(transport.status).toBe('open');
+    // Two beats before an answer keep the first, stricter deadline.
+    transport.keepalive();
+    await vi.advanceTimersByTimeAsync(KEEPALIVE_TIMEOUT_MS / 2);
+    transport.keepalive();
+    await vi.advanceTimersByTimeAsync(KEEPALIVE_TIMEOUT_MS / 2);
+    expect(transport.status).toBe('reconnecting');
+  });
+
+  it('the tab coming back to the foreground sends a keepalive at once while open', async () => {
+    const globals = stubBrowserGlobals();
+    const { transport } = transportWithCapturedStatuses();
+    const opened = transport.open();
+    instances[0]!.simulateOpen();
+    await opened;
+    globals.doc.visibilityState = 'hidden';
+    globals.doc.dispatchEvent(new Event('visibilitychange'));
+    expect(instances[0]!.sent).toEqual([]);
+    globals.doc.visibilityState = 'visible';
+    globals.doc.dispatchEvent(new Event('visibilitychange'));
+    expect(instances[0]!.sent).toEqual([KEEPALIVE_REQUEST]);
+    // And the socket that slept through it is dropped by the deadline.
+    await vi.advanceTimersByTimeAsync(KEEPALIVE_TIMEOUT_MS);
+    expect(transport.status).toBe('reconnecting');
+    // `close()` disarms a pending deadline.
+    await vi.advanceTimersByTimeAsync(100);
+    instances[1]!.simulateOpen();
+    transport.keepalive();
+    transport.close();
+    await vi.advanceTimersByTimeAsync(KEEPALIVE_TIMEOUT_MS);
+    expect(transport.status).toBe('closed');
+    expect(instances).toHaveLength(2);
+    globals.restore();
   });
 });

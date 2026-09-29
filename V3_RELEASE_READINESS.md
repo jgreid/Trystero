@@ -210,22 +210,22 @@ focused days.
 Acceptance: `main` green; the gate's JSON artifact exists; a coverage drop of
 2 pp in `src/server` fails CI.
 
-### Gate 2 — survives a phone (3–4 days) — server half shipped 2026-09-29 (2.3, 2.4, 2.5, 2.7 and 2.1's server half); browser half open
+### Gate 2 — survives a phone (3–4 days) — shipped 2026-09-29 in two PRs (server half: 2.3, 2.4, 2.5, 2.7; browser half: 2.1, 2.2, 2.6, 2.8, 2.9)
 
 *Proves: DoD item 2 holds against what phones actually do, not against
 Chromium's offline switch.*
 
 | # | Item | Closes | Days |
 |---|---|---|---|
-| 2.1 | Close code 4000 is terminal in the transport, with the "open in another tab / take over" notice; superseded attachments marked `released`; upgrade limiter keyed on IP + room. — server half **shipped** (the superseded socket is released before its 4000 close); the transport and the limiter are the browser session's | R1 | 0.7 |
-| 2.2 | Pong deadline and `bufferedAmount` watchdog; keepalive on visible. | R2 | 0.5 |
+| 2.1 | Close code 4000 is terminal in the transport, with the "open in another tab / take over" notice; superseded attachments marked `released`; upgrade limiter keyed on IP + room. — **shipped** (the superseded socket is released before its 4000 close; the transport treats 4000 as terminal with a "take over here" button; the upgrade limiter is keyed on IP + room) | R1 | 0.7 |
+| 2.2 | Pong deadline and `bufferedAmount` watchdog; keepalive on visible. — **shipped** (`KEEPALIVE_TIMEOUT_MS` 10 s, cleared by any inbound frame; a keepalive on `visibilitychange` → visible. No `bufferedAmount` watchdog: a socket that cannot deliver gets no answer either, so the one deadline covers it) | R2 | 0.5 |
 | 2.3 | Persist `left` / `standIn` per id; `restoreRoom` takes over at once for them; `leave` closes the socket server-side and marks it released; cap on `getWebSockets().length`. — **shipped** (the record's `standIns` = the steward's `expiredAway()`, persisted on every takeover / stand-down / deferral; `armAllAway(expired)` takes them over on the first tick. A `leave` does not close the socket — K8 needs it open for a later `join` — but flags its attachment `left`: a wake gives it no sink, it counts toward the cap, and the sweep closes it once silent) | R3, R10 | 0.7 |
 | 2.4 | Decide and implement the solo-player policy (recommended: no takeover while nobody else is at the table). **Decided 2026-09-29: pause** — no takeover while no other seated human has a sink and no spectator is subscribed. — **shipped** (deferred until the audience changes; a stand-in already playing keeps playing) | R4 | 0.3 |
 | 2.5 | `abandon` during a hold adopts the deferred scores. — **shipped** | R5 | 0.2 |
-| 2.6 | Dead-room escape: banner with "start a new table" after N failed first connects; `mode: 'remote'` persisted only after a welcome. | R6 | 0.4 |
+| 2.6 | Dead-room escape: banner with "start a new table" after N failed first connects; `mode: 'remote'` persisted only after a welcome. — **shipped** (`DEAD_ROOM_ATTEMPTS` = 4, with **keep trying** beside it. The mode is still persisted as before: a reload during an outage must come back to the room, and the escape covers the next-day case) | R6 | 0.4 |
 | 2.7 | Bot sink `receive` guarded; `broadcastState` isolates each sink; bot ids tagged in logs and refused on the URL. — **shipped** (plus the innermost net: `LocalClient` plays the fallback move when its strategy throws) | R8, R9 | 0.3 |
-| 2.8 | Phone polish in one pass: `localStorage` getter guard, crash-screen reload, landscape query, header menu on phones, the six tap targets, `touch-action`, the webview copy, the watchdog exemption, seat names. | R13–R20, R23 | 0.8 |
-| 2.9 | Tests for every row above (the "Test" column in §3.1) plus the two mobile e2e assertions and a seeded Bridge remote case. | R27, R28 | folded in |
+| 2.8 | Phone polish in one pass: `localStorage` getter guard, crash-screen reload, landscape query, header menu on phones, the six tap targets, `touch-action`, the webview copy, the watchdog exemption, seat names. — **shipped** except seat names (R23): they need the server to carry a name per seat (an additive wire field), a small cross-layer PR of its own | R13–R20, R23 | 0.8 |
+| 2.9 | Tests for every row above (the "Test" column in §3.1) plus the two mobile e2e assertions and a seeded Bridge remote case. — **shipped** (the mobile spec asserts the trick area and the fan on screen together, and a phone held sideways with the whole trick above the fan; the e2e room server takes `?seed=` and the Bridge remote spec plays a seeded deal where the browser is the dummy, so that path runs every time) | R27, R28 | folded in |
 
 Acceptance: the new tests pass; `e2e/remote.spec.ts` gains a two-tab case and
 a swallowed-ping case; `npm run check` and `npm test` green; the 99 golden

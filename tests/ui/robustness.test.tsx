@@ -8,7 +8,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
-import { BOT_WATCHDOG_MS, useMatch } from '../../src/ui/hooks/useMatch.js';
+import { BOT_PREPARE_WATCHDOG_MS, BOT_WATCHDOG_MS, useMatch } from '../../src/ui/hooks/useMatch.js';
 import { ErrorBoundary } from '../../src/ui/components/ErrorBoundary.js';
 import { App } from '../../src/ui/App.js';
 import { DEFAULT_SETTINGS, saveState } from '../../src/ui/data/persistence.js';
@@ -56,6 +56,8 @@ describe('useMatch bot failures (E7)', () => {
     vi.useFakeTimers();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     // A lazy engine that never loads: the turn effect waits on it forever.
+    // While a load is in flight the watchdog allows BOT_PREPARE_WATCHDOG_MS
+    // (a slow phone on a slow network is a wait, not a stall, R20).
     const prepare = vi.fn(() => new Promise<void>(() => {}));
     random.prepare = prepare;
     try {
@@ -67,12 +69,17 @@ describe('useMatch bot failures (E7)', () => {
       act(() => {
         vi.advanceTimersByTime(BOT_WATCHDOG_MS + 10);
       });
+      // The ordinary budget is not enough to count a load as a stall.
+      expect(prepare).toHaveBeenCalledTimes(1);
+      act(() => {
+        vi.advanceTimersByTime(BOT_PREPARE_WATCHDOG_MS - BOT_WATCHDOG_MS);
+      });
       // First strike: the turn is re-scheduled (prepare asked again), no move yet.
       expect(result.current.hand).toBe(before);
       expect(prepare.mock.calls.length).toBeGreaterThan(1);
       expect(onBotError).not.toHaveBeenCalled();
       act(() => {
-        vi.advanceTimersByTime(BOT_WATCHDOG_MS + 10);
+        vi.advanceTimersByTime(BOT_PREPARE_WATCHDOG_MS + 10);
       });
       expect(onBotError).toHaveBeenCalledWith(expect.objectContaining({ kind: 'stalled' }));
       const after = result.current.hand;
@@ -80,6 +87,26 @@ describe('useMatch bot failures (E7)', () => {
     } finally {
       delete random.prepare;
     }
+  });
+});
+
+describe('the crash screen', () => {
+  function Boom(): never {
+    throw new Error('render exploded');
+  }
+  it('offers a plain reload that keeps the saved match (R14)', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    window.localStorage.setItem('trystero:v1', '{"version":1,"settings":{}}');
+    render(
+      <ErrorBoundary>
+        <Boom />
+      </ErrorBoundary>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^reload$/i }));
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem('trystero:v1')).not.toBeNull();
   });
 });
 

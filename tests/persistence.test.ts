@@ -141,6 +141,22 @@ describe('persistence: settings round-trip', () => {
     }
   });
 
+  it('a localStorage getter that throws (site data blocked) reads as no save and saves nowhere, without throwing', () => {
+    // Chrome and Firefox raise SecurityError on the getter itself when the
+    // site's data is blocked; before the guard this was a white page (R13).
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        get localStorage(): Storage {
+          throw new Error('SecurityError: access denied');
+        },
+      },
+      configurable: true,
+      writable: true,
+    });
+    expect(loadState()).toBeNull();
+    expect(() => saveState({ version: 1, settings: DEFAULT_SETTINGS })).not.toThrow();
+  });
+
   it('survives malformed JSON without throwing', () => {
     window.localStorage.setItem('trystero:v1', '{not valid json');
     expect(loadState()).toBeNull();

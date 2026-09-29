@@ -71,7 +71,7 @@ export function IntroStage({
         <button
           type="button"
           onClick={onBack}
-          className="t-hover-text rounded-sm px-2 py-1 text-[11px] uppercase tracking-widest transition-colors"
+          className="t-hover-text min-h-11 rounded-sm px-2 py-1 text-[11px] uppercase tracking-widest transition-colors"
           style={{
             color: 'var(--t-text-fade)',
             fontFamily: 'Outfit, sans-serif',
@@ -166,7 +166,7 @@ export function IntroStage({
           <button
             type="button"
             onClick={onOpenRules}
-            className="t-hover-outline rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
+            className="t-hover-outline min-h-11 rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
             style={{
               background: 'transparent',
               color: 'var(--t-text-muted)',
@@ -181,7 +181,7 @@ export function IntroStage({
         <button
           type="button"
           onClick={onBegin}
-          className="t-hover-fill rounded-md border px-6 py-2 text-sm font-semibold uppercase tracking-widest transition-colors"
+          className="t-hover-fill min-h-11 rounded-md border px-6 py-2 text-sm font-semibold uppercase tracking-widest transition-colors"
           style={{
             background: 'transparent',
             color: 'var(--t-gold-bright)',

@@ -25,7 +25,7 @@ export class MockWebSocket {
   public onopen: ((ev?: unknown) => void) | null = null;
   public onmessage: ((ev: { data: unknown }) => void) | null = null;
   public onerror: ((ev?: unknown) => void) | null = null;
-  public onclose: ((ev?: unknown) => void) | null = null;
+  public onclose: ((ev?: { code?: number; reason?: string }) => void) | null = null;
   /** Every frame the transport wrote, in order. */
   public readonly sent: string[] = [];
 

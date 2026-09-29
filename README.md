@@ -340,7 +340,8 @@ UI, node (tests/ui/ + tests/{handoff,persistence,replay,tournament})
 UI, jsdom (tests/ui/*.tsx)
   components      — LiveAnnouncer ARIA, SpeechBubble, ShortcutsHint, PostHorn, show-all-hands warning
   networkTab, remoteTrickHold, remoteMatchReconnect, remoteAppStrictMode, remoteAppConnection,
-  remoteAppConnectionLost, remoteApp (leave / end match / play again / identity), remotePassResubmit,
+  remoteAppConnectionLost, remoteAppRecovery (superseded by another tab; a room that never answers),
+  remoteApp (leave / end match / play again / identity), remotePassResubmit,
   remoteAppUx (error copy + actions, queued move, remote Settings, copy diagnostics),
   localUx (deal seeds, crash screen, Play online, theme in remote mode),
   localLoop (useMatch pacing / hold / pause-step / reset / advance, useSettings, keyboard paths, StrictMode App),

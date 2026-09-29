@@ -288,6 +288,19 @@ the e2e room server answer it the same way. The JSON `ping` above stays for
 callers that want a timestamped round trip; older browsers that still send
 it keep working.
 
+The browser also uses it to detect a socket that is dead but says open (a
+phone that slept, a network that went silent with no `offline` event): a
+keepalive with nothing back within 10 s (`KEEPALIVE_TIMEOUT_MS`) drops the
+socket into the reconnect loop, and a tab coming back to the foreground sends
+one at once. Any inbound frame proves the socket alive, not only the `pong`.
+
+**Superseded.** A second connection for the same `playerId` replaces the
+first, which every server closes with `4000 'superseded by reconnect'`. The
+browser treats that code as terminal: it does not reconnect (two tabs of one
+player would otherwise supersede each other every backoff), shows "this
+table is open in another tab or app on this device", and only a deliberate
+"take over here" reconnects — superseding the other tab in turn.
+
 ## Server → Client
 
 ```ts

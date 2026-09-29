@@ -98,7 +98,7 @@ export function TournamentSummary({
             <button
               type="button"
               onClick={onRunAgain}
-              className="t-hover-fill rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
+              className="t-hover-fill min-h-11 rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
               style={{
                 background: 'transparent',
                 color: 'var(--t-gold-bright)',
@@ -113,7 +113,7 @@ export function TournamentSummary({
           <button
             type="button"
             onClick={onClose}
-            className="t-hover-outline rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
+            className="t-hover-outline min-h-11 rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
             style={{
               background: 'transparent',
               color: 'var(--t-text-muted)',

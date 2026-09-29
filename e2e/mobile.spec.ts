@@ -5,7 +5,10 @@
 //   - the four cards of a trick never overlap (also at 320 px);
 //   - the hand fan is on screen without scrolling (it sticks to the bottom);
 //   - a fan card is a ≥ 44 px tap target;
-//   - the Settings modal fits the screen on every tab.
+//   - the Settings modal fits the screen on every tab;
+//   - the trick area and the fan are on screen together (R16);
+//   - a phone held sideways gets the phone layout, with the whole trick
+//     above the fan (R15).
 
 import { expect, test, type Page } from '@playwright/test';
 
@@ -128,6 +131,60 @@ test.describe('phone layout', () => {
       expect(box.x, `${tab}: modal starts off-screen`).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, `${tab}: modal wider than the screen`).toBeLessThanOrEqual(viewport.width);
       await noHorizontalScroll(page, `settings / ${tab}`);
+    }
+  });
+
+  test('the trick area and the fan are on screen together while a trick is in play', async ({ page }) => {
+    // The fan sticks to the bottom; the felt above it must still show the
+    // cards being played without a scroll (R16: a header that wraps to three
+    // rows on a phone used to push the trick area under the fan).
+    await openFresh(page);
+    await startWhist(page);
+    await page.getByRole('button', { name: /^Play / }).first().click();
+    const trick = page.getByTestId('trick-card').first();
+    await expect(trick).toBeVisible({ timeout: 15_000 });
+    const viewport = page.viewportSize()!;
+    const fanBox = (await page.getByRole('group', { name: /Your hand: \d+ cards/ }).boundingBox())!;
+    const trickBox = (await trick.boundingBox())!;
+    expect(trickBox.y).toBeGreaterThanOrEqual(0);
+    expect(trickBox.y + trickBox.height, 'the trick card must sit above the fan').toBeLessThanOrEqual(fanBox.y + 1);
+    expect(fanBox.y + fanBox.height).toBeLessThanOrEqual(viewport.height + 1);
+  });
+
+  test('a phone held sideways gets the phone layout too (844 × 390)', async ({ page }) => {
+    // Wider than the tablet breakpoint, but with no room for the three-column
+    // felt and a fan below it: the height query keeps the stacked layout (R15).
+    await page.setViewportSize({ width: 844, height: 390 });
+    await openFresh(page);
+    await startWhist(page);
+    await noHorizontalScroll(page, 'landscape table');
+    const fan = page.getByRole('group', { name: /Your hand: 13 cards/ });
+    await expect(fan).toBeVisible();
+    const fanBox = (await fan.boundingBox())!;
+    expect(fanBox.y + fanBox.height).toBeLessThanOrEqual(390 + 1);
+    // The phone layout, not the desktop felt: the fan is docked, the felt has
+    // no 420 px floor, and the side panels flank the trick area so that it
+    // fits above the fan in the height that is left.
+    const dock = page.locator('.t-fan-dock').first();
+    expect(await dock.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
+    const felt = page.locator('.t-felt').first();
+    const grid = await felt.evaluate((el) => ({
+      minHeight: getComputedStyle(el).minHeight,
+      areas: getComputedStyle(el).gridTemplateAreas,
+    }));
+    expect(grid.minHeight).toBe('0px');
+    expect(grid.areas).toMatch(/"north trick east"/);
+    // Every card of the trick, not only the led one, is above the fan: play
+    // until a trick is complete and check all four.
+    const boxes = await fullTrickBoxes(page);
+    for (const box of boxes) {
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, 'a trick card must sit above the fan').toBeLessThanOrEqual(fanBox.y + 1);
+    }
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        expect(overlap(boxes[i]!, boxes[j]!), `trick cards ${i} and ${j} overlap sideways`).toBe(false);
+      }
     }
   });
 
