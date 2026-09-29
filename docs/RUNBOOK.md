@@ -63,6 +63,13 @@ its `status`:
 Also useful:
 - `stand-in` / `stand-down`: a player went away for 90 s and a bot took the
   seat, then they came back.
+- `stand-in-deferred`: a player went away for 90 s but nobody else is at the
+  table (no other human connected, no spectator), so the table waits for
+  them instead of having bots play it out; the takeover happens the moment
+  someone arrives.
+- `room-refused` with `reason: bot id`: an upgrade carried one of the room's
+  own fill-bot ids (they are credentials for those seats and never leave the
+  Worker); it was refused with 403.
 - `room-woken`: a hibernated room (quiet, sockets still open) came back into
   memory for the next message. Normal; `restored: false` means it had no
   record (only watchers).

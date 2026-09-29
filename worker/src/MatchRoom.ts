@@ -186,6 +186,13 @@ export interface PersistedRoom {
   readonly botCount: number;
   /** Ids of the server-side bots already bound to seats (resume via `rejoin`). */
   readonly botIds: readonly string[];
+  /**
+   * Seated humans whose away grace has run out (a stand-in plays the seat,
+   * or the takeover waits for an audience): a restore takes those seats over
+   * again at once instead of waiting a fresh grace after every eviction.
+   * Absent in records written before it existed.
+   */
+  readonly standIns?: readonly string[];
   /** Last inbound activity (ms epoch) at the time of the write; drives the purge. */
   readonly lastActivity: number;
   readonly snapshot: ServerSnapshot;
@@ -209,6 +216,12 @@ export interface SocketAttachment {
   readonly over: boolean;
   /** The room closed it (a release): its late close event must not wake the room. */
   readonly released: boolean;
+  /**
+   * Its player sent `leave` and it has not identified itself since: it holds
+   * no sink, and a wake must not hand it one (the seat may be a stand-in's).
+   * Absent in attachments written before it existed.
+   */
+  readonly left?: boolean;
   /** The room, for a wake with neither a record nor a marker (DEV_MODE). */
   readonly gameId: string;
   readonly matchId: string;
@@ -359,10 +372,19 @@ export class MatchRoom implements DurableObject {
     // (net size change: zero), so it is exempt — otherwise a seated player
     // whose connection half-opened could be locked out of a spectator-full
     // room until the stale socket's close finally fired.
+    // A fill bot's id is the credential for its seat (the server routes a
+    // `rejoin` for it as a resume); it never leaves this object, so a
+    // request carrying one is not the bot.
+    if (this.botIds.includes(playerId)) {
+      logEvent('room-refused', { room: this.matchKey, reason: 'bot id', player: playerTag(playerId) });
+      return new Response('forbidden', { status: 403 });
+    }
     const asSpectator = url.searchParams.get('role') === 'spectator';
     if (!this.socketsByPlayer.has(playerId)) {
       const spectators = this.spectatorSockets.size;
-      const players = this.socketsByPlayer.size - spectators;
+      // Sockets whose player left the table stay open until their client
+      // closes them (or the sweep does); they hold no sink but still count.
+      const players = this.socketsByPlayer.size - spectators + this.leftSockets().length;
       if (asSpectator ? spectators >= MAX_SPECTATOR_SOCKETS : players >= MAX_PLAYER_SOCKETS) {
         logEvent('room-full', { room: this.matchKey, role: asSpectator ? 'spectator' : 'player' });
         return new Response(asSpectator ? 'too many spectators' : 'room full', { status: 503 });
@@ -384,6 +406,7 @@ export class MatchRoom implements DurableObject {
       lastSeen: Date.now(),
       over: false,
       released: false,
+      left: false,
       gameId,
       matchId,
       botCount: this.botCount,
@@ -458,7 +481,20 @@ export class MatchRoom implements DurableObject {
         if (now - seen >= IDLE_TIMEOUT_MS) this.dropSilentSocket(ws, playerId);
         else nextCheck = Math.min(nextCheck, seen + IDLE_TIMEOUT_MS);
       }
-      if (this.socketsByPlayer.size > 0) {
+      // A socket whose player left holds no sink, so it is not a seat going
+      // away; it is just closed once silent, like any other.
+      for (const ws of this.leftSockets()) {
+        const seen = this.lastHeard(ws);
+        if (now - seen >= IDLE_TIMEOUT_MS) {
+          updateAttachment(ws, { released: true });
+          try {
+            ws.close(1001, 'idle timeout');
+          } catch {
+            /* already closing/closed */
+          }
+        } else nextCheck = Math.min(nextCheck, seen + IDLE_TIMEOUT_MS);
+      }
+      if (this.socketsByPlayer.size > 0 || this.leftSockets().length > 0) {
         await this.state.storage.setAlarm(nextCheck);
         return;
       }
@@ -571,6 +607,10 @@ export class MatchRoom implements DurableObject {
     }
     const first = live[0]?.[1];
     if (first === undefined) return;
+    // A socket whose player left the table (and has not identified itself
+    // since) helps decide which room to rebuild, but gets no sink: the seat
+    // may be a stand-in's now, and a sink would stand it down for nobody.
+    const attachable = live.filter(([, a]) => a.left !== true);
     const saved = await this.state.storage.get<PersistedRoom>(ROOM_STORAGE_KEY);
     const restored =
       saved !== undefined &&
@@ -586,12 +626,12 @@ export class MatchRoom implements DurableObject {
     }
     // (`this.server` was set by the restore or the boot above.)
     const server = this.server as InProcessServer | null;
-    for (const [ws, a] of live) {
-      this.lastActivity = Math.max(this.lastActivity, a.lastSeen);
+    for (const [, a] of live) this.lastActivity = Math.max(this.lastActivity, a.lastSeen);
+    for (const [ws, a] of attachable) {
       this.attachSink(ws, a.playerId, a.spectator);
       if (a.watching) server?.resubscribe(a.playerId);
     }
-    logEvent('room-woken', { room: this.matchKey, sockets: live.length, restored });
+    logEvent('room-woken', { room: this.matchKey, sockets: attachable.length, restored });
   }
 
   /** Hibernation API: a message on one of this room's sockets. */
@@ -604,8 +644,9 @@ export class MatchRoom implements DurableObject {
   async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
     // The close answering a release (idle, match over, purge) is not an
     // event for a room that no longer exists.
-    if (this.server === null && attachmentOf(ws)?.released !== true) await this.wakeIfHibernated(ws);
-    const playerId = attachmentOf(ws)?.playerId ?? '';
+    const closing = attachmentOf(ws);
+    if (this.server === null && closing?.released !== true && closing?.left !== true) await this.wakeIfHibernated(ws);
+    const playerId = closing?.playerId ?? '';
     logEvent('socket-close', { room: this.matchKey, player: playerTag(playerId), code, reason });
     this.releaseSocket(ws, playerId);
     try {
@@ -744,13 +785,15 @@ export class MatchRoom implements DurableObject {
     }
     // Every human is away until they reconnect: start their grace now. The
     // connection that triggered this restore cancels its own a moment later
-    // (attachSink → noteReconnect).
+    // (attachSink → noteReconnect). A seat whose grace had already run out
+    // when the record was written is taken over again at once (R3).
     this.steward = attachSeatSteward(server, this.stewardOptions(def));
-    this.steward.armAllAway();
+    this.steward.armAllAway(saved.standIns ?? []);
     logEvent('room-restored', {
       room: this.matchKey,
       stateVersion: saved.snapshot.stateVersion,
       seated: saved.snapshot.seatBindings.length,
+      standIns: (saved.standIns ?? []).length,
     });
     return true;
   }
@@ -764,11 +807,19 @@ export class MatchRoom implements DurableObject {
       onError: (err: unknown, playerId: string) => {
         logError('stand-in-move-failed', { room: this.matchKey, player: playerTag(playerId), err: errorMessage(err) });
       },
+      // Each is a change to what the record carries (`standIns`); the seat
+      // itself may not commit anything for a while (a stand-in off turn).
       onTakeover: (playerId: string, seat: number) => {
         logEvent('stand-in', { room: this.matchKey, player: playerTag(playerId), seat });
+        this.persist();
       },
       onStandDown: (playerId: string, seat: number) => {
         logEvent('stand-down', { room: this.matchKey, player: playerTag(playerId), seat });
+        this.persist();
+      },
+      onDeferred: (playerId: string, seat: number) => {
+        logEvent('stand-in-deferred', { room: this.matchKey, player: playerTag(playerId), seat });
+        this.persist();
       },
     };
   }
@@ -787,6 +838,11 @@ export class MatchRoom implements DurableObject {
       rng: mulberry32(crypto.getRandomValues(new Uint32Array(1))[0]!),
       handSummaryMs: HAND_SUMMARY_MS,
       onCommit: () => this.persist(),
+      // A sink that throws (every socket sink guards its own send, so this
+      // is a bot client's bug) is logged; the broadcast reaches the others.
+      onSinkError: (err: unknown, playerId: string) => {
+        logError('sink-threw', { room: this.matchKey, player: playerTag(playerId), err: errorMessage(err) });
+      },
     };
   }
 
@@ -796,7 +852,7 @@ export class MatchRoom implements DurableObject {
       seed: crypto.getRandomValues(new Uint32Array(1))[0]!,
       moveDelayMs: BOT_MOVE_DELAY_MS,
       onError: (err: unknown, botId: string) => {
-        logError('bot-move-failed', { room: this.matchKey, bot: botId, err: errorMessage(err) });
+        logError('bot-move-failed', { room: this.matchKey, bot: playerTag(botId), err: errorMessage(err) });
       },
     };
   }
@@ -857,6 +913,7 @@ export class MatchRoom implements DurableObject {
       matchId: this.matchId,
       botCount: this.botCount,
       botIds: this.botIds,
+      standIns: this.steward?.expiredAway() ?? [],
       lastActivity: this.lastActivity,
       snapshot: server.snapshot(),
     };
@@ -902,6 +959,10 @@ export class MatchRoom implements DurableObject {
     // guard in releaseSocket keeps it from disconnecting this one.
     const previous = this.socketsByPlayer.get(playerId);
     if (previous !== undefined && previous !== ws) {
+      // Released, like a socket the room closed: a wake must never hand it a
+      // sink again, and its late close must not wake the room (R1's server
+      // half; the browser treats the 4000 as terminal on its side).
+      updateAttachment(previous, { released: true });
       try {
         previous.close(4000, 'superseded by reconnect');
       } catch {
@@ -911,6 +972,7 @@ export class MatchRoom implements DurableObject {
     this.socketsByPlayer.set(playerId, ws);
     if (asSpectator) this.spectatorSockets.add(playerId);
     else this.spectatorSockets.delete(playerId);
+    if (attachmentOf(ws)?.left === true) updateAttachment(ws, { left: false });
 
     // The player is back (or was never away): cancel a running grace or
     // stand the stand-in down BEFORE this socket becomes the sink.
@@ -1092,7 +1154,7 @@ export class MatchRoom implements DurableObject {
     if (kind === 'leave' && this.socketsByPlayer.get(playerId) === ws) {
       this.socketsByPlayer.delete(playerId);
       this.spectatorSockets.delete(playerId);
-      updateAttachment(ws, { watching: false });
+      updateAttachment(ws, { watching: false, left: true });
     }
     // A human is seated — top the table up with the configured bots so the
     // match can deal without waiting for four real connections.
@@ -1117,6 +1179,16 @@ export class MatchRoom implements DurableObject {
     const options = this.botFillOptions(this.def);
     this.botIds = mintBotIds(count, options.seed);
     this.botFill = fillSeatsWithBots(server, { ...options, count, ids: this.botIds });
+  }
+
+  /** Open sockets whose player sent `leave` and has not identified itself since. */
+  private leftSockets(): WebSocket[] {
+    const active = new Set(this.socketsByPlayer.values());
+    return this.state.getWebSockets().filter((ws) => {
+      if (active.has(ws)) return false;
+      const a = attachmentOf(ws);
+      return a !== null && a.left === true && !a.released;
+    });
   }
 
   /**

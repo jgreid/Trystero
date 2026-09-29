@@ -83,6 +83,9 @@ function restartRoom(gameId: string, roomId: string): boolean {
   if (!old || !def) return false;
   const snapshot = JSON.parse(JSON.stringify(old.server.snapshot())) as ReturnType<InProcessServer['snapshot']>;
   const botIds = old.bots.botIds;
+  // What MatchRoom's record carries besides the snapshot: the seats whose
+  // grace had run out are taken over again at once after the restart.
+  const expired = old.steward.expiredAway();
   // Forget the room first, so the sockets' closes release nothing live.
   rooms.delete(key);
   old.bots.stop();
@@ -93,7 +96,7 @@ function restartRoom(gameId: string, roomId: string): boolean {
   const server = InProcessServer.restore({ def, rng: mulberry32(seed), handSummaryMs: HAND_SUMMARY_MS }, snapshot);
   const bots = fillSeatsWithBots(server, { def, count: botIds.length, seed, resume: botIds });
   const steward = attachSeatSteward(server, { def, awayGraceMs: AWAY_GRACE_MS, seed: seed ^ 0x5eed });
-  steward.armAllAway();
+  steward.armAllAway(expired);
   rooms.set(key, { server, bots, steward, sockets: new Map<string, WebSocket>() });
   return true;
 }

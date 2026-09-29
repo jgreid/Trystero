@@ -6,6 +6,7 @@
 // `reason: 'complete'`.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { finalizeHand } from '../../src/core/engine.js';
 import { whist } from '../../src/games/index.js';
 import { InProcessServer } from '../../src/server/InProcessServer.js';
 import { mulberry32 } from '../../src/modules/prng.js';
@@ -102,7 +103,7 @@ describe('abandon', () => {
     expect('abandonedBy' in table().server.snapshot()).toBe(false);
   });
 
-  it('drops a hand-summary hold in progress: the deferred deal never lands', async () => {
+  it('during a hand-summary hold: the scored hand counts, the deferred deal never lands (R5)', async () => {
     vi.useFakeTimers();
     const server = new InProcessServer({ def: whist, rng: mulberry32(11), handSummaryMs: 1000, targetScore: 500 });
     const inboxes: Inbox[] = [];
@@ -124,14 +125,30 @@ describe('abandon', () => {
       });
     }
     for (const c of clients) c.join();
-    // The bots play the first hand out synchronously into the summary hold.
+    // The bots play the first hand out synchronously into the summary hold:
+    // the felt shows the scored hand against the PRE-hand totals, and the
+    // post-hand totals sit in the deferred match.
     expect(server.isHoldingHandSummary()).toBe(true);
-    const handNumber = server.getMatch().handNumber;
+    const held = server.snapshot();
+    expect(held.hand?.phase.kind).toBe('scoring');
+    const scored = finalizeHand(whist, held.hand!, held.match);
+    expect(held.pendingAdvance?.match.cumulativeScores).toEqual(scored.cumulativeScores);
+    expect(scored.cumulativeScores).not.toEqual(held.match.cumulativeScores);
+
     server.handle({ kind: 'abandon', playerId: 'b0' });
     expect(server.isHoldingHandSummary()).toBe(false);
     await vi.advanceTimersByTimeAsync(5000);
-    expect(server.getMatch().handNumber).toBe(handNumber);
-    expect(inboxes[1]!.at(-1)).toMatchObject({ kind: 'matchOver', reason: 'abandoned', abandonedBy: 0 });
+    // What the match ended on: the hand that was scored, not the one before
+    // it — the same totals a match reaching its target would report — and
+    // the felt still shows that scored hand (no deal landed).
+    const over = inboxes[1]!.at(-1);
+    expect(over).toMatchObject({ kind: 'matchOver', reason: 'abandoned', abandonedBy: 0 });
+    expect(over?.kind === 'matchOver' && over.finalScores).toEqual(scored.cumulativeScores);
+    expect(server.getMatch().handNumber).toBe(scored.handNumber);
+    expect(server.snapshot().hand?.phase.kind).toBe('scoring');
+    expect(server.snapshot().hand).toEqual(held.hand);
+    const finalState = inboxes[1]!.filter((m) => m.kind === 'state').at(-1);
+    expect(finalState?.kind === 'state' && finalState.match.cumulativeScores).toEqual(scored.cumulativeScores);
   });
 });
 

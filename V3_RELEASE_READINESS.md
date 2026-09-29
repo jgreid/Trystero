@@ -210,20 +210,20 @@ focused days.
 Acceptance: `main` green; the gate's JSON artifact exists; a coverage drop of
 2 pp in `src/server` fails CI.
 
-### Gate 2 — survives a phone (3–4 days)
+### Gate 2 — survives a phone (3–4 days) — server half shipped 2026-09-29 (2.3, 2.4, 2.5, 2.7 and 2.1's server half); browser half open
 
 *Proves: DoD item 2 holds against what phones actually do, not against
 Chromium's offline switch.*
 
 | # | Item | Closes | Days |
 |---|---|---|---|
-| 2.1 | Close code 4000 is terminal in the transport, with the "open in another tab / take over" notice; superseded attachments marked `released`; upgrade limiter keyed on IP + room. | R1 | 0.7 |
+| 2.1 | Close code 4000 is terminal in the transport, with the "open in another tab / take over" notice; superseded attachments marked `released`; upgrade limiter keyed on IP + room. — server half **shipped** (the superseded socket is released before its 4000 close); the transport and the limiter are the browser session's | R1 | 0.7 |
 | 2.2 | Pong deadline and `bufferedAmount` watchdog; keepalive on visible. | R2 | 0.5 |
-| 2.3 | Persist `left` / `standIn` per id; `restoreRoom` takes over at once for them; `leave` closes the socket server-side and marks it released; cap on `getWebSockets().length`. | R3, R10 | 0.7 |
-| 2.4 | Decide and implement the solo-player policy (recommended: no takeover while nobody else is at the table). **Decided 2026-09-29: pause** — no takeover while no other seated human has a sink and no spectator is subscribed. | R4 | 0.3 |
-| 2.5 | `abandon` during a hold adopts the deferred scores. | R5 | 0.2 |
+| 2.3 | Persist `left` / `standIn` per id; `restoreRoom` takes over at once for them; `leave` closes the socket server-side and marks it released; cap on `getWebSockets().length`. — **shipped** (the record's `standIns` = the steward's `expiredAway()`, persisted on every takeover / stand-down / deferral; `armAllAway(expired)` takes them over on the first tick. A `leave` does not close the socket — K8 needs it open for a later `join` — but flags its attachment `left`: a wake gives it no sink, it counts toward the cap, and the sweep closes it once silent) | R3, R10 | 0.7 |
+| 2.4 | Decide and implement the solo-player policy (recommended: no takeover while nobody else is at the table). **Decided 2026-09-29: pause** — no takeover while no other seated human has a sink and no spectator is subscribed. — **shipped** (deferred until the audience changes; a stand-in already playing keeps playing) | R4 | 0.3 |
+| 2.5 | `abandon` during a hold adopts the deferred scores. — **shipped** | R5 | 0.2 |
 | 2.6 | Dead-room escape: banner with "start a new table" after N failed first connects; `mode: 'remote'` persisted only after a welcome. | R6 | 0.4 |
-| 2.7 | Bot sink `receive` guarded; `broadcastState` isolates each sink; bot ids tagged in logs and refused on the URL. | R8, R9 | 0.3 |
+| 2.7 | Bot sink `receive` guarded; `broadcastState` isolates each sink; bot ids tagged in logs and refused on the URL. — **shipped** (plus the innermost net: `LocalClient` plays the fallback move when its strategy throws) | R8, R9 | 0.3 |
 | 2.8 | Phone polish in one pass: `localStorage` getter guard, crash-screen reload, landscape query, header menu on phones, the six tap targets, `touch-action`, the webview copy, the watchdog exemption, seat names. | R13–R20, R23 | 0.8 |
 | 2.9 | Tests for every row above (the "Test" column in §3.1) plus the two mobile e2e assertions and a seeded Bridge remote case. | R27, R28 | folded in |
 

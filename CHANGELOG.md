@@ -12,6 +12,72 @@ persistence (a Worker restart no longer drops a live table) and a remote
 Playwright spec. The toolchain is brought current: ESLint 10, Vite 8, Vitest 5,
 React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
 
+### Fixed — the table survives evictions, empty rooms and bot bugs (V3_RELEASE_READINESS gate 2, server half)
+
+- **A stand-in survives an eviction (R3).** The room record carries
+  `standIns`: the seats whose away grace had already run out — a stand-in
+  playing, or a takeover waiting for an audience. A restore (a wake after
+  hibernation, a deploy, the idle sweep) takes those seats over again on
+  the first tick instead of arming a fresh 90 s grace for every absent
+  human, so a quiet table between two bot moves no longer costs the other
+  three another minute and a half after each eviction. The steward's
+  `armAllAway(expired)` and `expiredAway()` carry it; the room persists on
+  every takeover, stand-down and deferral, since the seat itself may not
+  commit anything for a while. The e2e room server does the same across its
+  simulated restart.
+- **Nobody to play against: the table waits (R4, decided "pause").** A
+  stand-in is only seated while someone else is at the table — another
+  seated human with a transport attached, or a spectator
+  (`InProcessServer.othersAtTable`). A lone human's three fill bots no
+  longer play the match out to an empty room while they take a call: the
+  grace still runs out and the seat reads `away`, the takeover is deferred
+  (`stand-in-deferred` in the logs) and happens the moment someone arrives
+  (the server's new `onAudienceChange`), or is cancelled by the player's
+  return. A stand-in already playing keeps playing. A takeover now always
+  runs from a timer (0 ms when due), never inside the server callback that
+  made it due, so a mid-match `leave` seats its stand-in on the next tick.
+- **`abandon` during a hand-summary hold reports the scored hand (R5).**
+  The hold's deferred match holds the post-hand totals; `abandon` now ends
+  the match on those — what a match reaching its target reports — while the
+  felt keeps the scored hand and the deferred deal is never played. Before,
+  the final `state` and `matchOver.finalScores` carried the totals from
+  before the hand everyone had just watched being scored.
+- **A bot's bug costs a move, never the table (R8).** `LocalClient` plays
+  the phase's guaranteed-legal fallback when its strategy throws
+  (`onBotError`), so the seat never goes silent; the paced bot sink guards
+  its `receive`, so a throw past the strategy goes to `onError` and never
+  into the server's broadcast loop; and `InProcessServer` isolates every
+  sink during a broadcast — a throw is reported to the new `onSinkError`
+  hook (the Worker logs it as `sink-threw`), or rethrown once every other
+  sink has been served, so a commit is never half-announced.
+- **Fill-bot ids stay in the Worker (R9).** The one log line that carried a
+  bot's raw id (`bot-move-failed`) now carries its tag, and an upgrade whose
+  `playerId` is one of the room's bot ids is refused with 403
+  (`room-refused`, `reason: bot id`).
+- **A socket whose player left is not re-attached on a wake (R10).** Its
+  attachment is flagged `left`; a wake rebuilds the room from it but gives
+  it no sink, so a stand-in is no longer stood down for nobody after a lost
+  close frame; the socket's next `join` re-attaches it (K8 still holds).
+  Left sockets count toward the player-socket cap and are closed by the
+  idle sweep once silent, so an open-and-leave loop cannot hold sockets
+  outside both.
+- **A superseded socket is released (R1, server half).** The socket a
+  reconnect replaces is marked released before its `4000` close, so a wake
+  never re-attaches it and its late close never wakes the room.
+- Tests: `server/seatSteward.test.ts` (the pause: a lone human's grace runs
+  out with no takeover, a spectator or another human unblocks it, a return
+  cancels a deferred takeover, a stand-in keeps playing when the audience
+  leaves, `armAllAway(expired)` takes over on the next tick),
+  `server/abandon.test.ts` (final scores and the felt after an abandon
+  during a hold), `server/botErrors.test.ts` (the three nets),
+  `worker/matchRoom.test.ts` (a stand-in across a wake, a lone player's
+  seat deferred then taken over when a watcher arrives, a left socket not
+  re-attached and re-joining later, a bot id refused, left sockets under
+  the cap and swept, the superseded socket released),
+  `server/snapshot.test.ts` (the PRNG-continuity case plays a short match:
+  its bots send synchronously, one recursion level per move, and a full
+  200-point match sat within reach of a worker thread's stack).
+
 ### Changed — tests and CI that report the truth (V3_RELEASE_READINESS gate 1)
 
 - **The bot-worker e2e measures the page, not the runner (R24).**
