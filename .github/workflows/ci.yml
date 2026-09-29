@@ -97,8 +97,9 @@ jobs:
         run: npm run test:slow
 
   coverage:
-    # v8 coverage of src/ over the whole suite, uploaded as an artifact (F7).
-    # Report only for now: thresholds follow once a baseline is measured.
+    # v8 coverage of src/ and worker/src over the whole suite, uploaded as an
+    # artifact (F7), gated by the per-directory floors in vitest.config.ts
+    # (V3_RELEASE_READINESS R26): a regression fails this job.
     # Pushes to main only: instrumented, the suite takes ~5 minutes, which
     # would make this the slowest job on every PR (the F6 target is < 5 min).
     if: github.event_name == 'push'
@@ -230,7 +231,8 @@ jobs:
 
   e2e:
     # Playwright browser smoke. Separate job so an e2e flake doesn't gate the
-    # unit suite. Two projects, both on Chromium: desktop, and `mobile` (iPhone
+    # unit suite. A test that passes only on a retry fails the run
+    # (failOnFlakyTests); e2e-repeat.yml measures the flake rate nightly. Two projects, both on Chromium: desktop, and `mobile` (iPhone
     # 13 metrics; e2e/mobile.spec.ts). Chromium only — the UI is browser-agnostic enough that one
     # engine is sufficient signal.
     if: github.event_name != 'schedule'

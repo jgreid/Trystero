@@ -22,6 +22,16 @@ const SLOW = [
   'tests/doubleDummy.test.ts',
 ];
 
+// `vitest run --coverage` (npm run test:coverage): v8 instrumentation roughly
+// doubles the engine's run time, so the wall-clock budgets below scale with
+// it (V3_RELEASE_READINESS gate 1). Measured on the smoke suite's slowest
+// cases (Hearts and Sloppy Seconds × Forecaster): ~29 s plain; ~57 s
+// instrumented on the CI runner and up to ~100 s on a slower host — so the
+// 90 s budget had 1.6× headroom at best and none at worst, and timed out
+// twice in a row on that host.
+const COVERAGE = process.argv.includes('--coverage');
+const BUDGET_SCALE = COVERAGE ? 2 : 1;
+
 // Vitest config.
 //
 // File-level parallelism via `pool: 'threads'`: each test file runs in its
@@ -65,15 +75,31 @@ export default defineConfig({
     // local duration: per-`it` timeouts in botStrength, bridgeBotStrength and
     // strategist, and the `slow` project below.
     testTimeout: 15_000,
-    // `npm run test:coverage` (F7): v8 coverage of the shipped source, as a CI
-    // artifact. No thresholds yet — they get set from the first measured run
-    // so they gate regressions instead of an arbitrary number.
+    // `npm run test:coverage` (F7): v8 coverage of the shipped source — the
+    // engine, the UI and the Worker — as a CI artifact, gated per directory
+    // (V3_RELEASE_READINESS R26). Each threshold is the value measured on
+    // 2026-09-28 rounded down by about two points, so the gate catches a
+    // regression rather than asserting a number nobody measured. Raise a
+    // floor when a PR raises the coverage; never lower one to get green.
+    // Baselines (lines / branches): bots 95.9 / 86.1, core 89.3 / 77.8,
+    // games 100 / 89.1, modules 99.4 / 87.3, server 91.9 / 86.3,
+    // ui 76.9 / 62.7, wire 96.2 / 91.2, worker 95.0 / 83.1.
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.{ts,tsx}'],
+      include: ['src/**/*.{ts,tsx}', 'worker/src/**/*.ts'],
       exclude: ['src/**/*.d.ts'],
       reporter: ['text-summary', 'html', 'lcov', 'json-summary'],
       reportsDirectory: 'coverage',
+      thresholds: {
+        'src/bots/**': { lines: 93, branches: 84 },
+        'src/core/**': { lines: 87, branches: 75 },
+        'src/games/**': { lines: 98, branches: 87 },
+        'src/modules/**': { lines: 97, branches: 85 },
+        'src/server/**': { lines: 89, branches: 84 },
+        'src/ui/**': { lines: 74, branches: 60 },
+        'src/wire/**': { lines: 94, branches: 89 },
+        'worker/src/**': { lines: 93, branches: 81 },
+      },
     },
     projects: [
       {
@@ -87,15 +113,17 @@ export default defineConfig({
       },
       {
         // The slow files above. The smoke suite plays 25 whole hands per game ×
-        // bot synchronously; its Forecaster cases take ~12-22 s each locally
-        // (Hearts, Sloppy Seconds slowest), so 90 s is ≥ 4× the slowest. Same
-        // node environment as `engine`; the others keep their per-`it` budgets.
+        // bot synchronously; its Forecaster cases take up to ~29 s each locally
+        // (Hearts, Sloppy Seconds slowest), so 90 s is ≥ 3× the slowest — and
+        // 180 s under coverage, where they take ~57 s (BUDGET_SCALE above).
+        // Same node environment as `engine`; the others keep their per-`it`
+        // budgets.
         extends: true,
         test: {
           name: 'slow',
           include: SLOW,
           environment: 'node',
-          testTimeout: 90_000,
+          testTimeout: 90_000 * BUDGET_SCALE,
         },
       },
       {

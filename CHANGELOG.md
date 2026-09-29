@@ -12,6 +12,44 @@ persistence (a Worker restart no longer drops a live table) and a remote
 Playwright spec. The toolchain is brought current: ESLint 10, Vite 8, Vitest 5,
 React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
 
+### Changed — tests and CI that report the truth (V3_RELEASE_READINESS gate 1)
+
+- **The bot-worker e2e measures the page, not the runner (R24).**
+  `e2e/botWorker.spec.ts` timed a Settings click with `Date.now()` around
+  Playwright's `click()` and `toBeVisible()`, which spans CDP round trips and
+  the assertion's polling steps (up to a second apart) on top of anything the
+  page did; a shared runner took 1650 ms against a 1500 ms budget with the
+  page idle, and `failOnFlakyTests` turned the retry into a red `main`. The
+  page now stamps each tap itself, from the pointerdown's own timestamp to
+  the first frame after the dialog is in the DOM, and the throttled open is
+  budgeted against the unthrottled open measured in the same run (6× for the
+  throttle, a 150 ms floor, plus one 200 ms frame). The main-thread stall
+  total stays the primary assertion, unchanged.
+- **Coverage covers the Worker and has floors (R26).** `npm run
+  test:coverage` includes `worker/src` (95.0 % lines / 83.1 % branches when
+  measured) and `vitest.config.ts` sets per-directory thresholds for lines and
+  branches, each about two points under the 2026-09-28 measurement, so a
+  regression fails the coverage job instead of an arbitrary bar. The floors
+  are listed with their baselines in the config.
+- **A nightly flake census.** `.github/workflows/e2e-repeat.yml` runs every
+  Playwright test three times with no retries (nightly, or by dispatch with a
+  chosen count) and `bin/e2e-flake-report.ts` tallies the JSON report into
+  the job summary; when anything failed it opens or comments on a "Nightly
+  e2e flake report" issue, as the bench gate does. The job is red only when
+  no report was written. Tests: `tests/e2eFlakeReport.test.ts` (attempts per
+  spec and project, skipped attempts ignored, retries counted, nested
+  describe blocks, the Markdown, an empty report, a pipe in a title).
+- **The smoke budget scales with instrumentation.** Under v8 coverage the
+  smoke suite's slowest cases (Hearts and Sloppy Seconds × Forecaster) take
+  ~57 s on the CI runner and up to ~100 s on a slower host, against a 90 s
+  budget written for their ~29 s uninstrumented time; two runs in a row on
+  that host timed both out.
+  `vitest.config.ts` doubles the `slow` project's timeout when `--coverage`
+  is on the command line, so the budget stays ≥ 3× the measured time in
+  both modes. No assertion changed.
+- The three-seed bench gate had its first run by hand on 2026-09-29 and
+  passed on every row (R25).
+
 ### Docs — readiness review (2026-09-28)
 
 - `V3_RELEASE_READINESS.md` measures this head (check, slow tier, coverage,

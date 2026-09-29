@@ -167,7 +167,7 @@ npm run build             # emit the engine to dist/ (declarations + maps)
 npm test                  # vitest run — engine + UI + wire + worker unit tests (~2 min; smoke dominates)
 npm run test:fast         # the engine and ui Vitest projects (~40 s)
 npm run test:slow         # the `slow` project: smoke, botStrength, strategist, bridgeBotStrength, doubleDummy*
-npm run test:coverage     # the whole suite under v8 coverage → coverage/
+npm run test:coverage     # the whole suite under v8 coverage → coverage/ (src/ + worker/src, per-directory floors)
 npm run test:watch        # vitest in watch mode
 npm run test:e2e          # Playwright browser smoke (needs `npm run test:e2e:install` first)
 npm run bench                              # empirical-ladder, N=100, Strategist iter=80 (~2min)
@@ -269,7 +269,9 @@ parity with the Stage 1 artifact, all nine games end-to-end:
 ## Test coverage
 
 `npm test` runs 77 vitest files (805 tests) under `tests/`, mirroring `src/`;
-`npm run test:e2e` runs 5 Playwright specs against the production bundle.
+`npm run test:e2e` runs 9 Playwright specs against the production bundle; a nightly
+workflow (`e2e-repeat.yml`) runs each of them three times with no retries and
+tallies the flake rate.
 Grouped by area (one line per file where it isn't obvious from the name):
 
 ```
