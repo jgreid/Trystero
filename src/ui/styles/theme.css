@@ -283,9 +283,9 @@ body {
  * the side panels flank the trick area instead — north over west on the
  * left, east on the right — and the trick row's minimum drops to 200 px:
  * with ~400 px of width the west and east cards sit clear of the centred
- * north and south ones, so the row only has to hold three card heights.
+ * north and south ones, so the area only has to hold three card heights.
  * The header, felt padding and fan are unchanged, so at 844 × 390 the whole
- * trick is above the fan at scroll 0.
+ * trick is above the fan at scroll 0 whatever the side panels hold.
  */
 @media (max-height: 519.98px) and (min-width: 640px) {
   .t-felt {
@@ -296,7 +296,10 @@ body {
       'west  trick east'
       'south south south';
   }
-  .t-felt-trick { min-height: 200px; }
+  /* A fixed height, not a minimum: the trick cell spans the north and west
+     rows, and a long name wrapping in a side panel would otherwise stretch
+     it and push the south card under the fan. */
+  .t-felt-trick { height: 200px; align-self: start; }
 }
 
 /*
