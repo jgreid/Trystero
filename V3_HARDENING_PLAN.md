@@ -8,6 +8,12 @@ author at the keyboard. It supersedes the sequencing in `ROADMAP.md` for the
 3.0 line; ROADMAP items 5–8 (new games, stronger partnership bots) move to
 3.1+.*
 
+> **Update 2026-09-28.** 52 of the 58 items below have shipped. The
+> readiness review that measures this head, records the residual findings
+> (R1–R30) and sequences the remaining work to the tag is
+> [`V3_RELEASE_READINESS.md`](./V3_RELEASE_READINESS.md); it takes
+> precedence over §7–§8 here for what happens next.
+
 **Naming.** `3.0.0` is the platform's semver release (package.json is 2.4.0
 today). The single-file React artifact under `artifact/` is also called
 "v3.0" throughout the historical docs; from here on prose says **"the Stage 1
