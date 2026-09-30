@@ -68,6 +68,7 @@ import {
   ohHell,
   sloppySeconds,
   whist,
+  spades,
   wizard,
 } from '../src/games/index.js';
 import type { GameDef, HandState, Move, SeatIndex } from '../src/core/types.js';
@@ -198,8 +199,9 @@ function shareSamples(
   others: BotStrategy,
   hands: number,
   seed: number,
+  partner: BotStrategy = others,
 ): number[] {
-  const bots: readonly BotStrategy[] = [seatZero, others, others, others];
+  const bots: readonly BotStrategy[] = [seatZero, others, partner, others];
   // PRNG for dealer + pass-direction rotation. Deterministic per (def, seed)
   // so runs reproduce.
   const dealerRng = mulberry32(seed ^ 0xa11ce);
@@ -210,7 +212,15 @@ function shareSamples(
     const passOffset = passRng.nextInt(3) as 0 | 1 | 2;
     const state = playHand(def, bots, seed + i * 1009, dealer, passOffset);
     const winners = winnersOf(def, state);
-    credits.push(winners.includes(0 as SeatIndex) ? 1 / winners.length : 0);
+    // A partnership game scores both partners alike, so seat 0's team winning
+    // is a 2-way "tie": credit it in full, and a hand both teams tie by half.
+    // Every other game keeps the 1/k-on-ties convention, bit for bit.
+    const credit = !winners.includes(0 as SeatIndex)
+      ? 0
+      : def.partnerships
+        ? winners.includes(1 as SeatIndex) ? 0.5 : 1
+        : 1 / winners.length;
+    credits.push(credit);
   }
   return credits;
 }
@@ -221,11 +231,12 @@ function winShare(
   others: BotStrategy,
   hands: number,
   seed: number,
+  partner: BotStrategy = others,
 ): number {
   // Summed in hand order exactly as before the samples refactor (adding the
   // 0 credits is exact), so legacy output is bit-for-bit unchanged.
   let credit = 0;
-  for (const c of shareSamples(def, seatZero, others, hands, seed)) credit += c;
+  for (const c of shareSamples(def, seatZero, others, hands, seed, partner)) credit += c;
   return credit / hands;
 }
 
@@ -274,6 +285,8 @@ interface Row {
   readonly id: string;
   readonly def: GameDef;
   readonly seatZero: BotStrategy;
+  /** Partnership games: seat 2's bot (seat 0's partner); defaults to `others`. */
+  readonly partner?: BotStrategy;
   readonly others: BotStrategy;
   readonly targetPct: number; // documented v3.0 number
   readonly knownDeltaPct?: number; // accepted current-baseline offset (STAGE2_PLAN bucket findings)
@@ -294,6 +307,11 @@ const benchStrategist = fullStrategistBudget
   ? makeStrategistBot()
   : makeStrategistBot({ iterations: 80 });
 
+// The Spades row's target is its own 2026-09-30 baseline (see GATE_BASELINES):
+// the Stage 1 artifact published no Spades number, so there is no prior target
+// to drift from, only the recorded one.
+const SPADES_TARGET_PCT = 94.9;
+
 const rows: readonly Row[] = [
   // Tactician vs 3×Random
   { id: 'SS:     Tactician  vs Random   ', def: sloppySeconds, seatZero: tacticianBot,   others: randomBot,    targetPct: 37, knownDeltaPct: -9 },
@@ -301,6 +319,10 @@ const rows: readonly Row[] = [
   { id: 'OhHell: Tactician  vs Random   ', def: ohHell,        seatZero: tacticianBot,   others: randomBot,    targetPct: 32, knownDeltaPct: -10 },
   { id: 'Hearts: Tactician  vs Random   ', def: hearts,        seatZero: tacticianBot,   others: randomBot,    targetPct: 59 },
   { id: 'Wizard: Tactician  vs Random   ', def: wizard,        seatZero: tacticianBot,   others: randomBot,    targetPct: 36, knownDeltaPct: +11 },
+  // Spades (ROADMAP 5): a Tactician pair (seats 0 and 2) vs a Random pair,
+  // per-hand team win share. The Stage 1 artifact published no target, so
+  // `targetPct` is the 2026-09-30 baseline itself (GATE_BASELINES below).
+  { id: 'Spades: Tactician  vs Random   ', def: spades,        seatZero: tacticianBot,   partner: tacticianBot, others: randomBot, targetPct: SPADES_TARGET_PCT },
 
   // Forecaster vs 3×Tactician — port-improvement-not-bug per STAGE2_PLAN bucket 2
   { id: 'SS:     Forecaster vs Tactician', def: sloppySeconds, seatZero: forecasterBot,  others: tacticianBot, targetPct: 17, knownDeltaPct: +31 },
@@ -379,7 +401,7 @@ function runLegacy(N: number, strict: boolean): void {
 
   for (const row of rows) {
     const start = Date.now();
-    const share = winShare(row.def, row.seatZero, row.others, N, 17);
+    const share = winShare(row.def, row.seatZero, row.others, N, 17, row.partner);
     const elapsed = ((Date.now() - start) / 1000).toFixed(1);
     const d = delta(share, row);
     if (d.drifted) driftedRows++;
@@ -417,7 +439,7 @@ function runLegacy(N: number, strict: boolean): void {
 // tolerance absorbs the rest: (a) the baseline is itself an estimate (SE
 // ≈ 0.8-1.3pp per share row at 1500 hands, ≈ 7 pts/board for Bridge), so after a
 // behaviour-neutral change that reshuffles trajectories the new-minus-baseline
-// difference has SE ≈ √2·SE; and (b) eighteen rows are tested at once. With a
+// difference has SE ≈ √2·SE; and (b) nineteen rows are tested at once. With a
 // 3pp tolerance a share row fails only when |observed − baseline| > 1.96·SE +
 // 3pp ≈ 3.2 SEs of the difference (p ≈ 0.0015 per row, ≈ 3 % for the whole
 // table) — while any real shift beyond ~5-6pp is caught. An unchanged code
@@ -456,6 +478,8 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   'SS: Saboteur vs Tactician': 19.3, // SE 1.01; per seed 17.6 / 20.6 / 19.6
   'Whist: Saboteur vs Tactician': 13.1, // SE 0.79; per seed 14.2 / 13.6 / 11.3
   'Bridge: Forecaster vs Random (net pts/board)': 610.8, // SE 6.96; per seed 610.5 / 610.8 / 611.1
+  // Recorded 2026-09-30 (same N, seeds and budget) on the partner-aware Tactician (ROADMAP 5).
+  'Spades: Tactician vs Random': 94.9, // SE 0.56; per seed 95.4 / 94.2 / 95.2
 };
 
 /**
@@ -497,7 +521,7 @@ const gateRows: readonly GateRow[] = [
       metric: 'winShare',
       scale: 100,
       unit: '%',
-      samples: (n, seed) => shareSamples(row.def, row.seatZero, row.others, n, seed),
+      samples: (n, seed) => shareSamples(row.def, row.seatZero, row.others, n, seed, row.partner),
       baseline: GATE_BASELINES[id],
       tolerance: DEFAULT_GATE_TOLERANCE_PCT,
       targetPct: row.targetPct,

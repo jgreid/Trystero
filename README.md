@@ -52,7 +52,9 @@ src/
 │   ├── reward.ts        — terminal reward for the search bots (per-seat / per-side)
 │   ├── random.ts        — uniform legal pick (hook-aware bid)
 │   ├── saboteur.ts      — adversarial floor; shares ssScoring with Tactician
-│   ├── tactician.ts     — memory-aware, dispatches on botHints.tacticianStyle
+│   ├── tactician.ts     — memory-aware, dispatches on botHints.tacticianStyle; partner-aware in
+│   │                      partnership games (team bids, nil cover, bag ducking; ROADMAP 5)
+│   ├── partnership.ts   — both teams' contracts read off the table, for the rule-based bots
 │   ├── specialist.ts    — SS two-suit commitment; defers to Tactician elsewhere
 │   ├── forecaster.ts    — Monte-Carlo: determinize + simulate, with MC bid + Hearts MC pass-eval
 │   ├── strategist.ts    — IS-MCTS with tree reuse + optional timeBudgetMs; reasoning-peek API
@@ -196,7 +198,8 @@ outside the observed 95 % confidence interval by more than a tolerance (3pp;
 18 points/board for the Bridge row, Forecaster vs Random). Both it and the
 single-seed `knownDeltaPct` offsets measure **drift**: "the bots still play the
 way they did when the baseline was recorded" (May 2026 for the offsets,
-2026-09-27 for the gate), not "the bots are as strong as the Stage 1 artifact
+2026-09-27 for the gate, 2026-09-30 for its Spades row — a Tactician pair vs a
+Random pair, the one partnership row), not "the bots are as strong as the Stage 1 artifact
 (artifact v3.0)". Runs are fully seeded, so unchanged code reproduces the
 baseline exactly and a red gate always means the bots' play changed. On a
 failure CI opens or updates a "Weekly bench gate failed" issue.
@@ -266,7 +269,7 @@ parity with the Stage 1 artifact, all nine games end-to-end:
 
 ## Test coverage
 
-`npm test` runs 105 vitest files (1106 tests) under `tests/`, mirroring `src/`
+`npm test` runs 107 vitest files (1119 tests) under `tests/`, mirroring `src/`
 (the `engine` and `ui` projects are `npm run test:fast`, the six heavy files are
 `test:slow`); `npm run test:e2e` runs 9 Playwright specs against the production bundle; a nightly
 workflow (`e2e-repeat.yml`) runs each of them three times with no retries and
@@ -308,7 +311,10 @@ Bots
   smoke           — every non-Strategist bot × every game × 25 hands (1125 hands across 9 games)
   strategist, strategistReasoning — completes every game; reasoning peek; cache invalidation;
                     reward inversion; timeBudgetMs early-exit
-  botStrength     — Tactician > Random (≥35%), Saboteur < Tactician (≤18%), Forecaster > Random (Whist, 20 matches)
+  botStrength     — Tactician > Random (≥35%), Saboteur < Tactician (≤18%), Forecaster > Random (Whist, 20 matches),
+                    a Spades Tactician pair > a Random pair and > the pre-ROADMAP-5 pair
+  spadesPartnerBot — the partner-aware Tactician: team bids and nil, covering a nil, ducking bags, Bridge unchanged
+  spadesReward    — the search bots' Spades reward charges each bag 10; terminalReward stays in [0, scale]
 Wire (tests/wire/)
   messages, schema, view (incl. the viewer's own Hearts pass), bridgeView, validate, fuzz (decoder
   is total), reconstruct, migrations, pushSize (every game's largest push vs the 64 KB cap),

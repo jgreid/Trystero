@@ -22,10 +22,13 @@
 // engine's finalizeMatch seam (spadesSandbagFinalize).
 //
 // v1 limitations (deliberate scope cut, can grow in follow-ups):
-//   - **Only partly partner-aware Tactician.** It uses 'trickMaximize', whose
-//     partner-trust gate (Spades declares `partnerships`) stops a seat from
-//     overtaking or ruffing a trick its partner already holds. Bidding and
-//     the rest of play are per-seat: each player tries to make their own bid.
+//   - **Partner-aware Tactician (ROADMAP 5).** 'trickMaximize' with the
+//     partner-trust gate (Spades declares `partnerships`), team-aware bidding
+//     and nil, covering partner's nil and ducking bags once the contract is
+//     made (bots/partnership.ts). The search bots' reward (spadesSeatReward)
+//     charges each bag this hand its expected sandbag cost, so Forecaster and
+//     Strategist stop hunting overtricks; it is still hand-local (the match's
+//     running bag count is not visible to a bot), and bidding is per-seat.
 //   - **No bowers** (those are Euchre).
 //
 // What this validates (the architectural bet from STAGE2_PLAN.md):
@@ -50,6 +53,7 @@ import {
   composeScoring,
   spadesPartnerPayoff,
   spadesPartnershipPayoff,
+  spadesSeatReward,
   spadesSandbagFinalize,
   SPADES_NIL_BONUS,
   SPADES_PARTNERS,
@@ -134,18 +138,23 @@ export const spades: GameDef = {
   lowScoreWins: false,
 
   botHints: {
-    // Range of per-seat per-hand team payoff (only 13 tricks exist, so a team
-    // bid above 13 can never be made):
+    // Range of the search bots' per-seat reward (spadesSeatReward: the team
+    // payoff with each bag this hand charged its expected sandbag cost of 10;
+    // only 13 tricks exist, so a team bid above 13 can never be made):
     //   max: contract bid 13, all 13 made → 130, plus a partner nil made (+100)
-    //        → 230 ceiling.
-    //   min: contract bid 26 (both partners bid 13), took 0 → −260 floor.
+    //        → 230 ceiling (no bags).
+    //   min: contract bid 26 (both partners bid 13), took 0 → −260, or a
+    //        failed nil (−100) with 13 bags (−130 charged, +13 scored) → −217;
+    //        the floor is −260.
     // Span = max − min = 230 − (−260) = 490; shift = −min = 260 (UCB1 non-neg).
     mctsRewardScale: 490,
     negativeScoreShift: 260,
-    // trickMaximize: each seat tries to take its own bid (partial credit for
-    // the team), and — because `partnerships` is declared — it already trusts
-    // a trick its partner holds instead of overtaking it. Partner-aware
-    // bidding is still a follow-up.
+    seatReward: spadesSeatReward,
+    // trickMaximize: each seat tries to take its own bid, and — because
+    // `partnerships` is declared — the Tactician plays for the team: it
+    // trusts a trick its partner holds, covers a partner's nil, bids with the
+    // pair's total in mind and ducks bags once the contract is made
+    // (ROADMAP 5, bots/partnership.ts).
     tacticianStyle: 'trickMaximize',
   },
 

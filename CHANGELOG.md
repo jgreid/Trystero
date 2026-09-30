@@ -6,6 +6,67 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 
 ## Unreleased
 
+### Changed — a partner-aware Spades Tactician (ROADMAP 5)
+
+- **The Tactician plays for its team in games that declare `partnerships`.**
+  Bidding (per-seat bids, Spades): nil on a hand with nothing to win (no
+  likely trick, at most three low trumps), never into a partner who already
+  bid nil; otherwise a team-aware count — a little under the raw estimate
+  (an over-bid costs 20 × the bid, an under-bid one bag), one more when
+  covering a partner's nil, and never past what the pair can take once
+  partner's bid is on the table. Play: cover partner's nil (lead high, win as
+  high as possible before them, overtake a trick they are unluckily winning
+  instead of trusting it), and once the team contract is made duck every
+  trick that would only be a bag — unless the opponents can still be set,
+  when a trick taken from them (−10 × their bid) outweighs a bag.
+  `src/bots/partnership.ts` (new) reads both contracts off the table;
+  `makeTactician({ partnerAware })` builds the variant, `tacticianBot` is the
+  partner-aware one, and the solitaire games are untouched (their golden
+  trajectories are unchanged). Measured over 40-match samples at three seeds:
+  the new pair beats the old pair 64-73 % of the time (combined over both
+  seatings), and both pairs beat a Random pair every time.
+- **Bridge is unchanged.** A "second hand low" default for the Tactician was
+  tried and measured neutral over 400 Tactician-pair matches (0.517 vs 0.520:
+  the seating effect alone), so it was not kept; the PIMC solver is the
+  Bridge card player that matters, and the server's fill bots defer to the
+  bidder for the auction as before.
+- Tests: `spadesPartnerBot.test.ts` (new: both contracts and the "can they
+  still be set" flag; nil and never-into-a-nil; the pair cap; one more for a
+  nil cover and a little under otherwise; Oh Hell bids identical with the
+  option off; covering a nil by lead, by winning high, by overtaking; ducking
+  once made vs contesting while the opponents can be set; Bridge identical),
+  `botStrength.test.ts` (two Spades partnership rows on `teamWinShare`, a new
+  fixture helper), `botTrajectory.test.ts` (the eight Spades rows re-recorded
+  on purpose; every other row unchanged).
+- **The bench ladder has a Spades row.** `bench/empirical-ladder.ts` seats a
+  partner (`Row.partner`, seat 2) beside seat 0 and credits a partnership win
+  to the pair, so "Spades: Tactician vs Random" measures the Tactician pair
+  against a Random pair by per-hand team win share. The Stage 1 artifact
+  published no Spades target, so the row's target is its own baseline,
+  recorded 2026-09-30 at the gate's N, seeds and budget: 94.9 % pooled, 95 %
+  CI [93.8, 96.0], per seed 95.4 / 94.2 / 95.2. The other eighteen rows
+  reproduce their 2026-09-27 baselines bit-for-bit (the change is gated to
+  games that declare `partnerships`).- **The search bots' Spades reward charges every bag its expected cost.**
+  `spadesSeatReward` (`src/modules/scoring.ts`, wired through
+  `botHints.seatReward`) is the hand score minus 10 per bag the seat's team
+  took this hand — the sandbag penalty spread over its threshold — so an
+  overtrick is worth −9 net to Forecaster / Strategist rather than +1 (audit
+  note 34). It stays hand-local (the reward never reads the match's running
+  count) and the reward range constants are unchanged (the charge fits inside
+  the documented span). A separate commit so its effect is attributable, and
+  at match level it is large: over 80 Forecaster-pair matches to 500 (40 per
+  seating, fixed seeds, the same bot with the old reward in its context for
+  the other pair), the pair on the charged reward won 87.5 % and 82.5 % of
+  them, by 325 and 252 points a match on average over about nine hands. The
+  per-hand bag count itself barely moves over 40 hands (4.63 → 4.50), so the
+  points come through the bids and the sandbag penalty the other pair keeps
+  paying rather than a visible drop in bags; the mechanism was not decomposed
+  further. Tests: `spadesReward.test.ts` (new: the
+  formula and its zero before scoring; `terminalReward` stays within
+  `[0, scale]` and equals the charged score plus the shift on hands that did
+  take bags). No golden trajectory uses a search bot on Spades, so the goldens
+  are unchanged.
+
 ### Docs — before the first deploy (V3_RELEASE_READINESS gate 3 groundwork)
 
 - `docs/RUNBOOK.md` opens with "Before the first deploy": the setup order

@@ -17,14 +17,16 @@
 
 import { describe, expect, it } from 'vitest';
 import { forecasterBot, randomBot, saboteurBot, tacticianBot } from '../src/bots/index.js';
+import { makeTactician } from '../src/bots/tactician.js';
 import {
   hearts,
   ohHell,
   sloppySeconds,
+  spades,
   whist,
   wizard,
 } from '../src/games/index.js';
-import { scoreLeadShare, winShare } from './fixtures.js';
+import { scoreLeadShare, teamWinShare, winShare } from './fixtures.js';
 
 describe('bot strength: Tactician beats Random in every game', () => {
   const MATCHES = 30;
@@ -63,6 +65,29 @@ describe('bot strength: Tactician beats Random in every game', () => {
     // Far above the 0.25 baseline; Tactician dominates on cumulative score.
     expect(share).toBeGreaterThan(0.6);
   }, 60_000);
+});
+
+describe('bot strength: the partner-aware Spades Tactician (ROADMAP 5)', () => {
+  // A pair of Tacticians (seats 0 and 2) against a pair of the other bot.
+  // Seed 23; measured 2026-09-30 at seeds 23 / 29 / 31: pair vs Random pair
+  // 1.000 at every seed; the partner-aware pair vs the pre-ROADMAP-5 Tactician
+  // pair 0.500-0.625 when seated at (0, 2) and 0.175-0.250 the other way
+  // round, i.e. a combined share of 0.64-0.73 against a 0.50 fair share.
+  // Thresholds sit under every observed value and well above fair share.
+  it('spades: a Tactician pair beats a Random pair', () => {
+    const share = teamWinShare(spades, tacticianBot, randomBot, 30, 23);
+    console.log(`  spades: Tactician pair win share vs Random pair = ${(share * 100).toFixed(1)}%`);
+    expect(share).toBeGreaterThan(0.8);
+  }, 120_000);
+
+  it('spades: the partner-aware pair beats the pre-ROADMAP-5 pair, either way round the table', () => {
+    const legacy = makeTactician({ partnerAware: false });
+    const asNorthSouth = teamWinShare(spades, tacticianBot, legacy, 40, 23);
+    const asEastWest = 1 - teamWinShare(spades, legacy, tacticianBot, 40, 23);
+    const combined = (asNorthSouth + asEastWest) / 2;
+    console.log(`  spades: partner-aware pair vs legacy pair = ${(asNorthSouth * 100).toFixed(1)}% (N-S), ${(asEastWest * 100).toFixed(1)}% (E-W), ${(combined * 100).toFixed(1)}% combined`);
+    expect(combined).toBeGreaterThan(0.58);
+  }, 180_000);
 });
 
 describe('bot strength: Saboteur is the floor (vs Tactician opponents)', () => {
