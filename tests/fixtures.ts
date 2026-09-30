@@ -256,6 +256,29 @@ export function winShare(
 }
 
 /**
+ * Partnership win share: seats 0 and 2 play `team`, seats 1 and 3 play `others`;
+ * the fraction of matches won by team 0 (a tie splits credit). For partnership
+ * games, where `winShare`'s lone seat-0 bot is half a team.
+ */
+export function teamWinShare(
+  def: GameDef,
+  team: BotStrategy,
+  others: BotStrategy,
+  matches: number,
+  seed: number,
+): number {
+  const bots: readonly BotStrategy[] = [team, others, team, others];
+  let credit = 0;
+  for (let i = 0; i < matches; i++) {
+    const winners = playMatch(def, bots, seed + i * 1009);
+    if (winners.length === 0) continue;
+    const ours = winners.filter((s) => s === 0 || s === 2).length;
+    credit += ours / winners.length;
+  }
+  return credit / matches;
+}
+
+/**
  * Score-lead share for seat 0: the fraction of matches in which seat 0 holds the
  * LEADING cumulative score at match end (best = lowest for lowScoreWins games,
  * highest otherwise), whether or not the target was reached. Unlike winShare,

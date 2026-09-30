@@ -5,6 +5,11 @@
 // make exactly the moves, and draw exactly the random numbers, it made
 // before. A change that moves a hash changes bot behaviour — re-record only
 // on purpose, and say why in the CHANGELOG.
+//
+// Re-recorded on purpose: the eight Spades rows on 2026-09-30, when the
+// Tactician became partner-aware in games that declare `partnerships`
+// (ROADMAP 5: team-aware bids and nil, covering partner's nil, ducking bags
+// once the contract is made). Every other row, Bridge included, is unchanged.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../src/games/index.js';
@@ -158,15 +163,15 @@ const GOLDEN: Record<string, string> = {
   'ui diminishingWhist tactician': '7c281cdc',
   'ui diminishingWhist random': '727add2c',
   'ui diminishingWhist saboteur': 'c20737fd',
-  'fixtures spades tactician': '50df21b2',
+  'fixtures spades tactician': '48a7b801',
   'fixtures spades random': 'c8dcce8c',
-  'fixtures spades saboteur+tactician': 'dbc49ac0',
-  'fixtures spades specialist': '50df21b2',
-  'tournament spades tactician': '3072b28a',
-  'tournament spades random': '43ca28de',
-  'tournament spades saboteur': '67b940f2',
-  'tournament spades specialist': '3072b28a',
-  'ui spades tactician': '8f0fd86a',
+  'fixtures spades saboteur+tactician': '4155ce25',
+  'fixtures spades specialist': '48a7b801',
+  'tournament spades tactician': 'ffd833fe',
+  'tournament spades random': 'd4fe958a',
+  'tournament spades saboteur': '7b59eb4e',
+  'tournament spades specialist': 'ffd833fe',
+  'ui spades tactician': '3f8d57d0',
   'ui spades random': '84d03d07',
   'ui spades saboteur': '80d6a9a5',
   'fixtures bridge tactician': 'fc63c414',

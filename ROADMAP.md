@@ -283,6 +283,14 @@ only findings with no upstream fix.
 
 ## 5. Bots: partner-aware Spades and Bridge Tactician
 
+> **Shipped 2026-09-30** for Spades (the bidding and play below, on a
+> `partnerAware` Tactician option that is on for any def declaring
+> `partnerships`); measured 64-73 % against the old pair, 100 % against a
+> Random pair. The Bridge item was tried and measured neutral over 400
+> Tactician-pair matches, so it was not kept: the PIMC solver is the Bridge
+> card player that matters. The bag-aware reward for the search bots (the
+> cross-hand sandbag count) remains open: `BotContext` carries no match state.
+
 **Problem.** `GAME_IMPROVEMENTS.md` calls this the "real strength win, no
 engine change". Today the Tactician's partnership awareness is a single rule
 (don't over-trump partner's winning trick, `tactician.ts` `partnered` gate).
@@ -395,7 +403,7 @@ game PR second.
 | 4.1 | Tooling deps + Actions v5 — **shipped** | — | 0.5 d |
 | 4.2 | Vite 8 / Vitest 5 / jsdom 30 (Node 22 + 24 matrix) — **shipped** | 4.1 | 1 d |
 | 4.3 | React 19 / Tailwind 4 / TypeScript 7 / zod 4 — **shipped** | 4.2 | 1–2 d |
-| 5 | Partner-aware bots + bag-aware reward | — | 2–3 d |
+| 5 | Partner-aware bots + bag-aware reward — **shipped** (Spades Tactician; the reward is open) | — | 2–3 d |
 | 6 | Euchre (seam PR, then game PR) | 5 optional | 4–6 d |
 | 7 | Small content items | 6 for the wire bump | 0.5–1 d each |
 | 8 | Deferred | 6 | — |

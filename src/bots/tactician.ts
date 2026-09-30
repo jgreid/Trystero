@@ -8,6 +8,21 @@
 //                      partner-trust gate below)
 //   pointAvoidance   → Hearts: minimize points taken, dump Q♠
 //
+// Partner awareness (ROADMAP 5), on by default for any def that declares
+// `partnerships` and off for everything else, so the solitaire games' recorded
+// trajectories never move:
+//   - bidding (per-seat bids, Spades): nil on a hand with nothing to win, never
+//     into a partner's nil; otherwise a team-aware count — a little under the
+//     raw estimate (an over-bid costs 20 × the bid, an under-bid costs a bag),
+//     one more when covering a partner's nil, never past what the pair can take;
+//   - play: cover partner's nil (lead high, win high before them, overtake a
+//     trick they are unluckily winning), and once the team contract is made
+//     duck every trick that would only be a bag — unless the opponents can
+//     still be set, when a trick taken from them is worth far more than a bag.
+// Bridge (an auction, no per-seat bids) is unchanged: a "second hand low"
+// default was tried and measured neutral over 400 Tactician-pair matches, so
+// it was not kept; the PIMC solver is the Bridge card player that matters.
+//
 // The SS per-card scoring is in `modules/ssScoring.ts` so Saboteur can reuse it.
 
 import type {
@@ -21,6 +36,7 @@ import type {
 import { STANDARD_SUITS, partnerOf } from '../core/types.js';
 import { bridgeBidder } from './bridgeBidder.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
+import { partnershipStatus } from './partnership.js';
 import { determineWinner, wouldWin } from '../modules/trickWinner.js';
 import {
   argByScore,
@@ -43,6 +59,7 @@ export function trickMaximizeChoose(
   legal: readonly Card[],
   mem: Mem,
   partnered = false,
+  partnerAware = false,
 ): Card {
   if (legal.length === 1) return legal[0]!;
   const trumpSuit = state.trump.suit;
@@ -52,6 +69,16 @@ export function trickMaximizeChoose(
   // that bid nil in Spades deterministically busts its own bid (and the tricks
   // become team bags). Whist has no bids (null), so this never fires there.
   if (state.bids[seat] === 0) {
+    return avoidTricksChoose(state, seat, legal, trumpSuit);
+  }
+
+  // The team's contract (ROADMAP 5; null for an auction game or no bidding).
+  const team = partnered && partnerAware ? partnershipStatus(state, seat, mem.tricksWon) : null;
+  const partner = partnerOf(seat);
+  // Our contract is made and every further trick is a bag: duck — unless
+  // partner's nil still needs covering, or the opponents can still be set,
+  // when a trick taken from them (−10 × their bid for them) outweighs a bag.
+  if (team !== null && team.made && !team.partnerNilAlive && !team.contestOpponents) {
     return avoidTricksChoose(state, seat, legal, trumpSuit);
   }
 
@@ -76,7 +103,8 @@ export function trickMaximizeChoose(
     );
     const targetSuit = suits[0]!;
     const candidates = nonTrump.filter((c) => c.suit === targetSuit);
-    if (trumpsElsewhere === 0) {
+    // Covering partner's nil: lead high, so partner can duck under.
+    if (team?.partnerNilAlive || trumpsElsewhere === 0) {
       return [...candidates].sort((a, b) => b.rank - a.rank)[0]!;
     }
     return [...candidates].sort((a, b) => a.rank - b.rank)[0]!;
@@ -92,12 +120,25 @@ export function trickMaximizeChoose(
   // own winning trump). Gated on `partnered` — true for any def that declares
   // `partnerships`, which today is Bridge and Spades — so the solitaire trick
   // games (Whist, Diminishing Whist, Oh Hell, Wizard) are unchanged.
-  if (partnered && plays.some((p) => p.seat === partnerOf(seat))) {
+  if (partnered && plays.some((p) => p.seat === partner)) {
     const winnerSeat = determineWinner([...plays], trick.leadSuit, trumpSuit);
-    if (winnerSeat === partnerOf(seat)) return lowestDiscard(legal, trumpSuit);
+    if (winnerSeat === partner) {
+      // Partner is on a nil and would win this trick: take it off them if we
+      // can (the cheapest way), else nothing we do matters here.
+      if (team?.partnerNilAlive) {
+        const rescue = legal.filter((c) => wouldWin(c, trick, trumpSuit));
+        if (rescue.length > 0) return [...rescue].sort((a, b) => a.rank - b.rank)[0]!;
+      }
+      return lowestDiscard(legal, trumpSuit);
+    }
   }
 
   const winners = legal.filter((c) => wouldWin(c, trick, trumpSuit));
+  // Partner is on a nil and still to play: win as high as we can, so whatever
+  // they hold ducks under it.
+  if (team?.partnerNilAlive && winners.length > 0 && !plays.some((p) => p.seat === partner)) {
+    return [...winners].sort((a, b) => b.rank - a.rank)[0]!;
+  }
   if (winners.length > 0) {
     const remainingAfter = 4 - plays.length - 1;
     if (remainingAfter > 0 && trumpsElsewhere > 0) {
@@ -203,7 +244,14 @@ export function pointAvoidanceChoose(
 
 // ─── Dispatcher ─────────────────────────────────────────────────────────────
 
-function tacticianChooseCard(ctx: BotContext): Card {
+/** Tactician options; `makeTactician` builds a variant, `tacticianBot` is the default. */
+export interface TacticianOptions {
+  /** Partnership bidding and play (ROADMAP 5) in games that declare `partnerships`. */
+  readonly partnerAware: boolean;
+}
+const DEFAULT_OPTIONS: TacticianOptions = { partnerAware: true };
+
+function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_OPTIONS): Card {
   const { state, def, seat } = ctx;
   const legal = def.legalMoves(state, seat);
   if (legal.length === 0) throw new Error('tactician: no legal moves');
@@ -221,7 +269,7 @@ function tacticianChooseCard(ctx: BotContext): Card {
       return argByScore(legal, scorer, 'max');
     }
     case 'trickMaximize':
-      return trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null);
+      return trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware);
     case 'pointAvoidance':
       return pointAvoidanceChoose(state, seat, legal);
   }
@@ -275,7 +323,7 @@ function pickBidTable(def: GameDef): BidTable {
   return (def.deck.specials?.length ?? 0) > 0 ? BID_TABLE_WIZARD : BID_TABLE_OHHELL;
 }
 
-export function tacticianBid(ctx: BotContext): number {
+export function tacticianBid(ctx: BotContext, opts: TacticianOptions = DEFAULT_OPTIONS): number {
   const { state, def, seat } = ctx;
   const hand = state.hands[seat] ?? [];
   const trumpSuit = state.trump.suit;
@@ -299,9 +347,12 @@ export function tacticianBid(ctx: BotContext): number {
       else if (c.rank === 12) expected += t.offQ;
     }
   }
-  let bid = Math.round(expected);
   const handSize = (state.hands[seat] ?? []).length;
   const maxBid = def.bidding?.maxBid(handSize) ?? handSize;
+  if (def.partnerships && opts.partnerAware && state.phase.kind === 'bidding') {
+    return partnershipBid(state, seat, hand, trumpSuit, expected, maxBid);
+  }
+  let bid = Math.round(expected);
   bid = Math.max(0, Math.min(maxBid, bid));
   if (state.phase.kind === 'bidding' && state.phase.hookForbidden === bid) {
     // Hook-rule fallback direction matches v3.0 pickBid (artifact/trystero.jsx
@@ -314,6 +365,40 @@ export function tacticianBid(ctx: BotContext): number {
   }
   return bid;
 }
+
+/**
+ * A team-aware bid for a fixed-partnership game with per-seat bids (Spades).
+ * `expected` is the raw own-tricks estimate. Partner's bid is on the table
+ * when they bid before us (half the time), null otherwise.
+ */
+function partnershipBid(
+  state: HandState,
+  seat: SeatIndex,
+  hand: readonly Card[],
+  trumpSuit: Suit | null,
+  expected: number,
+  maxBid: number,
+): number {
+  const partnerBid = state.bids[partnerOf(seat)] ?? null;
+  const trumps = hand.filter((c) => c.suit === trumpSuit);
+  const highestTrump = trumps.reduce((m, c) => Math.max(m, c.rank), 0);
+  // Nil: nothing likely to win, few and low trumps, and partner is not on a
+  // nil already (two nils leave the team no contract and no cover).
+  if (expected <= NIL_MAX_EXPECTED && trumps.length <= NIL_MAX_TRUMPS && highestTrump <= NIL_MAX_TRUMP_RANK && partnerBid !== 0) {
+    return 0;
+  }
+  // Under-bid a little: an over-bid costs 20 × the bid, an under-bid one bag.
+  // Covering a partner's nil wins the tricks they would have taken: one more.
+  let bid = partnerBid === 0 ? Math.round(expected) + 1 : Math.floor(expected + BID_ROUND_UP_AT);
+  bid = Math.max(1, Math.min(maxBid, bid));
+  // Never bid past what the pair can take.
+  if (partnerBid !== null && partnerBid > 0) bid = Math.max(1, Math.min(bid, maxBid - partnerBid));
+  return bid;
+}
+const NIL_MAX_EXPECTED = 0.6;
+const NIL_MAX_TRUMPS = 3;
+const NIL_MAX_TRUMP_RANK = 9;
+const BID_ROUND_UP_AT = 0.3;
 
 // ─── Pass heuristic (Hearts) ────────────────────────────────────────────────
 
@@ -372,11 +457,16 @@ export function tacticianPass(ctx: BotContext): readonly Card[] {
 /** Shared Bridge auction policy, reused by specialist/forecaster/strategist. */
 export const tacticianCall = bridgeBidder;
 
-export const tacticianBot: BotStrategy = {
-  id: 'tactician',
-  name: 'Tactician',
-  chooseCard: tacticianChooseCard,
-  chooseBid: tacticianBid,
-  choosePass: tacticianPass,
-  chooseCall: tacticianCall,
-};
+/** A Tactician with `opts` (the bench compares partner-aware against not). */
+export function makeTactician(opts: TacticianOptions): BotStrategy {
+  return {
+    id: 'tactician',
+    name: 'Tactician',
+    chooseCard: (ctx) => tacticianChooseCard(ctx, opts),
+    chooseBid: (ctx) => tacticianBid(ctx, opts),
+    choosePass: tacticianPass,
+    chooseCall: tacticianCall,
+  };
+}
+
+export const tacticianBot: BotStrategy = makeTactician(DEFAULT_OPTIONS);

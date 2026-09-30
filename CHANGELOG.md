@@ -6,6 +6,39 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 
 ## Unreleased
 
+### Changed — a partner-aware Spades Tactician (ROADMAP 5)
+
+- **The Tactician plays for its team in games that declare `partnerships`.**
+  Bidding (per-seat bids, Spades): nil on a hand with nothing to win (no
+  likely trick, at most three low trumps), never into a partner who already
+  bid nil; otherwise a team-aware count — a little under the raw estimate
+  (an over-bid costs 20 × the bid, an under-bid one bag), one more when
+  covering a partner's nil, and never past what the pair can take once
+  partner's bid is on the table. Play: cover partner's nil (lead high, win as
+  high as possible before them, overtake a trick they are unluckily winning
+  instead of trusting it), and once the team contract is made duck every
+  trick that would only be a bag — unless the opponents can still be set,
+  when a trick taken from them (−10 × their bid) outweighs a bag.
+  `src/bots/partnership.ts` (new) reads both contracts off the table;
+  `makeTactician({ partnerAware })` builds the variant, `tacticianBot` is the
+  partner-aware one, and the solitaire games are untouched (their golden
+  trajectories are unchanged). Measured over 40-match samples at three seeds:
+  the new pair beats the old pair 64-73 % of the time (combined over both
+  seatings), and both pairs beat a Random pair every time.
+- **Bridge is unchanged.** A "second hand low" default for the Tactician was
+  tried and measured neutral over 400 Tactician-pair matches (0.517 vs 0.520:
+  the seating effect alone), so it was not kept; the PIMC solver is the
+  Bridge card player that matters, and the server's fill bots defer to the
+  bidder for the auction as before.
+- Tests: `spadesPartnerBot.test.ts` (new: both contracts and the "can they
+  still be set" flag; nil and never-into-a-nil; the pair cap; one more for a
+  nil cover and a little under otherwise; Oh Hell bids identical with the
+  option off; covering a nil by lead, by winning high, by overtaking; ducking
+  once made vs contesting while the opponents can be set; Bridge identical),
+  `botStrength.test.ts` (two Spades partnership rows on `teamWinShare`, a new
+  fixture helper), `botTrajectory.test.ts` (the eight Spades rows re-recorded
+  on purpose; every other row unchanged).
+
 ### Docs — before the first deploy (V3_RELEASE_READINESS gate 3 groundwork)
 
 - `docs/RUNBOOK.md` opens with "Before the first deploy": the setup order

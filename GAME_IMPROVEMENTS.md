@@ -44,8 +44,10 @@ Three structural facts decide whether a feature is cheap or a rewrite:
 - **Hearts variants** — Omnibus (J♦ = −10), "shoot the sun" — each a scoring-stage
   tweak; J♦ interacts with the `=== 26` shoot-the-moon check. *Small.*
 - **Partner-aware bots** for Spades/Bridge (a `partnerAware` Tactician style + a
-  team-aware bid payoff) — both currently fall back to `trickMaximize`. *Medium*,
-  no engine change; a real strength win.
+  team-aware bid payoff) — *shipped 2026-09-30 for Spades* (ROADMAP 5: team-aware
+  bids and nil, covering partner's nil, ducking bags once the contract is made;
+  Bridge measured neutral and was left as is). The team-aware bid payoff for the
+  search bots remains open.
 - **Bridge par-IMPs / matchpoints** — needs a double-dummy/par solver (par-IMPs)
   or a simulated field (matchpoints); the swing-IMP model here is the single-table
   substitute. *Large.*
