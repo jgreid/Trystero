@@ -22,6 +22,13 @@
 // human's grace re-arms, exactly as MatchRoom.restoreRoom does. F1's e2e
 // spec drives a browser through it mid-hand.
 //
+// `POST /__mute?game=:gameId&room=:roomId` makes every socket of the room go
+// silent without closing it — no keepalive answer, no pushes, no reads — the
+// way a phone's connection dies when it sleeps through the server's close
+// frame (V3_RELEASE_READINESS R2). The browser must notice by itself
+// (KEEPALIVE_TIMEOUT_MS) and reconnect on a fresh socket; the muted one is
+// superseded then. Muting is per socket, so the reconnect is not muted.
+//
 // Not a production server: no heartbeat, no backpressure, no origin checks.
 // Those live in src/server/transport/WsServer.ts and worker/src/.
 //
@@ -51,6 +58,8 @@ interface Room {
   readonly steward: SeatStewardHandle;
   /** Active socket per playerId, so a stale socket's late close can't drop a reconnect's sink. */
   readonly sockets: Map<string, WebSocket>;
+  /** Sockets `/__mute` silenced: nothing in, nothing out, until they are superseded or closed. */
+  readonly muted: Set<WebSocket>;
 }
 
 const rooms = new Map<string, Room>();
@@ -73,7 +82,7 @@ function roomFor(gameId: string, roomId: string, seedParam: string | null = null
   });
   const bots = fillSeatsWithBots(server, { def, count: BOT_SEATS, seed: seed ^ 0x9e3779b9 });
   const steward = attachSeatSteward(server, { def, awayGraceMs: AWAY_GRACE_MS, seed: seed ^ 0x5eed });
-  const room = { server, bots, steward, sockets: new Map<string, WebSocket>() };
+  const room = { server, bots, steward, sockets: new Map<string, WebSocket>(), muted: new Set<WebSocket>() };
   rooms.set(key, room);
   return room;
 }
@@ -100,7 +109,15 @@ function restartRoom(gameId: string, roomId: string): boolean {
   const bots = fillSeatsWithBots(server, { def, count: botIds.length, seed, resume: botIds });
   const steward = attachSeatSteward(server, { def, awayGraceMs: AWAY_GRACE_MS, seed: seed ^ 0x5eed });
   steward.armAllAway(expired);
-  rooms.set(key, { server, bots, steward, sockets: new Map<string, WebSocket>() });
+  rooms.set(key, { server, bots, steward, sockets: new Map<string, WebSocket>(), muted: new Set<WebSocket>() });
+  return true;
+}
+
+/** Silence every current socket of a room (see the header). False when there is no such room. */
+function muteRoom(gameId: string, roomId: string): boolean {
+  const room = rooms.get(`${gameId}:${roomId}`);
+  if (!room) return false;
+  for (const ws of room.sockets.values()) room.muted.add(ws);
   return true;
 }
 
@@ -113,6 +130,12 @@ const http = createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://127.0.0.1');
   if (req.method === 'POST' && url.pathname === '/__restart') {
     const ok = restartRoom(url.searchParams.get('game') ?? '', url.searchParams.get('room') ?? '');
+    res.writeHead(ok ? 204 : 404);
+    res.end();
+    return;
+  }
+  if (req.method === 'POST' && url.pathname === '/__mute') {
+    const ok = muteRoom(url.searchParams.get('game') ?? '', url.searchParams.get('room') ?? '');
     res.writeHead(ok ? 204 : 404);
     res.end();
     return;
@@ -137,7 +160,7 @@ http.on('upgrade', (req, socket, head) => {
     return;
   }
   wss.handleUpgrade(req, socket, head, (ws: WebSocket) => {
-    const { server, sockets, steward } = room;
+    const { server, sockets, steward, muted } = room;
     // Same supersede rule as MatchRoom / WsServer: a reconnect for a playerId
     // replaces the previous socket, and only the socket that is still the
     // active one may release the sink when it closes.
@@ -155,6 +178,7 @@ http.on('upgrade', (req, socket, head) => {
       sockets.set(playerId, ws);
       steward.noteReconnect(playerId);
       server.connect(playerId, (msg) => {
+        if (muted.has(ws)) return; // a dead connection delivers nothing
         try {
           ws.send(encodeServer(msg));
         } catch {
@@ -165,6 +189,7 @@ http.on('upgrade', (req, socket, head) => {
     attach();
     ws.on('message', (data, isBinary) => {
       if (isBinary) return;
+      if (muted.has(ws)) return; // nor does it hear anything
       const raw = data.toString('utf-8');
       // The constant transport keepalive, answered as the Worker's runtime does.
       if (raw === KEEPALIVE_REQUEST) {
@@ -192,7 +217,10 @@ http.on('upgrade', (req, socket, head) => {
       // socket's close must not disconnect that sink.
       if (kind === 'leave' && sockets.get(playerId) === ws) sockets.delete(playerId);
     });
-    ws.on('close', release);
+    ws.on('close', () => {
+      muted.delete(ws);
+      release();
+    });
   });
 });
 

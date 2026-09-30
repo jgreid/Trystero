@@ -266,7 +266,7 @@ parity with the Stage 1 artifact, all nine games end-to-end:
 
 ## Test coverage
 
-`npm test` runs 101 vitest files (1071 tests) under `tests/`, mirroring `src/`
+`npm test` runs 102 vitest files (1081 tests) under `tests/`, mirroring `src/`
 (the `engine` and `ui` projects are `npm run test:fast`, the six heavy files are
 `test:slow`); `npm run test:e2e` runs 9 Playwright specs against the production bundle; a nightly
 workflow (`e2e-repeat.yml`) runs each of them three times with no retries and
@@ -324,6 +324,8 @@ Server (tests/server/)
   abandon         — wire v3 abandon: final state + matchOver{abandoned}, replays, the scored hand's
                     totals when a hold was in progress, snapshot
   botErrors       — a throwing strategy plays the fallback; a throwing sink never cuts a broadcast short
+  hostileMoves    — the engine-hardening cases through the reducer: the error code to the sender only,
+                    no push to any other seat, forged cards canonicalized for every seat
 Worker (tests/worker/)
   routing         — catalog mapping; lobby path regex; bot-count parsing
   fetchHandler    — the Worker's fetch: fail-closed origins, DEV_MODE, create-match issuing the room,
@@ -354,8 +356,9 @@ UI, jsdom (tests/ui/*.tsx)
 e2e (Playwright on Chromium, production preview; projects `chromium` desktop + `mobile` iPhone 13)
   smoke, games (all nine reach the table), persistence, bridge (auction → dummy → play),
   remote (invite link → bot-filled table → a card round-trips; spectator link; offline mid-hand,
-  reload mid-match and a room restart mid-hand all resume the same hand; Bridge over the wire,
-  and a seeded deal where the browser is the dummy),
+  reload mid-match and a room restart mid-hand all resume the same hand; a second tab takes the
+  seat and the first can take it back; a socket that dies without a close frame is noticed after a
+  wake; Bridge over the wire, and a seeded deal where the browser is the dummy),
   local (hot-seat hand-off, settings across a reload, Run 10, replay viewer, next hand, match end),
   mobile (no horizontal scroll, four trick cards apart at 390 and 320 px, fan in reach, 44 px
   tap targets, Settings fits on every tab, the trick area and the fan on screen together, a

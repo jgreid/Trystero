@@ -147,6 +147,65 @@ test('a server restart mid-hand: the browser reconnects to the restored room, sa
   await expect(page.getByLabel(new RegExp(`^Your hand: ${count - 1} cards?$`))).toBeVisible({ timeout: 10_000 });
 });
 
+// ─── People, not Chromium (V3_RELEASE_READINESS §5.4) ──────────────────────
+
+test('the same invite in a second tab takes the seat over; the first tab stops and says so, and can take it back (R1)', async ({ page, context }) => {
+  const { ws } = await seatedOnTurn(page);
+  const before = await handText(page);
+
+  // A second tab of the same browser: same room, same per-room identity
+  // (localStorage), so the server supersedes the first socket with 4000.
+  // Not `openFresh`: that clears storage on a first visit per tab, which
+  // would mint a stranger who bounces off the full table.
+  const second = await context.newPage();
+  await second.goto(inviteUrl(ws, 'whist'));
+  await expect(second.getByText(/^live$/)).toBeVisible({ timeout: 10_000 });
+  expect(await handText(second)).toBe(before);
+
+  // The first tab is told, offers to take over, and does not fight back:
+  // the second tab stays live across the old 250 ms supersede cadence.
+  await expect(page.getByText(/open in another tab or app on this device/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('button', { name: /take over here/i })).toBeVisible();
+  await second.waitForTimeout(3_000);
+  await expect(second.getByText(/^live$/)).toBeVisible();
+  await expect(page.getByText(/open in another tab or app on this device/)).toBeVisible();
+
+  // Taking the seat back is deliberate, and it works: the same hand, and the
+  // second tab is the one told now.
+  await page.getByRole('button', { name: /take over here/i }).click();
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 10_000 });
+  expect(await handText(page)).toBe(before);
+  await expect(second.getByText(/open in another tab or app on this device/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('button', { name: /^Play / }).first()).toBeVisible({ timeout: 10_000 });
+  await second.close();
+});
+
+test('a socket that dies without a close frame is noticed after a wake, and the same hand resumes on a new one (R2)', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { roomId } = await seatedOnTurn(page);
+  const before = await handText(page);
+
+  // The room server goes silent on this socket without closing it: the
+  // browser still believes it is open. This is a phone that slept through
+  // the server's close frame.
+  const mute = await page.request.post(`http://127.0.0.1:${ROOM_PORT}/__mute?game=whist&room=${roomId}`);
+  expect(mute.status()).toBe(204);
+  await expect(page.getByText(/^live$/)).toBeVisible();
+
+  // The tab comes back to the foreground: the transport sends a keepalive at
+  // once, gets nothing back within KEEPALIVE_TIMEOUT_MS (10 s), drops the
+  // dead socket and reconnects on a fresh one, which the server answers.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByText(/Reconnecting…|Connecting…|Connection lost/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Reconnecting…|Connecting…|Connection lost/)).toHaveCount(0);
+  expect(await handText(page)).toBe(before);
+  // The new socket is a real one: a card goes through it.
+  const count = Number(/(\d+) cards?/.exec((await page.getByLabel(/^Your hand: \d+ cards?$/).getAttribute('aria-label')) ?? '')![1]);
+  await page.getByRole('button', { name: /^Play / }).first().click();
+  await expect(page.getByLabel(new RegExp(`^Your hand: ${count - 1} cards?$`))).toBeVisible({ timeout: 10_000 });
+});
+
 // ─── Bridge over the wire (V3_HARDENING_PLAN F3) ───────────────────────────
 // The room is unseeded, so the browser may sit anywhere in the auction and
 // may end up declarer, dummy or a defender: the loop answers whatever the

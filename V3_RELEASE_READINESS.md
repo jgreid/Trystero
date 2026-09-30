@@ -297,6 +297,15 @@ a second tab, a shared IP. The additions below target that class.
 7. **The bench gate run on demand after any bot or engine change**, not just
    Saturdays: the plan's F9 gave it `workflow_dispatch`; the PR template's
    checklist should mention it for `src/bots` and `src/games` changes.
+*Audited 2026-09-30: 5 and 6 were in the tree; 1 and 2 are covered by gate
+2's transport tests (the keepalive deadline, the 4000 close; the mock socket's
+silence is the swallowed-ping dial, `simulateClose(code)` the late close) and
+its Durable Object tests (a stand-in and a left socket across a wake); 3
+shipped as `tests/server/hostileMoves.test.ts`; 4's two missing cases shipped
+in `e2e/remote.spec.ts` (a second tab; `POST /__mute` on the e2e room server
+for a socket that dies without a close frame); 7's line is in the PR
+template.*
+
 8. **A weekly cadence of the manual script during beta** (gate 3.3), with the
    per-step outcomes recorded in `docs/TESTING.md`, so the evidence G4 asks
    for exists in the tree.
