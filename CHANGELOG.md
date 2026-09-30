@@ -6,6 +6,36 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 
 ## Unreleased
 
+### Added — seat names (V3_RELEASE_READINESS R23)
+
+- **The others read your name, not "Seat 2".** An additive wire field:
+  every `welcome` / `state` carries `seatNames` beside `presence` (a
+  sanitized display name per seat, null for an unnamed human, a bot and an
+  empty seat; public, never an id), and `rejoin` takes `displayName` like
+  `join` does. The server keeps a name for as long as the seat binding (a
+  mid-match `leave` leaves it for the stand-in; a `leave` that frees the seat
+  drops it), carries it in the snapshot (an older snapshot restores unnamed),
+  and pushes a rename to the table like a presence change. Names are
+  sanitized on both ends (`src/wire/displayName.ts`: control and format
+  characters stripped — a zero-width joiner cannot impersonate a name —
+  whitespace collapsed, trimmed, capped at 64).
+- **Where you set it.** Settings → Network → **Your name** (persisted as
+  `remoteName`), the **Play online** block (beside the friends chips), and
+  the waiting panel of a remote table (**set name** / **rename**), which also
+  lists who has arrived by name. A change while seated re-sends the handshake
+  with the new name — no reconnect — and the table sees it at once. On the
+  felt the other seats read by name where there is one, "Seat N" where there
+  is none, and "You" for yourself.
+- Tests: `server/seatNames.test.ts` (new: the welcome and the pushes, a
+  spectator, fill bots unnamed, sanitizing, rename by rejoin and by a bound
+  join, leave before the deal vs mid-match, the snapshot round-trip and a
+  legacy snapshot), `wire/displayName.test.ts` (new), `wire/schema.test.ts`
+  (the tuple, the cap, rejoin's name), `ui/seatNames.test.tsx` (new: names on
+  the felt and a rename push; the saved name on join; the waiting panel's
+  form re-sends the handshake without a reconnect; the Network field),
+  `ui/remoteView.test.ts`, `persistence.test.ts`, and `e2e/remote.spec.ts`
+  (the spectator sees the player's name after it is set in Settings).
+
 ### Tests — the environment lying to the code (V3_RELEASE_READINESS §5)
 
 The readiness review's testing strategy, audited on 2026-09-30: items 5

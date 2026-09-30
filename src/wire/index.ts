@@ -33,3 +33,4 @@ export type {
   MigrationSuccess,
   MigrationFailure,
 } from './migrations/index.js';
+export { sanitizeDisplayName } from './displayName.js';

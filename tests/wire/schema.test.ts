@@ -301,6 +301,44 @@ describe('zod schema: ServerMessage shape validation', () => {
   });
 });
 
+describe('zod schema: ServerMessage seatNames and rejoin displayName (optional, additive)', () => {
+  const state = {
+    kind: 'state',
+    stateVersion: 3,
+    match: { defId: 'whist', targetScore: 7, cumulativeScores: [0, 0, 0, 0], handNumber: 0, dealer: 0, winners: null },
+    view: null,
+  };
+  it('accepts a full seatNames tuple of names and nulls and passes it through', () => {
+    const r = parseServerMessage({ ...state, seatNames: ['Ada', null, 'Ben', null] });
+    expect(r.ok).toBe(true);
+    if (r.ok && r.value.kind === 'state') expect(r.value.seatNames).toEqual(['Ada', null, 'Ben', null]);
+  });
+  it('is optional: an old server sends no seatNames', () => {
+    const r = parseServerMessage(state);
+    expect(r.ok).toBe(true);
+    if (r.ok && r.value.kind === 'state') expect(r.value.seatNames).toBeUndefined();
+  });
+  it('rejects a short tuple, a non-string entry and a name over MAX_IDENTITY_LENGTH', () => {
+    expect(parseServerMessage({ ...state, seatNames: ['Ada', null, null] }).ok).toBe(false);
+    expect(parseServerMessage({ ...state, seatNames: ['Ada', 7, null, null] }).ok).toBe(false);
+    expect(parseServerMessage({ ...state, seatNames: ['x'.repeat(MAX_IDENTITY_LENGTH + 1), null, null, null] }).ok).toBe(false);
+  });
+  it('rejoin takes an optional displayName, capped like join\'s', () => {
+    const rejoin = (displayName?: string) => ({
+      kind: 'rejoin',
+      wireVersion: WIRE_VERSION,
+      playerId: 'p',
+      lastStateVersion: 0,
+      ...(displayName !== undefined ? { displayName } : {}),
+    });
+    expect(parseClientMessage(rejoin()).ok).toBe(true);
+    const named = parseClientMessage(rejoin('Ada'));
+    expect(named.ok).toBe(true);
+    if (named.ok && named.value.kind === 'rejoin') expect(named.value.displayName).toBe('Ada');
+    expect(parseClientMessage(rejoin('x'.repeat(MAX_IDENTITY_LENGTH + 1))).ok).toBe(false);
+  });
+});
+
 describe('zod schema: ServerMessage presence (optional)', () => {
   const state = {
     kind: 'state',

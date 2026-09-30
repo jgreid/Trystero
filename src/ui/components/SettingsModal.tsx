@@ -65,6 +65,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
   const setRemoteUrl = (remoteUrl: string) => onChange({ ...settings, remoteUrl });
   const setLobbyUrl = (lobbyUrl: string) => onChange({ ...settings, lobbyUrl });
   const setRemoteRole = (remoteRole: RemoteRole) => onChange({ ...settings, remoteRole });
+  const setRemoteName = (remoteName: string) => onChange({ ...settings, remoteName });
   // One write for both fields: `onChange` replaces the whole snapshot and each
   // setter above spreads the SAME `settings` closure, so two back-to-back calls
   // would have the second silently undo the first (the freshly minted room URL
@@ -194,7 +195,9 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
               remoteUrl={settings.remoteUrl}
               lobbyUrl={settings.lobbyUrl}
               remoteRole={settings.remoteRole}
+              remoteName={settings.remoteName}
               onChangeMode={setMode}
+              onChangeRemoteName={setRemoteName}
               onChangeRemoteUrl={setRemoteUrl}
               onChangeLobbyUrl={setLobbyUrl}
               onChangeRemoteRole={setRemoteRole}

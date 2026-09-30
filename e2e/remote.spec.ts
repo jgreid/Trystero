@@ -90,6 +90,15 @@ test('a spectator link watches the table without a seat', async ({ browser }) =>
   await expect(watcher.getByLabel(/Your hand: \d+ cards/)).toHaveCount(0);
   await expect(watcher.getByRole('button', { name: /^Play / })).toHaveCount(0);
 
+  // Seat names (R23): the player sets a name in Settings → Network; the
+  // handshake goes out again with it and the watcher's seat panel reads it.
+  await player.getByRole('button', { name: /settings/i }).first().click();
+  const dialog = player.getByRole('dialog', { name: 'Settings' });
+  await dialog.getByRole('button', { name: /^network$/i }).click();
+  await dialog.getByLabel('Your name').fill('Ada');
+  await player.keyboard.press('Escape');
+  await expect(watcher.getByText('Ada').first()).toBeVisible({ timeout: 10_000 });
+
   await playerContext.close();
   await watcherContext.close();
 });

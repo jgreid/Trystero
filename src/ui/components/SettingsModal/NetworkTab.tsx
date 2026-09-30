@@ -33,7 +33,9 @@ export function NetworkTab({
   remoteUrl,
   lobbyUrl,
   remoteRole,
+  remoteName = '',
   onChangeMode,
+  onChangeRemoteName,
   onChangeRemoteUrl,
   onChangeLobbyUrl,
   onChangeRemoteRole,
@@ -44,7 +46,10 @@ export function NetworkTab({
   readonly remoteUrl: string;
   readonly lobbyUrl: string;
   readonly remoteRole: RemoteRole;
+  /** The name the others at a remote table see (R23). */
+  readonly remoteName?: string;
   readonly onChangeMode: (m: MatchMode) => void;
+  readonly onChangeRemoteName?: (n: string) => void;
   readonly onChangeRemoteUrl: (u: string) => void;
   readonly onChangeLobbyUrl: (u: string) => void;
   readonly onChangeRemoteRole: (r: RemoteRole) => void;
@@ -110,6 +115,22 @@ export function NetworkTab({
           ))}
         </div>
       </Row>
+
+      {onChangeRemoteName !== undefined && (
+        <Row label="Your name" hint="What the others at a remote table see instead of “Seat N”. Changing it while seated tells the table at once.">
+          <input
+            type="text"
+            value={remoteName}
+            maxLength={64}
+            autoComplete="nickname"
+            onChange={(e) => onChangeRemoteName(e.target.value)}
+            placeholder="Seat N"
+            aria-label="Your name"
+            className="rounded-sm border px-3 py-1.5 text-sm w-full min-w-0 sm:min-w-80"
+            style={inputStyle}
+          />
+        </Row>
+      )}
 
       <Row
         label="Lobby server"

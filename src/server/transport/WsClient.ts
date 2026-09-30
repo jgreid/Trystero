@@ -134,6 +134,7 @@ export class WsClient {
       wireVersion: WIRE_VERSION satisfies WireVersion,
       playerId: this.opts.playerId,
       lastStateVersion: this.lastStateVersion,
+      ...(this.opts.displayName !== undefined ? { displayName: this.opts.displayName } : {}),
     });
   }
 

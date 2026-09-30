@@ -11,10 +11,15 @@ export type FriendCount = 1 | 2 | 3;
 export function PlayOnline({
   gameName,
   onCreate,
+  name = '',
+  onChangeName,
 }: {
   readonly gameName: string;
   /** Create the table; rejects with a readable message when the lobby refuses. */
   readonly onCreate: (friends: FriendCount) => Promise<void>;
+  /** The name the friends will see (R23), saved as it is typed. */
+  readonly name?: string;
+  readonly onChangeName?: (name: string) => void;
 }) {
   const [friends, setFriends] = useState<FriendCount>(1);
   const [busy, setBusy] = useState(false);
@@ -76,6 +81,28 @@ export function PlayOnline({
           {busy ? 'creating…' : 'create table'}
         </button>
       </div>
+      {onChangeName !== undefined && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <label
+            htmlFor="play-online-name"
+            className="text-sm"
+            style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
+          >
+            as
+          </label>
+          <input
+            id="play-online-name"
+            type="text"
+            value={name}
+            maxLength={64}
+            autoComplete="nickname"
+            placeholder="your name"
+            onChange={(e) => onChangeName(e.target.value)}
+            className="min-h-11 min-w-0 flex-1 rounded-sm border px-3 text-sm"
+            style={{ background: 'var(--t-panel)', color: 'var(--t-text)', borderColor: 'var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}
+          />
+        </div>
+      )}
       <p
         className="mt-2 text-[11px] italic leading-snug"
         style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}

@@ -18,10 +18,9 @@ were removed; numbering starts at 3 so CHANGELOG references stay valid.*
 > hardening plan's A–F, the readiness review's gates 1, 2 and 4). What
 > remains before the `v3.0.0` tag is people work — gate 3's deployed
 > four-device run and the beta cycle, tracked in
-> [`docs/TESTING.md`](./docs/TESTING.md) — plus one small cross-layer PR
-> for seat names (readiness R23). Items 5–8 below are the **3.1** content
-> roadmap, unchanged in order; the first 3.1 PR should be seat names, since
-> it touches the wire and every game's table.
+> [`docs/TESTING.md`](./docs/TESTING.md). Seat names (readiness R23) landed
+> the same day as an additive wire field. Items 5–8 below are the **3.1**
+> content roadmap, unchanged in order.
 
 ## Where 3.0.0 leaves us
 

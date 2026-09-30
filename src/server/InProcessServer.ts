@@ -23,6 +23,11 @@
 //   - `abandon`: any seated player concludes the match with no winners;
 //     `matchOver` carries `reason: 'abandoned'` and `abandonedBy`.
 //
+// Seat names (R23): every `welcome` / `state` also carries `seatNames`, the
+// sanitized display name each seated player gave on `join` / `rejoin` (null
+// for an unnamed human, a bot, an empty seat); a rename is pushed like a
+// presence change, and the names ride in the snapshot.
+//
 // Presence: every `welcome` / `state` carries a per-seat `presence` tuple
 // (connected / away / bot / empty — see wire/types.ts), and a change that
 // only affects presence (a seated player's sink attached or dropped, a bot
@@ -50,6 +55,7 @@ import {
   projectMatch,
   validateMove,
 } from '../wire/index.js';
+import { sanitizeDisplayName } from '../wire/displayName.js';
 import type {
   ClientAbandon,
   ClientJoin,
@@ -60,6 +66,7 @@ import type {
   ClientRejoin,
   ClientSpectate,
   PlayerId,
+  SeatNames,
   SeatPresence,
   ServerMatchOver,
   ServerMessage,
@@ -114,6 +121,8 @@ export interface ServerSnapshot {
   readonly stateVersion: number;
   readonly seatBindings: readonly (readonly [SeatIndex, PlayerId])[];
   readonly lastSeqByPlayer: readonly (readonly [PlayerId, number])[];
+  /** Display names per player (R23); absent in snapshots written before it existed. */
+  readonly displayNames?: readonly (readonly [PlayerId, string])[];
   /**
    * The deal stream's state word (see `SeedablePRNG`), so a restored room
    * deals the cards this one would have — never re-dealing cards players
@@ -148,6 +157,8 @@ export class InProcessServer {
   /** Read-only subscribers. Set, not seat-keyed — any number allowed. */
   private readonly spectators = new Set<PlayerId>();
   private readonly lastSeqByPlayer = new Map<PlayerId, number>();
+  /** Sanitized display names, kept per player for as long as their seat binding (R23). */
+  private readonly displayNames = new Map<PlayerId, string>();
   /**
    * Ids driven by a server-side bot (a fill bot, or a stand-in for an away
    * player). Transport knowledge, told to the server with `markBot`; feeds
@@ -202,6 +213,7 @@ export class InProcessServer {
     server.stateVersion = snap.stateVersion;
     for (const [seat, pid] of snap.seatBindings) server.seatBindings.set(seat, pid);
     for (const [pid, seq] of snap.lastSeqByPlayer) server.lastSeqByPlayer.set(pid, seq);
+    for (const [pid, name] of snap.displayNames ?? []) server.displayNames.set(pid, name);
     if (snap.abandonedBy !== undefined) server.abandonedBy = snap.abandonedBy;
     if (snap.pendingAdvance !== null) {
       server.scheduleAdvance(snap.pendingAdvance.match, snap.pendingAdvance.hand);
@@ -225,6 +237,7 @@ export class InProcessServer {
       stateVersion: this.stateVersion,
       seatBindings: [...this.seatBindings.entries()],
       lastSeqByPlayer: [...this.lastSeqByPlayer.entries()],
+      displayNames: [...this.displayNames.entries()],
       rng: isSeedablePrng(this.opts.rng) ? this.opts.rng.state() : null,
       pendingAdvance:
         this.pendingAdvance !== null
@@ -436,6 +449,22 @@ export class InProcessServer {
     });
   }
 
+  /** Per-seat display names right now (public; see `SeatNames`). */
+  seatNames(): SeatNames {
+    return mapSeats([0, 1, 2, 3] as const, (_, seat): string | null => {
+      const pid = this.seatBindings.get(seat);
+      return pid === undefined ? null : (this.displayNames.get(pid) ?? null);
+    });
+  }
+
+  /** Store a sanitized name for `playerId`; true when it changed. Nothing (or an empty name) keeps the current one. */
+  private setDisplayName(playerId: PlayerId, raw: string | undefined): boolean {
+    const name = sanitizeDisplayName(raw);
+    if (name === undefined || this.displayNames.get(playerId) === name) return false;
+    this.displayNames.set(playerId, name);
+    return true;
+  }
+
   /** True while a scored hand is held before the next deal (also after `dispose()`, until restored). */
   isHoldingHandSummary(): boolean {
     return this.pendingAdvance !== null;
@@ -474,6 +503,7 @@ export class InProcessServer {
         wireVersion: msg.wireVersion,
         playerId: msg.playerId,
         lastStateVersion: 0,
+        ...(msg.displayName !== undefined ? { displayName: msg.displayName } : {}),
       });
       return;
     }
@@ -509,6 +539,7 @@ export class InProcessServer {
       return;
     }
     this.seatBindings.set(seat, msg.playerId);
+    this.setDisplayName(msg.playerId, msg.displayName);
 
     // If we're now full, deal hand 1.
     if (this.seatBindings.size === 4 && this.hand === null) {
@@ -527,6 +558,7 @@ export class InProcessServer {
       match: projectMatch(this.match),
       view: this.hand ? projectHandFor(this.hand, seat) : null,
       presence: this.presence(),
+      seatNames: this.seatNames(),
     });
 
     if (this.seatBindings.size === 4 && this.hand) {
@@ -577,7 +609,11 @@ export class InProcessServer {
     // concurrency check, so clearing it on rejoin is safe for both the Node
     // WsClient (its seq keeps climbing, still > -1) and the browser (restarts at
     // 0 > -1). This path also covers handleJoin's join→rejoin routing.
-    if (this.lastSeqByPlayer.delete(msg.playerId)) this.opts.onCommit?.();
+    const seqCleared = this.lastSeqByPlayer.delete(msg.playerId);
+    // A new name on the way back in (or a `join` from a bound id carrying
+    // one): kept, persisted, and pushed to the table once this welcome is out.
+    const renamed = this.setDisplayName(msg.playerId, msg.displayName);
+    if (seqCleared || renamed) this.opts.onCommit?.();
     this.sendTo(msg.playerId, {
       kind: 'welcome',
       wireVersion: WIRE_VERSION,
@@ -588,7 +624,9 @@ export class InProcessServer {
       match: projectMatch(this.match),
       view: this.hand ? projectHandFor(this.hand, seat) : null,
       presence: this.presence(),
+      seatNames: this.seatNames(),
     });
+    if (renamed) this.broadcastPresence(msg.playerId);
     // If the match has already concluded, replay the matchOver so a fresh
     // reconnect can render the terminal screen rather than hanging.
     if (this.match.winners !== null) {
@@ -640,6 +678,7 @@ export class InProcessServer {
       match: projectMatch(this.match),
       view: this.hand ? projectForSpectator(this.hand) : null,
       presence: this.presence(),
+      seatNames: this.seatNames(),
     });
     // If the match has already concluded, replay the matchOver so a
     // spectator that joins post-game sees the result.
@@ -677,6 +716,7 @@ export class InProcessServer {
     this.spectators.delete(msg.playerId);
     this.sinks.delete(msg.playerId);
     this.botDriven.delete(msg.playerId);
+    if (this.displayNames.delete(msg.playerId)) changed = true;
     // `leave` is a clean exit that frees the seat — drop the per-player seq
     // cursor too. Otherwise a later re-`join` under the same playerId (whose
     // fresh client resets seq to 0) would have its first move rejected as
@@ -1004,6 +1044,7 @@ export class InProcessServer {
           match: projectMatch(this.match),
           view: this.hand ? projectHandFor(this.hand, seat) : null,
           presence: this.presence(),
+          seatNames: this.seatNames(),
         });
       }
       if (this.spectators.size > 0) {
@@ -1017,6 +1058,7 @@ export class InProcessServer {
             match,
             view: spectatorView,
             presence: this.presence(),
+            seatNames: this.seatNames(),
           });
         }
       }
