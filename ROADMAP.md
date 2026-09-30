@@ -14,19 +14,28 @@ were removed; numbering starts at 3 so CHANGELOG references stay valid.*
 > precedence over the sequencing here. Items 5–8 below are the 3.1+ content
 > roadmap.
 
-## Where 2.4.0 leaves us
+> **Update 2026-09-30, re-based on 3.1.** 3.0.0 is in the tree (the
+> hardening plan's A–F, the readiness review's gates 1, 2 and 4). What
+> remains before the `v3.0.0` tag is people work — gate 3's deployed
+> four-device run and the beta cycle, tracked in
+> [`docs/TESTING.md`](./docs/TESTING.md) — plus one small cross-layer PR
+> for seat names (readiness R23). Items 5–8 below are the **3.1** content
+> roadmap, unchanged in order; the first 3.1 PR should be seat names, since
+> it touches the wire and every game's table.
+
+## Where 3.0.0 leaves us
 
 - Nine games, six bots, exact double-dummy Bridge, a full game-rules audit
   with every finding closed.
 - Remote play works end-to-end against the Cloudflare Worker: connect, bot
-  fill, invite links — and, since 2.4.0 (unreleased), it has the beats of the
-  local table (trick hold, hand summary), spectator links, and Durable Object
-  persistence, so a Worker restart no longer drops a live table.
+  fill, invite links — and, since 2.4.0, it has the beats of the local table
+  (trick hold, hand summary), spectator links, and Durable Object persistence
+  and hibernation, so a Worker restart no longer drops a live table.
 - CI is green on every job, including the weekly bench gate; the toolchain is
   current (ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4, TypeScript 7,
   zod 4, Node 22/24).
 
-What remote play still lacked was *survivability* with real people — an
+What remote play lacked at 2.4.0 was *survivability* with real people — an
 absent seat stalled the table, spectators couldn't reconnect, phones couldn't
 use the layout. The 3.0.0 hardening plan tracked that work, and all of its
 code workstreams have shipped: B (reconnect that never gives up, seat

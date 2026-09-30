@@ -4,13 +4,30 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 (artifact v3.0) under `artifact/` is the historical baseline; the TypeScript engine + UI port (the
 "v4.x" development lineage) reaches its first stable semver release at **1.0.0**.
 
-## Unreleased (3.0.0)
+## 3.0.0 — 2026-09-30
 
-Remote play gets the beats the local engine imposes — a pause on the resolved
-trick, a readable hand summary — plus spectator links, Durable Object
-persistence (a Worker restart no longer drops a live table) and a remote
-Playwright spec. The toolchain is brought current: ESLint 10, Vite 8, Vitest 5,
-React 19, Tailwind 4, TypeScript 7, zod 4, Node 22/24.
+The hardening release: remote play that survives real people, and the
+evidence that it does. Remote play gets the beats the local engine imposes —
+a pause on the resolved trick, a readable hand summary — plus spectator
+links, Durable Object persistence and hibernation (a Worker restart or an
+eviction no longer drops a live table), seat presence with a 90 s grace and a
+stand-in bot for an absent seat (the table waits instead when nobody else is
+there), leave / abandon / rematch and a per-room identity (wire v3), a
+reconnect that never gives up and stops only when another tab takes the
+seat, a keepalive that notices a dead socket, and an escape from a room that
+no longer exists. The UI gets a phone layout (portrait and sideways),
+failure states with a way forward, copy-diagnostics and a report-a-problem
+link, bots off the main thread, and a tester kit (`docs/TESTING.md`). The
+Worker is locked down (origin allowlist, per-IP and per-socket limits,
+structured logs, an admin purge) and deploys from a tag. Tests and CI report
+the truth: honest e2e, a fast/slow tier, mobile and remote Playwright
+projects, a bench gate on three seeds, coverage floors. The toolchain is
+brought current: ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4,
+TypeScript 7, zod 4, Node 22/24. The review behind it is
+`V3_HARDENING_PLAN.md`; the readiness review and its gates,
+`V3_RELEASE_READINESS.md`. What 3.0.0 does not include is the beta itself:
+gate 3 (a deployed origin exercised by four devices) and the two-week cycle
+are the owner's, and the `v3.0.0` tag follows them.
 
 ### Added — the tester kit and a report-a-problem link (V3_RELEASE_READINESS gate 4)
 
