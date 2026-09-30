@@ -14,26 +14,40 @@ were removed; numbering starts at 3 so CHANGELOG references stay valid.*
 > precedence over the sequencing here. Items 5–8 below are the 3.1+ content
 > roadmap.
 
-## Where 2.4.0 leaves us
+> **Update 2026-09-30, re-based on 3.1.** 3.0.0 is in the tree (the
+> hardening plan's A–F, the readiness review's gates 1, 2 and 4). What
+> remains before the `v3.0.0` tag is people work — gate 3's deployed
+> four-device run and the beta cycle, tracked in
+> [`docs/TESTING.md`](./docs/TESTING.md) — plus one small cross-layer PR
+> for seat names (readiness R23). Items 5–8 below are the **3.1** content
+> roadmap, unchanged in order; the first 3.1 PR should be seat names, since
+> it touches the wire and every game's table.
+
+## Where 3.0.0 leaves us
 
 - Nine games, six bots, exact double-dummy Bridge, a full game-rules audit
   with every finding closed.
 - Remote play works end-to-end against the Cloudflare Worker: connect, bot
-  fill, invite links — and, since 2.4.0 (unreleased), it has the beats of the
-  local table (trick hold, hand summary), spectator links, and Durable Object
-  persistence, so a Worker restart no longer drops a live table.
+  fill, invite links — and, since 2.4.0, it has the beats of the local table
+  (trick hold, hand summary), spectator links, and Durable Object persistence
+  and hibernation, so a Worker restart no longer drops a live table.
 - CI is green on every job, including the weekly bench gate; the toolchain is
   current (ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4, TypeScript 7,
   zod 4, Node 22/24).
 
-What remote play still lacked was *survivability* with real people — an
+What remote play lacked at 2.4.0 was *survivability* with real people — an
 absent seat stalled the table, spectators couldn't reconnect, phones couldn't
-use the layout. The 3.0.0 hardening plan tracks that work. Its B-row items
-have all shipped: reconnect that never gives up, seat presence, a stand-in
-for an away seat, and — with wire v3 — leave / abandon / rematch, a per-room
-identity and silent pass resubmits. So have C1/C2 (the Whist wire-path
-determinization and the lazy solver table), D1 (a deploy workflow) and E1
-(the phone layout). The content items below (5–8) build on it.
+use the layout. The 3.0.0 hardening plan tracked that work, and all of its
+code workstreams have shipped: B (reconnect that never gives up, seat
+presence, a stand-in for an away seat, and — with wire v3 — leave / abandon /
+rematch, a per-room identity and silent pass resubmits), C (the Whist
+wire-path determinization, the lazy solver table, one bot driver), D (a deploy
+workflow, a locked-down and hibernating Worker, structured logs), E (the phone
+layout, failure states with a way forward, bots off the main thread) and F
+(honest e2e, tiered CI, the bench gate). The 2026-09-28 readiness review
+(`V3_RELEASE_READINESS.md`) added the second-tab, sleeping-phone and
+lone-player fixes, the tester kit (`docs/TESTING.md`) and the report-a-problem
+link. The content items below (5–8) build on it.
 
 ---
 
@@ -369,10 +383,6 @@ game PR second.
   confirms the other abstractions hold; it touches every layer.
 - **Bridge matchpoints / par-IMPs** — needs a simulated field or a par
   solver. The swing-IMP variant is the single-table substitute.
-- **Hosting** — the UI has no deploy target in CI (`vite build` runs, the
-  bundle goes nowhere). A Cloudflare Pages job alongside `worker:deploy`,
-  with `ALLOWED_ORIGINS` set on the Worker, is the natural pairing once
-  item 3 makes remote play worth sharing.
 
 ---
 

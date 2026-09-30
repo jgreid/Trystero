@@ -37,8 +37,8 @@ Trust boundaries:
 
 ### Known limitations (reference deployment)
 
-The reference server and Worker are intentionally minimal. Two properties a
-production deployment should add:
+The reference server and Worker are intentionally minimal. One property a
+production deployment should add, and one the hosts already provide:
 
 - **`playerId` is the sole credential.** A socket that presents another player's
   `playerId` can bind as, and act for, that player (the transport enforces
@@ -431,6 +431,9 @@ can render without polling.
 - `wonCards`: per-seat won-card piles (public)
 - `completedTricks`: full history
 - `trump`, `breakStatus`, `bids`: verbatim from server state
+- `ownPass`: the viewer's own committed Hearts pass (`to`, `cards`), present
+  from commit until the swap, so a reconnecting client can show what it sent;
+  never anyone else's (C9)
 - `contract`: the resolved Bridge contract, or null (non-Bridge / pre-auction)
 - `dummySeat` / `dummyHand`: the exposed dummy's seat and full hand once the
   opening lead is played (both null until then). This is the one sanctioned
@@ -808,6 +811,6 @@ stay connected.
 - **Compression** via state-delta pushes (see above).
 - **Chat / emotes**: a `ClientChat` / `ServerChat` pair, orthogonal to
   game-state messages.
-- **Per-seat disconnect indicator**: surface a `disconnected: SeatTuple<boolean>`
-  on the `MatchView` so UIs can show "Bob is reconnecting…" without
-  requiring out-of-band signals.
+- ~~**Per-seat disconnect indicator**~~ — shipped in wire v3 as `presence`
+  on every `welcome` / `state` push (`present` / `away` / `bot` per seat), so
+  UIs show "Seat 3 is away…" from the push itself.

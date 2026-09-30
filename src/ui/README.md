@@ -16,8 +16,7 @@ src/ui/
 ├── tsconfig.json            UI project (DOM lib + jsx)
 ├── styles/theme.css         CSS variables (--t-*); night/light themes; the responsive felt (.t-felt, --t-card-*)
 ├── components/              presentational; no engine calls
-│   ├── ErrorBoundary.tsx    catches render escapes; "clear saved match + reload"
-│   ├── Header.tsx           title bar: game name + change-game / settings
+│   ├── ErrorBoundary.tsx    catches render escapes; report a problem / copy diagnostics / reload
 │   ├── Table.tsx            four-compass felt; server-state-shaped, reused by both apps
 │   ├── TrickArea.tsx        compass-orientated trick display
 │   ├── BotPanel.tsx         seat tile (name / score / hand-count / dealer / strategy)
@@ -52,6 +51,8 @@ src/ui/
 │   ├── SpeechBubble.tsx     per-seat ephemeral line render
 │   ├── LiveAnnouncer.tsx    aria-live region for trick winners + phase changes
 │   ├── ShortcutsHint.tsx    keyboard-shortcut legend (right sidebar)
+│   ├── CopyButton.tsx       copy (or share) with feedback; "select and copy" when the clipboard is blocked
+│   ├── ReportButton.tsx     "report a problem": a new-issue link pre-filled with the diagnostics (G2)
 │   └── PostHorn.tsx         brand glyph
 ├── hooks/
 │   ├── useMatch.ts          local engine bridge: (matchState, handState); bot driver
@@ -63,6 +64,7 @@ src/ui/
 │   ├── useFocusTrap.ts      cycle Tab/Shift+Tab within a dialog; restore focus on close
 │   ├── useDialog.ts         focus trap + Esc-to-close + backdropClose for every dialog
 │   ├── useTrickAnnouncer.ts trick winners + phase changes for <LiveAnnouncer> (both apps)
+│   ├── useMediaQuery.ts     a media query as state; PHONE_MEDIA_QUERY = the stylesheet's phone breakpoint
 │   └── useReplayRecorder.ts snapshot accumulator keyed by phase progress
 ├── workers/
 │   ├── bot.worker.ts        the local bots' Web Worker (E9)
@@ -81,6 +83,13 @@ src/ui/
     ├── formatScore.ts       score formatting
     ├── lobby.ts             create-match client (address normalization, fetch contract)
     ├── inviteLink.ts        #join?ws=…&game=…[&role=spectator] build / parse
+    ├── share.ts             share sheet, clipboard, execCommand fallbacks
+    ├── identity.ts          per-room player ids (trystero:identity:*)
+    ├── buildConfig.ts       VITE_LOBBY_URL and the Settings override
+    ├── diagnostics.ts       BUILD (version + sha), the player tag, the "copy diagnostics" block
+    ├── reportProblem.ts     the pre-filled new-issue URL; the tester-guide URL
+    ├── wireErrors.ts        every wire error code in words, with an action where there is one
+    ├── unseededPrng.ts      the one sanctioned Math.random (UI only)
     ├── tournament.ts        sync + chunked run; per-hand result + stats
     ├── names.ts             Pynchon-themed bot names + BOT_SPEED_MS
     ├── botLines.ts          the Stage 1 artifact's personality lines + frequencies
@@ -148,14 +157,14 @@ modal pick up new entries automatically via the catalog.
 - All modal dialogs use `role="dialog"` + `aria-modal="true"` + `aria-label`.
 - The hidden `<LiveAnnouncer>` is the single `aria-live="polite"` region for
   trick winners and phase changes.
-- The welcome/picker modals trap focus via `useFocusTrap` (Tab/Shift+Tab cycle
-  within the dialog; focus returns to the opener on close), complementing
-  Esc-to-close. `SettingsModal`, `HandSummaryModal`, `ReplayViewer`,
-  `TournamentSummary`, and `HandoffOverlay` render their own `role="dialog"`
-  chrome and do not yet share this trap.
-- The viewer's hand fan is keyboard-navigable: every legal card is a native
-  button, so Tab / Shift+Tab move focus and Enter / Space play. Disabled cards
-  have `aria-disabled="true"`.
+- Every dialog — the welcome/picker stages, `SettingsModal`,
+  `HandSummaryModal`, `ReplayViewer`, `TournamentSummary`, `HandoffOverlay` —
+  goes through `useDialog`: the focus trap (`useFocusTrap`: Tab/Shift+Tab
+  cycle within the dialog; focus returns to the opener on close), Esc-to-close
+  and backdrop close (`tests/ui/dialogs.test.tsx`).
+- The viewer's hand fan is keyboard-navigable: every legal card is a
+  `div role="button"` with `tabIndex`, so Tab / Shift+Tab move focus and
+  Enter / Space play. Disabled cards have `aria-disabled="true"`.
 
 ## Theming
 

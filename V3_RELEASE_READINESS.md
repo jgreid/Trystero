@@ -90,16 +90,17 @@ present in the code as described.
 
 | Item | State |
 |---|---|
-| A1 doc reconciliation | done once on 2026-09-25; the copies have drifted again (40 rows in §5) |
-| A3 build identity | implemented (`vite.config.ts` defines, `Brand.tsx`, `RulesTab.tsx`, `ErrorBoundary.tsx`, `/healthz`) but never marked |
-| G1 tester kit | `docs/TESTING.md` does not exist; no remote/phone script anywhere |
-| G2 feedback path | issue template exists; no in-app "Report a problem" |
+| A1 doc reconciliation | done once on 2026-09-25; the copies have drifted again (40 rows in §5) — **redone** 2026-09-30 (4.1) |
+| A3 build identity | implemented (`vite.config.ts` defines, `Brand.tsx`, `RulesTab.tsx`, `ErrorBoundary.tsx`, `/healthz`) but never marked — **marked** 2026-09-30 (4.1) |
+| G1 tester kit | `docs/TESTING.md` does not exist; no remote/phone script anywhere — **shipped** 2026-09-30 (4.2) |
+| G2 feedback path | issue template exists; no in-app "Report a problem" — **shipped** 2026-09-30 (4.3) |
 | G3 / G4 telemetry tally, cadence, exit criteria | process items; no beta cycle has happened |
-| G5 release | CHANGELOG heading `Unreleased (3.0.0)`, both `package.json` at 2.4.0, README "2.4.0 + unreleased", ROADMAP not re-based, no tag |
+| G5 release | CHANGELOG heading `Unreleased (3.0.0)`, both `package.json` at 2.4.0, README "2.4.0 + unreleased", ROADMAP not re-based, no tag — **prepared** 2026-09-30 (4.5); the tag waits on 4.4 |
 
 **§6 "Decisions needed from the owner":** all five were decided in code (MIT;
 Cloudflare Pages; wire v3 bumped once; 90 s grace then Tactician; artifact
-kept with a banner) and the section was never annotated.
+kept with a banner) and the section was never annotated — annotated
+2026-09-30 (4.1).
 
 ---
 
@@ -188,6 +189,10 @@ Cosmetic omissions (file lists in README and `src/ui/README.md` missing
 `tableCounts`, `wireErrors`, `CopyButton`, `log.ts`, the purge route) are in
 the docs reviewer's 40-row table and are all one-line fixes.
 
+*Reconciled 2026-09-30 (gate 4, 4.1): every row above and the cosmetic list.
+The `npm test` timing now has one home (CLAUDE.md); the manual checklists
+have one home (`docs/TESTING.md`).*
+
 ---
 
 ## 4. The plan: four gates
@@ -247,15 +252,15 @@ been run once by people who are not the author.*
 Acceptance: the §8 beta checklist, with the three added steps, passes on the
 deployed Worker with the author watching only the tail.
 
-### Gate 4 — the tag (1 day, after one two-week beta cycle)
+### Gate 4 — the tag (1 day, after one two-week beta cycle) — 4.1–4.3 shipped 2026-09-30; 4.5 prepared; 4.4 and the tag wait on the beta
 
 | # | Item | Closes |
 |---|---|---|
-| 4.1 | Doc reconciliation, all 40 rows; annotate A1, A3 and §6 in the plan; delete ROADMAP item 8; fix the three "hibernation is future" sentences. | §3.4 |
-| 4.2 | `docs/TESTING.md`: the URL, what to expect, the local checklist, the remote script with the three new steps, how to report (copy diagnostics → the issue template). Linked from the Welcome modal. | G1 |
-| 4.3 | "Report a problem" in Settings → Rules that opens a pre-filled new-issue URL with the diagnostics block. Small, no backend; worth having before strangers test. | G2 |
-| 4.4 | G4 exit criteria as written: ≥ 10 remote matches by ≥ 3 groups with zero stalls, zero open P0/P1, no crash-screen report in the last cycle, mobile e2e green for two weeks. | G4 |
-| 4.5 | CHANGELOG `3.0.0` heading with a date; README "Where the project stands (3.0.0)"; ROADMAP re-based on 3.1; both `package.json` to 3.0.0; tag `v3.0.0`. | G5 |
+| 4.1 | Doc reconciliation, all 40 rows; annotate A1, A3 and §6 in the plan; delete ROADMAP item 8; fix the three "hibernation is future" sentences. — **shipped** (every row of §3.4 and the cosmetic list; A1, A3, G1, G2, G5 and §6 annotated in the plan; the Hosting bullet is gone from ROADMAP 8, whose two content bullets stay; `wrangler.toml`, `MatchRoom.ts` and the 3b CHANGELOG entry say hibernation shipped; the manual checklists now have one home, `docs/TESTING.md`, and README, QUICKSTART and CLAUDE.md link it) | §3.4 |
+| 4.2 | `docs/TESTING.md`: the URL, what to expect, the local checklist, the remote script with the three new steps, how to report (copy diagnostics → the issue template). Linked from the Welcome modal. — **shipped** (the URL line is a blank the host fills when gate 3 deploys; the remote script carries a results table for 3.3 and the host section carries G3's tally and G4's exit checklist; the Welcome picker links it) | G1 |
+| 4.3 | "Report a problem" in Settings → Rules that opens a pre-filled new-issue URL with the diagnostics block. Small, no backend; worth having before strangers test. — **shipped** (`ui/data/reportProblem.ts` + `ReportButton`: the issue template's sections with the diagnostics block filled in, in Settings → Rules, the remote connection details and the crash screen; the link's href is built at click time so no popup blocker intervenes) | G2 |
+| 4.4 | G4 exit criteria as written: ≥ 10 remote matches by ≥ 3 groups with zero stalls, zero open P0/P1, no crash-screen report in the last cycle, mobile e2e green for two weeks. — **owner**: the checklist and the per-cycle tally table are in `docs/TESTING.md` "For the host" | G4 |
+| 4.5 | CHANGELOG `3.0.0` heading with a date; README "Where the project stands (3.0.0)"; ROADMAP re-based on 3.1; both `package.json` to 3.0.0; tag `v3.0.0`. — **prepared** in the tree (a separate commit, so it can be held back if the beta finds work); the tag is the owner's, once 4.4 holds and after gate 3's `v3.0.0-beta.1`: `git tag v3.0.0 && git push origin v3.0.0` deploys production | G5 |
 
 ---
 

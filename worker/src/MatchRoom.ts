@@ -1,10 +1,12 @@
 // MatchRoom — Durable Object that owns one trick-taking match.
 //
-// Wraps the Stage 3 InProcessServer with a standard WebSocket per-DO
-// pattern: the DO stays alive while it is connected AND active, the
+// Wraps the Stage 3 InProcessServer behind the WebSocket Hibernation API
+// (see "Hibernation (D9)" below): while the room is awake the
 // InProcessServer's match state (current hand, scores, seat bindings,
-// stateVersion) lives in-memory throughout, and broadcasts naturally
-// reach every connected client because their sinks are real closures.
+// stateVersion) lives in memory and broadcasts reach every connected client
+// through sinks that are real closures; between messages the object may
+// sleep, and a wake rebuilds all of that from the record and the attached
+// sockets.
 //
 // One MatchRoom per (gameId, matchId). The Worker (../index.ts) routes
 // /match/:gameId/:matchId/ws → idFromName(`${gameId}:${matchId}`).
