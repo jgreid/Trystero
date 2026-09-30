@@ -112,7 +112,9 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   `reason: 'complete' | 'abandoned'` and, when abandoned, `abandonedBy`
   (the seat); a **mid-match** `leave` keeps the seat bound (away, then a
   stand-in) instead of freeing it — before the deal and after the match it
-  still frees it; `playerId` and `displayName` are capped at 64 characters
+  still frees it; `playerId` and `displayName` are capped at 64 characters.
+  Later, additively: per-seat `seatNames` on welcome / state, and
+  `displayName` on `rejoin` (a rename is a handshake away)
   (`MAX_IDENTITY_LENGTH`), and the Worker refuses a longer `playerId` at the
   upgrade.
 
@@ -166,8 +168,11 @@ hold two seats.
 ### `rejoin`
 
 ```ts
-{ kind: 'rejoin', wireVersion, playerId, lastStateVersion }
+{ kind: 'rejoin', wireVersion, playerId, lastStateVersion, displayName? }
 ```
+
+`displayName`, when present, replaces the name the server holds for this
+seat (see *Seat names*); absent keeps it.
 
 Reconnects after a transport drop. Requires the `playerId` to still be
 bound to a seat on the server (i.e. the player had `join`-ed earlier and
@@ -325,6 +330,7 @@ type ServerMessage =
   match,
   view,          // PlayerView | SpectatorView | null
   presence?,     // SeatTuple<'connected' | 'away' | 'bot' | 'empty'>
+  seatNames?,    // SeatTuple<string | null>
 }
 ```
 
@@ -338,7 +344,7 @@ server's view.
 ### `state`
 
 ```ts
-{ kind: 'state', stateVersion, match, view, presence? }
+{ kind: 'state', stateVersion, match, view, presence?, seatNames? }
 ```
 
 Pushed after every state change. **`view` is projected for the
@@ -350,10 +356,10 @@ different `view` payloads for the same server state.
 one in their next `basedOnStateVersion`.
 
 Also pushed, with an **unchanged** `stateVersion`, when only `presence`
-changed — a seat bound before the deal (then `view` is `null`), a seated
-player's transport dropped or re-attached, a bot marked or unmarked. A
-client must treat a repeated `stateVersion` as a re-render, not a new
-state.
+or `seatNames` changed — a seat bound before the deal (then `view` is
+`null`), a seated player's transport dropped or re-attached, a bot marked or
+unmarked, a player renamed. A client must treat a repeated `stateVersion` as
+a re-render, not a new state.
 
 ### Presence
 
@@ -366,6 +372,21 @@ public — spectators get it too. It never carries ids or hands:
 - `bot` — a server-side bot drives the seat: a fill bot, or a stand-in for
   an away player, whose return supersedes it;
 - `empty` — nobody is bound.
+
+### Seat names
+
+`seatNames` (on `welcome` and `state`, beside `presence`) is the display name
+each seated player gave on `join` or `rejoin`, or `null` for an unnamed
+human, a bot and an empty seat. Public, spectators included; never an id.
+The server sanitizes a name before keeping it (`sanitizeDisplayName` in
+`src/wire/displayName.ts`: control and format characters stripped, whitespace
+collapsed, trimmed, capped at 64; an empty result is "no name"), keeps it for
+as long as the seat binding — a mid-match `leave` leaves it for the stand-in
+and the returning player, a `leave` that frees the seat drops it — and
+carries it in the snapshot. A `rejoin` (or a `join` from a bound id) with a
+different name renames the seat: the renamer's welcome carries it and the
+rest of the table gets a `state` push with an unchanged `stateVersion`, like
+a presence change.
 
 The field is optional on the wire so a client can still read a server that
 predates it (additive within wire v2); the reference server always sends it.

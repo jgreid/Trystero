@@ -5,6 +5,54 @@ Durable Objects and the Pages UI. For the wire protocol and the Worker's
 design, see [`STAGE3_PROTOCOL.md`](../STAGE3_PROTOCOL.md); its "Deploying"
 section covers the one-time setup.
 
+## Before the first deploy (V3_RELEASE_READINESS gate 3)
+
+The one-time setup is the four steps under "Deploying" in STAGE3_PROTOCOL
+(the Pages project, the two secrets, `PAGES_PROJECT` + `DEPLOY_ENABLED`, the
+`production` and `staging` environments with `VITE_LOBBY_URL` and
+`APP_ORIGIN`), plus the admin token per environment, without which the purge
+route below does not exist:
+
+```sh
+cd worker
+npx wrangler secret put ADMIN_TOKEN --env staging
+npx wrangler secret put ADMIN_TOKEN            # production
+```
+
+Everything the workflow does short of talking to Cloudflare was rehearsed on
+2026-09-30 and is rehearsed by PR CI on every push: `wrangler deploy
+--dry-run` for both environments with the workflow's `--var`s (the Durable
+Object binding, `ALLOWED_ORIGINS`, `APP_VERSION`, `GIT_SHA`), and the UI
+build with a `VITE_LOBBY_URL` baked in under the bundle budgets. Nothing on
+the account side has run yet.
+
+Once `DEPLOY_ENABLED` is set, the next push to `main` deploys staging.
+Gate 3.2 is the following, from any machine (`W` is the staging Worker,
+`UI` its Pages origin):
+
+```sh
+W=https://trystero-staging.<account>.workers.dev
+UI=https://staging.<project>.pages.dev
+curl -s $W/healthz                                   # version + sha of the push
+curl -si -H "Origin: https://evil.example" -H "Upgrade: websocket" \
+  "$W/match/whist/anything/ws?playerId=p" | head -1   # HTTP 403: a foreign origin
+curl -si -H "Origin: $UI" -H "Upgrade: websocket" \
+  "$W/match/whist/anything/ws?playerId=p" | head -1   # HTTP 404: a room nobody issued
+curl -s -H "Origin: $UI" "$W/api/lobby/create-match?game=hearts&bots=1"
+#   {"matchId":"…","url":"wss://…/match/hearts/…/ws?bots=1","game":"hearts","bots":1}
+npx wrangler tail --env staging                      # one JSON line per create-match and upgrade
+```
+
+Open `$UI`, pick a game, **Play online with 1 friend** → the table waits with
+an invite; open the invite on a phone. Then run the four-device script in
+[`TESTING.md`](./TESTING.md) with the tail open and record each step in its
+table (gate 3.3), tally the first week's lines once by hand (gate 3.4, the
+tally table is in TESTING.md too), and tag:
+
+```sh
+git tag v3.0.0-beta.1 && git push origin v3.0.0-beta.1   # deploys production
+```
+
 ## Is it up, and which build is it?
 
 ```sh

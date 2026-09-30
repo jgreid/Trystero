@@ -53,7 +53,9 @@ export interface Vulnerability {
  *       match for everyone), `matchOver.reason` (+ `abandonedBy`), a
  *       mid-match `leave` keeps the seat for a stand-in instead of freeing
  *       it, and `playerId` / `displayName` are capped at
- *       `MAX_IDENTITY_LENGTH` characters.
+ *       `MAX_IDENTITY_LENGTH` characters. (Later additive: per-seat
+ *       `seatNames` on welcome/state, and `displayName` on `rejoin`, so a
+ *       rename is a handshake away.)
  */
 export const WIRE_VERSION = 3 as const;
 export type WireVersion = typeof WIRE_VERSION;
@@ -263,6 +265,8 @@ export interface ClientRejoin {
   readonly wireVersion: WireVersion;
   readonly playerId: PlayerId;
   readonly lastStateVersion: number;
+  /** A (new) display name for this seat; absent keeps the one the server has. */
+  readonly displayName?: string;
 }
 
 /**
@@ -349,6 +353,15 @@ export type ClientMessage =
 export type SeatPresence = 'connected' | 'away' | 'bot' | 'empty';
 
 /**
+ * Per-seat display names, as the server sanitized them
+ * (`sanitizeDisplayName`): the name the seated player gave on `join` /
+ * `rejoin`, or null for an unnamed human, a bot and an empty seat. Public
+ * (spectators get it too); never an id. A stand-in bot playing an away
+ * player's seat keeps that player's name — the `presence` chip says `bot`.
+ */
+export type SeatNames = SeatTuple<string | null>;
+
+/**
  * Server's response to `join`, `rejoin`, or `spectate`. Assigns a seat
  * (or `null` for spectators) and sends initial state.
  */
@@ -368,6 +381,8 @@ export interface ServerWelcome {
    * arrived additively late in wire v2); the reference server always sends it.
    */
   readonly presence?: SeatTuple<SeatPresence>;
+  /** Per-seat display names; optional on the wire (additive), the reference server always sends it. */
+  readonly seatNames?: SeatNames;
 }
 
 /**
@@ -383,6 +398,8 @@ export interface ServerState {
   readonly view: AnyView | null;
   /** See `ServerWelcome.presence`. */
   readonly presence?: SeatTuple<SeatPresence>;
+  /** See `ServerWelcome.seatNames`; re-pushed like `presence` when a name changes. */
+  readonly seatNames?: SeatNames;
 }
 
 /** Server rejects a client move or session-level action. */

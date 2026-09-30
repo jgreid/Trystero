@@ -133,6 +133,7 @@ const clientRejoinSchema = z.object({
   wireVersion: z.int(),
   playerId: playerIdSchema(),
   lastStateVersion: nonNegativeInt(),
+  displayName: displayNameSchema(),
 });
 
 const clientSpectateSchema = z.object({
@@ -192,6 +193,9 @@ const matchViewSchema = z.object({
   aux: z.optional(z.record(z.string(), z.unknown())),
 });
 
+// Per-seat display names (public, additive): a sanitized name or null.
+const seatNameSchema = z.nullable(z.string().check(z.maxLength(MAX_IDENTITY_LENGTH)));
+
 // Per-seat presence (public). Optional on the wire (it arrived additively in
 // wire v2); the reference server always sends it.
 const seatPresenceSchema = z.enum(['connected', 'away', 'bot', 'empty']);
@@ -206,6 +210,7 @@ const serverWelcomeSchema = z.object({
   match: matchViewSchema,
   view: z.nullable(z.unknown()),
   presence: z.optional(seatTuple(seatPresenceSchema)),
+  seatNames: z.optional(seatTuple(seatNameSchema)),
 });
 
 const serverStateSchema = z.object({
@@ -214,6 +219,7 @@ const serverStateSchema = z.object({
   match: matchViewSchema,
   view: z.nullable(z.unknown()),
   presence: z.optional(seatTuple(seatPresenceSchema)),
+  seatNames: z.optional(seatTuple(seatNameSchema)),
 });
 
 const serverErrorSchema = z.object({

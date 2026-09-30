@@ -574,6 +574,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           onClose={() => setWelcomeOpen(false)}
           {...(effectiveLobbyUrl(settings.lobbyUrl) !== ''
             ? {
+                remoteName: settings.remoteName,
+                onChangeRemoteName: (remoteName: string) => setSettings({ ...settings, remoteName }),
                 onPlayOnline: async (id: GameId, friends: number) => {
                   // lobby.ts stays in its lazy chunk: only this click needs it.
                   const { createRemoteMatch } = await import('./data/lobby.js');

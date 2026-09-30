@@ -126,6 +126,21 @@ describe('persistence: settings round-trip', () => {
     expect(loadState()?.settings).toEqual(custom);
   });
 
+  it('remoteName (R23): saved as typed, defaulted when missing, cut at 64, never a non-string', () => {
+    saveState({ version: 1, settings: { ...DEFAULT_SETTINGS, remoteName: 'Ada' } });
+    expect(loadState()!.settings.remoteName).toBe('Ada');
+    const raw = JSON.parse(window.localStorage.getItem(STORAGE_KEY)!) as { settings: Record<string, unknown> };
+    delete raw.settings['remoteName'];
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+    expect(loadState()!.settings.remoteName).toBe('');
+    raw.settings['remoteName'] = 'x'.repeat(100);
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+    expect(loadState()!.settings.remoteName).toBe('x'.repeat(64));
+    raw.settings['remoteName'] = 42;
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+    expect(loadState()!.settings.remoteName).toBe('');
+  });
+
   it('ignores a blob from a newer build without deleting it', () => {
     const newer = JSON.stringify({ version: 999, settings: DEFAULT_SETTINGS });
     window.localStorage.setItem('trystero:v1', newer);

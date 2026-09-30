@@ -7,6 +7,13 @@
 // recorded in construction order so a test can count sockets and drive each
 // one through open / close / message by hand. No frames are sent by the mock
 // itself; `sent` captures what the transport wrote.
+//
+// The liveness dials (V3_RELEASE_READINESS §5.1) are the mock's defaults:
+// it never answers a keepalive (a swallowed ping) and never closes on its own
+// (a close frame that never arrives), so a test that advances the fake clock
+// past KEEPALIVE_TIMEOUT_MS sees the transport give up on a dead socket;
+// `simulateClose(code, reason)` delivers a late close with any code (4000 is
+// the superseded case).
 
 import { expect } from 'vitest';
 import type { ClientMessage } from '../../src/wire/types.js';
@@ -52,10 +59,10 @@ export class MockWebSocket {
     this.onopen?.();
   }
 
-  simulateClose(): void {
+  simulateClose(code?: number, reason?: string): void {
     if (this.readyState === MockWebSocket.CLOSED) return;
     this.readyState = MockWebSocket.CLOSED;
-    this.onclose?.();
+    this.onclose?.(code === undefined ? undefined : { code, ...(reason === undefined ? {} : { reason }) });
   }
 
   simulateError(): void {

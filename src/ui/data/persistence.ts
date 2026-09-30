@@ -73,6 +73,8 @@ export interface SettingsSnapshot {
   readonly lobbyUrl: string;
   /** Join the remote room as a player or as a read-only spectator. */
   readonly remoteRole: RemoteRole;
+  /** The name the others at a remote table see (R23); empty = "Seat N". Sent on join / rejoin. */
+  readonly remoteName: string;
 }
 
 export interface MatchSnapshot {
@@ -138,6 +140,7 @@ export const DEFAULT_SETTINGS: SettingsSnapshot = {
   remoteUrl: '',
   lobbyUrl: '',
   remoteRole: 'seated',
+  remoteName: '',
 };
 
 // ─── I/O ────────────────────────────────────────────────────────────────────
@@ -385,6 +388,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     lobbyUrl: typeof merged.lobbyUrl === 'string' ? merged.lobbyUrl : '',
     mode: merged.mode === 'remote' ? 'remote' : 'local',
     remoteRole: merged.remoteRole === 'spectator' ? 'spectator' : 'seated',
+    remoteName: typeof merged.remoteName === 'string' ? merged.remoteName.slice(0, 64) : '',
   };
 }
 

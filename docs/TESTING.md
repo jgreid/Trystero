@@ -42,10 +42,12 @@ sideways.
   the first with "This table is open in another tab" and a **take over here**
   button. A link to a table that no longer exists says so and offers a new
   table.
+- **Your name.** Set it in Settings (`,`) → Network, beside **Play online**,
+  or on the waiting panel of a table; the others see it instead of "Seat 2",
+  and a change while seated shows at once.
 - **Things that are not there yet** (so you need not report them): accounts
-  or passwords (the invite link is the key to the table), chat, spectator
-  counts, and seat names other than "Seat 2" for other humans. The full list is
-  `ROADMAP.md`.
+  or passwords (the invite link is the key to the table), chat and spectator
+  counts. The full list is `ROADMAP.md`.
 
 ## Before you start
 

@@ -4,6 +4,82 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 (artifact v3.0) under `artifact/` is the historical baseline; the TypeScript engine + UI port (the
 "v4.x" development lineage) reaches its first stable semver release at **1.0.0**.
 
+## Unreleased
+
+### Docs — before the first deploy (V3_RELEASE_READINESS gate 3 groundwork)
+
+- `docs/RUNBOOK.md` opens with "Before the first deploy": the setup order
+  (STAGE3_PROTOCOL's four steps plus `ADMIN_TOKEN` per environment), what was
+  rehearsed without an account (both environments' `wrangler deploy
+  --dry-run` with the workflow's `--var`s; the UI build with a
+  `VITE_LOBBY_URL` under budget) and the gate 3.2 checks as `curl` commands
+  (`/healthz`, a foreign `Origin` → 403, an unissued room → 404, create-match,
+  the tail), then the four-device script, the tally and the beta tag.
+
+### Added — seat names (V3_RELEASE_READINESS R23)
+
+- **The others read your name, not "Seat 2".** An additive wire field:
+  every `welcome` / `state` carries `seatNames` beside `presence` (a
+  sanitized display name per seat, null for an unnamed human, a bot and an
+  empty seat; public, never an id), and `rejoin` takes `displayName` like
+  `join` does. The server keeps a name for as long as the seat binding (a
+  mid-match `leave` leaves it for the stand-in; a `leave` that frees the seat
+  drops it), carries it in the snapshot (an older snapshot restores unnamed),
+  and pushes a rename to the table like a presence change. Names are
+  sanitized on both ends (`src/wire/displayName.ts`: control and format
+  characters stripped — a zero-width joiner cannot impersonate a name —
+  whitespace collapsed, trimmed, capped at 64).
+- **Where you set it.** Settings → Network → **Your name** (persisted as
+  `remoteName`), the **Play online** block (beside the friends chips), and
+  the waiting panel of a remote table (**set name** / **rename**), which also
+  lists who has arrived by name. A change while seated re-sends the handshake
+  with the new name — no reconnect — and the table sees it at once. On the
+  felt the other seats read by name where there is one, "Seat N" where there
+  is none, and "You" for yourself.
+- Tests: `server/seatNames.test.ts` (new: the welcome and the pushes, a
+  spectator, fill bots unnamed, sanitizing, rename by rejoin and by a bound
+  join, leave before the deal vs mid-match, the snapshot round-trip and a
+  legacy snapshot), `wire/displayName.test.ts` (new), `wire/schema.test.ts`
+  (the tuple, the cap, rejoin's name), `ui/seatNames.test.tsx` (new: names on
+  the felt and a rename push; the saved name on join; the waiting panel's
+  form re-sends the handshake without a reconnect; the Network field),
+  `ui/remoteView.test.ts`, `persistence.test.ts`, and `e2e/remote.spec.ts`
+  (the spectator sees the player's name after it is set in Settings).
+
+### Tests — the environment lying to the code (V3_RELEASE_READINESS §5)
+
+The readiness review's testing strategy, audited on 2026-09-30: items 5
+(timing against a same-run baseline) and 6 (the coverage ratchet, `worker/src`
+included) were already in the tree; 1 (a socket that swallows pings or never
+closes) and 2 (a hibernated room with a stand-in, a leave in flight) are what
+gate 2's transport and Durable Object tests exercise. The three that were
+missing:
+
+- **Hostile-but-valid moves through the reducer (§5.3).**
+  `tests/server/hostileMoves.test.ts` (new) replays the engine-hardening cases
+  through `InProcessServer.handle` with four passive recorder seats: a forged
+  suit/rank on a real id is played as the real card and every seat sees the
+  real card; an unknown id, another seat's card, a duplicated pass and a
+  fractional or NaN bid are `illegal-move` to the sender only, with the `seq`
+  echoed and no frame to any other seat; a play naming another seat, out of
+  turn or in the wrong phase is `not-your-turn`; a forged pass is canonicalized
+  (the sender sees their real cards, the others see `committed`); after a
+  rejection the next seq goes through.
+- **Two tabs on one invite (§5.4, R1).** `e2e/remote.spec.ts`: a second tab
+  of the same browser takes the seat with the same hand, the first stops with
+  "open in another tab or app on this device" and does not fight back over
+  three seconds, and **take over here** brings the seat back to it.
+- **A socket that dies without a close frame (§5.4, R2).** The e2e room
+  server gains `POST /__mute`: every socket of a room goes silent without
+  closing (no keepalive answer, no pushes, no reads), the way a phone's
+  connection dies when it sleeps through the server's close. The spec fires a
+  `visibilitychange`, and the browser notices within `KEEPALIVE_TIMEOUT_MS`,
+  reconnects on a fresh socket and plays a card through it.
+- `tests/ui/mockWebSocket.ts`: `simulateClose(code, reason)` delivers a late
+  close with any code; its silence on keepalives is the swallowed-ping dial.
+  The PR template's checklist names the bench gate for `src/bots` and
+  `src/games` changes (§5.7).
+
 ## 3.0.0 — 2026-09-30
 
 The hardening release: remote play that survives real people, and the

@@ -66,6 +66,7 @@ import type {
   MatchEndReason,
   MatchView,
   PlayerId,
+  SeatNames,
   SeatPresence,
   ServerMessage,
 } from '../../wire/types.js';
@@ -143,6 +144,8 @@ export interface UseRemoteMatchResult {
    * hold — it is not game state.
    */
   readonly presence: SeatTuple<SeatPresence> | null;
+  /** Per-seat display names from the latest push (R23), null before the first welcome. */
+  readonly seatNames: SeatNames | null;
   /** Set once the server's `matchOver` arrives (replayed on a rejoin). */
   readonly matchEnd: RemoteMatchEnd | null;
   /**
@@ -204,6 +207,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   const [reconnectAttempt, setReconnectAttempt] = useState(transport.attempt ?? 0);
   const [superseded, setSuperseded] = useState(false);
   const [presence, setPresence] = useState<SeatTuple<SeatPresence> | null>(null);
+  const [seatNames, setSeatNames] = useState<SeatNames | null>(null);
   const [matchEnd, setMatchEnd] = useState<RemoteMatchEnd | null>(null);
   // Mirror for the status listener: after the match there is nothing to resume.
   const matchEndedRef = useRef(false);
@@ -389,6 +393,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           setView(msg.view);
           setStateVersion(msg.stateVersion);
           setPresence(msg.presence ?? null);
+          setSeatNames(msg.seatNames ?? null);
           stateVersionRef.current = msg.stateVersion;
           latestViewRef.current = msg.view;
           lastSentVersionRef.current = 0;
@@ -422,6 +427,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           latestViewRef.current = msg.view;
           // Presence is not game state: show "away" now, not after the hold.
           if (msg.presence !== undefined) setPresence(msg.presence);
+          if (msg.seatNames !== undefined) setSeatNames(msg.seatNames);
           applyState(msg);
           return;
         case 'matchOver':
@@ -501,6 +507,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
             wireVersion: WIRE_VERSION,
             playerId: playerIdRef.current,
             lastStateVersion: stateVersionRef.current,
+            ...(displayNameRef.current !== undefined ? { displayName: displayNameRef.current } : {}),
           });
         } catch {
           // Race with a close — the next 'open' retries.
@@ -668,6 +675,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     reconnectAttempt,
     superseded,
     presence,
+    seatNames,
     matchEnd,
     queued,
     submit,

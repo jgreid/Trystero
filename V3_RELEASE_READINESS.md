@@ -229,7 +229,7 @@ Chromium's offline switch.*
 | 2.5 | `abandon` during a hold adopts the deferred scores. — **shipped** | R5 | 0.2 |
 | 2.6 | Dead-room escape: banner with "start a new table" after N failed first connects; `mode: 'remote'` persisted only after a welcome. — **shipped** (`DEAD_ROOM_ATTEMPTS` = 4, with **keep trying** beside it. The mode is still persisted as before: a reload during an outage must come back to the room, and the escape covers the next-day case) | R6 | 0.4 |
 | 2.7 | Bot sink `receive` guarded; `broadcastState` isolates each sink; bot ids tagged in logs and refused on the URL. — **shipped** (plus the innermost net: `LocalClient` plays the fallback move when its strategy throws) | R8, R9 | 0.3 |
-| 2.8 | Phone polish in one pass: `localStorage` getter guard, crash-screen reload, landscape query, header menu on phones, the six tap targets, `touch-action`, the webview copy, the watchdog exemption, seat names. — **shipped** except seat names (R23): they need the server to carry a name per seat (an additive wire field), a small cross-layer PR of its own | R13–R20, R23 | 0.8 |
+| 2.8 | Phone polish in one pass: `localStorage` getter guard, crash-screen reload, landscape query, header menu on phones, the six tap targets, `touch-action`, the webview copy, the watchdog exemption, seat names. — **shipped**; seat names (R23) followed on 2026-09-30 as their own cross-layer PR (`seatNames` on every push, `displayName` on rejoin, a name field in Settings, Play online and the waiting panel) | R13–R20, R23 | 0.8 |
 | 2.9 | Tests for every row above (the "Test" column in §3.1) plus the two mobile e2e assertions and a seeded Bridge remote case. — **shipped** (the mobile spec asserts the trick area and the fan on screen together, and a phone held sideways with the whole trick above the fan; the e2e room server takes `?seed=` and the Bridge remote spec plays a seeded deal where the browser is the dummy, so that path runs every time) | R27, R28 | folded in |
 
 Acceptance: the new tests pass; `e2e/remote.spec.ts` gains a two-tab case and
@@ -243,8 +243,8 @@ been run once by people who are not the author.*
 
 | # | Item |
 |---|---|
-| 3.1 | One-time Cloudflare setup from STAGE3_PROTOCOL "Deploying": Pages project, the two secrets, `PAGES_PROJECT`, `DEPLOY_ENABLED`, the `production` and `staging` environments with `VITE_LOBBY_URL` and `APP_ORIGIN`, `ADMIN_TOKEN` per environment. |
-| 3.2 | Push to `main` deploys staging; `curl /healthz` shows the version and SHA; a foreign `Origin` gets 403; an unissued room gets 404; `wrangler tail` shows structured lines. |
+| 3.1 | One-time Cloudflare setup from STAGE3_PROTOCOL "Deploying": Pages project, the two secrets, `PAGES_PROJECT`, `DEPLOY_ENABLED`, the `production` and `staging` environments with `VITE_LOBBY_URL` and `APP_ORIGIN`, `ADMIN_TOKEN` per environment. — *groundwork 2026-09-30*: the workflow's steps short of the account were rehearsed (both environments' `wrangler deploy --dry-run` with the workflow's `--var`s; the UI build with a `VITE_LOBBY_URL` under budget), and `docs/RUNBOOK.md` "Before the first deploy" holds the setup order and the 3.2 checks as commands |
+| 3.2 | Push to `main` deploys staging; `curl /healthz` shows the version and SHA; a foreign `Origin` gets 403; an unissued room gets 404; `wrangler tail` shows structured lines. — the exact `curl`s are in `docs/RUNBOOK.md` "Before the first deploy" |
 | 3.3 | Run the plan's §8 manual remote script on staging with four devices, at least one iPhone, and add three steps the script lacks: open the invite twice on one phone (R1), background the app for two minutes with the socket alive (R2), play solo and background for two minutes (R4). Record the outcome per step in `docs/TESTING.md`. |
 | 3.4 | Tally the week's logs once by hand (matches created, completed, abandoned, stand-ins, reconnects); that is G3. |
 | 3.5 | Tag `v3.0.0-beta.1`; the tag deploys production. |
@@ -297,6 +297,15 @@ a second tab, a shared IP. The additions below target that class.
 7. **The bench gate run on demand after any bot or engine change**, not just
    Saturdays: the plan's F9 gave it `workflow_dispatch`; the PR template's
    checklist should mention it for `src/bots` and `src/games` changes.
+*Audited 2026-09-30: 5 and 6 were in the tree; 1 and 2 are covered by gate
+2's transport tests (the keepalive deadline, the 4000 close; the mock socket's
+silence is the swallowed-ping dial, `simulateClose(code)` the late close) and
+its Durable Object tests (a stand-in and a left socket across a wake); 3
+shipped as `tests/server/hostileMoves.test.ts`; 4's two missing cases shipped
+in `e2e/remote.spec.ts` (a second tab; `POST /__mute` on the e2e room server
+for a socket that dies without a close frame); 7's line is in the PR
+template.*
+
 8. **A weekly cadence of the manual script during beta** (gate 3.3), with the
    per-step outcomes recorded in `docs/TESTING.md`, so the evidence G4 asks
    for exists in the tree.

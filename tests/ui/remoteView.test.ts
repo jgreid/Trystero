@@ -35,6 +35,14 @@ const withPhase = (phase: HandPhase): HandState => ({
   phase,
 });
 
+describe('remoteSeatNames with names from the wire (R23)', () => {
+  it('uses a seat\'s name when the server gave one, "You" for ours, "Seat N" otherwise', () => {
+    expect(remoteSeatNames(S(2), ['Ada', null, 'Cy', 'Dee'])).toEqual(['Ada', 'Seat 2', 'You', 'Dee']);
+    expect(remoteSeatNames(null, ['Ada', null, null, ''])).toEqual(['Ada', 'Seat 2', 'Seat 3', 'Seat 4']);
+    expect(remoteSeatNames(S(0), null)).toEqual(['You', 'Seat 2', 'Seat 3', 'Seat 4']);
+  });
+});
+
 describe('remoteSeatNames', () => {
   it('labels our seat "You" and the rest "Seat N" (1-based)', () => {
     expect(remoteSeatNames(S(2))).toEqual(['Seat 1', 'Seat 2', 'You', 'Seat 4']);

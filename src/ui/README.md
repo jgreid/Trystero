@@ -74,7 +74,7 @@ src/ui/
     ├── botRunner.ts         bot decisions: the worker, or in-thread without one
     ├── tableCounts.ts       tricksWonBySeat, handCountsBySeat, passReceiverName
     ├── remoteTransport.ts   WebSocket browser transport (RemoteTransport)
-    ├── remoteView.ts        remote view-model: names, seat strategies, turn gating
+    ├── remoteView.ts        remote view-model: seat names (from the wire, or "Seat N"), seat strategies, turn gating
     ├── seatPosition.ts      seat↔compass mapping (rotates with viewer)
     ├── handoff.ts           hot-seat state-machine (pure)
     ├── strategyMeta.ts      strategyId → short label + tooltip

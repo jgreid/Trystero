@@ -90,6 +90,15 @@ test('a spectator link watches the table without a seat', async ({ browser }) =>
   await expect(watcher.getByLabel(/Your hand: \d+ cards/)).toHaveCount(0);
   await expect(watcher.getByRole('button', { name: /^Play / })).toHaveCount(0);
 
+  // Seat names (R23): the player sets a name in Settings → Network; the
+  // handshake goes out again with it and the watcher's seat panel reads it.
+  await player.getByRole('button', { name: /settings/i }).first().click();
+  const dialog = player.getByRole('dialog', { name: 'Settings' });
+  await dialog.getByRole('button', { name: /^network$/i }).click();
+  await dialog.getByLabel('Your name').fill('Ada');
+  await player.keyboard.press('Escape');
+  await expect(watcher.getByText('Ada').first()).toBeVisible({ timeout: 10_000 });
+
   await playerContext.close();
   await watcherContext.close();
 });
@@ -143,6 +152,77 @@ test('a server restart mid-hand: the browser reconnects to the restored room, sa
   // The restored room plays on: our card goes through, the bots answer.
   const cards = await page.getByLabel(/^Your hand: \d+ cards?$/).getAttribute('aria-label');
   const count = Number(/(\d+) cards?/.exec(cards ?? '')![1]);
+  await page.getByRole('button', { name: /^Play / }).first().click();
+  await expect(page.getByLabel(new RegExp(`^Your hand: ${count - 1} cards?$`))).toBeVisible({ timeout: 10_000 });
+});
+
+// ─── People, not Chromium (V3_RELEASE_READINESS §5.4) ──────────────────────
+
+test('the same invite in a second tab takes the seat over; the first tab stops and says so, and can take it back (R1)', async ({ page, context }) => {
+  const { ws } = await seatedOnTurn(page);
+  const before = await handText(page);
+
+  // A second tab of the same browser: same room, same per-room identity
+  // (localStorage), so the server supersedes the first socket with 4000.
+  // Not `openFresh`: that clears storage on a first visit per tab, which
+  // would mint a stranger who bounces off the full table.
+  const second = await context.newPage();
+  await second.goto(inviteUrl(ws, 'whist'));
+  await expect(second.getByText(/^live$/)).toBeVisible({ timeout: 10_000 });
+  expect(await handText(second)).toBe(before);
+
+  // The first tab is told, offers to take over, and does not fight back:
+  // the second tab stays live across the old 250 ms supersede cadence.
+  await expect(page.getByText(/open in another tab or app on this device/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('button', { name: /take over here/i })).toBeVisible();
+  await second.waitForTimeout(3_000);
+  await expect(second.getByText(/^live$/)).toBeVisible();
+  await expect(page.getByText(/open in another tab or app on this device/)).toBeVisible();
+
+  // Taking the seat back is deliberate, and it works: the same hand, and the
+  // second tab is the one told now.
+  await page.getByRole('button', { name: /take over here/i }).click();
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 10_000 });
+  expect(await handText(page)).toBe(before);
+  await expect(second.getByText(/open in another tab or app on this device/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('button', { name: /^Play / }).first()).toBeVisible({ timeout: 10_000 });
+  await second.close();
+});
+
+test('a socket that dies without a close frame is noticed after a wake, and the same hand resumes on a new one (R2)', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { roomId } = await seatedOnTurn(page);
+  const before = await handText(page);
+
+  // The room server goes silent on this socket without closing it: the
+  // browser still believes it is open. This is a phone that slept through
+  // the server's close frame.
+  const mute = await page.request.post(`http://127.0.0.1:${ROOM_PORT}/__mute?game=whist&room=${roomId}`);
+  expect(mute.status()).toBe(204);
+  await expect(page.getByText(/^live$/)).toBeVisible();
+
+  // The tab comes back to the foreground: the transport sends a keepalive at
+  // once, gets nothing back within KEEPALIVE_TIMEOUT_MS (10 s), drops the
+  // dead socket and reconnects on a fresh one, which the server answers. The
+  // banner is up only for the reconnect backoff (~250 ms) some ten seconds
+  // from now, when Playwright's visibility polling has slowed to once a
+  // second, so a recorder in the page catches it instead of a poll.
+  await page.evaluate(() => {
+    const w = window as unknown as { __sawBanner: boolean };
+    w.__sawBanner = false;
+    new MutationObserver(() => {
+      if (/Reconnecting…|Connecting…|Connection lost/.test(document.body.textContent ?? '')) w.__sawBanner = true;
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __sawBanner: boolean }).__sawBanner), { timeout: 20_000 })
+    .toBe(true);
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Reconnecting…|Connecting…|Connection lost/)).toHaveCount(0);
+  expect(await handText(page)).toBe(before);
+  // The new socket is a real one: a card goes through it.
+  const count = Number(/(\d+) cards?/.exec((await page.getByLabel(/^Your hand: \d+ cards?$/).getAttribute('aria-label')) ?? '')![1]);
   await page.getByRole('button', { name: /^Play / }).first().click();
   await expect(page.getByLabel(new RegExp(`^Your hand: ${count - 1} cards?$`))).toBeVisible({ timeout: 10_000 });
 });

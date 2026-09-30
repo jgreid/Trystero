@@ -81,6 +81,7 @@ import { playerIdForRoom } from './data/identity.js';
 import { BUILT_IN_LOBBY_URL } from './data/buildConfig.js';
 import { describeWireError, type WireErrorCopy } from './data/wireErrors.js';
 import { formatDiagnostics, playerTag } from './data/diagnostics.js';
+import { sanitizeDisplayName } from '../wire/displayName.js';
 import { isLocalOnlyOrigin } from './data/share.js';
 import { CopyButton } from './components/CopyButton.js';
 import { ReportButton } from './components/ReportButton.js';
@@ -109,7 +110,8 @@ import type {
   SeatIndex,
   SeatTuple,
 } from '../core/types.js';
-import type { SeatPresence } from '../wire/types.js';
+import type { SeatNames,
+  SeatPresence } from '../wire/types.js';
 import type { RemoteMatchEnd } from './hooks/useRemoteMatch.js';
 
 // Its own lazy chunk, as in local mode (shared with LocalApp's import).
@@ -300,6 +302,7 @@ function RemoteSession({
 }: RemoteSessionProps): JSX.Element {
   const gameId = settings.gameId as GameId;
   const def = GAME_CATALOG[gameId].def;
+  const displayName = sanitizeDisplayName(settings.remoteName);
   // The last server refusal, in words (E4). Cleared by the next state push —
   // not by any message: a keepalive `pong` used to wipe it within 45 s.
   const [error, setError] = useState<WireErrorCopy | null>(null);
@@ -319,6 +322,7 @@ function RemoteSession({
     reconnectAttempt,
     superseded,
     presence,
+    seatNames,
     matchEnd,
     queued,
     submit,
@@ -330,6 +334,10 @@ function RemoteSession({
     transport,
     playerId,
     role: settings.remoteRole,
+    // The name the others see (R23), sent on join and rejoin; a change here
+    // re-sends the handshake (the hook keys its connect effect on it), and
+    // the server pushes the new name to the table.
+    ...(displayName !== undefined ? { displayName } : {}),
     onError: (msg) => {
       // Codes the client answers itself (a fresh handshake, a resubmitted
       // pass, the next push) map to null and are never shown.
@@ -428,7 +436,7 @@ function RemoteSession({
   }, [def, hand, match]);
   const showSummary =
     scoring && summaryMatch !== null && !trickHoldActive && summaryDismissedAt !== stateVersion;
-  const playerNames = remoteSeatNames(seat);
+  const playerNames = remoteSeatNames(seat, seatNames);
 
   return (
     <RemoteFrame
@@ -520,6 +528,7 @@ function RemoteSession({
           matchOver={matchOver}
           trickHoldActive={trickHoldActive}
           presence={presence}
+          seatNames={seatNames}
         />
       ) : (
         <WaitingPanel
@@ -529,6 +538,9 @@ function RemoteSession({
           remoteUrl={settings.remoteUrl}
           gameId={gameId}
           presence={presence}
+          seatNames={seatNames}
+          name={settings.remoteName}
+          {...(onChangeSettings ? { onChangeName: (remoteName: string) => onChangeSettings({ ...settings, remoteName }) } : {})}
         />
       )}
 
@@ -580,6 +592,7 @@ interface RemoteBoardProps {
   readonly trickHoldActive: boolean;
   /** Who is behind each seat, from the latest push (null from an older server). */
   readonly presence: SeatTuple<SeatPresence> | null;
+  readonly seatNames: SeatNames | null;
 }
 
 function RemoteBoard({
@@ -596,9 +609,10 @@ function RemoteBoard({
   matchOver,
   trickHoldActive,
   presence,
+  seatNames,
 }: RemoteBoardProps): JSX.Element {
   const viewerSeat = (seat ?? 0) as SeatIndex;
-  const playerNames = remoteSeatNames(seat);
+  const playerNames = remoteSeatNames(seat, seatNames);
   const seatStrategies = remoteSeatStrategies(seat);
   const scores = match.cumulativeScores as readonly [number, number, number, number];
   const action = remoteActionState(hand, seat);
@@ -738,6 +752,9 @@ function WaitingPanel({
   remoteUrl,
   gameId,
   presence = null,
+  seatNames = null,
+  name = '',
+  onChangeName,
 }: {
   readonly connected: boolean;
   readonly seat: SeatIndex | null;
@@ -746,7 +763,15 @@ function WaitingPanel({
   readonly gameId: GameId;
   /** Who is behind each seat, when the server has told us. */
   readonly presence?: SeatTuple<SeatPresence> | null;
+  /** Their names, when the server has told us (R23). */
+  readonly seatNames?: SeatNames | null;
+  /** This player's name as saved in Settings; editable here while the table waits. */
+  readonly name?: string;
+  readonly onChangeName?: (name: string) => void;
 }): JSX.Element {
+  const [draftName, setDraftName] = useState(name);
+  useEffect(() => setDraftName(name), [name]);
+  const arrived = seatNames === null ? [] : seatNames.filter((n): n is string => n !== null);
   const headline = !connected
     ? 'Connecting to the server…'
     : role === 'spectator' || seat === null
@@ -778,8 +803,48 @@ function WaitingPanel({
           className="mt-1 text-xs uppercase tracking-widest"
           style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
         >
-          {seated} of 4 seated
+          {seated} of 4 seated{arrived.length > 0 ? ` · ${arrived.join(', ')}` : ''}
         </p>
+      )}
+      {onChangeName !== undefined && role === 'seated' && (
+        <form
+          className="mt-3 flex flex-wrap items-center gap-2"
+          aria-label="Your name at this table"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onChangeName(draftName);
+          }}
+        >
+          <label
+            htmlFor="remote-name"
+            className="text-xs uppercase tracking-widest"
+            style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
+          >
+            your name
+          </label>
+          <input
+            id="remote-name"
+            type="text"
+            value={draftName}
+            maxLength={64}
+            autoComplete="nickname"
+            placeholder={`Seat ${seat === null ? '?' : seat + 1}`}
+            onChange={(e) => setDraftName(e.target.value)}
+            className="min-h-11 rounded-sm border px-3 py-1 text-sm"
+            style={{ background: 'var(--t-panel)', color: 'var(--t-text)', borderColor: 'var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}
+          />
+          <button
+            type="submit"
+            disabled={draftName === name}
+            className="t-hover-outline min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest disabled:opacity-40"
+            style={{ background: 'transparent', color: 'var(--t-gold-bright)', borderColor: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif' }}
+          >
+            {name === '' ? 'set name' : 'rename'}
+          </button>
+          <span className="text-xs italic" style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}>
+            {name === '' ? 'The others will see "Seat N" until you set one.' : `The others see you as ${sanitizeDisplayName(name) ?? '…'}.`}
+          </span>
+        </form>
       )}
       {remoteUrl === '' ? (
         <p className="mt-3 max-w-prose" style={{ color: 'var(--t-text-fade)' }}>

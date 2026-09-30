@@ -42,6 +42,8 @@ export function IntroStage({
   onOpenRules,
   onClose,
   onPlayOnline,
+  remoteName,
+  onChangeRemoteName,
 }: {
   readonly gameId: GameId;
   readonly isSameAsCurrent: boolean;
@@ -52,6 +54,9 @@ export function IntroStage({
   readonly onClose?: () => void;
   /** Present when a lobby is configured: offer "Play online" (E2). */
   readonly onPlayOnline?: (friends: FriendCount) => Promise<void>;
+  /** The name the friends will see (R23), with its setter. */
+  readonly remoteName?: string;
+  readonly onChangeRemoteName?: (name: string) => void;
 }) {
   const c = GAME_CATALOG[gameId];
   const warnDiscard = matchInProgress;
@@ -193,7 +198,14 @@ export function IntroStage({
           {primaryLabel}
         </button>
       </div>
-      {onPlayOnline && <PlayOnline gameName={c.def.name} onCreate={onPlayOnline} />}
+      {onPlayOnline && (
+        <PlayOnline
+          gameName={c.def.name}
+          onCreate={onPlayOnline}
+          {...(remoteName !== undefined ? { name: remoteName } : {})}
+          {...(onChangeRemoteName ? { onChangeName: onChangeRemoteName } : {})}
+        />
+      )}
     </Modal>
   );
 }

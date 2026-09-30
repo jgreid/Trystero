@@ -11,17 +11,23 @@
 
 import type { HandState, SeatIndex } from '../../core/types.js';
 import { controllerOf } from '../../core/types.js';
+import type { SeatNames } from '../../wire/types.js';
 
 export type SeatTupleStr = readonly [string, string, string, string];
 
 /**
- * Display names for the four seats from our perspective. The wire protocol
- * doesn't transmit player identities, so our own seat is "You" and the rest
- * are neutral "Seat N" labels (1-based). A spectator (seat === null) sees all
- * four as "Seat N".
+ * Display names for the four seats from our perspective: our own seat is
+ * "You"; another seat is the name its player gave (`seatNames` on every push,
+ * R23) or a neutral "Seat N" label (1-based) when there is none — a bot, an
+ * empty seat, an unnamed human. A spectator (seat === null) sees all four by
+ * name or label.
  */
-export function remoteSeatNames(seat: SeatIndex | null): SeatTupleStr {
-  const label = (i: SeatIndex): string => (i === seat ? 'You' : `Seat ${i + 1}`);
+export function remoteSeatNames(seat: SeatIndex | null, names: SeatNames | null = null): SeatTupleStr {
+  const label = (i: SeatIndex): string => {
+    if (i === seat) return 'You';
+    const name = names?.[i];
+    return name !== null && name !== undefined && name !== '' ? name : `Seat ${i + 1}`;
+  };
   return [label(0), label(1), label(2), label(3)];
 }
 

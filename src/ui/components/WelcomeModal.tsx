@@ -27,6 +27,9 @@ interface WelcomeModalProps {
   readonly onClose?: () => void;
   /** Create a remote table for `id` with `friends` human seats (E2); absent without a lobby. */
   readonly onPlayOnline?: (id: GameId, friends: FriendCount) => Promise<void>;
+  /** The name the friends will see (R23), with its setter; shown beside "Play online". */
+  readonly remoteName?: string;
+  readonly onChangeRemoteName?: (name: string) => void;
 }
 
 export function WelcomeModal({
@@ -37,6 +40,8 @@ export function WelcomeModal({
   onOpenRules,
   onClose,
   onPlayOnline,
+  remoteName,
+  onChangeRemoteName,
 }: WelcomeModalProps) {
   const [stage, setStage] = useState<'picker' | 'intro'>(initialGameId ? 'intro' : 'picker');
   const [selected, setSelected] = useState<GameId>(initialGameId ?? 'sloppySeconds');
@@ -52,6 +57,8 @@ export function WelcomeModal({
         {...(onOpenRules ? { onOpenRules: () => onOpenRules(selected) } : {})}
         {...(onClose ? { onClose } : {})}
         {...(onPlayOnline ? { onPlayOnline: (friends: FriendCount) => onPlayOnline(selected, friends) } : {})}
+        {...(remoteName !== undefined ? { remoteName } : {})}
+        {...(onChangeRemoteName ? { onChangeRemoteName } : {})}
       />
     );
   }
