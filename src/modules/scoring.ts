@@ -350,6 +350,57 @@ export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
   }
 };
 
+// ─── Euchre ─────────────────────────────────────────────────────────────────
+
+export const EUCHRE_PARTNERS: Partnerships = CROSS_TABLE;
+/** Makers take 3 or 4 of the 5 tricks. */
+export const EUCHRE_MAKE_POINTS = 1;
+/** Makers take all 5 (a march). */
+export const EUCHRE_MARCH_POINTS = 2;
+/** Makers take fewer than 3: the defenders are paid ("euchred"). */
+export const EUCHRE_EUCHRED_POINTS = 2;
+
+/** The hand's points and who gets them, from the makers' trick count (0..5). */
+export function euchreOutcome(makerTricks: number): { readonly points: number; readonly toMakers: boolean; readonly march: boolean; readonly euchred: boolean } {
+  if (makerTricks >= 5) return { points: EUCHRE_MARCH_POINTS, toMakers: true, march: true, euchred: false };
+  if (makerTricks >= 3) return { points: EUCHRE_MAKE_POINTS, toMakers: true, march: false, euchred: false };
+  return { points: EUCHRE_EUCHRED_POINTS, toMakers: false, march: false, euchred: true };
+}
+
+/**
+ * Euchre: the makers (the team of `state.maker`) score 1 for three or four
+ * tricks and 2 for all five; fewer than three and the defenders score 2. Both
+ * partners get the team's points (like Spades); the other team scores 0.
+ */
+export const euchrePayoff: ScoringStage = (acc, state) => {
+  const maker = state.maker ?? null;
+  if (maker === null) return; // never for a hand that reached scoring through trump selection
+  const makerTeam = teamOf(EUCHRE_PARTNERS, maker);
+  const tricksBy = state.wonCards.map(tricksWon);
+  const teamTricks = EUCHRE_PARTNERS.map(([a, b]) => (tricksBy[a] ?? 0) + (tricksBy[b] ?? 0));
+  const outcome = euchreOutcome(teamTricks[makerTeam] ?? 0);
+  const winners = outcome.toMakers ? makerTeam : ((1 - makerTeam) as 0 | 1);
+  for (const [a, b] of EUCHRE_PARTNERS) {
+    const team = teamOf(EUCHRE_PARTNERS, a);
+    const points = team === winners ? outcome.points : 0;
+    for (const seat of [a, b]) {
+      bump(acc.scores, seat, points);
+      bump(acc.raw, seat, points);
+      acc.breakdown[seat] = {
+        ...acc.breakdown[seat],
+        tricks: tricksBy[seat] ?? 0,
+        teamTricks: teamTricks[team] ?? 0,
+        makers: team === makerTeam,
+        maker,
+        march: outcome.march,
+        euchred: outcome.euchred,
+        points,
+        partner: seat === a ? b : a,
+      };
+    }
+  }
+};
+
 // ─── Bridge contract scoring ────────────────────────────────────────────────
 //
 // Duplicate-style per-board scoring. `bridgeContractScore` is the single source

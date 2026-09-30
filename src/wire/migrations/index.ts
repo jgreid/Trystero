@@ -15,12 +15,15 @@
 // should abort with `wire-version-mismatch` (the same behavior as today).
 //
 // The current state is intentional: no migrations exist because there
-// is exactly one supported wire version (v3). v1 was never released
-// publicly. v2 → v3 has no shim either: a v2 browser could not read a v3
+// is exactly one supported wire version (v4). v1 was never released
+// publicly. v2 → v3 has no shim: a v2 browser could not read a v3
 // server's replies (its decoder rejects the v3 welcome), so accepting its
 // requests would only strand it — the handshake's `wire-version-mismatch`
-// ("reload" in the UI) is the right answer. A future bump that CAN be
-// bridged adds a `vN-to-vM.ts` module and wires it into the switch below.
+// ("reload" in the UI) is the right answer. v3 → v4 (Euchre's
+// `trumpSelection` phase and `trumpCall` move) has none for the same
+// reason: a v3 client has no rendering for the new phase. A future bump
+// that CAN be bridged adds a `vN-to-vM.ts` module and wires it into the
+// switch below.
 
 import { WIRE_VERSION } from '../types.js';
 

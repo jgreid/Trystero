@@ -48,6 +48,7 @@ function fmtMove(msg: ClientMessage): string {
     return `call seat=${m.seat} ${desc}`;
   }
   if (m.kind === 'play') return `play seat=${m.seat} card=${m.card.suit}-${m.card.rank}`;
+  if (m.kind === 'trumpCall') return `trumpCall seat=${m.seat} ${m.call.kind}`;
   return `pass seat=${m.seat} count=${m.cards.length}`;
 }
 

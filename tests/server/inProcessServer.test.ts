@@ -5,7 +5,7 @@ import { InProcessServer, LocalClient } from '../../src/server/index.js';
 import { BOTS, tacticianBot } from '../../src/bots/index.js';
 import { whist, hearts, ohHell, bridge, bridgeImps } from '../../src/games/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
-import { WIRE_VERSION } from '../../src/wire/index.js';
+import { WIRE_VERSION, type WireVersion } from '../../src/wire/index.js';
 import type {
   ClientMessage,
   PlayerId,
@@ -60,7 +60,7 @@ describe('InProcessServer: handshake', () => {
     });
     server.handle({
       kind: 'join',
-      wireVersion: 999 as unknown as 3,
+      wireVersion: 999 as unknown as WireVersion,
       playerId: 'p0',
     });
     expect(errors).toHaveLength(1);

@@ -67,6 +67,7 @@ import type {
   HandState,
   Move,
   SeatIndex,
+  TrumpCall,
 } from '../core/types.js';
 import { finalizeHand } from '../core/engine.js';
 
@@ -336,6 +337,11 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     if (hand.phase.toCall !== viewerSeat) return;
     submit({ kind: 'call', seat: viewerSeat, call });
   };
+  const handleHumanTrumpCall = (call: TrumpCall) => {
+    if (hand.phase.kind !== 'trumpSelection') return;
+    if (hand.phase.toAct !== viewerSeat) return;
+    submit({ kind: 'trumpCall', seat: viewerSeat, call });
+  };
   const handleHumanPass = (cards: readonly Card[]) => {
     if (hand.phase.kind !== 'passing') return;
     if (hand.phase.pass.selections[viewerSeat] !== null) return;
@@ -383,6 +389,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     humanIsActive && hand.phase.kind === 'bidding' && hand.phase.bidder === viewerSeat;
   const humanIsAuctioning =
     humanIsActive && hand.phase.kind === 'auction' && hand.phase.toCall === viewerSeat;
+  const humanIsTrumpCalling =
+    humanIsActive && hand.phase.kind === 'trumpSelection' && hand.phase.toAct === viewerSeat;
   const humanIsPassing =
     humanIsActive &&
     hand.phase.kind === 'passing' &&
@@ -449,8 +457,10 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             playerNames={playerNames}
             bidding={humanIsBidding}
             calling={humanIsAuctioning}
+            trumpCalling={humanIsTrumpCalling}
             onBid={handleHumanBid}
             onCall={handleHumanCall}
+            onTrumpCall={handleHumanTrumpCall}
           />
           {observationMode && (
             <ObservationPanel

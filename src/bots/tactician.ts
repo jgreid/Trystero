@@ -32,9 +32,13 @@ import type {
   HandState,
   Play,
   SeatIndex,
+  StandardSuit,
   Suit,
+  TrumpCall,
 } from '../core/types.js';
-import { STANDARD_RANKING, STANDARD_SUITS, partnerOf } from '../core/types.js';
+import { STANDARD_RANKING, STANDARD_SUITS, isStandardSuit, partnerOf } from '../core/types.js';
+import { BOWER_RANKING, trumpCountIf } from '../modules/bowers.js';
+import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { bridgeBidder } from './bridgeBidder.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { partnershipStatus } from './partnership.js';
@@ -465,6 +469,55 @@ export function tacticianPass(ctx: BotContext): readonly Card[] {
 /** Shared Bridge auction policy, reused by specialist/forecaster/strategist. */
 export const tacticianCall = bridgeBidder;
 
+// ─── Euchre: trump selection ────────────────────────────────────────────────
+//
+// A hand's strength in a candidate trump: its trumps (bowers included) plus
+// half a point per off-suit ace. Order up / name at 2.5 — two trumps and an
+// ace, or three trumps — which is the classic "two trumps and an off-ace"
+// rule of thumb. The dealer counts the turned card as theirs when ordering
+// up (they will pick it up), and so does the dealer's partner on their
+// behalf. A stuck dealer names the strongest suit. The discard is the lowest
+// off-suit card (a lone off-suit ace is kept; a hand of trumps sheds its lowest).
+
+const ORDER_UP_STRENGTH = 2.5;
+
+function trumpStrength(hand: readonly Card[], suit: StandardSuit): number {
+  const trumps = trumpCountIf(hand, suit);
+  const offAces = hand.filter((c) => c.rank === 14 && BOWER_RANKING.effectiveSuit(c, suit) !== suit).length;
+  return trumps + 0.5 * offAces;
+}
+
+export function tacticianTrumpCall(ctx: BotContext): TrumpCall {
+  const { state, seat } = ctx;
+  const legal = legalTrumpCalls(state, seat);
+  const first = legal[0];
+  if (!first) throw new Error('tacticianTrumpCall: not this seat\'s call');
+  if (state.phase.kind !== 'trumpSelection') return first;
+  const hand = state.hands[seat] ?? [];
+  const turned = state.trump.flippedCard;
+  if (state.phase.awaitingDiscard) {
+    const trump = state.trump.suit;
+    const off = hand.filter((c) => trump === null || BOWER_RANKING.effectiveSuit(c, trump) !== trump);
+    const pool = off.filter((c) => c.rank !== 14);
+    const from = pool.length > 0 ? pool : off.length > 0 ? off : hand;
+    const lowest = [...from].sort((a, b) => BOWER_RANKING.rankValue(a, trump) - BOWER_RANKING.rankValue(b, trump))[0]!;
+    return { kind: 'discard', card: lowest };
+  }
+  const pass: TrumpCall = { kind: 'pass' };
+  if (state.phase.round === 1) {
+    if (!turned || !isStandardSuit(turned.suit)) return pass;
+    const suit = turned.suit;
+    const dealerSide = seat === state.dealer || partnerOf(seat) === state.dealer;
+    const strength = trumpStrength(hand, suit) + (dealerSide ? 1 : 0);
+    return strength >= ORDER_UP_STRENGTH ? { kind: 'orderUp' } : pass;
+  }
+  const names = legal.filter((c): c is Extract<TrumpCall, { kind: 'name' }> => c.kind === 'name');
+  const best = [...names].sort((a, b) => trumpStrength(hand, b.suit) - trumpStrength(hand, a.suit))[0];
+  if (!best) return pass;
+  const mustName = !legal.some((c) => c.kind === 'pass');
+  return mustName || trumpStrength(hand, best.suit) >= ORDER_UP_STRENGTH ? best : pass;
+}
+
 /** A Tactician with `opts` (the bench compares partner-aware against not). */
 export function makeTactician(opts: TacticianOptions): BotStrategy {
   return {
@@ -474,6 +527,7 @@ export function makeTactician(opts: TacticianOptions): BotStrategy {
     chooseBid: (ctx) => tacticianBid(ctx, opts),
     choosePass: tacticianPass,
     chooseCall: tacticianCall,
+    chooseTrumpCall: tacticianTrumpCall,
   };
 }
 

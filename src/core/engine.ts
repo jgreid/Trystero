@@ -30,11 +30,13 @@ import type {
   SeatedCall,
   SeatIndex,
   SeatTuple,
+  TrumpCall,
 } from './types.js';
 import { InvalidMoveError, SEATS, STANDARD_RANKING, isSpecialCard, mapSeats, setSeat, teamOf } from './types.js';
 import { buildDeck } from '../modules/deck.js';
 import { shuffle } from '../modules/prng.js';
 import { determineWinner, nextLeadSuit } from '../modules/trickWinner.js';
+import { describeTrumpCall, isLegalTrumpCall } from '../modules/trumpSelection.js';
 
 // ─── Dealing ────────────────────────────────────────────────────────────────
 
@@ -144,6 +146,8 @@ export function applyMove(def: GameDef, state: HandState, move: Move): HandState
       return applyBid(def, state, move);
     case 'call':
       return applyCall(def, state, move);
+    case 'trumpCall':
+      return applyTrumpCall(def, state, move);
     case 'passSelect':
       return applyPassSelect(def, state, move);
     case 'play':
@@ -339,6 +343,77 @@ function advanceFromAuction(def: GameDef, state: HandState, contract: Contract |
   const idx = def.phaseSequence.indexOf('auction');
   const next = idx >= 0 ? def.phaseSequence[idx + 1] : undefined;
   return next === 'passing' ? startPassing(def, withContract) : startPlaying(def, withContract);
+}
+
+// ─── Trump selection (Euchre) ───────────────────────────────────────────────
+//
+// Generic orchestration of the phase `modules/trumpSelection` describes: guard
+// the turn and the legal set, fold the call, and on resolution stamp the maker
+// and trump and start play. The turned card is `trump.flippedCard` throughout
+// (public; `flippedCardHolder` is the dealer while it sits in their hand after
+// an order-up, so a wire-fed bot's determinization seats it correctly).
+
+function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex; call: TrumpCall }): HandState {
+  if (state.phase.kind !== 'trumpSelection') {
+    throw new InvalidMoveError(`trumpCall: phase is ${state.phase.kind}, not trumpSelection`, move as Move);
+  }
+  const phase = state.phase;
+  if (phase.toAct !== move.seat) {
+    throw new InvalidMoveError(`trumpCall: out of turn (expected seat ${phase.toAct})`, move as Move);
+  }
+  if (!isLegalTrumpCall(state, move.seat, move.call)) {
+    throw new InvalidMoveError(`trumpCall: ${describeTrumpCall(move.call)} is not legal`, move as Move);
+  }
+  const turned = state.trump.flippedCard;
+  if (!turned) {
+    throw new InvalidMoveError(`trumpCall: ${def.id} dealt no turned card`, move as Move);
+  }
+  const dealer = state.dealer;
+  const next = ((move.seat + 1) % 4) as SeatIndex;
+  switch (move.call.kind) {
+    case 'pass': {
+      const passes = [...phase.passes, move.seat];
+      if (passes.length < 4) return { ...state, phase: { ...phase, toAct: next, passes } };
+      // Everyone passed the turned card: turn it down, its suit is out.
+      return {
+        ...state,
+        trump: { suit: null, ineligible: turned.suit, flippedCard: turned },
+        phase: { ...phase, toAct: ((dealer + 1) % 4) as SeatIndex, round: 2, passes: [] },
+      };
+    }
+    case 'orderUp': {
+      // The dealer picks the turned card up and must discard one of six.
+      const dealerHand = [...state.hands[dealer], turned];
+      return {
+        ...state,
+        hands: setSeat(state.hands, dealer, dealerHand),
+        trump: { suit: turned.suit, ineligible: null, flippedCard: turned, flippedCardHolder: dealer },
+        phase: { ...phase, toAct: dealer, maker: move.seat, awaitingDiscard: true },
+      };
+    }
+    case 'discard': {
+      const cardId = move.call.card.id;
+      const hand = state.hands[dealer].filter((c) => c.id !== cardId);
+      // Discarding the turned card itself sends it back out of play: still
+      // public (excluded from every unseen pool), but no hand holds it.
+      const holder = cardId === turned.id ? {} : { flippedCardHolder: dealer };
+      const resolved: HandState = {
+        ...state,
+        hands: setSeat(state.hands, dealer, hand),
+        trump: { suit: state.trump.suit, ineligible: null, flippedCard: turned, ...holder },
+        maker: phase.maker,
+      };
+      return startPlaying(def, { ...resolved, phase: { ...phase, awaitingDiscard: false } });
+    }
+    case 'name': {
+      const resolved: HandState = {
+        ...state,
+        trump: { suit: move.call.suit, ineligible: null, flippedCard: turned },
+        maker: move.seat,
+      };
+      return startPlaying(def, { ...resolved, phase: { ...phase, maker: move.seat } });
+    }
+  }
 }
 
 // ─── Passing ────────────────────────────────────────────────────────────────

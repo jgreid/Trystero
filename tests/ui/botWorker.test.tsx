@@ -87,7 +87,7 @@ describe('the worker protocol makes the in-thread move (E9)', () => {
     const base = { id: 7, defId: 'whist', state, seat: actor(state), rngState: 1 };
     expect(runBotRequest({ ...base, strategyId: 'random' })).toEqual({ id: 7, ok: false, error: 'bot exploded' });
     expect(runBotRequest({ ...base, strategyId: 'nobody' }).ok).toBe(false);
-    expect(runBotRequest({ ...base, strategyId: 'random', defId: 'euchre' }).ok).toBe(false);
+    expect(runBotRequest({ ...base, strategyId: 'random', defId: 'canasta' }).ok).toBe(false);
   });
 
   it('handleBotRequest loads the Strategist\'s Bridge play first, then plays it with its reasoning', async () => {

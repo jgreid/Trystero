@@ -12,6 +12,7 @@ import {
   bridge,
   bridgeImps,
   diminishingWhist,
+  euchre,
   hearts,
   ohHell,
   sloppySeconds,
@@ -270,6 +271,39 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '04', text: 'IMPs compress big numbers — the tournament way to keep a single board from deciding everything.' },
     ],
   },
+  euchre: {
+    id: 'euchre',
+    def: euchre,
+    era: '1850s',
+    tagline: 'Bowers. Five tricks. Ten points.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Euchre')} is the fast {emphasis('partnership')} game: 24 cards, five
+        each, and a card turned up. Order it up or pass; name a suit or pass. The
+        {' '}{emphasis('jack of trump')} is the best card in the deck, and the other
+        jack of its colour is the second best — {italic('and counts as a trump.')}
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Seats (S, N) partner against (W, E). 9 to ace only: 24 cards, 5 each, 4 in the kitty.' },
+      {
+        num: '02',
+        text: 'The top kitty card is turned up. From the dealer’s left: order it up (its suit is trump; the dealer takes it and discards one) or pass.',
+      },
+      {
+        num: '03',
+        text: 'All four pass: it is turned down. Now name any other suit or pass — the dealer must name one.',
+      },
+      {
+        num: '04',
+        text: 'The jack of trump (right bower) is the highest trump; the jack of the same colour (left bower) is next, and it follows as a trump, not as its own suit.',
+      },
+      {
+        num: '05',
+        text: 'The makers score 1 for three or four tricks, 2 for all five (a march). Fewer than three: euchred, the defenders score 2. First team to 10.',
+      },
+    ],
+  },
 };
 
 export const GAME_ORDER: readonly GameId[] = [
@@ -282,6 +316,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'spades',
   'bridge',
   'bridgeImps',
+  'euchre',
 ] as const;
 
 /**
@@ -302,4 +337,5 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   spades: 'tricks',
   bridge: 'tricks',
   bridgeImps: 'tricks',
+  euchre: 'tricks',
 };

@@ -22,10 +22,11 @@
 // It exists so a future or third-party bot with a bug degrades to legal play
 // instead of freezing the table.
 
-import type { Call, Card, GameDef, HandState, Move, PRNG, SeatIndex } from './types.js';
+import type { Call, Card, GameDef, HandState, Move, PRNG, SeatIndex, TrumpCall } from './types.js';
 import { fallbackBid, teamOf } from './types.js';
 import { applyMove } from './engine.js';
 import { legalCalls } from '../modules/auction.js';
+import { fallbackTrumpCall } from '../modules/trumpSelection.js';
 
 // ─── One bot decision, for every driver (C4) ────────────────────────────────
 
@@ -47,6 +48,7 @@ export interface MoveChooser {
   readonly chooseBid?: (ctx: MoveContext) => number;
   readonly choosePass?: (ctx: MoveContext) => readonly Card[];
   readonly chooseCall?: (ctx: MoveContext) => Call;
+  readonly chooseTrumpCall?: (ctx: MoveContext) => TrumpCall;
 }
 
 /**
@@ -76,6 +78,7 @@ export function randomLegalCall({ state, def, seat, rng }: MoveContext): Call {
  * the same default everywhere:
  *   - no `chooseBid`: the hook-aware fallback (0, or 1 when the hook forbids 0);
  *   - no `chooseCall`: a random legal call;
+ *   - no `chooseTrumpCall`: pass, or the forced default (`fallbackTrumpCall`);
  *   - no `choosePass`: the first `passSize` cards of the hand.
  * The bot's own choice is NOT validated here: drivers pass it through
  * `legalizeBotMove` / `applyBotMoveWithFallback`. May throw (the bot's code).
@@ -87,6 +90,10 @@ export function chooseMoveForPhase(bot: MoveChooser, ctx: MoveContext): Move | n
       return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : fallbackBid(state.phase.hookForbidden) };
     case 'auction':
       return { kind: 'call', seat, call: bot.chooseCall ? bot.chooseCall(ctx) : randomLegalCall(ctx) };
+    case 'trumpSelection': {
+      const call = bot.chooseTrumpCall ? bot.chooseTrumpCall(ctx) : fallbackTrumpCall(state, seat);
+      return call ? { kind: 'trumpCall', seat, call } : null;
+    }
     case 'passing': {
       const cards = bot.choosePass
         ? bot.choosePass(ctx)
@@ -106,6 +113,7 @@ export function chooseMoveForPhase(bot: MoveChooser, ctx: MoveContext): Move | n
  * A guaranteed-legal move for whatever phase `state` is in, for `seat`:
  *   - bidding:  the shared hook-aware fallback bid (0, or 1 when 0 is forbidden)
  *   - auction:  a pass (always a legal call)
+ *   - trumpSelection: a pass, or the forced default when the seat cannot pass
  *   - passing:  the first `passSize` cards of the seat's hand (owned, right count)
  *   - playing:  the first card `def.legalMoves` allows (legal by construction)
  *   - scoring:  null (no move is expected)
@@ -119,6 +127,10 @@ export function fallbackMove(def: GameDef, state: HandState, seat: SeatIndex): M
       return { kind: 'bid', seat, bid: fallbackBid(state.phase.hookForbidden) };
     case 'auction':
       return { kind: 'call', seat, call: { kind: 'pass' } };
+    case 'trumpSelection': {
+      const call = fallbackTrumpCall(state, seat);
+      return call ? { kind: 'trumpCall', seat, call } : null;
+    }
     case 'passing': {
       const size = def.passing?.passSize ?? 0;
       const cards = (state.hands[seat] ?? []).slice(0, size);

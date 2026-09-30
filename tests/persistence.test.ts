@@ -306,7 +306,7 @@ describe('persistence: in-progress match round-trip', () => {
     const staleBlob = {
       version: 1,
       settings: DEFAULT_SETTINGS,
-      game: { match: { ...makeMatch(whist), defId: 'euchre' /* not in GAMES */ }, hand: state },
+      game: { match: { ...makeMatch(whist), defId: 'canasta' /* not in GAMES */ }, hand: state },
     };
     window.localStorage.setItem('trystero:v1', JSON.stringify(staleBlob));
     const restored = loadState();

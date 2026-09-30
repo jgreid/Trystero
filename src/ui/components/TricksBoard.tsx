@@ -95,12 +95,16 @@ function TrumpReadout({ trump }: { trump: Trump }) {
       >
         {trump.suit ? SUIT_SYM[trump.suit] : '—'}
       </span>
+      {/* The flipped / turned card. Its suit is spelled out only when it is not
+          the trump suit: Euchre's turned card before it is ordered up, or
+          after it is turned down. */}
       {trump.flippedCard && (
         <span
           className="text-[10px]"
           style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
         >
-          ({rankLabel(trump.flippedCard)})
+          ({rankLabel(trump.flippedCard)}
+          {trump.flippedCard.suit === trump.suit ? '' : SUIT_SYM[trump.flippedCard.suit]})
         </span>
       )}
     </div>

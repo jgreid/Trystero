@@ -161,6 +161,8 @@ export function nextMove(
         return [state.phase.bidder, 'bid'];
       case 'auction':
         return [state.phase.toCall, 'bid'];
+      case 'trumpSelection':
+        return [state.phase.toAct, 'bid'];
       case 'passing':
         return [state.phase.pass.selections.findIndex((s) => s === null) as SeatIndex, 'pass'];
       case 'playing':

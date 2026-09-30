@@ -292,6 +292,11 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       const bot = resolveBot(seats[seat]);
       return bot !== null ? { seat, strategy: bot } : null;
     }
+    if (hand.phase.kind === 'trumpSelection') {
+      const seat = hand.phase.toAct;
+      const bot = resolveBot(seats[seat]);
+      return bot !== null ? { seat, strategy: bot } : null;
+    }
     if (hand.phase.kind === 'playing') {
       const seat = hand.phase.currentPlayer;
       // Bridge: when it is the dummy's turn, the CONTROLLER (declarer) acts. If

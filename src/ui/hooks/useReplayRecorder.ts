@@ -83,6 +83,8 @@ export function snapshotKey(state: HandState): string {
   // collapse to a single snapshot — key it on the call count instead.
   let calls = 0;
   if (state.phase.kind === 'auction') calls = state.phase.calls.length;
+  // Euchre's trump selection likewise: key it on how far the calling has gone.
+  if (state.phase.kind === 'trumpSelection') calls = trumpSelectionProgress(state.phase);
   return `${state.phase.kind}|${state.completedTricks.length}|${plays}|${bids}|${passes}|${calls}`;
 }
 
@@ -100,6 +102,12 @@ export function snapshotKey(state: HandState): string {
  * Exported so `tests/replay.test.ts` can assert the monotonicity invariant
  * against the real implementation.
  */
+/** Calls made so far in Euchre's trump selection: round-1 passes, then +4 for round 2, +1 per pass, +1 once made, +1 awaiting the discard. */
+function trumpSelectionProgress(phase: Extract<HandState['phase'], { kind: 'trumpSelection' }>): number {
+  const roundBase = phase.round === 2 ? 4 : 0;
+  return roundBase + phase.passes.length + (phase.maker !== null ? 1 : 0) + (phase.awaitingDiscard ? 1 : 0);
+}
+
 export function progressOrdinal(state: HandState): number {
   const PHASE = 1_000_000;
   switch (state.phase.kind) {
@@ -110,6 +118,8 @@ export function progressOrdinal(state: HandState): number {
     }
     case 'auction':
       return state.phase.calls.length;
+    case 'trumpSelection':
+      return trumpSelectionProgress(state.phase);
     case 'passing': {
       let committed = 0;
       for (const sel of state.phase.pass.selections) if (sel !== null) committed++;

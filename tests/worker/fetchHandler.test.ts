@@ -144,7 +144,7 @@ describe('the upgrade route', () => {
 
   it('keeps its 400 / 404 / 426 answers', async () => {
     const { env } = fakeEnv({ ALLOWED_ORIGINS: UI });
-    expect((await worker.fetch(upgrade(UI, '1.1.1.1', '/match/euchre/abc/ws?playerId=p'), env)).status).toBe(404);
+    expect((await worker.fetch(upgrade(UI, '1.1.1.1', '/match/canasta/abc/ws?playerId=p'), env)).status).toBe(404);
     expect((await worker.fetch(upgrade(UI, '1.1.1.1', '/match/whist/abc/ws'), env)).status).toBe(400);
     const noUpgrade = new Request('https://w.example/match/whist/abc/ws?playerId=p', { headers: { Origin: UI } });
     expect((await worker.fetch(noUpgrade, env)).status).toBe(426);
@@ -173,7 +173,7 @@ describe('/healthz and /admin/purge (D6)', () => {
     expect(calls).toHaveLength(0);
     expect((await worker.fetch(post('Bearer s3cret'), env)).status).toBe(204);
     expect(calls[0]).toEqual({ name: 'whist:abc123', url: 'https://do/purge', method: 'POST' });
-    const bad = new Request('https://w.example/admin/purge?game=euchre&match=x', { method: 'POST', headers: { Authorization: 'Bearer s3cret' } });
+    const bad = new Request('https://w.example/admin/purge?game=canasta&match=x', { method: 'POST', headers: { Authorization: 'Bearer s3cret' } });
     expect((await worker.fetch(bad, env)).status).toBe(400);
   });
 });
@@ -269,9 +269,9 @@ describe('remaining fetch-handler gaps (F2)', () => {
     expect(nowhere.headers.get('Access-Control-Allow-Origin')).toBe(UI);
     // A route-shaped path with an illegal id character is not the room route.
     expect((await worker.fetch(upgrade(UI, '1.1.1.3', '/match/whist/a.b/ws?playerId=p'), env)).status).toBe(404);
-    const game = await worker.fetch(new Request('https://w.example/api/lobby/create-match?game=euchre'), env);
+    const game = await worker.fetch(new Request('https://w.example/api/lobby/create-match?game=canasta'), env);
     expect(game.status).toBe(404);
-    expect(await game.text()).toBe('unknown game: euchre');
+    expect(await game.text()).toBe('unknown game: canasta');
     expect(calls).toHaveLength(0);
   });
 

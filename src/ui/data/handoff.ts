@@ -28,6 +28,10 @@ export function activeHumanSeatOf(hand: HandState, seats: Seats): SeatIndex | nu
     const s = hand.phase.toCall;
     return seats[s] === 'human' ? s : null;
   }
+  if (hand.phase.kind === 'trumpSelection') {
+    const s = hand.phase.toAct;
+    return seats[s] === 'human' ? s : null;
+  }
   if (hand.phase.kind === 'playing') {
     const cp = hand.phase.currentPlayer;
     // Bridge: the declarer controls (and plays) the dummy's turn, so the human

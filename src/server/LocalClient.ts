@@ -197,6 +197,8 @@ export class LocalClient {
         return phase.bidder === mySeat ? mySeat : null;
       case 'auction':
         return phase.toCall === mySeat ? mySeat : null;
+      case 'trumpSelection':
+        return phase.toAct === mySeat ? mySeat : null;
       case 'passing':
         return phase.selections[mySeat].state === 'awaiting' ? mySeat : null;
       case 'playing': {

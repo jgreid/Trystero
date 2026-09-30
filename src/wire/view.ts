@@ -63,6 +63,7 @@ export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
     completedTricks: state.completedTricks,
     bids: state.bids,
     contract: state.contract ?? null,
+    ...(state.maker !== undefined ? { maker: state.maker } : {}),
     dummySeat,
     dummyHand,
     auctionRecord: state.auctionRecord ?? [],
@@ -95,6 +96,7 @@ export function projectForSpectator(state: HandState): SpectatorView {
     completedTricks: state.completedTricks,
     bids: state.bids,
     contract: state.contract ?? null,
+    ...(state.maker !== undefined ? { maker: state.maker } : {}),
     dummySeat,
     dummyHand,
     auctionRecord: state.auctionRecord ?? [],
@@ -125,6 +127,9 @@ function projectPhaseFor(phase: HandPhase, seat: SeatIndex): ProjectedPhase {
     case 'auction':
       // Fully public: the auction is identical for every viewer.
       return phase;
+    case 'trumpSelection':
+      // Fully public: the turned card and every call are on the table.
+      return phase;
     case 'playing':
       return phase;
     case 'scoring':
@@ -152,6 +157,8 @@ function projectPhaseForSpectator(phase: HandPhase): SpectatorPhase {
       return phase;
     case 'auction':
       // Fully public: spectators see the whole auction.
+      return phase;
+    case 'trumpSelection':
       return phase;
     case 'playing':
       return phase;

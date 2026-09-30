@@ -112,9 +112,25 @@ const moveCallSchema = z.object({
   call: callSchema,
 });
 
+// Euchre trump-selection call (wire v4). `name` is a standard suit; `discard`
+// carries the card (the engine re-canonicalizes it by id like a play).
+const standardSuitSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades']);
+const trumpCallSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('pass') }),
+  z.object({ kind: z.literal('orderUp') }),
+  z.object({ kind: z.literal('name'), suit: standardSuitSchema }),
+  z.object({ kind: z.literal('discard'), card: cardSchema }),
+]);
+const moveTrumpCallSchema = z.object({
+  kind: z.literal('trumpCall'),
+  seat: seatIndexSchema,
+  call: trumpCallSchema,
+});
+
 const moveSchema = z.discriminatedUnion('kind', [
   moveBidSchema,
   moveCallSchema,
+  moveTrumpCallSchema,
   movePlaySchema,
   movePassSelectSchema,
 ]);

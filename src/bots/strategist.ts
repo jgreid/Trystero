@@ -35,7 +35,7 @@ import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { randomBid, randomChooseCard, randomPass } from './random.js';
 import { terminalReward } from './reward.js';
-import { tacticianBid, tacticianBot, tacticianCall, tacticianPass } from './tactician.js';
+import { tacticianBid, tacticianBot, tacticianCall, tacticianPass, tacticianTrumpCall } from './tactician.js';
 import { bridgePlayIfLoaded, bridgePlayLoadFailed, loadBridgePlay } from './bridgePlayLoader.js';
 import { makeBridgeBidder } from './bridgeBidder.js';
 import type { BridgePersona } from './bridgePersona.js';
@@ -413,6 +413,7 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
     chooseBid: tacticianBid,
     choosePass: tacticianPass,
     chooseCall: bidder,
+    chooseTrumpCall: tacticianTrumpCall,
     prepare,
     get lastReasoning(): ReadonlyMap<SeatIndex, Reasoning> {
       return reasoningStore;

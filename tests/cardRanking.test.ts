@@ -169,9 +169,9 @@ describe('the standard ranking is the pre-seam code', () => {
     expect(checked).toBe(3000);
   });
 
-  it('a def that names STANDARD_RANKING plays every game identically', () => {
+  it('a def that names its ranking explicitly (STANDARD_RANKING for all but Euchre) plays identically', () => {
     for (const def of ALL_GAMES) {
-      const explicit: GameDef = { ...def, ranking: STANDARD_RANKING };
+      const explicit: GameDef = { ...def, ranking: def.ranking ?? STANDARD_RANKING };
       for (const seed of [1, 2]) {
         const a = playHand(def, tacticianBot, seed);
         const b = playHand(explicit, tacticianBot, seed);

@@ -10,6 +10,8 @@
 // Tactician became partner-aware in games that declare `partnerships`
 // (ROADMAP 5: team-aware bids and nil, covering partner's nil, ducking bags
 // once the contract is made). Every other row, Bridge included, is unchanged.
+// Added 2026-09-30: the eleven Euchre rows (ROADMAP 6); the card-ranking seam
+// that shipped with them moved no existing row.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../src/games/index.js';
@@ -55,6 +57,8 @@ function actor(def: GameDef, state: HandState): SeatIndex {
       return state.phase.bidder;
     case 'auction':
       return state.phase.toCall;
+    case 'trumpSelection':
+      return state.phase.toAct;
     case 'passing':
       return state.phase.pass.selections.findIndex((x) => x === null) as SeatIndex;
     case 'playing':
@@ -197,6 +201,21 @@ const GOLDEN: Record<string, string> = {
   'ui bridgeImps random': 'e4345c0f',
   'ui bridgeImps saboteur': 'a6350340',
   'fixtures whist forecaster': '1232e337',
+  // Euchre (ROADMAP 6), recorded 2026-09-30 when the game shipped. The four
+  // tournament rows coincide because the runner records only scores and
+  // winners, and this seed's two-hand match to 2 pays the same team the same
+  // points whoever sits in seat 0.
+  'fixtures euchre tactician': '29542019',
+  'fixtures euchre random': 'b93d6f8d',
+  'fixtures euchre saboteur+tactician': 'f66d84a0',
+  'fixtures euchre specialist': '29542019',
+  'tournament euchre tactician': '1f2ef8c2',
+  'tournament euchre random': '1f2ef8c2',
+  'tournament euchre saboteur': '1f2ef8c2',
+  'tournament euchre specialist': '1f2ef8c2',
+  'ui euchre tactician': 'e5ff0a48',
+  'ui euchre random': '7ea852c5',
+  'ui euchre saboteur': '41a40b0d',
 };
 
 // ─── Every driver gives a bid-less bot the same hook-aware default (C4) ─────

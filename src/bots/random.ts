@@ -1,8 +1,9 @@
 // Random bot. Uniformly picks a legal card, uniform bid, uniform pass selection.
 // Baseline. Useful as a sanity opponent and as a fallback rollout policy.
 
-import type { Call, Card } from '../core/types.js';
+import type { Call, Card, TrumpCall } from '../core/types.js';
 import { randomLegalCall } from '../core/botMove.js';
+import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import type { BotContext, BotStrategy } from './types.js';
 
 export function randomChooseCard({ state, def, seat, rng }: BotContext): Card {
@@ -39,6 +40,13 @@ export function randomPass({ state, def, seat, rng }: BotContext): readonly Card
 /** Bridge: a uniform legal auction call (the policy lives in core; see randomLegalCall). */
 export const randomCall: (ctx: BotContext) => Call = randomLegalCall;
 
+/** Euchre: a uniform pick from the legal trump calls (every discard is one call). */
+export function randomTrumpCall({ state, seat, rng }: BotContext): TrumpCall {
+  const legal = legalTrumpCalls(state, seat);
+  if (legal.length === 0) throw new Error('random: no legal trump call');
+  return legal[rng.nextInt(legal.length)]!;
+}
+
 export const randomBot: BotStrategy = {
   id: 'random',
   name: 'Random',
@@ -46,4 +54,5 @@ export const randomBot: BotStrategy = {
   chooseBid: randomBid,
   choosePass: randomPass,
   chooseCall: randomCall,
+  chooseTrumpCall: randomTrumpCall,
 };
