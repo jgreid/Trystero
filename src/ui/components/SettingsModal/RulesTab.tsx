@@ -2,6 +2,7 @@
 
 import { GAME_CATALOG, type GameId } from '../../data/gameCatalog.js';
 import { CopyButton } from '../CopyButton.js';
+import { ReportButton } from '../ReportButton.js';
 
 export function RulesTab({
   gameId,
@@ -54,14 +55,21 @@ export function RulesTab({
           style={{ borderColor: 'var(--t-border-soft)', color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
         >
           <span>
-            Trystero {__APP_VERSION__} ({__GIT_SHA__}) · something odd? Copy this into a bug report.
+            Trystero {__APP_VERSION__} ({__GIT_SHA__}) · something odd? Report it with the diagnostics attached.
           </span>
-          <CopyButton
-            text={diagnostics}
-            label="copy diagnostics"
-            className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
-            style={{ background: 'transparent', color: 'var(--t-text-muted)', borderColor: 'var(--t-border-mid)' }}
-          />
+          <span className="flex flex-wrap gap-2">
+            <ReportButton
+              diagnostics={diagnostics}
+              className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+              style={{ background: 'transparent', color: 'var(--t-gold-bright)', borderColor: 'var(--t-gold)' }}
+            />
+            <CopyButton
+              text={diagnostics}
+              label="copy diagnostics"
+              className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+              style={{ background: 'transparent', color: 'var(--t-text-muted)', borderColor: 'var(--t-border-mid)' }}
+            />
+          </span>
         </div>
       )}
     </div>

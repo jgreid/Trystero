@@ -87,6 +87,35 @@ describe('the crash screen (E5)', () => {
     expect(text).toContain('error: Error: kaboom at trick 7');
     expect(text).toMatch(/^trystero: .+ \(test\)/);
   });
+
+  it('"Report a problem" opens a new issue with the crash diagnostics filled in (G2)', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <ErrorBoundary>
+        <Boom />
+      </ErrorBoundary>,
+    );
+    const link = screen.getByRole('link', { name: 'Report a problem' }) as HTMLAnchorElement;
+    expect(link.target).toBe('_blank');
+    fireEvent.click(link);
+    const url = new URL(link.href);
+    expect(url.pathname).toBe('/jgreid/Trystero/issues/new');
+    expect(url.searchParams.get('title')).toBe('Crash: kaboom at trick 7');
+    const body = url.searchParams.get('body')!;
+    expect(body).toContain('mode: crash');
+    expect(body).toContain('error: Error: kaboom at trick 7');
+    expect(body).toMatch(/trystero: .+ \(test\)/);
+  });
+});
+
+describe('the Welcome picker links the tester guide (G1)', () => {
+  it('opens docs/TESTING.md on the repository in a new tab', () => {
+    render(<WelcomeModal onBegin={() => {}} />);
+    const link = screen.getByRole('link', { name: /tester guide/i }) as HTMLAnchorElement;
+    expect(link.href).toBe('https://github.com/jgreid/Trystero/blob/main/docs/TESTING.md');
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toContain('noopener');
+  });
 });
 
 describe('Play online on the intro stage (E2)', () => {

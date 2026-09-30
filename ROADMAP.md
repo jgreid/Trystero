@@ -28,12 +28,17 @@ were removed; numbering starts at 3 so CHANGELOG references stay valid.*
 
 What remote play still lacked was *survivability* with real people — an
 absent seat stalled the table, spectators couldn't reconnect, phones couldn't
-use the layout. The 3.0.0 hardening plan tracks that work. Its B-row items
-have all shipped: reconnect that never gives up, seat presence, a stand-in
-for an away seat, and — with wire v3 — leave / abandon / rematch, a per-room
-identity and silent pass resubmits. So have C1/C2 (the Whist wire-path
-determinization and the lazy solver table), D1 (a deploy workflow) and E1
-(the phone layout). The content items below (5–8) build on it.
+use the layout. The 3.0.0 hardening plan tracked that work, and all of its
+code workstreams have shipped: B (reconnect that never gives up, seat
+presence, a stand-in for an away seat, and — with wire v3 — leave / abandon /
+rematch, a per-room identity and silent pass resubmits), C (the Whist
+wire-path determinization, the lazy solver table, one bot driver), D (a deploy
+workflow, a locked-down and hibernating Worker, structured logs), E (the phone
+layout, failure states with a way forward, bots off the main thread) and F
+(honest e2e, tiered CI, the bench gate). The 2026-09-28 readiness review
+(`V3_RELEASE_READINESS.md`) added the second-tab, sleeping-phone and
+lone-player fixes, the tester kit (`docs/TESTING.md`) and the report-a-problem
+link. The content items below (5–8) build on it.
 
 ---
 
@@ -369,10 +374,6 @@ game PR second.
   confirms the other abstractions hold; it touches every layer.
 - **Bridge matchpoints / par-IMPs** — needs a simulated field or a par
   solver. The swing-IMP variant is the single-table substitute.
-- **Hosting** — the UI has no deploy target in CI (`vite build` runs, the
-  bundle goes nowhere). A Cloudflare Pages job alongside `worker:deploy`,
-  with `ALLOWED_ORIGINS` set on the Worker, is the natural pairing once
-  item 3 makes remote play worth sharing.
 
 ---
 

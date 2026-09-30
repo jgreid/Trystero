@@ -5,13 +5,13 @@
 #     instance (one DO per match, identified by gameId:matchId).
 #   - Hosts /healthz and /api/lobby/create-match for client convenience.
 #
-# Per-match Durable Object: MatchRoom. Wraps InProcessServer with the
-# standard (non-hibernation) WebSocket pattern: the DO stays alive while
-# any WebSocket is connected. The match is snapshotted to DO storage on
-# every committed change and restored on the next connection after a
-# restart (deploy, eviction, idle sweep), so a live table survives them.
-# Hibernation is still not used — the room's timers (paced bot moves, the
-# hand-summary pause) would need re-deriving on wake; see STAGE3_PROTOCOL.md.
+# Per-match Durable Object: MatchRoom. Wraps InProcessServer behind the
+# WebSocket Hibernation API: sockets are accepted with an attachment, the
+# object sleeps between messages (a constant ping/pong keepalive is answered
+# by the runtime), and a wake rebuilds the room from the record and
+# re-attaches every open socket. The match is snapshotted to DO storage on
+# every committed change and restored after a restart (deploy, eviction, idle
+# sweep), so a live table survives them; see STAGE3_PROTOCOL.md "Hibernation".
 #
 # Deploy: `.github/workflows/deploy.yml` deploys the top-level (production)
 # Worker on a `v*` tag and `--env staging` on every push to `main` (see

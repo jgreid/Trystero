@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { STORAGE_KEY } from '../data/persistence.js';
 import { BUILD, formatDiagnostics } from '../data/diagnostics.js';
 import { CopyButton } from './CopyButton.js';
+import { ReportButton } from './ReportButton.js';
 
 interface Props {
   readonly children: ReactNode;
@@ -76,9 +77,10 @@ export class ErrorBoundary extends Component<Props, State> {
         >
           <p className="mb-1 font-semibold">{surface.title} hit an error.</p>
           <p className="mb-3" style={{ color: 'var(--t-text-muted, #b8ac90)' }}>
-            {err.message} — the rest of Trystero still works. Copy the diagnostics into a bug report.
+            {err.message} — the rest of Trystero still works. Report it, or copy the diagnostics into a bug report.
           </p>
           <div className="flex flex-wrap gap-2">
+            <ReportButton diagnostics={diagnostics} label="Report a problem" title={`Crash in ${surface.title}: ${err.message}`} style={btn} />
             <CopyButton text={diagnostics} label="Copy diagnostics" style={btn} />
             <button
               type="button"
@@ -117,8 +119,9 @@ export class ErrorBoundary extends Component<Props, State> {
           Trystero · something broke
         </h1>
         <p style={{ color: '#bcb39a', marginBottom: '1rem' }}>
-          A render error escaped the app. &ldquo;Copy diagnostics&rdquo; puts everything
-          needed to track it down on your clipboard — paste it into a bug report.
+          A render error escaped the app. &ldquo;Report a problem&rdquo; opens a bug report with
+          everything needed to track it down already filled in; &ldquo;Copy diagnostics&rdquo;
+          puts the same text on your clipboard.
           <br />
           <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 12 }}>
             Trystero {BUILD.version} ({BUILD.sha})
@@ -143,6 +146,7 @@ export class ErrorBoundary extends Component<Props, State> {
           {stack}
         </pre>
         <div style={{ marginTop: '1rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <ReportButton diagnostics={diagnostics} label="Report a problem" title={`Crash: ${err.message}`} style={btn} />
           <CopyButton text={diagnostics} label="Copy diagnostics" style={btn} />
           <button
             type="button"

@@ -83,6 +83,7 @@ import { describeWireError, type WireErrorCopy } from './data/wireErrors.js';
 import { formatDiagnostics, playerTag } from './data/diagnostics.js';
 import { isLocalOnlyOrigin } from './data/share.js';
 import { CopyButton } from './components/CopyButton.js';
+import { ReportButton } from './components/ReportButton.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { PHONE_MEDIA_QUERY, useMediaQuery } from './hooks/useMediaQuery.js';
@@ -905,7 +906,12 @@ function Diagnostics({
         <Row label="stateVersion" value={String(stateVersion)} />
         <Row label="match.handNumber" value={handNumber === null ? '—' : String(handNumber)} />
         <Row label="hand.phase" value={phase ?? '—'} />
-        <div className="mt-2 flex justify-end">
+        <div className="mt-2 flex flex-wrap justify-end gap-2">
+          <ReportButton
+            diagnostics={copy}
+            className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+            style={{ background: 'transparent', color: 'var(--t-gold-bright)', borderColor: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif' }}
+          />
           <CopyButton
             text={copy}
             label="copy diagnostics"

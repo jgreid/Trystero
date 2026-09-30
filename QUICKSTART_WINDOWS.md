@@ -64,7 +64,7 @@ To stop the dev server: `Ctrl+C` in the terminal (PowerShell will ask once to co
 These are the ones worth knowing up front. None block the project; most you'll only hit if you go off the happy path.
 
 ### Line endings
-There is no `.gitattributes` in the repo. If your global `core.autocrlf` is `true` (the Git for Windows installer's default), TypeScript and Vite both still work — but ESLint diffs and Playwright snapshots are friendlier with LF. Recommended:
+The repo's `.gitattributes` (`* text=auto eol=lf`) checks every text file out with LF regardless of your global `core.autocrlf`, so a fresh clone is fine as is. If you cloned before it existed, or you keep `core.autocrlf=true` (the Git for Windows installer's default) and see whole-file diffs, normalise once with `git add --renormalize .`. Recommended global setting:
 
 ```powershell
 git config --global core.autocrlf input
@@ -114,11 +114,15 @@ The first time you run `npm run dev` or `npm run test:e2e`, Windows Defender Fir
 The subset a Windows playtester needs, with the syntax shown for PowerShell; the full list (Worker, bench, demos) is in `package.json` and `README.md`:
 
 ```powershell
-npm run typecheck                       # TypeScript 7 native tsc --noEmit (engine + UI projects)
+npm run check                           # the pre-push gate: typecheck, worker typecheck, lint, test:fast, ui:build, bundle:check
+npm run typecheck                       # TypeScript 7 native tsc --noEmit (engine, UI, e2e + root configs)
 npm run worker:typecheck                # same, for the Cloudflare Worker (needs `cd worker; npm install` once)
-npm test                                # vitest run — engine + UI + wire + worker unit tests
+npm test                                # vitest run — every project
+npm run test:fast                       # the engine and ui projects (what `check` runs)
+npm run test:slow                       # the six heavy files (smoke, botStrength, strategist, doubleDummy*, …)
+npm run test:coverage                   # the whole suite under coverage → coverage\
 npm run test:watch                      # vitest in watch mode
-npm run lint                            # ESLint over src, tests, bench, bin
+npm run lint                            # ESLint over src, tests, bench, bin, e2e, worker\src and the root configs
 npm run test:e2e:install                # one-time Playwright Chromium download (~150 MB)
 npm run test:e2e                        # Playwright browser smoke
 npm run bench                           # empirical ladder, N=100 (~2 min)
@@ -182,7 +186,7 @@ To run just one file:
 npx vitest run tests/engine.test.ts
 ```
 
-For the Playwright specs — `smoke` (welcome modal mounts, `Begin` advances, `,` opens settings, `?` reopens welcome), `games` (all nine reach the table), `persistence`, `bridge` (auction → dummy → play) and `remote` (invite link → bot-filled table; this one starts `bin/e2e-room-server.ts` on port 8788, so expect a second firewall prompt):
+For the nine Playwright specs — `smoke` (welcome modal mounts, `Begin` advances, `,` opens settings, `?` reopens welcome), `games` (all nine reach the table), `persistence`, `bridge` (auction → dummy → play), `local` (hot-seat, settings across a reload, replay, next hand, match end), `a11y` (axe), `botWorker` (bots off the main thread), `mobile` (the phone project) and `remote` (invite link → bot-filled table; this one starts `bin/e2e-room-server.ts` on port 8788, so expect a second firewall prompt):
 
 ```powershell
 npm run test:e2e:install   # first time only

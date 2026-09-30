@@ -7,7 +7,8 @@
 //     be cancelled;
 //   - Settings opens from the remote header (and `,`), with the game locked to
 //     the room's;
-//   - "copy diagnostics" copies the build, the room and a player tag — never the id.
+//   - "copy diagnostics" copies the build, the room and a player tag — never the id,
+//     and "report a problem" opens an issue pre-filled with the same block.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -172,5 +173,11 @@ describe('RemoteApp: Settings and diagnostics (E5 / E6)', () => {
     // The same tag the Worker logs, so a report can be found in `wrangler tail`.
     expect(playerTag(id)).toBe(workerPlayerTag(id));
     expect(screen.getByRole('button', { name: 'copied!' })).toBeTruthy();
+    // "report a problem" (G2) opens a new issue carrying the same block.
+    const link = screen.getByRole('link', { name: 'report a problem' }) as HTMLAnchorElement;
+    fireEvent.click(link);
+    const body = new URL(link.href).searchParams.get('body')!;
+    expect(body).toContain(`player: ${playerTag(id)}`);
+    expect(body).not.toContain(id);
   });
 });

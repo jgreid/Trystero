@@ -7,7 +7,8 @@
 // no Math.random), so each assertion re-plays one fixed sample and checks a
 // threshold against it. Two consequences:
 //   - a pass does not measure strength to any confidence; the weekly bench
-//     (`npm run bench -- 300 --strict`) is the statistical gate;
+//     (`npm run bench -- 500 --seeds=3 --strict --strategist=full`) is the
+//     statistical gate;
 //   - any change in PRNG consumption order (an extra draw in a bot, a
 //     reordered deal) shifts every trajectory at once, so each threshold is
 //     set with a real margin between it and both the fair-share baseline
