@@ -154,9 +154,9 @@ export class RateLimiter {
 const CREATE_MATCH_WINDOW_MS = 60_000;
 export const CREATE_MATCH_LIMIT = 10;
 /**
- * Upgrades per IP per minute. Generous: a table behind one NAT (four players,
- * a few spectators, reconnect loops capped at one try per 15 s) stays far
- * below it; a script spraying room URLs does not.
+ * Upgrades per IP and room per minute. Generous: a table behind one NAT (four
+ * players, a few spectators, reconnect loops capped at one try per 15 s)
+ * stays far below it; a script hammering one room URL does not.
  */
 export const UPGRADE_LIMIT = 60;
 const UPGRADE_WINDOW_MS = 60_000;
@@ -240,7 +240,10 @@ async function upgradeOutcome(
   if (!isOriginAllowed(request.headers.get('Origin'), env)) {
     return new Response('forbidden origin', { status: 403, headers: cors });
   }
-  if (!upgradeLimiter.hit(clientIp(request))) {
+  // Per IP *and* room: a reconnect storm on one table (the two-tab loop the
+  // browser now refuses to run, R1) must not lock a household out of every
+  // other table for the rest of the minute.
+  if (!upgradeLimiter.hit(`${clientIp(request)} ${gameId}:${matchId}`)) {
     return new Response('rate limited: too many connection attempts', {
       status: 429,
       headers: { ...cors, 'Retry-After': String(Math.ceil(UPGRADE_WINDOW_MS / 1000)) },

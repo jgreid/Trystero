@@ -90,6 +90,15 @@ export interface ServerOptions {
    * Never called for transport-only changes (sinks, spectators) or pings.
    */
   readonly onCommit?: () => void;
+  /**
+   * A sink threw while being handed a message. Every transport guards its
+   * own send, so a throw here is a client object's bug (a bot deciding
+   * inside its sink). The server reports it and carries on: a broadcast
+   * still reaches every other sink, and the commit that caused it is
+   * already made. Absent this hook the first such error is rethrown once
+   * the broadcast is complete, so a bug is never swallowed in tests.
+   */
+  readonly onSinkError?: (err: unknown, playerId: PlayerId) => void;
 }
 
 /**
@@ -149,6 +158,10 @@ export class InProcessServer {
   private abandonedBy: SeatIndex | null = null;
   /** Hosts' hooks for a mid-match `leave` (the seat steward). */
   private readonly seatLeftListeners = new Set<(playerId: PlayerId, seat: SeatIndex) => void>();
+  /** Hosts' hooks for a change in who is at the table (see `onAudienceChange`). */
+  private readonly audienceListeners = new Set<() => void>();
+  /** Sink errors collected during a broadcast, rethrown once it is complete. */
+  private sinkErrors: { readonly err: unknown; readonly playerId: PlayerId }[] | null = null;
   /**
    * The next hand, already finalized + dealt, waiting out the hand-summary
    * pause. Computed eagerly at the hand-ending move so the timer can't throw
@@ -234,6 +247,34 @@ export class InProcessServer {
   }
 
   /**
+   * Called after anything that changes who is at the table: a sink attached
+   * or dropped, a spectator subscribed or gone, a seat marked bot-driven or
+   * handed back. The steward's "nobody is watching" policy re-checks on it.
+   * Listeners run after the change is applied and any presence push sent;
+   * they must not drive the reducer synchronously (use a timer).
+   */
+  onAudienceChange(listener: () => void): () => void {
+    this.audienceListeners.add(listener);
+    return () => {
+      this.audienceListeners.delete(listener);
+    };
+  }
+
+  /**
+   * Whether anyone other than `playerId` is at the table right now: a seated
+   * human with a sink attached (bot-driven seats do not count), or a
+   * subscribed spectator. The steward's takeover policy: a seat is only
+   * handed to a stand-in while someone is there to play against it.
+   */
+  othersAtTable(playerId: PlayerId): boolean {
+    if (this.spectators.size > 0) return true;
+    for (const pid of this.seatBindings.values()) {
+      if (pid !== playerId && this.sinks.has(pid) && !this.botDriven.has(pid)) return true;
+    }
+    return false;
+  }
+
+  /**
    * Subscribe a client (seated player OR spectator). Must precede any
    * further messages from the client. For a reconnect, the same playerId
    * that was previously bound to a seat can `connect` again with a fresh
@@ -248,6 +289,7 @@ export class InProcessServer {
     if (this.seatFor(playerId) !== undefined && !this.botDriven.has(playerId)) {
       this.broadcastPresence(playerId);
     }
+    this.notifyAudience();
   }
 
   /**
@@ -267,10 +309,12 @@ export class InProcessServer {
     if (this.seatFor(playerId) === undefined) {
       this.spectators.delete(playerId);
       this.lastSeqByPlayer.delete(playerId);
+      this.notifyAudience();
       return;
     }
     // A seated player went away: tell the table (the dropped sink is gone).
     this.broadcastPresence();
+    this.notifyAudience();
   }
 
   /** Drive the reducer with one incoming message. */
@@ -355,12 +399,14 @@ export class InProcessServer {
     if (this.botDriven.has(playerId)) return;
     this.botDriven.add(playerId);
     if (this.seatFor(playerId) !== undefined) this.broadcastPresence();
+    this.notifyAudience();
   }
 
   /** The human is back behind `playerId` (a stand-in stood down). Idempotent. */
   unmarkBot(playerId: PlayerId): void {
     if (!this.botDriven.delete(playerId)) return;
     if (this.seatFor(playerId) !== undefined) this.broadcastPresence();
+    this.notifyAudience();
   }
 
   isBotDriven(playerId: PlayerId): boolean {
@@ -377,6 +423,7 @@ export class InProcessServer {
     const hadSink = this.sinks.delete(playerId);
     const wasBot = this.botDriven.delete(playerId);
     if ((hadSink || wasBot) && this.seatFor(playerId) !== undefined) this.broadcastPresence();
+    if (hadSink || wasBot) this.notifyAudience();
   }
 
   /** Per-seat presence right now (public; see `SeatPresence`). */
@@ -559,6 +606,7 @@ export class InProcessServer {
   resubscribe(playerId: PlayerId): void {
     if (this.seatFor(playerId) !== undefined) return;
     this.spectators.add(playerId);
+    this.notifyAudience();
   }
 
   private handleSpectate(msg: ClientSpectate): void {
@@ -581,6 +629,7 @@ export class InProcessServer {
       return;
     }
     this.spectators.add(msg.playerId);
+    this.notifyAudience();
     this.sendTo(msg.playerId, {
       kind: 'welcome',
       wireVersion: WIRE_VERSION,
@@ -611,6 +660,7 @@ export class InProcessServer {
       const hadSink = this.sinks.delete(msg.playerId);
       if (this.lastSeqByPlayer.delete(msg.playerId)) this.opts.onCommit?.();
       if (hadSink && !this.botDriven.has(msg.playerId)) this.broadcastPresence();
+      if (hadSink) this.notifyAudience();
       for (const listener of [...this.seatLeftListeners]) listener(msg.playerId, seat);
       return;
     }
@@ -640,6 +690,7 @@ export class InProcessServer {
       this.opts.onCommit?.();
       this.broadcastPresence(); // a seat is empty now
     }
+    this.notifyAudience();
   }
 
   /**
@@ -662,12 +713,18 @@ export class InProcessServer {
       this.sendTo(msg.playerId, { kind: 'error', code: 'match-over', message: 'match is concluded' });
       return;
     }
+    // A hand-summary hold in progress: the hand on the felt is scored and its
+    // totals sit in the deferred match, so the final scores come from there —
+    // exactly what a match that ends on its target reports — while the hand
+    // stays the scoring hand and the deferred deal is never played.
+    let finalMatch = this.match;
     if (this.pendingAdvance !== null) {
       if (this.pendingAdvance.timer !== null) clearTimeout(this.pendingAdvance.timer);
+      finalMatch = this.pendingAdvance.match;
       this.pendingAdvance = null;
     }
     this.abandonedBy = seat;
-    this.match = { ...this.match, winners: [] };
+    this.match = { ...finalMatch, winners: [] };
     this.stateVersion += 1;
     this.opts.onCommit?.();
     this.broadcastState();
@@ -854,6 +911,10 @@ export class InProcessServer {
       : { kind: 'matchOver', winners, finalScores: this.match.cumulativeScores, reason: 'complete' };
   }
 
+  private notifyAudience(): void {
+    for (const listener of [...this.audienceListeners]) listener();
+  }
+
   private seatFor(playerId: PlayerId): SeatIndex | undefined {
     for (const [seat, pid] of this.seatBindings) {
       if (pid === playerId) return seat;
@@ -861,15 +922,58 @@ export class InProcessServer {
     return undefined;
   }
 
+  /**
+   * Hand `msg` to `playerId`'s sink. A sink that throws never stops a
+   * broadcast: the error goes to `onSinkError`, or is rethrown once every
+   * other sink has been served (see `ServerOptions.onSinkError`).
+   */
   private sendTo(playerId: PlayerId, msg: ServerMessage): void {
     const sink = this.sinks.get(playerId);
     this.opts.onTrace?.({ direction: 'out', playerId, msg });
-    sink?.(msg);
+    if (sink === undefined) return;
+    try {
+      sink(msg);
+    } catch (err) {
+      if (this.opts.onSinkError) {
+        this.opts.onSinkError(err, playerId);
+      } else if (this.sinkErrors !== null) {
+        this.sinkErrors.push({ err, playerId });
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  /**
+   * Start collecting sink errors for a broadcast (when no `onSinkError` hook
+   * takes them). Returns whether this call opened the collection — a nested
+   * broadcast (a sink that drives the reducer synchronously, as the bot
+   * clients in tests do) joins the outer one. Kept as a pair of calls rather
+   * than a wrapper so a synchronous client chain costs no extra stack frames
+   * per move.
+   */
+  private beginBroadcast(): boolean {
+    if (this.sinkErrors !== null) return false;
+    this.sinkErrors = [];
+    return true;
+  }
+
+  /** Close the collection opened by `beginBroadcast` and surface its first error. */
+  private endBroadcast(opened: boolean): void {
+    if (!opened) return;
+    const first = this.sinkErrors?.[0];
+    this.sinkErrors = null;
+    if (first !== undefined) throw first.err;
   }
 
   private broadcast(msg: ServerMessage): void {
-    for (const playerId of this.sinks.keys()) {
-      this.sendTo(playerId, msg);
+    const opened = this.beginBroadcast();
+    try {
+      for (const playerId of [...this.sinks.keys()]) {
+        this.sendTo(playerId, msg);
+      }
+    } finally {
+      this.endBroadcast(opened);
     }
   }
 
@@ -883,33 +987,41 @@ export class InProcessServer {
   }
 
   private broadcastState(except?: PlayerId): void {
-    // Presence is read per send, not once up front: a sink whose socket send
-    // throws makes some hosts (the Worker's MatchRoom, the e2e room server)
-    // `disconnect()` re-entrantly, and the recipients after it must see the
-    // tuple that drop produced, not the one this loop started with.
-    for (const [seat, playerId] of this.seatBindings) {
-      if (playerId === except) continue;
-      this.sendTo(playerId, {
-        kind: 'state',
-        stateVersion: this.stateVersion,
-        match: projectMatch(this.match),
-        view: this.hand ? projectHandFor(this.hand, seat) : null,
-        presence: this.presence(),
-      });
-    }
-    if (this.spectators.size > 0) {
-      const spectatorView = this.hand ? projectForSpectator(this.hand) : null;
-      const match = projectMatch(this.match);
-      for (const playerId of this.spectators) {
+    // One frame per broadcast, no helper: a synchronous bot chain (the test
+    // harnesses) nests one broadcast per move, and a whole match played that
+    // way already sits within reach of a worker thread's stack.
+    const opened = this.beginBroadcast();
+    try {
+      // Presence is read per send, not once up front: a sink whose socket send
+      // throws makes some hosts (the Worker's MatchRoom, the e2e room server)
+      // `disconnect()` re-entrantly, and the recipients after it must see the
+      // tuple that drop produced, not the one this loop started with.
+      for (const [seat, playerId] of this.seatBindings) {
         if (playerId === except) continue;
         this.sendTo(playerId, {
           kind: 'state',
           stateVersion: this.stateVersion,
-          match,
-          view: spectatorView,
+          match: projectMatch(this.match),
+          view: this.hand ? projectHandFor(this.hand, seat) : null,
           presence: this.presence(),
         });
       }
+      if (this.spectators.size > 0) {
+        const spectatorView = this.hand ? projectForSpectator(this.hand) : null;
+        const match = projectMatch(this.match);
+        for (const playerId of this.spectators) {
+          if (playerId === except) continue;
+          this.sendTo(playerId, {
+            kind: 'state',
+            stateVersion: this.stateVersion,
+            match,
+            view: spectatorView,
+            presence: this.presence(),
+          });
+        }
+      }
+    } finally {
+      this.endBroadcast(opened);
     }
   }
 }

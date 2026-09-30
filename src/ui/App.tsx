@@ -196,6 +196,9 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
 
   const onMatchChange = useCallback(
     (snap: MatchSnapshot) => {
+      // A `?seed=` match is a diagnostic replay (E5): it must not overwrite
+      // the player's saved match (R21).
+      if (seedFromUrl() !== null) return;
       persistGame(snap);
     },
     [persistGame],

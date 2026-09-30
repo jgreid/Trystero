@@ -88,10 +88,10 @@ describe('RemoteApp: server errors in words (E4)', () => {
     const onChangeSettings = vi.fn();
     const ws = await mount({ onChangeSettings });
     deliver(ws, error('table-full'));
-    expect(screen.getByText('This table is full.')).toBeTruthy();
+    expect(screen.getByText(/^This table is full\./)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'watch instead' }));
     expect(onChangeSettings).toHaveBeenCalledWith(expect.objectContaining({ remoteRole: 'spectator' }));
-    expect(screen.queryByText('This table is full.')).toBeNull();
+    expect(screen.queryByText(/^This table is full\./)).toBeNull();
   });
 
   it('never shows stale-state; an error survives a pong and clears on the next state', async () => {

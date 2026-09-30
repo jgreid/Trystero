@@ -318,8 +318,11 @@ Server (tests/server/)
   snapshot        — snapshot/restore: identical views, PRNG continuity, re-armed hold, onCommit cadence
   presence        — per-seat presence on welcome/state; presence-only pushes; bot marks
   seatSteward     — grace then stand-in; a mid-match leave skips the grace; return cancels or
-                    supersedes; restore re-arms; stop()
-  abandon         — wire v3 abandon: final state + matchOver{abandoned}, replays, hold dropped, snapshot
+                    supersedes; restore re-arms (expired seats taken over at once); no takeover
+                    while nobody else is at the table; stop()
+  abandon         — wire v3 abandon: final state + matchOver{abandoned}, replays, the scored hand's
+                    totals when a hold was in progress, snapshot
+  botErrors       — a throwing strategy plays the fallback; a throwing sink never cuts a broadcast short
 Worker (tests/worker/)
   routing         — catalog mapping; lobby path regex; bot-count parsing
   fetchHandler    — the Worker's fetch: fail-closed origins, DEV_MODE, create-match issuing the room,
@@ -337,7 +340,8 @@ UI, node (tests/ui/ + tests/{handoff,persistence,replay,tournament})
 UI, jsdom (tests/ui/*.tsx)
   components      — LiveAnnouncer ARIA, SpeechBubble, ShortcutsHint, PostHorn, show-all-hands warning
   networkTab, remoteTrickHold, remoteMatchReconnect, remoteAppStrictMode, remoteAppConnection,
-  remoteAppConnectionLost, remoteApp (leave / end match / play again / identity), remotePassResubmit,
+  remoteAppConnectionLost, remoteAppRecovery (superseded by another tab; a room that never answers),
+  remoteApp (leave / end match / play again / identity), remotePassResubmit,
   remoteAppUx (error copy + actions, queued move, remote Settings, copy diagnostics),
   localUx (deal seeds, crash screen, Play online, theme in remote mode),
   localLoop (useMatch pacing / hold / pause-step / reset / advance, useSettings, keyboard paths, StrictMode App),

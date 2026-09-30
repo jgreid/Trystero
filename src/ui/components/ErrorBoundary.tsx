@@ -41,6 +41,11 @@ export class ErrorBoundary extends Component<Props, State> {
     this.setState({ error: null, info: null });
   };
 
+  /** A fresh page with the saved match intact: after a redeploy, the chunk "Try again" re-imports is gone for good (R14). */
+  private readonly handleReload = (): void => {
+    window.location.reload();
+  };
+
   private readonly handleClearStorage = (): void => {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
@@ -145,6 +150,13 @@ export class ErrorBoundary extends Component<Props, State> {
             style={btn}
           >
             Try again
+          </button>
+          <button
+            type="button"
+            onClick={this.handleReload}
+            style={btn}
+          >
+            Reload
           </button>
           <button
             type="button"

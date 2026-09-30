@@ -54,10 +54,12 @@ production deployment should add:
   `rejoin` and the seat reads `away`; after a grace period a stand-in bot plays
   it under the same `playerId` until the player returns (never once the match
   has concluded). A mid-match `leave` (wire v3) skips the grace: the server
-  keeps the seat and the stand-in takes it at once. The steward does not yet
-  ask whether anyone else is still at the table: a lone human's three fill
-  bots play on with a stand-in until the idle sweep. A player who wants the
-  match over for everyone sends `abandon`.
+  keeps the seat and the stand-in takes it on the next tick. A stand-in is
+  only seated while someone else is at the table — another seated human with
+  a transport, or a spectator: a lone human's three fill bots wait for them
+  instead of playing the match out to an empty room, and the takeover
+  happens as soon as someone arrives. A player who wants the match over for
+  everyone sends `abandon`.
 
 The Worker adds production guards the in-process server doesn't need:
 - per-room socket caps, split by role: 32 player sockets and 32 spectator
@@ -285,6 +287,19 @@ so neither decoder sees it, and it spends no message budget. `WsServer` and
 the e2e room server answer it the same way. The JSON `ping` above stays for
 callers that want a timestamped round trip; older browsers that still send
 it keep working.
+
+The browser also uses it to detect a socket that is dead but says open (a
+phone that slept, a network that went silent with no `offline` event): a
+keepalive with nothing back within 10 s (`KEEPALIVE_TIMEOUT_MS`) drops the
+socket into the reconnect loop, and a tab coming back to the foreground sends
+one at once. Any inbound frame proves the socket alive, not only the `pong`.
+
+**Superseded.** A second connection for the same `playerId` replaces the
+first, which every server closes with `4000 'superseded by reconnect'`. The
+browser treats that code as terminal: it does not reconnect (two tabs of one
+player would otherwise supersede each other every backoff), shows "this
+table is open in another tab or app on this device", and only a deliberate
+"take over here" reconnects — superseding the other tab in turn.
 
 ## Server → Client
 
@@ -598,9 +613,9 @@ An explicit `ALLOWED_ORIGINS` still wins over it.
 | `upgrade`, `create-match` | Worker | ray id, room, player tag, origin, status |
 | `socket-open`, `socket-close` | room | code and reason on close |
 | `join`, `rejoin`, `spectate`, `leave`, `abandon` | room | seat, seats bound, whether the match is over |
-| `stand-in`, `stand-down` | room | seat |
-| `room-refused`, `room-restored`, `room-purged` | room | — |
-| errors (`handle-threw` with the state version, `persist-failed`, …) | room | written with `level: 'error'` |
+| `stand-in`, `stand-down`, `stand-in-deferred` (grace over, nobody at the table) | room | seat |
+| `room-refused` (`reason`: `not issued`, or `bot id` for an upgrade carrying a fill bot's id), `room-restored` (with the stand-ins re-seated), `room-purged` | room | — |
+| errors (`handle-threw` with the state version, `persist-failed`, `sink-threw`, …) | room | written with `level: 'error'` |
 
 Player ids are never logged, only an FNV tag. [`docs/RUNBOOK.md`](./docs/RUNBOOK.md)
 is how to read them.
@@ -631,13 +646,21 @@ the table sees it as `away` (the `presence` field). The room's seat
 steward (`src/server/seatSteward.ts`) waits `AWAY_GRACE_MS` (90 s — a
 locked phone, a network switch, a reload) and then seats a stand-in
 Tactician **under the same `playerId`**: no binding changes, the seat
-reads `bot`, and the other three keep playing. The player's next socket
-supersedes the stand-in before its own `rejoin` lands (`noteReconnect`
-runs before the sink is attached). After a restart every human is away
-until they reconnect, so the steward is re-armed for all of them on
-restore. The Node `WsServer` runs the same steward when given
-`awayGraceMs`; the e2e room server uses a short grace (`E2E_AWAY_GRACE_MS`,
-8 s).
+reads `bot`, and the other three keep playing — provided someone is there
+to play: while no other seated human and no spectator is connected the
+takeover is deferred (`stand-in-deferred`) and the table waits where the
+player left it, until someone arrives or the player returns. The player's
+next socket supersedes the stand-in before its own `rejoin` lands
+(`noteReconnect` runs before the sink is attached). After a restart every
+human is away until they reconnect, so the steward is re-armed for all of
+them on restore; the record's `standIns` (the seats whose grace had already
+run out) are taken over again on the first tick, so an eviction never costs
+the table a second 90 s wait. A socket whose player sent `leave` is not
+handed a sink on a wake (its next `join` re-attaches it) and still counts
+toward the socket cap until it closes or the sweep closes it. The Node
+`WsServer` runs the same steward when given `awayGraceMs`; the e2e room
+server uses a short grace (`E2E_AWAY_GRACE_MS`, 8 s) and carries the
+stand-ins across its simulated restart.
 
 ### Deploying
 

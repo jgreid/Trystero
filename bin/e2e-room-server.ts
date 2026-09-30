@@ -56,13 +56,16 @@ interface Room {
 const rooms = new Map<string, Room>();
 const ROUTE = /^\/match\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)\/ws$/;
 
-function roomFor(gameId: string, roomId: string): Room | null {
+function roomFor(gameId: string, roomId: string, seedParam: string | null = null): Room | null {
   const key = `${gameId}:${roomId}`;
   const existing = rooms.get(key);
   if (existing) return existing;
   const def = gameById(gameId);
   if (!def) return null;
-  const seed = (Date.now() ^ rooms.size) >>> 0;
+  // `?seed=N` on the first connection fixes the deal and the bots' play, so
+  // a spec can choose the table it needs (a Bridge deal where the browser is
+  // the dummy, e2e/remote.spec.ts); an unseeded room is a fresh one.
+  const seed = seedParam !== null && /^\d{1,10}$/.test(seedParam) ? Number(seedParam) >>> 0 : (Date.now() ^ rooms.size) >>> 0;
   const server = new InProcessServer({
     def,
     rng: mulberry32(seed),
@@ -83,6 +86,9 @@ function restartRoom(gameId: string, roomId: string): boolean {
   if (!old || !def) return false;
   const snapshot = JSON.parse(JSON.stringify(old.server.snapshot())) as ReturnType<InProcessServer['snapshot']>;
   const botIds = old.bots.botIds;
+  // What MatchRoom's record carries besides the snapshot: the seats whose
+  // grace had run out are taken over again at once after the restart.
+  const expired = old.steward.expiredAway();
   // Forget the room first, so the sockets' closes release nothing live.
   rooms.delete(key);
   old.bots.stop();
@@ -93,7 +99,7 @@ function restartRoom(gameId: string, roomId: string): boolean {
   const server = InProcessServer.restore({ def, rng: mulberry32(seed), handSummaryMs: HAND_SUMMARY_MS }, snapshot);
   const bots = fillSeatsWithBots(server, { def, count: botIds.length, seed, resume: botIds });
   const steward = attachSeatSteward(server, { def, awayGraceMs: AWAY_GRACE_MS, seed: seed ^ 0x5eed });
-  steward.armAllAway();
+  steward.armAllAway(expired);
   rooms.set(key, { server, bots, steward, sockets: new Map<string, WebSocket>() });
   return true;
 }
@@ -125,7 +131,7 @@ http.on('upgrade', (req, socket, head) => {
     socket.destroy();
     return;
   }
-  const room = roomFor(match[1]!, match[2]!);
+  const room = roomFor(match[1]!, match[2]!, url.searchParams.get('seed'));
   if (room === null) {
     socket.destroy();
     return;

@@ -102,7 +102,7 @@ export function NetworkTab({
               key={m}
               type="button"
               onClick={() => onChangeMode(m)}
-              className="rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
+              className="min-h-11 rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
               style={pickerButtonStyle(mode === m)}
             >
               {m}
@@ -139,7 +139,7 @@ export function NetworkTab({
               key={n}
               type="button"
               onClick={() => setBots(n)}
-              className="rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
+              className="min-h-11 rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
               style={pickerButtonStyle(bots === n)}
             >
               {n}
@@ -154,7 +154,7 @@ export function NetworkTab({
             type="button"
             onClick={() => void create()}
             disabled={busy || lobby === ''}
-            className="rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest disabled:opacity-40"
+            className="min-h-11 rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest disabled:opacity-40"
             style={pickerButtonStyle(true)}
           >
             {busy ? 'creating…' : `create ${gameName} match`}
@@ -223,7 +223,7 @@ export function NetworkTab({
               <button
                 type="button"
                 onClick={() => onChangeMode('remote')}
-                className="rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
+                className="min-h-11 rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
                 style={pickerButtonStyle(true)}
               >
                 go to the table
@@ -240,7 +240,7 @@ export function NetworkTab({
               key={r}
               type="button"
               onClick={() => onChangeRemoteRole(r)}
-              className="rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
+              className="min-h-11 rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
               style={pickerButtonStyle(remoteRole === r)}
             >
               {r === 'seated' ? 'player' : 'spectator'}

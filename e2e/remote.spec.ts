@@ -156,6 +156,69 @@ test('a server restart mid-hand: the browser reconnects to the restored room, sa
 // or the cards change), never for the control to disappear — it is often
 // back before a check could see it gone.
 
+// A seeded deal (the room server takes `?seed=` on the room URL; bots and the
+// deal derive from it): on seed 27, with the browser passing throughout, its
+// partner at seat 1 declares 1NT and the browser is the dummy — so the dummy
+// path runs every time, not only when the unseeded deal happens to land
+// there (V3_RELEASE_READINESS R28). The seed was found by replaying the
+// server's own derivation offline; if a bot change moves the contract, the
+// first assertion says so.
+test('bridge over remote, seeded: the browser is the dummy, its hand is exposed and the declarer plays it', async ({ page }) => {
+  test.setTimeout(120_000);
+  const ws = `${freshRoom('bridge')}?seed=27`;
+  await openFresh(page, inviteUrl(ws, 'bridge'));
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByLabel(/^Your hand: 13 cards$/)).toBeVisible({ timeout: 10_000 });
+  const ledger = page.getByRole('region', { name: 'Auction record' });
+  await expect(ledger).toBeVisible({ timeout: 10_000 });
+
+  // The declarer is a bot and the dummy never acts, so once the auction
+  // ends the whole hand plays out in about a second and the next deal's
+  // auction is up: a locator read after the fact sees 13 cards again. A
+  // recorder in the page watches every DOM change instead and keeps what
+  // the tail assertions need: the fewest cards the fan ever showed while a
+  // trick counter was on screen, the highest trick reached, and whether any
+  // card was ever a Play button for this viewer.
+  await page.evaluate(() => {
+    const rec = { minCards: 99, maxTrick: 0, playButtons: 0, ledger: '' };
+    (window as unknown as { __dummyRec: typeof rec }).__dummyRec = rec;
+    const sample = (): void => {
+      const counter = document.querySelector('.t-trick-counter')?.textContent ?? '';
+      const m = /trick (\d+) \/ 13/.exec(counter);
+      if (!m) return;
+      rec.maxTrick = Math.max(rec.maxTrick, Number(m[1]));
+      // The auction as it stood when play began (the ledger of this deal).
+      if (rec.ledger === '') rec.ledger = document.querySelector('[aria-label="Auction record"]')?.textContent ?? '';
+      const fan = document.querySelector('[aria-label^="Your hand: "]')?.getAttribute('aria-label') ?? '';
+      const c = /(\d+) cards?/.exec(fan);
+      if (c) rec.minCards = Math.min(rec.minCards, Number(c[1]));
+      rec.playButtons += document.querySelectorAll('button[aria-label^="Play "]').length;
+    };
+    new MutationObserver(sample).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
+  const recorded = () =>
+    page.evaluate(() => (window as unknown as { __dummyRec: { minCards: number; maxTrick: number; playButtons: number; ledger: string } }).__dummyRec);
+
+  const pass = page.getByRole('group', { name: 'Auction call picker' }).getByRole('button', { name: /^Pass$/ });
+  const playing = () => recorded().then((r) => r.maxTrick >= 1);
+  // Pass at every turn until card play begins.
+  for (let i = 0; i < 12 && !(await playing()); i++) {
+    await expect.poll(async () => (await pass.isVisible()) || (await playing()), { timeout: 30_000 }).toBe(true);
+    if (await pass.isVisible()) {
+      const before = await ledger.innerText();
+      await pass.click();
+      await expect.poll(() => ledger.innerText(), { timeout: 10_000 }).not.toBe(before);
+    }
+  }
+  await expect.poll(() => recorded().then((r) => r.maxTrick), { timeout: 60_000 }).toBeGreaterThanOrEqual(2);
+  const rec = await recorded();
+  expect(rec.ledger, "seed 27 should make seat 1 (the browser's partner: seats 1 and 3 are a side) the declarer in 1NT").toMatch(/1NT|1 ?NT|notrump/i);
+  // The dummy never plays: no card was ever a button for this viewer, yet
+  // its hand shrank as the declarer played it.
+  expect(rec.playButtons, 'seed 27 should make the browser the dummy (seat 1 declares); a bot change may have moved the contract').toBe(0);
+  expect(rec.minCards).toBeLessThan(13);
+});
+
 test('bridge over remote: the auction is shown, the browser calls through it, and card play begins', async ({ page }) => {
   test.setTimeout(120_000);
   const ws = freshRoom('bridge');

@@ -50,9 +50,19 @@ export interface RemoteTransport {
   /**
    * Send the constant transport keepalive (KEEPALIVE_REQUEST), which the
    * Worker answers without waking a hibernated room (D9). No-op unless open.
-   * Absent on transports with no socket to keep alive.
+   * Absent on transports with no socket to keep alive. A transport that
+   * sends one also expects an answer: nothing back within
+   * `KEEPALIVE_TIMEOUT_MS` means the socket is dead even though it says open
+   * (R2), and it is dropped into the reconnect loop.
    */
   keepalive?(): void;
+  /**
+   * Why the last socket closed, when the server said: the close code and
+   * reason. `SUPERSEDED_CLOSE_CODE` means another connection took this
+   * player's place (a second tab, an invite reopened from a messaging app):
+   * the transport stops there instead of fighting it (R1).
+   */
+  readonly lastClose?: { readonly code: number; readonly reason: string } | null;
 }
 
 export interface ReconnectConfig {
@@ -76,6 +86,25 @@ export interface ReconnectConfig {
  * browser's own connect timeout, longer than a healthy handshake.
  */
 export const WAKE_STALL_MS = 2_000;
+
+/**
+ * How long a keepalive may go unanswered before the socket is treated as
+ * dead. A socket that stays `open` in JavaScript after the network went
+ * away under it (a phone that slept, a Wi-Fi that went silent with no
+ * `offline` event, a NAT that forgot the flow) answers nothing; without a
+ * deadline the pill said "live" for minutes while every tap went into the
+ * void. Any inbound frame proves the socket alive, not only the `pong`.
+ */
+export const KEEPALIVE_TIMEOUT_MS = 10_000;
+
+/**
+ * The close code every Trystero server sends to the socket a reconnect for
+ * the same player replaced (`MatchRoom`, `WsServer`, the e2e room server:
+ * `4000 'superseded by reconnect'`). The other connection is the live one
+ * now; reconnecting from here would only close it in turn, so the transport
+ * stops and says so. `reconnectNow()` is the deliberate way back in.
+ */
+export const SUPERSEDED_CLOSE_CODE = 4000;
 
 export const DEFAULT_RECONNECT_CONFIG: ReconnectConfig = {
   initialDelayMs: 250,
@@ -132,6 +161,13 @@ export function withPlayerId(url: string, playerId: string, role?: 'seated' | 's
  *     handshake. The listeners are installed on the first `open()` and
  *     removed by `close()`. `open()` while reconnecting joins the loop (resolves on
  *     the next 'open') rather than spawning a second socket.
+ *   - A close with `SUPERSEDED_CLOSE_CODE` is not retried: another socket
+ *     holds this player's seat now. The status goes to `'error'` with
+ *     `lastClose` saying why, and `reconnectNow()` takes the seat back on
+ *     purpose (the other tab is then the one superseded).
+ *   - `keepalive()` arms a `KEEPALIVE_TIMEOUT_MS` deadline that any inbound
+ *     frame clears; past it the socket is dropped and the loop takes over.
+ *     A tab coming back to the foreground sends one at once.
  *   - `close()` is terminal: the reconnect loop stops, the socket closes,
  *     and any subsequent `send()` throws.
  */
@@ -156,6 +192,9 @@ export class WebSocketRemoteTransport implements RemoteTransport {
   private connectingSince = 0;
   /** `reconnectNow()` may abort a CONNECTING socket once per attempt; the replacement gets its chance. */
   private abortedThisAttempt = false;
+  /** Armed by `keepalive()`, cleared by any inbound frame; fires = the socket is dead. */
+  private keepaliveDeadline: ReturnType<typeof setTimeout> | null = null;
+  private lastCloseInfo: { readonly code: number; readonly reason: string } | null = null;
 
   constructor(
     private readonly url: string,
@@ -172,6 +211,10 @@ export class WebSocketRemoteTransport implements RemoteTransport {
     // ws.onopen resets the counter to 0 BEFORE emitting 'open', so a status
     // listener reading `attempt` on 'open' already sees 0.
     return this.reconnectAttempts;
+  }
+
+  get lastClose(): { readonly code: number; readonly reason: string } | null {
+    return this.lastCloseInfo;
   }
 
   open(): Promise<void> {
@@ -222,7 +265,15 @@ export class WebSocketRemoteTransport implements RemoteTransport {
       this.ws.send(KEEPALIVE_REQUEST);
     } catch {
       /* closing: the reconnect loop takes over */
+      return;
     }
+    // One deadline at a time: a second beat before the first answer keeps
+    // the earlier, stricter one.
+    if (this.keepaliveDeadline !== null) return;
+    this.keepaliveDeadline = setTimeout(() => {
+      this.keepaliveDeadline = null;
+      this.dropDeadSocket();
+    }, KEEPALIVE_TIMEOUT_MS);
   }
 
   onMessage(handler: (msg: ServerMessage) => void): () => void {
@@ -237,6 +288,9 @@ export class WebSocketRemoteTransport implements RemoteTransport {
 
   reconnectNow(): void {
     if (this.intentionalClose) return; // closed: terminal
+    // Taking the seat back from another tab (or restarting a finished loop):
+    // the reason the last socket closed no longer describes this one.
+    if (this.currentStatus === 'error') this.lastCloseInfo = null;
     if (this.reconnectTimer !== null) {
       // A backoff is pending → go now. `attempt` is unchanged: this IS the
       // scheduled attempt, just early.
@@ -284,6 +338,7 @@ export class WebSocketRemoteTransport implements RemoteTransport {
   close(): void {
     this.intentionalClose = true;
     this.removeWakeListeners();
+    this.clearKeepaliveDeadline();
     if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -311,7 +366,14 @@ export class WebSocketRemoteTransport implements RemoteTransport {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     if (typeof window.addEventListener !== 'function') return;
     const wake = (): void => {
-      // Only while we are trying: an event while open/idle/error/closed is inert.
+      // Back in the foreground with a socket that says open: ask it to prove
+      // it. A phone that slept keeps the object, not the connection; the
+      // deadline armed here is what finally says so (R2).
+      if (this.currentStatus === 'open') {
+        this.keepalive();
+        return;
+      }
+      // Only while we are trying: an event while idle/error/closed is inert.
       if (this.currentStatus !== 'connecting' && this.currentStatus !== 'reconnecting') return;
       // A socket that started CONNECTING moments ago is probably the healthy
       // attempt the network's return just made possible — browsers fire
@@ -334,21 +396,7 @@ export class WebSocketRemoteTransport implements RemoteTransport {
     // it has not noticed (its close can take tens of seconds, or — under
     // DevTools' offline emulation — never come). Drop it now, so the banner
     // says so at once and the `online` that follows reconnects straight away.
-    const offline = (): void => {
-      if (this.currentStatus !== 'open' || this.ws === null) return;
-      const dead = this.ws;
-      dead.onopen = null;
-      dead.onmessage = null;
-      dead.onerror = null;
-      dead.onclose = null;
-      this.ws = null;
-      try {
-        dead.close();
-      } catch {
-        // Ignore — it may already be gone.
-      }
-      this.scheduleReconnect();
-    };
+    const offline = (): void => this.dropDeadSocket();
     window.addEventListener('online', wake);
     window.addEventListener('offline', offline);
     document.addEventListener('visibilitychange', visibility);
@@ -364,6 +412,35 @@ export class WebSocketRemoteTransport implements RemoteTransport {
     document.removeEventListener('visibilitychange', w.visibility);
   }
 
+  /**
+   * An open socket the browser (or the keepalive deadline) says is dead:
+   * detach it so its eventual close never routes through the loop next to
+   * the replacement, and reconnect now.
+   */
+  private dropDeadSocket(): void {
+    if (this.currentStatus !== 'open' || this.ws === null) return;
+    this.clearKeepaliveDeadline();
+    const dead = this.ws;
+    dead.onopen = null;
+    dead.onmessage = null;
+    dead.onerror = null;
+    dead.onclose = null;
+    this.ws = null;
+    try {
+      dead.close();
+    } catch {
+      // Ignore — it may already be gone.
+    }
+    this.scheduleReconnect();
+  }
+
+  private clearKeepaliveDeadline(): void {
+    if (this.keepaliveDeadline !== null) {
+      clearTimeout(this.keepaliveDeadline);
+      this.keepaliveDeadline = null;
+    }
+  }
+
   private attemptConnect(): void {
     if (this.intentionalClose) return;
     this.setStatus(this.hasConnectedOnce ? 'reconnecting' : 'connecting');
@@ -376,6 +453,7 @@ export class WebSocketRemoteTransport implements RemoteTransport {
       this.hasConnectedOnce = true;
       this.reconnectAttempts = 0;
       this.abortedThisAttempt = false;
+      this.lastCloseInfo = null;
       this.setStatus('open');
       if (this.openResolvers !== null) {
         const { resolve } = this.openResolvers;
@@ -385,6 +463,8 @@ export class WebSocketRemoteTransport implements RemoteTransport {
     };
 
     ws.onmessage = (event) => {
+      // Any frame proves the socket alive.
+      this.clearKeepaliveDeadline();
       const data = typeof event.data === 'string' ? event.data : '';
       if (!data || data === KEEPALIVE_RESPONSE) return;
       const result = decodeServer(data);
@@ -407,16 +487,31 @@ export class WebSocketRemoteTransport implements RemoteTransport {
       // reject the pending open() promise).
     };
 
-    ws.onclose = () => {
+    ws.onclose = (event) => {
       this.ws = null;
+      this.clearKeepaliveDeadline();
       if (this.intentionalClose) return;
-      if (!this.hasConnectedOnce) {
-        // Never opened — the open() promise is still pending. Treat as
-        // a fatal error if we've exhausted attempts; otherwise retry.
-        this.scheduleReconnect();
+      const code = typeof event?.code === 'number' ? event.code : 0;
+      const reason = typeof event?.reason === 'string' ? event.reason : '';
+      this.lastCloseInfo = { code, reason };
+      if (code === SUPERSEDED_CLOSE_CODE) {
+        // Another socket is this player now (a second tab, an invite
+        // reopened from a messaging app while this one lived). Reconnecting
+        // would supersede it right back, and the two would take turns
+        // every backoff — and burn the household's upgrade budget doing it.
+        // Stop; the consumer offers "take over here" (reconnectNow).
+        const err = new Error(`superseded by another connection: ${reason || 'code 4000'}`);
+        if (this.openResolvers !== null) {
+          const { reject } = this.openResolvers;
+          this.openResolvers = null;
+          reject(err);
+        }
+        this.setStatus('error', err);
         return;
       }
-      // Was open at least once; transition to reconnecting and retry.
+      // Never opened: the open() promise is still pending and the retry (or
+      // the give-up, with a finite maxAttempts) settles it. Opened before:
+      // reconnecting. Either way the loop decides.
       this.scheduleReconnect();
     };
   }

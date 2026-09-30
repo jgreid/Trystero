@@ -142,10 +142,26 @@ export const DEFAULT_SETTINGS: SettingsSnapshot = {
 
 // ─── I/O ────────────────────────────────────────────────────────────────────
 
-export function loadState(): PersistedState | null {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
+/**
+ * `window.localStorage` itself, or null where there is none — including
+ * where the getter throws (Chrome and Firefox raise `SecurityError` when the
+ * site's data is blocked; before this guard that was a white page before the
+ * error boundary existed, R13).
+ */
+function storage(): Storage | null {
+  if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    return window.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadState(): PersistedState | null {
+  const store = storage();
+  if (store === null) return null;
+  try {
+    const raw = store.getItem(STORAGE_KEY);
     if (raw === null) return null;
     const migrated = migrate(JSON.parse(raw));
     if (migrated === null || !isObject(migrated.settings)) return null;
@@ -202,9 +218,10 @@ export function migrate(
 }
 
 export function saveState(state: PersistedState): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  const store = storage();
+  if (store === null) return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    store.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (err) {
      
     console.warn('[persistence] save failed', err);

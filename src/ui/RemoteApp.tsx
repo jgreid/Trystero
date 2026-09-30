@@ -85,6 +85,7 @@ import { isLocalOnlyOrigin } from './data/share.js';
 import { CopyButton } from './components/CopyButton.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
+import { PHONE_MEDIA_QUERY, useMediaQuery } from './hooks/useMediaQuery.js';
 import { botCountFromRoomUrl, createRemoteMatch, lobbyBaseForRoom } from './data/lobby.js';
 import { remoteActionState, remoteSeatNames, remoteSeatStrategies } from './data/remoteView.js';
 import { HandSummaryModal } from './components/HandSummaryModal.js';
@@ -315,6 +316,7 @@ function RemoteSession({
     stateVersion,
     trickHoldActive,
     reconnectAttempt,
+    superseded,
     presence,
     matchEnd,
     queued,
@@ -402,6 +404,14 @@ function RemoteSession({
     leave();
     onLeaveRoom();
   }, [leave, onLeaveRoom]);
+  // Whether this session ever got a welcome: a room that never answers is a
+  // different problem from one that dropped (R6).
+  const everConnectedRef = useRef(false);
+  if (connected) everConnectedRef.current = true;
+  const unreachable = !everConnectedRef.current && status === 'connecting' && reconnectAttempt >= DEAD_ROOM_ATTEMPTS;
+  // On a phone the header must not push the felt off screen (R16): the
+  // session controls fold into one menu below the tablet width.
+  const phone = useMediaQuery(PHONE_MEDIA_QUERY);
   const inFlight = pendingVersion !== null;
 
   // Hand summary: shown for a `scoring` push once the last trick's hold has
@@ -427,13 +437,24 @@ function RemoteSession({
       onSwitchToLocal={onSwitchToLocal}
       onOpenSettings={onOpenSettings}
       actions={
-        seat !== null ? (
-          <SessionActions
-            canAbandon={connected && !matchOver}
-            onAbandon={abandon}
-            onLeave={leaveTable}
-          />
-        ) : null
+        seat === null ? null : phone ? (
+          <details className="relative">
+            <summary
+              className="min-h-11 cursor-pointer list-none rounded-sm border px-3 py-1 text-xs font-semibold uppercase tracking-widest"
+              style={{ ...headerButtonStyle, display: 'inline-flex', alignItems: 'center', letterSpacing: '0.2em' }}
+            >
+              session ▾
+            </summary>
+            <div
+              className="absolute right-0 z-30 mt-1 flex flex-col items-stretch gap-2 rounded-sm border p-2"
+              style={{ background: 'var(--t-panel-soft)', borderColor: 'var(--t-border-mid)' }}
+            >
+              <SessionActions canAbandon={connected && !matchOver} onAbandon={abandon} onLeave={leaveTable} />
+            </div>
+          </details>
+        ) : (
+          <SessionActions canAbandon={connected && !matchOver} onAbandon={abandon} onLeave={leaveTable} />
+        )
       }
     >
       {/* After the match the transport is closed on purpose (useRemoteMatch):
@@ -443,7 +464,10 @@ function RemoteSession({
           status={status}
           connected={connected}
           attempt={reconnectAttempt}
+          superseded={superseded}
+          unreachable={unreachable}
           onReconnectNow={reconnectNow}
+          onGiveUp={leaveTable}
         />
       )}
 
@@ -896,6 +920,14 @@ function Diagnostics({
 
 // ─── Session controls ───────────────────────────────────────────────────────
 
+/**
+ * First-connect attempts before the banner says the room may be gone (R6).
+ * A purged room answers 404 at once, so the attempts come fast (250, 500,
+ * 1000, 2000 ms backoffs: about four seconds); a slow network that will get
+ * there in the end still shows "keep trying" and keeps going by itself.
+ */
+export const DEAD_ROOM_ATTEMPTS = 4;
+
 const headerButtonStyle: React.CSSProperties = {
   background: 'transparent',
   color: 'var(--t-text-muted)',
@@ -1043,12 +1075,21 @@ function ConnectionBanner({
   status,
   connected,
   attempt,
+  superseded = false,
+  unreachable = false,
   onReconnectNow,
+  onGiveUp,
 }: {
   readonly status: TransportStatus;
   readonly connected: boolean;
   readonly attempt: number;
+  /** Another tab or app took this player's place; the transport stopped (R1). */
+  readonly superseded?: boolean;
+  /** The first connect keeps failing with no welcome ever: the room may be gone (R6). */
+  readonly unreachable?: boolean;
   readonly onReconnectNow: () => void;
+  /** Leave this room behind and go back to local play. */
+  readonly onGiveUp?: () => void;
 }): JSX.Element | null {
   if (connected) return null;
   // 'reconnecting' means the transport had connected once; 'connecting' with
@@ -1056,10 +1097,14 @@ function ConnectionBanner({
   const trying = status === 'reconnecting' || (status === 'connecting' && attempt > 0);
   const lost = status === 'error' || status === 'closed';
   if (!trying && !lost) return null;
-  const color = lost ? 'var(--t-rose, #c97070)' : 'var(--t-gold-bright)';
-  const label = lost
-    ? 'Connection lost'
-    : `${status === 'reconnecting' ? 'Reconnecting' : 'Connecting'}… (attempt ${attempt})`;
+  const color = lost || unreachable ? 'var(--t-rose, #c97070)' : 'var(--t-gold-bright)';
+  const label = superseded
+    ? 'This table is open in another tab or app on this device.'
+    : unreachable
+      ? "This table isn't reachable. It may have ended, or the address may be wrong."
+      : lost
+        ? 'Connection lost'
+        : `${status === 'reconnecting' ? 'Reconnecting' : 'Connecting'}… (attempt ${attempt})`;
   return (
     <div
       role="status"
@@ -1073,21 +1118,38 @@ function ConnectionBanner({
       }}
     >
       <span>{label}</span>
-      {status !== 'closed' && (
-        <button
-          type="button"
-          onClick={onReconnectNow}
-          className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
-          style={{
-            background: 'transparent',
-            color: 'var(--t-text-muted)',
-            borderColor: 'var(--t-border-mid)',
-            fontFamily: 'Outfit, sans-serif',
-          }}
-        >
-          Reconnect now
-        </button>
-      )}
+      <span className="flex flex-wrap items-center gap-2">
+        {status !== 'closed' && (
+          <button
+            type="button"
+            onClick={onReconnectNow}
+            className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+            style={{
+              background: 'transparent',
+              color: 'var(--t-text-muted)',
+              borderColor: 'var(--t-border-mid)',
+              fontFamily: 'Outfit, sans-serif',
+            }}
+          >
+            {superseded ? 'Take over here' : unreachable ? 'Keep trying' : 'Reconnect now'}
+          </button>
+        )}
+        {unreachable && onGiveUp && (
+          <button
+            type="button"
+            onClick={onGiveUp}
+            className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+            style={{
+              background: 'transparent',
+              color: 'var(--t-gold-bright)',
+              borderColor: 'var(--t-gold)',
+              fontFamily: 'Outfit, sans-serif',
+            }}
+          >
+            Start a new table
+          </button>
+        )}
+      </span>
     </div>
   );
 }

@@ -28,7 +28,10 @@ const COPY: Readonly<Record<WireErrorCode, WireErrorCopy | null>> = {
     actionLabel: 'reload',
   },
   'table-full': {
-    text: 'This table is full.',
+    // A link opened in a messaging app's in-app browser and then in Safari
+    // is two browsers, so two players (R19): the first one still holds the
+    // seat, and going back to it is the way in.
+    text: 'This table is full. If you already have a seat from another browser or app on this device, go back to that one.',
     action: 'spectate',
     actionLabel: 'watch instead',
   },

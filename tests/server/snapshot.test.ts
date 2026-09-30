@@ -33,11 +33,15 @@ const roundTrip = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
  * Play therefore stalls the first time it is p0's turn, mid-hand: a natural
  * "mid-match" point to snapshot at.
  */
-function stalledTable(def: GameDef, seed: number, opts: { handSummaryMs?: number; onCommit?: () => void } = {}) {
+function stalledTable(
+  def: GameDef,
+  seed: number,
+  opts: { handSummaryMs?: number; onCommit?: () => void; targetScore?: number } = {},
+) {
   const server = new InProcessServer({
     def,
     rng: mulberry32(seed),
-    targetScore: 200,
+    targetScore: opts.targetScore ?? 200,
     ...(opts.handSummaryMs !== undefined ? { handSummaryMs: opts.handSummaryMs } : {}),
     ...(opts.onCommit !== undefined ? { onCommit: opts.onCommit } : {}),
   });
@@ -138,8 +142,13 @@ describe('InProcessServer: snapshot / restore', () => {
 
   it('the PRNG continues: the restored room deals the same NEXT hand', () => {
     // Snapshot with the whole first hand still to play, then let both servers
-    // play it out with identical bots and compare the second deal.
+    // play it out with identical bots and compare the second deal. The bots
+    // here send synchronously, so the whole match is one recursion, one level
+    // per move: a 200-point Whist match is ~800 levels deep, within reach of
+    // a worker thread's stack. A short match (a few hands) proves the same
+    // thing — every deal after the restore comes from the continued stream.
     const seed = 53;
+    const targetScore = 30;
     const play = (server: InProcessServer, bots: LocalClient[]) => {
       // p0 becomes a bot too so the hand completes.
       const p0 = new LocalClient({
@@ -153,9 +162,9 @@ describe('InProcessServer: snapshot / restore', () => {
       p0.rejoin();
       void bots;
     };
-    const original = stalledTable(whist, seed);
+    const original = stalledTable(whist, seed, { targetScore });
     const snap = roundTrip(original.server.snapshot());
-    const restored = InProcessServer.restore({ def: whist, rng: mulberry32(999) }, snap);
+    const restored = InProcessServer.restore({ def: whist, rng: mulberry32(999), targetScore }, snap);
     // Re-seat the three bots on the restored server via rejoin.
     const restoredBots = [1, 2, 3].map((i) => {
       const playerId = playerIds[i]!;
@@ -175,7 +184,8 @@ describe('InProcessServer: snapshot / restore', () => {
     // Both are now into hand 2 (or further), dealt from the continued stream.
     const a = original.server.getMatch();
     const b = restored.getMatch();
-    expect(a.handNumber).toBeGreaterThanOrEqual(1);
+    expect(a.handNumber).toBeGreaterThanOrEqual(2); // at least one deal after the restore
+    expect(a.winners).not.toBeNull(); // played to the end: every deal compared
     expect(b).toEqual(a);
     expect(rejoinViews(restored).map((w) => w.view)).toEqual(rejoinViews(original.server).map((w) => w.view));
   });

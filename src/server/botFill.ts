@@ -153,6 +153,8 @@ export function pacedBotClient(server: InProcessServer, opts: PacedBotClientOpti
     send,
     rng: opts.rng,
     def: opts.def,
+    // A strategy that throws plays the fallback move and is reported here.
+    ...(opts.onError ? { onBotError: (err: unknown) => opts.onError?.(err, opts.playerId) } : {}),
   });
   // The presence mark precedes the sink and the handshake, so the table never
   // sees this id as a connected human.
@@ -166,7 +168,15 @@ export function pacedBotClient(server: InProcessServer, opts: PacedBotClientOpti
       server.detachBot(opts.playerId);
       return;
     }
-    client.receive(msg);
+    // The bot decides inside the server's broadcast: a throw here (the
+    // strategy is caught by the client; this is a reconstruct or client bug)
+    // must not escape into the reducer's loop, where it would cut the push
+    // short for the seats after this one and surface as the sender's error.
+    try {
+      client.receive(msg);
+    } catch (err) {
+      opts.onError?.(err, opts.playerId);
+    }
   });
   return {
     client,

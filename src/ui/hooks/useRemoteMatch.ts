@@ -76,7 +76,7 @@ import {
   reconstructStateFromPlayerView,
   reconstructStateFromSpectatorView,
 } from '../../wire/reconstruct.js';
-import type { RemoteTransport, TransportStatus } from '../data/remoteTransport.js';
+import { SUPERSEDED_CLOSE_CODE, type RemoteTransport, type TransportStatus } from '../data/remoteTransport.js';
 import type { RemoteRole } from '../data/persistence.js';
 
 export type { RemoteRole };
@@ -130,6 +130,12 @@ export interface UseRemoteMatchResult {
   readonly trickHoldActive: boolean;
   /** Reconnect attempt in progress (transport `attempt`); 0 while connected or before the first drop. */
   readonly reconnectAttempt: number;
+  /**
+   * Another connection took this player's place (a second tab, an invite
+   * reopened from a messaging app) and the transport stopped rather than
+   * fight it (R1). `reconnectNow()` takes the seat back on purpose.
+   */
+  readonly superseded: boolean;
   /**
    * Who is behind each seat (connected / away / bot / empty), from the
    * latest welcome or push; null before the welcome or from a server that
@@ -196,6 +202,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   const [connected, setConnected] = useState(false);
   const [trickHoldActive, setTrickHoldActive] = useState(false);
   const [reconnectAttempt, setReconnectAttempt] = useState(transport.attempt ?? 0);
+  const [superseded, setSuperseded] = useState(false);
   const [presence, setPresence] = useState<SeatTuple<SeatPresence> | null>(null);
   const [matchEnd, setMatchEnd] = useState<RemoteMatchEnd | null>(null);
   // Mirror for the status listener: after the match there is nothing to resume.
@@ -311,6 +318,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     // transport prop starts at 'idle' / 0.
     setStatus(transport.status);
     setReconnectAttempt(transport.attempt ?? 0);
+    setSuperseded(false);
 
     const applyState = (m: ServerState): void => {
       // A push whose completed-trick count exceeds what the felt shows just
@@ -472,6 +480,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     const offStatus = transport.onStatusChange((s) => {
       setStatus(s);
       setReconnectAttempt(s === 'open' ? 0 : (transport.attempt ?? 0));
+      setSuperseded(s === 'error' && transport.lastClose?.code === SUPERSEDED_CLOSE_CODE);
       if (s === 'open') fallbackArmedRef.current = true;
       if (s !== 'open') {
         // Anything that isn't 'open' invalidates the connected flag so
@@ -657,6 +666,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     stateVersion,
     trickHoldActive,
     reconnectAttempt,
+    superseded,
     presence,
     matchEnd,
     queued,

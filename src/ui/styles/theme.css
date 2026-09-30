@@ -179,7 +179,12 @@ html.reduce-motion .hover\:-translate-y-3:hover {
   --t-safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-@media (max-width: 767.98px) {
+/*
+ * Phones — by width, and by height for a phone held sideways (an 844 × 390
+ * landscape phone is wider than the tablet breakpoint but has no room for
+ * the three-column felt and a fan below it, R15).
+ */
+@media (max-width: 767.98px), (max-height: 519.98px) {
   :root {
     --t-card-w: 52px;
     --t-card-h: 72px;
@@ -197,6 +202,17 @@ html.reduce-motion .hover\:-translate-y-3:hover {
     --t-card-sym: 24px;
     --t-card-corner: 3px;
   }
+}
+
+/*
+ * A fast second tap on a card or a button must play a card, not zoom the
+ * page (Safari's double-tap zoom, R18). `manipulation` keeps pinch-zoom.
+ */
+button,
+select,
+summary,
+[role='button'] {
+  touch-action: manipulation;
 }
 
 body {
@@ -228,7 +244,7 @@ body {
 .t-phone-only { display: none; }
 .t-trick-counter { position: absolute; left: 12px; top: 12px; }
 
-@media (max-width: 767.98px) {
+@media (max-width: 767.98px), (max-height: 519.98px) {
   .t-felt {
     gap: 8px;
     padding: 8px;
@@ -258,6 +274,32 @@ body {
     gap: 2px !important;
     padding: 6px !important;
   }
+}
+
+/*
+ * A phone held sideways (short and wide, R15): the stacked phone layout puts
+ * north, west/east and then the trick area under a 390 px viewport whose
+ * bottom 86 px is the sticky fan, so the cards in play start below it. Here
+ * the side panels flank the trick area instead — north over west on the
+ * left, east on the right — and the trick row's minimum drops to 200 px:
+ * with ~400 px of width the west and east cards sit clear of the centred
+ * north and south ones, so the area only has to hold three card heights.
+ * The header, felt padding and fan are unchanged, so at 844 × 390 the whole
+ * trick is above the fan at scroll 0 whatever the side panels hold.
+ */
+@media (max-height: 519.98px) and (min-width: 640px) {
+  .t-felt {
+    grid-template-columns: minmax(120px, 200px) minmax(0, 1fr) minmax(120px, 200px);
+    grid-template-rows: auto auto auto;
+    grid-template-areas:
+      'north trick east'
+      'west  trick east'
+      'south south south';
+  }
+  /* A fixed height, not a minimum: the trick cell spans the north and west
+     rows, and a long name wrapping in a side panel would otherwise stretch
+     it and push the south card under the fan. */
+  .t-felt-trick { height: 200px; align-self: start; }
 }
 
 /*

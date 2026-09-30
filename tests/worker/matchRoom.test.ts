@@ -558,7 +558,9 @@ describe('MatchRoom: leave, abandon and sink parity (wire v3, B3/B9)', () => {
     const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
     sock.deliver({ kind: 'leave', playerId: 'human' });
     await flush();
-    // No grace: the stand-in is already there.
+    // No grace: the stand-in is there on the next tick.
+    await vi.advanceTimersByTimeAsync(1);
+    await flush();
     expect(presenceOf(watcher)).toEqual(['bot', 'bot', 'bot', 'bot']);
     const v0 = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.snapshot.stateVersion;
     // The leaving tab's socket closes: it no longer owns the id, so the
@@ -861,7 +863,7 @@ describe('MatchRoom: hibernation (D9)', () => {
     expect(pushed.some((m) => m.kind === 'welcome')).toBe(false);
   });
 
-  it('a close on a hibernated room wakes it: the seat goes away and its grace runs', async () => {
+  it('a close on a hibernated room wakes it: the seat goes away, its grace runs, and with nobody there the table waits', async () => {
     quiet();
     const storage = new FakeStorage();
     const room1 = newRoom(storage);
@@ -870,13 +872,113 @@ describe('MatchRoom: hibernation (D9)', () => {
     await flush();
     const v0 = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.snapshot.stateVersion;
 
-    hibernate(room1);
+    const room2 = hibernate(room1);
     sock.close(1001, 'tab closed');
     await flush();
-    // The stand-in takes the seat after the grace, and the match moves on.
+    // The grace runs out with nobody else at the table (R4, "pause"): no
+    // stand-in, the bots wait for the seat, and the record says the seat is
+    // due a stand-in as soon as someone is there.
     await vi.advanceTimersByTimeAsync(AWAY_GRACE_MS + 3000);
     await flush();
+    const rec = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    expect(rec.snapshot.stateVersion).toBe(v0);
+    expect(rec.standIns).toEqual(['human']);
+
+    // A friend opens the watch link: the stand-in takes the seat and the
+    // match moves on.
+    const res = (await room2.fetch(upgradeRequest({ ...ROOM, playerId: 'watcher', role: 'spectator' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    const watcher = lastPair!.server;
+    watcher.deliver({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
     expect((await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.snapshot.stateVersion).toBeGreaterThan(v0);
+    const last = watcher.received().filter((m) => m.kind === 'state').at(-1);
+    expect(last?.kind === 'state' && last.presence).toEqual(['bot', 'bot', 'bot', 'bot']);
+  });
+
+  it('a stand-in survives a wake: the woken room seats it again at once, not after a new grace (R3)', async () => {
+    quiet();
+    const storage = new FakeStorage();
+    const room1 = newRoom(storage);
+    const sock = await connectAndJoin(room1, 'human');
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    const res = (await room1.fetch(upgradeRequest({ ...ROOM, playerId: 'watcher', role: 'spectator' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    const watcher = lastPair!.server;
+    watcher.deliver({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+    await flush();
+    // The human's tab dies; the grace runs out with the watcher there.
+    sock.close(1001, 'tab closed');
+    await vi.advanceTimersByTimeAsync(AWAY_GRACE_MS + 1);
+    await flush();
+    expect((await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.standIns).toEqual(['human']);
+    const presenceBefore = watcher.received().filter((m) => m.kind === 'state').at(-1);
+    expect(presenceBefore?.kind === 'state' && presenceBefore.presence).toEqual(['bot', 'bot', 'bot', 'bot']);
+
+    // Evicted between two bot moves; the watcher's next keepalive-less
+    // message wakes a fresh instance.
+    hibernate(room1);
+    const v0 = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.snapshot.stateVersion;
+    watcher.deliver({ kind: 'ping', playerId: 'watcher', timestamp: 1 });
+    await vi.advanceTimersByTimeAsync(1);
+    await flush();
+    // No 90 s wait: the seat is a stand-in's again on the first tick, and
+    // play goes on well inside the grace.
+    const woken = watcher.received().filter((m) => m.kind === 'state').at(-1);
+    expect(woken?.kind === 'state' && woken.presence).toEqual(['bot', 'bot', 'bot', 'bot']);
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    expect((await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.snapshot.stateVersion).toBeGreaterThan(v0);
+    // The player's return still takes it back.
+    const back = await connectAndJoin(stateOf.get(room1)!.room!, 'human');
+    const welcome = back.received().find((m) => m.kind === 'welcome');
+    expect(welcome?.kind === 'welcome' && welcome.resumed).toBe(true);
+    expect(welcome?.kind === 'welcome' && welcome.presence).toEqual(['connected', 'bot', 'bot', 'bot']);
+    expect((await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.standIns).toEqual([]);
+  });
+
+  it('a socket whose player left gets no sink on a wake; its next join re-attaches it (R10)', async () => {
+    quiet();
+    const storage = new FakeStorage();
+    const room1 = newRoom(storage);
+    const sock = await connectAndJoin(room1, 'human');
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    const res = (await room1.fetch(upgradeRequest({ ...ROOM, playerId: 'watcher', role: 'spectator' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    const watcher = lastPair!.server;
+    watcher.deliver({ kind: 'spectate', wireVersion: WIRE_VERSION, playerId: 'watcher' });
+    await flush();
+    // Leave mid-match, but the socket stays open (a lost close frame).
+    sock.deliver({ kind: 'leave', playerId: 'human' });
+    await vi.advanceTimersByTimeAsync(1);
+    await flush();
+    expect(sock.closed).toBeNull();
+    let last = watcher.received().filter((m) => m.kind === 'state').at(-1);
+    expect(last?.kind === 'state' && last.presence).toEqual(['bot', 'bot', 'bot', 'bot']);
+
+    // A wake re-attaches the watcher, not the socket that left: the stand-in
+    // keeps the seat instead of being stood down for nobody.
+    hibernate(room1);
+    watcher.deliver({ kind: 'ping', playerId: 'watcher', timestamp: 1 });
+    await vi.advanceTimersByTimeAsync(1);
+    await flush();
+    last = watcher.received().filter((m) => m.kind === 'state').at(-1);
+    expect(last?.kind === 'state' && last.presence).toEqual(['bot', 'bot', 'bot', 'bot']);
+    const v0 = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.snapshot.stateVersion;
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    expect((await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.snapshot.stateVersion).toBeGreaterThan(v0);
+
+    // The same socket identifying itself again (K8) gets the seat back.
+    const framesBefore = sock.sent.length;
+    sock.deliver({ kind: 'join', wireVersion: WIRE_VERSION, playerId: 'human' });
+    await flush();
+    const welcome = sock.received().slice(framesBefore).find((m) => m.kind === 'welcome');
+    expect(welcome?.kind === 'welcome' && welcome.resumed).toBe(true);
+    expect(welcome?.kind === 'welcome' && welcome.presence).toEqual(['connected', 'bot', 'bot', 'bot']);
   });
 
   it('keepalives hold a quiet socket open; a socket silent for IDLE_TIMEOUT_MS is closed, then the room released', async () => {
@@ -1040,6 +1142,8 @@ describe('MatchRoom: socket hygiene (F2)', () => {
     const second = await connectAndJoin(room, 'human');
     expect(first.closed).toEqual({ code: 4000, reason: 'superseded by reconnect' });
     expect(second.closed).toBeNull();
+    // Released: a wake will never re-attach it, nor be woken by its close.
+    expect((first.deserializeAttachment() as { released: boolean }).released).toBe(true);
     const welcome = second.received().find((m) => m.kind === 'welcome');
     expect(welcome?.kind === 'welcome' && welcome.resumed).toBe(true);
 
@@ -1066,6 +1170,48 @@ describe('MatchRoom: socket hygiene (F2)', () => {
     expect(second.sent.length).toBeGreaterThan(pushedBefore);
     expect(lastView(second).stateVersion).toBe(stateVersion + 1);
     expect(second.closed).toBeNull();
+  });
+
+  it('a fill bot\'s id on the upgrade is refused with 403 (R9)', async () => {
+    quiet();
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    await connectAndJoin(room, 'human');
+    const botId = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.botIds[0]!;
+    const res = (await room.fetch(upgradeRequest({ ...ROOM, playerId: botId, bots: '3' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(403);
+    // And the bot is still the bot: presence unchanged, nothing attached.
+    const human = await connectAndJoin(room, 'human');
+    const welcome = human.received().find((m) => m.kind === 'welcome');
+    expect(welcome?.kind === 'welcome' && welcome.presence).toEqual(['connected', 'bot', 'bot', 'bot']);
+  });
+
+  it('sockets whose player left still count toward the player cap, and the sweep closes them once silent (R10)', async () => {
+    quiet();
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    await connectAndJoin(room, 'human');
+    // Everyone else holding the link joins, bounces off the full table, and
+    // leaves — but keeps the socket open.
+    const left: FakeSocket[] = [];
+    for (let i = 1; i < MAX_PLAYER_SOCKETS; i++) {
+      const res = (await room.fetch(upgradeRequest({ ...ROOM, playerId: `p${i}`, bots: '3' }))) as unknown as FakeResponse;
+      expect(res.status).toBe(101);
+      const s = lastPair!.server;
+      s.deliver({ kind: 'join', wireVersion: WIRE_VERSION, playerId: `p${i}` });
+      s.deliver({ kind: 'leave', playerId: `p${i}` });
+      left.push(s);
+    }
+    await flush();
+    const res = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'late', bots: '3' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(503);
+    // Silent for the idle window: swept like any other socket.
+    await vi.advanceTimersByTimeAsync(IDLE_TIMEOUT_MS + 1);
+    await room.alarm();
+    await flush();
+    expect(left.every((s) => s.closed?.code === 1001)).toBe(true);
+    const again = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'late', bots: '3' }))) as unknown as FakeResponse;
+    expect(again.status).toBe(101);
   });
 
   it('the alarm re-arms from a recently active socket\'s lastSeen instead of releasing the room', async () => {

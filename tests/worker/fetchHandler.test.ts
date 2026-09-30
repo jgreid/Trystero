@@ -114,11 +114,14 @@ describe('create-match issues the room (D3)', () => {
 });
 
 describe('the upgrade route', () => {
-  it('rate-limits upgrades per IP, other IPs unaffected', async () => {
+  it('rate-limits upgrades per IP and room; other IPs and other rooms unaffected', async () => {
     const { env } = fakeEnv({ ALLOWED_ORIGINS: UI });
     for (let i = 0; i < UPGRADE_LIMIT; i++) expect((await worker.fetch(upgrade(UI, '192.0.2.7'), env)).status).toBe(204);
     expect((await worker.fetch(upgrade(UI, '192.0.2.7'), env)).status).toBe(429);
     expect((await worker.fetch(upgrade(UI, '192.0.2.8'), env)).status).toBe(204);
+    // A storm on one table must not lock the household out of every other
+    // table for the rest of the minute (R1).
+    expect((await worker.fetch(upgrade(UI, '192.0.2.7', '/match/whist/another/ws?playerId=p1'), env)).status).toBe(204);
   });
 
   it('logs one structured line per attempt, with a player tag and never the id', async () => {

@@ -29,7 +29,7 @@ import type {
   PRNG,
   SeatIndex,
 } from '../core/types.js';
-import { chooseMoveForPhase, legalizeBotMove } from '../core/botMove.js';
+import { chooseMoveForPhase, fallbackMove, legalizeBotMove } from '../core/botMove.js';
 import type { BotStrategy } from '../bots/index.js';
 import type {
   ClientMessage,
@@ -53,6 +53,12 @@ export interface LocalClientOptions {
   readonly def: GameDef;
   /** Debug log for moves chosen. */
   readonly onAct?: (move: Move) => void;
+  /**
+   * The strategy threw while deciding. The client plays the guaranteed-legal
+   * fallback for the phase instead, so a bot's bug costs one poor move, not
+   * the table (a seat that never moves stalls the other three for good).
+   */
+  readonly onBotError?: (err: unknown) => void;
 }
 
 export class LocalClient {
@@ -150,7 +156,15 @@ export class LocalClient {
     // when we are the declarer and it is the dummy's turn, we act for the dummy.
     const actorSeat = this.actorSeatFor(fakeState, phase, seat);
     if (actorSeat === null) return;
-    const candidate = this.decide(fakeState, actorSeat);
+    let candidate: Move | null;
+    try {
+      candidate = this.decide(fakeState, actorSeat);
+    } catch (err) {
+      // A throwing strategy is a bug in the bot, not a reason to leave the
+      // seat silent: report it and play the safe move for the phase.
+      this.opts.onBotError?.(err);
+      candidate = fallbackMove(this.opts.def, fakeState, actorSeat);
+    }
     if (!candidate) return;
 
     // Re-validate the bot's move against the reconstructed state and swap in a

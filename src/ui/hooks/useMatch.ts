@@ -84,6 +84,13 @@ export interface UseMatchOptions {
  * the guaranteed-legal fallback (E7).
  */
 export const BOT_WATCHDOG_MS = 10_000;
+/**
+ * The watchdog's budget while the bot's lazily loaded engine (the Strategist's
+ * Bridge chunk) is still on its way: a slow phone on a slow network can take
+ * longer than `BOT_WATCHDOG_MS` to fetch it, and that is a wait, not a stall
+ * (R20). A load that never completes is still caught, just later.
+ */
+export const BOT_PREPARE_WATCHDOG_MS = 30_000;
 
 export interface HandLogEntry {
   readonly handNumber: number;
@@ -381,6 +388,8 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
 
   // Bumped when a bot's lazily loaded engine arrives, re-running the turn effect.
   const [botPrepTick, setBotPrepTick] = useState(0);
+  /** A `prepare()` load is in flight for the seat on turn (the watchdog waits longer). */
+  const preparingRef = useRef(false);
 
   useEffect(() => {
     if (!currentBotSeat) return;
@@ -392,7 +401,9 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     const loading = runner.offThread ? null : strategy.prepare?.(def);
     if (loading) {
       let live = true;
+      preparingRef.current = true;
       const bump = (): void => {
+        preparingRef.current = false;
         if (live) setBotPrepTick((t) => t + 1);
       };
       loading.then(bump, bump);
@@ -468,6 +479,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   useEffect(() => {
     if (!currentBotSeat || paused) return;
     const { seat, strategy } = currentBotSeat;
+    const budget = preparingRef.current ? BOT_PREPARE_WATCHDOG_MS : BOT_WATCHDOG_MS;
     const t = window.setTimeout(() => {
       const w = watchdogRetries.current;
       if (w.hand !== hand) {
@@ -486,7 +498,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       } catch {
         /* the fallback is legal by construction; nothing else to try */
       }
-    }, BOT_WATCHDOG_MS);
+    }, budget);
     return () => window.clearTimeout(t);
   }, [currentBotSeat, hand, def, paused, onBotMove, botPrepTick]);
 
