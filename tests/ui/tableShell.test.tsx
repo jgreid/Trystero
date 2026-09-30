@@ -11,7 +11,7 @@ import { Header, HeaderButton } from '../../src/ui/components/Header.js';
 import { handCountsBySeat, passReceiverName, tricksWonBySeat } from '../../src/ui/data/tableCounts.js';
 import { runBotRequest } from '../../src/ui/workers/botProtocol.js';
 import { applyMove, dealHand, makeMatch } from '../../src/core/engine.js';
-import { bridge, hearts, ohHell, whist } from '../../src/games/index.js';
+import { bridge, hearts, ohHell, spades, whist } from '../../src/games/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import type { GameDef, HandState, SeatIndex } from '../../src/core/types.js';
 
@@ -78,6 +78,26 @@ describe('Sidebar', () => {
     const hand = bridgeAfterLead();
     render(<Sidebar def={bridge} gameId="bridge" hand={hand} match={makeMatch(bridge)} playerNames={NAMES} viewerSeat={0} className="x" />);
     expect(screen.getByLabelText('Auction record')).toBeTruthy();
+  });
+
+  it('shows the Spades sandbag counter from the deal (zeros before the first hand is scored) and the accumulator after', () => {
+    const hand = dealHand(spades, makeMatch(spades), mulberry32(4));
+    const { unmount } = render(<Sidebar def={spades} gameId="spades" hand={hand} match={makeMatch(spades)} playerNames={NAMES} viewerSeat={0} className="x" />);
+    const fresh = screen.getByRole('group', { name: 'Sandbags' });
+    expect(fresh.textContent).toContain('You&North0');
+    expect(fresh.textContent).toContain('West&East0');
+    unmount();
+    const match = { ...makeMatch(spades), aux: { bags: [4, 11] } };
+    render(<Sidebar def={spades} gameId="spades" hand={hand} match={match} playerNames={NAMES} viewerSeat={0} className="x" />);
+    const later = screen.getByRole('group', { name: 'Sandbags' });
+    expect(later.textContent).toContain('You&North4');
+    expect(later.textContent).toContain('West&East11');
+  });
+
+  it('shows no sandbag counter for a game without partnerships', () => {
+    const hand = dealHand(whist, makeMatch(whist), mulberry32(4));
+    render(<Sidebar def={whist} gameId="whist" hand={hand} match={makeMatch(whist)} playerNames={NAMES} viewerSeat={0} className="x" />);
+    expect(screen.queryByRole('group', { name: 'Sandbags' })).toBeNull();
   });
 });
 

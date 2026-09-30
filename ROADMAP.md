@@ -393,7 +393,8 @@ game PR second.
 - **Spades blind nil** — bid becomes `{ tricks, blind }`; ±200; a UI toggle
   in `BidPicker` before the hand is revealed. Touches wire (`Bid` shape), so
   pair it with Euchre's `WIRE_VERSION` bump.
-- **Live sandbag counter** in the Spades scoreboard from `match.aux.bags`.
+- **Live sandbag counter** in the Spades scoreboard from `match.aux.bags` —
+  *shipped 2026-09-30* (`BagsBadge` in the score column).
 - **Hearts variants** as settings-gated scoring stages: Omnibus (J♦ = −10,
   interacts with the moon check) and shoot-the-sun.
 - **Tournament harness realism** — the harness plays every hand as hand #1

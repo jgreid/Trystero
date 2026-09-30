@@ -217,10 +217,10 @@ parity with the Stage 1 artifact, all ten games end-to-end:
 
 - **Game picker** with per-game intro pages and `?` keyboard shortcut.
 - **Phase widgets** for seat 0 (or the active human seat in hot-seat mode):
-  `BidPicker` with hook-rule disable, `PassPicker` for Hearts, `HandFan` with
+  `BidPicker` with hook-rule disable, `PassPicker` for Hearts, `TrumpPicker` for Euchre, `HandFan` with
   legal-move gating and Tab + Enter/Space keyboard play.
 - **Scoreboards** dispatched on `gameId`: `TricksBoard`, `SuitsBoard +
-  SuitPulse`, `HeartsBoard` with moon watch.
+  SuitPulse`, `HeartsBoard` with moon watch; Spades adds a live `BagsBadge`.
 - **Pass-and-play hot-seat** — any subset of seats can be human; `HandoffOverlay`
   hides the device between two humans' turns.
 - **Settings** modal with Rules / Game / Bots / Visual / Network tabs; `,` shortcut.
@@ -272,7 +272,7 @@ parity with the Stage 1 artifact, all ten games end-to-end:
 
 ## Test coverage
 
-`npm test` runs 110 vitest files (1156 tests) under `tests/`, mirroring `src/`
+`npm test` runs 110 vitest files (1159 tests) under `tests/`, mirroring `src/`
 (the `engine` and `ui` projects are `npm run test:fast`, the six heavy files are
 `test:slow`); `npm run test:e2e` runs 9 Playwright specs against the production bundle; a nightly
 workflow (`e2e-repeat.yml`) runs each of them three times with no retries and

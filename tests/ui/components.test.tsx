@@ -14,6 +14,7 @@ import { AuctionLedger } from '../../src/ui/components/AuctionLedger.js';
 import { Table } from '../../src/ui/components/Table.js';
 import { BotPanel } from '../../src/ui/components/BotPanel.js';
 import { MatchBadge } from '../../src/ui/components/MatchBadge.js';
+import { BagsBadge } from '../../src/ui/components/BagsBadge.js';
 import { SuitPulse } from '../../src/ui/components/scoreboards.js';
 import { SpadesBreakdown } from '../../src/ui/components/HandSummaryModal/SpadesBreakdown.js';
 import type {
@@ -276,5 +277,17 @@ describe('BotPanel: presence chip (remote mode)', () => {
   it('the vertical panel draws it too', () => {
     render(<BotPanel {...base} position="west" presence="away" />);
     expect(screen.getByText('away')).toBeTruthy();
+  });
+});
+
+describe('BagsBadge (Spades sandbags, ROADMAP 7)', () => {
+  it('names each pair with its count, warns near the penalty and states the rule', () => {
+    render(<BagsBadge bags={[3, 9]} partnerships={[[0, 2], [1, 3]]} playerNames={['You', 'West', 'North', 'East']} />);
+    const badge = screen.getByRole('group', { name: 'Sandbags' });
+    expect(badge.textContent).toContain('You&North3');
+    expect(badge.textContent).toContain('West&East9');
+    expect(badge.textContent).toContain('(10 = −100)');
+    expect(badge.querySelector('[title="West & East: 9 bags, 1 more cost 100"]')).not.toBeNull();
+    expect(badge.querySelector('[title="You & North: 3 bags, 7 more cost 100"]')).not.toBeNull();
   });
 });

@@ -6,6 +6,17 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 
 ## Unreleased
 
+### Added — a live sandbag counter (ROADMAP 7)
+
+- **Spades shows the bags as they pile up.** A `BagsBadge` in the score
+  column reads the running per-team count from `MatchState.aux.bags` (zeros
+  on the first hand, before the accumulator exists), names each pair, turns
+  the count red within two bags of the next −100, and says the rule
+  (10 = −100). The hand summary's count is unchanged. Tests:
+  `ui/components.test.tsx` (the badge's counts, names, the warning colour and
+  the rule line; the sidebar shows it for Spades from the deal and not for a
+  game without partnerships).
+
 ### Added — Euchre (ROADMAP 6, part 2; wire v4)
 
 - **Euchre is the tenth game.** 24 cards (9 to ace), five each, partnerships

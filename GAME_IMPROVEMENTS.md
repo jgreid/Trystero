@@ -40,8 +40,8 @@ Three structural facts decide whether a feature is cheap or a rewrite:
 **Improvements**
 - **Spades blind nil** (±200, declared sight-unseen) — needs a bid-representation
   extension (a bid isn't just a number) + a UI affordance. *Small–Medium.*
-- **Live sandbag counter UI** — surface `MatchState.aux.bags` in the Spades
-  scoreboard (the penalty already shows in the running score). *Small.*
+- **Live sandbag counter UI** — *shipped 2026-09-30* (`BagsBadge` beside the
+  Spades scoreboard, from `MatchState.aux.bags`).
 - **Hearts variants** — Omnibus (J♦ = −10), "shoot the sun" — each a scoring-stage
   tweak; J♦ interacts with the `=== 26` shoot-the-moon check. *Small.*
 - **Partner-aware bots** for Spades/Bridge (a `partnerAware` Tactician style + a
