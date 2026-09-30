@@ -243,8 +243,8 @@ been run once by people who are not the author.*
 
 | # | Item |
 |---|---|
-| 3.1 | One-time Cloudflare setup from STAGE3_PROTOCOL "Deploying": Pages project, the two secrets, `PAGES_PROJECT`, `DEPLOY_ENABLED`, the `production` and `staging` environments with `VITE_LOBBY_URL` and `APP_ORIGIN`, `ADMIN_TOKEN` per environment. |
-| 3.2 | Push to `main` deploys staging; `curl /healthz` shows the version and SHA; a foreign `Origin` gets 403; an unissued room gets 404; `wrangler tail` shows structured lines. |
+| 3.1 | One-time Cloudflare setup from STAGE3_PROTOCOL "Deploying": Pages project, the two secrets, `PAGES_PROJECT`, `DEPLOY_ENABLED`, the `production` and `staging` environments with `VITE_LOBBY_URL` and `APP_ORIGIN`, `ADMIN_TOKEN` per environment. — *groundwork 2026-09-30*: the workflow's steps short of the account were rehearsed (both environments' `wrangler deploy --dry-run` with the workflow's `--var`s; the UI build with a `VITE_LOBBY_URL` under budget), and `docs/RUNBOOK.md` "Before the first deploy" holds the setup order and the 3.2 checks as commands |
+| 3.2 | Push to `main` deploys staging; `curl /healthz` shows the version and SHA; a foreign `Origin` gets 403; an unissued room gets 404; `wrangler tail` shows structured lines. — the exact `curl`s are in `docs/RUNBOOK.md` "Before the first deploy" |
 | 3.3 | Run the plan's §8 manual remote script on staging with four devices, at least one iPhone, and add three steps the script lacks: open the invite twice on one phone (R1), background the app for two minutes with the socket alive (R2), play solo and background for two minutes (R4). Record the outcome per step in `docs/TESTING.md`. |
 | 3.4 | Tally the week's logs once by hand (matches created, completed, abandoned, stand-ins, reconnects); that is G3. |
 | 3.5 | Tag `v3.0.0-beta.1`; the tag deploys production. |

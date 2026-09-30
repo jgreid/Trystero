@@ -6,6 +6,16 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 
 ## Unreleased
 
+### Docs — before the first deploy (V3_RELEASE_READINESS gate 3 groundwork)
+
+- `docs/RUNBOOK.md` opens with "Before the first deploy": the setup order
+  (STAGE3_PROTOCOL's four steps plus `ADMIN_TOKEN` per environment), what was
+  rehearsed without an account (both environments' `wrangler deploy
+  --dry-run` with the workflow's `--var`s; the UI build with a
+  `VITE_LOBBY_URL` under budget) and the gate 3.2 checks as `curl` commands
+  (`/healthz`, a foreign `Origin` → 403, an unissued room → 404, create-match,
+  the tail), then the four-device script, the tally and the beta tag.
+
 ### Added — seat names (V3_RELEASE_READINESS R23)
 
 - **The others read your name, not "Seat 2".** An additive wire field:
