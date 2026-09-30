@@ -31,7 +31,7 @@ import type {
   SeatIndex,
   SeatTuple,
 } from './types.js';
-import { InvalidMoveError, SEATS, isSpecialCard, mapSeats, setSeat, teamOf } from './types.js';
+import { InvalidMoveError, SEATS, STANDARD_RANKING, isSpecialCard, mapSeats, setSeat, teamOf } from './types.js';
 import { buildDeck } from '../modules/deck.js';
 import { shuffle } from '../modules/prng.js';
 import { determineWinner, nextLeadSuit } from '../modules/trickWinner.js';
@@ -469,7 +469,10 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
     state.hands[move.seat].filter((c) => c.id !== card.id),
   );
   const newPlays: Play[] = [...state.phase.trick.plays, { seat: move.seat, card }];
-  const newLeadSuit = nextLeadSuit(state.phase.trick.leadSuit, card);
+  // The def's card ranking (Euchre's bowers); the default is the printed suit
+  // and rank, so every other game resolves tricks exactly as before.
+  const ranking = def.ranking ?? STANDARD_RANKING;
+  const newLeadSuit = nextLeadSuit(state.phase.trick.leadSuit, card, ranking, state.trump.suit);
 
   // Bridge: the opening lead (first play of the playing phase) exposes the
   // dummy. We stamp a single engine-owned `exposedSeat` so the projection /
@@ -494,7 +497,7 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
 
   // Trick complete?
   if (newPlays.length === 4) {
-    const winner = determineWinner(newPlays, newLeadSuit, upd.trump.suit);
+    const winner = determineWinner(newPlays, newLeadSuit, upd.trump.suit, ranking);
     const tricksPlayed = state.phase.tricksPlayed + 1;
     const cards = newPlays.map((p) => p.card);
 

@@ -16,9 +16,10 @@ Three structural facts decide whether a feature is cheap or a rewrite:
 
 - **Decks are fully declarative** (`src/modules/deck.ts` — suits / rankRange /
   specials / copies). Non-52 decks (Euchre's 24, Pinochle's double deck) are free.
-- **Trick ranking is fixed** to `card.rank` with **no override seam**
-  (`src/modules/trickWinner.ts`). Euchre/500 **bowers** and joker-as-trump need
-  new ranking machinery.
+- **Trick ranking has a seam** since 2026-09-30: `GameDef.ranking`
+  (`CardRanking`, `src/core/types.ts`) decides a card's effective suit and its
+  rank inside a suit; `trickWinner.ts` and `mustFollowLeadWith` read it. Euchre's
+  **bowers** are a ranking; joker-as-trump (500) would be one too.
 - **Seats are hardwired to 4** (`SeatIndex = 0|1|2|3`, `SeatTuple`). Any 2/3/5/6-
   player game is a kernel+wire+UI rewrite.
 - **Match aggregation was a plain sum** with no cross-hand state — this PR adds an

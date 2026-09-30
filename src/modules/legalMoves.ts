@@ -10,8 +10,8 @@
 // concerns (suit-following, 2♣ first-trick, hearts-not-led-until-broken) into
 // one function; here they're three separate one-liners.
 
-import type { Card, HandState, SeatIndex } from '../core/types.js';
-import { isSpecialCard } from '../core/types.js';
+import type { Card, CardRanking, HandState, SeatIndex } from '../core/types.js';
+import { isSpecialCard, STANDARD_RANKING } from '../core/types.js';
 
 export type LegalMoveRule = (state: HandState, seat: SeatIndex) => readonly Card[];
 
@@ -32,14 +32,25 @@ const leadSuitOrNull = (state: HandState) =>
 /** Stage entry: start from the player's full hand. */
 const allInHand: LegalMoveRule = (state, seat) => handOf(state, seat);
 
-/** Pre-leading and special-led: anything's legal. Otherwise: must follow if able. */
-export const mustFollowLead: LegalMoveRule = (state, seat) => {
-  const hand = handOf(state, seat);
-  const lead = leadSuitOrNull(state);
-  if (!lead || lead === 'wizard' || lead === 'jester') return hand;
-  const followers = hand.filter((c) => c.suit === lead);
-  return followers.length > 0 ? followers : hand;
-};
+/**
+ * Pre-leading and special-led: anything's legal. Otherwise: must follow if
+ * able — "follow" by the ranking's effective suit, so under a bower ranking the
+ * left bower follows trump, not its printed suit (ROADMAP 6). A def that
+ * supplies a `ranking` composes this with the same one.
+ */
+export const mustFollowLeadWith =
+  (ranking: CardRanking): LegalMoveRule =>
+  (state, seat) => {
+    const hand = handOf(state, seat);
+    const lead = leadSuitOrNull(state);
+    if (!lead || lead === 'wizard' || lead === 'jester') return hand;
+    const trump = state.trump.suit;
+    const followers = hand.filter((c) => ranking.effectiveSuit(c, trump) === lead);
+    return followers.length > 0 ? followers : hand;
+  };
+
+/** `mustFollowLeadWith(STANDARD_RANKING)`: follow the printed suit. */
+export const mustFollowLead: LegalMoveRule = mustFollowLeadWith(STANDARD_RANKING);
 
 /**
  * Wizard's variant: specials are ALWAYS legal, even when you have followers.

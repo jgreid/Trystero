@@ -13,24 +13,35 @@
 //   3. Highest trump wins if any trumps played.
 //   4. Highest card of effective lead wins.
 //   5. Edge: all-jesters trick → leader wins by default.
+//
+// Every suit and rank read goes through a `CardRanking` (ROADMAP 6): the
+// default `STANDARD_RANKING` is the printed suit and rank, so the nine games
+// above are unchanged; Euchre supplies one whose left bower counts as trump
+// and whose bowers outrank the ace.
 
-import type { Play, Suit, SeatIndex, ActiveTrick, Card } from '../core/types.js';
-import { isSpecialCard } from '../core/types.js';
+import type { CardRanking, Play, Suit, SeatIndex, ActiveTrick, Card } from '../core/types.js';
+import { isSpecialCard, STANDARD_RANKING } from '../core/types.js';
 
-export function effectiveLeadSuit(plays: readonly Play[], rawLead: Suit | null): Suit | null {
+export function effectiveLeadSuit(
+  plays: readonly Play[],
+  rawLead: Suit | null,
+  ranking: CardRanking = STANDARD_RANKING,
+  trumpSuit: Suit | null = null,
+): Suit | null {
   if (rawLead && rawLead !== 'wizard' && rawLead !== 'jester') return rawLead;
   // A LED wizard imposes no suit at all — followers may play anything and the
   // wizard wins outright, so there is never an "effective lead" to follow. Only
   // a led JESTER lets the first subsequent non-special card fix the suit.
   if (rawLead === 'wizard' || plays[0]?.card.suit === 'wizard') return null;
   const firstNonSpecial = plays.find((p) => !isSpecialCard(p.card));
-  return firstNonSpecial ? firstNonSpecial.card.suit : null;
+  return firstNonSpecial ? ranking.effectiveSuit(firstNonSpecial.card, trumpSuit) : null;
 }
 
 export function determineWinner(
   plays: readonly Play[],
   rawLead: Suit | null,
   trumpSuit: Suit | null,
+  ranking: CardRanking = STANDARD_RANKING,
 ): SeatIndex {
   if (plays.length === 0) {
     throw new Error('determineWinner: no plays');
@@ -40,21 +51,23 @@ export function determineWinner(
   const firstWizard = plays.find((p) => p.card.suit === 'wizard');
   if (firstWizard) return firstWizard.seat;
 
-  const lead = effectiveLeadSuit(plays, rawLead);
+  const lead = effectiveLeadSuit(plays, rawLead, ranking, trumpSuit);
+  const suitOf = (card: Card): Suit => ranking.effectiveSuit(card, trumpSuit);
+  const valueOf = (card: Card): number => ranking.rankValue(card, trumpSuit);
 
   // 2. Highest trump wins if any trumps in trick.
   if (trumpSuit) {
-    const trumps = plays.filter((p) => p.card.suit === trumpSuit);
+    const trumps = plays.filter((p) => suitOf(p.card) === trumpSuit);
     if (trumps.length > 0) {
-      return trumps.reduce((best, p) => (p.card.rank > best.card.rank ? p : best)).seat;
+      return trumps.reduce((best, p) => (valueOf(p.card) > valueOf(best.card) ? p : best)).seat;
     }
   }
 
   // 3. Highest card of effective lead wins.
   if (lead) {
-    const ofLead = plays.filter((p) => p.card.suit === lead);
+    const ofLead = plays.filter((p) => suitOf(p.card) === lead);
     if (ofLead.length > 0) {
-      return ofLead.reduce((best, p) => (p.card.rank > best.card.rank ? p : best)).seat;
+      return ofLead.reduce((best, p) => (valueOf(p.card) > valueOf(best.card) ? p : best)).seat;
     }
   }
 
@@ -66,9 +79,15 @@ export function determineWinner(
 
 /**
  * Resolve the lead suit after `card` is appended to the current trick.
- * Specials never "fix" the lead — only a non-special card does.
+ * Specials never "fix" the lead — only a non-special card does. The lead is
+ * the card's EFFECTIVE suit (a led left bower leads trump).
  */
-export function nextLeadSuit(currentLead: Suit | null, card: Card): Suit {
+export function nextLeadSuit(
+  currentLead: Suit | null,
+  card: Card,
+  ranking: CardRanking = STANDARD_RANKING,
+  trumpSuit: Suit | null = null,
+): Suit {
   if (currentLead && currentLead !== 'wizard' && currentLead !== 'jester') {
     return currentLead;
   }
@@ -78,7 +97,7 @@ export function nextLeadSuit(currentLead: Suit | null, card: Card): Suit {
   // no void can be inferred.) A led jester still fixes on the first real card.
   if (currentLead === 'wizard') return 'wizard';
   if (isSpecialCard(card)) return currentLead ?? card.suit;
-  return card.suit;
+  return ranking.effectiveSuit(card, trumpSuit);
 }
 
 /** Sentinel-based "would this card win the trick?" — used by heuristic bots. */
@@ -86,9 +105,10 @@ export function wouldWin(
   candidate: Card,
   trick: ActiveTrick,
   trumpSuit: Suit | null,
+  ranking: CardRanking = STANDARD_RANKING,
 ): boolean {
   const SENTINEL = -1 as unknown as SeatIndex;
   const probedPlays: Play[] = [...trick.plays, { seat: SENTINEL, card: candidate }];
-  const probedLead = nextLeadSuit(trick.leadSuit, candidate);
-  return determineWinner(probedPlays, probedLead, trumpSuit) === SENTINEL;
+  const probedLead = nextLeadSuit(trick.leadSuit, candidate, ranking, trumpSuit);
+  return determineWinner(probedPlays, probedLead, trumpSuit, ranking) === SENTINEL;
 }

@@ -28,12 +28,13 @@
 import type {
   GameDef,
   Card,
+  CardRanking,
   HandState,
   Play,
   SeatIndex,
   Suit,
 } from '../core/types.js';
-import { STANDARD_SUITS, partnerOf } from '../core/types.js';
+import { STANDARD_RANKING, STANDARD_SUITS, partnerOf } from '../core/types.js';
 import { bridgeBidder } from './bridgeBidder.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { partnershipStatus } from './partnership.js';
@@ -60,16 +61,21 @@ export function trickMaximizeChoose(
   mem: Mem,
   partnered = false,
   partnerAware = false,
+  ranking: CardRanking = STANDARD_RANKING,
 ): Card {
   if (legal.length === 1) return legal[0]!;
   const trumpSuit = state.trump.suit;
+  // Trump membership and in-suit order by the def's ranking (Euchre's bowers);
+  // the standard ranking is the printed suit and rank.
+  const isTrump = (c: Card): boolean => trumpSuit !== null && ranking.effectiveSuit(c, trumpSuit) === trumpSuit;
+  const rv = (c: Card): number => ranking.rankValue(c, trumpSuit);
 
   // Bid-zero (a Spades nil, or an Oh Hell / Wizard bid of 0): the aim is to take
   // NO tricks, so avoid winning rather than maximize. Without this, a Tactician
   // that bid nil in Spades deterministically busts its own bid (and the tricks
   // become team bags). Whist has no bids (null), so this never fires there.
   if (state.bids[seat] === 0) {
-    return avoidTricksChoose(state, seat, legal, trumpSuit);
+    return avoidTricksChoose(state, seat, legal, trumpSuit, ranking);
   }
 
   // The team's contract (ROADMAP 5; null for an auction game or no bidding).
@@ -79,19 +85,19 @@ export function trickMaximizeChoose(
   // partner's nil still needs covering, or the opponents can still be set,
   // when a trick taken from them (−10 × their bid for them) outweighs a bag.
   if (team !== null && team.made && !team.partnerNilAlive && !team.contestOpponents) {
-    return avoidTricksChoose(state, seat, legal, trumpSuit);
+    return avoidTricksChoose(state, seat, legal, trumpSuit, ranking);
   }
 
   const myTrumpCount = trumpSuit
-    ? (state.hands[seat] ?? []).filter((c) => c.suit === trumpSuit).length
+    ? (state.hands[seat] ?? []).filter(isTrump).length
     : 0;
   const trumpsElsewhere = Math.max(0, mem.trumpRemaining - myTrumpCount);
 
   const plays = activeTrickPlays(state);
 
   if (plays.length === 0) {
-    const nonTrump = legal.filter((c) => c.suit !== trumpSuit);
-    if (nonTrump.length === 0) return [...legal].sort((a, b) => a.rank - b.rank)[0]!;
+    const nonTrump = legal.filter((c) => !isTrump(c));
+    if (nonTrump.length === 0) return [...legal].sort((a, b) => rv(a) - rv(b))[0]!;
 
     const liveScore: Partial<Record<Suit, number>> = {};
     for (const suit of STANDARD_SUITS) {
@@ -105,9 +111,9 @@ export function trickMaximizeChoose(
     const candidates = nonTrump.filter((c) => c.suit === targetSuit);
     // Covering partner's nil: lead high, so partner can duck under.
     if (team?.partnerNilAlive || trumpsElsewhere === 0) {
-      return [...candidates].sort((a, b) => b.rank - a.rank)[0]!;
+      return [...candidates].sort((a, b) => rv(b) - rv(a))[0]!;
     }
-    return [...candidates].sort((a, b) => a.rank - b.rank)[0]!;
+    return [...candidates].sort((a, b) => rv(a) - rv(b))[0]!;
   }
 
   if (state.phase.kind !== 'playing') return legal[0]!;
@@ -121,41 +127,41 @@ export function trickMaximizeChoose(
   // `partnerships`, which today is Bridge and Spades — so the solitaire trick
   // games (Whist, Diminishing Whist, Oh Hell, Wizard) are unchanged.
   if (partnered && plays.some((p) => p.seat === partner)) {
-    const winnerSeat = determineWinner([...plays], trick.leadSuit, trumpSuit);
+    const winnerSeat = determineWinner([...plays], trick.leadSuit, trumpSuit, ranking);
     if (winnerSeat === partner) {
       // Partner is on a nil and would win this trick: take it off them if we
       // can (the cheapest way), else nothing we do matters here.
       if (team?.partnerNilAlive) {
-        const rescue = legal.filter((c) => wouldWin(c, trick, trumpSuit));
-        if (rescue.length > 0) return [...rescue].sort((a, b) => a.rank - b.rank)[0]!;
+        const rescue = legal.filter((c) => wouldWin(c, trick, trumpSuit, ranking));
+        if (rescue.length > 0) return [...rescue].sort((a, b) => rv(a) - rv(b))[0]!;
       }
-      return lowestDiscard(legal, trumpSuit);
+      return lowestDiscard(legal, trumpSuit, ranking);
     }
   }
 
-  const winners = legal.filter((c) => wouldWin(c, trick, trumpSuit));
+  const winners = legal.filter((c) => wouldWin(c, trick, trumpSuit, ranking));
   // Partner is on a nil and still to play: win as high as we can, so whatever
   // they hold ducks under it.
   if (team?.partnerNilAlive && winners.length > 0 && !plays.some((p) => p.seat === partner)) {
-    return [...winners].sort((a, b) => b.rank - a.rank)[0]!;
+    return [...winners].sort((a, b) => rv(b) - rv(a))[0]!;
   }
   if (winners.length > 0) {
     const remainingAfter = 4 - plays.length - 1;
     if (remainingAfter > 0 && trumpsElsewhere > 0) {
-      const trumpWinners = winners.filter((c) => c.suit === trumpSuit);
-      if (trumpWinners.length > 0) return [...trumpWinners].sort((a, b) => a.rank - b.rank)[0]!;
-      return [...winners].sort((a, b) => a.rank - b.rank)[0]!;
+      const trumpWinners = winners.filter(isTrump);
+      if (trumpWinners.length > 0) return [...trumpWinners].sort((a, b) => rv(a) - rv(b))[0]!;
+      return [...winners].sort((a, b) => rv(a) - rv(b))[0]!;
     }
-    return [...winners].sort((a, b) => a.rank - b.rank)[0]!;
+    return [...winners].sort((a, b) => rv(a) - rv(b))[0]!;
   }
-  return lowestDiscard(legal, trumpSuit);
+  return lowestDiscard(legal, trumpSuit, ranking);
 }
 
 /** Lowest card to throw under a trick we're not contesting — pitch off-suit before trump. */
-function lowestDiscard(legal: readonly Card[], trumpSuit: Suit | null): Card {
-  const nonTrump = legal.filter((c) => c.suit !== trumpSuit);
+function lowestDiscard(legal: readonly Card[], trumpSuit: Suit | null, ranking: CardRanking): Card {
+  const nonTrump = legal.filter((c) => trumpSuit === null || ranking.effectiveSuit(c, trumpSuit) !== trumpSuit);
   const pool = nonTrump.length > 0 ? nonTrump : legal;
-  return [...pool].sort((a, b) => a.rank - b.rank)[0]!;
+  return [...pool].sort((a, b) => ranking.rankValue(a, trumpSuit) - ranking.rankValue(b, trumpSuit))[0]!;
 }
 
 /**
@@ -169,19 +175,21 @@ function avoidTricksChoose(
   seat: SeatIndex,
   legal: readonly Card[],
   trumpSuit: Suit | null,
+  ranking: CardRanking = STANDARD_RANKING,
 ): Card {
   if (legal.length === 1) return legal[0]!;
+  const rv = (c: Card): number => ranking.rankValue(c, trumpSuit);
   const plays = activeTrickPlays(state);
   if (plays.length === 0 || state.phase.kind !== 'playing') {
     // Leading (or non-playing fallback): lead the lowest card — least likely to win.
-    return [...legal].sort((a, b) => a.rank - b.rank)[0]!;
+    return [...legal].sort((a, b) => rv(a) - rv(b))[0]!;
   }
   const trick = state.phase.trick;
-  const losers = legal.filter((c) => !wouldWin(c, trick, trumpSuit));
+  const losers = legal.filter((c) => !wouldWin(c, trick, trumpSuit, ranking));
   if (losers.length > 0) {
-    return [...losers].sort((a, b) => b.rank - a.rank)[0]!;
+    return [...losers].sort((a, b) => rv(b) - rv(a))[0]!;
   }
-  return [...legal].sort((a, b) => a.rank - b.rank)[0]!;
+  return [...legal].sort((a, b) => rv(a) - rv(b))[0]!;
 }
 
 // ─── Style 3: Hearts (point avoidance) ──────────────────────────────────────
@@ -269,7 +277,7 @@ function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
       return argByScore(legal, scorer, 'max');
     }
     case 'trickMaximize':
-      return trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware);
+      return trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, def.ranking ?? STANDARD_RANKING);
     case 'pointAvoidance':
       return pointAvoidanceChoose(state, seat, legal);
   }
