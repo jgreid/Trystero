@@ -38,7 +38,15 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
   `botStrength.test.ts` (two Spades partnership rows on `teamWinShare`, a new
   fixture helper), `botTrajectory.test.ts` (the eight Spades rows re-recorded
   on purpose; every other row unchanged).
-
+- **The bench ladder has a Spades row.** `bench/empirical-ladder.ts` seats a
+  partner (`Row.partner`, seat 2) beside seat 0 and credits a partnership win
+  to the pair, so "Spades: Tactician vs Random" measures the Tactician pair
+  against a Random pair by per-hand team win share. The Stage 1 artifact
+  published no Spades target, so the row's target is its own baseline,
+  recorded 2026-09-30 at the gate's N, seeds and budget: 94.9 % pooled, 95 %
+  CI [93.8, 96.0], per seed 95.4 / 94.2 / 95.2. The other eighteen rows
+  reproduce their 2026-09-27 baselines bit-for-bit (the change is gated to
+  games that declare `partnerships`).
 ### Docs — before the first deploy (V3_RELEASE_READINESS gate 3 groundwork)
 
 - `docs/RUNBOOK.md` opens with "Before the first deploy": the setup order

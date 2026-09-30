@@ -198,7 +198,8 @@ outside the observed 95 % confidence interval by more than a tolerance (3pp;
 18 points/board for the Bridge row, Forecaster vs Random). Both it and the
 single-seed `knownDeltaPct` offsets measure **drift**: "the bots still play the
 way they did when the baseline was recorded" (May 2026 for the offsets,
-2026-09-27 for the gate), not "the bots are as strong as the Stage 1 artifact
+2026-09-27 for the gate, 2026-09-30 for its Spades row — a Tactician pair vs a
+Random pair, the one partnership row), not "the bots are as strong as the Stage 1 artifact
 (artifact v3.0)". Runs are fully seeded, so unchanged code reproduces the
 baseline exactly and a red gate always means the bots' play changed. On a
 failure CI opens or updates a "Weekly bench gate failed" issue.
