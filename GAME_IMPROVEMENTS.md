@@ -46,8 +46,8 @@ Three structural facts decide whether a feature is cheap or a rewrite:
 - **Partner-aware bots** for Spades/Bridge (a `partnerAware` Tactician style + a
   team-aware bid payoff) — *shipped 2026-09-30 for Spades* (ROADMAP 5: team-aware
   bids and nil, covering partner's nil, ducking bags once the contract is made;
-  Bridge measured neutral and was left as is). The team-aware bid payoff for the
-  search bots remains open.
+  Bridge measured neutral and was left as is), with the search bots' reward
+  charging each bag its expected sandbag cost (`spadesSeatReward`).
 - **Bridge par-IMPs / matchpoints** — needs a double-dummy/par solver (par-IMPs)
   or a simulated field (matchpoints); the swing-IMP model here is the single-table
   substitute. *Large.*

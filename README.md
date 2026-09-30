@@ -269,7 +269,7 @@ parity with the Stage 1 artifact, all nine games end-to-end:
 
 ## Test coverage
 
-`npm test` runs 106 vitest files (1117 tests) under `tests/`, mirroring `src/`
+`npm test` runs 107 vitest files (1119 tests) under `tests/`, mirroring `src/`
 (the `engine` and `ui` projects are `npm run test:fast`, the six heavy files are
 `test:slow`); `npm run test:e2e` runs 9 Playwright specs against the production bundle; a nightly
 workflow (`e2e-repeat.yml`) runs each of them three times with no retries and
@@ -314,6 +314,7 @@ Bots
   botStrength     — Tactician > Random (≥35%), Saboteur < Tactician (≤18%), Forecaster > Random (Whist, 20 matches),
                     a Spades Tactician pair > a Random pair and > the pre-ROADMAP-5 pair
   spadesPartnerBot — the partner-aware Tactician: team bids and nil, covering a nil, ducking bags, Bridge unchanged
+  spadesReward    — the search bots' Spades reward charges each bag 10; terminalReward stays in [0, scale]
 Wire (tests/wire/)
   messages, schema, view (incl. the viewer's own Hearts pass), bridgeView, validate, fuzz (decoder
   is total), reconstruct, migrations, pushSize (every game's largest push vs the 64 KB cap),

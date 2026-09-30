@@ -35,7 +35,7 @@ import type {
   SeatTuple,
   Strain,
 } from '../core/types.js';
-import { cardPoints, CROSS_TABLE, SEATS, STANDARD_SUITS } from '../core/types.js';
+import { teamOf, cardPoints, CROSS_TABLE, SEATS, STANDARD_SUITS } from '../core/types.js';
 
 export interface ScoringAccumulator {
   /** Running per-seat scores (mutable within a single pipeline run). */
@@ -250,6 +250,20 @@ export function spadesHandBags(state: HandState): readonly [number, number] {
     spadesTeamOutcome(bids[a] ?? 0, bids[b] ?? 0, tricksBy[a] ?? 0, tricksBy[b] ?? 0).bags,
   );
   return [teamBags[0] ?? 0, teamBags[1] ?? 0];
+}
+
+/**
+ * Spades per-seat reward for the search bots (ROADMAP 5): the hand score with
+ * each of the team's bags this hand charged its expected sandbag cost
+ * (SPADES_BAG_PENALTY / SPADES_BAG_THRESHOLD = 10 a bag), so an overtrick is
+ * worth −9 net instead of +1 and Forecaster / Strategist stop hunting bags.
+ * The match's running bag count is not visible here (the reward is hand-local
+ * by design); the expected cost per bag is the same wherever the count stands.
+ */
+export function spadesSeatReward(state: HandState, seat: SeatIndex): number {
+  if (state.phase.kind !== 'scoring') return 0;
+  const bags = spadesHandBags(state)[teamOf(SPADES_PARTNERS, seat)];
+  return (state.phase.result.handScores[seat] ?? 0) - (SPADES_BAG_PENALTY / SPADES_BAG_THRESHOLD) * bags;
 }
 
 const readSpadesBags = (aux: MatchAux | undefined): [number, number] => {

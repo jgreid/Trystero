@@ -46,7 +46,27 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
   recorded 2026-09-30 at the gate's N, seeds and budget: 94.9 % pooled, 95 %
   CI [93.8, 96.0], per seed 95.4 / 94.2 / 95.2. The other eighteen rows
   reproduce their 2026-09-27 baselines bit-for-bit (the change is gated to
-  games that declare `partnerships`).
+  games that declare `partnerships`).- **The search bots' Spades reward charges every bag its expected cost.**
+  `spadesSeatReward` (`src/modules/scoring.ts`, wired through
+  `botHints.seatReward`) is the hand score minus 10 per bag the seat's team
+  took this hand — the sandbag penalty spread over its threshold — so an
+  overtrick is worth −9 net to Forecaster / Strategist rather than +1 (audit
+  note 34). It stays hand-local (the reward never reads the match's running
+  count) and the reward range constants are unchanged (the charge fits inside
+  the documented span). A separate commit so its effect is attributable, and
+  at match level it is large: over 80 Forecaster-pair matches to 500 (40 per
+  seating, fixed seeds, the same bot with the old reward in its context for
+  the other pair), the pair on the charged reward won 87.5 % and 82.5 % of
+  them, by 325 and 252 points a match on average over about nine hands. The
+  per-hand bag count itself barely moves over 40 hands (4.63 → 4.50), so the
+  points come through the bids and the sandbag penalty the other pair keeps
+  paying rather than a visible drop in bags; the mechanism was not decomposed
+  further. Tests: `spadesReward.test.ts` (new: the
+  formula and its zero before scoring; `terminalReward` stays within
+  `[0, scale]` and equals the charged score plus the shift on hands that did
+  take bags). No golden trajectory uses a search bot on Spades, so the goldens
+  are unchanged.
+
 ### Docs — before the first deploy (V3_RELEASE_READINESS gate 3 groundwork)
 
 - `docs/RUNBOOK.md` opens with "Before the first deploy": the setup order

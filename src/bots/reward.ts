@@ -5,18 +5,19 @@
 //   - games that can score negative (Wizard) or supply a signed per-side reward
 //     (Bridge): shift up by negativeScoreShift so UCB1 stays non-negative.
 // The raw per-seat value is `botHints.seatReward` when supplied (Bridge's
-// per-side reward), else the engine's `handScores[seat]`.
+// per-side reward, Spades' bag-charged team payoff), else the engine's
+// `handScores[seat]`.
 
 import type { GameDef, HandState, SeatIndex } from '../core/types.js';
 
 export function terminalReward(def: GameDef, terminal: HandState, seat: SeatIndex): number {
   if (terminal.phase.kind !== 'scoring') return 0;
-  // Per-HAND reward only: this reads the just-scored hand, never the match. It
-  // therefore does NOT model Spades' cross-hand sandbag penalty (the −100 per 10
-  // accumulated bags applied by finalizeMatch), so each overtrick/"bag" is valued
-  // at its flat +1 hand-score here. Search bots (Forecaster/Strategist) thus don't
-  // defensively avoid bag accumulation — an accepted limitation, since the reward
-  // signal is deliberately hand-local.
+  // Per-HAND reward only: this reads the just-scored hand, never the match, so
+  // it cannot see Spades' running sandbag count (the −100 per 10 accumulated
+  // bags applied by finalizeMatch). Spades' `seatReward` (spadesSeatReward)
+  // instead charges every bag this hand its expected cost of 10, so an
+  // overtrick is worth −9 net rather than +1 and Forecaster / Strategist stop
+  // hunting bags (ROADMAP 5); the reward signal stays deliberately hand-local.
   const raw = def.botHints.seatReward
     ? def.botHints.seatReward(terminal, seat)
     : (terminal.phase.result.handScores[seat] ?? 0);
