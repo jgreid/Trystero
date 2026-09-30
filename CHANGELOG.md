@@ -58,6 +58,10 @@ are the owner's, and the `v3.0.0` tag follows them.
   G1, G2, G5 and §6 annotated in `V3_HARDENING_PLAN.md`; the Hosting bullet
   removed from ROADMAP 8 (`deploy.yml` deploys Pages). `npm test`'s timing has
   one home (CLAUDE.md) and the manual checklists one (`docs/TESTING.md`).
+- **Worker: wrangler 4.144.0** (lockfile only, within `^4.140.0`): the
+  `audit` job went red on 2026-09-30 when new undici advisories
+  (GHSA-3wwx-pv8p-q78v and nine more) landed on the miniflare that wrangler
+  4.140 bundles; 4.144 carries the patched miniflare / undici 7.29.1.
 - Tests: `ui/reportProblem.test.ts` (new: the URL, the template sections, the
   verbatim block, the title, the cap), `ui/localUx.test.tsx` (the crash
   screen's report link carries the error; the Welcome picker links the tester
