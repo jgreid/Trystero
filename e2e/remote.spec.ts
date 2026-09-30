@@ -203,9 +203,21 @@ test('a socket that dies without a close frame is noticed after a wake, and the 
 
   // The tab comes back to the foreground: the transport sends a keepalive at
   // once, gets nothing back within KEEPALIVE_TIMEOUT_MS (10 s), drops the
-  // dead socket and reconnects on a fresh one, which the server answers.
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(page.getByText(/Reconnecting…|Connecting…|Connection lost/)).toBeVisible({ timeout: 20_000 });
+  // dead socket and reconnects on a fresh one, which the server answers. The
+  // banner is up only for the reconnect backoff (~250 ms) some ten seconds
+  // from now, when Playwright's visibility polling has slowed to once a
+  // second, so a recorder in the page catches it instead of a poll.
+  await page.evaluate(() => {
+    const w = window as unknown as { __sawBanner: boolean };
+    w.__sawBanner = false;
+    new MutationObserver(() => {
+      if (/Reconnecting…|Connecting…|Connection lost/.test(document.body.textContent ?? '')) w.__sawBanner = true;
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __sawBanner: boolean }).__sawBanner), { timeout: 20_000 })
+    .toBe(true);
   await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/Reconnecting…|Connecting…|Connection lost/)).toHaveCount(0);
   expect(await handText(page)).toBe(before);
