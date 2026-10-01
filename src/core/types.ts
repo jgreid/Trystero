@@ -209,6 +209,26 @@ export type Partnerships =
  */
 export const CROSS_TABLE: Partnerships = [[0, 2], [1, 3]];
 
+/**
+ * How a card ranks in a trick (ROADMAP 6: the one seam Euchre's bowers need).
+ * `effectiveSuit` is the suit a card belongs to for following and for winning
+ * — Euchre's left bower, the jack of the same colour as trump, counts as trump
+ * — and `rankValue` orders the cards of one suit, higher wins (the right bower
+ * outranks the left bower outranks the ace). A ranking must return a special
+ * card's printed suit (wizard / jester) unchanged. `STANDARD_RANKING` is the
+ * printed suit and rank; the engine, the legal-move rules and the bots read a
+ * def's `ranking` and default to it, so a def without one is unchanged.
+ */
+export interface CardRanking {
+  readonly effectiveSuit: (card: Card, trump: Suit | null) => Suit;
+  readonly rankValue: (card: Card, trump: Suit | null) => number;
+}
+
+export const STANDARD_RANKING: CardRanking = Object.freeze({
+  effectiveSuit: (card: Card): Suit => card.suit,
+  rankValue: (card: Card): number => card.rank,
+});
+
 /** Partner of a seat in the `CROSS_TABLE` pairing (0↔2, 1↔3). */
 export const partnerOf = (seat: SeatIndex): SeatIndex => (((seat + 2) % 4) as SeatIndex);
 
@@ -481,6 +501,13 @@ export interface GameDef {
   readonly auction?: AuctionProtocol;
   /** Fixed partnership pairing for partnership games (Bridge, Spades): `[[0,2],[1,3]]`. */
   readonly partnerships?: Partnerships;
+  /**
+   * Which suit a card follows and wins as, and how cards rank inside a suit
+   * (Euchre's bowers). Default `STANDARD_RANKING`: the printed suit and rank.
+   * A game that supplies one also composes its follow-suit rule from
+   * `mustFollowLeadWith(ranking)`; the engine's trick resolution reads it here.
+   */
+  readonly ranking?: CardRanking;
   /**
    * Bridge: this board's per-partnership vulnerability as a function of the board
    * number (the 16-board duplicate cycle). Stamped onto HandState at deal time;

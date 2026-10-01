@@ -6,6 +6,29 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 
 ## Unreleased
 
+### Added — the card-ranking seam (ROADMAP 6, part 1: no behaviour change)
+
+- **`GameDef.ranking`** (`CardRanking`: `effectiveSuit(card, trump)` and
+  `rankValue(card, trump)`) decides which suit a card follows and wins as and
+  how cards rank inside a suit — the one seam Euchre's bowers need, where the
+  jack of the same colour as trump counts as trump and both bowers outrank
+  the ace. `STANDARD_RANKING` (the printed suit and rank) is the default:
+  `determineWinner`, `effectiveLeadSuit`, `nextLeadSuit` and `wouldWin` take
+  the ranking as a trailing optional argument, the engine stores a led card's
+  effective suit as the trick's lead and resolves the trick by the def's
+  ranking, `mustFollowLeadWith(ranking)` is the follow-suit rule
+  (`mustFollowLead` is the standard one, unchanged), and the Tactician's
+  trick play reads trump membership and in-suit order through it. Every
+  existing game is byte-identical: the golden trajectories are unchanged and
+  the seam test runs a frozen copy of the pre-seam resolution against the
+  new one on 3000 random tricks from both decks. Not in this part: the bots'
+  table memory still counts trumps by printed suit (the Euchre game PR owns
+  that with its bidding phase).
+- Tests: `cardRanking.test.ts` (new: a Euchre-shaped bower ranking through
+  `determineWinner`, `nextLeadSuit`, `effectiveLeadSuit`, `wouldWin`,
+  `mustFollowLeadWith` and an engine-resolved trick; the frozen-copy
+  differential; every game plays identically with `STANDARD_RANKING` named).
+
 ### Changed — a partner-aware Spades Tactician (ROADMAP 5)
 
 - **The Tactician plays for its team in games that declare `partnerships`.**

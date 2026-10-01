@@ -27,8 +27,8 @@ src/
 ├── modules/
 │   ├── prng.ts         — seeded mulberry32 + shuffle (the UI's unseededPrng lives in ui/data/)
 │   ├── deck.ts         — declarative deck composition
-│   ├── trickWinner.ts  — universal trick resolution (wizard > trump > lead)
-│   ├── legalMoves.ts   — composable rules (mustFollowLead, cannotLeadHeartsUntilBroken, …)
+│   ├── trickWinner.ts  — universal trick resolution (wizard > trump > lead) by the def's `ranking`
+│   ├── legalMoves.ts   — composable rules (mustFollowLeadWith(ranking), cannotLeadHeartsUntilBroken, …)
 │   ├── firstLeader.ts  — leftOfDealer, holderOfTwoOfClubs
 │   ├── scoring.ts      — composable scoring stages (trickCount, ohHellBidPayoff, bridge*, spades*, …)
 │   ├── memory.ts       — table-memory inference (voids, points remaining)
@@ -269,7 +269,7 @@ parity with the Stage 1 artifact, all nine games end-to-end:
 
 ## Test coverage
 
-`npm test` runs 107 vitest files (1119 tests) under `tests/`, mirroring `src/`
+`npm test` runs 108 vitest files (1127 tests) under `tests/`, mirroring `src/`
 (the `engine` and `ui` projects are `npm run test:fast`, the six heavy files are
 `test:slow`); `npm run test:e2e` runs 9 Playwright specs against the production bundle; a nightly
 workflow (`e2e-repeat.yml`) runs each of them three times with no retries and
@@ -280,6 +280,7 @@ Grouped by area (one line per file where it isn't obvious from the name):
 Engine & modules
   deck            — deck composition for STANDARD_52 / WIZARD_60 / Pinochle-shaped doubles
   trickWinner     — wizard precedence, jester-led, effective lead
+  cardRanking     — the ranking seam: a bower ranking end to end, the frozen pre-seam code as oracle
   legalMoves      — Hearts 2♣ / hearts-broken, Wizard specials-always-legal
   scoring         — the base scoring pipelines, shoot-the-moon, hook-rule miss
   engine          — full hand completion per game, scoring invariants, illegal-move rejection

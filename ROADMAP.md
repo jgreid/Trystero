@@ -335,6 +335,13 @@ commit so its bench effect is attributable.
 
 ## 6. Euchre
 
+> **Seam shipped 2026-09-30** (part 1, no behaviour change): `GameDef.ranking`
+> (`CardRanking`: `effectiveSuit` + `rankValue`, default `STANDARD_RANKING`),
+> read by the engine's trick resolution, `mustFollowLeadWith(ranking)` and the
+> Tactician's trick play; a frozen copy of the pre-seam code is the test's
+> oracle. The game (deck, `trumpSelection` phase, scoring, bots' memory of
+> bowers, wire bump, `TrumpPicker`) is part 2.
+
 **Why.** Highest single-game appeal on the roadmap, and the first real test
 of the engine's game-agnostic claim: the bowers change *which suit a card
 belongs to*, which `trickWinner` and `mustFollowLead` currently take from
@@ -412,7 +419,7 @@ game PR second.
 | 4.2 | Vite 8 / Vitest 5 / jsdom 30 (Node 22 + 24 matrix) — **shipped** | 4.1 | 1 d |
 | 4.3 | React 19 / Tailwind 4 / TypeScript 7 / zod 4 — **shipped** | 4.2 | 1–2 d |
 | 5 | Partner-aware bots + bag-aware reward — **shipped** (Spades Tactician, `spadesSeatReward`, the Spades bench row) | — | 2–3 d |
-| 6 | Euchre (seam PR, then game PR) | 5 optional | 4–6 d |
+| 6 | Euchre (seam PR — **shipped**; then game PR) | 5 optional | 4–6 d |
 | 7 | Small content items | 6 for the wire bump | 0.5–1 d each |
 | 8 | Deferred | 6 | — |
 
