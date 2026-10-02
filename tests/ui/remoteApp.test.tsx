@@ -127,6 +127,16 @@ describe('RemoteApp: leave and end match', () => {
     for (const m of abandonedBy(seat)) deliver(ws, m);
     expect(screen.getByText('You ended the match.')).toBeTruthy();
   });
+
+  it('names the seat that ended the match when a name is set', async () => {
+    const { ws } = await mountWelcomed();
+    const by = ((seat + 1) % 4) as 0 | 1 | 2 | 3;
+    const seatNames: [string | null, string | null, string | null, string | null] = [null, null, null, null];
+    seatNames[by] = 'Zoë';
+    deliver(ws, { kind: 'state', stateVersion: 2, match: { ...projectMatch(match), winners: [] }, view, seatNames });
+    deliver(ws, { kind: 'matchOver', winners: [], finalScores: [0, 0, 0, 0], reason: 'abandoned', abandonedBy: by });
+    expect(screen.getByText('Match ended early by Zoë.')).toBeTruthy();
+  });
 });
 
 describe('RemoteApp: play again', () => {

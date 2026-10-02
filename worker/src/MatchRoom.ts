@@ -28,7 +28,7 @@
 // room has been silent for PURGE_AFTER_MS (an abandoned match must not
 // persist forever). A finished match (played out or abandoned) deletes the
 // record at once and releases the live room POST_MATCH_RELEASE_MS later, so
-// the room URL can host a new match. Idle eviction keys off inbound-message silence, so
+// the room URL can host a new match. Idle eviction keys off the runtime's auto-response timestamp, so
 // browser clients send a periodic keepalive `ping` (see useRemoteMatch).
 //
 // Absent players: a seated human whose socket drops keeps the seat (a
@@ -885,6 +885,9 @@ export class MatchRoom implements DurableObject {
       // The match is done: the live instance still replays `matchOver` to
       // anyone who reconnects, but there is nothing to resume after a restart
       // (see restoreRoom). Drop the record so the room URL can host a new match.
+      // One line per finished match, so the weekly tally (docs/RUNBOOK.md) can
+      // count completed matches; an `abandon` has its own line just before.
+      if (this.postMatchTimer === null) logEvent('match-over', { room: this.matchKey });
       this.state.storage.delete(ROOM_STORAGE_KEY).catch(logFailure);
       // The room was just used: the marker's clock moves, so the purge counts
       // from the end of this match, not from when the room was issued.
@@ -1069,6 +1072,18 @@ export class MatchRoom implements DurableObject {
     const decoded = decodeClient(raw);
     if (!decoded.ok) {
       logError('decode-failed', { room: this.matchKey, player: playerTag(playerId), code: decoded.code });
+      // A handshake at another wire version gets told so before the close,
+      // like WsServer: the browser maps `wire-version-mismatch` to "reload"
+      // and stops reconnecting, where a bare 1003 close would have it retry
+      // forever against a Worker it can no longer talk to (every deploy that
+      // bumps WIRE_VERSION, and every rollback across one, hits this).
+      if (decoded.code === 'wire-version-mismatch') {
+        try {
+          ws.send(encodeServer({ kind: 'error', code: 'wire-version-mismatch', message: decoded.message }));
+        } catch {
+          /* closing anyway */
+        }
+      }
       try {
         ws.close(1003, `decode failed: ${decoded.code}`);
       } catch {

@@ -610,6 +610,26 @@ describe('MatchRoom: leave, abandon and sink parity (wire v3, B3/B9)', () => {
     expect(next.received().some((m) => m.kind === 'matchOver')).toBe(false);
   });
 
+  it('a handshake at another wire version is told so before the 1003 close', async () => {
+    // An old tab after a deploy that bumped WIRE_VERSION (or a new tab after a
+    // rollback across one): the browser maps the error frame to "reload" and
+    // stops reconnecting; a bare close would have it retry forever.
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    await issue(room, '3');
+    const res = (await room.fetch(upgradeRequest({ ...ROOM, playerId: 'old', bots: '3' }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    const sock = lastPair!.server;
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    sock.deliver({ kind: 'join', wireVersion: 2 as unknown as typeof WIRE_VERSION, playerId: 'old' });
+    await flush();
+    errors.mockRestore();
+    expect(sock.received()).toEqual([
+      { kind: 'error', code: 'wire-version-mismatch', message: expect.stringContaining('wireVersion') },
+    ]);
+    expect(sock.closed).toEqual({ code: 1003, reason: 'decode failed: wire-version-mismatch' });
+  });
+
   it('a match played to the end is released after the same grace', async () => {
     const storage = new FakeStorage();
     const room = newRoom(storage);
@@ -623,7 +643,11 @@ describe('MatchRoom: leave, abandon and sink parity (wire v3, B3/B9)', () => {
     sock.deliver({ kind: 'leave', playerId: 'human' });
     const overSeen = () => watcher.received().some((m) => m.kind === 'matchOver');
     for (let i = 0; i < 2000 && !overSeen(); i++) await vi.advanceTimersByTimeAsync(5_000);
+    // One `match-over` line per finished match: what the weekly tally counts.
+    const overLines = logs.mock.calls.filter(([line]) => String(line).includes('"evt":"match-over"'));
     logs.mockRestore();
+    expect(overLines).toHaveLength(1);
+    expect(JSON.parse(String(overLines[0]![0]))).toMatchObject({ evt: 'match-over', room: 'whist:m1' });
     expect(watcher.received().find((m) => m.kind === 'matchOver')).toMatchObject({ reason: 'complete' });
     expect(storage.map.has(ROOM_STORAGE_KEY)).toBe(false);
     expect(watcher.closed).toBeNull();

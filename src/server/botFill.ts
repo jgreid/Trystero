@@ -41,7 +41,7 @@ export interface BotFillOptions {
   readonly seed: number;
   /**
    * Bot policy for every filled seat. Defaults to the Tactician: cheap
-   * enough for a Workers CPU budget, competent in all nine games, and it
+   * enough for a Workers CPU budget, competent in every game in the registry, and it
    * carries a Bridge `chooseCall`.
    */
   readonly strategy?: BotStrategy;
