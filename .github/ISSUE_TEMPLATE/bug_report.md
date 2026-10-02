@@ -17,10 +17,12 @@ labels: bug
 ## Diagnostics
 
 <!--
-In the app: Settings → Rules → **Copy diagnostics** (local play), the
-**Diagnostics** panel under a remote table, or **Copy diagnostics** on the
-crash screen. Paste it here as is: it names the build, the game, the seed and
-the phase, and never contains your player id.
+Easiest: **report a problem** (Settings → Rules, or the crash screen) opens
+this form with the diagnostics filled in. Otherwise **Copy diagnostics**
+(Settings → Rules, the **connection details** panel under a remote table, or
+the crash screen) and paste it here as is. It names the build, your browser
+and the time, plus the game, deal seed and phase (local play) or the table
+and your seat (remote), and shows only a short tag of your player key.
 -->
 
 ```

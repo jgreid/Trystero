@@ -7,7 +7,8 @@
 > **Historical planning doc.** This captures Stage 2 (the TypeScript engine port) as it stood at
 > the time and is preserved for context — its game/bot/test counts are frozen at that era. The
 > project has since shipped Stage 3 (wire/server/worker), partnerships, **Contract Bridge** and a
-> **Bridge (IMPs)** variant, Spades nil/sandbags, and more — **nine games** in all. For the current
+> **Bridge (IMPs)** variant, Spades nil/sandbags, and more — **ten games** in all (Euchre in 3.0.0).
+> Everything below is as of May 2026; where a belief was later tested, the outcome is noted inline. For the current
 > state see [`CHANGELOG.md`](./CHANGELOG.md), [`README.md`](./README.md), and
 > [`GAME_IMPROVEMENTS.md`](./GAME_IMPROVEMENTS.md).
 
@@ -133,7 +134,7 @@ Pass-and-play and persistence (the original Stage 2 deliverables) become trivial
 | **`gameMode` threading inconsistency (B6)** | `GameDef` is carried as a parameter to every entry point. There's no `gameMode` field at all — it would be redundant. The compiler enforces this. |
 | **Registry growing ad-hoc** | Registry split: `GameDef` is the immutable definition (rules, scoring, phase sequence); state lives elsewhere. Each game is a `GameDef` literal. UI metadata (themes, etc.) will live separately when the UI lands. |
 | **Phase model hardcoded** | `HandPhase` is a discriminated union. `phaseSequence` is a per-def array. The engine walks it. New phase kinds (meld, declare, exchange) can be added as union variants without engine surgery. |
-| **Saboteur duplicates Tactician scoring** | Saboteur is deferred; when it lands, it'll consume `scoreCard(...)` (TBD) and negate. |
+| **Saboteur duplicates Tactician scoring** | Saboteur is deferred; when it lands, it'll consume `scoreCard(...)` (TBD) and negate. *(Outcome: Saboteur shipped as an argmin over the shared `ssScoring` scorers.)* |
 | **No bot-strength regression test** | `tests/botStrength.test.ts` runs Tactician vs. Random on every game and asserts win-share thresholds. The full Strategist-vs-Tactician ladder lands with Strategist. |
 
 ## How to continue this work
@@ -198,6 +199,9 @@ generalization. The variable-hand-size piece is in.
 configurable N and compares observed win share against PROJECT.md §9
 targets. Per-hand win share (matching v3.0's "1000 hands per scenario"
 methodology), not per-match.
+*(Outcome: the ladder's gate now measures drift from recorded baselines
+(`GATE_BASELINES`, 19 rows with Spades and Bridge); README "Benchmarks" is
+current.)*
 
 ```sh
 npm run bench          # N=100 hands per row, ~2min
@@ -456,9 +460,9 @@ If the Forecaster port hits Hearts at <22% or Wizard at <30%, investigate before
 
 This Stage 2 implementation bets on several things:
 
-1. **The phase pipeline can absorb Spades and Euchre without engine changes.** Partnerships (G-2) will need new state fields, but the phase machinery should stay put.
-2. **Trick resolution is universal.** The `determineWinner` here handles SS / Whist / Oh Hell / Hearts / Wizard without per-game branches. Bowers (Euchre's left-jack-becomes-trump) is the first real test of this — probably one new module (`bowerTrumpPromotion`) bolted onto trick resolution.
-3. **One Tactician dispatches across all games.** v3.0 had three separate implementations because the objective differs; one suffices here because `tacticianStyle` is on the def. If a sixth style is needed for partnership games (e.g. `'partnerAware'`), that's an enum extension, not a rewrite.
+1. **The phase pipeline can absorb Spades and Euchre without engine changes.** Partnerships (G-2) will need new state fields, but the phase machinery should stay put. *(Outcome: Spades needed none; Bridge's auction and Euchre's trump selection each added a phase kind with a generic engine handler, never a game-id branch.)*
+2. **Trick resolution is universal.** The `determineWinner` here handles SS / Whist / Oh Hell / Hearts / Wizard without per-game branches. Bowers (Euchre's left-jack-becomes-trump) is the first real test of this — probably one new module (`bowerTrumpPromotion`) bolted onto trick resolution. *(Outcome, 3.0.0: a `CardRanking` seam on `GameDef.ranking` — `effectiveSuit` and `rankValue`, default the printed card — read by trick resolution, follow-suit and the Tactician; `modules/bowers.ts` is Euchre's. No `bowerTrumpPromotion` module.)*
+3. **One Tactician dispatches across all games.** v3.0 had three separate implementations because the objective differs; one suffices here because `tacticianStyle` is on the def. If a sixth style is needed for partnership games (e.g. `'partnerAware'`), that's an enum extension, not a rewrite. *(Outcome: partner-awareness is a `makeTactician({ partnerAware })` option gated on `def.partnerships`, not a style; Spades and Euchre keep `trickMaximize`.)*
 4. **`computeTableMemory` is the right shape.** It's pure, cheap, and consulted by every memory-aware bot. The post-v3.0 fix (skip special cards when counting and inferring voids) is preserved.
 
 Disconfirming evidence — for any of these — should be surfaced loudly during the next phase, not papered over. If Spades needs an engine-level branch, the abstraction broke and needs a redesign, not a workaround.

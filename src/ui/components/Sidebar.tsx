@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import type { GameDef, HandState, MatchState, SeatIndex } from '../../core/types.js';
 import { scoreboardKind, type GameId } from '../data/gameCatalog.js';
 import { AuctionLedger } from './AuctionLedger.js';
+import { BagsBadge } from './BagsBadge.js';
 import { MatchBadge } from './MatchBadge.js';
 import { TricksBoard } from './TricksBoard.js';
 import { VulnerabilityBadge } from './VulnerabilityBadge.js';
@@ -29,6 +30,11 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
   // Auction ledger: live calls during the auction, the preserved record after.
   const auctionCalls = hand.phase.kind === 'auction' ? hand.phase.calls : (hand.auctionRecord ?? []);
   const showAuctionLedger = def.auction != null && (hand.phase.kind === 'auction' || auctionCalls.length > 0);
+  // Spades' sandbags: the accumulator exists once a hand has been scored; the
+  // first hand shows zeros so the counter is in view from the deal.
+  const auxBags = (match.aux as { readonly bags?: readonly number[] } | undefined)?.bags;
+  const bags: readonly [number, number] | null =
+    auxBags ? [auxBags[0] ?? 0, auxBags[1] ?? 0] : gameId === 'spades' ? [0, 0] : null;
   return (
     <aside className={className}>
       {showAuctionLedger && (
@@ -50,6 +56,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
         </>
       )}
       {board === 'avoidance' && <HeartsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />}
+      {bags && def.partnerships && <BagsBadge bags={bags} partnerships={def.partnerships} playerNames={playerNames} />}
       {hand.vulnerability && <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />}
       <MatchBadge
         handNumber={hand.handNumber}

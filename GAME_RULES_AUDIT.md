@@ -2,6 +2,11 @@
 
 *2026-07-16 · branch `claude/game-rules-review-8ixgxb` · baseline `37a841f` (v2.3.0)*
 
+> **Historical (2.4.0).** An audit of the nine games at v2.3.0; Euchre (3.0.0)
+> postdates it and has not been audited this way. Two follow-ups later
+> changed: note 34 (the Spades bag reward, charged since 3.0.0) and the
+> pass-log wire variant (`ownPass`, 3.0.0).
+
 A full audit of every game rule on the platform: each claim in the nine games'
 `rulesText`, the `gameCatalog` intro copy, and the README checked against the
 engine (`src/core`, `src/games`, `src/modules`), the UI gating (`src/ui`), and
@@ -134,7 +139,7 @@ always-on, not "Optional" (29); the tournament harness plays every hand as hand
 is always 7-card (31); full completed-trick history is public by design —
 perfect recall (32); Hearts simultaneous passing is serialized by exact
 optimistic concurrency (33); per-hand `terminalReward` doesn't model the Spades
-sandbag penalty, so search bots value each bag at +1 (34); and a
+sandbag penalty, so search bots value each bag at +1 (34; superseded in 3.0.0: Spades' reward charges 10 per bag); and a
 "Show all hands" warning now appears in Settings when it's enabled alongside
 more than one human seat, since it defeats hot-seat handoff concealment (35).
 
@@ -143,7 +148,7 @@ Cross-file conflicts fixed beyond the 13: the `bridgeImps` header still said
 continuous tenth-IMP scale; the shared Bridge header's "passed-out board scores
 0" was true only for base Bridge (the IMP variant scores against par); and the
 Wizard trump-flip comment's "Dealer picks trump" overstated an automatic
-heuristic (no pick move/UI exists).
+heuristic (Wizard has no pick move; Euchre's `trumpCall` and `TrumpPicker` came in 3.0.0).
 
 Deliberately left: the Wizard tagline/intro ("Wizards win, Jesters lose") stays
 evocative onboarding copy — the reference surfaces (`rulesText` + concepts) now
@@ -173,9 +178,10 @@ perspective's own passed cards):
   entry. Remote-bot play (`LocalClient`) therefore keeps today's behavior with
   zero new leak surface; the fidelity gain lands in local play, where the MC bots
   actually run against humans. A wire-carried variant (so remote bots also get
-  the constraint) remains an optional future follow-up.
+  the constraint) remains an optional future follow-up. *(Shipped in 3.0.0 as
+  `PlayerView.ownPass`: the viewer's own pass is projected; other seats' never.)*
 
-**All 35 findings and 13 notes from this audit are now resolved.**
+**All 35 findings from this audit (13 of them notes) are now resolved.**
 
 ### Confirmed correct — highlights per game
 

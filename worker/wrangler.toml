@@ -18,16 +18,17 @@
 # STAGE3_PROTOCOL.md "Deploying"). By hand, from this directory:
 #   npm ci
 #   npx wrangler login    # one-time
-#   npx wrangler deploy                 # production ("trystero")
-#   npx wrangler deploy --env staging   # staging ("trystero-staging")
-# The workflow passes ALLOWED_ORIGINS (the UI's Pages origin), APP_VERSION and
-# GIT_SHA with `--var`. With no ALLOWED_ORIGINS the Worker refuses every
-# origin; `npm run dev` sets DEV_MODE=1 instead (any origin, ad-hoc rooms).
+#   npx wrangler deploy --var ALLOWED_ORIGINS:<origin> --var APP_VERSION:<v> --var GIT_SHA:<sha>
+#   npx wrangler deploy --env staging --var ...   # staging ("trystero-staging")
+# Pass the `--var`s the workflow passes: with no ALLOWED_ORIGINS the Worker
+# refuses every origin, and /healthz reads dev / unknown. `npm run dev` sets
+# DEV_MODE=1 instead (any origin, ad-hoc rooms).
 # The admin purge route needs a secret: `npx wrangler secret put ADMIN_TOKEN`
 # (per environment; unset, the route does not exist). docs/RUNBOOK.md.
 #
 # Local dev:
-#   npx wrangler dev   # starts on http://127.0.0.1:8787
+#   npm run dev        # wrangler dev --var DEV_MODE:1, http://127.0.0.1:8787
+#   (a bare `wrangler dev` refuses every origin and every unissued room)
 
 name = "trystero"
 main = "src/index.ts"

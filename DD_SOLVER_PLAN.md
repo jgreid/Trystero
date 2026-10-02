@@ -1,12 +1,17 @@
 # Optimized double-dummy solver — plan
 
+> **Historical (2.0).** Phases 0–1 shipped in 2.0; since 3.0.0 the transposition
+> table is allocated on the first solve (4 MB); Phases 2–4 are ROADMAP item 7,
+> worth it only if Bridge bot fill moves from the Tactician to PIMC on the
+> server, where solve time is the constraint.
+>
 > The double-dummy solver (`src/modules/doubleDummy.ts`) is the engine under the
 > Strategist's Bridge card play (PIMC) and the yardstick this project keeps
-> wanting for grading. Its speed is now the binding constraint on both. This is a
+> wanting for grading. Its speed was the binding constraint on both. This is a
 > costed plan to make it ~10–100× faster while preserving exactness.
 >
 > **As-shipped status:** Phase 0 (differential harness + frozen oracle in
-> `doubleDummyRef.ts`) and Phase 1 (incremental Zobrist key into a
+> `tests/oracles/doubleDummyRef.ts`) and Phase 1 (incremental Zobrist key into a
 > generation-stamped, set-associative typed-array transposition table) landed in
 > 2.0. The "string-keyed Map" bottleneck described in §2 and the imperative
 > "replace the string key" steps in §3–§4 describe the *pre-optimization*
@@ -32,7 +37,7 @@ Everything downstream is gated on solve speed:
   solves mean more worlds inside the same wall-clock budget → less variance and
   stronger, steadier play.
 
-## 2. Current solver: architecture and measured cost
+## 2. The pre-optimization solver (1.x): architecture and measured cost
 
 `class Solver` (bitmask board: four 16-bit rank masks per seat), alpha-beta with
 zero-window probing driven by a binary search on the trick total (`value()` →
@@ -160,7 +165,7 @@ is worthless. So:
   1–2 (~3 days) which alone should make `ddMaxCards = 8–9` interactive-viable.
 - **Payoff:** more of every hand played exactly (stronger declarer *and* defence,
   no new heuristics); true double-dummy par grading for bidding; lower PIMC
-  variance. It is the highest-leverage remaining bridge-strength work, and unlike
+  variance. It was the highest-leverage remaining bridge-strength work (ROADMAP 7 now makes it conditional on server-side PIMC), and unlike
   more play heuristics its gains are provably correct and benefit both sides of
   the table.
 

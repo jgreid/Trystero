@@ -73,11 +73,11 @@ The Worker adds production guards the in-process server doesn't need:
   releases a room with none left;
 - WebSocket hibernation: a quiet room leaves memory while its sockets stay
   open (see "Hibernation");
-- per-IP rate limits on `create-match` (10/min) and on the WebSocket
-  upgrade (60/min), both answering `429` + `Retry-After`;
+- rate limits on `create-match` (10/min per IP) and on the WebSocket
+  upgrade (60/min per IP per room), both answering `429` + `Retry-After`;
 - **issued rooms only**: a room exists once `create-match` has issued it,
-  and any other `/match/…/ws` URL gets `404` without spawning a Durable
-  Object;
+  and any other `/match/…/ws` URL gets `404` from its Durable Object,
+  which writes no record and arms no alarm;
 - an Origin allowlist (`ALLOWED_ORIGINS`) that **fails closed**: unset, no
   origin may connect.
 
@@ -88,10 +88,13 @@ rooms for local `wrangler dev`; a deployment never sets it.
 
 `WIRE_VERSION = 4`. Both parties exchange it in the first message of a
 session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
-`ServerWelcome`). Mismatch → session aborts with `wire-version-mismatch`.
+`ServerWelcome`). Mismatch → the server answers `error wire-version-mismatch`
+(both `WsServer` and the Worker, which then closes `1003`), and the browser
+maps it to "reload" and stops reconnecting.
 A typed migration slot lives in `src/wire/migrations/` (`tryMigrateClient`
 / `tryMigrateServer`: identity for the current version, rejects unknown
-sources); a future bump adds its shim there. No v2 → v3 shim exists: a v2
+sources; not yet wired into `decodeClient` / `decodeServer`, since no shim
+exists to call); a future bump that can be bridged adds its shim there. No v2 → v3 shim exists: a v2
 client could not read a v3 server's replies anyway (its decoder rejects a
 `welcome` at another version), so the handshake's `wire-version-mismatch` —
 "a new version is available, reload" in the UI — is the whole story. v4
@@ -116,10 +119,12 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   (the seat); a **mid-match** `leave` keeps the seat bound (away, then a
   stand-in) instead of freeing it — before the deal and after the match it
   still frees it; `playerId` and `displayName` are capped at 64 characters.
-  Later, additively: per-seat `seatNames` on welcome / state, and
-  `displayName` on `rejoin` (a rename is a handshake away)
   (`MAX_IDENTITY_LENGTH`), and the Worker refuses a longer `playerId` at the
-  upgrade.
+  upgrade. Later, additively: per-seat `seatNames` on welcome / state, and
+  `displayName` on `rejoin` (a rename is a handshake away).
+- **v4** — Euchre: the `trumpSelection` phase kind on every view, the
+  `trumpCall` move, and an optional `maker` on both views. No v3 → v4 shim:
+  a v3 client has no rendering for the phase, so it reloads.
 
 ## Schema validation
 
@@ -187,7 +192,11 @@ Rejection codes:
 
 - `wire-version-mismatch` — handshake version is wrong.
 - `rejoin-failed` — `playerId` is not bound to a seat (never joined, or
-  released the seat with `leave`).
+  released the seat with a `leave` before the deal or after the match; a
+  mid-match `leave` keeps the binding).
+
+An empty `displayName` keeps the current name; `spectate`'s `displayName` is
+ignored (spectators have no seat to name).
 
 `lastStateVersion` is currently ignored by the reference server (the
 welcome itself carries the full current state; `bin/demo.ts` prints it in
@@ -260,16 +269,21 @@ hosts a fresh match. The browser asks for confirmation before sending it.
 
 Three guards:
 
-1. **`seq`** is a per-client monotonic counter. Server rejects
-   `out-of-order-seq` if it goes backward. Lets the server be idempotent
-   on retries.
+1. **`seq`** is a per-client counter. The server rejects `out-of-order-seq`
+   when it is not greater than the last one accepted (a repeat or a step
+   back; a skip is fine). A rejected illegal move still consumes its `seq`,
+   and the cursor resets on `rejoin` and `leave`. Lets the server be
+   idempotent on retries.
 
 2. **`basedOnStateVersion`** is the last `stateVersion` the client saw.
-   If the server has advanced since (a bot played, another player moved),
-   server rejects with `stale-state` and the client resyncs from the
-   next `state` push. Optimistic concurrency, no locks.
+   If it is not the server's current version (a bot played, another player
+   moved), the server rejects with `stale-state` and the client resyncs
+   from the next `state` push. Optimistic concurrency, no locks.
 
-3. **`move`** is the engine `Move` tagged union — `bid | call | passSelect | play`.
+3. **`move`** is the engine `Move` tagged union — `bid | call | trumpCall | passSelect | play`.
+   The Euchre `trumpCall` move is `{ kind: 'trumpCall', seat, call }` where `call` is
+   `{kind:'pass'} | {kind:'orderUp'} | {kind:'name', suit} | {kind:'discard', card}`
+   (`suit` a standard suit; the engine re-canonicalizes `card` by id like a play).
    The Bridge `call` move is `{ kind: 'call', seat, call }` where `call` is
    `{kind:'bid', level, strain} | {kind:'pass'} | {kind:'double'} | {kind:'redouble'}`
    (level 1–7; strain one of clubs|diamonds|hearts|spades|notrump). Server
@@ -392,7 +406,7 @@ rest of the table gets a `state` push with an unchanged `stateVersion`, like
 a presence change.
 
 The field is optional on the wire so a client can still read a server that
-predates it (additive within wire v2); the reference server always sends it.
+predates it (additive within wire v3); the reference server always sends it.
 Which ids are bot-driven is transport knowledge (`InProcessServer.markBot`,
 `detachBot`) and is not persisted — a host re-marks its bots as it re-seats
 them after a restore.
@@ -413,16 +427,18 @@ Codes:
   spectator
 - `illegal-move` — engine rejected (illegal card, bid out of range, hook
   rule)
-- `stale-state` — `basedOnStateVersion` is behind
-- `out-of-order-seq` — `seq` went backward or skipped
-- `unknown-player` — `playerId` not in this session
-- `match-not-started` — `move` arrived before `welcome`
+- `stale-state` — `basedOnStateVersion` is not the server's current version
+- `out-of-order-seq` — `seq` not greater than the last accepted one
+- `unknown-player` — a `move` from an id with no attached transport, or a
+  socket sending as another id
+- `match-not-started` — a `move` before the first deal (fewer than four
+  seats bound)
 - `match-over` — `move` arrived after match end
 - `rejoin-failed` — `rejoin` for an unbound `playerId`
 - `spectate-failed` — `spectate` for a `playerId` that's already seated
 - `table-full` — all four seats are already assigned; a `join` has no room
-- `role-conflict` — `playerId` is already bound in the incompatible role (a
-  spectator attempting to `join` as a seated player, or vice versa)
+- `role-conflict` — a subscribed spectator attempting to `join` as a seated
+  player (a seated id that sends `spectate` gets `spectate-failed`)
 
 ### `pong`
 
@@ -455,9 +471,12 @@ can render without polling.
 - `wonCards`: per-seat won-card piles (public)
 - `completedTricks`: full history
 - `trump`, `breakStatus`, `bids`: verbatim from server state
-- `ownPass`: the viewer's own committed Hearts pass (`to`, `cards`), present
-  from commit until the swap, so a reconnecting client can show what it sent;
-  never anyone else's (C9)
+- `ownPass`: the viewer's own Hearts pass (`to`, `cards`), present from the
+  pass swap to the end of the hand, so a reconnecting bot seats the cards it
+  passed; never anyone else's (C9)
+- `maker` (optional): Euchre, the seat that made trump once selection ends;
+  null before, absent for other games
+- `handNumber`, `dealer`, `seat`: verbatim
 - `contract`: the resolved Bridge contract, or null (non-Bridge / pre-auction)
 - `dummySeat` / `dummyHand`: the exposed dummy's seat and full hand once the
   opening lead is played (both null until then). This is the one sanctioned
@@ -498,8 +517,8 @@ normally).
 `projectMatch(match)` produces the `MatchView` carried by `welcome` and
 `state`: `defId`, `targetScore`, `cumulativeScores`, `handNumber`, `dealer`,
 `winners`, and `aux` — the game's cross-hand accumulator (Spades sandbags),
-which is public. Nothing server-only (`passLog`, the PRNG) is ever
-projected.
+which is public. Nothing server-only (the PRNG, other seats' `passLog`
+entries) is ever projected; the viewer's own entry is `ownPass`.
 
 ## Reference implementations
 
@@ -607,18 +626,23 @@ Routing:
 GET  /healthz                                       → 200 { ok, version, sha, ts }
 GET  /api/lobby/create-match?game=:gameId&bots=:n   → { matchId, url, game, bots }
                                                        (issues the room: POST /issue to its DO)
-GET  /match/:gameId/:matchId/ws?playerId=[&bots=:n] → 101 WebSocket upgrade
-                                                       (403 foreign origin, 429 rate, 404 unissued)
+GET  /match/:gameId/:matchId/ws?playerId=[&bots=:n][&role=spectator]
+                                                    → 101 WebSocket upgrade
+                                                       (403 foreign origin or a fill bot's id, 400 missing or
+                                                       over-long playerId, 404 unknown game or unissued room,
+                                                       426 no Upgrade header, 429 rate, 503 room full)
                                                        ↓
                           MATCH_ROOM.idFromName(`${gameId}:${matchId}`)
-POST /admin/purge?game=:gameId&match=:matchId       → 204 (Bearer ADMIN_TOKEN; 404 when unset)
+POST /admin/purge?game=:gameId&match=:matchId       → 204 (Bearer ADMIN_TOKEN; 404 when unset, 401 bad token,
+                                                       405 not POST, 400 bad game or match id, 500)
 ```
 
 **Issued rooms.** `create-match` asks the new room's Durable Object to
 write an `issued` marker (the game, the match id, the bot count) before
 it returns the URL. A Durable Object with neither that marker nor a saved
 match answers an upgrade with `404` and stores nothing, so a typo'd or
-scripted room URL costs no Durable Object, alarm or record. The marker's
+scripted room URL invokes a Durable Object that writes no record and arms
+no alarm. The marker's
 bot count is the room's; the URL's `bots` is only a hint. A room that holds
 no seat (spectators only, or its last seat left before the deal) writes no
 record. The marker lives until the room has been idle for
@@ -637,12 +661,13 @@ An explicit `ALLOWED_ORIGINS` still wins over it.
 
 | Event | Where | Fields |
 |---|---|---|
-| `upgrade`, `create-match` | Worker | ray id, room, player tag, origin, status |
-| `socket-open`, `socket-close` | room | code and reason on close |
+| `upgrade`, `create-match` (with `bots`), `purge` | Worker | ray id, room, player tag, origin, status |
+| `socket-open`, `socket-close`, `socket-idle` | room | code and reason on close |
 | `join`, `rejoin`, `spectate`, `leave`, `abandon` | room | seat, seats bound, whether the match is over |
+| `match-over` | room | one line per match played to the end (an `abandon` has its own line) |
 | `stand-in`, `stand-down`, `stand-in-deferred` (grace over, nobody at the table) | room | seat |
-| `room-refused` (`reason`: `not issued`, or `bot id` for an upgrade carrying a fill bot's id), `room-restored` (with the stand-ins re-seated), `room-purged` | room | — |
-| errors (`handle-threw` with the state version, `persist-failed`, `sink-threw`, …) | room | written with `level: 'error'` |
+| `room-refused` (`reason`: `not issued`, or `bot id` for an upgrade carrying a fill bot's id), `room-full` (with `role`), `room-restored` (with the stand-ins re-seated), `room-woken` (`sockets`, `restored`), `room-purged` | room | — |
+| errors (`handle-threw` with the state version, `persist-failed`, `sink-threw`, `send-failed`, `rate-limited`, `decode-failed`, `player-mismatch`, `restore-failed`, `bot-move-failed`, `stand-in-move-failed`) | room | written with `level: 'error'` |
 
 Player ids are never logged, only an FNV tag. [`docs/RUNBOOK.md`](./docs/RUNBOOK.md)
 is how to read them.
@@ -663,7 +688,8 @@ room fills with server-side Tactician bots (`src/server/botFill.ts`)
 after the first human `join` — the creator lands at seat 0 and a lone
 browser plays immediately. The count rides in the room URL minted by
 create-match, so every client sharing an invite carries the same
-config; the DO reads it once, at boot. Bot moves are paced (~650 ms)
+config; the DO takes the count from its issued marker and uses the URL's
+only under `DEV_MODE`. Bot moves are paced (~650 ms)
 and clamped to the free seats, so a `bots=2` room still seats a second
 human. A mid-match `leave` hands the seat to the seat steward's stand-in
 at once (below); before the deal it frees the seat.
@@ -700,7 +726,7 @@ action per environment:
 | push to `main` | `staging` | `wrangler deploy --env staging` (`trystero-staging`) | `staging` branch alias |
 | manual dispatch | either | — | — |
 
-Each run fast-gates (typecheck × 3, lint, build, bundle budget; the commit
+Each run fast-gates (typecheck — engine, UI, e2e, worker — lint, build, bundle budget; the commit
 already passed CI), builds the UI with that environment's `VITE_LOBBY_URL`
 baked in — so "Create match" works without anyone typing a server
 address — deploys the Worker with `--var ALLOWED_ORIGINS:<APP_ORIGIN>`,
@@ -733,16 +759,21 @@ By hand (the same two targets):
 cd worker
 npm ci
 npx wrangler login                      # one-time
-npx wrangler deploy                     # production
-npx wrangler deploy --env staging       # staging
+# Pass the vars the workflow passes: without ALLOWED_ORIGINS the Worker
+# refuses every origin, and /healthz reads dev / unknown.
+npx wrangler deploy --var ALLOWED_ORIGINS:https://<project>.pages.dev --var APP_VERSION:3.0.0 --var GIT_SHA:<sha>
+npx wrangler deploy --env staging --var ALLOWED_ORIGINS:https://staging.<project>.pages.dev --var APP_VERSION:3.0.0 --var GIT_SHA:<sha>
 ```
+
+The one-time account setup, in order, is `docs/RUNBOOK.md` "Before the first
+deploy"; the list above is what it configures.
 
 Local development:
 
 ```sh
-cd worker
+cd worker && npm ci
 npm run dev                   # wrangler dev with DEV_MODE=1, http://127.0.0.1:8787
-# In another terminal:
+# In another terminal, from the repository root:
 npm run dev                   # UI on http://localhost:5173
 # Settings → Network: lobby server = http://127.0.0.1:8787 → "create match"
 # (bot seats fill server-side; share the invite link to seat friends), or
@@ -763,8 +794,10 @@ counterpart. A client that stops reading is closed by the runtime instead.
 State persistence: the match lives in DO memory while the room is
 active and is snapshotted to `DurableObjectStorage` on every committed
 change (`InProcessServer.snapshot()` via its `onCommit` hook — match,
-hand, stateVersion, seat bindings, seq cursors, the PRNG state word, and
-a hand-summary hold in progress), under a single `room` key. Mid-match
+hand, stateVersion, seat bindings, display names, seq cursors, the PRNG
+state word, a hand-summary hold in progress, and who abandoned), plus the
+room's fill-bot ids, stand-ins and last activity, under a single `room`
+key; the issued marker is a second key. Mid-match
 reconnects (`rejoin`) hit the live instance; after a hard restart
 (deploy, runtime eviction, the idle sweep) the first connection restores
 the server from the record before serving, the server-side bots re-seat
@@ -835,6 +868,6 @@ stay connected.
 - **Compression** via state-delta pushes (see above).
 - **Chat / emotes**: a `ClientChat` / `ServerChat` pair, orthogonal to
   game-state messages.
-- ~~**Per-seat disconnect indicator**~~ — shipped in wire v3 as `presence`
-  on every `welcome` / `state` push (`present` / `away` / `bot` per seat), so
-  UIs show "Seat 3 is away…" from the push itself.
+- ~~**Per-seat disconnect indicator**~~ — shipped (additively in wire v2) as
+  `presence` on every `welcome` / `state` push (`connected` / `away` / `bot`
+  / `empty` per seat), so UIs show "Seat 3 is away…" from the push itself.

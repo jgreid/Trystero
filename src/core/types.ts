@@ -359,7 +359,7 @@ export interface HandState {
    * Hearts: each seat's completed outgoing pass, stamped at the pass swap and
    * kept for the rest of the hand (absent for non-passing games, "hold" hands,
    * and before the swap). Read only by `determinize` (for the perspective's own
-   * entry) — never projected onto the wire, so it leaks nothing.
+   * entry); only the viewer's own entry is projected, as `PlayerView.ownPass`.
    */
   readonly passLog?: SeatTuple<PassRecord | null>;
 }

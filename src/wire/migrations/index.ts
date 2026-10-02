@@ -50,7 +50,7 @@ export function isMigratable(fromVersion: number): boolean {
 }
 
 /**
- * Migrate a client-bound message from `fromVersion` to the current
+ * Migrate a message the client sent (server-bound) from `fromVersion` to the current
  * `WIRE_VERSION`. When the source version equals the current version,
  * the input is returned unchanged (identity migration).
  */
@@ -71,7 +71,7 @@ export function tryMigrateClient(raw: unknown, fromVersion: number): MigrationRe
 }
 
 /**
- * Migrate a server-bound message from `fromVersion` to the current
+ * Migrate a message the server sent (client-bound) from `fromVersion` to the current
  * `WIRE_VERSION`. Same semantics as `tryMigrateClient`.
  */
 export function tryMigrateServer(raw: unknown, fromVersion: number): MigrationResult {

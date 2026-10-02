@@ -483,7 +483,7 @@ function RemoteSession({
 
       {matchOver && match !== null && (
         <Notice tone="gold">
-          <span>{describeMatchEnd(matchEnd, match.winners, seat)}</span>
+          <span>{describeMatchEnd(matchEnd, match.winners, seat, playerNames)}</span>
           {seat !== null && onChangeRoom && (
             <PlayAgain
               lobbyUrl={settings.lobbyUrl}
@@ -971,7 +971,7 @@ function Diagnostics({
       >
         <Row label="game" value={gameName} />
         <Row label="server" value={remoteUrl || '(unset — set it in Settings)'} />
-        <Row label="playerId" value={playerId} />
+        <Row label="player" value={playerTag(playerId)} />
         <Row label="transport" value={status} />
         <Row label="connected" value={connected ? 'yes' : 'no'} />
         <Row label="seat" value={seat === null ? '— (spectating / unseated)' : `seat ${seat + 1}`} />
@@ -1282,23 +1282,29 @@ function Row({
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
+/** The end-of-match line, naming seats the way the table does (a set name, else "Seat n"). */
 function describeMatchEnd(
   end: RemoteMatchEnd | null,
   winners: readonly SeatIndex[] | null,
   seat: SeatIndex | null,
+  names: readonly [string, string, string, string],
 ): string {
   if (end?.reason === 'abandoned') {
     if (end.abandonedBy === null) return 'Match ended early.';
     if (end.abandonedBy === seat) return 'You ended the match.';
-    return `Match ended early by Seat ${end.abandonedBy + 1}.`;
+    return `Match ended early by ${names[end.abandonedBy]}.`;
   }
-  return `Match over — ${describeWinners(winners, seat)}.`;
+  return `Match over — ${describeWinners(winners, seat, names)}.`;
 }
 
-function describeWinners(winners: readonly SeatIndex[] | null, seat: SeatIndex | null): string {
+function describeWinners(
+  winners: readonly SeatIndex[] | null,
+  seat: SeatIndex | null,
+  names: readonly [string, string, string, string],
+): string {
   if (winners === null || winners.length === 0) return 'no winner';
   if (seat !== null && winners.includes(seat)) return 'you win';
-  const label = (s: SeatIndex): string => `Seat ${s + 1}`;
+  const label = (s: SeatIndex): string => names[s];
   if (winners.length === 1) return `${label(winners[0]!)} wins`;
   return `${winners.map(label).join(' & ')} win`;
 }
