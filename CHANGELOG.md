@@ -6,6 +6,38 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 
 ## Unreleased
 
+Nothing yet.
+
+## 3.0.0 — 2026-10-02
+
+The hardening release: remote play that survives real people, and the
+evidence that it does. Remote play gets the beats the local engine imposes —
+a pause on the resolved trick, a readable hand summary — plus spectator
+links, Durable Object persistence and hibernation (a Worker restart or an
+eviction no longer drops a live table), seat presence with a 90 s grace and a
+stand-in bot for an absent seat (the table waits instead when nobody else is
+there), leave / abandon / rematch and a per-room identity, seat names, a
+reconnect that never gives up and stops only when another tab takes the
+seat, a keepalive that notices a dead socket, and an escape from a room that
+no longer exists. The UI gets a phone layout (portrait and sideways),
+failure states with a way forward, copy-diagnostics and a report-a-problem
+link, bots off the main thread, and a tester kit (`docs/TESTING.md`). The
+Worker is locked down (origin allowlist, per-IP and per-socket limits,
+structured logs, an admin purge) and deploys from a tag. Tests and CI report
+the truth: honest e2e, a fast/slow tier, mobile and remote Playwright
+projects, a bench gate on three seeds, coverage floors. The toolchain is
+brought current: ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4,
+TypeScript 7, zod 4, Node 22/24. On the way to the tag the release also
+took the content that landed after its heading was first written: a
+partner-aware Spades Tactician and a bag-charged search-bot reward, the
+card-ranking seam and **Euchre** as the tenth game (wire v4 — a bump that
+costs nothing before the first deployment), and a live sandbag counter. The
+review behind it is `V3_HARDENING_PLAN.md`; the readiness review and its
+gates, `V3_RELEASE_READINESS.md`. The tag precedes the beta by the owner's
+decision of 2026-10-02: gate 3 (a deployed origin exercised by four
+devices) and the testing cycle run on 3.0.0 as released, and what they find
+is 3.0.x.
+
 ### Added — a live sandbag counter (ROADMAP 7)
 
 - **Spades shows the bags as they pile up.** A `BagsBadge` in the score
@@ -231,31 +263,6 @@ missing:
   close with any code; its silence on keepalives is the swallowed-ping dial.
   The PR template's checklist names the bench gate for `src/bots` and
   `src/games` changes (§5.7).
-
-## 3.0.0 — 2026-09-30
-
-The hardening release: remote play that survives real people, and the
-evidence that it does. Remote play gets the beats the local engine imposes —
-a pause on the resolved trick, a readable hand summary — plus spectator
-links, Durable Object persistence and hibernation (a Worker restart or an
-eviction no longer drops a live table), seat presence with a 90 s grace and a
-stand-in bot for an absent seat (the table waits instead when nobody else is
-there), leave / abandon / rematch and a per-room identity (wire v3), a
-reconnect that never gives up and stops only when another tab takes the
-seat, a keepalive that notices a dead socket, and an escape from a room that
-no longer exists. The UI gets a phone layout (portrait and sideways),
-failure states with a way forward, copy-diagnostics and a report-a-problem
-link, bots off the main thread, and a tester kit (`docs/TESTING.md`). The
-Worker is locked down (origin allowlist, per-IP and per-socket limits,
-structured logs, an admin purge) and deploys from a tag. Tests and CI report
-the truth: honest e2e, a fast/slow tier, mobile and remote Playwright
-projects, a bench gate on three seeds, coverage floors. The toolchain is
-brought current: ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4,
-TypeScript 7, zod 4, Node 22/24. The review behind it is
-`V3_HARDENING_PLAN.md`; the readiness review and its gates,
-`V3_RELEASE_READINESS.md`. What 3.0.0 does not include is the beta itself:
-gate 3 (a deployed origin exercised by four devices) and the two-week cycle
-are the owner's, and the `v3.0.0` tag follows them.
 
 ### Added — the tester kit and a report-a-problem link (V3_RELEASE_READINESS gate 4)
 

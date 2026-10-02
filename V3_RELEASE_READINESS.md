@@ -254,6 +254,13 @@ deployed Worker with the author watching only the tail.
 
 ### Gate 4 — the tag (1 day, after one two-week beta cycle) — 4.1–4.3 shipped 2026-09-30; 4.5 prepared; 4.4 and the tag wait on the beta
 
+> **Update 2026-10-02.** The owner chose to tag before the beta. 4.5 was
+> finished by folding everything filed under *Unreleased* since the 3.0.0
+> heading (R23 seat names, the §5 environment tests, gate 3's runbook
+> section, ROADMAP 5, 6 and the first of 7 — wire v4, free before any
+> deployment) into 3.0.0, dated 2026-10-02. Gate 3 and 4.4's exit criteria
+> now describe the release's testing cycle, and what it finds is 3.0.x.
+
 | # | Item | Closes |
 |---|---|---|
 | 4.1 | Doc reconciliation, all 40 rows; annotate A1, A3 and §6 in the plan; delete ROADMAP item 8; fix the three "hibernation is future" sentences. — **shipped** (every row of §3.4 and the cosmetic list; A1, A3, G1, G2, G5 and §6 annotated in the plan; the Hosting bullet is gone from ROADMAP 8, whose two content bullets stay; `wrangler.toml`, `MatchRoom.ts` and the 3b CHANGELOG entry say hibernation shipped; the manual checklists now have one home, `docs/TESTING.md`, and README, QUICKSTART and CLAUDE.md link it) | §3.4 |

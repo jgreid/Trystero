@@ -104,7 +104,7 @@ Rules, devices, pass/fail per step, and the issue number for any failure):
 
 | Date | Build | Devices | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| _(pending)_ | | | | | | | | | | | | | | first run: gate 3, before `v3.0.0-beta.1` |
+| _(pending)_ | | | | | | | | | | | | | | first run: gate 3, on the 3.0.0 release (the owner tagged before the beta) |
 
 ## How to report
 
@@ -130,8 +130,9 @@ Two-week cycles (V3_HARDENING_PLAN G4): triage Monday, fix, redeploy from a
 tag Friday. Each week, tally the server log once by hand (G3, `docs/RUNBOOK.md`):
 matches created, completed, abandoned, stand-ins, reconnects.
 
-Beta exits, and `v3.0.0` is tagged (V3_RELEASE_READINESS 4.4), when all four
-hold from at least one full cycle:
+The testing cycle exits (V3_RELEASE_READINESS 4.4; `v3.0.0` was tagged ahead
+of it, so what the cycle finds is 3.0.x) when all four hold from at least one
+full cycle:
 
 - [ ] ≥ 10 remote matches completed by ≥ 3 groups with zero stalls
 - [ ] zero open P0 / P1 issues

@@ -14,18 +14,20 @@ were removed; numbering starts at 3 so CHANGELOG references stay valid.*
 > precedence over the sequencing here. Items 5–8 below are the 3.1+ content
 > roadmap.
 
-> **Update 2026-09-30, re-based on 3.1.** 3.0.0 is in the tree (the
-> hardening plan's A–F, the readiness review's gates 1, 2 and 4). What
-> remains before the `v3.0.0` tag is people work — gate 3's deployed
-> four-device run and the beta cycle, tracked in
-> [`docs/TESTING.md`](./docs/TESTING.md). Seat names (readiness R23) landed
-> the same day as an additive wire field. Items 5–8 below are the **3.1**
-> content roadmap, unchanged in order.
+> **Update 2026-10-02, 3.0.0 released.** The owner chose to tag before the
+> beta: 3.0.0 carries the hardening plan's A–F, the readiness review's gates
+> 1, 2 and 4, seat names (R23), and the content that landed on the way —
+> items 5 and 6 (a partner-aware Spades Tactician, the card-ranking seam,
+> Euchre on wire v4) and the first of item 7 (the live sandbag counter).
+> Gate 3's deployed four-device run and the testing cycle now run on the
+> release, tracked in [`docs/TESTING.md`](./docs/TESTING.md); what they find
+> is 3.0.x. The rest of item 7 and item 8 are the **3.1** content roadmap.
 
 ## Where 3.0.0 leaves us
 
-- Nine games, six bots, exact double-dummy Bridge, a full game-rules audit
-  with every finding closed.
+- Ten games (Euchre the tenth, on the card-ranking seam), six bots that play
+  for their partner in Spades, exact double-dummy Bridge, a full game-rules
+  audit with every finding closed.
 - Remote play works end-to-end against the Cloudflare Worker: connect, bot
   fill, invite links — and, since 2.4.0, it has the beats of the local table
   (trick hold, hand summary), spectator links, and Durable Object persistence
