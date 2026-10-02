@@ -5,7 +5,7 @@
 // theme.css), so the cards are always in reach.
 
 import type { ReactNode } from 'react';
-import type { Call, Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
+import type { Call, Card, GameDef, HandState, SeatIndex, TrumpCall } from '../../core/types.js';
 import { handCountsBySeat, passReceiverName } from '../data/tableCounts.js';
 import { AuctionBox } from './AuctionBox.js';
 import { BidPicker } from './BidPicker.js';
@@ -13,6 +13,7 @@ import { DeclarerPeek } from './DeclarerPeek.js';
 import { DummyHand } from './DummyHand.js';
 import { HandFan } from './HandFan.js';
 import { PassPicker } from './PassPicker.js';
+import { TrumpPicker } from './TrumpPicker.js';
 
 type Names = readonly [string, string, string, string];
 
@@ -29,14 +30,25 @@ interface PhasePickersProps {
   readonly bidding: boolean;
   /** The viewer is to call in the auction now. */
   readonly calling: boolean;
+  /** Euchre: the viewer is to order up / name / discard now. */
+  readonly trumpCalling?: boolean;
   readonly onBid: (bid: number) => void;
   readonly onCall: (call: Call) => void;
+  readonly onTrumpCall?: (call: TrumpCall) => void;
 }
 
-/** The bid picker or the auction box, when it is the viewer's decision. */
-export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, calling, onBid, onCall }: PhasePickersProps) {
+/** The bid picker, the auction box or the trump picker, when it is the viewer's decision. */
+export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, calling, trumpCalling = false, onBid, onCall, onTrumpCall }: PhasePickersProps) {
   return (
     <>
+      {trumpCalling && onTrumpCall && (
+        <TrumpPicker
+          state={hand}
+          seat={viewerSeat}
+          onCall={onTrumpCall}
+          label={actionLabel(playerNames, viewerSeat, 'your call', 'calls')}
+        />
+      )}
       {calling && (
         <AuctionBox
           def={def}
@@ -142,7 +154,7 @@ export function ActionDock({
       {dummySeat !== null && dummySeat === viewerSeat && contract && !viewerIsDeclarer && declarerIsBot && (
         <DeclarerPeek def={def} state={hand} declarerSeat={contract.declarer} declarerName={playerNames[contract.declarer]} />
       )}
-      {(hand.phase.kind === 'playing' || hand.phase.kind === 'bidding' || hand.phase.kind === 'auction') && (
+      {(hand.phase.kind === 'playing' || hand.phase.kind === 'bidding' || hand.phase.kind === 'auction' || hand.phase.kind === 'trumpSelection') && (
         <HandFan def={def} state={hand} enabled={canPlay} onPlay={onPlay} viewerSeat={viewerSeat} />
       )}
     </div>

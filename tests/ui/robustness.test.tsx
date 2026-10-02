@@ -184,7 +184,7 @@ describe('App: Welcome and invite entry (E11)', () => {
   });
 
   it('says so for an invite naming a game we do not ship', async () => {
-    window.history.replaceState(null, '', '/#join?ws=wss%3A%2F%2Fw.example%2Fws&game=euchre');
+    window.history.replaceState(null, '', '/#join?ws=wss%3A%2F%2Fw.example%2Fws&game=canasta');
     render(<App />);
     await act(async () => {});
     expect(screen.getByRole('alert').textContent).toMatch(/invite link is invalid/i);

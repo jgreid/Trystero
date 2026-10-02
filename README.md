@@ -30,7 +30,9 @@ src/
 │   ├── trickWinner.ts  — universal trick resolution (wizard > trump > lead) by the def's `ranking`
 │   ├── legalMoves.ts   — composable rules (mustFollowLeadWith(ranking), cannotLeadHeartsUntilBroken, …)
 │   ├── firstLeader.ts  — leftOfDealer, holderOfTwoOfClubs
-│   ├── scoring.ts      — composable scoring stages (trickCount, ohHellBidPayoff, bridge*, spades*, …)
+│   ├── bowers.ts       — the Euchre card ranking (right bower > left bower > ace; the left bower is a trump)
+│   ├── trumpSelection.ts — Euchre's order-up / name / discard phase: legal calls and the driver default
+│   ├── scoring.ts      — composable scoring stages (trickCount, ohHellBidPayoff, bridge*, spades*, euchre*, …)
 │   ├── memory.ts       — table-memory inference (voids, points remaining)
 │   ├── ssScoring.ts    — per-card scorers shared by Tactician and Saboteur
 │   ├── determinize.ts  — void-respecting determinization for MC bots
@@ -44,7 +46,8 @@ src/
 │   ├── sloppySeconds.ts, whist.ts, ohHell.ts, hearts.ts, wizard.ts
 │   ├── diminishingWhist.ts — variable hand size, 7→1 cycle
 │   ├── spades.ts       — partnerships, fixed trump, spades-broken, nil, sandbags
-│   └── bridge.ts       — auction, dummy, contract scoring, vulnerability; + bridgeImps variant
+│   ├── bridge.ts       — auction, dummy, contract scoring, vulnerability; + bridgeImps variant
+│   └── euchre.ts       — 24 cards, bowers (`ranking`), trump selection with stick-the-dealer, 1/2/euchred to 10
 ├── bots/                — six general strategies + Bridge-specific engines
 │   ├── index.ts         — BOTS registry
 │   ├── types.ts         — BotStrategy / BotContext
@@ -72,7 +75,7 @@ src/
 │   ├── validate.ts      — validateMove (Result-typed, doesn't throw)
 │   ├── serialize.ts     — encode / decode (JSON + version negotiation)
 │   ├── reconstruct.ts   — PlayerView / SpectatorView → HandState (shared by Node + browser clients)
-│   └── migrations/      — typed slot for a future v2→v3 migration shim
+│   └── migrations/      — typed slot for a migration shim (none needed so far: v2→v3 and v3→v4 reload)
 ├── server/              — Reference server + transports
 │   ├── index.ts           — barrel (Node-only: re-exports the ws transports)
 │   ├── InProcessServer.ts — canonical reducer: validate, apply, project, broadcast; snapshot/restore
@@ -210,7 +213,7 @@ Chromium (~150MB). Skip this if you only run the vitest unit suite.
 ## UI (`src/ui/`)
 
 A React/Vite UI sits on top of the engine. Compass-rotating table, card-art
-parity with the Stage 1 artifact, all nine games end-to-end:
+parity with the Stage 1 artifact, all ten games end-to-end:
 
 - **Game picker** with per-game intro pages and `?` keyboard shortcut.
 - **Phase widgets** for seat 0 (or the active human seat in hot-seat mode):
@@ -269,7 +272,7 @@ parity with the Stage 1 artifact, all nine games end-to-end:
 
 ## Test coverage
 
-`npm test` runs 108 vitest files (1127 tests) under `tests/`, mirroring `src/`
+`npm test` runs 110 vitest files (1156 tests) under `tests/`, mirroring `src/`
 (the `engine` and `ui` projects are `npm run test:fast`, the six heavy files are
 `test:slow`); `npm run test:e2e` runs 9 Playwright specs against the production bundle; a nightly
 workflow (`e2e-repeat.yml`) runs each of them three times with no retries and
@@ -293,8 +296,10 @@ Engine & modules
   simulator       — reaches scoring per game, all cards consumed, idempotent
   diminishingWhist — 7-6-5-4-3-2-1 cycle, 1-card hand completion, match termination
   spades, spadesSandbags    — partnership payoff, nil, spades-broken rule, the bag accumulator
+  euchre          — trump selection through the engine (order up, discard, turn-down, stick the dealer), bowers,
+                    1/2/euchred scoring, every bot's calls legal, the phase and move on the wire
   botMove         — chooseMoveForPhase defaults; fallbackMove / legalizeBotMove per phase
-  botTrajectory   — 99 golden fixed-seed trajectories across drivers; a bid-less dealer bids 1 in every driver
+  botTrajectory   — 110 golden fixed-seed trajectories across drivers; a bid-less dealer bids 1 in every driver
   barrel          — the public export surface of src/index.ts
   version, bench-ladder-stats, e2eFlakeReport — the Worker's version tracks the root; the bench gate's
                     confidence intervals; the nightly e2e flake tally
@@ -309,7 +314,7 @@ Bridge
                     against the frozen oracle (tests/oracles/)
   doubleDummyTable — no solver memory before the first solve (4 MB after); bridgePlay loads lazily
 Bots
-  smoke           — every non-Strategist bot × every game × 25 hands (1125 hands across 9 games)
+  smoke           — every non-Strategist bot × every game × 25 hands (1250 hands across 10 games)
   strategist, strategistReasoning — completes every game; reasoning peek; cache invalidation;
                     reward inversion; timeBudgetMs early-exit
   botStrength     — Tactician > Random (≥35%), Saboteur < Tactician (≤18%), Forecaster > Random (Whist, 20 matches),
@@ -365,7 +370,7 @@ UI, jsdom (tests/ui/*.tsx)
   robustness (throwing / stalled bot, surface error boundary, Welcome skip, invalid invite),
   dialogs (useDialog trap + Esc + focus return + backdrop, replay single-step keys), replayRecorder
 e2e (Playwright on Chromium, production preview; projects `chromium` desktop + `mobile` iPhone 13)
-  smoke, games (all nine reach the table), persistence, bridge (auction → dummy → play),
+  smoke, games (all ten reach the table), persistence, bridge (auction → dummy → play),
   remote (invite link → bot-filled table → a card round-trips; spectator link; offline mid-hand,
   reload mid-match and a room restart mid-hand all resume the same hand; a second tab takes the
   seat and the first can take it back; a socket that dies without a close frame is noticed after a

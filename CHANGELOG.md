@@ -6,6 +6,63 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 
 ## Unreleased
 
+### Added — Euchre (ROADMAP 6, part 2; wire v4)
+
+- **Euchre is the tenth game.** 24 cards (9 to ace), five each, partnerships
+  (0,2) vs (1,3), the top of the kitty turned up. Trump is made in a new
+  engine phase, `trumpSelection`, that `applyMove` orchestrates generically
+  from `modules/trumpSelection.ts` (the legal set every driver and the picker
+  share, like `modules/auction` for Bridge): round one, from the dealer's
+  left, `orderUp` (its suit is trump; the dealer takes the card — six in hand
+  — and must `discard` one, the turned card included) or `pass`; four passes
+  turn it down (`trump.ineligible`) and round two lets each seat `name` any
+  other suit or pass, except the dealer, who must name — "stick the dealer",
+  because `applyMove` has no PRNG and a redeal is not expressible. The turned
+  card is `trump.flippedCard` throughout (public; `flippedCardHolder` is the
+  dealer while it sits in their hand, so a wire-fed bot's determinization
+  seats it, and a discarded turned card is out of every unseen pool). The
+  maker is stamped on the hand (`HandState.maker`, public) and the bower
+  ranking (`modules/bowers.ts`, `GameDef.ranking`) drives following and
+  winning. Scoring: the makers score 1 for three or four tricks, 2 for a
+  march; fewer than three and the defenders score 2. First team to 10 (5 and
+  15 as presets). Not in v1: going alone (it fights the fixed four seats),
+  bot chatter for the calls, and the bots' table memory — it still counts
+  the left bower in its printed suit and assumes 13 cards a suit, so on the
+  24-card deck the Tactician overestimates the trumps still out and plays its
+  winners a little more conservatively than it should (a follow-up; play is
+  legal and the goldens pin it).
+- **Bots.** `BotStrategy.chooseTrumpCall` (driver default: pass, or the
+  forced call, `fallbackTrumpCall`). The Tactician orders up or names on
+  "two trumps and an off-ace" (trumps with bowers plus half a point per
+  off-suit ace, at 2.5; the dealer's side counts the turned card), a stuck
+  dealer names its best suit, and the discard is the lowest off-suit card
+  keeping a lone ace; Forecaster, Strategist and Specialist share it; Random
+  picks uniformly among the legal calls; the Saboteur takes the driver
+  default. The simulator drives the phase with the default.
+- **Wire v4.** The `trumpSelection` phase kind on every view (public,
+  projected verbatim), the `trumpCall` move (validated strictly by the
+  schema), and `maker` on the views (additive). No v3 → v4 shim: a v3 client
+  has no rendering for the phase, so the handshake says reload, as for v2 →
+  v3 (`STAGE3_PROTOCOL.md` "Versioning").
+- **UI.** A `TrumpPicker` beside the table for the human's call (order up /
+  pass; the four suits with the turned-down one greyed and "dealer must
+  name" when stuck; the six cards to discard), the hand fan visible during
+  the selection, the catalog entry and concept cards, the hot-seat handoff,
+  the replay recorder's progress ordinal and persistence's phase shape all
+  know the phase.
+- Tests: `euchre.test.ts` (new, 18: the deal and the turned card; order up,
+  the pick-up, the discard and the turned card discarded; out-of-turn and
+  wrong-round calls rejected; the turn-down, naming, stick the dealer; the
+  bower table and the left bower following trump through `legalMoves`; the
+  outcome table, both partners paid, euchred; every bot-played hand pays one
+  team and a match to 10 ends; the Tactician's order-up, pass and discard;
+  every bot's call legal from every selection state; the phase and maker
+  projected and reconstructed for seats and spectators; the schema),
+  `ui/trumpPicker.test.tsx` (new: each state's controls and the call each
+  button submits), the smoke suite (every bot × Euchre × 25 hands),
+  `botTrajectory.test.ts` (eleven Euchre rows recorded; every other row
+  unchanged), `wire/pushSize.test.ts` (Euchre's measured max).
+
 ### Added — the card-ranking seam (ROADMAP 6, part 1: no behaviour change)
 
 - **`GameDef.ranking`** (`CardRanking`: `effectiveSuit(card, trump)` and

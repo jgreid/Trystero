@@ -22,6 +22,7 @@ import type {
   SeatIndex,
 } from '../core/types.js';
 import { fallbackBid } from '../core/types.js';
+import { fallbackTrumpCall } from './trumpSelection.js';
 import { applyMove } from '../core/engine.js';
 
 export type PlayPolicy = (state: HandState, seat: SeatIndex) => Card;
@@ -74,6 +75,16 @@ export function simulateToScoring(
         const seat = s.phase.currentPlayer;
         const card = policies.play(s, seat);
         s = applyMove(def, s, { kind: 'play', seat, card });
+        break;
+      }
+      case 'trumpSelection': {
+        // Euchre: the shared default (pass, or the forced call) — no policy
+        // seam yet; a rollout that starts here is a bot that simulates before
+        // trump is made, which none does today.
+        const seat = s.phase.toAct;
+        const call = fallbackTrumpCall(s, seat);
+        if (!call) throw new Error('simulator: trumpSelection but no legal call?');
+        s = applyMove(def, s, { kind: 'trumpCall', seat, call });
         break;
       }
       default:

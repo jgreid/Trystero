@@ -2,7 +2,7 @@
 // `chooseBid` / `choosePass`. The engine never branches on strategy id;
 // it asks the strategy to choose.
 
-import type { Call, Card, GameDef, HandState, PRNG, SeatIndex } from '../core/types.js';
+import type { Call, Card, GameDef, HandState, PRNG, SeatIndex, TrumpCall } from '../core/types.js';
 
 export interface BotContext {
   readonly state: HandState;
@@ -19,6 +19,8 @@ export interface BotStrategy {
   readonly choosePass?: (ctx: BotContext) => readonly Card[];
   /** Bridge: choose an auction call. Optional — drivers fall back to randomCall. */
   readonly chooseCall?: (ctx: BotContext) => Call;
+  /** Euchre: order up / pass / name / discard. Optional — drivers fall back to `fallbackTrumpCall`. */
+  readonly chooseTrumpCall?: (ctx: BotContext) => TrumpCall;
   /**
    * Optional: load code this bot needs to play `def` at full strength (a lazy
    * chunk). Returns a promise while there is something to wait for, `null`

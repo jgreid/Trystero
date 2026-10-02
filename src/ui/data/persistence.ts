@@ -108,6 +108,7 @@ export const RECOMMENDED_BOT: Readonly<Record<GameId, SeatStrategyId>> = {
   spades: 'tactician',
   bridge: 'strategist',
   bridgeImps: 'strategist',
+  euchre: 'tactician',
 };
 
 /**
@@ -233,7 +234,7 @@ export function saveState(state: PersistedState): void {
 
 // ─── Validation ────────────────────────────────────────────────────────────
 
-const VALID_PHASE_KINDS = new Set(['bidding', 'auction', 'passing', 'playing', 'scoring']);
+const VALID_PHASE_KINDS = new Set(['bidding', 'auction', 'trumpSelection', 'passing', 'playing', 'scoring']);
 
 function isValidGame(x: unknown): x is MatchSnapshot {
   // Garbage here would crash useMatch on the first applyMove, so reject early
@@ -289,6 +290,9 @@ function isValidPhaseShape(phase: Record<string, unknown>): boolean {
     case 'auction':
       // `toCall` indexes seat tuples; `calls` is read by snapshotKey and the UI.
       return isSeat(phase.toCall) && Array.isArray(phase.calls);
+    case 'trumpSelection':
+      // `toAct` indexes seat tuples; `passes` is read by snapshotKey and the picker.
+      return isSeat(phase.toAct) && Array.isArray(phase.passes) && (phase.round === 1 || phase.round === 2);
     case 'passing': {
       // `pass.selections` (a 4-tuple) is iterated by snapshotKey and the UI.
       const pass = phase.pass;

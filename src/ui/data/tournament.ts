@@ -92,6 +92,8 @@ function actorSeat(state: HandState): SeatIndex {
       return state.phase.bidder;
     case 'auction':
       return state.phase.toCall;
+    case 'trumpSelection':
+      return state.phase.toAct;
     case 'passing':
       return state.phase.pass.selections.findIndex((s) => s === null) as SeatIndex;
     case 'playing':

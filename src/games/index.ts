@@ -9,6 +9,7 @@ import { wizard } from './wizard.js';
 import { diminishingWhist } from './diminishingWhist.js';
 import { spades } from './spades.js';
 import { bridge, bridgeImps } from './bridge.js';
+import { euchre } from './euchre.js';
 
 /**
  * Every shipped game, keyed by its `GameDef.id`. Keys are typed (`GameId`);
@@ -25,6 +26,7 @@ export const GAMES = {
   spades,
   bridge,
   bridgeImps,
+  euchre,
 } as const satisfies Readonly<Record<string, GameDef>>;
 
 /** The id of a shipped game. */
@@ -43,4 +45,4 @@ export function gameById(id: string): GameDef | null {
   return isGameId(id) ? GAMES[id] : null;
 }
 
-export { sloppySeconds, whist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps };
+export { sloppySeconds, whist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps, euchre };

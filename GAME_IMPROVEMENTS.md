@@ -54,10 +54,11 @@ Three structural facts decide whether a feature is cheap or a rewrite:
   substitute. *Large.*
 
 **New games**
-- **Euchre (partnership, 24-card)** — highest single-game appeal. Deck +
-  partnerships + flip-trump are free, but it forces **one** new seam: a card-ranking
-  override on `determineWinner` / `mustFollowLead` for the bowers. *Medium–Large.*
-  That seam then also unlocks Bid Whist, Pitch, and partial 500/Solo.
+- **Euchre (partnership, 24-card)** — *shipped 2026-09-30* (ROADMAP 6): the
+  card-ranking seam (`GameDef.ranking`, `modules/bowers.ts`) and the engine's
+  `trumpSelection` phase (order up, the dealer's discard, turn-down, name,
+  stick the dealer). Going alone is not in v1. The seam also unlocks Bid
+  Whist, Pitch, and partial 500/Solo.
 - **Pitch / Setback (4-player)** — standard deck, standard ranking, no seat-count
   blocker. New bits: a "trump named by the winning bidder" step + High/Low/Jack/Game
   point-card scoring. *Medium.*

@@ -28,7 +28,7 @@ describe('worker: gameById', () => {
   });
 
   it('returns null for unknown game ids', () => {
-    expect(gameById('euchre')).toBeNull();
+    expect(gameById('canasta')).toBeNull();
     expect(gameById('')).toBeNull();
     expect(gameById('../../etc/passwd')).toBeNull();
     // Own keys only: an Object.prototype member is not a game.

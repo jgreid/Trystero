@@ -250,8 +250,38 @@ export const fallbackBid = (hookForbidden: number | null): number =>
 
 // ─── Hand phase (discriminated union) ───────────────────────────────────────
 
+/**
+ * Euchre's trump-selection call (ROADMAP 6). Round 1: each seat from the
+ * dealer's left may `orderUp` the turned card's suit or `pass`; on an order-up
+ * the dealer takes the turned card into hand and must `discard` one. Round 2
+ * (all four passed): each seat may `name` any suit but the turned-down one, or
+ * pass — except the dealer, who must name ("stick the dealer": the engine has
+ * no PRNG in `applyMove`, so a redeal is not expressible).
+ */
+export type TrumpCall =
+  | { readonly kind: 'pass' }
+  | { readonly kind: 'orderUp' }
+  | { readonly kind: 'name'; readonly suit: StandardSuit }
+  | { readonly kind: 'discard'; readonly card: Card };
+
 export type HandPhase =
   | { readonly kind: 'bidding'; readonly bidder: SeatIndex; readonly bids: BidsState; readonly hookForbidden: Bid | null }
+  | {
+      /**
+       * Euchre's trump selection (see `TrumpCall`). The turned card is
+       * `trump.flippedCard` (public); in round 2 its suit is `trump.ineligible`.
+       * Fully public, so it is projected verbatim.
+       */
+      readonly kind: 'trumpSelection';
+      readonly toAct: SeatIndex;
+      readonly round: 1 | 2;
+      /** Seats that passed this round, in order. */
+      readonly passes: readonly SeatIndex[];
+      /** The seat that ordered up or named trump, once one has. */
+      readonly maker: SeatIndex | null;
+      /** True after an order-up: the dealer holds six cards and `toAct` (the dealer) must discard one. */
+      readonly awaitingDiscard: boolean;
+    }
   | {
       /**
        * Bridge's multi-round auction. A genuinely distinct kind from 'bidding'
@@ -288,6 +318,12 @@ export interface HandState {
   readonly completedTricks: readonly CompletedTrick[];
   readonly bids: BidsState;
   readonly phase: HandPhase;
+  /**
+   * Euchre: the seat that made trump (ordered it up or named it), stamped when
+   * trump selection ends; its team is the makers for scoring. Absent for games
+   * without the phase, null before it resolves. Public.
+   */
+  readonly maker?: SeatIndex | null;
   /**
    * Bridge: the contract resolved at auction-end (declarer/dummy/level/strain/
    * doubling). null/absent for non-auction games and before the auction closes.
@@ -379,6 +415,7 @@ export interface FinalizeMatchResult {
 export type Move =
   | { readonly kind: 'bid'; readonly seat: SeatIndex; readonly bid: Bid }
   | { readonly kind: 'call'; readonly seat: SeatIndex; readonly call: Call }
+  | { readonly kind: 'trumpCall'; readonly seat: SeatIndex; readonly call: TrumpCall }
   | { readonly kind: 'passSelect'; readonly seat: SeatIndex; readonly cards: readonly Card[] }
   | { readonly kind: 'play'; readonly seat: SeatIndex; readonly card: Card };
 
@@ -459,6 +496,7 @@ export interface PassingProtocol {
 
 /** The auction phase, named for protocol signatures. */
 export type AuctionPhase = Extract<HandPhase, { kind: 'auction' }>;
+export type TrumpSelectionPhase = Extract<HandPhase, { kind: 'trumpSelection' }>;
 
 /**
  * Multi-round auction protocol (Bridge). Mirrors the optional `bidding?`/

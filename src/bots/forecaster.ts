@@ -28,7 +28,7 @@ import { tricksWon } from '../modules/scoring.js';
 import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { terminalReward } from './reward.js';
-import { tacticianBid, tacticianBot, tacticianCall, tacticianPass } from './tactician.js';
+import { tacticianBid, tacticianBot, tacticianCall, tacticianPass, tacticianTrumpCall } from './tactician.js';
 
 // ─── Sample helpers ─────────────────────────────────────────────────────────
 
@@ -281,4 +281,5 @@ export const forecasterBot: BotStrategy = {
   chooseBid: forecasterChooseBid,
   choosePass: forecasterChoosePass,
   chooseCall: tacticianCall,
+  chooseTrumpCall: tacticianTrumpCall,
 };

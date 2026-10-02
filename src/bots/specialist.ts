@@ -20,7 +20,7 @@ import {
 } from '../modules/ssScoring.js';
 import { wouldWin } from '../modules/trickWinner.js';
 import type { BotContext, BotStrategy } from './types.js';
-import { tacticianBid, tacticianBot, tacticianCall, tacticianPass } from './tactician.js';
+import { tacticianBid, tacticianBot, tacticianCall, tacticianPass, tacticianTrumpCall } from './tactician.js';
 
 function specialistTargets(hand: readonly Card[]): Suit[] {
   const scores: Partial<Record<Suit, number>> = {};
@@ -109,4 +109,5 @@ export const specialistBot: BotStrategy = {
   chooseBid: tacticianBid,
   choosePass: tacticianPass,
   chooseCall: tacticianCall,
+  chooseTrumpCall: tacticianTrumpCall,
 };

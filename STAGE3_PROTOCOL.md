@@ -86,7 +86,7 @@ rooms for local `wrangler dev`; a deployment never sets it.
 
 ## Versioning
 
-`WIRE_VERSION = 3`. Both parties exchange it in the first message of a
+`WIRE_VERSION = 4`. Both parties exchange it in the first message of a
 session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
 `ServerWelcome`). Mismatch → session aborts with `wire-version-mismatch`.
 A typed migration slot lives in `src/wire/migrations/` (`tryMigrateClient`
@@ -94,7 +94,10 @@ A typed migration slot lives in `src/wire/migrations/` (`tryMigrateClient`
 sources); a future bump adds its shim there. No v2 → v3 shim exists: a v2
 client could not read a v3 server's replies anyway (its decoder rejects a
 `welcome` at another version), so the handshake's `wire-version-mismatch` —
-"a new version is available, reload" in the UI — is the whole story.
+"a new version is available, reload" in the UI — is the whole story. v4
+(Euchre: the `trumpSelection` phase kind on every view, the `trumpCall`
+move, `maker` on the views) has no v3 → v4 shim for the same reason: a v3
+client has no rendering for the new phase, so it reloads.
 
 Non-handshake messages don't include `wireVersion` (it's been negotiated).
 

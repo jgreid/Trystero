@@ -26,6 +26,7 @@ import type {
   SeatIndex,
   SeatTuple,
   Trump,
+  TrumpSelectionPhase,
 } from '../core/types.js';
 export type { ActiveTrick };
 
@@ -56,8 +57,12 @@ export interface Vulnerability {
  *       `MAX_IDENTITY_LENGTH` characters. (Later additive: per-seat
  *       `seatNames` on welcome/state, and `displayName` on `rejoin`, so a
  *       rename is a handshake away.)
+ *   4 — Euchre (ROADMAP 6): a `trumpSelection` phase kind on every view, the
+ *       `trumpCall` move, and `maker` on the views. A v3 client cannot render
+ *       the new phase, so there is no shim (the handshake says reload, as
+ *       for v2 → v3).
  */
-export const WIRE_VERSION = 3 as const;
+export const WIRE_VERSION = 4 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -99,6 +104,8 @@ export type ProjectedPhase =
     }
   // Bridge's auction is fully public — projected verbatim, no per-viewer masking.
   | AuctionPhase
+  // Euchre's trump selection is fully public too (the turned card is `trump.flippedCard`).
+  | TrumpSelectionPhase
   | {
       readonly kind: 'passing';
       readonly direction: PassDirection;
@@ -128,6 +135,8 @@ export type SpectatorPhase =
     }
   // Bridge's auction is fully public — projected verbatim, no per-viewer masking.
   | AuctionPhase
+  // Euchre's trump selection is fully public too (the turned card is `trump.flippedCard`).
+  | TrumpSelectionPhase
   | {
       readonly kind: 'passing';
       readonly direction: PassDirection;
@@ -167,6 +176,8 @@ export interface PlayerView {
   // ── Bridge (null/empty for every other game) ──
   /** The resolved contract once the auction closes; null during the auction/other games. */
   readonly contract: Contract | null;
+  /** Euchre: the seat that made trump once selection ends; null before, and for other games. (Additive.) */
+  readonly maker?: SeatIndex | null;
   /** The exposed dummy seat (after the opening lead); null until then. */
   readonly dummySeat: SeatIndex | null;
   /**
@@ -215,6 +226,8 @@ export interface SpectatorView {
 
   // ── Bridge: the auction and the exposed dummy are public to spectators too ──
   readonly contract: Contract | null;
+  /** Euchre: the seat that made trump once selection ends (additive). */
+  readonly maker?: SeatIndex | null;
   readonly dummySeat: SeatIndex | null;
   readonly dummyHand: readonly Card[] | null;
   /** The completed auction — public to spectators too. Empty during the auction. */

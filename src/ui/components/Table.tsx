@@ -369,6 +369,7 @@ function SeatSlot({
 function activeSeatOf(state: HandState): SeatIndex | null {
   if (state.phase.kind === 'bidding') return state.phase.bidder;
   if (state.phase.kind === 'auction') return state.phase.toCall;
+  if (state.phase.kind === 'trumpSelection') return state.phase.toAct;
   if (state.phase.kind === 'playing') return state.phase.currentPlayer;
   return null;
 }

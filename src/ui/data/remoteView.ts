@@ -51,6 +51,8 @@ export interface RemoteActionState {
   readonly isOurTurn: boolean;
   readonly isBidding: boolean;
   readonly isAuction: boolean;
+  /** Euchre: our seat is to order up / name / discard now. */
+  readonly isTrumpSelection: boolean;
   readonly isPassing: boolean;
   readonly isPlaying: boolean;
 }
@@ -59,6 +61,7 @@ const NO_ACTION: RemoteActionState = {
   isOurTurn: false,
   isBidding: false,
   isAuction: false,
+  isTrumpSelection: false,
   isPassing: false,
   isPlaying: false,
 };
@@ -81,22 +84,26 @@ export function remoteActionState(
   switch (phase.kind) {
     case 'bidding': {
       const ours = phase.bidder === seat;
-      return { isOurTurn: ours, isBidding: ours, isAuction: false, isPassing: false, isPlaying: false };
+      return { isOurTurn: ours, isBidding: ours, isAuction: false, isTrumpSelection: false, isPassing: false, isPlaying: false };
     }
     case 'auction': {
       const ours = phase.toCall === seat;
-      return { isOurTurn: ours, isBidding: false, isAuction: ours, isPassing: false, isPlaying: false };
+      return { isOurTurn: ours, isBidding: false, isAuction: ours, isTrumpSelection: false, isPassing: false, isPlaying: false };
+    }
+    case 'trumpSelection': {
+      const ours = phase.toAct === seat;
+      return { isOurTurn: ours, isBidding: false, isAuction: false, isTrumpSelection: ours, isPassing: false, isPlaying: false };
     }
     case 'passing': {
       const ours = phase.pass.selections[seat] === null;
-      return { isOurTurn: ours, isBidding: false, isAuction: false, isPassing: ours, isPlaying: false };
+      return { isOurTurn: ours, isBidding: false, isAuction: false, isTrumpSelection: false, isPassing: ours, isPlaying: false };
     }
     case 'playing': {
       const cp = phase.currentPlayer;
       // Bridge: the declarer controls (and plays) the dummy's turn.
       const controller = controllerOf(hand, cp);
       const ours = controller === seat;
-      return { isOurTurn: ours, isBidding: false, isAuction: false, isPassing: false, isPlaying: ours };
+      return { isOurTurn: ours, isBidding: false, isAuction: false, isTrumpSelection: false, isPassing: false, isPlaying: ours };
     }
     case 'scoring':
       return NO_ACTION;

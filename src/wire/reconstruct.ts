@@ -73,6 +73,7 @@ function commonReconstructFields(view: AnyView): Omit<HandState, 'hands' | 'phas
     contract: view.contract,
     exposedSeat: view.dummySeat,
     auctionRecord: view.auctionRecord,
+    ...(view.maker !== undefined ? { maker: view.maker } : {}),
     vulnerability: view.vulnerability,
     ...declarerVulnerableFields(view.contract, view.vulnerability),
   };
@@ -178,6 +179,7 @@ export function reconstructStateFromSpectatorView(view: SpectatorView): HandStat
   switch (view.phase.kind) {
     case 'bidding':
     case 'auction':
+    case 'trumpSelection':
     case 'playing':
     case 'scoring':
       phase = view.phase;
@@ -208,6 +210,7 @@ function reconstructPhase(phase: ProjectedPhase, seat: SeatIndex): HandPhase {
   switch (phase.kind) {
     case 'bidding':
     case 'auction':
+    case 'trumpSelection':
     case 'playing':
     case 'scoring':
       return phase;

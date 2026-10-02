@@ -1,6 +1,6 @@
 // Trick resolution.
 //
-// One universal function resolves the winner for every game (currently nine).
+// One universal function resolves the winner for every game (currently ten).
 // The trump/lead logic is generic; the wizard/jester checks are no-ops for
 // non-Wizard decks (no specials present), so it works for every standard-deck
 // game (SS / Whist / Oh Hell / Hearts / Spades / Diminishing Whist / Bridge /
@@ -16,8 +16,8 @@
 //
 // Every suit and rank read goes through a `CardRanking` (ROADMAP 6): the
 // default `STANDARD_RANKING` is the printed suit and rank, so the nine games
-// above are unchanged; Euchre supplies one whose left bower counts as trump
-// and whose bowers outrank the ace.
+// above are unchanged; Euchre supplies one (modules/bowers.ts) whose left bower
+// counts as trump and whose bowers outrank the ace.
 
 import type { CardRanking, Play, Suit, SeatIndex, ActiveTrick, Card } from '../core/types.js';
 import { isSpecialCard, STANDARD_RANKING } from '../core/types.js';

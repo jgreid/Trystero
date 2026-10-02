@@ -25,7 +25,7 @@ sideways.
 ## What to expect
 
 - **Nine trick-taking games** (Sloppy Seconds, Whist, Oh Hell, Hearts, Wizard,
-  Diminishing Whist, Spades, Bridge, Bridge IMPs) against bots, with a rules
+  Diminishing Whist, Spades, Bridge, Bridge IMPs, Euchre) against bots, with a rules
   page and a per-game intro. Settings (`,`) changes the game, the bots, the
   theme and the target score.
 - **Play online with 1–3 friends** from any game's intro when the build knows

@@ -339,8 +339,14 @@ commit so its bench effect is attributable.
 > (`CardRanking`: `effectiveSuit` + `rankValue`, default `STANDARD_RANKING`),
 > read by the engine's trick resolution, `mustFollowLeadWith(ranking)` and the
 > Tactician's trick play; a frozen copy of the pre-seam code is the test's
-> oracle. The game (deck, `trumpSelection` phase, scoring, bots' memory of
-> bowers, wire bump, `TrumpPicker`) is part 2.
+> oracle. **Game shipped 2026-09-30** (part 2): `src/games/euchre.ts` on a
+> `trumpSelection` phase the engine orchestrates generically
+> (`modules/trumpSelection.ts`: order up, the dealer's pick-up and discard,
+> turn-down, name, stick the dealer — no redeal, since `applyMove` has no
+> PRNG), the `trumpCall` move, `maker` on the hand state, wire v4, a
+> `TrumpPicker`, and the Tactician's "two trumps and an off-ace" call shared
+> by the search bots. Not in v1: going alone, and the bots' table memory
+> still counts the left bower in its printed suit.
 
 **Why.** Highest single-game appeal on the roadmap, and the first real test
 of the engine's game-agnostic claim: the bowers change *which suit a card
@@ -419,7 +425,7 @@ game PR second.
 | 4.2 | Vite 8 / Vitest 5 / jsdom 30 (Node 22 + 24 matrix) — **shipped** | 4.1 | 1 d |
 | 4.3 | React 19 / Tailwind 4 / TypeScript 7 / zod 4 — **shipped** | 4.2 | 1–2 d |
 | 5 | Partner-aware bots + bag-aware reward — **shipped** (Spades Tactician, `spadesSeatReward`, the Spades bench row) | — | 2–3 d |
-| 6 | Euchre (seam PR — **shipped**; then game PR) | 5 optional | 4–6 d |
+| 6 | Euchre — **shipped** (seam, then the game; wire v4) | 5 optional | 4–6 d |
 | 7 | Small content items | 6 for the wire bump | 0.5–1 d each |
 | 8 | Deferred | 6 | — |
 

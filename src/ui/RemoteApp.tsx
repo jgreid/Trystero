@@ -109,6 +109,7 @@ import type {
   Move,
   SeatIndex,
   SeatTuple,
+  TrumpCall,
 } from '../core/types.js';
 import type { SeatNames,
   SeatPresence } from '../wire/types.js';
@@ -629,6 +630,10 @@ function RemoteBoard({
     if (seat === null || hand.phase.kind !== 'auction' || hand.phase.toCall !== seat) return;
     submitMove({ kind: 'call', seat, call });
   };
+  const onTrumpCall = (call: TrumpCall) => {
+    if (seat === null || hand.phase.kind !== 'trumpSelection' || hand.phase.toAct !== seat) return;
+    submitMove({ kind: 'trumpCall', seat, call });
+  };
   const onPass = (cards: readonly Card[]) => {
     if (seat === null || hand.phase.kind !== 'passing' || hand.phase.pass.selections[seat] !== null) {
       return;
@@ -726,8 +731,10 @@ function RemoteBoard({
                 playerNames={playerNames}
                 bidding={action.isBidding}
                 calling={action.isAuction}
+                trumpCalling={action.isTrumpSelection}
                 onBid={onBid}
                 onCall={onCall}
+                onTrumpCall={onTrumpCall}
               />
             )
           }
