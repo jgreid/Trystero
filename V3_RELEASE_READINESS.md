@@ -8,11 +8,18 @@ between here and a `v3.0.0` tag. Every number below was measured on this head
 (§1) or read from the code with a file:line (§3). Nothing here re-opens a
 finding the plan already closed unless the re-check found it incomplete.*
 
+> **Update 2026-10-02.** The owner chose to cut 3.0.0 before the beta.
+> Gates 1, 2, 4.1–4.3 and 4.5 shipped (57 of the plan's 59 items); gate 3
+> (deploy + the four-device run) and 4.4 (the exit criteria) are now the
+> post-release testing cycle in `docs/TESTING.md`, and what it finds is
+> 3.0.x. §0, §1, §2 and §6 are the 2026-09-28 snapshot; the order that holds
+> now is under gate 3.
+
 ---
 
 ## 0. Verdict
 
-**The plan is 52 of 58 items shipped; the release is not yet ready for
+**The plan is 52 of 59 items shipped; the release is not yet ready for
 testers who play without the author present.** Three things stand between
 here and there, in order of cost to a beta:
 
@@ -30,7 +37,7 @@ here and there, in order of cost to a beta:
    workflow has only ever run as `skipped` (`DEPLOY_ENABLED` is unset), the
    repository has no tags at all, and the Worker has run only under the test
    fake runtime and `wrangler --dry-run`. The plan's manual four-device script
-   (§8) has never been executed. 1035 unit tests and 34 Playwright tests
+   (the hardening plan's §8) has never been executed. 1035 unit tests and 34 Playwright tests
    against a Node stand-in are strong evidence for the reducer and the UI;
    they are no evidence for Cloudflare's hibernation, real NATs, or iOS.
 3. **`main` is red today and the new bench gate is untested.** The last push
@@ -49,7 +56,8 @@ than the verify-with-real-people loop, and 3.0.0 is defined by the second.
 
 **Estimate to a `v3.0.0-beta.1` tag on a public origin: 5–6 focused days plus
 one evening with four devices. To `v3.0.0`: the two-week beta cycle the plan's
-G4 already requires.**
+G4 already requires.** *(Superseded 2026-10-02: no beta tag; 3.0.0 is cut
+first and the cycle runs on it.)*
 
 ---
 
@@ -77,7 +85,7 @@ G4 already requires.**
 
 ## 2. The plan's own bookkeeping
 
-**Shipped (52 of 58):** A2, A4–A6; B1–B9; C1–C10; D1–D9; E1–E11; F1–F9.
+**Shipped (52 of 59):** A2, A4–A6; B1–B9; C1–C10; D1–D9; E1–E11; F1–F9.
 Every "shipped" note that was spot-checked (D2 `DEV_MODE`, D3 issued marker and
 60/min upgrade limit, D4 40/20 token bucket and 64-char caps, D5 32/32 sockets,
 D6 `/healthz` shape and `log.ts` tags, D7 `blockConcurrencyWhile` and the
@@ -90,14 +98,14 @@ present in the code as described.
 
 | Item | State |
 |---|---|
-| A1 doc reconciliation | done once on 2026-09-25; the copies have drifted again (40 rows in §5) — **redone** 2026-09-30 (4.1) |
+| A1 doc reconciliation | done once on 2026-09-25; the copies have drifted again (40 rows in §3.4) — **redone** 2026-09-30 (4.1) |
 | A3 build identity | implemented (`vite.config.ts` defines, `Brand.tsx`, `RulesTab.tsx`, `ErrorBoundary.tsx`, `/healthz`) but never marked — **marked** 2026-09-30 (4.1) |
 | G1 tester kit | `docs/TESTING.md` does not exist; no remote/phone script anywhere — **shipped** 2026-09-30 (4.2) |
 | G2 feedback path | issue template exists; no in-app "Report a problem" — **shipped** 2026-09-30 (4.3) |
-| G3 / G4 telemetry tally, cadence, exit criteria | process items; no beta cycle has happened |
-| G5 release | CHANGELOG heading `Unreleased (3.0.0)`, both `package.json` at 2.4.0, README "2.4.0 + unreleased", ROADMAP not re-based, no tag — **prepared** 2026-09-30 (4.5); the tag waits on 4.4 |
+| G3 / G4 telemetry tally, cadence, exit criteria | process items; no beta cycle has happened — **owner**: the post-release testing cycle, tally and exit tables in `docs/TESTING.md` |
+| G5 release | CHANGELOG heading `Unreleased (3.0.0)`, both `package.json` at 2.4.0, README "2.4.0 + unreleased", ROADMAP not re-based, no tag — **prepared** 2026-09-30 (4.5); **shipped** 2026-10-02 (folded into 3.0.0; cut before 4.4 by the owner's decision) |
 
-**§6 "Decisions needed from the owner":** all five were decided in code (MIT;
+**The plan's §6 "Decisions needed from the owner":** all five were decided in code (MIT;
 Cloudflare Pages; wire v3 bumped once; 90 s grace then Tactician; artifact
 kept with a banner) and the section was never annotated — annotated
 2026-09-30 (4.1).
@@ -209,11 +217,12 @@ focused days.
 |---|---|---|
 | 1.1 | Replace the wall-clock click assertion in `botWorker.spec.ts` with an on-page relative measurement; keep the stall budget. — **shipped** (the page stamps pointerdown → first frame with the dialog in the DOM; the throttled open is budgeted at 6× the unthrottled open measured in the same run, with a 150 ms floor, plus one 200 ms frame; nothing of Playwright's round trips or polling is in it) | R24 |
 | 1.2 | Run the bench gate by `workflow_dispatch`; read `bench-gate.json`; if a row fails, that is the first real signal from F9 and gets triaged before anything else. — **done** (run by hand on 2026-09-29; every row inside tolerance) | R25 |
-| 1.3 | `coverage.include` gains `worker/src/**`; per-directory thresholds from the measured baseline (lines: modules 98, wire 95, worker 93, bots 94, server 90, core 88, ui 75). — **shipped** (lines and branches per directory in `vitest.config.ts`, each about two points under the 2026-09-28 measurement; the coverage job still runs on pushes to `main` only, so a threshold trips after a merge, not on the PR — the PR job would go from 4 to 9 minutes otherwise. Found on the way: the smoke suite's 90 s budget had only 1.6× headroom under instrumentation (57 s on the CI runner), so the `slow` project's timeout now doubles under `--coverage`) | R26 |
+| 1.3 | `coverage.include` gains `worker/src/**`; per-directory thresholds from the measured baseline. — **shipped** (the floors are in `vitest.config.ts`, lines and branches per directory, each about two points under the 2026-09-28 measurement) (the coverage job still runs on pushes to `main` only, so a threshold trips after a merge, not on the PR — the PR job would go from 4 to 9 minutes otherwise. Found on the way: the smoke suite's 90 s budget had only 1.6× headroom under instrumentation (57 s on the CI runner), so the `slow` project's timeout now doubles under `--coverage`) | R26 |
 | 1.4 | A nightly `e2e` repeat (3 runs, advisory) so the flake rate is a number, not a surprise on a merge to `main`. — **shipped** (`.github/workflows/e2e-repeat.yml`: `--repeat-each 3 --retries 0` nightly and on dispatch; `bin/e2e-flake-report.ts` tallies the JSON report into the job summary and a "Nightly e2e flake report" issue when anything failed; the job is red only when no report was written) | R24 |
 
-Acceptance: `main` green; the gate's JSON artifact exists; a coverage drop of
-2 pp in `src/server` fails CI.
+Acceptance: `main` green; the gate's JSON artifact exists; a drop of about
+3 pp below the 2026-09-28 baseline in `src/server` fails the `main` coverage
+job (it runs on pushes to `main`, not on PRs).
 
 ### Gate 2 — survives a phone (3–4 days) — shipped 2026-09-29 in two PRs (server half: 2.3, 2.4, 2.5, 2.7; browser half: 2.1, 2.2, 2.6, 2.8, 2.9)
 
@@ -236,7 +245,17 @@ Acceptance: the new tests pass; `e2e/remote.spec.ts` gains a two-tab case and
 a swallowed-ping case; `npm run check` and `npm test` green; the 99 golden
 trajectories unchanged.
 
-### Gate 3 — deployed and exercised (owner: ~0.5 day setup, one evening)
+### Gate 3 — deployed and exercised (owner: ~0.5 day setup, one evening) — open: the post-release testing cycle on 3.0.0
+
+> **The order that holds (2026-10-02):** merge the release PR → 3.1's
+> account setup (`DEPLOY_ENABLED` before the tag, or the deploy skips) →
+> `git tag v3.0.0 && git push origin v3.0.0` (deploys production; a tag
+> pushed earlier is deployed by running the Deploy workflow by hand on it)
+> → the 3.2 checks → fill the URL into `docs/TESTING.md` → the remote script
+> (12 steps) on production → two-week cycles (a weekly tally, the script once
+> per cycle and before each `v3.0.x` tag) → exit when the four criteria in
+> `docs/TESTING.md` "For the host" hold over one full cycle. ROADMAP, the
+> hardening plan's G section and the tester kit point here.
 
 *Proves: the thing testers will use exists, and the plan's manual script has
 been run once by people who are not the author.*
@@ -245,29 +264,27 @@ been run once by people who are not the author.*
 |---|---|
 | 3.1 | One-time Cloudflare setup from STAGE3_PROTOCOL "Deploying": Pages project, the two secrets, `PAGES_PROJECT`, `DEPLOY_ENABLED`, the `production` and `staging` environments with `VITE_LOBBY_URL` and `APP_ORIGIN`, `ADMIN_TOKEN` per environment. — *groundwork 2026-09-30*: the workflow's steps short of the account were rehearsed (both environments' `wrangler deploy --dry-run` with the workflow's `--var`s; the UI build with a `VITE_LOBBY_URL` under budget), and `docs/RUNBOOK.md` "Before the first deploy" holds the setup order and the 3.2 checks as commands |
 | 3.2 | Push to `main` deploys staging; `curl /healthz` shows the version and SHA; a foreign `Origin` gets 403; an unissued room gets 404; `wrangler tail` shows structured lines. — the exact `curl`s are in `docs/RUNBOOK.md` "Before the first deploy" |
-| 3.3 | Run the plan's §8 manual remote script on staging with four devices, at least one iPhone, and add three steps the script lacks: open the invite twice on one phone (R1), background the app for two minutes with the socket alive (R2), play solo and background for two minutes (R4). Record the outcome per step in `docs/TESTING.md`. |
-| 3.4 | Tally the week's logs once by hand (matches created, completed, abandoned, stand-ins, reconnects); that is G3. |
-| 3.5 | Tag `v3.0.0-beta.1`; the tag deploys production. |
+| 3.3 | Run `docs/TESTING.md`'s remote script (12 steps; the second-tab R1, silent-connection R2 and lone-player R4 cases are steps 5–7 and 12) on production with four devices, at least one iPhone. Record the outcome per step in its table. |
+| 3.4 | Tally the logs weekly, one row per cycle (matches created, completed, abandoned, stand-ins, reconnects); `docs/RUNBOOK.md` "The weekly tally" names the line for each; that is G3. |
+| 3.5 | *(Superseded 2026-10-02.)* No beta tag: `v3.0.0` is the first tag and deploys production; fixes ship as `v3.0.x` tags. |
 
-Acceptance: the §8 beta checklist, with the three added steps, passes on the
-deployed Worker with the author watching only the tail.
+Acceptance: `docs/TESTING.md`'s remote script passes on the deployed build
+with the author watching only the tail.
 
-### Gate 4 — the tag (1 day, after one two-week beta cycle) — 4.1–4.3 shipped 2026-09-30; 4.5 prepared; 4.4 and the tag wait on the beta
+### Gate 4 — the tag — 4.1–4.3 shipped 2026-09-30; 4.5 shipped 2026-10-02 (cut before the beta); 4.4 is the testing cycle's exit
 
-> **Update 2026-10-02.** The owner chose to tag before the beta. 4.5 was
-> finished by folding everything filed under *Unreleased* since the 3.0.0
-> heading (R23 seat names, the §5 environment tests, gate 3's runbook
-> section, ROADMAP 5, 6 and the first of 7 — wire v4, free before any
-> deployment) into 3.0.0, dated 2026-10-02. Gate 3 and 4.4's exit criteria
-> now describe the release's testing cycle, and what it finds is 3.0.x.
+> **Update 2026-10-02.** 4.5 is done: everything under *Unreleased* (seat
+> names R23, the §5 testing-strategy tests, the runbook's deploy section,
+> ROADMAP 5, 6 and the sandbag counter, wire v4) is folded into 3.0.0, dated
+> 2026-10-02. 4.4's exit criteria describe the release's testing cycle.
 
 | # | Item | Closes |
 |---|---|---|
 | 4.1 | Doc reconciliation, all 40 rows; annotate A1, A3 and §6 in the plan; delete ROADMAP item 8; fix the three "hibernation is future" sentences. — **shipped** (every row of §3.4 and the cosmetic list; A1, A3, G1, G2, G5 and §6 annotated in the plan; the Hosting bullet is gone from ROADMAP 8, whose two content bullets stay; `wrangler.toml`, `MatchRoom.ts` and the 3b CHANGELOG entry say hibernation shipped; the manual checklists now have one home, `docs/TESTING.md`, and README, QUICKSTART and CLAUDE.md link it) | §3.4 |
 | 4.2 | `docs/TESTING.md`: the URL, what to expect, the local checklist, the remote script with the three new steps, how to report (copy diagnostics → the issue template). Linked from the Welcome modal. — **shipped** (the URL line is a blank the host fills when gate 3 deploys; the remote script carries a results table for 3.3 and the host section carries G3's tally and G4's exit checklist; the Welcome picker links it) | G1 |
 | 4.3 | "Report a problem" in Settings → Rules that opens a pre-filled new-issue URL with the diagnostics block. Small, no backend; worth having before strangers test. — **shipped** (`ui/data/reportProblem.ts` + `ReportButton`: the issue template's sections with the diagnostics block filled in, in Settings → Rules, the remote connection details and the crash screen; the link's href is built at click time so no popup blocker intervenes) | G2 |
-| 4.4 | G4 exit criteria as written: ≥ 10 remote matches by ≥ 3 groups with zero stalls, zero open P0/P1, no crash-screen report in the last cycle, mobile e2e green for two weeks. — **owner**: the checklist and the per-cycle tally table are in `docs/TESTING.md` "For the host" | G4 |
-| 4.5 | CHANGELOG `3.0.0` heading with a date; README "Where the project stands (3.0.0)"; ROADMAP re-based on 3.1; both `package.json` to 3.0.0; tag `v3.0.0`. — **prepared** in the tree (a separate commit, so it can be held back if the beta finds work); the tag is the owner's, once 4.4 holds and after gate 3's `v3.0.0-beta.1`: `git tag v3.0.0 && git push origin v3.0.0` deploys production | G5 |
+| 4.4 | The four exit criteria in `docs/TESTING.md` "For the host" (its wording is authoritative: completed matches, groups, stalls, open P0/P1, crash reports, the mobile rows of the nightly e2e repeat), held over one full cycle. — **owner** | G4 |
+| 4.5 | CHANGELOG `3.0.0` heading with a date; README "Where the project stands (3.0.0)"; ROADMAP re-based on 3.1; both `package.json` to 3.0.0; tag `v3.0.0`. — **shipped** 2026-10-02 (CHANGELOG, README, ROADMAP, both `package.json`). The tag precedes 4.4 by the owner's decision: `git tag v3.0.0 && git push origin v3.0.0`, after 3.1's setup so the deploy runs | G5 |
 
 ---
 
@@ -313,9 +330,9 @@ in `e2e/remote.spec.ts` (a second tab; `POST /__mute` on the e2e room server
 for a socket that dies without a close frame); 7's line is in the PR
 template.*
 
-8. **A weekly cadence of the manual script during beta** (gate 3.3), with the
-   per-step outcomes recorded in `docs/TESTING.md`, so the evidence G4 asks
-   for exists in the tree.
+8. **The remote script at least once per two-week cycle, and before each
+   `v3.0.x` tag** (gate 3.3), one row per run in `docs/TESTING.md`, so the
+   evidence G4 asks for exists in the tree.
 
 ---
 
@@ -335,6 +352,10 @@ Rows 2 and 3 can be two parallel branches (server: 2.3, 2.4, 2.5, 2.7;
 browser: 2.1, 2.2, 2.6, 2.8) because they touch different files; 2.1's
 server half (the `released` attachment) belongs with 2.3. Total ≈ 6 focused
 days plus the beta cycle.
+
+*Superseded 2026-10-02: rows 1–3 and 6 shipped (09-29, 09-30); row 7's 4.5
+shipped 10-02 and 4.4 is open; there is no beta tag. The order now is the one
+under gate 3.*
 
 ---
 

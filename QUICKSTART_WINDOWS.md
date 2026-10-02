@@ -10,7 +10,7 @@ For the canonical architecture overview and full script reference, see [`README.
 
 | Tool          | Version          | Notes                                                       |
 |---------------|------------------|-------------------------------------------------------------|
-| Node.js       | 22.x (≥ 22.22) or 24.x LTS | CI runs on both; `package.json` declares `engines.node`. Avoid odd-numbered (non-LTS) releases. |
+| Node.js       | 22.x (≥ 22.22.2) or 24.x LTS | CI runs on both; `package.json` declares `engines.node`. Avoid odd-numbered (non-LTS) releases. |
 | npm           | bundled with Node | `package-lock.json` is committed — use `npm`, not yarn/pnpm. |
 | Git for Windows | latest         | Brings `git` and a usable Bash if you want one.             |
 | Modern Chromium-based browser | latest | For `npm run dev` (Edge, Chrome, Brave all work). |
@@ -42,12 +42,12 @@ git  --version
 Open **Windows Terminal** (PowerShell 7+ recommended; classic `powershell.exe` and `cmd.exe` also work). Pick a path without spaces or OneDrive sync if you can — both are fine, just less surprising.
 
 ```powershell
-git clone https://github.com/jgreid/trystero.git
-cd trystero
+git clone https://github.com/jgreid/Trystero.git
+cd Trystero
 npm install
 ```
 
-`npm install` pulls ~400 MB of dev tooling (TypeScript, Vite, Vitest, ESLint, Tailwind, React types). First run takes a minute or two; subsequent installs are near-instant thanks to npm's cache.
+`npm install` pulls ~300 MB of dev tooling (TypeScript, Vite, Vitest, ESLint, Tailwind, React types). First run takes a minute or two; subsequent installs are near-instant thanks to npm's cache.
 
 ## 3. Run the app
 
@@ -130,7 +130,7 @@ npm run bench -- 500                    # tighter numbers (~10 min)
 npm run bench -- 1000                   # the Stage 1 artifact's sample size (~30–60 min)
 npm run bench -- 500 --strategist=full  # full adaptive Strategist budget (~6× slower)
 npm run demo                            # in-process Stage 3 server + 4 bot clients, whist
-npm run demo -- hearts                  # other game: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist | spades | bridge | bridgeImps
+npm run demo -- hearts                  # other game: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist | spades | bridge | bridgeImps | euchre
 npm run demo -- whist quiet             # suppress the per-message trace
 npm run dev                             # Vite dev server (http://localhost:5173)
 npm run ui:build                        # Production bundle into dist/
@@ -139,18 +139,15 @@ npm run bundle:check                    # gzipped chunk-size budgets (after ui:b
 npm run wsdemo -- whist --spectate      # WebSocket transport: 4 bots over real frames + a spectator
 ```
 
-## 6. Key features to check (20-minute manual pass)
+## 6. The manual pass
 
-A clean smoke test of the surface area no headless suite covers. Use the in-app keyboard shortcuts: `?` = welcome / game picker, `,` = settings, `Esc` = close modal, `Tab`/`Shift+Tab` = move focus across the legal cards, `Enter`/`Space` = play the focused card.
-
-1. **All nine games launch.** Cycle through the welcome modal (`?`), play one full hand each of: Sloppy Seconds, Whist, Oh Hell, Hearts, Wizard, Diminishing Whist, Spades, Bridge, Bridge (IMPs).
-2. **Hot-seat handoff.** Settings (`,`) → **Bots** → swap two seats to `human`. Between those seats' turns the `HandoffOverlay` should hide the table.
-3. **Replay.** Finish a hand, click **Replay** on the summary modal, scrub through the tricks.
-4. **Tournament harness.** Settings → **Bots** → all four seats to bots → click **Run 50**. Confirm the cumulative-stats modal opens, with strict / shared-best / shared-worst columns plus means, medians, streaks.
-5. **Settings persistence.** Settings → **Visual** → switch theme to **light**, reload — theme stays. (Backing store: `trystero:v1` in `localStorage`; an in-progress match resumes too.)
-6. **Strategist reasoning peek.** Settings → **Bots** → seat 0 = `strategist`, and on the same tab enable **Show bot reasoning**. The panel should refresh per turn with the top-5 MCTS candidates.
-7. **Speech bubbles.** Leave bot seats on their default strategies and watch the per-personality lines fire across plays, passes, and Hearts queens.
-8. **Production bundle.** `npm run ui:build`, then `npm run ui:preview`, then visit <http://localhost:4173>. Confirms Vite's prod build doesn't mask anything the dev server smooths over.
+The manual checklists have one home: `docs/TESTING.md` ("The local
+checklist", about 40 minutes, and the four-device remote script). On Windows,
+also run the production bundle once — `npm run ui:build`, then
+`npm run ui:preview`, then visit <http://localhost:4173> — so Vite's prod build
+cannot mask anything the dev server smooths over. Keyboard shortcuts: `?` =
+welcome / game picker, `,` = settings, `Esc` = close modal, `Tab`/`Shift+Tab`
+= move focus across the legal cards, `Enter`/`Space` = play the focused card.
 
 ## 7. Key tests to run (what each one guards)
 
@@ -159,9 +156,9 @@ Run the whole suite with `npm test`. The notable files (see `tests/`):
 | Test file                       | What it pins down                                                        |
 |---------------------------------|--------------------------------------------------------------------------|
 | `engine.test.ts`                | Full-hand completion per game, scoring invariants, illegal-move rejection. |
-| `smoke.test.ts`                 | Every non-Strategist bot × every game × 25 hands (1125 hands across 9 games). The big regression net. |
+| `smoke.test.ts`                 | Every non-Strategist bot × every game × 25 hands (1250 hands across 10 games). The big regression net. |
 | `strategist.test.ts`            | Strategist completes every game; reasoning peek; cache invalidation; reward inversion; timeBudgetMs early-exit. |
-| `botStrength.test.ts`           | Tactician > Random (≥35%), Saboteur < Tactician (≤18%), Forecaster > Random (Whist). |
+| `botStrength.test.ts`           | Tactician > Random (≥35%), Saboteur < Tactician (< 18%), Forecaster > Random (Whist); a Spades Tactician pair beats a Random pair and the pre-ROADMAP-5 pair. |
 | `trickWinner.test.ts`           | Wizard precedence, jester-led, effective lead.                           |
 | `legalMoves.test.ts`            | Hearts 2♣ opening, hearts-broken rule, Wizard specials always legal.     |
 | `scoring.test.ts`               | The base scoring pipelines, shoot-the-moon, hook-rule miss. (Bridge/Spades scoring: `bridgeScoring`, `bridgeImpScoring`, `spadesSandbags` tests.) |
@@ -175,10 +172,10 @@ Run the whole suite with `npm test`. The notable files (see `tests/`):
 | `wire/view.test.ts`             | `PlayerView` hides opponents' hands; passing-phase selection masking.    |
 | `wire/validate.test.ts`         | `validateMove` rejection codes (`not-your-turn` / `illegal-move`).       |
 | `server/inProcessServer.test.ts`| Stage 3 reference server: handshake, validation, full match via wire.    |
-| `handoff.test.ts`               | UI hot-seat handoff overlay logic. (UI tsconfig project.)                |
-| `persistence.test.ts`           | `localStorage` blob round-trip; resume after reload. (UI.)               |
-| `replay.test.ts`                | Replay scrubber state. (UI.)                                             |
-| `tournament.test.ts`            | Tournament harness aggregates. (UI.)                                     |
+| `handoff.test.ts`               | UI hot-seat handoff overlay logic (typechecked with the UI tsconfig; runs in Node). |
+| `persistence.test.ts`           | `localStorage` blob round-trip; resume after reload (runs in Node).      |
+| `replay.test.ts`                | The replay recorder's snapshot key and progress ordinal (redeal detection). |
+| `tournament.test.ts`            | Tournament harness aggregates (runs in Node).                            |
 
 To run just one file:
 
@@ -186,7 +183,7 @@ To run just one file:
 npx vitest run tests/engine.test.ts
 ```
 
-For the nine Playwright specs — `smoke` (welcome modal mounts, `Begin` advances, `,` opens settings, `?` reopens welcome), `games` (all nine reach the table), `persistence`, `bridge` (auction → dummy → play), `local` (hot-seat, settings across a reload, replay, next hand, match end), `a11y` (axe), `botWorker` (bots off the main thread), `mobile` (the phone project) and `remote` (invite link → bot-filled table; this one starts `bin/e2e-room-server.ts` on port 8788, so expect a second firewall prompt):
+For the nine Playwright specs — `smoke` (welcome modal mounts, `Begin` advances, `,` opens settings, `?` reopens welcome), `games` (all ten reach the table), `persistence`, `bridge` (auction → dummy → play), `local` (hot-seat, settings across a reload, replay, next hand, match end), `a11y` (axe), `botWorker` (bots off the main thread), `mobile` (the phone project) and `remote` (invite link → bot-filled table; this one starts `bin/e2e-room-server.ts` on port 8788, so expect a second firewall prompt):
 
 ```powershell
 npm run test:e2e:install   # first time only

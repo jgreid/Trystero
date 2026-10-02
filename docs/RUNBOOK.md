@@ -2,56 +2,84 @@
 
 This is for the person running a deployment: the Cloudflare Worker, its
 Durable Objects and the Pages UI. For the wire protocol and the Worker's
-design, see [`STAGE3_PROTOCOL.md`](../STAGE3_PROTOCOL.md); its "Deploying"
-section covers the one-time setup.
+design, see [`STAGE3_PROTOCOL.md`](../STAGE3_PROTOCOL.md); the tester kit is
+[`TESTING.md`](./TESTING.md).
 
 ## Before the first deploy (V3_RELEASE_READINESS gate 3)
 
-The one-time setup is the four steps under "Deploying" in STAGE3_PROTOCOL
-(the Pages project, the two secrets, `PAGES_PROJECT` + `DEPLOY_ENABLED`, the
-`production` and `staging` environments with `VITE_LOBBY_URL` and
-`APP_ORIGIN`), plus the admin token per environment, without which the purge
-route below does not exist:
+Nothing on the account side has run yet: the deploy workflow has only ever
+been skipped (`DEPLOY_ENABLED` unset), and PR CI rehearses only the Worker
+bundle (`wrangler deploy --dry-run` for both environments, without the
+`--var`s) and the UI build under the bundle budgets. The `--var`s and a
+`VITE_LOBBY_URL` build were exercised by hand on 2026-09-30.
+
+Do these in order. Terms: **`<account>`** is the account's `workers.dev`
+subdomain (Cloudflare dashboard → Workers & Pages → Overview → "Your
+subdomain"; a fresh account chooses one there first). **`<project>`** is the
+Pages project name; the hostname `pages project create` prints is the one to
+use (it may carry a suffix). `CLOUDFLARE_ACCOUNT_ID` is on the dashboard's
+Overview sidebar.
+
+1. **Tooling, once.** `cd worker && npm ci && npx wrangler login`.
+2. **The Pages project.** `npx wrangler pages project create <project>
+   --production-branch main` (from `worker/`). Note the hostname it prints.
+3. **An API token.** Dashboard → My Profile → API Tokens → Create Token →
+   Custom, scopes *Workers Scripts: Edit*, *Cloudflare Pages: Edit*,
+   *Account Settings: Read*, this account. Store it as the repository
+   **secret** `CLOUDFLARE_API_TOKEN`; store the account id as the secret
+   `CLOUDFLARE_ACCOUNT_ID`.
+4. **Repository variables.** `PAGES_PROJECT` = `<project>`;
+   `DEPLOY_ENABLED` = `true` (exactly that string; until it is set every run
+   of the Deploy workflow skips, so set it **before** pushing the tag).
+5. **GitHub environments** `production` and `staging`, each with the
+   variables `VITE_LOBBY_URL` (that environment's Worker:
+   `https://trystero.<account>.workers.dev` and
+   `https://trystero-staging.<account>.workers.dev`) and `APP_ORIGIN` (that
+   environment's UI origin, **exactly** as the browser sends it: scheme and
+   host, no path, no trailing slash — `https://<project>.pages.dev` and
+   `https://staging.<project>.pages.dev`). The origin check is an exact match,
+   so a wrong value refuses every player with 403. A missing value fails the
+   run with a message naming it.
+6. **Deploy.** The next push to `main` deploys staging. The `v3.0.0` tag
+   deploys production: `git tag v3.0.0 && git push origin v3.0.0`. A tag
+   pushed before step 4 was skipped; deploy it with Actions → Deploy → Run
+   workflow → the tag, target `production`.
+7. **The admin token, per environment, after that environment's first
+   deploy** (the purge route does not exist without it):
+
+   ```sh
+   cd worker
+   TOKEN=$(openssl rand -hex 32)      # keep it in your password manager
+   printf '%s' "$TOKEN" | npx wrangler secret put ADMIN_TOKEN --env staging
+   printf '%s' "$TOKEN" | npx wrangler secret put ADMIN_TOKEN            # production
+   ```
+
+Then the checks (gate 3.2), from any machine. `W` is the Worker, `UI` its
+Pages origin; curl must be forced to HTTP/1.1 for the upgrade checks, because
+over HTTP/2 it drops the `Upgrade` header and the Worker answers 426 instead:
 
 ```sh
-cd worker
-npx wrangler secret put ADMIN_TOKEN --env staging
-npx wrangler secret put ADMIN_TOKEN            # production
-```
-
-Everything the workflow does short of talking to Cloudflare was rehearsed on
-2026-09-30 and is rehearsed by PR CI on every push: `wrangler deploy
---dry-run` for both environments with the workflow's `--var`s (the Durable
-Object binding, `ALLOWED_ORIGINS`, `APP_VERSION`, `GIT_SHA`), and the UI
-build with a `VITE_LOBBY_URL` baked in under the bundle budgets. Nothing on
-the account side has run yet.
-
-Once `DEPLOY_ENABLED` is set, the next push to `main` deploys staging.
-Gate 3.2 is the following, from any machine (`W` is the staging Worker,
-`UI` its Pages origin):
-
-```sh
-W=https://trystero-staging.<account>.workers.dev
-UI=https://staging.<project>.pages.dev
-curl -s $W/healthz                                   # version + sha of the push
-curl -si -H "Origin: https://evil.example" -H "Upgrade: websocket" \
-  "$W/match/whist/anything/ws?playerId=p" | head -1   # HTTP 403: a foreign origin
-curl -si -H "Origin: $UI" -H "Upgrade: websocket" \
-  "$W/match/whist/anything/ws?playerId=p" | head -1   # HTTP 404: a room nobody issued
+W=https://trystero-staging.<account>.workers.dev      # or trystero.<account> for production
+UI=https://staging.<project>.pages.dev                # or <project>.pages.dev
+curl -s $W/healthz                                    # {"ok":true,"version":"3.0.0","sha":"<7 chars>","ts":…}
+curl -si --http1.1 -H "Connection: Upgrade" -H "Upgrade: websocket" \
+  -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \
+  -H "Origin: https://evil.example" "$W/match/whist/anything/ws?playerId=p" | head -1   # HTTP 403: a foreign origin
+curl -si --http1.1 -H "Connection: Upgrade" -H "Upgrade: websocket" \
+  -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \
+  -H "Origin: $UI" "$W/match/whist/anything/ws?playerId=p" | head -1                   # HTTP 404: a room nobody issued
 curl -s -H "Origin: $UI" "$W/api/lobby/create-match?game=hearts&bots=1"
 #   {"matchId":"…","url":"wss://…/match/hearts/…/ws?bots=1","game":"hearts","bots":1}
-npx wrangler tail --env staging                      # one JSON line per create-match and upgrade
+npx wrangler tail --env staging                       # one JSON line per create-match and upgrade
 ```
 
-Open `$UI`, pick a game, **Play online with 1 friend** → the table waits with
-an invite; open the invite on a phone. Then run the four-device script in
-[`TESTING.md`](./TESTING.md) with the tail open and record each step in its
-table (gate 3.3), tally the first week's lines once by hand (gate 3.4, the
-tally table is in TESTING.md too), and tag:
-
-```sh
-git tag v3.0.0-beta.1 && git push origin v3.0.0-beta.1   # deploys production
-```
+`version` is the package version and `sha` the deployed commit's first seven
+characters; Settings → Rules in the UI shows the same pair, and the two
+should match. Open `$UI`, pick a game, **Play online** with 1 friend →
+**create table** → the table waits with an invite; open the invite on a
+phone. Then fill the URL into `TESTING.md`, run its remote script with the
+tail open and record each step in its table (gate 3.3), and tally weekly
+(gate 3.4, below).
 
 ## Is it up, and which build is it?
 
@@ -60,9 +88,10 @@ curl -s https://<worker-host>/healthz
 # {"ok":true,"version":"3.0.0","sha":"abc1234","ts":…}
 ```
 
-`version` and `sha` come from the deploy workflow. `dev` / `unknown` means
-the Worker was deployed by hand without `--var APP_VERSION:… --var GIT_SHA:…`.
-The UI's Welcome modal shows its own version, and the two should match.
+`dev` / `unknown` means the Worker was deployed by hand without
+`--var APP_VERSION:… --var GIT_SHA:…` (STAGE3_PROTOCOL "Deploying" has the
+by-hand command with every `--var`; without `ALLOWED_ORIGINS` the Worker
+refuses every origin).
 
 ## Watching the logs
 
@@ -71,17 +100,36 @@ cd worker
 npx wrangler tail                    # production
 npx wrangler tail --env staging      # staging
 npx wrangler tail --search <matchId> # one room
-npx wrangler tail --format json | jq 'select(.logs[0].message[0] | contains("\"evt\":\"upgrade\""))'
+npx wrangler tail --format json | jq -c '.logs[].message[0] | fromjson? | select(.evt=="upgrade")'
 ```
 
 Every line is one JSON object with an `evt` field; the table of events is in
-STAGE3_PROTOCOL ("Logs"). Rooms are named `gameId:matchId`, and the
-`matchId` is the second-to-last segment of the invite's room URL. Players
-appear as an 8-hex-digit `player` tag, never as their id: the id is the
-player's only credential.
+STAGE3_PROTOCOL ("Logs"). Rooms are named `gameId:matchId`; to get the
+`matchId` from an invite, URL-decode its `ws=` value — the id is the segment
+before `/ws`. Players appear as an 8-hex-digit `player` tag, never as their
+id: the id is the player's only credential. Times are UTC, as in the
+diagnostics block testers paste.
 
-Workers Logs (`[observability]` in `wrangler.toml`) keeps the same lines,
-searchable in the Cloudflare dashboard, when nobody was tailing at the time.
+`wrangler tail` is live only. Workers Logs (`[observability]` in
+`wrangler.toml`) keeps the same lines in the dashboard, searchable, for the
+plan's retention window — a few days on the Free plan — so tally before the
+week's lines age out, or save a tail to a file. A `socket-close` for a room
+that has already released carries `room: null`, so a `--search <matchId>`
+misses it.
+
+## The weekly tally (gate 3.4, G3)
+
+One row per cycle in `TESTING.md` "For the host". The line behind each
+column:
+
+| Column | Count |
+|---|---|
+| created | `create-match` lines with `status: 200` (rooms, including never-joined ones and every "play again") |
+| completed | `match-over` lines |
+| abandoned | `abandon` lines with `over: true` |
+| stand-ins | `stand-in` lines, one per (room, seat) per hand — a restore after an eviction logs the same stand-in again |
+| reconnects | `rejoin` lines, plus `join` lines whose `player` tag already appeared in that room (a page reload joins again rather than rejoining) |
+| groups, stalls, open P0/P1, crash reports | from the issues and the testers' tables, not the log |
 
 ## "A friend couldn't join"
 
@@ -91,79 +139,86 @@ its `status`:
 
 1. **`403`: the origin is not allowed.** The line's `origin` is the page they
    opened. If it is the real UI, it is missing from `ALLOWED_ORIGINS`, which
-   comes from the environment's `APP_ORIGIN` variable in GitHub. A preview
-   deployment or `localhost` build is refused by design. No `upgrade` line at
-   all means their browser never reached the Worker: a wrong server address
-   in Settings → Network, or a network that blocks WebSockets.
-2. **`404`: the room does not exist.** There is a `room-refused` line with
-   `reason: not issued`. Either the URL was typed by hand or truncated when
-   it was shared, or the room was purged after 24 h idle. Create a new match.
-3. **`101` but no seat.** The upgrade worked; look at the room's next lines.
+   comes from the environment's `APP_ORIGIN` variable in GitHub (exact
+   match: scheme and host). A preview deployment or `localhost` build is
+   refused by design. A `room-refused` line with `reason: bot id` means the
+   URL carried one of the room's own fill-bot ids. No `upgrade` line at all
+   means their browser never reached the Worker: a wrong server address in
+   Settings → Network, or a network that blocks WebSockets.
+2. **`404`: the room does not exist.** With a `room-refused` line
+   (`reason: not issued`), the URL was typed by hand or truncated when it
+   was shared, or the room was purged after 24 h idle: create a new match.
+   Without one, the game id in the URL is not a shipped game.
+3. **`400`**: the `playerId` is missing or over 64 characters; **`426`**:
+   no `Upgrade` header (a plain browser visit to the room URL, or curl over
+   HTTP/2).
+4. **`429`**: that IP opened more than 60 connections to that room in a
+   minute, usually a reconnect loop or a script.
+5. **`503`** with a `room-full` line: 32 player sockets (or, with
+   `role: spectator`, 32 watchers) are already open. Watchers never use the
+   players' allowance.
+6. **`101` but no seat.** The upgrade worked; look at the room's next lines.
    A `join` with `seat: null` means the table was full: four seats bound
    (`seated: 4`). They can open the spectator link instead, or wait for a
    player to leave. A seated player who dropped keeps their seat, and their
-   `rejoin` reclaims it from the same browser. `429` on the upgrade means
-   one IP opened more than 60 connections in a minute, usually a reconnect
-   loop or a script. `503` with a `room-full` line means 32 player sockets
-   (or, with `role: spectator`, 32 watchers) are already open. Watchers never
-   use the players' allowance.
+   `rejoin` reclaims it from the same browser.
 
 Also useful:
-- `stand-in` / `stand-down`: a player went away for 90 s and a bot took the
-  seat, then they came back.
+- `stand-in` / `stand-down`: a player went away for 90 s (or sent `leave`
+  mid-match, which gets a stand-in at once) and a bot took the seat, then
+  they came back.
 - `stand-in-deferred`: a player went away for 90 s but nobody else is at the
   table (no other human connected, no spectator), so the table waits for
   them instead of having bots play it out; the takeover happens the moment
   someone arrives.
-- `room-refused` with `reason: bot id`: an upgrade carried one of the room's
-  own fill-bot ids (they are credentials for those seats and never leave the
-  Worker); it was refused with 403.
 - `room-woken`: a hibernated room (quiet, sockets still open) came back into
   memory for the next message. Normal; `restored: false` means it had no
   record (only watchers).
 - `socket-idle` and a close `1001 idle timeout`: a socket sent nothing, not
   even the 45 s keepalive, for 10 minutes (usually a phone that slept or
   lost its network without closing). The player's seat is away and their
-  reconnect resumes it.
-- `socket-close` with code `1008`: a client sent another player's id.
-- `1009`: a frame over 64 KB.
-- `1008 too many messages`: a socket sent more than its budget (a 40-message
-  burst, then 20/s); a `rate-limited` line names it.
-- `1011 storage unavailable`: a record write failed and the room dropped
-  itself so the clients reload the last good state; look for
-  `persist-failed`.
-- `1011`: a server error; look for the `handle-threw` line with its
-  `stateVersion`.
+  reconnect resumes it. Until that sweep, a phone that went silent without
+  closing its connection still reads as connected to the others — which is
+  why the tester kit asks how long AWAY took to appear.
+- Close codes: `1000 match over` (a finished match releases the room a
+  minute later) and `1000 room purged`; `1001 idle timeout`; `1003 decode
+  failed: <code>` (a frame the schema rejects; for
+  `wire-version-mismatch` an `error` frame goes first so the browser offers
+  "reload" — a `decode-failed` line names the code); `1008 playerId
+  mismatch` (a client sent another player's id; `player-mismatch` line),
+  `1008 spectator socket cannot take a seat`, `1008 too many messages` (a
+  40-message burst, then 20/s; a `rate-limited` line names it); `1009`: a
+  frame over 64 KB; `1011 storage unavailable` (a record write failed and
+  the room dropped itself so the clients reload the last good state; look
+  for `persist-failed`), `1011` otherwise a server error (look for the
+  `handle-threw` line with its `stateVersion`); `4000 superseded`: the same
+  player opened the table in another tab, which took the seat.
 
 ## Purging a room
 
 A room forgets itself 24 h after it was last used. To forget one now (a
-stuck table, or a room URL that leaked), set an admin token once per
-environment:
-
-```sh
-cd worker
-npx wrangler secret put ADMIN_TOKEN                 # production
-npx wrangler secret put ADMIN_TOKEN --env staging
-```
-
-and then:
+stuck table, or a room URL that leaked), with `ADMIN_TOKEN` set as above:
 
 ```sh
 curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
   "https://<worker-host>/admin/purge?game=<gameId>&match=<matchId>"
 # 204: sockets closed with "room purged"; the record and the issued
-# marker are deleted; the room URL now answers 404.
+# marker are deleted; the room URL now answers 404. (Purging a room that
+# was never issued is also 204.)
 ```
 
-Without `ADMIN_TOKEN` the route does not exist (`404`). The purge shows in
-the tail as `purge` (the Worker) and `room-purged` (`reason: admin`).
+Without `ADMIN_TOKEN` the route does not exist (`404`); a wrong token is
+`401`, anything but POST `405`, a bad game or match id `400`, a failed
+delete `500`. The purge shows in the tail as `purge` (the Worker, with the
+status) and `room-purged` (`reason: admin`).
 
 ## Rolling back
 
 Redeploy an earlier tag: in the Deploy workflow's "Run workflow" dialog, pick
-the tag and `production`. You can also run `npx wrangler rollback` in
-`worker/`, and use the Pages dashboard's "Rollback" for the UI. Live rooms
-survive a Worker redeploy (each Durable Object restores from its record on
-the next connection). Browsers still running an older wire version see a
-version mismatch and are asked to reload.
+the tag and `production`. You can also run `npx wrangler rollback`
+(`--env staging` for staging) in `worker/`, and use the Pages dashboard's
+"Rollback" for the UI. Live rooms survive a Worker redeploy (each Durable
+Object restores from its record on the next connection). Browsers running
+another wire version than the Worker are told to reload on their next
+handshake — so roll the UI and the Worker back together across a wire
+version change.

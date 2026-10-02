@@ -12,27 +12,32 @@ were removed; numbering starts at 3 so CHANGELOG references stay valid.*
 > The next release is **3.0.0**, a hardening release for user testing; its
 > plan lives in [`V3_HARDENING_PLAN.md`](./V3_HARDENING_PLAN.md) and takes
 > precedence over the sequencing here. Items 5–8 below are the 3.1+ content
-> roadmap.
+> roadmap. *(Superseded by the 2026-10-02 update below.)*
 
-> **Update 2026-10-02, 3.0.0 released.** The owner chose to tag before the
-> beta: 3.0.0 carries the hardening plan's A–F, the readiness review's gates
-> 1, 2 and 4, seat names (R23), and the content that landed on the way —
-> items 5 and 6 (a partner-aware Spades Tactician, the card-ranking seam,
-> Euchre on wire v4) and the first of item 7 (the live sandbag counter).
-> Gate 3's deployed four-device run and the testing cycle now run on the
-> release, tracked in [`docs/TESTING.md`](./docs/TESTING.md); what they find
-> is 3.0.x. The rest of item 7 and item 8 are the **3.1** content roadmap.
+> **Update 2026-10-02, 3.0.0 cut.** The owner chose to tag before the beta.
+> 3.0.0 (dated in the CHANGELOG; the `v3.0.0` tag follows the release PR's
+> merge and gate 3.1's Cloudflare setup, see `V3_RELEASE_READINESS.md` gate
+> 3 for the order) carries the hardening plan's A–F, the readiness review's
+> gates 1, 2, 4.1–4.3 and 4.5, seat names (readiness review R23), and the
+> content that landed on the way — items 5 and 6 (a partner-aware Spades
+> Tactician, the card-ranking seam, Euchre on wire v4) and the first of
+> item 7 (the live sandbag counter). Gate 3's deployed four-device run and
+> the testing cycle run on the release, tracked in
+> [`docs/TESTING.md`](./docs/TESTING.md); what they find is 3.0.x. The rest
+> of item 7 and item 8 are the **3.1** content roadmap.
 
 ## Where 3.0.0 leaves us
 
-- Ten games (Euchre the tenth, on the card-ranking seam), six bots that play
-  for their partner in Spades, exact double-dummy Bridge, a full game-rules
-  audit with every finding closed.
+- Ten games (Euchre the tenth, on the card-ranking seam), six bots (in
+  Spades the Tactician plays for its partner and the search bots charge each
+  bag its cost), exact double-dummy Bridge, a full game-rules audit with
+  every finding closed.
 - Remote play works end-to-end against the Cloudflare Worker: connect, bot
   fill, invite links — and, since 2.4.0, it has the beats of the local table
   (trick hold, hand summary), spectator links, and Durable Object persistence
   and hibernation, so a Worker restart no longer drops a live table.
-- CI is green on every job, including the weekly bench gate; the toolchain is
+- CI is green on every job; the bench gate last ran by hand on 2026-10-01
+  with all 19 rows on their baselines; the toolchain is
   current (ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4, TypeScript 7,
   zod 4, Node 22/24).
 
@@ -48,7 +53,8 @@ layout, failure states with a way forward, bots off the main thread) and F
 (honest e2e, tiered CI, the bench gate). The 2026-09-28 readiness review
 (`V3_RELEASE_READINESS.md`) added the second-tab, sleeping-phone and
 lone-player fixes, the tester kit (`docs/TESTING.md`) and the report-a-problem
-link. The content items below (5–8) build on it.
+link. Items 3–6 below are shipped and kept for their design notes; the rest
+of item 7 and item 8 are the 3.1 content roadmap.
 
 ---
 
@@ -59,7 +65,7 @@ remote mode from "demonstrably works" to "the way you play with friends".
 
 ### 3a. Pacing — the beats server pushes erase
 
-> **Status: shipped** (after 2.4.0, see CHANGELOG "Unreleased"). Implemented
+> **Status: shipped** (after 2.4.0, see CHANGELOG 3.0.0). Implemented
 > as designed below, with one refinement: the next hand is dealt eagerly at
 > the hand-ending move and only its commit + broadcast is deferred, so the
 > timer can never throw and the RNG order is identical to the synchronous
@@ -126,7 +132,7 @@ completes; no change to `WIRE_VERSION`.
 ### 3b. Worker state persistence (then hibernation)
 
 > **Status: phases 1–2 shipped** (snapshot/restore + Durable Object
-> integration, see CHANGELOG "Unreleased"). Two refinements over the design
+> integration, see CHANGELOG 3.0.0). Two refinements over the design
 > below: restore happens lazily in `fetch` (the first connection after a
 > restart) rather than in the constructor, which also serves the idle-evicted
 > case; and the idle sweep keeps the record (purged after 24 h of silence)
@@ -229,7 +235,7 @@ asserts the trick beat.
 
 ## 4. Dependency refresh
 
-> **Status: shipped in full** (see CHANGELOG "Unreleased"): tooling (4.1),
+> **Status: shipped in full** (see CHANGELOG 3.0.0): tooling (4.1),
 > runners (4.2), and the framework majors (4.3) — React 19, Tailwind 4,
 > TypeScript 7 and zod 4, one PR each. Deviations from the plan below: the
 > lockfile had to be regenerated for the runner majors to resolve together;
@@ -323,14 +329,15 @@ Partners do not coordinate bids or plan play around each other's contracts.
   there) and add "third hand high, second hand low" as a default when no
   better information exists.
 - *Reward for search bots.* `bots/reward.ts` `terminalReward` reads hand
-  scores only, so Forecaster/Strategist value every Spades bag at +1 (audit
-  note 34). Add the sandbag penalty to the per-hand reward as an expected
+  scores only, so Forecaster/Strategist value every Spades bag at +1
+  (GAME_RULES_AUDIT note 34). Add the sandbag penalty to the per-hand reward as an expected
   cost per bag (`−10 × bags/10` smoothed), so MC bots stop hunting bags.
 
 **Tests.** Extend `botStrength.test.ts` with a Spades partnership row
 (team-aware Tactician pair vs plain Tactician pair, ≥ 60 % match-win share at
 N=30) and a nil-cover scenario test on a fixed deal. Bench: add a Spades row
-to `empirical-ladder.ts` with a fresh baseline (the Stage 1 artifact (artifact v3.0) published no target for it).
+to `empirical-ladder.ts` with a fresh baseline; the Stage 1 artifact
+published no Spades target.
 
 **Effort.** 2–3 days. Ships as one PR; the reward change is a separate
 commit so its bench effect is attributable.
@@ -347,8 +354,11 @@ commit so its bench effect is attributable.
 > turn-down, name, stick the dealer — no redeal, since `applyMove` has no
 > PRNG), the `trumpCall` move, `maker` on the hand state, wire v4, a
 > `TrumpPicker`, and the Tactician's "two trumps and an off-ace" call shared
-> by the search bots. Not in v1: going alone, and the bots' table memory
-> still counts the left bower in its printed suit.
+> by the search bots. Shipped as one `ranking` field rather than the two
+> below, one `trumpCall` move, no redeal, and no v3 → v4 shim (a v3 client
+> cannot read v4; it reloads). Not in v1: going alone, and the bots' table
+> memory still counts the left bower in its printed suit and assumes 13
+> cards a suit.
 
 **Why.** Highest single-game appeal on the roadmap, and the first real test
 of the engine's game-agnostic claim: the bowers change *which suit a card
@@ -362,7 +372,7 @@ belongs to*, which `trickWinner` and `mustFollowLead` currently take from
   `legalMoves.mustFollowLead` call it instead of reading `card.suit`. Rank
   ordering needs a companion `GameDef.rankValue?: (card, trump) => number`
   so the right bower outranks the left bower outranks the ace. Both default
-  to today's behavior, so the eight existing games are byte-identical
+  to today's behavior, so the nine existing games are byte-identical
   (assert via the existing smoke + serialization suites, and a new
   differential test that runs every existing game's fixtures through the
   seam-aware path and the frozen old path).
@@ -393,14 +403,15 @@ game PR second.
 ## 7. Smaller game-content items (any order, each a half-day to a day)
 
 - **Spades blind nil** — bid becomes `{ tricks, blind }`; ±200; a UI toggle
-  in `BidPicker` before the hand is revealed. Touches wire (`Bid` shape), so
-  pair it with Euchre's `WIRE_VERSION` bump.
+  in `BidPicker` before the hand is revealed. Touches wire (`Bid` shape): it
+  needs its own bump (v5), which once 3.0.0 is deployed means a reload for
+  open tables.
 - **Live sandbag counter** in the Spades scoreboard from `match.aux.bags` —
   *shipped 2026-09-30* (`BagsBadge` in the score column).
 - **Hearts variants** as settings-gated scoring stages: Omnibus (J♦ = −10,
   interacts with the moon check) and shoot-the-sun.
 - **Tournament harness realism** — the harness plays every hand as hand #1
-  (audit note 31), so dealer never rotates and Diminishing Whist only ever
+  (GAME_RULES_AUDIT note 31), so dealer never rotates and Diminishing Whist only ever
   plays 7-card hands. Drive full matches instead; report per-match wins.
 - **Double-dummy solver Phases 2–4** (`DD_SOLVER_PLAN.md`): quick-tricks
   bounds, rank normalization, move ordering. Only worth it if Bridge bot
@@ -429,8 +440,6 @@ game PR second.
 | 4.3 | React 19 / Tailwind 4 / TypeScript 7 / zod 4 — **shipped** | 4.2 | 1–2 d |
 | 5 | Partner-aware bots + bag-aware reward — **shipped** (Spades Tactician, `spadesSeatReward`, the Spades bench row) | — | 2–3 d |
 | 6 | Euchre — **shipped** (seam, then the game; wire v4) | 5 optional | 4–6 d |
-| 7 | Small content items | 6 for the wire bump | 0.5–1 d each |
+| 7 | Small content items — sandbag counter **shipped**; blind nil, Hearts variants, harness realism, DD phases open | blind nil needs its own wire bump | 0.5–1 d each |
 | 8 | Deferred | 6 | — |
 
-Items 3 and 4 are independent and can run in parallel branches; 4.1 is
-cheap enough to go first regardless.

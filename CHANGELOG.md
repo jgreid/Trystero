@@ -11,32 +11,70 @@ Nothing yet.
 ## 3.0.0 — 2026-10-02
 
 The hardening release: remote play that survives real people, and the
-evidence that it does. Remote play gets the beats the local engine imposes —
-a pause on the resolved trick, a readable hand summary — plus spectator
-links, Durable Object persistence and hibernation (a Worker restart or an
-eviction no longer drops a live table), seat presence with a 90 s grace and a
-stand-in bot for an absent seat (the table waits instead when nobody else is
-there), leave / abandon / rematch and a per-room identity, seat names, a
-reconnect that never gives up and stops only when another tab takes the
-seat, a keepalive that notices a dead socket, and an escape from a room that
-no longer exists. The UI gets a phone layout (portrait and sideways),
-failure states with a way forward, copy-diagnostics and a report-a-problem
-link, bots off the main thread, and a tester kit (`docs/TESTING.md`). The
-Worker is locked down (origin allowlist, per-IP and per-socket limits,
-structured logs, an admin purge) and deploys from a tag. Tests and CI report
-the truth: honest e2e, a fast/slow tier, mobile and remote Playwright
-projects, a bench gate on three seeds, coverage floors. The toolchain is
-brought current: ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4,
-TypeScript 7, zod 4, Node 22/24. On the way to the tag the release also
-took the content that landed after its heading was first written: a
-partner-aware Spades Tactician and a bag-charged search-bot reward, the
-card-ranking seam and **Euchre** as the tenth game (wire v4 — a bump that
-costs nothing before the first deployment), and a live sandbag counter. The
-review behind it is `V3_HARDENING_PLAN.md`; the readiness review and its
-gates, `V3_RELEASE_READINESS.md`. The tag precedes the beta by the owner's
-decision of 2026-10-02: gate 3 (a deployed origin exercised by four
-devices) and the testing cycle run on 3.0.0 as released, and what they find
-is 3.0.x.
+evidence that it does.
+
+- **Remote play:** the beats the local engine imposes (a pause on the
+  resolved trick, a readable hand summary); spectator links; Durable Object
+  persistence and hibernation (a Worker restart or an eviction no longer
+  drops a live table); seat presence with a 90 s grace and a stand-in bot for
+  an absent seat (the table waits instead when nobody else is there); leave /
+  abandon / rematch and a per-room identity; seat names; a reconnect that
+  never gives up and stops only when another tab takes the seat or the match
+  is over; a keepalive that notices a dead socket; an escape from a room that
+  no longer exists.
+- **UI:** a phone layout (portrait and sideways), failure states with a way
+  forward, copy-diagnostics and a report-a-problem link, bots off the main
+  thread, and a tester kit (`docs/TESTING.md`).
+- **Worker:** locked down (origin allowlist, per-IP and per-socket limits,
+  structured logs, an admin purge) and deployed from a tag.
+- **Tests and CI:** honest e2e, a fast/slow tier, a mobile Playwright project
+  and a remote-play spec, a bench gate on three seeds, coverage floors.
+- **Toolchain:** ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4,
+  TypeScript 7, zod 4, Node 22/24.
+- **Content folded in before the tag:** a partner-aware Spades Tactician and
+  a bag-charged search-bot reward; the card-ranking seam and **Euchre** as the
+  tenth game (wire v4, a bump that costs nothing before the first
+  deployment); a live sandbag counter.
+
+**Release process.** By the owner's decision of 2026-10-02 the tag precedes
+the beta: gate 3 (four devices on a deployed origin) and the testing cycle
+run on 3.0.0 as released, and their fixes ship as 3.0.x. The review behind
+the release is `V3_HARDENING_PLAN.md`; the readiness review and its gates,
+`V3_RELEASE_READINESS.md`.
+
+### Fixed — the test programme's loose ends (2026-10-02)
+
+- **An old browser is told to reload.** The Worker answered a handshake at
+  another wire version with a bare `1003` close, which the browser retried
+  forever; it now sends `error wire-version-mismatch` first, like `WsServer`,
+  so the "reload" banner appears after every deploy that bumps the wire
+  version and every rollback across one. Test: `worker/matchRoom.test.ts`.
+- **A finished match is one log line.** `match-over` is logged when a match
+  plays out, so the weekly tally can count completed matches (an `abandon`
+  already had its own line). Test: `worker/matchRoom.test.ts`.
+- **The connection-details panel shows the player tag, not the key.** The
+  raw player id — the only key to a seat — no longer appears on screen, so a
+  screenshot of the panel leaks nothing; the diagnostics block never carried
+  it.
+- **The end-of-match line names the seat** ("Match ended early by Zoë.")
+  instead of "Seat 2" when a name is set, like the rest of the table. Test:
+  `ui/remoteApp.test.tsx`.
+- **The documents, reviewed for the four Cs** (clear, concise, correct,
+  complete) against the code, with the tester kit first: `docs/TESTING.md`
+  is rewritten around what the UI does (a three-friend table has no bots and
+  deals when the fourth sits; the watch link exists only before the deal; a
+  second tab and a second browser are different cases; the remote script is
+  runnable in order, with a regroup after "play again" and the lone-player
+  case from the Network tab; a host section with the release order, a
+  severity scale, pass/fail rules, the stall definition, the log line behind
+  each tally column and a browser matrix). `docs/RUNBOOK.md` gains a complete
+  first-deploy list (the workers.dev subdomain, the token, `DEPLOY_ENABLED`
+  before the tag, the admin token after the first deploy), HTTP/1.1 curl
+  checks, the tally procedure and the missing close codes. STAGE3_PROTOCOL
+  carries wire v4 and the error codes as the server applies them; ROADMAP,
+  the hardening plan and the readiness review agree on one order to the tag;
+  README, the quickstart and the templates match the registry and the
+  scripts; the historical plans carry banners.
 
 ### Added — a live sandbag counter (ROADMAP 7)
 
@@ -169,7 +207,8 @@ is 3.0.x.
   recorded 2026-09-30 at the gate's N, seeds and budget: 94.9 % pooled, 95 %
   CI [93.8, 96.0], per seed 95.4 / 94.2 / 95.2. The other eighteen rows
   reproduce their 2026-09-27 baselines bit-for-bit (the change is gated to
-  games that declare `partnerships`).- **The search bots' Spades reward charges every bag its expected cost.**
+  games that declare `partnerships`).
+- **The search bots' Spades reward charges every bag its expected cost.**
   `spadesSeatReward` (`src/modules/scoring.ts`, wired through
   `botHints.seatReward`) is the hand score minus 10 per bag the seat's team
   took this hand — the sandbag penalty spread over its threshold — so an
@@ -198,7 +237,8 @@ is 3.0.x.
   --dry-run` with the workflow's `--var`s; the UI build with a
   `VITE_LOBBY_URL` under budget) and the gate 3.2 checks as `curl` commands
   (`/healthz`, a foreign `Origin` → 403, an unissued room → 404, create-match,
-  the tail), then the four-device script, the tally and the beta tag.
+  the tail), then the four-device script and the tally (run on the released
+  3.0.0, since the tag now comes first).
 
 ### Added — seat names (V3_RELEASE_READINESS R23)
 
@@ -261,7 +301,7 @@ missing:
   reconnects on a fresh socket and plays a card through it.
 - `tests/ui/mockWebSocket.ts`: `simulateClose(code, reason)` delivers a late
   close with any code; its silence on keepalives is the swallowed-ping dial.
-  The PR template's checklist names the bench gate for `src/bots` and
+- The PR template's checklist names the bench gate for `src/bots` and
   `src/games` changes (§5.7).
 
 ### Added — the tester kit and a report-a-problem link (V3_RELEASE_READINESS gate 4)
@@ -347,7 +387,8 @@ missing:
   while a lazy engine loads, so a slow phone on a slow network is a wait,
   not a stall. A `?seed=` match no longer overwrites the saved match.
 - Not done here: seat names (R23) need the server to carry a name per seat,
-  an additive wire field; a small cross-layer PR of its own.
+  an additive wire field; a small cross-layer PR of its own — shipped later
+  in this release (see "seat names" above).
 - Tests: `ui/webSocketTransport.test.ts` (a 4000 close before and after the
   first open, any other code still reconnects, the keepalive deadline and
   what clears it, the foreground keepalive, `close()` disarms it),
@@ -538,7 +579,7 @@ missing:
   match, as before — and a record the server can't restore is discarded and
   the room boots fresh instead of wedging. Hibernation remained future work
   at this point (the room's timers would need re-deriving on wake); it
-  shipped later in this release — see "the Worker hibernates (D9)" above.
+  shipped later in this release — see "the Worker hibernates (D9)" below.
 
 ### Added — remote-mode Playwright spec (ROADMAP 3c)
 
@@ -735,10 +776,10 @@ missing:
   typecheck, lint, `test:fast` (the unit tests without the smoke suite),
   `ui:build` and `bundle:check`. CLAUDE.md and the README point at it.
 - **One version (A4).** `worker/package.json` now tracks the root version
-  (2.4.0). `tests/version.test.ts` fails if a bump forgets one of them.
+  (then 2.4.0). `tests/version.test.ts` fails if a bump forgets one of them.
 - **Naming (A2).** Where the root docs and the CI comments meant the Stage 1
   artifact by "v3.0", they now say "the Stage 1 artifact (artifact v3.0)".
-  STAGE2_PLAN has a naming note instead. The CHANGELOG heading is now
+  STAGE2_PLAN has a naming note instead. The CHANGELOG heading was then
   `Unreleased (3.0.0)`.
 - **Compaction (C5).**
   - Specialist reuses the Sloppy Seconds scorers instead of a copy of them.
@@ -1433,7 +1474,7 @@ missing:
 
 ### Changed — wire v3: leave, abandon, rematch, identity (V3_HARDENING_PLAN B3/B4/B7/B8/B9, D8)
 
-- **`WIRE_VERSION` is 3.** A v2 client gets `wire-version-mismatch` at its
+- **`WIRE_VERSION` became 3** (4 since Euchre, above). A v2 client gets `wire-version-mismatch` at its
   handshake. There is no v2 → v3 shim, because a v2 client could not read a v3
   server's replies anyway. What changed:
   - a new `abandon` message;
@@ -1578,7 +1619,7 @@ missing:
   newest-wins, chained holds, submit refused, welcome clears, `0` disables);
   `ui/networkTab.test.tsx` (one settings write for room + role);
   `ui/inviteLink.test.ts` and `persistence.test.ts` gain the spectator role.
-  Suite: 805 tests across 77 files (at 2.4.0; the README's count is current).
+  Suite: 805 tests across 77 files (when 3a–3c landed; the README's count is current).
 
 ### Docs — review and the 3.0.0 hardening plan
 

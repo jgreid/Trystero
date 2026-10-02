@@ -1,144 +1,204 @@
 # Testing Trystero — the tester kit
 
 Thank you for playing. This page is everything a tester needs: where the game
-is, what to expect, two scripts (a 20-minute solo pass and a 30-minute
-four-device remote session) and how to report what you find. It is linked from
-the app's welcome screen ("read the tester guide"), and `docs/RUNBOOK.md` is
-its operator-side companion.
+is, what to expect, two scripts (a solo pass and a four-device remote session)
+and how to report what you find. It is linked from the app's welcome screen
+("read the tester guide"); `docs/RUNBOOK.md` is the host's companion.
+
+**Host:** _(name and how to reach you — fill in)_. Testers with no GitHub
+account send their notes to the host.
 
 ## Where
 
-- **The public build** is the Cloudflare Pages site the deploy workflow
-  publishes (`.github/workflows/deploy.yml`; the project name is the
-  `PAGES_PROJECT` variable, the address is `https://<project>.pages.dev` unless
-  a custom domain is attached). The host fills the address in here once the
-  first tag has deployed: **URL: _(pending — V3_RELEASE_READINESS gate 3)_**.
-- **An invite link** from a friend lands you straight at their table; you
-  never need the address itself.
-- **Local development**: `npm install && npm run dev`, then `http://localhost:5173`
-  (`README.md` "Quick Start"; `QUICKSTART_WINDOWS.md` for Windows).
+- **URL:** _(the host fills this in once the first deploy is up; it is the
+  published address, `https://<project>.pages.dev` or the custom domain)_.
+  Use only that address: a preview address or a `localhost` build cannot join
+  the public tables.
+- **An invite link** from a friend lands you at their table; you never need
+  the address itself.
+- **Developers**: `npm install && npm run dev`, then `http://localhost:5173`
+  (`README.md` "Quick Start"; `QUICKSTART_WINDOWS.md` for Windows). Online
+  play from a local build needs a server address in Settings → Network.
 
-Any current browser works: Chrome, Safari, Firefox, Edge, on a laptop or a
-phone. The layout has a phone mode below tablet width and when a phone is held
-sideways.
+**Browsers.** Only Chromium is tested automatically (desktop, and a phone
+layout emulated with iPhone metrics), so reports from **iPhone Safari**,
+Android Chrome, desktop Safari and Firefox, and a messaging app's built-in
+browser are the most valuable. Write the browser and OS version in every
+report. The layout switches to phone mode below tablet width and when a phone
+is held sideways.
 
 ## What to expect
 
-- **Nine trick-taking games** (Sloppy Seconds, Whist, Oh Hell, Hearts, Wizard,
-  Diminishing Whist, Spades, Bridge, Bridge IMPs, Euchre) against bots, with a rules
-  page and a per-game intro. Settings (`,`) changes the game, the bots, the
-  theme and the target score.
-- **Play online with 1–3 friends** from any game's intro when the build knows
-  its server. The host creates a table, the other seats are bots until friends
-  arrive by the invite link, and a second, read-only **watch** link seats
-  nobody.
+- **Ten trick-taking games** (Sloppy Seconds, Whist, Oh Hell, Hearts, Wizard,
+  Diminishing Whist, Spades, Bridge, Bridge IMPs, Euchre) against bots, with
+  a rules page and a per-game intro. Settings (the **settings** button, or
+  `,` on a keyboard) changes the game, the bots, the theme and the target
+  score; **change game** in the header, or `?`, reopens the welcome screen.
+- **Play online with 1–3 friends**, from a game's intro. Choose how many
+  friends are coming; bots take the remaining seats for the whole match. Your
+  friends' seats stay empty until they open the invite, and the cards are
+  dealt when all four seats are filled. A read-only **watch** link seats
+  nobody; it is shown on the waiting panel, before the deal.
 - **The table keeps going.** A player whose connection drops is shown as
-  *away*; after 90 s a stand-in bot plays their seat until they come back, and
-  their return takes it over. A lone human whose friends have all gone is
+  *away*; 90 s later a stand-in bot plays their seat until they come back,
+  and their return takes it over. A lone human whose friends have all gone is
   *not* played out by the bots: the table waits until someone is there.
 - **Reconnecting is automatic.** A phone that slept, a laptop that changed
-  Wi-Fi, a tab that was backgrounded: the banner says "Reconnecting…" and the
-  same hand resumes. A table opened in a second tab on the same device stops
-  the first with "This table is open in another tab" and a **take over here**
-  button. A link to a table that no longer exists says so and offers a new
-  table.
-- **Your name.** Set it in Settings (`,`) → Network, beside **Play online**,
-  or on the waiting panel of a table; the others see it instead of "Seat 2",
-  and a change while seated shows at once.
-- **Things that are not there yet** (so you need not report them): accounts
-  or passwords (the invite link is the key to the table), chat and spectator
-  counts. The full list is `ROADMAP.md`.
+  Wi-Fi, a tab that was backgrounded: the banner says "Reconnecting…
+  (attempt n)" and the same hand resumes. How fast the *others* see you as
+  away depends on whether your phone closed the connection or just went
+  silent; that is one of the things we are measuring (remote script, step 5).
+- **One seat, one browser.** The invite opened in a second tab of the same
+  browser stops the first tab with "This table is open in another tab or app
+  on this device." and a **take over here** button. The invite opened in a
+  *different* browser or app (a messaging app's browser, then Safari) is a
+  second player: it reads "This table is full" and the seat stays with the
+  first browser. Go back to it.
+- **A table that is gone.** A link to a table that no longer exists reads
+  "This table isn't reachable. It may have ended, or the address may be
+  wrong." after a few seconds; **Start a new table** returns you to the
+  welcome screen, where you can create one.
+- **Your name.** Set it in Settings → Network → **Your name**, in the "as"
+  field of a game intro's **Play online** box, or with **set name** on a
+  table's waiting panel (before the deal). The others see it instead of
+  "Seat 2".
+- **Not there yet** (so you need not report it): accounts or passwords (the
+  invite link is the key to the table), chat, spectator counts. The 3.0
+  non-goals are listed in `V3_HARDENING_PLAN.md` §5.
 
 ## Before you start
 
-- One browser per person. An invite opened in a messaging app's built-in
-  browser and then again in Safari is two players to the table; the first one
-  holds the seat. Go back to it, or wait 90 s for the seat to free.
+- One browser per person. Open invites in the browser you will keep using.
 - Keep the tab open while you play; backgrounding it is fine (that is one of
-  the things we are testing), closing it is "away".
-- Note the time when something odd happens. The host can match a report to
-  the server's log by the build, the room and the minute.
+  the things we are testing). Closing it is "away": after 90 s a bot plays
+  your seat until you come back.
+- Note the time when something odd happens. The host matches a report to the
+  server's log by the build, the table and the minute, so **copy diagnostics
+  at the moment of the problem** (it timestamps itself).
+- To start clean: **leave table** (under **session ▾** on a phone), then
+  clear the site's data in your browser. Everything the app keeps is in the
+  browser's local storage: your settings, the saved local match, and one
+  player key per table. Two players on one machine need a private window or a
+  second browser.
+- Replaying a local deal: `?seed=N` on the address gives the deal with that
+  seed without touching your saved match; the seed is in Settings → Rules →
+  **copy diagnostics** (local play only).
 
-## The 20-minute local checklist
+## The local checklist (about 40 minutes, solo, any device)
 
-A manual pass over the surface no headless test covers. Solo, any device.
-
-1. Cycle each game from the welcome modal, play one full hand each.
-2. Hot-seat: Settings → Bots → swap **two** seats to `human` and confirm the
-   hand-off curtain appears between turns.
-3. Replay: finish a hand, click **Replay** on the summary modal, scrub
-   through tricks.
-4. Tournament: Settings → Bots → set all four seats to bots, then click
-   **Run 50**. Confirm the cumulative stats modal opens.
-5. Settings persistence: change theme to **light**, reload — theme stays.
-6. Strategist reasoning: Settings → Bots → seat 0 = `strategist`, and on the
-   same tab enable **Show bot reasoning**; watch the panel update per turn.
-7. Speech bubbles: leave bot seats with default strategies, watch the
-   per-personality lines fire across plays / passes / queens.
-8. On a phone: no sideways scrolling anywhere; the fan stays in reach at the
-   bottom; a fast double tap on a card plays it (and does not zoom).
-
-## The 30-minute remote script (four devices, at least one phone)
-
-The plan's beta script (`V3_HARDENING_PLAN.md` §8) with the three steps the
-readiness review added (R1, R2, R4). Four people: **A** hosts on a laptop,
-**B** is on a phone, **C** and **D** on anything. Run it against the deployed
-build, with the host watching only the server log (`docs/RUNBOOK.md`).
+A manual pass over the surface no headless test covers. Pass = the expected
+result on your device without a reload; anything else = fail, with an issue
+number.
 
 | # | Step | Expected |
 |---|---|---|
-| 1 | A: pick Hearts → **Play online with 3 friends** → create table. | A is at a waiting table with three bot seats and an invite. |
-| 2 | A shares the invite from the share sheet (phone) or the copy button. B, C, D open it. | Each lands in a seat as they arrive; the bots leave; the table deals when all four are in. |
-| 3 | Play two hands. | Cards, passes and the hand summary reach everyone; the trick counter matches on every device. |
-| 4 | B: airplane mode for two minutes, then back. | B's seat reads *away*, after 90 s a stand-in plays it; B's return takes the seat back in the same hand. |
-| 5 | C: **leave table** for good. | C's seat is a stand-in on the next tick; play continues. |
-| 6 | D opens the **watch** link in a second browser, backgrounds it for a minute, returns. | The spectator still sees the table, with no seat. |
-| 7 | A: **end match**. | Everyone sees the match end as abandoned, with the scores so far. |
-| 8 | A: **play again**. | A fresh table at a new address; the old address hosts a new match a minute later. |
-| 9 | **R1** — B opens the invite a second time on the same phone (a second tab, or the messaging app's browser and then Safari). | The first tab stops with "This table is open in another tab or app on this device" and **take over here**; nothing reconnects on its own; **take over here** brings the seat to the new tab. |
-| 10 | **R2** — B backgrounds the app for two minutes with the connection alive (no airplane mode), then returns. | Within about 10 s of returning the banner shows "Reconnecting…" or the table is already live; the seat was never stuck on a dead connection for the others. |
-| 11 | **R4** — A plays solo against three bots and backgrounds the app for two minutes. | On return the match has *not* been played out: the table waited (nobody else was there). |
+| 1 | From the welcome screen play one full hand in at least three games (all ten if you have time); **change game** reopens the picker. | Every game deals, plays to the hand summary, and **Continue** deals the next hand. |
+| 2 | Hot-seat: Settings → Bots → set **North** to Human (South already is). | A "pass the device" screen appears whenever the turn passes between the two humans. |
+| 3 | Finish a hand, then **Replay hand** on the summary (local play only). | The replay scrubber steps through every trick (prev / slider / next). |
+| 4 | Settings → Bots → all four seats bots; **run 50** in the Observation panel beside the table. | The Tournament summary opens when the 50 hands finish. |
+| 5 | Settings → Visual → theme **light**; reload. | The theme stays light. |
+| 6 | Settings → Bots → South = `strategist`, **Show bot reasoning** on. | The reasoning panel updates each turn. |
+| 7 | Hearts, **Show speech bubbles** on (Settings → Bots). | Bot lines fire on plays, the pass and the Q♠. |
+| 8 | Keyboard only: Tab to the hand, Enter or Space to play; a screen reader on if you have one; Settings → Visual → reduced motion. | A whole hand is playable without a mouse; tricks are announced; nothing animates with reduced motion on. |
+| 9 | On a phone, portrait and sideways. | No sideways scrolling anywhere; the fan stays in reach; one tap plays a card and a quick second tap never zooms the page. |
 
-Record the outcome per step here, one row per run (date, build from Settings →
-Rules, devices, pass/fail per step, and the issue number for any failure):
+| Date | Build | Device / browser | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| _(pending)_ | | | | | | | | | | | | |
 
-| Date | Build | Devices | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | Notes |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| _(pending)_ | | | | | | | | | | | | | | first run: gate 3, on the 3.0.0 release (the owner tagged before the beta) |
+## The remote script (four devices, about 30 minutes)
+
+Four people on the published address, with the host watching only the server
+log (`docs/RUNBOOK.md` "Watching the logs"). **A** hosts on a laptop and
+stays seated throughout (only a seated player can start the next match);
+**B** is on an iPhone (steps 5–7 need a phone); **C** and **D** on anything,
+and D also has a second browser or a private window for the watch link.
+Steps 5–7 test a sleeping phone, a silent connection and a second tab; step
+12 tests a player left alone.
+
+| # | Step | Expected |
+|---|---|---|
+| 1 | A: Hearts intro → **Play online** → press **3** → **create table**. A copies the **Invite link** and the **Spectator link** now (the spectator link disappears once cards are dealt). | A waits at a table that reads "1 of 4 seated". |
+| 2 | B, C, D open the invite. | "n of 4 seated" counts up as each arrives; the table deals when the fourth sits. |
+| 3 | D opens the Spectator link in a different browser or a private window. | D watches the table with no seat. |
+| 4 | Play two hands. | Cards, passes and the hand summary reach everyone; the trick counter matches on every device. |
+| 5 | B: airplane mode for two minutes, then back. | B: the banner reads "Reconnecting… (attempt n)", then the same hand is live again. Others: B's seat chip turns AWAY, then BOT 90 s later, and back to B on return. **Record how long AWAY took to appear** after airplane mode went on (it may be slow: a phone that goes silent without closing the connection is noticed late by the server). |
+| 6 | B: background the app for two minutes with the connection alive (no airplane mode), then return. | B: within about 10 s the banner shows "Reconnecting…" or the table is already live. Others: note whether the table waited on B's turn, and for how long. |
+| 7 | B: open the invite in a **second tab of the same browser**. | The first tab reads "This table is open in another tab or app on this device." with **take over here**, and nothing reconnects on its own; **take over here** moves the seat back to the first tab, and the second tab shows the same notice. |
+| 8 | C: **leave table** (under **session ▾** on a phone). | Within a second or two C's seat chip reads BOT and play continues. C is back in local play. |
+| 9 | D's watch window: background it for a minute, return. | Still watching, no seat. |
+| 10 | A: **end match** → **yes, end it**. | A reads "You ended the match."; B and D read "Match ended early by A's name"; the scores so far stay on the board. |
+| 11 | A: **play again**. B and D open A's new invite; C rejoins with it too. After at least a minute, someone opens the **old** invite. | A new table at a new address, dealt when all four are in. The old address offers a fresh waiting table. |
+| 12 | A, alone: Settings → Network → Bot seats **3** → **create Hearts match** → **go to the table**; make sure no watch link is open; then turn Wi-Fi off (or close the tab) for two minutes and come back. | On return the bots have *not* played the match out: play stopped at A's turn. The server log shows `stand-in-deferred`. |
+
+Record one row per run: the date, the build (the "Trystero 3.0.x (abc1234)"
+line at the foot of Settings → Rules), each device with browser and OS
+version, pass/fail per step, and the issue number for any failure.
+
+| Date | Build | Devices | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | AWAY delay (step 5) | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| _(pending)_ | | | | | | | | | | | | | | | | first run on the 3.0.0 deploy |
 
 ## How to report
 
-1. **Settings (`,`) → Rules → report a problem** opens a GitHub issue with the
-   bug-report template and the diagnostics block already filled in. Write what
-   you did, what you expected and what you saw, then submit. The same link is
-   under **connection details** on a remote table and on the crash screen.
+1. **Settings → Rules → report a problem** opens a new GitHub issue (sign in
+   first) with the report's sections and the diagnostics already filled in.
+   Write what you did, what you expected and what you saw, name your device
+   and browser, then submit. The same link is under **connection details** on
+   a remote table and on the crash screen.
 2. If you would rather write it elsewhere first, **copy diagnostics** (same
    places) puts the block on your clipboard; paste it into the issue's
    Diagnostics section as is.
 3. Without a GitHub account: send the diagnostics block and your notes to the
-   host, who files it.
+   host.
 
-The diagnostics block names the build (version and commit), the game, the deal
-seed, the phase, the room address and a short **player tag** — never your
-player id, which is your only key to the seat. On a crash it also carries the
-error and the top of the stack. Nothing is sent anywhere until you submit the
-issue; the app has no analytics.
+The diagnostics block always names the build (version and commit), your
+browser, screen size and the time (UTC). Local play adds the game, the deal
+seed, the phase and the scores. A remote table adds the table's address, your
+seat and a short **player tag** — never your player key, which is your only
+key to the seat. A crash adds the error and the top of the stack. The link
+hands the block to GitHub's new-issue form and nothing else leaves your
+browser; the app has no analytics.
 
-## For the host: cadence and exit criteria
+## For the host
 
-Two-week cycles (V3_HARDENING_PLAN G4): triage Monday, fix, redeploy from a
-tag Friday. Each week, tally the server log once by hand (G3, `docs/RUNBOOK.md`):
-matches created, completed, abandoned, stand-ins, reconnects.
+**Order of events.** Merge the release → finish the one-time Cloudflare
+setup (`docs/RUNBOOK.md` "Before the first deploy") → `git tag v3.0.0 &&
+git push origin v3.0.0` (deploys production) → the runbook's smoke checks →
+fill in the URL above → run the remote script once → two-week cycles until
+the exit criteria hold. Fixes found during testing ship as `v3.0.x` tags.
 
-The testing cycle exits (V3_RELEASE_READINESS 4.4; `v3.0.0` was tagged ahead
-of it, so what the cycle finds is 3.0.x) when all four hold from at least one
-full cycle:
+**Severity.** Set a label when you triage; testers' issues may arrive with
+only the `bug` label.
 
-- [ ] ≥ 10 remote matches completed by ≥ 3 groups with zero stalls
+- **P0** — a table cannot continue or is lost, a crash screen, a player's
+  key or cards exposed. Fix before anything else; redeploy when fixed.
+- **P1** — a step of either script fails, a score is wrong, a reconnect
+  needs a reload. Fix within the cycle.
+- **P2** — cosmetic, wording, a layout nit. Batch for the next tag.
+
+**Cadence.** Two-week cycles: the host triages every Monday, fixes land on
+`main` during the week (staging deploys on every push), and a `v3.0.x` tag
+on Friday redeploys production. Run the remote script at least once per cycle
+and before each tag, one row per run in the table above. Tally the server log
+weekly (`docs/RUNBOOK.md` "The weekly tally" names the log line for each
+column).
+
+**Stall** means a seat the table is waiting on for more than two minutes
+while that player is connected, or any table that cannot continue without a
+reload. **Crash report** means an issue whose title starts with "Crash".
+
+**Exit.** Testing ends, and 3.0.x is closed, when all four hold over one
+full two-week cycle:
+
+- [ ] ≥ 10 remote matches completed (played to the end, not ended early) by
+  ≥ 3 groups with zero stalls
 - [ ] zero open P0 / P1 issues
-- [ ] no crash-screen report in the last cycle
-- [ ] the mobile Playwright project green for two weeks
+- [ ] no crash report in the cycle
+- [ ] the `mobile` rows of the nightly **e2e repeat** workflow show zero
+  failures for 14 consecutive nights (its job summary, or no `mobile` row in
+  the "Nightly e2e flake report" issue)
 
-| Cycle | Dates | Matches created / completed / abandoned | Stand-ins | Reconnects | Open P0/P1 | Crash reports | Mobile e2e |
-|---|---|---|---|---|---|---|---|
-| 1 | _(pending)_ | | | | | | |
+| Cycle | Dates | Matches created / completed / abandoned | Groups | Stand-ins | Reconnects | Stalls | Open P0/P1 | Crash reports | Mobile e2e (nights green) |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | _(pending)_ | | | | | | | | |

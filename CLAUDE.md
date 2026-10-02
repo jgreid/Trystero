@@ -23,7 +23,7 @@ npm run lint               # eslint src tests bench bin e2e worker/src + root co
                            # (type-aware promise/switch rules on src/** and worker/src)
 npm test                   # vitest, every project — ~2.5 min, the smoke suite dominates
 npm run test:fast          # the engine and ui projects (~40 s)
-npm run test:slow          # the six slow files: smoke, botStrength, strategist, doubleDummy* ... (~1m40s)
+npm run test:slow          # the six slow files: smoke, botStrength, strategist, doubleDummy* ... (~2 min)
 npm run test:coverage      # the whole suite under v8 coverage → coverage/ (~5 min); per-directory
                            # floors in vitest.config.ts fail it on a regression (src/ and worker/src)
 npx vitest run tests/<file>          # one file
@@ -44,7 +44,7 @@ neither.
 Before pushing, run `npm run check`, and `npm test` when the engine, the bots
 or a game changed (the `slow` project is the one thing `check` leaves out). CI runs
 the fast tier on Node 22 and 24, the `slow` project once, plus e2e, on every PR;
-`package.json` declares `engines.node` ≥ 22.22 (jsdom 30 / undici 8 need it).
+`package.json` declares `engines.node` ≥ 22.22.2 (engine-strict: npm refuses older) (jsdom 30 / undici 8 need it).
 
 ## Conventions that matter
 
@@ -54,12 +54,13 @@ the fast tier on Node 22 and 24, the `slow` project once, plus e2e, on every PR;
   declarative `GameDef` under `src/games/`. Do not special-case a game id in
   core, wire, or server code.
 - **No `Math.random` in core, modules, games, bots, or server.** Everything
-  takes a `PRNG` (`src/modules/prng.ts`, seedable mulberry32). The one
-  sanctioned exception is `unseededPrng()` in `src/ui/data/unseededPrng.ts`,
-  for the UI only; `WsClient` takes an `rng` option and otherwise seeds one
-  from Web Crypto. Tests use fixed seeds; a
-  test that depends on an unseeded random must assert a property that holds
-  for every seed.
+  takes a `PRNG` (`src/modules/prng.ts`, seedable mulberry32). Game
+  randomness in the UI goes through `unseededPrng()` in
+  `src/ui/data/unseededPrng.ts`; `src/ui` may use `Math.random` only for
+  non-game randomness (ids, backoff jitter, chatter). `WsClient` takes an
+  `rng` option and otherwise seeds one from Web Crypto. Tests use fixed
+  seeds; a test that depends on an unseeded random must assert a property
+  that holds for every seed.
 - **Hidden information stays hidden.** Wire views (`src/wire/view.ts`) and
   reconstruction (`src/wire/reconstruct.ts`) are built field-by-field, never
   by spreading `HandState`. Anything new on `HandState` is server-only until
@@ -82,7 +83,8 @@ the fast tier on Node 22 and 24, the `slow` project once, plus e2e, on every PR;
 
 ## Tests
 
-- Unit tests live in `tests/` (mirroring `src/`), run in Node; only
+- Unit tests live in `tests/` (flat for the engine, games and bots;
+  `tests/{wire,server,ui,worker}` for those layers), run in Node; only
   `tests/ui/**/*.tsx` gets jsdom. Worker tests under `tests/worker/` drive the
   real Durable Object class with fake storage / `WebSocketPair` / `Response`.
 - Server tests drive `InProcessServer` with bot-driven `LocalClient`s through

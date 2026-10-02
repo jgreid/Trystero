@@ -1,10 +1,9 @@
 # Game-mode review & improvements
 
-> **Historical (1.0).** The "implemented" table below shipped in 1.0; the
-> costed roadmap moved to [`ROADMAP.md`](./ROADMAP.md) items 5–8 (the
-> "partner-aware bots … both currently fall back to trickMaximize" line is
-> stale: the Tactician already carries a partner-trust gate for both Spades
-> and Bridge). Kept as design rationale.
+> **Historical (1.0), status notes current to 3.0.0.** The "implemented"
+> table below shipped in 1.0; the costed roadmap moved to
+> [`ROADMAP.md`](./ROADMAP.md) (items 5 and 6 and the sandbag counter shipped
+> in 3.0.0; the rest of 7 and 8 remain). Kept as design rationale.
 
 > A review of every existing game + the engine for high-value / low-effort
 > improvements, plus a survey of new games the engine could absorb. This PR
@@ -12,7 +11,7 @@
 
 ## Engine capability map (what gates what)
 
-Three structural facts decide whether a feature is cheap or a rewrite:
+Four structural facts decide whether a feature is cheap or a rewrite:
 
 - **Decks are fully declarative** (`src/modules/deck.ts` — suits / rankRange /
   specials / copies). Non-52 decks (Euchre's 24, Pinochle's double deck) are free.
@@ -40,8 +39,8 @@ Three structural facts decide whether a feature is cheap or a rewrite:
 **Improvements**
 - **Spades blind nil** (±200, declared sight-unseen) — needs a bid-representation
   extension (a bid isn't just a number) + a UI affordance. *Small–Medium.*
-- **Live sandbag counter UI** — *shipped 2026-09-30* (`BagsBadge` beside the
-  Spades scoreboard, from `MatchState.aux.bags`).
+- **Live sandbag counter UI** — *shipped 2026-09-30* (`BagsBadge` in the Spades
+  score column, from `MatchState.aux.bags`).
 - **Hearts variants** — Omnibus (J♦ = −10), "shoot the sun" — each a scoring-stage
   tweak; J♦ interacts with the `=== 26` shoot-the-moon check. *Small.*
 - **Partner-aware bots** for Spades/Bridge (a `partnerAware` Tactician style + a
@@ -62,6 +61,7 @@ Three structural facts decide whether a feature is cheap or a rewrite:
 - **Pitch / Setback (4-player)** — standard deck, standard ranking, no seat-count
   blocker. New bits: a "trump named by the winning bidder" step + High/Low/Jack/Game
   point-card scoring. *Medium.*
-- **Blocked / not cheap:** Pinochle (ranking + meld phase + cross-hand state),
-  500 / Rook (bid-naming + special ranking + widow), full Knockout Whist (seat
-  elimination), and every 2/3/5/6-player game (the 4-seat ceiling).
+- **Blocked / not cheap:** Pinochle (meld phase + cross-hand state; its
+  ranking now fits the seam), 500 / Rook (bid-naming + widow; the joker fits
+  the ranking seam), full Knockout Whist (seat elimination), and every
+  2/3/5/6-player game (the 4-seat ceiling).

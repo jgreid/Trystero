@@ -7,12 +7,12 @@
 > further down is the as-planned design and still says things like "v1 = constant None" or
 > "Stage 7 deferred" — those were planned phases that have since shipped. For the current,
 > authoritative state see [`CHANGELOG.md`](./CHANGELOG.md); for the deferred roadmap (par-IMPs,
-> matchpoints, new games) see [`GAME_IMPROVEMENTS.md`](./GAME_IMPROVEMENTS.md).
+> matchpoints) see [`ROADMAP.md`](./ROADMAP.md) item 8. **Historical (1.0).**
 >
 > **As-shipped correction:** the Bridge wire changes (the `call` move; the
 > `contract`/`dummy`/`vulnerability`/`auctionRecord` projection fields) landed
-> *additively within `WIRE_VERSION` 2* — there was no 2→3 bump and no
-> `migrations/v2-to-v3.ts`. The "2 → 3" / "v2→v3" references in §10, §13/§14 and
+> *additively within `WIRE_VERSION` 2* — Bridge itself caused no bump and no
+> `migrations/v2-to-v3.ts` (the later v3 bump, 3.0.0's leave / abandon, and v4, Euchre, are unrelated). The "2 → 3" / "v2→v3" references in §10, §13/§14 and
 > the scope list describe the as-planned approach, not what shipped.
 
 ## Implementation status
@@ -63,7 +63,7 @@ Landed and green (typecheck, lint, full suite, UI build, bundle, worker typechec
   partnership swing → IMPs via the standard table, raced to an IMP target) on the existing
   sum-to-target aggregation; the search bots keep their raw-swing reward. See `GAME_IMPROVEMENTS.md`.
 
-**Remaining (roadmap, see `GAME_IMPROVEMENTS.md`):** par-IMPs (needs a double-dummy solver) and
+**Remaining (roadmap, see `ROADMAP.md` item 8):** par-IMPs (needs par computation on top of the double-dummy solver, which shipped in 2.0) and
 true cross-table matchpoints (need a simulated field). The base game still also offers raw-point
 accumulation to a target. The per-board `bridgeContractScore` + the vulnerability cycle are the stable
 foundation any of these would sit on.
