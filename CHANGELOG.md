@@ -10,6 +10,13 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Docs — the N-seat plan (W6, 2026-12-04)
+
+`docs/N_SEAT_PLAN.md`: where four seats are baked in (measured per layer),
+Phase 1 (a seat can sit a hand out; Knockout Whist at four, dog's life on by
+default) and Phase 2 (3–7 seats, proved by Oh Hell and Wizard player counts).
+ROADMAP item 8 points to it.
+
 ### Docs — a documentation diet (W5, 2026-12-04)
 
 Finished plans and audits moved to `docs/history/` (links re-pointed), the
