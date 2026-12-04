@@ -6,6 +6,8 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  withGameSwitch,
+  RECOMMENDED_BOT,
   DEFAULT_SETTINGS,
   loadState,
   migrate,
@@ -485,5 +487,16 @@ describe('persistence: settings version-skew is repaired, not crashed on', () =>
     // Shape validation still accepts the blob only if settings is an object;
     // a non-object settings rejects the blob entirely (fresh start).
     expect(restored).toBeNull();
+  });
+});
+
+describe('persistence: switching games upgrades seats on the recommended bot', () => {
+  it('Sloppy Seconds recommends the Forecaster; a deliberate choice and humans are kept', () => {
+    expect(RECOMMENDED_BOT.sloppySeconds).toBe('forecaster');
+    const start = { ...DEFAULT_SETTINGS, gameId: 'whist' as const, seats: ['human', 'tactician', 'random', 'tactician'] as const };
+    const ss = withGameSwitch({ ...start, seats: [...start.seats] }, 'sloppySeconds');
+    expect(ss.seats).toEqual(['human', 'forecaster', 'random', 'forecaster']);
+    // And back: Forecaster seats return to Whist's Tactician.
+    expect(withGameSwitch(ss, 'whist').seats).toEqual(['human', 'tactician', 'random', 'tactician']);
   });
 });
