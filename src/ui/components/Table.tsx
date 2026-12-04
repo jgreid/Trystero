@@ -74,6 +74,8 @@ export function Table({
   presence,
 }: TableProps) {
   const activeSeat = activeSeatOf(hand);
+  // Knockout Whist: a seat dealt no cards this hand is out.
+  const isOut = (s: SeatIndex): boolean => hand.seatsInPlay !== undefined && !hand.seatsInPlay[s];
   const presenceAt = (seat: SeatIndex) => (presence ? { presence: presence[seat] } : {});
   const hasBidding = gameId === 'ohHell' || gameId === 'wizard' || gameId === 'spades';
 
@@ -144,6 +146,7 @@ export function Table({
           speech={seatSpeech[seatAt.north] ?? null}
           revealCards={revealFor(seatAt.north)}
           {...presenceAt(seatAt.north)}
+          out={isOut(seatAt.north)}
         />
       </div>
 
@@ -163,6 +166,7 @@ export function Table({
           speech={seatSpeech[seatAt.west] ?? null}
           revealCards={revealFor(seatAt.west)}
           {...presenceAt(seatAt.west)}
+          out={isOut(seatAt.west)}
         />
       </div>
 
@@ -217,6 +221,7 @@ export function Table({
           speech={seatSpeech[seatAt.east] ?? null}
           revealCards={revealFor(seatAt.east)}
           {...presenceAt(seatAt.east)}
+          out={isOut(seatAt.east)}
         />
       </div>
 
@@ -306,7 +311,9 @@ function SeatSlot({
   speech,
   revealCards,
   presence,
+  out,
 }: {
+  readonly out?: boolean;
   readonly seat: SeatIndex;
   readonly playerNames: readonly [string, string, string, string];
   readonly scores: readonly [number, number, number, number];
@@ -338,6 +345,7 @@ function SeatSlot({
         position={position}
         speech={speech}
         {...(presence !== undefined ? { presence } : {})}
+        {...(out ? { out } : {})}
       />
       {hasBidding && (
         <div

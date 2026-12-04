@@ -74,6 +74,7 @@ function commonReconstructFields(view: AnyView): Omit<HandState, 'hands' | 'phas
     exposedSeat: view.dummySeat,
     auctionRecord: view.auctionRecord,
     ...(view.maker !== undefined ? { maker: view.maker } : {}),
+    ...(view.seatsInPlay !== undefined ? { seatsInPlay: view.seatsInPlay } : {}),
     vulnerability: view.vulnerability,
     ...declarerVulnerableFields(view.contract, view.vulnerability),
   };

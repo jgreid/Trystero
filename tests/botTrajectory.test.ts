@@ -221,6 +221,19 @@ const GOLDEN: Record<string, string> = {
   'ui euchre tactician': 'e5ff0a48',
   'ui euchre random': '7ea852c5',
   'ui euchre saboteur': '41a40b0d',
+  // Knockout Whist (W6), recorded 2026-12-04 when the game shipped; every row
+  // above was unchanged by the seats-in-play engine seam it needed.
+  'fixtures knockoutWhist tactician': 'db15ed37',
+  'fixtures knockoutWhist random': 'be445f19',
+  'fixtures knockoutWhist saboteur+tactician': 'b07610d9',
+  'fixtures knockoutWhist specialist': 'db15ed37',
+  'tournament knockoutWhist tactician': 'ed75c84f',
+  'tournament knockoutWhist random': 'ed3cbf23',
+  'tournament knockoutWhist saboteur': 'ed3cbf23',
+  'tournament knockoutWhist specialist': 'ed75c84f',
+  'ui knockoutWhist tactician': 'f9d3b62c',
+  'ui knockoutWhist random': 'c1004510',
+  'ui knockoutWhist saboteur': 'a9ec17c3',
 };
 
 // ─── Every driver gives a bid-less bot the same hook-aware default (C4) ─────

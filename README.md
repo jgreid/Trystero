@@ -220,7 +220,7 @@ failure CI opens or updates a "Weekly bench gate failed" issue.
 ## Playtest Lab
 
 `npm run lab` measures what a designer asks of a game, with bots standing in
-for players (`src/sim/lab.ts`, `bin/lab.ts`; ~5 min for all ten games,
+for players (`src/sim/lab.ts`, `bin/lab.ts`; ~5 min for all eleven games,
 `--quick` for a rough pass in ~30 s). Per game:
 
 - **Skill** — hand-win share of Random, Tactician and Forecaster (and, with
@@ -279,7 +279,7 @@ Chromium (~150MB). Skip this if you only run the vitest unit suite.
 ## UI (`src/ui/`)
 
 A React/Vite UI sits on top of the engine. Compass-rotating table, card-art
-parity with the Stage 1 artifact, all ten games end-to-end:
+parity with the Stage 1 artifact, all eleven games end-to-end:
 
 - **Game picker** with per-game intro pages and `?` keyboard shortcut.
 - **Phase widgets** for seat 0 (or the active human seat in hot-seat mode):
@@ -381,8 +381,10 @@ code:
   ships as 3.0.x.
 
 The 3.1 content roadmap (Spades blind nil, Hearts variants, tournament
-realism, solver phases; then Knockout Whist and Bridge matchpoints) is
-[`ROADMAP.md`](./ROADMAP.md) items 7–8. See [`STAGE2_PLAN.md`](./docs/history/STAGE2_PLAN.md) and §10 of [`artifact/PROJECT.md`](./artifact/PROJECT.md) for the architectural rationale.
+realism, solver phases; Bridge matchpoints) is [`ROADMAP.md`](./ROADMAP.md)
+items 7–8. **Knockout Whist** (the eleventh game) shipped on a new engine
+seam for unequal deals; tables of 3–7 seats are Phase 2 of
+[`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md). See [`STAGE2_PLAN.md`](./docs/history/STAGE2_PLAN.md) and §10 of [`artifact/PROJECT.md`](./artifact/PROJECT.md) for the architectural rationale.
 
 ## Changelog
 

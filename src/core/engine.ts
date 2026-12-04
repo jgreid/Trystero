@@ -53,25 +53,41 @@ export function makeMatch(def: GameDef, options?: { targetScore?: number }): Mat
 
 export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState {
   const handNumber = match.handNumber + 1;
-  // Dealer rotates left each hand. First hand: seat 0 deals — fixed for
-  // reproducibility (the v3.0 artifact randomized the opening dealer).
-  const dealer = ((match.handNumber === 0 ? 0 : (match.dealer + 1) % 4) as SeatIndex);
-
   const handSize = def.handSize(handNumber);
   if (handSize <= 0) {
     throw new Error(`dealHand: ${def.id} returned non-positive handSize ${handSize} for hand ${handNumber}`);
   }
+  // Cards per seat: equal unless the def deals unequally (Knockout Whist's
+  // knocked-out seats get none, a seat on its dog's life one).
+  const sizes: SeatTuple<number> = def.dealSizes ? def.dealSizes(match, handSize) : [handSize, handSize, handSize, handSize];
+  const inPlay = mapSeats(sizes, (n) => n > 0);
+  if (!inPlay.some(Boolean)) throw new Error(`dealHand: ${def.id} dealt no seat into hand ${handNumber}`);
+  // Dealer rotates left each hand, past any seat sitting the hand out. First
+  // hand: seat 0 deals — fixed for reproducibility (the v3.0 artifact
+  // randomized the opening dealer).
+  let dealer: SeatIndex = 0;
+  if (match.handNumber !== 0) {
+    dealer = ((match.dealer + 1) % 4) as SeatIndex;
+    while (!inPlay[dealer]) dealer = ((dealer + 1) % 4) as SeatIndex;
+  }
+
   const deck = shuffle(buildDeck(def.deck), rng);
   const hand0: Card[] = [];
   const hand1: Card[] = [];
   const hand2: Card[] = [];
   const hand3: Card[] = [];
   const hands: SeatTuple<Card[]> = [hand0, hand1, hand2, hand3];
-  for (let i = 0; i < handSize * 4; i++) {
+  // Round-robin from seat 0, skipping a seat once it holds its share. With
+  // equal shares this is card i → seat i % 4, exactly as before.
+  const total = sizes[0] + sizes[1] + sizes[2] + sizes[3];
+  let dealt = 0;
+  for (let i = 0; dealt < total; i++) {
     const seat = (i % 4) as SeatIndex;
-    const card = deck[i];
+    if (hands[seat].length >= sizes[seat]) continue;
+    const card = deck[dealt];
     if (!card) throw new Error('dealHand: deck too small for handSize');
     hands[seat].push(card);
+    dealt++;
   }
 
   const initial = def.initialHandState({
@@ -80,6 +96,8 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     dealer,
     handSize,
     handNumber,
+    dealt,
+    ...(match.aux !== undefined ? { aux: match.aux } : {}),
   });
 
   // A def that deals straight into the `playing` phase (Whist; Hearts' every-4th
@@ -90,7 +108,7 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
   // every path, matching what `startPlaying` does after bidding/passing/auction.
   const phase: HandPhase =
     initial.phase.kind === 'playing'
-      ? { ...initial.phase, currentPlayer: def.firstLeader({ hands, dealer, contract: null }) }
+      ? { ...initial.phase, currentPlayer: holdingLeader(hands, def.firstLeader({ hands, dealer, contract: null })) }
       : initial.phase;
 
   assertHookRuleInvariant(def, dealer, phase);
@@ -108,6 +126,8 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     // Bridge: stamp this board's vulnerability from the board number (absent for
     // games without it, so their HandState is byte-identical).
     ...(def.vulnerabilityForBoard ? { vulnerability: def.vulnerabilityForBoard(handNumber) } : {}),
+    // Unequal deals only (Knockout Whist): who is in this hand.
+    ...(def.dealSizes ? { seatsInPlay: inPlay } : {}),
   };
 }
 
@@ -364,6 +384,11 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
   if (!isLegalTrumpCall(state, move.seat, move.call)) {
     throw new InvalidMoveError(`trumpCall: ${describeTrumpCall(move.call)} is not legal`, move as Move);
   }
+  // Knockout Whist: the namer names any suit; there is no turned card.
+  if (phase.namer !== undefined && move.call.kind === 'name') {
+    const resolved: HandState = { ...state, trump: { ...state.trump, suit: move.call.suit, ineligible: null }, maker: move.seat };
+    return startPlaying(def, { ...resolved, phase: { ...phase, maker: move.seat } });
+  }
   const turned = state.trump.flippedCard;
   if (!turned) {
     throw new InvalidMoveError(`trumpCall: ${def.id} dealt no turned card`, move as Move);
@@ -570,8 +595,11 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
     card,
   });
 
-  // Trick complete?
-  if (newPlays.length === 4) {
+  // Trick complete? When every seat still holding cards has played to it.
+  // With four equal hands that is the fourth play, as always; a seat that sits
+  // the hand out (or has played its single dog's-life card) holds none.
+  const yetToPlay = (s: SeatIndex) => newHands[s].length > 0 && !newPlays.some((p) => p.seat === s);
+  if (!SEATS.some(yetToPlay)) {
     const winner = determineWinner(newPlays, newLeadSuit, upd.trump.suit, ranking);
     const tricksPlayed = state.phase.tricksPlayed + 1;
     const cards = newPlays.map((p) => p.card);
@@ -617,7 +645,9 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
       phase: {
         kind: 'playing',
         trick: { leadSuit: null, plays: [] },
-        currentPlayer: winner,
+        // The winner leads — unless they won with their last card (a seat on
+        // its dog's life), when the lead passes to the next seat holding cards.
+        currentPlayer: newHands[winner].length > 0 ? winner : nextHolding(winner, (x) => newHands[x].length > 0),
         tricksPlayed,
       },
     };
@@ -632,10 +662,24 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
     phase: {
       kind: 'playing',
       trick: { leadSuit: newLeadSuit, plays: newPlays },
-      currentPlayer: ((move.seat + 1) % 4) as SeatIndex,
+      currentPlayer: nextHolding(move.seat, yetToPlay),
       tricksPlayed: state.phase.tricksPlayed,
     },
   };
+}
+
+/** `leader`, or the next seat holding cards when the leader sits the hand out (unequal deals). */
+function holdingLeader(hands: SeatTuple<readonly Card[]>, leader: SeatIndex): SeatIndex {
+  return hands[leader].length > 0 ? leader : nextHolding(leader, (s) => hands[s].length > 0);
+}
+
+/** The first seat after `from`, clockwise, that satisfies `pred`. */
+function nextHolding(from: SeatIndex, pred: (s: SeatIndex) => boolean): SeatIndex {
+  for (let k = 1; k <= 4; k++) {
+    const s = ((from + k) % 4) as SeatIndex;
+    if (pred(s)) return s;
+  }
+  throw new Error('nextHolding: no seat qualifies');
 }
 
 // ─── Phase transitions ──────────────────────────────────────────────────────
@@ -667,11 +711,16 @@ function startPassing(def: GameDef, state: HandState): HandState {
 }
 
 function startPlaying(def: GameDef, state: HandState): HandState {
-  const leader = def.firstLeader({ hands: state.hands, dealer: state.dealer, contract: state.contract ?? null });
+  const leader = def.firstLeader({
+    hands: state.hands,
+    dealer: state.dealer,
+    contract: state.contract ?? null,
+    ...(state.maker !== undefined ? { maker: state.maker } : {}),
+  });
   const phase: HandPhase = {
     kind: 'playing',
     trick: { leadSuit: null, plays: [] },
-    currentPlayer: leader,
+    currentPlayer: holdingLeader(state.hands, leader),
     tricksPlayed: 0,
   };
   return { ...state, phase };
@@ -693,9 +742,11 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
   // the plain sum and no `aux` key is added.
   let cumulative = summed;
   let aux = match.aux;
+  let declared: readonly SeatIndex[] | undefined;
   if (def.finalizeMatch) {
     const out = def.finalizeMatch({ aux: match.aux, hand: state, handScores: result.handScores });
     aux = out.aux;
+    declared = out.winners;
     if (out.scoreDelta) {
       const delta = out.scoreDelta;
       cumulative = mapSeats(summed, (s, seat) => s + (delta[seat] ?? 0));
@@ -710,7 +761,9 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
   // millionth fixes the comparison and keeps stored scores clean for every
   // downstream reader; integer-scoring games are unaffected (Math.round(n)===n).
   cumulative = mapSeats(cumulative, (s) => Math.round(s * 1e6) / 1e6);
-  const winners = matchWinners(def, cumulative, match.targetScore);
+  // A game that ends by elimination says so through finalizeMatch (Knockout
+  // Whist); otherwise the score target decides.
+  const winners = declared ?? matchWinners(def, cumulative, match.targetScore);
   return {
     ...match,
     cumulativeScores: cumulative,

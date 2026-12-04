@@ -411,7 +411,19 @@ export function render(def: GameDef, s: TextSession): string {
   const out: string[] = [];
   if (s.events.length) out.push(...s.events, '');
   const scores = SEATS.map((seat) => `${seatName(seat, s.you)} ${s.match.cumulativeScores[seat]}`).join(' · ');
-  out.push(`${def.name} — hand ${v.handNumber}, dealer ${seatName(v.dealer, s.you)} · match (to ${s.match.targetScore}): ${scores}`);
+  const matchPart = def.targetScorePresets.length === 0 ? 'last one standing wins' : `match (to ${s.match.targetScore}): ${scores}`;
+  out.push(`${def.name} — hand ${v.handNumber}, dealer ${seatName(v.dealer, s.you)} · ${matchPart}`);
+  if (v.seatsInPlay) {
+    const outSeats = SEATS.filter((seat) => !v.seatsInPlay![seat]).map((seat) => seatName(seat, s.you));
+    if (outSeats.length) out.push(`Out: ${outSeats.join(', ')}`);
+    // Dealt short (Knockout Whist's dog's life): shown at the start of the hand, when counts are the deal.
+    const fresh = v.completedTricks.length === 0 && (v.phase.kind !== 'playing' || v.phase.trick.plays.length === 0);
+    if (fresh) {
+      const most = Math.max(...v.handSizes);
+      const short = SEATS.filter((seat) => v.seatsInPlay![seat] && v.handSizes[seat] < most);
+      if (short.length) out.push(`Dealt short: ${short.map((seat) => `${seatName(seat, s.you)} (${v.handSizes[seat]})`).join(', ')}`);
+    }
+  }
   const trumpBits: string[] = [];
   if (v.trump.suit) trumpBits.push(`trump ${v.trump.suit}`);
   if (v.trump.flippedCard) trumpBits.push(`turned card ${cardText(v.trump.flippedCard)}`);

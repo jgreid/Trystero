@@ -109,6 +109,7 @@ export const RECOMMENDED_BOT: Readonly<Record<GameId, SeatStrategyId>> = {
   bridge: 'strategist',
   bridgeImps: 'strategist',
   euchre: 'tactician',
+  knockoutWhist: 'tactician',
 };
 
 /**

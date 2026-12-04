@@ -424,10 +424,10 @@ game PR second.
 
 ## 8. Larger, deferred
 
-- **Knockout Whist / variable seat count** — **planned** in
-  [`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md): Phase 1 (seats that drop
-  out; Knockout Whist at four) first, Phase 2 (3–7 seats; Oh Hell and Wizard
-  player counts) when a game asks for it.
+- **Knockout Whist / variable seat count** — Phase 1 **shipped** (unequal
+  deals, Knockout Whist at four, dog's life on; wire v5). Phase 2 (3–7
+  seats; Oh Hell and Wizard player counts) is planned in
+  [`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md), for when a game asks for it.
 - **Bridge matchpoints / par-IMPs** — needs a simulated field or a par
   solver. The swing-IMP variant is the single-table substitute.
 
@@ -446,5 +446,5 @@ game PR second.
 | 5 | Partner-aware bots + bag-aware reward — **shipped** (Spades Tactician, `spadesSeatReward`, the Spades bench row) | — | 2–3 d |
 | 6 | Euchre — **shipped** (seam, then the game; wire v4) | 5 optional | 4–6 d |
 | 7 | Small content items — sandbag counter **shipped**; blind nil, Hearts variants, harness realism, DD phases open | blind nil needs its own wire bump | 0.5–1 d each |
-| 8 | Deferred (Knockout Whist: Phase 1 planned, `docs/N_SEAT_PLAN.md`) | 6 | — |
+| 8 | Deferred (Knockout Whist Phase 1 **shipped**; Phase 2 N-seat planned, `docs/N_SEAT_PLAN.md`) | 6 | — |
 

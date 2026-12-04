@@ -61,8 +61,11 @@ export interface Vulnerability {
  *       `trumpCall` move, and `maker` on the views. A v3 client cannot render
  *       the new phase, so there is no shim (the handshake says reload, as
  *       for v2 → v3).
+ *   5 — Knockout Whist (W6): a new game id, `seatsInPlay` on the views, and
+ *       the trump-selection phase's `namer` (one seat names any suit). A v4
+ *       client cannot follow a hand that seats sit out, so it reloads.
  */
-export const WIRE_VERSION = 4 as const;
+export const WIRE_VERSION = 5 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -178,6 +181,8 @@ export interface PlayerView {
   readonly contract: Contract | null;
   /** Euchre: the seat that made trump once selection ends; null before, and for other games. (Additive.) */
   readonly maker?: SeatIndex | null;
+  /** Knockout Whist: who was dealt into this hand; absent when every seat plays. */
+  readonly seatsInPlay?: SeatTuple<boolean>;
   /** The exposed dummy seat (after the opening lead); null until then. */
   readonly dummySeat: SeatIndex | null;
   /**
@@ -228,6 +233,8 @@ export interface SpectatorView {
   readonly contract: Contract | null;
   /** Euchre: the seat that made trump once selection ends (additive). */
   readonly maker?: SeatIndex | null;
+  /** Knockout Whist: who was dealt into this hand (absent when every seat plays). */
+  readonly seatsInPlay?: SeatTuple<boolean>;
   readonly dummySeat: SeatIndex | null;
   readonly dummyHand: readonly Card[] | null;
   /** The completed auction — public to spectators too. Empty during the auction. */

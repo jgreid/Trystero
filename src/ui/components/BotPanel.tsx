@@ -27,6 +27,8 @@ export interface BotPanelProps {
   readonly speech?: Speech | null;
   /** Remote mode: who is behind the seat. Absent in local mode (nothing is drawn). */
   readonly presence?: SeatPresence;
+  /** Knockout Whist: the seat sits this hand out (knocked out). Dimmed, with an "out" chip. */
+  readonly out?: boolean;
 }
 
 const ACTIVE_GLOW =
@@ -61,11 +63,12 @@ function VerticalPanel({
   strategyShort,
   speech,
   presence,
+  out,
 }: BotPanelProps) {
   return (
     <div
       className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl backdrop-blur-xs transition-all duration-300"
-      style={{ ...frame(isActive), padding: '0.8rem 0.7rem' }}
+      style={{ ...frame(isActive), padding: '0.8rem 0.7rem', ...(out ? OUT_STYLE : {}) }}
     >
       <div className="mb-2 flex items-center justify-between">
         {seatLabel && <SeatChip label={seatLabel} />}
@@ -90,6 +93,7 @@ function VerticalPanel({
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
         {strategyShort && <StrategyChip short={strategyShort} />}
         {presence !== undefined && <PresenceChip presence={presence} />}
+        {out && <OutChip />}
         {isDealer && <DealerChip />}
         {isActive && <ActiveDot />}
       </div>
@@ -128,11 +132,12 @@ function HorizontalPanel({
   strategyShort,
   speech,
   presence,
+  out,
 }: BotPanelProps) {
   return (
     <div
       className="flex h-full flex-col rounded-xl backdrop-blur-xs transition-all duration-300"
-      style={{ ...frame(isActive), padding: '0.7rem 1rem' }}
+      style={{ ...frame(isActive), padding: '0.7rem 1rem', ...(out ? OUT_STYLE : {}) }}
     >
       <div className="flex items-baseline justify-between gap-2">
         <div className="flex min-w-0 items-baseline gap-1.5">
@@ -153,6 +158,7 @@ function HorizontalPanel({
         <div className="flex items-baseline gap-3">
           {strategyShort && <StrategyChip short={strategyShort} />}
           {presence !== undefined && <PresenceChip presence={presence} />}
+          {out && <OutChip />}
           <div
             className="text-2xl font-light leading-none"
             style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
@@ -182,6 +188,28 @@ function HorizontalPanel({
         )}
       </div>
     </div>
+  );
+}
+
+const OUT_STYLE: CSSProperties = { opacity: 0.45 };
+
+/** Knockout Whist: this seat has been knocked out. */
+function OutChip() {
+  return (
+    <span
+      className="rounded-sm text-[10px] uppercase tracking-widest"
+      title="knocked out: dealt no cards"
+      style={{
+        color: 'var(--t-text-dim)',
+        background: 'var(--t-border-soft)',
+        border: '1px solid var(--t-border-mid)',
+        fontFamily: 'Outfit, sans-serif',
+        padding: '2px 5px',
+        fontWeight: 600,
+      }}
+    >
+      out
+    </span>
   );
 }
 

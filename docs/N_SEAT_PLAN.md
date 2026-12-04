@@ -3,6 +3,16 @@
 *2026-12-04, against the W5 branch. A plan, not a record: when it ships it
 moves to `docs/history/`.*
 
+> **Status 2026-12-04: Phase 1 shipped** (Knockout Whist, wire v5). Two
+> departures from the sketch below: the seam is `GameDef.dealSizes` (cards
+> per seat) rather than a `seatsInPlay` def hook, because the dog's life needs
+> a one-card deal, not just in/out; and turn order and trick completion key
+> off "still holds cards" rather than a separate in-play mask, so a dog that
+> has played its card drops out of later tricks for free. `HandState` still
+> carries `seatsInPlay` for the views. Phase 2 below is unchanged. A further
+> four-seat anchor found on the way: `tricksWon` in `modules/scoring.ts`
+> counts won cards / 4.
+
 ## Why
 
 Every game on the platform is four players, all of whom play every hand. Two

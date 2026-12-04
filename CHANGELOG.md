@@ -10,6 +10,41 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Added — Knockout Whist, the eleventh game (W6 Phase 1, 2026-12-04)
+
+Seven cards, then six, down to one; the first trump turned from the stock,
+then named by whoever took the most tricks, who also leads; a blank hand
+puts you on a dog's life (one card next hand; a trick puts you back in), a
+second blank knocks you out; sweep a hand or outlast everyone to win, and the
+one-card hand decides it otherwise. Dog's life is on by default (Jeff's call:
+a knocked-out human otherwise just watches bots).
+
+The engine seam is small and leaves every other game byte-identical (every
+golden trajectory unchanged): `GameDef.dealSizes` deals unequal hands, a seat
+holding no cards is passed in turn order and tricks complete without it, the
+dealer and the opening lead skip a seat that sits out, `DealContext` carries
+the match `aux` and the count dealt, `FirstLeaderContext` the maker, the
+trump-selection phase an optional `namer` (must name, any suit), and
+`FinalizeMatchResult.winners` ends a match by elimination. Wire v5 (the game
+id, `seatsInPlay` on both views, `namer`). UI: a knocked-out seat is dimmed
+with an "out" chip; a game with no target presets shows "last one standing"
+and hides the target setting. The Tactician names its longest suit.
+
+First Lab reading (`lab/baselines/knockoutWhist.json`): luck 64% (Whist-like),
+skill spread 17.7% with Forecaster no better than Tactician, and a large
+per-hand edge for the last seat to play (41.5%), which the one-card hands
+drive. Over 400 Tactician matches: half end on a sweep before the last hand;
+the namer wins the one-card finale 85% of the time (they name their card's
+suit); a dog's life is saved 23% of the time; seat 0 is knocked out before
+the end in 44% of matches, so a "skip to the result" control for a knocked-out
+human is the obvious next UI step.
+
+Tests: `tests/knockoutWhist.test.ts` (the seam on a three-handed Whist; the
+deal, turned trump and namer; dog's life, elimination, sweep, last-hand and
+tie-break rules; 120 whole matches each end with one winner by hand 7), new
+golden trajectories, `pushSize`, the catalog test now requires an entry for
+every registered game, and the e2e game smoke.
+
 ### Docs — the N-seat plan (W6, 2026-12-04)
 
 `docs/N_SEAT_PLAN.md`: where four seats are baked in (measured per layer),
