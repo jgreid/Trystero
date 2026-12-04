@@ -29,6 +29,9 @@ npm run test:coverage      # the whole suite under v8 coverage → coverage/ (~5
 npx vitest run tests/<file>          # one file
 npm run ui:build && npm run bundle:check   # production bundle + gzipped size budgets
 npm run test:e2e           # Playwright (starts vite preview + bin/e2e-room-server.ts)
+npm run lab -- --quick     # Playtest Lab: game-health metrics per game (skill, luck, seat edge,
+                           # dead/consequential decisions, match shape); full run ~5 min
+npm run lab -- --check     # compare with lab/baselines (CI weekly); --write-baseline re-records
 npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json
                            # the weekly gate: 95 % CI per row vs recorded baselines (~10 min on
                            # 4 local cores; CI runs it as one job per game, ~30 CPU-min in all)
