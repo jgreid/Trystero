@@ -10,6 +10,39 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Changed — Bridge (Teams) replaces swing IMPs (Bridge plan step 1, 2026-12-04)
+
+Bridge (IMPs) scored every board against zero, so a cold game made counted
+the same as a hard one, and the deal decided as much as in raw Bridge. Now
+each board is also played at an other table, by bots, with the same cards,
+and IMPs go on the difference between the two N-S results (the duplicate
+teams game). The variant is renamed **Bridge (Teams)** (id unchanged) and a
+match is a fixed number of boards (8 / 16 / 24) rather than a race to a score.
+
+- Engine: `GameDef.referenceTable` (the raw sibling def that plays the other
+  table plus a one-line describer), `HandState.reference` (server-only, never
+  projected; clients see it only in the scored breakdown), and
+  `GameDef.matchLength: 'hands'` (the target counts boards; the leader wins).
+  `src/core/reference.ts` plays the other table, seeds its bots from the deal
+  (`referenceSeed`), and checks a re-made deal (`isDealOf`).
+- Scoring: `bridgeTeamsScoring` (whole IMPs on the N-S difference; with no
+  reference it falls back to IMPs against zero and marks the board so).
+- Drivers: `InProcessServer` (and so the Worker) plays the other table with
+  the Tactician; the sim runner and the Lab rotate the lineup one seat;
+  `useMatch` plays it on its own Web Worker (`ReferenceRunner`) while the
+  player plays, holds the hand summary until it is in, then re-scores. A
+  human's seat at the other table is played by partner's bot.
+- UI: the hand summary shows the other table's contract and result and the
+  IMPs it was worth; the badge reads "board N of M".
+- Lab: `lab/baselines/bridgeImps.json` re-recorded on purpose. Forecaster vs
+  Tacticians rose (75.8% to 89.8%: the comparison removes deal luck); match
+  shape with four Tacticians is now flat by construction (identical bots at
+  both tables tie every board), so those rows read zero. The eight
+  `bridgeImps` golden rows (fixtures and tournament) were re-recorded
+  (fixed-length matches).
+- Tests: `tests/bridgeTeams.test.ts`, `tests/ui/otherTable.test.tsx`, and a
+  server test that the reference never crosses the wire.
+
 ### Changed — Sloppy Seconds seats the Forecaster by default (2026-12-04)
 
 Sloppy Seconds is the only game where the Tactician barely beats Random. In

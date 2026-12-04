@@ -36,6 +36,49 @@ function colorizeContract(contract: string): ReactNode[] {
   });
 }
 
+
+interface TeamsFields {
+  readonly comparedWith?: 'table' | 'zero';
+  readonly imps?: number;
+  readonly tableResult?: number;
+  readonly otherTableResult?: number;
+  readonly otherTable?: string;
+}
+
+/**
+ * Bridge (Teams): the other table's result and the IMPs the board swung, from
+ * the viewer-independent N-S side (seat 0's breakdown). Null for a raw-point
+ * board, and for a board scored against zero because the other table was not
+ * played (then a short note says so).
+ */
+function TeamsLine({ result }: { readonly result: HandScoreResult }) {
+  const ns = result.breakdown[0] as TeamsFields | undefined;
+  if (ns?.comparedWith === 'zero') {
+    return (
+      <div className="text-[12px]" style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}>
+        The other table did not play this board, so it is scored against zero.
+      </div>
+    );
+  }
+  if (ns?.comparedWith !== 'table') return null;
+  const ew = result.breakdown[1] as TeamsFields | undefined;
+  const nsImps = ns.imps ?? 0;
+  const ewImps = ew?.imps ?? 0;
+  const swing =
+    nsImps > 0 ? `${formatScore(nsImps)} IMP${nsImps === 1 ? '' : 's'} to N-S` : ewImps > 0 ? `${formatScore(ewImps)} IMP${ewImps === 1 ? '' : 's'} to E-W` : 'a flat board, no IMPs';
+  return (
+    <div
+      className="flex flex-col items-center gap-0.5 text-[13px]"
+      style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
+    >
+      <span>
+        other table: <span style={{ color: 'var(--t-text-2)' }}>{colorizeContract(ns.otherTable ?? '—')}</span>
+      </span>
+      <span style={{ color: 'var(--t-gold-mid)' }}>{swing}</span>
+    </div>
+  );
+}
+
 export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
   const declarerSeat = SEATS.find(
     (s) => (result.breakdown[s] as { role?: string } | undefined)?.role === 'declarer',
@@ -53,9 +96,14 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
         className="mb-3 text-center text-sm"
         style={{ color: 'var(--t-gold-mid)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}
       >
-        {passoutImps > 0
-          ? `Passed out — a makeable game left unbid · ${formatScore(passoutImps)} IMP${passoutImps === 1 ? '' : 's'} to the opponents.`
-          : 'Passed out — no contract.'}
+        {(result.breakdown[0] as TeamsFields | undefined)?.comparedWith === 'table'
+          ? 'Passed out here.'
+          : passoutImps > 0
+            ? `Passed out — a makeable game left unbid · ${formatScore(passoutImps)} IMP${passoutImps === 1 ? '' : 's'} to the opponents.`
+            : 'Passed out — no contract.'}
+        <div className="mt-1 not-italic">
+          <TeamsLine result={result} />
+        </div>
       </div>
     );
   }
@@ -82,6 +130,7 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
   // IMP-scored boards (bridgeImps) carry an `imps` key; show the board's IMP
   // value (the winning side's award) so the swing-to-IMP result is visible.
   const isImpBoard = typeof bd.imps === 'number';
+  const isTeamsBoard = (result.breakdown[0] as TeamsFields | undefined)?.comparedWith === 'table';
   const boardImps = isImpBoard
     ? Math.max(...SEATS.map((s) => (result.breakdown[s] as { imps?: number } | undefined)?.imps ?? 0))
     : 0;
@@ -122,7 +171,7 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
         style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
       >
         took <span style={{ color: 'var(--t-text-2)' }}>{declarerTricks}</span> of {contractTricks} tricks
-        {isImpBoard && (
+        {isImpBoard && !isTeamsBoard && (
           <>
             {' · '}
             <span style={{ color: 'var(--t-gold-mid)' }}>
@@ -132,6 +181,7 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
           </>
         )}
       </div>
+      <TeamsLine result={result} />
     </div>
   );
 }

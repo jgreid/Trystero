@@ -763,7 +763,14 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
   cumulative = mapSeats(cumulative, (s) => Math.round(s * 1e6) / 1e6);
   // A game that ends by elimination says so through finalizeMatch (Knockout
   // Whist); otherwise the score target decides.
-  const winners = declared ?? matchWinners(def, cumulative, match.targetScore);
+  // A fixed-length match (Bridge (Teams)) ends after `targetScore` hands.
+  const winners =
+    declared ??
+    (def.matchLength === 'hands'
+      ? state.handNumber >= match.targetScore
+        ? topSeats(def, cumulative)
+        : null
+      : matchWinners(def, cumulative, match.targetScore));
   return {
     ...match,
     cumulativeScores: cumulative,
@@ -772,6 +779,12 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
     winners,
     ...(def.finalizeMatch ? { aux } : {}),
   };
+}
+
+/** The seats at the best cumulative score (every tied seat co-wins). */
+function topSeats(def: GameDef, scores: SeatTuple<number>): readonly SeatIndex[] {
+  const best = def.lowScoreWins ? Math.min(...scores) : Math.max(...scores);
+  return SEATS.filter((i) => scores[i] === best);
 }
 
 function matchWinners(def: GameDef, scores: SeatTuple<number>, target: number): readonly SeatIndex[] | null {

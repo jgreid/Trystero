@@ -21,6 +21,11 @@
 // call trump, when the order-up thresholds came to depend on the seat (the
 // dealer counts the turned card; partner and opponents do not). No other row
 // moved.
+// Re-recorded on purpose 2026-12-04: the four `fixtures bridgeImps` and four
+// `tournament bridgeImps` rows,
+// when Bridge (Teams) became a fixed-length match in boards scored against an
+// other table (matchLength 'hands'): matches now end on a board count, not a
+// score. The other table draws from its own seeded pool, so no other row moved.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../src/games/index.js';
@@ -198,14 +203,14 @@ const GOLDEN: Record<string, string> = {
   'ui bridge tactician': '6b0511c0',
   'ui bridge random': '7ced5ea1',
   'ui bridge saboteur': '21e53f52',
-  'fixtures bridgeImps tactician': '4bc7a672',
-  'fixtures bridgeImps random': '3237d341',
-  'fixtures bridgeImps saboteur+tactician': '12dc1a63',
-  'fixtures bridgeImps specialist': '4bc7a672',
-  'tournament bridgeImps tactician': 'c4ec964a',
-  'tournament bridgeImps random': 'd02a0f7c',
-  'tournament bridgeImps saboteur': 'ec2d9218',
-  'tournament bridgeImps specialist': 'c4ec964a',
+  'fixtures bridgeImps tactician': '6db06fa6',
+  'fixtures bridgeImps random': '72cdc2e7',
+  'fixtures bridgeImps saboteur+tactician': '69ab746b',
+  'fixtures bridgeImps specialist': '6db06fa6',
+  'tournament bridgeImps tactician': '5b250200',
+  'tournament bridgeImps random': '625dfc26',
+  'tournament bridgeImps saboteur': '3c087150',
+  'tournament bridgeImps specialist': '5b250200',
   'ui bridgeImps tactician': 'fb853de6',
   'ui bridgeImps random': 'e4345c0f',
   'ui bridgeImps saboteur': 'a6350340',

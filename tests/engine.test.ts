@@ -124,12 +124,17 @@ describe('engine: match accumulation', () => {
         },
       }) as HandState;
 
-    let match = makeMatch(bridgeImps); // target 30 IMPs
-    match = finalizeHand(bridgeImps, impState(1, 6.6), match);
+    // Bridge (Teams) now counts boards (matchLength 'hands'); the float-drift
+    // guard is in matchWinners, so drive it through the same def as a
+    // race-to-a-score match.
+    const { matchLength: _boards, ...raceDef } = bridgeImps;
+    const def: typeof bridgeImps = raceDef;
+    let match = makeMatch(def, { targetScore: 30 }); // target 30 IMPs
+    match = finalizeHand(def, impState(1, 6.6), match);
     expect(match.winners).toBeNull();
-    match = finalizeHand(bridgeImps, impState(2, 11.2), match);
+    match = finalizeHand(def, impState(2, 11.2), match);
     expect(match.winners).toBeNull();
-    match = finalizeHand(bridgeImps, impState(3, 12.2), match);
+    match = finalizeHand(def, impState(3, 12.2), match);
     // Team 0 (seats 0 & 2) has reached exactly 30 — the match must be won.
     expect(match.cumulativeScores[0]).toBeCloseTo(30, 6);
     expect(match.winners).not.toBeNull();
