@@ -10,6 +10,31 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Changed — Euchre bots order up by seat (2026-12-04)
+
+The deep dive flagged the dealer's team winning 68% of hands. Most of that
+edge is the rules: the dealer gets the turned card, and a stronger caller
+still leaves it at 65% (the Lab, re-recorded). Over a match the deal
+alternates, so it is per-hand texture, not a match imbalance. Tracing it
+turned up a real bot fault, though. Every seat ordered up at the same 2.5
+("two trumps and an off-ace"), and the dealer's partner also credited the
+turned card to "our side". So the partner was the maker on 53% of hands, and
+round two was reached on 1% of hands. A real table (worldofcardgames.com,
+129,164 hands) has those at about 15% and 48%. The new thresholds:
+
+- the dealer counts the card (+1) and picks it up at 3;
+- the dealer's partner gets no credit for the card and orders it up at 3;
+- the dealer's opponents order up only at 3.5, because ordering up hands the dealer a trump.
+
+Every bot shares the call. Results: +0.128 ± 0.017 points per hand over 3,200
+duplicate-paired hands against the old thresholds; the Arena against main
+says **keep** (+0.09 ± 0.08, 75 deals), logged in `lab/bot-experiments.md`.
+Round two is now reached on 41% of hands. The bench gate's Euchre rows are
+within tolerance (68.1% and 46.4%). Tests: `euchre` (a new per-seat order-up
+case; the strong-hand case now holds an off-ace). The eight Euchre golden
+trajectories that move are re-recorded on purpose (`botTrajectory`), as is
+`lab/baselines/euchre.json`.
+
 ### Added — skip to the result when you are knocked out (2026-12-04)
 
 A player knocked out of Knockout Whist (in the Lab, seat 0 is out before the
