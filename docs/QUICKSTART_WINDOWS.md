@@ -2,7 +2,7 @@
 
 A focused setup guide for running Trystero (TypeScript engine + Vite/React UI + the reference server) on Windows 10/11. The toolchain is Node-only and cross-platform; the notes below are the bits that bite specifically on Windows.
 
-For the canonical architecture overview and full script reference, see [`README.md`](./README.md).
+For the canonical architecture overview and full script reference, see [`README.md`](../README.md).
 
 ---
 

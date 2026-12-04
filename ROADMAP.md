@@ -2,15 +2,15 @@
 
 *Written 2026-09-25 at 2.4.0. Sequenced by value per unit of effort and by
 dependency; each item is scoped so it can ship as one PR with its own tests.
-Historical plan docs (`STAGE2_PLAN.md`, `STAGE3_PROTOCOL.md`,
-`STAGE6_BRIDGE_PLAN.md`, `DD_SOLVER_PLAN.md`, `GAME_IMPROVEMENTS.md`) remain
+Historical plan docs (`docs/history/`: Stage 2, Bridge, the double-dummy
+solver, game improvements, the 3.0 plans) remain
 the design rationale; this file is the ordered to-do list. Items 1–2 (the
 browser ↔ Worker connection and the game-rules audit) shipped in 2.4.0 and
 were removed; numbering starts at 3 so CHANGELOG references stay valid.*
 
 > **Update 2026-09-25.** Items 3 and 4 have shipped (status notes below).
 > The next release is **3.0.0**, a hardening release for user testing; its
-> plan lives in [`V3_HARDENING_PLAN.md`](./V3_HARDENING_PLAN.md) and takes
+> plan lives in [`V3_HARDENING_PLAN.md`](./docs/history/V3_HARDENING_PLAN.md) and takes
 > precedence over the sequencing here. Items 5–8 below are the 3.1+ content
 > roadmap. *(Superseded by the 2026-10-02 update below.)*
 

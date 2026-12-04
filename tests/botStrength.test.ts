@@ -1,6 +1,17 @@
 // Bot-strength regression. Cheap "did the bot regress?" checks; the full
 // empirical ladder (Strategist vs Tactician, etc.) lives outside the CI test
-// suite — see STAGE2_PLAN.md and `npm run bench`.
+// suite — see docs/history/STAGE2_PLAN.md and `npm run bench`.
+//
+// Shares on these seeds as of 2026-12-04 (match-win share unless noted; the
+// bar each test asserts is lower, set under every seed measured):
+//   SS Tactician vs 3×Random 37% · Whist 77% · Oh Hell 47% · Hearts 100% ·
+//   Wizard score-lead share ≥ 60% · Diminishing Whist 43% (bar 35%)
+//   Saboteur vs 3×Tactician: SS 15% · Whist 0% · Hearts 10%
+//   Whist Forecaster vs 3×Random 53% (bar 35%)
+//   Spades Tactician pair vs Random pair 100% (bar 80%) · partner-aware vs
+//   legacy pair 66% combined (bar 58%) · Euchre Tactician pair vs Random 90%
+//   (bar 80%)
+// Each test also prints its share when it runs.
 //
 // What these tests are: FIXED-SEED DETERMINISM CHECKS, not statistical
 // estimates. Every match is a pure function of its seed (mulberry32 streams,

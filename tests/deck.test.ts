@@ -1,3 +1,5 @@
+// Deck composition: STANDARD_52, WIZARD_60 and Pinochle-shaped doubled decks;
+// hand sorting.
 import { describe, expect, it } from 'vitest';
 import { buildDeck, sortHand, STANDARD_52, WIZARD_60 } from '../src/modules/deck.js';
 import { isSpecialCard, type Card } from '../src/core/types.js';

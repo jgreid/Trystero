@@ -1,3 +1,4 @@
+// Wire migrations: the typed slot for a migration shim (none needed so far).
 import { describe, expect, it } from 'vitest';
 
 import {

@@ -1,3 +1,5 @@
+// The simulator: every game reaches scoring, all cards are consumed, runs are
+// idempotent.
 import { describe, expect, it } from 'vitest';
 import { dealHand, makeMatch } from '../src/core/engine.js';
 import { simulateToScoring } from '../src/modules/simulator.js';

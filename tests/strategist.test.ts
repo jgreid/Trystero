@@ -1,3 +1,5 @@
+// The Strategist (IS-MCTS): completes every game, reasoning peek, cache
+// invalidation, reward inversion, timeBudgetMs early exit, Whist strength.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import { makeStrategistBot, tacticianBot, randomBot } from '../src/bots/index.js';
