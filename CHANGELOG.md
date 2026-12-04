@@ -41,7 +41,9 @@ match is a fixed number of boards (8 / 16 / 24) rather than a race to a score.
   `bridgeImps` golden rows (fixtures and tournament) were re-recorded
   (fixed-length matches).
 - Tests: `tests/bridgeTeams.test.ts`, `tests/ui/otherTable.test.tsx`, and a
-  server test that the reference never crosses the wire.
+  server test that the reference never crosses the wire. `describeBridgeResult` got its own
+  cases after main's coverage job fell below the `src/games` branch floor
+  (85.98% vs 87%).
 
 ### Changed — Sloppy Seconds seats the Forecaster by default (2026-12-04)
 
