@@ -13,3 +13,4 @@ worker/dist/
 test-results/
 playwright-report/
 bench-gate.json
+.play/

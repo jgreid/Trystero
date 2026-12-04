@@ -45,8 +45,10 @@ src/
 │                         real matches (dealer rotates, hand number advances) for tests, bench, tournament
 │   ├── lab.ts          — the Playtest Lab: game-health metrics per GameDef (skill, luck, seat edge,
 │                         dead and consequential decisions, match shape) + report comparison
-│   └── arena.ts        — the Bot Arena: duplicate-format A/B of a candidate bot vs a baseline,
+│   ├── arena.ts        — the Bot Arena: duplicate-format A/B of a candidate bot vs a baseline,
 │                         sequential stop, keep / revert / no-difference verdict
+│   └── textSeat.ts     — the text seat: one seat of any game in plain text (the wire's player view),
+│                         one decision per call, bot narration and the Strategist's search shares
 ├── games/              — one declarative GameDef per game (40–170 lines each)
 │   ├── index.ts        — GAMES registry (typed ids) + ALL_GAMES + gameById
 │   ├── phases.ts       — shared phase constructors (fresh trick play, bidding, flipped-trump initial state)
@@ -256,6 +258,21 @@ the A/B for a change to the Tactician. `--log "<note>"` appends the verdict to
 `lab/bot-experiments.md`, the append-only log of bot ideas tried, kept and
 reverted, so a dead end is never retried blind.
 
+## Text seat
+
+`npm run play -- new <game>` deals a match with you as South against bots
+(`src/sim/textSeat.ts`, `bin/play.ts`), then `npm run play -- <choice>` takes
+one decision at a time: an option number or its name (`qs`, `bid 4`, `1nt`,
+`order up`, `qs 10h ad` for a Hearts pass), `next` after a scored hand, `show`
+to reprint. Each prompt is built from the same per-seat projection the wire
+sends a player, so it shows exactly what that seat may see: what the bots did
+since your last move, who won each trick, the table, your hand and your legal
+choices, and a summary when a hand ends. `--bots=strategist --explain` adds the
+Strategist's search share and average outcome for its top candidate cards.
+`-i` runs it as an interactive prompt. Because every decision is one command
+and the session is a JSON file (`.play/session.json`), an agent with a shell
+can playtest a game the way a person does.
+
 First-time Playwright setup: `npm run test:e2e:install` downloads
 Chromium (~150MB). Skip this if you only run the vitest unit suite.
 
@@ -321,7 +338,7 @@ parity with the Stage 1 artifact, all ten games end-to-end:
 
 ## Test coverage
 
-`npm test` runs 114 vitest files (1194 tests) under `tests/` (flat for the engine, games and bots; `tests/{wire,server,ui,worker}` for those layers)
+`npm test` runs 115 vitest files (1210 tests) under `tests/` (flat for the engine, games and bots; `tests/{wire,server,ui,worker}` for those layers)
 (the `engine` and `ui` projects are `npm run test:fast`, the six heavy files are
 `test:slow`); `npm run test:e2e` runs 9 Playwright specs against the production bundle; a nightly
 workflow (`e2e-repeat.yml`) runs each of them three times with no retries and
@@ -347,6 +364,9 @@ Engine & modules
                     determinism, partnership seating, report comparison
   arena           — the Bot Arena: relative score (low-score games, partners), a bot vs itself is exactly
                     zero, keep and revert verdicts, partnership pairs, determinism
+  textSeat        — the text seat: two hands of every game through text with no hidden card in any
+                    prompt, input parsing, Bridge declarer plays the dummy, JSON round-trip replay,
+                    Euchre's left bower marked, team trick counts
   runner          — the shared loop: whose turn, the standard RNG pool, matches that rotate the dealer and
                     deal Hearts' pass rotation and Diminishing Whist's 7→1 cycle in order
   diminishingWhist — 7-6-5-4-3-2-1 cycle, 1-card hand completion, match termination

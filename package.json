@@ -31,7 +31,8 @@
     "worker:deploy": "npm --prefix worker run deploy",
     "worker:typecheck": "npm --prefix worker run typecheck",
     "check": "npm run typecheck && npm run worker:typecheck && npm run lint && npm run test:fast && npm run ui:build && npm run bundle:check",
-    "arena": "tsx bin/arena.ts"
+    "arena": "tsx bin/arena.ts",
+    "play": "tsx bin/play.ts"
   },
   "dependencies": {
     "react": "^19.3.0",

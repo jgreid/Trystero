@@ -6,6 +6,28 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 
 ## Unreleased
 
+### Added — the text seat (W4, 2026-12-04)
+
+- `npm run play` (`src/sim/textSeat.ts`, `bin/play.ts`): one seat of any of
+  the ten games against bots, in plain text, one decision per command, the
+  session kept as JSON. Prompts are rendered from `projectHandFor`, the
+  wire's player view, so the seat sees what a player sees: bot moves since
+  the last decision, trick winners, the cards received in a pass, the table,
+  the hand, numbered legal choices (by number or by name: `qs`, `bid 4`,
+  `1nt`, `order up`), and a hand summary (tricks, bids made, hand scores).
+  Bridge's declarer is prompted for the dummy; Euchre's left bower is marked
+  with the suit it plays as (`J♣(=♠)`), and partnership games count tricks
+  as us / them. `--explain` with the
+  Strategist shows its search share and average outcome per candidate card.
+  Bots draw from a per-decision PRNG of (seed, hand, decision), so a session
+  plays the same in one process or one process per move. This is what lets
+  an agent playtest a game as a player rather than only through the Lab's
+  aggregates.
+- Tests: `tests/textSeat.test.ts` (every game plays two hands through text
+  and no prompt names a card the seat cannot see; parsing and rejection;
+  legal bids; the Bridge declarer plays the dummy; identical replay through a
+  JSON round trip; the left-bower mark; team trick counts).
+
 ### Added — the Bot Arena (W3, 2026-12-04)
 
 - `npm run arena -- <game> --candidate=<bot> --baseline=<bot>`
