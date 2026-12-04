@@ -4,19 +4,11 @@
 //
 // Port of artifact/trystero.jsx:6700-7400 batched run logic.
 
-import { applyMove, dealHand, makeMatch } from '../../core/engine.js';
-import type {
-  GameDef,
-  HandState,
-  Move,
-  Partnerships,
-  PRNG,
-  SeatIndex,
-} from '../../core/types.js';
-import { mulberry32 } from '../../modules/prng.js';
+import { finalizeHand, makeMatch } from '../../core/engine.js';
+import type { GameDef, MatchState, Partnerships, SeatIndex } from '../../core/types.js';
 import { prepareBots, type BotStrategy } from '../../bots/types.js';
 import { BOTS } from '../../bots/index.js';
-import { chooseMoveForPhase } from '../../core/botMove.js';
+import { playHand as runHand } from '../../sim/runner.js';
 import type { SeatStrategyId } from './persistence.js';
 
 export interface HandResult {
@@ -73,71 +65,41 @@ function resolveBots(
   }) as unknown as readonly [BotStrategy, BotStrategy, BotStrategy, BotStrategy];
 }
 
-function nextMove(
+/**
+ * Play the next hand of `match` (dealer rotated, hand number advanced) and
+ * return its result plus the match after it — a fresh match once one is won,
+ * so a long run is a sequence of real matches.
+ *
+ * Until 2026-12-04 every tournament hand was dealt as hand 1 of a fresh match:
+ * the dealer was always seat 0, Hearts always passed left and Diminishing
+ * Whist only ever dealt 7 cards (GAME_RULES_AUDIT note 31, ROADMAP 7). The
+ * stats stay per hand; the hands are now the ones a table actually plays.
+ */
+function playNextHand(
   def: GameDef,
   bots: readonly BotStrategy[],
-  state: HandState,
-  rngs: readonly PRNG[],
-): Move {
-  const seat = actorSeat(state);
-  const move = chooseMoveForPhase(bots[seat]!, { state, def, seat, rng: rngs[seat]! });
-  if (move === null) throw new Error('nextMove: scoring phase has no move');
-  return move;
-}
-
-/** Whose decision it is: the bidder, the caller, the first seat yet to pass, the player on turn. */
-function actorSeat(state: HandState): SeatIndex {
-  switch (state.phase.kind) {
-    case 'bidding':
-      return state.phase.bidder;
-    case 'auction':
-      return state.phase.toCall;
-    case 'trumpSelection':
-      return state.phase.toAct;
-    case 'passing':
-      return state.phase.pass.selections.findIndex((s) => s === null) as SeatIndex;
-    case 'playing':
-      return state.phase.currentPlayer;
-    case 'scoring':
-      throw new Error('nextMove: scoring phase has no move');
-  }
-}
-
-function playOneHand(
-  def: GameDef,
-  bots: readonly BotStrategy[],
+  match: MatchState,
   seed: number,
   handNumber: number,
-): HandResult {
-  // Every tournament hand is dealt as hand #1 of a FRESH match (makeMatch →
-  // handNumber 0, dealHand → 1). This is a deliberate simplification — the
-  // harness measures per-hand bot strength, not full-match play — but it bakes in
-  // structure the reader of these stats should know:
-  //   - the dealer is always seat 0 (a persistent positional bias),
-  //   - Hearts always passes LEFT (direction is a function of handNumber == 1),
-  //   - Diminishing Whist only ever plays its 7-card first hand (never 6→1).
-  let state = dealHand(def, makeMatch(def), mulberry32(seed));
-  // Persistent per-seat RNG streams for the whole hand (mirrors useMatch's
-  // botRngs). Rebuilding mulberry32(seed + seat) inside every nextMove call
-  // replayed the identical random sequence on each decision — Random's draw
-  // became a per-hand constant and the Monte-Carlo bots resampled the same
-  // determinized worlds every move, correlating decisions within a hand and
-  // biasing the strength comparisons the tournament exists to make.
-  const rngs = ([0, 1, 2, 3] as const).map((s) => mulberry32(seed + 1000 + s));
-  let safety = 1500;
-  while (state.phase.kind !== 'scoring' && safety-- > 0) {
-    state = applyMove(def, state, nextMove(def, bots, state, rngs));
-  }
+): { readonly result: HandResult; readonly match: MatchState } {
+  // The shared runner's standard pool: persistent per-(stream, seat) PRNGs for
+  // the whole hand, never rebuilt per decision (a rebuilt PRNG replays the same
+  // draw every move and correlates a bot's decisions within a hand).
+  const state = runHand(def, bots, match, seed);
   if (state.phase.kind !== 'scoring') {
     throw new Error(`tournament: ${def.id} hand did not terminate`);
   }
   const scores = state.phase.result.handScores;
   const winners = winnersOf(scores, def.lowScoreWins, def.partnerships);
+  const after = finalizeHand(def, state, match);
   return {
-    handNumber,
-    scores: [scores[0], scores[1], scores[2], scores[3]] as const,
-    winner: winners.length === 1 ? winners[0]! : null,
-    winners,
+    result: {
+      handNumber,
+      scores: [scores[0], scores[1], scores[2], scores[3]] as const,
+      winner: winners.length === 1 ? winners[0]! : null,
+      winners,
+    },
+    match: after.winners === null ? after : makeMatch(def),
   };
 }
 
@@ -188,8 +150,11 @@ export function runTournamentSync(opts: RunOptions): HandResult[] {
   const bots = resolveBots(opts.seats);
   const seed = opts.seed ?? Date.now() & 0x7fffffff;
   const results: HandResult[] = [];
+  let match = makeMatch(opts.def);
   for (let i = 0; i < opts.target; i++) {
-    results.push(playOneHand(opts.def, bots, seed + i, i + 1));
+    const next = playNextHand(opts.def, bots, match, seed + i, i + 1);
+    results.push(next.result);
+    match = next.match;
   }
   return results;
 }
@@ -214,6 +179,7 @@ export function runTournamentChunked(
   const bots = resolveBots(opts.seats);
   const seed = opts.seed ?? Date.now() & 0x7fffffff;
   const results: HandResult[] = [];
+  let match = makeMatch(opts.def);
 
   const done = new Promise<HandResult[]>((resolve) => {
     // Load any lazy bot engine first (the Strategist's Bridge play) so the
@@ -227,7 +193,9 @@ export function runTournamentChunked(
       const remaining = opts.target - results.length;
       const thisChunk = Math.min(chunk, remaining);
       for (let i = 0; i < thisChunk; i++) {
-        results.push(playOneHand(opts.def, bots, seed + results.length, results.length + 1));
+        const next = playNextHand(opts.def, bots, match, seed + results.length, results.length + 1);
+        results.push(next.result);
+        match = next.match;
       }
       onProgress(results.length, opts.target);
       if (results.length < opts.target) {

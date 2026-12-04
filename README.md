@@ -40,6 +40,9 @@ src/
 │   ├── auction.ts      — Bridge auction state machine (legal calls, declarer)
 │   └── doubleDummy.ts  — exact double-dummy solver (alpha-beta + Zobrist TT, allocated on first solve;
 │                         its frozen reference oracle is tests/oracles/doubleDummyRef.ts)
+├── sim/
+│   └── runner.ts       — the one headless game loop (actorOf, standardRngPool, playHand, playMatch):
+│                         real matches (dealer rotates, hand number advances) for tests, bench, tournament
 ├── games/              — one declarative GameDef per game (40–170 lines each)
 │   ├── index.ts        — GAMES registry (typed ids) + ALL_GAMES + gameById
 │   ├── phases.ts       — shared phase constructors (fresh trick play, bidding, flipped-trump initial state)
@@ -273,7 +276,7 @@ parity with the Stage 1 artifact, all ten games end-to-end:
 
 ## Test coverage
 
-`npm test` runs 111 vitest files (1165 tests) under `tests/` (flat for the engine, games and bots; `tests/{wire,server,ui,worker}` for those layers)
+`npm test` runs 112 vitest files (1173 tests) under `tests/` (flat for the engine, games and bots; `tests/{wire,server,ui,worker}` for those layers)
 (the `engine` and `ui` projects are `npm run test:fast`, the six heavy files are
 `test:slow`); `npm run test:e2e` runs 9 Playwright specs against the production bundle; a nightly
 workflow (`e2e-repeat.yml`) runs each of them three times with no retries and
@@ -295,6 +298,8 @@ Engine & modules
   determinize, determinizeBridge — hand-size preservation, void respect, specials; dummy/declarer knowledge;
                     the Whist flipped card over a reconstructed wire view, every seat
   simulator       — reaches scoring per game, all cards consumed, idempotent
+  runner          — the shared loop: whose turn, the standard RNG pool, matches that rotate the dealer and
+                    deal Hearts' pass rotation and Diminishing Whist's 7→1 cycle in order
   diminishingWhist — 7-6-5-4-3-2-1 cycle, 1-card hand completion, match termination
   spades, spadesSandbags    — partnership payoff, nil, spades-broken rule, the bag accumulator
   euchre          — trump selection through the engine (order up, discard, turn-down, stick the dealer), bowers,
@@ -318,7 +323,7 @@ Bots
   smoke           — every non-Strategist bot × every game × 25 hands (1250 hands across 10 games)
   strategist, strategistReasoning — completes every game; reasoning peek; cache invalidation;
                     reward inversion; timeBudgetMs early-exit
-  botStrength     — Tactician > Random (≥35%; Diminishing Whist ≥50%, a Euchre pair ≥80%), Saboteur < Tactician (< 18%), Forecaster > Random (Whist, 20 matches),
+  botStrength     — Tactician > Random (≥35%; a Euchre pair ≥80%), Saboteur < Tactician (< 18%), Forecaster > Random (Whist, 20 matches),
                     a Spades Tactician pair > a Random pair and > the pre-ROADMAP-5 pair
   spadesPartnerBot — the partner-aware Tactician: team bids and nil, covering a nil, ducking bags, Bridge unchanged
   spadesReward    — the search bots' Spades reward charges each bag 10; terminalReward stays in [0, scale]
@@ -395,19 +400,19 @@ artifact's PROJECT.md §9.1 numbers directly.
 
 | Match-up                                | Match-win share |
 |-----------------------------------------|----------------:|
-| SS:     Tactician vs 3×Random           |       50%       |
-| Whist:  Tactician vs 3×Random           |       87%       |
-| OhHell: Tactician vs 3×Random           |       50%       |
-| Hearts: Tactician vs 3×Random           |       97%       |
+| SS:     Tactician vs 3×Random           |       37%       |
+| Whist:  Tactician vs 3×Random           |       77%       |
+| OhHell: Tactician vs 3×Random           |       47%       |
+| Hearts: Tactician vs 3×Random           |      100%       |
 | Wizard: Tactician vs 3×Random           | score-lead share ≥ 60% |
-| SS:     Saboteur vs 3×Tactician         |        0%       |
-| Whist:  Saboteur vs 3×Tactician         |        5%       |
-| Hearts: Saboteur vs 3×Tactician         |        5%       |
-| Whist:  Forecaster vs 3×Random          |       70% (14/20; the bar is 45%) |
+| SS:     Saboteur vs 3×Tactician         |       15%       |
+| Whist:  Saboteur vs 3×Tactician         |        0%       |
+| Hearts: Saboteur vs 3×Tactician         |       10%       |
+| Whist:  Forecaster vs 3×Random          |       53% (10.5/20; the bar is 35%) |
 | Spades: Tactician pair vs Random pair   |      100% (the bar is 80%)        |
-| Spades: partner-aware vs legacy pair    |    64–73% combined (the bar is 58%) |
-| DimWhist: Tactician vs 3×Random         |       90% (the bar is 50%)        |
-| Euchre: Tactician pair vs Random pair   |       97% (the bar is 80%)        |
+| Spades: partner-aware vs legacy pair    |    66% combined (the bar is 58%)  |
+| DimWhist: Tactician vs 3×Random         |       43% (the bar is 35%)        |
+| Euchre: Tactician pair vs Random pair   |       90% (the bar is 80%)        |
 
 ## What's next
 

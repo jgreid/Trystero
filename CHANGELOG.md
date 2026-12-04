@@ -6,6 +6,33 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 
 ## Unreleased
 
+### Changed — one headless game loop (W1, 2026-12-04)
+
+- **`src/sim/runner.ts` is the one place bots play each other.** `actorOf`,
+  `standardRngPool`, `playHand` and `playMatch` replace the separate loops in
+  the bench, the test fixtures and the in-app tournament. The bench moved
+  over bit for bit (the legacy N=100 table and a Bridge gate run are
+  identical before and after), so no baseline moved.
+- **Matches are real matches.** The fixtures' `playMatch` and the in-app
+  tournament dealt every hand as hand 1 of a fresh match: seat 0 always sat
+  left of the dealer, Hearts always passed left and Diminishing Whist only
+  dealt 7 cards (GAME_RULES_AUDIT note 31, ROADMAP 7). Now the dealer
+  rotates and the hand number advances; a tournament run is a sequence of
+  real matches, its stats still per hand. The old numbers flattered some
+  bots: Diminishing Whist Tactician vs Random fell from 90% to 43% of matches,
+  Whist from 87% to 77%, the Whist Forecaster vs Random from 70% to 53%
+  (0.40–0.63 over four seeds), so that bar moves from 45% to 35%, under every
+  observed value. The Strategist (80 iterations) vs three Tacticians in Whist
+  was "~100%" of matches; over real matches it is 0.40–0.53 (30 matches, five
+  seeds), so that test plays 30 matches, not 8 (which spread 0.25–0.50), with
+  a 35% bar. The `botStrength` comments and README table carry the new
+  measurements.
+- **Golden trajectories re-recorded on purpose:** the forty `tournament …`
+  rows (real match order and the standard RNG pool); every other row is
+  unchanged. Tests: `tests/runner.test.ts` (new: whose turn, the pool's
+  seeding, dealer rotation, Hearts' pass rotation and the 7→1 cycle in order,
+  the target, determinism, the hand cap), `botTrajectory`, `botStrength`.
+
 ### Fixed — signals that were quietly off (W0, 2026-12-04)
 
 - **The weekly bench gate reports every run that does not pass.** As one

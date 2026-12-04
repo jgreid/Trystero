@@ -73,9 +73,9 @@ import {
   diminishingWhist,
   euchre,
 } from '../src/games/index.js';
-import type { GameDef, HandState, Move, SeatIndex } from '../src/core/types.js';
-import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
-import { chooseMoveForPhase } from '../src/core/botMove.js';
+import type { GameDef, HandState, SeatIndex } from '../src/core/types.js';
+import { makeMatch } from '../src/core/engine.js';
+import { playHand as runHand, standardRngPool } from '../src/sim/runner.js';
 import { bridge } from '../src/games/bridge.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { fork } from 'node:child_process';
@@ -86,56 +86,13 @@ import { gateDecision, overlappingSeeds, summarize, Z95 } from './ladder-stats.j
 
 // ─── Engine driver ──────────────────────────────────────────────────────────
 
-// Per-hand PRNG pool. Bots that read ctx.rng (Random, Forecaster,
-// Strategist) need a PRNG whose state ADVANCES across calls — otherwise
-// `mulberry32(seed + seat)` returns the same first value every move and
-// Random degenerates from "uniform over legal moves" to "deterministic
-// function of (seed, seat, legalLen)." That subtle correlation was
-// systematically biasing Random opponents (and the SS Tactician baseline
-// downstream) by ~8pp.
-//
-// `rngPool` gives each (phase, seat) a stable PRNG for the duration of
-// one playHand call; nextMove reads from it.
-type RngPool = ReadonlyMap<string, ReturnType<typeof mulberry32>>;
-
-function makeRngPool(seed: number): RngPool {
-  const pool = new Map<string, ReturnType<typeof mulberry32>>();
-  for (const seat of [0, 1, 2, 3] as const) {
-    pool.set(`bid:${seat}`, mulberry32(seed + seat));
-    pool.set(`pass:${seat}`, mulberry32(seed + 100 + seat));
-    pool.set(`play:${seat}`, mulberry32(seed + 1000 + seat));
-  }
-  return pool;
-}
-
-function nextMove(
-  def: GameDef,
-  bots: readonly BotStrategy[],
-  state: HandState,
-  rngPool: RngPool,
-): Move {
-  // Each phase draws from its own per-seat stream (the auction shares the
-  // bidding one), exactly as before the drivers were unified (C4).
-  const [seat, stream] = ((): [SeatIndex, string] => {
-    switch (state.phase.kind) {
-      case 'bidding':
-        return [state.phase.bidder, 'bid'];
-      case 'auction':
-        return [state.phase.toCall, 'bid'];
-      case 'trumpSelection':
-        return [state.phase.toAct, 'bid'];
-      case 'passing':
-        return [state.phase.pass.selections.findIndex((s) => s === null) as SeatIndex, 'pass'];
-      case 'playing':
-        return [state.phase.currentPlayer, 'play'];
-      case 'scoring':
-        throw new Error('cannot move in scoring');
-    }
-  })();
-  const move = chooseMoveForPhase(bots[seat]!, { state, def, seat, rng: rngPool.get(`${stream}:${seat}`)! });
-  if (move === null) throw new Error('cannot move in scoring');
-  return move;
-}
+// The loop itself lives in src/sim/runner.ts (the one headless game loop).
+// Its `standardRngPool` gives each (stream, seat) a PRNG that ADVANCES across
+// the hand — seeded seed + {bid 0, pass 100, play 1000} + seat, exactly this
+// file's old pool, so every recorded baseline reproduces bit for bit. (A PRNG
+// rebuilt per call returned the same first value every move, which turned
+// Random into a deterministic function of (seed, seat, legalLen) and biased
+// the SS Tactician baseline by ~8pp.)
 
 function playHand(
   def: GameDef,
@@ -145,28 +102,19 @@ function playHand(
   passOffset: 0 | 1 | 2,
   priorHandNumber: number = passOffset + 4,
 ) {
-  // v3.0's batched simulator randomizes both the dealer and (for Hearts)
-  // the pass direction per hand. The port's makeMatch+dealHand hardcodes
-  // seat 0 as the first-hand dealer; we synthesize match state to land on
-  // the chosen dealer (rotation: dealHand bumps to (match.dealer + 1) % 4)
-  // and on a chosen Hearts pass direction (Hearts' direction function maps
-  // handNumber → {left, right, across, none} on a (n-1)%4 cycle). Picking
-  // handNumber ∈ {5, 6, 7} via passOffset ∈ {0, 1, 2} yields {left, right,
-  // across} respectively, matching v3.0's directions[Math.floor(rng * 3)].
-  const base = makeMatch(def);
+  // Per-HAND sampling, not match play: v3.0's batched simulator randomizes
+  // both the dealer and (for Hearts) the pass direction per hand. dealHand
+  // rotates the dealer and bumps the hand number, so we synthesize the match
+  // BEFORE the hand: dealer − 1, and a prior hand number. Hearts maps
+  // handNumber → {left, right, across, none} on a (n-1)%4 cycle, so
+  // passOffset ∈ {0, 1, 2} (prior 4, 5, 6 → hands 5, 6, 7) yields {left,
+  // right, across}, matching v3.0's directions[Math.floor(rng * 3)].
   const match = {
-    ...base,
+    ...makeMatch(def),
     handNumber: priorHandNumber,
     dealer: ((dealer - 1 + 4) % 4) as SeatIndex,
   };
-  let state = dealHand(def, match, mulberry32(seed));
-  const rngPool = makeRngPool(seed);
-  let safety = 1500;
-  while (state.phase.kind !== 'scoring' && safety-- > 0) {
-    state = applyMove(def, state, nextMove(def, bots, state, rngPool));
-  }
-  if (safety <= 0) throw new Error(`playHand: ${def.id} did not terminate`);
-  return state;
+  return runHand(def, bots, match, seed, standardRngPool(seed));
 }
 
 /**
@@ -269,12 +217,7 @@ function bridgeNetSamples(ns: BotStrategy, ew: BotStrategy, boards: number, seed
     const handSeed = seed + i * 1009;
     // dealHand bumps handNumber and rotates the dealer by one (see playHand).
     const match = { ...makeMatch(bridge), handNumber: i % 16, dealer: ((dealer - 1 + 4) % 4) as SeatIndex };
-    let state = dealHand(bridge, match, mulberry32(handSeed));
-    const rngPool = makeRngPool(handSeed);
-    let safety = 1500;
-    while (state.phase.kind !== 'scoring' && safety-- > 0) {
-      state = applyMove(bridge, state, nextMove(bridge, bots, state, rngPool));
-    }
+    const state = runHand(bridge, bots, match, handSeed, standardRngPool(handSeed));
     if (state.phase.kind !== 'scoring') throw new Error('bridgeNetSamples: board did not terminate');
     const hs = state.phase.result.handScores;
     out.push(hs[0] - hs[1]);
