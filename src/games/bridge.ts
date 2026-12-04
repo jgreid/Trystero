@@ -12,14 +12,14 @@
 // driver consult (the engine kernel stays submitter-agnostic).
 //
 // Scoring: vulnerability follows the canonical 16-board duplicate cycle, and the
-// base game accumulates per-board raw points to a target. A sibling `bridgeImps`
-// variant scores the same boards at swing-IMPs (see below). Still simple by
-// design: bidding is the sane `bridgeBidder` (not expert). In BASE Bridge a
-// passed-out board scores 0 and advances (no redeal); the IMP variant instead
-// scores a pass-out against estimated par (see bridgeImps below), so the two
-// differ here. Par-IMPs (for scored boards) and matchpoints remain future work.
+// base game accumulates per-board raw points to a target. The sibling
+// `bridgeImps` (Bridge (Teams)) scores each board in IMPs against the same deal
+// played at a second, all-bot table (see below). Still simple by design: bidding
+// is the sane `bridgeBidder` (not expert). A passed-out board scores 0 and
+// advances (no redeal). Par-IMPs and matchpoints remain future work (the Bridge
+// improvement plan).
 
-import type { AuctionProtocol, GameDef, HandPhase, Partnerships, SeatIndex } from '../core/types.js';
+import type { AuctionProtocol, GameDef, HandPhase, HandState, Partnerships, SeatIndex } from '../core/types.js';
 import { controllerOf, CROSS_TABLE } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
@@ -27,7 +27,7 @@ import { leftOfDeclarer } from '../modules/firstLeader.js';
 import {
   composeScoring,
   bridgeScoring,
-  bridgeImpScoring,
+  bridgeTeamsScoring,
   bridgeSeatReward,
   vulnerabilityForBoard,
 } from '../modules/scoring.js';
@@ -139,32 +139,55 @@ export const bridge: GameDef = {
     'First partnership to the target wins.',
 };
 
-// ─── IMP-scored variant ───────────────────────────────────────────────────────
+// ─── Teams variant (IMPs against the other table) ────────────────────────────
 //
-// Identical to Bridge in every rule of play; only the board-to-match scoring
-// differs. Each board's raw partnership swing is converted to IMPs on a
-// continuous tenth-IMP scale interpolated from the standard table (impScale in
-// modules/scoring.ts — NOT the whole-IMP table) and awarded to the side that won
-// the board, racing to an IMP target.
-// This tames the raw-point variance — a single big doubled game can no longer
-// run away with the match. The search bots keep their RAW per-side reward
-// (bridgeSeatReward recomputes the raw swing), so card play is just as strong;
-// only the match accounting changes. See modules/scoring.ts for the model.
+// Identical to Bridge in every rule of play; only the scoring differs. Every
+// board is also played at a second table by bots, with the same cards in the
+// same seats (`referenceTable`: the driver that dealt the hand plays it out
+// under plain `bridge` and stamps the result on the hand). The board's IMPs
+// are the difference between the two tables' N-S results on the whole-IMP
+// table, as at a real teams match (bridgeTeamsScoring in modules/scoring.ts):
+// bad cards no longer lose a match, and bidding the game the other table
+// missed wins it. The search bots keep their RAW per-side reward
+// (bridgeSeatReward), so card play is unchanged. The id stays `bridgeImps`
+// so saved settings, invites and lobby URLs keep working; it replaced the
+// single-table swing-IMPs-against-zero variant (2026-12-04, Jeff's call).
+
+/** Seat letters for summaries: seat 0 is South (see vulnerabilityForBoard above). */
+const SEAT_LETTER = ['S', 'W', 'N', 'E'] as const;
+const STRAIN_GLYPH = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠', notrump: 'NT' } as const;
+
+/** "4♠X by S, 9 tricks, −200 N-S" for a scored board; "Passed out" when nobody bid. */
+export function describeBridgeResult(scored: HandState): string {
+  const c = scored.contract;
+  if (!c) return 'Passed out';
+  const tricks =
+    Math.floor(scored.wonCards[c.declarer].length / 4) + Math.floor(scored.wonCards[c.dummy].length / 4);
+  const dbl = c.doubling === 'doubled' ? 'X' : c.doubling === 'redoubled' ? 'XX' : '';
+  const raw = scored.phase.kind === 'scoring' ? scored.phase.result.raw : [0, 0, 0, 0];
+  const ns = (raw[0] ?? 0) - (raw[1] ?? 0);
+  const sign = ns > 0 ? '+' : ns < 0 ? '−' : '';
+  return `${c.level}${STRAIN_GLYPH[c.strain]}${dbl} by ${SEAT_LETTER[c.declarer]}, ${tricks} tricks, ${sign}${Math.abs(ns)} N-S`;
+}
+
 export const bridgeImps: GameDef = {
   ...bridge,
   id: 'bridgeImps',
-  name: 'Bridge (IMPs)',
+  name: 'Bridge (Teams)',
   short: 'IMP',
-  scoring: composeScoring([bridgeImpScoring]),
-  defaultTargetScore: 30,
-  targetScorePresets: [15, 30, 60],
+  scoring: composeScoring([bridgeTeamsScoring]),
+  referenceTable: { def: bridge, describe: describeBridgeResult },
+  // A teams match is a fixed number of boards; the side with more IMPs wins.
+  matchLength: 'hands',
+  defaultTargetScore: 16,
+  targetScorePresets: [8, 16, 24],
   rulesText:
-    'Contract Bridge scored at IMPs. Play is identical to Bridge — the auction sets the ' +
-    'contract, the declarer plays the dummy, vulnerability follows the 16-board cycle. The ' +
-    'difference is the match scoring: each board’s raw point swing is converted to IMPs on a ' +
-    'continuous BBO/Butler-style scale interpolated from the standard table and scored in tenths ' +
-    '(e.g. 100→3.3, 420→9.8, 500→11, 1100→15), then awarded to the side that won the ' +
-    'board. IMPs compress the big numbers, so one doubled game no longer decides the match. A ' +
-    'passed-out board is scored against an estimated par, so leaving a makeable game unbid still ' +
-    'concedes IMPs to the opponents. First partnership to the IMP target wins.',
+    'Contract Bridge scored as a teams match. Play is identical to Bridge: the auction sets the ' +
+    'contract, the declarer plays the dummy, vulnerability follows the 16-board cycle. Every board ' +
+    'is also played at a second table by bots, holding the same cards in the same seats. Your ' +
+    'team is you and your partner here, plus the bots holding the other pair of hands there. ' +
+    'The difference between the two tables’ results is converted to IMPs on the standard table ' +
+    '(20 points = 1 IMP up to 4000+ = 24) and goes to the side that gained: making a game the ' +
+    'other table missed is worth about 10 IMPs, an overtrick usually 1 or nothing. A passed-out ' +
+    'board is compared like any other result. A match is 8, 16 or 24 boards; the side with more IMPs wins.',
 };

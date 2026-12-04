@@ -312,6 +312,16 @@ export type HandPhaseKind = HandPhase['kind'];
 
 // ─── Hand state ─────────────────────────────────────────────────────────────
 
+/** The other table's result for one deal (`GameDef.referenceTable`). */
+export interface ReferenceResult {
+  /** The raw per-seat hand scores the other table's play produced (its `def.scoring`). */
+  readonly handScores: SeatTuple<number>;
+  /** A short label for the summary, e.g. "4♠ by S, 10 tricks, +620". */
+  readonly label: string;
+  /** The other table's auction, when the game has one (for the summary). */
+  readonly auction?: readonly SeatedCall[];
+}
+
 export interface HandState {
   readonly handNumber: number;
   readonly dealer: SeatIndex;
@@ -358,6 +368,14 @@ export interface HandState {
    * absent when every seat plays. Public: everyone sees who is out.
    */
   readonly seatsInPlay?: SeatTuple<boolean>;
+  /**
+   * The same deal's result at the other table, for a def that compares
+   * against one (`GameDef.referenceTable`): stamped by the driver that dealt
+   * the hand (`attachReferenceTable`), read by the def's scoring. SERVER-ONLY,
+   * never projected: it says how the cards lie (who made what). Clients see
+   * its effect through the scored hand's breakdown (`otherTable`, the IMPs).
+   */
+  readonly reference?: ReferenceResult;
   /**
    * Bridge: the full, ordered auction (every seat's call) preserved once the
    * auction closes, so the UI can show who bid what for the rest of the hand —
@@ -590,6 +608,17 @@ export interface GameDef {
    * is submitter-agnostic; it only validates `currentPlayer === move.seat`).
    */
   readonly controllerForSeat?: (state: HandState, seat: SeatIndex) => SeatIndex;
+  /**
+   * The other table (Bridge teams): every hand is also played out by bots at
+   * a second table under `def` (a raw-scoring sibling), and this def's scoring
+   * compares the two (`HandState.reference`). `describe` labels the other
+   * table's result for the hand summary. Drivers attach it after dealing;
+   * the engine never plays it.
+   */
+  readonly referenceTable?: {
+    readonly def: GameDef;
+    readonly describe: (scored: HandState) => string;
+  };
 
   readonly initialHandState: (ctx: DealContext) => InitialHandState;
   readonly legalMoves: LegalMoveRule;
@@ -609,6 +638,12 @@ export interface GameDef {
   readonly finalizeMatch?: (ctx: FinalizeMatchContext) => FinalizeMatchResult;
 
   readonly defaultTargetScore: number;
+  /**
+   * 'hands': the target counts hands, not points (Bridge (Teams): a match of
+   * 8, 16 or 24 boards). The match ends after that many hands and the top
+   * cumulative score wins (a tie co-wins). Absent: first to the target score.
+   */
+  readonly matchLength?: 'hands';
   /** Target choices in Settings. Empty: the match does not end on a score (`finalizeMatch.winners` ends it). */
   readonly targetScorePresets: readonly number[];
 

@@ -47,6 +47,9 @@ import type {
 } from '../core/types.js';
 import { SEATS, mapSeats } from '../core/types.js';
 import { dealHand, finalizeHand, makeMatch } from '../core/engine.js';
+import { tacticianBot } from '../bots/tactician.js';
+import type { BotStrategy } from '../bots/types.js';
+import { withOtherTable } from '../sim/runner.js';
 import { isSeedablePrng, mulberry32 } from '../modules/prng.js';
 import {
   WIRE_VERSION,
@@ -90,6 +93,13 @@ export interface ServerOptions {
    * A concluded match never pauses: its final `scoring` state stays up.
    */
   readonly handSummaryMs?: number;
+  /**
+   * The bot that plays the other table, for a def that compares against one
+   * (`GameDef.referenceTable`, Bridge (Teams)). Default: the Tactician, the
+   * same bot that fills empty seats, so both tables play at one strength and
+   * a deal costs milliseconds, not seconds, on the server.
+   */
+  readonly referenceBot?: BotStrategy;
   /**
    * Called after every committed change to the persisted state — a seat
    * bound or freed, a move applied, the deferred deal committed. A host that
@@ -543,7 +553,7 @@ export class InProcessServer {
 
     // If we're now full, deal hand 1.
     if (this.seatBindings.size === 4 && this.hand === null) {
-      this.hand = dealHand(this.opts.def, this.match, this.opts.rng);
+      this.hand = this.deal(this.match);
       this.stateVersion++;
     }
     this.opts.onCommit?.();
@@ -893,7 +903,7 @@ export class InProcessServer {
     if (nextHand.phase.kind === 'scoring') {
       nextMatch = finalizeHand(this.opts.def, nextHand, this.match);
       if (nextMatch.winners === null) {
-        const dealt = dealHand(this.opts.def, nextMatch, this.opts.rng);
+        const dealt = this.deal(nextMatch);
         if ((this.opts.handSummaryMs ?? 0) > 0) {
           // Hold the scored hand: commit the scoring state now (against the
           // PRE-hand match, exactly the engine's local shape, so clients project
@@ -921,6 +931,13 @@ export class InProcessServer {
     }
 
     this.broadcastState();
+  }
+
+  /** Deal the hand after `match`, with the other table attached when the def has one. */
+  private deal(match: MatchState): HandState {
+    const dealt = dealHand(this.opts.def, match, this.opts.rng);
+    const bot = this.opts.referenceBot ?? tacticianBot;
+    return withOtherTable(this.opts.def, [bot, bot, bot, bot], dealt);
   }
 
   /** Arm the hand-summary pause; the timer commits + broadcasts the next hand. */

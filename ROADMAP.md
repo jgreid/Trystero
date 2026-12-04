@@ -429,7 +429,11 @@ game PR second.
   seats; Oh Hell and Wizard player counts) is planned in
   [`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md), for when a game asks for it.
 - **Bridge matchpoints / par-IMPs** — needs a simulated field or a par
-  solver. The swing-IMP variant is the single-table substitute.
+  solver. *Teams shipped 2026-12-04:* Bridge (Teams) compares each board with
+  an other table of bots playing the same cards (IMPs on the difference) and
+  replaces the swing-IMP variant. Par, call explanations, a faster solver and
+  a daily board are the Bridge plan's later steps (plan in the PR that
+  shipped Teams).
 
 ---
 

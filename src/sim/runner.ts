@@ -13,8 +13,9 @@
 // seeds, so every caller reproduces exactly.
 
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../core/engine.js';
+import { playReferenceTable, referenceSeed } from '../core/reference.js';
 import { chooseMoveForPhase } from '../core/botMove.js';
-import type { GameDef, HandState, MatchState, Move, PRNG, SeatIndex, SeatTuple } from '../core/types.js';
+import type { GameDef, HandState, MatchState, Move, PRNG, ReferenceResult, SeatIndex, SeatTuple } from '../core/types.js';
 import { mulberry32 } from '../modules/prng.js';
 import type { BotStrategy } from '../bots/types.js';
 
@@ -76,9 +77,43 @@ export function botMove(def: GameDef, bots: readonly BotStrategy[], state: HandS
 /** Step cap per hand: Bridge's longest auction plus 52 plays fits many times over. */
 const HAND_SAFETY_CAP = 1500;
 
-/** Play `state` to the scoring phase with `bots`. Returns the terminal state. */
+/**
+ * The other table's lineup (Bridge teams): each seat gets the bot of the seat
+ * after it, so each pair sits the other direction there, as in a teams match.
+ * A lineup [A, B, A, B] becomes [B, A, B, A]; a lone candidate [C, F, F, F]
+ * plays the other table as East, [F, F, F, C].
+ */
+export const otherTableLineup = (bots: readonly BotStrategy[]): readonly BotStrategy[] => [
+  bots[1]!,
+  bots[2]!,
+  bots[3]!,
+  bots[0]!,
+];
+
+/**
+ * `state` with the other table's result attached, for a def that compares
+ * against one (`GameDef.referenceTable`); unchanged otherwise or when it is
+ * already attached. The other table's random choices come from the deal
+ * (`referenceSeed`), never from the caller's RNG, so attaching it moves no
+ * existing trajectory.
+ */
+export function withOtherTable(def: GameDef, bots: readonly BotStrategy[], state: HandState): HandState {
+  if (!def.referenceTable || state.reference !== undefined) return state;
+  return { ...state, reference: otherTableResult(def, otherTableLineup(bots), state) };
+}
+
+/**
+ * The other table's result for the freshly dealt `dealt`, played by `lineup`
+ * as seated (no rotation), on the standard RNG pool seeded from the deal.
+ */
+export function otherTableResult(def: GameDef, lineup: readonly BotStrategy[], dealt: HandState): ReferenceResult {
+  const rng = standardRngPool(referenceSeed(dealt));
+  return playReferenceTable(def, dealt, (refDef, s) => botMove(refDef, lineup, s, rng));
+}
+
+/** Play `state` to the scoring phase with `bots` (attaching the other table first, if the def has one). Returns the terminal state. */
 export function playOut(def: GameDef, bots: readonly BotStrategy[], state: HandState, rng: RngSource): HandState {
-  let s = state;
+  let s = withOtherTable(def, bots, state);
   let safety = HAND_SAFETY_CAP;
   while (s.phase.kind !== 'scoring' && safety-- > 0) {
     s = applyMove(def, s, botMove(def, bots, s, rng));

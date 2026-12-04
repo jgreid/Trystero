@@ -253,23 +253,26 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
     id: 'bridgeImps',
     def: bridgeImps,
     era: '1960s',
-    tagline: 'Bridge, scored at IMPs.',
+    tagline: 'Bridge as a teams match.',
     renderIntro: ({ name, emphasis, italic }) => (
       <>
-        {name('Bridge (IMPs)')} plays exactly like {emphasis('Bridge')} — same
-        auction, same dummy, same vulnerability — but scores each board at{' '}
-        {italic('IMPs')}: the raw point swing is run through an IMP scale so
-        one big doubled game can’t run away with the match.
+        {name('Bridge (Teams)')} plays exactly like {emphasis('Bridge')}, but every
+        board is also played at a second table by bots holding the same cards. You
+        score the {italic('difference')} in IMPs, so bad cards don’t lose a match:
+        out-bidding and out-playing the other table wins it.
       </>
     ),
     concepts: [
       { num: '01', text: 'Identical play to Bridge: auction, contract, exposed dummy, 13 tricks.' },
       {
         num: '02',
-        text: 'Each board’s raw swing converts to IMPs on a continuous scale from the standard table, scored in tenths (100→3.3, 420→9.8, 1100→15).',
+        text: 'Each board is replayed at another table by bots, same cards, same seats. Your teammates there hold the other pair’s hands.',
       },
-      { num: '03', text: 'The side that wins the board takes the IMPs. First partnership to the target wins.' },
-      { num: '04', text: 'IMPs compress big numbers — the tournament way to keep a single board from deciding everything.' },
+      {
+        num: '03',
+        text: 'The difference between the two results converts to IMPs on the standard table (20 points = 1, a missed game ≈ 10, a missed slam ≈ 13).',
+      },
+      { num: '04', text: 'A match is 8, 16 or 24 boards. More IMPs wins.' },
     ],
   },
   euchre: {

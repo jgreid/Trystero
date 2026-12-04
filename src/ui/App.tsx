@@ -241,12 +241,18 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // stream seeded by N, and a saved match is not revived over it.
   const urlSeed = useMemo(() => seedFromUrl(), []);
 
-  const { match, hand, log, submit, advance, reset, stepOnce, resetStats, trickHoldActive, dealSeed } = useMatch({
+  const { match, hand, log, submit, advance, reset, stepOnce, resetStats, trickHoldActive, dealSeed, otherTablePending } = useMatch({
     def,
     seats: settings.seats,
     ...(urlSeed !== null ? { seed: urlSeed } : {}),
     botSpeed: settings.botSpeed,
-    ...(settings.targetScore !== undefined ? { targetScore: settings.targetScore } : {}),
+    // A board count (Bridge (Teams)) only takes one of its own presets: a
+    // points target carried over from another game (or the old IMP target)
+    // would otherwise mean a 100-board match.
+    ...(settings.targetScore !== undefined &&
+    (def.matchLength !== 'hands' || def.targetScorePresets.includes(settings.targetScore))
+      ? { targetScore: settings.targetScore }
+      : {}),
     pauseOnHandEnd: true,
     // Bots also wait while the welcome modal is up: otherwise they played the
     // opening cards behind it, and a first-time visitor who picked a game was
@@ -383,7 +389,9 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // Defer the hand summary until the trick-hold completes — otherwise the
   // last trick's 4 cards get covered by the modal before the player sees them.
   const showSummary =
-    hand.phase.kind === 'scoring' && !welcomeOpen && !settingsOpen && !trickHoldActive;
+    hand.phase.kind === 'scoring' && !welcomeOpen && !settingsOpen && !trickHoldActive &&
+    // Bridge (Teams): the board's IMPs wait for the other table's result.
+    !otherTablePending;
   const showHandoff = handoffTarget !== null;
 
   const humanIsActive =

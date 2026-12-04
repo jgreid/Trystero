@@ -50,7 +50,7 @@ export function GameTab({
         </select>
       </Row>
       {def.targetScorePresets.length > 0 && (
-      <Row label="Target score">
+      <Row label={def.matchLength === 'hands' ? 'Match length (boards)' : 'Target score'}>
         <div className="flex flex-wrap items-center gap-2">
           {def.targetScorePresets.map((preset) => {
             const active = (targetScore ?? def.defaultTargetScore) === preset;

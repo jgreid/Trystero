@@ -628,6 +628,65 @@ export function impsFromDiff(diff: number): number {
 }
 
 /**
+ * The N-S net of a scored Bridge board in raw points (positive: N-S won it),
+ * from per-seat raw scores as `bridgeScoring` writes them (the winning side's
+ * seats each carry the board's points). Seats 0/2 are N-S, 1/3 E-W.
+ */
+export const bridgeNsNet = (rawBySeat: readonly number[]): number => (rawBySeat[0] ?? 0) - (rawBySeat[1] ?? 0);
+
+/**
+ * Bridge teams scoring (ROADMAP Bridge plan step 1): the board's result here
+ * against the same deal at the other table (`state.reference`, the raw
+ * per-seat scores the other table's bots produced). The difference in N-S
+ * net points goes through the whole-IMP table, as at a real teams match,
+ * and the IMPs go to the side that gained. A passed-out board is just a 0
+ * here, compared like any other result.
+ *
+ * Without a reference (a driver that does not run the other table: the
+ * in-app tournament, the text seat, an old save) the board falls back to
+ * swing IMPs against zero (`bridgeImpScoring`) and says so in the breakdown
+ * (`comparedWith: 'zero'`), so a missing other table is visible rather than
+ * silently scored differently (the 2.x B6 lesson).
+ */
+export const bridgeTeamsScoring: ScoringStage = (acc, state) => {
+  const ref = state.reference;
+  if (!ref) {
+    bridgeImpScoring(acc, state);
+    for (const seat of SEATS) acc.breakdown[seat] = { ...acc.breakdown[seat], comparedWith: 'zero' };
+    return;
+  }
+  // This table's raw result, through the plain point stage on a scratch accumulator.
+  const scratch: ScoringAccumulator = {
+    scores: [0, 0, 0, 0],
+    raw: [0, 0, 0, 0],
+    floored: [false, false, false, false],
+    breakdown: [{}, {}, {}, {}],
+  };
+  bridgeScoring(scratch, state);
+  const here = bridgeNsNet(scratch.raw);
+  const there = bridgeNsNet(ref.handScores);
+  const diff = here - there;
+  const imps = impsFromDiff(diff);
+  for (const seat of SEATS) {
+    const ns = seat === 0 || seat === 2;
+    const gained = ns ? diff > 0 : diff < 0;
+    const earned = gained ? imps : 0;
+    bump(acc.scores, seat, earned);
+    bump(acc.raw, seat, earned);
+    acc.breakdown[seat] = {
+      ...acc.breakdown[seat],
+      ...scratch.breakdown[seat],
+      comparedWith: 'table',
+      imps: earned,
+      // Both tables' results from this seat's side, in raw points.
+      tableResult: ns ? here : -here,
+      otherTableResult: ns ? there : -there,
+      otherTable: ref.label,
+    };
+  }
+};
+
+/**
  * Continuous ("BBO-style") IMP scale, to one decimal place. The standard table
  * (`impsFromDiff`) is a step function — every swing in a band scores the same
  * whole IMP. On BBO and in cross-IMP / Butler events, results read in tenths

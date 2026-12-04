@@ -22,6 +22,7 @@ import type {
   HandState,
   MatchState,
   Move,
+  ReferenceResult,
   SeatIndex,
 } from '../../core/types.js';
 import { applyBotMoveWithFallback, fallbackMove } from '../../core/botMove.js';
@@ -30,6 +31,8 @@ import { unseededPrng } from '../data/unseededPrng.js';
 import { BOTS } from '../../bots/index.js';
 import type { BotStrategy } from '../../bots/types.js';
 import { BotRunner } from '../data/botRunner.js';
+import { ReferenceRunner, otherTableStrategies } from '../data/referenceRunner.js';
+import { isDealOf } from '../../core/reference.js';
 import type { BotReply } from '../workers/botProtocol.js';
 import { BOT_SPEED_MS } from '../data/names.js';
 import type { BotSpeed } from '../data/names.js';
@@ -126,6 +129,13 @@ export interface UseMatchResult {
   readonly trickHoldActive: boolean;
   /** The seed the current hand was dealt from; null for a hand revived from a save that predates seeds. */
   readonly dealSeed: number | null;
+  /**
+   * The other table (Bridge (Teams)) is still being played for this scored
+   * hand: its IMPs are not in yet, so hold the summary. False for every def
+   * without one, and once the other table failed (the board then shows its
+   * swing-against-zero fallback).
+   */
+  readonly otherTablePending: boolean;
 }
 
 /** A fresh 32-bit deal seed from Web Crypto (Math.random only where there is none). */
@@ -198,6 +208,51 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   const [runner] = useState(() => new BotRunner());
   useEffect(() => () => runner.dispose(), [runner]);
 
+  // ─── The other table (GameDef.referenceTable, Bridge (Teams)) ───────────
+  // Each deal is also played by bots at a second table, on its own worker,
+  // while the player plays this one. The deal is re-made from its seed (the
+  // match it was dealt from is still `match` until the hand is finalized),
+  // checked against the hand on the table, and the result re-scores the hand
+  // once it reaches `scoring` (scoring is pure, so re-running it with the
+  // reference is exact).
+  const [refRunner] = useState(() => new ReferenceRunner());
+  useEffect(() => () => refRunner.dispose(), [refRunner]);
+  const [otherTable, setOtherTable] = useState<{ key: string; result: ReferenceResult | null } | null>(null);
+  const otherTableKey = def.referenceTable && dealSeed !== null ? `${def.id}:${match.handNumber}:${dealSeed}` : null;
+  const otherTableLineup = otherTableStrategies(seats).join(',');
+  useEffect(() => {
+    if (otherTableKey === null || dealSeed === null || latestHand.current.reference !== undefined) return;
+    let live = true;
+    const dealt = dealHand(def, match, mulberry32(dealSeed));
+    if (!isDealOf(dealt, latestHand.current)) {
+      console.error('[useMatch] the other table could not re-make this deal; scoring it against zero');
+      setOtherTable({ key: otherTableKey, result: null });
+      return;
+    }
+    void refRunner.play(def.id, dealt, otherTableStrategies(seats)).then((result) => {
+      if (live) setOtherTable({ key: otherTableKey, result });
+    });
+    return () => {
+      live = false;
+    };
+    // One run per deal (and per other-table lineup); `match`, `seats` and the
+    // hand are read for that deal only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the deal
+  }, [otherTableKey, otherTableLineup, refRunner]);
+  const otherTableReady = otherTable !== null && otherTable.key === otherTableKey;
+  useEffect(() => {
+    if (!def.referenceTable || hand.phase.kind !== 'scoring' || hand.reference !== undefined) return;
+    if (!otherTableReady || otherTable.result === null) return;
+    const withRef: HandState = { ...hand, reference: otherTable.result };
+    setHand({ ...withRef, phase: { kind: 'scoring', result: def.scoring(withRef) } });
+  }, [def, hand, otherTable, otherTableReady]);
+  const otherTablePending =
+    def.referenceTable !== undefined &&
+    otherTableKey !== null &&
+    hand.phase.kind === 'scoring' &&
+    hand.reference === undefined &&
+    !(otherTableReady && otherTable.result === null);
+
   // ─── Bubble (match, hand) up to caller for persistence ──────────────────
   useEffect(() => {
     onChange?.({ match, hand, ...(dealSeed !== null ? { dealSeed } : {}) });
@@ -254,6 +309,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   // ─── scoring → next deal ────────────────────────────────────────────────
   const advance = useCallback(() => {
     if (hand.phase.kind !== 'scoring') return;
+    if (otherTablePending) return;
     const nextMatch = finalizeHand(def, hand, match);
     setMatch(nextMatch);
     setLog((prev) => [
@@ -268,14 +324,15 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     setHand(deal(def, nextMatch));
     // `deal` reads refs only (see the def-change effect).
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `deal` reads refs only
-  }, [def, hand, match]);
+  }, [def, hand, match, otherTablePending]);
 
   useEffect(() => {
     if (hand.phase.kind !== 'scoring') return;
     if (match.winners !== null) return;
+    if (otherTablePending) return;
     if (pauseOnHandEnd) return;
     advance();
-  }, [hand, match, advance, pauseOnHandEnd]);
+  }, [hand, match, advance, pauseOnHandEnd, otherTablePending]);
 
   // ─── Bot turn driver ─────────────────────────────────────────────────────
   const currentBotSeat = useMemo<{ seat: SeatIndex; strategy: BotStrategy } | null>(() => {
@@ -541,6 +598,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     resetStats,
     trickHoldActive,
     dealSeed,
+    otherTablePending,
   };
 }
 

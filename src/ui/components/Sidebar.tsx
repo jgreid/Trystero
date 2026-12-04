@@ -65,6 +65,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
         currentHandSize={def.handSize(hand.handNumber)}
         handSizeVaries={def.handSize(1) !== def.handSize(2)}
         endsByElimination={def.targetScorePresets.length === 0}
+        countsHands={def.matchLength === 'hands'}
       />
       {children}
     </aside>

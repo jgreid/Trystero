@@ -15,7 +15,7 @@ import { applyMove, dealHand, finalizeHand, makeMatch } from '../core/engine.js'
 import type { Card, GameDef, HandState, MatchState, Move, PRNG, SeatIndex } from '../core/types.js';
 import { mulberry32 } from '../modules/prng.js';
 import type { BotContext, BotStrategy } from '../bots/types.js';
-import { botMove, playOut, standardRngPool } from './runner.js';
+import { botMove, playOut, standardRngPool, withOtherTable } from './runner.js';
 import { chooseMoveForPhase } from '../core/botMove.js';
 
 const SEATS = [0, 1, 2, 3] as const satisfies readonly SeatIndex[];
@@ -279,7 +279,7 @@ function tableMetrics(
     for (let h = 0; h < opts.handCap && match.winners === null; h++) {
       const dealSeed = opts.seed * 15485863 + m * 1009 + h * 7;
       const rng = standardRngPool(dealSeed);
-      let state = dealHand(def, match, mulberry32(dealSeed));
+      let state = withOtherTable(def, four, dealHand(def, match, mulberry32(dealSeed)));
       let guard = 1500;
       while (state.phase.kind !== 'scoring' && guard-- > 0) {
         if (state.phase.kind === 'playing') {

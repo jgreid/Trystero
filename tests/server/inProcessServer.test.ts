@@ -186,11 +186,29 @@ describe('InProcessServer: full match via wire', () => {
   }, 60_000);
 
   it('Bridge (IMPs) match reaches matchOver over the wire', () => {
-    // Same online path as Bridge; only the board→match scoring differs (IMPs).
-    const { server, clients } = wireUp(bridgeImps, 31, { targetScore: 15 });
+    // Same online path as Bridge; the server also plays each board at the
+    // other table, and the match is a fixed number of boards.
+    const { server, clients } = wireUp(bridgeImps, 31, { targetScore: 2 }); // two boards
     for (const c of clients) c.join();
     expect(server.isOver()).toBe(true);
     expect(server.getMatch().winners).not.toBeNull();
+  }, 60_000);
+
+  it('Bridge (Teams): boards are compared with the other table, which never crosses the wire', () => {
+    const { server, clients } = wireUp(bridgeImps, 37, { targetScore: 2 });
+    const sent: string[] = [];
+    playerIds.forEach((playerId, i) => {
+      server.connect(playerId, (msg: ServerMessage) => {
+        sent.push(JSON.stringify(msg));
+        clients[i]!.receive(msg);
+      });
+    });
+    for (const c of clients) c.join();
+    expect(server.isOver()).toBe(true);
+    const all = sent.join('\n');
+    // The scored breakdown says what the other table did; the raw reference never ships.
+    expect(all).toContain('"comparedWith":"table"');
+    expect(all).not.toContain('"reference"');
   }, 60_000);
 
   it('bots from BOTS registry all play via wire without crashing', () => {
