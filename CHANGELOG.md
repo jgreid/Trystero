@@ -6,6 +6,36 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 
 ## Unreleased
 
+### Added — the Bot Arena (W3, 2026-12-04)
+
+- `npm run arena -- <game> --candidate=<bot> --baseline=<bot>`
+  (`src/sim/arena.ts`, `bin/arena.ts`): a duplicate-format A/B. Each deal is
+  played with the candidate in a seat (a pair of seats in a partnership game)
+  against baseline opponents, and again with the baseline in that seat on the
+  same cards and RNG streams; the per-seat paired difference in relative hand
+  score is the measurement. Sequential stopping at 3 SE (stricter than 95 %
+  because it looks after every batch of 25 deals), 50–1,000 deals, verdict
+  keep / revert / no-difference, exit 1 on revert. Measured on 300 deals with
+  a 15 %-noisy Tactician as the candidate, pairing shrinks the standard error
+  2.2–3.8× (Spades 2.2, Hearts 2.4, Oh Hell 2.6, Whist 3.8): 5–15× fewer deals
+  for the same confidence.
+- `--baseline-ref=<git ref>` loads the baseline bot from another commit
+  through a temporary `git worktree`, so a bot change can be A/B'd against
+  itself before the change. `--log` appends to the new append-only
+  `lab/bot-experiments.md`, seeded with the three dead ends from the 2.x
+  decisions log.
+- First readings: in Sloppy Seconds the Specialist is indistinguishable from
+  the Tactician over 1,000 deals (+0.017 ± 0.055), though both clearly beat
+  Random; the Specialist's two-suit commitment, its only difference, is not
+  yet earning its place. A Tactician that plays a random card 15 % of the
+  time is not detectably weaker in Spades or Oh Hell over 300 deals (it is
+  in Whist and Hearts). The Lab's large Random-to-Tactician gap in those two
+  games is then probably mostly bidding, since Random also bids at random;
+  unconfirmed.
+- Tests: `tests/arena.test.ts` (relative score for plain, low-score and
+  partnership games; a bot against itself is exactly zero; revert and keep
+  verdicts; two seatings per deal in Euchre; determinism).
+
 ### Added — the Playtest Lab (W2, 2026-12-04)
 
 - **`npm run lab`** measures game health per game with bots as players

@@ -43,8 +43,10 @@ src/
 ├── sim/
 │   ├── runner.ts       — the one headless game loop (actorOf, standardRngPool, playHand, playMatch):
 │                         real matches (dealer rotates, hand number advances) for tests, bench, tournament
-│   └── lab.ts          — the Playtest Lab: game-health metrics per GameDef (skill, luck, seat edge,
+│   ├── lab.ts          — the Playtest Lab: game-health metrics per GameDef (skill, luck, seat edge,
 │                         dead and consequential decisions, match shape) + report comparison
+│   └── arena.ts        — the Bot Arena: duplicate-format A/B of a candidate bot vs a baseline,
+│                         sequential stop, keep / revert / no-difference verdict
 ├── games/              — one declarative GameDef per game (40–170 lines each)
 │   ├── index.ts        — GAMES registry (typed ids) + ALL_GAMES + gameById
 │   ├── phases.ts       — shared phase constructors (fresh trick play, bidding, flipped-trump initial state)
@@ -236,6 +238,24 @@ by more than three combined standard errors (CI runs it weekly with the bench
 gate), and `--write-baseline` re-records after a deliberate change. A rule
 variant is just another `GameDef`: `runLab` both and `compareReports` them.
 
+## Bot Arena
+
+`npm run arena -- <game> --candidate=<bot> --baseline=<bot>` answers "is this
+bot better?" (`src/sim/arena.ts`, `bin/arena.ts`). It plays **duplicate**:
+every deal is played with the candidate in a seat (or, in a partnership game,
+a pair of seats) against baseline opponents, and again with the baseline in
+that same seat, same cards, same RNG streams. The paired difference cancels
+the luck of the deal, which cuts the deals needed for a verdict by roughly
+5–15× against comparing unpaired results. It stops as soon as the 3-SE
+interval excludes zero (or at 1,000 deals) and prints **keep**, **revert** or
+**no detectable difference** with the effect size; exit code 1 on revert.
+
+`--baseline-ref=<git ref>` takes the baseline bot from another commit (a
+temporary `git worktree`), so `--candidate=tactician --baseline-ref=main` is
+the A/B for a change to the Tactician. `--log "<note>"` appends the verdict to
+`lab/bot-experiments.md`, the append-only log of bot ideas tried, kept and
+reverted, so a dead end is never retried blind.
+
 First-time Playwright setup: `npm run test:e2e:install` downloads
 Chromium (~150MB). Skip this if you only run the vitest unit suite.
 
@@ -301,7 +321,7 @@ parity with the Stage 1 artifact, all ten games end-to-end:
 
 ## Test coverage
 
-`npm test` runs 113 vitest files (1187 tests) under `tests/` (flat for the engine, games and bots; `tests/{wire,server,ui,worker}` for those layers)
+`npm test` runs 114 vitest files (1194 tests) under `tests/` (flat for the engine, games and bots; `tests/{wire,server,ui,worker}` for those layers)
 (the `engine` and `ui` projects are `npm run test:fast`, the six heavy files are
 `test:slow`); `npm run test:e2e` runs 9 Playwright specs against the production bundle; a nightly
 workflow (`e2e-repeat.yml`) runs each of them three times with no retries and
@@ -325,6 +345,8 @@ Engine & modules
   simulator       — reaches scoring per game, all cards consumed, idempotent
   lab             — the Playtest Lab: statistics, hand credit, the noisy bot, a report end to end,
                     determinism, partnership seating, report comparison
+  arena           — the Bot Arena: relative score (low-score games, partners), a bot vs itself is exactly
+                    zero, keep and revert verdicts, partnership pairs, determinism
   runner          — the shared loop: whose turn, the standard RNG pool, matches that rotate the dealer and
                     deal Hearts' pass rotation and Diminishing Whist's 7→1 cycle in order
   diminishingWhist — 7-6-5-4-3-2-1 cycle, 1-card hand completion, match termination
