@@ -19,7 +19,7 @@ import { useSpeechBus } from './hooks/useSpeechBus.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { pickRandomBotNames } from './data/names.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
-import { activeHumanSeatOf, decideHandoff, initialViewerSeat } from './data/handoff.js';
+import { activeHumanSeatOf, decideHandoff, humansAllOut, initialViewerSeat } from './data/handoff.js';
 import { parseInviteHash } from './data/inviteLink.js';
 import { withGameSwitch, type MatchSnapshot } from './data/persistence.js';
 import { formatDiagnostics } from './data/diagnostics.js';
@@ -241,6 +241,10 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // stream seeded by N, and a saved match is not revived over it.
   const urlSeed = useMemo(() => seedFromUrl(), []);
 
+  // A player knocked out of an elimination game can skip to the result (the
+  // bots play the rest out at once). The request lasts for this match only.
+  const [skipToResult, setSkipToResult] = useState(false);
+
   const { match, hand, log, submit, advance, reset, stepOnce, resetStats, trickHoldActive, dealSeed } = useMatch({
     def,
     seats: settings.seats,
@@ -252,13 +256,20 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     // opening cards behind it, and a first-time visitor who picked a game was
     // warned that "your current match will be discarded" (2026-12-04).
     paused: effectivePaused || welcomeOpen,
+    fastForward: skipToResult,
     ...(initialGame && initialGame.match.defId === def.id && urlSeed === null
       ? { snapshot: initialGame }
       : {}),
     onChange: onMatchChange,
-    onBotMove,
+    // No bot chatter or speech while the rest is played out at once.
+    ...(skipToResult ? {} : { onBotMove }),
     onBotError: onBotError,
   });
+
+  const humansOut = !observationMode && match.winners === null && humansAllOut(hand, settings.seats);
+  useEffect(() => {
+    if (!humansOut && skipToResult) setSkipToResult(false);
+  }, [humansOut, skipToResult]);
 
   const togglePause = useCallback(() => {
     setSettings({ ...settings, paused: !settings.paused });
@@ -382,8 +393,10 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   const gameOver = finalizedMatch.winners !== null && finalizedMatch.winners.length > 0;
   // Defer the hand summary until the trick-hold completes — otherwise the
   // last trick's 4 cards get covered by the modal before the player sees them.
+  // While skipping to the result, only the final hand's summary is shown.
   const showSummary =
-    hand.phase.kind === 'scoring' && !welcomeOpen && !settingsOpen && !trickHoldActive;
+    hand.phase.kind === 'scoring' && !welcomeOpen && !settingsOpen && !trickHoldActive &&
+    (!skipToResult || gameOver);
   const showHandoff = handoffTarget !== null;
 
   const humanIsActive =
@@ -433,6 +446,22 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             </div>
           )}
           {botNotice !== null && <Notice tone="gold">{botNotice}</Notice>}
+          {humansOut && !skipToResult && hand.phase.kind !== 'scoring' && (
+            <Notice tone="gold">
+              <span>
+                {settings.seats.filter((s) => s === 'human').length > 1 ? 'Every human player is' : "You're"} out
+                of this game. Watch the rest, or skip to the result.
+              </span>
+              <button
+                type="button"
+                onClick={() => setSkipToResult(true)}
+                className="t-hover-text min-h-11 px-2 text-xs uppercase tracking-widest"
+                style={{ color: 'var(--t-gold)' }}
+              >
+                skip to result
+              </button>
+            </Notice>
+          )}
         </>
       }
     >

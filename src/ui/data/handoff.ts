@@ -123,3 +123,21 @@ export function decideHandoff(input: HandoffInput): HandoffDecision {
   }
   return { viewer: null, handoffTarget: undefined };
 }
+
+/**
+ * True when the table has at least one human seat and every human seat is out
+ * of play (an elimination game such as Knockout Whist marks a knocked-out seat
+ * in `hand.seatsInPlay`). Such a player has nothing left to decide, so the UI
+ * offers to play the rest of the match out at once.
+ */
+export function humansAllOut(hand: HandState, seats: Seats): boolean {
+  const inPlay = hand.seatsInPlay;
+  if (inPlay === undefined) return false;
+  let humans = 0;
+  for (const s of [0, 1, 2, 3] as const) {
+    if (seats[s] !== 'human') continue;
+    humans++;
+    if (inPlay[s]) return false;
+  }
+  return humans > 0;
+}
