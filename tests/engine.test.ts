@@ -1,3 +1,5 @@
+// The engine: full hand completion per game, scoring invariants, illegal-move
+// rejection.
 import { describe, expect, it } from 'vitest';
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../src/core/engine.js';
 import { randomBot, tacticianBot } from '../src/bots/index.js';

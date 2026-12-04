@@ -1,3 +1,4 @@
+// Table memory: void inference from the tricks played.
 import { describe, expect, it } from 'vitest';
 import type { HandState, SeatIndex } from '../src/core/types.js';
 import { computeTableMemory, voidCount } from '../src/modules/memory.js';

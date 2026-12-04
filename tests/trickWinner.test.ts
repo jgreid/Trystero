@@ -1,3 +1,4 @@
+// Trick resolution: wizard precedence, a jester lead, the effective lead suit.
 import { describe, expect, it } from 'vitest';
 import {
   determineWinner,

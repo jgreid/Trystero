@@ -17,7 +17,7 @@ account send their notes to the host.
 - **An invite link** from a friend lands you at their table; you never need
   the address itself.
 - **Developers**: `npm install && npm run dev`, then `http://localhost:5173`
-  (`README.md` "Quick Start"; `QUICKSTART_WINDOWS.md` for Windows). Online
+  (`README.md` "Quick Start"; `docs/QUICKSTART_WINDOWS.md` for Windows). Online
   play from a local build needs a server address in Settings → Network.
 
 **Browsers.** Only Chromium is tested automatically (desktop, and a phone
@@ -64,7 +64,7 @@ is held sideways.
   "Seat 2".
 - **Not there yet** (so you need not report it): accounts or passwords (the
   invite link is the key to the table), chat, spectator counts. The 3.0
-  non-goals are listed in `V3_HARDENING_PLAN.md` §5.
+  non-goals are listed in `docs/history/V3_HARDENING_PLAN.md` §5.
 
 ## Before you start
 

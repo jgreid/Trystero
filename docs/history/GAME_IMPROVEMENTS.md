@@ -2,7 +2,7 @@
 
 > **Historical (1.0), status notes current to 3.0.0.** The "implemented"
 > table below shipped in 1.0; the costed roadmap moved to
-> [`ROADMAP.md`](./ROADMAP.md) (items 5 and 6 and the sandbag counter shipped
+> [`ROADMAP.md`](../../ROADMAP.md) (items 5 and 6 and the sandbag counter shipped
 > in 3.0.0; the rest of 7 and 8 remain). Kept as design rationale.
 
 > A review of every existing game + the engine for high-value / low-effort

@@ -9,7 +9,7 @@
 > project has since shipped Stage 3 (wire/server/worker), partnerships, **Contract Bridge** and a
 > **Bridge (IMPs)** variant, Spades nil/sandbags, and more — **ten games** in all (Euchre in 3.0.0).
 > Everything below is as of May 2026; where a belief was later tested, the outcome is noted inline. For the current
-> state see [`CHANGELOG.md`](./CHANGELOG.md), [`README.md`](./README.md), and
+> state see [`CHANGELOG.md`](../../CHANGELOG.md), [`README.md`](../../README.md), and
 > [`GAME_IMPROVEMENTS.md`](./GAME_IMPROVEMENTS.md).
 
 > **Status (May 2026):** Stage 2 is shipped. The TypeScript engine + React UI
@@ -22,7 +22,7 @@
 > LRU bound). Stage 3 (transport) shipped next; see
 > `STAGE3_PROTOCOL.md`.
 
-This document tracks the port from the v3.0 single-file React artifact to a real TypeScript engine. It cross-references [`artifact/PROJECT.md`](./artifact/PROJECT.md) (the project log) and the code-review feedback that kicked off this stage.
+This document tracks the port from the v3.0 single-file React artifact to a real TypeScript engine. It cross-references [`artifact/PROJECT.md`](../../artifact/PROJECT.md) (the project log) and the code-review feedback that kicked off this stage.
 
 ## What "Stage 2" means
 
