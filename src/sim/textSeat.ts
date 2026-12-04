@@ -1,0 +1,459 @@
+// The text seat: one human (or agent) seat at a bot table, in plain text.
+//
+// A session is plain data — the match, the hand in progress, whose seat is
+// "you", the bots' ids and a seed — so a CLI can keep it in a JSON file and
+// play one decision per process (`bin/play.ts`), which is what lets an agent
+// playtest a game the way a person would: read the table, pick a move, read
+// what happened. Everything shown comes from `projectHandFor(state, you)`,
+// the same projection the wire sends a seated player, so the text seat sees
+// exactly what a player sees and nothing more. (The session file itself holds
+// the full server-side state, hidden hands included; it is the server's
+// store, not the player's view.)
+//
+// Bots draw from a per-decision PRNG derived from (seed, hand, ply), so a
+// session replays identically whether it is played in one process or one
+// process per move. Pure: no Math.random, no clocks, no I/O.
+
+import { applyMove, dealHand, finalizeHand, makeMatch } from '../core/engine.js';
+import { chooseMoveForPhase } from '../core/botMove.js';
+import type {
+  Call,
+  Card,
+  GameDef,
+  HandState,
+  MatchState,
+  Move,
+  SeatIndex,
+  SeatTuple,
+  Strain,
+  Suit,
+  TrumpCall,
+} from '../core/types.js';
+import { STANDARD_SUITS } from '../core/types.js';
+import { legalCalls } from '../modules/auction.js';
+import { legalTrumpCalls } from '../modules/trumpSelection.js';
+import { mulberry32 } from '../modules/prng.js';
+import { validateMove } from '../wire/validate.js';
+import { projectHandFor } from '../wire/view.js';
+import type { BotStrategy } from '../bots/types.js';
+import { actorOf } from './runner.js';
+
+const SEATS = [0, 1, 2, 3] as const satisfies readonly SeatIndex[];
+
+/** Display order, which passing positions also count in: suit (clubs → spades, then specials), high rank first. */
+const SUIT_ORDER: readonly string[] = [...STANDARD_SUITS, 'wizard', 'jester'];
+const sortCards = (cards: readonly Card[]) =>
+  [...cards].sort((a, b) => SUIT_ORDER.indexOf(a.suit) - SUIT_ORDER.indexOf(b.suit) || b.rank - a.rank);
+
+export interface TextSession {
+  readonly schema: 'trystero-text-seat/1';
+  readonly gameId: string;
+  /** The seat the text player sits in. */
+  readonly you: SeatIndex;
+  /** Bot id per seat (the text player's own entry is used only when a partner controls that seat, e.g. Bridge dummy). */
+  readonly bots: SeatTuple<string>;
+  readonly seed: number;
+  readonly match: MatchState;
+  readonly hand: HandState;
+  /** Hands dealt so far in this session, counting the current one (deal seed = seed + 7·(hands − 1)). */
+  readonly hands: number;
+  /** Decisions taken in the current hand (feeds the bots' per-decision PRNG). */
+  readonly ply: number;
+  /** What happened since the last prompt, oldest first. */
+  readonly events: readonly string[];
+}
+
+/** One thing the text player may do now. */
+export interface TextOption {
+  readonly label: string;
+  /** Lower-case aliases accepted as input besides the option's number. */
+  readonly keys: readonly string[];
+  readonly move: Move;
+}
+
+/** Resolves a bot id to a strategy. Bots with `lastReasoning` (the Strategist) can explain their card play. */
+export type BotLookup = (id: string) => BotStrategy;
+
+// ─── Labels ─────────────────────────────────────────────────────────────────
+
+const SUIT_SYM: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
+const SUIT_LETTER: Readonly<Record<string, string>> = { clubs: 'c', diamonds: 'd', hearts: 'h', spades: 's' };
+const RANK: Readonly<Record<number, string>> = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+
+export function cardText(c: Card): string {
+  if (c.suit === 'wizard') return 'Wizard';
+  if (c.suit === 'jester') return 'Jester';
+  return `${RANK[c.rank] ?? String(c.rank)}${SUIT_SYM[c.suit]}`;
+}
+
+function cardKeys(c: Card): string[] {
+  if (c.suit === 'wizard' || c.suit === 'jester') return [c.id.toLowerCase(), c.suit];
+  const r = (RANK[c.rank] ?? String(c.rank)).toLowerCase();
+  const keys = [`${r}${SUIT_LETTER[c.suit]}`, `${r}${SUIT_SYM[c.suit]}`, c.id.toLowerCase()];
+  if (c.rank === 10) keys.push(`t${SUIT_LETTER[c.suit]}`);
+  return keys;
+}
+
+const strainText = (s: Strain) => (s === 'notrump' ? 'NT' : SUIT_SYM[s]!);
+const strainKey = (s: Strain) => (s === 'notrump' ? 'nt' : SUIT_LETTER[s]!);
+
+function callText(c: Call): string {
+  switch (c.kind) {
+    case 'pass':
+      return 'Pass';
+    case 'double':
+      return 'Double';
+    case 'redouble':
+      return 'Redouble';
+    case 'bid':
+      return `${c.level}${strainText(c.strain)}`;
+  }
+}
+
+function trumpCallText(c: TrumpCall): string {
+  switch (c.kind) {
+    case 'pass':
+      return 'Pass';
+    case 'orderUp':
+      return 'Order up';
+    case 'name':
+      return `Name ${c.suit} trump`;
+    case 'discard':
+      return `Discard ${cardText(c.card)}`;
+  }
+}
+
+/** Seat names relative to the text player: you are South, play passes to your left (West). */
+export function seatName(seat: SeatIndex, you: SeatIndex): string {
+  return ['You', 'West', 'North', 'East'][(seat - you + 4) % 4]!;
+}
+
+/** Plain-text description of a move, from the table's point of view. */
+export function describeMove(move: Move, you: SeatIndex, passSize = 0): string {
+  const who = seatName(move.seat, you);
+  switch (move.kind) {
+    case 'bid':
+      return `${who} bid ${move.bid}`;
+    case 'call':
+      return `${who}: ${callText(move.call)}`;
+    case 'trumpCall':
+      // A discard is private; everyone sees only that the dealer discarded.
+      return move.call.kind === 'discard' && move.seat !== you ? `${who} discarded` : `${who}: ${trumpCallText(move.call)}`;
+    case 'passSelect':
+      return move.seat === you ? `You passed ${move.cards.map(cardText).join(' ')}` : `${who} chose ${passSize} cards to pass`;
+    case 'play':
+      return `${who} played ${cardText(move.card)}`;
+  }
+}
+
+// ─── Options ────────────────────────────────────────────────────────────────
+
+/** Whose decision it is now: the acting seat and the seat that controls it (Bridge's declarer plays the dummy). */
+function decisionOf(def: GameDef, state: HandState): { seat: SeatIndex; controller: SeatIndex } | null {
+  if (state.phase.kind === 'scoring') return null;
+  const { seat } = actorOf(state);
+  return { seat, controller: def.controllerForSeat ? def.controllerForSeat(state, seat) : seat };
+}
+
+/** True when the text player must decide (and not a bot). */
+export function awaitingYou(def: GameDef, s: TextSession): boolean {
+  const d = decisionOf(def, s.hand);
+  return d !== null && d.controller === s.you;
+}
+
+/**
+ * Every legal choice for the seat on turn, labelled for text. Passing is not
+ * enumerated (a choice of k cards); `parseInput` takes the cards by name.
+ */
+export function textOptions(def: GameDef, state: HandState): readonly TextOption[] {
+  const d = decisionOf(def, state);
+  if (!d) return [];
+  const seat = d.seat;
+  const legalOnly = (opts: TextOption[]) => opts.filter((o) => validateMove(def, state, o.move).ok);
+  switch (state.phase.kind) {
+    case 'playing':
+      return sortCards(def.legalMoves(state, seat)).map((card) => ({
+        label: cardText(card),
+        keys: cardKeys(card),
+        move: { kind: 'play', seat, card },
+      }));
+    case 'bidding': {
+      const max = def.bidding?.maxBid(state.hands[seat].length) ?? state.hands[seat].length;
+      const opts: TextOption[] = [];
+      for (let b = 0; b <= max; b++) opts.push({ label: `Bid ${b}`, keys: [`bid ${b}`, `b${b}`], move: { kind: 'bid', seat, bid: b } });
+      return legalOnly(opts);
+    }
+    case 'auction': {
+      if (!def.partnerships) return [];
+      const side = def.partnerships[0].includes(seat) ? 0 : 1;
+      return legalOnly(
+        legalCalls(state.phase, side, def.partnerships).map((call) => ({
+          label: callText(call),
+          keys:
+            call.kind === 'bid'
+              ? [`${call.level}${strainKey(call.strain)}`]
+              : call.kind === 'pass'
+                ? ['pass', 'p']
+                : call.kind === 'double'
+                  ? ['double', 'x']
+                  : ['redouble', 'xx'],
+          move: { kind: 'call', seat, call },
+        })),
+      );
+    }
+    case 'trumpSelection':
+      return [...legalTrumpCalls(state, seat)]
+        .sort((a, b) => (a.kind === 'discard' && b.kind === 'discard' ? sortCards([a.card, b.card])[0] === a.card ? -1 : 1 : 0))
+        .map((call) => ({
+        label: trumpCallText(call),
+        keys:
+          call.kind === 'discard'
+            ? cardKeys(call.card).map((k) => `discard ${k}`)
+            : call.kind === 'name'
+              ? [`name ${call.suit}`, `name ${SUIT_LETTER[call.suit]}`]
+              : call.kind === 'orderUp'
+                ? ['order up', 'orderup', 'order']
+                : ['pass', 'p'],
+        move: { kind: 'trumpCall', seat, call },
+      }));
+    case 'passing':
+    case 'scoring':
+      return [];
+  }
+}
+
+/** Parse the text player's input into a legal move, or explain why not. */
+export function parseInput(def: GameDef, state: HandState, input: string): { ok: true; move: Move } | { ok: false; error: string } {
+  const d = decisionOf(def, state);
+  if (!d) return { ok: false, error: 'The hand is over; nobody moves now.' };
+  const text = input.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (state.phase.kind === 'passing') {
+    const k = def.passing?.passSize ?? 0;
+    const hand = sortCards(state.hands[d.seat]);
+    const tokens = text.split(/[ ,]+/).filter(Boolean);
+    const picked: Card[] = [];
+    for (const t of tokens) {
+      const n = Number(t);
+      const card = Number.isInteger(n) && n >= 1 && n <= hand.length ? hand[n - 1] : hand.find((c) => cardKeys(c).includes(t));
+      if (!card) return { ok: false, error: `"${t}" is not a card in your hand.` };
+      if (picked.includes(card)) return { ok: false, error: `${cardText(card)} is named twice.` };
+      picked.push(card);
+    }
+    if (picked.length !== k) return { ok: false, error: `Pass exactly ${k} cards (you named ${picked.length}).` };
+    const move: Move = { kind: 'passSelect', seat: d.seat, cards: picked };
+    const v = validateMove(def, state, move);
+    return v.ok ? { ok: true, move } : { ok: false, error: v.message };
+  }
+  const opts = textOptions(def, state);
+  const n = Number(text);
+  const byNumber = Number.isInteger(n) && n >= 1 && n <= opts.length ? opts[n - 1] : undefined;
+  const chosen = byNumber ?? opts.find((o) => o.label.toLowerCase() === text || o.keys.includes(text));
+  if (!chosen) return { ok: false, error: `"${input}" is not one of the options (give its number or its name).` };
+  return { ok: true, move: chosen.move };
+}
+
+// ─── Session ────────────────────────────────────────────────────────────────
+
+const dealSeedOf = (seed: number, handIndex: number) => seed + handIndex * 7;
+const plyRng = (s: TextSession) => mulberry32((s.seed * 1_000_003 + s.hands * 10_007 + s.ply) >>> 0);
+
+/** Run bots until the text player must decide or the hand is scored. Explains Strategist card play when `explain`. */
+function advance(def: GameDef, s: TextSession, lookup: BotLookup, explain: boolean): TextSession {
+  let hand = s.hand;
+  let ply = s.ply;
+  const events = [...s.events];
+  const passSize = def.passing?.passSize ?? 0;
+  for (let guard = 0; guard < 1500; guard++) {
+    const d = decisionOf(def, hand);
+    if (!d || d.controller === s.you) break;
+    const bot = lookup(s.bots[d.seat]);
+    const before = hand;
+    const move = chooseMoveForPhase(bot, { state: hand, def, seat: d.seat, rng: plyRng({ ...s, ply }) });
+    if (!move) break;
+    hand = applyMove(def, hand, move);
+    ply++;
+    events.push(describeMove(move, s.you, passSize) + trickNote(before, hand, s.you), ...receivedNote(before, hand, s.you));
+    if (explain && move.kind === 'play') {
+      const why = explainPlay(bot, d.seat, move.card);
+      if (why) events.push(why);
+    }
+  }
+  if (hand.phase.kind === 'scoring' && s.hand.phase.kind !== 'scoring') events.push(...handSummary(def, hand, s.you));
+  return { ...s, hand, ply, events };
+}
+
+/** "You received …" once the pass resolves: what the player was handed is theirs to know. */
+function receivedNote(before: HandState, after: HandState, you: SeatIndex): string[] {
+  if (before.phase.kind !== 'passing' || after.phase.kind === 'passing' || !after.passLog) return [];
+  const from = SEATS.find((s) => after.passLog?.[s]?.to === you);
+  if (from === undefined) return [];
+  return [`You received ${after.passLog[from]!.cards.map(cardText).join(' ')} from ${seatName(from, you)}`];
+}
+
+/** " — North wins the trick" when `move` closed one. */
+function trickNote(before: HandState, after: HandState, you: SeatIndex): string {
+  if (after.completedTricks.length > before.completedTricks.length) {
+    const t = after.completedTricks[after.completedTricks.length - 1]!;
+    return ` — ${seatName(t.winner, you) === 'You' ? 'you win' : `${seatName(t.winner, you)} wins`} the trick`;
+  }
+  return '';
+}
+
+function explainPlay(bot: BotStrategy, seat: SeatIndex, card: Card): string | null {
+  type Candidate = { cardId: string; suit: string; rank: number; visits: number; meanValue: number };
+  const store = (bot as { lastReasoning?: ReadonlyMap<SeatIndex, { chosen: string; candidates: readonly Candidate[] }> }).lastReasoning;
+  const r = store?.get(seat);
+  if (!r || r.chosen !== card.id || r.candidates.length < 2) return null;
+  const total = r.candidates.reduce((a, c) => a + c.visits, 0) || 1;
+  const top = [...r.candidates].sort((a, b) => b.visits - a.visits).slice(0, 3);
+  const name = (c: Candidate) => cardText({ suit: c.suit, rank: c.rank, id: c.cardId } as Card);
+  return `    (searched: ${top.map((c) => `${name(c)} ${Math.round((100 * c.visits) / total)}%, worth ${c.meanValue.toFixed(2)}`).join(' · ')})`;
+}
+
+/** The hand's story in a few lines: tricks taken, bids met, scores. */
+export function handSummary(def: GameDef, state: HandState, you: SeatIndex): string[] {
+  if (state.phase.kind !== 'scoring') return [];
+  const tricks = SEATS.map((s) => state.completedTricks.filter((t) => t.winner === s).length);
+  const lines = [`Hand ${state.handNumber} over.`];
+  for (const s of SEATS) {
+    const bid = state.bids[s];
+    const bidPart = bid !== null && bid !== undefined ? `, bid ${bid}${bid === tricks[s] ? ' (made)' : ''}` : '';
+    lines.push(`  ${seatName(s, you).padEnd(5)} ${tricks[s]} trick${tricks[s] === 1 ? "" : "s"}${bidPart}, hand score ${state.phase.result.handScores[s]}`);
+  }
+  if (state.phase.result.shotTheMoon !== undefined) lines.push(`  ${seatName(state.phase.result.shotTheMoon, you)} shot the moon.`);
+  if (state.contract) lines.push(`  Contract ${state.contract.level}${strainText(state.contract.strain)} by ${seatName(state.contract.declarer, you)}.`);
+  if (def.partnerships) lines.push(`  (You and North are partners.)`);
+  return lines;
+}
+
+/** Start a match with the text player in seat `you` and play bots until it is their turn. */
+export function newSession(
+  def: GameDef,
+  opts: { you?: SeatIndex; bots: SeatTuple<string>; seed: number; targetScore?: number },
+  lookup: BotLookup,
+  explain = false,
+): TextSession {
+  const match = makeMatch(def, opts.targetScore !== undefined ? { targetScore: opts.targetScore } : undefined);
+  const hand = dealHand(def, match, mulberry32(dealSeedOf(opts.seed, 0)));
+  const s: TextSession = {
+    schema: 'trystero-text-seat/1',
+    gameId: def.id,
+    you: opts.you ?? 0,
+    bots: opts.bots,
+    seed: opts.seed,
+    match,
+    hand,
+    hands: 1,
+    ply: 0,
+    events: [`New ${def.name} match, first to ${match.targetScore}. You are South (seat ${opts.you ?? 0}).`],
+  };
+  return advance(def, s, lookup, explain);
+}
+
+/** Apply the text player's input; on success, play bots on to the next decision. */
+export function step(
+  def: GameDef,
+  s: TextSession,
+  input: string,
+  lookup: BotLookup,
+  explain = false,
+): { ok: true; session: TextSession } | { ok: false; error: string } {
+  if (s.hand.phase.kind === 'scoring') return { ok: false, error: 'The hand is over: use "next" to deal the next one.' };
+  if (!awaitingYou(def, s)) return { ok: false, error: 'It is not your turn.' };
+  const parsed = parseInput(def, s.hand, input);
+  if (!parsed.ok) return parsed;
+  const before = s.hand;
+  const hand = applyMove(def, s.hand, parsed.move);
+  const passSize = def.passing?.passSize ?? 0;
+  const events = [describeMove(parsed.move, s.you, passSize) + trickNote(before, hand, s.you), ...receivedNote(before, hand, s.you)];
+  let next: TextSession = { ...s, hand, ply: s.ply + 1, events };
+  if (hand.phase.kind === 'scoring') next = { ...next, events: [...events, ...handSummary(def, hand, s.you)] };
+  return { ok: true, session: advance(def, next, lookup, explain) };
+}
+
+/** After a scored hand: fold it into the match and deal the next (unless the match is won). */
+export function nextHand(def: GameDef, s: TextSession, lookup: BotLookup, explain = false): TextSession {
+  if (s.hand.phase.kind !== 'scoring') return s;
+  const match = finalizeHand(def, s.hand, s.match);
+  if (match.winners !== null) {
+    const won = match.winners.map((w) => seatName(w, s.you)).join(' & ');
+    return { ...s, match, events: [`Match over: ${won} won.`] };
+  }
+  const hand = dealHand(def, match, mulberry32(dealSeedOf(s.seed, s.hands)));
+  return advance(def, { ...s, match, hand, hands: s.hands + 1, ply: 0, events: [`Hand ${hand.handNumber} dealt.`] }, lookup, explain);
+}
+
+// ─── Rendering ──────────────────────────────────────────────────────────────
+
+
+/** A hand grouped by suit; a card that plays as another suit (Euchre's left bower) is marked with it. */
+function handLine(def: GameDef, cards: readonly Card[], trump: Suit | null): string {
+  const effective = (c: Card) => (def.ranking ? def.ranking.effectiveSuit(c, trump) : c.suit);
+  const bySuit = new Map<string, Card[]>();
+  for (const c of sortCards(cards)) bySuit.set(c.suit, [...(bySuit.get(c.suit) ?? []), c]);
+  const label = (c: Card) => (effective(c) !== c.suit ? `${cardText(c)}(=${SUIT_SYM[effective(c)] ?? effective(c)})` : cardText(c));
+  return [...bySuit.values()].map((cs) => cs.map(label).join(' ')).join('   ') || '(empty)';
+}
+
+/** "Tricks: us 2 · them 1" in a partnership game, per seat otherwise. */
+function tricksLine(def: GameDef, tricks: readonly number[], you: SeatIndex): string {
+  if (def.partnerships) {
+    const us = tricks[you]! + tricks[(you + 2) % 4]!;
+    const them = tricks[(you + 1) % 4]! + tricks[(you + 3) % 4]!;
+    return `Tricks: us ${us} · them ${them}`;
+  }
+  return 'Tricks: ' + SEATS.map((seat) => `${seatName(seat, you)} ${tricks[seat]}`).join(' · ');
+}
+
+/** The table as the text player sees it, the events since the last prompt, and what they can do. */
+export function render(def: GameDef, s: TextSession): string {
+  const v = projectHandFor(s.hand, s.you);
+  const out: string[] = [];
+  if (s.events.length) out.push(...s.events, '');
+  const scores = SEATS.map((seat) => `${seatName(seat, s.you)} ${s.match.cumulativeScores[seat]}`).join(' · ');
+  out.push(`${def.name} — hand ${v.handNumber}, dealer ${seatName(v.dealer, s.you)} · match (to ${s.match.targetScore}): ${scores}`);
+  const trumpBits: string[] = [];
+  if (v.trump.suit) trumpBits.push(`trump ${v.trump.suit}`);
+  if (v.trump.flippedCard) trumpBits.push(`turned card ${cardText(v.trump.flippedCard)}`);
+  if (v.contract) trumpBits.push(`contract ${v.contract.level}${strainText(v.contract.strain)} by ${seatName(v.contract.declarer, s.you)}`);
+  if (v.maker !== undefined && v.maker !== null) trumpBits.push(`maker ${seatName(v.maker, s.you)}`);
+  if (trumpBits.length) out.push(trumpBits.join(' · '));
+  if (SEATS.some((seat) => v.bids[seat] !== null && v.bids[seat] !== undefined)) {
+    out.push('Bids: ' + SEATS.map((seat) => `${seatName(seat, s.you)} ${v.bids[seat] ?? '–'}`).join(' · '));
+  }
+  const tricks = SEATS.map((seat) => v.completedTricks.filter((t) => t.winner === seat).length);
+  if (v.completedTricks.length) out.push(tricksLine(def, tricks, s.you));
+  if (v.dummySeat !== null && v.dummyHand) out.push(`Dummy (${seatName(v.dummySeat, s.you)}): ${handLine(def, v.dummyHand, v.trump.suit)}`);
+  if (v.phase.kind === 'playing' && v.phase.trick.plays.length) {
+    out.push('Trick so far: ' + v.phase.trick.plays.map((p) => `${seatName(p.seat, s.you)} ${cardText(p.card)}`).join(', '));
+  }
+  if (v.phase.kind === 'auction' && v.phase.calls.length) {
+    out.push('Auction: ' + v.phase.calls.map((c) => `${seatName(c.seat, s.you)} ${callText(c.call)}`).join(', '));
+  }
+  if (v.ownPass) out.push(`You passed ${v.ownPass.cards.map(cardText).join(' ')} to ${seatName(v.ownPass.to, s.you)}.`);
+  out.push(`Your hand: ${handLine(def, v.hand, v.trump.suit)}`);
+  out.push('');
+
+  if (s.hand.phase.kind === 'scoring') {
+    const done = finalizeHand(def, s.hand, s.match).winners;
+    out.push(done && s.events[0]?.startsWith('Match over') ? 'The match is over.' : 'Type "next" to deal the next hand.');
+    return out.join('\n');
+  }
+  const d = decisionOf(def, s.hand)!;
+  if (d.controller !== s.you) return out.join('\n');
+  const forWhom = d.seat === s.you ? '' : ` for ${seatName(d.seat, s.you)} (dummy)`;
+  if (s.hand.phase.kind === 'passing') {
+    const k = def.passing?.passSize ?? 0;
+    const dir = s.hand.phase.pass.direction;
+    out.push(`Choose ${k} cards to pass ${dir} (names like "qs 10h ad", or positions):`);
+    out.push(sortCards(s.hand.hands[s.you]).map((c) => cardText(c)).join(' '));
+    return out.join('\n');
+  }
+  const opts = textOptions(def, s.hand);
+  out.push(`Your move${forWhom}:`);
+  // Short labels (bids, calls, cards) go several to a line so a 38-call auction stays readable.
+  const cells = opts.map((o, i) => `${i + 1}) ${o.label}`);
+  const perLine = cells.every((c) => c.length <= 12) ? 7 : 1;
+  for (let i = 0; i < cells.length; i += perLine) out.push('  ' + cells.slice(i, i + perLine).map((c) => c.padEnd(12)).join('').trimEnd());
+  return out.join('\n');
+}

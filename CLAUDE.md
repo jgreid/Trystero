@@ -36,6 +36,8 @@ npm run arena -- hearts --candidate=forecaster --baseline=tactician
                            # Bot Arena: duplicate A/B, keep / revert / no-difference (exit 1 = revert);
                            # --baseline-ref=main A/Bs a bot against itself at another commit;
                            # --log "note" appends to lab/bot-experiments.md (append-only)
+npm run play -- new hearts  # text seat: play one seat in plain text, one decision per command
+                           # (`npm run play -- 3`, `-- qs`, `-- next`); --bots=strategist --explain
 npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json
                            # the weekly gate: 95 % CI per row vs recorded baselines (~10 min on
                            # 4 local cores; CI runs it as one job per game, ~30 CPU-min in all)
