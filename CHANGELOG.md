@@ -10,6 +10,19 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Added — skip to the result when you are knocked out (2026-12-04)
+
+A player knocked out of Knockout Whist (in the Lab, seat 0 is out before the
+end in 44% of matches) used to watch the bots play every remaining hand at
+bot speed and click Continue after each one. A banner now offers "skip to
+result": the bots play the rest out with no delay and no per-hand summary,
+and the table stops on the final hand's game-over summary. It applies only
+while every human seat is out (`humansAllOut`), lasts for that match, and
+mutes bot chatter while it runs. `useMatch` gains a `fastForward` option for
+it. Tests: `tests/ui/skipToResult.test.tsx` (the predicate, the hook's pace
+and stop, the ignored request while a human is in, and the banner through to
+the game-over summary).
+
 ### Added — Knockout Whist, the eleventh game (W6 Phase 1, 2026-12-04)
 
 Seven cards, then six, down to one; the first trump turned from the stock,
