@@ -87,7 +87,7 @@ src/ui/
     ├── identity.ts          per-room player ids (trystero:identity:*)
     ├── buildConfig.ts       VITE_LOBBY_URL and the Settings override
     ├── diagnostics.ts       BUILD (version + sha), the player tag, the "copy diagnostics" block
-    ├── reportProblem.ts     the pre-filled new-issue URL; the tester-guide URL
+    ├── reportProblem.ts     the problem report: GitHub issue, email or clipboard (VITE_REPORT_TO); the tester-guide URL
     ├── wireErrors.ts        every wire error code in words, with an action where there is one
     ├── unseededPrng.ts      the one sanctioned Math.random (UI only)
     ├── tournament.ts        sync + chunked run; per-hand result + stats

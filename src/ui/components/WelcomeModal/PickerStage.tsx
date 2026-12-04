@@ -3,7 +3,13 @@
 import { COMING_NEXT, GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
 import { Brand } from './Brand.js';
 import { Modal } from './Modal.js';
-import { TESTING_GUIDE_URL } from '../../data/reportProblem.js';
+import { TESTING_GUIDE_URL, reportTarget } from '../../data/reportProblem.js';
+import { BUILT_IN_REPORT_TO } from '../../data/buildConfig.js';
+
+// The tester guide lives in the repository, so it is linked only from a build
+// that reports to GitHub (a deployment for friends of a private repository
+// sets VITE_REPORT_TO and would otherwise link a 404).
+const SHOW_TESTER_GUIDE = reportTarget(BUILT_IN_REPORT_TO).kind === 'github';
 
 export function PickerStage({
   onSelect,
@@ -125,20 +131,22 @@ export function PickerStage({
         <br />
         Look for the muted post horn.
       </div>
-      <div
-        className="mt-3 text-center text-[11px] uppercase"
-        style={{ fontFamily: 'Outfit, sans-serif', letterSpacing: '0.18em', color: 'var(--t-text-fade)' }}
-      >
-        <a
-          href={TESTING_GUIDE_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="t-hover-text inline-flex min-h-11 items-center px-2"
-          style={{ color: 'var(--t-text-muted)', textDecoration: 'none' }}
+      {SHOW_TESTER_GUIDE && (
+        <div
+          className="mt-3 text-center text-[11px] uppercase"
+          style={{ fontFamily: 'Outfit, sans-serif', letterSpacing: '0.18em', color: 'var(--t-text-fade)' }}
         >
-          testing Trystero? read the tester guide ↗
-        </a>
-      </div>
+          <a
+            href={TESTING_GUIDE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="t-hover-text inline-flex min-h-11 items-center px-2"
+            style={{ color: 'var(--t-text-muted)', textDecoration: 'none' }}
+          >
+            testing Trystero? read the tester guide ↗
+          </a>
+        </div>
+      )}
     </Modal>
   );
 }
