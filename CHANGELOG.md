@@ -6,6 +6,19 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 
 ## Unreleased
 
+### Security — dependency refresh (2026-12-04)
+
+- **`npm audit` is clean again** in the root and in `worker/`. Advisories
+  published since 3.0.0 (high: `zod` <4.6.6, `ws` <8.22.3, `undici` 8.x,
+  `vite` 8.3.0–8.3.2, `source-map-js`, `sharp`; critical: `cross-spawn` on
+  Windows) had turned the PR `audit` job red, Dependabot's grouped PR
+  included. Lockfiles only (`npm update` within the declared ranges, then
+  `npm dedupe`, re-done on top of the Dependabot groups merged the same
+  day, which left `undici` and `cross-spawn` behind); no `package.json`
+  range moved. Runtime: React 19.3.1,
+  zod 4.6.7, ws 8.23.1, Vite 8.4.1, Vitest 5.1.2. Tests: the whole suite and
+  every e2e spec.
+
 ### Fixed — signals that were quietly off (W0, 2026-12-04)
 
 - **The weekly bench gate reports every run that does not pass.** As one
