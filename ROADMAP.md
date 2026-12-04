@@ -413,6 +413,10 @@ game PR second.
 - **Tournament harness realism** — the harness plays every hand as hand #1
   (GAME_RULES_AUDIT note 31), so dealer never rotates and Diminishing Whist only ever
   plays 7-card hands. Drive full matches instead; report per-match wins.
+  *Half shipped 2026-12-04:* the harness, the test fixtures' matches and the
+  bench share `src/sim/runner.ts`; tournament hands are dealt in real match
+  order (dealer rotating, hand number advancing). The stats are still per
+  hand; per-match wins in the summary modal remain open.
 - **Double-dummy solver Phases 2–4** (`DD_SOLVER_PLAN.md`): quick-tricks
   bounds, rank normalization, move ordering. Only worth it if Bridge bot
   fill is switched from Tactician to PIMC on the server, where solve time

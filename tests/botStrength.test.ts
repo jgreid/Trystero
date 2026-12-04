@@ -72,14 +72,17 @@ describe('bot strength: Tactician beats Random in every game', () => {
 describe('bot strength: the two games the ladder used to miss (2026-12-04)', () => {
   // Diminishing Whist and Euchre had no strength check at all, so a bot change
   // could weaken either unnoticed. Measured 2026-12-04 at seeds 17 / 23 / 29 /
-  // 31 over 30 matches: Diminishing Whist Tactician vs 3×Random 0.70-0.90 match
-  // share (fair share 0.25); Euchre Tactician pair vs Random pair 0.97-1.00
-  // (fair share 0.50). Thresholds sit under every observed value and well above
-  // fair share.
+  // 31 / 37 over 30 real matches (dealer rotating, the 7→1 cycle dealt in
+  // order): Diminishing Whist Tactician vs 3×Random 0.43-0.57 match share (fair
+  // share 0.25); Euchre Tactician pair vs Random pair 0.90-1.00 (fair share
+  // 0.50). Thresholds sit under every observed value and well above fair share.
+  // (Before the shared runner every hand was hand 1, i.e. 7 cards with seat 0
+  // left of the dealer, and Diminishing Whist read 0.70-0.90: the edge came
+  // from the seat and the long hand, not the cycle the game is about.)
   it('diminishingWhist: Tactician beats Random', () => {
     const share = winShare(diminishingWhist, tacticianBot, randomBot, 30, 17);
     console.log(`  diminishingWhist: Tactician win share = ${(share * 100).toFixed(1)}%`);
-    expect(share).toBeGreaterThan(0.5);
+    expect(share).toBeGreaterThan(0.35);
   }, 60_000);
 
   it('euchre: a Tactician pair beats a Random pair', () => {
@@ -134,12 +137,14 @@ describe('bot strength: Saboteur is the floor (vs Tactician opponents)', () => {
 
 describe('bot strength: Forecaster beats Random (validates MC infrastructure)', () => {
   // 20 matches (V3 hardening F4; was 5, where "≥ 2 of 5" could flip on one
-  // re-shuffled match). On the fixed seed the current Forecaster takes 14/20
-  // (70 %); the bar is 9/20 — well clear of the 0.25 fair-share baseline and
-  // of the observed value, so a PRNG-order change that re-deals the sample
-  // does not flip it unless Forecaster really got weaker.
+  // re-shuffled match). Since matches are real (2026-12-04: the dealer rotates,
+  // src/sim/runner.ts) the Forecaster takes 0.40-0.63 over seeds 29 / 31 / 37 /
+  // 41 (10.5/20 on the fixed seed 29); under the old every-hand-is-hand-1
+  // matches it took 14/20. The bar is 7/20: under every observed value and
+  // clear of the 0.25 fair-share baseline, so a PRNG-order change that re-deals
+  // the sample does not flip it unless Forecaster really got weaker.
   const MATCHES = 20;
-  const MIN_WIN_SHARE = 0.45;
+  const MIN_WIN_SHARE = 0.35;
 
   // Whist only — fast game, MC is meaningful. Confirms determinize + simulator
   // + Forecaster pipeline produces sensible play. Other games' Forecaster
