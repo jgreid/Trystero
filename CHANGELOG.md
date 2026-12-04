@@ -10,6 +10,23 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Changed — Sloppy Seconds seats the Forecaster by default (2026-12-04)
+
+Sloppy Seconds is the only game where the Tactician barely beats Random. In
+the Lab, against three Tacticians, a Random seat and a Tactician seat each
+take 22% of hands, while the Forecaster takes 47%. In the Arena (duplicate
+deals, one seat against three) the Forecaster beats the Tactician by +0.76 ±
+0.35 reward units a hand, over 50 deals; the Tactician beats Random by only
++0.14 ± 0.14, over 275 deals. A player who picked the reference game was
+facing opponents who play close to at random. The Forecaster costs about 9 ms
+a decision (worst 100 ms) in the bot worker. Switching to Sloppy Seconds now
+upgrades seats still on the Tactician to the Forecaster, the same way Bridge
+picks the Strategist; humans and deliberate picks are left alone. Remote
+bot-fill is unchanged (the Tactician, for server CPU). A greedy "maximise
+second-place credit now" rewrite of the Tactician's play was tried and lost
+to the current heuristic (Arena: revert, −0.12 ± 0.12), so the Tactician
+itself is unchanged. Tests: `persistence` (the switch both ways).
+
 ### Changed — Euchre bots order up by seat (2026-12-04)
 
 The deep dive flagged the dealer's team winning 68% of hands. Most of that

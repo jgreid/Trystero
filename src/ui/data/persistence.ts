@@ -99,7 +99,13 @@ export interface PersistedState {
  * user set on purpose. See SettingsModal.setGameId.
  */
 export const RECOMMENDED_BOT: Readonly<Record<GameId, SeatStrategyId>> = {
-  sloppySeconds: 'tactician',
+  // Sloppy Seconds is the one game where the Tactician's heuristic barely
+  // beats Random: in the Lab, a Random seat and a Tactician seat each take
+  // 22% against three Tacticians, while the Forecaster takes 47%. In the
+  // Arena (duplicate, 2026-12-04) the Forecaster beats the Tactician by
+  // +0.76 ± 0.35 reward units a hand; the Tactician beats Random by only
+  // +0.14 ± 0.14. At about 9 ms a decision (worst 100 ms) it is cheap enough.
+  sloppySeconds: 'forecaster',
   whist: 'tactician',
   ohHell: 'tactician',
   hearts: 'tactician',
