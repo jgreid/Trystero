@@ -32,6 +32,7 @@ import type { BotStrategy } from '../../bots/types.js';
 import { BotRunner } from '../data/botRunner.js';
 import type { BotReply } from '../workers/botProtocol.js';
 import { BOT_SPEED_MS } from '../data/names.js';
+import { humansAllOut } from '../data/handoff.js';
 import type { BotSpeed } from '../data/names.js';
 import type { SeatStrategyId } from '../data/persistence.js';
 
@@ -50,6 +51,15 @@ export interface UseMatchOptions {
    * when a human owns the active seat.
    */
   readonly paused?: boolean;
+  /**
+   * Play the rest of the match out at once, but only while every human seat
+   * is out of play (`humansAllOut`): bots move with no delay and no
+   * trick hold, and a finished hand advances without waiting for Continue
+   * (`pauseOnHandEnd` is ignored). For a player knocked out of an
+   * elimination game, who has nothing left to decide. Bot turns still
+   * yield to the event loop between moves, so the page stays responsive.
+   */
+  readonly fastForward?: boolean;
   /** Optional snapshot to revive from. If present, dealHand is NOT called. */
   readonly snapshot?: { match: MatchState; hand: HandState; dealSeed?: number } | undefined;
   /** Called whenever (match, hand) changes — caller uses this to persist. */
@@ -151,6 +161,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     targetScore,
     pauseOnHandEnd = false,
     paused = false,
+    fastForward: fastForwardRequested = false,
     snapshot,
     onChange,
     onBotMove,
@@ -181,6 +192,8 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     firstSeedRef.current = nextDealSeed();
     return dealHand(def, match, mulberry32(firstSeedRef.current));
   });
+  // Fast-forward only ever runs for a table nobody human is still playing at.
+  const fastForward = fastForwardRequested && match.winners === null && humansAllOut(hand, seats);
   const [dealSeed, setDealSeed] = useState<number | null>(() =>
     snapshot ? (snapshot.dealSeed ?? null) : firstSeedRef.current,
   );
@@ -273,9 +286,14 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   useEffect(() => {
     if (hand.phase.kind !== 'scoring') return;
     if (match.winners !== null) return;
-    if (pauseOnHandEnd) return;
+    if (pauseOnHandEnd) {
+      if (!fastForward) return;
+      // Fast-forward still stops on the hand that ends the match, so the
+      // caller's game-over summary shows it like any other final hand.
+      if (finalizeHand(def, hand, match).winners !== null) return;
+    }
     advance();
-  }, [hand, match, advance, pauseOnHandEnd]);
+  }, [def, hand, match, advance, pauseOnHandEnd, fastForward]);
 
   // ─── Bot turn driver ─────────────────────────────────────────────────────
   const currentBotSeat = useMemo<{ seat: SeatIndex; strategy: BotStrategy } | null>(() => {
@@ -417,7 +435,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       };
     }
     const stepAtSchedule = stepCounter;
-    const delay = BOT_SPEED_MS[botSpeed] + (trickHoldActive ? TRICK_HOLD_MS : 0);
+    const delay = fastForward ? 0 : BOT_SPEED_MS[botSpeed] + (trickHoldActive ? TRICK_HOLD_MS : 0);
     let live = true;
     // Apply a decision, if it is still for the table on screen: an answer
     // from the worker can arrive after a reset, a game switch, or the
@@ -473,7 +491,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       live = false;
       window.clearTimeout(handle);
     };
-  }, [currentBotSeat, hand, def, botSpeed, paused, stepCounter, trickHoldActive, onBotMove, botPrepTick, runner]);
+  }, [currentBotSeat, hand, def, botSpeed, paused, fastForward, stepCounter, trickHoldActive, onBotMove, botPrepTick, runner]);
 
   // ─── Bot watchdog (E7) ───────────────────────────────────────────────────
   // A bot turn that never lands (a timer lost to a backgrounded tab, a lazy
