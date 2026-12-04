@@ -1,3 +1,5 @@
+// Legal-move rules: Hearts' 2♣ lead and hearts-broken, Wizard specials always
+// legal.
 import { describe, expect, it } from 'vitest';
 import type { SeatIndex } from '../src/core/types.js';
 import { GAMES, hearts, wizard, sloppySeconds } from '../src/games/index.js';

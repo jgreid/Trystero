@@ -13,7 +13,8 @@ import type {
   SeatTuple,
   Suit,
 } from '../src/core/types.js';
-import { applyMove, dealHand, finalizeHand, makeMatch } from '../src/core/engine.js';
+import { makeMatch } from '../src/core/engine.js';
+import { playHand as runnerPlayHand, playMatch as runnerPlayMatch } from '../src/sim/runner.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import type { BotStrategy } from '../src/bots/index.js';
 import { chooseMoveForPhase } from '../src/core/botMove.js';
@@ -176,24 +177,16 @@ export function nextMove(
   return move;
 }
 
-/** Play one full hand. Returns the terminal state (phase: 'scoring'). */
+/** Play one full hand (hand 1 of a fresh match). Returns the terminal state (phase: 'scoring'). */
 export function playHand(
   def: GameDef,
   bots: readonly BotStrategy[] | BotStrategy,
   seed: number,
 ): HandState {
   const botsArr: readonly BotStrategy[] = Array.isArray(bots) ? bots : [bots, bots, bots, bots];
-  // Fresh PRNG pool per hand so a sequence of playHand calls (e.g. inside
-  // playMatch) doesn't share Random state across hands.
-  resetNextMoveRngs();
-  const rng = mulberry32(seed);
-  let state = dealHand(def, makeMatch(def), rng);
-  let safety = 1500;
-  while (state.phase.kind !== 'scoring' && safety-- > 0) {
-    state = applyMove(def, state, nextMove(def, botsArr, state, seed));
-  }
-  if (safety <= 0) throw new Error(`playHand: ${def.id} did not terminate`);
-  return state;
+  // The shared runner's standard pool is the same (seed, stream, seat) streams
+  // nextMove's cache hands out, fresh per hand.
+  return runnerPlayHand(def, botsArr, makeMatch(def), seed);
 }
 
 /** Play a full match. Returns winners (SeatIndex[]) or [] if cap reached. */
@@ -217,26 +210,21 @@ export interface MatchResult {
   readonly hands: number;
 }
 
-/** Play a match to the target OR the hand cap, reporting the final scores either way. */
+/**
+ * Play a match to the target OR the hand cap, reporting the final scores either
+ * way. A real match since 2026-12-04 (src/sim/runner.ts): the dealer rotates and
+ * the hand number advances. Before, every hand was dealt as hand 1 of a fresh
+ * match, so seat 0 always sat left of the dealer, Hearts always passed left
+ * and Diminishing Whist only ever dealt 7 cards.
+ */
 export function playMatchResult(
   def: GameDef,
   bots: readonly BotStrategy[],
   seed: number,
   handCap = 200,
 ): MatchResult {
-  let match = makeMatch(def);
-  let handCount = 0;
-  while (match.winners === null && handCount < handCap) {
-    const state = playHand(def, bots, seed + handCount * 7);
-    match = finalizeHand(def, state, match);
-    handCount++;
-  }
-  return {
-    decided: match.winners !== null,
-    winners: match.winners ? [...match.winners] : [],
-    scores: match.cumulativeScores,
-    hands: handCount,
-  };
+  const run = runnerPlayMatch(def, bots, seed, { handCap });
+  return { decided: run.decided, winners: [...run.winners], scores: run.scores, hands: run.hands };
 }
 
 /** Win-share for seat 0 across N matches (with shared credit on ties). */

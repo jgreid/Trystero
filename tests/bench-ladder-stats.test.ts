@@ -1,3 +1,5 @@
+// Bench gate statistics (bench/ladder-stats.ts): the per-row confidence
+// intervals, seed overlap and the pass / fail decision the weekly gate uses.
 import { describe, expect, it } from 'vitest';
 import { gateDecision, overlappingSeeds, summarize, Z95 } from '../bench/ladder-stats.js';
 

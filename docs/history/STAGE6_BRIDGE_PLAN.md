@@ -6,8 +6,8 @@
 > design rationale.** The "Implementation status" section below records what landed; the prose
 > further down is the as-planned design and still says things like "v1 = constant None" or
 > "Stage 7 deferred" — those were planned phases that have since shipped. For the current,
-> authoritative state see [`CHANGELOG.md`](./CHANGELOG.md); for the deferred roadmap (par-IMPs,
-> matchpoints) see [`ROADMAP.md`](./ROADMAP.md) item 8. **Historical (1.0).**
+> authoritative state see [`CHANGELOG.md`](../../CHANGELOG.md); for the deferred roadmap (par-IMPs,
+> matchpoints) see [`ROADMAP.md`](../../ROADMAP.md) item 8. **Historical (1.0).**
 >
 > **As-shipped correction:** the Bridge wire changes (the `call` move; the
 > `contract`/`dummy`/`vulnerability`/`auctionRecord` projection fields) landed

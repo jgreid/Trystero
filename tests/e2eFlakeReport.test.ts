@@ -1,3 +1,4 @@
+// The nightly e2e flake tally (bin/e2e-flake-report.ts).
 import { describe, expect, it } from 'vitest';
 import { renderMarkdown, summarize, tallyRuns, type PlaywrightReport } from '../bin/e2e-flake-report.js';
 

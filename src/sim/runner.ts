@@ -1,0 +1,158 @@
+// The one headless game loop: whose turn it is, ask that seat's bot, apply.
+//
+// Before this module the loop existed five times (bench/empirical-ladder.ts,
+// tests/fixtures.ts, src/ui/data/tournament.ts and several tests), each with
+// its own idea of the RNG streams and of the match around a hand — and the
+// match-level copies dealt every hand as hand 1 of a fresh match, so the
+// dealer never rotated, Hearts always passed left and Diminishing Whist only
+// ever played 7 cards (ROADMAP 7, "tournament harness realism"). Everything
+// headless that plays bots against each other — tests, the bench, the in-app
+// tournament, the playtest lab and the bot arena — goes through here.
+//
+// Pure and seeded: no Math.random, no clocks. A run is a function of its
+// seeds, so every caller reproduces exactly.
+
+import { applyMove, dealHand, finalizeHand, makeMatch } from '../core/engine.js';
+import { chooseMoveForPhase } from '../core/botMove.js';
+import type { GameDef, HandState, MatchState, Move, PRNG, SeatIndex, SeatTuple } from '../core/types.js';
+import { mulberry32 } from '../modules/prng.js';
+import type { BotStrategy } from '../bots/types.js';
+
+/** The three per-seat random streams a bot draws from: bidding-like calls, passing, card play. */
+export type RngStream = 'bid' | 'pass' | 'play';
+
+/** Whose decision it is, and which of that seat's streams the decision draws from. */
+export function actorOf(state: HandState): { readonly seat: SeatIndex; readonly stream: RngStream } {
+  switch (state.phase.kind) {
+    case 'bidding':
+      return { seat: state.phase.bidder, stream: 'bid' };
+    case 'auction':
+      return { seat: state.phase.toCall, stream: 'bid' };
+    case 'trumpSelection':
+      return { seat: state.phase.toAct, stream: 'bid' };
+    case 'passing':
+      return { seat: state.phase.pass.selections.findIndex((s) => s === null) as SeatIndex, stream: 'pass' };
+    case 'playing':
+      return { seat: state.phase.currentPlayer, stream: 'play' };
+    case 'scoring':
+      throw new Error('actorOf: nobody moves in the scoring phase');
+  }
+}
+
+/** A source of the PRNG a seat should draw from for a stream. */
+export type RngSource = (seat: SeatIndex, stream: RngStream) => PRNG;
+
+/**
+ * The standard per-hand pool: one PRNG per (stream, seat), seeded
+ * `seed + {bid: 0, pass: 100, play: 1000} + seat`, each advancing across the
+ * hand. This is the convention the bench and the test fixtures have used
+ * since the drivers were unified (V3_HARDENING_PLAN C4); keeping it keeps
+ * every recorded baseline and golden trajectory bit-for-bit.
+ */
+export function standardRngPool(seed: number): RngSource {
+  const pool = new Map<string, PRNG>();
+  const offset: Record<RngStream, number> = { bid: 0, pass: 100, play: 1000 };
+  return (seat, stream) => {
+    const key = `${stream}:${seat}`;
+    let r = pool.get(key);
+    if (!r) {
+      r = mulberry32(seed + offset[stream] + seat);
+      pool.set(key, r);
+    }
+    return r;
+  };
+}
+
+/** The move `bots[seat]` makes now. Throws in the scoring phase. */
+export function botMove(def: GameDef, bots: readonly BotStrategy[], state: HandState, rng: RngSource): Move {
+  const { seat, stream } = actorOf(state);
+  const bot = bots[seat];
+  if (!bot) throw new Error(`botMove: no bot for seat ${seat}`);
+  const move = chooseMoveForPhase(bot, { state, def, seat, rng: rng(seat, stream) });
+  if (move === null) throw new Error('botMove: nobody moves in the scoring phase');
+  return move;
+}
+
+/** Step cap per hand: Bridge's longest auction plus 52 plays fits many times over. */
+const HAND_SAFETY_CAP = 1500;
+
+/** Play `state` to the scoring phase with `bots`. Returns the terminal state. */
+export function playOut(def: GameDef, bots: readonly BotStrategy[], state: HandState, rng: RngSource): HandState {
+  let s = state;
+  let safety = HAND_SAFETY_CAP;
+  while (s.phase.kind !== 'scoring' && safety-- > 0) {
+    s = applyMove(def, s, botMove(def, bots, s, rng));
+  }
+  if (s.phase.kind !== 'scoring') throw new Error(`playOut: ${def.id} hand did not terminate`);
+  return s;
+}
+
+/**
+ * Deal the hand after `match` (rotating the dealer, advancing the hand number)
+ * from `dealSeed` and play it out. The default RNG source is the standard pool
+ * on the same seed.
+ */
+export function playHand(
+  def: GameDef,
+  bots: readonly BotStrategy[],
+  match: MatchState,
+  dealSeed: number,
+  rng: RngSource = standardRngPool(dealSeed),
+): HandState {
+  return playOut(def, bots, dealHand(def, match, mulberry32(dealSeed)), rng);
+}
+
+/** The outcome of a match played by `playMatch`. */
+export interface MatchRun {
+  /** True if some seat reached the target; false if the hand cap came first. */
+  readonly decided: boolean;
+  /** The match winners (empty when undecided at the cap). */
+  readonly winners: readonly SeatIndex[];
+  /** Cumulative scores when the match ended, by target or by cap. */
+  readonly scores: SeatTuple<number>;
+  /** Hands played. */
+  readonly hands: number;
+  /** Every hand's terminal state, in order (only when `keepHands` was set). */
+  readonly handStates: readonly HandState[];
+  /** The match state after the last hand. */
+  readonly match: MatchState;
+}
+
+export interface MatchOptions {
+  /** Stop after this many hands if nobody has reached the target (default 200). */
+  readonly handCap?: number;
+  /** Override the game's default target score. */
+  readonly targetScore?: number;
+  /** Keep every hand's terminal state on the result (for metrics; costs memory). */
+  readonly keepHands?: boolean;
+  /** The deal seed of hand `h` (0-based); default `seed + h * 7`. */
+  readonly dealSeed?: (seed: number, h: number) => number;
+}
+
+/**
+ * Play a whole match the way a table does: the dealer rotates, the hand number
+ * advances (Hearts' pass rotation, Diminishing Whist's 7→1 cycle, Bridge's
+ * vulnerability), and scores accumulate through `finalizeHand` until the
+ * target or the hand cap.
+ */
+export function playMatch(def: GameDef, bots: readonly BotStrategy[], seed: number, opts: MatchOptions = {}): MatchRun {
+  const handCap = opts.handCap ?? 200;
+  const dealSeed = opts.dealSeed ?? ((s: number, h: number) => s + h * 7);
+  let match = makeMatch(def, opts.targetScore !== undefined ? { targetScore: opts.targetScore } : undefined);
+  const handStates: HandState[] = [];
+  let hands = 0;
+  while (match.winners === null && hands < handCap) {
+    const state = playHand(def, bots, match, dealSeed(seed, hands));
+    if (opts.keepHands) handStates.push(state);
+    match = finalizeHand(def, state, match);
+    hands++;
+  }
+  return {
+    decided: match.winners !== null,
+    winners: match.winners ? [...match.winners] : [],
+    scores: match.cumulativeScores,
+    hands,
+    handStates,
+    match,
+  };
+}

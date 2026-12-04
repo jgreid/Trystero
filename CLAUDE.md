@@ -2,15 +2,23 @@
 
 Trystero is a platform for trick-taking card games: a game-agnostic TypeScript
 engine, a Vite/React UI, a server-authoritative wire protocol, and a Cloudflare
-Workers + Durable Objects reference deployment. Read `README.md` for the
-architecture map and `ROADMAP.md` for what is planned next; the `STAGE*_PLAN.md`
-and `*_PLAN.md` files are design rationale, `GAME_RULES_AUDIT.md` is the
-rules verification record, `CHANGELOG.md` is the authoritative history, and
-`V3_HARDENING_PLAN.md` is the review + plan for the 3.0.0 hardening release,
-`V3_RELEASE_READINESS.md` its readiness review and gates, `docs/TESTING.md` the
-tester kit (the manual checklists live there, nowhere else), and
-`docs/RUNBOOK.md` is how to operate a deployment (logs, "a friend could not
-join", purging a room).
+Workers + Durable Objects reference deployment.
+
+Where things are written down (keep it to these; a fact lives in one place):
+
+- `README.md` — what the project is, the architecture map, how to run things.
+- `ROADMAP.md` — what is planned next, with a status line per item.
+- `CHANGELOG.md` — what changed and why (2.4.0 and earlier in `docs/history/`).
+- `STAGE3_PROTOCOL.md` — the wire protocol spec.
+- `docs/TESTING.md` — the tester kit (the manual checklists live there, nowhere
+  else); `docs/RUNBOOK.md` — operating a deployment; `docs/QUICKSTART_WINDOWS.md`.
+- `lab/` — Playtest Lab baselines and `lab/bot-experiments.md`, the append-only
+  log of bot ideas tried, kept and reverted.
+- `docs/N_SEAT_PLAN.md` — the open plan for seats that drop out and N-seat tables.
+- `docs/history/` — finished plans and audits (Stage 2, Bridge, the double-dummy
+  solver, the 3.0 hardening plan and readiness review, the 2.x rules audit).
+  Read them for why something is the way it is; do not update them. Code
+  comments cite their items by name (e.g. "V3_HARDENING_PLAN C4").
 
 ## Commands
 
@@ -29,6 +37,15 @@ npm run test:coverage      # the whole suite under v8 coverage → coverage/ (~5
 npx vitest run tests/<file>          # one file
 npm run ui:build && npm run bundle:check   # production bundle + gzipped size budgets
 npm run test:e2e           # Playwright (starts vite preview + bin/e2e-room-server.ts)
+npm run lab -- --quick     # Playtest Lab: game-health metrics per game (skill, luck, seat edge,
+                           # dead/consequential decisions, match shape); full run ~5 min
+npm run lab -- --check     # compare with lab/baselines (CI weekly); --write-baseline re-records
+npm run arena -- hearts --candidate=forecaster --baseline=tactician
+                           # Bot Arena: duplicate A/B, keep / revert / no-difference (exit 1 = revert);
+                           # --baseline-ref=main A/Bs a bot against itself at another commit;
+                           # --log "note" appends to lab/bot-experiments.md (append-only)
+npm run play -- new hearts  # text seat: play one seat in plain text, one decision per command
+                           # (`npm run play -- 3`, `-- qs`, `-- next`); --bots=strategist --explain
 npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json
                            # the weekly gate: 95 % CI per row vs recorded baselines (~10 min on
                            # 4 local cores; CI runs it as one job per game, ~30 CPU-min in all)
@@ -94,13 +111,33 @@ the fast tier on Node 22 and 24, the `slow` project once, plus e2e, on every PR;
 - Playwright specs in `e2e/` run against the production bundle; the remote
   spec uses one isolated room per test attempt so retries never collide.
 
+## Evidence
+
+A claim about strength, balance or fun needs a measurement, and the
+measurement needs to exercise the code path you think it does (the 2.x bug
+B6 ran the wrong AI for weeks and invalidated every number taken under it).
+
+- Bot change: `npm run arena -- <game> --candidate=<bot> --baseline-ref=main`
+  (or `--baseline=<bot>`); put the verdict in the PR and `--log` it to
+  `lab/bot-experiments.md`, kept or reverted. Check the log first: an idea
+  recorded there as failed is not retried without a new reason.
+- Rule or game change: `npm run lab -- <game>` before and after (or two
+  `GameDef`s through `runLab` + `compareReports`); a metric that moves on
+  purpose re-records `lab/baselines` with `--write-baseline` and says why.
+- To see a game as a player does: `npm run play -- new <game>` and play a few
+  hands; the Lab measures, the text seat shows what the numbers feel like.
+- Report intervals, not single numbers, and say how many deals or matches.
+
 ## When you change something
 
 - Add a `CHANGELOG.md` entry under **Unreleased** in the existing style
   (what changed, why, and the tests that cover it).
-- Keep `README.md` (architecture map, test list, "What's next"),
-  `ROADMAP.md` status lines, and the relevant `STAGE*` document consistent
-  with the code; the game-rules audit showed doc drift is the usual defect.
+- Keep `README.md` (architecture map, "What's next") and `ROADMAP.md` status
+  lines consistent with the code; doc drift is the usual defect. There is no
+  hand-kept test list or test count: give a new test file a header comment
+  saying what it covers instead.
+- A new plan goes in the PR description or a short doc; when it ships, move
+  it to `docs/history/` rather than keeping it current.
 - Player-facing rule text lives in each game's `rulesText` and the
   `gameCatalog` concepts — change both when a rule's wording changes.
 - Do not skip, disable, or loosen a test to get green; fix the cause or make

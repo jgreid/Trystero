@@ -2,15 +2,15 @@
 
 *Written 2026-09-25 at 2.4.0. Sequenced by value per unit of effort and by
 dependency; each item is scoped so it can ship as one PR with its own tests.
-Historical plan docs (`STAGE2_PLAN.md`, `STAGE3_PROTOCOL.md`,
-`STAGE6_BRIDGE_PLAN.md`, `DD_SOLVER_PLAN.md`, `GAME_IMPROVEMENTS.md`) remain
+Historical plan docs (`docs/history/`: Stage 2, Bridge, the double-dummy
+solver, game improvements, the 3.0 plans) remain
 the design rationale; this file is the ordered to-do list. Items 1–2 (the
 browser ↔ Worker connection and the game-rules audit) shipped in 2.4.0 and
 were removed; numbering starts at 3 so CHANGELOG references stay valid.*
 
 > **Update 2026-09-25.** Items 3 and 4 have shipped (status notes below).
 > The next release is **3.0.0**, a hardening release for user testing; its
-> plan lives in [`V3_HARDENING_PLAN.md`](./V3_HARDENING_PLAN.md) and takes
+> plan lives in [`V3_HARDENING_PLAN.md`](./docs/history/V3_HARDENING_PLAN.md) and takes
 > precedence over the sequencing here. Items 5–8 below are the 3.1+ content
 > roadmap. *(Superseded by the 2026-10-02 update below.)*
 
@@ -413,6 +413,10 @@ game PR second.
 - **Tournament harness realism** — the harness plays every hand as hand #1
   (GAME_RULES_AUDIT note 31), so dealer never rotates and Diminishing Whist only ever
   plays 7-card hands. Drive full matches instead; report per-match wins.
+  *Half shipped 2026-12-04:* the harness, the test fixtures' matches and the
+  bench share `src/sim/runner.ts`; tournament hands are dealt in real match
+  order (dealer rotating, hand number advancing). The stats are still per
+  hand; per-match wins in the summary modal remain open.
 - **Double-dummy solver Phases 2–4** (`DD_SOLVER_PLAN.md`): quick-tricks
   bounds, rank normalization, move ordering. Only worth it if Bridge bot
   fill is switched from Tactician to PIMC on the server, where solve time
@@ -420,9 +424,10 @@ game PR second.
 
 ## 8. Larger, deferred
 
-- **Knockout Whist / variable seat count** — every `SeatTuple<T>` and the
-  wire's `SeatIndex` generalize from fixed-4. Do this only after Euchre
-  confirms the other abstractions hold; it touches every layer.
+- **Knockout Whist / variable seat count** — **planned** in
+  [`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md): Phase 1 (seats that drop
+  out; Knockout Whist at four) first, Phase 2 (3–7 seats; Oh Hell and Wizard
+  player counts) when a game asks for it.
 - **Bridge matchpoints / par-IMPs** — needs a simulated field or a par
   solver. The swing-IMP variant is the single-table substitute.
 
@@ -441,5 +446,5 @@ game PR second.
 | 5 | Partner-aware bots + bag-aware reward — **shipped** (Spades Tactician, `spadesSeatReward`, the Spades bench row) | — | 2–3 d |
 | 6 | Euchre — **shipped** (seam, then the game; wire v4) | 5 optional | 4–6 d |
 | 7 | Small content items — sandbag counter **shipped**; blind nil, Hearts variants, harness realism, DD phases open | blind nil needs its own wire bump | 0.5–1 d each |
-| 8 | Deferred | 6 | — |
+| 8 | Deferred (Knockout Whist: Phase 1 planned, `docs/N_SEAT_PLAN.md`) | 6 | — |
 

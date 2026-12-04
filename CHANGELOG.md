@@ -4,7 +4,129 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 (artifact v3.0) under `artifact/` is the historical baseline; the TypeScript engine + UI port (the
 "v4.x" development lineage) reaches its first stable semver release at **1.0.0**.
 
+Entry style (from 2026-12-04): a short paragraph or a few bullets per change:
+what changed, why, and the tests that cover it. Measurements and design
+argument go in the PR description, not here.
+
 ## Unreleased
+
+### Docs — the N-seat plan (W6, 2026-12-04)
+
+`docs/N_SEAT_PLAN.md`: where four seats are baked in (measured per layer),
+Phase 1 (a seat can sit a hand out; Knockout Whist at four, dog's life on by
+default) and Phase 2 (3–7 seats, proved by Oh Hell and Wizard player counts).
+ROADMAP item 8 points to it.
+
+### Docs — a documentation diet (W5, 2026-12-04)
+
+Finished plans and audits moved to `docs/history/` (links re-pointed), the
+Windows quickstart to `docs/`, and changelog entries for 2.4.0 and earlier to
+`docs/history/CHANGELOG-2.4-and-earlier.md`. The README's hand-kept test list,
+test count and bot-strength table are gone (they drifted with every PR); every
+test file now opens with a comment saying what it covers, and the bot-strength
+numbers sit in `tests/botStrength.test.ts`'s header. CLAUDE.md gains a map of
+where each kind of fact lives and an **Evidence** section (arena for bot
+changes, Lab for rule changes, the text seat to see a game); the PR template
+asks for that evidence. Root-level Markdown: about 540 KB down to about 220 KB.
+
+### Added — the text seat (W4, 2026-12-04)
+
+- `npm run play` (`src/sim/textSeat.ts`, `bin/play.ts`): one seat of any of
+  the ten games against bots, in plain text, one decision per command, the
+  session kept as JSON. Prompts are rendered from `projectHandFor`, the
+  wire's player view, so the seat sees what a player sees: bot moves since
+  the last decision, trick winners, the cards received in a pass, the table,
+  the hand, numbered legal choices (by number or by name: `qs`, `bid 4`,
+  `1nt`, `order up`), and a hand summary (tricks, bids made, hand scores).
+  Bridge's declarer is prompted for the dummy; Euchre's left bower is marked
+  with the suit it plays as (`J♣(=♠)`), and partnership games count tricks
+  as us / them. `--explain` with the
+  Strategist shows its search share and average outcome per candidate card.
+  Bots draw from a per-decision PRNG of (seed, hand, decision), so a session
+  plays the same in one process or one process per move. This is what lets
+  an agent playtest a game as a player rather than only through the Lab's
+  aggregates.
+- Tests: `tests/textSeat.test.ts` (every game plays two hands through text
+  and no prompt names a card the seat cannot see; parsing and rejection;
+  legal bids; the Bridge declarer plays the dummy; identical replay through a
+  JSON round trip; the left-bower mark; team trick counts).
+
+### Added — the Bot Arena (W3, 2026-12-04)
+
+- `npm run arena -- <game> --candidate=<bot> --baseline=<bot>`
+  (`src/sim/arena.ts`, `bin/arena.ts`): a duplicate-format A/B. Each deal is
+  played with the candidate in a seat (a pair of seats in a partnership game)
+  against baseline opponents, and again with the baseline in that seat on the
+  same cards and RNG streams; the per-seat paired difference in relative hand
+  score is the measurement. Sequential stopping at 3 SE (stricter than 95 %
+  because it looks after every batch of 25 deals), 50–1,000 deals, verdict
+  keep / revert / no-difference, exit 1 on revert. Measured on 300 deals with
+  a 15 %-noisy Tactician as the candidate, pairing shrinks the standard error
+  2.2–3.8× (Spades 2.2, Hearts 2.4, Oh Hell 2.6, Whist 3.8): 5–15× fewer deals
+  for the same confidence.
+- `--baseline-ref=<git ref>` loads the baseline bot from another commit
+  through a temporary `git worktree`, so a bot change can be A/B'd against
+  itself before the change. `--log` appends to the new append-only
+  `lab/bot-experiments.md`, seeded with the three dead ends from the 2.x
+  decisions log.
+- First readings: in Sloppy Seconds the Specialist is indistinguishable from
+  the Tactician over 1,000 deals (+0.017 ± 0.055), though both clearly beat
+  Random; the Specialist's two-suit commitment, its only difference, is not
+  yet earning its place. A Tactician that plays a random card 15 % of the
+  time is not detectably weaker in Spades or Oh Hell over 300 deals (it is
+  in Whist and Hearts). The Lab's large Random-to-Tactician gap in those two
+  games is then probably mostly bidding, since Random also bids at random;
+  unconfirmed.
+- Tests: `tests/arena.test.ts` (relative score for plain, low-score and
+  partnership games; a bot against itself is exactly zero; revert and keep
+  verdicts; two seatings per deal in Euchre; determinism).
+
+### Added — the Playtest Lab (W2, 2026-12-04)
+
+- **`npm run lab`** measures game health per game with bots as players
+  (`src/sim/lab.ts`, `bin/lab.ts`): skill (Random, Tactician, Forecaster,
+  optionally the Strategist, each against three Tacticians, seat rotated),
+  luck (do noisy replays of one deal go to the same seat), seat edge by
+  position from the dealer, forced and consequential plays, and match shape
+  (length, lead changes, comebacks, wire-to-wire, margin). Each number has
+  its n and standard error. Baselines for all ten games in `lab/baselines/`;
+  `--check` fails on a move beyond 3 combined SEs and runs weekly in CI
+  beside the bench gate (`lab-check`, reported by `bench-gate-report`).
+- **What the first run says** (field: four Tacticians): in Sloppy Seconds
+  the Tactician wins no more hands than Random (22.1% vs 21.7%; the
+  Forecaster 46.9%); in Diminishing Whist the skill spread is 4.3 points and
+  65.8% of deals go to the same seat on every replay; Euchre's dealer side
+  wins 68% of hands, 44% of its plays are forced and 8.9% consequential, and
+  a Forecaster pair wins 45.8% against Tacticians; Wizard matches end with a
+  49%-of-target margin. Recorded, not yet acted on.
+- Tests: `tests/lab.test.ts` (14).
+
+### Changed — one headless game loop (W1, 2026-12-04)
+
+- **`src/sim/runner.ts` is the one place bots play each other.** `actorOf`,
+  `standardRngPool`, `playHand` and `playMatch` replace the separate loops in
+  the bench, the test fixtures and the in-app tournament. The bench moved
+  over bit for bit (the legacy N=100 table and a Bridge gate run are
+  identical before and after), so no baseline moved.
+- **Matches are real matches.** The fixtures' `playMatch` and the in-app
+  tournament dealt every hand as hand 1 of a fresh match: seat 0 always sat
+  left of the dealer, Hearts always passed left and Diminishing Whist only
+  dealt 7 cards (GAME_RULES_AUDIT note 31, ROADMAP 7). Now the dealer
+  rotates and the hand number advances; a tournament run is a sequence of
+  real matches, its stats still per hand. The old numbers flattered some
+  bots: Diminishing Whist Tactician vs Random fell from 90% to 43% of matches,
+  Whist from 87% to 77%, the Whist Forecaster vs Random from 70% to 53%
+  (0.40–0.63 over four seeds), so that bar moves from 45% to 35%, under every
+  observed value. The Strategist (80 iterations) vs three Tacticians in Whist
+  was "~100%" of matches; over real matches it is 0.40–0.53 (30 matches, five
+  seeds), so that test plays 30 matches, not 8 (which spread 0.25–0.50), with
+  a 35% bar. The `botStrength` comments and README table carry the new
+  measurements.
+- **Golden trajectories re-recorded on purpose:** the forty `tournament …`
+  rows (real match order and the standard RNG pool); every other row is
+  unchanged. Tests: `tests/runner.test.ts` (new: whose turn, the pool's
+  seeding, dealer rotation, Hearts' pass rotation and the 7→1 cycle in order,
+  the target, determinism, the hand cap), `botTrajectory`, `botStrength`.
 
 ### Security — dependency refresh (2026-12-04)
 
@@ -1692,912 +1814,6 @@ missing:
   from `package.json` at build time (Vite and Vitest) and replaces the
   hard-coded "v4.0".
 
-## 2.4.0 — 2026-09-25
+## 2.4.0 and earlier
 
-Two threads land together. Remote multiplayer becomes end-to-end playable
-against the reference Cloudflare deployment: the browser can actually connect
-to it, a lone human can play (server-side bot fill), and matches are created
-and shared from the UI (invite links) instead of hand-typed WebSocket URLs.
-And a full game-rules audit of all nine games (`GAME_RULES_AUDIT.md`: 616
-rules verified, 35 peripheral findings, zero critical) had every finding
-remediated — two play-experience majors, ten minors, and a sweep of stale
-player-facing copy.
-
-### Fixed
-
-- **The browser UI can now connect to the Cloudflare Worker at all.** The
-  Worker rejects a WebSocket upgrade without `?playerId=` (400) and the
-  MatchRoom DO closes any socket whose wire-body playerId differs from the
-  URL's — but the browser transport opened `settings.remoteUrl` verbatim, so
-  the reference UI could only ever reach the Node `WsServer` (which binds
-  playerId lazily from the message body). The transport now appends the
-  session's playerId via `withPlayerId` (`src/ui/data/remoteTransport.ts`);
-  display surfaces keep showing the bare room URL so the session identity
-  never leaks into shared text.
-- **Settings → Network's placeholder showed a URL the router would reject**
-  (`ws://localhost:8787/match/whist` — missing the `/:matchId/ws` suffix).
-
-### Added
-
-- **Server-side bot fill** (`src/server/botFill.ts`): rooms created with
-  `bots=N` (0–3) top the table up with server-side Tacticians after the first
-  human joins, so a lone browser plays immediately and a `bots=2` room still
-  seats a second human. Bot moves are paced (~650 ms) through a one-slot
-  coalescing timer per bot (no duplicate moves from the welcome + table-full
-  double push) and a server throw on a bot message is contained. The DO stops
-  bot timers on idle eviction. The bot count rides in the room URL minted by
-  create-match, so every invited client carries the same room config.
-- **Create-match + invite links in the UI.** Settings → Network gains a lobby
-  flow: point at the Worker (`lobbyUrl`, persisted), pick bot seats, and
-  **Create match** calls `/api/lobby/create-match?game=X&bots=N`, points
-  remote mode at the fresh room, and yields a copyable **invite link** — the
-  app's own URL with a `#join?ws=…&game=…` fragment. `App.tsx` applies the
-  fragment once at mount (validated: ws:/wss: scheme only, catalog game ids
-  only) and strips it from the address bar. The remote waiting panel shows
-  the same invite + copy affordance while seats are open.
-
-### Fixed — game-rules audit (play experience)
-
-- **Hot-seat no longer shows a bot's hand before the first handoff.** With a
-  bot on seat 0 and two or more humans, the mount viewer was pinned to seat 0
-  and the bot's full fan rendered until the first `HandoffOverlay`. The mount
-  viewer is now `initialViewerSeat()` (`src/ui/data/handoff.ts`), the first
-  human seat.
-- **The hand-summary modal renders the post-hand match.** It previously
-  showed the pre-`finalizeHand` snapshot, so the scored hand was missing from
-  the match row, a Spades sandbag penalty never visibly landed, and match end
-  first offered "Next Hand". `App.tsx` now projects the summary through
-  `finalizeHand`.
-- **Spades MADE/SET label honors the nil rule** — `SpadesBreakdown` reads the
-  engine's `teamMade` instead of recomputing over total tricks.
-- **SuitPulse denominator** derives from `POINTS_PER_RANK` (91, ace = 1)
-  instead of a hard-coded 104, so the bar can fill.
-- **MatchBadge shows the current hand**, not the completed-hand count.
-- **"Show all hands (debug)" warns** when enabled alongside more than one
-  human seat, since it defeats hot-seat concealment.
-
-### Fixed — game-rules audit (engine, drivers, continuity)
-
-- **Spades declares `partnerships`**, so the tournament harness credits both
-  partners on a team win instead of reporting every hand as a tie.
-- **Non-integer bids are rejected in-process** (`applyBid` requires
-  `Number.isInteger`), matching the wire schema; a fractional bid can no
-  longer dodge the hook rule.
-- **Bot bid fallback harmonized** across simulator, `LocalClient`, and
-  `useMatch` via a shared hook-aware `fallbackBid` (0, or 1 when the hook
-  forbids 0). `LocalClient` used to wedge the dealer turn with a bare 0;
-  `useMatch` threw inside a timer.
-- **An illegal bot move no longer wedges the match.** New `src/core/botMove.ts`
-  (`fallbackMove`, `legalizeBotMove`, `applyBotMoveWithFallback`): both real
-  drivers re-validate a bot's candidate and substitute a guaranteed-legal
-  fallback (with a warning). No shipped bot triggers it; it is a safety net.
-- **Corrupt-save validation is structural, not just kind-deep.**
-  `isValidHandShape` checks the phase's discriminated-union shape and the
-  seat-indexed tuples a resume reads, so a shape-valid-but-crashing blob
-  falls back to a fresh deal instead of the ErrorBoundary. Healthy saves are
-  never rejected.
-- **Replay can no longer splice two deals.** `useReplayRecorder` resets on a
-  redeal that lands on the same hand number (Restart during hand 1, switching
-  games at hand 1), detected via a monotonic `progressOrdinal`.
-- **MC bots remember their own Hearts pass.** The engine stamps
-  `HandState.passLog` at the swap; `determinize` seats the perspective's own
-  still-unplayed passed cards with the known recipient instead of scattering
-  them across all three opponents. `passLog` is server-authoritative / local
-  only — never projected onto the wire, so no client learns another seat's
-  pass.
-
-### Docs — game-rules audit
-
-Player-facing copy corrected where the code was right and the words were
-stale: Hearts "broken" definition and the all-hearts lead exception; Bridge
-four-opening-passes pass-out and passed-out scoring; Spades nil-vs-contract,
-sandbag penalty in the catalog; Wizard jester-led, led-Wizard-frees-follow,
-all-Jesters-to-leader, and the automatic (not dealer-chosen) trump on a
-flipped Wizard; Sloppy Seconds aces-count-1, distinct-value ties, always-on
-floor. Deliberate behaviors documented in code comments (DeclarerPeek
-kibitzer view, board-1 dealer = South, co-win ties, tournament harness plays
-every hand as hand #1, public trick history, serialized Hearts passing,
-search bots value bags at +1). `GAME_IMPROVEMENTS.md`, the `dealHand`
-first-dealer comment, the determinize failure-counter comment, the UI README
-Spades pass claim, and the ReplayViewer header were all reconciled.
-
-### CI
-
-- **The weekly bench gate can pass.** Every scheduled `bench-gate` run since
-  June had failed on the same two seeded rows (Sloppy Seconds and Oh Hell,
-  Strategist vs Tactician, ~9pp under target). The v3.0 targets were measured
-  at the full adaptive Strategist budget while the gate ran the 80-iteration
-  budget. The job now passes `--strategist=full`; at N=300 that yields 0/17
-  drifted rows (largest Strategist shortfall −6.5pp) in ~8 minutes. `--strict`
-  without the full budget prints a warning.
-- Main-chunk bundle budget raised 100 → 110 KB gz (the chunk had reached
-  100% of the old budget; the per-move bot safety net tipped it over).
-
-### Tests
-
-- `server/botFill.test.ts` (lone-human match to completion, two-human room,
-  free-seat clamping, `stop()`); `ui/remoteTransport.test.ts` (`withPlayerId`);
-  `ui/inviteLink.test.ts` (round-trip + hostile-fragment rejection);
-  `ui/lobby.test.ts` (address normalization, create-match contract);
-  `worker/routing.test.ts` gains bot-count parsing.
-- Audit remediation: `handoff.test.ts`, `botMove.test.ts`,
-  `server/localClientFallback.test.ts`, `passMemory.test.ts`,
-  `persistence.test.ts` (structural validation), `replay.test.ts` +
-  `ui/replayRecorder.test.tsx` (deal-splice), `tournament.test.ts` (Spades
-  partnerships), `engineHardening.test.ts` (integer bids), and
-  `ui/components.test.tsx` (show-all-hands warning). Suite: 701 tests across
-  66 files.
-
-## 2.3.0 — 2026-07-08
-
-Fourth deep-review pass. Eight parallel reviews swept every subsystem; the
-engine core, scoring/auction modules, double-dummy solver, and wire projection
-layer came through clean this round — the surviving findings clustered in the
-worker/server transports, the Monte-Carlo bots, and the UI shell. Every fix
-below was traced (and where possible reproduced at runtime) before it was made.
-
-### Security
-
-- **Worker deals are no longer computable by clients.** The reference
-  Cloudflare deployment seeded each room's PRNG with a hash of
-  `${gameId}:${matchId}` — data every participant holds (it IS the invite
-  URL). Since the shuffle ships in the open-source client, any player could
-  replay `mulberry32(seedFromString(key))` locally and read all four hands of
-  every deal: undetectable perfect-information cheating, contradicting the
-  "PRNG seed: server-only" row of the STAGE3_PROTOCOL trust model. The room
-  now seeds from `crypto.getRandomValues` at boot, which also stops a room
-  rebooted after idle-eviction/deploy from re-dealing cards players had
-  already seen face-up.
-- **Wire error codes can't be steered by forged card ids.** `classify()`
-  regex-matched the whole `InvalidMoveError` message, but the client-supplied
-  card id is interpolated into it — an id containing "out of turn" flipped
-  `illegal-move` into `not-your-turn`. The patterns are now anchored to the
-  engine's `<kind>: ` prefix, ahead of any client-controlled text.
-
-### Fixed — server & transports
-
-- **A `WsServer` bind failure no longer kills the whole Node process.** The
-  `WebSocketServer` had no `'error'` listener, so EADDRINUSE at bind was an
-  unhandled EventEmitter error — the exact whole-process crash the per-socket
-  containment was built to prevent — and `listening()` awaited an event that
-  never fires. Errors are now captured and `listening()` rejects.
-- **A fresh `join` into a concluded match receives `matchOver`.** Rejoin and
-  spectate both replayed it, but a new player joining a seat freed after the
-  match ended got a welcome and then silence: no move is ever accepted
-  (`match-over`) and done-detection keyed off the message hung forever.
-- **The hand-end transition is atomic.** `handleMove` committed the new hand
-  and bumped `stateVersion` *before* running `finalizeHand`/`dealHand`; a
-  throw there (contained per-socket by the transports) left the room wedged —
-  every other client's moves bounced `stale-state` against a version they
-  never received. The full transition is now computed before any commit.
-- **A seated player can reconnect to a spectator-full room (Worker).** The
-  MAX_CONNECTIONS check counted the reconnecting player's own half-open
-  socket, so at the cap their reconnect got 503 "room full" until the stale
-  socket's close fired. A playerId already in the socket map (a supersede,
-  net size change zero) is now exempt from the cap.
-
-### Fixed — bots
-
-- **Hearts pass evaluation no longer simulates corrupted worlds.**
-  `determinize` kept other seats' committed pass selections — card objects
-  from their *real* hands — in the resampled world. Completing the pass then
-  produced hands of wrong sizes with duplicate card ids (59/60 sampled worlds
-  in the repro), so the Forecaster's per-sample try/catch silently starved and
-  its pass optimizer degenerated to the Tactician base pass for 3 of 4 seats.
-  Resampled seats' selections now reset to null (the perspective's own
-  committed selection references its kept hand and stays). This was also a
-  hidden-information leak into the sampled world.
-- **Forecaster bid EV evaluates 0/nil bids under duck play.** Since 2.0.0 the
-  Tactician's card play branches on its own bid (0 → duck everything), so
-  grading `payoff(t, 0)` against trick-hunting samples systematically buried
-  0-bids (and Spades nil). The optimizer now samples two distributions on the
-  same determinized worlds — normal bidding and our-seat-forced-to-0 — and
-  scores each candidate bid against the matching one.
-- **Forecaster's card choice uses a consistent comparator.** The old sort
-  treated "means within 0.5" as equal — a non-transitive relation, making the
-  result TimSort-implementation-defined and breaking the seeded
-  reproducibility the common-random-numbers sampling exists to provide. Now a
-  deterministic scan: argmax of mean, lowest variance among near-ties.
-- **Bridge declarer takes the hold-up ace on schedule.** The rule-of-seven
-  count was recomputed from the *current* combined length, which shrinks ~2
-  per round while the round counter grows 1 — a ratchet that never triggered,
-  so the declarer ducked until the ace was bare. The count now reconstructs
-  the original combined length from cards already played to the suit.
-- **Limit raises are a real invitation.** Opener's accept threshold
-  `total >= game(13)` was satisfied by every opener by construction (all
-  three personas open with at least that), so the decline branch was dead
-  code and 3-level limit raises played identically to game raises — game on
-  ~23 combined with a flat minimum. Threshold is now `game(14)`.
-- **Accepted minor-suit invitations land in game, not 4m.** Both
-  responder-rebid accept branches bid `4` of the agreed suit unconditionally;
-  in a minor that's a partscore opener then passes, stranding 25+ combined in
-  4♣/4♦. A minor accept now places 3NT with a balanced hand, else 5m.
-- **Blackwood 5♣ is read as 0 aces, not 4, by an aceless asker.** The
-  optimistic read drove slams (and 5NT king-asks) missing all four aces; the
-  conservative standard resolution signs off. Same fix for the 5NT/6♣ king
-  reply.
-
-### Fixed — UI
-
-- **Hearts passing no longer leaks seat 0's hand or soft-locks (local mode).**
-  LocalApp rendered `PassPicker` without `viewerSeat`, so the picker always
-  showed **seat 0's** 13 cards — a bot's hand, or another human's in hot-seat —
-  for any viewer seated elsewhere, and committing submitted seat-0 card ids as
-  the viewer's selection, which the engine rejected; once bot seat 0 committed,
-  the picker dimmed to "waiting…" forever and the hand was stuck. RemoteApp
-  already passed the prop.
-- **Switching local → remote → local no longer rolls the match back and
-  clobbers the save.** `useSettings` handed consumers the App-mount-time
-  snapshot; LocalApp fully remounts on the mode round-trip, so it revived the
-  page-load state and the immediate `persistGame` overwrote the newer save
-  with it. It now hands out the live snapshot ref.
-- **Version-skewed persisted settings are repaired, not crashed on.** The game
-  snapshot's `defId` was validated but settings weren't: an unshipped
-  `gameId` crashed at mount (`GAME_CATALOG[gameId].def`), an unknown seat
-  strategy threw in `resolveBot`, a bad `botSpeed` made the bot delay NaN.
-  Settings are now sanitized field-by-field against defaults on load.
-- **A pending hot-seat handoff is cancelled if its target stops being human.**
-  Settings is reachable over the overlay (the `,` shortcut); switching the
-  target seat to a bot and clicking Continue parked the viewer on the bot's
-  seat with its hand face-up.
-- **DeclarerPeek requires a bot declarer.** With two humans (declarer +
-  dummy), the declarer's 13 cards mounted on the dummy's screen behind the
-  92%-alpha handoff overlay — one overlay-timing change away from a full leak.
-- **Bridge turn cues respect declarer-controls-dummy.** The felt's
-  "your turn" / "N is playing…" line keyed off `currentPlayer == viewerSeat`,
-  so a human dummy was told to act (looked like a hang) and a human declarer
-  got no cue on the dummy's turn. It now uses the controller mapping.
-- **The trick counter's denominator no longer flickers mid-trick.**
-  `handCounts[0] + completedTricks` dropped by one after seat 0 played into
-  the open trick (worst case: "trick 12 / 12" on the final trick). Now
-  `max(handCounts) + completedTricks`.
-- **Spades bids are visible during play.** The per-seat BidBadge was gated to
-  Oh Hell/Wizard, so all four Spades bids — including a nil — were displayed
-  nowhere for the whole play phase.
-- **Scoreboards highlight the actual human.** Five components hard-coded
-  seat/index 0 as the emphasized "you" row (and the winner heading produced
-  "Slothrop win" / "You wins" for a non-seat-0 human). Emphasis now keys off
-  the seat named "You".
-- **The auction ledger's turn marker survives round boundaries.** The pulsing
-  "…" rendered only in an empty cell of the last existing row, which doesn't
-  exist when `calls.length % 4 === 0` — it vanished at the start of the
-  auction and of every round. A live auction now opens the next row.
-- **Tournament summary reads the run it just finished.** Results were filed
-  under the run-start `(game, seats)` key but the summary read the *current*
-  key, so changing settings mid-run showed an empty/mislabeled cumulative
-  section. The completed run now carries its key.
-- **Tournament bots get real randomness.** The driver rebuilt each seat's RNG
-  from the same per-hand seed on *every* decision, so a seat's random stream
-  replayed identically each move — Random's choice was a per-hand constant and
-  the Monte-Carlo bots resampled the same worlds every move, biasing the
-  strength comparisons the tournament exists to make. Per-seat streams now
-  persist across the hand (mirroring `useMatch`).
-- **A remote transport swap clears the old server's board.** `useRemoteMatch`
-  reset its handshake refs on a new transport but kept the rendered view, so
-  the previous server's table stayed on screen (and actionable) during the new
-  handshake, and a move clicked then could auto-flush against the new server
-  if the state versions coincided.
-- **"Show bot reasoning" is labeled as revealing cards.** The Strategist peek
-  lists literal cards from the bot's hidden hand; the toggle now says so
-  (matching the "Show all hands (debug)" precedent) instead of sounding like
-  innocuous commentary.
-
-### Known non-fixes (documented for the next pass)
-
-- The Strategist's IS-MCTS selects with the root seat's reward at *opponent*
-  decision nodes (maximax — opponents modeled as cooperative). A real fix
-  changes play strength and needs a bench-baseline update alongside it.
-- The Worker sink has no outbound backpressure guard (the Node `WsServer`
-  got one in 2.1.0); Workers' non-hibernating sockets don't expose
-  `bufferedAmount`, so an app-level ack scheme is needed.
-- Seats have no priority over spectators at the Worker connection cap.
-
-## 2.2.0 — 2026-07-02
-
-Third deep-review pass, across two rounds. Round one focused on Bridge
-correctness; round two swept the areas the first fleet never reached — the
-non-bridge bots, the React hooks/state, UI components/a11y, the test suite, an
-adversarial engine fuzz, and server/protocol edge cases. Every fix below was
-reproduced before it was made. No public-API or wire changes.
-
-Engine core came through the adversarial fuzz clean: 9 games × 60 seeds × up to
-3 hands each held every invariant (turn-order, hand-size conservation, no
-duplicate card ids, `legalMoves ⊆ hand` and non-empty on turn, valid trick
-winners, determinize preserving sizes/voids/perspective, finite scores). The
-non-bridge bots review found no illegal-move or NaN paths.
-
-### Fixed
-
-- **Remote refresh no longer soft-locks the board (server).** The per-player seq
-  cursor is preserved across a transport `disconnect` so an in-session reconnect
-  stays monotonic — but a browser page reload keeps the same `sessionStorage`
-  playerId (rejoining the *same* seat) while its client restarts its seq counter
-  at 0. With the old cursor still at N, the reloaded client's first N+1 legal
-  moves were rejected as `out-of-order-seq` and the board looked frozen after F5.
-  `rejoin` now clears the cursor; the `basedOnStateVersion` optimistic-concurrency
-  check independently guards against stale/duplicate moves, so this is safe for
-  both the Node `WsClient` and the browser.
-- **Switching the remote server URL mid-session reconnects cleanly (UI).**
-  `useRemoteMatch`'s handshake refs (`welcomedRef` et al.) survived a new
-  transport instance, so after `settings.remoteUrl` changed the hook sent
-  `rejoin` to a server that never welcomed the player → `rejoin-failed`, leaving
-  the client stuck with no seat until a full reload. The transport effect now
-  resets those refs so a new transport performs the initial `join`.
-- **A lone human seated away from seat 0 no longer sees an opponent's hand.**
-  `decideHandoff` returned early on every bot turn *before* pinning the sole
-  human's viewer, so a single human at a non-zero seat (a supported config) kept
-  viewing seat 0 — a bot — with its cards face-up until their first turn (no
-  handoff overlay covers single-human mode). The single-human pin now runs first,
-  and `App` initializes the viewer to the sole human's seat.
-- **Tournament median is now the true median.** For an even number of hands the
-  stat returned the upper-middle element instead of the average of the two central
-  values (e.g. `[0,0,10,10]` reported 10, not 5).
-- **Persistence rejects a save naming a game we no longer ship.** A version-skewed
-  blob whose `defId` isn't in the registry passed shape validation and then
-  hard-crashed `useMatch` (which looks the def up by id) on resume; it is now
-  rejected on load, falling back to a fresh deal like a version mismatch.
-- **"Show all hands (debug)" now actually shows all hands.** The Settings → Bots
-  toggle was silently a no-op (`Table` destructured the prop as `_showAllHands`
-  and ignored it). It now reveals the three opponent hands face-up (compact
-  `MiniCard` rows in each seat, sorted like the viewer's own fan) in local play;
-  remote play leaves it off (opponent cards aren't on the client there).
-
-#### Round one — Bridge
-
-- **Bridge (IMPs) — the match now ends when a side reaches the IMP target.** The
-  IMP variant scores boards on a one-decimal scale (`impScale`), and summing
-  those floats could land a hair below an integer target — e.g. `6.6 + 11.2 +
-  12.2 = 29.999999999999996` — so `finalizeHand`'s exact `score >= target` check
-  missed a target the scoreboard already rounded to and displayed as reached, and
-  the match silently dealt on past its own win condition. The running cumulative
-  is now snapped to a millionth before the win check, shedding IEEE-754 drift;
-  integer-scoring games are byte-identical (`Math.round(n) === n`).
-- **Auction ledger compass letters are now absolute, matching vulnerability.**
-  The ledger labelled each seat's column with a *viewer-relative* compass (the
-  viewer always South), but Bridge vulnerability and scoring are *absolute* —
-  seats {0,2} = N-S, {1,3} = E-W. For any viewer not at seat 0 (all of remote
-  play, and hot-seat after a handoff) the ledger named the opposite pair from the
-  vulnerability badge on the same screen, telling e.g. a seat-1 player they were
-  N-S when they were E-W — a rules-relevant contradiction. The ledger now uses
-  the fixed seat→compass mapping (0=S, 1=W, 2=N, 3=E); the table *layout* stays
-  viewer-relative (you still sit at the bottom).
-
-### Changed
-
-- **Bridge (IMPs) rules text now describes the scale it actually uses.** The
-  in-app rules and game catalog claimed the standard whole-IMP table
-  (`100→3, 420→9`), but scoring uses a continuous BBO/Butler-style interpolation
-  scored in tenths (`100→3.3, 420→9.8`); the boundary examples (`500→11`,
-  `1100→15`) happened to agree, masking the mismatch. The text now states the
-  continuous-tenths scale.
-
-## 2.1.0 — 2026-07-01
-
-Second deep-review pass: a repeat tip-to-tail sweep for correctness, dead code,
-duplication, and stale documentation, ahead of extended user testing. No
-public-API or wire changes; behaviour is unchanged except for the bot/bench
-correctness fixes noted below.
-
-### Added
-
-- **React Testing Library harness.** The UI, previously covered only by
-  Playwright e2e + manual testing, now has a unit-level component-test seam:
-  `tests/ui/**/*.tsx` render in a jsdom environment (scoped via
-  `environmentMatchGlobs`) with a first batch of tests over `LiveAnnouncer`
-  (including the repeated-message re-announce contract), `SpeechBubble`,
-  `ShortcutsHint`, and `PostHorn`. New dev deps: `@testing-library/react`,
-  `@testing-library/dom`, `jsdom`.
-
-### Fixed
-
-- **Bridge PIMC — one bad world no longer aborts the whole move.** A
-  `DDBudgetError` in a single sampled world now skips that world and continues
-  the search instead of discarding the entire move's analysis.
-- **Hearts / Spades — leading the point suit breaks it.** Leading a heart (resp.
-  spade) now sets the broken flag, which previously only a discard did; the stale
-  condition could over-restrict later leads.
-- **Wire size guard counts UTF-8 bytes.** The oversize-frame check measured
-  UTF-16 code units, under-counting multi-byte payloads; `serialize.ts` and the
-  Worker now measure real bytes against one shared `MAX_WIRE_BYTES`.
-- **Remote client keepalive.** The browser remote client sends a periodic `ping`
-  so an active-but-quiet table isn't evicted by the Worker's idle sweep.
-- **Persistence — reject a corrupt `bids` blob** on load instead of crashing on
-  resume.
-- **WsClient reconnect** must reuse the same instance (the bot driver and seq
-  cursor live there); it now throws on misuse, and the test asserts resumed play.
-- **useMatch reseeds bot RNGs on game switch**, matching `reset()`.
-- **Bench (bridge-eval) off-by-one.** Boards were dealt one hand-number too high,
-  stamping the wrong board vulnerability into scoring; fixed to match the tests.
-- **Bridge lead** no longer trusts an artificial partner 2♣/2♦/2♥ response to our
-  1NT (Stayman / Jacoby transfer) as natural length on opening lead.
-
-### Changed (internal cleanup)
-
-- Removed dead fields and scaffolding: `MatchState.vulnerability`,
-  `GameDef.handsPerSeat`, `OnCardPlayedResult.trumpJustSet`, `LocalClient.match`,
-  and assorted unused re-exports / test locals.
-- De-duplicated shared logic: a `src/games/phases.ts` for the fresh play/bid
-  phases and the Whist-family trump flip; a core `controllerOf` helper (declarer
-  controls the dummy); shared `tricksWon` / `bridgeRole` / declaring-side split in
-  scoring; unified `STRAIN_ORDER` and `isStandardSuit`/`STANDARD_SUITS` usage;
-  seat iteration standardized on `SEATS`; one reconstruction projection shared by
-  the seated and spectator paths.
-- Worker routing test now iterates the live `GAMES` catalog (pins Bridge and
-  Bridge IMPs); a replay test asserts its precondition instead of silently
-  skipping.
-
-### Documentation
-
-- Corrected stale counts, attributions, and claims across `README`,
-  `QUICKSTART_WINDOWS`, `STAGE3_PROTOCOL`, `DD_SOLVER_PLAN`, `STAGE6_BRIDGE_PLAN`,
-  `src/ui/README`, and many source-file headers/comments (retry counts, the
-  now-shipped double-dummy solver, the Bridge `call` move and projection fields,
-  focus-trap coverage, the Worker idle model, and more).
-
-## 2.0.0 — 2026-07-01
-
-Major release. Promotes the accumulated post-1.0 work — the double-dummy PIMC
-Bridge card-play engine, the constructive Bridge bidder, playing-style personas,
-and a ~2× faster Zobrist double-dummy solver — into a tagged version, alongside a
-full tip-to-tail correctness / robustness / accessibility / security review.
-
-### Fixed (full-codebase review)
-
-- **Engine — `firstLeader` honored on direct-to-play deals.** Games that dealt
-  straight into the playing phase (Whist, Sloppy Seconds, Diminishing Whist, and
-  Hearts' every-4th "hold" hand) hard-coded `currentPlayer: 0`, so **every hand**
-  of the no-bidding games opened with seat 0 regardless of dealer rotation, and
-  Hearts hold hands ignored the holder-of-2♣ rule. `dealHand` now routes a fresh
-  playing phase through `firstLeader`, the single source of truth.
-- **Wizard — a led wizard imposes no follow suit.** Playing a real card after a
-  led wizard wrongly forced later followers to follow that card's suit (and let
-  table-memory infer false voids). A led wizard now sets no suit for the trick.
-- **Spades — standard nil scoring.** A nil bidder's tricks no longer count toward
-  making the partner's contract; they are only ever bags. The MC bid optimizer's
-  nil payoff sign was also inverted (it read breaking a nil as a small *gain*),
-  and the Tactician now ducks under its own nil bid rather than busting it.
-- **Bridge (IMPs) — passed-out boards scored against par.** A four-pass auction
-  hard-coded a zero score and skipped `def.scoring`, making the documented
-  passed-out par-IMP penalty unreachable; the pipeline now runs for passed-out
-  boards.
-- **Bridge bidder — slam sign-offs stay in the agreed trump.** Blackwood /
-  king-ask placements below the artificial ace/king response degraded to PASS,
-  stranding the contract in the response strain; they now bid the cheapest legal
-  level in trump (or NT). A quantitative 4NT over 2NT now needs the 21-count
-  maximum to accept (was a no-op at the 20 minimum).
-- **Wire — `declarerVulnerable` survives the round-trip.** Remote Bridge bots
-  reason over a reconstructed view that dropped the declaring side's
-  vulnerability, so they mis-scored every vulnerable board; it is now re-derived
-  from the (already public) contract + board vulnerability. Added `table-full` /
-  `role-conflict` error codes and made phase-mismatch classification uniform.
-- **Reference server / Worker — hardening.** A reducer throw is now contained to
-  the offending socket instead of crashing the process/DO; outbound backpressure
-  drops a stalled client instead of buffering unboundedly; a leave-then-rejoin on
-  the same socket no longer strands a seated-but-unreachable player; exact
-  optimistic-concurrency on `stateVersion`. The Worker adds a per-room connection
-  cap, oversize-frame rejection, an idle-timeout alarm that evicts silent rooms,
-  and an env-driven CORS/Origin allowlist. A server ping/idle heartbeat reaps
-  half-open sockets. (The `playerId`-as-sole-credential trust model is documented
-  as a known limitation pending session tokens.)
-- **Bots — quality + safety.** The Forecaster evaluates every candidate card on a
-  shared set of determinized worlds (common random numbers), so sampling luck no
-  longer flips the choice (Whist Forecaster win-share 50%→80%); the Strategist
-  isolates each MCTS iteration and honors small hard time budgets tightly; the
-  Specialist throws on an empty legal set instead of returning undefined.
-- **UI / accessibility.** Keyboard card play uses native per-card focus as the
-  single source of truth (the roving highlight could desync from DOM focus so
-  Enter played the wrong card); the live region re-announces repeated identical
-  messages; trick-win announcements resume every hand; the replay viewer renders
-  from the viewer's seat; modals trap focus; the remote "silent drop" fallback no
-  longer leaves the action widgets enabled-but-dead; the tournament hook aborts on
-  unmount; corrupt saved-game blobs are rejected before they can crash a render.
-- **Tests + docs.** Replaced meaningless bot-strength thresholds (the Wizard case
-  passed even when the bot was worse than Random) with score-based, terminating
-  metrics; made a vacuous reasoning-peek assertion deterministic; the barrel now
-  exports all nine games (guarded by a test); README architecture map, bot list,
-  and "what's next" reconciled with the shipped code.
-
-### Changed
-
-- **Double-dummy solver ~2× faster (Zobrist transposition table).** The solver's
-  transposition table was keyed by a rebuilt ~40-character string per
-  trick-boundary node (`Map<string, …>`) — enormous allocation and hashing on the
-  hottest path. It now uses a 64-bit **Zobrist** hash updated incrementally in
-  play/undo (two XORs, no string) into a module-level, generation-stamped, 4-way
-  set-associative **typed-array** table reused across solves. Full 64-bit keys are
-  stored and verified, so index collisions are misses (never wrong values) and a
-  true collision is ~2⁻⁶⁴; results are byte-identical and deterministic. Measured
-  ~1.8–2.1× at 5–8 cards/hand (an 8-card solve 484 ms → 231 ms). This is Phase 1 of
-  `DD_SOLVER_PLAN.md`; the node-count reducers (quick-tricks bounds, rank
-  normalization) in later phases multiply on top and are what unlock a deeper
-  `ddMaxCards` and true double-dummy par grading. Guarded by a new differential
-  test (`tests/doubleDummyDifferential.test.ts`) that pins every result to a frozen
-  pre-optimization oracle (`modules/doubleDummyRef.ts`), plus a benchmark
-  (`bench/dd-bench.ts`).
-
-### Added
-
-- **Bridge table readability pass (UI).** Four fixes from play-testing feedback.
-  (1) The bid picker (`AuctionBox`) enlarges the level×strain glyphs and adopts a
-  four-color-deck palette so ♠ (blue) and ♣ (green) no longer blur together —
-  driven by a shared `SUIT_COLOR` map (`ui/data/cardLabels.ts`) that resolves
-  from theme variables (`--t-suit-*`), keeping contrast in both night and light
-  themes; the felt cards keep the two-color scheme. (2) The hand-summary result
-  (`HandSummaryModal/BridgeBreakdown`) now leads with a large **MADE / DOWN**
-  badge (green/red) beside the four-colored contract, with tricks taken and any
-  IMP swing on a quieter line. (3) The cumulative `StatsPanel` is shorter — the
-  strategy row folds into the name header, the wins cell collapses to a single
-  `count · %` line, and padding tightens — and the keyboard-shortcut hint moves
-  from the left column to the right sidebar. (4) A new read-only `DeclarerPeek`
-  reveals the declarer's hand to a **human sitting as dummy** (whose bot partner
-  is playing the contract) so they can follow the line of play; it is shown only
-  to the dummy about their own partner, never to a defender.
-- **Bridge playing-style personas (`bots/bridgePersona.ts`).** Strength tiers
-  (Random … Strategist) decide how well a bot searches; a persona decides its
-  *style* within that strength, the way real players are "aggressive," "sound,"
-  "tricky." A persona is a small bag of dials the bidder and opening-lead engine
-  read — opening discipline, game/slam/competitive "shade" (points shaved off a
-  threshold), and lead disposition — so one dial moves a whole family of decisions
-  coherently. Ships **Standard** (the tuned baseline, all dials neutral —
-  behaviour identical to before), **Dasher** (aggressive: light openers, thin
-  games and fragile slams, hard competition, active leads), and **Anchor**
-  (conservative: sound openers, solid games only, quiet competition, passive
-  leads). Wired through `makeStrategistBot({ persona })` (and `makeBridgeBidder`).
-  Over 2000 boards the profiles separate cleanly — pass-out rate Anchor 21% ·
-  Standard 9% · Dasher 2%; slam-reach 33% · 44% · 56% — with no behaviour change
-  when no persona is set. UI seat-selection is the natural follow-up.
-- **Constructive Bridge bidding — the bots now reach their games and slams.** The
-  auction bidder (`bots/bridgeBidder.ts`) was deliberately timid: opener bid once
-  and passed, responder made at most one non-forcing raise, and 1NT was never
-  raised to game without a four-card major — so a partnership with 26+ combined
-  points died in a partscore. A simulation graded against the human table
-  yardstick (combined HCP + best fit → the contract that *should* be reached) put
-  game-reach at **8.6%** of the boards that had a game on, and slam-reach at 0%.
-  It is now a light Standard American point-count system: responder captaincy
-  that jumps straight to the right level (single / limit / game raises), opener
-  rebids that show the strength the opening hid, and an invitation-accept layer
-  so 25+ combined lands in game. Same simulation now: game-reach **76%**,
-  slam-reach **44%**, a **68%** make-rate on the games it bids, and only ~3% thin
-  (< 23 HCP) games. Head-to-head with identical double-dummy card play it beats
-  the old timid bidder decisively on raw points. The constructive tree also stays
-  alive over opponent interference instead of falling silent.
-- **Standard bidding conventions.** On top of the existing weak-twos / Stayman /
-  Blackwood-answer, the bidder now knows the gadgets a human partner will try:
-  **2NT (20–21) and strong 2♣ (22+, game-forcing) openings** and **weak 3-level
-  preempts**; **Jacoby transfers** over 1NT (both seats); **Blackwood 4NT** it can
-  now *initiate* — asking, then placing the small slam / signing off / driving the
-  5NT king-ask for a grand — plus **quantitative 4NT** over a natural notrump
-  auction (distinguished from Blackwood by whether a trump is agreed); and
-  **takeout doubles** of an opponent's opening with a mandatory advance (never
-  left in as a penalty double). Each fires only in its exact sequence and degrades
-  to a legal call; a 200-auction fuzz asserts no illegal call is ever produced and
-  every auction terminates.
-- **Auction-aware Bridge opening leads (`bots/bridgeLead.ts`).** The card play
-  only solves the endgame double-dummy; the first ~6 tricks were the generic
-  trick-maximiser, which on opening lead just led "the suit with the fewest known
-  voids, high card if no trumps are out" — i.e. it happily led away from kings and
-  crashed its own honours, gifting declarer the trick that floats a fragile slam.
-  The Strategist's defenders now lead by standard rules: partner's bid suit, top
-  of a solid honour sequence, a small singleton for a ruff vs a suit contract,
-  fourth-best vs notrump, and — the point — a passive honour-preserving lead (a
-  trump, or a no-honour suit) rather than breaking a new honour suit, especially
-  against a slam. Declarer's leads and all follow-play are unchanged. Effect
-  (400-board self-play): declarer's make-rate falls from **64% → 54%** and mean
-  result from +0.04 to **−0.32 tricks** — i.e. the defence now finds the killing
-  lead instead of handing over tricks. Because only the defence changed, this is a
-  strict gain in human play (the bot defends much better; its declaring is
-  untouched). It also surfaces the next bottleneck: declarer's *early* play (trump
-  management, suit establishment) is now the weaker half and is the natural
-  follow-up.
-- **Bridge declarer play — trump management + notrump hold-up (`bots/bridgeDeclarer.ts`).**
-  The card play only solves the last ~7 cards double-dummy; before that the
-  generic trick-maximiser never leads a trump on its own, so a suit-contract
-  declarer never *drew* trumps and leaked solid contracts to defensive ruffs. The
-  Strategist's declarer now (a) pulls the defenders' trumps when it has control
-  and no ruffing value in the short hand, and (b) plays the notrump **hold-up**
-  (the rule of seven — ducking a defender's long-suit lead with a lone ace to sever
-  their communication). Both read only public info plus the declarer's own two
-  hands. Trump management lifts declarer's make-rate **54% → 58%** over 400
-  self-play boards and, on the solid 28–30 HCP games it had been misplaying,
-  **65% → 71%**. The hold-up is bench-neutral (the trick-maximiser already plays
-  second-hand-low, and the double-dummy endgame recovers many hold-up positions),
-  but it is correct play that matters more against human defenders than against
-  the bench's double-dummy defence. Deeper exact play is *not* the cheap next
-  lever: measured double-dummy solve cost is ~13 ms at 6 cards/hand but ~490 ms at
-  8, so pushing the endgame solver deeper (which would improve declarer and
-  defence together) needs a faster solver — the highest-value future direction.
-- **Bridge bot evaluation harness (`bench/bridge-eval.ts`).** Simulates N boards
-  and grades bidding (HCP + fit → expected contract) and play (replays each board
-  with PIMC, reporting contract make-rate, defensive set-rate, and result vs
-  contract), plus an A/B mode that pits a candidate bidder against a baseline with
-  identical card play for a clean raw-point differential. `tsx bench/bridge-eval.ts
-  1000` for bidding, `--play` / `--ab` for the rest.
-
-- **Double-dummy Bridge card play (Strategist).** A new exact double-dummy
-  solver (`modules/doubleDummy.ts`) — alpha-beta with zero-window probing, a
-  flagged transposition table, and equivalence collapsing over a bitmask board —
-  drives a Perfect-Information Monte-Carlo card player (`bots/bridgePlay.ts`):
-  it samples plausible layouts consistent with what the seat knows (the exposed
-  dummy is already seated as known), solves each exactly, and plays the move
-  optimal across the most layouts. The Strategist uses this for Bridge and
-  Bridge (IMPs) instead of IS-MCTS, lifting declarer and defensive play to a
-  competent-human standard — it draws trumps, finesses, counts the endgame, and
-  never overruffs its own partner. The auction still uses the shared bidder, and
-  every other game keeps IS-MCTS. The reasoning peek shows per-move votes and
-  expected double-dummy tricks. Selected automatically for Bridge via a new
-  per-game recommended-bot default; the engine still never names Bridge (gated on
-  the `useDoubleDummy` bot hint).
-
-### Fixed
-
-- **Rule-based bots no longer waste a card beating their own partner.** The
-  trick-maximizing Tactician (also the search bots' rollout/fallback policy) was
-  partnership-blind: it treated a partner's winning card as an enemy to beat,
-  so in Bridge it would overruff or overtake its own partner's winning trick for
-  no reason ("dumping a smaller trump on your own higher trump"). It now trusts a
-  winning partner and plays its lowest discard — correct third/fourth-hand play.
-  Gated on `partnerships`, so the solitaire trick games are untouched.
-
-## 1.0.0
-
-First stable release. The full game canon — **nine games** including Contract
-Bridge — with online play, the bot ladder, and a finalized engine API.
-
-### Added
-
-- **Contract Bridge.** The canon's hardest game, added end-to-end behind
-  game-agnostic declarative seams (the engine never names Bridge): a multi-round
-  auction (`AuctionProtocol`), partnerships, the contract / declarer / dummy, the
-  declarer playing the exposed dummy (a server+client authorization concern via
-  `controllerForSeat`, not an engine branch), duplicate contract scoring with the
-  full doubled/redoubled undertrick ladders, and the standard **16-board
-  vulnerability cycle**. Plays local and online; the IS-MCTS bots reason over the
-  exposed dummy as a known hand with a per-side reward.
-- **Bridge (IMPs).** A sibling variant that scores each board at swing-IMPs (the
-  raw point swing → IMPs via the standard table, raced to an IMP target) instead
-  of raw points, taming single-board variance. Rides the existing sum-to-target
-  match aggregation; the bots keep their raw-swing reward.
-- **Hearts: no points on the first trick** — the near-universal rule, as a
-  composable legal-move filter.
-- **Spades: nil** (bid 0 for ±100 to the team) **and sandbags** (10 accumulated
-  overtricks dock the team 100), completing the game's standard scoring.
-- **Engine: `finalizeMatch` cross-hand accumulator seam** (`MatchState.aux` + an
-  optional `GameDef.finalizeMatch` hook). Default-off, so non-accumulator games
-  are byte-identical; it carries the Spades bag counts and unblocks any
-  running-counter rule.
-- **Remote-mode table parity.** `RemoteApp` is no longer a connection-status
-  shell — it now renders the full felt (the same presentational `Table`,
-  scoreboards, `HandFan`, `BidPicker`, `PassPicker`, `MatchBadge` as local
-  mode) driven entirely by `useRemoteMatch`'s server pushes. The components
-  were already server-state-shaped; the only new code is a thin
-  view-model (`data/remoteView.ts`) that synthesizes the inputs the wire
-  protocol doesn't carry — display names (`You` / `Seat N`), per-seat
-  strategy ids (ours `human`, opponents a no-label sentinel), trick/card
-  counts, and turn gating (`remoteActionState`). Moves are
-  optimistic-concurrency-gated: the action widgets disable while a move is in
-  flight so a double-click can't race the authoritative reply. Adds the
-  connection states LocalApp never sees — connecting, "waiting for the table
-  to fill" (the reference server seats only real players), and a match-over
-  banner — plus a live announcer and a collapsible connection-details strip.
-  Pure view-model logic is unit-tested against real engine/`reconstruct`
-  output. Known follow-ups (separate roadmap chunks): server-side bot fill so
-  a lone browser can play, a per-hand summary (the server auto-advances
-  scoring → deal in one step today), and a client-side trick-hold beat.
-
-### Changed
-
-- **Spades scoring is now complete** — supersedes the v4.2 note that it "omits
-  sandbags and nil bonus." Both ship (see Added). The remaining v4.2 limitation,
-  a partner-aware Tactician, is still open.
-- **`MatchState` / `MatchView` gain an optional `aux` field** and `GameDef` an
-  optional `finalizeMatch` hook (additive; the wire protocol stays at v2 — `aux`
-  rides the view pass-through). The seven pre-Bridge games are unchanged.
-
-### Security
-
-- **Bump `ws` to `^8.21.0`** — closes GHSA-96hv-2xvq-fx4p (high-severity
-  memory-exhaustion DoS from tiny WebSocket fragments) in the Node
-  transport (`src/server/transport/`). Transitive `js-yaml` / `@babel/core`
-  advisories patched via the lockfile. (The remaining `vite` / `vitest`
-  dev-toolchain advisories need major-version migrations and are deferred.)
-- **Engine trusted client-supplied card `suit`/`rank`.** `applyPlay` matched
-  a play by `id` only, then stored the client's card object verbatim into
-  `completedTricks` / `wonCards` and fed it to `nextLeadSuit`,
-  `onCardPlayed`, and `determineWinner`. A hostile client could send a real
-  id with a forged suit/rank (e.g. `{suit:'wizard', rank:15,
-  id:'diamonds-13'}`) and corrupt the lead suit and trick winner. Both
-  `applyPlay` and `applyPassSelect` now canonicalize by `id` against the
-  engine's own hand, so forged fields are ignored. Reachable end-to-end via
-  the wire reducer (`validateMove` → `applyMove`). Regression tests added.
-- **`passSelect` accepted duplicate card ids → deck inflation.** Membership
-  was checked per card but uniqueness was not; `performPassSwap` removed a
-  duplicated id once (via a `Set`) but distributed the whole array, so
-  passing `[A,A,A]` grew the 52-card deck to 54 and duplicated a global card
-  id across hands. Duplicate selections are now rejected. Regression test
-  added.
-- **Worker `MatchRoom` did not bind the socket to its `playerId`.** The DO
-  authenticates a socket's identity from the URL `?playerId=` but then fed
-  message bodies to the reducer without checking that the body's `playerId`
-  matched. A connected client could forge the field to play another seat's
-  cards, bid/pass on their behalf, or `leave` their seat. `MatchRoom` now
-  rejects (close 1008) any frame whose `playerId` differs from the socket's
-  — mirroring `WsServer`'s one-socket-one-identity rule.
-
-### Fixed
-
-- **`InProcessServer` leaked per-player sequence cursors on `leave`.**
-  `handleLeave` cleared the seat binding, sink, and spectator subscription
-  but not `lastSeqByPlayer`. A later re-`join` under the same `playerId`
-  (whose fresh client resets `seq` to 0) had its first move wrongly
-  rejected as `out-of-order-seq` — because the seq check precedes the seat
-  check — and the map grew unbounded across churned players. The cursor is
-  now dropped on `leave` only (a transport `disconnect` still keeps it so an
-  in-session `rejoin` stays monotonic). Regression test added.
-- **Worker `MatchRoom` reconnect-supersede race.** A second socket for the
-  same `playerId` registered a new sink, but the first socket's later
-  `close` called `server.disconnect(playerId)` unconditionally and wiped
-  it, silently muting the live client. `MatchRoom` now tracks the active
-  socket per player and only releases on close if it is still current —
-  mirroring the guard already proven in `WsServer`.
-- **Duplicate placeholder card ids across opponent hands.** `reconstruct`
-  restarted its placeholder index per seat, minting the same
-  `__placeholder-0` into three hands; card ids are a global key (Sets/Maps,
-  dedup), so it now runs a single counter across all hidden hands. Public
-  `placeholderCard(idx)` is unchanged. Regression test added.
-- **Hearts e2e "reaches a playable hand" timed out.** The per-game e2e
-  waited for the hand fan, but Hearts opens in the passing phase, which
-  renders `PassPicker` (not `HandFan`), so the label never appeared. The
-  pass picker now carries an accessible `role="group"` / `aria-label`
-  (parallel to the hand fan, an a11y win in its own right), and the e2e
-  accepts either surface as the "table is playable" signal. (Pre-existing
-  failure on `main`, surfaced by this PR's CI.)
-- **`InProcessServer` leaked spectator subscriptions on transport drop.**
-  `disconnect` removed only the sink; a spectator (which can never send a
-  clean `leave` after its socket dies) stayed in the `spectators` set
-  forever, so the set grew unbounded across spectator churn and every
-  `broadcastState` wasted work iterating dead ids. `disconnect` now reclaims
-  the spectator subscription and seq cursor for any non-seated id; seated
-  players keep both so `rejoin` still resumes. Regression test added.
-- **Remote-mode move submission could soft-lock after a rejected move.**
-  `useRemoteMatch` latches `lastSentVersionRef` on send for optimistic
-  concurrency, but only cleared it on `welcome`. A *successful* move
-  self-heals (the server bumps `stateVersion`), but a *rejected* move leaves
-  the version unchanged, so the latch blocked every resubmit at that version
-  — wedging the player until reconnect. The latch is now released when a
-  move-response `error` arrives.
-- **`PassPicker` kept a stale selection across a hand/seat change.** The
-  local card selection was reset on commit but not when the hand or viewer
-  changed underneath (new deal, pass-and-play handoff). A surviving selection
-  of ids no longer in hand left the commit button enabled (it checks the raw
-  count) while committing fewer than `passSize` cards — a silent no-op. The
-  selection now resets when `viewerSeat` or the hand number changes.
-
-## v4.2 — Stage 3 connectivity + Spades + infrastructure
-
-The landmark Stage-3 release. Adds the seventh game (Spades, the first
-partnerships test), the browser-side hook + reference Cloudflare
-deployment for server-authoritative multiplayer, and infrastructure
-that keeps it honest.
-
-### Added
-
-- **Spades** — partnership trick-taker. Seats (0, 2) vs (1, 3), fixed
-  trump, spades-broken legal rule. Per-team scoring routes the same
-  payoff to both partner seats so `SeatTuple<number>` is preserved
-  without engine changes — partner cumulative scores stay in lockstep
-  by construction. v1 limitations documented inline: no sandbags,
-  no nil bonus, no partner-aware Tactician (falls back to
-  `trickMaximize`).
-- **`useRemoteMatch` hook + `RemoteApp` shell.** Browser-side hook
-  that mirrors `useMatch`'s surface, driven by server pushes over a
-  `RemoteTransport` (WebSocket reference impl ships). The connection
-  shell is lazy-loaded (16KB gzipped) and rendered only when
-  `settings.mode === 'remote'`.
-- **`worker/`** — Cloudflare Workers + Durable Objects reference
-  deployment. `MatchRoom` wraps `InProcessServer` one-per-match;
-  lobby Worker routes `/match/:gameId/:matchId/ws` to its DO via
-  `idFromName`. Engine + wire layer reused verbatim. Independent
-  workspace with its own `package.json`, `tsconfig.json`,
-  `wrangler.toml`.
-- **`src/wire/reconstruct.ts`** — shared `PlayerView` /
-  `SpectatorView` → `HandState` reconstruction. Used by both the
-  Node-side `LocalClient` and the browser-side `useRemoteMatch`
-  hook.
-- **`src/wire/migrations/`** — typed slot for future wire-version
-  migration shims. Identity migration for `WIRE_VERSION = 2`; rejects
-  unknown source versions. Pinned by 10 contract tests.
-- **`bin/check-bundle-size.ts`** — gzip-sizes `dist/assets` and gates
-  against per-pattern budgets (main 100KB gz, lazy chunks ≤ 30KB gz,
-  CSS 8KB gz). Wired into CI after `ui:build`.
-- **Bench `--strict` mode** — per-row `knownDeltaPct` absorbs
-  documented v3.0 baseline gaps (see `STAGE2_PLAN.md` "What's left
-  after the four buckets") so `--strict` is CI-usable. Default
-  tolerance widened to 8pp.
-- **`StrategistConfig.timeBudgetMs`** — wall-clock budget for
-  `chooseCard`. Useful for tight-CPU environments (Cloudflare DO
-  WebSocket message budget, slow-device thin clients). Default unset
-  preserves v3.0 behavior exactly.
-- **E2E specs (Playwright)** — `games.spec.ts` covers all seven games
-  via picker → intro → table reaches a playable hand;
-  `persistence.spec.ts` verifies `trystero:v1` localStorage survives
-  reload with the right game id.
-- **Settings → Network tab** — `mode: 'local' | 'remote'` toggle and
-  WebSocket URL field. `settings.mode` and `settings.remoteUrl` join
-  the persisted blob; old persisted state migrates cleanly via the
-  existing `{ ...DEFAULT_SETTINGS, ...persisted }` merge.
-
-### Changed
-
-- **`App.tsx` decomposition** — extracted `useTournament`,
-  `useSpeechBus`, `useKeyboardShortcuts` into `src/ui/hooks/`. App.tsx
-  shrank from 1167 → 1045 lines without behavior change. App is now a
-  thin router between local mode (`LocalApp`) and remote mode
-  (`RemoteApp`); the routing preserves React's Rules of Hooks by
-  threading `useSettings` once at the top and passing the result down.
-- **`LocalClient` refactor** — view reconstruction moved into
-  `src/wire/reconstruct.ts`, shared with the browser-side hook.
-- **Wire barrel** — `src/wire/index.ts` now re-exports the migrations
-  surface (`tryMigrateClient`, `tryMigrateServer`, `isMigratable`,
-  `SUPPORTED_SOURCE_VERSIONS`).
-- **Bench output** — per-row "(known)" tag flags documented
-  baseline-offset rows; warning fires when `--strict` is requested at
-  N < 500 (1-sigma variance > 2pp).
-
-### Fixed
-
-- **E2E persistence spec** — earlier draft used
-  `addInitScript(() => localStorage.clear())` which runs on every page
-  load including reloads, silently wiping the persisted match before
-  the test could verify persistence. Replaced with a localStorage
-  inspection that doesn't rely on the welcome-modal flow (the modal is
-  intentionally re-opened on every mount, V3 parity).
-- **E2E games spec** — earlier draft used anchored regexes
-  (`/^spades$/i`); picker tile button accessible names concatenate
-  name + era + tagline so anchored patterns never matched. Unanchored
-  with `.first()`.
-- **Cloudflare Worker WS lifecycle** — earlier draft used the
-  WebSocket Hibernation API, which loses in-memory state
-  (`InProcessServer.match`, `seatBindings`, `stateVersion`) on DO
-  eviction; only the WS that sent a message got its sink reconnected;
-  `deserializeAttachment()` returns `undefined` not `null` (the
-  null-check would crash). Switched to the standard non-hibernation
-  pattern (`server.accept()` + event listeners): the DO stays alive
-  while any WS is connected, state persists in-memory naturally,
-  broadcasts reach every connected client. Hibernation moved to
-  documented future work (requires full state serialization).
-- **`useRemoteMatch` reference churn** — `hand` was recomputed via
-  an IIFE every render and `match` via a ternary, producing fresh
-  object identities each pass and churning consumer
-  `useMemo`/`useEffect` deps. Both wrapped in `useMemo`.
-- **`RemoteApp` transport URL change** — close-and-rebuild side
-  effect ran during render. Moved to a `useEffect` keyed on
-  `settings.remoteUrl`; lazy-init of the initial transport stays in
-  render (approved `useRef` pattern).
-
-### Infrastructure
-
-- 335 unit tests (was 300); CI green across Node 20 and 22 matrix;
-  bundle budget enforced; worker typecheck wired into the same
-  workflow. New tests:
-  `tests/spades.test.ts`, `tests/strategist.test.ts` (+2),
-  `tests/wire/migrations.test.ts`, `tests/wire/reconstruct.test.ts`,
-  `tests/ui/inMemoryRemoteTransport.test.ts`,
-  `tests/worker/routing.test.ts`.
-
-## v4.0 / v4.1 (pre-v4.2)
-
-See git log up to `45b3209` ("Merge pull request #6"): TypeScript
-engine port at feature parity with v3.0 (`artifact/trystero.jsx`),
-six games on the rules registry (Sloppy Seconds, Whist, Oh Hell,
-Hearts, Wizard, Diminishing Whist), six bots (Random, Saboteur,
-Tactician, Specialist, Forecaster, Strategist), Vite/React UI with
-pass-and-play hot-seat + replay viewer + tournament harness, Stage 3
-wire format v2 (`rejoin` + `spectate`, zod-validated), Node
-WebSocket reference transport. See [`STAGE2_PLAN.md`](./STAGE2_PLAN.md)
-and [`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md).
-
-## Stage 1 (v3.0)
-
-`artifact/trystero.jsx` (~7.4K lines, single-file React) — the
-architectural proof. Five games on a rules registry, six bots, IS-MCTS
-Strategist, tournament harness. See [`artifact/PROJECT.md`](./artifact/PROJECT.md).
+In [`docs/history/CHANGELOG-2.4-and-earlier.md`](./docs/history/CHANGELOG-2.4-and-earlier.md).

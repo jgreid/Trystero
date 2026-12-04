@@ -1,3 +1,5 @@
+// Determinization: hand-size preservation, void respect and specials when the
+// search bots sample the unseen cards.
 import { describe, expect, it } from 'vitest';
 import type { Card, HandState, SeatIndex } from '../src/core/types.js';
 import { determinize } from '../src/modules/determinize.js';

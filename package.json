@@ -20,6 +20,7 @@
     "test:e2e:install": "playwright install chromium",
     "lint": "eslint src tests bench bin e2e worker/src playwright.config.ts vite.config.ts vitest.config.ts eslint.config.js",
     "bench": "tsx bench/empirical-ladder.ts",
+    "lab": "tsx bin/lab.ts",
     "demo": "tsx bin/demo.ts",
     "wsdemo": "tsx bin/wsdemo.ts",
     "dev": "vite",
@@ -29,7 +30,9 @@
     "worker:dev": "npm --prefix worker run dev",
     "worker:deploy": "npm --prefix worker run deploy",
     "worker:typecheck": "npm --prefix worker run typecheck",
-    "check": "npm run typecheck && npm run worker:typecheck && npm run lint && npm run test:fast && npm run ui:build && npm run bundle:check"
+    "check": "npm run typecheck && npm run worker:typecheck && npm run lint && npm run test:fast && npm run ui:build && npm run bundle:check",
+    "arena": "tsx bin/arena.ts",
+    "play": "tsx bin/play.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

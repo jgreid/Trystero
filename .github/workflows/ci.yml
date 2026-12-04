@@ -210,11 +210,36 @@ jobs:
           retention-days: 90
           if-no-files-found: ignore
 
+  lab-check:
+    # Weekly Playtest Lab check (src/sim/lab.ts, bin/lab.ts): re-runs the lab
+    # for every game and fails when a game-health metric moved by more than
+    # three combined standard errors from lab/baselines. ~5 min.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Playtest Lab against the recorded baselines
+        run: npm run lab -- --check --json lab-report.json
+      - name: Upload lab report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lab-report
+          path: lab-report.json
+          retention-days: 90
+          if-no-files-found: ignore
+
   bench-gate-report:
     # Runs after every game's job, whatever happened to them: a failure, a
     # timeout, a cancellation or a skipped job all open (or comment on) the one
     # tracking issue, so a gate that did not finish can no longer pass silently.
-    needs: bench-gate
+    needs: [bench-gate, lab-check]
     if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -230,6 +255,7 @@ jobs:
         uses: actions/github-script@v9
         env:
           GATE_RESULT: ${{ needs.bench-gate.result }}
+          LAB_RESULT: ${{ needs.lab-check.result }}
         with:
           script: |
             const fs = require('fs');
@@ -248,13 +274,15 @@ jobs:
             core.summary.addHeading('Weekly bench gate').addRaw(`Jobs: ${result}. Reports: ${Object.keys(reports).length}/${expected.length}.\n\n`);
             for (const [g, r] of Object.entries(reports)) core.summary.addRaw(`**${g}** ${r.passed ? 'passed' : 'FAILED'}\n\n\`\`\`\n${r.table}\n\`\`\`\n\n`);
             await core.summary.write();
-            if (result === 'success' && missing.length === 0 && failed.length === 0) {
+            const lab = process.env.LAB_RESULT;
+            if (result === 'success' && missing.length === 0 && failed.length === 0 && lab === 'success') {
               core.info('Every game passed.');
               return;
             }
-            const title = 'Weekly bench gate failed';
+            const title = 'Weekly bench gate failed';  // also covers the Playtest Lab check
             const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
             let body = `The weekly empirical-ladder gate did not pass: ${run}\n\nJob result: \`${result}\`.\n\n`;
+            if (lab !== 'success') body += `Playtest Lab check: \`${lab}\` (a game-health metric moved from lab/baselines, or the job did not finish; see the lab-check log).\n\n`;
             if (missing.length) body += `No result from: ${missing.join(', ')} (the job failed, timed out or was cancelled before the gate finished; see the log).\n\n`;
             for (const [g, r] of failed) {
               body += `**${g}**, commit \`${r.gitSha ?? context.sha}\`; ${r.failedRows.length} row(s) outside tolerance:\n\n`;

@@ -1,3 +1,5 @@
+// The Strategist (IS-MCTS): completes every game, reasoning peek, cache
+// invalidation, reward inversion, timeBudgetMs early exit, Whist strength.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import { makeStrategistBot, tacticianBot, randomBot } from '../src/bots/index.js';
@@ -184,7 +186,12 @@ describe('Strategist: reward inversion is correct', () => {
 describe('Strategist (default budget): beats Tactician in Whist', () => {
   it('Whist: Strategist > Tactician (above the 0.25 four-bot baseline)', () => {
     const bot = makeStrategistBot({ iterations: 80 });
-    const matches = 8;
+    // 30 matches (was 8). Since matches are real (2026-12-04, src/sim/runner.ts:
+    // the dealer rotates) the Strategist takes 0.40-0.53 over bases 331 / 337 /
+    // 347 / 353 / 359; 8 matches spread 0.25-0.50, too few to tell "beats"
+    // from "ties". The old "~100%" came from every hand being hand 1, seat 0
+    // always beside the same dealer.
+    const matches = 30;
     let credit = 0;
     for (let i = 0; i < matches; i++) {
       const winners = playMatch(
@@ -196,8 +203,8 @@ describe('Strategist (default budget): beats Tactician in Whist', () => {
     }
     const share = credit / matches;
     console.log(`  Whist: Strategist (80 iter) win share vs Tactician = ${(share * 100).toFixed(1)}%`);
-    // Threshold sits above the 0.25 fair-share baseline so the assertion truly
-    // distinguishes "beats" from "ties" (Strategist wins ~100% here).
-    expect(share).toBeGreaterThan(0.5);
+    // Threshold sits above the 0.25 fair-share baseline and under every
+    // observed value, so the assertion distinguishes "beats" from "ties".
+    expect(share).toBeGreaterThan(0.35);
   }, 120_000);
 });
