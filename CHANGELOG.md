@@ -6,7 +6,32 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 
 ## Unreleased
 
-Nothing yet.
+### Fixed — signals that were quietly off (W0, 2026-12-04)
+
+- **The weekly bench gate reports every run that does not pass.** As one
+  job it took 22–32 min on a hosted runner and hit its 45-minute timeout on
+  5 of 9 weekly runs (2026-10-03 to 11-21); a cancelled job skipped the
+  `if: failure()` issue step, so nothing was reported. The gate now runs as
+  one job per game (`--only=<Game>:`, slowest ~10 min) and a
+  `bench-gate-report` job that runs after all of them and opens or updates
+  the tracking issue on any failure, timeout, cancellation or missing
+  result. CLAUDE.md and README no longer quote a single ~10 min figure for CI.
+- **Diminishing Whist and Euchre are measured.** Neither had a bench row or
+  a strength test, so a bot change could weaken them unnoticed. Four gate
+  rows (Tactician vs Random, Forecaster vs Tactician per game; Euchre's as
+  partnership rows), recorded 2026-12-04 at the gate's configuration;
+  Diminishing Whist deals hand numbers uniformly over its 7→1 cycle (new
+  `handCycle` row option; every other row is bit-for-bit unchanged). The
+  baselines record two weaknesses as they stand: a Euchre Forecaster pair
+  wins 44.3% against a Tactician pair, and the Diminishing Whist Forecaster
+  is level with the Tactician (25.9%). Tests: two `botStrength` cases.
+- **Bots wait while the welcome modal is open.** They used to play the
+  opening cards behind it, so a first-time visitor who picked a game was
+  warned "your current match will be discarded" and offered "Switch to …".
+  Test: `e2e/smoke.spec.ts` (fails on the old build).
+- **The picker's "coming next" no longer lists Euchre.** The teaser is now
+  `COMING_NEXT` in `gameCatalog.tsx`, and `tests/ui/gameCatalog.test.ts`
+  fails if it names a shipped game.
 
 ## 3.0.0 — 2026-10-02
 

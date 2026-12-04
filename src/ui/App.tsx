@@ -248,7 +248,10 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     botSpeed: settings.botSpeed,
     ...(settings.targetScore !== undefined ? { targetScore: settings.targetScore } : {}),
     pauseOnHandEnd: true,
-    paused: effectivePaused,
+    // Bots also wait while the welcome modal is up: otherwise they played the
+    // opening cards behind it, and a first-time visitor who picked a game was
+    // warned that "your current match will be discarded" (2026-12-04).
+    paused: effectivePaused || welcomeOpen,
     ...(initialGame && initialGame.match.defId === def.id && urlSeed === null
       ? { snapshot: initialGame }
       : {}),
