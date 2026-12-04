@@ -37,7 +37,7 @@ were removed; numbering starts at 3 so CHANGELOG references stay valid.*
   (trick hold, hand summary), spectator links, and Durable Object persistence
   and hibernation, so a Worker restart no longer drops a live table.
 - CI is green on every job; the bench gate last ran by hand on 2026-10-01
-  with all 19 rows on their baselines; the toolchain is
+  with all 19 rows on their baselines (23 rows since 2026-12-04, split per game); the toolchain is
   current (ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4, TypeScript 7,
   zod 4, Node 22/24).
 

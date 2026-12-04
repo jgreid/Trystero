@@ -19,6 +19,8 @@ import { describe, expect, it } from 'vitest';
 import { forecasterBot, randomBot, saboteurBot, tacticianBot } from '../src/bots/index.js';
 import { makeTactician } from '../src/bots/tactician.js';
 import {
+  diminishingWhist,
+  euchre,
   hearts,
   ohHell,
   sloppySeconds,
@@ -64,6 +66,26 @@ describe('bot strength: Tactician beats Random in every game', () => {
     console.log(`  wizard: Tactician score-lead share = ${(share * 100).toFixed(1)}% (${decided}/${MATCHES} matches reached target)`);
     // Far above the 0.25 baseline; Tactician dominates on cumulative score.
     expect(share).toBeGreaterThan(0.6);
+  }, 60_000);
+});
+
+describe('bot strength: the two games the ladder used to miss (2026-12-04)', () => {
+  // Diminishing Whist and Euchre had no strength check at all, so a bot change
+  // could weaken either unnoticed. Measured 2026-12-04 at seeds 17 / 23 / 29 /
+  // 31 over 30 matches: Diminishing Whist Tactician vs 3×Random 0.70-0.90 match
+  // share (fair share 0.25); Euchre Tactician pair vs Random pair 0.97-1.00
+  // (fair share 0.50). Thresholds sit under every observed value and well above
+  // fair share.
+  it('diminishingWhist: Tactician beats Random', () => {
+    const share = winShare(diminishingWhist, tacticianBot, randomBot, 30, 17);
+    console.log(`  diminishingWhist: Tactician win share = ${(share * 100).toFixed(1)}%`);
+    expect(share).toBeGreaterThan(0.5);
+  }, 60_000);
+
+  it('euchre: a Tactician pair beats a Random pair', () => {
+    const share = teamWinShare(euchre, tacticianBot, randomBot, 30, 17);
+    console.log(`  euchre: Tactician pair win share vs Random pair = ${(share * 100).toFixed(1)}%`);
+    expect(share).toBeGreaterThan(0.8);
   }, 60_000);
 });
 

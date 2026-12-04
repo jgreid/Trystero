@@ -70,6 +70,8 @@ import {
   whist,
   spades,
   wizard,
+  diminishingWhist,
+  euchre,
 } from '../src/games/index.js';
 import type { GameDef, HandState, Move, SeatIndex } from '../src/core/types.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
@@ -141,6 +143,7 @@ function playHand(
   seed: number,
   dealer: SeatIndex,
   passOffset: 0 | 1 | 2,
+  priorHandNumber: number = passOffset + 4,
 ) {
   // v3.0's batched simulator randomizes both the dealer and (for Hearts)
   // the pass direction per hand. The port's makeMatch+dealHand hardcodes
@@ -153,7 +156,7 @@ function playHand(
   const base = makeMatch(def);
   const match = {
     ...base,
-    handNumber: passOffset + 4,
+    handNumber: priorHandNumber,
     dealer: ((dealer - 1 + 4) % 4) as SeatIndex,
   };
   let state = dealHand(def, match, mulberry32(seed));
@@ -202,8 +205,13 @@ function shareSamples(
   hands: number,
   seed: number,
   partner: BotStrategy = others,
+  handCycle?: number,
 ): number[] {
   const bots: readonly BotStrategy[] = [seatZero, others, partner, others];
+  // Games whose deal varies with the hand number (Diminishing Whist's 7→1
+  // cycle) draw it uniformly over the cycle from their own stream; every
+  // other row keeps the passOffset-derived hand number, bit for bit.
+  const cycleRng = handCycle === undefined ? null : mulberry32(seed ^ 0xc1c1e);
   // PRNG for dealer + pass-direction rotation. Deterministic per (def, seed)
   // so runs reproduce.
   const dealerRng = mulberry32(seed ^ 0xa11ce);
@@ -212,7 +220,9 @@ function shareSamples(
   for (let i = 0; i < hands; i++) {
     const dealer = dealerRng.nextInt(4) as SeatIndex;
     const passOffset = passRng.nextInt(3) as 0 | 1 | 2;
-    const state = playHand(def, bots, seed + i * 1009, dealer, passOffset);
+    const state = cycleRng
+      ? playHand(def, bots, seed + i * 1009, dealer, passOffset, cycleRng.nextInt(handCycle!))
+      : playHand(def, bots, seed + i * 1009, dealer, passOffset);
     const winners = winnersOf(def, state);
     // A partnership game scores both partners alike, so seat 0's team winning
     // is a 2-way "tie": credit it in full, and a hand both teams tie by half.
@@ -234,11 +244,12 @@ function winShare(
   hands: number,
   seed: number,
   partner: BotStrategy = others,
+  handCycle?: number,
 ): number {
   // Summed in hand order exactly as before the samples refactor (adding the
   // 0 credits is exact), so legacy output is bit-for-bit unchanged.
   let credit = 0;
-  for (const c of shareSamples(def, seatZero, others, hands, seed, partner)) credit += c;
+  for (const c of shareSamples(def, seatZero, others, hands, seed, partner, handCycle)) credit += c;
   return credit / hands;
 }
 
@@ -293,6 +304,8 @@ interface Row {
   readonly targetPct: number; // documented v3.0 number
   readonly knownDeltaPct?: number; // accepted current-baseline offset (STAGE2_PLAN bucket findings)
   readonly tolerancePct?: number; // override default ±8pp tolerance
+  /** Deal hand numbers uniformly over 1..handCycle (variable-hand-size games). */
+  readonly handCycle?: number;
 }
 
 // Strategist iteration budget for the benchmark.
@@ -313,6 +326,12 @@ const benchStrategist = fullStrategistBudget
 // the Stage 1 artifact published no Spades number, so there is no prior target
 // to drift from, only the recorded one.
 const SPADES_TARGET_PCT = 94.9;
+// Diminishing Whist and Euchre rows (2026-12-04): like Spades, no Stage 1
+// number exists, so each target is the row's own recorded baseline.
+const DIMWHIST_TACT_TARGET_PCT = 33.9;
+const DIMWHIST_FCST_TARGET_PCT = 25.9;
+const EUCHRE_TACT_TARGET_PCT = 68.1;
+const EUCHRE_FCST_TARGET_PCT = 44.3;
 
 const rows: readonly Row[] = [
   // Tactician vs 3×Random
@@ -325,6 +344,10 @@ const rows: readonly Row[] = [
   // per-hand team win share. The Stage 1 artifact published no target, so
   // `targetPct` is the 2026-09-30 baseline itself (GATE_BASELINES below).
   { id: 'Spades: Tactician  vs Random   ', def: spades,        seatZero: tacticianBot,   partner: tacticianBot, others: randomBot, targetPct: SPADES_TARGET_PCT },
+  // Diminishing Whist (row id avoids "Whist:" so `--only=Whist` stays the classic game).
+  { id: 'Diminishing: Tactician vs Random', def: diminishingWhist, seatZero: tacticianBot, others: randomBot, targetPct: DIMWHIST_TACT_TARGET_PCT, handCycle: 7 },
+  // Euchre is a partnership game: seat 0 and its partner (seat 2) vs seats 1 and 3.
+  { id: 'Euchre: Tactician  vs Random   ', def: euchre,        seatZero: tacticianBot,   partner: tacticianBot, others: randomBot, targetPct: EUCHRE_TACT_TARGET_PCT },
 
   // Forecaster vs 3×Tactician — port-improvement-not-bug per STAGE2_PLAN bucket 2
   { id: 'SS:     Forecaster vs Tactician', def: sloppySeconds, seatZero: forecasterBot,  others: tacticianBot, targetPct: 17, knownDeltaPct: +31 },
@@ -332,6 +355,8 @@ const rows: readonly Row[] = [
   { id: 'OhHell: Forecaster vs Tactician', def: ohHell,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 26, knownDeltaPct: +17 },
   { id: 'Hearts: Forecaster vs Tactician', def: hearts,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 24 },
   { id: 'Wizard: Forecaster vs Tactician', def: wizard,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 33, knownDeltaPct: +14 },
+  { id: 'Diminishing: Forecaster vs Tactician', def: diminishingWhist, seatZero: forecasterBot, others: tacticianBot, targetPct: DIMWHIST_FCST_TARGET_PCT, handCycle: 7 },
+  { id: 'Euchre: Forecaster vs Tactician', def: euchre,        seatZero: forecasterBot,  partner: forecasterBot, others: tacticianBot, targetPct: EUCHRE_FCST_TARGET_PCT },
 
   // Strategist vs 3×Tactician. The targets were measured at v3.0's full
   // adaptive budget, so they only gate meaningfully under `--strategist=full`
@@ -403,7 +428,7 @@ function runLegacy(N: number, strict: boolean): void {
 
   for (const row of rows) {
     const start = Date.now();
-    const share = winShare(row.def, row.seatZero, row.others, N, 17, row.partner);
+    const share = winShare(row.def, row.seatZero, row.others, N, 17, row.partner, row.handCycle);
     const elapsed = ((Date.now() - start) / 1000).toFixed(1);
     const d = delta(share, row);
     if (d.drifted) driftedRows++;
@@ -441,7 +466,7 @@ function runLegacy(N: number, strict: boolean): void {
 // tolerance absorbs the rest: (a) the baseline is itself an estimate (SE
 // ≈ 0.8-1.3pp per share row at 1500 hands, ≈ 7 pts/board for Bridge), so after a
 // behaviour-neutral change that reshuffles trajectories the new-minus-baseline
-// difference has SE ≈ √2·SE; and (b) nineteen rows are tested at once. With a
+// difference has SE ≈ √2·SE; and (b) twenty-three rows are tested at once. With a
 // 3pp tolerance a share row fails only when |observed − baseline| > 1.96·SE +
 // 3pp ≈ 3.2 SEs of the difference (p ≈ 0.0015 per row, ≈ 3 % for the whole
 // table) — while any real shift beyond ~5-6pp is caught. An unchanged code
@@ -482,6 +507,15 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   'Bridge: Forecaster vs Random (net pts/board)': 610.8, // SE 6.96; per seed 610.5 / 610.8 / 611.1
   // Recorded 2026-09-30 (same N, seeds and budget) on the partner-aware Tactician (ROADMAP 5).
   'Spades: Tactician vs Random': 94.9, // SE 0.56; per seed 95.4 / 94.2 / 95.2
+  // Recorded 2026-12-04 (same N, seeds and budget). Diminishing Whist deals hand
+  // numbers uniformly over its 7→1 cycle (`handCycle`); the Euchre rows are
+  // partnership rows (seat 0 + partner vs seats 1 + 3), like Spades. Note the
+  // Euchre Forecaster PAIR loses to a Tactician pair, and the Diminishing
+  // Forecaster is level with the Tactician: recorded as they stand, not targets.
+  'Diminishing: Tactician vs Random': 33.9, // SE 1.11; per seed 36.0 / 35.3 / 30.5
+  'Diminishing: Forecaster vs Tactician': 25.9, // SE 1.01; per seed 28.0 / 26.3 / 23.4
+  'Euchre: Tactician vs Random': 68.1, // SE 1.20; per seed 68.4 / 66.8 / 69.0
+  'Euchre: Forecaster vs Tactician': 44.3, // SE 1.28; per seed 45.4 / 42.6 / 44.8
 };
 
 /**
@@ -523,7 +557,7 @@ const gateRows: readonly GateRow[] = [
       metric: 'winShare',
       scale: 100,
       unit: '%',
-      samples: (n, seed) => shareSamples(row.def, row.seatZero, row.others, n, seed, row.partner),
+      samples: (n, seed) => shareSamples(row.def, row.seatZero, row.others, n, seed, row.partner, row.handCycle),
       baseline: GATE_BASELINES[id],
       tolerance: DEFAULT_GATE_TOLERANCE_PCT,
       targetPct: row.targetPct,
