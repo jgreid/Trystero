@@ -49,6 +49,7 @@ export function GameTab({
           ))}
         </select>
       </Row>
+      {def.targetScorePresets.length > 0 && (
       <Row label="Target score">
         <div className="flex flex-wrap items-center gap-2">
           {def.targetScorePresets.map((preset) => {
@@ -79,6 +80,7 @@ export function GameTab({
           </span>
         </div>
       </Row>
+      )}
     </div>
   );
 }

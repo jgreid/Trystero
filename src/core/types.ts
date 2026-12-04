@@ -281,6 +281,12 @@ export type HandPhase =
       readonly maker: SeatIndex | null;
       /** True after an order-up: the dealer holds six cards and `toAct` (the dealer) must discard one. */
       readonly awaitingDiscard: boolean;
+      /**
+       * Knockout Whist: the one seat that names trump, from any suit, and may
+       * not pass (no turned card, no rounds). Absent for Euchre, whose
+       * stick-the-dealer rule is the same "must name" for the dealer.
+       */
+      readonly namer?: SeatIndex;
     }
   | {
       /**
@@ -348,6 +354,11 @@ export interface HandState {
    */
   readonly exposedSeat?: SeatIndex | null;
   /**
+   * Seats dealt into this hand, when a def deals unequally (`dealSizes`);
+   * absent when every seat plays. Public: everyone sees who is out.
+   */
+  readonly seatsInPlay?: SeatTuple<boolean>;
+  /**
    * Bridge: the full, ordered auction (every seat's call) preserved once the
    * auction closes, so the UI can show who bid what for the rest of the hand —
    * the live `calls` only live on the `auction` phase, which is gone during play.
@@ -408,6 +419,11 @@ export interface FinalizeMatchContext {
 export interface FinalizeMatchResult {
   readonly aux: MatchAux;
   readonly scoreDelta?: SeatTuple<number>;
+  /**
+   * The match winners, for a game that ends by something other than a score
+   * target (Knockout Whist: the last seat standing). Absent: the target rule.
+   */
+  readonly winners?: readonly SeatIndex[];
 }
 
 // ─── Moves ──────────────────────────────────────────────────────────────────
@@ -443,6 +459,10 @@ export interface DealContext {
   readonly dealer: SeatIndex;
   readonly handSize: number;
   readonly handNumber: number;
+  /** Cards dealt in all (the next undealt card is `deck[dealt]`). */
+  readonly dealt: number;
+  /** The match's cross-hand accumulator (`finalizeMatch`), for defs whose deal depends on it. */
+  readonly aux?: MatchAux;
 }
 
 export interface InitialHandState {
@@ -471,6 +491,8 @@ export interface FirstLeaderContext {
   readonly dealer: SeatIndex;
   /** The resolved contract, for declarer-relative rules (Bridge); null otherwise. */
   readonly contract: Contract | null;
+  /** The seat that made or named trump this hand (Euchre, Knockout Whist); null otherwise. */
+  readonly maker?: SeatIndex | null;
 }
 
 export type BiddingProtocol = {
@@ -531,6 +553,13 @@ export interface GameDef {
    * authoritative source — never assume a particular hand size.
    */
   readonly handSize: (handNumber: number) => number;
+  /**
+   * Cards per seat for the next hand, when seats differ (Knockout Whist: 0
+   * for a seat that is out, 1 for a seat on its dog's life). Absent: every
+   * seat gets `handSize`. A seat dealt nothing sits the hand out: turn order
+   * passes over it and tricks complete without it.
+   */
+  readonly dealSizes?: (match: MatchState, handSize: number) => SeatTuple<number>;
 
   readonly phaseSequence: readonly HandPhaseKind[];
   readonly bidding?: BiddingProtocol;
@@ -580,6 +609,7 @@ export interface GameDef {
   readonly finalizeMatch?: (ctx: FinalizeMatchContext) => FinalizeMatchResult;
 
   readonly defaultTargetScore: number;
+  /** Target choices in Settings. Empty: the match does not end on a score (`finalizeMatch.winners` ends it). */
   readonly targetScorePresets: readonly number[];
 
   /** Match winner: lowest cumulative score (Hearts) or highest. */

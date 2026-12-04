@@ -92,7 +92,7 @@ number.
 
 | # | Step | Expected |
 |---|---|---|
-| 1 | From the welcome screen play one full hand in at least three games (all ten if you have time); **change game** reopens the picker. | Every game deals, plays to the hand summary, and **Continue** deals the next hand. |
+| 1 | From the welcome screen play one full hand in at least three games (all eleven if you have time); **change game** reopens the picker. | Every game deals, plays to the hand summary, and **Continue** deals the next hand. |
 | 2 | Hot-seat: Settings → Bots → set **North** to Human (South already is). | A "pass the device" screen appears whenever the turn passes between the two humans. |
 | 3 | Finish a hand, then **Replay hand** on the summary (local play only). | The replay scrubber steps through every trick (prev / slider / next). |
 | 4 | Settings → Bots → all four seats bots; **run 50** in the Observation panel beside the table. | The Tournament summary opens when the 50 hands finish. |

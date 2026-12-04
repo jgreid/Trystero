@@ -125,6 +125,11 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
 - **v4** — Euchre: the `trumpSelection` phase kind on every view, the
   `trumpCall` move, and an optional `maker` on both views. No v3 → v4 shim:
   a v3 client has no rendering for the phase, so it reloads.
+- **v5** — Knockout Whist: the `knockoutWhist` game id, an optional
+  `seatsInPlay` on both views (who was dealt into the hand), and an optional
+  `namer` on the `trumpSelection` phase (that one seat names any suit and
+  may not pass). No v4 → v5 shim: a v4 client cannot follow a hand that a
+  seat sits out, so it reloads.
 
 ## Schema validation
 

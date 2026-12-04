@@ -27,6 +27,8 @@ export function legalTrumpCalls(state: HandState, seat: SeatIndex): readonly Tru
   if (phase.awaitingDiscard) {
     return (state.hands[seat] ?? []).map((card): TrumpCall => ({ kind: 'discard', card }));
   }
+  // Knockout Whist: the namer must name, any of the four suits.
+  if (phase.namer !== undefined) return STANDARD_SUITS.map((suit): TrumpCall => ({ kind: 'name', suit }));
   if (phase.round === 1) return [{ kind: 'orderUp' }, { kind: 'pass' }];
   const suits = STANDARD_SUITS.filter((s) => s !== state.trump.ineligible);
   const names = suits.map((suit): TrumpCall => ({ kind: 'name', suit }));

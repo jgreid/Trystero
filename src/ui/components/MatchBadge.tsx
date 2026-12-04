@@ -12,6 +12,8 @@ interface MatchBadgeProps {
   readonly lowScoreWins: boolean;
   readonly currentHandSize: number;
   readonly handSizeVaries: boolean;
+  /** No score target (Knockout Whist): the badge says how the match ends instead. */
+  readonly endsByElimination?: boolean;
 }
 
 export function MatchBadge({
@@ -20,6 +22,7 @@ export function MatchBadge({
   lowScoreWins,
   currentHandSize,
   handSizeVaries,
+  endsByElimination = false,
 }: MatchBadgeProps) {
   return (
     <div
@@ -49,8 +52,14 @@ export function MatchBadge({
         </>
       )}
       <span className="uppercase">·</span>
-      <span className="mx-1 uppercase">target</span>
-      <span style={{ color: 'var(--t-text)' }}>{targetScore}</span>
+      {endsByElimination ? (
+        <span className="mx-1 uppercase">last one standing</span>
+      ) : (
+        <>
+          <span className="mx-1 uppercase">target</span>
+          <span style={{ color: 'var(--t-text)' }}>{targetScore}</span>
+        </>
+      )}
       {lowScoreWins && (
         <span
           className="ml-2 italic"

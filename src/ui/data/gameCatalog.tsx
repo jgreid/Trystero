@@ -14,6 +14,7 @@ import {
   diminishingWhist,
   euchre,
   hearts,
+  knockoutWhist,
   ohHell,
   sloppySeconds,
   spades,
@@ -304,6 +305,27 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       },
     ],
   },
+  knockoutWhist: {
+    id: 'knockoutWhist',
+    def: knockoutWhist,
+    era: '1900s',
+    tagline: 'Take a trick or go home.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Knockout Whist')} shrinks every hand — seven cards, then six,
+        down to one — and anyone who takes {emphasis('no tricks')} is in
+        trouble. Win the most and you {emphasis('name trump')} for the next
+        hand. {italic('Last one standing wins.')}
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Seven cards each in the first hand, one fewer every hand after, down to one.' },
+      { num: '02', text: 'First hand: the top card of the stock is turned for trump. After that, whoever took the most tricks names trump and leads.' },
+      { num: '03', text: 'Follow suit if you can. Highest trump wins, otherwise the highest card of the suit led.' },
+      { num: '04', text: 'Take no tricks and you are on a dog’s life: one card next hand. Take a trick with it and you are back in; blank again and you are out.' },
+      { num: '05', text: 'Take every trick of a hand, or be the last one left, to win. After the one-card hand, whoever takes that trick wins.' },
+    ],
+  },
 };
 
 /**
@@ -311,7 +333,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
  * so a shipped game cannot linger in the teaser: tests/ui/gameCatalog.test.ts
  * fails when a name here matches a catalog entry (Euchre did, 2026-10 to 12).
  */
-export const COMING_NEXT: readonly string[] = ['500', 'Pinochle', 'Knockout Whist'];
+export const COMING_NEXT: readonly string[] = ['500', 'Pinochle', 'Bid Whist'];
 
 export const GAME_ORDER: readonly GameId[] = [
   'sloppySeconds',
@@ -324,6 +346,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'bridge',
   'bridgeImps',
   'euchre',
+  'knockoutWhist',
 ] as const;
 
 /**
@@ -345,4 +368,5 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   bridge: 'tricks',
   bridgeImps: 'tricks',
   euchre: 'tricks',
+  knockoutWhist: 'tricks',
 };

@@ -503,6 +503,12 @@ export function tacticianTrumpCall(ctx: BotContext): TrumpCall {
     const lowest = [...from].sort((a, b) => BOWER_RANKING.rankValue(a, trump) - BOWER_RANKING.rankValue(b, trump))[0]!;
     return { kind: 'discard', card: lowest };
   }
+  // Knockout Whist: name the longest suit, ties to the higher cards.
+  if (state.phase.namer !== undefined) {
+    const strength = (suit: string) => hand.filter((c) => c.suit === suit).reduce((a, c) => a + 100 + c.rank, 0);
+    const named = legal.filter((c): c is Extract<TrumpCall, { kind: 'name' }> => c.kind === 'name');
+    return [...named].sort((a, b) => strength(b.suit) - strength(a.suit))[0] ?? first;
+  }
   const pass: TrumpCall = { kind: 'pass' };
   if (state.phase.round === 1) {
     if (!turned || !isStandardSuit(turned.suit)) return pass;
