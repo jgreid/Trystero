@@ -20,6 +20,7 @@
     "test:e2e:install": "playwright install chromium",
     "lint": "eslint src tests bench bin e2e worker/src playwright.config.ts vite.config.ts vitest.config.ts eslint.config.js",
     "bench": "tsx bench/empirical-ladder.ts",
+    "lab": "tsx bin/lab.ts",
     "demo": "tsx bin/demo.ts",
     "wsdemo": "tsx bin/wsdemo.ts",
     "dev": "vite",

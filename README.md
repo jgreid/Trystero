@@ -41,8 +41,10 @@ src/
 │   └── doubleDummy.ts  — exact double-dummy solver (alpha-beta + Zobrist TT, allocated on first solve;
 │                         its frozen reference oracle is tests/oracles/doubleDummyRef.ts)
 ├── sim/
-│   └── runner.ts       — the one headless game loop (actorOf, standardRngPool, playHand, playMatch):
+│   ├── runner.ts       — the one headless game loop (actorOf, standardRngPool, playHand, playMatch):
 │                         real matches (dealer rotates, hand number advances) for tests, bench, tournament
+│   └── lab.ts          — the Playtest Lab: game-health metrics per GameDef (skill, luck, seat edge,
+│                         dead and consequential decisions, match shape) + report comparison
 ├── games/              — one declarative GameDef per game (40–170 lines each)
 │   ├── index.ts        — GAMES registry (typed ids) + ALL_GAMES + gameById
 │   ├── phases.ts       — shared phase constructors (fresh trick play, bidding, flipped-trump initial state)
@@ -211,6 +213,29 @@ Random pair, the one partnership row), not "the bots are as strong as the Stage 
 baseline exactly and a red gate always means the bots' play changed. On a
 failure CI opens or updates a "Weekly bench gate failed" issue.
 
+## Playtest Lab
+
+`npm run lab` measures what a designer asks of a game, with bots standing in
+for players (`src/sim/lab.ts`, `bin/lab.ts`; ~5 min for all ten games,
+`--quick` for a rough pass in ~30 s). Per game:
+
+- **Skill** — hand-win share of Random, Tactician and Forecaster (and, with
+  `--strategist`, the Strategist) each seated against three Tacticians, seat
+  rotated; the **spread** says how much better play shows at all.
+- **Luck** — how often four slightly noisy Tacticians replaying the same deal
+  all hand it to the same seat (against the chance level).
+- **Seat** — hand-win share by position from the dealer.
+- **Decisions** — forced plays (one legal card) and consequential plays
+  (a different card would have changed the player's own hand score).
+- **Match shape** — hands per match, lead changes, comebacks, wire-to-wire
+  wins, winning margin.
+
+Every number carries its sample size and standard error. `lab/baselines/`
+holds one report per game; `npm run lab -- --check` fails when a metric moves
+by more than three combined standard errors (CI runs it weekly with the bench
+gate), and `--write-baseline` re-records after a deliberate change. A rule
+variant is just another `GameDef`: `runLab` both and `compareReports` them.
+
 First-time Playwright setup: `npm run test:e2e:install` downloads
 Chromium (~150MB). Skip this if you only run the vitest unit suite.
 
@@ -276,7 +301,7 @@ parity with the Stage 1 artifact, all ten games end-to-end:
 
 ## Test coverage
 
-`npm test` runs 112 vitest files (1173 tests) under `tests/` (flat for the engine, games and bots; `tests/{wire,server,ui,worker}` for those layers)
+`npm test` runs 113 vitest files (1187 tests) under `tests/` (flat for the engine, games and bots; `tests/{wire,server,ui,worker}` for those layers)
 (the `engine` and `ui` projects are `npm run test:fast`, the six heavy files are
 `test:slow`); `npm run test:e2e` runs 9 Playwright specs against the production bundle; a nightly
 workflow (`e2e-repeat.yml`) runs each of them three times with no retries and
@@ -298,6 +323,8 @@ Engine & modules
   determinize, determinizeBridge — hand-size preservation, void respect, specials; dummy/declarer knowledge;
                     the Whist flipped card over a reconstructed wire view, every seat
   simulator       — reaches scoring per game, all cards consumed, idempotent
+  lab             — the Playtest Lab: statistics, hand credit, the noisy bot, a report end to end,
+                    determinism, partnership seating, report comparison
   runner          — the shared loop: whose turn, the standard RNG pool, matches that rotate the dealer and
                     deal Hearts' pass rotation and Diminishing Whist's 7→1 cycle in order
   diminishingWhist — 7-6-5-4-3-2-1 cycle, 1-card hand completion, match termination

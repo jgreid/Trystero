@@ -6,6 +6,26 @@ Notable changes to Trystero. The Stage 1 single-file React artifact
 
 ## Unreleased
 
+### Added — the Playtest Lab (W2, 2026-12-04)
+
+- **`npm run lab`** measures game health per game with bots as players
+  (`src/sim/lab.ts`, `bin/lab.ts`): skill (Random, Tactician, Forecaster,
+  optionally the Strategist, each against three Tacticians, seat rotated),
+  luck (do noisy replays of one deal go to the same seat), seat edge by
+  position from the dealer, forced and consequential plays, and match shape
+  (length, lead changes, comebacks, wire-to-wire, margin). Each number has
+  its n and standard error. Baselines for all ten games in `lab/baselines/`;
+  `--check` fails on a move beyond 3 combined SEs and runs weekly in CI
+  beside the bench gate (`lab-check`, reported by `bench-gate-report`).
+- **What the first run says** (field: four Tacticians): in Sloppy Seconds
+  the Tactician wins no more hands than Random (22.1% vs 21.7%; the
+  Forecaster 46.9%); in Diminishing Whist the skill spread is 4.3 points and
+  65.8% of deals go to the same seat on every replay; Euchre's dealer side
+  wins 68% of hands, 44% of its plays are forced and 8.9% consequential, and
+  a Forecaster pair wins 45.8% against Tacticians; Wizard matches end with a
+  49%-of-target margin. Recorded, not yet acted on.
+- Tests: `tests/lab.test.ts` (14).
+
 ### Changed — one headless game loop (W1, 2026-12-04)
 
 - **`src/sim/runner.ts` is the one place bots play each other.** `actorOf`,
