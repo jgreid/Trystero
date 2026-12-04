@@ -11,3 +11,5 @@ decisions log of the 2.x project doc and repeated here for the same reason.
 - pre-3.0 · Saboteur inverse pass in Hearts — failed, do not retry (same log).
 
 ## Entries
+
+- 2026-12-04 · `145b2b8` · **euchre** tactician vs tactician@main → **keep** (score +0.0900 ± 0.0840, 75 deals). Euchre order-up by seat: dealer +1 for the turned card at 3, partner 3 with no credit, opponents 3.5 (was 2.5 for all, +1 for the dealer's side). Own 3,200-hand paired sim: +0.128 ± 0.017 points/hand; round two reached on 41% of hands instead of 1%. A right-bower bonus on top added only +0.013 ± 0.009, not taken.

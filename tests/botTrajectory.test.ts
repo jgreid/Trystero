@@ -17,6 +17,10 @@
 // dealing hands in real match order (dealer rotating, hand number advancing)
 // with the runner's standard RNG pool. Every fixtures, UI-loop and LocalClient
 // row is unchanged.
+// Re-recorded on purpose 2026-12-04: the eight Euchre rows whose Tacticians
+// call trump, when the order-up thresholds came to depend on the seat (the
+// dealer counts the turned card; partner and opponents do not). No other row
+// moved.
 // Re-recorded on purpose 2026-12-04: the four `fixtures bridgeImps` and four
 // `tournament bridgeImps` rows,
 // when Bridge (Teams) became a fixed-length match in boards scored against an
@@ -215,15 +219,15 @@ const GOLDEN: Record<string, string> = {
   // tournament rows coincide because the runner records only scores and
   // winners, and this seed's two-hand match to 2 pays the same team the same
   // points whoever sits in seat 0.
-  'fixtures euchre tactician': '29542019',
+  'fixtures euchre tactician': 'cc9829e4',
   'fixtures euchre random': 'b93d6f8d',
-  'fixtures euchre saboteur+tactician': 'f66d84a0',
-  'fixtures euchre specialist': '29542019',
-  'tournament euchre tactician': '1f2ef8c2',
-  'tournament euchre random': 'b109baea',
-  'tournament euchre saboteur': '1f2ef8c2',
-  'tournament euchre specialist': '1f2ef8c2',
-  'ui euchre tactician': 'e5ff0a48',
+  'fixtures euchre saboteur+tactician': 'e8a86b59',
+  'fixtures euchre specialist': 'cc9829e4',
+  'tournament euchre tactician': 'c8a6a7c2',
+  'tournament euchre random': '48c1fe8a',
+  'tournament euchre saboteur': 'c8a6a7c2',
+  'tournament euchre specialist': 'c8a6a7c2',
+  'ui euchre tactician': '3e5e378f',
   'ui euchre random': '7ea852c5',
   'ui euchre saboteur': '41a40b0d',
   // Knockout Whist (W6), recorded 2026-12-04 when the game shipped; every row

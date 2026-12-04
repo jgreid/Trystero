@@ -257,12 +257,38 @@ describe('euchre: the bots call trump', () => {
     const first = selecting(s0).toAct;
     const colour: Record<string, string> = { clubs: 'spades', spades: 'clubs', hearts: 'diamonds', diamonds: 'hearts' };
     const other = turned.suit === 'clubs' || turned.suit === 'spades' ? 'hearts' : 'clubs';
-    const strong = [card(turned.suit, 11), card(colour[turned.suit]!, 11), card(turned.suit, 14), card(other, 9), card(other, 10)];
+    // An opponent of the dealer needs three trumps and an off-ace (3.5): ordering up hands the dealer a trump.
+    const strong = [card(turned.suit, 11), card(colour[turned.suit]!, 11), card(turned.suit, 14), card(other, 14), card(other, 10)];
     const weak = [card(other, 9), card(other, 10), card(other, 12), card(colour[turned.suit]!, 9), card(colour[turned.suit]!, 10)];
     const withHand = (hand: Card[]): HandState => ({ ...s0, hands: s0.hands.map((h, i) => (i === first ? hand : h)) as unknown as HandState['hands'] });
     const ctx = (state: HandState) => ({ state, def: euchre, seat: first, rng: mulberry32(1) });
     expect(tacticianTrumpCall(ctx(withHand(strong)))).toEqual({ kind: 'orderUp' });
     expect(tacticianTrumpCall(ctx(withHand(weak)))).toEqual({ kind: 'pass' });
+  });
+
+  it('the Tactician orders up by seat: the dealer counts the card, partner and opponents do not', () => {
+    const s0 = deal(8);
+    const turned = s0.trump.flippedCard!;
+    const other = turned.suit === 'clubs' || turned.suit === 'spades' ? 'hearts' : 'clubs';
+    const third = turned.suit === 'clubs' || turned.suit === 'spades' ? 'diamonds' : 'spades';
+    // Two trumps and an off-ace: 2.5 in hand.
+    const twoAndAce = [card(turned.suit, 13), card(turned.suit, 12), card(other, 14), card(other, 9), card(third, 10)];
+    // Three trumps, no ace: 3.
+    const three = [card(turned.suit, 13), card(turned.suit, 12), card(turned.suit, 10), card(other, 9), card(third, 10)];
+    const dealer = s0.dealer;
+    const partner = ((dealer + 2) % 4) as SeatIndex;
+    const opponent = ((dealer + 1) % 4) as SeatIndex;
+    const ask = (seat: SeatIndex, hand: Card[]) =>
+      tacticianTrumpCall({
+        state: { ...s0, hands: s0.hands.map((h, i) => (i === seat ? hand : h)) as unknown as HandState['hands'], phase: { ...selecting(s0), toAct: seat } },
+        def: euchre,
+        seat,
+        rng: mulberry32(1),
+      }).kind;
+    expect(ask(dealer, twoAndAce)).toBe('orderUp'); // 2.5 + the turned card
+    expect(ask(partner, twoAndAce)).toBe('pass');
+    expect(ask(partner, three)).toBe('orderUp');
+    expect(ask(opponent, three)).toBe('pass');
   });
 
   it('the Tactician discards its lowest off-suit card and keeps a lone ace', () => {
