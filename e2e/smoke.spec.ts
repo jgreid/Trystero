@@ -44,3 +44,18 @@ test('? shortcut reopens the welcome modal', async ({ page }) => {
   await page.keyboard.press('?');
   await expect(page.getByRole('dialog')).toBeVisible();
 });
+
+test('a first visit is not warned that a match will be discarded', async ({ page }) => {
+  // Bots used to play the opening cards behind the welcome modal, so a
+  // first-time visitor who picked a game saw "your current match will be
+  // discarded" and a "Switch to …" button. Bots now wait for the modal.
+  await page.addInitScript(() => window.localStorage.clear());
+  await page.goto('/');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible({ timeout: 10_000 });
+  // Long enough for several bot turns at the default speed.
+  await page.waitForTimeout(3_000);
+  await dialog.getByRole('button', { name: 'Hearts' }).first().click();
+  await expect(page.getByRole('button', { name: /^begin$/i })).toBeVisible();
+  await expect(page.getByText(/will be discarded/i)).toHaveCount(0);
+});

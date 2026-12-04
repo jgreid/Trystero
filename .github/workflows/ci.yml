@@ -171,18 +171,23 @@ jobs:
     # seeds, full Strategist budget; each row passes unless its recorded
     # baseline lies outside the observed 95 % interval by more than the row's
     # tolerance (3pp win share; 18 points/board for Bridge). The baselines are
-    # "what the bots scored on 2026-09-27", so a red gate means the bots' play
-    # changed — not that they fell below the Stage 1 artifact (artifact v3.0).
-    # See bench/ladder-stats.ts for the statistic. ~10 min on 4 vCPUs.
+    # "what the bots scored on the recorded date", so a red gate means the
+    # bots' play changed — not that they fell below the Stage 1 artifact.
+    # See bench/ladder-stats.ts for the statistic.
     #
-    # On failure it opens (or comments on) one tracking issue, so a red run
-    # can't sit unnoticed the way the single-seed gate did.
+    # One job per game (2026-12-04). As one job the gate took 22-32 min on a
+    # hosted runner and hit the 45-minute timeout on 5 of 9 weekly runs between
+    # 2026-10-03 and 2026-11-21; a cancelled job never ran the old
+    # `if: failure()` issue step, so those runs went unreported. Split, the
+    # slowest game (Hearts: its Strategist and Forecaster rows) is ~10 min.
+    # `--only` matches a substring of the row id, so each entry ends in ':'.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-      issues: write
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ['SS:', 'Whist:', 'OhHell:', 'Hearts:', 'Wizard:', 'Spades:', 'Diminishing:', 'Euchre:', 'Bridge:']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -190,32 +195,71 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Empirical-ladder gate (N=500 × 3 seeds, 95 % CI, full Strategist budget)
-        run: npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json
+      - name: Empirical-ladder gate for ${{ matrix.game }} (N=500 × 3 seeds, 95 % CI, full Strategist budget)
+        run: npm run bench -- 500 --seeds=3 --strict --strategist=full --only="${{ matrix.game }}" --json bench-gate.json
+      - name: Name the result after the game
+        if: always()
+        id: slug
+        run: echo "slug=$(echo '${{ matrix.game }}' | tr -d ':' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
       - name: Upload gate result
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: bench-gate
+          name: bench-gate-${{ steps.slug.outputs.slug }}
           path: bench-gate.json
           retention-days: 90
           if-no-files-found: ignore
-      - name: Open or update the tracking issue
-        if: failure()
+
+  bench-gate-report:
+    # Runs after every game's job, whatever happened to them: a failure, a
+    # timeout, a cancellation or a skipped job all open (or comment on) the one
+    # tracking issue, so a gate that did not finish can no longer pass silently.
+    needs: bench-gate
+    if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bench-gate-*
+          path: results
+      - name: Open or update the tracking issue unless every game passed
         uses: actions/github-script@v9
+        env:
+          GATE_RESULT: ${{ needs.bench-gate.result }}
         with:
           script: |
             const fs = require('fs');
+            const path = require('path');
+            const expected = ['ss', 'whist', 'ohhell', 'hearts', 'wizard', 'spades', 'diminishing', 'euchre', 'bridge'];
+            const reports = {};
+            if (fs.existsSync('results')) {
+              for (const dir of fs.readdirSync('results')) {
+                const f = path.join('results', dir, 'bench-gate.json');
+                if (fs.existsSync(f)) reports[dir.replace(/^bench-gate-/, '')] = JSON.parse(fs.readFileSync(f, 'utf8'));
+              }
+            }
+            const missing = expected.filter((g) => !reports[g]);
+            const failed = Object.entries(reports).filter(([, r]) => !r.passed);
+            const result = process.env.GATE_RESULT;
+            core.summary.addHeading('Weekly bench gate').addRaw(`Jobs: ${result}. Reports: ${Object.keys(reports).length}/${expected.length}.\n\n`);
+            for (const [g, r] of Object.entries(reports)) core.summary.addRaw(`**${g}** ${r.passed ? 'passed' : 'FAILED'}\n\n\`\`\`\n${r.table}\n\`\`\`\n\n`);
+            await core.summary.write();
+            if (result === 'success' && missing.length === 0 && failed.length === 0) {
+              core.info('Every game passed.');
+              return;
+            }
             const title = 'Weekly bench gate failed';
             const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            let body = `The weekly empirical-ladder gate failed: ${run}\n\n`;
-            if (fs.existsSync('bench-gate.json')) {
-              const r = JSON.parse(fs.readFileSync('bench-gate.json', 'utf8'));
-              body += `Commit \`${r.gitSha ?? context.sha}\`; ${r.failedRows.length} row(s) outside tolerance:\n\n`;
+            let body = `The weekly empirical-ladder gate did not pass: ${run}\n\nJob result: \`${result}\`.\n\n`;
+            if (missing.length) body += `No result from: ${missing.join(', ')} (the job failed, timed out or was cancelled before the gate finished; see the log).\n\n`;
+            for (const [g, r] of failed) {
+              body += `**${g}**, commit \`${r.gitSha ?? context.sha}\`; ${r.failedRows.length} row(s) outside tolerance:\n\n`;
               body += r.failedRows.map((row) => `- ${row}`).join('\n') + '\n\n';
-              body += '```\n' + r.table + '\n```\n';
-            } else {
-              body += 'No bench-gate.json was written: the run failed before the gate finished (see the log).\n';
+              body += '```\n' + r.table + '\n```\n\n';
             }
             const { data: open } = await github.rest.issues.listForRepo({
               owner: context.repo.owner, repo: context.repo.repo, state: 'open', per_page: 100,
@@ -228,6 +272,7 @@ jobs:
             } else {
               await github.rest.issues.create({ owner: context.repo.owner, repo: context.repo.repo, title, body });
             }
+            core.setFailed('The bench gate did not pass; see the tracking issue.');
 
   e2e:
     # Playwright browser smoke. Separate job so an e2e flake doesn't gate the

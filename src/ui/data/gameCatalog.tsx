@@ -306,6 +306,13 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
   },
 };
 
+/**
+ * Games teased on the picker as "coming next". Kept here, beside the catalog,
+ * so a shipped game cannot linger in the teaser: tests/ui/gameCatalog.test.ts
+ * fails when a name here matches a catalog entry (Euchre did, 2026-10 to 12).
+ */
+export const COMING_NEXT: readonly string[] = ['500', 'Pinochle', 'Knockout Whist'];
+
 export const GAME_ORDER: readonly GameId[] = [
   'sloppySeconds',
   'whist',

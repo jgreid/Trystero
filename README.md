@@ -179,7 +179,7 @@ npm run bench -- 500                       # tighter numbers (~10min)
 npm run bench -- 1000                      # the Stage 1 artifact's sample size (~30-60min)
 npm run bench -- 500 --strategist=full     # full adaptive Strategist budget (200/350/500); ~6× slower
 npm run bench -- 500 --strict              # single seed: fail on drift > 8pp from the documented targets
-npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json   # the weekly CI gate (~10 min on 4 cores)
+npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json   # the weekly gate locally (~10 min on 4 cores; CI splits it per game)
 npm run bench -- 50 --seeds=2 --only=Whist  # gate mode on a subset, for local iteration
 npx tsx bench/dd-bench.ts                   # double-dummy solver benchmark (timings per cards/hand)
 npx tsx bench/bridge-eval.ts               # Bridge bot evaluation (auction + double-dummy play)
@@ -273,7 +273,7 @@ parity with the Stage 1 artifact, all ten games end-to-end:
 
 ## Test coverage
 
-`npm test` runs 110 vitest files (1161 tests) under `tests/` (flat for the engine, games and bots; `tests/{wire,server,ui,worker}` for those layers)
+`npm test` runs 111 vitest files (1165 tests) under `tests/` (flat for the engine, games and bots; `tests/{wire,server,ui,worker}` for those layers)
 (the `engine` and `ui` projects are `npm run test:fast`, the six heavy files are
 `test:slow`); `npm run test:e2e` runs 9 Playwright specs against the production bundle; a nightly
 workflow (`e2e-repeat.yml`) runs each of them three times with no retries and
@@ -318,7 +318,7 @@ Bots
   smoke           — every non-Strategist bot × every game × 25 hands (1250 hands across 10 games)
   strategist, strategistReasoning — completes every game; reasoning peek; cache invalidation;
                     reward inversion; timeBudgetMs early-exit
-  botStrength     — Tactician > Random (≥35%), Saboteur < Tactician (< 18%), Forecaster > Random (Whist, 20 matches),
+  botStrength     — Tactician > Random (≥35%; Diminishing Whist ≥50%, a Euchre pair ≥80%), Saboteur < Tactician (< 18%), Forecaster > Random (Whist, 20 matches),
                     a Spades Tactician pair > a Random pair and > the pre-ROADMAP-5 pair
   spadesPartnerBot — the partner-aware Tactician: team bids and nil, covering a nil, ducking bags, Bridge unchanged
   spadesReward    — the search bots' Spades reward charges each bag 10; terminalReward stays in [0, scale]
@@ -354,7 +354,7 @@ UI, node (tests/ui/ + tests/{handoff,persistence,replay,tournament})
   handoff, persistence (structural validation, migrate chain, bad game keeps settings), replay (deal-splice), tournament (partnerships)
   inMemoryRemoteTransport, remoteTransport (withPlayerId), webSocketTransport (reconnect/backoff),
   remoteView, inviteLink (hostile fragments), lobby (address normalization, create-match, room helpers),
-  auctionLedger, identity (per-room player ids), buildConfig (the VITE_LOBBY_URL fallback),
+  auctionLedger, gameCatalog (the picker's "coming next" never names a shipped game), identity (per-room player ids), buildConfig (the VITE_LOBBY_URL fallback),
   share (share sheet / clipboard / execCommand / localhost), wireErrors (every code has copy or is silent),
   reportProblem (the pre-filled new-issue URL)
 UI, jsdom (tests/ui/*.tsx)
@@ -406,6 +406,8 @@ artifact's PROJECT.md §9.1 numbers directly.
 | Whist:  Forecaster vs 3×Random          |       70% (14/20; the bar is 45%) |
 | Spades: Tactician pair vs Random pair   |      100% (the bar is 80%)        |
 | Spades: partner-aware vs legacy pair    |    64–73% combined (the bar is 58%) |
+| DimWhist: Tactician vs 3×Random         |       90% (the bar is 50%)        |
+| Euchre: Tactician pair vs Random pair   |       97% (the bar is 80%)        |
 
 ## What's next
 

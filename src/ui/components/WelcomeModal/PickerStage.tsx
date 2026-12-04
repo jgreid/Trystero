@@ -1,6 +1,6 @@
 // Game-tile picker — the first stage of the welcome modal.
 
-import { GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
+import { COMING_NEXT, GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
 import { Brand } from './Brand.js';
 import { Modal } from './Modal.js';
 import { TESTING_GUIDE_URL } from '../../data/reportProblem.js';
@@ -106,7 +106,7 @@ export function PickerStage({
             letterSpacing: '0.04em',
           }}
         >
-          Euchre · 500 · Pinochle · Knockout Whist
+          {COMING_NEXT.join(' · ')}
         </div>
       </div>
 
