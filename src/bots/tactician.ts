@@ -472,14 +472,28 @@ export const tacticianCall = bridgeBidder;
 // ─── Euchre: trump selection ────────────────────────────────────────────────
 //
 // A hand's strength in a candidate trump: its trumps (bowers included) plus
-// half a point per off-suit ace. Order up / name at 2.5 — two trumps and an
-// ace, or three trumps — which is the classic "two trumps and an off-ace"
-// rule of thumb. The dealer counts the turned card as theirs when ordering
-// up (they will pick it up), and so does the dealer's partner on their
-// behalf. A stuck dealer names the strongest suit. The discard is the lowest
-// off-suit card (a lone off-suit ace is kept; a hand of trumps sheds its lowest).
+// half a point per off-suit ace. Who may order the turned card up, and on
+// what, depends on where it goes (2026-12-04, measured below):
+//   - The dealer counts the turned card as theirs (+1) and picks it up at 3:
+//     two trumps and an off-ace in hand, or three trumps, become a real hand.
+//   - The dealer's partner gets no credit for the card: ordering it into
+//     partner's hand on two trumps (the old +1 for "our side") made partner the
+//     maker on 53% of hands, five times a real table's rate.
+//   - An opponent of the dealer hands the dealer a trump by ordering up, so
+//     needs 3.5 (three trumps and an ace).
+// Round two names the strongest other suit at 2.5, as before; a stuck dealer
+// names the strongest suit. The discard is the lowest off-suit card (a lone
+// off-suit ace is kept; a hand of trumps sheds its lowest).
+//
+// Measured over 3,200 duplicate-paired hands against the old thresholds
+// (all 2.5, +1 for the dealer's side): +0.128 ± 0.017 points per hand. The
+// call pattern moved toward a real table's (worldofcardgames.com, 129,164
+// hands): round two is reached on 41% of hands instead of 1%.
 
-const ORDER_UP_STRENGTH = 2.5;
+const NAME_STRENGTH = 2.5;
+const DEALER_PICK_UP_STRENGTH = 3;
+const PARTNER_ORDER_UP_STRENGTH = 3;
+const OPPONENT_ORDER_UP_STRENGTH = 3.5;
 
 function trumpStrength(hand: readonly Card[], suit: StandardSuit): number {
   const trumps = trumpCountIf(hand, suit);
@@ -513,15 +527,20 @@ export function tacticianTrumpCall(ctx: BotContext): TrumpCall {
   if (state.phase.round === 1) {
     if (!turned || !isStandardSuit(turned.suit)) return pass;
     const suit = turned.suit;
-    const dealerSide = seat === state.dealer || partnerOf(seat) === state.dealer;
-    const strength = trumpStrength(hand, suit) + (dealerSide ? 1 : 0);
-    return strength >= ORDER_UP_STRENGTH ? { kind: 'orderUp' } : pass;
+    const own = trumpStrength(hand, suit);
+    const orders =
+      seat === state.dealer
+        ? own + 1 >= DEALER_PICK_UP_STRENGTH
+        : partnerOf(seat) === state.dealer
+          ? own >= PARTNER_ORDER_UP_STRENGTH
+          : own >= OPPONENT_ORDER_UP_STRENGTH;
+    return orders ? { kind: 'orderUp' } : pass;
   }
   const names = legal.filter((c): c is Extract<TrumpCall, { kind: 'name' }> => c.kind === 'name');
   const best = [...names].sort((a, b) => trumpStrength(hand, b.suit) - trumpStrength(hand, a.suit))[0];
   if (!best) return pass;
   const mustName = !legal.some((c) => c.kind === 'pass');
-  return mustName || trumpStrength(hand, best.suit) >= ORDER_UP_STRENGTH ? best : pass;
+  return mustName || trumpStrength(hand, best.suit) >= NAME_STRENGTH ? best : pass;
 }
 
 /** A Tactician with `opts` (the bench compares partner-aware against not). */
