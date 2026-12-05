@@ -45,7 +45,7 @@ import type {
   SeatIndex,
   SeatTuple,
 } from '../core/types.js';
-import { SEATS, mapSeats } from '../core/types.js';
+import { mapSeats, playingSeats } from '../core/types.js';
 import { dealHand, finalizeHand, makeMatch } from '../core/engine.js';
 import { tacticianBot } from '../bots/tactician.js';
 import type { BotStrategy } from '../bots/types.js';
@@ -368,9 +368,14 @@ export class InProcessServer {
     }
   }
 
-  /** Whether the match has assigned all four seats. */
+  /** Whether the match has assigned every seat (three at a three-player table). */
   isReady(): boolean {
-    return this.seatBindings.size === 4;
+    return this.seatBindings.size === this.tableSize();
+  }
+
+  /** Seats at the table: four, or three for a three-player game (seat 3 stays empty). */
+  tableSize(): number {
+    return playingSeats(this.opts.def).length;
   }
 
   /** Number of seats currently bound to players (0–4). */
@@ -528,7 +533,7 @@ export class InProcessServer {
       });
       return;
     }
-    if (this.seatBindings.size >= 4) {
+    if (this.seatBindings.size >= this.tableSize()) {
       this.sendTo(msg.playerId, {
         kind: 'error',
         code: 'table-full',
@@ -538,7 +543,7 @@ export class InProcessServer {
     }
     // Assign the next free seat.
     let seat: SeatIndex | undefined;
-    for (const s of SEATS) {
+    for (const s of playingSeats(this.opts.def)) {
       if (!this.seatBindings.has(s)) {
         seat = s;
         break;
@@ -552,7 +557,7 @@ export class InProcessServer {
     this.setDisplayName(msg.playerId, msg.displayName);
 
     // If we're now full, deal hand 1.
-    if (this.seatBindings.size === 4 && this.hand === null) {
+    if (this.seatBindings.size === this.tableSize() && this.hand === null) {
       this.hand = this.deal(this.match);
       this.stateVersion++;
     }
@@ -571,7 +576,7 @@ export class InProcessServer {
       seatNames: this.seatNames(),
     });
 
-    if (this.seatBindings.size === 4 && this.hand) {
+    if (this.seatBindings.size === this.tableSize() && this.hand) {
       // Once full, push initial state to all four — they need it to act.
       this.broadcastState();
     } else {

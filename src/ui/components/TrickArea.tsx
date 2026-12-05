@@ -50,6 +50,8 @@ interface TrickAreaProps {
   readonly gameId?: GameId;
   readonly playerNames: readonly [string, string, string, string];
   readonly viewerSeat?: SeatIndex;
+  /** Players at the table: 3 lays the trick out south / west / east (Ninety-Nine). */
+  readonly players?: 3 | 4;
 }
 
 export function TrickArea({
@@ -65,6 +67,7 @@ export function TrickArea({
   gameId,
   playerNames,
   viewerSeat = 0,
+  players = 4,
 }: TrickAreaProps) {
   // While a resolved trick is held, render its 4 plays at compass positions
   // so the 4th card doesn't blink out of existence the instant it lands.
@@ -75,6 +78,7 @@ export function TrickArea({
         trumpSuit={trumpSuit}
         playerNames={playerNames}
         viewerSeat={viewerSeat}
+        players={players}
       />
     );
   }
@@ -98,7 +102,7 @@ export function TrickArea({
         {...(breakStatus !== undefined ? { breakStatus } : {})}
       />
       {plays.map((play) => {
-        const pos = seatPositionOf(play.seat, viewerSeat);
+        const pos = seatPositionOf(play.seat, viewerSeat, players);
         const isLead = play.seat === leadSeat;
         const isTrumpCard = trumpSuit !== null && play.card.suit === trumpSuit;
         return (
@@ -186,17 +190,19 @@ function ResolvedTrickView({
   trumpSuit,
   playerNames,
   viewerSeat,
+  players,
 }: {
   readonly resolved: CompletedTrick;
   readonly trumpSuit: Suit | null;
   readonly playerNames: readonly [string, string, string, string];
   readonly viewerSeat: SeatIndex;
+  readonly players: 3 | 4;
 }) {
   const leadSeat = resolved.plays.length > 0 ? resolved.plays[0]!.seat : null;
   return (
     <div className="relative h-full w-full">
       {resolved.plays.map((play) => {
-        const pos = seatPositionOf(play.seat, viewerSeat);
+        const pos = seatPositionOf(play.seat, viewerSeat, players);
         const isLead = play.seat === leadSeat;
         const isWinner = play.seat === resolved.winner;
         const isTrumpCard = trumpSuit !== null && play.card.suit === trumpSuit;

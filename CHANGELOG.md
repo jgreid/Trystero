@@ -10,6 +10,56 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Added — Ninety-Nine, the twelfth game and the first for three players (2026-12-05)
+
+David Parlett's 1974 game: 36 cards (6 to ace), twelve each; you lay three
+cards aside and their suits are your bid (♦ 0, ♠ 1, ♥ 2, ♣ 3, so 0 to 9),
+then try to take exactly that many of the nine tricks. A point a trick, a
+bonus of 30 / 20 / 10 to each player who makes their bid when one / two /
+three do, and the next hand's trump follows how many made it (0 ♦, 1 ♠,
+2 ♥, 3 ♣; the first hand has none). A confident player can **declare** (bid
+shown, ±30) or **reveal** (bid shown and hand played face up, ±60); a failed
+premium pays each opponent. First to 100.
+
+- **Three seats without the N-seat refactor.** `GameDef.seatCount: 3` plays
+  at the four-seat table with seat 3 as a permanently empty chair, dealt
+  nothing, so Knockout Whist's rules for a seat with no cards already give
+  three-card tricks. `playingSeats(def)` lists the chairs in play: the server
+  seats, readies and bot-fills only those; the Lab and Arena count fair share,
+  seat position and opponents over them; the UI lays out south / west / east
+  and hides the empty chair in the bots, friends, waiting-room, stats,
+  tournament and replay views. Every other game is byte-identical (golden
+  trajectories unchanged).
+- **Bid by discard** is a passing phase with a new `discard` direction:
+  `PassingProtocol.bidOf` turns the cards into the bid and `premiums` lets the
+  `passSelect` move carry a declare or reveal (chosen together with the
+  discard; a reveal beats a declaration, then the seat nearest the dealer's
+  left). Bids stay secret (`HandState.hiddenBids`, `discards`, `premium`;
+  wire v6 shows them only to their owner until scoring), a revealer's hand is
+  exposed like Bridge's dummy, and determinization resamples the hidden
+  discards from the unseen cards.
+- **Bots.** `bots/bidByDiscard.ts`: trick chances per card measured over
+  3,000 deals, a discard that minimises the expected miss, and exact-bid card
+  play (Tactician style `exactBid`: duck once the bid is made, win cheaply
+  while short). Forecaster and Strategist choose the discard by simulating
+  the hand; the Forecaster is the recommended bot (Arena keep over the
+  Tactician, +0.050 ± 0.042, 50 deals × 3 seatings).
+- The text seat, the hand summary (bid with, bid, took, bonus, premium) and
+  the discard picker (the bid it makes, the trump, declare / reveal) all
+  speak Ninety-Nine.
+
+First Lab reading (`lab/baselines/ninetyNine.json`): seat edge 0.5 %; skill
+spread 32.8 % and luck 27.5 %, close to Oh Hell and Wizard, its exact-bid
+relatives; 6.0 hands a match. A 200-point target doubles the length but does
+not make comebacks likelier (11 % vs 13 % over 300 matches), so 100 stays the
+default, with 200 and 300 as presets.
+
+Tests: `tests/ninetyNine.test.ts` (the three-seat deal, bid by discard,
+premiums and their resolution, the wire projection of hidden bids, scoring,
+the trump sequence, determinization, whole matches per bot), a three-seat
+server match in `tests/server/botFill.test.ts`, new golden trajectories,
+`pushSize`, the barrel, and the e2e game smoke.
+
 ### Changed — Bridge: IMPs against a field of bot tables (2026-12-05)
 
 - **Every Bridge (Teams) board and the daily board are now scored against a

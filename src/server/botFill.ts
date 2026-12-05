@@ -34,7 +34,7 @@ export interface BotFillOptions {
   /**
    * How many bots to seat. Joins beyond the free-seat count bounce off the
    * server as `table-full` (contained); callers that care should clamp to
-   * `4 - server.seatedCount()` first.
+   * `server.tableSize() - server.seatedCount()` first.
    */
   readonly count: number;
   /** Seeds the bots' decision RNGs (one derived stream per bot). */

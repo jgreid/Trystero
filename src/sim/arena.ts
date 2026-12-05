@@ -19,6 +19,7 @@
 
 import { dealHand, makeMatch } from '../core/engine.js';
 import type { GameDef, HandState, MatchState, SeatIndex } from '../core/types.js';
+import { playingSeats } from '../core/types.js';
 import { mulberry32 } from '../modules/prng.js';
 import type { BotStrategy } from '../bots/types.js';
 import { playOut, standardRngPool } from './runner.js';
@@ -73,17 +74,17 @@ export function relativeScore(def: GameDef, state: HandState, seat: SeatIndex): 
   const mine = scores[seat]!;
   const opponents = def.partnerships
     ? SEATS.filter((s) => s !== seat && s !== ((seat + 2) % 4))
-    : SEATS.filter((s) => s !== seat);
+    : playingSeats(def).filter((s) => s !== seat);
   const theirs = opponents.reduce<number>((a, s) => a + scores[s]!, 0) / opponents.length;
   const diff = def.lowScoreWins ? theirs - mine : mine - theirs;
   return diff / Math.max(1, def.botHints.mctsRewardScale);
 }
 
-/** Prior match for deal `d`: cycles the hand number over 112 (= lcm of 4, 7, 16) and the dealer over 4. */
+/** Prior match for deal `d`: cycles the hand number over 112 (= lcm of 4, 7, 16) and the dealer over the playing seats. */
 const priorFor = (def: GameDef, d: number): MatchState => ({
   ...makeMatch(def),
   handNumber: d % 112,
-  dealer: (d % 4) as SeatIndex,
+  dealer: playingSeats(def)[d % playingSeats(def).length]!,
 });
 
 export function runArena(
@@ -103,7 +104,7 @@ export function runArena(
         [0, 2],
         [1, 3],
       ]
-    : SEATS.map((s) => [s]);
+    : playingSeats(def).map((s) => [s]);
 
   const scoreDiffs: number[] = [];
   const winDiffs: number[] = [];

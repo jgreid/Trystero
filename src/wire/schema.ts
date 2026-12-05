@@ -91,6 +91,8 @@ const movePassSelectSchema = z.object({
   kind: z.literal('passSelect'),
   seat: seatIndexSchema,
   cards: z.array(cardSchema),
+  // Ninety-Nine (wire v6): a premium bid made with the discard.
+  premium: z.optional(z.enum(['declare', 'reveal'])),
 });
 
 // Bridge auction call. A bid names a level (1–7) and a strain; pass/double/

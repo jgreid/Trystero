@@ -70,9 +70,11 @@ import type {
   CompletedTrick,
   HandState,
   Move,
+  Premium,
   SeatIndex,
   TrumpCall,
 } from '../core/types.js';
+import { playingSeats } from '../core/types.js';
 import { finalizeHand } from '../core/engine.js';
 
 // App owns settings and routes between modes. Each branch is a distinct
@@ -419,10 +421,10 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     if (hand.phase.toAct !== viewerSeat) return;
     submit({ kind: 'trumpCall', seat: viewerSeat, call });
   };
-  const handleHumanPass = (cards: readonly Card[]) => {
+  const handleHumanPass = (cards: readonly Card[], premium?: Premium) => {
     if (hand.phase.kind !== 'passing') return;
     if (hand.phase.pass.selections[viewerSeat] !== null) return;
-    submit({ kind: 'passSelect', seat: viewerSeat, cards });
+    submit({ kind: 'passSelect', seat: viewerSeat, cards, ...(premium ? { premium } : {}) });
   };
 
   useKeyboardShortcuts({ settingsOpen, welcomeOpen, setSettingsOpen, setWelcomeOpen });
@@ -589,6 +591,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             playerNames={playerNames}
             lowScoreWins={def.lowScoreWins}
             onReset={resetStats}
+            seats={playingSeats(def)}
           />
           {settings.showBotReasoning && (
             <StrategistReasoningPeek
@@ -688,7 +691,11 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
                 onPlayOnline: async (id: GameId, friends: number) => {
                   // lobby.ts stays in its lazy chunk: only this click needs it.
                   const { createRemoteMatch } = await import('./data/lobby.js');
-                  const { wsUrl } = await createRemoteMatch(effectiveLobbyUrl(settings.lobbyUrl), id, 3 - friends);
+                  const { wsUrl } = await createRemoteMatch(
+                    effectiveLobbyUrl(settings.lobbyUrl),
+                    id,
+                    Math.max(0, playingSeats(GAME_CATALOG[id].def).length - 1 - friends),
+                  );
                   setSettings({ ...withGameSwitch(settings, id), mode: 'remote', remoteUrl: wsUrl, remoteRole: 'seated' });
                 },
               }
@@ -742,6 +749,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             cumulative={cumulativeHistory[tournament.key] ?? []}
             playerNames={playerNames}
             lowScoreWins={def.lowScoreWins}
+            seats={playingSeats(def)}
             onClose={closeTournamentSummary}
             onRunAgain={() => {
               const last = tournament.thisRun.length;

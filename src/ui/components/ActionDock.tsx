@@ -6,7 +6,7 @@
 // theme.css), so the cards are always in reach.
 
 import type { ReactNode } from 'react';
-import type { BiddingAgreements, Call, Card, GameDef, HandState, SeatIndex, TrumpCall } from '../../core/types.js';
+import type { BiddingAgreements, Call, Card, GameDef, HandState, Premium, SeatIndex, TrumpCall } from '../../core/types.js';
 import { handCountsBySeat, passReceiverName } from '../data/tableCounts.js';
 import { AuctionBox } from './AuctionBox.js';
 import { BidPicker } from './BidPicker.js';
@@ -86,7 +86,7 @@ interface ActionDockProps {
   readonly live?: boolean;
   /** The viewer still has to choose their pass. */
   readonly passing: boolean;
-  readonly onPass: (cards: readonly Card[]) => void;
+  readonly onPass: (cards: readonly Card[], premium?: Premium) => void;
   /** Cards may be played now (the viewer's turn, nothing holding the table). */
   readonly canPlay: boolean;
   readonly onPlay: (card: Card) => void;

@@ -247,6 +247,19 @@ const GOLDEN: Record<string, string> = {
   'ui knockoutWhist tactician': 'f9d3b62c',
   'ui knockoutWhist random': 'c1004510',
   'ui knockoutWhist saboteur': 'a9ec17c3',
+  // Ninety-Nine, recorded 2026-12-05 when the game shipped; every row above
+  // was unchanged by the three-seat and bid-by-discard engine seams it needed.
+  'fixtures ninetyNine tactician': 'c89724d8',
+  'fixtures ninetyNine random': 'ce7d445a',
+  'fixtures ninetyNine saboteur+tactician': 'af0ae819',
+  'fixtures ninetyNine specialist': 'c89724d8',
+  'tournament ninetyNine tactician': '19efacc3',
+  'tournament ninetyNine random': '2810395d',
+  'tournament ninetyNine saboteur': '789afd50',
+  'tournament ninetyNine specialist': '19efacc3',
+  'ui ninetyNine tactician': '05d63c63',
+  'ui ninetyNine random': 'e4f11de4',
+  'ui ninetyNine saboteur': '4811ce68',
 };
 
 // ─── Every driver gives a bid-less bot the same hook-aware default (C4) ─────

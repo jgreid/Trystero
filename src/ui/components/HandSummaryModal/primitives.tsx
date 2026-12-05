@@ -7,10 +7,14 @@
 // `ScoreRow` is the same grid but with numeric values and a "big total"
 // rendering toggle for the match-cumulative row.
 
-import type { HandScoreResult } from '../../../core/types.js';
+import type { HandScoreResult, SeatIndex } from '../../../core/types.js';
 import { formatScore } from '../../data/formatScore.js';
 
 export const SEATS = [0, 1, 2, 3] as const;
+
+/** A three-seat table (Ninety-Nine) draws four columns, not five: one label, three seats. */
+const columns = (seatCount: number) =>
+  seatCount === 4 ? undefined : { gridTemplateColumns: `repeat(${seatCount + 1}, minmax(0, 1fr))` };
 
 export type CellValue = string | { text: string; color: string };
 
@@ -26,7 +30,7 @@ export function Row({
   readonly small?: boolean;
 }) {
   return (
-    <div className="grid grid-cols-5 items-center gap-2 py-1">
+    <div className="grid grid-cols-5 items-center gap-2 py-1" style={columns(values.length)}>
       <div
         className="text-xs uppercase tracking-widest"
         style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
@@ -69,7 +73,7 @@ export function ScoreRow({
   return (
     <div
       className="grid grid-cols-5 items-center gap-2 py-1"
-      style={highlight ? { borderTop: '1px dashed var(--t-border-soft)' } : undefined}
+      style={highlight ? { borderTop: '1px dashed var(--t-border-soft)', ...columns(values.length) } : columns(values.length)}
     >
       <div
         className="text-xs font-semibold uppercase tracking-widest"
@@ -102,8 +106,11 @@ export function ScoreRow({
 
 export function SeatHeader({
   playerNames,
+  seats = SEATS,
 }: {
   readonly playerNames: readonly [string, string, string, string];
+  /** The seats at the table; Ninety-Nine's empty chair (seat 3) is left out. */
+  readonly seats?: readonly SeatIndex[];
 }) {
   return (
     <div
@@ -113,10 +120,11 @@ export function SeatHeader({
         fontFamily: 'Outfit, sans-serif',
         borderColor: 'var(--t-border-soft)',
         letterSpacing: '0.16em',
+        ...columns(seats.length),
       }}
     >
       <div></div>
-      {SEATS.map((s) => (
+      {seats.map((s) => (
         <div
           key={s}
           className="text-center"

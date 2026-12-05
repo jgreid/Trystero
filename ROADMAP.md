@@ -429,6 +429,8 @@ game PR second.
   deals, Knockout Whist at four, dog's life on; wire v5). Phase 2 (3–7
   seats; Oh Hell and Wizard player counts) is planned in
   [`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md), for when a game asks for it.
+  Three seats **shipped** without it (Ninety-Nine, an empty fourth chair;
+  wire v6).
 - **Bridge matchpoints / par-IMPs** — needs a simulated field or a par
   solver. *Teams shipped 2026-12-04:* Bridge (Teams) compares each board with
   an other table of bots playing the same cards (IMPs on the difference) and
@@ -460,5 +462,5 @@ game PR second.
 | 5 | Partner-aware bots + bag-aware reward — **shipped** (Spades Tactician, `spadesSeatReward`, the Spades bench row) | — | 2–3 d |
 | 6 | Euchre — **shipped** (seam, then the game; wire v4) | 5 optional | 4–6 d |
 | 7 | Small content items — sandbag counter **shipped**; blind nil, Hearts variants, harness realism, DD phases open | blind nil needs its own wire bump | 0.5–1 d each |
-| 8 | Deferred (Knockout Whist Phase 1 **shipped**; Phase 2 N-seat planned, `docs/N_SEAT_PLAN.md`) | 6 | — |
+| 8 | Deferred (Knockout Whist Phase 1 **shipped**; three seats **shipped** with Ninety-Nine; Phase 2 N-seat planned, `docs/N_SEAT_PLAN.md`) | 6 | — |
 

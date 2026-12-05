@@ -123,6 +123,10 @@ export const RECOMMENDED_BOT: Readonly<Record<GameId, SeatStrategyId>> = {
   bridgeImps: 'strategist',
   euchre: 'tactician',
   knockoutWhist: 'tactician',
+  // Ninety-Nine: the Forecaster plays its discard out on sampled deals and
+  // beats the Tactician by +12.6 ± 8.7 points a hand in the Arena (50
+  // duplicate deals × 3 seats, 2026-12-05).
+  ninetyNine: 'forecaster',
 };
 
 /**

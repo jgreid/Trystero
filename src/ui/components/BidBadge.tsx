@@ -16,19 +16,25 @@ export interface BidBadgeProps {
   readonly bid: number | null;
   readonly tricks: number;
   readonly variant?: 'compact' | 'wide';
+  /** Ninety-Nine: the bid is secret (laid aside face down) — shown as such, not as "bidding…". */
+  readonly hidden?: boolean;
+  /** Ninety-Nine: this seat declared or revealed its bid. */
+  readonly premium?: 'declare' | 'reveal';
 }
 
-export function BidBadge({ bid, tricks, variant = 'wide' }: BidBadgeProps) {
+export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premium }: BidBadgeProps) {
   if (bid === null) {
     return (
       <span
         className="text-[10px] italic uppercase tracking-widest"
         style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
+        {...(hidden ? { 'aria-label': `secret bid, ${tricks} taken`, title: 'Bid laid aside face down' } : {})}
       >
-        bidding…
+        {hidden ? (variant === 'compact' ? `? · ${tricks}` : `bid ? · ${tricks} taken`) : 'bidding…'}
       </span>
     );
   }
+  const premiumTag = premium ? (premium === 'reveal' ? ' · revealed' : ' · declared') : '';
 
   const onTrack = tricks === bid;
   const over = tricks > bid;
@@ -68,6 +74,7 @@ export function BidBadge({ bid, tricks, variant = 'wide' }: BidBadgeProps) {
         <span className="font-semibold">{tricks}</span>
         <span style={{ opacity: 0.5 }}>/</span>
         <span>{bid}</span>
+        {premium && <span title={premium === 'reveal' ? 'revealed' : 'declared'}>{premium === 'reveal' ? '◉' : '◎'}</span>}
       </span>
     );
   }
@@ -79,7 +86,7 @@ export function BidBadge({ bid, tricks, variant = 'wide' }: BidBadgeProps) {
     >
       <span className="font-semibold">bid {bid}</span>
       <span style={{ opacity: 0.5 }}>·</span>
-      <span>{tricks} taken</span>
+      <span>{tricks} taken{premiumTag}</span>
       {zeroBid && tricks === 0 && (
         <span className="ml-1 text-[9px]" style={{ opacity: 0.7 }}>
           (zero)

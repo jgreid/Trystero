@@ -28,6 +28,7 @@ const GAMES: ReadonlyArray<{ readonly name: RegExp; readonly id: string }> = [
   { name: /bridge \(teams\)/i, id: 'bridgeImps' }, // same play as Bridge, scored against an other table
   { name: /euchre/i, id: 'euchre' }, // opens in trump selection; the hand fan still mounts
   { name: /knockout whist/i, id: 'knockoutWhist' }, // seven cards, turned trump
+  { name: /ninety-nine/i, id: 'ninetyNine' }, // three players; opens on the bid-by-discard picker
 ];
 
 for (const game of GAMES) {
@@ -53,7 +54,10 @@ for (const game of GAMES) {
     // the pass picker instead. Either is the canonical "table is playable"
     // signal — both carry seat-0's cards and prove the deal pipeline ran.
     await expect(
-      page.getByLabel(/Your hand: \d+ cards?/).or(page.getByLabel(/Pass \d+ cards?/)),
+      page
+        .getByLabel(/Your hand: \d+ cards?/)
+        .or(page.getByLabel(/Pass \d+ cards?/))
+        .or(page.getByLabel(/Bid with \d+ cards/)),
     ).toBeVisible({ timeout: 10_000 });
   });
 }

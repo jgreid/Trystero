@@ -13,6 +13,7 @@
 
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../core/engine.js';
 import type { Card, GameDef, HandState, MatchState, Move, PRNG, SeatIndex } from '../core/types.js';
+import { playingSeats } from '../core/types.js';
 import { mulberry32 } from '../modules/prng.js';
 import type { BotContext, BotStrategy } from '../bots/types.js';
 import { botMove, playOut, standardRngPool, withOtherTable } from './runner.js';
@@ -50,10 +51,12 @@ export function estimate(samples: readonly number[]): Estimate {
 export function handCredit(def: GameDef, state: HandState): readonly [number, number, number, number] {
   if (state.phase.kind !== 'scoring') throw new Error('handCredit: hand is not scored');
   const scores = state.phase.result.handScores;
-  const best = def.lowScoreWins ? Math.min(...scores) : Math.max(...scores);
+  // Only the seats that play: a three-player game's empty chair scores 0 and wins nothing.
+  const seated = playingSeats(def).map((s) => scores[s]);
+  const best = def.lowScoreWins ? Math.min(...seated) : Math.max(...seated);
   const allowNeg = (def.botHints.negativeScoreShift ?? 0) !== 0;
   if (!def.lowScoreWins && !allowNeg && best <= 0) return [0, 0, 0, 0];
-  const winners = SEATS.filter((s) => scores[s] === best);
+  const winners = playingSeats(def).filter((s) => scores[s] === best);
   return SEATS.map((s) => (winners.includes(s) ? 1 / winners.length : 0)) as unknown as readonly [
     number,
     number,
@@ -62,8 +65,13 @@ export function handCredit(def: GameDef, state: HandState): readonly [number, nu
   ];
 }
 
-/** Seat position relative to the dealer: 0 = dealer's left (usually leads first), 3 = the dealer. */
-export const positionFromDealer = (seat: SeatIndex, dealer: SeatIndex): number => (seat - dealer - 1 + 8) % 4;
+/**
+ * Seat position relative to the dealer: 0 = dealer's left (usually leads
+ * first), `players − 1` = the dealer. A three-player table counts round seats
+ * 0–2 only.
+ */
+export const positionFromDealer = (seat: SeatIndex, dealer: SeatIndex, players = 4): number =>
+  (seat - dealer - 1 + 2 * players) % players;
 
 // ─── A noisy Tactician, for luck measurements ───────────────────────────────
 
@@ -178,7 +186,7 @@ export function runLab(def: GameDef, bots: LabBots, options: LabOptions = {}): L
     name: def.name,
     field: field.name,
     options: opts,
-    fairShare: def.partnerships ? 0.5 : 0.25,
+    fairShare: def.partnerships ? 0.5 : 1 / playingSeats(def).length,
     skill,
     skillSpread,
     luck,
@@ -198,7 +206,8 @@ function skillShare(def: GameDef, hero: BotStrategy, field: BotStrategy, opts: R
   const samples: number[] = [];
   let m = 0;
   while (samples.length < opts.skillHands) {
-    const heroSeat = (m % 4) as SeatIndex;
+    const seats = playingSeats(def);
+    const heroSeat = seats[m % seats.length]!;
     const partner = def.partnerships ? ((heroSeat + 2) % 4) as SeatIndex : null;
     const lineup = SEATS.map((s) => (s === heroSeat || s === partner ? hero : field));
     let match = makeMatch(def);
@@ -229,7 +238,8 @@ function luckOf(def: GameDef, field: BotStrategy, opts: Required<LabOptions>): L
   for (let d = 0; d < opts.luckDeals; d++) {
     const dealSeed = opts.seed * 104729 + d * 1013;
     // Spread deals across the hand-number cycle (pass directions, hand sizes, vulnerability).
-    const prior: MatchState = { ...makeMatch(def), handNumber: d % 4, dealer: (d % 4) as SeatIndex };
+    const seats = playingSeats(def);
+    const prior: MatchState = { ...makeMatch(def), handNumber: d % 4, dealer: seats[d % seats.length]! };
     const deal = dealHand(def, prior, mulberry32(dealSeed));
     const winners: number[] = [];
     for (let r = 0; r < opts.luckReplays; r++) {
@@ -260,7 +270,8 @@ function tableMetrics(
   four: readonly BotStrategy[],
   opts: Required<LabOptions>,
 ): Pick<LabReport, 'seat' | 'decisions' | 'matchShape'> {
-  const byPosition: number[][] = [[], [], [], []];
+  const players = playingSeats(def).length;
+  const byPosition: number[][] = playingSeats(def).map(() => []);
   const forced: number[] = [];
   let optionTotal = 0;
   const consequential: number[] = [];
@@ -294,7 +305,7 @@ function tableMetrics(
         state = applyMove(def, state, botMove(def, four, state, rng));
       }
       const credit = handCredit(def, state);
-      for (const s of SEATS) byPosition[positionFromDealer(s, state.dealer)]!.push(credit[s]);
+      for (const s of playingSeats(def)) byPosition[positionFromDealer(s, state.dealer, players)]!.push(credit[s]);
       match = finalizeHand(def, state, match);
       leaders.push(uniqueLeader(def, match.cumulativeScores));
       lastPlace.push(trailers(def, match.cumulativeScores));
@@ -309,7 +320,9 @@ function tableMetrics(
       const half = Math.floor((leaders.length - 1) / 2);
       comebacks.push(lastPlace[half]!.includes(w) ? 1 : 0);
       wireToWire.push(leaders.every((l) => l === w) ? 1 : 0);
-      const sorted = [...match.cumulativeScores].sort((a, b) => (def.lowScoreWins ? a - b : b - a));
+      const sorted = playingSeats(def)
+        .map((s) => match.cumulativeScores[s])
+        .sort((a, b) => (def.lowScoreWins ? a - b : b - a));
       // Partners share a score: the runner-up is the best score that is not the winner's.
       const runnerUp = sorted.find((s) => s !== match.cumulativeScores[w]) ?? sorted[1]!;
       margins.push(Math.abs(match.cumulativeScores[w] - runnerUp) / Math.max(1, match.targetScore));
@@ -317,7 +330,7 @@ function tableMetrics(
   }
 
   const positions = byPosition.map((xs) => estimate(xs));
-  const fair = positions.reduce((a, e) => a + e.mean, 0) / 4;
+  const fair = positions.reduce((a, e) => a + e.mean, 0) / players;
   return {
     seat: { byPosition: positions, maxEdge: Math.max(...positions.map((e) => Math.abs(e.mean - fair))) },
     decisions: {
@@ -363,16 +376,20 @@ function consequenceOf(
 }
 
 function uniqueLeader(def: GameDef, scores: readonly number[]): number | null {
-  const best = def.lowScoreWins ? Math.min(...scores) : Math.max(...scores);
-  const at = SEATS.filter((s) => scores[s] === best);
+  const seats = playingSeats(def);
+  const seated = seats.map((s) => scores[s]!);
+  const best = def.lowScoreWins ? Math.min(...seated) : Math.max(...seated);
+  const at = seats.filter((s) => scores[s] === best);
   // Partners share a score; call the partnership by its lower seat.
   if (def.partnerships && at.length === 2) return at[0]!;
   return at.length === 1 ? at[0]! : null;
 }
 
 function trailers(def: GameDef, scores: readonly number[]): readonly number[] {
-  const worst = def.lowScoreWins ? Math.max(...scores) : Math.min(...scores);
-  return SEATS.filter((s) => scores[s] === worst);
+  const seats = playingSeats(def);
+  const seated = seats.map((s) => scores[s]!);
+  const worst = def.lowScoreWins ? Math.max(...seated) : Math.min(...seated);
+  return seats.filter((s) => scores[s] === worst);
 }
 
 // ─── Comparison ─────────────────────────────────────────────────────────────
@@ -424,9 +441,10 @@ const num = (x: number) => x.toFixed(2);
 export function renderReport(r: LabReport): string {
   const lines: string[] = [];
   lines.push(`### ${r.name}`, '');
-  lines.push(`Field: four ${r.field}s. ${r.options.matches} matches, ${r.options.skillHands} hands per ladder bot, ${r.options.luckDeals} deals × ${r.options.luckReplays} replays. ±: 95% interval.`, '');
+  lines.push(`Field: ${r.fairShare === 1 / 3 ? 'three' : 'four'} ${r.field}s. ${r.options.matches} matches, ${r.options.skillHands} hands per ladder bot, ${r.options.luckDeals} deals × ${r.options.luckReplays} replays. ±: 95% interval.`, '');
   lines.push('| Measure | Value | Reading |', '| --- | --- | --- |');
-  for (const s of r.skill) lines.push(`| Skill: ${s.bot} vs 3 ${r.field}s | ${pm(s.share)} | hand-win share; fair share ${pct(r.fairShare)}${r.fairShare === 0.5 ? ' (a pair)' : ''} |`);
+  const rivals = r.fairShare === 1 / 3 ? 2 : 3;
+  for (const s of r.skill) lines.push(`| Skill: ${s.bot} vs ${rivals} ${r.field}s | ${pm(s.share)} | hand-win share; fair share ${pct(r.fairShare)}${r.fairShare === 0.5 ? ' (a pair)' : ''} |`);
   lines.push(`| Skill spread | ${pct(r.skillSpread)} | best ladder bot minus worst; small = the deal outweighs play |`);
   lines.push(`| Luck: same winner on every replay | ${pm(r.luck.sameWinner)} | chance level ${pct(r.luck.chance)}; high = the deal decides the hand |`);
   lines.push(`| Seat: by position from dealer | ${r.seat.byPosition.map((e) => pct(e.mean)).join(' / ')} | dealer's left … dealer; biggest edge ${pct(r.seat.maxEdge)} |`);

@@ -130,6 +130,13 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   `namer` on the `trumpSelection` phase (that one seat names any suit and
   may not pass). No v4 → v5 shim: a v4 client cannot follow a hand that a
   seat sits out, so it reloads.
+- **v6** — Ninety-Nine: the `ninetyNine` game id, a three-seat table (seat 3
+  is never seated or dealt), the `discard` pass direction, an optional
+  `premium` (`declare` | `reveal`) on `passSelect`, and optional
+  `hiddenBids`, `discards` and `premium` on both views. A hidden bid and its
+  discards are shown only to their owner (`null` to everyone else) until the
+  hand is scored; a declarer's or revealer's bid is public. No v5 → v6 shim:
+  a v5 client would show hidden bids as missing, so it reloads.
 
 ## Schema validation
 
