@@ -26,6 +26,10 @@
 // when Bridge (Teams) became a fixed-length match in boards scored against an
 // other table (matchLength 'hands'): matches now end on a board count, not a
 // score. The other table draws from its own seeded pool, so no other row moved.
+// Re-recorded on purpose 2026-12-05: the same eight bridgeImps rows, when a
+// board came to be cross-IMPed against a field of nine other tables instead of
+// one (referenceTable.fieldSize). The moves at the table are unchanged; the
+// hand scores (in tenths now) are not. No other row moved.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../src/games/index.js';
@@ -203,14 +207,14 @@ const GOLDEN: Record<string, string> = {
   'ui bridge tactician': '6b0511c0',
   'ui bridge random': '7ced5ea1',
   'ui bridge saboteur': '21e53f52',
-  'fixtures bridgeImps tactician': '6db06fa6',
-  'fixtures bridgeImps random': '72cdc2e7',
-  'fixtures bridgeImps saboteur+tactician': '69ab746b',
-  'fixtures bridgeImps specialist': '6db06fa6',
-  'tournament bridgeImps tactician': '5b250200',
-  'tournament bridgeImps random': '625dfc26',
-  'tournament bridgeImps saboteur': '3c087150',
-  'tournament bridgeImps specialist': '5b250200',
+  'fixtures bridgeImps tactician': '4d3225f2',
+  'fixtures bridgeImps random': '8de0a8e1',
+  'fixtures bridgeImps saboteur+tactician': 'ee1914d3',
+  'fixtures bridgeImps specialist': '4d3225f2',
+  'tournament bridgeImps tactician': '36bed69e',
+  'tournament bridgeImps random': 'e9d16eac',
+  'tournament bridgeImps saboteur': '6ceb20ce',
+  'tournament bridgeImps specialist': '36bed69e',
   'ui bridgeImps tactician': 'fb853de6',
   'ui bridgeImps random': 'e4345c0f',
   'ui bridgeImps saboteur': 'a6350340',

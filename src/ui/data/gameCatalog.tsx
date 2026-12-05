@@ -253,24 +253,24 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
     id: 'bridgeImps',
     def: bridgeImps,
     era: '1960s',
-    tagline: 'Bridge as a teams match.',
+    tagline: 'Bridge scored against a field.',
     renderIntro: ({ name, emphasis, italic }) => (
       <>
         {name('Bridge (Teams)')} plays exactly like {emphasis('Bridge')}, but every
-        board is also played at a second table by bots holding the same cards. You
-        score the {italic('difference')} in IMPs, so bad cards don’t lose a match:
-        out-bidding and out-playing the other table wins it.
+        board is also played at nine other tables by bots holding the same cards. You
+        score the {italic('difference')} in IMPs against each table, averaged, so bad
+        cards don’t lose a match: out-bidding and out-playing the field wins it.
       </>
     ),
     concepts: [
       { num: '01', text: 'Identical play to Bridge: auction, contract, exposed dummy, 13 tricks.' },
       {
         num: '02',
-        text: 'Each board is replayed at another table by bots, same cards, same seats. Your teammates there hold the other pair’s hands.',
+        text: 'Each board is replayed at nine other tables by bots, same cards, same seats. Some of those pairs bid boldly, some soundly, like a real club field.',
       },
       {
         num: '03',
-        text: 'The difference between the two results converts to IMPs on the standard table (20 points = 1, a missed game ≈ 10, a missed slam ≈ 13).',
+        text: 'Your result is IMPed against every table on the standard table (20 points = 1, a missed game ≈ 10, a missed slam ≈ 13) and averaged, so a board reads in tenths.',
       },
       { num: '04', text: 'A match is 8, 16 or 24 boards. More IMPs wins.' },
     ],

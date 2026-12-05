@@ -324,14 +324,25 @@ export type HandPhaseKind = HandPhase['kind'];
 
 // ─── Hand state ─────────────────────────────────────────────────────────────
 
-/** The other table's result for one deal (`GameDef.referenceTable`). */
-export interface ReferenceResult {
+/** One other table's result for one deal (`GameDef.referenceTable`). */
+export interface ReferenceTableResult {
   /** The raw per-seat hand scores the other table's play produced (its `def.scoring`). */
   readonly handScores: SeatTuple<number>;
   /** A short label for the summary, e.g. "4♠ by S, 10 tricks, +620". */
   readonly label: string;
   /** The other table's auction, when the game has one (for the summary). */
   readonly auction?: readonly SeatedCall[];
+}
+
+/**
+ * The other tables' results for one deal (`GameDef.referenceTable`). The top
+ * level is the first table (the one a two-table teams match compares with);
+ * `field`, when the def plays more than one table (`fieldSize`), holds every
+ * table in order, the first included. A reference with no `field` (an old
+ * save, a one-table def) is a field of one.
+ */
+export interface ReferenceResult extends ReferenceTableResult {
+  readonly field?: readonly ReferenceTableResult[];
 }
 
 export interface HandState {
@@ -630,6 +641,13 @@ export interface GameDef {
   readonly referenceTable?: {
     readonly def: GameDef;
     readonly describe: (scored: HandState) => string;
+    /**
+     * How many other tables play the deal (default 1). With more than one,
+     * the drivers play a field (each table with its own random stream and,
+     * for auction games, its own mix of bidding styles) and the def's scoring
+     * compares against all of them (`ReferenceResult.field`).
+     */
+    readonly fieldSize?: number;
   };
 
   readonly initialHandState: (ctx: DealContext) => InitialHandState;

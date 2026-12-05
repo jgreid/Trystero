@@ -13,7 +13,8 @@
 // seeds, so every caller reproduces exactly.
 
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../core/engine.js';
-import { playReferenceTable, referenceSeed } from '../core/reference.js';
+import { fieldSeed, fieldSizeOf, playReferenceField } from '../core/reference.js';
+import { fieldLineup } from '../bots/fieldStyles.js';
 import { chooseMoveForPhase } from '../core/botMove.js';
 import type { GameDef, HandState, MatchState, Move, PRNG, ReferenceResult, SeatIndex, SeatTuple } from '../core/types.js';
 import { mulberry32 } from '../modules/prng.js';
@@ -103,12 +104,19 @@ export function withOtherTable(def: GameDef, bots: readonly BotStrategy[], state
 }
 
 /**
- * The other table's result for the freshly dealt `dealt`, played by `lineup`
- * as seated (no rotation), on the standard RNG pool seeded from the deal.
+ * The other tables' result for the freshly dealt `dealt`, played by `lineup`
+ * as seated (no rotation). A def with a field (`referenceTable.fieldSize`)
+ * plays every table: table `k` with its own bidding styles (`fieldLineup`)
+ * on the standard RNG pool seeded from the deal and `k` (`fieldSeed`), so
+ * every driver plays the same field for the same deal. Table 0 is the one
+ * table a def without a field plays, unchanged.
  */
 export function otherTableResult(def: GameDef, lineup: readonly BotStrategy[], dealt: HandState): ReferenceResult {
-  const rng = standardRngPool(referenceSeed(dealt));
-  return playReferenceTable(def, dealt, (refDef, s) => botMove(refDef, lineup, s, rng));
+  return playReferenceField(def, dealt, fieldSizeOf(def), (k) => {
+    const bots = fieldLineup(lineup, k);
+    const rng = standardRngPool(fieldSeed(dealt, k));
+    return (refDef, s) => botMove(refDef, bots, s, rng);
+  });
 }
 
 /** Play `state` to the scoring phase with `bots` (attaching the other table first, if the def has one). Returns the terminal state. */
