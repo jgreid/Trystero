@@ -123,6 +123,10 @@ describe('Play online on the intro stage (E2)', () => {
     const onPlayOnline = vi.fn(async () => {});
     render(<WelcomeModal onBegin={() => {}} onPlayOnline={onPlayOnline} />);
     fireEvent.click(screen.getByRole('button', { name: /hearts/i }));
+    // Two equal ways in: the bots, or friends; the friends panel opens on demand.
+    expect(screen.getByRole('button', { name: 'Play the bots' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Play online' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Play with friends' }));
     fireEvent.click(screen.getByRole('button', { name: '2' }));
     expect(screen.getByText(/1 bot fill/)).toBeTruthy();
     await act(async () => {
@@ -135,6 +139,7 @@ describe('Play online on the intro stage (E2)', () => {
     const onPlayOnline = vi.fn(async () => Promise.reject(new Error('create-match failed (429): slow down')));
     const { unmount } = render(<WelcomeModal onBegin={() => {}} onPlayOnline={onPlayOnline} />);
     fireEvent.click(screen.getAllByRole('button', { name: /whist/i })[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Play with friends' }));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'create table' }));
     });
@@ -143,7 +148,8 @@ describe('Play online on the intro stage (E2)', () => {
     unmount();
     render(<WelcomeModal onBegin={() => {}} />);
     fireEvent.click(screen.getAllByRole('button', { name: /whist/i })[0]!);
-    expect(screen.queryByRole('region', { name: 'Play online' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Play with friends' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Begin' })).toBeTruthy();
   });
 });
 
@@ -186,6 +192,7 @@ describe('App (E2 / E6)', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /spades/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play with friends' }));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'create table' }));
     });

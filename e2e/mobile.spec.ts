@@ -191,7 +191,12 @@ test.describe('phone layout', () => {
   test('remote play fits: an invite link at phone width', async ({ page }) => {
     const id = `pw-m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const ws = `ws://127.0.0.1:${ROOM_PORT}/match/whist/${id}/ws`;
-    await openFresh(page, `/#join?${new URLSearchParams({ ws, game: 'whist' }).toString()}`);
+    await openFresh(page, `/#join?${new URLSearchParams({ ws, game: 'whist', from: 'Ada' }).toString()}`);
+    // The join card fits too, then takes the seat.
+    await expect(page.getByRole('dialog', { name: /join a game of whist/i })).toBeVisible({ timeout: 10_000 });
+    await noHorizontalScroll(page, 'join card');
+    await page.getByLabel('Your name').fill('Ben');
+    await page.getByRole('button', { name: 'join the table' }).click();
     await expect(page.getByLabel(/Your hand: 13 cards/)).toBeVisible({ timeout: 15_000 });
     await noHorizontalScroll(page, 'remote table');
     const fanBox = (await page.getByLabel(/Your hand: 13 cards/).boundingBox())!;

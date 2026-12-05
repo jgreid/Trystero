@@ -10,6 +10,8 @@
 // any static host serves the SPA without a rewrite rule and the room URL
 // never reaches server logs.
 
+import { sanitizeDisplayName } from '../../wire/displayName.js';
+
 export interface InvitePayload {
   /** The room's WebSocket URL (ws:// or wss://), without any playerId. */
   readonly wsUrl: string;
@@ -20,6 +22,12 @@ export interface InvitePayload {
    * instead of taking a seat. Absent (the default) means join as a player.
    */
   readonly role?: 'spectator';
+  /**
+   * The inviting player's display name, for the friend's join card ("Ada
+   * invited you"). Cosmetic and attacker-suppliable: sanitized on parse and
+   * only ever rendered as text.
+   */
+  readonly from?: string;
 }
 
 /** Build an invite link on top of `appHref` (any existing fragment is replaced). */
@@ -27,6 +35,7 @@ export function buildInviteLink(appHref: string, invite: InvitePayload): string 
   const base = appHref.split('#')[0]!;
   const params = new URLSearchParams({ ws: invite.wsUrl, game: invite.gameId });
   if (invite.role === 'spectator') params.set('role', 'spectator');
+  if (invite.from !== undefined && invite.from !== '') params.set('from', invite.from);
   return `${base}#join?${params.toString()}`;
 }
 
@@ -54,5 +63,11 @@ export function parseInviteHash(hash: string): InvitePayload | null {
   // means watch. Anything else is a malformed (or tampered) link, not a seat.
   const role = params.get('role');
   if (role !== null && role !== 'seated' && role !== 'spectator') return null;
-  return role === 'spectator' ? { wsUrl, gameId, role } : { wsUrl, gameId };
+  const from = sanitizeDisplayName(params.get('from') ?? '') ?? undefined;
+  return {
+    wsUrl,
+    gameId,
+    ...(role === 'spectator' ? { role } : {}),
+    ...(from !== undefined ? { from } : {}),
+  };
 }

@@ -20,7 +20,8 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { pickRandomBotNames } from './data/names.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { activeHumanSeatOf, decideHandoff, humansAllOut, initialViewerSeat } from './data/handoff.js';
-import { parseInviteHash } from './data/inviteLink.js';
+import { parseInviteHash, type InvitePayload } from './data/inviteLink.js';
+import { JoinCard } from './components/WelcomeModal/JoinCard.js';
 import { withGameSwitch, type MatchSnapshot } from './data/persistence.js';
 import { formatDiagnostics } from './data/diagnostics.js';
 import { effectiveLobbyUrl } from './data/buildConfig.js';
@@ -112,13 +113,44 @@ export function App() {
       setInviteInvalid(true);
       return;
     }
-    setSettings({
-      ...withGameSwitch(settings, invite.gameId as GameId),
-      mode: 'remote',
-      remoteUrl: invite.wsUrl,
-      remoteRole: invite.role ?? 'seated',
-    });
+    // A seat waits for the join card (who invited you, your name); a
+    // spectator link, or the invite to the table this browser already sits
+    // at (a second tab, a reopened link), goes straight in.
+    if (invite.role === 'spectator' || invite.wsUrl === settings.remoteUrl) {
+      setSettings({
+        ...withGameSwitch(settings, invite.gameId as GameId),
+        mode: 'remote',
+        remoteUrl: invite.wsUrl,
+        remoteRole: invite.role ?? 'seated',
+      });
+    } else {
+      setPendingInvite(invite);
+    }
   }, [settings, setSettings]);
+  const [pendingInvite, setPendingInvite] = useState<InvitePayload | null>(null);
+
+  if (pendingInvite !== null) {
+    const enter = (role: 'seated' | 'spectator', remoteName?: string) => {
+      setPendingInvite(null);
+      setSettings({
+        ...withGameSwitch(settings, pendingInvite.gameId as GameId),
+        mode: 'remote',
+        remoteUrl: pendingInvite.wsUrl,
+        remoteRole: role,
+        ...(remoteName !== undefined ? { remoteName: remoteName.trim().slice(0, 64) } : {}),
+      });
+    };
+    return (
+      <JoinCard
+        gameId={pendingInvite.gameId as GameId}
+        {...(pendingInvite.from !== undefined ? { from: pendingInvite.from } : {})}
+        name={settings.remoteName}
+        onJoin={(name) => enter('seated', name)}
+        onWatch={() => enter('spectator')}
+        onDecline={() => setPendingInvite(null)}
+      />
+    );
+  }
 
   // Remote mode without a room has nothing to connect to (it used to show
   // "This table isn't reachable" forever): stay on the local table until a

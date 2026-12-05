@@ -1,6 +1,7 @@
 // Invite links: build/parse round-trip + hostile-input rejection. The hash
 // is attacker-suppliable (anyone can craft a link), so parseInviteHash must
-// only ever hand back ws:/wss: URLs and catalog-shaped game ids.
+// only ever hand back ws:/wss: URLs and catalog-shaped game ids, and the
+// host's name (`from`, for the friend's join card) is sanitized.
 
 import { describe, expect, it } from 'vitest';
 import { buildInviteLink, parseInviteHash } from '../../src/ui/data/inviteLink.js';
@@ -97,5 +98,22 @@ describe('spectator links', () => {
         parseInviteHash(`#join?ws=${encodeURIComponent(WS)}&game=hearts&role=${bad}`),
       ).toBeNull();
     }
+  });
+});
+
+describe('the host name on an invite (`from`)', () => {
+  it('round-trips, and is left off when empty', () => {
+    const link = buildInviteLink('https://app.example/', { wsUrl: WS, gameId: 'hearts', from: 'Jeff' });
+    expect(parseInviteHash(`#${link.split('#')[1]!}`)).toEqual({ wsUrl: WS, gameId: 'hearts', from: 'Jeff' });
+    expect(buildInviteLink('https://app.example/', { wsUrl: WS, gameId: 'hearts', from: '' })).not.toContain('from=');
+  });
+
+  it('is sanitized like a seat name, and a blank one is dropped rather than failing the link', () => {
+    const long = 'x'.repeat(200);
+    const parsed = parseInviteHash(`#join?ws=${encodeURIComponent(WS)}&game=hearts&from=${encodeURIComponent(`  ${long}\u0000 `)}`);
+    expect(parsed).not.toBeNull();
+    expect((parsed!.from ?? '').length).toBeLessThanOrEqual(64);
+    expect(parsed!.from ?? '').not.toContain('\u0000');
+    expect(parseInviteHash(`#join?ws=${encodeURIComponent(WS)}&game=hearts&from=%20%20`)).toEqual({ wsUrl: WS, gameId: 'hearts' });
   });
 });
