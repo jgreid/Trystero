@@ -38,8 +38,10 @@ src/
 │   ├── determinize.ts  — void-respecting determinization for MC bots
 │   ├── simulator.ts    — simulateToScoring: drives applyMove with policies
 │   ├── auction.ts      — Bridge auction state machine (legal calls, declarer)
-│   └── doubleDummy.ts  — exact double-dummy solver (alpha-beta + Zobrist TT, allocated on first solve;
+│   ├── doubleDummy.ts  — exact double-dummy solver (alpha-beta + Zobrist TT, allocated on first solve;
 │                         its frozen reference oracle is tests/oracles/doubleDummyRef.ts)
+│   └── ddsSolver.ts    — the DDS WebAssembly solver (npm `bridge-dds`, lazy `dds-*` chunk): best cards,
+│                         the full DD table and par; loaded with the PIMC player, doubleDummy is the fallback
 ├── sim/
 │   ├── runner.ts       — the one headless game loop (actorOf, standardRngPool, playHand, playMatch):
 │                         real matches (dealer rotates, hand number advances) for tests, bench, tournament
@@ -76,8 +78,8 @@ src/
 │   ├── bridgeForcingClub.ts — the Forcing 1♣: its bids and their explanations side by side
 │   ├── bridgeExplain.ts — describeCall: what each call means, alerts on artificial calls
 │   ├── bridgeAuctionView.ts — the auction as one seat sees it (shared by the three above)
-│   ├── bridgePlay.ts    — double-dummy PIMC card play (uses modules/doubleDummy)
-│   ├── bridgePlayLoader.ts — lazy import of bridgePlay (its own chunk); the Strategist's `prepare`
+│   ├── bridgePlay.ts    — double-dummy PIMC card play (DDS when loaded, else modules/doubleDummy)
+│   ├── bridgePlayLoader.ts — lazy import of bridgePlay and the DDS wasm (own chunks); the Strategist's `prepare`
 │   ├── bridgeDeclarer.ts— declarer/defense heuristics layered on the solver
 │   └── bridgeLead.ts    — opening-lead engine
 ├── wire/                — Stage 3 wire format (see STAGE3_PROTOCOL.md)
@@ -197,6 +199,7 @@ npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json
 npm run bench -- 50 --seeds=2 --only=Whist  # gate mode on a subset, for local iteration
 npx tsx bench/dd-bench.ts                   # double-dummy solver benchmark (timings per cards/hand)
 npx tsx bench/bridge-eval.ts               # Bridge bot evaluation (auction + double-dummy play)
+npx tsx bench/bridge-play-ab.ts 300        # Bridge card play: PIMC over DDS vs over the in-house solver, duplicate IMPs
 npm run demo           # in-process Stage 3 server + 4 bot clients, whist
 npm run demo -- hearts # other games: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist | spades | bridge | bridgeImps | euchre
 npm run wsdemo                       # WebSocket transport: 4 bots over real ws frames

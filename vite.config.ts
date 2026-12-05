@@ -41,6 +41,14 @@ export default defineConfig({
     port: 5173,
     strictPort: false,
   },
+  // Workers are ES modules (both are created with `type: 'module'`) so they
+  // can split a dynamic import into its own chunk: the DDS solver
+  // (modules/ddsSolver.ts, ~180 KB gz) loads only when a Bridge bot first
+  // plays a card, instead of riding inside every worker bundle.
+  worker: {
+    format: 'es',
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'dds', test: /node_modules[\\/]bridge-dds[\\/]/ }] } } },
+  },
   build: {
     rolldownOptions: {
       output: {
@@ -50,7 +58,11 @@ export default defineConfig({
         // main-chunk budget (bin/check-bundle-size.ts) a measure of OUR code
         // and lets the browser cache the runtime across app deploys.
         codeSplitting: {
-          groups: [{ name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }],
+          groups: [
+            { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            // The DDS WebAssembly solver, lazily loaded (see `worker` above).
+            { name: 'dds', test: /node_modules[\\/]bridge-dds[\\/]/ },
+          ],
         },
       },
     },

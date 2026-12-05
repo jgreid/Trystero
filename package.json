@@ -35,6 +35,7 @@
     "play": "tsx bin/play.ts"
   },
   "dependencies": {
+    "bridge-dds": "^1.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"

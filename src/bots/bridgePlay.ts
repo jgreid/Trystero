@@ -16,6 +16,12 @@
 //     partnership-aware Tactician heuristic, which already follows the core
 //     principles (and, critically, never overtakes its own partner).
 //
+// With DDS loaded (modules/ddsSolver.ts, the WebAssembly solver, ~1–20 ms a
+// full deal) the search runs from the opening lead on: every decision samples
+// layouts and solves them exactly, up to `ddsMaxCards` (13 = the whole hand).
+// Until DDS has arrived, or if it failed to load, the in-house solver covers
+// the endgame as below.
+//
 // The split is by hand size with a hard per-solve node budget, so play stays
 // snappy and never hangs: if one sampled layout blows its budget we skip just
 // that world and keep voting with the rest. The endgame is where precise
@@ -36,14 +42,21 @@ import {
   decodeCard,
   encodeCard,
 } from '../modules/doubleDummy.js';
+import { ddsBestMoves, ddsReady } from '../modules/ddsSolver.js';
 import type { BotContext } from './types.js';
 import { trickMaximizeChoose } from './tactician.js';
 
 export interface PimcConfig {
   /** Worlds (determinizations) to sample per decision. */
   readonly maxWorlds: number;
-  /** Skip the double-dummy search when this seat holds more than this many cards. */
+  /** Skip the in-house double-dummy search when this seat holds more than this many cards. */
   readonly ddMaxCards: number;
+  /**
+   * With DDS loaded, search when this seat holds at most this many cards
+   * (13: every decision). Set `useDds: false` to keep the in-house solver.
+   */
+  readonly ddsMaxCards?: number;
+  readonly useDds?: boolean;
   /** Per-solve node budget; a solve that exceeds it is abandoned (fallback). */
   readonly nodeCap: number;
   /**
@@ -59,6 +72,7 @@ export interface PimcConfig {
 export const DEFAULT_PIMC_CONFIG: PimcConfig = {
   maxWorlds: 20,
   ddMaxCards: 7,
+  ddsMaxCards: 13,
   nodeCap: 600_000,
   timeBudgetMs: 500,
 };
@@ -128,8 +142,10 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
   // No-Trump contracts ARE solved exactly (trumpSuit is null → NO_TRUMP in the
   // solver); only the hand-size cap gates the exact solve.
   const trumpSuit = trumpStandardSuit(state);
+  // DDS solves any hand size fast; the in-house solver only the endgame.
+  const useDds = config.useDds !== false && ddsReady() && myCards.length <= (config.ddsMaxCards ?? 13);
   // Above the size cap a full solve is too slow — use the heuristic instead.
-  if (myCards.length > config.ddMaxCards) {
+  if (!useDds && myCards.length > config.ddMaxCards) {
     return { card: heuristicCard(ctx, legal, config.leadStyle), candidates: [], usedSearch: false };
   }
 
@@ -165,7 +181,7 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
     // vote. Votes already tallied are unaffected; the votes.size===0 fallback
     // below still covers the (rare) case where every world overflowed.
     try {
-      const { value, best } = ddBestMoves(pos, config.nodeCap);
+      const { value, best } = useDds ? ddsBestMoves(pos) : ddBestMoves(pos, config.nodeCap);
       for (const enc of best) {
         votes.set(enc, (votes.get(enc) ?? 0) + 1);
         valueSum.set(enc, (valueSum.get(enc) ?? 0) + value);

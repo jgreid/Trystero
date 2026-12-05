@@ -418,9 +418,10 @@ game PR second.
   order (dealer rotating, hand number advancing). The stats are still per
   hand; per-match wins in the summary modal remain open.
 - **Double-dummy solver Phases 2–4** (`DD_SOLVER_PLAN.md`): quick-tricks
-  bounds, rank normalization, move ordering. Only worth it if Bridge bot
-  fill is switched from Tactician to PIMC on the server, where solve time
-  is the constraint.
+  bounds, rank normalization, move ordering. *Superseded in the browser
+  2026-12-05:* the DDS WebAssembly solver (`modules/ddsSolver.ts`) solves a
+  full deal in ~20 ms, so the PIMC player searches from the opening lead.
+  The in-house solver stays as the fallback and for server-side code.
 
 ## 8. Larger, deferred
 
@@ -434,8 +435,9 @@ game PR second.
   replaces the swing-IMP variant. *Call explanations shipped 2026-12-05:*
   every call in the auction and the call picker says what it means, with
   alerts, and a partnership can play the Forcing 1♣ instead of Standard
-  American. Par, a faster solver and a daily board are the Bridge plan's
-  later steps (plan in the PR that shipped Teams).
+  American. *DDS solver and par shipped 2026-12-05* (`modules/ddsSolver.ts`:
+  best cards, the DD table, par). Next: the solo daily board, one deal a day
+  for everyone, played with bots and scored against par.
 
 ---
 
