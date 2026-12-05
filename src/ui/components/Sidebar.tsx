@@ -3,7 +3,7 @@
 // Extra panels (the local shortcuts legend) go in as children.
 
 import type { ReactNode } from 'react';
-import type { GameDef, HandState, MatchState, SeatIndex } from '../../core/types.js';
+import type { BiddingAgreements, GameDef, HandState, MatchState, SeatIndex } from '../../core/types.js';
 import { scoreboardKind, type GameId } from '../data/gameCatalog.js';
 import { AuctionLedger } from './AuctionLedger.js';
 import { BagsBadge } from './BagsBadge.js';
@@ -21,10 +21,12 @@ interface SidebarProps {
   readonly viewerSeat: SeatIndex;
   /** The <aside>'s classes: the grid order differs between the two layouts. */
   readonly className: string;
+  /** Bridge: the partnerships' bidding systems, for the auction's explanations. */
+  readonly agreements?: BiddingAgreements;
   readonly children?: ReactNode;
 }
 
-export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, className, children }: SidebarProps) {
+export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, className, agreements, children }: SidebarProps) {
   const board = scoreboardKind[gameId];
   const scores = match.cumulativeScores as readonly [number, number, number, number];
   // Auction ledger: live calls during the auction, the preserved record after.
@@ -46,6 +48,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           contract={hand.contract ?? null}
           toCall={hand.phase.kind === 'auction' ? hand.phase.toCall : null}
           complete={hand.phase.kind !== 'auction'}
+          {...(agreements ? { agreements } : {})}
         />
       )}
       {board === 'tricks' && <TricksBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />}

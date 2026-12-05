@@ -15,6 +15,7 @@
 // and a game snapshot that fails its shape check is dropped on its own, so a
 // corrupt match never costs the player their settings or lobby address.
 
+import type { BiddingSystemId as BridgeSystemId } from '../../core/types.js';
 import type { HandState, MatchState } from '../../core/types.js';
 import { gameById, isGameId } from '../../games/index.js';
 import type { GameId } from './gameCatalog.js';
@@ -75,6 +76,12 @@ export interface SettingsSnapshot {
   readonly remoteRole: RemoteRole;
   /** The name the others at a remote table see (R23); empty = "Seat N". Sent on join / rejoin. */
   readonly remoteName: string;
+  /**
+   * Bridge: the bidding system your partnership (South and North) plays at a
+   * local table — the bots bid it and the auction explains it. East-West play
+   * Standard American. Absent in older saves: Standard American.
+   */
+  readonly bridgeSystem?: BridgeSystemId;
 }
 
 export interface MatchSnapshot {
@@ -387,7 +394,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     typeof merged.targetScore === 'number' && Number.isFinite(merged.targetScore)
       ? merged.targetScore
       : undefined;
-  const { targetScore: _dropped, ...rest } = merged;
+  const { targetScore: _dropped, bridgeSystem: rawSystem, ...rest } = merged;
   void _dropped;
   return {
     ...(rest as unknown as SettingsSnapshot),
@@ -403,6 +410,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     mode: merged.mode === 'remote' && typeof merged.remoteUrl === 'string' && merged.remoteUrl.trim() !== '' ? 'remote' : 'local',
     remoteRole: merged.remoteRole === 'spectator' ? 'spectator' : 'seated',
     remoteName: typeof merged.remoteName === 'string' ? merged.remoteName.slice(0, 64) : '',
+    ...(rawSystem !== undefined ? { bridgeSystem: rawSystem === 'forcingClub' ? 'forcingClub' : 'sa' } : {}),
   };
 }
 

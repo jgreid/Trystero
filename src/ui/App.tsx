@@ -7,6 +7,7 @@
 // under `components/` so RemoteApp can adopt the same chrome without
 // reaching into App.tsx.
 
+import type { BiddingAgreements } from '../core/types.js';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   GAME_CATALOG,
@@ -280,9 +281,15 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // bots play the rest out at once). The request lasts for this match only.
   const [skipToResult, setSkipToResult] = useState(false);
 
+  // Bridge: South-North play the system chosen in Settings; East-West play
+  // Standard American. The bots bid it and the auction explains it.
+  const bridgeSystem = settings.bridgeSystem ?? 'sa';
+  const agreements = useMemo<BiddingAgreements>(() => ({ systems: [bridgeSystem, 'sa'] }), [bridgeSystem]);
+
   const { match, hand, log, submit, advance, reset, stepOnce, resetStats, trickHoldActive, dealSeed, otherTablePending } = useMatch({
     def,
     seats: settings.seats,
+    agreements,
     ...(urlSeed !== null ? { seed: urlSeed } : {}),
     botSpeed: settings.botSpeed,
     // A board count (Bridge (Teams)) only takes one of its own presets: a
@@ -536,6 +543,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             onBid={handleHumanBid}
             onCall={handleHumanCall}
             onTrumpCall={handleHumanTrumpCall}
+            agreements={agreements}
           />
           {observationMode && (
             <ObservationPanel
@@ -604,6 +612,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           playerNames={playerNames}
           viewerSeat={viewerSeat}
           className="order-3 space-y-3 lg:order-3"
+          agreements={agreements}
         >
           <ShortcutsHint />
         </Sidebar>

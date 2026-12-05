@@ -22,7 +22,7 @@
 // It exists so a future or third-party bot with a bug degrades to legal play
 // instead of freezing the table.
 
-import type { Call, Card, GameDef, HandState, Move, PRNG, SeatIndex, TrumpCall } from './types.js';
+import type { BiddingAgreements, Call, Card, GameDef, HandState, Move, PRNG, SeatIndex, TrumpCall } from './types.js';
 import { fallbackBid, teamOf } from './types.js';
 import { applyMove } from './engine.js';
 import { legalCalls } from '../modules/auction.js';
@@ -36,6 +36,8 @@ export interface MoveContext {
   readonly def: GameDef;
   readonly seat: SeatIndex;
   readonly rng: PRNG;
+  /** Auction games: the partnerships' bidding systems (public). Absent: the default system. */
+  readonly agreements?: BiddingAgreements;
 }
 
 /**

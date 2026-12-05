@@ -2,13 +2,18 @@
 // `chooseBid` / `choosePass`. The engine never branches on strategy id;
 // it asks the strategy to choose.
 
-import type { Call, Card, GameDef, HandState, PRNG, SeatIndex, TrumpCall } from '../core/types.js';
+import type { BiddingAgreements, Call, Card, GameDef, HandState, PRNG, SeatIndex, TrumpCall } from '../core/types.js';
 
 export interface BotContext {
   readonly state: HandState;
   readonly def: GameDef;
   readonly seat: SeatIndex;
   readonly rng: PRNG;
+  /**
+   * The partnerships' bidding systems (Bridge). Public, like a convention
+   * card. Absent: every side plays Standard American, as before.
+   */
+  readonly agreements?: BiddingAgreements;
 }
 
 export interface BotStrategy {

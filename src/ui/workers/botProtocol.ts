@@ -9,6 +9,7 @@ import { BOTS, strategistBot, type Reasoning } from '../../bots/index.js';
 import { chooseMoveForPhase } from '../../core/botMove.js';
 import { gameById } from '../../games/index.js';
 import { mulberry32 } from '../../modules/prng.js';
+import type { BiddingAgreements } from '../../bots/bridgeSystems.js';
 
 export interface BotRequest {
   readonly id: number;
@@ -18,6 +19,8 @@ export interface BotRequest {
   readonly seat: SeatIndex;
   /** The seat's PRNG state word (`SeedablePRNG.state()`). */
   readonly rngState: number;
+  /** Bridge bidding systems (plain data); absent = Standard American. */
+  readonly agreements?: BiddingAgreements;
 }
 
 export type BotReply =
@@ -46,7 +49,13 @@ export function runBotRequest(req: BotRequest): BotReply {
   try {
     const { strategy, def } = resolve(req);
     const rng = mulberry32(req.rngState);
-    const move = chooseMoveForPhase(strategy, { state: req.state, def, seat: req.seat, rng });
+    const move = chooseMoveForPhase(strategy, {
+      state: req.state,
+      def,
+      seat: req.seat,
+      rng,
+      ...(req.agreements ? { agreements: req.agreements } : {}),
+    });
     const reasoning = req.strategyId === strategistBot.id ? (strategistBot.lastReasoning.get(req.seat) ?? null) : null;
     return { id: req.id, ok: true, move, rngState: rng.state(), reasoning };
   } catch (err) {

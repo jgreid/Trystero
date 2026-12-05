@@ -47,8 +47,10 @@ const BUDGETS: readonly Budget[] = [
   { pattern: /^bridgePlay-.*\.js$/, maxKbGz: 6, description: 'Bridge card play + DD solver (lazy)' },
   // The bot Web Worker (E9): the engine, every game and every bot, plus the
   // Bridge solver it loads on its own side. ~23 KB gz when it was added. It
-  // loads on the first bot turn, off the first-paint path.
-  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 28, description: 'Bot Web Worker' },
+  // loads on the first bot turn, off the first-paint path. Raised 28 → 29 KB
+  // (2026-12-05) for a second Bridge bidding system (the Forcing 1♣, ~1.4 KB gz):
+  // bidding is bot code and the worker is where bots run.
+  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 29, description: 'Bot Web Worker' },
   { pattern: /\.css$/, maxKbGz: 8, description: 'CSS bundle' },
   { pattern: /\.js$/, maxKbGz: 30, description: 'Other lazy chunks (catch-all)' },
 ];

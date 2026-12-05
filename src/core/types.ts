@@ -177,6 +177,18 @@ export type Call =
   | { readonly kind: 'double' }
   | { readonly kind: 'redouble' };
 
+/**
+ * A partnership's bidding system in an auction game: an agreement both sides
+ * may read (a convention card), so it is public. The bots define what each id
+ * means (src/bots/bridgeSystems.ts); the engine never reads it.
+ */
+export type BiddingSystemId = 'sa' | 'forcingClub';
+
+/** Each partnership's system, indexed by side (0 = the first pair, 1 = the second). */
+export interface BiddingAgreements {
+  readonly systems: readonly [BiddingSystemId, BiddingSystemId];
+}
+
 /** A call tagged with the seat that made it. The auction's ordered history is `SeatedCall[]`. */
 export interface SeatedCall {
   readonly seat: SeatIndex;

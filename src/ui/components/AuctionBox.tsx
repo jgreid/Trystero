@@ -1,10 +1,14 @@
 // Human auction UI for Bridge. A level×strain grid plus Pass / Double /
 // Redouble, every control gated on the engine's legal-call set (via
 // modules/auction.legalCalls) so the affordance matches what applyMove accepts.
-// Shows the standing contract so the bidder knows what they're raising over.
+// Shows the standing contract so the bidder knows what they're raising over,
+// and, while a call is hovered or focused, what that call would mean under the
+// player's own system (bridgeExplain.describeCall) — the same words the
+// auction ledger will show for it once made.
 
-import { useMemo } from 'react';
-import type { Call, GameDef, HandState, SeatIndex, StandardSuit, Strain } from '../../core/types.js';
+import { useMemo, useState } from 'react';
+import type { BiddingAgreements, Call, GameDef, HandState, SeatIndex, StandardSuit, Strain } from '../../core/types.js';
+import { useCallExplainer } from '../hooks/useCallExplainer.js';
 import { teamOf } from '../../core/types.js';
 import { legalCalls } from '../../modules/auction.js';
 import { SUIT_COLOR } from '../data/cardLabels.js';
@@ -34,10 +38,25 @@ interface AuctionBoxProps {
   readonly seat: SeatIndex;
   readonly onCall: (call: Call) => void;
   readonly label?: string;
+  /** The partnerships' bidding systems, for "this call would mean …". Absent: Standard American. */
+  readonly agreements?: BiddingAgreements;
 }
 
-export function AuctionBox({ def, state, seat, onCall, label }: AuctionBoxProps) {
+export function AuctionBox({ def, state, seat, onCall, label, agreements }: AuctionBoxProps) {
   const phase = state.phase.kind === 'auction' ? state.phase : null;
+  const [preview, setPreview] = useState<Call | null>(null);
+  const describeCall = useCallExplainer();
+  const previewMeaning = useMemo(() => {
+    if (!phase || preview === null || !describeCall) return null;
+    const calls = [...phase.calls, { seat, call: preview }];
+    return describeCall(calls, calls.length - 1, agreements, def.partnerships);
+  }, [describeCall, phase, preview, seat, agreements, def.partnerships]);
+  const hoverProps = (call: Call) => ({
+    onMouseEnter: () => setPreview(call),
+    onMouseLeave: () => setPreview(null),
+    onFocus: () => setPreview(call),
+    onBlur: () => setPreview(null),
+  });
 
   const legalKeys = useMemo(() => {
     if (!phase || !def.partnerships) return new Set<string>();
@@ -91,6 +110,7 @@ export function AuctionBox({ def, state, seat, onCall, label }: AuctionBoxProps)
                   type="button"
                   disabled={!enabled}
                   onClick={() => onCall(call)}
+                  {...hoverProps(call)}
                   aria-label={`Bid ${level} ${STRAIN_WORD[strain]}${enabled ? '' : ' (not available)'}`}
                   className={btn(enabled)}
                   style={{
@@ -125,6 +145,7 @@ export function AuctionBox({ def, state, seat, onCall, label }: AuctionBoxProps)
               type="button"
               disabled={!enabled}
               onClick={() => onCall(call)}
+              {...hoverProps(call)}
               aria-label={`${text}${enabled ? '' : ' (not available)'}`}
               className={btn(enabled)}
               style={{
@@ -139,6 +160,25 @@ export function AuctionBox({ def, state, seat, onCall, label }: AuctionBoxProps)
             </button>
           );
         })}
+      </div>
+
+      <div
+        className="min-h-[2.5em] max-w-[280px] text-center text-[12px] leading-snug"
+        aria-live="polite"
+        style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
+      >
+        {previewMeaning && preview && previewMeaning.text ? (
+          <>
+            {previewMeaning.alert && (
+              <span className="mr-1 text-[10px] font-bold uppercase tracking-wider" style={{ color: '#e0a030' }}>
+                alert
+              </span>
+            )}
+            {previewMeaning.text}
+          </>
+        ) : (
+          <span style={{ color: 'var(--t-text-fade)' }}>Point at a call to see what it would tell partner.</span>
+        )}
       </div>
     </div>
   );

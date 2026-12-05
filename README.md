@@ -72,6 +72,10 @@ src/
 │   ├── strategist.ts    — IS-MCTS with tree reuse + optional timeBudgetMs; reasoning-peek API
 │   ├── bridgeBidder.ts  — constructive Standard-American auction bidding
 │   ├── bridgePersona.ts — playing-style dials (Standard / Dasher / Anchor)
+│   ├── bridgeSystems.ts — bidding systems per partnership (Standard American, Forcing 1♣)
+│   ├── bridgeForcingClub.ts — the Forcing 1♣: its bids and their explanations side by side
+│   ├── bridgeExplain.ts — describeCall: what each call means, alerts on artificial calls
+│   ├── bridgeAuctionView.ts — the auction as one seat sees it (shared by the three above)
 │   ├── bridgePlay.ts    — double-dummy PIMC card play (uses modules/doubleDummy)
 │   ├── bridgePlayLoader.ts — lazy import of bridgePlay (its own chunk); the Strategist's `prepare`
 │   ├── bridgeDeclarer.ts— declarer/defense heuristics layered on the solver
