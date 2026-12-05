@@ -177,7 +177,11 @@ describe('determinize: Whist flipped trump', () => {
 
 describe('determinize: Whist flipped trump over a reconstructed wire view (K5)', async () => {
   const { applyMove, dealHand, makeMatch } = await import('../src/core/engine.js');
-  const { whist, diminishingWhist } = await import('../src/games/index.js');
+  const { whist, diminishingWhist: dw } = await import('../src/games/index.js');
+  const { withHouseRules } = await import('../src/sim/runner.js');
+  // Diminishing Whist turns its trump from the stock by default; its
+  // dealer-keeps-trump house rule is the Whist-family path this test covers.
+  const diminishingWhist = withHouseRules(dw, { dealerKeepsTrump: true });
   const { projectHandFor } = await import('../src/wire/view.js');
   const { reconstructStateFromPlayerView } = await import('../src/wire/reconstruct.js');
   const roundTrip = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;

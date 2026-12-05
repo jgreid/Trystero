@@ -180,7 +180,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
     ),
     concepts: [
       { num: '01', text: 'Hand sizes follow 7-6-5-4-3-2-1 then loop.' },
-      { num: '02', text: "Trump is the dealer's last card, flipped at deal." },
+      { num: '02', text: "Trump is the top card of the stock, turned at the deal: nobody holds it. (House rule: the dealer's own last card, as in Whist.)" },
       { num: '03', text: 'Score = tricks won, cumulative. First to 14 tricks wins.' },
       {
         num: '04',

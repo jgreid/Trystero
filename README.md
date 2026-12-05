@@ -59,7 +59,8 @@ src/
 │   ├── index.ts        — GAMES registry (typed ids) + ALL_GAMES + gameById
 │   ├── phases.ts       — shared phase constructors (fresh trick play, bidding, flipped-trump initial state)
 │   ├── sloppySeconds.ts, whist.ts, ohHell.ts, hearts.ts, wizard.ts
-│   ├── diminishingWhist.ts — variable hand size, 7→1 cycle
+│   ├── diminishingWhist.ts — variable hand size, 7→1 cycle, trump turned from the stock
+│                         (house rule: the dealer's last card)
 │   ├── spades.ts       — partnerships, fixed trump, spades-broken, nil, sandbags
 │   ├── bridge.ts       — auction, dummy, contract scoring, vulnerability; + Bridge (Teams) variant
 │   ├── euchre.ts       — 24 cards, bowers (`ranking`), trump selection with stick-the-dealer, 1/2/euchred to 10;

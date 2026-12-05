@@ -34,6 +34,9 @@
 // Tactician (the tournament rows play one against every bot), when the
 // Sloppy Seconds Tactician began looking one trick ahead and scoring the
 // expected end-of-hand standings (bots/ssLookahead.ts). No other row moved.
+// Re-recorded on purpose 2026-12-05: the eleven Diminishing Whist rows, when
+// its trump came to be turned from the stock instead of being the dealer's
+// last card (the dealer won 44.5 % of hands). No other row moved.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../src/games/index.js';
@@ -178,17 +181,17 @@ const GOLDEN: Record<string, string> = {
   'ui wizard tactician': '65e09c30',
   'ui wizard random': '0e1df1c9',
   'ui wizard saboteur': '91e271f7',
-  'fixtures diminishingWhist tactician': 'd9e231b9',
-  'fixtures diminishingWhist random': '5e3bb03d',
-  'fixtures diminishingWhist saboteur+tactician': 'b544e1d3',
-  'fixtures diminishingWhist specialist': 'd9e231b9',
-  'tournament diminishingWhist tactician': '2b988437',
-  'tournament diminishingWhist random': '2b988437',
-  'tournament diminishingWhist saboteur': '1e87bc89',
-  'tournament diminishingWhist specialist': '2b988437',
-  'ui diminishingWhist tactician': '7c281cdc',
-  'ui diminishingWhist random': '727add2c',
-  'ui diminishingWhist saboteur': 'c20737fd',
+  'fixtures diminishingWhist tactician': 'db15ed37',
+  'fixtures diminishingWhist random': 'be445f19',
+  'fixtures diminishingWhist saboteur+tactician': 'b07610d9',
+  'fixtures diminishingWhist specialist': 'db15ed37',
+  'tournament diminishingWhist tactician': 'ed75c84f',
+  'tournament diminishingWhist random': 'daecf4cd',
+  'tournament diminishingWhist saboteur': '46257d91',
+  'tournament diminishingWhist specialist': 'ed75c84f',
+  'ui diminishingWhist tactician': 'f9d3b62c',
+  'ui diminishingWhist random': 'c1004510',
+  'ui diminishingWhist saboteur': 'a9ec17c3',
   'fixtures spades tactician': '48a7b801',
   'fixtures spades random': 'c8dcce8c',
   'fixtures spades saboteur+tactician': '4155ce25',
