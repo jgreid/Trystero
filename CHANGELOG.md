@@ -10,6 +10,30 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Added — Bridge: the DDS double-dummy solver, and par (2026-12-05)
+
+- **Stronger card play.** The Strategist's Bridge play (PIMC) now solves each
+  sampled layout with DDS, the standard double-dummy solver, compiled to
+  WebAssembly (npm `bridge-dds`, Apache-2.0), wrapped in
+  `modules/ddsSolver.ts`. A full 13-card deal solves in ~20 ms, so the bot
+  searches from the opening lead instead of playing the Tactician's card until
+  seven cards are left. Measured with `bench/bridge-play-ab.ts`: **+2.31 ± 0.51
+  IMPs a board** (300 boards duplicate, 20 worlds a decision, 218 swung) for
+  PIMC+DDS over PIMC with the in-house endgame solver, at 78 ms a decision
+  against 39. The in-house solver (`modules/doubleDummy.ts`) stays as the
+  fallback when the wasm cannot load, and is what Node-side code uses.
+- **Par and the double-dummy table** (`ddsPar`, `ddsTable`): what each side
+  makes in each strain, and the par score for the dealer and vulnerability.
+  Nothing shows them yet; they are for the daily board.
+- The wasm loads with the bot's Bridge play chunk (`bridgePlayLoader.ts`), in
+  its own lazy `dds-*` chunk (~176 KB gz, budget 185) in the page and the bot
+  worker (`worker.format: 'es'` so the worker can split it). Off the first-paint
+  path; nothing loads until a Bridge bot plays a card.
+
+Covered by `tests/ddsSolver.test.ts`: DDS agrees with the in-house solver on
+60 random endings (values and the set of best cards, notrump and trumps, 0–3
+cards on the trick); the table's seat and strain mapping; par the same
+whoever deals, and a fixed deal's par; PIMC searches at the opening lead.
 ### Added — the whole hand, after every hand (2026-12-05)
 
 - The hand summary now ends with **"The whole hand"**: all four hands as they

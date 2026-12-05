@@ -48,6 +48,10 @@ const BUDGETS: readonly Budget[] = [
   // lead/declarer heuristics), dynamically imported by bridgePlayLoader.ts:
   // ~4.3 KB gz when it was split out of the main chunk.
   { pattern: /^bridgePlay-.*\.js$/, maxKbGz: 6, description: 'Bridge card play + DD solver (lazy)' },
+  // DDS, the WebAssembly double-dummy solver (npm bridge-dds, wasm inlined as
+  // base64), split out by vite.config.ts and loaded with the Bridge card play:
+  // ~176 KB gz when it was added (2026-12-05). Never on the first-paint path.
+  { pattern: /^dds-.*\.js$/, maxKbGz: 185, description: 'DDS double-dummy solver, wasm (lazy)' },
   // The bot Web Worker (E9): the engine, every game and every bot, plus the
   // Bridge solver it loads on its own side. ~23 KB gz when it was added. It
   // loads on the first bot turn, off the first-paint path. Raised 28 → 29 KB

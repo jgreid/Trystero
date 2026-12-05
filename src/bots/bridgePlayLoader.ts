@@ -9,8 +9,13 @@
 // A caller that cannot wait still gets a legal move: until the module is in,
 // the Strategist plays the Tactician's card for a double-dummy game.
 
+// The DDS WebAssembly solver (modules/ddsSolver.ts) loads alongside: the
+// module counts as loaded once both have arrived, or DDS has failed (PIMC
+// then keeps the in-house endgame solver).
+
 // A type-only import is erased at build time, so it adds no static edge.
 import type * as BridgePlay from './bridgePlay.js';
+import { loadDdsSolver } from '../modules/ddsSolver.js';
 
 type BridgePlayModule = typeof BridgePlay;
 
@@ -32,8 +37,8 @@ export function bridgePlayIfLoaded(): BridgePlayModule | null {
 export function loadBridgePlay(): Promise<BridgePlayModule> {
   if (loaded) return Promise.resolve(loaded);
   if (!pending) {
-    pending = import('./bridgePlay.js').then(
-      (mod) => {
+    pending = Promise.all([import('./bridgePlay.js'), loadDdsSolver()]).then(
+      ([mod]) => {
         loaded = mod;
         return mod;
       },
