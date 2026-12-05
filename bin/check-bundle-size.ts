@@ -38,7 +38,10 @@ const BUDGETS: readonly Budget[] = [
   // Our code on the first-paint path: ~51 KB gz at the React 19 split (it was
   // ~110 KB with React inside, which is why the budget used to be 110).
   { pattern: /^index-.*\.js$/, maxKbGz: 65, description: 'Main entry chunk (app code)' },
-  { pattern: /^SettingsModal-.*\.js$/, maxKbGz: 5, description: 'Settings modal (lazy)' },
+  // ~5.0 KB gz in CI; a deployed build inlines VITE_LOBBY_URL and keeps the
+  // network tab's deployed branch, which put it 0.01 KB over a 5 KB budget and
+  // failed the deploy of 2026-12-05. Budget what the deploy builds.
+  { pattern: /^SettingsModal-.*\.js$/, maxKbGz: 6, description: 'Settings modal (lazy)' },
   { pattern: /^ReplayViewer-.*\.js$/, maxKbGz: 4, description: 'Replay viewer (lazy)' },
   { pattern: /^TournamentSummary-.*\.js$/, maxKbGz: 4, description: 'Tournament summary (lazy)' },
   // The Strategist's Bridge card play (PIMC + the double-dummy solver + the

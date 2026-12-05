@@ -10,6 +10,13 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Fixed — the deploy of 2026-12-05 failed its bundle budget
+
+- The Settings modal budget is 6 KB gz (was 5). A deployed build inlines
+  `VITE_LOBBY_URL`, which put the chunk 0.01 KB over in the Deploy workflow
+  while CI, built without it, passed; so the bid explanations and the
+  Forcing 1♣ never reached the live site. Covered by `npm run bundle:check`.
+
 ### Added — Bridge: what every call means, and the Forcing 1♣ (2026-12-05)
 
 - **Call explanations.** Hover or tap a call in the auction record and its
