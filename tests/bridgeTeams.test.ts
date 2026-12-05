@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../src/core/engine.js';
 import { isDealOf, playReferenceTable, referenceSeed } from '../src/core/reference.js';
 import type { HandState, ReferenceResult } from '../src/core/types.js';
-import { bridge, bridgeImps } from '../src/games/bridge.js';
+import { bridge, bridgeImps, describeBridgeResult } from '../src/games/bridge.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { impsFromDiff } from '../src/modules/scoring.js';
 import { tacticianBot } from '../src/bots/index.js';
@@ -132,5 +132,34 @@ describe('drivers attach the other table', () => {
     const s = playOut(bridgeImps, BOTS, deal(17), standardRngPool(17));
     if (s.phase.kind !== 'scoring') throw new Error('not scored');
     expect((s.phase.result.breakdown[0] as { comparedWith?: string }).comparedWith).toBe('table');
+  });
+});
+
+describe('describeBridgeResult: the other table’s one-line summary', () => {
+  const base = playHere(deal(19), 19);
+  const card = base.completedTricks[0]!.plays[0]!.card;
+  // Declarer (S) holds ten tricks' worth of won cards; the rest hold none.
+  const tenTricks = [Array<typeof card>(40).fill(card), [], [], []] as unknown as HandState['wonCards'];
+  const scoredWith = (raw: [number, number, number, number]): HandState['phase'] => ({
+    kind: 'scoring',
+    result: { handScores: raw, raw, floored: [false, false, false, false], breakdown: [{}, {}, {}, {}] },
+  });
+  const board = (doubling: 'none' | 'doubled' | 'redoubled', phase: HandState['phase']): HandState => ({
+    ...base,
+    contract: { level: 4, strain: 'spades', doubling, declarer: 0, dummy: 2 },
+    wonCards: tenTricks,
+    phase,
+  });
+
+  it('names the contract, doubling, declarer, tricks and the N-S result with its sign', () => {
+    expect(describeBridgeResult(board('none', scoredWith([620, 0, 620, 0])))).toBe('4♠ by S, 10 tricks, +620 N-S');
+    expect(describeBridgeResult(board('doubled', scoredWith([0, 200, 0, 200])))).toBe('4♠X by S, 10 tricks, −200 N-S');
+    expect(describeBridgeResult(board('redoubled', scoredWith([0, 0, 0, 0])))).toBe('4♠XX by S, 10 tricks, 0 N-S');
+  });
+
+  it('reads an unscored board as no score yet, and no contract as passed out', () => {
+    expect(describeBridgeResult(board('none', { kind: 'complete' } as unknown as HandState['phase']))).toBe('4♠ by S, 10 tricks, 0 N-S');
+    const { contract: _c, ...noContract } = base;
+    expect(describeBridgeResult(noContract)).toBe('Passed out');
   });
 });
