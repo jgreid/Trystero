@@ -6,6 +6,7 @@
 //   npm run lab -- --strategist          # add the Strategist (40 iterations) to the skill ladder
 //   npm run lab -- --json lab.json       # also write every report as JSON
 //   npm run lab -- --write-baseline      # record lab/baselines/<game>.json
+//   npm run lab -- euchre --rule=dealersPartnerPasses   # a house rule on (`--rule=id=off`: off)
 //   npm run lab -- --check               # compare with lab/baselines; exit 1 when a metric
 //                                        # moved by more than 3 combined standard errors
 //
@@ -21,6 +22,7 @@ import { GAMES } from '../src/games/index.js';
 import { forecasterBot, makeStrategistBot, randomBot, tacticianBot } from '../src/bots/index.js';
 import { prepareBots, type BotStrategy } from '../src/bots/types.js';
 import { compareReports, renderReport, runLab, type LabOptions, type LabReport } from '../src/sim/lab.js';
+import { houseRuleArgs, withHouseRules } from '../src/sim/runner.js';
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(`--${name}`);
@@ -41,7 +43,20 @@ if (unknown.length) {
   console.error(`Unknown game(s): ${unknown.join(', ')}. Known: ${Object.keys(GAMES).join(', ')}`);
   process.exit(2);
 }
-const games = (gameArgs.length ? gameArgs : Object.keys(GAMES)).map((id) => GAMES[id as keyof typeof GAMES]!);
+const rules = houseRuleArgs(args);
+// A --rule applies to the games that declare it; naming one no game here has is an error.
+for (const id of Object.keys(rules)) {
+  const picked = gameArgs.length ? gameArgs : Object.keys(GAMES);
+  if (!picked.some((g) => GAMES[g as keyof typeof GAMES]!.houseRules?.some((r) => r.id === id))) {
+    console.error(`No selected game has the house rule "${id}".`);
+    process.exit(2);
+  }
+}
+const games = (gameArgs.length ? gameArgs : Object.keys(GAMES)).map((id) => {
+  const def = GAMES[id as keyof typeof GAMES]!;
+  const mine = Object.fromEntries(Object.entries(rules).filter(([r]) => def.houseRules?.some((h) => h.id === r)));
+  return withHouseRules(def, mine);
+});
 
 const quick = flag('quick');
 const options: LabOptions = {

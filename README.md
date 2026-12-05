@@ -20,8 +20,8 @@ A platform for trick-taking card games. TypeScript engine + Vite/React UI + a se
 src/
 ├── index.ts            — public barrel (pinned by tests/barrel.test.ts)
 ├── core/
-│   ├── types.ts        — GameDef, HandState, HandPhase (discriminated), Move
-│   ├── engine.ts       — dealHand, applyMove, finalizeHand, makeMatch
+│   ├── types.ts        — GameDef (incl. `houseRules`), HandState, HandPhase (discriminated), Move
+│   ├── engine.ts       — dealHand, applyMove, finalizeHand, makeMatch (resolves house rules per match)
 │   └── botMove.ts      — the one bot driver (chooseMoveForPhase) + its safety net:
 │                         fallbackMove / legalizeBotMove
 ├── modules/
@@ -37,7 +37,7 @@ src/
 │   │                     ranking, the 6–10 auction where a pass is final, Avondale scoring, the 490 cap
 │   ├── scoring.ts      — composable scoring stages (trickCount, ohHellBidPayoff, bridge*, spades*, euchre*, …)
 │   ├── memory.ts       — table-memory inference (voids, points remaining)
-│   ├── ssScoring.ts    — per-card scorers shared by Tactician and Saboteur
+│   ├── ssScoring.ts    — Sloppy Seconds per-card scorers (Saboteur; the Tactician's rollout card)
 │   ├── determinize.ts  — void-respecting determinization for MC bots
 │   ├── simulator.ts    — simulateToScoring: drives applyMove with policies
 │   ├── auction.ts      — Bridge auction state machine (legal calls, declarer); protocolLegalCalls for any auction
@@ -47,7 +47,8 @@ src/
 │                         the full DD table and par; loaded with the PIMC player, doubleDummy is the fallback
 ├── sim/
 │   ├── runner.ts       — the one headless game loop (actorOf, standardRngPool, playHand, playMatch):
-│                         real matches (dealer rotates, hand number advances) for tests, bench, tournament
+│                         real matches (dealer rotates, hand number advances) for tests, bench, tournament;
+│                         withHouseRules / `--rule=` for the Lab and Arena
 │   ├── lab.ts          — the Playtest Lab: game-health metrics per GameDef (skill, luck, seat edge,
 │                         dead and consequential decisions, match shape) + report comparison
 │   ├── arena.ts        — the Bot Arena: duplicate-format A/B of a candidate bot vs a baseline,
@@ -58,11 +59,14 @@ src/
 │   ├── index.ts        — GAMES registry (typed ids) + ALL_GAMES + gameById
 │   ├── phases.ts       — shared phase constructors (fresh trick play, bidding, flipped-trump initial state)
 │   ├── sloppySeconds.ts, whist.ts, ohHell.ts, hearts.ts, wizard.ts
-│   ├── diminishingWhist.ts — variable hand size, 7→1 cycle
+│   ├── diminishingWhist.ts — variable hand size, 7→1 cycle, trump turned from the stock
+│                         (house rule: the dealer's last card)
 │   ├── spades.ts       — partnerships, fixed trump, spades-broken, nil, sandbags
 │   ├── bridge.ts       — auction, dummy, contract scoring, vulnerability; + Bridge (Teams) variant
-│   ├── euchre.ts       — 24 cards, bowers (`ranking`), trump selection with stick-the-dealer, 1/2/euchred to 10
-│   ├── knockoutWhist.ts — 7→1 cards, unequal deals (`dealSizes`), the namer, dog's life, elimination
+│   ├── euchre.ts       — 24 cards, bowers (`ranking`), trump selection with stick-the-dealer, 1/2/euchred to 10;
+│                         house rule: dealer's partner can't order up
+│   ├── knockoutWhist.ts — 7→1 cards, unequal deals (`dealSizes`), the namer (a tie turns trump), dog's life,
+│                         elimination
 │   ├── ninetyNine.ts   — three players (`seatCount: 3`, seat 3 an empty chair), bid by discard
 │                         (a `discard` pass), hidden bids, declare / reveal premiums
 │   └── fiveHundred.ts  — 43 cards with the joker, an auction, the kitty, Avondale scoring, win by a made bid
@@ -73,6 +77,7 @@ src/
 │   ├── reward.ts        — terminal reward for the search bots (per-seat / per-side)
 │   ├── random.ts        — uniform legal pick (hook-aware bid)
 │   ├── saboteur.ts      — adversarial floor; shares ssScoring with Tactician
+│   ├── ssLookahead.ts   — the Sloppy Seconds Tactician: one trick ahead, scored by expected second places
 │   ├── tactician.ts     — memory-aware, dispatches on botHints.tacticianStyle; partner-aware in
 │   │                      partnership games (team bids, nil cover, bag ducking; ROADMAP 5)
 │   ├── partnership.ts   — both teams' contracts read off the table, for the rule-based bots

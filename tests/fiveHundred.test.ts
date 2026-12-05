@@ -394,7 +394,7 @@ describe('Five Hundred def edges (deal guard, leader without a contract)', () =>
     const deck = buildDeck(fiveHundred.deck);
     const empty: SeatTuple<readonly Card[]> = [[], [], [], []];
     expect(() =>
-      fiveHundred.initialHandState({ deck, hands: empty, dealer: 0, handSize: 10, handNumber: 1, dealt: deck.length - 2 }),
+      fiveHundred.initialHandState({ deck, hands: empty, dealer: 0, handSize: 10, handNumber: 1, dealt: deck.length - 2, houseRules: {} }),
     ).toThrow(/no kitty/);
   });
 

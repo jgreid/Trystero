@@ -28,6 +28,9 @@ export const EUCHRE_24: DeckConfig = { rankRange: [9, 14] };
 
 const HAND_SIZE = 5;
 
+/** House rule id: in round 1 the dealer's partner may only pass. */
+export const DEALERS_PARTNER_PASSES = 'dealersPartnerPasses';
+
 export const euchre: GameDef = {
   id: 'euchre',
   name: 'Euchre',
@@ -43,14 +46,24 @@ export const euchre: GameDef = {
   // The deal leaves four cards; the first of them is turned up for the
   // selection round. It is public (`flippedCard`) and out of every hand until
   // an order-up puts it in the dealer's; `flippedCardHolder` is stamped then.
-  initialHandState: ({ deck, dealer, handSize }) => {
+  houseRules: [
+    {
+      id: DEALERS_PARTNER_PASSES,
+      label: 'Dealer’s partner can’t order up',
+      description:
+        'In the first round the dealer’s partner may only pass, so the dealer’s side cannot pick up the turned card on the partner’s say-so. It trims the dealing side’s edge.',
+      default: false,
+    },
+  ],
+
+  initialHandState: ({ deck, dealer, handSize, houseRules }) => {
     const turned = deck[handSize * 4];
     if (!turned) throw new Error('euchre: no card to turn up');
     return {
       trump: { suit: null, ineligible: null, flippedCard: turned },
       breakStatus: {},
       bids: [null, null, null, null],
-      phase: trumpSelectionPhaseFor(dealer as SeatIndex),
+      phase: trumpSelectionPhaseFor(dealer as SeatIndex, { partnerPasses: houseRules[DEALERS_PARTNER_PASSES] === true }),
     };
   },
 

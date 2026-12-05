@@ -21,6 +21,7 @@ import type {
   HandPhase,
   HandScoreResult,
   HandState,
+  HouseRules,
   MatchState,
   Move,
   PassingState,
@@ -42,7 +43,10 @@ import { describeTrumpCall, isLegalTrumpCall } from '../modules/trumpSelection.j
 
 // ─── Dealing ────────────────────────────────────────────────────────────────
 
-export function makeMatch(def: GameDef, options?: { targetScore?: number }): MatchState {
+export function makeMatch(
+  def: GameDef,
+  options?: { targetScore?: number; houseRules?: Readonly<Record<string, boolean>> },
+): MatchState {
   return {
     defId: def.id,
     targetScore: options?.targetScore ?? def.defaultTargetScore,
@@ -50,7 +54,22 @@ export function makeMatch(def: GameDef, options?: { targetScore?: number }): Mat
     handNumber: 0,
     dealer: 0,
     winners: null,
+    ...(def.houseRules && def.houseRules.length > 0 ? { houseRules: resolveHouseRules(def, options?.houseRules) } : {}),
   };
+}
+
+/**
+ * Every house rule the def declares, on or off: the choice where `chosen`
+ * names it with a boolean, the rule's default otherwise. Ids the def does not
+ * declare are dropped, so a stale or hostile settings blob cannot invent one.
+ */
+export function resolveHouseRules(def: GameDef, chosen?: Readonly<Record<string, unknown>>): HouseRules {
+  const out: Record<string, boolean> = {};
+  for (const rule of def.houseRules ?? []) {
+    const pick = chosen && Object.hasOwn(chosen, rule.id) ? chosen[rule.id] : undefined;
+    out[rule.id] = typeof pick === 'boolean' ? pick : rule.default;
+  }
+  return out;
 }
 
 export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState {
@@ -103,6 +122,7 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     handNumber,
     dealt,
     ...(match.aux !== undefined ? { aux: match.aux } : {}),
+    houseRules: match.houseRules ?? resolveHouseRules(def),
   });
 
   // A def that deals straight into the `playing` phase (Whist; Hearts' every-4th
@@ -113,7 +133,13 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
   // every path, matching what `startPlaying` does after bidding/passing/auction.
   const phase: HandPhase =
     initial.phase.kind === 'playing'
-      ? { ...initial.phase, currentPlayer: holdingLeader(hands, def.firstLeader({ hands, dealer, contract: null })) }
+      ? {
+          ...initial.phase,
+          currentPlayer: holdingLeader(
+            hands,
+            def.firstLeader({ hands, dealer, contract: null, ...(match.aux !== undefined ? { aux: match.aux } : {}) }),
+          ),
+        }
       : initial.phase;
 
   assertHookRuleInvariant(def, dealer, phase);

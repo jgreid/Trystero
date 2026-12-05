@@ -199,3 +199,32 @@ export function playMatch(def: GameDef, bots: readonly BotStrategy[], seed: numb
     match,
   };
 }
+
+/**
+ * `def` with some house rules' defaults switched (`{ turnedLastTrump: false }`),
+ * so every headless caller — the Lab, the Arena, a bench — plays the variant
+ * through the ordinary `makeMatch` path. Throws on an id the def does not
+ * declare, so a typo cannot silently measure the default game.
+ */
+export function withHouseRules(def: GameDef, choices: Readonly<Record<string, boolean>>): GameDef {
+  const rules = def.houseRules ?? [];
+  for (const id of Object.keys(choices)) {
+    if (!rules.some((r) => r.id === id)) {
+      throw new Error(`withHouseRules: ${def.id} has no house rule "${id}" (has: ${rules.map((r) => r.id).join(', ') || 'none'})`);
+    }
+  }
+  if (Object.keys(choices).length === 0) return def;
+  return { ...def, houseRules: rules.map((r) => (Object.hasOwn(choices, r.id) ? { ...r, default: choices[r.id]! } : r)) };
+}
+
+/** `--rule=id` (on) and `--rule=id=off` (off) command-line arguments, as `withHouseRules` choices. */
+export function houseRuleArgs(args: readonly string[]): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  for (const a of args) {
+    if (!a.startsWith('--rule=')) continue;
+    const [id, value] = a.slice('--rule='.length).split('=');
+    if (!id) continue;
+    out[id] = value === undefined || !['off', 'false', '0', 'no'].includes(value);
+  }
+  return out;
+}

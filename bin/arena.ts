@@ -9,6 +9,7 @@
 //       # append the verdict to lab/bot-experiments.md, the append-only experiment log
 //   --json <file>   also write the report as JSON
 //   --seed <n>      base seed (default 1)
+//   --rule=<id>     play with a house rule on (`--rule=<id>=off`: off)
 //
 // Exit code: 0 keep / no difference, 1 revert, 2 usage error.
 
@@ -21,6 +22,7 @@ import { GAMES } from '../src/games/index.js';
 import { BOTS, makeStrategistBot } from '../src/bots/index.js';
 import { prepareBots, type BotStrategy } from '../src/bots/types.js';
 import { renderArena, runArena, type ArenaReport } from '../src/sim/arena.js';
+import { houseRuleArgs, withHouseRules } from '../src/sim/runner.js';
 
 const args = process.argv.slice(2);
 const valueOf = (name: string): string | undefined => {
@@ -42,7 +44,7 @@ const positional = args.filter((a, i) => {
   return !(prev?.startsWith('--') && !prev.includes('=') && valued.has(prev.slice(2)));
 });
 const gameId = positional[0] ?? usage('Name a game.');
-const def = GAMES[gameId as keyof typeof GAMES] ?? usage(`Unknown game: ${gameId}`);
+const def = withHouseRules(GAMES[gameId as keyof typeof GAMES] ?? usage(`Unknown game: ${gameId}`), houseRuleArgs(args));
 
 const iterations = Number(valueOf('strategist-iterations') ?? 0);
 const pick = (registry: Readonly<Record<string, BotStrategy>>, id: string, where: string): BotStrategy => {

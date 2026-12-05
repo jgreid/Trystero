@@ -74,6 +74,17 @@ describe('Knockout Whist: the deal', () => {
     expect(s.phase).toMatchObject({ kind: 'playing', currentPlayer: 2 });
   });
 
+  it('turns trump after a tie and lets the tied seat that won a trick last lead', () => {
+    const m = withAux({ namer: null, tieLeader: 2, out: [false, true, false, true] }, 6, 0);
+    const s = dealHand(knockoutWhist, m, mulberry32(8));
+    expect(s.handNumber).toBe(7);
+    expect(s.hands.map((h) => h.length)).toEqual([1, 0, 1, 0]);
+    const turned = s.trump.flippedCard!;
+    expect(s.trump.suit).toBe(turned.suit);
+    expect(s.hands.flat().some((c) => c.id === turned.id)).toBe(false);
+    expect(s.phase).toMatchObject({ kind: 'playing', currentPlayer: 2 });
+  });
+
   it('deals a dog one card and an out seat none', () => {
     const s = dealHand(knockoutWhist, withAux({ namer: 0, dog: [false, true, false, false], out: [false, false, false, true] }), mulberry32(5));
     expect(s.hands.map((h) => h.length)).toEqual([6, 1, 6, 0]);
@@ -138,9 +149,22 @@ describe('Knockout Whist: who stays in', () => {
     expect(m.winners).toEqual([3]);
   });
 
-  it('breaks a tie for most tricks toward the dealer’s left', () => {
+  it('names nobody on a tie for most tricks: the next trump is turned and the tied seat that won a trick last leads', () => {
+    // Seats 3 and 0 tie on two tricks; seat 0 took the later one (the fifth trick).
     const k = knockoutAux(fin(scoredHand([3, 0, 3, 0, 1, 2], { handNumber: 2, dealer: 2 })).aux);
-    expect(k.namer).toBe(3);
+    expect(k.namer).toBeNull();
+    expect(k.tieLeader).toBe(0);
+    const s = dealHand(knockoutWhist, withAux(k, 2, 2), mulberry32(4));
+    expect(s.dealer).toBe(3);
+    expect(s.trump.flippedCard).toBeDefined();
+    expect(s.phase).toMatchObject({ kind: 'playing', currentPlayer: 0 });
+  });
+
+  it('reaches the one-card hand only after a split two-card hand, so its trump is always turned', () => {
+    // A 1–1 split of hand 6: seat 1 took the second trick, so it leads hand 7.
+    const k = knockoutAux(fin(scoredHand([3, 1], { handNumber: 6, dealer: 0, inPlay: [false, true, false, true] }), { namer: 1, out: [true, false, true, false] }).aux);
+    expect(k).toMatchObject({ namer: null, tieLeader: 1 });
+    expect(dealHand(knockoutWhist, withAux(k, 6, 0), mulberry32(2)).phase).toMatchObject({ kind: 'playing', currentPlayer: 1 });
   });
 });
 
