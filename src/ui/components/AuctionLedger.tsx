@@ -5,8 +5,16 @@
 // then kept on screen for the rest of the hand from `state.auctionRecord`, so a
 // player can always see exactly who bid what — addressing "it is unclear who is
 // bidding what" and giving the dummy/contract its provenance.
+//
+// Every call says what it means (bridgeExplain.describeCall, under the caller's
+// side's system): hover a call, or tap it, and its meaning shows under the grid;
+// with nothing chosen the latest call is explained, so a bot's call reads as it
+// is made. Alerted (artificial) calls are ringed in amber, as a real table
+// would alert them.
 
-import type { Contract, SeatIndex, SeatedCall } from '../../core/types.js';
+import { useMemo, useState } from 'react';
+import type { BiddingAgreements, Contract, SeatIndex, SeatedCall } from '../../core/types.js';
+import { useCallExplainer } from '../hooks/useCallExplainer.js';
 import { seatPositionOf, type SeatPosition } from '../data/seatPosition.js';
 import { auctionColumns, auctionRows, callLabel, cellOf, finalBidIndex } from '../data/auctionLedger.js';
 
@@ -33,7 +41,13 @@ interface AuctionLedgerProps {
   readonly toCall: SeatIndex | null;
   /** True once the auction has closed (phase is no longer 'auction'). */
   readonly complete: boolean;
+  /** The partnerships' bidding systems, for the explanations. Absent: Standard American. */
+  readonly agreements?: BiddingAgreements;
 }
+
+/** The amber of an alert (artificial call), readable on both themes. */
+const ALERT = '#e0a030';
+const ALERT_TINT = 'rgba(224, 160, 48, 0.16)';
 
 export function AuctionLedger({
   calls,
@@ -43,8 +57,22 @@ export function AuctionLedger({
   contract,
   toCall,
   complete,
+  agreements,
 }: AuctionLedgerProps) {
   const columns = auctionColumns(dealer);
+  const describeCall = useCallExplainer();
+  const meanings = useMemo(
+    () => (describeCall ? calls.map((_, i) => describeCall(calls, i, agreements)) : []),
+    [describeCall, calls, agreements],
+  );
+  const [hovered, setHovered] = useState<number | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  const pickedValid = picked !== null && picked < calls.length ? picked : null;
+  // Nothing pointed at: the latest call while the auction runs, the contract's bid once it is over.
+  const fallbackIdx = complete ? finalBidIndex(calls) : calls.length > 0 ? calls.length - 1 : null;
+  const shownIdx = hovered ?? pickedValid ?? fallbackIdx;
+  const shown = shownIdx !== null ? meanings[shownIdx] : undefined;
+  const shownCall = shownIdx !== null ? calls[shownIdx] : undefined;
   const filledRows = auctionRows(calls);
   // A live auction whose call count is a multiple of four (including the
   // very first call) has no trailing empty cell, so the "…" seat-on-turn
@@ -132,22 +160,69 @@ export function AuctionLedger({
               );
             }
             const lbl = callLabel(call);
+            const idx = r * 4 + c;
+            const meaning = meanings[idx];
+            const alert = meaning?.alert ?? false;
+            const isShown = idx === shownIdx;
+            const seatLetter = COMPASS_LETTER[seatPositionOf(columns[c]!)];
             return (
-              <div
+              <button
                 key={key}
-                className="rounded-sm py-1 text-center text-[12px] font-semibold"
+                type="button"
+                className="relative rounded-sm py-1 text-center text-[12px] font-semibold"
+                aria-label={`${seatLetter} ${lbl.text}${alert ? ', alerted' : ''}: ${meaning?.text ?? ''}`}
+                aria-pressed={pickedValid === idx}
+                title={meaning?.text}
+                onMouseEnter={() => setHovered(idx)}
+                onMouseLeave={() => setHovered(null)}
+                onFocus={() => setHovered(idx)}
+                onBlur={() => setHovered(null)}
+                onClick={() => setPicked(pickedValid === idx ? null : idx)}
                 style={{
                   color: lbl.kind === 'pass' ? 'var(--t-text-fade)' : lbl.red ? '#e06666' : 'var(--t-gold-bright)',
-                  background: isFinalBid ? 'var(--t-border-soft)' : 'transparent',
-                  border: isFinalBid ? '1px solid var(--t-gold)' : '1px solid transparent',
+                  background: isShown ? 'var(--t-border-mid)' : alert ? ALERT_TINT : isFinalBid ? 'var(--t-border-soft)' : 'transparent',
+                  border: alert ? `1px solid ${ALERT}` : isFinalBid ? '1px solid var(--t-gold)' : '1px solid transparent',
+                  cursor: 'pointer',
                 }}
               >
                 {lbl.text}
-              </div>
+                {alert && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-0.5 top-0 text-[9px] font-bold"
+                    style={{ color: ALERT }}
+                  >
+                    !
+                  </span>
+                )}
+              </button>
             );
           }),
         )}
       </div>
+
+      {shown && shownCall && shown.text && (
+        <div
+          className="mt-2 rounded-sm px-2 py-1.5 text-[12px] leading-snug"
+          aria-live="polite"
+          style={{
+            color: 'var(--t-text)',
+            background: 'var(--t-border-soft)',
+            borderLeft: `3px solid ${shown.alert ? ALERT : 'var(--t-gold)'}`,
+            fontFamily: 'Outfit, sans-serif',
+          }}
+        >
+          <span className="font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+            {COMPASS_LETTER[seatPositionOf(shownCall.seat)]} {callLabel(shownCall.call).text}
+          </span>
+          {shown.alert && (
+            <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wider" style={{ color: ALERT }}>
+              alert
+            </span>
+          )}
+          <span style={{ color: 'var(--t-text-2)' }}> — {shown.text}</span>
+        </div>
+      )}
 
       <div
         className="mt-2 text-[11px]"

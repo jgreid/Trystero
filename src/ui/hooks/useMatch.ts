@@ -31,6 +31,7 @@ import { unseededPrng } from '../data/unseededPrng.js';
 import { BOTS } from '../../bots/index.js';
 import type { BotStrategy } from '../../bots/types.js';
 import { BotRunner } from '../data/botRunner.js';
+import type { BiddingAgreements } from '../../bots/bridgeSystems.js';
 import { ReferenceRunner, otherTableStrategies } from '../data/referenceRunner.js';
 import { isDealOf } from '../../core/reference.js';
 import type { BotReply } from '../workers/botProtocol.js';
@@ -63,6 +64,8 @@ export interface UseMatchOptions {
    * yield to the event loop between moves, so the page stays responsive.
    */
   readonly fastForward?: boolean;
+  /** Bridge: each partnership's bidding system, read by the bots' bidder. Absent: Standard American. */
+  readonly agreements?: BiddingAgreements;
   /** Optional snapshot to revive from. If present, dealHand is NOT called. */
   readonly snapshot?: { match: MatchState; hand: HandState; dealSeed?: number } | undefined;
   /** Called whenever (match, hand) changes — caller uses this to persist. */
@@ -177,6 +180,10 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     onBotMove,
     onBotError,
   } = opts;
+  // Read at decision time (a ref, so a change takes effect on the next call
+  // without re-running the turn driver).
+  const agreementsRef = useRef(opts.agreements);
+  agreementsRef.current = opts.agreements;
   const onBotErrorRef = useRef(onBotError);
   onBotErrorRef.current = onBotError;
 
@@ -540,6 +547,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
         state: hand,
         seat,
         rngState: botRngs.current[seat]!.state(),
+        ...(agreementsRef.current ? { agreements: agreementsRef.current } : {}),
       });
       if (reply instanceof Promise) void reply.then(finish);
       else finish(reply);

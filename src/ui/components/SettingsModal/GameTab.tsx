@@ -1,6 +1,7 @@
 // Game tab: game picker + target-score presets.
 
 import { GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
+import { BRIDGE_SYSTEMS, type BridgeSystemId } from '../../data/bridgeSystemsMeta.js';
 import { Row, selectStyle } from './primitives.js';
 
 export function GameTab({
@@ -8,12 +9,17 @@ export function GameTab({
   targetScore,
   onChangeGameId,
   onChangeTargetScore,
+  bridgeSystem = 'sa',
+  onChangeBridgeSystem,
   locked,
 }: {
   readonly gameId: GameId;
   readonly targetScore: number | undefined;
   readonly onChangeGameId: (g: GameId) => void;
   readonly onChangeTargetScore: (t: number | undefined) => void;
+  /** Bridge: your partnership's bidding system (local tables). */
+  readonly bridgeSystem?: BridgeSystemId;
+  readonly onChangeBridgeSystem?: (s: BridgeSystemId) => void;
   /** Remote mode: the room fixes the game and its target; say why instead of offering them. */
   readonly locked?: string;
 }) {
@@ -80,6 +86,23 @@ export function GameTab({
           </span>
         </div>
       </Row>
+      )}
+      {def.auction && onChangeBridgeSystem && (
+        <Row label="Your partnership's system" hint={BRIDGE_SYSTEMS[bridgeSystem].blurb + ' East-West play Standard American.'}>
+          <select
+            aria-label="Your partnership's bidding system"
+            value={bridgeSystem}
+            onChange={(e) => onChangeBridgeSystem(e.target.value as BridgeSystemId)}
+            className="rounded-sm border px-3 py-1.5 text-sm"
+            style={selectStyle}
+          >
+            {Object.values(BRIDGE_SYSTEMS).map((sys) => (
+              <option key={sys.id} value={sys.id}>
+                {sys.name}
+              </option>
+            ))}
+          </select>
+        </Row>
       )}
     </div>
   );

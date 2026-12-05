@@ -5,7 +5,7 @@
 // unit-level regressions surface in `npm test`. The vitest config gives just
 // `tests/ui/**` a jsdom environment (see vitest.config.ts).
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { LiveAnnouncer } from '../../src/ui/components/LiveAnnouncer.js';
 import { SpeechBubble } from '../../src/ui/components/SpeechBubble.js';
 import { ShortcutsHint } from '../../src/ui/components/ShortcutsHint.js';
@@ -119,6 +119,42 @@ describe('AuctionLedger compass labels', () => {
     expect(compassForSeatName('Sam')).toContain('S');
     expect(compassForSeatName('Nora')).toContain('N');
     expect(compassForSeatName('Eve')).toContain('E');
+  });
+});
+
+describe('AuctionLedger call explanations', () => {
+  const names: readonly [string, string, string, string] = ['Sam', 'Wei', 'Nora', 'Eve'];
+  const calls = [
+    { seat: 0 as SeatIndex, call: { kind: 'bid', level: 1, strain: 'notrump' } as const },
+    { seat: 1 as SeatIndex, call: { kind: 'pass' } as const },
+    { seat: 2 as SeatIndex, call: { kind: 'bid', level: 2, strain: 'clubs' } as const },
+  ];
+
+  it('explains the latest call, alerts Stayman, and explains a tapped call', async () => {
+    render(
+      <AuctionLedger calls={calls} dealer={0} viewerSeat={0 as SeatIndex} playerNames={names} contract={null} toCall={3 as SeatIndex} complete={false} />,
+    );
+    const stayman = await screen.findByRole('button', { name: /^N 2♣, alerted: Stayman/ });
+    expect(stayman).toBeTruthy();
+    expect(screen.getByText(/asks for a 4-card major/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^S 1NT: Balanced 15–17/ }));
+    expect(screen.getByText(/— Balanced 15–17/)).toBeTruthy();
+  });
+
+  it('explains each side by its own system', async () => {
+    render(
+      <AuctionLedger
+        calls={[{ seat: 0 as SeatIndex, call: { kind: 'bid', level: 1, strain: 'clubs' } }]}
+        dealer={0}
+        viewerSeat={0 as SeatIndex}
+        playerNames={names}
+        contract={null}
+        toCall={1 as SeatIndex}
+        complete={false}
+        agreements={{ systems: ['forcingClub', 'sa'] }}
+      />,
+    );
+    expect(await screen.findByRole('button', { name: /^S 1♣, alerted: Forcing 1♣/ })).toBeTruthy();
   });
 });
 

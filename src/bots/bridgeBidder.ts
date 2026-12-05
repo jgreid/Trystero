@@ -33,14 +33,19 @@
 //     4NT over a natural notrump auction is read as quantitative, not Blackwood.
 //   • Takeout doubles of an opponent's opening, with a mandatory advance.
 //
-// Everything is deterministic from the visible auction + this seat's hand; there
-// is no per-match options channel, so the conventions are always on.
+// Everything is deterministic from the visible auction + this seat's hand. The
+// conventions are always on; a side whose agreements (`ctx.agreements`) name the
+// Forcing 1♣ bids its openings and 1♣ auctions through bridgeForcingClub.ts and
+// everything else here. What each call means, in words, is bridgeExplain.ts.
 
 import type { Call, Card, Partnerships, SeatIndex, StandardSuit, Strain } from '../core/types.js';
 import { CROSS_TABLE, STANDARD_SUITS, teamOf } from '../core/types.js';
 import type { BotContext } from './types.js';
 import { isLegalCall, legalCalls, strainRank } from '../modules/auction.js';
 import { type BridgePersona, STANDARD_PERSONA } from './bridgePersona.js';
+import { systemOf } from './bridgeSystems.js';
+import { auctionView } from './bridgeAuctionView.js';
+import { forcingClubCall } from './bridgeForcingClub.js';
 
 type BidCall = Extract<Call, { kind: 'bid' }>;
 type Level = BidCall['level'];
@@ -227,6 +232,12 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
   const iHaveBid = myBids.length > 0;
   const iHaveActed = phase.calls.some((c) => c.seat === seat && c.call.kind !== 'pass');
   const sb = phase.standingBid;
+
+  // A side playing the Forcing 1♣ bids its openings and its 1♣ auctions there.
+  if (systemOf(ctx.agreements, mySide) === 'forcingClub') {
+    const fc = forcingClubCall(auctionView(phase.calls, seat, partnerships), hand, legal, { openHcpMin });
+    if (fc) return fc;
+  }
 
   // Our side's opening = the first bid our partnership made this auction.
   const ourSeatedBids = phase.calls.filter((c) => teamOf(partnerships, c.seat) === mySide && isBid(c.call));

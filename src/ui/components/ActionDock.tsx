@@ -5,7 +5,7 @@
 // theme.css), so the cards are always in reach.
 
 import type { ReactNode } from 'react';
-import type { Call, Card, GameDef, HandState, SeatIndex, TrumpCall } from '../../core/types.js';
+import type { BiddingAgreements, Call, Card, GameDef, HandState, SeatIndex, TrumpCall } from '../../core/types.js';
 import { handCountsBySeat, passReceiverName } from '../data/tableCounts.js';
 import { AuctionBox } from './AuctionBox.js';
 import { BidPicker } from './BidPicker.js';
@@ -35,10 +35,12 @@ interface PhasePickersProps {
   readonly onBid: (bid: number) => void;
   readonly onCall: (call: Call) => void;
   readonly onTrumpCall?: (call: TrumpCall) => void;
+  /** Bridge: the partnerships' bidding systems, for the call picker's explanations. */
+  readonly agreements?: BiddingAgreements;
 }
 
 /** The bid picker, the auction box or the trump picker, when it is the viewer's decision. */
-export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, calling, trumpCalling = false, onBid, onCall, onTrumpCall }: PhasePickersProps) {
+export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, calling, trumpCalling = false, onBid, onCall, onTrumpCall, agreements }: PhasePickersProps) {
   return (
     <>
       {trumpCalling && onTrumpCall && (
@@ -56,6 +58,7 @@ export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, call
           seat={viewerSeat}
           onCall={onCall}
           label={actionLabel(playerNames, viewerSeat, 'your call', 'calls')}
+          {...(agreements ? { agreements } : {})}
         />
       )}
       {bidding && hand.phase.kind === 'bidding' && def.bidding && (

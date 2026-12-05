@@ -431,9 +431,11 @@ game PR second.
 - **Bridge matchpoints / par-IMPs** — needs a simulated field or a par
   solver. *Teams shipped 2026-12-04:* Bridge (Teams) compares each board with
   an other table of bots playing the same cards (IMPs on the difference) and
-  replaces the swing-IMP variant. Par, call explanations, a faster solver and
-  a daily board are the Bridge plan's later steps (plan in the PR that
-  shipped Teams).
+  replaces the swing-IMP variant. *Call explanations shipped 2026-12-05:*
+  every call in the auction and the call picker says what it means, with
+  alerts, and a partnership can play the Forcing 1♣ instead of Standard
+  American. Par, a faster solver and a daily board are the Bridge plan's
+  later steps (plan in the PR that shipped Teams).
 
 ---
 

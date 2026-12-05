@@ -163,6 +163,8 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
               targetScore={settings.targetScore}
               onChangeGameId={setGameId}
               onChangeTargetScore={setTargetScore}
+              bridgeSystem={settings.bridgeSystem ?? 'sa'}
+              onChangeBridgeSystem={(bridgeSystem) => onChange({ ...settings, bridgeSystem })}
               {...(gameLocked !== undefined ? { locked: gameLocked } : {})}
             />
           )}

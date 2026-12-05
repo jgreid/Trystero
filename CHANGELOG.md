@@ -10,6 +10,34 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Added — Bridge: what every call means, and the Forcing 1♣ (2026-12-05)
+
+- **Call explanations.** Hover or tap a call in the auction record and its
+  meaning shows under the grid ("Stayman: asks for a 4-card major; shows a
+  4-card major and 8+ HCP"); with nothing chosen, the latest call is explained
+  as it is made, and the contract's bid once the auction ends. The call picker
+  explains the call under the pointer before you make it. Artificial calls
+  (Stayman, transfers, the strong 2♣ and its 2♦, Blackwood and its answers,
+  the forcing 1♣ and its negative 1♦) are alerted: amber, with a "!".
+  `bots/bridgeExplain.ts` reads only the calls and the agreements, and follows
+  the bidder's own sequences, so a bot's call reads as what it holds.
+- **Forcing 1♣ (balanced club)**, a selectable system for your partnership
+  (Settings → Game; East-West stay on Standard American, which stays the
+  default). 1♣ is forcing: balanced 12–16 with no 5-card major (with 15–16
+  only when two suits are unstopped, else 1NT), balanced 18–19, 5+ clubs, or
+  4-4-1-4; 1♦ in reply is the negative (0–7); 1♦ opens on 5+ diamonds or four
+  in a 4-4-4-1. The holes in the system as first described (long clubs,
+  18–19 balanced, 4-4-1-4) are filled the way the Polish Club fills them.
+  The bots bid it (`bots/bridgeForcingClub.ts`); the system travels as public
+  `BiddingAgreements` on the bot context and the worker request.
+- `bench/bridge-systems.ts`: two systems head to head as a duplicate teams
+  match, IMPs a board with a 95 % interval.
+
+Covered by `tests/bridgeExplain.test.ts`: 4,500 bot-bid deals (Standard
+American, Forcing 1♣, and the two against each other) with every explained
+HCP range and suit length checked against the hand that made the call; the
+alerts; the Forcing 1♣ on fixed hands.
+
 ### Changed — "Play with friends" on the first screen (2026-12-05)
 
 The host had to pick a game before seeing **Play with friends**, and could
