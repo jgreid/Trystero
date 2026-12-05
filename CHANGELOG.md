@@ -46,6 +46,13 @@ from the three playing seats. The Euchre rows are re-recorded after the
 order-up change (Forecaster 44.3 → 46.9 %, inside tolerance). The gate ran on
 main first with all 23 existing rows on their baselines.
 
+### Fixed — CI's coverage job on main (2026-12-05)
+
+Since Five Hundred merged, `src/games/**` branch coverage sat at 86.89 %
+against its 87 % floor, so the coverage job failed on every push to main. Two
+tests in `tests/fiveHundred.test.ts` cover the deal's kitty guard and the
+opening leader with and without a contract.
+
 ### Added — "How was that hand?" playtest feedback (2026-12-05)
 
 Every balance number so far came from bots; this asks the people. The hand
