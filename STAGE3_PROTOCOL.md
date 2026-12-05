@@ -756,7 +756,9 @@ the tree):
    `https://trystero.<account>.workers.dev`) and `APP_ORIGIN` (that
    environment's UI origin, e.g. `https://<project>.pages.dev` or
    `https://staging.<project>.pages.dev`). A missing value fails the run
-   with a message naming it.
+   with a message naming it. An optional `REPORT_TO` (`host` by default,
+   an email address, or `github`) becomes the UI's `VITE_REPORT_TO`, where
+   **report a problem** goes (`docs/RUNBOOK.md` step 5).
 
 By hand (the same two targets):
 

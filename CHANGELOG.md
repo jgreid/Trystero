@@ -10,6 +10,21 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Changed — "report a problem" can go to the host instead of GitHub (2026-12-04)
+
+The first deploy for friends exposed that the repository is private: the
+public site's **report a problem** and its tester-guide link opened a GitHub
+404 for everyone but the owner. A new build setting, `VITE_REPORT_TO`
+(the Deploy workflow passes the environment's `REPORT_TO` variable, `host`
+when it is unset), chooses where the report goes: `host` makes the control a
+button that copies the report (the issue template with the diagnostics) for
+the tester to send to whoever invited them; an email address opens a
+pre-filled email and copies the full report too; unset or `github` keeps the
+GitHub issue link, and only then does the welcome screen link the tester
+guide. Local and test builds are unchanged. Covered by
+`tests/ui/reportProblem.test.ts` (`reportTarget`, `plainReport`,
+`mailtoUrl`) and the new `tests/ui/reportButton.test.tsx` (each mode).
+
 ### Changed — Bridge (Teams) replaces swing IMPs (Bridge plan step 1, 2026-12-04)
 
 Bridge (IMPs) scored every board against zero, so a cold game made counted

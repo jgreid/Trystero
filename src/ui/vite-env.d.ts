@@ -8,4 +8,5 @@ declare const __GIT_SHA__: string;
 // `VITE_*` variables read by src/ui/data/buildConfig.ts (set by the deploy workflow).
 interface ImportMetaEnv {
   readonly VITE_LOBBY_URL?: string;
+  readonly VITE_REPORT_TO?: string;
 }

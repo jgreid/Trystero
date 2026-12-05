@@ -21,6 +21,12 @@ name: Deploy
 #                APP_ORIGIN             (the UI's origin for that environment,
 #                                        e.g. https://trystero.pages.dev; sent
 #                                        to the Worker as ALLOWED_ORIGINS)
+#                and optionally REPORT_TO (where "report a problem" goes:
+#                                        `host` (the default) copies the report
+#                                        for the tester to send to whoever
+#                                        invited them, an email address opens
+#                                        an email, `github` opens an issue —
+#                                        only while the repository is public)
 # STAGE3_PROTOCOL.md "Deploying" has the full recipe.
 
 on:
@@ -99,6 +105,7 @@ jobs:
       - name: Build the UI for ${{ env.TARGET }}
         env:
           VITE_LOBBY_URL: ${{ vars.VITE_LOBBY_URL }}
+          VITE_REPORT_TO: ${{ vars.REPORT_TO || 'host' }}
         run: |
           npm run ui:build
           npm run bundle:check

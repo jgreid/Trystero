@@ -5,13 +5,15 @@ is, what to expect, two scripts (a solo pass and a four-device remote session)
 and how to report what you find. It is linked from the app's welcome screen
 ("read the tester guide"); `docs/RUNBOOK.md` is the host's companion.
 
-**Host:** _(name and how to reach you — fill in)_. Testers with no GitHub
-account send their notes to the host.
+**Host:** Jeff, whoever sent you the link. The public site's **report a
+problem** copies a report with the diagnostics in it: paste it into a message
+to him.
 
 ## Where
 
-- **URL:** _(the host fills this in once the first deploy is up; it is the
-  published address, `https://<project>.pages.dev` or the custom domain)_.
+- **URL:** <https://trystero-ui.pages.dev/> (production, deployed by hand
+  from Actions → Deploy; `https://staging.trystero-ui.pages.dev` follows
+  `main`).
   Use only that address: a preview address or a `localhost` build cannot join
   the public tables.
 - **An invite link** from a friend lands you at their table; you never need
@@ -29,9 +31,9 @@ is held sideways.
 
 ## What to expect
 
-- **Ten trick-taking games** (Sloppy Seconds, Whist, Oh Hell, Hearts, Wizard,
-  Diminishing Whist, Spades, Bridge, Bridge IMPs, Euchre) against bots, with
-  a rules page and a per-game intro. Settings (the **settings** button, or
+- **Eleven trick-taking games** (Sloppy Seconds, Whist, Oh Hell, Hearts,
+  Wizard, Diminishing Whist, Spades, Bridge, Bridge (Teams), Euchre, Knockout
+  Whist) against bots, with a rules page and a per-game intro. Settings (the **settings** button, or
   `,` on a keyboard) changes the game, the bots, the theme and the target
   score; **change game** in the header, or `?`, reopens the welcome screen.
 - **Play online with 1–3 friends**, from a game's intro. Choose how many

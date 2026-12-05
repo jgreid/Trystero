@@ -39,7 +39,11 @@ Overview sidebar.
    host, no path, no trailing slash — `https://<project>.pages.dev` and
    `https://staging.<project>.pages.dev`). The origin check is an exact match,
    so a wrong value refuses every player with 403. A missing value fails the
-   run with a message naming it.
+   run with a message naming it. Optionally `REPORT_TO`, where **report a
+   problem** sends a tester: unset or `host` copies the report for them to
+   send to whoever invited them, an email address opens a pre-filled email to
+   it, and `github` opens a GitHub issue (and shows the tester-guide link),
+   which works only while the repository is public.
 6. **Deploy.** The next push to `main` deploys staging. The `v3.0.0` tag
    deploys production: `git tag v3.0.0 && git push origin v3.0.0`. A tag
    pushed before step 4 was skipped; deploy it with Actions → Deploy → Run
