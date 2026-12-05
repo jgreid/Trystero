@@ -144,6 +144,16 @@ version, pass/fail per step, and the issue number for any failure.
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | _(pending)_ | | | | | | | | | | | | | | | | first run on the 3.0.0 deploy |
 
+## How was that hand?
+
+After each hand (and at the end of a match) the summary asks **How was that
+hand? 👍 👎**. Tap one; it is sent straight away, with the game, the bots at
+the table and the score. If you like, add a line about why (what made it fun,
+what fell flat) and press **send**. It is optional and never holds up the
+next hand, but it is the most useful thing you can give: it tells us which
+games are actually fun, which the bots alone cannot. Bugs still go through
+"report a problem" below.
+
 ## How to report
 
 1. **Settings → Rules → report a problem** opens a new GitHub issue (sign in
@@ -163,7 +173,8 @@ seed, the phase and the scores. A remote table adds the table's address, your
 seat and a short **player tag** — never your player key, which is your only
 key to the seat. A crash adds the error and the top of the stack. The link
 hands the block to GitHub's new-issue form and nothing else leaves your
-browser; the app has no analytics.
+browser; the app has no analytics. (The 👍 👎 above is the one thing the
+app sends on its own, and only when you tap it.)
 
 ## For the host
 
