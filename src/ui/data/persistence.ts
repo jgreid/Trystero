@@ -397,7 +397,10 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     ...(targetScore !== undefined ? { targetScore } : {}),
     remoteUrl: typeof merged.remoteUrl === 'string' ? merged.remoteUrl : '',
     lobbyUrl: typeof merged.lobbyUrl === 'string' ? merged.lobbyUrl : '',
-    mode: merged.mode === 'remote' ? 'remote' : 'local',
+    // Remote mode needs a room: a saved remote mode with no room URL (the
+    // Network tab once allowed it) would reopen as a table that can never
+    // connect, so it loads as local.
+    mode: merged.mode === 'remote' && typeof merged.remoteUrl === 'string' && merged.remoteUrl.trim() !== '' ? 'remote' : 'local',
     remoteRole: merged.remoteRole === 'spectator' ? 'spectator' : 'seated',
     remoteName: typeof merged.remoteName === 'string' ? merged.remoteName.slice(0, 64) : '',
   };

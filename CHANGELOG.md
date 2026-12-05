@@ -10,6 +10,22 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Fixed — Remote mode with no table read "This table isn't reachable" forever (2026-12-05)
+
+Found in the first production test: Settings → Network → Match mode →
+**Remote**, pressed before any table existed, switched to remote play with
+an empty room URL. The page then tried to connect to nothing and after a few
+attempts said the table "isn't reachable", which sent the host looking for a
+server fault. Now the Remote button is disabled (with a line saying a table
+is needed) until a room URL is set, App stays on the local table while the
+room URL is empty, and a saved remote mode with no room loads as local, which
+also repairs a browser already stuck there. Diagnostics now carry `page:`
+(the page's origin, which the Worker's origin check depends on) and say
+`room: (none)` instead of leaving the line out. Covered by
+`tests/ui/localUx.test.tsx` (no room: stays local, no socket),
+`tests/ui/networkTab.test.tsx` ("Remote needs a room") and
+`tests/ui/remoteAppUx.test.tsx` (`page:` line).
+
 ### Changed — "report a problem" can go to the host instead of GitHub (2026-12-04)
 
 The first deploy for friends exposed that the repository is private: the

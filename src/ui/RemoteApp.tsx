@@ -365,7 +365,7 @@ function RemoteSession({
     formatDiagnostics({
       mode: 'remote',
       game: gameId,
-      room: settings.remoteUrl.replace(/\?.*$/, ''),
+      room: settings.remoteUrl.replace(/\?.*$/, '') || '(none)',
       role: settings.remoteRole,
       player: playerTag(playerId),
       seat: seat === null ? 'none' : `seat ${seat + 1}`,

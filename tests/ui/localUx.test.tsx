@@ -14,11 +14,11 @@ import { useMatch } from '../../src/ui/hooks/useMatch.js';
 import { ErrorBoundary } from '../../src/ui/components/ErrorBoundary.js';
 import { WelcomeModal } from '../../src/ui/components/WelcomeModal.js';
 import { App } from '../../src/ui/App.js';
-import { DEFAULT_SETTINGS, STORAGE_KEY, saveState } from '../../src/ui/data/persistence.js';
+import { DEFAULT_SETTINGS, STORAGE_KEY, sanitizeSettings, saveState } from '../../src/ui/data/persistence.js';
 import { whist } from '../../src/games/index.js';
 import { dealHand, makeMatch } from '../../src/core/engine.js';
 import { mulberry32 } from '../../src/modules/prng.js';
-import { installMockWebSocket } from './mockWebSocket.js';
+import { installMockWebSocket, liveInstances } from './mockWebSocket.js';
 
 const HUMANS = ['human', 'human', 'human', 'human'] as const;
 
@@ -163,6 +163,18 @@ describe('App (E2 / E6)', () => {
     render(<App />);
     await act(async () => {});
     expect(document.documentElement.classList.contains('theme-light')).toBe(true);
+  });
+
+  it('remote mode with no room stays local and opens no socket (it used to read "isn\'t reachable" forever)', async () => {
+    // Saved by the Network tab's old Remote button, pressed before any table existed.
+    saveState({ version: 1, settings: { ...DEFAULT_SETTINGS, mode: 'remote', remoteUrl: '' } });
+    expect(sanitizeSettings({ ...DEFAULT_SETTINGS, mode: 'remote', remoteUrl: '  ' }).mode).toBe('local');
+    expect(sanitizeSettings({ ...DEFAULT_SETTINGS, mode: 'remote', remoteUrl: 'wss://w.example/match/whist/r/ws' }).mode).toBe('remote');
+    render(<App />);
+    await act(async () => {});
+    expect(screen.queryByRole('heading', { name: /trystero · remote/i })).toBeNull();
+    expect(screen.queryByText(/isn't reachable/)).toBeNull();
+    expect(liveInstances()).toHaveLength(0);
   });
 
   it('"create table" lands in remote mode at the new room, seated', async () => {

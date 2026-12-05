@@ -120,7 +120,10 @@ export function App() {
     });
   }, [settings, setSettings]);
 
-  if (settings.mode === 'remote') {
+  // Remote mode without a room has nothing to connect to (it used to show
+  // "This table isn't reachable" forever): stay on the local table until a
+  // room is set — by an invite, Play online, or the Network tab.
+  if (settings.mode === 'remote' && settings.remoteUrl.trim() !== '') {
     return (
       <ErrorBoundary
         surface={{

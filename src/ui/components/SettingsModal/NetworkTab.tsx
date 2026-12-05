@@ -70,6 +70,8 @@ export function NetworkTab({
   // A deployed build carries its own lobby (VITE_LOBBY_URL); the field
   // overrides it when filled in.
   const lobby = effectiveLobbyUrl(lobbyUrl);
+  // Remote mode with no room connects to nothing; it needs a room first.
+  const noRoom = remoteUrl.trim() === '';
 
   const create = async () => {
     setBusy(true);
@@ -107,13 +109,19 @@ export function NetworkTab({
               key={m}
               type="button"
               onClick={() => onChangeMode(m)}
-              className="min-h-11 rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
+              disabled={m === 'remote' && noRoom}
+              className="min-h-11 rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest disabled:opacity-40"
               style={pickerButtonStyle(mode === m)}
             >
               {m}
             </button>
           ))}
         </div>
+        {noRoom && (
+          <p className="mt-1 text-xs" style={{ color: 'var(--t-text-fade)' }}>
+            Remote needs a table: create a match below (or use Play online from a game&apos;s intro), or paste a room URL.
+          </p>
+        )}
       </Row>
 
       {onChangeRemoteName !== undefined && (

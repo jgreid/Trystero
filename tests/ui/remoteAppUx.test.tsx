@@ -167,6 +167,7 @@ describe('RemoteApp: Settings and diagnostics (E5 / E6)', () => {
     expect(text).toContain('trystero: ');
     expect(text).toContain('(test)');
     expect(text).toContain('room: wss://lobby.example/match/whist/room-ux/ws');
+    expect(text).toContain(`page: ${window.location.origin}`);
     expect(text).toContain(`player: ${playerTag(id)}`);
     expect(text).toContain(`seat: seat ${seat + 1}`);
     expect(text).not.toContain(id);

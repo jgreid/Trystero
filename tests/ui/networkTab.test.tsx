@@ -7,6 +7,9 @@
 // second write carried the OLD remoteUrl and silently undid the first — the
 // invite link showed, but "Room URL" stayed unset and "go to the table"
 // connected to nothing.
+//
+// And Remote mode needs a room: with no room URL its button is disabled
+// (pressed early, it used to open a table that could never connect).
 
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -59,5 +62,40 @@ describe('NetworkTab: create match', () => {
     } finally {
       g.fetch = savedFetch;
     }
+  });
+});
+
+describe('NetworkTab: Remote needs a room', () => {
+  const tab = (remoteUrl: string, onChangeMode: (m: 'local' | 'remote') => void) => (
+    <NetworkTab
+      mode="local"
+      gameId="whist"
+      remoteUrl={remoteUrl}
+      lobbyUrl="http://127.0.0.1:8787"
+      remoteRole="seated"
+      onChangeMode={onChangeMode}
+      onChangeRemoteUrl={() => undefined}
+      onChangeLobbyUrl={() => undefined}
+      onChangeRemoteRole={() => undefined}
+      onChangeRemoteRoom={() => undefined}
+    />
+  );
+
+  it('disables Remote and says why while there is no room URL', () => {
+    const onChangeMode = vi.fn();
+    render(tab('', onChangeMode));
+    const remote = screen.getByRole('button', { name: 'remote' }) as HTMLButtonElement;
+    expect(remote.disabled).toBe(true);
+    fireEvent.click(remote);
+    expect(onChangeMode).not.toHaveBeenCalled();
+    expect(screen.getByText(/Remote needs a table/)).toBeTruthy();
+  });
+
+  it('enables Remote once a room URL is set', () => {
+    const onChangeMode = vi.fn();
+    render(tab(WS, onChangeMode));
+    fireEvent.click(screen.getByRole('button', { name: 'remote' }));
+    expect(onChangeMode).toHaveBeenCalledWith('remote');
+    expect(screen.queryByText(/Remote needs a table/)).toBeNull();
   });
 });
