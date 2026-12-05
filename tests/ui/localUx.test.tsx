@@ -14,11 +14,11 @@ import { useMatch } from '../../src/ui/hooks/useMatch.js';
 import { ErrorBoundary } from '../../src/ui/components/ErrorBoundary.js';
 import { WelcomeModal } from '../../src/ui/components/WelcomeModal.js';
 import { App } from '../../src/ui/App.js';
-import { DEFAULT_SETTINGS, STORAGE_KEY, saveState } from '../../src/ui/data/persistence.js';
+import { DEFAULT_SETTINGS, STORAGE_KEY, sanitizeSettings, saveState } from '../../src/ui/data/persistence.js';
 import { whist } from '../../src/games/index.js';
 import { dealHand, makeMatch } from '../../src/core/engine.js';
 import { mulberry32 } from '../../src/modules/prng.js';
-import { installMockWebSocket } from './mockWebSocket.js';
+import { installMockWebSocket, liveInstances } from './mockWebSocket.js';
 
 const HUMANS = ['human', 'human', 'human', 'human'] as const;
 
@@ -123,6 +123,10 @@ describe('Play online on the intro stage (E2)', () => {
     const onPlayOnline = vi.fn(async () => {});
     render(<WelcomeModal onBegin={() => {}} onPlayOnline={onPlayOnline} />);
     fireEvent.click(screen.getByRole('button', { name: /hearts/i }));
+    // Two equal ways in: the bots, or friends; the friends panel opens on demand.
+    expect(screen.getByRole('button', { name: 'Play the bots' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Play online' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Play with friends' }));
     fireEvent.click(screen.getByRole('button', { name: '2' }));
     expect(screen.getByText(/1 bot fill/)).toBeTruthy();
     await act(async () => {
@@ -135,6 +139,7 @@ describe('Play online on the intro stage (E2)', () => {
     const onPlayOnline = vi.fn(async () => Promise.reject(new Error('create-match failed (429): slow down')));
     const { unmount } = render(<WelcomeModal onBegin={() => {}} onPlayOnline={onPlayOnline} />);
     fireEvent.click(screen.getAllByRole('button', { name: /whist/i })[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Play with friends' }));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'create table' }));
     });
@@ -143,7 +148,8 @@ describe('Play online on the intro stage (E2)', () => {
     unmount();
     render(<WelcomeModal onBegin={() => {}} />);
     fireEvent.click(screen.getAllByRole('button', { name: /whist/i })[0]!);
-    expect(screen.queryByRole('region', { name: 'Play online' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Play with friends' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Begin' })).toBeTruthy();
   });
 });
 
@@ -165,6 +171,18 @@ describe('App (E2 / E6)', () => {
     expect(document.documentElement.classList.contains('theme-light')).toBe(true);
   });
 
+  it('remote mode with no room stays local and opens no socket (it used to read "isn\'t reachable" forever)', async () => {
+    // Saved by the Network tab's old Remote button, pressed before any table existed.
+    saveState({ version: 1, settings: { ...DEFAULT_SETTINGS, mode: 'remote', remoteUrl: '' } });
+    expect(sanitizeSettings({ ...DEFAULT_SETTINGS, mode: 'remote', remoteUrl: '  ' }).mode).toBe('local');
+    expect(sanitizeSettings({ ...DEFAULT_SETTINGS, mode: 'remote', remoteUrl: 'wss://w.example/match/whist/r/ws' }).mode).toBe('remote');
+    render(<App />);
+    await act(async () => {});
+    expect(screen.queryByRole('heading', { name: /trystero · remote/i })).toBeNull();
+    expect(screen.queryByText(/isn't reachable/)).toBeNull();
+    expect(liveInstances()).toHaveLength(0);
+  });
+
   it('"create table" lands in remote mode at the new room, seated', async () => {
     saveState({ version: 1, settings: { ...DEFAULT_SETTINGS, lobbyUrl: 'https://lobby.example' } });
     const fetchMock = vi.fn(async () => ({
@@ -174,6 +192,7 @@ describe('App (E2 / E6)', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /spades/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play with friends' }));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'create table' }));
     });

@@ -6,12 +6,13 @@
 //   - the Welcome splash stays closed over a resumed match (U10), and a bad
 //     invite fragment says so instead of vanishing (U11).
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { BOT_PREPARE_WATCHDOG_MS, BOT_WATCHDOG_MS, useMatch } from '../../src/ui/hooks/useMatch.js';
 import { ErrorBoundary } from '../../src/ui/components/ErrorBoundary.js';
 import { App } from '../../src/ui/App.js';
-import { DEFAULT_SETTINGS, saveState } from '../../src/ui/data/persistence.js';
+import { DEFAULT_SETTINGS, STORAGE_KEY, saveState } from '../../src/ui/data/persistence.js';
+import { installMockWebSocket } from './mockWebSocket.js';
 import { BOTS } from '../../src/bots/index.js';
 import { applyMove, dealHand, makeMatch } from '../../src/core/engine.js';
 import { whist } from '../../src/games/index.js';
@@ -181,6 +182,48 @@ describe('App: Welcome and invite entry (E11)', () => {
     expect(window.location.hash).toBe('');
     fireEvent.click(screen.getByRole('button', { name: 'dismiss' }));
     expect(screen.queryByText(/invite link is invalid/i)).toBeNull();
+  });
+
+  it("a seat invite asks the friend's name first, saying who invited them, then takes the seat", async () => {
+    const restore = installMockWebSocket();
+    onTestFinished(restore);
+    window.history.replaceState(null, '', `/#join?${new URLSearchParams({ ws: 'wss://w.example/match/hearts/r1/ws', game: 'hearts', from: 'Jeff' }).toString()}`);
+    render(<App />);
+    await act(async () => {});
+    const card = screen.getByRole('dialog', { name: 'Join a game of Hearts' });
+    expect(card.textContent).toContain('Jeff invited you to');
+    expect(window.location.hash).toBe('');
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: '  Ben ' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'join the table' }));
+    });
+    await screen.findByRole('heading', { name: /trystero · remote/i });
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY)!) as { settings: Record<string, unknown> };
+    expect(saved.settings).toMatchObject({
+      mode: 'remote',
+      gameId: 'hearts',
+      remoteUrl: 'wss://w.example/match/hearts/r1/ws',
+      remoteRole: 'seated',
+      remoteName: 'Ben',
+    });
+  });
+
+  it('"not now" on the join card stays local; a watch link skips the card', async () => {
+    const restore = installMockWebSocket();
+    onTestFinished(restore);
+    window.history.replaceState(null, '', `/#join?${new URLSearchParams({ ws: 'wss://w.example/match/whist/r2/ws', game: 'whist' }).toString()}`);
+    const { unmount } = render(<App />);
+    await act(async () => {});
+    expect(screen.getByRole('dialog', { name: 'Join a game of Whist' }).textContent).toContain('You are invited to');
+    fireEvent.click(screen.getByRole('button', { name: 'not now' }));
+    expect(screen.queryByRole('dialog', { name: /Join a game/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /trystero · remote/i })).toBeNull();
+    unmount();
+    window.history.replaceState(null, '', `/#join?${new URLSearchParams({ ws: 'wss://w.example/match/whist/r3/ws', game: 'whist', role: 'spectator' }).toString()}`);
+    render(<App />);
+    await act(async () => {});
+    expect(screen.queryByRole('dialog', { name: /Join a game/ })).toBeNull();
+    await screen.findByRole('heading', { name: /trystero · remote/i });
   });
 
   it('says so for an invite naming a game we do not ship', async () => {

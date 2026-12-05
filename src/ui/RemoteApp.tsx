@@ -365,7 +365,7 @@ function RemoteSession({
     formatDiagnostics({
       mode: 'remote',
       game: gameId,
-      room: settings.remoteUrl.replace(/\?.*$/, ''),
+      room: settings.remoteUrl.replace(/\?.*$/, '') || '(none)',
       role: settings.remoteRole,
       player: playerTag(playerId),
       seat: seat === null ? 'none' : `seat ${seat + 1}`,
@@ -778,22 +778,31 @@ function WaitingPanel({
 }): JSX.Element {
   const [draftName, setDraftName] = useState(name);
   useEffect(() => setDraftName(name), [name]);
-  const arrived = seatNames === null ? [] : seatNames.filter((n): n is string => n !== null);
+  const empty = presence === null ? null : presence.filter((p) => p === 'empty').length;
   const headline = !connected
     ? 'Connecting to the server…'
     : role === 'spectator' || seat === null
       ? 'Spectating — waiting for the match to begin.'
-      : `Seated at seat ${seat + 1}. Waiting for the remaining seats…`;
-  const seated = presence === null ? null : presence.filter((p) => p !== 'empty').length;
+      : empty === null
+        ? 'Waiting for the remaining seats…'
+        : empty === 0
+          ? 'Everyone is here. Dealing…'
+          : `Waiting for ${empty === 1 ? 'one friend' : `${empty} friends`} to join`;
   // Invite links for THIS room: the bare remoteUrl (never the playerId'd
   // socket URL — that's this session's identity) wrapped in the app's own
   // address, so a friend who opens it lands at this table — at a seat, or
-  // (the second link) watching.
+  // (the second link) watching. The invite carries the host's name so the
+  // friend's join card can say who asked them.
   const canLink = remoteUrl !== '' && typeof window !== 'undefined';
-  const invite = canLink ? buildInviteLink(window.location.href, { wsUrl: remoteUrl, gameId }) : null;
+  const from = sanitizeDisplayName(name) ?? undefined;
+  const invite = canLink
+    ? buildInviteLink(window.location.href, { wsUrl: remoteUrl, gameId, ...(from !== undefined ? { from } : {}) })
+    : null;
   const watch = canLink
     ? buildInviteLink(window.location.href, { wsUrl: remoteUrl, gameId, role: 'spectator' })
     : null;
+  const [renaming, setRenaming] = useState(false);
+  const muted: React.CSSProperties = { color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' };
   return (
     <section
       className="rounded-sm p-6 text-sm"
@@ -802,31 +811,81 @@ function WaitingPanel({
         border: '1px solid var(--t-border-soft)',
       }}
     >
-      <p className="font-serif text-xl italic" style={{ color: 'var(--t-gold-bright)' }}>
+      <p className="font-serif text-2xl italic" style={{ color: 'var(--t-gold-bright)' }}>
         {headline}
       </p>
-      {connected && seated !== null && (
-        <p
-          className="mt-1 text-xs uppercase tracking-widest"
-          style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
-        >
-          {seated} of 4 seated{arrived.length > 0 ? ` · ${arrived.join(', ')}` : ''}
+      {remoteUrl === '' ? (
+        <p className="mt-3 max-w-prose" style={{ color: 'var(--t-text-fade)' }}>
+          No room URL set. Open Settings → Network to create a match (with bot
+          seats, so you can play immediately) or paste a room URL,
+          e.g. <Code>ws://127.0.0.1:8787/match/whist/test/ws</Code>.
         </p>
+      ) : (
+        <>
+          {invite !== null && role === 'seated' && (
+            <div className="mt-4 max-w-xl space-y-2">
+              <p style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
+                {empty === 0
+                  ? 'Anyone else who opens the invite can watch.'
+                  : 'Send this link to your friends. Each one who opens it takes an empty seat; the cards are dealt as soon as every seat is filled.'}
+              </p>
+              {empty !== 0 && (
+                <CopyButton
+                  text={invite}
+                  label="send the invite"
+                  shareTitle="Join my Trystero table"
+                  className="t-hover-fill min-h-12 w-full rounded-md border px-4 text-sm font-semibold uppercase tracking-widest"
+                  style={{
+                    background: 'var(--t-border-soft)',
+                    color: 'var(--t-gold-bright)',
+                    borderColor: 'var(--t-gold)',
+                    fontFamily: 'Outfit, sans-serif',
+                  }}
+                />
+              )}
+              {isLocalOnlyOrigin(invite) && (
+                <p className="text-xs" role="note" style={{ color: 'var(--t-rose, #c97070)' }}>
+                  This link points at this computer ({new URL(invite).host}), so nobody else can open
+                  it. Open Trystero from its public address, or your machine&apos;s network address,
+                  to invite friends.
+                </p>
+              )}
+            </div>
+          )}
+          {connected && presence !== null && (
+            <ul className="mt-4 max-w-xl divide-y rounded-sm border" aria-label="Seats" style={{ borderColor: 'var(--t-border-soft)' }}>
+              {presence.map((p, i) => {
+                const who =
+                  i === seat
+                    ? `You${from !== undefined ? ` (${from})` : ''}`
+                    : (seatNames?.[i] ?? (p === 'bot' ? 'Bot' : p === 'empty' ? 'Waiting for a friend…' : `Seat ${i + 1}`));
+                const tag = p === 'bot' ? 'bot' : p === 'empty' ? 'open' : p === 'away' ? 'away' : 'here';
+                return (
+                  <li key={i} className="flex items-center justify-between px-3 py-2" style={{ borderColor: 'var(--t-border-soft)' }}>
+                    <span style={{ color: p === 'empty' ? 'var(--t-text-fade)' : 'var(--t-text)', fontStyle: p === 'empty' ? 'italic' : 'normal' }}>
+                      {who}
+                    </span>
+                    <span className="text-[11px] uppercase tracking-widest" style={muted}>
+                      {tag}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
-      {onChangeName !== undefined && role === 'seated' && (
+      {onChangeName !== undefined && role === 'seated' && (name === '' || renaming) && (
         <form
-          className="mt-3 flex flex-wrap items-center gap-2"
+          className="mt-4 flex flex-wrap items-center gap-2"
           aria-label="Your name at this table"
           onSubmit={(e) => {
             e.preventDefault();
             onChangeName(draftName);
+            setRenaming(false);
           }}
         >
-          <label
-            htmlFor="remote-name"
-            className="text-xs uppercase tracking-widest"
-            style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
-          >
+          <label htmlFor="remote-name" className="text-xs uppercase tracking-widest" style={muted}>
             your name
           </label>
           <input
@@ -848,37 +907,31 @@ function WaitingPanel({
           >
             {name === '' ? 'set name' : 'rename'}
           </button>
-          <span className="text-xs italic" style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}>
-            {name === '' ? 'The others will see "Seat N" until you set one.' : `The others see you as ${sanitizeDisplayName(name) ?? '…'}.`}
-          </span>
+          {name === '' && (
+            <span className="text-xs italic" style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}>
+              The others will see &quot;Seat N&quot; until you set one.
+            </span>
+          )}
         </form>
       )}
-      {remoteUrl === '' ? (
-        <p className="mt-3 max-w-prose" style={{ color: 'var(--t-text-fade)' }}>
-          No room URL set. Open Settings → Network to create a match (with bot
-          seats, so you can play immediately) or paste a room URL,
-          e.g. <Code>ws://127.0.0.1:8787/match/whist/test/ws</Code>.
-        </p>
-      ) : (
-        <>
-          <p
-            className="mt-3 max-w-prose text-sm italic"
-            style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}
-          >
-            The table deals once all four seats are filled. Rooms created with
-            bot seats fill those automatically; share the invite link below to
-            seat your friends at the rest.
-          </p>
-          {invite !== null && isLocalOnlyOrigin(invite) && (
-            <p className="mt-3 max-w-prose text-xs" role="note" style={{ color: 'var(--t-rose, #c97070)' }}>
-              These links point at this computer ({new URL(invite).host}), so nobody else can open
-              them. Open Trystero from its public address, or your machine&apos;s network address,
-              to invite friends.
-            </p>
-          )}
-          {invite !== null && <InviteRow invite={invite} label="Invite link" action="share invite" />}
-          {watch !== null && <InviteRow invite={watch} label="Spectator link" action="share watch link" />}
-        </>
+      {onChangeName !== undefined && role === 'seated' && name !== '' && !renaming && (
+        <button
+          type="button"
+          onClick={() => setRenaming(true)}
+          className="t-hover-text mt-3 min-h-11 text-xs uppercase tracking-widest"
+          style={muted}
+        >
+          change your name
+        </button>
+      )}
+      {invite !== null && (
+        <details className="mt-4 max-w-xl">
+          <summary className="cursor-pointer text-xs uppercase tracking-widest" style={{ ...muted, letterSpacing: '0.18em' }}>
+            more: the links themselves
+          </summary>
+          <InviteRow invite={invite} label="Invite link" action="copy" />
+          {watch !== null && <InviteRow invite={watch} label="Spectator link" action="copy watch link" />}
+        </details>
       )}
     </section>
   );

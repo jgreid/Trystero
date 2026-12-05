@@ -95,7 +95,7 @@ describe('the waiting panel: set or change your name', () => {
     const onChangeSettings = vi.fn();
     const { ws, rerender } = await mount(base, onChangeSettings);
     deliver(ws, welcome([null, null, null, null], false));
-    expect(screen.getByText(/Waiting for the remaining seats/)).toBeTruthy();
+    expect(screen.getByText(/Waiting for (one friend|\d friends) to join|Waiting for the remaining seats/)).toBeTruthy();
     const input = screen.getByRole('textbox', { name: 'your name' });
     fireEvent.change(input, { target: { value: 'Ada' } });
     fireEvent.click(screen.getByRole('button', { name: /set name/i }));
@@ -112,7 +112,13 @@ describe('the waiting panel: set or change your name', () => {
     expect(instances).toHaveLength(1); // no reconnect
     // The server's push shows who has arrived by name.
     deliver(ws, { kind: 'state', stateVersion: 1, match: projectMatch(match), view: null, presence: ['connected', 'empty', 'connected', 'empty'], seatNames: ['Ben', null, 'Ada', null] });
-    expect(screen.getByText(/2 of 4 seated · Ben, Ada/)).toBeTruthy();
+    // The seat list names who has arrived; two seats are still open.
+    const seats = screen.getByRole('list', { name: 'Seats' });
+    expect(seats.textContent).toContain('Ben');
+    expect(seats.textContent).toContain('You (Ada)');
+    expect(screen.getByText('Waiting for 2 friends to join')).toBeTruthy();
+    // With a name set, the form folds into "change your name".
+    fireEvent.click(screen.getByRole('button', { name: /change your name/i }));
     expect(screen.getByRole('button', { name: /rename/i })).toBeTruthy();
   });
 });

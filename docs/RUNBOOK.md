@@ -79,9 +79,9 @@ npx wrangler tail --env staging                       # one JSON line per create
 
 `version` is the package version and `sha` the deployed commit's first seven
 characters; Settings → Rules in the UI shows the same pair, and the two
-should match. Open `$UI`, pick a game, **Play online** with 1 friend →
+should match. Open `$UI`, pick a game, **Play with friends** with 1 friend →
 **create table** → the table waits with an invite; open the invite on a
-phone. Then fill the URL into `TESTING.md`, run its remote script with the
+phone and join from its card. Then fill the URL into `TESTING.md`, run its remote script with the
 tail open and record each step in its table (gate 3.3), and tally weekly
 (gate 3.4, below).
 

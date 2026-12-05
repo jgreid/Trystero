@@ -10,6 +10,56 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Changed — starting a table with friends, from both ends (2026-12-05)
+
+The first production test called hosting "fussy and confusing", and a walk
+through it as a host and as a friend agreed: **Play online** sat below
+**Begin** at the foot of the rules (off screen on a phone); the waiting panel
+showed two raw URLs with the watch link as loud as the invite, "Seat 1 · 3 of
+4 seated", and a second name box; and a friend who opened the invite landed
+mid-pass as "Seat 2", never asked their name or told who asked them.
+
+- **Intro:** with a lobby, two equal buttons, **Play the bots** and **Play
+  with friends**; the second opens the friends box (how many, your name,
+  **create table**) and scrolls it into view. Without a lobby it still reads
+  **Begin**.
+- **Waiting room:** a headline that counts what is missing ("Waiting for one
+  friend to join"), one **send the invite** button (share sheet, else copy),
+  and a seat list (you, bots, "Waiting for a friend…", names as they
+  arrive). The raw invite and watch links fold under "more"; a set name
+  folds into **change your name**.
+- **Join card:** a seat invite now carries the host's name (`from`,
+  sanitized like a seat name) and opens a card, "Jeff invited you to Hearts",
+  with a name field and **join the table** (or **just watch** / **not
+  now**). A watch link, or an invite to the table this browser already sits
+  at (a second tab), still goes straight in.
+- **Settings → Network:** on a deployed build the server, room and mode
+  controls fold under "Advanced", under a line saying how to play with
+  friends; a local build shows them open as before.
+
+Covered by `tests/ui/localUx.test.tsx` (the two buttons, the friends box),
+`tests/ui/seatNames.test.tsx` (headline, seat list, change your name),
+`tests/ui/robustness.test.tsx` (join card: join with a name, not now, watch
+link skips it), `tests/ui/inviteLink.test.ts` (`from` round-trip and
+sanitizing) and the e2e remote and phone specs (which now join through the
+card).
+
+### Fixed — Remote mode with no table read "This table isn't reachable" forever (2026-12-05)
+
+Found in the first production test: Settings → Network → Match mode →
+**Remote**, pressed before any table existed, switched to remote play with
+an empty room URL. The page then tried to connect to nothing and after a few
+attempts said the table "isn't reachable", which sent the host looking for a
+server fault. Now the Remote button is disabled (with a line saying a table
+is needed) until a room URL is set, App stays on the local table while the
+room URL is empty, and a saved remote mode with no room loads as local, which
+also repairs a browser already stuck there. Diagnostics now carry `page:`
+(the page's origin, which the Worker's origin check depends on) and say
+`room: (none)` instead of leaving the line out. Covered by
+`tests/ui/localUx.test.tsx` (no room: stays local, no socket),
+`tests/ui/networkTab.test.tsx` ("Remote needs a room") and
+`tests/ui/remoteAppUx.test.tsx` (`page:` line).
+
 ### Changed — "report a problem" can go to the host instead of GitHub (2026-12-04)
 
 The first deploy for friends exposed that the repository is private: the

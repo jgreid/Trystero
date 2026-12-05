@@ -37,6 +37,10 @@ async function openFresh(page: Page, url: string): Promise<void> {
     window.sessionStorage.setItem('pw-fresh', '1');
   });
   await page.goto(url);
+  // A seat invite opens the join card first (who invited you, your name).
+  if (url.includes('#join') && !url.includes('role=spectator')) {
+    await page.getByRole('button', { name: 'join the table' }).click({ timeout: 10_000 });
+  }
 }
 
 test('an invite link seats the browser at a bot-filled table and a card round-trips', async ({ page }) => {

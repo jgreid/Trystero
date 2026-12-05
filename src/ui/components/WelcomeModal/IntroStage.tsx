@@ -2,6 +2,7 @@
 
 import { GAME_CATALOG, type GameId, type IntroHelpers } from '../../data/gameCatalog.js';
 import { Modal } from './Modal.js';
+import { useState } from 'react';
 import { PlayOnline, type FriendCount } from './PlayOnline.js';
 
 const introHelpers: IntroHelpers = {
@@ -59,10 +60,12 @@ export function IntroStage({
   readonly onChangeRemoteName?: (name: string) => void;
 }) {
   const c = GAME_CATALOG[gameId];
+  const [friendsOpen, setFriendsOpen] = useState(false);
   const warnDiscard = matchInProgress;
   // Begin / Restart / Switch — three flavors of the primary CTA.
   let primaryLabel: string;
-  if (!matchInProgress) primaryLabel = 'Begin';
+  // With a lobby the intro offers two equal ways in: the bots, or friends.
+  if (!matchInProgress) primaryLabel = onPlayOnline ? 'Play the bots' : 'Begin';
   else if (isSameAsCurrent) primaryLabel = `Restart ${c.def.name}`;
   else primaryLabel = `Switch to ${c.def.name}`;
 
@@ -183,22 +186,41 @@ export function IntroStage({
             Full Rules
           </button>
         )}
-        <button
-          type="button"
-          onClick={onBegin}
-          className="t-hover-fill min-h-11 rounded-md border px-6 py-2 text-sm font-semibold uppercase tracking-widest transition-colors"
-          style={{
-            background: 'transparent',
-            color: 'var(--t-gold-bright)',
-            borderColor: 'var(--t-gold)',
-            fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.2em',
-          }}
-        >
-          {primaryLabel}
-        </button>
+        <div className="flex flex-col items-stretch gap-2 sm:flex-row">
+          {onPlayOnline && (
+            <button
+              type="button"
+              aria-expanded={friendsOpen}
+              onClick={() => setFriendsOpen((open) => !open)}
+              className="t-hover-fill min-h-11 rounded-md border px-6 py-2 text-sm font-semibold uppercase tracking-widest transition-colors"
+              style={{
+                background: friendsOpen ? 'var(--t-border-soft)' : 'transparent',
+                color: 'var(--t-gold-bright)',
+                borderColor: 'var(--t-gold)',
+                fontFamily: 'Outfit, sans-serif',
+                letterSpacing: '0.2em',
+              }}
+            >
+              Play with friends
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onBegin}
+            className="t-hover-fill min-h-11 rounded-md border px-6 py-2 text-sm font-semibold uppercase tracking-widest transition-colors"
+            style={{
+              background: 'transparent',
+              color: 'var(--t-gold-bright)',
+              borderColor: 'var(--t-gold)',
+              fontFamily: 'Outfit, sans-serif',
+              letterSpacing: '0.2em',
+            }}
+          >
+            {primaryLabel}
+          </button>
+        </div>
       </div>
-      {onPlayOnline && (
+      {onPlayOnline && friendsOpen && (
         <PlayOnline
           gameName={c.def.name}
           onCreate={onPlayOnline}

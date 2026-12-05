@@ -36,11 +36,14 @@ is held sideways.
   Whist) against bots, with a rules page and a per-game intro. Settings (the **settings** button, or
   `,` on a keyboard) changes the game, the bots, the theme and the target
   score; **change game** in the header, or `?`, reopens the welcome screen.
-- **Play online with 1–3 friends**, from a game's intro. Choose how many
-  friends are coming; bots take the remaining seats for the whole match. Your
-  friends' seats stay empty until they open the invite, and the cards are
-  dealt when all four seats are filled. A read-only **watch** link seats
-  nobody; it is shown on the waiting panel, before the deal.
+- **Play with friends** (1–3), from a game's intro, beside **Play the bots**.
+  Choose how many friends are coming and your name, then **create table**;
+  bots take the remaining seats for the whole match. The waiting room has one
+  **send the invite** button and a seat list ("Waiting for a friend…" until
+  they arrive); the cards are dealt when all four seats are filled. A friend
+  who opens the invite sees who invited them and is asked their name before
+  taking the seat. A read-only **watch** link seats nobody; it is under
+  "more: the links themselves" in the waiting room, before the deal.
 - **The table keeps going.** A player whose connection drops is shown as
   *away*; 90 s later a stand-in bot plays their seat until they come back,
   and their return takes it over. A lone human whose friends have all gone is
@@ -60,9 +63,9 @@ is held sideways.
   "This table isn't reachable. It may have ended, or the address may be
   wrong." after a few seconds; **Start a new table** returns you to the
   welcome screen, where you can create one.
-- **Your name.** Set it in Settings → Network → **Your name**, in the "as"
-  field of a game intro's **Play online** box, or with **set name** on a
-  table's waiting panel (before the deal). The others see it instead of
+- **Your name.** Set it in the **Play with friends** box (host), on the
+  invite's join card (friend), in Settings → Network → **Your name**, or with
+  **change your name** in the waiting room (before the deal). The others see it instead of
   "Seat 2".
 - **Not there yet** (so you need not report it): accounts or passwords (the
   invite link is the key to the table), chat, spectator counts. The 3.0
@@ -120,8 +123,8 @@ Steps 5–7 test a sleeping phone, a silent connection and a second tab; step
 
 | # | Step | Expected |
 |---|---|---|
-| 1 | A: Hearts intro → **Play online** → press **3** → **create table**. A copies the **Invite link** and the **Spectator link** now (the spectator link disappears once cards are dealt). | A waits at a table that reads "1 of 4 seated". |
-| 2 | B, C, D open the invite. | "n of 4 seated" counts up as each arrives; the table deals when the fourth sits. |
+| 1 | A: Hearts intro → **Play with friends** → press **3**, type a name → **create table**. A presses **send the invite**, and copies the **Spectator link** from "more: the links themselves" now (it disappears once cards are dealt). | A waits in a room that reads "Waiting for 3 friends to join", with A's name and three open seats. |
+| 2 | B, C, D open the invite. | Each sees "A invited you to Hearts", types a name and presses **join the table**; A's seat list fills with their names; the table deals when the fourth sits. |
 | 3 | D opens the Spectator link in a different browser or a private window. | D watches the table with no seat. |
 | 4 | Play two hands. | Cards, passes and the hand summary reach everyone; the trick counter matches on every device. |
 | 5 | B: airplane mode for two minutes, then back. | B: the banner reads "Reconnecting… (attempt n)", then the same hand is live again. Others: B's seat chip turns AWAY, then BOT 90 s later, and back to B on return. **Record how long AWAY took to appear** after airplane mode went on (it may be slow: a phone that goes silent without closing the connection is noticed late by the server). |

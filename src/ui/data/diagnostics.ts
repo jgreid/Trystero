@@ -35,6 +35,9 @@ export function formatDiagnostics(fields: Readonly<Record<string, DiagnosticValu
     if (v === null || v === undefined || v === '') continue;
     lines.push(`${k}: ${String(v)}`);
   }
+  // The page's origin (never its path or hash, which can hold an invite):
+  // the Worker admits only exact origins, so a preview or old address shows here.
+  if (typeof window !== 'undefined') lines.push(`page: ${window.location.origin}`);
   if (typeof navigator !== 'undefined') lines.push(`agent: ${navigator.userAgent}`);
   if (typeof window !== 'undefined') lines.push(`viewport: ${window.innerWidth}x${window.innerHeight}`);
   lines.push(`time: ${new Date().toISOString()}`);

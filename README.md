@@ -145,8 +145,9 @@ That's it. The welcome modal opens on first visit; pick a game and click
 to play. To watch the AI play itself, open Settings (`,`) → Bots tab and
 swap seat 0 from `human` to any bot. On a build that knows its server
 (`VITE_LOBBY_URL`, set by the deploy workflow) the intro also offers **Play
-online with 1–3 friends → create table**, which opens a remote table with a
-share link. Add `?seed=N` to the URL for a reproducible local match; the
+with friends** (1–3) beside **Play the bots** → **create table**, which opens
+a waiting room with one invite button; a friend's invite opens a join card
+that asks their name. Add `?seed=N` to the URL for a reproducible local match; the
 deal seed of every hand is in Settings → Rules → copy diagnostics.
 
 ### Keyboard shortcuts (in-app)
