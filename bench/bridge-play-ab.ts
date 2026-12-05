@@ -9,6 +9,8 @@
 //   tsx bench/bridge-play-ab.ts            # 100 boards, 20 worlds a decision
 //   tsx bench/bridge-play-ab.ts 300 --worlds=10 --seed=7
 
+// Bots decide synchronously here: install every game's bot kit up front.
+import '../src/bots/allBotKits.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import type { HandState, SeatIndex } from '../src/core/types.js';
 import { bridge } from '../src/games/bridge.js';

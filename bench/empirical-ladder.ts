@@ -55,6 +55,8 @@
 //                    is a pure function of its seed.
 //   --only=<text>    run only rows whose id contains <text> (local iteration;
 //                    the report then covers just those rows)
+// Bots decide synchronously here: install every game's bot kit up front.
+import '../src/bots/allBotKits.js';
 import {
   forecasterBot,
   randomBot,
@@ -72,6 +74,9 @@ import {
   wizard,
   diminishingWhist,
   euchre,
+  knockoutWhist,
+  ninetyNine,
+  fiveHundred,
 } from '../src/games/index.js';
 import type { GameDef, HandState, SeatIndex } from '../src/core/types.js';
 import { makeMatch } from '../src/core/engine.js';
@@ -164,9 +169,13 @@ function shareSamples(
   // so runs reproduce.
   const dealerRng = mulberry32(seed ^ 0xa11ce);
   const passRng = mulberry32(seed ^ 0xb0b1e);
+  // A three-player game (`seatCount: 3`, Ninety-Nine) draws the dealer from
+  // the three playing seats: dealHand skips the empty chair, so drawing from
+  // four would hand seat 0 the deal half the time.
+  const dealerSeats = def.seatCount === 3 ? 3 : 4;
   const credits: number[] = [];
   for (let i = 0; i < hands; i++) {
-    const dealer = dealerRng.nextInt(4) as SeatIndex;
+    const dealer = dealerRng.nextInt(dealerSeats) as SeatIndex;
     const passOffset = passRng.nextInt(3) as 0 | 1 | 2;
     const state = cycleRng
       ? playHand(def, bots, seed + i * 1009, dealer, passOffset, cycleRng.nextInt(handCycle!))
@@ -274,7 +283,14 @@ const SPADES_TARGET_PCT = 94.9;
 const DIMWHIST_TACT_TARGET_PCT = 33.9;
 const DIMWHIST_FCST_TARGET_PCT = 25.9;
 const EUCHRE_TACT_TARGET_PCT = 68.1;
-const EUCHRE_FCST_TARGET_PCT = 44.3;
+const EUCHRE_FCST_TARGET_PCT = 46.9;
+// Knockout Whist, Ninety-Nine and Five Hundred rows (2026-12-05): likewise.
+const KNOCKOUT_TACT_TARGET_PCT = 31.6;
+const KNOCKOUT_FCST_TARGET_PCT = 24.4;
+const NINETYNINE_TACT_TARGET_PCT = 46.6;
+const NINETYNINE_FCST_TARGET_PCT = 51.9;
+const FIVEHUNDRED_TACT_TARGET_PCT = 99.5;
+const FIVEHUNDRED_FCST_TARGET_PCT = 64.2;
 
 const rows: readonly Row[] = [
   // Tactician vs 3×Random
@@ -291,6 +307,16 @@ const rows: readonly Row[] = [
   { id: 'Diminishing: Tactician vs Random', def: diminishingWhist, seatZero: tacticianBot, others: randomBot, targetPct: DIMWHIST_TACT_TARGET_PCT, handCycle: 7 },
   // Euchre is a partnership game: seat 0 and its partner (seat 2) vs seats 1 and 3.
   { id: 'Euchre: Tactician  vs Random   ', def: euchre,        seatZero: tacticianBot,   partner: tacticianBot, others: randomBot, targetPct: EUCHRE_TACT_TARGET_PCT },
+  // Knockout Whist per hand: a fresh match's first-hand rules (turned trump,
+  // nobody out) with the hand size drawn over its 7→1 cycle, as Diminishing.
+  // The id avoids "Whist:" so `--only=Whist:` stays the classic game.
+  { id: 'Knockout: Tactician  vs Random ', def: knockoutWhist,  seatZero: tacticianBot, others: randomBot, targetPct: KNOCKOUT_TACT_TARGET_PCT, handCycle: 7 },
+  // Ninety-Nine seats three (seat 3 is the empty chair, dealt nothing).
+  { id: 'NinetyNine: Tactician vs Random', def: ninetyNine,     seatZero: tacticianBot, others: randomBot, targetPct: NINETYNINE_TACT_TARGET_PCT },
+  // Five Hundred is a partnership game, like Euchre. A Tactician pair beats a
+  // Random pair on 99.5 % of hands, so this row is only a tripwire for a bot
+  // that stops bidding or playing sensibly; the Forecaster row measures drift.
+  { id: 'FiveHundred: Tactician vs Random', def: fiveHundred,   seatZero: tacticianBot, partner: tacticianBot, others: randomBot, targetPct: FIVEHUNDRED_TACT_TARGET_PCT },
 
   // Forecaster vs 3×Tactician — port-improvement-not-bug per STAGE2_PLAN bucket 2
   { id: 'SS:     Forecaster vs Tactician', def: sloppySeconds, seatZero: forecasterBot,  others: tacticianBot, targetPct: 17, knownDeltaPct: +31 },
@@ -300,6 +326,9 @@ const rows: readonly Row[] = [
   { id: 'Wizard: Forecaster vs Tactician', def: wizard,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 33, knownDeltaPct: +14 },
   { id: 'Diminishing: Forecaster vs Tactician', def: diminishingWhist, seatZero: forecasterBot, others: tacticianBot, targetPct: DIMWHIST_FCST_TARGET_PCT, handCycle: 7 },
   { id: 'Euchre: Forecaster vs Tactician', def: euchre,        seatZero: forecasterBot,  partner: forecasterBot, others: tacticianBot, targetPct: EUCHRE_FCST_TARGET_PCT },
+  { id: 'Knockout: Forecaster vs Tactician', def: knockoutWhist, seatZero: forecasterBot, others: tacticianBot, targetPct: KNOCKOUT_FCST_TARGET_PCT, handCycle: 7 },
+  { id: 'NinetyNine: Forecaster vs Tactician', def: ninetyNine,  seatZero: forecasterBot, others: tacticianBot, targetPct: NINETYNINE_FCST_TARGET_PCT },
+  { id: 'FiveHundred: Forecaster vs Tactician', def: fiveHundred, seatZero: forecasterBot, partner: forecasterBot, others: tacticianBot, targetPct: FIVEHUNDRED_FCST_TARGET_PCT },
 
   // Strategist vs 3×Tactician. The targets were measured at v3.0's full
   // adaptive budget, so they only gate meaningfully under `--strategist=full`
@@ -409,9 +438,9 @@ function runLegacy(N: number, strict: boolean): void {
 // tolerance absorbs the rest: (a) the baseline is itself an estimate (SE
 // ≈ 0.8-1.3pp per share row at 1500 hands, ≈ 7 pts/board for Bridge), so after a
 // behaviour-neutral change that reshuffles trajectories the new-minus-baseline
-// difference has SE ≈ √2·SE; and (b) twenty-three rows are tested at once. With a
+// difference has SE ≈ √2·SE; and (b) twenty-nine rows are tested at once. With a
 // 3pp tolerance a share row fails only when |observed − baseline| > 1.96·SE +
-// 3pp ≈ 3.2 SEs of the difference (p ≈ 0.0015 per row, ≈ 3 % for the whole
+// 3pp ≈ 3.2 SEs of the difference (p ≈ 0.0015 per row, ≈ 4 % for the whole
 // table) — while any real shift beyond ~5-6pp is caught. An unchanged code
 // base reproduces the baseline bit-for-bit (every job is seeded), so a red
 // gate always means the bots' play changed.
@@ -457,8 +486,23 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   // Forecaster is level with the Tactician: recorded as they stand, not targets.
   'Diminishing: Tactician vs Random': 33.9, // SE 1.11; per seed 36.0 / 35.3 / 30.5
   'Diminishing: Forecaster vs Tactician': 25.9, // SE 1.01; per seed 28.0 / 26.3 / 23.4
-  'Euchre: Tactician vs Random': 68.1, // SE 1.20; per seed 68.4 / 66.8 / 69.0
-  'Euchre: Forecaster vs Tactician': 44.3, // SE 1.28; per seed 45.4 / 42.6 / 44.8
+  // The Euchre rows were re-recorded 2026-12-05 after the order-up thresholds
+  // changed (PR 72): the Forecaster row moved 44.3 → 46.9 (inside tolerance),
+  // the Tactician row's mean is unchanged by chance (per seed 68.4 / 66.8 / 69.0 before).
+  'Euchre: Tactician vs Random': 68.1, // SE 1.20; per seed 70.0 / 66.4 / 67.8
+  'Euchre: Forecaster vs Tactician': 46.9, // SE 1.29; per seed 47.6 / 46.2 / 47.0
+  // Recorded 2026-12-05 (same N, seeds and budget), the first gate rows for the
+  // three newest games. Knockout Whist draws the hand size over 7→1 like
+  // Diminishing; Ninety-Nine is three-handed (fair share 33.3 %, dealer drawn
+  // from the three playing seats); Five Hundred is a partnership row. As with
+  // Diminishing, the Knockout Forecaster is no better than a Tactician per hand
+  // (24.4 % against a 25 % fair share): recorded as it stands, not a target.
+  'Knockout: Tactician vs Random': 31.6, // SE 1.08; per seed 32.6 / 34.1 / 28.2
+  'Knockout: Forecaster vs Tactician': 24.4, // SE 0.98; per seed 24.4 / 27.0 / 21.9
+  'NinetyNine: Tactician vs Random': 46.6, // SE 1.26; per seed 50.9 / 44.0 / 44.9
+  'NinetyNine: Forecaster vs Tactician': 51.9, // SE 1.24; per seed 53.1 / 50.0 / 52.7
+  'FiveHundred: Tactician vs Random': 99.5, // SE 0.19; per seed 99.8 / 99.6 / 99.0
+  'FiveHundred: Forecaster vs Tactician': 64.2, // SE 1.18; per seed 62.7 / 63.2 / 66.6
 };
 
 /**

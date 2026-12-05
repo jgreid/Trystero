@@ -7,7 +7,7 @@
 // and answers synchronously, which keeps the in-thread behaviour (and every
 // test that relies on it) exactly as it was.
 
-import { runBotRequest, type BotReply, type BotRequest } from '../workers/botProtocol.js';
+import { handleBotRequest, runBotRequest, type BotReply, type BotRequest } from '../workers/botProtocol.js';
 import type { Reasoning } from '../../bots/index.js';
 import type { SeatIndex } from '../../core/types.js';
 
@@ -90,7 +90,11 @@ export class BotRunner {
     this.worker = null;
     const orphans = [...this.pending.values()];
     this.pending.clear();
-    for (const { req, resolve } of orphans) resolve(remember(req, runBotRequest({ ...req, id: 0 })));
+    // In-thread, but still loading what the bot needs (a game's bot kit, the
+    // Bridge play) first: these callers are already waiting on a promise.
+    for (const { req, resolve } of orphans) {
+      void handleBotRequest({ ...req, id: 0 }).then((reply) => resolve(remember(req, reply)));
+    }
   }
 }
 

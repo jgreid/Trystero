@@ -109,6 +109,7 @@ export default defineConfig({
           include: ['tests/**/*.test.ts'],
           exclude: ['e2e/**', 'node_modules/**', ...SLOW],
           environment: 'node',
+          setupFiles: ['tests/setupBotKits.ts'],
         },
       },
       {
@@ -123,6 +124,7 @@ export default defineConfig({
           name: 'slow',
           include: SLOW,
           environment: 'node',
+          setupFiles: ['tests/setupBotKits.ts'],
           testTimeout: 90_000 * BUDGET_SCALE,
         },
       },
@@ -136,7 +138,7 @@ export default defineConfig({
           environment: 'jsdom',
           // RTL's automatic cleanup keys off a global `afterEach`, which
           // `globals: false` withholds; setup.ts registers it for every file.
-          setupFiles: ['tests/ui/setup.ts'],
+          setupFiles: ['tests/setupBotKits.ts', 'tests/ui/setup.ts'],
         },
       },
     ],

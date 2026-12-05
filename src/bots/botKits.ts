@@ -1,0 +1,207 @@
+// Game-specific bot code, loaded only when a game that needs it is picked.
+//
+// Most of the bots' code is shared by every game (the Tactician's card
+// heuristics, the Forecaster's and Strategist's searches). Three pieces are
+// not: Bridge's bidder (its systems, conventions and personas), Five
+// Hundred's bidder and kitty discard (with its fitted trick model), and
+// Ninety-Nine's bid-by-discard (the discard search and the exact-bid card
+// play). Loaded with every bot they put every game's bidder into the bot
+// worker, the reference worker and the main chunk, and each new game raised
+// those size budgets (bin/check-bundle-size.ts). Behind dynamic imports the
+// bundler splits each into its own chunk, fetched the first time a game that
+// needs it is played.
+//
+// The pattern is bridgePlayLoader.ts's: a bot's `prepare(def)` loads the kits
+// `def` needs; drivers that can wait (the bot worker, the UI loop, the
+// tournament runner, LocalClient, the Lab, Arena and text seat) await it. A
+// caller that cannot wait still gets a legal move: until a kit is in, the bot
+// plays a plain fallback for that one decision and starts the load. Code that
+// drives bots synchronously and never ships to a browser (the server, whose
+// Bridge (Teams) other table is played at deal time; the bench; the tests)
+// imports allBotKits.ts instead, which installs every kit statically.
+//
+// Which kits a game needs is read from its GameDef, never its id: an auction
+// (Bridge-style unless `botHints.auctionStyle` says Five Hundred), and a
+// bid-by-discard (`passing.bidOf`) or exact-bid card play.
+
+import type { Call, Card, GameDef, HandState, SeatIndex, TrumpCall } from '../core/types.js';
+import { teamOf } from '../core/types.js';
+import { protocolLegalCalls } from '../modules/auction.js';
+import { legalTrumpCalls } from '../modules/trumpSelection.js';
+import { randomPass } from './random.js';
+import type { BotContext } from './types.js';
+import type { BridgePersona } from './bridgePersona.js';
+import type { DiscardChoice, SearchBudget } from './bidByDiscard.js';
+// Type-only imports are erased at build time, so they add no static edge.
+import type * as BridgeBidding from './bridgeBidder.js';
+import type * as FiveHundredBidding from './fiveHundredBidder.js';
+import type * as BidByDiscard from './bidByDiscard.js';
+
+interface Kits {
+  readonly bridgeBidding: typeof BridgeBidding;
+  readonly fiveHundred: typeof FiveHundredBidding;
+  readonly bidByDiscard: typeof BidByDiscard;
+}
+
+export type BotKitName = keyof Kits;
+
+const IMPORTERS: { readonly [K in BotKitName]: () => Promise<Kits[K]> } = {
+  bridgeBidding: () => import('./bridgeBidder.js'),
+  fiveHundred: () => import('./fiveHundredBidder.js'),
+  bidByDiscard: () => import('./bidByDiscard.js'),
+};
+
+export const BOT_KIT_NAMES: readonly BotKitName[] = ['bridgeBidding', 'fiveHundred', 'bidByDiscard'];
+
+const loaded: { -readonly [K in BotKitName]?: Kits[K] } = {};
+const pending: { -readonly [K in BotKitName]?: Promise<Kits[K]> } = {};
+const failed = new Set<BotKitName>();
+
+/** The kits `def`'s bots need, read from the def's shape. */
+export function botKitsFor(def: GameDef): readonly BotKitName[] {
+  const kits: BotKitName[] = [];
+  if (def.auction) kits.push(def.botHints.auctionStyle === 'fiveHundred' ? 'fiveHundred' : 'bridgeBidding');
+  if (def.passing?.bidOf !== undefined || def.botHints.tacticianStyle === 'exactBid') kits.push('bidByDiscard');
+  return kits;
+}
+
+/** The kit if it has finished loading, else null. */
+export function botKitIfLoaded<K extends BotKitName>(name: K): Kits[K] | null {
+  return (loaded[name] as Kits[K] | undefined) ?? null;
+}
+
+/**
+ * Load a kit once; concurrent callers share one import. A failed import (a
+ * stale chunk after a redeploy) is remembered, so drivers waiting on
+ * `prepare` are not handed a fresh rejection every turn: the bots keep their
+ * fallback and a reload picks up the new build.
+ */
+export function loadBotKit<K extends BotKitName>(name: K): Promise<Kits[K]> {
+  const have = loaded[name] as Kits[K] | undefined;
+  if (have) return Promise.resolve(have);
+  let p = pending[name] as Promise<Kits[K]> | undefined;
+  if (!p) {
+    p = IMPORTERS[name]().then(
+      (mod) => {
+        (loaded as Record<BotKitName, unknown>)[name] = mod;
+        return mod;
+      },
+      (err: unknown) => {
+        failed.add(name);
+        throw err;
+      },
+    );
+    (pending as Record<BotKitName, unknown>)[name] = p;
+  }
+  return p;
+}
+
+/**
+ * The kit for a decision, or null while it loads (the load is started). The
+ * caller plays its fallback for this one decision.
+ */
+export function botKit<K extends BotKitName>(name: K): Kits[K] | null {
+  const have = botKitIfLoaded(name);
+  if (have || failed.has(name)) return have;
+  void loadBotKit(name).catch(() => undefined);
+  return null;
+}
+
+/**
+ * `BotStrategy.prepare` for the kits: a promise while `def` needs a kit that
+ * is still to load, else null (all in, nothing needed, or the load failed).
+ */
+export function prepareBotKits(def: GameDef): Promise<void> | null {
+  const missing = botKitsFor(def).filter((k) => !loaded[k] && !failed.has(k));
+  if (missing.length === 0) return null;
+  return Promise.all(missing.map((k) => loadBotKit(k))).then(() => undefined);
+}
+
+/** Load every kit. */
+export async function loadAllBotKits(): Promise<void> {
+  await Promise.all(BOT_KIT_NAMES.map((k) => loadBotKit(k)));
+}
+
+/**
+ * Install kits that were imported statically (allBotKits.ts), so they are in
+ * before the first decision. For code where bundle size does not matter and
+ * bots run synchronously: the server, the bench, the tests.
+ */
+export function registerBotKits(kits: Partial<Kits>): void {
+  for (const name of BOT_KIT_NAMES) {
+    const mod = kits[name];
+    if (mod) (loaded as Record<BotKitName, unknown>)[name] = mod;
+  }
+}
+
+// ─── The bots' entry points into the kits ───────────────────────────────────
+//
+// Each plays the kit's choice when the kit is in, else a plain legal fallback
+// (and starts the load). Bots call these instead of importing a kit.
+
+/** Pass when it is legal, else the first legal call: never an accidental slam. */
+function fallbackCall({ state, def, seat }: BotContext): Call {
+  if (state.phase.kind !== 'auction' || !def.auction || !def.partnerships) return { kind: 'pass' };
+  const legal = protocolLegalCalls(def.auction, state.phase, teamOf(def.partnerships, seat), def.partnerships);
+  return legal.find((c) => c.kind === 'pass') ?? legal[0] ?? { kind: 'pass' };
+}
+
+const personaBidders = new Map<string, (ctx: BotContext) => Call>();
+
+/** Bridge's bidder (Standard persona unless one is given). */
+export function bridgeCall(ctx: BotContext, persona?: BridgePersona): Call {
+  const kit = botKit('bridgeBidding');
+  if (!kit) return fallbackCall(ctx);
+  if (persona === undefined) return kit.bridgeBidder(ctx);
+  let bidder = personaBidders.get(persona.id);
+  if (bidder === undefined) {
+    bidder = kit.makeBridgeBidder(persona);
+    personaBidders.set(persona.id, bidder);
+  }
+  return bidder(ctx);
+}
+
+/** A Bridge bidder for `persona`, resolved when it is first asked for a call. */
+export function lazyBridgeBidder(persona: BridgePersona): (ctx: BotContext) => Call {
+  return (ctx) => bridgeCall(ctx, persona);
+}
+
+/** Five Hundred's bid. */
+export function fiveHundredCall(ctx: BotContext): Call {
+  return botKit('fiveHundred')?.fiveHundredCall(ctx) ?? fallbackCall(ctx);
+}
+
+/** Five Hundred's kitty discard (one card of the three). */
+export function fiveHundredDiscard(state: HandState, seat: SeatIndex): TrumpCall {
+  const kit = botKit('fiveHundred');
+  if (kit) return kit.fiveHundredDiscard(state, seat);
+  const first = legalTrumpCalls(state, seat)[0];
+  if (!first) throw new Error('fiveHundredDiscard: not this seat\'s call');
+  return first;
+}
+
+/** Bid-by-discard: the heuristic discard (Tactician, Specialist). */
+export function heuristicDiscard(ctx: BotContext): DiscardChoice {
+  return botKit('bidByDiscard')?.heuristicDiscard(ctx) ?? { cards: randomPass(ctx), premium: null };
+}
+
+/** Bid-by-discard: the sampled discard search (Forecaster, Strategist). */
+export function searchDiscard(
+  ctx: BotContext,
+  budget: SearchBudget,
+  play: (state: HandState, seat: SeatIndex) => Card,
+): DiscardChoice {
+  return botKit('bidByDiscard')?.searchDiscard(ctx, budget, play) ?? { cards: randomPass(ctx), premium: null };
+}
+
+/** Exact-bid card play; `fallback` plays the decision while the kit loads. */
+export function exactBidChoose(
+  def: GameDef,
+  state: HandState,
+  seat: SeatIndex,
+  legal: readonly Card[],
+  fallback: () => Card,
+): Card {
+  const kit = botKit('bidByDiscard');
+  return kit ? kit.exactBidChoose(def, state, seat, legal) : fallback();
+}
