@@ -1,13 +1,14 @@
 // The daily Bridge board (`?daily`): today's deal, the same for everyone, played
-// from South with three Strategist bots and scored against par. A lazy chunk of
-// its own, off the main table's path. The deal, its scoring against par and the
-// share line are pure (data/dailyBoard.ts); this page plays it, keeps a hand in
-// progress across a reload (so a peek and a reload is not a second try), and
-// stores the day's result.
+// from South with three Strategist bots and scored in IMPs against a field of
+// nine bot tables (played in the background on the other-table worker while
+// you play), with par beside it. A lazy chunk of its own, off the main table's
+// path. The deal, its scoring and the share line are pure (data/dailyBoard.ts);
+// this page plays it, keeps a hand in progress across a reload (so a peek and a
+// reload is not a second try), and stores the day's result.
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { BiddingAgreements, Call, Card, CompletedTrick, SeatIndex } from '../core/types.js';
-import { bridge } from '../games/bridge.js';
+import { bridge, bridgeImps } from '../games/bridge.js';
 import { mulberry32 } from '../modules/prng.js';
 import { vulnerabilityForBoard } from '../modules/scoring.js';
 import { AppShell } from './components/AppShell.js';
@@ -19,9 +20,12 @@ import { Table } from './components/Table.js';
 import { Modal } from './components/WelcomeModal/Modal.js';
 import { HandRecap } from './components/HandSummaryModal/HandRecap.js';
 import {
+  againstOf,
   contractText,
   dailyDeal,
   dailyKey,
+  impsText,
+  impsVsField,
   impsVsPar,
   nsScoreOf,
   parContractText,
@@ -31,7 +35,9 @@ import {
   verdict,
   type DailyResult,
 } from './data/dailyBoard.js';
+import { groupFieldResults, type FieldRow } from './data/fieldResults.js';
 import { pickRandomBotNames } from './data/names.js';
+import { ReferenceRunner } from './data/referenceRunner.js';
 import type { MatchSnapshot } from './data/persistence.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { useMatch } from './hooks/useMatch.js';
@@ -40,6 +46,8 @@ import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
 const RESULTS_KEY = 'trystero:daily:results';
 const PROGRESS_KEY = 'trystero:daily:progress';
 const SEATS = ['human', 'strategist', 'strategist', 'strategist'] as const;
+/** The field's tables are all Strategists, styled per table (bots/fieldStyles.ts). */
+const FIELD_BOTS = ['strategist', 'strategist', 'strategist', 'strategist'] as const;
 const AGREEMENTS: BiddingAgreements = { systems: ['sa', 'sa'] };
 const VIEWER: SeatIndex = 0;
 const SEAT_NAME = ['South', 'West', 'North', 'East'] as const;
@@ -109,6 +117,27 @@ export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
     };
   }, [deal]);
 
+  // The field: nine bot tables play the deal on the other-table worker while
+  // you play (~30 s). Their random streams come from the deal, so everyone's
+  // field is the same. undefined: still playing; null: it failed, and the day
+  // is scored against par as before. Not needed to show a stored result.
+  const needField = mode !== 'done';
+  const [field, setField] = useState<readonly FieldRow[] | null | undefined>(undefined);
+  useEffect(() => {
+    if (!needField) return;
+    let live = true;
+    const runner = new ReferenceRunner();
+    void runner.play(bridgeImps.id, deal.hand, FIELD_BOTS).then((ref) => {
+      if (!live) return;
+      const tables = ref === null ? null : (ref.field ?? [ref]);
+      setField(tables === null ? null : tables.map((t) => ({ label: t.label, result: t.handScores[0] - t.handScores[1] })));
+    });
+    return () => {
+      live = false;
+      runner.dispose();
+    };
+  }, [deal, needField]);
+
   return (
     <DailyTable
       key={mode}
@@ -118,6 +147,7 @@ export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
       mode={mode}
       saved={saved}
       par={par}
+      field={field}
       onLeave={onLeave}
       onReplay={() => setMode('replay')}
       onResult={(r) => {
@@ -137,12 +167,13 @@ interface DailyTableProps {
   readonly mode: Mode;
   readonly saved: DailyResult | null;
   readonly par: { nsScore: number; contracts: readonly string[] } | null;
+  readonly field: readonly FieldRow[] | null | undefined;
   readonly onLeave: () => void;
   readonly onReplay: () => void;
   readonly onResult: (r: DailyResult) => void;
 }
 
-function DailyTable({ deal, names, snapshot, mode, saved, par, onLeave, onReplay, onResult }: DailyTableProps) {
+function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, onReplay, onResult }: DailyTableProps) {
   const scored = mode === 'scored';
   const onChange = useCallback(
     (snap: MatchSnapshot) => {
@@ -167,9 +198,10 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, onLeave, onReplay
   const over = hand.phase.kind === 'scoring' && !trickHoldActive;
   const contract = hand.contract ?? null;
   const result = useMemo<DailyResult | null>(() => {
-    if (!over || par === null || hand.phase.kind !== 'scoring') return null;
+    if (!over || par === null || field === undefined || hand.phase.kind !== 'scoring') return null;
     const ns = nsScoreOf(hand);
     const tricks = contract ? Number(hand.phase.result.breakdown[contract.declarer]?.declarerTricks ?? 0) : 0;
+    const parImps = impsVsPar(ns, par.nsScore);
     return {
       key: deal.key,
       number: deal.number,
@@ -178,9 +210,11 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, onLeave, onReplay
       nsScore: ns,
       parNs: par.nsScore,
       parContracts: par.contracts,
-      imps: impsVsPar(ns, par.nsScore),
+      ...(field === null
+        ? { imps: parImps }
+        : { imps: impsVsField(ns, field), scoredAgainst: 'field' as const, parImps, field }),
     };
-  }, [over, par, hand, contract, deal]);
+  }, [over, par, field, hand, contract, deal]);
   useEffect(() => {
     if (scored && result !== null) onResult(result);
     // Once per finished hand.
@@ -221,7 +255,7 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, onLeave, onReplay
       banners={
         <p className="mb-3 text-center text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-dim)' }}>
           {mode === 'scored' ? "Today's deal, the same for everyone" : mode === 'done' ? 'Played today' : 'Replay, not scored'} ·
-          dealer {SEAT_NAME[hand.dealer]} · vulnerable: {vulText} · scored against par
+          dealer {SEAT_NAME[hand.dealer]} · vulnerable: {vulText} · scored against a field of bot tables
           {dismissed && (shown !== null) && (
             <button type="button" onClick={() => setDismissed(false)} className="t-hover-text ml-2 min-h-11 px-2 uppercase tracking-widest" style={{ color: 'var(--t-gold)' }}>
               your result
@@ -289,7 +323,7 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, onLeave, onReplay
       />
       {over && shown === null && (
         <p className="mt-3 text-center text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-dim)' }}>
-          working out par…
+          {par === null ? 'working out par…' : 'the other tables are still playing…'}
         </p>
       )}
       {shown !== null && !dismissed && (
@@ -325,6 +359,7 @@ function ResultCard({
 }) {
   const line = shareLine(r, dailyUrl());
   const good = r.imps > 0;
+  const against = againstOf(r);
   return (
     <Modal ariaLabel={`Daily board #${r.number} result`} onClose={onClose} maxWidth={460}>
       <div className="text-center">
@@ -336,10 +371,10 @@ function ResultCard({
           className="mt-2 text-4xl"
           style={{ color: good ? 'var(--t-gold-bright)' : 'var(--t-text)', fontFamily: 'Cormorant Garamond, serif' }}
         >
-          {signedScore(r.imps)} IMP{Math.abs(r.imps) === 1 ? '' : 's'}
+          {impsText(r.imps)}
         </div>
         <div className="text-sm uppercase tracking-widest" style={{ color: 'var(--t-text-dim)' }}>
-          {verdict(r.imps)}
+          {verdict(r.imps, against)}
         </div>
       </div>
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -347,15 +382,30 @@ function ResultCard({
         <dd>
           {r.contract === null ? 'Passed out' : `${r.contract} ${r.result}`} · {signedScore(r.nsScore)} for you
         </dd>
+        {against === 'field' && r.field !== undefined && (
+          <>
+            <dt style={{ color: 'var(--t-text-dim)' }}>Field</dt>
+            <dd>
+              {groupFieldResults(r.field).map((g) => (
+                <div key={g.label}>
+                  {g.label.replace(/ N-S$/, '')}
+                  {g.count > 1 ? ` ×${g.count}` : ''}
+                </div>
+              ))}
+            </dd>
+          </>
+        )}
         <dt style={{ color: 'var(--t-text-dim)' }}>Par</dt>
         <dd>
           {r.parContracts.map(parContractText).join(' or ')} · {signedScore(r.parNs)} for you
+          {r.parImps !== undefined ? ` · ${impsText(r.parImps)}` : ''}
         </dd>
       </dl>
       {recap}
       <p className="mt-3 text-xs" style={{ color: 'var(--t-text-fade)' }}>
-        Par is what perfect bidding and play by all four seats would score, with every card in view. Beating it means
-        the bots, or you, did better than perfect for your side.
+        {against === 'field'
+          ? `${r.field?.length ?? 0} bot tables played this deal, some pairs bidding boldly and some soundly. Your score is IMPed against each table and averaged. Par is what perfect bidding and play by all four seats would score, with every card in view.`
+          : 'Par is what perfect bidding and play by all four seats would score, with every card in view. Beating it means the bots, or you, did better than perfect for your side.'}
       </p>
       {!replay && (
       <pre

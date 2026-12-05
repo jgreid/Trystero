@@ -139,7 +139,7 @@ export const bridge: GameDef = {
     'First partnership to the target wins.',
 };
 
-// ─── Teams variant (IMPs against the other table) ────────────────────────────
+// ─── Teams variant (IMPs against a field of other tables) ────────────────────
 //
 // Identical to Bridge in every rule of play; only the scoring differs. Every
 // board is also played at a second table by bots, with the same cards in the
@@ -152,6 +152,9 @@ export const bridge: GameDef = {
 // (bridgeSeatReward), so card play is unchanged. The id stays `bridgeImps`
 // so saved settings, invites and lobby URLs keep working; it replaced the
 // single-table swing-IMPs-against-zero variant (2026-12-04, Jeff's call).
+// Since 2026-12-05 (Jeff: "score IMPs based on multiple simulated plays of
+// the hand") the board is played at a field of nine other tables, not one,
+// and cross-IMPed against all of them (`fieldSize`, `crossImps`).
 
 /** Seat letters for summaries: seat 0 is South (see vulnerabilityForBoard above). */
 const SEAT_LETTER = ['S', 'W', 'N', 'E'] as const;
@@ -170,24 +173,34 @@ export function describeBridgeResult(scored: HandState): string {
   return `${c.level}${STRAIN_GLYPH[c.strain]}${dbl} by ${SEAT_LETTER[c.declarer]}, ${tricks} tricks, ${sign}${Math.abs(ns)} N-S`;
 }
 
+/**
+ * The tables in a Bridge field (Teams and the daily board). Nine is every
+ * pairing of the three bidding styles once (bots/fieldStyles.ts), and it is
+ * what fits: a Strategist table takes about 3 s, so the field is ~30 s of
+ * background work against the several minutes a person spends on a board,
+ * and nine tables cut the noise of one other table to a third (1/√9).
+ */
+export const BRIDGE_FIELD_SIZE = 9;
+
 export const bridgeImps: GameDef = {
   ...bridge,
   id: 'bridgeImps',
   name: 'Bridge (Teams)',
   short: 'IMP',
   scoring: composeScoring([bridgeTeamsScoring]),
-  referenceTable: { def: bridge, describe: describeBridgeResult },
+  // Nine other tables, one per pairing of bidding styles (bots/fieldStyles.ts).
+  referenceTable: { def: bridge, describe: describeBridgeResult, fieldSize: BRIDGE_FIELD_SIZE },
   // A teams match is a fixed number of boards; the side with more IMPs wins.
   matchLength: 'hands',
   defaultTargetScore: 16,
   targetScorePresets: [8, 16, 24],
   rulesText:
-    'Contract Bridge scored as a teams match. Play is identical to Bridge: the auction sets the ' +
-    'contract, the declarer plays the dummy, vulnerability follows the 16-board cycle. Every board ' +
-    'is also played at a second table by bots, holding the same cards in the same seats. Your ' +
-    'team is you and your partner here, plus the bots holding the other pair of hands there. ' +
-    'The difference between the two tables’ results is converted to IMPs on the standard table ' +
-    '(20 points = 1 IMP up to 4000+ = 24) and goes to the side that gained: making a game the ' +
-    'other table missed is worth about 10 IMPs, an overtrick usually 1 or nothing. A passed-out ' +
-    'board is compared like any other result. A match is 8, 16 or 24 boards; the side with more IMPs wins.',
+    'Contract Bridge scored as a teams match against a field. Play is identical to Bridge: the auction ' +
+    'sets the contract, the declarer plays the dummy, vulnerability follows the 16-board cycle. Every ' +
+    'board is also played at nine other tables by bots, holding the same cards in the same seats; ' +
+    'some of those pairs bid aggressively, some soundly. Your result is compared with each table on ' +
+    'the standard IMP table (20 points = 1 IMP up to 4000+ = 24) and the nine are averaged, so a ' +
+    'board reads in tenths: making a game most of the field missed is worth nearly 10 IMPs, an ' +
+    'overtrick usually under 1. The side that beat the field gets the IMPs. A passed-out board is ' +
+    'compared like any other result. A match is 8, 16 or 24 boards; the side with more IMPs wins.',
 };

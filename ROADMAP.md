@@ -441,7 +441,11 @@ game PR second.
   best cards, the DD table, par). *Daily board shipped 2026-12-05* (`?daily`,
   linked from the game picker): one deal a day for everyone, played from South
   with Strategist bots, scored in IMPs against par, with a line to share.
-  Open: a leaderboard (needs the Worker), a streak, the DD table after play.
+  *Field scoring shipped 2026-12-05:* Teams and the daily board play every
+  deal at nine bot tables (one per pairing of the three bidding personas) and
+  cross-IMP the result against all of them; par stays on the daily card.
+  Open: matchpoints over the same field, a leaderboard (needs the Worker), a
+  streak, the DD table after play.
 
 ---
 

@@ -635,6 +635,23 @@ export function impsFromDiff(diff: number): number {
 export const bridgeNsNet = (rawBySeat: readonly number[]): number => (rawBySeat[0] ?? 0) - (rawBySeat[1] ?? 0);
 
 /**
+ * IMPs against a field, cross-IMPed: `here` (one side's net points) is IMPed
+ * against every result in `field` on the whole-IMP table, and the IMPs are
+ * averaged, to one decimal. Signed: positive when `here` beat the field on
+ * average. This is how BBO scores "IMPs across the field" and how a
+ * cross-IMP pairs event works; unlike Butler (IMPs against the field's
+ * average score) one wild table moves it by at most 24 / N, so a single
+ * bot that went for 1100 does not hand everyone else a swing.
+ */
+export function crossImps(here: number, field: readonly number[]): number {
+  if (field.length === 0) return 0;
+  let total = 0;
+  for (const there of field) total += Math.sign(here - there) * impsFromDiff(here - there);
+  const avg = Math.round((total / field.length) * 10) / 10;
+  return avg === 0 ? 0 : avg;
+}
+
+/**
  * Bridge teams scoring (ROADMAP Bridge plan step 1): the board's result here
  * against the same deal at the other table (`state.reference`, the raw
  * per-seat scores the other table's bots produced). The difference in N-S
@@ -647,6 +664,12 @@ export const bridgeNsNet = (rawBySeat: readonly number[]): number => (rawBySeat[
  * swing IMPs against zero (`bridgeImpScoring`) and says so in the breakdown
  * (`comparedWith: 'zero'`), so a missing other table is visible rather than
  * silently scored differently (the 2.x B6 lesson).
+ *
+ * With a field (`ref.field`, more than one other table: Bridge (Teams) plays
+ * nine) the board is cross-IMPed against every table (`crossImps`), to one
+ * decimal, and the side that beat the field on average gets the IMPs
+ * (`comparedWith: 'field'`). One other table is a coin flip on how those bots
+ * happened to bid; nine tables are the field's judgement of the deal.
  */
 export const bridgeTeamsScoring: ScoringStage = (acc, state) => {
   const ref = state.reference;
@@ -664,6 +687,27 @@ export const bridgeTeamsScoring: ScoringStage = (acc, state) => {
   };
   bridgeScoring(scratch, state);
   const here = bridgeNsNet(scratch.raw);
+  if (ref.field !== undefined && ref.field.length > 1) {
+    const there = ref.field.map((t) => bridgeNsNet(t.handScores));
+    const imps = crossImps(here, there);
+    for (const seat of SEATS) {
+      const ns = seat === 0 || seat === 2;
+      const earned = ns ? Math.max(0, imps) : Math.max(0, -imps);
+      bump(acc.scores, seat, earned);
+      bump(acc.raw, seat, earned);
+      acc.breakdown[seat] = {
+        ...acc.breakdown[seat],
+        ...scratch.breakdown[seat],
+        comparedWith: 'field',
+        imps: earned,
+        tableResult: ns ? here : -here,
+        // Every table of the field from this seat's side, with its label.
+        fieldResults: ref.field.map((t, k) => ({ label: t.label, result: ns ? there[k]! : -there[k]! })),
+        otherTable: ref.label,
+      };
+    }
+    return;
+  }
   const there = bridgeNsNet(ref.handScores);
   const diff = here - there;
   const imps = impsFromDiff(diff);
