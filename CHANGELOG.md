@@ -40,7 +40,7 @@ argument go in the PR description, not here.
   Trump is now the top undealt card, which nobody holds (dealer 24.8 % in
   the Lab); the Whist rule stays as the house rule "Dealer keeps the trump
   card". The eleven Diminishing Whist golden trajectories and the Lab
-  baseline are re-recorded; the bench gate's two rows still pass. Tests in
+  baseline are re-recorded, and so are the bench gate's two rows (they passed either way). Tests in
   `tests/diminishingWhist.test.ts` (the determinize test keeps the
   dealer-held path through the house rule).
 - **Euchre: "Dealer's partner can't order up"** (house rule, off by

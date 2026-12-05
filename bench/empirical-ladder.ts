@@ -489,8 +489,10 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   // partnership rows (seat 0 + partner vs seats 1 + 3), like Spades. Note the
   // Euchre Forecaster PAIR loses to a Tactician pair, and the Diminishing
   // Forecaster is level with the Tactician: recorded as they stand, not targets.
-  'Diminishing: Tactician vs Random': 33.9, // SE 1.11; per seed 36.0 / 35.3 / 30.5
-  'Diminishing: Forecaster vs Tactician': 25.9, // SE 1.01; per seed 28.0 / 26.3 / 23.4
+  // The two Diminishing rows re-recorded 2026-12-05 when its trump came to be
+  // turned from the stock (both passed before; recorded to the new means).
+  'Diminishing: Tactician vs Random': 31.6, // per seed 32.6 / 34.1 / 28.2
+  'Diminishing: Forecaster vs Tactician': 24.1, // per seed 24.2 / 26.8 / 21.4
   // The Euchre rows were re-recorded 2026-12-05 after the order-up thresholds
   // changed (PR 72): the Forecaster row moved 44.3 → 46.9 (inside tolerance),
   // the Tactician row's mean is unchanged by chance (per seed 68.4 / 66.8 / 69.0 before).
