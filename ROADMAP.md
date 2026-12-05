@@ -436,8 +436,10 @@ game PR second.
   every call in the auction and the call picker says what it means, with
   alerts, and a partnership can play the Forcing 1♣ instead of Standard
   American. *DDS solver and par shipped 2026-12-05* (`modules/ddsSolver.ts`:
-  best cards, the DD table, par). Next: the solo daily board, one deal a day
-  for everyone, played with bots and scored against par.
+  best cards, the DD table, par). *Daily board shipped 2026-12-05* (`?daily`,
+  linked from the game picker): one deal a day for everyone, played from South
+  with Strategist bots, scored in IMPs against par, with a line to share.
+  Open: a leaderboard (needs the Worker), a streak, the DD table after play.
 
 ---
 

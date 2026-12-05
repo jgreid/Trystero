@@ -49,6 +49,23 @@ export function PickerStage({
           ))}
         </div>
       )}
+      {!friends && (
+        <a
+          href="?daily"
+          className="t-hover-tile mb-4 block rounded-sm px-4 py-3 text-center"
+          style={{ background: 'var(--t-panel)', border: '1px solid var(--t-gold)', textDecoration: 'none' }}
+        >
+          <span
+            className="block uppercase"
+            style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', fontSize: '0.75rem', letterSpacing: '0.24em', fontWeight: 600 }}
+          >
+            Today's Bridge board
+          </span>
+          <span className="mt-0.5 block text-sm" style={{ color: 'var(--t-text-muted)' }}>
+            One deal for everyone, played with the bots and scored against par. Share how you did.
+          </span>
+        </a>
+      )}
       <div
         className="mb-3 text-center uppercase"
         style={{

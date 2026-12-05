@@ -47,6 +47,8 @@ import { ErrorBoundary } from './components/ErrorBoundary.js';
 const RemoteApp = lazy(() =>
   import('./RemoteApp.js').then((m) => ({ default: m.RemoteApp })),
 );
+// The daily Bridge board (`?daily`): its own page and chunk.
+const DailyApp = lazy(() => import('./DailyApp.js').then((m) => ({ default: m.DailyApp })));
 
 // Code-split: these surfaces are off the first-paint critical path
 // (settings + summary modals are only opened on user action; replay viewer
@@ -129,6 +131,19 @@ export function App() {
     }
   }, [settings, setSettings]);
   const [pendingInvite, setPendingInvite] = useState<InvitePayload | null>(null);
+  const [daily, setDaily] = useState(dailyFromUrl);
+
+  if (daily && pendingInvite === null) {
+    return (
+      <ErrorBoundary
+        surface={{ title: 'Daily board', actionLabel: 'back to the table', onAction: () => leaveDaily(setDaily) }}
+      >
+        <Suspense fallback={null}>
+          <DailyApp onLeave={() => leaveDaily(setDaily)} />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
 
   if (pendingInvite !== null) {
     const enter = (role: 'seated' | 'spectator', remoteName?: string) => {
@@ -775,6 +790,18 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
+
+/** `?daily` in the page URL: open the daily Bridge board. */
+function dailyFromUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  return new URLSearchParams(window.location.search).has('daily');
+}
+
+/** Back to the ordinary table, with `?daily` taken off the address. */
+function leaveDaily(setDaily: (v: boolean) => void): void {
+  window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+  setDaily(false);
+}
 
 /** `?seed=N` from the page URL: a non-negative 32-bit integer, else null. */
 function seedFromUrl(): number | null {
