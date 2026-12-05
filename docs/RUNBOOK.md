@@ -58,6 +58,11 @@ Overview sidebar.
    printf '%s' "$TOKEN" | npx wrangler secret put ADMIN_TOKEN            # production
    ```
 
+   Without a terminal: dashboard → Workers & Pages → the Worker (`trystero`,
+   then `trystero-staging`) → Settings → Variables and Secrets → Add →
+   type **Secret**, name `ADMIN_TOKEN`, a long random value (a password
+   manager's generator) → Deploy. Secrets survive later `wrangler deploy`s.
+
 Then the checks (gate 3.2), from any machine. `W` is the Worker, `UI` its
 Pages origin; curl must be forced to HTTP/1.1 for the upgrade checks, because
 over HTTP/2 it drops the `Upgrade` header and the Worker answers 426 instead:

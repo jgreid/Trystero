@@ -45,6 +45,9 @@ export function WelcomeModal({
 }: WelcomeModalProps) {
   const [stage, setStage] = useState<'picker' | 'intro'>(initialGameId ? 'intro' : 'picker');
   const [selected, setSelected] = useState<GameId>(initialGameId ?? 'sloppySeconds');
+  // "Play with friends" on the first screen: the picked game's intro opens
+  // with its friends box already showing.
+  const [friends, setFriends] = useState(false);
 
   if (stage === 'intro') {
     return (
@@ -54,6 +57,7 @@ export function WelcomeModal({
         matchInProgress={matchInProgress}
         onBack={() => setStage('picker')}
         onBegin={() => onBegin(selected)}
+        initialFriendsOpen={friends}
         {...(onOpenRules ? { onOpenRules: () => onOpenRules(selected) } : {})}
         {...(onClose ? { onClose } : {})}
         {...(onPlayOnline ? { onPlayOnline: (friends: FriendCount) => onPlayOnline(selected, friends) } : {})}
@@ -70,6 +74,8 @@ export function WelcomeModal({
         setStage('intro');
       }}
       {...(onClose ? { onClose } : {})}
+      friends={friends}
+      {...(onPlayOnline ? { onChooseFriends: setFriends } : {})}
     />
   );
 }

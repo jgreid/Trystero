@@ -43,6 +43,7 @@ export function IntroStage({
   onOpenRules,
   onClose,
   onPlayOnline,
+  initialFriendsOpen = false,
   remoteName,
   onChangeRemoteName,
 }: {
@@ -55,12 +56,14 @@ export function IntroStage({
   readonly onClose?: () => void;
   /** Present when a lobby is configured: offer "Play online" (E2). */
   readonly onPlayOnline?: (friends: FriendCount) => Promise<void>;
+  /** Open with the friends box showing ("Play with friends" chosen on the first screen). */
+  readonly initialFriendsOpen?: boolean;
   /** The name the friends will see (R23), with its setter. */
   readonly remoteName?: string;
   readonly onChangeRemoteName?: (name: string) => void;
 }) {
   const c = GAME_CATALOG[gameId];
-  const [friendsOpen, setFriendsOpen] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(initialFriendsOpen);
   const warnDiscard = matchInProgress;
   // Begin / Restart / Switch — three flavors of the primary CTA.
   let primaryLabel: string;

@@ -135,6 +135,21 @@ describe('Play online on the intro stage (E2)', () => {
     expect(onPlayOnline).toHaveBeenCalledWith('hearts', 2);
   });
 
+  it('"Play with friends" on the first screen opens the picked game with its friends box showing', async () => {
+    const onPlayOnline = vi.fn(async () => {});
+    render(<WelcomeModal onBegin={() => {}} onPlayOnline={onPlayOnline} />);
+    const friends = screen.getByRole('button', { name: 'Play with friends' });
+    fireEvent.click(friends);
+    expect(friends.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('pick a game to play with friends')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /spades/i }));
+    expect(screen.getByRole('region', { name: 'Play online' })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'create table' }));
+    });
+    expect(onPlayOnline).toHaveBeenCalledWith('spades', 1);
+  });
+
   it('says why when the lobby refuses, and is absent without a lobby', async () => {
     const onPlayOnline = vi.fn(async () => Promise.reject(new Error('create-match failed (429): slow down')));
     const { unmount } = render(<WelcomeModal onBegin={() => {}} onPlayOnline={onPlayOnline} />);
@@ -147,6 +162,7 @@ describe('Play online on the intro stage (E2)', () => {
     expect(screen.getByRole('button', { name: 'create table' })).toBeTruthy();
     unmount();
     render(<WelcomeModal onBegin={() => {}} />);
+    expect(screen.queryByRole('button', { name: 'Play with friends' })).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: /whist/i })[0]!);
     expect(screen.queryByRole('button', { name: 'Play with friends' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Begin' })).toBeTruthy();

@@ -10,6 +10,16 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Changed — "Play with friends" on the first screen (2026-12-05)
+
+The host had to pick a game before seeing **Play with friends**, and could
+not find it. A build with a lobby now shows **Play the bots** / **Play with
+friends** above the game grid; choosing friends relabels the grid "pick a
+game to play with friends" and the picked game's intro opens with its
+friends box already showing. RUNBOOK step 7 adds the dashboard route for the
+`ADMIN_TOKEN` secret. Covered by `tests/ui/localUx.test.tsx` (the first-screen
+choice, and its absence without a lobby).
+
 ### Changed — starting a table with friends, from both ends (2026-12-05)
 
 The first production test called hosting "fussy and confusing", and a walk
