@@ -105,6 +105,8 @@ src/
 │   ├── validate.ts      — validateMove (Result-typed, doesn't throw)
 │   ├── serialize.ts     — encode / decode (JSON + version negotiation)
 │   ├── reconstruct.ts   — PlayerView / SpectatorView → HandState (shared by Node + browser clients)
+│   ├── feedback.ts      — playtest feedback (not the game protocol): the submission, its validation,
+│                          the per-game summary and CSV, shared by the UI and the Worker
 │   └── migrations/      — typed slot for a migration shim (none needed so far: every bump, v2→v7, reloads)
 ├── server/              — Reference server + transports
 │   ├── index.ts           — barrel (Node-only: re-exports the ws transports)
@@ -121,6 +123,8 @@ src/
     ├── RemoteApp.tsx    — full remote table driven by useRemoteMatch (lazy chunk)
     ├── DailyApp.tsx     — the daily Bridge board (`?daily`): one deal a day, IMPs vs a bot field
                            (lazy chunk; the pure half is data/dailyBoard.ts)
+    ├── FeedbackAdmin.tsx — the playtest feedback page (`?feedback`, ADMIN_TOKEN): thumbs per game
+                           and per table, the notes, CSV (lazy chunk)
     ├── styles/theme.css — Tailwind 4 @theme + the --t-* night/light variables
     ├── hooks/           — useMatch, useRemoteMatch, useSettings, useTournament,
     │                      useSpeechBus, useKeyboardShortcuts, useFocusTrap, useDialog,
@@ -128,7 +132,7 @@ src/
     ├── workers/         — bot.worker.ts + botProtocol.ts: bot decisions off the main
     │                      thread (botRunner in data/ picks worker or in-thread)
     ├── components/      — table, hand fan, modals, scoreboards; CopyButton + ReportButton
-    │                      (copy diagnostics / open a pre-filled issue)
+    │                      (copy diagnostics / open a pre-filled issue); FeedbackPrompt (👍 👎)
     └── data/            — gameCatalog, persistence, names, botLines, tournament,
                            cardLabels, seatPosition, formatScore, handoff, tableCounts,
                            auctionLedger, strategyMeta, remoteTransport +
@@ -136,6 +140,7 @@ src/
                            lobby + inviteLink + share (create-match client, share links),
                            identity (per-room player ids), buildConfig (VITE_LOBBY_URL),
                            diagnostics + reportProblem (the diagnostics block; the new-issue URL),
+                           feedback (the playtest thumbs' endpoint, tester id and send),
                            wireErrors (every wire error code in words),
                            botRunner (the local bots' worker, or in-thread),
                            unseededPrng (the UI's unseeded game PRNG)
@@ -143,11 +148,13 @@ src/
 worker/                  — Stage 3 Cloudflare Workers deployment (see STAGE3_PROTOCOL.md)
 ├── src/index.ts         — lobby Worker: routes /match/:gameId/:matchId/ws to a DO;
 │                          serves /healthz and /api/lobby/create-match (rate-limited); ALLOWED_ORIGINS gate;
-│                          the ADMIN_TOKEN purge route (docs/RUNBOOK.md)
+│                          the ADMIN_TOKEN purge route (docs/RUNBOOK.md); POST /api/feedback and
+│                          the ADMIN_TOKEN /admin/feedback read
+├── src/FeedbackLog.ts   — the one Durable Object holding playtest feedback (thumbs + notes)
 ├── src/MatchRoom.ts     — per-match Durable Object wrapping InProcessServer; persists on every commit,
 │                          hibernates between messages, restores on wake
 ├── src/log.ts           — structured one-line JSON events + the 8-hex player tag
-├── wrangler.toml        — DO binding + migration
+├── wrangler.toml        — DO bindings + migrations
 ├── tsconfig.json        — typechecks worker/src + the engine/wire/server it imports
 └── package.json         — independent workspace (wrangler + workers-types)
 ```
@@ -403,7 +410,8 @@ code:
 - **The testing cycle.** Two-week cycles of friends playing; the severity
   scale, the exit criteria and the tally table are in
   [`docs/TESTING.md`](./docs/TESTING.md) ("For the host"). What it finds
-  ships as 3.0.x.
+  ships as 3.0.x. The hand summary's 👍 👎 collects how each game felt;
+  read it on the `?feedback` page (`docs/RUNBOOK.md` "Playtest feedback").
 
 The 3.1 content roadmap (Spades blind nil, Hearts variants, tournament
 realism, solver phases; Bridge matchpoints) is [`ROADMAP.md`](./ROADMAP.md)

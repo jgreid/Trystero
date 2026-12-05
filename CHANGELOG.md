@@ -46,6 +46,38 @@ from the three playing seats. The Euchre rows are re-recorded after the
 order-up change (Forecaster 44.3 → 46.9 %, inside tolerance). The gate ran on
 main first with all 23 existing rows on their baselines.
 
+### Added — "How was that hand?" playtest feedback (2026-12-05)
+
+Every balance number so far came from bots; this asks the people. The hand
+summary (and the match-over card and the daily board's result) carries one
+quiet line, **How was that hand? 👍 👎**. A tap sends at once; an optional
+one-line note follows and updates the same entry. Nothing blocks Next Hand,
+and ignoring it is the default. It shows only where there is a Worker to send
+to (a deployed build's lobby, or a remote table's own Worker) and only to
+someone who played (not a bots-only table, not a spectator).
+
+- **What is captured** (`src/wire/feedback.ts`, shared by the UI and the
+  Worker): the game, hand or match or daily, the verdict and note, who sat
+  where (`human` or the bot strategy per seat; a remote table's bot count),
+  the target score and Bridge system, the hand number, this hand's and the
+  match's scores, the tester's seat, an anonymous per-browser tester id, the
+  display name if they set one, and the build. Every field is bounded.
+- **Where it goes:** `POST /api/feedback` on the Worker (allowlisted origins
+  only, 20 a minute per IP, 4 KB body, validated), stored by a new
+  `FeedbackLog` Durable Object (one instance, capped at 20,000 entries;
+  migration `v2` in `wrangler.toml`, applied by the next deploy).
+- **Reading it:** `GET /admin/feedback` (Bearer `ADMIN_TOKEN`, like purge)
+  returns thumbs per game and per table make-up plus every entry, or
+  `?format=csv`; `DELETE` clears it. The UI's `?feedback` page does that read
+  with the token typed once per tab: totals, the two tables, the notes newest
+  first, a CSV download and clear (`docs/RUNBOOK.md` "Playtest feedback").
+- Tests: `tests/wire/feedback.test.ts` (validation, summary, CSV quoting and
+  formula defusing), `tests/worker/feedback.test.ts` (the Durable Object and
+  both routes: origin, rate limit, size, auth, CSV, clear),
+  `tests/ui/feedbackPrompt.test.tsx` (tap, note, change of mind, the summary
+  shows it only with an endpoint); the CORS preflight assertion in
+  `fetchHandler.test.ts` now lists POST, DELETE and Authorization.
+
 ### Added — Ninety-Nine, the twelfth game and the first for three players (2026-12-05)
 
 David Parlett's 1974 game: 36 cards (6 to ace), twelve each; you lay three

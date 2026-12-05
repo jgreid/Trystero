@@ -193,8 +193,9 @@ describe('remaining fetch-handler gaps (F2)', () => {
     expect(await ok.text()).toBe('');
     expect(ok.headers.get('Access-Control-Allow-Origin')).toBe(UI);
     expect(ok.headers.get('Vary')).toBe('Origin');
-    expect(ok.headers.get('Access-Control-Allow-Methods')).toBe('GET, OPTIONS');
-    expect(ok.headers.get('Access-Control-Allow-Headers')).toBe('Content-Type');
+    // POST / DELETE and Authorization: the feedback routes (tests/worker/feedback.test.ts).
+    expect(ok.headers.get('Access-Control-Allow-Methods')).toBe('GET, POST, DELETE, OPTIONS');
+    expect(ok.headers.get('Access-Control-Allow-Headers')).toBe('Content-Type, Authorization');
     // A foreign origin still gets its 204 (the preflight is answered before
     // any routing) but no grant, so the browser blocks the real request.
     const foreign = await worker.fetch(preflight('/api/lobby/create-match', 'https://evil.example'), env);

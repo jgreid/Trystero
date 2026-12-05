@@ -19,6 +19,9 @@ import { Sidebar } from './components/Sidebar.js';
 import { Table } from './components/Table.js';
 import { Modal } from './components/WelcomeModal/Modal.js';
 import { HandRecap } from './components/HandSummaryModal/HandRecap.js';
+import { FeedbackPrompt } from './components/FeedbackPrompt.js';
+import { effectiveLobbyUrl } from './data/buildConfig.js';
+import { feedbackEndpoint } from './data/feedback.js';
 import {
   againstOf,
   contractText,
@@ -38,7 +41,7 @@ import {
 import { groupFieldResults, type FieldRow } from './data/fieldResults.js';
 import { pickRandomBotNames } from './data/names.js';
 import { ReferenceRunner } from './data/referenceRunner.js';
-import type { MatchSnapshot } from './data/persistence.js';
+import { loadState, type MatchSnapshot } from './data/persistence.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { useMatch } from './hooks/useMatch.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
@@ -52,6 +55,9 @@ const AGREEMENTS: BiddingAgreements = { systems: ['sa', 'sa'] };
 const VIEWER: SeatIndex = 0;
 const SEAT_NAME = ['South', 'West', 'North', 'East'] as const;
 type Mode = 'scored' | 'done' | 'replay';
+
+/** The display name the tester set (Settings → Network), or ''. */
+const remoteName = (): string => loadState()?.settings.remoteName.trim() ?? '';
 
 function store(): Storage | null {
   try {
@@ -331,6 +337,8 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, o
           r={shown}
           {...(over ? { recap: <HandRecap hand={hand} playerNames={names} viewerSeat={VIEWER} /> } : {})}
           replay={mode === 'replay'}
+          // Asked once, right after playing it (a reload's stored result isn't re-asked).
+          ask={over}
           onClose={() => setDismissed(true)}
           onLeave={onLeave}
           onReplay={onReplay}
@@ -347,17 +355,21 @@ function ResultCard({
   onReplay,
   replay,
   recap,
+  ask,
 }: {
   readonly r: DailyResult;
   /** The whole hand as dealt, once it has been played here. */
   readonly recap?: ReactNode;
   /** This result is from a replay: shown, not stored. */
   readonly replay: boolean;
+  /** Show the playtest thumbs. */
+  readonly ask: boolean;
   readonly onClose: () => void;
   readonly onLeave: () => void;
   readonly onReplay: () => void;
 }) {
   const line = shareLine(r, dailyUrl());
+  const feedbackTo = ask ? feedbackEndpoint(effectiveLobbyUrl(loadState()?.settings.lobbyUrl ?? '')) : null;
   const good = r.imps > 0;
   const against = againstOf(r);
   return (
@@ -401,6 +413,22 @@ function ResultCard({
           {r.parImps !== undefined ? ` · ${impsText(r.parImps)}` : ''}
         </dd>
       </dl>
+      {feedbackTo !== null && (
+        <FeedbackPrompt
+          endpoint={feedbackTo}
+          question="How was today's board?"
+          context={{
+            kind: 'daily',
+            game: bridge.id,
+            mode: 'daily',
+            seats: [...SEATS],
+            options: { board: r.number, against: againstOf(r), imps: r.imps, replay },
+            seat: VIEWER,
+            scores: [r.nsScore],
+            ...(remoteName() !== '' ? { name: remoteName() } : {}),
+          }}
+        />
+      )}
       {recap}
       <p className="mt-3 text-xs" style={{ color: 'var(--t-text-fade)' }}>
         {against === 'field'
