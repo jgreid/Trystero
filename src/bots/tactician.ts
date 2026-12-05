@@ -52,6 +52,7 @@ import {
 } from '../modules/ssScoring.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { randomPass } from './random.js';
+import { exactBidChoose, heuristicDiscard } from './bidByDiscard.js';
 
 type Mem = ReturnType<typeof computeTableMemory>;
 
@@ -286,6 +287,8 @@ function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
       return trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, def.ranking ?? STANDARD_RANKING);
     case 'pointAvoidance':
       return pointAvoidanceChoose(state, seat, legal);
+    case 'exactBid':
+      return exactBidChoose(def, state, seat, legal);
   }
 }
 
@@ -418,6 +421,8 @@ const BID_ROUND_UP_AT = 0.3;
 
 export function tacticianPass(ctx: BotContext): readonly Card[] {
   const { state, def, seat } = ctx;
+  // Ninety-Nine's bid-by-discard: the discard is the bid.
+  if (state.phase.kind === 'passing' && state.phase.pass.direction === 'discard') return heuristicDiscard(ctx).cards;
   const passSize = def.passing?.passSize ?? 3;
   const hand = [...(state.hands[seat] ?? [])];
   const picks: Card[] = [];
@@ -557,6 +562,7 @@ export function makeTactician(opts: TacticianOptions): BotStrategy {
     chooseCard: (ctx) => tacticianChooseCard(ctx, opts),
     chooseBid: (ctx) => tacticianBid(ctx, opts),
     choosePass: tacticianPass,
+    chooseDiscard: heuristicDiscard,
     chooseCall: tacticianCall,
     chooseTrumpCall: tacticianTrumpCall,
   };

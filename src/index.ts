@@ -17,6 +17,7 @@ export {
   knockoutWhist,
   fiveHundred,
   diminishingWhist,
+  ninetyNine,
   hearts,
   ohHell,
   sloppySeconds,

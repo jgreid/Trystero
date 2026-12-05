@@ -57,8 +57,14 @@ const BUDGETS: readonly Budget[] = [
   // Bridge solver it loads on its own side. ~23 KB gz when it was added. It
   // loads on the first bot turn, off the first-paint path. Raised 28 → 29 KB
   // (2026-12-05) for a second Bridge bidding system (the Forcing 1♣, ~1.4 KB gz):
-  // bidding is bot code and the worker is where bots run.
-  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 29, description: 'Bot Web Worker' },
+  // bidding is bot code and the worker is where bots run. Raised 29 → 33 KB
+  // (2026-12-05) when Ninety-Nine and Five Hundred landed together: two games
+  // and their bidders (~30.8 KB gz with both), headroom for one more.
+  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 33, description: 'Bot Web Worker' },
+  // The reference-table worker (Bridge's "other table" and field): the same
+  // engine, games and bots as the bot worker, so it grows with it. It fell
+  // under the 30 KB catch-all until both 2026-12-05 games (~31.7 KB gz).
+  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 34, description: 'Reference-table Web Worker' },
   { pattern: /\.css$/, maxKbGz: 8, description: 'CSS bundle' },
   { pattern: /\.js$/, maxKbGz: 30, description: 'Other lazy chunks (catch-all)' },
 ];

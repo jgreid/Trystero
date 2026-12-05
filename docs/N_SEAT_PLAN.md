@@ -13,6 +13,19 @@ moves to `docs/history/`.*
 > four-seat anchor found on the way: `tricksWon` in `modules/scoring.ts`
 > counts won cards / 4.
 
+> **Status 2026-12-05: three seats shipped without Phase 2** (Ninety-Nine,
+> wire v6). A three-player game sets `GameDef.seatCount: 3` and plays at the
+> four-seat table with seat 3 as a permanently empty chair: it is dealt
+> nothing, so the Phase 1 rules (a seat with no cards is passed, tricks
+> complete without it) already give three-card tricks. `playingSeats(def)`
+> lists the chairs in play; the server seats and readies only those, the Lab
+> and Arena count fair share, seat positions and opponents over them, and the
+> UI lays out south / west / east with north hidden. Every `SeatTuple` stays
+> four long and every other game is byte-identical. Phase 2 is still the
+> route for 5+ seats and for player-count options on Oh Hell and Wizard; a
+> second three-player game (e.g. three-handed Hearts, Oh Hell at three) can
+> reuse the empty chair.
+
 ## Why
 
 Every game on the platform is four players, all of whom play every hand. Two

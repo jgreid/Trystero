@@ -4,6 +4,7 @@
 
 import type { ReactNode } from 'react';
 import type { BiddingAgreements, GameDef, HandState, MatchState, SeatIndex } from '../../core/types.js';
+import { playingSeats } from '../../core/types.js';
 import { scoreboardKind, type GameId } from '../data/gameCatalog.js';
 import { AuctionLedger } from './AuctionLedger.js';
 import { BagsBadge } from './BagsBadge.js';
@@ -52,7 +53,9 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           {...(def.auction?.describeBid ? { describeBid: def.auction.describeBid } : {})}
         />
       )}
-      {board === 'tricks' && <TricksBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />}
+      {board === 'tricks' && (
+        <TricksBoard state={hand} playerNames={playerNames} cumulativeScores={scores} seats={playingSeats(def)} />
+      )}
       {board === 'suits' && (
         <>
           <SuitsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />

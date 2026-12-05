@@ -11,11 +11,14 @@ export type FriendCount = 1 | 2 | 3;
 
 export function PlayOnline({
   gameName,
+  otherSeats = 3,
   onCreate,
   name = '',
   onChangeName,
 }: {
   readonly gameName: string;
+  /** Chairs besides yours: 3 at a four-seat table, 2 at a three-player game. */
+  readonly otherSeats?: number;
   /** Create the table; rejects with a readable message when the lobby refuses. */
   readonly onCreate: (friends: FriendCount) => Promise<void>;
   /** The name the friends will see (R23), saved as it is typed. */
@@ -47,7 +50,7 @@ export function PlayOnline({
     fontFamily: 'Outfit, sans-serif',
     letterSpacing: '0.18em',
   };
-  const bots = 3 - friends;
+  const bots = otherSeats - friends;
   return (
     <section
       ref={(el) => {
@@ -66,7 +69,7 @@ export function PlayOnline({
         <span className="w-32 text-xs font-semibold uppercase" style={label}>
           Friends coming
         </span>
-        {([1, 2, 3] as const).map((n) => (
+        {([1, 2, 3] as const).filter((n) => n <= otherSeats).map((n) => (
           <button
             key={n}
             type="button"

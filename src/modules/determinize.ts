@@ -31,7 +31,7 @@ import type {
   SeatIndex,
   SeatTuple,
 } from '../core/types.js';
-import { STANDARD_RANKING, isStandardSuit, mapSeats, SEATS } from '../core/types.js';
+import { STANDARD_RANKING, isStandardSuit, mapSeats, SEATS, setSeat } from '../core/types.js';
 import { buildDeck } from './deck.js';
 import { computeTableMemory } from './memory.js';
 import { shuffle } from './prng.js';
@@ -82,6 +82,13 @@ export function determinize(
   if (state.phase.kind === 'playing') {
     state.phase.trick.plays.forEach((p) => known.add(p.card.id));
   }
+  // Bid-by-discard (Ninety-Nine): my own bid-cards, and any seat's that are
+  // public (a declarer's or revealer's), are out of play and known. A secret
+  // bid's cards stay in the unknown pool: they are resampled below.
+  const secret = state.hiddenBids;
+  state.discards?.forEach((d, s) => {
+    if (d && (s === perspective || !secret?.[s])) d.forEach((c) => known.add(c.id));
+  });
   // Flipped trump indicator. The card is public, so it never goes into the
   // unknown pool (it is added to `known` below). Where it lives depends on the
   // game:
@@ -182,7 +189,7 @@ export function determinize(
 
   const targetSizes = state.hands.map((h) => h.length);
 
-  function tryDeal(): readonly Card[][] | null {
+  function tryDeal(): { readonly dealt: readonly Card[][]; readonly left: readonly Card[] } | null {
     const pool = shuffle(unknown, rng);
     const remaining = [...pool];
     const dealt: Card[][] = [[], [], [], []];
@@ -220,7 +227,7 @@ export function determinize(
         dealt[opp]!.push(remaining.splice(pickedIdx, 1)[0]!);
       }
     }
-    return dealt;
+    return { dealt, left: remaining };
   }
 
   // Retry count: the greedy "most-constrained-first" deal can dead-end on
@@ -230,11 +237,12 @@ export function determinize(
   // compute (each retry is O(handSize × unknown.length) — single-digit ms
   // total even at 16x).
   const MAX_RETRIES = 16;
-  let dealt: readonly Card[][] | null = null;
+  let deal: { readonly dealt: readonly Card[][]; readonly left: readonly Card[] } | null = null;
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-    dealt = tryDeal();
-    if (dealt) break;
+    deal = tryDeal();
+    if (deal) break;
   }
+  const dealt = deal?.dealt ?? null;
 
   // If void-aware dealing fails after retries, the inferred constraints are
   // genuinely impossible to satisfy with the available cards. Throwing here
@@ -271,6 +279,24 @@ export function determinize(
       hands: newHands,
       phase: { ...state.phase, pass: { ...state.phase.pass, selections } },
     };
+  }
+
+  // Secret bids: each opponent whose bid I cannot see laid aside some of the
+  // cards left over; draw them, and its bid is whatever they encode. (Every
+  // leftover card is someone's discard: the deck is exactly dealt.)
+  const bidOf = def.passing?.bidOf;
+  if (secret && bidOf && state.discards && deal) {
+    const left = [...deal.left];
+    let discards = state.discards;
+    let bids = state.bids;
+    for (const s of SEATS) {
+      if (s === perspective || !secret[s]) continue;
+      const size = def.passing?.passSize ?? 0;
+      const drawn = left.splice(0, size);
+      discards = setSeat(discards, s, drawn);
+      bids = setSeat(bids, s, bidOf(drawn));
+    }
+    return { ...state, hands: newHands, discards, bids };
   }
 
   return { ...state, hands: newHands };

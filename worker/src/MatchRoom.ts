@@ -1191,7 +1191,7 @@ export class MatchRoom implements DurableObject {
     if (this.botFill !== null || this.botCount === 0) return;
     const seated = server.seatedCount();
     if (seated === 0) return;
-    const count = Math.min(this.botCount, 4 - seated);
+    const count = Math.min(this.botCount, server.tableSize() - seated);
     if (count <= 0) return;
     const options = this.botFillOptions(this.def);
     this.botIds = mintBotIds(count, options.seed);

@@ -25,6 +25,8 @@ import type {
   Move,
   PassingState,
   PassRecord,
+  Premium,
+  PremiumBid,
   PRNG,
   Play,
   SeatedCall,
@@ -59,7 +61,10 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
   }
   // Cards per seat: equal unless the def deals unequally (Knockout Whist's
   // knocked-out seats get none, a seat on its dog's life one).
-  const sizes: SeatTuple<number> = def.dealSizes ? def.dealSizes(match, handSize) : [handSize, handSize, handSize, handSize];
+  // A three-player game (`seatCount: 3`) leaves seat 3 empty every hand.
+  const sizes: SeatTuple<number> = def.dealSizes
+    ? def.dealSizes(match, handSize)
+    : [handSize, handSize, handSize, def.seatCount === 3 ? 0 : handSize];
   const inPlay = mapSeats(sizes, (n) => n > 0);
   if (!inPlay.some(Boolean)) throw new Error(`dealHand: ${def.id} dealt no seat into hand ${handNumber}`);
   // Dealer rotates left each hand, past any seat sitting the hand out. First
@@ -126,8 +131,8 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     // Bridge: stamp this board's vulnerability from the board number (absent for
     // games without it, so their HandState is byte-identical).
     ...(def.vulnerabilityForBoard ? { vulnerability: def.vulnerabilityForBoard(handNumber) } : {}),
-    // Unequal deals only (Knockout Whist): who is in this hand.
-    ...(def.dealSizes ? { seatsInPlay: inPlay } : {}),
+    // Unequal deals only (Knockout Whist, a three-player table): who is in this hand.
+    ...(def.dealSizes || def.seatCount === 3 ? { seatsInPlay: inPlay } : {}),
     // A kitty only for a def that sets one aside (Five Hundred).
     ...(initial.kitty !== undefined ? { kitty: initial.kitty } : {}),
   };
@@ -491,13 +496,20 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
 function applyPassSelect(
   def: GameDef,
   state: HandState,
-  move: { seat: SeatIndex; cards: readonly Card[] },
+  move: { seat: SeatIndex; cards: readonly Card[]; premium?: Premium },
 ): HandState {
   if (state.phase.kind !== 'passing') {
     throw new InvalidMoveError(`pass: phase is ${state.phase.kind}, not passing`, move as Move);
   }
   if (!def.passing) {
     throw new InvalidMoveError(`pass: game ${def.id} has no passing`, move as Move);
+  }
+  const discarding = state.phase.pass.direction === 'discard';
+  if (move.premium !== undefined && !(discarding && def.passing.premiums)) {
+    throw new InvalidMoveError(`pass: ${def.id} takes no premium with this pass`, move as Move);
+  }
+  if (move.premium !== undefined && move.premium !== 'declare' && move.premium !== 'reveal') {
+    throw new InvalidMoveError(`pass: unknown premium ${String(move.premium)}`, move as Move);
   }
   if (move.cards.length !== def.passing.passSize) {
     throw new InvalidMoveError(
@@ -535,16 +547,67 @@ function applyPassSelect(
   }
 
   const selections = setSeat(state.phase.pass.selections, move.seat, cards);
+  const premiums = state.phase.pass.premiums
+    ? { premiums: setSeat(state.phase.pass.premiums, move.seat, move.premium ?? null) }
+    : {};
+  const pass: PassingState = { ...state.phase.pass, selections, ...premiums };
   const allSelected = selections.every((s) => s !== null);
 
   if (allSelected) {
-    return performPassSwap(def, state, { ...state.phase.pass, selections });
+    return pass.direction === 'discard' ? performDiscard(def, state, pass) : performPassSwap(def, state, pass);
   }
 
   return {
     ...state,
-    phase: { kind: 'passing', pass: { ...state.phase.pass, selections } },
+    phase: { kind: 'passing', pass },
   };
+}
+
+/**
+ * The premium that stands among the seats' intents: a reveal beats a
+ * declaration wherever it sits; among equals, the seat nearest the dealer's
+ * left wins and the dealer comes last. Calling in turn with one call each
+ * gives the same result whenever every seat calls what it intends.
+ */
+export function resolvePremium(premiums: SeatTuple<Premium | null>, dealer: SeatIndex): PremiumBid | null {
+  let best: PremiumBid | null = null;
+  for (let k = 1; k <= 4; k++) {
+    const seat = ((dealer + k) % 4) as SeatIndex;
+    const kind = premiums[seat];
+    if (kind === null) continue;
+    if (best === null || (kind === 'reveal' && best.kind === 'declare')) best = { seat, kind };
+  }
+  return best;
+}
+
+/**
+ * Bid-by-discard (Ninety-Nine): every seat's selection leaves its hand face
+ * down, and its suits set the seat's bid (`passing.bidOf`). Bids stay secret
+ * (`hiddenBids`) except the premium seat's: a declarer's bid-cards are public,
+ * and a revealer's whole hand is exposed for the hand (`exposedSeat`, the
+ * projection's one sanctioned exposure, as for Bridge's dummy).
+ */
+function performDiscard(def: GameDef, state: HandState, pass: PassingState): HandState {
+  const bidOf = def.passing?.bidOf;
+  if (!bidOf) throw new Error(`performDiscard: ${def.id} has a discard pass but no bidOf`);
+  const inPlay = mapSeats(state.hands, (h) => h.length > 0);
+  const hands = mapSeats(state.hands, (h, seat) => {
+    const ids = new Set((pass.selections[seat] ?? []).map((c) => c.id));
+    return h.filter((c) => !ids.has(c.id));
+  });
+  const discards = mapSeats(pass.selections, (sel, seat) => (inPlay[seat] ? sel ?? [] : null));
+  const bids = mapSeats(discards, (d) => (d === null ? null : bidOf(d)));
+  const premium = pass.premiums ? resolvePremium(pass.premiums, state.dealer) : null;
+  const hiddenBids = mapSeats(inPlay, (p, seat) => p && premium?.seat !== seat);
+  return startPlaying(def, {
+    ...state,
+    hands,
+    bids,
+    discards,
+    hiddenBids,
+    premium,
+    ...(premium?.kind === 'reveal' ? { exposedSeat: premium.seat } : {}),
+  });
 }
 
 function performPassSwap(def: GameDef, state: HandState, pass: PassingState): HandState {
@@ -554,7 +617,8 @@ function performPassSwap(def: GameDef, state: HandState, pass: PassingState): Ha
       case 'left': return ((passer + 1) % 4) as SeatIndex;
       case 'right': return ((passer + 3) % 4) as SeatIndex;
       case 'across': return ((passer + 2) % 4) as SeatIndex;
-      case 'none': return passer;
+      case 'none':
+      case 'discard': return passer;
     }
   };
 
@@ -677,7 +741,9 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
         phase: { kind: 'playing', trick: { leadSuit: null, plays: [] }, currentPlayer: winner, tricksPlayed },
       };
       const result = def.scoring(preScoring);
-      return { ...preScoring, phase: { kind: 'scoring', result } };
+      // Secret bids (bid-by-discard) are shown once the hand is over.
+      const shown = preScoring.hiddenBids ? { hiddenBids: mapSeats(preScoring.hiddenBids, () => false) } : {};
+      return { ...preScoring, ...shown, phase: { kind: 'scoring', result } };
     }
 
     return {
@@ -746,11 +812,15 @@ function startPassing(def: GameDef, state: HandState): HandState {
   if (direction === 'none') {
     return startPlaying(def, state);
   }
+  // A seat dealt nothing (the empty chair of a three-player table) has
+  // nothing to pass: it is committed with an empty selection from the start.
+  const selections = mapSeats(state.hands, (h) => (h.length > 0 ? null : []));
   const phase: HandPhase = {
     kind: 'passing',
     pass: {
       direction,
-      selections: [null, null, null, null],
+      selections,
+      ...(direction === 'discard' && def.passing.premiums ? { premiums: [null, null, null, null] as const } : {}),
     },
   };
   return { ...state, phase };

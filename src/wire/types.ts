@@ -22,6 +22,7 @@ import type {
   Move,
   PassDirection,
   PassRecord,
+  PremiumBid,
   SeatedCall,
   SeatIndex,
   SeatTuple,
@@ -64,12 +65,17 @@ export interface Vulnerability {
  *   5 — Knockout Whist (W6): a new game id, `seatsInPlay` on the views, and
  *       the trump-selection phase's `namer` (one seat names any suit). A v4
  *       client cannot follow a hand that seats sit out, so it reloads.
- *   6 — Five Hundred: a new game id, the joker (`suit: 'joker'`), bid levels
+ *   6 — Ninety-Nine: a three-player game id (seat 3 an empty chair), the
+ *       passing direction 'discard' with a `premium` on `passSelect`, and on
+ *       the views `hiddenBids`, `discards` (masked per viewer) and `premium`;
+ *       `bids` are masked for a seat whose bid is secret. A v5 client cannot
+ *       play a hidden-bid hand, so it reloads.
+ *   7 — Five Hundred: a new game id, the joker (`suit: 'joker'`), bid levels
  *       up to 10, `contract.noDummy`, and the trump-selection phase's
- *       `discards` (the declarer's kitty exchange). A v5 client cannot draw
+ *       `discards` (the declarer's kitty exchange). A v6 client cannot draw
  *       the joker or bid above 7, so it reloads.
  */
-export const WIRE_VERSION = 6 as const;
+export const WIRE_VERSION = 7 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -187,6 +193,12 @@ export interface PlayerView {
   readonly maker?: SeatIndex | null;
   /** Knockout Whist: who was dealt into this hand; absent when every seat plays. */
   readonly seatsInPlay?: SeatTuple<boolean>;
+  /** Bid-by-discard (Ninety-Nine): whose bids are still secret (public flags). `bids` is null for those seats, except your own. */
+  readonly hiddenBids?: SeatTuple<boolean>;
+  /** Bid-by-discard: bid-cards you may see — your own, the declarer's or revealer's, and everyone's once the hand is scored; null otherwise. */
+  readonly discards?: SeatTuple<readonly Card[] | null>;
+  /** Bid-by-discard: the premium (declare / reveal) that stood this hand, or null. */
+  readonly premium?: PremiumBid | null;
   /** The exposed dummy seat (after the opening lead); null until then. */
   readonly dummySeat: SeatIndex | null;
   /**
@@ -239,6 +251,10 @@ export interface SpectatorView {
   readonly maker?: SeatIndex | null;
   /** Knockout Whist: who was dealt into this hand (absent when every seat plays). */
   readonly seatsInPlay?: SeatTuple<boolean>;
+  /** Bid-by-discard: whose bids are still secret; `bids` and `discards` are null for those seats. */
+  readonly hiddenBids?: SeatTuple<boolean>;
+  readonly discards?: SeatTuple<readonly Card[] | null>;
+  readonly premium?: PremiumBid | null;
   readonly dummySeat: SeatIndex | null;
   readonly dummyHand: readonly Card[] | null;
   /** The completed auction — public to spectators too. Empty during the auction. */

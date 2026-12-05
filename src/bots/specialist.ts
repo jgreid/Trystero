@@ -20,6 +20,7 @@ import {
 } from '../modules/ssScoring.js';
 import { wouldWin } from '../modules/trickWinner.js';
 import type { BotContext, BotStrategy } from './types.js';
+import { heuristicDiscard } from './bidByDiscard.js';
 import { tacticianBid, tacticianBot, tacticianCall, tacticianPass, tacticianTrumpCall } from './tactician.js';
 
 function specialistTargets(hand: readonly Card[]): Suit[] {
@@ -108,6 +109,7 @@ export const specialistBot: BotStrategy = {
   chooseCard: specialistChooseCard,
   chooseBid: tacticianBid,
   choosePass: tacticianPass,
+  chooseDiscard: heuristicDiscard,
   chooseCall: tacticianCall,
   chooseTrumpCall: tacticianTrumpCall,
 };

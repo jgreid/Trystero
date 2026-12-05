@@ -13,7 +13,9 @@ import { FiveHundredBreakdown } from './HandSummaryModal/FiveHundredBreakdown.js
 import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
 import { HandRecap } from './HandSummaryModal/HandRecap.js';
 import { HeartsBreakdown } from './HandSummaryModal/HeartsBreakdown.js';
-import { ScoreRow, SeatHeader, SEATS } from './HandSummaryModal/primitives.js';
+import { ScoreRow, SeatHeader } from './HandSummaryModal/primitives.js';
+import { NinetyNineBreakdown } from './HandSummaryModal/NinetyNineBreakdown.js';
+import { playingSeats } from '../../core/types.js';
 import { SpadesBreakdown } from './HandSummaryModal/SpadesBreakdown.js';
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
 import { useDialog } from '../hooks/useDialog.js';
@@ -51,6 +53,8 @@ export function HandSummaryModal({
   // tells the eye "this is the result" before the name registers.
   // Esc is the Continue button (E8: every dialog traps focus and closes on Esc).
   const dialogRef = useDialog<HTMLDivElement>(onContinue);
+  // The seats at the table: Ninety-Nine's empty chair gets no column.
+  const seats = playingSeats(GAMES[gameId]);
   const heading = gameOver
     ? `✦ ${formatWinnerHeading(winnerSeats, playerNames, GAMES[gameId].partnerships)}`
     : 'The hand is scored';
@@ -104,7 +108,7 @@ export function HandSummaryModal({
           </div>
         </div>
 
-        <SeatHeader playerNames={playerNames} />
+        <SeatHeader playerNames={playerNames} seats={seats} />
 
         {gameId === 'sloppySeconds' && <SuitsBreakdown result={result} />}
         {gameId === 'ohHell' && <BidTookRows result={result} />}
@@ -116,20 +120,21 @@ export function HandSummaryModal({
         {(gameId === 'bridge' || gameId === 'bridgeImps') && (
           <BridgeBreakdown result={result} playerNames={playerNames} />
         )}
+        {gameId === 'ninetyNine' && <NinetyNineBreakdown result={result} seats={seats} {...(hand ? { hand } : {})} />}
         {gameId === 'fiveHundred' && <FiveHundredBreakdown result={result} playerNames={playerNames} />}
 
         <ScoreRow
           label="hand"
-          values={SEATS.map((s) => result.handScores[s])}
+          values={seats.map((s) => result.handScores[s])}
           highlight
         />
         <ScoreRow
           label="match"
-          values={SEATS.map((s) => match.cumulativeScores[s])}
+          values={seats.map((s) => match.cumulativeScores[s])}
           big
         />
 
-        {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} />}
+        {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length === 3 ? 3 : 4} />}
 
         <div className="mt-6 flex flex-col items-stretch gap-2 sm:flex-row">
           {onReplay && (

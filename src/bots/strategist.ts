@@ -35,6 +35,8 @@ import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { randomBid, randomChooseCard, randomPass } from './random.js';
 import { terminalReward } from './reward.js';
+import { searchDiscard } from './bidByDiscard.js';
+import { tacticianPlay } from './forecaster.js';
 import { tacticianBid, tacticianBot, tacticianCall, tacticianPass, tacticianTrumpCall } from './tactician.js';
 import { bridgePlayIfLoaded, bridgePlayLoadFailed, loadBridgePlay } from './bridgePlayLoader.js';
 import { makeBridgeBidder } from './bridgeBidder.js';
@@ -412,6 +414,8 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
     chooseCard,
     chooseBid: tacticianBid,
     choosePass: tacticianPass,
+    // Ninety-Nine: a deeper discard search than the Forecaster's.
+    chooseDiscard: (ctx) => searchDiscard(ctx, { candidates: 12, samples: 32 }, tacticianPlay(ctx.def)),
     chooseCall: bidder,
     chooseTrumpCall: tacticianTrumpCall,
     prepare,

@@ -15,4 +15,6 @@ export type TacticianStyle =
   /** Whist / Oh Hell / Wizard: maximize tricks won (or hit a bid). */
   | 'trickMaximize'
   /** Hearts: minimize points taken. */
-  | 'pointAvoidance';
+  | 'pointAvoidance'
+  /** Ninety-Nine: take exactly the bid — win tricks until it is made, then duck. */
+  | 'exactBid';

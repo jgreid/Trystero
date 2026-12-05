@@ -29,7 +29,7 @@ import type {
   Suit,
   TrumpCall,
 } from '../core/types.js';
-import { STANDARD_SUITS } from '../core/types.js';
+import { STANDARD_SUITS, playingSeats } from '../core/types.js';
 import { protocolLegalCalls } from '../modules/auction.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { mulberry32 } from '../modules/prng.js';
@@ -123,14 +123,21 @@ function trumpCallText(c: TrumpCall): string {
   }
 }
 
-/** Seat names relative to the text player: you are South, play passes to your left (West). */
-export function seatName(seat: SeatIndex, you: SeatIndex): string {
+/**
+ * Seat names relative to the text player: you are South, play passes to your
+ * left (West). At a three-player table (Ninety-Nine) the others are Left and
+ * Right, in turn order.
+ */
+export function seatName(seat: SeatIndex, you: SeatIndex, players: 3 | 4 = 4): string {
+  if (players === 3) return seat === 3 ? 'Nobody' : ['You', 'Left', 'Right'][(seat - you + 3) % 3]!;
   return ['You', 'West', 'North', 'East'][(seat - you + 4) % 4]!;
 }
 
+const playersOf = (def: GameDef): 3 | 4 => (def.seatCount === 3 ? 3 : 4);
+
 /** Plain-text description of a move, from the table's point of view. */
-export function describeMove(move: Move, you: SeatIndex, passSize = 0): string {
-  const who = seatName(move.seat, you);
+export function describeMove(move: Move, you: SeatIndex, passSize = 0, P: 3 | 4 = 4, bidOf?: (cards: readonly Card[]) => number): string {
+  const who = seatName(move.seat, you, P);
   switch (move.kind) {
     case 'bid':
       return `${who} bid ${move.bid}`;
@@ -140,6 +147,11 @@ export function describeMove(move: Move, you: SeatIndex, passSize = 0): string {
       // A discard is private; everyone sees only that the dealer discarded.
       return move.call.kind === 'discard' && move.seat !== you ? `${who} discarded` : `${who}: ${trumpCallText(move.call)}`;
     case 'passSelect':
+      // Ninety-Nine: the discard is a secret bid (a premium shows only once the discards resolve).
+      if (bidOf) {
+        const premium = move.premium ? `, ${move.premium === 'reveal' ? 'revealing' : 'declaring'}` : '';
+        return move.seat === you ? `You bid ${bidOf(move.cards)} with ${move.cards.map(cardText).join(' ')}${premium}` : `${who} laid ${passSize} cards aside`;
+      }
       return move.seat === you ? `You passed ${move.cards.map(cardText).join(' ')}` : `${who} chose ${passSize} cards to pass`;
     case 'play':
       return `${who} played ${cardText(move.card)}`;
@@ -230,7 +242,10 @@ export function parseInput(def: GameDef, state: HandState, input: string): { ok:
   if (state.phase.kind === 'passing') {
     const k = def.passing?.passSize ?? 0;
     const hand = sortCards(state.hands[d.seat]);
-    const tokens = text.split(/[ ,]+/).filter(Boolean);
+    const all = text.split(/[ ,]+/).filter(Boolean);
+    // Ninety-Nine: a premium word may ride along with the bid-cards.
+    const premiumWord = def.passing?.premiums ? all.find((t) => t === 'declare' || t === 'reveal') : undefined;
+    const tokens = all.filter((t) => t !== premiumWord);
     const picked: Card[] = [];
     for (const t of tokens) {
       const n = Number(t);
@@ -239,8 +254,13 @@ export function parseInput(def: GameDef, state: HandState, input: string): { ok:
       if (picked.includes(card)) return { ok: false, error: `${cardText(card)} is named twice.` };
       picked.push(card);
     }
-    if (picked.length !== k) return { ok: false, error: `Pass exactly ${k} cards (you named ${picked.length}).` };
-    const move: Move = { kind: 'passSelect', seat: d.seat, cards: picked };
+    if (picked.length !== k) return { ok: false, error: `${state.phase.pass.direction === 'discard' ? 'Lay aside' : 'Pass'} exactly ${k} cards (you named ${picked.length}).` };
+    const move: Move = {
+      kind: 'passSelect',
+      seat: d.seat,
+      cards: picked,
+      ...(premiumWord === 'declare' || premiumWord === 'reveal' ? { premium: premiumWord } : {}),
+    };
     const v = validateMove(def, state, move);
     return v.ok ? { ok: true, move } : { ok: false, error: v.message };
   }
@@ -259,6 +279,7 @@ const plyRng = (s: TextSession) => mulberry32((s.seed * 1_000_003 + s.hands * 10
 
 /** Run bots until the text player must decide or the hand is scored. Explains Strategist card play when `explain`. */
 function advance(def: GameDef, s: TextSession, lookup: BotLookup, explain: boolean): TextSession {
+  const P = playersOf(def);
   let hand = s.hand;
   let ply = s.ply;
   const events = [...s.events];
@@ -272,7 +293,7 @@ function advance(def: GameDef, s: TextSession, lookup: BotLookup, explain: boole
     if (!move) break;
     hand = applyMove(def, hand, move);
     ply++;
-    events.push(describeMove(move, s.you, passSize) + trickNote(before, hand, s.you), ...receivedNote(before, hand, s.you));
+    events.push(describeMove(move, s.you, passSize, P, def.passing?.bidOf) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P));
     if (explain && move.kind === 'play') {
       const why = explainPlay(bot, d.seat, move.card);
       if (why) events.push(why);
@@ -283,18 +304,26 @@ function advance(def: GameDef, s: TextSession, lookup: BotLookup, explain: boole
 }
 
 /** "You received …" once the pass resolves: what the player was handed is theirs to know. */
-function receivedNote(before: HandState, after: HandState, you: SeatIndex): string[] {
+function receivedNote(before: HandState, after: HandState, you: SeatIndex, P: 3 | 4): string[] {
   if (before.phase.kind !== 'passing' || after.phase.kind === 'passing' || !after.passLog) return [];
   const from = SEATS.find((s) => after.passLog?.[s]?.to === you);
   if (from === undefined) return [];
-  return [`You received ${after.passLog[from]!.cards.map(cardText).join(' ')} from ${seatName(from, you)}`];
+  return [`You received ${after.passLog[from]!.cards.map(cardText).join(' ')} from ${seatName(from, you, P)}`];
+}
+
+/** Ninety-Nine: once the discards resolve, who declared or revealed, and what. */
+function premiumNote(before: HandState, after: HandState, you: SeatIndex, P: 3 | 4): string[] {
+  if (before.phase.kind !== 'passing' || after.phase.kind === 'passing' || !after.premium) return [];
+  const { seat, kind } = after.premium;
+  const who = seatName(seat, you, P);
+  return [`${who} ${kind === 'reveal' ? 'revealed' : 'declared'}: bid ${after.bids[seat]}${kind === 'reveal' ? ', hand face up' : ''}.`];
 }
 
 /** " — North wins the trick" when `move` closed one. */
-function trickNote(before: HandState, after: HandState, you: SeatIndex): string {
+function trickNote(before: HandState, after: HandState, you: SeatIndex, P: 3 | 4): string {
   if (after.completedTricks.length > before.completedTricks.length) {
     const t = after.completedTricks[after.completedTricks.length - 1]!;
-    return ` — ${seatName(t.winner, you) === 'You' ? 'you win' : `${seatName(t.winner, you)} wins`} the trick`;
+    return ` — ${seatName(t.winner, you, P) === 'You' ? 'you win' : `${seatName(t.winner, you, P)} wins`} the trick`;
   }
   return '';
 }
@@ -312,16 +341,17 @@ function explainPlay(bot: BotStrategy, seat: SeatIndex, card: Card): string | nu
 
 /** The hand's story in a few lines: tricks taken, bids met, scores. */
 export function handSummary(def: GameDef, state: HandState, you: SeatIndex): string[] {
+  const P = playersOf(def);
   if (state.phase.kind !== 'scoring') return [];
   const tricks = SEATS.map((s) => state.completedTricks.filter((t) => t.winner === s).length);
   const lines = [`Hand ${state.handNumber} over.`];
-  for (const s of SEATS) {
+  for (const s of playingSeats(def)) {
     const bid = state.bids[s];
     const bidPart = bid !== null && bid !== undefined ? `, bid ${bid}${bid === tricks[s] ? ' (made)' : ''}` : '';
-    lines.push(`  ${seatName(s, you).padEnd(5)} ${tricks[s]} trick${tricks[s] === 1 ? "" : "s"}${bidPart}, hand score ${state.phase.result.handScores[s]}`);
+    lines.push(`  ${seatName(s, you, P).padEnd(5)} ${tricks[s]} trick${tricks[s] === 1 ? "" : "s"}${bidPart}, hand score ${state.phase.result.handScores[s]}`);
   }
-  if (state.phase.result.shotTheMoon !== undefined) lines.push(`  ${seatName(state.phase.result.shotTheMoon, you)} shot the moon.`);
-  if (state.contract) lines.push(`  Contract ${state.contract.level}${strainText(state.contract.strain)} by ${seatName(state.contract.declarer, you)}.`);
+  if (state.phase.result.shotTheMoon !== undefined) lines.push(`  ${seatName(state.phase.result.shotTheMoon, you, P)} shot the moon.`);
+  if (state.contract) lines.push(`  Contract ${state.contract.level}${strainText(state.contract.strain)} by ${seatName(state.contract.declarer, you, P)}.`);
   if (def.partnerships) lines.push(`  (You and North are partners.)`);
   return lines;
 }
@@ -362,10 +392,11 @@ export function step(
   if (!awaitingYou(def, s)) return { ok: false, error: 'It is not your turn.' };
   const parsed = parseInput(def, s.hand, input);
   if (!parsed.ok) return parsed;
+  const P = playersOf(def);
   const before = s.hand;
   const hand = applyMove(def, s.hand, parsed.move);
   const passSize = def.passing?.passSize ?? 0;
-  const events = [describeMove(parsed.move, s.you, passSize) + trickNote(before, hand, s.you), ...receivedNote(before, hand, s.you)];
+  const events = [describeMove(parsed.move, s.you, passSize, P, def.passing?.bidOf) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P)];
   let next: TextSession = { ...s, hand, ply: s.ply + 1, events };
   if (hand.phase.kind === 'scoring') next = { ...next, events: [...events, ...handSummary(def, hand, s.you)] };
   return { ok: true, session: advance(def, next, lookup, explain) };
@@ -373,10 +404,11 @@ export function step(
 
 /** After a scored hand: fold it into the match and deal the next (unless the match is won). */
 export function nextHand(def: GameDef, s: TextSession, lookup: BotLookup, explain = false): TextSession {
+  const P = playersOf(def);
   if (s.hand.phase.kind !== 'scoring') return s;
   const match = finalizeHand(def, s.hand, s.match);
   if (match.winners !== null) {
-    const won = match.winners.map((w) => seatName(w, s.you)).join(' & ');
+    const won = match.winners.map((w) => seatName(w, s.you, P)).join(' & ');
     return { ...s, match, events: [`Match over: ${won} won.`] };
   }
   const hand = dealHand(def, match, mulberry32(dealSeedOf(s.seed, s.hands)));
@@ -397,52 +429,67 @@ function handLine(def: GameDef, cards: readonly Card[], trump: Suit | null): str
 
 /** "Tricks: us 2 · them 1" in a partnership game, per seat otherwise. */
 function tricksLine(def: GameDef, tricks: readonly number[], you: SeatIndex): string {
+  const P = playersOf(def);
   if (def.partnerships) {
     const us = tricks[you]! + tricks[(you + 2) % 4]!;
     const them = tricks[(you + 1) % 4]! + tricks[(you + 3) % 4]!;
     return `Tricks: us ${us} · them ${them}`;
   }
-  return 'Tricks: ' + SEATS.map((seat) => `${seatName(seat, you)} ${tricks[seat]}`).join(' · ');
+  return 'Tricks: ' + playingSeats(def).map((seat) => `${seatName(seat, you, P)} ${tricks[seat]}`).join(' · ');
 }
 
 /** The table as the text player sees it, the events since the last prompt, and what they can do. */
 export function render(def: GameDef, s: TextSession): string {
+  const P = playersOf(def);
   const v = projectHandFor(s.hand, s.you);
   const out: string[] = [];
   if (s.events.length) out.push(...s.events, '');
-  const scores = SEATS.map((seat) => `${seatName(seat, s.you)} ${s.match.cumulativeScores[seat]}`).join(' · ');
+  const seats = playingSeats(def);
+  const scores = seats.map((seat) => `${seatName(seat, s.you, P)} ${s.match.cumulativeScores[seat]}`).join(' · ');
   const matchPart = def.targetScorePresets.length === 0 ? 'last one standing wins' : `match (to ${s.match.targetScore}): ${scores}`;
-  out.push(`${def.name} — hand ${v.handNumber}, dealer ${seatName(v.dealer, s.you)} · ${matchPart}`);
-  if (v.seatsInPlay) {
-    const outSeats = SEATS.filter((seat) => !v.seatsInPlay![seat]).map((seat) => seatName(seat, s.you));
+  out.push(`${def.name} — hand ${v.handNumber}, dealer ${seatName(v.dealer, s.you, P)} · ${matchPart}`);
+  if (v.seatsInPlay && def.seatCount !== 3) {
+    const outSeats = SEATS.filter((seat) => !v.seatsInPlay![seat]).map((seat) => seatName(seat, s.you, P));
     if (outSeats.length) out.push(`Out: ${outSeats.join(', ')}`);
     // Dealt short (Knockout Whist's dog's life): shown at the start of the hand, when counts are the deal.
     const fresh = v.completedTricks.length === 0 && (v.phase.kind !== 'playing' || v.phase.trick.plays.length === 0);
     if (fresh) {
       const most = Math.max(...v.handSizes);
       const short = SEATS.filter((seat) => v.seatsInPlay![seat] && v.handSizes[seat] < most);
-      if (short.length) out.push(`Dealt short: ${short.map((seat) => `${seatName(seat, s.you)} (${v.handSizes[seat]})`).join(', ')}`);
+      if (short.length) out.push(`Dealt short: ${short.map((seat) => `${seatName(seat, s.you, P)} (${v.handSizes[seat]})`).join(', ')}`);
     }
   }
   const trumpBits: string[] = [];
   if (v.trump.suit) trumpBits.push(`trump ${v.trump.suit}`);
   if (v.trump.flippedCard) trumpBits.push(`turned card ${cardText(v.trump.flippedCard)}`);
-  if (v.contract) trumpBits.push(`contract ${v.contract.level}${strainText(v.contract.strain)} by ${seatName(v.contract.declarer, s.you)}`);
-  if (v.maker !== undefined && v.maker !== null) trumpBits.push(`maker ${seatName(v.maker, s.you)}`);
+  if (v.contract) trumpBits.push(`contract ${v.contract.level}${strainText(v.contract.strain)} by ${seatName(v.contract.declarer, s.you, P)}`);
+  if (v.maker !== undefined && v.maker !== null) trumpBits.push(`maker ${seatName(v.maker, s.you, P)}`);
   if (trumpBits.length) out.push(trumpBits.join(' · '));
-  if (SEATS.some((seat) => v.bids[seat] !== null && v.bids[seat] !== undefined)) {
-    out.push('Bids: ' + SEATS.map((seat) => `${seatName(seat, s.you)} ${v.bids[seat] ?? '–'}`).join(' · '));
+  if (seats.some((seat) => (v.bids[seat] !== null && v.bids[seat] !== undefined) || v.hiddenBids?.[seat])) {
+    // A secret bid (Ninety-Nine) shows as "?"; a declared or revealed one says so.
+    const bidText = (seat: SeatIndex) =>
+      v.bids[seat] !== null && v.bids[seat] !== undefined
+        ? `${v.bids[seat]}${v.premium?.seat === seat ? ` (${v.premium.kind === 'reveal' ? 'revealed' : 'declared'})` : ''}`
+        : v.hiddenBids?.[seat]
+          ? '?'
+          : '–';
+    out.push('Bids: ' + seats.map((seat) => `${seatName(seat, s.you, P)} ${bidText(seat)}`).join(' · '));
   }
+  const ownDiscards = v.discards?.[s.you];
+  if (ownDiscards && ownDiscards.length) out.push(`Your bid-cards: ${ownDiscards.map(cardText).join(' ')}`);
   const tricks = SEATS.map((seat) => v.completedTricks.filter((t) => t.winner === seat).length);
   if (v.completedTricks.length) out.push(tricksLine(def, tricks, s.you));
-  if (v.dummySeat !== null && v.dummyHand) out.push(`Dummy (${seatName(v.dummySeat, s.you)}): ${handLine(def, v.dummyHand, v.trump.suit)}`);
+  if (v.dummySeat !== null && v.dummyHand) {
+    const label = v.premium?.kind === 'reveal' ? 'Revealed' : 'Dummy';
+    out.push(`${label} (${seatName(v.dummySeat, s.you, P)}): ${handLine(def, v.dummyHand, v.trump.suit)}`);
+  }
   if (v.phase.kind === 'playing' && v.phase.trick.plays.length) {
-    out.push('Trick so far: ' + v.phase.trick.plays.map((p) => `${seatName(p.seat, s.you)} ${cardText(p.card)}`).join(', '));
+    out.push('Trick so far: ' + v.phase.trick.plays.map((p) => `${seatName(p.seat, s.you, P)} ${cardText(p.card)}`).join(', '));
   }
   if (v.phase.kind === 'auction' && v.phase.calls.length) {
-    out.push('Auction: ' + v.phase.calls.map((c) => `${seatName(c.seat, s.you)} ${callText(c.call)}`).join(', '));
+    out.push('Auction: ' + v.phase.calls.map((c) => `${seatName(c.seat, s.you, P)} ${callText(c.call)}`).join(', '));
   }
-  if (v.ownPass) out.push(`You passed ${v.ownPass.cards.map(cardText).join(' ')} to ${seatName(v.ownPass.to, s.you)}.`);
+  if (v.ownPass) out.push(`You passed ${v.ownPass.cards.map(cardText).join(' ')} to ${seatName(v.ownPass.to, s.you, P)}.`);
   out.push(`Your hand: ${handLine(def, v.hand, v.trump.suit)}`);
   out.push('');
 
@@ -453,11 +500,14 @@ export function render(def: GameDef, s: TextSession): string {
   }
   const d = decisionOf(def, s.hand)!;
   if (d.controller !== s.you) return out.join('\n');
-  const forWhom = d.seat === s.you ? '' : ` for ${seatName(d.seat, s.you)} (dummy)`;
+  const forWhom = d.seat === s.you ? '' : ` for ${seatName(d.seat, s.you, P)} (dummy)`;
   if (s.hand.phase.kind === 'passing') {
     const k = def.passing?.passSize ?? 0;
     const dir = s.hand.phase.pass.direction;
-    out.push(`Choose ${k} cards to pass ${dir} (names like "qs 10h ad", or positions):`);
+    if (dir === 'discard') {
+      out.push(`Bid by laying ${k} cards aside: each ♦ counts 0, ♠ 1, ♥ 2, ♣ 3 (names like "6d 9s ac", or positions).`);
+      if (def.passing?.premiums) out.push('Add "declare" (±30) or "reveal" (±60) for a premium.');
+    } else out.push(`Choose ${k} cards to pass ${dir} (names like "qs 10h ad", or positions):`);
     out.push(sortCards(s.hand.hands[s.you]).map((c) => cardText(c)).join(' '));
     return out.join('\n');
   }

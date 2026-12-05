@@ -6,6 +6,7 @@
 
 import { finalizeHand, makeMatch } from '../../core/engine.js';
 import type { GameDef, MatchState, Partnerships, SeatIndex } from '../../core/types.js';
+import { playingSeats } from '../../core/types.js';
 import { prepareBots, type BotStrategy } from '../../bots/types.js';
 import { BOTS } from '../../bots/index.js';
 import { playHand as runHand } from '../../sim/runner.js';
@@ -90,7 +91,7 @@ function playNextHand(
     throw new Error(`tournament: ${def.id} hand did not terminate`);
   }
   const scores = state.phase.result.handScores;
-  const winners = winnersOf(scores, def.lowScoreWins, def.partnerships);
+  const winners = winnersOf(scores, def.lowScoreWins, def.partnerships, playingSeats(def));
   const after = finalizeHand(def, state, match);
   return {
     result: {
@@ -113,6 +114,7 @@ function winnersOf(
   scores: readonly [number, number, number, number],
   lowScoreWins: boolean,
   partnerships?: Partnerships,
+  inPlay: readonly SeatIndex[] = [0, 1, 2, 3],
 ): readonly SeatIndex[] {
   const better = (a: number, b: number) => (lowScoreWins ? a < b : a > b);
 
@@ -125,9 +127,11 @@ function winnersOf(
     return []; // partnerships tied
   }
 
-  const target = lowScoreWins ? Math.min(...scores) : Math.max(...scores);
+  // A three-player game's empty chair scores 0 and must not win a hand.
+  const live = inPlay.map((s) => scores[s]);
+  const target = lowScoreWins ? Math.min(...live) : Math.max(...live);
   const seats: SeatIndex[] = [];
-  for (const s of [0, 1, 2, 3] as const) if (scores[s] === target) seats.push(s);
+  for (const s of inPlay) if (scores[s] === target) seats.push(s);
   return seats.length === 1 ? seats : [];
 }
 
@@ -217,7 +221,11 @@ export function runTournamentChunked(
 
 // ─── Stats ─────────────────────────────────────────────────────────────────
 
-export function statsFor(history: readonly HandResult[], lowScoreWins: boolean): TournamentStats {
+export function statsFor(
+  history: readonly HandResult[],
+  lowScoreWins: boolean,
+  inPlay: readonly SeatIndex[] = [0, 1, 2, 3],
+): TournamentStats {
   const N = history.length;
   const wins: [number, number, number, number] = [0, 0, 0, 0];
   const sharedBest: [number, number, number, number] = [0, 0, 0, 0];
@@ -247,11 +255,11 @@ export function statsFor(history: readonly HandResult[], lowScoreWins: boolean):
       }
     }
     if (h.winners.length === 0) tiedHands++;
-    const lo = Math.min(...h.scores);
-    const hi = Math.max(...h.scores);
+    const lo = Math.min(...inPlay.map((i) => h.scores[i]));
+    const hi = Math.max(...inPlay.map((i) => h.scores[i]));
     const bestVal = lowScoreWins ? lo : hi;
     const worstVal = lowScoreWins ? hi : lo;
-    for (const i of [0, 1, 2, 3] as const) {
+    for (const i of inPlay) {
       if (h.scores[i] === bestVal) sharedBest[i]++;
       if (h.scores[i] === worstVal && bestVal !== worstVal) sharedWorst[i]++;
     }

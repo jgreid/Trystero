@@ -2,7 +2,7 @@
 // `chooseBid` / `choosePass`. The engine never branches on strategy id;
 // it asks the strategy to choose.
 
-import type { BiddingAgreements, Call, Card, GameDef, HandState, PRNG, SeatIndex, TrumpCall } from '../core/types.js';
+import type { BiddingAgreements, Call, Card, GameDef, HandState, Premium, PRNG, SeatIndex, TrumpCall } from '../core/types.js';
 
 export interface BotContext {
   readonly state: HandState;
@@ -22,6 +22,11 @@ export interface BotStrategy {
   readonly chooseCard: (ctx: BotContext) => Card;
   readonly chooseBid?: (ctx: BotContext) => number;
   readonly choosePass?: (ctx: BotContext) => readonly Card[];
+  /**
+   * Bid-by-discard (Ninety-Nine): the bid-cards and an optional premium.
+   * Optional — drivers fall back to `choosePass` with no premium.
+   */
+  readonly chooseDiscard?: (ctx: BotContext) => { readonly cards: readonly Card[]; readonly premium: Premium | null };
   /** Bridge: choose an auction call. Optional — drivers fall back to randomCall. */
   readonly chooseCall?: (ctx: BotContext) => Call;
   /** Euchre: order up / pass / name / discard. Optional — drivers fall back to `fallbackTrumpCall`. */

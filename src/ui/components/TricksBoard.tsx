@@ -13,9 +13,13 @@ interface TricksBoardProps {
   readonly state: HandState;
   readonly playerNames: readonly [string, string, string, string];
   readonly cumulativeScores: readonly [number, number, number, number];
+  /** The seats at the table (Ninety-Nine leaves seat 3 empty). Default all four. */
+  readonly seats?: readonly SeatIndex[];
 }
 
-export function TricksBoard({ state, playerNames, cumulativeScores }: TricksBoardProps) {
+const ALL_SEATS: readonly SeatIndex[] = [0, 1, 2, 3];
+
+export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_SEATS }: TricksBoardProps) {
   const tricks = tricksWonBySeat(state);
 
   return (
@@ -44,7 +48,7 @@ export function TricksBoard({ state, playerNames, cumulativeScores }: TricksBoar
         <TrumpReadout trump={state.trump} />
       </div>
       <div className="space-y-1">
-        {([0, 1, 2, 3] as const).map((seat) => (
+        {seats.map((seat) => (
           <div key={seat} className="flex items-center justify-between rounded-sm px-1 py-0.5">
             <span
               className="text-sm"

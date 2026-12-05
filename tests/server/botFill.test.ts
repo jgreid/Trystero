@@ -8,7 +8,7 @@ import {
   fillSeatsWithBots,
 } from '../../src/server/index.js';
 import { tacticianBot } from '../../src/bots/index.js';
-import { whist } from '../../src/games/index.js';
+import { ninetyNine, whist } from '../../src/games/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import type { ClientMessage, ServerMessage } from '../../src/wire/types.js';
 
@@ -115,5 +115,34 @@ describe('fillSeatsWithBots', () => {
     await sleep(150);
     expect(botMoves).toHaveLength(0);
     expect(server.isOver()).toBe(false);
+  });
+});
+
+describe('a three-player game (Ninety-Nine)', () => {
+  function seat99(server: InProcessServer, playerId: string, seed: number): LocalClient {
+    const client = new LocalClient({
+      playerId,
+      bot: tacticianBot,
+      send: (msg: ClientMessage) => server.handle(msg),
+      rng: mulberry32(seed),
+      def: ninetyNine,
+    });
+    server.connect(playerId, (msg: ServerMessage) => client.receive(msg));
+    client.join();
+    return client;
+  }
+
+  it('deals once three seats are taken and never seats anyone in the empty chair', async () => {
+    const server = new InProcessServer({ def: ninetyNine, rng: mulberry32(21), targetScore: 40 });
+    expect(server.tableSize()).toBe(3);
+    const human = seat99(server, 'h1', 1);
+    // A lobby that asks for three bots gets two: the third bounces off.
+    const fill = fillSeatsWithBots(server, { def: ninetyNine, count: 3, seed: 45 });
+    expect(server.seatedCount()).toBe(3);
+    expect(server.isReady()).toBe(true);
+    await waitFor(() => server.isOver());
+    expect(server.isOver()).toBe(true);
+    expect(human.isDone()).toBe(true);
+    fill.stop();
   });
 });

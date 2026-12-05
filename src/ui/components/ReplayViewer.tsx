@@ -7,7 +7,8 @@
 
 import { useEffect, useState } from 'react';
 import type { CompletedTrick, HandState, SeatIndex } from '../../core/types.js';
-import type { GameId } from '../data/gameCatalog.js';
+import { GAME_CATALOG, type GameId } from '../data/gameCatalog.js';
+import { playingSeats } from '../../core/types.js';
 import { PostHorn } from './PostHorn.js';
 import { TrickArea } from './TrickArea.js';
 import { backdropClose, useDialog } from '../hooks/useDialog.js';
@@ -28,6 +29,9 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
   const cur = snapshots[Math.min(idx, max)] ?? snapshots[0];
 
   const dialogRef = useDialog<HTMLDivElement>(onClose);
+  // A three-player game leaves the fourth chair empty: no column for it.
+  const seats = gameId !== undefined ? playingSeats(GAME_CATALOG[gameId].def) : ([0, 1, 2, 3] as const);
+  const players = seats.length === 3 ? 3 : 4;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // The scrubber moves itself on arrow keys: handling them here as well
@@ -135,16 +139,17 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
             lastTrick={lastTrick}
             playerNames={playerNames}
             viewerSeat={viewerSeat}
+            players={players}
             {...(gameId !== undefined ? { gameId } : {})}
           />
         </div>
 
         {/* Per-seat tricks-won row */}
         <div
-          className="mb-4 grid grid-cols-4 gap-2 text-sm"
+          className={`mb-4 grid ${players === 3 ? 'grid-cols-3' : 'grid-cols-4'} gap-2 text-sm`}
           style={{ fontFamily: 'JetBrains Mono, monospace' }}
         >
-          {([0, 1, 2, 3] as const).map((s) => (
+          {seats.map((s) => (
             <div
               key={s}
               className="rounded-sm border px-2 py-1.5 text-center"
