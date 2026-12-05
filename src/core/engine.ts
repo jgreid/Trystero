@@ -133,6 +133,8 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     ...(def.vulnerabilityForBoard ? { vulnerability: def.vulnerabilityForBoard(handNumber) } : {}),
     // Unequal deals only (Knockout Whist, a three-player table): who is in this hand.
     ...(def.dealSizes || def.seatCount === 3 ? { seatsInPlay: inPlay } : {}),
+    // A kitty only for a def that sets one aside (Five Hundred).
+    ...(initial.kitty !== undefined ? { kitty: initial.kitty } : {}),
   };
 }
 
@@ -270,7 +272,9 @@ function applyCall(def: GameDef, state: HandState, move: { seat: SeatIndex; call
     throw new InvalidMoveError(`call: ${describeCall(move.call)} is not legal`, move as Move);
   }
 
-  const nextPhase = foldCall(phase, { seat: move.seat, call: move.call });
+  const folded = foldCall(phase, { seat: move.seat, call: move.call });
+  // Five Hundred skips seats that have passed out of the auction.
+  const nextPhase = def.auction.nextCaller ? { ...folded, toCall: def.auction.nextCaller(folded) } : folded;
 
   if (def.auction.isComplete(nextPhase)) {
     const contract = def.auction.deriveContract(nextPhase.calls, def.partnerships);
@@ -367,7 +371,34 @@ function advanceFromAuction(def: GameDef, state: HandState, contract: Contract |
   // auction path from hard-coding that assumption.
   const idx = def.phaseSequence.indexOf('auction');
   const next = idx >= 0 ? def.phaseSequence[idx + 1] : undefined;
+  if (next === 'trumpSelection') return startKittyExchange(withContract, contract.declarer);
   return next === 'passing' ? startPassing(def, withContract) : startPlaying(def, withContract);
+}
+
+/**
+ * Five Hundred: the declarer takes the kitty (`HandState.kitty`) into hand and
+ * must discard as many cards, one `discard` call at a time, in a
+ * `trumpSelection` phase that only discards (Euchre's dealer pick-up, three
+ * cards wide). The discards go back to `kitty`, which is never projected.
+ */
+function startKittyExchange(state: HandState, declarer: SeatIndex): HandState {
+  const kitty = state.kitty ?? [];
+  if (kitty.length === 0) throw new Error('startKittyExchange: no kitty to take');
+  return {
+    ...state,
+    hands: setSeat(state.hands, declarer, [...state.hands[declarer], ...kitty]),
+    kitty: [],
+    maker: declarer,
+    phase: {
+      kind: 'trumpSelection',
+      toAct: declarer,
+      round: 1,
+      passes: [],
+      maker: declarer,
+      awaitingDiscard: true,
+      discards: kitty.length,
+    },
+  };
 }
 
 // ─── Trump selection (Euchre) ───────────────────────────────────────────────
@@ -388,6 +419,20 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
   }
   if (!isLegalTrumpCall(state, move.seat, move.call)) {
     throw new InvalidMoveError(`trumpCall: ${describeTrumpCall(move.call)} is not legal`, move as Move);
+  }
+  // Five Hundred's kitty exchange: discard one card per call until the hand
+  // is back to its dealt size, then play (legalTrumpCalls offers only discards).
+  if (phase.discards !== undefined && move.call.kind === 'discard') {
+    const cardId = move.call.card.id;
+    const card = state.hands[move.seat].find((c) => c.id === cardId)!;
+    const discarded: HandState = {
+      ...state,
+      hands: setSeat(state.hands, move.seat, state.hands[move.seat].filter((c) => c.id !== cardId)),
+      kitty: [...(state.kitty ?? []), card],
+    };
+    const left = phase.discards - 1;
+    if (left > 0) return { ...discarded, phase: { ...phase, discards: left } };
+    return startPlaying(def, { ...discarded, phase: { ...phase, discards: 0, awaitingDiscard: false } });
   }
   // Knockout Whist: the namer names any suit; there is no turned card.
   if (phase.namer !== undefined && move.call.kind === 'name') {
@@ -645,6 +690,7 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
   // byte-identical to before (the field stays absent / carried via `...state`).
   const exposedOverride =
     state.contract != null &&
+    !state.contract.noDummy &&
     state.completedTricks.length === 0 &&
     state.phase.trick.plays.length === 0
       ? { exposedSeat: state.contract.dummy }
@@ -814,7 +860,13 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
   let aux = match.aux;
   let declared: readonly SeatIndex[] | undefined;
   if (def.finalizeMatch) {
-    const out = def.finalizeMatch({ aux: match.aux, hand: state, handScores: result.handScores });
+    const out = def.finalizeMatch({
+      aux: match.aux,
+      hand: state,
+      handScores: result.handScores,
+      cumulative: summed,
+      targetScore: match.targetScore,
+    });
     aux = out.aux;
     declared = out.winners;
     if (out.scoreDelta) {

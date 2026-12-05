@@ -30,7 +30,7 @@ import type {
   TrumpCall,
 } from '../core/types.js';
 import { STANDARD_SUITS, playingSeats } from '../core/types.js';
-import { legalCalls } from '../modules/auction.js';
+import { protocolLegalCalls } from '../modules/auction.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { mulberry32 } from '../modules/prng.js';
 import { validateMove } from '../wire/validate.js';
@@ -196,10 +196,10 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
       return legalOnly(opts);
     }
     case 'auction': {
-      if (!def.partnerships) return [];
+      if (!def.partnerships || !def.auction) return [];
       const side = def.partnerships[0].includes(seat) ? 0 : 1;
       return legalOnly(
-        legalCalls(state.phase, side, def.partnerships).map((call) => ({
+        protocolLegalCalls(def.auction, state.phase, side, def.partnerships).map((call) => ({
           label: callText(call),
           keys:
             call.kind === 'bid'

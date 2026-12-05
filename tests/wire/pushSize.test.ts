@@ -91,6 +91,7 @@ const MEASURED_MAX: Readonly<Record<string, number>> = {
   euchre: 3702,
   knockoutWhist: 3908,
   ninetyNine: 4907,
+  fiveHundred: 6357,
 };
 
 describe('wire: largest server push stays under MAX_WIRE_BYTES (C8)', () => {

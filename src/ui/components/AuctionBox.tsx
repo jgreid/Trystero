@@ -1,16 +1,17 @@
-// Human auction UI for Bridge. A level×strain grid plus Pass / Double /
-// Redouble, every control gated on the engine's legal-call set (via
-// modules/auction.legalCalls) so the affordance matches what applyMove accepts.
-// Shows the standing contract so the bidder knows what they're raising over,
-// and, while a call is hovered or focused, what that call would mean under the
-// player's own system (bridgeExplain.describeCall) — the same words the
-// auction ledger will show for it once made.
+// Human auction UI (Bridge, Five Hundred). A level×strain grid plus Pass /
+// Double / Redouble, laid out from the game's own calls (`AuctionProtocol.calls`,
+// Bridge's 1♣–7NT by default) and every control gated on the protocol's legal
+// set (modules/auction.protocolLegalCalls), so the affordance matches what
+// applyMove accepts. Shows the standing contract so the bidder knows what
+// they're raising over, and, while a call is hovered or focused, what it would
+// mean: under the player's own Bridge system (bridgeExplain.describeCall, the
+// same words the auction ledger shows), or the game's own `describeBid`.
 
 import { useMemo, useState } from 'react';
-import type { BiddingAgreements, Call, GameDef, HandState, SeatIndex, StandardSuit, Strain } from '../../core/types.js';
+import type { BiddingAgreements, Call, GameDef, HandState, Level, SeatIndex, StandardSuit, Strain } from '../../core/types.js';
 import { useCallExplainer } from '../hooks/useCallExplainer.js';
 import { teamOf } from '../../core/types.js';
-import { legalCalls } from '../../modules/auction.js';
+import { legalCalls, protocolLegalCalls, STRAIN_ORDER } from '../../modules/auction.js';
 import { SUIT_COLOR } from '../data/cardLabels.js';
 
 const STRAINS: readonly { readonly strain: Strain; readonly glyph: string }[] = [
@@ -20,7 +21,8 @@ const STRAINS: readonly { readonly strain: Strain; readonly glyph: string }[] = 
   { strain: 'spades', glyph: '♠' },
   { strain: 'notrump', glyph: 'NT' },
 ];
-const LEVELS = [1, 2, 3, 4, 5, 6, 7] as const;
+const BRIDGE_LEVELS: readonly Level[] = [1, 2, 3, 4, 5, 6, 7];
+const ALL_CALL_KINDS = new Set<Call['kind']>(['pass', 'double', 'redouble']);
 const STRAIN_WORD: Record<Strain, string> = {
   clubs: 'clubs', diamonds: 'diamonds', hearts: 'hearts', spades: 'spades', notrump: 'no-trump',
 };
@@ -45,12 +47,27 @@ interface AuctionBoxProps {
 export function AuctionBox({ def, state, seat, onCall, label, agreements }: AuctionBoxProps) {
   const phase = state.phase.kind === 'auction' ? state.phase : null;
   const [preview, setPreview] = useState<Call | null>(null);
-  const describeCall = useCallExplainer();
+  const describeBid = def.auction?.describeBid;
+  // The Bridge explainer is a lazy chunk: only Bridge asks for it.
+  const describeCall = useCallExplainer(!describeBid);
   const previewMeaning = useMemo(() => {
-    if (!phase || preview === null || !describeCall) return null;
+    if (!phase || preview === null) return null;
+    if (describeBid) return { text: preview.kind === 'bid' ? describeBid(preview) : '', alert: false };
+    if (!describeCall) return null;
     const calls = [...phase.calls, { seat, call: preview }];
     return describeCall(calls, calls.length - 1, agreements, def.partnerships);
-  }, [describeCall, phase, preview, seat, agreements, def.partnerships]);
+  }, [describeBid, describeCall, phase, preview, seat, agreements, def.partnerships]);
+  // The grid and the bare calls, from the game's own call list.
+  const layout = useMemo(() => {
+    const universe = def.auction?.calls;
+    if (!universe) return { levels: BRIDGE_LEVELS, strains: STRAIN_ORDER, kinds: ALL_CALL_KINDS };
+    const bids = universe.filter((c): c is Extract<Call, { kind: 'bid' }> => c.kind === 'bid');
+    return {
+      levels: [...new Set(bids.map((c) => c.level))],
+      strains: [...new Set(bids.map((c) => c.strain))],
+      kinds: new Set(universe.map((c) => c.kind)),
+    };
+  }, [def.auction]);
   const hoverProps = (call: Call) => ({
     onMouseEnter: () => setPreview(call),
     onMouseLeave: () => setPreview(null),
@@ -61,10 +78,12 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
   const legalKeys = useMemo(() => {
     if (!phase || !def.partnerships) return new Set<string>();
     const side = teamOf(def.partnerships, seat);
-    return new Set(legalCalls(phase, side, def.partnerships).map(callKey));
+    const legal = def.auction ? protocolLegalCalls(def.auction, phase, side, def.partnerships) : legalCalls(phase, side, def.partnerships);
+    return new Set(legal.map(callKey));
   }, [phase, def, seat]);
 
   if (!phase) return null;
+  const compact = layout.levels.some((l) => l >= 10);
   const sb = phase.standingBid;
   const doublingTag = phase.doubling === 'doubled' ? ' X' : phase.doubling === 'redoubled' ? ' XX' : '';
   const contractLabel = sb ? `${sb.level}${glyphFor(sb.strain)}${doublingTag}` : '—';
@@ -99,9 +118,10 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
       </div>
 
       <div className="flex flex-col gap-1">
-        {LEVELS.map((level) => (
+        {layout.levels.map((level) => (
           <div key={level} className="flex items-center justify-center gap-1">
-            {STRAINS.map(({ strain, glyph }) => {
+            {layout.strains.map((strain) => {
+              const glyph = glyphFor(strain);
               const call: Call = { kind: 'bid', level, strain };
               const enabled = isLegal(call);
               return (
@@ -118,8 +138,10 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                     color: enabled ? strainColor(strain) : 'var(--t-text-fade)',
                     borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
                     fontFamily: 'JetBrains Mono, monospace',
-                    fontSize: '1.05rem',
-                    minWidth: 46,
+                    // Two-digit levels (Five Hundred's 10) need a tighter cell to fit five across.
+                    fontSize: compact ? '0.95rem' : '1.05rem',
+                    minWidth: compact ? 42 : 46,
+                    ...(compact ? { paddingLeft: 4, paddingRight: 4 } : {}),
                   }}
                 >
                   <span style={{ color: 'var(--t-text-2)' }}>{level}</span>
@@ -136,7 +158,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
           { kind: 'pass', text: 'Pass' },
           { kind: 'double', text: 'Double' },
           { kind: 'redouble', text: 'Redouble' },
-        ] as const).map(({ kind, text }) => {
+        ] as const).filter(({ kind }) => layout.kinds.has(kind)).map(({ kind, text }) => {
           const call = { kind } as Call;
           const enabled = isLegal(call);
           return (
@@ -177,7 +199,9 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
             {previewMeaning.text}
           </>
         ) : (
-          <span style={{ color: 'var(--t-text-fade)' }}>Point at a call to see what it would tell partner.</span>
+          <span style={{ color: 'var(--t-text-fade)' }}>
+            {describeBid ? 'Point at a bid to see what it is worth.' : 'Point at a call to see what it would tell partner.'}
+          </span>
         )}
       </div>
     </div>

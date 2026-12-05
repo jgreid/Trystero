@@ -31,7 +31,7 @@ import type {
   SeatIndex,
   SeatTuple,
 } from '../core/types.js';
-import { isStandardSuit, mapSeats, SEATS, setSeat } from '../core/types.js';
+import { STANDARD_RANKING, isStandardSuit, mapSeats, SEATS, setSeat } from '../core/types.js';
 import { buildDeck } from './deck.js';
 import { computeTableMemory } from './memory.js';
 import { shuffle } from './prng.js';
@@ -171,7 +171,8 @@ export function determinize(
       ? { seat: flippedHolder, card: flipped }
       : null;
 
-  const mem = computeTableMemory(state);
+  const ranking = def.ranking ?? STANDARD_RANKING;
+  const mem = computeTableMemory(state, ranking);
   const voids = mem.voids;
 
   // Seats we must fill from the unknown pool = everyone whose hand we don't
@@ -216,7 +217,9 @@ export function determinize(
           const card = remaining[j]!;
           // Specials never violate voids (they're always legal off any suit).
           // Standard-suit cards must not match a voided suit for this opponent.
-          if (isStandardSuit(card.suit) && oppVoids?.[card.suit]) continue;
+          // By effective suit: a void in trump keeps the bowers and the joker out too.
+          const suit = ranking.effectiveSuit(card, state.trump.suit);
+          if (isStandardSuit(suit) && oppVoids?.[suit]) continue;
           pickedIdx = j;
           break;
         }

@@ -29,6 +29,7 @@ const GAMES: ReadonlyArray<{ readonly name: RegExp; readonly id: string }> = [
   { name: /euchre/i, id: 'euchre' }, // opens in trump selection; the hand fan still mounts
   { name: /knockout whist/i, id: 'knockoutWhist' }, // seven cards, turned trump
   { name: /ninety-nine/i, id: 'ninetyNine' }, // three players; opens on the bid-by-discard picker
+  { name: /five hundred/i, id: 'fiveHundred' }, // opens in the auction, ten cards
 ];
 
 for (const game of GAMES) {

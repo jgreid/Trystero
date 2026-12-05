@@ -21,8 +21,8 @@
 // `remainingBySuit` / `remainingPointsBySuit` / `trumpRemaining` until these
 // are derived from `def.deck.rankRange` instead.
 
-import type { HandState, SeatIndex, StandardSuit } from '../core/types.js';
-import { isSpecialCard, isStandardSuit } from '../core/types.js';
+import type { CardRanking, HandState, SeatIndex, StandardSuit } from '../core/types.js';
+import { STANDARD_RANKING, isSpecialCard, isStandardSuit } from '../core/types.js';
 
 export interface TableMemory {
   readonly remainingBySuit: Readonly<Record<StandardSuit, number>>;
@@ -43,7 +43,13 @@ const newVoids = (): Record<StandardSuit, boolean> => ({
   clubs: false, diamonds: false, hearts: false, spades: false,
 });
 
-export function computeTableMemory(state: HandState): TableMemory {
+/**
+ * `ranking` is the def's (Euchre's bowers, Five Hundred's joker): a card
+ * implies a void only when its EFFECTIVE suit differs from the suit led, so a
+ * left bower or the joker played to a trump lead is following, not showing
+ * out. The default ranking is the printed suit.
+ */
+export function computeTableMemory(state: HandState, ranking: CardRanking = STANDARD_RANKING): TableMemory {
   const remainingBySuit: Record<StandardSuit, number> = { clubs: 13, diamonds: 13, hearts: 13, spades: 13 };
   const remainingPointsBySuit: Record<StandardSuit, number> = {
     clubs: FULL_SUIT_POINTS, diamonds: FULL_SUIT_POINTS,
@@ -70,7 +76,7 @@ export function computeTableMemory(state: HandState): TableMemory {
         remainingBySuit[play.card.suit]--;
         remainingPointsBySuit[play.card.suit] -= play.card.rank;
       }
-      if (isStandardSuit(lead) && play.card.suit !== lead) {
+      if (isStandardSuit(lead) && ranking.effectiveSuit(play.card, trumpSuit) !== lead) {
         voids[play.seat]![lead] = true;
       }
     }
@@ -82,7 +88,7 @@ export function computeTableMemory(state: HandState): TableMemory {
       remainingBySuit[play.card.suit]--;
       remainingPointsBySuit[play.card.suit] -= play.card.rank;
     }
-    if (isStandardSuit(trickLead) && play.card.suit !== trickLead) {
+    if (isStandardSuit(trickLead) && ranking.effectiveSuit(play.card, trumpSuit) !== trickLead) {
       voids[play.seat]![trickLead] = true;
     }
   }

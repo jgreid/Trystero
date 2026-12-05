@@ -70,8 +70,12 @@ export interface Vulnerability {
  *       the views `hiddenBids`, `discards` (masked per viewer) and `premium`;
  *       `bids` are masked for a seat whose bid is secret. A v5 client cannot
  *       play a hidden-bid hand, so it reloads.
+ *   7 — Five Hundred: a new game id, the joker (`suit: 'joker'`), bid levels
+ *       up to 10, `contract.noDummy`, and the trump-selection phase's
+ *       `discards` (the declarer's kitty exchange). A v6 client cannot draw
+ *       the joker or bid above 7, so it reloads.
  */
-export const WIRE_VERSION = 6 as const;
+export const WIRE_VERSION = 7 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */

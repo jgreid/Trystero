@@ -1,14 +1,15 @@
 // End-of-hand recap: all four hands as dealt (data/handRecap.ts), laid out
 // round a compass from the viewer's seat, one row per suit like a bridge
 // diagram. Asked for from play (2026-12-05): "a chance to see the whole hand
-// after play is over". Bridge marks the declarer and the dummy.
+// after play is over". Bridge marks the declarer and the dummy (Five Hundred,
+// the declarer only: its partner plays an ordinary hand).
 
 import type { Card, Contract, HandState, SeatIndex, Suit } from '../../../core/types.js';
 import { IS_RED, SUIT_COLOR, SUIT_NAME, SUIT_SYM, rankLabel } from '../../data/cardLabels.js';
 import { recapHands } from '../../data/handRecap.js';
 
-const ROWS: readonly Suit[] = ['spades', 'hearts', 'diamonds', 'clubs', 'wizard', 'jester'];
-const OPTIONAL: ReadonlySet<Suit> = new Set(['wizard', 'jester']);
+const ROWS: readonly Suit[] = ['spades', 'hearts', 'diamonds', 'clubs', 'wizard', 'jester', 'joker'];
+const OPTIONAL: ReadonlySet<Suit> = new Set(['wizard', 'jester', 'joker']);
 
 export function HandRecap({
   hand,
@@ -60,7 +61,7 @@ export function HandRecap({
 function roleOf(contract: Contract | null, s: SeatIndex): string | null {
   if (contract === null) return null;
   if (contract.declarer === s) return 'declarer';
-  if (contract.dummy === s) return 'dummy';
+  if (contract.dummy === s && !contract.noDummy) return 'dummy';
   return null;
 }
 

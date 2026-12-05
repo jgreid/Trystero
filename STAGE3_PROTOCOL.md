@@ -137,6 +137,13 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   discards are shown only to their owner (`null` to everyone else) until the
   hand is scored; a declarer's or revealer's bid is public. No v5 → v6 shim:
   a v5 client would show hidden bids as missing, so it reloads.
+- **v7** — Five Hundred: the `fiveHundred` game id, the joker card
+  (`suit: 'joker'`), auction bid levels up to 10 (the game's protocol rules
+  on legality; Bridge still stops at 7), an optional `noDummy` on the
+  contract (the declarer's partner plays their own, unseen hand), and an
+  optional `discards` on the `trumpSelection` phase (the declarer's kitty
+  exchange). The kitty itself is server-only and never projected. No v6 → v7
+  shim: a v6 client cannot draw the joker or bid above 7, so it reloads.
 
 ## Schema validation
 

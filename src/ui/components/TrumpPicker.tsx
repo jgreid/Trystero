@@ -1,7 +1,8 @@
 // Human trump-selection UI for Euchre. Round 1: order the turned card up or
 // pass; round 2: name a suit (the turned-down one is greyed) or pass (a stuck
 // dealer has no pass); after an order-up the dealer picks one of six cards to
-// discard. Every control is gated on the engine's legal set
+// discard. Five Hundred's declarer discards three after taking the kitty, one
+// at a time. Every control is gated on the engine's legal set
 // (modules/trumpSelection.legalTrumpCalls), so the widget offers exactly what
 // applyMove accepts.
 
@@ -44,7 +45,9 @@ export function TrumpPicker({ state, seat, onCall, label }: TrumpPickerProps) {
   });
 
   const heading = phase.awaitingDiscard
-    ? 'discard one'
+    ? phase.discards !== undefined
+      ? `discard ${phase.discards} more`
+      : 'discard one'
     : phase.round === 1
       ? (label ?? 'order it up?')
       : (label ?? 'name trump');

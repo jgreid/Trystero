@@ -55,9 +55,12 @@ export function determineWinner(
   const suitOf = (card: Card): Suit => ranking.effectiveSuit(card, trumpSuit);
   const valueOf = (card: Card): number => ranking.rankValue(card, trumpSuit);
 
-  // 2. Highest trump wins if any trumps in trick.
-  if (trumpSuit) {
-    const trumps = plays.filter((p) => suitOf(p.card) === trumpSuit);
+  // 2. Highest trump wins if any trumps in trick. With no trump named, a
+  // ranking may still have one suit that wins like trump (Five Hundred's
+  // joker in no-trumps).
+  const winningSuit = trumpSuit ?? ranking.trumpWhenNoTrump ?? null;
+  if (winningSuit) {
+    const trumps = plays.filter((p) => suitOf(p.card) === winningSuit);
     if (trumps.length > 0) {
       return trumps.reduce((best, p) => (valueOf(p.card) > valueOf(best.card) ? p : best)).seat;
     }

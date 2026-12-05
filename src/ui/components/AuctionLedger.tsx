@@ -13,10 +13,10 @@
 // would alert them.
 
 import { useMemo, useState } from 'react';
-import type { BiddingAgreements, Contract, SeatIndex, SeatedCall } from '../../core/types.js';
+import type { BiddingAgreements, Call, Contract, SeatIndex, SeatedCall } from '../../core/types.js';
 import { useCallExplainer } from '../hooks/useCallExplainer.js';
 import { seatPositionOf, type SeatPosition } from '../data/seatPosition.js';
-import { auctionColumns, auctionRows, callLabel, cellOf, finalBidIndex } from '../data/auctionLedger.js';
+import { auctionColumns, auctionGrid, callLabel, cellOf, columnOf, finalBidIndex } from '../data/auctionLedger.js';
 
 const COMPASS_LETTER: Record<SeatPosition, string> = {
   south: 'S',
@@ -43,6 +43,8 @@ interface AuctionLedgerProps {
   readonly complete: boolean;
   /** The partnerships' bidding systems, for the explanations. Absent: Standard American. */
   readonly agreements?: BiddingAgreements;
+  /** The game's own words for a bid (Five Hundred: its value), in place of the Bridge explanations. */
+  readonly describeBid?: (call: Extract<Call, { kind: 'bid' }>) => string;
 }
 
 /** The amber of an alert (artificial call), readable on both themes. */
@@ -58,13 +60,14 @@ export function AuctionLedger({
   toCall,
   complete,
   agreements,
+  describeBid,
 }: AuctionLedgerProps) {
   const columns = auctionColumns(dealer);
-  const describeCall = useCallExplainer();
-  const meanings = useMemo(
-    () => (describeCall ? calls.map((_, i) => describeCall(calls, i, agreements)) : []),
-    [describeCall, calls, agreements],
-  );
+  const describeCall = useCallExplainer(!describeBid);
+  const meanings = useMemo(() => {
+    if (describeBid) return calls.map(({ call }) => ({ text: call.kind === 'bid' ? describeBid(call) : '', alert: false }));
+    return describeCall ? calls.map((_, i) => describeCall(calls, i, agreements)) : [];
+  }, [describeBid, describeCall, calls, agreements]);
   const [hovered, setHovered] = useState<number | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const pickedValid = picked !== null && picked < calls.length ? picked : null;
@@ -73,17 +76,17 @@ export function AuctionLedger({
   const shownIdx = hovered ?? pickedValid ?? fallbackIdx;
   const shown = shownIdx !== null ? meanings[shownIdx] : undefined;
   const shownCall = shownIdx !== null ? calls[shownIdx] : undefined;
-  const filledRows = auctionRows(calls);
-  // A live auction whose call count is a multiple of four (including the
-  // very first call) has no trailing empty cell, so the "…" seat-on-turn
-  // marker below would have nowhere to render and vanish for a beat at the
-  // start of every round. Open the next round's row while the auction runs.
-  const rows =
-    !complete && calls.length % 4 === 0
-      ? [...filledRows, [null, null, null, null] as const]
-      : filledRows;
+  const filledRows = auctionGrid(calls, dealer);
+  // When the seat on turn has no empty cell left of it in the last row (a
+  // new round, or the very first call), the "…" seat-on-turn marker below
+  // would have nowhere to render and vanish for a beat. Open the next row
+  // while the auction runs.
+  const last = calls[calls.length - 1];
+  const needsRow =
+    !complete && toCall !== null && (last === undefined || columnOf(toCall, dealer) <= columnOf(last.seat, dealer));
+  const rows = needsRow ? [...filledRows, [null, null, null, null] as const] : filledRows;
   const finalIdx = finalBidIndex(calls);
-  const finalCell = finalIdx === null ? null : cellOf(finalIdx);
+  const finalCell = finalIdx === null ? null : cellOf(calls, dealer, finalIdx);
 
   return (
     <section
@@ -141,10 +144,11 @@ export function AuctionLedger({
         })}
 
         {rows.map((row, r) =>
-          row.map((call, c) => {
+          row.map((idx, c) => {
+            const call = idx === null ? null : calls[idx]!.call;
             const isFinalBid = finalCell !== null && finalCell.row === r && finalCell.col === c;
             const key = `${r}-${c}`;
-            if (call === null) {
+            if (call === null || idx === null) {
               // Empty cell. During the live auction, mark the seat on turn.
               const seat = columns[c]!;
               const awaitingHere =
@@ -160,7 +164,6 @@ export function AuctionLedger({
               );
             }
             const lbl = callLabel(call);
-            const idx = r * 4 + c;
             const meaning = meanings[idx];
             const alert = meaning?.alert ?? false;
             const isShown = idx === shownIdx;

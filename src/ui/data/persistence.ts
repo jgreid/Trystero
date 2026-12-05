@@ -127,6 +127,11 @@ export const RECOMMENDED_BOT: Readonly<Record<GameId, SeatStrategyId>> = {
   // beats the Tactician by +12.6 ± 8.7 points a hand in the Arena (50
   // duplicate deals × 3 seats, 2026-12-05).
   ninetyNine: 'forecaster',
+  // Five Hundred: the Forecaster beats the Tactician in the Arena by
+  // +0.087 ± 0.068 reward units a hand (50 duplicate deals, 2026-12-05) and the
+  // Strategist is no better than it (+0.004 ± 0.033, 150 deals). Its median is
+  // ~5 ms a card (p95 27 ms), so it is the "expert" default.
+  fiveHundred: 'forecaster',
 };
 
 /**

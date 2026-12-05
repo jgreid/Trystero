@@ -41,7 +41,7 @@ describe('spadesHandBags: per-team overtricks', () => {
 
 describe('spadesSandbagFinalize: accumulate + penalize', () => {
   const run = (aux: MatchAux | undefined, bids: [number, number, number, number], tricks: [number, number, number, number]) =>
-    spadesSandbagFinalize({ aux, hand: spadesHand(bids, tricks), handScores: [0, 0, 0, 0] });
+    spadesSandbagFinalize({ aux, hand: spadesHand(bids, tricks), handScores: [0, 0, 0, 0], cumulative: [0, 0, 0, 0], targetScore: 500 });
 
   it('accumulates bags without penalty below the threshold', () => {
     const out = run(undefined, [2, 3, 2, 3], [4, 3, 4, 2]); // team0 +4 bags

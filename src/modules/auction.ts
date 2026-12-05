@@ -12,9 +12,11 @@
 
 import type {
   AuctionPhase,
+  AuctionProtocol,
   Call,
   Contract,
   Doubling,
+  Level,
   Partnerships,
   SeatedCall,
   SeatIndex,
@@ -56,7 +58,8 @@ export function isLegalCall(
     case 'pass':
       return true;
     case 'bid':
-      return bidExceeds(call.level, call.strain, sb);
+      // Level spans every auction game (Five Hundred bids to 10); Bridge stops at 7.
+      return call.level <= 7 && bidExceeds(call.level, call.strain, sb);
     case 'double':
       if (sb === null || phase.doubling !== 'none') return false;
       return teamOf(partnerships, sb.by) !== callerSide; // opponent's standing bid
@@ -96,14 +99,14 @@ export function isAuctionComplete(phase: AuctionPhase): boolean {
  */
 export function deriveContract(calls: readonly SeatedCall[], partnerships: Partnerships): Contract | null {
   // The final bid is the last 'bid' call; everything after it is doubles/passes.
-  let finalBid: { level: 1 | 2 | 3 | 4 | 5 | 6 | 7; strain: Strain; seat: SeatIndex; idx: number } | null = null;
+  let finalBid: { level: Level; strain: Strain; seat: SeatIndex; idx: number } | null = null;
   calls.forEach((c, idx) => {
     if (c.call.kind === 'bid') finalBid = { level: c.call.level, strain: c.call.strain, seat: c.seat, idx };
   });
   if (finalBid === null) return null; // passed out
 
   // `finalBid` is narrowed away by the closure above; re-read through a local.
-  const fb: { level: 1 | 2 | 3 | 4 | 5 | 6 | 7; strain: Strain; seat: SeatIndex; idx: number } = finalBid;
+  const fb: { level: Level; strain: Strain; seat: SeatIndex; idx: number } = finalBid;
   const contractSide = teamOf(partnerships, fb.seat);
 
   // Doubling state = the last double/redouble after the final bid (if any).
@@ -130,3 +133,19 @@ export function deriveContract(calls: readonly SeatedCall[], partnerships: Partn
 
 /** The opening caller is the dealer. */
 export const firstCaller = ({ dealer }: { dealer: SeatIndex }): SeatIndex => dealer;
+
+/**
+ * The legal calls under a game's own protocol, in its display order: the
+ * def's `calls` (Five Hundred) filtered through its `isLegalCall`, or Bridge's
+ * set above re-checked against the protocol (the order the fixed-seed random
+ * trajectories pin). What the UI picker, the text seat and the random bot read.
+ */
+export function protocolLegalCalls(
+  auction: AuctionProtocol,
+  phase: AuctionPhase,
+  callerSide: 0 | 1,
+  partnerships: Partnerships,
+): readonly Call[] {
+  const universe = auction.calls ?? legalCalls(phase, callerSide, partnerships);
+  return universe.filter((c) => auction.isLegalCall(phase, c, callerSide));
+}

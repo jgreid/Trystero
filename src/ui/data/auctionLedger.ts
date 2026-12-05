@@ -42,19 +42,30 @@ export function auctionColumns(dealer: SeatIndex): readonly SeatIndex[] {
 
 /**
  * Lay the chronological call list out as rows of four aligned to the
- * dealer-first columns. Relies on the auction invariant that call `i` is made
- * by seat `(dealer + i) % 4` — every seat calls in clockwise turn from the
- * dealer — so column index is simply `i % 4`. The final (in-progress) row is
- * padded with `null` for seats that have not yet called this round.
+ * dealer-first columns, as call indices: each call sits in its seat's column,
+ * and a call whose column is not right of the previous one starts a new row.
+ * In Bridge every seat calls in turn from the dealer, so call `i` lands at
+ * row `i / 4`, column `i % 4`; Five Hundred opens left of the dealer and skips
+ * seats that have passed, which leaves gaps. Cells nobody called in are null.
  */
-export function auctionRows(calls: readonly SeatedCall[]): readonly (readonly (Call | null)[])[] {
-  const rows: (Call | null)[][] = [];
-  for (let i = 0; i < calls.length; i++) {
-    const r = Math.floor(i / 4);
-    if (rows[r] === undefined) rows[r] = [null, null, null, null];
-    rows[r]![i % 4] = calls[i]!.call;
-  }
+export function auctionGrid(calls: readonly SeatedCall[], dealer: SeatIndex): readonly (readonly (number | null)[])[] {
+  const rows: (number | null)[][] = [];
+  let lastCol = -1;
+  calls.forEach((c, i) => {
+    const col = columnOf(c.seat, dealer);
+    if (rows.length === 0 || col <= lastCol) rows.push([null, null, null, null]);
+    rows[rows.length - 1]![col] = i;
+    lastCol = col;
+  });
   return rows;
+}
+
+/** A seat's column in the dealer-first grid. */
+export const columnOf = (seat: SeatIndex, dealer: SeatIndex): number => (seat - dealer + 4) % 4;
+
+/** `auctionGrid` with the calls themselves in the cells. */
+export function auctionRows(calls: readonly SeatedCall[], dealer: SeatIndex): readonly (readonly (Call | null)[])[] {
+  return auctionGrid(calls, dealer).map((row) => row.map((i) => (i === null ? null : calls[i]!.call)));
 }
 
 /**
@@ -69,7 +80,12 @@ export function finalBidIndex(calls: readonly SeatedCall[]): number | null {
   return idx;
 }
 
-/** Grid coordinates (row, col) for a flat call index. */
-export function cellOf(index: number): { readonly row: number; readonly col: number } {
-  return { row: Math.floor(index / 4), col: index % 4 };
+/** Grid coordinates (row, col) of call `index` in `auctionGrid`. */
+export function cellOf(calls: readonly SeatedCall[], dealer: SeatIndex, index: number): { readonly row: number; readonly col: number } {
+  const grid = auctionGrid(calls, dealer);
+  for (let row = 0; row < grid.length; row++) {
+    const col = grid[row]!.indexOf(index);
+    if (col >= 0) return { row, col };
+  }
+  return { row: -1, col: -1 };
 }

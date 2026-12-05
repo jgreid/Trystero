@@ -26,6 +26,7 @@
 // The SS per-card scoring is in `modules/ssScoring.ts` so Saboteur can reuse it.
 
 import type {
+  Call,
   GameDef,
   Card,
   CardRanking,
@@ -40,6 +41,7 @@ import { STANDARD_RANKING, STANDARD_SUITS, isStandardSuit, partnerOf } from '../
 import { BOWER_RANKING, trumpCountIf } from '../modules/bowers.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { bridgeBidder } from './bridgeBidder.js';
+import { fiveHundredCall, fiveHundredDiscard } from './fiveHundredBidder.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { partnershipStatus } from './partnership.js';
 import { determineWinner, wouldWin } from '../modules/trickWinner.js';
@@ -269,7 +271,7 @@ function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
   const legal = def.legalMoves(state, seat);
   if (legal.length === 0) throw new Error('tactician: no legal moves');
   if (legal.length === 1) return legal[0]!;
-  const mem = computeTableMemory(state);
+  const mem = computeTableMemory(state, def.ranking);
   switch (def.botHints.tacticianStyle) {
     case 'suitPointsSecond': {
       const trumpSuit = state.trump.suit;
@@ -472,7 +474,9 @@ export function tacticianPass(ctx: BotContext): readonly Card[] {
 }
 
 /** Shared Bridge auction policy, reused by specialist/forecaster/strategist. */
-export const tacticianCall = bridgeBidder;
+/** The auction bidder for the def: Bridge's, or Five Hundred's (`botHints.auctionStyle`). */
+export const tacticianCall = (ctx: BotContext): Call =>
+  ctx.def.botHints.auctionStyle === 'fiveHundred' ? fiveHundredCall(ctx) : bridgeBidder(ctx);
 
 // ─── Euchre: trump selection ────────────────────────────────────────────────
 //
@@ -514,6 +518,8 @@ export function tacticianTrumpCall(ctx: BotContext): TrumpCall {
   if (state.phase.kind !== 'trumpSelection') return first;
   const hand = state.hands[seat] ?? [];
   const turned = state.trump.flippedCard;
+  // Five Hundred's kitty exchange: three discards in a row.
+  if (state.phase.discards !== undefined) return fiveHundredDiscard(state, seat);
   if (state.phase.awaitingDiscard) {
     const trump = state.trump.suit;
     const off = hand.filter((c) => trump === null || BOWER_RANKING.effectiveSuit(c, trump) !== trump);

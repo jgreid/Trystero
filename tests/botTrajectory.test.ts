@@ -260,6 +260,20 @@ const GOLDEN: Record<string, string> = {
   'ui ninetyNine tactician': '05d63c63',
   'ui ninetyNine random': 'e4f11de4',
   'ui ninetyNine saboteur': '4811ce68',
+  // Five Hundred, recorded 2026-12-05 when the game shipped; every row above
+  // was unchanged by its engine seams (the joker, the kitty, the 6–10 auction)
+  // and by void inference reading the effective suit.
+  'fixtures fiveHundred tactician': '22513879',
+  'fixtures fiveHundred random': '5ed09644',
+  'fixtures fiveHundred saboteur+tactician': '2371ecfd',
+  'fixtures fiveHundred specialist': '22513879',
+  'tournament fiveHundred tactician': '5b250200',
+  'tournament fiveHundred random': '6b761e5e',
+  'tournament fiveHundred saboteur': '6b761e5e',
+  'tournament fiveHundred specialist': '5b250200',
+  'ui fiveHundred tactician': '559d898d',
+  'ui fiveHundred random': '6ce05947',
+  'ui fiveHundred saboteur': '6a9ef8b5',
 };
 
 // ─── Every driver gives a bid-less bot the same hook-aware default (C4) ─────
