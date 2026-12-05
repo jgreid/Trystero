@@ -4,10 +4,12 @@
 //
 // Port of artifact/trystero.jsx:4517-4740.
 
-import type { HandScoreResult, HandState, MatchState, SeatIndex } from '../../core/types.js';
+import type { HandScoreResult, HandState, MatchState, Partnerships, SeatIndex } from '../../core/types.js';
+import { GAMES } from '../../games/index.js';
 import type { GameId } from '../data/gameCatalog.js';
 import { PostHorn } from './PostHorn.js';
 import { BidTookDiffRows, BidTookRows } from './HandSummaryModal/BidBreakdowns.js';
+import { FiveHundredBreakdown } from './HandSummaryModal/FiveHundredBreakdown.js';
 import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
 import { HandRecap } from './HandSummaryModal/HandRecap.js';
 import { HeartsBreakdown } from './HandSummaryModal/HeartsBreakdown.js';
@@ -50,7 +52,7 @@ export function HandSummaryModal({
   // Esc is the Continue button (E8: every dialog traps focus and closes on Esc).
   const dialogRef = useDialog<HTMLDivElement>(onContinue);
   const heading = gameOver
-    ? `✦ ${formatWinnerHeading(winnerSeats, playerNames)}`
+    ? `✦ ${formatWinnerHeading(winnerSeats, playerNames, GAMES[gameId].partnerships)}`
     : 'The hand is scored';
 
   return (
@@ -114,6 +116,7 @@ export function HandSummaryModal({
         {(gameId === 'bridge' || gameId === 'bridgeImps') && (
           <BridgeBreakdown result={result} playerNames={playerNames} />
         )}
+        {gameId === 'fiveHundred' && <FiveHundredBreakdown result={result} playerNames={playerNames} />}
 
         <ScoreRow
           label="hand"
@@ -168,8 +171,17 @@ export function HandSummaryModal({
 function formatWinnerHeading(
   winnerSeats: readonly number[] | null,
   names: readonly [string, string, string, string],
+  partnerships?: Partnerships,
 ): string {
   if (!winnerSeats || winnerSeats.length === 0) return 'Match complete';
+  // A partnership's two seats won together; it is not a tie.
+  const pair = partnerships?.find(
+    ([a, b]) => winnerSeats.length === 2 && winnerSeats.includes(a) && winnerSeats.includes(b),
+  );
+  if (pair) {
+    const [a, b] = names[pair[1]] === 'You' ? [pair[1], pair[0]] : [pair[0], pair[1]];
+    return `${names[a]} and ${names[b]} win`;
+  }
   if (winnerSeats.length === 1) {
     const seat = winnerSeats[0]!;
     // "You" conjugates as second person; any other name (a bot, or a named

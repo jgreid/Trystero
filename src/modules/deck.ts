@@ -4,11 +4,11 @@
 // not from a switch on game id. New deck shapes (Euchre's 9–A, Pinochle's double
 // deck) drop in by adding fields, not by editing the engine.
 
-import type { Card, Suit } from '../core/types.js';
+import type { Card, StandardSuit, Suit } from '../core/types.js';
 import { STANDARD_SUITS } from '../core/types.js';
 
 export interface SpecialCardConfig {
-  readonly suit: Extract<Suit, 'wizard' | 'jester'>;
+  readonly suit: Extract<Suit, 'wizard' | 'jester' | 'joker'>;
   readonly rank: number;
   readonly count: number;
 }
@@ -22,6 +22,8 @@ export interface DeckConfig {
   readonly specials?: readonly SpecialCardConfig[];
   /** Copies of the standard cards (1 for most games, 2 for Pinochle). Defaults to 1. */
   readonly copies?: number;
+  /** Standard cards outside the rank range (Five Hundred's red fours). Ids as usual: `${suit}-${rank}`. */
+  readonly extras?: readonly { readonly suit: StandardSuit; readonly rank: number }[];
 }
 
 /**
@@ -55,6 +57,10 @@ function buildDeckUncached(config: DeckConfig): Card[] {
     }
   }
 
+  for (const extra of config.extras ?? []) {
+    cards.push({ suit: extra.suit, rank: extra.rank, id: `${extra.suit}-${extra.rank}` });
+  }
+
   for (const spec of config.specials ?? []) {
     for (let i = 1; i <= spec.count; i++) {
       cards.push({ suit: spec.suit, rank: spec.rank, id: `${spec.suit}-${i}` });
@@ -64,10 +70,10 @@ function buildDeckUncached(config: DeckConfig): Card[] {
   return cards;
 }
 
-/** Sort hand for display: jesters first, standard suits, wizards last. */
+/** Sort hand for display: jesters first, standard suits, wizards and the joker last. */
 export function sortHand(hand: readonly Card[]): Card[] {
   const order: Record<Suit, number> = {
-    jester: -1, clubs: 0, diamonds: 1, hearts: 2, spades: 3, wizard: 4,
+    jester: -1, clubs: 0, diamonds: 1, hearts: 2, spades: 3, wizard: 4, joker: 5,
   };
   return [...hand].sort((a, b) => {
     if (order[a.suit] !== order[b.suit]) return order[a.suit] - order[b.suit];

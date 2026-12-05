@@ -64,8 +64,12 @@ export interface Vulnerability {
  *   5 — Knockout Whist (W6): a new game id, `seatsInPlay` on the views, and
  *       the trump-selection phase's `namer` (one seat names any suit). A v4
  *       client cannot follow a hand that seats sit out, so it reloads.
+ *   6 — Five Hundred: a new game id, the joker (`suit: 'joker'`), bid levels
+ *       up to 10, `contract.noDummy`, and the trump-selection phase's
+ *       `discards` (the declarer's kitty exchange). A v5 client cannot draw
+ *       the joker or bid above 7, so it reloads.
  */
-export const WIRE_VERSION = 5 as const;
+export const WIRE_VERSION = 6 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */

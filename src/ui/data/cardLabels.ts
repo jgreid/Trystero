@@ -11,6 +11,7 @@ export const SUIT_SYM: Readonly<Record<Suit, string>> = {
   spades: '♠',
   wizard: '★',
   jester: '✦',
+  joker: '★',
 };
 
 export const SUIT_NAME: Readonly<Record<Suit, string>> = {
@@ -20,6 +21,7 @@ export const SUIT_NAME: Readonly<Record<Suit, string>> = {
   spades: 'Spades',
   wizard: 'Wizard',
   jester: 'Jester',
+  joker: 'Joker',
 };
 
 export const IS_RED: Readonly<Record<Suit, boolean>> = {
@@ -29,6 +31,7 @@ export const IS_RED: Readonly<Record<Suit, boolean>> = {
   spades: false,
   wizard: false,
   jester: false,
+  joker: true,
 };
 
 // Four-color suit palette. The two-color scheme (IS_RED) leaves ♣ and ♠ sharing
@@ -45,6 +48,7 @@ export const SUIT_COLOR: Readonly<Record<Suit, string>> = {
   spades: 'var(--t-suit-spades)',
   wizard: 'var(--t-gold-bright)',
   jester: 'var(--t-gold-bright)',
+  joker: 'var(--t-suit-hearts)',
 };
 
 const RANK_LETTER: Readonly<Record<number, string>> = {
@@ -57,6 +61,7 @@ const RANK_LETTER: Readonly<Record<number, string>> = {
 export function rankLabel(card: Card): string {
   if (card.suit === 'wizard') return 'W';
   if (card.suit === 'jester') return 'J';
+  if (card.suit === 'joker') return 'Jo';
   return RANK_LETTER[card.rank] ?? String(card.rank);
 }
 
@@ -72,6 +77,7 @@ const SUIT_ORDER: Readonly<Record<Suit, number>> = {
   hearts: 2,
   spades: 3,
   wizard: 4,
+  joker: 5,
 };
 
 export function sortHandForDisplay(hand: readonly Card[]): Card[] {

@@ -12,9 +12,14 @@
 
 // ─── Cards ──────────────────────────────────────────────────────────────────
 
-/** Standard suits plus the two specials Wizard introduces (always-win / always-lose). */
+/**
+ * Standard suits plus the specials: Wizard's two (always-win / always-lose)
+ * and Five Hundred's joker. The joker is NOT an `isSpecialCard`: it has no
+ * Wizard lead semantics, and a def's `ranking` gives it an effective suit
+ * (Five Hundred: the trump suit, or its own suit in no-trumps).
+ */
 export type StandardSuit = 'clubs' | 'diamonds' | 'hearts' | 'spades';
-export type SpecialSuit = 'wizard' | 'jester';
+export type SpecialSuit = 'wizard' | 'jester' | 'joker';
 export type Suit = StandardSuit | SpecialSuit;
 
 export const STANDARD_SUITS = ['clubs', 'diamonds', 'hearts', 'spades'] as const satisfies readonly StandardSuit[];
@@ -22,7 +27,7 @@ export const STANDARD_SUITS = ['clubs', 'diamonds', 'hearts', 'spades'] as const
 export const isStandardSuit = (s: unknown): s is StandardSuit =>
   s === 'clubs' || s === 'diamonds' || s === 'hearts' || s === 'spades';
 
-/** Rank 2–14 for standard cards; 15 for wizards, 0 for jesters. */
+/** Rank 2–14 for standard cards; 15 for wizards, 0 for jesters, 15 for the joker. */
 export type Rank = number;
 
 /**
@@ -164,8 +169,13 @@ export interface PassRecord {
 /** Trump denomination of a bid: a standard suit or No-Trump. `notrump` stays OUT of `Suit`. */
 export type Strain = StandardSuit | 'notrump';
 
-/** Contract level 1–7 = odd tricks above the 6-trick "book" (1 ⇒ 7 tricks, 7 ⇒ 13). */
-export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+/**
+ * A bid's level, as the game says it aloud; the def's `AuctionProtocol`
+ * decides which are legal and what they mean. Bridge: 1–7, odd tricks above
+ * the 6-trick "book" (1 ⇒ 7 tricks, 7 ⇒ 13). Five Hundred: 6–10, the tricks
+ * themselves.
+ */
+export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
 /** Doubling state of the standing bid / final contract. */
 export type Doubling = 'none' | 'doubled' | 'redoubled';
@@ -206,6 +216,11 @@ export interface Contract {
   readonly doubling: Doubling;
   readonly declarer: SeatIndex;
   readonly dummy: SeatIndex;
+  /**
+   * Five Hundred: the declarer's partner plays their own hand, unseen. There is
+   * no dummy to expose or control; `dummy` still names the partner.
+   */
+  readonly noDummy?: true;
 }
 
 /** Static, rules-level partnership pairing, e.g. `[[0,2],[1,3]]`. */
@@ -234,6 +249,12 @@ export const CROSS_TABLE: Partnerships = [[0, 2], [1, 3]];
 export interface CardRanking {
   readonly effectiveSuit: (card: Card, trump: Suit | null) => Suit;
   readonly rankValue: (card: Card, trump: Suit | null) => number;
+  /**
+   * With no trump named, the effective suit that still wins like a trump
+   * (Five Hundred's joker in no-trumps: it may be played only when void in
+   * the suit led, and wins any trick it is played to). Absent: none.
+   */
+  readonly trumpWhenNoTrump?: Suit;
 }
 
 export const STANDARD_RANKING: CardRanking = Object.freeze({
@@ -299,6 +320,13 @@ export type HandPhase =
        * stick-the-dealer rule is the same "must name" for the dealer.
        */
       readonly namer?: SeatIndex;
+      /**
+       * Five Hundred's kitty exchange: the declarer has taken the kitty and
+       * discards this many more cards, one call at a time (`awaitingDiscard`
+       * is true throughout; trump is already the contract's). Absent for
+       * Euchre's single discard of the turned card.
+       */
+      readonly discards?: number;
     }
   | {
       /**
@@ -403,6 +431,12 @@ export interface HandState {
    * entry); only the viewer's own entry is projected, as `PlayerView.ownPass`.
    */
   readonly passLog?: SeatTuple<PassRecord | null>;
+  /**
+   * Five Hundred: the undealt kitty, taken by the declarer when the auction
+   * closes (then empty), and afterwards the declarer's discards. SERVER-ONLY,
+   * never projected: nobody else ever sees these cards.
+   */
+  readonly kitty?: readonly Card[];
 }
 
 /**
@@ -412,7 +446,7 @@ export interface HandState {
  * by the engine, server, bots, and UI turn drivers.
  */
 export const controllerOf = (hand: HandState, seat: SeatIndex): SeatIndex =>
-  hand.contract && seat === hand.contract.dummy ? hand.contract.declarer : seat;
+  hand.contract && !hand.contract.noDummy && seat === hand.contract.dummy ? hand.contract.declarer : seat;
 
 // ─── Match state ────────────────────────────────────────────────────────────
 
@@ -439,6 +473,10 @@ export interface FinalizeMatchContext {
   readonly aux: MatchAux | undefined;
   readonly hand: HandState;
   readonly handScores: SeatTuple<number>;
+  /** The cumulative scores with this hand's `handScores` already added. */
+  readonly cumulative: SeatTuple<number>;
+  /** The match's target score. */
+  readonly targetScore: number;
 }
 
 /**
@@ -500,6 +538,8 @@ export interface InitialHandState {
   readonly breakStatus: BreakStatus;
   readonly bids: BidsState;
   readonly phase: HandPhase;
+  /** Five Hundred: the undealt cards set aside for the declarer (`HandState.kitty`). */
+  readonly kitty?: readonly Card[];
 }
 
 export interface OnCardPlayedContext {
@@ -564,6 +604,23 @@ export interface AuctionProtocol {
   readonly isComplete: (phase: AuctionPhase) => boolean;
   /** Resolve the final contract (incl. declarer/dummy), or null if passed out. */
   readonly deriveContract: (calls: readonly SeatedCall[], partnerships: Partnerships) => Contract | null;
+  /**
+   * Every call the game has, in display order (pass first): what the UI's
+   * picker lays out and the random bot draws from, each filtered through
+   * `isLegalCall`. Absent: Bridge's (pass, double, redouble, 1♣ … 7NT).
+   */
+  readonly calls?: readonly Call[];
+  /**
+   * Who calls after `phase` (Five Hundred: a seat that has passed is out of
+   * the auction and skipped). Absent: the next seat clockwise.
+   */
+  readonly nextCaller?: (phase: AuctionPhase) => SeatIndex;
+  /**
+   * What a bid means under the game's rules, for the picker's preview (Five
+   * Hundred: what it is worth). Absent: the Bridge explainer, which describes
+   * the call under the partnership's bidding system.
+   */
+  readonly describeBid?: (call: Extract<Call, { kind: 'bid' }>) => string;
 }
 
 /**
@@ -711,6 +768,11 @@ export interface BotHints {
    * bidder, and IS-MCTS remains the default for every other game.
    */
   readonly useDoubleDummy?: boolean;
+  /**
+   * Which auction bidder the bots use (games with an `auction`). Absent:
+   * 'bridge', the shared Bridge bidder (bots/bridgeBidder.ts).
+   */
+  readonly auctionStyle?: 'bridge' | 'fiveHundred';
 }
 
 // ─── PRNG ───────────────────────────────────────────────────────────────────

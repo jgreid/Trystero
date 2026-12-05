@@ -10,6 +10,57 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Added — Five Hundred, the twelfth game (2026-12-05)
+
+- **Five Hundred** (`games/fiveHundred.ts`, `modules/fiveHundred.ts`): the
+  four-player partnership game with Avondale scoring. 43 cards (5 to ace, the
+  two red 4s, one joker), ten each and a three-card kitty. One round of bidding
+  from 6♠ (40) to 10NT (520): each bid must be worth more than the last, a pass
+  is final, the last bidder declares. The declarer takes the kitty and discards
+  three, the joker and both bowers rank above trumps as in Euchre, and at
+  notrump the joker is the one trump (it may follow any suit, only when void).
+  Make the contract and score its value (250 for all ten if that is more);
+  fail and lose it. Defenders score 10 a trick but cannot win on them: they
+  stop at 490. First to 500 by making a bid wins; −500 loses. A hand all four
+  pass is thrown in. Not in v1 (named in the header and ROADMAP): misère, the
+  joker leader naming a suit at notrump, redeals.
+- **Why it plays well.** Lab (Tactician seats): 0.6 % seat edge (Euchre 7.6 %),
+  a Random seat wins 1.9 % against Tacticians and a Forecaster 57.5 %; 60 % of
+  replayed matches keep their winner (Bridge 59 %, Euchre 85 %). Matches are
+  short and swingy (~7 hands, one lead change on average), which is the game:
+  one failed 9-level bid swings 640. Over 100 Tactician matches 4.8 % of hands
+  were thrown in, 70 % of contracts made and 10 % of auctions competitive.
+- **A bidder that counts.** `bots/fiveHundredBidder.ts` estimates the tricks
+  a hand takes in each strain from a linear model fitted on simulated play
+  (`bots/fiveHundredModel.ts`, refit by `bench/five-hundred-calibrate.ts`),
+  reads partner's and the opponents' bids, and makes the call with the best
+  expected score difference against passing (a normal model of the trick
+  count). It discards keeping the joker, trumps, aces and guarded kings.
+  Recommended bot: the **Forecaster** (Arena +0.087 ± 0.068 over the
+  Tactician; the Strategist is no better than it); Random and the Tactician
+  are the novice and normal levels.
+- **Engine seams, none game-specific.** `AuctionProtocol.calls` (a fixed call
+  list), `nextCaller` (pass is final) and `describeBid` (the preview line in
+  the bidding box); `Contract.noDummy`; a `trumpSelection` phase with
+  `discards` (the kitty exchange, kept server-only on `HandState.kitty`);
+  `CardRanking.trumpWhenNoTrump`; `SpecialSuit` `'joker'` and `deck` extras;
+  `FinalizeMatchContext` gains `cumulative` and `targetScore`; levels go to
+  10. `protocolLegalCalls` lets Random, the text seat and the bot fallback
+  call in any auction. Bot memory and determinization now infer voids by a
+  card's effective suit (bowers, joker); Euchre's goldens are unchanged.
+- **Wire v6**: the joker suit and 10-level calls in the schema. Old clients
+  get the usual reload.
+- UI: the bidding box lays out any call list and previews a bid's worth; the
+  auction ledger follows the actual order of play, so a seat that passed out
+  leaves a gap; the trump picker counts the discards; a Five Hundred hand
+  summary; the joker is drawn as a red ★; "A and B win" for a partnership.
+
+Covered by `tests/fiveHundred.test.ts` (deck, ranking at trumps and notrump,
+auction legality and ending, kitty exchange, scoring and the 490 cap, match
+end, bidder sanity), `tests/ui/auctionLedger.test.ts` (the ledger grid),
+eleven new goldens in `tests/botTrajectory.test.ts`, `tests/wire/pushSize.test.ts`,
+`lab/baselines/fiveHundred.json` and the games e2e spec.
+
 ### Added — Bridge: the daily board (2026-12-05)
 
 - **Today's Bridge board** (`?daily`, linked at the top of the game picker):

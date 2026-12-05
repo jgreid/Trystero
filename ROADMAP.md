@@ -425,6 +425,12 @@ game PR second.
 
 ## 8. Larger, deferred
 
+- **Five Hundred** — **shipped** 2026-12-05 (wire v6): the auction where a
+  pass is final, the kitty, the joker over the bowers, Avondale scoring, only
+  a made bid wins. Open: misère (the bidder plays alone; its partner sits the
+  hand out, which the unequal-deal seam could carry), the joker leader naming
+  a suit in no-trumps, and bidding to the match score (the bots see only the
+  hand, so they bid for the best hand score).
 - **Knockout Whist / variable seat count** — Phase 1 **shipped** (unequal
   deals, Knockout Whist at four, dog's life on; wire v5). Phase 2 (3–7
   seats; Oh Hell and Wizard player counts) is planned in

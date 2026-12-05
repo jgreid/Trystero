@@ -15,6 +15,7 @@ import {
   euchre,
   hearts,
   knockoutWhist,
+  fiveHundred,
   ohHell,
   sloppySeconds,
   spades,
@@ -329,6 +330,36 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '05', text: 'Take every trick of a hand, or be the last one left, to win. After the one-card hand, whoever takes that trick wins.' },
     ],
   },
+  fiveHundred: {
+    id: 'fiveHundred',
+    def: fiveHundred,
+    era: '1900s',
+    tagline: 'Bid it. Make it. Or lose it.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Five Hundred')} is Euchre with an {emphasis('auction')}: ten cards
+        each, three in the kitty, and the joker above both bowers. Bid how many
+        tricks your side will take and in what; the highest bid takes the kitty.
+        {' '}{italic('Only a made bid can carry you to 500.')}
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Seats (S, N) partner against (W, E). 43 cards: 5 to ace, the red 4s and a joker. Ten each, three in the kitty.' },
+      {
+        num: '02',
+        text: 'From the dealer’s left: bid 6 to 10 tricks in ♠ ♣ ♦ ♥ or no-trumps (ranked in that order), or pass. A pass is final. Every bid must be worth more than the last.',
+      },
+      {
+        num: '03',
+        text: 'The highest bidder takes the kitty, discards three, and leads. The joker is the top trump, then the jack of trump and the other jack of its colour. In no-trumps the joker wins any trick, but only when you cannot follow suit.',
+      },
+      {
+        num: '04',
+        text: 'Bids are worth 40 for 6♠, +20 a strain, +100 a trick (10NT = 520). Make it and score it (all ten tricks score at least 250); miss and lose it. The defenders score 10 a trick.',
+      },
+      { num: '05', text: 'Reach 500 by making a bid to win: defending stops at 490. Fall to −500 and you lose.' },
+    ],
+  },
 };
 
 /**
@@ -336,7 +367,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
  * so a shipped game cannot linger in the teaser: tests/ui/gameCatalog.test.ts
  * fails when a name here matches a catalog entry (Euchre did, 2026-10 to 12).
  */
-export const COMING_NEXT: readonly string[] = ['500', 'Pinochle', 'Bid Whist'];
+export const COMING_NEXT: readonly string[] = ['Pinochle', 'Bid Whist'];
 
 export const GAME_ORDER: readonly GameId[] = [
   'sloppySeconds',
@@ -350,6 +381,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'bridgeImps',
   'euchre',
   'knockoutWhist',
+  'fiveHundred',
 ] as const;
 
 /**
@@ -372,4 +404,5 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   bridgeImps: 'tricks',
   euchre: 'tricks',
   knockoutWhist: 'tricks',
+  fiveHundred: 'tricks',
 };

@@ -54,7 +54,7 @@ const seatIndexSchema = z.union([
   z.literal(3),
 ]);
 
-const suitSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'wizard', 'jester']);
+const suitSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'wizard', 'jester', 'joker']);
 
 const nonEmptyString = () => z.string().check(z.minLength(1));
 const nonNegativeInt = () => z.int().check(z.nonnegative());
@@ -93,12 +93,14 @@ const movePassSelectSchema = z.object({
   cards: z.array(cardSchema),
 });
 
-// Bridge auction call. A bid names a level (1–7) and a strain; pass/double/
-// redouble are bare. Validated strictly since calls arrive from untrusted clients.
+// Auction call. A bid names a level (Bridge 1–7, Five Hundred 6–10) and a
+// strain; pass/double/redouble are bare. Validated strictly since calls arrive
+// from untrusted clients; the game's AuctionProtocol then rules on legality.
 const strainSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'notrump']);
 const levelSchema = z.union([
   z.literal(1), z.literal(2), z.literal(3), z.literal(4),
-  z.literal(5), z.literal(6), z.literal(7),
+  z.literal(5), z.literal(6), z.literal(7), z.literal(8),
+  z.literal(9), z.literal(10),
 ]);
 const callSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('bid'), level: levelSchema, strain: strainSchema }),

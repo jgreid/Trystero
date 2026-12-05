@@ -15,6 +15,7 @@ export {
   bridgeImps,
   euchre,
   knockoutWhist,
+  fiveHundred,
   diminishingWhist,
   hearts,
   ohHell,

@@ -25,7 +25,7 @@
 import type { BiddingAgreements, Call, Card, GameDef, HandState, Move, PRNG, SeatIndex, TrumpCall } from './types.js';
 import { fallbackBid, teamOf } from './types.js';
 import { applyMove } from './engine.js';
-import { legalCalls } from '../modules/auction.js';
+import { protocolLegalCalls } from '../modules/auction.js';
 import { fallbackTrumpCall } from '../modules/trumpSelection.js';
 
 // ─── One bot decision, for every driver (C4) ────────────────────────────────
@@ -67,7 +67,7 @@ export function randomLegalCall({ state, def, seat, rng }: MoveContext): Call {
   if (!auction || !def.partnerships) throw new Error('randomCall: game has no auction/partnerships');
   const phase = state.phase;
   const side = teamOf(def.partnerships, seat);
-  const legal = legalCalls(phase, side, def.partnerships).filter((c) => auction.isLegalCall(phase, c, side));
+  const legal = protocolLegalCalls(auction, phase, side, def.partnerships);
   if (legal.length === 0) return { kind: 'pass' };
   return legal[rng.nextInt(legal.length)]!;
 }

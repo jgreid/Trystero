@@ -11,10 +11,11 @@ type Describe = typeof describeCall;
 let loaded: Describe | null = null;
 let pending: Promise<Describe> | null = null;
 
-export function useCallExplainer(): Describe | null {
+/** `wanted` false (a game with its own `describeBid`) loads nothing and returns null. */
+export function useCallExplainer(wanted = true): Describe | null {
   const [fn, setFn] = useState<Describe | null>(() => loaded);
   useEffect(() => {
-    if (fn !== null) return;
+    if (fn !== null || !wanted) return;
     let live = true;
     pending ??= import('../../bots/bridgeExplain.js').then((m) => (loaded = m.describeCall));
     pending.then(
@@ -28,6 +29,6 @@ export function useCallExplainer(): Describe | null {
     return () => {
       live = false;
     };
-  }, [fn]);
-  return fn;
+  }, [fn, wanted]);
+  return wanted ? fn : null;
 }
