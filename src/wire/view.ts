@@ -61,16 +61,42 @@ export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
     trump: state.trump,
     breakStatus: state.breakStatus,
     completedTricks: state.completedTricks,
-    bids: state.bids,
+    bids: bidsFor(state, seat),
     contract: state.contract ?? null,
     ...(state.maker !== undefined ? { maker: state.maker } : {}),
     ...(state.seatsInPlay !== undefined ? { seatsInPlay: state.seatsInPlay } : {}),
+    ...secretBidFields(state, seat),
     dummySeat,
     dummyHand,
     auctionRecord: state.auctionRecord ?? [],
     vulnerability: state.vulnerability ?? NOT_VULNERABLE,
     ...ownPassFor(state, seat),
     phase: projectPhaseFor(state.phase, seat),
+  };
+}
+
+// Secret bids (Ninety-Nine's bid-by-discard): a seat's bid and its bid-cards
+// are shown to that seat alone while `hiddenBids` marks them secret; a
+// declarer's or revealer's are public, and the engine clears every flag when
+// the hand is scored. `viewer` null is a spectator, who sees only public bids.
+const bidVisible = (state: HandState, target: SeatIndex, viewer: SeatIndex | null): boolean =>
+  target === viewer || !state.hiddenBids?.[target];
+
+function bidsFor(state: HandState, viewer: SeatIndex | null): HandState['bids'] {
+  if (!state.hiddenBids) return state.bids;
+  return mapSeats(state.bids, (b, s) => (bidVisible(state, s, viewer) ? b : null));
+}
+
+function secretBidFields(
+  state: HandState,
+  viewer: SeatIndex | null,
+): Pick<PlayerView, 'hiddenBids' | 'discards' | 'premium'> | Record<never, never> {
+  if (!state.hiddenBids) return {};
+  const discards = state.discards ?? [null, null, null, null];
+  return {
+    hiddenBids: state.hiddenBids,
+    discards: mapSeats(discards, (d, s) => (d !== null && bidVisible(state, s, viewer) ? d : null)),
+    premium: state.premium ?? null,
   };
 }
 
@@ -95,10 +121,11 @@ export function projectForSpectator(state: HandState): SpectatorView {
     trump: state.trump,
     breakStatus: state.breakStatus,
     completedTricks: state.completedTricks,
-    bids: state.bids,
+    bids: bidsFor(state, null),
     contract: state.contract ?? null,
     ...(state.maker !== undefined ? { maker: state.maker } : {}),
     ...(state.seatsInPlay !== undefined ? { seatsInPlay: state.seatsInPlay } : {}),
+    ...secretBidFields(state, null),
     dummySeat,
     dummyHand,
     auctionRecord: state.auctionRecord ?? [],

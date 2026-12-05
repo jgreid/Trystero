@@ -58,7 +58,10 @@ src/
 │   ├── diminishingWhist.ts — variable hand size, 7→1 cycle
 │   ├── spades.ts       — partnerships, fixed trump, spades-broken, nil, sandbags
 │   ├── bridge.ts       — auction, dummy, contract scoring, vulnerability; + Bridge (Teams) variant
-│   └── euchre.ts       — 24 cards, bowers (`ranking`), trump selection with stick-the-dealer, 1/2/euchred to 10
+│   ├── euchre.ts       — 24 cards, bowers (`ranking`), trump selection with stick-the-dealer, 1/2/euchred to 10
+│   ├── knockoutWhist.ts — 7→1 cards, unequal deals (`dealSizes`), the namer, dog's life, elimination
+│   └── ninetyNine.ts   — three players (`seatCount: 3`, seat 3 an empty chair), bid by discard
+│                         (a `discard` pass), hidden bids, declare / reveal premiums
 ├── bots/                — six general strategies + Bridge-specific engines
 │   ├── index.ts         — BOTS registry
 │   ├── types.ts         — BotStrategy / BotContext
@@ -70,6 +73,8 @@ src/
 │   │                      partnership games (team bids, nil cover, bag ducking; ROADMAP 5)
 │   ├── partnership.ts   — both teams' contracts read off the table, for the rule-based bots
 │   ├── specialist.ts    — SS two-suit commitment; defers to Tactician elsewhere
+│   ├── bidByDiscard.ts  — Ninety-Nine: measured trick tables, the heuristic and search discards,
+│   │                      exact-bid card play (Tactician style `exactBid`)
 │   ├── forecaster.ts    — Monte-Carlo: determinize + simulate, with MC bid + Hearts MC pass-eval
 │   ├── strategist.ts    — IS-MCTS with tree reuse + optional timeBudgetMs; reasoning-peek API
 │   ├── bridgeBidder.ts  — constructive Standard-American auction bidding
@@ -230,7 +235,7 @@ failure CI opens or updates a "Weekly bench gate failed" issue.
 ## Playtest Lab
 
 `npm run lab` measures what a designer asks of a game, with bots standing in
-for players (`src/sim/lab.ts`, `bin/lab.ts`; ~5 min for all eleven games,
+for players (`src/sim/lab.ts`, `bin/lab.ts`; ~5 min for all twelve games,
 `--quick` for a rough pass in ~30 s). Per game:
 
 - **Skill** — hand-win share of Random, Tactician and Forecaster (and, with
@@ -289,7 +294,7 @@ Chromium (~150MB). Skip this if you only run the vitest unit suite.
 ## UI (`src/ui/`)
 
 A React/Vite UI sits on top of the engine. Compass-rotating table, card-art
-parity with the Stage 1 artifact, all eleven games end-to-end:
+parity with the Stage 1 artifact, all twelve games end-to-end:
 
 - **Game picker** with per-game intro pages and `?` keyboard shortcut.
 - **Phase widgets** for seat 0 (or the active human seat in hot-seat mode):
@@ -393,7 +398,8 @@ code:
 The 3.1 content roadmap (Spades blind nil, Hearts variants, tournament
 realism, solver phases; Bridge matchpoints) is [`ROADMAP.md`](./ROADMAP.md)
 items 7–8. **Knockout Whist** (the eleventh game) shipped on a new engine
-seam for unequal deals; tables of 3–7 seats are Phase 2 of
+seam for unequal deals, and **Ninety-Nine** (the twelfth, three players) on
+an empty fourth chair (`GameDef.seatCount: 3`); tables of 5+ seats are Phase 2 of
 [`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md). See [`STAGE2_PLAN.md`](./docs/history/STAGE2_PLAN.md) and §10 of [`artifact/PROJECT.md`](./artifact/PROJECT.md) for the architectural rationale.
 
 ## Changelog

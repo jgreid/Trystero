@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import type { GameId } from '../../data/gameCatalog.js';
 import { GAME_CATALOG } from '../../data/gameCatalog.js';
+import { playingSeats } from '../../../core/types.js';
 import { buildInviteLink } from '../../data/inviteLink.js';
 import { createRemoteMatch } from '../../data/lobby.js';
 import { BUILT_IN_LOBBY_URL, effectiveLobbyUrl } from '../../data/buildConfig.js';
@@ -67,6 +68,9 @@ export function NetworkTab({
   const [watchLink, setWatchLink] = useState<string | null>(null);
 
   const gameName = GAME_CATALOG[gameId].def.name;
+  // A three-player game has one fewer chair: at most two bot seats.
+  const maxBots = playingSeats(GAME_CATALOG[gameId].def).length - 1;
+  const botCount = Math.min(bots, maxBots);
   // A deployed build carries its own lobby (VITE_LOBBY_URL); the field
   // overrides it when filled in.
   const lobby = effectiveLobbyUrl(lobbyUrl);
@@ -79,7 +83,7 @@ export function NetworkTab({
     setInvite(null);
     setWatchLink(null);
     try {
-      const { wsUrl } = await createRemoteMatch(lobby, gameId, bots);
+      const { wsUrl } = await createRemoteMatch(lobby, gameId, botCount);
       // Point remote mode at the fresh room, but DON'T flip the mode here —
       // flipping unmounts this modal (App swaps to RemoteApp) and would
       // vanish the invite link before it can be copied. Creating a match
@@ -170,13 +174,13 @@ export function NetworkTab({
           hint="Seats the server fills with bots; the rest are for humans."
         >
           <div className="flex items-center gap-2">
-            {([0, 1, 2, 3] as const).map((n) => (
+            {[0, 1, 2, 3].filter((n) => n <= maxBots).map((n) => (
               <button
                 key={n}
                 type="button"
                 onClick={() => setBots(n)}
                 className="min-h-11 rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
-                style={pickerButtonStyle(bots === n)}
+                style={pickerButtonStyle(botCount === n)}
               >
                 {n}
               </button>

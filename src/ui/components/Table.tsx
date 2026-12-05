@@ -19,7 +19,8 @@ import type { SeatPosition } from '../data/seatPosition.js';
 import { STRATEGY_META } from '../data/strategyMeta.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
 import { controllerOf } from '../../core/types.js';
-import type { Card, CompletedTrick, GameDef, HandState, SeatIndex, SeatTuple } from '../../core/types.js';
+import type { Card, CompletedTrick, GameDef, HandState, Premium, SeatIndex, SeatTuple } from '../../core/types.js';
+import { GAMES } from '../../games/index.js';
 import type { SeatPresence } from '../../wire/types.js';
 import { BidBadge } from './BidBadge.js';
 import { BotPanel, PresenceChip } from './BotPanel.js';
@@ -90,15 +91,37 @@ export function Table({
   // Knockout Whist: a seat dealt no cards this hand is out.
   const isOut = (s: SeatIndex): boolean => hand.seatsInPlay !== undefined && !hand.seatsInPlay[s];
   const presenceAt = (seat: SeatIndex) => (presence ? { presence: presence[seat] } : {});
-  const hasBidding = gameId === 'ohHell' || gameId === 'wizard' || gameId === 'spades';
+  const hasBidding = gameId === 'ohHell' || gameId === 'wizard' || gameId === 'spades' || gameId === 'ninetyNine';
+  // Ninety-Nine: three players. The next two seats in turn sit left and
+  // right, and north is the empty chair (not drawn).
+  const players = GAMES[gameId].seatCount === 3 ? 3 : 4;
 
   // Compute the seat at each compass position from viewer's perspective.
-  const seatAt: Record<SeatPosition, SeatIndex> = {
-    south: viewerSeat,
-    west: ((viewerSeat + 1) % 4) as SeatIndex,
-    north: ((viewerSeat + 2) % 4) as SeatIndex,
-    east: ((viewerSeat + 3) % 4) as SeatIndex,
-  };
+  const seatAt: Record<SeatPosition, SeatIndex> =
+    players === 3
+      ? {
+          south: viewerSeat,
+          west: ((viewerSeat + 1) % 3) as SeatIndex,
+          north: 3,
+          east: ((viewerSeat + 2) % 3) as SeatIndex,
+        }
+      : {
+          south: viewerSeat,
+          west: ((viewerSeat + 1) % 4) as SeatIndex,
+          north: ((viewerSeat + 2) % 4) as SeatIndex,
+          east: ((viewerSeat + 3) % 4) as SeatIndex,
+        };
+  // Secret bids (Ninety-Nine): shown as hidden rather than "bidding…", and a
+  // declared or revealed bid carries its premium.
+  // A local hand holds every real bid: mask the secret ones here, as the wire
+  // projection does for a remote table (the viewer's own is always shown, and
+  // "show all hands" shows everything).
+  const secret = (s: SeatIndex) => hand.hiddenBids?.[s] === true && s !== viewerSeat && !showAllHands;
+  const bidFlags = (s: SeatIndex) => ({
+    ...(secret(s) ? { hidden: true } : {}),
+    ...(hand.premium?.seat === s ? { premium: hand.premium.kind } : {}),
+  });
+  const shownBids = hand.hiddenBids ? bids.map((b, s) => (secret(s as SeatIndex) ? null : b)) : bids;
 
   // Bridge: the exposed dummy sits face-up in its own seat once the opening
   // lead is made. A viewer who IS the dummy already has these cards in the fan.
@@ -164,7 +187,7 @@ export function Table({
       }}
     >
       <div className="t-felt-north min-w-0">
-        <SeatSlot
+        {players === 4 && <SeatSlot
           seat={seatAt.north}
           playerNames={playerNames}
           scores={scores}
@@ -174,14 +197,15 @@ export function Table({
           dealer={dealer}
           strategyId={seats[seatAt.north]}
           position="north"
-          bids={bids}
+          bids={shownBids}
           hasBidding={hasBidding}
           speech={seatSpeech[seatAt.north] ?? null}
           revealCards={revealFor(seatAt.north)}
           {...presenceAt(seatAt.north)}
           out={isOut(seatAt.north)}
           exposed={dummyAt(seatAt.north)}
-        />
+          bidFlags={bidFlags(seatAt.north)}
+        />}
       </div>
 
       <div className="t-felt-west flex min-h-0 min-w-0 flex-col items-stretch gap-1">
@@ -195,13 +219,14 @@ export function Table({
           dealer={dealer}
           strategyId={seats[seatAt.west]}
           position="west"
-          bids={bids}
+          bids={shownBids}
           hasBidding={hasBidding}
           speech={seatSpeech[seatAt.west] ?? null}
           revealCards={revealFor(seatAt.west)}
           {...presenceAt(seatAt.west)}
           out={isOut(seatAt.west)}
           exposed={dummyAt(seatAt.west)}
+          bidFlags={bidFlags(seatAt.west)}
         />
       </div>
 
@@ -237,6 +262,7 @@ export function Table({
           gameId={gameId}
           playerNames={playerNames}
           viewerSeat={viewerSeat}
+          players={players}
         />
       </div>
 
@@ -251,13 +277,14 @@ export function Table({
           dealer={dealer}
           strategyId={seats[seatAt.east]}
           position="east"
-          bids={bids}
+          bids={shownBids}
           hasBidding={hasBidding}
           speech={seatSpeech[seatAt.east] ?? null}
           revealCards={revealFor(seatAt.east)}
           {...presenceAt(seatAt.east)}
           out={isOut(seatAt.east)}
           exposed={dummyAt(seatAt.east)}
+          bidFlags={bidFlags(seatAt.east)}
         />
       </div>
 
@@ -302,7 +329,9 @@ export function Table({
             {hand.phase.kind === 'bidding'
               ? 'your bid'
               : hand.phase.kind === 'passing'
-                ? 'choose 3'
+                ? hand.phase.pass.direction === 'discard'
+                  ? 'bid with 3'
+                  : 'choose 3'
                 : 'your turn'}
           </span>
         )}
@@ -314,7 +343,7 @@ export function Table({
         </span>
         {hasBidding && (
           <span className="ml-2">
-            <BidBadge bid={bids[seatAt.south] ?? null} tricks={tricksWon[seatAt.south]} variant="wide" />
+            <BidBadge bid={shownBids[seatAt.south] ?? null} tricks={tricksWon[seatAt.south]} variant="wide" {...bidFlags(seatAt.south)} />
           </span>
         )}
         {/* `.t-trick-counter`: pinned to the felt's top-left corner at ≥ 768 px;
@@ -349,8 +378,11 @@ function SeatSlot({
   presence,
   out,
   exposed,
+  bidFlags,
 }: {
   readonly out?: boolean;
+  /** Ninety-Nine: the seat's bid is secret, or carries a declare / reveal premium. */
+  readonly bidFlags?: { readonly hidden?: boolean; readonly premium?: Premium };
   /** Bridge: the face-up dummy, drawn inside this seat's panel. */
   readonly exposed?: ReactNode;
   readonly seat: SeatIndex;
@@ -395,6 +427,7 @@ function SeatSlot({
             bid={bids[seat] ?? null}
             tricks={tricksWon[seat]}
             variant={position === 'north' ? 'wide' : 'compact'}
+            {...bidFlags}
           />
         </div>
       )}

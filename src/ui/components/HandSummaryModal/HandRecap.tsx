@@ -14,18 +14,21 @@ export function HandRecap({
   hand,
   playerNames,
   viewerSeat,
+  players = 4,
 }: {
   readonly hand: HandState;
   readonly playerNames: readonly [string, string, string, string];
   readonly viewerSeat: SeatIndex;
+  /** Three players (Ninety-Nine): left and right of the viewer, no north. */
+  readonly players?: 3 | 4;
 }) {
   const hands = recapHands(hand);
   if (hands === null) return null;
-  const at = (offset: number) => ((viewerSeat + offset) % 4) as SeatIndex;
+  const at = (offset: number) => ((viewerSeat + offset) % players) as SeatIndex;
   const contract = hand.contract ?? null;
   const seat = (s: SeatIndex, area: string) => (
     <div style={{ gridArea: area }} className="min-w-0">
-      <SeatHand cards={hands[s]} name={playerNames[s]} role={roleOf(contract, s)} />
+      <SeatHand cards={hands[s]} name={playerNames[s]} role={roleOf(contract, s)} laidAside={hand.discards?.[s] ?? null} />
     </div>
   );
   return (
@@ -38,16 +41,16 @@ export function HandRecap({
       </summary>
       <div
         role="group"
-        aria-label="All four hands as dealt"
+        aria-label={players === 3 ? 'All three hands as dealt' : 'All four hands as dealt'}
         className="mt-2 grid gap-2"
         style={{
           gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)',
-          gridTemplateAreas: "'. n .' 'w . e' '. s .'",
+          gridTemplateAreas: players === 3 ? "'w . e' '. s .'" : "'. n .' 'w . e' '. s .'",
         }}
       >
-        {seat(at(2), 'n')}
+        {players === 4 && seat(at(2), 'n')}
         {seat(at(1), 'w')}
-        {seat(at(3), 'e')}
+        {seat(at(players === 3 ? 2 : 3), 'e')}
         {seat(at(0), 's')}
       </div>
     </details>
@@ -61,7 +64,18 @@ function roleOf(contract: Contract | null, s: SeatIndex): string | null {
   return null;
 }
 
-function SeatHand({ cards, name, role }: { readonly cards: readonly Card[]; readonly name: string; readonly role: string | null }) {
+function SeatHand({
+  cards,
+  name,
+  role,
+  laidAside,
+}: {
+  readonly cards: readonly Card[];
+  readonly name: string;
+  readonly role: string | null;
+  /** Ninety-Nine: the bid-cards laid aside (shown once the hand is over), or null. */
+  readonly laidAside: readonly Card[] | null;
+}) {
   return (
     <div role="group" aria-label={`${name}'s hand: ${cards.length} cards`} className="flex flex-col gap-0.5">
       <div className="truncate text-sm" style={{ color: 'var(--t-text)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}>
@@ -86,6 +100,17 @@ function SeatHand({ cards, name, role }: { readonly cards: readonly Card[]; read
           </div>
         );
       })}
+      {laidAside !== null && laidAside.length > 0 && (
+        <div className="text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+          bid with{' '}
+          {laidAside.map((c) => (
+            <span key={c.id} style={{ color: IS_RED[c.suit] ? 'var(--t-suit-hearts)' : 'var(--t-text)' }}>
+              {SUIT_SYM[c.suit]}
+              {rankLabel(c)}{' '}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -20,10 +20,19 @@ const SEAT_POSITION: readonly [SeatPosition, SeatPosition, SeatPosition, SeatPos
  * default), seat 0 = south; with viewer === 2, seat 2 = south (rotated for
  * pass-and-play hot-seat).
  */
-export const seatPositionOf = (seat: SeatIndex, viewer: SeatIndex = 0): SeatPosition => {
+export const seatPositionOf = (seat: SeatIndex, viewer: SeatIndex = 0, players: 3 | 4 = 4): SeatPosition => {
+  if (players === 3) {
+    // Three-player table (Ninety-Nine): the viewer at south, the next seat in
+    // turn on the left, the one after on the right; north is the empty chair
+    // (seat 3), so play still runs clockwise round the felt.
+    if (seat === 3 || viewer === 3) return 'north';
+    return THREE_POSITION[(seat - viewer + 3) % 3]!;
+  }
   const offset = ((seat - viewer + 4) % 4) as 0 | 1 | 2 | 3;
   return SEAT_POSITION[offset];
 };
+
+const THREE_POSITION: readonly SeatPosition[] = ['south', 'west', 'east'];
 
 /**
  * The receiver-seat for a given passer-seat and direction. Mirrors the engine's
@@ -32,7 +41,7 @@ export const seatPositionOf = (seat: SeatIndex, viewer: SeatIndex = 0): SeatPosi
  */
 export function passReceiver(
   passer: SeatIndex,
-  direction: 'left' | 'right' | 'across' | 'none',
+  direction: 'left' | 'right' | 'across' | 'none' | 'discard',
 ): SeatIndex {
   switch (direction) {
     case 'left':
@@ -42,6 +51,7 @@ export function passReceiver(
     case 'across':
       return ((passer + 2) % 4) as SeatIndex;
     case 'none':
+    case 'discard':
       return passer;
   }
 }

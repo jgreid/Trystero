@@ -22,7 +22,7 @@
 // It exists so a future or third-party bot with a bug degrades to legal play
 // instead of freezing the table.
 
-import type { BiddingAgreements, Call, Card, GameDef, HandState, Move, PRNG, SeatIndex, TrumpCall } from './types.js';
+import type { BiddingAgreements, Call, Card, GameDef, HandState, Move, Premium, PRNG, SeatIndex, TrumpCall } from './types.js';
 import { fallbackBid, teamOf } from './types.js';
 import { applyMove } from './engine.js';
 import { legalCalls } from '../modules/auction.js';
@@ -49,6 +49,7 @@ export interface MoveChooser {
   readonly chooseCard: (ctx: MoveContext) => Card;
   readonly chooseBid?: (ctx: MoveContext) => number;
   readonly choosePass?: (ctx: MoveContext) => readonly Card[];
+  readonly chooseDiscard?: (ctx: MoveContext) => { readonly cards: readonly Card[]; readonly premium: Premium | null };
   readonly chooseCall?: (ctx: MoveContext) => Call;
   readonly chooseTrumpCall?: (ctx: MoveContext) => TrumpCall;
 }
@@ -81,7 +82,8 @@ export function randomLegalCall({ state, def, seat, rng }: MoveContext): Call {
  *   - no `chooseBid`: the hook-aware fallback (0, or 1 when the hook forbids 0);
  *   - no `chooseCall`: a random legal call;
  *   - no `chooseTrumpCall`: pass, or the forced default (`fallbackTrumpCall`);
- *   - no `choosePass`: the first `passSize` cards of the hand.
+ *   - no `choosePass`: the first `passSize` cards of the hand;
+ *   - no `chooseDiscard` (bid-by-discard): `choosePass`, without a premium.
  * The bot's own choice is NOT validated here: drivers pass it through
  * `legalizeBotMove` / `applyBotMoveWithFallback`. May throw (the bot's code).
  */
@@ -97,6 +99,10 @@ export function chooseMoveForPhase(bot: MoveChooser, ctx: MoveContext): Move | n
       return call ? { kind: 'trumpCall', seat, call } : null;
     }
     case 'passing': {
+      if (state.phase.pass.direction === 'discard' && bot.chooseDiscard) {
+        const { cards, premium } = bot.chooseDiscard(ctx);
+        return { kind: 'passSelect', seat, cards, ...(premium ? { premium } : {}) };
+      }
       const cards = bot.choosePass
         ? bot.choosePass(ctx)
         : (state.hands[seat] ?? []).slice(0, def.passing?.passSize ?? 0);

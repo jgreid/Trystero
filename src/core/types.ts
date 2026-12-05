@@ -55,6 +55,14 @@ export const SEATS: readonly SeatIndex[] = [0, 1, 2, 3];
  */
 export type SeatTuple<T> = readonly [T, T, T, T];
 
+/**
+ * The seats that play a game: all four, or 0–2 for a three-player game
+ * (`GameDef.seatCount`). Seat 3 of a three-player game is an empty chair.
+ */
+const THREE_SEATS: readonly SeatIndex[] = [0, 1, 2];
+export const playingSeats = (def: { readonly seatCount?: 3 | 4 }): readonly SeatIndex[] =>
+  def.seatCount === 3 ? THREE_SEATS : SEATS;
+
 /** Update one seat's value in a SeatTuple. Returns a new tuple; original unchanged. */
 export const setSeat = <T>(t: SeatTuple<T>, seat: SeatIndex, val: T): SeatTuple<T> => {
   const r: [T, T, T, T] = [t[0], t[1], t[2], t[3]];
@@ -128,12 +136,36 @@ export interface BreakStatus {
 export type Bid = number;
 export type BidsState = SeatTuple<Bid | null>;
 
-export type PassDirection = 'left' | 'right' | 'across' | 'none';
+/**
+ * Where a pass goes. `'discard'` (Ninety-Nine) sends nobody anything: the
+ * selected cards leave the hand face down and their suits encode the seat's
+ * bid (`PassingProtocol.bidOf`).
+ */
+export type PassDirection = 'left' | 'right' | 'across' | 'none' | 'discard';
+
+/**
+ * Ninety-Nine's premium bids, made with the discard: `declare` turns the
+ * bid-cards face up for the hand, `reveal` also plays with the hand exposed.
+ * Only one seat's premium stands (`resolvePremium`).
+ */
+export type Premium = 'declare' | 'reveal';
 
 export interface PassingState {
   readonly direction: PassDirection;
   /** Each seat's selection, or null if they haven't selected yet. */
   readonly selections: SeatTuple<readonly Card[] | null>;
+  /**
+   * Bid-by-discard only: each seat's premium intent, committed with its
+   * discard (null = none). Hidden like the selection until the discards
+   * resolve. Absent for every other passing game.
+   */
+  readonly premiums?: SeatTuple<Premium | null>;
+}
+
+/** The premium that stands after a bid-by-discard: who made it, and which. */
+export interface PremiumBid {
+  readonly seat: SeatIndex;
+  readonly kind: Premium;
 }
 
 /**
@@ -403,6 +435,22 @@ export interface HandState {
    * entry); only the viewer's own entry is projected, as `PlayerView.ownPass`.
    */
   readonly passLog?: SeatTuple<PassRecord | null>;
+  /**
+   * Bid-by-discard (Ninety-Nine): each seat's three bid-cards, set aside at
+   * the discard. SERVER-ONLY except where the seat's bid is public: the
+   * projection shows a seat its own, everyone the premium seat's, and all of
+   * them once the hand is scored. A seat with a hidden bid shows null.
+   */
+  readonly discards?: SeatTuple<readonly Card[] | null>;
+  /**
+   * Bid-by-discard: which seats' bids are still secret. Public flags (everyone
+   * knows WHO is hiding a bid, not what it is). The projection masks `bids`
+   * and `discards` for these seats, except to the seat itself. Cleared to all
+   * false when the hand is scored.
+   */
+  readonly hiddenBids?: SeatTuple<boolean>;
+  /** Bid-by-discard: the premium (declare / reveal) that stood this hand, or null. Public. */
+  readonly premium?: PremiumBid | null;
 }
 
 /**
@@ -462,7 +510,13 @@ export type Move =
   | { readonly kind: 'bid'; readonly seat: SeatIndex; readonly bid: Bid }
   | { readonly kind: 'call'; readonly seat: SeatIndex; readonly call: Call }
   | { readonly kind: 'trumpCall'; readonly seat: SeatIndex; readonly call: TrumpCall }
-  | { readonly kind: 'passSelect'; readonly seat: SeatIndex; readonly cards: readonly Card[] }
+  | {
+      readonly kind: 'passSelect';
+      readonly seat: SeatIndex;
+      readonly cards: readonly Card[];
+      /** Bid-by-discard games that allow premiums (`PassingProtocol.premiums`): declare or reveal. */
+      readonly premium?: Premium;
+    }
   | { readonly kind: 'play'; readonly seat: SeatIndex; readonly card: Card };
 
 // ─── Score results ──────────────────────────────────────────────────────────
@@ -544,6 +598,14 @@ export type BiddingProtocol = {
 export interface PassingProtocol {
   readonly passSize: number;
   readonly direction: (handNumber: number) => PassDirection;
+  /**
+   * Bid-by-discard (direction `'discard'`): the bid a set of discards encodes
+   * (Ninety-Nine: ♦ 0, ♠ 1, ♥ 2, ♣ 3 each). Required for that direction; the
+   * engine stamps each seat's bid from it when the discards resolve.
+   */
+  readonly bidOf?: (cards: readonly Card[]) => number;
+  /** Bid-by-discard: a seat may declare or reveal with its discard. */
+  readonly premiums?: boolean;
 }
 
 /** The auction phase, named for protocol signatures. */
@@ -590,6 +652,13 @@ export interface GameDef {
    * passes over it and tricks complete without it.
    */
   readonly dealSizes?: (match: MatchState, handSize: number) => SeatTuple<number>;
+  /**
+   * Players at the table: 3 or 4 (default 4). A three-player game
+   * (Ninety-Nine) plays seats 0–2 and leaves seat 3 empty for the whole
+   * match: it is dealt nothing, never deals, and drivers, the UI, the Lab and
+   * remote rooms skip it. Read it through `playingSeats(def)`.
+   */
+  readonly seatCount?: 3 | 4;
 
   readonly phaseSequence: readonly HandPhaseKind[];
   readonly bidding?: BiddingProtocol;

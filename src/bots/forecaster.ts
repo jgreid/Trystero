@@ -28,6 +28,7 @@ import { tricksWon } from '../modules/scoring.js';
 import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { terminalReward } from './reward.js';
+import { searchDiscard } from './bidByDiscard.js';
 import { tacticianBid, tacticianBot, tacticianCall, tacticianPass, tacticianTrumpCall } from './tactician.js';
 
 // ─── Sample helpers ─────────────────────────────────────────────────────────
@@ -61,6 +62,11 @@ function tacticianPolicies(def: GameDef): Parameters<typeof simulateToScoring>[2
       return tacticianPass({ state, def, seat, rng });
     },
   };
+}
+
+/** The Tactician's card play as a play-out policy (a fixed stream per seat, as above). */
+export function tacticianPlay(def: GameDef): (state: HandState, seat: SeatIndex) => Card {
+  return (state, seat) => tacticianBot.chooseCard({ state, def, seat, rng: mulberry32(seat * 7 + 13) });
 }
 
 // ─── Card choice ────────────────────────────────────────────────────────────
@@ -280,6 +286,8 @@ export const forecasterBot: BotStrategy = {
   chooseCard: forecasterChooseCard,
   chooseBid: forecasterChooseBid,
   choosePass: forecasterChoosePass,
+  // Ninety-Nine: the heuristic's best 8 discards, each played out on 16 sampled deals.
+  chooseDiscard: (ctx) => searchDiscard(ctx, { candidates: 8, samples: 16 }, tacticianPlay(ctx.def)),
   chooseCall: tacticianCall,
   chooseTrumpCall: tacticianTrumpCall,
 };

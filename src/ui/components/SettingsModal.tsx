@@ -6,6 +6,7 @@
 
 import { useState } from 'react';
 import type { GameId } from '../data/gameCatalog.js';
+import { GAMES } from '../../games/index.js';
 import {
   withGameSwitch,
   type MatchMode,
@@ -171,6 +172,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
           {tab === 'bots' && (
             <BotsTab
               seats={settings.seats}
+              players={GAMES[settings.gameId].seatCount === 3 ? 3 : 4}
               botSpeed={settings.botSpeed}
               showAllHands={settings.showAllHands}
               showBotReasoning={settings.showBotReasoning}

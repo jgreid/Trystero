@@ -4,6 +4,7 @@ import { GAME_CATALOG, type GameId, type IntroHelpers } from '../../data/gameCat
 import { Modal } from './Modal.js';
 import { useState } from 'react';
 import { PlayOnline, type FriendCount } from './PlayOnline.js';
+import { playingSeats } from '../../../core/types.js';
 
 const introHelpers: IntroHelpers = {
   name: (text) => (
@@ -226,6 +227,7 @@ export function IntroStage({
       {onPlayOnline && friendsOpen && (
         <PlayOnline
           gameName={c.def.name}
+          otherSeats={playingSeats(c.def).length - 1}
           onCreate={onPlayOnline}
           {...(remoteName !== undefined ? { name: remoteName } : {})}
           {...(onChangeRemoteName ? { onChangeName: onChangeRemoteName } : {})}

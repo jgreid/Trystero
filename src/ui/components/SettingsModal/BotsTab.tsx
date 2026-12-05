@@ -17,6 +17,7 @@ const STRATEGY_IDS: readonly SeatStrategyId[] = [
 
 export function BotsTab({
   seats,
+  players = 4,
   botSpeed,
   showAllHands,
   showBotReasoning,
@@ -28,6 +29,8 @@ export function BotsTab({
   onChangeShowBotSpeech,
 }: {
   readonly seats: readonly [SeatStrategyId, SeatStrategyId, SeatStrategyId, SeatStrategyId];
+  /** Players at the table: 3 for Ninety-Nine, whose fourth chair stays empty. */
+  readonly players?: 3 | 4;
   readonly botSpeed: BotSpeed;
   readonly showAllHands: boolean;
   readonly showBotReasoning: boolean;
@@ -38,19 +41,23 @@ export function BotsTab({
   readonly onChangeShowBotReasoning: (v: boolean) => void;
   readonly onChangeShowBotSpeech: (v: boolean) => void;
 }) {
-  const seatNames: readonly [string, string, string, string] = [
-    'South (you, seat 0)',
-    'West (seat 1)',
-    'North (seat 2)',
-    'East (seat 3)',
-  ];
+  const seatNames: readonly [string, string, string, string] =
+    players === 3
+      ? ['South (you, seat 0)', 'Left (seat 1)', 'Right (seat 2)', 'Empty chair (seat 3)']
+      : ['South (you, seat 0)', 'West (seat 1)', 'North (seat 2)', 'East (seat 3)'];
+  const shown = players === 3 ? ([0, 1, 2] as const) : ([0, 1, 2, 3] as const);
   // "Show all hands" reveals every seat face-up. With more than one human seat
   // (hot-seat play) that defeats the between-turns handoff concealment, so warn
   // when both are on together.
-  const humanSeats = seats.filter((s) => s === 'human').length;
+  const humanSeats = shown.filter((i) => seats[i] === 'human').length;
   return (
     <div className="space-y-4">
-      {([0, 1, 2, 3] as const).map((idx) => {
+      {players === 3 && (
+        <p className="text-sm" style={{ color: 'var(--t-text-muted)' }}>
+          A three-player game: the fourth chair stays empty.
+        </p>
+      )}
+      {shown.map((idx) => {
         const hint = STRATEGY_META[seats[idx]]?.description;
         return (
           <Row key={idx} label={seatNames[idx]} {...(hint ? { hint } : {})}>

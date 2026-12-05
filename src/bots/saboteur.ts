@@ -44,6 +44,14 @@ function saboteurChooseCard(ctx: BotContext): Card {
       return [...legal].sort((a, b) => a.rank - b.rank)[0]!;
     case 'pointAvoidance':
       return heartsSaboteurChoose(ctx);
+    case 'exactBid': {
+      // The wrong way round: duck while the bid still needs tricks, take
+      // everything once it is made.
+      const bid = state.bids[seat];
+      const won = state.completedTricks.filter((t) => t.winner === seat).length;
+      const byRank = [...legal].sort((a, b) => a.rank - b.rank);
+      return bid !== null && won >= bid ? byRank[byRank.length - 1]! : byRank[0]!;
+    }
   }
 }
 

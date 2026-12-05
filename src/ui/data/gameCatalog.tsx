@@ -15,6 +15,7 @@ import {
   euchre,
   hearts,
   knockoutWhist,
+  ninetyNine,
   ohHell,
   sloppySeconds,
   spades,
@@ -329,6 +330,27 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '05', text: 'Take every trick of a hand, or be the last one left, to win. After the one-card hand, whoever takes that trick wins.' },
     ],
   },
+  ninetyNine: {
+    id: 'ninetyNine',
+    def: ninetyNine,
+    era: '1974',
+    tagline: 'Your discard is your bid.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Ninety-Nine')} is David Parlett’s game for {emphasis('three')}. You
+        bid by laying three cards aside, and their {emphasis('suits')} are the
+        number: ♦ nothing, ♠ one, ♥ two, ♣ three. Then take exactly that many of
+        the nine tricks. {italic('Every card you bid with is one you can’t play.')}
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Three players, 36 cards (six to ace), twelve each. Lay three aside face down as your bid; play the other nine.' },
+      { num: '02', text: 'Each bid-card counts by suit: ♦ 0, ♠ 1, ♥ 2, ♣ 3. Three clubs bid nine tricks; three diamonds bid none.' },
+      { num: '03', text: 'Every trick scores 1. Take exactly your bid for a bonus: 30 if you are the only one, 20 each for two, 10 each for all three.' },
+      { num: '04', text: 'Declare (bid-cards shown, ±30) or reveal (hand shown too, ±60). Fail, and each opponent scores it. Only one premium stands; a reveal beats a declaration.' },
+      { num: '05', text: 'The first hand has no trump. Then the number who made their bid sets it: none ♦, one ♠, two ♥, all three ♣. First to 100 wins.' },
+    ],
+  },
 };
 
 /**
@@ -350,6 +372,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'bridgeImps',
   'euchre',
   'knockoutWhist',
+  'ninetyNine',
 ] as const;
 
 /**
@@ -372,4 +395,5 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   bridgeImps: 'tricks',
   euchre: 'tricks',
   knockoutWhist: 'tricks',
+  ninetyNine: 'tricks',
 };

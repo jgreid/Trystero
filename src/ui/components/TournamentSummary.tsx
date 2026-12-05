@@ -4,6 +4,7 @@
 
 import type { HandResult, TournamentStats } from '../data/tournament.js';
 import { statsFor } from '../data/tournament.js';
+import type { SeatIndex } from '../../core/types.js';
 import { PostHorn } from './PostHorn.js';
 import { backdropClose, useDialog } from '../hooks/useDialog.js';
 
@@ -12,6 +13,8 @@ interface TournamentSummaryProps {
   readonly cumulative: readonly HandResult[];
   readonly playerNames: readonly [string, string, string, string];
   readonly lowScoreWins: boolean;
+  /** The chairs in play: all four by default, three in a three-player game. */
+  readonly seats?: readonly SeatIndex[];
   readonly onClose: () => void;
   readonly onRunAgain?: () => void;
 }
@@ -21,12 +24,13 @@ export function TournamentSummary({
   cumulative,
   playerNames,
   lowScoreWins,
+  seats = [0, 1, 2, 3],
   onClose,
   onRunAgain,
 }: TournamentSummaryProps) {
   const dialogRef = useDialog<HTMLDivElement>(onClose);
-  const runStats = statsFor(thisRun, lowScoreWins);
-  const cumStats = statsFor(cumulative, lowScoreWins);
+  const runStats = statsFor(thisRun, lowScoreWins, seats);
+  const cumStats = statsFor(cumulative, lowScoreWins, seats);
 
   return (
     <div
@@ -81,6 +85,7 @@ export function TournamentSummary({
           stats={runStats}
           playerNames={playerNames}
           lowScoreWins={lowScoreWins}
+          seats={seats}
         />
         {cumulative.length > thisRun.length && (
           <div className="mt-6">
@@ -89,6 +94,7 @@ export function TournamentSummary({
               stats={cumStats}
               playerNames={playerNames}
               lowScoreWins={lowScoreWins}
+              seats={seats}
             />
           </div>
         )}
@@ -135,14 +141,16 @@ function StatsTable({
   stats,
   playerNames,
   lowScoreWins,
+  seats,
 }: {
   readonly label: string;
   readonly stats: TournamentStats;
   readonly playerNames: readonly [string, string, string, string];
   readonly lowScoreWins: boolean;
+  readonly seats: readonly SeatIndex[];
 }) {
-  const seats = [0, 1, 2, 3] as const;
-  const winShares = seats.map((s) => (stats.N > 0 ? (stats.wins[s] / stats.N) * 100 : 0));
+  // Indexed by seat (the empty chair, when there is one, is the last seat).
+  const winShares = [0, 1, 2, 3].map((s) => (stats.N > 0 ? (stats.wins[s as SeatIndex] / stats.N) * 100 : 0));
   const maxBar = Math.max(1, ...winShares);
   return (
     <div>

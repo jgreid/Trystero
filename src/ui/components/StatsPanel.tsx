@@ -22,6 +22,8 @@ interface StatsPanelProps {
   readonly playerNames: readonly [string, string, string, string];
   readonly lowScoreWins: boolean;
   readonly onReset: () => void;
+  /** The chairs in play: all four by default, three in a three-player game. */
+  readonly seats?: readonly number[];
 }
 
 export function StatsPanel({
@@ -30,6 +32,7 @@ export function StatsPanel({
   playerNames,
   lowScoreWins,
   onReset,
+  seats = [0, 1, 2, 3],
 }: StatsPanelProps) {
   const N = handHistory.length;
 
@@ -37,18 +40,22 @@ export function StatsPanel({
     return <StatsEmpty />;
   }
 
-  const totals: [number, number, number, number] = [0, 0, 0, 0];
-  const wins: [number, number, number, number] = [0, 0, 0, 0];
+  // Indexed by column (one per chair in play), not by seat.
+  const totals: number[] = seats.map(() => 0);
+  const wins: number[] = seats.map(() => 0);
   for (const h of handHistory) {
-    for (const i of [0, 1, 2, 3] as const) totals[i] += h.handScores[i] ?? 0;
-    const w = winnerOf(h.handScores, lowScoreWins);
-    if (w === 0 || w === 1 || w === 2 || w === 3) wins[w]++;
+    seats.forEach((seat, col) => (totals[col]! += h.handScores[seat] ?? 0));
+    const w = winnerOf(h.handScores, lowScoreWins, seats);
+    const col = w === null ? -1 : seats.indexOf(w);
+    if (col >= 0) wins[col]!++;
   }
+  const names = seats.map((seat) => playerNames[seat] ?? '');
+  const strats = seats.map((seat) => strategies[seat]);
   const avgs: readonly number[] = totals.map((t) => t / N);
   const maxWins = Math.max(...wins);
   const bestAvg = lowScoreWins ? Math.min(...avgs) : Math.max(...avgs);
 
-  const COLS = 'grid grid-cols-[38px_1fr_1fr_1fr_1fr] items-baseline gap-1';
+  const COLS = `grid ${seats.length === 3 ? 'grid-cols-[38px_1fr_1fr_1fr]' : 'grid-cols-[38px_1fr_1fr_1fr_1fr]'} items-baseline gap-1`;
   const rowLabel = (text: string) => (
     <div
       className="text-[10px] uppercase tracking-widest"
@@ -90,7 +97,7 @@ export function StatsPanel({
       {/* Header — name over its strategy, merged into one compact row */}
       <div className={`mb-1.5 ${COLS}`} style={{ fontFamily: 'Outfit, sans-serif' }}>
         <div />
-        {playerNames.map((n, i) => (
+        {names.map((n, i) => (
           <div key={i} className="text-center leading-tight">
             <div
               className="text-[11px] font-semibold uppercase tracking-wider"
@@ -99,7 +106,7 @@ export function StatsPanel({
               {n.slice(0, 4)}
             </div>
             <div className="text-[9px] uppercase tracking-widest" style={{ color: 'var(--t-text-muted)' }}>
-              {STRATEGY_META[strategies[i]!]?.short ?? strategies[i]}
+              {STRATEGY_META[strats[i]!]?.short ?? strats[i]}
             </div>
           </div>
         ))}
@@ -179,7 +186,7 @@ export function StatsPanel({
               <div
                 key={i}
                 style={{ width: `${pct}%`, background: bgColors[i], transition: 'width 0.3s' }}
-                title={`${playerNames[i]}: ${w}`}
+                title={`${names[i]}: ${w}`}
               />
             ) : null;
           })}
@@ -225,12 +232,10 @@ function StatsEmpty() {
   );
 }
 
-function winnerOf(scores: readonly number[], lowScoreWins: boolean): number | null {
+function winnerOf(scores: readonly number[], lowScoreWins: boolean, seats: readonly number[]): number | null {
   if (scores.length < 4) return null;
-  const target = lowScoreWins
-    ? Math.min(scores[0]!, scores[1]!, scores[2]!, scores[3]!)
-    : Math.max(scores[0]!, scores[1]!, scores[2]!, scores[3]!);
-  const winners: number[] = [];
-  for (let i = 0; i < 4; i++) if (scores[i] === target) winners.push(i);
+  const inPlay = seats.map((s) => scores[s]!);
+  const target = lowScoreWins ? Math.min(...inPlay) : Math.max(...inPlay);
+  const winners = seats.filter((s) => scores[s] === target);
   return winners.length === 1 ? winners[0]! : null;
 }

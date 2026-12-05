@@ -5,7 +5,7 @@
 // Q♠ = 13. Shoot the moon: take all 26 → opponents each get 26. First to 100
 // LOSES — lowest score wins.
 
-import type { GameDef, HandPhase, PassingProtocol } from '../core/types.js';
+import type { GameDef, HandPhase, PassDirection, PassingProtocol } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import {
   intersectLegalMoves,
@@ -27,7 +27,7 @@ const heartsPassing: PassingProtocol = {
   },
 };
 
-const passingPhase = (direction: 'left' | 'right' | 'across' | 'none'): HandPhase => ({
+const passingPhase = (direction: PassDirection): HandPhase => ({
   kind: 'passing',
   pass: { direction, selections: [null, null, null, null] },
 });

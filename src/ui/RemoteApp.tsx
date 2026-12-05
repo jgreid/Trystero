@@ -107,10 +107,12 @@ import type {
   HandState,
   MatchState,
   Move,
+  Premium,
   SeatIndex,
   SeatTuple,
   TrumpCall,
 } from '../core/types.js';
+import { playingSeats } from '../core/types.js';
 import type { SeatNames,
   SeatPresence } from '../wire/types.js';
 import type { RemoteMatchEnd } from './hooks/useRemoteMatch.js';
@@ -636,11 +638,11 @@ function RemoteBoard({
     if (seat === null || hand.phase.kind !== 'trumpSelection' || hand.phase.toAct !== seat) return;
     submitMove({ kind: 'trumpCall', seat, call });
   };
-  const onPass = (cards: readonly Card[]) => {
+  const onPass = (cards: readonly Card[], premium?: Premium) => {
     if (seat === null || hand.phase.kind !== 'passing' || hand.phase.pass.selections[seat] !== null) {
       return;
     }
-    submitMove({ kind: 'passSelect', seat, cards });
+    submitMove({ kind: 'passSelect', seat, cards, ...(premium ? { premium } : {}) });
   };
   const onPlay = (card: Card) => {
     if (seat === null || hand.phase.kind !== 'playing') return;
@@ -780,7 +782,10 @@ function WaitingPanel({
 }): JSX.Element {
   const [draftName, setDraftName] = useState(name);
   useEffect(() => setDraftName(name), [name]);
-  const empty = presence === null ? null : presence.filter((p) => p === 'empty').length;
+  // A three-player game leaves seat 3 empty for good: count and list only
+  // the chairs in play.
+  const inPlay = new Set<number>(playingSeats(GAME_CATALOG[gameId].def));
+  const empty = presence === null ? null : presence.filter((p, i) => inPlay.has(i) && p === 'empty').length;
   const headline = !connected
     ? 'Connecting to the server…'
     : role === 'spectator' || seat === null
@@ -857,6 +862,7 @@ function WaitingPanel({
           {connected && presence !== null && (
             <ul className="mt-4 max-w-xl divide-y rounded-sm border" aria-label="Seats" style={{ borderColor: 'var(--t-border-soft)' }}>
               {presence.map((p, i) => {
+                if (!inPlay.has(i)) return null;
                 const who =
                   i === seat
                     ? `You${from !== undefined ? ` (${from})` : ''}`

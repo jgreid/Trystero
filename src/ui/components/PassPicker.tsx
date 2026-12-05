@@ -1,6 +1,11 @@
-// Hearts passing-phase picker. Seat 0 toggles cards in/out of a 3-card
+// Passing-phase picker. Hearts: seat 0 toggles cards in/out of a 3-card
 // selection; the "commit" button submits a passSelect move. Bots commit
 // independently via useMatch; gating to 4-of-4 is enforced by the engine.
+//
+// Ninety-Nine's bid-by-discard uses the same picker: the chosen cards are the
+// bid, so it shows the bid they make as you pick (♦ 0, ♠ 1, ♥ 2, ♣ 3 each),
+// and — where the game allows premiums — offers "bid", "declare" and "reveal"
+// as the commit.
 
 import { useEffect, useMemo, useState } from 'react';
 import type {
@@ -8,8 +13,10 @@ import type {
   GameDef,
   HandState,
   PassDirection,
+  Premium,
   SeatIndex,
 } from '../../core/types.js';
+import { SUIT_SYM } from '../data/cardLabels.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
 import { passReceiver } from '../data/seatPosition.js';
 import { PlayingCard } from './PlayingCard.js';
@@ -17,7 +24,7 @@ import { PlayingCard } from './PlayingCard.js';
 interface PassPickerProps {
   readonly def: GameDef;
   readonly state: HandState;
-  readonly onCommit: (cards: readonly Card[]) => void;
+  readonly onCommit: (cards: readonly Card[], premium?: Premium) => void;
   readonly receiverName: string;
   readonly viewerSeat?: SeatIndex;
 }
@@ -51,19 +58,23 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
     });
   };
 
-  const commit = () => {
+  const chosen = selected
+    .map((id) => sorted.find((c) => c.id === id))
+    .filter((c): c is Card => c !== undefined);
+  const commit = (premium?: Premium) => {
     if (selected.length !== passSize) return;
-    const cards = selected
-      .map((id) => sorted.find((c) => c.id === id))
-      .filter((c): c is Card => c !== undefined);
-    onCommit(cards);
+    if (premium) onCommit(chosen, premium);
+    else onCommit(chosen);
     setSelected([]);
   };
+  const discarding = direction === 'discard' && def.passing?.bidOf !== undefined;
+  const bid = discarding ? def.passing!.bidOf!(chosen) : null;
+  const trump = state.trump.suit;
 
   return (
     <div
       role="group"
-      aria-label={`Pass ${passSize} cards`}
+      aria-label={discarding ? `Bid with ${passSize} cards` : `Pass ${passSize} cards`}
       className="flex flex-col items-center gap-3 rounded-xl border px-4 py-3"
       style={{
         background: 'var(--t-panel)',
@@ -79,8 +90,15 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
           letterSpacing: '0.2em',
         }}
       >
-        pass {passSize} {direction === 'none' ? '(hold this hand)' : `→ ${directionLabel(direction)} (${receiverName})`}
+        {discarding
+          ? `bid: lay ${passSize} aside · ${trump ? `${SUIT_SYM[trump]} trump` : 'no trump'}`
+          : <>pass {passSize} {direction === 'none' ? '(hold this hand)' : `→ ${directionLabel(direction)} (${receiverName})`}</>}
       </div>
+      {discarding && (
+        <div className="text-[12px]" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+          each card bids by suit: ♦ 0 · ♠ 1 · ♥ 2 · ♣ 3
+        </div>
+      )}
       <div className="flex flex-wrap items-end justify-center gap-1.5">
         {sorted.map((card) => {
           const isSelected = selected.includes(card.id);
@@ -101,10 +119,22 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
       <div className="flex items-center gap-3 text-[12px]" style={{ fontFamily: 'Outfit, sans-serif' }}>
         <span style={{ color: 'var(--t-text-fade)' }}>
           {selected.length} of {passSize} chosen
+          {bid !== null && selected.length > 0 && (
+            <span style={{ color: 'var(--t-gold-bright)' }}>
+              {' '}· bid {bid}
+              {selected.length < passSize ? '…' : ` trick${bid === 1 ? '' : 's'}`}
+            </span>
+          )}
         </span>
+        {discarding && def.passing?.premiums && (
+          <>
+            <PremiumButton label="declare" title="Show your bid-cards: +30 if you make it, else each opponent scores 30" disabled={selected.length !== passSize || seat0Committed} onClick={() => commit('declare')} />
+            <PremiumButton label="reveal" title="Show your bid-cards and play with your hand face up: +60 if you make it, else each opponent scores 60" disabled={selected.length !== passSize || seat0Committed} onClick={() => commit('reveal')} />
+          </>
+        )}
         <button
           type="button"
-          onClick={commit}
+          onClick={() => commit()}
           disabled={selected.length !== passSize || seat0Committed}
           className="min-h-11 rounded-md border px-3 py-1 text-sm font-semibold uppercase tracking-widest transition-colors disabled:cursor-not-allowed disabled:opacity-30"
           style={{
@@ -115,10 +145,31 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
             letterSpacing: '0.18em',
           }}
         >
-          {seat0Committed ? 'waiting…' : 'commit'}
+          {seat0Committed ? 'waiting…' : discarding ? 'bid' : 'commit'}
         </button>
       </div>
     </div>
+  );
+}
+
+function PremiumButton({ label, title, disabled, onClick }: { readonly label: string; readonly title: string; readonly disabled: boolean; readonly onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      onClick={onClick}
+      disabled={disabled}
+      className="min-h-11 rounded-md border px-3 py-1 text-sm font-semibold uppercase tracking-widest transition-colors disabled:cursor-not-allowed disabled:opacity-30"
+      style={{
+        background: 'transparent',
+        color: 'var(--t-text-muted)',
+        borderColor: 'var(--t-border-mid)',
+        fontFamily: 'Outfit, sans-serif',
+        letterSpacing: '0.18em',
+      }}
+    >
+      {label}
+    </button>
   );
 }
 
@@ -132,6 +183,8 @@ function directionLabel(d: PassDirection): string {
       return 'across';
     case 'none':
       return 'hold';
+    case 'discard':
+      return 'bid';
   }
 }
 
