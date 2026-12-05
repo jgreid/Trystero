@@ -105,6 +105,8 @@ src/
     ├── main.tsx         — entry: <StrictMode><ErrorBoundary><App/>
     ├── App.tsx          — thin router: local vs remote mode; LocalApp
     ├── RemoteApp.tsx    — full remote table driven by useRemoteMatch (lazy chunk)
+    ├── DailyApp.tsx     — the daily Bridge board (`?daily`): one deal a day, scored vs par
+                           (lazy chunk; the pure half is data/dailyBoard.ts)
     ├── styles/theme.css — Tailwind 4 @theme + the --t-* night/light variables
     ├── hooks/           — useMatch, useRemoteMatch, useSettings, useTournament,
     │                      useSpeechBus, useKeyboardShortcuts, useFocusTrap, useDialog,

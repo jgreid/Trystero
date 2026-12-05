@@ -10,6 +10,29 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Added — Bridge: the daily board (2026-12-05)
+
+- **Today's Bridge board** (`?daily`, linked at the top of the game picker):
+  one deal a day, the same for everyone, played from South with three
+  Strategist bots and scored in IMPs against **par**, the score perfect
+  double-dummy bidding and play would reach (DDS `DealerPar`, worked out in
+  the background and shown only once the hand is over). The day walks the
+  16-board cycle, so the dealer and vulnerability change from day to day; the
+  bots' streams come from the day's seed, so the same calls and cards play out
+  the same way for everyone. The result card gives the contract and result,
+  par, the IMPs and a one-word verdict, and a line to share that names no card.
+  The card also shows the whole hand as dealt. A hand in progress survives a reload, and the day's first play is the one
+  stored; after it, a replay is offered, not scored. Jeff chose this shape
+  (solo, scored vs par) over a leaderboard first.
+- `ui/DailyApp.tsx` (lazy, budget 6 KB gz) plays it; `ui/data/dailyBoard.ts`
+  is the pure half: the date's key and seed, the board, the result and par in
+  scorecard words, IMPs against par with the sign kept, the share line.
+
+Covered by `tests/ui/dailyBoard.test.ts` (one deal per date, the cycle, signed
+IMPs, par contracts in words, a share line with no cards) and
+`e2e/daily.spec.ts` (the picker link, a call surviving a reload, a played day
+opening on its result and an unscored replay).
+
 ### Added — Bridge: the DDS double-dummy solver, and par (2026-12-05)
 
 - **Stronger card play.** The Strategist's Bridge play (PIMC) now solves each

@@ -1,0 +1,390 @@
+// The daily Bridge board (`?daily`): today's deal, the same for everyone, played
+// from South with three Strategist bots and scored against par. A lazy chunk of
+// its own, off the main table's path. The deal, its scoring against par and the
+// share line are pure (data/dailyBoard.ts); this page plays it, keeps a hand in
+// progress across a reload (so a peek and a reload is not a second try), and
+// stores the day's result.
+
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { BiddingAgreements, Call, Card, CompletedTrick, SeatIndex } from '../core/types.js';
+import { bridge } from '../games/bridge.js';
+import { mulberry32 } from '../modules/prng.js';
+import { vulnerabilityForBoard } from '../modules/scoring.js';
+import { AppShell } from './components/AppShell.js';
+import { ActionDock, PhasePickers } from './components/ActionDock.js';
+import { CopyButton } from './components/CopyButton.js';
+import { Header, HeaderButton } from './components/Header.js';
+import { Sidebar } from './components/Sidebar.js';
+import { Table } from './components/Table.js';
+import { Modal } from './components/WelcomeModal/Modal.js';
+import { HandRecap } from './components/HandSummaryModal/HandRecap.js';
+import {
+  contractText,
+  dailyDeal,
+  dailyKey,
+  impsVsPar,
+  nsScoreOf,
+  parContractText,
+  resultText,
+  shareLine,
+  signedScore,
+  verdict,
+  type DailyResult,
+} from './data/dailyBoard.js';
+import { pickRandomBotNames } from './data/names.js';
+import type { MatchSnapshot } from './data/persistence.js';
+import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
+import { useMatch } from './hooks/useMatch.js';
+import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
+
+const RESULTS_KEY = 'trystero:daily:results';
+const PROGRESS_KEY = 'trystero:daily:progress';
+const SEATS = ['human', 'strategist', 'strategist', 'strategist'] as const;
+const AGREEMENTS: BiddingAgreements = { systems: ['sa', 'sa'] };
+const VIEWER: SeatIndex = 0;
+const SEAT_NAME = ['South', 'West', 'North', 'East'] as const;
+type Mode = 'scored' | 'done' | 'replay';
+
+function store(): Storage | null {
+  try {
+    return window.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+function readJson<T>(key: string): T | null {
+  try {
+    const raw = store()?.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+function writeJson(key: string, value: unknown): void {
+  try {
+    store()?.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage full or blocked: the day still plays */
+  }
+}
+
+/** The page's own address without the query: where the share line points. */
+const dailyUrl = (): string => `${window.location.origin}${window.location.pathname}?daily`;
+
+export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
+  const deal = useMemo(() => dailyDeal(dailyKey(new Date())), []);
+  const names = useMemo<readonly [string, string, string, string]>(() => {
+    const rng = mulberry32(deal.seed);
+    const bots = pickRandomBotNames(() => rng.next());
+    return ['You', bots[1], bots[2], bots[3]];
+  }, [deal.seed]);
+
+  const [saved, setSaved] = useState<DailyResult | null>(
+    () => readJson<Record<string, DailyResult>>(RESULTS_KEY)?.[deal.key] ?? null,
+  );
+  // 'scored': today's first play, stored. 'done': already played today (the
+  // result shows over the deal). 'replay': for fun, not stored. Fixed per
+  // table, so finishing the scored play does not remount it.
+  const [mode, setMode] = useState<Mode>(() => (saved !== null ? 'done' : 'scored'));
+  const snapshot = useMemo<MatchSnapshot>(() => {
+    const progress = readJson<{ key: string; snap: MatchSnapshot }>(PROGRESS_KEY);
+    if (mode === 'scored' && progress && progress.key === deal.key) return progress.snap;
+    return { match: deal.match, hand: deal.hand, dealSeed: deal.seed };
+  }, [deal, mode]);
+
+  // Par: DDS loads in the background and is shown only once the hand is over.
+  const [par, setPar] = useState<{ nsScore: number; contracts: readonly string[] } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void Promise.all([import('../modules/ddsSolver.js'), import('../modules/doubleDummy.js')]).then(
+      async ([dds, dd]) => {
+        if (!(await dds.loadDdsSolver()) || !live) return;
+        const hands = deal.hand.hands.map((h) => h.map(dd.encodeCard));
+        const p = dds.ddsPar(hands, deal.hand.dealer, vulnerabilityForBoard(deal.board));
+        if (live) setPar(p);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [deal]);
+
+  return (
+    <DailyTable
+      key={mode}
+      deal={deal}
+      names={names}
+      snapshot={snapshot}
+      mode={mode}
+      saved={saved}
+      par={par}
+      onLeave={onLeave}
+      onReplay={() => setMode('replay')}
+      onResult={(r) => {
+        const all = readJson<Record<string, DailyResult>>(RESULTS_KEY) ?? {};
+        writeJson(RESULTS_KEY, { ...all, [r.key]: r });
+        store()?.removeItem(PROGRESS_KEY);
+        setSaved(r);
+      }}
+    />
+  );
+}
+
+interface DailyTableProps {
+  readonly deal: ReturnType<typeof dailyDeal>;
+  readonly names: readonly [string, string, string, string];
+  readonly snapshot: MatchSnapshot;
+  readonly mode: Mode;
+  readonly saved: DailyResult | null;
+  readonly par: { nsScore: number; contracts: readonly string[] } | null;
+  readonly onLeave: () => void;
+  readonly onReplay: () => void;
+  readonly onResult: (r: DailyResult) => void;
+}
+
+function DailyTable({ deal, names, snapshot, mode, saved, par, onLeave, onReplay, onResult }: DailyTableProps) {
+  const scored = mode === 'scored';
+  const onChange = useCallback(
+    (snap: MatchSnapshot) => {
+      if (scored && snap.hand.phase.kind !== 'scoring') writeJson(PROGRESS_KEY, { key: deal.key, snap });
+    },
+    [scored, deal.key],
+  );
+  const { match, hand, submit, trickHoldActive } = useMatch({
+    def: bridge,
+    seats: SEATS,
+    agreements: AGREEMENTS,
+    // The bots' streams come from the day's seed: the same deal plays out the
+    // same way for everyone who makes the same calls and cards.
+    seed: deal.seed,
+    snapshot,
+    pauseOnHandEnd: true,
+    // Already played today: the deal sits still under the result until a replay.
+    paused: mode === 'done',
+    onChange,
+  });
+
+  const over = hand.phase.kind === 'scoring' && !trickHoldActive;
+  const contract = hand.contract ?? null;
+  const result = useMemo<DailyResult | null>(() => {
+    if (!over || par === null || hand.phase.kind !== 'scoring') return null;
+    const ns = nsScoreOf(hand);
+    const tricks = contract ? Number(hand.phase.result.breakdown[contract.declarer]?.declarerTricks ?? 0) : 0;
+    return {
+      key: deal.key,
+      number: deal.number,
+      contract: contract ? contractText(contract) : null,
+      result: contract ? resultText(contract, tricks) : null,
+      nsScore: ns,
+      parNs: par.nsScore,
+      parContracts: par.contracts,
+      imps: impsVsPar(ns, par.nsScore),
+    };
+  }, [over, par, hand, contract, deal]);
+  useEffect(() => {
+    if (scored && result !== null) onResult(result);
+    // Once per finished hand.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- result identity is the trigger
+  }, [result]);
+
+  const play = (card: Card) => {
+    if (hand.phase.kind !== 'playing') return;
+    const cp = hand.phase.currentPlayer;
+    const controller = contract && cp === contract.dummy ? contract.declarer : cp;
+    if (controller !== VIEWER) return;
+    submit({ kind: 'play', seat: cp, card });
+  };
+  const call = (c: Call) => {
+    if (hand.phase.kind === 'auction' && hand.phase.toCall === VIEWER) submit({ kind: 'call', seat: VIEWER, call: c });
+  };
+  const humanTurn =
+    hand.phase.kind === 'playing' &&
+    (contract && hand.phase.currentPlayer === contract.dummy ? contract.declarer : hand.phase.currentPlayer) === VIEWER;
+  const calling = hand.phase.kind === 'auction' && hand.phase.toCall === VIEWER;
+  const lastTrick: CompletedTrick | null = hand.completedTricks.at(-1) ?? null;
+  const announcement = useTrickAnnouncer(hand, names);
+  const vul = vulnerabilityForBoard(deal.board);
+  const vulText = vul.ns ? (vul.ew ? 'both sides' : 'you (N-S)') : vul.ew ? 'them (E-W)' : 'nobody';
+  // The card: the stored result over the deal when already played; else this
+  // play's result once it is over (stored when scored, shown either way).
+  const shown = mode === 'done' ? saved : over ? result : null;
+  const [dismissed, setDismissed] = useState(false);
+
+  return (
+    <AppShell
+      announcement={announcement}
+      header={
+        <Header gameName={`Daily board #${deal.number}`}>
+          <HeaderButton onClick={onLeave}>leave</HeaderButton>
+        </Header>
+      }
+      banners={
+        <p className="mb-3 text-center text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-dim)' }}>
+          {mode === 'scored' ? "Today's deal, the same for everyone" : mode === 'done' ? 'Played today' : 'Replay, not scored'} ·
+          dealer {SEAT_NAME[hand.dealer]} · vulnerable: {vulText} · scored against par
+          {dismissed && (shown !== null) && (
+            <button type="button" onClick={() => setDismissed(false)} className="t-hover-text ml-2 min-h-11 px-2 uppercase tracking-widest" style={{ color: 'var(--t-gold)' }}>
+              your result
+            </button>
+          )}
+        </p>
+      }
+    >
+      <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)_250px]">
+        <section className="order-2 space-y-3 lg:order-1">
+          <PhasePickers
+            def={bridge}
+            hand={hand}
+            viewerSeat={VIEWER}
+            playerNames={names}
+            bidding={false}
+            calling={calling}
+            trumpCalling={false}
+            onBid={() => {}}
+            onCall={call}
+            onTrumpCall={() => {}}
+            agreements={AGREEMENTS}
+          />
+        </section>
+        <main className="order-1 lg:order-2">
+          <Table
+            hand={hand}
+            gameId="bridge"
+            playerNames={names}
+            scores={[0, 0, 0, 0]}
+            tricksWon={tricksWonBySeat(hand)}
+            handCounts={handCountsBySeat(hand)}
+            lastTrick={lastTrick}
+            resolvedTrick={trickHoldActive ? lastTrick : null}
+            trickHoldActive={trickHoldActive}
+            dealer={hand.dealer}
+            bids={hand.bids}
+            viewerSeat={VIEWER}
+            seats={SEATS}
+            showAllHands={false}
+            seatSpeech={[null, null, null, null]}
+            dummyPlay={{ def: bridge, enabled: !trickHoldActive && !over, onPlay: play }}
+          />
+        </main>
+        <Sidebar
+          def={bridge}
+          gameId="bridge"
+          hand={hand}
+          match={match}
+          playerNames={names}
+          viewerSeat={VIEWER}
+          className="order-3 space-y-3 lg:order-3"
+          agreements={AGREEMENTS}
+        />
+      </div>
+      <ActionDock
+        def={bridge}
+        hand={hand}
+        viewerSeat={VIEWER}
+        playerNames={names}
+        passing={false}
+        onPass={() => {}}
+        canPlay={humanTurn && !trickHoldActive && !over}
+        onPlay={play}
+      />
+      {over && shown === null && (
+        <p className="mt-3 text-center text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-dim)' }}>
+          working out par…
+        </p>
+      )}
+      {shown !== null && !dismissed && (
+        <ResultCard
+          r={shown}
+          {...(over ? { recap: <HandRecap hand={hand} playerNames={names} viewerSeat={VIEWER} /> } : {})}
+          replay={mode === 'replay'}
+          onClose={() => setDismissed(true)}
+          onLeave={onLeave}
+          onReplay={onReplay}
+        />
+      )}
+    </AppShell>
+  );
+}
+
+function ResultCard({
+  r,
+  onClose,
+  onLeave,
+  onReplay,
+  replay,
+  recap,
+}: {
+  readonly r: DailyResult;
+  /** The whole hand as dealt, once it has been played here. */
+  readonly recap?: ReactNode;
+  /** This result is from a replay: shown, not stored. */
+  readonly replay: boolean;
+  readonly onClose: () => void;
+  readonly onLeave: () => void;
+  readonly onReplay: () => void;
+}) {
+  const line = shareLine(r, dailyUrl());
+  const good = r.imps > 0;
+  return (
+    <Modal ariaLabel={`Daily board #${r.number} result`} onClose={onClose} maxWidth={460}>
+      <div className="text-center">
+        <div className="text-xs uppercase tracking-[0.3em]" style={{ color: 'var(--t-gold)' }}>
+          Daily board #{r.number}
+          {replay ? ' · replay, not scored' : ''}
+        </div>
+        <div
+          className="mt-2 text-4xl"
+          style={{ color: good ? 'var(--t-gold-bright)' : 'var(--t-text)', fontFamily: 'Cormorant Garamond, serif' }}
+        >
+          {signedScore(r.imps)} IMP{Math.abs(r.imps) === 1 ? '' : 's'}
+        </div>
+        <div className="text-sm uppercase tracking-widest" style={{ color: 'var(--t-text-dim)' }}>
+          {verdict(r.imps)}
+        </div>
+      </div>
+      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt style={{ color: 'var(--t-text-dim)' }}>Played</dt>
+        <dd>
+          {r.contract === null ? 'Passed out' : `${r.contract} ${r.result}`} · {signedScore(r.nsScore)} for you
+        </dd>
+        <dt style={{ color: 'var(--t-text-dim)' }}>Par</dt>
+        <dd>
+          {r.parContracts.map(parContractText).join(' or ')} · {signedScore(r.parNs)} for you
+        </dd>
+      </dl>
+      {recap}
+      <p className="mt-3 text-xs" style={{ color: 'var(--t-text-fade)' }}>
+        Par is what perfect bidding and play by all four seats would score, with every card in view. Beating it means
+        the bots, or you, did better than perfect for your side.
+      </p>
+      {!replay && (
+      <pre
+        className="mt-3 whitespace-pre-wrap rounded-sm p-2 text-xs"
+        style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-soft)', fontFamily: 'Outfit, sans-serif' }}
+      >
+        {line}
+      </pre>
+      )}
+      <div className="mt-3 flex flex-wrap justify-center gap-2">
+        {!replay && (
+          <CopyButton
+            text={line}
+            label="share"
+            shareTitle="Trystero daily bridge"
+            className="min-h-11 rounded-sm border px-4 text-xs font-semibold uppercase tracking-widest"
+            style={{ borderColor: 'var(--t-gold)', color: 'var(--t-gold-bright)', background: 'var(--t-border-soft)' }}
+          />
+        )}
+        <button type="button" onClick={onReplay} className="min-h-11 rounded-sm border px-3 text-xs uppercase tracking-widest" style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-muted)' }}>
+          play it again (not scored)
+        </button>
+        <button type="button" onClick={onLeave} className="min-h-11 rounded-sm border px-3 text-xs uppercase tracking-widest" style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-muted)' }}>
+          leave
+        </button>
+      </div>
+      <p className="mt-3 text-center text-xs" style={{ color: 'var(--t-text-fade)' }}>
+        A new board every day at midnight.
+      </p>
+    </Modal>
+  );
+}
