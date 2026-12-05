@@ -553,6 +553,8 @@ function RemoteSession({
           playerNames={playerNames}
           gameOver={matchOver}
           winnerSeats={summaryMatch.winners}
+          hand={hand}
+          {...(seat !== null ? { viewerSeat: seat } : {})}
           continueLabel={matchOver ? 'Close' : 'Dismiss'}
           onContinue={() => setSummaryDismissedAt(stateVersion)}
         />

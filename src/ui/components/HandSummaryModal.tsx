@@ -4,11 +4,12 @@
 //
 // Port of artifact/trystero.jsx:4517-4740.
 
-import type { HandScoreResult, MatchState } from '../../core/types.js';
+import type { HandScoreResult, HandState, MatchState, SeatIndex } from '../../core/types.js';
 import type { GameId } from '../data/gameCatalog.js';
 import { PostHorn } from './PostHorn.js';
 import { BidTookDiffRows, BidTookRows } from './HandSummaryModal/BidBreakdowns.js';
 import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
+import { HandRecap } from './HandSummaryModal/HandRecap.js';
 import { HeartsBreakdown } from './HandSummaryModal/HeartsBreakdown.js';
 import { ScoreRow, SeatHeader, SEATS } from './HandSummaryModal/primitives.js';
 import { SpadesBreakdown } from './HandSummaryModal/SpadesBreakdown.js';
@@ -25,6 +26,10 @@ export interface HandSummaryModalProps {
   readonly continueLabel?: string;
   readonly onContinue: () => void;
   readonly onReplay?: () => void;
+  /** The scored hand: shows the recap of all four hands as dealt. */
+  readonly hand?: HandState;
+  /** Whose seat is at the bottom of the recap. */
+  readonly viewerSeat?: SeatIndex;
 }
 
 export function HandSummaryModal({
@@ -37,6 +42,8 @@ export function HandSummaryModal({
   continueLabel,
   onContinue,
   onReplay,
+  hand,
+  viewerSeat = 0,
 }: HandSummaryModalProps) {
   // V3 prefixed the game-over winner line with ✦ — small punchline that
   // tells the eye "this is the result" before the name registers.
@@ -118,6 +125,8 @@ export function HandSummaryModal({
           values={SEATS.map((s) => match.cumulativeScores[s])}
           big
         />
+
+        {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} />}
 
         <div className="mt-6 flex flex-col items-stretch gap-2 sm:flex-row">
           {onReplay && (

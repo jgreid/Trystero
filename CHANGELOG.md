@@ -10,6 +10,19 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Added — the whole hand, after every hand (2026-12-05)
+
+- The hand summary now ends with **"The whole hand"**: all four hands as they
+  were dealt, round the compass from your seat, one row per suit, with Bridge's
+  declarer and dummy marked (asked for from play: "a chance to see the whole
+  hand after play is over"). Every game, local and online: each seat's cards
+  are rebuilt from what it played (`ui/data/handRecap.ts`), since played cards
+  are public; it is left out where a seat's cards are still hidden (a remote
+  viewer's opponents on a passed-out board). Hearts shows the hands after the
+  pass. Covered by `tests/ui/handRecap.test.tsx` (a played-out deal rebuilt
+  exactly, Hearts' 52 cards, hidden cards left out, the compass and the
+  declarer/dummy labels).
+
 ### Changed — Bridge: the dummy sits in its own seat (2026-12-05)
 
 - Once the opening lead is made, the dummy's cards are drawn face-up inside

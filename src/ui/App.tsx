@@ -745,6 +745,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           playerNames={playerNames}
           gameOver={gameOver}
           winnerSeats={finalizedMatch.winners}
+          hand={hand}
+          viewerSeat={viewerSeat}
           {...(replay.snapshots.length > 1 ? { onReplay: () => setReplayOpen(true) } : {})}
           onContinue={() => {
             if (gameOver) {
