@@ -10,6 +10,32 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Added — the whole hand, after every hand (2026-12-05)
+
+- The hand summary now ends with **"The whole hand"**: all four hands as they
+  were dealt, round the compass from your seat, one row per suit, with Bridge's
+  declarer and dummy marked (asked for from play: "a chance to see the whole
+  hand after play is over"). Every game, local and online: each seat's cards
+  are rebuilt from what it played (`ui/data/handRecap.ts`), since played cards
+  are public; it is left out where a seat's cards are still hidden (a remote
+  viewer's opponents on a passed-out board). Hearts shows the hands after the
+  pass. Covered by `tests/ui/handRecap.test.tsx` (a played-out deal rebuilt
+  exactly, Hearts' 52 cards, hidden cards left out, the compass and the
+  declarer/dummy labels).
+
+### Changed — Bridge: the dummy sits in its own seat (2026-12-05)
+
+- Once the opening lead is made, the dummy's cards are drawn face-up inside
+  the dummy's seat on the felt (north when you declare, west or east when you
+  defend), in place of its face-down stack, laid out like a bridge diagram:
+  one row per suit, spades first, high cards first. It used to sit in the dock
+  above your own hand, where it read as a second hand of yours (Jeff, from
+  play). The declarer plays it there on the dummy's turn; the legal cards are
+  outlined in gold. It fits the narrow side columns and the phone layout.
+  `Table` takes a `dummyPlay` prop in both apps; `BotPanel` an `exposed` hand.
+  Covered by `tests/ui/tableShell.test.tsx` (which seat holds the dummy, the
+  declarer plays it, a defender cannot, the dock no longer shows it) and the
+  Bridge e2e specs.
 ### Fixed — the deploy of 2026-12-05 failed its bundle budget
 
 - The Settings modal budget is 6 KB gz (was 5). A deployed build inlines

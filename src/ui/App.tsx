@@ -601,6 +601,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             seats={settings.seats}
             showAllHands={settings.showAllHands}
             seatSpeech={seatSpeech}
+            dummyPlay={{ def, enabled: !showSummary && !trickHoldActive, onPlay: handleHumanPlay }}
           />
         </main>
 
@@ -619,8 +620,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
       </div>
 
       {/*
-        The dock under the felt: the pass picker (it has its own card fan), the
-        Bridge dummy, and the hand fan — kept visible while bidding, the V3
+        The dock under the felt: the pass picker (it has its own card fan) and
+        the hand fan (the Bridge dummy is drawn in its own seat on the felt) — kept visible while bidding, the V3
         stack. The bid/call pickers live in the left column above.
       */}
       <ActionDock
@@ -631,7 +632,6 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
         passing={humanIsPassing}
         onPass={handleHumanPass}
         canPlay={humanIsPlaying && !showSummary && !trickHoldActive}
-        canPlayDummy={!showSummary && !trickHoldActive}
         onPlay={handleHumanPlay}
         declarerIsBot={contract !== null && settings.seats[contract.declarer] !== 'human'}
       />
@@ -745,6 +745,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           playerNames={playerNames}
           gameOver={gameOver}
           winnerSeats={finalizedMatch.winners}
+          hand={hand}
+          viewerSeat={viewerSeat}
           {...(replay.snapshots.length > 1 ? { onReplay: () => setReplayOpen(true) } : {})}
           onContinue={() => {
             if (gameOver) {

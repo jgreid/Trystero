@@ -1,6 +1,6 @@
 // V3_HARDENING_PLAN E10: the pieces App and RemoteApp now share — the trick
-// announcer, the score sidebar, the pickers and the action dock (incl. the
-// Bridge dummy wiring), the header, and the per-seat tallies.
+// announcer, the score sidebar, the pickers and the action dock, the Bridge
+// dummy (drawn in its own seat on the felt), the header, and the per-seat tallies.
 
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, renderHook, screen, within } from '@testing-library/react';
@@ -8,6 +8,7 @@ import { useTrickAnnouncer } from '../../src/ui/hooks/useTrickAnnouncer.js';
 import { Sidebar } from '../../src/ui/components/Sidebar.js';
 import { ActionDock, PhasePickers } from '../../src/ui/components/ActionDock.js';
 import { Header, HeaderButton } from '../../src/ui/components/Header.js';
+import { Table } from '../../src/ui/components/Table.js';
 import { handCountsBySeat, passReceiverName, tricksWonBySeat } from '../../src/ui/data/tableCounts.js';
 import { runBotRequest } from '../../src/ui/workers/botProtocol.js';
 import { applyMove, dealHand, makeMatch } from '../../src/core/engine.js';
@@ -120,9 +121,31 @@ describe('PhasePickers', () => {
   });
 });
 
-describe('ActionDock: the Bridge dummy wiring', () => {
+describe('the Bridge dummy, in its own seat', () => {
   const hand = bridgeAfterLead();
   const contract = hand.contract!;
+  const zeros = [0, 0, 0, 0] as const;
+  const table = (viewerSeat: SeatIndex, onPlay: (c: unknown) => void = () => {}) =>
+    render(
+      <Table
+        hand={hand}
+        gameId="bridge"
+        playerNames={NAMES}
+        scores={zeros}
+        tricksWon={zeros}
+        handCounts={handCountsBySeat(hand) as readonly [number, number, number, number]}
+        lastTrick={null}
+        resolvedTrick={null}
+        trickHoldActive={false}
+        dealer={hand.dealer}
+        bids={hand.bids}
+        viewerSeat={viewerSeat}
+        seats={['human', 'tactician', 'tactician', 'tactician']}
+        showAllHands={false}
+        seatSpeech={[null, null, null, null]}
+        dummyPlay={{ def: bridge, enabled: true, onPlay }}
+      />,
+    );
   const dock = (viewerSeat: SeatIndex, extra: Partial<Parameters<typeof ActionDock>[0]> = {}) =>
     render(
       <ActionDock
@@ -133,32 +156,43 @@ describe('ActionDock: the Bridge dummy wiring', () => {
         passing={false}
         onPass={() => {}}
         canPlay={false}
-        canPlayDummy
         onPlay={() => {}}
         {...extra}
       />,
     );
 
-  it('the declarer sees the dummy and plays it on the dummy\'s turn', () => {
+  it('the declarer sees the dummy across the table (north) and plays it on the dummy\'s turn', () => {
     const onPlay = vi.fn();
-    dock(contract.declarer, { onPlay });
+    const { container } = table(contract.declarer, onPlay);
     const dummy = screen.getByRole('group', { name: /^Dummy hand/ });
-    const playable = within(dummy).getAllByRole('button').find((b) => !(b as HTMLButtonElement).disabled)!;
-    fireEvent.click(playable);
+    expect(container.querySelector('.t-felt-north')!.contains(dummy)).toBe(true);
+    const playable = within(dummy).getAllByRole('button').filter((b) => !(b as HTMLButtonElement).disabled);
+    expect(playable.length).toBeGreaterThan(0);
+    fireEvent.click(playable[0]!);
     expect(onPlay).toHaveBeenCalledTimes(1);
   });
 
-  it('a defender sees the dummy face-up but cannot play it', () => {
-    const defender = ((contract.declarer + 1) % 4) as SeatIndex;
-    dock(defender);
+  it('a defender sees the dummy face-up in its seat but cannot play it', () => {
+    const defender = ((contract.declarer + 1) % 4) as SeatIndex; // the dummy is this seat's left
+    const { container } = table(defender);
     const dummy = screen.getByRole('group', { name: /^Dummy hand/ });
+    expect(container.querySelector('.t-felt-west')!.contains(dummy)).toBe(true);
     expect(within(dummy).queryAllByRole('button').every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
     expect(dummy.getAttribute('aria-label')).toMatch(/: 13 cards$/); // face-up, all thirteen
+    expect(within(dummy).getAllByRole('button')).toHaveLength(13);
   });
 
-  it('the dummy sees only its own fan — plus the declarer\'s cards when the declarer is a bot', () => {
-    const { unmount } = dock(contract.dummy);
+  it('is no longer drawn in the dock above the viewer\'s hand', () => {
+    dock(contract.declarer, { canPlay: true });
     expect(screen.queryByRole('group', { name: /^Dummy hand/ })).toBeNull();
+    expect(screen.getByRole('group', { name: /^Your hand/ })).toBeTruthy();
+  });
+
+  it('the dummy sees only its own fan, plus the declarer\'s cards when the declarer is a bot', () => {
+    const t = table(contract.dummy);
+    expect(screen.queryByRole('group', { name: /^Dummy hand/ })).toBeNull();
+    t.unmount();
+    const { unmount } = dock(contract.dummy);
     expect(screen.queryByRole('group', { name: /^Declarer hand/ })).toBeNull();
     expect(screen.getByRole('group', { name: /^Your hand/ })).toBeTruthy();
     unmount();
@@ -171,7 +205,7 @@ describe('ActionDock: the pass', () => {
   it('keeps the pass picker mounted but inert while the connection is down', () => {
     const hand = dealHand(hearts, makeMatch(hearts), mulberry32(2));
     const { container } = render(
-      <ActionDock def={hearts} hand={hand} viewerSeat={0} playerNames={NAMES} live={false} passing onPass={() => {}} canPlay={false} canPlayDummy={false} onPlay={() => {}} />,
+      <ActionDock def={hearts} hand={hand} viewerSeat={0} playerNames={NAMES} live={false} passing onPass={() => {}} canPlay={false} onPlay={() => {}} />,
     );
     const picker = screen.getByRole('group', { name: /^Pass \d cards/ });
     expect(picker.closest('[inert]')).not.toBeNull();

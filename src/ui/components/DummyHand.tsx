@@ -1,17 +1,21 @@
-// The exposed dummy, rendered face-up below the felt once the opening lead is
-// made. Public to every viewer (a labeled, read-only fan); interactive only for
-// the declarer when it is the dummy's turn (gated by `enabled`, which HandFan
-// further restricts to currentPlayer === dummy). Reuses HandFan for card art,
-// legal-move gating, and keyboard nav.
+// The exposed Bridge dummy, face-up in the dummy's own seat on the felt once
+// the opening lead is made, inside that seat's panel in place of its face-down
+// stack (it used to sit above the viewer's hand, where it read as a second hand
+// of your own). Laid out the way a bridge diagram is:
+// one row per suit, spades first, high cards first, so it fits the narrow
+// west/east columns as well as the north slot. Public to every viewer;
+// playable only by the declarer on the dummy's turn (`enabled` plus the
+// legal-move check here, the same gate HandFan uses).
 //
 // The sub-label names whose dummy this is (the declarer) so a defender never
-// mistakes the declaring side's exposed hand for their own partner's — the only
+// mistakes the declaring side's exposed hand for their own partner's: the only
 // partner hand you ever see is the dummy, and only when YOU are the declarer.
 
-import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
-import { HandFan } from './HandFan.js';
+import { useMemo } from 'react';
+import type { Card, GameDef, HandState, SeatIndex, Suit } from '../../core/types.js';
+import { IS_RED, SUIT_COLOR, SUIT_NAME, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
 
-interface DummyHandProps {
+export interface DummyHandProps {
   readonly def: GameDef;
   readonly state: HandState;
   readonly dummySeat: SeatIndex;
@@ -19,10 +23,12 @@ interface DummyHandProps {
   readonly enabled: boolean;
   /** Name of the declarer (whose partner the dummy is); shown for provenance. */
   readonly declarerName?: string;
-  /** True when the viewer is the declarer — the dummy is then their partner. */
+  /** True when the viewer is the declarer: the dummy is then their partner. */
   readonly viewerIsDeclarer?: boolean;
   readonly onPlay?: (card: Card) => void;
 }
+
+const ROW_ORDER: readonly Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
 
 export function DummyHand({
   def,
@@ -34,34 +40,84 @@ export function DummyHand({
   viewerIsDeclarer = false,
   onPlay,
 }: DummyHandProps) {
-  if (state.hands[dummySeat].length === 0) return null;
+  const cards = state.hands[dummySeat];
+  const legalIds = useMemo(() => {
+    if (!enabled || state.phase.kind !== 'playing' || state.phase.currentPlayer !== dummySeat) return null;
+    return new Set(def.legalMoves(state, dummySeat).map((c) => c.id));
+  }, [def, state, enabled, dummySeat]);
+  if (cards.length === 0) return null;
+  const hasLegal = legalIds !== null && cards.some((c) => legalIds.has(c.id));
   const subLabel = viewerIsDeclarer
-    ? 'your partner — you play this hand'
+    ? 'your partner · you play it'
     : declarerName !== undefined
-      ? `declaring side · declarer ${declarerName}`
+      ? `declarer ${declarerName}`
       : 'declaring side';
+
   return (
-    <div className="flex flex-col items-center gap-1">
-      <div
-        className="text-[11px] font-semibold uppercase tracking-widest"
-        style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.18em' }}
-      >
-        Dummy · {dummyName}
+    <div
+      role="group"
+      aria-label={`Dummy hand (${dummyName}): ${cards.length} cards`}
+      className="mt-1 flex flex-col gap-0.5 rounded-lg px-1.5 py-1"
+      style={{
+        background: 'var(--t-hand-bar)',
+        border: `1px solid ${hasLegal ? 'var(--t-gold)' : 'var(--t-border-soft)'}`,
+        ...(hasLegal ? { boxShadow: '0 0 18px rgba(201,169,97,0.28)' } : {}),
+      }}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 leading-tight">
+        <span
+          className="text-[10px] font-semibold uppercase"
+          style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.16em' }}
+        >
+          Dummy · {dummyName}
+        </span>
+        <span
+          className="text-[9px] uppercase"
+          style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.12em' }}
+        >
+          {subLabel}
+        </span>
       </div>
-      <div
-        className="text-[10px] uppercase tracking-widest"
-        style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.14em' }}
-      >
-        {subLabel}
-      </div>
-      <HandFan
-        def={def}
-        state={state}
-        viewerSeat={dummySeat}
-        enabled={enabled}
-        {...(onPlay ? { onPlay } : {})}
-        ariaLabel={`Dummy hand (${dummyName}): ${state.hands[dummySeat].length} cards`}
-      />
+      {ROW_ORDER.map((suit) => {
+        const row = cards.filter((c) => c.suit === suit).sort((a, b) => b.rank - a.rank);
+        return (
+          <div key={suit} role="group" className="flex flex-wrap items-center gap-0.5" aria-label={SUIT_NAME[suit]}>
+            <span aria-hidden className="w-4 shrink-0 text-center text-base leading-none" style={{ color: SUIT_COLOR[suit] }}>
+              {SUIT_SYM[suit]}
+            </span>
+            {row.length === 0 && (
+              <span className="text-xs" style={{ color: 'var(--t-text-fade)' }}>
+                —
+              </span>
+            )}
+            {row.map((card) => {
+              const legal = legalIds !== null && legalIds.has(card.id);
+              const dimmed = legalIds !== null && !legal;
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  disabled={!legal || onPlay === undefined}
+                  onClick={() => onPlay?.(card)}
+                  aria-label={`${legal && onPlay ? 'Play ' : ''}${rankLabel(card)}${SUIT_SYM[suit]}`}
+                  className="min-w-5 rounded-sm px-0.5 text-[13px] font-semibold leading-[22px]"
+                  style={{
+                    background: '#f4ede0',
+                    color: IS_RED[suit] ? '#8b1a1a' : '#1a1a1a',
+                    border: `1px solid ${legal ? 'var(--t-gold)' : '#d8cfb8'}`,
+                    boxShadow: legal ? '0 0 6px rgba(201,169,97,0.6)' : '0 1px 2px rgba(0,0,0,0.35)',
+                    opacity: dimmed ? 0.4 : 1,
+                    cursor: legal ? 'pointer' : 'default',
+                    fontFamily: 'Outfit, sans-serif',
+                  }}
+                >
+                  {rankLabel(card)}
+                </button>
+              );
+            })}
+          </div>
+        );
+      })}
     </div>
   );
 }

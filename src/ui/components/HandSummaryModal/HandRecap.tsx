@@ -1,0 +1,91 @@
+// End-of-hand recap: all four hands as dealt (data/handRecap.ts), laid out
+// round a compass from the viewer's seat, one row per suit like a bridge
+// diagram. Asked for from play (2026-12-05): "a chance to see the whole hand
+// after play is over". Bridge marks the declarer and the dummy.
+
+import type { Card, Contract, HandState, SeatIndex, Suit } from '../../../core/types.js';
+import { IS_RED, SUIT_COLOR, SUIT_NAME, SUIT_SYM, rankLabel } from '../../data/cardLabels.js';
+import { recapHands } from '../../data/handRecap.js';
+
+const ROWS: readonly Suit[] = ['spades', 'hearts', 'diamonds', 'clubs', 'wizard', 'jester'];
+const OPTIONAL: ReadonlySet<Suit> = new Set(['wizard', 'jester']);
+
+export function HandRecap({
+  hand,
+  playerNames,
+  viewerSeat,
+}: {
+  readonly hand: HandState;
+  readonly playerNames: readonly [string, string, string, string];
+  readonly viewerSeat: SeatIndex;
+}) {
+  const hands = recapHands(hand);
+  if (hands === null) return null;
+  const at = (offset: number) => ((viewerSeat + offset) % 4) as SeatIndex;
+  const contract = hand.contract ?? null;
+  const seat = (s: SeatIndex, area: string) => (
+    <div style={{ gridArea: area }} className="min-w-0">
+      <SeatHand cards={hands[s]} name={playerNames[s]} role={roleOf(contract, s)} />
+    </div>
+  );
+  return (
+    <details open className="mt-5 rounded-md border px-3 py-2" style={{ borderColor: 'var(--t-border-mid)' }}>
+      <summary
+        className="cursor-pointer text-xs font-semibold uppercase"
+        style={{ color: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.2em' }}
+      >
+        The whole hand
+      </summary>
+      <div
+        role="group"
+        aria-label="All four hands as dealt"
+        className="mt-2 grid gap-2"
+        style={{
+          gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)',
+          gridTemplateAreas: "'. n .' 'w . e' '. s .'",
+        }}
+      >
+        {seat(at(2), 'n')}
+        {seat(at(1), 'w')}
+        {seat(at(3), 'e')}
+        {seat(at(0), 's')}
+      </div>
+    </details>
+  );
+}
+
+function roleOf(contract: Contract | null, s: SeatIndex): string | null {
+  if (contract === null) return null;
+  if (contract.declarer === s) return 'declarer';
+  if (contract.dummy === s) return 'dummy';
+  return null;
+}
+
+function SeatHand({ cards, name, role }: { readonly cards: readonly Card[]; readonly name: string; readonly role: string | null }) {
+  return (
+    <div role="group" aria-label={`${name}'s hand: ${cards.length} cards`} className="flex flex-col gap-0.5">
+      <div className="truncate text-sm" style={{ color: 'var(--t-text)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}>
+        {name}
+        {role && (
+          <span className="ml-1.5 text-[10px] uppercase not-italic tracking-widest" style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif' }}>
+            {role}
+          </span>
+        )}
+      </div>
+      {ROWS.map((suit) => {
+        const row = cards.filter((c) => c.suit === suit).sort((a, b) => b.rank - a.rank);
+        if (row.length === 0 && OPTIONAL.has(suit)) return null;
+        return (
+          <div key={suit} className="flex items-start gap-x-1 text-sm leading-5" aria-label={`${SUIT_NAME[suit]}: ${row.map(rankLabel).join(' ') || 'none'}`}>
+            <span aria-hidden className="w-4 shrink-0 text-center" style={{ color: SUIT_COLOR[suit] }}>
+              {SUIT_SYM[suit]}
+            </span>
+            <span aria-hidden className="min-w-0" style={{ color: IS_RED[suit] ? 'var(--t-suit-hearts)' : 'var(--t-text)', fontFamily: 'Outfit, sans-serif' }}>
+              {row.length === 0 ? '—' : row.map(rankLabel).join(' ')}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
