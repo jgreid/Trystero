@@ -1,0 +1,13 @@
+// Every bot kit, imported statically and installed on import (botKits.ts).
+//
+// For code that drives bots synchronously and never ships to a browser: the
+// server (InProcessServer plays a Bridge (Teams) board's other table when it
+// deals), the bench and the test setup. Browser code must not import this
+// file: it would pull every game's bidder back into the chunk that imports it.
+
+import { registerBotKits } from './botKits.js';
+import * as bridgeBidding from './bridgeBidder.js';
+import * as fiveHundred from './fiveHundredBidder.js';
+import * as bidByDiscard from './bidByDiscard.js';
+
+registerBotKits({ bridgeBidding, fiveHundred, bidByDiscard });

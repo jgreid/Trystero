@@ -35,6 +35,8 @@
 //   tsx bench/bridge-eval.ts 1000 --examples=10 # show the worst underbid deals
 //   tsx bench/bridge-eval.ts 1000 --seed=42     # change the deal stream
 
+// Bots decide synchronously here: install every game's bot kit up front.
+import '../src/bots/allBotKits.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import { bridge } from '../src/games/bridge.js';
 import { bridgeBidder, makeBridgeBidder, highCardPoints } from '../src/bots/bridgeBidder.js';

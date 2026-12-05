@@ -48,6 +48,9 @@ import type {
 import { mapSeats, playingSeats } from '../core/types.js';
 import { dealHand, finalizeHand, makeMatch } from '../core/engine.js';
 import { tacticianBot } from '../bots/tactician.js';
+// Server bots decide synchronously (the other table is played at deal time):
+// every game's bot kit is installed up front, not loaded on demand.
+import '../bots/allBotKits.js';
 import type { BotStrategy } from '../bots/types.js';
 import { withOtherTable } from '../sim/runner.js';
 import { isSeedablePrng, mulberry32 } from '../modules/prng.js';

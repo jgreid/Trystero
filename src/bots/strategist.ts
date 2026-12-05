@@ -35,11 +35,10 @@ import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { randomBid, randomChooseCard, randomPass } from './random.js';
 import { terminalReward } from './reward.js';
-import { searchDiscard } from './bidByDiscard.js';
+import { lazyBridgeBidder, prepareBotKits, searchDiscard } from './botKits.js';
 import { tacticianPlay } from './forecaster.js';
 import { tacticianBid, tacticianBot, tacticianCall, tacticianPass, tacticianTrumpCall } from './tactician.js';
 import { bridgePlayIfLoaded, bridgePlayLoadFailed, loadBridgePlay } from './bridgePlayLoader.js';
-import { makeBridgeBidder } from './bridgeBidder.js';
 import type { BridgePersona } from './bridgePersona.js';
 
 // ─── Tree node ──────────────────────────────────────────────────────────────
@@ -214,13 +213,16 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
 
   // Persona wiring (Bridge). Default (no persona) = the tuned Standard bidder and
   // standard leads, i.e. identical to before personas existed.
-  const bidder = config.persona ? makeBridgeBidder(config.persona) : tacticianCall;
+  const bidder = config.persona ? lazyBridgeBidder(config.persona) : tacticianCall;
   const leadStyle = config.persona?.leadStyle;
 
-  // Bridge card play lives in a lazily loaded chunk (bridgePlayLoader.ts).
+  // Bridge card play lives in a lazily loaded chunk (bridgePlayLoader.ts), and
+  // a game's bidder in its bot kit (botKits.ts).
   function prepare(def: GameDef): Promise<void> | null {
-    if (!def.botHints.useDoubleDummy || bridgePlayIfLoaded() || bridgePlayLoadFailed()) return null;
-    return loadBridgePlay().then(() => undefined);
+    const kits = prepareBotKits(def);
+    const play = !def.botHints.useDoubleDummy || bridgePlayIfLoaded() || bridgePlayLoadFailed() ? null : loadBridgePlay();
+    if (!kits && !play) return null;
+    return Promise.all([kits, play]).then(() => undefined);
   }
 
   function chooseCard(ctx: BotContext): Card {

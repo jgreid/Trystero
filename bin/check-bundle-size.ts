@@ -54,17 +54,20 @@ const BUDGETS: readonly Budget[] = [
   // ~176 KB gz when it was added (2026-12-05). Never on the first-paint path.
   { pattern: /^dds-.*\.js$/, maxKbGz: 185, description: 'DDS double-dummy solver, wasm (lazy)' },
   // The bot Web Worker (E9): the engine, every game and every bot, plus the
-  // Bridge solver it loads on its own side. ~23 KB gz when it was added. It
-  // loads on the first bot turn, off the first-paint path. Raised 28 → 29 KB
-  // (2026-12-05) for a second Bridge bidding system (the Forcing 1♣, ~1.4 KB gz):
-  // bidding is bot code and the worker is where bots run. Raised 29 → 33 KB
-  // (2026-12-05) when Ninety-Nine and Five Hundred landed together: two games
-  // and their bidders (~30.8 KB gz with both), headroom for one more.
-  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 33, description: 'Bot Web Worker' },
+  // Bridge solver it loads on its own side. ~23 KB gz when it was added; it
+  // loads on the first bot turn, off the first-paint path. Each new game's
+  // bidder raised it (28 → 29 → 33 KB, 2026-12-05) until the game-specific bot
+  // code moved into bot kits (bots/botKits.ts), loaded when a game that needs
+  // one is played: ~24.3 KB gz after (30.8 before), budget back to 29.
+  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 29, description: 'Bot Web Worker' },
   // The reference-table worker (Bridge's "other table" and field): the same
-  // engine, games and bots as the bot worker, so it grows with it. It fell
-  // under the 30 KB catch-all until both 2026-12-05 games (~31.7 KB gz).
-  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 34, description: 'Reference-table Web Worker' },
+  // engine, games and bots as the bot worker, so it grows with it. ~25.7 KB gz
+  // with the bot kits split out (31.7 before).
+  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 30, description: 'Reference-table Web Worker' },
+  // A game's bot kit (bots/botKits.ts): Bridge's bidder ~4.1 KB gz, Five
+  // Hundred's ~1.9, Ninety-Nine's bid-by-discard ~2.1 (2026-12-05). Each is
+  // emitted once per bundle that runs bots (main thread and both workers).
+  { pattern: /^(bridgeBidder|fiveHundredBidder|bidByDiscard)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
   { pattern: /\.css$/, maxKbGz: 8, description: 'CSS bundle' },
   { pattern: /\.js$/, maxKbGz: 30, description: 'Other lazy chunks (catch-all)' },
 ];

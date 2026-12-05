@@ -6,6 +6,8 @@
 //
 //   npx tsx bench/five-hundred-calibrate.ts [deals=2000] [bot=tactician]
 
+// Bots decide synchronously here: install every game's bot kit up front.
+import '../src/bots/allBotKits.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import type { SeatIndex } from '../src/core/types.js';
 import { partnerOf } from '../src/core/types.js';
