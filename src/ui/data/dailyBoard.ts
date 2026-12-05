@@ -1,7 +1,12 @@
 // The daily Bridge board: one deal a day, the same for everyone. You sit South
-// with three Strategist bots; the board is scored against par (what perfect
-// double-dummy bidding and play would make, from DDS) and turned into IMPs, so
-// a flat, dull deal and a wild one are judged on the same scale.
+// with three Strategist bots; the board is scored in IMPs against a field of
+// nine bot tables that played the same deal (cross-IMPed, `crossImps`; the
+// field is the same for everyone, seeded from the deal), and par (what perfect
+// double-dummy bidding and play would make, from DDS) is shown beside it. Par
+// alone judged the deal against perfection nobody plays; the field judges it
+// the way a club does, against what other pairs actually did with the cards.
+// Results saved before the field (2026-12-05) were scored against par and
+// still read that way (`scoredAgainst` absent).
 //
 // Everything here is pure: the date's key, its seed, its board number (the
 // 16-board cycle, so the dealer and vulnerability change day to day), the
@@ -12,7 +17,8 @@ import { dealHand, makeMatch } from '../../core/engine.js';
 import type { Contract, HandState, MatchState, SeatIndex, Strain } from '../../core/types.js';
 import { bridge } from '../../games/bridge.js';
 import { mulberry32 } from '../../modules/prng.js';
-import { impsFromDiff } from '../../modules/scoring.js';
+import { crossImps, impsFromDiff } from '../../modules/scoring.js';
+import type { FieldRow } from './fieldResults.js';
 
 /** The first daily board; its number is #1. */
 const LAUNCH = Date.UTC(2026, 11, 5);
@@ -103,13 +109,22 @@ export function impsVsPar(nsScore: number, parNs: number): number {
   return Math.sign(diff) * impsFromDiff(diff);
 }
 
+/** IMPs for North-South against the field's N-S results, cross-IMPed (tenths). */
+export function impsVsField(nsScore: number, field: readonly FieldRow[]): number {
+  return crossImps(
+    nsScore,
+    field.map((t) => t.result),
+  );
+}
+
 /** One word for the day, so the share line reads at a glance. */
-export function verdict(imps: number): string {
-  if (imps >= 3) return 'beat par';
-  if (imps > 0) return 'edged par';
-  if (imps === 0) return 'matched par';
-  if (imps >= -2) return 'just under par';
-  return 'under par';
+export function verdict(imps: number, against: 'par' | 'field' = 'par'): string {
+  const what = against === 'field' ? 'the field' : 'par';
+  if (imps >= 3) return `beat ${what}`;
+  if (imps > 0) return `edged ${what}`;
+  if (imps === 0) return `matched ${what}`;
+  if (imps >= -2) return `just under ${what}`;
+  return `under ${what}`;
 }
 
 export interface DailyResult {
@@ -121,7 +136,22 @@ export interface DailyResult {
   readonly nsScore: number;
   readonly parNs: number;
   readonly parContracts: readonly string[];
+  /** The headline IMPs: against the field when `scoredAgainst` is 'field', else against par. */
   readonly imps: number;
+  /** Absent: a result saved before the field, scored against par. */
+  readonly scoredAgainst?: 'field' | 'par';
+  /** IMPs against par (only when the headline is the field's). */
+  readonly parImps?: number;
+  /** The field's tables, N-S results (only when scored against the field). */
+  readonly field?: readonly FieldRow[];
+}
+
+/** What the headline IMPs are against. */
+export const againstOf = (r: DailyResult): 'field' | 'par' => r.scoredAgainst ?? 'par';
+
+/** Plural-aware "IMPs" with the sign: "+2.3 IMPs", "−1 IMP". */
+export function impsText(imps: number): string {
+  return `${signed(imps)} IMP${Math.abs(imps) === 1 ? '' : 's'}`;
 }
 
 const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
@@ -129,8 +159,12 @@ const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0
 /** The line to paste in a group chat. No cards in it: it must not spoil the deal. */
 export function shareLine(r: DailyResult, url: string): string {
   const played = r.contract === null ? 'passed out' : `${r.contract} ${r.result}`;
-  const imps = `${signed(r.imps)} IMP${Math.abs(r.imps) === 1 ? '' : 's'}`;
-  return `Trystero daily bridge #${r.number}: ${played}, ${signed(r.nsScore)} vs par ${signed(r.parNs)}, ${imps} (${verdict(r.imps)}). ${url}`;
+  if (againstOf(r) === 'field') {
+    const tables = r.field?.length ?? 0;
+    const par = r.parImps === undefined ? '' : `, ${impsText(r.parImps)} vs par`;
+    return `Trystero daily bridge #${r.number}: ${played}, ${signed(r.nsScore)}, ${impsText(r.imps)} vs a ${tables}-table field (${verdict(r.imps, 'field')})${par}. ${url}`;
+  }
+  return `Trystero daily bridge #${r.number}: ${played}, ${signed(r.nsScore)} vs par ${signed(r.parNs)}, ${impsText(r.imps)} (${verdict(r.imps)}). ${url}`;
 }
 
 export { signed as signedScore };

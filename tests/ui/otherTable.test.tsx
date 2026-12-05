@@ -1,7 +1,7 @@
 // Bridge (Teams) in the local loop: useMatch plays each deal at the other
 // table (ReferenceRunner; in jsdom there is no Worker, so it runs in-thread),
 // holds the hand-end on `otherTablePending` until that result is in, then
-// re-scores the board against it. Also otherTableStrategies: who sits in a
+// re-scores the board against it (the whole field of nine tables). Also otherTableStrategies: who sits in a
 // human's seat at the other table.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -56,9 +56,11 @@ describe('useMatch: the other table', () => {
     expect(hand.phase.kind).toBe('scoring');
     expect(hand.reference).toBeDefined();
     expect(result.current.otherTablePending).toBe(false);
+    // The whole field came back from the runner, not just the head table.
+    expect(hand.reference?.field).toHaveLength(bridgeImps.referenceTable!.fieldSize!);
     if (hand.phase.kind !== 'scoring') return;
     for (const bd of hand.phase.result.breakdown) {
-      expect((bd as { comparedWith?: string }).comparedWith).toBe('table');
+      expect((bd as { comparedWith?: string }).comparedWith).toBe('field');
     }
   }, 60_000);
 });

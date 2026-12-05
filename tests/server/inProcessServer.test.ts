@@ -194,7 +194,7 @@ describe('InProcessServer: full match via wire', () => {
     expect(server.getMatch().winners).not.toBeNull();
   }, 60_000);
 
-  it('Bridge (Teams): boards are compared with the other table, which never crosses the wire', () => {
+  it('Bridge (Teams): boards are compared with the field, which never crosses the wire', () => {
     const { server, clients } = wireUp(bridgeImps, 37, { targetScore: 2 });
     const sent: string[] = [];
     playerIds.forEach((playerId, i) => {
@@ -207,7 +207,7 @@ describe('InProcessServer: full match via wire', () => {
     expect(server.isOver()).toBe(true);
     const all = sent.join('\n');
     // The scored breakdown says what the other table did; the raw reference never ships.
-    expect(all).toContain('"comparedWith":"table"');
+    expect(all).toContain('"comparedWith":"field"');
     expect(all).not.toContain('"reference"');
   }, 60_000);
 

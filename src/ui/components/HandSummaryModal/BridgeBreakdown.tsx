@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import type { HandScoreResult } from '../../../core/types.js';
 import { SEATS } from './primitives.js';
 import { formatScore } from '../../data/formatScore.js';
+import { groupFieldResults } from '../../data/fieldResults.js';
 import { SUIT_COLOR } from '../../data/cardLabels.js';
 
 interface BridgeBreakdownProps {
@@ -38,7 +39,8 @@ function colorizeContract(contract: string): ReactNode[] {
 
 
 interface TeamsFields {
-  readonly comparedWith?: 'table' | 'zero';
+  readonly comparedWith?: 'table' | 'field' | 'zero';
+  readonly fieldResults?: readonly { readonly label: string; readonly result: number }[];
   readonly imps?: number;
   readonly tableResult?: number;
   readonly otherTableResult?: number;
@@ -60,6 +62,7 @@ function TeamsLine({ result }: { readonly result: HandScoreResult }) {
       </div>
     );
   }
+  if (ns?.comparedWith === 'field') return <FieldLine result={result} />;
   if (ns?.comparedWith !== 'table') return null;
   const ew = result.breakdown[1] as TeamsFields | undefined;
   const nsImps = ns.imps ?? 0;
@@ -74,6 +77,39 @@ function TeamsLine({ result }: { readonly result: HandScoreResult }) {
       <span>
         other table: <span style={{ color: 'var(--t-text-2)' }}>{colorizeContract(ns.otherTable ?? '—')}</span>
       </span>
+      <span style={{ color: 'var(--t-gold-mid)' }}>{swing}</span>
+    </div>
+  );
+}
+
+/**
+ * Bridge (Teams) against a field: each other table's contract and result
+ * (grouped), and the board's IMPs, cross-IMPed against all of them.
+ */
+function FieldLine({ result }: { readonly result: HandScoreResult }) {
+  const ns = result.breakdown[0] as TeamsFields | undefined;
+  const ew = result.breakdown[1] as TeamsFields | undefined;
+  const rows = ns?.fieldResults ?? [];
+  const nsImps = ns?.imps ?? 0;
+  const ewImps = ew?.imps ?? 0;
+  const swing =
+    nsImps > 0
+      ? `${formatScore(nsImps)} IMP${nsImps === 1 ? '' : 's'} to N-S against the field`
+      : ewImps > 0
+        ? `${formatScore(ewImps)} IMP${ewImps === 1 ? '' : 's'} to E-W against the field`
+        : 'level with the field, no IMPs';
+  return (
+    <div
+      className="flex flex-col items-center gap-0.5 text-[13px]"
+      style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
+    >
+      <span>the field, {rows.length} tables:</span>
+      {groupFieldResults(rows).map((g) => (
+        <span key={g.label} style={{ color: 'var(--t-text-2)' }}>
+          {colorizeContract(g.label)}
+          {g.count > 1 ? <span style={{ color: 'var(--t-text-fade)' }}> ×{g.count}</span> : null}
+        </span>
+      ))}
       <span style={{ color: 'var(--t-gold-mid)' }}>{swing}</span>
     </div>
   );
@@ -96,7 +132,7 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
         className="mb-3 text-center text-sm"
         style={{ color: 'var(--t-gold-mid)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}
       >
-        {(result.breakdown[0] as TeamsFields | undefined)?.comparedWith === 'table'
+        {['table', 'field'].includes((result.breakdown[0] as TeamsFields | undefined)?.comparedWith ?? '')
           ? 'Passed out here.'
           : passoutImps > 0
             ? `Passed out — a makeable game left unbid · ${formatScore(passoutImps)} IMP${passoutImps === 1 ? '' : 's'} to the opponents.`
