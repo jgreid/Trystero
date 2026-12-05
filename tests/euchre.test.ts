@@ -362,3 +362,47 @@ describe('euchre: on the wire', () => {
     expect(parseClientMessage(msg({ kind: 'alone' })).ok).toBe(false);
   });
 });
+
+describe('euchre: house rule "dealer’s partner can’t order up"', () => {
+  const ruled = (seed: number): HandState =>
+    dealHand(euchre, makeMatch(euchre, { houseRules: { dealersPartnerPasses: true } }), mulberry32(seed));
+
+  it('is off by default: the partner may order up', () => {
+    const s = deal(2);
+    expect(makeMatch(euchre).houseRules).toEqual({ dealersPartnerPasses: false });
+    expect(selecting(s).partnerPasses).toBeUndefined();
+  });
+
+  it('on: the dealer’s partner may only pass in round one, and the engine refuses an order-up', () => {
+    let s = ruled(2);
+    const partner = S((s.dealer + 2) % 4);
+    expect(selecting(s).partnerPasses).toBe(true);
+    while (selecting(s).toAct !== partner) s = call(s, selecting(s).toAct, { kind: 'pass' });
+    expect(legalTrumpCalls(s, partner)).toEqual([{ kind: 'pass' }]);
+    expect(() => call(s, partner, { kind: 'orderUp' })).toThrow(InvalidMoveError);
+    // Round two is unchanged: the partner may name a suit.
+    for (let i = 0; i < 3; i++) s = call(s, selecting(s).toAct, { kind: 'pass' });
+    expect(selecting(s).round).toBe(2);
+    while (selecting(s).toAct !== partner) s = call(s, selecting(s).toAct, { kind: 'pass' });
+    expect(legalTrumpCalls(s, partner).some((c) => c.kind === 'name')).toBe(true);
+  });
+
+  it('the Tactician never offers the partner an order-up the rule forbids', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      let s = ruled(seed);
+      const partner = S((s.dealer + 2) % 4);
+      while (s.phase.kind === 'trumpSelection' && selecting(s).round === 1 && !selecting(s).awaitingDiscard) {
+        const seat = selecting(s).toAct;
+        const c = tacticianTrumpCall({ state: s, def: euchre, seat, rng: mulberry32(seed) });
+        if (seat === partner) expect(c.kind).toBe('pass');
+        s = call(s, seat, c);
+      }
+    }
+  });
+
+  it('survives the wire: the flag is on the projected phase and the reconstructed state', () => {
+    const s = ruled(5);
+    const back = reconstructStateFromPlayerView(projectHandFor(s, S(0)));
+    expect(back.phase.kind === 'trumpSelection' && back.phase.partnerPasses).toBe(true);
+  });
+});

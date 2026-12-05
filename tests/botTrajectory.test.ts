@@ -30,6 +30,10 @@
 // board came to be cross-IMPed against a field of nine other tables instead of
 // one (referenceTable.fieldSize). The moves at the table are unchanged; the
 // hand scores (in tenths now) are not. No other row moved.
+// Re-recorded on purpose 2026-12-05: the seven Sloppy Seconds rows that seat a
+// Tactician (the tournament rows play one against every bot), when the
+// Sloppy Seconds Tactician began looking one trick ahead and scoring the
+// expected end-of-hand standings (bots/ssLookahead.ts). No other row moved.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../src/games/index.js';
@@ -119,15 +123,15 @@ function trajectories(): Record<string, string> {
 }
 
 const GOLDEN: Record<string, string> = {
-  'fixtures sloppySeconds tactician': '7da06623',
+  'fixtures sloppySeconds tactician': 'e7d47f4e',
   'fixtures sloppySeconds random': '44536bdf',
-  'fixtures sloppySeconds saboteur+tactician': '4bbebd57',
+  'fixtures sloppySeconds saboteur+tactician': 'c5ebac72',
   'fixtures sloppySeconds specialist': 'a7507eca',
-  'tournament sloppySeconds tactician': '28b83c7d',
-  'tournament sloppySeconds random': '29fde8af',
-  'tournament sloppySeconds saboteur': '089b1775',
-  'tournament sloppySeconds specialist': 'a5287fb6',
-  'ui sloppySeconds tactician': '7415496d',
+  'tournament sloppySeconds tactician': 'b3dc1cad',
+  'tournament sloppySeconds random': '8d06d0f2',
+  'tournament sloppySeconds saboteur': '67a0a459',
+  'tournament sloppySeconds specialist': '6a44a06a',
+  'ui sloppySeconds tactician': '22eb6aed',
   'ui sloppySeconds random': 'fa92d5bf',
   'ui sloppySeconds saboteur': 'c2b0f0c3',
   'fixtures whist tactician': '4e9409c2',

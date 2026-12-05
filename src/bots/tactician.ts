@@ -1,7 +1,8 @@
 // Tactician — memory-aware rule-based bot.
 //
 // Dispatches on the def's `tacticianStyle`:
-//   suitPointsSecond → Sloppy Seconds: lead/follow tuned for second-place credit
+//   suitPointsSecond → Sloppy Seconds: one trick of lookahead, scored by the
+//                      expected second-place standings (bots/ssLookahead.ts)
 //   trickMaximize    → Whist / Diminishing Whist / Oh Hell / Wizard / Spades /
 //                      Bridge: maximize tricks, mind trumps (a bid of zero
 //                      flips to trick avoidance; partnership games add the
@@ -23,7 +24,9 @@
 // default was tried and measured neutral over 400 Tactician-pair matches, so
 // it was not kept; the PIMC solver is the Bridge card player that matters.
 //
-// The SS per-card scoring is in `modules/ssScoring.ts` so Saboteur can reuse it.
+// Sloppy Seconds plays one trick of lookahead scored by the end-of-hand
+// standings (`bots/ssLookahead.ts`); the older per-card scoring it uses for
+// the other seats' plays is in `modules/ssScoring.ts`, shared with Saboteur.
 
 import type {
   Call,
@@ -45,11 +48,7 @@ import { fiveHundredCall, fiveHundredDiscard } from './fiveHundredBidder.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { partnershipStatus } from './partnership.js';
 import { determineWinner, wouldWin } from '../modules/trickWinner.js';
-import {
-  argByScore,
-  ssFollowScore,
-  ssLeadScore,
-} from '../modules/ssScoring.js';
+import { ssHeuristicCard, ssLookaheadCard } from './ssLookahead.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { randomPass } from './random.js';
 import { exactBidChoose, heuristicDiscard } from './bidByDiscard.js';
@@ -273,16 +272,9 @@ function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
   if (legal.length === 1) return legal[0]!;
   const mem = computeTableMemory(state, def.ranking);
   switch (def.botHints.tacticianStyle) {
-    case 'suitPointsSecond': {
-      const trumpSuit = state.trump.suit;
-      const plays = activeTrickPlays(state);
-      const isLeading = plays.length === 0 || (state.phase.kind === 'playing' && state.phase.trick.leadSuit === null);
-      const scoreCtx = { state, seat, trumpSuit, mem };
-      const scorer = isLeading
-        ? (c: Card) => ssLeadScore(c, scoreCtx)
-        : (c: Card) => ssFollowScore(c, scoreCtx);
-      return argByScore(legal, scorer, 'max');
-    }
+    case 'suitPointsSecond':
+      // One trick of lookahead scored by the end-of-hand standings (bots/ssLookahead.ts).
+      return ssLookaheadCard(def, state, seat, ctx.rng);
     case 'trickMaximize':
       return trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, def.ranking ?? STANDARD_RANKING);
     case 'pointAvoidance':
@@ -545,13 +537,24 @@ export function tacticianTrumpCall(ctx: BotContext): TrumpCall {
         : partnerOf(seat) === state.dealer
           ? own >= PARTNER_ORDER_UP_STRENGTH
           : own >= OPPONENT_ORDER_UP_STRENGTH;
-    return orders ? { kind: 'orderUp' } : pass;
+    return orders && legal.some((c) => c.kind === 'orderUp') ? { kind: 'orderUp' } : pass;
   }
   const names = legal.filter((c): c is Extract<TrumpCall, { kind: 'name' }> => c.kind === 'name');
   const best = [...names].sort((a, b) => trumpStrength(hand, b.suit) - trumpStrength(hand, a.suit))[0];
   if (!best) return pass;
   const mustName = !legal.some((c) => c.kind === 'pass');
   return mustName || trumpStrength(hand, best.suit) >= NAME_STRENGTH ? best : pass;
+}
+
+/**
+ * The Tactician's card as a rollout policy for the Forecaster: the same card
+ * everywhere except Sloppy Seconds, where the cheap per-card heuristic stands
+ * in for the lookahead (a search inside every rollout step would cost seconds
+ * a decision).
+ */
+export function tacticianPlayoutCard(ctx: BotContext): Card {
+  if (ctx.def.botHints.tacticianStyle === 'suitPointsSecond') return ssHeuristicCard(ctx.def, ctx.state, ctx.seat);
+  return tacticianChooseCard(ctx);
 }
 
 /** A Tactician with `opts` (the bench compares partner-aware against not). */

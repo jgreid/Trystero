@@ -144,6 +144,7 @@ export function projectMatch(match: MatchState): MatchView {
     dealer: match.dealer,
     winners: match.winners,
     ...(match.aux ? { aux: match.aux } : {}),
+    ...(match.houseRules ? { houseRules: match.houseRules } : {}),
   };
 }
 

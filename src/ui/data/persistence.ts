@@ -82,6 +82,11 @@ export interface SettingsSnapshot {
    * Standard American. Absent in older saves: Standard American.
    */
   readonly bridgeSystem?: BridgeSystemId;
+  /**
+   * House rules chosen per game (game id → rule id → on/off) for local
+   * tables; a rule left out plays its default. Absent in older saves.
+   */
+  readonly houseRules?: Readonly<Record<string, Readonly<Record<string, boolean>>>>;
 }
 
 export interface MatchSnapshot {
@@ -106,12 +111,10 @@ export interface PersistedState {
  * user set on purpose. See SettingsModal.setGameId.
  */
 export const RECOMMENDED_BOT: Readonly<Record<GameId, SeatStrategyId>> = {
-  // Sloppy Seconds is the one game where the Tactician's heuristic barely
-  // beats Random: in the Lab, a Random seat and a Tactician seat each take
-  // 22% against three Tacticians, while the Forecaster takes 47%. In the
-  // Arena (duplicate, 2026-12-04) the Forecaster beats the Tactician by
-  // +0.76 ± 0.35 reward units a hand; the Tactician beats Random by only
-  // +0.14 ± 0.14. At about 9 ms a decision (worst 100 ms) it is cheap enough.
+  // Sloppy Seconds: the Forecaster beats the Tactician by +0.32 ± 0.24 reward
+  // units a hand in the Arena (75 duplicate deals, 2026-12-05) even after the
+  // Tactician learned to look a trick ahead (it was +0.76 over the old
+  // per-card heuristic, which barely beat Random). About 9 ms a decision.
   sloppySeconds: 'forecaster',
   whist: 'tactician',
   ohHell: 'tactician',
@@ -403,7 +406,8 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     typeof merged.targetScore === 'number' && Number.isFinite(merged.targetScore)
       ? merged.targetScore
       : undefined;
-  const { targetScore: _dropped, bridgeSystem: rawSystem, ...rest } = merged;
+  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, ...rest } = merged;
+  const houseRules = sanitizeHouseRules(rawRules);
   void _dropped;
   return {
     ...(rest as unknown as SettingsSnapshot),
@@ -420,7 +424,20 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     remoteRole: merged.remoteRole === 'spectator' ? 'spectator' : 'seated',
     remoteName: typeof merged.remoteName === 'string' ? merged.remoteName.slice(0, 64) : '',
     ...(rawSystem !== undefined ? { bridgeSystem: rawSystem === 'forcingClub' ? 'forcingClub' : 'sa' } : {}),
+    ...(houseRules !== undefined ? { houseRules } : {}),
   };
+}
+
+/** Keep only shipped game ids mapping to { ruleId: boolean } (makeMatch drops rule ids the game lacks). */
+function sanitizeHouseRules(raw: unknown): SettingsSnapshot['houseRules'] {
+  if (!isObject(raw)) return undefined;
+  const out: Record<string, Record<string, boolean>> = {};
+  for (const [game, rules] of Object.entries(raw)) {
+    if (gameById(game) === null || !isObject(rules)) continue;
+    const kept = Object.fromEntries(Object.entries(rules).filter(([, v]) => typeof v === 'boolean')) as Record<string, boolean>;
+    if (Object.keys(kept).length > 0) out[game] = kept;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 function isObject(x: unknown): x is Record<string, unknown> {

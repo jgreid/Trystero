@@ -325,7 +325,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
     ),
     concepts: [
       { num: '01', text: 'Seven cards each in the first hand, one fewer every hand after, down to one.' },
-      { num: '02', text: 'First hand: the top card of the stock is turned for trump. After that, whoever took the most tricks names trump and leads.' },
+      { num: '02', text: 'First hand: the top card of the stock is turned for trump. After that, whoever took the most tricks names trump and leads; on a tie, trump is turned again and whichever tied player won a trick last leads.' },
       { num: '03', text: 'Follow suit if you can. Highest trump wins, otherwise the highest card of the suit led.' },
       { num: '04', text: 'Take no tricks and you are on a dog’s life: one card next hand. Take a trick with it and you are back in; blank again and you are out.' },
       { num: '05', text: 'Take every trick of a hand, or be the last one left, to win. After the one-card hand, whoever takes that trick wins.' },

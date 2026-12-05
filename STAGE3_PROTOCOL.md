@@ -535,8 +535,10 @@ normally).
 
 `projectMatch(match)` produces the `MatchView` carried by `welcome` and
 `state`: `defId`, `targetScore`, `cumulativeScores`, `handNumber`, `dealer`,
-`winners`, and `aux` — the game's cross-hand accumulator (Spades sandbags),
-which is public. Nothing server-only (the PRNG, other seats' `passLog`
+`winners`, `aux` — the game's cross-hand accumulator (Spades sandbags),
+which is public — and, for a game that declares house rules, `houseRules`
+(rule id → on/off, fixed for the match; added in v7 without a bump, since a
+client that ignores it plays the same hand). Nothing server-only (the PRNG, other seats' `passLog`
 entries) is ever projected; the viewer's own entry is `ownPass`.
 
 ## Reference implementations

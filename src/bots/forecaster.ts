@@ -29,7 +29,7 @@ import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { terminalReward } from './reward.js';
 import { searchDiscard } from './bidByDiscard.js';
-import { tacticianBid, tacticianBot, tacticianCall, tacticianPass, tacticianTrumpCall } from './tactician.js';
+import { tacticianBid, tacticianCall, tacticianPass, tacticianPlayoutCard, tacticianTrumpCall } from './tactician.js';
 
 // ─── Sample helpers ─────────────────────────────────────────────────────────
 
@@ -51,7 +51,7 @@ function tacticianPolicies(def: GameDef): Parameters<typeof simulateToScoring>[2
   return {
     play: (state, seat) => {
       const rng = mulberry32(seat * 7 + 13);
-      return tacticianBot.chooseCard({ state, def, seat, rng });
+      return tacticianPlayoutCard({ state, def, seat, rng });
     },
     bid: (state, seat) => {
       const rng = mulberry32(seat * 11 + 17);
@@ -66,7 +66,7 @@ function tacticianPolicies(def: GameDef): Parameters<typeof simulateToScoring>[2
 
 /** The Tactician's card play as a play-out policy (a fixed stream per seat, as above). */
 export function tacticianPlay(def: GameDef): (state: HandState, seat: SeatIndex) => Card {
-  return (state, seat) => tacticianBot.chooseCard({ state, def, seat, rng: mulberry32(seat * 7 + 13) });
+  return (state, seat) => tacticianPlayoutCard({ state, def, seat, rng: mulberry32(seat * 7 + 13) });
 }
 
 // ─── Card choice ────────────────────────────────────────────────────────────
