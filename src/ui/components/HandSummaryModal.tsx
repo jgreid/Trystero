@@ -19,6 +19,7 @@ import { playingSeats } from '../../core/types.js';
 import { SpadesBreakdown } from './HandSummaryModal/SpadesBreakdown.js';
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
 import { useDialog } from '../hooks/useDialog.js';
+import { FeedbackPrompt, type FeedbackContext } from './FeedbackPrompt.js';
 
 export interface HandSummaryModalProps {
   readonly gameId: GameId;
@@ -34,6 +35,8 @@ export interface HandSummaryModalProps {
   readonly hand?: HandState;
   /** Whose seat is at the bottom of the recap. */
   readonly viewerSeat?: SeatIndex;
+  /** The playtest thumbs: where to send them and what to send with them. Absent, no prompt. */
+  readonly feedback?: { readonly endpoint: string; readonly context: FeedbackContext };
 }
 
 export function HandSummaryModal({
@@ -48,6 +51,7 @@ export function HandSummaryModal({
   onReplay,
   hand,
   viewerSeat = 0,
+  feedback,
 }: HandSummaryModalProps) {
   // V3 prefixed the game-over winner line with ✦ — small punchline that
   // tells the eye "this is the result" before the name registers.
@@ -133,6 +137,16 @@ export function HandSummaryModal({
           values={seats.map((s) => match.cumulativeScores[s])}
           big
         />
+
+        {feedback !== undefined && (
+          <FeedbackPrompt
+            // A fresh prompt (and entry) per hand, even if the modal stays mounted.
+            key={`${feedback.context.kind}:${feedback.context.hand ?? ''}`}
+            endpoint={feedback.endpoint}
+            context={feedback.context}
+            question={gameOver ? 'How was that game?' : 'How was that hand?'}
+          />
+        )}
 
         {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length === 3 ? 3 : 4} />}
 

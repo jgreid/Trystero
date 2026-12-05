@@ -656,6 +656,10 @@ GET  /match/:gameId/:matchId/ws?playerId=[&bots=:n][&role=spectator]
                           MATCH_ROOM.idFromName(`${gameId}:${matchId}`)
 POST /admin/purge?game=:gameId&match=:matchId       → 204 (Bearer ADMIN_TOKEN; 404 when unset, 401 bad token,
                                                        405 not POST, 400 bad game or match id, 500)
+POST /api/feedback                                  → 204 (playtest thumbs, src/wire/feedback.ts; 403 foreign
+                                                       origin, 400 invalid, 413 > 4 KB, 429 rate, 507 store full)
+GET  /admin/feedback[?format=csv][&game=:gameId]    → { summary, entries } or CSV (Bearer ADMIN_TOKEN; 404 unset)
+DELETE /admin/feedback                              → 204, every entry gone (Bearer ADMIN_TOKEN)
 ```
 
 **Issued rooms.** `create-match` asks the new room's Durable Object to
@@ -683,6 +687,7 @@ An explicit `ALLOWED_ORIGINS` still wins over it.
 | Event | Where | Fields |
 |---|---|---|
 | `upgrade`, `create-match` (with `bots`), `purge` | Worker | ray id, room, player tag, origin, status |
+| `feedback` (game, kind, verdict, note), `feedback-admin` | Worker | ray id, status |
 | `socket-open`, `socket-close`, `socket-idle` | room | code and reason on close |
 | `join`, `rejoin`, `spectate`, `leave`, `abandon` | room | seat, seats bound, whether the match is over |
 | `match-over` | room | one line per match played to the end (an `abandon` has its own line) |

@@ -26,6 +26,7 @@ import { JoinCard } from './components/WelcomeModal/JoinCard.js';
 import { withGameSwitch, type MatchSnapshot } from './data/persistence.js';
 import { formatDiagnostics } from './data/diagnostics.js';
 import { effectiveLobbyUrl } from './data/buildConfig.js';
+import { feedbackEndpoint } from './data/feedback.js';
 import { HandSummaryModal } from './components/HandSummaryModal.js';
 import { HandoffOverlay } from './components/HandoffOverlay.js';
 import { Header, HeaderButton } from './components/Header.js';
@@ -49,6 +50,7 @@ const RemoteApp = lazy(() =>
 );
 // The daily Bridge board (`?daily`): its own page and chunk.
 const DailyApp = lazy(() => import('./DailyApp.js').then((m) => ({ default: m.DailyApp })));
+const FeedbackAdmin = lazy(() => import('./FeedbackAdmin.js').then((m) => ({ default: m.FeedbackAdmin })));
 
 // Code-split: these surfaces are off the first-paint critical path
 // (settings + summary modals are only opened on user action; replay viewer
@@ -134,6 +136,18 @@ export function App() {
   }, [settings, setSettings]);
   const [pendingInvite, setPendingInvite] = useState<InvitePayload | null>(null);
   const [daily, setDaily] = useState(dailyFromUrl);
+  const [feedbackPage, setFeedbackPage] = useState(() => pageFlag('feedback'));
+
+  // The playtest feedback page (`?feedback`), for whoever runs the deployment.
+  if (feedbackPage) {
+    return (
+      <ErrorBoundary surface={{ title: 'Feedback', actionLabel: 'back to the table', onAction: () => leavePage(setFeedbackPage) }}>
+        <Suspense fallback={null}>
+          <FeedbackAdmin onLeave={() => leavePage(setFeedbackPage)} />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
 
   if (daily && pendingInvite === null) {
     return (
@@ -457,6 +471,9 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     [def, hand, match],
   );
   const gameOver = finalizedMatch.winners !== null && finalizedMatch.winners.length > 0;
+  // The playtest thumbs on the summary: only with a Worker to send to, and
+  // only when someone played (a bots-only table has no one to ask).
+  const feedbackTo = observationMode ? null : feedbackEndpoint(effectiveLobbyUrl(settings.lobbyUrl));
   // Defer the hand summary until the trick-hold completes — otherwise the
   // last trick's 4 cards get covered by the modal before the player sees them.
   // While skipping to the result, only the final hand's summary is shown.
@@ -771,6 +788,28 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           winnerSeats={finalizedMatch.winners}
           hand={hand}
           viewerSeat={viewerSeat}
+          {...(feedbackTo !== null && hand.phase.kind === 'scoring'
+            ? {
+                feedback: {
+                  endpoint: feedbackTo,
+                  context: {
+                    kind: gameOver ? 'match' : 'hand',
+                    game: gameId,
+                    mode: 'local',
+                    seats: [...settings.seats],
+                    options: {
+                      target: finalizedMatch.targetScore,
+                      ...(gameId === 'bridge' || gameId === 'bridgeImps' ? { system: bridgeSystem } : {}),
+                    },
+                    seat: viewerSeat,
+                    hand: finalizedMatch.handNumber,
+                    handScores: [...hand.phase.result.handScores],
+                    scores: [...finalizedMatch.cumulativeScores],
+                    ...(settings.remoteName.trim() !== '' ? { name: settings.remoteName } : {}),
+                  },
+                },
+              }
+            : {})}
           {...(replay.snapshots.length > 1 ? { onReplay: () => setReplayOpen(true) } : {})}
           onContinue={() => {
             if (gameOver) {
@@ -801,16 +840,21 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 /** `?daily` in the page URL: open the daily Bridge board. */
-function dailyFromUrl(): boolean {
+/** Is `?<name>` on the page URL (`?daily`, `?feedback`)? */
+function pageFlag(name: string): boolean {
   if (typeof window === 'undefined') return false;
-  return new URLSearchParams(window.location.search).has('daily');
+  return new URLSearchParams(window.location.search).has(name);
 }
 
-/** Back to the ordinary table, with `?daily` taken off the address. */
-function leaveDaily(setDaily: (v: boolean) => void): void {
+const dailyFromUrl = (): boolean => pageFlag('daily');
+
+/** Back to the ordinary table, with the page's `?…` taken off the address. */
+function leavePage(setPage: (v: boolean) => void): void {
   window.history.replaceState(null, '', window.location.pathname + window.location.hash);
-  setDaily(false);
+  setPage(false);
 }
+
+const leaveDaily = leavePage;
 
 /** `?seed=N` from the page URL: a non-negative 32-bit integer, else null. */
 function seedFromUrl(): number | null {
