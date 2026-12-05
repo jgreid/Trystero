@@ -14,6 +14,8 @@
 //   tsx bench/bridge-systems.ts 300 --pimc      # PIMC play
 //   tsx bench/bridge-systems.ts 2000 --seed=7   # another deal stream
 
+// Bots decide synchronously here: install every game's bot kit up front.
+import '../src/bots/allBotKits.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import type { BiddingAgreements, BiddingSystemId, HandState } from '../src/core/types.js';
 import type { BotStrategy } from '../src/bots/types.js';

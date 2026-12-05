@@ -43,15 +43,13 @@ import type {
 import { STANDARD_RANKING, STANDARD_SUITS, isStandardSuit, partnerOf } from '../core/types.js';
 import { BOWER_RANKING, trumpCountIf } from '../modules/bowers.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
-import { bridgeBidder } from './bridgeBidder.js';
-import { fiveHundredCall, fiveHundredDiscard } from './fiveHundredBidder.js';
+import { bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, prepareBotKits } from './botKits.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { partnershipStatus } from './partnership.js';
 import { determineWinner, wouldWin } from '../modules/trickWinner.js';
 import { ssHeuristicCard, ssLookaheadCard } from './ssLookahead.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { randomPass } from './random.js';
-import { exactBidChoose, heuristicDiscard } from './bidByDiscard.js';
 
 type Mem = ReturnType<typeof computeTableMemory>;
 
@@ -280,7 +278,9 @@ function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
     case 'pointAvoidance':
       return pointAvoidanceChoose(state, seat, legal);
     case 'exactBid':
-      return exactBidChoose(def, state, seat, legal);
+      return exactBidChoose(def, state, seat, legal, () =>
+        trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, def.ranking ?? STANDARD_RANKING),
+      );
   }
 }
 
@@ -468,7 +468,7 @@ export function tacticianPass(ctx: BotContext): readonly Card[] {
 /** Shared Bridge auction policy, reused by specialist/forecaster/strategist. */
 /** The auction bidder for the def: Bridge's, or Five Hundred's (`botHints.auctionStyle`). */
 export const tacticianCall = (ctx: BotContext): Call =>
-  ctx.def.botHints.auctionStyle === 'fiveHundred' ? fiveHundredCall(ctx) : bridgeBidder(ctx);
+  ctx.def.botHints.auctionStyle === 'fiveHundred' ? fiveHundredCall(ctx) : bridgeCall(ctx);
 
 // ─── Euchre: trump selection ────────────────────────────────────────────────
 //
@@ -568,6 +568,7 @@ export function makeTactician(opts: TacticianOptions): BotStrategy {
     chooseDiscard: heuristicDiscard,
     chooseCall: tacticianCall,
     chooseTrumpCall: tacticianTrumpCall,
+    prepare: prepareBotKits,
   };
 }
 

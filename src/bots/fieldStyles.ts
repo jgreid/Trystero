@@ -18,7 +18,7 @@
 // table plays the lineup unchanged.
 
 import type { BotStrategy } from './types.js';
-import { makeBridgeBidder } from './bridgeBidder.js';
+import { lazyBridgeBidder } from './botKits.js';
 import { ANCHOR_PERSONA, DASHER_PERSONA, STANDARD_PERSONA, type BridgePersona } from './bridgePersona.js';
 
 /** [N-S style, E-W style] per table; see the table above. */
@@ -38,7 +38,7 @@ const bidders = new Map<string, NonNullable<BotStrategy['chooseCall']>>();
 function bidderFor(persona: BridgePersona): NonNullable<BotStrategy['chooseCall']> {
   let b = bidders.get(persona.id);
   if (b === undefined) {
-    b = makeBridgeBidder(persona);
+    b = lazyBridgeBidder(persona);
     bidders.set(persona.id, b);
   }
   return b;

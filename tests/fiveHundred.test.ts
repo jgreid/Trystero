@@ -388,3 +388,21 @@ describe('fiveHundred: on the wire', () => {
     expect(move({ kind: 'call', seat: 0, call: { kind: 'bid', level: 11, strain: 'notrump' } }).ok).toBe(false);
   });
 });
+
+describe('Five Hundred def edges (deal guard, leader without a contract)', () => {
+  it('refuses a deal that leaves no full kitty', () => {
+    const deck = buildDeck(fiveHundred.deck);
+    const empty: SeatTuple<readonly Card[]> = [[], [], [], []];
+    expect(() =>
+      fiveHundred.initialHandState({ deck, hands: empty, dealer: 0, handSize: 10, handNumber: 1, dealt: deck.length - 2, houseRules: {} }),
+    ).toThrow(/no kitty/);
+  });
+
+  it('the declarer leads; with no contract, the seat after the dealer', () => {
+    const empty: SeatTuple<readonly Card[]> = [[], [], [], []];
+    const base = { hands: empty, dealer: 3 as SeatIndex, firstBidder: () => 0 as SeatIndex, hookRule: false };
+    expect(fiveHundred.firstLeader({ ...base, contract: null })).toBe(0);
+    const contract = { declarer: 2 as SeatIndex } as unknown as Parameters<typeof fiveHundred.firstLeader>[0]['contract'];
+    expect(fiveHundred.firstLeader({ ...base, contract })).toBe(2);
+  });
+});

@@ -61,6 +61,49 @@ argument go in the PR description, not here.
   that seat a Tactician are re-recorded and the Lab baseline with them.
   Tests: `tests/ssLookahead.test.ts`.
 
+### Changed — each game's bot code loads when the game is picked (2026-12-05)
+
+The bot worker, the reference-table worker and the main thread each carried
+every game's bidder, so every new game raised their size budgets (the bot
+worker went 28 → 29 → 33 KB in a day). Bridge's bidder (systems, conventions,
+personas), Five Hundred's bidder and kitty discard, and Ninety-Nine's
+bid-by-discard are now **bot kits** (`src/bots/botKits.ts`): dynamic imports a
+bot's `prepare(def)` loads for a game that needs one, read from the def's shape
+(an auction, `botHints.auctionStyle`, `passing.bidOf`), never its id.
+
+- Bot worker 30.8 → 24.3 KB gz (budget 33 → 29), reference worker 31.7 → 25.7
+  (budget 34 → 30); the main thread's first-paint code shrinks ~4.5 KB gz.
+  Each kit is a 2-4 KB chunk with its own 6 KB budget row. Hearts fetches no
+  kit; Bridge fetches only Bridge's (checked in a production build).
+- Every driver that can wait already awaits `prepare` (the worker, the UI
+  loop, the tournament and reference runners, `LocalClient`, Lab, Arena, the
+  text seat). A caller that cannot wait gets a legal fallback for that one
+  decision (pass, a random discard, the Tactician's card) and starts the load.
+  A crashed bot worker's orphaned requests now load what they need too.
+- The server installs every kit statically (`src/bots/allBotKits.ts`): it
+  plays a Bridge (Teams) board's other table synchronously when it deals. The
+  bench scripts and the test setup (`tests/setupBotKits.ts`) do the same.
+- Play is unchanged: the golden trajectories and the bench gate's rows
+  reproduce bit for bit. `tests/botKits.test.ts` covers the lazy path in a
+  fresh module graph: which kits each def asks for, `prepare`, legal play
+  before a kit arrives, and identical play once it has.
+
+### Added — bench gate rows for Knockout Whist, Ninety-Nine and Five Hundred (2026-12-05)
+
+The weekly gate measured nine games. It now has a Tactician-vs-Random and a
+Forecaster-vs-Tactician row for each of the three newest (29 rows, three more
+CI jobs), recorded at the weekly configuration. Ninety-Nine draws its dealer
+from the three playing seats. The Euchre rows are re-recorded after the
+order-up change (Forecaster 44.3 → 46.9 %, inside tolerance). The gate ran on
+main first with all 23 existing rows on their baselines.
+
+### Fixed — CI's coverage job on main (2026-12-05)
+
+Since Five Hundred merged, `src/games/**` branch coverage sat at 86.89 %
+against its 87 % floor, so the coverage job failed on every push to main. Two
+tests in `tests/fiveHundred.test.ts` cover the deal's kitty guard and the
+opening leader with and without a contract.
+
 ### Added — "How was that hand?" playtest feedback (2026-12-05)
 
 Every balance number so far came from bots; this asks the people. The hand

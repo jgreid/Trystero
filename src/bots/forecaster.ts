@@ -28,7 +28,7 @@ import { tricksWon } from '../modules/scoring.js';
 import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { terminalReward } from './reward.js';
-import { searchDiscard } from './bidByDiscard.js';
+import { prepareBotKits, searchDiscard } from './botKits.js';
 import { tacticianBid, tacticianCall, tacticianPass, tacticianPlayoutCard, tacticianTrumpCall } from './tactician.js';
 
 // ─── Sample helpers ─────────────────────────────────────────────────────────
@@ -290,4 +290,5 @@ export const forecasterBot: BotStrategy = {
   chooseDiscard: (ctx) => searchDiscard(ctx, { candidates: 8, samples: 16 }, tacticianPlay(ctx.def)),
   chooseCall: tacticianCall,
   chooseTrumpCall: tacticianTrumpCall,
+  prepare: prepareBotKits,
 };

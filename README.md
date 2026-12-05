@@ -82,6 +82,9 @@ src/
 │   │                      partnership games (team bids, nil cover, bag ducking; ROADMAP 5)
 │   ├── partnership.ts   — both teams' contracts read off the table, for the rule-based bots
 │   ├── specialist.ts    — SS two-suit commitment; defers to Tactician elsewhere
+│   ├── botKits.ts       — game-specific bot code (Bridge, Five Hundred, Ninety-Nine bidding) as lazy
+│   │                      chunks a bot's `prepare` loads; legal fallbacks until they arrive
+│   ├── allBotKits.ts    — installs every kit statically (server, bench, tests; never browser code)
 │   ├── bidByDiscard.ts  — Ninety-Nine: measured trick tables, the heuristic and search discards,
 │   │                      exact-bid card play (Tactician style `exactBid`)
 │   ├── forecaster.ts    — Monte-Carlo: determinize + simulate, with MC bid + Hearts MC pass-eval
@@ -244,9 +247,10 @@ outside the observed 95 % confidence interval by more than a tolerance (3pp;
 18 points/board for the Bridge row, Forecaster vs Random). Both it and the
 single-seed `knownDeltaPct` offsets measure **drift**: "the bots still play the
 way they did when the baseline was recorded" (May 2026 for the offsets,
-2026-09-27 for the gate, 2026-09-30 for its Spades row — a Tactician pair vs a
-Random pair, the one partnership row), not "the bots are as strong as the Stage 1 artifact
-(artifact v3.0)". Runs are fully seeded, so unchanged code reproduces the
+2026-09-27 for the gate, 2026-09-30 for its Spades row, 2026-12-04 for
+Diminishing Whist, 2026-12-05 for Euchre, Knockout Whist, Ninety-Nine and Five
+Hundred), not "the bots are as strong as the Stage 1 artifact (artifact v3.0)".
+CI runs it as one job per game. Runs are fully seeded, so unchanged code reproduces the
 baseline exactly and a red gate always means the bots' play changed. On a
 failure CI opens or updates a "Weekly bench gate failed" issue.
 

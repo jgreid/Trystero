@@ -28,7 +28,6 @@ export {
   strategistBot,
   makeStrategistBot,
 };
-export { makeBridgeBidder } from './bridgeBidder.js';
 export {
   BRIDGE_PERSONAS,
   STANDARD_PERSONA,
