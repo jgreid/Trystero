@@ -128,10 +128,10 @@ describe('drivers attach the other table', () => {
     expect(withOtherTable(bridge, BOTS, deal(13))).toEqual(deal(13));
   });
 
-  it('a board the runner plays out is compared with the table, not zero', () => {
+  it('a board the runner plays out is compared with the field, not zero', () => {
     const s = playOut(bridgeImps, BOTS, deal(17), standardRngPool(17));
     if (s.phase.kind !== 'scoring') throw new Error('not scored');
-    expect((s.phase.result.breakdown[0] as { comparedWith?: string }).comparedWith).toBe('table');
+    expect((s.phase.result.breakdown[0] as { comparedWith?: string }).comparedWith).toBe('field');
   });
 });
 

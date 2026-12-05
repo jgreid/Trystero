@@ -9,7 +9,7 @@
 // views field by field): it says who made what, which tells a player how the
 // cards lie. Clients see it only through the scored hand's breakdown.
 
-import type { GameDef, HandState, Move, ReferenceResult } from './types.js';
+import type { GameDef, HandState, Move, ReferenceResult, ReferenceTableResult } from './types.js';
 import { applyMove } from './engine.js';
 
 /** Chooses the next move at the other table (`refDef` is the def it plays under). */
@@ -19,7 +19,7 @@ export type AsyncReferenceChooser = (refDef: GameDef, state: HandState) => Move 
 /** More moves than any hand needs (Bridge: 4 × 13 cards + a long auction). */
 const MOVE_CAP = 2_000;
 
-function resultOf(def: GameDef, scored: HandState): ReferenceResult {
+function resultOf(def: GameDef, scored: HandState): ReferenceTableResult {
   if (scored.phase.kind !== 'scoring') throw new Error('referenceTable: the other table did not finish');
   const ref = def.referenceTable!;
   return {
@@ -61,6 +61,43 @@ export async function playReferenceTableAsync(
     state = applyMove(ref.def, state, await choose(ref.def, state));
   }
   return resultOf(def, state);
+}
+
+/** How many tables a def's field has (`referenceTable.fieldSize`, at least 1). */
+export function fieldSizeOf(def: GameDef): number {
+  return Math.max(1, Math.floor(def.referenceTable?.fieldSize ?? 1));
+}
+
+/**
+ * Play the field: `size` other tables, table `k` with `chooserFor(k)`, and
+ * gather them into one result (the first table at the top level, every table
+ * in `field`). A field of one is exactly `playReferenceTable`, no `field`.
+ */
+export function playReferenceField(
+  def: GameDef,
+  dealt: HandState,
+  size: number,
+  chooserFor: (table: number) => ReferenceChooser,
+): ReferenceResult {
+  const tables: ReferenceTableResult[] = [];
+  for (let k = 0; k < Math.max(1, size); k++) tables.push(playReferenceTable(def, dealt, chooserFor(k)));
+  return fieldResult(tables);
+}
+
+/** One result from the tables played, the first at the top level. */
+export function fieldResult(tables: readonly ReferenceTableResult[]): ReferenceResult {
+  const head = tables[0];
+  if (head === undefined) throw new Error('fieldResult: no tables');
+  return tables.length === 1 ? head : { ...head, field: tables };
+}
+
+/**
+ * The seed for table `k` of the field: table 0 is `referenceSeed` itself (so
+ * a one-table def and the head of a field play exactly as before), the others
+ * step away from it by a large odd constant.
+ */
+export function fieldSeed(dealt: HandState, table: number): number {
+  return (referenceSeed(dealt) + Math.imul(table, 0x9e3779b1)) >>> 0;
 }
 
 /** `dealt` with the other table's result stamped on it; unchanged for a def without one. */

@@ -10,6 +10,75 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Changed — Bridge: IMPs against a field of bot tables (2026-12-05)
+
+- **Every Bridge (Teams) board and the daily board are now scored against a
+  field**, not one other table (Teams) or par alone (daily). Jeff asked for
+  it: "score IMPs based on multiple simulated plays of the hand, that's a
+  more realistic and accurate way". The deal is played at **nine** bot tables
+  and your N-S result is **cross-IMPed** against each (`crossImps` in
+  `modules/scoring.ts`: whole IMPs per table, averaged, to one decimal), so a
+  board reads in tenths, as on BBO. Cross-IMPs rather than Butler (IMPs
+  against the field's average score) because one wild table, a bot going for
+  1100, can move a cross-IMP score by at most 24/9 IMPs, but drags a Butler
+  average for everyone.
+- **A field that actually varies.** Identical bots on one deal reach the
+  same contract nearly every time, and the auction is where most IMPs are.
+  So each table seats its pairs with one of the three Bridge personas
+  (`bots/fieldStyles.ts`): Standard, Dasher (light openings, thin games) and
+  Anchor (sound values), every N-S style against every E-W style once. Nine
+  is that grid exactly, so the field leans neither way. A persona replaces
+  only the auction policy (`chooseCall`). Table 0 is the old other table
+  exactly: the same seed and the same lineup.
+- **Why nine.** A Strategist table costs about 3.3 s in Node (DDS play). Nine
+  tables are about 30 s on the other-table worker, hidden behind the minutes
+  a person spends bidding and playing a board, and they cut the noise of one
+  other table to a third (1/√9). Tactician fields (the server and the sim
+  runner) cost about 15 ms in all.
+- **Engine seam.** `GameDef.referenceTable.fieldSize` (Bridge (Teams): 9,
+  `BRIDGE_FIELD_SIZE`); `ReferenceResult.field` holds every table, the first
+  also at the top level, so an old save with one table still scores against
+  that table (`comparedWith: 'table'`). `core/reference.ts` adds
+  `playReferenceField`, `fieldResult` and `fieldSeed` (table 0 keeps
+  `referenceSeed`); `sim/runner.ts`'s `otherTableResult` plays the whole
+  field, so every driver (useMatch's worker, InProcessServer, the Worker's
+  MatchRoom, the sim runner) gets it with no change of its own.
+- **What you see.** The hand summary lists the field's results, the same
+  result counted once ("4♠ by S, 10 tricks, +620 N-S ×4"), and the IMPs
+  against the field. The daily card's headline is IMPs against the field,
+  with the field's results and par (and IMPs against par) beneath; the share
+  line says "vs a 9-table field". The field is the same for everyone: its
+  streams come from the deal. A result saved before today still reads
+  against par. Rules text and the game catalog say "nine other tables".
+- **Lab (Bridge (Teams), four Tacticians, 60 matches): before, every board
+  was flat.** Identical Tacticians at the one other table bid and played
+  exactly as the table did, so the baseline read 0 lead changes, 0 winning
+  margin and 100 % "comebacks" (every match a tie). Against the styled field:
+  1.90 ± 0.28 lead changes a match, a 26.6 % ± 5.3 % winning margin, 33 % ±
+  12 % comebacks, and consequential plays up from 11.0 % to 14.3 % ± 0.7 % (an
+  overtrick now moves IMPs against some table). `lab/baselines/bridgeImps.json`
+  is re-recorded for that. The lab for this game now takes ~12 min (the
+  Forecaster plays nine extra tables a deal); the weekly job's note says so.
+- **Measured on 40 deals with four Strategists** (nine-table field, plus one
+  more Strategist table as "you"): the field reached more than one result on
+  38 of 40 deals (3.2 different results on average). Against one other table
+  23 of the 40 boards were flat; the IMPs you would score against one table
+  versus another of the field differ by 2.2 IMPs on average (SD per deal), and
+  on 4 deals one table and the field disagreed on who won the board. A field
+  of nine takes 26.5 s on average (54 s at most) per deal on one core.
+- The eight `bridgeImps` rows of `tests/botTrajectory.test.ts` were
+  re-recorded on purpose: the moves are unchanged, the hand scores are not.
+
+- `tests/smoke.test.ts` holds the number of TABLES a Teams config plays at its old
+  50 (5 deals × 10 tables, not 25 × 2): every table is still a whole hand, and
+  Teams × Forecaster stays inside the slow project's budget (28 s, was 134 s).
+
+Covered by `tests/bridgeField.test.ts` (cross-IMPs, the style grid, field
+seeds, the runner playing nine tables with the head table unchanged, field
+scoring and the one-table fallback, grouping, the daily field score and share
+line) and the updated `tests/bridgeTeams.test.ts`,
+`tests/server/inProcessServer.test.ts` and `tests/ui/otherTable.test.tsx`.
+
 ### Added — Five Hundred, the twelfth game (2026-12-05)
 
 - **Five Hundred** (`games/fiveHundred.ts`, `modules/fiveHundred.ts`): the
