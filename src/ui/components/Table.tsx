@@ -13,15 +13,17 @@
 // useRemoteMatch's reconstructed HandState) without coupling to local-mode
 // useMatch internals.
 
+import type { ReactNode } from 'react';
 import type { GameId } from '../data/gameCatalog.js';
 import type { SeatPosition } from '../data/seatPosition.js';
 import { STRATEGY_META } from '../data/strategyMeta.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
 import { controllerOf } from '../../core/types.js';
-import type { Card, CompletedTrick, HandState, SeatIndex, SeatTuple } from '../../core/types.js';
+import type { Card, CompletedTrick, GameDef, HandState, SeatIndex, SeatTuple } from '../../core/types.js';
 import type { SeatPresence } from '../../wire/types.js';
 import { BidBadge } from './BidBadge.js';
 import { BotPanel, PresenceChip } from './BotPanel.js';
+import { DummyHand } from './DummyHand.js';
 import { MiniCard } from './MiniCard.js';
 import type { Speech } from './SpeechBubble.js';
 import { TrickArea } from './TrickArea.js';
@@ -53,6 +55,16 @@ export interface TableProps {
   readonly seatSpeech: readonly (Speech | null)[];
   /** Remote mode: who is behind each seat (see wire `SeatPresence`). Absent locally. */
   readonly presence?: SeatTuple<SeatPresence>;
+  /** Bridge: lets the exposed dummy, drawn in its own seat, be played by a declaring viewer. */
+  readonly dummyPlay?: DummyPlay;
+}
+
+/** What the felt needs to make the dummy playable: the declarer plays it on the dummy's turn. */
+export interface DummyPlay {
+  readonly def: GameDef;
+  /** The table is free for a move (no summary, no held trick, no move in flight). */
+  readonly enabled: boolean;
+  readonly onPlay: (card: Card) => void;
 }
 
 export function Table({
@@ -72,6 +84,7 @@ export function Table({
   showAllHands,
   seatSpeech,
   presence,
+  dummyPlay,
 }: TableProps) {
   const activeSeat = activeSeatOf(hand);
   // Knockout Whist: a seat dealt no cards this hand is out.
@@ -87,6 +100,10 @@ export function Table({
     east: ((viewerSeat + 3) % 4) as SeatIndex,
   };
 
+  // Bridge: the exposed dummy sits face-up in its own seat once the opening
+  // lead is made. A viewer who IS the dummy already has these cards in the fan.
+  const dummySeat = hand.phase.kind === 'playing' ? (hand.exposedSeat ?? null) : null;
+
   // "Show all hands" (local observation/debug aid): reveal the three OPPONENT
   // seats' cards face-up (the viewer's own hand is already the fan below the
   // felt). Only ever true in local mode, where `hand.hands` holds real cards;
@@ -98,7 +115,23 @@ export function Table({
   // observation aid meant for solo-vs-bots watching; SettingsModal's toggle warns
   // when it's enabled alongside more than one human seat.
   const revealFor = (seat: SeatIndex): readonly Card[] | null =>
-    showAllHands && seat !== viewerSeat ? hand.hands[seat] : null;
+    showAllHands && seat !== viewerSeat && seat !== dummySeat ? hand.hands[seat] : null;
+
+  const contract = hand.contract ?? null;
+  const viewerIsDeclarer = contract !== null && contract.declarer === viewerSeat;
+  const dummyAt = (seat: SeatIndex) =>
+    dummySeat === seat && seat !== viewerSeat && dummyPlay !== undefined ? (
+      <DummyHand
+        def={dummyPlay.def}
+        state={hand}
+        dummySeat={seat}
+        dummyName={playerNames[seat]}
+        enabled={viewerIsDeclarer && dummyPlay.enabled}
+        viewerIsDeclarer={viewerIsDeclarer}
+        {...(contract ? { declarerName: playerNames[contract.declarer] } : {})}
+        {...(viewerIsDeclarer ? { onPlay: dummyPlay.onPlay } : {})}
+      />
+    ) : null;
 
   // "Trick N / total" — V3 parity (artifact:6798-6804). During the hold, show
   // the trick that's still on screen (don't preview the next one); during
@@ -147,6 +180,7 @@ export function Table({
           revealCards={revealFor(seatAt.north)}
           {...presenceAt(seatAt.north)}
           out={isOut(seatAt.north)}
+          exposed={dummyAt(seatAt.north)}
         />
       </div>
 
@@ -167,6 +201,7 @@ export function Table({
           revealCards={revealFor(seatAt.west)}
           {...presenceAt(seatAt.west)}
           out={isOut(seatAt.west)}
+          exposed={dummyAt(seatAt.west)}
         />
       </div>
 
@@ -222,6 +257,7 @@ export function Table({
           revealCards={revealFor(seatAt.east)}
           {...presenceAt(seatAt.east)}
           out={isOut(seatAt.east)}
+          exposed={dummyAt(seatAt.east)}
         />
       </div>
 
@@ -312,8 +348,11 @@ function SeatSlot({
   revealCards,
   presence,
   out,
+  exposed,
 }: {
   readonly out?: boolean;
+  /** Bridge: the face-up dummy, drawn inside this seat's panel. */
+  readonly exposed?: ReactNode;
   readonly seat: SeatIndex;
   readonly playerNames: readonly [string, string, string, string];
   readonly scores: readonly [number, number, number, number];
@@ -346,6 +385,7 @@ function SeatSlot({
         speech={speech}
         {...(presence !== undefined ? { presence } : {})}
         {...(out ? { out } : {})}
+        {...(exposed ? { exposed } : {})}
       />
       {hasBidding && (
         <div

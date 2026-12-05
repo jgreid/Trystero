@@ -9,7 +9,7 @@
 // side as compact panels above the trick area.
 
 import type { SeatPosition } from '../data/seatPosition.js';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { SeatPresence } from '../../wire/types.js';
 import { SpeechBubble, type Speech } from './SpeechBubble.js';
 import { formatScore } from '../data/formatScore.js';
@@ -29,6 +29,11 @@ export interface BotPanelProps {
   readonly presence?: SeatPresence;
   /** Knockout Whist: the seat sits this hand out (knocked out). Dimmed, with an "out" chip. */
   readonly out?: boolean;
+  /**
+   * A face-up hand drawn in place of the face-down stack (Bridge's dummy once
+   * the opening lead is made). Shown at every width, the speech bubble dropped.
+   */
+  readonly exposed?: ReactNode;
 }
 
 const ACTIVE_GLOW =
@@ -64,6 +69,7 @@ function VerticalPanel({
   speech,
   presence,
   out,
+  exposed,
 }: BotPanelProps) {
   return (
     <div
@@ -97,14 +103,18 @@ function VerticalPanel({
         {isDealer && <DealerChip />}
         {isActive && <ActiveDot />}
       </div>
-      {speech !== undefined && (
+      {exposed === undefined && speech !== undefined && (
         <div className="t-hide-phone">
           <SpeechBubble speech={speech} />
         </div>
       )}
-      <div className="t-hide-phone flex min-h-0 flex-1 flex-col">
-        <FaceDownStack count={handCount} />
-      </div>
+      {exposed !== undefined ? (
+        <div className="flex min-h-0 flex-1 flex-col">{exposed}</div>
+      ) : (
+        <div className="t-hide-phone flex min-h-0 flex-1 flex-col">
+          <FaceDownStack count={handCount} />
+        </div>
+      )}
       <div className="flex flex-wrap items-baseline gap-x-2">
         <TrickCount value={tricksWon} />
         <CardCount value={handCount} />
@@ -133,6 +143,7 @@ function HorizontalPanel({
   speech,
   presence,
   out,
+  exposed,
 }: BotPanelProps) {
   return (
     <div
@@ -167,15 +178,18 @@ function HorizontalPanel({
           </div>
         </div>
       </div>
-      {speech !== undefined && (
+      {exposed === undefined && speech !== undefined && (
         <div className="t-hide-phone mt-1">
           <SpeechBubble speech={speech} />
         </div>
       )}
+      {exposed}
       <div className="mt-2 flex flex-1 flex-wrap items-center gap-3">
-        <span className="t-hide-phone">
-          <FaceDownStack count={handCount} horizontal />
-        </span>
+        {exposed === undefined && (
+          <span className="t-hide-phone">
+            <FaceDownStack count={handCount} horizontal />
+          </span>
+        )}
         <TrickCount value={tricksWon} />
         <CardCount value={handCount} />
         {isActive && handCount > 0 && (

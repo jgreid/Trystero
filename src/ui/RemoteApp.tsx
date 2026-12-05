@@ -675,6 +675,7 @@ function RemoteBoard({
             showAllHands={false}
             seatSpeech={[null, null, null, null]}
             {...(presence ? { presence } : {})}
+            dummyPlay={{ def, enabled: tableFree, onPlay }}
           />
         </main>
         <Sidebar
@@ -742,7 +743,6 @@ function RemoteBoard({
           passing={action.isPassing && !inFlight}
           onPass={onPass}
           canPlay={action.isPlaying && tableFree}
-          canPlayDummy={tableFree}
           onPlay={onPlay}
         />
       )}

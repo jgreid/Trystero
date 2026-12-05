@@ -10,6 +10,19 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Changed — Bridge: the dummy sits in its own seat (2026-12-05)
+
+- Once the opening lead is made, the dummy's cards are drawn face-up inside
+  the dummy's seat on the felt (north when you declare, west or east when you
+  defend), in place of its face-down stack, laid out like a bridge diagram:
+  one row per suit, spades first, high cards first. It used to sit in the dock
+  above your own hand, where it read as a second hand of yours (Jeff, from
+  play). The declarer plays it there on the dummy's turn; the legal cards are
+  outlined in gold. It fits the narrow side columns and the phone layout.
+  `Table` takes a `dummyPlay` prop in both apps; `BotPanel` an `exposed` hand.
+  Covered by `tests/ui/tableShell.test.tsx` (which seat holds the dummy, the
+  declarer plays it, a defender cannot, the dock no longer shows it) and the
+  Bridge e2e specs.
 ### Fixed — the deploy of 2026-12-05 failed its bundle budget
 
 - The Settings modal budget is 6 KB gz (was 5). A deployed build inlines

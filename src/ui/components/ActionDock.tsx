@@ -1,6 +1,7 @@
 // What the viewer acts with, the same in both apps (E10): the bid / call
-// pickers, and the dock under the felt — the Hearts pass picker, Bridge's
-// dummy (and, for a human dummy, the bot declarer's cards), the hand fan.
+// pickers, and the dock under the felt — the Hearts pass picker, for a human
+// Bridge dummy the bot declarer's cards, the hand fan. (The dummy itself is
+// drawn in its own seat on the felt: Table.)
 // Below 768 px the dock sticks to the bottom of the viewport (`t-fan-dock`,
 // theme.css), so the cards are always in reach.
 
@@ -10,7 +11,6 @@ import { handCountsBySeat, passReceiverName } from '../data/tableCounts.js';
 import { AuctionBox } from './AuctionBox.js';
 import { BidPicker } from './BidPicker.js';
 import { DeclarerPeek } from './DeclarerPeek.js';
-import { DummyHand } from './DummyHand.js';
 import { HandFan } from './HandFan.js';
 import { PassPicker } from './PassPicker.js';
 import { TrumpPicker } from './TrumpPicker.js';
@@ -89,8 +89,6 @@ interface ActionDockProps {
   readonly onPass: (cards: readonly Card[]) => void;
   /** Cards may be played now (the viewer's turn, nothing holding the table). */
   readonly canPlay: boolean;
-  /** The dummy's cards may be played now — by the declarer, when it is the dummy's turn. */
-  readonly canPlayDummy: boolean;
   readonly onPlay: (card: Card) => void;
   /** The declarer is a bot: a human dummy follows the play on the declarer's cards. */
   readonly declarerIsBot?: boolean;
@@ -107,7 +105,6 @@ export function ActionDock({
   passing,
   onPass,
   canPlay,
-  canPlayDummy,
   onPlay,
   declarerIsBot = false,
 }: ActionDockProps) {
@@ -134,22 +131,6 @@ export function ActionDock({
             />
           )}
         </div>
-      )}
-      {/* Bridge: the exposed dummy, face-up to all once the opening lead is
-          made; interactive only for the declarer (HandFan further restricts
-          to the dummy's turn). When the VIEWER is the dummy this would repeat
-          their own hand (the fan below), so it is left out. */}
-      {dummySeat !== null && dummySeat !== viewerSeat && (
-        <DummyHand
-          def={def}
-          state={hand}
-          dummySeat={dummySeat}
-          dummyName={playerNames[dummySeat]}
-          enabled={viewerIsDeclarer && canPlayDummy}
-          viewerIsDeclarer={viewerIsDeclarer}
-          {...(contract ? { declarerName: playerNames[contract.declarer] } : {})}
-          {...(viewerIsDeclarer ? { onPlay } : {})}
-        />
       )}
       {/* Bridge: a human dummy watches their bot partner play; show the
           declarer's cards face-up (read-only). Only for a bot declarer: a
