@@ -14,13 +14,41 @@ const SHOW_TESTER_GUIDE = reportTarget(BUILT_IN_REPORT_TO).kind === 'github';
 export function PickerStage({
   onSelect,
   onClose,
+  friends = false,
+  onChooseFriends,
 }: {
   readonly onSelect: (id: GameId) => void;
   readonly onClose?: () => void;
+  /** "Play with friends" chosen on this screen: the next intro opens its friends box. */
+  readonly friends?: boolean;
+  /** Present when the build has a lobby: offers bots / friends up front. */
+  readonly onChooseFriends?: (friends: boolean) => void;
 }) {
   return (
     <Modal {...(onClose ? { onClose } : {})} ariaLabel="Trystero — pick a game" maxWidth={620}>
       <Brand />
+      {onChooseFriends !== undefined && (
+        <div className="mb-4 flex justify-center gap-2" role="group" aria-label="Who are you playing with?">
+          {([false, true] as const).map((f) => (
+            <button
+              key={String(f)}
+              type="button"
+              aria-pressed={friends === f}
+              onClick={() => onChooseFriends(f)}
+              className="t-hover-fill min-h-11 rounded-md border px-4 text-xs font-semibold uppercase tracking-widest"
+              style={{
+                background: friends === f ? 'var(--t-border-soft)' : 'transparent',
+                color: friends === f ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
+                borderColor: friends === f ? 'var(--t-gold)' : 'var(--t-border-mid)',
+                fontFamily: 'Outfit, sans-serif',
+                letterSpacing: '0.18em',
+              }}
+            >
+              {f ? 'Play with friends' : 'Play the bots'}
+            </button>
+          ))}
+        </div>
+      )}
       <div
         className="mb-3 text-center uppercase"
         style={{
@@ -31,7 +59,7 @@ export function PickerStage({
           fontWeight: 600,
         }}
       >
-        pick a game
+        {friends ? 'pick a game to play with friends' : 'pick a game'}
       </div>
 
       <div className="mb-6 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
