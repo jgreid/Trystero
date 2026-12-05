@@ -6,6 +6,9 @@
 //   GET  /api/lobby/create-match?game=X&bots=N     → { matchId, url, game, bots }
 //   GET  /match/:gameId/:matchId/ws?playerId=…     → WebSocket upgrade
 //   POST /admin/purge?game=X&match=Y               → 204 (Bearer ADMIN_TOKEN; absent without it)
+//   POST /api/feedback                             → 204 (a tester's thumbs up/down, src/wire/feedback.ts)
+//   GET  /admin/feedback[?format=csv][&game=X]     → summary + entries, or CSV (Bearer ADMIN_TOKEN)
+//   DELETE /admin/feedback                         → 204, every entry gone (Bearer ADMIN_TOKEN)
 //
 // `bots` (0–3, default 0) reserves seats for server-side bot fill: the DO
 // seats that many bots after the first human joins, so a lone browser can
@@ -26,18 +29,34 @@
 // hand against `wrangler dev`). create-match and the upgrade route are both
 // rate-limited per IP.
 //
+// Feedback: the hand summary's "how was that hand?" thumbs post here from an
+// allowlisted origin (rate-limited per IP, body capped, validated by
+// parseFeedback), and the FeedbackLog Durable Object keeps them. Reading them
+// back needs ADMIN_TOKEN, like purge; the UI's `?feedback` page does that
+// read for Jeff (docs/RUNBOOK.md "Playtest feedback").
+//
 // Logs (D6): one structured line per create-match and per upgrade (see
 // log.ts); the room logs sockets and handshakes. docs/RUNBOOK.md reads them.
 
 import { MatchRoom, parseBotCount } from './MatchRoom.js';
+import { FeedbackLog } from './FeedbackLog.js';
+import {
+  MAX_FEEDBACK_BODY_BYTES,
+  feedbackCsv,
+  parseFeedback,
+  summarizeFeedback,
+  type FeedbackEntry,
+} from '../../src/wire/feedback.js';
 import { gameById } from '../../src/games/index.js';
 import { MAX_IDENTITY_LENGTH } from '../../src/wire/types.js';
 import { logEvent, playerTag } from './log.js';
 
-export { MatchRoom };
+export { MatchRoom, FeedbackLog };
 
 export interface Env {
   readonly MATCH_ROOM: DurableObjectNamespace;
+  /** The playtest feedback store (FeedbackLog.ts). Unbound, the feedback routes 404. */
+  readonly FEEDBACK_LOG?: DurableObjectNamespace;
   /**
    * Comma-separated origin allowlist (e.g. "https://app.example,https://staging.example").
    * CORS echoes only allowlisted origins and the WS upgrade rejects others
@@ -52,14 +71,15 @@ export interface Env {
   /** Build identity for /healthz, passed by deploy.yml with `--var`. */
   readonly APP_VERSION?: string;
   readonly GIT_SHA?: string;
-  /** Bearer token for /admin/purge. Unset (the default) disables the route. */
+  /** Bearer token for /admin/purge and reading /admin/feedback. Unset (the default) disables both. */
   readonly ADMIN_TOKEN?: string;
 }
 
 export const isDevMode = (env: { readonly DEV_MODE?: string }): boolean => env.DEV_MODE === '1';
 
-const CORS_METHODS = 'GET, OPTIONS';
-const CORS_ALLOW_HEADERS = 'Content-Type';
+const CORS_METHODS = 'GET, POST, DELETE, OPTIONS';
+// Authorization: the `?feedback` page reads /admin/feedback with the admin token.
+const CORS_ALLOW_HEADERS = 'Content-Type, Authorization';
 
 /**
  * The origin policy: a list of allowed origins, '*' (DEV_MODE with no list),
@@ -162,6 +182,11 @@ export const UPGRADE_LIMIT = 60;
 const UPGRADE_WINDOW_MS = 60_000;
 export const createMatchLimiter = new RateLimiter(CREATE_MATCH_LIMIT, CREATE_MATCH_WINDOW_MS);
 export const upgradeLimiter = new RateLimiter(UPGRADE_LIMIT, UPGRADE_WINDOW_MS);
+/** Feedback posts per IP per minute: a thumb and a note per hand is two; a household is a few. */
+export const FEEDBACK_LIMIT = 20;
+export const feedbackLimiter = new RateLimiter(FEEDBACK_LIMIT, 60_000);
+/** The one FeedbackLog instance's name. */
+export const FEEDBACK_LOG_NAME = 'feedback';
 
 function clientIp(request: Request): string {
   return (
@@ -195,6 +220,14 @@ export default {
 
     if (path === '/admin/purge') {
       return handlePurge(url, request, env);
+    }
+
+    if (path === '/api/feedback') {
+      return handleFeedback(request, env, cors);
+    }
+
+    if (path === '/admin/feedback') {
+      return handleFeedbackAdmin(url, request, env, cors);
     }
 
     const parsed = parseMatchPath(path);
@@ -362,6 +395,91 @@ async function handlePurge(url: URL, request: Request, env: Env): Promise<Respon
   const res = await stub.fetch(new Request('https://do/purge', { method: 'POST' }));
   logEvent('purge', { ray: request.headers.get('CF-Ray'), room: `${game}:${match}`, status: res.status });
   return new Response(null, { status: res.ok ? 204 : 500 });
+}
+
+/** Store one tester's feedback (src/wire/feedback.ts) in the FeedbackLog. */
+async function handleFeedback(request: Request, env: Env, cors: Record<string, string>): Promise<Response> {
+  const store = env.FEEDBACK_LOG;
+  if (store === undefined) return new Response('not found', { status: 404, headers: cors });
+  if (request.method !== 'POST') return new Response('method not allowed', { status: 405, headers: cors });
+  // A browser always sends Origin on a cross-origin POST; only the UI's may write.
+  if (!isOriginAllowed(request.headers.get('Origin'), env)) {
+    return new Response('forbidden origin', { status: 403, headers: cors });
+  }
+  if (!feedbackLimiter.hit(clientIp(request))) {
+    return new Response('rate limited', { status: 429, headers: { ...cors, 'Retry-After': '60' } });
+  }
+  const declared = Number(request.headers.get('Content-Length') ?? 0);
+  if (declared > MAX_FEEDBACK_BODY_BYTES) return new Response('too large', { status: 413, headers: cors });
+  const text = await request.text();
+  if (text.length > MAX_FEEDBACK_BODY_BYTES) return new Response('too large', { status: 413, headers: cors });
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return new Response('bad json', { status: 400, headers: cors });
+  }
+  const parsed = parseFeedback(body);
+  if (!parsed.ok) return new Response(parsed.error, { status: 400, headers: cors });
+  if (gameById(parsed.value.game) === null) return new Response('unknown game', { status: 400, headers: cors });
+  const stub = store.get(store.idFromName(FEEDBACK_LOG_NAME));
+  const res = await stub.fetch(
+    new Request('https://do/add', { method: 'POST', body: JSON.stringify(parsed.value) }),
+  );
+  logEvent('feedback', {
+    ray: request.headers.get('CF-Ray'),
+    game: parsed.value.game,
+    kind: parsed.value.kind,
+    verdict: parsed.value.verdict,
+    note: parsed.value.comment !== undefined,
+    status: res.status,
+  });
+  return new Response(null, { status: res.ok ? 204 : res.status, headers: cors });
+}
+
+/**
+ * Read the feedback back (GET: a summary per game and per table make-up plus
+ * every entry, or `?format=csv`; `?game=X` narrows it) or clear it (DELETE).
+ * Like purge, it exists only when ADMIN_TOKEN is set and needs it as a
+ * Bearer token. CORS applies so the UI's `?feedback` page can read it.
+ */
+async function handleFeedbackAdmin(
+  url: URL,
+  request: Request,
+  env: Env,
+  cors: Record<string, string>,
+): Promise<Response> {
+  const token = env.ADMIN_TOKEN;
+  const store = env.FEEDBACK_LOG;
+  if (!token || store === undefined) return new Response('not found', { status: 404, headers: cors });
+  if (request.method !== 'GET' && request.method !== 'DELETE') {
+    return new Response('method not allowed', { status: 405, headers: cors });
+  }
+  if (!timingSafeEqual(request.headers.get('Authorization') ?? '', `Bearer ${token}`)) {
+    logEvent('feedback-admin', { ray: request.headers.get('CF-Ray'), status: 401 });
+    return new Response('unauthorized', { status: 401, headers: cors });
+  }
+  const stub = store.get(store.idFromName(FEEDBACK_LOG_NAME));
+  if (request.method === 'DELETE') {
+    const res = await stub.fetch(new Request('https://do/clear', { method: 'POST' }));
+    logEvent('feedback-admin', { ray: request.headers.get('CF-Ray'), action: 'clear', status: res.status });
+    return new Response(null, { status: res.ok ? 204 : 500, headers: cors });
+  }
+  const res = await stub.fetch(new Request('https://do/list'));
+  if (!res.ok) return new Response('could not read feedback', { status: 500, headers: cors });
+  const all = (await res.json()) as FeedbackEntry[];
+  const game = url.searchParams.get('game');
+  const entries = game ? all.filter((e) => e.game === game) : all;
+  if (url.searchParams.get('format') === 'csv') {
+    return new Response(feedbackCsv(entries), {
+      headers: {
+        ...cors,
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="trystero-feedback.csv"',
+      },
+    });
+  }
+  return jsonResponse({ summary: summarizeFeedback(entries), entries }, 200, cors);
 }
 
 /** Constant-time string comparison (length leaks; content does not). */

@@ -91,6 +91,7 @@ import { PHONE_MEDIA_QUERY, useMediaQuery } from './hooks/useMediaQuery.js';
 import { botCountFromRoomUrl, createRemoteMatch, lobbyBaseForRoom } from './data/lobby.js';
 import { remoteActionState, remoteSeatNames, remoteSeatStrategies } from './data/remoteView.js';
 import { HandSummaryModal } from './components/HandSummaryModal.js';
+import { feedbackEndpoint } from './data/feedback.js';
 import { LiveAnnouncer } from './components/LiveAnnouncer.js';
 import { AppShell, Notice } from './components/AppShell.js';
 import { Header, HeaderButton } from './components/Header.js';
@@ -440,6 +441,8 @@ function RemoteSession({
   const showSummary =
     scoring && summaryMatch !== null && !trickHoldActive && summaryDismissedAt !== stateVersion;
   const playerNames = remoteSeatNames(seat, seatNames);
+  // The playtest thumbs go to this room's own Worker; a spectator isn't asked.
+  const feedbackTo = seat === null ? null : feedbackEndpoint(lobbyBaseForRoom(settings.remoteUrl) ?? '');
 
   return (
     <RemoteFrame
@@ -557,6 +560,24 @@ function RemoteSession({
           winnerSeats={summaryMatch.winners}
           hand={hand}
           {...(seat !== null ? { viewerSeat: seat } : {})}
+          {...(feedbackTo !== null && seat !== null
+            ? {
+                feedback: {
+                  endpoint: feedbackTo,
+                  context: {
+                    kind: matchOver ? 'match' : 'hand',
+                    game: gameId,
+                    mode: 'remote',
+                    options: { target: summaryMatch.targetScore, bots: botCountFromRoomUrl(settings.remoteUrl) },
+                    seat,
+                    hand: summaryMatch.handNumber,
+                    handScores: [...hand.phase.result.handScores],
+                    scores: [...summaryMatch.cumulativeScores],
+                    ...(settings.remoteName.trim() !== '' ? { name: settings.remoteName } : {}),
+                  },
+                },
+              }
+            : {})}
           continueLabel={matchOver ? 'Close' : 'Dismiss'}
           onContinue={() => setSummaryDismissedAt(stateVersion)}
         />

@@ -221,6 +221,32 @@ Without `ADMIN_TOKEN` the route does not exist (`404`); a wrong token is
 delete `500`. The purge shows in the tail as `purge` (the Worker, with the
 status) and `room-purged` (`reason: admin`).
 
+## Playtest feedback
+
+Testers' **How was that hand? 👍 👎** (and their optional notes) are stored
+by the Worker's `FeedbackLog` Durable Object. Reading them needs
+`ADMIN_TOKEN` set as above (`npx wrangler secret put ADMIN_TOKEN`, per
+environment); without it the read route does not exist, though testers can
+still send.
+
+- **In the browser:** open the UI with `?feedback`
+  (e.g. `https://trystero-ui.pages.dev/?feedback`), paste the token, **load**.
+  It shows totals, thumbs and "liked" per game and per table make-up (which
+  bots were playing), and every note, newest first; **download CSV** for a
+  spreadsheet; **clear all** after a round of testing (download first).
+- **From a shell:**
+
+```sh
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<worker-host>/admin/feedback"            # JSON: summary + entries
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<worker-host>/admin/feedback?format=csv&game=hearts"
+curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "https://<worker-host>/admin/feedback"  # clear
+```
+
+Each send logs a `feedback` line (game, kind, verdict, whether it had a
+note, status); reads and clears log `feedback-admin`. The store holds 20,000
+entries, then answers new ones `507` until it is cleared. A tester's id is a
+random per-browser tag, and their name is there only if they set one.
+
 ## Rolling back
 
 Redeploy an earlier tag: in the Deploy workflow's "Run workflow" dialog, pick

@@ -75,6 +75,7 @@ src/ui/
     ├── tableCounts.ts       tricksWonBySeat, handCountsBySeat, passReceiverName
     ├── remoteTransport.ts   WebSocket browser transport (RemoteTransport)
     ├── remoteView.ts        remote view-model: seat names (from the wire, or "Seat N"), seat strategies, turn gating
+    ├── feedback.ts          playtest 👍 👎: the Worker endpoint, an anonymous tester id, the send
     ├── seatPosition.ts      seat↔compass mapping (rotates with viewer)
     ├── handoff.ts           hot-seat state-machine (pure)
     ├── strategyMeta.ts      strategyId → short label + tooltip
