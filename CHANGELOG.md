@@ -10,6 +10,15 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Changed — shorter bidding buttons (2026-12-05)
+
+The bid buttons were tall enough to dominate the side panel. Bridge and Five
+Hundred's bidding box, the number bids (Oh Hell, Wizard, Spades) and the
+trump-call buttons (Euchre, Knockout Whist, Five Hundred's kitty) are about
+40 % shorter with a mouse (Bridge 43 → 26 px, the others 34 → 20 px). On a
+touch screen they keep 28 px (`pointer-coarse`), the floor for an easy tap.
+The e2e suite (mobile layout included) passes unchanged.
+
 ### Changed — each game's bot code loads when the game is picked (2026-12-05)
 
 The bot worker, the reference-table worker and the main thread each carried
