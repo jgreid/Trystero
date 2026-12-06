@@ -29,6 +29,8 @@ import { MiniCard } from './MiniCard.js';
 import type { Speech } from './SpeechBubble.js';
 import { TrickArea } from './TrickArea.js';
 
+const STRAIN_GLYPH = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠', notrump: 'NT' } as const;
+
 const SEAT_LABEL: Record<SeatPosition, string> = {
   south: 'S',
   west: 'W',
@@ -58,6 +60,11 @@ export interface TableProps {
   readonly presence?: SeatTuple<SeatPresence>;
   /** Bridge: lets the exposed dummy, drawn in its own seat, be played by a declaring viewer. */
   readonly dummyPlay?: DummyPlay;
+  /**
+   * Bridge: each seat's bid card. `label` is the short system name shown on the
+   * seat ("SA"); null hides the button for that seat. `open` shows the card.
+   */
+  readonly bidCards?: { readonly label: (seat: SeatIndex) => string | null; readonly open: (seat: SeatIndex) => void };
 }
 
 /** What the felt needs to make the dummy playable: the declarer plays it on the dummy's turn. */
@@ -86,6 +93,7 @@ export function Table({
   seatSpeech,
   presence,
   dummyPlay,
+  bidCards,
 }: TableProps) {
   const activeSeat = activeSeatOf(hand);
   // Knockout Whist: a seat dealt no cards this hand is out.
@@ -139,6 +147,23 @@ export function Table({
   // when it's enabled alongside more than one human seat.
   const revealFor = (seat: SeatIndex): readonly Card[] | null =>
     showAllHands && seat !== viewerSeat && seat !== dummySeat ? hand.hands[seat] : null;
+
+  const cardButton = (seat: SeatIndex): ReactNode => {
+    const l = bidCards?.label(seat) ?? null;
+    if (!bidCards || l === null) return null;
+    return (
+      <button
+        type="button"
+        onClick={() => bidCards.open(seat)}
+        aria-label={`${playerNames[seat] === 'You' ? 'Your' : `${playerNames[seat]}'s`} bid card: ${l}`}
+        title="Bid card: what this seat's bids mean"
+        className="t-hover-fill rounded-sm border px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-widest"
+        style={{ borderColor: 'var(--t-gold)', color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
+      >
+        {l} card
+      </button>
+    );
+  };
 
   const contract = hand.contract ?? null;
   const viewerIsDeclarer = contract !== null && contract.declarer === viewerSeat;
@@ -205,6 +230,7 @@ export function Table({
           out={isOut(seatAt.north)}
           exposed={dummyAt(seatAt.north)}
           bidFlags={bidFlags(seatAt.north)}
+          cardButton={cardButton(seatAt.north)}
         />}
       </div>
 
@@ -227,6 +253,7 @@ export function Table({
           out={isOut(seatAt.west)}
           exposed={dummyAt(seatAt.west)}
           bidFlags={bidFlags(seatAt.west)}
+          cardButton={cardButton(seatAt.west)}
         />
       </div>
 
@@ -285,6 +312,7 @@ export function Table({
           out={isOut(seatAt.east)}
           exposed={dummyAt(seatAt.east)}
           bidFlags={bidFlags(seatAt.east)}
+          cardButton={cardButton(seatAt.east)}
         />
       </div>
 
@@ -319,6 +347,7 @@ export function Table({
             D
           </span>
         )}
+        {cardButton(seatAt.south)}
         {/* A spectator's south seat is somebody else's: show its presence too. */}
         {presence !== undefined && <PresenceChip presence={presence[seatAt.south]} />}
         {activeSeat === seatAt.south && (
@@ -344,6 +373,18 @@ export function Table({
         {hasBidding && (
           <span className="ml-2">
             <BidBadge bid={shownBids[seatAt.south] ?? null} tricks={tricksWon[seatAt.south]} variant="wide" {...bidFlags(seatAt.south)} />
+          </span>
+        )}
+        {/* Bridge: the contract stays in view on the felt (a phone's score
+            column is far below). */}
+        {contract !== null && (
+          <span
+            className="ml-2 text-[11px] font-semibold uppercase tracking-widest"
+            style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
+          >
+            {contract.level}
+            {STRAIN_GLYPH[contract.strain]}
+            {contract.doubling === 'doubled' ? 'X' : contract.doubling === 'redoubled' ? 'XX' : ''} by {playerNames[contract.declarer]} · needs {6 + contract.level}
           </span>
         )}
         {/* `.t-trick-counter`: pinned to the felt's top-left corner at ≥ 768 px;
@@ -379,7 +420,9 @@ function SeatSlot({
   out,
   exposed,
   bidFlags,
+  cardButton,
 }: {
+  readonly cardButton?: ReactNode;
   readonly out?: boolean;
   /** Ninety-Nine: the seat's bid is secret, or carries a declare / reveal premium. */
   readonly bidFlags?: { readonly hidden?: boolean; readonly premium?: Premium };
@@ -418,6 +461,7 @@ function SeatSlot({
         {...(presence !== undefined ? { presence } : {})}
         {...(out ? { out } : {})}
         {...(exposed ? { exposed } : {})}
+        {...(cardButton ? { cardButton } : {})}
       />
       {hasBidding && (
         <div

@@ -27,6 +27,11 @@ const STRAIN_WORD: Record<Strain, string> = {
   clubs: 'clubs', diamonds: 'diamonds', hearts: 'hearts', spades: 'spades', notrump: 'no-trump',
 };
 
+const SEAT_LETTER = ['S', 'W', 'N', 'E'] as const;
+const callText = (c: Call): string =>
+  c.kind === 'pass' ? 'P' : c.kind === 'double' ? 'X' : c.kind === 'redouble' ? 'XX' : `${c.level}${STRAINS.find((s) => s.strain === c.strain)!.glyph}`;
+const strainColorOr = (c: Extract<Call, { kind: 'bid' }>): string =>
+  c.strain === 'notrump' ? 'var(--t-gold-bright)' : SUIT_COLOR[c.strain as StandardSuit];
 const callKey = (c: Call): string => (c.kind === 'bid' ? `bid-${c.level}-${c.strain}` : c.kind);
 const glyphFor = (strain: Strain): string => STRAINS.find((s) => s.strain === strain)!.glyph;
 // Four-color glyphs so ♠ and ♣ never blur together on the small buttons; NT
@@ -57,6 +62,16 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
     const calls = [...phase.calls, { seat, call: preview }];
     return describeCall(calls, calls.length - 1, agreements, def.partnerships);
   }, [describeBid, describeCall, phase, preview, seat, agreements, def.partnerships]);
+  // What the most recent bid or double showed, under its side's system.
+  const lastMeaning = useMemo(() => {
+    if (!phase) return null;
+    let i = phase.calls.length - 1;
+    while (i >= 0 && phase.calls[i]!.call.kind === 'pass') i--;
+    if (i < 0) return null;
+    const c = phase.calls[i]!;
+    const text = describeBid ? (c.call.kind === 'bid' ? describeBid(c.call) : '') : describeCall?.(phase.calls, i, agreements, def.partnerships).text ?? '';
+    return text ? `${SEAT_LETTER[c.seat]} ${callText(c.call)}: ${text}` : null;
+  }, [describeBid, describeCall, phase, agreements, def.partnerships]);
   // The grid and the bare calls, from the game's own call list.
   const layout = useMemo(() => {
     const universe = def.auction?.calls;
@@ -114,10 +129,30 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
       >
         {label ?? 'your call'}
       </div>
-      <div className="text-[11px]" style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}>
-        contract:{' '}
-        <span style={{ color: 'var(--t-gold-mid)' }}>{contractLabel}</span>
-      </div>
+      {phase.calls.length === 0 ? (
+        <div className="text-[11px]" style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}>
+          you open the bidding
+        </div>
+      ) : (
+        // The auction so far and what the last real call showed, right above
+        // the buttons: on a phone the ledger is a long scroll away.
+        <div className="max-w-xs text-center text-[11px]" style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}>
+          <div aria-label="Auction so far">
+            {phase.calls.map((c, i) => (
+              <span key={i} className="whitespace-nowrap">
+                {i > 0 && ' · '}
+                {SEAT_LETTER[c.seat]} <span style={{ color: c.call.kind === 'bid' ? strainColorOr(c.call) : 'var(--t-text-fade)' }}>{callText(c.call)}</span>
+              </span>
+            ))}
+          </div>
+          {lastMeaning && (
+            <div className="mt-0.5" style={{ color: 'var(--t-text-3)', fontFamily: 'Outfit, sans-serif' }}>
+              {lastMeaning}
+            </div>
+          )}
+          <div className="sr-only">contract: {contractLabel}</div>
+        </div>
+      )}
 
       <div className="flex flex-col gap-1">
         {layout.levels.map((level) => (

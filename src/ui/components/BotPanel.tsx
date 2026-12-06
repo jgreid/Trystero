@@ -34,6 +34,8 @@ export interface BotPanelProps {
    * the opening lead is made). Shown at every width, the speech bubble dropped.
    */
   readonly exposed?: ReactNode;
+  /** Bridge: the seat's bid-card button; it stands where the bot-tier chip would. */
+  readonly cardButton?: ReactNode;
 }
 
 const ACTIVE_GLOW =
@@ -70,6 +72,7 @@ function VerticalPanel({
   presence,
   out,
   exposed,
+  cardButton,
 }: BotPanelProps) {
   return (
     <div
@@ -97,7 +100,7 @@ function VerticalPanel({
         {name}
       </div>
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
-        {strategyShort && <StrategyChip short={strategyShort} />}
+        {cardButton ?? (strategyShort && <StrategyChip short={strategyShort} />)}
         {presence !== undefined && <PresenceChip presence={presence} />}
         {out && <OutChip />}
         {isDealer && <DealerChip />}
@@ -144,6 +147,7 @@ function HorizontalPanel({
   presence,
   out,
   exposed,
+  cardButton,
 }: BotPanelProps) {
   return (
     <div
@@ -167,7 +171,7 @@ function HorizontalPanel({
           {isActive && <ActiveDot />}
         </div>
         <div className="flex items-baseline gap-3">
-          {strategyShort && <StrategyChip short={strategyShort} />}
+          {cardButton ?? (strategyShort && <StrategyChip short={strategyShort} />)}
           {presence !== undefined && <PresenceChip presence={presence} />}
           {out && <OutChip />}
           <div

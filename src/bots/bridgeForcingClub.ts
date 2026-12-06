@@ -70,6 +70,8 @@ export function forcingClubOwns(v: AuctionView): boolean {
 export interface ForcingClubOptions {
   /** Minimum HCP to open an unbalanced hand (the persona's dial; 13 standard). */
   readonly openHcpMin: number;
+  /** A sub-minimum hand the Standard bidder opens anyway by the Rule of 20. */
+  readonly ruleOf20?: boolean;
 }
 
 /**
@@ -104,6 +106,9 @@ export function forcingClubCall(
       if (is4441(hand)) return len(hand, 'diamonds') === 4 ? bid(1, 'diamonds') : bid(1, 'clubs');
       return bid(1, longest(hand));
     }
+    // A 10–11 count with Rule-of-20 shape opens too (1 of the longest suit; with
+    // clubs that is the forcing 1♣'s "5+ clubs" branch).
+    if (opts.ruleOf20) return is4441(hand) ? bid(1, len(hand, 'diamonds') === 4 ? 'diamonds' : 'clubs') : bid(1, longest(hand));
     return null; // weak twos, preempts and passes: Standard American
   }
 

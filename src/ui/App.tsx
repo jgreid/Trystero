@@ -8,7 +8,7 @@
 // reaching into App.tsx.
 
 import type { BiddingAgreements } from '../core/types.js';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
   GAME_CATALOG,
   type GameId,
@@ -32,6 +32,7 @@ import { HandoffOverlay } from './components/HandoffOverlay.js';
 import { Header, HeaderButton } from './components/Header.js';
 import { AppShell, Notice } from './components/AppShell.js';
 import { Sidebar } from './components/Sidebar.js';
+import { seatCardLabel, seatCardSubject } from './data/bidCardSeats.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
 import { TakeBackButton } from './components/TakeBackButton.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
@@ -63,6 +64,10 @@ const SettingsModal = lazy(() =>
 );
 const ReplayViewer = lazy(() =>
   import('./components/ReplayViewer.js').then((m) => ({ default: m.ReplayViewer })),
+);
+// A seat's bid card (Bridge): opened from the seat, never on first paint.
+const BidCardModal = lazy(() =>
+  import('./components/BidCardModal.js').then((m) => ({ default: m.BidCardModal })),
 );
 const TournamentSummary = lazy(() =>
   import('./components/TournamentSummary.js').then((m) => ({ default: m.TournamentSummary })),
@@ -317,6 +322,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // Standard American. The bots bid it and the auction explains it.
   const bridgeSystem = settings.bridgeSystem ?? 'sa';
   const agreements = useMemo<BiddingAgreements>(() => ({ systems: [bridgeSystem, 'sa'] }), [bridgeSystem]);
+  // The seat whose bid card is open (Bridge), or null.
+  const [cardSeat, setCardSeat] = useState<SeatIndex | null>(null);
 
   const {
     match,
@@ -503,6 +510,30 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     activeHumanSeat !== null && activeHumanSeat === viewerSeat && !showHandoff;
   const humanIsBidding =
     humanIsActive && hand.phase.kind === 'bidding' && hand.phase.bidder === viewerSeat;
+  // The bid / call / trump pickers: beside the felt on a wide screen, in the
+  // dock with the hand below lg (a phone's sticky hand covered them).
+  const phasePickersEl = (): ReactElement => (
+    <PhasePickers
+      def={def}
+      hand={hand}
+      viewerSeat={viewerSeat}
+      playerNames={playerNames}
+      bidding={humanIsBidding}
+      calling={humanIsAuctioning}
+      trumpCalling={humanIsTrumpCalling}
+      onBid={handleHumanBid}
+      onCall={handleHumanCall}
+      onTrumpCall={handleHumanTrumpCall}
+      agreements={agreements}
+    />
+  );
+  const seatCardCtx = {
+    viewerSeat,
+    playerNames,
+    isBot: (seat: SeatIndex) => settings.seats[seat] !== 'human',
+    agreements,
+    partnerships: def.partnerships,
+  };
   const humanIsAuctioning =
     humanIsActive && hand.phase.kind === 'auction' && hand.phase.toCall === viewerSeat;
   const humanIsTrumpCalling =
@@ -582,19 +613,9 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             particular pushed the page below the fold when it rendered under the
             table.) The cards stay glanceable in the HandFan beneath the table.
           */}
-          <PhasePickers
-            def={def}
-            hand={hand}
-            viewerSeat={viewerSeat}
-            playerNames={playerNames}
-            bidding={humanIsBidding}
-            calling={humanIsAuctioning}
-            trumpCalling={humanIsTrumpCalling}
-            onBid={handleHumanBid}
-            onCall={handleHumanCall}
-            onTrumpCall={handleHumanTrumpCall}
-            agreements={agreements}
-          />
+          {/* Below lg the pickers ride in the dock with the hand instead (see ActionDock below):
+              here they would sit under the felt, behind the phone's sticky hand. */}
+          <div className="hidden lg:block">{phasePickersEl()}</div>
           {observationMode && (
             <ObservationPanel
               paused={settings.paused}
@@ -653,6 +674,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             showAllHands={settings.showAllHands}
             seatSpeech={seatSpeech}
             dummyPlay={{ def, enabled: !showSummary && !trickHoldActive, onPlay: handleHumanPlay }}
+            {...(def.auction ? { bidCards: { label: (s: SeatIndex) => seatCardLabel(seatCardCtx, s), open: setCardSeat } } : {})}
           />
         </main>
 
@@ -686,6 +708,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
         canPlay={humanIsPlaying && !showSummary && !trickHoldActive}
         onPlay={handleHumanPlay}
         declarerIsBot={contract !== null && settings.seats[contract.declarer] !== 'human'}
+        {...(humanIsAuctioning || humanIsBidding || humanIsTrumpCalling ? { controls: <div className="lg:hidden">{phasePickersEl()}</div> } : {})}
       />
 
       {welcomeOpen && (
@@ -735,6 +758,12 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
               }
             : {})}
         />
+      )}
+
+      {cardSeat !== null && def.auction && (
+        <Suspense fallback={null}>
+          <BidCardModal subject={seatCardSubject(seatCardCtx, cardSeat)} onClose={() => setCardSeat(null)} />
+        </Suspense>
       )}
 
       {settingsOpen && (

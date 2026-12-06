@@ -43,18 +43,31 @@ const callWith = (persona: typeof STANDARD_PERSONA, h: Card[], seat: SeatIndex, 
 };
 
 describe('bridge personas: opening discipline', () => {
-  it('Dasher opens a 12-count that Standard and Anchor pass', () => {
-    const h = hand([11, 5, 2], [12, 8], [13, 6], [14, 12, 9, 7, 5, 3]); // 12 HCP, six spades
-    expect(callWith(DASHER_PERSONA, h, 0)).toEqual(bid(1, 'spades'));
+  it('Dasher opens an 11-count that Standard and Anchor pass', () => {
+    const h = hand([14, 5, 4], [13, 11, 3], [12, 7, 2], [11, 9, 8, 4]); // 11 HCP, 3-3-3-4: no Rule of 20
+    expect(callWith(DASHER_PERSONA, h, 0)).toEqual(bid(1, 'clubs')); // five-card majors: 3-3 minors open 1♣
     expect(callWith(STANDARD_PERSONA, h, 0)).toEqual(pass());
     expect(callWith(ANCHOR_PERSONA, h, 0)).toEqual(pass());
   });
 
-  it('Anchor passes a 13-count that Standard and Dasher open', () => {
-    const h = hand([11, 5, 2], [13, 8, 4], [12, 6], [14, 13, 9, 7, 5]); // 13 HCP, five spades
-    expect(callWith(STANDARD_PERSONA, h, 0)).toEqual(bid(1, 'spades'));
-    expect(callWith(DASHER_PERSONA, h, 0)).toEqual(bid(1, 'spades'));
+  it('Anchor passes a flat 12-count that Standard and Dasher open', () => {
+    const h = hand([14, 5, 4], [13, 11, 3], [12, 7, 2], [12, 9, 8, 4]); // 12 HCP, 3-3-3-4
+    expect(callWith(STANDARD_PERSONA, h, 0)).toEqual(bid(1, 'clubs'));
+    expect(callWith(DASHER_PERSONA, h, 0)).toEqual(bid(1, 'clubs'));
     expect(callWith(ANCHOR_PERSONA, h, 0)).toEqual(pass());
+  });
+
+  it('Standard opens a 10-count with Rule-of-20 shape at the one level; Anchor makes it a weak two', () => {
+    const h = hand([11], [5, 2], [13, 8, 6, 2], [14, 12, 9, 7, 5, 3]); // 10 HCP, 6-4: 10 + 6 + 4 = 20
+    expect(callWith(STANDARD_PERSONA, h, 0)).toEqual(bid(1, 'spades'));
+    expect(callWith(ANCHOR_PERSONA, h, 0)).toEqual(bid(2, 'spades'));
+  });
+
+  it('opens five-card majors: a four-card major that is the longest suit opens a minor instead', () => {
+    const flat = hand([14, 5, 4], [13, 11, 3], [12, 7, 2], [12, 9, 8, 4]); // 3-3-3-4 → 1♣
+    expect(callWith(STANDARD_PERSONA, flat, 0)).toEqual(bid(1, 'clubs'));
+    const fourFour = hand([14, 5], [13, 11, 3], [12, 7, 6, 2], [12, 9, 8, 4]); // 2-3-4-4 → 1♦
+    expect(callWith(STANDARD_PERSONA, fourFour, 0)).toEqual(bid(1, 'diamonds'));
   });
 });
 

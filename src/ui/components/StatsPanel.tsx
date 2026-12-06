@@ -36,9 +36,9 @@ export function StatsPanel({
 }: StatsPanelProps) {
   const N = handHistory.length;
 
-  if (N === 0) {
-    return <StatsEmpty />;
-  }
+  // Nothing to show before the first hand ends: no placeholder panel (playtest
+  // feedback, 2026-12-06: the table had too much on it that said nothing).
+  if (N === 0) return null;
 
   // Indexed by column (one per chair in play), not by seat.
   const totals: number[] = seats.map(() => 0);
@@ -196,41 +196,6 @@ export function StatsPanel({
   );
 }
 
-function StatsEmpty() {
-  return (
-    <div
-      className="rounded-xl px-3 py-6 text-center"
-      style={{
-        background: 'var(--t-panel-soft)',
-        border: '1px solid var(--t-border-soft)',
-        color: 'var(--t-text-fade)',
-      }}
-    >
-      <div
-        className="italic"
-        style={{
-          fontSize: '0.95rem',
-          fontFamily: 'Cormorant Garamond, serif',
-          lineHeight: 1.5,
-        }}
-      >
-        we await silent
-        <br />
-        tristero's empire
-      </div>
-      <div
-        className="mt-3 text-[10px] uppercase"
-        style={{
-          letterSpacing: '0.25em',
-          color: 'var(--t-text-fader)',
-          fontFamily: 'Outfit, sans-serif',
-        }}
-      >
-        stats appear after one hand
-      </div>
-    </div>
-  );
-}
 
 function winnerOf(scores: readonly number[], lowScoreWins: boolean, seats: readonly number[]): number | null {
   if (scores.length < 4) return null;

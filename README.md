@@ -91,7 +91,8 @@ src/
 │   ├── strategist.ts    — IS-MCTS with tree reuse + optional timeBudgetMs; reasoning-peek API
 │   ├── fiveHundredBidder.ts — Five Hundred bidding by expected score, and the kitty discard
 │   ├── fiveHundredModel.ts  — its trick model, fitted by bench/five-hundred-calibrate.ts
-│   ├── bridgeBidder.ts  — constructive Standard-American auction bidding
+│   ├── bridgeBidder.ts  — constructive Standard-American auction bidding (five-card majors, Rule of 20,
+│   │                      Losing-Trick Count raises); graded vs double dummy by bench/bridge-dd-eval.ts
 │   ├── bridgePersona.ts — playing-style dials (Standard / Dasher / Anchor)
 │   ├── bridgeSystems.ts — bidding systems per partnership (Standard American, Forcing 1♣)
 │   ├── bridgeForcingClub.ts — the Forcing 1♣: its bids and their explanations side by side
@@ -136,7 +137,8 @@ src/
     │                      useReplayRecorder, useTrickAnnouncer, useMediaQuery
     ├── workers/         — bot.worker.ts + botProtocol.ts: bot decisions off the main
     │                      thread (botRunner in data/ picks worker or in-thread)
-    ├── components/      — table, hand fan, modals, scoreboards; CopyButton + ReportButton
+    ├── components/      — table, hand fan, modals, scoreboards (Bridge: ContractBoard, the per-seat
+    │                      BidCardModal over data/bidCard.ts, sources linked); CopyButton + ReportButton
     │                      (copy diagnostics / open a pre-filled issue); FeedbackPrompt (👍 👎)
     └── data/            — gameCatalog, persistence, names, botLines, tournament,
                            cardLabels, seatPosition, formatScore, handoff, tableCounts,
@@ -227,6 +229,8 @@ npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json
 npm run bench -- 50 --seeds=2 --only=Whist  # gate mode on a subset, for local iteration
 npx tsx bench/dd-bench.ts                   # double-dummy solver benchmark (timings per cards/hand)
 npx tsx bench/bridge-eval.ts               # Bridge bot evaluation (auction + double-dummy play)
+npx tsx bench/bridge-dd-eval.ts 1200 --seed=2   # Bridge bidding vs DDS: games/slams reached, IMPs vs par;
+                                           # --baseline=<other bridgeBidder.ts> for a duplicate A/B
 npx tsx bench/bridge-play-ab.ts 300        # Bridge card play: PIMC over DDS vs over the in-house solver, duplicate IMPs
 npm run demo           # in-process Stage 3 server + 4 bot clients, whist
 npm run demo -- hearts # other games: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist | spades | bridge | bridgeImps | euchre
