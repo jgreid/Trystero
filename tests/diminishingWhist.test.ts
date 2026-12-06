@@ -94,10 +94,21 @@ describe('diminishingWhist: 1-card hand through applyMove to scoring (C8)', () =
     (n) => diminishingWhist.handSize(n) === 1,
   )!;
 
+  it('turns trump from the stock by default: nobody holds it (balance pass 2026-12-05)', () => {
+    const match = { ...makeMatch(diminishingWhist), handNumber: oneCardHand - 1, dealer: 2 as SeatIndex };
+    expect(match.houseRules).toEqual({ dealerKeepsTrump: false });
+    const state = dealHand(diminishingWhist, match, mulberry32(11));
+    const turned = state.trump.flippedCard!;
+    expect(state.trump.suit).toBe(turned.suit);
+    expect(state.trump.flippedCardHolder).toBeUndefined();
+    expect(state.hands.flat().some((c) => c.id === turned.id)).toBe(false);
+    expect(state.phase).toMatchObject({ kind: 'playing', currentPlayer: 0 });
+  });
+
   for (const seed of [11, 12, 13, 14]) {
-    it(`seed ${seed}: hand ${oneCardHand} deals 1 card each, the dealer holds the flipped trump, and one trick scores 1`, () => {
+    it(`seed ${seed}: hand ${oneCardHand} deals 1 card each, the dealer holds the flipped trump (dealer-keeps-trump house rule), and one trick scores 1`, () => {
       expect(oneCardHand).toBeDefined();
-      let match = { ...makeMatch(diminishingWhist), handNumber: oneCardHand - 1, dealer: 2 as SeatIndex };
+      let match = { ...makeMatch(diminishingWhist, { houseRules: { dealerKeepsTrump: true } }), handNumber: oneCardHand - 1, dealer: 2 as SeatIndex };
       let state = dealHand(diminishingWhist, match, mulberry32(seed));
       const dealer = state.dealer;
       expect(dealer).toBe(3);

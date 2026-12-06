@@ -19,6 +19,57 @@ trump-call buttons (Euchre, Knockout Whist, Five Hundred's kitty) are about
 touch screen they keep 28 px (`pointer-coarse`), the floor for an easy tap.
 The e2e suite (mobile layout included) passes unchanged.
 
+### Balance pass before the friends playtest (2026-12-05)
+
+- **House rules.** A game can declare rules a table switches per match
+  (`GameDef.houseRules`: id, label, description, default). `makeMatch`
+  resolves them once (unknown ids and non-boolean values dropped) onto
+  `MatchState.houseRules`, the deal hands them to the def's hooks
+  (`DealContext.houseRules`), and the public match view carries them
+  (additive, still wire v7). Settings → Game shows a switch per rule for
+  local tables (saved per game; it starts with the next new match); remote
+  rooms play the defaults. The Lab and Arena take `--rule=<id>` and
+  `--rule=<id>=off` (`withHouseRules`). Tests: `tests/houseRules.test.ts`,
+  `tests/ui/houseRules.test.tsx`.
+- **Knockout Whist: the last trick is a showdown.** Whoever named trump for
+  the one-card hand won it, and the match, 85 % of the time. That hand only
+  follows a 1–1 split of the two-card hand (a sweep wins outright), so the
+  namer was always the tie-break seat: the first tied seat from the dealer's
+  left. A tie for most tricks now names nobody: trump is turned from the
+  stock, as on the first hand (the tie rule pagat.com gives beside cutting),
+  and the tied seat that won a trick last leads. The leader wins the last
+  trick 66 %, and match wins by seat even out (25 / 26 / 25 / 24 % over
+  2,000 Tactician matches, from 30 / 20 / 24 / 26 %). The Lab's per-hand
+  "dealer" share falls from 41 % to 33 % (the old tie-break seat was the next
+  dealer), which is why the baseline is re-recorded. Rules text and catalog
+  updated; tests in `tests/knockoutWhist.test.ts`.
+- **Diminishing Whist: trump is turned from the stock.** The dealer's own
+  last card used to be trump, and in one- to three-card hands a guaranteed
+  trump is most of a trick: the dealer won 44.5 % of hands (fair share 25 %).
+  Trump is now the top undealt card, which nobody holds (dealer 24.8 % in
+  the Lab); the Whist rule stays as the house rule "Dealer keeps the trump
+  card". The eleven Diminishing Whist golden trajectories and the Lab
+  baseline are re-recorded, and so are the bench gate's two rows (they passed either way). Tests in
+  `tests/diminishingWhist.test.ts` (the determinize test keeps the
+  dealer-held path through the house rule).
+- **Euchre: "Dealer's partner can't order up"** (house rule, off by
+  default). The dealing side takes about 64 % of hands with or without our
+  bots (online play puts 62 % of trump calls with the dealing side), and the
+  deal alternates, so the default stays the real game; the rule brings it to
+  about 60 %. The Tactician's round-one call now checks the legal set, so it
+  never orders up when the rule forbids it. Tests in `tests/euchre.test.ts`.
+- **A Sloppy Seconds Tactician worth playing.** The old per-card heuristic
+  barely beat Random (each took 22 % of hands against three Tacticians), and
+  online tables fill empty seats with the Tactician. It now plays each legal
+  card on sampled deals, finishes the trick, and scores the expected
+  end-of-hand second places (`bots/ssLookahead.ts`, ~3 ms a decision); the
+  Forecaster keeps the old heuristic as its rollout policy
+  (`tacticianPlayoutCard`). Arena: +0.59 ± 0.33 over the old Tactician; the
+  Forecaster still beats it by +0.32 ± 0.24 (both in
+  `lab/bot-experiments.md`). The seven Sloppy Seconds golden trajectories
+  that seat a Tactician are re-recorded and the Lab baseline with them.
+  Tests: `tests/ssLookahead.test.ts`.
+
 ### Changed — each game's bot code loads when the game is picked (2026-12-05)
 
 The bot worker, the reference-table worker and the main thread each carried

@@ -1,6 +1,15 @@
 // Knockout Whist. Seven cards, then six, down to one. The first hand's trump is
 // turned from the stock; after that, whoever took the most tricks names trump
-// (looking at their new hand) and leads. A seat that takes no tricks is out —
+// (looking at their new hand) and leads. A tie for most names nobody: trump is
+// turned again, and of the tied seats the one that won a trick last leads.
+// (Balance pass 2026-12-05: ties used to go to the first tied seat from the
+// dealer's left. The one-card hand only comes after a 1–1 split of the
+// two-card hand — a sweep wins outright — so that seat named trump for the
+// last trick, holding the one card, and won the match 85 % of the time.
+// With the trump turned the leader wins it 66 %, and the match winner no
+// longer leans to the first hand's leader: 25 / 26 / 25 / 24 % by seat over
+// 2,000 Tactician matches, from 30 / 20 / 24 / 26 %.)
+// A seat that takes no tricks is out —
 // except that the first time it happens a seat gets a "dog's life": one card
 // next hand, and a trick with it puts the seat back in. A second blank, or a
 // blank on the dog's card, is out for good. A seat that takes every trick of a
@@ -40,8 +49,13 @@ export interface KnockoutAux {
   readonly dog: SeatTuple<boolean>;
   /** Has had its one dog's life. */
   readonly dogUsed: SeatTuple<boolean>;
-  /** Names trump and leads next hand (most tricks last hand). */
+  /** Names trump and leads next hand (most tricks last hand); null on the first hand and after a tie. */
   readonly namer: SeatIndex | null;
+  /**
+   * After a tie for most tricks: the tied seat that won a trick last. It
+   * leads the next hand, whose trump is turned. Absent or null otherwise.
+   */
+  readonly tieLeader?: SeatIndex | null;
 }
 
 const FRESH: KnockoutAux = {
@@ -52,6 +66,7 @@ const FRESH: KnockoutAux = {
 };
 
 export const LAST_HAND = 7;
+
 
 export function knockoutAux(aux: MatchAux | undefined): KnockoutAux {
   const k = aux?.['knockout'] as KnockoutAux | undefined;
@@ -72,8 +87,8 @@ function dealSizes(match: MatchState, handSize: number): SeatTuple<number> {
 
 function initialHandState(ctx: DealContext): InitialHandState {
   const k = knockoutAux(ctx.aux);
+  // No namer (the first hand, or a tie for most): trump is turned from the stock.
   if (k.namer === null) {
-    // First hand: trump is the top card of the undealt stock, turned face up.
     const turned: Card | undefined = ctx.deck[ctx.dealt];
     if (!turned) throw new Error('knockoutWhist: no card left to turn for trump');
     return {
@@ -91,9 +106,15 @@ function initialHandState(ctx: DealContext): InitialHandState {
   };
 }
 
-/** The namer leads; on the first hand (no namer), the first seat with cards left of the dealer. */
-function firstLeader({ hands, dealer, maker }: FirstLeaderContext): SeatIndex {
+/**
+ * The namer leads; after a tie, the tied seat that won a trick last (read
+ * from the accumulator: the hand starts in play, with no maker); on the first
+ * hand, the first seat with cards left of the dealer.
+ */
+function firstLeader({ hands, dealer, maker, aux }: FirstLeaderContext): SeatIndex {
   if (maker !== undefined && maker !== null && hands[maker].length > 0) return maker;
+  const tieLeader = aux !== undefined ? (knockoutAux(aux).tieLeader ?? null) : null;
+  if (tieLeader !== null && hands[tieLeader].length > 0) return tieLeader;
   for (let k = 1; k <= 4; k++) {
     const s = ((dealer + k) % 4) as SeatIndex;
     if (hands[s].length > 0) return s;
@@ -130,24 +151,24 @@ function finalizeMatch({ aux, hand }: FinalizeMatchContext): FinalizeMatchResult
       dogUsed[s] = true;
     }
   }
-  // Most tricks names trump next hand; a tie goes to the first of them from the dealer's left.
-  let namer: SeatIndex = hand.dealer;
-  let best = -1;
-  for (let i = 1; i <= 4; i++) {
-    const s = ((hand.dealer + i) % 4) as SeatIndex;
-    if (inPlay[s] && tricks[s] > best) {
-      best = tricks[s];
-      namer = s;
-    }
-  }
-  const next: KnockoutAux = { out, dog, dogUsed, namer };
+  // Most tricks names trump next hand. A tie for most names nobody: the next
+  // hand's trump is turned from the stock, as on the first hand (the tie rule
+  // pagat.com gives beside cutting for it; a deal has no PRNG to cut with),
+  // and the tied seat that won a trick last leads it.
+  const best = Math.max(...SEATS.filter((s) => inPlay[s]).map((s) => tricks[s]));
+  const top = SEATS.filter((s) => inPlay[s] && tricks[s] === best);
+  const namer: SeatIndex | null = top.length === 1 ? top[0]! : null;
+  const lastTopWin = [...hand.completedTricks].reverse().find((t) => top.includes(t.winner));
+  const tieLeader: SeatIndex | null = namer === null && lastTopWin ? lastTopWin.winner : null;
+  const next: KnockoutAux = { out, dog, dogUsed, namer, ...(tieLeader !== null ? { tieLeader } : {}) };
   const total = hand.completedTricks.length;
   const sweeper = SEATS.find((s) => tricks[s] === total);
   const standing = SEATS.filter((s) => !out[s]);
   let winners: readonly SeatIndex[] | undefined;
   if (sweeper !== undefined && SEATS.filter((s) => inPlay[s]).length > 1) winners = [sweeper];
   else if (standing.length === 1) winners = standing;
-  else if (hand.handNumber >= LAST_HAND) winners = [namer];
+  // The one-card hand has one trick, so its top seat is always alone.
+  else if (hand.handNumber >= LAST_HAND) winners = top;
   return { aux: { knockout: next }, ...(winners ? { winners } : {}) };
 }
 
@@ -164,6 +185,7 @@ export const knockoutWhist: GameDef = {
 
   deck: STANDARD_52,
   handSize: (handNumber) => Math.max(1, LAST_HAND + 1 - handNumber),
+
   dealSizes,
 
   phaseSequence: ['trumpSelection', 'playing', 'scoring'],
@@ -191,5 +213,5 @@ export const knockoutWhist: GameDef = {
   },
 
   rulesText:
-    'Seven cards each, then six, down to one. The first trump is turned from the stock; after that, whoever took the most tricks names trump and leads. Take no tricks and you are on a dog’s life: one card next hand, and a trick puts you back in. Blank again and you are out. Take every trick of a hand, or be the last one standing, to win; after the one-card hand, whoever takes that trick wins.',
+    'Seven cards each, then six, down to one. The first trump is turned from the stock; after that, whoever took the most tricks names trump and leads (on a tie, trump is turned again, and whichever tied player won a trick last leads). Take no tricks and you are on a dog’s life: one card next hand, and a trick puts you back in. Blank again and you are out. Take every trick of a hand, or be the last one standing, to win; after the one-card hand, whoever takes that trick wins.',
 };

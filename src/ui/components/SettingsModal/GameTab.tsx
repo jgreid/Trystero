@@ -1,8 +1,8 @@
-// Game tab: game picker + target-score presets.
+// Game tab: game picker, target-score presets, the Bridge system and the game's house rules.
 
 import { GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
 import { BRIDGE_SYSTEMS, type BridgeSystemId } from '../../data/bridgeSystemsMeta.js';
-import { Row, selectStyle } from './primitives.js';
+import { Row, Toggle, selectStyle } from './primitives.js';
 
 export function GameTab({
   gameId,
@@ -11,6 +11,8 @@ export function GameTab({
   onChangeTargetScore,
   bridgeSystem = 'sa',
   onChangeBridgeSystem,
+  houseRules,
+  onChangeHouseRule,
   locked,
 }: {
   readonly gameId: GameId;
@@ -20,6 +22,9 @@ export function GameTab({
   /** Bridge: your partnership's bidding system (local tables). */
   readonly bridgeSystem?: BridgeSystemId;
   readonly onChangeBridgeSystem?: (s: BridgeSystemId) => void;
+  /** This game's house-rule choices (a rule left out plays its default). */
+  readonly houseRules?: Readonly<Record<string, boolean>>;
+  readonly onChangeHouseRule?: (ruleId: string, on: boolean) => void;
   /** Remote mode: the room fixes the game and its target; say why instead of offering them. */
   readonly locked?: string;
 }) {
@@ -103,6 +108,19 @@ export function GameTab({
             ))}
           </select>
         </Row>
+      )}
+      {def.houseRules && def.houseRules.length > 0 && onChangeHouseRule && (
+        <div className="space-y-3">
+          {def.houseRules.map((rule) => (
+            <Toggle
+              key={rule.id}
+              label={rule.label}
+              hint={`${rule.description} ${rule.default ? 'On by default.' : 'Off by default.'} Starts with the next new match.`}
+              value={houseRules?.[rule.id] ?? rule.default}
+              onChange={(on) => onChangeHouseRule(rule.id, on)}
+            />
+          ))}
+        </div>
       )}
     </div>
   );

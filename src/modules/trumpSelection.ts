@@ -9,7 +9,8 @@
 //
 //   round 1  the turned card (`trump.flippedCard`) is face up: `orderUp` (its
 //            suit becomes trump; the dealer picks it up and must `discard`) or
-//            `pass`, from the dealer's left round to the dealer.
+//            `pass`, from the dealer's left round to the dealer. Under the
+//            `partnerPasses` house rule the dealer's partner may only pass.
 //   round 2  all four passed: the card is turned down and its suit is
 //            `trump.ineligible`; `name` any other suit or `pass` — except the
 //            dealer, who must name ("stick the dealer").
@@ -29,7 +30,11 @@ export function legalTrumpCalls(state: HandState, seat: SeatIndex): readonly Tru
   }
   // Knockout Whist: the namer must name, any of the four suits.
   if (phase.namer !== undefined) return STANDARD_SUITS.map((suit): TrumpCall => ({ kind: 'name', suit }));
-  if (phase.round === 1) return [{ kind: 'orderUp' }, { kind: 'pass' }];
+  if (phase.round === 1) {
+    // House rule: the dealer's partner may not order the card into the dealer's hand.
+    if (phase.partnerPasses && seat === (((state.dealer + 2) % 4) as SeatIndex)) return [{ kind: 'pass' }];
+    return [{ kind: 'orderUp' }, { kind: 'pass' }];
+  }
   const suits = STANDARD_SUITS.filter((s) => s !== state.trump.ineligible);
   const names = suits.map((suit): TrumpCall => ({ kind: 'name', suit }));
   return seat === state.dealer ? names : [...names, { kind: 'pass' }];
@@ -89,7 +94,7 @@ export function turnedCard(state: HandState): Card | null {
 }
 
 /** A fresh trump-selection phase opening left of the dealer. */
-export function trumpSelectionPhaseFor(dealer: SeatIndex): TrumpSelectionPhase {
+export function trumpSelectionPhaseFor(dealer: SeatIndex, opts: { partnerPasses?: boolean } = {}): TrumpSelectionPhase {
   return {
     kind: 'trumpSelection',
     toAct: ((dealer + 1) % 4) as SeatIndex,
@@ -97,5 +102,6 @@ export function trumpSelectionPhaseFor(dealer: SeatIndex): TrumpSelectionPhase {
     passes: [],
     maker: null,
     awaitingDiscard: false,
+    ...(opts.partnerPasses ? { partnerPasses: true as const } : {}),
   };
 }

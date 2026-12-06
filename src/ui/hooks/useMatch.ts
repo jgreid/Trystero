@@ -48,6 +48,8 @@ export interface UseMatchOptions {
   readonly seed?: number;
   readonly botSpeed?: BotSpeed;
   readonly targetScore?: number;
+  /** House-rule choices for the next match (unknown ids dropped by `makeMatch`); like `targetScore`, applied at the next deal of a new match. */
+  readonly houseRules?: Readonly<Record<string, boolean>>;
   readonly pauseOnHandEnd?: boolean;
   /**
    * Observation-mode pause. When true, the bot turn driver is gated until the
@@ -165,6 +167,15 @@ const resolveBot = (id: SeatConfigId): BotStrategy | null => {
   return bot;
 };
 
+/** `makeMatch` options from the optional target and house-rule choices (exactOptionalPropertyTypes: no undefined keys). */
+const matchOptions = (
+  targetScore: number | undefined,
+  houseRules: Readonly<Record<string, boolean>> | undefined,
+): { targetScore?: number; houseRules?: Readonly<Record<string, boolean>> } => ({
+  ...(targetScore !== undefined ? { targetScore } : {}),
+  ...(houseRules !== undefined ? { houseRules } : {}),
+});
+
 export function useMatch(opts: UseMatchOptions): UseMatchResult {
   const {
     def,
@@ -172,6 +183,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     seed,
     botSpeed = 'normal',
     targetScore,
+    houseRules,
     pauseOnHandEnd = false,
     paused = false,
     fastForward: fastForwardRequested = false,
@@ -202,7 +214,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
 
   const [match, setMatch] = useState<MatchState>(() => {
     if (snapshot) return snapshot.match;
-    return makeMatch(def, targetScore !== undefined ? { targetScore } : undefined);
+    return makeMatch(def, matchOptions(targetScore, houseRules));
   });
   const [hand, setHand] = useState<HandState>(() => {
     if (snapshot) return snapshot.hand;
@@ -287,8 +299,10 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   const defIdRef = useRef(def.id);
   const latestSeed = useRef(seed);
   const latestTarget = useRef(targetScore);
+  const latestRules = useRef(houseRules);
   latestSeed.current = seed;
   latestTarget.current = targetScore;
+  latestRules.current = houseRules;
   useEffect(() => {
     if (defIdRef.current === def.id) return;
     defIdRef.current = def.id;
@@ -299,10 +313,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     botRngs.current = [0, 1, 2, 3].map((i) =>
       latestSeed.current !== undefined ? mulberry32(latestSeed.current + 1000 + i) : unseededPrng(),
     );
-    const fresh = makeMatch(
-      def,
-      latestTarget.current !== undefined ? { targetScore: latestTarget.current } : undefined,
-    );
+    const fresh = makeMatch(def, matchOptions(latestTarget.current, latestRules.current));
     setMatch(fresh);
     setHand(deal(def, fresh));
     setLog([]);
@@ -598,14 +609,14 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       botRngs.current = [0, 1, 2, 3].map((i) =>
         nextSeed !== undefined ? mulberry32(nextSeed + 1000 + i) : unseededPrng(),
       );
-      const fresh = makeMatch(def, targetScore !== undefined ? { targetScore } : undefined);
+      const fresh = makeMatch(def, matchOptions(targetScore, houseRules));
       setMatch(fresh);
       setHand(deal(def, fresh));
       setLog([]);
     },
     // `deal` reads refs only (see the def-change effect).
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `deal` reads refs only
-    [def, seed, targetScore],
+    [def, seed, targetScore, houseRules],
   );
 
   const resetStats = useCallback(() => {

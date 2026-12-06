@@ -294,7 +294,7 @@ const FIVEHUNDRED_FCST_TARGET_PCT = 64.2;
 
 const rows: readonly Row[] = [
   // Tactician vs 3×Random
-  { id: 'SS:     Tactician  vs Random   ', def: sloppySeconds, seatZero: tacticianBot,   others: randomBot,    targetPct: 37, knownDeltaPct: -9 },
+  { id: 'SS:     Tactician  vs Random   ', def: sloppySeconds, seatZero: tacticianBot,   others: randomBot,    targetPct: 37, knownDeltaPct: +4 },
   { id: 'Whist:  Tactician  vs Random   ', def: whist,         seatZero: tacticianBot,   others: randomBot,    targetPct: 37 },
   { id: 'OhHell: Tactician  vs Random   ', def: ohHell,        seatZero: tacticianBot,   others: randomBot,    targetPct: 32, knownDeltaPct: -10 },
   { id: 'Hearts: Tactician  vs Random   ', def: hearts,        seatZero: tacticianBot,   others: randomBot,    targetPct: 59 },
@@ -318,8 +318,10 @@ const rows: readonly Row[] = [
   // that stops bidding or playing sensibly; the Forecaster row measures drift.
   { id: 'FiveHundred: Tactician vs Random', def: fiveHundred,   seatZero: tacticianBot, partner: tacticianBot, others: randomBot, targetPct: FIVEHUNDRED_TACT_TARGET_PCT },
 
-  // Forecaster vs 3×Tactician — port-improvement-not-bug per STAGE2_PLAN bucket 2
-  { id: 'SS:     Forecaster vs Tactician', def: sloppySeconds, seatZero: forecasterBot,  others: tacticianBot, targetPct: 17, knownDeltaPct: +31 },
+  // Forecaster vs 3×Tactician — port-improvement-not-bug per STAGE2_PLAN bucket 2.
+  // The four SS known deltas were re-set 2026-12-05 to the gate's pooled means
+  // when the SS Tactician got its lookahead (a stronger opponent for every row).
+  { id: 'SS:     Forecaster vs Tactician', def: sloppySeconds, seatZero: forecasterBot,  others: tacticianBot, targetPct: 17, knownDeltaPct: +16 },
   { id: 'Whist:  Forecaster vs Tactician', def: whist,         seatZero: forecasterBot,  others: tacticianBot, targetPct: 8,  knownDeltaPct: +13 },
   { id: 'OhHell: Forecaster vs Tactician', def: ohHell,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 26, knownDeltaPct: +17 },
   { id: 'Hearts: Forecaster vs Tactician', def: hearts,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 24 },
@@ -335,7 +337,7 @@ const rows: readonly Row[] = [
   // (which CI's weekly bench-gate passes). At the default iter=80 budget the
   // SS and OhHell rows land ~9pp under target on the fixed seed — directional
   // numbers, not a regression. `--strict` warns when run at the reduced budget.
-  { id: 'SS:     Strategist vs Tactician', def: sloppySeconds, seatZero: benchStrategist, others: tacticianBot, targetPct: 52 },
+  { id: 'SS:     Strategist vs Tactician', def: sloppySeconds, seatZero: benchStrategist, others: tacticianBot, targetPct: 52, knownDeltaPct: -12 },
   { id: 'Whist:  Strategist vs Tactician', def: whist,         seatZero: benchStrategist, others: tacticianBot, targetPct: 29 },
   { id: 'OhHell: Strategist vs Tactician', def: ohHell,        seatZero: benchStrategist, others: tacticianBot, targetPct: 44 },
   { id: 'Hearts: Strategist vs Tactician', def: hearts,        seatZero: benchStrategist, others: tacticianBot, targetPct: 27 },
@@ -343,7 +345,7 @@ const rows: readonly Row[] = [
 
   // Saboteur floor (vs 3×Tactician — well-defined where moon-shoots can't game it).
   // Both rows downstream of SS/Whist Tactician strength; documented in STAGE2_PLAN.
-  { id: 'SS:     Saboteur   vs Tactician', def: sloppySeconds, seatZero: saboteurBot,    others: tacticianBot, targetPct: 5, knownDeltaPct: +9  },
+  { id: 'SS:     Saboteur   vs Tactician', def: sloppySeconds, seatZero: saboteurBot,    others: tacticianBot, targetPct: 5, knownDeltaPct: +6  },
   { id: 'Whist:  Saboteur   vs Tactician', def: whist,         seatZero: saboteurBot,    others: tacticianBot, targetPct: 5, knownDeltaPct: +13 },
 ];
 
@@ -459,22 +461,25 @@ const DEFAULT_GATE_TOLERANCE_PCT = 3;
 
 /** Pooled mean per row id (whitespace-normalized); % for win share, points/board for Bridge. */
 const GATE_BASELINES: Readonly<Record<string, number>> = {
-  'SS: Tactician vs Random': 28.8, // SE 1.16; per seed 27.2 / 29.1 / 30.1
+  // The four SS rows re-recorded 2026-12-05 (same N, seeds and budget) when the
+  // SS Tactician began looking a trick ahead (bots/ssLookahead.ts): it now
+  // beats Random 41 % (was 28.8) and every bot seated against it scores less.
+  'SS: Tactician vs Random': 41.4, // SE 1.27; per seed 42.7 / 40.3 / 41.2
   'Whist: Tactician vs Random': 37.3, // SE 1.16; per seed 36.5 / 40.8 / 34.5
   'OhHell: Tactician vs Random': 25.3, // SE 1.11; per seed 27.5 / 23.6 / 24.9
   'Hearts: Tactician vs Random': 59.1, // SE 1.09; per seed 59.4 / 58.0 / 59.8
   'Wizard: Tactician vs Random': 50.0, // SE 1.15; per seed 51.2 / 49.2 / 49.6
-  'SS: Forecaster vs Tactician': 51.4, // SE 1.28; per seed 47.0 / 54.5 / 52.7
+  'SS: Forecaster vs Tactician': 32.7, // SE 1.21; per seed 35.0 / 29.1 / 34.0 (2026-12-05)
   'Whist: Forecaster vs Tactician': 26.5, // SE 1.04; per seed 25.9 / 27.4 / 26.2
   'OhHell: Forecaster vs Tactician': 44.4, // SE 1.21; per seed 46.3 / 46.3 / 40.7
   'Hearts: Forecaster vs Tactician': 25.1, // SE 0.99; per seed 25.4 / 24.7 / 25.1
   'Wizard: Forecaster vs Tactician': 45.8, // SE 1.18; per seed 45.5 / 46.2 / 45.5
-  'SS: Strategist vs Tactician': 45.0, // SE 1.28; per seed 46.4 / 46.2 / 42.3
+  'SS: Strategist vs Tactician': 39.7, // per seed 40.2 / 41.7 / 37.2 (2026-12-05)
   'Whist: Strategist vs Tactician': 30.7, // SE 1.10; per seed 30.6 / 33.1 / 28.5
   'OhHell: Strategist vs Tactician': 37.5, // SE 1.15; per seed 36.9 / 40.6 / 35.1
   'Hearts: Strategist vs Tactician': 27.4, // SE 1.03; per seed 27.4 / 27.0 / 27.8
   'Wizard: Strategist vs Tactician': 42.8, // SE 1.15; per seed 41.2 / 42.2 / 44.8
-  'SS: Saboteur vs Tactician': 19.3, // SE 1.01; per seed 17.6 / 20.6 / 19.6
+  'SS: Saboteur vs Tactician': 10.9, // per seed 9.8 / 11.1 / 11.8 (2026-12-05)
   'Whist: Saboteur vs Tactician': 13.1, // SE 0.79; per seed 14.2 / 13.6 / 11.3
   'Bridge: Forecaster vs Random (net pts/board)': 610.8, // SE 6.96; per seed 610.5 / 610.8 / 611.1
   // Recorded 2026-09-30 (same N, seeds and budget) on the partner-aware Tactician (ROADMAP 5).
@@ -484,8 +489,10 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   // partnership rows (seat 0 + partner vs seats 1 + 3), like Spades. Note the
   // Euchre Forecaster PAIR loses to a Tactician pair, and the Diminishing
   // Forecaster is level with the Tactician: recorded as they stand, not targets.
-  'Diminishing: Tactician vs Random': 33.9, // SE 1.11; per seed 36.0 / 35.3 / 30.5
-  'Diminishing: Forecaster vs Tactician': 25.9, // SE 1.01; per seed 28.0 / 26.3 / 23.4
+  // The two Diminishing rows re-recorded 2026-12-05 when its trump came to be
+  // turned from the stock (both passed before; recorded to the new means).
+  'Diminishing: Tactician vs Random': 31.6, // per seed 32.6 / 34.1 / 28.2
+  'Diminishing: Forecaster vs Tactician': 24.1, // per seed 24.2 / 26.8 / 21.4
   // The Euchre rows were re-recorded 2026-12-05 after the order-up thresholds
   // changed (PR 72): the Forecaster row moved 44.3 → 46.9 (inside tolerance),
   // the Tactician row's mean is unchanged by chance (per seed 68.4 / 66.8 / 69.0 before).

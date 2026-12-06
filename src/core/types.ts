@@ -353,6 +353,11 @@ export type HandPhase =
        */
       readonly namer?: SeatIndex;
       /**
+       * Euchre's "dealer's partner can't order up" house rule: in round 1 the
+       * dealer's partner may only pass. Absent: anyone may order up.
+       */
+      readonly partnerPasses?: true;
+      /**
        * Five Hundred's kitty exchange: the declarer has taken the kitty and
        * discards this many more cards, one call at a time (`awaitingDiscard`
        * is true throughout; trump is already the contract's). Absent for
@@ -525,7 +530,33 @@ export interface MatchState {
   readonly winners: readonly SeatIndex[] | null;
   /** Cross-hand accumulator (Spades sandbags); set by `finalizeMatch`. */
   readonly aux?: MatchAux;
+  /**
+   * The house rules this match plays (every id in `GameDef.houseRules`,
+   * resolved against its default when the match was made). Absent for a game
+   * that declares none. Fixed for the whole match.
+   */
+  readonly houseRules?: HouseRules;
 }
+
+/**
+ * A rule a table may switch on or off for a whole match (Euchre's "dealer's
+ * partner can't order up").
+ * The engine never reads one by id: it resolves the set when the match is
+ * made and hands it to the def's own hooks (`DealContext.houseRules`), and the
+ * def puts whatever a later rule needs into the hand it deals.
+ */
+export interface HouseRule {
+  readonly id: string;
+  /** A few words for a toggle ("Dealer’s partner can’t order up"). */
+  readonly label: string;
+  /** One or two player-facing sentences on what changes. */
+  readonly description: string;
+  /** On unless a table turns it off. A default of true is the game as shipped. */
+  readonly default: boolean;
+}
+
+/** House-rule id → on/off, as resolved for one match. */
+export type HouseRules = Readonly<Record<string, boolean>>;
 
 /** Input to `GameDef.finalizeMatch`: the just-scored hand and its per-seat scores. */
 export interface FinalizeMatchContext {
@@ -596,6 +627,8 @@ export interface DealContext {
   readonly dealt: number;
   /** The match's cross-hand accumulator (`finalizeMatch`), for defs whose deal depends on it. */
   readonly aux?: MatchAux;
+  /** The match's house rules, resolved (empty for a game that declares none). */
+  readonly houseRules: HouseRules;
 }
 
 export interface InitialHandState {
@@ -628,6 +661,12 @@ export interface FirstLeaderContext {
   readonly contract: Contract | null;
   /** The seat that made or named trump this hand (Euchre, Knockout Whist); null otherwise. */
   readonly maker?: SeatIndex | null;
+  /**
+   * At the deal only (a hand that starts straight in `playing`): the match's
+   * cross-hand accumulator, for a leader that depends on the last hand
+   * (Knockout Whist's namer leads a hand whose trump was turned).
+   */
+  readonly aux?: MatchAux;
 }
 
 export type BiddingProtocol = {
@@ -727,6 +766,12 @@ export interface GameDef {
    * remote rooms skip it. Read it through `playingSeats(def)`.
    */
   readonly seatCount?: 3 | 4;
+  /**
+   * Rules a table may switch per match (Settings → Game in local play; remote
+   * rooms play the defaults). Read in the def's hooks through
+   * `DealContext.houseRules`; resolved once by `makeMatch`.
+   */
+  readonly houseRules?: readonly HouseRule[];
 
   readonly phaseSequence: readonly HandPhaseKind[];
   readonly bidding?: BiddingProtocol;

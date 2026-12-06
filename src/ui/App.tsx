@@ -330,6 +330,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     (def.matchLength !== 'hands' || def.targetScorePresets.includes(settings.targetScore))
       ? { targetScore: settings.targetScore }
       : {}),
+    ...(settings.houseRules?.[def.id] !== undefined ? { houseRules: settings.houseRules[def.id] } : {}),
     pauseOnHandEnd: true,
     // Bots also wait while the welcome modal is up: otherwise they played the
     // opening cards behind it, and a first-time visitor who picked a game was

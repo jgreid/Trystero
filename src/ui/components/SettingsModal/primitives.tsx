@@ -40,19 +40,22 @@ export function Row({
 
 export function Toggle({
   label,
+  hint,
   value,
   onChange,
 }: {
   readonly label: string;
+  readonly hint?: string;
   readonly value: boolean;
   readonly onChange: (v: boolean) => void;
 }) {
   return (
-    <Row label={label}>
+    <Row label={label} {...(hint !== undefined ? { hint } : {})}>
       <button
         type="button"
         role="switch"
         aria-checked={value}
+        aria-label={label}
         onClick={() => onChange(!value)}
         className="flex items-center gap-2 rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
         style={{

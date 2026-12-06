@@ -211,6 +211,8 @@ const matchViewSchema = z.object({
   winners: z.nullable(z.array(seatIndexSchema)),
   // Cross-hand accumulator (Spades bags); passed through without deep validation.
   aux: z.optional(z.record(z.string(), z.unknown())),
+  // House rules (public, additive in v7): rule id → on/off.
+  houseRules: z.optional(z.record(z.string(), z.boolean())),
 });
 
 // Per-seat display names (public, additive): a sanitized name or null.

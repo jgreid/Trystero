@@ -359,7 +359,10 @@ commit so its bench effect is attributable.
 > below, one `trumpCall` move, no redeal, and no v3 → v4 shim (a v3 client
 > cannot read v4; it reloads). Not in v1: going alone, and the bots' table
 > memory still counts the left bower in its printed suit and assumes 13
-> cards a suit.
+> cards a suit. **House rule shipped 2026-12-05:** "dealer's partner can't
+> order up" (off by default) on the new `GameDef.houseRules` seam; the
+> dealing side's ~64 % share of hands is the real game's (online data puts
+> 62 % of trump calls with the dealing side) and alternates every hand.
 
 **Why.** Highest single-game appeal on the roadmap, and the first real test
 of the engine's game-agnostic claim: the bowers change *which suit a card
@@ -433,7 +436,12 @@ game PR second.
   a suit in no-trumps, and bidding to the match score (the bots see only the
   hand, so they bid for the best hand score).
 - **Knockout Whist / variable seat count** — Phase 1 **shipped** (unequal
-  deals, Knockout Whist at four, dog's life on; wire v5). Phase 2 (3–7
+  deals, Knockout Whist at four, dog's life on; wire v5). Balance pass
+  2026-12-05: a tie for most tricks turns trump (the tied seat that won a
+  trick last leads) instead of going to the first tied seat from the
+  dealer's left, so the one-card hand, which only follows a 1–1 split, is a
+  turned-trump showdown.
+  Phase 2 (3–7
   seats; Oh Hell and Wizard player counts) is planned in
   [`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md), for when a game asks for it.
   Three seats **shipped** without it (Ninety-Nine, an empty fourth chair;

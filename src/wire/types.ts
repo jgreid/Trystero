@@ -18,6 +18,7 @@ import type {
   CompletedTrick,
   Contract,
   HandScoreResult,
+  HouseRules,
   MatchAux,
   Move,
   PassDirection,
@@ -278,6 +279,8 @@ export interface MatchView {
   readonly winners: readonly SeatIndex[] | null;
   /** Cross-hand accumulator (Spades sandbag counts); public, display-only. */
   readonly aux?: MatchAux;
+  /** The house rules the room plays (additive in v7; absent for a game with none). Public. */
+  readonly houseRules?: HouseRules;
 }
 
 // ─── Client → Server messages ───────────────────────────────────────────────
