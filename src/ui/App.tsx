@@ -34,6 +34,8 @@ import { AppShell, Notice } from './components/AppShell.js';
 import { Sidebar } from './components/Sidebar.js';
 import { seatCardLabel, seatCardSubject } from './data/bidCardSeats.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
+import { TableLayout } from './components/TableLayout.js';
+import { useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
 import { TakeBackButton } from './components/TakeBackButton.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
 import { useReplayRecorder } from './hooks/useReplayRecorder.js';
@@ -230,6 +232,7 @@ interface LocalAppProps {
 
 function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   const { settings, setSettings, initialGame, persistGame, clearGame } = settingsResult;
+  const wide = useMediaQuery(WIDE_QUERY);
 
   const namesRef = useRef<readonly [string, string, string, string] | null>(null);
   if (namesRef.current === null) namesRef.current = pickRandomBotNames();
@@ -510,8 +513,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     activeHumanSeat !== null && activeHumanSeat === viewerSeat && !showHandoff;
   const humanIsBidding =
     humanIsActive && hand.phase.kind === 'bidding' && hand.phase.bidder === viewerSeat;
-  // The bid / call / trump pickers: beside the felt on a wide screen, in the
-  // dock with the hand below lg (a phone's sticky hand covered them).
+  // The bid / call / trump pickers: the decision tray (4.0 step 3), in the
+  // middle of the felt on a wide screen, directly above the hand below lg.
   const phasePickersEl = (): ReactElement => (
     <PhasePickers
       def={def}
@@ -546,14 +549,16 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // the declarer and it is the dummy's turn). humanIsActive already encodes the
   // controller mapping (activeHumanSeatOf), so this holds for declarer-plays-dummy.
   const humanIsPlaying = humanIsActive && hand.phase.kind === 'playing';
+  // The decision tray: on the felt at lg and above, above the hand below it.
+  const deciding = humanIsAuctioning || humanIsBidding || humanIsTrumpCalling;
 
   return (
     <AppShell
       announcement={announcement}
       header={
         <Header gameName={def.name}>
-          <HeaderButton onClick={() => setWelcomeOpen(true)}>change game</HeaderButton>
-          <HeaderButton onClick={() => setSettingsOpen(true)}>settings</HeaderButton>
+          <HeaderButton onClick={() => setWelcomeOpen(true)} short="Games">Change game</HeaderButton>
+          <HeaderButton onClick={() => setSettingsOpen(true)}>Settings</HeaderButton>
         </Header>
       }
       banners={
@@ -597,25 +602,52 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
       }
     >
       {/*
-        Three-column desktop layout — restored from V3:
-        [left aside 290px][table 1fr][right aside 270px]
-        On mobile, single column. Order: table first, then left aside (stats /
-        observation), then right aside (scoreboard / match badge). Achieved
-        via DOM order + `lg:order-*` so the table never disappears below the
-        fold on phones.
+        4.0 layout (TableLayout): the felt, then the decision tray (bid / call /
+        trump pickers, the pass picker) directly above the hand; the log column
+        beside it on a wide screen, a bottom sheet below lg.
       */}
-      <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)_250px]">
-        <section className="order-2 space-y-3 lg:order-1">
-          {/*
-            The bid/call panel lives at the TOP of the left column so it sits
-            beside the table — in view without scrolling past the felt, and
-            using the otherwise-empty left rail. (Bridge's tall auction grid in
-            particular pushed the page below the fold when it rendered under the
-            table.) The cards stay glanceable in the HandFan beneath the table.
-          */}
-          {/* Below lg the pickers ride in the dock with the hand instead (see ActionDock below):
-              here they would sit under the felt, behind the phone's sticky hand. */}
-          <div className="hidden lg:block">{phasePickersEl()}</div>
+      <TableLayout
+        table={
+          <Table
+            hand={hand}
+            gameId={gameId}
+            playerNames={playerNames}
+            scores={match.cumulativeScores as readonly [number, number, number, number]}
+            tricksWon={tricksWon}
+            handCounts={handCounts}
+            lastTrick={lastTrick}
+            resolvedTrick={trickHoldActive ? lastTrick : null}
+            trickHoldActive={trickHoldActive}
+            dealer={hand.dealer}
+            bids={bids}
+            viewerSeat={viewerSeat}
+            seats={settings.seats}
+            showAllHands={settings.showAllHands}
+            seatSpeech={seatSpeech}
+            dummyPlay={{ def, enabled: !showSummary && !trickHoldActive, onPlay: handleHumanPlay }}
+            {...(deciding && wide ? { decision: phasePickersEl() } : {})}
+            {...(def.auction ? { bidCards: { label: (s: SeatIndex) => seatCardLabel(seatCardCtx, s), open: setCardSeat } } : {})}
+          />
+        }
+        dock={
+          <>
+            <TakeBackButton visible={canTakeBack} onTakeBack={takeBack} />
+            <ActionDock
+              def={def}
+              hand={hand}
+              viewerSeat={viewerSeat}
+              playerNames={playerNames}
+              passing={humanIsPassing}
+              onPass={handleHumanPass}
+              canPlay={humanIsPlaying && !showSummary && !trickHoldActive}
+              onPlay={handleHumanPlay}
+              declarerIsBot={contract !== null && settings.seats[contract.declarer] !== 'human'}
+              {...(deciding && !wide ? { controls: phasePickersEl() } : {})}
+            />
+          </>
+        }
+        log={
+          <>
           {observationMode && (
             <ObservationPanel
               paused={settings.paused}
@@ -639,6 +671,18 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
               onStop={stopTournament}
             />
           )}
+          <Sidebar
+            def={def}
+            gameId={gameId}
+            hand={hand}
+            match={match}
+            playerNames={playerNames}
+            viewerSeat={viewerSeat}
+            className="space-y-3"
+            agreements={agreements}
+          >
+            <ShortcutsHint />
+          </Sidebar>
           <StatsPanel
             handHistory={log}
             strategies={settings.seats}
@@ -654,61 +698,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
               playerNames={playerNames}
             />
           )}
-        </section>
-
-        <main className="order-1 lg:order-2">
-          <Table
-            hand={hand}
-            gameId={gameId}
-            playerNames={playerNames}
-            scores={match.cumulativeScores as readonly [number, number, number, number]}
-            tricksWon={tricksWon}
-            handCounts={handCounts}
-            lastTrick={lastTrick}
-            resolvedTrick={trickHoldActive ? lastTrick : null}
-            trickHoldActive={trickHoldActive}
-            dealer={hand.dealer}
-            bids={bids}
-            viewerSeat={viewerSeat}
-            seats={settings.seats}
-            showAllHands={settings.showAllHands}
-            seatSpeech={seatSpeech}
-            dummyPlay={{ def, enabled: !showSummary && !trickHoldActive, onPlay: handleHumanPlay }}
-            {...(def.auction ? { bidCards: { label: (s: SeatIndex) => seatCardLabel(seatCardCtx, s), open: setCardSeat } } : {})}
-          />
-        </main>
-
-        <Sidebar
-          def={def}
-          gameId={gameId}
-          hand={hand}
-          match={match}
-          playerNames={playerNames}
-          viewerSeat={viewerSeat}
-          className="order-3 space-y-3 lg:order-3"
-          agreements={agreements}
-        >
-          <ShortcutsHint />
-        </Sidebar>
-      </div>
-
-      {/*
-        The dock under the felt: the pass picker (it has its own card fan) and
-        the hand fan (the Bridge dummy is drawn in its own seat on the felt) — kept visible while bidding, the V3
-        stack. The bid/call pickers live in the left column above.
-      */}
-      <TakeBackButton visible={canTakeBack} onTakeBack={takeBack} />
-      <ActionDock
-        def={def}
-        hand={hand}
-        viewerSeat={viewerSeat}
-        playerNames={playerNames}
-        passing={humanIsPassing}
-        onPass={handleHumanPass}
-        canPlay={humanIsPlaying && !showSummary && !trickHoldActive}
-        onPlay={handleHumanPlay}
-        declarerIsBot={contract !== null && settings.seats[contract.declarer] !== 'human'}
-        {...(humanIsAuctioning || humanIsBidding || humanIsTrumpCalling ? { controls: <div className="lg:hidden">{phasePickersEl()}</div> } : {})}
+          </>
+        }
       />
 
       {welcomeOpen && (

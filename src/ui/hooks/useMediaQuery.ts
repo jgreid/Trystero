@@ -34,3 +34,6 @@ export function useMediaQuery(query: string): boolean {
 
 /** The stylesheet's phone breakpoint (`theme.css`): narrow, or a phone held sideways. */
 export const PHONE_MEDIA_QUERY = '(max-width: 767.98px), (max-height: 519.98px)';
+
+/** Tailwind's `lg` (4.0 layout): the log column beside the felt, the decision tray on it. */
+export const WIDE_QUERY = '(min-width: 1024px)';

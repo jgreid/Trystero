@@ -1,9 +1,11 @@
 // The page both apps render into (E10): the themed background, the
 // screen-reader announcer, the header, the banners under it, then the table.
 
-import type { ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { Announcement } from '../hooks/useTrickAnnouncer.js';
 import { LiveAnnouncer } from './LiveAnnouncer.js';
+import { RotatePrompt } from './RotatePrompt.js';
+import { LogSheetContext } from './logSheet.js';
 
 interface AppShellProps {
   readonly header: ReactNode;
@@ -15,7 +17,11 @@ interface AppShellProps {
 }
 
 export function AppShell({ header, announcement, banners, children }: AppShellProps) {
+  const [open, setOpen] = useState(false);
+  const [hasLog, setHasLog] = useState(false);
+  const logSheet = useMemo(() => ({ open: open && hasLog, setOpen, hasLog, setHasLog }), [open, hasLog]);
   return (
+    <LogSheetContext.Provider value={logSheet}>
     <div
       className="min-h-screen px-4 py-4 font-sans lg:px-6 lg:py-5"
       style={{ background: 'var(--t-bg)', color: 'var(--t-text)' }}
@@ -24,7 +30,9 @@ export function AppShell({ header, announcement, banners, children }: AppShellPr
       {header}
       {banners}
       {children}
+      <RotatePrompt />
     </div>
+    </LogSheetContext.Provider>
   );
 }
 

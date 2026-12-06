@@ -13,6 +13,8 @@ import { mulberry32 } from '../modules/prng.js';
 import { vulnerabilityForBoard } from '../modules/scoring.js';
 import { AppShell } from './components/AppShell.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
+import { TableLayout } from './components/TableLayout.js';
+import { useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
 import { TakeBackButton } from './components/TakeBackButton.js';
 import { CopyButton } from './components/CopyButton.js';
 import { Header, HeaderButton } from './components/Header.js';
@@ -181,6 +183,7 @@ interface DailyTableProps {
 }
 
 function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, onReplay, onResult }: DailyTableProps) {
+  const wide = useMediaQuery(WIDE_QUERY);
   const scored = mode === 'scored';
   const onChange = useCallback(
     (snap: MatchSnapshot) => {
@@ -251,12 +254,28 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, o
   const shown = mode === 'done' ? saved : over ? result : null;
   const [dismissed, setDismissed] = useState(false);
 
+  // The decision tray (4.0): on the felt at lg and above, above the hand below it.
+  const pickers = (
+    <PhasePickers
+      def={bridge}
+      hand={hand}
+      viewerSeat={VIEWER}
+      playerNames={names}
+      bidding={false}
+      calling={calling}
+      trumpCalling={false}
+      onBid={() => {}}
+      onCall={call}
+      onTrumpCall={() => {}}
+      agreements={AGREEMENTS}
+    />
+  );
   return (
     <AppShell
       announcement={announcement}
       header={
         <Header gameName={`Daily board #${deal.number}`}>
-          <HeaderButton onClick={onLeave}>leave</HeaderButton>
+          <HeaderButton onClick={onLeave}>Leave</HeaderButton>
         </Header>
       }
       banners={
@@ -271,23 +290,8 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, o
         </p>
       }
     >
-      <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)_250px]">
-        <section className="order-2 space-y-3 lg:order-1">
-          <PhasePickers
-            def={bridge}
-            hand={hand}
-            viewerSeat={VIEWER}
-            playerNames={names}
-            bidding={false}
-            calling={calling}
-            trumpCalling={false}
-            onBid={() => {}}
-            onCall={call}
-            onTrumpCall={() => {}}
-            agreements={AGREEMENTS}
-          />
-        </section>
-        <main className="order-1 lg:order-2">
+      <TableLayout
+        table={
           <Table
             hand={hand}
             gameId="bridge"
@@ -305,29 +309,37 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, o
             showAllHands={false}
             seatSpeech={[null, null, null, null]}
             dummyPlay={{ def: bridge, enabled: !trickHoldActive && !over, onPlay: play }}
+            {...(calling && wide ? { decision: pickers } : {})}
           />
-        </main>
-        <Sidebar
-          def={bridge}
-          gameId="bridge"
-          hand={hand}
-          match={match}
-          playerNames={names}
-          viewerSeat={VIEWER}
-          className="order-3 space-y-3 lg:order-3"
-          agreements={AGREEMENTS}
-        />
-      </div>
-      <TakeBackButton visible={canTakeBack} onTakeBack={takeBack} />
-      <ActionDock
-        def={bridge}
-        hand={hand}
-        viewerSeat={VIEWER}
-        playerNames={names}
-        passing={false}
-        onPass={() => {}}
-        canPlay={humanTurn && !trickHoldActive && !over}
-        onPlay={play}
+        }
+        dock={
+          <>
+            <TakeBackButton visible={canTakeBack} onTakeBack={takeBack} />
+            <ActionDock
+              def={bridge}
+              hand={hand}
+              viewerSeat={VIEWER}
+              playerNames={names}
+              passing={false}
+              onPass={() => {}}
+              canPlay={humanTurn && !trickHoldActive && !over}
+              onPlay={play}
+              {...(calling && !wide ? { controls: pickers } : {})}
+            />
+          </>
+        }
+        log={
+          <Sidebar
+            def={bridge}
+            gameId="bridge"
+            hand={hand}
+            match={match}
+            playerNames={names}
+            viewerSeat={VIEWER}
+            className="space-y-3"
+            agreements={AGREEMENTS}
+          />
+        }
       />
       {over && shown === null && (
         <p className="mt-3 text-center text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-dim)' }}>

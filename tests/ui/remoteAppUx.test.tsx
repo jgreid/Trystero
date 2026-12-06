@@ -141,7 +141,7 @@ describe('RemoteApp: Settings and diagnostics (E5 / E6)', () => {
     // The modal is a lazy chunk; findBy* polls on timers, so use real ones.
     vi.useRealTimers();
     await mount();
-    fireEvent.click(screen.getByRole('button', { name: 'settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await act(async () => {});
     const dialog = await screen.findByRole('dialog', { name: 'Settings' });
     fireEvent.click(screen.getAllByRole('button', { name: /^game$/i }).at(-1)!);

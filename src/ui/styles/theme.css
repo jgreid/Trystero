@@ -244,6 +244,8 @@ body {
     'west  trick east'
     'south south south';
 }
+/* A decision on the felt (4.0 decision tray, lg+): the middle row grows to fit it. */
+.t-felt.t-felt-deciding { grid-template-rows: auto minmax(280px, auto) auto; }
 .t-felt-north { grid-area: north; }
 .t-felt-west { grid-area: west; }
 .t-felt-trick { grid-area: trick; position: relative; }

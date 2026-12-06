@@ -218,12 +218,12 @@ describe('Header', () => {
     const onClick = vi.fn();
     render(
       <Header gameName="Whist" title="Trystero · Remote">
-        <HeaderButton onClick={onClick}>back to local</HeaderButton>
+        <HeaderButton onClick={onClick}>Back to local</HeaderButton>
       </Header>,
     );
     expect(screen.getByRole('heading', { name: 'Trystero · Remote' })).toBeTruthy();
     expect(screen.getByText('· Whist')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'back to local' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to local' }));
     expect(onClick).toHaveBeenCalled();
   });
 });

@@ -87,7 +87,7 @@ import { CopyButton } from './components/CopyButton.js';
 import { ReportButton } from './components/ReportButton.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
-import { PHONE_MEDIA_QUERY, useMediaQuery } from './hooks/useMediaQuery.js';
+import { PHONE_MEDIA_QUERY, useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
 import { botCountFromRoomUrl, createRemoteMatch, lobbyBaseForRoom } from './data/lobby.js';
 import { remoteActionState, remoteSeatNames, remoteSeatStrategies } from './data/remoteView.js';
 import { HandSummaryModal } from './components/HandSummaryModal.js';
@@ -97,6 +97,7 @@ import { AppShell, Notice } from './components/AppShell.js';
 import { Header, HeaderButton } from './components/Header.js';
 import { Sidebar } from './components/Sidebar.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
+import { TableLayout } from './components/TableLayout.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { Table } from './components/Table.js';
@@ -266,8 +267,8 @@ function RemoteFrame({
         <Header gameName={gameName} title="Trystero · Remote">
           <StatusPill status={status} connected={connected} />
           {actions}
-          <HeaderButton onClick={onOpenSettings}>settings</HeaderButton>
-          <HeaderButton onClick={onSwitchToLocal}>back to local</HeaderButton>
+          <HeaderButton onClick={onOpenSettings}>Settings</HeaderButton>
+          <HeaderButton onClick={onSwitchToLocal} short="Local">Back to local</HeaderButton>
         </Header>
       }
     >
@@ -645,6 +646,7 @@ function RemoteBoard({
   const lastTrick: CompletedTrick | null =
     hand.completedTricks.length > 0 ? hand.completedTricks.at(-1)! : null;
   const announcement = useTrickAnnouncer(hand, playerNames);
+  const wide = useMediaQuery(WIDE_QUERY);
 
   // ─── Action handlers ─────────────────────────────────────────────────────
   const onBid = (bid: number) => {
@@ -677,12 +679,30 @@ function RemoteBoard({
   // Nothing can be played while the socket is down, a move is unconfirmed,
   // the match is over or the finished trick is still on the felt.
   const tableFree = connected && !inFlight && !matchOver && !trickHoldActive;
+  // The decision tray (4.0): on the felt at lg and above (inert while the
+  // socket is down, as the dock's controls are), above the hand below it.
+  const remotePickers = (
+    <PhasePickers
+      def={def}
+      hand={hand}
+      viewerSeat={viewerSeat}
+      playerNames={playerNames}
+      bidding={action.isBidding}
+      calling={action.isAuction}
+      trumpCalling={action.isTrumpSelection}
+      onBid={onBid}
+      onCall={onCall}
+      onTrumpCall={onTrumpCall}
+    />
+  );
+  const remoteDeciding =
+    wide && seat !== null && !matchOver && !inFlight && (action.isBidding || action.isAuction || action.isTrumpSelection);
 
   return (
     <>
       <LiveAnnouncer message={announcement.text} nonce={announcement.seq} />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_250px]">
-        <main className="order-1">
+      <TableLayout
+        table={
           <Table
             hand={hand}
             gameId={gameId}
@@ -701,76 +721,75 @@ function RemoteBoard({
             seatSpeech={[null, null, null, null]}
             {...(presence ? { presence } : {})}
             dummyPlay={{ def, enabled: tableFree, onPlay }}
+            {...(remoteDeciding
+              ? {
+                  decision: (
+                    <div inert={connected ? undefined : true} aria-disabled={!connected} className={connected ? undefined : 'pointer-events-none opacity-60'}>
+                      {remotePickers}
+                    </div>
+                  ),
+                }
+              : {})}
           />
-        </main>
-        <Sidebar
-          def={def}
-          gameId={gameId}
-          hand={hand}
-          match={match}
-          playerNames={playerNames}
-          viewerSeat={viewerSeat}
-          className="order-2 space-y-3"
-        />
-      </div>
-
-      {/* Phase-action widgets for the seated viewer. */}
-      {seat !== null && !matchOver && (
-        <ActionDock
-          def={def}
-          hand={hand}
-          viewerSeat={viewerSeat}
-          playerNames={playerNames}
-          status={
-            inFlight ? (
-              // E3: say where the move is. Queued = it never left this device and
-              // goes out on the reconnect (or not, if cancelled); otherwise it
-              // was sent and the server's answer is what we wait for.
-              <p
-                className="flex flex-wrap items-center justify-center gap-2 text-xs uppercase tracking-widest"
-                style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
-              >
-                {queued
-                  ? 'will send when reconnected'
-                  : connected
-                    ? 'sent — waiting for the server…'
-                    : 'sent — waiting for the connection to come back…'}
-                {queued && (
-                  <button
-                    type="button"
-                    onClick={onCancelQueued}
-                    className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
-                    style={{ background: 'transparent', color: 'var(--t-text-muted)', borderColor: 'var(--t-border-mid)' }}
-                  >
-                    cancel
-                  </button>
-                )}
-              </p>
-            ) : null
-          }
-          controls={
-            inFlight ? null : (
-              <PhasePickers
+        }
+        dock={
+          <>
+            {/* Phase-action widgets for the seated viewer. */}
+            {seat !== null && !matchOver && (
+              <ActionDock
                 def={def}
                 hand={hand}
                 viewerSeat={viewerSeat}
                 playerNames={playerNames}
-                bidding={action.isBidding}
-                calling={action.isAuction}
-                trumpCalling={action.isTrumpSelection}
-                onBid={onBid}
-                onCall={onCall}
-                onTrumpCall={onTrumpCall}
+                status={
+                  inFlight ? (
+                    // E3: say where the move is. Queued = it never left this device and
+                    // goes out on the reconnect (or not, if cancelled); otherwise it
+                    // was sent and the server's answer is what we wait for.
+                    <p
+                      className="flex flex-wrap items-center justify-center gap-2 text-xs uppercase tracking-widest"
+                      style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
+                    >
+                      {queued
+                        ? 'will send when reconnected'
+                        : connected
+                          ? 'sent — waiting for the server…'
+                          : 'sent — waiting for the connection to come back…'}
+                      {queued && (
+                        <button
+                          type="button"
+                          onClick={onCancelQueued}
+                          className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest"
+                          style={{ background: 'transparent', color: 'var(--t-text-muted)', borderColor: 'var(--t-border-mid)' }}
+                        >
+                          cancel
+                        </button>
+                      )}
+                    </p>
+                  ) : null
+                }
+                controls={inFlight || remoteDeciding ? null : remotePickers}
+                live={connected}
+                passing={action.isPassing && !inFlight}
+                onPass={onPass}
+                canPlay={action.isPlaying && tableFree}
+                onPlay={onPlay}
               />
-            )
-          }
-          live={connected}
-          passing={action.isPassing && !inFlight}
-          onPass={onPass}
-          canPlay={action.isPlaying && tableFree}
-          onPlay={onPlay}
-        />
-      )}
+            )}
+          </>
+        }
+        log={
+          <Sidebar
+            def={def}
+            gameId={gameId}
+            hand={hand}
+            match={match}
+            playerNames={playerNames}
+            viewerSeat={viewerSeat}
+            className="space-y-3"
+          />
+        }
+      />
     </>
   );
 }

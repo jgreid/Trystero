@@ -9,6 +9,8 @@
 //   - the trick area and the fan are on screen together (R16);
 //   - a phone held sideways gets the phone layout, with the whole trick
 //     above the fan (R15);
+//   - the log (scores, history) is a bottom sheet behind the header's
+//     "Scores" button, not panels stacked under the hand (4.0);
 //   - Bridge's call picker rides in the dock with the hand, every call button
 //     on screen and not covered (playtest 2026-12-06: the sticky hand covered
 //     bid levels 1–4).
@@ -144,6 +146,21 @@ test.describe('phone layout', () => {
     }
   });
 
+  test('scores and history open in a sheet over the table, and close again', async ({ page }) => {
+    await openFresh(page);
+    await startWhist(page);
+    // Folded away below lg: nothing scrolls under the hand.
+    await expect(page.getByRole('complementary', { name: 'Scores and history' })).toBeHidden();
+    await page.getByRole('banner').getByRole('button', { name: 'Scores' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Scores and history' });
+    await expect(sheet).toBeVisible();
+    const box = (await sheet.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
+    await noHorizontalScroll(page, 'log sheet');
+    await sheet.getByRole('button', { name: 'Back to the table' }).click();
+    await expect(sheet).not.toBeVisible();
+  });
+
   test('the Settings modal fits the screen on every tab', async ({ page }) => {
     await openFresh(page);
     await startWhist(page);
@@ -182,6 +199,12 @@ test.describe('phone layout', () => {
     // felt and a fan below it: the height query keeps the stacked layout (R15).
     await page.setViewportSize({ width: 844, height: 390 });
     await openFresh(page);
+    // Portrait first (4.0): a phone on its side is asked to turn upright, and
+    // can carry on sideways.
+    const rotate = page.getByRole('dialog', { name: 'Turn your phone upright' });
+    await expect(rotate).toBeVisible();
+    await rotate.getByRole('button', { name: 'Play sideways anyway' }).click();
+    await expect(rotate).not.toBeVisible();
     await startWhist(page);
     await noHorizontalScroll(page, 'landscape table');
     const fan = page.getByRole('group', { name: /Your hand: 13 cards/ });
