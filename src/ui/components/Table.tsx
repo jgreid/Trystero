@@ -81,6 +81,8 @@ export interface TableProps {
    * goal bar to its title, pips and turn. Default Play.
    */
   readonly density?: Density;
+  /** The match target (points, or hands for a match of so many boards): the goal bar shows the race near the end. */
+  readonly target?: number;
 }
 
 /** What the felt needs to make the dummy playable: the declarer plays it on the dummy's turn. */
@@ -112,6 +114,7 @@ export function Table({
   bidCards,
   decision,
   density = 'play',
+  target,
 }: TableProps) {
   const [openSeat, setOpenSeat] = useState<SeatIndex | null>(null);
   const activeSeat = activeSeatOf(hand);
@@ -152,7 +155,16 @@ export function Table({
 
   // 4.0: the goal bar's line and each seat's one number come from the same
   // public state, so a seat never repeats what the bar or another seat says.
-  const goal: GoalInput = { gameId, def: GAMES[gameId], hand, viewerSeat, playerNames, tricksWon, hiddenBid: secret };
+  const goal: GoalInput = {
+    gameId,
+    def: GAMES[gameId],
+    hand,
+    viewerSeat,
+    playerNames,
+    tricksWon,
+    hiddenBid: secret,
+    ...(target !== undefined ? { match: { scores, target } } : {}),
+  };
   const statFor = (s: SeatIndex, position: SeatPosition): ReactNode =>
     hasBidding ? (
       <BidBadge bid={shownBids[s] ?? null} tricks={tricksWon[s]} variant={position === 'west' || position === 'east' ? 'compact' : 'wide'} {...bidFlags(s)} />

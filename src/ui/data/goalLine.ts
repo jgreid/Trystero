@@ -26,6 +26,12 @@ export interface GoalLine {
   readonly turn: string | null;
   /** The viewer is the one who must act. */
   readonly yourTurn: boolean;
+  /**
+   * 4.0 "moments": the hand's outcome is settled mid-play — "Made it", "Set!",
+   * "Exactly" — shown the moment the deciding trick lands, not at the summary.
+   * `good` is from the viewer's side. Null until then.
+   */
+  readonly moment?: { readonly text: string; readonly good: boolean } | null;
 }
 
 export interface GoalInput {
@@ -37,6 +43,41 @@ export interface GoalInput {
   readonly tricksWon: readonly [number, number, number, number];
   /** Seats whose bid is hidden from the viewer (Ninety-Nine's secret bids). */
   readonly hiddenBid?: (seat: SeatIndex) => boolean;
+  /** The match so far, for the race to the target near the end (4.0 "moments"). */
+  readonly match?: { readonly scores: readonly number[]; readonly target: number };
+}
+
+/** How close to the target the leader must be before the race shows (a quarter of the way out). */
+const RACE_FROM = 0.75;
+
+/**
+ * The race to the target, once the match is close: "You need 42 · Ann needs
+ * 18" (first to the target), "Ends at 100 · Bo has 88" (Hearts-style, low
+ * wins), "2 boards left" (a match of so many hands). Null early on, and for a
+ * match with no target (Knockout Whist).
+ */
+export function raceLine(input: GoalInput): string | null {
+  const { def, hand, viewerSeat, playerNames, match } = input;
+  if (!match || match.target <= 0 || def.targetScorePresets.length === 0) return null;
+  if (def.matchLength === 'hands') {
+    const left = match.target - hand.handNumber;
+    return left === 0 ? 'Last board' : left > 0 && left <= 3 ? `${left + 1} boards left` : null;
+  }
+  const seats = ([0, 1, 2, 3] as SeatIndex[]).slice(0, def.seatCount ?? 4);
+  const partner = partnerOf(def, viewerSeat);
+  const rivals = seats.filter((s) => s !== viewerSeat && s !== partner);
+  const score = (s: SeatIndex) => match.scores[s] ?? 0;
+  const top = Math.max(...seats.map(score));
+  if (top < match.target * RACE_FROM) return null;
+  if (def.lowScoreWins) {
+    const at = seats.find((s) => score(s) === top)!;
+    return `Ends at ${match.target} · ${at === viewerSeat ? 'you have' : `${playerNames[at]} has`} ${top}`;
+  }
+  const best = rivals.reduce((a, b) => (score(b) > score(a) ? b : a), rivals[0]!);
+  const mine = Math.max(0, match.target - score(viewerSeat));
+  const theirs = Math.max(0, match.target - score(best));
+  const rivalName = partner !== null ? `${playerNames[best]}'s side` : playerNames[best];
+  return `${partner !== null ? 'Your side needs' : 'You need'} ${mine} · ${rivalName} needs ${theirs}`;
 }
 
 /** Games where each player bids the exact number of tricks they will take. */
@@ -116,6 +157,7 @@ export function goalLine(input: GoalInput): GoalLine {
   const nameOf = (s: SeatIndex): string => (s === viewerSeat ? 'you' : playerNames[s]);
   let title: string;
   let progress: GoalLine['progress'] = null;
+  let moment: GoalLine['moment'] = null;
 
   const contract = hand.contract ?? null;
   if (contract !== null) {
@@ -125,15 +167,17 @@ export function goalLine(input: GoalInput): GoalLine {
     const declaring = contract.declarer === viewerSeat || contract.dummy === viewerSeat;
     const declTricks = tricksWon[contract.declarer] + tricksWon[contract.dummy];
     const name = `${contract.level}${STRAIN_GLYPH[contract.strain] ?? ''}${dbl}`;
+    const toSet = 14 - need;
+    const defTricks = hand.completedTricks.length - declTricks;
     if (declaring) {
       title = `${name} by ${nameOf(contract.declarer)} · need ${need}`;
       progress = { have: declTricks, need };
     } else {
-      const toSet = 14 - need;
-      const defTricks = hand.completedTricks.length - declTricks;
       title = `${name} by ${playerNames[contract.declarer]} · set it with ${toSet}`;
       progress = { have: Math.max(0, defTricks), need: toSet };
     }
+    if (declTricks >= need) moment = declaring ? { text: 'Made it', good: true } : { text: 'They made it', good: false };
+    else if (defTricks >= toSet) moment = declaring ? { text: 'Set', good: false } : { text: 'Set it!', good: true };
   } else if (hand.phase.kind === 'auction') {
     title = 'Auction';
   } else if (gameId === 'hearts') {
@@ -150,6 +194,9 @@ export function goalLine(input: GoalInput): GoalLine {
       const ours = maker === viewerSeat || maker === partner;
       title = ours ? 'Your side made trump · take 3' : `${playerNames[maker]}'s side made trump · euchre them with 3`;
       progress = { have: sideTricks, need: 3 };
+      const theirTricks = hand.completedTricks.length - sideTricks;
+      if (sideTricks >= 3) moment = ours ? { text: 'Made it', good: true } : { text: 'Euchred them!', good: true };
+      else if (theirTricks >= 3) moment = ours ? { text: 'Euchred', good: false } : { text: 'They made it', good: false };
     }
   } else if (gameId === 'sloppySeconds') {
     title = 'Score second-most in each suit';
@@ -168,6 +215,7 @@ export function goalLine(input: GoalInput): GoalLine {
       const need = a + b;
       title = need === 0 ? 'Double nil · take nothing' : `Your side bid ${need} · have ${sideTricks}`;
       if (need > 0) progress = { have: sideTricks, need };
+      if (need > 0 && sideTricks >= need) moment = { text: 'Bid made', good: true };
       if (a === 0) details.push('You bid nil');
     }
     details.push(hand.breakStatus.spadesBroken ? 'Spades broken' : 'Spades not broken');
@@ -186,6 +234,8 @@ export function goalLine(input: GoalInput): GoalLine {
             ? `Bid ${bid} · have ${have} · need ${left} more`
             : `Bid ${bid} · over by ${-left}`;
       if (bid > 0) progress = { have, need: bid };
+      if (left === 0 && bid > 0) moment = { text: 'Exactly', good: true };
+      else if (left < 0) moment = { text: 'Over', good: false };
     }
   } else {
     // Whist and plain trick-takers.
@@ -200,8 +250,10 @@ export function goalLine(input: GoalInput): GoalLine {
     const v = hand.vulnerability;
     details.push(v.ns && v.ew ? 'Both vulnerable' : v.ns ? 'N-S vulnerable' : v.ew ? 'E-W vulnerable' : 'No one vulnerable');
   }
-  if (hand.phase.kind === 'scoring') return { title, details, progress, turn: 'Hand over', yourTurn: false };
-  return { title, details, progress, turn, yourTurn };
+  const race = raceLine(input);
+  if (race) details.push(race);
+  if (hand.phase.kind === 'scoring') return { title, details, progress, turn: 'Hand over', yourTurn: false, moment };
+  return { title, details, progress, turn, yourTurn, moment };
 }
 
 /**

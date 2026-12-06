@@ -658,6 +658,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             gameId={gameId}
             playerNames={playerNames}
             scores={match.cumulativeScores as readonly [number, number, number, number]}
+            target={match.targetScore}
             tricksWon={tricksWon}
             handCounts={handCounts}
             lastTrick={lastTrick}

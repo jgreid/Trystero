@@ -19,6 +19,7 @@ import { playingSeats } from '../../core/types.js';
 import { SpadesBreakdown } from './HandSummaryModal/SpadesBreakdown.js';
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
 import { useDialog } from '../hooks/useDialog.js';
+import { handStory } from '../data/handStory.js';
 import { FeedbackPrompt, type FeedbackContext } from './FeedbackPrompt.js';
 
 export interface HandSummaryModalProps {
@@ -59,6 +60,8 @@ export function HandSummaryModal({
   const dialogRef = useDialog<HTMLDivElement>(onContinue);
   // The seats at the table: Ninety-Nine's empty chair gets no column.
   const seats = playingSeats(GAMES[gameId]);
+  // 4.0 "moments": one sentence about the turning point, above the numbers.
+  const story = hand ? handStory({ gameId, def: GAMES[gameId], hand, viewerSeat, playerNames }) : null;
   const heading = gameOver
     ? `✦ ${formatWinnerHeading(winnerSeats, playerNames, GAMES[gameId].partnerships)}`
     : 'The hand is scored';
@@ -90,14 +93,13 @@ export function HandSummaryModal({
           <PostHorn size={36} style={{ color: 'var(--t-gold)' }} />
           <div>
             <div
-              className="text-xs font-semibold uppercase tracking-widest"
+              className="text-[13px] font-semibold"
               style={{
                 color: 'var(--t-text-muted)',
                 fontFamily: 'Outfit, sans-serif',
-                letterSpacing: '0.08em',
               }}
             >
-              {gameOver ? 'match complete' : 'hand complete'}
+              {gameOver ? 'Match complete' : 'Hand complete'}
             </div>
             <div
               className="text-3xl"
@@ -111,6 +113,12 @@ export function HandSummaryModal({
             </div>
           </div>
         </div>
+
+        {story && (
+          <p className="t-hand-story -mt-2 mb-5 text-lg leading-snug" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
+            {story}
+          </p>
+        )}
 
         <SeatHeader playerNames={playerNames} seats={seats} />
 

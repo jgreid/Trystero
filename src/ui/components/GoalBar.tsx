@@ -8,11 +8,15 @@
 import type { GoalLine } from '../data/goalLine.js';
 
 export function GoalBar({ line, trick, compact = false }: { readonly line: GoalLine; readonly trick: string | null; readonly compact?: boolean }) {
-  const { title, details, progress, turn, yourTurn } = line;
+  const { title, details, progress, turn, yourTurn, moment } = line;
   return (
     <div
       className="t-goal-bar mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl px-4 py-2.5"
-      style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}
+      style={{
+        background: 'var(--t-panel)',
+        border: `1px solid ${moment?.good ? 'var(--t-gold)' : 'var(--t-border-mid)'}`,
+        fontFamily: 'Outfit, sans-serif',
+      }}
       data-testid="goal-bar"
     >
       <div className="min-w-[10rem] flex-1">
@@ -21,6 +25,21 @@ export function GoalBar({ line, trick, compact = false }: { readonly line: GoalL
             {title}
           </h2>
           {progress !== null && progress.need > 0 && <Pips have={progress.have} need={progress.need} />}
+          {moment && (
+            // key: the chip re-mounts (and replays its entrance) when the moment changes.
+            <span
+              key={moment.text}
+              role="status"
+              className="t-moment rounded-full px-2.5 py-0.5 text-sm font-semibold"
+              style={
+                moment.good
+                  ? { background: 'var(--t-gold-bright)', color: 'var(--t-bg)' }
+                  : { border: '1px solid var(--t-red)', color: 'var(--t-red)' }
+              }
+            >
+              {moment.text}
+            </span>
+          )}
         </div>
         {/* Expert density drops the facts line; the trick number stays readable for tests via the counter span. */}
         {(trick !== null || details.length > 0) && (

@@ -1,0 +1,164 @@
+// The story of the hand (4.0 step 6, "moments"): one sentence for the hand
+// summary about the turning point, drawn from the recorded tricks — "West's
+// K♥ on trick 9 set 4♠", "You made your bid of 2 exactly", "Bo shot the
+// moon". Pure, public facts only (played cards, tricks, contract, bids).
+// UI copy, so it may know a game by id, like goalLine.ts.
+
+import type { Card, CompletedTrick, GameDef, HandState, SeatIndex } from '../../core/types.js';
+import type { GameId } from './gameCatalog.js';
+import { SUIT_SYM, rankLabel } from './cardLabels.js';
+
+const STRAIN: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠', notrump: 'NT' };
+const EXACT_BID: ReadonlySet<GameId> = new Set<GameId>(['ohHell', 'wizard', 'ninetyNine']);
+
+export interface StoryInput {
+  readonly gameId: GameId;
+  readonly def: GameDef;
+  readonly hand: HandState;
+  readonly viewerSeat: SeatIndex;
+  readonly playerNames: readonly string[];
+}
+
+const SPECIAL: Readonly<Record<string, string>> = { wizard: 'wizard', jester: 'jester', joker: 'joker' };
+const cardText = (c: Card): string => SPECIAL[c.suit] ?? `${rankLabel(c)}${SUIT_SYM[c.suit]}`;
+const winningCard = (t: CompletedTrick): Card | undefined => t.plays.find((p) => p.seat === t.winner)?.card;
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+function partnerOf(def: GameDef, seat: SeatIndex): SeatIndex | null {
+  const pair = def.partnerships?.find((p) => p[0] === seat || p[1] === seat);
+  return pair ? (pair[0] === seat ? pair[1] : pair[0]) : null;
+}
+
+/**
+ * The trick on which a side reached `need` tricks (1-based), or null. `side`
+ * is the set of seats whose tricks count together.
+ */
+function reachedOn(tricks: readonly CompletedTrick[], side: ReadonlySet<SeatIndex>, need: number): number | null {
+  let n = 0;
+  for (let i = 0; i < tricks.length; i++) {
+    if (side.has(tricks[i]!.winner)) n++;
+    if (n >= need) return i + 1;
+  }
+  return null;
+}
+
+export function handStory(input: StoryInput): string | null {
+  const { gameId, def, hand, viewerSeat, playerNames } = input;
+  const tricks = hand.completedTricks;
+  if (tricks.length === 0) return null;
+  const name = (s: SeatIndex) => (s === viewerSeat ? 'You' : (playerNames[s] ?? ''));
+  const poss = (s: SeatIndex) => (s === viewerSeat ? 'Your' : `${playerNames[s] ?? ''}'s`);
+  const tricksOf = (seats: ReadonlySet<SeatIndex>) => tricks.filter((t) => seats.has(t.winner)).length;
+  const turning = (k: number) => {
+    const t = tricks[k - 1]!;
+    const c = winningCard(t);
+    return { seat: t.winner, card: c ? cardText(c) : 'card' };
+  };
+
+  // Contract games: the trick that made or set it.
+  const contract = hand.contract ?? null;
+  if (contract !== null) {
+    const need = 6 + contract.level;
+    const decl = new Set<SeatIndex>([contract.declarer, contract.dummy]);
+    const defenders = new Set<SeatIndex>(([0, 1, 2, 3] as SeatIndex[]).filter((s) => !decl.has(s)));
+    const label = `${contract.level}${STRAIN[contract.strain] ?? ''}`;
+    const made = reachedOn(tricks, decl, need);
+    const set = reachedOn(tricks, defenders, 14 - need);
+    if (made !== null && (set === null || made < set)) {
+      const { seat, card } = turning(made);
+      const over = tricksOf(decl) - need;
+      return `${poss(seat)} ${card} on trick ${made} made ${label}${over > 0 ? `, with ${plural(over, 'overtrick')}` : ''}.`;
+    }
+    if (set !== null) {
+      const { seat, card } = turning(set);
+      const down = need - tricksOf(decl);
+      return `${poss(seat)} ${card} on trick ${set} set ${label}${down > 1 ? `, down ${down}` : ''}.`;
+    }
+    return null;
+  }
+
+  // Euchre: the makers need three.
+  if (gameId === 'euchre' && hand.maker != null) {
+    const p = partnerOf(def, hand.maker);
+    const makers = new Set<SeatIndex>(p !== null ? [hand.maker, p] : [hand.maker]);
+    const defenders = new Set<SeatIndex>(([0, 1, 2, 3] as SeatIndex[]).filter((s) => !makers.has(s)));
+    const made = reachedOn(tricks, makers, 3);
+    const euchred = reachedOn(tricks, defenders, 3);
+    if (tricksOf(makers) === tricks.length) return `${name(hand.maker)} made trump and ${hand.maker === viewerSeat || p === viewerSeat ? 'your side' : 'their side'} took every trick: a march.`;
+    if (euchred !== null && (made === null || euchred < made)) {
+      const { seat, card } = turning(euchred);
+      return `${poss(seat)} ${card} on trick ${euchred} euchred the makers.`;
+    }
+    if (made !== null) {
+      const { seat, card } = turning(made);
+      return `${poss(seat)} ${card} on trick ${made} took the makers' third trick.`;
+    }
+    return null;
+  }
+
+  // Hearts: the moon, or who got the queen.
+  if (gameId === 'hearts') {
+    const queenTrick = tricks.findIndex((t) => t.plays.some((p) => p.card.suit === 'spades' && p.card.rank === 12));
+    const pointsBy = ([0, 1, 2, 3] as SeatIndex[]).map((s) =>
+      (hand.wonCards[s] ?? []).reduce((n, c) => n + (c.suit === 'hearts' ? 1 : c.suit === 'spades' && c.rank === 12 ? 13 : 0), 0),
+    );
+    const shooter = pointsBy.findIndex((p) => p === 26);
+    if (shooter >= 0) return `${name(shooter as SeatIndex)} shot the moon!`;
+    if (queenTrick >= 0) {
+      const t = tricks[queenTrick]!;
+      const by = t.plays.find((p) => p.card.suit === 'spades' && p.card.rank === 12)!.seat;
+      const who = t.winner === viewerSeat ? 'You' : (playerNames[t.winner] ?? '');
+      const dropped = by === t.winner ? '' : by === viewerSeat ? ', dropped by you' : `, dropped by ${playerNames[by] ?? ''}`;
+      return `${who} took the Q♠ on trick ${queenTrick + 1}${dropped}.`;
+    }
+    return null;
+  }
+
+  // Exact-bid games: the viewer's bid.
+  if (EXACT_BID.has(gameId)) {
+    const bid = hand.bids[viewerSeat];
+    if (bid === null || bid === undefined) return null;
+    const me = new Set<SeatIndex>([viewerSeat]);
+    const took = tricksOf(me);
+    if (took === bid) return bid === 0 ? 'You bid nothing and took nothing: made it.' : `You made your bid of ${bid} exactly.`;
+    if (took > bid) {
+      const k = reachedOn(tricks, me, bid + 1)!;
+      const { card } = turning(k);
+      return `Your ${card} on trick ${k} put you over your bid of ${bid}.`;
+    }
+    return `You took ${took} of the ${bid} you bid.`;
+  }
+
+  // Spades: the side's combined bid.
+  if (gameId === 'spades') {
+    const p = partnerOf(def, viewerSeat);
+    const a = hand.bids[viewerSeat];
+    const b = p !== null ? hand.bids[p] : 0;
+    if (a == null || b == null || p === null) return null;
+    const side = new Set<SeatIndex>([viewerSeat, p]);
+    const need = a + b;
+    const took = tricksOf(side);
+    if (need > 0 && took >= need) {
+      const k = reachedOn(tricks, side, need)!;
+      const { seat, card } = turning(k);
+      return `${poss(seat)} ${card} on trick ${k} made your side's bid of ${need}${took > need ? `, with ${plural(took - need, 'bag')}` : ''}.`;
+    }
+    return need === 0 ? null : `Your side took ${took} of the ${need} you bid.`;
+  }
+
+  // Knockout Whist: who goes out.
+  if (gameId === 'knockoutWhist') {
+    const inPlay = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => hand.seatsInPlay?.[s] !== false);
+    const out = inPlay.filter((s) => tricksOf(new Set([s])) === 0);
+    if (out.length === 0) return 'Everyone took a trick: no one goes out.';
+    return `${out.map(name).join(' and ')} took no tricks and ${out.length === 1 ? (out[0] === viewerSeat ? 'are' : 'is') : 'are'} out.`;
+  }
+
+  // Plain trick-takers: who took the most.
+  if (gameId === 'sloppySeconds') return null;
+  const counts = ([0, 1, 2, 3] as SeatIndex[]).map((s) => tricksOf(new Set([s])));
+  const top = Math.max(...counts);
+  const leaders = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => counts[s] === top);
+  if (leaders.length > 2) return null;
+  return `${leaders.map(name).join(' and ')} took the most tricks, ${top}${leaders.length > 1 ? ' each' : ''}.`;
+}
