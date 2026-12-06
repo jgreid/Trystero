@@ -10,6 +10,23 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### 4.0 moments: made it, the race, the story of the hand (2026-12-06)
+
+- **Made it / Set!** The goal bar shows the outcome the moment the deciding
+  trick lands, not at the summary: "Made it", "Set it!", "They made it",
+  "Euchred them!", "Bid made", "Exactly", "Over" (gold when it is good for
+  you, red when not), with a short pop that reduced motion turns off.
+- **The race.** Once the leader is three quarters of the way to the target,
+  the goal bar adds "You need 12 · West needs 5" (sides in partnership
+  games), "Ends at 100 · West has 80" when low score wins, or "2 boards
+  left" in a match of so many boards.
+- **The story of the hand.** The hand summary leads with one sentence about
+  the turning point: "West's 9♠ on trick 6 set 2♥", "Halfcourt's A♠ on
+  trick 5 took the makers' third trick", "West took the Q♠ on trick 2,
+  dropped by you", "You made your bid of 2 exactly" (`ui/data/handStory.ts`,
+  public facts only).
+- Tests: `tests/ui/moments.test.ts`.
+
 ### 4.0 home screen (2026-12-06)
 
 - **The first screen is a home screen.** A Continue card returns to the

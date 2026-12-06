@@ -729,6 +729,7 @@ function RemoteBoard({
             gameId={gameId}
             playerNames={playerNames}
             scores={scores}
+            target={match.targetScore}
             tricksWon={tricksWonBySeat(hand)}
             handCounts={handCountsBySeat(hand)}
             lastTrick={lastTrick}
