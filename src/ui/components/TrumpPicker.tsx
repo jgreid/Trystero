@@ -32,9 +32,11 @@ export function TrumpPicker({ state, seat, onCall, label }: TrumpPickerProps) {
   const isLegal = (call: TrumpCall) => legal.some((c) => sameTrumpCall(c, call));
   const turned = state.trump.flippedCard ?? null;
 
+  // About 40% shorter than they were (Jeff, 2026-12-05); on a touch screen they
+  // keep 28 px, the smallest height that stays easy to tap.
   const btn = (enabled: boolean) =>
     [
-      'rounded-md border px-3 py-1.5 text-sm font-semibold transition-colors',
+      'inline-flex h-5 items-center justify-center rounded-md border px-3 text-sm leading-none font-semibold transition-colors pointer-coarse:h-7',
       enabled ? 'cursor-pointer hover:bg-(--t-gold) hover:text-[#0a0e1a]' : 'cursor-not-allowed opacity-25',
     ].join(' ');
   const btnStyle = (enabled: boolean, color = 'var(--t-gold-bright)') => ({

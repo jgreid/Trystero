@@ -89,9 +89,11 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
   const contractLabel = sb ? `${sb.level}${glyphFor(sb.strain)}${doublingTag}` : '—';
   const isLegal = (c: Call) => legalKeys.has(callKey(c));
 
+  // About 40% shorter than they were (Jeff, 2026-12-05); on a touch screen they
+  // keep 28 px, the smallest height that stays easy to tap.
   const btn = (enabled: boolean) =>
     [
-      'rounded-md border px-2 py-1.5 text-sm font-semibold transition-colors',
+      'inline-flex h-[26px] items-center justify-center rounded-md border px-2 text-sm leading-none font-semibold transition-colors pointer-coarse:h-7',
       enabled ? 'cursor-pointer hover:bg-(--t-gold) hover:text-[#0a0e1a]' : 'cursor-not-allowed opacity-25',
     ].join(' ');
 
