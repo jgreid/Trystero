@@ -10,6 +10,70 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Bridge bidding: slams, competition, three real styles (2026-12-06)
+
+Jeff asked for bidding that is better, more competitive, more diverse across
+the bot styles, and able to bid and make slams. Measured at double dummy on
+1,500 fresh deals (seed 3; tuned on seed 2) against the bidder at main:
+**+0.45 ± 0.18 IMPs a board** for Standard (+0.68 Dasher, +0.39 Anchor);
+small slams bid on 5.8 % → 11.7 % of the deals where one makes, and 77 % of
+the slams bid make (55 % before). Games reached 56 % → 57 % even though the
+opponents now compete far more.
+
+- **Slams.** The bidder reads its partner the way a human does, from the
+  explanations: `shownBy` (bridgeExplain.ts) folds every call a seat made
+  into an HCP range and suit lengths, and `slamTry` adds its own hand (with
+  shortness, length, and wasted honours opposite a shown singleton) to
+  partner's estimate. 31+ points with a fit, or 13 tricks by Losing-Trick
+  Count (12 with 29+), asks for key cards; 33+ HCP between two notrump hands
+  bids 6NT, 37+ 7NT, and a quantitative 4NT invites in between. It runs at
+  every turn after the first response, once per side.
+- **Roman Key Card Blackwood (1430)** replaces plain Blackwood, with the
+  trump-queen ask after 5♣/5♦ and 5NT for kings outside trumps. What 4NT
+  asks is decided from the public calls only (`keycardTrump`): key cards for
+  an agreed suit, quantitative when partner bid notrump and no suit is agreed.
+- **Strong raises.** Jacoby 2NT (4+ trumps, 13+, game forcing; opener shows a
+  singleton or void, else 18+ / 15–17 / minimum) and splinters (double jump,
+  10–15 with a singleton or void). 1M–4M is now the raise with no slam
+  interest.
+- **Strong hands get described.** Opener shows a second suit (up the line at
+  the one level, a lower suit at two, a reverse with 16–18) and jump shifts
+  with 19+; responder with game values starts with a five-card suit rather
+  than 3NT, and with 16+ and no fit bids a forcing new suit. A minor fit
+  that 4NT cannot agree is agreed with four of the minor (partner signs off
+  in five or asks).
+- **Competition.** Overcalls need five cards (8+ at the one level, 10+ at two);
+  weak jump overcalls; a 1NT overcall (15–18, stopper); negative doubles and
+  responder's follow-up; three points lighter in the pass-out seat;
+  preemptive jump raises of partner's overcall; penalty doubles at the three
+  level and up when we hold 22+ and the trumps.
+- **Styles.** Personas gain three dials: preempts (Dasher preempts on 4–11
+  and on six-card suits at the three level not vulnerable; Anchor needs two
+  top honours), Losing-Trick-Count slams (not for Anchor) and sacrifices
+  (Dasher bids five over their game with a nine-card fit at favourable
+  vulnerability). Anchor now opens like Standard. Persona against persona at
+  double dummy: Dasher v Standard +0.16 ± 0.16, Anchor v Standard −0.17 ±
+  0.13, Dasher v Anchor +0.27 ± 0.19 IMPs a board; they reach different
+  contracts on 15–45 % of boards, and no style dominates.
+- **Explanations and the bid card** say all of this (Key Card answers, the
+  queen ask, Jacoby answers, splinters, jump shifts, reverses, overcalls,
+  negative doubles, balancing); `CallMeaning.maxLength` carries a splinter's
+  singleton and the explanation test holds it to the hand too.
+- **Bench.** `bench/bridge-dd-eval.ts` splits the IMPs lost against par by
+  kind (missed slam / game, went down, …), counts slams bid and made, lists
+  stopped-short slams (`--kind=slam`, `slam33`), A/Bs persona against
+  persona (`--baseline-persona`) and prints differing boards (`DUPLIST=1`).
+- `npm run arena -- bridge --candidate=tactician --baseline-ref=main` still
+  reports no difference in about a second, too fast to exercise the bidder;
+  most likely its worktree baseline never installs that commit's Bridge bot
+  kit (unverified; follow-up on ROADMAP).
+- Tests: `tests/bridgeSlamCheck.test.ts` (new: splinters, Jacoby answers, the
+  slam check on whole auctions, the queen ask, quantitative 4NT, negative
+  doubles, overcalls, balancing, persona preempts and sacrifices); the Key
+  Card cases in `bridgeConventions` / `bridgeSlamConventions` /
+  `bridgeExplain`; `bridgePersona`. The fifteen bridge rows of
+  `botTrajectory` re-recorded on purpose.
+
 ### 4.0 moments: rivals with names, the trick you steal (2026-12-06)
 
 - **Rivals.** The bots keep their names from visit to visit (saved in this

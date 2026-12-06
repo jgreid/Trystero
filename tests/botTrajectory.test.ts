@@ -43,6 +43,11 @@
 // openings, five-card majors, Losing-Trick Count raises, 1NT invitations,
 // second calls in competition, slam tries; bench/bridge-dd-eval.ts). No other
 // row moved.
+// Re-recorded on purpose 2026-12-06 (later): the fifteen bridge / bridgeImps
+// rows whose seats run the Bridge bidder, when it learned Key Card Blackwood,
+// Jacoby 2NT, splinters, the slam check, opener's second suits and jump
+// shifts, five-card overcalls, weak jump and 1NT overcalls, negative doubles
+// and balancing. No other row moved.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../src/games/index.js';
@@ -209,26 +214,26 @@ const GOLDEN: Record<string, string> = {
   'ui spades tactician': '3f8d57d0',
   'ui spades random': '84d03d07',
   'ui spades saboteur': '80d6a9a5',
-  'fixtures bridge tactician': '9ec38884',
+  'fixtures bridge tactician': 'bfb9d3f9',
   'fixtures bridge random': 'c6f5fb9f',
   'fixtures bridge saboteur+tactician': 'c45087f3',
-  'fixtures bridge specialist': '9ec38884',
-  'tournament bridge tactician': '19e2d3b4',
-  'tournament bridge random': '57d1804a',
-  'tournament bridge saboteur': '0a5ad7fa',
-  'tournament bridge specialist': '19e2d3b4',
-  'ui bridge tactician': '6b0511c0',
+  'fixtures bridge specialist': 'bfb9d3f9',
+  'tournament bridge tactician': '3ca56866',
+  'tournament bridge random': '84367982',
+  'tournament bridge saboteur': '7d10a9f2',
+  'tournament bridge specialist': '3ca56866',
+  'ui bridge tactician': '3afde96b',
   'ui bridge random': '7ced5ea1',
   'ui bridge saboteur': '21e53f52',
-  'fixtures bridgeImps tactician': '15604600',
+  'fixtures bridgeImps tactician': '819809c9',
   'fixtures bridgeImps random': '20c8165f',
-  'fixtures bridgeImps saboteur+tactician': '43e0a9ff',
-  'fixtures bridgeImps specialist': '15604600',
-  'tournament bridgeImps tactician': '5b250200',
-  'tournament bridgeImps random': '2b4e81a6',
-  'tournament bridgeImps saboteur': '36b31cd8',
-  'tournament bridgeImps specialist': '5b250200',
-  'ui bridgeImps tactician': 'fb853de6',
+  'fixtures bridgeImps saboteur+tactician': 'a40a1bc3',
+  'fixtures bridgeImps specialist': '819809c9',
+  'tournament bridgeImps tactician': '455ca9e2',
+  'tournament bridgeImps random': '9ed37c70',
+  'tournament bridgeImps saboteur': '811d13e0',
+  'tournament bridgeImps specialist': '455ca9e2',
+  'ui bridgeImps tactician': '8d948973',
   'ui bridgeImps random': 'e4345c0f',
   'ui bridgeImps saboteur': 'a6350340',
   'fixtures whist forecaster': '1232e337',

@@ -17,6 +17,8 @@ export interface CallMeaning {
   readonly hcp?: readonly [number, number];
   /** Cards the call promises, per suit. */
   readonly minLength?: Partial<Record<StandardSuit, number>>;
+  /** At most this many cards, per suit (a splinter's singleton or void). */
+  readonly maxLength?: Partial<Record<StandardSuit, number>>;
 }
 
 /** The top of an open-ended HCP range ("22+"). */
@@ -31,13 +33,19 @@ export const same = (b: BidCall | null | undefined, level: number, strain: Strai
 /** A meaning with optional bounds, spelled compactly at the call sites. */
 export function m(
   text: string,
-  opts: { alert?: boolean; hcp?: readonly [number, number]; len?: Partial<Record<StandardSuit, number>> } = {},
+  opts: {
+    alert?: boolean;
+    hcp?: readonly [number, number];
+    len?: Partial<Record<StandardSuit, number>>;
+    max?: Partial<Record<StandardSuit, number>>;
+  } = {},
 ): CallMeaning {
   return {
     text,
     alert: opts.alert ?? false,
     ...(opts.hcp ? { hcp: opts.hcp } : {}),
     ...(opts.len ? { minLength: opts.len } : {}),
+    ...(opts.max ? { maxLength: opts.max } : {}),
   };
 }
 

@@ -50,6 +50,9 @@ function violations(agreements: BiddingAgreements, deals: number, seed0: number)
       for (const [suit, min] of Object.entries(meaning.minLength ?? {}))
         if (lengthIn(hand, suit as StandardSuit) < min!)
           out.push(`${where}: "${meaning.text}" promises ${min} ${suit}, hand has ${lengthIn(hand, suit as StandardSuit)}`);
+      for (const [suit, max] of Object.entries(meaning.maxLength ?? {}))
+        if (lengthIn(hand, suit as StandardSuit) > max!)
+          out.push(`${where}: "${meaning.text}" promises at most ${max} ${suit}, hand has ${lengthIn(hand, suit as StandardSuit)}`);
     });
   }
   return out;
@@ -84,10 +87,16 @@ describe('describeCall: alerts on the artificial calls', () => {
     expect(last(seated(bid(2, 'clubs'))).alert).toBe(true);
     expect(last(seated(bid(2, 'clubs'), P, bid(2, 'diamonds'))).alert).toBe(true);
   });
-  it('alerts Blackwood answers', () => {
-    const c = seated(bid(1, 'spades'), P, bid(4, 'notrump'), P, bid(5, 'hearts'));
+  it('alerts Key Card Blackwood answers (1430) for the suit the auction agreed', () => {
+    const c = seated(bid(1, 'spades'), P, bid(3, 'spades'), P, bid(4, 'notrump'), P, bid(5, 'hearts'));
     expect(last(c).alert).toBe(true);
-    expect(last(c).text).toMatch(/2 aces/);
+    expect(last(c).text).toMatch(/2 key cards without the spades queen/);
+    expect(last(seated(bid(1, 'spades'), P, bid(3, 'spades'), P, bid(4, 'notrump'), P, bid(5, 'clubs'))).text).toMatch(/1 or 4 key cards/);
+  });
+  it('reads 4NT as quantitative when partner bid notrump and no suit is agreed', () => {
+    const c = seated(bid(1, 'diamonds'), P, bid(1, 'spades'), P, bid(2, 'notrump'), P, bid(4, 'notrump'));
+    expect(last(c).text).toMatch(/Quantitative/);
+    expect(last(c).alert).toBe(false);
   });
   it('the 1♣ opening is natural in Standard American and alerted in the Forcing 1♣', () => {
     expect(last(seated(bid(1, 'clubs'))).alert).toBe(false);

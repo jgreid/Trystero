@@ -30,6 +30,10 @@ export type SourceId =
   | 'weakTwo'
   | 'preempt'
   | 'blackwood'
+  | 'rkcb'
+  | 'jacoby2nt'
+  | 'splinter'
+  | 'negativeDouble'
   | 'takeout'
   | 'overcall'
   | 'polishClub'
@@ -54,6 +58,10 @@ export const SOURCES: Readonly<Record<SourceId, Source>> = {
   weakTwo: { title: 'Weak two bid (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Weak_two_bid' },
   preempt: { title: 'Preempt (Wikipedia bridge glossary)', url: 'https://en.wikipedia.org/wiki/Glossary_of_contract_bridge_terms#preempt' },
   blackwood: { title: 'Blackwood convention (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Blackwood_convention' },
+  rkcb: { title: 'Roman Key Card Blackwood, 1430 (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Blackwood_convention#Roman_Key_Card_Blackwood' },
+  jacoby2nt: { title: 'Jacoby 2NT (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Jacoby_2NT' },
+  splinter: { title: 'Splinter bid (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Splinter_bid' },
+  negativeDouble: { title: 'Negative double (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Negative_double' },
   takeout: { title: 'Takeout double (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Takeout_double' },
   overcall: { title: 'Overcall (Wikipedia bridge glossary)', url: 'https://en.wikipedia.org/wiki/Glossary_of_contract_bridge_terms#overcall' },
   polishClub: { title: 'Polish Club (Wikipedia): the weak-balanced 1♣ the Forcing 1♣ borrows', url: 'https://en.wikipedia.org/wiki/Polish_Club' },
@@ -113,9 +121,11 @@ const STANDARD_SECTIONS: readonly BidCardSection[] = [
       { label: '1NT', value: '6–10 HCP, no fit, nothing to show at the one level', source: 'sayc' },
       { label: 'Single raise', value: '6–9 points, 3+ cards in a major (4+ in a minor)', source: 'sayc' },
       { label: 'Jump raise', value: 'Limit raise: 10–12 points or 8 losers, invites game', source: 'ltc' },
-      { label: 'Game raise', value: '13+ points with a fit, or 7 losers', source: 'ltc' },
-      { label: 'New suit, 2 level', value: '5+ cards, 11–12 HCP', source: 'sayc' },
-      { label: '2NT / 3NT', value: '11–12 invites, 13+ to play; no fit', source: 'sayc' },
+      { label: 'Game raise', value: '13+ points with a fit, or 7 losers; no slam interest', source: 'ltc' },
+      { label: '2NT over 1♥ / 1♠', value: 'Jacoby 2NT: 4+ trumps, 13+ HCP, forcing to game. Opener shows a singleton or void (3 of it), else 3♥/3♠ 18+, 3NT 15–17, 4♥/4♠ a minimum', source: 'jacoby2nt' },
+      { label: 'Splinter', value: 'A double jump in a new suit over 1♥ / 1♠ (3♠, 4♣, 4♦, 4♥): 4+ trumps, 10–15 HCP, a singleton or void there', source: 'splinter' },
+      { label: 'New suit, 2 level', value: '5+ cards (four with 16+), 11+ HCP, forcing. Game values with a five-card suit start here, not with 3NT', source: 'sayc' },
+      { label: '2NT / 3NT', value: '2NT 11–12 invites over a minor; 3NT 13–15 to play, flat, no fit', source: 'sayc' },
     ],
   },
   {
@@ -134,7 +144,8 @@ const STANDARD_SECTIONS: readonly BidCardSection[] = [
     title: 'Opener’s rebids',
     rows: [
       { label: 'After a raise', value: '16–17 or 6 losers invites; 18+ or 5 losers bids game', source: 'ltc' },
-      { label: 'After a new suit', value: 'Raise with four; 1NT 12–17 balanced; 2NT 18+; rebid a six-card suit (jump with 16+)', source: 'sayc' },
+      { label: 'After a new suit', value: 'Raise with four; a new four-card suit at the one level; 1NT 12–17 balanced; 2NT 18–21; rebid a six-card suit (jump with 16+); a lower new suit, or a reverse with 16–18', source: 'sayc' },
+      { label: 'Jump shift', value: 'A jump in a new suit: 19+ HCP, forcing to game', source: 'sayc' },
       { label: 'In competition', value: 'Rebids a six-card suit when an opponent has bid and partner has not', source: 'overcall' },
     ],
   },
@@ -142,18 +153,26 @@ const STANDARD_SECTIONS: readonly BidCardSection[] = [
     id: 'slam',
     title: 'Slam bidding',
     rows: [
-      { label: '4NT', value: 'Blackwood (plain, not Roman Key Card): 5♣ 0 or 4 aces, 5♦ 1, 5♥ 2, 5♠ 3. Quantitative over a notrump opening', source: 'blackwood' },
-      { label: '5NT', value: 'After Blackwood: asks for kings, with all four aces (grand slam try)', source: 'blackwood' },
+      { label: 'When', value: 'Each hand adds its points to what partner has shown: 33+ with a fit (or 12+ tricks by Losing-Trick Count), 33+ HCP in notrump', source: 'ltc' },
+      { label: '4NT', value: 'Roman Key Card Blackwood (1430) when a suit is agreed: 5♣ 1 or 4 key cards, 5♦ 0 or 3, 5♥ 2 without the trump queen, 5♠ 2 with it. Quantitative when partner bid notrump and no suit is agreed', source: 'rkcb' },
+      { label: 'Queen ask', value: 'After 5♣ / 5♦, the next step below trumps asks for the trump queen: 5 of trumps without it, 6 with it', source: 'rkcb' },
+      { label: '5NT', value: 'After Key Card, with every key card and the queen: asks for kings outside trumps (6♣ none, 6♦ one, 6♥ two, 6♠ three)', source: 'blackwood' },
+      { label: '4♣ / 4♦', value: 'Below game in an agreed minor: a slam try; partner signs off in five or asks for key cards', source: 'sayc' },
     ],
   },
   {
     id: 'competitive',
     title: 'Competition',
     rows: [
-      { label: 'Overcall', value: 'The longest suit, 12+ HCP at the 1 or 2 level; 6+ cards and 13+ at the 3 level', source: 'overcall' },
+      { label: 'Overcall', value: 'A five-card suit: 8+ HCP at the 1 level, 10+ at the 2 level; 6+ cards and 13+ at the 3 level', source: 'overcall' },
+      { label: 'Jump overcall', value: 'Weak: a good six-card suit, 5–10 HCP (7+ vulnerable)', source: 'weakTwo' },
+      { label: '1NT overcall', value: '15–18 balanced with their suit stopped', source: 'sayc' },
       { label: 'Double of 1 of a suit', value: 'Takeout: 13+, short in their suit, 3+ in each other suit', source: 'takeout' },
+      { label: 'Negative double', value: 'After 1 of a suit and an overcall: 4+ cards in the unbid major, 6+ HCP (8+ over a two-level overcall)', source: 'negativeDouble' },
+      { label: 'Pass-out seat', value: 'Overcalls, 1NT and takeout doubles on three points fewer', source: 'overcall' },
       { label: 'Advancing a double', value: 'The longest unbid suit; a jump shows 11+; game with 13+', source: 'takeout' },
-      { label: 'Raising an overcall', value: '3+ cards and 6+; game with 13+ points in a major', source: 'overcall' },
+      { label: 'Raising an overcall', value: '3+ cards and 6+; game with 13+ points in a major; a jump raise with four trumps and under 10 is preemptive', source: 'overcall' },
+      { label: 'Penalty doubles', value: 'Of their suit contract at the three level or higher, when we hold 22+ HCP between us and I hold their trumps', source: 'sayc' },
     ],
   },
   {
@@ -167,7 +186,7 @@ const STANDARD_SECTIONS: readonly BidCardSection[] = [
     id: 'notPlayed',
     title: 'Not played (so don’t expect it)',
     rows: [
-      { label: 'Conventions', value: 'Negative doubles, 2/1 game forcing, Roman Key Card Blackwood, Michaels, Unusual 2NT, Jacoby 2NT, splinters, lead-directing doubles' },
+      { label: 'Conventions', value: '2/1 game forcing, Michaels, Unusual 2NT, transfers over 2NT, cue-bid control showing, lead-directing doubles' },
     ],
   },
 ];

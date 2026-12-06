@@ -19,8 +19,13 @@
 //
 // Usage:
 //   tsx bench/bridge-dd-eval.ts [N=500] [--seed=1] [--persona=standard]
-//       [--system=sa|forcingClub] [--examples=8] [--kind=imps|part] [--bidder=<path>]
+//       [--system=sa|forcingClub] [--examples=8] [--kind=imps|part|slam|slam33] [--bidder=<path>]
+//   --kind=slam lists slam-makeable boards stopped short; slam33 only those with 30+ HCP between the pair.
+//   It also splits the IMPs lost against par by kind (missed slam / game, went down, …) and
+//   counts the slams bid and how many make.
 //   tsx bench/bridge-dd-eval.ts 1200 --seed=2 --baseline=<path to main's bridgeBidder.ts>   # duplicate A/B
+//       [--baseline-persona=anchor]   # the baseline bids in another persona (persona vs persona: --baseline=src/bots/bridgeBidder.ts)
+//   DUPLIST=1 prints every board where the two tables' contracts differ.
 //   DD results are cached by seed in $DD_CACHE (default /tmp/bridge-dd-cache.json).
 
 import '../src/bots/allBotKits.js';
@@ -51,7 +56,7 @@ const baseSeed = Number(arg('seed', '1'));
 const persona = BRIDGE_PERSONAS[arg('persona', 'standard')]!;
 const system = arg('system', 'sa') as 'sa' | 'forcingClub';
 const numExamples = Number(arg('examples', '8'));
-const kind = arg('kind', 'imps'); // imps: worst stop-short boards · part: game makeable, stopped in a partscore
+const kind = arg('kind', 'imps'); // imps: worst stop-short boards · part: game makeable, stopped in a partscore · slam: slam makeable, stopped short
 const agreements: BiddingAgreements | undefined = system === 'sa' ? undefined : { systems: [system, system] };
 // --bidder=<path to another bridgeBidder.ts>: grade that bidder instead (e.g. main's).
 let bidder = makeBridgeBidder(persona);
@@ -77,8 +82,11 @@ const tally: Tally = {
   gameable: 0, bidGame: 0, partscore: 0, oppsBought: 0, passedOut: 0,
   slamable: 0, bidSlam: 0, grandable: 0, bidGrand: 0, declared: 0, failed: 0, failedGameOrMore: 0,
 };
+let slamsBid = 0, slamsMade = 0;
 let impsLow = 0, impsHigh = 0, impsAbs = 0, boardsLow = 0, boardsHigh = 0;
 const examples: string[] = [];
+const byCat: Record<string, number> = {};
+const slamBuckets: Record<string, number> = {};
 
 const CACHE = process.env.DD_CACHE ?? '/tmp/bridge-dd-cache.json';
 const cache: Record<string, { table: number[][]; par: { nsScore: number; contracts: readonly string[] } }> =
@@ -140,6 +148,7 @@ async function main(): Promise<void> {
       const reachedGame = ours && contract!.level >= gameLevel(contract!.strain);
       if (ours) {
         tally.declared++;
+        if (contract!.level >= 6) { slamsBid++; if (ddTricks >= 6 + contract!.level) slamsMade++; }
         if (ddTricks < 6 + contract!.level) {
           tally.failed++;
           if (reachedGame) tally.failedGameOrMore++;
@@ -152,12 +161,39 @@ async function main(): Promise<void> {
         else if (contract) tally.oppsBought++;
         else tally.passedOut++;
       }
-      if (canSlam) { tally.slamable++; if (ours && contract!.level >= 6) tally.bidSlam++; }
+      if (canSlam) {
+        tally.slamable++;
+        if (ours && contract!.level >= 6) tally.bidSlam++;
+        else if (kind === 'slam') partNote = true;
+      }
       if (canGrand) { tally.grandable++; if (ours && contract!.level === 7) tally.bidGrand++; }
     }
 
     const imps = impsFromDiff(diff);
-    if (kind === 'part' && partNote) forceExample = true;
+    {
+      // Where the IMPs went, by the par contract's kind.
+      const pc = par.contracts[0] ?? '';
+      const lvl = Number(pc[0] ?? 0);
+      const madeTable = contract ? ddTricks >= 6 + contract.level : true;
+      const cat = !contract ? 'passed out'
+        : !madeTable ? 'went down'
+        : pc.includes('*') ? 'par is a doubled sacrifice'
+        : lvl >= 6 ? 'missed slam'
+        : lvl >= 3 && (pc[1] === 'N' ? lvl >= 3 : 'HS'.includes(pc[1] ?? '') ? lvl >= 4 : lvl >= 5) ? 'missed game'
+        : 'partscore battle';
+      if (imps > 0) byCat[cat] = (byCat[cat] ?? 0) + imps;
+      if (cat === 'missed slam' && imps > 0) {
+        const ps = pc.includes('-NS') ? [0, 2] : [1, 3];
+        const hc = (h: readonly Card[]) => h.reduce((a, c) => a + (c.rank > 10 ? c.rank - 10 : 0), 0);
+        const comb = hc(hands[ps[0]!]!) + hc(hands[ps[1]!]!);
+        const fitLen = Math.max(...(['clubs', 'diamonds', 'hearts', 'spades'] as const).map((st) => hands[ps[0]!]!.filter((c) => c.suit === st).length + hands[ps[1]!]!.filter((c) => c.suit === st).length));
+        const b = comb >= 33 ? '33+' : comb >= 30 ? '30-32' : comb >= 27 ? '27-29' : '<27';
+        slamBuckets[b] = (slamBuckets[b] ?? 0) + imps;
+        if (kind === 'slam33' && comb >= 30 && examples.length < numExamples)
+          examples.push(`seed ${seed} comb ${comb} fit ${fitLen} par ${pc} contract ${contract ? `${contract.level}${GLYPH[contract.strain]} ${SEAT[contract.declarer]}` : '-'}\n  auction: ${auction.map(callStr).join(' ')}\n` + ([0, 1, 2, 3] as SeatIndex[]).map((x) => `  ${SEAT[x]}: ${handStr(hands[x]!)}`).join('\n'));
+      }
+    }
+    if ((kind === 'part' || kind === 'slam') && partNote) forceExample = true;
     impsAbs += imps;
     // "Too low": the side that should have scored more stopped short (its contract made, or it never declared).
     const declSide = contract ? sideOf(contract.declarer) : -1;
@@ -166,7 +202,7 @@ async function main(): Promise<void> {
       if (contract && !declMade) { impsHigh += imps; boardsHigh++; }
       else { impsLow += imps; boardsLow++; }
     }
-    if ((kind === 'part' ? forceExample : imps >= 6 && declMade) && examples.length < numExamples) {
+    if (kind !== 'slam33' && (kind === 'part' || kind === 'slam' ? forceExample : imps >= 6 && declMade) && examples.length < numExamples) {
       const side = diff < 0 ? 0 : 1; // the side par favours over the table result
       void declSide;
       examples.push(
@@ -187,8 +223,11 @@ async function main(): Promise<void> {
   console.log(`  passed out      ${pct(t.passedOut, t.gameable)}`);
   console.log(`Small slam makeable: ${t.slamable} — bid slam ${pct(t.bidSlam, t.slamable)}`);
   console.log(`Grand makeable: ${t.grandable} — bid grand ${pct(t.bidGrand, t.grandable)}`);
+  console.log(`Slams bid: ${slamsBid}, making double dummy ${pct(slamsMade, slamsBid)}`);
   console.log(`Contracts that fail DD: ${pct(t.failed, t.declared)} of ${t.declared} (games+ failing: ${t.failedGameOrMore})`);
   console.log(`IMPs vs par: mean ${(impsAbs / N).toFixed(2)}/board; too low ${(impsLow / N).toFixed(2)} (${boardsLow} boards), too high ${(impsHigh / N).toFixed(2)} (${boardsHigh} boards)`);
+  console.log('IMPs lost vs par by kind (per board): ' + Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / N).toFixed(2)}`).join(' · '));
+  console.log('Missed-slam IMPs by the par side\'s combined HCP (per board): ' + Object.entries(slamBuckets).map(([k, v]) => `${k} ${(v / N).toFixed(2)}`).join(' · '));
   if (examples.length) console.log('\nWorst stop-short examples:\n' + examples.join('\n\n'));
 }
 
@@ -208,7 +247,7 @@ function auctionResult(seed: number, boardNumber: number, dealerPrev: SeatIndex,
 
 async function duplicate(): Promise<void> {
   const mod = (await import(baselinePath)) as { makeBridgeBidder: typeof makeBridgeBidder };
-  const base = mod.makeBridgeBidder(persona as never);
+  const base = mod.makeBridgeBidder((BRIDGE_PERSONAS[arg('baseline-persona', persona.id)] ?? persona) as never);
   const t0 = Date.now();
   const imps: number[] = [];
   let differ = 0;
@@ -235,6 +274,7 @@ async function duplicate(): Promise<void> {
     const t2 = nsAt([base, bidder, base, bidder]);
     if (t1.label !== t2.label) differ++;
     const d = t1.score - t2.score;
+    if (process.env.DUPLIST && t1.label !== t2.label) console.log(`DUP seed ${seed} cand ${t1.label} ${t1.score} base ${t2.label} ${-t2.score === 0 ? 0 : t2.score} imps ${Math.sign(d) * impsFromDiff(d)}`);
     imps.push(Math.sign(d) * impsFromDiff(d));
   }
   writeFileSync(CACHE, JSON.stringify(cache));

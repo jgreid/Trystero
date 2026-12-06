@@ -62,16 +62,16 @@ export function describeCall(
     const fc = describeForcingClub(v, sc.call);
     if (fc) return fc;
   }
-  return describeStandard(v, sc.call, system === 'forcingClub');
+  return describeStandard(v, sc.call, system === 'forcingClub', agreements);
 }
 
 /** Standard American, as bridgeBidder.ts bids it. `fcSide`: the 1NT opening differs slightly. */
-function describeStandard(v: AuctionView, call: Call, fcSide: boolean): CallMeaning {
+function describeStandard(v: AuctionView, call: Call, fcSide: boolean, agreements?: BiddingAgreements): CallMeaning {
   return (
-    slamLadder(v, call) ??
+    slamLadder(v, call, agreements) ??
     notrumpConventions(v, call) ??
     (v.sb === null ? opening(call, fcSide) : null) ??
-    (v.opening && v.weOpened ? constructive(v, call) : null) ??
+    (v.opening && v.weOpened ? slamCheck(v, call, agreements) ?? constructive(v, call) : null) ??
     competitive(v, call) ??
     natural(v, call)
   );
@@ -79,52 +79,70 @@ function describeStandard(v: AuctionView, call: Call, fcSide: boolean): CallMean
 
 // ── Blackwood, quantitative 4NT, the 5NT king-ask ──────────────────────────
 
-function slamLadder(v: AuctionView, call: Call): CallMeaning | null {
-  const { sb, partner, myBids, partnerBids, myLastBid } = v;
+function slamLadder(v: AuctionView, call: Call, agreements?: BiddingAgreements): CallMeaning | null {
+  const { sb, partner, myLastBid, prior } = v;
+  const b = isBid(call) ? call : null;
+  // The calls before a seat's most recent 4NT / 5NT.
+  const before = (seat: number, level: number): readonly SeatedCall[] => {
+    for (let i = prior.length - 1; i >= 0; i--) {
+      const c = prior[i]!;
+      if (c.seat === seat && isBid(c.call) && same(c.call, level, 'notrump')) return prior.slice(0, i);
+    }
+    return prior;
+  };
+  // Answering partner's 4NT.
   if (sb && sb.by === partner && same(sb, 4, 'notrump')) {
-    const iOpenedNT = myBids.some((b) => (b.level === 1 || b.level === 2) && b.strain === 'notrump');
-    const iOpened1NT = myBids.some((b) => same(b, 1, 'notrump'));
-    const transfer =
-      iOpened1NT &&
-      ((partnerBids.some((b) => same(b, 2, 'diamonds')) && myBids.some((b) => same(b, 2, 'hearts'))) ||
-        (partnerBids.some((b) => same(b, 2, 'hearts')) && myBids.some((b) => same(b, 2, 'spades'))));
-    if (iOpenedNT && !agreedTrump(v) && !transfer) {
-      const twoNT = myBids.some((b) => same(b, 2, 'notrump'));
-      if (same(isBid(call) ? call : null, 6, 'notrump'))
-        return m(`Accepts the slam invitation: a maximum ${twoNT ? '2NT (21)' : '1NT (16–17)'}`, {
-          hcp: twoNT ? [21, 21] : [16, 17],
-        });
-      if (call.kind === 'pass') return m('Declines the slam invitation: a minimum', { hcp: twoNT ? [20, 20] : [15, 15] });
-    }
-    if (isBid(call) && call.level === 5 && call.strain !== 'notrump') {
-      const aces = { clubs: '0 or 4 aces', diamonds: '1 ace', hearts: '2 aces', spades: '3 aces' }[call.strain];
-      return m(`Blackwood answer: ${aces}`, { alert: true });
+    const trump = keycardTrump(before(partner, 4), partner, agreements);
+    if (trump === null) {
+      const my = shownBy(prior, v.seat, agreements);
+      const t = quantitativeAccept(my.hcp);
+      if (same(b, 6, 'notrump') || same(b, 7, 'notrump'))
+        return m(`Accepts the slam invitation: the top of the range shown`, { hcp: [t, my.hcp[1]] });
+      if (call.kind === 'pass') return m('Declines the slam invitation: the bottom of the range shown', { hcp: [my.hcp[0], t - 1] });
+    } else if (b && b.level === 5 && b.strain !== 'notrump') {
+      const what = {
+        clubs: '1 or 4 key cards',
+        diamonds: '0 or 3 key cards',
+        hearts: `2 key cards without the ${trump} queen`,
+        spades: `2 key cards and the ${trump} queen`,
+      }[b.strain];
+      return m(`Key Card answer: ${what} (the four aces and the ${trump} king)`, { alert: true });
     }
   }
-  if (sb && sb.by === partner && same(sb, 5, 'notrump') && isBid(call) && call.level === 6 && call.strain !== 'notrump') {
-    const kings = { clubs: '0 or 4 kings', diamonds: '1 king', hearts: '2 kings', spades: '3 kings' }[call.strain];
-    return m(`King-ask answer: ${kings}`, { alert: true });
+  // Answering partner's trump-queen ask (after my 5♣/5♦ Key Card answer).
+  if (sb && sb.by === partner && sb.level === 5 && sb.strain !== 'notrump' && myLastBid && myLastBid.level === 5 &&
+      (myLastBid.strain === 'clubs' || myLastBid.strain === 'diamonds') && same(v.partnerBids.at(-2), 4, 'notrump') && b) {
+    const t = keycardTrump(before(partner, 4), partner, agreements);
+    if (t && sb.strain !== t && b.strain === t) return b.level === 6 ? m(`Holds the ${t} queen`) : m(`Denies the ${t} queen`);
   }
-  if (same(myLastBid, 4, 'notrump') && sb && sb.by === partner && sb.level === 5 && sb.strain !== 'notrump' && isBid(call)) {
-    if (same(call, 5, 'notrump')) return m('Asks for kings: the partnership holds all four aces (grand slam try)', { alert: true });
-    if (call.level === 5) return m('Signs off: two aces are missing');
-    if (call.level === 6) return m('Small slam: one ace is missing');
+  // Answering partner's 5NT king-ask.
+  if (sb && sb.by === partner && same(sb, 5, 'notrump') && b && b.level === 6 && b.strain !== 'notrump') {
+    const kings = { clubs: 'no', diamonds: '1', hearts: '2', spades: '3' }[b.strain];
+    return m(`King-ask answer: ${kings} king${kings === '1' ? '' : 's'} outside trumps`, { alert: true });
   }
-  if (same(myLastBid, 5, 'notrump') && sb && sb.by === partner && sb.level === 6 && sb.strain !== 'notrump' && isBid(call)) {
-    if (call.level === 7) return m('Grand slam: all the aces and at least three kings');
-    if (call.level === 6) return m('Small slam: a king too few for the grand');
+  // The asker places the contract after the Key Card answer.
+  if (same(myLastBid, 4, 'notrump') && sb && sb.by === partner && sb.level === 5 && sb.strain !== 'notrump' && b) {
+    if (same(b, 5, 'notrump')) return m('Asks for kings: no key card or the trump queen is missing (grand slam try)', { alert: true });
+    const t = keycardTrump(before(v.seat, 4), v.seat, agreements);
+    if (t && b.level === 5 && b.strain !== t && (sb.strain === 'clubs' || sb.strain === 'diamonds'))
+      return m(`Asks for the ${t} queen: 5${GLYPH[t]} without it, 6${GLYPH[t]} with it`, { alert: true });
+    if (b.level === 5) return m('Signs off: too many key cards (or the trump queen) are missing');
+    if (b.level === 6) return m('Small slam: at most one key card is missing');
+    if (b.level === 7) return m('Grand slam: every key card and the trump queen are held');
+  }
+  if (same(myLastBid, 5, 'notrump') && sb && sb.by === partner && sb.level === 6 && sb.strain !== 'notrump' && b) {
+    if (b.level === 7) return m('Grand slam: every key card, the trump queen and enough kings');
+    if (b.level === 6) return m('Small slam: a king or two short of the grand');
   }
   return null;
 }
 
-/** The highest suit both partners have bid. */
-function agreedTrump(v: AuctionView): StandardSuit | null {
-  let found: StandardSuit | null = null;
-  for (const s of ['clubs', 'diamonds', 'hearts', 'spades'] as const) {
-    if (v.myBids.some((b) => b.strain === s) && v.partnerBids.some((b) => b.strain === s)) found = s;
-  }
-  return found;
+/** The lowest HCP that accepts a quantitative 4NT, given the range one's own calls have shown. */
+export function quantitativeAccept(range: readonly [number, number]): number {
+  const [lo, hi] = range;
+  return hi >= 30 ? lo + 3 : Math.ceil((lo + hi) / 2);
 }
+
 
 // ── Stayman and Jacoby transfers, after the 1NT opening ─────────────────────
 
@@ -154,8 +172,8 @@ function notrumpConventions(v: AuctionView, call: Call): CallMeaning | null {
     if (same(sb, 2, 'notrump')) {
       if (M && same(b, 4, M)) return m(`Accepts: 3+ ${M} and a maximum (16–17)`, { hcp: [16, 17], len: { [M]: 3 } });
       if (M && same(b, 3, M)) return m(`Declines in ${M}: 3+ ${M}, a minimum (15)`, { hcp: [15, 15], len: { [M]: 3 } });
-      if (same(b, 3, 'notrump')) return m('Accepts the invitation: a maximum (16–17)', { hcp: [16, 17] });
-      if (call.kind === 'pass') return m('Declines the invitation: a minimum (15)', v.uncontested ? { hcp: [15, 15] } : {});
+      if (same(b, 3, 'notrump')) return m('Accepts the invitation: a maximum (16–17)', { hcp: [16, v.weOpened ? 17 : 18] });
+      if (call.kind === 'pass') return m('Declines the invitation: a minimum (15)', v.uncontested && v.weOpened ? { hcp: [15, 15] } : {});
     }
     if (sb.level === 3 && isMajor(sb.strain) && myBids.some((x) => x.strain === sb.strain)) {
       if (same(b, 4, sb.strain)) return m('Accepts the invitation: 16–17, or a shapely 15', { hcp: [15, 17] });
@@ -177,7 +195,7 @@ function notrumpConventions(v: AuctionView, call: Call): CallMeaning | null {
   if (transferBid && partnerOpened1NT && sb && sb.by === partner && sb.level === 2) {
     const M: StandardSuit = myLastBid.strain === 'diamonds' ? 'hearts' : 'spades';
     if (sb.strain === M) {
-      if (same(b, 4, 'notrump')) return m(`Blackwood: asks for aces, ${M} agreed (16+ HCP)`, { alert: true, hcp: [16, MAX_HCP] });
+      if (same(b, 4, 'notrump')) return m(`Key Card Blackwood: asks for the aces and the ${M} king and queen, ${M} agreed (16+ HCP)`, { alert: true, hcp: [16, MAX_HCP] });
       if (same(b, 4, M)) return m(`Game: 6+ ${M}, 10–15 HCP`, { hcp: [10, 15], len: { [M]: 6 } });
       if (same(b, 3, 'notrump')) return m(`Choice of games: exactly five ${M}, 10–15 HCP`, { hcp: [10, 15], len: { [M]: 5 } });
       if (same(b, 3, M)) return m(`Invites game: 6+ ${M}, 8–9 HCP`, { hcp: [8, 9], len: { [M]: 6 } });
@@ -238,6 +256,20 @@ function constructive(v: AuctionView, call: Call): CallMeaning | null {
   return m(v.uncontested ? 'Nothing more to say' : 'Passes: nothing to add over the opponents\' bid');
 }
 
+/** The slam check's calls (bridgeBidder.ts slamTry): 4NT, or a slam bid outright. */
+function slamCheck(v: AuctionView, call: Call, agreements?: BiddingAgreements): CallMeaning | null {
+  if (!isBid(call) || (v.openerSeat === v.partner && !v.iHaveBid)) return null;
+  if (same(call, 4, 'notrump')) {
+    const t = keycardTrump(v.prior, v.seat, agreements);
+    return t
+      ? m(`Key Card Blackwood: asks for the four aces and the ${t} king (and queen), ${t} agreed`, { alert: true })
+      : m('Quantitative: invites 6NT; partner bids it with the top of the range shown');
+  }
+  if (call.level >= 6)
+    return m(call.strain === 'notrump' ? `${call.level === 7 ? 'Grand' : 'Small'} slam: the partnership holds ${call.level === 7 ? '37' : '33'}+ HCP` : 'Small slam: a fit and the values for twelve tricks');
+  return null;
+}
+
 function strongTwoClubs(v: AuctionView, call: Call, partnerOpened: boolean, iAmOpener: boolean): CallMeaning | null {
   const b = isBid(call) ? call : null;
   if (partnerOpened && !v.iHaveBid && same(b, 2, 'diamonds'))
@@ -248,12 +280,14 @@ function strongTwoClubs(v: AuctionView, call: Call, partnerOpened: boolean, iAmO
     if (same(b, 3, 'notrump')) return m('Balanced 25+', { hcp: [25, MAX_HCP] });
     if (b.strain !== 'notrump') return m(`Natural: ${b.strain} is the longest suit; game is forced`, { hcp: [22, MAX_HCP], len: { [b.strain]: 4 } });
   }
+  if (iAmOpener && P && b && P.strain !== 'notrump' && b.strain === P.strain) return m('Game in the agreed suit: no slam');
   if (partnerOpened && v.iHaveBid && P && b) {
-    if (same(P, 2, 'notrump')) {
-      if (same(b, 6, 'notrump')) return m('Small slam opposite 22–24: 11+ HCP', { hcp: [11, MAX_HCP] });
-      if (same(b, 3, 'notrump')) return m('Game opposite 22–24: under 11 HCP', { hcp: [0, 10] });
+    if (same(P, 2, 'notrump') && same(b, 3, 'notrump')) return m('Game opposite 22–24: no slam');
+    if (P.strain !== 'notrump' && b.strain === P.strain && v.myBids.length === 1) {
+      const gameAt = isMajor(P.strain) ? 4 : 5;
+      if (b.level < gameAt) return m(`Positive raise: 3+ ${P.strain} and 7+ HCP, slam interest`, { hcp: [7, MAX_HCP], len: { [P.strain]: 3 } });
+      return m(`Game: 3+ ${P.strain}, a bare hand${P.level + 1 < gameAt ? ' (under 7 HCP)' : ''}`, { ...(P.level + 1 < gameAt ? { hcp: [0, 6] as const } : {}), len: { [P.strain]: 3 } });
     }
-    if (P.strain !== 'notrump' && b.strain === P.strain) return m(`Game: 3+ card ${P.strain} support`, { len: { [P.strain]: 3 } });
     if (same(b, 3, 'notrump')) return m(`Game in notrump: fewer than three ${P.strain === 'notrump' ? 'cards' : P.strain}`);
   }
   return null;
@@ -264,6 +298,21 @@ function response(v: AuctionView, call: Call, open: BidCall): CallMeaning | null
   const O = open.strain;
   const b = isBid(call) ? call : null;
   const pass = call.kind === 'pass' && v.uncontested;
+
+  // After my negative double.
+  if (v.prior.some((c) => c.seat === v.seat && c.call.kind === 'double')) {
+    if (b && b.strain === 'notrump') return m('Game in notrump after the negative double: 12+ HCP', { hcp: [12, MAX_HCP] });
+    if (b && v.sb && b.strain === v.sb.strain) return m(`Raises partner's ${b.strain}: 4+ cards`, { len: { [b.strain]: 4 } });
+    return call.kind === 'pass' ? m('Nothing more after the negative double') : null;
+  }
+  if (call.kind === 'double' && v.sb && v.sb.by !== v.partner && open.level === 1 && O !== 'notrump') {
+    const over = v.sb.strain;
+    const majors = (['hearts', 'spades'] as const).filter((M) => M !== O && M !== over);
+    return m(`Negative double: 4+ ${majors.join(' or ')} (a suit not bid yet), ${v.sb.level === 1 ? 6 : 8}+ HCP`, {
+      alert: true,
+      hcp: [v.sb.level === 1 ? 6 : 8, MAX_HCP],
+    });
+  }
 
   if (same(open, 1, 'notrump')) {
     if (same(b, 2, 'hearts')) return m('Transfer: shows 5+ spades and asks partner to bid 2♠', { alert: true, len: { spades: 5 } });
@@ -301,17 +350,25 @@ function response(v: AuctionView, call: Call, open: BidCall): CallMeaning | null
   if (b && b.strain === O) {
     if (b.level === 2) return m(`Single raise: 3+ ${O} (4+ in a minor), 6–9 HCP (or weaker with 5-card support)`, { hcp: [0, 9], len: { [O]: isMajor(O) ? 3 : 4 } });
     if (b.level === 3) return m(`Limit raise: invites game, 10–12 points with ${isMajor(O) ? '3' : '4'}+ ${O}`, { hcp: [3, 12], len: { [O]: isMajor(O) ? 3 : 4 } });
-    if (b.level === 4 && isMajor(O)) return m(`Game raise: 13+ points with 3+ ${O}`, { len: { [O]: 3 } });
-    if (b.level === 5) return m(`Game in ${O}: 13+ points, 4+ support, unbalanced`, { len: { [O]: 4 } });
+    if (b.level === 4 && isMajor(O)) return m(`Game raise: 13+ points with 3+ ${O}, no slam interest (under 13 HCP with four trumps)`, { hcp: [0, 15], len: { [O]: 3 } });
+    if (b.level === 5) return m(`Game in ${O}: 13+ points, 4+ support, unbalanced or strong`, { len: { [O]: 4 } });
   }
-  if (same(b, 4, 'notrump')) return m('Blackwood: asks for aces; a fit and slam values', { alert: true });
+  if (isMajor(O) && same(b, 2, 'notrump'))
+    return m(`Jacoby 2NT: 4+ ${O} and 13+ HCP, forcing to game; asks opener to describe`, { alert: true, hcp: [13, MAX_HCP], len: { [O]: 4 } });
+  if (isMajor(O) && b && b.strain !== 'notrump' && b.strain !== O && b.level === (strainRank(b.strain) > strainRank(O) ? 3 : 4))
+    return m(`Splinter: 4+ ${O}, 10–15 HCP, and a singleton or void in ${b.strain}`, {
+      alert: true,
+      hcp: [10, 15],
+      len: { [O]: 4 },
+      max: { [b.strain]: 1 },
+    });
   if (b && b.level === 1 && b.strain !== 'notrump' && strainRank(b.strain) > strainRank(O))
     return m(`New suit: 4+ ${b.strain}, 6+ HCP, forcing`, { hcp: [6, MAX_HCP], len: { [b.strain]: 4 } });
   if (same(b, 1, 'notrump')) return m('6–10 HCP, no fit and nothing to show at the one level', { hcp: [6, 10] });
   if (same(b, 2, 'notrump')) return m('Invites 3NT: 11–12 HCP, no fit', { hcp: [11, 12] });
   if (same(b, 3, 'notrump')) return m('To play: 13+ points, no major fit', { hcp: [10, MAX_HCP] });
   if (b && b.level === 2 && b.strain !== 'notrump' && strainRank(b.strain) < strainRank(O))
-    return m(`New suit at the two level: 5+ ${b.strain}, 11–12 HCP`, { hcp: [11, 12], len: { [b.strain]: 5 } });
+    return m(`New suit at the two level: 4+ ${b.strain} (usually 5+), 11+ HCP, forcing`, { hcp: [11, MAX_HCP], len: { [b.strain]: 4 } });
   if (pass) return m('Passes: under 6 HCP', { hcp: [0, 5] });
   return null;
 }
@@ -321,6 +378,18 @@ function openerRebid(v: AuctionView, call: Call, open: BidCall, openMin: number)
   const P = v.partnerBids.at(-1)!;
   const b = isBid(call) ? call : null;
   const pass = call.kind === 'pass';
+  const first = v.partnerBids[0]!;
+  const jacoby = open.level === 1 && isMajor(O) && same(first, 2, 'notrump');
+  const splinter = open.level === 1 && isMajor(O) && first.strain !== 'notrump' && first.strain !== O &&
+    first.level === (strainRank(first.strain) > strainRank(O) ? 3 : 4);
+  if (jacoby && v.myBids.length === 1 && v.partnerBids.length === 1 && b) {
+    if (b.level === 3 && b.strain !== O && b.strain !== 'notrump')
+      return m(`Answers Jacoby: a singleton or void in ${b.strain}`, { alert: true, max: { [b.strain]: 1 } });
+    if (same(b, 3, O)) return m('Answers Jacoby: 18+ HCP, no singleton or void', { hcp: [18, MAX_HCP] });
+    if (same(b, 3, 'notrump')) return m('Answers Jacoby: 15–17 HCP, no singleton or void', { hcp: [15, 17] });
+    if (same(b, 4, O)) return m('Answers Jacoby: a minimum (under 15 HCP), no singleton or void', { hcp: [0, 14] });
+  }
+  if ((jacoby || splinter) && b && b.strain === O) return m(`Settles in game: no slam opposite partner's ${jacoby ? 'Jacoby 2NT' : 'splinter'}`);
   if (P.strain === O && O !== 'notrump' && P.level > open.level) {
     if (P.level === 2) {
       if (b && b.level === 3 && b.strain === O) return m('Invites game: 16–17 points');
@@ -343,16 +412,29 @@ function openerRebid(v: AuctionView, call: Call, open: BidCall, openMin: number)
     if (same(b, 3, 'notrump')) return m('Accepts the invitation: 14+ HCP', { hcp: [14, MAX_HCP] });
     if (pass) return m('Declines the invitation: a minimum', { hcp: [0, 13] });
   }
+  const mySecond = v.myBids.slice(1).find((x) => x.strain === P.strain && x.strain !== 'notrump' && x.strain !== O);
+  if (mySecond && P.level > mySecond.level && b) return m(b.strain === P.strain ? `Raises ${P.strain} further: extra values` : 'Game');
   if (P.level >= 3) return pass ? m('Partner has placed the game') : null;
   const R = P.strain;
   if (R !== 'notrump' && R !== O && b) {
     if (b.strain === R) {
       if (b.level === 4) return m(`Raises to game: 4+ ${R}, 19+ HCP`, { hcp: [19, MAX_HCP], len: { [R]: 4 } });
-      if (b.level === P.level + 1) return m(`Simple raise: 4+ ${R}, a minimum`, { len: { [R]: 4 } });
+      if (b.level === P.level + 1) return m(`Simple raise: 4+ ${R}, a minimum (under 16 HCP)`, { ...(O !== 'notrump' ? { hcp: [10, 15] as const } : {}), len: { [R]: 4 } });
       if (b.level === 3) return m(`Jump raise: 4+ ${R}, 16–18 HCP, invites game`, { hcp: [16, 18], len: { [R]: 4 } });
     }
+    if (b.strain !== 'notrump' && b.strain !== O) {
+      const sb = v.sb!;
+      const minLevel = strainRank(b.strain) > strainRank(sb.strain) ? sb.level : sb.level + 1;
+      if (b.level > minLevel && P.level === 1)
+        return m(`Jump shift: 4+ ${b.strain}, 19+ HCP, forcing to game`, { hcp: [19, MAX_HCP], len: { [b.strain]: 4 } });
+      if (b.level === 1) return m(`New suit: 4+ ${b.strain}, up to 18 HCP`, { hcp: [10, 18], len: { [b.strain]: 4 } });
+      if (b.level === 2 && strainRank(b.strain) > strainRank(O))
+        return m(`Reverse: 4+ ${b.strain}, longer ${O}, 16–18 HCP`, { hcp: [16, 18], len: { [b.strain]: 4 } });
+      if (b.level === 2) return m(`Second suit: 4+ ${b.strain}, up to 18 HCP`, { hcp: [10, 18], len: { [b.strain]: 4 } });
+    }
     if (same(b, 1, 'notrump')) return m(`Balanced minimum (${openMin}–17), no fit`, { hcp: [openMin, 17] });
-    if (same(b, 2, 'notrump')) return m('Balanced, no fit: 18+ HCP (or 1NT was not available)');
+    if (same(b, 2, 'notrump'))
+      return v.sb && v.sb.level === 1 && v.sb.strain !== 'notrump' ? m('Balanced, no fit: 18–21 HCP', { hcp: [18, 21] }) : m('Balanced, no fit (1NT was not available)', { hcp: [openMin, 21] });
     if (b.strain === O) return b.level > open.level + 1 ? m(`Jump rebid: 6+ ${O}, 16+ HCP`, { len: { [O]: 6 } }) : m(`Rebids ${O}: a minimum`);
     return m(`Natural: 6+ ${b.strain}`);
   }
@@ -368,6 +450,8 @@ function responderRebid(v: AuctionView, call: Call, open: BidCall): CallMeaning 
     if (b) return m('Accepts the invitation: game');
     if (pass) return m('Declines the invitation');
   }
+  if (open.level === 1 && isMajor(O) && same(v.myBids[0], 2, 'notrump') && b && b.strain === O)
+    return m('Settles in game: no slam after the Jacoby answer');
   const agreed = v.myBids[0]!.strain;
   if (P.strain === agreed && agreed !== 'notrump' && P.level > v.myBids[0]!.level && P.level < (isMajor(agreed) ? 4 : 5)) {
     if (P.level === 3) {
@@ -387,8 +471,13 @@ function responderRebid(v: AuctionView, call: Call, open: BidCall): CallMeaning 
     if (same(b, 2, 'notrump')) return m('Invites 3NT: 11–12 HCP', { hcp: [11, 12] });
     if (pass) return m('Passes 1NT: no game', v.uncontested ? { hcp: [0, 10] } : {});
   }
+  if (b && P.strain !== 'notrump' && P.strain !== O && isMajor(P.strain) && b.strain === P.strain && b.level <= 4 && v.partnerBids.length === 2)
+    return m(`Raises partner's second suit: 3+ ${P.strain} (four below game)`, { len: { [P.strain]: 3 } });
   if (b && P.strain !== 'notrump' && b.strain === P.strain) return m(`Raises ${P.strain}: a fit`);
-  if (same(b, 3, 'notrump')) return m('Game in notrump: 13+ HCP', { hcp: [13, MAX_HCP] });
+  const mine = v.myBids[0]!;
+  const jumpShift = v.partnerBids.length === 2 && P.strain !== O && P.strain !== 'notrump' &&
+    P.level === (strainRank(P.strain) > strainRank(mine.strain) ? mine.level : mine.level + 1) + 1;
+  if (same(b, 3, 'notrump')) return jumpShift ? m("Game opposite partner's jump shift") : m('Game in notrump: 13+ HCP', { hcp: [13, MAX_HCP] });
   if (b && (b.level === 4 || b.level === 5)) return m('Game');
   if (b && b.level === 3 && b.strain !== 'notrump') return m('Invites game');
   return pass ? m('No further interest') : null;
@@ -414,19 +503,35 @@ function competitive(v: AuctionView, call: Call): CallMeaning | null {
   if (sbOurs) {
     if (b && sb.strain !== 'notrump' && b.strain === sb.strain) {
       if (b.level === 4 && isMajor(sb.strain)) return m(`Raises partner to game: 3+ ${sb.strain}, 13+ points`, { len: { [sb.strain]: 3 } });
+      if (b.level === sb.level + 2) return m(`Preemptive raise: 4+ ${sb.strain}, under 10 HCP`, { hcp: [0, 9], len: { [sb.strain]: 4 } });
       return m(`Raises partner: 3+ ${sb.strain}, 6+ HCP`, { hcp: [6, MAX_HCP], len: { [sb.strain]: 3 } });
     }
     if (same(b, 2, 'clubs') && same(sb, 1, 'notrump')) return m('Stayman: asks for a 4-card major (8+ HCP)', { alert: true, hcp: [8, MAX_HCP] });
+    if (same(sb, 1, 'notrump') && sb.by === partner && same(b, 3, 'notrump')) return m("Game opposite partner's 1NT overcall: 9+ HCP", { hcp: [9, MAX_HCP] });
+    if (same(sb, 1, 'notrump') && sb.by === partner && same(b, 2, 'notrump')) return m("Invites game opposite partner's 1NT overcall: 7–8 HCP", { hcp: [7, 8] });
     return call.kind === 'pass' ? m("No raise of partner's suit") : null;
   }
   if (call.kind === 'pass') return m('No overcall or takeout double');
-  if (call.kind === 'double' && sb.level === 1 && sb.strain !== 'notrump')
-    return m(`Takeout: 13+ HCP, short in ${sb.strain}, 3+ cards in every other suit`, {
-      hcp: [13, MAX_HCP],
+  // The pass-out seat (their bid, then two passes) acts on three fewer points.
+  let sbIndex = -1;
+  for (let i = prior.length - 1; i >= 0; i--) if (isBid(prior[i]!.call)) { sbIndex = i; break; }
+  const afterOpening = sb.level === 1 && sb.strain !== 'notrump';
+  const balancing = afterOpening && prior.length - sbIndex === 3 && prior.slice(sbIndex + 1).every((c) => c.call.kind === 'pass');
+  const light = balancing ? 3 : 0;
+  const where = balancing ? ' (balancing: three points lighter)' : '';
+  if (call.kind === 'double' && afterOpening)
+    return m(`Takeout: ${13 - light}+ HCP, short in ${sb.strain}, 3+ cards in every other suit${where}`, {
+      hcp: [13 - light, MAX_HCP],
       len: Object.fromEntries((['clubs', 'diamonds', 'hearts', 'spades'] as const).filter((s) => s !== sb.strain).map((s) => [s, 3])),
     });
+  if (same(b, 1, 'notrump') && afterOpening)
+    return m(`Balanced ${15 - light}–${18 - light} with ${sb.strain} stopped${where}`, { hcp: [15 - light, 18 - light] });
   if (b && b.strain !== 'notrump') {
-    if (b.level <= 2) return m(`Overcall: ${b.strain} is the longest suit, 12+ HCP`, { hcp: [12, MAX_HCP] });
+    const minLevel = strainRank(b.strain) > strainRank(sb.strain) ? sb.level : sb.level + 1;
+    if (afterOpening && !balancing && b.level === minLevel + 1 && b.level <= 3)
+      return m(`Weak jump overcall: 6+ ${b.strain}, 5–10 HCP`, { hcp: [5, 10], len: { [b.strain]: 6 } });
+    if (b.level === 1) return m(`Overcall: 5+ ${b.strain}, ${8 - light}+ HCP${where}`, { hcp: [8 - light, MAX_HCP], len: { [b.strain]: 5 } });
+    if (b.level === 2) return m(`Overcall: 5+ ${b.strain}, ${10 - light}+ HCP${where}`, { hcp: [10 - light, MAX_HCP], len: { [b.strain]: 5 } });
     if (b.level === 3) return m(`Overcall at the three level: 6+ ${b.strain}, 13+ HCP`, { hcp: [13, MAX_HCP], len: { [b.strain]: 6 } });
   }
   return null;
@@ -449,3 +554,114 @@ function natural(v: AuctionView, call: Call): CallMeaning {
   }
 }
 
+
+// ── What a seat has shown, and what 4NT asks ───────────────────────────────
+//
+// The bidder reads its partner the way a human does: from the explanations.
+// `shownBy` folds every call a seat has made into one HCP range and the suit
+// lengths it promised, so the slam check (bridgeBidder.ts) can ask "what does
+// partner hold?" from public information only. Because tests/bridgeExplain
+// holds every bound to the hand that bid it, these ranges are true of the bots.
+
+export interface Shown {
+  /** The HCP range the seat's calls have shown, inclusive. */
+  readonly hcp: readonly [number, number];
+  /** The most cards shown per suit (a natural suit bid with no stated length counts three). */
+  readonly len: Readonly<Record<StandardSuit, number>>;
+  /** The fewest cards a call capped per suit (a splinter's singleton: 1); 13 = no cap. */
+  readonly maxLen: Readonly<Record<StandardSuit, number>>;
+  /** The seat has bid notrump naturally (a 1NT/2NT opening, a notrump rebid, a 3NT response). */
+  readonly naturalNT: boolean;
+  /** The seat's last natural suit bid, or null. */
+  readonly lastSuit: StandardSuit | null;
+}
+
+const SUITS4 = ['clubs', 'diamonds', 'hearts', 'spades'] as const;
+
+/** Everything `seat` has shown with its calls in `calls` (all of them; pass a prefix to stop earlier). */
+export function shownBy(
+  calls: readonly SeatedCall[],
+  seat: SeatedCall['seat'],
+  agreements?: BiddingAgreements,
+  partnerships: Partnerships = CROSS_TABLE,
+): Shown {
+  let lo = 0;
+  let hi = MAX_HCP;
+  const len: Record<StandardSuit, number> = { clubs: 0, diamonds: 0, hearts: 0, spades: 0 };
+  const maxLen: Record<StandardSuit, number> = { clubs: 13, diamonds: 13, hearts: 13, spades: 13 };
+  let naturalNT = false;
+  let lastSuit: StandardSuit | null = null;
+  calls.forEach((sc, i) => {
+    if (sc.seat !== seat) return;
+    const mm = describeCall(calls, i, agreements, partnerships);
+    if (mm.hcp) {
+      const nlo = Math.max(lo, mm.hcp[0]);
+      const nhi = Math.min(hi, mm.hcp[1]);
+      // Ranges from one bidder never conflict; if two ever do, trust the later call.
+      if (nlo <= nhi) [lo, hi] = [nlo, nhi];
+      else [lo, hi] = [mm.hcp[0], mm.hcp[1]];
+    }
+    for (const s of SUITS4) {
+      const min = mm.minLength?.[s];
+      if (min !== undefined) len[s] = Math.max(len[s], min);
+      const max = mm.maxLength?.[s];
+      if (max !== undefined) maxLen[s] = Math.min(maxLen[s], max);
+    }
+    const c = sc.call;
+    if (isBid(c) && !mm.alert) {
+      if (c.strain === 'notrump') {
+        if (c.level <= 3) naturalNT = true;
+      } else if (c.level <= 4) {
+        lastSuit = c.strain;
+        if (mm.minLength?.[c.strain] === undefined) len[c.strain] = Math.max(len[c.strain], 3);
+      }
+    }
+  });
+  return { hcp: [lo, hi], len, maxLen, naturalNT, lastSuit };
+}
+
+/**
+ * What a 4NT bid by `asker` asks, from the calls before it: Roman Key Card
+ * Blackwood for the suit it returns, or a quantitative notrump raise (null).
+ *   1. A suit both partners have shown is agreed: key cards for it.
+ *   2. Else, if the 4NT bidder's partner has bid notrump naturally: quantitative.
+ *   3. Else key cards for the partner's last natural suit (the asker supports it),
+ *      or the asker's own last suit.
+ * Both partners compute this from public calls, so the asker and the answerer
+ * always agree on the trump suit.
+ */
+export function keycardTrump(
+  prior: readonly SeatedCall[],
+  asker: SeatedCall['seat'],
+  agreements?: BiddingAgreements,
+  partnerships: Partnerships = CROSS_TABLE,
+): StandardSuit | null {
+  const v = auctionView(prior, asker, partnerships);
+  const a = shownBy(prior, asker, agreements, partnerships);
+  const p = shownBy(prior, v.partner, agreements, partnerships);
+  let agreed: StandardSuit | null = null;
+  let best = 0;
+  for (const s of SUITS4) {
+    if (a.len[s] >= 2 && p.len[s] >= 2 && a.len[s] + p.len[s] >= best) {
+      best = a.len[s] + p.len[s];
+      agreed = s;
+    }
+  }
+  if (agreed) return agreed;
+  if (p.naturalNT) return null;
+  return p.lastSuit ?? a.lastSuit;
+}
+
+/** Roman Key Card answer to 4NT (1430): the step for `keycards` (aces + the trump king) and the trump queen. */
+export function keycardStep(keycards: number, queen: boolean): StandardSuit {
+  if (keycards === 1 || keycards === 4) return 'clubs';
+  if (keycards === 0 || keycards === 3) return 'diamonds';
+  return queen ? 'spades' : 'hearts';
+}
+
+/** The key-card counts a 1430 step can mean (5♣ = 1 or 4, 5♦ = 0 or 3, 5♥/5♠ = 2). */
+export function keycardsFromStep(step: Strain): readonly number[] {
+  if (step === 'clubs') return [1, 4];
+  if (step === 'diamonds') return [0, 3];
+  return [2];
+}

@@ -23,6 +23,12 @@ export interface BridgePersona {
   readonly slamShade: number;
   /** Points shaved off overcall / takeout-double thresholds. */
   readonly competeShade: number;
+  /** Preempting: +1 opens weak twos and jump overcalls on lighter or shorter suits, −1 wants a good suit. */
+  readonly preemptShade: number;
+  /** Counts losing tricks toward slam (shapely slams on fewer high cards), or high cards only. */
+  readonly ltcSlams: boolean;
+  /** Sacrifices: bids five over the opponents' game with a big fit at favourable vulnerability. */
+  readonly sacrifices: boolean;
   /** Opening-lead disposition. */
   readonly leadStyle: LeadStyle;
 }
@@ -36,6 +42,9 @@ export const STANDARD_PERSONA: BridgePersona = {
   gameShade: 0,
   slamShade: 0,
   competeShade: 0,
+  preemptShade: 0,
+  ltcSlams: true,
+  sacrifices: false,
   leadStyle: 'standard',
 };
 
@@ -43,11 +52,14 @@ export const STANDARD_PERSONA: BridgePersona = {
 export const DASHER_PERSONA: BridgePersona = {
   id: 'dasher',
   name: 'Dasher',
-  blurb: 'Aggressive: opens light, bids thin games and fragile slams, competes hard, leads actively.',
+  blurb: 'Aggressive: opens light, preempts on anything, bids thin games and shapely slams, sacrifices, leads actively.',
   openingHcpMin: 12,
   gameShade: 1,
   slamShade: 1,
   competeShade: 1,
+  preemptShade: 1,
+  ltcSlams: true,
+  sacrifices: true,
   leadStyle: 'active',
 };
 
@@ -55,11 +67,14 @@ export const DASHER_PERSONA: BridgePersona = {
 export const ANCHOR_PERSONA: BridgePersona = {
   id: 'anchor',
   name: 'Anchor',
-  blurb: 'Conservative: sound openers, only bids solid games, competes quietly, leads passively.',
-  openingHcpMin: 14,
+  blurb: 'Conservative: sound preempts and overcalls, solid games only, slams on high cards alone, competes quietly, leads passively.',
+  openingHcpMin: 13,
   gameShade: -1,
   slamShade: -1,
   competeShade: -1,
+  preemptShade: -1,
+  ltcSlams: false,
+  sacrifices: false,
   leadStyle: 'passive',
 };
 

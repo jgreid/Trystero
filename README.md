@@ -92,11 +92,15 @@ src/
 │   ├── fiveHundredBidder.ts — Five Hundred bidding by expected score, and the kitty discard
 │   ├── fiveHundredModel.ts  — its trick model, fitted by bench/five-hundred-calibrate.ts
 │   ├── bridgeBidder.ts  — constructive Standard-American auction bidding (five-card majors, Rule of 20,
-│   │                      Losing-Trick Count raises); graded vs double dummy by bench/bridge-dd-eval.ts
-│   ├── bridgePersona.ts — playing-style dials (Standard / Dasher / Anchor)
+│   │                      Losing-Trick Count raises, Jacoby 2NT, splinters, Key Card Blackwood, a slam
+│   │                      check on partner's shown range, overcalls / negative doubles / balancing);
+│   │                      graded vs double dummy by bench/bridge-dd-eval.ts
+│   ├── bridgePersona.ts — playing-style dials (Standard / Dasher / Anchor: aggression, preempts,
+│   │                      sacrifices, how slams are valued)
 │   ├── bridgeSystems.ts — bidding systems per partnership (Standard American, Forcing 1♣)
 │   ├── bridgeForcingClub.ts — the Forcing 1♣: its bids and their explanations side by side
-│   ├── bridgeExplain.ts — describeCall: what each call means, alerts on artificial calls
+│   ├── bridgeExplain.ts — describeCall: what each call means, alerts on artificial calls; shownBy (what a
+│   │                      seat has shown) and keycardTrump (what a 4NT asks), which the bidder reads too
 │   ├── bridgeAuctionView.ts — the auction as one seat sees it (shared by the three above)
 │   ├── bridgePlay.ts    — double-dummy PIMC card play (DDS when loaded, else modules/doubleDummy)
 │   ├── bridgePlayLoader.ts — lazy import of bridgePlay and the DDS wasm (own chunks); the Strategist's `prepare`
