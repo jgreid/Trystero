@@ -11,9 +11,10 @@
 // Bottom strip (V3 parity, artifact:6976-7026) shows trump / hearts-broken /
 // SS ineligible badges depending on the game.
 
+import type { CSSProperties } from 'react';
 import type { ActiveTrick, BreakStatus, CompletedTrick, SeatIndex, Suit } from '../../core/types.js';
 import type { GameId } from '../data/gameCatalog.js';
-import { seatPositionOf } from '../data/seatPosition.js';
+import { seatPositionOf, type SeatPosition } from '../data/seatPosition.js';
 import { PlayingCard } from './PlayingCard.js';
 import { PostHorn } from './PostHorn.js';
 
@@ -184,6 +185,14 @@ export function TrickArea({
 // the winning card and a "wins" badge. The 4 cards stay onscreen so the
 // player can see what just happened before the trick scoops.
 
+/** Which way the resolved trick slides: toward the winner's seat. */
+const SCOOP: Readonly<Record<SeatPosition, { x: string; y: string }>> = {
+  south: { x: '0px', y: '48px' },
+  north: { x: '0px', y: '-48px' },
+  west: { x: '-56px', y: '0px' },
+  east: { x: '56px', y: '0px' },
+};
+
 function ResolvedTrickView({
   resolved,
   trumpSuit,
@@ -198,6 +207,10 @@ function ResolvedTrickView({
   readonly players: 3 | 4;
 }) {
   const leadSeat = resolved.plays.length > 0 ? resolved.plays[0]!.seat : null;
+  // 4.0 "moments": the winning card lifts as the trick resolves, then near
+  // the end of the hold every card slides toward the winner's seat (theme.css
+  // .t-trick-win / .t-trick-scoop; reduced motion makes both instant).
+  const toward = SCOOP[seatPositionOf(resolved.winner, viewerSeat, players)];
   return (
     <div className="relative h-full w-full">
       {resolved.plays.map((play) => {
@@ -218,7 +231,11 @@ function ResolvedTrickView({
               opacity: isWinner ? 1 : 0.78,
             }}
           >
-            <PlayingCard card={play.card} size="table" highlighted={isWinner} />
+            <div className="t-trick-scoop" style={{ '--scoop-x': toward.x, '--scoop-y': toward.y } as CSSProperties}>
+              <div className={isWinner ? 't-trick-win' : undefined}>
+                <PlayingCard card={play.card} size="table" highlighted={isWinner} />
+              </div>
+            </div>
             <div className="mt-1.5 text-center" style={{ fontFamily: 'Outfit, sans-serif' }}>
               {isWinner && (
                 <div

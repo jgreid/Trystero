@@ -9,6 +9,7 @@
 
 import type { BiddingAgreements, GameDef } from '../core/types.js';
 import { formatScore } from './data/formatScore.js';
+import { recordAgainst, recordMatch, recordWords, rivalNames } from './data/rivals.js';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
   GAME_CATALOG,
@@ -19,7 +20,6 @@ import { useSettings } from './hooks/useSettings.js';
 import { useTournament } from './hooks/useTournament.js';
 import { useSpeechBus } from './hooks/useSpeechBus.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
-import { pickRandomBotNames } from './data/names.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { activeHumanSeatOf, decideHandoff, humansAllOut, initialViewerSeat } from './data/handoff.js';
 import { parseInviteHash, type InvitePayload } from './data/inviteLink.js';
@@ -241,7 +241,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   const { density, confirm } = useTableHelp(settings, settings.gameId);
 
   const namesRef = useRef<readonly [string, string, string, string] | null>(null);
-  if (namesRef.current === null) namesRef.current = pickRandomBotNames();
+  // 4.0 rivals: the same bots come back from visit to visit (saved in this browser).
+  if (namesRef.current === null) namesRef.current = rivalNames();
   const botNames = namesRef.current;
 
   // Welcome modal — opens on mount unless a saved match with progress is
@@ -659,6 +660,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             playerNames={playerNames}
             scores={match.cumulativeScores as readonly [number, number, number, number]}
             target={match.targetScore}
+            rivalRecord={(seat) => (settings.seats[seat] !== 'human' ? recordWords(recordAgainst(playerNames[seat], gameId)) : null)}
             tricksWon={tricksWon}
             handCounts={handCounts}
             lastTrick={lastTrick}
@@ -888,6 +890,16 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           {...(replay.snapshots.length > 1 ? { onReplay: () => setReplayOpen(true) } : {})}
           onContinue={() => {
             if (gameOver) {
+              if (!observationMode) {
+                recordMatch({
+                  gameId,
+                  def,
+                  playerNames,
+                  seats: settings.seats,
+                  scores: finalizedMatch.cumulativeScores,
+                  winners: finalizedMatch.winners,
+                });
+              }
               clearGame();
               reset();
             } else {

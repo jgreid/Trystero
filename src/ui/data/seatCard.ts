@@ -32,6 +32,8 @@ export interface SeatCardFacts {
   /** Suits this seat has failed to follow this hand (so it holds none of them). */
   readonly showedOut: readonly StandardSuit[];
   readonly score: number;
+  /** This bot's record against you, in this game ("3 wins, 2 losses"); absent before the first finished match. */
+  readonly record?: string;
 }
 
 export interface SeatCardInput {
@@ -46,6 +48,8 @@ export interface SeatCardInput {
   readonly tricksWon: readonly number[];
   /** The bid is secret from this viewer (Ninety-Nine). */
   readonly bidHidden?: boolean;
+  /** The bot's record against the viewer, already in words (data/rivals.ts). */
+  readonly record?: string | null;
 }
 
 const SUIT_ORDER: readonly StandardSuit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
@@ -95,5 +99,6 @@ export function seatCardFacts(input: SeatCardInput): SeatCardFacts {
     played,
     showedOut,
     score: scores[seat] ?? 0,
+    ...(input.record ? { record: input.record } : {}),
   };
 }

@@ -83,6 +83,8 @@ export interface TableProps {
   readonly density?: Density;
   /** The match target (points, or hands for a match of so many boards): the goal bar shows the race near the end. */
   readonly target?: number;
+  /** Local play: a bot's record against you ("3 wins, 2 losses"), for its seat card; null for none yet. */
+  readonly rivalRecord?: (seat: SeatIndex) => string | null;
 }
 
 /** What the felt needs to make the dummy playable: the declarer plays it on the dummy's turn. */
@@ -115,6 +117,7 @@ export function Table({
   decision,
   density = 'play',
   target,
+  rivalRecord,
 }: TableProps) {
   const [openSeat, setOpenSeat] = useState<SeatIndex | null>(null);
   const activeSeat = activeSeatOf(hand);
@@ -418,6 +421,7 @@ export function Table({
             scores,
             tricksWon,
             bidHidden: secret(openSeat),
+            ...(rivalRecord ? { record: rivalRecord(openSeat) } : {}),
           })}
           onClose={() => setOpenSeat(null)}
           {...(bidCards && bidCards.label(openSeat) !== null

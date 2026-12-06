@@ -10,6 +10,21 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### 4.0 moments: rivals with names, the trick you steal (2026-12-06)
+
+- **Rivals.** The bots keep their names from visit to visit (saved in this
+  browser), so the table has regulars, and each keeps a record against you
+  per game: a win when you finished ahead of it, a loss when it finished
+  ahead of you (a bot partner shares your result and is left out; hot-seat
+  matches are not counted). The seat card shows "Against you in this game:
+  3 wins, 2 losses" and a portrait, the bot's initial on a disc in a colour
+  of its own. `ui/data/rivals.ts`.
+- **The trick you steal.** When a trick resolves the winning card pops,
+  and near the end of the 1.4 s hold the trick slides toward the winner's
+  seat. Reduced motion makes both instant. The CSS stays inside its 8 KB
+  budget by sharing one pop keyframe with the goal bar's moment chip.
+- Tests: `tests/ui/rivals.test.ts`; the seat card test covers the record.
+
 ### 4.0 moments: made it, the race, the story of the hand (2026-12-06)
 
 - **Made it / Set!** The goal bar shows the outcome the moment the deciding
