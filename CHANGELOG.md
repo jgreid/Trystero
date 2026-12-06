@@ -10,6 +10,29 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### 4.0 interface, step 3: decisions on the table, the log in a sheet, portrait first (2026-12-06)
+
+- **Decision tray.** The bid, call and trump pickers sit where the decision
+  is made: in the middle of the felt on a wide screen (no trick is in play
+  while one is open; the felt's middle row grows to fit), directly above the
+  hand below lg. They used to sit in a left column on desktop, away from both
+  the table and the cards. `Table` takes a `decision` node; the apps choose
+  with `useMediaQuery(WIDE_QUERY)` so only one copy is mounted.
+- **The log.** One shared `TableLayout` for the local, daily and remote
+  tables: felt and hand in one column, the log (contract, auction, scores,
+  stats, match) in a 280 px column beside it. Below lg the log folds into a
+  bottom sheet ("Scores and history") opened from a "Scores" button in the
+  header, so nothing stacks under a phone's hand. The left column is gone.
+- **Phone header in one row.** Smaller title, the game name hidden (the goal
+  bar says what is going on), sentence-case header buttons with short phone
+  labels ("Games", "Local"). The keyboard legend is hidden on phones.
+- **Portrait first** (Jeff's call). A touch screen held sideways and shorter
+  than 520 px gets "Turn your phone upright", with "Play sideways anyway"
+  remembered for the session (`RotatePrompt`).
+- Tests: e2e/mobile.spec.ts (the sheet opens over the table, fits and closes;
+  the sideways prompt shows and can be dismissed before the sideways layout
+  checks); the whole e2e suite (48) and `npm run check`.
+
 ### 4.0 interface, steps 1 and 2: readable type and a goal bar (2026-12-06)
 
 Jeff's ask for 4.0: every stat stays available for a deep dive, but the main

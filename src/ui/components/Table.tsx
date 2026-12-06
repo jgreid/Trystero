@@ -65,6 +65,12 @@ export interface TableProps {
    * seat ("SA"); null hides the button for that seat. `open` shows the card.
    */
   readonly bidCards?: { readonly label: (seat: SeatIndex) => string | null; readonly open: (seat: SeatIndex) => void };
+  /**
+   * 4.0 decision tray on a wide screen: the bid / call / trump picker drawn in
+   * the middle of the felt, where the trick would be (no trick is in play while
+   * one is open). Below lg the apps put it in the dock above the hand instead.
+   */
+  readonly decision?: ReactNode;
 }
 
 /** What the felt needs to make the dummy playable: the declarer plays it on the dummy's turn. */
@@ -94,6 +100,7 @@ export function Table({
   presence,
   dummyPlay,
   bidCards,
+  decision,
 }: TableProps) {
   const activeSeat = activeSeatOf(hand);
   // Knockout Whist: a seat dealt no cards this hand is out.
@@ -214,7 +221,7 @@ export function Table({
     <>
     <GoalBar line={goalLine(goal)} trick={trickCounter} />
     <section
-      className="t-felt relative"
+      className={decision != null ? 't-felt t-felt-deciding relative' : 't-felt relative'}
       style={{
         background:
           'radial-gradient(circle at 50% 35%, var(--t-felt-1), var(--t-felt-2) 60%, var(--t-felt-3) 100%)',
@@ -266,6 +273,9 @@ export function Table({
       </div>
 
       <div className="t-felt-trick min-w-0">
+        {decision != null ? (
+          <div className="flex h-full items-center justify-center">{decision}</div>
+        ) : (
         <TrickArea
           trick={hand.phase.kind === 'playing' ? hand.phase.trick : { leadSuit: null, plays: [] }}
           trumpSuit={hand.trump.suit}
@@ -299,6 +309,7 @@ export function Table({
           viewerSeat={viewerSeat}
           players={players}
         />
+        )}
       </div>
 
       <div className="t-felt-east flex min-h-0 min-w-0 flex-col items-stretch gap-1">

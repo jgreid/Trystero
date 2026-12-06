@@ -20,6 +20,8 @@ src/ui/
 │   ├── Table.tsx            four-compass felt; server-state-shaped, reused by both apps
 │   ├── TrickArea.tsx        compass-orientated trick display
 │   ├── BotPanel.tsx         seat tile (name / score / one stat / dealer; strategy in the tooltip)
+│   ├── TableLayout.tsx      the 4.0 page: felt + dock, log column (lg) or the phone's log sheet
+│   ├── RotatePrompt.tsx     "turn your phone upright" for a sideways touch screen (dismissible)
 │   ├── GoalBar.tsx          the 4.0 goal bar above the felt (words from data/goalLine.ts)
 │   ├── BidPicker.tsx        bid input with hook-rule disable
 │   ├── BidBadge.tsx         per-seat bid display (compact + wide variants)

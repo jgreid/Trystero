@@ -4,6 +4,7 @@
 // "back to local", under the title "Trystero · Remote".
 
 import type { ReactNode } from 'react';
+import { useLogSheet } from './logSheet.js';
 import { PostHorn } from './PostHorn.js';
 
 interface HeaderProps {
@@ -15,49 +16,67 @@ interface HeaderProps {
 }
 
 export function Header({ gameName, title = 'Trystero', children }: HeaderProps) {
+  const logSheet = useLogSheet();
   return (
     <header
       className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b pb-2 sm:mb-4"
       style={{ borderColor: 'var(--t-border-soft)' }}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-3">
         <PostHorn size={28} style={{ color: 'var(--t-gold)' }} />
-        <h1 className="font-serif text-3xl italic" style={{ color: 'var(--t-gold-bright)' }}>
+        <h1 className="font-serif text-2xl italic sm:text-3xl" style={{ color: 'var(--t-gold-bright)' }}>
           {title}
         </h1>
         <span
-          className="text-xs uppercase tracking-widest"
+          className="t-hide-phone text-xs uppercase tracking-widest"
           style={{ color: 'var(--t-text-muted)', letterSpacing: '0.08em' }}
         >
           · {gameName}
         </span>
       </div>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        {children}
+        {/* Below lg the log column folds into a sheet (TableLayout); this opens it. */}
+        {logSheet.hasLog && (
+          <span className="lg:hidden">
+            <HeaderButton onClick={() => logSheet.setOpen(true)}>Scores</HeaderButton>
+          </span>
+        )}
+      </div>
     </header>
   );
 }
 
 export function HeaderButton({
   onClick,
+  short,
   children,
 }: {
   readonly onClick: () => void;
+  /** A shorter label for phones, so the header stays one row. */
+  readonly short?: string;
   readonly children: ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="t-hover-outline min-h-11 whitespace-nowrap rounded-sm border px-3 py-1 text-xs font-semibold uppercase tracking-widest transition-colors"
+      className="t-hover-outline min-h-11 whitespace-nowrap rounded-sm border px-2.5 py-1 text-sm font-semibold transition-colors sm:px-3"
       style={{
         background: 'transparent',
         color: 'var(--t-text-muted)',
         borderColor: 'var(--t-border-mid)',
         fontFamily: 'Outfit, sans-serif',
-        letterSpacing: '0.08em',
       }}
     >
-      {children}
+      {short === undefined ? (
+        children
+      ) : (
+        <>
+          <span className="t-hide-phone">{children}</span>
+          <span className="t-phone-only">{short}</span>
+        </>
+      )}
     </button>
   );
 }
