@@ -67,7 +67,13 @@ const BUDGETS: readonly Budget[] = [
   // A game's bot kit (bots/botKits.ts): Bridge's bidder ~4.1 KB gz, Five
   // Hundred's ~1.9, Ninety-Nine's bid-by-discard ~2.1 (2026-12-05). Each is
   // emitted once per bundle that runs bots (main thread and both workers).
-  { pattern: /^(bridgeBidder|fiveHundredBidder|bidByDiscard)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
+  // Bridge's kit has its own line: since the slam pass (2026-12-06) the bidder
+  // reads partner's hand from the call explanations (bridgeExplain.ts shownBy /
+  // keycardTrump), so in the workers the explanations ride in the kit: ~14 KB
+  // gz there, ~6.2 on the main thread (where the explanations are their own
+  // chunk). Only a Bridge table loads it, next to the 176 KB DDS solver.
+  { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 16, description: "Bridge's bot kit: bidder + explanations (lazy)" },
+  { pattern: /^(fiveHundredBidder|bidByDiscard)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
   { pattern: /\.css$/, maxKbGz: 8, description: 'CSS bundle' },
   { pattern: /\.js$/, maxKbGz: 30, description: 'Other lazy chunks (catch-all)' },
 ];

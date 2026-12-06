@@ -10,6 +10,91 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Bridge card play reads the auction (2026-12-06)
+
+The Strategist's card play (PIMC over the DDS solver) imagined the hands it
+cannot see knowing only hand sizes and shown-out suits, so it would seat the
+1NT opener's 15–17 with the opening leader. Blind layouts fit the bidding on
+about 5 % of auctions. `bots/bridgeInference.ts` now turns every hidden
+seat's calls into constraints (the HCP range and suit lengths `shownBy`
+reads from the explanations) and PIMC keeps only layouts that fit: it draws
+four, keeps the closest, and repairs it with up to 300 card swaps between
+hidden hands (never into a known void), which fits the bidding on 100 % of
+sampled boards. Soft scoring keeps an off-system human bid from stalling the
+search. Head to head, same deals and auctions, DDS on both sides: **+0.48 ±
+0.26 IMPs a board** over 600 boards, at the same ~47 ms a decision
+(`tsx bench/bridge-play-ab.ts 150 --auction --seed=1|1001|2001|3001`).
+Completing a Jacoby transfer now explains itself as showing 2+ cards (it
+counted three, which the real deal broke on 2 % of boards).
+Tests: `tests/bridgeInference.test.ts` (the real deal always fits the bots'
+own auction, 1NT reads 15–17, sampled layouts fit the bidding).
+
+### Bridge bidding: slams, competition, three real styles (2026-12-06)
+
+Jeff asked for bidding that is better, more competitive, more diverse across
+the bot styles, and able to bid and make slams. Measured at double dummy on
+1,500 fresh deals (seed 3; tuned on seed 2) against the bidder at main:
+**+0.45 ± 0.18 IMPs a board** for Standard (+0.68 Dasher, +0.39 Anchor);
+small slams bid on 5.8 % → 11.7 % of the deals where one makes, and 77 % of
+the slams bid make (55 % before). Games reached 56 % → 57 % even though the
+opponents now compete far more.
+
+- **Slams.** The bidder reads its partner the way a human does, from the
+  explanations: `shownBy` (bridgeExplain.ts) folds every call a seat made
+  into an HCP range and suit lengths, and `slamTry` adds its own hand (with
+  shortness, length, and wasted honours opposite a shown singleton) to
+  partner's estimate. 31+ points with a fit, or 13 tricks by Losing-Trick
+  Count (12 with 29+), asks for aces; 33+ HCP between two notrump hands
+  bids 6NT, 37+ 7NT, and a quantitative 4NT invites in between. It runs at
+  every turn after the first response, once per side.
+- **Blackwood stays plain** (Jeff's choice): 4NT asks for aces (5♣ 0 or 4,
+  5♦ 1, 5♥ 2, 5♠ 3) and 5NT, with all four aces, for kings. What 4NT asks is
+  now decided from the public calls only (`blackwoodTrump`): aces for an
+  agreed suit, quantitative when partner bid notrump and no suit is agreed.
+  Roman Key Card (1430, with a queen ask) was built and measured first: at
+  double dummy it made no difference (+0.01 ± 0.04 IMPs a board, 8 of 1,500
+  boards differ), so the simpler convention people know stays.
+- **Strong raises.** Jacoby 2NT (4+ trumps, 13+, game forcing; opener shows a
+  singleton or void, else 18+ / 15–17 / minimum) and splinters (double jump,
+  10–15 with a singleton or void). 1M–4M is now the raise with no slam
+  interest.
+- **Strong hands get described.** Opener shows a second suit (up the line at
+  the one level, a lower suit at two, a reverse with 16–18) and jump shifts
+  with 19+; responder with game values starts with a five-card suit rather
+  than 3NT, and with 16+ and no fit bids a forcing new suit. A minor fit
+  that 4NT cannot agree is agreed with four of the minor (partner signs off
+  in five or asks).
+- **Competition.** Overcalls need five cards (8+ at the one level, 10+ at two);
+  weak jump overcalls; a 1NT overcall (15–18, stopper); negative doubles and
+  responder's follow-up; three points lighter in the pass-out seat;
+  preemptive jump raises of partner's overcall; penalty doubles at the three
+  level and up when we hold 22+ and the trumps.
+- **Styles.** Personas gain three dials: preempts (Dasher preempts on 4–11
+  and on six-card suits at the three level not vulnerable; Anchor needs two
+  top honours), Losing-Trick-Count slams (not for Anchor) and sacrifices
+  (Dasher bids five over their game with a nine-card fit at favourable
+  vulnerability). Anchor now opens like Standard. Persona against persona at
+  double dummy: Dasher v Standard +0.16 ± 0.16, Anchor v Standard −0.17 ±
+  0.13, Dasher v Anchor +0.27 ± 0.19 IMPs a board; they reach different
+  contracts on 15–45 % of boards, and no style dominates.
+- **Explanations and the bid card** say all of this (Blackwood answers,
+  Jacoby answers, splinters, jump shifts, reverses, overcalls,
+  negative doubles, balancing); `CallMeaning.maxLength` carries a splinter's
+  singleton and the explanation test holds it to the hand too.
+- **Bench.** `bench/bridge-dd-eval.ts` splits the IMPs lost against par by
+  kind (missed slam / game, went down, …), counts slams bid and made, lists
+  stopped-short slams (`--kind=slam`, `slam33`), A/Bs persona against
+  persona (`--baseline-persona`) and prints differing boards (`DUPLIST=1`).
+- `npm run arena -- bridge --candidate=tactician --baseline-ref=main` still
+  reports no difference in about a second, too fast to exercise the bidder;
+  most likely its worktree baseline never installs that commit's Bridge bot
+  kit (unverified; follow-up on ROADMAP).
+- Tests: `tests/bridgeSlamCheck.test.ts` (new: splinters, Jacoby answers, the
+  slam check on whole auctions, plain Blackwood, quantitative 4NT, negative
+  doubles, overcalls, balancing, persona preempts and sacrifices); Blackwood with an agreed suit in `bridgeConventions` / `bridgeSlamConventions` /
+  `bridgeExplain`; `bridgePersona`. The fifteen bridge rows of
+  `botTrajectory` re-recorded on purpose.
+
 ### 4.0 moments: rivals with names, the trick you steal (2026-12-06)
 
 - **Rivals.** The bots keep their names from visit to visit (saved in this

@@ -463,10 +463,24 @@ game PR second.
   graded against DDS (`bench/bridge-dd-eval.ts`) stopped underbidding (+0.49
   IMPs a board), every seat has a bid card with sources, and a player can fill
   in their own (saved in the browser).
+  *Slams, competition and styles shipped 2026-12-06:* Blackwood that
+  knows the agreed suit, Jacoby 2NT, splinters and a slam check that reads
+  partner's shown range doubled the slams bid (6 % → 12 % of DD-makeable,
+  77 % of them make); five-card overcalls, weak jump and 1NT overcalls,
+  negative doubles, balancing and penalty doubles; the three personas now
+  differ in preempts, sacrifices and how they value slams (+0.45 IMPs a board
+  over the previous bidder on fresh deals).
+  *Card play reads the auction shipped 2026-12-06:* PIMC imagines only hidden
+  hands that fit what each seat bid (`bots/bridgeInference.ts`), +0.48 IMPs a
+  board over auction-blind play.
   Open: matchpoints over the same field, a leaderboard (needs the Worker), a
   streak, the DD table after play; sharing a player's own bid card with the
-  other humans at a remote table (needs a wire field); slam bidding is still
-  thin (about 6 % of DD-makeable slams bid).
+  other humans at a remote table (needs a wire field); personas at the
+  player's own table (today only the field's tables use them); transfers and
+  Stayman over 2NT, cue-bid control showing, Michaels / Unusual 2NT; the
+  Arena's `--baseline-ref` runs Bridge too fast to exercise the bidder (most
+  likely it never installs the baseline's Bridge bot kit), so Bridge bidder
+  A/Bs go through `bench/bridge-dd-eval.ts --baseline`.
 
 ---
 

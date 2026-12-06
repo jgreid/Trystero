@@ -154,9 +154,13 @@ describe('bridgeBidder Stayman', () => {
 });
 
 describe('bridgeBidder Blackwood ace-response', () => {
-  // Partner (seat 0) bid 4NT; seat 2 answers with the ace step.
+  // Spades agreed (1♠ – 3♠); partner (seat 0) bid 4NT; seat 2 answers with
+  // the ace step (plain Blackwood: the trump king and queen do not count).
   const sb4NT = { level: 4 as Level, strain: 'notrump' as Strain, by: 0 as SeatIndex };
-  const calls4NT: SeatedCall[] = [seatedBid(0, 4, 'notrump'), seatedPass(1)];
+  const calls4NT: SeatedCall[] = [
+    seatedBid(0, 1, 'spades'), seatedPass(1), seatedBid(2, 3, 'spades'), seatedPass(3),
+    seatedBid(0, 4, 'notrump'), seatedPass(1),
+  ];
 
   const aceStep: [number, Strain][] = [
     [0, 'clubs'],
@@ -170,7 +174,7 @@ describe('bridgeBidder Blackwood ace-response', () => {
       const clubs = [aces > 0 ? 14 : 9, 8, 7, 6];
       const diamonds = [aces > 1 ? 14 : 5, 4, 3];
       const hearts = [aces > 2 ? 14 : 8, 6, 2];
-      const spades = [10, 9, 5];
+      const spades = [13, 12, 5];
       const h = hand(clubs, diamonds, hearts, spades);
       expect(h.filter((c) => c.rank === 14).length).toBe(aces);
       const c = call({ hands: [[], [], h, []], seat: 2, toCall: 2, calls: calls4NT, standingBid: sb4NT });

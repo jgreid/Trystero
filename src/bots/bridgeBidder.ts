@@ -38,7 +38,7 @@
 // Forcing 1♣ bids its openings and 1♣ auctions through bridgeForcingClub.ts and
 // everything else here. What each call means, in words, is bridgeExplain.ts.
 
-import type { Call, Card, Partnerships, SeatIndex, StandardSuit, Strain } from '../core/types.js';
+import type { Call, Card, Partnerships, SeatedCall, SeatIndex, StandardSuit, Strain } from '../core/types.js';
 import { CROSS_TABLE, STANDARD_SUITS, teamOf } from '../core/types.js';
 import type { BotContext } from './types.js';
 import { isLegalCall, legalCalls, strainRank } from '../modules/auction.js';
@@ -46,6 +46,7 @@ import { type BridgePersona, STANDARD_PERSONA } from './bridgePersona.js';
 import { systemOf } from './bridgeSystems.js';
 import { auctionView } from './bridgeAuctionView.js';
 import { forcingClubCall } from './bridgeForcingClub.js';
+import { type Shown, blackwoodStep, blackwoodTrump, countsFromStep, quantitativeAccept, shownBy } from './bridgeExplain.js';
 
 type BidCall = Extract<Call, { kind: 'bid' }>;
 type Level = BidCall['level'];
@@ -63,7 +64,6 @@ const lengthIn = (hand: readonly Card[], suit: StandardSuit): number =>
   hand.filter((c) => c.suit === suit).length;
 
 const aceCount = (hand: readonly Card[]): number => hand.filter((c) => c.rank === 14).length;
-const kingCount = (hand: readonly Card[]): number => hand.filter((c) => c.rank === 13).length;
 
 const isMajor = (s: Strain): boolean => s === 'hearts' || s === 'spades';
 
@@ -183,35 +183,6 @@ function weakTwoSuit(hand: readonly Card[]): StandardSuit | null {
   return best;
 }
 
-/**
- * Aces shown by a Blackwood step. The 5♣ = 0-or-4 response is always read as 0:
- * the asker's own ace count (`_myAces`) is accepted but deliberately unused —
- * see the clubs branch for why 0 is the safe read either way.
- */
-function acesFromStep(step: Strain, _myAces: number): number {
-  if (step === 'diamonds') return 1;
-  if (step === 'hearts') return 2;
-  if (step === 'spades') return 3;
-  // clubs = 0 or 4. If I hold an ace, partner cannot hold 4, so it's 0. If I
-  // hold none, the ambiguity is real — and 0 is overwhelmingly more likely
-  // than 4 (an aceless asker rarely faces a 4-ace partner). Reading it as 4
-  // drove the asker to slam missing all four aces. Both cases resolve to 0, so
-  // the count is never consulted: assume 0 and sign off.
-  return 0;
-}
-
-/**
- * Kings shown by a 5NT-response step (same shape as the ace steps); the 0-or-4
- * clubs step is always read as 0 and `_myKings` is likewise unused.
- */
-function kingsFromStep(step: Strain, _myKings: number): number {
-  if (step === 'diamonds') return 1;
-  if (step === 'hearts') return 2;
-  if (step === 'spades') return 3;
-  // clubs = 0 or 4: same conservative read as acesFromStep.
-  return 0;
-}
-
 const PARTNERSHIPS: Partnerships = CROSS_TABLE;
 
 const isBid = (c: Call): c is BidCall => c.kind === 'bid';
@@ -283,70 +254,85 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
   const partnerOpened = openerSeat === partnerSeat;
   const partnerOpened1NT = partnerBids.some((b) => b.level === 1 && b.strain === 'notrump');
   const iOpened1NT = myBids.some((b) => b.level === 1 && b.strain === 'notrump');
-  const iOpenedNT = myBids.some((b) => (b.level === 1 || b.level === 2) && b.strain === 'notrump');
 
-  // ── Slam machinery (Blackwood / quantitative / 5NT king-ask) ─────────────
+  // ── Slam machinery (Blackwood / quantitative 4NT / 5NT king-ask) ────────
   // Checked first: 4NT/5NT own their sequences regardless of the tree below.
+  // Plain Blackwood (Jeff's choice, 2026-12-06): 4NT asks for aces, 5NT for
+  // kings. What a 4NT asks is decided from the public calls alone
+  // (blackwoodTrump in bridgeExplain.ts): aces with a suit agreed, or a
+  // quantitative raise when partner has bid notrump and no suit is agreed.
 
-  // A completed Jacoby transfer agrees the transferred major, so partner's later
-  // 4NT is Blackwood — NOT a quantitative notrump raise. (agreedTrump() alone
-  // misses this: the transferrer never *names* the major, opener does.)
+  const calls = phase.calls;
+  /** The calls before `who`'s most recent bid of `level`NT. */
+  const callsBefore = (who: SeatIndex, level: number): readonly SeatedCall[] => {
+    for (let i = calls.length - 1; i >= 0; i--) {
+      const c = calls[i]!;
+      if (c.seat === who && isBid(c.call) && c.call.level === level && c.call.strain === 'notrump') return calls.slice(0, i);
+    }
+    return calls;
+  };
+  const kingCount = hand.filter((c) => c.rank === 13).length;
+  const hasCard = (t: StandardSuit, rank: number): boolean => hand.some((c) => c.suit === t && c.rank === rank);
+
+  // Answer partner's 4NT.
+  if (sb && sb.by === partnerSeat && sb.level === 4 && sb.strain === 'notrump') {
+    const t = blackwoodTrump(callsBefore(partnerSeat, 4), partnerSeat, ctx.agreements, partnerships);
+    if (t === null) {
+      // Quantitative: accept with the top of the range my own calls showed.
+      const my = shownBy(calls, seat, ctx.agreements, partnerships);
+      return hcp >= quantitativeAccept(my.hcp) ? bid(6, 'notrump') : PASS;
+    }
+    return bid(5, blackwoodStep(aceCount(hand)));
+  }
+  // Answer partner's 5NT king-ask (only ever bid after Blackwood showed all four aces).
+  if (sb && sb.by === partnerSeat && sb.level === 5 && sb.strain === 'notrump') {
+    return bid(6, blackwoodStep(kingCount));
+  }
+  // Place the contract after partner answered MY 4NT.
+  if (myLastBid && myLastBid.level === 4 && myLastBid.strain === 'notrump' &&
+      sb && sb.by === partnerSeat && sb.level === 5 && sb.strain !== 'notrump') {
+    const t = blackwoodTrump(callsBefore(seat, 4), seat, ctx.agreements, partnerships);
+    if (t) {
+      const partner = shownBy(callsBefore(seat, 4), partnerSeat, ctx.agreements, partnerships);
+      const missing = 4 - aceCount(hand) - partnerAces(sb.strain);
+      const trumps = lengthIn(hand, t) + Math.max(partner.len[t], 3);
+      const combined = slamPoints(t, partner) + estimate(partner.hcp);
+      // Sign off / place the slam in the agreed trump; the answer can sit above
+      // 5-of-trump, so use the cheapest legal level in trump.
+      if (missing >= 2) return cheapestLegalInStrain(t, 5) ?? PASS;
+      if (missing === 1) return cheapestLegalInStrain(t, 6) ?? PASS;
+      if (combined >= slam(36) && trumps >= 8) return bid(5, 'notrump'); // all four aces → ask for kings
+      if (combined >= slam(35) && trumps >= 10 && hasCard(t, 13)) return bid(7, t);
+      return cheapestLegalInStrain(t, 6) ?? PASS;
+    }
+  }
+  // Place the grand after partner answered MY 5NT king-ask.
+  if (myLastBid && myLastBid.level === 5 && myLastBid.strain === 'notrump' &&
+      sb && sb.by === partnerSeat && sb.level === 6 && sb.strain !== 'notrump') {
+    const t = blackwoodTrump(callsBefore(seat, 4), seat, ctx.agreements, partnerships);
+    if (t) {
+      // 6♣ = 0 or 4 kings: 4 only if that fits beside mine and partner's strength.
+      const partner = shownBy(callsBefore(seat, 4), partnerSeat, ctx.agreements, partnerships);
+      const options = countsFromStep(sb.strain).filter((k) => k + kingCount <= 4);
+      const theirs = options.length > 1 && partner.hcp[0] >= 16 ? options.at(-1)! : (options[0] ?? 0);
+      // Kings the grand needs: 3 for Standard, 2 for Dasher, 4 for Anchor, one
+      // more when the trump king is not in my hand (it may be the one missing).
+      const need = Math.min(4, 3 - persona.slamShade + (hasCard(t, 13) ? 0 : 1));
+      if (kingCount + theirs >= need) return bid(7, t);
+      // Small slam in trump. If the king response sits at/above 6-of-trump
+      // (e.g. trump ♣, response 6♥), place 6NT rather than pass into the
+      // response strain or overbid to a grand off a king.
+      return legal({ kind: 'bid', level: 6, strain: t }) ? bid(6, t) : bid(6, 'notrump');
+    }
+  }
+
+  // A completed Jacoby transfer: I opened 1NT and partner transferred into a major.
   const completedTransferMajor: StandardSuit | null =
     iOpened1NT && partnerBids.some((b) => b.level === 2 && b.strain === 'diamonds') && myBids.some((b) => b.level === 2 && b.strain === 'hearts')
       ? 'hearts'
       : iOpened1NT && partnerBids.some((b) => b.level === 2 && b.strain === 'hearts') && myBids.some((b) => b.level === 2 && b.strain === 'spades')
         ? 'spades'
         : null;
-
-  // Answer partner's 4NT — Blackwood ace-ask, unless it is a quantitative raise
-  // of my own notrump opening (no trump agreed), which I accept/decline instead.
-  if (sb && sb.by === partnerSeat && sb.level === 4 && sb.strain === 'notrump') {
-    if (iOpenedNT && !agreedTrump() && !completedTransferMajor) {
-      const twoNT = myBids.some((b) => b.level === 2 && b.strain === 'notrump');
-      // A 2NT opener (20–21) accepts the quantitative raise only at its maximum
-      // (21) — accepting on the 20-count minimum made the invitation a no-op
-      // (a forced, poor 6NT). A 1NT opener (15–17) still accepts on 16–17.
-      const acceptFrom = twoNT ? 21 : 16;
-      return hcp >= acceptFrom ? bid(6, 'notrump') : PASS;
-    }
-    const aces = aceCount(hand);
-    const step: Strain = aces === 0 || aces === 4 ? 'clubs' : aces === 1 ? 'diamonds' : aces === 2 ? 'hearts' : 'spades';
-    return bid(5, step);
-  }
-  // Answer partner's 5NT king-ask (only ever bid after Blackwood).
-  if (sb && sb.by === partnerSeat && sb.level === 5 && sb.strain === 'notrump') {
-    const kings = kingCount(hand);
-    const step: Strain = kings === 0 || kings === 4 ? 'clubs' : kings === 1 ? 'diamonds' : kings === 2 ? 'hearts' : 'spades';
-    return bid(6, step);
-  }
-  // Place the contract after partner answered MY 4NT Blackwood.
-  if (myLastBid && myLastBid.level === 4 && myLastBid.strain === 'notrump' &&
-      sb && sb.by === partnerSeat && sb.level === 5 && sb.strain !== 'notrump') {
-    const t = slamTrump();
-    if (t) {
-      const total = aceCount(hand) + acesFromStep(sb.strain, aceCount(hand));
-      // Sign off / place the slam in the AGREED TRUMP. The artificial ace
-      // response can sit above 5-of-trump (e.g. trump ♣, response 5♥), so use
-      // the cheapest legal level in trump rather than a bare bid(5,t) that would
-      // PASS and strand the contract in the response strain.
-      if (total <= 2) return cheapestLegalInStrain(t, 5) ?? PASS; // two missing → sign off
-      if (total === 3) return cheapestLegalInStrain(t, 6) ?? PASS; // one missing → small slam
-      return bid(5, 'notrump');                                    // all four → ask for kings
-    }
-  }
-  // Place the grand after partner answered MY 5NT king-ask.
-  if (myLastBid && myLastBid.level === 5 && myLastBid.strain === 'notrump' &&
-      sb && sb.by === partnerSeat && sb.level === 6 && sb.strain !== 'notrump') {
-    const t = slamTrump();
-    if (t) {
-      const totalK = kingCount(hand) + kingsFromStep(sb.strain, kingCount(hand));
-      if (totalK >= 3) return bid(7, t); // enough kings → grand (7-of-trump always legal here)
-      // Small slam in trump. If the artificial king response sits at/above
-      // 6-of-trump (e.g. trump ♣, response 6♥), place 6NT rather than PASS into
-      // the response strain or overbid to a grand off a king.
-      return legal({ kind: 'bid', level: 6, strain: t }) ? bid(6, t) : bid(6, 'notrump');
-    }
-  }
 
   // ── Notrump convention continuations (Stayman / Jacoby transfers) ─────────
 
@@ -369,6 +355,10 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
   ) {
     const shown = sb.strain;
     const major: StandardSuit | null = shown === 'hearts' || shown === 'spades' ? shown : null;
+    if (major && lengthIn(hand, major) >= 4) {
+      const st = slamTry();
+      if (st) return st;
+    }
     if (major && lengthIn(hand, major) >= 4) {
       return hcp >= 10 ? bid(4, major) : bid(3, major); // 4-4 fit: game with 10+, invite with 8–9
     }
@@ -407,17 +397,28 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
     if (sb.level === 3 && sb.strain === 'notrump' && M && lengthIn(hand, M) >= 3) return bid(4, M);
   }
 
+  // A sacrifice (Dasher only): the opponents bid game over our fit.
+  const sac = sacrifice();
+  if (sac) return sac;
+
   // ── Opening: no bid has been made yet ────────────────────────────────────
   if (sb === null) {
     if (isBalanced(hand) && hcp >= 15 && hcp <= 17) return bid(1, 'notrump');
     if (isBalanced(hand) && hcp >= 20 && hcp <= 21) return bid(2, 'notrump');
     if (hcp >= 22) return bid(2, 'clubs'); // strong, artificial, game-forcing
     if (opensAtOneLevel()) return bid(1, openingSuit(hand));
-    if (hcp >= 5 && hcp <= 10) {
+    // Preempts. The persona's preempt dial moves the range and the suit:
+    // Dasher preempts on 4–11 and, not vulnerable, a six-card suit at the
+    // three level; Anchor wants two of the top three honours.
+    const pre = persona.preemptShade;
+    const vulNow = state.vulnerability ? (mySide === 0 ? state.vulnerability.ns : state.vulnerability.ew) : false;
+    if (hcp >= 5 - Math.max(0, pre) && hcp <= 10 + Math.max(0, pre)) {
+      const good = (x: StandardSuit): boolean => pre >= 0 || hand.filter((c) => c.suit === x && c.rank >= 12).length >= 2;
       const seven = sevenCardSuit(hand);
-      if (seven) return bid(3, seven);       // preemptive 3-level opening
+      if (seven && good(seven)) return bid(3, seven);       // preemptive 3-level opening
       const wk = weakTwoSuit(hand);
-      if (wk) return bid(2, wk);              // weak two
+      if (wk && pre > 0 && !vulNow && lengthIn(hand, wk) >= 6 && hcp <= 8 && wk !== 'diamonds') return bid(3, wk); // Dasher: a six-card three-bid
+      if (wk && good(wk)) return bid(2, wk);              // weak two
     }
     return PASS;
   }
@@ -433,6 +434,25 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
   // it into a pass rather than an illegal bid, and a side with the values never
   // goes silent the moment RHO speaks.
   if (opening && weOpened) {
+    // The slam check runs at every turn once the first response is made —
+    // except where a call is owed: opener's answer to Jacoby 2NT and the
+    // strong 2♣ opener's first rebid.
+    const firstResponse = partnerOpened && !iHaveBid;
+    const owesAnswer = iAmOpener && myBids.length === 1 && (jacobyAsked() || (opening.level === 2 && opening.strain === 'clubs'));
+    if (!firstResponse && !owesAnswer) {
+      const st = slamTry();
+      if (st) return st;
+      // Partner's four of a minor below game (a slam try, or opener's big
+      // raise) and no slam here: sign off in five.
+      if (sb && sb.by === partnerSeat && sb.level === 4 && (sb.strain === 'clubs' || sb.strain === 'diamonds') &&
+          partnerBids.length >= 2 && !partnerSplintered()) {
+        return bid(5, sb.strain);
+      }
+    }
+    if (sb && teamOf(partnerships, sb.by) !== mySide && sb.level >= 3 && !firstResponse) {
+      const pd = penaltyDouble();
+      if (pd) return pd;
+    }
     if (opening.level === 2 && opening.strain === 'clubs') return strongTwoClubs();
     if (partnerOpened && !iHaveBid) return respondToOpening();
     if (iAmOpener && partnerBids.length > 0) return openerRebid();
@@ -468,7 +488,7 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
       if (jumped || hcp >= compete(19)) return bid(4, sb.strain);
     }
   }
-  if (iHaveActed) return PASS; // one action per seat keeps the auction bounded
+  if (iHaveActed) return penaltyDouble() ?? PASS; // one action per seat keeps the auction bounded
   const sbSide = teamOf(partnerships, sb.by);
   if (sbSide === mySide) {
     // Partner overcalled / owns our side's contract. Raise a suit with a fit,
@@ -476,33 +496,118 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
     if (sb.strain !== 'notrump' && lengthIn(hand, sb.strain as StandardSuit) >= 3) {
       const total = hcp + shortnessPoints(hand);
       if (total >= 13 && isMajor(sb.strain) && sb.level < 4) return bid(4, sb.strain);
+      // Four trumps and a weak hand: a preemptive jump raise (the Law of Total
+      // Tricks) takes the opponents' room away.
+      if (lengthIn(hand, sb.strain as StandardSuit) >= 4 && hcp <= 9 && sb.level <= 2 && persona.preemptShade >= 0) {
+        const jump: Call = { kind: 'bid', level: (sb.level + 2) as Level, strain: sb.strain };
+        if (legal(jump)) return jump;
+      }
       if (hcp >= 6 && sb.level < 4) return bid(sb.level + 1, sb.strain);
     }
-    if (sb.by === partnerSeat && sb.level === 1 && sb.strain === 'notrump' && hcp >= 8 && hasFourCardMajor(hand)) {
-      return bid(2, 'clubs');
+    if (sb.by === partnerSeat && sb.level === 1 && sb.strain === 'notrump') {
+      if (hcp >= 8 && hasFourCardMajor(hand)) return bid(2, 'clubs');
+      if (hcp >= 9) return bid(3, 'notrump');
+      if (hcp >= 7) return bid(2, 'notrump');
     }
     return PASS;
   }
-  // Opponents own the contract. Consider a takeout double of a one-level suit
-  // opening (classic shape), else overcall our longest suit.
-  if (sb.level === 1 && sb.strain !== 'notrump' && hcp >= compete(13) &&
-      lengthIn(hand, sb.strain as StandardSuit) <= 2 &&
-      STANDARD_SUITS.filter((s) => s !== sb.strain).every((s) => lengthIn(hand, s) >= 3) &&
+  // Opponents own the contract.
+  const theirSuit = sb.strain;
+  const afterOpening = sb.level === 1 && theirSuit !== 'notrump';
+  // In the pass-out seat (the opening, then two passes) a little lighter keeps
+  // the opponents from stealing the hand cheaply.
+  const sbIndex = phase.calls.findIndex((c) => isBid(c.call) && c.seat === sb.by && (c.call as BidCall).level === sb.level && (c.call as BidCall).strain === sb.strain);
+  const balancing = afterOpening && phase.calls.length - sbIndex === 3 && phase.calls.slice(sbIndex + 1).every((c) => c.call.kind === 'pass');
+  const lighter = balancing ? 3 : 0;
+  const stopper = (x: StandardSuit): boolean => {
+    const cards = hand.filter((c) => c.suit === x).map((c) => c.rank);
+    return cards.includes(14) || (cards.includes(13) && cards.length >= 2) || (cards.includes(12) && cards.length >= 3) || (cards.includes(11) && cards.length >= 4);
+  };
+  // 1NT overcall: balanced 15–18 with their suit stopped (11–14 balancing).
+  if (afterOpening && isBalanced(hand) && stopper(theirSuit as StandardSuit) &&
+      hcp >= 15 - lighter - persona.competeShade && hcp <= 18 - lighter && legal({ kind: 'bid', level: 1, strain: 'notrump' })) {
+    return bid(1, 'notrump');
+  }
+  // Takeout double of a one-level suit opening: classic shape (short in their
+  // suit, three or more in each other) with opening values, lighter in the
+  // pass-out seat.
+  if (afterOpening && hcp >= compete(13) - lighter &&
+      lengthIn(hand, theirSuit as StandardSuit) <= 2 &&
+      STANDARD_SUITS.filter((s) => s !== theirSuit).every((s) => lengthIn(hand, s) >= 3) &&
       legal({ kind: 'double' })) {
     return { kind: 'double' };
   }
+  // Overcalls need a real suit: five or more cards.
   const suit = longestSuit(hand);
   const suitLen = lengthIn(hand, suit);
   const cheapest = legalCalls(phase, mySide, partnerships)
     .filter((c): c is BidCall => c.kind === 'bid' && c.strain === suit)
     .sort((a, b) => a.level - b.level)[0];
-  if (cheapest) {
-    if (hcp >= compete(12) && cheapest.level <= 2) return cheapest;
-    if (hcp >= compete(13) && cheapest.level === 3 && suitLen >= 6) return cheapest;
+  if (cheapest && suit !== theirSuit) {
+    const honours = hand.filter((c) => c.suit === suit && c.rank >= 10).length;
+    // Weak jump overcall: six cards, 5–10 HCP (7+ vulnerable), one level higher
+    // than needed. Not in the pass-out seat, where a jump shows a good hand.
+    const vul = state.vulnerability ? (mySide === 0 ? state.vulnerability.ns : state.vulnerability.ew) : false;
+    const wjoMin = (vul ? 7 : 5) - persona.preemptShade;
+    if (afterOpening && !balancing && suitLen >= 6 && hcp >= wjoMin && hcp <= 10 && cheapest.level <= 2 && honours >= 2 - Math.max(0, persona.preemptShade)) {
+      const jump: Call = { kind: 'bid', level: (cheapest.level + 1) as Level, strain: suit };
+      if (legal(jump)) return jump;
+    }
+    if (suitLen >= 5) {
+      if (cheapest.level === 1 && hcp >= compete(8) - lighter && (hcp >= 11 || honours >= 2)) return cheapest;
+      if (cheapest.level === 2 && (hcp >= compete(11) - lighter || (hcp >= compete(10) - lighter && suitLen >= 6))) return cheapest;
+      if (cheapest.level === 3 && hcp >= compete(13) && suitLen >= 6) return cheapest;
+    }
   }
   return PASS;
 
   // ─── Helpers (closures over the auction + this hand) ──────────────────────
+
+  /**
+   * A sacrifice, for a persona that makes them: the opponents have bid a game
+   * (not a slam) and our side has a nine-card fit (ten when both sides are
+   * not vulnerable) and too little to beat it (21 or fewer HCP between us).
+   * Never vulnerable against not; once per auction.
+   */
+  function sacrifice(): Call | null {
+    if (!persona.sacrifices || !sb || teamOf(partnerships, sb.by) === mySide) return null;
+    const gameAt = sb.strain === 'notrump' ? 3 : isMajor(sb.strain) ? 4 : 5;
+    if (sb.level < gameAt || sb.level >= 6) return null;
+    if (myBids.some((b) => b.level >= 5) || partnerBids.some((b) => b.level >= 5)) return null;
+    const v = state.vulnerability;
+    const weVul = v ? (mySide === 0 ? v.ns : v.ew) : false;
+    const theyVul = v ? (mySide === 0 ? v.ew : v.ns) : false;
+    if (weVul && !theyVul) return null;
+    const partner = shownBy(phase.calls, partnerSeat, ctx.agreements, partnerships);
+    if (hcp + estimate(partner.hcp) > 21) return null;
+    for (const x of [...STANDARD_SUITS].reverse()) {
+      if (!myBids.some((b) => b.strain === x) && !partnerBids.some((b) => b.strain === x)) continue;
+      const trumps = lengthIn(hand, x) + partner.len[x];
+      if (trumps < (theyVul && !weVul ? 9 : 10)) continue;
+      const c = cheapestLegalInStrain(x, 5);
+      if (c && c.kind === 'bid' && c.level === 5) return c;
+    }
+    return null;
+  }
+
+  /**
+   * Penalty double: the opponents have bid to the three level or higher in a
+   * suit after our side showed the balance of power (22+ HCP between us, by
+   * my hand plus partner's shown range), and I hold their trumps: four cards,
+   * or three with two honours. Only once, and never of a contract our side
+   * could still be bidding toward.
+   */
+  function penaltyDouble(): Call | null {
+    if (!sb || teamOf(partnerships, sb.by) === mySide || sb.strain === 'notrump' || sb.level < 3) return null;
+    if (!legal({ kind: 'double' })) return null;
+    const partner = shownBy(phase.calls, partnerSeat, ctx.agreements, partnerships);
+    if (hcp + estimate(partner.hcp) < 22 - persona.competeShade) return null;
+    const t = sb.strain as StandardSuit;
+    const trumps = lengthIn(hand, t);
+    const honours = hand.filter((c) => c.suit === t && c.rank >= 11).length;
+    if (trumps >= 4 || (trumps === 3 && honours >= 2)) return { kind: 'double' };
+    return null;
+  }
 
   /** Our side's opening was my 1NT (not a 1NT rebid). */
   function opened1NTMyself(): boolean {
@@ -522,38 +627,184 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
     return hcp >= openHcpMin - 3 && hcp + lens[0]! + lens[1]! >= 20 + (openHcpMin - 13);
   }
 
-  /** The highest suit both partners have bid (a genuinely agreed trump). */
-  function agreedTrump(): StandardSuit | null {
-    let found: StandardSuit | null = null;
-    for (const s of STANDARD_SUITS) {
-      if (myBids.some((b) => b.strain === s) && partnerBids.some((b) => b.strain === s)) found = s;
-    }
-    return found;
+  /**
+   * A point estimate of a seat's HCP from the range its calls showed: the
+   * middle of a narrow range, or three above the floor of a wide or open one
+   * (an opening's 10–21 is usually 12–14, not 15–16).
+   */
+  function estimate(range: readonly [number, number]): number {
+    const [lo, hi] = range;
+    return hi - lo <= 6 ? (lo + hi) / 2 : lo + 3;
   }
 
   /**
-   * Best guess at the trump suit for a slam auction (for Blackwood placement).
-   * Only NATURAL suit bids (level ≤ 4) count — the 5♣/5♦/… ace responses and
-   * 6♣/… king responses are artificial and must not be mistaken for a fit.
+   * My hand's value toward a slam in trump `t`, opposite what partner showed:
+   * HCP, plus shortness when I hold three or more trumps (a void counts 5 with
+   * four trumps, else 3; a singleton 3 with four, else 2; a doubleton 1), plus
+   * a point per trump past five. Honours other than the ace facing partner's
+   * shown shortness are wasted and do not count; a known shortness fit adds 2.
    */
-  function slamTrump(): StandardSuit | null {
-    const natural = (b: BidCall): b is BidCall & { strain: StandardSuit } =>
-      b.level <= 4 && b.strain !== 'notrump';
-    let agreed: StandardSuit | null = null;
+  function slamPoints(t: StandardSuit, partner: Shown): number {
+    const trumps = lengthIn(hand, t);
+    let pts = hcp + Math.max(0, trumps - 5);
+    if (trumps >= 3) {
+      for (const s of STANDARD_SUITS) {
+        if (s === t) continue;
+        const n = lengthIn(hand, s);
+        if (n === 0) pts += trumps >= 4 ? 5 : 3;
+        else if (n === 1) pts += trumps >= 4 ? 3 : 2;
+        else if (n === 2) pts += 1;
+      }
+    }
     for (const s of STANDARD_SUITS) {
-      if (myBids.some((b) => natural(b) && b.strain === s) &&
-          partnerBids.some((b) => natural(b) && b.strain === s)) agreed = s;
+      if (s === t || partner.maxLen[s] > 1) continue;
+      const wasted = hand.filter((c) => c.suit === s && c.rank >= 11 && c.rank <= 13).reduce((x, c) => x + (HCP[c.rank] ?? 0), 0);
+      pts += 2 - wasted;
     }
-    if (agreed) return agreed;
-    for (let i = partnerBids.length - 1; i >= 0; i--) {
-      const b = partnerBids[i]!;
-      if (natural(b) && lengthIn(hand, b.strain) >= 3) return b.strain;
+    return pts;
+  }
+
+  /**
+   * Partner's aces from a Blackwood answer to my 4NT. 5♣ = 0 or 4: read 4
+   * only when it fits beside mine and partner's shown strength holds it
+   * (four aces = 16 HCP); otherwise 0, the safe read.
+   */
+  function partnerAces(step: Strain): number {
+    const partner = shownBy(callsBefore4NT(), partnerSeat, ctx.agreements, partnerships);
+    const options = countsFromStep(step).filter((k) => k + aceCount(hand) <= 4);
+    return options.length > 1 && partner.hcp[0] >= 16 ? options.at(-1)! : (options[0] ?? 0);
+  }
+
+  /** The calls before my most recent 4NT. */
+  function callsBefore4NT(): readonly SeatedCall[] {
+    for (let i = phase.calls.length - 1; i >= 0; i--) {
+      const c = phase.calls[i]!;
+      if (c.seat === seat && c.call.kind === 'bid' && c.call.level === 4 && c.call.strain === 'notrump') return phase.calls.slice(0, i);
     }
-    for (let i = myBids.length - 1; i >= 0; i--) {
-      const b = myBids[i]!;
-      if (natural(b) && lengthIn(hand, b.strain) >= 6) return b.strain;
+    return phase.calls;
+  }
+
+  /** Partner's losing tricks, estimated from the HCP shown: 13 → 7, 16 → 6, 9 → 8, 4–5 → 9. */
+  function partnerLosers(est: number): number {
+    return Math.max(3, Math.min(10, Math.round(10.5 - est / 3.5)));
+  }
+
+  /**
+   * My losing tricks with `t` as trumps: the standard count, less the losers
+   * partner's shown singleton or void will ruff (all but one in that suit).
+   */
+  function fitLosers(t: StandardSuit, partner: Shown): number {
+    let losers = losingTrickCount(hand);
+    for (const s of STANDARD_SUITS) {
+      if (s === t || partner.maxLen[s] > 1) continue;
+      const ranks = hand.filter((c) => c.suit === s).map((c) => c.rank).sort((a, b) => b - a).slice(0, 3);
+      const honours = ranks.length === 1 ? [14] : ranks.length === 2 ? [14, 13] : [14, 13, 12];
+      const mine = ranks.filter((r) => !honours.includes(r)).length;
+      losers -= Math.max(0, mine - 1);
     }
+    return losers;
+  }
+
+  /**
+   * The slam check, run at each turn of a constructive auction once the first
+   * response is made: read partner's shown range and lengths (shownBy), find
+   * an eight-card fit, and add up. With a fit and 33+ points between us
+   * (shaded by the persona), ask for aces; with no fit and both hands
+   * notrump-shaped, bid 6NT/7NT on the combined minimum or invite with a
+   * quantitative 4NT. At most one 4NT/5NT per side, so it can never loop.
+   */
+  function slamTry(): Call | null {
+    const ours = calls.filter((c) => teamOf(partnerships, c.seat) === mySide && isBid(c.call));
+    if (ours.some((c) => (c.call as BidCall).level >= 6 || ((c.call as BidCall).strain === 'notrump' && (c.call as BidCall).level >= 4))) return null;
+    if (sb && sb.level >= 5) return null;
+    const partner = shownBy(calls, partnerSeat, ctx.agreements, partnerships);
+    const pEst = estimate(partner.hcp);
+    // A weak two or a preempt has told its story: partner is the captain.
+    if (iAmOpener && opening && opening.level >= 2 && opening.strain !== 'notrump' && !(opening.level === 2 && opening.strain === 'clubs')) return null;
+    // Partner placed a game after hearing my hand: move on only with real extras.
+    const me = shownBy(calls, seat, ctx.agreements, partnerships);
+    const lastBidBy = (who: SeatIndex): number => {
+      for (let i = calls.length - 1; i >= 0; i--) if (calls[i]!.seat === who && isBid(calls[i]!.call)) return i;
+      return -1;
+    };
+    const partnerSpokeLast = lastBidBy(partnerSeat) > lastBidBy(seat);
+    const placedGame = !!sb && sb.by === partnerSeat && partnerSpokeLast && (sb.strain === 'notrump' ? sb.level >= 3 : sb.level >= (isMajor(sb.strain) ? 4 : 5));
+    if (placedGame && iHaveBid && hcp < estimate(me.hcp) + 2) return null;
+    const fourNT: Call = { kind: 'bid', level: 4, strain: 'notrump' };
+    const asks = (): StandardSuit | null => blackwoodTrump(calls, seat, ctx.agreements, partnerships);
+
+    // The best eight-card fit I can see (majors first, then length).
+    // A self-sufficient suit of mine (six or more, at most one loser in its
+    // top three cards, seven cards for that one) plays opposite a doubleton.
+    const selfSufficient = (x: StandardSuit): boolean => {
+      const n = lengthIn(hand, x);
+      if (n < 6) return false;
+      const top = hand.filter((c) => c.suit === x).map((c) => c.rank).sort((a, b) => b - a).slice(0, 3);
+      const losers = top.filter((r) => ![14, 13, 12].includes(r)).length;
+      return losers === 0 || (losers === 1 && n >= 7);
+    };
+    let fit: StandardSuit | null = null;
+    for (const s of [...STANDARD_SUITS].reverse()) {
+      const theirs = selfSufficient(s) ? Math.max(partner.len[s], 2) : partner.len[s];
+      const total = lengthIn(hand, s) + theirs;
+      if (total >= 8 && (theirs >= 3 || selfSufficient(s)) && (fit === null || total > lengthIn(hand, fit) + Math.max(partner.len[fit], selfSufficient(fit) ? 2 : 0))) fit = s;
+    }
+    if (fit) {
+      const combined = slamPoints(fit, partner) + pEst;
+      // Losing-trick count: tricks ≈ 24 − my losers − partner's (estimated from
+      // the strength shown: ~7 for an opener, ~9 for a single raise). It finds
+      // the shapely 27–29 HCP slams that point count misses, so it needs a
+      // floor of high cards (the persona moves it) and Blackwood checks aces.
+      // A raise of my suit is worth a loser more than its high cards say
+      // (single raise ≈ 9 losers, limit raise ≈ 8) unless it showed its shortness.
+      const raised = pEst < 10 && myBids.some((b) => b.strain === fit) && STANDARD_SUITS.every((x) => partner.maxLen[x] > 1);
+      const tricks = 24 - fitLosers(fit, partner) - partnerLosers(pEst) + (raised ? 1 : 0);
+      const narrow = partner.hcp[0] >= 10 || partner.hcp[1] - partner.hcp[0] <= 9;
+      // Twelve LTC tricks make slam only about a third of the time at double
+      // dummy; thirteen, or twelve with 29+ points, is worth bidding.
+      const byLtc = persona.ltcSlams && narrow && (tricks >= 13 || (tricks >= 12 && combined >= slam(29))) && hcp + pEst >= slam(25);
+      if (combined < slam(31) && !byLtc) return null;
+      if (legal(fourNT) && asks() === fit) return fourNT;
+      // 4NT would not ask for this suit: name it at the four level first (a
+      // forcing slam try that agrees it), when that is below game.
+      const four: Call = { kind: 'bid', level: 4, strain: fit };
+      if (!isMajor(fit) && legal(four) && !myBids.some((b) => b.level === 4 && b.strain === fit)) return four;
+      // Or 4NT is past: bid the slam on a clear surplus.
+      if (combined >= slam(35)) return cheapestLegalInStrain(fit, 6);
+      return null;
+    }
+    // No fit: notrump slams need the HCP between two notrump-shaped hands.
+    // (A singleton ace or king is no bar to notrump.)
+    const nearlyFlat = STANDARD_SUITS.every((x) => lengthIn(hand, x) >= 2 || (lengthIn(hand, x) === 1 && hand.some((c) => c.suit === x && c.rank >= 13)));
+    if (!partner.naturalNT || !nearlyFlat) return null;
+    const lo = hcp + partner.hcp[0];
+    const hi = hcp + partner.hcp[1];
+    if (lo >= slam(37)) return bid(7, 'notrump');
+    if (lo >= slam(33) || hcp + pEst >= slam(34)) return bid(6, 'notrump');
+    if (hi >= slam(33) && hcp + pEst >= slam(32) && legal(fourNT) && asks() === null) return fourNT;
     return null;
+  }
+
+  /** Responder's splinter in `short` facing a 1♥/1♠ opening: a double jump (3♠ / 4♣ / 4♦ / 4♥). */
+  function splinterCall(major: Strain, short: StandardSuit): Call {
+    const level = strainRank(short) > strainRank(major) ? 3 : 4;
+    return { kind: 'bid', level: level as Level, strain: short };
+  }
+
+  /** Partner's first response to my 1♥/1♠ opening was a splinter. */
+  function partnerSplintered(): boolean {
+    const o = opening;
+    const first = partnerBids[0];
+    if (!o || !iAmOpener || o.level !== 1 || !isMajor(o.strain) || !first || first.strain === 'notrump' || first.strain === o.strain) return false;
+    const sp = splinterCall(o.strain, first.strain);
+    return sp.kind === 'bid' && sp.level === first.level;
+  }
+
+  /** I opened 1♥/1♠ and partner's only bid is Jacoby 2NT. */
+  function jacobyAsked(): boolean {
+    const o = opening;
+    return !!o && iAmOpener && o.level === 1 && isMajor(o.strain) && partnerBids.length === 1 &&
+      partnerBids[0]!.level === 2 && partnerBids[0]!.strain === 'notrump';
   }
 
   /** A 4+ card suit higher-ranking than `over` that can be shown at the 1-level. */
@@ -571,10 +822,10 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
     return best;
   }
 
-  /** A 5+ card suit lower-ranking than `over` (a natural two-level response). */
-  function newSuitAtTwoLevel(over: Strain): StandardSuit | null {
+  /** A 5+ card (or `min`+) suit lower-ranking than `over` (a natural two-level response). */
+  function newSuitAtTwoLevel(over: Strain, min = 5): StandardSuit | null {
     let best: StandardSuit | null = null;
-    let bestLen = 4;
+    let bestLen = min - 1;
     for (const s of STANDARD_SUITS) {
       if (strainRank(s) >= strainRank(over)) continue;
       const n = lengthIn(hand, s);
@@ -624,10 +875,36 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
     return cheapest;
   }
 
-  /** Responder's first action opposite partner's uncontested opening. */
+  /** Responder's first action opposite partner's opening (interference allowed). */
   function respondToOpening(): Call {
     const open = opening as BidCall;
     const O = open.strain;
+
+    // I made a negative double and partner has answered it: raise a major
+    // partner named, place a notrump game, or stop.
+    const myCalls = phase.calls.filter((c) => c.seat === seat && c.call.kind !== 'pass');
+    if (myCalls.length === 1 && myCalls[0]!.call.kind === 'double') {
+      if (!sb || sb.by !== partnerSeat) return PASS;
+      const P = sb;
+      const total = hcp + shortnessPoints(hand);
+      if (P.strain !== 'notrump' && isMajor(P.strain) && P.strain !== O && lengthIn(hand, P.strain as StandardSuit) >= 4 && P.level < 4) {
+        if (total >= 12) return bid(4, P.strain);
+        if (total >= 10 && P.level < 3) return bid(3, P.strain);
+        return PASS;
+      }
+      if (hcp >= 12 && legal({ kind: 'bid', level: 3, strain: 'notrump' }) && P.level <= 2) return bid(3, 'notrump');
+      return PASS;
+    }
+    // Negative double: an opponent overcalled partner's one-level suit opening
+    // at the one or two level and I hold four cards in an unbid major I cannot
+    // show cheaply (6+ HCP, 8+ over a two-level overcall), without support.
+    const rho = sb && teamOf(partnerships, sb.by) !== mySide ? sb : null;
+    if (rho && open.level === 1 && O !== 'notrump' && rho.strain !== 'notrump' && rho.level <= 2 && legal({ kind: 'double' }) &&
+        lengthIn(hand, O as StandardSuit) < (isMajor(O) ? 3 : 5)) {
+      const unbid = MAJORS.filter((M) => M !== O && M !== rho.strain && lengthIn(hand, M) >= 4);
+      const showable = unbid.find((M) => legal({ kind: 'bid', level: 1, strain: M }));
+      if (unbid.length > 0 && !showable && hcp >= (rho.level === 1 ? 6 : 8)) return { kind: 'double' };
+    }
 
     // Opposite 1NT (15–17).
     if (open.level === 1 && O === 'notrump') {
@@ -683,12 +960,24 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
 
     // An eight-card+ fit: raise by strength (length points count once a fit is
     // known, so a shapely hand drives game). Slam-going hands ask via Blackwood.
-    const fit = support >= 4 || (isMajor(O) && support >= 3);
+    // With three-card major support and 16+, show a suit first and support
+    // later: the immediate raises are all limited.
+    const fit = support >= 4 || (isMajor(O) && support >= 3 && hcp < 16);
     if (fit) {
       // Losers opposite a ~7-loser opener: 7 → game in a major, 8 → limit raise.
       const ltc = losingTrickCount(hand);
-      if (total >= slam(19)) return bid(4, 'notrump'); // Blackwood (trump = O via support)
-      if (total >= game(13) || (isMajor(O) && ltc <= 7 && hcp >= 8)) return isMajor(O) ? bid(4, O) : (isBalanced(hand) ? bid(3, 'notrump') : bid(5, O));
+      if (isMajor(O) && support >= 4) {
+        // Splinter: a double jump in a side suit shows 4+ support, 10–15 and a
+        // singleton or void there, so opener can judge how well the hands fit.
+        const short = STANDARD_SUITS.find((s) => s !== O && lengthIn(hand, s) <= 1);
+        if (short && hcp >= 10 && hcp <= 15) {
+          const sp = splinterCall(O, short);
+          if (legal(sp)) return sp;
+        }
+        // Jacoby 2NT: 4+ support and 13+ HCP, forcing to game; opener describes.
+        if (hcp >= 13) return bid(2, 'notrump');
+      }
+      if (total >= game(13) || (isMajor(O) && ltc <= 7 && hcp >= 8)) return isMajor(O) ? bid(4, O) : (isBalanced(hand) && hcp < 16 ? bid(3, 'notrump') : bid(5, O));
       if (total >= 10 || (isMajor(O) && ltc <= 8 && hcp >= 6)) return bid(3, O); // limit raise (invitational)
       // Single raise: 6+ HCP, or a distributional raise on a big (5-card+) fit —
       // partner may have a monster and it costs almost nothing.
@@ -701,10 +990,27 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
       const oneLevel = newSuitAtOneLevel(O);
       if (oneLevel) return bid(1, oneLevel);
     }
-    if (hcp >= game(13)) return bid(3, 'notrump'); // game values, no fit → notrump game
+    // 16+ and no fit: a forcing new suit (four cards will do) keeps the
+    // auction low so the slam check can look next turn; 3NT would end it.
+    if (hcp >= 16) {
+      const strong = newSuitAtTwoLevel(O, 4);
+      if (strong) return bid(2, strong);
+    }
+    // Game values: a five-card suit goes in first (two over one); 3NT is for
+    // flat hands with every suit at least a doubleton.
+    if (hcp >= game(13)) {
+      const five = newSuitAtTwoLevel(O);
+      if (five) return bid(2, five);
+      if (noShortSuit(hand)) return bid(3, 'notrump');
+      const four = newSuitAtTwoLevel(O, 4);
+      if (four) return bid(2, four);
+      return bid(3, 'notrump');
+    }
     if (hcp >= 11) {
       const twoLevel = newSuitAtTwoLevel(O);
       if (twoLevel) return bid(2, twoLevel); // a natural two-over-one
+      // Over a major 2NT is Jacoby, so an invitation goes through the longer minor.
+      if (isMajor(O)) return bid(2, lengthIn(hand, 'diamonds') > lengthIn(hand, 'clubs') ? 'diamonds' : 'clubs');
       return bid(2, 'notrump');              // invitational notrump
     }
     if (hcp >= 6) return bid(1, 'notrump');  // 6–10 notrump response
@@ -724,18 +1030,29 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
         const s = longestSuit(hand);
         return bid(strainRank(s) > strainRank('diamonds') ? 2 : 3, s); // ≥ 2♦; a minor needs the 3-level
       }
+      // Responder raised my suit below game: bid it (the slam check has looked).
+      if (P && P.strain !== 'notrump' && myBids.some((b) => b.strain === P.strain) && sb && sb.by === partnerSeat) {
+        const gameAt = isMajor(P.strain) ? 4 : 5;
+        if (P.level < gameAt) return cheapestLegalInStrain(P.strain, gameAt) ?? PASS;
+      }
       return PASS; // responder captains from here (any slam ask is handled above)
     }
 
     // Responder's later calls: reach at least game.
     if (partnerOpened && iHaveBid && P) {
+      if (myBids.length >= 2) return PASS; // game is placed; slams come from the slam check
       if (P.strain === 'notrump') {
-        if (P.level === 2) return hcp >= 11 ? bid(6, 'notrump') : bid(3, 'notrump'); // 22–24 balanced
+        if (P.level === 2) return bid(3, 'notrump'); // 22–24 balanced; the slam check bids 4NT/6NT
         return PASS; // opener already showed 25+ (3NT)
       }
-      // Opener named a suit (game-forcing): raise with support, else 3NT.
+      // Opener named a suit (game-forcing): with support, a slow raise shows 7+
+      // (slam interest) and the jump to game a bare hand; else 3NT.
       const sup = lengthIn(hand, P.strain as StandardSuit);
-      if (sup >= 3) return isMajor(P.strain) ? bid(4, P.strain) : bid(5, P.strain);
+      if (sup >= 3) {
+        const gameAt = isMajor(P.strain) ? 4 : 5;
+        if (hcp >= 7 && P.level + 1 < gameAt) return bid(P.level + 1, P.strain);
+        return bid(gameAt, P.strain);
+      }
       return bid(3, 'notrump');
     }
     return PASS;
@@ -748,6 +1065,20 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
     const P = partnerBids.at(-1)!;
     const total = hcp + shortnessPoints(hand);
 
+    // Jacoby 2NT: show a singleton or void (3 of it), else strength —
+    // 3M 18+, 3NT 15–17, 4M a minimum.
+    if (jacobyAsked() && myBids.length === 1) {
+      const short = STANDARD_SUITS.find((s) => s !== O && lengthIn(hand, s) <= 1);
+      if (short) return bid(3, short);
+      if (hcp >= 18) return bid(3, O);
+      if (hcp >= 15) return bid(3, 'notrump');
+      return bid(4, O);
+    }
+    // After Jacoby or a splinter the slam check has spoken: settle in game.
+    if ((partnerSplintered() || partnerBids[0]?.level === 2 && partnerBids[0].strain === 'notrump' && isMajor(O) && open.level === 1) && O !== 'notrump') {
+      return sb && sb.by === partnerSeat && sb.level >= 4 && sb.strain === O ? PASS : cheapestLegalInStrain(O, 4) ?? PASS;
+    }
+
     // Partner raised my suit. Push on with extras the opening hid.
     if (P.strain === O && O !== 'notrump' && P.level > open.level) {
       if (P.level === 2) {
@@ -758,7 +1089,6 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
         return PASS;
       }
       if (P.level === 3) {
-        if (total >= slam(20)) return bid(4, 'notrump');                    // slam try (Blackwood)
         // Partner's limit raise shows 10–12 support points; game needs ~25
         // combined, so accept with 14+ and decline with a dead-minimum
         // opener. (game(13) was tautological — every opener satisfied it by
@@ -767,9 +1097,7 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
         if (total >= game(14) || (isMajor(O) && losingTrickCount(hand) <= 6)) return isMajor(O) ? bid(4, O) : (noShortSuit(hand) ? bid(3, 'notrump') : bid(5, O));
         return PASS;
       }
-      // Partner jumped to game (13+ with a fit): look for slam with a big hand.
-      if (P.level === 4 && isMajor(O) && total >= slam(20)) return bid(4, 'notrump');
-      return PASS;
+      return PASS; // partner placed the game (the slam check has already looked)
     }
 
     // Partner responded 1NT (6–10). Only move with real extras.
@@ -788,6 +1116,17 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
       return PASS;
     }
 
+    // Partner raised the second suit I showed: game by strength.
+    const mySecond = myBids.slice(1).find((b) => b.strain === P.strain && b.strain !== 'notrump' && b.strain !== O);
+    if (mySecond && P.level > mySecond.level && sb && sb.by === partnerSeat) {
+      const gameAt = isMajor(P.strain) ? 4 : 5;
+      if (P.level >= gameAt) return PASS;
+      const jumped = P.level >= mySecond.level + 2;
+      if (total >= (jumped ? game(14) : game(18))) return isMajor(P.strain) ? bid(4, P.strain) : (noShortSuit(hand) ? bid(3, 'notrump') : bid(5, P.strain));
+      if (!jumped && total >= 16 && P.level + 1 < gameAt) return bid(P.level + 1, P.strain);
+      return PASS;
+    }
+
     if (P.level >= 3) return PASS; // partner already jumped to game
 
     // Partner bid a new suit R (natural, forcing). Support, rebid notrump, or
@@ -800,6 +1139,18 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
         if (hcp >= 16) return bid(3, R); // jump raise (invitational)
         return bid(P.level + 1, R);      // simple raise
       }
+      // A second suit: four or more cards in a suit neither of us has bid.
+      const second = STANDARD_SUITS.filter((x) => x !== O && x !== R && lengthIn(hand, x) >= 4)
+        .sort((a, b) => lengthIn(hand, b) - lengthIn(hand, a) || strainRank(b) - strainRank(a))[0];
+      const secondAt = second ? cheapestLegalInStrain(second, 1) : null;
+      const secondLevel = secondAt?.kind === 'bid' ? secondAt.level : 8;
+      // 19+: a jump shift, forcing to game, so a big hand is never passed out.
+      if (second && hcp >= 19 && P.level === 1 && secondLevel < 4) {
+        const jump: Call = { kind: 'bid', level: (secondLevel + 1) as Level, strain: second };
+        if (legal(jump)) return jump;
+      }
+      // Up the line: a four-card suit that fits in at the one level.
+      if (second && secondAt && secondLevel === 1 && hcp <= 18) return secondAt;
       if (noShortSuit(hand)) {
         if (hcp >= 18) return bid(2, 'notrump');
         const nt1 = bid(1, 'notrump');
@@ -807,6 +1158,9 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
       }
       const six = longMajorSix(hand) ?? (lengthIn(hand, O as StandardSuit) >= 6 ? (O as StandardSuit) : null);
       if (six) return bid(hcp >= 16 || losingTrickCount(hand) <= 5 ? open.level + 2 : open.level + 1, six);
+      // A second suit at the two level: below the opening suit at any strength
+      // up to 18; above it (a reverse) only with 16+.
+      if (second && secondAt && secondLevel === 2 && hcp <= 18 && (strainRank(second) < strainRank(O) || hcp >= 16)) return secondAt;
       return bid(open.level + 1, O);
     }
     return PASS;
@@ -820,6 +1174,12 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
     const P = partnerBids.at(-1)!;
     const total = hcp + shortnessPoints(hand);
     const agreed = myFirst.strain;
+
+    // I bid Jacoby 2NT and the slam check passed: game in opener's major.
+    if (myFirst.level === 2 && myFirst.strain === 'notrump' && open.level === 1 && isMajor(O) && myBids.length === 1) {
+      if (sb && sb.by === partnerSeat && sb.strain === O && sb.level >= 4) return PASS;
+      return cheapestLegalInStrain(O, 4) ?? PASS;
+    }
 
     // Opener invited by jump-raising the suit we agreed. Accept with our
     // maximum — in a major that's 4M; in a minor 4m is still a partscore
@@ -856,6 +1216,12 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
       if (hcp >= 11) return bid(2, 'notrump');
       return PASS;
     }
+    // Opener showed a second suit: with four of a major there, raise by strength.
+    if (P.strain !== 'notrump' && P.strain !== O && isMajor(P.strain) && lengthIn(hand, P.strain as StandardSuit) >= 4 && P.level <= 2 && partnerBids.length === 2) {
+      if (total >= 12) return bid(4, P.strain);
+      if (total >= 10) return bid(3, P.strain);
+      return bid(P.level + 1, P.strain);
+    }
     // Opener rebid a suit (their own or a second). Raise a fit or bid notrump.
     if (P.strain !== 'notrump') {
       const fitLen = lengthIn(hand, P.strain as StandardSuit);
@@ -881,7 +1247,11 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
     const atGame = sb.strain === 'notrump' ? sb.level >= 3 : sb.level >= (isMajor(sb.strain) ? 4 : 5);
     if (atGame) return PASS;
     const partnerJumped = P.strain === open.strain && P.level === open.level + 2 && partnerBids.length >= 2;
-    if (hcp < (partnerJumped ? 8 : game(13))) return PASS;
+    // Opener's jump in a new suit (19+) forces to game.
+    const mine = myBids[0];
+    const jumpShift = !!mine && partnerBids.length === 2 && P.strain !== open.strain && P.strain !== 'notrump' &&
+      P.level === (strainRank(P.strain) > strainRank(mine.strain) ? mine.level : mine.level + 1) + 1;
+    if (hcp < (jumpShift ? 0 : partnerJumped ? 8 : game(13))) return PASS;
     const ownMajor = longMajorSix(hand);
     if (ownMajor) return bid(4, ownMajor);
     for (const b of [...partnerBids].reverse()) {

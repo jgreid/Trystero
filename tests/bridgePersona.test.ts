@@ -50,17 +50,12 @@ describe('bridge personas: opening discipline', () => {
     expect(callWith(ANCHOR_PERSONA, h, 0)).toEqual(pass());
   });
 
-  it('Anchor passes a flat 12-count that Standard and Dasher open', () => {
-    const h = hand([14, 5, 4], [13, 11, 3], [12, 7, 2], [12, 9, 8, 4]); // 12 HCP, 3-3-3-4
-    expect(callWith(STANDARD_PERSONA, h, 0)).toEqual(bid(1, 'clubs'));
-    expect(callWith(DASHER_PERSONA, h, 0)).toEqual(bid(1, 'clubs'));
-    expect(callWith(ANCHOR_PERSONA, h, 0)).toEqual(pass());
-  });
-
-  it('Standard opens a 10-count with Rule-of-20 shape at the one level; Anchor makes it a weak two', () => {
-    const h = hand([11], [5, 2], [13, 8, 6, 2], [14, 12, 9, 7, 5, 3]); // 10 HCP, 6-4: 10 + 6 + 4 = 20
-    expect(callWith(STANDARD_PERSONA, h, 0)).toEqual(bid(1, 'spades'));
-    expect(callWith(ANCHOR_PERSONA, h, 0)).toEqual(bid(2, 'spades'));
+  it('Anchor opens like Standard but will not preempt on a poor suit', () => {
+    const flat = hand([14, 5, 4], [13, 11, 3], [12, 7, 2], [12, 9, 8, 4]); // 12 HCP, 3-3-3-4
+    expect(callWith(ANCHOR_PERSONA, flat, 0)).toEqual(bid(1, 'clubs'));
+    const poor = hand([8, 3], [13, 7, 4], [12, 11, 9, 6, 5, 2], [6, 3]); // 6 HCP, six hearts to the QJ
+    expect(callWith(STANDARD_PERSONA, poor, 0)).toEqual(bid(2, 'hearts'));
+    expect(callWith(ANCHOR_PERSONA, poor, 0)).toEqual(pass());
   });
 
   it('opens five-card majors: a four-card major that is the longest suit opens a minor instead', () => {

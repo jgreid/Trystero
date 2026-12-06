@@ -28,9 +28,9 @@
 // trump/discard/finesse decisions — and the "dumping a trump on your own
 // winner" blunders — actually bite, so solving it exactly is most of the gain.
 
-import type { Card, HandState, StandardSuit } from '../core/types.js';
-import { isStandardSuit } from '../core/types.js';
-import { determinize } from '../modules/determinize.js';
+import type { Card, HandState, SeatIndex, StandardSuit } from '../core/types.js';
+import { isStandardSuit, SEATS } from '../core/types.js';
+import { auctionConstraints, drawLayout, playedBySeat } from './bridgeInference.js';
 import { computeTableMemory } from '../modules/memory.js';
 import { chooseBridgeLead } from './bridgeLead.js';
 import { chooseDeclarerLead, chooseDeclarerFollow } from './bridgeDeclarer.js';
@@ -66,6 +66,15 @@ export interface PimcConfig {
   readonly timeBudgetMs?: number;
   /** Persona opening-lead disposition for the defensive-lead heuristic. */
   readonly leadStyle?: LeadStyle;
+  /**
+   * Imagine only layouts that fit the auction (bridgeInference.ts): draw up to
+   * this many layouts per world, keep the closest to every hidden seat's shown
+   * HCP range and suit lengths, then repair it with up to `auctionRepairs`
+   * card swaps between hidden hands. Omitted (or 0 repairs and 1 draw) = the
+   * auction-blind sampler.
+   */
+  readonly auctionDraws?: number;
+  readonly auctionRepairs?: number;
 }
 
 /** Interactive default: strong, and snappy (sub-second) on the endgame. */
@@ -75,6 +84,8 @@ export const DEFAULT_PIMC_CONFIG: PimcConfig = {
   ddsMaxCards: 13,
   nodeCap: 600_000,
   timeBudgetMs: 500,
+  auctionDraws: 4,
+  auctionRepairs: 300,
 };
 
 export interface PimcCandidate {
@@ -155,6 +166,15 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
   const byEncoded = new Map<number, Card>();
   for (const c of legal) byEncoded.set(encodeCard(c), c);
 
+  // The auction's constraints on every hand this seat cannot see.
+  const draws = Math.max(1, config.auctionDraws ?? 1);
+  const repairs = config.auctionRepairs ?? 0;
+  const hidden = hiddenSeats(ctx);
+  const constraints = (draws > 1 || repairs > 0) && def.partnerships
+    ? auctionConstraints(state, hidden, ctx.agreements, def.partnerships)
+    : [];
+  const played = constraints.length > 0 ? playedBySeat(state) : [];
+
   const votes = new Map<number, number>();
   const valueSum = new Map<number, number>();
   let worldsRun = 0;
@@ -168,12 +188,8 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
     ) {
       break;
     }
-    let world: HandState;
-    try {
-      world = determinize(def, state, seat, rng);
-    } catch {
-      continue; // infeasible void constraints — skip this sample
-    }
+    const world = drawLayout(def, state, seat, rng, constraints, played, draws, hidden, repairs);
+    if (!world) continue;
     const trick = world.phase.kind === 'playing' ? world.phase.trick.plays : [];
     const pos = ddPositionFromCards(world.hands, trumpSuit, trick, seat);
     // Guard the solve PER WORLD: one layout blowing its node budget skips just
@@ -225,6 +241,14 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
 /** Plain card chooser (no reasoning) for use as a BotStrategy.chooseCard. */
 export function pimcChooseCard(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_CONFIG): Card {
   return pimcAnalyze(ctx, config).card;
+}
+
+/** The seats whose hands `ctx.seat` cannot see (determinize resamples exactly these). */
+function hiddenSeats(ctx: BotContext): SeatIndex[] {
+  const { state, def, seat } = ctx;
+  const controller = (s: SeatIndex): SeatIndex => (def.controllerForSeat ? def.controllerForSeat(state, s) : s);
+  return SEATS.filter((s) =>
+    s !== seat && s !== state.exposedSeat && !(state.exposedSeat != null && controller(s) === controller(seat)));
 }
 
 /** The contract trump as a standard suit (null for No-Trump or no contract). */

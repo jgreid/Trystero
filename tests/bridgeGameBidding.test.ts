@@ -87,9 +87,17 @@ describe('bridgeBidder — opening the strong balanced hands', () => {
 });
 
 describe('bridgeBidder — responder reaches game', () => {
-  it('jumps to 4 of a major with a fit and game values', () => {
-    // Partner opened 1♥. Responder: 4 hearts, 13 HCP → straight to game.
+  it('forces to game with Jacoby 2NT on four-card support and 13+ HCP', () => {
+    // Partner opened 1♥. Responder: 4 hearts, 13 HCP, no shortness → 2NT, game forcing.
     const h = hand([9, 7, 5], [13, 6, 2], [13, 12, 5, 2], [14, 11, 3]); // ♥KQ, ♦K, ♠AJ = 13
+    expect(highCardPoints(h)).toBe(13);
+    const c = call({ hands: [[], [], h, []], seat: 2, toCall: 2, calls: opened(1, 'hearts'), standingBid: sbOf(1, 'hearts') });
+    expect(c).toEqual(bid(2, 'notrump'));
+  });
+
+  it('jumps to 4 of a major with three-card support and game values', () => {
+    // Partner opened 1♥. Responder: 3 hearts, 13 HCP → straight to game (the raise for no slam interest).
+    const h = hand([9, 7, 5, 4], [13, 6, 2], [13, 12, 5], [14, 11, 3]); // ♥KQ, ♦K, ♠AJ = 13
     expect(highCardPoints(h)).toBe(13);
     const c = call({ hands: [[], [], h, []], seat: 2, toCall: 2, calls: opened(1, 'hearts'), standingBid: sbOf(1, 'hearts') });
     expect(c).toEqual(bid(4, 'hearts'));
