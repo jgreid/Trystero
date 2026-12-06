@@ -55,6 +55,8 @@ import type { BotStrategy } from '../bots/types.js';
 import { withOtherTable } from '../sim/runner.js';
 import { isSeedablePrng, mulberry32 } from '../modules/prng.js';
 import {
+  TAKE_BACKS_PER_HAND,
+  TAKE_BACK_ANSWER_MS,
   WIRE_VERSION,
   projectForSpectator,
   projectHandFor,
@@ -68,6 +70,8 @@ import type {
   ClientLeave,
   ClientMessage,
   ClientMove,
+  ClientTakeBackAnswer,
+  ClientTakeBackRequest,
   ClientPing,
   ClientRejoin,
   ClientSpectate,
@@ -75,6 +79,7 @@ import type {
   SeatNames,
   SeatPresence,
   ServerMatchOver,
+  TakeBackStatus,
   ServerMessage,
 } from '../wire/types.js';
 
@@ -153,7 +158,27 @@ export interface ServerSnapshot {
    * otherwise, so older snapshots read the same.
    */
   readonly abandonedBy?: SeatIndex;
+  /**
+   * Take-backs (wire v8): the hand before each recent human move this hand,
+   * and the asks each seat has used. Absent in older snapshots (none to take
+   * back). A request in progress is not kept: a restart drops it.
+   */
+  readonly takeBacks?: {
+    readonly handNumber: number;
+    readonly ring: readonly TakeBackEntry[];
+    readonly used: SeatTuple<number>;
+  };
 }
+
+/** One human move this hand: the hand before it, and the seat whose player made it. */
+export interface TakeBackEntry {
+  readonly before: HandState;
+  readonly seat: SeatIndex;
+  readonly stateVersion: number;
+}
+
+/** Recent human moves kept for take-backs: enough for every seat's last few. */
+const TAKE_BACK_RING = 2 * TAKE_BACKS_PER_HAND;
 
 export type TraceEvent =
   | { readonly direction: 'in'; readonly msg: ClientMessage }
@@ -192,6 +217,23 @@ export class InProcessServer {
    * (dealHand/finalizeHand have already run) and the RNG is consumed in the
    * same order as the synchronous path.
    */
+  /**
+   * Take-backs (wire v8). `ring`: the hand before each recent human move this
+   * hand, oldest first; `used`: asks granted per seat this hand. Both belong
+   * to hand `takeBackHand` and are dropped lazily once the hand number moves.
+   */
+  private takeBackHand = -1;
+  private takeBackRing: TakeBackEntry[] = [];
+  private takeBackUsed: [number, number, number, number] = [0, 0, 0, 0];
+  /** A request waiting on the other humans' answers. Transport-level: not persisted. */
+  private takeBackPending: {
+    readonly from: SeatIndex;
+    readonly target: TakeBackEntry;
+    readonly awaiting: Set<SeatIndex>;
+    readonly deadline: number;
+    timer: ReturnType<typeof setTimeout> | null;
+  } | null = null;
+
   private pendingAdvance: {
     /** null once `dispose()` has cancelled the timer; the data stays. */
     timer: ReturnType<typeof setTimeout> | null;
@@ -228,6 +270,11 @@ export class InProcessServer {
     for (const [pid, seq] of snap.lastSeqByPlayer) server.lastSeqByPlayer.set(pid, seq);
     for (const [pid, name] of snap.displayNames ?? []) server.displayNames.set(pid, name);
     if (snap.abandonedBy !== undefined) server.abandonedBy = snap.abandonedBy;
+    if (snap.takeBacks !== undefined) {
+      server.takeBackHand = snap.takeBacks.handNumber;
+      server.takeBackRing = [...snap.takeBacks.ring];
+      server.takeBackUsed = [...snap.takeBacks.used] as [number, number, number, number];
+    }
     if (snap.pendingAdvance !== null) {
       server.scheduleAdvance(snap.pendingAdvance.match, snap.pendingAdvance.hand);
     } else if (snap.hand?.phase.kind === 'scoring' && snap.match.winners === null) {
@@ -257,6 +304,9 @@ export class InProcessServer {
           ? { match: this.pendingAdvance.match, hand: this.pendingAdvance.hand }
           : null,
       ...(this.abandonedBy !== null ? { abandonedBy: this.abandonedBy } : {}),
+      ...(this.takeBackRing.length > 0 || this.takeBackUsed.some((n) => n > 0)
+        ? { takeBacks: { handNumber: this.takeBackHand, ring: [...this.takeBackRing], used: [...this.takeBackUsed] as SeatTuple<number> } }
+        : {}),
     };
   }
 
@@ -364,6 +414,12 @@ export class InProcessServer {
         return;
       case 'move':
         this.handleMove(msg);
+        return;
+      case 'takeBackRequest':
+        this.handleTakeBackRequest(msg);
+        return;
+      case 'takeBackAnswer':
+        this.handleTakeBackAnswer(msg);
         return;
       case 'ping':
         this.handlePing(msg);
@@ -500,6 +556,10 @@ export class InProcessServer {
       clearTimeout(this.pendingAdvance.timer);
       this.pendingAdvance.timer = null;
     }
+    if (this.takeBackPending?.timer != null) {
+      clearTimeout(this.takeBackPending.timer);
+      this.takeBackPending.timer = null;
+    }
   }
 
   // ─── Message handlers ──────────────────────────────────────────────────
@@ -577,6 +637,7 @@ export class InProcessServer {
       view: this.hand ? projectHandFor(this.hand, seat) : null,
       presence: this.presence(),
       seatNames: this.seatNames(),
+      ...this.takeBackField(),
     });
 
     if (this.seatBindings.size === this.tableSize() && this.hand) {
@@ -643,6 +704,7 @@ export class InProcessServer {
       view: this.hand ? projectHandFor(this.hand, seat) : null,
       presence: this.presence(),
       seatNames: this.seatNames(),
+      ...this.takeBackField(),
     });
     if (renamed) this.broadcastPresence(msg.playerId);
     // If the match has already concluded, replay the matchOver so a fresh
@@ -697,6 +759,7 @@ export class InProcessServer {
       view: this.hand ? projectForSpectator(this.hand) : null,
       presence: this.presence(),
       seatNames: this.seatNames(),
+      ...this.takeBackField(),
     });
     // If the match has already concluded, replay the matchOver so a
     // spectator that joins post-game sees the result.
@@ -925,6 +988,15 @@ export class InProcessServer {
         }
       }
     }
+    // Take-backs: any move closes a request in progress (the hand it would
+    // rewind has moved on); a human's move that leaves the hand in play is
+    // remembered so its player can ask to take it back.
+    this.cancelTakeBack();
+    if (nextHand.phase.kind !== 'scoring' && nextHand.handNumber === this.hand.handNumber && !this.botDriven.has(msg.playerId)) {
+      this.syncTakeBackHand();
+      this.takeBackRing.push({ before: this.hand, seat, stateVersion: this.stateVersion });
+      if (this.takeBackRing.length > TAKE_BACK_RING) this.takeBackRing.shift();
+    }
     this.hand = nextHand;
     this.match = nextMatch;
     this.stateVersion += versionBump;
@@ -938,6 +1010,133 @@ export class InProcessServer {
       return;
     }
 
+    this.broadcastState();
+  }
+
+  // ─── Take-backs (wire v8) ───────────────────────────────────────────────
+
+  /** Drop the ring and the counts once the hand on the table is a new one. */
+  private syncTakeBackHand(): void {
+    const handNumber = this.hand?.handNumber ?? -1;
+    if (handNumber !== this.takeBackHand) {
+      this.takeBackHand = handNumber;
+      this.takeBackRing = [];
+      this.takeBackUsed = [0, 0, 0, 0];
+    }
+  }
+
+  /** The newest remembered move by `seat`'s player this hand, if one can be taken back. */
+  private takeBackTarget(seat: SeatIndex): TakeBackEntry | null {
+    if (this.hand === null || this.hand.phase.kind === 'scoring' || this.match.winners !== null) return null;
+    if (this.pendingAdvance !== null) return null;
+    this.syncTakeBackHand();
+    if (this.takeBackUsed[seat] >= TAKE_BACKS_PER_HAND) return null;
+    for (let i = this.takeBackRing.length - 1; i >= 0; i--) {
+      if (this.takeBackRing[i]!.seat === seat) return this.takeBackRing[i]!;
+    }
+    return null;
+  }
+
+  /** Public take-back status for `state` / `welcome` (null between hands). */
+  private takeBackStatus(): TakeBackStatus | undefined {
+    if (this.hand === null || this.match.winners !== null) return undefined;
+    this.syncTakeBackHand();
+    const seats = [0, 1, 2, 3] as const;
+    const p = this.takeBackPending;
+    return {
+      canRequest: mapSeats(seats, (s) => p === null && this.seatBindings.has(s) && this.takeBackTarget(s) !== null),
+      left: mapSeats(seats, (s) => Math.max(0, TAKE_BACKS_PER_HAND - this.takeBackUsed[s])),
+      pending:
+        p === null
+          ? null
+          : { from: p.from, awaiting: [...p.awaiting].sort(), timeoutMs: Math.max(0, p.deadline - Date.now()) },
+    };
+  }
+
+  /** `takeBack` for a welcome, spread in (absent between hands). */
+  private takeBackField(): { readonly takeBack?: TakeBackStatus } {
+    const takeBack = this.takeBackStatus();
+    return takeBack !== undefined ? { takeBack } : {};
+  }
+
+  private refuseTakeBack(playerId: PlayerId, message: string): void {
+    this.sendTo(playerId, { kind: 'error', code: 'take-back-unavailable', message });
+  }
+
+  private handleTakeBackRequest(msg: ClientTakeBackRequest): void {
+    const seat = this.seatFor(msg.playerId);
+    if (seat === undefined || !this.sinks.has(msg.playerId)) {
+      this.refuseTakeBack(msg.playerId, 'only a seated player can ask for a take-back');
+      return;
+    }
+    if (this.takeBackPending !== null) {
+      this.refuseTakeBack(msg.playerId, 'a take-back is already being asked');
+      return;
+    }
+    const target = this.takeBackTarget(seat);
+    if (target === null) {
+      this.refuseTakeBack(msg.playerId, 'nothing of yours to take back this hand');
+      return;
+    }
+    // Every other human at the table is asked; bots, empty seats and players
+    // whose connection is down accept (a stand-in bot plays an away seat).
+    const presence = this.presence();
+    const awaiting = new Set<SeatIndex>();
+    for (const [s] of this.seatBindings) {
+      if (s !== seat && presence[s] === 'connected') awaiting.add(s);
+    }
+    if (awaiting.size === 0) {
+      this.applyTakeBack(seat, target);
+      return;
+    }
+    const deadline = Date.now() + TAKE_BACK_ANSWER_MS;
+    const timer = setTimeout(() => {
+      if (this.takeBackPending === null) return;
+      this.takeBackPending.timer = null;
+      this.cancelTakeBack();
+      this.broadcastState();
+    }, TAKE_BACK_ANSWER_MS);
+    this.takeBackPending = { from: seat, target, awaiting, deadline, timer };
+    this.broadcastState();
+  }
+
+  private handleTakeBackAnswer(msg: ClientTakeBackAnswer): void {
+    const seat = this.seatFor(msg.playerId);
+    const p = this.takeBackPending;
+    if (seat === undefined || p === null || !p.awaiting.has(seat)) {
+      this.refuseTakeBack(msg.playerId, 'no take-back is waiting on your answer');
+      return;
+    }
+    if (!msg.accept) {
+      this.cancelTakeBack();
+      this.broadcastState();
+      return;
+    }
+    p.awaiting.delete(seat);
+    if (p.awaiting.size === 0) {
+      this.cancelTakeBack();
+      this.applyTakeBack(p.from, p.target);
+      return;
+    }
+    this.broadcastState();
+  }
+
+  /** Close the request in progress, if any (no broadcast: the caller sends the state). */
+  private cancelTakeBack(): void {
+    if (this.takeBackPending?.timer != null) clearTimeout(this.takeBackPending.timer);
+    this.takeBackPending = null;
+  }
+
+  /** Rewind to before `target` (every move since goes too) and count the ask against `seat`. */
+  private applyTakeBack(seat: SeatIndex, target: TakeBackEntry): void {
+    const at = this.takeBackRing.indexOf(target);
+    if (at < 0) return;
+    this.takeBackRing = this.takeBackRing.slice(0, at);
+    this.takeBackUsed[seat] += 1;
+    this.hand = target.before;
+    // A new version, never an old one: clients reject a state that goes backwards.
+    this.stateVersion += 1;
+    this.opts.onCommit?.();
     this.broadcastState();
   }
 
@@ -1056,6 +1255,7 @@ export class InProcessServer {
     // harnesses) nests one broadcast per move, and a whole match played that
     // way already sits within reach of a worker thread's stack.
     const opened = this.beginBroadcast();
+    const takeBack = this.takeBackStatus();
     try {
       // Presence is read per send, not once up front: a sink whose socket send
       // throws makes some hosts (the Worker's MatchRoom, the e2e room server)
@@ -1070,6 +1270,7 @@ export class InProcessServer {
           view: this.hand ? projectHandFor(this.hand, seat) : null,
           presence: this.presence(),
           seatNames: this.seatNames(),
+          ...(takeBack !== undefined ? { takeBack } : {}),
         });
       }
       if (this.spectators.size > 0) {
@@ -1084,6 +1285,7 @@ export class InProcessServer {
             view: spectatorView,
             presence: this.presence(),
             seatNames: this.seatNames(),
+            ...(takeBack !== undefined ? { takeBack } : {}),
           });
         }
       }

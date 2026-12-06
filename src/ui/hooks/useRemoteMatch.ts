@@ -67,6 +67,7 @@ import type {
   MatchView,
   PlayerId,
   SeatNames,
+  TakeBackStatus,
   SeatPresence,
   ServerMessage,
 } from '../../wire/types.js';
@@ -146,6 +147,8 @@ export interface UseRemoteMatchResult {
   readonly presence: SeatTuple<SeatPresence> | null;
   /** Per-seat display names from the latest push (R23), null before the first welcome. */
   readonly seatNames: SeatNames | null;
+  /** Take-back status from the latest push (wire v8); null between hands or before the welcome. */
+  readonly takeBack: TakeBackStatus | null;
   /** Set once the server's `matchOver` arrives (replayed on a rejoin). */
   readonly matchEnd: RemoteMatchEnd | null;
   /**
@@ -169,6 +172,10 @@ export interface UseRemoteMatchResult {
   leave(): void;
   /** End the match for everyone (wire v3 `abandon`). False if not seated or not connected. */
   abandon(): boolean;
+  /** Ask the table to take back your last move (wire v8). False if not seated or not connected. */
+  requestTakeBack(): boolean;
+  /** Accept or refuse the pending take-back (wire v8). False if not seated or not connected. */
+  answerTakeBack(accept: boolean): boolean;
   /** Skip the current backoff and try to reconnect now (no-op on transports without it). */
   reconnectNow(): void;
 }
@@ -208,6 +215,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   const [superseded, setSuperseded] = useState(false);
   const [presence, setPresence] = useState<SeatTuple<SeatPresence> | null>(null);
   const [seatNames, setSeatNames] = useState<SeatNames | null>(null);
+  const [takeBack, setTakeBack] = useState<TakeBackStatus | null>(null);
   const [matchEnd, setMatchEnd] = useState<RemoteMatchEnd | null>(null);
   // Mirror for the status listener: after the match there is nothing to resume.
   const matchEndedRef = useRef(false);
@@ -394,6 +402,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           setStateVersion(msg.stateVersion);
           setPresence(msg.presence ?? null);
           setSeatNames(msg.seatNames ?? null);
+          setTakeBack(msg.takeBack ?? null);
           stateVersionRef.current = msg.stateVersion;
           latestViewRef.current = msg.view;
           lastSentVersionRef.current = 0;
@@ -428,6 +437,8 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           // Presence is not game state: show "away" now, not after the hold.
           if (msg.presence !== undefined) setPresence(msg.presence);
           if (msg.seatNames !== undefined) setSeatNames(msg.seatNames);
+          // Not game state either: a request to answer shows at once.
+          setTakeBack(msg.takeBack ?? null);
           applyState(msg);
           return;
         case 'matchOver':
@@ -650,6 +661,27 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     }
   }, [transport, playerId, seat, connected]);
 
+  const sendSeated = useCallback(
+    (msg: ClientMessage): boolean => {
+      if (seat === null || !connected || transport.status !== 'open') return false;
+      try {
+        transport.send(msg);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [transport, seat, connected],
+  );
+  const requestTakeBack = useCallback(
+    (): boolean => sendSeated({ kind: 'takeBackRequest', playerId }),
+    [sendSeated, playerId],
+  );
+  const answerTakeBack = useCallback(
+    (accept: boolean): boolean => sendSeated({ kind: 'takeBackAnswer', playerId, accept }),
+    [sendSeated, playerId],
+  );
+
   // Release the optimistic-concurrency latch (and drop any queued move) when a
   // submitted move goes unacknowledged. Without this, a UI fallback that
   // re-enables the action widgets on a timeout produces enabled-but-dead
@@ -676,12 +708,15 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     superseded,
     presence,
     seatNames,
+    takeBack,
     matchEnd,
     queued,
     submit,
     cancelPending,
     leave,
     abandon,
+    requestTakeBack,
+    answerTakeBack,
     reconnectNow,
   };
 }

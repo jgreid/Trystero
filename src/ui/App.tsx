@@ -340,11 +340,15 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     trickHoldActive,
     dealSeed,
     otherTablePending,
-    canTakeBack,
+    takeBackKind,
+    takeBacksLeft,
     takeBack,
   } = useMatch({
     def,
     seats: settings.seats,
+    // One human against bots: 4 take-backs a hand on top of the misclick
+    // window. Hot-seat tables keep the window only (no undoing a friend's turn).
+    takeBack: settings.seats.filter((s) => s === 'human').length === 1 ? 'solo' : true,
     agreements,
     ...(urlSeed !== null ? { seed: urlSeed } : {}),
     botSpeed: settings.botSpeed,
@@ -631,7 +635,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
         }
         dock={
           <>
-            <TakeBackButton visible={canTakeBack} onTakeBack={takeBack} />
+            <TakeBackButton kind={takeBackKind} left={takeBacksLeft} onTakeBack={takeBack} />
             <ActionDock
               def={def}
               hand={hand}

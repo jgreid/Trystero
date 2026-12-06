@@ -75,8 +75,12 @@ export interface Vulnerability {
  *       up to 10, `contract.noDummy`, and the trump-selection phase's
  *       `discards` (the declarer's kitty exchange). A v6 client cannot draw
  *       the joker or bid above 7, so it reloads.
+ *   v8: take-backs with consent (Trystero 4.0): `takeBackRequest` and
+ *       `takeBackAnswer` from the client, an optional `takeBack` on `state`
+ *       and `welcome`, the `take-back-unavailable` error. A v7 server would
+ *       reject the new messages, so a v7 client reloads.
  */
-export const WIRE_VERSION = 7 as const;
+export const WIRE_VERSION = 8 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -363,6 +367,25 @@ export interface ClientMove {
   readonly move: Move;
 }
 
+/**
+ * Ask to take back your own last move this hand (wire v8). Every other
+ * connected human must accept (`takeBackAnswer`) within
+ * `TAKE_BACK_ANSWER_MS`; bots and empty seats accept. With nobody to ask it
+ * applies at once. The rewind undoes every move made since, and is limited
+ * to `TAKE_BACKS_PER_HAND` per player per hand; it never crosses a hand.
+ */
+export interface ClientTakeBackRequest {
+  readonly kind: 'takeBackRequest';
+  readonly playerId: PlayerId;
+}
+
+/** Accept or refuse the pending take-back (wire v8). One refusal cancels it. */
+export interface ClientTakeBackAnswer {
+  readonly kind: 'takeBackAnswer';
+  readonly playerId: PlayerId;
+  readonly accept: boolean;
+}
+
 /** Heartbeat. Server should `pong` back. */
 export interface ClientPing {
   readonly kind: 'ping';
@@ -377,6 +400,8 @@ export type ClientMessage =
   | ClientLeave
   | ClientAbandon
   | ClientMove
+  | ClientTakeBackRequest
+  | ClientTakeBackAnswer
   | ClientPing;
 
 // ─── Server → Client messages ───────────────────────────────────────────────
@@ -404,6 +429,27 @@ export type SeatPresence = 'connected' | 'away' | 'bot' | 'empty';
  */
 export type SeatNames = SeatTuple<string | null>;
 
+/** Take-backs a player may ask for in one hand (Jeff: "the last 4 plays"). */
+export const TAKE_BACKS_PER_HAND = 4;
+/** How long the other humans have to answer a take-back request. */
+export const TAKE_BACK_ANSWER_MS = 15_000;
+
+/**
+ * Take-back status, public (wire v8): for each seat, whether its player can
+ * ask now and how many asks the hand has left; and the request in progress,
+ * if any — who asked and which seats have still to answer. `timeoutMs` is
+ * the time left when this message was sent.
+ */
+export interface TakeBackStatus {
+  readonly canRequest: SeatTuple<boolean>;
+  readonly left: SeatTuple<number>;
+  readonly pending: {
+    readonly from: SeatIndex;
+    readonly awaiting: readonly SeatIndex[];
+    readonly timeoutMs: number;
+  } | null;
+}
+
 /**
  * Server's response to `join`, `rejoin`, or `spectate`. Assigns a seat
  * (or `null` for spectators) and sends initial state.
@@ -426,6 +472,8 @@ export interface ServerWelcome {
   readonly presence?: SeatTuple<SeatPresence>;
   /** Per-seat display names; optional on the wire (additive), the reference server always sends it. */
   readonly seatNames?: SeatNames;
+  /** Take-backs (wire v8); the reference server sends it while a hand is in play. */
+  readonly takeBack?: TakeBackStatus;
 }
 
 /**
@@ -443,6 +491,8 @@ export interface ServerState {
   readonly presence?: SeatTuple<SeatPresence>;
   /** See `ServerWelcome.seatNames`; re-pushed like `presence` when a name changes. */
   readonly seatNames?: SeatNames;
+  /** See `ServerWelcome.takeBack`; re-pushed when a request opens, is answered or closes. */
+  readonly takeBack?: TakeBackStatus;
 }
 
 /** Server rejects a client move or session-level action. */
@@ -468,7 +518,9 @@ export type WireErrorCode =
   /** The four seats are already assigned — no room for another seated player. */
   | 'table-full'
   /** The playerId is already bound in an incompatible role (e.g. seated ↔ spectating). */
-  | 'role-conflict';
+  | 'role-conflict'
+  /** A take-back request or answer that does not apply now (wire v8). */
+  | 'take-back-unavailable';
 
 /** Heartbeat reply. */
 export interface ServerPong {

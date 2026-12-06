@@ -67,12 +67,16 @@ export interface UseMatchOptions {
    */
   readonly fastForward?: boolean;
   /**
-   * The misclick window (Trystero 4.0 take-backs): after a human's move, the
-   * next bot waits at least `TAKE_BACK_WINDOW_MS`, and until the next move
-   * lands `takeBack()` restores the hand as it was. Never across a hand
-   * boundary: a move that ends the hand is final. Default true.
+   * Take-backs (Trystero 4.0). `true` (the default) is the misclick window:
+   * after a human's move the next bot waits at least `TAKE_BACK_WINDOW_MS`,
+   * and until the next move lands `takeBack()` restores the hand as it was.
+   * `'solo'` adds, for one human against bots, `SOLO_TAKE_BACKS` take-backs a
+   * hand: on their turn, `takeBack()` rewinds to before their last move (and
+   * the bots' moves since), one move per take-back. Misclick-window undos are
+   * free. Never across a hand boundary: a move that ends the hand is final.
+   * `false` turns both off.
    */
-  readonly takeBack?: boolean;
+  readonly takeBack?: boolean | 'solo';
   /** Bridge: each partnership's bidding system, read by the bots' bidder. Absent: Standard American. */
   readonly agreements?: BiddingAgreements;
   /** Optional snapshot to revive from. If present, dealHand is NOT called. */
@@ -158,9 +162,13 @@ export interface UseMatchResult {
    * swing-against-zero fallback).
    */
   readonly otherTablePending: boolean;
-  /** The last move was a human's and nothing has happened since: `takeBack()` would undo it. */
+  /** `takeBack()` would undo something now: the misclick window is open, or (solo) a rewind is available. */
   readonly canTakeBack: boolean;
-  /** Undo the human's last move while the misclick window is open; a no-op otherwise. */
+  /** Which take-back is on offer: the free misclick window, a counted solo rewind, or none. */
+  readonly takeBackKind: 'window' | 'rewind' | null;
+  /** Solo: take-backs left this hand (null when the table isn't solo). */
+  readonly takeBacksLeft: number | null;
+  /** Undo the human's last move (see `takeBack` in the options); a no-op when `canTakeBack` is false. */
   takeBack(): void;
 }
 
@@ -202,8 +210,10 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     onChange,
     onBotMove,
     onBotError,
-    takeBack: takeBackEnabled = true,
+    takeBack: takeBackPolicy = true,
   } = opts;
+  const takeBackEnabled = takeBackPolicy !== false;
+  const solo = takeBackPolicy === 'solo';
   // Read at decision time (a ref, so a change takes effect on the next call
   // without re-running the turn driver).
   const agreementsRef = useRef(opts.agreements);
@@ -328,6 +338,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     const fresh = makeMatch(def, matchOptions(latestTarget.current, latestRules.current));
     setMatch(fresh);
     setHand(deal(def, fresh));
+    setRewind(EMPTY_REWIND);
     setLog([]);
     // `deal` reads refs only; it is a fresh closure each render by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- def-change only; seed/target apply on the next deal
@@ -343,12 +354,32 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     null,
   );
   const nextActor = actingSeat(def, hand);
-  const canTakeBack =
+  const windowOpen =
     takeBackEnabled &&
     lastHumanMove !== null &&
     lastHumanMove.after === hand &&
     !fastForward &&
     (nextActor === null || seats[nextActor] !== 'human' || nextActor === lastHumanMove.mover);
+
+  // Solo rewinds: the hand before each of the human's moves this hand (the
+  // last SOLO_TAKE_BACKS of them), and how many take-backs the hand has used.
+  // Cleared on every deal; a move that ends the hand empties it.
+  const [rewind, setRewind] = useState<RewindState>(EMPTY_REWIND);
+  const rewindTop = rewind.stack.at(-1) ?? null;
+  const canRewind =
+    solo &&
+    !windowOpen &&
+    rewindTop !== null &&
+    rewindTop.handNumber === hand.handNumber &&
+    rewind.used < SOLO_TAKE_BACKS &&
+    hand.phase.kind !== 'scoring' &&
+    !fastForward &&
+    // Only on the human's own turn: never under a bot that is mid-decision.
+    nextActor !== null &&
+    seats[nextActor] === 'human';
+  const canTakeBack = windowOpen || canRewind;
+  const takeBackKind: 'window' | 'rewind' | null = windowOpen ? 'window' : canRewind ? 'rewind' : null;
+  const takeBacksLeft = solo ? Math.max(0, SOLO_TAKE_BACKS - rewind.used) : null;
 
   // ─── Move submission ─────────────────────────────────────────────────────
   const submit = useCallback(
@@ -359,6 +390,11 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
         // A move that ends the hand is final (no take-back across a hand boundary).
         const mover = def.controllerForSeat ? def.controllerForSeat(hand, move.seat) : move.seat;
         setLastHumanMove(next.phase.kind === 'scoring' ? null : { before: hand, after: next, mover });
+        setRewind((r) =>
+          next.phase.kind === 'scoring'
+            ? { stack: [], used: r.used }
+            : { stack: [...r.stack, { before: hand, handNumber: hand.handNumber }].slice(-SOLO_TAKE_BACKS), used: r.used },
+        );
         return true;
       } catch (err) {
          
@@ -385,6 +421,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     ]);
     if (nextMatch.winners !== null) return;
     setHand(deal(def, nextMatch));
+    setRewind(EMPTY_REWIND);
     // `deal` reads refs only (see the def-change effect).
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `deal` reads refs only
   }, [def, hand, match, otherTablePending]);
@@ -554,7 +591,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     const stepAtSchedule = stepCounter;
     const baseDelay = BOT_SPEED_MS[botSpeed] + (trickHoldActive ? TRICK_HOLD_MS : 0);
     // Right after a human's move, give them the misclick window before a bot answers.
-    const delay = fastForward ? 0 : canTakeBack ? Math.max(baseDelay, TAKE_BACK_WINDOW_MS) : baseDelay;
+    const delay = fastForward ? 0 : windowOpen ? Math.max(baseDelay, TAKE_BACK_WINDOW_MS) : baseDelay;
     let live = true;
     // Apply a decision, if it is still for the table on screen: an answer
     // from the worker can arrive after a reset, a game switch, or the
@@ -611,7 +648,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       live = false;
       window.clearTimeout(handle);
     };
-  }, [currentBotSeat, hand, def, botSpeed, paused, fastForward, stepCounter, trickHoldActive, onBotMove, botPrepTick, runner, canTakeBack]);
+  }, [currentBotSeat, hand, def, botSpeed, paused, fastForward, stepCounter, trickHoldActive, onBotMove, botPrepTick, runner, windowOpen]);
 
   // ─── Bot watchdog (E7) ───────────────────────────────────────────────────
   // A bot turn that never lands (a timer lost to a backgrounded tab, a lazy
@@ -656,6 +693,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       const fresh = makeMatch(def, matchOptions(targetScore, houseRules));
       setMatch(fresh);
       setHand(deal(def, fresh));
+      setRewind(EMPTY_REWIND);
       setLog([]);
     },
     // `deal` reads refs only (see the def-change effect).
@@ -664,10 +702,19 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   );
 
   const takeBack = useCallback(() => {
-    if (!canTakeBack || lastHumanMove === null) return;
-    setHand(lastHumanMove.before);
-    setLastHumanMove(null);
-  }, [canTakeBack, lastHumanMove]);
+    if (windowOpen && lastHumanMove !== null) {
+      // The misclick window: free. Its move is the top of the rewind stack.
+      setHand(lastHumanMove.before);
+      setLastHumanMove(null);
+      setRewind((r) => ({ stack: r.stack.slice(0, -1), used: r.used }));
+      return;
+    }
+    if (canRewind && rewindTop !== null) {
+      setHand(rewindTop.before);
+      setLastHumanMove(null);
+      setRewind((r) => ({ stack: r.stack.slice(0, -1), used: r.used + 1 }));
+    }
+  }, [windowOpen, lastHumanMove, canRewind, rewindTop]);
 
   const resetStats = useCallback(() => {
     setLog([]);
@@ -687,6 +734,8 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     dealSeed,
     otherTablePending,
     canTakeBack,
+    takeBackKind,
+    takeBacksLeft,
     takeBack,
   };
 }
@@ -713,6 +762,15 @@ function actingSeat(def: GameDef, h: HandState): SeatIndex | null {
  * Bridge Law 25A: a mechanical slip may be corrected until the next call).
  */
 export const TAKE_BACK_WINDOW_MS = 1500;
+
+/** Solo against bots: take-backs per hand beyond the free misclick window (Jeff: "the last 4 plays"). */
+export const SOLO_TAKE_BACKS = 4;
+
+interface RewindState {
+  readonly stack: readonly { readonly before: HandState; readonly handNumber: number }[];
+  readonly used: number;
+}
+const EMPTY_REWIND: RewindState = { stack: [], used: 0 };
 
 /** V3's trickResolveDelay (artifact/trystero.jsx:5986). 1.4s so the player can see who took it. */
 const TRICK_HOLD_MS = 1400;

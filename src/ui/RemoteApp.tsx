@@ -98,6 +98,7 @@ import { Header, HeaderButton } from './components/Header.js';
 import { Sidebar } from './components/Sidebar.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
 import { TableLayout } from './components/TableLayout.js';
+import { RemoteTakeBack } from './components/RemoteTakeBack.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { Table } from './components/Table.js';
@@ -115,8 +116,7 @@ import type {
   TrumpCall,
 } from '../core/types.js';
 import { playingSeats } from '../core/types.js';
-import type { SeatNames,
-  SeatPresence } from '../wire/types.js';
+import type { SeatNames, SeatPresence, TakeBackStatus } from '../wire/types.js';
 import type { RemoteMatchEnd } from './hooks/useRemoteMatch.js';
 
 // Its own lazy chunk, as in local mode (shared with LocalApp's import).
@@ -335,6 +335,9 @@ function RemoteSession({
     reconnectNow,
     leave,
     abandon,
+    takeBack,
+    requestTakeBack,
+    answerTakeBack,
   } = useRemoteMatch({
     transport,
     playerId,
@@ -536,6 +539,9 @@ function RemoteSession({
           trickHoldActive={trickHoldActive}
           presence={presence}
           seatNames={seatNames}
+          takeBack={takeBack}
+          onRequestTakeBack={requestTakeBack}
+          onAnswerTakeBack={answerTakeBack}
         />
       ) : (
         <WaitingPanel
@@ -620,6 +626,10 @@ interface RemoteBoardProps {
   /** Who is behind each seat, from the latest push (null from an older server). */
   readonly presence: SeatTuple<SeatPresence> | null;
   readonly seatNames: SeatNames | null;
+  /** Take-backs (wire v8): the server's status, and the two things a player can send. */
+  readonly takeBack: TakeBackStatus | null;
+  readonly onRequestTakeBack: () => void;
+  readonly onAnswerTakeBack: (accept: boolean) => void;
 }
 
 function RemoteBoard({
@@ -637,6 +647,9 @@ function RemoteBoard({
   trickHoldActive,
   presence,
   seatNames,
+  takeBack,
+  onRequestTakeBack,
+  onAnswerTakeBack,
 }: RemoteBoardProps): JSX.Element {
   const viewerSeat = (seat ?? 0) as SeatIndex;
   const playerNames = remoteSeatNames(seat, seatNames);
@@ -734,7 +747,18 @@ function RemoteBoard({
         }
         dock={
           <>
-            {/* Phase-action widgets for the seated viewer. */}
+            {/* Take-backs: your own ask, or a friend's that waits on your answer. */}
+      {seat !== null && !matchOver && (
+        <RemoteTakeBack
+          status={takeBack}
+          seat={seat}
+          playerNames={playerNames}
+          live={connected}
+          onRequest={onRequestTakeBack}
+          onAnswer={onAnswerTakeBack}
+        />
+      )}
+      {/* Phase-action widgets for the seated viewer. */}
             {seat !== null && !matchOver && (
               <ActionDock
                 def={def}

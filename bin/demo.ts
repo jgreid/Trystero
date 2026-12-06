@@ -40,6 +40,8 @@ function fmtMove(msg: ClientMessage): string {
   if (msg.kind === 'leave') return `leave (player=${msg.playerId})`;
   if (msg.kind === 'ping') return `ping`;
   if (msg.kind === 'abandon') return `abandon (player=${msg.playerId})`;
+  if (msg.kind === 'takeBackRequest') return `take-back request (player=${msg.playerId})`;
+  if (msg.kind === 'takeBackAnswer') return `take-back ${msg.accept ? 'accepted' : 'refused'} (player=${msg.playerId})`;
   const m = msg.move;
   if (m.kind === 'bid') return `bid seat=${m.seat} value=${m.bid}`;
   if (m.kind === 'call') {
