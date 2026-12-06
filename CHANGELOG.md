@@ -10,6 +10,29 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### 4.0 take-backs with friends: ask the table (wire v8) (2026-12-06)
+
+- **Remote take-backs.** A seated player asks to take back their last move
+  this hand (`takeBackRequest`); every other connected human gets "Ann asks
+  to take back their last move" with Allow / No and 15 s to answer
+  (`takeBackAnswer`); bots, empty seats and away players accept, so at a
+  table of bots it applies at once. One no, the timeout or any move closes
+  it. Granted, the server rewinds to before the asker's newest move (moves
+  since go too) at a new `stateVersion`, four asks a player a hand, never
+  across a hand. The recent hands are server-only (kept in the snapshot); a
+  public `takeBack` status on `state` / `welcome` says who can ask, how many
+  are left and who has still to answer.
+- **Wire v8**: the two client messages, the status, the
+  `take-back-unavailable` error. A v7 client reloads. STAGE3_PROTOCOL.md
+  documents it.
+- UI: `RemoteTakeBack` above the hand (your ask with the count, "Asking the
+  table…", or the Allow / No prompt); `useRemoteMatch` exposes `takeBack`,
+  `requestTakeBack`, `answerTakeBack`.
+- Tests: tests/server/takeBack.test.ts (consent, refusal, timeout, a move
+  closing it, nobody to ask, the four-ask limit, no reach into an earlier
+  hand, snapshot round trip), tests/ui/remoteTakeBack.test.tsx, and the v8
+  messages in tests/wire/schema.test.ts.
+
 ### 4.0 take-backs: four a hand when you play solo (2026-12-06)
 
 Jeff: undo "only needs to be within the last 4 plays but people will want it,

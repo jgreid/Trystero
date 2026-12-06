@@ -45,6 +45,7 @@ const COPY: Readonly<Record<WireErrorCode, WireErrorCopy | null>> = {
   'rejoin-failed': null,
   'unknown-player': null,
   'out-of-order-seq': null,
+  'take-back-unavailable': { text: "That can't be taken back now: someone has moved since, or the hand's take-backs are used." },
 };
 
 /** The copy for `code`, or null when the client handles it silently. Unknown codes read generically. */

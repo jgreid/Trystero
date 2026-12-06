@@ -187,6 +187,30 @@ describe('zod schema: wire v3 client additions', () => {
   });
 });
 
+describe('zod schema: wire v8 take-backs', () => {
+  it('accepts takeBackRequest and takeBackAnswer; an answer needs a boolean', () => {
+    expect(parseClientMessage({ kind: 'takeBackRequest', playerId: 'p1' }).ok).toBe(true);
+    expect(parseClientMessage({ kind: 'takeBackAnswer', playerId: 'p1', accept: false }).ok).toBe(true);
+    expect(parseClientMessage({ kind: 'takeBackAnswer', playerId: 'p1' }).ok).toBe(false);
+    expect(parseClientMessage({ kind: 'takeBackAnswer', playerId: 'p1', accept: 'yes' }).ok).toBe(false);
+  });
+
+  it('keeps a state\'s takeBack status (not stripped) and checks its shape', () => {
+    const base = {
+      kind: 'state',
+      stateVersion: 3,
+      match: { defId: 'whist', targetScore: 7, cumulativeScores: [0, 0, 0, 0], handNumber: 1, dealer: 0, winners: null },
+      view: null,
+    };
+    const takeBack = { canRequest: [true, false, false, false], left: [3, 4, 4, 4], pending: { from: 0, awaiting: [2], timeoutMs: 9000 } };
+    const r = parseServerMessage({ ...base, takeBack });
+    expect(r.ok).toBe(true);
+    if (r.ok && r.value.kind === 'state') expect(r.value.takeBack).toEqual(takeBack);
+    expect(parseServerMessage({ ...base, takeBack: { ...takeBack, left: [-1, 4, 4, 4] } }).ok).toBe(false);
+    expect(parseServerMessage({ kind: 'error', code: 'take-back-unavailable', message: 'x' }).ok).toBe(true);
+  });
+});
+
 describe('zod schema: ServerMessage shape validation', () => {
   it('accepts welcome with seat=null (spectator)', () => {
     const r = parseServerMessage({

@@ -181,6 +181,17 @@ const clientMoveSchema = z.object({
   move: moveSchema,
 });
 
+const clientTakeBackRequestSchema = z.object({
+  kind: z.literal('takeBackRequest'),
+  playerId: playerIdSchema(),
+});
+
+const clientTakeBackAnswerSchema = z.object({
+  kind: z.literal('takeBackAnswer'),
+  playerId: playerIdSchema(),
+  accept: z.boolean(),
+});
+
 const clientPingSchema = z.object({
   kind: z.literal('ping'),
   playerId: playerIdSchema(),
@@ -194,6 +205,8 @@ const clientMessageSchema = z.discriminatedUnion('kind', [
   clientLeaveSchema,
   clientAbandonSchema,
   clientMoveSchema,
+  clientTakeBackRequestSchema,
+  clientTakeBackAnswerSchema,
   clientPingSchema,
 ]);
 
@@ -222,6 +235,19 @@ const seatNameSchema = z.nullable(z.string().check(z.maxLength(MAX_IDENTITY_LENG
 // wire v2); the reference server always sends it.
 const seatPresenceSchema = z.enum(['connected', 'away', 'bot', 'empty']);
 
+// Take-back status (public, wire v8).
+const takeBackStatusSchema = z.object({
+  canRequest: seatTuple(z.boolean()),
+  left: seatTuple(nonNegativeInt()),
+  pending: z.nullable(
+    z.object({
+      from: seatIndexSchema,
+      awaiting: z.array(seatIndexSchema),
+      timeoutMs: z.number(),
+    }),
+  ),
+});
+
 const serverWelcomeSchema = z.object({
   kind: z.literal('welcome'),
   wireVersion: z.int(),
@@ -233,6 +259,7 @@ const serverWelcomeSchema = z.object({
   view: z.nullable(z.unknown()),
   presence: z.optional(seatTuple(seatPresenceSchema)),
   seatNames: z.optional(seatTuple(seatNameSchema)),
+  takeBack: z.optional(takeBackStatusSchema),
 });
 
 const serverStateSchema = z.object({
@@ -242,6 +269,7 @@ const serverStateSchema = z.object({
   view: z.nullable(z.unknown()),
   presence: z.optional(seatTuple(seatPresenceSchema)),
   seatNames: z.optional(seatTuple(seatNameSchema)),
+  takeBack: z.optional(takeBackStatusSchema),
 });
 
 const serverErrorSchema = z.object({
@@ -259,6 +287,7 @@ const serverErrorSchema = z.object({
     'spectate-failed',
     'table-full',
     'role-conflict',
+    'take-back-unavailable',
   ]),
   message: z.string(),
   seq: z.optional(z.int()),

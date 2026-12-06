@@ -86,7 +86,7 @@ rooms for local `wrangler dev`; a deployment never sets it.
 
 ## Versioning
 
-`WIRE_VERSION = 4`. Both parties exchange it in the first message of a
+`WIRE_VERSION = 8`. Both parties exchange it in the first message of a
 session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
 `ServerWelcome`). Mismatch → the server answers `error wire-version-mismatch`
 (both `WsServer` and the Worker, which then closes `1003`), and the browser
@@ -144,6 +144,10 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   optional `discards` on the `trumpSelection` phase (the declarer's kitty
   exchange). The kitty itself is server-only and never projected. No v6 → v7
   shim: a v6 client cannot draw the joker or bid above 7, so it reloads.
+- **v8** — take-backs with consent (Trystero 4.0): `takeBackRequest` and
+  `takeBackAnswer` from the client, an optional `takeBack` status on
+  `welcome` and `state`, and the `take-back-unavailable` error. No v7 → v8
+  shim: a v7 server would reject the new messages, so a v7 client reloads.
 
 ## Schema validation
 
@@ -279,6 +283,43 @@ A spectator or stranger gets `not-your-turn`; a concluded match,
 `match-over`. The Worker deletes the room record at once (as for any
 concluded match) and releases the live room a minute later, so the URL
 hosts a fresh match. The browser asks for confirmation before sending it.
+
+### `takeBackRequest` and `takeBackAnswer`
+
+```ts
+{ kind: 'takeBackRequest', playerId }
+{ kind: 'takeBackAnswer', playerId, accept: boolean }
+```
+
+Wire v8. A seated player asks to take back their own last move this hand.
+The server remembers the hand before each recent human move (bot-driven ids
+excluded) for the hand in play, and each seat may be granted
+`TAKE_BACKS_PER_HAND` (4) asks a hand. Every other seat whose presence is
+`connected` must accept within `TAKE_BACK_ANSWER_MS` (15 s); bots, empty
+seats and away players accept (a stand-in plays an away seat). With nobody
+to ask the take-back applies at once. One refusal, the timeout, or any
+committed move closes the request. Granted, the hand rewinds to before the
+asker's newest remembered move — every move since goes with it — at a new,
+higher `stateVersion` (never an old one), and the ask counts against the
+asker. Never across a hand: the hand-ending move is final, and a new deal
+forgets the earlier hand. A request that doesn't apply (nothing to take
+back, the hand's asks used, one already open, an answer nobody asked for)
+gets `take-back-unavailable`.
+
+The remembered hands and the counts are server-only state kept in the
+snapshot (`takeBacks`); a request in progress is not, so a restart drops it.
+What clients see is the public `takeBack` status:
+
+```ts
+takeBack?: {
+  canRequest: [bool, bool, bool, bool],   // may this seat ask now
+  left: [n, n, n, n],                      // asks left this hand
+  pending: { from, awaiting: SeatIndex[], timeoutMs } | null,
+}
+```
+
+on `welcome` and on every `state` while a hand is in play; a request
+opening, an answer and a close each push a `state`.
 
 ### `move`
 
@@ -458,6 +499,8 @@ Codes:
 - `table-full` — all four seats are already assigned; a `join` has no room
 - `role-conflict` — a subscribed spectator attempting to `join` as a seated
   player (a seated id that sends `spectate` gets `spectate-failed`)
+- `take-back-unavailable` — a `takeBackRequest` or `takeBackAnswer` that
+  doesn't apply now (wire v8)
 
 ### `pong`
 
@@ -860,11 +903,13 @@ stay connected.
   open socket as that id's sink and re-subscribes the watchers. Nothing is
   sent: no client sees a wake. Without a record (only watchers, or a socket
   that never joined) it boots the room fresh from the attachment.
-- **Timers.** Paced bot moves (650 ms), the hand-summary hold (6.5 s), the
-  away grace (90 s) and the post-match release (60 s) stay `setTimeout`s. A
+- **Timers.** Paced bot moves (650 ms), the hand-summary hold (6.5 s), a
+  take-back request's answer window (15 s), the away grace (90 s) and the
+  post-match release (60 s) stay `setTimeout`s. A
   pending timer keeps the object from hibernating, and all of them are
   short. If the runtime evicts it anyway, the wake re-derives them: the
-  restore re-arms a pending hold, the bots resume on their rejoin, a human
+  restore re-arms a pending hold, a take-back request is dropped (the asker
+  can ask again), the bots resume on their rejoin, a human
   with no open socket gets a fresh grace, and a socket whose match had ended
   (`over` in its attachment) is closed `1000 match over`.
 - **Keepalive.** The constant pair above, answered by the runtime.
