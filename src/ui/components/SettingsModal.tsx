@@ -200,6 +200,10 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
               reducedMotion={settings.reducedMotion}
               onChangeTheme={setTheme}
               onChangeReducedMotion={setReducedMotion}
+              density={settings.density?.[settings.gameId] ?? 'play'}
+              onChangeDensity={(d) => onChange({ ...settings, density: { ...settings.density, [settings.gameId]: d } })}
+              cardPlay={settings.cardPlay ?? 'auto'}
+              onChangeCardPlay={(cardPlay) => onChange({ ...settings, cardPlay })}
             />
           )}
           {tab === 'network' && (

@@ -42,7 +42,7 @@ export function TakeBackButton({
         style={{
           minHeight: 44,
           background: 'var(--t-gold-bright)',
-          color: '#0a0f1d',
+          color: 'var(--t-bg)',
           fontFamily: 'Outfit, sans-serif',
           boxShadow: '0 4px 16px rgba(0, 0, 0, 0.5)',
         }}

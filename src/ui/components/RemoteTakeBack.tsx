@@ -59,7 +59,7 @@ export function RemoteTakeBack({ status, seat, playerNames, live, onRequest, onA
           {seconds !== null && <span style={{ color: 'var(--t-text-2)' }}> {seconds} s</span>}
         </p>
         <div className="flex gap-2">
-          <button type="button" disabled={!live} onClick={() => onAnswer(true)} className={pill} style={{ background: 'var(--t-gold-bright)', color: '#0a0f1d', fontFamily: 'Outfit, sans-serif' }}>
+          <button type="button" disabled={!live} onClick={() => onAnswer(true)} className={pill} style={{ background: 'var(--t-gold-bright)', color: 'var(--t-bg)', fontFamily: 'Outfit, sans-serif' }}>
             Allow
           </button>
           <button type="button" disabled={!live} onClick={() => onAnswer(false)} className={`t-hover-text ${pill}`} style={quiet}>

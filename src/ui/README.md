@@ -45,6 +45,7 @@ src/ui/
 │   ├── ActionDock.tsx       PhasePickers + the dock: pass picker, Bridge dummy, hand fan
 │   ├── WelcomeModal.tsx     game picker + per-game intro (+ WelcomeModal/ stages)
 │   ├── HandoffOverlay.tsx   pass-the-device curtain between two humans
+│   ├── NewToGame.tsx        "New to this game?" banner: picks Learn or Play once per game
 │   ├── TakeBackButton.tsx   the misclick window's "Take back" (useMatch canTakeBack / takeBack)
 │   ├── ReplayViewer.tsx     trick-by-trick scrubber over recorded snapshots
 │   ├── TournamentSummary.tsx   this-run + cumulative stats modal
@@ -68,6 +69,7 @@ src/ui/
 │   ├── useFocusTrap.ts      cycle Tab/Shift+Tab within a dialog; restore focus on close
 │   ├── useDialog.ts         focus trap + Esc-to-close + backdropClose for every dialog
 │   ├── useTrickAnnouncer.ts trick winners + phase changes for <LiveAnnouncer> (both apps)
+│   ├── useTableHelp.ts      the game's Learn/Play/Expert density and whether card play needs a confirm tap
 │   ├── useMediaQuery.ts     a media query as state; PHONE_MEDIA_QUERY = the stylesheet's phone breakpoint
 │   └── useReplayRecorder.ts snapshot accumulator keyed by phase progress
 ├── workers/
@@ -77,6 +79,7 @@ src/ui/
     ├── gameCatalog.tsx      GameId → GameDef + scoreboardKind metadata
     ├── botRunner.ts         bot decisions: the worker, or in-thread without one
     ├── tableCounts.ts       tricksWonBySeat, handCountsBySeat, passReceiverName
+    ├── playHints.ts         why a card is dimmed (dimReason) and which seat is winning the trick
     ├── goalLine.ts          the goal bar's words (goal, pips, facts, turn) and each seat's one stat
     ├── remoteTransport.ts   WebSocket browser transport (RemoteTransport)
     ├── remoteView.ts        remote view-model: seat names (from the wire, or "Seat N"), seat strategies, turn gating

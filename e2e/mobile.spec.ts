@@ -11,11 +11,12 @@
 //     above the fan (R15);
 //   - the log (scores, history) is a bottom sheet behind the header's
 //     "Scores" button, not panels stacked under the hand (4.0);
+//   - cards play tap-then-confirm on a touch screen (4.0 card-play setting);
 //   - Bridge's call picker rides in the dock with the hand, every call button
 //     on screen and not covered (playtest 2026-12-06: the sticky hand covered
 //     bid levels 1–4).
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const ROOM_PORT = Number(process.env['E2E_ROOM_PORT'] ?? 8788);
 
@@ -46,6 +47,15 @@ async function startWhist(page: Page): Promise<void> {
   await noHorizontalScroll(page, 'welcome intro');
   await page.getByRole('button', { name: /^begin$/i }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
+  // A game's first run asks "New to this game?" (4.0); a regular says no.
+  await page.getByRole('button', { name: 'I know it' }).click();
+}
+
+/** Phones default to tap-then-confirm (4.0): the first tap raises the card, the second plays it. */
+async function tapToPlay(card: Locator): Promise<void> {
+  await card.click();
+  await expect(card).toHaveAttribute('aria-pressed', 'true');
+  await card.click();
 }
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -58,7 +68,7 @@ async function fullTrickBoxes(page: Page): Promise<Box[]> {
   for (let attempt = 0; attempt < 6; attempt++) {
     const legal = page.getByRole('button', { name: /^Play / }).first();
     await expect(legal).toBeVisible({ timeout: 15_000 });
-    await legal.click();
+    await tapToPlay(legal);
     try {
       await expect(trickCards).toHaveCount(4, { timeout: 8_000 });
     } catch {
@@ -183,7 +193,7 @@ test.describe('phone layout', () => {
     // rows on a phone used to push the trick area under the fan).
     await openFresh(page);
     await startWhist(page);
-    await page.getByRole('button', { name: /^Play / }).first().click();
+    await tapToPlay(page.getByRole('button', { name: /^Play / }).first());
     const trick = page.getByTestId('trick-card').first();
     await expect(trick).toBeVisible({ timeout: 15_000 });
     const viewport = page.viewportSize()!;

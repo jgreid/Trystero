@@ -15,6 +15,8 @@ import { AppShell } from './components/AppShell.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
 import { TableLayout } from './components/TableLayout.js';
 import { useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
+import { COARSE_POINTER_QUERY } from './hooks/useTableHelp.js';
+import { dimReason } from './data/playHints.js';
 import { TakeBackButton } from './components/TakeBackButton.js';
 import { CopyButton } from './components/CopyButton.js';
 import { Header, HeaderButton } from './components/Header.js';
@@ -184,6 +186,8 @@ interface DailyTableProps {
 
 function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, onReplay, onResult }: DailyTableProps) {
   const wide = useMediaQuery(WIDE_QUERY);
+  // Tap-then-confirm on a touch screen (the daily board has no settings of its own).
+  const coarse = useMediaQuery(COARSE_POINTER_QUERY);
   const scored = mode === 'scored';
   const onChange = useCallback(
     (snap: MatchSnapshot) => {
@@ -324,6 +328,8 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, o
               onPass={() => {}}
               canPlay={humanTurn && !trickHoldActive && !over}
               onPlay={play}
+              confirm={coarse}
+              hint={dimReason(bridge, hand, VIEWER)}
               {...(calling && !wide ? { controls: pickers } : {})}
             />
           </>

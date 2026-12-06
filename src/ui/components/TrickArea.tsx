@@ -51,6 +51,8 @@ interface TrickAreaProps {
   readonly viewerSeat?: SeatIndex;
   /** Players at the table: 3 lays the trick out south / west / east (Ninety-Nine). */
   readonly players?: 3 | 4;
+  /** Learn density (4.0): the seat whose card is winning the trick so far, marked "winning". */
+  readonly winning?: SeatIndex | null;
 }
 
 export function TrickArea({
@@ -64,6 +66,7 @@ export function TrickArea({
   playerNames,
   viewerSeat = 0,
   players = 4,
+  winning = null,
 }: TrickAreaProps) {
   // While a resolved trick is held, render its 4 plays at compass positions
   // so the 4th card doesn't blink out of existence the instant it lands.
@@ -95,6 +98,7 @@ export function TrickArea({
         const pos = seatPositionOf(play.seat, viewerSeat, players);
         const isLead = play.seat === leadSeat;
         const isTrumpCard = trumpSuit !== null && play.card.suit === trumpSuit;
+        const isWinning = winning === play.seat && plays.length > 1;
         return (
           <div
             key={play.seat}
@@ -102,9 +106,14 @@ export function TrickArea({
             className="absolute transition-all duration-500"
             style={POSITION_STYLE[pos]}
           >
-            <PlayingCard card={play.card} size="table" />
+            <PlayingCard card={play.card} size="table" highlighted={isWinning} />
             <div className="mt-1.5 text-center" style={{ fontFamily: 'Outfit, sans-serif' }}>
-              {isLead && (
+              {isWinning && (
+                <div className="text-xs font-semibold" style={{ color: 'var(--t-gold-bright)' }}>
+                  winning
+                </div>
+              )}
+              {!isWinning && isLead && (
                 <div
                   className="text-xs font-semibold uppercase tracking-widest"
                   style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.08em' }}
@@ -112,7 +121,7 @@ export function TrickArea({
                   led
                 </div>
               )}
-              {!isLead && isTrumpCard && (
+              {!isWinning && !isLead && isTrumpCard && (
                 <div
                   className="text-xs font-semibold uppercase tracking-widest"
                   style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.08em' }}

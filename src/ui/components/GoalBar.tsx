@@ -7,7 +7,7 @@
 
 import type { GoalLine } from '../data/goalLine.js';
 
-export function GoalBar({ line, trick }: { readonly line: GoalLine; readonly trick: string | null }) {
+export function GoalBar({ line, trick, compact = false }: { readonly line: GoalLine; readonly trick: string | null; readonly compact?: boolean }) {
   const { title, details, progress, turn, yourTurn } = line;
   return (
     <div
@@ -22,12 +22,13 @@ export function GoalBar({ line, trick }: { readonly line: GoalLine; readonly tri
           </h2>
           {progress !== null && progress.need > 0 && <Pips have={progress.have} need={progress.need} />}
         </div>
+        {/* Expert density drops the facts line; the trick number stays readable for tests via the counter span. */}
         {(trick !== null || details.length > 0) && (
           <p className="t-goal-facts m-0 mt-0.5 text-sm leading-snug" style={{ color: 'var(--t-text-2)' }}>
             {/* Its own element (and class): e2e and the bot-worker check read the trick number from it. */}
             {trick !== null && <span className="t-trick-counter">{trick}</span>}
-            {trick !== null && details.length > 0 && ' · '}
-            {details.join(' · ')}
+            {!compact && trick !== null && details.length > 0 && ' · '}
+            {!compact && details.join(' · ')}
           </p>
         )}
       </div>
@@ -37,7 +38,7 @@ export function GoalBar({ line, trick }: { readonly line: GoalLine; readonly tri
           className="whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold"
           style={
             yourTurn
-              ? { background: 'var(--t-gold-bright)', color: '#0a0f1d' }
+              ? { background: 'var(--t-gold-bright)', color: 'var(--t-bg)' }
               : { border: '1px solid var(--t-border-mid)', color: 'var(--t-text-2)' }
           }
         >

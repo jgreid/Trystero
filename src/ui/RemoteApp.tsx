@@ -99,6 +99,9 @@ import { Sidebar } from './components/Sidebar.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
 import { TableLayout } from './components/TableLayout.js';
 import { RemoteTakeBack } from './components/RemoteTakeBack.js';
+import { useTableHelp } from './hooks/useTableHelp.js';
+import { dimReason } from './data/playHints.js';
+import type { Density } from './data/persistence.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { Table } from './components/Table.js';
@@ -306,6 +309,7 @@ function RemoteSession({
   settingsModal,
 }: RemoteSessionProps): JSX.Element {
   const gameId = settings.gameId as GameId;
+  const tableHelp = useTableHelp(settings, gameId);
   const def = GAME_CATALOG[gameId].def;
   const displayName = sanitizeDisplayName(settings.remoteName);
   // The last server refusal, in words (E4). Cleared by the next state push —
@@ -542,6 +546,7 @@ function RemoteSession({
           takeBack={takeBack}
           onRequestTakeBack={requestTakeBack}
           onAnswerTakeBack={answerTakeBack}
+          tableHelp={tableHelp}
         />
       ) : (
         <WaitingPanel
@@ -630,6 +635,8 @@ interface RemoteBoardProps {
   readonly takeBack: TakeBackStatus | null;
   readonly onRequestTakeBack: () => void;
   readonly onAnswerTakeBack: (accept: boolean) => void;
+  /** 4.0 table settings: density for this game and tap-then-confirm. */
+  readonly tableHelp: { readonly density: Density | null; readonly confirm: boolean };
 }
 
 function RemoteBoard({
@@ -650,6 +657,7 @@ function RemoteBoard({
   takeBack,
   onRequestTakeBack,
   onAnswerTakeBack,
+  tableHelp,
 }: RemoteBoardProps): JSX.Element {
   const viewerSeat = (seat ?? 0) as SeatIndex;
   const playerNames = remoteSeatNames(seat, seatNames);
@@ -734,6 +742,7 @@ function RemoteBoard({
             seatSpeech={[null, null, null, null]}
             {...(presence ? { presence } : {})}
             dummyPlay={{ def, enabled: tableFree, onPlay }}
+            density={tableHelp.density ?? 'play'}
             {...(remoteDeciding
               ? {
                   decision: (
@@ -798,6 +807,8 @@ function RemoteBoard({
                 onPass={onPass}
                 canPlay={action.isPlaying && tableFree}
                 onPlay={onPlay}
+                confirm={tableHelp.confirm}
+                hint={tableHelp.density === 'expert' ? null : dimReason(def, hand, viewerSeat)}
               />
             )}
           </>

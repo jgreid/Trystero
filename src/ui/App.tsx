@@ -36,6 +36,9 @@ import { seatCardLabel, seatCardSubject } from './data/bidCardSeats.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
 import { TableLayout } from './components/TableLayout.js';
 import { useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
+import { useTableHelp, withDensity } from './hooks/useTableHelp.js';
+import { NewToGame } from './components/NewToGame.js';
+import { dimReason } from './data/playHints.js';
 import { TakeBackButton } from './components/TakeBackButton.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
 import { useReplayRecorder } from './hooks/useReplayRecorder.js';
@@ -233,6 +236,7 @@ interface LocalAppProps {
 function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   const { settings, setSettings, initialGame, persistGame, clearGame } = settingsResult;
   const wide = useMediaQuery(WIDE_QUERY);
+  const { density, confirm } = useTableHelp(settings, settings.gameId);
 
   const namesRef = useRef<readonly [string, string, string, string] | null>(null);
   if (namesRef.current === null) namesRef.current = pickRandomBotNames();
@@ -349,6 +353,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     // One human against bots: 4 take-backs a hand on top of the misclick
     // window. Hot-seat tables keep the window only (no undoing a friend's turn).
     takeBack: settings.seats.filter((s) => s === 'human').length === 1 ? 'solo' : true,
+    // Expert density: a shorter misclick window, so the bots answer sooner.
+    ...(density === 'expert' ? { takeBackWindowMs: 500 } : {}),
     agreements,
     ...(urlSeed !== null ? { seed: urlSeed } : {}),
     botSpeed: settings.botSpeed,
@@ -586,6 +592,9 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             </div>
           )}
           {botNotice !== null && <Notice tone="gold">{botNotice}</Notice>}
+          {density === null && !welcomeOpen && settings.seats.includes('human') && (
+            <NewToGame gameName={def.name} onAnswer={(isNew) => setSettings(withDensity(settings, gameId, isNew ? 'learn' : 'play'))} />
+          )}
           {humansOut && !skipToResult && hand.phase.kind !== 'scoring' && (
             <Notice tone="gold">
               <span>
@@ -630,6 +639,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             seatSpeech={seatSpeech}
             dummyPlay={{ def, enabled: !showSummary && !trickHoldActive, onPlay: handleHumanPlay }}
             {...(deciding && wide ? { decision: phasePickersEl() } : {})}
+            density={density ?? 'play'}
             {...(def.auction ? { bidCards: { label: (s: SeatIndex) => seatCardLabel(seatCardCtx, s), open: setCardSeat } } : {})}
           />
         }
@@ -647,6 +657,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
               onPlay={handleHumanPlay}
               declarerIsBot={contract !== null && settings.seats[contract.declarer] !== 'human'}
               {...(deciding && !wide ? { controls: phasePickersEl() } : {})}
+              confirm={confirm}
+              hint={density === 'expert' ? null : dimReason(def, hand, viewerSeat)}
             />
           </>
         }
