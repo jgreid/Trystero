@@ -8,6 +8,7 @@ import { playingSeats } from '../../core/types.js';
 import { scoreboardKind, type GameId } from '../data/gameCatalog.js';
 import { AuctionLedger } from './AuctionLedger.js';
 import { BagsBadge } from './BagsBadge.js';
+import { ContractBoard } from './ContractBoard.js';
 import { MatchBadge } from './MatchBadge.js';
 import { TricksBoard } from './TricksBoard.js';
 import { VulnerabilityBadge } from './VulnerabilityBadge.js';
@@ -40,6 +41,10 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
     auxBags ? [auxBags[0] ?? 0, auxBags[1] ?? 0] : gameId === 'spades' ? [0, 0] : null;
   return (
     <aside className={className}>
+      {/* Bridge: the contract, each side's tricks and vulnerability, first. */}
+      {def.auction != null && hand.vulnerability && (
+        <ContractBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} partnerships={def.partnerships} />
+      )}
       {showAuctionLedger && (
         <AuctionLedger
           calls={auctionCalls}
@@ -53,7 +58,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           {...(def.auction?.describeBid ? { describeBid: def.auction.describeBid } : {})}
         />
       )}
-      {board === 'tricks' && (
+      {def.auction == null && board === 'tricks' && (
         <TricksBoard state={hand} playerNames={playerNames} cumulativeScores={scores} seats={playingSeats(def)} />
       )}
       {board === 'suits' && (
@@ -64,7 +69,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       )}
       {board === 'avoidance' && <HeartsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />}
       {bags && def.partnerships && <BagsBadge bags={bags} partnerships={def.partnerships} playerNames={playerNames} />}
-      {hand.vulnerability && <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />}
+      {hand.vulnerability && def.auction == null && <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />}
       <MatchBadge
         handNumber={hand.handNumber}
         targetScore={match.targetScore}

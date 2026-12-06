@@ -459,8 +459,14 @@ game PR second.
   *Field scoring shipped 2026-12-05:* Teams and the daily board play every
   deal at nine bot tables (one per pairing of the three bidding personas) and
   cross-IMP the result against all of them; par stays on the daily card.
+  *Bidding vs double dummy and bid cards shipped 2026-12-06:* the bidder
+  graded against DDS (`bench/bridge-dd-eval.ts`) stopped underbidding (+0.49
+  IMPs a board), every seat has a bid card with sources, and a player can fill
+  in their own (saved in the browser).
   Open: matchpoints over the same field, a leaderboard (needs the Worker), a
-  streak, the DD table after play.
+  streak, the DD table after play; sharing a player's own bid card with the
+  other humans at a remote table (needs a wire field); slam bidding is still
+  thin (about 6 % of DD-makeable slams bid).
 
 ---
 

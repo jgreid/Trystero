@@ -10,6 +10,53 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Bridge: bots that bid their games, a bid card on every seat, a clearer table (2026-12-06)
+
+First friend-playtest feedback: "the robot seriously underbids", "playing
+against robots, I need to know their bidding system", and "the UI is hard to
+read: both too much information and not enough".
+
+- **Underbidding, measured.** `bench/bridge-dd-eval.ts` bids deals with the
+  production bidder and grades them against DDS (games and slams a side could
+  make, contracts that fail, IMPs vs par), and A/Bs two bidders in duplicate
+  at double dummy (`--baseline=`). On 1,200 fresh deals the old bidder reached
+  51.5 % of makeable games and passed out 4.3 % of hands with a game in them.
+- **Bidder fixes** (bots/bridgeBidder.ts): open 12+ HCP or 10–11 by the Rule
+  of 20 (was a flat 13); five-card majors, as the system always claimed (a
+  longest four-card major used to be opened); Losing-Trick Count for raises
+  and opener's reply to a raise; responder never passes a partscore with game
+  values (13+, or 8+ opposite a jump rebid); the 1NT opener accepts 2NT and
+  3♥/3♠ invitations with 16–17 (it accepted every 2NT and declined every 3M);
+  4NT/6NT over 1NT and after Stayman with 16+/18+; opener rebids a six-card
+  suit when the opponents compete; an overcaller or takeout doubler bids game
+  opposite partner's raise or jump; game with 13+ opposite a takeout double;
+  game in our own six-card major over partner's weak two; Blackwood when
+  partner raises straight to game and opener has slam values. Result on the
+  same 1,200 deals: 58.1 % of games, 0.1 % passed out, **+0.49 ± 0.21 IMPs a
+  board** against the old bidder (duplicate at DD). The explanations
+  (bridgeExplain.ts, bridgeExplainForcingClub.ts) follow every change;
+  tests/bridgeExplain.test.ts still holds every explained range to the hand
+  that bid it, and tests/bridgePersona.test.ts covers the new opening rules.
+  The fourteen bridge/bridgeImps rows of tests/botTrajectory.test.ts are
+  re-recorded on purpose.
+- **A bid card on every seat** (components/BidCardModal.tsx, data/bidCard.ts,
+  data/bidCardSeats.ts): each bot's seat has an "SA card" (or "1♣ card")
+  button showing its system as a convention card, line by line, with a link to
+  where each convention is described and a "Where these explanations come
+  from" note. Your own seat's "Your card" starts from your partnership's
+  system and you can fill it in; it is saved in this browser
+  (`trystero:bidcard`). The bots don't read it. Lazy chunk.
+  tests/ui/bidCard.test.tsx.
+- **Table.** A contract panel heads the Bridge score column (components/
+  ContractBoard.tsx): the contract, who declares and the tricks needed, then
+  each side's tricks against its target and its vulnerability; it replaces the
+  per-seat tricks list and the separate vulnerability badge. The contract also
+  sits on the felt beside your name. The call picker shows the auction so far
+  and what the last bid showed. On a phone (below `lg`) the pickers move into
+  the sticky dock above your hand; the hand used to cover bid levels 1–4 (new
+  e2e check in e2e/mobile.spec.ts). The empty "stats appear after one hand"
+  panel is gone until there are stats.
+
 ### Changed — shorter bidding buttons (2026-12-05)
 
 The bid buttons were tall enough to dominate the side panel. Bridge and Five

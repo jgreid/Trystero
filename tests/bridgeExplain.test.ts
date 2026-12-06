@@ -133,11 +133,13 @@ function callFor(h: Card[], prior: SeatedCall[], agreements: BiddingAgreements =
 }
 
 describe('Forcing 1♣: the bots bid the system', () => {
-  it('opens 1♣ on a balanced 12 (Standard American passes it)', () => {
+  it('opens a forcing 1♣ on a balanced 12 (Standard American\'s 1♣ is natural)', () => {
     const h = hand([13, 9, 5], [14, 8, 4], [12, 7, 3], [13, 6, 4, 2]); // 3-3-3-4, 12 HCP
     expect(highCardPoints(h)).toBe(12);
     expect(callFor(h, [])).toEqual(bid(1, 'clubs'));
-    expect(callFor(h, [], SA)).toEqual(P);
+    expect(callFor(h, [], SA)).toEqual(bid(1, 'clubs'));
+    expect(last(seated(bid(1, 'clubs')), FC).alert).toBe(true);
+    expect(last(seated(bid(1, 'clubs')), SA).alert).toBe(false);
   });
   it('opens 1NT on 15–17 with stoppers, 1♣ on 15–16 with two suits unstopped', () => {
     const stopped = hand([14, 11, 5], [13, 8, 4], [13, 12, 3], [12, 11, 4, 2]); // 16, all stopped
@@ -166,8 +168,9 @@ describe('Forcing 1♣: the bots bid the system', () => {
     expect(callFor(h, seated(bid(1, 'clubs'), P, bid(1, 'diamonds'), P))).toEqual(bid(2, 'notrump'));
   });
   it('Standard American seats ignore the other side\'s agreement', () => {
-    const h = hand([13, 9, 5], [14, 8, 4], [12, 7, 3], [13, 6, 4, 2]); // 12, balanced: SA passes
-    // Seat 1 (E-W, Standard American under MIXED) on the same hand.
-    expect(callFor(h, seated(P), MIXED)).toEqual(P);
+    const h = hand([13, 9, 5], [14, 8, 4], [12, 7, 3], [13, 6, 4, 2]); // 12, balanced
+    // Seat 1 (E-W, Standard American under MIXED): a natural 1♣, not the forcing one.
+    expect(callFor(h, seated(P), MIXED)).toEqual(bid(1, 'clubs'));
+    expect(last(seated(P, bid(1, 'clubs')), MIXED).alert).toBe(false);
   });
 });

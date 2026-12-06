@@ -8,7 +8,10 @@
 //   - the Settings modal fits the screen on every tab;
 //   - the trick area and the fan are on screen together (R16);
 //   - a phone held sideways gets the phone layout, with the whole trick
-//     above the fan (R15).
+//     above the fan (R15);
+//   - Bridge's call picker rides in the dock with the hand, every call button
+//     on screen and not covered (playtest 2026-12-06: the sticky hand covered
+//     bid levels 1–4).
 
 import { expect, test, type Page } from '@playwright/test';
 
@@ -72,6 +75,29 @@ async function fullTrickBoxes(page: Page): Promise<Box[]> {
 }
 
 test.describe('phone layout', () => {
+  test('bridge: every call button is on screen and tappable during the auction', async ({ page }) => {
+    await openFresh(page, '/?seed=28');
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('dialog').getByRole('button', { name: /bridge/i }).first().click();
+    await page.getByRole('button', { name: /^begin$/i }).click();
+    const picker = page.getByRole('group', { name: 'Auction call picker' });
+    await expect(picker).toBeVisible({ timeout: 15_000 });
+    const viewport = page.viewportSize()!;
+    for (const name of ['Bid 1 clubs', 'Bid 4 spades', 'Bid 7 no-trump', 'Pass']) {
+      const btn = picker.getByRole('button', { name, exact: true });
+      const box = (await btn.boundingBox())!;
+      expect(box.y + box.height, `${name} is below the screen`).toBeLessThanOrEqual(viewport.height);
+      expect(box.y, `${name} is above the screen`).toBeGreaterThanOrEqual(0);
+      // Nothing (the sticky hand) sits on top of the button's centre.
+      const onTop = await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x!, y!)?.closest('button')?.getAttribute('aria-label') ?? document.elementFromPoint(x!, y!)?.closest('button')?.textContent ?? null,
+        [box.x + box.width / 2, box.y + box.height / 2],
+      );
+      expect(onTop, `${name} is covered`).not.toBeNull();
+    }
+    await noHorizontalScroll(page, 'bridge auction');
+  });
+
   test('local play fits: table, fan in reach, tap targets, four cards apart', async ({ page }) => {
     await openFresh(page);
     await startWhist(page);

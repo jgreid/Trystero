@@ -14,14 +14,14 @@ export function describeForcingClub(v: AuctionView, call: Call): CallMeaning | n
 
   if (v.sb === null) {
     if (same(b, 1, 'clubs'))
-      return m('Forcing 1♣: balanced 12–16 (no 5-card major), or balanced 18–19, or 5+ clubs, or 4-4-1-4; partner must answer', {
+      return m('Forcing 1♣: balanced 12–16 (no 5-card major), or balanced 18–19, or 5+ clubs, or 4-4-1-4 (10–11 by the Rule of 20); partner must answer', {
         alert: true,
-        hcp: [12, 21],
+        hcp: [10, 21],
       });
     if (same(b, 1, 'diamonds'))
-      return m('5+ diamonds, or four in a 4-4-4-1; 12–21 HCP', { hcp: [12, 21], len: { diamonds: 4 } });
+      return m('5+ diamonds, or four in a 4-4-4-1; 12–21 HCP (10–11 by the Rule of 20)', { hcp: [10, 21], len: { diamonds: 4 } });
     if (b && b.level === 1 && (b.strain === 'hearts' || b.strain === 'spades'))
-      return m(`5+ ${b.strain} when balanced, else ${b.strain} is the longest suit; 12–21 HCP`, { hcp: [12, 21], len: { [b.strain]: 4 } });
+      return m(`5+ ${b.strain} when balanced, else ${b.strain} is the longest suit; 12–21 HCP (10–11 by the Rule of 20)`, { hcp: [10, 21], len: { [b.strain]: 4 } });
     return null; // 1NT, 2♣, 2NT, weak twos, preempts, pass: Standard American (with the 1♣ note on 1NT)
   }
 
@@ -53,37 +53,37 @@ export function describeForcingClub(v: AuctionView, call: Call): CallMeaning | n
       if (same(b, 2, 'notrump')) return m('Balanced 18–19: invites 3NT', { hcp: [18, 19] });
       if (same(b, 3, 'clubs')) return m('Long clubs, 17+ HCP: invites 3NT', { hcp: [17, MAX], len: { clubs: 5 } });
       if (b && b.level === 1 && (b.strain === 'hearts' || b.strain === 'spades'))
-        return m(`4+ ${b.strain}, 12–17 HCP; not forcing`, { hcp: [12, 17], len: { [b.strain]: 4 } });
-      if (same(b, 2, 'clubs')) return m('Long clubs (5+), 13–16 HCP, no 4-card major; not forcing', { hcp: [13, 16], len: { clubs: 5 } });
-      if (same(b, 1, 'notrump')) return m('Balanced 12–16, no 4-card major; not forcing', { hcp: [12, 16] });
+        return m(`4+ ${b.strain}, 10–17 HCP; not forcing`, { hcp: [10, 17], len: { [b.strain]: 4 } });
+      if (same(b, 2, 'clubs')) return m('Long clubs (5+), 10–16 HCP, no 4-card major; not forcing', { hcp: [10, 16], len: { clubs: 5 } });
+      if (same(b, 1, 'notrump')) return m('Balanced 11–16, no 4-card major; not forcing', { hcp: [11, 16] });
     }
     if (P.level === 1 && (P.strain === 'hearts' || P.strain === 'spades')) {
       const M = P.strain;
       if (b && b.strain === M) {
-        if (b.level === 2) return m(`Raise: 4+ ${M}, 12–14 HCP`, { hcp: [12, 14], len: { [M]: 4 } });
+        if (b.level === 2) return m(`Raise: 4+ ${M}, 10–14 HCP`, { hcp: [10, 14], len: { [M]: 4 } });
         if (b.level === 3) return m(`Jump raise: 4+ ${M}, 15–16 HCP, invites game`, { hcp: [15, 16], len: { [M]: 4 } });
         if (b.level === 4) return m(`Game: 4+ ${M}, 17+ HCP`, { hcp: [17, MAX], len: { [M]: 4 } });
       }
       if (same(b, 1, 'spades')) return m('4+ spades, fewer than four hearts', { len: { spades: 4 } });
-      if (same(b, 1, 'notrump')) return m(`Balanced 12–14, fewer than four ${M}`, { hcp: [12, 14] });
+      if (same(b, 1, 'notrump')) return m(`Balanced 11–14, fewer than four ${M}`, { hcp: [11, 14] });
       if (same(b, 2, 'notrump')) return m(`Balanced 15–16, fewer than four ${M}`, { hcp: [15, 16] });
       if (same(b, 3, 'notrump')) return m('Balanced 18–19', { hcp: [18, 19] });
-      if (same(b, 2, 'clubs')) return m('Long clubs, 13–16 HCP', { hcp: [13, 16], len: { clubs: 5 } });
+      if (same(b, 2, 'clubs')) return m('Long clubs, 10–16 HCP', { hcp: [10, 16], len: { clubs: 5 } });
       if (same(b, 3, 'clubs')) return m('Long clubs, 17+ HCP', { hcp: [17, MAX], len: { clubs: 5 } });
     }
     if (same(P, 1, 'notrump')) {
       if (same(b, 3, 'notrump')) return m('Game: 17+ HCP', { hcp: [17, MAX] });
       if (same(b, 2, 'clubs')) return m('Long clubs, to play', { len: { clubs: 5 } });
       if (same(b, 2, 'notrump')) return m('Invites 3NT: balanced 15–16', { hcp: [15, 16] });
-      if (pass) return m('Balanced 12–14: no game opposite 8–10', v.uncontested ? { hcp: [12, 14] } : {});
+      if (pass) return m('Balanced 11–14: no game opposite 8–10', v.uncontested ? { hcp: [11, 14] } : {});
     }
     if (P.level === 2 && (P.strain === 'clubs' || P.strain === 'diamonds')) {
       if (same(b, 3, 'notrump')) return m('Game: 17+ HCP', { hcp: [17, MAX] });
-      if (same(b, 2, 'notrump')) return m('12–16 HCP: partner bids 3NT with 11+', { hcp: [12, 16] });
+      if (same(b, 2, 'notrump')) return m('10–16 HCP: partner bids 3NT with 11+', { hcp: [10, 16] });
     }
     if (same(P, 2, 'notrump')) {
       if (same(b, 3, 'notrump')) return m('Accepts the invitation: 14+ HCP', { hcp: [14, MAX] });
-      if (pass) return m('Declines the invitation: 12–13 HCP', v.uncontested ? { hcp: [12, 13] } : {});
+      if (pass) return m('Declines the invitation: 11–13 HCP', v.uncontested ? { hcp: [11, 13] } : {});
     }
     return pass ? m('Nothing more to show') : null;
   }
