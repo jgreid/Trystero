@@ -57,6 +57,22 @@ read: both too much information and not enough".
   e2e check in e2e/mobile.spec.ts). The empty "stats appear after one hand"
   panel is gone until there are stats.
 
+### Added — take back a slip (2026-12-06)
+
+The first slice of the Trystero 4.0 take-backs plan. Right after your own
+bid, call, pass or card at a local table (and on the daily board), a
+**Take back** button shows at the top of the screen, and the next bot waits
+at least 1.5 s (`TAKE_BACK_WINDOW_MS`) before answering, so a fat-fingered
+bid can be undone before anyone has replied. The window closes as soon as
+the next player moves, and a move that ends the hand is final; this is the
+spirit of Bridge's Law 25A (a mechanical slip may be corrected until the
+next call). It is the whole policy for the daily board; solo tables get up
+to four take-backs and remote tables a consent vote in a later step.
+`useMatch` gains `canTakeBack` / `takeBack()` and a `takeBack` option
+(default on). Covered by `tests/ui/takeBack.test.tsx` (the window holds a
+fast bot, the restore is exact, it closes after the next move, never across
+the end of a hand, and switches off).
+
 ### Changed — shorter bidding buttons (2026-12-05)
 
 The bid buttons were tall enough to dominate the side panel. Bridge and Five

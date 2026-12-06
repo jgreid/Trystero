@@ -34,6 +34,7 @@ import { AppShell, Notice } from './components/AppShell.js';
 import { Sidebar } from './components/Sidebar.js';
 import { seatCardLabel, seatCardSubject } from './data/bidCardSeats.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
+import { TakeBackButton } from './components/TakeBackButton.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
 import { useReplayRecorder } from './hooks/useReplayRecorder.js';
 import { ObservationPanel } from './components/ObservationPanel.js';
@@ -324,7 +325,21 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // The seat whose bid card is open (Bridge), or null.
   const [cardSeat, setCardSeat] = useState<SeatIndex | null>(null);
 
-  const { match, hand, log, submit, advance, reset, stepOnce, resetStats, trickHoldActive, dealSeed, otherTablePending } = useMatch({
+  const {
+    match,
+    hand,
+    log,
+    submit,
+    advance,
+    reset,
+    stepOnce,
+    resetStats,
+    trickHoldActive,
+    dealSeed,
+    otherTablePending,
+    canTakeBack,
+    takeBack,
+  } = useMatch({
     def,
     seats: settings.seats,
     agreements,
@@ -682,6 +697,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
         the hand fan (the Bridge dummy is drawn in its own seat on the felt) — kept visible while bidding, the V3
         stack. The bid/call pickers live in the left column above.
       */}
+      <TakeBackButton visible={canTakeBack} onTakeBack={takeBack} />
       <ActionDock
         def={def}
         hand={hand}
