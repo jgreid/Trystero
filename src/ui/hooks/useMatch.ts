@@ -66,6 +66,13 @@ export interface UseMatchOptions {
    * yield to the event loop between moves, so the page stays responsive.
    */
   readonly fastForward?: boolean;
+  /**
+   * The misclick window (Trystero 4.0 take-backs): after a human's move, the
+   * next bot waits at least `TAKE_BACK_WINDOW_MS`, and until the next move
+   * lands `takeBack()` restores the hand as it was. Never across a hand
+   * boundary: a move that ends the hand is final. Default true.
+   */
+  readonly takeBack?: boolean;
   /** Bridge: each partnership's bidding system, read by the bots' bidder. Absent: Standard American. */
   readonly agreements?: BiddingAgreements;
   /** Optional snapshot to revive from. If present, dealHand is NOT called. */
@@ -151,6 +158,10 @@ export interface UseMatchResult {
    * swing-against-zero fallback).
    */
   readonly otherTablePending: boolean;
+  /** The last move was a human's and nothing has happened since: `takeBack()` would undo it. */
+  readonly canTakeBack: boolean;
+  /** Undo the human's last move while the misclick window is open; a no-op otherwise. */
+  takeBack(): void;
 }
 
 /** A fresh 32-bit deal seed from Web Crypto (Math.random only where there is none). */
@@ -191,6 +202,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     onChange,
     onBotMove,
     onBotError,
+    takeBack: takeBackEnabled = true,
   } = opts;
   // Read at decision time (a ref, so a change takes effect on the next call
   // without re-running the turn driver).
@@ -321,12 +333,32 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- def-change only; seed/target apply on the next deal
   }, [def]);
 
+  // ─── Take-back (the misclick window) ─────────────────────────────────────
+  // The hand before and after the human's last move. Open while the hand on
+  // screen is still `after`: any later move (a bot's, another human's, a new
+  // deal) closes it, because `hand` no longer matches.
+  // At a hot-seat table the window also closes when the turn passes to a
+  // different human, who must not undo someone else's move.
+  const [lastHumanMove, setLastHumanMove] = useState<{ before: HandState; after: HandState; mover: SeatIndex } | null>(
+    null,
+  );
+  const nextActor = actingSeat(def, hand);
+  const canTakeBack =
+    takeBackEnabled &&
+    lastHumanMove !== null &&
+    lastHumanMove.after === hand &&
+    !fastForward &&
+    (nextActor === null || seats[nextActor] !== 'human' || nextActor === lastHumanMove.mover);
+
   // ─── Move submission ─────────────────────────────────────────────────────
   const submit = useCallback(
     (move: Move): boolean => {
       try {
         const next = applyMove(def, hand, move);
         setHand(next);
+        // A move that ends the hand is final (no take-back across a hand boundary).
+        const mover = def.controllerForSeat ? def.controllerForSeat(hand, move.seat) : move.seat;
+        setLastHumanMove(next.phase.kind === 'scoring' ? null : { before: hand, after: next, mover });
         return true;
       } catch (err) {
          
@@ -461,6 +493,16 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       setTrickHoldActive(false);
       return;
     }
+    if (len < lastCompletedCountRef.current) {
+      // A take-back un-did the trick's last card: track from the restored count.
+      lastCompletedCountRef.current = len;
+      if (trickHoldTimerRef.current !== null) {
+        window.clearTimeout(trickHoldTimerRef.current);
+        trickHoldTimerRef.current = null;
+      }
+      setTrickHoldActive(false);
+      return;
+    }
     if (len > lastCompletedCountRef.current) {
       lastCompletedCountRef.current = len;
       if (trickHoldTimerRef.current !== null) {
@@ -510,7 +552,9 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       };
     }
     const stepAtSchedule = stepCounter;
-    const delay = fastForward ? 0 : BOT_SPEED_MS[botSpeed] + (trickHoldActive ? TRICK_HOLD_MS : 0);
+    const baseDelay = BOT_SPEED_MS[botSpeed] + (trickHoldActive ? TRICK_HOLD_MS : 0);
+    // Right after a human's move, give them the misclick window before a bot answers.
+    const delay = fastForward ? 0 : canTakeBack ? Math.max(baseDelay, TAKE_BACK_WINDOW_MS) : baseDelay;
     let live = true;
     // Apply a decision, if it is still for the table on screen: an answer
     // from the worker can arrive after a reset, a game switch, or the
@@ -567,7 +611,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       live = false;
       window.clearTimeout(handle);
     };
-  }, [currentBotSeat, hand, def, botSpeed, paused, fastForward, stepCounter, trickHoldActive, onBotMove, botPrepTick, runner]);
+  }, [currentBotSeat, hand, def, botSpeed, paused, fastForward, stepCounter, trickHoldActive, onBotMove, botPrepTick, runner, canTakeBack]);
 
   // ─── Bot watchdog (E7) ───────────────────────────────────────────────────
   // A bot turn that never lands (a timer lost to a backgrounded tab, a lazy
@@ -619,6 +663,12 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     [def, seed, targetScore, houseRules],
   );
 
+  const takeBack = useCallback(() => {
+    if (!canTakeBack || lastHumanMove === null) return;
+    setHand(lastHumanMove.before);
+    setLastHumanMove(null);
+  }, [canTakeBack, lastHumanMove]);
+
   const resetStats = useCallback(() => {
     setLog([]);
   }, []);
@@ -636,8 +686,33 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     trickHoldActive,
     dealSeed,
     otherTablePending,
+    canTakeBack,
+    takeBack,
   };
 }
+
+/** The seat that acts next (the controller, for a Bridge dummy); null while passing (simultaneous) or scoring. */
+function actingSeat(def: GameDef, h: HandState): SeatIndex | null {
+  switch (h.phase.kind) {
+    case 'bidding':
+      return h.phase.bidder;
+    case 'auction':
+      return h.phase.toCall;
+    case 'trumpSelection':
+      return h.phase.toAct;
+    case 'playing':
+      return def.controllerForSeat ? def.controllerForSeat(h, h.phase.currentPlayer) : h.phase.currentPlayer;
+    default:
+      return null;
+  }
+}
+
+/**
+ * The misclick window: the least time a bot waits before answering a human's
+ * move, so a slip can be taken back before anyone has replied (the spirit of
+ * Bridge Law 25A: a mechanical slip may be corrected until the next call).
+ */
+export const TAKE_BACK_WINDOW_MS = 1500;
 
 /** V3's trickResolveDelay (artifact/trystero.jsx:5986). 1.4s so the player can see who took it. */
 const TRICK_HOLD_MS = 1400;

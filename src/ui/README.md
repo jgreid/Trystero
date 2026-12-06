@@ -42,6 +42,7 @@ src/ui/
 │   ├── ActionDock.tsx       PhasePickers + the dock: pass picker, Bridge dummy, hand fan
 │   ├── WelcomeModal.tsx     game picker + per-game intro (+ WelcomeModal/ stages)
 │   ├── HandoffOverlay.tsx   pass-the-device curtain between two humans
+│   ├── TakeBackButton.tsx   the misclick window's "Take back" (useMatch canTakeBack / takeBack)
 │   ├── ReplayViewer.tsx     trick-by-trick scrubber over recorded snapshots
 │   ├── TournamentSummary.tsx   this-run + cumulative stats modal
 │   ├── ObservationPanel.tsx    pause/step + Run 10/50/200/1000 + Stop (left aside)
