@@ -47,8 +47,8 @@ export function MiniCard({ card, faded = false }: MiniCardProps) {
         className="absolute inset-0 flex flex-col items-center justify-center leading-none"
         style={{ color, fontFamily: 'Outfit, sans-serif' }}
       >
-        <span style={{ fontSize: 11, fontWeight: 600 }}>{rankLabel(card)}</span>
-        <span style={{ fontSize: 11, marginTop: -1 }}>{SUIT_SYM[card.suit]}</span>
+        <span style={{ fontSize: 13, fontWeight: 600 }}>{rankLabel(card)}</span>
+        <span style={{ fontSize: 13, marginTop: -1 }}>{SUIT_SYM[card.suit]}</span>
       </div>
     </div>
   );

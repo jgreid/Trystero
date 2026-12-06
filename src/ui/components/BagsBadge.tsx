@@ -24,7 +24,7 @@ export function BagsBadge({ bags, partnerships, playerNames }: BagsBadgeProps) {
         border: '1px solid var(--t-border-soft)',
         color: 'var(--t-text-muted)',
         fontFamily: 'Outfit, sans-serif',
-        letterSpacing: '0.14em',
+        letterSpacing: '0.06em',
       }}
     >
       <span className="uppercase">bags</span>

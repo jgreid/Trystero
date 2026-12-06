@@ -46,7 +46,7 @@ export function ObservationPanel({
           color: 'var(--t-gold)',
           borderColor: 'var(--t-border-mid)',
           fontFamily: 'Outfit, sans-serif',
-          letterSpacing: '0.2em',
+          letterSpacing: '0.08em',
         }}
       >
         observation
@@ -58,13 +58,13 @@ export function ObservationPanel({
           type="button"
           onClick={onTogglePause}
           disabled={tournament.active}
-          className="flex-1 min-h-11 rounded-sm py-1.5 text-[11px] uppercase tracking-widest transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex-1 min-h-11 rounded-sm py-1.5 text-xs uppercase tracking-widest transition-colors disabled:cursor-not-allowed disabled:opacity-40"
           style={{
             background: paused ? 'var(--t-gold)' : 'transparent',
             color: paused ? '#0a0e1a' : 'var(--t-gold)',
             border: '1px solid var(--t-gold)',
             fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.18em',
+            letterSpacing: '0.08em',
           }}
         >
           {paused ? '▶ resume' : '⏸ pause'}
@@ -73,13 +73,13 @@ export function ObservationPanel({
           <button
             type="button"
             onClick={onStep}
-            className="flex-1 min-h-11 rounded-sm py-1.5 text-[11px] uppercase tracking-widest transition-colors"
+            className="flex-1 min-h-11 rounded-sm py-1.5 text-xs uppercase tracking-widest transition-colors"
             style={{
               background: 'transparent',
               color: 'var(--t-gold)',
               border: '1px solid var(--t-gold)',
               fontFamily: 'Outfit, sans-serif',
-              letterSpacing: '0.18em',
+              letterSpacing: '0.08em',
             }}
           >
             step ▷
@@ -110,13 +110,13 @@ function TournamentIdle({ onRun }: { readonly onRun: (target: number) => void })
             key={n}
             type="button"
             onClick={() => onRun(n)}
-            className="t-hover-outline flex-1 min-h-11 rounded-sm py-1.5 text-[11px] uppercase tracking-widest transition-colors"
+            className="t-hover-outline flex-1 min-h-11 rounded-sm py-1.5 text-xs uppercase tracking-widest transition-colors"
             style={{
               background: 'transparent',
               color: 'var(--t-text-3)',
               border: '1px solid var(--t-border-mid)',
               fontFamily: 'Outfit, sans-serif',
-              letterSpacing: '0.18em',
+              letterSpacing: '0.08em',
             }}
           >
             run {n}
@@ -127,17 +127,17 @@ function TournamentIdle({ onRun }: { readonly onRun: (target: number) => void })
         type="button"
         onClick={() => onRun(PRESETS[3])}
         title="Fast batched simulation — no per-hand UI"
-        className="t-hover-fill w-full min-h-11 rounded-sm py-1.5 text-[11px] uppercase tracking-widest transition-colors"
+        className="t-hover-fill w-full min-h-11 rounded-sm py-1.5 text-xs uppercase tracking-widest transition-colors"
         style={{
           background: 'transparent',
           color: 'var(--t-gold-mid)',
           border: '1px solid var(--t-border-strong)',
           fontFamily: 'Outfit, sans-serif',
-          letterSpacing: '0.18em',
+          letterSpacing: '0.08em',
         }}
       >
         run 1000{' '}
-        <span style={{ fontSize: '0.65rem', letterSpacing: '0.1em', opacity: 0.7, marginLeft: 4 }}>
+        <span style={{ fontSize: '0.8125rem', letterSpacing: '0.1em', opacity: 0.7, marginLeft: 4 }}>
           (fast)
         </span>
       </button>
@@ -160,7 +160,7 @@ function TournamentActive({
   return (
     <div>
       <div
-        className="mb-1 flex items-baseline justify-between text-[10px] uppercase tracking-widest"
+        className="mb-1 flex items-baseline justify-between text-xs uppercase tracking-widest"
         style={{ color: 'var(--t-text-dim)', fontFamily: 'Outfit, sans-serif' }}
       >
         <span>
@@ -182,13 +182,13 @@ function TournamentActive({
       <button
         type="button"
         onClick={onStop}
-        className="min-h-11 w-full rounded-sm py-1 text-[10px] uppercase tracking-widest"
+        className="min-h-11 w-full rounded-sm py-1 text-xs uppercase tracking-widest"
         style={{
           background: 'transparent',
           color: 'var(--t-red)',
           border: '1px solid var(--t-red)',
           fontFamily: 'Outfit, sans-serif',
-          letterSpacing: '0.18em',
+          letterSpacing: '0.08em',
         }}
       >
         stop

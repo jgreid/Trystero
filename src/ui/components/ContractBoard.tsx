@@ -37,7 +37,7 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
     border: '1px solid rgba(201,169,97,0.28)',
     boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
   } as const;
-  const kicker = { color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.18em' } as const;
+  const kicker = { color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' } as const;
 
   const declTeam = contract ? side(contract.declarer) : null;
   const need = contract ? 6 + contract.level : 0;
@@ -48,7 +48,7 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
 
   return (
     <section className="rounded-xl p-3" style={panel} aria-label="Contract">
-      <div className="text-[10px] font-semibold uppercase" style={kicker}>
+      <div className="text-xs font-semibold uppercase" style={kicker}>
         {contract ? 'Contract' : state.phase.kind === 'auction' ? 'Bidding' : 'Passed out'}
       </div>
       {contract ? (
@@ -89,7 +89,7 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
                   {sideName(team)} <span style={{ color: 'var(--t-text-fade)' }}>{pair(team)}</span>
                 </div>
                 <div
-                  className="text-[10px] font-semibold uppercase"
+                  className="text-xs font-semibold uppercase"
                   style={{ ...kicker, color: vulOf(team) ? '#e06666' : 'var(--t-text-fade)' }}
                   aria-label={`${sideName(team)} ${vulOf(team) ? 'vulnerable' : 'not vulnerable'}`}
                 >
@@ -104,7 +104,7 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
                   <span className="text-xs" style={{ color: 'var(--t-text-fade)' }}>
                     /{target}
                   </span>
-                  <div className="text-[10px] uppercase" style={kicker}>
+                  <div className="text-xs uppercase" style={kicker}>
                     {team === declTeam ? 'to make' : 'to set'}
                   </div>
                 </div>

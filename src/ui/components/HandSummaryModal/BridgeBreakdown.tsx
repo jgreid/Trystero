@@ -57,7 +57,7 @@ function TeamsLine({ result }: { readonly result: HandScoreResult }) {
   const ns = result.breakdown[0] as TeamsFields | undefined;
   if (ns?.comparedWith === 'zero') {
     return (
-      <div className="text-[12px]" style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}>
+      <div className="text-xs" style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}>
         The other table did not play this board, so it is scored against zero.
       </div>
     );

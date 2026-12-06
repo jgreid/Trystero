@@ -10,6 +10,32 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### 4.0 interface, steps 1 and 2: readable type and a goal bar (2026-12-06)
+
+Jeff's ask for 4.0: every stat stays available for a deep dive, but the main
+table is informative and economical with space. The review found 81 uses of
+9 to 12 px text and tricks or points shown up to three times per seat.
+
+- **Type and tokens.** No text below 13 px: `text-xs` is now 13 px in the
+  theme and every `text-[9-12px]`, small `fontSize` and wide letter-spacing
+  in `src/ui` moved onto it. Muted text is lighter on night (#b8ac90) and
+  darker on light so it passes contrast. The shortcuts hint is sentence case.
+- **Goal bar** (`components/GoalBar.tsx`, words from `data/goalLine.ts`). One
+  line above the felt says what you are trying to do this hand ("3NT by you ·
+  need 9", "Avoid points · you have 4", "Bid 2 · have 1 · need 1 more"), shows
+  pips toward a trick target, the trick number and facts (trump, Q♠ out,
+  hearts broken, vulnerability), and a turn chip ("Your bid", "West to play").
+  It replaces the contract line by your name, the your-turn pulse, the corner
+  trick counter and the trump strip in the trick area.
+- **One number per seat.** Each seat panel shows one stat (`seatStat`: tricks,
+  points in Hearts, taken-of-bid in bidding games, or the bid badge in
+  auction games) instead of tricks, card count, strategy chip and bid badge
+  stacked. The bot's strategy moved to the name's tooltip. On phones the stat
+  takes the score's place, the goal bar drops to its title and turn, and the
+  south strip hides when it holds no control.
+- Tests: tests/ui/goalLine.test.ts (goal and turn wording across the games);
+  the e2e suite (trick counter, phone fit at 390 × 664 and 844 × 390).
+
 ### Bridge: bots that bid their games, a bid card on every seat, a clearer table (2026-12-06)
 
 First friend-playtest feedback: "the robot seriously underbids", "playing

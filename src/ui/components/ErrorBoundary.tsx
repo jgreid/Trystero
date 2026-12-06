@@ -123,7 +123,7 @@ export class ErrorBoundary extends Component<Props, State> {
           everything needed to track it down already filled in; &ldquo;Copy diagnostics&rdquo;
           puts the same text on your clipboard.
           <br />
-          <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 12 }}>
+          <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 13 }}>
             Trystero {BUILD.version} ({BUILD.sha})
           </span>
         </p>
@@ -135,7 +135,7 @@ export class ErrorBoundary extends Component<Props, State> {
             padding: '1rem',
             color: '#e6e1cf',
             fontFamily: 'JetBrains Mono, monospace',
-            fontSize: 12,
+            fontSize: 13,
             maxHeight: '40vh',
             overflow: 'auto',
             whiteSpace: 'pre-wrap',
@@ -182,8 +182,8 @@ const btn: React.CSSProperties = {
   borderRadius: 4,
   padding: '0.5rem 1rem',
   fontFamily: 'Outfit, sans-serif',
-  fontSize: 12,
+  fontSize: 13,
   textTransform: 'uppercase',
-  letterSpacing: '0.18em',
+  letterSpacing: '0.08em',
   cursor: 'pointer',
 };

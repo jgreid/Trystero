@@ -12,10 +12,8 @@ const kbdStyle: React.CSSProperties = {
 export function ShortcutsHint() {
   return (
     <div
-      // One line, no wrap: the three hints share a row even in the narrow
-      // sidebar column. Tighter tracking + a slightly smaller glyph keep it on a
-      // single line; the panel never grows a second row.
-      className="overflow-hidden whitespace-nowrap rounded-xl px-3 py-2 text-[10px] uppercase"
+      // 4.0: sentence case at the 13 px floor; it may wrap in the narrow column.
+      className="rounded-xl px-3 py-2 text-xs"
       style={{
         background: 'var(--t-panel-soft)',
         border: '1px solid var(--t-border-soft)',

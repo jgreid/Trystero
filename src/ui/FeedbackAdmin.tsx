@@ -139,7 +139,7 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
             <GroupTable title="By game" rows={data.summary.byGame} />
             <GroupTable title="By game and table (who was playing)" rows={data.summary.byTable} withTable />
             <section>
-              <h2 className="mb-2 text-xs uppercase tracking-[0.2em]" style={{ color: 'var(--t-gold)' }}>
+              <h2 className="mb-2 text-xs uppercase tracking-[0.1em]" style={{ color: 'var(--t-gold)' }}>
                 Notes, newest first
               </h2>
               {notes.length === 0 ? (
@@ -179,7 +179,7 @@ const inputStyle = { background: 'var(--t-panel)', borderColor: 'var(--t-border-
 function GroupTable({ title, rows, withTable = false }: { readonly title: string; readonly rows: readonly FeedbackGroup[]; readonly withTable?: boolean }) {
   return (
     <section>
-      <h2 className="mb-2 text-xs uppercase tracking-[0.2em]" style={{ color: 'var(--t-gold)' }}>
+      <h2 className="mb-2 text-xs uppercase tracking-[0.1em]" style={{ color: 'var(--t-gold)' }}>
         {title}
       </h2>
       {rows.length === 0 ? (

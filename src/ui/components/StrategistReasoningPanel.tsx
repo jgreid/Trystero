@@ -36,13 +36,13 @@ export function StrategistReasoningPanel({ reasoning, playerName, seat }: PanelP
           style={{
             color: 'var(--t-gold-bright)',
             fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.18em',
+            letterSpacing: '0.08em',
           }}
         >
           strategist · {playerName}
         </div>
         <div
-          className="text-[10px] uppercase tracking-widest"
+          className="text-xs uppercase tracking-widest"
           style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
         >
           seat {seat}
@@ -72,7 +72,7 @@ export function StrategistReasoningPanel({ reasoning, playerName, seat }: PanelP
             >
               <div className="flex items-baseline gap-2">
                 <span
-                  className="text-[10px] uppercase"
+                  className="text-xs uppercase"
                   style={{ color: chosen ? 'var(--t-gold-bright)' : 'var(--t-text-fade)' }}
                 >
                   {chosen ? '▶' : ' '}
@@ -104,12 +104,12 @@ export function StrategistReasoningPanel({ reasoning, playerName, seat }: PanelP
         })}
       </ol>
       <div
-        className="mt-2 border-t pt-1.5 text-center text-[9px] uppercase"
+        className="mt-2 border-t pt-1.5 text-center text-xs uppercase"
         style={{
           borderColor: 'var(--t-border-soft)',
           color: 'var(--t-text-fader)',
           fontFamily: 'Outfit, sans-serif',
-          letterSpacing: '0.2em',
+          letterSpacing: '0.08em',
         }}
       >
         visits · share · mean value

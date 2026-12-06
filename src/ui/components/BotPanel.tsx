@@ -22,7 +22,13 @@ export interface BotPanelProps {
   readonly isActive: boolean;
   readonly isDealer: boolean;
   readonly seatLabel?: string;
+  /** The bot's strategy in words ("Tactician: rule-based play"), shown as the name's tooltip, not as a chip (4.0). */
   readonly strategyShort?: string;
+  /**
+   * The seat's one number this hand (4.0 "each number once"): a bid badge in
+   * exact-bid games, points in Hearts, tricks otherwise. Absent: tricks.
+   */
+  readonly stat?: ReactNode;
   readonly position: SeatPosition;
   readonly speech?: Speech | null;
   /** Remote mode: who is behind the seat. Absent in local mode (nothing is drawn). */
@@ -73,6 +79,7 @@ function VerticalPanel({
   out,
   exposed,
   cardButton,
+  stat,
 }: BotPanelProps) {
   return (
     <div
@@ -81,12 +88,12 @@ function VerticalPanel({
     >
       <div className="mb-2 flex items-center justify-between">
         {seatLabel && <SeatChip label={seatLabel} />}
-        <div
-          className="text-2xl font-light leading-none"
-          style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
-        >
-          {formatScore(score)}
-        </div>
+        {/* A phone has no room for both: the seat's one number takes the
+            score's place (the match score is in the scoreboard below). */}
+        <span className="t-phone-only">{stat ?? <TrickCount value={tricksWon} />}</span>
+        <span className="t-hide-phone">
+          <ScoreTag score={score} />
+        </span>
       </div>
       <div
         className="mb-1.5 wrap-break-word text-lg leading-tight"
@@ -96,11 +103,12 @@ function VerticalPanel({
           fontStyle: 'italic',
           lineHeight: 1.1,
         }}
+        {...(strategyShort ? { title: strategyShort } : {})}
       >
         {name}
       </div>
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
-        {cardButton ?? (strategyShort && <StrategyChip short={strategyShort} />)}
+        {cardButton}
         {presence !== undefined && <PresenceChip presence={presence} />}
         {out && <OutChip />}
         {isDealer && <DealerChip />}
@@ -118,18 +126,7 @@ function VerticalPanel({
           <FaceDownStack count={handCount} />
         </div>
       )}
-      <div className="flex flex-wrap items-baseline gap-x-2">
-        <TrickCount value={tricksWon} />
-        <CardCount value={handCount} />
-      </div>
-      {isActive && handCount > 0 && (
-        <span
-          className="t-hide-phone mt-auto animate-pulse text-[10px] uppercase tracking-widest"
-          style={{ color: 'var(--t-gold-mid)' }}
-        >
-          playing…
-        </span>
-      )}
+      <div className="t-hide-phone flex flex-wrap items-baseline gap-x-2">{stat ?? <TrickCount value={tricksWon} />}</div>
     </div>
   );
 }
@@ -148,6 +145,7 @@ function HorizontalPanel({
   out,
   exposed,
   cardButton,
+  stat,
 }: BotPanelProps) {
   return (
     <div
@@ -164,6 +162,7 @@ function HorizontalPanel({
               fontFamily: 'Cormorant Garamond, serif',
               fontStyle: 'italic',
             }}
+            {...(strategyShort ? { title: strategyShort } : {})}
           >
             {name}
           </span>
@@ -171,15 +170,13 @@ function HorizontalPanel({
           {isActive && <ActiveDot />}
         </div>
         <div className="flex items-baseline gap-3">
-          {cardButton ?? (strategyShort && <StrategyChip short={strategyShort} />)}
+          {cardButton}
           {presence !== undefined && <PresenceChip presence={presence} />}
           {out && <OutChip />}
-          <div
-            className="text-2xl font-light leading-none"
-            style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
-          >
-            {formatScore(score)}
-          </div>
+          <span className="t-phone-only">{stat ?? <TrickCount value={tricksWon} />}</span>
+          <span className="t-hide-phone">
+            <ScoreTag score={score} />
+          </span>
         </div>
       </div>
       {exposed === undefined && speech !== undefined && (
@@ -188,22 +185,13 @@ function HorizontalPanel({
         </div>
       )}
       {exposed}
-      <div className="mt-2 flex flex-1 flex-wrap items-center gap-3">
+      <div className="t-hide-phone mt-2 flex flex-1 flex-wrap items-center gap-3">
         {exposed === undefined && (
           <span className="t-hide-phone">
             <FaceDownStack count={handCount} horizontal />
           </span>
         )}
-        <TrickCount value={tricksWon} />
-        <CardCount value={handCount} />
-        {isActive && handCount > 0 && (
-          <span
-            className="ml-auto animate-pulse text-[10px] uppercase tracking-widest"
-            style={{ color: 'var(--t-gold-mid)' }}
-          >
-            playing…
-          </span>
-        )}
+        {stat ?? <TrickCount value={tricksWon} />}
       </div>
     </div>
   );
@@ -215,7 +203,7 @@ const OUT_STYLE: CSSProperties = { opacity: 0.45 };
 function OutChip() {
   return (
     <span
-      className="rounded-sm text-[10px] uppercase tracking-widest"
+      className="rounded-sm text-xs uppercase tracking-widest"
       title="knocked out: dealt no cards"
       style={{
         color: 'var(--t-text-dim)',
@@ -231,38 +219,33 @@ function OutChip() {
   );
 }
 
+/** The seat's match score: small and labelled, so a bare "0" is never mistaken for tricks (4.0). */
+function ScoreTag({ score }: { score: number }) {
+  return (
+    <span
+      className="whitespace-nowrap text-xs leading-none"
+      title="Match score"
+      style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
+    >
+      score <span style={{ color: 'var(--t-text)', fontWeight: 600 }}>{formatScore(score)}</span>
+    </span>
+  );
+}
+
 function SeatChip({ label }: { label: string }) {
   return (
     <span
-      className="shrink-0 rounded-sm text-[11px] font-semibold uppercase leading-none"
+      className="shrink-0 rounded-sm text-xs font-semibold uppercase leading-none"
       style={{
         color: 'var(--t-gold-bright)',
         background: 'var(--t-border-soft)',
         border: '1px solid rgba(201,169,97,0.45)',
         fontFamily: 'Outfit, sans-serif',
-        letterSpacing: '0.18em',
+        letterSpacing: '0.08em',
         padding: '2px 5px',
       }}
     >
       {label}
-    </span>
-  );
-}
-
-function StrategyChip({ short }: { short: string }) {
-  return (
-    <span
-      className="rounded-sm text-[10px] uppercase tracking-widest"
-      style={{
-        color: 'var(--t-gold-mid)',
-        background: 'var(--t-border-soft)',
-        border: '1px solid var(--t-border-mid)',
-        fontFamily: 'Outfit, sans-serif',
-        padding: '2px 5px',
-        fontWeight: 600,
-      }}
-    >
-      {short}
     </span>
   );
 }
@@ -278,7 +261,7 @@ export function PresenceChip({ presence }: { presence: SeatPresence }) {
   const away = presence === 'away';
   return (
     <span
-      className="rounded-sm text-[10px] uppercase tracking-widest"
+      className="rounded-sm text-xs uppercase tracking-widest"
       title={away ? 'connection dropped — waiting, then a bot stands in' : 'played by a server-side bot'}
       style={{
         color: away ? 'var(--t-rose, #c97070)' : 'var(--t-text-dim)',
@@ -297,7 +280,7 @@ export function PresenceChip({ presence }: { presence: SeatPresence }) {
 function DealerChip() {
   return (
     <span
-      className="text-[11px] font-semibold uppercase tracking-widest"
+      className="text-xs font-semibold uppercase tracking-widest"
       style={{ color: 'var(--t-text-dim)' }}
     >
       D
@@ -308,7 +291,7 @@ function DealerChip() {
 function ActiveDot() {
   return (
     <span
-      className="animate-pulse text-[11px] leading-none"
+      className="animate-pulse text-xs leading-none"
       style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif' }}
     >
       ◆
@@ -363,28 +346,18 @@ function FaceDownStack({ count, horizontal = false }: { count: number; horizonta
   );
 }
 
-/** The hand size as text — phones only, where the face-down stack is hidden. */
-function CardCount({ value }: { value: number }) {
-  return (
-    <span
-      className="t-phone-only text-[11px] uppercase tracking-widest"
-      style={{ color: 'var(--t-text-dim)', fontFamily: 'Outfit, sans-serif' }}
-    >
-      {value} card{value === 1 ? '' : 's'}
-    </span>
-  );
+function TrickCount({ value }: { value: number }) {
+  return <StatText text={`${value} trick${value === 1 ? '' : 's'}`} lit={value > 0} />;
 }
 
-function TrickCount({ value }: { value: number }) {
+/** A seat's one number, in words ("2 tricks", "5 pts"): readable at a glance, not a tracked-caps label. */
+export function StatText({ text, lit }: { readonly text: string; readonly lit: boolean }) {
   return (
     <span
-      className="text-[11px] uppercase tracking-widest"
-      style={{
-        color: value > 0 ? 'var(--t-gold-bright)' : 'var(--t-text-fade)',
-        fontFamily: 'Outfit, sans-serif',
-      }}
+      className="text-[15px] font-semibold leading-tight"
+      style={{ color: lit ? 'var(--t-gold-bright)' : 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
     >
-      {value} trick{value === 1 ? '' : 's'}
+      {text}
     </span>
   );
 }

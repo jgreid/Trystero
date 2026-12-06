@@ -33,7 +33,7 @@ export function HandoffOverlay({ toName, subtitle, onContinue }: HandoffOverlayP
           style={{
             color: 'var(--t-text-muted)',
             fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.2em',
+            letterSpacing: '0.08em',
           }}
         >
           pass to
@@ -67,7 +67,7 @@ export function HandoffOverlay({ toName, subtitle, onContinue }: HandoffOverlayP
             color: 'var(--t-gold-bright)',
             borderColor: 'var(--t-gold)',
             fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.2em',
+            letterSpacing: '0.08em',
           }}
         >
           ready

@@ -456,7 +456,7 @@ function RemoteSession({
           <details className="relative">
             <summary
               className="min-h-11 cursor-pointer list-none rounded-sm border px-3 py-1 text-xs font-semibold uppercase tracking-widest"
-              style={{ ...headerButtonStyle, display: 'inline-flex', alignItems: 'center', letterSpacing: '0.2em' }}
+              style={{ ...headerButtonStyle, display: 'inline-flex', alignItems: 'center', letterSpacing: '0.08em' }}
             >
               session ▾
             </summary>
@@ -894,7 +894,7 @@ function WaitingPanel({
                     <span style={{ color: p === 'empty' ? 'var(--t-text-fade)' : 'var(--t-text)', fontStyle: p === 'empty' ? 'italic' : 'normal' }}>
                       {who}
                     </span>
-                    <span className="text-[11px] uppercase tracking-widest" style={muted}>
+                    <span className="text-xs uppercase tracking-widest" style={muted}>
                       {tag}
                     </span>
                   </li>
@@ -955,7 +955,7 @@ function WaitingPanel({
       )}
       {invite !== null && (
         <details className="mt-4 max-w-xl">
-          <summary className="cursor-pointer text-xs uppercase tracking-widest" style={{ ...muted, letterSpacing: '0.18em' }}>
+          <summary className="cursor-pointer text-xs uppercase tracking-widest" style={{ ...muted, letterSpacing: '0.08em' }}>
             more: the links themselves
           </summary>
           <InviteRow invite={invite} label="Invite link" action="copy" />
@@ -1039,7 +1039,7 @@ function Diagnostics({
     <details className="mt-6">
       <summary
         className="cursor-pointer text-xs uppercase tracking-widest"
-        style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.18em' }}
+        style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
       >
         connection details
       </summary>
@@ -1356,7 +1356,7 @@ function Row({
 }): JSX.Element {
   return (
     <div className="flex items-baseline justify-between gap-4 py-1">
-      <span style={{ color: 'var(--t-text-fade)', letterSpacing: '0.12em' }}>{label}</span>
+      <span style={{ color: 'var(--t-text-fade)', letterSpacing: '0.06em' }}>{label}</span>
       <span style={{ color: color ?? 'var(--t-text)' }}>{value}</span>
     </div>
   );

@@ -94,7 +94,7 @@ export function HandSummaryModal({
               style={{
                 color: 'var(--t-text-muted)',
                 fontFamily: 'Outfit, sans-serif',
-                letterSpacing: '0.2em',
+                letterSpacing: '0.08em',
               }}
             >
               {gameOver ? 'match complete' : 'hand complete'}
@@ -161,7 +161,7 @@ export function HandSummaryModal({
                 color: 'var(--t-text-muted)',
                 borderColor: 'var(--t-border-mid)',
                 fontFamily: 'Outfit, sans-serif',
-                letterSpacing: '0.18em',
+                letterSpacing: '0.08em',
               }}
             >
               Replay hand
@@ -176,7 +176,7 @@ export function HandSummaryModal({
               color: 'var(--t-gold-bright)',
               borderColor: 'var(--t-gold)',
               fontFamily: 'Outfit, sans-serif',
-              letterSpacing: '0.18em',
+              letterSpacing: '0.08em',
             }}
           >
             {continueLabel ?? (gameOver ? 'New Match' : 'Next Hand')}

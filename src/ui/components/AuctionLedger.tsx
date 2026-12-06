@@ -100,7 +100,7 @@ export function AuctionLedger({
     >
       <div
         className="mb-2 text-xs font-semibold uppercase tracking-widest"
-        style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.18em' }}
+        style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
       >
         Auction
       </div>
@@ -117,7 +117,7 @@ export function AuctionLedger({
               style={{ borderColor: 'var(--t-border-soft)' }}
             >
               <span
-                className="text-[10px] font-semibold uppercase tracking-wider"
+                className="text-xs font-semibold uppercase tracking-wider"
                 style={{ color: isViewer ? 'var(--t-gold-bright)' : 'var(--t-text-dim)' }}
               >
                 {/* ABSOLUTE compass (seat 0=S, 1=W, 2=N, 3=E), NOT viewer-relative.
@@ -133,7 +133,7 @@ export function AuctionLedger({
                 {isDeclarer ? ' · decl' : ''}
               </span>
               <span
-                className="max-w-full truncate text-[11px]"
+                className="max-w-full truncate text-xs"
                 style={{ color: isViewer ? 'var(--t-gold-mid)' : 'var(--t-text-fade)' }}
                 title={playerNames[seat]}
               >
@@ -156,7 +156,7 @@ export function AuctionLedger({
               return (
                 <div
                   key={key}
-                  className={`rounded-sm py-1 text-center text-[12px] ${awaitingHere ? 'animate-pulse' : ''}`}
+                  className={`rounded-sm py-1 text-center text-xs ${awaitingHere ? 'animate-pulse' : ''}`}
                   style={{ color: 'var(--t-text-fade)' }}
                 >
                   {awaitingHere ? '…' : ''}
@@ -172,7 +172,7 @@ export function AuctionLedger({
               <button
                 key={key}
                 type="button"
-                className="relative rounded-sm py-1 text-center text-[12px] font-semibold"
+                className="relative rounded-sm py-1 text-center text-xs font-semibold"
                 aria-label={`${seatLetter} ${lbl.text}${alert ? ', alerted' : ''}: ${meaning?.text ?? ''}`}
                 aria-pressed={pickedValid === idx}
                 title={meaning?.text}
@@ -192,7 +192,7 @@ export function AuctionLedger({
                 {alert && (
                   <span
                     aria-hidden="true"
-                    className="absolute right-0.5 top-0 text-[9px] font-bold"
+                    className="absolute right-0.5 top-0 text-xs font-bold"
                     style={{ color: ALERT }}
                   >
                     !
@@ -206,7 +206,7 @@ export function AuctionLedger({
 
       {shown && shownCall && shown.text && (
         <div
-          className="mt-2 rounded-sm px-2 py-1.5 text-[12px] leading-snug"
+          className="mt-2 rounded-sm px-2 py-1.5 text-xs leading-snug"
           aria-live="polite"
           style={{
             color: 'var(--t-text)',
@@ -219,7 +219,7 @@ export function AuctionLedger({
             {COMPASS_LETTER[seatPositionOf(shownCall.seat)]} {callLabel(shownCall.call).text}
           </span>
           {shown.alert && (
-            <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wider" style={{ color: ALERT }}>
+            <span className="ml-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: ALERT }}>
               alert
             </span>
           )}
@@ -228,7 +228,7 @@ export function AuctionLedger({
       )}
 
       <div
-        className="mt-2 text-[11px]"
+        className="mt-2 text-xs"
         style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
       >
         {captionFor(calls, contract, complete, toCall, playerNames)}

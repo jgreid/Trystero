@@ -90,7 +90,7 @@ export function BotsTab({
                 color: botSpeed === s ? 'var(--t-gold-bright)' : 'var(--t-text-2)',
                 borderColor: botSpeed === s ? 'var(--t-gold)' : 'var(--t-border-mid)',
                 fontFamily: 'Outfit, sans-serif',
-                letterSpacing: '0.18em',
+                letterSpacing: '0.08em',
               }}
             >
               {s}

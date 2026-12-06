@@ -92,7 +92,7 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
                 style={{
                   color: 'var(--t-text-muted)',
                   fontFamily: 'Outfit, sans-serif',
-                  letterSpacing: '0.2em',
+                  letterSpacing: '0.08em',
                 }}
               >
                 replay · hand {cur.handNumber}
@@ -159,7 +159,7 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
               }}
             >
               <div
-                className="text-[10px] uppercase tracking-widest"
+                className="text-xs uppercase tracking-widest"
                 style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
               >
                 {playerNames[s]}
@@ -220,7 +220,7 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
           </button>
         </div>
         <div
-          className="mt-2 text-center text-[11px] uppercase tracking-widest"
+          className="mt-2 text-center text-xs uppercase tracking-widest"
           style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
         >
           step {idx + 1} / {snapshots.length} · ← / → arrow keys

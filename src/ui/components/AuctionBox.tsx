@@ -125,18 +125,18 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
     >
       <div
         className="text-xs font-semibold uppercase tracking-widest"
-        style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.2em' }}
+        style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
       >
         {label ?? 'your call'}
       </div>
       {phase.calls.length === 0 ? (
-        <div className="text-[11px]" style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}>
+        <div className="text-xs" style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}>
           you open the bidding
         </div>
       ) : (
         // The auction so far and what the last real call showed, right above
         // the buttons: on a phone the ledger is a long scroll away.
-        <div className="max-w-xs text-center text-[11px]" style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}>
+        <div className="max-w-xs text-center text-xs" style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}>
           <div aria-label="Auction so far">
             {phase.calls.map((c, i) => (
               <span key={i} className="whitespace-nowrap">
@@ -222,14 +222,14 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
       </div>
 
       <div
-        className="min-h-[2.5em] max-w-[280px] text-center text-[12px] leading-snug"
+        className="min-h-[2.5em] max-w-[280px] text-center text-xs leading-snug"
         aria-live="polite"
         style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
       >
         {previewMeaning && preview && previewMeaning.text ? (
           <>
             {previewMeaning.alert && (
-              <span className="mr-1 text-[10px] font-bold uppercase tracking-wider" style={{ color: '#e0a030' }}>
+              <span className="mr-1 text-xs font-bold uppercase tracking-wider" style={{ color: '#e0a030' }}>
                 alert
               </span>
             )}

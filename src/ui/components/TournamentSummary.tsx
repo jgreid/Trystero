@@ -66,7 +66,7 @@ export function TournamentSummary({
               style={{
                 color: 'var(--t-text-muted)',
                 fontFamily: 'Outfit, sans-serif',
-                letterSpacing: '0.2em',
+                letterSpacing: '0.08em',
               }}
             >
               tournament complete
@@ -110,7 +110,7 @@ export function TournamentSummary({
                 color: 'var(--t-gold-bright)',
                 borderColor: 'var(--t-gold)',
                 fontFamily: 'Outfit, sans-serif',
-                letterSpacing: '0.18em',
+                letterSpacing: '0.08em',
               }}
             >
               run again
@@ -125,7 +125,7 @@ export function TournamentSummary({
               color: 'var(--t-text-muted)',
               borderColor: 'var(--t-border-mid)',
               fontFamily: 'Outfit, sans-serif',
-              letterSpacing: '0.18em',
+              letterSpacing: '0.08em',
             }}
           >
             close
@@ -163,13 +163,13 @@ function StatsTable({
           style={{
             color: 'var(--t-gold-bright)',
             fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.18em',
+            letterSpacing: '0.08em',
           }}
         >
           {label}
         </span>
         <span
-          className="text-[10px] uppercase tracking-widest"
+          className="text-xs uppercase tracking-widest"
           style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
         >
           {stats.tiedHands} tied · {lowScoreWins ? 'low wins' : 'high wins'}
@@ -181,7 +181,7 @@ function StatsTable({
       >
         <thead>
           <tr
-            className="text-[10px] uppercase tracking-widest"
+            className="text-xs uppercase tracking-widest"
             style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
           >
             <th className="text-left">seat</th>
@@ -227,7 +227,7 @@ function StatsTable({
               </td>
               <td className="text-right" style={{ color: 'var(--t-gold-bright)' }}>
                 {stats.wins[s]}
-                <span style={{ color: 'var(--t-text-fade)', fontSize: '0.75rem' }}>
+                <span style={{ color: 'var(--t-text-fade)', fontSize: '0.8125rem' }}>
                   {' '}
                   ({winShares[s]!.toFixed(1)}%)
                 </span>
