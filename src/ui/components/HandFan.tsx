@@ -10,7 +10,7 @@
 // so the visual highlight can never drift out of sync with keyboard focus (the
 // bug when a container-level roving highlight was tracked separately).
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
 import { PlayingCard } from './PlayingCard.js';
@@ -23,9 +23,14 @@ interface HandFanProps {
   readonly viewerSeat?: SeatIndex;
   /** Accessible label for the fan; defaults to "Your hand". Used to label the dummy. */
   readonly ariaLabel?: string;
+  /**
+   * Tap-then-confirm (4.0 card-play setting): the first tap raises a card,
+   * a second tap on it plays it, a tap on another card raises that one.
+   */
+  readonly confirm?: boolean;
 }
 
-export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel }: HandFanProps) {
+export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel, confirm = false }: HandFanProps) {
   const hand = state.hands[viewerSeat];
   const sorted = useMemo(() => sortHandForDisplay(hand), [hand]);
 
@@ -35,6 +40,20 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
     if (state.phase.currentPlayer !== viewerSeat) return null;
     return new Set(def.legalMoves(state, viewerSeat).map((c) => c.id));
   }, [def, state, enabled, viewerSeat]);
+
+  // The raised card (confirm mode). Dropped whenever the playable set changes:
+  // a card raised on one turn never plays on the next.
+  const [raised, setRaised] = useState<string | null>(null);
+  useEffect(() => setRaised(null), [legalIds]);
+  const tap = (card: Card): void => {
+    if (!onPlay) return;
+    if (confirm && raised !== card.id) {
+      setRaised(card.id);
+      return;
+    }
+    setRaised(null);
+    onPlay(card);
+  };
 
   const hasLegal = useMemo(
     () => (legalIds === null ? false : sorted.some((c) => legalIds.has(c.id))),
@@ -68,6 +87,11 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
           : '0 4px 12px rgba(0,0,0,0.2)',
       }}
     >
+      {confirm && raised !== null && (
+        <p className="m-0 w-full text-center text-sm" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
+          Tap it again to play
+        </p>
+      )}
       {sorted.map((card) => {
         const legal = legalIds === null ? false : legalIds.has(card.id);
         const dimmed = legalIds !== null && !legal;
@@ -77,7 +101,7 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
             card={card}
             size="table"
             dimmed={dimmed}
-            {...(legal && onPlay ? { onClick: onPlay } : { disabled: true })}
+            {...(legal && onPlay ? { onClick: tap, ...(confirm ? { pressed: raised === card.id } : {}) } : { disabled: true })}
           />
         );
       })}

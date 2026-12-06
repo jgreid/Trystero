@@ -25,6 +25,8 @@ import type { SeatPresence } from '../../wire/types.js';
 import { BidBadge } from './BidBadge.js';
 import { BotPanel, PresenceChip, StatText } from './BotPanel.js';
 import { GoalBar } from './GoalBar.js';
+import { winningSeat } from '../data/playHints.js';
+import type { Density } from '../data/persistence.js';
 import { goalLine, seatStat, type GoalInput } from '../data/goalLine.js';
 import { DummyHand } from './DummyHand.js';
 import { MiniCard } from './MiniCard.js';
@@ -71,6 +73,11 @@ export interface TableProps {
    * one is open). Below lg the apps put it in the dock above the hand instead.
    */
   readonly decision?: ReactNode;
+  /**
+   * 4.0 density: Learn marks the winning card in the trick; Expert keeps the
+   * goal bar to its title, pips and turn. Default Play.
+   */
+  readonly density?: Density;
 }
 
 /** What the felt needs to make the dummy playable: the declarer plays it on the dummy's turn. */
@@ -101,6 +108,7 @@ export function Table({
   dummyPlay,
   bidCards,
   decision,
+  density = 'play',
 }: TableProps) {
   const activeSeat = activeSeatOf(hand);
   // Knockout Whist: a seat dealt no cards this hand is out.
@@ -219,7 +227,7 @@ export function Table({
 
   return (
     <>
-    <GoalBar line={goalLine(goal)} trick={trickCounter} />
+    <GoalBar line={goalLine(goal)} trick={trickCounter} compact={density === 'expert'} />
     <section
       className={decision != null ? 't-felt t-felt-deciding relative' : 't-felt relative'}
       style={{
@@ -308,6 +316,7 @@ export function Table({
           playerNames={playerNames}
           viewerSeat={viewerSeat}
           players={players}
+          {...(density === 'learn' && dummyPlay ? { winning: winningSeat(dummyPlay.def, hand) } : {})}
         />
         )}
       </div>

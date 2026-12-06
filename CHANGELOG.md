@@ -10,6 +10,24 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### 4.0 table help: Learn / Play / Expert and card play (2026-12-06)
+
+- **Table help per game.** Settings → Visual → "Table help (this game)":
+  Learn shows why a card can't be played ("Must follow ♥", "Hearts aren't
+  broken yet") and marks the card winning the trick; Play keeps the dim
+  reason only; Expert drops both, trims the goal bar to the trick counter
+  and shortens the misclick window to 0.5 s. Stored per game
+  (`settings.density`); separate from bot level.
+- **"New to this game?"** The first time a game is played with a human
+  seated, a banner asks once ("I'm new" → Learn, "I know it" → Play).
+- **Playing a card.** Settings → Visual → "Playing a card": Auto (tap,
+  then confirm on touch screens; one click with a mouse), "Tap, then
+  confirm", or "One tap". Confirm raises the card first ("Tap it again to
+  play"), the cure for the fat-finger card on a phone.
+- Light theme: text on bright gold uses the background colour (contrast).
+- Tests: `tests/ui/playHints.test.ts`, `tests/ui/tableHelp.test.tsx`;
+  `e2e/mobile.spec.ts` plays with tap-then-confirm.
+
 ### 4.0 take-backs with friends: ask the table (wire v8) (2026-12-06)
 
 - **Remote take-backs.** A seated player asks to take back their last move

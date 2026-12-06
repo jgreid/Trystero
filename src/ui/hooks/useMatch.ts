@@ -77,6 +77,8 @@ export interface UseMatchOptions {
    * `false` turns both off.
    */
   readonly takeBack?: boolean | 'solo';
+  /** How long the misclick window holds the next bot (default `TAKE_BACK_WINDOW_MS`; Expert density uses 500 ms). */
+  readonly takeBackWindowMs?: number;
   /** Bridge: each partnership's bidding system, read by the bots' bidder. Absent: Standard American. */
   readonly agreements?: BiddingAgreements;
   /** Optional snapshot to revive from. If present, dealHand is NOT called. */
@@ -211,6 +213,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     onBotMove,
     onBotError,
     takeBack: takeBackPolicy = true,
+    takeBackWindowMs = TAKE_BACK_WINDOW_MS,
   } = opts;
   const takeBackEnabled = takeBackPolicy !== false;
   const solo = takeBackPolicy === 'solo';
@@ -591,7 +594,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     const stepAtSchedule = stepCounter;
     const baseDelay = BOT_SPEED_MS[botSpeed] + (trickHoldActive ? TRICK_HOLD_MS : 0);
     // Right after a human's move, give them the misclick window before a bot answers.
-    const delay = fastForward ? 0 : windowOpen ? Math.max(baseDelay, TAKE_BACK_WINDOW_MS) : baseDelay;
+    const delay = fastForward ? 0 : windowOpen ? Math.max(baseDelay, takeBackWindowMs) : baseDelay;
     let live = true;
     // Apply a decision, if it is still for the table on screen: an answer
     // from the worker can arrive after a reset, a game switch, or the
@@ -648,7 +651,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       live = false;
       window.clearTimeout(handle);
     };
-  }, [currentBotSeat, hand, def, botSpeed, paused, fastForward, stepCounter, trickHoldActive, onBotMove, botPrepTick, runner, windowOpen]);
+  }, [currentBotSeat, hand, def, botSpeed, paused, fastForward, stepCounter, trickHoldActive, onBotMove, botPrepTick, runner, windowOpen, takeBackWindowMs]);
 
   // ─── Bot watchdog (E7) ───────────────────────────────────────────────────
   // A bot turn that never lands (a timer lost to a backgrounded tab, a lazy

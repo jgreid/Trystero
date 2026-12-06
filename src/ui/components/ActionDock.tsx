@@ -92,6 +92,10 @@ interface ActionDockProps {
   readonly onPlay: (card: Card) => void;
   /** The declarer is a bot: a human dummy follows the play on the declarer's cards. */
   readonly declarerIsBot?: boolean;
+  /** 4.0 card-play setting: tap-then-confirm for the hand fan. */
+  readonly confirm?: boolean;
+  /** 4.0 decision tray: why some cards are dimmed ("Must follow ♥"); null for none. */
+  readonly hint?: string | null;
 }
 
 export function ActionDock({
@@ -107,6 +111,8 @@ export function ActionDock({
   canPlay,
   onPlay,
   declarerIsBot = false,
+  confirm = false,
+  hint = null,
 }: ActionDockProps) {
   const contract = hand.contract ?? null;
   const viewerIsDeclarer = contract != null && contract.declarer === viewerSeat;
@@ -138,8 +144,13 @@ export function ActionDock({
       {dummySeat !== null && dummySeat === viewerSeat && contract && !viewerIsDeclarer && declarerIsBot && (
         <DeclarerPeek def={def} state={hand} declarerSeat={contract.declarer} declarerName={playerNames[contract.declarer]} />
       )}
+      {hint !== null && canPlay && (
+        <p role="note" className="t-dim-reason m-0 text-center text-sm" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
+          {hint}
+        </p>
+      )}
       {(hand.phase.kind === 'playing' || hand.phase.kind === 'bidding' || hand.phase.kind === 'auction' || hand.phase.kind === 'trumpSelection') && (
-        <HandFan def={def} state={hand} enabled={canPlay} onPlay={onPlay} viewerSeat={viewerSeat} />
+        <HandFan def={def} state={hand} enabled={canPlay} onPlay={onPlay} viewerSeat={viewerSeat} confirm={confirm} />
       )}
     </div>
   );

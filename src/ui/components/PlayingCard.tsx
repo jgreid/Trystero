@@ -45,6 +45,8 @@ export interface PlayingCardProps {
   readonly onClick?: (card: Card) => void;
   readonly disabled?: boolean;
   readonly highlighted?: boolean;
+  /** Tap-then-confirm (4.0): this card is raised, and the next tap plays it. */
+  readonly pressed?: boolean;
   readonly dimmed?: boolean;
   readonly size?: CardSize;
 }
@@ -55,6 +57,7 @@ export function PlayingCard({
   onClick,
   disabled = false,
   highlighted = false,
+  pressed,
   dimmed = false,
   size = 'md',
 }: PlayingCardProps) {
@@ -145,6 +148,7 @@ export function PlayingCard({
       tabIndex={interactive ? 0 : undefined}
       aria-label={interactive ? `Play ${cornerLabel}${centerSym}` : undefined}
       aria-disabled={disabled || undefined}
+      aria-pressed={interactive && pressed !== undefined ? pressed : undefined}
       onClick={handleClick}
       onKeyDown={handleKey}
       className={[
@@ -169,7 +173,7 @@ export function PlayingCard({
             ? `${playableGlow}, 0 2px 6px rgba(0,0,0,0.35)`
             : '0 2px 6px rgba(0,0,0,0.35)',
         opacity: dimmed ? 0.35 : 1,
-        transform: highlighted ? 'translateY(-6px)' : 'translateY(0)',
+        transform: pressed ? 'translateY(-14px)' : highlighted ? 'translateY(-6px)' : 'translateY(0)',
       }}
     >
       {/* big centered suit/special glyph */}
