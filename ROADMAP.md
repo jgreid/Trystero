@@ -470,6 +470,9 @@ game PR second.
   negative doubles, balancing and penalty doubles; the three personas now
   differ in preempts, sacrifices and how they value slams (+0.45 IMPs a board
   over the previous bidder on fresh deals).
+  *Card play reads the auction shipped 2026-12-06:* PIMC imagines only hidden
+  hands that fit what each seat bid (`bots/bridgeInference.ts`), +0.48 IMPs a
+  board over auction-blind play.
   Open: matchpoints over the same field, a leaderboard (needs the Worker), a
   streak, the DD table after play; sharing a player's own bid card with the
   other humans at a remote table (needs a wire field); personas at the

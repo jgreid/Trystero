@@ -10,6 +10,25 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Bridge card play reads the auction (2026-12-06)
+
+The Strategist's card play (PIMC over the DDS solver) imagined the hands it
+cannot see knowing only hand sizes and shown-out suits, so it would seat the
+1NT opener's 15–17 with the opening leader. Blind layouts fit the bidding on
+about 5 % of auctions. `bots/bridgeInference.ts` now turns every hidden
+seat's calls into constraints (the HCP range and suit lengths `shownBy`
+reads from the explanations) and PIMC keeps only layouts that fit: it draws
+four, keeps the closest, and repairs it with up to 300 card swaps between
+hidden hands (never into a known void), which fits the bidding on 100 % of
+sampled boards. Soft scoring keeps an off-system human bid from stalling the
+search. Head to head, same deals and auctions, DDS on both sides: **+0.48 ±
+0.26 IMPs a board** over 600 boards, at the same ~47 ms a decision
+(`tsx bench/bridge-play-ab.ts 150 --auction --seed=1|1001|2001|3001`).
+Completing a Jacoby transfer now explains itself as showing 2+ cards (it
+counted three, which the real deal broke on 2 % of boards).
+Tests: `tests/bridgeInference.test.ts` (the real deal always fits the bots'
+own auction, 1NT reads 15–17, sampled layouts fit the bidding).
+
 ### Bridge bidding: slams, competition, three real styles (2026-12-06)
 
 Jeff asked for bidding that is better, more competitive, more diverse across

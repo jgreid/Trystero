@@ -145,7 +145,7 @@ function notrumpConventions(v: AuctionView, call: Call): CallMeaning | null {
   }
   if (iOpened1NT && sb && sb.by === partner && sb.level === 2 && (sb.strain === 'diamonds' || sb.strain === 'hearts')) {
     const target = sb.strain === 'diamonds' ? 'hearts' : 'spades';
-    if (same(b, 2, target)) return m(`Completes the transfer: partner has 5+ ${target}`);
+    if (same(b, 2, target)) return m(`Completes the transfer: partner has 5+ ${target}`, { len: { [target]: 2 } });
   }
   // The 1NT opener answers an invitation (2NT, or 3 of a major it showed or was transferred to).
   if (v.openerSeat === v.seat && same(v.opening, 1, 'notrump') && sb && sb.by === partner) {

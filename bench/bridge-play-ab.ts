@@ -8,6 +8,9 @@
 //
 //   tsx bench/bridge-play-ab.ts            # 100 boards, 20 worlds a decision
 //   tsx bench/bridge-play-ab.ts 300 --worlds=10 --seed=7
+//   tsx bench/bridge-play-ab.ts 300 --auction   # both DDS: layouts that fit the
+//                                                # auction (bridgeInference.ts) vs auction-blind
+//   --draws=N --repairs=M   the auction-aware side's sampler (default 4 draws, 300 swaps)
 
 // Bots decide synchronously here: install every game's bot kit up front.
 import '../src/bots/allBotKits.js';
@@ -26,9 +29,14 @@ const boards = Number(args.find((a) => /^\d+$/.test(a)) ?? 100);
 const seed0 = Number(args.find((a) => a.startsWith('--seed='))?.slice(7) ?? 1);
 const worlds = Number(args.find((a) => a.startsWith('--worlds='))?.slice(9) ?? 20);
 
+const auctionMode = args.includes('--auction');
+const draws = Number(args.find((a) => a.startsWith('--draws='))?.slice(8) ?? 4);
+const repairs = Number(args.find((a) => a.startsWith('--repairs='))?.slice(10) ?? 300);
 const base: PimcConfig = { maxWorlds: worlds, ddMaxCards: 7, nodeCap: 600_000, ddsMaxCards: 13 };
-const DDS: PimcConfig = { ...base, useDds: true };
-const OLD: PimcConfig = { ...base, useDds: false };
+// Candidate ("DDS" side) and baseline ("old" side). In --auction mode both use
+// DDS and differ only in whether the imagined layouts must fit the auction.
+const DDS: PimcConfig = auctionMode ? { ...base, useDds: true, auctionDraws: draws, auctionRepairs: repairs } : { ...base, useDds: true };
+const OLD: PimcConfig = auctionMode ? { ...base, useDds: true, auctionDraws: 1, auctionRepairs: 0 } : { ...base, useDds: false };
 const time = { dds: 0, old: 0, ddsN: 0, oldN: 0 };
 
 /** Play a deal; the DDS team holds the seats of side `ddsSide`. Returns N-S's raw score. */
@@ -69,9 +77,10 @@ async function main(): Promise<void> {
   const mean = imps.reduce((a, x) => a + x, 0) / n;
   const sd = Math.sqrt(imps.reduce((a, x) => a + (x - mean) ** 2, 0) / Math.max(1, n - 1));
   const half = (1.96 * sd) / Math.sqrt(n);
-  console.log(`PIMC+DDS vs PIMC (in-house endgame) — ${n} boards, ${worlds} worlds, seed ${seed0}`);
-  console.log(`  IMPs a board for PIMC+DDS: ${mean.toFixed(3)} ± ${half.toFixed(3)} (95 % CI); boards that swung: ${imps.filter((x) => x !== 0).length}`);
-  console.log(`  ms a decision: DDS ${(time.dds / time.ddsN).toFixed(1)}, in-house ${(time.old / time.oldN).toFixed(1)}`);
+  const [cand, basel] = auctionMode ? [`auction-aware (${draws} draws, ${repairs} swaps)`, 'auction-blind'] : ['PIMC+DDS', 'PIMC (in-house endgame)'];
+  console.log(`${cand} vs ${basel} — ${n} boards, ${worlds} worlds, seed ${seed0}`);
+  console.log(`  IMPs a board for ${cand}: ${mean.toFixed(3)} ± ${half.toFixed(3)} (95 % CI); boards that swung: ${imps.filter((x) => x !== 0).length}`);
+  console.log(`  ms a decision: candidate ${(time.dds / time.ddsN).toFixed(1)}, baseline ${(time.old / time.oldN).toFixed(1)}`);
 }
 
 void main();
