@@ -10,6 +10,22 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### 4.0 home screen (2026-12-06)
+
+- **The first screen is a home screen.** A Continue card returns to the
+  match in progress ("Continue Whist · Hand 3 · your score 12"), then
+  Today's Bridge board, bots or friends, and the game library.
+- **Library filters**: Partners / No partners, Bidding / No bidding,
+  Quick, Three players (AND; opposite chips exclude each other; Clear).
+  Each tile adds a trait line ("4 players · partners · bidding · long").
+  Players, partners and bidding are read from the GameDef; length comes
+  from the Lab baselines' tricks per match (`ui/data/gameFilters.ts`).
+- **Learn** on each tile starts that game in Learn mode (on the game in
+  progress it switches the table to Learn and keeps the match).
+- A compact masthead and sentence case on the home screen.
+- Tests: `tests/ui/home.test.tsx`; the friends-picker test reads the new
+  heading.
+
 ### 4.0 seat cards (2026-12-06)
 
 - **Seat cards.** Tap a seat's name at the table to open its card: who

@@ -1,47 +1,31 @@
-// Welcome-modal hero block: post horn + title + version tag + Pynchon nod.
+// Home-screen masthead: post horn, title, and the version line. Compact (4.0
+// step 5) so a phone shows Continue and the games without scrolling; the
+// Pynchon nod lives in the footer.
 
 import { PostHorn } from '../PostHorn.js';
 
 export function Brand() {
   return (
-    <div className="mb-3 text-center">
-      <div className="mb-3 flex justify-center" style={{ color: 'var(--t-gold)' }}>
-        <PostHorn size={72} />
-      </div>
-      <div
-        style={{
-          fontFamily: 'Cormorant Garamond, serif',
-          fontStyle: 'italic',
-          fontSize: '3rem',
-          fontWeight: 600,
-          color: 'var(--t-gold-bright)',
-          lineHeight: 1.0,
-          letterSpacing: '0.01em',
-        }}
-      >
-        Trystero
-      </div>
-      <div
-        className="mb-2 mt-2 uppercase"
-        style={{
-          fontFamily: 'Outfit, sans-serif',
-          fontSize: '0.8125rem',
-          letterSpacing: '0.08em',
-          color: 'var(--t-text-fade)',
-        }}
-      >
-        v{__APP_VERSION__} · a trick-taking cardroom
-      </div>
-      <div
-        className="mb-5 italic"
-        style={{
-          fontFamily: 'Cormorant Garamond, serif',
-          fontSize: '1rem',
-          color: 'var(--t-text-3)',
-          letterSpacing: '0.02em',
-        }}
-      >
-        we await silent tristero's empire
+    <div className="mb-4 flex items-center gap-3 pr-10">
+      <span className="shrink-0" style={{ color: 'var(--t-gold)' }}>
+        <PostHorn size={40} />
+      </span>
+      <div className="min-w-0">
+        <div
+          style={{
+            fontFamily: 'Cormorant Garamond, serif',
+            fontStyle: 'italic',
+            fontSize: '2.25rem',
+            fontWeight: 600,
+            color: 'var(--t-gold-bright)',
+            lineHeight: 1.0,
+          }}
+        >
+          Trystero
+        </div>
+        <div className="mt-1 text-[13px]" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-muted)' }}>
+          A trick-taking cardroom · v{__APP_VERSION__}
+        </div>
       </div>
     </div>
   );
