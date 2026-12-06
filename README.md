@@ -92,7 +92,7 @@ src/
 │   ├── fiveHundredBidder.ts — Five Hundred bidding by expected score, and the kitty discard
 │   ├── fiveHundredModel.ts  — its trick model, fitted by bench/five-hundred-calibrate.ts
 │   ├── bridgeBidder.ts  — constructive Standard-American auction bidding (five-card majors, Rule of 20,
-│   │                      Losing-Trick Count raises, Jacoby 2NT, splinters, Key Card Blackwood, a slam
+│   │                      Losing-Trick Count raises, Jacoby 2NT, splinters, Blackwood, a slam
 │   │                      check on partner's shown range, overcalls / negative doubles / balancing);
 │   │                      graded vs double dummy by bench/bridge-dd-eval.ts
 │   ├── bridgePersona.ts — playing-style dials (Standard / Dasher / Anchor: aggression, preempts,

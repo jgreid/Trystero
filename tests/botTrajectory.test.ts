@@ -44,7 +44,7 @@
 // second calls in competition, slam tries; bench/bridge-dd-eval.ts). No other
 // row moved.
 // Re-recorded on purpose 2026-12-06 (later): the fifteen bridge / bridgeImps
-// rows whose seats run the Bridge bidder, when it learned Key Card Blackwood,
+// rows whose seats run the Bridge bidder, when it learned agreed-suit Blackwood,
 // Jacoby 2NT, splinters, the slam check, opener's second suits and jump
 // shifts, five-card overcalls, weak jump and 1NT overcalls, negative doubles
 // and balancing. No other row moved.

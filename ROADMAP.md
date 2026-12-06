@@ -463,8 +463,8 @@ game PR second.
   graded against DDS (`bench/bridge-dd-eval.ts`) stopped underbidding (+0.49
   IMPs a board), every seat has a bid card with sources, and a player can fill
   in their own (saved in the browser).
-  *Slams, competition and styles shipped 2026-12-06:* Key Card Blackwood
-  with the queen ask, Jacoby 2NT, splinters and a slam check that reads
+  *Slams, competition and styles shipped 2026-12-06:* Blackwood that
+  knows the agreed suit, Jacoby 2NT, splinters and a slam check that reads
   partner's shown range doubled the slams bid (6 % → 12 % of DD-makeable,
   77 % of them make); five-card overcalls, weak jump and 1NT overcalls,
   negative doubles, balancing and penalty doubles; the three personas now

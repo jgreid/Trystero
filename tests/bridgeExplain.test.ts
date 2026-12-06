@@ -87,11 +87,12 @@ describe('describeCall: alerts on the artificial calls', () => {
     expect(last(seated(bid(2, 'clubs'))).alert).toBe(true);
     expect(last(seated(bid(2, 'clubs'), P, bid(2, 'diamonds'))).alert).toBe(true);
   });
-  it('alerts Key Card Blackwood answers (1430) for the suit the auction agreed', () => {
+  it('alerts plain Blackwood answers (aces) and the 5NT king answers', () => {
     const c = seated(bid(1, 'spades'), P, bid(3, 'spades'), P, bid(4, 'notrump'), P, bid(5, 'hearts'));
     expect(last(c).alert).toBe(true);
-    expect(last(c).text).toMatch(/2 key cards without the spades queen/);
-    expect(last(seated(bid(1, 'spades'), P, bid(3, 'spades'), P, bid(4, 'notrump'), P, bid(5, 'clubs'))).text).toMatch(/1 or 4 key cards/);
+    expect(last(c).text).toMatch(/2 aces/);
+    expect(last(seated(bid(1, 'spades'), P, bid(3, 'spades'), P, bid(4, 'notrump'), P, bid(5, 'clubs'))).text).toMatch(/0 or 4 aces/);
+    expect(last(seated(bid(1, 'spades'), P, bid(3, 'spades'), P, bid(4, 'notrump'), P, bid(5, 'clubs'), P, bid(5, 'notrump'), P, bid(6, 'diamonds'))).text).toMatch(/1 king/);
   });
   it('reads 4NT as quantitative when partner bid notrump and no suit is agreed', () => {
     const c = seated(bid(1, 'diamonds'), P, bid(1, 'spades'), P, bid(2, 'notrump'), P, bid(4, 'notrump'));

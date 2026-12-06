@@ -153,28 +153,39 @@ describe('bridgeBidder Stayman', () => {
   });
 });
 
-describe('bridgeBidder Key Card Blackwood (1430) answers', () => {
-  // Spades agreed (1♠ – 3♠); partner (seat 0) bid 4NT; seat 2 answers with the
-  // key-card step: the four aces and the ♠K count, and 5♥/5♠ tell the ♠Q.
+describe('bridgeBidder Blackwood ace-response', () => {
+  // Spades agreed (1♠ – 3♠); partner (seat 0) bid 4NT; seat 2 answers with
+  // the ace step (plain Blackwood: the trump king and queen do not count).
   const sb4NT = { level: 4 as Level, strain: 'notrump' as Strain, by: 0 as SeatIndex };
   const calls4NT: SeatedCall[] = [
     seatedBid(0, 1, 'spades'), seatedPass(1), seatedBid(2, 3, 'spades'), seatedPass(3),
     seatedBid(0, 4, 'notrump'), seatedPass(1),
   ];
-  const cases: [string, number[], number[], number[], number[], Strain][] = [
-    // label, clubs, diamonds, hearts, spades, expected step
-    ['no key cards → 5♦ (0 or 3)', [9, 8, 7, 6], [5, 4, 3], [8, 6, 2], [10, 9, 5], 'diamonds'],
-    ['one ace → 5♣ (1 or 4)', [14, 8, 7, 6], [5, 4, 3], [8, 6, 2], [10, 9, 5], 'clubs'],
-    ['an ace and the trump king, no queen → 5♥', [14, 8, 7, 6], [5, 4, 3], [8, 6, 2], [13, 9, 5], 'hearts'],
-    ['an ace, the trump king and queen → 5♠', [14, 8, 7], [5, 4, 3], [8, 6, 2], [13, 12, 9, 5], 'spades'],
-    ['three aces → 5♦ (0 or 3)', [14, 8, 7], [14, 4, 3], [14, 6, 2], [10, 9, 5, 2], 'diamonds'],
-    ['four aces → 5♣ (1 or 4)', [14, 8, 7], [14, 5, 4], [14, 6, 2], [14, 9, 5, 3], 'clubs'],
+
+  const aceStep: [number, Strain][] = [
+    [0, 'clubs'],
+    [1, 'diamonds'],
+    [2, 'hearts'],
+    [3, 'spades'],
   ];
-  for (const [label, c0, d, h0, sp, step] of cases) {
-    it(label, () => {
-      const h = hand(c0, d, h0, sp);
+  for (const [aces, strain] of aceStep) {
+    it(`responds 5${strain[0]?.toUpperCase()} showing ${aces} ace(s)`, () => {
+      // Build a hand with exactly `aces` aces (rank 14) and otherwise low cards.
+      const clubs = [aces > 0 ? 14 : 9, 8, 7, 6];
+      const diamonds = [aces > 1 ? 14 : 5, 4, 3];
+      const hearts = [aces > 2 ? 14 : 8, 6, 2];
+      const spades = [13, 12, 5];
+      const h = hand(clubs, diamonds, hearts, spades);
+      expect(h.filter((c) => c.rank === 14).length).toBe(aces);
       const c = call({ hands: [[], [], h, []], seat: 2, toCall: 2, calls: calls4NT, standingBid: sb4NT });
-      expect(c).toEqual(bid(5, step));
+      expect(c).toEqual(bid(5, strain));
     });
   }
+
+  it('treats four aces as the 5♣ step (0-or-4)', () => {
+    const h = hand([14, 8, 7], [14, 5, 4], [14, 6, 2], [14, 9, 5, 3]);
+    expect(h.filter((c) => c.rank === 14).length).toBe(4);
+    const c = call({ hands: [[], [], h, []], seat: 2, toCall: 2, calls: calls4NT, standingBid: sb4NT });
+    expect(c).toEqual(bid(5, 'clubs'));
+  });
 });

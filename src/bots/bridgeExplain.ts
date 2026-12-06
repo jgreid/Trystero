@@ -92,7 +92,7 @@ function slamLadder(v: AuctionView, call: Call, agreements?: BiddingAgreements):
   };
   // Answering partner's 4NT.
   if (sb && sb.by === partner && same(sb, 4, 'notrump')) {
-    const trump = keycardTrump(before(partner, 4), partner, agreements);
+    const trump = blackwoodTrump(before(partner, 4), partner, agreements);
     if (trump === null) {
       const my = shownBy(prior, v.seat, agreements);
       const t = quantitativeAccept(my.hcp);
@@ -100,38 +100,24 @@ function slamLadder(v: AuctionView, call: Call, agreements?: BiddingAgreements):
         return m(`Accepts the slam invitation: the top of the range shown`, { hcp: [t, my.hcp[1]] });
       if (call.kind === 'pass') return m('Declines the slam invitation: the bottom of the range shown', { hcp: [my.hcp[0], t - 1] });
     } else if (b && b.level === 5 && b.strain !== 'notrump') {
-      const what = {
-        clubs: '1 or 4 key cards',
-        diamonds: '0 or 3 key cards',
-        hearts: `2 key cards without the ${trump} queen`,
-        spades: `2 key cards and the ${trump} queen`,
-      }[b.strain];
-      return m(`Key Card answer: ${what} (the four aces and the ${trump} king)`, { alert: true });
+      const what = { clubs: '0 or 4 aces', diamonds: '1 ace', hearts: '2 aces', spades: '3 aces' }[b.strain];
+      return m(`Blackwood answer: ${what}`, { alert: true });
     }
-  }
-  // Answering partner's trump-queen ask (after my 5♣/5♦ Key Card answer).
-  if (sb && sb.by === partner && sb.level === 5 && sb.strain !== 'notrump' && myLastBid && myLastBid.level === 5 &&
-      (myLastBid.strain === 'clubs' || myLastBid.strain === 'diamonds') && same(v.partnerBids.at(-2), 4, 'notrump') && b) {
-    const t = keycardTrump(before(partner, 4), partner, agreements);
-    if (t && sb.strain !== t && b.strain === t) return b.level === 6 ? m(`Holds the ${t} queen`) : m(`Denies the ${t} queen`);
   }
   // Answering partner's 5NT king-ask.
   if (sb && sb.by === partner && same(sb, 5, 'notrump') && b && b.level === 6 && b.strain !== 'notrump') {
-    const kings = { clubs: 'no', diamonds: '1', hearts: '2', spades: '3' }[b.strain];
-    return m(`King-ask answer: ${kings} king${kings === '1' ? '' : 's'} outside trumps`, { alert: true });
+    const kings = { clubs: '0 or 4 kings', diamonds: '1 king', hearts: '2 kings', spades: '3 kings' }[b.strain];
+    return m(`King-ask answer: ${kings}`, { alert: true });
   }
-  // The asker places the contract after the Key Card answer.
+  // The asker places the contract after the Blackwood answer.
   if (same(myLastBid, 4, 'notrump') && sb && sb.by === partner && sb.level === 5 && sb.strain !== 'notrump' && b) {
-    if (same(b, 5, 'notrump')) return m('Asks for kings: no key card or the trump queen is missing (grand slam try)', { alert: true });
-    const t = keycardTrump(before(v.seat, 4), v.seat, agreements);
-    if (t && b.level === 5 && b.strain !== t && (sb.strain === 'clubs' || sb.strain === 'diamonds'))
-      return m(`Asks for the ${t} queen: 5${GLYPH[t]} without it, 6${GLYPH[t]} with it`, { alert: true });
-    if (b.level === 5) return m('Signs off: too many key cards (or the trump queen) are missing');
-    if (b.level === 6) return m('Small slam: at most one key card is missing');
-    if (b.level === 7) return m('Grand slam: every key card and the trump queen are held');
+    if (same(b, 5, 'notrump')) return m('Asks for kings: all four aces are held (grand slam try)', { alert: true });
+    if (b.level === 5) return m('Signs off: two aces are missing');
+    if (b.level === 6) return m('Small slam: at most one ace is missing');
+    if (b.level === 7) return m('Grand slam: all four aces and a long trump fit');
   }
   if (same(myLastBid, 5, 'notrump') && sb && sb.by === partner && sb.level === 6 && sb.strain !== 'notrump' && b) {
-    if (b.level === 7) return m('Grand slam: every key card, the trump queen and enough kings');
+    if (b.level === 7) return m('Grand slam: all four aces and enough kings');
     if (b.level === 6) return m('Small slam: a king or two short of the grand');
   }
   return null;
@@ -195,7 +181,7 @@ function notrumpConventions(v: AuctionView, call: Call): CallMeaning | null {
   if (transferBid && partnerOpened1NT && sb && sb.by === partner && sb.level === 2) {
     const M: StandardSuit = myLastBid.strain === 'diamonds' ? 'hearts' : 'spades';
     if (sb.strain === M) {
-      if (same(b, 4, 'notrump')) return m(`Key Card Blackwood: asks for the aces and the ${M} king and queen, ${M} agreed (16+ HCP)`, { alert: true, hcp: [16, MAX_HCP] });
+      if (same(b, 4, 'notrump')) return m(`Blackwood: asks for aces, ${M} agreed (16+ HCP)`, { alert: true, hcp: [16, MAX_HCP] });
       if (same(b, 4, M)) return m(`Game: 6+ ${M}, 10–15 HCP`, { hcp: [10, 15], len: { [M]: 6 } });
       if (same(b, 3, 'notrump')) return m(`Choice of games: exactly five ${M}, 10–15 HCP`, { hcp: [10, 15], len: { [M]: 5 } });
       if (same(b, 3, M)) return m(`Invites game: 6+ ${M}, 8–9 HCP`, { hcp: [8, 9], len: { [M]: 6 } });
@@ -260,9 +246,9 @@ function constructive(v: AuctionView, call: Call): CallMeaning | null {
 function slamCheck(v: AuctionView, call: Call, agreements?: BiddingAgreements): CallMeaning | null {
   if (!isBid(call) || (v.openerSeat === v.partner && !v.iHaveBid)) return null;
   if (same(call, 4, 'notrump')) {
-    const t = keycardTrump(v.prior, v.seat, agreements);
+    const t = blackwoodTrump(v.prior, v.seat, agreements);
     return t
-      ? m(`Key Card Blackwood: asks for the four aces and the ${t} king (and queen), ${t} agreed`, { alert: true })
+      ? m(`Blackwood: asks for aces, ${t} agreed`, { alert: true })
       : m('Quantitative: invites 6NT; partner bids it with the top of the range shown');
   }
   if (call.level >= 6)
@@ -621,16 +607,16 @@ export function shownBy(
 }
 
 /**
- * What a 4NT bid by `asker` asks, from the calls before it: Roman Key Card
- * Blackwood for the suit it returns, or a quantitative notrump raise (null).
- *   1. A suit both partners have shown is agreed: key cards for it.
+ * What a 4NT bid by `asker` asks, from the calls before it: Blackwood (aces)
+ * with the suit it returns as trumps, or a quantitative notrump raise (null).
+ *   1. A suit both partners have shown is agreed: Blackwood for it.
  *   2. Else, if the 4NT bidder's partner has bid notrump naturally: quantitative.
- *   3. Else key cards for the partner's last natural suit (the asker supports it),
+ *   3. Else Blackwood for the partner's last natural suit (the asker supports it),
  *      or the asker's own last suit.
  * Both partners compute this from public calls, so the asker and the answerer
  * always agree on the trump suit.
  */
-export function keycardTrump(
+export function blackwoodTrump(
   prior: readonly SeatedCall[],
   asker: SeatedCall['seat'],
   agreements?: BiddingAgreements,
@@ -652,16 +638,16 @@ export function keycardTrump(
   return p.lastSuit ?? a.lastSuit;
 }
 
-/** Roman Key Card answer to 4NT (1430): the step for `keycards` (aces + the trump king) and the trump queen. */
-export function keycardStep(keycards: number, queen: boolean): StandardSuit {
-  if (keycards === 1 || keycards === 4) return 'clubs';
-  if (keycards === 0 || keycards === 3) return 'diamonds';
-  return queen ? 'spades' : 'hearts';
+/**
+ * Plain Blackwood steps (Jeff's choice, 2026-12-06): the answer to 4NT for
+ * `count` aces, and to 5NT (one level up) for `count` kings. ♣ = 0 or 4,
+ * ♦ = 1, ♥ = 2, ♠ = 3.
+ */
+export function blackwoodStep(count: number): StandardSuit {
+  return count === 1 ? 'diamonds' : count === 2 ? 'hearts' : count === 3 ? 'spades' : 'clubs';
 }
 
-/** The key-card counts a 1430 step can mean (5♣ = 1 or 4, 5♦ = 0 or 3, 5♥/5♠ = 2). */
-export function keycardsFromStep(step: Strain): readonly number[] {
-  if (step === 'clubs') return [1, 4];
-  if (step === 'diamonds') return [0, 3];
-  return [2];
+/** The counts a Blackwood step can mean (♣ = 0 or 4, ♦ = 1, ♥ = 2, ♠ = 3). */
+export function countsFromStep(step: Strain): readonly number[] {
+  return step === 'diamonds' ? [1] : step === 'hearts' ? [2] : step === 'spades' ? [3] : [0, 4];
 }

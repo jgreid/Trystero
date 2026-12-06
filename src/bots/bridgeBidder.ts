@@ -46,7 +46,7 @@ import { type BridgePersona, STANDARD_PERSONA } from './bridgePersona.js';
 import { systemOf } from './bridgeSystems.js';
 import { auctionView } from './bridgeAuctionView.js';
 import { forcingClubCall } from './bridgeForcingClub.js';
-import { type Shown, keycardStep, keycardsFromStep, keycardTrump, quantitativeAccept, shownBy } from './bridgeExplain.js';
+import { type Shown, blackwoodStep, blackwoodTrump, countsFromStep, quantitativeAccept, shownBy } from './bridgeExplain.js';
 
 type BidCall = Extract<Call, { kind: 'bid' }>;
 type Level = BidCall['level'];
@@ -255,11 +255,12 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
   const partnerOpened1NT = partnerBids.some((b) => b.level === 1 && b.strain === 'notrump');
   const iOpened1NT = myBids.some((b) => b.level === 1 && b.strain === 'notrump');
 
-  // ── Slam machinery (Key Card Blackwood / quantitative 4NT / 5NT king-ask) ─
+  // ── Slam machinery (Blackwood / quantitative 4NT / 5NT king-ask) ────────
   // Checked first: 4NT/5NT own their sequences regardless of the tree below.
-  // What a 4NT asks is decided from the public calls alone (keycardTrump in
-  // bridgeExplain.ts): key cards for an agreed suit, or a quantitative raise
-  // when partner has bid notrump and no suit is agreed.
+  // Plain Blackwood (Jeff's choice, 2026-12-06): 4NT asks for aces, 5NT for
+  // kings. What a 4NT asks is decided from the public calls alone
+  // (blackwoodTrump in bridgeExplain.ts): aces with a suit agreed, or a
+  // quantitative raise when partner has bid notrump and no suit is agreed.
 
   const calls = phase.calls;
   /** The calls before `who`'s most recent bid of `level`NT. */
@@ -270,85 +271,57 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
     }
     return calls;
   };
-  const keycards = (t: StandardSuit): number => aceCount(hand) + (hand.some((c) => c.suit === t && c.rank === 13) ? 1 : 0);
+  const kingCount = hand.filter((c) => c.rank === 13).length;
   const hasCard = (t: StandardSuit, rank: number): boolean => hand.some((c) => c.suit === t && c.rank === rank);
 
   // Answer partner's 4NT.
   if (sb && sb.by === partnerSeat && sb.level === 4 && sb.strain === 'notrump') {
-    const t = keycardTrump(callsBefore(partnerSeat, 4), partnerSeat, ctx.agreements, partnerships);
+    const t = blackwoodTrump(callsBefore(partnerSeat, 4), partnerSeat, ctx.agreements, partnerships);
     if (t === null) {
       // Quantitative: accept with the top of the range my own calls showed.
       const my = shownBy(calls, seat, ctx.agreements, partnerships);
       return hcp >= quantitativeAccept(my.hcp) ? bid(6, 'notrump') : PASS;
     }
-    return bid(5, keycardStep(keycards(t), hasCard(t, 12)));
+    return bid(5, blackwoodStep(aceCount(hand)));
   }
-  // Answer partner's 5NT king-ask (only ever bid after Key Card): kings outside trumps.
+  // Answer partner's 5NT king-ask (only ever bid after Blackwood showed all four aces).
   if (sb && sb.by === partnerSeat && sb.level === 5 && sb.strain === 'notrump') {
-    const t = keycardTrump(callsBefore(partnerSeat, 4), partnerSeat, ctx.agreements, partnerships);
-    const kings = hand.filter((c) => c.rank === 13 && c.suit !== t).length;
-    const step: Strain = kings === 0 ? 'clubs' : kings === 1 ? 'diamonds' : kings === 2 ? 'hearts' : 'spades';
-    return bid(6, step);
+    return bid(6, blackwoodStep(kingCount));
   }
   // Place the contract after partner answered MY 4NT.
   if (myLastBid && myLastBid.level === 4 && myLastBid.strain === 'notrump' &&
       sb && sb.by === partnerSeat && sb.level === 5 && sb.strain !== 'notrump') {
-    const t = keycardTrump(callsBefore(seat, 4), seat, ctx.agreements, partnerships);
+    const t = blackwoodTrump(callsBefore(seat, 4), seat, ctx.agreements, partnerships);
     if (t) {
-      const mine = keycards(t);
       const partner = shownBy(callsBefore(seat, 4), partnerSeat, ctx.agreements, partnerships);
-      const missing = 5 - mine - partnerKeycards(sb.strain, t);
+      const missing = 4 - aceCount(hand) - partnerAces(sb.strain);
       const trumps = lengthIn(hand, t) + Math.max(partner.len[t], 3);
-      const queen = sb.strain === 'spades' || hasCard(t, 12) || (sb.strain !== 'hearts' && trumps >= 10);
       const combined = slamPoints(t, partner) + estimate(partner.hcp);
-      // Sign off / place the slam in the agreed trump; the artificial answer can
-      // sit above 5-of-trump, so use the cheapest legal level in trump.
-      // 5♣/5♦ left the trump queen unknown: with nothing else missing, ask for it
-      // with the next step below 5 of trumps (5 of trumps = no queen).
-      const queenKnown = sb.strain === 'spades' || sb.strain === 'hearts' || hasCard(t, 12) || trumps >= 10;
-      if (!queenKnown && missing <= 1) {
-        const ask = STANDARD_SUITS.find((x) => x !== t && strainRank(x) > strainRank(sb.strain) && strainRank(x) < strainRank(t));
-        if (ask) return bid(5, ask);
-      }
-      if (missing >= 2 || (missing === 1 && !queen)) return cheapestLegalInStrain(t, 5) ?? PASS;
+      // Sign off / place the slam in the agreed trump; the answer can sit above
+      // 5-of-trump, so use the cheapest legal level in trump.
+      if (missing >= 2) return cheapestLegalInStrain(t, 5) ?? PASS;
       if (missing === 1) return cheapestLegalInStrain(t, 6) ?? PASS;
-      if (queen && combined >= slam(36)) return bid(5, 'notrump'); // all key cards + queen → ask for kings
-      if (queen && combined >= slam(35) && trumps >= 10) return bid(7, t);
+      if (combined >= slam(36) && trumps >= 8) return bid(5, 'notrump'); // all four aces → ask for kings
+      if (combined >= slam(35) && trumps >= 10 && hasCard(t, 13)) return bid(7, t);
       return cheapestLegalInStrain(t, 6) ?? PASS;
-    }
-  }
-  // Answer partner's trump-queen ask: after my 5♣/5♦ Key Card answer, partner's
-  // 5-level step below trumps asks for the queen. 5 of trumps = no; 6 = yes.
-  if (sb && sb.by === partnerSeat && sb.level === 5 && sb.strain !== 'notrump' && myLastBid && myLastBid.level === 5 &&
-      (myLastBid.strain === 'clubs' || myLastBid.strain === 'diamonds') && partnerBids.length >= 2 && partnerBids.at(-2)?.level === 4 && partnerBids.at(-2)?.strain === 'notrump') {
-    const t = keycardTrump(callsBefore(partnerSeat, 4), partnerSeat, ctx.agreements, partnerships);
-    if (t && sb.strain !== t) return hasCard(t, 12) ? bid(6, t) : bid(5, t);
-  }
-  // After my queen ask: partner's 5 of trumps denies it (pass), 6 shows it.
-  if (myLastBid && myLastBid.level === 5 && myLastBid.strain !== 'notrump' && myBids.at(-2)?.level === 4 && myBids.at(-2)?.strain === 'notrump' &&
-      sb && sb.by === partnerSeat) {
-    const t = keycardTrump(callsBefore(seat, 4), seat, ctx.agreements, partnerships);
-    if (t && myLastBid.strain !== t && sb.strain === t) {
-      if (sb.level === 6) {
-        const partner = shownBy(callsBefore(seat, 4), partnerSeat, ctx.agreements, partnerships);
-        const answer = calls.filter((c) => c.seat === partnerSeat && isBid(c.call)).at(-2)!.call as BidCall;
-        const all = keycards(t) + partnerKeycards(answer.strain, t) >= 5;
-        return all && slamPoints(t, partner) + estimate(partner.hcp) >= slam(35) ? bid(7, t) : PASS;
-      }
-      return PASS;
     }
   }
   // Place the grand after partner answered MY 5NT king-ask.
   if (myLastBid && myLastBid.level === 5 && myLastBid.strain === 'notrump' &&
       sb && sb.by === partnerSeat && sb.level === 6 && sb.strain !== 'notrump') {
-    const t = keycardTrump(callsBefore(seat, 4), seat, ctx.agreements, partnerships);
+    const t = blackwoodTrump(callsBefore(seat, 4), seat, ctx.agreements, partnerships);
     if (t) {
-      const theirs = sb.strain === 'clubs' ? 0 : sb.strain === 'diamonds' ? 1 : sb.strain === 'hearts' ? 2 : 3;
-      const sideKings = hand.filter((c) => c.rank === 13 && c.suit !== t).length + theirs;
-      if (sideKings >= Math.max(1, 2 - persona.slamShade)) return bid(7, t);
-      // Small slam in trump. If the artificial king response sits at/above
-      // 6-of-trump (e.g. trump ♣, response 6♥), place 6NT rather than PASS into
-      // the response strain or overbid to a grand off a king.
+      // 6♣ = 0 or 4 kings: 4 only if that fits beside mine and partner's strength.
+      const partner = shownBy(callsBefore(seat, 4), partnerSeat, ctx.agreements, partnerships);
+      const options = countsFromStep(sb.strain).filter((k) => k + kingCount <= 4);
+      const theirs = options.length > 1 && partner.hcp[0] >= 16 ? options.at(-1)! : (options[0] ?? 0);
+      // Kings the grand needs: 3 for Standard, 2 for Dasher, 4 for Anchor, one
+      // more when the trump king is not in my hand (it may be the one missing).
+      const need = Math.min(4, 3 - persona.slamShade + (hasCard(t, 13) ? 0 : 1));
+      if (kingCount + theirs >= need) return bid(7, t);
+      // Small slam in trump. If the king response sits at/above 6-of-trump
+      // (e.g. trump ♣, response 6♥), place 6NT rather than pass into the
+      // response strain or overbid to a grand off a king.
       return legal({ kind: 'bid', level: 6, strain: t }) ? bid(6, t) : bid(6, 'notrump');
     }
   }
@@ -692,17 +665,14 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
   }
 
   /**
-   * Partner's key cards from a 1430 answer to my 4NT. 5♣ = 1 or 4, 5♦ = 0 or 3:
-   * read the high count only when it fits in five with mine and partner's
-   * shown strength holds it (four key cards ≈ 15+ HCP, three ≈ 11+); otherwise
-   * the low one, the safe read.
+   * Partner's aces from a Blackwood answer to my 4NT. 5♣ = 0 or 4: read 4
+   * only when it fits beside mine and partner's shown strength holds it
+   * (four aces = 16 HCP); otherwise 0, the safe read.
    */
-  function partnerKeycards(step: Strain, t: StandardSuit): number {
-    const mine = aceCount(hand) + (hand.some((c) => c.suit === t && c.rank === 13) ? 1 : 0);
+  function partnerAces(step: Strain): number {
     const partner = shownBy(callsBefore4NT(), partnerSeat, ctx.agreements, partnerships);
-    const options = keycardsFromStep(step).filter((k) => k + mine <= 5);
-    const high = options.at(-1) ?? 0;
-    return options.length > 1 && partner.hcp[0] >= (high === 4 ? 15 : 11) ? high : (options[0] ?? 0);
+    const options = countsFromStep(step).filter((k) => k + aceCount(hand) <= 4);
+    return options.length > 1 && partner.hcp[0] >= 16 ? options.at(-1)! : (options[0] ?? 0);
   }
 
   /** The calls before my most recent 4NT. */
@@ -739,7 +709,7 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
    * The slam check, run at each turn of a constructive auction once the first
    * response is made: read partner's shown range and lengths (shownBy), find
    * an eight-card fit, and add up. With a fit and 33+ points between us
-   * (shaded by the persona), ask for key cards; with no fit and both hands
+   * (shaded by the persona), ask for aces; with no fit and both hands
    * notrump-shaped, bid 6NT/7NT on the combined minimum or invite with a
    * quantitative 4NT. At most one 4NT/5NT per side, so it can never loop.
    */
@@ -761,7 +731,7 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
     const placedGame = !!sb && sb.by === partnerSeat && partnerSpokeLast && (sb.strain === 'notrump' ? sb.level >= 3 : sb.level >= (isMajor(sb.strain) ? 4 : 5));
     if (placedGame && iHaveBid && hcp < estimate(me.hcp) + 2) return null;
     const fourNT: Call = { kind: 'bid', level: 4, strain: 'notrump' };
-    const asks = (): StandardSuit | null => keycardTrump(calls, seat, ctx.agreements, partnerships);
+    const asks = (): StandardSuit | null => blackwoodTrump(calls, seat, ctx.agreements, partnerships);
 
     // The best eight-card fit I can see (majors first, then length).
     // A self-sufficient suit of mine (six or more, at most one loser in its
@@ -784,7 +754,7 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
       // Losing-trick count: tricks ≈ 24 − my losers − partner's (estimated from
       // the strength shown: ~7 for an opener, ~9 for a single raise). It finds
       // the shapely 27–29 HCP slams that point count misses, so it needs a
-      // floor of high cards (the persona moves it) and Key Card checks controls.
+      // floor of high cards (the persona moves it) and Blackwood checks aces.
       // A raise of my suit is worth a loser more than its high cards say
       // (single raise ≈ 9 losers, limit raise ≈ 8) unless it showed its shortness.
       const raised = pEst < 10 && myBids.some((b) => b.strain === fit) && STANDARD_SUITS.every((x) => partner.maxLen[x] > 1);

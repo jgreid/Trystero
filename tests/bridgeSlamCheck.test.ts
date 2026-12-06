@@ -1,7 +1,7 @@
 // The slam toolkit and the competitive calls added for the "bidding better,
 // more competitive, more diverse" pass: splinters, Jacoby 2NT and its answers,
 // the slam check that reads partner's shown range (bridgeBidder.ts slamTry),
-// Key Card Blackwood's trump-queen ask, quantitative 4NT after a 2NT rebid,
+// plain Blackwood placement, quantitative 4NT after a 2NT rebid,
 // negative doubles, weak jump and 1NT overcalls, and the persona dials
 // (Dasher's sacrifices and light preempts, Anchor's sound ones). Each case
 // builds its exact sequence and asserts the bidder's call; two run whole
@@ -98,7 +98,7 @@ describe('strong raises of a major', () => {
     expect(next(h('AQ985 K74 AQ3 J6'), '1S P 2N P')).toEqual(bid(3, 'notrump')); // 15–17
     expect(next(h('AKQ85 K74 AQ3 J6'), '1S P 2N P')).toEqual(bid(3, 'spades')); // 18+
   });
-  it('opener asks for key cards opposite a splinter with a fitting hand', () => {
+  it('opener asks for aces opposite a splinter with a fitting hand', () => {
     expect(next(h('AK9532 K6 QJ A63'), '1S P 4C P')).toEqual(bid(4, 'notrump'));
   });
   it('opener signs off in game opposite a splinter with wasted values', () => {
@@ -107,9 +107,9 @@ describe('strong raises of a major', () => {
 });
 
 describe('whole auctions reach the slams', () => {
-  it('1♠ – 4♣ (splinter) – 4NT – 5♠ – 6♠', () => {
+  it('1♠ – 4♣ (splinter) – 4NT – 5♥ (two aces) – 6♠', () => {
     const auction = bidOut([h('AK9532 K6 QJ A63'), h('8 QT3 K7542 9842'), h('Q764 AJ94 AT86 T'), h('JT 8752 93 KQJ75')]);
-    expect(auction).toMatch(/^1S P 4C P 4N P 5S P 6S/);
+    expect(auction).toMatch(/^1S P 4C P 4N P 5H P 6S P P P$/);
   });
   it('a 2NT rebid opposite 15 balanced goes straight to 6NT', () => {
     expect(next(h('KJ4 AJ6 Q32 KJ94'), '1D P 1S P 2N P')).toEqual(bid(6, 'notrump'));
@@ -119,14 +119,19 @@ describe('whole auctions reach the slams', () => {
   });
 });
 
-describe('Key Card Blackwood: the trump-queen ask', () => {
-  // 1♠ – 3♠ (limit) – 4NT – 5♣ (one key card): the asker holds three without the queen.
-  it('asks for the queen with the step below trumps when one key card or none is missing', () => {
-    expect(next(h('AK985 A74 A32 J6'), '1S P 3S P 4N P 5C P')).toEqual(bid(5, 'diamonds'));
+describe('plain Blackwood (aces, then kings)', () => {
+  // 1♠ – 3♠ (limit) – 4NT: the answer counts aces only, whatever the trump honours.
+  it('answers 4NT with the ace step: 5♣ 0 or 4, 5♦ 1, 5♥ 2, 5♠ 3', () => {
+    expect(next(h('KQ732 K6 KQ54 96'), '1S P 3S P 4N P')).toEqual(bid(5, 'clubs'));
+    expect(next(h('KQ732 K6 KQ54 A6'), '1S P 3S P 4N P')).toEqual(bid(5, 'diamonds'));
+    expect(next(h('KQ732 A6 KQ54 A6'), '1S P 3S P 4N P')).toEqual(bid(5, 'hearts'));
   });
-  it('answers the queen ask: 6 of trumps with it, 5 without', () => {
-    expect(next(h('Q732 K6 KQ54 A96'), '1S P 3S P 4N P 5C P 5D P')).toEqual(bid(6, 'spades'));
-    expect(next(h('J732 K6 KQ54 A96'), '1S P 3S P 4N P 5C P 5D P')).toEqual(bid(5, 'spades'));
+  it('signs off in five with two aces missing and bids six with one missing', () => {
+    expect(next(h('AK985 KQ4 K32 K6'), '1S P 3S P 4N P 5D P')).toEqual(bid(5, 'spades'));
+    expect(next(h('AK985 A74 KQ2 K6'), '1S P 3S P 4N P 5D P')).toEqual(bid(6, 'spades'));
+  });
+  it('answers 5NT with the king step, trump king included', () => {
+    expect(next(h('KQ732 K6 KQ54 96'), '1S P 3S P 4N P 5C P 5N P')).toEqual(bid(6, 'spades'));
   });
 });
 

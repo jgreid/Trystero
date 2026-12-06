@@ -197,11 +197,11 @@ describe('takeout doubles', () => {
   });
 });
 
-describe('Jacoby transfer then 4NT is Key Card Blackwood, not quantitative', () => {
-  it('opener answers the key-card step after 1NT – 2♦ (transfer) – 2♥ – 4NT', () => {
-    // Opener (seat 0) opened 1NT with two aces and the heart king and completed
-    // a heart transfer; partner's 4NT asks for key cards with hearts agreed, so
-    // answer 5♦ = 0 or 3 key cards (♣A, ♦A, ♥K) — NOT a quantitative 6NT/pass.
+describe('Jacoby transfer then 4NT is Blackwood, not quantitative', () => {
+  it('opener answers the ace step after 1NT – 2♦ (transfer) – 2♥ – 4NT', () => {
+    // Opener (seat 0) opened 1NT with two aces and completed a heart transfer;
+    // partner's 4NT is Blackwood (hearts agreed), so answer 5♥ = two aces —
+    // NOT a quantitative 6NT/pass.
     const opener = hand([14, 13, 6], [14, 8, 5], [13, 7, 4], [11, 10, 3, 2]); // ♣AK ♦A ♥K ♠J = 15, 2 aces
     expect(opener.filter((c) => c.rank === 14).length).toBe(2);
     const calls: SeatedCall[] = [
@@ -211,7 +211,7 @@ describe('Jacoby transfer then 4NT is Key Card Blackwood, not quantitative', () 
       sBid(2, 4, 'notrump'), sPass(3),
     ];
     const c = call({ hands: only(opener, 0), seat: 0, toCall: 0, calls, standingBid: { level: 4, strain: 'notrump', by: 2 } });
-    expect(c).toEqual(bid(5, 'diamonds'));
+    expect(c).toEqual(bid(5, 'hearts'));
   });
 });
 
@@ -235,20 +235,20 @@ describe('Blackwood placement stays in the agreed trump (never PASS into the res
     }
   });
 
-  it('5NT king-ask small-slam placement above a king response lands in trump or 6NT, not PASS', () => {
-    // Clubs agreed; after Key Card + 5NT king-ask, partner shows one king
-    // outside trumps with 6♦. With too few kings I place the small slam — 6♣
-    // is below 6♦, so rather than PASS into 6♦ the placement is 6NT.
+  it('5NT king-ask small-slam placement below a high king response lands in trump or 6NT, not PASS', () => {
+    // Clubs agreed; after Blackwood + 5NT king-ask, partner shows 2 kings with
+    // 6♥. With insufficient kings I place the small slam — 6♣ is below 6♥, so
+    // rather than PASS into 6♥ the placement is 6♣ (illegal here) → 6NT.
     const myHand = hand([14, 12, 11, 10, 9, 8, 7], [14, 12], [14, 3], [12, 2]); // 3 aces, 0 kings
     const calls: SeatedCall[] = [
       sBid(0, 1, 'clubs'), sPass(1), sBid(2, 3, 'clubs'), sPass(3),
       sBid(0, 4, 'notrump'), sPass(1), sBid(2, 5, 'spades'), sPass(3),
-      sBid(0, 5, 'notrump'), sPass(1), sBid(2, 6, 'diamonds'), sPass(3),
+      sBid(0, 5, 'notrump'), sPass(1), sBid(2, 6, 'hearts'), sPass(3),
     ];
-    const c = call({ hands: only(myHand, 0), seat: 0, toCall: 0, calls, standingBid: { level: 6, strain: 'diamonds', by: 2 } });
+    const c = call({ hands: only(myHand, 0), seat: 0, toCall: 0, calls, standingBid: { level: 6, strain: 'hearts', by: 2 } });
     expect(c.kind).toBe('bid');
     if (c.kind === 'bid') {
-      // Either 6-of-trump if it were legal (it isn't, below 6♦) or 6NT — never PASS.
+      // Either 6-of-trump if it were legal (it isn't, below 6♥) or 6NT — never PASS.
       expect(c.level).toBe(6);
       expect(['clubs', 'notrump']).toContain(c.strain);
     }

@@ -25,13 +25,16 @@ opponents now compete far more.
   into an HCP range and suit lengths, and `slamTry` adds its own hand (with
   shortness, length, and wasted honours opposite a shown singleton) to
   partner's estimate. 31+ points with a fit, or 13 tricks by Losing-Trick
-  Count (12 with 29+), asks for key cards; 33+ HCP between two notrump hands
+  Count (12 with 29+), asks for aces; 33+ HCP between two notrump hands
   bids 6NT, 37+ 7NT, and a quantitative 4NT invites in between. It runs at
   every turn after the first response, once per side.
-- **Roman Key Card Blackwood (1430)** replaces plain Blackwood, with the
-  trump-queen ask after 5♣/5♦ and 5NT for kings outside trumps. What 4NT
-  asks is decided from the public calls only (`keycardTrump`): key cards for
-  an agreed suit, quantitative when partner bid notrump and no suit is agreed.
+- **Blackwood stays plain** (Jeff's choice): 4NT asks for aces (5♣ 0 or 4,
+  5♦ 1, 5♥ 2, 5♠ 3) and 5NT, with all four aces, for kings. What 4NT asks is
+  now decided from the public calls only (`blackwoodTrump`): aces for an
+  agreed suit, quantitative when partner bid notrump and no suit is agreed.
+  Roman Key Card (1430, with a queen ask) was built and measured first: at
+  double dummy it made no difference (+0.01 ± 0.04 IMPs a board, 8 of 1,500
+  boards differ), so the simpler convention people know stays.
 - **Strong raises.** Jacoby 2NT (4+ trumps, 13+, game forcing; opener shows a
   singleton or void, else 18+ / 15–17 / minimum) and splinters (double jump,
   10–15 with a singleton or void). 1M–4M is now the raise with no slam
@@ -55,8 +58,8 @@ opponents now compete far more.
   double dummy: Dasher v Standard +0.16 ± 0.16, Anchor v Standard −0.17 ±
   0.13, Dasher v Anchor +0.27 ± 0.19 IMPs a board; they reach different
   contracts on 15–45 % of boards, and no style dominates.
-- **Explanations and the bid card** say all of this (Key Card answers, the
-  queen ask, Jacoby answers, splinters, jump shifts, reverses, overcalls,
+- **Explanations and the bid card** say all of this (Blackwood answers,
+  Jacoby answers, splinters, jump shifts, reverses, overcalls,
   negative doubles, balancing); `CallMeaning.maxLength` carries a splinter's
   singleton and the explanation test holds it to the hand too.
 - **Bench.** `bench/bridge-dd-eval.ts` splits the IMPs lost against par by
@@ -68,9 +71,8 @@ opponents now compete far more.
   most likely its worktree baseline never installs that commit's Bridge bot
   kit (unverified; follow-up on ROADMAP).
 - Tests: `tests/bridgeSlamCheck.test.ts` (new: splinters, Jacoby answers, the
-  slam check on whole auctions, the queen ask, quantitative 4NT, negative
-  doubles, overcalls, balancing, persona preempts and sacrifices); the Key
-  Card cases in `bridgeConventions` / `bridgeSlamConventions` /
+  slam check on whole auctions, plain Blackwood, quantitative 4NT, negative
+  doubles, overcalls, balancing, persona preempts and sacrifices); Blackwood with an agreed suit in `bridgeConventions` / `bridgeSlamConventions` /
   `bridgeExplain`; `bridgePersona`. The fifteen bridge rows of
   `botTrajectory` re-recorded on purpose.
 

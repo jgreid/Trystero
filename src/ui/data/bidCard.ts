@@ -30,7 +30,6 @@ export type SourceId =
   | 'weakTwo'
   | 'preempt'
   | 'blackwood'
-  | 'rkcb'
   | 'jacoby2nt'
   | 'splinter'
   | 'negativeDouble'
@@ -58,7 +57,6 @@ export const SOURCES: Readonly<Record<SourceId, Source>> = {
   weakTwo: { title: 'Weak two bid (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Weak_two_bid' },
   preempt: { title: 'Preempt (Wikipedia bridge glossary)', url: 'https://en.wikipedia.org/wiki/Glossary_of_contract_bridge_terms#preempt' },
   blackwood: { title: 'Blackwood convention (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Blackwood_convention' },
-  rkcb: { title: 'Roman Key Card Blackwood, 1430 (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Blackwood_convention#Roman_Key_Card_Blackwood' },
   jacoby2nt: { title: 'Jacoby 2NT (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Jacoby_2NT' },
   splinter: { title: 'Splinter bid (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Splinter_bid' },
   negativeDouble: { title: 'Negative double (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Negative_double' },
@@ -154,10 +152,9 @@ const STANDARD_SECTIONS: readonly BidCardSection[] = [
     title: 'Slam bidding',
     rows: [
       { label: 'When', value: 'Each hand adds its points to what partner has shown: 33+ with a fit (or 12+ tricks by Losing-Trick Count), 33+ HCP in notrump', source: 'ltc' },
-      { label: '4NT', value: 'Roman Key Card Blackwood (1430) when a suit is agreed: 5♣ 1 or 4 key cards, 5♦ 0 or 3, 5♥ 2 without the trump queen, 5♠ 2 with it. Quantitative when partner bid notrump and no suit is agreed', source: 'rkcb' },
-      { label: 'Queen ask', value: 'After 5♣ / 5♦, the next step below trumps asks for the trump queen: 5 of trumps without it, 6 with it', source: 'rkcb' },
-      { label: '5NT', value: 'After Key Card, with every key card and the queen: asks for kings outside trumps (6♣ none, 6♦ one, 6♥ two, 6♠ three)', source: 'blackwood' },
-      { label: '4♣ / 4♦', value: 'Below game in an agreed minor: a slam try; partner signs off in five or asks for key cards', source: 'sayc' },
+      { label: '4NT', value: 'Blackwood when a suit is agreed: 5♣ 0 or 4 aces, 5♦ 1, 5♥ 2, 5♠ 3. Quantitative when partner bid notrump and no suit is agreed', source: 'blackwood' },
+      { label: '5NT', value: 'After Blackwood, with all four aces: asks for kings (6♣ 0 or 4, 6♦ 1, 6♥ 2, 6♠ 3)', source: 'blackwood' },
+      { label: '4♣ / 4♦', value: 'Below game in an agreed minor: a slam try; partner signs off in five or bids Blackwood', source: 'sayc' },
     ],
   },
   {
@@ -186,7 +183,7 @@ const STANDARD_SECTIONS: readonly BidCardSection[] = [
     id: 'notPlayed',
     title: 'Not played (so don’t expect it)',
     rows: [
-      { label: 'Conventions', value: '2/1 game forcing, Michaels, Unusual 2NT, transfers over 2NT, cue-bid control showing, lead-directing doubles' },
+      { label: 'Conventions', value: '2/1 game forcing, Roman Key Card Blackwood, Michaels, Unusual 2NT, transfers over 2NT, cue-bid control showing, lead-directing doubles' },
     ],
   },
 ];
