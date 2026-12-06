@@ -124,14 +124,14 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
       }}
     >
       <div
-        className="text-xs font-semibold uppercase tracking-widest"
+        className="text-xs font-semibold"
         style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
       >
-        {label ?? 'your call'}
+        {label ?? 'Your call'}
       </div>
       {phase.calls.length === 0 ? (
         <div className="text-xs" style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}>
-          you open the bidding
+          You open the bidding
         </div>
       ) : (
         // The auction so far and what the last real call showed, right above
@@ -229,7 +229,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         {previewMeaning && preview && previewMeaning.text ? (
           <>
             {previewMeaning.alert && (
-              <span className="mr-1 text-xs font-bold uppercase tracking-wider" style={{ color: '#e0a030' }}>
+              <span className="mr-1 text-xs font-bold" style={{ color: '#e0a030' }}>
                 alert
               </span>
             )}

@@ -10,6 +10,20 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### 4.0 seat cards (2026-12-06)
+
+- **Seat cards.** Tap a seat's name at the table to open its card: who
+  sits there and how that bot plays, the partner, this hand's roles
+  (dealer, declarer, dummy, made trump), its calls or bid, the cards it has
+  played, and the suits it has shown out of, with its match score. Bridge
+  seats link on to their bid card. Everything is public: a secret bid
+  (Ninety-Nine) stays hidden. `ui/data/seatCard.ts` builds the facts;
+  `SeatCardModal` is lazy.
+- **Sentence case on the table.** The trick labels, pickers, pass and
+  bid badges, the dummy's panel and the bid-card button drop forced capitals
+  ("Your call", "Commit", "Led", "Previous trick").
+- Tests: `tests/ui/seatCard.test.tsx`; label tests updated.
+
 ### 4.0 table help: Learn / Play / Expert and card play (2026-12-06)
 
 - **Table help per game.** Settings → Visual → "Table help (this game)":

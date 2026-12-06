@@ -55,6 +55,7 @@ src/ui/
 │   ├── StrategistReasoningPeek.tsx   left-aside reasoning summary
 │   ├── SpeechBubble.tsx     per-seat ephemeral line render
 │   ├── LiveAnnouncer.tsx    aria-live region for trick winners + phase changes
+│   ├── SeatCardModal.tsx    the seat card opened from a seat's name (facts from data/seatCard.ts)
 │   ├── ShortcutsHint.tsx    keyboard-shortcut legend (right sidebar)
 │   ├── CopyButton.tsx       copy (or share) with feedback; "select and copy" when the clipboard is blocked
 │   ├── ReportButton.tsx     "report a problem": a new-issue link pre-filled with the diagnostics (G2)
@@ -79,6 +80,7 @@ src/ui/
     ├── gameCatalog.tsx      GameId → GameDef + scoreboardKind metadata
     ├── botRunner.ts         bot decisions: the worker, or in-thread without one
     ├── tableCounts.ts       tricksWonBySeat, handCountsBySeat, passReceiverName
+    ├── seatCard.ts          a seat card's public facts: who, partner, roles, calls/bid, cards played, voids
     ├── playHints.ts         why a card is dimmed (dimReason) and which seat is winning the trick
     ├── goalLine.ts          the goal bar's words (goal, pips, facts, turn) and each seat's one stat
     ├── remoteTransport.ts   WebSocket browser transport (RemoteTransport)

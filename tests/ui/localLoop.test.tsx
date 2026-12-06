@@ -185,7 +185,7 @@ describe('the keyboard path', () => {
     const cards = within(group).getAllByRole('button').filter((b) => b.tabIndex === 0);
     for (const card of cards.slice(0, 3)) fireEvent.keyDown(card, { key: 'Enter' });
     expect(screen.getByText('3 of 3 chosen')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'commit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Commit' }));
     expect(onCommit).toHaveBeenCalledTimes(1);
     expect((onCommit.mock.calls[0]![0] as readonly Card[]).length).toBe(3);
   });

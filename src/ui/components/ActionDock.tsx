@@ -17,7 +17,7 @@ import { TrumpPicker } from './TrumpPicker.js';
 
 type Names = readonly [string, string, string, string];
 
-/** "your bid" for the one human, "P2 bids" in hot-seat. */
+/** "Your bid" for the one human, "P2 bids" in hot-seat. */
 const actionLabel = (names: Names, seat: SeatIndex, own: string, verb: string): string =>
   names[seat] === 'You' ? own : `${names[seat]} ${verb}`;
 
@@ -48,7 +48,7 @@ export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, call
           state={hand}
           seat={viewerSeat}
           onCall={onTrumpCall}
-          label={actionLabel(playerNames, viewerSeat, 'your call', 'calls')}
+          label={actionLabel(playerNames, viewerSeat, 'Your call', 'calls')}
         />
       )}
       {calling && (
@@ -57,7 +57,7 @@ export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, call
           state={hand}
           seat={viewerSeat}
           onCall={onCall}
-          label={actionLabel(playerNames, viewerSeat, 'your call', 'calls')}
+          label={actionLabel(playerNames, viewerSeat, 'Your call', 'calls')}
           {...(agreements ? { agreements } : {})}
         />
       )}
@@ -66,7 +66,7 @@ export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, call
           maxBid={def.bidding.maxBid(handCountsBySeat(hand)[viewerSeat])}
           hookForbidden={hand.phase.hookForbidden}
           onPick={onBid}
-          label={actionLabel(playerNames, viewerSeat, 'your bid', 'bids')}
+          label={actionLabel(playerNames, viewerSeat, 'Your bid', 'bids')}
         />
       )}
     </>

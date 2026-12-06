@@ -115,18 +115,18 @@ export function TrickArea({
               )}
               {!isWinning && isLead && (
                 <div
-                  className="text-xs font-semibold uppercase tracking-widest"
+                  className="text-xs font-semibold"
                   style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.08em' }}
                 >
-                  led
+                  Led
                 </div>
               )}
               {!isWinning && !isLead && isTrumpCard && (
                 <div
-                  className="text-xs font-semibold uppercase tracking-widest"
+                  className="text-xs font-semibold"
                   style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.08em' }}
                 >
-                  trump
+                  Trump
                 </div>
               )}
             </div>
@@ -137,10 +137,10 @@ export function TrickArea({
       {plays.length === 0 && lastTrick && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5">
           <div
-            className="text-xs uppercase"
+            className="text-xs"
             style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
           >
-            previous trick
+            Previous trick
           </div>
           <div className="flex items-end gap-2">
             {lastTrick.plays.map((p) => {
@@ -153,7 +153,7 @@ export function TrickArea({
                 >
                   <PlayingCard card={p.card} size="sm" highlighted={isWinner} />
                   <div
-                    className="text-xs uppercase tracking-wider"
+                    className="text-xs"
                     style={{
                       color: isWinner ? 'var(--t-gold-bright)' : 'var(--t-text-fade)',
                       fontFamily: 'Outfit, sans-serif',
@@ -222,26 +222,26 @@ function ResolvedTrickView({
             <div className="mt-1.5 text-center" style={{ fontFamily: 'Outfit, sans-serif' }}>
               {isWinner && (
                 <div
-                  className="text-xs font-semibold uppercase tracking-widest"
+                  className="text-xs font-semibold"
                   style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.08em' }}
                 >
-                  wins
+                  Wins
                 </div>
               )}
               {!isWinner && isLead && (
                 <div
-                  className="text-xs font-semibold uppercase tracking-widest"
+                  className="text-xs font-semibold"
                   style={{ color: 'var(--t-text-fade)', letterSpacing: '0.08em' }}
                 >
-                  led
+                  Led
                 </div>
               )}
               {!isWinner && !isLead && isTrumpCard && (
                 <div
-                  className="text-xs font-semibold uppercase tracking-widest"
+                  className="text-xs font-semibold"
                   style={{ color: 'var(--t-text-fade)', letterSpacing: '0.08em' }}
                 >
-                  trump
+                  Trump
                 </div>
               )}
             </div>
@@ -271,7 +271,7 @@ function ResolvedTrickView({
           takes the trick
         </span>
         <span
-          className="uppercase tracking-widest"
+          className="uppercase"
           style={{
             fontSize: '0.8125rem',
             color: explainTrickWinner(resolved, trumpSuit) === 'trump'
