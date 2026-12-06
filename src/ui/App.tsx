@@ -7,7 +7,8 @@
 // under `components/` so RemoteApp can adopt the same chrome without
 // reaching into App.tsx.
 
-import type { BiddingAgreements } from '../core/types.js';
+import type { BiddingAgreements, GameDef } from '../core/types.js';
+import { formatScore } from './data/formatScore.js';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
   GAME_CATALOG,
@@ -37,6 +38,7 @@ import { ActionDock, PhasePickers } from './components/ActionDock.js';
 import { TableLayout } from './components/TableLayout.js';
 import { useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
 import { useTableHelp, withDensity } from './hooks/useTableHelp.js';
+import type { Density } from './data/persistence.js';
 import { NewToGame } from './components/NewToGame.js';
 import { dimReason } from './data/playHints.js';
 import { TakeBackButton } from './components/TakeBackButton.js';
@@ -540,6 +542,36 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
       agreements={agreements}
     />
   );
+  // Start (or restart) a game from the home screen. `density` is set when
+  // the player chose "Learn" on the game's tile.
+  const beginGame = (id: GameId, density?: Density) => {
+    const switchingGames = id !== gameId;
+    const inProgress = isMatchInProgress(match, hand);
+    const base = density ? withDensity(settings, id, density) : settings;
+    if (switchingGames) {
+      // Different game: setSettings triggers useMatch's def-change
+      // effect which deals a fresh match. Clear the persisted
+      // snapshot for the old game so a refresh can't revive it.
+      // withGameSwitch also upgrades bot seats to the new game's
+      // recommended engine (Bridge → Strategist double-dummy play).
+      setSettings(withGameSwitch(base, id));
+      clearGame();
+    } else {
+      if (density) setSettings(base);
+      // "Learn" on the game already in progress switches the table to Learn
+      // mode and keeps the match; only Begin/Restart discards it.
+      if (inProgress && !density) {
+        // Same game, explicit restart (the CTA was labeled "Restart …"
+        // and the in-progress caution was shown). Discard + re-deal.
+        clearGame();
+        reset();
+      }
+    }
+    // Same game, no progress yet → splash dismissal only. Keep the
+    // hand that was already dealt at mount.
+    setWelcomeOpen(false);
+  };
+
   const seatCardCtx = {
     viewerSeat,
     playerNames,
@@ -722,27 +754,17 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
         <WelcomeModal
           currentGameId={gameId}
           matchInProgress={isMatchInProgress(match, hand)}
-          onBegin={(id) => {
-            const switchingGames = id !== gameId;
-            const inProgress = isMatchInProgress(match, hand);
-            if (switchingGames) {
-              // Different game: setSettings triggers useMatch's def-change
-              // effect which deals a fresh match. Clear the persisted
-              // snapshot for the old game so a refresh can't revive it.
-              // withGameSwitch also upgrades bot seats to the new game's
-              // recommended engine (Bridge → Strategist double-dummy play).
-              setSettings(withGameSwitch(settings, id));
-              clearGame();
-            } else if (inProgress) {
-              // Same game, explicit restart (the CTA was labeled "Restart …"
-              // and the in-progress caution was shown). Discard + re-deal.
-              clearGame();
-              reset();
-            }
-            // Same game, no progress yet → splash dismissal only. Keep the
-            // hand that was already dealt at mount.
-            setWelcomeOpen(false);
-          }}
+          onBegin={(id) => beginGame(id)}
+          onLearn={(id) => beginGame(id, 'learn')}
+          {...(isMatchInProgress(match, hand)
+            ? {
+                resume: {
+                  title: `Continue ${def.name}`,
+                  detail: resumeDetail(def, hand.handNumber, match.cumulativeScores, settings.seats),
+                  onContinue: () => setWelcomeOpen(false),
+                },
+              }
+            : {})}
           onOpenRules={() => {
             setWelcomeOpen(false);
             setSettingsOpen(true);
@@ -923,6 +945,18 @@ function estimateEta(startedAt: number, completed: number, target: number): numb
   const rate = completed / elapsed;
   if (rate <= 0) return 0;
   return (target - completed) / rate;
+}
+
+/** The Continue card's second line: "Hand 3 · your score 12" (the first human seat's score). */
+function resumeDetail(
+  def: GameDef,
+  handNumber: number,
+  scores: readonly number[],
+  seats: readonly string[],
+): string {
+  const me = seats.findIndex((s) => s === 'human');
+  const hand = `${def.matchLength === 'hands' ? 'Board' : 'Hand'} ${handNumber}`;
+  return me >= 0 ? `${hand} · your score ${formatScore(scores[me] ?? 0)}` : hand;
 }
 
 function isMatchInProgress(

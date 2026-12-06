@@ -1,0 +1,92 @@
+// The home screen's library filters (4.0 step 5): what players choose a game
+// on. Players, partnerships and bidding are read from each GameDef; length is
+// measured, not guessed.
+//
+// Length = tricks in a match at the default target, from the Playtest Lab
+// baselines (lab/baselines/<game>.json, matchShape.hands × tricks a hand,
+// 60 matches each, Dec 2026): quick under ~80 tricks, long over ~150. It is a
+// table rather than an import so the Lab's JSON stays out of the bundle; re-check
+// it when a default target or a game's hand size changes.
+
+import type { GameDef } from '../../core/types.js';
+import type { GameId } from './gameCatalog.js';
+
+export type MatchLength = 'quick' | 'medium' | 'long';
+
+export const MATCH_LENGTH: Readonly<Record<GameId, MatchLength>> = {
+  knockoutWhist: 'quick', //  6.2 hands, ~25 tricks
+  euchre: 'quick', //        12.4 hands × 5 = 62
+  ohHell: 'quick', //         8.8 hands, ~62 tricks
+  diminishingWhist: 'quick', // 9.5 hands, ~66 tricks
+  fiveHundred: 'quick', //    7.1 hands × 10 = 71
+  ninetyNine: 'quick', //     6.0 hands × 12 = 72
+  whist: 'medium', //         8.1 hands × 13 = 105
+  sloppySeconds: 'medium', // 8.4 hands × 13 = 109
+  bridge: 'medium', //        9.9 hands × 13 = 128
+  wizard: 'medium', //       16.9 hands, ~136 tricks
+  hearts: 'medium', //       10.9 hands × 13 = 142
+  bridgeImps: 'long', //     16 boards × 13 = 208
+  spades: 'long', //         24.7 hands × 13 = 321
+};
+
+export interface GameTraits {
+  readonly players: 3 | 4;
+  readonly partners: boolean;
+  readonly bidding: boolean;
+  readonly length: MatchLength;
+}
+
+export function gameTraits(id: GameId, def: GameDef): GameTraits {
+  return {
+    players: def.seatCount ?? 4,
+    partners: def.partnerships !== undefined,
+    // Tricks are bid for: a bid per seat (Oh Hell, Wizard, Spades), an auction
+    // (Bridge, Five Hundred), or a bid laid down in discards (Ninety-Nine).
+    bidding: def.bidding !== undefined || def.auction !== undefined || def.passing?.bidOf !== undefined,
+    length: MATCH_LENGTH[id],
+  };
+}
+
+/** One line under a game's name: "4 players · partners · bidding · quick". */
+export function traitLine(t: GameTraits): string {
+  return [
+    `${t.players} players`,
+    t.partners ? 'partners' : 'no partners',
+    t.bidding ? 'bidding' : 'no bidding',
+    t.length === 'quick' ? 'quick' : t.length === 'long' ? 'long' : 'medium',
+  ].join(' · ');
+}
+
+export type FilterId = 'partners' | 'solo' | 'bidding' | 'noBidding' | 'quick' | 'three';
+
+export const FILTERS: readonly { readonly id: FilterId; readonly label: string }[] = [
+  { id: 'partners', label: 'Partners' },
+  { id: 'solo', label: 'No partners' },
+  { id: 'bidding', label: 'Bidding' },
+  { id: 'noBidding', label: 'No bidding' },
+  { id: 'quick', label: 'Quick' },
+  { id: 'three', label: 'Three players' },
+];
+
+const PASSES: Readonly<Record<FilterId, (t: GameTraits) => boolean>> = {
+  partners: (t) => t.partners,
+  solo: (t) => !t.partners,
+  bidding: (t) => t.bidding,
+  noBidding: (t) => !t.bidding,
+  quick: (t) => t.length === 'quick',
+  three: (t) => t.players === 3,
+};
+
+/** Opposite filters: turning one on turns its opposite off. */
+export const OPPOSITE: Readonly<Partial<Record<FilterId, FilterId>>> = {
+  partners: 'solo',
+  solo: 'partners',
+  bidding: 'noBidding',
+  noBidding: 'bidding',
+};
+
+/** A game passes when it passes every filter that is on. */
+export function passesFilters(t: GameTraits, on: ReadonlySet<FilterId>): boolean {
+  for (const f of on) if (!PASSES[f](t)) return false;
+  return true;
+}

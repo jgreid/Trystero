@@ -43,7 +43,7 @@ src/ui/
 │   ├── Header.tsx           title + game + the buttons each app passes (HeaderButton)
 │   ├── Sidebar.tsx          score column: auction ledger, scoreboard, badges; both apps
 │   ├── ActionDock.tsx       PhasePickers + the dock: pass picker, Bridge dummy, hand fan
-│   ├── WelcomeModal.tsx     game picker + per-game intro (+ WelcomeModal/ stages)
+│   ├── WelcomeModal.tsx     the home screen (Continue, daily board, filtered library, Learn) + per-game intro (WelcomeModal/ stages)
 │   ├── HandoffOverlay.tsx   pass-the-device curtain between two humans
 │   ├── NewToGame.tsx        "New to this game?" banner: picks Learn or Play once per game
 │   ├── TakeBackButton.tsx   the misclick window's "Take back" (useMatch canTakeBack / takeBack)
@@ -81,6 +81,7 @@ src/ui/
     ├── botRunner.ts         bot decisions: the worker, or in-thread without one
     ├── tableCounts.ts       tricksWonBySeat, handCountsBySeat, passReceiverName
     ├── seatCard.ts          a seat card's public facts: who, partner, roles, calls/bid, cards played, voids
+    ├── gameFilters.ts       the home screen's library traits and filters (players, partners, bidding, Lab-measured length)
     ├── playHints.ts         why a card is dimmed (dimReason) and which seat is winning the trick
     ├── goalLine.ts          the goal bar's words (goal, pips, facts, turn) and each seat's one stat
     ├── remoteTransport.ts   WebSocket browser transport (RemoteTransport)
