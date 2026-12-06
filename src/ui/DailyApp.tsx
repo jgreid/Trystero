@@ -13,6 +13,7 @@ import { mulberry32 } from '../modules/prng.js';
 import { vulnerabilityForBoard } from '../modules/scoring.js';
 import { AppShell } from './components/AppShell.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
+import { TakeBackButton } from './components/TakeBackButton.js';
 import { CopyButton } from './components/CopyButton.js';
 import { Header, HeaderButton } from './components/Header.js';
 import { Sidebar } from './components/Sidebar.js';
@@ -187,7 +188,7 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, o
     },
     [scored, deal.key],
   );
-  const { match, hand, submit, trickHoldActive } = useMatch({
+  const { match, hand, submit, trickHoldActive, canTakeBack, takeBack } = useMatch({
     def: bridge,
     seats: SEATS,
     agreements: AGREEMENTS,
@@ -317,6 +318,7 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, o
           agreements={AGREEMENTS}
         />
       </div>
+      <TakeBackButton visible={canTakeBack} onTakeBack={takeBack} />
       <ActionDock
         def={bridge}
         hand={hand}
