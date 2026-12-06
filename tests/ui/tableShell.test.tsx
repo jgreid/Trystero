@@ -111,7 +111,7 @@ describe('PhasePickers', () => {
     const { unmount } = render(
       <PhasePickers def={ohHell} hand={hand} viewerSeat={seat} playerNames={names} bidding calling={false} onBid={onBid} onCall={() => {}} />,
     );
-    expect(screen.getByText('your bid')).toBeTruthy();
+    expect(screen.getByText('Your bid')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Bid 1' }));
     expect(onBid).toHaveBeenCalledWith(1);
     unmount();

@@ -26,11 +26,11 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
   if (bid === null) {
     return (
       <span
-        className="text-xs italic uppercase tracking-widest"
+        className="text-xs italic"
         style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
         {...(hidden ? { 'aria-label': `secret bid, ${tricks} taken`, title: 'Bid laid aside face down' } : {})}
       >
-        {hidden ? (variant === 'compact' ? `? · ${tricks}` : `bid ? · ${tricks} taken`) : 'bidding…'}
+        {hidden ? (variant === 'compact' ? `? · ${tricks}` : `Bid ? · ${tricks} taken`) : 'Bidding…'}
       </span>
     );
   }
@@ -68,7 +68,7 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
   if (variant === 'compact') {
     return (
       <span
-        className="inline-flex items-baseline gap-1 rounded-sm px-1.5 py-0.5 text-xs uppercase"
+        className="inline-flex items-baseline gap-1 rounded-sm px-1.5 py-0.5 text-xs"
         style={style}
       >
         <span className="font-semibold">{tricks}</span>
@@ -81,10 +81,10 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
 
   return (
     <span
-      className="inline-flex items-baseline gap-1.5 rounded-sm px-2 py-0.5 text-xs uppercase"
+      className="inline-flex items-baseline gap-1.5 rounded-sm px-2 py-0.5 text-xs"
       style={style}
     >
-      <span className="font-semibold">bid {bid}</span>
+      <span className="font-semibold">Bid {bid}</span>
       <span style={{ opacity: 0.5 }}>·</span>
       <span>{tricks} taken{premiumTag}</span>
       {zeroBid && tricks === 0 && (

@@ -28,7 +28,7 @@ describe('TrumpPicker', () => {
     expect(onCall).toHaveBeenLastCalledWith({ kind: 'orderUp' });
     fireEvent.click(screen.getByRole('button', { name: 'Pass' }));
     expect(onCall).toHaveBeenLastCalledWith({ kind: 'pass' });
-    expect(screen.getByText(/turned up:/)).toBeTruthy();
+    expect(screen.getByText(/Turned up:/)).toBeTruthy();
   });
 
   it('renders nothing for a seat that is not on turn to call', () => {
@@ -50,7 +50,7 @@ describe('TrumpPicker', () => {
     expect(submitted.kind).toBe('discard');
     if (submitted.kind !== 'discard') throw new Error('unreachable');
     expect(s1.hands[s1.dealer].some((c) => c.id === submitted.card.id)).toBe(true);
-    expect(screen.getByText('discard one')).toBeTruthy();
+    expect(screen.getByText('Discard one')).toBeTruthy();
   });
 
   it('round two: the turned-down suit is unavailable, and a stuck dealer cannot pass', () => {

@@ -48,11 +48,11 @@ export function TrumpPicker({ state, seat, onCall, label }: TrumpPickerProps) {
 
   const heading = phase.awaitingDiscard
     ? phase.discards !== undefined
-      ? `discard ${phase.discards} more`
-      : 'discard one'
+      ? `Discard ${phase.discards} more`
+      : 'Discard one'
     : phase.round === 1
-      ? (label ?? 'order it up?')
-      : (label ?? 'name trump');
+      ? (label ?? 'Order it up?')
+      : (label ?? 'Name trump');
 
   const cardText = (c: Card) => `${rankLabel(c)}${SUIT_SYM[c.suit]}`;
   const cardColor = (c: Card) => (IS_RED[c.suit] ? 'var(--t-red)' : SUIT_COLOR[c.suit]);
@@ -65,14 +65,14 @@ export function TrumpPicker({ state, seat, onCall, label }: TrumpPickerProps) {
       style={PANEL_STYLE}
     >
       <div
-        className="text-xs font-semibold uppercase tracking-widest"
+        className="text-xs font-semibold"
         style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
       >
         {heading}
       </div>
       {turned && !phase.awaitingDiscard && (
         <div className="text-xs" style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}>
-          {phase.round === 1 ? 'turned up: ' : 'turned down: '}
+          {phase.round === 1 ? 'Turned up: ' : 'Turned down: '}
           <span style={{ color: cardColor(turned) }}>{cardText(turned)}</span>
         </div>
       )}

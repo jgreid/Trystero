@@ -63,10 +63,10 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
   if (hand.length === 0) {
     return (
       <div
-        className="text-center text-xs uppercase tracking-widest"
+        className="text-center text-xs"
         style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
       >
-        hand played out
+        Hand played out
       </div>
     );
   }

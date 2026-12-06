@@ -13,7 +13,8 @@
 // useRemoteMatch's reconstructed HandState) without coupling to local-mode
 // useMatch internals.
 
-import type { ReactNode } from 'react';
+import { Suspense, lazy, useState, type ReactNode } from 'react';
+import { seatCardFacts } from '../data/seatCard.js';
 import type { GameId } from '../data/gameCatalog.js';
 import type { SeatPosition } from '../data/seatPosition.js';
 import { STRATEGY_META } from '../data/strategyMeta.js';
@@ -32,6 +33,8 @@ import { DummyHand } from './DummyHand.js';
 import { MiniCard } from './MiniCard.js';
 import type { Speech } from './SpeechBubble.js';
 import { TrickArea } from './TrickArea.js';
+
+const SeatCardModal = lazy(() => import('./SeatCardModal.js').then((m) => ({ default: m.SeatCardModal })));
 
 const SEAT_LABEL: Record<SeatPosition, string> = {
   south: 'S',
@@ -110,6 +113,7 @@ export function Table({
   decision,
   density = 'play',
 }: TableProps) {
+  const [openSeat, setOpenSeat] = useState<SeatIndex | null>(null);
   const activeSeat = activeSeatOf(hand);
   // Knockout Whist: a seat dealt no cards this hand is out.
   const isOut = (s: SeatIndex): boolean => hand.seatsInPlay !== undefined && !hand.seatsInPlay[s];
@@ -182,7 +186,7 @@ export function Table({
         onClick={() => bidCards.open(seat)}
         aria-label={`${playerNames[seat] === 'You' ? 'Your' : `${playerNames[seat]}'s`} bid card: ${l}`}
         title="Bid card: what this seat's bids mean"
-        className="t-hover-fill rounded-sm border px-1.5 py-0.5 text-xs font-semibold uppercase leading-none tracking-widest"
+        className="t-hover-fill rounded-sm border px-1.5 py-0.5 text-xs font-semibold leading-none"
         style={{ borderColor: 'var(--t-gold)', color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
       >
         {l} card
@@ -255,6 +259,7 @@ export function Table({
           out={isOut(seatAt.north)}
           exposed={dummyAt(seatAt.north)}
           cardButton={cardButton(seatAt.north)}
+          onOpen={() => setOpenSeat(seatAt.north)}
           stat={statFor(seatAt.north, 'north')}
         />}
       </div>
@@ -276,6 +281,7 @@ export function Table({
           out={isOut(seatAt.west)}
           exposed={dummyAt(seatAt.west)}
           cardButton={cardButton(seatAt.west)}
+          onOpen={() => setOpenSeat(seatAt.west)}
           stat={statFor(seatAt.west, 'west')}
         />
       </div>
@@ -338,6 +344,7 @@ export function Table({
           out={isOut(seatAt.east)}
           exposed={dummyAt(seatAt.east)}
           cardButton={cardButton(seatAt.east)}
+          onOpen={() => setOpenSeat(seatAt.east)}
           stat={statFor(seatAt.east, 'east')}
         />
       </div>
@@ -386,6 +393,33 @@ export function Table({
         <span className="ml-2">{statFor(seatAt.south, 'south')}</span>
       </div>
     </section>
+    {openSeat !== null && (
+      <Suspense fallback={null}>
+        <SeatCardModal
+          facts={seatCardFacts({
+            def: GAMES[gameId],
+            hand,
+            seat: openSeat,
+            viewerSeat,
+            playerNames,
+            seats,
+            scores,
+            tricksWon,
+            bidHidden: secret(openSeat),
+          })}
+          onClose={() => setOpenSeat(null)}
+          {...(bidCards && bidCards.label(openSeat) !== null
+            ? {
+                onBidCard: () => {
+                  const s = openSeat;
+                  setOpenSeat(null);
+                  bidCards.open(s);
+                },
+              }
+            : {})}
+        />
+      </Suspense>
+    )}
     </>
   );
 }
@@ -407,7 +441,9 @@ function SeatSlot({
   exposed,
   cardButton,
   stat,
+  onOpen,
 }: {
+  readonly onOpen?: () => void;
   readonly cardButton?: ReactNode;
   readonly stat?: ReactNode;
   readonly out?: boolean;
@@ -446,6 +482,7 @@ function SeatSlot({
         {...(out ? { out } : {})}
         {...(exposed ? { exposed } : {})}
         {...(cardButton ? { cardButton } : {})}
+        {...(onOpen ? { onOpen } : {})}
       />
       {revealCards !== null && revealCards.length > 0 && (
         <div

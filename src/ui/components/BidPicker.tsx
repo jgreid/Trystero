@@ -24,14 +24,14 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label }: BidPickerPro
       }}
     >
       <div
-        className="text-xs font-semibold uppercase tracking-widest"
+        className="text-xs font-semibold"
         style={{
           color: 'var(--t-gold-bright)',
           fontFamily: 'Outfit, sans-serif',
           letterSpacing: '0.08em',
         }}
       >
-        {label ?? 'your bid'}
+        {label ?? 'Your bid'}
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {values.map((v) => {

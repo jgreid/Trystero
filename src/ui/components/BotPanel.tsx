@@ -42,6 +42,8 @@ export interface BotPanelProps {
   readonly exposed?: ReactNode;
   /** Bridge: the seat's bid-card button; it stands where the bot-tier chip would. */
   readonly cardButton?: ReactNode;
+  /** Opens this seat's card (4.0): the name becomes a button. */
+  readonly onOpen?: () => void;
 }
 
 const ACTIVE_GLOW =
@@ -80,6 +82,7 @@ function VerticalPanel({
   exposed,
   cardButton,
   stat,
+  onOpen,
 }: BotPanelProps) {
   return (
     <div
@@ -105,7 +108,7 @@ function VerticalPanel({
         }}
         {...(strategyShort ? { title: strategyShort } : {})}
       >
-        {name}
+        <SeatName name={name} onOpen={onOpen} />
       </div>
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
         {cardButton}
@@ -146,6 +149,7 @@ function HorizontalPanel({
   exposed,
   cardButton,
   stat,
+  onOpen,
 }: BotPanelProps) {
   return (
     <div
@@ -164,7 +168,7 @@ function HorizontalPanel({
             }}
             {...(strategyShort ? { title: strategyShort } : {})}
           >
-            {name}
+            <SeatName name={name} onOpen={onOpen} />
           </span>
           {isDealer && <DealerChip />}
           {isActive && <ActiveDot />}
@@ -194,6 +198,23 @@ function HorizontalPanel({
         {stat ?? <TrickCount value={tricksWon} />}
       </div>
     </div>
+  );
+}
+
+/** The seat's name; a button that opens the seat card when the table offers one. */
+function SeatName({ name, onOpen }: { readonly name: string; readonly onOpen: (() => void) | undefined }) {
+  if (!onOpen) return <>{name}</>;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`${name}: seat card`}
+      aria-haspopup="dialog"
+      className="t-seat-name max-w-full truncate text-left"
+      style={{ font: 'inherit', color: 'inherit', textDecoration: 'underline dotted', textDecorationColor: 'var(--t-border-mid)', textUnderlineOffset: '0.2em' }}
+    >
+      {name}
+    </button>
   );
 }
 

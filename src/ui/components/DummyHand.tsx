@@ -48,10 +48,10 @@ export function DummyHand({
   if (cards.length === 0) return null;
   const hasLegal = legalIds !== null && cards.some((c) => legalIds.has(c.id));
   const subLabel = viewerIsDeclarer
-    ? 'your partner · you play it'
+    ? 'Your partner · you play it'
     : declarerName !== undefined
-      ? `declarer ${declarerName}`
-      : 'declaring side';
+      ? `Declarer ${declarerName}`
+      : 'Declaring side';
 
   return (
     <div
@@ -66,13 +66,13 @@ export function DummyHand({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 leading-tight">
         <span
-          className="text-xs font-semibold uppercase"
+          className="text-xs font-semibold"
           style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' }}
         >
           Dummy · {dummyName}
         </span>
         <span
-          className="text-xs uppercase"
+          className="text-xs"
           style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' }}
         >
           {subLabel}

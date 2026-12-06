@@ -83,7 +83,7 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
       }}
     >
       <div
-        className="text-xs font-semibold uppercase tracking-widest"
+        className="text-xs font-semibold"
         style={{
           color: 'var(--t-gold-bright)',
           fontFamily: 'Outfit, sans-serif',
@@ -91,8 +91,8 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
         }}
       >
         {discarding
-          ? `bid: lay ${passSize} aside · ${trump ? `${SUIT_SYM[trump]} trump` : 'no trump'}`
-          : <>pass {passSize} {direction === 'none' ? '(hold this hand)' : `→ ${directionLabel(direction)} (${receiverName})`}</>}
+          ? `Bid: lay ${passSize} aside · ${trump ? `${SUIT_SYM[trump]} trump` : 'no trump'}`
+          : <>Pass {passSize} {direction === 'none' ? '(hold this hand)' : `→ ${directionLabel(direction)} (${receiverName})`}</>}
       </div>
       {discarding && (
         <div className="text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
@@ -128,15 +128,15 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
         </span>
         {discarding && def.passing?.premiums && (
           <>
-            <PremiumButton label="declare" title="Show your bid-cards: +30 if you make it, else each opponent scores 30" disabled={selected.length !== passSize || seat0Committed} onClick={() => commit('declare')} />
-            <PremiumButton label="reveal" title="Show your bid-cards and play with your hand face up: +60 if you make it, else each opponent scores 60" disabled={selected.length !== passSize || seat0Committed} onClick={() => commit('reveal')} />
+            <PremiumButton label="Declare" title="Show your bid-cards: +30 if you make it, else each opponent scores 30" disabled={selected.length !== passSize || seat0Committed} onClick={() => commit('declare')} />
+            <PremiumButton label="Reveal" title="Show your bid-cards and play with your hand face up: +60 if you make it, else each opponent scores 60" disabled={selected.length !== passSize || seat0Committed} onClick={() => commit('reveal')} />
           </>
         )}
         <button
           type="button"
           onClick={() => commit()}
           disabled={selected.length !== passSize || seat0Committed}
-          className="min-h-11 rounded-md border px-3 py-1 text-sm font-semibold uppercase tracking-widest transition-colors disabled:cursor-not-allowed disabled:opacity-30"
+          className="min-h-11 rounded-md border px-3 py-1 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-30"
           style={{
             background: 'transparent',
             color: 'var(--t-gold-bright)',
@@ -145,7 +145,7 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
             letterSpacing: '0.08em',
           }}
         >
-          {seat0Committed ? 'waiting…' : discarding ? 'bid' : 'commit'}
+          {seat0Committed ? 'Waiting…' : discarding ? 'Bid' : 'Commit'}
         </button>
       </div>
     </div>
@@ -159,7 +159,7 @@ function PremiumButton({ label, title, disabled, onClick }: { readonly label: st
       title={title}
       onClick={onClick}
       disabled={disabled}
-      className="min-h-11 rounded-md border px-3 py-1 text-sm font-semibold uppercase tracking-widest transition-colors disabled:cursor-not-allowed disabled:opacity-30"
+      className="min-h-11 rounded-md border px-3 py-1 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-30"
       style={{
         background: 'transparent',
         color: 'var(--t-text-muted)',
