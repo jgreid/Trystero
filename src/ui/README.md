@@ -81,6 +81,7 @@ src/ui/
     ├── botRunner.ts         bot decisions: the worker, or in-thread without one
     ├── tableCounts.ts       tricksWonBySeat, handCountsBySeat, passReceiverName
     ├── handStory.ts         the hand summary's one sentence about the turning point
+    ├── rivals.ts            the bots' names kept between visits and each bot's record against you
     ├── seatCard.ts          a seat card's public facts: who, partner, roles, calls/bid, cards played, voids
     ├── gameFilters.ts       the home screen's library traits and filters (players, partners, bidding, Lab-measured length)
     ├── playHints.ts         why a card is dimmed (dimReason) and which seat is winning the trick

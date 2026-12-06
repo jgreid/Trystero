@@ -354,11 +354,23 @@ body {
 
 /* 4.0 "moments": the goal bar's Made it / Set! chip pops in when the deciding
    trick lands (reduced motion: the global rule above makes it instant). */
-@keyframes t-moment-in {
-  0% { transform: scale(0.6); opacity: 0; }
-  60% { transform: scale(1.12); opacity: 1; }
-  100% { transform: scale(1); }
+@keyframes t-pop {
+  60% { transform: scale(1.12); }
 }
 .t-moment {
-  animation: t-moment-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation: t-pop 0.4s;
+}
+
+/* 4.0 "moments": the resolved trick (held 1.4 s). The winning card pops at
+   once (t-pop, above); from 1.0 s every card slides toward the winner's seat and fades
+   (--scoop-x / --scoop-y set per trick in TrickArea). Reduced motion: the
+   global rule makes both instant, so the trick simply shows and goes. */
+@keyframes t-trick-scoop {
+  to { translate: var(--scoop-x) var(--scoop-y); opacity: 0.15; }
+}
+.t-trick-scoop {
+  animation: t-trick-scoop 380ms ease-in 1s both;
+}
+.t-trick-win {
+  animation: t-pop 0.4s;
 }

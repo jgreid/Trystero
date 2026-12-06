@@ -10,6 +10,7 @@ import { backdropClose, useDialog } from '../hooks/useDialog.js';
 import { formatScore } from '../data/formatScore.js';
 import type { SeatCardFacts } from '../data/seatCard.js';
 import { MiniCard } from './MiniCard.js';
+import { portraitHue } from '../data/rivals.js';
 
 const SUIT: Readonly<Record<StandardSuit, { glyph: string; red: boolean; name: string }>> = {
   spades: { glyph: '♠', red: false, name: 'spades' },
@@ -52,7 +53,8 @@ export function SeatCardModal({ facts, onClose, onBidCard }: SeatCardModalProps)
         style={{ background: 'var(--t-bg)', border: '1px solid var(--t-gold)', color: 'var(--t-text)', boxShadow: '0 12px 40px rgba(0,0,0,0.6)' }}
       >
         <div className="mb-3 flex items-start justify-between gap-3">
-          <div className="min-w-0">
+          <Portrait name={facts.name} />
+          <div className="min-w-0 flex-1">
             <div className="truncate text-2xl italic" style={{ color: 'var(--t-text)', fontFamily: 'Cormorant Garamond, serif' }}>
               {facts.name}
             </div>
@@ -71,6 +73,12 @@ export function SeatCardModal({ facts, onClose, onBidCard }: SeatCardModalProps)
             Close
           </button>
         </div>
+
+        {facts.record && (
+          <Section title="Against you in this game">
+            <p className="text-sm" style={body}>{facts.record}</p>
+          </Section>
+        )}
 
         {facts.style && (
           <Section title="How it plays">
@@ -128,6 +136,26 @@ export function SeatCardModal({ facts, onClose, onBidCard }: SeatCardModalProps)
         )}
       </div>
     </div>
+  );
+}
+
+/** A bot's portrait: its initial on a disc in a colour of its own, the same every visit. */
+function Portrait({ name }: { readonly name: string }) {
+  const hue = portraitHue(name);
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-2xl italic"
+      style={{
+        background: `hsl(${hue} 35% 22%)`,
+        border: `1px solid hsl(${hue} 45% 55%)`,
+        color: `hsl(${hue} 70% 82%)`,
+        fontFamily: 'Cormorant Garamond, serif',
+        fontWeight: 600,
+      }}
+    >
+      {name.slice(0, 1).toUpperCase()}
+    </span>
   );
 }
 

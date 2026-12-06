@@ -102,6 +102,14 @@ describe('seatCardFacts', () => {
 });
 
 describe('SeatCardModal', () => {
+  it("shows the bot's record against you when there is one (4.0 rivals)", () => {
+    const facts = seatCardFacts(input(whist, playing(whist, []), 1, { record: '3 wins, 2 losses' }));
+    expect(facts.record).toBe('3 wins, 2 losses');
+    render(<SeatCardModal facts={facts} onClose={() => {}} />);
+    expect(screen.getByRole('region', { name: 'Against you in this game' }).textContent).toContain('3 wins, 2 losses');
+    expect(seatCardFacts(input(whist, playing(whist, []), 1, { record: null })).record).toBeUndefined();
+  });
+
   it('shows the facts and offers the bid card when there is one', () => {
     const facts = seatCardFacts(input(whist, playing(whist, [heartsTrick]), 2));
     let opened = false;
