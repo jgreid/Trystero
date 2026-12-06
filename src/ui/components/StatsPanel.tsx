@@ -58,7 +58,7 @@ export function StatsPanel({
   const COLS = `grid ${seats.length === 3 ? 'grid-cols-[38px_1fr_1fr_1fr]' : 'grid-cols-[38px_1fr_1fr_1fr_1fr]'} items-baseline gap-1`;
   const rowLabel = (text: string) => (
     <div
-      className="text-[10px] uppercase tracking-widest"
+      className="text-xs uppercase tracking-widest"
       style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
     >
       {text}
@@ -87,7 +87,7 @@ export function StatsPanel({
         <button
           type="button"
           onClick={onReset}
-          className="t-hover-text -my-3 min-h-11 px-2 text-[10px] uppercase tracking-widest transition-colors"
+          className="t-hover-text -my-3 min-h-11 px-2 text-xs uppercase tracking-widest transition-colors"
           style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
         >
           reset
@@ -100,12 +100,12 @@ export function StatsPanel({
         {names.map((n, i) => (
           <div key={i} className="text-center leading-tight">
             <div
-              className="text-[11px] font-semibold uppercase tracking-wider"
+              className="text-xs font-semibold uppercase tracking-wider"
               style={{ color: n === 'You' ? 'var(--t-gold-mid)' : 'var(--t-text-3)' }}
             >
               {n.slice(0, 4)}
             </div>
-            <div className="text-[9px] uppercase tracking-widest" style={{ color: 'var(--t-text-muted)' }}>
+            <div className="text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-muted)' }}>
               {STRATEGY_META[strats[i]!]?.short ?? strats[i]}
             </div>
           </div>
@@ -128,7 +128,7 @@ export function StatsPanel({
               }}
             >
               <span style={{ fontSize: '1rem' }}>{w}</span>
-              <span className="text-[10px]" style={{ color: 'var(--t-text-fade)' }}>
+              <span className="text-xs" style={{ color: 'var(--t-text-fade)' }}>
                 {' '}· {Math.round((w / N) * 100)}%
               </span>
             </div>

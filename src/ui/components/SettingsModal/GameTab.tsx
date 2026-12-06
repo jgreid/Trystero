@@ -83,7 +83,7 @@ export function GameTab({
             );
           })}
           <span
-            className="text-[11px] italic"
+            className="text-xs italic"
             style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}
           >
             (default {def.defaultTargetScore}

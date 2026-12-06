@@ -4,6 +4,13 @@
   --font-serif: 'Cormorant Garamond', serif;
   --font-sans: Outfit, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* 4.0 type floor: `text-xs` is 13 px (Tailwind's default is 12), the
+     smallest size any player-facing text uses. Letter-spacing is calmer:
+     wide-tracked small capitals read slowly at any contrast. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --tracking-wider: 0.04em;
+  --tracking-widest: 0.06em;
 }
 
 /*
@@ -45,11 +52,13 @@
   --t-text-2: #e8e2d5;
   --t-text-3: #d8cfb8;
   --t-text-muted: #b8ac90;
-  --t-text-dim: #9a9078;
+  /* 4.0: three text tones (text, text-2, muted). The older dim / fade /
+     fader names now alias the muted tone, which holds 7:1 on the navy. */
+  --t-text-dim: #b8ac90;
   /* fade/fader were #7a7460/#605a48 (3.9:1 and 2.9:1 on the modal navy);
      lifted to hold WCAG AA 4.5:1 for their small type (E8 axe pass). */
-  --t-text-fade: #8f8870;
-  --t-text-fader: #8b846d;
+  --t-text-fade: #b8ac90;
+  --t-text-fader: #b8ac90;
 
   --t-gold: #c9a961;
   --t-gold-bright: #f4dc8e;
@@ -93,9 +102,9 @@
   /* The lower tiers were 3.2:1 down to 2:1 on cream; darkened to hold
      WCAG AA 4.5:1 on --t-bg (E8). */
   --t-text-muted: #5a5444;
-  --t-text-dim: #625b49;
-  --t-text-fade: #676050;
-  --t-text-fader: #6b6451;
+  --t-text-dim: #5a5444;
+  --t-text-fade: #5a5444;
+  --t-text-fader: #5a5444;
 
   /* Darkened from #8a6920 / #a8843c / #967520, which fell to 2.5–4.4:1 on
      the cream panels (E8 axe pass); all three now hold 4.5:1 on --t-bg. */
@@ -242,7 +251,7 @@ body {
 .t-felt-south { grid-area: south; }
 
 .t-phone-only { display: none; }
-.t-trick-counter { position: absolute; left: 12px; top: 12px; }
+/* .t-trick-counter: the trick number, now a plain span in the goal bar (4.0). */
 
 @media (max-width: 767.98px), (max-height: 519.98px) {
   .t-felt {
@@ -259,8 +268,12 @@ body {
       'south south';
   }
   .t-hide-phone { display: none !important; }
-  .t-trick-counter { position: static; margin-left: 0.75rem; }
   .t-phone-only { display: initial; }
+  /* The goal bar on a phone: one tight row (title, pips, turn), so the
+     trick area still clears the docked fan. The facts line drops to the
+     sidebar's boards below. */
+  .t-goal-bar { padding: 6px 10px; margin-bottom: 6px; column-gap: 10px; }
+  .t-goal-facts { display: none; }
 
   /* The fan rides along the bottom edge so it is always in reach. */
   .t-fan-dock {
@@ -287,6 +300,16 @@ body {
  * The header, felt padding and fan are unchanged, so at 844 × 390 the whole
  * trick is above the fan at scroll 0 whatever the side panels hold.
  */
+/* A phone held sideways has even less height: the goal bar shrinks to one
+   slim line (title and turn), the page header tightens. */
+@media (max-height: 519.98px) {
+  .t-goal-bar { padding: 2px 10px; margin-bottom: 4px; }
+  .t-goal-bar h2 { font-size: 0.875rem; }
+  .t-goal-bar [role='status'] { padding-top: 0; padding-bottom: 0; }
+  .t-goal-pips { display: none; }
+  header { margin-bottom: 4px !important; padding-bottom: 4px !important; }
+}
+
 @media (max-height: 519.98px) and (min-width: 640px) {
   .t-felt {
     grid-template-columns: minmax(120px, 200px) minmax(0, 1fr) minmax(120px, 200px);

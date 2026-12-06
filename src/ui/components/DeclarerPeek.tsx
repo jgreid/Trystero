@@ -26,14 +26,14 @@ export function DeclarerPeek({ def, state, declarerSeat, declarerName }: Declare
   return (
     <div className="flex flex-col items-center gap-1">
       <div
-        className="text-[11px] font-semibold uppercase tracking-widest"
-        style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.18em' }}
+        className="text-xs font-semibold uppercase tracking-widest"
+        style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
       >
         Declarer · {declarerName}
       </div>
       <div
-        className="text-[10px] uppercase tracking-widest"
-        style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.14em' }}
+        className="text-xs uppercase tracking-widest"
+        style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' }}
       >
         your partner — playing this hand
       </div>

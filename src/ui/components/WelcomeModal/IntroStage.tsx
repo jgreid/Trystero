@@ -83,17 +83,17 @@ export function IntroStage({
         <button
           type="button"
           onClick={onBack}
-          className="t-hover-text min-h-11 rounded-sm px-2 py-1 text-[11px] uppercase tracking-widest transition-colors"
+          className="t-hover-text min-h-11 rounded-sm px-2 py-1 text-xs uppercase tracking-widest transition-colors"
           style={{
             color: 'var(--t-text-fade)',
             fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.18em',
+            letterSpacing: '0.08em',
           }}
         >
           ← back
         </button>
         <span
-          className="text-[11px] uppercase tracking-widest"
+          className="text-xs uppercase tracking-widest"
           style={{
             color: 'var(--t-text-fade)',
             fontFamily: 'JetBrains Mono, monospace',
@@ -184,7 +184,7 @@ export function IntroStage({
               color: 'var(--t-text-muted)',
               borderColor: 'var(--t-border-mid)',
               fontFamily: 'Outfit, sans-serif',
-              letterSpacing: '0.18em',
+              letterSpacing: '0.08em',
             }}
           >
             Full Rules
@@ -202,7 +202,7 @@ export function IntroStage({
                 color: 'var(--t-gold-bright)',
                 borderColor: 'var(--t-gold)',
                 fontFamily: 'Outfit, sans-serif',
-                letterSpacing: '0.2em',
+                letterSpacing: '0.08em',
               }}
             >
               Play with friends
@@ -217,7 +217,7 @@ export function IntroStage({
               color: 'var(--t-gold-bright)',
               borderColor: 'var(--t-gold)',
               fontFamily: 'Outfit, sans-serif',
-              letterSpacing: '0.2em',
+              letterSpacing: '0.08em',
             }}
           >
             {primaryLabel}

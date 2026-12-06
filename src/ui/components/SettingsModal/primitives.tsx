@@ -19,14 +19,14 @@ export function Row({
           style={{
             color: 'var(--t-text-muted)',
             fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.18em',
+            letterSpacing: '0.08em',
           }}
         >
           {label}
         </div>
         {hint && (
           <div
-            className="mt-0.5 text-[11px] italic leading-snug"
+            className="mt-0.5 text-xs italic leading-snug"
             style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}
           >
             {hint}
@@ -63,7 +63,7 @@ export function Toggle({
           color: value ? 'var(--t-gold-bright)' : 'var(--t-text-3)',
           borderColor: value ? 'var(--t-gold)' : 'var(--t-border-mid)',
           fontFamily: 'Outfit, sans-serif',
-          letterSpacing: '0.18em',
+          letterSpacing: '0.08em',
         }}
       >
         <span

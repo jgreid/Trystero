@@ -48,7 +48,7 @@ export function PlayOnline({
   const label: React.CSSProperties = {
     color: 'var(--t-text-muted)',
     fontFamily: 'Outfit, sans-serif',
-    letterSpacing: '0.18em',
+    letterSpacing: '0.08em',
   };
   const bots = otherSeats - friends;
   return (

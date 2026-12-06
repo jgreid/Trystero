@@ -146,7 +146,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
                 background: tab === t ? 'var(--t-border-soft)' : 'transparent',
                 borderBottom: tab === t ? '2px solid var(--t-gold)' : '2px solid transparent',
                 fontFamily: 'Outfit, sans-serif',
-                letterSpacing: '0.2em',
+                letterSpacing: '0.08em',
               }}
             >
               {t}

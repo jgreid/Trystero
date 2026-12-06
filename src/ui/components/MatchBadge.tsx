@@ -35,7 +35,7 @@ export function MatchBadge({
         border: '1px solid var(--t-border-soft)',
         color: 'var(--t-text-muted)',
         fontFamily: 'Outfit, sans-serif',
-        letterSpacing: '0.14em',
+        letterSpacing: '0.06em',
       }}
     >
       <span className="uppercase">{countsHands ? 'board' : 'hand'}</span>

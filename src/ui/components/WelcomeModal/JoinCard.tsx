@@ -31,7 +31,7 @@ export function JoinCard({
     color: primary ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
     borderColor: primary ? 'var(--t-gold)' : 'var(--t-border-mid)',
     fontFamily: 'Outfit, sans-serif',
-    letterSpacing: '0.18em',
+    letterSpacing: '0.08em',
   });
   return (
     <Modal ariaLabel={`Join a game of ${c.def.name}`} maxWidth={460}>

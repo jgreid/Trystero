@@ -35,7 +35,7 @@ export function SpeechBubble({ speech }: SpeechBubbleProps) {
 
   return (
     <div
-      className="text-[12px] leading-tight"
+      className="text-xs leading-tight"
       style={{
         fontFamily: 'Cormorant Garamond, serif',
         fontStyle: 'italic',

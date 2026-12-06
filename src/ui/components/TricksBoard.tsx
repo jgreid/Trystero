@@ -40,7 +40,7 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
           style={{
             color: 'var(--t-gold-bright)',
             fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.18em',
+            letterSpacing: '0.08em',
           }}
         >
           tricks
@@ -68,7 +68,7 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
                 trick{tricks[seat] === 1 ? '' : 's'}
               </span>
               <span
-                className="text-[11px] uppercase tracking-widest"
+                className="text-xs uppercase tracking-widest"
                 style={{ color: 'var(--t-gold-mid)' }}
               >
                 {formatScore(cumulativeScores[seat])}
@@ -86,7 +86,7 @@ function TrumpReadout({ trump }: { trump: Trump }) {
     <div className="flex items-center gap-1.5 text-xs" style={{ fontFamily: 'Outfit, sans-serif' }}>
       <span
         className="uppercase tracking-widest"
-        style={{ color: 'var(--t-text-muted)', letterSpacing: '0.14em' }}
+        style={{ color: 'var(--t-text-muted)', letterSpacing: '0.06em' }}
       >
         trump
       </span>
@@ -104,7 +104,7 @@ function TrumpReadout({ trump }: { trump: Trump }) {
           after it is turned down. */}
       {trump.flippedCard && (
         <span
-          className="text-[10px]"
+          className="text-xs"
           style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
         >
           ({rankLabel(trump.flippedCard)}

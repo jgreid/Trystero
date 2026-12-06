@@ -36,7 +36,7 @@ export function HandRecap({
     <details open className="mt-5 rounded-md border px-3 py-2" style={{ borderColor: 'var(--t-border-mid)' }}>
       <summary
         className="cursor-pointer text-xs font-semibold uppercase"
-        style={{ color: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.2em' }}
+        style={{ color: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
       >
         The whole hand
       </summary>
@@ -82,7 +82,7 @@ function SeatHand({
       <div className="truncate text-sm" style={{ color: 'var(--t-text)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}>
         {name}
         {role && (
-          <span className="ml-1.5 text-[10px] uppercase not-italic tracking-widest" style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif' }}>
+          <span className="ml-1.5 text-xs uppercase not-italic tracking-widest" style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif' }}>
             {role}
           </span>
         )}

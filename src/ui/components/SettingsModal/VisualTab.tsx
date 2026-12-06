@@ -29,7 +29,7 @@ export function VisualTab({
                 color: theme === t ? 'var(--t-gold-bright)' : 'var(--t-text-2)',
                 borderColor: theme === t ? 'var(--t-gold)' : 'var(--t-border-mid)',
                 fontFamily: 'Outfit, sans-serif',
-                letterSpacing: '0.18em',
+                letterSpacing: '0.08em',
               }}
             >
               {t}

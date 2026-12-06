@@ -33,7 +33,7 @@ interface BidCardModalProps {
 }
 
 const GOLD = 'var(--t-gold-bright)';
-const label = { color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.16em' } as const;
+const label = { color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' } as const;
 
 export function BidCardModal({ subject, onClose }: BidCardModalProps) {
   const dialogRef = useDialog<HTMLDivElement>(onClose);

@@ -66,14 +66,14 @@ export function DummyHand({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 leading-tight">
         <span
-          className="text-[10px] font-semibold uppercase"
-          style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.16em' }}
+          className="text-xs font-semibold uppercase"
+          style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' }}
         >
           Dummy · {dummyName}
         </span>
         <span
-          className="text-[9px] uppercase"
-          style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.12em' }}
+          className="text-xs uppercase"
+          style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' }}
         >
           {subLabel}
         </span>

@@ -19,7 +19,8 @@ src/ui/
 │   ├── ErrorBoundary.tsx    catches render escapes; report a problem / copy diagnostics / reload
 │   ├── Table.tsx            four-compass felt; server-state-shaped, reused by both apps
 │   ├── TrickArea.tsx        compass-orientated trick display
-│   ├── BotPanel.tsx         seat tile (name / score / hand-count / dealer / strategy)
+│   ├── BotPanel.tsx         seat tile (name / score / one stat / dealer; strategy in the tooltip)
+│   ├── GoalBar.tsx          the 4.0 goal bar above the felt (words from data/goalLine.ts)
 │   ├── BidPicker.tsx        bid input with hook-rule disable
 │   ├── BidBadge.tsx         per-seat bid display (compact + wide variants)
 │   ├── AuctionBox.tsx       Bridge: call picker (level/strain, pass/double/redouble)
@@ -74,6 +75,7 @@ src/ui/
     ├── gameCatalog.tsx      GameId → GameDef + scoreboardKind metadata
     ├── botRunner.ts         bot decisions: the worker, or in-thread without one
     ├── tableCounts.ts       tricksWonBySeat, handCountsBySeat, passReceiverName
+    ├── goalLine.ts          the goal bar's words (goal, pips, facts, turn) and each seat's one stat
     ├── remoteTransport.ts   WebSocket browser transport (RemoteTransport)
     ├── remoteView.ts        remote view-model: seat names (from the wire, or "Seat N"), seat strategies, turn gating
     ├── feedback.ts          playtest 👍 👎: the Worker endpoint, an anonymous tester id, the send

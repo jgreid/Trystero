@@ -39,7 +39,7 @@ export function HeartsBreakdown({
             borderColor: 'var(--t-gold)',
             background: 'var(--t-border-soft)',
             fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.18em',
+            letterSpacing: '0.08em',
           }}
         >
           ✦ {playerNames[shotSeat]} shot the moon — others +26

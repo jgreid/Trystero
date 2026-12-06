@@ -13,7 +13,6 @@
 
 import type { ActiveTrick, BreakStatus, CompletedTrick, SeatIndex, Suit } from '../../core/types.js';
 import type { GameId } from '../data/gameCatalog.js';
-import { IS_RED, SUIT_SYM } from '../data/cardLabels.js';
 import { seatPositionOf } from '../data/seatPosition.js';
 import { PlayingCard } from './PlayingCard.js';
 import { PostHorn } from './PostHorn.js';
@@ -57,14 +56,11 @@ interface TrickAreaProps {
 export function TrickArea({
   trick,
   trumpSuit,
-  ineligibleSuit = null,
-  breakStatus,
   lastTrick,
   resolved = null,
   currentPlayer = null,
   isHumanTurn = false,
   currentPlayerAway = false,
-  gameId,
   playerNames,
   viewerSeat = 0,
   players = 4,
@@ -95,12 +91,6 @@ export function TrickArea({
         away={currentPlayerAway}
         trickPlayCount={plays.length}
       />
-      <TrumpStrip
-        {...(gameId !== undefined ? { gameId } : {})}
-        trumpSuit={trumpSuit}
-        ineligibleSuit={ineligibleSuit}
-        {...(breakStatus !== undefined ? { breakStatus } : {})}
-      />
       {plays.map((play) => {
         const pos = seatPositionOf(play.seat, viewerSeat, players);
         const isLead = play.seat === leadSeat;
@@ -117,7 +107,7 @@ export function TrickArea({
               {isLead && (
                 <div
                   className="text-xs font-semibold uppercase tracking-widest"
-                  style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.18em' }}
+                  style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.08em' }}
                 >
                   led
                 </div>
@@ -125,7 +115,7 @@ export function TrickArea({
               {!isLead && isTrumpCard && (
                 <div
                   className="text-xs font-semibold uppercase tracking-widest"
-                  style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.18em' }}
+                  style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.08em' }}
                 >
                   trump
                 </div>
@@ -138,8 +128,8 @@ export function TrickArea({
       {plays.length === 0 && lastTrick && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5">
           <div
-            className="text-[11px] uppercase"
-            style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.25em' }}
+            className="text-xs uppercase"
+            style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
           >
             previous trick
           </div>
@@ -154,7 +144,7 @@ export function TrickArea({
                 >
                   <PlayingCard card={p.card} size="sm" highlighted={isWinner} />
                   <div
-                    className="text-[10px] uppercase tracking-wider"
+                    className="text-xs uppercase tracking-wider"
                     style={{
                       color: isWinner ? 'var(--t-gold-bright)' : 'var(--t-text-fade)',
                       fontFamily: 'Outfit, sans-serif',
@@ -224,7 +214,7 @@ function ResolvedTrickView({
               {isWinner && (
                 <div
                   className="text-xs font-semibold uppercase tracking-widest"
-                  style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.18em' }}
+                  style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.08em' }}
                 >
                   wins
                 </div>
@@ -232,7 +222,7 @@ function ResolvedTrickView({
               {!isWinner && isLead && (
                 <div
                   className="text-xs font-semibold uppercase tracking-widest"
-                  style={{ color: 'var(--t-text-fade)', letterSpacing: '0.18em' }}
+                  style={{ color: 'var(--t-text-fade)', letterSpacing: '0.08em' }}
                 >
                   led
                 </div>
@@ -240,7 +230,7 @@ function ResolvedTrickView({
               {!isWinner && !isLead && isTrumpCard && (
                 <div
                   className="text-xs font-semibold uppercase tracking-widest"
-                  style={{ color: 'var(--t-text-fade)', letterSpacing: '0.18em' }}
+                  style={{ color: 'var(--t-text-fade)', letterSpacing: '0.08em' }}
                 >
                   trump
                 </div>
@@ -274,12 +264,12 @@ function ResolvedTrickView({
         <span
           className="uppercase tracking-widest"
           style={{
-            fontSize: '0.65rem',
+            fontSize: '0.8125rem',
             color: explainTrickWinner(resolved, trumpSuit) === 'trump'
               ? 'var(--t-gold)'
               : 'var(--t-text-fade)',
             fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.18em',
+            letterSpacing: '0.08em',
           }}
         >
           · {explainTrickWinner(resolved, trumpSuit)}
@@ -344,101 +334,7 @@ function CenterStatus({
   );
 }
 
-// ─── Trump / hearts-broken / SS-ineligible strip (artifact:6976-7026) ───────
-
-function TrumpStrip({
-  gameId,
-  trumpSuit,
-  ineligibleSuit,
-  breakStatus,
-}: {
-  readonly gameId?: GameId;
-  readonly trumpSuit: Suit | null;
-  readonly ineligibleSuit: Suit | null;
-  readonly breakStatus?: BreakStatus;
-}) {
-  if (!gameId) return null;
-  const content = trumpStripContent(gameId, trumpSuit, ineligibleSuit, breakStatus);
-  if (content === null) return null;
-  return (
-    <div
-      className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2"
-      style={{ fontFamily: 'Outfit, sans-serif' }}
-    >
-      {content}
-    </div>
-  );
-}
-
-function trumpStripContent(
-  gameId: GameId,
-  trumpSuit: Suit | null,
-  ineligibleSuit: Suit | null,
-  breakStatus: BreakStatus | undefined,
-): React.ReactNode {
-  if (gameId === 'hearts') {
-    if (breakStatus?.heartsBroken) {
-      return (
-        <>
-          <Label text="hearts broken" />
-          <SuitGlyph suit="hearts" tone="gold" />
-        </>
-      );
-    }
-    return <Label text="hearts not yet broken" tone="fade" />;
-  }
-  if (gameId === 'sloppySeconds') {
-    if (trumpSuit) {
-      return (
-        <>
-          <Label text="trump" />
-          <SuitGlyph suit={trumpSuit} tone="gold" />
-        </>
-      );
-    }
-    if (ineligibleSuit) {
-      return (
-        <>
-          <Label text="ineligible" tone="dim" />
-          <SuitGlyph suit={ineligibleSuit} tone="dim" />
-        </>
-      );
-    }
-    return <Label text="no breaks yet" tone="fade" />;
-  }
-  // Whist / Oh Hell / Wizard / Diminishing Whist — trump is fixed at deal.
-  if (trumpSuit) {
-    return (
-      <>
-        <Label text="trump" />
-        <SuitGlyph suit={trumpSuit} tone="gold" />
-      </>
-    );
-  }
-  if (gameId === 'wizard') return <Label text="no trump" tone="fade" />;
-  return null;
-}
-
-function Label({ text, tone = 'gold' }: { text: string; tone?: 'gold' | 'dim' | 'fade' }) {
-  const color =
-    tone === 'gold' ? 'var(--t-gold)' : tone === 'dim' ? 'var(--t-text-dim)' : 'var(--t-text-fade)';
-  return (
-    <span
-      className="text-[10px] uppercase tracking-widest"
-      style={{ color, letterSpacing: '0.18em' }}
-    >
-      {text}
-    </span>
-  );
-}
-
-function SuitGlyph({ suit, tone }: { suit: Suit; tone: 'gold' | 'dim' }) {
-  const isRed = IS_RED[suit];
-  const color = isRed ? 'var(--t-red)' : tone === 'gold' ? 'var(--t-gold)' : 'var(--t-text-fade)';
-  return (
-    <span style={{ fontSize: '1.2rem', color, lineHeight: 1 }}>{SUIT_SYM[suit]}</span>
-  );
-}
+// The trump / hearts-broken / SS-ineligible strip moved to the goal bar (4.0 step 2).
 
 /** Plain-English reason the winning card took the trick. */
 function explainTrickWinner(t: CompletedTrick, trumpSuit: Suit | null): string {

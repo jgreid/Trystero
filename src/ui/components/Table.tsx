@@ -19,17 +19,17 @@ import type { SeatPosition } from '../data/seatPosition.js';
 import { STRATEGY_META } from '../data/strategyMeta.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
 import { controllerOf } from '../../core/types.js';
-import type { Card, CompletedTrick, GameDef, HandState, Premium, SeatIndex, SeatTuple } from '../../core/types.js';
+import type { Card, CompletedTrick, GameDef, HandState, SeatIndex, SeatTuple } from '../../core/types.js';
 import { GAMES } from '../../games/index.js';
 import type { SeatPresence } from '../../wire/types.js';
 import { BidBadge } from './BidBadge.js';
-import { BotPanel, PresenceChip } from './BotPanel.js';
+import { BotPanel, PresenceChip, StatText } from './BotPanel.js';
+import { GoalBar } from './GoalBar.js';
+import { goalLine, seatStat, type GoalInput } from '../data/goalLine.js';
 import { DummyHand } from './DummyHand.js';
 import { MiniCard } from './MiniCard.js';
 import type { Speech } from './SpeechBubble.js';
 import { TrickArea } from './TrickArea.js';
-
-const STRAIN_GLYPH = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠', notrump: 'NT' } as const;
 
 const SEAT_LABEL: Record<SeatPosition, string> = {
   south: 'S',
@@ -131,6 +131,16 @@ export function Table({
   });
   const shownBids = hand.hiddenBids ? bids.map((b, s) => (secret(s as SeatIndex) ? null : b)) : bids;
 
+  // 4.0: the goal bar's line and each seat's one number come from the same
+  // public state, so a seat never repeats what the bar or another seat says.
+  const goal: GoalInput = { gameId, def: GAMES[gameId], hand, viewerSeat, playerNames, tricksWon, hiddenBid: secret };
+  const statFor = (s: SeatIndex, position: SeatPosition): ReactNode =>
+    hasBidding ? (
+      <BidBadge bid={shownBids[s] ?? null} tricks={tricksWon[s]} variant={position === 'west' || position === 'east' ? 'compact' : 'wide'} {...bidFlags(s)} />
+    ) : (
+      <StatText text={seatStat(goal, s)} lit={gameId === 'hearts' ? false : tricksWon[s] > 0} />
+    );
+
   // Bridge: the exposed dummy sits face-up in its own seat once the opening
   // lead is made. A viewer who IS the dummy already has these cards in the fan.
   const dummySeat = hand.phase.kind === 'playing' ? (hand.exposedSeat ?? null) : null;
@@ -157,7 +167,7 @@ export function Table({
         onClick={() => bidCards.open(seat)}
         aria-label={`${playerNames[seat] === 'You' ? 'Your' : `${playerNames[seat]}'s`} bid card: ${l}`}
         title="Bid card: what this seat's bids mean"
-        className="t-hover-fill rounded-sm border px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-widest"
+        className="t-hover-fill rounded-sm border px-1.5 py-0.5 text-xs font-semibold uppercase leading-none tracking-widest"
         style={{ borderColor: 'var(--t-gold)', color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
       >
         {l} card
@@ -201,6 +211,8 @@ export function Table({
   })();
 
   return (
+    <>
+    <GoalBar line={goalLine(goal)} trick={trickCounter} />
     <section
       className="t-felt relative"
       style={{
@@ -222,15 +234,13 @@ export function Table({
           dealer={dealer}
           strategyId={seats[seatAt.north]}
           position="north"
-          bids={shownBids}
-          hasBidding={hasBidding}
           speech={seatSpeech[seatAt.north] ?? null}
           revealCards={revealFor(seatAt.north)}
           {...presenceAt(seatAt.north)}
           out={isOut(seatAt.north)}
           exposed={dummyAt(seatAt.north)}
-          bidFlags={bidFlags(seatAt.north)}
           cardButton={cardButton(seatAt.north)}
+          stat={statFor(seatAt.north, 'north')}
         />}
       </div>
 
@@ -245,15 +255,13 @@ export function Table({
           dealer={dealer}
           strategyId={seats[seatAt.west]}
           position="west"
-          bids={shownBids}
-          hasBidding={hasBidding}
           speech={seatSpeech[seatAt.west] ?? null}
           revealCards={revealFor(seatAt.west)}
           {...presenceAt(seatAt.west)}
           out={isOut(seatAt.west)}
           exposed={dummyAt(seatAt.west)}
-          bidFlags={bidFlags(seatAt.west)}
           cardButton={cardButton(seatAt.west)}
+          stat={statFor(seatAt.west, 'west')}
         />
       </div>
 
@@ -304,27 +312,32 @@ export function Table({
           dealer={dealer}
           strategyId={seats[seatAt.east]}
           position="east"
-          bids={shownBids}
-          hasBidding={hasBidding}
           speech={seatSpeech[seatAt.east] ?? null}
           revealCards={revealFor(seatAt.east)}
           {...presenceAt(seatAt.east)}
           out={isOut(seatAt.east)}
           exposed={dummyAt(seatAt.east)}
-          bidFlags={bidFlags(seatAt.east)}
           cardButton={cardButton(seatAt.east)}
+          stat={statFor(seatAt.east, 'east')}
         />
       </div>
 
-      <div className="t-felt-south flex flex-wrap items-baseline justify-center gap-2">
+      {/* On a phone the goal bar already says how the viewer is doing, so the
+          strip is dropped unless it holds a control (a bid-card button) or a
+          spectator's presence chip: the trick area must clear the docked fan. */}
+      <div
+        className={`t-felt-south flex flex-wrap items-baseline justify-center gap-2${
+          cardButton(seatAt.south) === null && presence === undefined ? ' t-hide-phone' : ''
+        }`}
+      >
         <span
-          className="text-[11px] font-semibold uppercase leading-none"
+          className="text-xs font-semibold uppercase leading-none"
           style={{
             color: 'var(--t-gold-bright)',
             background: 'var(--t-border-soft)',
             border: '1px solid rgba(201,169,97,0.45)',
             fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.18em',
+            letterSpacing: '0.08em',
             padding: '2px 5px',
           }}
         >
@@ -341,7 +354,7 @@ export function Table({
         </span>
         {dealer === seatAt.south && (
           <span
-            className="text-[11px] font-semibold uppercase tracking-widest"
+            className="text-xs font-semibold uppercase tracking-widest"
             style={{ color: 'var(--t-text-dim)' }}
           >
             D
@@ -350,55 +363,10 @@ export function Table({
         {cardButton(seatAt.south)}
         {/* A spectator's south seat is somebody else's: show its presence too. */}
         {presence !== undefined && <PresenceChip presence={presence[seatAt.south]} />}
-        {activeSeat === seatAt.south && (
-          <span
-            className="ml-2 animate-pulse text-[11px] uppercase tracking-widest"
-            style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif' }}
-          >
-            {hand.phase.kind === 'bidding'
-              ? 'your bid'
-              : hand.phase.kind === 'passing'
-                ? hand.phase.pass.direction === 'discard'
-                  ? 'bid with 3'
-                  : 'choose 3'
-                : 'your turn'}
-          </span>
-        )}
-        <span
-          className="ml-3 text-[11px] uppercase tracking-widest"
-          style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
-        >
-          {tricksWon[seatAt.south]} trick{tricksWon[seatAt.south] === 1 ? '' : 's'}
-        </span>
-        {hasBidding && (
-          <span className="ml-2">
-            <BidBadge bid={shownBids[seatAt.south] ?? null} tricks={tricksWon[seatAt.south]} variant="wide" {...bidFlags(seatAt.south)} />
-          </span>
-        )}
-        {/* Bridge: the contract stays in view on the felt (a phone's score
-            column is far below). */}
-        {contract !== null && (
-          <span
-            className="ml-2 text-[11px] font-semibold uppercase tracking-widest"
-            style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
-          >
-            {contract.level}
-            {STRAIN_GLYPH[contract.strain]}
-            {contract.doubling === 'doubled' ? 'X' : contract.doubling === 'redoubled' ? 'XX' : ''} by {playerNames[contract.declarer]} · needs {6 + contract.level}
-          </span>
-        )}
-        {/* `.t-trick-counter`: pinned to the felt's top-left corner at ≥ 768 px;
-            inline here on a phone, where that corner is North's panel. */}
-        {trickCounter !== null && (
-          <span
-            className="t-trick-counter pointer-events-none text-xs uppercase tracking-widest"
-            style={{ color: 'var(--t-text-dim)', fontFamily: 'Outfit, sans-serif' }}
-          >
-            {trickCounter}
-          </span>
-        )}
+        <span className="ml-2">{statFor(seatAt.south, 'south')}</span>
       </div>
     </section>
+    </>
   );
 }
 
@@ -412,20 +380,17 @@ function SeatSlot({
   dealer,
   strategyId,
   position,
-  bids,
-  hasBidding,
   speech,
   revealCards,
   presence,
   out,
   exposed,
-  bidFlags,
   cardButton,
+  stat,
 }: {
   readonly cardButton?: ReactNode;
+  readonly stat?: ReactNode;
   readonly out?: boolean;
-  /** Ninety-Nine: the seat's bid is secret, or carries a declare / reveal premium. */
-  readonly bidFlags?: { readonly hidden?: boolean; readonly premium?: Premium };
   /** Bridge: the face-up dummy, drawn inside this seat's panel. */
   readonly exposed?: ReactNode;
   readonly seat: SeatIndex;
@@ -437,8 +402,6 @@ function SeatSlot({
   readonly dealer: SeatIndex;
   readonly strategyId: string;
   readonly position: SeatPosition;
-  readonly bids: readonly (number | null)[];
-  readonly hasBidding: boolean;
   readonly speech: Speech | null;
   /** "Show all hands": this seat's cards to reveal face-up, or null when off. */
   readonly revealCards: readonly Card[] | null;
@@ -455,7 +418,8 @@ function SeatSlot({
         isActive={activeSeat === seat}
         isDealer={dealer === seat}
         seatLabel={SEAT_LABEL[position]}
-        {...(meta ? { strategyShort: meta.short } : {})}
+        {...(meta && strategyId !== 'human' ? { strategyShort: `${meta.name} bot: ${meta.description}` } : {})}
+        {...(stat ? { stat } : {})}
         position={position}
         speech={speech}
         {...(presence !== undefined ? { presence } : {})}
@@ -463,18 +427,6 @@ function SeatSlot({
         {...(exposed ? { exposed } : {})}
         {...(cardButton ? { cardButton } : {})}
       />
-      {hasBidding && (
-        <div
-          className={position === 'west' || position === 'east' ? 'mt-1 flex justify-center' : 'mt-1 flex justify-end pr-2'}
-        >
-          <BidBadge
-            bid={bids[seat] ?? null}
-            tricks={tricksWon[seat]}
-            variant={position === 'north' ? 'wide' : 'compact'}
-            {...bidFlags}
-          />
-        </div>
-      )}
       {revealCards !== null && revealCards.length > 0 && (
         <div
           className="mt-1 flex flex-wrap justify-center pl-2"

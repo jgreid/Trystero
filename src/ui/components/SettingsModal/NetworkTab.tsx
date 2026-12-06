@@ -25,7 +25,7 @@ const pickerButtonStyle = (active: boolean): React.CSSProperties => ({
   color: active ? 'var(--t-gold-bright)' : 'var(--t-text-2)',
   borderColor: active ? 'var(--t-gold)' : 'var(--t-border-mid)',
   fontFamily: 'Outfit, sans-serif',
-  letterSpacing: '0.18em',
+  letterSpacing: '0.08em',
 });
 
 export function NetworkTab({
@@ -325,7 +325,7 @@ function Advanced({ collapsed, children }: { readonly collapsed: boolean; readon
     <details className="space-y-4">
       <summary
         className="cursor-pointer text-xs uppercase tracking-widest"
-        style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.18em' }}
+        style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
       >
         Advanced: servers and room addresses
       </summary>

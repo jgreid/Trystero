@@ -17,7 +17,7 @@ interface HeaderProps {
 export function Header({ gameName, title = 'Trystero', children }: HeaderProps) {
   return (
     <header
-      className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-2"
+      className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b pb-2 sm:mb-4"
       style={{ borderColor: 'var(--t-border-soft)' }}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -27,7 +27,7 @@ export function Header({ gameName, title = 'Trystero', children }: HeaderProps) 
         </h1>
         <span
           className="text-xs uppercase tracking-widest"
-          style={{ color: 'var(--t-text-muted)', letterSpacing: '0.2em' }}
+          style={{ color: 'var(--t-text-muted)', letterSpacing: '0.08em' }}
         >
           · {gameName}
         </span>
@@ -54,7 +54,7 @@ export function HeaderButton({
         color: 'var(--t-text-muted)',
         borderColor: 'var(--t-border-mid)',
         fontFamily: 'Outfit, sans-serif',
-        letterSpacing: '0.2em',
+        letterSpacing: '0.08em',
       }}
     >
       {children}

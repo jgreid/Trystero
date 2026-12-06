@@ -28,7 +28,7 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label }: BidPickerPro
         style={{
           color: 'var(--t-gold-bright)',
           fontFamily: 'Outfit, sans-serif',
-          letterSpacing: '0.2em',
+          letterSpacing: '0.08em',
         }}
       >
         {label ?? 'your bid'}
@@ -65,7 +65,7 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label }: BidPickerPro
       </div>
       {hookForbidden !== null && (
         <div
-          className="text-[11px] italic"
+          className="text-xs italic"
           style={{
             color: 'var(--t-text-fade)',
             fontFamily: 'Cormorant Garamond, serif',

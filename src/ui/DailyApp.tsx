@@ -377,7 +377,7 @@ function ResultCard({
   return (
     <Modal ariaLabel={`Daily board #${r.number} result`} onClose={onClose} maxWidth={460}>
       <div className="text-center">
-        <div className="text-xs uppercase tracking-[0.3em]" style={{ color: 'var(--t-gold)' }}>
+        <div className="text-xs uppercase tracking-[0.1em]" style={{ color: 'var(--t-gold)' }}>
           Daily board #{r.number}
           {replay ? ' · replay, not scored' : ''}
         </div>

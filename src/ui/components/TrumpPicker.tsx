@@ -66,12 +66,12 @@ export function TrumpPicker({ state, seat, onCall, label }: TrumpPickerProps) {
     >
       <div
         className="text-xs font-semibold uppercase tracking-widest"
-        style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.2em' }}
+        style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
       >
         {heading}
       </div>
       {turned && !phase.awaitingDiscard && (
-        <div className="text-[11px]" style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}>
+        <div className="text-xs" style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}>
           {phase.round === 1 ? 'turned up: ' : 'turned down: '}
           <span style={{ color: cardColor(turned) }}>{cardText(turned)}</span>
         </div>

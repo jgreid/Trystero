@@ -41,7 +41,7 @@ export function PickerStage({
                 color: friends === f ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
                 borderColor: friends === f ? 'var(--t-gold)' : 'var(--t-border-mid)',
                 fontFamily: 'Outfit, sans-serif',
-                letterSpacing: '0.18em',
+                letterSpacing: '0.08em',
               }}
             >
               {f ? 'Play with friends' : 'Play the bots'}
@@ -57,7 +57,7 @@ export function PickerStage({
         >
           <span
             className="block uppercase"
-            style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', fontSize: '0.75rem', letterSpacing: '0.24em', fontWeight: 600 }}
+            style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', fontSize: '0.8125rem', letterSpacing: '0.24em', fontWeight: 600 }}
           >
             Today's Bridge board
           </span>
@@ -70,8 +70,8 @@ export function PickerStage({
         className="mb-3 text-center uppercase"
         style={{
           fontFamily: 'Outfit, sans-serif',
-          fontSize: '0.7rem',
-          letterSpacing: '0.32em',
+          fontSize: '0.8125rem',
+          letterSpacing: '0.08em',
           color: 'var(--t-gold)',
           fontWeight: 600,
         }}
@@ -111,7 +111,7 @@ export function PickerStage({
                 <div
                   style={{
                     fontFamily: 'JetBrains Mono, monospace',
-                    fontSize: '0.65rem',
+                    fontSize: '0.8125rem',
                     color: 'var(--t-text-fade)',
                     letterSpacing: '0.08em',
                   }}
@@ -140,9 +140,9 @@ export function PickerStage({
         style={{ borderColor: 'var(--t-border-soft)' }}
       >
         <div
-          className="mb-1.5 text-[10px] uppercase"
+          className="mb-1.5 text-xs uppercase"
           style={{
-            letterSpacing: '0.25em',
+            letterSpacing: '0.08em',
             color: 'var(--t-text-fade)',
             fontFamily: 'Outfit, sans-serif',
           }}
@@ -178,8 +178,8 @@ export function PickerStage({
       </div>
       {SHOW_TESTER_GUIDE && (
         <div
-          className="mt-3 text-center text-[11px] uppercase"
-          style={{ fontFamily: 'Outfit, sans-serif', letterSpacing: '0.18em', color: 'var(--t-text-fade)' }}
+          className="mt-3 text-center text-xs uppercase"
+          style={{ fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em', color: 'var(--t-text-fade)' }}
         >
           <a
             href={TESTING_GUIDE_URL}

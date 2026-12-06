@@ -87,7 +87,7 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
         style={{
           color: 'var(--t-gold-bright)',
           fontFamily: 'Outfit, sans-serif',
-          letterSpacing: '0.2em',
+          letterSpacing: '0.08em',
         }}
       >
         {discarding
@@ -95,7 +95,7 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
           : <>pass {passSize} {direction === 'none' ? '(hold this hand)' : `→ ${directionLabel(direction)} (${receiverName})`}</>}
       </div>
       {discarding && (
-        <div className="text-[12px]" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+        <div className="text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
           each card bids by suit: ♦ 0 · ♠ 1 · ♥ 2 · ♣ 3
         </div>
       )}
@@ -116,7 +116,7 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
           );
         })}
       </div>
-      <div className="flex items-center gap-3 text-[12px]" style={{ fontFamily: 'Outfit, sans-serif' }}>
+      <div className="flex items-center gap-3 text-xs" style={{ fontFamily: 'Outfit, sans-serif' }}>
         <span style={{ color: 'var(--t-text-fade)' }}>
           {selected.length} of {passSize} chosen
           {bid !== null && selected.length > 0 && (
@@ -142,7 +142,7 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
             color: 'var(--t-gold-bright)',
             borderColor: 'var(--t-gold)',
             fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.18em',
+            letterSpacing: '0.08em',
           }}
         >
           {seat0Committed ? 'waiting…' : discarding ? 'bid' : 'commit'}
@@ -165,7 +165,7 @@ function PremiumButton({ label, title, disabled, onClick }: { readonly label: st
         color: 'var(--t-text-muted)',
         borderColor: 'var(--t-border-mid)',
         fontFamily: 'Outfit, sans-serif',
-        letterSpacing: '0.18em',
+        letterSpacing: '0.08em',
       }}
     >
       {label}

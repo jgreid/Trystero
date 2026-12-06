@@ -25,8 +25,8 @@ export function Brand() {
         className="mb-2 mt-2 uppercase"
         style={{
           fontFamily: 'Outfit, sans-serif',
-          fontSize: '0.7rem',
-          letterSpacing: '0.32em',
+          fontSize: '0.8125rem',
+          letterSpacing: '0.08em',
           color: 'var(--t-text-fade)',
         }}
       >

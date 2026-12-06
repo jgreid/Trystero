@@ -54,7 +54,7 @@ export function SuitsBoard({ state, playerNames, cumulativeScores }: BoardProps)
             style={{
               color: playerNames[s] === 'You' ? 'var(--t-text)' : 'var(--t-text-3)',
               fontFamily: 'Outfit, sans-serif',
-              letterSpacing: '0.12em',
+              letterSpacing: '0.06em',
             }}
           >
             {playerNames[s].slice(0, 4)}
@@ -89,7 +89,7 @@ export function SuitsBoard({ state, playerNames, cumulativeScores }: BoardProps)
                 </span>
                 {isTrump && (
                   <span
-                    className="text-[10px] font-bold leading-none"
+                    className="text-xs font-bold leading-none"
                     style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
                   >
                     T
@@ -97,7 +97,7 @@ export function SuitsBoard({ state, playerNames, cumulativeScores }: BoardProps)
                 )}
                 {isOut && (
                   <span
-                    className="text-[10px] leading-none"
+                    className="text-xs leading-none"
                     style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
                   >
                     ×
@@ -203,7 +203,7 @@ export function SuitPulse({ state }: { readonly state: HandState }) {
                 }}
               >
                 <span style={{ fontWeight: 600 }}>{alive}</span>
-                <span style={{ color: 'var(--t-text-fade)', fontSize: '0.7rem' }}>
+                <span style={{ color: 'var(--t-text-fade)', fontSize: '0.8125rem' }}>
                   /{TOTAL_PER_SUIT}
                 </span>
               </div>
@@ -212,12 +212,12 @@ export function SuitPulse({ state }: { readonly state: HandState }) {
         })}
       </div>
       <div
-        className="mt-2 border-t pt-1.5 text-[10px] italic uppercase"
+        className="mt-2 border-t pt-1.5 text-xs italic uppercase"
         style={{
           color: 'var(--t-text-fade)',
           fontFamily: 'Outfit, sans-serif',
           borderColor: 'var(--t-border-soft)',
-          letterSpacing: '0.2em',
+          letterSpacing: '0.08em',
         }}
       >
         points still up for grabs
@@ -253,13 +253,13 @@ export function HeartsBoard({ state, playerNames, cumulativeScores }: BoardProps
           style={{
             color: 'var(--t-gold-bright)',
             fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.18em',
+            letterSpacing: '0.08em',
           }}
         >
           points this hand
         </div>
         <div
-          className="text-[10px] uppercase tracking-widest"
+          className="text-xs uppercase tracking-widest"
           style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
         >
           lower wins
@@ -283,7 +283,7 @@ export function HeartsBoard({ state, playerNames, cumulativeScores }: BoardProps
                 </span>
                 {x.hearts > 0 && (
                   <span
-                    className="flex items-baseline gap-0.5 text-[10px]"
+                    className="flex items-baseline gap-0.5 text-xs"
                     style={{ color: 'var(--t-red)', fontFamily: 'JetBrains Mono, monospace' }}
                   >
                     <span style={{ fontSize: '0.85rem' }}>♥</span>
@@ -292,7 +292,7 @@ export function HeartsBoard({ state, playerNames, cumulativeScores }: BoardProps
                 )}
                 {x.hasQueen && (
                   <span
-                    className="text-[10px] font-bold"
+                    className="text-xs font-bold"
                     style={{ color: 'var(--t-red)', fontFamily: 'JetBrains Mono, monospace' }}
                   >
                     ♠Q
@@ -324,11 +324,11 @@ export function HeartsBoard({ state, playerNames, cumulativeScores }: BoardProps
       </div>
       {possibleMoon && stats[concentratorIdx]!.points >= 20 && (
         <div
-          className="mt-1.5 border-t pt-1.5 text-center text-[10px] uppercase tracking-widest"
+          className="mt-1.5 border-t pt-1.5 text-center text-xs uppercase tracking-widest"
           style={{
             color: 'var(--t-gold-mid)',
             fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.18em',
+            letterSpacing: '0.08em',
             borderColor: 'var(--t-border-soft)',
           }}
         >
@@ -350,7 +350,7 @@ function BoardHeader({ title }: { title: string }) {
         color: 'var(--t-gold-bright)',
         fontFamily: 'Outfit, sans-serif',
         borderColor: 'var(--t-border-mid)',
-        letterSpacing: '0.18em',
+        letterSpacing: '0.08em',
       }}
     >
       {title}
@@ -368,7 +368,7 @@ function CumulativeFooter({
   const seats = [0, 1, 2, 3] as const;
   return (
     <div
-      className="mt-2 grid grid-cols-4 gap-2 border-t pt-2 text-[11px] uppercase tracking-widest"
+      className="mt-2 grid grid-cols-4 gap-2 border-t pt-2 text-xs uppercase tracking-widest"
       style={{ borderColor: 'var(--t-border-soft)', color: 'var(--t-text-muted)' }}
     >
       {seats.map((s) => (

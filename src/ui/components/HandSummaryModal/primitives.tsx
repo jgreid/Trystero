@@ -80,7 +80,7 @@ export function ScoreRow({
         style={{
           color: 'var(--t-text-muted)',
           fontFamily: 'Outfit, sans-serif',
-          letterSpacing: '0.18em',
+          letterSpacing: '0.08em',
         }}
       >
         {label}
@@ -119,7 +119,7 @@ export function SeatHeader({
         color: 'var(--t-text-muted)',
         fontFamily: 'Outfit, sans-serif',
         borderColor: 'var(--t-border-soft)',
-        letterSpacing: '0.16em',
+        letterSpacing: '0.06em',
         ...columns(seats.length),
       }}
     >
