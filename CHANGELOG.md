@@ -10,6 +10,23 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### 4.0 take-backs: four a hand when you play solo (2026-12-06)
+
+Jeff: undo "only needs to be within the last 4 plays but people will want it,
+especially from the inevitable fat finger bid".
+
+- One human against bots (`useMatch({ takeBack: 'solo' })`, chosen by the
+  local table when exactly one seat is human): on your turn, "Take back · N
+  left" above your hand rewinds to before your last move, bots' replies
+  included, one move per take-back, four a hand. The misclick window stays
+  free and on top. Never across a hand boundary. Hot-seat tables keep the
+  window only, so nobody undoes a friend's turn; the daily board keeps the
+  window only, because it is scored.
+- `TakeBackButton` has two looks: the gold pill for the misclick window, a
+  quiet button with the count for a solo rewind.
+- Tests: tests/ui/takeBack.test.tsx (rewind past bot moves, four a hand,
+  the window free, only the last four moves remembered).
+
 ### 4.0 interface, step 3: decisions on the table, the log in a sheet, portrait first (2026-12-06)
 
 - **Decision tray.** The bid, call and trump pickers sit where the decision

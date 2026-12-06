@@ -2,7 +2,9 @@
 // After a human's move the next bot waits at least TAKE_BACK_WINDOW_MS, and
 // until the next move lands `takeBack()` restores the hand as it was. A move
 // that ends the hand is final; `takeBack: false` turns the window off; the
-// <TakeBackButton> shows only while a take-back is possible.
+// <TakeBackButton> shows only while a take-back is possible. `takeBack:
+// 'solo'` (one human against bots) adds four counted rewinds a hand on the
+// human's turn, each to before their last move.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
@@ -124,14 +126,78 @@ describe('take-backs: the misclick window', () => {
   });
 });
 
+describe('take-backs: solo against bots (4 a hand)', () => {
+  const solo = () => renderHook(() => useMatch({ def: whist, seats: SEATS, seed: 5, botSpeed: 'fast', takeBack: 'solo' }));
+
+  it('on the human\'s next turn, takeBack rewinds past the bots\' moves to before their last card', async () => {
+    vi.useFakeTimers();
+    const { result } = solo();
+    await untilHumanTurn(result);
+    expect(result.current.takeBacksLeft).toBe(4);
+    // Nothing of theirs to take back yet.
+    expect(result.current.canTakeBack).toBe(false);
+    const before = humanPlays(result);
+    await untilHumanTurn(result);
+    expect(result.current.hand).not.toBe(before);
+    expect(result.current.takeBackKind).toBe('rewind');
+    act(() => result.current.takeBack());
+    expect(result.current.hand).toBe(before);
+    expect(result.current.takeBacksLeft).toBe(3);
+  });
+
+  it('the misclick window stays free; rewinds stop at four a hand', async () => {
+    vi.useFakeTimers();
+    const { result } = solo();
+    await untilHumanTurn(result);
+    humanPlays(result);
+    expect(result.current.takeBackKind).toBe('window');
+    act(() => result.current.takeBack());
+    expect(result.current.takeBacksLeft).toBe(4);
+    for (let used = 1; used <= 4; used++) {
+      humanPlays(result);
+      await untilHumanTurn(result);
+      expect(result.current.takeBackKind).toBe('rewind');
+      act(() => result.current.takeBack());
+      expect(result.current.takeBacksLeft).toBe(4 - used);
+    }
+    humanPlays(result);
+    await untilHumanTurn(result);
+    expect(result.current.canTakeBack).toBe(false);
+  });
+
+  it('remembers only the last four moves, and none from an earlier hand', async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() =>
+      useMatch({ def: whist, seats: SEATS, seed: 5, botSpeed: 'fast', takeBack: 'solo', pauseOnHandEnd: true }),
+    );
+    const befores: HandState[] = [];
+    for (let i = 0; i < 6; i++) {
+      await untilHumanTurn(result);
+      befores.push(humanPlays(result));
+    }
+    await untilHumanTurn(result);
+    for (let i = 0; i < 4; i++) {
+      act(() => result.current.takeBack());
+      expect(result.current.hand).toBe(befores[befores.length - 1 - i]);
+    }
+    // Four used: the fifth-from-last move stays played.
+    expect(result.current.canTakeBack).toBe(false);
+  });
+});
+
 describe('<TakeBackButton>', () => {
-  it('renders only while visible and calls back on click', () => {
+  it('renders only while a take-back is on offer and calls back on click', () => {
     const onTakeBack = vi.fn();
-    const { rerender } = render(<TakeBackButton visible={false} onTakeBack={onTakeBack} />);
+    const { rerender } = render(<TakeBackButton kind={null} left={null} onTakeBack={onTakeBack} />);
     expect(screen.queryByRole('button', { name: /take back/i })).toBeNull();
-    rerender(<TakeBackButton visible onTakeBack={onTakeBack} />);
+    rerender(<TakeBackButton kind="window" left={null} onTakeBack={onTakeBack} />);
     fireEvent.click(screen.getByRole('button', { name: 'Take back your last move' }));
     expect(onTakeBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('a solo rewind says how many are left', () => {
+    render(<TakeBackButton kind="rewind" left={3} onTakeBack={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Take back your last move (3 left this hand)' }).textContent).toBe('Take back · 3 left');
   });
 });
 

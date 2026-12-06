@@ -191,7 +191,7 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, o
     },
     [scored, deal.key],
   );
-  const { match, hand, submit, trickHoldActive, canTakeBack, takeBack } = useMatch({
+  const { match, hand, submit, trickHoldActive, takeBackKind, takeBack } = useMatch({
     def: bridge,
     seats: SEATS,
     agreements: AGREEMENTS,
@@ -314,7 +314,7 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, o
         }
         dock={
           <>
-            <TakeBackButton visible={canTakeBack} onTakeBack={takeBack} />
+            <TakeBackButton kind={takeBackKind} left={null} onTakeBack={takeBack} />
             <ActionDock
               def={bridge}
               hand={hand}
