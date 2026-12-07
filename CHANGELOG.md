@@ -32,6 +32,47 @@ Tests: `tests/ui/fiveHundredSummary.test.tsx` (new: set, capped and
 already-at-490 summaries), Five Hundred cases in `tests/ui/moments.test.ts`,
 and the `aux.capped` lifecycle in `tests/fiveHundred.test.ts`.
 
+### Daily board: a streak and friends boards (2026-12-07)
+
+A reason to come back to the daily Bridge board, without nagging, and a way
+to play it with friends.
+
+- **Streak.** Days in a row you've played, worked out from the results the
+  page already keeps (`data/dailyStreak.ts`), so there is no second record.
+  Playing counts, not winning. Every 7 days in a row bank a rest day (up to
+  2) that covers a missed day instead of ending the streak, and today never
+  counts against you until it's over. It shows on the result card (with the
+  last seven days as small squares), on the home screen's daily tile ("🔥 6
+  days in a row. Today's deal is waiting."), and at the end of the share line
+  from two days on. Nothing counts missed days or sends reminders.
+- **Friends boards.** "Start a friends board" on the result card gives an
+  invite link (`?daily&friends=CODE`); a friend who opens it sees who plays
+  there and joins with a name. Above the table, one line says who on your
+  boards has played today; on the result card, today's results best first,
+  the Monday-to-Sunday IMP table with each player's streak, and who is still
+  to play. Until you have played today, the board sends names only, never
+  scores, and the week leaves today out, so it can't spoil the deal. Only the
+  day's first, scored play is posted (never a replay), and the board keeps the
+  first result per player per day; joining mid-week brings the week's stored
+  results along.
+- **Worker.** One `DailyLeague` Durable Object per board (migration `v3`,
+  bound in both environments) behind `POST /api/daily/leagues`, `POST
+  …/:code/results` and `GET …/:code?day=&me=`: origin allowlist, a per-IP
+  limit, bodies capped and validated by the shared `src/wire/dailyLeague.ts`,
+  a board exists only once started (a guessed code is `404`), 50 players and
+  35 days of results per board. `docs/RUNBOOK.md` "Daily friends boards".
+- The board UI is its own lazy chunk (`FriendsBoard`, 2.6 KB gz), loaded only
+  when the build has a Worker. Budgets: main chunk 65 → 66 KB (the streak on
+  the home tile, +0.7), DailyApp 6 → 8 KB.
+
+Tests: `tests/ui/dailyStreak.test.ts` (streak, rest days, the week strip,
+day keys across DST, the home tile, the share line),
+`tests/worker/dailyLeague.test.ts` (the routes and the Durable Object:
+first result counts, no spoilers, the weekly table, member cap, pruning,
+limits, validators), `tests/ui/friendsBoard.test.tsx` (start, join from an
+invite, the peek line without scores, no double posts, against the real
+Worker routes).
+
 ### Five Hundred: the human can play when their partner declares (2026-12-07)
 
 A player reported Five Hundred hanging on the second deal: the legal cards lit

@@ -6,7 +6,7 @@
 // this page plays it, keeps a hand in progress across a reload (so a peek and a
 // reload is not a second try), and stores the day's result.
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { BiddingAgreements, Call, Card, CompletedTrick, SeatIndex } from '../core/types.js';
 import { bridge, bridgeImps } from '../games/bridge.js';
 import { mulberry32 } from '../modules/prng.js';
@@ -44,6 +44,9 @@ import {
   type DailyResult,
 } from './data/dailyBoard.js';
 import { groupFieldResults, type FieldRow } from './data/fieldResults.js';
+import { computeStreak, DAILY_RESULTS_KEY, DAYS_PER_REST, playedDays, streakText, type Streak } from './data/dailyStreak.js';
+import { weekMarks, type DayMark } from './data/dailyWeek.js';
+import { codeFromUrl, leagueBase } from './data/dailyLeague.js';
 import { pickRandomBotNames } from './data/names.js';
 import { ReferenceRunner } from './data/referenceRunner.js';
 import { loadState, type MatchSnapshot } from './data/persistence.js';
@@ -51,7 +54,7 @@ import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { useMatch } from './hooks/useMatch.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
 
-const RESULTS_KEY = 'trystero:daily:results';
+const RESULTS_KEY = DAILY_RESULTS_KEY;
 const PROGRESS_KEY = 'trystero:daily:progress';
 const SEATS = ['human', 'strategist', 'strategist', 'strategist'] as const;
 /** The field's tables are all Strategists, styled per table (bots/fieldStyles.ts). */
@@ -60,6 +63,11 @@ const AGREEMENTS: BiddingAgreements = { systems: ['sa', 'sa'] };
 const VIEWER: SeatIndex = 0;
 const SEAT_NAME = ['South', 'West', 'North', 'East'] as const;
 type Mode = 'scored' | 'done' | 'replay';
+/** The streak with its seven-day strip, for the result card. */
+type StreakView = Streak & { readonly week: readonly DayMark[] };
+
+// Friends boards: a chunk of their own, loaded only when the build has a Worker to keep them.
+const FriendsBoard = lazy(() => import('./components/FriendsBoard.js').then((m) => ({ default: m.FriendsBoard })));
 
 /** The display name the tester set (Settings → Network), or ''. */
 const remoteName = (): string => loadState()?.settings.remoteName.trim() ?? '';
@@ -149,9 +157,44 @@ export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
     };
   }, [deal, needField]);
 
+  // The streak, from the stored results (dailyStreak.ts); recomputed when a result lands.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `saved` changing means the stored results did
+  const streak = useMemo<StreakView>(() => {
+    const played = playedDays(store());
+    const s = computeStreak(played, deal.key);
+    return { ...s, week: weekMarks(played, deal.key, s) };
+  }, [deal.key, saved]);
+  // Friends boards live on the lobby Worker; a build without one doesn't offer them.
+  const base = useMemo(() => leagueBase(effectiveLobbyUrl(loadState()?.settings.lobbyUrl ?? '')), []);
+  const [invite, setInvite] = useState(() => codeFromUrl(window.location.search));
+  const [version, setVersion] = useState(0);
+  const allResults = useCallback(() => readJson<Record<string, DailyResult>>(RESULTS_KEY) ?? {}, []);
+  const friends = (view: 'peek' | 'full') =>
+    base === null ? null : (
+      <Suspense fallback={null}>
+        <FriendsBoard
+          base={base}
+          today={deal.key}
+          results={allResults}
+          streak={streak.current}
+          invite={invite}
+          version={version}
+          mode={view}
+          defaultName={remoteName()}
+          onInviteDone={() => {
+            setInvite(null);
+            window.history.replaceState(null, '', `${window.location.pathname}?daily${window.location.hash}`);
+          }}
+        />
+      </Suspense>
+    );
+
   return (
     <DailyTable
       key={mode}
+      streak={streak}
+      friendsPeek={friends('peek')}
+      friendsFull={friends('full')}
       deal={deal}
       names={names}
       snapshot={snapshot}
@@ -166,6 +209,7 @@ export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
         writeJson(RESULTS_KEY, { ...all, [r.key]: r });
         store()?.removeItem(PROGRESS_KEY);
         setSaved(r);
+        setVersion((v) => v + 1);
       }}
     />
   );
@@ -182,9 +226,15 @@ interface DailyTableProps {
   readonly onLeave: () => void;
   readonly onReplay: () => void;
   readonly onResult: (r: DailyResult) => void;
+  readonly streak: StreakView;
+  /** Above the table: an invite to join, or who on your boards has played today. */
+  readonly friendsPeek: ReactNode;
+  /** On the result card: the friends boards in full. */
+  readonly friendsFull: ReactNode;
 }
 
-function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, onReplay, onResult }: DailyTableProps) {
+function DailyTable(props: DailyTableProps) {
+  const { deal, names, snapshot, mode, saved, par, field, onLeave, onReplay, onResult, streak, friendsPeek, friendsFull } = props;
   const wide = useMediaQuery(WIDE_QUERY);
   // Tap-then-confirm on a touch screen (the daily board has no settings of its own).
   const coarse = useMediaQuery(COARSE_POINTER_QUERY);
@@ -283,6 +333,7 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, o
         </Header>
       }
       banners={
+        <>
         <p className="mb-3 text-center text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-dim)' }}>
           {mode === 'scored' ? "Today's deal, the same for everyone" : mode === 'done' ? 'Played today' : 'Replay, not scored'} ·
           dealer {SEAT_NAME[hand.dealer]} · vulnerable: {vulText} · scored against a field of bot tables
@@ -292,6 +343,8 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, o
             </button>
           )}
         </p>
+        {friendsPeek}
+        </>
       }
     >
       <TableLayout
@@ -355,6 +408,8 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, o
       {shown !== null && !dismissed && (
         <ResultCard
           r={shown}
+          streak={streak}
+          friends={friendsFull}
           {...(over ? { recap: <HandRecap hand={hand} playerNames={names} viewerSeat={VIEWER} /> } : {})}
           replay={mode === 'replay'}
           // Asked once, right after playing it (a reload's stored result isn't re-asked).
@@ -370,6 +425,8 @@ function DailyTable({ deal, names, snapshot, mode, saved, par, field, onLeave, o
 
 function ResultCard({
   r,
+  streak,
+  friends,
   onClose,
   onLeave,
   onReplay,
@@ -378,6 +435,8 @@ function ResultCard({
   ask,
 }: {
   readonly r: DailyResult;
+  readonly streak: StreakView;
+  readonly friends: ReactNode;
   /** The whole hand as dealt, once it has been played here. */
   readonly recap?: ReactNode;
   /** This result is from a replay: shown, not stored. */
@@ -388,7 +447,7 @@ function ResultCard({
   readonly onLeave: () => void;
   readonly onReplay: () => void;
 }) {
-  const line = shareLine(r, dailyUrl());
+  const line = shareLine(r, dailyUrl(), replay ? undefined : streak);
   const feedbackTo = ask ? feedbackEndpoint(effectiveLobbyUrl(loadState()?.settings.lobbyUrl ?? '')) : null;
   const good = r.imps > 0;
   const against = againstOf(r);
@@ -409,6 +468,7 @@ function ResultCard({
           {verdict(r.imps, against)}
         </div>
       </div>
+      {!replay && <StreakLine s={streak} />}
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt style={{ color: 'var(--t-text-dim)' }}>Played</dt>
         <dd>
@@ -449,6 +509,7 @@ function ResultCard({
           }}
         />
       )}
+      {friends}
       {recap}
       <p className="mt-3 text-xs" style={{ color: 'var(--t-text-fade)' }}>
         {against === 'field'
@@ -484,5 +545,52 @@ function ResultCard({
         A new board every day at midnight.
       </p>
     </Modal>
+  );
+}
+
+const MARK_STYLE: Record<DayMark, { readonly bg: string; readonly label: string }> = {
+  good: { bg: 'var(--t-gold-bright)', label: 'beat the field' },
+  close: { bg: 'var(--t-gold)', label: 'close' },
+  under: { bg: 'var(--t-border-mid)', label: 'under' },
+  rest: { bg: 'transparent', label: 'rest day' },
+  missed: { bg: 'transparent', label: 'not played' },
+  today: { bg: 'transparent', label: 'today, not played yet' },
+};
+
+/**
+ * The streak under the headline: days in a row, the best, rest days saved,
+ * and the last seven days as small squares (bright: beat the field; gold:
+ * close; grey: under; outlined: rest day; empty: not played).
+ */
+function StreakLine({ s }: { readonly s: StreakView }) {
+  if (s.total === 0) return null;
+  const bits = [
+    streakText(s) || 'A new streak starts today',
+    s.best > s.current ? `best ${s.best}` : '',
+    s.rests > 0 ? `${s.rests} rest day${s.rests === 1 ? '' : 's'} saved` : '',
+  ].filter((b) => b !== '');
+  return (
+    <div className="mt-3 text-center">
+      <div className="text-sm" style={{ color: 'var(--t-text-muted)' }}>
+        {bits.join(' · ')}
+      </div>
+      <div className="mt-1 flex justify-center gap-1" role="img" aria-label={`Last seven days: ${s.week.map((m) => MARK_STYLE[m].label).join(', ')}`}>
+        {s.week.map((m, i) => (
+          <span
+            key={i}
+            className="inline-block h-3 w-3 rounded-sm"
+            style={{
+              background: MARK_STYLE[m].bg,
+              border: m === 'rest' ? '1px dashed var(--t-gold)' : '1px solid var(--t-border-mid)',
+            }}
+          />
+        ))}
+      </div>
+      {s.current > 0 && s.current < DAYS_PER_REST && s.rests === 0 && (
+      <div className="mt-1 text-xs" style={{ color: 'var(--t-text-fade)' }}>
+        Every {DAYS_PER_REST} days in a row saves a rest day, so one missed day won't end it.
+      </div>
+      )}
+    </div>
   );
 }

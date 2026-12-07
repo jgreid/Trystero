@@ -247,6 +247,24 @@ note, status); reads and clears log `feedback-admin`. The store holds 20,000
 entries, then answers new ones `507` until it is cleared. A tester's id is a
 random per-browser tag, and their name is there only if they set one.
 
+## Daily friends boards
+
+Players of the daily Bridge board can start a **friends board** and share
+its link (`?daily&friends=CODE`). Each board is one `DailyLeague` Durable
+Object (migration `v3`, applied by the first deploy that has it; the
+`DAILY_LEAGUE` binding is in both environments). Nothing needs a secret.
+
+- A board keeps 35 days of results for at most 50 players; results older than
+  that are pruned as new ones arrive. One result per player per day: the
+  first, scored play (a second is `409`, which the page treats as done).
+- Until a player has posted today's result, the board answers them with
+  names only (who has played), never scores, and the weekly table leaves today
+  out, so the board can't spoil the deal.
+- Scores are computed in the browser and bounded by the Worker, not
+  re-played: a board is for people who know each other.
+- The tail shows `league-create` and `league-result` lines with the status.
+  There is no admin read route.
+
 ## Rolling back
 
 Redeploy an earlier tag: in the Deploy workflow's "Run workflow" dialog, pick

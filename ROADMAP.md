@@ -478,8 +478,12 @@ game PR second.
   and the Strategist's bidding by simulation (+0.26 IMPs a board). Open: signals
   on discards and suit preference, simulation in competitive decisions
   (doubles, sacrifices), grand slams.
-  Open: matchpoints over the same field, a leaderboard (needs the Worker), a
-  streak, the DD table after play; sharing a player's own bid card with the
+  *Daily streak and friends boards shipped 2026-12-07:* the daily board keeps
+  a streak (playing counts, not winning; every 7 days in a row bank a rest day
+  that covers a missed one) and friends boards: start one, send the link, and
+  see each other's results on the day's deal once you've played it, plus a
+  Monday-to-Sunday IMP table (`DailyLeague` Durable Object).
+  Open: matchpoints over the same field, the DD table after play; sharing a player's own bid card with the
   other humans at a remote table (needs a wire field); personas at the
   player's own table (today only the field's tables use them); transfers and
   Stayman over 2NT, cue-bid control showing, Michaels / Unusual 2NT; the

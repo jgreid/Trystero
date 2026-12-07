@@ -36,13 +36,17 @@ const BUDGETS: readonly Budget[] = [
   // budget leaves room for a minor React release, not another major.
   { pattern: /^vendor-react-.*\.js$/, maxKbGz: 75, description: 'React runtime (vendor)' },
   // Our code on the first-paint path: ~51 KB gz at the React 19 split (it was
-  // ~110 KB with React inside, which is why the budget used to be 110).
-  { pattern: /^index-.*\.js$/, maxKbGz: 65, description: 'Main entry chunk (app code)' },
+  // ~110 KB with React inside, which is why the budget used to be 110). 64.6
+  // before the daily streak on the home tile (2026-12-07), 65.3 after: 66.
+  { pattern: /^index-.*\.js$/, maxKbGz: 66, description: 'Main entry chunk (app code)' },
   // ~5.0 KB gz in CI; a deployed build inlines VITE_LOBBY_URL and keeps the
   // network tab's deployed branch, which put it 0.01 KB over a 5 KB budget and
   // failed the deploy of 2026-12-05. Budget what the deploy builds.
   { pattern: /^SettingsModal-.*\.js$/, maxKbGz: 6, description: 'Settings modal (lazy)' },
-  { pattern: /^DailyApp-.*\.js$/, maxKbGz: 6, description: 'Daily Bridge board page (lazy)' },
+  // 4.7 KB gz before the streak strip and friends-board wiring (2026-12-07), 6.6 after.
+  { pattern: /^DailyApp-.*\.js$/, maxKbGz: 8, description: 'Daily Bridge board page (lazy)' },
+  // ~2.6 KB gz when it was added (2026-12-07); loaded only with a lobby Worker.
+  { pattern: /^FriendsBoard-.*\.js$/, maxKbGz: 4, description: 'Daily friends boards (lazy)' },
   { pattern: /^ReplayViewer-.*\.js$/, maxKbGz: 4, description: 'Replay viewer (lazy)' },
   { pattern: /^TournamentSummary-.*\.js$/, maxKbGz: 4, description: 'Tournament summary (lazy)' },
   // The Strategist's Bridge card play (PIMC + the double-dummy solver + the

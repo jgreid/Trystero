@@ -9,11 +9,30 @@ import { GameLibrary } from './GameLibrary.js';
 import { Modal } from './Modal.js';
 import { TESTING_GUIDE_URL, reportTarget } from '../../data/reportProblem.js';
 import { BUILT_IN_REPORT_TO } from '../../data/buildConfig.js';
+import { computeStreak, dailyKey, playedDays, streakText } from '../../data/dailyStreak.js';
 
 // The tester guide lives in the repository, so it is linked only from a build
 // that reports to GitHub (a deployment for friends of a private repository
 // sets VITE_REPORT_TO and would otherwise link a 404).
 const SHOW_TESTER_GUIDE = reportTarget(BUILT_IN_REPORT_TO).kind === 'github';
+
+/**
+ * The daily tile's second line: the pitch until you've played one, then your
+ * streak and whether today's deal is still waiting. An invitation, not a
+ * warning: nothing here counts days missed.
+ */
+export function dailyTileText(now: Date = new Date()): string {
+  let storage: Storage | null = null;
+  try {
+    storage = window.localStorage ?? null;
+  } catch {
+    /* blocked: the pitch */
+  }
+  const s = computeStreak(playedDays(storage), dailyKey(now));
+  if (s.total === 0) return 'One deal for everyone, played with the bots and scored against a field of bot tables. Share how you did.';
+  if (s.playedToday) return `${streakText(s) || 'Played today'}. A new deal at midnight.`;
+  return s.current > 0 ? `${streakText(s)}. Today's deal is waiting.` : "Today's deal is waiting. One a day, the same for everyone.";
+}
 
 export function PickerStage({
   onSelect,
@@ -84,7 +103,7 @@ export function PickerStage({
             Today's Bridge board
           </span>
           <span className="mt-0.5 block text-sm" style={{ color: 'var(--t-text-muted)' }}>
-            One deal for everyone, played with the bots and scored against par. Share how you did.
+            {dailyTileText()}
           </span>
         </a>
       )}

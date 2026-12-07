@@ -9,6 +9,9 @@
 //   POST /api/feedback                             → 204 (a tester's thumbs up/down, src/wire/feedback.ts)
 //   GET  /admin/feedback[?format=csv][&game=X]     → summary + entries, or CSV (Bearer ADMIN_TOKEN)
 //   DELETE /admin/feedback                         → 204, every entry gone (Bearer ADMIN_TOKEN)
+//   POST /api/daily/leagues                        → { code } (start a friends board, src/wire/dailyLeague.ts)
+//   POST /api/daily/leagues/:code/results          → 204 (a day's first, scored result; 409 if already posted)
+//   GET  /api/daily/leagues/:code?day=D&me=T       → LeagueStandings (names only until T has played D)
 //
 // `bots` (0–3, default 0) reserves seats for server-side bot fill: the DO
 // seats that many bots after the first human joins, so a lone browser can
@@ -35,11 +38,25 @@
 // back needs ADMIN_TOKEN, like purge; the UI's `?feedback` page does that
 // read for Jeff (docs/RUNBOOK.md "Playtest feedback").
 //
+// Friends boards: the daily Bridge board's private leaderboards, one
+// DailyLeague Durable Object per board code. Same origin allowlist, a per-IP
+// rate limit and a body cap; the shapes and their validation are shared with
+// the UI in src/wire/dailyLeague.ts.
+//
 // Logs (D6): one structured line per create-match and per upgrade (see
 // log.ts); the room logs sockets and handshakes. docs/RUNBOOK.md reads them.
 
 import { MatchRoom, parseBotCount } from './MatchRoom.js';
 import { FeedbackLog } from './FeedbackLog.js';
+import { DailyLeague } from './DailyLeague.js';
+import {
+  LEAGUE_CODE_RE,
+  MAX_LEAGUE_BODY_BYTES,
+  dayAcceptable,
+  leagueCode,
+  parseLeagueCreate,
+  parseLeagueResult,
+} from '../../src/wire/dailyLeague.js';
 import {
   MAX_FEEDBACK_BODY_BYTES,
   feedbackCsv,
@@ -51,12 +68,14 @@ import { gameById } from '../../src/games/index.js';
 import { MAX_IDENTITY_LENGTH } from '../../src/wire/types.js';
 import { logEvent, playerTag } from './log.js';
 
-export { MatchRoom, FeedbackLog };
+export { MatchRoom, FeedbackLog, DailyLeague };
 
 export interface Env {
   readonly MATCH_ROOM: DurableObjectNamespace;
   /** The playtest feedback store (FeedbackLog.ts). Unbound, the feedback routes 404. */
   readonly FEEDBACK_LOG?: DurableObjectNamespace;
+  /** Friends boards for the daily Bridge board (DailyLeague.ts). Unbound, the league routes 404. */
+  readonly DAILY_LEAGUE?: DurableObjectNamespace;
   /**
    * Comma-separated origin allowlist (e.g. "https://app.example,https://staging.example").
    * CORS echoes only allowlisted origins and the WS upgrade rejects others
@@ -185,6 +204,12 @@ export const upgradeLimiter = new RateLimiter(UPGRADE_LIMIT, UPGRADE_WINDOW_MS);
 /** Feedback posts per IP per minute: a thumb and a note per hand is two; a household is a few. */
 export const FEEDBACK_LIMIT = 20;
 export const feedbackLimiter = new RateLimiter(FEEDBACK_LIMIT, 60_000);
+/** Friends-board requests per IP per minute: a page load reads one board, a play posts one result. */
+export const LEAGUE_LIMIT = 30;
+export const leagueLimiter = new RateLimiter(LEAGUE_LIMIT, 60_000);
+/** The /api/daily/leagues[/:code[/results]] route pattern. */
+export const LEAGUE_PATH_RE = /^\/api\/daily\/leagues(?:\/([^/]+)(\/results)?)?$/;
+
 /** The one FeedbackLog instance's name. */
 export const FEEDBACK_LOG_NAME = 'feedback';
 
@@ -228,6 +253,11 @@ export default {
 
     if (path === '/admin/feedback') {
       return handleFeedbackAdmin(url, request, env, cors);
+    }
+
+    const league = LEAGUE_PATH_RE.exec(path);
+    if (league !== null) {
+      return handleLeague(request, env, cors, league[1], league[2] !== undefined, url);
     }
 
     const parsed = parseMatchPath(path);
@@ -480,6 +510,79 @@ async function handleFeedbackAdmin(
     });
   }
   return jsonResponse({ summary: summarizeFeedback(entries), entries }, 200, cors);
+}
+
+/**
+ * The friends-board routes: start a board (POST /api/daily/leagues), post a
+ * day's result (POST …/:code/results), read the standings (GET …/:code).
+ */
+async function handleLeague(
+  request: Request,
+  env: Env,
+  cors: Record<string, string>,
+  code: string | undefined,
+  results: boolean,
+  url: URL,
+): Promise<Response> {
+  const store = env.DAILY_LEAGUE;
+  if (store === undefined) return new Response('not found', { status: 404, headers: cors });
+  if (code !== undefined && !LEAGUE_CODE_RE.test(code)) return new Response('bad code', { status: 404, headers: cors });
+  const wantMethod = code === undefined || results ? 'POST' : 'GET';
+  if (request.method !== wantMethod) return new Response('method not allowed', { status: 405, headers: cors });
+  if (!isOriginAllowed(request.headers.get('Origin'), env)) {
+    return new Response('forbidden origin', { status: 403, headers: cors });
+  }
+  if (!leagueLimiter.hit(clientIp(request))) {
+    return new Response('rate limited', { status: 429, headers: { ...cors, 'Retry-After': '60' } });
+  }
+  const stubFor = (c: string) => store.get(store.idFromName(`league:${c}`));
+  const ray = request.headers.get('CF-Ray');
+
+  if (wantMethod === 'GET') {
+    const day = url.searchParams.get('day') ?? '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return new Response('bad day', { status: 400, headers: cors });
+    const me = url.searchParams.get('me');
+    const q = new URLSearchParams({ code: code!, day, ...(me !== null && /^[A-Za-z0-9_-]{8,64}$/.test(me) ? { me } : {}) });
+    const res = await stubFor(code!).fetch(new Request(`https://do/board?${q.toString()}`));
+    return new Response(res.body, { status: res.status, headers: { ...cors, 'Content-Type': 'application/json' } });
+  }
+
+  const declared = Number(request.headers.get('Content-Length') ?? 0);
+  if (declared > MAX_LEAGUE_BODY_BYTES) return new Response('too large', { status: 413, headers: cors });
+  const text = await request.text();
+  if (text.length > MAX_LEAGUE_BODY_BYTES) return new Response('too large', { status: 413, headers: cors });
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return new Response('bad json', { status: 400, headers: cors });
+  }
+
+  if (code === undefined) {
+    const parsed = parseLeagueCreate(body);
+    if (!parsed.ok) return new Response(parsed.error, { status: 400, headers: cors });
+    // A fresh code; a collision (1 in 2^40 per board) just draws again.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const fresh = leagueCode(crypto.getRandomValues(new Uint8Array(8)));
+      const res = await stubFor(fresh).fetch(
+        new Request('https://do/init', { method: 'POST', body: JSON.stringify(parsed.value) }),
+      );
+      if (res.status === 409) continue;
+      logEvent('league-create', { ray, status: res.status });
+      if (!res.ok) return new Response('could not start the board', { status: 500, headers: cors });
+      return jsonResponse({ code: fresh, name: parsed.value.name }, 200, cors);
+    }
+    return new Response('could not start the board', { status: 500, headers: cors });
+  }
+
+  const parsed = parseLeagueResult(body);
+  if (!parsed.ok) return new Response(parsed.error, { status: 400, headers: cors });
+  if (!dayAcceptable(parsed.value.day, Date.now())) return new Response('day out of range', { status: 400, headers: cors });
+  const res = await stubFor(code).fetch(
+    new Request('https://do/result', { method: 'POST', body: JSON.stringify(parsed.value) }),
+  );
+  logEvent('league-result', { ray, status: res.status });
+  return new Response(res.ok ? null : await res.text(), { status: res.ok ? 204 : res.status, headers: cors });
 }
 
 /** Constant-time string comparison (length leaks; content does not). */
