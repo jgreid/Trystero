@@ -50,6 +50,22 @@ export const mustFollowLeadWith =
   };
 
 /**
+ * Follow suit; a player who cannot must play a trump if they hold one, and
+ * only with neither may discard (Romanian Whist, pagat.com/exact/romwhist.html).
+ */
+export const mustFollowLeadOrTrump: LegalMoveRule = (state, seat) => {
+  const hand = handOf(state, seat);
+  const lead = leadSuitOrNull(state);
+  if (!lead) return hand;
+  const followers = hand.filter((c) => c.suit === lead);
+  if (followers.length > 0) return followers;
+  const trump = state.trump.suit;
+  if (trump === null) return hand;
+  const trumps = hand.filter((c) => c.suit === trump);
+  return trumps.length > 0 ? trumps : hand;
+};
+
+/**
  * Pitch: follow suit or trump. A player holding the suit led must play it or
  * a trump (trumping is allowed even when able to follow); with none of the
  * suit led, anything goes. A trump lead must simply be followed.

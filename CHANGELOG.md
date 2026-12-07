@@ -12,7 +12,7 @@ argument go in the PR description, not here.
 
 ### Pitch (Setback): High, Low, Jack and Game (2026-12-07)
 
-A new game, the fifteenth: the American descendant of All Fours, in the
+A new game, the eighteenth: the American descendant of All Fours, in the
 partnership form pagat.com sets out. Four players, six cards each from a full
 pack. One round of bidding from the dealer's left: 2, 3, 4 or Smudge, each
 higher than the last; the dealer speaks last, may steal the bid by matching
@@ -41,7 +41,7 @@ only on a hand where it made its own bid.
     on a side-suit lead as a void (the bots' sampled deals depend on it).
   - A def may put the match scores on the hand (`HandState.standing`, public
     and projected on both views), beside the house rules Black Maria put
-    there. Wire v10.
+    there. Wire v11.
 - **Bots.** A lazy kit (`bots/pitchBot.ts`): the bid from an estimate of the
   four points in the hand's best suit, with thresholds read off 12,000 played
   hands (`bench/pitch-calibrate.ts`) and checked by duplicate self-play
@@ -76,6 +76,301 @@ rows in `tests/botTrajectory.test.ts` (every existing row unchanged),
 `tests/wire/pushSize.test.ts` and `tests/botKits.test.ts`, the e2e games
 spec, two bench gate rows and `lab/baselines/pitch.json`.
 
+
+### Romanian Whist and Contract Whist: two new games (2026-12-07)
+
+Two exact-bidding games that reuse what Oh Hell's series brought (a match
+counted in hands, the hook, a turned trump). Sixteen games in all.
+
+- **Romanian Whist** (`src/games/romanianWhist.ts`), as pagat.com gives it
+  for four: 32 cards (ace to seven); 24 hands, four of one card each, then
+  two to seven, four of eight, and back down; a turned trump, and none on
+  the eight-card hands, which deal the pack out; the hook; a player who
+  cannot follow suit must trump (`mustFollowLeadOrTrump`); an exact bid
+  scores 5 plus the bid, a miss loses a point a trick over or under. Match
+  lengths: 24 hands, or 15 (one hand of each size). House rule, off: "Eights
+  first", the 8-1-8 order pagat lists as reducing luck.
+- **Contract Whist** (`src/games/contractWhist.ts`), the British game after
+  Arnold's Chambers Card Games: 13 hands, seven cards down to one and back,
+  a turned trump, the hook, a point a trick plus 10 for the exact bid. By
+  the book that is Oh Hell's seven-card series under its British name, so
+  the two things British tables do differently are house rules, both off:
+  "Trumps in rotation" (hearts, clubs, diamonds, spades, no card turned) and
+  "Only exact bids score" (10 + the bid or nothing). Match lengths: 13 hands
+  or 7 (down only).
+- Seams: `BiddingProtocol.payoff` takes the hand's house rules, so the
+  Forecaster's bid chooser prices a bid under the scoring actually in force;
+  `CardRanking.mustTrumpWhenVoid` lets card memory (and so every
+  determinizing bot) read a plain discard as "no trumps either"; the match
+  runner's `MatchOptions.houseRules`. `Table` asks the def whether a game
+  has bids instead of listing game ids.
+- Measured (Lab, 60 matches, four Tacticians, 95% intervals; baselines
+  recorded). Romanian Whist: Random 14.4% ± 3.9%, Tactician 24.8% ± 4.7%,
+  Forecaster 32.4% ± 5.2% of hands; 4.3 ± 0.8 lead changes a match; the
+  dealer wins 21.3% of hands against 27.6% for the best seat (the hook),
+  evened out by 24 rotating deals. The Lab samples a match's opening hands,
+  which here are one card each, so its skill spread (18%) and replay luck
+  (100%) describe those hands only: with "Eights first" the same measures
+  read 31.7% and 17.5%. Contract Whist: Random 13.3% ± 3.7%, Tactician 28.1%
+  ± 4.9%, Forecaster 42.0% ± 5.4%; seat edge 0.6%; 2.7 ± 0.5 lead changes.
+  Bots hit their bid on 54% (Tactician) and 65% (Forecaster) of Romanian
+  Whist hands, 51% and 61% in Contract Whist (40 to 200 matches). The
+  Forecaster is the recommended opponent in Romanian Whist. The Tactician's
+  dedicated exact-bid style was tried for Romanian Whist and not kept (hit
+  rate 53.0% vs 54.1%, 200 matches).
+- Bench gate: four new rows (Romanian and Contract, Tactician vs Random and
+  Forecaster vs Tactician), 33 in all; the CI matrix runs them. The Spades,
+  Knockout, Five Hundred and Sloppy Seconds rows were re-run after this
+  review's rule changes and all sit inside their recorded baselines.
+- Bundle budgets: the reference-table worker 30 → 33 KB gz (31.4 now; it
+  carries the engine and every game, and went over with Five Hundred's
+  misère) and the Rules tab's sources chunk 8 → 10 (8.1 now). Both are lazy
+  and off the first-paint path; the main chunk is unchanged at 93%.
+- Tests: `tests/romanianContractWhist.test.ts` (20): both series and their
+  short forms, the trump rules, the duty to trump, card memory, both
+  scorings, both house rules, whole matches by every bot, the wire.
+
+### Five Hundred: misère, open misère, and the joker's lead at no-trumps (2026-12-07)
+
+Canonical-rules review, against pagat.com's Australian four-player rules.
+
+- **Misère**: a bid to lose every trick at no-trumps, playing alone. Worth
+  250; it outranks every bid of seven and is outranked by every eight, and
+  may be bid only after someone has bid seven. **Open misère**: the same
+  with the bidder's hand face up after the first trick; worth 500, ranked
+  between 10♦ and 10♥, biddable at any time. Made by taking no tricks, lost
+  by taking any; the defenders score nothing either way. Rank and value now
+  differ, so the auction compares `callRank` and scores `callValue`.
+- **The partner sits out.** `AuctionProtocol.sitsOut` names the seat; the
+  engine sets its cards aside when the auction closes and marks it out of
+  the hand (`seatsInPlay`), so the hand is played three-handed like a
+  Knockout Whist hand with a seat gone. Scoring counts tricks from the
+  tricks themselves (they are three cards each). `exposedAfterFirstTrick`
+  turns an open misère face up (`exposedSeat`, as Ninety-Nine's reveal).
+- **The joker at no-trumps.** Led, it names the suit the others must follow,
+  one not led before (`GameDef.namedLead`; the play move takes `named`, and
+  a move that names nothing gets the def's first choice, so rollouts and
+  fallbacks never need to know). Once all four suits have been led it may
+  be led only to the last trick. In a misère a player with none of the suit
+  led must play it. The dock asks the leader which suit.
+- **Bots.** They count a hand's dangerous cards (`misereDanger`: the i-th
+  lowest card of a suit is safe at about 6 + 2i) and bid misère when the
+  measured chance is 60% or better, open misère only on a hand with nothing
+  to attack; they throw the joker and the worst cards into the kitty, play
+  the contract to lose, and defend it as they defend a Spades nil.
+  `bench/five-hundred-misere.ts` (3,000 forced misères, Tactician): made
+  with 0 dangerous cards 13 of 13, 1: 78% ± 13%, 2: 73% ± 8%, 3: 53% ± 6%,
+  6 or more: 21% ± 2%; the Forecaster's 500 agree. In 300 Tactician
+  matches a misère was played on 6.6% of hands (172 of 2,596; 26 open) and
+  made 71%. An earlier bar let the bots open an open misère on a fifth of
+  all hands.
+- Lab (60 matches): Five Hundred matches its baseline (6.8 ± 0.9 hands a
+  match, skill spread 58.8%).
+- Not done: the contractor naming the joker's suit before the first lead,
+  and ending a beaten misère early; both are on the Rules tab.
+- Wire v9: `misere` on a bid call, the standing bid and the contract,
+  `named` on the play move.
+- Tests: `tests/fiveHundredMisere.test.ts` (ranking and when each may be
+  bid, the three-handed play, exposure, scoring, the joker rules, the bots,
+  the schema).
+
+### Spades: blind nil as a house rule, and bots that attack a nil (2026-12-07)
+
+Canonical-rules review. pagat.com: "Some players allow a bid of Blind nil",
+"usually ... only by a player whose side is losing by at least 100 points",
+±200, the bidder and partner exchange two cards.
+
+- **House rule "Blind nil"**, off by default (Settings → Game). When a side
+  is at least 100 behind as the hand is dealt, each of its seats may bid nil
+  before looking: `HandState.blind` marks who is offered it (`open`), who
+  bid it (`declared`) and how far behind each side is. A seat still offered
+  it is shown no cards (`projectHandFor` sends an empty hand; `HandFan`
+  keeps them face down in local play) and answers with a bid move carrying
+  `blind: 'declare'` or `'look'`; looking is a move, so a remote client
+  cannot peek first, and keeps the seat on turn. A blind bid is recorded as
+  the protocol's blind bid (`BiddingProtocol.blind`, 0 here).
+- **The exchange** is a passing phase after the bidding that only the blind
+  nil bidder and their partner take part in (`PassingProtocol.passers`;
+  `direction` now sees the hand, and is `'none'` when nobody bid blind, so
+  every other hand goes straight to play). Both choose their two cards at
+  once: a simplification of "the bidder passes, partner answers", said so
+  on the Rules tab.
+- **Why it is off by default.** With the exchange, four Tacticians made a
+  blind nil 75% of the time (399 of 534). Now that they attack a nil it is
+  62% (425 of 682), still a strong catch-up rule rather than a long shot:
+  a side bidding it whenever 100 behind beat a side that never does in 242
+  of 300 matches (177 of 300 with neither bidding it). Bots bid it only
+  when 200 or more behind (`botHints.blindBidWhenBehind`), where it is
+  about neutral (194 of 300).
+- **Bots attack an opponent's nil** (`trickMaximizeChoose`, through
+  `PartnershipStatus.opponentNilAlive`): lead low in a suit the nil bidder
+  holds, stay under a trick they are winning, go low when they are still to
+  play. 400 matches against the old play, sides swapped: 57.0% ± 4.9%.
+  Logged in `lab/bot-experiments.md`, with the low-trump lead that was
+  tried and reverted.
+- The driver answers a blind offer for every bot (`blindAnswer`), the
+  fallback move looks, rollouts look, and a def may suggest a pass
+  (`PassingProtocol.suggest`: the nil bidder sheds its top spades, the
+  partner gives its lowest side cards). `DealContext` carries the match's
+  scores and target. The bid move's schema takes `blind`; wire v9.
+- Lab: Spades matches its baseline (the rule is off by default).
+- Tests: `tests/spadesBlindNil.test.ts` (offer, hidden hand, bid, look,
+  exchange, score, bots, schema).
+
+### Knockout Whist and Sloppy Seconds follow their published rules (2026-12-07)
+
+Canonical-rules review. Both keep the old rule as a house rule (Settings →
+Game; local play only, as with every house rule).
+
+- **Knockout Whist: one dog's life for the table.** The standard game
+  (pagat.com) gives a dog's life only to the first player to take no tricks,
+  or to each of them if several blank on that hand; after that a blank is
+  out. Ours gave every player their own. `KnockoutAux.dogGiven` records that
+  the table's has gone. House rule **"A dog's life for everyone"** is the
+  old game. Lab, 60 matches each: 5.97 ± 0.25 hands a match (6.22 ± 0.21
+  with the house rule), skill spread 11.6% (12.9%); nothing else moves
+  outside its interval. The tie rule (trump turned, the tied player who won
+  a trick last leads) stays: the standard cut for it handed one seat the
+  last hand 85% of the time (balance pass, 2026-12-05).
+- **Sloppy Seconds: every hand scores at least 5.** The published rule gives
+  anyone under five points a score of five, a blank hand included; ours left
+  a blank hand at 0. `minimumFloor(floor, rule)` takes the house rule that
+  keeps a blank at 0 (**"A blank hand scores nothing"**), and the
+  lookahead bot's potential reads the same rule. Lab, 60 matches: 8.07 ±
+  0.34 hands a match (8.37 ± 0.16 before), skill spread 18.5% (24.4%
+  before: the floor hands the weakest seat five points on its worst hands),
+  comebacks 8.3% ± 7.1% (1.7% ± 1.7%).
+- Tests: `tests/knockoutWhist.test.ts` (a later first blank is out; a shared
+  first blank; the house rule), `tests/scoring.test.ts` (the floor with and
+  without the rule).
+
+### Hearts: the shooter's choice, and the jack of diamonds as an option (2026-12-07)
+
+Canonical-rules review. The standard rule (pagat.com) lets a player who takes
+all 26 either add 26 to each opponent or take 26 off their own score; ours
+always added.
+
+- **The choice is made for the shooter.** Adding is the better play every
+  time but one: when it would end the match with the shooter not on the
+  lowest score. Then 26 comes off the shooter instead and the match goes on
+  (`heartsMoonChoice`, a `finalizeMatch` hook; the hand it happened in is on
+  `match.aux.moonOffOwn`). No extra tap, and nobody loses a match by shooting
+  the moon. The hand summary's ribbon and "hand" row say which happened.
+- **House rule "Jack of diamonds −10"** (Omnibus Hearts, off by default):
+  the J♦ takes 10 off whoever wins it; a moon is still the 13 hearts and
+  the Q♠. Settings → Game.
+- **A hand knows its house rules.** `HandState.houseRules` is stamped at the
+  deal when any rule is on (absent otherwise, so nothing changes for a
+  default match), which is how a scoring stage reads one. It is projected on
+  the seat and spectator views and restored by reconstruction: **wire v9**
+  (also the new `cutthroatWhist` game id).
+- "No points on the first trick" stays the default: Pagat lists it as a
+  variant, but it is what nearly every computer Hearts plays.
+- Lab (60 matches): Hearts matches its baseline, since the choice only
+  bites on a match's last hand.
+- Tests: `tests/hearts.test.ts` (the three moon cases, the rule's scoring,
+  the hand's rules on views and through reconstruction).
+
+### Oh Hell and Wizard are series of hands of changing size (2026-12-07)
+
+Canonical-rules review (Jeff: "make the full changing-hand-size series the
+default, with a short game clearly offered up front, and keep the 7-card
+game as a quick variant").
+
+- **Oh Hell** plays the standard four-player series: ten cards each, down one
+  a hand to a single card, and back up to ten (19 hands). Scoring is the most
+  widespread one (pagat.com): a point a trick, made or not, plus 10 for
+  taking exactly your bid (it was 10 × bid + 10, nothing for a miss). The
+  hook stays; it is standard. The highest total after the last hand wins.
+  Match lengths: 19, 13 (seven cards down to one and back) and 10 (ten down
+  to one).
+- **Wizard** plays the published game: fifteen rounds of 1 to 15 cards. A
+  Wizard turned for trump now lets **the dealer choose the suit** (it was
+  picked for them: their longest suit) in the engine's trump-selection phase
+  with the dealer as namer, and the bidding follows; a Jester turned, or the
+  last round's empty stock, means no trump. Match lengths: 15, and a short
+  game of 8 (every other round: 1, 3, … 15 cards).
+- **"Seven cards every hand"** is a house rule in both games (Settings →
+  Game): the old deal, for however many hands the match length says.
+- **The short game is offered up front.** A game that describes its lengths
+  (`GameDef.describeMatchLength`) shows "How long? Short / Medium / Full
+  game" on its intro, with a line saying what the choice deals; Settings →
+  Game shows the same line under the length buttons.
+- **Engine seams**, none of them keyed on a game id: `GameDef.handSize` takes
+  the match's shape (`MatchShape`: its length and house rules), so a series
+  can depend on the length chosen; a namer's trump call goes on to the
+  bidding in a game that bids (`def.bidding`), and to play otherwise;
+  `matchHands` keeps a points target left in a saved or remote match from
+  before the change (100, 200) from becoming a hundred-hand match (it plays
+  the default length). Both games now set `matchLength: 'hands'`.
+- **"Board" is Bridge's word.** A match that counts hands reads "hand 3 of
+  19" outside Bridge (`handNoun`): the badge, the goal bar's last-hands
+  line, the Continue card and Settings.
+- **The hand summary loads lazily** in local play: it was on the main chunk,
+  which this work pushed 0.1 KB over its 66 KB budget; split out, the main
+  chunk is 60 KB and the summary 6 KB (new budget line).
+- **Lab** (60 matches, four Tacticians; ± is the 95 % interval). Oh Hell: a
+  match is 19 hands and 100 tricks (was 8.8 hands of seven, 62 tricks), so
+  it moves from "quick" to "medium"; Random beside three Tacticians wins
+  14.3 % ± 4.0 % of hands (fair 25 %), the Forecaster 43.1 % ± 5.7 %; the
+  same seat wins every replay of a deal 28.3 % ± 8.1 % of the time; seat
+  edge 2.1 %; 4.4 ± 0.8 lead changes a match. Wizard: 15 rounds and 120
+  tricks (was 16.9 hands of seven: the old race to 200 often ran to the hand
+  cap, every seat driven negative by misses); Random 11.8 % ± 3.6 %, the
+  Forecaster 43.4 % ± 5.7 %; seat edge 1.4 %; 4.7 ± 0.5 lead changes. Both
+  baselines re-recorded on purpose.
+- **Bench gate.** The six Oh Hell and Wizard rows now draw the hand number
+  over the whole series (`handCycle`) and were re-recorded at the gate's own
+  settings (500 hands × 3 seeds): Oh Hell Tactician vs Random 44.4 % (was
+  25.3 on seven-card hands under the old scoring), Forecaster vs Tactician
+  39.0 %, Strategist vs Tactician 36.9 %; Wizard 43.8 %, 47.1 %, 43.5 %.
+- Tests: `tests/seriesGames.test.ts` (the series each length names, the
+  seven-card rule, a match ending after its last hand, the scoring, Wizard's
+  turned card and the dealer's choice through bots and the wire, the stale
+  target guard), `tests/ui/introLength.test.tsx` (the chooser on the intro),
+  and the Oh Hell cases in `tests/scoring.test.ts`, `tests/engine.test.ts`,
+  `tests/botMove.test.ts`, `tests/engineHardening.test.ts`; the Oh Hell and
+  Wizard rows of `tests/botTrajectory.test.ts` re-recorded.
+
+### Whist is the classic partnership game; the old game stays as Cutthroat Whist (2026-12-07)
+
+Canonical-rules review, first default change (Jeff: "make partnership Whist
+the default and keep today's game as a renamed variant").
+
+- **Whist** (`whist`) is now what the books call Whist: two fixed
+  partnerships, the dealer's last card turned for trump, and the side with
+  more than six tricks scoring a point for each trick over six
+  (`whistOddTricks`). Game is 7, the American custom, with 5 (English short
+  whist) and 10 (long whist) as presets. Honours are not scored. The search
+  bots are paid their side's trick count (`whistSeatReward`), not the
+  odd-trick score, which is 0 for anything up to six tricks; the Tactician
+  already plays for a partner wherever `partnerships` is declared.
+- **Cutthroat Whist** (`cutthroatWhist`, a new game id) is the game `whist`
+  used to be, rule for rule: no partners, a point a trick, first to 30. Its
+  bot trajectories match the old `whist` rows hash for hash, the four bench
+  gate "Whist:" rows now measure it against their unchanged baselines, and
+  engine tests that used Whist as "the plainest game" use it.
+- **A saved or remote `whist` match made before this change** is a
+  partnership match from its next hand on; a friend's room for `whist` plays
+  the partnership game.
+- **Lab** (60 matches, four Tacticians; ± is the 95 % interval). Whist to 7:
+  5.6 ± 0.4 hands a match (was 8.1 to 30 tricks), so it moves to "quick" on
+  the home filters; Random beside three Tacticians wins 28.7 % ± 5.7 % of
+  hands against a fair 50 %, the Forecaster 50.0 % ± 6.3 % (no better than
+  the Tactician's 52.5 % ± 6.3 %, so the Tactician stays the recommended
+  bot); the dealer's side wins 60.6 % of hands (it holds the turned trump),
+  which the rotating deal evens out over a match; 25 % ± 11 % of matches are
+  won from behind at halfway. Baselines recorded for both games
+  (`lab/baselines/whist.json` re-recorded on purpose, `cutthroatWhist.json`
+  new).
+- **UI.** The goal bar counts a side's tricks toward seven and says when it
+  is scoring; the hand story names the card that took a side past six. New
+  catalog and Rules-tab entries for both games; the "Where this table
+  differs" list for Whist is down to honours and the rubber.
+- Tests: `tests/whist.test.ts` (odd tricks, the match, the reward, Cutthroat
+  Whist), the Whist cases in `tests/ui/moments.test.ts`, re-recorded rows in
+  `tests/botTrajectory.test.ts`, `tests/wire/pushSize.test.ts`, and the e2e
+  game list.
 ### Black Maria: the British Hearts for three (2026-12-07)
 
 A new game. Three players, 51 cards (no 2♣), seventeen each; everyone passes

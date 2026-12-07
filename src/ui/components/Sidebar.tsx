@@ -3,6 +3,8 @@
 // Extra panels (the local shortcuts legend) go in as children.
 
 import type { ReactNode } from 'react';
+import { matchShape } from '../../core/engine.js';
+import { handNoun } from '../data/handNoun.js';
 import type { BiddingAgreements, GameDef, HandState, MatchState, SeatIndex } from '../../core/types.js';
 import { playingSeats } from '../../core/types.js';
 import { scoreboardKind, type GameId } from '../data/gameCatalog.js';
@@ -39,6 +41,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
   const auxBags = (match.aux as { readonly bags?: readonly number[] } | undefined)?.bags;
   const bags: readonly [number, number] | null =
     auxBags ? [auxBags[0] ?? 0, auxBags[1] ?? 0] : gameId === 'spades' ? [0, 0] : null;
+  const shape = matchShape(def, match);
   return (
     <aside className={className}>
       {/* Bridge: the contract, each side's tricks and vulnerability, first. */}
@@ -77,10 +80,11 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
         handNumber={hand.handNumber}
         targetScore={match.targetScore}
         lowScoreWins={def.lowScoreWins}
-        currentHandSize={def.handSize(hand.handNumber)}
-        handSizeVaries={def.handSize(1) !== def.handSize(2)}
+        currentHandSize={def.handSize(hand.handNumber, shape)}
+        handSizeVaries={def.handSize(1, shape) !== def.handSize(2, shape)}
         endsByElimination={def.targetScorePresets.length === 0}
         countsHands={def.matchLength === 'hands'}
+        noun={handNoun(def)}
       />
       {children}
     </aside>

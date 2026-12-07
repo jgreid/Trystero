@@ -64,7 +64,7 @@ export const pitch: GameDef = {
     },
   ],
 
-  initialHandState: ({ dealer, houseRules, standing }) => ({
+  initialHandState: ({ dealer, houseRules, scores, targetScore }) => ({
     trump: { suit: null, ineligible: null },
     breakStatus: {},
     bids: [null, null, null, null],
@@ -78,7 +78,7 @@ export const pitch: GameDef = {
     },
     houseRules,
     // The bots bid by the score: a side at the target must make a bid to go out.
-    ...(standing ? { standing } : {}),
+    standing: { scores, target: targetScore },
   }),
 
   legalMoves: intersectLegalMoves(followLeadOrTrump),

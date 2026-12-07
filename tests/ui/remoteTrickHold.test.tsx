@@ -12,7 +12,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { whist } from '../../src/games/index.js';
+import { cutthroatWhist } from '../../src/games/index.js';
 import { InProcessServer, LocalClient } from '../../src/server/index.js';
 import { tacticianBot } from '../../src/bots/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
@@ -25,7 +25,7 @@ type WelcomeMsg = Extract<ServerMessage, { kind: 'welcome' }>;
 
 /** Record every push to seat 0 across one full Whist hand. */
 function recordHand(): { welcome: WelcomeMsg; states: StateMsg[] } {
-  const server = new InProcessServer({ def: whist, rng: mulberry32(3), targetScore: 100 });
+  const server = new InProcessServer({ def: cutthroatWhist, rng: mulberry32(3), targetScore: 100 });
   const ids = ['p0', 'p1', 'p2', 'p3'] as const;
   const inbox: ServerMessage[] = [];
   const clients = ids.map((playerId, i) =>
@@ -34,7 +34,7 @@ function recordHand(): { welcome: WelcomeMsg; states: StateMsg[] } {
       bot: tacticianBot,
       send: (msg: ClientMessage) => server.handle(msg),
       rng: mulberry32(7 + i),
-      def: whist,
+      def: cutthroatWhist,
     }),
   );
   ids.forEach((playerId, i) => {

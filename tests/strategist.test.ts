@@ -8,7 +8,7 @@ import {
   hearts,
   ohHell,
   sloppySeconds,
-  whist,
+  cutthroatWhist,
   wizard,
 } from '../src/games/index.js';
 import type { HandState, SeatIndex } from '../src/core/types.js';
@@ -20,7 +20,7 @@ describe('Strategist: tiny iteration budget completes hands cleanly', () => {
   // all five game shapes.
   const tiny = makeStrategistBot({ iterations: 16 });
 
-  for (const def of [sloppySeconds, whist, ohHell, hearts, wizard]) {
+  for (const def of [sloppySeconds, cutthroatWhist, ohHell, hearts, wizard]) {
     it(`${def.id}: 4×Strategist completes a hand`, () => {
       const state = playHand(def, [tiny, tiny, tiny, tiny], 41);
       expect(state.phase.kind).toBe('scoring');
@@ -44,7 +44,7 @@ describe('Strategist: timeBudgetMs early-exits long iteration runs', () => {
   // root child fits in the reasoning's top-5 candidates and their visit sum
   // IS the iteration count. It is found deterministically from fixed seeds.
   function followerPosition(): { hand: HandState; seat: SeatIndex; legal: number } {
-    const def = whist;
+    const def = cutthroatWhist;
     let hand = dealHand(def, makeMatch(def), mulberry32(7));
     for (let safety = 0; safety < 52; safety++) {
       if (hand.phase.kind !== 'playing') break;
@@ -69,7 +69,7 @@ describe('Strategist: timeBudgetMs early-exits long iteration runs', () => {
   });
 
   it('respects timeBudgetMs even when iterations is unbounded-large', () => {
-    const def = whist;
+    const def = cutthroatWhist;
     const { hand, seat, legal } = followerPosition();
 
     let fakeNow = 1_000_000;
@@ -90,7 +90,7 @@ describe('Strategist: timeBudgetMs early-exits long iteration runs', () => {
   it('still completes when timeBudgetMs is generous and iterations is small', () => {
     // Sanity: a generous time budget with a small iteration count
     // should hit the iteration cap, not the time cap.
-    const def = whist;
+    const def = cutthroatWhist;
     const { hand, seat, legal } = followerPosition();
     let fakeNow = 1_000_000;
     vi.spyOn(Date, 'now').mockImplementation(() => fakeNow++);
@@ -104,7 +104,7 @@ describe('Strategist: timeBudgetMs early-exits long iteration runs', () => {
 describe('Strategist: tree reuse correctness', () => {
   it('populates reasoning with visits on a multi-legal turn', () => {
     const bot = makeStrategistBot({ iterations: 32 });
-    const def = whist;
+    const def = cutthroatWhist;
     const rng = mulberry32(101);
     const state = dealHand(def, makeMatch(def), rng);
     if (state.phase.kind !== 'playing') throw new Error('expected playing');
@@ -120,7 +120,7 @@ describe('Strategist: tree reuse correctness', () => {
 
   it('cache survives a follow-on play in the same hand', () => {
     const bot = makeStrategistBot({ iterations: 24 });
-    const def = whist;
+    const def = cutthroatWhist;
     const rng = mulberry32(202);
     let state = dealHand(def, makeMatch(def), rng);
     if (state.phase.kind !== 'playing') throw new Error('expected playing');
@@ -146,7 +146,7 @@ describe('Strategist: tree reuse correctness', () => {
 
   it('cache is invalidated when handNumber changes', () => {
     const bot = makeStrategistBot({ iterations: 16 });
-    const def = whist;
+    const def = cutthroatWhist;
 
     const state1 = dealHand(def, makeMatch(def), mulberry32(7));
     if (state1.phase.kind !== 'playing') throw new Error('expected playing');
@@ -195,7 +195,7 @@ describe('Strategist (default budget): beats Tactician in Whist', () => {
     let credit = 0;
     for (let i = 0; i < matches; i++) {
       const winners = playMatch(
-        whist,
+        cutthroatWhist,
         [bot, tacticianBot, tacticianBot, tacticianBot],
         331 + i * 1009,
       );

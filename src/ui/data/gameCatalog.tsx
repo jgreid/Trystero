@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import {
   bridge,
   bridgeImps,
+  cutthroatWhist,
   diminishingWhist,
   euchre,
   hearts,
@@ -20,6 +21,8 @@ import {
   blackMaria,
   pitch,
   ohHell,
+  romanianWhist,
+  contractWhist,
   sloppySeconds,
   spades,
   whist,
@@ -68,47 +71,71 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
     concepts: [
       { num: '01', text: 'Win some tricks. Never the most.' },
       { num: '02', text: 'Trump emerges mid-hand from the second suit broken.' },
-      { num: '03', text: 'First to 300 wins. A scoring hand floors at 5.' },
+      { num: '03', text: 'First to 300 wins. Every hand scores at least 5.' },
     ],
   },
   whist: {
     id: 'whist',
     def: whist,
     era: '1742',
-    tagline: 'The classical pure trick-taker.',
-    renderIntro: ({ name }) => (
+    tagline: 'Partners. Trump. Odd tricks.',
+    renderIntro: ({ name, emphasis }) => (
       <>
-        {name('Whist')} is the simplest classic trick-taker. Win as many tricks
-        as you can. Score equals tricks won.
+        {name('Whist')} is the classic partnership trick-taker, the game Bridge
+        grew from. You and the player opposite score only the tricks you take{' '}
+        {emphasis('beyond six')}.
       </>
     ),
     concepts: [
-      { num: '01', text: "13 cards each. Dealer flips their last card — its suit is trump." },
+      { num: '01', text: '13 cards each. The dealer’s last card is turned up: its suit is trump.' },
+      {
+        num: '02',
+        text: 'You and the player opposite are partners. Follow suit if you can; the highest trump, or the highest card of the suit led, wins.',
+      },
+      { num: '03', text: 'Your side scores 1 for each trick over six. First side to 7 wins.' },
+    ],
+  },
+  cutthroatWhist: {
+    id: 'cutthroatWhist',
+    def: cutthroatWhist,
+    era: '—',
+    tagline: 'Whist, every player for themselves.',
+    renderIntro: ({ name }) => (
+      <>
+        {name('Cutthroat Whist')} is the plainest trick-taker there is: no
+        partners, no bidding. Win as many tricks as you can; every trick is a
+        point.
+      </>
+    ),
+    concepts: [
+      { num: '01', text: '13 cards each. The dealer’s last card is turned up: its suit is trump.' },
       {
         num: '02',
         text: 'Follow suit if you can. Highest of led suit takes the trick — unless trumped.',
       },
-      { num: '03', text: 'First to 30 cumulative tricks wins.' },
+      { num: '03', text: 'First to 30 tricks wins.' },
     ],
   },
   ohHell: {
     id: 'ohHell',
     def: ohHell,
     era: '1930s',
-    tagline: 'Bid exactly. Or zero.',
+    tagline: 'Bid exactly. Someone must miss.',
     renderIntro: ({ name, emphasis }) => (
       <>
         {name('Oh Hell')} rewards bidding the {emphasis('exact')} number of
-        tricks you'll take. Hit your bid: scored. Miss by even one: zero.
+        tricks you'll take, over hands that shrink from ten cards to one and
+        grow back. Hit your bid for the bonus; the dealer's bid makes sure
+        someone can't.
       </>
     ),
     concepts: [
-      { num: '01', text: '7 cards each. The next deck card is flipped — its suit is trump.' },
+      { num: '01', text: '10 cards each, then 9, down to 1, and back up to 10. The next card of the deck is turned up: its suit is trump.' },
       {
         num: '02',
         text: "Each player bids their exact tricks before play. Dealer bids last and can't make the bids total to hand size (the hook).",
       },
-      { num: '03', text: 'Hit: bid × 10 + 10. Miss: 0. First to 100.' },
+      { num: '03', text: '1 point a trick, plus 10 for taking exactly your bid. Highest total after the last hand wins.' },
     ],
   },
   hearts: {
@@ -135,7 +162,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       },
       {
         num: '04',
-        text: 'Shoot the moon: take ALL 26 points and your opponents each get 26. First to 100 LOSES; lowest wins.',
+        text: 'Shoot the moon: take ALL 26 points and your opponents each get 26. If that would end the match with you behind, 26 comes off your own score instead. First to 100 LOSES; lowest wins.',
       },
     ],
   },
@@ -155,7 +182,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
     concepts: [
       {
         num: '01',
-        text: '7 cards from a 60-card deck (52 + 4 Wizards + 4 Jesters). Next card flipped sets trump.',
+        text: '60-card deck (52 + 4 Wizards + 4 Jesters). Fifteen rounds: 1 card each, then 2, up to 15. The next card turned sets trump: a Jester means none, a Wizard lets the dealer choose.',
       },
       {
         num: '02',
@@ -165,7 +192,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
         num: '03',
         text: 'First Wizard played wins the trick; a led Wizard frees everyone from following suit. Jester led? The next real card (not a Wizard or Jester) sets the suit to follow — and a trick of all Jesters goes to the leader.',
       },
-      { num: '04', text: 'Hit bid: 20 + 10 × bid. Miss: −10 per trick off. First to 200.' },
+      { num: '04', text: 'Hit bid: 20 + 10 × bid. Miss: −10 per trick off. Highest total after the last round wins.' },
     ],
   },
   diminishingWhist: {
@@ -329,7 +356,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '01', text: 'Seven cards each in the first hand, one fewer every hand after, down to one.' },
       { num: '02', text: 'First hand: the top card of the stock is turned for trump. After that, whoever took the most tricks names trump and leads; on a tie, trump is turned again and whichever tied player won a trick last leads.' },
       { num: '03', text: 'Follow suit if you can. Highest trump wins, otherwise the highest card of the suit led.' },
-      { num: '04', text: 'Take no tricks and you are on a dog’s life: one card next hand. Take a trick with it and you are back in; blank again and you are out.' },
+      { num: '04', text: 'Take no tricks and you are out. The first player it happens to (or players, on the same hand) gets a dog’s life: one card next hand, and a trick with it puts them back in.' },
       { num: '05', text: 'Take every trick of a hand, or be the last one left, to win. After the one-card hand, whoever takes that trick wins.' },
     ],
   },
@@ -371,11 +398,11 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '01', text: 'Seats (S, N) partner against (W, E). 43 cards: 5 to ace, the red 4s and a joker. Ten each, three in the kitty.' },
       {
         num: '02',
-        text: 'From the dealer’s left: bid 6 to 10 tricks in ♠ ♣ ♦ ♥ or no-trumps (ranked in that order), or pass. A pass is final. Every bid must be worth more than the last.',
+        text: 'From the dealer’s left: bid 6 to 10 tricks in ♠ ♣ ♦ ♥ or no-trumps (ranked in that order), or pass. A pass is final. Every bid must outrank the last. Misère (250, after a bid of seven) and open misère (500) are bids to lose every trick, alone, at no-trumps.',
       },
       {
         num: '03',
-        text: 'The highest bidder takes the kitty, discards three, and leads. The joker is the top trump, then the jack of trump and the other jack of its colour. In no-trumps the joker wins any trick, but only when you cannot follow suit.',
+        text: 'The highest bidder takes the kitty, discards three, and leads. The joker is the top trump, then the jack of trump and the other jack of its colour. In no-trumps the joker wins any trick, but only when you cannot follow suit; lead it and you name the suit to follow.',
       },
       {
         num: '04',
@@ -403,6 +430,52 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '03', text: 'The player on the dealer’s left leads anything, hearts included. Follow suit if you can; if you can’t, throw whatever you like.' },
       { num: '04', text: 'Each heart you take costs 1, the A♠ 7, the K♠ 10 and the Q♠ 13: 43 points a hand.' },
       { num: '05', text: 'When someone reaches 100, the lowest score wins.' },
+    ],
+  },
+  romanianWhist: {
+    id: 'romanianWhist',
+    def: romanianWhist,
+    era: '—',
+    tagline: 'One card to eight and back. Every miss costs.',
+    renderIntro: ({ name, emphasis }) => (
+      <>
+        {name('Romanian Whist')} is Romania's national card game: bid the{' '}
+        {emphasis('exact')} tricks you will take, from nervy one-card hands up
+        to eight cards with no trump at all. A trick too many hurts as much as
+        a trick too few, and you must trump when you cannot follow.
+      </>
+    ),
+    concepts: [
+      { num: '01', text: '32 cards, ace down to seven. Four hands of 1 card each, then 2, 3, up to 7, four hands of 8, and back down to four hands of 1.' },
+      { num: '02', text: 'The next card is turned up: its suit is trump. The eight-card hands use the whole pack and have no trump.' },
+      {
+        num: '03',
+        text: "Each player bids their exact tricks. Dealer bids last and can't make the bids total to hand size (the hook).",
+      },
+      { num: '04', text: 'Follow suit if you can. If you cannot, you must play a trump if you have one.' },
+      { num: '05', text: 'Exact bid: 5 points plus the bid. A miss: −1 for every trick over or under. Highest total after the last hand wins.' },
+    ],
+  },
+  contractWhist: {
+    id: 'contractWhist',
+    def: contractWhist,
+    era: '1930s',
+    tagline: 'Seven down to one and back. Nominate your tricks.',
+    renderIntro: ({ name, emphasis }) => (
+      <>
+        {name('Contract Whist')} is the British pub and family game of{' '}
+        {emphasis('nominating')} your tricks: thirteen quick hands, seven cards
+        down to one and back up. A point a trick, ten more for calling it
+        exactly, and the dealer is never allowed to make the sums come out.
+      </>
+    ),
+    concepts: [
+      { num: '01', text: '7 cards each, then 6, down to 1, and back up to 7. The next card of the deck is turned up: its suit is trump.' },
+      {
+        num: '02',
+        text: "Each player bids their exact tricks before play. Dealer bids last and can't make the bids total to hand size.",
+      },
+      { num: '03', text: '1 point a trick, plus 10 for taking exactly your bid. Highest total after the last hand wins.' },
     ],
   },
   pitch: {
@@ -450,6 +523,7 @@ export const COMING_NEXT: readonly string[] = ['Pinochle', 'Bid Whist'];
 export const GAME_ORDER: readonly GameId[] = [
   'sloppySeconds',
   'whist',
+  'cutthroatWhist',
   'ohHell',
   'hearts',
   'wizard',
@@ -462,6 +536,8 @@ export const GAME_ORDER: readonly GameId[] = [
   'ninetyNine',
   'fiveHundred',
   'blackMaria',
+  'romanianWhist',
+  'contractWhist',
   'pitch',
 ] as const;
 
@@ -476,6 +552,7 @@ export type ScoreboardKind = 'suits' | 'tricks' | 'avoidance';
 export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   sloppySeconds: 'suits',
   whist: 'tricks',
+  cutthroatWhist: 'tricks',
   ohHell: 'tricks',
   hearts: 'avoidance',
   wizard: 'tricks',
@@ -488,5 +565,7 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   ninetyNine: 'tricks',
   fiveHundred: 'tricks',
   blackMaria: 'avoidance',
+  romanianWhist: 'tricks',
+  contractWhist: 'tricks',
   pitch: 'tricks',
 };

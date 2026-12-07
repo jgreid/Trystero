@@ -29,6 +29,7 @@ interface Fields {
   readonly made?: boolean;
   readonly slam?: boolean;
   readonly points?: number;
+  readonly misere?: 'closed' | 'open';
 }
 
 /** This hand's points as they reached the match total: the scored points less anything the cap held back. */
@@ -60,8 +61,14 @@ export function FiveHundredBreakdown({ result, match, playerNames }: Props) {
     <div className="my-3 flex flex-col items-center gap-1">
       <div className="flex items-center gap-3">
         <span className="text-2xl font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace', color: 'var(--t-text)' }}>
-          {makers.level}
-          <span style={{ color }}>{glyph}</span>
+          {makers.misere ? (
+            makers.misere === 'open' ? 'Open misère' : 'Misère'
+          ) : (
+            <>
+              {makers.level}
+              <span style={{ color }}>{glyph}</span>
+            </>
+          )}
         </span>
         <span
           className="rounded-sm px-2 py-0.5 text-xs font-bold uppercase tracking-widest"
@@ -74,8 +81,17 @@ export function FiveHundredBreakdown({ result, match, playerNames }: Props) {
         </span>
       </div>
       <div className="text-[13px]" style={{ ...text, color: 'var(--t-text-fade)' }}>
-        {makers.teamTricks ?? 0} of 10 tricks: declarers {formatScore(makers.points ?? 0)}, defenders{' '}
-        {formatScore(defender.points ?? 0)}
+        {makers.misere ? (
+          <>
+            {(makers.teamTricks ?? 0) === 0 ? 'No tricks taken' : `Took ${makers.teamTricks} trick${makers.teamTricks === 1 ? '' : 's'}`}:
+            declarers {formatScore(makers.points ?? 0)}; the defenders of a misère score nothing
+          </>
+        ) : (
+          <>
+            {makers.teamTricks ?? 0} of 10 tricks: declarers {formatScore(makers.points ?? 0)}, defenders{' '}
+            {formatScore(defender.points ?? 0)}
+          </>
+        )}
       </div>
       {held > 0 && (
         <div className="text-center text-[13px]" style={{ ...text, color: 'var(--t-text-fade)' }}>

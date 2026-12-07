@@ -108,7 +108,7 @@ function callText(c: Call, bidText?: BidText): string {
     case 'redouble':
       return 'Redouble';
     case 'bid':
-      return bidText ? bidText(c) : `${c.level}${strainText(c.strain)}`;
+      return c.misere ? (c.misere === 'open' ? 'Open misère' : 'Misère') : bidText ? bidText(c) : `${c.level}${strainText(c.strain)}`;
   }
 }
 
@@ -142,6 +142,8 @@ export function describeMove(move: Move, you: SeatIndex, passSize = 0, P: 3 | 4 
   const who = seatName(move.seat, you, P);
   switch (move.kind) {
     case 'bid':
+      if (move.blind === 'look') return `${who} looked at ${move.seat === you ? 'your' : 'their'} cards`;
+      if (move.blind === 'declare') return `${who} bid blind nil`;
       return `${who} bid ${move.bid}`;
     case 'call':
       return `${who}: ${callText(move.call, bidText)}`;
@@ -194,6 +196,13 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
     case 'bidding': {
       const max = def.bidding?.maxBid(state.hands[seat].length) ?? state.hands[seat].length;
       const opts: TextOption[] = [];
+      // A blind bid on offer (Spades' blind nil): bid blind or look, nothing else.
+      if (state.blind?.open[seat] && def.bidding?.blind) {
+        const bid = def.bidding.blind.bid;
+        opts.push({ label: 'Bid blind nil (±200)', keys: ['blind', 'blind nil'], move: { kind: 'bid', seat, bid, blind: 'declare' } });
+        opts.push({ label: 'Look at your cards', keys: ['look'], move: { kind: 'bid', seat, bid, blind: 'look' } });
+        return opts;
+      }
       for (let b = 0; b <= max; b++) opts.push({ label: `Bid ${b}`, keys: [`bid ${b}`, `b${b}`], move: { kind: 'bid', seat, bid: b } });
       return legalOnly(opts);
     }
@@ -205,7 +214,11 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
           label: callText(call, def.auction?.bidLabel),
           keys:
             call.kind === 'bid'
-              ? def.auction?.bidLabel ? [String(call.level), def.auction.bidLabel(call).toLowerCase()] : [`${call.level}${strainKey(call.strain)}`]
+              ? call.misere
+                ? call.misere === 'open'
+                  ? ['open misere', 'open', 'om']
+                  : ['misere', 'mis']
+                : def.auction?.bidLabel ? [String(call.level), def.auction.bidLabel(call).toLowerCase()] : [`${call.level}${strainKey(call.strain)}`]
               : call.kind === 'pass'
                 ? ['pass', 'p']
                 : call.kind === 'double'
@@ -377,7 +390,7 @@ export function newSession(
     hand,
     hands: 1,
     ply: 0,
-    events: [`New ${def.name} match, first to ${match.targetScore}. You are South (seat ${opts.you ?? 0}).`],
+    events: [`New ${def.name} match, ${def.matchLength === 'hands' ? `${match.targetScore} hands` : `first to ${match.targetScore}`}. You are South (seat ${opts.you ?? 0}).`],
   };
   return advance(def, s, lookup, explain);
 }
@@ -448,7 +461,7 @@ export function render(def: GameDef, s: TextSession): string {
   if (s.events.length) out.push(...s.events, '');
   const seats = playingSeats(def);
   const scores = seats.map((seat) => `${seatName(seat, s.you, P)} ${s.match.cumulativeScores[seat]}`).join(' · ');
-  const matchPart = def.targetScorePresets.length === 0 ? 'last one standing wins' : `match (to ${s.match.targetScore}): ${scores}`;
+  const matchPart = def.targetScorePresets.length === 0 ? 'last one standing wins' : `match (${def.matchLength === 'hands' ? `${s.match.targetScore} hands` : `to ${s.match.targetScore}`}): ${scores}`;
   out.push(`${def.name} — hand ${v.handNumber}, dealer ${seatName(v.dealer, s.you, P)} · ${matchPart}`);
   if (v.seatsInPlay && def.seatCount !== 3) {
     const outSeats = SEATS.filter((seat) => !v.seatsInPlay![seat]).map((seat) => seatName(seat, s.you, P));

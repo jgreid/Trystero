@@ -40,7 +40,7 @@ describe('house rules: Settings → Game', () => {
   });
 
   it('shows no switch for a game without house rules', () => {
-    render(<GameTab gameId="hearts" targetScore={undefined} onChangeGameId={noop} onChangeTargetScore={noop} onChangeHouseRule={noop} />);
+    render(<GameTab gameId="cutthroatWhist" targetScore={undefined} onChangeGameId={noop} onChangeTargetScore={noop} onChangeHouseRule={noop} />);
     expect(screen.queryByRole('switch')).toBeNull();
   });
 });

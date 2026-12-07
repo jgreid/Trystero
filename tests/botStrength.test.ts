@@ -36,7 +36,7 @@ import {
   ohHell,
   sloppySeconds,
   spades,
-  whist,
+  cutthroatWhist,
   wizard,
 } from '../src/games/index.js';
 import { scoreLeadShare, teamWinShare, winShare } from './fixtures.js';
@@ -48,14 +48,14 @@ describe('bot strength: Tactician beats Random in every game', () => {
   // distinguishes "beats" from "ties/loses".
   const CONFIG: Record<string, { minWinShare: number; seed: number }> = {
     sloppySeconds: { minWinShare: 0.35, seed: 17 },
-    whist:         { minWinShare: 0.35, seed: 17 },
+    cutthroatWhist: { minWinShare: 0.35, seed: 17 },
     ohHell:        { minWinShare: 0.35, seed: 17 },
     hearts:        { minWinShare: 0.35, seed: 17 },
   };
 
   it.each([
     ['sloppySeconds', sloppySeconds],
-    ['whist', whist],
+    ['cutthroatWhist', cutthroatWhist],
     ['ohHell', ohHell],
     ['hearts', hearts],
   ] as const)('%s: Tactician beats Random', (id, def) => {
@@ -137,7 +137,7 @@ describe('bot strength: Saboteur is the floor (vs Tactician opponents)', () => {
 
   it.each([
     ['sloppySeconds', sloppySeconds],
-    ['whist', whist],
+    ['cutthroatWhist', cutthroatWhist],
     ['hearts', hearts],
   ] as const)('%s: Saboteur loses to Tactician', (id, def) => {
     const share = winShare(def, saboteurBot, tacticianBot, MATCHES, 23);
@@ -162,8 +162,8 @@ describe('bot strength: Forecaster beats Random (validates MC infrastructure)', 
   // strength benchmarks live in the deferred full empirical ladder.
   // Budget: ~16 s alone, ~25 s beside the other heavy files; 120 s is ≥ 4×.
   it('whist: Forecaster beats Random', () => {
-    const share = winShare(whist, forecasterBot, randomBot, MATCHES, 29);
-    console.log(`  whist: Forecaster win share = ${(share * 100).toFixed(1)}% over ${MATCHES} matches`);
+    const share = winShare(cutthroatWhist, forecasterBot, randomBot, MATCHES, 29);
+    console.log(`  cutthroatWhist: Forecaster win share = ${(share * 100).toFixed(1)}% over ${MATCHES} matches`);
     expect(share).toBeGreaterThanOrEqual(MIN_WIN_SHARE);
   }, 120_000);
 });

@@ -2,7 +2,7 @@
 
 import type { GameDef } from '../core/types.js';
 import { sloppySeconds } from './sloppySeconds.js';
-import { whist } from './whist.js';
+import { cutthroatWhist, whist } from './whist.js';
 import { ohHell } from './ohHell.js';
 import { hearts } from './hearts.js';
 import { wizard } from './wizard.js';
@@ -14,6 +14,8 @@ import { knockoutWhist } from './knockoutWhist.js';
 import { ninetyNine } from './ninetyNine.js';
 import { fiveHundred } from './fiveHundred.js';
 import { blackMaria } from './blackMaria.js';
+import { romanianWhist } from './romanianWhist.js';
+import { contractWhist } from './contractWhist.js';
 import { pitch } from './pitch.js';
 
 /**
@@ -24,6 +26,7 @@ import { pitch } from './pitch.js';
 export const GAMES = {
   sloppySeconds,
   whist,
+  cutthroatWhist,
   ohHell,
   hearts,
   wizard,
@@ -36,6 +39,8 @@ export const GAMES = {
   ninetyNine,
   fiveHundred,
   blackMaria,
+  romanianWhist,
+  contractWhist,
   pitch,
 } as const satisfies Readonly<Record<string, GameDef>>;
 
@@ -55,4 +60,4 @@ export function gameById(id: string): GameDef | null {
   return isGameId(id) ? GAMES[id] : null;
 }
 
-export { sloppySeconds, whist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps, euchre, knockoutWhist, ninetyNine, fiveHundred, blackMaria, pitch };
+export { sloppySeconds, whist, cutthroatWhist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps, euchre, knockoutWhist, ninetyNine, fiveHundred, blackMaria, romanianWhist, contractWhist, pitch };

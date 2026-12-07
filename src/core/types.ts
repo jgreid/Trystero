@@ -141,6 +141,16 @@ export interface BreakStatus {
 export type Bid = number;
 export type BidsState = SeatTuple<Bid | null>;
 
+/** A hand's blind-bidding state (`BiddingProtocol.blind`; Spades' blind nil). */
+export interface BlindBidState {
+  /** Seats that may still bid blind: their cards are dealt but they have not looked. */
+  readonly open: SeatTuple<boolean>;
+  /** Seats that bid blind this hand. */
+  readonly declared: SeatTuple<boolean>;
+  /** How far each seat's side trailed when the hand was dealt (0 for a side level or ahead). */
+  readonly behind: SeatTuple<number>;
+}
+
 /**
  * Where a pass goes. `'discard'` (Ninety-Nine) sends nobody anything: the
  * selected cards leave the hand face down and their suits encode the seat's
@@ -209,12 +219,26 @@ export type Strain = StandardSuit | 'notrump';
  */
 export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
+/** Five Hundred's two misère bids. */
+export type Misere = 'closed' | 'open';
+
 /** Doubling state of the standing bid / final contract. */
 export type Doubling = 'none' | 'doubled' | 'redoubled';
 
 /** One auction call. A bid names a level+strain; pass/double/redouble are bare. */
 export type Call =
-  | { readonly kind: 'bid'; readonly level: Level; readonly strain: Strain }
+  | {
+      readonly kind: 'bid';
+      readonly level: Level;
+      readonly strain: Strain;
+      /**
+       * Five Hundred: a bid to lose every trick, playing alone at no-trumps
+       * (`'open'`: with the hand face up after the first trick). `level` and
+       * `strain` then only place the bid among the others for the engine's
+       * record; the def's `AuctionProtocol` ranks and prices it.
+       */
+      readonly misere?: Misere;
+    }
   | { readonly kind: 'pass' }
   | { readonly kind: 'double' }
   | { readonly kind: 'redouble' };
@@ -253,6 +277,8 @@ export interface Contract {
    * no dummy to expose or control; `dummy` still names the partner.
    */
   readonly noDummy?: true;
+  /** Five Hundred: the contract is to lose every trick (`Call.misere`). */
+  readonly misere?: Misere;
 }
 
 /** Static, rules-level partnership pairing, e.g. `[[0,2],[1,3]]`. */
@@ -293,6 +319,12 @@ export interface CardRanking {
    * suit shows no void. Read by the table memory's void inference.
    */
   readonly mayTrumpInstead?: boolean;
+  /**
+   * A player who cannot follow suit must play a trump if they hold one
+   * (Romanian Whist). The legal-move rule enforces it; this flag lets card
+   * memory read a plain discard as showing out of trumps as well.
+   */
+  readonly mustTrumpWhenVoid?: boolean;
 }
 
 export const STANDARD_RANKING: CardRanking = Object.freeze({
@@ -381,7 +413,7 @@ export type HandPhase =
       readonly toCall: SeatIndex;
       readonly calls: readonly SeatedCall[];
       /** The highest bid so far and who made it; null until someone bids. */
-      readonly standingBid: { readonly level: Level; readonly strain: Strain; readonly by: SeatIndex } | null;
+      readonly standingBid: { readonly level: Level; readonly strain: Strain; readonly by: SeatIndex; readonly misere?: Misere } | null;
       /** Doubling state of the standing bid. */
       readonly doubling: Doubling;
       /** Consecutive passes since the last bid (or from the auction's start). */
@@ -463,6 +495,22 @@ export interface HandState {
    */
   readonly seatsInPlay?: SeatTuple<boolean>;
   /**
+   * Blind bidding (Spades' blind nil): which seats may still bid before
+   * looking at their cards, and which did. Absent unless the def's deal
+   * offers it this hand. Public; the projection hides an `open` seat's own
+   * cards from that seat until it bids blind or looks.
+   */
+  readonly blind?: BlindBidState;
+  /**
+   * The match's house rules, stamped on the hand at the deal when at least
+   * one is switched on (absent otherwise, and for a game that declares none),
+   * so a rule that acts after the deal (Hearts' jack of diamonds in the
+   * scoring, Spades' blind nil in the bidding) can read it from the hand.
+   * A def may also return them from `initialHandState` (Black Maria).
+   * Public: every player knows the table's rules.
+   */
+  readonly houseRules?: HouseRules;
+  /**
    * The same deal's result at the other table, for a def that compares
    * against one (`GameDef.referenceTable`): stamped by the driver that dealt
    * the hand (`attachReferenceTable`), read by the def's scoring. SERVER-ONLY,
@@ -513,13 +561,6 @@ export interface HandState {
    * bid would take a side out. Public, and projected on the wire views.
    */
   readonly standing?: MatchStanding;
-  /**
-   * The match's house rules, for a def whose play or scoring (not only its
-   * deal) depends on them: stamped at the deal when the def's
-   * `initialHandState` returns them. Public (the match view carries the same
-   * set), so it is projected verbatim. Absent for every other game.
-   */
-  readonly houseRules?: HouseRules;
 }
 
 /**
@@ -555,6 +596,13 @@ export interface MatchState {
    * that declares none. Fixed for the whole match.
    */
   readonly houseRules?: HouseRules;
+}
+
+/** What a def may read about the match when it sizes a hand: its length and its house rules. */
+export interface MatchShape {
+  /** The match's target: points, or hands for a `matchLength: 'hands'` game. */
+  readonly targetScore: number;
+  readonly houseRules: HouseRules;
 }
 
 /**
@@ -608,7 +656,18 @@ export interface FinalizeMatchResult {
 // ─── Moves ──────────────────────────────────────────────────────────────────
 
 export type Move =
-  | { readonly kind: 'bid'; readonly seat: SeatIndex; readonly bid: Bid }
+  | {
+      readonly kind: 'bid';
+      readonly seat: SeatIndex;
+      readonly bid: Bid;
+      /**
+       * A seat still offered a blind bid (`HandState.blind.open`) answers with
+       * one of these and nothing else: `'declare'` bids blind (the engine
+       * records the protocol's blind bid, whatever `bid` says), `'look'` turns
+       * the cards over and leaves the seat on turn to bid normally.
+       */
+      readonly blind?: 'declare' | 'look';
+    }
   | { readonly kind: 'call'; readonly seat: SeatIndex; readonly call: Call }
   | { readonly kind: 'trumpCall'; readonly seat: SeatIndex; readonly call: TrumpCall }
   | {
@@ -618,7 +677,13 @@ export type Move =
       /** Bid-by-discard games that allow premiums (`PassingProtocol.premiums`): declare or reveal. */
       readonly premium?: Premium;
     }
-  | { readonly kind: 'play'; readonly seat: SeatIndex; readonly card: Card };
+  | {
+      readonly kind: 'play';
+      readonly seat: SeatIndex;
+      readonly card: Card;
+      /** A lead that names the suit to follow (`GameDef.namedLead`); absent, the engine takes the def's first choice. */
+      readonly named?: Suit;
+    };
 
 // ─── Score results ──────────────────────────────────────────────────────────
 
@@ -650,8 +715,9 @@ export interface DealContext {
   readonly aux?: MatchAux;
   /** The match's house rules, resolved (empty for a game that declares none). */
   readonly houseRules: HouseRules;
-  /** The match scores and target going into this hand (the engine always gives it). */
-  readonly standing?: MatchStanding;
+  /** The match's scores before this hand, and its target (Spades offers blind nil to a side well behind). */
+  readonly scores: SeatTuple<number>;
+  readonly targetScore: number;
 }
 
 export interface InitialHandState {
@@ -661,6 +727,8 @@ export interface InitialHandState {
   readonly phase: HandPhase;
   /** Five Hundred: the undealt cards set aside for the declarer (`HandState.kitty`). */
   readonly kitty?: readonly Card[];
+  /** Blind bidding offered this hand (`HandState.blind`). */
+  readonly blind?: BlindBidState;
   /** House rules the hand's own rules read after the deal (`HandState.houseRules`). */
   readonly houseRules?: HouseRules;
   /** The match scores going into the hand, for a def whose bots bid by them (`HandState.standing`). */
@@ -715,12 +783,31 @@ export type BiddingProtocol = {
    * re-running the whole scoring pipeline. Mirrors the math in ohHellBidPayoff
    * / wizardBidPayoff.
    */
-  readonly payoff: (tricks: number, bid: number) => number;
+  readonly payoff: (tricks: number, bid: number, houseRules?: HouseRules) => number;
+  /**
+   * Blind bidding: the bid a seat makes when it bids before looking (Spades:
+   * 0, a blind nil). The def's `initialHandState` says who is offered it
+   * (`InitialHandState.blind`); the engine does the rest.
+   */
+  readonly blind?: { readonly bid: number };
 };
 
 export interface PassingProtocol {
   readonly passSize: number;
-  readonly direction: (handNumber: number) => PassDirection;
+  /** `state` is given when the pass follows the bidding (Spades: only after a blind nil). */
+  readonly direction: (handNumber: number, state?: HandState) => PassDirection;
+  /**
+   * Which seats pass, when not every seat does (Spades: a blind nil bidder
+   * and its partner). The others are committed with nothing from the start.
+   */
+  readonly passers?: (state: HandState) => SeatTuple<boolean>;
+  /**
+   * A sound default selection for `seat`, for a pass whose right cards depend
+   * on the seat's part in it (Spades: the nil bidder sheds its highest cards,
+   * the partner gives its lowest). Bots use it in place of their own
+   * `choosePass`, which is written for Hearts.
+   */
+  readonly suggest?: (state: HandState, seat: SeatIndex) => readonly Card[];
   /**
    * Bid-by-discard (direction `'discard'`): the bid a set of discards encodes
    * (Ninety-Nine: ♦ 0, ♠ 1, ♥ 2, ♣ 3 each). Required for that direction; the
@@ -780,7 +867,18 @@ export interface AuctionProtocol {
    * Hundred: the level itself, of 10). Absent: Bridge's book of six plus the
    * level, of 13. Read through `contractTricks`.
    */
-  readonly contractTricks?: (contract: Pick<Contract, 'level'>) => { readonly need: number; readonly of: number };
+  readonly contractTricks?: (contract: Pick<Contract, 'level' | 'misere'>) => { readonly need: number; readonly of: number };
+  /**
+   * A seat that takes no part in the play of `contract` (Five Hundred: the
+   * partner of a misère bidder). The engine sets its cards aside when the
+   * auction closes and marks it out of the hand (`seatsInPlay`).
+   */
+  readonly sitsOut?: (contract: Contract) => SeatIndex | null;
+  /**
+   * A seat whose hand goes face up once the first trick has been played
+   * (Five Hundred: an open misère bidder). Stamped as `exposedSeat`.
+   */
+  readonly exposedAfterFirstTrick?: (contract: Contract) => SeatIndex | null;
 }
 
 /**
@@ -789,7 +887,7 @@ export interface AuctionProtocol {
  */
 export function contractTricks(
   def: Pick<GameDef, 'auction'>,
-  contract: Pick<Contract, 'level'>,
+  contract: Pick<Contract, 'level' | 'misere'>,
 ): { readonly need: number; readonly toSet: number } {
   const { need, of } = def.auction?.contractTricks?.(contract) ?? { need: 6 + contract.level, of: 13 };
   return { need, toSet: of - need + 1 };
@@ -809,9 +907,12 @@ export interface GameDef {
    * Cards per seat for the given hand number. Most games return a constant
    * (e.g. always 13 for Whist). Diminishing-hand games (Knockout Whist)
    * return a decreasing sequence. Callers should treat this as the
-   * authoritative source — never assume a particular hand size.
+   * authoritative source — never assume a particular hand size. A game whose
+   * series depends on the match (Oh Hell's 10 → 1 → 10 against a shorter
+   * 7 → 1 → 7, or a house rule that fixes the size) reads `shape`; absent, it
+   * answers for a match at its defaults.
    */
-  readonly handSize: (handNumber: number) => number;
+  readonly handSize: (handNumber: number, shape?: MatchShape) => number;
   /**
    * Cards per seat for the next hand, when seats differ (Knockout Whist: 0
    * for a seat that is out, 1 for a seat on its dog's life). Absent: every
@@ -883,6 +984,14 @@ export interface GameDef {
 
   readonly initialHandState: (ctx: DealContext) => InitialHandState;
   readonly legalMoves: LegalMoveRule;
+  /**
+   * A card whose lead names the suit the others must follow (Five Hundred's
+   * joker at no-trumps): the suits `seat` may name by leading `card` now,
+   * best first, or null when the card names nothing. The engine records the
+   * named suit as the trick's lead suit; a play that names none gets the
+   * first. Whether the card may be led at all is `legalMoves`' business.
+   */
+  readonly namedLead?: (state: HandState, seat: SeatIndex, card: Card) => readonly Suit[] | null;
   readonly onCardPlayed: (ctx: OnCardPlayedContext) => OnCardPlayedResult;
   readonly firstLeader: (ctx: FirstLeaderContext) => SeatIndex;
 
@@ -905,6 +1014,12 @@ export interface GameDef {
    * cumulative score wins (a tie co-wins). Absent: first to the target score.
    */
   readonly matchLength?: 'hands';
+  /**
+   * One line on what a target choice means, for a game where the number alone
+   * does not say (Oh Hell: "19 hands: ten cards down to one and back up").
+   * Shown under the target buttons in Settings.
+   */
+  readonly describeMatchLength?: (shape: MatchShape) => string;
   /** Target choices in Settings. Empty: the match does not end on a score (`finalizeMatch.winners` ends it). */
   readonly targetScorePresets: readonly number[];
 
@@ -927,6 +1042,12 @@ export interface GameDef {
  * that need new hints can extend this without bloating GameDef.
  */
 export interface BotHints {
+  /**
+   * Blind bidding (`BiddingProtocol.blind`): a bot offered a blind bid makes
+   * it when its side trails by at least this much, and looks at its cards
+   * otherwise. Absent: a bot always looks.
+   */
+  readonly blindBidWhenBehind?: number;
   /**
    * MCTS reward normalization. UCB1 divides per-child mean by this to keep
    * the exploit term in [0,1]. For lowScoreWins games this is the maximum

@@ -16,16 +16,19 @@ export type MatchLength = 'quick' | 'medium' | 'long';
 export const MATCH_LENGTH: Readonly<Record<GameId, MatchLength>> = {
   knockoutWhist: 'quick', //  6.2 hands, ~25 tricks
   euchre: 'quick', //        12.4 hands × 5 = 62
-  ohHell: 'quick', //         8.8 hands, ~62 tricks
   diminishingWhist: 'quick', // 9.5 hands, ~66 tricks
   fiveHundred: 'quick', //    7.1 hands × 10 = 71
+  contractWhist: 'quick', //  13 hands, 7 → 1 → 7 = 49 tricks
+  romanianWhist: 'medium', // 24 hands, 1 → 8 → 1 = 94 tricks
   pitch: 'quick', //         10.6 hands × 6 = 64
   ninetyNine: 'quick', //     6.0 hands × 12 = 72
   blackMaria: 'medium', //    5.4 hands × 17 = 91
-  whist: 'medium', //         8.1 hands × 13 = 105
+  cutthroatWhist: 'medium', // 8.1 hands × 13 = 105
+  whist: 'quick', //          5.6 hands × 13 = 73 (to 7)
   sloppySeconds: 'medium', // 8.4 hands × 13 = 109
   bridge: 'medium', //        9.9 hands × 13 = 128
-  wizard: 'medium', //       16.9 hands, ~136 tricks
+  ohHell: 'medium', //       19 hands, 10 → 1 → 10 = 100 tricks
+  wizard: 'medium', //       15 rounds, 1 → 15 = 120 tricks
   hearts: 'medium', //       10.9 hands × 13 = 142
   bridgeImps: 'long', //     16 boards × 13 = 208
   spades: 'long', //         24.7 hands × 13 = 321

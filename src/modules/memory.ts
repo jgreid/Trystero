@@ -21,7 +21,7 @@
 // `remainingBySuit` / `remainingPointsBySuit` / `trumpRemaining` until these
 // are derived from `def.deck.rankRange` instead.
 
-import type { Card, CardRanking, HandState, SeatIndex, StandardSuit, Suit } from '../core/types.js';
+import type { Card, CardRanking, HandState, SeatIndex, StandardSuit } from '../core/types.js';
 import { STANDARD_RANKING, isSpecialCard, isStandardSuit } from '../core/types.js';
 
 export interface TableMemory {
@@ -62,12 +62,15 @@ export function computeTableMemory(state: HandState, ranking: CardRanking = STAN
   const trickPlays = state.phase.kind === 'playing' ? state.phase.trick.plays : [];
   const trickLead = state.phase.kind === 'playing' ? state.phase.trick.leadSuit : null;
   const trumpSuit = state.trump.suit;
-  // Off the suit led is a void, unless the game lets a player trump while
-  // still holding the suit (Pitch): then a trump says nothing.
-  const showsVoid = (card: Card, lead: Suit | null): boolean => {
-    if (!isStandardSuit(lead)) return false;
+  // A card off the suit led shows a void in it; where trumping is compulsory,
+  // a card that is not a trump either shows a void in trumps too.
+  const showOut = (seat: SeatIndex, card: Card, lead: StandardSuit): void => {
     const suit = ranking.effectiveSuit(card, trumpSuit);
-    return suit !== lead && !(ranking.mayTrumpInstead === true && suit === trumpSuit);
+    if (suit === lead) return;
+    // Where a player may trump while still holding the suit (Pitch), a trump says nothing.
+    if (ranking.mayTrumpInstead === true && suit === trumpSuit) return;
+    voids[seat]![lead] = true;
+    if (ranking.mustTrumpWhenVoid === true && isStandardSuit(trumpSuit) && suit !== trumpSuit) voids[seat]![trumpSuit] = true;
   };
 
   for (const t of state.completedTricks) {
@@ -83,7 +86,7 @@ export function computeTableMemory(state: HandState, ranking: CardRanking = STAN
         remainingBySuit[play.card.suit]--;
         remainingPointsBySuit[play.card.suit] -= play.card.rank;
       }
-      if (showsVoid(play.card, lead)) voids[play.seat]![lead as StandardSuit] = true;
+      if (isStandardSuit(lead)) showOut(play.seat, play.card, lead);
     }
   }
 
@@ -93,7 +96,7 @@ export function computeTableMemory(state: HandState, ranking: CardRanking = STAN
       remainingBySuit[play.card.suit]--;
       remainingPointsBySuit[play.card.suit] -= play.card.rank;
     }
-    if (showsVoid(play.card, trickLead)) voids[play.seat]![trickLead as StandardSuit] = true;
+    if (isStandardSuit(trickLead)) showOut(play.seat, play.card, trickLead);
   }
 
   const trumpStandard = isStandardSuit(trumpSuit) ? trumpSuit : null;

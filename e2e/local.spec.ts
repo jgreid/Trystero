@@ -144,8 +144,8 @@ test('settings round-trip: theme, bot speed, a seat strategy and the target surv
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await expect(settings).toBeVisible({ timeout: 10_000 });
 
-  // Game tab (the default): target 15 instead of Whist's default 30.
-  await settings.getByRole('button', { name: /^15$/ }).click();
+  // Game tab (the default): game at 5 instead of Whist's default 7.
+  await settings.getByRole('button', { name: /^5$/ }).click();
   // Bots tab: slow bots, and West becomes a Random bot.
   await settings.getByRole('button', { name: /^bots$/i }).click();
   await settings.getByRole('button', { name: /^slow$/i }).click();
@@ -161,7 +161,7 @@ test('settings round-trip: theme, bot speed, a seat strategy and the target surv
   const saved = {
     theme: 'light',
     botSpeed: 'slow',
-    targetScore: 15,
+    targetScore: 5,
     seats: ['human', 'random', 'tactician', 'tactician'],
   };
   await expect.poll(() => storedSettings(page)).toMatchObject(saved);
@@ -186,7 +186,7 @@ test('settings round-trip: theme, bot speed, a seat strategy and the target surv
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
   // And the match itself runs to the persisted target.
-  await expect(matchBadge(page)).toHaveText(/target\s*15/i);
+  await expect(matchBadge(page)).toHaveText(/target\s*5/i);
 });
 
 // ─── 3. Tournament: Run 10 ─────────────────────────────────────────────────
@@ -309,7 +309,8 @@ test('match end: a one-point match ends after the first hand and names the winne
     .map((t) => t.trim())
     .filter((t) => t !== '');
   expect(players).toHaveLength(4);
-  for (const name of named![1]!.split(', ')) {
+  // Whist is a partnership game: "A and B win".
+  for (const name of named![1]!.split(/, | and /)) {
     expect(players, `"${name}" should be a player at the table`).toContain(name);
   }
 

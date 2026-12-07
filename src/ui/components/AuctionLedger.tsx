@@ -253,6 +253,11 @@ function captionFor(
     return 'Auction in progress';
   }
   if (contract === null) return calls.length > 0 ? 'Passed out — no contract' : 'No auction';
-  const bid = callLabel({ kind: 'bid', level: contract.level, strain: contract.strain }, bidLabel);
+  const bid = callLabel({
+    kind: 'bid',
+    level: contract.level,
+    strain: contract.strain,
+    ...(contract.misere ? { misere: contract.misere } : {}),
+  }, bidLabel);
   return `${bidLabel ? 'Bid' : 'Contract'}: ${bid.text}${DOUBLING_TAG[contract.doubling]} by ${names[contract.declarer]}`;
 }

@@ -31,6 +31,7 @@ import { determinize } from '../modules/determinize.js';
 import { computeTableMemory } from '../modules/memory.js';
 import { mulberry32 } from '../modules/prng.js';
 import { argByScore, ssFollowScore, ssLeadScore } from '../modules/ssScoring.js';
+import { SS_BLANK_SCORES_NOTHING } from '../modules/scoring.js';
 
 export interface SsLookaheadConfig {
   readonly worlds: number;
@@ -73,6 +74,7 @@ export function ssPotential(state: HandState, seat: SeatIndex, rng: PRNG, draws:
   if (state.phase.kind === 'playing') {
     for (const p of state.phase.trick.plays) out[SUIT_INDEX[p.card.suit]!]!.push(cardPoints(p.card.rank));
   }
+  const blankStays = state.houseRules?.[SS_BLANK_SCORES_NOTHING] === true;
   let total = 0;
   const t = [0, 0, 0, 0];
   const score = [0, 0, 0, 0];
@@ -99,7 +101,7 @@ export function ssPotential(state: HandState, seat: SeatIndex, rng: PRNG, draws:
       if (second < 0) continue;
       for (let s = 0; s < 4; s++) if (t[s] === second) score[s]! += second;
     }
-    for (let s = 0; s < 4; s++) if (score[s]! > 0 && score[s]! < HAND_FLOOR) score[s] = HAND_FLOOR;
+    for (let s = 0; s < 4; s++) if (score[s]! < HAND_FLOOR && (score[s]! > 0 || !blankStays)) score[s] = HAND_FLOOR;
     const others = (score[0]! + score[1]! + score[2]! + score[3]! - score[seat]!) / 3;
     total += score[seat]! - others;
   }

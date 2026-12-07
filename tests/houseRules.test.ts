@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { dealHand, finalizeHand, makeMatch, resolveHouseRules } from '../src/core/engine.js';
 import type { GameDef } from '../src/core/types.js';
-import { euchre, hearts } from '../src/games/index.js';
+import { cutthroatWhist, euchre } from '../src/games/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { tacticianBot } from '../src/bots/index.js';
 import { houseRuleArgs, playMatch, withHouseRules } from '../src/sim/runner.js';
@@ -33,8 +33,8 @@ describe('house rules: resolution', () => {
   });
 
   it('adds no field to a game that declares none', () => {
-    expect(makeMatch(hearts, { houseRules: { anything: true } }).houseRules).toBeUndefined();
-    expect('houseRules' in makeMatch(hearts)).toBe(false);
+    expect(makeMatch(cutthroatWhist, { houseRules: { anything: true } }).houseRules).toBeUndefined();
+    expect('houseRules' in makeMatch(cutthroatWhist)).toBe(false);
   });
 
   it('keeps the match’s rules for every hand: a whole match plays under them', () => {
@@ -65,7 +65,7 @@ describe('house rules: headless helpers', () => {
     const def: GameDef = withHouseRules(euchre, { dealersPartnerPasses: true });
     expect(makeMatch(def).houseRules).toEqual({ dealersPartnerPasses: true });
     expect(withHouseRules(euchre, {})).toBe(euchre);
-    expect(() => withHouseRules(hearts, { dealersPartnerPasses: true })).toThrow(/no house rule/);
+    expect(() => withHouseRules(cutthroatWhist, { dealersPartnerPasses: true })).toThrow(/no house rule/);
   });
 
   it('parses --rule=id (on) and --rule=id=off', () => {
@@ -80,7 +80,7 @@ describe('house rules: the wire', () => {
   it('projects the rules on the public match view, and the schema keeps them', () => {
     const view = projectMatch(makeMatch(euchre, { houseRules: { dealersPartnerPasses: true } }));
     expect(view.houseRules).toEqual({ dealersPartnerPasses: true });
-    expect('houseRules' in projectMatch(makeMatch(hearts))).toBe(false);
+    expect('houseRules' in projectMatch(makeMatch(cutthroatWhist))).toBe(false);
     const parsed = parseServerMessage({ kind: 'state', stateVersion: 1, match: view, view: null });
     expect(parsed.ok && parsed.value.kind === 'state' && parsed.value.match.houseRules).toEqual({ dealersPartnerPasses: true });
   });

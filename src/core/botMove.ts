@@ -90,8 +90,13 @@ export function randomLegalCall({ state, def, seat, rng }: MoveContext): Call {
 export function chooseMoveForPhase(bot: MoveChooser, ctx: MoveContext): Move | null {
   const { state, def, seat } = ctx;
   switch (state.phase.kind) {
-    case 'bidding':
+    case 'bidding': {
+      // Offered a blind bid (Spades' blind nil): every bot answers the same
+      // way, before it has a hand to think about.
+      const blind = blindAnswer(def, state, seat);
+      if (blind) return { kind: 'bid', seat, bid: def.bidding?.blind?.bid ?? 0, blind };
       return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : fallbackBid(state.phase.hookForbidden) };
+    }
     case 'auction':
       return { kind: 'call', seat, call: bot.chooseCall ? bot.chooseCall(ctx) : randomLegalCall(ctx) };
     case 'trumpSelection': {
@@ -103,9 +108,13 @@ export function chooseMoveForPhase(bot: MoveChooser, ctx: MoveContext): Move | n
         const { cards, premium } = bot.chooseDiscard(ctx);
         return { kind: 'passSelect', seat, cards, ...(premium ? { premium } : {}) };
       }
-      const cards = bot.choosePass
-        ? bot.choosePass(ctx)
-        : (state.hands[seat] ?? []).slice(0, def.passing?.passSize ?? 0);
+      // A pass the def knows how to make (Spades' blind nil exchange) is the
+      // def's: the bots' own `choosePass` is written for Hearts.
+      const cards = def.passing?.suggest
+        ? def.passing.suggest(state, seat)
+        : bot.choosePass
+          ? bot.choosePass(ctx)
+          : (state.hands[seat] ?? []).slice(0, def.passing?.passSize ?? 0);
       return { kind: 'passSelect', seat, cards };
     }
     case 'playing':
@@ -113,6 +122,20 @@ export function chooseMoveForPhase(bot: MoveChooser, ctx: MoveContext): Move | n
     case 'scoring':
       return null;
   }
+}
+
+/**
+ * A bot's answer to a blind bid on offer (`HandState.blind.open`), or null
+ * when none is: bid blind when its side trails by at least the def's
+ * `botHints.blindBidWhenBehind` and its partner has not already done so,
+ * otherwise look. Without the hint a bot always looks.
+ */
+export function blindAnswer(def: GameDef, state: HandState, seat: SeatIndex): 'declare' | 'look' | null {
+  const blind = state.blind;
+  if (!blind?.open[seat] || !def.bidding?.blind) return null;
+  const threshold = def.botHints.blindBidWhenBehind;
+  const partnerWent = blind.declared[((seat + 2) % 4) as SeatIndex];
+  return threshold !== undefined && blind.behind[seat] >= threshold && !partnerWent ? 'declare' : 'look';
 }
 
 // ─── The safety net ─────────────────────────────────────────────────────────
@@ -132,6 +155,8 @@ export function chooseMoveForPhase(bot: MoveChooser, ctx: MoveContext): Move | n
 export function fallbackMove(def: GameDef, state: HandState, seat: SeatIndex): Move | null {
   switch (state.phase.kind) {
     case 'bidding':
+      // A seat still offered a blind bid must answer that first: it looks.
+      if (state.blind?.open[seat] && def.bidding?.blind) return { kind: 'bid', seat, bid: def.bidding.blind.bid, blind: 'look' };
       return { kind: 'bid', seat, bid: fallbackBid(state.phase.hookForbidden) };
     case 'auction': {
       // A pass, unless the protocol forbids it (Pitch's stuck dealer must bid):

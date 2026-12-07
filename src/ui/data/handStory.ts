@@ -16,7 +16,7 @@ const pitchPointNames = (f: PitchFields): readonly string[] =>
   [f.high ? 'High' : null, f.low ? 'Low' : null, f.jack ? 'Jack' : null, f.game ? 'Game' : null].filter((x): x is string => x !== null);
 
 const STRAIN: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠', notrump: 'NT' };
-const EXACT_BID: ReadonlySet<GameId> = new Set<GameId>(['ohHell', 'wizard', 'ninetyNine']);
+const EXACT_BID: ReadonlySet<GameId> = new Set<GameId>(['ohHell', 'wizard', 'ninetyNine', 'romanianWhist', 'contractWhist']);
 
 export interface StoryInput {
   readonly gameId: GameId;
@@ -79,6 +79,14 @@ export function handStory(input: StoryInput): string | null {
     const { need, toSet } = contractTricks(def, contract);
     const decl = new Set<SeatIndex>([contract.declarer, contract.dummy]);
     const defenders = new Set<SeatIndex>(([0, 1, 2, 3] as SeatIndex[]).filter((s) => !decl.has(s)));
+    if (contract.misere) {
+      // Five Hundred's misère: made by taking nothing, beaten by the first trick the declarer wins.
+      const word = contract.misere === 'open' ? 'open misère' : 'misère';
+      const first = tricks.findIndex((t) => t.winner === contract.declarer);
+      if (first < 0) return `${poss(contract.declarer)} ${word} came home: not a trick taken.`;
+      const c = winningCard(tricks[first]!);
+      return `${poss(contract.declarer)} ${word} was beaten on trick ${first + 1}, forced to win it with the ${c ? cardText(c) : 'card'}.`;
+    }
     const label = `${contract.level}${STRAIN[contract.strain] ?? ''}`;
     const made = reachedOn(tricks, decl, need);
     const set = reachedOn(tricks, defenders, toSet);
@@ -184,6 +192,19 @@ export function handStory(input: StoryInput): string | null {
     const out = inPlay.filter((s) => tricksOf(new Set([s])) === 0);
     if (out.length === 0) return 'Everyone took a trick: no one goes out.';
     return `${out.map(name).join(' and ')} took no tricks and ${out.length === 1 ? (out[0] === viewerSeat ? 'are' : 'is') : 'are'} out.`;
+  }
+
+  // Classic Whist: the side that took the odd tricks, and the card that got the first.
+  const partner = partnerOf(def, viewerSeat);
+  if (gameId === 'whist' && partner !== null) {
+    const side = new Set<SeatIndex>([viewerSeat, partner]);
+    const took = tricksOf(side);
+    if (took >= 7) {
+      const k = reachedOn(tricks, side, 7)!;
+      const { seat, card } = turning(k);
+      return `${poss(seat)} ${card} on trick ${k} took your side past six: ${plural(took - 6, 'point')}.`;
+    }
+    return `Their side took ${tricks.length - took} tricks: ${plural(tricks.length - took - 6, 'point')} to them.`;
   }
 
   // Plain trick-takers: who took the most.
