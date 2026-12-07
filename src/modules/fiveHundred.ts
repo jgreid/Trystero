@@ -15,6 +15,7 @@ import type {
   FinalizeMatchResult,
   HandState,
   Level,
+  MatchAux,
   Partnerships,
   SeatedCall,
   SeatIndex,
@@ -156,6 +157,8 @@ export const FIVE_HUNDRED_AUCTION: AuctionProtocol = {
     const slam = value < SLAM_VALUE ? `, ${SLAM_VALUE} for all ten` : '';
     return `Worth ${value}${slam}: take ${call.level} of the 10 tricks or lose ${value}.`;
   },
+  // A bid names the tricks themselves (6 to 10), not tricks over a book.
+  contractTricks: (c) => ({ need: c.level, of: FIVE_HUNDRED_HAND_SIZE }),
 };
 
 // ─── Scoring ────────────────────────────────────────────────────────────────
@@ -238,6 +241,15 @@ export const FIVE_HUNDRED_REWARD_SCALE = 1240;
 // ─── Match rule ─────────────────────────────────────────────────────────────
 
 /**
+ * The trick points the 490 cap held back on the last hand, per seat (≤ 0), or
+ * null when it held nothing back. Written by `fiveHundredFinalize`.
+ */
+export function fiveHundredCapped(aux: MatchAux | undefined): readonly number[] | null {
+  const capped = aux?.['capped'];
+  return Array.isArray(capped) && capped.length === 4 && capped.every((n) => typeof n === 'number') ? capped : null;
+}
+
+/**
  * Only a made bid wins: the defenders' trick points stop 10 short of the
  * target, so the side that reaches it is the side that just made its
  * contract (the target rule then names it). A side at minus the target has
@@ -245,7 +257,9 @@ export const FIVE_HUNDRED_REWARD_SCALE = 1240;
  */
 export function fiveHundredFinalize(ctx: FinalizeMatchContext): FinalizeMatchResult {
   const { cumulative, targetScore, hand } = ctx;
-  const aux = ctx.aux ?? {};
+  // `capped` describes the last hand only: drop the previous hand's.
+  const { capped: _previous, ...rest } = ctx.aux ?? {};
+  let aux: MatchAux = rest;
   const c = hand.contract ?? null;
   const cap = targetScore - DEFENDER_TRICK_POINTS;
   const delta: number[] = [0, 0, 0, 0];
@@ -261,6 +275,8 @@ export function fiveHundredFinalize(ctx: FinalizeMatchContext): FinalizeMatchRes
   }
   const after = SEATS.map((s) => cumulative[s] + delta[s]!);
   const scoreDelta = delta as unknown as SeatTuple<number>;
+  // The hand summary says how many trick points the cap held back.
+  if (delta.some((d) => d !== 0)) aux = { ...aux, capped: [...delta] };
   const busted = SEATS.filter((s) => after[s]! <= -targetScore);
   if (busted.length > 0) {
     const bustedTeams = new Set(busted.map((s) => teamOf(FIVE_HUNDRED_PARTNERS, s)));

@@ -733,6 +733,24 @@ export interface AuctionProtocol {
    * the call under the partnership's bidding system.
    */
   readonly describeBid?: (call: Extract<Call, { kind: 'bid' }>) => string;
+  /**
+   * How many tricks the contract needs, out of how many in the hand (Five
+   * Hundred: the level itself, of 10). Absent: Bridge's book of six plus the
+   * level, of 13. Read through `contractTricks`.
+   */
+  readonly contractTricks?: (contract: Pick<Contract, 'level'>) => { readonly need: number; readonly of: number };
+}
+
+/**
+ * Tricks the declaring side needs to make `contract`, and how many the
+ * defenders need to set it (one more than the declarers can afford to lose).
+ */
+export function contractTricks(
+  def: Pick<GameDef, 'auction'>,
+  contract: Pick<Contract, 'level'>,
+): { readonly need: number; readonly toSet: number } {
+  const { need, of } = def.auction?.contractTricks?.(contract) ?? { need: 6 + contract.level, of: 13 };
+  return { need, toSet: of - need + 1 };
 }
 
 /**

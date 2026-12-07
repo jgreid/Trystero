@@ -5,6 +5,7 @@
 // UI copy, so it may know a game by id, like goalLine.ts.
 
 import type { Card, CompletedTrick, GameDef, HandState, SeatIndex } from '../../core/types.js';
+import { contractTricks } from '../../core/types.js';
 import type { GameId } from './gameCatalog.js';
 import { SUIT_SYM, rankLabel } from './cardLabels.js';
 
@@ -58,12 +59,12 @@ export function handStory(input: StoryInput): string | null {
   // Contract games: the trick that made or set it.
   const contract = hand.contract ?? null;
   if (contract !== null) {
-    const need = 6 + contract.level;
+    const { need, toSet } = contractTricks(def, contract);
     const decl = new Set<SeatIndex>([contract.declarer, contract.dummy]);
     const defenders = new Set<SeatIndex>(([0, 1, 2, 3] as SeatIndex[]).filter((s) => !decl.has(s)));
     const label = `${contract.level}${STRAIN[contract.strain] ?? ''}`;
     const made = reachedOn(tricks, decl, need);
-    const set = reachedOn(tricks, defenders, 14 - need);
+    const set = reachedOn(tricks, defenders, toSet);
     if (made !== null && (set === null || made < set)) {
       const { seat, card } = turning(made);
       const over = tricksOf(decl) - need;

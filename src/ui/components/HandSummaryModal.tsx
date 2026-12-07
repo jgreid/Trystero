@@ -9,7 +9,7 @@ import { GAMES } from '../../games/index.js';
 import type { GameId } from '../data/gameCatalog.js';
 import { PostHorn } from './PostHorn.js';
 import { BidTookDiffRows, BidTookRows } from './HandSummaryModal/BidBreakdowns.js';
-import { FiveHundredBreakdown } from './HandSummaryModal/FiveHundredBreakdown.js';
+import { FiveHundredBreakdown, fiveHundredHandRow } from './HandSummaryModal/FiveHundredBreakdown.js';
 import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
 import { HandRecap } from './HandSummaryModal/HandRecap.js';
 import { HeartsBreakdown } from './HandSummaryModal/HeartsBreakdown.js';
@@ -133,11 +133,15 @@ export function HandSummaryModal({
           <BridgeBreakdown result={result} playerNames={playerNames} />
         )}
         {gameId === 'ninetyNine' && <NinetyNineBreakdown result={result} seats={seats} {...(hand ? { hand } : {})} />}
-        {gameId === 'fiveHundred' && <FiveHundredBreakdown result={result} playerNames={playerNames} />}
+        {gameId === 'fiveHundred' && <FiveHundredBreakdown result={result} match={match} playerNames={playerNames} />}
 
         <ScoreRow
           label="hand"
-          values={seats.map((s) => result.handScores[s])}
+          values={
+            gameId === 'fiveHundred'
+              ? seats.map((s) => fiveHundredHandRow(result, match)[s]!)
+              : seats.map((s) => result.handScores[s])
+          }
           highlight
         />
         <ScoreRow

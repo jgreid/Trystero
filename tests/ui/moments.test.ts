@@ -42,6 +42,20 @@ describe('goal bar moments', () => {
     expect(goalLine(set).moment).toEqual({ text: 'Set', good: false });
   });
 
+  it('Five Hundred: the bid is the tricks themselves, of ten', () => {
+    // 6♠ needs 6 of 10, so the defenders set it with 5 (not Bridge's 12 and 2).
+    const six = { level: 6, strain: 'spades', doubling: 'none', declarer: 0, dummy: 2, noDummy: true } as const;
+    const decl = goalLine(input('fiveHundred', { contract: six }, [3, 0, 2, 0]));
+    expect(decl.title).toBe('6♠ by you · need 6');
+    expect(decl.progress).toEqual({ have: 5, need: 6 });
+    const def = { ...six, declarer: 1, dummy: 3 } as const;
+    const two = input('fiveHundred', { contract: def, completedTricks: tricksFor([0, 2]) }, [1, 0, 1, 0]);
+    expect(goalLine(two).title).toBe('6♠ by West · set it with 5');
+    expect(goalLine(two).moment).toBeNull();
+    const five = input('fiveHundred', { contract: def, completedTricks: tricksFor([0, 2, 0, 1, 2, 0]) }, [3, 1, 2, 0]);
+    expect(goalLine(five).moment).toEqual({ text: 'Set it!', good: true });
+  });
+
   it('exact-bid games: "Exactly" on the bid, "Over" past it', () => {
     expect(goalLine(input('ohHell', { bids: [2, 1, 0, 1] }, [2, 0, 0, 0])).moment).toEqual({ text: 'Exactly', good: true });
     expect(goalLine(input('ohHell', { bids: [1, 1, 0, 1] }, [2, 0, 0, 0])).moment).toEqual({ text: 'Over', good: false });
@@ -83,6 +97,16 @@ describe('handStory', () => {
     const set = story('bridge', { contract, completedTricks: tricksFor([1, 1, 3, 1, 3, 1, 0, 0, 0, 0, 0, 0, 0]) });
     // Defenders reach six on trick 6; declarer ends with 7 of 8 (down one, unsaid).
     expect(set).toBe("West's 9♠ on trick 6 set 2♥.");
+  });
+
+  it('Five Hundred: made and set counted on the bid itself, of ten tricks', () => {
+    const contract = { level: 7, strain: 'hearts', doubling: 'none', declarer: 0, dummy: 2, noDummy: true } as const;
+    // Declarers reach 7 on trick 9 and take the tenth too.
+    const made = story('fiveHundred', { contract, completedTricks: tricksFor([0, 1, 0, 2, 0, 2, 0, 3, 2, 0]) });
+    expect(made).toBe("North's 6♠ on trick 9 made 7♥, with 1 overtrick.");
+    // Defenders take their fourth on trick 6: 7♥ can no longer make.
+    const set = story('fiveHundred', { contract, completedTricks: tricksFor([1, 0, 3, 1, 0, 3, 0, 0, 2, 0]) });
+    expect(set).toBe("East's 9♠ on trick 6 set 7♥."); // down one, unsaid
   });
 
   it('Hearts: the moon, or who took the queen and who dropped it', () => {

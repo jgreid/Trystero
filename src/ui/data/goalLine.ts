@@ -10,7 +10,7 @@
 
 import type { GameId } from './gameCatalog.js';
 import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
-import { controllerOf } from '../../core/types.js';
+import { contractTricks, controllerOf } from '../../core/types.js';
 
 const SUIT_GLYPH: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
 const STRAIN_GLYPH: Readonly<Record<string, string>> = { ...SUIT_GLYPH, notrump: 'NT' };
@@ -162,12 +162,11 @@ export function goalLine(input: GoalInput): GoalLine {
   const contract = hand.contract ?? null;
   if (contract !== null) {
     // Bridge, Bridge (Teams), Five Hundred.
-    const need = 6 + contract.level;
+    const { need, toSet } = contractTricks(def, contract);
     const dbl = contract.doubling === 'doubled' ? 'X' : contract.doubling === 'redoubled' ? 'XX' : '';
     const declaring = contract.declarer === viewerSeat || contract.dummy === viewerSeat;
     const declTricks = tricksWon[contract.declarer] + tricksWon[contract.dummy];
     const name = `${contract.level}${STRAIN_GLYPH[contract.strain] ?? ''}${dbl}`;
-    const toSet = 14 - need;
     const defTricks = hand.completedTricks.length - declTricks;
     if (declaring) {
       title = `${name} by ${nameOf(contract.declarer)} · need ${need}`;
