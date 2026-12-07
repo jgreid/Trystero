@@ -693,7 +693,8 @@ function RemoteBoard({
     // Bridge: the declarer also plays the dummy's turns. Submit for the seat on
     // turn (the card source); the server authorizes via controllerForSeat.
     const cp = hand.phase.currentPlayer;
-    const controller = hand.contract && cp === hand.contract.dummy ? hand.contract.declarer : cp;
+    // Ask the def, never `contract.dummy` (Five Hundred names one with `noDummy`).
+    const controller = def.controllerForSeat ? def.controllerForSeat(hand, cp) : cp;
     if (controller !== seat) return;
     submitMove({ kind: 'play', seat: cp, card });
   };

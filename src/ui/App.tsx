@@ -455,7 +455,10 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     const cp = hand.phase.currentPlayer;
     // Bridge: the declarer also plays the dummy's turns. The move is recorded
     // for the seat on turn (the card source); only its controller may submit it.
-    const controller = contract && cp === contract.dummy ? contract.declarer : cp;
+    // Ask the def (as useMatch and the server do), never `contract.dummy`:
+    // Five Hundred's contract names the partner as dummy with `noDummy`, and
+    // reading it here locked the human out whenever their partner declared.
+    const controller = def.controllerForSeat ? def.controllerForSeat(hand, cp) : cp;
     if (controller !== viewerSeat) return;
     submit({ kind: 'play', seat: cp, card });
   };
