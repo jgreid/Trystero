@@ -35,6 +35,7 @@ import type {
   SeatIndex,
   SeatTuple,
   TrumpCall,
+  Suit,
 } from './types.js';
 import { InvalidMoveError, SEATS, STANDARD_RANKING, isSpecialCard, mapSeats, setSeat, teamOf } from './types.js';
 import { buildDeck } from '../modules/deck.js';
@@ -376,7 +377,12 @@ function foldCall(phase: AuctionPhase, sc: SeatedCall): AuctionPhase {
         kind: 'auction',
         toCall,
         calls,
-        standingBid: { level: sc.call.level, strain: sc.call.strain, by: sc.seat },
+        standingBid: {
+          level: sc.call.level,
+          strain: sc.call.strain,
+          by: sc.seat,
+          ...(sc.call.misere ? { misere: sc.call.misere } : {}),
+        },
         doubling: 'none',
         consecutivePasses: 0,
       };
@@ -436,12 +442,21 @@ function advanceFromAuction(def: GameDef, state: HandState, contract: Contract |
   const vul = state.vulnerability ?? { ns: false, ew: false };
   const declarerSide = def.partnerships ? teamOf(def.partnerships, contract.declarer) : 0;
   const declarerVulnerable = declarerSide === 0 ? vul.ns : vul.ew;
+  // A seat the contract leaves out of the play (Five Hundred: a misère
+  // bidder's partner): its cards are set aside, unseen, and it sits out.
+  const out = def.auction?.sitsOut?.(contract) ?? null;
   const withContract: HandState = {
     ...state,
     trump: { suit: trumpSuit, ineligible: null },
     contract,
     auctionRecord,
     declarerVulnerable,
+    ...(out !== null
+      ? {
+          hands: setSeat(state.hands, out, []),
+          seatsInPlay: setSeat(state.seatsInPlay ?? [true, true, true, true], out, false),
+        }
+      : {}),
   };
   // Honor any phase the def sequences between 'auction' and 'playing' (mirrors
   // advanceFromBidding). Bridge goes straight to 'playing'; the lookup keeps the
@@ -738,7 +753,7 @@ function performPassSwap(def: GameDef, state: HandState, pass: PassingState): Ha
 
 // ─── Playing ────────────────────────────────────────────────────────────────
 
-function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card: Card }): HandState {
+function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card: Card; named?: Suit }): HandState {
   if (state.phase.kind !== 'playing') {
     throw new InvalidMoveError(`play: phase is ${state.phase.kind}, not playing`, move as Move);
   }
@@ -766,7 +781,20 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
   // The def's card ranking (Euchre's bowers); the default is the printed suit
   // and rank, so every other game resolves tricks exactly as before.
   const ranking = def.ranking ?? STANDARD_RANKING;
-  const newLeadSuit = nextLeadSuit(state.phase.trick.leadSuit, card, ranking, state.trump.suit);
+  // A lead that names the suit to follow (Five Hundred's joker at no-trumps):
+  // the def lists the suits it may name, best first. A move that names none
+  // takes the first, so a rollout or a fallback never has to know the rule.
+  const nameable = state.phase.trick.plays.length === 0 ? (def.namedLead?.(state, move.seat, card) ?? null) : null;
+  let named: Suit | null = null;
+  if (nameable !== null && nameable.length > 0) {
+    named = move.named ?? nameable[0]!;
+    if (!nameable.includes(named)) {
+      throw new InvalidMoveError(`play: ${named} may not be named for ${card.id}`, move as Move);
+    }
+  } else if (move.named !== undefined) {
+    throw new InvalidMoveError(`play: ${card.id} names no suit here`, move as Move);
+  }
+  const newLeadSuit = named ?? nextLeadSuit(state.phase.trick.leadSuit, card, ranking, state.trump.suit);
 
   // Bridge: the opening lead (first play of the playing phase) exposes the
   // dummy. We stamp a single engine-owned `exposedSeat` so the projection /
@@ -831,9 +859,15 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
       return { ...preScoring, ...shown, phase: { kind: 'scoring', result } };
     }
 
+    // A hand that goes face up after the first trick (Five Hundred's open misère).
+    const faceUp =
+      state.completedTricks.length === 0 && state.contract != null
+        ? (def.auction?.exposedAfterFirstTrick?.(state.contract) ?? null)
+        : null;
     return {
       ...state,
       ...exposedOverride,
+      ...(faceUp !== null ? { exposedSeat: faceUp } : {}),
       hands: newHands,
       wonCards: newWonCards,
       trump: upd.trump,

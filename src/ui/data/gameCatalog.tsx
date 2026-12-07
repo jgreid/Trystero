@@ -394,11 +394,11 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '01', text: 'Seats (S, N) partner against (W, E). 43 cards: 5 to ace, the red 4s and a joker. Ten each, three in the kitty.' },
       {
         num: '02',
-        text: 'From the dealer’s left: bid 6 to 10 tricks in ♠ ♣ ♦ ♥ or no-trumps (ranked in that order), or pass. A pass is final. Every bid must be worth more than the last.',
+        text: 'From the dealer’s left: bid 6 to 10 tricks in ♠ ♣ ♦ ♥ or no-trumps (ranked in that order), or pass. A pass is final. Every bid must outrank the last. Misère (250, after a bid of seven) and open misère (500) are bids to lose every trick, alone, at no-trumps.',
       },
       {
         num: '03',
-        text: 'The highest bidder takes the kitty, discards three, and leads. The joker is the top trump, then the jack of trump and the other jack of its colour. In no-trumps the joker wins any trick, but only when you cannot follow suit.',
+        text: 'The highest bidder takes the kitty, discards three, and leads. The joker is the top trump, then the jack of trump and the other jack of its colour. In no-trumps the joker wins any trick, but only when you cannot follow suit; lead it and you name the suit to follow.',
       },
       {
         num: '04',

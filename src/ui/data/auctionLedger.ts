@@ -4,7 +4,7 @@
 // rendering React. The component (AuctionLedger.tsx) reads these and paints
 // the cells; everything order/format-related lives here.
 
-import type { Call, SeatedCall, SeatIndex, Strain } from '../../core/types.js';
+import type { Call, Misere, SeatedCall, SeatIndex, Strain } from '../../core/types.js';
 
 const STRAIN_GLYPH: Record<Strain, string> = {
   clubs: '♣',
@@ -21,10 +21,18 @@ export interface CallLabel {
   readonly kind: Call['kind'];
 }
 
+/** A bid's name: 7♥, 3NT, or Five Hundred's "Misère" and "Open misère". */
+export function bidName(bid: { readonly level: number; readonly strain: Strain; readonly misere?: Misere | undefined }): string {
+  if (bid.misere === 'closed') return 'Misère';
+  if (bid.misere === 'open') return 'Open misère';
+  return `${bid.level}${STRAIN_GLYPH[bid.strain]}`;
+}
+
 /** Render a single call as a compact label (1♥, Pass, X, XX) plus a red flag. */
 export function callLabel(call: Call): CallLabel {
   switch (call.kind) {
     case 'bid':
+      if (call.misere) return { text: bidName(call), red: false, kind: 'bid' };
       return { text: `${call.level}${STRAIN_GLYPH[call.strain]}`, red: RED_STRAINS.has(call.strain), kind: 'bid' };
     case 'pass':
       return { text: 'Pass', red: false, kind: 'pass' };

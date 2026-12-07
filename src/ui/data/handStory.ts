@@ -62,6 +62,14 @@ export function handStory(input: StoryInput): string | null {
     const { need, toSet } = contractTricks(def, contract);
     const decl = new Set<SeatIndex>([contract.declarer, contract.dummy]);
     const defenders = new Set<SeatIndex>(([0, 1, 2, 3] as SeatIndex[]).filter((s) => !decl.has(s)));
+    if (contract.misere) {
+      // Five Hundred's misère: made by taking nothing, beaten by the first trick the declarer wins.
+      const word = contract.misere === 'open' ? 'open misère' : 'misère';
+      const first = tricks.findIndex((t) => t.winner === contract.declarer);
+      if (first < 0) return `${poss(contract.declarer)} ${word} came home: not a trick taken.`;
+      const c = winningCard(tricks[first]!);
+      return `${poss(contract.declarer)} ${word} was beaten on trick ${first + 1}, forced to win it with the ${c ? cardText(c) : 'card'}.`;
+    }
     const label = `${contract.level}${STRAIN[contract.strain] ?? ''}`;
     const made = reachedOn(tricks, decl, need);
     const set = reachedOn(tricks, defenders, toSet);

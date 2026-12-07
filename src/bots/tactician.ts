@@ -74,6 +74,10 @@ export function trickMaximizeChoose(
   const isTrump = (c: Card): boolean => trumpSuit !== null && ranking.effectiveSuit(c, trumpSuit) === trumpSuit;
   const rv = (c: Card): number => ranking.rankValue(c, trumpSuit);
 
+  // A misère (Five Hundred): the declarer is trying to take no tricks.
+  const misereBy = state.contract?.misere ? state.contract.declarer : null;
+  if (misereBy === seat) return avoidTricksChoose(state, seat, legal, trumpSuit, ranking);
+
   // Bid-zero (a Spades nil, or an Oh Hell / Wizard bid of 0): the aim is to take
   // NO tricks, so avoid winning rather than maximize. Without this, a Tactician
   // that bid nil in Spades deterministically busts its own bid (and the tricks
@@ -105,7 +109,9 @@ export function trickMaximizeChoose(
   // to the side that does this: lab/bot-experiments.md). Lead low so the nil bidder may have to win; when
   // they already hold the trick, stay under them; when they are still to
   // play, go low and leave them the trick to dodge.
-  const nilSeat = team?.partnerNilAlive ? null : (team?.opponentNilAlive ?? null);
+  // The same goes for a misère declarer who has not yet taken a trick.
+  const misereAlive = misereBy !== null && (mem.tricksWon[misereBy] ?? 0) === 0;
+  const nilSeat = misereAlive ? misereBy : team?.partnerNilAlive ? null : (team?.opponentNilAlive ?? null);
   if (nilSeat !== null && state.phase.kind === 'playing') {
     const byLow = (cards: readonly Card[]): Card => [...cards].sort((a, b) => rv(a) - rv(b))[0]!;
     if (plays.length === 0) {

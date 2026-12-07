@@ -219,12 +219,26 @@ export type Strain = StandardSuit | 'notrump';
  */
 export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
+/** Five Hundred's two misère bids. */
+export type Misere = 'closed' | 'open';
+
 /** Doubling state of the standing bid / final contract. */
 export type Doubling = 'none' | 'doubled' | 'redoubled';
 
 /** One auction call. A bid names a level+strain; pass/double/redouble are bare. */
 export type Call =
-  | { readonly kind: 'bid'; readonly level: Level; readonly strain: Strain }
+  | {
+      readonly kind: 'bid';
+      readonly level: Level;
+      readonly strain: Strain;
+      /**
+       * Five Hundred: a bid to lose every trick, playing alone at no-trumps
+       * (`'open'`: with the hand face up after the first trick). `level` and
+       * `strain` then only place the bid among the others for the engine's
+       * record; the def's `AuctionProtocol` ranks and prices it.
+       */
+      readonly misere?: Misere;
+    }
   | { readonly kind: 'pass' }
   | { readonly kind: 'double' }
   | { readonly kind: 'redouble' };
@@ -263,6 +277,8 @@ export interface Contract {
    * no dummy to expose or control; `dummy` still names the partner.
    */
   readonly noDummy?: true;
+  /** Five Hundred: the contract is to lose every trick (`Call.misere`). */
+  readonly misere?: Misere;
 }
 
 /** Static, rules-level partnership pairing, e.g. `[[0,2],[1,3]]`. */
@@ -385,7 +401,7 @@ export type HandPhase =
       readonly toCall: SeatIndex;
       readonly calls: readonly SeatedCall[];
       /** The highest bid so far and who made it; null until someone bids. */
-      readonly standingBid: { readonly level: Level; readonly strain: Strain; readonly by: SeatIndex } | null;
+      readonly standingBid: { readonly level: Level; readonly strain: Strain; readonly by: SeatIndex; readonly misere?: Misere } | null;
       /** Doubling state of the standing bid. */
       readonly doubling: Doubling;
       /** Consecutive passes since the last bid (or from the auction's start). */
@@ -640,7 +656,13 @@ export type Move =
       /** Bid-by-discard games that allow premiums (`PassingProtocol.premiums`): declare or reveal. */
       readonly premium?: Premium;
     }
-  | { readonly kind: 'play'; readonly seat: SeatIndex; readonly card: Card };
+  | {
+      readonly kind: 'play';
+      readonly seat: SeatIndex;
+      readonly card: Card;
+      /** A lead that names the suit to follow (`GameDef.namedLead`); absent, the engine takes the def's first choice. */
+      readonly named?: Suit;
+    };
 
 // ─── Score results ──────────────────────────────────────────────────────────
 
@@ -805,7 +827,18 @@ export interface AuctionProtocol {
    * Hundred: the level itself, of 10). Absent: Bridge's book of six plus the
    * level, of 13. Read through `contractTricks`.
    */
-  readonly contractTricks?: (contract: Pick<Contract, 'level'>) => { readonly need: number; readonly of: number };
+  readonly contractTricks?: (contract: Pick<Contract, 'level' | 'misere'>) => { readonly need: number; readonly of: number };
+  /**
+   * A seat that takes no part in the play of `contract` (Five Hundred: the
+   * partner of a misère bidder). The engine sets its cards aside when the
+   * auction closes and marks it out of the hand (`seatsInPlay`).
+   */
+  readonly sitsOut?: (contract: Contract) => SeatIndex | null;
+  /**
+   * A seat whose hand goes face up once the first trick has been played
+   * (Five Hundred: an open misère bidder). Stamped as `exposedSeat`.
+   */
+  readonly exposedAfterFirstTrick?: (contract: Contract) => SeatIndex | null;
 }
 
 /**
@@ -814,7 +847,7 @@ export interface AuctionProtocol {
  */
 export function contractTricks(
   def: Pick<GameDef, 'auction'>,
-  contract: Pick<Contract, 'level'>,
+  contract: Pick<Contract, 'level' | 'misere'>,
 ): { readonly need: number; readonly toSet: number } {
   const { need, of } = def.auction?.contractTricks?.(contract) ?? { need: 6 + contract.level, of: 13 };
   return { need, toSet: of - need + 1 };
@@ -911,6 +944,14 @@ export interface GameDef {
 
   readonly initialHandState: (ctx: DealContext) => InitialHandState;
   readonly legalMoves: LegalMoveRule;
+  /**
+   * A card whose lead names the suit the others must follow (Five Hundred's
+   * joker at no-trumps): the suits `seat` may name by leading `card` now,
+   * best first, or null when the card names nothing. The engine records the
+   * named suit as the trick's lead suit; a play that names none gets the
+   * first. Whether the card may be led at all is `legalMoves`' business.
+   */
+  readonly namedLead?: (state: HandState, seat: SeatIndex, card: Card) => readonly Suit[] | null;
   readonly onCardPlayed: (ctx: OnCardPlayedContext) => OnCardPlayedResult;
   readonly firstLeader: (ctx: FirstLeaderContext) => SeatIndex;
 

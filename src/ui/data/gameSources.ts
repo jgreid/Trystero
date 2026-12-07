@@ -257,8 +257,9 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     standard:
       'Partners, 43 cards (the joker, and no 2s, 3s or black 4s), ten each and three in the kitty. Bid tricks and a suit, from 6♠ to 10 no-trumps; the winner takes the kitty. Joker, right bower, left bower are the top trumps. Bids score by the Avondale table; the defenders get 10 a trick; game is 500, reached by making a bid. There is no single official rulebook: tables differ on the joker, the auction and misère.',
     differences: [
-      'No misère (a bid to lose every trick, playing alone: 250) or open misère (the same with your hand on the table: 500).',
-      'At no-trumps the joker cannot be led with a suit named; it can only be played when you are out of the suit led.',
+      'A contractor holding the joker cannot name its suit before the first lead; here the joker belongs to no suit unless it is led. In a misère that makes it a card to throw into the kitty.',
+      'A misère that has already been beaten is still played out to the last trick.',
+      'If everyone passes the hand is thrown in and the deal moves on; many tables play it at no-trumps for 10 a trick instead.',
     ],
     variants: [
       'The American auction, one bid each, against the Australian, where you may keep bidding until you pass.',

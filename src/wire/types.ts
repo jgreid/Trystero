@@ -87,7 +87,10 @@ export interface Vulnerability {
  *       Hundred and Sloppy Seconds follow), `cutthroatWhist` is a new game
  *       id, and the views carry an optional `houseRules`. Spades' blind nil
  *       adds an optional `blind` to the bid move and to the views (a seat
- *       that has not looked is sent an empty hand). A v8 client would
+ *       that has not looked is sent an empty hand). Five Hundred's misère
+ *       adds an optional `misere` to a bid call, the standing bid and the
+ *       contract, and its joker lead an optional `named` suit to the play
+ *       move. A v8 client would
  *       score and size these hands by the old rules, so it reloads.
  */
 export const WIRE_VERSION = 9 as const;

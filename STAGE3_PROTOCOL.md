@@ -159,7 +159,10 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   nil): the `bid` move takes an optional `blind: 'declare' | 'look'`, and the
   views carry an optional, public `blind` (`open`, `declared`, `behind` per
   seat); a seat still `open` is sent an empty `hand` until it bids blind or
-  looks. No v8 → v9 shim: a v8 client
+  looks. Five Hundred: a bid call, the standing bid and the contract take an
+  optional `misere: 'closed' | 'open'`, and the `play` move an optional
+  `named` suit (the joker led at no-trumps names the suit to follow; absent,
+  the server takes the game's first choice). No v8 → v9 shim: a v8 client
   would size and score these hands by the old rules, so it reloads.
 
 ## Schema validation

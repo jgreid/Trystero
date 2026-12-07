@@ -10,6 +10,50 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Five Hundred: misère, open misère, and the joker's lead at no-trumps (2026-12-07)
+
+Canonical-rules review, against pagat.com's Australian four-player rules.
+
+- **Misère**: a bid to lose every trick at no-trumps, playing alone. Worth
+  250; it outranks every bid of seven and is outranked by every eight, and
+  may be bid only after someone has bid seven. **Open misère**: the same
+  with the bidder's hand face up after the first trick; worth 500, ranked
+  between 10♦ and 10♥, biddable at any time. Made by taking no tricks, lost
+  by taking any; the defenders score nothing either way. Rank and value now
+  differ, so the auction compares `callRank` and scores `callValue`.
+- **The partner sits out.** `AuctionProtocol.sitsOut` names the seat; the
+  engine sets its cards aside when the auction closes and marks it out of
+  the hand (`seatsInPlay`), so the hand is played three-handed like a
+  Knockout Whist hand with a seat gone. Scoring counts tricks from the
+  tricks themselves (they are three cards each). `exposedAfterFirstTrick`
+  turns an open misère face up (`exposedSeat`, as Ninety-Nine's reveal).
+- **The joker at no-trumps.** Led, it names the suit the others must follow,
+  one not led before (`GameDef.namedLead`; the play move takes `named`, and
+  a move that names nothing gets the def's first choice, so rollouts and
+  fallbacks never need to know). Once all four suits have been led it may
+  be led only to the last trick. In a misère a player with none of the suit
+  led must play it. The dock asks the leader which suit.
+- **Bots.** They count a hand's dangerous cards (`misereDanger`: the i-th
+  lowest card of a suit is safe at about 6 + 2i) and bid misère when the
+  measured chance is 60% or better, open misère only on a hand with nothing
+  to attack; they throw the joker and the worst cards into the kitty, play
+  the contract to lose, and defend it as they defend a Spades nil.
+  `bench/five-hundred-misere.ts` (3,000 forced misères, Tactician): made
+  with 0 dangerous cards 13 of 13, 1: 78% ± 13%, 2: 73% ± 8%, 3: 53% ± 6%,
+  6 or more: 21% ± 2%; the Forecaster's 500 agree. In 300 Tactician
+  matches a misère was played on 6.6% of hands (172 of 2,596; 26 open) and
+  made 71%. An earlier bar let the bots open an open misère on a fifth of
+  all hands.
+- Lab (60 matches): Five Hundred matches its baseline (6.8 ± 0.9 hands a
+  match, skill spread 58.8%).
+- Not done: the contractor naming the joker's suit before the first lead,
+  and ending a beaten misère early; both are on the Rules tab.
+- Wire v9: `misere` on a bid call, the standing bid and the contract,
+  `named` on the play move.
+- Tests: `tests/fiveHundredMisere.test.ts` (ranking and when each may be
+  bid, the three-handed play, exposure, scoring, the joker rules, the bots,
+  the schema).
+
 ### Spades: blind nil as a house rule, and bots that attack a nil (2026-12-07)
 
 Canonical-rules review. pagat.com: "Some players allow a bid of Blind nil",

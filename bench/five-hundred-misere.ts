@@ -1,0 +1,59 @@
+// Five Hundred: how often a misère comes home, by how dangerous the hand
+// looked before the kitty (`misereDangerCount`). The second caller is made
+// to bid misère over a forced 7♠ on every deal; everything after (the kitty
+// discard, the play, the defence) is the bots'. Prints the made rate per
+// danger count: the table behind `MISERE_MAKE` in bots/fiveHundredBidder.ts.
+//
+//   npx tsx bench/five-hundred-misere.ts [deals=4000] [--open] [--bot=forecaster]
+
+import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
+import { chooseMoveForPhase } from '../src/core/botMove.js';
+import type { SeatIndex } from '../src/core/types.js';
+import { fiveHundred } from '../src/games/index.js';
+import { MISERE_CALL, OPEN_MISERE_CALL } from '../src/modules/fiveHundred.js';
+import { mulberry32 } from '../src/modules/prng.js';
+import { BOTS } from '../src/bots/index.js';
+import '../src/bots/allBotKits.js';
+import { misereDangerCount } from '../src/bots/fiveHundredBidder.js';
+
+const deals = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 4000);
+const open = process.argv.includes('--open');
+const botName = process.argv.find((a) => a.startsWith('--bot='))?.slice(6) ?? 'tactician';
+const bot = BOTS[botName];
+if (!bot) throw new Error(`no bot ${botName}`);
+
+const made: number[] = [];
+const tried: number[] = [];
+for (let i = 0; i < deals; i++) {
+  let s = dealHand(fiveHundred, makeMatch(fiveHundred), mulberry32(40_000 + i));
+  if (s.phase.kind !== 'auction') throw new Error('expected an auction');
+  const first = s.phase.toCall;
+  const bidder = ((first + 1) % 4) as SeatIndex;
+  const danger = Math.min(6, misereDangerCount(s.hands[bidder]));
+  s = applyMove(fiveHundred, s, { kind: 'call', seat: first, call: { kind: 'bid', level: 7, strain: 'spades' } });
+  s = applyMove(fiveHundred, s, { kind: 'call', seat: bidder, call: open ? OPEN_MISERE_CALL : MISERE_CALL });
+  while (s.phase.kind === 'auction') s = applyMove(fiveHundred, s, { kind: 'call', seat: s.phase.toCall, call: { kind: 'pass' } });
+  const rng = mulberry32(90_000 + i);
+  let guard = 200;
+  while (s.phase.kind !== 'scoring' && guard-- > 0) {
+    const seat: SeatIndex =
+      s.phase.kind === 'trumpSelection' ? s.phase.toAct : s.phase.kind === 'playing' ? s.phase.currentPlayer : bidder;
+    const move = chooseMoveForPhase(bot, { state: s, def: fiveHundred, seat, rng });
+    if (!move) throw new Error('no move');
+    s = applyMove(fiveHundred, s, move);
+  }
+  if (s.phase.kind !== 'scoring') throw new Error('hand did not finish');
+  tried[danger] = (tried[danger] ?? 0) + 1;
+  if (s.completedTricks.every((t) => t.winner !== bidder)) made[danger] = (made[danger] ?? 0) + 1;
+}
+console.log(`${open ? 'Open misère' : 'Misère'}, ${deals} deals, ${botName} at every seat`);
+let all = 0;
+let allMade = 0;
+tried.forEach((n, d) => {
+  const m = made[d] ?? 0;
+  all += n;
+  allMade += m;
+  const p = m / n;
+  console.log(`  ${d}${d === 6 ? '+' : ' '} dangerous cards: ${String(n).padStart(5)} hands, made ${(100 * p).toFixed(1)}% ± ${(196 * Math.sqrt((p * (1 - p)) / n)).toFixed(1)}%`);
+});
+console.log(`  all: made ${((100 * allMade) / all).toFixed(1)}%`);

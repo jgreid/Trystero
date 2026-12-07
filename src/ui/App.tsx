@@ -86,6 +86,7 @@ const TournamentSummary = lazy(() =>
 import type {
   Call,
   Card,
+  Suit,
   CompletedTrick,
   HandState,
   Move,
@@ -454,7 +455,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
 
   // ─── Phase-action callbacks ─────────────────────────────────────────────
   const contract = hand.contract ?? null;
-  const handleHumanPlay = (card: Card) => {
+  const handleHumanPlay = (card: Card, named?: Suit) => {
     if (hand.phase.kind !== 'playing') return;
     const cp = hand.phase.currentPlayer;
     // Bridge: the declarer also plays the dummy's turns. The move is recorded
@@ -464,7 +465,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     // reading it here locked the human out whenever their partner declared.
     const controller = def.controllerForSeat ? def.controllerForSeat(hand, cp) : cp;
     if (controller !== viewerSeat) return;
-    submit({ kind: 'play', seat: cp, card });
+    submit({ kind: 'play', seat: cp, card, ...(named ? { named } : {}) });
   };
   const handleHumanBid = (bid: number, blind?: 'declare' | 'look') => {
     if (hand.phase.kind !== 'bidding') return;

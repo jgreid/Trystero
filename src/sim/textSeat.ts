@@ -106,7 +106,7 @@ function callText(c: Call): string {
     case 'redouble':
       return 'Redouble';
     case 'bid':
-      return `${c.level}${strainText(c.strain)}`;
+      return c.misere ? (c.misere === 'open' ? 'Open misère' : 'Misère') : `${c.level}${strainText(c.strain)}`;
   }
 }
 
@@ -212,7 +212,11 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
           label: callText(call),
           keys:
             call.kind === 'bid'
-              ? [`${call.level}${strainKey(call.strain)}`]
+              ? call.misere
+                ? call.misere === 'open'
+                  ? ['open misere', 'open', 'om']
+                  : ['misere', 'mis']
+                : [`${call.level}${strainKey(call.strain)}`]
               : call.kind === 'pass'
                 ? ['pass', 'p']
                 : call.kind === 'double'

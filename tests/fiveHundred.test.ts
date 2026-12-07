@@ -314,6 +314,13 @@ describe('fiveHundred: the match', () => {
         ...deal(11),
         contract: { level: 7, strain: 'hearts', doubling: 'none', declarer: S(1), dummy: S(3), noDummy: true },
         wonCards: [filler(10 - tricks), filler(tricks), [], []],
+        // Scoring counts the tricks themselves (a misère's are three cards each).
+        completedTricks: Array.from({ length: 10 }, (_, i) => ({
+          plays: [],
+          leadSuit: null,
+          trumpSuit: 'hearts' as const,
+          winner: S(i < tricks ? 1 : 0),
+        })),
       };
       return { ...s, phase: { kind: 'scoring', result: fiveHundred.scoring(s) } };
     };
