@@ -15,7 +15,8 @@
 // are 0 = North, 1 = East, 2 = South, 3 = West. Suits: ours encode 0 = clubs …
 // 3 = spades (doubleDummy.ts); DDS counts 0 = spades … 3 = clubs, 4 = notrump.
 
-import type { SeatIndex } from '../core/types.js';
+import type { Card, SeatIndex, StandardSuit } from '../core/types.js';
+import { STANDARD_SUITS } from '../core/types.js';
 import type { DDPosition } from './doubleDummy.js';
 // Type-only: erased at build time, so no static edge to the 180 KB module.
 import type { Dds as DdsClass } from 'bridge-dds';
@@ -101,6 +102,26 @@ export function ddsBestMoves(pos: DDPosition): { value: number; best: number[] }
     best.push(suit * 16 + low);
   }
   return { value: fut.score[0] ?? 0, best };
+}
+
+/**
+ * Tricks declarer takes double dummy in one strain from the opening lead:
+ * `hands` = the whole deal (13 cards each), `leader` = the opening leader
+ * (declarer's left). One solve with a single solution, cheaper than
+ * ddsBestMoves; the bidder's simulation (bots/bridgeSimulate.ts) calls it per
+ * sampled deal and contract. Encodes the cards itself so that caller does not
+ * pull in the in-house solver module.
+ */
+export function ddsDeclarerTricks(hands: readonly (readonly Card[])[], trump: StandardSuit | null, leader: SeatIndex): number {
+  if (!dds) throw new Error('ddsDeclarerTricks: DDS is not loaded');
+  const enc = hands.map((h) => h.map((c) => STANDARD_SUITS.indexOf(c.suit as StandardSuit) * 16 + c.rank));
+  const fut = dds.SolveBoardPBN(
+    { trump: trump ? toDdsSuit(STANDARD_SUITS.indexOf(trump)) : 4, first: toDdsSeat(leader), currentTrickSuit: [0, 0, 0], currentTrickRank: [0, 0, 0], remainCards: pbn(enc) },
+    -1,
+    1, // one solution: just the value
+    1,
+  );
+  return 13 - (fut.score[0] ?? 0);
 }
 
 /**

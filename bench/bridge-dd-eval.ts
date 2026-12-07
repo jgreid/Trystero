@@ -24,6 +24,7 @@
 //   It also splits the IMPs lost against par by kind (missed slam / game, went down, …) and
 //   counts the slams bid and how many make.
 //   tsx bench/bridge-dd-eval.ts 1200 --seed=2 --baseline=<path to main's bridgeBidder.ts>   # duplicate A/B
+//       [--simulate]   the candidate bids like the Strategist: final placements reviewed by simulation
 //       [--baseline-persona=anchor]   # the baseline bids in another persona (persona vs persona: --baseline=src/bots/bridgeBidder.ts)
 //   DUPLIST=1 prints every board where the two tables' contracts differ.
 //   DD results are cached by seed in $DD_CACHE (default /tmp/bridge-dd-cache.json).
@@ -59,7 +60,9 @@ const numExamples = Number(arg('examples', '8'));
 const kind = arg('kind', 'imps'); // imps: worst stop-short boards · part: game makeable, stopped in a partscore · slam: slam makeable, stopped short
 const agreements: BiddingAgreements | undefined = system === 'sa' ? undefined : { systems: [system, system] };
 // --bidder=<path to another bridgeBidder.ts>: grade that bidder instead (e.g. main's).
-let bidder = makeBridgeBidder(persona);
+// --simulate: the Strategist's bidder (final placements reviewed by simulation, bridgeSimulate.ts).
+const simulate = process.argv.includes('--simulate');
+let bidder = makeBridgeBidder(persona, { simulate });
 // --baseline=<path to another bridgeBidder.ts> (e.g. a worktree of main): duplicate
 // match, this bidder vs that one, both tables scored at double dummy.
 const baselinePath = arg('baseline', '');

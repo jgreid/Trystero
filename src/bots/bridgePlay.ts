@@ -30,7 +30,8 @@
 
 import type { Card, HandState, SeatIndex, StandardSuit } from '../core/types.js';
 import { isStandardSuit, SEATS } from '../core/types.js';
-import { auctionConstraints, drawLayout, playedBySeat } from './bridgeInference.js';
+import { auctionConstraints, drawLayout, drawRebidLayout, isSpot, playLikelihood, playedBySeat, signalsHigh } from './bridgeInference.js';
+import { plainBridgeBidder } from './bridgeBidder.js';
 import { computeTableMemory } from '../modules/memory.js';
 import { chooseBridgeLead } from './bridgeLead.js';
 import { chooseDeclarerLead, chooseDeclarerFollow } from './bridgeDeclarer.js';
@@ -75,6 +76,16 @@ export interface PimcConfig {
    */
   readonly auctionDraws?: number;
   readonly auctionRepairs?: number;
+  /**
+   * Re-bid check (bridgeInference.ts drawRebidLayout): of up to this many
+   * range-fitting layouts, keep the one the bidder would most nearly have bid
+   * the same way. 0 / omitted = ranges only.
+   */
+  readonly rebidAttempts?: number;
+  /** Weight each layout by what the play so far says (restricted choice, defenders' signals). */
+  readonly playInference?: boolean;
+  /** As a defender, signal with free spot cards (attitude on partner's lead, count on declarer's). */
+  readonly signals?: boolean;
 }
 
 /** Interactive default: strong, and snappy (sub-second) on the endgame. */
@@ -86,6 +97,9 @@ export const DEFAULT_PIMC_CONFIG: PimcConfig = {
   timeBudgetMs: 500,
   auctionDraws: 4,
   auctionRepairs: 300,
+  rebidAttempts: 40,
+  playInference: true,
+  signals: true,
 };
 
 export interface PimcCandidate {
@@ -173,7 +187,9 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
   const constraints = (draws > 1 || repairs > 0) && def.partnerships
     ? auctionConstraints(state, hidden, ctx.agreements, def.partnerships)
     : [];
-  const played = constraints.length > 0 ? playedBySeat(state) : [];
+  const rebids = config.rebidAttempts ?? 0;
+  const inference = config.playInference === true && state.contract != null;
+  const played = constraints.length > 0 || inference ? playedBySeat(state) : [];
 
   const votes = new Map<number, number>();
   const valueSum = new Map<number, number>();
@@ -188,8 +204,11 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
     ) {
       break;
     }
-    const world = drawLayout(def, state, seat, rng, constraints, played, draws, hidden, repairs);
+    const world = rebids > 0 && constraints.length > 0
+      ? drawRebidLayout(def, state, seat, rng, constraints, played, hidden, { draws, repairs, attempts: rebids, bidder: plainBridgeBidder, agreements: ctx.agreements })
+      : drawLayout(def, state, seat, rng, constraints, played, draws, hidden, repairs);
     if (!world) continue;
+    const weight = inference ? playLikelihood(state, world, played, hidden) : 1;
     const trick = world.phase.kind === 'playing' ? world.phase.trick.plays : [];
     const pos = ddPositionFromCards(world.hands, trumpSuit, trick, seat);
     // Guard the solve PER WORLD: one layout blowing its node budget skips just
@@ -199,8 +218,8 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
     try {
       const { value, best } = useDds ? ddsBestMoves(pos) : ddBestMoves(pos, config.nodeCap);
       for (const enc of best) {
-        votes.set(enc, (votes.get(enc) ?? 0) + 1);
-        valueSum.set(enc, (valueSum.get(enc) ?? 0) + value);
+        votes.set(enc, (votes.get(enc) ?? 0) + weight);
+        valueSum.set(enc, (valueSum.get(enc) ?? 0) + weight * value);
       }
     } catch (err) {
       if (err instanceof DDBudgetError) continue;
@@ -234,13 +253,56 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
   );
 
   const chosenId = candidates[0]!.cardId;
-  const chosen = legal.find((c) => c.id === chosenId) ?? legal[0]!;
+  let chosen = legal.find((c) => c.id === chosenId) ?? legal[0]!;
+  if (config.signals) chosen = signalCard(ctx, legal, candidates, chosen) ?? chosen;
   return { card: chosen, candidates, usedSearch: true };
 }
 
 /** Plain card chooser (no reasoning) for use as a BotStrategy.chooseCard. */
 export function pimcChooseCard(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_CONFIG): Card {
   return pimcAnalyze(ctx, config).card;
+}
+
+/**
+ * A defender's signal (bridgeInference.ts DEFENCE_SIGNALS): following suit,
+ * not trying to win, and the first time this seat follows in this suit, play
+ * the highest free spot card to encourage / show an even number, else the
+ * lowest. "Free" = a card the search found optimal in at least 90 % of the
+ * weight the best card got, or one double-dummy equal to such a card (all
+ * ranks between are gone or mine). Null = no signal to give.
+ */
+function signalCard(ctx: BotContext, legal: readonly Card[], candidates: readonly PimcCandidate[], chosen: Card): Card | null {
+  const { state, seat } = ctx;
+  const contract = state.contract;
+  if (!contract || state.phase.kind !== 'playing') return null;
+  if (seat === contract.declarer || seat === contract.dummy) return null;
+  const plays = state.phase.trick.plays;
+  const lead = plays[0];
+  if (!lead || chosen.suit !== lead.card.suit || !isSpot(chosen)) return null;
+  // Only the first follow in a suit signals.
+  const followedBefore = state.completedTricks.some((t) => t.plays[0]!.seat !== seat && t.plays[0]!.card.suit === lead.card.suit && t.plays.some((p) => p.seat === seat && p.card.suit === lead.card.suit));
+  if (followedBefore) return null;
+  const myLead = (state.hands[seat] ?? []).filter((c) => c.suit === lead.card.suit);
+  // Not trying to win: the chosen card does not beat the card winning the trick.
+  const trump = state.trump.suit;
+  let winning = lead.card;
+  for (const p of plays) if ((p.card.suit === winning.suit && p.card.rank > winning.rank) || (p.card.suit === trump && winning.suit !== trump)) winning = p.card;
+  if (chosen.suit === winning.suit && chosen.rank > winning.rank) return null;
+  const top = candidates[0]!.votes;
+  const freeIds = new Set(candidates.filter((c) => c.votes >= 0.9 * top).map((c) => c.cardId));
+  const gone = new Set<number>();
+  for (const t of state.completedTricks) for (const p of t.plays) if (p.card.suit === lead.card.suit) gone.add(p.card.rank);
+  for (const p of plays) if (p.card.suit === lead.card.suit) gone.add(p.card.rank);
+  const mine = new Set(myLead.map((c) => c.rank));
+  const equal = (a: number, b: number): boolean => {
+    for (let r = Math.min(a, b) + 1; r < Math.max(a, b); r++) if (!gone.has(r) && !mine.has(r)) return false;
+    return true;
+  };
+  const free = legal.filter((c) => c.suit === lead.card.suit && isSpot(c) && !(c.rank > winning.rank && c.suit === winning.suit) &&
+    (freeIds.has(c.id) || [...freeIds].some((id) => { const f = legal.find((x) => x.id === id); return f != null && f.suit === c.suit && equal(f.rank, c.rank); })));
+  if (free.length < 2) return null;
+  const high = signalsHigh(myLead, lead.seat, seat, [contract.declarer, contract.dummy]);
+  return free.reduce((a, b) => (high ? (b.rank > a.rank ? b : a) : (b.rank < a.rank ? b : a)));
 }
 
 /** The seats whose hands `ctx.seat` cannot see (determinize resamples exactly these). */

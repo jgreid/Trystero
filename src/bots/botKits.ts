@@ -161,6 +161,23 @@ export function bridgeCall(ctx: BotContext, persona?: BridgePersona): Call {
   return bidder(ctx);
 }
 
+const strongBidders = new Map<string, (ctx: BotContext) => Call>();
+/**
+ * The Strategist's Bridge bidder: the persona's (Standard by default) with its
+ * final placements reviewed by simulation once DDS is loaded (bridgeSimulate.ts).
+ */
+export function strategistBridgeCall(ctx: BotContext, persona?: BridgePersona): Call {
+  const kit = botKit('bridgeBidding');
+  if (!kit) return fallbackCall(ctx);
+  const key = persona?.id ?? 'standard';
+  let bidder = strongBidders.get(key);
+  if (bidder === undefined) {
+    bidder = persona ? kit.makeBridgeBidder(persona, { simulate: true }) : kit.makeBridgeBidder(undefined, { simulate: true });
+    strongBidders.set(key, bidder);
+  }
+  return bidder(ctx);
+}
+
 /** A Bridge bidder for `persona`, resolved when it is first asked for a call. */
 export function lazyBridgeBidder(persona: BridgePersona): (ctx: BotContext) => Call {
   return (ctx) => bridgeCall(ctx, persona);

@@ -46,7 +46,9 @@ import { type BridgePersona, STANDARD_PERSONA } from './bridgePersona.js';
 import { systemOf } from './bridgeSystems.js';
 import { auctionView } from './bridgeAuctionView.js';
 import { forcingClubCall } from './bridgeForcingClub.js';
-import { type Shown, blackwoodStep, blackwoodTrump, countsFromStep, quantitativeAccept, shownBy } from './bridgeExplain.js';
+import { type Shown, blackwoodStep, blackwoodTrump, countsFromStep, describeCall, quantitativeAccept, shownBy } from './bridgeExplain.js';
+import { type SimCandidate, simulateContracts } from './bridgeSimulate.js';
+import { ddsReady } from '../modules/ddsSolver.js';
 
 type BidCall = Extract<Call, { kind: 'bid' }>;
 type Level = BidCall['level'];
@@ -193,7 +195,119 @@ const isBid = (c: Call): c is BidCall => c.kind === 'bid';
  * uncertain). The persona's dials shade the opening / game / slam / competitive
  * thresholds; `STANDARD_PERSONA` (all neutral) is the tuned baseline.
  */
-export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ctx: BotContext) => Call {
+export interface BridgeBidderOptions {
+  /**
+   * Review final placements by simulation (bridgeSimulate.ts) when DDS is
+   * loaded. Off by default: the Strategist turns it on (botKits.ts
+   * strategistBridgeCall); the field's tables and the samplers' re-bid checks
+   * stay plain, so they cost no solver time.
+   */
+  readonly simulate?: boolean;
+  /** Sampled deals per reviewed decision. */
+  readonly samples?: number;
+}
+
+export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA, options: BridgeBidderOptions = {}): (ctx: BotContext) => Call {
+  const rules = makeRuleBidder(persona);
+  if (options.simulate !== true) return rules;
+  const plain = makeBridgeBidder(persona, { simulate: false });
+  const samples = options.samples ?? 16;
+  return function bridgeBidder(ctx: BotContext): Call {
+    const call = rules(ctx);
+    if (!ddsReady() || ctx.state.phase.kind !== 'auction') return call;
+    return reviewPlacement(ctx, call, persona, plain, samples) ?? call;
+  };
+}
+
+/**
+ * The simulation's review of a final placement (bridgeSimulate.ts): the rule
+ * bidder's call and its alternatives, each scored in IMPs on deals that fit
+ * the auction. Returns a different call only when it wins by a margin (0.3
+ * IMPs a board, 0.2 for Dasher, 0.4 for Anchor), or null to keep the rule call.
+ */
+function reviewPlacement(ctx: BotContext, call: Call, persona: BridgePersona, plain: (ctx: BotContext) => Call, samples: number): Call | null {
+  const { state, seat, def } = ctx;
+  if (state.phase.kind !== 'auction') return null;
+  const phase = state.phase;
+  const partnerships = def.partnerships ?? PARTNERSHIPS;
+  const mySide = teamOf(partnerships, seat);
+  const partnerSeat = ((seat + 2) % 4) as SeatIndex;
+  const calls = phase.calls;
+  // Our side has bid twice, and nothing is doubled (opponents' bids are fine:
+  // the candidates are our own contracts, scored undoubled).
+  if (phase.doubling !== 'none') return null;
+  const ours = calls.filter((c) => c.call.kind === 'bid' && teamOf(partnerships, c.seat) === mySide);
+  if (ours.length < 2) return null;
+  // Never in the middle of a convention: partner's last call and my call must be natural.
+  const lastPartner = [...calls].reverse().find((c) => c.seat === partnerSeat);
+  if (lastPartner) {
+    const i = calls.lastIndexOf(lastPartner);
+    if (describeCall(calls, i, ctx.agreements, partnerships).alert) return null;
+  }
+  if (describeCall([...calls, { seat, call }], calls.length, ctx.agreements, partnerships).alert) return null;
+
+  const legalNow = (c: Call): boolean => isLegalCall(phase, c, mySide, partnerships);
+  const firstToBid = (strain: Strain): SeatIndex => {
+    const f = calls.find((c) => c.call.kind === 'bid' && c.call.strain === strain && teamOf(partnerships, c.seat) === mySide);
+    return f ? f.seat : seat;
+  };
+  const gameLevel = (strain: Strain): Level => (strain === 'notrump' ? 3 : strain === 'hearts' || strain === 'spades' ? 4 : 5);
+  const cand = (level: Level, strain: Strain): SimCandidate | null => {
+    const bidCall: Call = { kind: 'bid', level, strain };
+    return legalNow(bidCall) ? { level, strain, declarer: firstToBid(strain), call: bidCall } : null;
+  };
+  const sb = phase.standingBid;
+  const list: SimCandidate[] = [];
+  if (call.kind === 'pass') {
+    // Passing partner's partscore: or raise it to game.
+    if (!sb || sb.by !== partnerSeat || sb.level >= gameLevel(sb.strain)) return null;
+    list.push({ level: sb.level, strain: sb.strain, declarer: firstToBid(sb.strain), call });
+    const g = cand(gameLevel(sb.strain), sb.strain);
+    if (g) list.push(g);
+    if (sb.strain !== 'notrump' && sb.level <= 3) { const nt = cand(3, 'notrump'); if (nt) list.push(nt); }
+  } else if (call.kind === 'bid') {
+    const g = gameLevel(call.strain);
+    if (call.level === g) {
+      // A game: or the other game, or the small slam, or pass partner's partscore.
+      list.push({ level: call.level, strain: call.strain, declarer: firstToBid(call.strain), call });
+      if (sb && sb.by === partnerSeat && sb.level < gameLevel(sb.strain)) list.push({ level: sb.level, strain: sb.strain, declarer: firstToBid(sb.strain), call: { kind: 'pass' } });
+      const slam = cand(6, call.strain);
+      if (slam) list.push(slam);
+      if (call.strain === 'notrump') {
+        for (const s of STANDARD_SUITS) {
+          // Another game only in a suit our side has shown together (both bid it, or a raise).
+          const bidders = new Set(calls.filter((c) => c.call.kind === 'bid' && c.call.strain === s && teamOf(partnerships, c.seat) === mySide).map((c) => c.seat));
+          if (bidders.size === 2) { const o = cand(gameLevel(s), s); if (o) list.push(o); }
+        }
+      } else {
+        const nt = cand(3, 'notrump') ?? cand(4, 'notrump');
+        if (nt && nt.level === 3) list.push(nt);
+      }
+    } else if (call.level === 6) {
+      // A slam: or stop in game, or bid the grand.
+      list.push({ level: 6, strain: call.strain, declarer: firstToBid(call.strain), call });
+      const stop = cand(g, call.strain);
+      if (stop) list.push(stop);
+      const grand = cand(7, call.strain);
+      if (grand) list.push(grand);
+    } else return null;
+  } else return null;
+  if (list.length < 2) return null;
+
+  const imps = simulateContracts(def, state, seat, ctx.rng, list, {
+    samples,
+    plainBidder: plain,
+    agreements: ctx.agreements,
+    partnerships,
+  });
+  if (!imps) return null;
+  const margin = 0.3 - 0.1 * persona.slamShade;
+  let best = 0;
+  imps.forEach((v, k) => { if (v > imps[best]! ) best = k; });
+  return best !== 0 && imps[best]! >= margin ? list[best]!.call : null;
+}
+
+function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
   return function bridgeBidder(ctx: BotContext): Call {
   const { state, seat, def } = ctx;
   if (state.phase.kind !== 'auction') return { kind: 'pass' };
@@ -1302,5 +1416,7 @@ export function makeBridgeBidder(persona: BridgePersona = STANDARD_PERSONA): (ct
 
 /** The default (Standard-persona) bidder. Existing call sites import this. */
 export const bridgeBidder = makeBridgeBidder();
+/** The Standard bidder without the simulation review (the samplers' re-bid check). */
+export const plainBridgeBidder = bridgeBidder;
 
 /** Strain ordering, low → high (clubs 0 … notrump 4); shared with auction.ts. */
