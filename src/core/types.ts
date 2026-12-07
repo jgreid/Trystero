@@ -979,6 +979,13 @@ export interface BotHints {
    * points a hand (Pitch).
    */
   readonly rewardTieBand?: number;
+  /**
+   * A point-avoidance game's own penalty cards: what `card` costs whoever
+   * takes it this hand (Black Maria: hearts 1, A♠ 7, K♠ 10, Q♠ 13, or the
+   * table's house rule). When set, the heuristic bots play and pass by it
+   * (bots/penaltyAvoidance.ts) instead of assuming Hearts' queen and hearts.
+   */
+  readonly cardPenalty?: (card: Card, state: HandState) => number;
 }
 
 // ─── PRNG ───────────────────────────────────────────────────────────────────

@@ -92,6 +92,7 @@ const MEASURED_MAX: Readonly<Record<string, number>> = {
   knockoutWhist: 3908,
   ninetyNine: 4907,
   fiveHundred: 6357,
+  blackMaria: 7893,
   pitch: 5076,
 };
 
