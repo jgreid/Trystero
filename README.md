@@ -135,7 +135,9 @@ src/
     ├── App.tsx          — thin router: local vs remote mode; LocalApp
     ├── RemoteApp.tsx    — full remote table driven by useRemoteMatch (lazy chunk)
     ├── DailyApp.tsx     — the daily Bridge board (`?daily`): one deal a day, IMPs vs a bot field
-                           (lazy chunk; the pure half is data/dailyBoard.ts)
+                           (lazy chunk; the pure half is data/dailyBoard.ts), the streak
+                           (data/dailyStreak.ts) and friends boards (components/FriendsBoard.tsx,
+                           data/dailyLeague.ts; `?daily&friends=CODE` joins one)
     ├── FeedbackAdmin.tsx — the playtest feedback page (`?feedback`, ADMIN_TOKEN): thumbs per game
                            and per table, the notes, CSV (lazy chunk)
     ├── styles/theme.css — Tailwind 4 @theme + the --t-* night/light variables
@@ -163,8 +165,9 @@ worker/                  — Stage 3 Cloudflare Workers deployment (see STAGE3_P
 ├── src/index.ts         — lobby Worker: routes /match/:gameId/:matchId/ws to a DO;
 │                          serves /healthz and /api/lobby/create-match (rate-limited); ALLOWED_ORIGINS gate;
 │                          the ADMIN_TOKEN purge route (docs/RUNBOOK.md); POST /api/feedback and
-│                          the ADMIN_TOKEN /admin/feedback read
+│                          the ADMIN_TOKEN /admin/feedback read; /api/daily/leagues (friends boards)
 ├── src/FeedbackLog.ts   — the one Durable Object holding playtest feedback (thumbs + notes)
+├── src/DailyLeague.ts   — one Durable Object per daily friends board (src/wire/dailyLeague.ts)
 ├── src/MatchRoom.ts     — per-match Durable Object wrapping InProcessServer; persists on every commit,
 │                          hibernates between messages, restores on wake
 ├── src/log.ts           — structured one-line JSON events + the 8-hex player tag

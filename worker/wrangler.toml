@@ -44,6 +44,10 @@ class_name = "MatchRoom"
 name = "FEEDBACK_LOG"
 class_name = "FeedbackLog"
 
+[[durable_objects.bindings]]
+name = "DAILY_LEAGUE"
+class_name = "DailyLeague"
+
 # Class declaration: a DO class must appear in a migration before it can
 # be bound. new_sqlite_classes uses the SQLite-backed storage engine,
 # which is the recommended default for new DOs. The room record (one
@@ -58,6 +62,12 @@ new_sqlite_classes = ["MatchRoom"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["FeedbackLog"]
+
+# Friends boards for the daily Bridge board: one DailyLeague instance per
+# board code (DailyLeague.ts). Applied on the first deploy that has it.
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["DailyLeague"]
 
 [observability]
 enabled = true
@@ -77,3 +87,7 @@ class_name = "MatchRoom"
 [[env.staging.durable_objects.bindings]]
 name = "FEEDBACK_LOG"
 class_name = "FeedbackLog"
+
+[[env.staging.durable_objects.bindings]]
+name = "DAILY_LEAGUE"
+class_name = "DailyLeague"

@@ -19,18 +19,13 @@ import { bridge } from '../../games/bridge.js';
 import { mulberry32 } from '../../modules/prng.js';
 import { crossImps, impsFromDiff } from '../../modules/scoring.js';
 import type { FieldRow } from './fieldResults.js';
+import { streakText, type Streak } from './dailyStreak.js';
 
 /** The first daily board; its number is #1. */
 const LAUNCH = Date.UTC(2026, 11, 5);
 const DAY_MS = 86_400_000;
 
-/** The date's key, `YYYY-MM-DD` in the player's own time zone. */
-export function dailyKey(now: Date): string {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
+export { dailyKey } from './dailyStreak.js';
 
 /** Whole days from the launch to `key` (0 on launch day). */
 function dayIndex(key: string): number {
@@ -156,15 +151,19 @@ export function impsText(imps: number): string {
 
 const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
-/** The line to paste in a group chat. No cards in it: it must not spoil the deal. */
-export function shareLine(r: DailyResult, url: string): string {
+/**
+ * The line to paste in a group chat. No cards in it: it must not spoil the
+ * deal. A streak of two days or more rides along at the end.
+ */
+export function shareLine(r: DailyResult, url: string, streak?: Streak): string {
   const played = r.contract === null ? 'passed out' : `${r.contract} ${r.result}`;
+  const run = streak !== undefined && streak.current >= 2 ? ` ${streakText(streak)}.` : '';
   if (againstOf(r) === 'field') {
     const tables = r.field?.length ?? 0;
     const par = r.parImps === undefined ? '' : `, ${impsText(r.parImps)} vs par`;
-    return `Trystero daily bridge #${r.number}: ${played}, ${signed(r.nsScore)}, ${impsText(r.imps)} vs a ${tables}-table field (${verdict(r.imps, 'field')})${par}. ${url}`;
+    return `Trystero daily bridge #${r.number}: ${played}, ${signed(r.nsScore)}, ${impsText(r.imps)} vs a ${tables}-table field (${verdict(r.imps, 'field')})${par}.${run} ${url}`;
   }
-  return `Trystero daily bridge #${r.number}: ${played}, ${signed(r.nsScore)} vs par ${signed(r.parNs)}, ${impsText(r.imps)} (${verdict(r.imps)}). ${url}`;
+  return `Trystero daily bridge #${r.number}: ${played}, ${signed(r.nsScore)} vs par ${signed(r.parNs)}, ${impsText(r.imps)} (${verdict(r.imps)}).${run} ${url}`;
 }
 
 export { signed as signedScore };
