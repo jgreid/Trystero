@@ -12,7 +12,7 @@ argument go in the PR description, not here.
 
 ### Bid Whist: uptown, downtown, no trump (2026-12-07)
 
-A new game, the fourteenth: partnership whist with an auction, two jokers and
+A new game, the fifteenth: partnership whist with an auction, two jokers and
 a kitty, by the rules pagat.com sets out. Four players, 54 cards, twelve each
 and six face down. One round of bidding from the dealer's left: 3 to 7 books
 over six, played uptown (high cards win), downtown (low cards win, the ace
@@ -49,8 +49,8 @@ and 21 offered) and a side at −7 loses.
   - Shared with the Pitch branch, same code: `isLegalCall` is handed the
     hand's house rules, `AuctionProtocol.bidLabel` prints a game's own bids,
     a pass may be illegal (the fallbacks then make the first legal call),
-    `HandState.houseRules` and `HandState.standing` are projected on the
-    wire. New here: `contractLabel` ("4♥ downtown") and `declarerWord`
+    `HandState.standing` is projected on the wire beside the house rules
+    Black Maria put there. New here: `contractLabel` ("4♥ downtown") and `declarerWord`
     ("bidder").
   - `botHints.randomBidsLow`: the Random bot passes or makes one of the
     lowest bids on offer. With uniform calls it bid 7 no trump most hands
@@ -83,14 +83,56 @@ and 21 offered) and a side at −7 loses.
   contract as "4♥ downtown"; the jokers read BJ and LJ (the little one
   black); the summary shows the books each side took with the kitty counted,
   and MADE / SET / BOSTON. Rules tab, intro and History and sources entry.
-- The hand summary is now its own lazy chunk (as on the Pitch and Black
-  Maria branches): the main chunk was at its budget.
-- Wire **v9** (STAGE3_PROTOCOL.md).
+- Wire **v10** (STAGE3_PROTOCOL.md).
 - Tests: tests/bidWhist.test.ts (the pack, auction, naming and kitty,
   rankings, dead jokers, scoring, match rule, wire, bots) and
   tests/ui/bidWhist.test.tsx (picker rows, naming step, goal bar, joker
   labels, summary); Bid Whist joins the bot-kit, trajectory, push-size,
   e2e and bench lists.
+
+### Black Maria: the British Hearts for three (2026-12-07)
+
+A new game. Three players, 51 cards (no 2♣), seventeen each; everyone passes
+three cards to the right; the player on the dealer's left leads anything, and
+hearts may be led at once. Each heart costs 1, the A♠ 7, the K♠ 10 and the Q♠
+13 (43 a hand); when someone reaches 100 the lowest score wins. The rules are
+Hubert Phillips's, as first printed in 1939; the Rules tab's history section
+says where our table differs (a score target instead of an agreed number of
+deals).
+
+- **House rules** (Settings → Game, local play): only the queen counts (26 a
+  hand, the American scoring), pass to the left, and shooting the moon (take
+  every penalty card and the total comes off your score).
+- **Engine.** It sits on Ninety-Nine's empty fourth chair (`seatCount: 3`).
+  Three small seams, none of which changes another game: a `left` / `right`
+  pass steps over a seat that holds no cards; a match's winners are picked
+  among the seats that play (the empty chair's 0 would otherwise win a
+  low-score game); and a def may put the match's house rules on the hand
+  (`HandState.houseRules`, projected on both views) for rules read after the
+  deal. `DeckConfig.omit` leaves a card out of the pack. Wire v9.
+- **Bots.** A game may name its own penalty cards (`botHints.cardPenalty`);
+  the Tactician then passes and plays by them (`bots/penaltyAvoidance.ts`):
+  unguarded spade honours go in the pass, a penalty spade goes under a higher
+  one, a void unloads the dearest card, and a hand with no spade honour leads
+  low spades to smoke them out. The Forecaster (recommended) plays its
+  rollouts with that policy. Arena: Tactician over Random +0.43 ± 0.08,
+  Forecaster over Tactician +0.09 ± 0.08 reward units a hand (about 4 points).
+- **Table.** The goal bar says which scoring spades are still out, the seat
+  plates and the side board count penalty points, the summary lists hearts and
+  spades taken, and its story names who took Black Maria and what the trick
+  cost.
+- **Bundle.** The hand summary and every game's score breakdown moved off the
+  first-paint path into their own chunk, fetched while the first hand is
+  played: the main chunk drops from 65.3 to about 60 KB gz.
+- The bench gate's per-hand winner now ignores the empty chair in a
+  low-score game (it had no three-handed low-score game to get wrong before).
+
+Tests: `tests/blackMaria.test.ts` (new: the pack and deal, the pass in both
+directions and its UI twin, scoring and each house rule, the match winner, the
+rules on the wire, the Tactician's pass and play, bot matches, a match through
+the server), new rows in `tests/botTrajectory.test.ts` (every existing row
+unchanged) and `tests/wire/pushSize.test.ts`, the e2e games spec, two bench
+gate rows and `lab/baselines/blackMaria.json`.
 
 ### History and sources on every Rules tab (2026-12-07)
 

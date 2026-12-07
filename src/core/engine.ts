@@ -37,7 +37,7 @@ import type {
   SeatTuple,
   TrumpCall,
 } from './types.js';
-import { InvalidMoveError, SEATS, isSpecialCard, mapSeats, setSeat, teamOf } from './types.js';
+import { InvalidMoveError, SEATS, isSpecialCard, mapSeats, playingSeats, setSeat, teamOf } from './types.js';
 import { buildDeck } from '../modules/deck.js';
 import { shuffle } from '../modules/prng.js';
 import { determineWinner, nextLeadSuit } from '../modules/trickWinner.js';
@@ -685,11 +685,19 @@ function performDiscard(def: GameDef, state: HandState, pass: PassingState): Han
 }
 
 function performPassSwap(def: GameDef, state: HandState, pass: PassingState): HandState {
-  // Receiver mapping is derived from direction.
+  // Receiver mapping is derived from direction. Left and right step past a
+  // seat that holds no cards (the empty chair of a three-player table), so
+  // the pass goes to the next player that way, never into the chair.
+  const holds = (s: SeatIndex): boolean => state.hands[s].length > 0;
+  const step = (passer: SeatIndex, by: 1 | 3): SeatIndex => {
+    let s = ((passer + by) % 4) as SeatIndex;
+    while (!holds(s) && s !== passer) s = ((s + by) % 4) as SeatIndex;
+    return s;
+  };
   const receiver = (passer: SeatIndex): SeatIndex => {
     switch (pass.direction) {
-      case 'left': return ((passer + 1) % 4) as SeatIndex;
-      case 'right': return ((passer + 3) % 4) as SeatIndex;
+      case 'left': return step(passer, 1);
+      case 'right': return step(passer, 3);
       case 'across': return ((passer + 2) % 4) as SeatIndex;
       case 'none':
       case 'discard': return passer;
@@ -981,21 +989,24 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
 
 /** The seats at the best cumulative score (every tied seat co-wins). */
 function topSeats(def: GameDef, scores: SeatTuple<number>): readonly SeatIndex[] {
-  const best = def.lowScoreWins ? Math.min(...scores) : Math.max(...scores);
-  return SEATS.filter((i) => scores[i] === best);
+  // Only the seats that play: the empty chair of a three-player table sits on
+  // 0, which would otherwise be the best score of a low-score-wins game.
+  const seats = playingSeats(def);
+  const mine = seats.map((i) => scores[i]);
+  const best = def.lowScoreWins ? Math.min(...mine) : Math.max(...mine);
+  return seats.filter((i) => scores[i] === best);
 }
 
 function matchWinners(def: GameDef, scores: SeatTuple<number>, target: number): readonly SeatIndex[] | null {
   const someoneHit = scores.some((s) => s >= target);
   if (!someoneHit) return null;
-  const target_ = def.lowScoreWins ? Math.min(...scores) : Math.max(...scores);
   // Every seat tied at the extreme co-wins — there is no tiebreak or play-on.
   // For partnership games (Spades, Bridge) partners share a score by dual-write,
   // so a decisive hand returns that team's two seats. If BOTH teams cross the
   // target on the same hand with an equal top score, all four seats co-win rather
   // than the match continuing. (Undocumented in player copy; a deliberate
   // simplification of the generic winner rule.)
-  return SEATS.filter((i) => scores[i] === target_);
+  return topSeats(def, scores);
 }
 
 // ─── Helpers exposed to bots ────────────────────────────────────────────────

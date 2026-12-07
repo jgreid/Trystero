@@ -51,7 +51,8 @@ const BUDGETS: readonly Budget[] = [
   { pattern: /^SettingsModal-.*\.js$/, maxKbGz: 6, description: 'Settings modal (lazy)' },
   // History and sources for every game's Rules tab (data/gameSources.ts): prose,
   // ~5 KB gz when it was added (2026-12-07). Loaded when the Rules tab opens.
-  { pattern: /^GameSourcesPanel-.*\.js$/, maxKbGz: 8, description: 'Rules tab history and sources (lazy)' },
+  // Each game adds about half a KB of history: 8.3 with fifteen games.
+  { pattern: /^GameSourcesPanel-.*\.js$/, maxKbGz: 10, description: 'Rules tab history and sources (lazy)' },
   // 4.7 KB gz before the streak strip and friends-board wiring (2026-12-07), 6.6 after.
   { pattern: /^DailyApp-.*\.js$/, maxKbGz: 8, description: 'Daily Bridge board page (lazy)' },
   // ~2.6 KB gz when it was added (2026-12-07); loaded only with a lobby Worker.
@@ -75,8 +76,9 @@ const BUDGETS: readonly Budget[] = [
   { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 29, description: 'Bot Web Worker' },
   // The reference-table worker (Bridge's "other table" and field): the same
   // engine, games and bots as the bot worker, so it grows with it. ~25.7 KB gz
-  // with the bot kits split out (31.7 before).
-  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 30, description: 'Reference-table Web Worker' },
+  // with the bot kits split out (31.7 before). Every game's def and rules text
+  // ride in it: 30.6 with Black Maria and one more game in (2026-12-07).
+  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 33, description: 'Reference-table Web Worker' },
   // A game's bot kit (bots/botKits.ts): Bridge's bidder ~4.1 KB gz, Five
   // Hundred's ~1.9, Ninety-Nine's bid-by-discard ~2.1 (2026-12-05). Each is
   // emitted once per bundle that runs bots (main thread and both workers).

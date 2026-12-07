@@ -1045,6 +1045,13 @@ export interface BotHints {
    * random 7 no trump loses 14 of the 7 points a game is played to).
    */
   readonly randomBidsLow?: boolean;
+  /**
+   * A point-avoidance game's own penalty cards: what `card` costs whoever
+   * takes it this hand (Black Maria: hearts 1, A♠ 7, K♠ 10, Q♠ 13, or the
+   * table's house rule). When set, the heuristic bots play and pass by it
+   * (bots/penaltyAvoidance.ts) instead of assuming Hearts' queen and hearts.
+   */
+  readonly cardPenalty?: (card: Card, state: HandState) => number;
 }
 
 // ─── PRNG ───────────────────────────────────────────────────────────────────

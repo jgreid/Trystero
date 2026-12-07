@@ -14,6 +14,7 @@ import { BidWhistBreakdown } from './HandSummaryModal/BidWhistBreakdown.js';
 import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
 import { HandRecap } from './HandSummaryModal/HandRecap.js';
 import { HeartsBreakdown } from './HandSummaryModal/HeartsBreakdown.js';
+import { BlackMariaBreakdown } from './HandSummaryModal/BlackMariaBreakdown.js';
 import { ScoreRow, SeatHeader } from './HandSummaryModal/primitives.js';
 import { NinetyNineBreakdown } from './HandSummaryModal/NinetyNineBreakdown.js';
 import { playingSeats } from '../../core/types.js';
@@ -133,6 +134,7 @@ export function HandSummaryModal({
         {(gameId === 'bridge' || gameId === 'bridgeImps') && (
           <BridgeBreakdown result={result} playerNames={playerNames} />
         )}
+        {gameId === 'blackMaria' && <BlackMariaBreakdown result={result} seats={seats} playerNames={playerNames} />}
         {gameId === 'ninetyNine' && <NinetyNineBreakdown result={result} seats={seats} {...(hand ? { hand } : {})} />}
         {gameId === 'fiveHundred' && <FiveHundredBreakdown result={result} match={match} playerNames={playerNames} />}
         {gameId === 'bidWhist' && <BidWhistBreakdown result={result} playerNames={playerNames} />}

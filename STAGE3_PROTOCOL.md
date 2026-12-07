@@ -148,13 +148,18 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   `takeBackAnswer` from the client, an optional `takeBack` status on
   `welcome` and `state`, and the `take-back-unavailable` error. No v7 → v8
   shim: a v7 server would reject the new messages, so a v7 client reloads.
-- **v9** — Bid Whist: the `bidWhist` game id; an optional `direction`
+- **v9** — Black Maria: the `blackMaria` game id (three seats, like
+  Ninety-Nine), a `left` / `right` pass that steps over the empty chair, and
+  an optional `houseRules` on both hand views: the match's house rules, for a
+  game whose play or scoring reads them after the deal (the match view has
+  carried the same set since house rules shipped). No v8 → v9 shim: a v8
+  client does not know the game, so it reloads.
+- **v10** — Bid Whist: the `bidWhist` game id; an optional `direction`
   (`up` | `down`) on a `bid` call and on the contract, and `trumpToName` on
   the contract while its winner has a suit to name; a `direction` trump call;
-  `names` and `kittyNext` on the trump-selection phase; and two optional
-  fields on both hand views: `houseRules`, the match's house rules for a game
-  whose auction, play or scoring reads them after the deal, and `standing`,
-  the match scores and target when the hand was dealt. No v8 → v9 shim: a v8
+  `names` and `kittyNext` on the trump-selection phase; and an optional
+  `standing` on both hand views: the match scores and target when the hand
+  was dealt. No v9 → v10 shim: a v9
   client does not know the game, so it reloads.
 
 ## Schema validation

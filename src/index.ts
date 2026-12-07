@@ -16,6 +16,7 @@ export {
   euchre,
   knockoutWhist,
   fiveHundred,
+  blackMaria,
   bidWhist,
   diminishingWhist,
   ninetyNine,
