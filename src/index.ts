@@ -17,6 +17,7 @@ export {
   euchre,
   knockoutWhist,
   fiveHundred,
+  blackMaria,
   diminishingWhist,
   ninetyNine,
   hearts,

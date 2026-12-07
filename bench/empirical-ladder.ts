@@ -77,10 +77,12 @@ import {
   knockoutWhist,
   ninetyNine,
   fiveHundred,
+  blackMaria,
   romanianWhist,
   contractWhist,
 } from '../src/games/index.js';
 import type { GameDef, HandState, SeatIndex } from '../src/core/types.js';
+import { playingSeats } from '../src/core/types.js';
 import { makeMatch } from '../src/core/engine.js';
 import { playHand as runHand, standardRngPool } from '../src/sim/runner.js';
 import { bridge } from '../src/games/bridge.js';
@@ -136,8 +138,10 @@ function winnersOf(def: GameDef, state: HandState): SeatIndex[] {
   if (state.phase.kind !== 'scoring') throw new Error('winnersOf: not in scoring');
   const scores = state.phase.result.handScores;
   if (def.lowScoreWins) {
-    const lo = Math.min(...scores);
-    return [0, 1, 2, 3].filter((i) => scores[i as SeatIndex] === lo) as SeatIndex[];
+    // Only the seats that play: a three-player table's empty chair sits on 0.
+    const seats = playingSeats(def);
+    const lo = Math.min(...seats.map((i) => scores[i]));
+    return seats.filter((i) => scores[i] === lo);
   }
   const hi = Math.max(...scores);
   // Wizard (negativeScoreShift !== 0) lets a negative max stand as a real
@@ -293,6 +297,9 @@ const NINETYNINE_TACT_TARGET_PCT = 46.6;
 const NINETYNINE_FCST_TARGET_PCT = 51.9;
 const FIVEHUNDRED_TACT_TARGET_PCT = 99.5;
 const FIVEHUNDRED_FCST_TARGET_PCT = 64.2;
+// Black Maria rows (2026-12-07): likewise. Three-handed, so the fair share is 33.3 %.
+const BLACKMARIA_TACT_TARGET_PCT = 85.4;
+const BLACKMARIA_FCST_TARGET_PCT = 34.5;
 // Romanian Whist and Contract Whist rows (2026-12-07): likewise. Both draw the
 // hand number over the whole series (24 and 13 hands).
 const ROMANIAN_TACT_TARGET_PCT = 41.8;
@@ -330,6 +337,8 @@ const rows: readonly Row[] = [
   // Random pair on 99.5 % of hands, so this row is only a tripwire for a bot
   // that stops bidding or playing sensibly; the Forecaster row measures drift.
   { id: 'FiveHundred: Tactician vs Random', def: fiveHundred,   seatZero: tacticianBot, partner: tacticianBot, others: randomBot, targetPct: FIVEHUNDRED_TACT_TARGET_PCT },
+  // Black Maria seats three, like Ninety-Nine; the lowest hand score wins the hand.
+  { id: 'BlackMaria: Tactician vs Random', def: blackMaria,     seatZero: tacticianBot, others: randomBot, targetPct: BLACKMARIA_TACT_TARGET_PCT },
   // The ids avoid "Whist:" so `--only=Whist:` stays Cutthroat Whist.
   { id: 'Romanian: Tactician vs Random', def: romanianWhist, seatZero: tacticianBot, others: randomBot, targetPct: ROMANIAN_TACT_TARGET_PCT, handCycle: 24 },
   { id: 'Contract: Tactician vs Random', def: contractWhist, seatZero: tacticianBot, others: randomBot, targetPct: CONTRACT_TACT_TARGET_PCT, handCycle: 13 },
@@ -347,6 +356,7 @@ const rows: readonly Row[] = [
   { id: 'Knockout: Forecaster vs Tactician', def: knockoutWhist, seatZero: forecasterBot, others: tacticianBot, targetPct: KNOCKOUT_FCST_TARGET_PCT, handCycle: 7 },
   { id: 'NinetyNine: Forecaster vs Tactician', def: ninetyNine,  seatZero: forecasterBot, others: tacticianBot, targetPct: NINETYNINE_FCST_TARGET_PCT },
   { id: 'FiveHundred: Forecaster vs Tactician', def: fiveHundred, seatZero: forecasterBot, partner: forecasterBot, others: tacticianBot, targetPct: FIVEHUNDRED_FCST_TARGET_PCT },
+  { id: 'BlackMaria: Forecaster vs Tactician', def: blackMaria,  seatZero: forecasterBot, others: tacticianBot, targetPct: BLACKMARIA_FCST_TARGET_PCT },
   { id: 'Romanian: Forecaster vs Tactician', def: romanianWhist, seatZero: forecasterBot, others: tacticianBot, targetPct: ROMANIAN_FCST_TARGET_PCT, handCycle: 24 },
   { id: 'Contract: Forecaster vs Tactician', def: contractWhist, seatZero: forecasterBot, others: tacticianBot, targetPct: CONTRACT_FCST_TARGET_PCT, handCycle: 13 },
 
@@ -532,6 +542,12 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   'NinetyNine: Forecaster vs Tactician': 51.9, // SE 1.24; per seed 53.1 / 50.0 / 52.7
   'FiveHundred: Tactician vs Random': 99.5, // SE 0.19; per seed 99.8 / 99.6 / 99.0
   'FiveHundred: Forecaster vs Tactician': 64.2, // SE 1.18; per seed 62.7 / 63.2 / 66.6
+  // Recorded 2026-12-07 when Black Maria shipped (three-handed, fair share
+  // 33.3 %; a hand's winner is the lowest of the three players' scores). The
+  // Forecaster's edge over the Tactician is in points (about 4 a hand in the
+  // Arena) more than in hands won outright.
+  'BlackMaria: Tactician vs Random': 85.4, // per seed 87.5 / 84.0 / 84.8
+  'BlackMaria: Forecaster vs Tactician': 34.5, // per seed 35.7 / 34.1 / 33.6
   // Recorded 2026-12-07 (same N, seeds and budget), the first rows for Romanian
   // Whist and Contract Whist; both draw the hand number over the whole series.
   'Romanian: Tactician vs Random': 41.8, // per seed 43.6 / 43.0 / 38.7

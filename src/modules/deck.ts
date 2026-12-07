@@ -24,6 +24,8 @@ export interface DeckConfig {
   readonly copies?: number;
   /** Standard cards outside the rank range (Five Hundred's red fours). Ids as usual: `${suit}-${rank}`. */
   readonly extras?: readonly { readonly suit: StandardSuit; readonly rank: number }[];
+  /** Standard cards inside the rank range that the game leaves out (Black Maria's 2♣). */
+  readonly omit?: readonly { readonly suit: StandardSuit; readonly rank: number }[];
 }
 
 /**
@@ -52,6 +54,7 @@ function buildDeckUncached(config: DeckConfig): Card[] {
     const suffix = copies > 1 ? `-c${copy}` : '';
     for (const suit of suits) {
       for (let rank = low; rank <= high; rank++) {
+        if (config.omit?.some((o) => o.suit === suit && o.rank === rank)) continue;
         cards.push({ suit, rank, id: `${suit}-${rank}${suffix}` });
       }
     }

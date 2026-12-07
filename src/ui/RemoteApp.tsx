@@ -90,7 +90,6 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { PHONE_MEDIA_QUERY, useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
 import { botCountFromRoomUrl, createRemoteMatch, lobbyBaseForRoom } from './data/lobby.js';
 import { remoteActionState, remoteSeatNames, remoteSeatStrategies } from './data/remoteView.js';
-import { HandSummaryModal } from './components/HandSummaryModal.js';
 import { feedbackEndpoint } from './data/feedback.js';
 import { LiveAnnouncer } from './components/LiveAnnouncer.js';
 import { AppShell, Notice } from './components/AppShell.js';
@@ -123,6 +122,10 @@ import { playingSeats } from '../core/types.js';
 import type { SeatNames, SeatPresence, TakeBackStatus } from '../wire/types.js';
 import type { RemoteMatchEnd } from './hooks/useRemoteMatch.js';
 
+// The hand summary: its own lazy chunk, as in local mode.
+const HandSummaryModal = lazy(() =>
+  import('./components/HandSummaryModal.js').then((m) => ({ default: m.HandSummaryModal })),
+);
 // Its own lazy chunk, as in local mode (shared with LocalApp's import).
 const SettingsModal = lazy(() =>
   import('./components/SettingsModal.js').then((m) => ({ default: m.SettingsModal })),
@@ -564,6 +567,7 @@ function RemoteSession({
       )}
 
       {showSummary && hand !== null && hand.phase.kind === 'scoring' && summaryMatch !== null && (
+        <Suspense fallback={null}>
         <HandSummaryModal
           gameId={gameId}
           result={hand.phase.result}
@@ -594,6 +598,7 @@ function RemoteSession({
           continueLabel={matchOver ? 'Close' : 'Dismiss'}
           onContinue={() => setSummaryDismissedAt(stateVersion)}
         />
+        </Suspense>
       )}
 
       <Diagnostics

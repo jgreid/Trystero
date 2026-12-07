@@ -18,6 +18,7 @@ import {
   knockoutWhist,
   ninetyNine,
   fiveHundred,
+  blackMaria,
   ohHell,
   romanianWhist,
   contractWhist,
@@ -409,6 +410,27 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '05', text: 'Reach 500 by making a bid to win: defending stops at 490. Fall to −500 and you lose.' },
     ],
   },
+  blackMaria: {
+    id: 'blackMaria',
+    def: blackMaria,
+    era: '1939',
+    tagline: 'The queen brought her king and her ace.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Black Maria')} is the British Hearts for {emphasis('three')}. Every
+        heart costs a point, but the game is in the top of the spade suit: the
+        ace costs 7, the king 10, and the queen, Black Maria herself, {emphasis('13')}.
+        {' '}{italic('You pass three cards to your right before you play. Choose them well.')}
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Three players, 51 cards (no 2♣), seventeen each. No trump, and no partners.' },
+      { num: '02', text: 'Pass three cards to the player on your right, then pick up the three from your left.' },
+      { num: '03', text: 'The player on the dealer’s left leads anything, hearts included. Follow suit if you can; if you can’t, throw whatever you like.' },
+      { num: '04', text: 'Each heart you take costs 1, the A♠ 7, the K♠ 10 and the Q♠ 13: 43 points a hand.' },
+      { num: '05', text: 'When someone reaches 100, the lowest score wins.' },
+    ],
+  },
   romanianWhist: {
     id: 'romanianWhist',
     def: romanianWhist,
@@ -479,6 +501,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'knockoutWhist',
   'ninetyNine',
   'fiveHundred',
+  'blackMaria',
   'romanianWhist',
   'contractWhist',
 ] as const;
@@ -506,6 +529,7 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   knockoutWhist: 'tricks',
   ninetyNine: 'tricks',
   fiveHundred: 'tricks',
+  blackMaria: 'avoidance',
   romanianWhist: 'tricks',
   contractWhist: 'tricks',
 };

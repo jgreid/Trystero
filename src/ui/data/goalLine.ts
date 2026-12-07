@@ -12,6 +12,7 @@ import type { GameId } from './gameCatalog.js';
 import { handNoun } from './handNoun.js';
 import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { contractTricks, controllerOf } from '../../core/types.js';
+import { penaltySpadesOut, penaltyStats } from './penalties.js';
 
 const SUIT_GLYPH: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
 const STRAIN_GLYPH: Readonly<Record<string, string>> = { ...SUIT_GLYPH, notrump: 'NT' };
@@ -197,6 +198,11 @@ export function goalLine(input: GoalInput): GoalLine {
     const queenOut = !hand.wonCards.some((w) => w.some((c) => c.suit === 'spades' && c.rank === 12));
     details.push(queenOut ? 'Q♠ still out' : 'Q♠ taken');
     details.push(hand.breakStatus.heartsBroken ? 'Hearts broken' : 'Hearts not broken');
+  } else if (gameId === 'blackMaria') {
+    const mine = penaltyStats(def, hand, viewerSeat).points;
+    title = mine === 0 ? 'Avoid points · you have none' : `Avoid points · you have ${mine}`;
+    const out = penaltySpadesOut(def, hand);
+    details.push(out.length > 0 ? `${out.join(' ')} still out` : 'The spades are taken');
   } else if (gameId === 'euchre') {
     const maker = hand.maker ?? null;
     if (maker === null) {
@@ -282,6 +288,7 @@ export function seatStat(input: GoalInput, seat: SeatIndex): string {
   const { gameId, hand, tricksWon } = input;
   if (hand.seatsInPlay !== undefined && !hand.seatsInPlay[seat]) return 'out';
   if (gameId === 'hearts') return plural(heartsPoints(hand.wonCards[seat] ?? []), 'pt');
+  if (gameId === 'blackMaria') return plural(penaltyStats(input.def, hand, seat).points, 'pt');
   if (EXACT_BID.has(gameId) || gameId === 'spades') {
     const hidden = input.hiddenBid?.(seat) === true;
     const bid = hand.bids[seat] ?? null;

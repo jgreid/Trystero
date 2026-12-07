@@ -500,6 +500,7 @@ export interface HandState {
    * one is switched on (absent otherwise, and for a game that declares none),
    * so a rule that acts after the deal (Hearts' jack of diamonds in the
    * scoring, Spades' blind nil in the bidding) can read it from the hand.
+   * A def may also return them from `initialHandState` (Black Maria).
    * Public: every player knows the table's rules.
    */
   readonly houseRules?: HouseRules;
@@ -714,6 +715,8 @@ export interface InitialHandState {
   readonly kitty?: readonly Card[];
   /** Blind bidding offered this hand (`HandState.blind`). */
   readonly blind?: BlindBidState;
+  /** House rules the hand's own rules read after the deal (`HandState.houseRules`). */
+  readonly houseRules?: HouseRules;
 }
 
 export interface OnCardPlayedContext {
@@ -1052,6 +1055,13 @@ export interface BotHints {
    * 'bridge', the shared Bridge bidder (bots/bridgeBidder.ts).
    */
   readonly auctionStyle?: 'bridge' | 'fiveHundred';
+  /**
+   * A point-avoidance game's own penalty cards: what `card` costs whoever
+   * takes it this hand (Black Maria: hearts 1, A♠ 7, K♠ 10, Q♠ 13, or the
+   * table's house rule). When set, the heuristic bots play and pass by it
+   * (bots/penaltyAvoidance.ts) instead of assuming Hearts' queen and hearts.
+   */
+  readonly cardPenalty?: (card: Card, state: HandState) => number;
 }
 
 // ─── PRNG ───────────────────────────────────────────────────────────────────

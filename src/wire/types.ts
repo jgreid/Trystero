@@ -80,20 +80,24 @@ export interface Vulnerability {
  *       `takeBackAnswer` from the client, an optional `takeBack` on `state`
  *       and `welcome`, the `take-back-unavailable` error. A v7 server would
  *       reject the new messages, so a v7 client reloads.
- *   v9: the canonical-rules review (2026-12-07). Several games' default rules
+ *   v9: Black Maria: a new game id, a pass that steps over the empty chair
+ *       of a three-player table, and an optional `houseRules` on the hand
+ *       views (the rules a hand's play and scoring read). A v8 client does
+ *       not know the game, so it reloads.
+ *   v10: the canonical-rules review (2026-12-07). Several games' default rules
  *       changed under the same game id (Whist is a partnership game; Oh Hell
  *       and Wizard are series of hands of changing size, Wizard's dealer
  *       names trump on a turned Wizard; Hearts, Spades, Knockout Whist, Five
- *       Hundred and Sloppy Seconds follow), `cutthroatWhist` is a new game
- *       id, and the views carry an optional `houseRules`. Spades' blind nil
+ *       Hundred and Sloppy Seconds follow), and `cutthroatWhist`,
+ *       `romanianWhist` and `contractWhist` are new game ids. Spades' blind nil
  *       adds an optional `blind` to the bid move and to the views (a seat
  *       that has not looked is sent an empty hand). Five Hundred's misère
  *       adds an optional `misere` to a bid call, the standing bid and the
  *       contract, and its joker lead an optional `named` suit to the play
- *       move. A v8 client would
+ *       move. A v9 client would
  *       score and size these hands by the old rules, so it reloads.
  */
-export const WIRE_VERSION = 9 as const;
+export const WIRE_VERSION = 10 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -213,7 +217,7 @@ export interface PlayerView {
   readonly seatsInPlay?: SeatTuple<boolean>;
   /** The table's house rules, when any is on (wire v9); public. */
   readonly houseRules?: HouseRules;
-  /** Blind bidding offered this hand (Spades' blind nil, wire v9); public. A seat still `open` is sent an empty `hand`. */
+  /** Blind bidding offered this hand (Spades’ blind nil, wire v10); public. A seat still `open` is sent an empty `hand`. */
   readonly blind?: BlindBidState;
   /** Bid-by-discard (Ninety-Nine): whose bids are still secret (public flags). `bids` is null for those seats, except your own. */
   readonly hiddenBids?: SeatTuple<boolean>;
@@ -275,7 +279,7 @@ export interface SpectatorView {
   readonly seatsInPlay?: SeatTuple<boolean>;
   /** The table's house rules, when any is on (wire v9); public. */
   readonly houseRules?: HouseRules;
-  /** Blind bidding offered this hand (Spades' blind nil, wire v9); public. A seat still `open` is sent an empty `hand`. */
+  /** Blind bidding offered this hand (Spades’ blind nil, wire v10); public. A seat still `open` is sent an empty `hand`. */
   readonly blind?: BlindBidState;
   /** Bid-by-discard: whose bids are still secret; `bids` and `discards` are null for those seats. */
   readonly hiddenBids?: SeatTuple<boolean>;

@@ -8,6 +8,7 @@ import type { Card, CompletedTrick, GameDef, HandState, SeatIndex } from '../../
 import { contractTricks } from '../../core/types.js';
 import type { GameId } from './gameCatalog.js';
 import { SUIT_SYM, rankLabel } from './cardLabels.js';
+import { penaltyOf } from './penalties.js';
 
 const STRAIN: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠', notrump: 'NT' };
 const EXACT_BID: ReadonlySet<GameId> = new Set<GameId>(['ohHell', 'wizard', 'ninetyNine', 'romanianWhist', 'contractWhist']);
@@ -121,6 +122,20 @@ export function handStory(input: StoryInput): string | null {
       return `${who} took the Q♠ on trick ${queenTrick + 1}${dropped}.`;
     }
     return null;
+  }
+
+  // Black Maria: the moon, or who took the queen (and what else came with her).
+  if (gameId === 'blackMaria') {
+    const result = hand.phase.kind === 'scoring' ? hand.phase.result : null;
+    if (result?.shotTheMoon !== undefined) return `${name(result.shotTheMoon)} shot the moon!`;
+    const idx = tricks.findIndex((t) => t.plays.some((p) => p.card.suit === 'spades' && p.card.rank === 12));
+    if (idx < 0) return null;
+    const t = tricks[idx]!;
+    const by = t.plays.find((p) => p.card.suit === 'spades' && p.card.rank === 12)!.seat;
+    const who = t.winner === viewerSeat ? 'You' : (playerNames[t.winner] ?? '');
+    const dropped = by === t.winner ? '' : by === viewerSeat ? ', dropped by you' : `, dropped by ${playerNames[by] ?? ''}`;
+    const cost = t.plays.reduce((n, p) => n + penaltyOf(def, hand, p.card), 0);
+    return `${who} took Black Maria on trick ${idx + 1}${dropped}: ${cost} points in one trick.`;
   }
 
   // Exact-bid games: the viewer's bid.

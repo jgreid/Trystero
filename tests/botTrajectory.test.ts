@@ -314,6 +314,20 @@ const GOLDEN: Record<string, string> = {
   'ui fiveHundred tactician': '559d898d',
   'ui fiveHundred random': 'd63f2f1b',
   'ui fiveHundred saboteur': '6a9ef8b5',
+  // Black Maria, recorded 2026-12-07 when the game shipped; every row above
+  // was unchanged by its engine seams (a pass that steps over the empty chair,
+  // house rules on the hand, winners among the playing seats only).
+  'fixtures blackMaria random': 'c95475e7',
+  'fixtures blackMaria saboteur+tactician': '758e3e3b',
+  'fixtures blackMaria specialist': '80b8a6af',
+  'fixtures blackMaria tactician': '80b8a6af',
+  'tournament blackMaria random': '7fe900dc',
+  'tournament blackMaria saboteur': 'f6742f1c',
+  'tournament blackMaria specialist': 'afd4d476',
+  'tournament blackMaria tactician': 'afd4d476',
+  'ui blackMaria random': '7e858c2e',
+  'ui blackMaria saboteur': 'b812fb9a',
+  'ui blackMaria tactician': 'e4fabc4e',
   // Romanian Whist and Contract Whist, recorded 2026-12-07 when the games
   // shipped. Romanian Whist's first hand is one card each, so drivers that
   // differ only in card play coincide on it.

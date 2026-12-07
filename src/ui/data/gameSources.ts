@@ -356,4 +356,26 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
       { title: 'Trick-taking games (pagat.com)', url: 'https://www.pagat.com/class/trick.html', note: 'The family it belongs to, for a sense of what is unusual about it.' },
     ],
   },
+
+  blackMaria: {
+    history:
+      'Black Maria is the British member of the Hearts family, named for the queen of spades. Hubert Phillips, the puzzle-setter and bridge writer, said he invented it during the First World War; its rules were first printed in his and B. C. Westall’s Complete Book of Card Games (1939), which called it the best of all games for three. It also goes by Dirty Lady and Slippery Anne.',
+    standard:
+      'Three players, 51 cards (the 2♣ removed), seventeen each. Everyone passes three cards to the right; the player on the dealer’s left leads, and hearts may be led at any time. Each heart costs 1, the A♠ 7, the K♠ 10 and the Q♠ 13, which is 43 a deal. The lowest score after an agreed number of deals wins.',
+    differences: [
+      'A match ends when someone reaches 100 (or the target you choose). The books play an agreed number of deals, usually a multiple of three so that everyone deals equally often.',
+    ],
+    variants: [
+      'Only the queen counts: Q♠ 13 and a point a heart, as in American Hearts. Offered here as a house rule.',
+      'Passing to the left: “the books say right, but some players pass left” (pagat). Offered here as a house rule.',
+      'Shooting the moon: take every penalty card and 43 comes off your score (Arnold, 1995). Most rulebooks leave it out; offered here as a house rule.',
+      'Four or more players, with the whole pack dealt out or a few low cards removed to make the deal even.',
+      'Spot Hearts scoring: hearts cost their pips, the Q♠ 25, played to 500.',
+    ],
+    sources: [
+      { title: 'Black Maria (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Black_Maria_(card_game)', note: 'The rules as Phillips gave them, the history and the variants.' },
+      { title: 'Hearts (pagat.com)', url: 'https://www.pagat.com/reverse/hearts.html', note: `Black Maria among the Hearts variations, with three ways to score it. ${PAGAT}.` },
+      { title: 'Hearts (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Hearts_(card_game)', note: 'The family the game belongs to.' },
+    ],
+  },
 };

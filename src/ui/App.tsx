@@ -76,10 +76,10 @@ const ReplayViewer = lazy(() =>
 const BidCardModal = lazy(() =>
   import('./components/BidCardModal.js').then((m) => ({ default: m.BidCardModal })),
 );
-// Off the first-paint path: nobody sees a hand summary before a hand is played.
-const HandSummaryModal = lazy(() =>
-  import('./components/HandSummaryModal.js').then((m) => ({ default: m.HandSummaryModal })),
-);
+// The hand summary and every game's score breakdown: first needed when a hand
+// ends, so it stays off the first-paint path (warmed once the table is up, below).
+const loadHandSummary = () => import('./components/HandSummaryModal.js');
+const HandSummaryModal = lazy(() => loadHandSummary().then((m) => ({ default: m.HandSummaryModal })));
 const TournamentSummary = lazy(() =>
   import('./components/TournamentSummary.js').then((m) => ({ default: m.TournamentSummary })),
 );
@@ -523,6 +523,11 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // Defer the hand summary until the trick-hold completes — otherwise the
   // last trick's 4 cards get covered by the modal before the player sees them.
   // While skipping to the result, only the final hand's summary is shown.
+  // Fetch the hand-summary chunk while the hand is being played, so the first
+  // summary of a session opens without waiting on the network.
+  useEffect(() => {
+    void loadHandSummary().catch(() => undefined);
+  }, []);
   const showSummary =
     hand.phase.kind === 'scoring' && !welcomeOpen && !settingsOpen && !trickHoldActive &&
     (!skipToResult || gameOver) &&

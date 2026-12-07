@@ -31,10 +31,10 @@ is held sideways.
 
 ## What to expect
 
-- **Sixteen trick-taking games** (Sloppy Seconds, Whist, Cutthroat Whist, Oh
+- **Seventeen trick-taking games** (Sloppy Seconds, Whist, Cutthroat Whist, Oh
   Hell, Hearts, Wizard, Diminishing Whist, Spades, Bridge, Bridge (Teams),
-  Euchre, Knockout Whist, Ninety-Nine for three players, Five Hundred,
-  Romanian Whist, Contract Whist) against bots, with a rules page and a per-game intro. Settings (the **settings** button, or
+  Euchre, Knockout Whist, Ninety-Nine and Black Maria for three players, Five
+  Hundred, Romanian Whist, Contract Whist) against bots, with a rules page and a per-game intro. Settings (the **settings** button, or
   `,` on a keyboard) changes the game, the bots, the theme and the target
   score; **change game** in the header, or `?`, reopens the welcome screen.
 - **Play with friends** (1–3), from a game's intro, beside **Play the bots**.

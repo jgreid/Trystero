@@ -148,21 +148,27 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   `takeBackAnswer` from the client, an optional `takeBack` status on
   `welcome` and `state`, and the `take-back-unavailable` error. No v7 → v8
   shim: a v7 server would reject the new messages, so a v7 client reloads.
-- **v9** — the canonical-rules review (2026-12-07): several games' default
+- **v9** — Black Maria: the `blackMaria` game id (three seats, like
+  Ninety-Nine), a `left` / `right` pass that steps over the empty chair, and
+  an optional `houseRules` on both hand views: the match's house rules, for a
+  game whose play or scoring reads them after the deal (the match view has
+  carried the same set since house rules shipped). No v8 → v9 shim: a v8
+  client does not know the game, so it reloads.
+- **v10** — the canonical-rules review (2026-12-07): several games' default
   rules changed under the same game id (Whist is a partnership game scored in
   odd tricks; Oh Hell and Wizard are series of hands of changing size and
   count hands, and Wizard's dealer names trump through the `trumpSelection`
   phase when a Wizard is turned; Hearts, Spades, Knockout Whist, Five Hundred
-  and Sloppy Seconds follow), `cutthroatWhist` is a new game id, and the
-  player and spectator views carry an optional, public `houseRules` (present
-  when any of the table's house rules is on). Blind bidding (Spades' blind
+  and Sloppy Seconds follow), and `cutthroatWhist`, `romanianWhist` and
+  `contractWhist` are new game ids. The views' `houseRules` is present
+  whenever any of the table's house rules is on. Blind bidding (Spades' blind
   nil): the `bid` move takes an optional `blind: 'declare' | 'look'`, and the
   views carry an optional, public `blind` (`open`, `declared`, `behind` per
   seat); a seat still `open` is sent an empty `hand` until it bids blind or
   looks. Five Hundred: a bid call, the standing bid and the contract take an
   optional `misere: 'closed' | 'open'`, and the `play` move an optional
   `named` suit (the joker led at no-trumps names the suit to follow; absent,
-  the server takes the game's first choice). No v8 → v9 shim: a v8 client
+  the server takes the game's first choice). No v9 → v10 shim: a v9 client
   would size and score these hands by the old rules, so it reloads.
 
 ## Schema validation
