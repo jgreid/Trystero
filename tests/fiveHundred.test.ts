@@ -20,6 +20,7 @@ import {
   FIVE_HUNDRED_RANKING,
   bidValue,
   contractScore,
+  fiveHundredCapped,
   fiveHundredFinalize,
   isFiveHundredAuctionComplete,
   isLegalFiveHundredCall,
@@ -279,6 +280,20 @@ describe('fiveHundred: the match', () => {
     // Seats 0/2 defended: their trick points stop at 490.
     expect(out.scoreDelta).toEqual([-30, 0, -30, 0]);
     expect(out.winners).toBeUndefined();
+  });
+
+  it('records what the cap held back for the hand summary, for that hand only', () => {
+    const out = run([520, 300, 520, 300], [40, 100, 40, 100], S(1));
+    expect(fiveHundredCapped(out.aux)).toEqual([-30, 0, -30, 0]);
+    const next = fiveHundredFinalize({
+      aux: out.aux,
+      hand: contracted(S(1)),
+      handScores: [20, 100, 20, 100],
+      cumulative: [400, 500, 400, 500],
+      targetScore: 500,
+    });
+    expect(fiveHundredCapped(next.aux)).toBeNull();
+    expect(next.aux).toEqual({});
   });
 
   it('never takes back points a side already had', () => {

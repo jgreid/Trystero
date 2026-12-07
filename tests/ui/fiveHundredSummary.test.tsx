@@ -1,0 +1,70 @@
+// The Five Hundred hand summary: the contract and its result, both sides'
+// points, and the 490 cap. When the defenders' trick points run into the cap,
+// the note says how many counted and the "hand" row shows what reached the
+// match total, so the two rows agree.
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { HandSummaryModal } from '../../src/ui/components/HandSummaryModal.js';
+import { dealHand, finalizeHand, makeMatch } from '../../src/core/engine.js';
+import { fiveHundred } from '../../src/games/index.js';
+import { mulberry32 } from '../../src/modules/prng.js';
+import type { Card, HandState, SeatTuple } from '../../src/core/types.js';
+
+const filler = (n: number, tag: string): Card[] =>
+  Array.from({ length: 4 * n }, (_, i) => ({ suit: 'spades', rank: 100 + i, id: `x-${tag}-${i}` }) as unknown as Card);
+
+/** West (seat 1) declares 7♥ and takes `tricks`; the rest go to seats 0/2. */
+function scored(tricks: number): HandState {
+  const s: HandState = {
+    ...dealHand(fiveHundred, makeMatch(fiveHundred), mulberry32(11)),
+    contract: { level: 7, strain: 'hearts', doubling: 'none', declarer: 1, dummy: 3, noDummy: true },
+    wonCards: [filler(10 - tricks, 'a'), filler(tricks, 'b'), [], []],
+  };
+  return { ...s, phase: { kind: 'scoring', result: fiveHundred.scoring(s) } };
+}
+
+function summary(tricks: number, before: SeatTuple<number>) {
+  const hand = scored(tricks);
+  if (hand.phase.kind !== 'scoring') throw new Error('expected scoring');
+  const match = finalizeHand(fiveHundred, hand, { ...makeMatch(fiveHundred), cumulativeScores: before });
+  render(
+    <HandSummaryModal
+      gameId="fiveHundred"
+      result={hand.phase.result}
+      match={match}
+      playerNames={['You', 'West', 'North', 'East']}
+      gameOver={false}
+      winnerSeats={null}
+      onContinue={() => {}}
+    />,
+  );
+  const row = (label: string) =>
+    Array.from(screen.getByText(label, { selector: 'div' }).parentElement!.children)
+      .slice(1)
+      .map((d) => d.textContent);
+  return { hand: row('hand'), match: row('match') };
+}
+
+describe('Five Hundred hand summary', () => {
+  it('a set contract: SET, both sides’ points, and no cap note under the target', () => {
+    const rows = summary(4, [100, 100, 100, 100]);
+    expect(screen.getByText('set')).toBeTruthy();
+    expect(screen.getByText(/4 of 10 tricks: declarers -200, defenders 60/)).toBeTruthy();
+    expect(screen.queryByText(/stop at 490/)).toBeNull();
+    expect(rows.hand).toEqual(['60', '-200', '60', '-200']);
+    expect(rows.match).toEqual(['160', '-100', '160', '-100']);
+  });
+
+  it('the cap: the note says what counted, and the hand row agrees with the match row', () => {
+    const rows = summary(4, [450, 320, 450, 320]);
+    expect(screen.getByText(/stop at 490: only a made bid wins, so only 40 counts/)).toBeTruthy();
+    expect(rows.hand).toEqual(['40', '-200', '40', '-200']);
+    expect(rows.match).toEqual(['490', '120', '490', '120']);
+  });
+
+  it('already at 490, none of the trick points count', () => {
+    const rows = summary(4, [490, 320, 490, 320]);
+    expect(screen.getByText(/none of them count/)).toBeTruthy();
+    expect(rows.hand).toEqual(['0', '-200', '0', '-200']);
+  });
+});

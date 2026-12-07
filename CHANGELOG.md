@@ -10,6 +10,28 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Five Hundred: the goal bar, the hand story and the capped hand row (2026-12-07)
+
+A check of Five Hundred's end of hand found the scoring itself right (300 bot
+matches against an independent recount: Avondale values, the 250 slam, 10 a
+trick to the defenders, the 490 cap, −500 out the back door; no mismatches),
+but three things the player reads were wrong:
+
+- **Tricks needed.** The goal bar and the summary's one-line story counted
+  Bridge's book of six on top of the bid, so 6♠ showed "need 12" and the
+  defenders "set it with 2", and the "Set" chip and "set 6♠" story fired after
+  the defenders' second trick. `AuctionProtocol.contractTricks` (Five Hundred:
+  the level itself, of 10) and the `contractTricks` helper now give both the
+  target and the setting count; Bridge keeps its default.
+- **The 490 cap in the summary.** The "hand" row showed the defenders' full
+  trick points while the match row had been capped, so the two did not add up.
+  `fiveHundredFinalize` now records what the cap held back (`aux.capped`, for
+  the last hand only); the hand row shows what was added, and a note says why.
+
+Tests: `tests/ui/fiveHundredSummary.test.tsx` (new: set, capped and
+already-at-490 summaries), Five Hundred cases in `tests/ui/moments.test.ts`,
+and the `aux.capped` lifecycle in `tests/fiveHundred.test.ts`.
+
 ### Five Hundred: the human can play when their partner declares (2026-12-07)
 
 A player reported Five Hundred hanging on the second deal: the legal cards lit
