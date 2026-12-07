@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { dealHand, makeMatch } from '../../src/core/engine.js';
-import { bridge, spades, whist } from '../../src/games/index.js';
+import { bridge, spades, cutthroatWhist } from '../../src/games/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { seatCardFacts, type SeatCardInput } from '../../src/ui/data/seatCard.js';
 import { SeatCardModal } from '../../src/ui/components/SeatCardModal.js';
@@ -52,14 +52,14 @@ const heartsTrick: CompletedTrick = {
 
 describe('seatCardFacts', () => {
   it('lists the cards a seat has played, the current trick included, and the suits it showed out of', () => {
-    const hand = playing(whist, [heartsTrick]);
-    const ann = seatCardFacts(input(whist, hand, 1));
+    const hand = playing(cutthroatWhist, [heartsTrick]);
+    const ann = seatCardFacts(input(cutthroatWhist, hand, 1));
     expect(ann.played.map((x) => x.id)).toEqual(['hearts-13', 'clubs-4']);
     expect(ann.showedOut).toEqual([]);
     expect(ann.who).toBe('Tactician bot');
     expect(ann.style).toBeTruthy();
     expect(ann.score).toBe(12);
-    const bo = seatCardFacts(input(whist, hand, 2));
+    const bo = seatCardFacts(input(cutthroatWhist, hand, 2));
     expect(bo.showedOut).toEqual(['hearts']);
   });
 
@@ -67,7 +67,7 @@ describe('seatCardFacts', () => {
     const hand = playing(spades, []);
     expect(seatCardFacts(input(spades, hand, 2)).partner).toBe('You');
     expect(seatCardFacts(input(spades, hand, 1)).partner).toBe('Cy');
-    expect(seatCardFacts(input(whist, playing(whist, []), 1)).partner).toBeUndefined();
+    expect(seatCardFacts(input(cutthroatWhist, playing(cutthroatWhist, []), 1)).partner).toBeUndefined();
   });
 
   it('shows a bid, and keeps a secret one secret', () => {
@@ -103,15 +103,15 @@ describe('seatCardFacts', () => {
 
 describe('SeatCardModal', () => {
   it("shows the bot's record against you when there is one (4.0 rivals)", () => {
-    const facts = seatCardFacts(input(whist, playing(whist, []), 1, { record: '3 wins, 2 losses' }));
+    const facts = seatCardFacts(input(cutthroatWhist, playing(cutthroatWhist, []), 1, { record: '3 wins, 2 losses' }));
     expect(facts.record).toBe('3 wins, 2 losses');
     render(<SeatCardModal facts={facts} onClose={() => {}} />);
     expect(screen.getByRole('region', { name: 'Against you in this game' }).textContent).toContain('3 wins, 2 losses');
-    expect(seatCardFacts(input(whist, playing(whist, []), 1, { record: null })).record).toBeUndefined();
+    expect(seatCardFacts(input(cutthroatWhist, playing(cutthroatWhist, []), 1, { record: null })).record).toBeUndefined();
   });
 
   it('shows the facts and offers the bid card when there is one', () => {
-    const facts = seatCardFacts(input(whist, playing(whist, [heartsTrick]), 2));
+    const facts = seatCardFacts(input(cutthroatWhist, playing(cutthroatWhist, [heartsTrick]), 2));
     let opened = false;
     render(<SeatCardModal facts={facts} onClose={() => {}} onBidCard={() => { opened = true; }} />);
     const dialog = screen.getByRole('dialog', { name: 'Bo’s seat' });

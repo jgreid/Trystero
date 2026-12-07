@@ -41,10 +41,10 @@ describe('rivalNames', () => {
 
 describe('recordMatch', () => {
   it('a win against everyone behind you, a loss against whoever beat you', () => {
-    recordMatch({ gameId: 'whist', def: GAMES.whist, playerNames: NAMES, seats: BOTS, scores: [20, 30, 10, 10], winners: [1] });
+    recordMatch({ gameId: 'whist', def: GAMES.cutthroatWhist, playerNames: NAMES, seats: BOTS, scores: [20, 30, 10, 10], winners: [1] });
     expect(recordAgainst('Katje', 'whist')).toEqual({ wins: 0, losses: 1, ties: 0 });
     expect(recordAgainst('Vibe', 'whist')).toEqual({ wins: 1, losses: 0, ties: 0 });
-    recordMatch({ gameId: 'whist', def: GAMES.whist, playerNames: NAMES, seats: BOTS, scores: [30, 10, 10, 10], winners: [0] });
+    recordMatch({ gameId: 'whist', def: GAMES.cutthroatWhist, playerNames: NAMES, seats: BOTS, scores: [30, 10, 10, 10], winners: [0] });
     expect(recordWords(recordAgainst('Katje', 'whist'))).toBe('1 win, 1 loss');
     expect(recordAgainst('Katje')).toEqual({ wins: 1, losses: 1, ties: 0 });
     expect(recordAgainst('Katje', 'hearts')).toEqual({ wins: 0, losses: 0, ties: 0 });

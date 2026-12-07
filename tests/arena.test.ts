@@ -3,7 +3,7 @@
 // partnership seatings and determinism.
 import { describe, expect, it } from 'vitest';
 import { randomBot, saboteurBot, tacticianBot } from '../src/bots/index.js';
-import { euchre, hearts, spades, whist } from '../src/games/index.js';
+import { euchre, hearts, spades, cutthroatWhist } from '../src/games/index.js';
 import { relativeScore, renderArena, runArena } from '../src/sim/arena.js';
 import { scoringState } from './fixtures.js';
 import type { GameDef, HandState, SeatTuple } from '../src/core/types.js';
@@ -20,7 +20,7 @@ const plain = (def: GameDef): GameDef => {
 
 describe('relativeScore', () => {
   it('is my score minus the opponents’ average, in reward-scale units', () => {
-    const def = plain(whist);
+    const def = plain(cutthroatWhist);
     const scale = Math.max(1, def.botHints.mctsRewardScale);
     expect(relativeScore(def, withScores([4, 1, 1, 1]), 0)).toBeCloseTo(3 / scale);
     expect(relativeScore(def, withScores([4, 1, 1, 1]), 1)).toBeCloseTo((1 - 2) / scale);
@@ -44,7 +44,7 @@ describe('relativeScore', () => {
 
 describe('runArena', () => {
   it('scores a bot against itself as exactly zero: the pairing cancels everything', () => {
-    const r = runArena(whist, tacticianBot, tacticianBot, { maxDeals: 50, seed: 3 });
+    const r = runArena(cutthroatWhist, tacticianBot, tacticianBot, { maxDeals: 50, seed: 3 });
     expect(r.score.mean).toBe(0);
     expect(r.score.se).toBe(0);
     expect(r.winShare.mean).toBe(0);
@@ -56,7 +56,7 @@ describe('runArena', () => {
     const worse = runArena(hearts, saboteurBot, tacticianBot, { seed: 2 });
     expect(worse.verdict).toBe('revert');
     expect(worse.score.mean).toBeLessThan(0);
-    const better = runArena(whist, tacticianBot, randomBot, { seed: 2 });
+    const better = runArena(cutthroatWhist, tacticianBot, randomBot, { seed: 2 });
     expect(better.verdict).toBe('keep');
     expect(better.deals).toBeLessThan(1000);
     expect(renderArena(better)).toMatch(/KEEP/);

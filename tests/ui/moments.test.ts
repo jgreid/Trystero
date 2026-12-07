@@ -64,9 +64,9 @@ describe('goal bar moments', () => {
 
 describe('raceLine', () => {
   it('shows once the leader is three quarters of the way, not before', () => {
-    const early = { ...input('whist'), match: { scores: [10, 5, 3, 2], target: 30 } };
+    const early = { ...input('cutthroatWhist'), match: { scores: [10, 5, 3, 2], target: 30 } };
     expect(raceLine(early)).toBeNull();
-    const late = { ...input('whist'), match: { scores: [18, 25, 3, 2], target: 30 } };
+    const late = { ...input('cutthroatWhist'), match: { scores: [18, 25, 3, 2], target: 30 } };
     expect(raceLine(late)).toBe('You need 12 · West needs 5');
     expect(goalLine(late).details).toContain('You need 12 · West needs 5');
   });
@@ -127,7 +127,19 @@ describe('handStory', () => {
   it('exact bids and plain trick-takers', () => {
     expect(story('ohHell', { bids: [2, 0, 1, 1], completedTricks: tricksFor([0, 1, 0, 2]) })).toBe('You made your bid of 2 exactly.');
     expect(story('ohHell', { bids: [1, 0, 1, 1], completedTricks: tricksFor([0, 1, 0, 2]) })).toBe('Your Q♠ on trick 3 put you over your bid of 1.');
-    expect(story('whist', { completedTricks: tricksFor([1, 1, 0, 1, 2]) })).toBe('West took the most tricks, 3.');
-    expect(story('whist', { completedTricks: [] })).toBeNull();
+    expect(story('cutthroatWhist', { completedTricks: tricksFor([1, 1, 0, 1, 2]) })).toBe('West took the most tricks, 3.');
+    expect(story('cutthroatWhist', { completedTricks: [] })).toBeNull();
+  });
+
+  it('Whist: the card that took a side past six, and the points', () => {
+    // You (0) and North (2) take 9 of 13; your seventh is trick 9.
+    const won = tricksFor([0, 1, 2, 0, 3, 2, 0, 2, 0, 1, 2, 0, 3]);
+    expect(story('whist', { completedTricks: won })).toBe('Your 6♠ on trick 9 took your side past six: 3 points.');
+    expect(story('whist', { completedTricks: tricksFor([1, 3, 1, 3, 1, 3, 1, 3, 0, 2, 0, 2, 0]) })).toBe('Their side took 8 tricks: 2 points to them.');
+    const line = goalLine(input('whist', {}, [3, 2, 4, 1]));
+    expect(line.title).toBe('Your side has 7 tricks · 1 over six');
+    expect(line.progress).toEqual({ have: 7, need: 7 });
+    expect(line.moment).toEqual({ text: 'Scoring', good: true });
+    expect(goalLine(input('whist', {}, [1, 0, 1, 0])).title).toBe('Your side has 2 tricks · need 7 to score');
   });
 });

@@ -69,7 +69,7 @@ import {
   hearts,
   ohHell,
   sloppySeconds,
-  whist,
+  cutthroatWhist,
   spades,
   wizard,
   diminishingWhist,
@@ -295,7 +295,10 @@ const FIVEHUNDRED_FCST_TARGET_PCT = 64.2;
 const rows: readonly Row[] = [
   // Tactician vs 3×Random
   { id: 'SS:     Tactician  vs Random   ', def: sloppySeconds, seatZero: tacticianBot,   others: randomBot,    targetPct: 37, knownDeltaPct: +4 },
-  { id: 'Whist:  Tactician  vs Random   ', def: whist,         seatZero: tacticianBot,   others: randomBot,    targetPct: 37 },
+  // The four "Whist:" rows measure Cutthroat Whist, the every-player game that was
+  // "Whist" until 2026-12-07 (classic Whist is a partnership game now); the row
+  // ids and their baselines are unchanged.
+  { id: 'Whist:  Tactician  vs Random   ', def: cutthroatWhist, seatZero: tacticianBot,   others: randomBot,    targetPct: 37 },
   { id: 'OhHell: Tactician  vs Random   ', def: ohHell,        seatZero: tacticianBot,   others: randomBot,    targetPct: 32, knownDeltaPct: -10 },
   { id: 'Hearts: Tactician  vs Random   ', def: hearts,        seatZero: tacticianBot,   others: randomBot,    targetPct: 59 },
   { id: 'Wizard: Tactician  vs Random   ', def: wizard,        seatZero: tacticianBot,   others: randomBot,    targetPct: 36, knownDeltaPct: +11 },
@@ -322,7 +325,7 @@ const rows: readonly Row[] = [
   // The four SS known deltas were re-set 2026-12-05 to the gate's pooled means
   // when the SS Tactician got its lookahead (a stronger opponent for every row).
   { id: 'SS:     Forecaster vs Tactician', def: sloppySeconds, seatZero: forecasterBot,  others: tacticianBot, targetPct: 17, knownDeltaPct: +16 },
-  { id: 'Whist:  Forecaster vs Tactician', def: whist,         seatZero: forecasterBot,  others: tacticianBot, targetPct: 8,  knownDeltaPct: +13 },
+  { id: 'Whist:  Forecaster vs Tactician', def: cutthroatWhist, seatZero: forecasterBot,  others: tacticianBot, targetPct: 8,  knownDeltaPct: +13 },
   { id: 'OhHell: Forecaster vs Tactician', def: ohHell,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 26, knownDeltaPct: +17 },
   { id: 'Hearts: Forecaster vs Tactician', def: hearts,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 24 },
   { id: 'Wizard: Forecaster vs Tactician', def: wizard,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 33, knownDeltaPct: +14 },
@@ -338,7 +341,7 @@ const rows: readonly Row[] = [
   // SS and OhHell rows land ~9pp under target on the fixed seed — directional
   // numbers, not a regression. `--strict` warns when run at the reduced budget.
   { id: 'SS:     Strategist vs Tactician', def: sloppySeconds, seatZero: benchStrategist, others: tacticianBot, targetPct: 52, knownDeltaPct: -12 },
-  { id: 'Whist:  Strategist vs Tactician', def: whist,         seatZero: benchStrategist, others: tacticianBot, targetPct: 29 },
+  { id: 'Whist:  Strategist vs Tactician', def: cutthroatWhist, seatZero: benchStrategist, others: tacticianBot, targetPct: 29 },
   { id: 'OhHell: Strategist vs Tactician', def: ohHell,        seatZero: benchStrategist, others: tacticianBot, targetPct: 44 },
   { id: 'Hearts: Strategist vs Tactician', def: hearts,        seatZero: benchStrategist, others: tacticianBot, targetPct: 27 },
   { id: 'Wizard: Strategist vs Tactician', def: wizard,        seatZero: benchStrategist, others: tacticianBot, targetPct: 46 },
@@ -346,7 +349,7 @@ const rows: readonly Row[] = [
   // Saboteur floor (vs 3×Tactician — well-defined where moon-shoots can't game it).
   // Both rows downstream of SS/Whist Tactician strength; documented in STAGE2_PLAN.
   { id: 'SS:     Saboteur   vs Tactician', def: sloppySeconds, seatZero: saboteurBot,    others: tacticianBot, targetPct: 5, knownDeltaPct: +6  },
-  { id: 'Whist:  Saboteur   vs Tactician', def: whist,         seatZero: saboteurBot,    others: tacticianBot, targetPct: 5, knownDeltaPct: +13 },
+  { id: 'Whist:  Saboteur   vs Tactician', def: cutthroatWhist, seatZero: saboteurBot,    others: tacticianBot, targetPct: 5, knownDeltaPct: +13 },
 ];
 
 // ─── Runner ─────────────────────────────────────────────────────────────────

@@ -43,6 +43,10 @@
 // openings, five-card majors, Losing-Trick Count raises, 1NT invitations,
 // second calls in competition, slam tries; bench/bridge-dd-eval.ts). No other
 // row moved.
+// Re-recorded on purpose 2026-12-07: `fixtures whist forecaster` and the new
+// whist rows, when Whist became the partnership game; the old rows moved to
+// cutthroatWhist unchanged.
+//
 // Re-recorded on purpose 2026-12-06 (later): the fifteen bridge / bridgeImps
 // rows whose seats run the Bridge bidder, when it learned agreed-suit Blackwood,
 // Jacoby 2NT, splinters, the slam check, opener's second suits and jump
@@ -148,17 +152,17 @@ const GOLDEN: Record<string, string> = {
   'ui sloppySeconds tactician': '22eb6aed',
   'ui sloppySeconds random': 'fa92d5bf',
   'ui sloppySeconds saboteur': 'c2b0f0c3',
-  'fixtures whist tactician': '4e9409c2',
-  'fixtures whist random': 'd15d9f2e',
-  'fixtures whist saboteur+tactician': '71fc14e0',
-  'fixtures whist specialist': '4e9409c2',
-  'tournament whist tactician': '7f1c2be2',
-  'tournament whist random': 'ab3e684e',
-  'tournament whist saboteur': '9260d569',
-  'tournament whist specialist': '7f1c2be2',
-  'ui whist tactician': '12c0e72e',
-  'ui whist random': '7ed31312',
-  'ui whist saboteur': '940bcd8f',
+  'fixtures cutthroatWhist tactician': '4e9409c2',
+  'fixtures cutthroatWhist random': 'd15d9f2e',
+  'fixtures cutthroatWhist saboteur+tactician': '71fc14e0',
+  'fixtures cutthroatWhist specialist': '4e9409c2',
+  'tournament cutthroatWhist tactician': '7f1c2be2',
+  'tournament cutthroatWhist random': 'ab3e684e',
+  'tournament cutthroatWhist saboteur': '9260d569',
+  'tournament cutthroatWhist specialist': '7f1c2be2',
+  'ui cutthroatWhist tactician': '12c0e72e',
+  'ui cutthroatWhist random': '7ed31312',
+  'ui cutthroatWhist saboteur': '940bcd8f',
   'fixtures ohHell tactician': 'f0b42a91',
   'fixtures ohHell random': 'a3c616d5',
   'fixtures ohHell saboteur+tactician': '6dde1f2c',
@@ -236,7 +240,21 @@ const GOLDEN: Record<string, string> = {
   'ui bridgeImps tactician': '8d948973',
   'ui bridgeImps random': 'e4345c0f',
   'ui bridgeImps saboteur': 'a6350340',
-  'fixtures whist forecaster': '1232e337',
+  'fixtures whist forecaster': '6ba9aa61',
+  // Whist as the classic partnership game, recorded 2026-12-07 when its
+  // default changed (canonical-rules review). The cutthroatWhist rows above
+  // are the old whist rows, hash for hash: the old game plays exactly as before.
+  'fixtures whist random': '481918a0',
+  'fixtures whist saboteur+tactician': '2a8be048',
+  'fixtures whist specialist': 'fd9ccaca',
+  'fixtures whist tactician': 'fd9ccaca',
+  'tournament whist random': '53cac442',
+  'tournament whist saboteur': '1894c162',
+  'tournament whist specialist': 'c8a6a7c2',
+  'tournament whist tactician': 'c8a6a7c2',
+  'ui whist random': '953378ab',
+  'ui whist saboteur': '40de4d60',
+  'ui whist tactician': 'e9a1697f',
   // Euchre (ROADMAP 6), recorded 2026-09-30 when the game shipped. The four
   // tournament rows coincide because the runner records only scores and
   // winners, and this seed's two-hand match to 2 pays the same team the same

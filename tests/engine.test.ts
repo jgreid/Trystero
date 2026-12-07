@@ -9,7 +9,7 @@ import {
   ohHell,
   sloppySeconds,
   spades,
-  whist,
+  cutthroatWhist,
   wizard,
 } from '../src/games/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
@@ -19,7 +19,7 @@ import { playHand } from './fixtures.js';
 const SEATS = [0, 1, 2, 3] as const;
 
 describe('engine: hand completion', () => {
-  for (const def of [sloppySeconds, whist, ohHell, hearts, wizard]) {
+  for (const def of [sloppySeconds, cutthroatWhist, ohHell, hearts, wizard]) {
     it(`${def.id}: completes with random bot, all cards consumed`, () => {
       const state = playHand(def, randomBot, 42);
       expect(state.phase.kind).toBe('scoring');
@@ -53,7 +53,7 @@ describe('engine: firstLeader is honored when a hand deals straight into play', 
   });
 
   it('Whist deals into play with left-of-dealer leading', () => {
-    const hand = dealHand(whist, makeMatch(whist), mulberry32(5));
+    const hand = dealHand(cutthroatWhist, makeMatch(cutthroatWhist), mulberry32(5));
     expect(hand.phase.kind).toBe('playing');
     if (hand.phase.kind !== 'playing') return;
     // First hand deals with seat 0 as dealer, so left-of-dealer (seat 1) leads.
@@ -63,10 +63,10 @@ describe('engine: firstLeader is honored when a hand deals straight into play', 
 
 describe('engine: scoring invariants', () => {
   it('Whist hand scores sum to handSize', () => {
-    const state = playHand(whist, randomBot, 1);
+    const state = playHand(cutthroatWhist, randomBot, 1);
     if (state.phase.kind !== 'scoring') throw new Error('not scored');
     const total = state.phase.result.handScores.reduce((s, x) => s + x, 0);
-    expect(total).toBe(whist.handSize(1));
+    expect(total).toBe(cutthroatWhist.handSize(1));
   });
 
   it('Hearts hand scores sum to 26 (or 78 on a moon)', () => {
@@ -87,9 +87,9 @@ describe('engine: scoring invariants', () => {
 
 describe('engine: match accumulation', () => {
   it('finalizeHand rolls hand scores into cumulative scores', () => {
-    const state = playHand(whist, randomBot, 123);
-    const match = finalizeHand(whist, state, makeMatch(whist));
-    expect(match.cumulativeScores.reduce((a, b) => a + b, 0)).toBe(whist.handSize(1));
+    const state = playHand(cutthroatWhist, randomBot, 123);
+    const match = finalizeHand(cutthroatWhist, state, makeMatch(cutthroatWhist));
+    expect(match.cumulativeScores.reduce((a, b) => a + b, 0)).toBe(cutthroatWhist.handSize(1));
   });
 
   // Regression: the IMP-scored Bridge variant contributes one-decimal board
@@ -168,16 +168,16 @@ describe('engine: matchWinners all-four-tie branch (C8)', () => {
     }) as HandState;
 
   it('all four seats tied exactly at the target co-win (high score wins)', () => {
-    const match = finalizeHand(whist, scoredState(1, [10, 10, 10, 10]), makeMatch(whist, { targetScore: 10 }));
+    const match = finalizeHand(cutthroatWhist, scoredState(1, [10, 10, 10, 10]), makeMatch(cutthroatWhist, { targetScore: 10 }));
     expect(match.cumulativeScores).toEqual([10, 10, 10, 10]);
     expect(match.winners).toEqual([0, 1, 2, 3]);
   });
 
   it('all four seats tied over the target co-win (high score wins)', () => {
-    let match = makeMatch(whist, { targetScore: 10 });
-    match = finalizeHand(whist, scoredState(1, [6, 6, 6, 6]), match);
+    let match = makeMatch(cutthroatWhist, { targetScore: 10 });
+    match = finalizeHand(cutthroatWhist, scoredState(1, [6, 6, 6, 6]), match);
     expect(match.winners).toBeNull();
-    match = finalizeHand(whist, scoredState(2, [7, 7, 7, 7]), match);
+    match = finalizeHand(cutthroatWhist, scoredState(2, [7, 7, 7, 7]), match);
     expect(match.cumulativeScores).toEqual([13, 13, 13, 13]);
     expect(match.winners).toEqual([0, 1, 2, 3]);
   });
@@ -198,9 +198,9 @@ describe('engine: matchWinners all-four-tie branch (C8)', () => {
   });
 
   it('a four-way tie below the target is not a win; one seat ahead breaks the tie', () => {
-    let match = finalizeHand(whist, scoredState(1, [9, 9, 9, 9]), makeMatch(whist, { targetScore: 10 }));
+    let match = finalizeHand(cutthroatWhist, scoredState(1, [9, 9, 9, 9]), makeMatch(cutthroatWhist, { targetScore: 10 }));
     expect(match.winners).toBeNull();
-    match = finalizeHand(whist, scoredState(2, [2, 1, 1, 1]), match);
+    match = finalizeHand(cutthroatWhist, scoredState(2, [2, 1, 1, 1]), match);
     expect(match.winners).toEqual([0]);
   });
 });
@@ -208,21 +208,21 @@ describe('engine: matchWinners all-four-tie branch (C8)', () => {
 describe('engine: rejects illegal moves', () => {
   it('rejects out-of-turn play', () => {
     const rng = mulberry32(1);
-    const state = dealHand(whist, makeMatch(whist), rng);
+    const state = dealHand(cutthroatWhist, makeMatch(cutthroatWhist), rng);
     expect(state.phase.kind).toBe('playing');
     if (state.phase.kind !== 'playing') return;
     const wrongSeat = ((state.phase.currentPlayer + 1) % 4) as SeatIndex;
     const card = state.hands[wrongSeat][0]!;
     expect(() =>
-      applyMove(whist, state, { kind: 'play', seat: wrongSeat, card }),
+      applyMove(cutthroatWhist, state, { kind: 'play', seat: wrongSeat, card }),
     ).toThrow(/out of turn/);
   });
 
   it('rejects bidding when not in bidding phase', () => {
     const rng = mulberry32(1);
-    const state = dealHand(whist, makeMatch(whist), rng);
+    const state = dealHand(cutthroatWhist, makeMatch(cutthroatWhist), rng);
     expect(() =>
-      applyMove(whist, state, { kind: 'bid', seat: 0 as SeatIndex, bid: 3 }),
+      applyMove(cutthroatWhist, state, { kind: 'bid', seat: 0 as SeatIndex, bid: 3 }),
     ).toThrow(/not bidding/);
   });
 });

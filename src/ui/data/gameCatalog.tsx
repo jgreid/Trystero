@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import {
   bridge,
   bridgeImps,
+  cutthroatWhist,
   diminishingWhist,
   euchre,
   hearts,
@@ -73,20 +74,42 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
     id: 'whist',
     def: whist,
     era: '1742',
-    tagline: 'The classical pure trick-taker.',
-    renderIntro: ({ name }) => (
+    tagline: 'Partners. Trump. Odd tricks.',
+    renderIntro: ({ name, emphasis }) => (
       <>
-        {name('Whist')} is the simplest classic trick-taker. Win as many tricks
-        as you can. Score equals tricks won.
+        {name('Whist')} is the classic partnership trick-taker, the game Bridge
+        grew from. You and the player opposite score only the tricks you take{' '}
+        {emphasis('beyond six')}.
       </>
     ),
     concepts: [
-      { num: '01', text: "13 cards each. Dealer flips their last card — its suit is trump." },
+      { num: '01', text: '13 cards each. The dealer’s last card is turned up: its suit is trump.' },
+      {
+        num: '02',
+        text: 'You and the player opposite are partners. Follow suit if you can; the highest trump, or the highest card of the suit led, wins.',
+      },
+      { num: '03', text: 'Your side scores 1 for each trick over six. First side to 7 wins.' },
+    ],
+  },
+  cutthroatWhist: {
+    id: 'cutthroatWhist',
+    def: cutthroatWhist,
+    era: '—',
+    tagline: 'Whist, every player for themselves.',
+    renderIntro: ({ name }) => (
+      <>
+        {name('Cutthroat Whist')} is the plainest trick-taker there is: no
+        partners, no bidding. Win as many tricks as you can; every trick is a
+        point.
+      </>
+    ),
+    concepts: [
+      { num: '01', text: '13 cards each. The dealer’s last card is turned up: its suit is trump.' },
       {
         num: '02',
         text: 'Follow suit if you can. Highest of led suit takes the trick — unless trumped.',
       },
-      { num: '03', text: 'First to 30 cumulative tricks wins.' },
+      { num: '03', text: 'First to 30 tricks wins.' },
     ],
   },
   ohHell: {
@@ -394,6 +417,7 @@ export const COMING_NEXT: readonly string[] = ['Pinochle', 'Bid Whist'];
 export const GAME_ORDER: readonly GameId[] = [
   'sloppySeconds',
   'whist',
+  'cutthroatWhist',
   'ohHell',
   'hearts',
   'wizard',
@@ -418,6 +442,7 @@ export type ScoreboardKind = 'suits' | 'tricks' | 'avoidance';
 export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   sloppySeconds: 'suits',
   whist: 'tricks',
+  cutthroatWhist: 'tricks',
   ohHell: 'tricks',
   hearts: 'avoidance',
   wizard: 'tricks',

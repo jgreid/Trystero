@@ -68,11 +68,11 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     standard:
       'Four players in two fixed partnerships, thirteen cards each, the dealer’s last card turned for trump. The side with more tricks scores one point for each trick over six; game is 5 points in Britain (often best of three, a rubber) and 7 in America.',
     differences: [
-      'Our table has no partners: every player scores a point for every trick they take, first to 30.',
-      'There is no “book” of six: the standard game scores only the tricks above six.',
+      'Honours are not scored, and a match is a single game rather than a rubber of three.',
+      'Game is 7, the American custom; pick 5 for the English game.',
     ],
     variants: [
-      'Honours: 4 points for holding all four top trumps, 2 for three (many modern players leave them out).',
+      'Honours: 4 points for holding all four top trumps, 2 for three (many modern players leave them out, and so does this table).',
       'Long Whist, played to 10.',
       'A fixed rotation of trump suits instead of a turned card, usual at whist drives.',
     ],
@@ -81,6 +81,18 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
       { title: 'Whist (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Whist', note: 'History, and the family of games that came from it.' },
       { title: 'Edmond Hoyle (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Edmond_Hoyle', note: 'The man behind “according to Hoyle”.' },
       { title: 'The Whist group (pagat.com)', url: 'https://www.pagat.com/whist/', note: 'Whist’s relatives: Solo, Bid, Knockout, German and more.' },
+    ],
+  },
+
+  cutthroatWhist: {
+    history:
+      'Whist without partners is how the game is often first taught, and how this table played Whist until it moved to the classic partnership game. “Cutthroat” is the usual card-table word for every player for themselves.',
+    standard: 'There is no outside standard: it is classic Whist with the partnerships and the book of six taken away, every trick a point.',
+    differences: [],
+    variants: ['Classic Whist, with partners (its own game here).', 'German Whist, the two-player game.'],
+    sources: [
+      { title: 'Whist (pagat.com)', url: 'https://www.pagat.com/whist/whist.html', note: 'The classic game this is cut down from.' },
+      { title: 'The Whist group (pagat.com)', url: 'https://www.pagat.com/whist/', note: 'Whist’s relatives, with and without partners.' },
     ],
   },
 

@@ -81,6 +81,7 @@ function measureMatch(def: GameDef, seed: number): PushStats {
 const MEASURED_MAX: Readonly<Record<string, number>> = {
   sloppySeconds: 7140,
   whist: 7138,
+  cutthroatWhist: 7265,
   ohHell: 4262,
   hearts: 7448,
   wizard: 4254,

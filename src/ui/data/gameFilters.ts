@@ -20,7 +20,8 @@ export const MATCH_LENGTH: Readonly<Record<GameId, MatchLength>> = {
   diminishingWhist: 'quick', // 9.5 hands, ~66 tricks
   fiveHundred: 'quick', //    7.1 hands × 10 = 71
   ninetyNine: 'quick', //     6.0 hands × 12 = 72
-  whist: 'medium', //         8.1 hands × 13 = 105
+  cutthroatWhist: 'medium', // 8.1 hands × 13 = 105
+  whist: 'quick', //          5.6 hands × 13 = 73 (to 7)
   sloppySeconds: 'medium', // 8.4 hands × 13 = 109
   bridge: 'medium', //        9.9 hands × 13 = 128
   wizard: 'medium', //       16.9 hands, ~136 tricks

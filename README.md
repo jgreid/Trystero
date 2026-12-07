@@ -58,7 +58,7 @@ src/
 ├── games/              — one declarative GameDef per game (40–170 lines each)
 │   ├── index.ts        — GAMES registry (typed ids) + ALL_GAMES + gameById
 │   ├── phases.ts       — shared phase constructors (fresh trick play, bidding, flipped-trump initial state)
-│   ├── sloppySeconds.ts, whist.ts, ohHell.ts, hearts.ts, wizard.ts
+│   ├── sloppySeconds.ts, whist.ts (classic partnership Whist + Cutthroat Whist), ohHell.ts, hearts.ts, wizard.ts
 │   ├── diminishingWhist.ts — variable hand size, 7→1 cycle, trump turned from the stock
 │                         (house rule: the dealer's last card)
 │   ├── spades.ts       — partnerships, fixed trump, spades-broken, nil, sandbags
@@ -271,7 +271,7 @@ failure CI opens or updates a "Weekly bench gate failed" issue.
 ## Playtest Lab
 
 `npm run lab` measures what a designer asks of a game, with bots standing in
-for players (`src/sim/lab.ts`, `bin/lab.ts`; ~5 min for all thirteen games,
+for players (`src/sim/lab.ts`, `bin/lab.ts`; ~5 min for every game,
 `--quick` for a rough pass in ~30 s). Per game:
 
 - **Skill** — hand-win share of Random, Tactician and Forecaster (and, with
@@ -330,7 +330,7 @@ Chromium (~150MB). Skip this if you only run the vitest unit suite.
 ## UI (`src/ui/`)
 
 A React/Vite UI sits on top of the engine. Compass-rotating table, card-art
-parity with the Stage 1 artifact, all thirteen games end-to-end:
+parity with the Stage 1 artifact, every game end-to-end:
 
 - **Game picker** with per-game intro pages and `?` keyboard shortcut.
 - **Phase widgets** for seat 0 (or the active human seat in hot-seat mode):

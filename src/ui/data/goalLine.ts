@@ -239,7 +239,14 @@ export function goalLine(input: GoalInput): GoalLine {
   } else {
     // Whist and plain trick-takers.
     title = partner !== null ? `Your side has ${plural(sideTricks, 'trick')}` : `You have ${plural(tricksWon[viewerSeat], 'trick')}`;
-    if (partner !== null && hand.completedTricks.length > 0) details.push('Tricks past six score');
+    if (partner !== null) {
+      // Classic Whist: only the tricks past the book of six score.
+      const theirs = hand.completedTricks.length - sideTricks;
+      title = sideTricks > 6 ? `Your side has ${sideTricks} tricks · ${sideTricks - 6} over six` : `Your side has ${plural(sideTricks, 'trick')} · need 7 to score`;
+      progress = { have: sideTricks, need: 7 };
+      if (sideTricks >= 7) moment = { text: 'Scoring', good: true };
+      else if (theirs >= 7) moment = { text: 'They score', good: false };
+    }
   }
 
   const t = trumpDetail(hand);

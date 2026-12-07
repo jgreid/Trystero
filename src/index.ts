@@ -13,6 +13,7 @@ export {
   isGameId,
   bridge,
   bridgeImps,
+  cutthroatWhist,
   euchre,
   knockoutWhist,
   fiveHundred,

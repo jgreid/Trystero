@@ -10,6 +10,46 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Whist is the classic partnership game; the old game stays as Cutthroat Whist (2026-12-07)
+
+Canonical-rules review, first default change (Jeff: "make partnership Whist
+the default and keep today's game as a renamed variant").
+
+- **Whist** (`whist`) is now what the books call Whist: two fixed
+  partnerships, the dealer's last card turned for trump, and the side with
+  more than six tricks scoring a point for each trick over six
+  (`whistOddTricks`). Game is 7, the American custom, with 5 (English short
+  whist) and 10 (long whist) as presets. Honours are not scored. The search
+  bots are paid their side's trick count (`whistSeatReward`), not the
+  odd-trick score, which is 0 for anything up to six tricks; the Tactician
+  already plays for a partner wherever `partnerships` is declared.
+- **Cutthroat Whist** (`cutthroatWhist`, a new game id) is the game `whist`
+  used to be, rule for rule: no partners, a point a trick, first to 30. Its
+  bot trajectories match the old `whist` rows hash for hash, the four bench
+  gate "Whist:" rows now measure it against their unchanged baselines, and
+  engine tests that used Whist as "the plainest game" use it.
+- **A saved or remote `whist` match made before this change** is a
+  partnership match from its next hand on; a friend's room for `whist` plays
+  the partnership game.
+- **Lab** (60 matches, four Tacticians; ± is the 95 % interval). Whist to 7:
+  5.6 ± 0.4 hands a match (was 8.1 to 30 tricks), so it moves to "quick" on
+  the home filters; Random beside three Tacticians wins 28.7 % ± 5.7 % of
+  hands against a fair 50 %, the Forecaster 50.0 % ± 6.3 % (no better than
+  the Tactician's 52.5 % ± 6.3 %, so the Tactician stays the recommended
+  bot); the dealer's side wins 60.6 % of hands (it holds the turned trump),
+  which the rotating deal evens out over a match; 25 % ± 11 % of matches are
+  won from behind at halfway. Baselines recorded for both games
+  (`lab/baselines/whist.json` re-recorded on purpose, `cutthroatWhist.json`
+  new).
+- **UI.** The goal bar counts a side's tricks toward seven and says when it
+  is scoring; the hand story names the card that took a side past six. New
+  catalog and Rules-tab entries for both games; the "Where this table
+  differs" list for Whist is down to honours and the rubber.
+- Tests: `tests/whist.test.ts` (odd tricks, the match, the reward, Cutthroat
+  Whist), the Whist cases in `tests/ui/moments.test.ts`, re-recorded rows in
+  `tests/botTrajectory.test.ts`, `tests/wire/pushSize.test.ts`, and the e2e
+  game list.
+
 ### History and sources on every Rules tab (2026-12-07)
 
 First step of a review of every game against its standard rules (Jeff: "the

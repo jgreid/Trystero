@@ -155,6 +155,19 @@ export function handStory(input: StoryInput): string | null {
     return `${out.map(name).join(' and ')} took no tricks and ${out.length === 1 ? (out[0] === viewerSeat ? 'are' : 'is') : 'are'} out.`;
   }
 
+  // Classic Whist: the side that took the odd tricks, and the card that got the first.
+  const partner = partnerOf(def, viewerSeat);
+  if (gameId === 'whist' && partner !== null) {
+    const side = new Set<SeatIndex>([viewerSeat, partner]);
+    const took = tricksOf(side);
+    if (took >= 7) {
+      const k = reachedOn(tricks, side, 7)!;
+      const { seat, card } = turning(k);
+      return `${poss(seat)} ${card} on trick ${k} took your side past six: ${plural(took - 6, 'point')}.`;
+    }
+    return `Their side took ${tricks.length - took} tricks: ${plural(tricks.length - took - 6, 'point')} to them.`;
+  }
+
   // Plain trick-takers: who took the most.
   if (gameId === 'sloppySeconds') return null;
   const counts = ([0, 1, 2, 3] as SeatIndex[]).map((s) => tricksOf(new Set([s])));

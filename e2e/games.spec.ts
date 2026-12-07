@@ -19,6 +19,7 @@ import { expect, test } from '@playwright/test';
 const GAMES: ReadonlyArray<{ readonly name: RegExp; readonly id: string }> = [
   { name: /sloppy seconds/i, id: 'sloppySeconds' },
   { name: /whist/i, id: 'whist' }, // matches Whist (.first()) before Diminishing Whist
+  { name: /cutthroat whist/i, id: 'cutthroatWhist' },
   { name: /oh hell/i, id: 'ohHell' },
   { name: /hearts/i, id: 'hearts' },
   { name: /wizard/i, id: 'wizard' },

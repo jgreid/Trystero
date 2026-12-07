@@ -2,7 +2,7 @@
 
 import type { GameDef } from '../core/types.js';
 import { sloppySeconds } from './sloppySeconds.js';
-import { whist } from './whist.js';
+import { cutthroatWhist, whist } from './whist.js';
 import { ohHell } from './ohHell.js';
 import { hearts } from './hearts.js';
 import { wizard } from './wizard.js';
@@ -22,6 +22,7 @@ import { fiveHundred } from './fiveHundred.js';
 export const GAMES = {
   sloppySeconds,
   whist,
+  cutthroatWhist,
   ohHell,
   hearts,
   wizard,
@@ -51,4 +52,4 @@ export function gameById(id: string): GameDef | null {
   return isGameId(id) ? GAMES[id] : null;
 }
 
-export { sloppySeconds, whist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps, euchre, knockoutWhist, ninetyNine, fiveHundred };
+export { sloppySeconds, whist, cutthroatWhist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps, euchre, knockoutWhist, ninetyNine, fiveHundred };

@@ -133,6 +133,7 @@ export const RECOMMENDED_BOT: Readonly<Record<GameId, SeatStrategyId>> = {
   // per-card heuristic, which barely beat Random). About 9 ms a decision.
   sloppySeconds: 'forecaster',
   whist: 'tactician',
+  cutthroatWhist: 'tactician',
   ohHell: 'tactician',
   hearts: 'tactician',
   wizard: 'tactician',

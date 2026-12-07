@@ -110,6 +110,38 @@ export const trickCount: ScoringStage = (acc, state) => {
   });
 };
 
+/** Whist's book: a side scores only the tricks it takes beyond these. */
+export const WHIST_BOOK = 6;
+
+/**
+ * Classic Whist: the side with more than six tricks scores one point for each
+ * trick over six, to both partners; the other side scores nothing.
+ */
+export const whistOddTricks: ScoringStage = (acc, state) => {
+  const tricksBy = state.wonCards.map(tricksWon);
+  for (const [a, b] of CROSS_TABLE) {
+    const teamTricks = (tricksBy[a] ?? 0) + (tricksBy[b] ?? 0);
+    const points = Math.max(0, teamTricks - WHIST_BOOK);
+    for (const seat of [a, b]) {
+      bump(acc.scores, seat, points);
+      bump(acc.raw, seat, points);
+      acc.breakdown[seat] = {
+        ...acc.breakdown[seat],
+        tricks: tricksBy[seat] ?? 0,
+        teamTricks,
+        points,
+        partner: seat === a ? b : a,
+      };
+    }
+  }
+};
+
+/** Whist's reward for the search bots: the side's tricks this hand (0..13). */
+export function whistSeatReward(state: HandState, seat: SeatIndex): number {
+  const [a, b] = CROSS_TABLE[teamOf(CROSS_TABLE, seat)];
+  return tricksWon(state.wonCards[a]) + tricksWon(state.wonCards[b]);
+}
+
 const readBids = (bids: BidsState): readonly number[] =>
   bids.map((b) => (b === null ? 0 : b));
 
