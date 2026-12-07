@@ -41,9 +41,10 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
     auxBags ? [auxBags[0] ?? 0, auxBags[1] ?? 0] : gameId === 'spades' ? [0, 0] : null;
   return (
     <aside className={className}>
-      {/* Bridge: the contract, each side's tricks and vulnerability, first. */}
-      {def.auction != null && hand.vulnerability && (
-        <ContractBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} partnerships={def.partnerships} />
+      {/* Contract games: the contract, each side's tricks (and Bridge's vulnerability), first.
+          Five Hundred has an auction but no vulnerability: it gets the board too. */}
+      {def.auction != null && (
+        <ContractBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} partnerships={def.partnerships} def={def} />
       )}
       {showAuctionLedger && (
         <AuctionLedger

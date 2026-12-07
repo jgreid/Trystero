@@ -1,12 +1,12 @@
-// The Bridge score column's main panel: the contract, what each side needs,
+// The score column's main panel for contract games (Bridge, Five Hundred): the contract, what each side needs,
 // the tricks each side has, and who is vulnerable — in one place, by
 // partnership. It replaces the per-seat tricks list and the separate
 // vulnerability badge for auction games (playtest feedback, 2026-12-06: "both
 // too much information and not enough": four per-seat trick rows repeated the
 // seat plates, while the contract was a line of small text under the auction).
 
-import type { HandState, Partnerships, SeatIndex, Strain } from '../../core/types.js';
-import { CROSS_TABLE, teamOf } from '../../core/types.js';
+import type { GameDef, HandState, Partnerships, SeatIndex, Strain } from '../../core/types.js';
+import { CROSS_TABLE, contractTricks, teamOf } from '../../core/types.js';
 import { tricksWonBySeat } from '../data/tableCounts.js';
 
 const GLYPH: Record<Strain, string> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠', notrump: 'NT' };
@@ -18,14 +18,18 @@ interface ContractBoardProps {
   readonly playerNames: readonly [string, string, string, string];
   readonly viewerSeat: SeatIndex;
   readonly partnerships?: Partnerships | undefined;
+  /** The game's auction, for how many tricks a contract needs (absent: Bridge's book of six). */
+  readonly def?: Pick<GameDef, 'auction'>;
 }
 
-export function ContractBoard({ state, playerNames, viewerSeat, partnerships = CROSS_TABLE }: ContractBoardProps) {
+export function ContractBoard({ state, playerNames, viewerSeat, partnerships = CROSS_TABLE, def = {} }: ContractBoardProps) {
   const contract = state.contract ?? null;
   const tricks = tricksWonBySeat(state);
   const side = (s: SeatIndex) => teamOf(partnerships, s);
   const sideTricks = [0, 0];
   ([0, 1, 2, 3] as SeatIndex[]).forEach((s) => (sideTricks[side(s)]! += tricks[s]));
+  // Five Hundred has no vulnerability: no line for it at all.
+  const hasVul = state.vulnerability !== undefined;
   const vul = state.vulnerability ?? { ns: false, ew: false };
   const vulOf = (team: 0 | 1) => (team === 0 ? vul.ns : vul.ew);
   const mySide = side(viewerSeat);
@@ -40,7 +44,8 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
   const kicker = { color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' } as const;
 
   const declTeam = contract ? side(contract.declarer) : null;
-  const need = contract ? 6 + contract.level : 0;
+  // Ask the game (Five Hundred needs the level itself, of ten), never 6 + level.
+  const { need, toSet } = contract ? contractTricks(def, contract) : { need: 0, toSet: 0 };
   const declName = contract ? playerNames[contract.declarer] : '';
   const declLine = contract
     ? `${declName === 'You' ? 'You declare' : `${declName} declares`} · ${need} tricks to make`
@@ -77,7 +82,7 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
       )}
       <div className="mt-2 space-y-1">
         {([0, 1] as const).map((team) => {
-          const target = contract ? (team === declTeam ? need : 14 - need) : null;
+          const target = contract ? (team === declTeam ? need : toSet) : null;
           return (
             <div
               key={team}
@@ -88,13 +93,15 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
                 <div className="truncate text-xs" style={{ color: 'var(--t-text)' }}>
                   {sideName(team)} <span style={{ color: 'var(--t-text-fade)' }}>{pair(team)}</span>
                 </div>
-                <div
-                  className="text-xs font-semibold uppercase"
-                  style={{ ...kicker, color: vulOf(team) ? '#e06666' : 'var(--t-text-fade)' }}
-                  aria-label={`${sideName(team)} ${vulOf(team) ? 'vulnerable' : 'not vulnerable'}`}
-                >
-                  {vulOf(team) ? 'Vulnerable' : 'Not vulnerable'}
-                </div>
+                {hasVul && (
+                  <div
+                    className="text-xs font-semibold uppercase"
+                    style={{ ...kicker, color: vulOf(team) ? '#e06666' : 'var(--t-text-fade)' }}
+                    aria-label={`${sideName(team)} ${vulOf(team) ? 'vulnerable' : 'not vulnerable'}`}
+                  >
+                    {vulOf(team) ? 'Vulnerable' : 'Not vulnerable'}
+                  </div>
+                )}
               </div>
               {contract && (
                 <div className="shrink-0 text-right" style={{ fontFamily: 'JetBrains Mono, monospace' }}>

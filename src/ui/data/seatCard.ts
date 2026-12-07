@@ -24,7 +24,7 @@ export interface SeatCardFacts {
   readonly roles: readonly string[];
   /** Auction games: this seat's calls this hand, in order. */
   readonly calls: readonly CallLabel[];
-  /** Bidding games: the bid in words ("Bid 3", "Bid nil", "Bid hidden"); absent when none. */
+  /** Bidding games: the bid in words ("Bid 3", "Bid nil" in Spades, "Bid hidden"); absent when none. */
   readonly bid?: string;
   readonly tricks: number;
   /** Cards this seat has played this hand, in order (the current trick included). */
@@ -78,7 +78,14 @@ export function seatCardFacts(input: SeatCardInput): SeatCardFacts {
 
   const rawBid = def.auction ? null : (hand.bids[seat] ?? null);
   const bid =
-    input.bidHidden === true ? 'Bid hidden' : rawBid === null ? undefined : rawBid === 0 ? 'Bid nil' : `Bid ${rawBid}`;
+    input.bidHidden === true
+      ? 'Bid hidden'
+      : rawBid === null
+        ? undefined
+        : // "Nil" is a Spades bid (scored as one); elsewhere a bid of no tricks is "Bid 0".
+          rawBid === 0 && def.id === 'spades'
+          ? 'Bid nil'
+          : `Bid ${rawBid}`;
 
   const played: Card[] = [];
   for (const t of hand.completedTricks) for (const p of t.plays) if (p.seat === seat) played.push(p.card);

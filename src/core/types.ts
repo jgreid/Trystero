@@ -742,6 +742,17 @@ export interface AuctionProtocol {
 }
 
 /**
+ * Does the auction speak a bidding system (Bridge's Standard American or
+ * Forcing 1♣), so that seats have bid cards and the call explainer applies?
+ * A game whose bids mean only what its rules say (Five Hundred) gives its own
+ * `describeBid` and has no system. Read this rather than `def.auction`: the
+ * auction alone does not make a game Bridge.
+ */
+export function usesBiddingSystems(def: Pick<GameDef, 'auction'>): boolean {
+  return def.auction !== undefined && def.auction.describeBid === undefined;
+}
+
+/**
  * Tricks the declaring side needs to make `contract`, and how many the
  * defenders need to set it (one more than the declarers can afford to lose).
  */
