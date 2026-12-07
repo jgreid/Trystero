@@ -24,6 +24,7 @@
 // (`tacticianPlayoutCard`): nesting this search inside every rollout step
 // would cost seconds a card.
 
+import { rankingOf } from '../core/types.js';
 import type { Card, GameDef, HandState, PRNG, SeatIndex } from '../core/types.js';
 import { SEATS, cardPoints } from '../core/types.js';
 import { applyMove } from '../core/engine.js';
@@ -47,7 +48,7 @@ const SUIT_INDEX: Readonly<Record<string, number>> = { clubs: 0, diamonds: 1, he
 export function ssHeuristicCard(def: GameDef, state: HandState, seat: SeatIndex): Card {
   const legal = def.legalMoves(state, seat);
   if (legal.length === 1) return legal[0]!;
-  const mem = computeTableMemory(state, def.ranking);
+  const mem = computeTableMemory(state, rankingOf(def, state));
   const trick = state.phase.kind === 'playing' ? state.phase.trick : null;
   const leading = trick === null || trick.plays.length === 0 || trick.leadSuit === null;
   const ctx = { state, seat, trumpSuit: state.trump.suit, mem };

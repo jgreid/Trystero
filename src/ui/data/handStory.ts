@@ -62,7 +62,7 @@ export function handStory(input: StoryInput): string | null {
     const { need, toSet } = contractTricks(def, contract);
     const decl = new Set<SeatIndex>([contract.declarer, contract.dummy]);
     const defenders = new Set<SeatIndex>(([0, 1, 2, 3] as SeatIndex[]).filter((s) => !decl.has(s)));
-    const label = `${contract.level}${STRAIN[contract.strain] ?? ''}`;
+    const label = def.auction?.contractLabel?.(contract) ?? `${contract.level}${STRAIN[contract.strain] ?? ''}`;
     const made = reachedOn(tricks, decl, need);
     const set = reachedOn(tricks, defenders, toSet);
     if (made !== null && (set === null || made < set)) {

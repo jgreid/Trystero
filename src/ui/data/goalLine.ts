@@ -166,7 +166,7 @@ export function goalLine(input: GoalInput): GoalLine {
     const dbl = contract.doubling === 'doubled' ? 'X' : contract.doubling === 'redoubled' ? 'XX' : '';
     const declaring = contract.declarer === viewerSeat || contract.dummy === viewerSeat;
     const declTricks = tricksWon[contract.declarer] + tricksWon[contract.dummy];
-    const name = `${contract.level}${STRAIN_GLYPH[contract.strain] ?? ''}${dbl}`;
+    const name = def.auction?.contractLabel?.(contract) ?? `${contract.level}${STRAIN_GLYPH[contract.strain] ?? ''}${dbl}`;
     const defTricks = hand.completedTricks.length - declTricks;
     if (declaring) {
       title = `${name} by ${nameOf(contract.declarer)} · need ${need}`;

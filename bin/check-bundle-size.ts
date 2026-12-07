@@ -38,7 +38,13 @@ const BUDGETS: readonly Budget[] = [
   // Our code on the first-paint path: ~51 KB gz at the React 19 split (it was
   // ~110 KB with React inside, which is why the budget used to be 110). 64.6
   // before the daily streak on the home tile (2026-12-07), 65.3 after: 66.
+  // ~60 KB once the hand summary became its own chunk (2026-12-07, below); the
+  // budget stays at 66 for the games still to come.
   { pattern: /^index-.*\.js$/, maxKbGz: 66, description: 'Main entry chunk (app code)' },
+  // The hand summary and every game's score breakdown: first needed when a
+  // hand ends, fetched while the first hand is played. ~6.2 KB gz when it was
+  // split out of the main chunk (2026-12-07); it grows a little with each game.
+  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 9, description: 'Hand summary + score breakdowns (lazy)' },
   // ~5.0 KB gz in CI; a deployed build inlines VITE_LOBBY_URL and keeps the
   // network tab's deployed branch, which put it 0.01 KB over a 5 KB budget and
   // failed the deploy of 2026-12-05. Budget what the deploy builds.
@@ -82,7 +88,7 @@ const BUDGETS: readonly Budget[] = [
   // 2026-12-07: the Strategist's bidding simulation (bridgeSimulate.ts) and the
   // auction sampler it shares with the play (bridgeInference.ts) add ~2.4 KB.
   { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 18, description: "Bridge's bot kit: bidder + explanations + simulation (lazy)" },
-  { pattern: /^(fiveHundredBidder|bidByDiscard)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
+  { pattern: /^(fiveHundredBidder|bidByDiscard|bidWhistBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
   { pattern: /\.css$/, maxKbGz: 8, description: 'CSS bundle' },
   { pattern: /\.js$/, maxKbGz: 30, description: 'Other lazy chunks (catch-all)' },
 ];

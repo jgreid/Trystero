@@ -75,6 +75,8 @@ function commonReconstructFields(view: AnyView): Omit<HandState, 'hands' | 'phas
     auctionRecord: view.auctionRecord,
     ...(view.maker !== undefined ? { maker: view.maker } : {}),
     ...(view.seatsInPlay !== undefined ? { seatsInPlay: view.seatsInPlay } : {}),
+    ...(view.houseRules !== undefined ? { houseRules: view.houseRules } : {}),
+    ...(view.standing !== undefined ? { standing: view.standing } : {}),
     ...(view.hiddenBids !== undefined ? { hiddenBids: view.hiddenBids } : {}),
     ...(view.discards !== undefined ? { discards: view.discards } : {}),
     ...(view.premium !== undefined ? { premium: view.premium } : {}),

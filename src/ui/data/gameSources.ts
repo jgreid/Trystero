@@ -263,6 +263,26 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     ],
   },
 
+  bidWhist: {
+    history:
+      'Bid Whist is an American descendant of Whist with an auction added. It is played above all in African American communities and in the US armed forces, and it has been passed on at the table rather than in rulebooks, which is why houses differ on the jokers, the kitty and the lowest bid. The 54-card game with two jokers and a six-card kitty is the one most widely described.',
+    standard:
+      'Partners, 54 cards with a big and a little joker, twelve each and a kitty of six. One round of bidding: 3 to 7 books over six, uptown, downtown or no trump, with no trump beating a trump bid of the same number; the dealer must bid if the others pass. The bidder names trump (or the direction at no trump), takes the kitty, discards six as a first book, and leads. Jokers are the top trumps, and worthless at no trump. The bidders score their books over six or lose their bid, doubled at no trump; the other side scores nothing. Game is 7, and a side at −7 loses.',
+    differences: [],
+    variants: [
+      'No bids of three: the lowest bid is four (a house rule here).',
+      'Downtown outranking uptown at the same number (a house rule here).',
+      'The defenders scoring their books over six (a house rule here).',
+      'Sporting the kitty: the bidder turns the kitty face up for the table before taking it.',
+      'One joker and a five-card kitty, or a 52-card game with no jokers, played to 21.',
+      'A Boston, all thirteen books, counting four times over or as two games.',
+    ],
+    sources: [
+      { title: 'Bid Whist (pagat.com)', url: 'https://www.pagat.com/auctionwhist/bidwhist.html', note: `The rules followed here, and the variations between houses. ${PAGAT}.` },
+      { title: 'Bid whist (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Bid_whist', note: 'Scoring, the Boston, and the game’s other forms.' },
+    ],
+  },
+
   bridge: {
     history:
       'Bridge descends from Whist by way of Biritch (rules printed in 1886), Bridge-Whist and Auction Bridge. Contract Bridge, where only the tricks you bid count toward game, dates from the 1920s and was made a craze in America by Ely Culbertson. Milton Work’s 4-3-2-1 point count comes from the same decade.',

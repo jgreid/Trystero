@@ -38,7 +38,8 @@ were removed; numbering starts at 3 so CHANGELOG references stay valid.*
   and hibernation, so a Worker restart no longer drops a live table.
 - CI is green on every job; the bench gate last ran by hand on 2026-12-05
   with all 23 rows on their baselines, and gained six rows for Knockout Whist,
-  Ninety-Nine and Five Hundred (29 rows, one CI job per game); the toolchain is
+  Ninety-Nine and Five Hundred and two for Bid Whist (31 rows, one CI job per
+  game); the toolchain is
   current (ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4, TypeScript 7,
   zod 4, Node 22/24).
 
@@ -429,6 +430,15 @@ game PR second.
 
 ## 8. Larger, deferred
 
+- **Bid Whist** — **shipped** 2026-12-07 (wire v9): the 54-card game as
+  pagat.com gives it. One round of bids, 3 to 7 uptown, downtown or no trump;
+  the bidder names trump (or the direction) and takes a kitty of six, which
+  is its first book; jokers are the top trumps and dead at no trump; books
+  over six or minus the bid, doubled at no trump; 7 wins and −7 loses. House
+  rules: no bids of three, downtown over uptown, defenders score. Open: a
+  match at 7 is about three hands (11 and 21 are offered); sporting the
+  kitty; the Boston bonus; bots that bid by the match score; the Tactician's
+  card play as bidder (the Forecaster beats it by more than a point a hand).
 - **Five Hundred** — **shipped** 2026-12-05 (wire v7): the auction where a
   pass is final, the kitty, the joker over the bowers, Avondale scoring, only
   a made bid wins. Open: misère (the bidder plays alone; its partner sits the

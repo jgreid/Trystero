@@ -56,6 +56,8 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           complete={hand.phase.kind !== 'auction'}
           {...(agreements ? { agreements } : {})}
           {...(def.auction?.describeBid ? { describeBid: def.auction.describeBid } : {})}
+          {...(def.auction?.bidLabel ? { bidLabel: def.auction.bidLabel } : {})}
+          {...(def.auction?.contractLabel ? { contractLabel: def.auction.contractLabel } : {})}
         />
       )}
       {def.auction == null && board === 'tricks' && (

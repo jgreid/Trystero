@@ -17,6 +17,7 @@ import {
   knockoutWhist,
   ninetyNine,
   fiveHundred,
+  bidWhist,
   ohHell,
   sloppySeconds,
   spades,
@@ -382,6 +383,40 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '05', text: 'Reach 500 by making a bid to win: defending stops at 490. Fall to −500 and you lose.' },
     ],
   },
+  bidWhist: {
+    id: 'bidWhist',
+    def: bidWhist,
+    era: '1900s',
+    tagline: 'Uptown, downtown, or no trump at all.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Bid Whist')} is partnership whist with an {emphasis('auction')},
+        two jokers and a six-card kitty. Bid how many books over six your side
+        will take, and whether high cards win or low ones. The best bid names
+        trump and takes the kitty.
+        {' '}{italic('Seven points is game, so one bold bid can settle it.')}
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Seats (S, N) partner against (W, E). 54 cards with both jokers: twelve each and six face down in the kitty.' },
+      {
+        num: '02',
+        text: 'One bid each from the dealer’s left: 3 to 7 books over six, uptown (high cards win), downtown (low cards win) or no trump, or pass. A higher number wins; at the same number no trump beats the other two. If the others pass, the dealer must bid.',
+      },
+      {
+        num: '03',
+        text: 'The high bidder names the trump suit (after a no-trump bid: uptown or downtown), takes the kitty and throws six cards away. Those six are the bidder’s first book. The bidder leads.',
+      },
+      {
+        num: '04',
+        text: 'With a trump suit the big joker, then the little joker, are the top trumps. Downtown the ace still leads, then 2, 3, 4 … with the king lowest. At no trump the jokers are dead: they never win, and go only when you cannot follow.',
+      },
+      {
+        num: '05',
+        text: 'Make the bid and score every book over six; miss and lose the bid. No trump counts double. The defenders score nothing. First side to 7 wins, and a side at −7 loses.',
+      },
+    ],
+  },
 };
 
 /**
@@ -389,7 +424,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
  * so a shipped game cannot linger in the teaser: tests/ui/gameCatalog.test.ts
  * fails when a name here matches a catalog entry (Euchre did, 2026-10 to 12).
  */
-export const COMING_NEXT: readonly string[] = ['Pinochle', 'Bid Whist'];
+export const COMING_NEXT: readonly string[] = ['Pinochle'];
 
 export const GAME_ORDER: readonly GameId[] = [
   'sloppySeconds',
@@ -405,6 +440,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'knockoutWhist',
   'ninetyNine',
   'fiveHundred',
+  'bidWhist',
 ] as const;
 
 /**
@@ -429,4 +465,5 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   knockoutWhist: 'tricks',
   ninetyNine: 'tricks',
   fiveHundred: 'tricks',
+  bidWhist: 'tricks',
 };

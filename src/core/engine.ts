@@ -11,6 +11,8 @@
 //   - finalizeHand(def, state, matchState): when a hand reaches `scoring`,
 //     roll its scores into the match.
 
+import { rankingOf } from './types.js';
+import type { StandardSuit } from './types.js';
 import type {
   AuctionPhase,
   Call,
@@ -35,7 +37,7 @@ import type {
   SeatTuple,
   TrumpCall,
 } from './types.js';
-import { InvalidMoveError, SEATS, STANDARD_RANKING, isSpecialCard, mapSeats, setSeat, teamOf } from './types.js';
+import { InvalidMoveError, SEATS, isSpecialCard, mapSeats, setSeat, teamOf } from './types.js';
 import { buildDeck } from '../modules/deck.js';
 import { shuffle } from '../modules/prng.js';
 import { determineWinner, nextLeadSuit } from '../modules/trickWinner.js';
@@ -123,6 +125,7 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     dealt,
     ...(match.aux !== undefined ? { aux: match.aux } : {}),
     houseRules: match.houseRules ?? resolveHouseRules(def),
+    standing: { scores: match.cumulativeScores, target: match.targetScore },
   });
 
   // A def that deals straight into the `playing` phase (Whist; Hearts' every-4th
@@ -161,6 +164,10 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     ...(def.dealSizes || def.seatCount === 3 ? { seatsInPlay: inPlay } : {}),
     // A kitty only for a def that sets one aside (Five Hundred).
     ...(initial.kitty !== undefined ? { kitty: initial.kitty } : {}),
+    // House rules only for a def whose play or scoring reads them.
+    ...(initial.houseRules !== undefined ? { houseRules: initial.houseRules } : {}),
+    // The match standing only for a def whose bots bid by it.
+    ...(initial.standing !== undefined ? { standing: initial.standing } : {}),
   };
 }
 
@@ -294,7 +301,7 @@ function applyCall(def: GameDef, state: HandState, move: { seat: SeatIndex; call
     throw new InvalidMoveError(`call: out of turn (expected seat ${phase.toCall})`, move as Move);
   }
   const side = teamOf(def.partnerships, move.seat);
-  if (!def.auction.isLegalCall(phase, move.call, side)) {
+  if (!def.auction.isLegalCall(phase, move.call, side, state.houseRules)) {
     throw new InvalidMoveError(`call: ${describeCall(move.call)} is not legal`, move as Move);
   }
 
@@ -397,7 +404,28 @@ function advanceFromAuction(def: GameDef, state: HandState, contract: Contract |
   // auction path from hard-coding that assumption.
   const idx = def.phaseSequence.indexOf('auction');
   const next = idx >= 0 ? def.phaseSequence[idx + 1] : undefined;
-  if (next === 'trumpSelection') return startKittyExchange(withContract, contract.declarer);
+  if (next === 'trumpSelection') {
+    // Bid Whist: the winner first names what the bid left open (the trump
+    // suit, or the direction of a no-trump bid), then takes the kitty.
+    if (def.auction?.declarerNames) {
+      return {
+        ...withContract,
+        maker: contract.declarer,
+        phase: {
+          kind: 'trumpSelection',
+          toAct: contract.declarer,
+          round: 1,
+          passes: [],
+          maker: contract.declarer,
+          awaitingDiscard: false,
+          namer: contract.declarer,
+          ...(contract.direction === undefined ? { names: 'direction' as const } : {}),
+          ...((state.kitty ?? []).length > 0 ? { kittyNext: true as const } : {}),
+        },
+      };
+    }
+    return startKittyExchange(withContract, contract.declarer);
+  }
   return next === 'passing' ? startPassing(def, withContract) : startPlaying(def, withContract);
 }
 
@@ -425,6 +453,12 @@ function startKittyExchange(state: HandState, declarer: SeatIndex): HandState {
       discards: kitty.length,
     },
   };
+}
+
+/** The contract once its winner has named the trump suit. */
+function namedTrump(contract: Contract, suit: StandardSuit): Contract {
+  const { trumpToName: _named, ...rest } = contract;
+  return { ...rest, strain: suit };
 }
 
 // ─── Trump selection (Euchre) ───────────────────────────────────────────────
@@ -460,10 +494,21 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
     if (left > 0) return { ...discarded, phase: { ...phase, discards: left } };
     return startPlaying(def, { ...discarded, phase: { ...phase, discards: 0, awaitingDiscard: false } });
   }
-  // Knockout Whist: the namer names any suit; there is no turned card.
-  if (phase.namer !== undefined && move.call.kind === 'name') {
-    const resolved: HandState = { ...state, trump: { ...state.trump, suit: move.call.suit, ineligible: null }, maker: move.seat };
-    return startPlaying(def, { ...resolved, phase: { ...phase, maker: move.seat } });
+  // Knockout Whist: the namer names any suit; there is no turned card. Bid
+  // Whist: the suit becomes the contract's strain, or (a no-trump bid) the
+  // direction is written onto the contract; then the kitty, if one waits.
+  if (phase.namer !== undefined && (move.call.kind === 'name' || move.call.kind === 'direction')) {
+    const named: HandState =
+      move.call.kind === 'name'
+        ? {
+            ...state,
+            trump: { ...state.trump, suit: move.call.suit, ineligible: null },
+            maker: move.seat,
+            ...(state.contract ? { contract: namedTrump(state.contract, move.call.suit) } : {}),
+          }
+        : { ...state, maker: move.seat, ...(state.contract ? { contract: { ...state.contract, direction: move.call.direction } } : {}) };
+    if (phase.kittyNext) return startKittyExchange(named, move.seat);
+    return startPlaying(def, { ...named, phase: { ...phase, maker: move.seat } });
   }
   const turned = state.trump.flippedCard;
   if (!turned) {
@@ -514,6 +559,9 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
       };
       return startPlaying(def, { ...resolved, phase: { ...phase, maker: move.seat } });
     }
+    case 'direction':
+      // Only a namer names a direction (handled above); isLegalTrumpCall has already refused it here.
+      throw new InvalidMoveError('trumpCall: nothing to name a direction for', move as Move);
   }
 }
 
@@ -706,7 +754,7 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
   const newPlays: Play[] = [...state.phase.trick.plays, { seat: move.seat, card }];
   // The def's card ranking (Euchre's bowers); the default is the printed suit
   // and rank, so every other game resolves tricks exactly as before.
-  const ranking = def.ranking ?? STANDARD_RANKING;
+  const ranking = rankingOf(def, state);
   const newLeadSuit = nextLeadSuit(state.phase.trick.leadSuit, card, ranking, state.trump.suit);
 
   // Bridge: the opening lead (first play of the playing phase) exposes the
@@ -884,7 +932,7 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
   // the plain sum and no `aux` key is added.
   let cumulative = summed;
   let aux = match.aux;
-  let declared: readonly SeatIndex[] | undefined;
+  let declared: readonly SeatIndex[] | null | undefined;
   if (def.finalizeMatch) {
     const out = def.finalizeMatch({
       aux: match.aux,
@@ -912,13 +960,15 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
   // A game that ends by elimination says so through finalizeMatch (Knockout
   // Whist); otherwise the score target decides.
   // A fixed-length match (Bridge (Teams)) ends after `targetScore` hands.
+  // `null` from finalizeMatch means "not over yet", whatever the scores say.
   const winners =
-    declared ??
-    (def.matchLength === 'hands'
-      ? state.handNumber >= match.targetScore
-        ? topSeats(def, cumulative)
-        : null
-      : matchWinners(def, cumulative, match.targetScore));
+    declared !== undefined
+      ? declared
+      : def.matchLength === 'hands'
+        ? state.handNumber >= match.targetScore
+          ? topSeats(def, cumulative)
+          : null
+        : matchWinners(def, cumulative, match.targetScore);
   return {
     ...match,
     cumulativeScores: cumulative,

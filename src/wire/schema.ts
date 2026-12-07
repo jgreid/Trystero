@@ -99,13 +99,15 @@ const movePassSelectSchema = z.object({
 // strain; pass/double/redouble are bare. Validated strictly since calls arrive
 // from untrusted clients; the game's AuctionProtocol then rules on legality.
 const strainSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'notrump']);
+// Bid Whist (wire v9): a trump bid says uptown or downtown and names no suit.
+const directionSchema = z.enum(['up', 'down']);
 const levelSchema = z.union([
   z.literal(1), z.literal(2), z.literal(3), z.literal(4),
   z.literal(5), z.literal(6), z.literal(7), z.literal(8),
   z.literal(9), z.literal(10),
 ]);
 const callSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('bid'), level: levelSchema, strain: strainSchema }),
+  z.object({ kind: z.literal('bid'), level: levelSchema, strain: strainSchema, direction: z.optional(directionSchema) }),
   z.object({ kind: z.literal('pass') }),
   z.object({ kind: z.literal('double') }),
   z.object({ kind: z.literal('redouble') }),
@@ -124,6 +126,7 @@ const trumpCallSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('orderUp') }),
   z.object({ kind: z.literal('name'), suit: standardSuitSchema }),
   z.object({ kind: z.literal('discard'), card: cardSchema }),
+  z.object({ kind: z.literal('direction'), direction: directionSchema }),
 ]);
 const moveTrumpCallSchema = z.object({
   kind: z.literal('trumpCall'),

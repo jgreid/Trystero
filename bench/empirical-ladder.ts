@@ -77,6 +77,7 @@ import {
   knockoutWhist,
   ninetyNine,
   fiveHundred,
+  bidWhist,
 } from '../src/games/index.js';
 import type { GameDef, HandState, SeatIndex } from '../src/core/types.js';
 import { makeMatch } from '../src/core/engine.js';
@@ -291,6 +292,9 @@ const NINETYNINE_TACT_TARGET_PCT = 46.6;
 const NINETYNINE_FCST_TARGET_PCT = 51.9;
 const FIVEHUNDRED_TACT_TARGET_PCT = 99.5;
 const FIVEHUNDRED_FCST_TARGET_PCT = 64.2;
+// Bid Whist rows (2026-12-07): likewise. A pair's fair share is 50 %.
+const BIDWHIST_TACT_TARGET_PCT = 92.7;
+const BIDWHIST_FCST_TARGET_PCT = 59.1;
 
 const rows: readonly Row[] = [
   // Tactician vs 3×Random
@@ -317,6 +321,7 @@ const rows: readonly Row[] = [
   // Random pair on 99.5 % of hands, so this row is only a tripwire for a bot
   // that stops bidding or playing sensibly; the Forecaster row measures drift.
   { id: 'FiveHundred: Tactician vs Random', def: fiveHundred,   seatZero: tacticianBot, partner: tacticianBot, others: randomBot, targetPct: FIVEHUNDRED_TACT_TARGET_PCT },
+  { id: 'BidWhist: Tactician vs Random', def: bidWhist,         seatZero: tacticianBot, partner: tacticianBot, others: randomBot, targetPct: BIDWHIST_TACT_TARGET_PCT },
 
   // Forecaster vs 3×Tactician — port-improvement-not-bug per STAGE2_PLAN bucket 2.
   // The four SS known deltas were re-set 2026-12-05 to the gate's pooled means
@@ -331,6 +336,7 @@ const rows: readonly Row[] = [
   { id: 'Knockout: Forecaster vs Tactician', def: knockoutWhist, seatZero: forecasterBot, others: tacticianBot, targetPct: KNOCKOUT_FCST_TARGET_PCT, handCycle: 7 },
   { id: 'NinetyNine: Forecaster vs Tactician', def: ninetyNine,  seatZero: forecasterBot, others: tacticianBot, targetPct: NINETYNINE_FCST_TARGET_PCT },
   { id: 'FiveHundred: Forecaster vs Tactician', def: fiveHundred, seatZero: forecasterBot, partner: forecasterBot, others: tacticianBot, targetPct: FIVEHUNDRED_FCST_TARGET_PCT },
+  { id: 'BidWhist: Forecaster vs Tactician', def: bidWhist,     seatZero: forecasterBot, partner: forecasterBot, others: tacticianBot, targetPct: BIDWHIST_FCST_TARGET_PCT },
 
   // Strategist vs 3×Tactician. The targets were measured at v3.0's full
   // adaptive budget, so they only gate meaningfully under `--strategist=full`
@@ -510,6 +516,10 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   'NinetyNine: Forecaster vs Tactician': 51.9, // SE 1.24; per seed 53.1 / 50.0 / 52.7
   'FiveHundred: Tactician vs Random': 99.5, // SE 0.19; per seed 99.8 / 99.6 / 99.0
   'FiveHundred: Forecaster vs Tactician': 64.2, // SE 1.18; per seed 62.7 / 63.2 / 66.6
+  // Recorded 2026-12-07 when Bid Whist shipped. Random bids the least it may
+  // but names trump and discards at random, and is set most hands.
+  'BidWhist: Tactician vs Random': 92.7, // per seed 93.2 / 91.8 / 93.0
+  'BidWhist: Forecaster vs Tactician': 59.1, // per seed 57.2 / 58.6 / 61.4
 };
 
 /**

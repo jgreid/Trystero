@@ -21,10 +21,14 @@ export interface CallLabel {
   readonly kind: Call['kind'];
 }
 
+/** How a game prints its bids (`AuctionProtocol.bidLabel`), when it is not level and strain. */
+export type BidLabel = (call: Extract<Call, { kind: 'bid' }>) => string;
+
 /** Render a single call as a compact label (1♥, Pass, X, XX) plus a red flag. */
-export function callLabel(call: Call): CallLabel {
+export function callLabel(call: Call, bidLabel?: BidLabel): CallLabel {
   switch (call.kind) {
     case 'bid':
+      if (bidLabel) return { text: bidLabel(call), red: false, kind: 'bid' };
       return { text: `${call.level}${STRAIN_GLYPH[call.strain]}`, red: RED_STRAINS.has(call.strain), kind: 'bid' };
     case 'pass':
       return { text: 'Pass', red: false, kind: 'pass' };

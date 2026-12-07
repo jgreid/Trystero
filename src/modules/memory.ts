@@ -21,7 +21,7 @@
 // `remainingBySuit` / `remainingPointsBySuit` / `trumpRemaining` until these
 // are derived from `def.deck.rankRange` instead.
 
-import type { CardRanking, HandState, SeatIndex, StandardSuit } from '../core/types.js';
+import type { Card, CardRanking, HandState, SeatIndex, StandardSuit, Suit } from '../core/types.js';
 import { STANDARD_RANKING, isSpecialCard, isStandardSuit } from '../core/types.js';
 
 export interface TableMemory {
@@ -62,6 +62,20 @@ export function computeTableMemory(state: HandState, ranking: CardRanking = STAN
   const trickPlays = state.phase.kind === 'playing' ? state.phase.trick.plays : [];
   const trickLead = state.phase.kind === 'playing' ? state.phase.trick.leadSuit : null;
   const trumpSuit = state.trump.suit;
+  // Off the suit led is a void, unless the game lets a player trump while
+  // still holding the suit (Pitch): then a trump says nothing.
+  const showsVoid = (card: Card, lead: Suit | null): boolean => {
+    if (!isStandardSuit(lead)) return false;
+    const suit = ranking.effectiveSuit(card, trumpSuit);
+    return suit !== lead && !(ranking.mayTrumpInstead === true && suit === trumpSuit);
+  };
+  // A dead card led (Bid Whist's jokers in no trump) was played before the
+  // trick had a suit: it shows no void in the suit the next card set.
+  const ledDead = (plays: readonly { readonly card: Card }[]): number => {
+    if (ranking.nullSuit === undefined) return 0;
+    const live = plays.findIndex((p) => ranking.effectiveSuit(p.card, trumpSuit) !== ranking.nullSuit);
+    return live < 0 ? plays.length : live;
+  };
 
   for (const t of state.completedTricks) {
     tricksWon[t.winner] = (tricksWon[t.winner] ?? 0) + 1;
@@ -70,27 +84,25 @@ export function computeTableMemory(state: HandState, ranking: CardRanking = STAN
       leadCount[leadSeat] = (leadCount[leadSeat] ?? 0) + 1;
     }
     const lead = t.leadSuit;
-    for (const play of t.plays) {
+    const skip = ledDead(t.plays);
+    for (const [i, play] of t.plays.entries()) {
       if (isSpecialCard(play.card)) continue;
       if (isStandardSuit(play.card.suit)) {
         remainingBySuit[play.card.suit]--;
         remainingPointsBySuit[play.card.suit] -= play.card.rank;
       }
-      if (isStandardSuit(lead) && ranking.effectiveSuit(play.card, trumpSuit) !== lead) {
-        voids[play.seat]![lead] = true;
-      }
+      if (i >= skip && showsVoid(play.card, lead)) voids[play.seat]![lead as StandardSuit] = true;
     }
   }
 
-  for (const play of trickPlays) {
+  const skipNow = ledDead(trickPlays);
+  for (const [i, play] of trickPlays.entries()) {
     if (isSpecialCard(play.card)) continue;
     if (isStandardSuit(play.card.suit)) {
       remainingBySuit[play.card.suit]--;
       remainingPointsBySuit[play.card.suit] -= play.card.rank;
     }
-    if (isStandardSuit(trickLead) && ranking.effectiveSuit(play.card, trumpSuit) !== trickLead) {
-      voids[play.seat]![trickLead] = true;
-    }
+    if (i >= skipNow && showsVoid(play.card, trickLead)) voids[play.seat]![trickLead as StandardSuit] = true;
   }
 
   const trumpStandard = isStandardSuit(trumpSuit) ? trumpSuit : null;
