@@ -153,6 +153,8 @@ describe('projectMatch: public match view', () => {
       handNumber: match.handNumber,
       dealer: match.dealer,
       winners: match.winners,
+      // Sloppy Seconds declares a house rule, so the match carries its rules.
+      houseRules: match.houseRules,
     });
   });
 

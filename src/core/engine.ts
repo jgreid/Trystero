@@ -144,6 +144,8 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     dealt,
     ...(match.aux !== undefined ? { aux: match.aux } : {}),
     houseRules: rules,
+    scores: match.cumulativeScores,
+    targetScore: match.targetScore,
   });
 
   // A def that deals straight into the `playing` phase (Whist; Hearts' every-4th
@@ -184,6 +186,8 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     ...(def.dealSizes || def.seatCount === 3 ? { seatsInPlay: inPlay } : {}),
     // A kitty only for a def that sets one aside (Five Hundred).
     ...(initial.kitty !== undefined ? { kitty: initial.kitty } : {}),
+    // Blind bidding only when the def offers it this hand (Spades, to a side well behind).
+    ...(initial.blind !== undefined ? { blind: initial.blind } : {}),
   };
 }
 
@@ -233,7 +237,12 @@ export function applyMove(def: GameDef, state: HandState, move: Move): HandState
 
 // ─── Bidding ────────────────────────────────────────────────────────────────
 
-function applyBid(def: GameDef, state: HandState, move: { seat: SeatIndex; bid: number }): HandState {
+function applyBid(
+  def: GameDef,
+  state: HandState,
+  given: { seat: SeatIndex; bid: number; blind?: 'declare' | 'look' },
+): HandState {
+  let move = given;
   if (state.phase.kind !== 'bidding') {
     throw new InvalidMoveError(`bid: phase is ${state.phase.kind}, not bidding`, move as Move);
   }
@@ -242,6 +251,25 @@ function applyBid(def: GameDef, state: HandState, move: { seat: SeatIndex; bid: 
   }
   if (state.phase.bidder !== move.seat) {
     throw new InvalidMoveError(`bid: out of turn (expected seat ${state.phase.bidder})`, move as Move);
+  }
+  const { hookForbidden } = state.phase;
+  // Blind bidding (Spades' blind nil): a seat still offered it has not seen
+  // its cards, so its only answers are to bid blind or to look; looking keeps
+  // it on turn. Nobody else may send either.
+  const offered = state.blind?.open[move.seat] === true && def.bidding.blind !== undefined;
+  if (move.blind !== undefined) {
+    if (!offered || !state.blind || !def.bidding.blind) {
+      throw new InvalidMoveError('bid: no blind bid is on offer to this seat', move as Move);
+    }
+    if (move.blind !== 'declare' && move.blind !== 'look') {
+      throw new InvalidMoveError(`bid: unknown blind answer ${String(move.blind)}`, move as Move);
+    }
+    const blind = { ...state.blind, open: setSeat(state.blind.open, move.seat, false) };
+    if (move.blind === 'look') return { ...state, blind };
+    state = { ...state, blind: { ...blind, declared: setSeat(blind.declared, move.seat, true) } };
+    move = { seat: move.seat, bid: def.bidding.blind.bid };
+  } else if (offered) {
+    throw new InvalidMoveError('bid: bid blind or look at the cards first', move as Move);
   }
   // Current hand size — during bidding all hands are equal, so any seat works.
   const currentHandSize = state.hands[move.seat].length;
@@ -257,7 +285,7 @@ function applyBid(def: GameDef, state: HandState, move: { seat: SeatIndex; bid: 
   if (move.bid < 0 || move.bid > maxBid) {
     throw new InvalidMoveError(`bid: ${move.bid} outside [0, ${maxBid}]`, move as Move);
   }
-  if (state.phase.hookForbidden !== null && move.bid === state.phase.hookForbidden) {
+  if (hookForbidden !== null && move.bid === hookForbidden) {
     throw new InvalidMoveError(`bid: ${move.bid} is forbidden by hook rule`, move as Move);
   }
 
@@ -865,13 +893,15 @@ function startPassing(def: GameDef, state: HandState): HandState {
   if (!def.passing) {
     throw new Error(`startPassing: ${def.id} has no passing protocol`);
   }
-  const direction = def.passing.direction(state.handNumber);
+  const direction = def.passing.direction(state.handNumber, state);
   if (direction === 'none') {
     return startPlaying(def, state);
   }
   // A seat dealt nothing (the empty chair of a three-player table) has
   // nothing to pass: it is committed with an empty selection from the start.
-  const selections = mapSeats(state.hands, (h) => (h.length > 0 ? null : []));
+  // So is a seat the def leaves out of this pass (`passers`).
+  const passers = def.passing.passers?.(state);
+  const selections = mapSeats(state.hands, (h, seat) => (h.length > 0 && (passers?.[seat] ?? true) ? null : []));
   const phase: HandPhase = {
     kind: 'passing',
     pass: {

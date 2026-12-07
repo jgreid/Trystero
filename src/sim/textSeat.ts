@@ -140,6 +140,8 @@ export function describeMove(move: Move, you: SeatIndex, passSize = 0, P: 3 | 4 
   const who = seatName(move.seat, you, P);
   switch (move.kind) {
     case 'bid':
+      if (move.blind === 'look') return `${who} looked at ${move.seat === you ? 'your' : 'their'} cards`;
+      if (move.blind === 'declare') return `${who} bid blind nil`;
       return `${who} bid ${move.bid}`;
     case 'call':
       return `${who}: ${callText(move.call)}`;
@@ -192,6 +194,13 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
     case 'bidding': {
       const max = def.bidding?.maxBid(state.hands[seat].length) ?? state.hands[seat].length;
       const opts: TextOption[] = [];
+      // A blind bid on offer (Spades' blind nil): bid blind or look, nothing else.
+      if (state.blind?.open[seat] && def.bidding?.blind) {
+        const bid = def.bidding.blind.bid;
+        opts.push({ label: 'Bid blind nil (±200)', keys: ['blind', 'blind nil'], move: { kind: 'bid', seat, bid, blind: 'declare' } });
+        opts.push({ label: 'Look at your cards', keys: ['look'], move: { kind: 'bid', seat, bid, blind: 'look' } });
+        return opts;
+      }
       for (let b = 0; b <= max; b++) opts.push({ label: `Bid ${b}`, keys: [`bid ${b}`, `b${b}`], move: { kind: 'bid', seat, bid: b } });
       return legalOnly(opts);
     }

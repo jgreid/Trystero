@@ -99,6 +99,35 @@ export function trickMaximizeChoose(
 
   const plays = activeTrickPlays(state);
 
+  // An opponent's nil is alive: setting it is worth more than any one trick
+  // of ours (canonical-rules pass 2026-12-07; without this a blind nil made
+  // three times in four, and 400 matches against the old play went 57% ± 5%
+  // to the side that does this: lab/bot-experiments.md). Lead low so the nil bidder may have to win; when
+  // they already hold the trick, stay under them; when they are still to
+  // play, go low and leave them the trick to dodge.
+  const nilSeat = team?.partnerNilAlive ? null : (team?.opponentNilAlive ?? null);
+  if (nilSeat !== null && state.phase.kind === 'playing') {
+    const byLow = (cards: readonly Card[]): Card => [...cards].sort((a, b) => rv(a) - rv(b))[0]!;
+    if (plays.length === 0) {
+      // A low card in a suit the nil bidder still holds; never a trump if it can be helped.
+      const side = legal.filter((c) => !isTrump(c) && !(isStandardSuit(c.suit) && mem.voids[nilSeat]?.[c.suit]));
+      const pool = side.length > 0 ? side : legal.filter((c) => !isTrump(c));
+      return byLow(pool.length > 0 ? pool : legal);
+    }
+    const trick = state.phase.trick;
+    const nilPlayed = plays.some((p) => p.seat === nilSeat);
+    const holder = determineWinner([...plays], trick.leadSuit, trumpSuit, ranking);
+    if (nilPlayed && holder === nilSeat) {
+      // They hold it: duck under with the biggest card that still loses.
+      const under = legal.filter((c) => !wouldWin(c, trick, trumpSuit, ranking));
+      if (under.length > 0) return [...under].sort((a, b) => rv(b) - rv(a))[0]!;
+    } else if (!nilPlayed) {
+      // They play after us: our lowest, off trump when we can.
+      const offTrump = legal.filter((c) => !isTrump(c));
+      return byLow(offTrump.length > 0 ? offTrump : legal);
+    }
+  }
+
   if (plays.length === 0) {
     const nonTrump = legal.filter((c) => !isTrump(c));
     if (nonTrump.length === 0) return [...legal].sort((a, b) => rv(a) - rv(b))[0]!;

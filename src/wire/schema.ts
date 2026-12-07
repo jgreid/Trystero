@@ -81,6 +81,8 @@ const moveBidSchema = z.object({
   kind: z.literal('bid'),
   seat: seatIndexSchema,
   bid: bidSchema,
+  // Blind bidding (Spades' blind nil): bid before looking, or look.
+  blind: z.optional(z.union([z.literal('declare'), z.literal('look')])),
 });
 const movePlaySchema = z.object({
   kind: z.literal('play'),

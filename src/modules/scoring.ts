@@ -6,7 +6,7 @@
 //
 // Stages:
 //   - secondPlaceSuitPoints    (Sloppy Seconds)
-//   - minimumFloor(floor)      (Sloppy Seconds floor; a stage factory)
+//   - minimumFloor(floor, rule?) (Sloppy Seconds floor; a stage factory)
 //   - trickCount               (Whist, Diminishing Whist)
 //   - ohHellBidPayoff          (Oh Hell)
 //   - wizardBidPayoff          (Wizard)
@@ -218,8 +218,8 @@ export const wizardBidPayoff: ScoringStage = bidPayoffStage(wizardPayoff);
 // NOT count toward making the partner's contract. The contract is the sum of the
 // team's POSITIVE bids, made from the non-nil partners' own tricks; the nil
 // bidder's tricks only ever join the overtricks as bags. (See spadesTeamOutcome.)
-// Blind nil (declared before seeing the hand) would need a bid-representation
-// extension and a UI affordance — deferred.
+// Blind nil (a nil bid before looking at the cards, `HandState.blind.declared`)
+// is the same contract at ±SPADES_BLIND_NIL_BONUS.
 // Sandbags (the −100 per 10 accumulated overtricks penalty) need cross-hand
 // match state; that rides the engine's finalizeMatch accumulator seam.
 
@@ -275,6 +275,8 @@ export function spadesTeamOutcome(
 
 /** Standard nil award: a nil contract is worth ±this to the team. */
 export const SPADES_NIL_BONUS = 100;
+/** A nil bid before looking at the cards is worth twice that, either way. */
+export const SPADES_BLIND_NIL_BONUS = 200;
 
 /** Sandbags: every SPADES_BAG_THRESHOLD accumulated overtricks costs the team SPADES_BAG_PENALTY. */
 export const SPADES_BAG_PENALTY = 100;
@@ -341,9 +343,10 @@ export function spadesSandbagFinalize(ctx: FinalizeMatchContext): FinalizeMatchR
  * count toward the team total (so a failed nil's tricks become team bags) — the
  * team contract is the partner's bid, since nil contributes 0 to it.
  */
-export function spadesNilAdjust(bid: number | null, tricks: number): number {
+export function spadesNilAdjust(bid: number | null, tricks: number, blind = false): number {
   if (bid !== 0) return 0;
-  return tricks === 0 ? SPADES_NIL_BONUS : -SPADES_NIL_BONUS;
+  const bonus = blind ? SPADES_BLIND_NIL_BONUS : SPADES_NIL_BONUS;
+  return tricks === 0 ? bonus : -bonus;
 }
 
 export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
@@ -351,8 +354,10 @@ export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
   const tricksBy = state.wonCards.map(tricksWon);
   for (const [a, b] of SPADES_PARTNERS) {
     const outcome = spadesTeamOutcome(bids[a] ?? 0, bids[b] ?? 0, tricksBy[a] ?? 0, tricksBy[b] ?? 0);
-    const nilA = spadesNilAdjust(state.bids[a] ?? null, tricksBy[a] ?? 0);
-    const nilB = spadesNilAdjust(state.bids[b] ?? null, tricksBy[b] ?? 0);
+    const blindA = state.blind?.declared[a] === true;
+    const blindB = state.blind?.declared[b] === true;
+    const nilA = spadesNilAdjust(state.bids[a] ?? null, tricksBy[a] ?? 0, blindA);
+    const nilB = spadesNilAdjust(state.bids[b] ?? null, tricksBy[b] ?? 0, blindB);
     const base = outcome.base;
     const payoff = base + nilA + nilB;
     bump(acc.scores, a, payoff);
@@ -373,6 +378,7 @@ export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
       tricks: tricksBy[a] ?? 0,
       ...shared,
       nil: (state.bids[a] ?? null) === 0,
+      ...(blindA ? { blindNil: true } : {}),
       nilBonus: nilA,
       partner: b,
     };
@@ -382,6 +388,7 @@ export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
       tricks: tricksBy[b] ?? 0,
       ...shared,
       nil: (state.bids[b] ?? null) === 0,
+      ...(blindB ? { blindNil: true } : {}),
       nilBonus: nilB,
       partner: a,
     };
@@ -955,11 +962,20 @@ export function heartsMoonChoice(ctx: FinalizeMatchContext): FinalizeMatchResult
   return { aux: { ...aux, moonOffOwn: { hand: ctx.hand.handNumber, seat: shooter } }, scoreDelta };
 }
 
-/** SS: any positive-but-tiny hand score gets bumped to `floor`. */
-export const minimumFloor = (floor: number): ScoringStage =>
-  (acc) => {
+/** Sloppy Seconds house rule: a hand that scores nothing stays at nothing (the floor lifts only 1 to 4). */
+export const SS_BLANK_SCORES_NOTHING = 'blankScoresNothing';
+
+/**
+ * SS: a hand score under `floor` is raised to `floor`, a blank hand included
+ * (the published rule: "anyone who scores less than five points scores
+ * five"). With the `blankStaysRule` house rule on the hand, a hand that
+ * scored nothing stays at nothing.
+ */
+export const minimumFloor = (floor: number, blankStaysRule?: string): ScoringStage =>
+  (acc, state) => {
+    const blankStays = blankStaysRule !== undefined && state.houseRules?.[blankStaysRule] === true;
     acc.scores = acc.scores.map((s, i) => {
-      if (s > 0 && s < floor) {
+      if (s < floor && (s > 0 || !blankStays) && (state.seatsInPlay?.[i] ?? true)) {
         acc.floored[i] = true;
         return floor;
       }

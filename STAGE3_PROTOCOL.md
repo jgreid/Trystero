@@ -155,7 +155,11 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   phase when a Wizard is turned; Hearts, Spades, Knockout Whist, Five Hundred
   and Sloppy Seconds follow), `cutthroatWhist` is a new game id, and the
   player and spectator views carry an optional, public `houseRules` (present
-  when any of the table's house rules is on). No v8 → v9 shim: a v8 client
+  when any of the table's house rules is on). Blind bidding (Spades' blind
+  nil): the `bid` move takes an optional `blind: 'declare' | 'look'`, and the
+  views carry an optional, public `blind` (`open`, `declared`, `behind` per
+  seat); a seat still `open` is sent an empty `hand` until it bids blind or
+  looks. No v8 → v9 shim: a v8 client
   would size and score these hands by the old rules, so it reloads.
 
 ## Schema validation

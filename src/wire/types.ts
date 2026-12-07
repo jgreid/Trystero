@@ -29,6 +29,7 @@ import type {
   SeatTuple,
   Trump,
   TrumpSelectionPhase,
+  BlindBidState,
 } from '../core/types.js';
 export type { ActiveTrick };
 
@@ -84,7 +85,9 @@ export interface Vulnerability {
  *       and Wizard are series of hands of changing size, Wizard's dealer
  *       names trump on a turned Wizard; Hearts, Spades, Knockout Whist, Five
  *       Hundred and Sloppy Seconds follow), `cutthroatWhist` is a new game
- *       id, and the views carry an optional `houseRules`. A v8 client would
+ *       id, and the views carry an optional `houseRules`. Spades' blind nil
+ *       adds an optional `blind` to the bid move and to the views (a seat
+ *       that has not looked is sent an empty hand). A v8 client would
  *       score and size these hands by the old rules, so it reloads.
  */
 export const WIRE_VERSION = 9 as const;
@@ -207,6 +210,8 @@ export interface PlayerView {
   readonly seatsInPlay?: SeatTuple<boolean>;
   /** The table's house rules, when any is on (wire v9); public. */
   readonly houseRules?: HouseRules;
+  /** Blind bidding offered this hand (Spades' blind nil, wire v9); public. A seat still `open` is sent an empty `hand`. */
+  readonly blind?: BlindBidState;
   /** Bid-by-discard (Ninety-Nine): whose bids are still secret (public flags). `bids` is null for those seats, except your own. */
   readonly hiddenBids?: SeatTuple<boolean>;
   /** Bid-by-discard: bid-cards you may see — your own, the declarer's or revealer's, and everyone's once the hand is scored; null otherwise. */
@@ -267,6 +272,8 @@ export interface SpectatorView {
   readonly seatsInPlay?: SeatTuple<boolean>;
   /** The table's house rules, when any is on (wire v9); public. */
   readonly houseRules?: HouseRules;
+  /** Blind bidding offered this hand (Spades' blind nil, wire v9); public. A seat still `open` is sent an empty `hand`. */
+  readonly blind?: BlindBidState;
   /** Bid-by-discard: whose bids are still secret; `bids` and `discards` are null for those seats. */
   readonly hiddenBids?: SeatTuple<boolean>;
   readonly discards?: SeatTuple<readonly Card[] | null>;

@@ -141,6 +141,16 @@ export interface BreakStatus {
 export type Bid = number;
 export type BidsState = SeatTuple<Bid | null>;
 
+/** A hand's blind-bidding state (`BiddingProtocol.blind`; Spades' blind nil). */
+export interface BlindBidState {
+  /** Seats that may still bid blind: their cards are dealt but they have not looked. */
+  readonly open: SeatTuple<boolean>;
+  /** Seats that bid blind this hand. */
+  readonly declared: SeatTuple<boolean>;
+  /** How far each seat's side trailed when the hand was dealt (0 for a side level or ahead). */
+  readonly behind: SeatTuple<number>;
+}
+
 /**
  * Where a pass goes. `'discard'` (Ninety-Nine) sends nobody anything: the
  * selected cards leave the hand face down and their suits encode the seat's
@@ -457,6 +467,13 @@ export interface HandState {
    */
   readonly seatsInPlay?: SeatTuple<boolean>;
   /**
+   * Blind bidding (Spades' blind nil): which seats may still bid before
+   * looking at their cards, and which did. Absent unless the def's deal
+   * offers it this hand. Public; the projection hides an `open` seat's own
+   * cards from that seat until it bids blind or looks.
+   */
+  readonly blind?: BlindBidState;
+  /**
    * The match's house rules, stamped on the hand at the deal when at least
    * one is switched on (absent otherwise, and for a game that declares none),
    * so a rule that acts after the deal (Hearts' jack of diamonds in the
@@ -602,7 +619,18 @@ export interface FinalizeMatchResult {
 // ─── Moves ──────────────────────────────────────────────────────────────────
 
 export type Move =
-  | { readonly kind: 'bid'; readonly seat: SeatIndex; readonly bid: Bid }
+  | {
+      readonly kind: 'bid';
+      readonly seat: SeatIndex;
+      readonly bid: Bid;
+      /**
+       * A seat still offered a blind bid (`HandState.blind.open`) answers with
+       * one of these and nothing else: `'declare'` bids blind (the engine
+       * records the protocol's blind bid, whatever `bid` says), `'look'` turns
+       * the cards over and leaves the seat on turn to bid normally.
+       */
+      readonly blind?: 'declare' | 'look';
+    }
   | { readonly kind: 'call'; readonly seat: SeatIndex; readonly call: Call }
   | { readonly kind: 'trumpCall'; readonly seat: SeatIndex; readonly call: TrumpCall }
   | {
@@ -644,6 +672,9 @@ export interface DealContext {
   readonly aux?: MatchAux;
   /** The match's house rules, resolved (empty for a game that declares none). */
   readonly houseRules: HouseRules;
+  /** The match's scores before this hand, and its target (Spades offers blind nil to a side well behind). */
+  readonly scores: SeatTuple<number>;
+  readonly targetScore: number;
 }
 
 export interface InitialHandState {
@@ -653,6 +684,8 @@ export interface InitialHandState {
   readonly phase: HandPhase;
   /** Five Hundred: the undealt cards set aside for the declarer (`HandState.kitty`). */
   readonly kitty?: readonly Card[];
+  /** Blind bidding offered this hand (`HandState.blind`). */
+  readonly blind?: BlindBidState;
 }
 
 export interface OnCardPlayedContext {
@@ -698,11 +731,30 @@ export type BiddingProtocol = {
    * / wizardBidPayoff.
    */
   readonly payoff: (tricks: number, bid: number) => number;
+  /**
+   * Blind bidding: the bid a seat makes when it bids before looking (Spades:
+   * 0, a blind nil). The def's `initialHandState` says who is offered it
+   * (`InitialHandState.blind`); the engine does the rest.
+   */
+  readonly blind?: { readonly bid: number };
 };
 
 export interface PassingProtocol {
   readonly passSize: number;
-  readonly direction: (handNumber: number) => PassDirection;
+  /** `state` is given when the pass follows the bidding (Spades: only after a blind nil). */
+  readonly direction: (handNumber: number, state?: HandState) => PassDirection;
+  /**
+   * Which seats pass, when not every seat does (Spades: a blind nil bidder
+   * and its partner). The others are committed with nothing from the start.
+   */
+  readonly passers?: (state: HandState) => SeatTuple<boolean>;
+  /**
+   * A sound default selection for `seat`, for a pass whose right cards depend
+   * on the seat's part in it (Spades: the nil bidder sheds its highest cards,
+   * the partner gives its lowest). Bots use it in place of their own
+   * `choosePass`, which is written for Hearts.
+   */
+  readonly suggest?: (state: HandState, seat: SeatIndex) => readonly Card[];
   /**
    * Bid-by-discard (direction `'discard'`): the bid a set of discards encodes
    * (Ninety-Nine: ♦ 0, ♠ 1, ♥ 2, ♣ 3 each). Required for that direction; the
@@ -909,6 +961,12 @@ export interface GameDef {
  * that need new hints can extend this without bloating GameDef.
  */
 export interface BotHints {
+  /**
+   * Blind bidding (`BiddingProtocol.blind`): a bot offered a blind bid makes
+   * it when its side trails by at least this much, and looks at its cards
+   * otherwise. Absent: a bot always looks.
+   */
+  readonly blindBidWhenBehind?: number;
   /**
    * MCTS reward normalization. UCB1 divides per-child mean by this to keep
    * the exploit term in [0,1]. For lowScoreWins games this is the maximum

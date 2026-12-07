@@ -466,10 +466,10 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     if (controller !== viewerSeat) return;
     submit({ kind: 'play', seat: cp, card });
   };
-  const handleHumanBid = (bid: number) => {
+  const handleHumanBid = (bid: number, blind?: 'declare' | 'look') => {
     if (hand.phase.kind !== 'bidding') return;
     if (hand.phase.bidder !== viewerSeat) return;
-    submit({ kind: 'bid', seat: viewerSeat, bid } as Move);
+    submit({ kind: 'bid', seat: viewerSeat, bid, ...(blind ? { blind } : {}) } as Move);
   };
   const handleHumanCall = (call: Call) => {
     if (hand.phase.kind !== 'auction') return;
@@ -1028,7 +1028,7 @@ function phaseSubtitle(state: HandState): string | undefined {
   if (state.phase.kind === 'bidding') return 'your bid';
   if (state.phase.kind === 'auction') return 'your call';
   if (state.phase.kind === 'passing') {
-    return 'choose 3 cards to pass';
+    return 'choose your cards to pass';
   }
   if (state.phase.kind === 'playing') return 'your turn to play';
   return undefined;

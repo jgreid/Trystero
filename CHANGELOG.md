@@ -10,6 +10,76 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Spades: blind nil as a house rule, and bots that attack a nil (2026-12-07)
+
+Canonical-rules review. pagat.com: "Some players allow a bid of Blind nil",
+"usually ... only by a player whose side is losing by at least 100 points",
+±200, the bidder and partner exchange two cards.
+
+- **House rule "Blind nil"**, off by default (Settings → Game). When a side
+  is at least 100 behind as the hand is dealt, each of its seats may bid nil
+  before looking: `HandState.blind` marks who is offered it (`open`), who
+  bid it (`declared`) and how far behind each side is. A seat still offered
+  it is shown no cards (`projectHandFor` sends an empty hand; `HandFan`
+  keeps them face down in local play) and answers with a bid move carrying
+  `blind: 'declare'` or `'look'`; looking is a move, so a remote client
+  cannot peek first, and keeps the seat on turn. A blind bid is recorded as
+  the protocol's blind bid (`BiddingProtocol.blind`, 0 here).
+- **The exchange** is a passing phase after the bidding that only the blind
+  nil bidder and their partner take part in (`PassingProtocol.passers`;
+  `direction` now sees the hand, and is `'none'` when nobody bid blind, so
+  every other hand goes straight to play). Both choose their two cards at
+  once: a simplification of "the bidder passes, partner answers", said so
+  on the Rules tab.
+- **Why it is off by default.** With the exchange, four Tacticians made a
+  blind nil 75% of the time (399 of 534). Now that they attack a nil it is
+  62% (425 of 682), still a strong catch-up rule rather than a long shot:
+  a side bidding it whenever 100 behind beat a side that never does in 242
+  of 300 matches (177 of 300 with neither bidding it). Bots bid it only
+  when 200 or more behind (`botHints.blindBidWhenBehind`), where it is
+  about neutral (194 of 300).
+- **Bots attack an opponent's nil** (`trickMaximizeChoose`, through
+  `PartnershipStatus.opponentNilAlive`): lead low in a suit the nil bidder
+  holds, stay under a trick they are winning, go low when they are still to
+  play. 400 matches against the old play, sides swapped: 57.0% ± 4.9%.
+  Logged in `lab/bot-experiments.md`, with the low-trump lead that was
+  tried and reverted.
+- The driver answers a blind offer for every bot (`blindAnswer`), the
+  fallback move looks, rollouts look, and a def may suggest a pass
+  (`PassingProtocol.suggest`: the nil bidder sheds its top spades, the
+  partner gives its lowest side cards). `DealContext` carries the match's
+  scores and target. The bid move's schema takes `blind`; wire v9.
+- Lab: Spades matches its baseline (the rule is off by default).
+- Tests: `tests/spadesBlindNil.test.ts` (offer, hidden hand, bid, look,
+  exchange, score, bots, schema).
+
+### Knockout Whist and Sloppy Seconds follow their published rules (2026-12-07)
+
+Canonical-rules review. Both keep the old rule as a house rule (Settings →
+Game; local play only, as with every house rule).
+
+- **Knockout Whist: one dog's life for the table.** The standard game
+  (pagat.com) gives a dog's life only to the first player to take no tricks,
+  or to each of them if several blank on that hand; after that a blank is
+  out. Ours gave every player their own. `KnockoutAux.dogGiven` records that
+  the table's has gone. House rule **"A dog's life for everyone"** is the
+  old game. Lab, 60 matches each: 5.97 ± 0.25 hands a match (6.22 ± 0.21
+  with the house rule), skill spread 11.6% (12.9%); nothing else moves
+  outside its interval. The tie rule (trump turned, the tied player who won
+  a trick last leads) stays: the standard cut for it handed one seat the
+  last hand 85% of the time (balance pass, 2026-12-05).
+- **Sloppy Seconds: every hand scores at least 5.** The published rule gives
+  anyone under five points a score of five, a blank hand included; ours left
+  a blank hand at 0. `minimumFloor(floor, rule)` takes the house rule that
+  keeps a blank at 0 (**"A blank hand scores nothing"**), and the
+  lookahead bot's potential reads the same rule. Lab, 60 matches: 8.07 ±
+  0.34 hands a match (8.37 ± 0.16 before), skill spread 18.5% (24.4%
+  before: the floor hands the weakest seat five points on its worst hands),
+  comebacks 8.3% ± 7.1% (1.7% ± 1.7%).
+- Tests: `tests/knockoutWhist.test.ts` (a later first blank is out; a shared
+  first blank; the house rule), `tests/scoring.test.ts` (the floor with and
+  without the rule).
+
 ### Hearts: the shooter's choice, and the jack of diamonds as an option (2026-12-07)
 
 Canonical-rules review. The standard rule (pagat.com) lets a player who takes

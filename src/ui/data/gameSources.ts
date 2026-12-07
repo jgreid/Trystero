@@ -123,10 +123,9 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
       'Spades was invented in the United States in the 1930s and stayed an American game until online card rooms carried it round the world in the mid-1990s. Online play also settled what had been a tangle of local rules into something close to a standard.',
     standard:
       'Partners, thirteen cards each, spades always trump. One round of bids, summed per side; 10 points a trick bid if made, minus that if not; overtricks are bags, and every ten bags cost 100. Nil is worth 100 either way, blind nil 200. First side to 500.',
-    differences: [
-      'No blind nil: a nil bid before looking at your cards, worth 200 either way, usually allowed only to a side at least 100 behind, with two cards exchanged between the partners.',
-    ],
+    differences: [],
     variants: [
+      'Blind nil: a nil bid before looking at your cards, worth 200 either way, for a side at least 100 behind, with two cards swapped between the partners. Some tables allow it; offered here under Settings, Game. (Here the two partners choose their cards at the same time; at a table the bidder passes first.)',
       'Jokers and the “big” 2s as extra trumps.',
       'Partners agreeing one bid between them, with a minimum of four.',
       'Boston: a bonus for taking all thirteen tricks.',
@@ -206,9 +205,9 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
       'Two to seven players. Seven cards each, then six, down to one. The first trump is turned; after that whoever took most tricks chooses it, and tied players cut for the right. Take no tricks and you are out, except that the first player this happens to gets a dog’s life: one card next hand, played to any trick they like. The winner takes the last trick, or is the last one left.',
     differences: [
       'A tie for most tricks: the standard is a cut of the cards for the right to name trump. Ours turns a card for trump and gives the lead to the tied player who won a trick last (a cut handed one seat the final hand too often).',
-      'Every player has one dog’s life. In the standard game only the first player to take no tricks gets one (or several players, if they blank on the same hand).',
     ],
     variants: [
+      'A dog’s life for every player, the first time each takes no tricks. Offered here under Settings, Game.',
       'No dog’s life at all.',
       'The winner of a hand deals and leads the next.',
       'Exchanging cards with the stock after trump is named.',
@@ -306,10 +305,12 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     standard:
       'Three or four players, the whole pack dealt. No trump to begin with: the first suit thrown off on another suit’s lead can never be trump, the second becomes trump. Cards score their face value, jack 11, queen 12, king 13, ace 1. In each suit only the player with the second-most points scores them. Play to 300, or to 364, the points in the pack.',
     differences: [
-      'A hand that scores nothing stays at nothing here. The published rule gives anyone under five points a score of five, a blank hand included.',
       'Four players only; the published game also plays with three, the 2♣ removed.',
     ],
-    variants: ['Play to 364 instead of 300 (a target you can pick here).'],
+    variants: [
+      'Play to 364 instead of 300 (a target you can pick here).',
+      'A blank hand scores nothing, with only scores of 1 to 4 raised to 5: how Trystero played it before. Offered under Settings, Game.',
+    ],
     sources: [
       { title: 'Sloppy Seconds (pagat.com, invented games)', url: 'https://pagat.com/invented/sloppy_seconds.html', note: 'The published rules, by Peter Schell.' },
       { title: 'Trick-taking games (pagat.com)', url: 'https://www.pagat.com/class/trick.html', note: 'The family it belongs to, for a sense of what is unusual about it.' },

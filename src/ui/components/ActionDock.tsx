@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import type { BiddingAgreements, Call, Card, GameDef, HandState, Premium, SeatIndex, TrumpCall } from '../../core/types.js';
 import { handCountsBySeat, passReceiverName } from '../data/tableCounts.js';
 import { AuctionBox } from './AuctionBox.js';
-import { BidPicker } from './BidPicker.js';
+import { BidPicker, BlindOffer } from './BidPicker.js';
 import { DeclarerPeek } from './DeclarerPeek.js';
 import { HandFan } from './HandFan.js';
 import { PassPicker } from './PassPicker.js';
@@ -32,7 +32,8 @@ interface PhasePickersProps {
   readonly calling: boolean;
   /** Euchre: the viewer is to order up / name / discard now. */
   readonly trumpCalling?: boolean;
-  readonly onBid: (bid: number) => void;
+  /** `blind`: the answer to a blind bid on offer (Spades' blind nil), in place of a number. */
+  readonly onBid: (bid: number, blind?: 'declare' | 'look') => void;
   readonly onCall: (call: Call) => void;
   readonly onTrumpCall?: (call: TrumpCall) => void;
   /** Bridge: the partnerships' bidding systems, for the call picker's explanations. */
@@ -61,7 +62,14 @@ export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, call
           {...(agreements ? { agreements } : {})}
         />
       )}
-      {bidding && hand.phase.kind === 'bidding' && def.bidding && (
+      {bidding && hand.phase.kind === 'bidding' && def.bidding?.blind && hand.blind?.open[viewerSeat] && (
+        <BlindOffer
+          behind={hand.blind.behind[viewerSeat]}
+          onDeclare={() => onBid(def.bidding?.blind?.bid ?? 0, 'declare')}
+          onLook={() => onBid(def.bidding?.blind?.bid ?? 0, 'look')}
+        />
+      )}
+      {bidding && hand.phase.kind === 'bidding' && def.bidding && !hand.blind?.open[viewerSeat] && (
         <BidPicker
           maxBid={def.bidding.maxBid(handCountsBySeat(hand)[viewerSeat])}
           hookForbidden={hand.phase.hookForbidden}

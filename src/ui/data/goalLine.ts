@@ -276,7 +276,7 @@ export function seatStat(input: GoalInput, seat: SeatIndex): string {
     const hidden = input.hiddenBid?.(seat) === true;
     const bid = hand.bids[seat] ?? null;
     if (hidden) return `${tricksWon[seat]} taken · bid hidden`;
-    if (bid !== null) return `${tricksWon[seat]} of ${bid === 0 ? 'nil' : bid}`;
+    if (bid !== null) return `${tricksWon[seat]} of ${bid === 0 ? (hand.blind?.declared[seat] ? 'blind nil' : 'nil') : bid}`;
   }
   return plural(tricksWon[seat], 'trick');
 }

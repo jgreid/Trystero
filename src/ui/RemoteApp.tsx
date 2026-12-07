@@ -670,9 +670,9 @@ function RemoteBoard({
   const wide = useMediaQuery(WIDE_QUERY);
 
   // ─── Action handlers ─────────────────────────────────────────────────────
-  const onBid = (bid: number) => {
+  const onBid = (bid: number, blind?: 'declare' | 'look') => {
     if (seat === null || hand.phase.kind !== 'bidding' || hand.phase.bidder !== seat) return;
-    submitMove({ kind: 'bid', seat, bid } as Move);
+    submitMove({ kind: 'bid', seat, bid, ...(blind ? { blind } : {}) } as Move);
   };
   const onCall = (call: Call) => {
     if (seat === null || hand.phase.kind !== 'auction' || hand.phase.toCall !== seat) return;
