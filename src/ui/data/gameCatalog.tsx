@@ -54,7 +54,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
   sloppySeconds: {
     id: 'sloppySeconds',
     def: sloppySeconds,
-    era: '1996',
+    era: 'c. 1998',
     tagline: 'Score second.',
     renderIntro: ({ name, emphasis, italic }) => (
       <>
@@ -112,7 +112,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
   hearts: {
     id: 'hearts',
     def: hearts,
-    era: '1850s',
+    era: '1880s',
     tagline: 'Avoid the queen. Or take her all.',
     renderIntro: ({ name, emphasis }) => (
       <>
@@ -334,7 +334,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
   ninetyNine: {
     id: 'ninetyNine',
     def: ninetyNine,
-    era: '1974',
+    era: '1968',
     tagline: 'Your discard is your bid.',
     renderIntro: ({ name, emphasis, italic }) => (
       <>

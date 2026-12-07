@@ -43,6 +43,9 @@ const BUDGETS: readonly Budget[] = [
   // network tab's deployed branch, which put it 0.01 KB over a 5 KB budget and
   // failed the deploy of 2026-12-05. Budget what the deploy builds.
   { pattern: /^SettingsModal-.*\.js$/, maxKbGz: 6, description: 'Settings modal (lazy)' },
+  // History and sources for every game's Rules tab (data/gameSources.ts): prose,
+  // ~5 KB gz when it was added (2026-12-07). Loaded when the Rules tab opens.
+  { pattern: /^GameSourcesPanel-.*\.js$/, maxKbGz: 8, description: 'Rules tab history and sources (lazy)' },
   // 4.7 KB gz before the streak strip and friends-board wiring (2026-12-07), 6.6 after.
   { pattern: /^DailyApp-.*\.js$/, maxKbGz: 8, description: 'Daily Bridge board page (lazy)' },
   // ~2.6 KB gz when it was added (2026-12-07); loaded only with a lobby Worker.

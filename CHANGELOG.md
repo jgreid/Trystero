@@ -10,6 +10,37 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### History and sources on every Rules tab (2026-12-07)
+
+First step of a review of every game against its standard rules (Jeff: "the
+most common, canonical version of each game as the default ... citations and
+reference information in the rules tab"). No rule changes here; those follow
+game by game.
+
+- **Rules tab.** Under the rules and concept cards, each game now has a
+  "History and sources" section: where the game comes from, the standard game
+  our default is measured against, where our table still differs from it,
+  the popular variants, and links to read further (pagat.com, Wikipedia,
+  David Parlett's own page for Ninety-Nine, the publisher's FAQ for Wizard,
+  Bicycle). The text is `src/ui/data/gameSources.ts`, rendered by
+  `GameSourcesPanel` in its own lazy chunk (budget line added) so the
+  Settings modal stays inside its 6 KB.
+- **What the review found** (listed per game under "Where this table
+  differs", and to be fixed in the PRs that follow): Whist is not a
+  partnership game here; Oh Hell and Wizard deal seven cards every hand
+  instead of a series of changing size, and Wizard picks trump for the dealer
+  when a Wizard is turned; Euchre has no going alone; Spades no blind nil;
+  Five Hundred no misère; Hearts gives a moon shooter no choice; Knockout
+  Whist gives every player a dog's life where the standard gives one to the
+  table; Sloppy Seconds leaves a blank hand at 0 where the published rule
+  floors it at 5.
+- **Sloppy Seconds** is dated c. 1998 in the catalog (was 1996) and its
+  published rules (pagat.com's invented games, credited to Peter Schell) are
+  linked. Hearts is dated 1880s (was 1850s) and Ninety-Nine 1968, the year
+  Parlett devised it (was 1974), to match the sources.
+- Tests: `tests/ui/gameSources.test.tsx` (an entry for every registered game,
+  https sources listed once each, the section and its links on the Rules tab).
+
 ### Five Hundred: the goal bar, the hand story and the capped hand row (2026-12-07)
 
 A check of Five Hundred's end of hand found the scoring itself right (300 bot
