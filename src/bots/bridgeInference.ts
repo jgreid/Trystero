@@ -15,7 +15,8 @@
 // otherwise the best of several draws, so a human's off-system bid (or a
 // psych) costs the bot a little precision, never a crash or a stalled search.
 
-import type { BiddingAgreements, Card, GameDef, HandState, Partnerships, PRNG, SeatIndex, StandardSuit } from '../core/types.js';
+import type { AuctionPhase, BiddingAgreements, Call, Card, GameDef, HandState, Partnerships, PRNG, SeatedCall, SeatIndex, StandardSuit } from '../core/types.js';
+import type { BotContext } from './types.js';
 import { SEATS, STANDARD_RANKING } from '../core/types.js';
 import { determinize } from '../modules/determinize.js';
 import { computeTableMemory } from '../modules/memory.js';
@@ -148,4 +149,218 @@ export function drawLayout(
     }
   }
   return view();
+}
+
+// ── Re-bidding a layout ──────────────────────────────────────────────────────
+// GIB's check (Ginsberg, JAIR 2001): keep a sampled deal only if the bidder
+// would have made the same calls holding those cards. Ranges catch most of
+// it; re-bidding also catches what a range cannot say (a hand that would have
+// opened 1♠, not 1♥; a hand that would have overcalled but passed). It
+// assumes the other seats bid like our bots, so it scores softly: the fewest
+// mismatches wins, and a human's own style costs precision, not a stall.
+
+type Bidder = (ctx: BotContext) => Call;
+
+const sameCall = (a: Call, b: Call): boolean =>
+  a.kind === b.kind && (a.kind !== 'bid' || (b.kind === 'bid' && a.level === b.level && a.strain === b.strain));
+
+/** The auction phase as it stood when call `i` of `calls` was about to be made. */
+function auctionPhaseAt(calls: readonly SeatedCall[], i: number): AuctionPhase {
+  const prefix = calls.slice(0, i);
+  let standingBid: AuctionPhase['standingBid'] = null;
+  let doubling: AuctionPhase['doubling'] = 'none';
+  let consecutivePasses = 0;
+  for (const c of prefix) {
+    if (c.call.kind === 'bid') {
+      standingBid = { level: c.call.level, strain: c.call.strain, by: c.seat };
+      doubling = 'none';
+      consecutivePasses = 0;
+    } else if (c.call.kind === 'double') {
+      doubling = 'doubled';
+      consecutivePasses = 0;
+    } else if (c.call.kind === 'redouble') {
+      doubling = 'redoubled';
+      consecutivePasses = 0;
+    } else consecutivePasses++;
+  }
+  return { kind: 'auction', toCall: calls[i]!.seat, calls: prefix, standingBid, doubling, consecutivePasses };
+}
+
+/**
+ * How many of the `seats`' calls the bidder would NOT have made holding the
+ * layout's cards (each seat's original hand: held now plus already played).
+ */
+export function rebidMismatches(
+  def: GameDef,
+  state: HandState,
+  world: HandState,
+  played: readonly (readonly Card[])[],
+  seats: readonly SeatIndex[],
+  bidder: Bidder,
+  agreements: BiddingAgreements | undefined,
+  rng: PRNG,
+): number {
+  const calls = state.auctionRecord ?? [];
+  if (calls.length === 0) return 0;
+  const hands = world.hands.map((h, s) => [...h, ...(played[s] ?? [])]) as unknown as HandState['hands'];
+  let miss = 0;
+  calls.forEach((c, i) => {
+    if (!seats.includes(c.seat)) return;
+    const auction: HandState = { ...state, hands, phase: auctionPhaseAt(calls, i) };
+    let call: Call;
+    try {
+      call = bidder({ state: auction, def, seat: c.seat, rng, ...(agreements ? { agreements } : {}) });
+    } catch {
+      return; // a bidder that cannot answer this position says nothing about it
+    }
+    if (!sameCall(call, c.call)) miss++;
+  });
+  return miss;
+}
+
+/**
+ * A layout that fits the auction's ranges (drawLayout) and, of up to
+ * `attempts` such layouts, the one the bidder would most nearly have bid the
+ * same way. Stops at the first layout with no mismatch.
+ */
+export function drawRebidLayout(
+  def: GameDef,
+  state: HandState,
+  seat: SeatIndex,
+  rng: PRNG,
+  constraints: readonly SeatConstraint[],
+  played: readonly (readonly Card[])[],
+  hidden: readonly SeatIndex[],
+  opts: { draws: number; repairs: number; attempts: number; bidder: Bidder; agreements?: BiddingAgreements | undefined },
+): HandState | null {
+  let best: HandState | null = null;
+  let bestMiss = Infinity;
+  const rebidSeats = hidden.filter((s) => (state.auctionRecord ?? []).some((c) => c.seat === s));
+  for (let a = 0; a < Math.max(1, opts.attempts) && bestMiss > 0; a++) {
+    const w = drawLayout(def, state, seat, rng, constraints, played, opts.draws, hidden, opts.repairs);
+    if (!w) continue;
+    const miss = rebidSeats.length > 0 ? rebidMismatches(def, state, w, played, rebidSeats, opts.bidder, opts.agreements, rng) : 0;
+    if (miss < bestMiss) [best, bestMiss] = [w, miss];
+  }
+  return best;
+}
+
+// ── What the play says ───────────────────────────────────────────────────────
+// Two inferences a strong human makes and PIMC alone does not, folded in as a
+// likelihood per sampled layout (votes are weighted by it: importance
+// sampling over the layouts drawn).
+//
+//   1. Restricted choice. A player holding equal honours (QJ, or KJ once the
+//      Q is gone) picks among them at random, so having played one, a layout
+//      where they held the other is less likely by the number of equals they
+//      held: weight 1/k per honour play (Ten and up; spot cards are signals).
+//   2. Defenders' signals (DEFENCE_SIGNALS below). The first time a defender
+//      follows suit with a spot card that does not try to win: attitude on
+//      partner's lead (highest spot = I like it: I hold the A, K or Q),
+//      count on declarer's lead (highest spot = an even number). A layout where
+//      the card played is not what that defender would have signalled with
+//      those cards is down-weighted, not ruled out (a human may not signal).
+
+/** Spot cards signal; a 9 or lower. */
+export const isSpot = (c: Card): boolean => c.rank <= 9;
+
+/** How a defender signals when following with a spot card that does not try to win. */
+export const DEFENCE_SIGNALS = {
+  /** Attitude on partner's lead: encourage (play high) holding one of these ranks in the suit. */
+  attitudeHonours: [14, 13, 12] as readonly number[],
+  /** Weight of a layout whose signal does not match the card played. */
+  mismatchWeight: 0.3,
+} as const;
+
+/** True when a defender following suit to `leader`'s lead would play HIGH from these cards. */
+export function signalsHigh(holding: readonly Card[], leader: SeatIndex, follower: SeatIndex, declarerSide: readonly SeatIndex[]): boolean {
+  const partnerLed = !declarerSide.includes(leader) && leader !== follower;
+  if (partnerLed) return holding.some((c) => DEFENCE_SIGNALS.attitudeHonours.includes(c.rank));
+  return holding.length % 2 === 0; // count on declarer's lead: high-low with an even number
+}
+
+interface PlayEvent {
+  readonly seat: SeatIndex;
+  readonly card: Card;
+  readonly leader: SeatIndex;
+  readonly leadSuit: Card['suit'];
+  /** Cards played before this one this hand (completed tricks and earlier in this trick), by id. */
+  readonly before: ReadonlySet<string>;
+  /** The same cards as `suit:rank` keys. */
+  readonly goneKeys: ReadonlySet<string>;
+  /** The trick's winning card so far, before this play. */
+  readonly winning: Card | null;
+}
+
+function playEvents(state: HandState): PlayEvent[] {
+  const out: PlayEvent[] = [];
+  const seen = new Set<string>();
+  const seenKeys = new Set<string>();
+  const trump = state.trump.suit;
+  const tricks = [...state.completedTricks.map((t) => t.plays), ...(state.phase.kind === 'playing' ? [state.phase.trick.plays] : [])];
+  for (const plays of tricks) {
+    const lead = plays[0];
+    if (!lead) continue;
+    let winning: Card | null = null;
+    for (const p of plays) {
+      out.push({ seat: p.seat, card: p.card, leader: lead.seat, leadSuit: lead.card.suit, before: new Set(seen), goneKeys: new Set(seenKeys), winning });
+      seen.add(p.card.id);
+      seenKeys.add(`${p.card.suit}:${p.card.rank}`);
+      if (!winning || (p.card.suit === winning.suit && p.card.rank > winning.rank) || (p.card.suit === trump && winning.suit !== trump)) winning = p.card;
+    }
+  }
+  return out;
+}
+
+/**
+ * The likelihood of the play so far given a layout, relative to other
+ * layouts (only the `seats`' plays are scored: the hands whose cards differ
+ * between layouts). 1 = nothing says otherwise.
+ */
+export function playLikelihood(
+  state: HandState,
+  world: HandState,
+  played: readonly (readonly Card[])[],
+  seats: readonly SeatIndex[],
+): number {
+  const contract = state.contract;
+  if (!contract) return 1;
+  const declarerSide: SeatIndex[] = [contract.declarer, contract.dummy];
+  const original = world.hands.map((h, s) => [...h, ...(played[s] ?? [])]);
+  const signalled = new Set<string>(); // `${seat}:${suit}`: only a defender's first spot follow in a suit signals
+  let w = 1;
+  for (const e of playEvents(state)) {
+    if (!seats.includes(e.seat)) continue;
+    const holding = original[e.seat]!.filter((c) => !e.before.has(c.id)); // what the seat held at that moment
+    const suitNow = holding.filter((c) => c.suit === e.card.suit);
+    if (e.card.rank >= 10) {
+      // Restricted choice: equals = the touching cards held, counting cards already gone as touching.
+      const isGoneOrHeld = (r: number): 'held' | 'gone' | 'out' => {
+        if (suitNow.some((c) => c.rank === r)) return 'held';
+        return e.goneKeys.has(`${e.card.suit}:${r}`) ? 'gone' : 'out';
+      };
+      let k = 1;
+      for (const dir of [1, -1]) {
+        for (let r = e.card.rank + dir; r >= 2 && r <= 14; r += dir) {
+          const st = isGoneOrHeld(r);
+          if (st === 'out') break;
+          if (st === 'held') k++;
+        }
+      }
+      w /= k;
+      continue;
+    }
+    // Signals: a defender following suit with a spot card that does not try to win.
+    if (declarerSide.includes(e.seat) || e.seat === e.leader || e.card.suit !== e.leadSuit) continue;
+    const key = `${e.seat}:${e.card.suit}`;
+    if (signalled.has(key)) continue;
+    signalled.add(key);
+    if (e.winning && e.card.suit === e.winning.suit && e.card.rank > e.winning.rank) continue; // tried to win
+    const spots = suitNow.filter(isSpot);
+    if (spots.length < 2) continue; // no choice, no signal
+    const high = signalsHigh(suitNow, e.leader, e.seat, declarerSide);
+    const want = high ? Math.max(...spots.map((c) => c.rank)) : Math.min(...spots.map((c) => c.rank));
+    if (e.card.rank !== want) w *= DEFENCE_SIGNALS.mismatchWeight;
+  }
+  return w;
 }

@@ -473,6 +473,11 @@ game PR second.
   *Card play reads the auction shipped 2026-12-06:* PIMC imagines only hidden
   hands that fit what each seat bid (`bots/bridgeInference.ts`), +0.48 IMPs a
   board over auction-blind play.
+  *Best-practice pass shipped 2026-12-07:* the re-bid check on sampled layouts,
+  restricted choice and defenders' signals in the play (+0.29 IMPs a board),
+  and the Strategist's bidding by simulation (+0.26 IMPs a board). Open: signals
+  on discards and suit preference, simulation in competitive decisions
+  (doubles, sacrifices), grand slams.
   Open: matchpoints over the same field, a leaderboard (needs the Worker), a
   streak, the DD table after play; sharing a player's own bid card with the
   other humans at a remote table (needs a wire field); personas at the

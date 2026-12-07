@@ -10,6 +10,44 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Bridge bots bid and play like the best programs (2026-12-07)
+
+The three practices the research review found in GIB / GIBBO and missing here
+(doc: "Trystero Bridge bots vs the state of the art"), each measured
+duplicate against main:
+
+- **Re-bid check.** Of the layouts that fit the auction's ranges, only 18 %
+  would have been bid the same way by our bidder. PIMC now keeps, of up to 40
+  range-fitting layouts, the one the plain bidder would most nearly have bid
+  identically (`bridgeInference.ts drawRebidLayout`, GIB's filter, ~80 % exact,
+  ~1 ms a layout). Soft, so a human's own style costs precision, never a stall.
+- **Play inferences.** Each layout is weighted by what the play says:
+  restricted choice (a player who played one of equal honours held the other
+  1/k as often) and defenders' signals (a layout where a defender's first spot
+  card in a suit is not the signal they would give is weighted 0.3).
+- **Signals.** Defenders signal with free spot cards: attitude on partner's
+  lead (high with the A, K or Q), count on declarer's lead (high with an even
+  number). Together with the two above: **+0.29 ± 0.19 IMPs a board** over 1,200
+  boards against auction-aware play (`tsx bench/bridge-play-ab.ts 150
+  --features=rebid,infer,signal`, 8 seeds), at about the same time a card.
+- **Bidding by simulation** (`bridgeSimulate.ts`, the Strategist only): before a
+  final placement (pass partner's partscore or raise it to game; a game, the
+  other game or the slam; a slam, game or the grand), 16 deals that fit the
+  auction are drawn with the same sampler, each candidate is scored double
+  dummy (DDS, `ddsDeclarerTricks`) in IMPs, and the bidder changes its call when
+  another wins by 0.3 IMPs (0.2 Dasher, 0.4 Anchor). **+0.26 ± 0.13 IMPs a
+  board** over 1,500 fresh deals against the bidder at main (`tsx
+  bench/bridge-dd-eval.ts 1500 --seed=3 --simulate --baseline=<main>`). The
+  field's tables and the samplers' re-bid checks use the plain bidder, so they
+  cost no solver time.
+- The Bridge bot kit budget goes from 16 to 18 KB gz (the simulation and the
+  sampler ride in it); `bench/bridge-play-ab.ts` bids with the plain bidder so
+  both tables always share the auction.
+- Tests: `tests/bridgeInference.test.ts` (re-bid check: the real deal always
+  re-bids identically, the check halves mismatches; restricted choice; signals),
+  `tests/bridgeSimulate.test.ts` (a grand on ordinary values scores below game,
+  determinism, the simulating bidder only changes placements and stays legal).
+
 ### Bridge card play reads the auction (2026-12-06)
 
 The Strategist's card play (PIMC over the DDS solver) imagined the hands it

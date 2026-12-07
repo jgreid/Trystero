@@ -69,10 +69,12 @@ const BUDGETS: readonly Budget[] = [
   // emitted once per bundle that runs bots (main thread and both workers).
   // Bridge's kit has its own line: since the slam pass (2026-12-06) the bidder
   // reads partner's hand from the call explanations (bridgeExplain.ts shownBy /
-  // keycardTrump), so in the workers the explanations ride in the kit: ~14 KB
+  // blackwoodTrump), so in the workers the explanations ride in the kit: ~14 KB
   // gz there, ~6.2 on the main thread (where the explanations are their own
   // chunk). Only a Bridge table loads it, next to the 176 KB DDS solver.
-  { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 16, description: "Bridge's bot kit: bidder + explanations (lazy)" },
+  // 2026-12-07: the Strategist's bidding simulation (bridgeSimulate.ts) and the
+  // auction sampler it shares with the play (bridgeInference.ts) add ~2.4 KB.
+  { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 18, description: "Bridge's bot kit: bidder + explanations + simulation (lazy)" },
   { pattern: /^(fiveHundredBidder|bidByDiscard)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
   { pattern: /\.css$/, maxKbGz: 8, description: 'CSS bundle' },
   { pattern: /\.js$/, maxKbGz: 30, description: 'Other lazy chunks (catch-all)' },

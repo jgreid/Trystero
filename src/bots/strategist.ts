@@ -24,6 +24,7 @@
 // own their own cache slot keyed by seat.
 
 import type {
+  Call,
   Card,
   GameDef,
   HandState,
@@ -35,7 +36,7 @@ import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { randomBid, randomChooseCard, randomPass } from './random.js';
 import { terminalReward } from './reward.js';
-import { lazyBridgeBidder, prepareBotKits, searchDiscard } from './botKits.js';
+import { lazyBridgeBidder, prepareBotKits, searchDiscard, strategistBridgeCall } from './botKits.js';
 import { tacticianPlay } from './forecaster.js';
 import { tacticianBid, tacticianBot, tacticianCall, tacticianPass, tacticianTrumpCall } from './tactician.js';
 import { bridgePlayIfLoaded, bridgePlayLoadFailed, loadBridgePlay } from './bridgePlayLoader.js';
@@ -212,8 +213,13 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
   const reasoningStore = new Map<SeatIndex, Reasoning>();
 
   // Persona wiring (Bridge). Default (no persona) = the tuned Standard bidder and
-  // standard leads, i.e. identical to before personas existed.
-  const bidder = config.persona ? lazyBridgeBidder(config.persona) : tacticianCall;
+  // standard leads. In Bridge the Strategist's bidder also reviews its final
+  // placements by simulation once DDS is loaded (bridgeSimulate.ts).
+  const persona = config.persona;
+  const bidder = (ctx: BotContext): Call =>
+    ctx.def.botHints.useDoubleDummy && ctx.def.botHints.auctionStyle !== 'fiveHundred'
+      ? strategistBridgeCall(ctx, persona)
+      : persona ? lazyBridgeBidder(persona)(ctx) : tacticianCall(ctx);
   const leadStyle = config.persona?.leadStyle;
 
   // Bridge card play lives in a lazily loaded chunk (bridgePlayLoader.ts), and

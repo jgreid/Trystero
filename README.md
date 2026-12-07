@@ -103,7 +103,9 @@ src/
 │   │                      seat has shown) and blackwoodTrump (what a 4NT asks), which the bidder reads too
 │   ├── bridgeAuctionView.ts — the auction as one seat sees it (shared by the three above)
 │   ├── bridgePlay.ts    — double-dummy PIMC card play (DDS when loaded, else modules/doubleDummy)
-│   ├── bridgeInference.ts — what the auction says about each hidden hand; PIMC imagines only layouts that fit it
+│   ├── bridgeInference.ts — what the auction and the play say about each hidden hand: ranges, the re-bid
+│   │                      check, restricted choice, defenders' signals; PIMC and the bidder sample with it
+│   ├── bridgeSimulate.ts — the Strategist's bidding review: final placements scored on sampled deals (DDS)
 │   ├── bridgePlayLoader.ts — lazy import of bridgePlay and the DDS wasm (own chunks); the Strategist's `prepare`
 │   ├── bridgeDeclarer.ts— declarer/defense heuristics layered on the solver
 │   └── bridgeLead.ts    — opening-lead engine
