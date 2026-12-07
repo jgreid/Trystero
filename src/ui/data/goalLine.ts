@@ -9,8 +9,10 @@
 // game's `rulesText` and the catalog concepts.
 
 import type { GameId } from './gameCatalog.js';
+import { handNoun } from './handNoun.js';
 import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
-import { contractTricks, controllerOf } from '../../core/types.js';
+import { contractTricks, controllerOf, teamOf } from '../../core/types.js';
+import { PITCH_PARTNERS, SMUDGE, pitchBidLabel, pitchPoints } from '../../modules/pitch.js';
 import { penaltySpadesOut, penaltyStats } from './penalties.js';
 
 const SUIT_GLYPH: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
@@ -62,7 +64,8 @@ export function raceLine(input: GoalInput): string | null {
   if (!match || match.target <= 0 || def.targetScorePresets.length === 0) return null;
   if (def.matchLength === 'hands') {
     const left = match.target - hand.handNumber;
-    return left === 0 ? 'Last board' : left > 0 && left <= 3 ? `${left + 1} boards left` : null;
+    const noun = handNoun(def);
+    return left === 0 ? `Last ${noun}` : left > 0 && left <= 3 ? `${left + 1} ${noun}s left` : null;
   }
   const seats = ([0, 1, 2, 3] as SeatIndex[]).slice(0, def.seatCount ?? 4);
   const partner = partnerOf(def, viewerSeat);
@@ -78,11 +81,16 @@ export function raceLine(input: GoalInput): string | null {
   const mine = Math.max(0, match.target - score(viewerSeat));
   const theirs = Math.max(0, match.target - score(best));
   const rivalName = partner !== null ? `${playerNames[best]}'s side` : playerNames[best];
+  // Pitch: a side at the target has not won; it has to make a bid to go out.
+  if (input.gameId === 'pitch' && (mine === 0 || theirs === 0)) {
+    const part = (n: number, who: string) => (n === 0 ? `${who} can go out on a made bid` : `${who} needs ${n}`);
+    return `${part(mine, 'Your side')} · ${part(theirs, rivalName)}`;
+  }
   return `${partner !== null ? 'Your side needs' : 'You need'} ${mine} · ${rivalName} needs ${theirs}`;
 }
 
 /** Games where each player bids the exact number of tricks they will take. */
-const EXACT_BID: ReadonlySet<GameId> = new Set<GameId>(['ohHell', 'wizard', 'ninetyNine']);
+const EXACT_BID: ReadonlySet<GameId> = new Set<GameId>(['ohHell', 'wizard', 'ninetyNine', 'romanianWhist', 'contractWhist']);
 
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
@@ -161,7 +169,30 @@ export function goalLine(input: GoalInput): GoalLine {
   let moment: GoalLine['moment'] = null;
 
   const contract = hand.contract ?? null;
-  if (contract !== null) {
+  if (contract !== null && gameId === 'pitch') {
+    // Pitch: the bid is in points, and they are not settled until the last trick.
+    const mine = teamOf(PITCH_PARTNERS, viewerSeat);
+    const theirs = mine === 0 ? 1 : 0;
+    const bidding = teamOf(PITCH_PARTNERS, contract.declarer) === mine;
+    const label = pitchBidLabel(contract.level);
+    const by = contract.declarer === viewerSeat ? 'You' : playerNames[contract.declarer];
+    const goal =
+      contract.level >= SMUDGE
+        ? bidding
+          ? 'take every trick and all four points'
+          : 'take one trick to set it'
+        : bidding
+          ? `win ${contract.level} of the 4 points`
+          : `keep them under ${contract.level} of the 4 points`;
+    title = `${by} bid ${label} · ${goal}`;
+    const won = pitchPoints(hand);
+    const glyph = hand.trump.suit ? SUIT_GLYPH[hand.trump.suit] : undefined;
+    details.push(glyph ? `Trump ${glyph}` : 'The first card led names trump');
+    if (hand.completedTricks.length > 0) {
+      details.push(`Game ${won.gameCount[mine]} to ${won.gameCount[theirs]}`);
+      if (won.jack !== null) details.push(won.jack === mine ? 'Your side has the jack' : 'They have the jack');
+    }
+  } else if (contract !== null) {
     // Bridge, Bridge (Teams), Five Hundred.
     const { need, toSet } = contractTricks(def, contract);
     const dbl = contract.doubling === 'doubled' ? 'X' : contract.doubling === 'redoubled' ? 'XX' : '';
@@ -169,14 +200,24 @@ export function goalLine(input: GoalInput): GoalLine {
     const declTricks = tricksWon[contract.declarer] + tricksWon[contract.dummy];
     const name = def.auction?.contractLabel?.(contract) ?? `${contract.level}${STRAIN_GLYPH[contract.strain] ?? ''}${dbl}`;
     const defTricks = hand.completedTricks.length - declTricks;
-    if (declaring) {
+    if (contract.misere) {
+      // Five Hundred's misère: the declarer, alone, must take no tricks.
+      const word = contract.misere === 'open' ? 'Open misère' : 'Misère';
+      const mine = contract.declarer === viewerSeat;
+      title = mine
+        ? `${word} · take no tricks`
+        : `${word} by ${playerNames[contract.declarer]} · ${declaring ? 'they must take no tricks' : 'make them take one'}`;
+      if (declTricks > 0) moment = declaring ? { text: 'Beaten', good: false } : { text: 'Beaten!', good: true };
+    } else if (declaring) {
       title = `${name} by ${nameOf(contract.declarer)} · need ${need}`;
       progress = { have: declTricks, need };
     } else {
       title = `${name} by ${playerNames[contract.declarer]} · set it with ${toSet}`;
       progress = { have: Math.max(0, defTricks), need: toSet };
     }
-    if (declTricks >= need) moment = declaring ? { text: 'Made it', good: true } : { text: 'They made it', good: false };
+    if (contract.misere) {
+      // The verdict is set above: a misère is only made when the hand ends.
+    } else if (declTricks >= need) moment = declaring ? { text: 'Made it', good: true } : { text: 'They made it', good: false };
     else if (defTricks >= toSet) moment = declaring ? { text: 'Set', good: false } : { text: 'Set it!', good: true };
   } else if (hand.phase.kind === 'auction') {
     title = 'Auction';
@@ -245,7 +286,14 @@ export function goalLine(input: GoalInput): GoalLine {
   } else {
     // Whist and plain trick-takers.
     title = partner !== null ? `Your side has ${plural(sideTricks, 'trick')}` : `You have ${plural(tricksWon[viewerSeat], 'trick')}`;
-    if (partner !== null && hand.completedTricks.length > 0) details.push('Tricks past six score');
+    if (partner !== null) {
+      // Classic Whist: only the tricks past the book of six score.
+      const theirs = hand.completedTricks.length - sideTricks;
+      title = sideTricks > 6 ? `Your side has ${sideTricks} tricks · ${sideTricks - 6} over six` : `Your side has ${plural(sideTricks, 'trick')} · need 7 to score`;
+      progress = { have: sideTricks, need: 7 };
+      if (sideTricks >= 7) moment = { text: 'Scoring', good: true };
+      else if (theirs >= 7) moment = { text: 'They score', good: false };
+    }
   }
 
   const t = trumpDetail(hand);
@@ -274,7 +322,7 @@ export function seatStat(input: GoalInput, seat: SeatIndex): string {
     const hidden = input.hiddenBid?.(seat) === true;
     const bid = hand.bids[seat] ?? null;
     if (hidden) return `${tricksWon[seat]} taken · bid hidden`;
-    if (bid !== null) return `${tricksWon[seat]} of ${bid === 0 ? 'nil' : bid}`;
+    if (bid !== null) return `${tricksWon[seat]} of ${bid === 0 ? (hand.blind?.declared[seat] ? 'blind nil' : 'nil') : bid}`;
   }
   return plural(tricksWon[seat], 'trick');
 }

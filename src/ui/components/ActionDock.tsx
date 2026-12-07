@@ -5,11 +5,11 @@
 // Below 768 px the dock sticks to the bottom of the viewport (`t-fan-dock`,
 // theme.css), so the cards are always in reach.
 
-import type { ReactNode } from 'react';
-import type { BiddingAgreements, Call, Card, GameDef, HandState, Premium, SeatIndex, TrumpCall } from '../../core/types.js';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { BiddingAgreements, Call, Card, GameDef, HandState, Premium, SeatIndex, Suit, TrumpCall } from '../../core/types.js';
 import { handCountsBySeat, passReceiverName } from '../data/tableCounts.js';
 import { AuctionBox } from './AuctionBox.js';
-import { BidPicker } from './BidPicker.js';
+import { BidPicker, BlindOffer } from './BidPicker.js';
 import { DeclarerPeek } from './DeclarerPeek.js';
 import { HandFan } from './HandFan.js';
 import { PassPicker } from './PassPicker.js';
@@ -32,7 +32,8 @@ interface PhasePickersProps {
   readonly calling: boolean;
   /** Euchre: the viewer is to order up / name / discard now. */
   readonly trumpCalling?: boolean;
-  readonly onBid: (bid: number) => void;
+  /** `blind`: the answer to a blind bid on offer (Spades' blind nil), in place of a number. */
+  readonly onBid: (bid: number, blind?: 'declare' | 'look') => void;
   readonly onCall: (call: Call) => void;
   readonly onTrumpCall?: (call: TrumpCall) => void;
   /** Bridge: the partnerships' bidding systems, for the call picker's explanations. */
@@ -61,7 +62,14 @@ export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, call
           {...(agreements ? { agreements } : {})}
         />
       )}
-      {bidding && hand.phase.kind === 'bidding' && def.bidding && (
+      {bidding && hand.phase.kind === 'bidding' && def.bidding?.blind && hand.blind?.open[viewerSeat] && (
+        <BlindOffer
+          behind={hand.blind.behind[viewerSeat]}
+          onDeclare={() => onBid(def.bidding?.blind?.bid ?? 0, 'declare')}
+          onLook={() => onBid(def.bidding?.blind?.bid ?? 0, 'look')}
+        />
+      )}
+      {bidding && hand.phase.kind === 'bidding' && def.bidding && !hand.blind?.open[viewerSeat] && (
         <BidPicker
           maxBid={def.bidding.maxBid(handCountsBySeat(hand)[viewerSeat])}
           hookForbidden={hand.phase.hookForbidden}
@@ -89,7 +97,8 @@ interface ActionDockProps {
   readonly onPass: (cards: readonly Card[], premium?: Premium) => void;
   /** Cards may be played now (the viewer's turn, nothing holding the table). */
   readonly canPlay: boolean;
-  readonly onPlay: (card: Card) => void;
+  /** `named`: the suit a lead names (Five Hundred's joker at no-trumps). */
+  readonly onPlay: (card: Card, named?: Suit) => void;
   /** The declarer is a bot: a human dummy follows the play on the declarer's cards. */
   readonly declarerIsBot?: boolean;
   /** 4.0 card-play setting: tap-then-confirm for the hand fan. */
@@ -118,6 +127,16 @@ export function ActionDock({
   const viewerIsDeclarer = contract != null && contract.declarer === viewerSeat;
   const dummySeat = hand.phase.kind === 'playing' ? (hand.exposedSeat ?? null) : null;
   const inertControls = (controls !== undefined && controls !== null) || passing;
+  // A lead that names the suit to follow (Five Hundred's joker at no-trumps):
+  // hold the card and ask which suit, unless there is only one to name.
+  const [naming, setNaming] = useState<{ readonly card: Card; readonly suits: readonly Suit[] } | null>(null);
+  useEffect(() => setNaming(null), [hand.completedTricks.length, hand.handNumber, canPlay]);
+  const play = (card: Card): void => {
+    const leading = hand.phase.kind === 'playing' && hand.phase.trick.plays.length === 0;
+    const suits = leading ? (def.namedLead?.(hand, viewerSeat, card) ?? null) : null;
+    if (suits !== null && suits.length > 1) setNaming({ card, suits });
+    else onPlay(card);
+  };
   return (
     <div className="t-fan-dock mt-4 flex flex-col items-center gap-3">
       {status}
@@ -144,14 +163,83 @@ export function ActionDock({
       {dummySeat !== null && dummySeat === viewerSeat && contract && !viewerIsDeclarer && declarerIsBot && (
         <DeclarerPeek def={def} state={hand} declarerSeat={contract.declarer} declarerName={playerNames[contract.declarer]} />
       )}
+      {naming !== null && canPlay && (
+        <NamedLeadPicker
+          suits={naming.suits}
+          onPick={(suit) => {
+            const { card } = naming;
+            setNaming(null);
+            onPlay(card, suit);
+          }}
+          onCancel={() => setNaming(null)}
+        />
+      )}
       {hint !== null && canPlay && (
         <p role="note" className="t-dim-reason m-0 text-center text-sm" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
           {hint}
         </p>
       )}
       {(hand.phase.kind === 'playing' || hand.phase.kind === 'bidding' || hand.phase.kind === 'auction' || hand.phase.kind === 'trumpSelection') && (
-        <HandFan def={def} state={hand} enabled={canPlay} onPlay={onPlay} viewerSeat={viewerSeat} confirm={confirm} />
+        <HandFan def={def} state={hand} enabled={canPlay && naming === null} onPlay={play} viewerSeat={viewerSeat} confirm={confirm} />
       )}
+    </div>
+  );
+}
+
+const SUIT_GLYPH: Partial<Record<Suit, string>> = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' };
+const SUIT_WORD: Partial<Record<Suit, string>> = { spades: 'spades', hearts: 'hearts', diamonds: 'diamonds', clubs: 'clubs' };
+const SUIT_ORDER: readonly Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
+
+/** Leading the joker at no-trumps: which suit must the others follow? */
+function NamedLeadPicker({
+  suits,
+  onPick,
+  onCancel,
+}: {
+  readonly suits: readonly Suit[];
+  readonly onPick: (suit: Suit) => void;
+  readonly onCancel: () => void;
+}) {
+  const button =
+    'inline-flex h-7 cursor-pointer items-center justify-center rounded-md border px-3 text-base leading-none font-semibold transition-colors hover:bg-(--t-gold) hover:text-[#0a0e1a] pointer-coarse:h-9';
+  return (
+    <div
+      role="group"
+      aria-label="Name a suit for the joker"
+      className="flex flex-col items-center gap-2 rounded-xl border px-4 py-3"
+      style={{ background: 'var(--t-panel)', borderColor: 'var(--t-border-mid)', boxShadow: '0 4px 12px rgba(0,0,0,0.35)' }}
+    >
+      <div className="text-xs font-semibold" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}>
+        Leading the joker: which suit must they follow?
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {SUIT_ORDER.filter((s) => suits.includes(s)).map((s) => (
+          <button
+            key={s}
+            type="button"
+            onClick={() => onPick(s)}
+            aria-label={`Name ${SUIT_WORD[s]}`}
+            className={button}
+            style={{
+              background: 'transparent',
+              color: s === 'hearts' || s === 'diamonds' ? '#e06666' : 'var(--t-text)',
+              borderColor: 'var(--t-gold)',
+              fontFamily: 'JetBrains Mono, monospace',
+              minWidth: 44,
+            }}
+          >
+            {SUIT_GLYPH[s]}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={onCancel}
+          className={button}
+          style={{ background: 'transparent', color: 'var(--t-text-muted)', borderColor: 'var(--t-border-mid)', fontFamily: 'Outfit, sans-serif', fontSize: '0.8rem' }}
+        >
+          Back
+        </button>
+      </div>
     </div>
   );
 }

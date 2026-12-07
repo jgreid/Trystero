@@ -6,7 +6,7 @@
 //
 // Stages:
 //   - secondPlaceSuitPoints    (Sloppy Seconds)
-//   - minimumFloor(floor)      (Sloppy Seconds floor; a stage factory)
+//   - minimumFloor(floor, rule?) (Sloppy Seconds floor; a stage factory)
 //   - trickCount               (Whist, Diminishing Whist)
 //   - ohHellBidPayoff          (Oh Hell)
 //   - wizardBidPayoff          (Wizard)
@@ -29,6 +29,7 @@ import type {
   FinalizeMatchResult,
   HandScoreResult,
   HandState,
+  HouseRules,
   MatchAux,
   Partnerships,
   SeatIndex,
@@ -110,6 +111,38 @@ export const trickCount: ScoringStage = (acc, state) => {
   });
 };
 
+/** Whist's book: a side scores only the tricks it takes beyond these. */
+export const WHIST_BOOK = 6;
+
+/**
+ * Classic Whist: the side with more than six tricks scores one point for each
+ * trick over six, to both partners; the other side scores nothing.
+ */
+export const whistOddTricks: ScoringStage = (acc, state) => {
+  const tricksBy = state.wonCards.map(tricksWon);
+  for (const [a, b] of CROSS_TABLE) {
+    const teamTricks = (tricksBy[a] ?? 0) + (tricksBy[b] ?? 0);
+    const points = Math.max(0, teamTricks - WHIST_BOOK);
+    for (const seat of [a, b]) {
+      bump(acc.scores, seat, points);
+      bump(acc.raw, seat, points);
+      acc.breakdown[seat] = {
+        ...acc.breakdown[seat],
+        tricks: tricksBy[seat] ?? 0,
+        teamTricks,
+        points,
+        partner: seat === a ? b : a,
+      };
+    }
+  }
+};
+
+/** Whist's reward for the search bots: the side's tricks this hand (0..13). */
+export function whistSeatReward(state: HandState, seat: SeatIndex): number {
+  const [a, b] = CROSS_TABLE[teamOf(CROSS_TABLE, seat)];
+  return tricksWon(state.wonCards[a]) + tricksWon(state.wonCards[b]);
+}
+
 const readBids = (bids: BidsState): readonly number[] =>
   bids.map((b) => (b === null ? 0 : b));
 
@@ -119,9 +152,25 @@ const readBids = (bids: BidsState): readonly number[] =>
 // (for the MC bid optimizer) consume these. Single source of truth — change
 // the formula here and both the scorer and the optimizer pick it up.
 
-/** Oh Hell: hit exactly = bid × 10 + 10; miss = 0. */
+/** Oh Hell's bonus for taking exactly the tricks bid. */
+export const OH_HELL_EXACT_BONUS = 10;
+
+/**
+ * Oh Hell, the most widespread scoring (pagat.com/exact/ohhell.html): a point
+ * for every trick taken, made or not, plus 10 for taking exactly the bid.
+ */
 export const ohHellPayoff = (tricks: number, bid: number): number =>
-  tricks === bid ? bid * 10 + 10 : 0;
+  tricks + (tricks === bid ? OH_HELL_EXACT_BONUS : 0);
+
+/** Oh Hell's exact-only scoring (Blackout, Blob): 10 + the bid for taking exactly it, nothing for a miss. */
+export const exactOnlyPayoff = (tricks: number, bid: number): number => (tricks === bid ? OH_HELL_EXACT_BONUS + bid : 0);
+
+/** Romanian Whist's bonus for taking exactly the tricks bid. */
+export const ROMANIAN_EXACT_BONUS = 5;
+
+/** Romanian Whist: 5 + the bid for taking exactly it; a miss loses 1 for each trick over or under. */
+export const romanianWhistPayoff = (tricks: number, bid: number): number =>
+  tricks === bid ? ROMANIAN_EXACT_BONUS + bid : -Math.abs(tricks - bid);
 
 /** Wizard: hit = 20 + 10 × bid; miss = −10 × |took − bid| (no zero floor). */
 export const wizardPayoff = (tricks: number, bid: number): number =>
@@ -149,15 +198,15 @@ export function bidPayoffRange(
   return { min, max };
 }
 
-const bidPayoffStage = (
-  payoff: (tricks: number, bid: number) => number,
+export const bidPayoffStage = (
+  payoff: (tricks: number, bid: number, houseRules?: HouseRules) => number,
 ): ScoringStage =>
   (acc, state) => {
     const bids = readBids(state.bids);
     state.wonCards.forEach((wc, i) => {
       const took = tricksWon(wc);
       const bid = bids[i] ?? 0;
-      const score = payoff(took, bid);
+      const score = payoff(took, bid, state.houseRules);
       bump(acc.scores, i, score);
       bump(acc.raw, i, score);
       acc.breakdown[i] = { ...acc.breakdown[i], bid, tricks: took };
@@ -166,6 +215,7 @@ const bidPayoffStage = (
 
 export const ohHellBidPayoff: ScoringStage = bidPayoffStage(ohHellPayoff);
 export const wizardBidPayoff: ScoringStage = bidPayoffStage(wizardPayoff);
+export const romanianWhistBidPayoff: ScoringStage = bidPayoffStage(romanianWhistPayoff);
 
 // ─── Partnership scoring (Spades) ───────────────────────────────────────────
 //
@@ -180,8 +230,8 @@ export const wizardBidPayoff: ScoringStage = bidPayoffStage(wizardPayoff);
 // NOT count toward making the partner's contract. The contract is the sum of the
 // team's POSITIVE bids, made from the non-nil partners' own tricks; the nil
 // bidder's tricks only ever join the overtricks as bags. (See spadesTeamOutcome.)
-// Blind nil (declared before seeing the hand) would need a bid-representation
-// extension and a UI affordance — deferred.
+// Blind nil (a nil bid before looking at the cards, `HandState.blind.declared`)
+// is the same contract at ±SPADES_BLIND_NIL_BONUS.
 // Sandbags (the −100 per 10 accumulated overtricks penalty) need cross-hand
 // match state; that rides the engine's finalizeMatch accumulator seam.
 
@@ -237,6 +287,8 @@ export function spadesTeamOutcome(
 
 /** Standard nil award: a nil contract is worth ±this to the team. */
 export const SPADES_NIL_BONUS = 100;
+/** A nil bid before looking at the cards is worth twice that, either way. */
+export const SPADES_BLIND_NIL_BONUS = 200;
 
 /** Sandbags: every SPADES_BAG_THRESHOLD accumulated overtricks costs the team SPADES_BAG_PENALTY. */
 export const SPADES_BAG_PENALTY = 100;
@@ -303,9 +355,10 @@ export function spadesSandbagFinalize(ctx: FinalizeMatchContext): FinalizeMatchR
  * count toward the team total (so a failed nil's tricks become team bags) — the
  * team contract is the partner's bid, since nil contributes 0 to it.
  */
-export function spadesNilAdjust(bid: number | null, tricks: number): number {
+export function spadesNilAdjust(bid: number | null, tricks: number, blind = false): number {
   if (bid !== 0) return 0;
-  return tricks === 0 ? SPADES_NIL_BONUS : -SPADES_NIL_BONUS;
+  const bonus = blind ? SPADES_BLIND_NIL_BONUS : SPADES_NIL_BONUS;
+  return tricks === 0 ? bonus : -bonus;
 }
 
 export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
@@ -313,8 +366,10 @@ export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
   const tricksBy = state.wonCards.map(tricksWon);
   for (const [a, b] of SPADES_PARTNERS) {
     const outcome = spadesTeamOutcome(bids[a] ?? 0, bids[b] ?? 0, tricksBy[a] ?? 0, tricksBy[b] ?? 0);
-    const nilA = spadesNilAdjust(state.bids[a] ?? null, tricksBy[a] ?? 0);
-    const nilB = spadesNilAdjust(state.bids[b] ?? null, tricksBy[b] ?? 0);
+    const blindA = state.blind?.declared[a] === true;
+    const blindB = state.blind?.declared[b] === true;
+    const nilA = spadesNilAdjust(state.bids[a] ?? null, tricksBy[a] ?? 0, blindA);
+    const nilB = spadesNilAdjust(state.bids[b] ?? null, tricksBy[b] ?? 0, blindB);
     const base = outcome.base;
     const payoff = base + nilA + nilB;
     bump(acc.scores, a, payoff);
@@ -335,6 +390,7 @@ export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
       tricks: tricksBy[a] ?? 0,
       ...shared,
       nil: (state.bids[a] ?? null) === 0,
+      ...(blindA ? { blindNil: true } : {}),
       nilBonus: nilA,
       partner: b,
     };
@@ -344,6 +400,7 @@ export const spadesPartnershipPayoff: ScoringStage = (acc, state) => {
       tricks: tricksBy[b] ?? 0,
       ...shared,
       nil: (state.bids[b] ?? null) === 0,
+      ...(blindB ? { blindNil: true } : {}),
       nilBonus: nilB,
       partner: a,
     };
@@ -842,7 +899,20 @@ export const bridgeImpScoring: ScoringStage = (acc, state) => {
   }
 };
 
-/** Hearts: 1 point per heart, 13 for Q♠; shooting the moon flips scores. */
+/** House rule id (Hearts): the jack of diamonds takes 10 points off its taker's score (Omnibus Hearts). */
+export const HEARTS_JACK_OF_DIAMONDS = 'jackOfDiamonds';
+/** What the jack of diamonds is worth to whoever takes it, under that rule. */
+export const HEARTS_JACK_BONUS = -10;
+/** Every heart and the Q♠. */
+export const HEARTS_MOON = 26;
+
+/**
+ * Hearts: 1 point per heart, 13 for Q♠. Shooting the moon (all 26): the
+ * shooter scores 0 and everyone else 26; the shooter's other choice, 26 off
+ * their own score, is made in `heartsMoonChoice`, where the match's scores are
+ * known. With the jack-of-diamonds house rule on the hand, the J♦ is worth
+ * −10 to its taker, moon or no moon.
+ */
 export const heartsPoints: ScoringStage = (acc, state) => {
   const pts = state.wonCards.map((wc) => {
     let s = 0;
@@ -852,44 +922,72 @@ export const heartsPoints: ScoringStage = (acc, state) => {
     }
     return s;
   });
+  const jackRule = state.houseRules?.[HEARTS_JACK_OF_DIAMONDS] === true;
+  const jackOf = (i: number): boolean =>
+    jackRule && (state.wonCards[i]?.some((c) => c.suit === 'diamonds' && c.rank === 11) ?? false);
 
-  const shooter = pts.findIndex((p) => p === 26);
-  if (shooter >= 0) {
-    pts.forEach((_, i) => {
-      const adjusted = i === shooter ? 0 : 26;
-      bump(acc.scores, i, adjusted);
-      bump(acc.raw, i, pts[i] ?? 0);
-      acc.breakdown[i] = {
-        ...acc.breakdown[i],
-        hearts: state.wonCards[i]?.filter((c) => c.suit === 'hearts').length ?? 0,
-        queen: state.wonCards[i]?.some((c) => c.suit === 'spades' && c.rank === 12) ?? false,
-        // Report the SCORED value (shooter 0, everyone else 26), not the raw
-        // capture — the summary modal reads `points` for its number+colour, and
-        // the shooter takes 0 while the table takes 26. Raw capture stays in acc.raw.
-        points: adjusted,
-        shotTheMoon: i === shooter,
-      };
-    });
-    acc.shotTheMoon = shooter as SeatIndex;
-    return;
-  }
+  const shooter = pts.findIndex((p) => p === HEARTS_MOON);
   pts.forEach((p, i) => {
-    bump(acc.scores, i, p);
+    const jack = jackOf(i);
+    const base = shooter >= 0 ? (i === shooter ? 0 : HEARTS_MOON) : p;
+    const points = base + (jack ? HEARTS_JACK_BONUS : 0);
+    bump(acc.scores, i, points);
     bump(acc.raw, i, p);
     acc.breakdown[i] = {
       ...acc.breakdown[i],
       hearts: state.wonCards[i]?.filter((c) => c.suit === 'hearts').length ?? 0,
       queen: state.wonCards[i]?.some((c) => c.suit === 'spades' && c.rank === 12) ?? false,
-      points: p,
+      // After a moon this is the ADJUSTED hand score, not the raw capture: the
+      // summary reads `points` for its number and colour, and the shooter
+      // takes 0 while the table takes 26. Raw capture stays in acc.raw.
+      points,
+      ...(jackRule ? { jack } : {}),
+      ...(shooter >= 0 ? { shotTheMoon: i === shooter } : {}),
     };
   });
+  if (shooter >= 0) acc.shotTheMoon = shooter as SeatIndex;
 };
 
-/** SS: any positive-but-tiny hand score gets bumped to `floor`. */
-export const minimumFloor = (floor: number): ScoringStage =>
-  (acc) => {
+/**
+ * Hearts' moon, as a `GameDef.finalizeMatch` hook: the shooter's choice.
+ *
+ * The standard rule lets a player who takes all 26 either add 26 to everyone
+ * else or take 26 off their own score. Adding is right every time but one:
+ * when it would end the match (someone reaches the target) with the shooter
+ * not the winner. Then taking 26 off keeps the match alive, or wins it. The
+ * choice is made for the shooter on exactly that test, so nobody throws a won
+ * moon away by mis-tapping; `aux.moonOffOwn` records the hand it happened in
+ * for the summary.
+ */
+export function heartsMoonChoice(ctx: FinalizeMatchContext): FinalizeMatchResult {
+  const aux = ctx.aux ?? {};
+  const result = ctx.hand.phase.kind === 'scoring' ? ctx.hand.phase.result : null;
+  const shooter = result?.shotTheMoon;
+  if (shooter === undefined) return { aux };
+  const lowest = (scores: readonly number[]) => Math.min(...scores);
+  const ends = (scores: readonly number[]) => scores.some((s) => s >= ctx.targetScore);
+  const adding = ctx.cumulative;
+  // Not the end of the match, or the shooter wins it anyway: add 26 to the others.
+  if (!ends(adding) || adding[shooter] === lowest(adding)) return { aux };
+  // Otherwise 26 off the shooter's own score: undo the others' 26, charge the shooter −26.
+  const scoreDelta: SeatTuple<number> = [-HEARTS_MOON, -HEARTS_MOON, -HEARTS_MOON, -HEARTS_MOON];
+  return { aux: { ...aux, moonOffOwn: { hand: ctx.hand.handNumber, seat: shooter } }, scoreDelta };
+}
+
+/** Sloppy Seconds house rule: a hand that scores nothing stays at nothing (the floor lifts only 1 to 4). */
+export const SS_BLANK_SCORES_NOTHING = 'blankScoresNothing';
+
+/**
+ * SS: a hand score under `floor` is raised to `floor`, a blank hand included
+ * (the published rule: "anyone who scores less than five points scores
+ * five"). With the `blankStaysRule` house rule on the hand, a hand that
+ * scored nothing stays at nothing.
+ */
+export const minimumFloor = (floor: number, blankStaysRule?: string): ScoringStage =>
+  (acc, state) => {
+    const blankStays = blankStaysRule !== undefined && state.houseRules?.[blankStaysRule] === true;
     acc.scores = acc.scores.map((s, i) => {
-      if (s > 0 && s < floor) {
+      if (s < floor && (s > 0 || !blankStays) && (state.seatsInPlay?.[i] ?? true)) {
         acc.floored[i] = true;
         return floor;
       }

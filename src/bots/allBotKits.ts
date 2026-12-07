@@ -9,6 +9,7 @@ import { registerBotKits } from './botKits.js';
 import * as bridgeBidding from './bridgeBidder.js';
 import * as fiveHundred from './fiveHundredBidder.js';
 import * as bidByDiscard from './bidByDiscard.js';
+import * as pitch from './pitchBot.js';
 import * as bidWhist from './bidWhistBot.js';
 
-registerBotKits({ bridgeBidding, fiveHundred, bidByDiscard, bidWhist });
+registerBotKits({ bridgeBidding, fiveHundred, bidByDiscard, pitch, bidWhist });

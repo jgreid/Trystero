@@ -1,23 +1,51 @@
-// Wizard. 60-card deck (52 + 4 Wizards + 4 Jesters). 7 cards each. The top of
-// the undealt deck is flipped for trump: if a Wizard, dealer's longest non-
-// special suit becomes trump; if a Jester, no trump. Bid exact tricks (no hook).
-// Hit: 20 + 10 × bid. Miss: −10 × |took − bid|. Negative scores possible.
+// Wizard (Ken Fisher, 1984), as published. 60-card deck (52 + 4 Wizards + 4
+// Jesters). Round one deals one card each, round two two, and so on until the
+// pack is dealt out: fifteen rounds for four players. The top of the undealt
+// stock is turned for trump: a Jester means no trump, a Wizard lets the DEALER
+// choose the trump suit (after looking at their hand), and the last round,
+// with no card left to turn, has no trump. Bid exact tricks (no hook).
+// Hit: 20 + 10 × bid. Miss: −10 × |took − bid|. Highest total after the last
+// round wins.
+//
+// The match length is a count of rounds: 15 is the full game (1, 2, … 15
+// cards), 8 the short game (1, 3, 5, … 15: every other round, keeping the arc
+// from a one-card guess to the whole pack). The house rule "Seven cards every
+// hand" deals seven throughout, which is how this table played Wizard until
+// 2026-12-07 (then as a race to 200 points, with trump picked for the dealer).
 //
 // Wizards always win the trick they're played in (the FIRST wizard if several).
 // A LED wizard imposes no follow-suit obligation — everyone may play anything and
 // the wizard wins outright. Jesters always lose, EXCEPT a trick of nothing but
 // Jesters, which goes to the leader. Specials are *always* legal to play.
 
-import type { GameDef, BiddingProtocol, SeatIndex } from '../core/types.js';
+import type { GameDef, BiddingProtocol, MatchShape, SeatIndex } from '../core/types.js';
 import { WIZARD_60 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLeadOrSpecial } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
 import { bidPayoffRange, composeScoring, wizardBidPayoff, wizardPayoff } from '../modules/scoring.js';
-import { isSpecialCard } from '../core/types.js';
 import { biddingPhaseFor } from './phases.js';
 
-const WIZARD_HAND_SIZE = 7;
-const wizardPayoffRange = bidPayoffRange(wizardPayoff, WIZARD_HAND_SIZE);
+/** House rule id: every hand is seven cards. */
+export const WIZARD_SEVEN_EVERY_HAND = 'sevenEveryHand';
+
+/** Rounds in the full game for four players: 60 cards / 4. */
+export const WIZARD_FULL_ROUNDS = 15;
+const WIZARD_SHORT_ROUNDS = 8;
+const WIZARD_FIXED_SIZE = 7;
+
+/**
+ * Cards each in round `handNumber`: the round number in the full game, every
+ * other round (1, 3, … 15) in the short one, seven under the house rule.
+ */
+const wizardHandSize = (handNumber: number, shape?: MatchShape): number => {
+  if (shape?.houseRules[WIZARD_SEVEN_EVERY_HAND] === true) return WIZARD_FIXED_SIZE;
+  const rounds = shape?.targetScore ?? WIZARD_FULL_ROUNDS;
+  const n = Math.min(Math.max(1, handNumber), rounds);
+  return rounds === WIZARD_SHORT_ROUNDS ? Math.min(WIZARD_FULL_ROUNDS, 2 * n - 1) : Math.min(WIZARD_FULL_ROUNDS, n);
+};
+
+// The reward range is taken over the largest hand, so it holds for every round.
+const wizardPayoffRange = bidPayoffRange(wizardPayoff, WIZARD_FULL_ROUNDS);
 
 const wizardBidding: BiddingProtocol = {
   firstBidder: ({ dealer }) => (((dealer + 1) % 4) as SeatIndex),
@@ -32,38 +60,45 @@ export const wizard: GameDef = {
   short: 'Wiz',
 
   deck: WIZARD_60,
-  handSize: () => WIZARD_HAND_SIZE,
+  handSize: wizardHandSize,
 
   phaseSequence: ['bidding', 'playing', 'scoring'],
   bidding: wizardBidding,
 
-  initialHandState: ({ deck, handSize, hands, dealer }) => {
-    const flipped = deck[handSize * 4];
-    if (!flipped) throw new Error('wizard: not enough cards for trump flip');
-    let trumpSuit: 'clubs' | 'diamonds' | 'hearts' | 'spades' | null;
-    if (flipped.suit === 'wizard') {
-      // Trump is chosen AUTOMATICALLY here — there is no dealer "pick" move or UI.
-      // Heuristic: the dealer's longest non-special suit. Ties resolve to the
-      // first such suit encountered in the dealer's hand (a stable sort keeps
-      // insertion order); 'spades' is only the fallback when the dealer holds no
-      // standard cards at all (all wizards/jesters).
-      const counts: Record<string, number> = {};
-      const dealerHand = hands[dealer] ?? [];
-      for (const c of dealerHand) {
-        if (!isSpecialCard(c)) counts[c.suit] = (counts[c.suit] ?? 0) + 1;
-      }
-      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-      trumpSuit = (sorted[0]?.[0] as 'clubs' | 'diamonds' | 'hearts' | 'spades' | undefined) ?? 'spades';
-    } else if (flipped.suit === 'jester') {
-      trumpSuit = null;
-    } else {
-      trumpSuit = flipped.suit as 'clubs' | 'diamonds' | 'hearts' | 'spades';
-    }
+  houseRules: [
+    {
+      id: WIZARD_SEVEN_EVERY_HAND,
+      label: 'Seven cards every hand',
+      description:
+        'Every hand deals seven cards instead of one more each round. A quicker, flatter game: the match length is then simply how many hands you play.',
+      default: false,
+    },
+  ],
+
+  initialHandState: ({ deck, dealt, dealer }) => {
+    // The top of the undealt stock is turned for trump. None left (the last
+    // round deals the pack out) or a Jester: no trump. A Wizard: the dealer
+    // names the suit, having seen their hand, before anyone bids (the
+    // engine's trump-selection phase with the dealer as namer, then bidding).
+    const flipped = deck[dealt];
     const firstBidder = wizardBidding.firstBidder({ dealer });
+    const bids = [null, null, null, null] as const;
+    if (flipped === undefined) {
+      return { trump: { suit: null, ineligible: null }, breakStatus: {}, bids, phase: biddingPhaseFor(firstBidder) };
+    }
+    if (flipped.suit === 'wizard') {
+      return {
+        trump: { suit: null, ineligible: null, flippedCard: flipped },
+        breakStatus: {},
+        bids,
+        phase: { kind: 'trumpSelection', toAct: dealer, round: 2, passes: [], maker: null, awaitingDiscard: false, namer: dealer },
+      };
+    }
+    const trumpSuit = flipped.suit === 'jester' ? null : (flipped.suit as 'clubs' | 'diamonds' | 'hearts' | 'spades');
     return {
       trump: { suit: trumpSuit, ineligible: null, flippedCard: flipped },
       breakStatus: {},
-      bids: [null, null, null, null],
+      bids,
       phase: biddingPhaseFor(firstBidder),
     };
   },
@@ -74,13 +109,21 @@ export const wizard: GameDef = {
 
   scoring: composeScoring([wizardBidPayoff]),
 
-  defaultTargetScore: 200,
-  targetScorePresets: [100, 200, 400],
+  // The match is a fixed number of rounds; the number names the series.
+  matchLength: 'hands',
+  defaultTargetScore: WIZARD_FULL_ROUNDS,
+  targetScorePresets: [WIZARD_SHORT_ROUNDS, WIZARD_FULL_ROUNDS],
+  describeMatchLength: ({ targetScore, houseRules }) =>
+    houseRules[WIZARD_SEVEN_EVERY_HAND] === true
+      ? `${targetScore} hands of seven cards`
+      : targetScore === WIZARD_SHORT_ROUNDS
+        ? '8 rounds: 1 card each, then 3, 5, up to 15'
+        : '15 rounds: 1 card each, then 2, 3, up to 15',
   lowScoreWins: false,
 
-  // Wizard's hand-score range is derived from the payoff function — currently
-  // [−70, +90] for handSize=7. shift = −min so the floor is 0; scale = max − min.
-  // If the payoff formula changes, these update automatically.
+  // Wizard's hand-score range is derived from the payoff function over the
+  // largest hand (fifteen cards): shift = −min so the floor is 0; scale =
+  // max − min. If the payoff formula changes, these update automatically.
   botHints: {
     mctsRewardScale: wizardPayoffRange.max - wizardPayoffRange.min,
     negativeScoreShift: -wizardPayoffRange.min,
@@ -88,5 +131,5 @@ export const wizard: GameDef = {
   },
 
   rulesText:
-    "60-card deck (52 + 4 Wizards + 4 Jesters). 7 cards each. Top of deck flipped for trump (Wizard → the dealer's longest suit becomes trump, Jester → no trump). Bid exact tricks. Hit: 20 + 10 × bid. Miss: −10 per trick off. The first Wizard played wins the trick, and leading a Wizard frees everyone from following suit. Jesters always lose — except a trick of nothing but Jesters, which goes to the player who led.",
+    "60-card deck: the usual 52, four Wizards and four Jesters. Fifteen rounds: one card each in the first, two in the second, up to all fifteen. After the deal the next card is turned up: its suit is trump. A Jester turned means no trump; a Wizard turned lets the dealer choose trump after looking at their hand; the last round has no card to turn and no trump. Each player bids exactly how many tricks they will take. Follow suit if you can, but a Wizard or Jester may always be played. The first Wizard played wins the trick, and leading a Wizard frees everyone from following suit. Jesters always lose — except a trick of nothing but Jesters, which goes to the player who led. Hit your bid: 20 + 10 a trick. Miss: −10 for each trick over or under. The highest total after the last round wins.",
 };

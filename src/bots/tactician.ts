@@ -45,7 +45,7 @@ import { STANDARD_RANKING, STANDARD_SUITS, isStandardSuit, partnerOf } from '../
 import { BOWER_RANKING, trumpCountIf } from '../modules/bowers.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { penaltyAvoidanceCard, penaltyAvoidancePass } from './penaltyAvoidance.js';
-import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, prepareBotKits } from './botKits.js';
+import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, pitchCall, pitchCard, prepareBotKits } from './botKits.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { partnershipStatus } from './partnership.js';
 import { determineWinner, wouldWin } from '../modules/trickWinner.js';
@@ -76,6 +76,10 @@ export function trickMaximizeChoose(
   const isTrump = (c: Card): boolean => trumpSuit !== null && ranking.effectiveSuit(c, trumpSuit) === trumpSuit;
   const rv = (c: Card): number => ranking.rankValue(c, trumpSuit);
 
+  // A misère (Five Hundred): the declarer is trying to take no tricks.
+  const misereBy = state.contract?.misere ? state.contract.declarer : null;
+  if (misereBy === seat) return avoidTricksChoose(state, seat, legal, trumpSuit, ranking);
+
   // Bid-zero (a Spades nil, or an Oh Hell / Wizard bid of 0): the aim is to take
   // NO tricks, so avoid winning rather than maximize. Without this, a Tactician
   // that bid nil in Spades deterministically busts its own bid (and the tricks
@@ -100,6 +104,37 @@ export function trickMaximizeChoose(
   const trumpsElsewhere = Math.max(0, mem.trumpRemaining - myTrumpCount);
 
   const plays = activeTrickPlays(state);
+
+  // An opponent's nil is alive: setting it is worth more than any one trick
+  // of ours (canonical-rules pass 2026-12-07; without this a blind nil made
+  // three times in four, and 400 matches against the old play went 57% ± 5%
+  // to the side that does this: lab/bot-experiments.md). Lead low so the nil bidder may have to win; when
+  // they already hold the trick, stay under them; when they are still to
+  // play, go low and leave them the trick to dodge.
+  // The same goes for a misère declarer who has not yet taken a trick.
+  const misereAlive = misereBy !== null && (mem.tricksWon[misereBy] ?? 0) === 0;
+  const nilSeat = misereAlive ? misereBy : team?.partnerNilAlive ? null : (team?.opponentNilAlive ?? null);
+  if (nilSeat !== null && state.phase.kind === 'playing') {
+    const byLow = (cards: readonly Card[]): Card => [...cards].sort((a, b) => rv(a) - rv(b))[0]!;
+    if (plays.length === 0) {
+      // A low card in a suit the nil bidder still holds; never a trump if it can be helped.
+      const side = legal.filter((c) => !isTrump(c) && !(isStandardSuit(c.suit) && mem.voids[nilSeat]?.[c.suit]));
+      const pool = side.length > 0 ? side : legal.filter((c) => !isTrump(c));
+      return byLow(pool.length > 0 ? pool : legal);
+    }
+    const trick = state.phase.trick;
+    const nilPlayed = plays.some((p) => p.seat === nilSeat);
+    const holder = determineWinner([...plays], trick.leadSuit, trumpSuit, ranking);
+    if (nilPlayed && holder === nilSeat) {
+      // They hold it: duck under with the biggest card that still loses.
+      const under = legal.filter((c) => !wouldWin(c, trick, trumpSuit, ranking));
+      if (under.length > 0) return [...under].sort((a, b) => rv(b) - rv(a))[0]!;
+    } else if (!nilPlayed) {
+      // They play after us: our lowest, off trump when we can.
+      const offTrump = legal.filter((c) => !isTrump(c));
+      return byLow(offTrump.length > 0 ? offTrump : legal);
+    }
+  }
 
   if (plays.length === 0) {
     const nonTrump = legal.filter((c) => !isTrump(c));
@@ -280,6 +315,8 @@ function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
     case 'pointAvoidance':
       // A game with its own penalty table (Black Maria) plays by it.
       return def.botHints.cardPenalty ? penaltyAvoidanceCard(ctx, legal) : pointAvoidanceChoose(state, seat, legal);
+    case 'pitch':
+      return pitchCard(ctx, legal);
     case 'exactBid':
       return exactBidChoose(def, state, seat, legal, () =>
         trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, rankingOf(def, state)),
@@ -473,7 +510,7 @@ export function tacticianPass(ctx: BotContext): readonly Card[] {
 /** The auction bidder for the def: Bridge's, or Five Hundred's (`botHints.auctionStyle`). */
 export const tacticianCall = (ctx: BotContext): Call => {
   const style = ctx.def.botHints.auctionStyle;
-  return style === 'fiveHundred' ? fiveHundredCall(ctx) : style === 'bidWhist' ? bidWhistCall(ctx) : bridgeCall(ctx);
+  return style === 'fiveHundred' ? fiveHundredCall(ctx) : style === 'pitch' ? pitchCall(ctx) : style === 'bidWhist' ? bidWhistCall(ctx) : bridgeCall(ctx);
 };
 
 // ─── Euchre: trump selection ────────────────────────────────────────────────

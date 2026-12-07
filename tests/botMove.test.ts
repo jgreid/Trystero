@@ -159,10 +159,10 @@ describe('chooseMoveForPhase: the one driver (C4)', () => {
   const bidless = { id: 'bidless', chooseCard: () => { throw new Error('unused'); } };
 
   it('a bot without chooseBid bids the hook-aware fallback, never a bare 0', () => {
-    // Oh Hell hand 1: seat 0 deals and bids last on seven cards. Seat 1 bids 7,
+    // Oh Hell hand 1: seat 0 deals and bids last on ten cards. Seat 1 bids 10,
     // seats 2 and 3 bid 0, so the hook forbids the dealer's 0.
     let state = dealt(ohHell, 1, 50);
-    for (const bid of [7, 0, 0]) {
+    for (const bid of [10, 0, 0]) {
       if (state.phase.kind !== 'bidding') throw new Error('expected bidding');
       state = applyMove(ohHell, state, { kind: 'bid', seat: state.phase.bidder, bid });
     }

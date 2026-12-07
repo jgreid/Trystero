@@ -10,9 +10,12 @@
 // longer leans to the first hand's leader: 25 / 26 / 25 / 24 % by seat over
 // 2,000 Tactician matches, from 30 / 20 / 24 / 26 %.)
 // A seat that takes no tricks is out —
-// except that the first time it happens a seat gets a "dog's life": one card
-// next hand, and a trick with it puts the seat back in. A second blank, or a
-// blank on the dog's card, is out for good. A seat that takes every trick of a
+// except that the first time it happens IN THE MATCH, the seat (or seats, if
+// several blank on that hand) gets a "dog's life": one card next hand, and a
+// trick with it puts the seat back in. Any later blank is out for good. That
+// is the standard rule (pagat.com; canonical-rules pass 2026-12-07). The house
+// rule `dogForEveryone` gives every seat its own dog's life, which was this
+// game's rule before. A seat that takes every trick of a
 // hand wins outright; otherwise the last seat standing wins, and after the
 // one-card hand the winner of that trick does.
 //
@@ -49,6 +52,8 @@ export interface KnockoutAux {
   readonly dog: SeatTuple<boolean>;
   /** Has had its one dog's life. */
   readonly dogUsed: SeatTuple<boolean>;
+  /** The table's dog's life has been handed out (the standard rule gives it once a match). Absent: not yet. */
+  readonly dogGiven?: boolean;
   /** Names trump and leads next hand (most tricks last hand); null on the first hand and after a tie. */
   readonly namer: SeatIndex | null;
   /**
@@ -66,6 +71,9 @@ const FRESH: KnockoutAux = {
 };
 
 export const LAST_HAND = 7;
+
+/** House rule: every seat gets its own dog's life, not only the first to blank. */
+export const DOG_FOR_EVERYONE = 'dogForEveryone';
 
 
 export function knockoutAux(aux: MatchAux | undefined): KnockoutAux {
@@ -139,16 +147,22 @@ function finalizeMatch({ aux, hand }: FinalizeMatchContext): FinalizeMatchResult
   const out = [...k.out] as [boolean, boolean, boolean, boolean];
   const dog = [...k.dog] as [boolean, boolean, boolean, boolean];
   const dogUsed = [...k.dogUsed] as [boolean, boolean, boolean, boolean];
+  // Standard: one dog's life for the table, to whoever blanks first (every
+  // seat that blanks on that hand). House rule: one each.
+  const forEveryone = hand.houseRules?.[DOG_FOR_EVERYONE] === true;
+  const spent = k.dogGiven === true;
+  let dogGiven = spent;
   for (const s of SEATS) {
     if (!inPlay[s]) continue;
     if (tricks[s] > 0) {
       dog[s] = false;
-    } else if (dog[s] || dogUsed[s]) {
+    } else if (dog[s] || dogUsed[s] || (!forEveryone && spent)) {
       out[s] = true;
       dog[s] = false;
     } else {
       dog[s] = true;
       dogUsed[s] = true;
+      dogGiven = true;
     }
   }
   // Most tricks names trump next hand. A tie for most names nobody: the next
@@ -160,7 +174,14 @@ function finalizeMatch({ aux, hand }: FinalizeMatchContext): FinalizeMatchResult
   const namer: SeatIndex | null = top.length === 1 ? top[0]! : null;
   const lastTopWin = [...hand.completedTricks].reverse().find((t) => top.includes(t.winner));
   const tieLeader: SeatIndex | null = namer === null && lastTopWin ? lastTopWin.winner : null;
-  const next: KnockoutAux = { out, dog, dogUsed, namer, ...(tieLeader !== null ? { tieLeader } : {}) };
+  const next: KnockoutAux = {
+    out,
+    dog,
+    dogUsed,
+    namer,
+    ...(dogGiven ? { dogGiven } : {}),
+    ...(tieLeader !== null ? { tieLeader } : {}),
+  };
   const total = hand.completedTricks.length;
   const sweeper = SEATS.find((s) => tricks[s] === total);
   const standing = SEATS.filter((s) => !out[s]);
@@ -199,6 +220,16 @@ export const knockoutWhist: GameDef = {
   scoring,
   finalizeMatch,
 
+  houseRules: [
+    {
+      id: DOG_FOR_EVERYONE,
+      label: 'A dog’s life for everyone',
+      description:
+        'Every player gets one dog’s life, the first time they take no tricks. The standard game gives it only to the first player to blank (or the players, if several blank on that hand).',
+      default: false,
+    },
+  ],
+
   // The match ends by elimination (finalizeMatch.winners), never by score:
   // no presets tells the UI there is no target to show or choose.
   defaultTargetScore: 999,
@@ -213,5 +244,5 @@ export const knockoutWhist: GameDef = {
   },
 
   rulesText:
-    'Seven cards each, then six, down to one. The first trump is turned from the stock; after that, whoever took the most tricks names trump and leads (on a tie, trump is turned again, and whichever tied player won a trick last leads). Take no tricks and you are on a dog’s life: one card next hand, and a trick puts you back in. Blank again and you are out. Take every trick of a hand, or be the last one standing, to win; after the one-card hand, whoever takes that trick wins.',
+    'Seven cards each, then six, down to one. The first trump is turned from the stock; after that, whoever took the most tricks names trump and leads (on a tie, trump is turned again, and whichever tied player won a trick last leads). Take no tricks and you are out, except that the first player this happens to (or players, if several blank on the same hand) gets a dog’s life: one card next hand, and a trick puts them back in. Take every trick of a hand, or be the last one standing, to win; after the one-card hand, whoever takes that trick wins.',
 };

@@ -5,16 +5,16 @@
 // it ineligible; the second off-suit play sets the surviving off-suit as trump).
 // Score: in each suit, only the seat with the SECOND-most card-points credits
 // (and they credit their actual point total; aces count 1, not 14 — see
-// cardPoints). A 5-point minimum floor is then ALWAYS applied — a seat scoring
-// 1–4 is raised to 5, a seat scoring 0 stays 0, and the raw total is preserved.
-// (The v3.0 spec made the floor a toggle; here composeScoring hard-wires
-// minimumFloor(5), so it is not optional.)
+// cardPoints). A 5-point minimum floor is then applied — a seat scoring under 5
+// is raised to 5, a blank hand included, as the published rules have it
+// (canonical-rules pass 2026-12-07); the raw total is preserved. The house rule
+// `blankScoresNothing` keeps a blank hand at 0, this game's rule before.
 
 import type { GameDef, OnCardPlayedContext, OnCardPlayedResult } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
-import { composeScoring, minimumFloor, secondPlaceSuitPoints } from '../modules/scoring.js';
+import { composeScoring, minimumFloor, secondPlaceSuitPoints, SS_BLANK_SCORES_NOTHING } from '../modules/scoring.js';
 import { freshPlayingPhase } from './phases.js';
 
 const HAND_FLOOR = 5;
@@ -62,7 +62,17 @@ export const sloppySeconds: GameDef = {
   onCardPlayed: ssOnCardPlayed,
   firstLeader: leftOfDealer,
 
-  scoring: composeScoring([secondPlaceSuitPoints, minimumFloor(HAND_FLOOR)]),
+  scoring: composeScoring([secondPlaceSuitPoints, minimumFloor(HAND_FLOOR, SS_BLANK_SCORES_NOTHING)]),
+
+  houseRules: [
+    {
+      id: SS_BLANK_SCORES_NOTHING,
+      label: 'A blank hand scores nothing',
+      description:
+        'A hand that scores no points stays at 0; only scores of 1 to 4 are raised to 5. The published rule gives every hand at least 5.',
+      default: false,
+    },
+  ],
 
   defaultTargetScore: 300,
   targetScorePresets: [100, 200, 300, 364],
@@ -75,5 +85,5 @@ export const sloppySeconds: GameDef = {
   },
 
   rulesText:
-    'Score the second-most card-points in each suit — ranked by distinct total, so if seats tie at that second-highest value they all credit it (aces count 1, not their face 14). Trump emerges mid-hand from the second suit broken (the first off-suit play marks a suit ineligible; the second sets trump). Every scoring hand is floored to a 5-point minimum. First to 300 wins.',
+    'Score the second-most card-points in each suit — ranked by distinct total, so if seats tie at that second-highest value they all credit it (aces count 1, not their face 14). Trump emerges mid-hand from the second suit broken (the first off-suit play marks a suit ineligible; the second sets trump). Every hand scores at least 5: anything less, a blank hand included, is raised to 5. First to 300 wins.',
 };

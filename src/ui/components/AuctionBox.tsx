@@ -13,6 +13,7 @@ import { useCallExplainer } from '../hooks/useCallExplainer.js';
 import { teamOf } from '../../core/types.js';
 import { legalCalls, protocolLegalCalls, STRAIN_ORDER } from '../../modules/auction.js';
 import { SUIT_COLOR } from '../data/cardLabels.js';
+import { bidName } from '../data/auctionLedger.js';
 
 const STRAINS: readonly { readonly strain: Strain; readonly glyph: string }[] = [
   { strain: 'clubs', glyph: '♣' },
@@ -36,12 +37,15 @@ const callText = (c: Call, bidLabel?: BidLabel): string =>
       ? 'X'
       : c.kind === 'redouble'
         ? 'XX'
-        : bidLabel
-          ? bidLabel(c)
+        : c.misere
+          ? bidName(c)
+          : bidLabel
+            ? bidLabel(c)
           : `${c.level}${STRAINS.find((s) => s.strain === c.strain)!.glyph}`;
 const strainColorOr = (c: Extract<Call, { kind: 'bid' }>): string =>
   c.strain === 'notrump' ? 'var(--t-gold-bright)' : SUIT_COLOR[c.strain as StandardSuit];
-const callKey = (c: Call): string => (c.kind === 'bid' ? `bid-${c.level}-${c.strain}${c.direction ? `-${c.direction}` : ''}` : c.kind);
+const callKey = (c: Call): string =>
+  c.kind === 'bid' ? (c.misere ? `misere-${c.misere}` : `bid-${c.level}-${c.strain}${c.direction ? `-${c.direction}` : ''}`) : c.kind;
 const glyphFor = (strain: Strain): string => STRAINS.find((s) => s.strain === strain)!.glyph;
 // Four-color glyphs so ♠ and ♣ never blur together on the small buttons; NT
 // keeps the panel's gold accent since it has no suit hue.
@@ -86,12 +90,16 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
   // The grid and the bare calls, from the game's own call list.
   const layout = useMemo(() => {
     const universe = def.auction?.calls;
-    if (!universe) return { levels: BRIDGE_LEVELS, strains: STRAIN_ORDER, kinds: ALL_CALL_KINDS };
-    const bids = universe.filter((c): c is Extract<Call, { kind: 'bid' }> => c.kind === 'bid');
+    if (!universe) return { levels: BRIDGE_LEVELS, strains: STRAIN_ORDER, kinds: ALL_CALL_KINDS, extras: [] };
+    const all = universe.filter((c): c is Extract<Call, { kind: 'bid' }> => c.kind === 'bid');
+    // The grid is level by strain; a bid that is neither (Five Hundred's
+    // misère) gets a button of its own beside Pass.
+    const bids = all.filter((c) => !c.misere);
     return {
       levels: [...new Set(bids.map((c) => c.level))],
       strains: [...new Set(bids.map((c) => c.strain))],
       kinds: new Set(universe.map((c) => c.kind)),
+      extras: all.filter((c) => c.misere),
     };
   }, [def.auction]);
   // A game that prints its own bids: one row, or (several bids to a number,
@@ -121,7 +129,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
   // The standing bid as it was called (a Bid Whist bid carries its direction).
   const lastBidCall = [...phase.calls].reverse().map((c) => c.call).find((c): c is Extract<Call, { kind: 'bid' }> => c.kind === 'bid');
   const doublingTag = phase.doubling === 'doubled' ? ' X' : phase.doubling === 'redoubled' ? ' XX' : '';
-  const contractLabel = sb ? `${bidLabel ? bidLabel(lastBidCall ?? { kind: 'bid', level: sb.level, strain: sb.strain }) : `${sb.level}${glyphFor(sb.strain)}`}${doublingTag}` : '—';
+  const contractLabel = sb ? `${sb.misere ? bidName(sb) : bidLabel ? bidLabel(lastBidCall ?? { kind: 'bid', level: sb.level, strain: sb.strain }) : `${sb.level}${glyphFor(sb.strain)}`}${doublingTag}` : '—';
   const isLegal = (c: Call) => legalKeys.has(callKey(c));
 
   // About 40% shorter than they were (Jeff, 2026-12-05); on a touch screen they
@@ -239,6 +247,35 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
           </div>
         ))}
       </div>
+      )}
+
+      {layout.extras.length > 0 && (
+        <div className="mt-1 flex items-center justify-center gap-2">
+          {layout.extras.map((call) => {
+            const enabled = isLegal(call);
+            const text = bidName(call);
+            return (
+              <button
+                key={callKey(call)}
+                type="button"
+                disabled={!enabled}
+                onClick={() => onCall(call)}
+                {...hoverProps(call)}
+                aria-label={`Bid ${text.toLowerCase()}${enabled ? '' : ' (not available)'}`}
+                className={btn(enabled)}
+                style={{
+                  background: 'transparent',
+                  color: enabled ? 'var(--t-gold-bright)' : 'var(--t-text-fade)',
+                  borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
+                  fontFamily: 'Outfit, sans-serif',
+                  minWidth: 64,
+                }}
+              >
+                {text}
+              </button>
+            );
+          })}
+        </div>
       )}
 
       <div className="mt-1 flex items-center justify-center gap-2">

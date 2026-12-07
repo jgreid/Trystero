@@ -68,11 +68,11 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     standard:
       'Four players in two fixed partnerships, thirteen cards each, the dealer’s last card turned for trump. The side with more tricks scores one point for each trick over six; game is 5 points in Britain (often best of three, a rubber) and 7 in America.',
     differences: [
-      'Our table has no partners: every player scores a point for every trick they take, first to 30.',
-      'There is no “book” of six: the standard game scores only the tricks above six.',
+      'Honours are not scored, and a match is a single game rather than a rubber of three.',
+      'Game is 7, the American custom; pick 5 for the English game.',
     ],
     variants: [
-      'Honours: 4 points for holding all four top trumps, 2 for three (many modern players leave them out).',
+      'Honours: 4 points for holding all four top trumps, 2 for three (many modern players leave them out, and so does this table).',
       'Long Whist, played to 10.',
       'A fixed rotation of trump suits instead of a turned card, usual at whist drives.',
     ],
@@ -84,6 +84,18 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     ],
   },
 
+  cutthroatWhist: {
+    history:
+      'Whist without partners is how the game is often first taught, and how this table played Whist until it moved to the classic partnership game. “Cutthroat” is the usual card-table word for every player for themselves.',
+    standard: 'There is no outside standard: it is classic Whist with the partnerships and the book of six taken away, every trick a point.',
+    differences: [],
+    variants: ['Classic Whist, with partners (its own game here).', 'German Whist, the two-player game.'],
+    sources: [
+      { title: 'Whist (pagat.com)', url: 'https://www.pagat.com/whist/whist.html', note: 'The classic game this is cut down from.' },
+      { title: 'The Whist group (pagat.com)', url: 'https://www.pagat.com/whist/', note: 'Whist’s relatives, with and without partners.' },
+    ],
+  },
+
   hearts: {
     history:
       'Hearts appeared at the end of the 19th century as one of a family of games where the aim is to avoid winning certain cards. The queen of spades and the passing of cards were later American additions; the version on most computers since the 1990s fixed the form most people now know.',
@@ -91,10 +103,10 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
       'Thirteen cards each; pass three left, right, across, then hold; the 2♣ leads; hearts cannot be led until one has been discarded; each heart is 1 and the Q♠ 13; the game ends when someone reaches 100 and the lowest score wins. A player who takes all 26 chooses: 26 off their own score, or 26 on everyone else’s.',
     differences: [
       'No points on the first trick. Pagat lists this as a variant; it is the rule most computer versions play, and ours.',
-      'Shooting the moon always adds 26 to the other three; the standard rule gives the shooter the choice of taking 26 off instead.',
+      'The shooter’s choice is made for you: 26 goes on the other three unless that would end the match with you behind, when it comes off your own score. That is the only time taking it off is the better play.',
     ],
     variants: [
-      'Omnibus Hearts: the J♦ is worth minus 10 to whoever takes it.',
+      'Omnibus Hearts: the J♦ is worth minus 10 to whoever takes it. Offered here under Settings, Game.',
       'Shooting the sun: taking all thirteen tricks, often scored as 52.',
       'The Q♠ breaks hearts.',
       'Black Maria, the British three-player form, and Spot Hearts, where hearts score their pips.',
@@ -111,10 +123,9 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
       'Spades was invented in the United States in the 1930s and stayed an American game until online card rooms carried it round the world in the mid-1990s. Online play also settled what had been a tangle of local rules into something close to a standard.',
     standard:
       'Partners, thirteen cards each, spades always trump. One round of bids, summed per side; 10 points a trick bid if made, minus that if not; overtricks are bags, and every ten bags cost 100. Nil is worth 100 either way, blind nil 200. First side to 500.',
-    differences: [
-      'No blind nil: a nil bid before looking at your cards, worth 200 either way, usually allowed only to a side at least 100 behind, with two cards exchanged between the partners.',
-    ],
+    differences: [],
     variants: [
+      'Blind nil: a nil bid before looking at your cards, worth 200 either way, for a side at least 100 behind, with two cards swapped between the partners. Some tables allow it; offered here under Settings, Game. (Here the two partners choose their cards at the same time; at a table the bidder passes first.)',
       'Jokers and the “big” 2s as extra trumps.',
       'Partners agreeing one bid between them, with a minimum of four.',
       'Boston: a bonus for taking all thirteen tricks.',
@@ -152,12 +163,11 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
       'Oh Hell first appeared in London and New York in the 1930s and spread widely. Its name was thought improper, so the books call it Oh Pshaw, Blackout, Blob, Up and Down the River, Contract Whist and a dozen other things.',
     standard:
       'A series of hands of changing size: for four players ten cards each, down one a hand to a single card, then back up to ten. A card is turned for trump. Everyone bids in turn; the dealer, last, may not make the bids add up to the number of tricks (the hook). The most widespread scoring is 1 point a trick plus 10 for making your bid exactly; highest total after the last hand wins.',
-    differences: [
-      'Every hand is seven cards, and the match is a race to a target score rather than a fixed series of hands. A fixed seven-card hand is a listed variant.',
-      'Scoring is 10 a trick bid plus 10 when you make it, nothing when you miss. Pagat’s simplest scoring is 10 plus the bid; the most widespread also pays 1 for every trick, made or not.',
-    ],
+    differences: [],
     variants: [
-      'Starting at one card and going up, or one way only.',
+      'Shorter series: seven cards down to one and back, or ten down to one only (both are match lengths here).',
+      'Seven cards every hand (an option in Settings).',
+      'Starting at one card and going up.',
       'No hook, or everyone bidding at once with fingers.',
       'No trump on the hands that deal out the whole pack.',
       'Losing points for a miss: 10 for every trick over or under.',
@@ -169,18 +179,55 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     ],
   },
 
+  romanianWhist: {
+    history:
+      'In Romania this is simply Whist, the country’s everyday card game, played at home, on trains and in organised competitions; abroad it is called Romanian Whist to tell it from the English game. It belongs to the Oh Hell family of exact-bidding games. Andrei Georgescu and Dudu Danet’s book of rules and strategy (2000) is the reference Romanian clubs use.',
+    standard:
+      'Three to six players, eight cards of the pack per player (32 cards for four). Hands grow from one card to eight and shrink back to one, with the one-card and eight-card hands each dealt once per player: 24 hands for four. A card is turned for trump; eight-card hands have none. The dealer bids last and may not make the bids add up. A player who cannot follow suit must trump. An exact bid scores 5 plus the bid; a miss loses 1 a trick over or under.',
+    differences: [],
+    variants: [
+      'Eights first: the eight-card hands at the start and end, the one-card hands in the middle (an option in Settings).',
+      'A short game with one hand of each size (a match length here).',
+      'Every size dealt once per player (1, 1, 1, 1, 2, 2, 2, 2 and so on), the competition series.',
+      'Streak bonuses: 10 points for five exact bids in a row, or 30 for ten, and penalties for runs of misses.',
+      'One-card hands played blind, or with the card held to the forehead so that you see every card but your own.',
+      'Triangular scoring, where bigger bids and bigger misses count for more.',
+    ],
+    sources: [
+      { title: 'Romanian Whist (pagat.com)', url: 'https://www.pagat.com/exact/romwhist.html', note: `The rules, the dealing series and the scoring variants. ${PAGAT}.` },
+      { title: 'Romanian whist (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Romanian_whist', note: 'Overview, streak bonuses and tie-breaks.' },
+    ],
+  },
+
+  contractWhist: {
+    history:
+      'Contract Whist, also called Nomination Whist, is the name Oh Hell goes by in Britain, where it has been a family and pub game since the 1930s. It has nothing to do with Contract Bridge beyond the idea of naming your tricks in advance. Played by the book it is Oh Hell’s seven-card series; what sets many British tables apart are rotating trumps and exact-only scoring, both options here.',
+    standard:
+      'As Peter Arnold’s Chambers Card Games gives it: thirteen hands, seven cards each down to one and back up to seven. A card is turned for trump. Everyone bids in turn; the dealer, last, may not make the bids add up to the number of tricks. 1 point a trick plus 10 for making your bid exactly; highest total after the last hand wins.',
+    differences: [],
+    variants: [
+      'Trumps in rotation: hearts, clubs, diamonds, spades, with no card turned (an option in Settings).',
+      'Only exact bids score: 10 plus the bid, nothing for a miss (an option in Settings). This is the scoring of Blackout and Blob.',
+      'The first half only: seven cards down to one (a match length here).',
+      'A no-trump hand added to the rotation.',
+      'No restriction on the dealer’s bid.',
+    ],
+    sources: [
+      { title: 'Oh hell (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Oh_hell', note: 'The British game after Arnold’s Chambers Card Games (2011), with the rotating-trump variation.' },
+      { title: 'Oh Hell! (pagat.com)', url: 'https://www.pagat.com/exact/ohhell.html', note: `The family of games, British names and scoring systems. ${PAGAT}.` },
+    ],
+  },
+
   wizard: {
     history:
       'Ken Fisher of Ontario designed Wizard in 1984 as Oh Hell with eight extra cards, and it was first printed in 1986. U.S. Games Systems has published it since 1994; the German edition from Amigo (1996) made it a staple there, with world championships to match.',
     standard:
       'A 60-card pack: the usual 52, four Wizards and four Jesters. Round one deals one card each, round two two, until the pack runs out: fifteen rounds for four players. A card is turned for trump; a Jester means no trump, a Wizard lets the dealer choose, and the last round has none. Bid exactly: 20 plus 10 a trick if right, minus 10 for each trick out if wrong. Highest total wins.',
-    differences: [
-      'Every hand is seven cards, and the match is a race to a target score rather than fifteen rounds of one to fifteen cards.',
-      'When a Wizard is turned, our table makes the dealer’s longest suit trump instead of letting the dealer choose.',
-    ],
+    differences: [],
     variants: [
       'The dealer may not make the bids add up to the tricks (the hook, borrowed from Oh Hell; used in tournament play).',
       'Hidden bids, revealed together.',
+      'A short game of every other round, and seven cards every hand (a match length and an option here).',
       'Wizard Camelot and the Amigo editions, with extra special cards.',
     ],
     sources: [
@@ -197,9 +244,9 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
       'Two to seven players. Seven cards each, then six, down to one. The first trump is turned; after that whoever took most tricks chooses it, and tied players cut for the right. Take no tricks and you are out, except that the first player this happens to gets a dog’s life: one card next hand, played to any trick they like. The winner takes the last trick, or is the last one left.',
     differences: [
       'A tie for most tricks: the standard is a cut of the cards for the right to name trump. Ours turns a card for trump and gives the lead to the tied player who won a trick last (a cut handed one seat the final hand too often).',
-      'Every player has one dog’s life. In the standard game only the first player to take no tricks gets one (or several players, if they blank on the same hand).',
     ],
     variants: [
+      'A dog’s life for every player, the first time each takes no tricks. Offered here under Settings, Game.',
       'No dog’s life at all.',
       'The winner of a hand deals and leads the next.',
       'Exchanging cards with the stock after trump is named.',
@@ -249,8 +296,9 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     standard:
       'Partners, 43 cards (the joker, and no 2s, 3s or black 4s), ten each and three in the kitty. Bid tricks and a suit, from 6♠ to 10 no-trumps; the winner takes the kitty. Joker, right bower, left bower are the top trumps. Bids score by the Avondale table; the defenders get 10 a trick; game is 500, reached by making a bid. There is no single official rulebook: tables differ on the joker, the auction and misère.',
     differences: [
-      'No misère (a bid to lose every trick, playing alone: 250) or open misère (the same with your hand on the table: 500).',
-      'At no-trumps the joker cannot be led with a suit named; it can only be played when you are out of the suit led.',
+      'A contractor holding the joker cannot name its suit before the first lead; here the joker belongs to no suit unless it is led. In a misère that makes it a card to throw into the kitty.',
+      'A misère that has already been beaten is still played out to the last trick.',
+      'If everyone passes the hand is thrown in and the deal moves on; many tables play it at no-trumps for 10 a trick instead.',
     ],
     variants: [
       'The American auction, one bid each, against the Australian, where you may keep bidding until you pass.',
@@ -263,6 +311,25 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     ],
   },
 
+  pitch: {
+    history:
+      'Pitch is the American descendant of the old English game All Fours, known in America as Seven Up or Old Sledge. It began as Blind All Fours, in which the first card led, the pitch, names trump instead of a turned-up card. The version with bidding played here came up in the middle of the nineteenth century and is properly Auction Pitch or Setback; High-Low-Jack is another name for it.',
+    standard:
+      'There is no governing body, so the partnership game set out on pagat.com is the reference: four players, six cards each, one round of bidding from 2 to 4 with Smudge above it, the dealer able to steal the bid and forced to bid when all pass. Follow suit or trump. The points are High, Low (to whoever wins it), Jack and Game; a failed bid is set back; game is 21, and you can only go out on a hand where you made your bid.',
+    differences: [],
+    variants: [
+      'Low going to the player who was dealt it, as in the old game, instead of whoever wins it. Offered here as an option.',
+      'The dealer having to outbid rather than match. Offered here as an option.',
+      'Game at 7 or 11 instead of 21. The match length can be set here.',
+      'Extra points: the off-jack (the other jack of trump’s colour), jokers and the five of trumps, which make ten-point Pitch and its relatives.',
+      'Cutthroat for three or more, every player for themselves; and a draw or widow to refill hands after the bid.',
+    ],
+    sources: [
+      { title: 'Pitch (pagat.com)', url: 'https://pagat.com/allfours/pitch.html', note: `The partnership game followed here, and the many regional versions. ${PAGAT}.` },
+      { title: 'Pitch (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Pitch_(card_game)', note: 'The game’s names, history and scoring variants.' },
+      { title: 'All Fours (Wikipedia)', url: 'https://en.wikipedia.org/wiki/All_Fours', note: 'The parent game and its long history.' },
+    ],
+  },
   bidWhist: {
     history:
       'Bid Whist is an American descendant of Whist with an auction added. It is played above all in African American communities and in the US armed forces, and it has been passed on at the table rather than in rulebooks, which is why houses differ on the jokers, the kitty and the lowest bid. The 54-card game with two jokers and a six-card kitty is the one most widely described.',
@@ -317,10 +384,12 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     standard:
       'Three or four players, the whole pack dealt. No trump to begin with: the first suit thrown off on another suit’s lead can never be trump, the second becomes trump. Cards score their face value, jack 11, queen 12, king 13, ace 1. In each suit only the player with the second-most points scores them. Play to 300, or to 364, the points in the pack.',
     differences: [
-      'A hand that scores nothing stays at nothing here. The published rule gives anyone under five points a score of five, a blank hand included.',
       'Four players only; the published game also plays with three, the 2♣ removed.',
     ],
-    variants: ['Play to 364 instead of 300 (a target you can pick here).'],
+    variants: [
+      'Play to 364 instead of 300 (a target you can pick here).',
+      'A blank hand scores nothing, with only scores of 1 to 4 raised to 5: how Trystero played it before. Offered under Settings, Game.',
+    ],
     sources: [
       { title: 'Sloppy Seconds (pagat.com, invented games)', url: 'https://pagat.com/invented/sloppy_seconds.html', note: 'The published rules, by Peter Schell.' },
       { title: 'Trick-taking games (pagat.com)', url: 'https://www.pagat.com/class/trick.html', note: 'The family it belongs to, for a sense of what is unusual about it.' },

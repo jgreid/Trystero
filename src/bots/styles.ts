@@ -17,4 +17,6 @@ export type TacticianStyle =
   /** Hearts: minimize points taken. */
   | 'pointAvoidance'
   /** Ninety-Nine: take exactly the bid — win tricks until it is made, then duck. */
-  | 'exactBid';
+  | 'exactBid'
+  /** Pitch: win the four points (High, Low, Jack, Game), not the tricks. */
+  | 'pitch';

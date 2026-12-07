@@ -44,6 +44,9 @@ function saboteurChooseCard(ctx: BotContext): Card {
       return [...legal].sort((a, b) => a.rank - b.rank)[0]!;
     case 'pointAvoidance':
       return heartsSaboteurChoose(ctx);
+    case 'pitch':
+      // Throws its tens and court cards at whatever trick is going.
+      return [...legal].sort((a, b) => (b.rank === 10 ? 15 : b.rank) - (a.rank === 10 ? 15 : a.rank))[0]!;
     case 'exactBid': {
       // The wrong way round: duck while the bid still needs tricks, take
       // everything once it is made.

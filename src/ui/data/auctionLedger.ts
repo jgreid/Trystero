@@ -4,7 +4,7 @@
 // rendering React. The component (AuctionLedger.tsx) reads these and paints
 // the cells; everything order/format-related lives here.
 
-import type { Call, SeatedCall, SeatIndex, Strain } from '../../core/types.js';
+import type { Call, Misere, SeatedCall, SeatIndex, Strain } from '../../core/types.js';
 
 const STRAIN_GLYPH: Record<Strain, string> = {
   clubs: '♣',
@@ -21,6 +21,12 @@ export interface CallLabel {
   readonly kind: Call['kind'];
 }
 
+/** A bid's name: 7♥, 3NT, or Five Hundred's "Misère" and "Open misère". */
+export function bidName(bid: { readonly level: number; readonly strain: Strain; readonly misere?: Misere | undefined }): string {
+  if (bid.misere === 'closed') return 'Misère';
+  if (bid.misere === 'open') return 'Open misère';
+  return `${bid.level}${STRAIN_GLYPH[bid.strain]}`;
+}
 /** How a game prints its bids (`AuctionProtocol.bidLabel`), when it is not level and strain. */
 export type BidLabel = (call: Extract<Call, { kind: 'bid' }>) => string;
 
@@ -28,6 +34,7 @@ export type BidLabel = (call: Extract<Call, { kind: 'bid' }>) => string;
 export function callLabel(call: Call, bidLabel?: BidLabel): CallLabel {
   switch (call.kind) {
     case 'bid':
+      if (call.misere) return { text: bidName(call), red: false, kind: 'bid' };
       if (bidLabel) return { text: bidLabel(call), red: false, kind: 'bid' };
       return { text: `${call.level}${STRAIN_GLYPH[call.strain]}`, red: RED_STRAINS.has(call.strain), kind: 'bid' };
     case 'pass':

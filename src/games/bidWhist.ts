@@ -77,7 +77,7 @@ export const bidWhist: GameDef = {
 
   // The six cards left after the deal are the kitty: server-only until the
   // bidder takes them.
-  initialHandState: ({ deck, dealer, dealt, houseRules, standing }) => {
+  initialHandState: ({ deck, dealer, dealt, houseRules, scores, targetScore }) => {
     const kitty = deck.slice(dealt, dealt + BID_WHIST_KITTY);
     if (kitty.length !== BID_WHIST_KITTY) throw new Error('bidWhist: no kitty');
     return {
@@ -94,7 +94,7 @@ export const bidWhist: GameDef = {
       },
       kitty,
       houseRules,
-      ...(standing ? { standing } : {}),
+      standing: { scores, target: targetScore },
     };
   },
 
