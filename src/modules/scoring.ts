@@ -29,6 +29,7 @@ import type {
   FinalizeMatchResult,
   HandScoreResult,
   HandState,
+  HouseRules,
   MatchAux,
   Partnerships,
   SeatIndex,
@@ -161,6 +162,16 @@ export const OH_HELL_EXACT_BONUS = 10;
 export const ohHellPayoff = (tricks: number, bid: number): number =>
   tricks + (tricks === bid ? OH_HELL_EXACT_BONUS : 0);
 
+/** Oh Hell's exact-only scoring (Blackout, Blob): 10 + the bid for taking exactly it, nothing for a miss. */
+export const exactOnlyPayoff = (tricks: number, bid: number): number => (tricks === bid ? OH_HELL_EXACT_BONUS + bid : 0);
+
+/** Romanian Whist's bonus for taking exactly the tricks bid. */
+export const ROMANIAN_EXACT_BONUS = 5;
+
+/** Romanian Whist: 5 + the bid for taking exactly it; a miss loses 1 for each trick over or under. */
+export const romanianWhistPayoff = (tricks: number, bid: number): number =>
+  tricks === bid ? ROMANIAN_EXACT_BONUS + bid : -Math.abs(tricks - bid);
+
 /** Wizard: hit = 20 + 10 × bid; miss = −10 × |took − bid| (no zero floor). */
 export const wizardPayoff = (tricks: number, bid: number): number =>
   tricks === bid ? 20 + 10 * bid : -10 * Math.abs(tricks - bid);
@@ -187,15 +198,15 @@ export function bidPayoffRange(
   return { min, max };
 }
 
-const bidPayoffStage = (
-  payoff: (tricks: number, bid: number) => number,
+export const bidPayoffStage = (
+  payoff: (tricks: number, bid: number, houseRules?: HouseRules) => number,
 ): ScoringStage =>
   (acc, state) => {
     const bids = readBids(state.bids);
     state.wonCards.forEach((wc, i) => {
       const took = tricksWon(wc);
       const bid = bids[i] ?? 0;
-      const score = payoff(took, bid);
+      const score = payoff(took, bid, state.houseRules);
       bump(acc.scores, i, score);
       bump(acc.raw, i, score);
       acc.breakdown[i] = { ...acc.breakdown[i], bid, tricks: took };
@@ -204,6 +215,7 @@ const bidPayoffStage = (
 
 export const ohHellBidPayoff: ScoringStage = bidPayoffStage(ohHellPayoff);
 export const wizardBidPayoff: ScoringStage = bidPayoffStage(wizardPayoff);
+export const romanianWhistBidPayoff: ScoringStage = bidPayoffStage(romanianWhistPayoff);
 
 // ─── Partnership scoring (Spades) ───────────────────────────────────────────
 //

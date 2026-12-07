@@ -123,8 +123,8 @@ export function HandSummaryModal({
         <SeatHeader playerNames={playerNames} seats={seats} />
 
         {gameId === 'sloppySeconds' && <SuitsBreakdown result={result} />}
-        {gameId === 'ohHell' && <BidTookRows result={result} />}
-        {gameId === 'wizard' && <BidTookDiffRows result={result} />}
+        {(gameId === 'ohHell' || gameId === 'contractWhist') && <BidTookRows result={result} />}
+        {(gameId === 'wizard' || gameId === 'romanianWhist') && <BidTookDiffRows result={result} />}
         {gameId === 'hearts' && <HeartsBreakdown result={result} match={match} playerNames={playerNames} />}
         {gameId === 'spades' && (
           <SpadesBreakdown result={result} match={match} playerNames={playerNames} />

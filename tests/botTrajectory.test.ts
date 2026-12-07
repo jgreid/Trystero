@@ -314,6 +314,31 @@ const GOLDEN: Record<string, string> = {
   'ui fiveHundred tactician': '559d898d',
   'ui fiveHundred random': 'd63f2f1b',
   'ui fiveHundred saboteur': '6a9ef8b5',
+  // Romanian Whist and Contract Whist, recorded 2026-12-07 when the games
+  // shipped. Romanian Whist's first hand is one card each, so drivers that
+  // differ only in card play coincide on it.
+  'fixtures contractWhist random': '14785550',
+  'fixtures contractWhist saboteur+tactician': 'efb9d800',
+  'fixtures contractWhist specialist': '97c00f03',
+  'fixtures contractWhist tactician': '97c00f03',
+  'fixtures romanianWhist random': '4daa60f7',
+  'fixtures romanianWhist saboteur+tactician': 'c69c5c14',
+  'fixtures romanianWhist specialist': 'c69c5c14',
+  'fixtures romanianWhist tactician': 'c69c5c14',
+  'tournament contractWhist random': '6e30d7f5',
+  'tournament contractWhist saboteur': 'c1fe5c3e',
+  'tournament contractWhist specialist': '5fd2369b',
+  'tournament contractWhist tactician': '5fd2369b',
+  'tournament romanianWhist random': '4997c87f',
+  'tournament romanianWhist saboteur': '4997c87f',
+  'tournament romanianWhist specialist': '2c0cfb18',
+  'tournament romanianWhist tactician': '2c0cfb18',
+  'ui contractWhist random': '246c97ff',
+  'ui contractWhist saboteur': '5c914a37',
+  'ui contractWhist tactician': 'b94e7092',
+  'ui romanianWhist random': '253b0aa2',
+  'ui romanianWhist saboteur': '253b0aa2',
+  'ui romanianWhist tactician': '1e11e501',
 };
 
 // ─── Every driver gives a bid-less bot the same hook-aware default (C4) ─────

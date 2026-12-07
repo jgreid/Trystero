@@ -38,7 +38,8 @@ were removed; numbering starts at 3 so CHANGELOG references stay valid.*
   and hibernation, so a Worker restart no longer drops a live table.
 - CI is green on every job; the bench gate last ran by hand on 2026-12-05
   with all 23 rows on their baselines, and gained six rows for Knockout Whist,
-  Ninety-Nine and Five Hundred (29 rows, one CI job per game); the toolchain is
+  Ninety-Nine and Five Hundred, then four for Romanian Whist and Contract Whist
+  (33 rows, one CI job per game); the toolchain is
   current (ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4, TypeScript 7,
   zod 4, Node 22/24).
 
@@ -431,10 +432,12 @@ game PR second.
 
 - **Five Hundred** — **shipped** 2026-12-05 (wire v7): the auction where a
   pass is final, the kitty, the joker over the bowers, Avondale scoring, only
-  a made bid wins. Open: misère (the bidder plays alone; its partner sits the
-  hand out, which the unequal-deal seam could carry), the joker leader naming
-  a suit in no-trumps, and bidding to the match score (the bots see only the
-  hand, so they bid for the best hand score).
+  a made bid wins. Misère, open misère and the joker leader naming a suit at
+  no-trumps **shipped** 2026-12-07 (wire v9). Open: bidding to the match
+  score (the bots see only the hand, so they bid for the best hand score).
+- **Romanian Whist and Contract Whist** — **shipped** 2026-12-07 on Oh Hell's
+  series pieces (a hand-count match, the hook). Open for Romanian Whist: the
+  streak bonuses and the blind or forehead one-card hands some tables play.
 - **Knockout Whist / variable seat count** — Phase 1 **shipped** (unequal
   deals, Knockout Whist at four, dog's life on; wire v5). Balance pass
   2026-12-05: a tie for most tricks turns trump (the tied seat that won a

@@ -10,7 +10,7 @@ import type { GameId } from './gameCatalog.js';
 import { SUIT_SYM, rankLabel } from './cardLabels.js';
 
 const STRAIN: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠', notrump: 'NT' };
-const EXACT_BID: ReadonlySet<GameId> = new Set<GameId>(['ohHell', 'wizard', 'ninetyNine']);
+const EXACT_BID: ReadonlySet<GameId> = new Set<GameId>(['ohHell', 'wizard', 'ninetyNine', 'romanianWhist', 'contractWhist']);
 
 export interface StoryInput {
   readonly gameId: GameId;

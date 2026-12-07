@@ -77,6 +77,8 @@ import {
   knockoutWhist,
   ninetyNine,
   fiveHundred,
+  romanianWhist,
+  contractWhist,
 } from '../src/games/index.js';
 import type { GameDef, HandState, SeatIndex } from '../src/core/types.js';
 import { makeMatch } from '../src/core/engine.js';
@@ -291,6 +293,12 @@ const NINETYNINE_TACT_TARGET_PCT = 46.6;
 const NINETYNINE_FCST_TARGET_PCT = 51.9;
 const FIVEHUNDRED_TACT_TARGET_PCT = 99.5;
 const FIVEHUNDRED_FCST_TARGET_PCT = 64.2;
+// Romanian Whist and Contract Whist rows (2026-12-07): likewise. Both draw the
+// hand number over the whole series (24 and 13 hands).
+const ROMANIAN_TACT_TARGET_PCT = 41.8;
+const ROMANIAN_FCST_TARGET_PCT = 34.7;
+const CONTRACT_TACT_TARGET_PCT = 44.2;
+const CONTRACT_FCST_TARGET_PCT = 37.6;
 
 const rows: readonly Row[] = [
   // Tactician vs 3×Random
@@ -322,6 +330,9 @@ const rows: readonly Row[] = [
   // Random pair on 99.5 % of hands, so this row is only a tripwire for a bot
   // that stops bidding or playing sensibly; the Forecaster row measures drift.
   { id: 'FiveHundred: Tactician vs Random', def: fiveHundred,   seatZero: tacticianBot, partner: tacticianBot, others: randomBot, targetPct: FIVEHUNDRED_TACT_TARGET_PCT },
+  // The ids avoid "Whist:" so `--only=Whist:` stays Cutthroat Whist.
+  { id: 'Romanian: Tactician vs Random', def: romanianWhist, seatZero: tacticianBot, others: randomBot, targetPct: ROMANIAN_TACT_TARGET_PCT, handCycle: 24 },
+  { id: 'Contract: Tactician vs Random', def: contractWhist, seatZero: tacticianBot, others: randomBot, targetPct: CONTRACT_TACT_TARGET_PCT, handCycle: 13 },
 
   // Forecaster vs 3×Tactician — port-improvement-not-bug per STAGE2_PLAN bucket 2.
   // The four SS known deltas were re-set 2026-12-05 to the gate's pooled means
@@ -336,6 +347,8 @@ const rows: readonly Row[] = [
   { id: 'Knockout: Forecaster vs Tactician', def: knockoutWhist, seatZero: forecasterBot, others: tacticianBot, targetPct: KNOCKOUT_FCST_TARGET_PCT, handCycle: 7 },
   { id: 'NinetyNine: Forecaster vs Tactician', def: ninetyNine,  seatZero: forecasterBot, others: tacticianBot, targetPct: NINETYNINE_FCST_TARGET_PCT },
   { id: 'FiveHundred: Forecaster vs Tactician', def: fiveHundred, seatZero: forecasterBot, partner: forecasterBot, others: tacticianBot, targetPct: FIVEHUNDRED_FCST_TARGET_PCT },
+  { id: 'Romanian: Forecaster vs Tactician', def: romanianWhist, seatZero: forecasterBot, others: tacticianBot, targetPct: ROMANIAN_FCST_TARGET_PCT, handCycle: 24 },
+  { id: 'Contract: Forecaster vs Tactician', def: contractWhist, seatZero: forecasterBot, others: tacticianBot, targetPct: CONTRACT_FCST_TARGET_PCT, handCycle: 13 },
 
   // Strategist vs 3×Tactician. The targets were measured at v3.0's full
   // adaptive budget, so they only gate meaningfully under `--strategist=full`
@@ -445,7 +458,7 @@ function runLegacy(N: number, strict: boolean): void {
 // tolerance absorbs the rest: (a) the baseline is itself an estimate (SE
 // ≈ 0.8-1.3pp per share row at 1500 hands, ≈ 7 pts/board for Bridge), so after a
 // behaviour-neutral change that reshuffles trajectories the new-minus-baseline
-// difference has SE ≈ √2·SE; and (b) twenty-nine rows are tested at once. With a
+// difference has SE ≈ √2·SE; and (b) some thirty rows are tested at once. With a
 // 3pp tolerance a share row fails only when |observed − baseline| > 1.96·SE +
 // 3pp ≈ 3.2 SEs of the difference (p ≈ 0.0015 per row, ≈ 4 % for the whole
 // table) — while any real shift beyond ~5-6pp is caught. An unchanged code
@@ -519,6 +532,12 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   'NinetyNine: Forecaster vs Tactician': 51.9, // SE 1.24; per seed 53.1 / 50.0 / 52.7
   'FiveHundred: Tactician vs Random': 99.5, // SE 0.19; per seed 99.8 / 99.6 / 99.0
   'FiveHundred: Forecaster vs Tactician': 64.2, // SE 1.18; per seed 62.7 / 63.2 / 66.6
+  // Recorded 2026-12-07 (same N, seeds and budget), the first rows for Romanian
+  // Whist and Contract Whist; both draw the hand number over the whole series.
+  'Romanian: Tactician vs Random': 41.8, // per seed 43.6 / 43.0 / 38.7
+  'Romanian: Forecaster vs Tactician': 34.7, // per seed 35.0 / 35.5 / 33.6
+  'Contract: Tactician vs Random': 44.2, // per seed 44.8 / 45.4 / 42.5
+  'Contract: Forecaster vs Tactician': 37.6, // per seed 39.4 / 38.2 / 35.2
 };
 
 /**

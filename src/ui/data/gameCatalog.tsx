@@ -19,6 +19,8 @@ import {
   ninetyNine,
   fiveHundred,
   ohHell,
+  romanianWhist,
+  contractWhist,
   sloppySeconds,
   spades,
   whist,
@@ -407,6 +409,52 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '05', text: 'Reach 500 by making a bid to win: defending stops at 490. Fall to −500 and you lose.' },
     ],
   },
+  romanianWhist: {
+    id: 'romanianWhist',
+    def: romanianWhist,
+    era: '—',
+    tagline: 'One card to eight and back. Every miss costs.',
+    renderIntro: ({ name, emphasis }) => (
+      <>
+        {name('Romanian Whist')} is Romania's national card game: bid the{' '}
+        {emphasis('exact')} tricks you will take, from nervy one-card hands up
+        to eight cards with no trump at all. A trick too many hurts as much as
+        a trick too few, and you must trump when you cannot follow.
+      </>
+    ),
+    concepts: [
+      { num: '01', text: '32 cards, ace down to seven. Four hands of 1 card each, then 2, 3, up to 7, four hands of 8, and back down to four hands of 1.' },
+      { num: '02', text: 'The next card is turned up: its suit is trump. The eight-card hands use the whole pack and have no trump.' },
+      {
+        num: '03',
+        text: "Each player bids their exact tricks. Dealer bids last and can't make the bids total to hand size (the hook).",
+      },
+      { num: '04', text: 'Follow suit if you can. If you cannot, you must play a trump if you have one.' },
+      { num: '05', text: 'Exact bid: 5 points plus the bid. A miss: −1 for every trick over or under. Highest total after the last hand wins.' },
+    ],
+  },
+  contractWhist: {
+    id: 'contractWhist',
+    def: contractWhist,
+    era: '1930s',
+    tagline: 'Seven down to one and back. Nominate your tricks.',
+    renderIntro: ({ name, emphasis }) => (
+      <>
+        {name('Contract Whist')} is the British pub and family game of{' '}
+        {emphasis('nominating')} your tricks: thirteen quick hands, seven cards
+        down to one and back up. A point a trick, ten more for calling it
+        exactly, and the dealer is never allowed to make the sums come out.
+      </>
+    ),
+    concepts: [
+      { num: '01', text: '7 cards each, then 6, down to 1, and back up to 7. The next card of the deck is turned up: its suit is trump.' },
+      {
+        num: '02',
+        text: "Each player bids their exact tricks before play. Dealer bids last and can't make the bids total to hand size.",
+      },
+      { num: '03', text: '1 point a trick, plus 10 for taking exactly your bid. Highest total after the last hand wins.' },
+    ],
+  },
 };
 
 /**
@@ -431,6 +479,8 @@ export const GAME_ORDER: readonly GameId[] = [
   'knockoutWhist',
   'ninetyNine',
   'fiveHundred',
+  'romanianWhist',
+  'contractWhist',
 ] as const;
 
 /**
@@ -456,4 +506,6 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   knockoutWhist: 'tricks',
   ninetyNine: 'tricks',
   fiveHundred: 'tricks',
+  romanianWhist: 'tricks',
+  contractWhist: 'tricks',
 };

@@ -313,6 +313,12 @@ export interface CardRanking {
    * the suit led, and wins any trick it is played to). Absent: none.
    */
   readonly trumpWhenNoTrump?: Suit;
+  /**
+   * A player who cannot follow suit must play a trump if they hold one
+   * (Romanian Whist). The legal-move rule enforces it; this flag lets card
+   * memory read a plain discard as showing out of trumps as well.
+   */
+  readonly mustTrumpWhenVoid?: boolean;
 }
 
 export const STANDARD_RANKING: CardRanking = Object.freeze({
@@ -752,7 +758,7 @@ export type BiddingProtocol = {
    * re-running the whole scoring pipeline. Mirrors the math in ohHellBidPayoff
    * / wizardBidPayoff.
    */
-  readonly payoff: (tricks: number, bid: number) => number;
+  readonly payoff: (tricks: number, bid: number, houseRules?: HouseRules) => number;
   /**
    * Blind bidding: the bid a seat makes when it bids before looking (Spades:
    * 0, a blind nil). The def's `initialHandState` says who is offered it

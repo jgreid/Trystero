@@ -179,6 +179,45 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     ],
   },
 
+  romanianWhist: {
+    history:
+      'In Romania this is simply Whist, the country’s everyday card game, played at home, on trains and in organised competitions; abroad it is called Romanian Whist to tell it from the English game. It belongs to the Oh Hell family of exact-bidding games. Andrei Georgescu and Dudu Danet’s book of rules and strategy (2000) is the reference Romanian clubs use.',
+    standard:
+      'Three to six players, eight cards of the pack per player (32 cards for four). Hands grow from one card to eight and shrink back to one, with the one-card and eight-card hands each dealt once per player: 24 hands for four. A card is turned for trump; eight-card hands have none. The dealer bids last and may not make the bids add up. A player who cannot follow suit must trump. An exact bid scores 5 plus the bid; a miss loses 1 a trick over or under.',
+    differences: [],
+    variants: [
+      'Eights first: the eight-card hands at the start and end, the one-card hands in the middle (an option in Settings).',
+      'A short game with one hand of each size (a match length here).',
+      'Every size dealt once per player (1, 1, 1, 1, 2, 2, 2, 2 and so on), the competition series.',
+      'Streak bonuses: 10 points for five exact bids in a row, or 30 for ten, and penalties for runs of misses.',
+      'One-card hands played blind, or with the card held to the forehead so that you see every card but your own.',
+      'Triangular scoring, where bigger bids and bigger misses count for more.',
+    ],
+    sources: [
+      { title: 'Romanian Whist (pagat.com)', url: 'https://www.pagat.com/exact/romwhist.html', note: `The rules, the dealing series and the scoring variants. ${PAGAT}.` },
+      { title: 'Romanian whist (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Romanian_whist', note: 'Overview, streak bonuses and tie-breaks.' },
+    ],
+  },
+
+  contractWhist: {
+    history:
+      'Contract Whist, also called Nomination Whist, is the name Oh Hell goes by in Britain, where it has been a family and pub game since the 1930s. It has nothing to do with Contract Bridge beyond the idea of naming your tricks in advance. Played by the book it is Oh Hell’s seven-card series; what sets many British tables apart are rotating trumps and exact-only scoring, both options here.',
+    standard:
+      'As Peter Arnold’s Chambers Card Games gives it: thirteen hands, seven cards each down to one and back up to seven. A card is turned for trump. Everyone bids in turn; the dealer, last, may not make the bids add up to the number of tricks. 1 point a trick plus 10 for making your bid exactly; highest total after the last hand wins.',
+    differences: [],
+    variants: [
+      'Trumps in rotation: hearts, clubs, diamonds, spades, with no card turned (an option in Settings).',
+      'Only exact bids score: 10 plus the bid, nothing for a miss (an option in Settings). This is the scoring of Blackout and Blob.',
+      'The first half only: seven cards down to one (a match length here).',
+      'A no-trump hand added to the rotation.',
+      'No restriction on the dealer’s bid.',
+    ],
+    sources: [
+      { title: 'Oh hell (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Oh_hell', note: 'The British game after Arnold’s Chambers Card Games (2011), with the rotating-trump variation.' },
+      { title: 'Oh Hell! (pagat.com)', url: 'https://www.pagat.com/exact/ohhell.html', note: `The family of games, British names and scoring systems. ${PAGAT}.` },
+    ],
+  },
+
   wizard: {
     history:
       'Ken Fisher of Ontario designed Wizard in 1984 as Oh Hell with eight extra cards, and it was first printed in 1986. U.S. Games Systems has published it since 1994; the German edition from Amigo (1996) made it a staple there, with world championships to match.',

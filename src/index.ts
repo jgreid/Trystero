@@ -21,6 +21,8 @@ export {
   ninetyNine,
   hearts,
   ohHell,
+  romanianWhist,
+  contractWhist,
   sloppySeconds,
   spades,
   whist,

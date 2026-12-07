@@ -69,7 +69,11 @@ src/
 │                         elimination
 │   ├── ninetyNine.ts   — three players (`seatCount: 3`, seat 3 an empty chair), bid by discard
 │                         (a `discard` pass), hidden bids, declare / reveal premiums
-│   └── fiveHundred.ts  — 43 cards with the joker, an auction, the kitty, Avondale scoring, win by a made bid
+│   ├── fiveHundred.ts  — 43 cards with the joker, an auction (misère and open misère included), the kitty,
+│   │                     Avondale scoring, win by a made bid
+│   ├── romanianWhist.ts — 32 cards, the 1 → 8 → 1 series, no trump on eight-card hands, trump when void,
+│   │                     5 + bid or minus the difference
+│   └── contractWhist.ts — the British Oh Hell: 7 → 1 → 7, trumps in rotation and exact-only scoring as house rules
 ├── bots/                — six general strategies + Bridge-specific engines
 │   ├── index.ts         — BOTS registry
 │   ├── types.ts         — BotStrategy / BotContext
@@ -436,8 +440,10 @@ The 3.1 content roadmap (Spades blind nil, Hearts variants, tournament
 realism, solver phases; Bridge matchpoints) is [`ROADMAP.md`](./ROADMAP.md)
 items 7–8. **Knockout Whist** (the eleventh game) shipped on a new engine
 seam for unequal deals, **Ninety-Nine** (the twelfth, three players) on
-an empty fourth chair (`GameDef.seatCount: 3`), and **Five Hundred** (the
-thirteenth: an auction, the kitty and the joker); tables of 5+ seats are Phase 2 of
+an empty fourth chair (`GameDef.seatCount: 3`), **Five Hundred** (the
+thirteenth: an auction, the kitty and the joker), and **Romanian Whist** and
+**Contract Whist** (two exact-bidding cousins of Oh Hell, built from its
+series pieces); tables of 5+ seats are Phase 2 of
 [`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md). See [`STAGE2_PLAN.md`](./docs/history/STAGE2_PLAN.md) and §10 of [`artifact/PROJECT.md`](./artifact/PROJECT.md) for the architectural rationale.
 
 ## Changelog

@@ -10,6 +10,59 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Romanian Whist and Contract Whist: two new games (2026-12-07)
+
+Two exact-bidding games that reuse what Oh Hell's series brought (a match
+counted in hands, the hook, a turned trump). Sixteen games in all.
+
+- **Romanian Whist** (`src/games/romanianWhist.ts`), as pagat.com gives it
+  for four: 32 cards (ace to seven); 24 hands, four of one card each, then
+  two to seven, four of eight, and back down; a turned trump, and none on
+  the eight-card hands, which deal the pack out; the hook; a player who
+  cannot follow suit must trump (`mustFollowLeadOrTrump`); an exact bid
+  scores 5 plus the bid, a miss loses a point a trick over or under. Match
+  lengths: 24 hands, or 15 (one hand of each size). House rule, off: "Eights
+  first", the 8-1-8 order pagat lists as reducing luck.
+- **Contract Whist** (`src/games/contractWhist.ts`), the British game after
+  Arnold's Chambers Card Games: 13 hands, seven cards down to one and back,
+  a turned trump, the hook, a point a trick plus 10 for the exact bid. By
+  the book that is Oh Hell's seven-card series under its British name, so
+  the two things British tables do differently are house rules, both off:
+  "Trumps in rotation" (hearts, clubs, diamonds, spades, no card turned) and
+  "Only exact bids score" (10 + the bid or nothing). Match lengths: 13 hands
+  or 7 (down only).
+- Seams: `BiddingProtocol.payoff` takes the hand's house rules, so the
+  Forecaster's bid chooser prices a bid under the scoring actually in force;
+  `CardRanking.mustTrumpWhenVoid` lets card memory (and so every
+  determinizing bot) read a plain discard as "no trumps either"; the match
+  runner's `MatchOptions.houseRules`. `Table` asks the def whether a game
+  has bids instead of listing game ids.
+- Measured (Lab, 60 matches, four Tacticians, 95% intervals; baselines
+  recorded). Romanian Whist: Random 14.4% ± 3.9%, Tactician 24.8% ± 4.7%,
+  Forecaster 32.4% ± 5.2% of hands; 4.3 ± 0.8 lead changes a match; the
+  dealer wins 21.3% of hands against 27.6% for the best seat (the hook),
+  evened out by 24 rotating deals. The Lab samples a match's opening hands,
+  which here are one card each, so its skill spread (18%) and replay luck
+  (100%) describe those hands only: with "Eights first" the same measures
+  read 31.7% and 17.5%. Contract Whist: Random 13.3% ± 3.7%, Tactician 28.1%
+  ± 4.9%, Forecaster 42.0% ± 5.4%; seat edge 0.6%; 2.7 ± 0.5 lead changes.
+  Bots hit their bid on 54% (Tactician) and 65% (Forecaster) of Romanian
+  Whist hands, 51% and 61% in Contract Whist (40 to 200 matches). The
+  Forecaster is the recommended opponent in Romanian Whist. The Tactician's
+  dedicated exact-bid style was tried for Romanian Whist and not kept (hit
+  rate 53.0% vs 54.1%, 200 matches).
+- Bench gate: four new rows (Romanian and Contract, Tactician vs Random and
+  Forecaster vs Tactician), 33 in all; the CI matrix runs them. The Spades,
+  Knockout, Five Hundred and Sloppy Seconds rows were re-run after this
+  review's rule changes and all sit inside their recorded baselines.
+- Bundle budgets: the reference-table worker 30 → 33 KB gz (31.4 now; it
+  carries the engine and every game, and went over with Five Hundred's
+  misère) and the Rules tab's sources chunk 8 → 10 (8.1 now). Both are lazy
+  and off the first-paint path; the main chunk is unchanged at 93%.
+- Tests: `tests/romanianContractWhist.test.ts` (20): both series and their
+  short forms, the trump rules, the duty to trump, card memory, both
+  scorings, both house rules, whole matches by every bot, the wire.
+
 ### Five Hundred: misère, open misère, and the joker's lead at no-trumps (2026-12-07)
 
 Canonical-rules review, against pagat.com's Australian four-player rules.
