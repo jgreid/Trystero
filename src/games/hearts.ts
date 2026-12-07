@@ -2,8 +2,10 @@
 // players simultaneously pass 3 cards in rotation: left, right, across, hold.
 // Holder of 2♣ leads first trick. Hearts can't be led until broken, and no point
 // cards (hearts or Q♠) may be played on the first trick. Each heart = 1 point,
-// Q♠ = 13. Shoot the moon: take all 26 → opponents each get 26. First to 100
-// LOSES — lowest score wins.
+// Q♠ = 13. Shoot the moon: take all 26 → opponents each get 26, or 26 comes off
+// the shooter's own score when adding would end the match against them
+// (modules/scoring.ts heartsMoonChoice). First to 100 LOSES — lowest score wins.
+// House rule: the jack of diamonds is worth −10 (Omnibus Hearts).
 
 import type { GameDef, HandPhase, PassDirection, PassingProtocol } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
@@ -15,7 +17,7 @@ import {
   noPointsOnFirstTrick,
 } from '../modules/legalMoves.js';
 import { holderOfTwoOfClubs } from '../modules/firstLeader.js';
-import { composeScoring, heartsPoints } from '../modules/scoring.js';
+import { composeScoring, heartsMoonChoice, heartsPoints, HEARTS_JACK_OF_DIAMONDS } from '../modules/scoring.js';
 import { freshPlayingPhase } from './phases.js';
 
 const heartsPassing: PassingProtocol = {
@@ -80,6 +82,17 @@ export const hearts: GameDef = {
   firstLeader: holderOfTwoOfClubs,
 
   scoring: composeScoring([heartsPoints]),
+  finalizeMatch: heartsMoonChoice,
+
+  houseRules: [
+    {
+      id: HEARTS_JACK_OF_DIAMONDS,
+      label: 'Jack of diamonds −10',
+      description:
+        'Omnibus Hearts: whoever takes the J♦ in a trick scores 10 points less for the hand. A moon is still the 13 hearts and the Q♠.',
+      default: false,
+    },
+  ],
 
   defaultTargetScore: 100,
   targetScorePresets: [50, 100, 200],
@@ -94,5 +107,5 @@ export const hearts: GameDef = {
   },
 
   rulesText:
-    "Avoid points. Each heart = 1, Q♠ = 13. Can't lead hearts until broken (unless hearts is all you hold), and no point cards may be played on the first trick (unless that's all you hold). Player with 2♣ leads first trick. Shoot the moon: take ALL 26 and opponents each get 26 instead. First to 100 LOSES. Pass 3 cards in rotation: L, R, A, hold.",
+    "Avoid points. Each heart = 1, Q♠ = 13. Can't lead hearts until broken (unless hearts is all you hold), and no point cards may be played on the first trick (unless that's all you hold). Player with 2♣ leads first trick. Shoot the moon: take ALL 26 and opponents each get 26 instead; if that would end the match with you behind, 26 comes off your own score instead. First to 100 LOSES. Pass 3 cards in rotation: L, R, A, hold.",
 };

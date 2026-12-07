@@ -457,6 +457,14 @@ export interface HandState {
    */
   readonly seatsInPlay?: SeatTuple<boolean>;
   /**
+   * The match's house rules, stamped on the hand at the deal when at least
+   * one is switched on (absent otherwise, and for a game that declares none),
+   * so a rule that acts after the deal (Hearts' jack of diamonds in the
+   * scoring, Spades' blind nil in the bidding) can read it from the hand.
+   * Public: every player knows the table's rules.
+   */
+  readonly houseRules?: HouseRules;
+  /**
    * The same deal's result at the other table, for a def that compares
    * against one (`GameDef.referenceTable`): stamped by the driver that dealt
    * the hand (`attachReferenceTable`), read by the def's scoring. SERVER-ONLY,

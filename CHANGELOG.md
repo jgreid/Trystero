@@ -10,6 +10,33 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Hearts: the shooter's choice, and the jack of diamonds as an option (2026-12-07)
+
+Canonical-rules review. The standard rule (pagat.com) lets a player who takes
+all 26 either add 26 to each opponent or take 26 off their own score; ours
+always added.
+
+- **The choice is made for the shooter.** Adding is the better play every
+  time but one: when it would end the match with the shooter not on the
+  lowest score. Then 26 comes off the shooter instead and the match goes on
+  (`heartsMoonChoice`, a `finalizeMatch` hook; the hand it happened in is on
+  `match.aux.moonOffOwn`). No extra tap, and nobody loses a match by shooting
+  the moon. The hand summary's ribbon and "hand" row say which happened.
+- **House rule "Jack of diamonds −10"** (Omnibus Hearts, off by default):
+  the J♦ takes 10 off whoever wins it; a moon is still the 13 hearts and
+  the Q♠. Settings → Game.
+- **A hand knows its house rules.** `HandState.houseRules` is stamped at the
+  deal when any rule is on (absent otherwise, so nothing changes for a
+  default match), which is how a scoring stage reads one. It is projected on
+  the seat and spectator views and restored by reconstruction: **wire v9**
+  (also the new `cutthroatWhist` game id).
+- "No points on the first trick" stays the default: Pagat lists it as a
+  variant, but it is what nearly every computer Hearts plays.
+- Lab (60 matches): Hearts matches its baseline, since the choice only
+  bites on a match's last hand.
+- Tests: `tests/hearts.test.ts` (the three moon cases, the rule's scoring,
+  the hand's rules on views and through reconstruction).
+
 ### Oh Hell and Wizard are series of hands of changing size (2026-12-07)
 
 Canonical-rules review (Jeff: "make the full changing-hand-size series the

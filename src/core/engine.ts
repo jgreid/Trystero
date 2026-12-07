@@ -134,6 +134,7 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     dealt++;
   }
 
+  const rules = match.houseRules ?? resolveHouseRules(def);
   const initial = def.initialHandState({
     deck,
     hands,
@@ -142,7 +143,7 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     handNumber,
     dealt,
     ...(match.aux !== undefined ? { aux: match.aux } : {}),
-    houseRules: match.houseRules ?? resolveHouseRules(def),
+    houseRules: rules,
   });
 
   // A def that deals straight into the `playing` phase (Whist; Hearts' every-4th
@@ -177,6 +178,8 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     // Bridge: stamp this board's vulnerability from the board number (absent for
     // games without it, so their HandState is byte-identical).
     ...(def.vulnerabilityForBoard ? { vulnerability: def.vulnerabilityForBoard(handNumber) } : {}),
+    // The table's house rules ride on the hand when any is on (see HandState.houseRules).
+    ...(Object.values(rules).some(Boolean) ? { houseRules: rules } : {}),
     // Unequal deals only (Knockout Whist, a three-player table): who is in this hand.
     ...(def.dealSizes || def.seatCount === 3 ? { seatsInPlay: inPlay } : {}),
     // A kitty only for a def that sets one aside (Five Hundred).

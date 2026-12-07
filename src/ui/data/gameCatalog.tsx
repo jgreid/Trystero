@@ -158,7 +158,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       },
       {
         num: '04',
-        text: 'Shoot the moon: take ALL 26 points and your opponents each get 26. First to 100 LOSES; lowest wins.',
+        text: 'Shoot the moon: take ALL 26 points and your opponents each get 26. If that would end the match with you behind, 26 comes off your own score instead. First to 100 LOSES; lowest wins.',
       },
     ],
   },

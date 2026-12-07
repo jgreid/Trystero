@@ -103,10 +103,10 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
       'Thirteen cards each; pass three left, right, across, then hold; the 2♣ leads; hearts cannot be led until one has been discarded; each heart is 1 and the Q♠ 13; the game ends when someone reaches 100 and the lowest score wins. A player who takes all 26 chooses: 26 off their own score, or 26 on everyone else’s.',
     differences: [
       'No points on the first trick. Pagat lists this as a variant; it is the rule most computer versions play, and ours.',
-      'Shooting the moon always adds 26 to the other three; the standard rule gives the shooter the choice of taking 26 off instead.',
+      'The shooter’s choice is made for you: 26 goes on the other three unless that would end the match with you behind, when it comes off your own score. That is the only time taking it off is the better play.',
     ],
     variants: [
-      'Omnibus Hearts: the J♦ is worth minus 10 to whoever takes it.',
+      'Omnibus Hearts: the J♦ is worth minus 10 to whoever takes it. Offered here under Settings, Game.',
       'Shooting the sun: taking all thirteen tricks, often scored as 52.',
       'The Q♠ breaks hearts.',
       'Black Maria, the British three-player form, and Spot Hearts, where hearts score their pips.',

@@ -79,8 +79,15 @@ export interface Vulnerability {
  *       `takeBackAnswer` from the client, an optional `takeBack` on `state`
  *       and `welcome`, the `take-back-unavailable` error. A v7 server would
  *       reject the new messages, so a v7 client reloads.
+ *   v9: the canonical-rules review (2026-12-07). Several games' default rules
+ *       changed under the same game id (Whist is a partnership game; Oh Hell
+ *       and Wizard are series of hands of changing size, Wizard's dealer
+ *       names trump on a turned Wizard; Hearts, Spades, Knockout Whist, Five
+ *       Hundred and Sloppy Seconds follow), `cutthroatWhist` is a new game
+ *       id, and the views carry an optional `houseRules`. A v8 client would
+ *       score and size these hands by the old rules, so it reloads.
  */
-export const WIRE_VERSION = 8 as const;
+export const WIRE_VERSION = 9 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -198,6 +205,8 @@ export interface PlayerView {
   readonly maker?: SeatIndex | null;
   /** Knockout Whist: who was dealt into this hand; absent when every seat plays. */
   readonly seatsInPlay?: SeatTuple<boolean>;
+  /** The table's house rules, when any is on (wire v9); public. */
+  readonly houseRules?: HouseRules;
   /** Bid-by-discard (Ninety-Nine): whose bids are still secret (public flags). `bids` is null for those seats, except your own. */
   readonly hiddenBids?: SeatTuple<boolean>;
   /** Bid-by-discard: bid-cards you may see — your own, the declarer's or revealer's, and everyone's once the hand is scored; null otherwise. */
@@ -256,6 +265,8 @@ export interface SpectatorView {
   readonly maker?: SeatIndex | null;
   /** Knockout Whist: who was dealt into this hand (absent when every seat plays). */
   readonly seatsInPlay?: SeatTuple<boolean>;
+  /** The table's house rules, when any is on (wire v9); public. */
+  readonly houseRules?: HouseRules;
   /** Bid-by-discard: whose bids are still secret; `bids` and `discards` are null for those seats. */
   readonly hiddenBids?: SeatTuple<boolean>;
   readonly discards?: SeatTuple<readonly Card[] | null>;

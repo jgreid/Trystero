@@ -880,7 +880,20 @@ export const bridgeImpScoring: ScoringStage = (acc, state) => {
   }
 };
 
-/** Hearts: 1 point per heart, 13 for Q♠; shooting the moon flips scores. */
+/** House rule id (Hearts): the jack of diamonds takes 10 points off its taker's score (Omnibus Hearts). */
+export const HEARTS_JACK_OF_DIAMONDS = 'jackOfDiamonds';
+/** What the jack of diamonds is worth to whoever takes it, under that rule. */
+export const HEARTS_JACK_BONUS = -10;
+/** Every heart and the Q♠. */
+export const HEARTS_MOON = 26;
+
+/**
+ * Hearts: 1 point per heart, 13 for Q♠. Shooting the moon (all 26): the
+ * shooter scores 0 and everyone else 26; the shooter's other choice, 26 off
+ * their own score, is made in `heartsMoonChoice`, where the match's scores are
+ * known. With the jack-of-diamonds house rule on the hand, the J♦ is worth
+ * −10 to its taker, moon or no moon.
+ */
 export const heartsPoints: ScoringStage = (acc, state) => {
   const pts = state.wonCards.map((wc) => {
     let s = 0;
@@ -890,38 +903,57 @@ export const heartsPoints: ScoringStage = (acc, state) => {
     }
     return s;
   });
+  const jackRule = state.houseRules?.[HEARTS_JACK_OF_DIAMONDS] === true;
+  const jackOf = (i: number): boolean =>
+    jackRule && (state.wonCards[i]?.some((c) => c.suit === 'diamonds' && c.rank === 11) ?? false);
 
-  const shooter = pts.findIndex((p) => p === 26);
-  if (shooter >= 0) {
-    pts.forEach((_, i) => {
-      const adjusted = i === shooter ? 0 : 26;
-      bump(acc.scores, i, adjusted);
-      bump(acc.raw, i, pts[i] ?? 0);
-      acc.breakdown[i] = {
-        ...acc.breakdown[i],
-        hearts: state.wonCards[i]?.filter((c) => c.suit === 'hearts').length ?? 0,
-        queen: state.wonCards[i]?.some((c) => c.suit === 'spades' && c.rank === 12) ?? false,
-        // Report the SCORED value (shooter 0, everyone else 26), not the raw
-        // capture — the summary modal reads `points` for its number+colour, and
-        // the shooter takes 0 while the table takes 26. Raw capture stays in acc.raw.
-        points: adjusted,
-        shotTheMoon: i === shooter,
-      };
-    });
-    acc.shotTheMoon = shooter as SeatIndex;
-    return;
-  }
+  const shooter = pts.findIndex((p) => p === HEARTS_MOON);
   pts.forEach((p, i) => {
-    bump(acc.scores, i, p);
+    const jack = jackOf(i);
+    const base = shooter >= 0 ? (i === shooter ? 0 : HEARTS_MOON) : p;
+    const points = base + (jack ? HEARTS_JACK_BONUS : 0);
+    bump(acc.scores, i, points);
     bump(acc.raw, i, p);
     acc.breakdown[i] = {
       ...acc.breakdown[i],
       hearts: state.wonCards[i]?.filter((c) => c.suit === 'hearts').length ?? 0,
       queen: state.wonCards[i]?.some((c) => c.suit === 'spades' && c.rank === 12) ?? false,
-      points: p,
+      // After a moon this is the ADJUSTED hand score, not the raw capture: the
+      // summary reads `points` for its number and colour, and the shooter
+      // takes 0 while the table takes 26. Raw capture stays in acc.raw.
+      points,
+      ...(jackRule ? { jack } : {}),
+      ...(shooter >= 0 ? { shotTheMoon: i === shooter } : {}),
     };
   });
+  if (shooter >= 0) acc.shotTheMoon = shooter as SeatIndex;
 };
+
+/**
+ * Hearts' moon, as a `GameDef.finalizeMatch` hook: the shooter's choice.
+ *
+ * The standard rule lets a player who takes all 26 either add 26 to everyone
+ * else or take 26 off their own score. Adding is right every time but one:
+ * when it would end the match (someone reaches the target) with the shooter
+ * not the winner. Then taking 26 off keeps the match alive, or wins it. The
+ * choice is made for the shooter on exactly that test, so nobody throws a won
+ * moon away by mis-tapping; `aux.moonOffOwn` records the hand it happened in
+ * for the summary.
+ */
+export function heartsMoonChoice(ctx: FinalizeMatchContext): FinalizeMatchResult {
+  const aux = ctx.aux ?? {};
+  const result = ctx.hand.phase.kind === 'scoring' ? ctx.hand.phase.result : null;
+  const shooter = result?.shotTheMoon;
+  if (shooter === undefined) return { aux };
+  const lowest = (scores: readonly number[]) => Math.min(...scores);
+  const ends = (scores: readonly number[]) => scores.some((s) => s >= ctx.targetScore);
+  const adding = ctx.cumulative;
+  // Not the end of the match, or the shooter wins it anyway: add 26 to the others.
+  if (!ends(adding) || adding[shooter] === lowest(adding)) return { aux };
+  // Otherwise 26 off the shooter's own score: undo the others' 26, charge the shooter −26.
+  const scoreDelta: SeatTuple<number> = [-HEARTS_MOON, -HEARTS_MOON, -HEARTS_MOON, -HEARTS_MOON];
+  return { aux: { ...aux, moonOffOwn: { hand: ctx.hand.handNumber, seat: shooter } }, scoreDelta };
+}
 
 /** SS: any positive-but-tiny hand score gets bumped to `floor`. */
 export const minimumFloor = (floor: number): ScoringStage =>

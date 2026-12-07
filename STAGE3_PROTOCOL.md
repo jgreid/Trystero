@@ -148,6 +148,15 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   `takeBackAnswer` from the client, an optional `takeBack` status on
   `welcome` and `state`, and the `take-back-unavailable` error. No v7 → v8
   shim: a v7 server would reject the new messages, so a v7 client reloads.
+- **v9** — the canonical-rules review (2026-12-07): several games' default
+  rules changed under the same game id (Whist is a partnership game scored in
+  odd tricks; Oh Hell and Wizard are series of hands of changing size and
+  count hands, and Wizard's dealer names trump through the `trumpSelection`
+  phase when a Wizard is turned; Hearts, Spades, Knockout Whist, Five Hundred
+  and Sloppy Seconds follow), `cutthroatWhist` is a new game id, and the
+  player and spectator views carry an optional, public `houseRules` (present
+  when any of the table's house rules is on). No v8 → v9 shim: a v8 client
+  would size and score these hands by the old rules, so it reloads.
 
 ## Schema validation
 
