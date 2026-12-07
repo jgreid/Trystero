@@ -122,9 +122,9 @@ describe('fallbackBid: shared bot-driver default', () => {
 
   it('is always legal for the Oh Hell dealer even when 0 is hook-forbidden (no wedge)', () => {
     // Drive Oh Hell bidding so the dealer (seat 0; firstBidder is dealer+1 = 1)
-    // faces hookForbidden === 0 — the first three bids sum to the hand size (7).
+    // faces hookForbidden === 0 — the first three bids sum to the hand size (10).
     let s = dealHand(ohHell, makeMatch(ohHell), mulberry32(1));
-    for (const bid of [3, 3, 1]) {
+    for (const bid of [4, 4, 2]) {
       if (s.phase.kind !== 'bidding') throw new Error('expected bidding');
       s = applyMove(ohHell, s, { kind: 'bid', seat: s.phase.bidder, bid });
     }

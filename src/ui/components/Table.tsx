@@ -124,7 +124,7 @@ export function Table({
   // Knockout Whist: a seat dealt no cards this hand is out.
   const isOut = (s: SeatIndex): boolean => hand.seatsInPlay !== undefined && !hand.seatsInPlay[s];
   const presenceAt = (seat: SeatIndex) => (presence ? { presence: presence[seat] } : {});
-  const hasBidding = gameId === 'ohHell' || gameId === 'wizard' || gameId === 'spades' || gameId === 'ninetyNine';
+  const hasBidding = GAMES[gameId].bidding !== undefined || gameId === 'ninetyNine';
   // Ninety-Nine: three players. The next two seats in turn sit left and
   // right, and north is the empty chair (not drawn).
   const players = GAMES[gameId].seatCount === 3 ? 3 : 4;

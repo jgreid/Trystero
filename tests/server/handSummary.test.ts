@@ -14,7 +14,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InProcessServer, LocalClient, fillSeatsWithBots } from '../../src/server/index.js';
 import { tacticianBot } from '../../src/bots/index.js';
-import { whist } from '../../src/games/index.js';
+import { cutthroatWhist } from '../../src/games/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { WIRE_VERSION } from '../../src/wire/index.js';
 import type { ClientMessage, PlayerId, ServerMessage } from '../../src/wire/types.js';
@@ -31,7 +31,7 @@ type StateMsg = Extract<ServerMessage, { kind: 'state' }>;
 function table(opts: { handSummaryMs?: number; targetScore?: number; seed?: number } = {}) {
   const seed = opts.seed ?? 5;
   const server = new InProcessServer({
-    def: whist,
+    def: cutthroatWhist,
     rng: mulberry32(seed),
     targetScore: opts.targetScore ?? 30,
     ...(opts.handSummaryMs !== undefined ? { handSummaryMs: opts.handSummaryMs } : {}),
@@ -43,7 +43,7 @@ function table(opts: { handSummaryMs?: number; targetScore?: number; seed?: numb
       bot: tacticianBot,
       send: (msg: ClientMessage) => server.handle(msg),
       rng: mulberry32(seed + i * 17),
-      def: whist,
+      def: cutthroatWhist,
     }),
   );
   playerIds.forEach((playerId, i) => {
@@ -188,7 +188,7 @@ describe('InProcessServer: hand-summary pause', () => {
 describe('InProcessServer: hand-summary pause with server-side bot fill', () => {
   it('a lone human + 3 bots plays to completion through the pauses (real timers)', async () => {
     const server = new InProcessServer({
-      def: whist,
+      def: cutthroatWhist,
       rng: mulberry32(11),
       targetScore: 3,
       handSummaryMs: 5,
@@ -198,11 +198,11 @@ describe('InProcessServer: hand-summary pause with server-side bot fill', () => 
       bot: tacticianBot,
       send: (msg: ClientMessage) => server.handle(msg),
       rng: mulberry32(5),
-      def: whist,
+      def: cutthroatWhist,
     });
     server.connect('human-1', (msg: ServerMessage) => human.receive(msg));
     human.join();
-    const fill = fillSeatsWithBots(server, { def: whist, count: 3, seed: 42 });
+    const fill = fillSeatsWithBots(server, { def: cutthroatWhist, count: 3, seed: 42 });
     const deadline = Date.now() + 20_000;
     while (!server.isOver() && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 5));

@@ -293,10 +293,13 @@ describe('Spades engine smoke', () => {
 // Pick any legal move in any phase — sufficient for the smoke loop above.
 function chooseAnyLegal(state: HandState) {
   if (state.phase.kind === 'bidding') {
-    return { kind: 'bid' as const, seat: state.phase.bidder, bid: 3 };
+    const seat = state.phase.bidder;
+    // With the blind nil house rule on, a side far behind is offered one: this loop would look.
+    if (state.blind?.open[seat]) return { kind: 'bid' as const, seat, bid: 0, blind: 'look' as const };
+    return { kind: 'bid' as const, seat, bid: 3 };
   }
   if (state.phase.kind === 'passing') {
-    // Spades has no passing, so this never fires for the spades def.
+    // Only after a blind nil (the exchange), which this loop never bids.
     return null;
   }
   if (state.phase.kind === 'playing') {

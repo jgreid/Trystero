@@ -1,20 +1,43 @@
-// Hearts score breakdown: hearts count, Q♠ indicator, total points, and a
-// shot-the-moon ribbon when applicable.
+// Hearts score breakdown: hearts count, Q♠ indicator, the J♦ when that house
+// rule is on, total points, and a shot-the-moon ribbon when applicable. The
+// shooter's 26 normally lands on the other three; when that would have ended
+// the match against the shooter it came off their own score instead
+// (modules/scoring.ts heartsMoonChoice, recorded on `match.aux.moonOffOwn`),
+// and the ribbon and the "hand" row (`heartsHandRow`) say so.
 
-import type { HandScoreResult } from '../../../core/types.js';
+import type { HandScoreResult, MatchState, SeatIndex } from '../../../core/types.js';
+import { HEARTS_MOON } from '../../../modules/scoring.js';
 import { readBool, readNumber, Row, SEATS } from './primitives.js';
+
+/** The seat whose moon this hand came off their own score, if it did. */
+function moonOffOwnSeat(match: MatchState): SeatIndex | undefined {
+  const m = (match.aux as { readonly moonOffOwn?: { readonly hand: number; readonly seat: SeatIndex } } | undefined)
+    ?.moonOffOwn;
+  return m !== undefined && m.hand === match.handNumber ? m.seat : undefined;
+}
+
+/** This hand's points as they reached the match total. */
+export function heartsHandRow(result: HandScoreResult, match: MatchState): readonly number[] {
+  if (moonOffOwnSeat(match) === undefined) return result.handScores;
+  return result.handScores.map((s) => s - HEARTS_MOON);
+}
 
 export function HeartsBreakdown({
   result,
+  match,
   playerNames,
 }: {
   readonly result: HandScoreResult;
+  readonly match: MatchState;
   readonly playerNames: readonly [string, string, string, string];
 }) {
   const hearts = SEATS.map((s) => readNumber(result.breakdown[s], 'hearts'));
   const queens = SEATS.map((s) => readBool(result.breakdown[s], 'queen'));
   const points = SEATS.map((s) => readNumber(result.breakdown[s], 'points'));
   const shotSeat = SEATS.find((s) => readBool(result.breakdown[s], 'shotTheMoon'));
+  const offOwn = moonOffOwnSeat(match) !== undefined;
+  const jackRule = SEATS.some((s) => result.breakdown[s]?.['jack'] !== undefined);
+  const jacks = SEATS.map((s) => readBool(result.breakdown[s], 'jack'));
 
   return (
     <div className="mb-2 space-y-1">
@@ -23,11 +46,17 @@ export function HeartsBreakdown({
         label="queen"
         values={queens.map((q) => (q ? { text: 'Q♠', color: 'var(--t-red)' } : '—'))}
       />
+      {jackRule && (
+        <Row
+          label="jack"
+          values={jacks.map((j) => (j ? { text: 'J♦ −10', color: 'var(--t-gold-bright)' } : '—'))}
+        />
+      )}
       <Row
         label="points"
         values={points.map((p) => ({
           text: p === null ? '—' : String(p),
-          color: p === 0 ? 'var(--t-gold-bright)' : p && p >= 13 ? 'var(--t-red)' : 'var(--t-text)',
+          color: p !== null && p <= 0 ? 'var(--t-gold-bright)' : p && p >= 13 ? 'var(--t-red)' : 'var(--t-text)',
         }))}
         bold
       />
@@ -42,7 +71,8 @@ export function HeartsBreakdown({
             letterSpacing: '0.08em',
           }}
         >
-          ✦ {playerNames[shotSeat]} shot the moon — others +26
+          ✦ {playerNames[shotSeat]} shot the moon —{' '}
+          {offOwn ? '26 off their own score (adding 26 to the others would have ended the match)' : 'others +26'}
         </div>
       )}
     </div>

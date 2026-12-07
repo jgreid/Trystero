@@ -8,13 +8,13 @@ import {
   statsFor,
   type HandResult,
 } from '../src/ui/data/tournament.js';
-import { whist, bridgeImps, spades } from '../src/games/index.js';
+import { cutthroatWhist, bridgeImps, spades } from '../src/games/index.js';
 
 const seats = ['tactician', 'random', 'random', 'random'] as const;
 
 describe('tournament: sync run', () => {
   it('returns N results with valid winner shape', () => {
-    const results = runTournamentSync({ def: whist, seats, target: 5, seed: 7 });
+    const results = runTournamentSync({ def: cutthroatWhist, seats, target: 5, seed: 7 });
     expect(results).toHaveLength(5);
     for (const r of results) {
       expect(r.scores).toHaveLength(4);
@@ -32,8 +32,8 @@ describe('tournament: sync run', () => {
   });
 
   it('is deterministic given the same seed', () => {
-    const a = runTournamentSync({ def: whist, seats, target: 4, seed: 42 });
-    const b = runTournamentSync({ def: whist, seats, target: 4, seed: 42 });
+    const a = runTournamentSync({ def: cutthroatWhist, seats, target: 4, seed: 42 });
+    const b = runTournamentSync({ def: cutthroatWhist, seats, target: 4, seed: 42 });
     expect(a).toEqual(b);
   });
 
@@ -60,7 +60,7 @@ describe('tournament: chunked run', () => {
   it('resolves with target results when not aborted', async () => {
     const progress: number[] = [];
     const handle = runTournamentChunked(
-      { def: whist, seats, target: 50, seed: 1 },
+      { def: cutthroatWhist, seats, target: 50, seed: 1 },
       (completed) => progress.push(completed),
       10,
     );
@@ -72,7 +72,7 @@ describe('tournament: chunked run', () => {
   it('abort() resolves the promise with partial results', async () => {
     let handleRef: { abort(): void } | null = null;
     const handle = runTournamentChunked(
-      { def: whist, seats, target: 200, seed: 1 },
+      { def: cutthroatWhist, seats, target: 200, seed: 1 },
       () => {
         // Abort once the handle exists and at least one chunk has reported.
         handleRef?.abort();
@@ -88,7 +88,7 @@ describe('tournament: chunked run', () => {
 
   it('aborting after completion is a no-op', async () => {
     const handle = runTournamentChunked(
-      { def: whist, seats, target: 5, seed: 1 },
+      { def: cutthroatWhist, seats, target: 5, seed: 1 },
       () => undefined,
       10,
     );
@@ -101,7 +101,7 @@ describe('tournament: chunked run', () => {
 describe('tournament: stats', () => {
   it('reports valid win shares whose sum + ties equals N', () => {
     const results: readonly HandResult[] = runTournamentSync({
-      def: whist,
+      def: cutthroatWhist,
       seats,
       target: 20,
       seed: 99,

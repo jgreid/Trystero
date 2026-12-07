@@ -49,9 +49,15 @@ const BUDGETS: readonly Budget[] = [
   // network tab's deployed branch, which put it 0.01 KB over a 5 KB budget and
   // failed the deploy of 2026-12-05. Budget what the deploy builds.
   { pattern: /^SettingsModal-.*\.js$/, maxKbGz: 6, description: 'Settings modal (lazy)' },
+  // The hand summary (the scores table, the hand story, the recap): ~6 KB gz
+  // when it was split out of the main chunk (2026-12-07), which went from 66.1
+  // to 60 KB. Loaded when the first hand ends.
+  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 8, description: 'Hand summary (lazy)' },
   // History and sources for every game's Rules tab (data/gameSources.ts): prose,
-  // ~5 KB gz when it was added (2026-12-07). Loaded when the Rules tab opens.
-  { pattern: /^GameSourcesPanel-.*\.js$/, maxKbGz: 8, description: 'Rules tab history and sources (lazy)' },
+  // ~5 KB gz when it was added (2026-12-07), 8.1 with Romanian Whist and
+  // Contract Whist and the variants the canonical-rules review turned into
+  // options; it grows by ~0.5 KB a game. Loaded when the Rules tab opens.
+  { pattern: /^GameSourcesPanel-.*\.js$/, maxKbGz: 10, description: 'Rules tab history and sources (lazy)' },
   // 4.7 KB gz before the streak strip and friends-board wiring (2026-12-07), 6.6 after.
   { pattern: /^DailyApp-.*\.js$/, maxKbGz: 8, description: 'Daily Bridge board page (lazy)' },
   // ~2.6 KB gz when it was added (2026-12-07); loaded only with a lobby Worker.
@@ -75,8 +81,11 @@ const BUDGETS: readonly Budget[] = [
   { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 29, description: 'Bot Web Worker' },
   // The reference-table worker (Bridge's "other table" and field): the same
   // engine, games and bots as the bot worker, so it grows with it. ~25.7 KB gz
-  // with the bot kits split out (31.7 before).
-  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 30, description: 'Reference-table Web Worker' },
+  // with the bot kits split out (31.7 before). 31.4 after the canonical-rules
+  // review (2026-12-07: blind nil, misère and the named lead in the engine,
+  // two more games), budget 30 → 33. Every game's player-facing rules text
+  // rides along unused (~3 KB gz); moving it out of GameDef is the way back down.
+  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 33, description: 'Reference-table Web Worker' },
   // A game's bot kit (bots/botKits.ts): Bridge's bidder ~4.1 KB gz, Five
   // Hundred's ~1.9, Ninety-Nine's bid-by-discard ~2.1 (2026-12-05). Each is
   // emitted once per bundle that runs bots (main thread and both workers).

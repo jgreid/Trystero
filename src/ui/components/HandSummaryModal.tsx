@@ -12,7 +12,7 @@ import { BidTookDiffRows, BidTookRows } from './HandSummaryModal/BidBreakdowns.j
 import { FiveHundredBreakdown, fiveHundredHandRow } from './HandSummaryModal/FiveHundredBreakdown.js';
 import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
 import { HandRecap } from './HandSummaryModal/HandRecap.js';
-import { HeartsBreakdown } from './HandSummaryModal/HeartsBreakdown.js';
+import { HeartsBreakdown, heartsHandRow } from './HandSummaryModal/HeartsBreakdown.js';
 import { BlackMariaBreakdown } from './HandSummaryModal/BlackMariaBreakdown.js';
 import { ScoreRow, SeatHeader } from './HandSummaryModal/primitives.js';
 import { NinetyNineBreakdown } from './HandSummaryModal/NinetyNineBreakdown.js';
@@ -124,9 +124,9 @@ export function HandSummaryModal({
         <SeatHeader playerNames={playerNames} seats={seats} />
 
         {gameId === 'sloppySeconds' && <SuitsBreakdown result={result} />}
-        {gameId === 'ohHell' && <BidTookRows result={result} />}
-        {gameId === 'wizard' && <BidTookDiffRows result={result} />}
-        {gameId === 'hearts' && <HeartsBreakdown result={result} playerNames={playerNames} />}
+        {(gameId === 'ohHell' || gameId === 'contractWhist') && <BidTookRows result={result} />}
+        {(gameId === 'wizard' || gameId === 'romanianWhist') && <BidTookDiffRows result={result} />}
+        {gameId === 'hearts' && <HeartsBreakdown result={result} match={match} playerNames={playerNames} />}
         {gameId === 'spades' && (
           <SpadesBreakdown result={result} match={match} playerNames={playerNames} />
         )}
@@ -142,7 +142,9 @@ export function HandSummaryModal({
           values={
             gameId === 'fiveHundred'
               ? seats.map((s) => fiveHundredHandRow(result, match)[s]!)
-              : seats.map((s) => result.handScores[s])
+              : gameId === 'hearts'
+                ? seats.map((s) => heartsHandRow(result, match)[s]!)
+                : seats.map((s) => result.handScores[s])
           }
           highlight
         />

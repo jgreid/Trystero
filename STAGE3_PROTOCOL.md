@@ -154,6 +154,22 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   game whose play or scoring reads them after the deal (the match view has
   carried the same set since house rules shipped). No v8 → v9 shim: a v8
   client does not know the game, so it reloads.
+- **v10** — the canonical-rules review (2026-12-07): several games' default
+  rules changed under the same game id (Whist is a partnership game scored in
+  odd tricks; Oh Hell and Wizard are series of hands of changing size and
+  count hands, and Wizard's dealer names trump through the `trumpSelection`
+  phase when a Wizard is turned; Hearts, Spades, Knockout Whist, Five Hundred
+  and Sloppy Seconds follow), and `cutthroatWhist`, `romanianWhist` and
+  `contractWhist` are new game ids. The views' `houseRules` is present
+  whenever any of the table's house rules is on. Blind bidding (Spades' blind
+  nil): the `bid` move takes an optional `blind: 'declare' | 'look'`, and the
+  views carry an optional, public `blind` (`open`, `declared`, `behind` per
+  seat); a seat still `open` is sent an empty `hand` until it bids blind or
+  looks. Five Hundred: a bid call, the standing bid and the contract take an
+  optional `misere: 'closed' | 'open'`, and the `play` move an optional
+  `named` suit (the joker led at no-trumps names the suit to follow; absent,
+  the server takes the game's first choice). No v9 → v10 shim: a v9 client
+  would size and score these hands by the old rules, so it reloads.
 
 ## Schema validation
 

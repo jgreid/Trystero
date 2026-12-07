@@ -192,7 +192,7 @@ function forecasterChooseBid(ctx: BotContext): number {
     if (hookForbidden !== null && b === hookForbidden) continue;
     const samples = b === 0 && duckSamples.length > 0 ? duckSamples : huntSamples;
     let ev = 0;
-    for (const t of samples) ev += def.bidding.payoff(t, b);
+    for (const t of samples) ev += def.bidding.payoff(t, b, state.houseRules);
     ev /= samples.length;
     if (ev > bestEv) {
       bestEv = ev;

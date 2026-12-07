@@ -133,6 +133,7 @@ export const RECOMMENDED_BOT: Readonly<Record<GameId, SeatStrategyId>> = {
   // per-card heuristic, which barely beat Random). About 9 ms a decision.
   sloppySeconds: 'forecaster',
   whist: 'tactician',
+  cutthroatWhist: 'tactician',
   ohHell: 'tactician',
   hearts: 'tactician',
   wizard: 'tactician',
@@ -155,6 +156,8 @@ export const RECOMMENDED_BOT: Readonly<Record<GameId, SeatStrategyId>> = {
   // +0.092 ± 0.079 reward units a hand (about 4 points; 75 duplicate deals ×
   // 3 seatings, 2026-12-07), at roughly 18 ms a card.
   blackMaria: 'forecaster',
+  romanianWhist: 'forecaster',
+  contractWhist: 'tactician',
 };
 
 /**

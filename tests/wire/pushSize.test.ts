@@ -81,6 +81,7 @@ function measureMatch(def: GameDef, seed: number): PushStats {
 const MEASURED_MAX: Readonly<Record<string, number>> = {
   sloppySeconds: 7140,
   whist: 7138,
+  cutthroatWhist: 7265,
   ohHell: 4262,
   hearts: 7448,
   wizard: 4254,
@@ -93,6 +94,8 @@ const MEASURED_MAX: Readonly<Record<string, number>> = {
   ninetyNine: 4907,
   fiveHundred: 6357,
   blackMaria: 7893,
+  romanianWhist: 4459,
+  contractWhist: 4428,
 };
 
 describe('wire: largest server push stays under MAX_WIRE_BYTES (C8)', () => {

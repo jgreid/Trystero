@@ -17,6 +17,7 @@ type SpadesSeatBd = {
   readonly teamMade?: boolean;
   readonly nil?: boolean;
   readonly nilBonus?: number;
+  readonly blindNil?: boolean;
 };
 
 export function SpadesBreakdown({ result, match, playerNames }: SpadesBreakdownProps) {
@@ -41,7 +42,8 @@ export function SpadesBreakdown({ result, match, playerNames }: SpadesBreakdownP
           .filter((s) => (result.breakdown[s] as SpadesSeatBd | undefined)?.nil)
           .map((s) => {
             const ok = ((result.breakdown[s] as SpadesSeatBd | undefined)?.nilBonus ?? 0) > 0;
-            return `${playerNames[s]} nil ${ok ? '✓' : '✗'}`;
+            const blind = (result.breakdown[s] as SpadesSeatBd | undefined)?.blindNil === true;
+            return `${playerNames[s]} ${blind ? 'blind nil' : 'nil'} ${ok ? '✓ +' : '✗ −'}${blind ? 200 : 100}`;
           });
         const bagCount = bags?.[teamIdx];
         const parts = [
