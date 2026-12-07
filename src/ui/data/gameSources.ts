@@ -1,0 +1,331 @@
+// Where each game comes from and which rulebook our table follows: the
+// "History and sources" section of the Rules tab. One entry per game id:
+// a short history, the standard game our default is measured against, the
+// places our table still differs from it (kept honest: an entry leaves this
+// list when the default changes or the rule becomes an option), the popular
+// variants worth knowing, and the sources a player can read further.
+//
+// Every URL here was opened or returned by a search on 2026-12-07; the rule
+// claims are from the page cited first for that game unless a line says
+// otherwise. Loaded lazily with the Rules tab (its own chunk), never on the
+// first-paint path.
+
+import type { GameId } from '../../games/index.js';
+
+export interface GameSource {
+  readonly title: string;
+  readonly url: string;
+  /** What the reader will find there. */
+  readonly note: string;
+}
+
+export interface GameSourcesEntry {
+  /** Two or three sentences: where and when the game comes from. */
+  readonly history: string;
+  /** The standard game our default is measured against, in a sentence. */
+  readonly standard: string;
+  /** Where our table differs from that standard today. Empty when it does not. */
+  readonly differences: readonly string[];
+  /** Popular variants a table might know the game by. */
+  readonly variants: readonly string[];
+  readonly sources: readonly GameSource[];
+}
+
+const PAGAT = 'John McLeod’s pagat.com, the standard online reference for card game rules';
+
+const BRIDGE_SOURCES: readonly GameSource[] = [
+  {
+    title: 'Contract Bridge (pagat.com)',
+    url: 'https://www.pagat.com/auctionwhist/bridge.html',
+    note: 'The rules, with rubber, Chicago and duplicate scoring side by side.',
+  },
+  {
+    title: 'Laws of Duplicate Bridge (Wikipedia)',
+    url: 'https://en.wikipedia.org/wiki/Laws_of_Duplicate_Bridge',
+    note: 'The World Bridge Federation’s laws, 2017 edition, and where to read them.',
+  },
+  {
+    title: 'Bridge scoring (Wikipedia)',
+    url: 'https://en.wikipedia.org/wiki/Bridge_scoring',
+    note: 'Every bonus and penalty, and the IMP table.',
+  },
+  {
+    title: 'History of contract bridge (Wikipedia)',
+    url: 'https://en.wikipedia.org/wiki/History_of_contract_bridge',
+    note: 'From Biritch and Bridge-Whist through Auction Bridge to Contract.',
+  },
+  {
+    title: 'Rubber bridge (Wikipedia)',
+    url: 'https://en.wikipedia.org/wiki/Rubber_bridge',
+    note: 'The kitchen-table form: games, rubbers and scoring below the line.',
+  },
+];
+
+export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
+  whist: {
+    history:
+      'Classic Whist grew out of the older English game Ruff and Honours and was the serious card game of the 18th and 19th centuries; Edmond Hoyle’s 1742 treatise on it made his name a byword for rules. Bridge displaced it in the 20th century, though it is still played in Britain at whist drives.',
+    standard:
+      'Four players in two fixed partnerships, thirteen cards each, the dealer’s last card turned for trump. The side with more tricks scores one point for each trick over six; game is 5 points in Britain (often best of three, a rubber) and 7 in America.',
+    differences: [
+      'Our table has no partners: every player scores a point for every trick they take, first to 30.',
+      'There is no “book” of six: the standard game scores only the tricks above six.',
+    ],
+    variants: [
+      'Honours: 4 points for holding all four top trumps, 2 for three (many modern players leave them out).',
+      'Long Whist, played to 10.',
+      'A fixed rotation of trump suits instead of a turned card, usual at whist drives.',
+    ],
+    sources: [
+      { title: 'Whist (pagat.com)', url: 'https://www.pagat.com/whist/whist.html', note: `The rules as played today. ${PAGAT}.` },
+      { title: 'Whist (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Whist', note: 'History, and the family of games that came from it.' },
+      { title: 'Edmond Hoyle (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Edmond_Hoyle', note: 'The man behind “according to Hoyle”.' },
+      { title: 'The Whist group (pagat.com)', url: 'https://www.pagat.com/whist/', note: 'Whist’s relatives: Solo, Bid, Knockout, German and more.' },
+    ],
+  },
+
+  hearts: {
+    history:
+      'Hearts appeared at the end of the 19th century as one of a family of games where the aim is to avoid winning certain cards. The queen of spades and the passing of cards were later American additions; the version on most computers since the 1990s fixed the form most people now know.',
+    standard:
+      'Thirteen cards each; pass three left, right, across, then hold; the 2♣ leads; hearts cannot be led until one has been discarded; each heart is 1 and the Q♠ 13; the game ends when someone reaches 100 and the lowest score wins. A player who takes all 26 chooses: 26 off their own score, or 26 on everyone else’s.',
+    differences: [
+      'No points on the first trick. Pagat lists this as a variant; it is the rule most computer versions play, and ours.',
+      'Shooting the moon always adds 26 to the other three; the standard rule gives the shooter the choice of taking 26 off instead.',
+    ],
+    variants: [
+      'Omnibus Hearts: the J♦ is worth minus 10 to whoever takes it.',
+      'Shooting the sun: taking all thirteen tricks, often scored as 52.',
+      'The Q♠ breaks hearts.',
+      'Black Maria, the British three-player form, and Spot Hearts, where hearts score their pips.',
+    ],
+    sources: [
+      { title: 'Hearts (pagat.com)', url: 'https://www.pagat.com/reverse/hearts.html', note: `The standard American rules and their variants. ${PAGAT}.` },
+      { title: 'Hearts variations (pagat.com)', url: 'https://www.pagat.com/invented/hearts_vars.html', note: 'Readers’ variants, for a table that wants something new.' },
+      { title: 'Hearts (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Hearts_(card_game)', note: 'History, from Reversis to the computer age.' },
+    ],
+  },
+
+  spades: {
+    history:
+      'Spades was invented in the United States in the 1930s and stayed an American game until online card rooms carried it round the world in the mid-1990s. Online play also settled what had been a tangle of local rules into something close to a standard.',
+    standard:
+      'Partners, thirteen cards each, spades always trump. One round of bids, summed per side; 10 points a trick bid if made, minus that if not; overtricks are bags, and every ten bags cost 100. Nil is worth 100 either way, blind nil 200. First side to 500.',
+    differences: [
+      'No blind nil: a nil bid before looking at your cards, worth 200 either way, usually allowed only to a side at least 100 behind, with two cards exchanged between the partners.',
+    ],
+    variants: [
+      'Jokers and the “big” 2s as extra trumps.',
+      'Partners agreeing one bid between them, with a minimum of four.',
+      'Boston: a bonus for taking all thirteen tricks.',
+      'Games to 300 or 1000, and different bag penalties.',
+    ],
+    sources: [
+      { title: 'Spades (pagat.com)', url: 'https://www.pagat.com/auctionwhist/spades.html', note: `The standardised online rules, then the regional ones. ${PAGAT}.` },
+      { title: 'Spades (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Spades_(card_game)', note: 'History and a long catalogue of house rules.' },
+    ],
+  },
+
+  euchre: {
+    history:
+      'Euchre probably descends from Jucker, a game of Alsace, and reached the United States in the early 19th century. It was the country’s most popular card game for decades, and the joker was added to the pack in the 1850s for it. It is still the game of the American Midwest, Ontario, and parts of Britain and Australia.',
+    standard:
+      'Partners, 24 cards, five each, a card turned up. Order it up or pass; then name another suit or pass; if all pass again the hand is thrown in. Makers score 1 for three or four tricks and 2 for all five; euchred, the defenders score 2. A maker may go alone, without their partner, and scores 4 for all five tricks. Game is 10.',
+    differences: [
+      'No going alone yet.',
+      'Stick the dealer: if everyone passes twice our dealer must name a suit. The textbook rule throws the hand in; stick the dealer is the most popular variant.',
+    ],
+    variants: [
+      'Dealer’s partner must go alone to order up (Canada, England, Australia). Ours offers a milder cousin as an option: the dealer’s partner cannot order up at all.',
+      'A joker as the top trump (the “Benny”), usual in Britain.',
+      'Defending alone against a lone maker: 4 points for a euchre.',
+      'Buck Euchre and Bid Euchre, for players without partners or with an auction.',
+    ],
+    sources: [
+      { title: 'Euchre (pagat.com)', url: 'https://www.pagat.com/euchre/euchre.html', note: `The rules country by country. ${PAGAT}.` },
+      { title: 'Euchre (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Euchre', note: 'History, terms and regional play.' },
+    ],
+  },
+
+  ohHell: {
+    history:
+      'Oh Hell first appeared in London and New York in the 1930s and spread widely. Its name was thought improper, so the books call it Oh Pshaw, Blackout, Blob, Up and Down the River, Contract Whist and a dozen other things.',
+    standard:
+      'A series of hands of changing size: for four players ten cards each, down one a hand to a single card, then back up to ten. A card is turned for trump. Everyone bids in turn; the dealer, last, may not make the bids add up to the number of tricks (the hook). The most widespread scoring is 1 point a trick plus 10 for making your bid exactly; highest total after the last hand wins.',
+    differences: [
+      'Every hand is seven cards, and the match is a race to a target score rather than a fixed series of hands. A fixed seven-card hand is a listed variant.',
+      'Scoring is 10 a trick bid plus 10 when you make it, nothing when you miss. Pagat’s simplest scoring is 10 plus the bid; the most widespread also pays 1 for every trick, made or not.',
+    ],
+    variants: [
+      'Starting at one card and going up, or one way only.',
+      'No hook, or everyone bidding at once with fingers.',
+      'No trump on the hands that deal out the whole pack.',
+      'Losing points for a miss: 10 for every trick over or under.',
+    ],
+    sources: [
+      { title: 'Oh Hell! (pagat.com)', url: 'https://www.pagat.com/exact/ohhell.html', note: `The rules, eleven scoring systems and the variants. ${PAGAT}.` },
+      { title: 'Oh hell (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Oh_hell', note: 'History and names.' },
+      { title: 'Oh Pshaw (Bicycle)', url: 'https://bicyclecards.com/how-to-play/oh-pshaw/', note: 'The United States Playing Card Company’s rules.' },
+    ],
+  },
+
+  wizard: {
+    history:
+      'Ken Fisher of Ontario designed Wizard in 1984 as Oh Hell with eight extra cards, and it was first printed in 1986. U.S. Games Systems has published it since 1994; the German edition from Amigo (1996) made it a staple there, with world championships to match.',
+    standard:
+      'A 60-card pack: the usual 52, four Wizards and four Jesters. Round one deals one card each, round two two, until the pack runs out: fifteen rounds for four players. A card is turned for trump; a Jester means no trump, a Wizard lets the dealer choose, and the last round has none. Bid exactly: 20 plus 10 a trick if right, minus 10 for each trick out if wrong. Highest total wins.',
+    differences: [
+      'Every hand is seven cards, and the match is a race to a target score rather than fifteen rounds of one to fifteen cards.',
+      'When a Wizard is turned, our table makes the dealer’s longest suit trump instead of letting the dealer choose.',
+    ],
+    variants: [
+      'The dealer may not make the bids add up to the tricks (the hook, borrowed from Oh Hell; used in tournament play).',
+      'Hidden bids, revealed together.',
+      'Wizard Camelot and the Amigo editions, with extra special cards.',
+    ],
+    sources: [
+      { title: 'Wizard (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Wizard_(card_game)', note: 'History, the published rules and the editions.' },
+      { title: 'Wizard FAQ (U.S. Games Systems)', url: 'https://www.usgamesinc.com/Wizard-FAQ.html', note: 'The publisher’s rulings on the questions that come up.' },
+      { title: 'Oh Hell! (pagat.com)', url: 'https://www.pagat.com/exact/ohhell.html', note: 'The game Wizard was built on.' },
+    ],
+  },
+
+  knockoutWhist: {
+    history:
+      'Knockout Whist is a British game, often the first trick-taking game a child learns there, and sometimes just called Trumps. In North America it goes by Scrounge or Rat.',
+    standard:
+      'Two to seven players. Seven cards each, then six, down to one. The first trump is turned; after that whoever took most tricks chooses it, and tied players cut for the right. Take no tricks and you are out, except that the first player this happens to gets a dog’s life: one card next hand, played to any trick they like. The winner takes the last trick, or is the last one left.',
+    differences: [
+      'A tie for most tricks: the standard is a cut of the cards for the right to name trump. Ours turns a card for trump and gives the lead to the tied player who won a trick last (a cut handed one seat the final hand too often).',
+      'Every player has one dog’s life. In the standard game only the first player to take no tricks gets one (or several players, if they blank on the same hand).',
+    ],
+    variants: [
+      'No dog’s life at all.',
+      'The winner of a hand deals and leads the next.',
+      'Exchanging cards with the stock after trump is named.',
+    ],
+    sources: [
+      { title: 'Knock-Out Whist (pagat.com)', url: 'https://www.pagat.com/whist/kowhist.html', note: `The rules and variants. ${PAGAT}.` },
+      { title: 'The Whist group (pagat.com)', url: 'https://www.pagat.com/whist/', note: 'Where it sits among Whist’s relatives.' },
+    ],
+  },
+
+  diminishingWhist: {
+    history:
+      'A house game of this table: Knockout Whist’s shrinking deal with nobody knocked out, scored as plain Whist. It has no rulebook of its own; it was built to try hands that change size.',
+    standard: 'There is no outside standard. Its nearest relative with published rules is Knockout Whist.',
+    differences: [],
+    variants: ['Dealer keeps the trump card, as in Whist (an option in Settings; it favours the dealer heavily in short hands).'],
+    sources: [
+      { title: 'Knock-Out Whist (pagat.com)', url: 'https://www.pagat.com/whist/kowhist.html', note: 'The game this one borrows its deal from.' },
+      { title: 'Whist (pagat.com)', url: 'https://www.pagat.com/whist/whist.html', note: 'The game it borrows its scoring from.' },
+    ],
+  },
+
+  ninetyNine: {
+    history:
+      'David Parlett, the English games inventor and historian, devised Ninety-Nine in 1968 to be a good trick-taking game for exactly three players. It was first published in 1975 and he revised the rules in 1990. He has said he wishes he had called it Sphinx.',
+    standard:
+      'Three players, 36 cards, twelve each. Three cards laid aside are your bid: ♣ 3, ♥ 2, ♠ 1, ♦ 0. A point a trick; 10, 20 or 30 for making your bid, more the fewer who make it. Declaring is worth 30, revealing 60. The first deal has no trump; after that the number of players who made their bid last time sets it. Game is 100.',
+    differences: [
+      'Premiums are chosen with the discard, all at once, rather than offered in turn after the bids are laid aside.',
+      'A match is one game to 100. The standard adds 100 for each player who reaches it, and plays a rubber of three games.',
+    ],
+    variants: [
+      'The 1975 original: a joker added, and the last card turned for trump.',
+      'The declarer chooses trump.',
+      'Versions for two, four and five players.',
+    ],
+    sources: [
+      { title: 'Ninety-Nine (David Parlett)', url: 'https://parlettgames.uk/oricards/ninety9.html', note: 'The inventor’s own page: rules, strategy and how the game came about.' },
+      { title: 'Ninety-Nine (pagat.com)', url: 'https://www.pagat.com/exact/99.html', note: `The revised rules and the variants. ${PAGAT}.` },
+      { title: 'Ninety-nine (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Ninety-nine_(trick-taking_card_game)', note: 'History and editions.' },
+    ],
+  },
+
+  fiveHundred: {
+    history:
+      'Five Hundred was devised in the United States as Euchre with an auction, and the United States Playing Card Company copyrighted its rules in 1904. America moved on to Bridge; Australia adopted Five Hundred as its national card game, and packs with the extra cards for six players are still sold there.',
+    standard:
+      'Partners, 43 cards (the joker, and no 2s, 3s or black 4s), ten each and three in the kitty. Bid tricks and a suit, from 6♠ to 10 no-trumps; the winner takes the kitty. Joker, right bower, left bower are the top trumps. Bids score by the Avondale table; the defenders get 10 a trick; game is 500, reached by making a bid. There is no single official rulebook: tables differ on the joker, the auction and misère.',
+    differences: [
+      'No misère (a bid to lose every trick, playing alone: 250) or open misère (the same with your hand on the table: 500).',
+      'At no-trumps the joker cannot be led with a suit named; it can only be played when you are out of the suit led.',
+    ],
+    variants: [
+      'The American auction, one bid each, against the Australian, where you may keep bidding until you pass.',
+      'The declarer’s partner sitting out certain contracts.',
+      'Three-, five- and six-player games with a smaller or larger pack.',
+    ],
+    sources: [
+      { title: 'Five Hundred (pagat.com)', url: 'https://www.pagat.com/euchre/500.html', note: `The Australian and American rules and the points tables disagree on. ${PAGAT}.` },
+      { title: '500 (Wikipedia)', url: 'https://en.wikipedia.org/wiki/500_(card_game)', note: 'History, and the game’s place in Australia.' },
+    ],
+  },
+
+  bridge: {
+    history:
+      'Bridge descends from Whist by way of Biritch (rules printed in 1886), Bridge-Whist and Auction Bridge. Contract Bridge, where only the tricks you bid count toward game, dates from the 1920s and was made a craze in America by Ely Culbertson. Milton Work’s 4-3-2-1 point count comes from the same decade.',
+    standard:
+      'Partners; an auction of bids, doubles and redoubles sets the contract; the declarer plays their own hand and the dummy. Three ways to keep score are all standard: rubber bridge (games and rubbers, at home), Chicago (four deals), and duplicate (each board scored on its own, with vulnerability set by the board number).',
+    differences: [
+      'Every board is scored on its own, the duplicate way, and the match is a race to a points total. Rubber bridge’s games below the line, part scores carried forward and honours are not played.',
+    ],
+    variants: [
+      'Rubber bridge and Chicago.',
+      'Teams, scored in IMPs against other tables (our Bridge: Teams).',
+      'Pairs, scored in matchpoints.',
+    ],
+    sources: BRIDGE_SOURCES,
+  },
+
+  bridgeImps: {
+    history:
+      'Duplicate play, the same cards played at more than one table so the luck of the deal cancels, is older than Contract Bridge itself: it was used for Whist in the 19th century. International Match Points, which flatten big swings so one board cannot decide a match, are how teams matches have been scored since the mid-20th century.',
+    standard:
+      'A teams match: your side plays each board at one table while your teammates hold the other cards at a second table, and the difference between the two results converts to IMPs on the standard table. Cross-IMPs compare one result with every other table’s and average them.',
+    differences: [
+      'The other tables are played by bots rather than teammates, and there are nine of them, so a board’s result is an average in tenths of an IMP (cross-IMPs) rather than a whole number from one comparison.',
+    ],
+    variants: ['Victory points across several matches.', 'Board-a-match: each board simply won, lost or tied.'],
+    sources: BRIDGE_SOURCES,
+  },
+
+  sloppySeconds: {
+    history:
+      'Sloppy Seconds is the game Trystero was first built to play. Its rules are published on pagat.com’s pages of invented games, credited to Peter Schell (page last updated 2002); it circulated as a free game in the late 1990s.',
+    standard:
+      'Three or four players, the whole pack dealt. No trump to begin with: the first suit thrown off on another suit’s lead can never be trump, the second becomes trump. Cards score their face value, jack 11, queen 12, king 13, ace 1. In each suit only the player with the second-most points scores them. Play to 300, or to 364, the points in the pack.',
+    differences: [
+      'A hand that scores nothing stays at nothing here. The published rule gives anyone under five points a score of five, a blank hand included.',
+      'Four players only; the published game also plays with three, the 2♣ removed.',
+    ],
+    variants: ['Play to 364 instead of 300 (a target you can pick here).'],
+    sources: [
+      { title: 'Sloppy Seconds (pagat.com, invented games)', url: 'https://pagat.com/invented/sloppy_seconds.html', note: 'The published rules, by Peter Schell.' },
+      { title: 'Trick-taking games (pagat.com)', url: 'https://www.pagat.com/class/trick.html', note: 'The family it belongs to, for a sense of what is unusual about it.' },
+    ],
+  },
+
+  blackMaria: {
+    history:
+      'Black Maria is the British member of the Hearts family, named for the queen of spades. Hubert Phillips, the puzzle-setter and bridge writer, said he invented it during the First World War; its rules were first printed in his and B. C. Westall’s Complete Book of Card Games (1939), which called it the best of all games for three. It also goes by Dirty Lady and Slippery Anne.',
+    standard:
+      'Three players, 51 cards (the 2♣ removed), seventeen each. Everyone passes three cards to the right; the player on the dealer’s left leads, and hearts may be led at any time. Each heart costs 1, the A♠ 7, the K♠ 10 and the Q♠ 13, which is 43 a deal. The lowest score after an agreed number of deals wins.',
+    differences: [
+      'A match ends when someone reaches 100 (or the target you choose). The books play an agreed number of deals, usually a multiple of three so that everyone deals equally often.',
+    ],
+    variants: [
+      'Only the queen counts: Q♠ 13 and a point a heart, as in American Hearts. Offered here as a house rule.',
+      'Passing to the left: “the books say right, but some players pass left” (pagat). Offered here as a house rule.',
+      'Shooting the moon: take every penalty card and 43 comes off your score (Arnold, 1995). Most rulebooks leave it out; offered here as a house rule.',
+      'Four or more players, with the whole pack dealt out or a few low cards removed to make the deal even.',
+      'Spot Hearts scoring: hearts cost their pips, the Q♠ 25, played to 500.',
+    ],
+    sources: [
+      { title: 'Black Maria (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Black_Maria_(card_game)', note: 'The rules as Phillips gave them, the history and the variants.' },
+      { title: 'Hearts (pagat.com)', url: 'https://www.pagat.com/reverse/hearts.html', note: `Black Maria among the Hearts variations, with three ways to score it. ${PAGAT}.` },
+      { title: 'Hearts (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Hearts_(card_game)', note: 'The family the game belongs to.' },
+    ],
+  },
+};

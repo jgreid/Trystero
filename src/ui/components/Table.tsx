@@ -172,7 +172,7 @@ export function Table({
     hasBidding ? (
       <BidBadge bid={shownBids[s] ?? null} tricks={tricksWon[s]} variant={position === 'west' || position === 'east' ? 'compact' : 'wide'} {...bidFlags(s)} />
     ) : (
-      <StatText text={seatStat(goal, s)} lit={gameId === 'hearts' ? false : tricksWon[s] > 0} />
+      <StatText text={seatStat(goal, s)} lit={GAMES[gameId].lowScoreWins ? false : tricksWon[s] > 0} />
     );
 
   // Bridge: the exposed dummy sits face-up in its own seat once the opening

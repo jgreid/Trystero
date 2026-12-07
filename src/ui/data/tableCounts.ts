@@ -25,5 +25,7 @@ export function passReceiverName(
   viewer: SeatIndex,
 ): string {
   if (state.phase.kind !== 'passing') return '—';
-  return names[passReceiver(viewer, state.phase.pass.direction)];
+  // Seat 3 dealt out of the hand is the empty chair of a three-player table.
+  const players = state.seatsInPlay?.[3] === false ? 3 : 4;
+  return names[passReceiver(viewer, state.phase.pass.direction, players)];
 }
