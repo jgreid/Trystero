@@ -151,6 +151,10 @@ export const RECOMMENDED_BOT: Readonly<Record<GameId, SeatStrategyId>> = {
   // Strategist is no better than it (+0.004 ± 0.033, 150 deals). Its median is
   // ~5 ms a card (p95 27 ms), so it is the "expert" default.
   fiveHundred: 'forecaster',
+  // Black Maria: the Forecaster beats the Tactician in the Arena by
+  // +0.092 ± 0.079 reward units a hand (about 4 points; 75 duplicate deals ×
+  // 3 seatings, 2026-12-07), at roughly 18 ms a card.
+  blackMaria: 'forecaster',
 };
 
 /**

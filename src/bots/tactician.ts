@@ -43,6 +43,7 @@ import type {
 import { STANDARD_RANKING, STANDARD_SUITS, isStandardSuit, partnerOf } from '../core/types.js';
 import { BOWER_RANKING, trumpCountIf } from '../modules/bowers.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
+import { penaltyAvoidanceCard, penaltyAvoidancePass } from './penaltyAvoidance.js';
 import { bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, prepareBotKits } from './botKits.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { partnershipStatus } from './partnership.js';
@@ -276,7 +277,8 @@ function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
     case 'trickMaximize':
       return trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, def.ranking ?? STANDARD_RANKING);
     case 'pointAvoidance':
-      return pointAvoidanceChoose(state, seat, legal);
+      // A game with its own penalty table (Black Maria) plays by it.
+      return def.botHints.cardPenalty ? penaltyAvoidanceCard(ctx, legal) : pointAvoidanceChoose(state, seat, legal);
     case 'exactBid':
       return exactBidChoose(def, state, seat, legal, () =>
         trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, def.ranking ?? STANDARD_RANKING),
@@ -415,6 +417,7 @@ export function tacticianPass(ctx: BotContext): readonly Card[] {
   const { state, def, seat } = ctx;
   // Ninety-Nine's bid-by-discard: the discard is the bid.
   if (state.phase.kind === 'passing' && state.phase.pass.direction === 'discard') return heuristicDiscard(ctx).cards;
+  if (def.botHints.cardPenalty) return penaltyAvoidancePass(ctx);
   const passSize = def.passing?.passSize ?? 3;
   const hand = [...(state.hands[seat] ?? [])];
   const picks: Card[] = [];

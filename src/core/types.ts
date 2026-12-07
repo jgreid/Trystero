@@ -501,6 +501,13 @@ export interface HandState {
   readonly hiddenBids?: SeatTuple<boolean>;
   /** Bid-by-discard: the premium (declare / reveal) that stood this hand, or null. Public. */
   readonly premium?: PremiumBid | null;
+  /**
+   * The match's house rules, for a def whose play or scoring (not only its
+   * deal) depends on them: stamped at the deal when the def's
+   * `initialHandState` returns them. Public (the match view carries the same
+   * set), so it is projected verbatim. Absent for every other game.
+   */
+  readonly houseRules?: HouseRules;
 }
 
 /**
@@ -638,6 +645,8 @@ export interface InitialHandState {
   readonly phase: HandPhase;
   /** Five Hundred: the undealt cards set aside for the declarer (`HandState.kitty`). */
   readonly kitty?: readonly Card[];
+  /** House rules the hand's own rules read after the deal (`HandState.houseRules`). */
+  readonly houseRules?: HouseRules;
 }
 
 export interface OnCardPlayedContext {
@@ -923,6 +932,13 @@ export interface BotHints {
    * 'bridge', the shared Bridge bidder (bots/bridgeBidder.ts).
    */
   readonly auctionStyle?: 'bridge' | 'fiveHundred';
+  /**
+   * A point-avoidance game's own penalty cards: what `card` costs whoever
+   * takes it this hand (Black Maria: hearts 1, A♠ 7, K♠ 10, Q♠ 13, or the
+   * table's house rule). When set, the heuristic bots play and pass by it
+   * (bots/penaltyAvoidance.ts) instead of assuming Hearts' queen and hearts.
+   */
+  readonly cardPenalty?: (card: Card, state: HandState) => number;
 }
 
 // ─── PRNG ───────────────────────────────────────────────────────────────────

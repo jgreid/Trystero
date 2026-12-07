@@ -187,7 +187,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: ['SS:', 'Whist:', 'OhHell:', 'Hearts:', 'Wizard:', 'Spades:', 'Diminishing:', 'Euchre:', 'Knockout:', 'NinetyNine:', 'FiveHundred:', 'Bridge:']
+        game: ['SS:', 'Whist:', 'OhHell:', 'Hearts:', 'Wizard:', 'Spades:', 'Diminishing:', 'Euchre:', 'Knockout:', 'NinetyNine:', 'FiveHundred:', 'BlackMaria:', 'Bridge:']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
