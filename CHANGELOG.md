@@ -10,6 +10,19 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Five Hundred: the human can play when their partner declares (2026-12-07)
+
+A player reported Five Hundred hanging on the second deal: the legal cards lit
+up but clicking them did nothing. Five Hundred's contract names the
+declarer's partner in `dummy` (with `noDummy: true`), and the local and remote
+play handlers read `contract.dummy` directly, so whenever the human's partner
+won the auction their turn was handed to the declarer and every click was
+dropped, while the bot driver (correctly) waited for the human. Both handlers
+now ask `def.controllerForSeat`, as `useMatch` and the server already do, and
+the seat card no longer labels a Five Hundred partner "Dummy".
+`tests/ui/fiveHundredPartnerDeclares.test.tsx` restores a hand with the
+partner declaring and plays a card through `<App/>` (it fails on the old code).
+
 ### Bridge bots bid and play like the best programs (2026-12-07)
 
 The three practices the research review found in GIB / GIBBO and missing here

@@ -68,7 +68,7 @@ export function seatCardFacts(input: SeatCardInput): SeatCardFacts {
   if (hand.dealer === seat) roles.push('Dealer');
   if (hand.contract) {
     if (hand.contract.declarer === seat) roles.push('Declarer');
-    if (hand.contract.dummy === seat) roles.push('Dummy');
+    if (hand.contract.dummy === seat && !hand.contract.noDummy) roles.push('Dummy');
   }
   if (hand.maker === seat) roles.push('Made trump');
   if (hand.seatsInPlay !== undefined && !hand.seatsInPlay[seat]) roles.push('Out this hand');
