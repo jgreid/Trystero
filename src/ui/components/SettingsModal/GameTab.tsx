@@ -3,6 +3,8 @@
 import { GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
 import { BRIDGE_SYSTEMS, type BridgeSystemId } from '../../data/bridgeSystemsMeta.js';
 import { Row, Toggle, selectStyle } from './primitives.js';
+import { resolveHouseRules } from '../../../core/engine.js';
+import { handNoun } from '../../data/handNoun.js';
 
 export function GameTab({
   gameId,
@@ -43,6 +45,11 @@ export function GameTab({
       </div>
     );
   }
+  // What the chosen length means, where the number alone does not say.
+  const lengthHint = def.describeMatchLength?.({
+    targetScore: targetScore ?? def.defaultTargetScore,
+    houseRules: resolveHouseRules(def, houseRules),
+  });
   return (
     <div className="space-y-5">
       <Row label="Game">
@@ -61,7 +68,10 @@ export function GameTab({
         </select>
       </Row>
       {def.targetScorePresets.length > 0 && (
-      <Row label={def.matchLength === 'hands' ? 'Match length (boards)' : 'Target score'}>
+      <Row
+        label={def.matchLength === 'hands' ? `Match length (${handNoun(def)}s)` : 'Target score'}
+        {...(lengthHint !== undefined ? { hint: lengthHint } : {})}
+      >
         <div className="flex flex-wrap items-center gap-2">
           {def.targetScorePresets.map((preset) => {
             const active = (targetScore ?? def.defaultTargetScore) === preset;

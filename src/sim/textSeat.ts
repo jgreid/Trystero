@@ -375,7 +375,7 @@ export function newSession(
     hand,
     hands: 1,
     ply: 0,
-    events: [`New ${def.name} match, first to ${match.targetScore}. You are South (seat ${opts.you ?? 0}).`],
+    events: [`New ${def.name} match, ${def.matchLength === 'hands' ? `${match.targetScore} hands` : `first to ${match.targetScore}`}. You are South (seat ${opts.you ?? 0}).`],
   };
   return advance(def, s, lookup, explain);
 }
@@ -446,7 +446,7 @@ export function render(def: GameDef, s: TextSession): string {
   if (s.events.length) out.push(...s.events, '');
   const seats = playingSeats(def);
   const scores = seats.map((seat) => `${seatName(seat, s.you, P)} ${s.match.cumulativeScores[seat]}`).join(' · ');
-  const matchPart = def.targetScorePresets.length === 0 ? 'last one standing wins' : `match (to ${s.match.targetScore}): ${scores}`;
+  const matchPart = def.targetScorePresets.length === 0 ? 'last one standing wins' : `match (${def.matchLength === 'hands' ? `${s.match.targetScore} hands` : `to ${s.match.targetScore}`}): ${scores}`;
   out.push(`${def.name} — hand ${v.handNumber}, dealer ${seatName(v.dealer, s.you, P)} · ${matchPart}`);
   if (v.seatsInPlay && def.seatCount !== 3) {
     const outSeats = SEATS.filter((seat) => !v.seatsInPlay![seat]).map((seat) => seatName(seat, s.you, P));

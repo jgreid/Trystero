@@ -116,20 +116,22 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
     id: 'ohHell',
     def: ohHell,
     era: '1930s',
-    tagline: 'Bid exactly. Or zero.',
+    tagline: 'Bid exactly. Someone must miss.',
     renderIntro: ({ name, emphasis }) => (
       <>
         {name('Oh Hell')} rewards bidding the {emphasis('exact')} number of
-        tricks you'll take. Hit your bid: scored. Miss by even one: zero.
+        tricks you'll take, over hands that shrink from ten cards to one and
+        grow back. Hit your bid for the bonus; the dealer's bid makes sure
+        someone can't.
       </>
     ),
     concepts: [
-      { num: '01', text: '7 cards each. The next deck card is flipped — its suit is trump.' },
+      { num: '01', text: '10 cards each, then 9, down to 1, and back up to 10. The next card of the deck is turned up: its suit is trump.' },
       {
         num: '02',
         text: "Each player bids their exact tricks before play. Dealer bids last and can't make the bids total to hand size (the hook).",
       },
-      { num: '03', text: 'Hit: bid × 10 + 10. Miss: 0. First to 100.' },
+      { num: '03', text: '1 point a trick, plus 10 for taking exactly your bid. Highest total after the last hand wins.' },
     ],
   },
   hearts: {
@@ -176,7 +178,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
     concepts: [
       {
         num: '01',
-        text: '7 cards from a 60-card deck (52 + 4 Wizards + 4 Jesters). Next card flipped sets trump.',
+        text: '60-card deck (52 + 4 Wizards + 4 Jesters). Fifteen rounds: 1 card each, then 2, up to 15. The next card turned sets trump: a Jester means none, a Wizard lets the dealer choose.',
       },
       {
         num: '02',
@@ -186,7 +188,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
         num: '03',
         text: 'First Wizard played wins the trick; a led Wizard frees everyone from following suit. Jester led? The next real card (not a Wizard or Jester) sets the suit to follow — and a trick of all Jesters goes to the leader.',
       },
-      { num: '04', text: 'Hit bid: 20 + 10 × bid. Miss: −10 per trick off. First to 200.' },
+      { num: '04', text: 'Hit bid: 20 + 10 × bid. Miss: −10 per trick off. Highest total after the last round wins.' },
     ],
   },
   diminishingWhist: {

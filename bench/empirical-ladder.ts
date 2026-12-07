@@ -299,9 +299,11 @@ const rows: readonly Row[] = [
   // "Whist" until 2026-12-07 (classic Whist is a partnership game now); the row
   // ids and their baselines are unchanged.
   { id: 'Whist:  Tactician  vs Random   ', def: cutthroatWhist, seatZero: tacticianBot,   others: randomBot,    targetPct: 37 },
-  { id: 'OhHell: Tactician  vs Random   ', def: ohHell,        seatZero: tacticianBot,   others: randomBot,    targetPct: 32, knownDeltaPct: -10 },
+  // Oh Hell and Wizard are series of hands of changing size since 2026-12-07
+  // (10 → 1 → 10, and 1 → 15): their rows draw the hand number over the series.
+  { id: 'OhHell: Tactician  vs Random   ', def: ohHell,        seatZero: tacticianBot,   others: randomBot,    targetPct: 32, knownDeltaPct: -10, handCycle: 19 },
   { id: 'Hearts: Tactician  vs Random   ', def: hearts,        seatZero: tacticianBot,   others: randomBot,    targetPct: 59 },
-  { id: 'Wizard: Tactician  vs Random   ', def: wizard,        seatZero: tacticianBot,   others: randomBot,    targetPct: 36, knownDeltaPct: +11 },
+  { id: 'Wizard: Tactician  vs Random   ', def: wizard,        seatZero: tacticianBot,   others: randomBot,    targetPct: 36, knownDeltaPct: +11, handCycle: 15 },
   // Spades (ROADMAP 5): a Tactician pair (seats 0 and 2) vs a Random pair,
   // per-hand team win share. The Stage 1 artifact published no target, so
   // `targetPct` is the 2026-09-30 baseline itself (GATE_BASELINES below).
@@ -326,9 +328,9 @@ const rows: readonly Row[] = [
   // when the SS Tactician got its lookahead (a stronger opponent for every row).
   { id: 'SS:     Forecaster vs Tactician', def: sloppySeconds, seatZero: forecasterBot,  others: tacticianBot, targetPct: 17, knownDeltaPct: +16 },
   { id: 'Whist:  Forecaster vs Tactician', def: cutthroatWhist, seatZero: forecasterBot,  others: tacticianBot, targetPct: 8,  knownDeltaPct: +13 },
-  { id: 'OhHell: Forecaster vs Tactician', def: ohHell,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 26, knownDeltaPct: +17 },
+  { id: 'OhHell: Forecaster vs Tactician', def: ohHell,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 26, knownDeltaPct: +17, handCycle: 19 },
   { id: 'Hearts: Forecaster vs Tactician', def: hearts,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 24 },
-  { id: 'Wizard: Forecaster vs Tactician', def: wizard,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 33, knownDeltaPct: +14 },
+  { id: 'Wizard: Forecaster vs Tactician', def: wizard,        seatZero: forecasterBot,  others: tacticianBot, targetPct: 33, knownDeltaPct: +14, handCycle: 15 },
   { id: 'Diminishing: Forecaster vs Tactician', def: diminishingWhist, seatZero: forecasterBot, others: tacticianBot, targetPct: DIMWHIST_FCST_TARGET_PCT, handCycle: 7 },
   { id: 'Euchre: Forecaster vs Tactician', def: euchre,        seatZero: forecasterBot,  partner: forecasterBot, others: tacticianBot, targetPct: EUCHRE_FCST_TARGET_PCT },
   { id: 'Knockout: Forecaster vs Tactician', def: knockoutWhist, seatZero: forecasterBot, others: tacticianBot, targetPct: KNOCKOUT_FCST_TARGET_PCT, handCycle: 7 },
@@ -342,9 +344,9 @@ const rows: readonly Row[] = [
   // numbers, not a regression. `--strict` warns when run at the reduced budget.
   { id: 'SS:     Strategist vs Tactician', def: sloppySeconds, seatZero: benchStrategist, others: tacticianBot, targetPct: 52, knownDeltaPct: -12 },
   { id: 'Whist:  Strategist vs Tactician', def: cutthroatWhist, seatZero: benchStrategist, others: tacticianBot, targetPct: 29 },
-  { id: 'OhHell: Strategist vs Tactician', def: ohHell,        seatZero: benchStrategist, others: tacticianBot, targetPct: 44 },
+  { id: 'OhHell: Strategist vs Tactician', def: ohHell,        seatZero: benchStrategist, others: tacticianBot, targetPct: 44, handCycle: 19 },
   { id: 'Hearts: Strategist vs Tactician', def: hearts,        seatZero: benchStrategist, others: tacticianBot, targetPct: 27 },
-  { id: 'Wizard: Strategist vs Tactician', def: wizard,        seatZero: benchStrategist, others: tacticianBot, targetPct: 46 },
+  { id: 'Wizard: Strategist vs Tactician', def: wizard,        seatZero: benchStrategist, others: tacticianBot, targetPct: 46, handCycle: 15 },
 
   // Saboteur floor (vs 3×Tactician — well-defined where moon-shoots can't game it).
   // Both rows downstream of SS/Whist Tactician strength; documented in STAGE2_PLAN.
@@ -464,24 +466,28 @@ const DEFAULT_GATE_TOLERANCE_PCT = 3;
 
 /** Pooled mean per row id (whitespace-normalized); % for win share, points/board for Bridge. */
 const GATE_BASELINES: Readonly<Record<string, number>> = {
+  // The six Oh Hell and Wizard rows re-recorded 2026-12-07 (same N, seeds and
+  // budget) when both games became a series of hands of changing size and Oh
+  // Hell took the standard scoring: the rows now draw the hand number over the
+  // whole series (handCycle), where they used to play seven-card hands only.
   // The four SS rows re-recorded 2026-12-05 (same N, seeds and budget) when the
   // SS Tactician began looking a trick ahead (bots/ssLookahead.ts): it now
   // beats Random 41 % (was 28.8) and every bot seated against it scores less.
   'SS: Tactician vs Random': 41.4, // SE 1.27; per seed 42.7 / 40.3 / 41.2
   'Whist: Tactician vs Random': 37.3, // SE 1.16; per seed 36.5 / 40.8 / 34.5
-  'OhHell: Tactician vs Random': 25.3, // SE 1.11; per seed 27.5 / 23.6 / 24.9
+  'OhHell: Tactician vs Random': 44.4, // per seed 48.0 / 42.3 / 42.9 (2026-12-07, over the series)
   'Hearts: Tactician vs Random': 59.1, // SE 1.09; per seed 59.4 / 58.0 / 59.8
-  'Wizard: Tactician vs Random': 50.0, // SE 1.15; per seed 51.2 / 49.2 / 49.6
+  'Wizard: Tactician vs Random': 43.8, // per seed 43.7 / 44.3 / 43.6 (2026-12-07, over the series)
   'SS: Forecaster vs Tactician': 32.7, // SE 1.21; per seed 35.0 / 29.1 / 34.0 (2026-12-05)
   'Whist: Forecaster vs Tactician': 26.5, // SE 1.04; per seed 25.9 / 27.4 / 26.2
-  'OhHell: Forecaster vs Tactician': 44.4, // SE 1.21; per seed 46.3 / 46.3 / 40.7
+  'OhHell: Forecaster vs Tactician': 39.0, // per seed 38.4 / 38.9 / 39.8 (2026-12-07, over the series)
   'Hearts: Forecaster vs Tactician': 25.1, // SE 0.99; per seed 25.4 / 24.7 / 25.1
-  'Wizard: Forecaster vs Tactician': 45.8, // SE 1.18; per seed 45.5 / 46.2 / 45.5
+  'Wizard: Forecaster vs Tactician': 47.1, // per seed 49.1 / 46.8 / 45.4 (2026-12-07, over the series)
   'SS: Strategist vs Tactician': 39.7, // per seed 40.2 / 41.7 / 37.2 (2026-12-05)
   'Whist: Strategist vs Tactician': 30.7, // SE 1.10; per seed 30.6 / 33.1 / 28.5
-  'OhHell: Strategist vs Tactician': 37.5, // SE 1.15; per seed 36.9 / 40.6 / 35.1
+  'OhHell: Strategist vs Tactician': 36.9, // per seed 36.8 / 37.6 / 36.2 (2026-12-07, over the series)
   'Hearts: Strategist vs Tactician': 27.4, // SE 1.03; per seed 27.4 / 27.0 / 27.8
-  'Wizard: Strategist vs Tactician': 42.8, // SE 1.15; per seed 41.2 / 42.2 / 44.8
+  'Wizard: Strategist vs Tactician': 43.5, // per seed 45.6 / 42.2 / 42.6 (2026-12-07, over the series)
   'SS: Saboteur vs Tactician': 10.9, // per seed 9.8 / 11.1 / 11.8 (2026-12-05)
   'Whist: Saboteur vs Tactician': 13.1, // SE 0.79; per seed 14.2 / 13.6 / 11.3
   'Bridge: Forecaster vs Random (net pts/board)': 610.8, // SE 6.96; per seed 610.5 / 610.8 / 611.1

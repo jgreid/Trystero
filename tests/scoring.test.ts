@@ -32,7 +32,7 @@ describe('Whist scoring', () => {
 
 describe('Oh Hell scoring', () => {
   const score = composeScoring([ohHellBidPayoff]);
-  it('hit: bid × 10 + 10; miss: 0', () => {
+  it('a point a trick, plus 10 for the exact bid', () => {
     const wc: WonTuple = [
       Array.from({ length: 12 }, (_, i) => card('clubs', (i % 13) + 2, `-${i}`)), // 3 tricks
       [],
@@ -40,11 +40,11 @@ describe('Oh Hell scoring', () => {
       [],
     ];
     const r = score(scoringState(wc, [3, 0, 0, 0]));
-    expect(r.handScores[0]).toBe(40); // bid 3 → 30 + 10
+    expect(r.handScores[0]).toBe(13); // bid 3, took 3 → 3 + 10
     expect(r.handScores[1]).toBe(10); // bid 0 hit
   });
 
-  it('miss by one is still zero', () => {
+  it('a miss keeps its tricks but not the bonus', () => {
     const wc: WonTuple = [
       Array.from({ length: 8 }, (_, i) => card('clubs', (i % 13) + 2, `-${i}`)), // 2 tricks
       [],
@@ -52,7 +52,7 @@ describe('Oh Hell scoring', () => {
       [],
     ];
     const r = score(scoringState(wc, [3, 0, 0, 0]));
-    expect(r.handScores[0]).toBe(0); // bid 3, took 2 → miss
+    expect(r.handScores[0]).toBe(2); // bid 3, took 2 → 2, no bonus
   });
 });
 

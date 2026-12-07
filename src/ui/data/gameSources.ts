@@ -164,12 +164,11 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
       'Oh Hell first appeared in London and New York in the 1930s and spread widely. Its name was thought improper, so the books call it Oh Pshaw, Blackout, Blob, Up and Down the River, Contract Whist and a dozen other things.',
     standard:
       'A series of hands of changing size: for four players ten cards each, down one a hand to a single card, then back up to ten. A card is turned for trump. Everyone bids in turn; the dealer, last, may not make the bids add up to the number of tricks (the hook). The most widespread scoring is 1 point a trick plus 10 for making your bid exactly; highest total after the last hand wins.',
-    differences: [
-      'Every hand is seven cards, and the match is a race to a target score rather than a fixed series of hands. A fixed seven-card hand is a listed variant.',
-      'Scoring is 10 a trick bid plus 10 when you make it, nothing when you miss. Pagat’s simplest scoring is 10 plus the bid; the most widespread also pays 1 for every trick, made or not.',
-    ],
+    differences: [],
     variants: [
-      'Starting at one card and going up, or one way only.',
+      'Shorter series: seven cards down to one and back, or ten down to one only (both are match lengths here).',
+      'Seven cards every hand (an option in Settings).',
+      'Starting at one card and going up.',
       'No hook, or everyone bidding at once with fingers.',
       'No trump on the hands that deal out the whole pack.',
       'Losing points for a miss: 10 for every trick over or under.',
@@ -186,13 +185,11 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
       'Ken Fisher of Ontario designed Wizard in 1984 as Oh Hell with eight extra cards, and it was first printed in 1986. U.S. Games Systems has published it since 1994; the German edition from Amigo (1996) made it a staple there, with world championships to match.',
     standard:
       'A 60-card pack: the usual 52, four Wizards and four Jesters. Round one deals one card each, round two two, until the pack runs out: fifteen rounds for four players. A card is turned for trump; a Jester means no trump, a Wizard lets the dealer choose, and the last round has none. Bid exactly: 20 plus 10 a trick if right, minus 10 for each trick out if wrong. Highest total wins.',
-    differences: [
-      'Every hand is seven cards, and the match is a race to a target score rather than fifteen rounds of one to fifteen cards.',
-      'When a Wizard is turned, our table makes the dealer’s longest suit trump instead of letting the dealer choose.',
-    ],
+    differences: [],
     variants: [
       'The dealer may not make the bids add up to the tricks (the hook, borrowed from Oh Hell; used in tournament play).',
       'Hidden bids, revealed together.',
+      'A short game of every other round, and seven cards every hand (a match length and an option here).',
       'Wizard Camelot and the Amigo editions, with extra special cards.',
     ],
     sources: [

@@ -10,6 +10,67 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Oh Hell and Wizard are series of hands of changing size (2026-12-07)
+
+Canonical-rules review (Jeff: "make the full changing-hand-size series the
+default, with a short game clearly offered up front, and keep the 7-card
+game as a quick variant").
+
+- **Oh Hell** plays the standard four-player series: ten cards each, down one
+  a hand to a single card, and back up to ten (19 hands). Scoring is the most
+  widespread one (pagat.com): a point a trick, made or not, plus 10 for
+  taking exactly your bid (it was 10 × bid + 10, nothing for a miss). The
+  hook stays; it is standard. The highest total after the last hand wins.
+  Match lengths: 19, 13 (seven cards down to one and back) and 10 (ten down
+  to one).
+- **Wizard** plays the published game: fifteen rounds of 1 to 15 cards. A
+  Wizard turned for trump now lets **the dealer choose the suit** (it was
+  picked for them: their longest suit) in the engine's trump-selection phase
+  with the dealer as namer, and the bidding follows; a Jester turned, or the
+  last round's empty stock, means no trump. Match lengths: 15, and a short
+  game of 8 (every other round: 1, 3, … 15 cards).
+- **"Seven cards every hand"** is a house rule in both games (Settings →
+  Game): the old deal, for however many hands the match length says.
+- **The short game is offered up front.** A game that describes its lengths
+  (`GameDef.describeMatchLength`) shows "How long? Short / Medium / Full
+  game" on its intro, with a line saying what the choice deals; Settings →
+  Game shows the same line under the length buttons.
+- **Engine seams**, none of them keyed on a game id: `GameDef.handSize` takes
+  the match's shape (`MatchShape`: its length and house rules), so a series
+  can depend on the length chosen; a namer's trump call goes on to the
+  bidding in a game that bids (`def.bidding`), and to play otherwise;
+  `matchHands` keeps a points target left in a saved or remote match from
+  before the change (100, 200) from becoming a hundred-hand match (it plays
+  the default length). Both games now set `matchLength: 'hands'`.
+- **"Board" is Bridge's word.** A match that counts hands reads "hand 3 of
+  19" outside Bridge (`handNoun`): the badge, the goal bar's last-hands
+  line, the Continue card and Settings.
+- **The hand summary loads lazily** in local play: it was on the main chunk,
+  which this work pushed 0.1 KB over its 66 KB budget; split out, the main
+  chunk is 60 KB and the summary 6 KB (new budget line).
+- **Lab** (60 matches, four Tacticians; ± is the 95 % interval). Oh Hell: a
+  match is 19 hands and 100 tricks (was 8.8 hands of seven, 62 tricks), so
+  it moves from "quick" to "medium"; Random beside three Tacticians wins
+  14.3 % ± 4.0 % of hands (fair 25 %), the Forecaster 43.1 % ± 5.7 %; the
+  same seat wins every replay of a deal 28.3 % ± 8.1 % of the time; seat
+  edge 2.1 %; 4.4 ± 0.8 lead changes a match. Wizard: 15 rounds and 120
+  tricks (was 16.9 hands of seven: the old race to 200 often ran to the hand
+  cap, every seat driven negative by misses); Random 11.8 % ± 3.6 %, the
+  Forecaster 43.4 % ± 5.7 %; seat edge 1.4 %; 4.7 ± 0.5 lead changes. Both
+  baselines re-recorded on purpose.
+- **Bench gate.** The six Oh Hell and Wizard rows now draw the hand number
+  over the whole series (`handCycle`) and were re-recorded at the gate's own
+  settings (500 hands × 3 seeds): Oh Hell Tactician vs Random 44.4 % (was
+  25.3 on seven-card hands under the old scoring), Forecaster vs Tactician
+  39.0 %, Strategist vs Tactician 36.9 %; Wizard 43.8 %, 47.1 %, 43.5 %.
+- Tests: `tests/seriesGames.test.ts` (the series each length names, the
+  seven-card rule, a match ending after its last hand, the scoring, Wizard's
+  turned card and the dealer's choice through bots and the wire, the stale
+  target guard), `tests/ui/introLength.test.tsx` (the chooser on the intro),
+  and the Oh Hell cases in `tests/scoring.test.ts`, `tests/engine.test.ts`,
+  `tests/botMove.test.ts`, `tests/engineHardening.test.ts`; the Oh Hell and
+  Wizard rows of `tests/botTrajectory.test.ts` re-recorded.
+
 ### Whist is the classic partnership game; the old game stays as Cutthroat Whist (2026-12-07)
 
 Canonical-rules review, first default change (Jeff: "make partnership Whist

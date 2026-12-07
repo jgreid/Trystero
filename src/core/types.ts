@@ -538,6 +538,13 @@ export interface MatchState {
   readonly houseRules?: HouseRules;
 }
 
+/** What a def may read about the match when it sizes a hand: its length and its house rules. */
+export interface MatchShape {
+  /** The match's target: points, or hands for a `matchLength: 'hands'` game. */
+  readonly targetScore: number;
+  readonly houseRules: HouseRules;
+}
+
 /**
  * A rule a table may switch on or off for a whole match (Euchre's "dealer's
  * partner can't order up").
@@ -767,9 +774,12 @@ export interface GameDef {
    * Cards per seat for the given hand number. Most games return a constant
    * (e.g. always 13 for Whist). Diminishing-hand games (Knockout Whist)
    * return a decreasing sequence. Callers should treat this as the
-   * authoritative source — never assume a particular hand size.
+   * authoritative source — never assume a particular hand size. A game whose
+   * series depends on the match (Oh Hell's 10 → 1 → 10 against a shorter
+   * 7 → 1 → 7, or a house rule that fixes the size) reads `shape`; absent, it
+   * answers for a match at its defaults.
    */
-  readonly handSize: (handNumber: number) => number;
+  readonly handSize: (handNumber: number, shape?: MatchShape) => number;
   /**
    * Cards per seat for the next hand, when seats differ (Knockout Whist: 0
    * for a seat that is out, 1 for a seat on its dog's life). Absent: every
@@ -863,6 +873,12 @@ export interface GameDef {
    * cumulative score wins (a tie co-wins). Absent: first to the target score.
    */
   readonly matchLength?: 'hands';
+  /**
+   * One line on what a target choice means, for a game where the number alone
+   * does not say (Oh Hell: "19 hands: ten cards down to one and back up").
+   * Shown under the target buttons in Settings.
+   */
+  readonly describeMatchLength?: (shape: MatchShape) => string;
   /** Target choices in Settings. Empty: the match does not end on a score (`finalizeMatch.winners` ends it). */
   readonly targetScorePresets: readonly number[];
 

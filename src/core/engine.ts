@@ -12,6 +12,7 @@
 //     roll its scores into the match.
 
 import type {
+  MatchShape,
   AuctionPhase,
   Call,
   Card,
@@ -72,9 +73,28 @@ export function resolveHouseRules(def: GameDef, chosen?: Readonly<Record<string,
   return out;
 }
 
+/**
+ * How many hands a fixed-length match plays. A target longer than the def's
+ * longest choice (a points target left in a saved match or a remote room from
+ * before the game counted hands) falls back to the default, so such a match
+ * cannot run for a hundred hands.
+ */
+export function matchHands(def: GameDef, targetScore: number): number {
+  const longest = Math.max(def.defaultTargetScore, ...def.targetScorePresets);
+  return targetScore > longest || targetScore < 1 ? def.defaultTargetScore : targetScore;
+}
+
+/** The match as a def's `handSize` sees it. */
+export function matchShape(def: GameDef, match: Pick<MatchState, 'targetScore' | 'houseRules'>): MatchShape {
+  return {
+    targetScore: def.matchLength === 'hands' ? matchHands(def, match.targetScore) : match.targetScore,
+    houseRules: match.houseRules ?? resolveHouseRules(def),
+  };
+}
+
 export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState {
   const handNumber = match.handNumber + 1;
-  const handSize = def.handSize(handNumber);
+  const handSize = def.handSize(handNumber, matchShape(def, match));
   if (handSize <= 0) {
     throw new Error(`dealHand: ${def.id} returned non-positive handSize ${handSize} for hand ${handNumber}`);
   }
@@ -463,6 +483,14 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
   // Knockout Whist: the namer names any suit; there is no turned card.
   if (phase.namer !== undefined && move.call.kind === 'name') {
     const resolved: HandState = { ...state, trump: { ...state.trump, suit: move.call.suit, ineligible: null }, maker: move.seat };
+    // A game that bids after trump is known (Wizard: the dealer names it when
+    // a Wizard is turned) goes on to its bidding; otherwise play starts.
+    if (def.bidding && def.phaseSequence.includes('bidding')) {
+      return {
+        ...resolved,
+        phase: { kind: 'bidding', bidder: def.bidding.firstBidder({ dealer: state.dealer }), bids: [null, null, null, null], hookForbidden: null },
+      };
+    }
     return startPlaying(def, { ...resolved, phase: { ...phase, maker: move.seat } });
   }
   const turned = state.trump.flippedCard;
@@ -915,7 +943,7 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
   const winners =
     declared ??
     (def.matchLength === 'hands'
-      ? state.handNumber >= match.targetScore
+      ? state.handNumber >= matchHands(def, match.targetScore)
         ? topSeats(def, cumulative)
         : null
       : matchWinners(def, cumulative, match.targetScore));

@@ -76,12 +76,13 @@ describe('engine: scoring invariants', () => {
     expect(total === 26 || total === 78).toBe(true);
   });
 
-  it('Oh Hell scores are all multiples of 10 (or 0)', () => {
+  it('Oh Hell scores a point a trick, plus 10 for an exact bid', () => {
     const state = playHand(ohHell, randomBot, 5);
     if (state.phase.kind !== 'scoring') throw new Error('not scored');
-    for (const s of state.phase.result.handScores) {
-      expect(s % 10).toBe(0);
-    }
+    state.phase.result.handScores.forEach((s, seat) => {
+      const tricks = state.wonCards[seat]!.length / 4;
+      expect(s).toBe(tricks + (state.bids[seat] === tricks ? 10 : 0));
+    });
   });
 });
 

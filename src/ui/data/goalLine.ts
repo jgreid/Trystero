@@ -9,6 +9,7 @@
 // game's `rulesText` and the catalog concepts.
 
 import type { GameId } from './gameCatalog.js';
+import { handNoun } from './handNoun.js';
 import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { contractTricks, controllerOf } from '../../core/types.js';
 
@@ -61,7 +62,8 @@ export function raceLine(input: GoalInput): string | null {
   if (!match || match.target <= 0 || def.targetScorePresets.length === 0) return null;
   if (def.matchLength === 'hands') {
     const left = match.target - hand.handNumber;
-    return left === 0 ? 'Last board' : left > 0 && left <= 3 ? `${left + 1} boards left` : null;
+    const noun = handNoun(def);
+    return left === 0 ? `Last ${noun}` : left > 0 && left <= 3 ? `${left + 1} ${noun}s left` : null;
   }
   const seats = ([0, 1, 2, 3] as SeatIndex[]).slice(0, def.seatCount ?? 4);
   const partner = partnerOf(def, viewerSeat);

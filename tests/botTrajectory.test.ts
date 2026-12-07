@@ -43,6 +43,10 @@
 // openings, five-card majors, Losing-Trick Count raises, 1NT invitations,
 // second calls in competition, slam tries; bench/bridge-dd-eval.ts). No other
 // row moved.
+// Re-recorded on purpose 2026-12-07: the Oh Hell and Wizard rows, when both
+// became a series of hands of changing size (hand 1 is ten cards in Oh Hell,
+// one in Wizard) and Oh Hell took the standard scoring.
+//
 // Re-recorded on purpose 2026-12-07: `fixtures whist forecaster` and the new
 // whist rows, when Whist became the partnership game; the old rows moved to
 // cutthroatWhist unchanged.
@@ -163,17 +167,17 @@ const GOLDEN: Record<string, string> = {
   'ui cutthroatWhist tactician': '12c0e72e',
   'ui cutthroatWhist random': '7ed31312',
   'ui cutthroatWhist saboteur': '940bcd8f',
-  'fixtures ohHell tactician': 'f0b42a91',
-  'fixtures ohHell random': 'a3c616d5',
-  'fixtures ohHell saboteur+tactician': '6dde1f2c',
-  'fixtures ohHell specialist': 'f0b42a91',
-  'tournament ohHell tactician': '5488fe90',
-  'tournament ohHell random': '920afc4e',
-  'tournament ohHell saboteur': 'f3fd0b84',
-  'tournament ohHell specialist': '5488fe90',
-  'ui ohHell tactician': '69e09183',
-  'ui ohHell random': '0849e83a',
-  'ui ohHell saboteur': 'b18a2c40',
+  'fixtures ohHell tactician': '4ab04a93',
+  'fixtures ohHell random': '0dd9f0f9',
+  'fixtures ohHell saboteur+tactician': '6c6a97d2',
+  'fixtures ohHell specialist': '4ab04a93',
+  'tournament ohHell tactician': 'ef75c9a2',
+  'tournament ohHell random': '762d92f8',
+  'tournament ohHell saboteur': '6ab6496c',
+  'tournament ohHell specialist': 'ef75c9a2',
+  'ui ohHell tactician': '2dff2518',
+  'ui ohHell random': '075b029e',
+  'ui ohHell saboteur': 'a1189caa',
   'fixtures hearts tactician': '9b1fb190',
   'fixtures hearts random': '67b71c7b',
   'fixtures hearts saboteur+tactician': '456e6f13',
@@ -185,17 +189,17 @@ const GOLDEN: Record<string, string> = {
   'ui hearts tactician': 'b37ba17f',
   'ui hearts random': '5fec520d',
   'ui hearts saboteur': '0256043b',
-  'fixtures wizard tactician': 'd77e6bd8',
-  'fixtures wizard random': 'c54280a2',
-  'fixtures wizard saboteur+tactician': '26ad5fce',
-  'fixtures wizard specialist': 'd77e6bd8',
-  'tournament wizard tactician': 'd44ec132',
-  'tournament wizard random': '613c1fb4',
-  'tournament wizard saboteur': '42090d75',
-  'tournament wizard specialist': 'd44ec132',
-  'ui wizard tactician': '65e09c30',
-  'ui wizard random': '0e1df1c9',
-  'ui wizard saboteur': '91e271f7',
+  'fixtures wizard tactician': 'a0a66717',
+  'fixtures wizard random': 'ce3b15ac',
+  'fixtures wizard saboteur+tactician': '2a0037d4',
+  'fixtures wizard specialist': 'a0a66717',
+  'tournament wizard tactician': '42ffb9ee',
+  'tournament wizard random': '42ffb9ee',
+  'tournament wizard saboteur': 'cde8fd36',
+  'tournament wizard specialist': '42ffb9ee',
+  'ui wizard tactician': 'bd8b2fa4',
+  'ui wizard random': '3a7c28da',
+  'ui wizard saboteur': '3a7c28da',
   'fixtures diminishingWhist tactician': 'db15ed37',
   'fixtures diminishingWhist random': 'be445f19',
   'fixtures diminishingWhist saboteur+tactician': 'b07610d9',
@@ -345,7 +349,7 @@ describe('a bot without chooseBid, on the Oh Hell dealer seat, bids 1 in every d
   });
 
   it('the test fixtures', () => {
-    expect(bidsVia((s) => nextMove(ohHell, DEALER_BIDS_LAST, s, 3))).toEqual([1, 7, 0, 0]);
+    expect(bidsVia((s) => nextMove(ohHell, DEALER_BIDS_LAST, s, 3))).toEqual([1, 10, 0, 0]);
   });
 
   it('the local UI loop (useMatch → runBotRequest, in-thread or in the worker)', () => {
@@ -356,7 +360,7 @@ describe('a bot without chooseBid, on the Oh Hell dealer seat, bids 1 in every d
         if (!r.ok || !r.move) throw new Error('no move');
         return r.move;
       }),
-    ).toEqual([1, 7, 0, 0]);
+    ).toEqual([1, 10, 0, 0]);
   });
 
   it('the tournament runner (a bare 0 used to be rejected by the engine here)', () => {
@@ -389,7 +393,7 @@ describe('a bot without chooseBid, on the Oh Hell dealer seat, bids 1 in every d
     const hand = server.snapshot().hand!;
     // The dealer bid last, into a forbidden 0: the shared default bid 1.
     expect(hand.bids[hand.dealer]).toBe(1);
-    expect(hand.bids.reduce((a, b) => a! + b!, 0)).toBe(8);
+    expect(hand.bids.reduce((a, b) => a! + b!, 0)).toBe(11);
   });
 });
 

@@ -151,9 +151,15 @@ const readBids = (bids: BidsState): readonly number[] =>
 // (for the MC bid optimizer) consume these. Single source of truth — change
 // the formula here and both the scorer and the optimizer pick it up.
 
-/** Oh Hell: hit exactly = bid × 10 + 10; miss = 0. */
+/** Oh Hell's bonus for taking exactly the tricks bid. */
+export const OH_HELL_EXACT_BONUS = 10;
+
+/**
+ * Oh Hell, the most widespread scoring (pagat.com/exact/ohhell.html): a point
+ * for every trick taken, made or not, plus 10 for taking exactly the bid.
+ */
 export const ohHellPayoff = (tricks: number, bid: number): number =>
-  tricks === bid ? bid * 10 + 10 : 0;
+  tricks + (tricks === bid ? OH_HELL_EXACT_BONUS : 0);
 
 /** Wizard: hit = 20 + 10 × bid; miss = −10 × |took − bid| (no zero floor). */
 export const wizardPayoff = (tricks: number, bid: number): number =>
