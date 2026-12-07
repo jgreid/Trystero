@@ -287,6 +287,12 @@ export interface CardRanking {
    * the suit led, and wins any trick it is played to). Absent: none.
    */
   readonly trumpWhenNoTrump?: Suit;
+  /**
+   * The game lets a player trump a side-suit lead while still holding the
+   * suit led (Pitch: "follow suit or trump"), so a trump played to a side
+   * suit shows no void. Read by the table memory's void inference.
+   */
+  readonly mayTrumpInstead?: boolean;
 }
 
 export const STANDARD_RANKING: CardRanking = Object.freeze({
@@ -501,6 +507,19 @@ export interface HandState {
   readonly hiddenBids?: SeatTuple<boolean>;
   /** Bid-by-discard: the premium (declare / reveal) that stood this hand, or null. Public. */
   readonly premium?: PremiumBid | null;
+  /**
+   * The match scores and target when the hand was dealt, for a def that
+   * asks (`InitialHandState.standing`): Pitch's bots bid harder when a made
+   * bid would take a side out. Public, and projected on the wire views.
+   */
+  readonly standing?: MatchStanding;
+  /**
+   * The match's house rules, for a def whose play or scoring (not only its
+   * deal) depends on them: stamped at the deal when the def's
+   * `initialHandState` returns them. Public (the match view carries the same
+   * set), so it is projected verbatim. Absent for every other game.
+   */
+  readonly houseRules?: HouseRules;
 }
 
 /**
@@ -580,8 +599,10 @@ export interface FinalizeMatchResult {
   /**
    * The match winners, for a game that ends by something other than a score
    * target (Knockout Whist: the last seat standing). Absent: the target rule.
+   * `null`: the match is not over, whatever the scores say (Pitch: a side
+   * past the target still has to make a bid to go out).
    */
-  readonly winners?: readonly SeatIndex[];
+  readonly winners?: readonly SeatIndex[] | null;
 }
 
 // ─── Moves ──────────────────────────────────────────────────────────────────
@@ -629,6 +650,8 @@ export interface DealContext {
   readonly aux?: MatchAux;
   /** The match's house rules, resolved (empty for a game that declares none). */
   readonly houseRules: HouseRules;
+  /** The match scores and target going into this hand (the engine always gives it). */
+  readonly standing?: MatchStanding;
 }
 
 export interface InitialHandState {
@@ -638,6 +661,16 @@ export interface InitialHandState {
   readonly phase: HandPhase;
   /** Five Hundred: the undealt cards set aside for the declarer (`HandState.kitty`). */
   readonly kitty?: readonly Card[];
+  /** House rules the hand's own rules read after the deal (`HandState.houseRules`). */
+  readonly houseRules?: HouseRules;
+  /** The match scores going into the hand, for a def whose bots bid by them (`HandState.standing`). */
+  readonly standing?: MatchStanding;
+}
+
+/** Where the match stood when a hand was dealt: public, like the scoreboard. */
+export interface MatchStanding {
+  readonly scores: SeatTuple<number>;
+  readonly target: number;
 }
 
 export interface OnCardPlayedContext {
@@ -710,8 +743,17 @@ export type TrumpSelectionPhase = Extract<HandPhase, { kind: 'trumpSelection' }>
 export interface AuctionProtocol {
   /** Whose call opens the auction (Bridge: the dealer). */
   readonly firstCaller: (ctx: { dealer: SeatIndex }) => SeatIndex;
-  /** Is `call` legal given the auction so far and the caller's partnership (0|1)? */
-  readonly isLegalCall: (phase: AuctionPhase, call: Call, callerSide: 0 | 1) => boolean;
+  /**
+   * Is `call` legal given the auction so far and the caller's partnership
+   * (0|1)? `houseRules` is the hand's resolved house rules, for a protocol
+   * with a bidding option (Pitch: whether the dealer may steal the bid).
+   */
+  readonly isLegalCall: (phase: AuctionPhase, call: Call, callerSide: 0 | 1, houseRules?: HouseRules) => boolean;
+  /**
+   * How the picker and the auction record print a bid (Pitch: "3", "Smudge").
+   * Absent: level and strain, as Bridge writes them.
+   */
+  readonly bidLabel?: (call: Extract<Call, { kind: 'bid' }>) => string;
   /** Has the auction ended (3 passes after a bid, or 4 opening passes)? */
   readonly isComplete: (phase: AuctionPhase) => boolean;
   /** Resolve the final contract (incl. declarer/dummy), or null if passed out. */
@@ -922,7 +964,21 @@ export interface BotHints {
    * Which auction bidder the bots use (games with an `auction`). Absent:
    * 'bridge', the shared Bridge bidder (bots/bridgeBidder.ts).
    */
-  readonly auctionStyle?: 'bridge' | 'fiveHundred';
+  readonly auctionStyle?: 'bridge' | 'fiveHundred' | 'pitch';
+  /**
+   * The Forecaster chooses its auction call by playing the hand out on
+   * sampled deals (pass against the lowest bid it may make), instead of
+   * taking the shared heuristic bidder's call. For a short auction over a
+   * short hand (Pitch), where the bid is most of the skill.
+   */
+  readonly searchCalls?: boolean;
+  /**
+   * How close two cards' mean rewards must be for the Forecaster to prefer
+   * the steadier one. Default 0.5, in the game's score units: right for
+   * scores in tens or hundreds, far too wide for a game played for four
+   * points a hand (Pitch).
+   */
+  readonly rewardTieBand?: number;
 }
 
 // ─── PRNG ───────────────────────────────────────────────────────────────────

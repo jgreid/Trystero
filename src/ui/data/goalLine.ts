@@ -10,7 +10,8 @@
 
 import type { GameId } from './gameCatalog.js';
 import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
-import { contractTricks, controllerOf } from '../../core/types.js';
+import { contractTricks, controllerOf, teamOf } from '../../core/types.js';
+import { PITCH_PARTNERS, SMUDGE, pitchBidLabel, pitchPoints } from '../../modules/pitch.js';
 
 const SUIT_GLYPH: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
 const STRAIN_GLYPH: Readonly<Record<string, string>> = { ...SUIT_GLYPH, notrump: 'NT' };
@@ -77,6 +78,11 @@ export function raceLine(input: GoalInput): string | null {
   const mine = Math.max(0, match.target - score(viewerSeat));
   const theirs = Math.max(0, match.target - score(best));
   const rivalName = partner !== null ? `${playerNames[best]}'s side` : playerNames[best];
+  // Pitch: a side at the target has not won; it has to make a bid to go out.
+  if (input.gameId === 'pitch' && (mine === 0 || theirs === 0)) {
+    const part = (n: number, who: string) => (n === 0 ? `${who} can go out on a made bid` : `${who} needs ${n}`);
+    return `${part(mine, 'Your side')} · ${part(theirs, rivalName)}`;
+  }
   return `${partner !== null ? 'Your side needs' : 'You need'} ${mine} · ${rivalName} needs ${theirs}`;
 }
 
@@ -160,7 +166,30 @@ export function goalLine(input: GoalInput): GoalLine {
   let moment: GoalLine['moment'] = null;
 
   const contract = hand.contract ?? null;
-  if (contract !== null) {
+  if (contract !== null && gameId === 'pitch') {
+    // Pitch: the bid is in points, and they are not settled until the last trick.
+    const mine = teamOf(PITCH_PARTNERS, viewerSeat);
+    const theirs = mine === 0 ? 1 : 0;
+    const bidding = teamOf(PITCH_PARTNERS, contract.declarer) === mine;
+    const label = pitchBidLabel(contract.level);
+    const by = contract.declarer === viewerSeat ? 'You' : playerNames[contract.declarer];
+    const goal =
+      contract.level >= SMUDGE
+        ? bidding
+          ? 'take every trick and all four points'
+          : 'take one trick to set it'
+        : bidding
+          ? `win ${contract.level} of the 4 points`
+          : `keep them under ${contract.level} of the 4 points`;
+    title = `${by} bid ${label} · ${goal}`;
+    const won = pitchPoints(hand);
+    const glyph = hand.trump.suit ? SUIT_GLYPH[hand.trump.suit] : undefined;
+    details.push(glyph ? `Trump ${glyph}` : 'The first card led names trump');
+    if (hand.completedTricks.length > 0) {
+      details.push(`Game ${won.gameCount[mine]} to ${won.gameCount[theirs]}`);
+      if (won.jack !== null) details.push(won.jack === mine ? 'Your side has the jack' : 'They have the jack');
+    }
+  } else if (contract !== null) {
     // Bridge, Bridge (Teams), Five Hundred.
     const { need, toSet } = contractTricks(def, contract);
     const dbl = contract.doubling === 'doubled' ? 'X' : contract.doubling === 'redoubled' ? 'XX' : '';

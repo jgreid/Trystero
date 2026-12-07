@@ -43,7 +43,7 @@ import type {
 import { STANDARD_RANKING, STANDARD_SUITS, isStandardSuit, partnerOf } from '../core/types.js';
 import { BOWER_RANKING, trumpCountIf } from '../modules/bowers.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
-import { bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, prepareBotKits } from './botKits.js';
+import { bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, pitchCall, pitchCard, prepareBotKits } from './botKits.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { partnershipStatus } from './partnership.js';
 import { determineWinner, wouldWin } from '../modules/trickWinner.js';
@@ -277,6 +277,8 @@ function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
       return trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, def.ranking ?? STANDARD_RANKING);
     case 'pointAvoidance':
       return pointAvoidanceChoose(state, seat, legal);
+    case 'pitch':
+      return pitchCard(ctx, legal);
     case 'exactBid':
       return exactBidChoose(def, state, seat, legal, () =>
         trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, def.ranking ?? STANDARD_RANKING),
@@ -467,8 +469,10 @@ export function tacticianPass(ctx: BotContext): readonly Card[] {
 
 /** Shared Bridge auction policy, reused by specialist/forecaster/strategist. */
 /** The auction bidder for the def: Bridge's, or Five Hundred's (`botHints.auctionStyle`). */
-export const tacticianCall = (ctx: BotContext): Call =>
-  ctx.def.botHints.auctionStyle === 'fiveHundred' ? fiveHundredCall(ctx) : bridgeCall(ctx);
+export const tacticianCall = (ctx: BotContext): Call => {
+  const style = ctx.def.botHints.auctionStyle;
+  return style === 'fiveHundred' ? fiveHundredCall(ctx) : style === 'pitch' ? pitchCall(ctx) : bridgeCall(ctx);
+};
 
 // ─── Euchre: trump selection ────────────────────────────────────────────────
 //

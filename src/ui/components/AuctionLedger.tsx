@@ -45,6 +45,8 @@ interface AuctionLedgerProps {
   readonly agreements?: BiddingAgreements;
   /** The game's own words for a bid (Five Hundred: its value), in place of the Bridge explanations. */
   readonly describeBid?: (call: Extract<Call, { kind: 'bid' }>) => string;
+  /** The game's own way of printing a bid (Pitch: "3", "Smudge"). */
+  readonly bidLabel?: (call: Extract<Call, { kind: 'bid' }>) => string;
 }
 
 /** The amber of an alert (artificial call), readable on both themes. */
@@ -61,6 +63,7 @@ export function AuctionLedger({
   complete,
   agreements,
   describeBid,
+  bidLabel,
 }: AuctionLedgerProps) {
   const columns = auctionColumns(dealer);
   const describeCall = useCallExplainer(!describeBid);
@@ -130,7 +133,7 @@ export function AuctionLedger({
                     viewer-relative (you sit at the bottom); only this label is fixed. */}
                 {COMPASS_LETTER[seatPositionOf(seat)]}
                 {isDealer ? ' · D' : ''}
-                {isDeclarer ? ' · decl' : ''}
+                {isDeclarer ? (bidLabel ? ' · bid' : ' · decl') : ''}
               </span>
               <span
                 className="max-w-full truncate text-xs"
@@ -163,7 +166,7 @@ export function AuctionLedger({
                 </div>
               );
             }
-            const lbl = callLabel(call);
+            const lbl = callLabel(call, bidLabel);
             const meaning = meanings[idx];
             const alert = meaning?.alert ?? false;
             const isShown = idx === shownIdx;
@@ -216,7 +219,7 @@ export function AuctionLedger({
           }}
         >
           <span className="font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-            {COMPASS_LETTER[seatPositionOf(shownCall.seat)]} {callLabel(shownCall.call).text}
+            {COMPASS_LETTER[seatPositionOf(shownCall.seat)]} {callLabel(shownCall.call, bidLabel).text}
           </span>
           {shown.alert && (
             <span className="ml-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: ALERT }}>
@@ -231,7 +234,7 @@ export function AuctionLedger({
         className="mt-2 text-xs"
         style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
       >
-        {captionFor(calls, contract, complete, toCall, playerNames)}
+        {captionFor(calls, contract, complete, toCall, playerNames, bidLabel)}
       </div>
     </section>
   );
@@ -243,12 +246,13 @@ function captionFor(
   complete: boolean,
   toCall: SeatIndex | null,
   names: readonly [string, string, string, string],
+  bidLabel?: (call: Extract<Call, { kind: 'bid' }>) => string,
 ): string {
   if (!complete) {
     if (toCall !== null) return `${names[toCall]} to call`;
     return 'Auction in progress';
   }
   if (contract === null) return calls.length > 0 ? 'Passed out — no contract' : 'No auction';
-  const bid = callLabel({ kind: 'bid', level: contract.level, strain: contract.strain });
-  return `Contract: ${bid.text}${DOUBLING_TAG[contract.doubling]} by ${names[contract.declarer]}`;
+  const bid = callLabel({ kind: 'bid', level: contract.level, strain: contract.strain }, bidLabel);
+  return `${bidLabel ? 'Bid' : 'Contract'}: ${bid.text}${DOUBLING_TAG[contract.doubling]} by ${names[contract.declarer]}`;
 }

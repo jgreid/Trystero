@@ -97,7 +97,9 @@ function cardKeys(c: Card): string[] {
 const strainText = (s: Strain) => (s === 'notrump' ? 'NT' : SUIT_SYM[s]!);
 const strainKey = (s: Strain) => (s === 'notrump' ? 'nt' : SUIT_LETTER[s]!);
 
-function callText(c: Call): string {
+type BidText = (call: Extract<Call, { kind: 'bid' }>) => string;
+
+function callText(c: Call, bidText?: BidText): string {
   switch (c.kind) {
     case 'pass':
       return 'Pass';
@@ -106,7 +108,7 @@ function callText(c: Call): string {
     case 'redouble':
       return 'Redouble';
     case 'bid':
-      return `${c.level}${strainText(c.strain)}`;
+      return bidText ? bidText(c) : `${c.level}${strainText(c.strain)}`;
   }
 }
 
@@ -136,13 +138,13 @@ export function seatName(seat: SeatIndex, you: SeatIndex, players: 3 | 4 = 4): s
 const playersOf = (def: GameDef): 3 | 4 => (def.seatCount === 3 ? 3 : 4);
 
 /** Plain-text description of a move, from the table's point of view. */
-export function describeMove(move: Move, you: SeatIndex, passSize = 0, P: 3 | 4 = 4, bidOf?: (cards: readonly Card[]) => number): string {
+export function describeMove(move: Move, you: SeatIndex, passSize = 0, P: 3 | 4 = 4, bidOf?: (cards: readonly Card[]) => number, bidText?: BidText): string {
   const who = seatName(move.seat, you, P);
   switch (move.kind) {
     case 'bid':
       return `${who} bid ${move.bid}`;
     case 'call':
-      return `${who}: ${callText(move.call)}`;
+      return `${who}: ${callText(move.call, bidText)}`;
     case 'trumpCall':
       // A discard is private; everyone sees only that the dealer discarded.
       return move.call.kind === 'discard' && move.seat !== you ? `${who} discarded` : `${who}: ${trumpCallText(move.call)}`;
@@ -199,11 +201,11 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
       if (!def.partnerships || !def.auction) return [];
       const side = def.partnerships[0].includes(seat) ? 0 : 1;
       return legalOnly(
-        protocolLegalCalls(def.auction, state.phase, side, def.partnerships).map((call) => ({
-          label: callText(call),
+        protocolLegalCalls(def.auction, state.phase, side, def.partnerships, state.houseRules).map((call) => ({
+          label: callText(call, def.auction?.bidLabel),
           keys:
             call.kind === 'bid'
-              ? [`${call.level}${strainKey(call.strain)}`]
+              ? def.auction?.bidLabel ? [String(call.level), def.auction.bidLabel(call).toLowerCase()] : [`${call.level}${strainKey(call.strain)}`]
               : call.kind === 'pass'
                 ? ['pass', 'p']
                 : call.kind === 'double'
@@ -293,7 +295,7 @@ function advance(def: GameDef, s: TextSession, lookup: BotLookup, explain: boole
     if (!move) break;
     hand = applyMove(def, hand, move);
     ply++;
-    events.push(describeMove(move, s.you, passSize, P, def.passing?.bidOf) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P));
+    events.push(describeMove(move, s.you, passSize, P, def.passing?.bidOf, def.auction?.bidLabel) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P));
     if (explain && move.kind === 'play') {
       const why = explainPlay(bot, d.seat, move.card);
       if (why) events.push(why);
@@ -351,7 +353,7 @@ export function handSummary(def: GameDef, state: HandState, you: SeatIndex): str
     lines.push(`  ${seatName(s, you, P).padEnd(5)} ${tricks[s]} trick${tricks[s] === 1 ? "" : "s"}${bidPart}, hand score ${state.phase.result.handScores[s]}`);
   }
   if (state.phase.result.shotTheMoon !== undefined) lines.push(`  ${seatName(state.phase.result.shotTheMoon, you, P)} shot the moon.`);
-  if (state.contract) lines.push(`  Contract ${state.contract.level}${strainText(state.contract.strain)} by ${seatName(state.contract.declarer, you, P)}.`);
+  if (state.contract) lines.push(`  ${def.auction?.bidLabel ? 'Bid' : 'Contract'} ${callText({ kind: 'bid', level: state.contract.level, strain: state.contract.strain }, def.auction?.bidLabel)} by ${seatName(state.contract.declarer, you, P)}.`);
   if (def.partnerships) lines.push(`  (You and North are partners.)`);
   return lines;
 }
@@ -396,7 +398,7 @@ export function step(
   const before = s.hand;
   const hand = applyMove(def, s.hand, parsed.move);
   const passSize = def.passing?.passSize ?? 0;
-  const events = [describeMove(parsed.move, s.you, passSize, P, def.passing?.bidOf) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P)];
+  const events = [describeMove(parsed.move, s.you, passSize, P, def.passing?.bidOf, def.auction?.bidLabel) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P)];
   let next: TextSession = { ...s, hand, ply: s.ply + 1, events };
   if (hand.phase.kind === 'scoring') next = { ...next, events: [...events, ...handSummary(def, hand, s.you)] };
   return { ok: true, session: advance(def, next, lookup, explain) };
@@ -462,7 +464,7 @@ export function render(def: GameDef, s: TextSession): string {
   const trumpBits: string[] = [];
   if (v.trump.suit) trumpBits.push(`trump ${v.trump.suit}`);
   if (v.trump.flippedCard) trumpBits.push(`turned card ${cardText(v.trump.flippedCard)}`);
-  if (v.contract) trumpBits.push(`contract ${v.contract.level}${strainText(v.contract.strain)} by ${seatName(v.contract.declarer, s.you, P)}`);
+  if (v.contract) trumpBits.push(`${def.auction?.bidLabel ? 'bid' : 'contract'} ${callText({ kind: 'bid', level: v.contract.level, strain: v.contract.strain }, def.auction?.bidLabel)} by ${seatName(v.contract.declarer, s.you, P)}`);
   if (v.maker !== undefined && v.maker !== null) trumpBits.push(`maker ${seatName(v.maker, s.you, P)}`);
   if (trumpBits.length) out.push(trumpBits.join(' · '));
   if (seats.some((seat) => (v.bids[seat] !== null && v.bids[seat] !== undefined) || v.hiddenBids?.[seat])) {
@@ -487,7 +489,7 @@ export function render(def: GameDef, s: TextSession): string {
     out.push('Trick so far: ' + v.phase.trick.plays.map((p) => `${seatName(p.seat, s.you, P)} ${cardText(p.card)}`).join(', '));
   }
   if (v.phase.kind === 'auction' && v.phase.calls.length) {
-    out.push('Auction: ' + v.phase.calls.map((c) => `${seatName(c.seat, s.you, P)} ${callText(c.call)}`).join(', '));
+    out.push('Auction: ' + v.phase.calls.map((c) => `${seatName(c.seat, s.you, P)} ${callText(c.call, def.auction?.bidLabel)}`).join(', '));
   }
   if (v.ownPass) out.push(`You passed ${v.ownPass.cards.map(cardText).join(' ')} to ${seatName(v.ownPass.to, s.you, P)}.`);
   out.push(`Your hand: ${handLine(def, v.hand, v.trump.suit)}`);

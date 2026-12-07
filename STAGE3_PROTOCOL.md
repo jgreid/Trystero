@@ -148,6 +148,12 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   `takeBackAnswer` from the client, an optional `takeBack` status on
   `welcome` and `state`, and the `take-back-unavailable` error. No v7 → v8
   shim: a v7 server would reject the new messages, so a v7 client reloads.
+- **v9** — Pitch: the `pitch` game id, and two optional fields on both hand
+  views: `houseRules`, the match's house rules for a game whose auction, play
+  or scoring reads them after the deal (the match view has carried the same
+  set since house rules shipped), and `standing`, the match scores and target
+  when the hand was dealt, for a game whose bots bid by the score. No v8 → v9
+  shim: a v8 client does not know the game, so it reloads.
 
 ## Schema validation
 

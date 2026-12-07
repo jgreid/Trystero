@@ -77,6 +77,7 @@ import {
   knockoutWhist,
   ninetyNine,
   fiveHundred,
+  pitch,
 } from '../src/games/index.js';
 import type { GameDef, HandState, SeatIndex } from '../src/core/types.js';
 import { makeMatch } from '../src/core/engine.js';
@@ -291,6 +292,9 @@ const NINETYNINE_TACT_TARGET_PCT = 46.6;
 const NINETYNINE_FCST_TARGET_PCT = 51.9;
 const FIVEHUNDRED_TACT_TARGET_PCT = 99.5;
 const FIVEHUNDRED_FCST_TARGET_PCT = 64.2;
+// Pitch rows (2026-12-07): likewise. A pair's fair share is 50 %.
+const PITCH_TACT_TARGET_PCT = 88.7;
+const PITCH_FCST_TARGET_PCT = 56.0;
 
 const rows: readonly Row[] = [
   // Tactician vs 3×Random
@@ -317,6 +321,7 @@ const rows: readonly Row[] = [
   // Random pair on 99.5 % of hands, so this row is only a tripwire for a bot
   // that stops bidding or playing sensibly; the Forecaster row measures drift.
   { id: 'FiveHundred: Tactician vs Random', def: fiveHundred,   seatZero: tacticianBot, partner: tacticianBot, others: randomBot, targetPct: FIVEHUNDRED_TACT_TARGET_PCT },
+  { id: 'Pitch: Tactician vs Random', def: pitch,               seatZero: tacticianBot, partner: tacticianBot, others: randomBot, targetPct: PITCH_TACT_TARGET_PCT },
 
   // Forecaster vs 3×Tactician — port-improvement-not-bug per STAGE2_PLAN bucket 2.
   // The four SS known deltas were re-set 2026-12-05 to the gate's pooled means
@@ -331,6 +336,7 @@ const rows: readonly Row[] = [
   { id: 'Knockout: Forecaster vs Tactician', def: knockoutWhist, seatZero: forecasterBot, others: tacticianBot, targetPct: KNOCKOUT_FCST_TARGET_PCT, handCycle: 7 },
   { id: 'NinetyNine: Forecaster vs Tactician', def: ninetyNine,  seatZero: forecasterBot, others: tacticianBot, targetPct: NINETYNINE_FCST_TARGET_PCT },
   { id: 'FiveHundred: Forecaster vs Tactician', def: fiveHundred, seatZero: forecasterBot, partner: forecasterBot, others: tacticianBot, targetPct: FIVEHUNDRED_FCST_TARGET_PCT },
+  { id: 'Pitch: Forecaster vs Tactician', def: pitch,           seatZero: forecasterBot, partner: forecasterBot, others: tacticianBot, targetPct: PITCH_FCST_TARGET_PCT },
 
   // Strategist vs 3×Tactician. The targets were measured at v3.0's full
   // adaptive budget, so they only gate meaningfully under `--strategist=full`
@@ -510,6 +516,11 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   'NinetyNine: Forecaster vs Tactician': 51.9, // SE 1.24; per seed 53.1 / 50.0 / 52.7
   'FiveHundred: Tactician vs Random': 99.5, // SE 0.19; per seed 99.8 / 99.6 / 99.0
   'FiveHundred: Forecaster vs Tactician': 64.2, // SE 1.18; per seed 62.7 / 63.2 / 66.6
+  // Recorded 2026-12-07 when Pitch shipped. Random bids at random (Smudge one
+  // time in five) and is set back most hands, so the Tactician pair wins nearly
+  // every hand against it.
+  'Pitch: Tactician vs Random': 88.7, // per seed 86.9 / 89.5 / 89.7
+  'Pitch: Forecaster vs Tactician': 56.0, // per seed 57.0 / 56.0 / 55.0
 };
 
 /**

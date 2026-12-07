@@ -33,7 +33,7 @@ is held sideways.
 
 - **Twelve trick-taking games** (Sloppy Seconds, Whist, Oh Hell, Hearts,
   Wizard, Diminishing Whist, Spades, Bridge, Bridge (Teams), Euchre, Knockout
-  Whist, Ninety-Nine for three players, Five Hundred) against bots, with a rules page and a per-game intro. Settings (the **settings** button, or
+  Whist, Ninety-Nine for three players, Five Hundred, Pitch) against bots, with a rules page and a per-game intro. Settings (the **settings** button, or
   `,` on a keyboard) changes the game, the bots, the theme and the target
   score; **change game** in the header, or `?`, reopens the welcome screen.
 - **Play with friends** (1–3), from a game's intro, beside **Play the bots**.
@@ -97,7 +97,7 @@ number.
 
 | # | Step | Expected |
 |---|---|---|
-| 1 | From the welcome screen play one full hand in at least three games (all thirteen if you have time); **change game** reopens the picker. | Every game deals, plays to the hand summary, and **Continue** deals the next hand. |
+| 1 | From the welcome screen play one full hand in at least three games (all fourteen if you have time); **change game** reopens the picker. | Every game deals, plays to the hand summary, and **Continue** deals the next hand. |
 | 2 | Hot-seat: Settings → Bots → set **North** to Human (South already is). | A "pass the device" screen appears whenever the turn passes between the two humans. |
 | 3 | Finish a hand, then **Replay hand** on the summary (local play only). | The replay scrubber steps through every trick (prev / slider / next). |
 | 4 | Settings → Bots → all four seats bots; **run 50** in the Observation panel beside the table. | The Tournament summary opens when the 50 hands finish. |

@@ -16,6 +16,7 @@ import type {
   Call,
   Contract,
   Doubling,
+  HouseRules,
   Level,
   Partnerships,
   SeatedCall,
@@ -145,7 +146,8 @@ export function protocolLegalCalls(
   phase: AuctionPhase,
   callerSide: 0 | 1,
   partnerships: Partnerships,
+  houseRules?: HouseRules,
 ): readonly Call[] {
   const universe = auction.calls ?? legalCalls(phase, callerSide, partnerships);
-  return universe.filter((c) => auction.isLegalCall(phase, c, callerSide));
+  return universe.filter((c) => auction.isLegalCall(phase, c, callerSide, houseRules));
 }

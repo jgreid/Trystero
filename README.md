@@ -8,7 +8,7 @@ A platform for trick-taking card games. TypeScript engine + Vite/React UI + a se
 
 - **Stage 1 — shipped.** Single-file React artifact, five games on a true rules registry, six bots, an IS-MCTS Strategist, tournament harness. Source: [`artifact/trystero.jsx`](./artifact/trystero.jsx), [`artifact/PROJECT.md`](./artifact/PROJECT.md), [`artifact/README.md`](./artifact/README.md).
 - **Stage 2 — shipped.** TypeScript engine + Vite/React UI at feature parity with the Stage 1 artifact, then beyond it: the original five games, plus Diminishing Whist for variable-hand-size and Spades for partnerships, six bots, settings, persistence, pass-and-play hot-seat, speech bubbles, Strategist reasoning peek, tournament harness, replay viewer. Plan: [`STAGE2_PLAN.md`](./docs/history/STAGE2_PLAN.md).
-- **Stage 3 — wire format + reference deployment shipped.** Wire protocol (now v8: rejoin, spectate, leave / abandon / rematch, presence, seat names, Euchre's trump selection, Knockout Whist's deal sizes, Ninety-Nine's hidden bids, Five Hundred's joker and 10-level bids, take-backs with consent, zod-validated) lives in `src/wire`. Reference in-process server + Node WebSocket transport in `src/server`. Cloudflare Workers + Durable Objects reference deployment in [`worker/`](./worker/). Browser-side `useRemoteMatch` hook + Settings → Network tab. Spec: [`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md).
+- **Stage 3 — wire format + reference deployment shipped.** Wire protocol (now v9: rejoin, spectate, leave / abandon / rematch, presence, seat names, Euchre's trump selection, Knockout Whist's deal sizes, Ninety-Nine's hidden bids, Five Hundred's joker and 10-level bids, take-backs with consent, Pitch's house rules and match standing on the hand, zod-validated) lives in `src/wire`. Reference in-process server + Node WebSocket transport in `src/server`. Cloudflare Workers + Durable Objects reference deployment in [`worker/`](./worker/). Browser-side `useRemoteMatch` hook + Settings → Network tab. Spec: [`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md).
 - **Stage 3 — remote play shipped end-to-end.** `RemoteApp` renders the full felt (table, hand fan, bid/pass/play widgets, scoreboards) driven by `useRemoteMatch` server pushes, reusing the same presentational components as local mode. The browser connects to the Worker with the `?playerId=` handshake, Settings → Network creates a match with **server-side bot fill** (a lone browser plays three server-side Tacticians at once), and an **invite link** drops friends straight at the table. Since 2.4.0 (see [`CHANGELOG.md`](./CHANGELOG.md)): trick and hand-summary pacing, spectator links, Durable Object persistence and hibernation (a restart or an eviction no longer drops a live table), seat presence with a 90 s grace and a stand-in bot for an absent seat (the table waits instead when nobody else is there), leave / abandon / rematch, a reconnect that never gives up and stops only when another tab takes the seat, seat names, a phone layout, friendly error copy, copy-diagnostics and a report-a-problem link, bots off the main thread, a locked-down Worker with a deploy workflow.
 - **3.0.0 — hardening for user testing.** A full review of the code and documents and the sequenced workstreams that made remote play survive real people: [`V3_HARDENING_PLAN.md`](./docs/history/V3_HARDENING_PLAN.md) (A–F shipped; G is the testing programme). The 2026-09-28 readiness review and its four gates to the tag: [`V3_RELEASE_READINESS.md`](./docs/history/V3_RELEASE_READINESS.md). The tester kit: [`docs/TESTING.md`](./docs/TESTING.md). Released 2026-10-02 with the content that landed on the way: a partner-aware Spades Tactician and a bag-charged search-bot reward, the card-ranking seam, **Euchre** as the tenth game (wire v4) and a live sandbag counter. [`ROADMAP.md`](./ROADMAP.md) keeps what is left (the rest of item 7, item 8); the beta runs on the release.
 - **Game-rules audit — closed.** The nine games of 2.4.0 (Euchre came later) were audited rule-by-rule against the engine, UI gating, and wire enforcement ([`GAME_RULES_AUDIT.md`](./docs/history/GAME_RULES_AUDIT.md)): 616 rules verified, no critical findings, and all 35 peripheral findings remediated in 2.4.0.
@@ -35,6 +35,8 @@ src/
 │   │                     (also Five Hundred's kitty exchange: the declarer discards three)
 │   ├── fiveHundred.ts  — Five Hundred's pieces: the 43-card deck with the joker, the joker-and-bowers
 │   │                     ranking, the 6–10 auction where a pass is final, Avondale scoring, the 490 cap
+│   ├── pitch.ts        — Pitch's pieces: the one-round auction (dealer's steal, stuck dealer), the four
+│   │                     points (High, Low, Jack, Game), set-back scoring, going out only on a made bid
 │   ├── scoring.ts      — composable scoring stages (trickCount, ohHellBidPayoff, bridge*, spades*, euchre*, …)
 │   ├── memory.ts       — table-memory inference (voids, points remaining)
 │   ├── ssScoring.ts    — Sloppy Seconds per-card scorers (Saboteur; the Tactician's rollout card)
@@ -69,7 +71,9 @@ src/
 │                         elimination
 │   ├── ninetyNine.ts   — three players (`seatCount: 3`, seat 3 an empty chair), bid by discard
 │                         (a `discard` pass), hidden bids, declare / reveal premiums
-│   └── fiveHundred.ts  — 43 cards with the joker, an auction, the kitty, Avondale scoring, win by a made bid
+│   ├── fiveHundred.ts  — 43 cards with the joker, an auction, the kitty, Avondale scoring, win by a made bid
+│   └── pitch.ts        — Pitch (Setback): six cards, bid 2 to Smudge, the first card led names trump,
+│                         follow suit or trump; house rules: Low to the holder, no dealer's steal
 ├── bots/                — six general strategies + Bridge-specific engines
 │   ├── index.ts         — BOTS registry
 │   ├── types.ts         — BotStrategy / BotContext
@@ -91,6 +95,7 @@ src/
 │   ├── strategist.ts    — IS-MCTS with tree reuse + optional timeBudgetMs; reasoning-peek API
 │   ├── fiveHundredBidder.ts — Five Hundred bidding by expected score, and the kitty discard
 │   ├── fiveHundredModel.ts  — its trick model, fitted by bench/five-hundred-calibrate.ts
+│   ├── pitchBot.ts      — Pitch: the bid from an estimate of the four points, and card play for the points
 │   ├── bridgeBidder.ts  — constructive Standard-American auction bidding (five-card majors, Rule of 20,
 │   │                      Losing-Trick Count raises, Jacoby 2NT, splinters, Blackwood, a slam
 │   │                      check on partner's shown range, overcalls / negative doubles / balancing);
@@ -120,7 +125,7 @@ src/
 │   ├── reconstruct.ts   — PlayerView / SpectatorView → HandState (shared by Node + browser clients)
 │   ├── feedback.ts      — playtest feedback (not the game protocol): the submission, its validation,
 │                          the per-game summary and CSV, shared by the UI and the Worker
-│   └── migrations/      — typed slot for a migration shim (none needed so far: every bump, v2→v8, reloads)
+│   └── migrations/      — typed slot for a migration shim (none needed so far: every bump, v2→v9, reloads)
 ├── server/              — Reference server + transports
 │   ├── index.ts           — barrel (Node-only: re-exports the ws transports)
 │   ├── InProcessServer.ts — canonical reducer: validate, apply, project, broadcast; snapshot/restore
@@ -271,7 +276,7 @@ failure CI opens or updates a "Weekly bench gate failed" issue.
 ## Playtest Lab
 
 `npm run lab` measures what a designer asks of a game, with bots standing in
-for players (`src/sim/lab.ts`, `bin/lab.ts`; ~5 min for all thirteen games,
+for players (`src/sim/lab.ts`, `bin/lab.ts`; ~5 min for all fourteen games,
 `--quick` for a rough pass in ~30 s). Per game:
 
 - **Skill** — hand-win share of Random, Tactician and Forecaster (and, with
@@ -330,7 +335,7 @@ Chromium (~150MB). Skip this if you only run the vitest unit suite.
 ## UI (`src/ui/`)
 
 A React/Vite UI sits on top of the engine. Compass-rotating table, card-art
-parity with the Stage 1 artifact, all thirteen games end-to-end:
+parity with the Stage 1 artifact, all fourteen games end-to-end:
 
 - **Game picker** with per-game intro pages and `?` keyboard shortcut.
 - **Phase widgets** for seat 0 (or the active human seat in hot-seat mode):
@@ -437,7 +442,8 @@ realism, solver phases; Bridge matchpoints) is [`ROADMAP.md`](./ROADMAP.md)
 items 7–8. **Knockout Whist** (the eleventh game) shipped on a new engine
 seam for unequal deals, **Ninety-Nine** (the twelfth, three players) on
 an empty fourth chair (`GameDef.seatCount: 3`), and **Five Hundred** (the
-thirteenth: an auction, the kitty and the joker); tables of 5+ seats are Phase 2 of
+thirteenth: an auction, the kitty and the joker), and **Pitch** (Setback:
+suitless bids, the pitch naming trump, High-Low-Jack-Game); tables of 5+ seats are Phase 2 of
 [`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md). See [`STAGE2_PLAN.md`](./docs/history/STAGE2_PLAN.md) and §10 of [`artifact/PROJECT.md`](./artifact/PROJECT.md) for the architectural rationale.
 
 ## Changelog

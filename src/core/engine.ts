@@ -123,6 +123,7 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     dealt,
     ...(match.aux !== undefined ? { aux: match.aux } : {}),
     houseRules: match.houseRules ?? resolveHouseRules(def),
+    standing: { scores: match.cumulativeScores, target: match.targetScore },
   });
 
   // A def that deals straight into the `playing` phase (Whist; Hearts' every-4th
@@ -161,6 +162,10 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     ...(def.dealSizes || def.seatCount === 3 ? { seatsInPlay: inPlay } : {}),
     // A kitty only for a def that sets one aside (Five Hundred).
     ...(initial.kitty !== undefined ? { kitty: initial.kitty } : {}),
+    // House rules only for a def whose play or scoring reads them.
+    ...(initial.houseRules !== undefined ? { houseRules: initial.houseRules } : {}),
+    // The match standing only for a def whose bots bid by it.
+    ...(initial.standing !== undefined ? { standing: initial.standing } : {}),
   };
 }
 
@@ -294,7 +299,7 @@ function applyCall(def: GameDef, state: HandState, move: { seat: SeatIndex; call
     throw new InvalidMoveError(`call: out of turn (expected seat ${phase.toCall})`, move as Move);
   }
   const side = teamOf(def.partnerships, move.seat);
-  if (!def.auction.isLegalCall(phase, move.call, side)) {
+  if (!def.auction.isLegalCall(phase, move.call, side, state.houseRules)) {
     throw new InvalidMoveError(`call: ${describeCall(move.call)} is not legal`, move as Move);
   }
 
@@ -884,7 +889,7 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
   // the plain sum and no `aux` key is added.
   let cumulative = summed;
   let aux = match.aux;
-  let declared: readonly SeatIndex[] | undefined;
+  let declared: readonly SeatIndex[] | null | undefined;
   if (def.finalizeMatch) {
     const out = def.finalizeMatch({
       aux: match.aux,
@@ -912,13 +917,15 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
   // A game that ends by elimination says so through finalizeMatch (Knockout
   // Whist); otherwise the score target decides.
   // A fixed-length match (Bridge (Teams)) ends after `targetScore` hands.
+  // `null` from finalizeMatch means "not over yet", whatever the scores say.
   const winners =
-    declared ??
-    (def.matchLength === 'hands'
-      ? state.handNumber >= match.targetScore
-        ? topSeats(def, cumulative)
-        : null
-      : matchWinners(def, cumulative, match.targetScore));
+    declared !== undefined
+      ? declared
+      : def.matchLength === 'hands'
+        ? state.handNumber >= match.targetScore
+          ? topSeats(def, cumulative)
+          : null
+        : matchWinners(def, cumulative, match.targetScore);
   return {
     ...match,
     cumulativeScores: cumulative,

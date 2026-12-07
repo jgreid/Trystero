@@ -292,6 +292,18 @@ const GOLDEN: Record<string, string> = {
   'ui fiveHundred tactician': '559d898d',
   'ui fiveHundred random': '6ce05947',
   'ui fiveHundred saboteur': '6a9ef8b5',
+  // Pitch (2026-12-07).
+  'fixtures pitch tactician': 'af6be21c',
+  'fixtures pitch random': '456d5bdc',
+  'fixtures pitch saboteur+tactician': '2bf32c3e',
+  'fixtures pitch specialist': 'af6be21c',
+  'tournament pitch tactician': 'dfa2d56a',
+  'tournament pitch random': '894ae600',
+  'tournament pitch saboteur': '894ae600',
+  'tournament pitch specialist': 'dfa2d56a',
+  'ui pitch tactician': '4cc0dbe4',
+  'ui pitch random': '088d632d',
+  'ui pitch saboteur': '85f17709',
 };
 
 // ─── Every driver gives a bid-less bot the same hook-aware default (C4) ─────

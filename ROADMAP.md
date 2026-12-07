@@ -38,7 +38,8 @@ were removed; numbering starts at 3 so CHANGELOG references stay valid.*
   and hibernation, so a Worker restart no longer drops a live table.
 - CI is green on every job; the bench gate last ran by hand on 2026-12-05
   with all 23 rows on their baselines, and gained six rows for Knockout Whist,
-  Ninety-Nine and Five Hundred (29 rows, one CI job per game); the toolchain is
+  Ninety-Nine and Five Hundred and two for Pitch (31 rows, one CI job per
+  game); the toolchain is
   current (ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4, TypeScript 7,
   zod 4, Node 22/24).
 
@@ -429,6 +430,14 @@ game PR second.
 
 ## 8. Larger, deferred
 
+- **Pitch (Setback)** — **shipped** 2026-12-07 (wire v9): the partnership
+  game as pagat.com gives it. One round of suitless bids (2, 3, 4, Smudge),
+  the dealer may steal and is stuck when all pass, the pitch names trump,
+  follow suit or trump, High-Low-Jack-Game, set back by the bid, out at 21
+  only on a made bid. House rules: Low to the holder, no dealer's steal. The
+  hand carries the match scores (`HandState.standing`), so the search bots
+  play to go out. Open: the off-jack and jokers (ten-point Pitch), cutthroat
+  for three, a tamer novice bidder (Random bids Smudge one time in five).
 - **Five Hundred** — **shipped** 2026-12-05 (wire v7): the auction where a
   pass is final, the kitty, the joker over the bowers, Avondale scoring, only
   a made bid wins. Open: misère (the bidder plays alone; its partner sits the

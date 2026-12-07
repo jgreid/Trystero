@@ -263,6 +263,26 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     ],
   },
 
+  pitch: {
+    history:
+      'Pitch is the American descendant of the old English game All Fours, known in America as Seven Up or Old Sledge. It began as Blind All Fours, in which the first card led, the pitch, names trump instead of a turned-up card. The version with bidding played here came up in the middle of the nineteenth century and is properly Auction Pitch or Setback; High-Low-Jack is another name for it.',
+    standard:
+      'There is no governing body, so the partnership game set out on pagat.com is the reference: four players, six cards each, one round of bidding from 2 to 4 with Smudge above it, the dealer able to steal the bid and forced to bid when all pass. Follow suit or trump. The points are High, Low (to whoever wins it), Jack and Game; a failed bid is set back; game is 21, and you can only go out on a hand where you made your bid.',
+    differences: [],
+    variants: [
+      'Low going to the player who was dealt it, as in the old game, instead of whoever wins it. Offered here as an option.',
+      'The dealer having to outbid rather than match. Offered here as an option.',
+      'Game at 7 or 11 instead of 21. The match length can be set here.',
+      'Extra points: the off-jack (the other jack of trump’s colour), jokers and the five of trumps, which make ten-point Pitch and its relatives.',
+      'Cutthroat for three or more, every player for themselves; and a draw or widow to refill hands after the bid.',
+    ],
+    sources: [
+      { title: 'Pitch (pagat.com)', url: 'https://pagat.com/allfours/pitch.html', note: `The partnership game followed here, and the many regional versions. ${PAGAT}.` },
+      { title: 'Pitch (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Pitch_(card_game)', note: 'The game’s names, history and scoring variants.' },
+      { title: 'All Fours (Wikipedia)', url: 'https://en.wikipedia.org/wiki/All_Fours', note: 'The parent game and its long history.' },
+    ],
+  },
+
   bridge: {
     history:
       'Bridge descends from Whist by way of Biritch (rules printed in 1886), Bridge-Whist and Auction Bridge. Contract Bridge, where only the tricks you bid count toward game, dates from the 1920s and was made a craze in America by Ely Culbertson. Milton Work’s 4-3-2-1 point count comes from the same decade.',

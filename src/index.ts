@@ -16,6 +16,7 @@ export {
   euchre,
   knockoutWhist,
   fiveHundred,
+  pitch,
   diminishingWhist,
   ninetyNine,
   hearts,

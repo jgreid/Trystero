@@ -16,12 +16,15 @@
 // determinized hands), simulate, score. Picks the lowest-mean-points set.
 
 import type {
+  Call,
   Card,
   GameDef,
   HandState,
   SeatIndex,
 } from '../core/types.js';
 import { applyMove } from '../core/engine.js';
+import { teamOf } from '../core/types.js';
+import { protocolLegalCalls } from '../modules/auction.js';
 import { determinize } from '../modules/determinize.js';
 import { mulberry32 } from '../modules/prng.js';
 import { tricksWon } from '../modules/scoring.js';
@@ -119,15 +122,77 @@ function forecasterChooseCard(ctx: BotContext): Card {
   // is inconsistent and Array.sort's result would depend on TimSort internals
   // — breaking the seeded reproducibility the common-random-numbers sampling
   // above exists to provide.
+  const band = def.botHints.rewardTieBand ?? 0.5;
   const bestMean = Math.max(...candidates.map((c) => c.mean));
   let best = candidates[0]!;
   for (const c of candidates) {
-    const cClose = bestMean - c.mean < 0.5;
-    const bestClose = bestMean - best.mean < 0.5;
+    const cClose = bestMean - c.mean < band;
+    const bestClose = bestMean - best.mean < band;
     if (!cClose) continue;
     if (!bestClose || c.variance < best.variance) best = c;
   }
   return best.card;
+}
+
+// ─── Auction call by play-out (Pitch) ───────────────────────────────────────
+//
+// For a def that asks (`botHints.searchCalls`): the heuristic bidder's call,
+// a pass and the lowest legal bid are each tried on the same sampled deals,
+// the other seats finishing the auction with the heuristic bidder and
+// everyone playing the hand out. The call with the best mean reward is made.
+
+const CALL_SAMPLES = 40;
+
+function forecasterChooseCall(ctx: BotContext): Call {
+  const { state, def, seat, rng } = ctx;
+  const base = tacticianCall(ctx);
+  if (!def.botHints.searchCalls || state.phase.kind !== 'auction' || !def.auction || !def.partnerships) return base;
+  const side = teamOf(def.partnerships, seat);
+  const legal = protocolLegalCalls(def.auction, state.phase, side, def.partnerships, state.houseRules);
+  const same = (a: Call, b: Call) =>
+    a.kind === b.kind && (a.kind !== 'bid' || (b.kind === 'bid' && a.level === b.level && a.strain === b.strain));
+  const candidates: Call[] = [];
+  const add = (c: Call | undefined) => {
+    if (c && legal.some((l) => same(l, c)) && !candidates.some((x) => same(x, c))) candidates.push(c);
+  };
+  add(base);
+  add(legal.find((c) => c.kind === 'pass'));
+  add(legal.find((c) => c.kind === 'bid'));
+  if (candidates.length < 2) return candidates[0] ?? base;
+
+  const policies = tacticianPolicies(def);
+  const worlds: HandState[] = [];
+  for (let i = 0; i < CALL_SAMPLES; i++) {
+    try {
+      worlds.push(determinize(def, state, seat, rng));
+    } catch {
+      // Skip infeasible determinizations.
+    }
+  }
+  let best = base;
+  let bestMean = -Infinity;
+  for (const call of candidates) {
+    const samples: number[] = [];
+    for (const world of worlds) {
+      try {
+        let s = applyMove(def, world, { kind: 'call', seat, call });
+        while (s.phase.kind === 'auction') {
+          const who = s.phase.toCall;
+          s = applyMove(def, s, { kind: 'call', seat: who, call: tacticianCall({ state: s, def, seat: who, rng: mulberry32(who * 17 + 23) }) });
+        }
+        samples.push(terminalReward(def, simulateToScoring(def, s, policies), seat));
+      } catch {
+        // Skip a world the play-out cannot finish.
+      }
+    }
+    if (samples.length === 0) continue;
+    const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
+    if (mean > bestMean) {
+      bestMean = mean;
+      best = call;
+    }
+  }
+  return best;
 }
 
 // ─── Bid optimization (Oh Hell, Wizard) ─────────────────────────────────────
@@ -288,7 +353,7 @@ export const forecasterBot: BotStrategy = {
   choosePass: forecasterChoosePass,
   // Ninety-Nine: the heuristic's best 8 discards, each played out on 16 sampled deals.
   chooseDiscard: (ctx) => searchDiscard(ctx, { candidates: 8, samples: 16 }, tacticianPlay(ctx.def)),
-  chooseCall: tacticianCall,
+  chooseCall: forecasterChooseCall,
   chooseTrumpCall: tacticianTrumpCall,
   prepare: prepareBotKits,
 };
