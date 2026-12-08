@@ -10,6 +10,14 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Third-party notices (2026-12-08)
+
+`THIRD_PARTY_NOTICES.md` credits what is not ours ahead of the repository going
+public: the Apache-2.0 DDS solver the Bridge chunk ships, the runtime
+libraries, the fonts, and the designers and sources of the games (Wizard's
+trademark, Parlett's Ninety-Nine, Peter Schell's Sloppy Seconds). README's
+License section links it. Docs only; no test.
+
 ### Bid Whist: uptown, downtown, no trump (2026-12-07)
 
 A new game, the nineteenth: partnership whist with an auction, two jokers and

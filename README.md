@@ -471,7 +471,9 @@ See [`CHANGELOG.md`](./CHANGELOG.md).
 
 ## License
 
-[MIT](./LICENSE). To report a security problem, see [`SECURITY.md`](./SECURITY.md).
+[MIT](./LICENSE) for Trystero's own code and text. What is not ours (the DDS
+solver, fonts, and the designers and sources of the games) is credited in
+[`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md). To report a security problem, see [`SECURITY.md`](./SECURITY.md).
 
 ---
 
