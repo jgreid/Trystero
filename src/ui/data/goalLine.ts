@@ -143,11 +143,15 @@ function turnWords(input: GoalInput): { turn: string | null; yourTurn: boolean }
     hand.phase.kind === 'bidding' || hand.phase.kind === 'auction'
       ? 'bid'
       : hand.phase.kind === 'trumpSelection'
-        ? 'choose'
+        ? // Euchre's dealer and Five Hundred's declarer discard in this phase too.
+          hand.phase.awaitingDiscard
+          ? 'discard'
+          : 'choose'
         : 'play';
   if (a.controller === viewerSeat) {
     if (a.seat !== viewerSeat) return { turn: 'Your turn: play from dummy', yourTurn: true };
-    return { turn: verb === 'bid' ? 'Your bid' : verb === 'choose' ? 'Your call' : 'Your turn', yourTurn: true };
+    const words = { bid: 'Your bid', choose: 'Your call', discard: 'Your discard', play: 'Your turn' } as const;
+    return { turn: words[verb], yourTurn: true };
   }
   return { turn: `${playerNames[a.controller]} to ${verb}`, yourTurn: false };
 }
@@ -250,7 +254,7 @@ export function goalLine(input: GoalInput): GoalLine {
     else if (hand.trump.ineligible) details.push(`${SUIT_GLYPH[hand.trump.ineligible] ?? ''} can't be trump · the next suit broken becomes trump`);
     else details.push('No trump yet: the second suit broken becomes trump');
   } else if (gameId === 'knockoutWhist') {
-    title = tricksWon[viewerSeat] > 0 ? `Safe for next hand · ${plural(tricksWon[viewerSeat], 'trick')}` : 'Take a trick or go out';
+    title = tricksWon[viewerSeat] > 0 ? `Safe for next hand · ${plural(tricksWon[viewerSeat], 'trick')}` : 'Take a trick to stay in';
   } else if (gameId === 'spades' && partner !== null) {
     const a = bidOf(viewerSeat);
     const b = bidOf(partner);
@@ -322,7 +326,11 @@ export function seatStat(input: GoalInput, seat: SeatIndex): string {
     const hidden = input.hiddenBid?.(seat) === true;
     const bid = hand.bids[seat] ?? null;
     if (hidden) return `${tricksWon[seat]} taken · bid hidden`;
-    if (bid !== null) return `${tricksWon[seat]} of ${bid === 0 ? (hand.blind?.declared[seat] ? 'blind nil' : 'nil') : bid}`;
+    // "Nil" is a Spades bid; elsewhere a bid of no tricks is just 0.
+    if (bid !== null) {
+      const zero = gameId === 'spades' ? (hand.blind?.declared[seat] ? 'blind nil' : 'nil') : '0';
+      return `${tricksWon[seat]} of ${bid === 0 ? zero : bid}`;
+    }
   }
   return plural(tricksWon[seat], 'trick');
 }

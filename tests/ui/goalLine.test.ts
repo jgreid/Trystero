@@ -87,7 +87,8 @@ describe('seatStat', () => {
     const won = [[], [card('hearts', 2), card('hearts', 9)], [], []] as unknown as HandState['wonCards'];
     expect(seatStat(input('hearts', { wonCards: won }), 1)).toBe('2 pts');
     expect(seatStat(input('ohHell', { bids: [null, 3, 0, null] }, [0, 1, 0, 0]), 1)).toBe('1 of 3');
-    expect(seatStat(input('ohHell', { bids: [null, 3, 0, null] }), 2)).toBe('0 of nil');
+    // "Nil" is Spades' word: an Oh Hell bid of no tricks reads as 0.
+    expect(seatStat(input('ohHell', { bids: [null, 3, 0, null] }), 2)).toBe('0 of 0');
     expect(seatStat(input('knockoutWhist', { seatsInPlay: [true, false, true, true] }), 1)).toBe('out');
   });
 

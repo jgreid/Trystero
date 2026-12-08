@@ -4,7 +4,7 @@
 // moon". Pure, public facts only (played cards, tricks, contract, bids).
 // UI copy, so it may know a game by id, like goalLine.ts.
 
-import type { Card, CompletedTrick, GameDef, HandState, SeatIndex } from '../../core/types.js';
+import type { Card, CompletedTrick, GameDef, HandState, MatchState, SeatIndex } from '../../core/types.js';
 import { contractTricks } from '../../core/types.js';
 import type { GameId } from './gameCatalog.js';
 import { SUIT_SYM, rankLabel } from './cardLabels.js';
@@ -24,6 +24,18 @@ export interface StoryInput {
   readonly hand: HandState;
   readonly viewerSeat: SeatIndex;
   readonly playerNames: readonly string[];
+  /**
+   * The match with this hand already finalized (what the summary shows), for
+   * facts that cross hands: Knockout Whist's dog's life. Absent, the story
+   * says only what the hand itself shows.
+   */
+  readonly match?: MatchState;
+}
+
+/** Knockout Whist's cross-hand state, when the finalized match carries it. */
+function knockedOut(match: MatchState | undefined): readonly boolean[] | null {
+  const k = (match?.aux as { knockout?: { out?: unknown } } | undefined)?.knockout;
+  return Array.isArray(k?.out) ? (k.out as boolean[]) : null;
 }
 
 const SPECIAL: Readonly<Record<string, string>> = { wizard: 'wizard', jester: 'jester', joker: 'joker' };
@@ -186,12 +198,21 @@ export function handStory(input: StoryInput): string | null {
     return need === 0 ? null : `Your side took ${took} of the ${need} you bid.`;
   }
 
-  // Knockout Whist: who goes out.
+  // Knockout Whist: who goes out. A first blank is a dog's life (one card
+  // next hand), not out: only the finalized match knows which it was.
   if (gameId === 'knockoutWhist') {
     const inPlay = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => hand.seatsInPlay?.[s] !== false);
-    const out = inPlay.filter((s) => tricksOf(new Set([s])) === 0);
-    if (out.length === 0) return 'Everyone took a trick: no one goes out.';
-    return `${out.map(name).join(' and ')} took no tricks and ${out.length === 1 ? (out[0] === viewerSeat ? 'are' : 'is') : 'are'} out.`;
+    const blank = inPlay.filter((s) => tricksOf(new Set([s])) === 0);
+    if (blank.length === 0) return 'Everyone took a trick: no one goes out.';
+    const outNow = knockedOut(input.match);
+    const verb = (seats: readonly SeatIndex[]) => (seats.length === 1 && seats[0] !== viewerSeat ? 'is' : 'are');
+    if (outNow === null) return `${blank.map(name).join(' and ')} took no tricks.`;
+    const out = blank.filter((s) => outNow[s] === true);
+    const dogs = blank.filter((s) => outNow[s] !== true);
+    const parts: string[] = [];
+    if (out.length > 0) parts.push(`${out.map(name).join(' and ')} took no tricks and ${verb(out)} out`);
+    if (dogs.length > 0) parts.push(`${dogs.map(name).join(' and ')} took no tricks and ${verb(dogs)} on a dog's life`);
+    return `${parts.join('; ')}.`;
   }
 
   // Classic Whist: the side that took the odd tricks, and the card that got the first.

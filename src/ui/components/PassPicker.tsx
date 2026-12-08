@@ -111,6 +111,7 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
               card={card}
               size="md"
               highlighted={isSelected}
+              verb={discarding ? 'Bid with' : 'Pass'}
               onClick={toggle}
             />
           );

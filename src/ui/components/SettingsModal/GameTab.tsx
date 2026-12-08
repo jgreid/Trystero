@@ -3,6 +3,7 @@
 import { GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
 import { BRIDGE_SYSTEMS, type BridgeSystemId } from '../../data/bridgeSystemsMeta.js';
 import { Row, Toggle, selectStyle } from './primitives.js';
+import { usesBiddingSystems } from '../../../core/types.js';
 import { resolveHouseRules } from '../../../core/engine.js';
 import { handNoun } from '../../data/handNoun.js';
 
@@ -102,7 +103,7 @@ export function GameTab({
         </div>
       </Row>
       )}
-      {def.auction && onChangeBridgeSystem && (
+      {usesBiddingSystems(def) && onChangeBridgeSystem && (
         <Row label="Your partnership's system" hint={BRIDGE_SYSTEMS[bridgeSystem].blurb + ' East-West play Standard American.'}>
           <select
             aria-label="Your partnership's bidding system"

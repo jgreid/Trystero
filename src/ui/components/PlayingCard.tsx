@@ -49,6 +49,11 @@ export interface PlayingCardProps {
   readonly pressed?: boolean;
   readonly dimmed?: boolean;
   readonly size?: CardSize;
+  /**
+   * What a tap does, for the accessible name ("Play 7♣"). A picker that only
+   * chooses cards says so ("Pass 7♣", "Bid with 7♣") rather than "Play".
+   */
+  readonly verb?: string;
 }
 
 export function PlayingCard({
@@ -60,6 +65,7 @@ export function PlayingCard({
   pressed,
   dimmed = false,
   size = 'md',
+  verb = 'Play',
 }: PlayingCardProps) {
   const dims = DIMS[size];
 
@@ -147,7 +153,7 @@ export function PlayingCard({
     <div
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}
-      aria-label={interactive ? `Play ${cornerLabel}${centerSym}` : undefined}
+      aria-label={interactive ? `${verb} ${cornerLabel}${centerSym}` : undefined}
       aria-disabled={disabled || undefined}
       aria-pressed={interactive && pressed !== undefined ? pressed : undefined}
       onClick={handleClick}

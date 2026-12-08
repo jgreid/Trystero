@@ -94,7 +94,7 @@ import type {
   SeatIndex,
   TrumpCall,
 } from '../core/types.js';
-import { playingSeats } from '../core/types.js';
+import { playingSeats, usesBiddingSystems } from '../core/types.js';
 import { finalizeHand } from '../core/engine.js';
 
 // App owns settings and routes between modes. Each branch is a distinct
@@ -709,7 +709,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             dummyPlay={{ def, enabled: !showSummary && !trickHoldActive, onPlay: handleHumanPlay }}
             {...(deciding && wide ? { decision: phasePickersEl() } : {})}
             density={density ?? 'play'}
-            {...(def.auction && !def.auction.describeBid ? { bidCards: { label: (s: SeatIndex) => seatCardLabel(seatCardCtx, s), open: setCardSeat } } : {})}
+            {...(usesBiddingSystems(def) ? { bidCards: { label: (s: SeatIndex) => seatCardLabel(seatCardCtx, s), open: setCardSeat } } : {})}
           />
         }
         dock={
@@ -826,7 +826,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
         />
       )}
 
-      {cardSeat !== null && def.auction && !def.auction.describeBid && (
+      {cardSeat !== null && usesBiddingSystems(def) && (
         <Suspense fallback={null}>
           <BidCardModal subject={seatCardSubject(seatCardCtx, cardSeat)} onClose={() => setCardSeat(null)} />
         </Suspense>
@@ -911,7 +911,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
                     seats: [...settings.seats],
                     options: {
                       target: finalizedMatch.targetScore,
-                      ...(gameId === 'bridge' || gameId === 'bridgeImps' ? { system: bridgeSystem } : {}),
+                      ...(usesBiddingSystems(def) ? { system: bridgeSystem } : {}),
                     },
                     seat: viewerSeat,
                     hand: finalizedMatch.handNumber,

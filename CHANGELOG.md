@@ -549,6 +549,43 @@ Tests: `tests/ui/fiveHundredSummary.test.tsx` (new: set, capped and
 already-at-490 summaries), Five Hundred cases in `tests/ui/moments.test.ts`,
 and the `aux.capped` lifecycle in `tests/fiveHundred.test.ts`.
 
+### A sweep of the games for one game's rules leaking into another (2026-12-07)
+
+The two Five Hundred bugs above came from Bridge's assumptions in shared UI.
+A sweep of the thirteen games of the time (the games added since were
+checked against the fixes when the branch caught up), played end to end in
+the browser with the human in each seat (and as the bidder's partner where there is one), plus a read of the
+shared table code, found no more hangs, but these leaks:
+
+- **Bridge bid cards on a Five Hundred table.** Every seat showed an "SA card"
+  button, and Settings offered a Bridge partnership system, because both were
+  gated on `def.auction`. New `usesBiddingSystems(def)` (an auction with no
+  `describeBid` of its own, the seam the call explainer already used) gates
+  the bid cards, the Settings system picker and the playtest context.
+- **Five Hundred's score column was empty.** The contract panel was gated on
+  Bridge's vulnerability and the tricks board on having no auction, so Five
+  Hundred (and later Bid Whist) got neither. The contract panel now shows for
+  every trick-contract auction game (not Pitch, whose bid is in points),
+  counts tricks through `contractTricks` (it had its own 6 + level), uses the
+  game's `contractLabel`, reads a misère as "take no tricks", and drops the
+  vulnerability line where there is none.
+- **"Your call" for a discard.** Five Hundred's kitty and Euchre's dealer
+  discard said "Your call" / "Ann to choose"; they now say "Your discard" /
+  "Ann to discard".
+- **"Nil" outside Spades.** A bid of 0 in Oh Hell, Wizard and Ninety-Nine read
+  "0 of nil" on the seat and "Bid nil" on the seat card; it is "0" there now.
+- **Knockout Whist's dog's life.** The hand story said a seat with no tricks
+  "is out" even on its first blank, which only costs the dog's life, and the
+  goal bar said "Take a trick or go out". The story now reads the finalized
+  match ("is on a dog's life" / "is out"), and the goal bar says "Take a trick
+  to stay in".
+- **Picker cards said "Play".** Cards in the Hearts pass picker and the
+  Ninety-Nine bid-by-discard picker were announced as "Play 7♣"; they are
+  "Pass 7♣" and "Bid with 7♣" (`PlayingCard`'s new `verb`).
+
+Tests: `tests/ui/crossGameLeaks.test.tsx` (new: one case per leak, Bridge
+kept as the control); the Oh Hell zero-bid case in `tests/ui/goalLine.test.ts`
+now expects "0 of 0".
 ### Daily board: a streak and friends boards (2026-12-07)
 
 A reason to come back to the daily Bridge board, without nagging, and a way

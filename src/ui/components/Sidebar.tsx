@@ -44,9 +44,11 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
   const shape = matchShape(def, match);
   return (
     <aside className={className}>
-      {/* Bridge: the contract, each side's tricks and vulnerability, first. */}
-      {def.auction != null && hand.vulnerability && (
-        <ContractBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} partnerships={def.partnerships} />
+      {/* Contract games: the contract, each side's tricks (and Bridge's vulnerability), first.
+          Five Hundred and Bid Whist have an auction but no vulnerability: they get the board too.
+          Pitch bids points, not tricks: its goal bar carries the race instead. */}
+      {def.auction != null && gameId !== 'pitch' && (
+        <ContractBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} partnerships={def.partnerships} def={def} />
       )}
       {showAuctionLedger && (
         <AuctionLedger
