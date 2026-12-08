@@ -38,7 +38,7 @@ export function TakeBackButton({
         type="button"
         onClick={onTakeBack}
         aria-label="Take back your last move"
-        className="pointer-events-auto rounded-full px-5 text-[15px] font-semibold"
+        className="pointer-events-auto rounded-full px-5 text-base font-semibold"
         style={{
           minHeight: 44,
           background: 'var(--t-gold-bright)',

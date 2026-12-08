@@ -24,7 +24,7 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
 
   return (
     <div
-      className="rounded-xl p-2"
+      className="rounded-xl p-3"
       style={{
         background: 'var(--t-panel)',
         border: '1px solid rgba(201,169,97,0.28)',
@@ -47,36 +47,39 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
         </div>
         <TrumpReadout trump={state.trump} />
       </div>
-      <div className="space-y-1">
-        {seats.map((seat) => (
-          <div key={seat} className="flex items-center justify-between rounded-sm px-1 py-0.5">
-            <span
-              className="text-sm"
-              style={{
-                fontFamily: 'Cormorant Garamond, serif',
-                fontStyle: 'italic',
-                color: playerNames[seat] === 'You' ? 'var(--t-text)' : 'var(--t-text-3)',
-              }}
-            >
-              {playerNames[seat]}
-            </span>
-            <div className="flex items-baseline gap-3" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-              <span style={{ fontSize: '1.1rem', color: 'var(--t-text)', fontWeight: 700 }}>
-                {tricks[seat]}
-              </span>
-              <span className="text-xs" style={{ color: 'var(--t-text-fade)' }}>
-                trick{tricks[seat] === 1 ? '' : 's'}
-              </span>
-              <span
-                className="text-xs uppercase tracking-widest"
-                style={{ color: 'var(--t-gold-mid)' }}
+      {/* One row a seat: tricks this hand (the number that matters now) and the
+          match score, each under its own heading so a bare number is never a guess. */}
+      <table className="w-full text-sm" style={{ fontFamily: 'Outfit, sans-serif' }}>
+        <thead>
+          <tr className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
+            <th className="text-left font-normal"><span className="sr-only">Player</span></th>
+            <th className="px-2 text-right font-normal">Tricks</th>
+            <th className="text-right font-normal">Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {seats.map((seat) => (
+            <tr key={seat}>
+              <td
+                className="py-0.5 text-lg"
+                style={{
+                  fontFamily: 'Cormorant Garamond, serif',
+                  fontStyle: 'italic',
+                  color: playerNames[seat] === 'You' ? 'var(--t-text)' : 'var(--t-text-3)',
+                }}
               >
+                {playerNames[seat]}
+              </td>
+              <td className="px-2 text-right text-lg font-bold" style={{ color: tricks[seat] > 0 ? 'var(--t-gold-bright)' : 'var(--t-text)' }}>
+                {tricks[seat]}
+              </td>
+              <td className="text-right" style={{ color: 'var(--t-text-2)' }}>
                 {formatScore(cumulativeScores[seat])}
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

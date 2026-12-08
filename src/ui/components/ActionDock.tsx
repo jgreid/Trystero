@@ -175,7 +175,7 @@ export function ActionDock({
         />
       )}
       {hint !== null && canPlay && (
-        <p role="note" className="t-dim-reason m-0 text-center text-sm" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
+        <p role="note" className="t-dim-reason m-0 text-center text-base font-semibold" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
           {hint}
         </p>
       )}
@@ -235,7 +235,7 @@ function NamedLeadPicker({
           type="button"
           onClick={onCancel}
           className={button}
-          style={{ background: 'transparent', color: 'var(--t-text-muted)', borderColor: 'var(--t-border-mid)', fontFamily: 'Outfit, sans-serif', fontSize: '0.8rem' }}
+          style={{ background: 'transparent', color: 'var(--t-text-muted)', borderColor: 'var(--t-border-mid)', fontFamily: 'Outfit, sans-serif', fontSize: '0.875rem' }}
         >
           Back
         </button>

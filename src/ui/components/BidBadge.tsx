@@ -26,7 +26,7 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
   if (bid === null) {
     return (
       <span
-        className="text-xs italic"
+        className="text-sm italic"
         style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
         {...(hidden ? { 'aria-label': `secret bid, ${tricks} taken`, title: 'Bid laid aside face down' } : {})}
       >
@@ -68,7 +68,8 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
   if (variant === 'compact') {
     return (
       <span
-        className="inline-flex items-baseline gap-1 rounded-sm px-1.5 py-0.5 text-xs"
+        className="inline-flex items-baseline gap-1 rounded-sm px-2 py-0.5 text-base"
+        title={`${tricks} taken of ${bid} bid`}
         style={style}
       >
         <span className="font-semibold">{tricks}</span>
@@ -81,7 +82,7 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
 
   return (
     <span
-      className="inline-flex items-baseline gap-1.5 rounded-sm px-2 py-0.5 text-xs"
+      className="inline-flex items-baseline gap-1.5 rounded-sm px-2.5 py-0.5 text-base"
       style={style}
     >
       <span className="font-semibold">Bid {bid}</span>

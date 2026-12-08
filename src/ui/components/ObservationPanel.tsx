@@ -137,7 +137,7 @@ function TournamentIdle({ onRun }: { readonly onRun: (target: number) => void })
         }}
       >
         run 1000{' '}
-        <span style={{ fontSize: '0.8125rem', letterSpacing: '0.1em', opacity: 0.7, marginLeft: 4 }}>
+        <span style={{ fontSize: '0.875rem', letterSpacing: '0.1em', opacity: 0.7, marginLeft: 4 }}>
           (fast)
         </span>
       </button>

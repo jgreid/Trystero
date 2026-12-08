@@ -53,11 +53,11 @@ export function BidWhistBreakdown({ result, playerNames }: Props) {
         >
           {bid.boston ? 'boston' : made ? 'made' : 'set'}
         </span>
-        <span className="text-[13px]" style={text}>
+        <span className="text-xs" style={text}>
           bid by {playerNames[decl]}
         </span>
       </div>
-      <table className="text-[13px]" style={text} aria-label="Books">
+      <table className="text-xs" style={text} aria-label="Books">
         <tbody>
           <tr>
             <th scope="row" className="pr-3 text-left font-semibold" style={{ color: 'var(--t-text)' }}>
@@ -77,7 +77,7 @@ export function BidWhistBreakdown({ result, playerNames }: Props) {
           </tr>
         </tbody>
       </table>
-      <div className="text-[13px]" style={{ ...text, color: 'var(--t-text-fade)' }}>
+      <div className="text-xs" style={{ ...text, color: 'var(--t-text-fade)' }}>
         {made
           ? `${(bid.books ?? 0) - 6} over six${a.noTrump ? ', doubled at no trump' : ''}`
           : `Set: minus the bid${a.noTrump ? ', doubled at no trump' : ''}`}

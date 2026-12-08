@@ -23,7 +23,7 @@ export function Brand() {
         >
           Trystero
         </div>
-        <div className="mt-1 text-[13px]" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-muted)' }}>
+        <div className="mt-1 text-xs" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-muted)' }}>
           A trick-taking cardroom · v{__APP_VERSION__}
         </div>
       </div>

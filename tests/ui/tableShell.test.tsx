@@ -85,14 +85,14 @@ describe('Sidebar', () => {
     const hand = dealHand(spades, makeMatch(spades), mulberry32(4));
     const { unmount } = render(<Sidebar def={spades} gameId="spades" hand={hand} match={makeMatch(spades)} playerNames={NAMES} viewerSeat={0} className="x" />);
     const fresh = screen.getByRole('group', { name: 'Sandbags' });
-    expect(fresh.textContent).toContain('You&North0');
-    expect(fresh.textContent).toContain('West&East0');
+    expect(fresh.textContent).toContain('You & North0');
+    expect(fresh.textContent).toContain('West & East0');
     unmount();
     const match = { ...makeMatch(spades), aux: { bags: [4, 11] } };
     render(<Sidebar def={spades} gameId="spades" hand={hand} match={match} playerNames={NAMES} viewerSeat={0} className="x" />);
     const later = screen.getByRole('group', { name: 'Sandbags' });
-    expect(later.textContent).toContain('You&North4');
-    expect(later.textContent).toContain('West&East11');
+    expect(later.textContent).toContain('You & North4');
+    expect(later.textContent).toContain('West & East11');
   });
 
   it('shows no sandbag counter for a game without partnerships', () => {
