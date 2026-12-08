@@ -144,7 +144,7 @@ export function NetworkTab({
             ))}
           </div>
           {noRoom && (
-            <p className="mt-1 text-xs" style={{ color: 'var(--t-text-fade)' }}>
+            <p className="mt-1 text-xs" style={{ color: 'var(--t-text-muted)' }}>
               Remote needs a table: create a match below (or use Play online from a game&apos;s intro), or paste a room URL.
             </p>
           )}
@@ -253,7 +253,7 @@ export function NetworkTab({
                 )}
                 <p
                   className="max-w-prose text-xs italic"
-                  style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}
+                  style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}
                 >
                   Send the first link to your friends, then take your seat. Bot
                   seats fill automatically once you join. The second link is
@@ -302,7 +302,7 @@ export function NetworkTab({
 
         <p
           className="max-w-prose text-xs italic"
-          style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}
+          style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}
         >
           Remote mode connects to a server-authoritative endpoint over WebSocket.
           Bots, scoring, and trick resolution all happen server-side. Switching

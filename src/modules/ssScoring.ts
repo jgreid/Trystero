@@ -1,9 +1,9 @@
 // Per-card scoring used by SS Tactician and SS Saboteur.
 //
-// The v3.0 saboteurChoose duplicated ~50 lines of chooseLead/chooseFollow.
+// The Stage 1 artifact's saboteurChoose duplicated ~50 lines of chooseLead/chooseFollow.
 // Here both bots consume the same named scorer; Tactician picks argmax,
 // Saboteur picks argmin. Memory-aware terms are gated by a `mem` parameter
-// so the Saboteur can opt out (v3.0's Saboteur used base scoring only).
+// so the Saboteur can opt out (the Stage 1 artifact's Saboteur used base scoring only).
 
 import type { Card, HandState, SeatIndex, Suit } from '../core/types.js';
 import { cardPoints, isStandardSuit, SEATS } from '../core/types.js';

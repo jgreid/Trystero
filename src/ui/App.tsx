@@ -246,7 +246,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   const { density, confirm } = useTableHelp(settings, settings.gameId);
 
   const namesRef = useRef<readonly [string, string, string, string] | null>(null);
-  // 4.0 rivals: the same bots come back from visit to visit (saved in this browser).
+  // 3.1 redesign rivals: the same bots come back from visit to visit (saved in this browser).
   if (namesRef.current === null) namesRef.current = rivalNames();
   const botNames = namesRef.current;
 
@@ -539,7 +539,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     activeHumanSeat !== null && activeHumanSeat === viewerSeat && !showHandoff;
   const humanIsBidding =
     humanIsActive && hand.phase.kind === 'bidding' && hand.phase.bidder === viewerSeat;
-  // The bid / call / trump pickers: the decision tray (4.0 step 3), in the
+  // The bid / call / trump pickers: the decision tray (3.1 redesign step 3), in the
   // middle of the felt on a wide screen, directly above the hand below lg.
   const phasePickersEl = (): ReactElement => (
     <PhasePickers
@@ -682,7 +682,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
       }
     >
       {/*
-        4.0 layout (TableLayout): the felt, then the decision tray (bid / call /
+        3.1 redesign layout (TableLayout): the felt, then the decision tray (bid / call /
         trump pickers, the pass picker) directly above the hand; the log column
         beside it on a wide screen, a bottom sheet below lg.
       */}

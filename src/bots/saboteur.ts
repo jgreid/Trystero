@@ -2,7 +2,7 @@
 //
 // Game-aware "deliberately bad" bot:
 //   - Sloppy Seconds: argmin of Tactician's per-card score (Tactician picks
-//     the best; Saboteur picks the worst). v3.0 used the base scoring without
+//     the best; Saboteur picks the worst). The Stage 1 artifact used the base scoring without
 //     memory adjustments — we preserve that distinction (mem omitted).
 //   - Trick-maximize games: always play the lowest-rank legal card. The
 //     trick-maximize Tactician has hard-coded "win cheaply / slough lowest"
@@ -40,7 +40,7 @@ function saboteurChooseCard(ctx: BotContext): Card {
       return argByScore(legal, scorer, 'min');
     }
     case 'trickMaximize':
-      // Always the lowest rank — matches v3.0's whistSaboteurChoose.
+      // Always the lowest rank — matches the Stage 1 artifact's whistSaboteurChoose.
       return [...legal].sort((a, b) => a.rank - b.rank)[0]!;
     case 'pointAvoidance':
       return heartsSaboteurChoose(ctx);
@@ -94,7 +94,7 @@ function saboteurBid(ctx: BotContext): number {
 
 function saboteurPass(ctx: BotContext): readonly Card[] {
   // Hearts saboteur pass: its own "danger-first" heuristic — neither the
-  // inverse (dump-low) pass, which v3.0 dropped after FE-3 showed it
+  // inverse (dump-low) pass, which the Stage 1 artifact dropped after FE-3 showed it
   // accidentally enables shoot-the-moon, nor Tactician's `tacticianPass`
   // (A♠/K♠, conditional Q♠, A♥, then shortest-suit fill). The personality
   // lives in chooseCard, not in passing.

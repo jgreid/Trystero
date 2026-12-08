@@ -12,12 +12,12 @@ const kbdStyle: React.CSSProperties = {
 export function ShortcutsHint() {
   return (
     <div
-      // 4.0: sentence case at the 13 px floor; it may wrap in the narrow column.
+      // 3.1 redesign: sentence case at the 13 px floor; it may wrap in the narrow column.
       className="t-hide-phone rounded-xl px-3 py-2 text-xs"
       style={{
         background: 'var(--t-panel-soft)',
         border: '1px solid var(--t-border-soft)',
-        color: 'var(--t-text-fade)',
+        color: 'var(--t-text-muted)',
         fontFamily: 'Outfit, sans-serif',
         letterSpacing: '0.06em',
       }}

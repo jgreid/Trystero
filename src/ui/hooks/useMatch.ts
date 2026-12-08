@@ -67,7 +67,7 @@ export interface UseMatchOptions {
    */
   readonly fastForward?: boolean;
   /**
-   * Take-backs (Trystero 4.0). `true` (the default) is the misclick window:
+   * Take-backs (the 3.1 redesign). `true` (the default) is the misclick window:
    * after a human's move the next bot waits at least `TAKE_BACK_WINDOW_MS`,
    * and until the next move lands `takeBack()` restores the hand as it was.
    * `'solo'` adds, for one human against bots, `SOLO_TAKE_BACKS` take-backs a
@@ -775,6 +775,6 @@ interface RewindState {
 }
 const EMPTY_REWIND: RewindState = { stack: [], used: 0 };
 
-/** V3's trickResolveDelay (artifact/trystero.jsx:5986). 1.4s so the player can see who took it. */
+/** The Stage 1 artifact's trickResolveDelay (artifact/trystero.jsx:5986). 1.4s so the player can see who took it. */
 const TRICK_HOLD_MS = 1400;
 

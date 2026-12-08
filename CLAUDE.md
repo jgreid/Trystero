@@ -7,8 +7,9 @@ Workers + Durable Objects reference deployment.
 Where things are written down (keep it to these; a fact lives in one place):
 
 - `README.md` — what the project is, the architecture map, how to run things.
-- `ROADMAP.md` — what is planned next, with a status line per item.
-- `CHANGELOG.md` — what changed and why (2.4.0 and earlier in `docs/history/`).
+- `ROADMAP.md` — what is open, grouped by kind. An item that ships is deleted
+  from it; the CHANGELOG is the record.
+- `CHANGELOG.md` — what changed and why (3.0.0 and earlier in `docs/history/`).
 - `STAGE3_PROTOCOL.md` — the wire protocol spec.
 - `docs/TESTING.md` — the tester kit (the manual checklists live there, nowhere
   else); `docs/RUNBOOK.md` — operating a deployment; `docs/QUICKSTART_WINDOWS.md`.
@@ -16,9 +17,12 @@ Where things are written down (keep it to these; a fact lives in one place):
   log of bot ideas tried, kept and reverted.
 - `docs/N_SEAT_PLAN.md` — the open plan for seats that drop out and N-seat tables.
 - `docs/history/` — finished plans and audits (Stage 2, Bridge, the double-dummy
-  solver, the 3.0 hardening plan and readiness review, the 2.x rules audit).
-  Read them for why something is the way it is; do not update them. Code
-  comments cite their items by name (e.g. "V3_HARDENING_PLAN C4").
+  solver, the 3.0 hardening plan and readiness review, the 2.x rules audit,
+  the 2.4–3.1 roadmap). Read them for why something is the way it is; do not
+  update them. Code comments cite their items by name (e.g.
+  "V3_HARDENING_PLAN C4"; "ROADMAP 5" is an item of `ROADMAP-3.0.md`).
+- `artifact/` — the single-file prototype the project grew from ("the Stage 1
+  artifact" in comments). Nothing builds or tests it; leave it as it is.
 
 ## Commands
 
@@ -132,8 +136,8 @@ B6 ran the wrong AI for weeks and invalidated every number taken under it).
 
 - Add a `CHANGELOG.md` entry under **Unreleased** in the existing style
   (what changed, why, and the tests that cover it).
-- Keep `README.md` (architecture map, "What's next") and `ROADMAP.md` status
-  lines consistent with the code; doc drift is the usual defect. There is no
+- Keep `README.md` (the games table, the architecture map) and `ROADMAP.md`
+  consistent with the code; doc drift is the usual defect. There is no
   hand-kept test list or test count: give a new test file a header comment
   saying what it covers instead.
 - A new plan goes in the PR description or a short doc; when it ships, move

@@ -27,7 +27,7 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
     return (
       <span
         className="text-xs italic"
-        style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
+        style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
         {...(hidden ? { 'aria-label': `secret bid, ${tricks} taken`, title: 'Bid laid aside face down' } : {})}
       >
         {hidden ? (variant === 'compact' ? `? · ${tricks}` : `Bid ? · ${tricks} taken`) : 'Bidding…'}

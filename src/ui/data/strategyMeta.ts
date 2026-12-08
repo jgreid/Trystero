@@ -1,4 +1,4 @@
-// Bot-strategy display metadata. Verbatim port of the v3.0 BOT_STRATEGIES map
+// Bot-strategy display metadata. Verbatim port of the Stage 1 artifact's BOT_STRATEGIES map
 // (artifact/trystero.jsx:1030-1038). Settings, scoreboards, and bot panels
 // reach in for the short label and description.
 

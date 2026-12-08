@@ -1,4 +1,4 @@
-// Rivals with names (4.0 step 6, "moments"): the bots you play keep their
+// Rivals with names (3.1 redesign step 6, "moments"): the bots you play keep their
 // names from visit to visit, and each keeps a record against you, so a table
 // of regulars builds up instead of four strangers every time. Saved in this
 // browser only (localStorage), like the rest of the settings; nothing here

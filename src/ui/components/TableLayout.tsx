@@ -1,4 +1,4 @@
-// The table page's layout (Trystero 4.0, step 3), the same in all three apps:
+// The table page's layout (the 3.1 redesign, step 3), the same in all three apps:
 // the felt with the decision tray and the hand directly under it, and the log
 // (scores, the auction, tricks, stats) beside it on a wide screen. Below lg
 // the log folds into a bottom sheet that the header's "Scores" button opens

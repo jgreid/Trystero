@@ -247,7 +247,7 @@ export function determinize(
 
   // If void-aware dealing fails after retries, the inferred constraints are
   // genuinely impossible to satisfy with the available cards. Throwing here
-  // is strictly better than the v3.0 fallback of an unconstrained shuffle,
+  // is strictly better than the Stage 1 artifact's fallback of an unconstrained shuffle,
   // which silently dealt cards of voided suits and corrupted bot reasoning.
   // Callers (Forecaster / Strategist) wrap determinize() in try/catch and
   // skip the iteration on failure.

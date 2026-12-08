@@ -1,4 +1,4 @@
-// The home screen's game library (4.0 step 5): filter chips (partners,
+// The home screen's game library (3.1 redesign step 5): filter chips (partners,
 // bidding, quick, three players) over the game tiles. Each tile names the
 // game, its era and tagline, and one line of traits ("4 players · partners ·
 // bidding · quick"); beside it a "Learn" button starts the game in Learn mode.
@@ -105,7 +105,7 @@ export function GameLibrary({
                   >
                     {c.def.name}
                   </span>
-                  <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8125rem', color: 'var(--t-text-fade)' }}>{c.era}</span>
+                  <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8125rem', color: 'var(--t-text-muted)' }}>{c.era}</span>
                 </span>
                 <span className="mt-1 block text-[13px]" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-3)' }}>
                   {c.tagline}

@@ -63,7 +63,7 @@ export function RulesTab({
       {diagnostics !== undefined && (
         <div
           className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs"
-          style={{ borderColor: 'var(--t-border-soft)', color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
+          style={{ borderColor: 'var(--t-border-soft)', color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
         >
           <span>
             Trystero {__APP_VERSION__} ({__GIT_SHA__}) · something odd? Report it with the diagnostics attached.

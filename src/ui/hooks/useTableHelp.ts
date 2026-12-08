@@ -1,4 +1,4 @@
-// The 4.0 table settings, resolved for one table: the density for this game
+// The 3.1 redesign's table settings, resolved for one table: the density for this game
 // (null until the player has answered "New to this game?"), and whether a
 // tap plays a card or raises it for a confirming second tap.
 

@@ -6,7 +6,7 @@
 // remaining) so it doesn't commit to uncontestable suits.
 //
 // Outside SS, the commitment concept doesn't translate — Specialist defers
-// to Tactician for Whist / Oh Hell / Wizard / Hearts (matches v3.0).
+// to Tactician for Whist / Oh Hell / Wizard / Hearts (matches the Stage 1 artifact).
 
 import { rankingOf } from '../core/types.js';
 import type { Card, Suit } from '../core/types.js';

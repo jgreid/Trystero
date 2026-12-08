@@ -41,7 +41,7 @@ export function TrumpPicker({ state, seat, onCall, label }: TrumpPickerProps) {
     ].join(' ');
   const btnStyle = (enabled: boolean, color = 'var(--t-gold-bright)') => ({
     background: 'transparent',
-    color: enabled ? color : 'var(--t-text-fade)',
+    color: enabled ? color : 'var(--t-text-muted)',
     borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
     fontFamily: 'JetBrains Mono, monospace',
   });
@@ -78,7 +78,7 @@ export function TrumpPicker({ state, seat, onCall, label }: TrumpPickerProps) {
         {heading}
       </div>
       {turned && !phase.awaitingDiscard && (
-        <div className="text-xs" style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}>
+        <div className="text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
           {phase.round === 1 ? 'Turned up: ' : 'Turned down: '}
           <span style={{ color: cardColor(turned) }}>{cardText(turned)}</span>
         </div>

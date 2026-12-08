@@ -63,7 +63,7 @@ export function HandSummaryModal({
   const dialogRef = useDialog<HTMLDivElement>(onContinue);
   // The seats at the table: Ninety-Nine's empty chair gets no column.
   const seats = playingSeats(GAMES[gameId]);
-  // 4.0 "moments": one sentence about the turning point, above the numbers.
+  // 3.1 redesign "moments": one sentence about the turning point, above the numbers.
   const story = hand ? handStory({ gameId, def: GAMES[gameId], hand, viewerSeat, playerNames, match }) : null;
   const heading = gameOver
     ? `✦ ${formatWinnerHeading(winnerSeats, playerNames, GAMES[gameId].partnerships)}`

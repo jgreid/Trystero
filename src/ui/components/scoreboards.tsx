@@ -100,7 +100,7 @@ export function SuitsBoard({ state, playerNames, cumulativeScores }: BoardProps)
                 {isOut && (
                   <span
                     className="text-xs leading-none"
-                    style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
+                    style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
                   >
                     ×
                   </span>
@@ -199,13 +199,13 @@ export function SuitPulse({ state }: { readonly state: HandState }) {
                 style={{
                   fontFamily: 'JetBrains Mono, monospace',
                   fontSize: '0.78rem',
-                  color: alive === 0 ? 'var(--t-text-fade)' : 'var(--t-text-2)',
+                  color: alive === 0 ? 'var(--t-text-muted)' : 'var(--t-text-2)',
                   width: 42,
                   lineHeight: 1.05,
                 }}
               >
                 <span style={{ fontWeight: 600 }}>{alive}</span>
-                <span style={{ color: 'var(--t-text-fade)', fontSize: '0.8125rem' }}>
+                <span style={{ color: 'var(--t-text-muted)', fontSize: '0.8125rem' }}>
                   /{TOTAL_PER_SUIT}
                 </span>
               </div>
@@ -216,7 +216,7 @@ export function SuitPulse({ state }: { readonly state: HandState }) {
       <div
         className="mt-2 border-t pt-1.5 text-xs italic uppercase"
         style={{
-          color: 'var(--t-text-fade)',
+          color: 'var(--t-text-muted)',
           fontFamily: 'Outfit, sans-serif',
           borderColor: 'var(--t-border-soft)',
           letterSpacing: '0.08em',
@@ -277,7 +277,7 @@ export function HeartsBoard({
         </div>
         <div
           className="text-xs uppercase tracking-widest"
-          style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
+          style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
         >
           lower wins
         </div>
@@ -339,7 +339,7 @@ export function HeartsBoard({
                 >
                   {x.points}
                 </span>
-                <span className="text-xs" style={{ color: 'var(--t-text-fade)' }}>
+                <span className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
                   pt{x.points === 1 ? '' : 's'}
                 </span>
               </div>

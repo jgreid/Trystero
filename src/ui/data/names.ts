@@ -13,11 +13,9 @@ const PYNCHON_NAMES = [
   'Mexico', 'Katje', 'Halfcourt', 'Vibe', 'Ölsch', 'Bummer', 'Etzel',
 ] as const;
 
-export type PynchonName = (typeof PYNCHON_NAMES)[number];
-
 /**
  * Pick 4 distinct names. Pass a seeded PRNG if you want determinism;
- * otherwise this uses Math.random (matches v3.0 per-session behavior).
+ * otherwise this uses Math.random (matches the Stage 1 artifact's per-session behavior).
  */
 export function pickRandomBotNames(rng: () => number = Math.random): readonly [string, string, string, string] {
   const pool = [...PYNCHON_NAMES];

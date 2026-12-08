@@ -1,4 +1,4 @@
-// The 4.0 home screen (welcome picker): library traits and filters
+// The 3.1 redesign's home screen (welcome picker): library traits and filters
 // (data/gameFilters.ts: players, partners and bidding read from each GameDef,
 // length from the Lab), the filter chips, the Continue card and the per-game
 // "Learn" start.

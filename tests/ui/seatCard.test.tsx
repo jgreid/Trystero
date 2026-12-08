@@ -1,4 +1,4 @@
-// Seat cards (4.0 step 4): seatCardFacts reads only public facts about a seat
+// Seat cards (3.1 redesign step 4): seatCardFacts reads only public facts about a seat
 // (who, partner, roles, calls or bid, cards played, suits shown out of) and a
 // secret bid stays secret; the table opens the card from a seat's name.
 
@@ -102,7 +102,7 @@ describe('seatCardFacts', () => {
 });
 
 describe('SeatCardModal', () => {
-  it("shows the bot's record against you when there is one (4.0 rivals)", () => {
+  it("shows the bot's record against you when there is one (3.1 redesign rivals)", () => {
     const facts = seatCardFacts(input(cutthroatWhist, playing(cutthroatWhist, []), 1, { record: '3 wins, 2 losses' }));
     expect(facts.record).toBe('3 wins, 2 losses');
     render(<SeatCardModal facts={facts} onClose={() => {}} />);

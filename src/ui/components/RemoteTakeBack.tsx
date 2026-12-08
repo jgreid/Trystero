@@ -1,4 +1,4 @@
-// Take-backs at a table with friends (wire v8, Trystero 4.0). Above the hand:
+// Take-backs at a table with friends (wire v8, the 3.1 redesign). Above the hand:
 // - your own ask: "Take back · N left" while the server says you can, then
 //   "Asking the table…" with who has still to answer;
 // - someone else's ask that waits on you: "Ann asks to take back their last

@@ -2,7 +2,7 @@
 //
 // `simulateToScoring` drives `applyMove` with a policy function until the
 // hand reaches the `scoring` phase. No trick-resolution logic — that's all
-// in the engine. (Compare v3.0's `simulateHandWithPolicy` which duplicated
+// in the engine. (Compare the Stage 1 artifact's `simulateHandWithPolicy` which duplicated
 // ~80 lines of applyMove internals.)
 //
 // Policies for non-playing phases (bidding, passing) are optional. If a bot

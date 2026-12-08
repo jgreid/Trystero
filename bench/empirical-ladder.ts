@@ -1,14 +1,14 @@
 // Empirical-ladder benchmark and the weekly bench gate.
 //
-// Runs the documented v3.0 match-ups at a configurable N (hands) and prints
+// Runs the documented Stage 1 match-ups at a configurable N (hands) and prints
 // a table comparing observed win-share against the targets from
-// artifact/PROJECT.md §9. Matches v3.0's methodology: per-HAND win share
+// artifact/PROJECT.md §9. Matches the Stage 1 artifact's methodology: per-HAND win share
 // over independent hands (NOT per-match — match wins compound per-hand edges
 // massively).
 //
 // Two modes:
 //
-//   LEGACY (no --seeds): one fixed seed (17), the v3.0-target table below.
+//   LEGACY (no --seeds): one fixed seed (17), the artifact-target table below.
 //   `--strict` exits 1 when |observed − (target + knownDeltaPct)| > 8pp on
 //   any row. This is the advisory PR job's output (`npm run bench -- 100`);
 //   it is a determinism/sanity check, not a statistical test.
@@ -29,16 +29,16 @@
 //
 // WHAT THE GATE MEASURES: drift from the RECORDED baseline (GATE_BASELINES,
 // measured on this code base, dated below). It does NOT measure strength
-// relative to the Stage 1 / v3.0 artifact — that is what the legacy table's
+// relative to the Stage 1 artifact — that is what the legacy table's
 // target and `knownDeltaPct` columns show, and several rows sit 10-30pp from
-// their v3.0 target by documented design (STAGE2_PLAN.md). A green gate
+// their artifact target by documented design (STAGE2_PLAN.md). A green gate
 // means "plays the same as on the baseline date", nothing more; a deliberate
 // strength change must re-measure and re-record the baselines.
 //
 // Usage:
 //   tsx bench/empirical-ladder.ts                       # N=100 hands (default)
 //   tsx bench/empirical-ladder.ts 500                   # N=500
-//   tsx bench/empirical-ladder.ts 1000                  # full v3.0 sample size
+//   tsx bench/empirical-ladder.ts 1000                  # the artifact's sample size
 //   tsx bench/empirical-ladder.ts 500 --strict          # legacy gate: fail on drift > 8pp
 //   tsx bench/empirical-ladder.ts 500 --strategist=full # full adaptive 200/350/500 budget
 //
@@ -113,13 +113,13 @@ function playHand(
   passOffset: 0 | 1 | 2,
   priorHandNumber: number = passOffset + 4,
 ) {
-  // Per-HAND sampling, not match play: v3.0's batched simulator randomizes
+  // Per-HAND sampling, not match play: the Stage 1 artifact's batched simulator randomizes
   // both the dealer and (for Hearts) the pass direction per hand. dealHand
   // rotates the dealer and bumps the hand number, so we synthesize the match
   // BEFORE the hand: dealer − 1, and a prior hand number. Hearts maps
   // handNumber → {left, right, across, none} on a (n-1)%4 cycle, so
   // passOffset ∈ {0, 1, 2} (prior 4, 5, 6 → hands 5, 6, 7) yields {left,
-  // right, across}, matching v3.0's directions[Math.floor(rng * 3)].
+  // right, across}, matching the Stage 1 artifact's directions[Math.floor(rng * 3)].
   const match = {
     ...makeMatch(def),
     handNumber: priorHandNumber,
@@ -132,8 +132,8 @@ function playHand(
  * Per-hand winners as seats at the best score. Returns `[]` when no seat is
  * a valid winner (e.g. Oh Hell all-zero — everyone missed bid; SS no-second-
  * place, etc.). Ties at the best score are ALL returned: callers compute
- * partial credit (1/N) per the v3.0 PROJECT.md §9 reporting convention.
- * (v3.0's PROJECT.md numbers — Hearts ~59% Tactician, Whist ~37%, etc. —
+ * partial credit (1/N) per the artifact PROJECT.md §9 reporting convention.
+ * (the Stage 1 artifact's PROJECT.md numbers — Hearts ~59% Tactician, Whist ~37%, etc. —
  * empirically match the 1/N-on-ties measure, not the strict-only measure.)
  */
 function winnersOf(def: GameDef, state: HandState): SeatIndex[] {
@@ -261,7 +261,7 @@ interface Row {
   /** Partnership games: seat 2's bot (seat 0's partner); defaults to `others`. */
   readonly partner?: BotStrategy;
   readonly others: BotStrategy;
-  readonly targetPct: number; // documented v3.0 number
+  readonly targetPct: number; // documented artifact number
   readonly knownDeltaPct?: number; // accepted current-baseline offset (STAGE2_PLAN bucket findings)
   readonly tolerancePct?: number; // override default ±8pp tolerance
   /** Deal hand numbers uniformly over 1..handCycle (variable-hand-size games). */
@@ -271,8 +271,8 @@ interface Row {
 // Strategist iteration budget for the benchmark.
 //
 // Default: iter=80 (fast, gives directional Strategist numbers in seconds).
-// Full:    v3.0's adaptive 200/350/500-by-cards-left, invoked via the
-//          `--strategist=full` argument. Closer to v3.0's reported numbers
+// Full:    the Stage 1 artifact's adaptive 200/350/500-by-cards-left, invoked via the
+//          `--strategist=full` argument. Closer to the Stage 1 artifact's reported numbers
 //          but the Strategist rows dominate runtime at this budget (~6×
 //          slower than iter=80).
 //
@@ -372,7 +372,7 @@ const rows: readonly Row[] = [
   { id: 'Pitch: Forecaster vs Tactician', def: pitch,           seatZero: forecasterBot, partner: forecasterBot, others: tacticianBot, targetPct: PITCH_FCST_TARGET_PCT },
   { id: 'BidWhist: Forecaster vs Tactician', def: bidWhist,     seatZero: forecasterBot, partner: forecasterBot, others: tacticianBot, targetPct: BIDWHIST_FCST_TARGET_PCT },
 
-  // Strategist vs 3×Tactician. The targets were measured at v3.0's full
+  // Strategist vs 3×Tactician. The targets were measured at the Stage 1 artifact's full
   // adaptive budget, so they only gate meaningfully under `--strategist=full`
   // (which CI's weekly bench-gate passes). At the default iter=80 budget the
   // SS and OhHell rows land ~9pp under target on the fixed seed — directional
@@ -402,7 +402,7 @@ function delta(observed: number, row: Row): { display: string; drifted: boolean 
   const expectedPct = row.targetPct + (row.knownDeltaPct ?? 0);
   const tolerance = row.tolerancePct ?? DEFAULT_TOLERANCE_PCT;
   const drifted = Math.abs(observedPct - expectedPct) > tolerance;
-  // Display delta vs HISTORICAL target so v3.0 baseline stays visible.
+  // Display delta vs HISTORICAL target so the artifact baseline stays visible.
   const histDiff = observedPct - row.targetPct;
   const sign = histDiff >= 0 ? '+' : '';
   const marker = drifted ? '*' : ' ';
@@ -419,7 +419,7 @@ function runLegacy(N: number, strict: boolean): void {
   console.log(
     `"*" = drift > ${DEFAULT_TOLERANCE_PCT}pp from current baseline (target + known delta).`,
   );
-  console.log(`"(known)" = STAGE2_PLAN-documented offset from v3.0 baked into the gate.`);
+  console.log(`"(known)" = STAGE2_PLAN-documented offset from the artifact baked into the gate.`);
   console.log(`Strategist iteration budget: ${stratBudget}`);
   if (strict && !fullStrategistBudget) {
     console.log(
@@ -459,7 +459,7 @@ function runLegacy(N: number, strict: boolean): void {
   if (driftedRows > 0) {
     console.log();
     console.log('NOTE: drift may reflect sample variance at small N. Bump N for tighter');
-    console.log('numbers (v3.0 reports use N=1000). Drift at N≥500 likely indicates a');
+    console.log('numbers (the artifact reports use N=1000). Drift at N≥500 likely indicates a');
     console.log('real divergence — see STAGE2_PLAN.md "What\'s left after the four');
     console.log('buckets" for the documented historical gaps already absorbed via knownDeltaPct.');
   }
@@ -473,7 +473,7 @@ function runLegacy(N: number, strict: boolean): void {
 // Baselines the gate compares against: the pooled mean of each row, measured
 // with the weekly configuration (N=500 per seed, seeds 17 / 10000017 /
 // 20000017, --strategist=full). These are "what this code base did on the
-// recorded date" — NOT the v3.0 targets and NOT a claim of strength relative
+// recorded date" — NOT the artifact's targets and NOT a claim of strength relative
 // to the Stage 1 artifact (for that, read the legacy table's Delta column).
 //
 // Tolerance. The interval already absorbs the new run's sampling noise; the
@@ -600,7 +600,7 @@ interface GateRow {
   readonly samples: (n: number, seed: number) => number[];
   readonly baseline: number | undefined;
   readonly tolerance: number;
-  /** v3.0 target, win-share rows only (context; not gated). */
+  /** Artifact target, win-share rows only (context; not gated). */
   readonly targetPct?: number;
   /** Scheduling hint: lower runs first so the slow rows don't straggle. */
   readonly cost: number;
@@ -793,7 +793,7 @@ async function runGate(opts: {
   header.push(`Statistic: pooled per-hand mean; 95% CI = mean ± ${Z95.toFixed(2)}·s/√n over all pooled hands.`);
   header.push(`A row FAILS when its recorded baseline lies outside the CI by more than its tolerance.`);
   header.push(`Baselines: ${GATE_BASELINE_DATE} (${GATE_BASELINE_CONFIG}).`);
-  header.push(`This measures drift from the recorded baseline, NOT strength vs the v3.0 / Stage 1 artifact.`);
+  header.push(`This measures drift from the recorded baseline, NOT strength vs the Stage 1 artifact.`);
   if (!matchesBaselineConfig) {
     header.push(`NOTE: not the baseline configuration — the CI still applies, but expect wider intervals.`);
   }

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// Trystero build: wrap JSX source in HTML scaffolding so it renders standalone
-// via Tailwind/React/Babel CDNs.
+// Builds the Stage 1 artifact: wraps trystero.jsx in HTML scaffolding so it
+// renders standalone via the Tailwind, React and Babel CDNs.
+//
+//   node artifact/build.js      # writes artifact/trystero.html
 
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-const SRC = '/home/claude/trystero.jsx';
-const OUT_HTML = '/mnt/user-data/outputs/trystero.html';
-const OUT_JSX = '/mnt/user-data/outputs/trystero.jsx';
+const SRC = fileURLToPath(new URL('./trystero.jsx', import.meta.url));
+const OUT_HTML = fileURLToPath(new URL('./trystero.html', import.meta.url));
 
 let jsx = fs.readFileSync(SRC, 'utf8');
 
@@ -41,10 +42,5 @@ const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(<App />);
 </script></body></html>`;
 
-// Outputs dir may not exist on cold container
-const outDir = path.dirname(OUT_HTML);
-fs.mkdirSync(outDir, { recursive: true });
-
 fs.writeFileSync(OUT_HTML, html);
-fs.writeFileSync(OUT_JSX, fs.readFileSync(SRC));
 console.log(`Built ${OUT_HTML} (${(html.length / 1024).toFixed(1)}KB), v${version}`);

@@ -2,17 +2,86 @@
 
 > *"It's the only thing they leave us, the right to imagine."* — Pynchon, *The Crying of Lot 49*
 
-A platform for trick-taking card games. TypeScript engine + Vite/React UI + a server-authoritative wire protocol with a reference Cloudflare Workers + Durable Objects deployment. The Stage 1 single-file React artifact (artifact v3.0) — the one that proved the architecture across five games — is preserved under [`artifact/`](./artifact/).
+A cardroom for trick-taking games. Nineteen games, from Whist (1742) to
+Contract Bridge, playable in the browser against bots of several strengths or
+with friends over an invite link. Underneath is a platform: a TypeScript engine
+that knows nothing about any particular game, a React UI, a server-authoritative
+wire protocol, and a reference deployment on Cloudflare Workers and Durable
+Objects.
 
-## Where the project stands (3.0.0)
+The name is Pynchon's underground postal system; the bots are named for his
+characters and the muted post horn is the logo.
 
-- **Stage 1 — shipped.** Single-file React artifact, five games on a true rules registry, six bots, an IS-MCTS Strategist, tournament harness. Source: [`artifact/trystero.jsx`](./artifact/trystero.jsx), [`artifact/PROJECT.md`](./artifact/PROJECT.md), [`artifact/README.md`](./artifact/README.md).
-- **Stage 2 — shipped.** TypeScript engine + Vite/React UI at feature parity with the Stage 1 artifact, then beyond it: the original five games, plus Diminishing Whist for variable-hand-size and Spades for partnerships, six bots, settings, persistence, pass-and-play hot-seat, speech bubbles, Strategist reasoning peek, tournament harness, replay viewer. Plan: [`STAGE2_PLAN.md`](./docs/history/STAGE2_PLAN.md).
-- **Stage 3 — wire format + reference deployment shipped.** Wire protocol (now v12: rejoin, spectate, leave / abandon / rematch, presence, seat names, Euchre's trump selection, Knockout Whist's deal sizes, Ninety-Nine's hidden bids, Five Hundred's joker and 10-level bids, take-backs with consent, Black Maria's three-seat pass, blind bids, misère and a named lead, house rules on the views, Pitch's match standing on the hand, Bid Whist's bids with a direction and the bidder naming trump or the direction, zod-validated) lives in `src/wire`. Reference in-process server + Node WebSocket transport in `src/server`. Cloudflare Workers + Durable Objects reference deployment in [`worker/`](./worker/). Browser-side `useRemoteMatch` hook + Settings → Network tab. Spec: [`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md).
-- **Stage 3 — remote play shipped end-to-end.** `RemoteApp` renders the full felt (table, hand fan, bid/pass/play widgets, scoreboards) driven by `useRemoteMatch` server pushes, reusing the same presentational components as local mode. The browser connects to the Worker with the `?playerId=` handshake, Settings → Network creates a match with **server-side bot fill** (a lone browser plays three server-side Tacticians at once), and an **invite link** drops friends straight at the table. Since 2.4.0 (see [`CHANGELOG.md`](./CHANGELOG.md)): trick and hand-summary pacing, spectator links, Durable Object persistence and hibernation (a restart or an eviction no longer drops a live table), seat presence with a 90 s grace and a stand-in bot for an absent seat (the table waits instead when nobody else is there), leave / abandon / rematch, a reconnect that never gives up and stops only when another tab takes the seat, seat names, a phone layout, friendly error copy, copy-diagnostics and a report-a-problem link, bots off the main thread, a locked-down Worker with a deploy workflow.
-- **3.0.0 — hardening for user testing.** A full review of the code and documents and the sequenced workstreams that made remote play survive real people: [`V3_HARDENING_PLAN.md`](./docs/history/V3_HARDENING_PLAN.md) (A–F shipped; G is the testing programme). The 2026-09-28 readiness review and its four gates to the tag: [`V3_RELEASE_READINESS.md`](./docs/history/V3_RELEASE_READINESS.md). The tester kit: [`docs/TESTING.md`](./docs/TESTING.md). Released 2026-10-02 with the content that landed on the way: a partner-aware Spades Tactician and a bag-charged search-bot reward, the card-ranking seam, **Euchre** as the tenth game (wire v4) and a live sandbag counter. [`ROADMAP.md`](./ROADMAP.md) keeps what is left (the rest of item 7, item 8); the beta runs on the release.
-- **Game-rules audit — closed.** The nine games of 2.4.0 (Euchre came later) were audited rule-by-rule against the engine, UI gating, and wire enforcement ([`GAME_RULES_AUDIT.md`](./docs/history/GAME_RULES_AUDIT.md)): 616 rules verified, no critical findings, and all 35 peripheral findings remediated in 2.4.0.
-- **Contract Bridge — shipped.** The canon reached **nine games** with Bridge (ten with Euchre, 3.0.0): the auction, the exposed dummy played by the declarer, duplicate contract scoring, and the 16-board vulnerability cycle — plus a **Bridge (IMPs)** swing-IMP variant. Bridge plays local and online. *(Since 3.0: the IMP variant is now **Bridge (Teams)**, cross-IMPed against a field of nine bot tables playing the same deal, over a fixed number of boards.)* Card play uses an exact **double-dummy solver** (`modules/doubleDummy.ts`) driving a Perfect-Information Monte-Carlo player (PIMC, `bots/bridgePlay.ts`): it samples layouts consistent with the seat's knowledge — the exposed dummy already seated as known, and (since 3.0) each hidden hand fitting what its calls showed — and solves each exactly, while the auction runs the constructive `bridgeBidder` (with optional playing-style personas). Every other game keeps IS-MCTS. 1.0.0 also added Hearts' no-points-on-the-first-trick rule and completed Spades scoring (nil + sandbags, the latter on a new engine `finalizeMatch` accumulator seam). Reviews + roadmap: [`STAGE6_BRIDGE_PLAN.md`](./docs/history/STAGE6_BRIDGE_PLAN.md), [`GAME_IMPROVEMENTS.md`](./docs/history/GAME_IMPROVEMENTS.md), [`DD_SOLVER_PLAN.md`](./docs/history/DD_SOLVER_PLAN.md).
+## The games
+
+| Game | Players | In one line |
+|---|---|---|
+| Whist | 4, partners | The 1742 original: partners, a turned trump, odd tricks. |
+| Cutthroat Whist | 4 | Whist, every player for themselves. |
+| Knockout Whist | 4 | Seven cards down to one. Take a trick or go home. |
+| Oh Hell | 4 | Bid exactly; the dealer's bid makes sure someone misses. |
+| Contract Whist | 4 | The British Oh Hell: seven down to one and back. |
+| Romanian Whist | 4 | One card to eight and back; every miss costs. |
+| Diminishing Whist | 4 | Hand sizes shrink, then start over. |
+| Wizard | 4 | Oh Hell with Wizards that always win and Jesters that always lose. |
+| Hearts | 4 | Avoid the queen, or take everything. |
+| Black Maria | 3 | The British Hearts: the queen brought her king and her ace. |
+| Spades | 4, partners | Spades are trump; bid your tricks, mind the bags. |
+| Euchre | 4, partners | 24 cards, bowers, five tricks, ten points. |
+| Five Hundred | 4, partners | An auction, a kitty, the joker, and misère. |
+| Pitch (Setback) | 4, partners | Six cards, four points, one brave bid. |
+| Bid Whist | 4, partners | Uptown, downtown, or no trump at all. |
+| Ninety-Nine | 3 | Your discard is your bid. |
+| Contract Bridge | 4, partners | The auction, the dummy, the contract. |
+| Bridge (Teams) | 4, partners | Every board scored in IMPs against a field of nine bot tables. |
+| Sloppy Seconds | 4 | The second-highest score wins. |
+
+Each game's default follows its published rules; the popular variants are house
+rules in Settings, and the Rules tab gives the game's history and sources.
+
+## What is in the box
+
+- **Six bots**, from Random and a deliberately bad Saboteur up through the
+  rule-based Tactician and Specialist, a Monte-Carlo Forecaster and an IS-MCTS Strategist.
+  Bridge has its own engines: a Standard American bidder (or the Forcing 1♣)
+  that explains every call, and card play by a double-dummy solver over hands
+  sampled to fit the auction.
+- **A table that explains itself.** A goal bar says what you are trying to do,
+  Learn / Play / Expert sets how much help is on the felt, every seat has a
+  card, a slip can be taken back, and each hand ends with its story in a line.
+  Phone first, keyboard playable, WCAG AA contrast.
+- **Play with friends.** Create a table, send one link. The server holds the
+  cards, so nobody's browser can peek; a dropped player gets a stand-in bot
+  and their seat back when they return.
+- **A daily Bridge board:** the same deal for everyone, scored against the
+  field and against par, with a streak and private friends boards.
+- **Tools for designing games:** the [Playtest Lab](#playtest-lab) measures
+  skill, luck, seat advantage and how many decisions matter; the
+  [Bot Arena](#bot-arena) says whether a bot change helped; the
+  [text seat](#text-seat) plays any game from a terminal.
+
+## Quick start
+
+```sh
+npm install        # Node 22.22.2 or newer
+npm run dev        # http://localhost:5173
+```
+
+Pick a game and press **Begin**. Everything runs in the browser; no server is
+needed to play the bots. Playing with friends needs the Worker: see
+[`docs/RUNBOOK.md`](./docs/RUNBOOK.md) to deploy one, or `npm run worker:dev`
+to run it locally. On Windows, start with
+[`docs/QUICKSTART_WINDOWS.md`](./docs/QUICKSTART_WINDOWS.md).
+
+## Where things are written down
+
+- [`ROADMAP.md`](./ROADMAP.md): what is open. [`CHANGELOG.md`](./CHANGELOG.md): what changed and why.
+- [`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md): the wire protocol and the trust model.
+- [`docs/TESTING.md`](./docs/TESTING.md): the tester kit. [`docs/RUNBOOK.md`](./docs/RUNBOOK.md): operating a deployment.
+- [`CONTRIBUTING.md`](./CONTRIBUTING.md) and [`CLAUDE.md`](./CLAUDE.md): how to work in the repository and the conventions that matter.
+- [`lab/`](./lab/): Playtest Lab baselines and the log of bot experiments, kept and reverted.
+- [`docs/history/`](./docs/history/): finished plans and audits, for why something is the way it is.
+- [`artifact/`](./artifact/): the single-file React prototype (five games) the project grew from. Comments that say "the Stage 1 artifact" mean it.
 
 ## Architecture
 
@@ -95,7 +164,7 @@ src/
 │   ├── saboteur.ts      — adversarial floor; shares ssScoring with Tactician
 │   ├── ssLookahead.ts   — the Sloppy Seconds Tactician: one trick ahead, scored by expected second places
 │   ├── tactician.ts     — memory-aware, dispatches on botHints.tacticianStyle; partner-aware in
-│   │                      partnership games (team bids, nil cover, bag ducking; ROADMAP 5)
+│   │                      partnership games (team bids, nil cover, bag ducking)
 │   ├── partnership.ts   — both teams' contracts read off the table, for the rule-based bots
 │   ├── specialist.ts    — SS two-suit commitment; defers to Tactician elsewhere
 │   ├── botKits.ts       — game-specific bot code (Bridge, Five Hundred, Ninety-Nine bidding) as lazy
@@ -129,7 +198,7 @@ src/
 │   ├── bridgePlayLoader.ts — lazy import of bridgePlay and the DDS wasm (own chunks); the Strategist's `prepare`
 │   ├── bridgeDeclarer.ts— declarer/defense heuristics layered on the solver
 │   └── bridgeLead.ts    — opening-lead engine
-├── wire/                — Stage 3 wire format (see STAGE3_PROTOCOL.md)
+├── wire/                — the wire format (see STAGE3_PROTOCOL.md)
 │   ├── index.ts         — public wire API
 │   ├── types.ts         — ClientMessage / ServerMessage / PlayerView / WIRE_VERSION
 │   ├── schema.ts        — zod/mini schemas: strict ClientMessage, shape-only ServerMessage
@@ -138,9 +207,8 @@ src/
 │   ├── validate.ts      — validateMove (Result-typed, doesn't throw)
 │   ├── serialize.ts     — encode / decode (JSON + version negotiation)
 │   ├── reconstruct.ts   — PlayerView / SpectatorView → HandState (shared by Node + browser clients)
-│   ├── feedback.ts      — playtest feedback (not the game protocol): the submission, its validation,
+│   └── feedback.ts      — playtest feedback (not the game protocol): the submission, its validation,
 │                          the per-game summary and CSV, shared by the UI and the Worker
-│   └── migrations/      — typed slot for a migration shim (none needed so far: every bump, v2→v12, reloads)
 ├── server/              — Reference server + transports
 │   ├── index.ts           — barrel (Node-only: re-exports the ws transports)
 │   ├── InProcessServer.ts — canonical reducer: validate, apply, project, broadcast; snapshot/restore
@@ -181,7 +249,7 @@ src/
                            botRunner (the local bots' worker, or in-thread),
                            unseededPrng (the UI's unseeded game PRNG)
 
-worker/                  — Stage 3 Cloudflare Workers deployment (see STAGE3_PROTOCOL.md)
+worker/                  — the Cloudflare Workers deployment (see STAGE3_PROTOCOL.md)
 ├── src/index.ts         — lobby Worker: routes /match/:gameId/:matchId/ws to a DO;
 │                          serves /healthz and /api/lobby/create-match (rate-limited); ALLOWED_ORIGINS gate;
 │                          the ADMIN_TOKEN purge route (docs/RUNBOOK.md); POST /api/feedback and
@@ -198,15 +266,9 @@ worker/                  — Stage 3 Cloudflare Workers deployment (see STAGE3_P
 
 The engine never branches on game identity. It takes a `GameDef` and asks it questions: `def.legalMoves(state, seat)`, `def.scoring(state)`, `def.firstLeader({hands, dealer})`. Adding a game = writing a `GameDef` against the existing modules.
 
-## Quick Start (playtesting)
+## Playing locally
 
-```sh
-npm install
-npm run dev
-# open http://localhost:5173
-```
-
-That's it. The welcome modal opens on first visit; pick a game and click
+The welcome modal opens on first visit; pick a game and click
 **Begin**. Bots take their turns automatically; click a card in your fan
 to play. To watch the AI play itself, open Settings (`,`) → Bots tab and
 swap seat 0 from `human` to any bot. On a build that knows its server
@@ -252,7 +314,6 @@ npm run test:watch        # vitest in watch mode
 npm run test:e2e          # Playwright against the existing dist/ (run `npm run ui:build` first; `npm run test:e2e:install` once)
 npm run bench                              # empirical-ladder, N=100, Strategist iter=80 (~2min)
 npm run bench -- 500                       # tighter numbers (~10min)
-npm run bench -- 1000                      # the Stage 1 artifact's sample size (~30-60min)
 npm run bench -- 500 --strategist=full     # full adaptive Strategist budget (200/350/500); ~6× slower
 npm run bench -- 500 --strict              # single seed: fail on drift > 8pp from the documented targets
 npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json   # the weekly gate locally (~10 min on 4 cores; CI splits it per game)
@@ -262,8 +323,8 @@ npx tsx bench/bridge-eval.ts               # Bridge bot evaluation (auction + do
 npx tsx bench/bridge-dd-eval.ts 1200 --seed=2   # Bridge bidding vs DDS: games/slams reached, IMPs vs par;
                                            # --baseline=<other bridgeBidder.ts> for a duplicate A/B
 npx tsx bench/bridge-play-ab.ts 300        # Bridge card play: PIMC over DDS vs over the in-house solver, duplicate IMPs
-npm run demo           # in-process Stage 3 server + 4 bot clients, whist
-npm run demo -- hearts # other games: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist | spades | bridge | bridgeImps | euchre
+npm run demo           # in-process server + 4 bot clients, whist
+npm run demo -- hearts # any game id from src/games/index.ts (hearts, spades, bridge, euchre, fiveHundred, …)
 npm run wsdemo                       # WebSocket transport: 4 bots over real ws frames
 npm run wsdemo -- hearts             # other game
 npm run wsdemo -- whist --spectate   # add a read-only spectator client
@@ -283,7 +344,7 @@ single-seed `knownDeltaPct` offsets measure **drift**: "the bots still play the
 way they did when the baseline was recorded" (May 2026 for the offsets,
 2026-09-27 for the gate, 2026-09-30 for its Spades row, 2026-12-04 for
 Diminishing Whist, 2026-12-05 for Euchre, Knockout Whist, Ninety-Nine and Five
-Hundred, 2026-12-07 for Black Maria), not "the bots are as strong as the Stage 1 artifact (artifact v3.0)".
+Hundred, 2026-12-07 for Black Maria), not "the bots are as strong as the Stage 1 artifact".
 CI runs it as one job per game. Runs are fully seeded, so unchanged code reproduces the
 baseline exactly and a red gate always means the bots' play changed. On a
 failure CI opens or updates a "Weekly bench gate failed" issue.
@@ -349,8 +410,7 @@ Chromium (~150MB). Skip this if you only run the vitest unit suite.
 
 ## UI (`src/ui/`)
 
-A React/Vite UI sits on top of the engine. Compass-rotating table, card-art
-parity with the Stage 1 artifact, every game end-to-end:
+A React/Vite UI sits on top of the engine. A compass-rotating table, every game end-to-end:
 
 - **Game picker** with per-game intro pages and `?` keyboard shortcut.
 - **Phase widgets** for seat 0 (or the active human seat in hot-seat mode):
@@ -363,8 +423,7 @@ parity with the Stage 1 artifact, every game end-to-end:
 - **Settings** modal with Rules / Game / Bots / Visual / Network tabs; `,` shortcut.
 - **Persistence** via `trystero:v1` localStorage blob — settings + an
   in-progress match resume after reload.
-- **Speech bubbles** — verbatim port of the Stage 1 artifact's personality lines + frequency
-  table, gated on the settings toggle.
+- **Speech bubbles** — each bot's personality lines, gated on the settings toggle.
 - **Strategist reasoning peek** — live MCTS top-5 candidates for the playing
   seat when running the Strategist strategy.
 - **Tournament harness** (observation mode, no human seats): Run 10 / 50 /
@@ -432,38 +491,10 @@ game come from `npm run lab`.
 
 ## What's next
 
-**3.0.0** is the hardening release for user testing; it also carries the
-content that landed on the way (Euchre, a partner-aware Spades Tactician, the
-sandbag counter). [`V3_HARDENING_PLAN.md`](./docs/history/V3_HARDENING_PLAN.md) has the
-review findings and the workstreams, all of A–F shipped, and
-[`V3_RELEASE_READINESS.md`](./docs/history/V3_RELEASE_READINESS.md) the 2026-09-28
-readiness review; its gates 1, 2, 4.1–4.3 and 4.5 are in the tree. The tag
-precedes the beta by the owner's decision, so what is left is people, not
-code:
-
-- **Gate 3 — deployed and exercised, on 3.0.0 as released.** The one-time
-  Cloudflare setup (`docs/RUNBOOK.md` "Before the first deploy"), the
-  `v3.0.0` deploy, the runbook's checks, and the four-device remote script in
-  [`docs/TESTING.md`](./docs/TESTING.md) run once with the host watching only
-  the log.
-- **The testing cycle.** Two-week cycles of friends playing; the severity
-  scale, the exit criteria and the tally table are in
-  [`docs/TESTING.md`](./docs/TESTING.md) ("For the host"). What it finds
-  ships as 3.0.x. The hand summary's 👍 👎 collects how each game felt;
-  read it on the `?feedback` page (`docs/RUNBOOK.md` "Playtest feedback").
-
-The 3.1 content roadmap (Spades blind nil, Hearts variants, tournament
-realism, solver phases; Bridge matchpoints) is [`ROADMAP.md`](./ROADMAP.md)
-items 7–8. **Knockout Whist** (the eleventh game) shipped on a new engine
-seam for unequal deals, **Ninety-Nine** (the twelfth, three players) on
-an empty fourth chair (`GameDef.seatCount: 3`), **Five Hundred** (the
-thirteenth: an auction, the kitty and the joker), **Black Maria** (the
-British Hearts for three, on the same empty chair), **Romanian Whist** and
-**Contract Whist** (two exact-bidding cousins of Oh Hell, built from its
-series pieces), **Pitch** (Setback: suitless bids, the pitch naming
-trump, High-Low-Jack-Game) and **Bid Whist** (uptown, downtown and no trump,
-two jokers, the bidder naming trump); tables of 5+ seats are Phase 2 of
-[`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md). See [`STAGE2_PLAN.md`](./docs/history/STAGE2_PLAN.md) and §10 of [`artifact/PROJECT.md`](./artifact/PROJECT.md) for the architectural rationale.
+[`ROADMAP.md`](./ROADMAP.md) has the open list: Euchre's going alone and the
+other rules still missing, stronger expert bots in a few games, Bridge
+matchpoints, and tables of five or more seats
+([`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md)).
 
 ## Changelog
 

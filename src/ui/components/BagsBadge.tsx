@@ -34,14 +34,14 @@ export function BagsBadge({ bags, partnerships, playerNames }: BagsBadgeProps) {
         const toPenalty = SPADES_BAG_THRESHOLD - (count % SPADES_BAG_THRESHOLD);
         return (
           <span key={team} className="ml-2" title={`${playerNames[a]} & ${playerNames[b]}: ${count} bag${count === 1 ? '' : 's'}, ${toPenalty} more cost ${SPADES_BAG_PENALTY}`}>
-            <span style={{ color: 'var(--t-text-fade)' }}>{playerNames[a]}&{playerNames[b]}</span>
+            <span style={{ color: 'var(--t-text-muted)' }}>{playerNames[a]}&{playerNames[b]}</span>
             <span className="ml-1" style={{ color: toPenalty <= 2 ? 'var(--t-red)' : 'var(--t-text)', fontFamily: 'JetBrains Mono, monospace' }}>
               {count}
             </span>
           </span>
         );
       })}
-      <span className="ml-2 italic" style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}>
+      <span className="ml-2 italic" style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}>
         ({SPADES_BAG_THRESHOLD} = −{SPADES_BAG_PENALTY})
       </span>
     </div>

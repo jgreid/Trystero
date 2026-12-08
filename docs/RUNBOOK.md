@@ -5,13 +5,13 @@ Durable Objects and the Pages UI. For the wire protocol and the Worker's
 design, see [`STAGE3_PROTOCOL.md`](../STAGE3_PROTOCOL.md); the tester kit is
 [`TESTING.md`](./TESTING.md).
 
-## Before the first deploy (V3_RELEASE_READINESS gate 3)
+## Before the first deploy
 
-Nothing on the account side has run yet: the deploy workflow has only ever
-been skipped (`DEPLOY_ENABLED` unset), and PR CI rehearses only the Worker
-bundle (`wrangler deploy --dry-run` for both environments, without the
-`--var`s) and the UI build under the bundle budgets. The `--var`s and a
-`VITE_LOBBY_URL` build were exercised by hand on 2026-09-30.
+A new deployment (your own fork, your own Cloudflare account) needs this
+one-time setup. Until `DEPLOY_ENABLED` is set (step 4) the Deploy workflow
+skips every run; pull-request CI rehearses only the Worker bundle
+(`wrangler deploy --dry-run` for both environments, without the `--var`s) and
+the UI build under the bundle budgets.
 
 Do these in order. Terms: **`<account>`** is the account's `workers.dev`
 subdomain (Cloudflare dashboard → Workers & Pages → Overview → "Your
@@ -44,8 +44,8 @@ Overview sidebar.
    send to whoever invited them, an email address opens a pre-filled email to
    it, and `github` opens a GitHub issue (and shows the tester-guide link),
    which works only while the repository is public.
-6. **Deploy.** The next push to `main` deploys staging. The `v3.0.0` tag
-   deploys production: `git tag v3.0.0 && git push origin v3.0.0`. A tag
+6. **Deploy.** The next push to `main` deploys staging. A `v*` tag (for this release, `v3.1.0`)
+   deploys production: `git tag v3.1.0 && git push origin v3.1.0`. A tag
    pushed before step 4 was skipped; deploy it with Actions → Deploy → Run
    workflow → the tag, target `production`.
 7. **The admin token, per environment, after that environment's first
@@ -63,14 +63,14 @@ Overview sidebar.
    type **Secret**, name `ADMIN_TOKEN`, a long random value (a password
    manager's generator) → Deploy. Secrets survive later `wrangler deploy`s.
 
-Then the checks (gate 3.2), from any machine. `W` is the Worker, `UI` its
+Then the checks, from any machine. `W` is the Worker, `UI` its
 Pages origin; curl must be forced to HTTP/1.1 for the upgrade checks, because
 over HTTP/2 it drops the `Upgrade` header and the Worker answers 426 instead:
 
 ```sh
 W=https://trystero-staging.<account>.workers.dev      # or trystero.<account> for production
 UI=https://staging.<project>.pages.dev                # or <project>.pages.dev
-curl -s $W/healthz                                    # {"ok":true,"version":"3.0.0","sha":"<7 chars>","ts":…}
+curl -s $W/healthz                                    # {"ok":true,"version":"3.1.0","sha":"<7 chars>","ts":…}
 curl -si --http1.1 -H "Connection: Upgrade" -H "Upgrade: websocket" \
   -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \
   -H "Origin: https://evil.example" "$W/match/whist/anything/ws?playerId=p" | head -1   # HTTP 403: a foreign origin
@@ -87,14 +87,14 @@ characters; Settings → Rules in the UI shows the same pair, and the two
 should match. Open `$UI`, pick a game, **Play with friends** with 1 friend →
 **create table** → the table waits with an invite; open the invite on a
 phone and join from its card. Then fill the URL into `TESTING.md`, run its remote script with the
-tail open and record each step in its table (gate 3.3), and tally weekly
-(gate 3.4, below).
+tail open and record each step in its table, and tally weekly
+(below).
 
 ## Is it up, and which build is it?
 
 ```sh
 curl -s https://<worker-host>/healthz
-# {"ok":true,"version":"3.0.0","sha":"abc1234","ts":…}
+# {"ok":true,"version":"3.1.0","sha":"abc1234","ts":…}
 ```
 
 `dev` / `unknown` means the Worker was deployed by hand without
@@ -126,7 +126,7 @@ week's lines age out, or save a tail to a file. A `socket-close` for a room
 that has already released carries `room: null`, so a `--search <matchId>`
 misses it.
 
-## The weekly tally (gate 3.4, G3)
+## The weekly tally
 
 One row per cycle in `TESTING.md` "For the host". The line behind each
 column:

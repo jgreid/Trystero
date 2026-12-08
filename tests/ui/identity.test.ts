@@ -1,11 +1,10 @@
 // Per-room identity (V3_HARDENING_PLAN B7): the same room reads the same id
-// from any tab; another room mints its own; the pre-3.0 session id is adopted;
+// from any tab; another room mints its own;
 // broken storage degrades to an in-memory id.
 
 import { describe, expect, it } from 'vitest';
 import {
   IDENTITY_KEY_PREFIX,
-  LEGACY_SESSION_KEY,
   mintPlayerId,
   playerIdForRoom,
   roomIdentityKey,
@@ -39,11 +38,10 @@ describe('identity: per-room player ids', () => {
   it('a second tab on the same room gets the same id (a reopened invite reclaims the seat)', () => {
     const local = new MemStorage();
     const room = 'wss://w.example/match/hearts/r1/ws?bots=2';
-    const first = playerIdForRoom(room, { local, session: new MemStorage(), mint: counter });
-    // A new tab: fresh sessionStorage, shared localStorage.
+    const first = playerIdForRoom(room, { local, mint: counter });
+    // A new tab shares localStorage.
     const second = playerIdForRoom('wss://w.example/match/hearts/r1/ws', {
       local,
-      session: new MemStorage(),
       mint: counter,
     });
     expect(second).toBe(first);
@@ -56,15 +54,6 @@ describe('identity: per-room player ids', () => {
     expect(a).not.toBe(b);
   });
 
-  it('adopts a pre-3.0 session id for the room, so a reload across the upgrade keeps the seat', () => {
-    const local = new MemStorage();
-    const session = new MemStorage();
-    session.setItem(LEGACY_SESSION_KEY, 'p-legacy12');
-    const room = 'wss://w.example/match/whist/r9/ws';
-    expect(playerIdForRoom(room, { local, session, mint: counter })).toBe('p-legacy12');
-    expect(local.getItem(roomIdentityKey(room))).toBe('p-legacy12');
-  });
-
   it('storage that throws still yields a stable id for this page', () => {
     const broken = {
       getItem(): string | null {
@@ -75,8 +64,8 @@ describe('identity: per-room player ids', () => {
       },
     };
     const room = 'wss://w.example/match/whist/broken/ws';
-    const a = playerIdForRoom(room, { local: broken, session: broken, mint: counter });
-    const b = playerIdForRoom(room, { local: broken, session: broken, mint: counter });
+    const a = playerIdForRoom(room, { local: broken, mint: counter });
+    const b = playerIdForRoom(room, { local: broken, mint: counter });
     expect(a).toBe(b);
   });
 

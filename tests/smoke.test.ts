@@ -1,4 +1,4 @@
-// Port of v3.0's smoke24.js: each game × each bot × N hands, no exceptions.
+// Port of the Stage 1 artifact's smoke24.js: each game × each bot × N hands, no exceptions.
 
 import { describe, expect, it } from 'vitest';
 import { BOTS, randomBot } from '../src/bots/index.js';

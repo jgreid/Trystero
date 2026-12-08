@@ -1,6 +1,6 @@
 // Tactician archetype. The game def picks which one its memory-aware bot uses.
 //
-// The v3.0 codebase had three separate Tactician implementations
+// The Stage 1 artifact had three separate Tactician implementations
 // (heuristicChoose for SS, whistTacticianChoose for Whist/Oh Hell/Wizard,
 // heartsTacticianChoose for Hearts). They differed because the *objective*
 // differed — second-place-points vs. trick-maximization vs. point-avoidance.
