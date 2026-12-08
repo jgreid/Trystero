@@ -254,10 +254,11 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
         reasoningStore.delete(seat);
         return tacticianBot.chooseCard(ctx);
       }
-      const pimcConfig =
-        leadStyle !== undefined
-          ? { ...bridgePlay.DEFAULT_PIMC_CONFIG, leadStyle }
-          : bridgePlay.DEFAULT_PIMC_CONFIG;
+      // A deterministic driver (BotContext.deterministic) samples every
+      // layout: the wall-clock budget is dropped, not shortened.
+      const { timeBudgetMs: _interactiveBudget, ...unbudgeted } = bridgePlay.DEFAULT_PIMC_CONFIG;
+      const basePimc = ctx.deterministic ? unbudgeted : bridgePlay.DEFAULT_PIMC_CONFIG;
+      const pimcConfig = leadStyle !== undefined ? { ...basePimc, leadStyle } : basePimc;
       const { card, candidates } = bridgePlay.pimcAnalyze(ctx, pimcConfig);
       cache.delete(seat); // IS-MCTS tree cache is meaningless for the PIMC path
       reasoningStore.set(seat, {
@@ -302,7 +303,7 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
       root = new MctsNode(null);
     }
 
-    const budgetMs = config.timeBudgetMs;
+    const budgetMs = ctx.deterministic ? undefined : config.timeBudgetMs;
     const startMs = budgetMs !== undefined ? Date.now() : 0;
     // For a small hard budget, check the clock every iteration so we can't
     // overrun by up to a full check-interval of ~1ms iterations (which would

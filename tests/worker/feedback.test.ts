@@ -6,7 +6,7 @@
 // The namespace stub routes to one real FeedbackLog over fake storage.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import worker, { FEEDBACK_LIMIT, feedbackLimiter, type Env } from '../../worker/src/index.js';
+import worker, { FEEDBACK_LIMIT, feedbackLimiter, type Env } from '../../worker/src/app.js';
 import {
   FEEDBACK_COUNT_KEY,
   FeedbackLog,

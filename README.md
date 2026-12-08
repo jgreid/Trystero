@@ -250,7 +250,8 @@ src/
                            unseededPrng (the UI's unseeded game PRNG)
 
 worker/                  — the Cloudflare Workers deployment (see STAGE3_PROTOCOL.md)
-├── src/index.ts         — lobby Worker: routes /match/:gameId/:matchId/ws to a DO;
+├── src/index.ts         — the entry: the fetch handler and the Durable Object classes, nothing else
+├── src/app.ts           — lobby Worker: routes /match/:gameId/:matchId/ws to a DO;
 │                          serves /healthz and /api/lobby/create-match (rate-limited); ALLOWED_ORIGINS gate;
 │                          the ADMIN_TOKEN purge route (docs/RUNBOOK.md); POST /api/feedback and
 │                          the ADMIN_TOKEN /admin/feedback read; /api/daily/leagues (friends boards)

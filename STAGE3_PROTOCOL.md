@@ -706,7 +706,7 @@ need the wire layer.
 ## Cloudflare deployment (worker/)
 
 A reference Cloudflare Workers + Durable Objects deployment lives under
-`worker/`. The Worker (`worker/src/index.ts`) is the lobby/router; the
+`worker/`. The Worker (`worker/src/app.ts`, behind the entry `worker/src/index.ts`) is the lobby/router; the
 Durable Object (`worker/src/MatchRoom.ts`) wraps `InProcessServer` and
 accepts its sockets through the WebSocket Hibernation API, so a quiet room
 is evicted from memory while its sockets stay connected (see

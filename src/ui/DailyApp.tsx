@@ -487,7 +487,7 @@ function ResultCard({
             </dd>
           </>
         )}
-        <dt style={{ color: 'var(--t-text-muted)' }}>Par</dt>
+        <dt style={{ color: 'var(--t-text-muted)' }} title="Par: the result when all four seats bid and play perfectly">Par</dt>
         <dd>
           {r.parContracts.map(parContractText).join(' or ')} · {signedScore(r.parNs)} for you
           {r.parImps !== undefined ? ` · ${impsText(r.parImps)}` : ''}

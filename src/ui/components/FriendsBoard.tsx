@@ -331,7 +331,7 @@ function JoinCard({
         <>
           <p className="text-sm">
             You're invited to <span style={{ color: 'var(--t-gold-bright)' }}>{invited.name}</span>
-            {members(invited).length > 0 ? `, where ${nameList(members(invited))} play` : ''}. Everyone plays the same deal each day;
+            {members(invited).length > 0 ? `, where ${nameList(members(invited))} ${members(invited).length === 1 ? 'plays' : 'play'}` : ''}. Everyone plays the same deal each day;
             you see their results once you've played it.
           </p>
           <NameField id="board-join-name" value={draft} onChange={setDraft} />

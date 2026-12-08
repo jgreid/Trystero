@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { parseBotCount } from '../../worker/src/MatchRoom.js';
 // Import the REAL router pattern/parser so drift in the worker's routing is
 // caught here instead of silently diverging from a test-local copy.
-import { MATCH_PATH_RE, parseMatchPath } from '../../worker/src/index.js';
+import { MATCH_PATH_RE, parseMatchPath } from '../../worker/src/app.js';
 // The live catalog, so newly-added games (e.g. bridge / bridgeImps) are
 // automatically pinned instead of a hardcoded list drifting out of date.
 import { GAMES, gameById } from '../../src/games/index.js';

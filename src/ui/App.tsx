@@ -264,6 +264,20 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
       ),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // "Full rules" on a game's intro: Settings opens on that game's rules (it
+  // used to open on the Game tab of whatever game was at the table), and
+  // closing it goes back to the intro the player came from.
+  const [rulesFor, setRulesFor] = useState<GameId | null>(null);
+  const [introGame, setIntroGame] = useState<GameId | null>(null);
+  useEffect(() => {
+    if (settingsOpen || rulesFor === null) return;
+    setIntroGame(rulesFor);
+    setRulesFor(null);
+    setWelcomeOpen(true);
+  }, [settingsOpen, rulesFor]);
+  useEffect(() => {
+    if (!welcomeOpen) setIntroGame(null);
+  }, [welcomeOpen]);
 
   const gameId: GameId = settings.gameId;
   const def = GAME_CATALOG[gameId].def;
@@ -789,6 +803,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
 
       {welcomeOpen && (
         <WelcomeModal
+          {...(introGame !== null ? { initialGameId: introGame } : {})}
           currentGameId={gameId}
           matchInProgress={isMatchInProgress(match, hand)}
           onBegin={(id, length) => beginGame(id, undefined, length)}
@@ -802,7 +817,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
                 },
               }
             : {})}
-          onOpenRules={() => {
+          onOpenRules={(id) => {
+            setRulesFor(id);
             setWelcomeOpen(false);
             setSettingsOpen(true);
           }}
@@ -841,6 +857,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             settings={settings}
             onChange={setSettings}
             onClose={() => setSettingsOpen(false)}
+            {...(rulesFor !== null ? { rulesFor } : {})}
             diagnostics={() =>
               formatDiagnostics({
                 mode: 'local',

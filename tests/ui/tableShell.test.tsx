@@ -14,7 +14,8 @@ import { runBotRequest } from '../../src/ui/workers/botProtocol.js';
 import { applyMove, dealHand, makeMatch } from '../../src/core/engine.js';
 import { bridge, hearts, ohHell, spades, whist } from '../../src/games/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
-import type { GameDef, HandState, SeatIndex } from '../../src/core/types.js';
+import type { CompletedTrick, GameDef, HandState, SeatIndex } from '../../src/core/types.js';
+import { TrickArea } from '../../src/ui/components/TrickArea.js';
 
 const NAMES = ['You', 'West', 'North', 'East'] as const;
 
@@ -93,6 +94,14 @@ describe('Sidebar', () => {
     const later = screen.getByRole('group', { name: 'Sandbags' });
     expect(later.textContent).toContain('You & North4');
     expect(later.textContent).toContain('West & East11');
+  });
+
+  it('shows no vulnerability box for a game without vulnerability, though a remote hand always carries the field', () => {
+    // The wire sends `vulnerability` for every game (NOT_VULNERABLE where the
+    // engine stamped none), so a remote Spades table read "Vulnerable: None".
+    const hand = { ...dealHand(spades, makeMatch(spades), mulberry32(4)), vulnerability: { ns: false, ew: false } };
+    render(<Sidebar def={spades} gameId="spades" hand={hand} match={makeMatch(spades)} playerNames={NAMES} viewerSeat={0} className="x" />);
+    expect(screen.queryByText('Vulnerable')).toBeNull();
   });
 
   it('shows no sandbag counter for a game without partnerships', () => {
@@ -236,5 +245,34 @@ describe('tableCounts', () => {
     expect(passReceiverName(dealt, NAMES, 0)).toBe('West'); // hand 1 passes left
     const w = dealHand(whist, makeMatch(whist), mulberry32(1));
     expect(passReceiverName(w, NAMES, 0)).toBe('—');
+  });
+});
+
+describe('TrickArea: the resolved trick', () => {
+  // The result used to be a headline across the top of the felt, under the
+  // north card (smoke test 2026-12-08); it is now the winning card's label.
+  const trick: CompletedTrick = {
+    leadSuit: 'hearts',
+    trumpSuit: 'spades',
+    winner: 2,
+    plays: [
+      { seat: 0, card: { id: 'h9', suit: 'hearts', rank: 9 } },
+      { seat: 1, card: { id: 'hK', suit: 'hearts', rank: 13 } },
+      { seat: 2, card: { id: 's2', suit: 'spades', rank: 2 } },
+      { seat: 3, card: { id: 'h3', suit: 'hearts', rank: 3 } },
+    ],
+  } as CompletedTrick;
+
+  it('says who won and why under the winning card, with no headline', () => {
+    render(<TrickArea trick={{ leadSuit: null, plays: [] }} trumpSuit="spades" lastTrick={trick} resolved={trick} playerNames={NAMES} />);
+    expect(screen.getByTestId('trick-result').textContent).toBe('Wins · trump');
+    expect(screen.queryByText(/takes the trick/)).toBeNull();
+    expect(screen.getAllByTestId('trick-card')).toHaveLength(4);
+  });
+
+  it('names the high card of the suit led when no trump was played', () => {
+    const plain = { ...trick, winner: 1 as const, plays: trick.plays.map((p) => (p.seat === 2 ? { seat: 2 as const, card: { id: 'h4', suit: 'hearts', rank: 4 } } : p)) } as CompletedTrick;
+    render(<TrickArea trick={{ leadSuit: null, plays: [] }} trumpSuit="spades" lastTrick={plain} resolved={plain} playerNames={NAMES} />);
+    expect(screen.getByTestId('trick-result').textContent).toBe('Wins · high card');
   });
 });

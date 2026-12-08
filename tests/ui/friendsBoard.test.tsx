@@ -48,7 +48,7 @@ interface LeagueModule {
   DailyLeague: new (state: unknown) => { fetch(r: Request): Promise<Response> };
 }
 const WORKER_SRC = '../../worker/src/';
-const { default: worker, leagueLimiter } = (await import(`${WORKER_SRC}index.js`)) as WorkerModule;
+const { default: worker, leagueLimiter } = (await import(`${WORKER_SRC}app.js`)) as WorkerModule;
 const { DailyLeague } = (await import(`${WORKER_SRC}DailyLeague.js`)) as LeagueModule;
 
 function serve() {
@@ -131,7 +131,7 @@ describe('FriendsBoard', () => {
     window.localStorage.setItem(TESTER_KEY, 't-ana-000001');
     const done = vi.fn();
     const view = render(<FriendsBoard {...props({ mode: 'peek', invite: code, onInviteDone: done })} />);
-    await screen.findByText(/where Bob play/);
+    await screen.findByText(/where Bob plays\./);
     expect(screen.getByText("Bob's table")).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Your name on the board'), { target: { value: 'Ana' } });
     fireEvent.click(screen.getByRole('button', { name: 'join' }));
