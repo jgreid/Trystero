@@ -96,7 +96,7 @@ export function HandSummaryModal({
           <PostHorn size={36} style={{ color: 'var(--t-gold)' }} />
           <div>
             <div
-              className="text-[13px] font-semibold"
+              className="text-xs font-semibold"
               style={{
                 color: 'var(--t-text-muted)',
                 fontFamily: 'Outfit, sans-serif',

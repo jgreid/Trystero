@@ -23,7 +23,7 @@ export function AppShell({ header, announcement, banners, children }: AppShellPr
   return (
     <LogSheetContext.Provider value={logSheet}>
     <div
-      className="min-h-screen px-4 py-4 font-sans lg:px-6 lg:py-5"
+      className="mx-auto min-h-screen max-w-[1500px] px-4 py-4 font-sans lg:px-6 lg:py-5"
       style={{ background: 'var(--t-bg)', color: 'var(--t-text)' }}
     >
       {announcement && <LiveAnnouncer message={announcement.text} nonce={announcement.seq} />}

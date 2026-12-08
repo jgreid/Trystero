@@ -162,7 +162,7 @@ function Portrait({ name }: { readonly name: string }) {
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (
     <section className="mb-3" aria-label={title}>
-      <h3 className="mb-1 text-[13px] font-semibold" style={heading}>
+      <h3 className="mb-1 text-xs font-semibold" style={heading}>
         {title}
       </h3>
       {children}

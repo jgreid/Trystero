@@ -28,7 +28,7 @@ export function TableLayout({ table, dock, log, after }: TableLayoutProps) {
   }, [setHasLog]);
   return (
     <>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <main className="min-w-0">
           {table}
           {dock}

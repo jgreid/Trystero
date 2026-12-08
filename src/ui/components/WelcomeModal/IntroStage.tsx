@@ -248,10 +248,11 @@ export function IntroStage({
           <button
             type="button"
             onClick={onBegin}
-            className="t-hover-fill min-h-11 rounded-md border px-6 py-2 text-sm font-semibold uppercase tracking-widest transition-colors"
+            // The one filled button on the page: the way into the game.
+            className="t-hover-fill min-h-11 rounded-md border px-7 py-2 text-base font-semibold uppercase tracking-widest transition-colors"
             style={{
-              background: 'transparent',
-              color: 'var(--t-gold-bright)',
+              background: 'var(--t-gold-bright)',
+              color: 'var(--t-bg)',
               borderColor: 'var(--t-gold)',
               fontFamily: 'Outfit, sans-serif',
               letterSpacing: '0.08em',

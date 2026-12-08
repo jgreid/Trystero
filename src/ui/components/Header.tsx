@@ -61,7 +61,7 @@ export function HeaderButton({
     <button
       type="button"
       onClick={onClick}
-      className="t-hover-outline min-h-11 whitespace-nowrap rounded-sm border px-2.5 py-1 text-sm font-semibold transition-colors sm:px-3"
+      className="t-hover-outline min-h-11 whitespace-nowrap rounded-sm border px-2.5 py-1 text-xs font-semibold transition-colors sm:px-3 sm:text-sm"
       style={{
         background: 'transparent',
         color: 'var(--t-text-muted)',

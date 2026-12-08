@@ -227,7 +227,7 @@ function StatsTable({
               </td>
               <td className="text-right" style={{ color: 'var(--t-gold-bright)' }}>
                 {stats.wins[s]}
-                <span style={{ color: 'var(--t-text-muted)', fontSize: '0.8125rem' }}>
+                <span style={{ color: 'var(--t-text-muted)', fontSize: '0.875rem' }}>
                   {' '}
                   ({winShares[s]!.toFixed(1)}%)
                 </span>

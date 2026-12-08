@@ -167,7 +167,7 @@ export function StatsPanel({
             className="text-center"
             style={{
               fontFamily: 'JetBrains Mono, monospace',
-              fontSize: '0.8rem',
+              fontSize: '0.875rem',
               color: 'var(--t-text-muted)',
             }}
           >

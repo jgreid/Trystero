@@ -99,7 +99,7 @@ function VerticalPanel({
         </span>
       </div>
       <div
-        className="mb-1.5 wrap-break-word text-lg leading-tight"
+        className="mb-1.5 wrap-break-word text-xl leading-tight"
         style={{
           color: isActive ? 'var(--t-text)' : 'var(--t-text-3)',
           fontFamily: 'Cormorant Garamond, serif',
@@ -160,7 +160,7 @@ function HorizontalPanel({
         <div className="flex min-w-0 items-baseline gap-1.5">
           {seatLabel && <SeatChip label={seatLabel} />}
           <span
-            className="truncate text-xl"
+            className="truncate text-2xl"
             style={{
               color: isActive ? 'var(--t-text)' : 'var(--t-text-3)',
               fontFamily: 'Cormorant Garamond, serif',
@@ -244,7 +244,7 @@ function OutChip() {
 function ScoreTag({ score }: { score: number }) {
   return (
     <span
-      className="whitespace-nowrap text-xs leading-none"
+      className="whitespace-nowrap text-sm leading-none"
       title="Match score"
       style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
     >
@@ -358,8 +358,9 @@ function FaceDownStack({ count, horizontal = false }: { count: number; horizonta
         ))}
       </div>
       <span
-        className="mt-1.5 text-[13px]"
-        style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
+        className="mt-1.5 text-xs"
+        title="Cards in hand"
+        style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
       >
         {count}
       </span>
@@ -375,7 +376,7 @@ function TrickCount({ value }: { value: number }) {
 export function StatText({ text, lit }: { readonly text: string; readonly lit: boolean }) {
   return (
     <span
-      className="text-[15px] font-semibold leading-tight"
+      className="text-lg font-semibold leading-tight"
       style={{ color: lit ? 'var(--t-gold-bright)' : 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
     >
       {text}

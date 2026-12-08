@@ -69,11 +69,11 @@ export function PitchBreakdown({ result, playerNames }: Props) {
         >
           {made ? 'made' : 'set back'}
         </span>
-        <span className="text-[13px]" style={text}>
+        <span className="text-xs" style={text}>
           bid by {playerNames[decl]}
         </span>
       </div>
-      <table className="text-[13px]" style={text} aria-label="The four points">
+      <table className="text-xs" style={text} aria-label="The four points">
         <tbody>
           {rows.map((r) => (
             <tr key={r.label}>
@@ -86,7 +86,7 @@ export function PitchBreakdown({ result, playerNames }: Props) {
           ))}
         </tbody>
       </table>
-      <div className="text-[13px]" style={{ ...text, color: 'var(--t-text-muted)' }}>
+      <div className="text-xs" style={{ ...text, color: 'var(--t-text-muted)' }}>
         {sideName(0)} {formatScore(a.points ?? 0)}, {sideName(1)} {formatScore(b.points ?? 0)}
       </div>
     </div>

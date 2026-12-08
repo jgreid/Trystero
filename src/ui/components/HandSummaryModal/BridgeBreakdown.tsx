@@ -71,7 +71,7 @@ function TeamsLine({ result }: { readonly result: HandScoreResult }) {
     nsImps > 0 ? `${formatScore(nsImps)} IMP${nsImps === 1 ? '' : 's'} to N-S` : ewImps > 0 ? `${formatScore(ewImps)} IMP${ewImps === 1 ? '' : 's'} to E-W` : 'a flat board, no IMPs';
   return (
     <div
-      className="flex flex-col items-center gap-0.5 text-[13px]"
+      className="flex flex-col items-center gap-0.5 text-xs"
       style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
     >
       <span>
@@ -100,7 +100,7 @@ function FieldLine({ result }: { readonly result: HandScoreResult }) {
         : 'level with the field, no IMPs';
   return (
     <div
-      className="flex flex-col items-center gap-0.5 text-[13px]"
+      className="flex flex-col items-center gap-0.5 text-xs"
       style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
     >
       <span>the field, {rows.length} tables:</span>
@@ -203,7 +203,7 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
       </div>
 
       <div
-        className="text-[13px]"
+        className="text-xs"
         style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
       >
         took <span style={{ color: 'var(--t-text-2)' }}>{declarerTricks}</span> of {contractTricks} tricks

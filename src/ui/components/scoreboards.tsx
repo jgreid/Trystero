@@ -198,14 +198,14 @@ export function SuitPulse({ state }: { readonly state: HandState }) {
                 className="text-right"
                 style={{
                   fontFamily: 'JetBrains Mono, monospace',
-                  fontSize: '0.78rem',
+                  fontSize: '0.875rem',
                   color: alive === 0 ? 'var(--t-text-muted)' : 'var(--t-text-2)',
                   width: 42,
                   lineHeight: 1.05,
                 }}
               >
                 <span style={{ fontWeight: 600 }}>{alive}</span>
-                <span style={{ color: 'var(--t-text-muted)', fontSize: '0.8125rem' }}>
+                <span style={{ color: 'var(--t-text-muted)', fontSize: '0.875rem' }}>
                   /{TOTAL_PER_SUIT}
                 </span>
               </div>
@@ -303,7 +303,7 @@ export function HeartsBoard({
                     className="flex items-baseline gap-0.5 text-xs"
                     style={{ color: 'var(--t-red)', fontFamily: 'JetBrains Mono, monospace' }}
                   >
-                    <span style={{ fontSize: '0.85rem' }}>♥</span>
+                    <span style={{ fontSize: '0.875rem' }}>♥</span>
                     {x.hearts}
                   </span>
                 )}

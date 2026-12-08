@@ -21,8 +21,10 @@ import { PostHorn } from './PostHorn.js';
 const POSITION_STYLE: Record<'south' | 'west' | 'north' | 'east', React.CSSProperties> = {
   south: { left: '50%', bottom: 12, transform: 'translateX(-50%)' },
   north: { left: '50%', top: 12, transform: 'translateX(-50%)' },
-  west: { left: 12, top: '50%', transform: 'translateY(-50%)' },
-  east: { right: 12, top: '50%', transform: 'translateY(-50%)' },
+  // West and East sit within reach of the centre: on a wide felt the four cards
+  // read as one trick, not as cards at opposite walls (12 px is the phone's edge).
+  west: { left: 'max(12px, 50% - 200px)', top: '50%', transform: 'translateY(-50%)' },
+  east: { right: 'max(12px, 50% - 200px)', top: '50%', transform: 'translateY(-50%)' },
 };
 
 interface TrickAreaProps {
@@ -272,8 +274,8 @@ function ResolvedTrickView({
           className="italic"
           style={{
             fontFamily: 'Cormorant Garamond, serif',
-            fontSize: '1.05rem',
-            color: 'var(--t-text-2)',
+            fontSize: '1.375rem',
+            color: 'var(--t-text)',
           }}
         >
           {playerNames[resolved.winner]}
@@ -281,7 +283,7 @@ function ResolvedTrickView({
         <span
           style={{
             color: 'var(--t-text-muted)',
-            fontSize: '0.85rem',
+            fontSize: '1rem',
             fontFamily: 'Outfit, sans-serif',
           }}
         >
@@ -290,7 +292,7 @@ function ResolvedTrickView({
         <span
           className="uppercase"
           style={{
-            fontSize: '0.8125rem',
+            fontSize: '1rem',
             color: explainTrickWinner(resolved, trumpSuit) === 'trump'
               ? 'var(--t-gold)'
               : 'var(--t-text-muted)',
@@ -332,7 +334,7 @@ function CenterStatus({
   let text: string;
   let active = false;
   if (isHumanTurn) {
-    text = '— your turn —';
+    text = 'Your turn';
     active = true;
   } else if (away) {
     text = `${name} is away…`;
@@ -343,16 +345,15 @@ function CenterStatus({
   }
   return (
     <div
-      className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+      className="pointer-events-none absolute left-1/2 top-[57%] -translate-x-1/2 -translate-y-1/2"
       style={{
-        fontFamily: active ? 'JetBrains Mono, monospace' : 'Cormorant Garamond, serif',
+        fontFamily: active ? 'Outfit, sans-serif' : 'Cormorant Garamond, serif',
         fontStyle: active ? 'normal' : 'italic',
-        fontSize: active ? '1.05rem' : '0.95rem',
+        fontSize: active ? '1.5rem' : '1.25rem',
         fontWeight: active ? 600 : 400,
         color: active ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
-        letterSpacing: active ? '0.05em' : '0.01em',
+        letterSpacing: '0.01em',
         whiteSpace: 'nowrap',
-        opacity: 0.85,
       }}
     >
       {text}

@@ -9,6 +9,37 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### Clarity pass: larger type, trump on the goal bar, the hand in one row (2026-12-08)
+
+Jeff's playtest note: the fonts are too small and the important things are
+hard to pick out; it has to be right on a desktop and easy on an iPhone and an
+iPad.
+
+- **Type scale one step up.** `text-xs` is 14 px (was 13), `text-sm` 16,
+  `text-base` 18, and the headings follow (`theme.css` `@theme`); the stray
+  `text-[13px]` / `0.8rem` sizes join the scale.
+- **What matters is biggest.** The goal bar's title and turn pill are larger,
+  and trump leaves the facts line for a badge of its own with a coloured suit:
+  a phone hides the facts line, and used to hide trump with it. Seat names and
+  each seat's one number are larger; "Your turn" on the felt and the "Must
+  follow ♥" reason over the hand are large and gold; bid buttons carry an
+  18 px number; Begin is the one filled button on the intro.
+- **The hand.** From 768 px up the cards size themselves so thirteen sit in
+  one row (no orphan card on a second line) and grow with the window up to
+  92 px. The hand docks to the bottom edge at every size, not only on phones,
+  and a short, wide screen (an iPad on its side) trims the felt to fit above it.
+- **Less to decode.** The tricks board is a small table with Tricks and Score
+  headings instead of "0 tricks 0"; the sandbag line reads "10 bags cost 100
+  points"; the match line is sentence case. The page is capped at 1500 px and
+  West's and East's trick cards sit near the centre, so a wide monitor shows
+  one trick, not cards at opposite walls. The "New to this game?" banner is
+  one line on a phone.
+- The stylesheet budget goes from 8 to 9 KB gz (8.2 measured).
+
+Tests: `e2e/mobile.spec.ts` gains the iPad-on-its-side case (one row, in view,
+trick above the hand, trump on the goal bar); `tests/ui/components.test.tsx`
+and `tableShell.test.tsx` follow the sandbag wording.
+
 ## 3.1.0 — 2026-12-08
 
 The first public release. Since 3.0.0 the cardroom grew from ten games to

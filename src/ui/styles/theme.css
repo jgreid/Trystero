@@ -4,11 +4,19 @@
   --font-serif: 'Cormorant Garamond', serif;
   --font-sans: Outfit, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  /* 3.1 redesign type floor: `text-xs` is 13 px (Tailwind's default is 12), the
-     smallest size any player-facing text uses. Letter-spacing is calmer:
-     wide-tracked small capitals read slowly at any contrast. */
-  --text-xs: 0.8125rem;
-  --text-xs--line-height: 1.125rem;
+  /* The type scale, one step up from Tailwind's (clarity pass, 2026-12-08:
+     "the fonts are generally way too small"). `text-xs` is the floor at
+     14 px, `text-sm` (16 px) is body text, and the headings follow.
+     Letter-spacing is calmer: wide-tracked small capitals read slowly. */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.4rem;
+  --text-base: 1.125rem;
+  --text-base--line-height: 1.6rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.4375rem;
+  --text-2xl: 1.75rem;
   --tracking-wider: 0.04em;
   --tracking-widest: 0.06em;
 }
@@ -242,6 +250,43 @@ body {
 .t-felt-east { grid-area: east; }
 .t-felt-south { grid-area: south; }
 
+/*
+ * The hand is the biggest thing on the table (clarity pass): from the tablet
+ * breakpoint up its cards size themselves so thirteen sit in one row — no
+ * orphan card on a second line — and grow with the window up to 92 px. Only
+ * the fan: the trick area keeps the :root sizes its 280 px row was cut for.
+ * The 140 / 480 px are the page padding, the fan's own padding and gaps, and
+ * (lg) the 300 px log column.
+ */
+@media (min-width: 768px) and (min-height: 520px) {
+  .t-fan {
+    --t-card-w: clamp(46px, calc((100vw - 140px) / 13), 72px);
+    --t-card-h: calc(var(--t-card-w) * 1.39);
+    --t-card-rank: calc(var(--t-card-w) * 0.44);
+    --t-card-sym: calc(var(--t-card-w) * 0.58);
+  }
+}
+@media (min-width: 1024px) and (min-height: 520px) {
+  .t-fan { --t-card-w: clamp(46px, calc((min(100vw, 1500px) - 480px) / 13), 92px); }
+}
+
+/* The hand rides along the bottom edge at every size, so it is always in
+   view and in reach: a phone, an iPad on its side, a short laptop window. */
+.t-fan-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  padding-bottom: var(--t-safe-bottom);
+  background: var(--t-bg);
+}
+/* A wide but short screen (an iPad on its side, a 768 px laptop), and an
+   upright tablet, where the decision tray sits over the hand: the felt gives
+   up height so the table sits above them. */
+@media (min-width: 768px) and (min-height: 520px) and (max-height: 860px), (min-width: 768px) and (max-width: 1023.98px) and (min-height: 520px) {
+  .t-felt { min-height: 0; padding: 8px; gap: 8px; grid-template-rows: auto 236px auto; }
+  .t-felt.t-felt-deciding { grid-template-rows: auto minmax(236px, auto) auto; }
+}
+
 .t-phone-only { display: none; }
 /* .t-trick-counter: the trick number, now a plain span in the goal bar (3.1 redesign). */
 
@@ -267,14 +312,6 @@ body {
   .t-goal-bar { padding: 6px 10px; margin-bottom: 6px; column-gap: 10px; }
   .t-goal-facts { display: none; }
 
-  /* The fan rides along the bottom edge so it is always in reach. */
-  .t-fan-dock {
-    position: sticky;
-    bottom: 0;
-    z-index: 20;
-    padding-bottom: var(--t-safe-bottom);
-    background: var(--t-bg);
-  }
   .t-fan {
     gap: 2px !important;
     padding: 6px !important;

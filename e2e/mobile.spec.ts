@@ -247,6 +247,29 @@ test.describe('phone layout', () => {
     }
   });
 
+  test('an iPad on its side (1080 × 740): thirteen cards in one row, in view, with the trick above them', async ({ page }) => {
+    // The clarity pass (2026-12-08): the hand docks to the bottom edge at every
+    // size and its cards size themselves to one row; a short, wide screen
+    // trims the felt so the trick in play is not under the hand.
+    await page.setViewportSize({ width: 1080, height: 740 });
+    await openFresh(page);
+    await startWhist(page);
+    await noHorizontalScroll(page, 'tablet landscape table');
+    const fan = page.getByRole('group', { name: /Your hand: 13 cards/ });
+    await expect(fan).toBeVisible();
+    const fanBox = (await fan.boundingBox())!;
+    expect(fanBox.y + fanBox.height, 'the hand is on screen without a scroll').toBeLessThanOrEqual(740 + 1);
+    const tops = await fan.locator(':scope > *').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(tops).toHaveLength(13);
+    expect(new Set(tops).size, 'thirteen cards sit in one row').toBe(1);
+    // Trump is named on the goal bar at every width, not only in the score column.
+    await expect(page.getByTestId('goal-bar')).toContainText(/Trump\s*[♠♥♦♣]/);
+    const trick = page.getByTestId('trick-card').first();
+    await expect(trick).toBeVisible({ timeout: 15_000 });
+    const trickBox = (await trick.boundingBox())!;
+    expect(trickBox.y + trickBox.height, 'the trick card sits above the hand').toBeLessThanOrEqual(fanBox.y + 1);
+  });
+
   test('remote play fits: an invite link at phone width', async ({ page }) => {
     const id = `pw-m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const ws = `ws://127.0.0.1:${ROOM_PORT}/match/whist/${id}/ws`;

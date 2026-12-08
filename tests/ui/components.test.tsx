@@ -320,9 +320,9 @@ describe('BagsBadge (Spades sandbags, ROADMAP 7)', () => {
   it('names each pair with its count, warns near the penalty and states the rule', () => {
     render(<BagsBadge bags={[3, 9]} partnerships={[[0, 2], [1, 3]]} playerNames={['You', 'West', 'North', 'East']} />);
     const badge = screen.getByRole('group', { name: 'Sandbags' });
-    expect(badge.textContent).toContain('You&North3');
-    expect(badge.textContent).toContain('West&East9');
-    expect(badge.textContent).toContain('(10 = −100)');
+    expect(badge.textContent).toContain('You & North3');
+    expect(badge.textContent).toContain('West & East9');
+    expect(badge.textContent).toContain('(10 bags cost 100 points)');
     expect(badge.querySelector('[title="West & East: 9 bags, 1 more cost 100"]')).not.toBeNull();
     expect(badge.querySelector('[title="You & North: 3 bags, 7 more cost 100"]')).not.toBeNull();
   });

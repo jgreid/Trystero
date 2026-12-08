@@ -7,8 +7,16 @@
 
 import type { GoalLine } from '../data/goalLine.js';
 
+/** "Trump ♠" among the facts: the one fact every play depends on, so it gets its own badge. */
+const TRUMP_FACT = /^Trump ([♠♥♦♣])$/;
+const SUIT_VAR: Readonly<Record<string, string>> = { '♠': 'spades', '♥': 'hearts', '♦': 'diamonds', '♣': 'clubs' };
+
 export function GoalBar({ line, trick, compact = false }: { readonly line: GoalLine; readonly trick: string | null; readonly compact?: boolean }) {
-  const { title, details, progress, turn, yourTurn, moment } = line;
+  const { title, progress, turn, yourTurn, moment } = line;
+  // Trump leaves the facts line for a badge of its own, shown at every width
+  // (a phone hides the facts line, and used to hide trump with it).
+  const trump = line.details.map((d) => TRUMP_FACT.exec(d)?.[1]).find((g) => g !== undefined);
+  const details = line.details.filter((d) => !TRUMP_FACT.test(d));
   return (
     <div
       className="t-goal-bar mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl px-4 py-2.5"
@@ -19,9 +27,9 @@ export function GoalBar({ line, trick, compact = false }: { readonly line: GoalL
       }}
       data-testid="goal-bar"
     >
-      <div className="min-w-[10rem] flex-1">
+      <div className="min-w-[8rem] flex-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="m-0 text-base font-semibold leading-snug sm:text-lg" style={{ color: 'var(--t-text)' }}>
+          <h2 className="m-0 text-base font-semibold leading-tight sm:text-xl xl:text-2xl" style={{ color: 'var(--t-text)' }}>
             {title}
           </h2>
           {progress !== null && progress.need > 0 && <Pips have={progress.have} need={progress.need} />}
@@ -43,7 +51,7 @@ export function GoalBar({ line, trick, compact = false }: { readonly line: GoalL
         </div>
         {/* Expert density drops the facts line; the trick number stays readable for tests via the counter span. */}
         {(trick !== null || details.length > 0) && (
-          <p className="t-goal-facts m-0 mt-0.5 text-sm leading-snug" style={{ color: 'var(--t-text-2)' }}>
+          <p className="t-goal-facts m-0 mt-1 text-sm leading-snug" style={{ color: 'var(--t-text-2)' }}>
             {/* Its own element (and class): e2e and the bot-worker check read the trick number from it. */}
             {trick !== null && <span className="t-trick-counter">{trick}</span>}
             {!compact && trick !== null && details.length > 0 && ' · '}
@@ -51,10 +59,22 @@ export function GoalBar({ line, trick, compact = false }: { readonly line: GoalL
           </p>
         )}
       </div>
+      {trump !== undefined && (
+        <div
+          className="flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-semibold sm:px-2.5 sm:py-1 sm:text-sm"
+          style={{ border: '1px solid var(--t-border-mid)', color: 'var(--t-text-2)' }}
+        >
+          Trump
+          <span aria-hidden="true" className="text-2xl leading-none" style={{ color: `var(--t-suit-${SUIT_VAR[trump]})` }}>
+            {trump}
+          </span>
+          <span className="sr-only">{SUIT_VAR[trump]}</span>
+        </div>
+      )}
       {turn !== null && (
         <div
           role="status"
-          className="whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold"
+          className="whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold sm:px-4 sm:py-1.5 sm:text-base"
           style={
             yourTurn
               ? { background: 'var(--t-gold-bright)', color: 'var(--t-bg)' }
@@ -78,15 +98,15 @@ function Pips({ have, need }: { readonly have: number; readonly need: number }) 
           <span
             key={i}
             style={{
-              width: 12,
-              height: 6,
+              width: 16,
+              height: 8,
               borderRadius: 3,
               background: i < have ? 'var(--t-gold-bright)' : 'var(--t-border-mid)',
             }}
           />
         ))}
       </span>
-      <span className="text-sm font-semibold" style={{ color: have >= need ? 'var(--t-gold-bright)' : 'var(--t-text-2)' }} aria-hidden="true">
+      <span className="text-base font-semibold" style={{ color: have >= need ? 'var(--t-gold-bright)' : 'var(--t-text-2)' }} aria-hidden="true">
         {have}/{need}
       </span>
     </span>

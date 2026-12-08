@@ -32,22 +32,21 @@ export function MatchBadge({
 }: MatchBadgeProps) {
   return (
     <div
-      className="rounded-xl px-3 py-2 text-xs"
+      className="rounded-xl px-3 py-2 text-sm first-letter:uppercase"
       style={{
         background: 'var(--t-panel-soft)',
         border: '1px solid var(--t-border-soft)',
         color: 'var(--t-text-muted)',
         fontFamily: 'Outfit, sans-serif',
-        letterSpacing: '0.06em',
       }}
     >
-      <span className="uppercase">{countsHands ? noun : 'hand'}</span>
+      <span>{countsHands ? noun : 'hand'}</span>
       <span className="mx-1" style={{ color: 'var(--t-text)' }}>
         {handNumber}
       </span>
       {countsHands && (
         <>
-          <span className="uppercase">of</span>
+          <span>of</span>
           <span className="mx-1" style={{ color: 'var(--t-text)' }}>
             {targetScore}
           </span>
@@ -55,7 +54,7 @@ export function MatchBadge({
       )}
       {handSizeVaries && (
         <>
-          <span className="uppercase">·</span>
+          <span>·</span>
           <span
             className="mx-1"
             style={{ color: 'var(--t-gold-mid)', fontFamily: 'JetBrains Mono, monospace' }}
@@ -65,12 +64,12 @@ export function MatchBadge({
           </span>
         </>
       )}
-      {!countsHands && <span className="uppercase">·</span>}
+      {!countsHands && <span>·</span>}
       {countsHands ? null : endsByElimination ? (
-        <span className="mx-1 uppercase">last one standing</span>
+        <span className="mx-1">last one standing</span>
       ) : (
         <>
-          <span className="mx-1 uppercase">target</span>
+          <span className="mx-1">target</span>
           <span style={{ color: 'var(--t-text)' }}>{targetScore}</span>
         </>
       )}

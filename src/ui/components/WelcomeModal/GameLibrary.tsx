@@ -37,7 +37,7 @@ export function GameLibrary({
         <h2 className="text-base font-semibold" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
           {friends ? 'Pick a game to play with friends' : 'Pick a game'}
         </h2>
-        <span className="text-[13px]" style={{ color: 'var(--t-text-muted)' }} aria-live="polite">
+        <span className="text-xs" style={{ color: 'var(--t-text-muted)' }} aria-live="polite">
           {on.size > 0 ? `${shown.length} of ${GAME_ORDER.length}` : `${GAME_ORDER.length} games`}
         </span>
       </div>
@@ -50,7 +50,7 @@ export function GameLibrary({
               type="button"
               aria-pressed={pressed}
               onClick={() => toggle(f.id)}
-              className="t-hover-fill min-h-9 rounded-full border px-3 text-[13px]"
+              className="t-hover-fill min-h-9 rounded-full border px-3 text-xs"
               style={{
                 background: pressed ? 'var(--t-border-soft)' : 'transparent',
                 color: pressed ? 'var(--t-gold-bright)' : 'var(--t-text-3)',
@@ -66,7 +66,7 @@ export function GameLibrary({
           <button
             type="button"
             onClick={() => setOn(new Set())}
-            className="t-hover-text min-h-9 px-2 text-[13px] underline"
+            className="t-hover-text min-h-9 px-2 text-xs underline"
             style={{ color: 'var(--t-text-muted)' }}
           >
             Clear
@@ -105,12 +105,12 @@ export function GameLibrary({
                   >
                     {c.def.name}
                   </span>
-                  <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8125rem', color: 'var(--t-text-muted)' }}>{c.era}</span>
+                  <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.875rem', color: 'var(--t-text-muted)' }}>{c.era}</span>
                 </span>
-                <span className="mt-1 block text-[13px]" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-3)' }}>
+                <span className="mt-1 block text-xs" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-3)' }}>
                   {c.tagline}
                 </span>
-                <span className="mt-1 block text-[13px]" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-muted)' }}>
+                <span className="mt-1 block text-xs" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-muted)' }}>
                   {traitLine(gameTraits(id, c.def))}
                 </span>
               </button>
@@ -120,7 +120,7 @@ export function GameLibrary({
                   onClick={() => onLearn(id)}
                   aria-label="Learn mode"
                   title="Start in Learn mode: the table explains itself as you play"
-                  className="t-hover-fill shrink-0 border-l px-3 text-[13px] font-semibold"
+                  className="t-hover-fill shrink-0 border-l px-3 text-xs font-semibold"
                   style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
                 >
                   Learn

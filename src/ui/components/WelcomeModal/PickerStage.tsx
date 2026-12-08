@@ -138,7 +138,7 @@ export function PickerStage({
         className="pt-2 text-center italic"
         style={{
           fontFamily: 'Cormorant Garamond, serif',
-          fontSize: '0.85rem',
+          fontSize: '0.875rem',
           color: 'var(--t-text-muted)',
           lineHeight: 1.5,
         }}

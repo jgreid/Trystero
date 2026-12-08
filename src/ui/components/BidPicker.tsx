@@ -44,8 +44,8 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label }: BidPickerPro
               disabled={disabled}
               aria-label={`Bid ${v}${disabled ? ' (forbidden by hook rule)' : ''}`}
               className={[
-                // About 40% shorter than they were (Jeff, 2026-12-05); 28 px on a touch screen.
-                'inline-flex h-5 items-center justify-center rounded-md border px-3 text-sm leading-none font-semibold transition-colors pointer-coarse:h-7',
+                // Kept short (Jeff, 2026-12-05) but the number is 18 px now; 36 px on a touch screen.
+                'inline-flex h-7 items-center justify-center rounded-md border px-3 text-base leading-none font-semibold transition-colors pointer-coarse:h-9',
                 disabled
                   ? 'cursor-not-allowed opacity-30'
                   : 'cursor-pointer hover:bg-(--t-gold) hover:text-[#0a0e1a]',
@@ -55,7 +55,7 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label }: BidPickerPro
                 color: disabled ? 'var(--t-text-muted)' : 'var(--t-gold-bright)',
                 borderColor: disabled ? 'var(--t-border-soft)' : 'var(--t-gold)',
                 fontFamily: 'JetBrains Mono, monospace',
-                minWidth: 38,
+                minWidth: 46,
               }}
             >
               {v}

@@ -102,7 +102,9 @@ const BUDGETS: readonly Budget[] = [
   // auction sampler it shares with the play (bridgeInference.ts) add ~2.4 KB.
   { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 18, description: "Bridge's bot kit: bidder + explanations + simulation (lazy)" },
   { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot|bidWhistBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
-  { pattern: /\.css$/, maxKbGz: 8, description: 'CSS bundle' },
+  // 8.0 KB before the clarity pass of 2026-12-08, 8.5 after (a larger type
+  // scale, the hand sized to one row, the dock sticky at every width): 9.
+  { pattern: /\.css$/, maxKbGz: 9, description: 'CSS bundle' },
   { pattern: /\.js$/, maxKbGz: 30, description: 'Other lazy chunks (catch-all)' },
 ];
 
