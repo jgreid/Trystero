@@ -34,6 +34,18 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   lists what has been tried.
 - **Bots that bid by the match score** (Five Hundred, Bid Whist, Pitch's
   novice bidder, which calls Smudge one time in five).
+- **Bridge at a remote table plays far below Bridge alone.** The Worker
+  seats the rule-based Tactician for every game (`server/botFill.ts`,
+  `server/seatSteward.ts`), and in Bridge it gives away 6.4 ± 0.6 tricks a
+  board against double dummy where the Strategist gives away about one
+  (`bench/bridge-play-audit.ts`). Seating the Strategist there needs DDS in
+  the Worker: `bridge-dds` instantiates its WebAssembly from bytes, which
+  Workers refuse, so the `.wasm` has to be imported as a module (Emscripten's
+  `instantiateWasm`), and a decision costs 20–250 ms of CPU.
+- **Bridge on a device where DDS does not load** falls back to the rules
+  until seven cards are left and gives away 3.5 tricks a board. "Copy
+  diagnostics" now says which engine played (`bridge play: …`); Safari on
+  iOS has not been checked.
 - **Bridge:** signals on discards and suit preference; simulation in
   competitive decisions (doubles, sacrifices); grand slams; Stayman and
   transfers over 2NT, control cue-bids, Michaels and the Unusual 2NT; bidding

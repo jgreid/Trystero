@@ -19,8 +19,30 @@ export function botReasoning(seat: SeatIndex): Reasoning | null {
   return reasoningBySeat.get(seat) ?? null;
 }
 
+/**
+ * What decided the Bridge bots' cards so far at this table, for "copy
+ * diagnostics": e.g. "dds 41 (avg 19 layouts), rules 2". A device on which the
+ * DDS chunk never loads shows "in-house" and "rules" only, and its bots give
+ * away about three times the tricks (bench/bridge-play-audit.ts --no-dds).
+ */
+const engineCounts = new Map<string, number>();
+let layoutsSolved = 0;
+export function bridgeEngineSummary(): string | null {
+  if (engineCounts.size === 0) return null;
+  const dds = engineCounts.get('dds') ?? 0;
+  return [...engineCounts]
+    .map(([engine, n]) => (engine === 'dds' && dds > 0 ? `dds ${n} (avg ${Math.round(layoutsSolved / dds)} layouts)` : `${engine} ${n}`))
+    .join(', ');
+}
+
 function remember(req: BotDecision, reply: BotReply): BotReply {
   if (reply.ok) {
+    // Only a card just played: the seat's last reasoning also rides on its calls.
+    const engine = reply.move?.kind === 'play' ? reply.reasoning?.engine : undefined;
+    if (engine !== undefined) {
+      engineCounts.set(engine, (engineCounts.get(engine) ?? 0) + 1);
+      if (engine === 'dds') layoutsSolved += reply.reasoning?.worlds ?? 0;
+    }
     if (reply.reasoning !== null) reasoningBySeat.set(req.seat, reply.reasoning);
     else reasoningBySeat.delete(req.seat);
   }

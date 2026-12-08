@@ -105,6 +105,41 @@ export function ddsBestMoves(pos: DDPosition): { value: number; best: number[] }
 }
 
 /**
+ * Every legal card's double-dummy value for the side to move (tricks from
+ * here, the current trick included): `card` is the lowest of its run of
+ * equals, `cards` the whole run. One solve of every card, so it costs more
+ * than ddsBestMoves; PIMC (bots/bridgePlay.ts) uses it to weigh how much a
+ * card loses where it is wrong, not only how often it is right.
+ */
+export function ddsMoveValues(pos: DDPosition): { card: number; cards: number[]; tricks: number }[] {
+  if (!dds) throw new Error('ddsMoveValues: DDS is not loaded');
+  const plays = pos.trick;
+  const first = plays.length > 0 ? plays[0]!.seat : pos.toMove;
+  const suits = [0, 0, 0];
+  const ranks = [0, 0, 0];
+  plays.forEach((p, i) => {
+    suits[i] = toDdsSuit(p.card >> 4);
+    ranks[i] = p.card & 15;
+  });
+  const fut = dds.SolveBoardPBN(
+    { trump: ddsTrump(pos.trump), first: toDdsSeat(first), currentTrickSuit: suits, currentTrickRank: ranks, remainCards: pbn(pos.hands) },
+    -1,
+    3, // solutions: every card with its own value
+    1,
+  );
+  const out: { card: number; cards: number[]; tricks: number }[] = [];
+  for (let i = 0; i < fut.cards; i++) {
+    const suit = 3 - fut.suit[i]!;
+    const rank = fut.rank[i]!;
+    const eq = fut.equals[i]!;
+    const cards = [suit * 16 + rank];
+    for (let r = rank - 1; r >= 2; r--) if (eq & (1 << r)) cards.push(suit * 16 + r);
+    out.push({ card: cards[cards.length - 1]!, cards, tricks: fut.score[i] ?? 0 });
+  }
+  return out;
+}
+
+/**
  * Tricks declarer takes double dummy in one strain from the opening lead:
  * `hands` = the whole deal (13 cards each), `leader` = the opening leader
  * (declarer's left). One solve with a single solution, cheaper than

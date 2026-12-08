@@ -86,11 +86,35 @@ export interface PimcConfig {
   readonly playInference?: boolean;
   /** As a defender, signal with free spot cards (attitude on partner's lead, count on declarer's). */
   readonly signals?: boolean;
+  /**
+   * A trick in hand. Following to a trick the other side is
+   * winning, a card that takes it for certain (no layout drawn gives a later
+   * opponent a card to beat it) is preferred to any card that was optimal in
+   * at most this share more layouts. Double dummy sees no hurry to take a trick
+   * it can take later, because it knows where every card is; at the table the
+   * trick ducked is often the trick lost. Omitted = no preference; 0 = only
+   * between cards optimal equally often.
+   */
+  readonly sureTrickSlack?: number;
+  /** As `sureTrickSlack`, for a card led that no opponent can beat in any layout drawn. */
+  readonly sureLeadSlack?: number;
 }
 
-/** Interactive default: strong, and snappy (sub-second) on the endgame. */
+/**
+ * Layouts a decision under `BotContext.deterministic` (the daily field, the
+ * Teams other table, the bench gate): those run without a clock, many tables
+ * at a time, and must play the same cards on every device.
+ */
+export const DETERMINISTIC_PIMC_WORLDS = 20;
+
+/**
+ * Interactive default: up to 60 layouts inside half a second. Sixty rather
+ * than twenty gives away 0.17 ± 0.12 fewer tricks a board against double
+ * dummy (360 boards, bench/bridge-play-audit.ts; lab/bot-experiments.md); the
+ * time budget stops the count early on a slow device or a crowded first trick.
+ */
 export const DEFAULT_PIMC_CONFIG: PimcConfig = {
-  maxWorlds: 20,
+  maxWorlds: 60,
   ddMaxCards: 7,
   ddsMaxCards: 13,
   nodeCap: 600_000,
@@ -100,6 +124,7 @@ export const DEFAULT_PIMC_CONFIG: PimcConfig = {
   rebidAttempts: 40,
   playInference: true,
   signals: true,
+  sureTrickSlack: 0.3,
 };
 
 export interface PimcCandidate {
@@ -108,7 +133,7 @@ export interface PimcCandidate {
   readonly rank: number;
   /** Worlds in which this move was double-dummy optimal. */
   readonly votes: number;
-  /** Mean double-dummy tricks for our side when this move leads the optimal set. */
+  /** Mean double-dummy tricks for our side over the layouts in which this card was optimal. */
   readonly meanValue: number;
 }
 
@@ -117,6 +142,10 @@ export interface PimcResult {
   readonly candidates: readonly PimcCandidate[];
   /** True when the double-dummy search drove the choice; false when it fell back. */
   readonly usedSearch: boolean;
+  /** Layouts solved for this decision (fewer than `maxWorlds` when the time budget ran out). */
+  readonly worlds: number;
+  /** True when the layouts were solved by DDS, false for the in-house solver or no search. */
+  readonly usedDds: boolean;
 }
 
 /** The partnership-aware rule-based fallback (never overtakes partner). */
@@ -160,7 +189,7 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
   const legal = def.legalMoves(state, seat);
   if (legal.length === 0) throw new Error('pimc: no legal moves');
   if (legal.length === 1) {
-    return { card: legal[0]!, candidates: [], usedSearch: false };
+    return { card: legal[0]!, candidates: [], usedSearch: false, worlds: 0, usedDds: false };
   }
 
   const myCards = state.hands[seat] ?? [];
@@ -171,7 +200,7 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
   const useDds = config.useDds !== false && ddsReady() && myCards.length <= (config.ddsMaxCards ?? 13);
   // Above the size cap a full solve is too slow — use the heuristic instead.
   if (!useDds && myCards.length > config.ddMaxCards) {
-    return { card: heuristicCard(ctx, legal, config.leadStyle), candidates: [], usedSearch: false };
+    return { card: heuristicCard(ctx, legal, config.leadStyle), candidates: [], usedSearch: false, worlds: 0, usedDds: false };
   }
 
   // Map each legal card to its solver encoding; the double-dummy "best moves"
@@ -193,6 +222,13 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
 
   const votes = new Map<number, number>();
   const valueSum = new Map<number, number>();
+  // Per legal card: was there a layout in which a later opponent could beat it?
+  const beatable = new Set<string>();
+  const trumpNow = state.trump.suit;
+  const playsNow = state.phase.trick.plays;
+  const ledSuit = playsNow[0]?.card.suit ?? null;
+  const side = (s: SeatIndex): number => s % 2;
+  const laterOpponents = SEATS.filter((s) => side(s) !== side(seat) && !playsNow.some((p) => p.seat === s));
   let worldsRun = 0;
   const start = config.timeBudgetMs !== undefined ? Date.now() : 0;
 
@@ -211,6 +247,21 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
     const weight = inference ? playLikelihood(state, world, played, hidden) : 1;
     const trick = world.phase.kind === 'playing' ? world.phase.trick.plays : [];
     const pos = ddPositionFromCards(world.hands, trumpSuit, trick, seat);
+    if (config.sureTrickSlack !== undefined || config.sureLeadSlack !== undefined) {
+      for (const c of legal) {
+        if (beatable.has(c.id)) continue;
+        const led = ledSuit ?? c.suit;
+        for (const o of laterOpponents) {
+          const theirs = world.hands[o] ?? [];
+          const follow = theirs.filter((x) => x.suit === led);
+          const playable = follow.length > 0 ? follow : theirs;
+          if (playable.some((x) => (x.suit === c.suit && x.rank > c.rank) || (x.suit === trumpNow && c.suit !== trumpNow))) {
+            beatable.add(c.id);
+            break;
+          }
+        }
+      }
+    }
     // Guard the solve PER WORLD: one layout blowing its node budget skips just
     // that sample, rather than aborting every remaining world and starving the
     // vote. Votes already tallied are unaffected; the votes.size===0 fallback
@@ -229,7 +280,7 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
   }
 
   if (votes.size === 0) {
-    return { card: heuristicCard(ctx, legal, config.leadStyle), candidates: [], usedSearch: false };
+    return { card: heuristicCard(ctx, legal, config.leadStyle), candidates: [], usedSearch: false, worlds: 0, usedDds: false };
   }
 
   // Rank by votes (most-often-optimal); tie-break by higher mean DD value, then
@@ -246,16 +297,38 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
       meanValue: (valueSum.get(enc) ?? 0) / v,
     });
   }
-  candidates.sort((a, b) =>
-    b.votes - a.votes ||
-    b.meanValue - a.meanValue ||
-    a.rank - b.rank,
-  );
+  // Most often optimal, then the higher mean, then the cheaper card.
+  const EPS = 1e-9;
+  candidates.sort((a, b) => b.votes - a.votes || b.meanValue - a.meanValue || a.rank - b.rank);
 
-  const chosenId = candidates[0]!.cardId;
+  let chosenId = candidates[0]!.cardId;
+  const slack = playsNow.length > 0 ? config.sureTrickSlack : config.sureLeadSlack;
+  if (slack !== undefined) {
+    // The card holding the trick so far, and whose it is.
+    let holder = playsNow[0];
+    for (const p of playsNow) {
+      const w = holder!.card;
+      if ((p.card.suit === w.suit && p.card.rank > w.rank) || (p.card.suit === trumpNow && w.suit !== trumpNow)) holder = p;
+    }
+    const oursAlready = holder !== undefined && side(holder.seat) === side(seat);
+    if (!oursAlready) {
+      const takes = (c: PimcCandidate): boolean => {
+        if (beatable.has(c.cardId)) return false;
+        if (!holder) return true; // a lead nobody can beat
+        const w = holder.card;
+        return (c.suit === w.suit && c.rank > w.rank) || (c.suit === trumpNow && w.suit !== trumpNow);
+      };
+      // Optimal in at least (1 - slack) of the layouts the most-voted card was.
+      const best = candidates[0]!;
+      const close = (c: PimcCandidate): boolean => c.votes >= best.votes * (1 - slack) - EPS;
+      const sure = candidates.filter((c) => close(c) && takes(c));
+      // The best of them on average; between equals, the cheapest.
+      if (sure.length > 0 && !takes(candidates[0]!)) chosenId = sure[0]!.cardId;
+    }
+  }
   let chosen = legal.find((c) => c.id === chosenId) ?? legal[0]!;
   if (config.signals) chosen = signalCard(ctx, legal, candidates, chosen) ?? chosen;
-  return { card: chosen, candidates, usedSearch: true };
+  return { card: chosen, candidates, usedSearch: true, worlds: worldsRun, usedDds: useDds };
 }
 
 /** Plain card chooser (no reasoning) for use as a BotStrategy.chooseCard. */

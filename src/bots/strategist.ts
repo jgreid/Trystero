@@ -78,6 +78,16 @@ export interface Reasoning {
   readonly handNumber: number;
   readonly chosen: string;
   readonly candidates: readonly ReasoningCandidate[];
+  /**
+   * Bridge only: what decided this card. 'dds' = the search over the DDS
+   * solver, 'in-house' = the search over the in-house solver (DDS failed to
+   * load, or the last cards), 'rules' = the rule-based card (the play chunk
+   * was not in, or the hand was too big for the in-house solver). A table
+   * that reports 'rules' early in every hand is playing well below strength.
+   */
+  readonly engine?: 'dds' | 'in-house' | 'rules';
+  /** Bridge only: layouts the search solved for this card. */
+  readonly worlds?: number;
 }
 
 /** Ordered list of all card.ids played in this hand — completed tricks then current. */
@@ -251,15 +261,17 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
         // what PIMC itself plays before the endgame — and start the load.
         void prepare(def)?.catch(() => undefined);
         cache.delete(seat);
-        reasoningStore.delete(seat);
-        return tacticianBot.chooseCard(ctx);
+        const fallback = tacticianBot.chooseCard(ctx);
+        reasoningStore.set(seat, { defId: def.id, seat, handNumber: state.handNumber, chosen: fallback.id, candidates: [], engine: 'rules', worlds: 0 });
+        return fallback;
       }
       // A deterministic driver (BotContext.deterministic) samples every
-      // layout: the wall-clock budget is dropped, not shortened.
+      // layout: the wall-clock budget is dropped, not shortened, and the
+      // count stays at the fixed DETERMINISTIC_PIMC_WORLDS.
       const { timeBudgetMs: _interactiveBudget, ...unbudgeted } = bridgePlay.DEFAULT_PIMC_CONFIG;
-      const basePimc = ctx.deterministic ? unbudgeted : bridgePlay.DEFAULT_PIMC_CONFIG;
+      const basePimc = ctx.deterministic ? { ...unbudgeted, maxWorlds: bridgePlay.DETERMINISTIC_PIMC_WORLDS } : bridgePlay.DEFAULT_PIMC_CONFIG;
       const pimcConfig = leadStyle !== undefined ? { ...basePimc, leadStyle } : basePimc;
-      const { card, candidates } = bridgePlay.pimcAnalyze(ctx, pimcConfig);
+      const { card, candidates, usedSearch, worlds, usedDds } = bridgePlay.pimcAnalyze(ctx, pimcConfig);
       cache.delete(seat); // IS-MCTS tree cache is meaningless for the PIMC path
       reasoningStore.set(seat, {
         defId: def.id,
@@ -273,6 +285,8 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
           visits: c.votes,
           meanValue: c.meanValue,
         })),
+        // A forced card says nothing about the engine: leave it out.
+        ...(legal.length > 1 ? { engine: usedSearch ? (usedDds ? 'dds' as const : 'in-house' as const) : 'rules' as const, worlds } : {}),
       });
       return card;
     }

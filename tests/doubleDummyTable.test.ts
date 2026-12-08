@@ -96,7 +96,9 @@ describe('strategist: the Bridge play engine is loaded lazily', () => {
     const early = strategistBot.chooseCard(ctx);
     expect(early).toEqual(tacticianBot.chooseCard({ ...ctx, rng: mulberry32(9) }));
     expect(bridge.legalMoves(state, seat).some((c) => c.id === early.id)).toBe(true);
-    expect(strategistBot.lastReasoning.has(seat)).toBe(false);
+    // No search behind this card, and the reasoning says so (the table's
+    // diagnostics count it: ui/data/botRunner.ts bridgeEngineSummary).
+    expect(strategistBot.lastReasoning.get(seat)).toMatchObject({ engine: 'rules', candidates: [], chosen: early.id });
     // The fallback kicked the load off; prepareBots waits for it.
     await prepareBots([strategistBot], bridge);
     const late = strategistBot.chooseCard({ ...ctx, rng: mulberry32(9) });

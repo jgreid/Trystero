@@ -9,6 +9,59 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### Bridge card play: an audit, more layouts, a trick in hand (2026-12-08)
+
+Asked: are the Bridge bots playing to the best of their ability? They were
+seen losing tricks that a higher card would have taken.
+
+- **A card-by-card audit** (`bench/bridge-play-audit.ts`). It plays whole
+  deals and grades each card against the double-dummy value of the real
+  layout (`ddsMoveValues` in `modules/ddsSolver.ts`: every card's own value in
+  one solve), by role and by seat of the trick, and counts the case a player
+  sees at once: a seat that could beat the cards on the table played under
+  them and it cost a trick. Tricks given away a board, all four seats:
+  the Strategist (alone and on the daily board) 1.19 ± 0.16 over 360 boards;
+  the Forecaster 3.7 ± 0.9 (60 boards); the Tactician, which is what a remote
+  table seats, 6.4 ± 0.6 (200 boards). A double-dummy loss is not always a
+  mistake (a finesse right on the odds loses to an offside king), so these
+  are ceilings on error, comparable with each other.
+- **Sixty layouts a decision, not twenty** (`DEFAULT_PIMC_CONFIG.maxWorlds`),
+  inside the same half-second budget: 0.17 ± 0.12 fewer tricks given away a
+  board (paired on the same 360 boards). In the production bundle in Chromium
+  a card takes a median 58 ms and averages 57 layouts. Tables that run without
+  a clock (`BotContext.deterministic`: the daily field, the Teams other table,
+  the bench gate) stay at twenty (`DETERMINISTIC_PIMC_WORLDS`), so the field
+  takes no longer and is still the same on every device.
+- **A trick in hand** (`PimcConfig.sureTrickSlack`, 0.3). Following to a trick
+  the other side holds, a card that takes it for certain (no layout drawn
+  gives a later opponent a card to beat it) is preferred to a card that was
+  optimal in up to 30 % more layouts. Double dummy sees no hurry to take a
+  trick it can take later; at the table the trick ducked is often the trick
+  lost (North, last to play with A K 5 2 of trumps over dummy's jack, played
+  the five). Costly ducks 6 → 2 in 180 boards; tricks given away −0.06 ± 0.13,
+  no detectable difference by itself. Partner's trick is never overtaken.
+- **Both together**, the shipped settings: 1.04 ± 0.13 tricks a board against
+  1.19 ± 0.16, paired difference −0.14 ± 0.13 (360 boards); costly ducks 10 → 6.
+  What is left is mostly judgement that double dummy rates equal or better in
+  the layouts drawn: second hand low holding the ace, a finesse declined.
+- **Which engine played is no longer invisible.** If the DDS chunk fails to
+  load, the Strategist plays the rules until seven cards are left and gives
+  away 3.5 ± 0.6 tricks a board (60 boards, `--no-dds`), and nothing said so.
+  Its reasoning now carries `engine` (`dds`, `in-house`, `rules`) and the
+  layouts solved, and "copy diagnostics" has a line for the table:
+  `bridge play: dds 41 (avg 57 layouts), rules 2`.
+- Tried and not kept: choosing the card with the most tricks on average over
+  the layouts instead of the card most often optimal (−0.03 ± 0.11 tricks a
+  board at three times the time). Not a cause: the bots reading a person's
+  off-book bids as book bids (+0.06 ± 0.20).
+- Not fixed here, now on the roadmap: a remote table's bots are the
+  Tactician. Running the Strategist's search in the Worker needs DDS's
+  WebAssembly imported as a module.
+- Tests: `tests/ddsSolver.test.ts` (each card's value agrees with the
+  in-house solver; last to play takes a trick the other side holds; the
+  Strategist reports its engine and layout count) and
+  `tests/doubleDummyTable.test.ts` (the fallback card reports `rules`).
+
 ### Smoke-test fixes before the 3.1.0 tag (2026-12-08)
 
 One hand of each of the 19 games at six screen sizes, remote play, the daily
