@@ -25,13 +25,28 @@ let dds: DdsClass | null = null;
 let pending: Promise<boolean> | null = null;
 let failed = false;
 
+/** The published package, as a browser and Node load it. */
+let factory: () => Promise<DdsClass> = async () => {
+  const mod = await import('bridge-dds');
+  return new mod.Dds(await mod.loadDds());
+};
+
+/**
+ * Replace how DDS is brought up, before the first `loadDdsSolver()`. A host
+ * that may not compile WebAssembly from bytes (a Cloudflare Worker) supplies
+ * an instance built from an imported module (worker/src/ddsWasm.ts).
+ */
+export function setDdsFactory(next: () => Promise<DdsClass>): void {
+  factory = next;
+}
+
 /** Load DDS once; resolves true when ready, false if it failed (callers fall back). Never rejects. */
 export function loadDdsSolver(): Promise<boolean> {
   if (dds) return Promise.resolve(true);
   if (failed) return Promise.resolve(false);
-  pending ??= import('bridge-dds')
-    .then(async (mod) => {
-      dds = new mod.Dds(await mod.loadDds());
+  pending ??= factory()
+    .then((instance) => {
+      dds = instance;
       return true;
     })
     .catch(() => {

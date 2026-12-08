@@ -54,13 +54,34 @@ seen losing tricks that a higher card would have taken.
   the layouts instead of the card most often optimal (−0.03 ± 0.11 tricks a
   board at three times the time). Not a cause: the bots reading a person's
   off-book bids as book bids (+0.06 ± 0.20).
-- Not fixed here, now on the roadmap: a remote table's bots are the
-  Tactician. Running the Strategist's search in the Worker needs DDS's
-  WebAssembly imported as a module.
+- **A remote Bridge table gets the same bots.** The Worker seated the
+  Tactician at every game; at Bridge it now seats the Strategist
+  (`src/server/serverBots.ts`, chosen by `botHints.useDoubleDummy`, never by
+  game id), as bot fill and as an absent player's stand-in. It decides without
+  a clock (20 layouts a card): a Worker's clock does not advance while it
+  computes, so a time budget there would never end the search. DDS could not
+  load in a Worker as published (`bridge-dds` compiles its WebAssembly from
+  bytes, which Workers refuse), so `bin/extract-dds-wasm.mjs` writes the
+  binary to `worker/src/dds.wasm` before every `wrangler dev` / `deploy`
+  (`[build]` in `wrangler.toml`) and `worker/src/ddsWasm.ts` hands the
+  package's own glue an instance of the imported module
+  (`modules/ddsSolver.ts` `setDdsFactory`). The Worker bundle goes from
+  133 KiB gzipped to 444. Checked against `wrangler dev`: a probe seat
+  at a `bots=3` Bridge room saw the room log `bot-engine … "engine":"dds"`
+  and a bot card arrive 656 ms (median) after the last, 650 of it the pacing
+  delay. **CPU:** a bot card costs 20–250 ms, more than a Workers Free
+  invocation is allowed; `BOT_SEARCH=0` seats the Tactician again
+  (docs/RUNBOOK.md "Bridge bots and CPU"). Other games' remote bots are
+  still the Tactician where the game alone recommends the Forecaster
+  (ROADMAP).
 - Tests: `tests/ddsSolver.test.ts` (each card's value agrees with the
   in-house solver; last to play takes a trick the other side holds; the
-  Strategist reports its engine and layout count) and
-  `tests/doubleDummyTable.test.ts` (the fallback card reports `rules`).
+  Strategist reports its engine and layout count),
+  `tests/doubleDummyTable.test.ts` (the fallback card reports `rules`),
+  `tests/server/serverBots.test.ts` (which bot a server seats; four server
+  Strategists bid and play three tricks through the wire over DDS with the
+  fixed layout count) and `tests/ddsWasmExtract.test.ts` (the extracted file
+  is the solver's WebAssembly).
 
 ### Smoke-test fixes before the 3.1.0 tag (2026-12-08)
 

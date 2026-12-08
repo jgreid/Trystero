@@ -265,6 +265,30 @@ Object (migration `v3`, applied by the first deploy that has it; the
 - The tail shows `league-create` and `league-result` lines with the status.
   There is no admin read route.
 
+## Bridge bots and CPU
+
+At a Bridge table the Worker's bots are the Strategist, the same search a
+player meets alone: each card solves 20 imagined layouts with DDS (a
+WebAssembly module, `worker/src/dds.wasm`, written from the `bridge-dds`
+package by `bin/extract-dds-wasm.mjs` before every `wrangler dev` and
+`deploy`). Every other game seats the rule-based Tactician, which costs
+nothing to speak of.
+
+- **Cost.** A bot card takes 20–250 ms of CPU and a bot's final calls in the
+  auction more (they are checked by simulation); a hand with three bots is a
+  few seconds in all. Workers Paid allows 30 s per message and includes 30
+  million CPU-ms a month, several thousand hands. **Workers Free allows about
+  10 ms per invocation**, so on a Free account a Bridge room with bots is
+  likely to be reset mid-hand with `Exceeded CPU Time Limits` in the
+  dashboard (Workers & Pages → the Worker → Metrics → Errors).
+- **Is the search running?** Each live Bridge room logs `bot-engine` once.
+  `"engine":"dds"` is right. `in-house` or `rules` (written as errors) mean
+  the solver did not load and the bots are playing far below strength.
+- **Turning it off.** `npx wrangler deploy … --var BOT_SEARCH:0` (or add the
+  `--var` to the Deploy workflow's `wrangler deploy` line) seats the
+  Tactician at Bridge too. Tables keep working; the bots give away about six
+  tricks a board there instead of one (`bench/bridge-play-audit.ts`).
+
 ## Rolling back
 
 Redeploy an earlier tag: in the Deploy workflow's "Run workflow" dialog, pick

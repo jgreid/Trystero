@@ -215,6 +215,8 @@ src/
 │   ├── LocalClient.ts     — bot-driven client; consumes server PlayerView
 │   ├── botFill.ts         — server-side bot fill: top a partial table up with bots (+ the paced bot client)
 │   ├── seatSteward.ts     — away-seat policy: grace period, then a stand-in bot under the same playerId
+│   ├── serverBots.ts      — which bot a server seats: the Tactician; the Strategist where the def plays
+│   │                        double dummy (Bridge), decided without a clock
 │   └── transport/
 │       ├── WsServer.ts    — Node `ws` adapter for InProcessServer
 │       └── WsClient.ts    — Node `ws` client wrapping LocalClient
@@ -250,7 +252,9 @@ src/
                            unseededPrng (the UI's unseeded game PRNG)
 
 worker/                  — the Cloudflare Workers deployment (see STAGE3_PROTOCOL.md)
-├── src/index.ts         — the entry: the fetch handler and the Durable Object classes, nothing else
+├── src/index.ts         — the entry: the fetch handler, the Durable Object classes, the Bridge solver's install
+├── src/ddsWasm.ts       — DDS inside a Worker: the solver's WebAssembly as an imported module (src/dds.wasm,
+│                          written by bin/extract-dds-wasm.mjs before every wrangler dev / deploy)
 ├── src/app.ts           — lobby Worker: routes /match/:gameId/:matchId/ws to a DO;
 │                          serves /healthz and /api/lobby/create-match (rate-limited); ALLOWED_ORIGINS gate;
 │                          the ADMIN_TOKEN purge route (docs/RUNBOOK.md); POST /api/feedback and
