@@ -10,6 +10,73 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Pitch (Setback): High, Low, Jack and Game (2026-12-07)
+
+A new game, the eighteenth: the American descendant of All Fours, in the
+partnership form pagat.com sets out. Four players, six cards each from a full
+pack. One round of bidding from the dealer's left: 2, 3, 4 or Smudge, each
+higher than the last; the dealer speaks last, may steal the bid by matching
+it, and must bid 2 when the other three pass. The high bidder leads, and the
+suit of that first card (the pitch) is trump. Play is follow suit or trump: a
+player holding the suit led may trump instead. Four points a hand: High (the
+side dealt the top trump in play), Low (the side that wins the lowest trump
+in a trick), Jack (the side that wins the jack of trumps, if it was dealt)
+and Game (ace 4, king 3, queen 2, jack 1, ten 10; a tie goes to nobody). The
+pitchers score what they won if it covers the bid, else they are set back by
+the bid; the other side always scores its own. Smudge is all six tricks and
+all four points, for 5. First to 21 (11 and 15 offered), and a side goes out
+only on a hand where it made its own bid.
+
+- **House rules** (Settings → Game, local play): Low goes to whoever was
+  dealt it (the older rule), and the dealer cannot steal the bid.
+- **Engine seams**, none of which changes another game:
+  - `AuctionProtocol.isLegalCall` is handed the hand's house rules, and
+    `bidLabel` lets a game print bids that name no suit ("3", "Smudge").
+  - A pass need not be legal (the stuck dealer): `fallbackMove` and the bot
+    kits' fallback then make the lowest legal call.
+  - `FinalizeMatchResult.winners` may be `null`: "not over, whatever the
+    scores say". A side at 21 on the other side's pitch plays on.
+  - `followLeadOrTrump` (modules/legalMoves.ts), and
+    `CardRanking.mayTrumpInstead`, so the table memory does not read a trump
+    on a side-suit lead as a void (the bots' sampled deals depend on it).
+  - A def may put the match scores on the hand (`HandState.standing`, public
+    and projected on both views), beside the house rules Black Maria put
+    there. Wire v11.
+- **Bots.** A lazy kit (`bots/pitchBot.ts`): the bid from an estimate of the
+  four points in the hand's best suit, with thresholds read off 12,000 played
+  hands (`bench/pitch-calibrate.ts`) and checked by duplicate self-play
+  (`bench/pitch-tune.ts`); the card play brings the jack and the tens home,
+  draws trumps with the boss, feeds a trick partner has safely won, and gives
+  a losing trick as little as it can. The Forecaster (recommended) also
+  chooses its bid by playing the hand out on sampled deals
+  (`botHints.searchCalls`), compares cards on a band that fits a four-point
+  game (`botHints.rewardTieBand`; the default half-point band was wider than
+  most decisions here), and counts going out in its reward.
+  Arena, reward units a hand: Tactician over Random +0.32 ± 0.12 (50 deals);
+  Forecaster over Tactician +0.026 ± 0.024 (375 deals; about 0.8 of a point
+  a hand), where a Forecaster with the shared heuristic bid and the wide band
+  measured +0.00 ± 0.02. Playing to the score: the Forecaster wins 56.8 % ±
+  4.9 of 400 matches (independent deals, both seatings) against itself with
+  the match scores hidden. The same
+  idea in the heuristic bidder (stretching for a bid that goes out) made no
+  difference over 800 matches and was left out.
+- **Table.** The bid picker shows suitless bids in one row; the goal bar says
+  who bid what, what your side must do, trump, the running Game count and who
+  holds the jack; the summary lists the four points, the cards behind High
+  and Low, and who won each, under a MADE / SET BACK badge; near the end the
+  race line says which side can go out on a made bid. Games that explain
+  their own bids no longer show Bridge's convention-card chips on the seats.
+
+Tests: `tests/pitch.test.ts` (new: the auction with the steal, the stuck
+dealer and the house rule; the pitch naming trump; follow suit or trump; the
+void inference; each point and both house rules; made, set back and Smudge;
+going out only on a made bid; the bidder; bot matches at every level),
+`tests/ui/pitch.test.tsx` (new: the picker, goal bar, summary and story), new
+rows in `tests/botTrajectory.test.ts` (every existing row unchanged),
+`tests/wire/pushSize.test.ts` and `tests/botKits.test.ts`, the e2e games
+spec, two bench gate rows and `lab/baselines/pitch.json`.
+
+
 ### Romanian Whist and Contract Whist: two new games (2026-12-07)
 
 Two exact-bidding games that reuse what Oh Hell's series brought (a match

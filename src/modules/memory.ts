@@ -62,12 +62,13 @@ export function computeTableMemory(state: HandState, ranking: CardRanking = STAN
   const trickPlays = state.phase.kind === 'playing' ? state.phase.trick.plays : [];
   const trickLead = state.phase.kind === 'playing' ? state.phase.trick.leadSuit : null;
   const trumpSuit = state.trump.suit;
-
   // A card off the suit led shows a void in it; where trumping is compulsory,
   // a card that is not a trump either shows a void in trumps too.
   const showOut = (seat: SeatIndex, card: Card, lead: StandardSuit): void => {
     const suit = ranking.effectiveSuit(card, trumpSuit);
     if (suit === lead) return;
+    // Where a player may trump while still holding the suit (Pitch), a trump says nothing.
+    if (ranking.mayTrumpInstead === true && suit === trumpSuit) return;
     voids[seat]![lead] = true;
     if (ranking.mustTrumpWhenVoid === true && isStandardSuit(trumpSuit) && suit !== trumpSuit) voids[seat]![trumpSuit] = true;
   };

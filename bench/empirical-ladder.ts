@@ -80,6 +80,7 @@ import {
   blackMaria,
   romanianWhist,
   contractWhist,
+  pitch,
 } from '../src/games/index.js';
 import type { GameDef, HandState, SeatIndex } from '../src/core/types.js';
 import { playingSeats } from '../src/core/types.js';
@@ -306,6 +307,9 @@ const ROMANIAN_TACT_TARGET_PCT = 41.8;
 const ROMANIAN_FCST_TARGET_PCT = 34.7;
 const CONTRACT_TACT_TARGET_PCT = 44.2;
 const CONTRACT_FCST_TARGET_PCT = 37.6;
+// Pitch rows (2026-12-07): likewise. A pair's fair share is 50 %.
+const PITCH_TACT_TARGET_PCT = 88.7;
+const PITCH_FCST_TARGET_PCT = 56.0;
 
 const rows: readonly Row[] = [
   // Tactician vs 3×Random
@@ -342,6 +346,7 @@ const rows: readonly Row[] = [
   // The ids avoid "Whist:" so `--only=Whist:` stays Cutthroat Whist.
   { id: 'Romanian: Tactician vs Random', def: romanianWhist, seatZero: tacticianBot, others: randomBot, targetPct: ROMANIAN_TACT_TARGET_PCT, handCycle: 24 },
   { id: 'Contract: Tactician vs Random', def: contractWhist, seatZero: tacticianBot, others: randomBot, targetPct: CONTRACT_TACT_TARGET_PCT, handCycle: 13 },
+  { id: 'Pitch: Tactician vs Random', def: pitch,               seatZero: tacticianBot, partner: tacticianBot, others: randomBot, targetPct: PITCH_TACT_TARGET_PCT },
 
   // Forecaster vs 3×Tactician — port-improvement-not-bug per STAGE2_PLAN bucket 2.
   // The four SS known deltas were re-set 2026-12-05 to the gate's pooled means
@@ -359,6 +364,7 @@ const rows: readonly Row[] = [
   { id: 'BlackMaria: Forecaster vs Tactician', def: blackMaria,  seatZero: forecasterBot, others: tacticianBot, targetPct: BLACKMARIA_FCST_TARGET_PCT },
   { id: 'Romanian: Forecaster vs Tactician', def: romanianWhist, seatZero: forecasterBot, others: tacticianBot, targetPct: ROMANIAN_FCST_TARGET_PCT, handCycle: 24 },
   { id: 'Contract: Forecaster vs Tactician', def: contractWhist, seatZero: forecasterBot, others: tacticianBot, targetPct: CONTRACT_FCST_TARGET_PCT, handCycle: 13 },
+  { id: 'Pitch: Forecaster vs Tactician', def: pitch,           seatZero: forecasterBot, partner: forecasterBot, others: tacticianBot, targetPct: PITCH_FCST_TARGET_PCT },
 
   // Strategist vs 3×Tactician. The targets were measured at v3.0's full
   // adaptive budget, so they only gate meaningfully under `--strategist=full`
@@ -554,6 +560,11 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   'Romanian: Forecaster vs Tactician': 34.7, // per seed 35.0 / 35.5 / 33.6
   'Contract: Tactician vs Random': 44.2, // per seed 44.8 / 45.4 / 42.5
   'Contract: Forecaster vs Tactician': 37.6, // per seed 39.4 / 38.2 / 35.2
+  // Recorded 2026-12-07 when Pitch shipped. Random bids at random (Smudge one
+  // time in five) and is set back most hands, so the Tactician pair wins nearly
+  // every hand against it.
+  'Pitch: Tactician vs Random': 88.7, // per seed 86.9 / 89.5 / 89.7
+  'Pitch: Forecaster vs Tactician': 56.0, // per seed 57.0 / 56.0 / 55.0
 };
 
 /**

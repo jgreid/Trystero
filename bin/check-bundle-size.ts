@@ -77,15 +77,18 @@ const BUDGETS: readonly Budget[] = [
   // loads on the first bot turn, off the first-paint path. Each new game's
   // bidder raised it (28 → 29 → 33 KB, 2026-12-05) until the game-specific bot
   // code moved into bot kits (bots/botKits.ts), loaded when a game that needs
-  // one is played: ~24.3 KB gz after (30.8 before), budget back to 29.
-  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 29, description: 'Bot Web Worker' },
+  // one is played: ~24.3 KB gz after (30.8 before), budget back to 29. A game's
+  // def, rules module and rules text still ride here, about 2 KB gz a game:
+  // 27.6 with seventeen games, 29.8 with Pitch, budget 29 → 32 (2026-12-07).
+  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 32, description: 'Bot Web Worker' },
   // The reference-table worker (Bridge's "other table" and field): the same
   // engine, games and bots as the bot worker, so it grows with it. ~25.7 KB gz
   // with the bot kits split out (31.7 before). 31.4 after the canonical-rules
   // review (2026-12-07: blind nil, misère and the named lead in the engine,
   // two more games), budget 30 → 33. Every game's player-facing rules text
   // rides along unused (~3 KB gz); moving it out of GameDef is the way back down.
-  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 33, description: 'Reference-table Web Worker' },
+  // 33.0 on main before Pitch, 35.2 with it: budget 33 → 37 (2026-12-07).
+  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 37, description: 'Reference-table Web Worker' },
   // A game's bot kit (bots/botKits.ts): Bridge's bidder ~4.1 KB gz, Five
   // Hundred's ~1.9, Ninety-Nine's bid-by-discard ~2.1 (2026-12-05). Each is
   // emitted once per bundle that runs bots (main thread and both workers).
@@ -97,7 +100,7 @@ const BUDGETS: readonly Budget[] = [
   // 2026-12-07: the Strategist's bidding simulation (bridgeSimulate.ts) and the
   // auction sampler it shares with the play (bridgeInference.ts) add ~2.4 KB.
   { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 18, description: "Bridge's bot kit: bidder + explanations + simulation (lazy)" },
-  { pattern: /^(fiveHundredBidder|bidByDiscard)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
+  { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
   { pattern: /\.css$/, maxKbGz: 8, description: 'CSS bundle' },
   { pattern: /\.js$/, maxKbGz: 30, description: 'Other lazy chunks (catch-all)' },
 ];

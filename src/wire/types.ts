@@ -19,6 +19,7 @@ import type {
   Contract,
   HandScoreResult,
   HouseRules,
+  MatchStanding,
   MatchAux,
   Move,
   PassDirection,
@@ -96,8 +97,11 @@ export interface Vulnerability {
  *       contract, and its joker lead an optional `named` suit to the play
  *       move. A v9 client would
  *       score and size these hands by the old rules, so it reloads.
+ *   v11: Pitch: a new game id, and an optional `standing` (the match scores
+ *       at the deal) on the hand views. A v10 client does not know the game,
+ *       so it reloads.
  */
-export const WIRE_VERSION = 10 as const;
+export const WIRE_VERSION = 11 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -219,6 +223,8 @@ export interface PlayerView {
   readonly houseRules?: HouseRules;
   /** Blind bidding offered this hand (Spades’ blind nil, wire v10); public. A seat still `open` is sent an empty `hand`. */
   readonly blind?: BlindBidState;
+  /** The match scores and target when the hand was dealt (a def whose bots bid by them); absent otherwise. */
+  readonly standing?: MatchStanding;
   /** Bid-by-discard (Ninety-Nine): whose bids are still secret (public flags). `bids` is null for those seats, except your own. */
   readonly hiddenBids?: SeatTuple<boolean>;
   /** Bid-by-discard: bid-cards you may see — your own, the declarer's or revealer's, and everyone's once the hand is scored; null otherwise. */
@@ -281,6 +287,7 @@ export interface SpectatorView {
   readonly houseRules?: HouseRules;
   /** Blind bidding offered this hand (Spades’ blind nil, wire v10); public. A seat still `open` is sent an empty `hand`. */
   readonly blind?: BlindBidState;
+  readonly standing?: MatchStanding;
   /** Bid-by-discard: whose bids are still secret; `bids` and `discards` are null for those seats. */
   readonly hiddenBids?: SeatTuple<boolean>;
   readonly discards?: SeatTuple<readonly Card[] | null>;

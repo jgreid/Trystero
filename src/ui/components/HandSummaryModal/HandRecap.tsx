@@ -16,12 +16,15 @@ export function HandRecap({
   playerNames,
   viewerSeat,
   players = 4,
+  declarerWord = 'declarer',
 }: {
   readonly hand: HandState;
   readonly playerNames: readonly [string, string, string, string];
   readonly viewerSeat: SeatIndex;
   /** Three players (Ninety-Nine): left and right of the viewer, no north. */
   readonly players?: 3 | 4;
+  /** What the game calls the seat that won the bidding (Pitch: the pitcher). */
+  readonly declarerWord?: string;
 }) {
   const hands = recapHands(hand);
   if (hands === null) return null;
@@ -29,7 +32,7 @@ export function HandRecap({
   const contract = hand.contract ?? null;
   const seat = (s: SeatIndex, area: string) => (
     <div style={{ gridArea: area }} className="min-w-0">
-      <SeatHand cards={hands[s]} name={playerNames[s]} role={roleOf(contract, s)} laidAside={hand.discards?.[s] ?? null} />
+      <SeatHand cards={hands[s]} name={playerNames[s]} role={roleOf(contract, s, declarerWord)} laidAside={hand.discards?.[s] ?? null} />
     </div>
   );
   return (
@@ -58,9 +61,9 @@ export function HandRecap({
   );
 }
 
-function roleOf(contract: Contract | null, s: SeatIndex): string | null {
+function roleOf(contract: Contract | null, s: SeatIndex, declarerWord: string): string | null {
   if (contract === null) return null;
-  if (contract.declarer === s) return 'declarer';
+  if (contract.declarer === s) return declarerWord;
   if (contract.dummy === s && !contract.noDummy) return 'dummy';
   return null;
 }

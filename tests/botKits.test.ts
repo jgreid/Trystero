@@ -12,7 +12,7 @@ import type { GameDef, HandState, Move } from '../src/core/types.js';
 import { actorOf } from '../src/sim/runner.js';
 import { validateMove } from '../src/wire/validate.js';
 import { mulberry32 } from '../src/modules/prng.js';
-import { bridge, fiveHundred, hearts, ninetyNine, euchre, ohHell } from '../src/games/index.js';
+import { bridge, fiveHundred, hearts, ninetyNine, euchre, ohHell, pitch } from '../src/games/index.js';
 import { botKitsFor } from '../src/bots/botKits.js';
 import { tacticianBot as preloadedTactician } from '../src/bots/tactician.js';
 import type { BotStrategy } from '../src/bots/types.js';
@@ -54,6 +54,7 @@ describe('botKitsFor: read from the def, never the id', () => {
     expect(botKitsFor(bridge)).toEqual(['bridgeBidding']);
     expect(botKitsFor(fiveHundred)).toEqual(['fiveHundred']);
     expect(botKitsFor(ninetyNine)).toEqual(['bidByDiscard']);
+    expect(botKitsFor(pitch)).toEqual(['pitch']);
     for (const def of [hearts, euchre, ohHell]) expect(botKitsFor(def)).toEqual([]);
   });
 });
@@ -89,6 +90,7 @@ describe('a fresh module graph: kits load on prepare', () => {
     ['bridge', bridge],
     ['fiveHundred', fiveHundred],
     ['ninetyNine', ninetyNine],
+    ['pitch', pitch],
   ] as const)('%s: before its kit is in, every bot move is still legal', (_, def) => {
     for (const bot of [fresh.bots.tacticianBot, fresh.bots.forecasterBot, fresh.bots.specialistBot]) {
       expect(playHand(def, bot, 11)).toBeGreaterThan(0);
@@ -99,6 +101,7 @@ describe('a fresh module graph: kits load on prepare', () => {
     ['bridge', bridge],
     ['fiveHundred', fiveHundred],
     ['ninetyNine', ninetyNine],
+    ['pitch', pitch],
   ] as const)('%s: once prepared, the Tactician plays what the preloaded one plays', async (_, def) => {
     await fresh.bots.tacticianBot.prepare?.(def);
     for (const seed of [3, 5, 8]) {

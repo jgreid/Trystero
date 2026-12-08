@@ -18,6 +18,7 @@ export {
   knockoutWhist,
   fiveHundred,
   blackMaria,
+  pitch,
   diminishingWhist,
   ninetyNine,
   hearts,

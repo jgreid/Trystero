@@ -34,6 +34,7 @@ const GAMES: ReadonlyArray<{ readonly name: RegExp; readonly id: string }> = [
   { name: /black maria/i, id: 'blackMaria' }, // three players; opens on the pass, seventeen cards
   { name: /romanian whist/i, id: 'romanianWhist' }, // opens on a one-card hand
   { name: /contract whist/i, id: 'contractWhist' },
+  { name: /^pitch/i, id: 'pitch' }, // opens in the auction, six cards; the first card led names trump
 ];
 
 for (const game of GAMES) {

@@ -67,14 +67,14 @@ export function seatCardFacts(input: SeatCardInput): SeatCardFacts {
   const roles: string[] = [];
   if (hand.dealer === seat) roles.push('Dealer');
   if (hand.contract) {
-    if (hand.contract.declarer === seat) roles.push('Declarer');
+    if (hand.contract.declarer === seat) roles.push(def.auction?.bidLabel ? 'Pitcher' : 'Declarer');
     if (hand.contract.dummy === seat && !hand.contract.noDummy) roles.push('Dummy');
   }
   if (hand.maker === seat) roles.push('Made trump');
   if (hand.seatsInPlay !== undefined && !hand.seatsInPlay[seat]) roles.push('Out this hand');
 
   const auction = hand.phase.kind === 'auction' ? hand.phase.calls : (hand.auctionRecord ?? []);
-  const calls = auction.filter((c) => c.seat === seat).map((c) => callLabel(c.call));
+  const calls = auction.filter((c) => c.seat === seat).map((c) => callLabel(c.call, def.auction?.bidLabel));
 
   const rawBid = def.auction ? null : (hand.bids[seat] ?? null);
   const bid =

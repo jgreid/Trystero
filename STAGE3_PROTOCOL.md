@@ -170,6 +170,10 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   `named` suit (the joker led at no-trumps names the suit to follow; absent,
   the server takes the game's first choice). No v9 → v10 shim: a v9 client
   would size and score these hands by the old rules, so it reloads.
+- **v11** — Pitch: the `pitch` game id, and an optional `standing` on both
+  hand views: the match scores and target when the hand was dealt, for a game
+  whose bots bid by the score. No v10 → v11 shim: a v10 client does not know
+  the game, so it reloads.
 
 ## Schema validation
 

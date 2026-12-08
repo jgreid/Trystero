@@ -19,6 +19,7 @@ import {
   ninetyNine,
   fiveHundred,
   blackMaria,
+  pitch,
   ohHell,
   romanianWhist,
   contractWhist,
@@ -477,6 +478,39 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       { num: '03', text: '1 point a trick, plus 10 for taking exactly your bid. Highest total after the last hand wins.' },
     ],
   },
+  pitch: {
+    id: 'pitch',
+    def: pitch,
+    era: '1850s',
+    tagline: 'Six cards. Four points. One brave bid.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Pitch')}, or Setback, is America’s {emphasis('High-Low-Jack')} game.
+        Bid how many of the four points your side will win; the high bidder’s
+        first card names trump. Fall short and you are set back by your bid.
+        {' '}{italic('The tens and the jack are worth more than the tricks.')}
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Seats (S, N) partner against (W, E). Six cards each from a full pack; the rest sit out.' },
+      {
+        num: '02',
+        text: 'From the dealer’s left, one bid each: 2, 3, 4 or Smudge, or pass. The dealer bids last, may steal the bid by matching it, and must bid 2 if everyone passes.',
+      },
+      {
+        num: '03',
+        text: 'The high bidder leads, and the suit of that first card is trump. Follow suit or play a trump, as you like; with none of the suit led, play anything.',
+      },
+      {
+        num: '04',
+        text: 'Four points: High (dealt the top trump in play), Low (win the lowest trump in a trick), Jack (win the jack of trumps, if it was dealt) and Game (most card points: ace 4, king 3, queen 2, jack 1, ten 10).',
+      },
+      {
+        num: '05',
+        text: 'Make your bid and score your points; miss and lose the bid. The other side keeps what it wins. Smudge is all six tricks and all four points, for 5. First to 21, and you can only go out by making a bid.',
+      },
+    ],
+  },
 };
 
 /**
@@ -504,6 +538,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'blackMaria',
   'romanianWhist',
   'contractWhist',
+  'pitch',
 ] as const;
 
 /**
@@ -532,4 +567,5 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   blackMaria: 'avoidance',
   romanianWhist: 'tricks',
   contractWhist: 'tricks',
+  pitch: 'tricks',
 };

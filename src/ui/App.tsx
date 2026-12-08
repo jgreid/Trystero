@@ -709,7 +709,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             dummyPlay={{ def, enabled: !showSummary && !trickHoldActive, onPlay: handleHumanPlay }}
             {...(deciding && wide ? { decision: phasePickersEl() } : {})}
             density={density ?? 'play'}
-            {...(def.auction ? { bidCards: { label: (s: SeatIndex) => seatCardLabel(seatCardCtx, s), open: setCardSeat } } : {})}
+            {...(def.auction && !def.auction.describeBid ? { bidCards: { label: (s: SeatIndex) => seatCardLabel(seatCardCtx, s), open: setCardSeat } } : {})}
           />
         }
         dock={
@@ -826,7 +826,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
         />
       )}
 
-      {cardSeat !== null && def.auction && (
+      {cardSeat !== null && def.auction && !def.auction.describeBid && (
         <Suspense fallback={null}>
           <BidCardModal subject={seatCardSubject(seatCardCtx, cardSeat)} onClose={() => setCardSeat(null)} />
         </Suspense>
