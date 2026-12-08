@@ -69,7 +69,7 @@ export function JoinCard({
           join the table
         </button>
       </form>
-      <p className="mt-3 text-center text-xs" style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}>
+      <p className="mt-3 text-center text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
         The rules are under Settings at the table.{' '}
         <button type="button" onClick={onWatch} className="t-hover-text min-h-11 px-1 underline">
           just watch

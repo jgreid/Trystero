@@ -52,7 +52,7 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label }: BidPickerPro
               ].join(' ')}
               style={{
                 background: 'transparent',
-                color: disabled ? 'var(--t-text-fade)' : 'var(--t-gold-bright)',
+                color: disabled ? 'var(--t-text-muted)' : 'var(--t-gold-bright)',
                 borderColor: disabled ? 'var(--t-border-soft)' : 'var(--t-gold)',
                 fontFamily: 'JetBrains Mono, monospace',
                 minWidth: 38,
@@ -67,7 +67,7 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label }: BidPickerPro
         <div
           className="text-xs italic"
           style={{
-            color: 'var(--t-text-fade)',
+            color: 'var(--t-text-muted)',
             fontFamily: 'Cormorant Garamond, serif',
             letterSpacing: '0.02em',
           }}

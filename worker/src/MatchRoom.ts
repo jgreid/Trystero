@@ -1,6 +1,6 @@
 // MatchRoom — Durable Object that owns one trick-taking match.
 //
-// Wraps the Stage 3 InProcessServer behind the WebSocket Hibernation API
+// Wraps InProcessServer behind the WebSocket Hibernation API
 // (see "Hibernation (D9)" below): while the room is awake the
 // InProcessServer's match state (current hand, scores, seat bindings,
 // stateVersion) lives in memory and broadcasts reach every connected client

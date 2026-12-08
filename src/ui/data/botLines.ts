@@ -1,7 +1,7 @@
 // Per-strategy speech lines and frequencies. Verbatim port of
 // artifact/trystero.jsx:1053-1357.
 //
-// Stage-2 strategy ids differ from v3.0 (which used `heuristic`/`heuristic2`/
+// The strategy ids differ from the artifact (which used `heuristic`/`heuristic2`/
 // `lookahead`/`ismcts`). The key mapping:
 //   v3 heuristic   → v2 tactician
 //   v3 heuristic2  → v2 specialist

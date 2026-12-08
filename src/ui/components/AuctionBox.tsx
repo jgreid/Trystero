@@ -158,18 +158,18 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         {label ?? 'Your call'}
       </div>
       {phase.calls.length === 0 ? (
-        <div className="text-xs" style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}>
+        <div className="text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
           You open the bidding
         </div>
       ) : (
         // The auction so far and what the last real call showed, right above
         // the buttons: on a phone the ledger is a long scroll away.
-        <div className="max-w-xs text-center text-xs" style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}>
+        <div className="max-w-xs text-center text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
           <div aria-label="Auction so far">
             {phase.calls.map((c, i) => (
               <span key={i} className="whitespace-nowrap">
                 {i > 0 && ' · '}
-                {SEAT_LETTER[c.seat]} <span style={{ color: c.call.kind === 'bid' ? strainColorOr(c.call) : 'var(--t-text-fade)' }}>{callText(c.call, bidLabel)}</span>
+                {SEAT_LETTER[c.seat]} <span style={{ color: c.call.kind === 'bid' ? strainColorOr(c.call) : 'var(--t-text-muted)' }}>{callText(c.call, bidLabel)}</span>
               </span>
             ))}
           </div>
@@ -198,7 +198,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                 className={btn(enabled)}
                 style={{
                   background: 'transparent',
-                  color: enabled ? 'var(--t-gold-bright)' : 'var(--t-text-fade)',
+                  color: enabled ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
                   borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
                   fontFamily: 'JetBrains Mono, monospace',
                   fontSize: labelRows.length > 1 ? '0.85rem' : '1.05rem',
@@ -230,7 +230,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                   className={btn(enabled)}
                   style={{
                     background: 'transparent',
-                    color: enabled ? strainColor(strain) : 'var(--t-text-fade)',
+                    color: enabled ? strainColor(strain) : 'var(--t-text-muted)',
                     borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
                     fontFamily: 'JetBrains Mono, monospace',
                     // Two-digit levels (Five Hundred's 10) need a tighter cell to fit five across.
@@ -265,7 +265,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                 className={btn(enabled)}
                 style={{
                   background: 'transparent',
-                  color: enabled ? 'var(--t-gold-bright)' : 'var(--t-text-fade)',
+                  color: enabled ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
                   borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
                   fontFamily: 'Outfit, sans-serif',
                   minWidth: 64,
@@ -297,7 +297,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
               className={btn(enabled)}
               style={{
                 background: 'transparent',
-                color: enabled ? 'var(--t-gold-bright)' : 'var(--t-text-fade)',
+                color: enabled ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
                 borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
                 fontFamily: 'Outfit, sans-serif',
                 minWidth: 64,
@@ -324,7 +324,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
             {previewMeaning.text}
           </>
         ) : (
-          <span style={{ color: 'var(--t-text-fade)' }}>
+          <span style={{ color: 'var(--t-text-muted)' }}>
             {bidLabel ? 'Point at a bid to see what it asks of you.' : describeBid ? 'Point at a bid to see what it is worth.' : 'Point at a call to see what it would tell partner.'}
           </span>
         )}

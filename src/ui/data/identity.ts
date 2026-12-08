@@ -11,16 +11,12 @@
 // the same machine needs another browser profile or a private window.
 //
 // Ids are minted with `crypto.randomUUID()` (122 random bits; the old
-// `Math.random` ids had ~41), within the wire's MAX_IDENTITY_LENGTH. A tab that
-// still holds a pre-3.0 sessionStorage id adopts it for its room, so a page
-// reloaded across the upgrade keeps its seat. Storage that throws (private
+// `Math.random` ids had ~41), within the wire's MAX_IDENTITY_LENGTH. Storage that throws (private
 // modes, blocked site data) degrades to an in-memory id for this page.
 
 import { MAX_IDENTITY_LENGTH } from '../../wire/types.js';
 
 export const IDENTITY_KEY_PREFIX = 'trystero:identity:';
-/** The pre-3.0 per-tab key, adopted once per room when present. */
-export const LEGACY_SESSION_KEY = 'trystero:playerId';
 
 /**
  * The storage key for a room: its URL without query or fragment, so the
@@ -56,30 +52,21 @@ const memory = new Map<string, string>();
 
 interface IdentityStores {
   readonly local?: Pick<Storage, 'getItem' | 'setItem'> | null;
-  readonly session?: Pick<Storage, 'getItem'> | null;
   readonly mint?: () => string;
 }
 
 function defaultStores(): IdentityStores {
   if (typeof window === 'undefined') return {};
-  let local: Storage | null = null;
-  let session: Storage | null = null;
   try {
-    local = window.localStorage;
+    return { local: window.localStorage };
   } catch {
-    /* blocked */
+    return {}; // blocked
   }
-  try {
-    session = window.sessionStorage;
-  } catch {
-    /* blocked */
-  }
-  return { local, session };
 }
 
 /**
- * This browser's player id for `roomUrl`: the stored one, else the tab's
- * pre-3.0 session id, else a freshly minted one — written back so every later
+ * This browser's player id for `roomUrl`: the stored one, else
+ * a freshly minted one — written back so every later
  * tab on this room reads the same.
  */
 export function playerIdForRoom(roomUrl: string, stores: IdentityStores = defaultStores()): string {
@@ -95,8 +82,7 @@ export function playerIdForRoom(roomUrl: string, stores: IdentityStores = defaul
   if (isUsable(stored)) return stored;
   const cached = memory.get(key);
   if (cached !== undefined) return cached;
-  const legacy = read(stores.session, LEGACY_SESSION_KEY);
-  const id = isUsable(legacy) ? legacy : (stores.mint ?? mintPlayerId)();
+  const id = (stores.mint ?? mintPlayerId)();
   memory.set(key, id);
   try {
     stores.local?.setItem(key, id);

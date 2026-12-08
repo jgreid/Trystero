@@ -1,4 +1,4 @@
-// Visual tab: theme, reduced motion, and the 4.0 table settings (how much
+// Visual tab: theme, reduced motion, and the 3.1 redesign's table settings (how much
 // the table explains in this game, and how a tap plays a card).
 
 import type { CardPlay, Density, Theme } from '../../data/persistence.js';

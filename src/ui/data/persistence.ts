@@ -88,19 +88,19 @@ export interface SettingsSnapshot {
    */
   readonly houseRules?: Readonly<Record<string, Readonly<Record<string, boolean>>>>;
   /**
-   * 4.0 interface density per game (game id → Learn / Play / Expert). A game
+   * 3.1 redesign interface density per game (game id → Learn / Play / Expert). A game
    * with no entry asks "New to this game?" on its first run. Absent in older saves.
    */
   readonly density?: Readonly<Record<string, Density>>;
   /**
-   * How a tap plays a card (4.0): `confirm` raises it and a second tap plays
+   * How a tap plays a card (3.1 redesign): `confirm` raises it and a second tap plays
    * it, `tap` plays at once, `auto` (the default) is confirm on a touch
    * screen and tap with a mouse.
    */
   readonly cardPlay?: CardPlay;
 }
 
-/** Interface density (4.0): how much the table explains. Independent of bot strength. */
+/** Interface density (3.1 redesign): how much the table explains. Independent of bot strength. */
 export type Density = 'learn' | 'play' | 'expert';
 export type CardPlay = 'auto' | 'confirm' | 'tap';
 const DENSITIES: ReadonlySet<string> = new Set(['learn', 'play', 'expert']);

@@ -1,4 +1,4 @@
-// 4.0 "moments": the goal bar's Made it / Set! chip (goalLine `moment`), the
+// 3.1 redesign "moments": the goal bar's Made it / Set! chip (goalLine `moment`), the
 // race to the target near the end of a match (`raceLine`), and the hand
 // summary's one-sentence story of the turning point (data/handStory.ts).
 

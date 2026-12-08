@@ -158,11 +158,11 @@ export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
   }, [deal, needField]);
 
   // The streak, from the stored results (dailyStreak.ts); recomputed when a result lands.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `saved` changing means the stored results did
   const streak = useMemo<StreakView>(() => {
     const played = playedDays(store());
     const s = computeStreak(played, deal.key);
     return { ...s, week: weekMarks(played, deal.key, s) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `saved` changing means the stored results did
   }, [deal.key, saved]);
   // Friends boards live on the lobby Worker; a build without one doesn't offer them.
   const base = useMemo(() => leagueBase(effectiveLobbyUrl(loadState()?.settings.lobbyUrl ?? '')), []);
@@ -308,7 +308,7 @@ function DailyTable(props: DailyTableProps) {
   const shown = mode === 'done' ? saved : over ? result : null;
   const [dismissed, setDismissed] = useState(false);
 
-  // The decision tray (4.0): on the felt at lg and above, above the hand below it.
+  // The decision tray (3.1 redesign): on the felt at lg and above, above the hand below it.
   const pickers = (
     <PhasePickers
       def={bridge}
@@ -334,7 +334,7 @@ function DailyTable(props: DailyTableProps) {
       }
       banners={
         <>
-        <p className="mb-3 text-center text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-dim)' }}>
+        <p className="mb-3 text-center text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-muted)' }}>
           {mode === 'scored' ? "Today's deal, the same for everyone" : mode === 'done' ? 'Played today' : 'Replay, not scored'} ·
           dealer {SEAT_NAME[hand.dealer]} · vulnerable: {vulText} · scored against a field of bot tables
           {dismissed && (shown !== null) && (
@@ -401,7 +401,7 @@ function DailyTable(props: DailyTableProps) {
         }
       />
       {over && shown === null && (
-        <p className="mt-3 text-center text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-dim)' }}>
+        <p className="mt-3 text-center text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-muted)' }}>
           {par === null ? 'working out par…' : 'the other tables are still playing…'}
         </p>
       )}
@@ -464,19 +464,19 @@ function ResultCard({
         >
           {impsText(r.imps)}
         </div>
-        <div className="text-sm uppercase tracking-widest" style={{ color: 'var(--t-text-dim)' }}>
+        <div className="text-sm uppercase tracking-widest" style={{ color: 'var(--t-text-muted)' }}>
           {verdict(r.imps, against)}
         </div>
       </div>
       {!replay && <StreakLine s={streak} />}
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt style={{ color: 'var(--t-text-dim)' }}>Played</dt>
+        <dt style={{ color: 'var(--t-text-muted)' }}>Played</dt>
         <dd>
           {r.contract === null ? 'Passed out' : `${r.contract} ${r.result}`} · {signedScore(r.nsScore)} for you
         </dd>
         {against === 'field' && r.field !== undefined && (
           <>
-            <dt style={{ color: 'var(--t-text-dim)' }}>Field</dt>
+            <dt style={{ color: 'var(--t-text-muted)' }}>Field</dt>
             <dd>
               {groupFieldResults(r.field).map((g) => (
                 <div key={g.label}>
@@ -487,7 +487,7 @@ function ResultCard({
             </dd>
           </>
         )}
-        <dt style={{ color: 'var(--t-text-dim)' }}>Par</dt>
+        <dt style={{ color: 'var(--t-text-muted)' }}>Par</dt>
         <dd>
           {r.parContracts.map(parContractText).join(' or ')} · {signedScore(r.parNs)} for you
           {r.parImps !== undefined ? ` · ${impsText(r.parImps)}` : ''}
@@ -511,7 +511,7 @@ function ResultCard({
       )}
       {friends}
       {recap}
-      <p className="mt-3 text-xs" style={{ color: 'var(--t-text-fade)' }}>
+      <p className="mt-3 text-xs" style={{ color: 'var(--t-text-muted)' }}>
         {against === 'field'
           ? `${r.field?.length ?? 0} bot tables played this deal, some pairs bidding boldly and some soundly. Your score is IMPed against each table and averaged. Par is what perfect bidding and play by all four seats would score, with every card in view.`
           : 'Par is what perfect bidding and play by all four seats would score, with every card in view. Beating it means the bots, or you, did better than perfect for your side.'}
@@ -541,7 +541,7 @@ function ResultCard({
           leave
         </button>
       </div>
-      <p className="mt-3 text-center text-xs" style={{ color: 'var(--t-text-fade)' }}>
+      <p className="mt-3 text-center text-xs" style={{ color: 'var(--t-text-muted)' }}>
         A new board every day at midnight.
       </p>
     </Modal>
@@ -587,7 +587,7 @@ function StreakLine({ s }: { readonly s: StreakView }) {
         ))}
       </div>
       {s.current > 0 && s.current < DAYS_PER_REST && s.rests === 0 && (
-      <div className="mt-1 text-xs" style={{ color: 'var(--t-text-fade)' }}>
+      <div className="mt-1 text-xs" style={{ color: 'var(--t-text-muted)' }}>
         Every {DAYS_PER_REST} days in a row saves a rest day, so one missed day won't end it.
       </div>
       )}

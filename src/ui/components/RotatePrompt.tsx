@@ -1,4 +1,4 @@
-// "Turn your phone upright" (Trystero 4.0, step 3). The table is laid out for
+// "Turn your phone upright" (the 3.1 redesign, step 3). The table is laid out for
 // a phone held upright; Jeff chose portrait first, with landscape built out
 // only if playtesters ask for it. A touch screen held sideways and too short
 // for the felt, the hand and the decision tray gets this card over the table.

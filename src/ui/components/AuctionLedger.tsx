@@ -124,7 +124,7 @@ export function AuctionLedger({
             >
               <span
                 className="text-xs font-semibold uppercase tracking-wider"
-                style={{ color: isViewer ? 'var(--t-gold-bright)' : 'var(--t-text-dim)' }}
+                style={{ color: isViewer ? 'var(--t-gold-bright)' : 'var(--t-text-muted)' }}
               >
                 {/* ABSOLUTE compass (seat 0=S, 1=W, 2=N, 3=E), NOT viewer-relative.
                     In Bridge the compass letters name the fixed N-S / E-W pairs that
@@ -140,7 +140,7 @@ export function AuctionLedger({
               </span>
               <span
                 className="max-w-full truncate text-xs"
-                style={{ color: isViewer ? 'var(--t-gold-mid)' : 'var(--t-text-fade)' }}
+                style={{ color: isViewer ? 'var(--t-gold-mid)' : 'var(--t-text-muted)' }}
                 title={playerNames[seat]}
               >
                 {playerNames[seat]}
@@ -163,7 +163,7 @@ export function AuctionLedger({
                 <div
                   key={key}
                   className={`rounded-sm py-1 text-center text-xs ${awaitingHere ? 'animate-pulse' : ''}`}
-                  style={{ color: 'var(--t-text-fade)' }}
+                  style={{ color: 'var(--t-text-muted)' }}
                 >
                   {awaitingHere ? '…' : ''}
                 </div>
@@ -188,7 +188,7 @@ export function AuctionLedger({
                 onBlur={() => setHovered(null)}
                 onClick={() => setPicked(pickedValid === idx ? null : idx)}
                 style={{
-                  color: lbl.kind === 'pass' ? 'var(--t-text-fade)' : lbl.red ? '#e06666' : 'var(--t-gold-bright)',
+                  color: lbl.kind === 'pass' ? 'var(--t-text-muted)' : lbl.red ? '#e06666' : 'var(--t-gold-bright)',
                   background: isShown ? 'var(--t-border-mid)' : alert ? ALERT_TINT : isFinalBid ? 'var(--t-border-soft)' : 'transparent',
                   border: alert ? `1px solid ${ALERT}` : isFinalBid ? '1px solid var(--t-gold)' : '1px solid transparent',
                   cursor: 'pointer',
@@ -235,7 +235,7 @@ export function AuctionLedger({
 
       <div
         className="mt-2 text-xs"
-        style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
+        style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
       >
         {captionFor(calls, contract, complete, toCall, playerNames, bidLabel, contractLabel)}
       </div>

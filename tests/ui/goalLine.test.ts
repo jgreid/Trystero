@@ -1,4 +1,4 @@
-// The goal bar's words and each seat's one number (Trystero 4.0, step 2):
+// The goal bar's words and each seat's one number (the 3.1 redesign, step 2):
 // `goalLine` / `seatStat` over real deals, nudged into the states that matter
 // (a Bridge contract for declarer and defender, Spades and Oh Hell bids,
 // Hearts points, Euchre makers, Knockout Whist outs, whose turn it is).

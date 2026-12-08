@@ -110,7 +110,7 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
   const inPlay = mapSeats(sizes, (n) => n > 0);
   if (!inPlay.some(Boolean)) throw new Error(`dealHand: ${def.id} dealt no seat into hand ${handNumber}`);
   // Dealer rotates left each hand, past any seat sitting the hand out. First
-  // hand: seat 0 deals — fixed for reproducibility (the v3.0 artifact
+  // hand: seat 0 deals — fixed for reproducibility (the Stage 1 artifact
   // randomized the opening dealer).
   let dealer: SeatIndex = 0;
   if (match.handNumber !== 0) {

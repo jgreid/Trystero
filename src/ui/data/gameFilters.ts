@@ -1,4 +1,4 @@
-// The home screen's library filters (4.0 step 5): what players choose a game
+// The home screen's library filters (3.1 redesign step 5): what players choose a game
 // on. Players, partnerships and bidding are read from each GameDef; length is
 // measured, not guessed.
 //

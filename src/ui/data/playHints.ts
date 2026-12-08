@@ -1,4 +1,4 @@
-// Table explanations for the 4.0 densities ("explain on the table, not in a
+// Table explanations for the 3.1 redesign's densities ("explain on the table, not in a
 // manual"). Pure, game-agnostic: everything is read from the GameDef's own
 // answers (legalMoves, ranking) and the hand state, never from a game id.
 //

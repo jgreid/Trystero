@@ -277,7 +277,7 @@ function forecasterChooseBid(ctx: BotContext): number {
 //
 // Candidate set: instead of trying all C(13, 3) = 286 sets, narrow to the
 // top ~12 heuristic candidates (Tactician's pass + variations: swap one card
-// at a time with the next-most-attractive). Empirically v3.0 found this
+// at a time with the next-most-attractive). Empirically the Stage 1 artifact found this
 // captures the strong-pass space without explosion.
 
 function generateCandidatePassSets(hand: readonly Card[], baseSet: readonly Card[]): Card[][] {

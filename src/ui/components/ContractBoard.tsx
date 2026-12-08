@@ -99,12 +99,12 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
             >
               <div className="min-w-0">
                 <div className="truncate text-xs" style={{ color: 'var(--t-text)' }}>
-                  {sideName(team)} <span style={{ color: 'var(--t-text-fade)' }}>{pair(team)}</span>
+                  {sideName(team)} <span style={{ color: 'var(--t-text-muted)' }}>{pair(team)}</span>
                 </div>
                 {hasVul && (
                   <div
                     className="text-xs font-semibold uppercase"
-                    style={{ ...kicker, color: vulOf(team) ? '#e06666' : 'var(--t-text-fade)' }}
+                    style={{ ...kicker, color: vulOf(team) ? '#e06666' : 'var(--t-text-muted)' }}
                     aria-label={`${sideName(team)} ${vulOf(team) ? 'vulnerable' : 'not vulnerable'}`}
                   >
                     {vulOf(team) ? 'Vulnerable' : 'Not vulnerable'}
@@ -117,7 +117,7 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
                     {sideTricks[team]}
                   </span>
                   {!(misere && team === declTeam) && (
-                    <span className="text-xs" style={{ color: 'var(--t-text-fade)' }}>
+                    <span className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
                       /{target}
                     </span>
                   )}

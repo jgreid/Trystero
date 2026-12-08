@@ -161,13 +161,13 @@ function TournamentActive({
     <div>
       <div
         className="mb-1 flex items-baseline justify-between text-xs uppercase tracking-widest"
-        style={{ color: 'var(--t-text-dim)', fontFamily: 'Outfit, sans-serif' }}
+        style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
       >
         <span>
           tournament: {completed} / {target}
         </span>
         {etaSeconds !== undefined && etaSeconds > 0 && (
-          <span style={{ color: 'var(--t-text-fade)' }}>~{etaSeconds.toFixed(0)}s</span>
+          <span style={{ color: 'var(--t-text-muted)' }}>~{etaSeconds.toFixed(0)}s</span>
         )}
       </div>
       <div

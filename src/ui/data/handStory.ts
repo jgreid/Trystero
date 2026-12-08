@@ -1,4 +1,4 @@
-// The story of the hand (4.0 step 6, "moments"): one sentence for the hand
+// The story of the hand (3.1 redesign step 6, "moments"): one sentence for the hand
 // summary about the turning point, drawn from the recorded tricks — "West's
 // K♥ on trick 9 set 4♠", "You made your bid of 2 exactly", "Bo shot the
 // moon". Pure, public facts only (played cards, tricks, contract, bids).

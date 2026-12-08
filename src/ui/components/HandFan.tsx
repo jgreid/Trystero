@@ -24,7 +24,7 @@ interface HandFanProps {
   /** Accessible label for the fan; defaults to "Your hand". Used to label the dummy. */
   readonly ariaLabel?: string;
   /**
-   * Tap-then-confirm (4.0 card-play setting): the first tap raises a card,
+   * Tap-then-confirm (3.1 redesign card-play setting): the first tap raises a card,
    * a second tap on it plays it, a tap on another card raises that one.
    */
   readonly confirm?: boolean;
@@ -69,7 +69,7 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
     return (
       <div
         className="text-center text-xs"
-        style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
+        style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
       >
         {unseen ? 'Your cards are face down until you decide' : 'Hand played out'}
       </div>

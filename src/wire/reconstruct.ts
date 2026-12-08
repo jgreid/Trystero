@@ -6,7 +6,7 @@
 //
 // The trust boundary stays intact: opponents' hand contents are still
 // hidden — we fill their slots with placeholder cards whose only useful
-// property is `length`, matching v3.0's "card backs" semantics.
+// property is `length`, matching the Stage 1 artifact's "card backs" semantics.
 
 import type {
   Card,

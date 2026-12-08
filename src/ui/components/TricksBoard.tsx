@@ -64,7 +64,7 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
               <span style={{ fontSize: '1.1rem', color: 'var(--t-text)', fontWeight: 700 }}>
                 {tricks[seat]}
               </span>
-              <span className="text-xs" style={{ color: 'var(--t-text-fade)' }}>
+              <span className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
                 trick{tricks[seat] === 1 ? '' : 's'}
               </span>
               <span
@@ -105,7 +105,7 @@ function TrumpReadout({ trump }: { trump: Trump }) {
       {trump.flippedCard && (
         <span
           className="text-xs"
-          style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
+          style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
         >
           ({rankLabel(trump.flippedCard)}
           {trump.flippedCard.suit === trump.suit ? '' : SUIT_SYM[trump.flippedCard.suit]})

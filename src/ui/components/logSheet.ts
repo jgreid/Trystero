@@ -1,4 +1,4 @@
-// The phone's log sheet state (Trystero 4.0, step 3), shared by the page's
+// The phone's log sheet state (the 3.1 redesign, step 3), shared by the page's
 // header (its "Scores" button) and TableLayout (which owns the sheet's
 // contents). AppShell provides it; a page with no TableLayout mounted (the
 // remote waiting room) shows no "Scores" button.

@@ -51,7 +51,7 @@ export function HandoffOverlay({ toName, subtitle, onContinue }: HandoffOverlayP
           <div
             className="text-base italic"
             style={{
-              color: 'var(--t-text-fade)',
+              color: 'var(--t-text-muted)',
               fontFamily: 'Cormorant Garamond, serif',
             }}
           >

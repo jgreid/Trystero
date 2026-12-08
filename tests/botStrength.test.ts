@@ -128,7 +128,7 @@ describe('bot strength: the partner-aware Spades Tactician (ROADMAP 5)', () => {
 
 describe('bot strength: Saboteur is the floor (vs Tactician opponents)', () => {
   // The "floor" property holds reliably only against capable opponents.
-  // v3.0 documents this in PROJECT.md FE-3: against Random, Saboteur in Hearts
+  // artifact/PROJECT.md documents this as FE-3: against Random, Saboteur in Hearts
   // can accidentally shoot the moon (greedy point-taking → take all 26 →
   // opponents each get 26). We test where the property is well-defined:
   // Saboteur vs 3× Tactician.

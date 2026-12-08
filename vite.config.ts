@@ -50,6 +50,9 @@ export default defineConfig({
     rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'dds', test: /node_modules[\\/]bridge-dds[\\/]/ }] } } },
   },
   build: {
+    // Sizes are gated by bin/check-bundle-size.ts (gzipped, per chunk). The one
+    // chunk over Vite's 500 kB note is the lazy DDS solver, mostly WebAssembly.
+    chunkSizeWarningLimit: 600,
     rolldownOptions: {
       output: {
         // React's runtime in its own chunk. It is the one dependency that

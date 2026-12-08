@@ -1,4 +1,4 @@
-// Rivals (4.0 "moments"): the bots keep their names from visit to visit and
+// Rivals (3.1 redesign "moments"): the bots keep their names from visit to visit and
 // each keeps a record against the one human (data/rivals.ts): wins and losses
 // by finishing position, a bot partner left out, hot-seat matches not counted,
 // and low-score games (Hearts) read the right way round.

@@ -101,9 +101,9 @@ interface ActionDockProps {
   readonly onPlay: (card: Card, named?: Suit) => void;
   /** The declarer is a bot: a human dummy follows the play on the declarer's cards. */
   readonly declarerIsBot?: boolean;
-  /** 4.0 card-play setting: tap-then-confirm for the hand fan. */
+  /** 3.1 redesign card-play setting: tap-then-confirm for the hand fan. */
   readonly confirm?: boolean;
-  /** 4.0 decision tray: why some cards are dimmed ("Must follow ♥"); null for none. */
+  /** 3.1 redesign decision tray: why some cards are dimmed ("Must follow ♥"); null for none. */
   readonly hint?: string | null;
 }
 

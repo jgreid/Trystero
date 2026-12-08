@@ -176,7 +176,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       <>
         {name('Wizard')} is Oh Hell with two new cards: four{' '}
         {emphasis('Wizards', '#c9b67e')} that always win the trick they're
-        played in, and four {emphasis('Jesters', 'var(--t-text-dim)')} that
+        played in, and four {emphasis('Jesters', 'var(--t-text-muted)')} that
         always lose.
       </>
     ),

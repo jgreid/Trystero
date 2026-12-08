@@ -1,4 +1,4 @@
-# Trystero Cloudflare Worker — Stage 3 reference deployment.
+# Trystero Cloudflare Worker: the reference deployment.
 #
 # Deploys a single Worker that:
 #   - Routes /match/:gameId/:matchId/ws to a per-match Durable Object

@@ -9,7 +9,7 @@
 //         or we hit a terminal state.
 //      c. EXPAND: add a child for one untried legal move.
 //      d. SIMULATE: random rollout to terminal. (Random — not Tactician —
-//         because rollout-policy bias misleads UCB1; v3.0 confirmed this.)
+//         because rollout-policy bias misleads UCB1; the Stage 1 artifact confirmed this.)
 //      e. BACKPROPAGATE: walk path, increment visits, accumulate reward.
 //   3. Return the most-visited child of the root. Most-visited (rather than
 //      highest-mean) is the standard recommendation for IS-MCTS — visits
@@ -366,7 +366,7 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
         }
 
         // SIMULATE — random rollout via the shared simulator. Random (not
-        // Tactician) because rollout-policy bias misleads UCB1; v3.0 FE-1/FE-2.
+        // Tactician) because rollout-policy bias misleads UCB1; the Stage 1 artifact FE-1/FE-2.
         const terminal = s.phase.kind === 'scoring'
           ? s
           : simulateToScoring(def, s, randomPolicies(def, rng));
@@ -437,5 +437,5 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
   };
 }
 
-/** Default singleton with v3.0 iteration counts. */
+/** Default singleton with the Stage 1 artifact's iteration counts. */
 export const strategistBot = makeStrategistBot();

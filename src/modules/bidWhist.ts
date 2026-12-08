@@ -49,7 +49,6 @@ export const BID_WHIST_KITTY = 6;
 export const BID_WHIST_PARTNERS: Partnerships = CROSS_TABLE;
 
 export const isJoker = (card: Card): boolean => card.suit === 'joker';
-export const isBigJoker = (card: Card): boolean => isJoker(card) && card.rank === BIG_JOKER_RANK;
 
 // ─── Rankings ───────────────────────────────────────────────────────────────
 

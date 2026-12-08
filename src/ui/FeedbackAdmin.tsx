@@ -143,12 +143,12 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
                 Notes, newest first
               </h2>
               {notes.length === 0 ? (
-                <p className="text-sm" style={{ color: 'var(--t-text-dim)' }}>No notes yet.</p>
+                <p className="text-sm" style={{ color: 'var(--t-text-muted)' }}>No notes yet.</p>
               ) : (
                 <ul className="flex flex-col gap-2 text-sm">
                   {notes.map((e) => (
                     <li key={e.id} className="rounded-sm border p-2" style={{ borderColor: 'var(--t-border-soft)' }}>
-                      <div className="text-xs" style={{ color: 'var(--t-text-dim)' }}>
+                      <div className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
                         {e.verdict === 'up' ? '👍' : '👎'} {gameName(e.game)} · {e.kind}
                         {e.hand !== undefined ? ` ${e.hand}` : ''} · {tableOf(e)} · {e.name ?? e.tester ?? 'anonymous'} ·{' '}
                         {new Date(e.ts).toLocaleString()}
@@ -183,10 +183,10 @@ function GroupTable({ title, rows, withTable = false }: { readonly title: string
         {title}
       </h2>
       {rows.length === 0 ? (
-        <p className="text-sm" style={{ color: 'var(--t-text-dim)' }}>No feedback yet.</p>
+        <p className="text-sm" style={{ color: 'var(--t-text-muted)' }}>No feedback yet.</p>
       ) : (
         <table className="w-full text-left text-sm">
-          <thead style={{ color: 'var(--t-text-dim)' }}>
+          <thead style={{ color: 'var(--t-text-muted)' }}>
             <tr>
               <th className="py-1 font-normal">Game</th>
               {withTable && <th className="py-1 font-normal">Table</th>}

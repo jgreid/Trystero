@@ -124,11 +124,6 @@ export function prepareBotKits(def: GameDef): Promise<void> | null {
   return Promise.all(missing.map((k) => loadBotKit(k))).then(() => undefined);
 }
 
-/** Load every kit. */
-export async function loadAllBotKits(): Promise<void> {
-  await Promise.all(BOT_KIT_NAMES.map((k) => loadBotKit(k)));
-}
-
 /**
  * Install kits that were imported statically (allBotKits.ts), so they are in
  * before the first decision. For code where bundle size does not matter and

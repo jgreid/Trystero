@@ -1,4 +1,4 @@
-// Suit & rank rendering helpers — verbatim port of v3.0 constants from
+// Suit & rank rendering helpers — verbatim port of the Stage 1 artifact's constants from
 // artifact/trystero.jsx:10-26. Centralized so every UI surface (PlayingCard,
 // MiniCard, BidBadge, scoreboard cells) renders glyphs consistently.
 
@@ -67,7 +67,7 @@ export function rankLabel(card: Card): string {
 }
 
 /**
- * Match the v3.0 sort order from artifact/trystero.jsx:81-88: jesters first,
+ * Match the Stage 1 artifact's sort order from artifact/trystero.jsx:81-88: jesters first,
  * then standard suits clubs→diamonds→hearts→spades, then wizards last;
  * within a suit, low rank → high rank.
  */

@@ -328,13 +328,13 @@ function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
 
 // Bid heuristic weights, per-game.
 //
-// v3.0 ships two distinct tables (artifact/trystero.jsx ohHellBidHeuristic
+// The Stage 1 artifact ships two distinct tables (artifact/trystero.jsx ohHellBidHeuristic
 // at 2036 vs wizardBidHeuristic at 2167). Wizard's "likely tricks" weights
 // are systematically ~0.05 lower than Oh Hell's — Wizard's 60-card deck and
 // 7-card hands mean any individual non-special card is less reliable. The
 // port used to share the Oh Hell table for both games, which biased Wizard
 // bids upward by ~0.1 per hand on average and produced more over-bids than
-// v3.0. Detected on a wizard vs Oh Hell split present in v3.0's source.
+// the artifact. Detected on a wizard vs Oh Hell split present in its source.
 const BID_TABLE_OHHELL = {
   wizard: 0, // n/a
   jester: 0, // n/a
@@ -404,12 +404,12 @@ export function tacticianBid(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
   let bid = Math.round(expected);
   bid = Math.max(0, Math.min(maxBid, bid));
   if (state.phase.kind === 'bidding' && state.phase.hookForbidden === bid) {
-    // Hook-rule fallback direction matches v3.0 pickBid (artifact/trystero.jsx
+    // Hook-rule fallback direction matches the Stage 1 artifact's pickBid (artifact/trystero.jsx
     // 2293-2299): bias UP unless we're already at the max. Tactician's play
     // policy is trickMax, which tends to OVER-shoot the natural bid; biasing
     // the hook shift upward keeps the bid in step with the play. The earlier
     // (downward) bias was a small but consistent OhHell-only deficit
-    // surfaced by the v3.0-strict empirical-ladder bench.
+    // surfaced by the strict empirical-ladder bench.
     bid = bid < maxBid ? bid + 1 : bid - 1;
   }
   return bid;
@@ -466,10 +466,10 @@ export function tacticianPass(ctx: BotContext): readonly Card[] {
     if (idx >= 0) hand.splice(idx, 1);
   };
 
-  // Order matches v3.0 heartsPassChoose (artifact/trystero.jsx:1725-1777):
+  // Order matches the Stage 1 artifact's heartsPassChoose (artifact/trystero.jsx:1725-1777):
   // A♠, K♠ auto-pass; then Q♠ (conditional on <3 lower spades); then A♥;
   // then fill from shortest suit. Putting A♥ before Q♠ — the previous order
-  // here — meant the bot held Q♠ in hands where v3.0 would dump it, and
+  // here — meant the bot held Q♠ in hands where the Stage 1 artifact would dump it, and
   // empirically lost ~3-5pp of Tactician strength in Hearts.
   const aceOfSpades = hand.find((c) => c.suit === 'spades' && c.rank === 14);
   if (aceOfSpades) take(aceOfSpades);

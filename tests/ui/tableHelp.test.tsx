@@ -1,4 +1,4 @@
-// The 4.0 table settings: tap-then-confirm in <HandFan> (first tap raises a
+// The 3.1 redesign's table settings: tap-then-confirm in <HandFan> (first tap raises a
 // card, a second tap plays it, another card moves the raise), the density and
 // card-play fields surviving sanitizeSettings (unknown values dropped), and
 // the "New to this game?" banner's two answers.

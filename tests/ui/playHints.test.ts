@@ -1,4 +1,4 @@
-// playHints (4.0 densities): dimReason says why some of the viewer's cards
+// playHints (3.1 redesign densities): dimReason says why some of the viewer's cards
 // are dimmed (must follow, a suit not broken yet, no points on the first
 // trick), read from the GameDef's own legalMoves, never a game id; and
 // winningSeat names whose card is winning the trick in progress.

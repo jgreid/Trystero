@@ -1,4 +1,4 @@
-// Take-backs, first slice (Trystero 4.0 plan): useMatch's misclick window.
+// Take-backs, first slice (the 3.1 redesign plan): useMatch's misclick window.
 // After a human's move the next bot waits at least TAKE_BACK_WINDOW_MS, and
 // until the next move lands `takeBack()` restores the hand as it was. A move
 // that ends the hand is final; `takeBack: false` turns the window off; the

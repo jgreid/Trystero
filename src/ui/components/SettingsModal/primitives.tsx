@@ -27,7 +27,7 @@ export function Row({
         {hint && (
           <div
             className="mt-0.5 text-xs italic leading-snug"
-            style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}
+            style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}
           >
             {hint}
           </div>
@@ -69,7 +69,7 @@ export function Toggle({
         <span
           aria-hidden
           className="inline-block h-3 w-3 rounded-full"
-          style={{ background: value ? 'var(--t-gold-bright)' : 'var(--t-text-fade)' }}
+          style={{ background: value ? 'var(--t-gold-bright)' : 'var(--t-text-muted)' }}
         />
         {value ? 'on' : 'off'}
       </button>
