@@ -36,13 +36,32 @@ const BUDGETS: readonly Budget[] = [
   // budget leaves room for a minor React release, not another major.
   { pattern: /^vendor-react-.*\.js$/, maxKbGz: 75, description: 'React runtime (vendor)' },
   // Our code on the first-paint path: ~51 KB gz at the React 19 split (it was
-  // ~110 KB with React inside, which is why the budget used to be 110).
-  { pattern: /^index-.*\.js$/, maxKbGz: 65, description: 'Main entry chunk (app code)' },
+  // ~110 KB with React inside, which is why the budget used to be 110). 64.6
+  // before the daily streak on the home tile (2026-12-07), 65.3 after: 66.
+  // ~60 KB once the hand summary became its own chunk (2026-12-07, below); the
+  // budget stays at 66 for the games still to come.
+  { pattern: /^index-.*\.js$/, maxKbGz: 66, description: 'Main entry chunk (app code)' },
+  // The hand summary and every game's score breakdown: first needed when a
+  // hand ends, fetched while the first hand is played. ~6.2 KB gz when it was
+  // split out of the main chunk (2026-12-07); it grows a little with each game.
+  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 9, description: 'Hand summary + score breakdowns (lazy)' },
   // ~5.0 KB gz in CI; a deployed build inlines VITE_LOBBY_URL and keeps the
   // network tab's deployed branch, which put it 0.01 KB over a 5 KB budget and
   // failed the deploy of 2026-12-05. Budget what the deploy builds.
   { pattern: /^SettingsModal-.*\.js$/, maxKbGz: 6, description: 'Settings modal (lazy)' },
-  { pattern: /^DailyApp-.*\.js$/, maxKbGz: 6, description: 'Daily Bridge board page (lazy)' },
+  // The hand summary (the scores table, the hand story, the recap): ~6 KB gz
+  // when it was split out of the main chunk (2026-12-07), which went from 66.1
+  // to 60 KB. Loaded when the first hand ends.
+  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 8, description: 'Hand summary (lazy)' },
+  // History and sources for every game's Rules tab (data/gameSources.ts): prose,
+  // ~5 KB gz when it was added (2026-12-07), 8.1 with Romanian Whist and
+  // Contract Whist and the variants the canonical-rules review turned into
+  // options; it grows by ~0.5 KB a game. Loaded when the Rules tab opens.
+  { pattern: /^GameSourcesPanel-.*\.js$/, maxKbGz: 10, description: 'Rules tab history and sources (lazy)' },
+  // 4.7 KB gz before the streak strip and friends-board wiring (2026-12-07), 6.6 after.
+  { pattern: /^DailyApp-.*\.js$/, maxKbGz: 8, description: 'Daily Bridge board page (lazy)' },
+  // ~2.6 KB gz when it was added (2026-12-07); loaded only with a lobby Worker.
+  { pattern: /^FriendsBoard-.*\.js$/, maxKbGz: 4, description: 'Daily friends boards (lazy)' },
   { pattern: /^ReplayViewer-.*\.js$/, maxKbGz: 4, description: 'Replay viewer (lazy)' },
   { pattern: /^TournamentSummary-.*\.js$/, maxKbGz: 4, description: 'Tournament summary (lazy)' },
   // The Strategist's Bridge card play (PIMC + the double-dummy solver + the
@@ -58,12 +77,19 @@ const BUDGETS: readonly Budget[] = [
   // loads on the first bot turn, off the first-paint path. Each new game's
   // bidder raised it (28 → 29 → 33 KB, 2026-12-05) until the game-specific bot
   // code moved into bot kits (bots/botKits.ts), loaded when a game that needs
-  // one is played: ~24.3 KB gz after (30.8 before), budget back to 29.
-  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 29, description: 'Bot Web Worker' },
+  // one is played: ~24.3 KB gz after (30.8 before), budget back to 29. A game's
+  // def, rules module and rules text still ride here, about 2 KB gz a game:
+  // 27.6 with seventeen games, 29.8 with Pitch, budget 29 → 32 (2026-12-07).
+  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 32, description: 'Bot Web Worker' },
   // The reference-table worker (Bridge's "other table" and field): the same
   // engine, games and bots as the bot worker, so it grows with it. ~25.7 KB gz
-  // with the bot kits split out (31.7 before).
-  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 30, description: 'Reference-table Web Worker' },
+  // with the bot kits split out (31.7 before). 31.4 after the canonical-rules
+  // review (2026-12-07: blind nil, misère and the named lead in the engine,
+  // two more games), budget 30 → 33. Every game's player-facing rules text
+  // rides along unused (~3 KB gz); moving it out of GameDef is the way back down.
+  // 33.0 on main before Pitch, 35.2 with it, 37.5 with Bid Whist: budget
+  // 33 → 40 (2026-12-07).
+  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 40, description: 'Reference-table Web Worker' },
   // A game's bot kit (bots/botKits.ts): Bridge's bidder ~4.1 KB gz, Five
   // Hundred's ~1.9, Ninety-Nine's bid-by-discard ~2.1 (2026-12-05). Each is
   // emitted once per bundle that runs bots (main thread and both workers).
@@ -75,7 +101,7 @@ const BUDGETS: readonly Budget[] = [
   // 2026-12-07: the Strategist's bidding simulation (bridgeSimulate.ts) and the
   // auction sampler it shares with the play (bridgeInference.ts) add ~2.4 KB.
   { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 18, description: "Bridge's bot kit: bidder + explanations + simulation (lazy)" },
-  { pattern: /^(fiveHundredBidder|bidByDiscard)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
+  { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot|bidWhistBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
   { pattern: /\.css$/, maxKbGz: 8, description: 'CSS bundle' },
   { pattern: /\.js$/, maxKbGz: 30, description: 'Other lazy chunks (catch-all)' },
 ];

@@ -81,11 +81,15 @@ const moveBidSchema = z.object({
   kind: z.literal('bid'),
   seat: seatIndexSchema,
   bid: bidSchema,
+  // Blind bidding (Spades' blind nil): bid before looking, or look.
+  blind: z.optional(z.union([z.literal('declare'), z.literal('look')])),
 });
 const movePlaySchema = z.object({
   kind: z.literal('play'),
   seat: seatIndexSchema,
   card: cardSchema,
+  // A lead that names the suit to follow (Five Hundred's joker at no-trumps).
+  named: z.optional(suitSchema),
 });
 const movePassSelectSchema = z.object({
   kind: z.literal('passSelect'),
@@ -99,13 +103,23 @@ const movePassSelectSchema = z.object({
 // strain; pass/double/redouble are bare. Validated strictly since calls arrive
 // from untrusted clients; the game's AuctionProtocol then rules on legality.
 const strainSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'notrump']);
+// Bid Whist (wire v9): a trump bid says uptown or downtown and names no suit.
+const directionSchema = z.enum(['up', 'down']);
 const levelSchema = z.union([
   z.literal(1), z.literal(2), z.literal(3), z.literal(4),
   z.literal(5), z.literal(6), z.literal(7), z.literal(8),
   z.literal(9), z.literal(10),
 ]);
 const callSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('bid'), level: levelSchema, strain: strainSchema }),
+  z.object({
+    kind: z.literal('bid'),
+    level: levelSchema,
+    strain: strainSchema,
+    // Bid Whist's uptown / downtown.
+    direction: z.optional(directionSchema),
+    // Five Hundred's misère bids.
+    misere: z.optional(z.union([z.literal('closed'), z.literal('open')])),
+  }),
   z.object({ kind: z.literal('pass') }),
   z.object({ kind: z.literal('double') }),
   z.object({ kind: z.literal('redouble') }),
@@ -124,6 +138,7 @@ const trumpCallSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('orderUp') }),
   z.object({ kind: z.literal('name'), suit: standardSuitSchema }),
   z.object({ kind: z.literal('discard'), card: cardSchema }),
+  z.object({ kind: z.literal('direction'), direction: directionSchema }),
 ]);
 const moveTrumpCallSchema = z.object({
   kind: z.literal('trumpCall'),

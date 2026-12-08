@@ -19,6 +19,7 @@ import type {
   Contract,
   HandScoreResult,
   HouseRules,
+  MatchStanding,
   MatchAux,
   Move,
   PassDirection,
@@ -29,6 +30,7 @@ import type {
   SeatTuple,
   Trump,
   TrumpSelectionPhase,
+  BlindBidState,
 } from '../core/types.js';
 export type { ActiveTrick };
 
@@ -79,8 +81,31 @@ export interface Vulnerability {
  *       `takeBackAnswer` from the client, an optional `takeBack` on `state`
  *       and `welcome`, the `take-back-unavailable` error. A v7 server would
  *       reject the new messages, so a v7 client reloads.
+ *   v9: Black Maria: a new game id, a pass that steps over the empty chair
+ *       of a three-player table, and an optional `houseRules` on the hand
+ *       views (the rules a hand's play and scoring read). A v8 client does
+ *       not know the game, so it reloads.
+ *   v10: the canonical-rules review (2026-12-07). Several games' default rules
+ *       changed under the same game id (Whist is a partnership game; Oh Hell
+ *       and Wizard are series of hands of changing size, Wizard's dealer
+ *       names trump on a turned Wizard; Hearts, Spades, Knockout Whist, Five
+ *       Hundred and Sloppy Seconds follow), and `cutthroatWhist`,
+ *       `romanianWhist` and `contractWhist` are new game ids. Spades' blind nil
+ *       adds an optional `blind` to the bid move and to the views (a seat
+ *       that has not looked is sent an empty hand). Five Hundred's misère
+ *       adds an optional `misere` to a bid call, the standing bid and the
+ *       contract, and its joker lead an optional `named` suit to the play
+ *       move. A v9 client would
+ *       score and size these hands by the old rules, so it reloads.
+ *   v11: Pitch: a new game id, and an optional `standing` (the match scores
+ *       at the deal) on the hand views. A v10 client does not know the game,
+ *       so it reloads.
+ *   v12: Bid Whist: a new game id; `direction` on a bid and on the contract
+ *       (and `trumpToName` while the suit is unnamed), a `direction` trump
+ *       call, and `names` / `kittyNext` on the trump-selection phase. A v11
+ *       client does not know the game, so it reloads.
  */
-export const WIRE_VERSION = 8 as const;
+export const WIRE_VERSION = 12 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -198,6 +223,12 @@ export interface PlayerView {
   readonly maker?: SeatIndex | null;
   /** Knockout Whist: who was dealt into this hand; absent when every seat plays. */
   readonly seatsInPlay?: SeatTuple<boolean>;
+  /** The table's house rules, when any is on (wire v9); public. */
+  readonly houseRules?: HouseRules;
+  /** Blind bidding offered this hand (Spades’ blind nil, wire v10); public. A seat still `open` is sent an empty `hand`. */
+  readonly blind?: BlindBidState;
+  /** The match scores and target when the hand was dealt (a def whose bots bid by them); absent otherwise. */
+  readonly standing?: MatchStanding;
   /** Bid-by-discard (Ninety-Nine): whose bids are still secret (public flags). `bids` is null for those seats, except your own. */
   readonly hiddenBids?: SeatTuple<boolean>;
   /** Bid-by-discard: bid-cards you may see — your own, the declarer's or revealer's, and everyone's once the hand is scored; null otherwise. */
@@ -256,6 +287,11 @@ export interface SpectatorView {
   readonly maker?: SeatIndex | null;
   /** Knockout Whist: who was dealt into this hand (absent when every seat plays). */
   readonly seatsInPlay?: SeatTuple<boolean>;
+  /** The table's house rules, when any is on (wire v9); public. */
+  readonly houseRules?: HouseRules;
+  /** Blind bidding offered this hand (Spades’ blind nil, wire v10); public. A seat still `open` is sent an empty `hand`. */
+  readonly blind?: BlindBidState;
+  readonly standing?: MatchStanding;
   /** Bid-by-discard: whose bids are still secret; `bids` and `discards` are null for those seats. */
   readonly hiddenBids?: SeatTuple<boolean>;
   readonly discards?: SeatTuple<readonly Card[] | null>;

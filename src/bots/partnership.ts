@@ -17,6 +17,11 @@ export interface PartnershipStatus {
   readonly made: boolean;
   /** Partner bid nil and has not taken a trick yet: their nil is still alive and worth covering. */
   readonly partnerNilAlive: boolean;
+  /**
+   * An opponent bid nil and has not taken a trick yet: the seat, worth
+   * setting (a made nil is 100 to them, a blind one 200). Null otherwise.
+   */
+  readonly opponentNilAlive: SeatIndex | null;
   /** The opponents' contract, the same way. */
   readonly opponentsBid: number;
   readonly opponentsTricks: number;
@@ -70,6 +75,8 @@ export function partnershipStatus(
     contractTricks: ours.tricks,
     made: ours.bid > 0 && ours.tricks >= ours.bid,
     partnerNilAlive: state.bids[partner] === 0 && (tricksWon[partner] ?? 0) === 0,
+    opponentNilAlive:
+      [left, right].find((s) => state.bids[s] === 0 && (tricksWon[s] ?? 0) === 0 && (state.hands[s]?.length ?? 1) > 0) ?? null,
     opponentsBid: theirs.bid,
     opponentsTricks: theirs.tricks,
     opponentsMade,

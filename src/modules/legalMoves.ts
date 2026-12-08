@@ -43,11 +43,42 @@ export const mustFollowLeadWith =
   (state, seat) => {
     const hand = handOf(state, seat);
     const lead = leadSuitOrNull(state);
-    if (!lead || lead === 'wizard' || lead === 'jester') return hand;
+    // A dead card led (the ranking's `nullSuit`) asks for nothing yet.
+    if (!lead || lead === 'wizard' || lead === 'jester' || lead === ranking.nullSuit) return hand;
     const trump = state.trump.suit;
     const followers = hand.filter((c) => ranking.effectiveSuit(c, trump) === lead);
     return followers.length > 0 ? followers : hand;
   };
+
+/**
+ * Follow suit; a player who cannot must play a trump if they hold one, and
+ * only with neither may discard (Romanian Whist, pagat.com/exact/romwhist.html).
+ */
+export const mustFollowLeadOrTrump: LegalMoveRule = (state, seat) => {
+  const hand = handOf(state, seat);
+  const lead = leadSuitOrNull(state);
+  if (!lead) return hand;
+  const followers = hand.filter((c) => c.suit === lead);
+  if (followers.length > 0) return followers;
+  const trump = state.trump.suit;
+  if (trump === null) return hand;
+  const trumps = hand.filter((c) => c.suit === trump);
+  return trumps.length > 0 ? trumps : hand;
+};
+
+/**
+ * Pitch: follow suit or trump. A player holding the suit led must play it or
+ * a trump (trumping is allowed even when able to follow); with none of the
+ * suit led, anything goes. A trump lead must simply be followed.
+ */
+export const followLeadOrTrump: LegalMoveRule = (state, seat) => {
+  const hand = handOf(state, seat);
+  const lead = leadSuitOrNull(state);
+  if (!lead) return hand;
+  if (!hand.some((c) => c.suit === lead)) return hand;
+  const trump = state.trump.suit;
+  return hand.filter((c) => c.suit === lead || c.suit === trump);
+};
 
 /** `mustFollowLeadWith(STANDARD_RANKING)`: follow the printed suit. */
 export const mustFollowLead: LegalMoveRule = mustFollowLeadWith(STANDARD_RANKING);

@@ -14,8 +14,10 @@ interface MatchBadgeProps {
   readonly handSizeVaries: boolean;
   /** No score target (Knockout Whist): the badge says how the match ends instead. */
   readonly endsByElimination?: boolean;
-  /** The target counts hands (Bridge (Teams)): the badge reads "board 3 of 16". */
+  /** The target counts hands (Bridge (Teams), Oh Hell): the badge reads "board 3 of 16". */
   readonly countsHands?: boolean;
+  /** What a deal is called when hands are counted: "board" (Bridge) or "hand". */
+  readonly noun?: 'board' | 'hand';
 }
 
 export function MatchBadge({
@@ -26,6 +28,7 @@ export function MatchBadge({
   handSizeVaries,
   endsByElimination = false,
   countsHands = false,
+  noun = 'board',
 }: MatchBadgeProps) {
   return (
     <div
@@ -38,7 +41,7 @@ export function MatchBadge({
         letterSpacing: '0.06em',
       }}
     >
-      <span className="uppercase">{countsHands ? 'board' : 'hand'}</span>
+      <span className="uppercase">{countsHands ? noun : 'hand'}</span>
       <span className="mx-1" style={{ color: 'var(--t-text)' }}>
         {handNumber}
       </span>

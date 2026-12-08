@@ -24,8 +24,8 @@ describe('gameTraits', () => {
 
   it('filters combine with AND', () => {
     const pick = (on: Parameters<typeof passesFilters>[1]) => GAME_ORDER.filter((id) => passesFilters(traits(id), on));
-    expect(pick(new Set(['partners', 'bidding']))).toEqual(['spades', 'bridge', 'bridgeImps', 'fiveHundred']);
-    expect(pick(new Set(['three']))).toEqual(['ninetyNine']);
+    expect(pick(new Set(['partners', 'bidding']))).toEqual(['spades', 'bridge', 'bridgeImps', 'fiveHundred', 'pitch', 'bidWhist']);
+    expect(pick(new Set(['three']))).toEqual(['ninetyNine', 'blackMaria']);
     expect(pick(new Set())).toHaveLength(GAME_ORDER.length);
   });
 });

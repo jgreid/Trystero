@@ -79,3 +79,57 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label }: BidPickerPro
     </div>
   );
 }
+
+/**
+ * The blind bid on offer (Spades' blind nil): shown in place of the bid
+ * buttons while the viewer's cards are still face down. Looking is a move of
+ * its own, so the choice is honest at a remote table too.
+ */
+export function BlindOffer({
+  behind,
+  onDeclare,
+  onLook,
+}: {
+  /** How far the viewer's side trails. */
+  readonly behind: number;
+  readonly onDeclare: () => void;
+  readonly onLook: () => void;
+}) {
+  const button =
+    'inline-flex h-7 cursor-pointer items-center justify-center rounded-md border px-3 text-sm leading-none font-semibold transition-colors hover:bg-(--t-gold) hover:text-[#0a0e1a] pointer-coarse:h-9';
+  return (
+    <div
+      className="flex max-w-md flex-col items-center gap-2 rounded-xl border px-4 py-3 text-center"
+      style={{ background: 'var(--t-panel)', borderColor: 'var(--t-border-mid)', boxShadow: '0 4px 12px rgba(0,0,0,0.35)' }}
+    >
+      <div
+        className="text-xs font-semibold"
+        style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
+      >
+        Your cards are face down
+      </div>
+      <p className="text-sm leading-snug" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+        Your side is {behind} behind, so you may bid <strong style={{ color: 'var(--t-text)' }}>blind nil</strong> before you
+        look: +200 if you take no tricks, −200 if you take any. You then swap two cards with your partner.
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <button
+          type="button"
+          onClick={onDeclare}
+          className={button}
+          style={{ background: 'transparent', color: 'var(--t-gold-bright)', borderColor: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif' }}
+        >
+          Bid blind nil
+        </button>
+        <button
+          type="button"
+          onClick={onLook}
+          className={button}
+          style={{ background: 'transparent', color: 'var(--t-text)', borderColor: 'var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}
+        >
+          Look at my cards
+        </button>
+      </div>
+    </div>
+  );
+}

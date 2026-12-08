@@ -12,7 +12,9 @@ import type {
   Suit,
   SeatIndex,
 } from '../../core/types.js';
-import { STANDARD_SUITS } from '../../core/types.js';
+import type { GameDef } from '../../core/types.js';
+import { STANDARD_SUITS, playingSeats } from '../../core/types.js';
+import { penaltyStats } from '../data/penalties.js';
 import { IS_RED, SUIT_SYM } from '../data/cardLabels.js';
 
 const POINTS_PER_RANK = (rank: number): number => (rank === 14 ? 1 : rank);
@@ -228,12 +230,27 @@ export function SuitPulse({ state }: { readonly state: HandState }) {
 
 // ─── Hearts: hearts + Q♠ + total points + moon watch ────────────────────────
 
-export function HeartsBoard({ state, playerNames, cumulativeScores }: BoardProps) {
-  const seats = [0, 1, 2, 3] as const;
-  const stats = seats.map((s) => heartsStats(state.wonCards[s]));
+export function HeartsBoard({
+  state,
+  playerNames,
+  cumulativeScores,
+  def,
+}: BoardProps & {
+  /** A game with its own penalty cards and seats (Black Maria); absent: Hearts. */
+  readonly def?: GameDef;
+}) {
+  const seats = def ? playingSeats(def) : ([0, 1, 2, 3] as const);
+  const statOf = (s: SeatIndex) => {
+    if (!def?.botHints.cardPenalty) return heartsStats(state.wonCards[s]);
+    const x = penaltyStats(def, state, s);
+    return { hearts: x.hearts, hasQueen: false, points: x.points, spades: x.spades };
+  };
+  const stats = [0, 1, 2, 3].map((s) => statOf(s as SeatIndex));
   const totalPoints = stats.reduce((sum, x) => sum + x.points, 0);
   const concentratorIdx = totalPoints > 0 ? stats.findIndex((x) => x.points === totalPoints) : -1;
-  const possibleMoon = totalPoints >= 13 && concentratorIdx >= 0;
+  // The moon is Hearts' rule; another game has it only where its table turned it on.
+  const moonInPlay = def?.botHints.cardPenalty ? state.houseRules?.['shootTheMoon'] === true : true;
+  const possibleMoon = moonInPlay && totalPoints >= 13 && concentratorIdx >= 0;
 
   return (
     <div
@@ -298,6 +315,14 @@ export function HeartsBoard({ state, playerNames, cumulativeScores }: BoardProps
                     ♠Q
                   </span>
                 )}
+                {'spades' in x && x.spades.length > 0 && (
+                  <span
+                    className="text-xs font-bold"
+                    style={{ color: 'var(--t-red)', fontFamily: 'JetBrains Mono, monospace' }}
+                  >
+                    {x.spades.join(' ')}
+                  </span>
+                )}
               </div>
               <div className="flex items-baseline gap-2" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
                 <span
@@ -335,7 +360,7 @@ export function HeartsBoard({ state, playerNames, cumulativeScores }: BoardProps
           ✦ {playerNames[concentratorIdx as SeatIndex]} could shoot the moon
         </div>
       )}
-      <CumulativeFooter playerNames={playerNames} scores={cumulativeScores} />
+      <CumulativeFooter playerNames={playerNames} scores={cumulativeScores} seats={seats} />
     </div>
   );
 }
@@ -361,15 +386,21 @@ function BoardHeader({ title }: { title: string }) {
 function CumulativeFooter({
   playerNames,
   scores,
+  seats = [0, 1, 2, 3],
 }: {
   readonly playerNames: readonly [string, string, string, string];
   readonly scores: readonly [number, number, number, number];
+  /** The seats at the table (three for Black Maria); absent: all four. */
+  readonly seats?: readonly SeatIndex[];
 }) {
-  const seats = [0, 1, 2, 3] as const;
   return (
     <div
       className="mt-2 grid grid-cols-4 gap-2 border-t pt-2 text-xs uppercase tracking-widest"
-      style={{ borderColor: 'var(--t-border-soft)', color: 'var(--t-text-muted)' }}
+      style={{
+        borderColor: 'var(--t-border-soft)',
+        color: 'var(--t-text-muted)',
+        ...(seats.length === 4 ? {} : { gridTemplateColumns: `repeat(${seats.length}, minmax(0, 1fr))` }),
+      }}
     >
       {seats.map((s) => (
         <div key={s} className="text-center">

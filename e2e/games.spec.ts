@@ -19,6 +19,7 @@ import { expect, test } from '@playwright/test';
 const GAMES: ReadonlyArray<{ readonly name: RegExp; readonly id: string }> = [
   { name: /sloppy seconds/i, id: 'sloppySeconds' },
   { name: /whist/i, id: 'whist' }, // matches Whist (.first()) before Diminishing Whist
+  { name: /cutthroat whist/i, id: 'cutthroatWhist' },
   { name: /oh hell/i, id: 'ohHell' },
   { name: /hearts/i, id: 'hearts' },
   { name: /wizard/i, id: 'wizard' },
@@ -30,6 +31,11 @@ const GAMES: ReadonlyArray<{ readonly name: RegExp; readonly id: string }> = [
   { name: /knockout whist/i, id: 'knockoutWhist' }, // seven cards, turned trump
   { name: /ninety-nine/i, id: 'ninetyNine' }, // three players; opens on the bid-by-discard picker
   { name: /five hundred/i, id: 'fiveHundred' }, // opens in the auction, ten cards
+  { name: /black maria/i, id: 'blackMaria' }, // three players; opens on the pass, seventeen cards
+  { name: /romanian whist/i, id: 'romanianWhist' }, // opens on a one-card hand
+  { name: /contract whist/i, id: 'contractWhist' },
+  { name: /^pitch/i, id: 'pitch' }, // opens in the auction, six cards; the first card led names trump
+  { name: /bid whist/i, id: 'bidWhist' }, // opens in the auction, twelve cards; the bidder names trump and takes a kitty of six
 ];
 
 for (const game of GAMES) {

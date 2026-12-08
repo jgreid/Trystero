@@ -24,6 +24,8 @@ export interface DeckConfig {
   readonly copies?: number;
   /** Standard cards outside the rank range (Five Hundred's red fours). Ids as usual: `${suit}-${rank}`. */
   readonly extras?: readonly { readonly suit: StandardSuit; readonly rank: number }[];
+  /** Standard cards inside the rank range that the game leaves out (Black Maria's 2♣). */
+  readonly omit?: readonly { readonly suit: StandardSuit; readonly rank: number }[];
 }
 
 /**
@@ -52,6 +54,7 @@ function buildDeckUncached(config: DeckConfig): Card[] {
     const suffix = copies > 1 ? `-c${copy}` : '';
     for (const suit of suits) {
       for (let rank = low; rank <= high; rank++) {
+        if (config.omit?.some((o) => o.suit === suit && o.rank === rank)) continue;
         cards.push({ suit, rank, id: `${suit}-${rank}${suffix}` });
       }
     }
@@ -61,9 +64,14 @@ function buildDeckUncached(config: DeckConfig): Card[] {
     cards.push({ suit: extra.suit, rank: extra.rank, id: `${extra.suit}-${extra.rank}` });
   }
 
+  // Ids count per special suit, across specs, so two specs of one suit (Bid
+  // Whist's little and big joker, ranks 15 and 16) get distinct ids.
+  const made = new Map<Suit, number>();
   for (const spec of config.specials ?? []) {
     for (let i = 1; i <= spec.count; i++) {
-      cards.push({ suit: spec.suit, rank: spec.rank, id: `${spec.suit}-${i}` });
+      const n = (made.get(spec.suit) ?? 0) + 1;
+      made.set(spec.suit, n);
+      cards.push({ suit: spec.suit, rank: spec.rank, id: `${spec.suit}-${n}` });
     }
   }
 

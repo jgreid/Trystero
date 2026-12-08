@@ -41,6 +41,8 @@ export function IntroStage({
   matchInProgress,
   onBack,
   onBegin,
+  length,
+  onChangeLength,
   onOpenRules,
   onClose,
   onPlayOnline,
@@ -53,6 +55,9 @@ export function IntroStage({
   readonly matchInProgress: boolean;
   readonly onBack: () => void;
   readonly onBegin: () => void;
+  /** The match length chosen for a game that offers a short game up front (Oh Hell, Wizard), with its setter. */
+  readonly length?: number;
+  readonly onChangeLength?: (length: number) => void;
   readonly onOpenRules?: () => void;
   readonly onClose?: () => void;
   /** Present when a lobby is configured: offer "Play online" (E2). */
@@ -153,6 +158,38 @@ export function IntroStage({
           </div>
         ))}
       </div>
+
+      {c.def.describeMatchLength && onChangeLength && (
+        <div className="mb-6" role="group" aria-label="Match length">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}>
+              How long?
+            </span>
+            {c.def.targetScorePresets.map((n) => {
+              const on = (length ?? c.def.defaultTargetScore) === n;
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onChangeLength(n)}
+                  className="min-h-11 rounded-sm border px-3 text-sm font-semibold"
+                  style={{
+                    background: on ? 'var(--t-border-soft)' : 'transparent',
+                    color: on ? 'var(--t-gold-bright)' : 'var(--t-text-2)',
+                    borderColor: on ? 'var(--t-gold)' : 'var(--t-border-mid)',
+                  }}
+                >
+                  {n === c.def.defaultTargetScore ? 'Full game' : n === Math.min(...c.def.targetScorePresets) ? 'Short' : 'Medium'}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-1 text-sm italic" style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}>
+            {c.def.describeMatchLength({ targetScore: length ?? c.def.defaultTargetScore, houseRules: {} })}
+          </div>
+        </div>
+      )}
 
       {warnDiscard && (
         <div

@@ -6,6 +6,7 @@ import {
   composeScoring,
   heartsPoints,
   minimumFloor,
+  SS_BLANK_SCORES_NOTHING,
   ohHellBidPayoff,
   secondPlaceSuitPoints,
   trickCount,
@@ -32,7 +33,7 @@ describe('Whist scoring', () => {
 
 describe('Oh Hell scoring', () => {
   const score = composeScoring([ohHellBidPayoff]);
-  it('hit: bid × 10 + 10; miss: 0', () => {
+  it('a point a trick, plus 10 for the exact bid', () => {
     const wc: WonTuple = [
       Array.from({ length: 12 }, (_, i) => card('clubs', (i % 13) + 2, `-${i}`)), // 3 tricks
       [],
@@ -40,11 +41,11 @@ describe('Oh Hell scoring', () => {
       [],
     ];
     const r = score(scoringState(wc, [3, 0, 0, 0]));
-    expect(r.handScores[0]).toBe(40); // bid 3 → 30 + 10
+    expect(r.handScores[0]).toBe(13); // bid 3, took 3 → 3 + 10
     expect(r.handScores[1]).toBe(10); // bid 0 hit
   });
 
-  it('miss by one is still zero', () => {
+  it('a miss keeps its tricks but not the bonus', () => {
     const wc: WonTuple = [
       Array.from({ length: 8 }, (_, i) => card('clubs', (i % 13) + 2, `-${i}`)), // 2 tricks
       [],
@@ -52,7 +53,7 @@ describe('Oh Hell scoring', () => {
       [],
     ];
     const r = score(scoringState(wc, [3, 0, 0, 0]));
-    expect(r.handScores[0]).toBe(0); // bid 3, took 2 → miss
+    expect(r.handScores[0]).toBe(2); // bid 3, took 2 → 2, no bonus
   });
 });
 
@@ -122,22 +123,37 @@ describe('Sloppy Seconds scoring', () => {
       [card('clubs', 10), card('clubs', 9)],
     ];
     const r = score(scoringState(wc));
-    expect(r.handScores[0]).toBe(0);
-    expect(r.handScores[1]).toBe(0);
-    expect(r.handScores[2]).toBe(0);
+    // `raw` is the suit credit before the 5-point floor.
+    expect(r.raw).toEqual([0, 0, 0, 19]);
     expect(r.handScores[3]).toBe(19);
   });
 
-  it('floor lifts small positives to 5', () => {
+  it('every hand scores at least 5, a blank hand included (the published rule)', () => {
     const wc: WonTuple = [
-      [card('clubs', 14)], // 1 point (ace)
-      [card('clubs', 2)],  // 2 points
+      [card('clubs', 14), card('hearts', 3)], // clubs 1; hearts 3
+      [card('clubs', 2), card('hearts', 4)], // clubs 2; hearts 4
       [card('clubs', 13)], // 13 points
       [card('clubs', 12)], // 12 points
     ];
-    // Unique sorted desc: 13, 12, 2, 1. Second = 12 = seat 3.
+    // Clubs: 13, 12, 2, 1: second = 12 = seat 3. Hearts: 4, 3: second = 3 = seat 0.
     const r = score(scoringState(wc));
-    expect(r.handScores[3]).toBe(12);
-    expect(r.handScores[1]).toBe(0); // didn't take second place
+    expect(r.handScores).toEqual([5, 5, 5, 12]);
+    expect(r.raw).toEqual([3, 0, 0, 12]);
+    expect(r.floored).toEqual([true, true, true, false]);
+  });
+
+  it('house rule: a blank hand scores nothing, and only 1 to 4 are raised', () => {
+    const wc: WonTuple = [
+      [card('clubs', 14), card('hearts', 3)],
+      [card('clubs', 2), card('hearts', 4)],
+      [card('clubs', 13)],
+      [card('clubs', 12)],
+    ];
+    const withRule = composeScoring([secondPlaceSuitPoints, minimumFloor(5, SS_BLANK_SCORES_NOTHING)]);
+    const r = withRule({ ...scoringState(wc), houseRules: { [SS_BLANK_SCORES_NOTHING]: true } });
+    expect(r.handScores).toEqual([5, 0, 0, 12]);
+    expect(r.floored).toEqual([true, false, false, false]);
+    // The rule off (or absent): the published floor.
+    expect(withRule(scoringState(wc)).handScores).toEqual([5, 5, 5, 12]);
   });
 });

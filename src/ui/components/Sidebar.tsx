@@ -3,6 +3,8 @@
 // Extra panels (the local shortcuts legend) go in as children.
 
 import type { ReactNode } from 'react';
+import { matchShape } from '../../core/engine.js';
+import { handNoun } from '../data/handNoun.js';
 import type { BiddingAgreements, GameDef, HandState, MatchState, SeatIndex } from '../../core/types.js';
 import { playingSeats } from '../../core/types.js';
 import { scoreboardKind, type GameId } from '../data/gameCatalog.js';
@@ -39,11 +41,13 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
   const auxBags = (match.aux as { readonly bags?: readonly number[] } | undefined)?.bags;
   const bags: readonly [number, number] | null =
     auxBags ? [auxBags[0] ?? 0, auxBags[1] ?? 0] : gameId === 'spades' ? [0, 0] : null;
+  const shape = matchShape(def, match);
   return (
     <aside className={className}>
       {/* Contract games: the contract, each side's tricks (and Bridge's vulnerability), first.
-          Five Hundred has an auction but no vulnerability: it gets the board too. */}
-      {def.auction != null && (
+          Five Hundred and Bid Whist have an auction but no vulnerability: they get the board too.
+          Pitch bids points, not tricks: its goal bar carries the race instead. */}
+      {def.auction != null && gameId !== 'pitch' && (
         <ContractBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} partnerships={def.partnerships} def={def} />
       )}
       {showAuctionLedger && (
@@ -57,6 +61,8 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           complete={hand.phase.kind !== 'auction'}
           {...(agreements ? { agreements } : {})}
           {...(def.auction?.describeBid ? { describeBid: def.auction.describeBid } : {})}
+          {...(def.auction?.bidLabel ? { bidLabel: def.auction.bidLabel } : {})}
+          {...(def.auction?.contractLabel ? { contractLabel: def.auction.contractLabel } : {})}
         />
       )}
       {def.auction == null && board === 'tricks' && (
@@ -68,17 +74,20 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           <SuitPulse state={hand} />
         </>
       )}
-      {board === 'avoidance' && <HeartsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />}
+      {board === 'avoidance' && (
+        <HeartsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} {...(def.botHints.cardPenalty ? { def } : {})} />
+      )}
       {bags && def.partnerships && <BagsBadge bags={bags} partnerships={def.partnerships} playerNames={playerNames} />}
       {hand.vulnerability && def.auction == null && <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />}
       <MatchBadge
         handNumber={hand.handNumber}
         targetScore={match.targetScore}
         lowScoreWins={def.lowScoreWins}
-        currentHandSize={def.handSize(hand.handNumber)}
-        handSizeVaries={def.handSize(1) !== def.handSize(2)}
+        currentHandSize={def.handSize(hand.handNumber, shape)}
+        handSizeVaries={def.handSize(1, shape) !== def.handSize(2, shape)}
         endsByElimination={def.targetScorePresets.length === 0}
         countsHands={def.matchLength === 'hands'}
+        noun={handNoun(def)}
       />
       {children}
     </aside>

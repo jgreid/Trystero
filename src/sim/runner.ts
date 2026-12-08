@@ -170,6 +170,8 @@ export interface MatchOptions {
   readonly keepHands?: boolean;
   /** The deal seed of hand `h` (0-based); default `seed + h * 7`. */
   readonly dealSeed?: (seed: number, h: number) => number;
+  /** House rules to switch on or off for the match (the def's defaults otherwise). */
+  readonly houseRules?: Readonly<Record<string, boolean>>;
 }
 
 /**
@@ -181,7 +183,10 @@ export interface MatchOptions {
 export function playMatch(def: GameDef, bots: readonly BotStrategy[], seed: number, opts: MatchOptions = {}): MatchRun {
   const handCap = opts.handCap ?? 200;
   const dealSeed = opts.dealSeed ?? ((s: number, h: number) => s + h * 7);
-  let match = makeMatch(def, opts.targetScore !== undefined ? { targetScore: opts.targetScore } : undefined);
+  let match = makeMatch(def, {
+    ...(opts.targetScore !== undefined ? { targetScore: opts.targetScore } : {}),
+    ...(opts.houseRules !== undefined ? { houseRules: opts.houseRules } : {}),
+  });
   const handStates: HandState[] = [];
   let hands = 0;
   while (match.winners === null && hands < handCap) {

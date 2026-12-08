@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../src/core/engine.js';
 import type { CompletedTrick, GameDef, HandState, MatchState, SeatIndex, SeatTuple } from '../src/core/types.js';
 import { knockoutWhist, whist } from '../src/games/index.js';
-import { knockoutAux, type KnockoutAux } from '../src/games/knockoutWhist.js';
+import { DOG_FOR_EVERYONE, knockoutAux, type KnockoutAux } from '../src/games/knockoutWhist.js';
 import { legalTrumpCalls } from '../src/modules/trumpSelection.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { randomBot, tacticianBot } from '../src/bots/index.js';
@@ -127,6 +127,31 @@ describe('Knockout Whist: who stays in', () => {
     expect(k.dog[3]).toBe(false); // took a trick on its dog's card
     expect(k.out[1]).toBe(true); // a blank after its dog's life was spent
     expect(k.dog[1]).toBe(false);
+  });
+
+  it('hands out one dog’s life a match: a later first blank is out (the standard rule)', () => {
+    const first = fin(scoredHand([1, 1, 2, 1, 0, 1, 2]));
+    expect(knockoutAux(first.aux).dogGiven).toBe(true);
+    // Hand 2: seat 3 wins a trick on its dog's card; seat 0 blanks for the first time.
+    const k = knockoutAux(fin(scoredHand([3, 1, 2, 1, 2, 1], { handNumber: 2 }), knockoutAux(first.aux)).aux);
+    expect(k.dog).toEqual([false, false, false, false]);
+    expect(k.out).toEqual([true, false, false, false]);
+  });
+
+  it('gives every seat that blanks on that first hand a dog’s life', () => {
+    const k = knockoutAux(fin(scoredHand([1, 1, 2, 1, 2, 1, 2])).aux);
+    expect(k.dog).toEqual([true, false, false, true]);
+    expect(k.out).toEqual([false, false, false, false]);
+  });
+
+  it('house rule: a dog’s life for everyone gives a later first blank one too', () => {
+    const rules = { [DOG_FOR_EVERYONE]: true };
+    const first = fin({ ...scoredHand([1, 1, 2, 1, 0, 1, 2]), houseRules: rules });
+    const k = knockoutAux(
+      fin({ ...scoredHand([3, 1, 2, 1, 2, 1], { handNumber: 2 }), houseRules: rules }, knockoutAux(first.aux)).aux,
+    );
+    expect(k.dog).toEqual([true, false, false, false]);
+    expect(k.out).toEqual([false, false, false, false]);
   });
 
   it('ends the match when one seat takes every trick', () => {

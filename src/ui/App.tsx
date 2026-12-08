@@ -15,6 +15,7 @@ import {
   GAME_CATALOG,
   type GameId,
 } from './data/gameCatalog.js';
+import { handNoun } from './data/handNoun.js';
 import { useMatch } from './hooks/useMatch.js';
 import { useSettings } from './hooks/useSettings.js';
 import { useTournament } from './hooks/useTournament.js';
@@ -28,7 +29,6 @@ import { withGameSwitch, type MatchSnapshot } from './data/persistence.js';
 import { formatDiagnostics } from './data/diagnostics.js';
 import { effectiveLobbyUrl } from './data/buildConfig.js';
 import { feedbackEndpoint } from './data/feedback.js';
-import { HandSummaryModal } from './components/HandSummaryModal.js';
 import { HandoffOverlay } from './components/HandoffOverlay.js';
 import { Header, HeaderButton } from './components/Header.js';
 import { AppShell, Notice } from './components/AppShell.js';
@@ -76,12 +76,17 @@ const ReplayViewer = lazy(() =>
 const BidCardModal = lazy(() =>
   import('./components/BidCardModal.js').then((m) => ({ default: m.BidCardModal })),
 );
+// The hand summary and every game's score breakdown: first needed when a hand
+// ends, so it stays off the first-paint path (warmed once the table is up, below).
+const loadHandSummary = () => import('./components/HandSummaryModal.js');
+const HandSummaryModal = lazy(() => loadHandSummary().then((m) => ({ default: m.HandSummaryModal })));
 const TournamentSummary = lazy(() =>
   import('./components/TournamentSummary.js').then((m) => ({ default: m.TournamentSummary })),
 );
 import type {
   Call,
   Card,
+  Suit,
   CompletedTrick,
   HandState,
   Move,
@@ -450,7 +455,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
 
   // ─── Phase-action callbacks ─────────────────────────────────────────────
   const contract = hand.contract ?? null;
-  const handleHumanPlay = (card: Card) => {
+  const handleHumanPlay = (card: Card, named?: Suit) => {
     if (hand.phase.kind !== 'playing') return;
     const cp = hand.phase.currentPlayer;
     // Bridge: the declarer also plays the dummy's turns. The move is recorded
@@ -460,12 +465,12 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     // reading it here locked the human out whenever their partner declared.
     const controller = def.controllerForSeat ? def.controllerForSeat(hand, cp) : cp;
     if (controller !== viewerSeat) return;
-    submit({ kind: 'play', seat: cp, card });
+    submit({ kind: 'play', seat: cp, card, ...(named ? { named } : {}) });
   };
-  const handleHumanBid = (bid: number) => {
+  const handleHumanBid = (bid: number, blind?: 'declare' | 'look') => {
     if (hand.phase.kind !== 'bidding') return;
     if (hand.phase.bidder !== viewerSeat) return;
-    submit({ kind: 'bid', seat: viewerSeat, bid } as Move);
+    submit({ kind: 'bid', seat: viewerSeat, bid, ...(blind ? { blind } : {}) } as Move);
   };
   const handleHumanCall = (call: Call) => {
     if (hand.phase.kind !== 'auction') return;
@@ -518,6 +523,11 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // Defer the hand summary until the trick-hold completes — otherwise the
   // last trick's 4 cards get covered by the modal before the player sees them.
   // While skipping to the result, only the final hand's summary is shown.
+  // Fetch the hand-summary chunk while the hand is being played, so the first
+  // summary of a session opens without waiting on the network.
+  useEffect(() => {
+    void loadHandSummary().catch(() => undefined);
+  }, []);
   const showSummary =
     hand.phase.kind === 'scoring' && !welcomeOpen && !settingsOpen && !trickHoldActive &&
     (!skipToResult || gameOver) &&
@@ -548,10 +558,24 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   );
   // Start (or restart) a game from the home screen. `density` is set when
   // the player chose "Learn" on the game's tile.
-  const beginGame = (id: GameId, density?: Density) => {
+  // Deal the match again after a settings change this render made (a match
+  // length picked on the intro): `reset` reads the target it was rendered with.
+  const [redeal, setRedeal] = useState(false);
+  useEffect(() => {
+    if (!redeal) return;
+    setRedeal(false);
+    reset();
+  }, [redeal, reset]);
+
+  const beginGame = (id: GameId, density?: Density, length?: number) => {
     const switchingGames = id !== gameId;
     const inProgress = isMatchInProgress(match, hand);
-    const base = density ? withDensity(settings, id, density) : settings;
+    // A length picked on the intro (Oh Hell, Wizard) is the match's target.
+    const lengthDef = GAME_CATALOG[id].def;
+    const newLength = length !== undefined && length !== (settings.targetScore ?? lengthDef.defaultTargetScore);
+    const { targetScore: _oldTarget, ...unsized } = settings;
+    const sized = !newLength ? settings : length === lengthDef.defaultTargetScore ? unsized : { ...settings, targetScore: length };
+    const base = density ? withDensity(sized, id, density) : sized;
     if (switchingGames) {
       // Different game: setSettings triggers useMatch's def-change
       // effect which deals a fresh match. Clear the persisted
@@ -561,14 +585,21 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
       setSettings(withGameSwitch(base, id));
       clearGame();
     } else {
-      if (density) setSettings(base);
+      if (density || newLength) setSettings(base);
+      // A new length on the game already loaded: deal the match again at that
+      // length, once the setting has landed (reset reads it on the next render).
+      if (newLength && !inProgress) {
+        clearGame();
+        setRedeal(true);
+      }
       // "Learn" on the game already in progress switches the table to Learn
       // mode and keeps the match; only Begin/Restart discards it.
       if (inProgress && !density) {
         // Same game, explicit restart (the CTA was labeled "Restart …"
         // and the in-progress caution was shown). Discard + re-deal.
         clearGame();
-        reset();
+        if (newLength) setRedeal(true);
+        else reset();
       }
     }
     // Same game, no progress yet → splash dismissal only. Keep the
@@ -760,7 +791,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
         <WelcomeModal
           currentGameId={gameId}
           matchInProgress={isMatchInProgress(match, hand)}
-          onBegin={(id) => beginGame(id)}
+          onBegin={(id, length) => beginGame(id, undefined, length)}
           onLearn={(id) => beginGame(id, 'learn')}
           {...(isMatchInProgress(match, hand)
             ? {
@@ -859,6 +890,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
       )}
 
       {showSummary && hand.phase.kind === 'scoring' && !tournament && !replayOpen && (
+        <Suspense fallback={null}>
         <HandSummaryModal
           gameId={gameId}
           result={hand.phase.result}
@@ -910,6 +942,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             }
           }}
         />
+        </Suspense>
       )}
 
       {replayOpen && (
@@ -971,7 +1004,7 @@ function resumeDetail(
   seats: readonly string[],
 ): string {
   const me = seats.findIndex((s) => s === 'human');
-  const hand = `${def.matchLength === 'hands' ? 'Board' : 'Hand'} ${handNumber}`;
+  const hand = `${handNoun(def) === 'board' ? 'Board' : 'Hand'} ${handNumber}`;
   return me >= 0 ? `${hand} · your score ${formatScore(scores[me] ?? 0)}` : hand;
 }
 
@@ -1001,7 +1034,7 @@ function phaseSubtitle(state: HandState): string | undefined {
   if (state.phase.kind === 'bidding') return 'your bid';
   if (state.phase.kind === 'auction') return 'your call';
   if (state.phase.kind === 'passing') {
-    return 'choose 3 cards to pass';
+    return 'choose your cards to pass';
   }
   if (state.phase.kind === 'playing') return 'your turn to play';
   return undefined;

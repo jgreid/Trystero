@@ -4,7 +4,8 @@
 // "nil" is a Spades word; Knockout Whist's first blank is a dog's life, not
 // out; the kitty and the turned-card discard say "discard", not "call"; and a
 // card in the pass or bid-by-discard picker is chosen, not played; and the
-// contract panel counts Five Hundred's tricks out of ten, not Bridge's 6 + level.
+// contract panel counts Five Hundred's tricks out of ten, not Bridge's 6 + level
+// (and, since, follows misère, Bid Whist's contract names and Pitch's points).
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
@@ -12,6 +13,7 @@ import { App } from '../../src/ui/App.js';
 import { GameTab } from '../../src/ui/components/SettingsModal/GameTab.js';
 import { PassPicker } from '../../src/ui/components/PassPicker.js';
 import { ContractBoard } from '../../src/ui/components/ContractBoard.js';
+import { Sidebar } from '../../src/ui/components/Sidebar.js';
 import { DEFAULT_SETTINGS, saveState } from '../../src/ui/data/persistence.js';
 import { goalLine, seatStat, type GoalInput } from '../../src/ui/data/goalLine.js';
 import { seatCardFacts } from '../../src/ui/data/seatCard.js';
@@ -102,6 +104,42 @@ describe('the contract panel counts Five Hundred tricks', () => {
     expect(screen.getByText('/8')).toBeTruthy();
     expect(screen.getByText('/3')).toBeTruthy();
     expect(screen.queryByText(/vulnerable/i)).toBeNull();
+  });
+});
+
+describe('the contract panel follows each game', () => {
+  const playing = { kind: 'playing', currentPlayer: 1, trick: { plays: [], leadSuit: null } };
+  it('Five Hundred misère: the declarer takes none, one trick sets it', () => {
+    const def = GAMES.fiveHundred;
+    const hand = {
+      ...dealHand(def, makeMatch(def), mulberry32(1)),
+      contract: { level: 8, strain: 'notrump', doubling: 'none', declarer: 1, dummy: 3, noDummy: true, misere: 'closed' },
+      phase: playing,
+    } as unknown as HandState;
+    render(<ContractBoard state={hand} playerNames={NAMES} viewerSeat={0} def={def} />);
+    expect(screen.getByText(/West declares · take no tricks/)).toBeTruthy();
+    expect(screen.getByText('/1')).toBeTruthy();
+    expect(screen.getByText(/take none/i)).toBeTruthy();
+  });
+
+  it("Bid Whist: the game's own contract name and books", () => {
+    const def = GAMES.bidWhist;
+    const contract = { level: 4, strain: 'spades', doubling: 'none', declarer: 1, dummy: 3, noDummy: true } as const;
+    const hand = { ...dealHand(def, makeMatch(def), mulberry32(1)), contract, phase: playing } as unknown as HandState;
+    render(<ContractBoard state={hand} playerNames={NAMES} viewerSeat={0} def={def} />);
+    expect(screen.getByText(def.auction!.contractLabel!(contract as never))).toBeTruthy();
+    expect(screen.getByText(/West declares · 9 tricks to make/)).toBeTruthy();
+  });
+
+  it('Pitch bids points, not tricks: no trick panel', () => {
+    const def = GAMES.pitch;
+    const hand = {
+      ...dealHand(def, makeMatch(def), mulberry32(1)),
+      contract: { level: 3, strain: 'spades', doubling: 'none', declarer: 1, dummy: 3, noDummy: true },
+      phase: playing,
+    } as unknown as HandState;
+    render(<Sidebar def={def} gameId="pitch" hand={hand} match={makeMatch(def)} playerNames={NAMES} viewerSeat={0} className="" />);
+    expect(screen.queryByRole('region', { name: 'Contract' })).toBeNull();
   });
 });
 

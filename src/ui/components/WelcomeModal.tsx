@@ -22,7 +22,8 @@ interface WelcomeModalProps {
    * "discard current match" caution.
    */
   readonly matchInProgress?: boolean;
-  readonly onBegin: (id: GameId) => void;
+  /** `length`: the match length picked on the intro, for a game that offers one there. */
+  readonly onBegin: (id: GameId, length?: number) => void;
   readonly onOpenRules?: (id: GameId) => void;
   readonly onClose?: () => void;
   /** Create a remote table for `id` with `friends` human seats (E2); absent without a lobby. */
@@ -54,6 +55,8 @@ export function WelcomeModal({
   // "Play with friends" on the first screen: the picked game's intro opens
   // with its friends box already showing.
   const [friends, setFriends] = useState(false);
+  // The match length picked on the intro (Oh Hell, Wizard); a new game starts at its default.
+  const [length, setLength] = useState<number | undefined>(undefined);
 
   if (stage === 'intro') {
     return (
@@ -61,8 +64,13 @@ export function WelcomeModal({
         gameId={selected}
         isSameAsCurrent={selected === currentGameId}
         matchInProgress={matchInProgress}
-        onBack={() => setStage('picker')}
-        onBegin={() => onBegin(selected)}
+        onBack={() => {
+          setLength(undefined);
+          setStage('picker');
+        }}
+        onBegin={() => onBegin(selected, length)}
+        {...(length !== undefined ? { length } : {})}
+        onChangeLength={setLength}
         initialFriendsOpen={friends}
         {...(onOpenRules ? { onOpenRules: () => onOpenRules(selected) } : {})}
         {...(onClose ? { onClose } : {})}

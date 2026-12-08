@@ -47,9 +47,13 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
   // Ask the game (Five Hundred needs the level itself, of ten), never 6 + level.
   const { need, toSet } = contract ? contractTricks(def, contract) : { need: 0, toSet: 0 };
   const declName = contract ? playerNames[contract.declarer] : '';
+  // Five Hundred's misère: the declarer must take no tricks; one trick beats it.
+  const misere = contract?.misere !== undefined;
   const declLine = contract
-    ? `${declName === 'You' ? 'You declare' : `${declName} declares`} · ${need} tricks to make`
+    ? `${declName === 'You' ? 'You declare' : `${declName} declares`} · ${misere ? 'take no tricks' : `${need} tricks to make`}`
     : '';
+  // The game's own name for its contracts (Bid Whist's uptown / downtown), else level + strain.
+  const label = contract ? (def.auction?.contractLabel?.(contract) ?? null) : null;
 
   return (
     <section className="rounded-xl p-3" style={panel} aria-label="Contract">
@@ -63,9 +67,13 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
               className="text-3xl font-semibold"
               style={{ color: RED[contract.strain] ? '#e06666' : 'var(--t-gold-bright)', fontFamily: 'JetBrains Mono, monospace' }}
             >
-              {contract.level}
-              {GLYPH[contract.strain]}
-              {contract.doubling === 'doubled' ? ' X' : contract.doubling === 'redoubled' ? ' XX' : ''}
+              {label ?? (
+                <>
+                  {contract.level}
+                  {GLYPH[contract.strain]}
+                  {contract.doubling === 'doubled' ? ' X' : contract.doubling === 'redoubled' ? ' XX' : ''}
+                </>
+              )}
             </span>
             <span className="text-sm" style={{ color: 'var(--t-text)' }}>
               by {declName} ({SEAT_LETTER[contract.declarer]})
@@ -82,7 +90,7 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
       )}
       <div className="mt-2 space-y-1">
         {([0, 1] as const).map((team) => {
-          const target = contract ? (team === declTeam ? need : toSet) : null;
+          const target = contract ? (team === declTeam ? (misere ? 0 : need) : misere ? 1 : toSet) : null;
           return (
             <div
               key={team}
@@ -108,11 +116,13 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
                   <span className="text-xl font-bold" style={{ color: 'var(--t-text)' }}>
                     {sideTricks[team]}
                   </span>
-                  <span className="text-xs" style={{ color: 'var(--t-text-fade)' }}>
-                    /{target}
-                  </span>
+                  {!(misere && team === declTeam) && (
+                    <span className="text-xs" style={{ color: 'var(--t-text-fade)' }}>
+                      /{target}
+                    </span>
+                  )}
                   <div className="text-xs uppercase" style={kicker}>
-                    {team === declTeam ? 'to make' : 'to set'}
+                    {team === declTeam ? (misere ? 'take none' : 'to make') : 'to set'}
                   </div>
                 </div>
               )}

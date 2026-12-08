@@ -28,6 +28,10 @@ export function legalTrumpCalls(state: HandState, seat: SeatIndex): readonly Tru
   if (phase.awaitingDiscard) {
     return (state.hands[seat] ?? []).map((card): TrumpCall => ({ kind: 'discard', card }));
   }
+  // Bid Whist after a no-trump bid: the namer says which way the cards rank.
+  if (phase.namer !== undefined && phase.names === 'direction') {
+    return [{ kind: 'direction', direction: 'up' }, { kind: 'direction', direction: 'down' }];
+  }
   // Knockout Whist: the namer must name, any of the four suits.
   if (phase.namer !== undefined) return STANDARD_SUITS.map((suit): TrumpCall => ({ kind: 'name', suit }));
   if (phase.round === 1) {
@@ -55,6 +59,8 @@ export function sameTrumpCall(a: TrumpCall, b: TrumpCall): boolean {
       return b.kind === 'name' && a.suit === b.suit;
     case 'discard':
       return b.kind === 'discard' && a.card.id === b.card.id;
+    case 'direction':
+      return b.kind === 'direction' && a.direction === b.direction;
   }
 }
 
@@ -80,6 +86,8 @@ export function describeTrumpCall(call: TrumpCall): string {
       return `name ${call.suit}`;
     case 'discard':
       return `discard ${call.card.id}`;
+    case 'direction':
+      return call.direction === 'up' ? 'uptown' : 'downtown';
   }
 }
 

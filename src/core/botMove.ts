@@ -68,8 +68,13 @@ export function randomLegalCall({ state, def, seat, rng }: MoveContext): Call {
   if (!auction || !def.partnerships) throw new Error('randomCall: game has no auction/partnerships');
   const phase = state.phase;
   const side = teamOf(def.partnerships, seat);
-  const legal = protocolLegalCalls(auction, phase, side, def.partnerships);
+  const legal = protocolLegalCalls(auction, phase, side, def.partnerships, state.houseRules);
   if (legal.length === 0) return { kind: 'pass' };
+  if (def.botHints.randomBidsLow) {
+    const lowest = Math.min(...legal.map((c) => (c.kind === 'bid' ? c.level : Infinity)));
+    const modest = legal.filter((c) => c.kind !== 'bid' || c.level === lowest);
+    return modest[rng.nextInt(modest.length)]!;
+  }
   return legal[rng.nextInt(legal.length)]!;
 }
 
@@ -90,8 +95,13 @@ export function randomLegalCall({ state, def, seat, rng }: MoveContext): Call {
 export function chooseMoveForPhase(bot: MoveChooser, ctx: MoveContext): Move | null {
   const { state, def, seat } = ctx;
   switch (state.phase.kind) {
-    case 'bidding':
+    case 'bidding': {
+      // Offered a blind bid (Spades' blind nil): every bot answers the same
+      // way, before it has a hand to think about.
+      const blind = blindAnswer(def, state, seat);
+      if (blind) return { kind: 'bid', seat, bid: def.bidding?.blind?.bid ?? 0, blind };
       return { kind: 'bid', seat, bid: bot.chooseBid ? bot.chooseBid(ctx) : fallbackBid(state.phase.hookForbidden) };
+    }
     case 'auction':
       return { kind: 'call', seat, call: bot.chooseCall ? bot.chooseCall(ctx) : randomLegalCall(ctx) };
     case 'trumpSelection': {
@@ -103,9 +113,13 @@ export function chooseMoveForPhase(bot: MoveChooser, ctx: MoveContext): Move | n
         const { cards, premium } = bot.chooseDiscard(ctx);
         return { kind: 'passSelect', seat, cards, ...(premium ? { premium } : {}) };
       }
-      const cards = bot.choosePass
-        ? bot.choosePass(ctx)
-        : (state.hands[seat] ?? []).slice(0, def.passing?.passSize ?? 0);
+      // A pass the def knows how to make (Spades' blind nil exchange) is the
+      // def's: the bots' own `choosePass` is written for Hearts.
+      const cards = def.passing?.suggest
+        ? def.passing.suggest(state, seat)
+        : bot.choosePass
+          ? bot.choosePass(ctx)
+          : (state.hands[seat] ?? []).slice(0, def.passing?.passSize ?? 0);
       return { kind: 'passSelect', seat, cards };
     }
     case 'playing':
@@ -115,12 +129,26 @@ export function chooseMoveForPhase(bot: MoveChooser, ctx: MoveContext): Move | n
   }
 }
 
+/**
+ * A bot's answer to a blind bid on offer (`HandState.blind.open`), or null
+ * when none is: bid blind when its side trails by at least the def's
+ * `botHints.blindBidWhenBehind` and its partner has not already done so,
+ * otherwise look. Without the hint a bot always looks.
+ */
+export function blindAnswer(def: GameDef, state: HandState, seat: SeatIndex): 'declare' | 'look' | null {
+  const blind = state.blind;
+  if (!blind?.open[seat] || !def.bidding?.blind) return null;
+  const threshold = def.botHints.blindBidWhenBehind;
+  const partnerWent = blind.declared[((seat + 2) % 4) as SeatIndex];
+  return threshold !== undefined && blind.behind[seat] >= threshold && !partnerWent ? 'declare' : 'look';
+}
+
 // ─── The safety net ─────────────────────────────────────────────────────────
 
 /**
  * A guaranteed-legal move for whatever phase `state` is in, for `seat`:
  *   - bidding:  the shared hook-aware fallback bid (0, or 1 when 0 is forbidden)
- *   - auction:  a pass (always a legal call)
+ *   - auction:  a pass, or the lowest legal call when a pass is not legal
  *   - trumpSelection: a pass, or the forced default when the seat cannot pass
  *   - passing:  the first `passSize` cards of the seat's hand (owned, right count)
  *   - playing:  the first card `def.legalMoves` allows (legal by construction)
@@ -132,9 +160,19 @@ export function chooseMoveForPhase(bot: MoveChooser, ctx: MoveContext): Move | n
 export function fallbackMove(def: GameDef, state: HandState, seat: SeatIndex): Move | null {
   switch (state.phase.kind) {
     case 'bidding':
+      // A seat still offered a blind bid must answer that first: it looks.
+      if (state.blind?.open[seat] && def.bidding?.blind) return { kind: 'bid', seat, bid: def.bidding.blind.bid, blind: 'look' };
       return { kind: 'bid', seat, bid: fallbackBid(state.phase.hookForbidden) };
-    case 'auction':
-      return { kind: 'call', seat, call: { kind: 'pass' } };
+    case 'auction': {
+      // A pass, unless the protocol forbids it (Pitch's stuck dealer must bid):
+      // then its first legal call, the lowest bid.
+      const pass: Call = { kind: 'pass' };
+      if (!def.auction || !def.partnerships) return { kind: 'call', seat, call: pass };
+      const side = teamOf(def.partnerships, seat);
+      if (def.auction.isLegalCall(state.phase, pass, side, state.houseRules)) return { kind: 'call', seat, call: pass };
+      const first = protocolLegalCalls(def.auction, state.phase, side, def.partnerships, state.houseRules)[0];
+      return { kind: 'call', seat, call: first ?? pass };
+    }
     case 'trumpSelection': {
       const call = fallbackTrumpCall(state, seat);
       return call ? { kind: 'trumpCall', seat, call } : null;

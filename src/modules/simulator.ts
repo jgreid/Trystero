@@ -54,6 +54,11 @@ export function simulateToScoring(
     switch (s.phase.kind) {
       case 'bidding': {
         const seat = s.phase.bidder;
+        // A seat still offered a blind bid looks first (a rollout never bids blind).
+        if (s.blind?.open[seat] && def.bidding?.blind) {
+          s = applyMove(def, s, { kind: 'bid', seat, bid: def.bidding.blind.bid, blind: 'look' });
+          break;
+        }
         // Default bid 0 — but Oh Hell's hook rule can forbid 0 for the dealer,
         // which would throw InvalidMoveError out of the simulation. fallbackBid
         // bids 1 in that case (always legal for handSize ≥ 1).
@@ -65,9 +70,11 @@ export function simulateToScoring(
         const next = s.phase.pass.selections.findIndex((sel) => sel === null);
         if (next < 0) throw new Error('simulator: passing but all selected?');
         const seat = next as SeatIndex;
-        const cards = policies.pass
-          ? policies.pass(s, seat)
-          : (s.hands[seat] ?? []).slice(0, def.passing?.passSize ?? 0);
+        const cards = def.passing?.suggest
+          ? def.passing.suggest(s, seat)
+          : policies.pass
+            ? policies.pass(s, seat)
+            : (s.hands[seat] ?? []).slice(0, def.passing?.passSize ?? 0);
         s = applyMove(def, s, { kind: 'passSelect', seat, cards });
         break;
       }

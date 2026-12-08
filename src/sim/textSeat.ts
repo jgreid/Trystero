@@ -29,7 +29,8 @@ import type {
   Suit,
   TrumpCall,
 } from '../core/types.js';
-import { STANDARD_SUITS, playingSeats } from '../core/types.js';
+import { STANDARD_SUITS, playingSeats, rankingOf } from '../core/types.js';
+import type { CardRanking, Contract } from '../core/types.js';
 import { protocolLegalCalls } from '../modules/auction.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { mulberry32 } from '../modules/prng.js';
@@ -97,7 +98,9 @@ function cardKeys(c: Card): string[] {
 const strainText = (s: Strain) => (s === 'notrump' ? 'NT' : SUIT_SYM[s]!);
 const strainKey = (s: Strain) => (s === 'notrump' ? 'nt' : SUIT_LETTER[s]!);
 
-function callText(c: Call): string {
+type BidText = (call: Extract<Call, { kind: 'bid' }>) => string;
+
+function callText(c: Call, bidText?: BidText): string {
   switch (c.kind) {
     case 'pass':
       return 'Pass';
@@ -106,8 +109,14 @@ function callText(c: Call): string {
     case 'redouble':
       return 'Redouble';
     case 'bid':
-      return `${c.level}${strainText(c.strain)}`;
+      return c.misere ? (c.misere === 'open' ? 'Open misère' : 'Misère') : bidText ? bidText(c) : `${c.level}${strainText(c.strain)}`;
   }
+}
+
+const GLYPH_WORD: Readonly<Record<string, string>> = { '♣': ' clubs', '♦': ' diamonds', '♥': ' hearts', '♠': ' spades' };
+/** The game's own contract label with the suit in words ("4 hearts downtown"): "4♥" in plain text reads as a card. */
+function contractWords(def: GameDef, contract: Contract): string | undefined {
+  return def.auction?.contractLabel?.(contract).replace(/[♣♦♥♠]/g, (g) => GLYPH_WORD[g] ?? g);
 }
 
 function trumpCallText(c: TrumpCall): string {
@@ -120,6 +129,8 @@ function trumpCallText(c: TrumpCall): string {
       return `Name ${c.suit} trump`;
     case 'discard':
       return `Discard ${cardText(c.card)}`;
+    case 'direction':
+      return c.direction === 'up' ? 'Uptown (high cards win)' : 'Downtown (low cards win)';
   }
 }
 
@@ -136,13 +147,15 @@ export function seatName(seat: SeatIndex, you: SeatIndex, players: 3 | 4 = 4): s
 const playersOf = (def: GameDef): 3 | 4 => (def.seatCount === 3 ? 3 : 4);
 
 /** Plain-text description of a move, from the table's point of view. */
-export function describeMove(move: Move, you: SeatIndex, passSize = 0, P: 3 | 4 = 4, bidOf?: (cards: readonly Card[]) => number): string {
+export function describeMove(move: Move, you: SeatIndex, passSize = 0, P: 3 | 4 = 4, bidOf?: (cards: readonly Card[]) => number, bidText?: BidText): string {
   const who = seatName(move.seat, you, P);
   switch (move.kind) {
     case 'bid':
+      if (move.blind === 'look') return `${who} looked at ${move.seat === you ? 'your' : 'their'} cards`;
+      if (move.blind === 'declare') return `${who} bid blind nil`;
       return `${who} bid ${move.bid}`;
     case 'call':
-      return `${who}: ${callText(move.call)}`;
+      return `${who}: ${callText(move.call, bidText)}`;
     case 'trumpCall':
       // A discard is private; everyone sees only that the dealer discarded.
       return move.call.kind === 'discard' && move.seat !== you ? `${who} discarded` : `${who}: ${trumpCallText(move.call)}`;
@@ -192,6 +205,13 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
     case 'bidding': {
       const max = def.bidding?.maxBid(state.hands[seat].length) ?? state.hands[seat].length;
       const opts: TextOption[] = [];
+      // A blind bid on offer (Spades' blind nil): bid blind or look, nothing else.
+      if (state.blind?.open[seat] && def.bidding?.blind) {
+        const bid = def.bidding.blind.bid;
+        opts.push({ label: 'Bid blind nil (±200)', keys: ['blind', 'blind nil'], move: { kind: 'bid', seat, bid, blind: 'declare' } });
+        opts.push({ label: 'Look at your cards', keys: ['look'], move: { kind: 'bid', seat, bid, blind: 'look' } });
+        return opts;
+      }
       for (let b = 0; b <= max; b++) opts.push({ label: `Bid ${b}`, keys: [`bid ${b}`, `b${b}`], move: { kind: 'bid', seat, bid: b } });
       return legalOnly(opts);
     }
@@ -199,11 +219,15 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
       if (!def.partnerships || !def.auction) return [];
       const side = def.partnerships[0].includes(seat) ? 0 : 1;
       return legalOnly(
-        protocolLegalCalls(def.auction, state.phase, side, def.partnerships).map((call) => ({
-          label: callText(call),
+        protocolLegalCalls(def.auction, state.phase, side, def.partnerships, state.houseRules).map((call) => ({
+          label: callText(call, def.auction?.bidLabel),
           keys:
             call.kind === 'bid'
-              ? [`${call.level}${strainKey(call.strain)}`]
+              ? call.misere
+                ? call.misere === 'open'
+                  ? ['open misere', 'open', 'om']
+                  : ['misere', 'mis']
+                : def.auction?.bidLabel ? [String(call.level), def.auction.bidLabel(call).toLowerCase()] : [`${call.level}${strainKey(call.strain)}`]
               : call.kind === 'pass'
                 ? ['pass', 'p']
                 : call.kind === 'double'
@@ -293,7 +317,7 @@ function advance(def: GameDef, s: TextSession, lookup: BotLookup, explain: boole
     if (!move) break;
     hand = applyMove(def, hand, move);
     ply++;
-    events.push(describeMove(move, s.you, passSize, P, def.passing?.bidOf) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P));
+    events.push(describeMove(move, s.you, passSize, P, def.passing?.bidOf, def.auction?.bidLabel) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P));
     if (explain && move.kind === 'play') {
       const why = explainPlay(bot, d.seat, move.card);
       if (why) events.push(why);
@@ -351,7 +375,7 @@ export function handSummary(def: GameDef, state: HandState, you: SeatIndex): str
     lines.push(`  ${seatName(s, you, P).padEnd(5)} ${tricks[s]} trick${tricks[s] === 1 ? "" : "s"}${bidPart}, hand score ${state.phase.result.handScores[s]}`);
   }
   if (state.phase.result.shotTheMoon !== undefined) lines.push(`  ${seatName(state.phase.result.shotTheMoon, you, P)} shot the moon.`);
-  if (state.contract) lines.push(`  Contract ${state.contract.level}${strainText(state.contract.strain)} by ${seatName(state.contract.declarer, you, P)}.`);
+  if (state.contract) lines.push(`  ${def.auction?.bidLabel ? 'Bid' : 'Contract'} ${contractWords(def, state.contract) ?? callText({ kind: 'bid', level: state.contract.level, strain: state.contract.strain }, def.auction?.bidLabel)} by ${seatName(state.contract.declarer, you, P)}.`);
   if (def.partnerships) lines.push(`  (You and North are partners.)`);
   return lines;
 }
@@ -375,7 +399,7 @@ export function newSession(
     hand,
     hands: 1,
     ply: 0,
-    events: [`New ${def.name} match, first to ${match.targetScore}. You are South (seat ${opts.you ?? 0}).`],
+    events: [`New ${def.name} match, ${def.matchLength === 'hands' ? `${match.targetScore} hands` : `first to ${match.targetScore}`}. You are South (seat ${opts.you ?? 0}).`],
   };
   return advance(def, s, lookup, explain);
 }
@@ -396,7 +420,7 @@ export function step(
   const before = s.hand;
   const hand = applyMove(def, s.hand, parsed.move);
   const passSize = def.passing?.passSize ?? 0;
-  const events = [describeMove(parsed.move, s.you, passSize, P, def.passing?.bidOf) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P)];
+  const events = [describeMove(parsed.move, s.you, passSize, P, def.passing?.bidOf, def.auction?.bidLabel) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P)];
   let next: TextSession = { ...s, hand, ply: s.ply + 1, events };
   if (hand.phase.kind === 'scoring') next = { ...next, events: [...events, ...handSummary(def, hand, s.you)] };
   return { ok: true, session: advance(def, next, lookup, explain) };
@@ -419,8 +443,8 @@ export function nextHand(def: GameDef, s: TextSession, lookup: BotLookup, explai
 
 
 /** A hand grouped by suit; a card that plays as another suit (Euchre's left bower) is marked with it. */
-function handLine(def: GameDef, cards: readonly Card[], trump: Suit | null): string {
-  const effective = (c: Card) => (def.ranking ? def.ranking.effectiveSuit(c, trump) : c.suit);
+function handLine(ranking: CardRanking, cards: readonly Card[], trump: Suit | null): string {
+  const effective = (c: Card) => ranking.effectiveSuit(c, trump);
   const bySuit = new Map<string, Card[]>();
   for (const c of sortCards(cards)) bySuit.set(c.suit, [...(bySuit.get(c.suit) ?? []), c]);
   const label = (c: Card) => (effective(c) !== c.suit ? `${cardText(c)}(=${SUIT_SYM[effective(c)] ?? effective(c)})` : cardText(c));
@@ -446,7 +470,7 @@ export function render(def: GameDef, s: TextSession): string {
   if (s.events.length) out.push(...s.events, '');
   const seats = playingSeats(def);
   const scores = seats.map((seat) => `${seatName(seat, s.you, P)} ${s.match.cumulativeScores[seat]}`).join(' · ');
-  const matchPart = def.targetScorePresets.length === 0 ? 'last one standing wins' : `match (to ${s.match.targetScore}): ${scores}`;
+  const matchPart = def.targetScorePresets.length === 0 ? 'last one standing wins' : `match (${def.matchLength === 'hands' ? `${s.match.targetScore} hands` : `to ${s.match.targetScore}`}): ${scores}`;
   out.push(`${def.name} — hand ${v.handNumber}, dealer ${seatName(v.dealer, s.you, P)} · ${matchPart}`);
   if (v.seatsInPlay && def.seatCount !== 3) {
     const outSeats = SEATS.filter((seat) => !v.seatsInPlay![seat]).map((seat) => seatName(seat, s.you, P));
@@ -462,7 +486,7 @@ export function render(def: GameDef, s: TextSession): string {
   const trumpBits: string[] = [];
   if (v.trump.suit) trumpBits.push(`trump ${v.trump.suit}`);
   if (v.trump.flippedCard) trumpBits.push(`turned card ${cardText(v.trump.flippedCard)}`);
-  if (v.contract) trumpBits.push(`contract ${v.contract.level}${strainText(v.contract.strain)} by ${seatName(v.contract.declarer, s.you, P)}`);
+  if (v.contract) trumpBits.push(`${def.auction?.bidLabel ? 'bid' : 'contract'} ${contractWords(def, v.contract) ?? callText({ kind: 'bid', level: v.contract.level, strain: v.contract.strain }, def.auction?.bidLabel)} by ${seatName(v.contract.declarer, s.you, P)}`);
   if (v.maker !== undefined && v.maker !== null) trumpBits.push(`maker ${seatName(v.maker, s.you, P)}`);
   if (trumpBits.length) out.push(trumpBits.join(' · '));
   if (seats.some((seat) => (v.bids[seat] !== null && v.bids[seat] !== undefined) || v.hiddenBids?.[seat])) {
@@ -481,16 +505,16 @@ export function render(def: GameDef, s: TextSession): string {
   if (v.completedTricks.length) out.push(tricksLine(def, tricks, s.you));
   if (v.dummySeat !== null && v.dummyHand) {
     const label = v.premium?.kind === 'reveal' ? 'Revealed' : 'Dummy';
-    out.push(`${label} (${seatName(v.dummySeat, s.you, P)}): ${handLine(def, v.dummyHand, v.trump.suit)}`);
+    out.push(`${label} (${seatName(v.dummySeat, s.you, P)}): ${handLine(rankingOf(def, v), v.dummyHand, v.trump.suit)}`);
   }
   if (v.phase.kind === 'playing' && v.phase.trick.plays.length) {
     out.push('Trick so far: ' + v.phase.trick.plays.map((p) => `${seatName(p.seat, s.you, P)} ${cardText(p.card)}`).join(', '));
   }
   if (v.phase.kind === 'auction' && v.phase.calls.length) {
-    out.push('Auction: ' + v.phase.calls.map((c) => `${seatName(c.seat, s.you, P)} ${callText(c.call)}`).join(', '));
+    out.push('Auction: ' + v.phase.calls.map((c) => `${seatName(c.seat, s.you, P)} ${callText(c.call, def.auction?.bidLabel)}`).join(', '));
   }
   if (v.ownPass) out.push(`You passed ${v.ownPass.cards.map(cardText).join(' ')} to ${seatName(v.ownPass.to, s.you, P)}.`);
-  out.push(`Your hand: ${handLine(def, v.hand, v.trump.suit)}`);
+  out.push(`Your hand: ${handLine(rankingOf(def, v), v.hand, v.trump.suit)}`);
   out.push('');
 
   if (s.hand.phase.kind === 'scoring') {

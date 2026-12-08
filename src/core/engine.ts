@@ -11,7 +11,10 @@
 //   - finalizeHand(def, state, matchState): when a hand reaches `scoring`,
 //     roll its scores into the match.
 
+import { rankingOf } from './types.js';
+import type { StandardSuit } from './types.js';
 import type {
+  MatchShape,
   AuctionPhase,
   Call,
   Card,
@@ -34,8 +37,9 @@ import type {
   SeatIndex,
   SeatTuple,
   TrumpCall,
+  Suit,
 } from './types.js';
-import { InvalidMoveError, SEATS, STANDARD_RANKING, isSpecialCard, mapSeats, setSeat, teamOf } from './types.js';
+import { InvalidMoveError, SEATS, isSpecialCard, mapSeats, playingSeats, setSeat, teamOf } from './types.js';
 import { buildDeck } from '../modules/deck.js';
 import { shuffle } from '../modules/prng.js';
 import { determineWinner, nextLeadSuit } from '../modules/trickWinner.js';
@@ -72,9 +76,28 @@ export function resolveHouseRules(def: GameDef, chosen?: Readonly<Record<string,
   return out;
 }
 
+/**
+ * How many hands a fixed-length match plays. A target longer than the def's
+ * longest choice (a points target left in a saved match or a remote room from
+ * before the game counted hands) falls back to the default, so such a match
+ * cannot run for a hundred hands.
+ */
+export function matchHands(def: GameDef, targetScore: number): number {
+  const longest = Math.max(def.defaultTargetScore, ...def.targetScorePresets);
+  return targetScore > longest || targetScore < 1 ? def.defaultTargetScore : targetScore;
+}
+
+/** The match as a def's `handSize` sees it. */
+export function matchShape(def: GameDef, match: Pick<MatchState, 'targetScore' | 'houseRules'>): MatchShape {
+  return {
+    targetScore: def.matchLength === 'hands' ? matchHands(def, match.targetScore) : match.targetScore,
+    houseRules: match.houseRules ?? resolveHouseRules(def),
+  };
+}
+
 export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState {
   const handNumber = match.handNumber + 1;
-  const handSize = def.handSize(handNumber);
+  const handSize = def.handSize(handNumber, matchShape(def, match));
   if (handSize <= 0) {
     throw new Error(`dealHand: ${def.id} returned non-positive handSize ${handSize} for hand ${handNumber}`);
   }
@@ -114,6 +137,7 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     dealt++;
   }
 
+  const rules = match.houseRules ?? resolveHouseRules(def);
   const initial = def.initialHandState({
     deck,
     hands,
@@ -122,7 +146,9 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     handNumber,
     dealt,
     ...(match.aux !== undefined ? { aux: match.aux } : {}),
-    houseRules: match.houseRules ?? resolveHouseRules(def),
+    houseRules: rules,
+    scores: match.cumulativeScores,
+    targetScore: match.targetScore,
   });
 
   // A def that deals straight into the `playing` phase (Whist; Hearts' every-4th
@@ -157,10 +183,18 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     // Bridge: stamp this board's vulnerability from the board number (absent for
     // games without it, so their HandState is byte-identical).
     ...(def.vulnerabilityForBoard ? { vulnerability: def.vulnerabilityForBoard(handNumber) } : {}),
+    // The table's house rules ride on the hand when any is on (see HandState.houseRules).
+    ...(Object.values(rules).some(Boolean) ? { houseRules: rules } : {}),
     // Unequal deals only (Knockout Whist, a three-player table): who is in this hand.
     ...(def.dealSizes || def.seatCount === 3 ? { seatsInPlay: inPlay } : {}),
     // A kitty only for a def that sets one aside (Five Hundred).
     ...(initial.kitty !== undefined ? { kitty: initial.kitty } : {}),
+    // Blind bidding only when the def offers it this hand (Spades, to a side well behind).
+    ...(initial.blind !== undefined ? { blind: initial.blind } : {}),
+    // House rules only for a def whose play or scoring reads them.
+    ...(initial.houseRules !== undefined ? { houseRules: initial.houseRules } : {}),
+    // The match standing only for a def whose bots bid by it.
+    ...(initial.standing !== undefined ? { standing: initial.standing } : {}),
   };
 }
 
@@ -210,7 +244,12 @@ export function applyMove(def: GameDef, state: HandState, move: Move): HandState
 
 // ─── Bidding ────────────────────────────────────────────────────────────────
 
-function applyBid(def: GameDef, state: HandState, move: { seat: SeatIndex; bid: number }): HandState {
+function applyBid(
+  def: GameDef,
+  state: HandState,
+  given: { seat: SeatIndex; bid: number; blind?: 'declare' | 'look' },
+): HandState {
+  let move = given;
   if (state.phase.kind !== 'bidding') {
     throw new InvalidMoveError(`bid: phase is ${state.phase.kind}, not bidding`, move as Move);
   }
@@ -219,6 +258,25 @@ function applyBid(def: GameDef, state: HandState, move: { seat: SeatIndex; bid: 
   }
   if (state.phase.bidder !== move.seat) {
     throw new InvalidMoveError(`bid: out of turn (expected seat ${state.phase.bidder})`, move as Move);
+  }
+  const { hookForbidden } = state.phase;
+  // Blind bidding (Spades' blind nil): a seat still offered it has not seen
+  // its cards, so its only answers are to bid blind or to look; looking keeps
+  // it on turn. Nobody else may send either.
+  const offered = state.blind?.open[move.seat] === true && def.bidding.blind !== undefined;
+  if (move.blind !== undefined) {
+    if (!offered || !state.blind || !def.bidding.blind) {
+      throw new InvalidMoveError('bid: no blind bid is on offer to this seat', move as Move);
+    }
+    if (move.blind !== 'declare' && move.blind !== 'look') {
+      throw new InvalidMoveError(`bid: unknown blind answer ${String(move.blind)}`, move as Move);
+    }
+    const blind = { ...state.blind, open: setSeat(state.blind.open, move.seat, false) };
+    if (move.blind === 'look') return { ...state, blind };
+    state = { ...state, blind: { ...blind, declared: setSeat(blind.declared, move.seat, true) } };
+    move = { seat: move.seat, bid: def.bidding.blind.bid };
+  } else if (offered) {
+    throw new InvalidMoveError('bid: bid blind or look at the cards first', move as Move);
   }
   // Current hand size — during bidding all hands are equal, so any seat works.
   const currentHandSize = state.hands[move.seat].length;
@@ -234,7 +292,7 @@ function applyBid(def: GameDef, state: HandState, move: { seat: SeatIndex; bid: 
   if (move.bid < 0 || move.bid > maxBid) {
     throw new InvalidMoveError(`bid: ${move.bid} outside [0, ${maxBid}]`, move as Move);
   }
-  if (state.phase.hookForbidden !== null && move.bid === state.phase.hookForbidden) {
+  if (hookForbidden !== null && move.bid === hookForbidden) {
     throw new InvalidMoveError(`bid: ${move.bid} is forbidden by hook rule`, move as Move);
   }
 
@@ -294,7 +352,7 @@ function applyCall(def: GameDef, state: HandState, move: { seat: SeatIndex; call
     throw new InvalidMoveError(`call: out of turn (expected seat ${phase.toCall})`, move as Move);
   }
   const side = teamOf(def.partnerships, move.seat);
-  if (!def.auction.isLegalCall(phase, move.call, side)) {
+  if (!def.auction.isLegalCall(phase, move.call, side, state.houseRules)) {
     throw new InvalidMoveError(`call: ${describeCall(move.call)} is not legal`, move as Move);
   }
 
@@ -325,7 +383,12 @@ function foldCall(phase: AuctionPhase, sc: SeatedCall): AuctionPhase {
         kind: 'auction',
         toCall,
         calls,
-        standingBid: { level: sc.call.level, strain: sc.call.strain, by: sc.seat },
+        standingBid: {
+          level: sc.call.level,
+          strain: sc.call.strain,
+          by: sc.seat,
+          ...(sc.call.misere ? { misere: sc.call.misere } : {}),
+        },
         doubling: 'none',
         consecutivePasses: 0,
       };
@@ -385,19 +448,49 @@ function advanceFromAuction(def: GameDef, state: HandState, contract: Contract |
   const vul = state.vulnerability ?? { ns: false, ew: false };
   const declarerSide = def.partnerships ? teamOf(def.partnerships, contract.declarer) : 0;
   const declarerVulnerable = declarerSide === 0 ? vul.ns : vul.ew;
+  // A seat the contract leaves out of the play (Five Hundred: a misère
+  // bidder's partner): its cards are set aside, unseen, and it sits out.
+  const out = def.auction?.sitsOut?.(contract) ?? null;
   const withContract: HandState = {
     ...state,
     trump: { suit: trumpSuit, ineligible: null },
     contract,
     auctionRecord,
     declarerVulnerable,
+    ...(out !== null
+      ? {
+          hands: setSeat(state.hands, out, []),
+          seatsInPlay: setSeat(state.seatsInPlay ?? [true, true, true, true], out, false),
+        }
+      : {}),
   };
   // Honor any phase the def sequences between 'auction' and 'playing' (mirrors
   // advanceFromBidding). Bridge goes straight to 'playing'; the lookup keeps the
   // auction path from hard-coding that assumption.
   const idx = def.phaseSequence.indexOf('auction');
   const next = idx >= 0 ? def.phaseSequence[idx + 1] : undefined;
-  if (next === 'trumpSelection') return startKittyExchange(withContract, contract.declarer);
+  if (next === 'trumpSelection') {
+    // Bid Whist: the winner first names what the bid left open (the trump
+    // suit, or the direction of a no-trump bid), then takes the kitty.
+    if (def.auction?.declarerNames) {
+      return {
+        ...withContract,
+        maker: contract.declarer,
+        phase: {
+          kind: 'trumpSelection',
+          toAct: contract.declarer,
+          round: 1,
+          passes: [],
+          maker: contract.declarer,
+          awaitingDiscard: false,
+          namer: contract.declarer,
+          ...(contract.direction === undefined ? { names: 'direction' as const } : {}),
+          ...((state.kitty ?? []).length > 0 ? { kittyNext: true as const } : {}),
+        },
+      };
+    }
+    return startKittyExchange(withContract, contract.declarer);
+  }
   return next === 'passing' ? startPassing(def, withContract) : startPlaying(def, withContract);
 }
 
@@ -425,6 +518,12 @@ function startKittyExchange(state: HandState, declarer: SeatIndex): HandState {
       discards: kitty.length,
     },
   };
+}
+
+/** The contract once its winner has named the trump suit. */
+function namedTrump(contract: Contract, suit: StandardSuit): Contract {
+  const { trumpToName: _named, ...rest } = contract;
+  return { ...rest, strain: suit };
 }
 
 // ─── Trump selection (Euchre) ───────────────────────────────────────────────
@@ -460,10 +559,29 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
     if (left > 0) return { ...discarded, phase: { ...phase, discards: left } };
     return startPlaying(def, { ...discarded, phase: { ...phase, discards: 0, awaitingDiscard: false } });
   }
-  // Knockout Whist: the namer names any suit; there is no turned card.
-  if (phase.namer !== undefined && move.call.kind === 'name') {
-    const resolved: HandState = { ...state, trump: { ...state.trump, suit: move.call.suit, ineligible: null }, maker: move.seat };
-    return startPlaying(def, { ...resolved, phase: { ...phase, maker: move.seat } });
+  // Knockout Whist: the namer names any suit; there is no turned card. Bid
+  // Whist: the suit becomes the contract's strain, or (a no-trump bid) the
+  // direction is written onto the contract; then the kitty, if one waits.
+  if (phase.namer !== undefined && (move.call.kind === 'name' || move.call.kind === 'direction')) {
+    const named: HandState =
+      move.call.kind === 'name'
+        ? {
+            ...state,
+            trump: { ...state.trump, suit: move.call.suit, ineligible: null },
+            maker: move.seat,
+            ...(state.contract ? { contract: namedTrump(state.contract, move.call.suit) } : {}),
+          }
+        : { ...state, maker: move.seat, ...(state.contract ? { contract: { ...state.contract, direction: move.call.direction } } : {}) };
+    if (phase.kittyNext) return startKittyExchange(named, move.seat);
+    // A game that bids after trump is known (Wizard: the dealer names it when
+    // a Wizard is turned) goes on to its bidding; otherwise play starts.
+    if (def.bidding && def.phaseSequence.includes('bidding')) {
+      return {
+        ...named,
+        phase: { kind: 'bidding', bidder: def.bidding.firstBidder({ dealer: state.dealer }), bids: [null, null, null, null], hookForbidden: null },
+      };
+    }
+    return startPlaying(def, { ...named, phase: { ...phase, maker: move.seat } });
   }
   const turned = state.trump.flippedCard;
   if (!turned) {
@@ -514,6 +632,9 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
       };
       return startPlaying(def, { ...resolved, phase: { ...phase, maker: move.seat } });
     }
+    case 'direction':
+      // Only a namer names a direction (handled above); isLegalTrumpCall has already refused it here.
+      throw new InvalidMoveError('trumpCall: nothing to name a direction for', move as Move);
   }
 }
 
@@ -637,11 +758,19 @@ function performDiscard(def: GameDef, state: HandState, pass: PassingState): Han
 }
 
 function performPassSwap(def: GameDef, state: HandState, pass: PassingState): HandState {
-  // Receiver mapping is derived from direction.
+  // Receiver mapping is derived from direction. Left and right step past a
+  // seat that holds no cards (the empty chair of a three-player table), so
+  // the pass goes to the next player that way, never into the chair.
+  const holds = (s: SeatIndex): boolean => state.hands[s].length > 0;
+  const step = (passer: SeatIndex, by: 1 | 3): SeatIndex => {
+    let s = ((passer + by) % 4) as SeatIndex;
+    while (!holds(s) && s !== passer) s = ((s + by) % 4) as SeatIndex;
+    return s;
+  };
   const receiver = (passer: SeatIndex): SeatIndex => {
     switch (pass.direction) {
-      case 'left': return ((passer + 1) % 4) as SeatIndex;
-      case 'right': return ((passer + 3) % 4) as SeatIndex;
+      case 'left': return step(passer, 1);
+      case 'right': return step(passer, 3);
       case 'across': return ((passer + 2) % 4) as SeatIndex;
       case 'none':
       case 'discard': return passer;
@@ -679,7 +808,7 @@ function performPassSwap(def: GameDef, state: HandState, pass: PassingState): Ha
 
 // ─── Playing ────────────────────────────────────────────────────────────────
 
-function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card: Card }): HandState {
+function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card: Card; named?: Suit }): HandState {
   if (state.phase.kind !== 'playing') {
     throw new InvalidMoveError(`play: phase is ${state.phase.kind}, not playing`, move as Move);
   }
@@ -706,8 +835,21 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
   const newPlays: Play[] = [...state.phase.trick.plays, { seat: move.seat, card }];
   // The def's card ranking (Euchre's bowers); the default is the printed suit
   // and rank, so every other game resolves tricks exactly as before.
-  const ranking = def.ranking ?? STANDARD_RANKING;
-  const newLeadSuit = nextLeadSuit(state.phase.trick.leadSuit, card, ranking, state.trump.suit);
+  const ranking = rankingOf(def, state);
+  // A lead that names the suit to follow (Five Hundred's joker at no-trumps):
+  // the def lists the suits it may name, best first. A move that names none
+  // takes the first, so a rollout or a fallback never has to know the rule.
+  const nameable = state.phase.trick.plays.length === 0 ? (def.namedLead?.(state, move.seat, card) ?? null) : null;
+  let named: Suit | null = null;
+  if (nameable !== null && nameable.length > 0) {
+    named = move.named ?? nameable[0]!;
+    if (!nameable.includes(named)) {
+      throw new InvalidMoveError(`play: ${named} may not be named for ${card.id}`, move as Move);
+    }
+  } else if (move.named !== undefined) {
+    throw new InvalidMoveError(`play: ${card.id} names no suit here`, move as Move);
+  }
+  const newLeadSuit = named ?? nextLeadSuit(state.phase.trick.leadSuit, card, ranking, state.trump.suit);
 
   // Bridge: the opening lead (first play of the playing phase) exposes the
   // dummy. We stamp a single engine-owned `exposedSeat` so the projection /
@@ -772,9 +914,15 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
       return { ...preScoring, ...shown, phase: { kind: 'scoring', result } };
     }
 
+    // A hand that goes face up after the first trick (Five Hundred's open misère).
+    const faceUp =
+      state.completedTricks.length === 0 && state.contract != null
+        ? (def.auction?.exposedAfterFirstTrick?.(state.contract) ?? null)
+        : null;
     return {
       ...state,
       ...exposedOverride,
+      ...(faceUp !== null ? { exposedSeat: faceUp } : {}),
       hands: newHands,
       wonCards: newWonCards,
       trump: upd.trump,
@@ -834,13 +982,15 @@ function startPassing(def: GameDef, state: HandState): HandState {
   if (!def.passing) {
     throw new Error(`startPassing: ${def.id} has no passing protocol`);
   }
-  const direction = def.passing.direction(state.handNumber);
+  const direction = def.passing.direction(state.handNumber, state);
   if (direction === 'none') {
     return startPlaying(def, state);
   }
   // A seat dealt nothing (the empty chair of a three-player table) has
   // nothing to pass: it is committed with an empty selection from the start.
-  const selections = mapSeats(state.hands, (h) => (h.length > 0 ? null : []));
+  // So is a seat the def leaves out of this pass (`passers`).
+  const passers = def.passing.passers?.(state);
+  const selections = mapSeats(state.hands, (h, seat) => (h.length > 0 && (passers?.[seat] ?? true) ? null : []));
   const phase: HandPhase = {
     kind: 'passing',
     pass: {
@@ -884,7 +1034,7 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
   // the plain sum and no `aux` key is added.
   let cumulative = summed;
   let aux = match.aux;
-  let declared: readonly SeatIndex[] | undefined;
+  let declared: readonly SeatIndex[] | null | undefined;
   if (def.finalizeMatch) {
     const out = def.finalizeMatch({
       aux: match.aux,
@@ -912,13 +1062,15 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
   // A game that ends by elimination says so through finalizeMatch (Knockout
   // Whist); otherwise the score target decides.
   // A fixed-length match (Bridge (Teams)) ends after `targetScore` hands.
+  // `null` from finalizeMatch means "not over yet", whatever the scores say.
   const winners =
-    declared ??
-    (def.matchLength === 'hands'
-      ? state.handNumber >= match.targetScore
-        ? topSeats(def, cumulative)
-        : null
-      : matchWinners(def, cumulative, match.targetScore));
+    declared !== undefined
+      ? declared
+      : def.matchLength === 'hands'
+        ? state.handNumber >= matchHands(def, match.targetScore)
+          ? topSeats(def, cumulative)
+          : null
+        : matchWinners(def, cumulative, match.targetScore);
   return {
     ...match,
     cumulativeScores: cumulative,
@@ -931,21 +1083,24 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
 
 /** The seats at the best cumulative score (every tied seat co-wins). */
 function topSeats(def: GameDef, scores: SeatTuple<number>): readonly SeatIndex[] {
-  const best = def.lowScoreWins ? Math.min(...scores) : Math.max(...scores);
-  return SEATS.filter((i) => scores[i] === best);
+  // Only the seats that play: the empty chair of a three-player table sits on
+  // 0, which would otherwise be the best score of a low-score-wins game.
+  const seats = playingSeats(def);
+  const mine = seats.map((i) => scores[i]);
+  const best = def.lowScoreWins ? Math.min(...mine) : Math.max(...mine);
+  return seats.filter((i) => scores[i] === best);
 }
 
 function matchWinners(def: GameDef, scores: SeatTuple<number>, target: number): readonly SeatIndex[] | null {
   const someoneHit = scores.some((s) => s >= target);
   if (!someoneHit) return null;
-  const target_ = def.lowScoreWins ? Math.min(...scores) : Math.max(...scores);
   // Every seat tied at the extreme co-wins — there is no tiebreak or play-on.
   // For partnership games (Spades, Bridge) partners share a score by dual-write,
   // so a decisive hand returns that team's two seats. If BOTH teams cross the
   // target on the same hand with an equal top score, all four seats co-win rather
   // than the match continuing. (Undocumented in player copy; a deliberate
   // simplification of the generic winner rule.)
-  return SEATS.filter((i) => scores[i] === target_);
+  return topSeats(def, scores);
 }
 
 // ─── Helpers exposed to bots ────────────────────────────────────────────────

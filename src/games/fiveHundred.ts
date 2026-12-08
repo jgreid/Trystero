@@ -16,9 +16,17 @@
 // wins only by making a bid that takes it to the target (500): the
 // defenders' trick points stop at 490. A side at −500 loses.
 //
-// Not in v1: misère (the bidder plays alone for no tricks, its partner out of
-// the hand) and the joker leader naming a suit in no-trumps; a passed-out hand
-// scores nothing rather than being redealt (`applyMove` has no PRNG).
+// Misère (canonical-rules pass 2026-12-07): a bid to lose every trick at
+// no-trumps, alone; the partner's cards are set aside and that seat sits the
+// hand out. 250, above every seven and below every eight, and only after a
+// bid of seven. Open misère (500, between 10♦ and 10♥, any time) turns the
+// bidder's hand face up after the first trick. The defenders score nothing.
+// At no-trumps the joker's leader names the suit to follow, one not led
+// before (`namedLead`); in a misère a player void in the suit led must play it.
+//
+// Not here: a passed-out hand scores nothing rather than being redealt
+// (`applyMove` has no PRNG), and the contractor naming the joker's suit
+// before the first lead.
 
 import type { GameDef, SeatIndex } from '../core/types.js';
 import { intersectLegalMoves, mustFollowLeadWith } from '../modules/legalMoves.js';
@@ -33,6 +41,8 @@ import {
   FIVE_HUNDRED_REWARD_SHIFT,
   KITTY_SIZE,
   fiveHundredFinalize,
+  fiveHundredNamedLead,
+  jokerAtNoTrumps,
   fiveHundredScoring,
   fiveHundredSeatReward,
 } from '../modules/fiveHundred.js';
@@ -71,7 +81,8 @@ export const fiveHundred: GameDef = {
     };
   },
 
-  legalMoves: intersectLegalMoves(mustFollowLeadWith(FIVE_HUNDRED_RANKING)),
+  legalMoves: intersectLegalMoves(mustFollowLeadWith(FIVE_HUNDRED_RANKING), jokerAtNoTrumps),
+  namedLead: fiveHundredNamedLead,
 
   onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus }),
 
@@ -96,5 +107,5 @@ export const fiveHundred: GameDef = {
   },
 
   rulesText:
-    'Partnership trick-taker with 43 cards (5 to ace, the red 4s and a joker), ten each and three in the kitty; seats (0,2) vs (1,3). From the dealer’s left, each player bids how many tricks of the ten their side will take, 6 to 10, in spades, clubs, diamonds, hearts or no-trumps (ranked in that order), or passes; a pass is final. Each bid must be worth more than the last. The highest bidder picks up the kitty, discards three cards, and leads. The joker is the highest trump, then the jack of trump (right bower) and the jack of the same colour (left bower), which counts as a trump. In no-trumps the joker wins any trick it is played to, but may only be played when you have none of the suit led. Bids are worth 40 for 6♠, 20 more for each strain up and 100 more for each trick up (10 no-trumps = 520). Make your bid and score it (all ten tricks on a bid worth less than 250 scores 250); fail and lose it. The defenders score 10 for each trick they take. A side wins only by making a bid that takes it to 500: the defenders’ trick points stop at 490. A side at −500 loses. If everyone passes the hand is thrown in.',
+    'Partnership trick-taker with 43 cards (5 to ace, the red 4s and a joker), ten each and three in the kitty; seats (0,2) vs (1,3). From the dealer’s left, each player bids how many tricks of the ten their side will take, 6 to 10, in spades, clubs, diamonds, hearts or no-trumps (ranked in that order), or passes; a pass is final. Each bid must be worth more than the last. The highest bidder picks up the kitty, discards three cards, and leads. The joker is the highest trump, then the jack of trump (right bower) and the jack of the same colour (left bower), which counts as a trump. In no-trumps the joker wins any trick it is played to, but may only be played when you have none of the suit led; if you lead it you name the suit the others must follow, one that has not been led before. Misère is a bid to lose every trick at no-trumps, playing alone while your partner sits out: worth 250, it outranks every bid of seven and is outranked by every bid of eight, and may be bid only after someone has bid seven. Open misère is the same with your hand face up after the first trick: worth 500, it ranks between 10♦ and 10♥ and may be bid at any time. In a misère, a player with none of the suit led must play the joker, and the defenders score nothing. Bids are worth 40 for 6♠, 20 more for each strain up and 100 more for each trick up (10 no-trumps = 520). Make your bid and score it (all ten tricks on a bid worth less than 250 scores 250); fail and lose it. The defenders score 10 for each trick they take. A side wins only by making a bid that takes it to 500: the defenders’ trick points stop at 490. A side at −500 loses. If everyone passes the hand is thrown in.',
 };

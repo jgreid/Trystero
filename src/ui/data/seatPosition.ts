@@ -42,12 +42,15 @@ const THREE_POSITION: readonly SeatPosition[] = ['south', 'west', 'east'];
 export function passReceiver(
   passer: SeatIndex,
   direction: 'left' | 'right' | 'across' | 'none' | 'discard',
+  players: 3 | 4 = 4,
 ): SeatIndex {
   switch (direction) {
+    // A three-player table (Black Maria) passes round its three seats: the
+    // empty fourth chair is stepped over, as the engine does.
     case 'left':
-      return ((passer + 1) % 4) as SeatIndex;
+      return ((passer + 1) % players) as SeatIndex;
     case 'right':
-      return ((passer + 3) % 4) as SeatIndex;
+      return ((passer + players - 1) % players) as SeatIndex;
     case 'across':
       return ((passer + 2) % 4) as SeatIndex;
     case 'none':

@@ -22,18 +22,23 @@
 import type { CardRanking, Play, Suit, SeatIndex, ActiveTrick, Card } from '../core/types.js';
 import { isSpecialCard, STANDARD_RANKING } from '../core/types.js';
 
+/** Is `card` in the ranking's dead suit (it never wins and never sets the lead)? */
+const isDead = (card: Card, ranking: CardRanking, trumpSuit: Suit | null): boolean =>
+  ranking.nullSuit !== undefined && ranking.effectiveSuit(card, trumpSuit) === ranking.nullSuit;
+
 export function effectiveLeadSuit(
   plays: readonly Play[],
   rawLead: Suit | null,
   ranking: CardRanking = STANDARD_RANKING,
   trumpSuit: Suit | null = null,
 ): Suit | null {
-  if (rawLead && rawLead !== 'wizard' && rawLead !== 'jester') return rawLead;
+  if (rawLead && rawLead !== 'wizard' && rawLead !== 'jester' && rawLead !== ranking.nullSuit) return rawLead;
   // A LED wizard imposes no suit at all — followers may play anything and the
   // wizard wins outright, so there is never an "effective lead" to follow. Only
   // a led JESTER lets the first subsequent non-special card fix the suit.
   if (rawLead === 'wizard' || plays[0]?.card.suit === 'wizard') return null;
-  const firstNonSpecial = plays.find((p) => !isSpecialCard(p.card));
+  // A dead card (Bid Whist's jokers in no trump) fixes nothing either.
+  const firstNonSpecial = plays.find((p) => !isSpecialCard(p.card) && !isDead(p.card, ranking, trumpSuit));
   return firstNonSpecial ? ranking.effectiveSuit(firstNonSpecial.card, trumpSuit) : null;
 }
 
@@ -91,7 +96,7 @@ export function nextLeadSuit(
   ranking: CardRanking = STANDARD_RANKING,
   trumpSuit: Suit | null = null,
 ): Suit {
-  if (currentLead && currentLead !== 'wizard' && currentLead !== 'jester') {
+  if (currentLead && currentLead !== 'wizard' && currentLead !== 'jester' && currentLead !== ranking.nullSuit) {
     return currentLead;
   }
   // A led wizard never "fixes": the trick has no suit to follow for its entire
@@ -100,6 +105,8 @@ export function nextLeadSuit(
   // no void can be inferred.) A led jester still fixes on the first real card.
   if (currentLead === 'wizard') return 'wizard';
   if (isSpecialCard(card)) return currentLead ?? card.suit;
+  // A dead card led: the lead stays open until a live card is played.
+  if (isDead(card, ranking, trumpSuit)) return ranking.nullSuit!;
   return ranking.effectiveSuit(card, trumpSuit);
 }
 

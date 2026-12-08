@@ -124,7 +124,7 @@ export function Table({
   // Knockout Whist: a seat dealt no cards this hand is out.
   const isOut = (s: SeatIndex): boolean => hand.seatsInPlay !== undefined && !hand.seatsInPlay[s];
   const presenceAt = (seat: SeatIndex) => (presence ? { presence: presence[seat] } : {});
-  const hasBidding = gameId === 'ohHell' || gameId === 'wizard' || gameId === 'spades' || gameId === 'ninetyNine';
+  const hasBidding = GAMES[gameId].bidding !== undefined || gameId === 'ninetyNine';
   // Ninety-Nine: three players. The next two seats in turn sit left and
   // right, and north is the empty chair (not drawn).
   const players = GAMES[gameId].seatCount === 3 ? 3 : 4;
@@ -172,7 +172,7 @@ export function Table({
     hasBidding ? (
       <BidBadge bid={shownBids[s] ?? null} tricks={tricksWon[s]} variant={position === 'west' || position === 'east' ? 'compact' : 'wide'} {...bidFlags(s)} />
     ) : (
-      <StatText text={seatStat(goal, s)} lit={gameId === 'hearts' ? false : tricksWon[s] > 0} />
+      <StatText text={seatStat(goal, s)} lit={GAMES[gameId].lowScoreWins ? false : tricksWon[s] > 0} />
     );
 
   // Bridge: the exposed dummy sits face-up in its own seat once the opening

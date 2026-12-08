@@ -13,6 +13,7 @@ import { useCallExplainer } from '../hooks/useCallExplainer.js';
 import { teamOf } from '../../core/types.js';
 import { legalCalls, protocolLegalCalls, STRAIN_ORDER } from '../../modules/auction.js';
 import { SUIT_COLOR } from '../data/cardLabels.js';
+import { bidName } from '../data/auctionLedger.js';
 
 const STRAINS: readonly { readonly strain: Strain; readonly glyph: string }[] = [
   { strain: 'clubs', glyph: '♣' },
@@ -28,11 +29,23 @@ const STRAIN_WORD: Record<Strain, string> = {
 };
 
 const SEAT_LETTER = ['S', 'W', 'N', 'E'] as const;
-const callText = (c: Call): string =>
-  c.kind === 'pass' ? 'P' : c.kind === 'double' ? 'X' : c.kind === 'redouble' ? 'XX' : `${c.level}${STRAINS.find((s) => s.strain === c.strain)!.glyph}`;
+type BidLabel = (call: Extract<Call, { kind: 'bid' }>) => string;
+const callText = (c: Call, bidLabel?: BidLabel): string =>
+  c.kind === 'pass'
+    ? 'P'
+    : c.kind === 'double'
+      ? 'X'
+      : c.kind === 'redouble'
+        ? 'XX'
+        : c.misere
+          ? bidName(c)
+          : bidLabel
+            ? bidLabel(c)
+          : `${c.level}${STRAINS.find((s) => s.strain === c.strain)!.glyph}`;
 const strainColorOr = (c: Extract<Call, { kind: 'bid' }>): string =>
   c.strain === 'notrump' ? 'var(--t-gold-bright)' : SUIT_COLOR[c.strain as StandardSuit];
-const callKey = (c: Call): string => (c.kind === 'bid' ? `bid-${c.level}-${c.strain}` : c.kind);
+const callKey = (c: Call): string =>
+  c.kind === 'bid' ? (c.misere ? `misere-${c.misere}` : `bid-${c.level}-${c.strain}${c.direction ? `-${c.direction}` : ''}`) : c.kind;
 const glyphFor = (strain: Strain): string => STRAINS.find((s) => s.strain === strain)!.glyph;
 // Four-color glyphs so ♠ and ♣ never blur together on the small buttons; NT
 // keeps the panel's gold accent since it has no suit hue.
@@ -53,6 +66,8 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
   const phase = state.phase.kind === 'auction' ? state.phase : null;
   const [preview, setPreview] = useState<Call | null>(null);
   const describeBid = def.auction?.describeBid;
+  // A game whose bids name no suit (Pitch) prints them its own way, in one row.
+  const bidLabel = def.auction?.bidLabel;
   // The Bridge explainer is a lazy chunk: only Bridge asks for it.
   const describeCall = useCallExplainer(!describeBid);
   const previewMeaning = useMemo(() => {
@@ -70,18 +85,29 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
     if (i < 0) return null;
     const c = phase.calls[i]!;
     const text = describeBid ? (c.call.kind === 'bid' ? describeBid(c.call) : '') : describeCall?.(phase.calls, i, agreements, def.partnerships).text ?? '';
-    return text ? `${SEAT_LETTER[c.seat]} ${callText(c.call)}: ${text}` : null;
-  }, [describeBid, describeCall, phase, agreements, def.partnerships]);
+    return text ? `${SEAT_LETTER[c.seat]} ${callText(c.call, bidLabel)}: ${text}` : null;
+  }, [describeBid, describeCall, phase, agreements, def.partnerships, bidLabel]);
   // The grid and the bare calls, from the game's own call list.
   const layout = useMemo(() => {
     const universe = def.auction?.calls;
-    if (!universe) return { levels: BRIDGE_LEVELS, strains: STRAIN_ORDER, kinds: ALL_CALL_KINDS };
-    const bids = universe.filter((c): c is Extract<Call, { kind: 'bid' }> => c.kind === 'bid');
+    if (!universe) return { levels: BRIDGE_LEVELS, strains: STRAIN_ORDER, kinds: ALL_CALL_KINDS, extras: [] };
+    const all = universe.filter((c): c is Extract<Call, { kind: 'bid' }> => c.kind === 'bid');
+    // The grid is level by strain; a bid that is neither (Five Hundred's
+    // misère) gets a button of its own beside Pass.
+    const bids = all.filter((c) => !c.misere);
     return {
       levels: [...new Set(bids.map((c) => c.level))],
       strains: [...new Set(bids.map((c) => c.strain))],
       kinds: new Set(universe.map((c) => c.kind)),
+      extras: all.filter((c) => c.misere),
     };
+  }, [def.auction]);
+  // A game that prints its own bids: one row, or (several bids to a number,
+  // as in Bid Whist) a row for each number.
+  const labelRows = useMemo(() => {
+    const bids = (def.auction?.calls ?? []).filter((c): c is Extract<Call, { kind: 'bid' }> => c.kind === 'bid');
+    const levels = [...new Set(bids.map((c) => c.level))];
+    return levels.length === bids.length ? [bids] : levels.map((level) => bids.filter((c) => c.level === level));
   }, [def.auction]);
   const hoverProps = (call: Call) => ({
     onMouseEnter: () => setPreview(call),
@@ -93,15 +119,17 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
   const legalKeys = useMemo(() => {
     if (!phase || !def.partnerships) return new Set<string>();
     const side = teamOf(def.partnerships, seat);
-    const legal = def.auction ? protocolLegalCalls(def.auction, phase, side, def.partnerships) : legalCalls(phase, side, def.partnerships);
+    const legal = def.auction ? protocolLegalCalls(def.auction, phase, side, def.partnerships, state.houseRules) : legalCalls(phase, side, def.partnerships);
     return new Set(legal.map(callKey));
-  }, [phase, def, seat]);
+  }, [phase, def, seat, state.houseRules]);
 
   if (!phase) return null;
   const compact = layout.levels.some((l) => l >= 10);
   const sb = phase.standingBid;
+  // The standing bid as it was called (a Bid Whist bid carries its direction).
+  const lastBidCall = [...phase.calls].reverse().map((c) => c.call).find((c): c is Extract<Call, { kind: 'bid' }> => c.kind === 'bid');
   const doublingTag = phase.doubling === 'doubled' ? ' X' : phase.doubling === 'redoubled' ? ' XX' : '';
-  const contractLabel = sb ? `${sb.level}${glyphFor(sb.strain)}${doublingTag}` : '—';
+  const contractLabel = sb ? `${sb.misere ? bidName(sb) : bidLabel ? bidLabel(lastBidCall ?? { kind: 'bid', level: sb.level, strain: sb.strain }) : `${sb.level}${glyphFor(sb.strain)}`}${doublingTag}` : '—';
   const isLegal = (c: Call) => legalKeys.has(callKey(c));
 
   // About 40% shorter than they were (Jeff, 2026-12-05); on a touch screen they
@@ -141,7 +169,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
             {phase.calls.map((c, i) => (
               <span key={i} className="whitespace-nowrap">
                 {i > 0 && ' · '}
-                {SEAT_LETTER[c.seat]} <span style={{ color: c.call.kind === 'bid' ? strainColorOr(c.call) : 'var(--t-text-fade)' }}>{callText(c.call)}</span>
+                {SEAT_LETTER[c.seat]} <span style={{ color: c.call.kind === 'bid' ? strainColorOr(c.call) : 'var(--t-text-fade)' }}>{callText(c.call, bidLabel)}</span>
               </span>
             ))}
           </div>
@@ -154,6 +182,36 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         </div>
       )}
 
+      {bidLabel && labelRows.map((row, r) => (
+        <div key={r} className="flex items-center justify-center gap-1">
+          {row.map((call) => {
+            const enabled = isLegal(call);
+            const text = bidLabel(call);
+            return (
+              <button
+                key={callKey(call)}
+                type="button"
+                disabled={!enabled}
+                onClick={() => onCall(call)}
+                {...hoverProps(call)}
+                aria-label={`Bid ${text}${enabled ? '' : ' (not available)'}`}
+                className={btn(enabled)}
+                style={{
+                  background: 'transparent',
+                  color: enabled ? 'var(--t-gold-bright)' : 'var(--t-text-fade)',
+                  borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
+                  fontFamily: 'JetBrains Mono, monospace',
+                  fontSize: labelRows.length > 1 ? '0.85rem' : '1.05rem',
+                  minWidth: labelRows.length > 1 ? 104 : 46,
+                }}
+              >
+                {text}
+              </button>
+            );
+          })}
+        </div>
+      ))}
+      {!bidLabel && (
       <div className="flex flex-col gap-1">
         {layout.levels.map((level) => (
           <div key={level} className="flex items-center justify-center gap-1">
@@ -189,6 +247,36 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
           </div>
         ))}
       </div>
+      )}
+
+      {layout.extras.length > 0 && (
+        <div className="mt-1 flex items-center justify-center gap-2">
+          {layout.extras.map((call) => {
+            const enabled = isLegal(call);
+            const text = bidName(call);
+            return (
+              <button
+                key={callKey(call)}
+                type="button"
+                disabled={!enabled}
+                onClick={() => onCall(call)}
+                {...hoverProps(call)}
+                aria-label={`Bid ${text.toLowerCase()}${enabled ? '' : ' (not available)'}`}
+                className={btn(enabled)}
+                style={{
+                  background: 'transparent',
+                  color: enabled ? 'var(--t-gold-bright)' : 'var(--t-text-fade)',
+                  borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
+                  fontFamily: 'Outfit, sans-serif',
+                  minWidth: 64,
+                }}
+              >
+                {text}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="mt-1 flex items-center justify-center gap-2">
         {([
@@ -237,7 +325,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
           </>
         ) : (
           <span style={{ color: 'var(--t-text-fade)' }}>
-            {describeBid ? 'Point at a bid to see what it is worth.' : 'Point at a call to see what it would tell partner.'}
+            {bidLabel ? 'Point at a bid to see what it asks of you.' : describeBid ? 'Point at a bid to see what it is worth.' : 'Point at a call to see what it would tell partner.'}
           </span>
         )}
       </div>

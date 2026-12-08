@@ -21,7 +21,7 @@
 // imports allBotKits.ts instead, which installs every kit statically.
 //
 // Which kits a game needs is read from its GameDef, never its id: an auction
-// (Bridge-style unless `botHints.auctionStyle` says Five Hundred), and a
+// (Bridge-style unless `botHints.auctionStyle` says Five Hundred or Pitch), and a
 // bid-by-discard (`passing.bidOf`) or exact-bid card play.
 
 import type { Call, Card, GameDef, HandState, SeatIndex, TrumpCall } from '../core/types.js';
@@ -36,11 +36,15 @@ import type { DiscardChoice, SearchBudget } from './bidByDiscard.js';
 import type * as BridgeBidding from './bridgeBidder.js';
 import type * as FiveHundredBidding from './fiveHundredBidder.js';
 import type * as BidByDiscard from './bidByDiscard.js';
+import type * as PitchBot from './pitchBot.js';
+import type * as BidWhist from './bidWhistBot.js';
 
 interface Kits {
   readonly bridgeBidding: typeof BridgeBidding;
   readonly fiveHundred: typeof FiveHundredBidding;
   readonly bidByDiscard: typeof BidByDiscard;
+  readonly pitch: typeof PitchBot;
+  readonly bidWhist: typeof BidWhist;
 }
 
 export type BotKitName = keyof Kits;
@@ -49,9 +53,11 @@ const IMPORTERS: { readonly [K in BotKitName]: () => Promise<Kits[K]> } = {
   bridgeBidding: () => import('./bridgeBidder.js'),
   fiveHundred: () => import('./fiveHundredBidder.js'),
   bidByDiscard: () => import('./bidByDiscard.js'),
+  pitch: () => import('./pitchBot.js'),
+  bidWhist: () => import('./bidWhistBot.js'),
 };
 
-export const BOT_KIT_NAMES: readonly BotKitName[] = ['bridgeBidding', 'fiveHundred', 'bidByDiscard'];
+export const BOT_KIT_NAMES: readonly BotKitName[] = ['bridgeBidding', 'fiveHundred', 'bidByDiscard', 'pitch', 'bidWhist'];
 
 const loaded: { -readonly [K in BotKitName]?: Kits[K] } = {};
 const pending: { -readonly [K in BotKitName]?: Promise<Kits[K]> } = {};
@@ -60,7 +66,8 @@ const failed = new Set<BotKitName>();
 /** The kits `def`'s bots need, read from the def's shape. */
 export function botKitsFor(def: GameDef): readonly BotKitName[] {
   const kits: BotKitName[] = [];
-  if (def.auction) kits.push(def.botHints.auctionStyle === 'fiveHundred' ? 'fiveHundred' : 'bridgeBidding');
+  const style = def.botHints.auctionStyle;
+  if (def.auction) kits.push(style === 'fiveHundred' ? 'fiveHundred' : style === 'pitch' ? 'pitch' : style === 'bidWhist' ? 'bidWhist' : 'bridgeBidding');
   if (def.passing?.bidOf !== undefined || def.botHints.tacticianStyle === 'exactBid') kits.push('bidByDiscard');
   return kits;
 }
@@ -142,7 +149,7 @@ export function registerBotKits(kits: Partial<Kits>): void {
 /** Pass when it is legal, else the first legal call: never an accidental slam. */
 function fallbackCall({ state, def, seat }: BotContext): Call {
   if (state.phase.kind !== 'auction' || !def.auction || !def.partnerships) return { kind: 'pass' };
-  const legal = protocolLegalCalls(def.auction, state.phase, teamOf(def.partnerships, seat), def.partnerships);
+  const legal = protocolLegalCalls(def.auction, state.phase, teamOf(def.partnerships, seat), def.partnerships, state.houseRules);
   return legal.find((c) => c.kind === 'pass') ?? legal[0] ?? { kind: 'pass' };
 }
 
@@ -188,12 +195,36 @@ export function fiveHundredCall(ctx: BotContext): Call {
   return botKit('fiveHundred')?.fiveHundredCall(ctx) ?? fallbackCall(ctx);
 }
 
+/** Pitch's bid. */
+export function pitchCall(ctx: BotContext): Call {
+  return botKit('pitch')?.pitchCall(ctx) ?? fallbackCall(ctx);
+}
+
+/** Pitch's card: the kit's, or the first legal card while it loads. */
+export function pitchCard(ctx: BotContext, legal: readonly Card[]): Card {
+  return botKit('pitch')?.pitchCard(ctx, legal) ?? legal[0]!;
+}
+
 /** Five Hundred's kitty discard (one card of the three). */
 export function fiveHundredDiscard(state: HandState, seat: SeatIndex): TrumpCall {
   const kit = botKit('fiveHundred');
   if (kit) return kit.fiveHundredDiscard(state, seat);
   const first = legalTrumpCalls(state, seat)[0];
   if (!first) throw new Error('fiveHundredDiscard: not this seat\'s call');
+  return first;
+}
+
+/** Bid Whist's bid. */
+export function bidWhistCall(ctx: BotContext): Call {
+  return botKit('bidWhist')?.bidWhistCall(ctx) ?? fallbackCall(ctx);
+}
+
+/** Bid Whist after the auction: the trump suit or the direction, then the six discards. */
+export function bidWhistTrumpCall(ctx: BotContext): TrumpCall {
+  const kit = botKit('bidWhist');
+  if (kit) return kit.bidWhistTrumpCall(ctx);
+  const first = legalTrumpCalls(ctx.state, ctx.seat)[0];
+  if (!first) throw new Error('bidWhistTrumpCall: not this seat\'s call');
   return first;
 }
 

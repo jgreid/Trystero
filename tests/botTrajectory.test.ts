@@ -43,6 +43,14 @@
 // openings, five-card majors, Losing-Trick Count raises, 1NT invitations,
 // second calls in competition, slam tries; bench/bridge-dd-eval.ts). No other
 // row moved.
+// Re-recorded on purpose 2026-12-07: the Oh Hell and Wizard rows, when both
+// became a series of hands of changing size (hand 1 is ten cards in Oh Hell,
+// one in Wizard) and Oh Hell took the standard scoring.
+//
+// Re-recorded on purpose 2026-12-07: `fixtures whist forecaster` and the new
+// whist rows, when Whist became the partnership game; the old rows moved to
+// cutthroatWhist unchanged.
+//
 // Re-recorded on purpose 2026-12-06 (later): the fifteen bridge / bridgeImps
 // rows whose seats run the Bridge bidder, when it learned agreed-suit Blackwood,
 // Jacoby 2NT, splinters, the slam check, opener's second suits and jump
@@ -137,39 +145,39 @@ function trajectories(): Record<string, string> {
 }
 
 const GOLDEN: Record<string, string> = {
-  'fixtures sloppySeconds tactician': 'e7d47f4e',
-  'fixtures sloppySeconds random': '44536bdf',
-  'fixtures sloppySeconds saboteur+tactician': 'c5ebac72',
-  'fixtures sloppySeconds specialist': 'a7507eca',
-  'tournament sloppySeconds tactician': 'b3dc1cad',
-  'tournament sloppySeconds random': '8d06d0f2',
-  'tournament sloppySeconds saboteur': '67a0a459',
-  'tournament sloppySeconds specialist': '6a44a06a',
-  'ui sloppySeconds tactician': '22eb6aed',
-  'ui sloppySeconds random': 'fa92d5bf',
-  'ui sloppySeconds saboteur': 'c2b0f0c3',
-  'fixtures whist tactician': '4e9409c2',
-  'fixtures whist random': 'd15d9f2e',
-  'fixtures whist saboteur+tactician': '71fc14e0',
-  'fixtures whist specialist': '4e9409c2',
-  'tournament whist tactician': '7f1c2be2',
-  'tournament whist random': 'ab3e684e',
-  'tournament whist saboteur': '9260d569',
-  'tournament whist specialist': '7f1c2be2',
-  'ui whist tactician': '12c0e72e',
-  'ui whist random': '7ed31312',
-  'ui whist saboteur': '940bcd8f',
-  'fixtures ohHell tactician': 'f0b42a91',
-  'fixtures ohHell random': 'a3c616d5',
-  'fixtures ohHell saboteur+tactician': '6dde1f2c',
-  'fixtures ohHell specialist': 'f0b42a91',
-  'tournament ohHell tactician': '5488fe90',
-  'tournament ohHell random': '920afc4e',
-  'tournament ohHell saboteur': 'f3fd0b84',
-  'tournament ohHell specialist': '5488fe90',
-  'ui ohHell tactician': '69e09183',
-  'ui ohHell random': '0849e83a',
-  'ui ohHell saboteur': 'b18a2c40',
+  'fixtures sloppySeconds tactician': '5c4c5e2d',
+  'fixtures sloppySeconds random': '4290c924',
+  'fixtures sloppySeconds saboteur+tactician': 'cefd435a',
+  'fixtures sloppySeconds specialist': 'd9672a40',
+  'tournament sloppySeconds tactician': '53422115',
+  'tournament sloppySeconds random': 'e43bfcbe',
+  'tournament sloppySeconds saboteur': '94719117',
+  'tournament sloppySeconds specialist': '2f3bdf4b',
+  'ui sloppySeconds tactician': '2144c048',
+  'ui sloppySeconds random': '601dc8fe',
+  'ui sloppySeconds saboteur': '8ffb9fd3',
+  'fixtures cutthroatWhist tactician': '4e9409c2',
+  'fixtures cutthroatWhist random': 'd15d9f2e',
+  'fixtures cutthroatWhist saboteur+tactician': '71fc14e0',
+  'fixtures cutthroatWhist specialist': '4e9409c2',
+  'tournament cutthroatWhist tactician': '7f1c2be2',
+  'tournament cutthroatWhist random': 'ab3e684e',
+  'tournament cutthroatWhist saboteur': '9260d569',
+  'tournament cutthroatWhist specialist': '7f1c2be2',
+  'ui cutthroatWhist tactician': '12c0e72e',
+  'ui cutthroatWhist random': '7ed31312',
+  'ui cutthroatWhist saboteur': '940bcd8f',
+  'fixtures ohHell tactician': '4ab04a93',
+  'fixtures ohHell random': '0dd9f0f9',
+  'fixtures ohHell saboteur+tactician': '6c6a97d2',
+  'fixtures ohHell specialist': '4ab04a93',
+  'tournament ohHell tactician': 'ef75c9a2',
+  'tournament ohHell random': '762d92f8',
+  'tournament ohHell saboteur': '6ab6496c',
+  'tournament ohHell specialist': 'ef75c9a2',
+  'ui ohHell tactician': '2dff2518',
+  'ui ohHell random': '075b029e',
+  'ui ohHell saboteur': 'a1189caa',
   'fixtures hearts tactician': '9b1fb190',
   'fixtures hearts random': '67b71c7b',
   'fixtures hearts saboteur+tactician': '456e6f13',
@@ -181,17 +189,17 @@ const GOLDEN: Record<string, string> = {
   'ui hearts tactician': 'b37ba17f',
   'ui hearts random': '5fec520d',
   'ui hearts saboteur': '0256043b',
-  'fixtures wizard tactician': 'd77e6bd8',
-  'fixtures wizard random': 'c54280a2',
-  'fixtures wizard saboteur+tactician': '26ad5fce',
-  'fixtures wizard specialist': 'd77e6bd8',
-  'tournament wizard tactician': 'd44ec132',
-  'tournament wizard random': '613c1fb4',
-  'tournament wizard saboteur': '42090d75',
-  'tournament wizard specialist': 'd44ec132',
-  'ui wizard tactician': '65e09c30',
-  'ui wizard random': '0e1df1c9',
-  'ui wizard saboteur': '91e271f7',
+  'fixtures wizard tactician': 'a0a66717',
+  'fixtures wizard random': 'ce3b15ac',
+  'fixtures wizard saboteur+tactician': '2a0037d4',
+  'fixtures wizard specialist': 'a0a66717',
+  'tournament wizard tactician': '42ffb9ee',
+  'tournament wizard random': '42ffb9ee',
+  'tournament wizard saboteur': 'cde8fd36',
+  'tournament wizard specialist': '42ffb9ee',
+  'ui wizard tactician': 'bd8b2fa4',
+  'ui wizard random': '3a7c28da',
+  'ui wizard saboteur': '3a7c28da',
   'fixtures diminishingWhist tactician': 'db15ed37',
   'fixtures diminishingWhist random': 'be445f19',
   'fixtures diminishingWhist saboteur+tactician': 'b07610d9',
@@ -211,7 +219,7 @@ const GOLDEN: Record<string, string> = {
   'tournament spades random': '5fd2ecce',
   'tournament spades saboteur': 'a9996916',
   'tournament spades specialist': 'f5a497b2',
-  'ui spades tactician': '3f8d57d0',
+  'ui spades tactician': 'f4bf4ab7',
   'ui spades random': '84d03d07',
   'ui spades saboteur': '80d6a9a5',
   'fixtures bridge tactician': 'bfb9d3f9',
@@ -236,7 +244,21 @@ const GOLDEN: Record<string, string> = {
   'ui bridgeImps tactician': '8d948973',
   'ui bridgeImps random': 'e4345c0f',
   'ui bridgeImps saboteur': 'a6350340',
-  'fixtures whist forecaster': '1232e337',
+  'fixtures whist forecaster': '6ba9aa61',
+  // Whist as the classic partnership game, recorded 2026-12-07 when its
+  // default changed (canonical-rules review). The cutthroatWhist rows above
+  // are the old whist rows, hash for hash: the old game plays exactly as before.
+  'fixtures whist random': '481918a0',
+  'fixtures whist saboteur+tactician': '2a8be048',
+  'fixtures whist specialist': 'fd9ccaca',
+  'fixtures whist tactician': 'fd9ccaca',
+  'tournament whist random': '53cac442',
+  'tournament whist saboteur': '1894c162',
+  'tournament whist specialist': 'c8a6a7c2',
+  'tournament whist tactician': 'c8a6a7c2',
+  'ui whist random': '953378ab',
+  'ui whist saboteur': '40de4d60',
+  'ui whist tactician': 'e9a1697f',
   // Euchre (ROADMAP 6), recorded 2026-09-30 when the game shipped. The four
   // tournament rows coincide because the runner records only scores and
   // winners, and this seed's two-hand match to 2 pays the same team the same
@@ -281,17 +303,80 @@ const GOLDEN: Record<string, string> = {
   // Five Hundred, recorded 2026-12-05 when the game shipped; every row above
   // was unchanged by its engine seams (the joker, the kitty, the 6–10 auction)
   // and by void inference reading the effective suit.
-  'fixtures fiveHundred tactician': '22513879',
-  'fixtures fiveHundred random': '5ed09644',
+  'fixtures fiveHundred tactician': '7b17cd22',
+  'fixtures fiveHundred random': '25dfc7fd',
   'fixtures fiveHundred saboteur+tactician': '2371ecfd',
-  'fixtures fiveHundred specialist': '22513879',
+  'fixtures fiveHundred specialist': '7b17cd22',
   'tournament fiveHundred tactician': '5b250200',
   'tournament fiveHundred random': '6b761e5e',
   'tournament fiveHundred saboteur': '6b761e5e',
   'tournament fiveHundred specialist': '5b250200',
   'ui fiveHundred tactician': '559d898d',
-  'ui fiveHundred random': '6ce05947',
+  'ui fiveHundred random': 'd63f2f1b',
   'ui fiveHundred saboteur': '6a9ef8b5',
+  // Black Maria, recorded 2026-12-07 when the game shipped; every row above
+  // was unchanged by its engine seams (a pass that steps over the empty chair,
+  // house rules on the hand, winners among the playing seats only).
+  'fixtures blackMaria random': 'c95475e7',
+  'fixtures blackMaria saboteur+tactician': '758e3e3b',
+  'fixtures blackMaria specialist': '80b8a6af',
+  'fixtures blackMaria tactician': '80b8a6af',
+  'tournament blackMaria random': '7fe900dc',
+  'tournament blackMaria saboteur': 'f6742f1c',
+  'tournament blackMaria specialist': 'afd4d476',
+  'tournament blackMaria tactician': 'afd4d476',
+  'ui blackMaria random': '7e858c2e',
+  'ui blackMaria saboteur': 'b812fb9a',
+  'ui blackMaria tactician': 'e4fabc4e',
+  // Romanian Whist and Contract Whist, recorded 2026-12-07 when the games
+  // shipped. Romanian Whist's first hand is one card each, so drivers that
+  // differ only in card play coincide on it.
+  'fixtures contractWhist random': '14785550',
+  'fixtures contractWhist saboteur+tactician': 'efb9d800',
+  'fixtures contractWhist specialist': '97c00f03',
+  'fixtures contractWhist tactician': '97c00f03',
+  'fixtures romanianWhist random': '4daa60f7',
+  'fixtures romanianWhist saboteur+tactician': 'c69c5c14',
+  'fixtures romanianWhist specialist': 'c69c5c14',
+  'fixtures romanianWhist tactician': 'c69c5c14',
+  'tournament contractWhist random': '6e30d7f5',
+  'tournament contractWhist saboteur': 'c1fe5c3e',
+  'tournament contractWhist specialist': '5fd2369b',
+  'tournament contractWhist tactician': '5fd2369b',
+  'tournament romanianWhist random': '4997c87f',
+  'tournament romanianWhist saboteur': '4997c87f',
+  'tournament romanianWhist specialist': '2c0cfb18',
+  'tournament romanianWhist tactician': '2c0cfb18',
+  'ui contractWhist random': '246c97ff',
+  'ui contractWhist saboteur': '5c914a37',
+  'ui contractWhist tactician': 'b94e7092',
+  'ui romanianWhist random': '253b0aa2',
+  'ui romanianWhist saboteur': '253b0aa2',
+  'ui romanianWhist tactician': '1e11e501',
+  // Pitch (2026-12-07).
+  'fixtures pitch tactician': 'af6be21c',
+  'fixtures pitch random': '456d5bdc',
+  'fixtures pitch saboteur+tactician': '2bf32c3e',
+  'fixtures pitch specialist': 'af6be21c',
+  'tournament pitch tactician': 'dfa2d56a',
+  'tournament pitch random': '894ae600',
+  'tournament pitch saboteur': '894ae600',
+  'tournament pitch specialist': 'dfa2d56a',
+  'ui pitch tactician': '4cc0dbe4',
+  'ui pitch random': '088d632d',
+  'ui pitch saboteur': '85f17709',
+  // Bid Whist (2026-12-07).
+  'fixtures bidWhist tactician': '714c7b30',
+  'fixtures bidWhist random': '45972bc0',
+  'fixtures bidWhist saboteur+tactician': '2022cebb',
+  'fixtures bidWhist specialist': '714c7b30',
+  'tournament bidWhist tactician': '43ebaea4',
+  'tournament bidWhist random': '83e9eb28',
+  'tournament bidWhist saboteur': 'acbb2c32',
+  'tournament bidWhist specialist': '43ebaea4',
+  'ui bidWhist tactician': '2a10dc71',
+  'ui bidWhist random': '6004f100',
+  'ui bidWhist saboteur': 'd4da8328',
 };
 
 // ─── Every driver gives a bid-less bot the same hook-aware default (C4) ─────
@@ -327,7 +412,7 @@ describe('a bot without chooseBid, on the Oh Hell dealer seat, bids 1 in every d
   });
 
   it('the test fixtures', () => {
-    expect(bidsVia((s) => nextMove(ohHell, DEALER_BIDS_LAST, s, 3))).toEqual([1, 7, 0, 0]);
+    expect(bidsVia((s) => nextMove(ohHell, DEALER_BIDS_LAST, s, 3))).toEqual([1, 10, 0, 0]);
   });
 
   it('the local UI loop (useMatch → runBotRequest, in-thread or in the worker)', () => {
@@ -338,7 +423,7 @@ describe('a bot without chooseBid, on the Oh Hell dealer seat, bids 1 in every d
         if (!r.ok || !r.move) throw new Error('no move');
         return r.move;
       }),
-    ).toEqual([1, 7, 0, 0]);
+    ).toEqual([1, 10, 0, 0]);
   });
 
   it('the tournament runner (a bare 0 used to be rejected by the engine here)', () => {
@@ -371,7 +456,7 @@ describe('a bot without chooseBid, on the Oh Hell dealer seat, bids 1 in every d
     const hand = server.snapshot().hand!;
     // The dealer bid last, into a forbidden 0: the shared default bid 1.
     expect(hand.bids[hand.dealer]).toBe(1);
-    expect(hand.bids.reduce((a, b) => a! + b!, 0)).toBe(8);
+    expect(hand.bids.reduce((a, b) => a! + b!, 0)).toBe(11);
   });
 });
 

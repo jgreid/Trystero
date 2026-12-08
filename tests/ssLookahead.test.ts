@@ -60,8 +60,13 @@ describe('Sloppy Seconds lookahead', () => {
       wonCards: [[h(13)], [h(12)], [h(3)], []],
       phase: { ...base.phase, kind: 'playing', currentPlayer: 0, trick: { plays: [], leadSuit: null } } as HandState['phase'],
     };
-    expect(ssPotential(s, 1, mulberry32(1), 4, 3)).toBe(12 - (0 + 0 + 0) / 3);
-    // Seat 0 is first (credits nothing) and trails seat 1's 12 by a third of it.
-    expect(ssPotential(s, 0, mulberry32(1), 4, 3)).toBeCloseTo(0 - 12 / 3);
+    // Every other hand is raised to the 5-point floor (the published rule).
+    expect(ssPotential(s, 1, mulberry32(1), 4, 3)).toBe(12 - (5 + 5 + 5) / 3);
+    // Seat 0 is first (credits nothing, so scores the floor) and trails the others' mean.
+    expect(ssPotential(s, 0, mulberry32(1), 4, 3)).toBeCloseTo(5 - (12 + 5 + 5) / 3);
+    // House rule "a blank hand scores nothing": blanks stay at 0.
+    const old: HandState = { ...s, houseRules: { blankScoresNothing: true } };
+    expect(ssPotential(old, 1, mulberry32(1), 4, 3)).toBe(12 - (0 + 0 + 0) / 3);
+    expect(ssPotential(old, 0, mulberry32(1), 4, 3)).toBeCloseTo(0 - 12 / 3);
   });
 });

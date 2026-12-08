@@ -8,6 +8,7 @@
 // Outside SS, the commitment concept doesn't translate — Specialist defers
 // to Tactician for Whist / Oh Hell / Wizard / Hearts (matches v3.0).
 
+import { rankingOf } from '../core/types.js';
 import type { Card, Suit } from '../core/types.js';
 import { isStandardSuit, STANDARD_SUITS } from '../core/types.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
@@ -43,7 +44,7 @@ function ssSpecialistChoose(ctx: BotContext): Card {
   if (legal.length === 0) throw new Error('specialist: no legal moves');
   if (legal.length === 1) return legal[0]!;
 
-  const mem = computeTableMemory(state, def.ranking);
+  const mem = computeTableMemory(state, rankingOf(def, state));
   const player = state.hands[seat] ?? [];
   let targets = specialistTargets(player);
 

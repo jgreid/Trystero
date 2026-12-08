@@ -38,7 +38,8 @@ were removed; numbering starts at 3 so CHANGELOG references stay valid.*
   and hibernation, so a Worker restart no longer drops a live table.
 - CI is green on every job; the bench gate last ran by hand on 2026-12-05
   with all 23 rows on their baselines, and gained six rows for Knockout Whist,
-  Ninety-Nine and Five Hundred (29 rows, one CI job per game); the toolchain is
+  Ninety-Nine and Five Hundred, two for Black Maria, four for Romanian
+  Whist and Contract Whist, then two each for Pitch and Bid Whist (39 rows, one CI job per game); the toolchain is
   current (ESLint 10, Vite 8, Vitest 5, React 19, Tailwind 4, TypeScript 7,
   zod 4, Node 22/24).
 
@@ -429,12 +430,36 @@ game PR second.
 
 ## 8. Larger, deferred
 
+- **Bid Whist** — **shipped** 2026-12-07 (wire v12): the 54-card game as
+  pagat.com gives it. One round of bids, 3 to 7 uptown, downtown or no trump;
+  the bidder names trump (or the direction) and takes a kitty of six, which
+  is its first book; jokers are the top trumps and dead at no trump; books
+  over six or minus the bid, doubled at no trump; 7 wins and −7 loses. House
+  rules: no bids of three, downtown over uptown, defenders score. Open: a
+  match at 7 is about three hands (11 and 21 are offered); sporting the
+  kitty; the Boston bonus; bots that bid by the match score; the Tactician's
+  card play as bidder (the Forecaster beats it by more than a point a hand).
+- **Pitch (Setback)** — **shipped** 2026-12-07 (wire v11): the partnership
+  game as pagat.com gives it. One round of suitless bids (2, 3, 4, Smudge),
+  the dealer may steal and is stuck when all pass, the pitch names trump,
+  follow suit or trump, High-Low-Jack-Game, set back by the bid, out at 21
+  only on a made bid. House rules: Low to the holder, no dealer's steal. The
+  hand carries the match scores (`HandState.standing`), so the search bots
+  play to go out. Open: the off-jack and jokers (ten-point Pitch), cutthroat
+  for three, a tamer novice bidder (Random bids Smudge one time in five).
 - **Five Hundred** — **shipped** 2026-12-05 (wire v7): the auction where a
   pass is final, the kitty, the joker over the bowers, Avondale scoring, only
-  a made bid wins. Open: misère (the bidder plays alone; its partner sits the
-  hand out, which the unequal-deal seam could carry), the joker leader naming
-  a suit in no-trumps, and bidding to the match score (the bots see only the
-  hand, so they bid for the best hand score).
+  a made bid wins. Misère, open misère and the joker leader naming a suit at
+  no-trumps **shipped** 2026-12-07 (wire v10). Open: bidding to the match
+  score (the bots see only the hand, so they bid for the best hand score).
+- **Black Maria** — **shipped** 2026-12-07 (wire v9): the British Hearts for
+  three on Ninety-Nine's empty fourth chair. 51 cards, pass three to the
+  right, hearts 1 and the A♠ K♠ Q♠ 7 / 10 / 13. House rules: only the queen
+  counts, pass left, shooting the moon. Open: a match counted in deals (the
+  books' ending) rather than to a score.
+- **Romanian Whist and Contract Whist** — **shipped** 2026-12-07 on Oh Hell's
+  series pieces (a hand-count match, the hook). Open for Romanian Whist: the
+  streak bonuses and the blind or forehead one-card hands some tables play.
 - **Knockout Whist / variable seat count** — Phase 1 **shipped** (unequal
   deals, Knockout Whist at four, dog's life on; wire v5). Balance pass
   2026-12-05: a tie for most tricks turns trump (the tied seat that won a
@@ -478,8 +503,12 @@ game PR second.
   and the Strategist's bidding by simulation (+0.26 IMPs a board). Open: signals
   on discards and suit preference, simulation in competitive decisions
   (doubles, sacrifices), grand slams.
-  Open: matchpoints over the same field, a leaderboard (needs the Worker), a
-  streak, the DD table after play; sharing a player's own bid card with the
+  *Daily streak and friends boards shipped 2026-12-07:* the daily board keeps
+  a streak (playing counts, not winning; every 7 days in a row bank a rest day
+  that covers a missed one) and friends boards: start one, send the link, and
+  see each other's results on the day's deal once you've played it, plus a
+  Monday-to-Sunday IMP table (`DailyLeague` Durable Object).
+  Open: matchpoints over the same field, the DD table after play; sharing a player's own bid card with the
   other humans at a remote table (needs a wire field); personas at the
   player's own table (today only the field's tables use them); transfers and
   Stayman over 2NT, cue-bid control showing, Michaels / Unusual 2NT; the

@@ -1,10 +1,11 @@
 // Five Hundred's rules as pure pieces: the 43-card deck with the joker, the
-// joker-and-bowers ranking, the auction (bids of 6–10 tricks, a pass is
-// final), the Avondale bid values, the hand scoring and the match rule that
-// only a made bid can win. Wired together by games/fiveHundred.ts; nothing
+// joker-and-bowers ranking, the auction (bids of 6–10 tricks, misère and open
+// misère, a pass is final), the Avondale bid values, the joker's rules at
+// no-trumps, the hand scoring and the match rule that only a made bid can win. Wired together by games/fiveHundred.ts; nothing
 // here names the game to the engine.
 
 import type {
+  ActiveTrick,
   AuctionPhase,
   AuctionProtocol,
   Call,
@@ -16,6 +17,7 @@ import type {
   HandState,
   Level,
   MatchAux,
+  Misere,
   Partnerships,
   SeatedCall,
   SeatIndex,
@@ -23,7 +25,8 @@ import type {
   Strain,
   Suit,
 } from '../core/types.js';
-import { CROSS_TABLE, SEATS, isStandardSuit, teamOf } from '../core/types.js';
+import { CROSS_TABLE, SEATS, STANDARD_SUITS, isStandardSuit, teamOf } from '../core/types.js';
+import type { LegalMoveRule } from './legalMoves.js';
 import type { DeckConfig } from './deck.js';
 import { BOWER_RANKING } from './bowers.js';
 import type { ScoringStage } from './scoring.js';
@@ -54,8 +57,8 @@ export const JOKER_VALUE = 101;
  * Euchre's bowers plus the joker, the highest trump. In no-trumps the joker is
  * a suit of its own that wins like a trump: it may be played only when void in
  * the suit led (it follows nothing), and wins any trick it is played to. Led
- * in no-trumps it asks for no suit, so the others may play anything (a
- * simplification: at a real table the leader names a suit).
+ * in no-trumps its leader names the suit the others must follow
+ * (`fiveHundredNamedLead`).
  */
 export const FIVE_HUNDRED_RANKING: CardRanking = Object.freeze({
   effectiveSuit: (card: Card, trump: Suit | null): Suit =>
@@ -79,10 +82,45 @@ export function bidValue(level: number, strain: Strain): number {
 /** Making every trick on a bid worth less than this scores this instead (the slam). */
 export const SLAM_VALUE = 250;
 
-/** Every call, pass first, then 6♠ … 10NT in value order. */
+// Misère: a bid to lose every trick at no-trumps, playing alone (the partner
+// sits out). It is worth 250, ranks above every bid of seven and below every
+// bid of eight, and may be bid only once someone has bid seven. Open misère,
+// the same with the hand face up after the first trick, is worth 500, ranks
+// between 10♦ and 10♥, and may be bid at any time (pagat.com).
+export const MISERE_VALUE = 250;
+export const OPEN_MISERE_VALUE = 500;
+/** The two misère bids, as calls. `level`/`strain` only place them in the record; `misere` is what they are. */
+export const MISERE_CALL: Call = { kind: 'bid', level: 7, strain: 'notrump', misere: 'closed' };
+export const OPEN_MISERE_CALL: Call = { kind: 'bid', level: 10, strain: 'notrump', misere: 'open' };
+
+type BidLike = { readonly level: number; readonly strain: Strain; readonly misere?: Misere | undefined };
+
+/** What a bid is worth, misère included. */
+export function callValue(bid: BidLike): number {
+  if (bid.misere === 'closed') return MISERE_VALUE;
+  if (bid.misere === 'open') return OPEN_MISERE_VALUE;
+  return bidValue(bid.level, bid.strain);
+}
+
+/**
+ * Where a bid stands in the auction: a later bid must rank higher. Ordinary
+ * bids rank by value; misère sits just above 7NT (220) and open misère just
+ * above 10♦ (480), which is not where their values would put them.
+ */
+export function callRank(bid: BidLike): number {
+  if (bid.misere === 'closed') return bidValue(7, 'notrump') + 10;
+  if (bid.misere === 'open') return bidValue(10, 'diamonds') + 10;
+  return bidValue(bid.level, bid.strain);
+}
+
+/** Every call, pass first, then 6♠ … 10NT with the two misères where they rank. */
 export const FIVE_HUNDRED_CALLS: readonly Call[] = [
   { kind: 'pass' },
-  ...FIVE_HUNDRED_LEVELS.flatMap((level) => FIVE_HUNDRED_STRAINS.map((strain): Call => ({ kind: 'bid', level, strain }))),
+  ...[
+    ...FIVE_HUNDRED_LEVELS.flatMap((level) => FIVE_HUNDRED_STRAINS.map((strain): Call => ({ kind: 'bid', level, strain }))),
+    MISERE_CALL,
+    OPEN_MISERE_CALL,
+  ].sort((a, b) => (a.kind === 'bid' && b.kind === 'bid' ? callRank(a) - callRank(b) : 0)),
 ];
 
 /** Seats that have passed: a pass in Five Hundred puts the seat out of the auction. */
@@ -90,24 +128,34 @@ export function passedSeats(calls: readonly SeatedCall[]): ReadonlySet<SeatIndex
   return new Set(calls.filter((c) => c.call.kind === 'pass').map((c) => c.seat));
 }
 
-const standingValue = (phase: AuctionPhase): number =>
-  phase.standingBid ? bidValue(phase.standingBid.level, phase.standingBid.strain) : 0;
+const standingRank = (phase: AuctionPhase): number => (phase.standingBid ? callRank(phase.standingBid) : 0);
+
+/** Someone has bid at the seven level (or higher): misère may now be bid. */
+const sevenBid = (phase: AuctionPhase): boolean =>
+  phase.calls.some((c) => c.call.kind === 'bid' && (c.call.misere !== undefined || c.call.level >= 7));
 
 /**
  * Pass is always legal (the safety net relies on it); a bid must be one of the
- * 25 and worth more than the standing bid, from a seat still in the auction.
- * There are no doubles.
+ * 27 and rank above the standing bid, from a seat still in the auction.
+ * Misère needs a bid of seven before it. There are no doubles.
  */
 export function isLegalFiveHundredCall(phase: AuctionPhase, call: Call): boolean {
   switch (call.kind) {
     case 'pass':
       return true;
     case 'bid':
+      if (passedSeats(phase.calls).has(phase.toCall)) return false;
+      if (call.misere !== undefined) {
+        // Only the two canonical misère calls, so a record never holds a third spelling.
+        const canonical = call.misere === 'closed' ? MISERE_CALL : OPEN_MISERE_CALL;
+        if (canonical.kind !== 'bid' || call.level !== canonical.level || call.strain !== canonical.strain) return false;
+        if (call.misere === 'closed' && !sevenBid(phase)) return false;
+        return callRank(call) > standingRank(phase);
+      }
       return (
         FIVE_HUNDRED_LEVELS.includes(call.level) &&
         FIVE_HUNDRED_STRAINS.includes(call.strain) &&
-        !passedSeats(phase.calls).has(phase.toCall) &&
-        bidValue(call.level, call.strain) > standingValue(phase)
+        callRank(call) > standingRank(phase)
       );
     case 'double':
     case 'redouble':
@@ -140,7 +188,15 @@ export function deriveFiveHundredContract(calls: readonly SeatedCall[], partners
     if (c.call.kind !== 'bid') continue;
     const pair = partnerships[teamOf(partnerships, c.seat)];
     const partner = pair[0] === c.seat ? pair[1] : pair[0];
-    return { level: c.call.level, strain: c.call.strain, doubling: 'none', declarer: c.seat, dummy: partner, noDummy: true };
+    return {
+      level: c.call.level,
+      strain: c.call.strain,
+      doubling: 'none',
+      declarer: c.seat,
+      dummy: partner,
+      noDummy: true,
+      ...(c.call.misere ? { misere: c.call.misere } : {}),
+    };
   }
   return null;
 }
@@ -153,22 +209,80 @@ export const FIVE_HUNDRED_AUCTION: AuctionProtocol = {
   calls: FIVE_HUNDRED_CALLS,
   nextCaller: nextFiveHundredCaller,
   describeBid: (call) => {
+    if (call.misere === 'closed') {
+      return `Worth ${MISERE_VALUE}: lose every trick, playing alone at no-trumps (your partner sits out), or lose ${MISERE_VALUE}.`;
+    }
+    if (call.misere === 'open') {
+      return `Worth ${OPEN_MISERE_VALUE}: lose every trick, alone at no-trumps, with your hand face up after the first trick, or lose ${OPEN_MISERE_VALUE}.`;
+    }
     const value = bidValue(call.level, call.strain);
     const slam = value < SLAM_VALUE ? `, ${SLAM_VALUE} for all ten` : '';
     return `Worth ${value}${slam}: take ${call.level} of the 10 tricks or lose ${value}.`;
   },
-  // A bid names the tricks themselves (6 to 10), not tricks over a book.
-  contractTricks: (c) => ({ need: c.level, of: FIVE_HUNDRED_HAND_SIZE }),
+  // A bid names the tricks themselves (6 to 10), not tricks over a book; a misère needs none.
+  contractTricks: (c) => ({ need: c.misere ? 0 : c.level, of: FIVE_HUNDRED_HAND_SIZE }),
+  // A misère bidder plays alone: the partner's cards are set aside.
+  sitsOut: (c) => (c.misere ? c.dummy : null),
+  // An open misère goes face up after the first trick.
+  exposedAfterFirstTrick: (c) => (c.misere === 'open' ? c.declarer : null),
+};
+
+// ─── The joker at no-trumps ─────────────────────────────────────────────────
+
+const ledSuits = (state: HandState): ReadonlySet<Suit> =>
+  new Set(state.completedTricks.map((t) => t.leadSuit).filter((x): x is Suit => x !== null));
+
+/**
+ * The suits a seat may name by leading the joker at no-trumps (misère
+ * included): any suit not led before, the leader's longest first (it draws
+ * that suit's high cards and the leader plays on in it). Null for any other
+ * card or contract.
+ */
+export function fiveHundredNamedLead(state: HandState, seat: SeatIndex, card: Card): readonly Suit[] | null {
+  if (!isJoker(card) || state.trump.suit !== null || !state.contract) return null;
+  const led = ledSuits(state);
+  const held = (suit: Suit): readonly Card[] => state.hands[seat].filter((c) => c.suit === suit);
+  return STANDARD_SUITS.filter((s) => !led.has(s)).sort(
+    (a, b) =>
+      held(b).length - held(a).length ||
+      Math.max(0, ...held(b).map((c) => c.rank)) - Math.max(0, ...held(a).map((c) => c.rank)),
+  );
+}
+
+const activeTrick = (state: HandState): ActiveTrick | null => (state.phase.kind === 'playing' ? state.phase.trick : null);
+
+/**
+ * The joker's rules at no-trumps, on top of following suit:
+ *  - led, it must name a suit not led before; once all four have been led it
+ *    may be led only to the last trick;
+ *  - in a misère, a player with none of the suit led must play it.
+ */
+export const jokerAtNoTrumps: LegalMoveRule = (state, seat) => {
+  const hand = state.hands[seat];
+  const trick = activeTrick(state);
+  if (state.trump.suit !== null || !state.contract || !trick) return hand;
+  const joker = hand.find(isJoker);
+  if (!joker) return hand;
+  if (trick.plays.length === 0) {
+    if (hand.length > 1 && (fiveHundredNamedLead(state, seat, joker) ?? []).length === 0) {
+      return hand.filter((c) => !isJoker(c));
+    }
+    return hand;
+  }
+  if (state.contract.misere && trick.leadSuit !== null && !hand.some((c) => c.suit === trick.leadSuit)) return [joker];
+  return hand;
 };
 
 // ─── Scoring ────────────────────────────────────────────────────────────────
 
 export const FIVE_HUNDRED_PARTNERS: Partnerships = CROSS_TABLE;
 
-const tricksOf = (state: HandState, seat: SeatIndex): number => Math.floor(state.wonCards[seat].length / 4);
+/** Tricks a seat won. Counted from the tricks themselves: a misère is played three-handed, so a trick is not always four cards. */
+const tricksOf = (state: HandState, seat: SeatIndex): number => state.completedTricks.filter((t) => t.winner === seat).length;
 
-/** What the contracting side scores for taking `tricks` on `contract`: the bid (or the slam), or minus the bid. */
-export function contractScore(contract: Pick<Contract, 'level' | 'strain'>, tricks: number): number {
+/** What the contracting side scores for taking `tricks` on `contract`: the bid (or the slam), or minus the bid. A misère is made by taking none. */
+export function contractScore(contract: Pick<Contract, 'level' | 'strain' | 'misere'>, tricks: number): number {
+  if (contract.misere) return tricks === 0 ? callValue(contract) : -callValue(contract);
   const value = bidValue(contract.level, contract.strain);
   if (tricks < contract.level) return -value;
   return tricks === 10 && value < SLAM_VALUE ? SLAM_VALUE : value;
@@ -184,7 +298,8 @@ export function fiveHundredHandScores(state: HandState): { makers: number; defen
   const makerTricks = tricksOf(state, c.declarer) + tricksOf(state, c.dummy);
   return {
     makers: contractScore(c, makerTricks),
-    defenders: DEFENDER_TRICK_POINTS * (10 - makerTricks),
+    // The defenders of a misère score nothing either way.
+    defenders: c.misere ? 0 : DEFENDER_TRICK_POINTS * (10 - makerTricks),
     makerTricks,
   };
 }
@@ -212,11 +327,12 @@ export const fiveHundredScoring: ScoringStage = (acc, state) => {
       declarer: c.declarer,
       level: c.level,
       strain: c.strain,
-      bidValue: bidValue(c.level, c.strain),
-      teamTricks: makers ? scored.makerTricks : 10 - scored.makerTricks,
+      bidValue: callValue(c),
+      ...(c.misere ? { misere: c.misere } : {}),
+      teamTricks: makers ? scored.makerTricks : state.completedTricks.length - scored.makerTricks,
       tricks: tricksOf(state, seat),
       made: scored.makers > 0,
-      slam: makers && scored.makerTricks === 10 && bidValue(c.level, c.strain) < SLAM_VALUE,
+      slam: !c.misere && makers && scored.makerTricks === 10 && bidValue(c.level, c.strain) < SLAM_VALUE,
       points,
     };
   }

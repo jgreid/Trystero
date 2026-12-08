@@ -30,8 +30,13 @@ interface HandFanProps {
   readonly confirm?: boolean;
 }
 
+const NO_CARDS: readonly Card[] = [];
+
 export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel, confirm = false }: HandFanProps) {
-  const hand = state.hands[viewerSeat];
+  // A blind bid still on offer (Spades' blind nil): the viewer has not looked,
+  // so the cards stay face down here too (a remote seat is not even sent them).
+  const unseen = state.blind?.open[viewerSeat] === true;
+  const hand = unseen ? NO_CARDS : state.hands[viewerSeat];
   const sorted = useMemo(() => sortHandForDisplay(hand), [hand]);
 
   const legalIds = useMemo(() => {
@@ -66,7 +71,7 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
         className="text-center text-xs"
         style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
       >
-        Hand played out
+        {unseen ? 'Your cards are face down until you decide' : 'Hand played out'}
       </div>
     );
   }

@@ -118,7 +118,8 @@ export function PlayingCard({
     centerColor = '#7a7f96';
   } else {
     background = '#f4ede0';
-    color = IS_RED[card.suit] ? '#8b1a1a' : '#1a1a1a';
+    // Of two jokers the little one is the black one.
+    color = IS_RED[card.suit] && !(card.suit === 'joker' && card.rank === 16) ? '#8b1a1a' : '#1a1a1a';
     borderColor = highlighted ? 'var(--t-gold)' : '#d8cfb8';
     cornerLabel = rankLabel(card);
     centerSym = SUIT_SYM[card.suit];

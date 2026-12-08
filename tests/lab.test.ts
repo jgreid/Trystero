@@ -2,7 +2,7 @@
 // bot, a small end-to-end report, determinism and report comparison.
 import { describe, expect, it } from 'vitest';
 import { randomBot, tacticianBot } from '../src/bots/index.js';
-import { hearts, ohHell, spades, whist } from '../src/games/index.js';
+import { hearts, ohHell, spades, cutthroatWhist } from '../src/games/index.js';
 import {
   compareReports,
   estimate,
@@ -39,7 +39,7 @@ describe('estimate', () => {
 
 describe('handCredit', () => {
   it('splits a hand among the seats at the best score', () => {
-    expect(handCredit(whist, withScores([3, 5, 5, 0]))).toEqual([0, 0.5, 0.5, 0]);
+    expect(handCredit(cutthroatWhist, withScores([3, 5, 5, 0]))).toEqual([0, 0.5, 0.5, 0]);
     expect(handCredit(hearts, withScores([0, 13, 4, 9]))).toEqual([1, 0, 0, 0]);
   });
 
@@ -61,29 +61,29 @@ describe('positionFromDealer', () => {
 
 describe('noisy', () => {
   it('plays a random legal card about epsilon of the time, the bot otherwise', () => {
-    const state = dealHand(whist, makeMatch(whist), mulberry32(3));
+    const state = dealHand(cutthroatWhist, makeMatch(cutthroatWhist), mulberry32(3));
     if (state.phase.kind !== 'playing') throw new Error('Whist deals into play');
     const seat = state.phase.currentPlayer;
-    const legal = whist.legalMoves(state, seat).map((c) => c.id);
-    const own = tacticianBot.chooseCard({ state, def: whist, seat, rng: mulberry32(1) }).id;
+    const legal = cutthroatWhist.legalMoves(state, seat).map((c) => c.id);
+    const own = tacticianBot.chooseCard({ state, def: cutthroatWhist, seat, rng: mulberry32(1) }).id;
     const never = noisy(tacticianBot, 0);
     const always = noisy(tacticianBot, 1);
     expect(always.id).toBe('tactician~1');
-    expect(never.chooseCard({ state, def: whist, seat, rng: mulberry32(9) }).id).toBe(own);
+    expect(never.chooseCard({ state, def: cutthroatWhist, seat, rng: mulberry32(9) }).id).toBe(own);
     const picks = new Set<string>();
     const rng = mulberry32(11);
-    for (let i = 0; i < 200; i++) picks.add(always.chooseCard({ state, def: whist, seat, rng }).id);
+    for (let i = 0; i < 200; i++) picks.add(always.chooseCard({ state, def: cutthroatWhist, seat, rng }).id);
     for (const p of picks) expect(legal).toContain(p);
     expect(picks.size).toBe(legal.length);
   });
 });
 
 describe('runLab', () => {
-  const report = runLab(whist, { field: tacticianBot, ladder: [randomBot, tacticianBot] }, TINY);
+  const report = runLab(cutthroatWhist, { field: tacticianBot, ladder: [randomBot, tacticianBot] }, TINY);
 
   it('fills every section with the sample sizes asked for', () => {
     expect(report.schema).toBe('trystero-lab/1');
-    expect(report.game).toBe('whist');
+    expect(report.game).toBe('cutthroatWhist');
     expect(report.fairShare).toBe(0.25);
     expect(report.skill.map((s) => s.bot)).toEqual(['Random', 'Tactician']);
     for (const s of report.skill) expect(s.share.n).toBe(TINY.skillHands);
@@ -115,7 +115,7 @@ describe('runLab', () => {
   });
 
   it('is a pure function of its inputs', () => {
-    const again = runLab(whist, { field: tacticianBot, ladder: [randomBot, tacticianBot] }, TINY);
+    const again = runLab(cutthroatWhist, { field: tacticianBot, ladder: [randomBot, tacticianBot] }, TINY);
     const { wallMs: _a, ...x } = report;
     const { wallMs: _b, ...y } = again;
     expect(y).toEqual(x);
@@ -129,14 +129,14 @@ describe('runLab', () => {
 
   it('renders a Markdown table', () => {
     const md = renderReport(report);
-    expect(md).toContain('### Whist');
+    expect(md).toContain('### Cutthroat Whist');
     expect(md).toContain('| Forced plays |');
     expect(md).toContain('fair share 25.0%');
   });
 });
 
 describe('compareReports', () => {
-  const base = runLab(whist, { field: tacticianBot, ladder: [tacticianBot] }, TINY);
+  const base = runLab(cutthroatWhist, { field: tacticianBot, ladder: [tacticianBot] }, TINY);
 
   it('finds nothing between a report and itself', () => {
     expect(compareReports(base, base)).toEqual([]);
@@ -152,7 +152,7 @@ describe('compareReports', () => {
   });
 
   it('a real rule change shows up: Random vs Tactician as the field', () => {
-    const other = runLab(whist, { field: randomBot, ladder: [tacticianBot] }, TINY);
+    const other = runLab(cutthroatWhist, { field: randomBot, ladder: [tacticianBot] }, TINY);
     expect(compareReports(base, other, 2).length).toBeGreaterThan(0);
   });
 });
