@@ -1,4 +1,4 @@
-// The seat card (4.0 step 4): tap a seat's name at the table to see who sits
+// The seat card (3.1 redesign step 4): tap a seat's name at the table to see who sits
 // there, how that bot plays, and what the seat has shown this hand — its
 // calls or bid, the cards it has played, the suits it is out of — with its
 // match score. In Bridge it also opens the seat's bid card. Words come from

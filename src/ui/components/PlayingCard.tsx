@@ -45,7 +45,7 @@ export interface PlayingCardProps {
   readonly onClick?: (card: Card) => void;
   readonly disabled?: boolean;
   readonly highlighted?: boolean;
-  /** Tap-then-confirm (4.0): this card is raised, and the next tap plays it. */
+  /** Tap-then-confirm (3.1 redesign): this card is raised, and the next tap plays it. */
   readonly pressed?: boolean;
   readonly dimmed?: boolean;
   readonly size?: CardSize;

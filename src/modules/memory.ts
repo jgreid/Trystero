@@ -7,7 +7,7 @@
 // led, S is permanently void in leadSuit. Strongest inference standard
 // trick-taking rules permit.
 //
-// Special-card handling (post-v3.0 bug B19 fix): wizard/jester plays are
+// Special-card handling (post-artifact bug B19 fix): wizard/jester plays are
 // skipped during counting and never imply voids — they're always legal off
 // any suit. Wizard/jester suits aren't keys in voids/remainingBySuit (we only
 // track the four real suits).

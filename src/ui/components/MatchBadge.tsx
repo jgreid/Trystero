@@ -76,7 +76,7 @@ export function MatchBadge({
       {lowScoreWins && (
         <span
           className="ml-2 italic"
-          style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}
+          style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}
         >
           (low score wins)
         </span>

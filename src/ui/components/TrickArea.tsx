@@ -54,7 +54,7 @@ interface TrickAreaProps {
   readonly viewerSeat?: SeatIndex;
   /** Players at the table: 3 lays the trick out south / west / east (Ninety-Nine). */
   readonly players?: 3 | 4;
-  /** Learn density (4.0): the seat whose card is winning the trick so far, marked "winning". */
+  /** Learn density (3.1 redesign): the seat whose card is winning the trick so far, marked "winning". */
   readonly winning?: SeatIndex | null;
 }
 
@@ -141,7 +141,7 @@ export function TrickArea({
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5">
           <div
             className="text-xs"
-            style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
+            style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
           >
             Previous trick
           </div>
@@ -158,7 +158,7 @@ export function TrickArea({
                   <div
                     className="text-xs"
                     style={{
-                      color: isWinner ? 'var(--t-gold-bright)' : 'var(--t-text-fade)',
+                      color: isWinner ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
                       fontFamily: 'Outfit, sans-serif',
                       fontWeight: isWinner ? 700 : 500,
                     }}
@@ -209,7 +209,7 @@ function ResolvedTrickView({
   readonly players: 3 | 4;
 }) {
   const leadSeat = resolved.plays.length > 0 ? resolved.plays[0]!.seat : null;
-  // 4.0 "moments": the winning card lifts as the trick resolves, then near
+  // 3.1 redesign "moments": the winning card lifts as the trick resolves, then near
   // the end of the hold every card slides toward the winner's seat (theme.css
   // .t-trick-win / .t-trick-scoop; reduced motion makes both instant).
   const toward = SCOOP[seatPositionOf(resolved.winner, viewerSeat, players)];
@@ -250,7 +250,7 @@ function ResolvedTrickView({
               {!isWinner && isLead && (
                 <div
                   className="text-xs font-semibold"
-                  style={{ color: 'var(--t-text-fade)', letterSpacing: '0.08em' }}
+                  style={{ color: 'var(--t-text-muted)', letterSpacing: '0.08em' }}
                 >
                   Led
                 </div>
@@ -258,7 +258,7 @@ function ResolvedTrickView({
               {!isWinner && !isLead && isTrumpCard && (
                 <div
                   className="text-xs font-semibold"
-                  style={{ color: 'var(--t-text-fade)', letterSpacing: '0.08em' }}
+                  style={{ color: 'var(--t-text-muted)', letterSpacing: '0.08em' }}
                 >
                   Trump
                 </div>
@@ -282,7 +282,7 @@ function ResolvedTrickView({
         </span>
         <span
           style={{
-            color: 'var(--t-text-dim)',
+            color: 'var(--t-text-muted)',
             fontSize: '1rem',
             fontFamily: 'Outfit, sans-serif',
           }}
@@ -295,7 +295,7 @@ function ResolvedTrickView({
             fontSize: '1rem',
             color: explainTrickWinner(resolved, trumpSuit) === 'trump'
               ? 'var(--t-gold)'
-              : 'var(--t-text-fade)',
+              : 'var(--t-text-muted)',
             fontFamily: 'Outfit, sans-serif',
             letterSpacing: '0.08em',
           }}
@@ -361,7 +361,7 @@ function CenterStatus({
   );
 }
 
-// The trump / hearts-broken / SS-ineligible strip moved to the goal bar (4.0 step 2).
+// The trump / hearts-broken / SS-ineligible strip moved to the goal bar (3.1 redesign step 2).
 
 /** Plain-English reason the winning card took the trick. */
 function explainTrickWinner(t: CompletedTrick, trumpSuit: Suit | null): string {

@@ -31,7 +31,7 @@ interface WelcomeModalProps {
   /** The name the friends will see (R23), with its setter; shown beside "Play online". */
   readonly remoteName?: string;
   readonly onChangeRemoteName?: (name: string) => void;
-  /** The match in progress, for the home screen's Continue card (4.0). */
+  /** The match in progress, for the home screen's Continue card (3.1 redesign). */
   readonly resume?: { readonly title: string; readonly detail: string; readonly onContinue: () => void };
   /** Start a game in Learn mode from its tile. */
   readonly onLearn?: (id: GameId) => void;

@@ -641,7 +641,7 @@ interface RemoteBoardProps {
   readonly takeBack: TakeBackStatus | null;
   readonly onRequestTakeBack: () => void;
   readonly onAnswerTakeBack: (accept: boolean) => void;
-  /** 4.0 table settings: density for this game and tap-then-confirm. */
+  /** 3.1 redesign table settings: density for this game and tap-then-confirm. */
   readonly tableHelp: { readonly density: Density | null; readonly confirm: boolean };
 }
 
@@ -707,7 +707,7 @@ function RemoteBoard({
   // Nothing can be played while the socket is down, a move is unconfirmed,
   // the match is over or the finished trick is still on the felt.
   const tableFree = connected && !inFlight && !matchOver && !trickHoldActive;
-  // The decision tray (4.0): on the felt at lg and above (inert while the
+  // The decision tray (3.1 redesign): on the felt at lg and above (inert while the
   // socket is down, as the dock's controls are), above the hand below it.
   const remotePickers = (
     <PhasePickers
@@ -789,7 +789,7 @@ function RemoteBoard({
                     // was sent and the server's answer is what we wait for.
                     <p
                       className="flex flex-wrap items-center justify-center gap-2 text-xs uppercase tracking-widest"
-                      style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
+                      style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
                     >
                       {queued
                         ? 'will send when reconnected'
@@ -905,7 +905,7 @@ function WaitingPanel({
         {headline}
       </p>
       {remoteUrl === '' ? (
-        <p className="mt-3 max-w-prose" style={{ color: 'var(--t-text-fade)' }}>
+        <p className="mt-3 max-w-prose" style={{ color: 'var(--t-text-muted)' }}>
           No room URL set. Open Settings → Network to create a match (with bot
           seats, so you can play immediately) or paste a room URL,
           e.g. <Code>ws://127.0.0.1:8787/match/whist/test/ws</Code>.
@@ -953,7 +953,7 @@ function WaitingPanel({
                 const tag = p === 'bot' ? 'bot' : p === 'empty' ? 'open' : p === 'away' ? 'away' : 'here';
                 return (
                   <li key={i} className="flex items-center justify-between px-3 py-2" style={{ borderColor: 'var(--t-border-soft)' }}>
-                    <span style={{ color: p === 'empty' ? 'var(--t-text-fade)' : 'var(--t-text)', fontStyle: p === 'empty' ? 'italic' : 'normal' }}>
+                    <span style={{ color: p === 'empty' ? 'var(--t-text-muted)' : 'var(--t-text)', fontStyle: p === 'empty' ? 'italic' : 'normal' }}>
                       {who}
                     </span>
                     <span className="text-xs uppercase tracking-widest" style={muted}>
@@ -999,7 +999,7 @@ function WaitingPanel({
             {name === '' ? 'set name' : 'rename'}
           </button>
           {name === '' && (
-            <span className="text-xs italic" style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}>
+            <span className="text-xs italic" style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}>
               The others will see &quot;Seat N&quot; until you set one.
             </span>
           )}
@@ -1101,7 +1101,7 @@ function Diagnostics({
     <details className="mt-6">
       <summary
         className="cursor-pointer text-xs uppercase tracking-widest"
-        style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
+        style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
       >
         connection details
       </summary>
@@ -1418,7 +1418,7 @@ function Row({
 }): JSX.Element {
   return (
     <div className="flex items-baseline justify-between gap-4 py-1">
-      <span style={{ color: 'var(--t-text-fade)', letterSpacing: '0.06em' }}>{label}</span>
+      <span style={{ color: 'var(--t-text-muted)', letterSpacing: '0.06em' }}>{label}</span>
       <span style={{ color: color ?? 'var(--t-text)' }}>{value}</span>
     </div>
   );

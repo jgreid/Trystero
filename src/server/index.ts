@@ -1,4 +1,4 @@
-// In-process reference implementation of the Stage 3 protocol.
+// In-process reference implementation of the wire protocol (STAGE3_PROTOCOL.md).
 //
 // Holds a server-authoritative match + supports four wire-format clients.
 // Useful as: (a) end-to-end validation that wire/* composes correctly,

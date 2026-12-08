@@ -1,4 +1,4 @@
-// The goal bar (Trystero 4.0, step 2): one line above the felt that says what
+// The goal bar (the 3.1 redesign, step 2): one line above the felt that says what
 // the viewer is trying to do this hand, how they are doing (pips toward a
 // trick target), and whose move it is. The words come from `goalLine`; the
 // bar only lays them out. It replaces the felt's old scattered status (the

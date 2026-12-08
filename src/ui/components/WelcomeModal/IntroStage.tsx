@@ -90,7 +90,7 @@ export function IntroStage({
           onClick={onBack}
           className="t-hover-text min-h-11 rounded-sm px-2 py-1 text-xs uppercase tracking-widest transition-colors"
           style={{
-            color: 'var(--t-text-fade)',
+            color: 'var(--t-text-muted)',
             fontFamily: 'Outfit, sans-serif',
             letterSpacing: '0.08em',
           }}
@@ -100,7 +100,7 @@ export function IntroStage({
         <span
           className="text-xs uppercase tracking-widest"
           style={{
-            color: 'var(--t-text-fade)',
+            color: 'var(--t-text-muted)',
             fontFamily: 'JetBrains Mono, monospace',
           }}
         >
@@ -162,7 +162,7 @@ export function IntroStage({
       {c.def.describeMatchLength && onChangeLength && (
         <div className="mb-6" role="group" aria-label="Match length">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}>
+            <span className="text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
               How long?
             </span>
             {c.def.targetScorePresets.map((n) => {
@@ -185,7 +185,7 @@ export function IntroStage({
               );
             })}
           </div>
-          <div className="mt-1 text-sm italic" style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}>
+          <div className="mt-1 text-sm italic" style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}>
             {c.def.describeMatchLength({ targetScore: length ?? c.def.defaultTargetScore, houseRules: {} })}
           </div>
         </div>

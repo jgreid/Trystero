@@ -17,7 +17,7 @@
 //   discard  after an order-up the dealer holds six cards and must discard one
 //            (any of the six, the turned card included).
 
-import type { Card, HandState, SeatIndex, StandardSuit, TrumpCall, TrumpSelectionPhase } from '../core/types.js';
+import type { HandState, SeatIndex, TrumpCall, TrumpSelectionPhase } from '../core/types.js';
 import { STANDARD_SUITS } from '../core/types.js';
 
 /** The calls `seat` may make now (empty when it is not that seat's decision). */
@@ -89,16 +89,6 @@ export function describeTrumpCall(call: TrumpCall): string {
     case 'direction':
       return call.direction === 'up' ? 'uptown' : 'downtown';
   }
-}
-
-/** The suit a `name` call may pick, for the UI: every standard suit but the turned-down one. */
-export function nameableSuits(state: HandState): readonly StandardSuit[] {
-  return STANDARD_SUITS.filter((s) => s !== state.trump.ineligible);
-}
-
-/** The turned card of a hand in (or after) trump selection, if the def turned one. */
-export function turnedCard(state: HandState): Card | null {
-  return state.trump.flippedCard ?? null;
 }
 
 /** A fresh trump-selection phase opening left of the dealer. */

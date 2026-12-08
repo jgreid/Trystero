@@ -40,7 +40,7 @@ export function GameTab({
             {def.name}
           </span>
         </Row>
-        <p className="text-sm italic" style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}>
+        <p className="text-sm italic" style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}>
           {locked}
         </p>
       </div>
@@ -95,7 +95,7 @@ export function GameTab({
           })}
           <span
             className="text-xs italic"
-            style={{ color: 'var(--t-text-fade)', fontFamily: 'Cormorant Garamond, serif' }}
+            style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}
           >
             (default {def.defaultTargetScore}
             {def.lowScoreWins ? ' — low score wins' : ''})

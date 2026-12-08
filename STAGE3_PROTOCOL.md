@@ -86,15 +86,12 @@ rooms for local `wrangler dev`; a deployment never sets it.
 
 ## Versioning
 
-`WIRE_VERSION = 8`. Both parties exchange it in the first message of a
+`WIRE_VERSION = 12`. Both parties exchange it in the first message of a
 session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
 `ServerWelcome`). Mismatch → the server answers `error wire-version-mismatch`
 (both `WsServer` and the Worker, which then closes `1003`), and the browser
 maps it to "reload" and stops reconnecting.
-A typed migration slot lives in `src/wire/migrations/` (`tryMigrateClient`
-/ `tryMigrateServer`: identity for the current version, rejects unknown
-sources; not yet wired into `decodeClient` / `decodeServer`, since no shim
-exists to call); a future bump that can be bridged adds its shim there. No v2 → v3 shim exists: a v2
+There are no migration shims, and no bump so far could have used one. A v2
 client could not read a v3 server's replies anyway (its decoder rejects a
 `welcome` at another version), so the handshake's `wire-version-mismatch` —
 "a new version is available, reload" in the UI — is the whole story. v4
@@ -144,7 +141,7 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   optional `discards` on the `trumpSelection` phase (the declarer's kitty
   exchange). The kitty itself is server-only and never projected. No v6 → v7
   shim: a v6 client cannot draw the joker or bid above 7, so it reloads.
-- **v8** — take-backs with consent (Trystero 4.0): `takeBackRequest` and
+- **v8** — take-backs with consent: `takeBackRequest` and
   `takeBackAnswer` from the client, an optional `takeBack` status on
   `welcome` and `state`, and the `take-back-unavailable` error. No v7 → v8
   shim: a v7 server would reject the new messages, so a v7 client reloads.
@@ -863,8 +860,8 @@ npm ci
 npx wrangler login                      # one-time
 # Pass the vars the workflow passes: without ALLOWED_ORIGINS the Worker
 # refuses every origin, and /healthz reads dev / unknown.
-npx wrangler deploy --var ALLOWED_ORIGINS:https://<project>.pages.dev --var APP_VERSION:3.0.0 --var GIT_SHA:<sha>
-npx wrangler deploy --env staging --var ALLOWED_ORIGINS:https://staging.<project>.pages.dev --var APP_VERSION:3.0.0 --var GIT_SHA:<sha>
+npx wrangler deploy --var ALLOWED_ORIGINS:https://<project>.pages.dev --var APP_VERSION:3.1.0 --var GIT_SHA:<sha>
+npx wrangler deploy --env staging --var ALLOWED_ORIGINS:https://staging.<project>.pages.dev --var APP_VERSION:3.1.0 --var GIT_SHA:<sha>
 ```
 
 The one-time account setup, in order, is `docs/RUNBOOK.md` "Before the first

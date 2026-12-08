@@ -1,5 +1,4 @@
-// ESLint flat config (ESLint 9+). Replaces .eslintrc.cjs which doesn't
-// load under ESLint 9. See https://eslint.org/docs/latest/use/configure/migration-guide
+// ESLint flat config.
 //
 // Uses the @typescript-eslint plugin in v8 flat-config form. We don't pull in
 // the meta-package `typescript-eslint` to keep the dependency surface small;

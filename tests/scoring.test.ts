@@ -1,4 +1,4 @@
-// Port of v3.0's test_scoring.js, expanded to cover all five games.
+// Port of the Stage 1 artifact's test_scoring.js, expanded to cover all five games.
 
 import { describe, expect, it } from 'vitest';
 import type { Card, SeatTuple } from '../src/core/types.js';

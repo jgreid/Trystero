@@ -80,7 +80,7 @@ export function FiveHundredBreakdown({ result, match, playerNames }: Props) {
           by {playerNames[decl]}
         </span>
       </div>
-      <div className="text-xs" style={{ ...text, color: 'var(--t-text-fade)' }}>
+      <div className="text-xs" style={{ ...text, color: 'var(--t-text-muted)' }}>
         {makers.misere ? (
           <>
             {(makers.teamTricks ?? 0) === 0 ? 'No tricks taken' : `Took ${makers.teamTricks} trick${makers.teamTricks === 1 ? '' : 's'}`}:
@@ -94,7 +94,7 @@ export function FiveHundredBreakdown({ result, match, playerNames }: Props) {
         )}
       </div>
       {held > 0 && (
-        <div className="text-center text-xs" style={{ ...text, color: 'var(--t-text-fade)' }}>
+        <div className="text-center text-xs" style={{ ...text, color: 'var(--t-text-muted)' }}>
           The defenders’ trick points stop at {match.targetScore - 10}: only a made bid wins, so{' '}
           {(defender.points ?? 0) - held === 0 ? 'none of them count' : `only ${formatScore((defender.points ?? 0) - held)} counts`}.
         </div>

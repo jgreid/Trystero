@@ -1,4 +1,4 @@
-// The home screen (4.0 step 5), the first stage of the welcome modal:
+// The home screen (3.1 redesign step 5), the first stage of the welcome modal:
 // Continue the match in progress, Today's board, play the bots or friends,
 // and the game library with filters (players, partners, bidding, length) and
 // a "Learn" start per game that opens it in Learn mode.
@@ -116,7 +116,7 @@ export function PickerStage({
         <div
           className="mb-1.5 text-xs"
           style={{
-            color: 'var(--t-text-fade)',
+            color: 'var(--t-text-muted)',
             fontFamily: 'Outfit, sans-serif',
           }}
         >
@@ -139,20 +139,20 @@ export function PickerStage({
         style={{
           fontFamily: 'Cormorant Garamond, serif',
           fontSize: '0.875rem',
-          color: 'var(--t-text-fade)',
+          color: 'var(--t-text-muted)',
           lineHeight: 1.5,
         }}
       >
-        <span style={{ color: 'var(--t-text-dim)' }}>Trystero</span> takes its name from the
+        <span style={{ color: 'var(--t-text-muted)' }}>Trystero</span> takes its name from the
         secret postal network in Thomas Pynchon's{' '}
-        <span style={{ color: 'var(--t-text-dim)' }}>The Crying of Lot 49</span>.
+        <span style={{ color: 'var(--t-text-muted)' }}>The Crying of Lot 49</span>.
         <br />
         Look for the muted post horn.
       </div>
       {SHOW_TESTER_GUIDE && (
         <div
           className="mt-3 text-center text-xs"
-          style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-fade)' }}
+          style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-muted)' }}
         >
           <a
             href={TESTING_GUIDE_URL}

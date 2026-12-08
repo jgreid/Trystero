@@ -5,7 +5,7 @@
 // independently against the full hand and keeps the intersection of their
 // outputs. A game def picks the rules it needs.
 //
-// This replaces the v3.0 pattern where each game overrode a monolithic
+// This replaces the Stage 1 artifact's pattern where each game overrode a monolithic
 // `getLegalMoves(state, playerIdx)`. Hearts in particular layered three
 // concerns (suit-following, 2♣ first-trick, hearts-not-led-until-broken) into
 // one function; here they're three separate one-liners.
@@ -144,7 +144,7 @@ export const noPointsOnFirstTrick: LegalMoveRule = (state, seat) => {
 /**
  * Hearts: when leading, hearts may not be led until they're broken — unless
  * hearts is all you have left. (Q♠ is not separately restricted by this rule
- * because v3.0 doesn't restrict it; classical Hearts variants do.)
+ * because the Stage 1 artifact doesn't restrict it; classical Hearts variants do.)
  */
 export const cannotLeadHeartsUntilBroken: LegalMoveRule = (state, seat) => {
   if (state.phase.kind !== 'playing') return handOf(state, seat);

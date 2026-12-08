@@ -1,4 +1,4 @@
-// What a seat card says about one seat (4.0 step 4: "seat cards").
+// What a seat card says about one seat (3.1 redesign step 4: "seat cards").
 //
 // Tap a seat's name at the table and its card opens: who sits there and how
 // that bot plays, what the seat has done this hand (calls, bid, the cards it

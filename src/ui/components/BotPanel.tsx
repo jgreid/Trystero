@@ -22,10 +22,10 @@ export interface BotPanelProps {
   readonly isActive: boolean;
   readonly isDealer: boolean;
   readonly seatLabel?: string;
-  /** The bot's strategy in words ("Tactician: rule-based play"), shown as the name's tooltip, not as a chip (4.0). */
+  /** The bot's strategy in words ("Tactician: rule-based play"), shown as the name's tooltip, not as a chip (3.1 redesign). */
   readonly strategyShort?: string;
   /**
-   * The seat's one number this hand (4.0 "each number once"): a bid badge in
+   * The seat's one number this hand (3.1 redesign "each number once"): a bid badge in
    * exact-bid games, points in Hearts, tricks otherwise. Absent: tricks.
    */
   readonly stat?: ReactNode;
@@ -42,7 +42,7 @@ export interface BotPanelProps {
   readonly exposed?: ReactNode;
   /** Bridge: the seat's bid-card button; it stands where the bot-tier chip would. */
   readonly cardButton?: ReactNode;
-  /** Opens this seat's card (4.0): the name becomes a button. */
+  /** Opens this seat's card (3.1 redesign): the name becomes a button. */
   readonly onOpen?: () => void;
 }
 
@@ -227,7 +227,7 @@ function OutChip() {
       className="rounded-sm text-xs uppercase tracking-widest"
       title="knocked out: dealt no cards"
       style={{
-        color: 'var(--t-text-dim)',
+        color: 'var(--t-text-muted)',
         background: 'var(--t-border-soft)',
         border: '1px solid var(--t-border-mid)',
         fontFamily: 'Outfit, sans-serif',
@@ -240,7 +240,7 @@ function OutChip() {
   );
 }
 
-/** The seat's match score: small and labelled, so a bare "0" is never mistaken for tricks (4.0). */
+/** The seat's match score: small and labelled, so a bare "0" is never mistaken for tricks (3.1 redesign). */
 function ScoreTag({ score }: { score: number }) {
   return (
     <span
@@ -285,7 +285,7 @@ export function PresenceChip({ presence }: { presence: SeatPresence }) {
       className="rounded-sm text-xs uppercase tracking-widest"
       title={away ? 'connection dropped — waiting, then a bot stands in' : 'played by a server-side bot'}
       style={{
-        color: away ? 'var(--t-rose, #c97070)' : 'var(--t-text-dim)',
+        color: away ? 'var(--t-rose, #c97070)' : 'var(--t-text-muted)',
         background: 'var(--t-border-soft)',
         border: `1px solid ${away ? 'var(--t-rose, #c97070)' : 'var(--t-border-mid)'}`,
         fontFamily: 'Outfit, sans-serif',
@@ -302,7 +302,7 @@ function DealerChip() {
   return (
     <span
       className="text-xs font-semibold uppercase tracking-widest"
-      style={{ color: 'var(--t-text-dim)' }}
+      style={{ color: 'var(--t-text-muted)' }}
     >
       D
     </span>
@@ -360,7 +360,7 @@ function FaceDownStack({ count, horizontal = false }: { count: number; horizonta
       <span
         className="mt-1.5 text-xs"
         title="Cards in hand"
-        style={{ color: 'var(--t-text-dim)', fontFamily: 'Outfit, sans-serif' }}
+        style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
       >
         {count}
       </span>

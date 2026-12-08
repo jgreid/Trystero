@@ -118,7 +118,7 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
         })}
       </div>
       <div className="flex items-center gap-3 text-xs" style={{ fontFamily: 'Outfit, sans-serif' }}>
-        <span style={{ color: 'var(--t-text-fade)' }}>
+        <span style={{ color: 'var(--t-text-muted)' }}>
           {selected.length} of {passSize} chosen
           {bid !== null && selected.length > 0 && (
             <span style={{ color: 'var(--t-gold-bright)' }}>

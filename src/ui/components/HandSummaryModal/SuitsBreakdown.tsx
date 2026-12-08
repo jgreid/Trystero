@@ -41,7 +41,7 @@ export function SuitsBreakdown({ result }: { readonly result: HandScoreResult })
                 {credited !== undefined ? (
                   <span style={{ color: 'var(--t-gold-bright)', fontWeight: 800 }}>{String(credited)}</span>
                 ) : (
-                  <span style={{ color: 'var(--t-text-fade)', fontWeight: 500 }}>—</span>
+                  <span style={{ color: 'var(--t-text-muted)', fontWeight: 500 }}>—</span>
                 )}
               </div>
             );
@@ -72,7 +72,7 @@ function FloorRow({ result }: { readonly result: HandScoreResult }) {
           {result.floored[s] ? (
             <span style={{ color: 'var(--t-gold-mid)' }}>floored to {result.handScores[s]}</span>
           ) : (
-            <span style={{ color: 'var(--t-text-fade)' }}>—</span>
+            <span style={{ color: 'var(--t-text-muted)' }}>—</span>
           )}
         </div>
       ))}

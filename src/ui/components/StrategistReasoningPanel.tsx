@@ -43,7 +43,7 @@ export function StrategistReasoningPanel({ reasoning, playerName, seat }: PanelP
         </div>
         <div
           className="text-xs uppercase tracking-widest"
-          style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
+          style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
         >
           seat {seat}
         </div>
@@ -56,7 +56,7 @@ export function StrategistReasoningPanel({ reasoning, playerName, seat }: PanelP
           const cardColor = isSpecial
             ? c.suit === 'wizard'
               ? '#e9d27a'
-              : 'var(--t-text-dim)'
+              : 'var(--t-text-muted)'
             : IS_RED[c.suit as keyof typeof IS_RED]
               ? 'var(--t-red)'
               : 'var(--t-text)';
@@ -73,7 +73,7 @@ export function StrategistReasoningPanel({ reasoning, playerName, seat }: PanelP
               <div className="flex items-baseline gap-2">
                 <span
                   className="text-xs uppercase"
-                  style={{ color: chosen ? 'var(--t-gold-bright)' : 'var(--t-text-fade)' }}
+                  style={{ color: chosen ? 'var(--t-gold-bright)' : 'var(--t-text-muted)' }}
                 >
                   {chosen ? '▶' : ' '}
                 </span>
@@ -86,7 +86,7 @@ export function StrategistReasoningPanel({ reasoning, playerName, seat }: PanelP
                 className="flex items-baseline gap-2 text-xs tabular-nums"
                 style={{ color: 'var(--t-text-2)' }}
               >
-                <span title="visits" style={{ color: 'var(--t-text-fade)' }}>
+                <span title="visits" style={{ color: 'var(--t-text-muted)' }}>
                   {c.visits}v
                 </span>
                 <span
@@ -107,7 +107,7 @@ export function StrategistReasoningPanel({ reasoning, playerName, seat }: PanelP
         className="mt-2 border-t pt-1.5 text-center text-xs uppercase"
         style={{
           borderColor: 'var(--t-border-soft)',
-          color: 'var(--t-text-fader)',
+          color: 'var(--t-text-muted)',
           fontFamily: 'Outfit, sans-serif',
           letterSpacing: '0.08em',
         }}

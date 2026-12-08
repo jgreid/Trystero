@@ -1,4 +1,4 @@
-// Take-backs with consent (wire v8, Trystero 4.0): a seated player asks to
+// Take-backs with consent (wire v8, the 3.1 redesign): a seated player asks to
 // take back their own last move this hand; every other connected human must
 // accept within TAKE_BACK_ANSWER_MS (bots and away seats accept); one refusal,
 // the timeout or any move closes the request. Granted, the hand rewinds to

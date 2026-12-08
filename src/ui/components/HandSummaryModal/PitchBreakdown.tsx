@@ -81,12 +81,12 @@ export function PitchBreakdown({ result, playerNames }: Props) {
                 {r.label}
               </th>
               <td className="pr-3">{r.what}</td>
-              <td style={{ color: 'var(--t-text-fade)' }}>{r.to}</td>
+              <td style={{ color: 'var(--t-text-muted)' }}>{r.to}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <div className="text-xs" style={{ ...text, color: 'var(--t-text-fade)' }}>
+      <div className="text-xs" style={{ ...text, color: 'var(--t-text-muted)' }}>
         {sideName(0)} {formatScore(a.points ?? 0)}, {sideName(1)} {formatScore(b.points ?? 0)}
       </div>
     </div>

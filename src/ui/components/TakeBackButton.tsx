@@ -1,4 +1,4 @@
-// Take-backs (Trystero 4.0). Two looks for two offers:
+// Take-backs (the 3.1 redesign). Two looks for two offers:
 // - the misclick window (useMatch `takeBackKind === 'window'`), right after
 //   the player's own bid, call, pass or card and before anyone else moves: a
 //   gold pill fixed near the top of the viewport, so it never covers the hand

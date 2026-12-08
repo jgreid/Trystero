@@ -1,4 +1,4 @@
-// Home-screen masthead: post horn, title, and the version line. Compact (4.0
+// Home-screen masthead: post horn, title, and the version line. Compact (3.1 redesign
 // step 5) so a phone shows Continue and the games without scrolling; the
 // Pynchon nod lives in the footer.
 

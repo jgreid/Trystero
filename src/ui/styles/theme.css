@@ -40,7 +40,7 @@
 }
 
 /*
- * Trystero v3.0 theme tokens. Night palette is the default; the `.theme-light`
+ * Trystero theme tokens. Night palette is the default; the `.theme-light`
  * class on the app root swaps to cream. Tokens are read by Tailwind via
  * arbitrary values, e.g. `bg-[var(--t-panel)] text-[var(--t-gold)]`.
  *
@@ -59,14 +59,8 @@
   --t-text: #fff8e0;
   --t-text-2: #e8e2d5;
   --t-text-3: #d8cfb8;
+  /* The quiet tone for small type: 7:1 on the navy (WCAG AA needs 4.5:1). */
   --t-text-muted: #b8ac90;
-  /* 4.0: three text tones (text, text-2, muted). The older dim / fade /
-     fader names now alias the muted tone, which holds 7:1 on the navy. */
-  --t-text-dim: #b8ac90;
-  /* fade/fader were #7a7460/#605a48 (3.9:1 and 2.9:1 on the modal navy);
-     lifted to hold WCAG AA 4.5:1 for their small type (E8 axe pass). */
-  --t-text-fade: #b8ac90;
-  --t-text-fader: #b8ac90;
 
   --t-gold: #c9a961;
   --t-gold-bright: #f4dc8e;
@@ -107,12 +101,8 @@
   --t-text: #1a1408;
   --t-text-2: #2a2418;
   --t-text-3: #4a4232;
-  /* The lower tiers were 3.2:1 down to 2:1 on cream; darkened to hold
-     WCAG AA 4.5:1 on --t-bg (E8). */
+  /* Holds WCAG AA 4.5:1 on --t-bg. */
   --t-text-muted: #5a5444;
-  --t-text-dim: #5a5444;
-  --t-text-fade: #5a5444;
-  --t-text-fader: #5a5444;
 
   /* Darkened from #8a6920 / #a8843c / #967520, which fell to 2.5–4.4:1 on
      the cream panels (E8 axe pass); all three now hold 4.5:1 on --t-bg. */
@@ -252,7 +242,7 @@ body {
     'west  trick east'
     'south south south';
 }
-/* A decision on the felt (4.0 decision tray, lg+): the middle row grows to fit it. */
+/* A decision on the felt (3.1 redesign decision tray, lg+): the middle row grows to fit it. */
 .t-felt.t-felt-deciding { grid-template-rows: auto minmax(280px, auto) auto; }
 .t-felt-north { grid-area: north; }
 .t-felt-west { grid-area: west; }
@@ -298,7 +288,7 @@ body {
 }
 
 .t-phone-only { display: none; }
-/* .t-trick-counter: the trick number, now a plain span in the goal bar (4.0). */
+/* .t-trick-counter: the trick number, now a plain span in the goal bar (3.1 redesign). */
 
 @media (max-width: 767.98px), (max-height: 519.98px) {
   .t-felt {
@@ -389,7 +379,7 @@ body {
   }
 }
 
-/* 4.0 "moments": the goal bar's Made it / Set! chip pops in when the deciding
+/* 3.1 redesign "moments": the goal bar's Made it / Set! chip pops in when the deciding
    trick lands (reduced motion: the global rule above makes it instant). */
 @keyframes t-pop {
   60% { transform: scale(1.12); }
@@ -398,7 +388,7 @@ body {
   animation: t-pop 0.4s;
 }
 
-/* 4.0 "moments": the resolved trick (held 1.4 s). The winning card pops at
+/* 3.1 redesign "moments": the resolved trick (held 1.4 s). The winning card pops at
    once (t-pop, above); from 1.0 s every card slides toward the winner's seat and fades
    (--scoop-x / --scoop-y set per trick in TrickArea). Reduced motion: the
    global rule makes both instant, so the trick simply shows and goes. */

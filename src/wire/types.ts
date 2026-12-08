@@ -1,4 +1,4 @@
-// Wire format for Stage 3 (server-authoritative multiplayer).
+// Wire format for server-authoritative multiplayer (STAGE3_PROTOCOL.md).
 //
 // Trust model: server runs the engine. Clients send `Move`; server validates,
 // applies, broadcasts a *projected* view (the client never sees other seats'
@@ -77,7 +77,7 @@ export interface Vulnerability {
  *       up to 10, `contract.noDummy`, and the trump-selection phase's
  *       `discards` (the declarer's kitty exchange). A v6 client cannot draw
  *       the joker or bid above 7, so it reloads.
- *   v8: take-backs with consent (Trystero 4.0): `takeBackRequest` and
+ *   v8: take-backs with consent (the 3.1 redesign): `takeBackRequest` and
  *       `takeBackAnswer` from the client, an optional `takeBack` on `state`
  *       and `welcome`, the `take-back-unavailable` error. A v7 server would
  *       reject the new messages, so a v7 client reloads.

@@ -1,4 +1,4 @@
-// WebSocket transport for the Stage 3 in-process server.
+// WebSocket transport for the in-process server.
 //
 // Wraps an InProcessServer with a `ws` WebSocketServer. Each connected
 // socket becomes a wire-format peer:

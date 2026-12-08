@@ -88,7 +88,7 @@ export function StatsPanel({
           type="button"
           onClick={onReset}
           className="t-hover-text -my-3 min-h-11 px-2 text-xs uppercase tracking-widest transition-colors"
-          style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}
+          style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
         >
           reset
         </button>
@@ -128,7 +128,7 @@ export function StatsPanel({
               }}
             >
               <span style={{ fontSize: '1rem' }}>{w}</span>
-              <span className="text-xs" style={{ color: 'var(--t-text-fade)' }}>
+              <span className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
                 {' '}· {Math.round((w / N) * 100)}%
               </span>
             </div>

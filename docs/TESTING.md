@@ -19,7 +19,7 @@ to him.
 - **An invite link** from a friend lands you at their table; you never need
   the address itself.
 - **Developers**: `npm install && npm run dev`, then `http://localhost:5173`
-  (`README.md` "Quick Start"; `docs/QUICKSTART_WINDOWS.md` for Windows). Online
+  (`README.md` "Quick start"; `docs/QUICKSTART_WINDOWS.md` for Windows). Online
   play from a local build needs a server address in Settings → Network.
 
 **Browsers.** Only Chromium is tested automatically (desktop, and a phone
@@ -69,8 +69,7 @@ is held sideways.
   **change your name** in the waiting room (before the deal). The others see it instead of
   "Seat 2".
 - **Not there yet** (so you need not report it): accounts or passwords (the
-  invite link is the key to the table), chat, spectator counts. The 3.0
-  non-goals are listed in `docs/history/V3_HARDENING_PLAN.md` §5.
+  invite link is the key to the table), chat, spectator counts.
 
 ## Before you start
 
@@ -137,13 +136,13 @@ Steps 5–7 test a sleeping phone, a silent connection and a second tab; step
 | 11 | A: **play again**. B and D open A's new invite; C rejoins with it too. After at least a minute, someone opens the **old** invite. | A new table at a new address, dealt when all four are in. The old address offers a fresh waiting table. |
 | 12 | A, alone: Settings → Network → Bot seats **3** → **create Hearts match** → **go to the table**; make sure no watch link is open; then turn Wi-Fi off (or close the tab) for two minutes and come back. | On return the bots have *not* played the match out: play stopped at A's turn. The server log shows `stand-in-deferred`. |
 
-Record one row per run: the date, the build (the "Trystero 3.0.x (abc1234)"
+Record one row per run: the date, the build (the "Trystero 3.1.0 (abc1234)"
 line at the foot of Settings → Rules), each device with browser and OS
 version, pass/fail per step, and the issue number for any failure.
 
 | Date | Build | Devices | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | AWAY delay (step 5) | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| _(pending)_ | | | | | | | | | | | | | | | | first run on the 3.0.0 deploy |
+| _(pending)_ | | | | | | | | | | | | | | | | first run on a public deploy |
 
 ## How was that hand?
 
@@ -180,10 +179,10 @@ app sends on its own, and only when you tap it.)
 ## For the host
 
 **Order of events.** Merge the release → finish the one-time Cloudflare
-setup (`docs/RUNBOOK.md` "Before the first deploy") → `git tag v3.0.0 &&
-git push origin v3.0.0` (deploys production) → the runbook's smoke checks →
+setup (`docs/RUNBOOK.md` "Before the first deploy") → `git tag v3.1.0 &&
+git push origin v3.1.0` (deploys production) → the runbook's smoke checks →
 fill in the URL above → run the remote script once → two-week cycles until
-the exit criteria hold. Fixes found during testing ship as `v3.0.x` tags.
+the exit criteria hold. Fixes found during testing ship as patch tags (`v3.1.x`).
 
 **Severity.** Set a label when you triage; testers' issues may arrive with
 only the `bug` label.
@@ -195,7 +194,7 @@ only the `bug` label.
 - **P2** — cosmetic, wording, a layout nit. Batch for the next tag.
 
 **Cadence.** Two-week cycles: the host triages every Monday, fixes land on
-`main` during the week (staging deploys on every push), and a `v3.0.x` tag
+`main` during the week (staging deploys on every push), and a `v3.1.x` tag
 on Friday redeploys production. Run the remote script at least once per cycle
 and before each tag, one row per run in the table above. Tally the server log
 weekly (`docs/RUNBOOK.md` "The weekly tally" names the log line for each
@@ -205,7 +204,7 @@ column).
 while that player is connected, or any table that cannot continue without a
 reload. **Crash report** means an issue whose title starts with "Crash".
 
-**Exit.** Testing ends, and 3.0.x is closed, when all four hold over one
+**Exit.** Testing ends, and the cycle is closed, when all four hold over one
 full two-week cycle:
 
 - [ ] ≥ 10 remote matches completed (played to the end, not ended early) by

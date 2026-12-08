@@ -66,18 +66,18 @@ export function BidWhistBreakdown({ result, playerNames }: Props) {
             <td className="pr-3">
               {bid.books ?? 0} books of the {booksNeeded(level)} bid
             </td>
-            <td style={{ color: 'var(--t-text-fade)' }}>{(bid.books ?? 1) - 1} tricks and the kitty</td>
+            <td style={{ color: 'var(--t-text-muted)' }}>{(bid.books ?? 1) - 1} tricks and the kitty</td>
           </tr>
           <tr>
             <th scope="row" className="pr-3 text-left font-semibold" style={{ color: 'var(--t-text)' }}>
               {sideName(bidSide === 0 ? 1 : 0)}
             </th>
             <td className="pr-3">{other.books ?? 0} books</td>
-            <td style={{ color: 'var(--t-text-fade)' }}>{(other.points ?? 0) === 0 ? 'no score for defending' : ''}</td>
+            <td style={{ color: 'var(--t-text-muted)' }}>{(other.points ?? 0) === 0 ? 'no score for defending' : ''}</td>
           </tr>
         </tbody>
       </table>
-      <div className="text-xs" style={{ ...text, color: 'var(--t-text-fade)' }}>
+      <div className="text-xs" style={{ ...text, color: 'var(--t-text-muted)' }}>
         {made
           ? `${(bid.books ?? 0) - 6} over six${a.noTrump ? ', doubled at no trump' : ''}`
           : `Set: minus the bid${a.noTrump ? ', doubled at no trump' : ''}`}

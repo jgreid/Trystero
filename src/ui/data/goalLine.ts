@@ -1,4 +1,4 @@
-// The goal bar's words (Trystero 4.0, step 2): one line that answers "what am
+// The goal bar's words (the 3.1 redesign, step 2): one line that answers "what am
 // I trying to do, whose move is it, and how am I doing" for the hand on the
 // table, plus the single number each seat shows. Pure; reads only public
 // state (contract, bids, tricks won, cards won, trump), so the same line is
@@ -30,7 +30,7 @@ export interface GoalLine {
   /** The viewer is the one who must act. */
   readonly yourTurn: boolean;
   /**
-   * 4.0 "moments": the hand's outcome is settled mid-play — "Made it", "Set!",
+   * 3.1 redesign "moments": the hand's outcome is settled mid-play — "Made it", "Set!",
    * "Exactly" — shown the moment the deciding trick lands, not at the summary.
    * `good` is from the viewer's side. Null until then.
    */
@@ -46,7 +46,7 @@ export interface GoalInput {
   readonly tricksWon: readonly [number, number, number, number];
   /** Seats whose bid is hidden from the viewer (Ninety-Nine's secret bids). */
   readonly hiddenBid?: (seat: SeatIndex) => boolean;
-  /** The match so far, for the race to the target near the end (4.0 "moments"). */
+  /** The match so far, for the race to the target near the end (3.1 redesign "moments"). */
   readonly match?: { readonly scores: readonly number[]; readonly target: number };
 }
 

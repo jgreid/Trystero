@@ -57,7 +57,7 @@ function TeamsLine({ result }: { readonly result: HandScoreResult }) {
   const ns = result.breakdown[0] as TeamsFields | undefined;
   if (ns?.comparedWith === 'zero') {
     return (
-      <div className="text-xs" style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif' }}>
+      <div className="text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
         The other table did not play this board, so it is scored against zero.
       </div>
     );
@@ -72,7 +72,7 @@ function TeamsLine({ result }: { readonly result: HandScoreResult }) {
   return (
     <div
       className="flex flex-col items-center gap-0.5 text-xs"
-      style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
+      style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
     >
       <span>
         other table: <span style={{ color: 'var(--t-text-2)' }}>{colorizeContract(ns.otherTable ?? '—')}</span>
@@ -101,13 +101,13 @@ function FieldLine({ result }: { readonly result: HandScoreResult }) {
   return (
     <div
       className="flex flex-col items-center gap-0.5 text-xs"
-      style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
+      style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
     >
       <span>the field, {rows.length} tables:</span>
       {groupFieldResults(rows).map((g) => (
         <span key={g.label} style={{ color: 'var(--t-text-2)' }}>
           {colorizeContract(g.label)}
-          {g.count > 1 ? <span style={{ color: 'var(--t-text-fade)' }}> ×{g.count}</span> : null}
+          {g.count > 1 ? <span style={{ color: 'var(--t-text-muted)' }}> ×{g.count}</span> : null}
         </span>
       ))}
       <span style={{ color: 'var(--t-gold-mid)' }}>{swing}</span>
@@ -204,7 +204,7 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
 
       <div
         className="text-xs"
-        style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
+        style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
       >
         took <span style={{ color: 'var(--t-text-2)' }}>{declarerTricks}</span> of {contractTricks} tricks
         {isImpBoard && !isTeamsBoard && (

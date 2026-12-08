@@ -73,7 +73,7 @@ export function DummyHand({
         </span>
         <span
           className="text-xs"
-          style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' }}
+          style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' }}
         >
           {subLabel}
         </span>
@@ -86,7 +86,7 @@ export function DummyHand({
               {SUIT_SYM[suit]}
             </span>
             {row.length === 0 && (
-              <span className="text-xs" style={{ color: 'var(--t-text-fade)' }}>
+              <span className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
                 —
               </span>
             )}

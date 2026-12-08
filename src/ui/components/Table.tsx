@@ -71,13 +71,13 @@ export interface TableProps {
    */
   readonly bidCards?: { readonly label: (seat: SeatIndex) => string | null; readonly open: (seat: SeatIndex) => void };
   /**
-   * 4.0 decision tray on a wide screen: the bid / call / trump picker drawn in
+   * 3.1 redesign decision tray on a wide screen: the bid / call / trump picker drawn in
    * the middle of the felt, where the trick would be (no trick is in play while
    * one is open). Below lg the apps put it in the dock above the hand instead.
    */
   readonly decision?: ReactNode;
   /**
-   * 4.0 density: Learn marks the winning card in the trick; Expert keeps the
+   * 3.1 redesign density: Learn marks the winning card in the trick; Expert keeps the
    * goal bar to its title, pips and turn. Default Play.
    */
   readonly density?: Density;
@@ -156,7 +156,7 @@ export function Table({
   });
   const shownBids = hand.hiddenBids ? bids.map((b, s) => (secret(s as SeatIndex) ? null : b)) : bids;
 
-  // 4.0: the goal bar's line and each seat's one number come from the same
+  // 3.1 redesign: the goal bar's line and each seat's one number come from the same
   // public state, so a seat never repeats what the bar or another seat says.
   const goal: GoalInput = {
     gameId,
@@ -397,7 +397,7 @@ export function Table({
         {dealer === seatAt.south && (
           <span
             className="text-xs font-semibold uppercase tracking-widest"
-            style={{ color: 'var(--t-text-dim)' }}
+            style={{ color: 'var(--t-text-muted)' }}
           >
             D
           </span>

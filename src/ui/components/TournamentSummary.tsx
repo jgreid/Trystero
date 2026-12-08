@@ -170,7 +170,7 @@ function StatsTable({
         </span>
         <span
           className="text-xs uppercase tracking-widest"
-          style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
+          style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
         >
           {stats.tiedHands} tied · {lowScoreWins ? 'low wins' : 'high wins'}
         </span>
@@ -227,7 +227,7 @@ function StatsTable({
               </td>
               <td className="text-right" style={{ color: 'var(--t-gold-bright)' }}>
                 {stats.wins[s]}
-                <span style={{ color: 'var(--t-text-fade)', fontSize: '0.875rem' }}>
+                <span style={{ color: 'var(--t-text-muted)', fontSize: '0.875rem' }}>
                   {' '}
                   ({winShares[s]!.toFixed(1)}%)
                 </span>
@@ -235,7 +235,7 @@ function StatsTable({
               <td className="text-right" style={{ color: 'var(--t-text)' }}>
                 {stats.sharedBest[s]}
               </td>
-              <td className="text-right" style={{ color: 'var(--t-text-fade)' }}>
+              <td className="text-right" style={{ color: 'var(--t-text-muted)' }}>
                 {stats.sharedWorst[s]}
               </td>
               <td className="text-right" style={{ color: 'var(--t-text)' }}>

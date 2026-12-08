@@ -33,7 +33,7 @@ export function DeclarerPeek({ def, state, declarerSeat, declarerName }: Declare
       </div>
       <div
         className="text-xs uppercase tracking-widest"
-        style={{ color: 'var(--t-text-fade)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' }}
+        style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' }}
       >
         your partner — playing this hand
       </div>

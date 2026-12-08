@@ -1,4 +1,4 @@
-// "New to this game?" (4.0, Jeff's decision): asked on a game's first run,
+// "New to this game?" (3.1 redesign, Jeff's decision): asked on a game's first run,
 // and the answer picks the table's density, Learn or Play. A banner over the
 // table rather than a dialog, so the first hand can start under it; Settings
 // → Visual changes it any time.

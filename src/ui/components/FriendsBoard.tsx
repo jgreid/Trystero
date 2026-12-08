@@ -47,8 +47,8 @@ export interface FriendsBoardProps {
 
 type Loaded = LeagueStandings | 'gone' | null | undefined;
 
-const dim: CSSProperties = { color: 'var(--t-text-dim)' };
-const fade: CSSProperties = { color: 'var(--t-text-fade)' };
+const dim: CSSProperties = { color: 'var(--t-text-muted)' };
+const fade: CSSProperties = { color: 'var(--t-text-muted)' };
 const smallBtn = 'min-h-11 rounded-sm border px-3 text-xs uppercase tracking-widest';
 const smallBtnStyle: CSSProperties = { borderColor: 'var(--t-border-mid)', color: 'var(--t-text-muted)' };
 const goldBtnStyle: CSSProperties = { borderColor: 'var(--t-gold)', color: 'var(--t-gold-bright)', background: 'var(--t-border-soft)' };
