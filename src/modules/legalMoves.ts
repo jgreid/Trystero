@@ -43,7 +43,8 @@ export const mustFollowLeadWith =
   (state, seat) => {
     const hand = handOf(state, seat);
     const lead = leadSuitOrNull(state);
-    if (!lead || lead === 'wizard' || lead === 'jester') return hand;
+    // A dead card led (the ranking's `nullSuit`) asks for nothing yet.
+    if (!lead || lead === 'wizard' || lead === 'jester' || lead === ranking.nullSuit) return hand;
     const trump = state.trump.suit;
     const followers = hand.filter((c) => ranking.effectiveSuit(c, trump) === lead);
     return followers.length > 0 ? followers : hand;

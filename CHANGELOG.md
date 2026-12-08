@@ -10,6 +10,87 @@ argument go in the PR description, not here.
 
 ## Unreleased
 
+### Bid Whist: uptown, downtown, no trump (2026-12-07)
+
+A new game, the nineteenth: partnership whist with an auction, two jokers and
+a kitty, by the rules pagat.com sets out. Four players, 54 cards, twelve each
+and six face down. One round of bidding from the dealer's left: 3 to 7 books
+over six, played uptown (high cards win), downtown (low cards win, the ace
+still on top) or at no trump. A higher number wins, no trump beats a trump
+bid of the same number, uptown and downtown are equal; the dealer must bid
+when the other three pass. The high bidder names the trump suit (after a
+no-trump bid: the direction), takes the kitty and discards six, which count
+as its side's first book, and leads. With a trump suit the big and little
+joker are the two top trumps; at no trump they are dead cards that never win,
+go only when their holder cannot follow, and when led leave the next card to
+set the suit. The bidders score their books over six, or lose the bid;
+no trump counts double; the other side scores nothing. First to 7 wins (11
+and 21 offered) and a side at −7 loses.
+
+- **House rules** (Settings → Game, local play): no bids of three, downtown
+  outranks uptown at the same number, and the defenders score their books
+  over six.
+- **Engine seams**, none of which changes another game:
+  - A bid may carry a `direction` (`up` / `down`), and
+    `AuctionProtocol.declarerNames` has the engine ask the auction's winner
+    for what the bid left open, in the `trumpSelection` phase: a suit (the
+    Knockout Whist `namer`), or a new `direction` trump call after a
+    no-trump bid (`names: 'direction'`). The kitty exchange follows
+    (`kittyNext`). `Contract.direction` and `Contract.trumpToName` record it.
+  - `GameDef.rankingFor(hand)`: a ranking chosen by the hand, read through
+    `rankingOf(def, hand)` at every site that used `def.ranking` (engine,
+    table memory, determinizer, the Tactician, the UI's play hints and seat
+    cards, the text seat).
+  - `CardRanking.nullSuit`: a suit of dead cards. `effectiveLeadSuit`,
+    `nextLeadSuit` and `mustFollowLeadWith` leave the lead open after one is
+    led, and the table memory reads no void from it.
+  - Two specials of one suit get distinct ids (`joker-1`, `joker-2`); Five
+    Hundred's single joker keeps its id.
+  - Shared with Pitch, same code: `isLegalCall` is handed the
+    hand's house rules, `AuctionProtocol.bidLabel` prints a game's own bids,
+    a pass may be illegal (the fallbacks then make the first legal call),
+    `HandState.standing` is projected on the wire beside the house rules
+    Black Maria put there. New here: `contractLabel` ("4♥ downtown") and `declarerWord`
+    ("bidder").
+  - `botHints.randomBidsLow`: the Random bot passes or makes one of the
+    lowest bids on offer. With uniform calls it bid 7 no trump most hands
+    and lost every match on the first deal.
+- **Bots.** The bidder (`bots/bidWhistBot.ts`, a lazy kit) values the hand
+  for each trump suit and direction and for no trump with a linear model of
+  books fitted to 12,000 played hands (`bench/bid-whist-calibrate.ts`), bids
+  when it is within half a book of the bid, bids the least that wins the
+  auction as dealer and up to what the hand carries before that. It names
+  its best suit or direction and discards to keep trumps and top cards
+  (the jokers go first at no trump). Card play is the shared trick
+  maximizer through the hand's ranking. Novice = Random, normal = Tactician,
+  expert = Forecaster (recommended).
+- **Evidence** (lab/bot-experiments.md has the tuning runs):
+  - Bench gate rows, 1,500 hands each: Tactician pair vs Random pair wins
+    92.7 % of hands [91.3, 94.0]; Forecaster pair vs Tactician pair 59.1 %
+    [56.6, 61.6].
+  - Arena: Forecaster vs Tactician keep, +0.057 ± 0.052 (350 deals); with
+    its tie band set for one-point books it beats a Tactician pair by 1.26 ±
+    0.23 points a hand (1,600 hands).
+  - Lab (60 matches, lab/baselines/bidWhist.json): Random 8.3 % / Tactician
+    51.7 % / Forecaster 60.4 % hand-win share; biggest seat edge 1.5 %;
+    same winner on every replay 54 %; 3.2 hands a match at 7, with 23 %
+    comebacks. At 11 a match is about 6 hands, at 21 about 16 (300 matches
+    each). Bids: 3 no trump 47 % of hands, 3 uptown 25 %, 3 downtown 19 %,
+    fours 9 %; trump bids are made 70 to 77 % of the time, 3 no trump 50 %.
+- **Table.** The bid picker has a row for each number (uptown, downtown,
+  no trump); the trump picker asks the bidder for a suit or a direction and
+  then for six discards; the goal bar, ledger and text seat print the
+  contract as "4♥ downtown"; the jokers read BJ and LJ (the little one
+  black); the summary shows the books each side took with the kitty counted,
+  and MADE / SET / BOSTON. Rules tab, intro and History and sources entry.
+- Wire **v12** (STAGE3_PROTOCOL.md).
+- Tests: tests/bidWhist.test.ts (the pack, auction, naming and kitty,
+  rankings, dead jokers, scoring, match rule, wire, bots) and
+  tests/ui/bidWhist.test.tsx (picker rows, naming step, goal bar, joker
+  labels, summary); Bid Whist joins the bot-kit, trajectory, push-size,
+  e2e and bench lists.
+
+
 ### Pitch (Setback): High, Low, Jack and Game (2026-12-07)
 
 A new game, the eighteenth: the American descendant of All Fours, in the

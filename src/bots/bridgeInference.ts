@@ -15,9 +15,10 @@
 // otherwise the best of several draws, so a human's off-system bid (or a
 // psych) costs the bot a little precision, never a crash or a stalled search.
 
+import { rankingOf } from '../core/types.js';
 import type { AuctionPhase, BiddingAgreements, Call, Card, GameDef, HandState, Partnerships, PRNG, SeatedCall, SeatIndex, StandardSuit } from '../core/types.js';
 import type { BotContext } from './types.js';
-import { SEATS, STANDARD_RANKING } from '../core/types.js';
+import { SEATS } from '../core/types.js';
 import { determinize } from '../modules/determinize.js';
 import { computeTableMemory } from '../modules/memory.js';
 import { shownBy } from './bridgeExplain.js';
@@ -123,7 +124,7 @@ export function drawLayout(
   }
   if (!world || best === 0 || repairs <= 0 || hidden.length < 2) return world;
 
-  const voids = computeTableMemory(state, def.ranking ?? STANDARD_RANKING).voids;
+  const voids = computeTableMemory(state, rankingOf(def, state)).voids;
   const hands = world.hands.map((h) => [...h]);
   const view = (): HandState => ({ ...world!, hands: hands as unknown as HandState['hands'] });
   const voidIn = (s: SeatIndex, c: Card): boolean => c.suit in (voids[s] ?? {}) && voids[s]![c.suit as StandardSuit];

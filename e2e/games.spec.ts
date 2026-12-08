@@ -35,6 +35,7 @@ const GAMES: ReadonlyArray<{ readonly name: RegExp; readonly id: string }> = [
   { name: /romanian whist/i, id: 'romanianWhist' }, // opens on a one-card hand
   { name: /contract whist/i, id: 'contractWhist' },
   { name: /^pitch/i, id: 'pitch' }, // opens in the auction, six cards; the first card led names trump
+  { name: /bid whist/i, id: 'bidWhist' }, // opens in the auction, twelve cards; the bidder names trump and takes a kitty of six
 ];
 
 for (const game of GAMES) {

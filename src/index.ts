@@ -19,6 +19,7 @@ export {
   fiveHundred,
   blackMaria,
   pitch,
+  bidWhist,
   diminishingWhist,
   ninetyNine,
   hearts,

@@ -87,7 +87,7 @@ export function handStory(input: StoryInput): string | null {
       const c = winningCard(tricks[first]!);
       return `${poss(contract.declarer)} ${word} was beaten on trick ${first + 1}, forced to win it with the ${c ? cardText(c) : 'card'}.`;
     }
-    const label = `${contract.level}${STRAIN[contract.strain] ?? ''}`;
+    const label = def.auction?.contractLabel?.(contract) ?? `${contract.level}${STRAIN[contract.strain] ?? ''}`;
     const made = reachedOn(tricks, decl, need);
     const set = reachedOn(tricks, defenders, toSet);
     if (made !== null && (set === null || made < set)) {

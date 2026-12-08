@@ -174,6 +174,11 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   hand views: the match scores and target when the hand was dealt, for a game
   whose bots bid by the score. No v10 → v11 shim: a v10 client does not know
   the game, so it reloads.
+- **v12** — Bid Whist: the `bidWhist` game id; an optional `direction`
+  (`up` | `down`) on a `bid` call and on the contract, and `trumpToName` on
+  the contract while its winner has a suit to name; a `direction` trump call;
+  and `names` and `kittyNext` on the trump-selection phase. No v11 → v12
+  shim: a v11 client does not know the game, so it reloads.
 
 ## Schema validation
 

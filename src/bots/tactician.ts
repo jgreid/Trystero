@@ -28,6 +28,7 @@
 // standings (`bots/ssLookahead.ts`); the older per-card scoring it uses for
 // the other seats' plays is in `modules/ssScoring.ts`, shared with Saboteur.
 
+import { rankingOf } from '../core/types.js';
 import type {
   Call,
   GameDef,
@@ -44,7 +45,7 @@ import { STANDARD_RANKING, STANDARD_SUITS, isStandardSuit, partnerOf } from '../
 import { BOWER_RANKING, trumpCountIf } from '../modules/bowers.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { penaltyAvoidanceCard, penaltyAvoidancePass } from './penaltyAvoidance.js';
-import { bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, pitchCall, pitchCard, prepareBotKits } from './botKits.js';
+import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, pitchCall, pitchCard, prepareBotKits } from './botKits.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { partnershipStatus } from './partnership.js';
 import { determineWinner, wouldWin } from '../modules/trickWinner.js';
@@ -304,13 +305,13 @@ function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
   const legal = def.legalMoves(state, seat);
   if (legal.length === 0) throw new Error('tactician: no legal moves');
   if (legal.length === 1) return legal[0]!;
-  const mem = computeTableMemory(state, def.ranking);
+  const mem = computeTableMemory(state, rankingOf(def, state));
   switch (def.botHints.tacticianStyle) {
     case 'suitPointsSecond':
       // One trick of lookahead scored by the end-of-hand standings (bots/ssLookahead.ts).
       return ssLookaheadCard(def, state, seat, ctx.rng);
     case 'trickMaximize':
-      return trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, def.ranking ?? STANDARD_RANKING);
+      return trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, rankingOf(def, state));
     case 'pointAvoidance':
       // A game with its own penalty table (Black Maria) plays by it.
       return def.botHints.cardPenalty ? penaltyAvoidanceCard(ctx, legal) : pointAvoidanceChoose(state, seat, legal);
@@ -318,7 +319,7 @@ function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
       return pitchCard(ctx, legal);
     case 'exactBid':
       return exactBidChoose(def, state, seat, legal, () =>
-        trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, def.ranking ?? STANDARD_RANKING),
+        trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, rankingOf(def, state)),
       );
   }
 }
@@ -509,7 +510,7 @@ export function tacticianPass(ctx: BotContext): readonly Card[] {
 /** The auction bidder for the def: Bridge's, or Five Hundred's (`botHints.auctionStyle`). */
 export const tacticianCall = (ctx: BotContext): Call => {
   const style = ctx.def.botHints.auctionStyle;
-  return style === 'fiveHundred' ? fiveHundredCall(ctx) : style === 'pitch' ? pitchCall(ctx) : bridgeCall(ctx);
+  return style === 'fiveHundred' ? fiveHundredCall(ctx) : style === 'pitch' ? pitchCall(ctx) : style === 'bidWhist' ? bidWhistCall(ctx) : bridgeCall(ctx);
 };
 
 // ─── Euchre: trump selection ────────────────────────────────────────────────
@@ -550,6 +551,8 @@ export function tacticianTrumpCall(ctx: BotContext): TrumpCall {
   const first = legal[0];
   if (!first) throw new Error('tacticianTrumpCall: not this seat\'s call');
   if (state.phase.kind !== 'trumpSelection') return first;
+  // Bid Whist: the suit or the direction, then the kitty, all in its kit.
+  if (ctx.def.botHints.auctionStyle === 'bidWhist') return bidWhistTrumpCall(ctx);
   const hand = state.hands[seat] ?? [];
   const turned = state.trump.flippedCard;
   // Five Hundred's kitty exchange: three discards in a row.

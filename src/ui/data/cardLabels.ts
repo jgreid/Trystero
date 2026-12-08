@@ -61,7 +61,8 @@ const RANK_LETTER: Readonly<Record<number, string>> = {
 export function rankLabel(card: Card): string {
   if (card.suit === 'wizard') return 'W';
   if (card.suit === 'jester') return 'J';
-  if (card.suit === 'joker') return 'Jo';
+  // A pack with two jokers (Bid Whist) ranks them 16 and 17: little and big.
+  if (card.suit === 'joker') return card.rank >= 17 ? 'BJ' : card.rank === 16 ? 'LJ' : 'Jo';
   return RANK_LETTER[card.rank] ?? String(card.rank);
 }
 

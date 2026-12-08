@@ -17,6 +17,7 @@ import { blackMaria } from './blackMaria.js';
 import { romanianWhist } from './romanianWhist.js';
 import { contractWhist } from './contractWhist.js';
 import { pitch } from './pitch.js';
+import { bidWhist } from './bidWhist.js';
 
 /**
  * Every shipped game, keyed by its `GameDef.id`. Keys are typed (`GameId`);
@@ -42,6 +43,7 @@ export const GAMES = {
   romanianWhist,
   contractWhist,
   pitch,
+  bidWhist,
 } as const satisfies Readonly<Record<string, GameDef>>;
 
 /** The id of a shipped game. */
@@ -60,4 +62,4 @@ export function gameById(id: string): GameDef | null {
   return isGameId(id) ? GAMES[id] : null;
 }
 
-export { sloppySeconds, whist, cutthroatWhist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps, euchre, knockoutWhist, ninetyNine, fiveHundred, blackMaria, romanianWhist, contractWhist, pitch };
+export { sloppySeconds, whist, cutthroatWhist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps, euchre, knockoutWhist, ninetyNine, fiveHundred, blackMaria, romanianWhist, contractWhist, pitch, bidWhist };

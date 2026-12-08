@@ -87,8 +87,9 @@ const BUDGETS: readonly Budget[] = [
   // review (2026-12-07: blind nil, misère and the named lead in the engine,
   // two more games), budget 30 → 33. Every game's player-facing rules text
   // rides along unused (~3 KB gz); moving it out of GameDef is the way back down.
-  // 33.0 on main before Pitch, 35.2 with it: budget 33 → 37 (2026-12-07).
-  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 37, description: 'Reference-table Web Worker' },
+  // 33.0 on main before Pitch, 35.2 with it, 37.5 with Bid Whist: budget
+  // 33 → 40 (2026-12-07).
+  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 40, description: 'Reference-table Web Worker' },
   // A game's bot kit (bots/botKits.ts): Bridge's bidder ~4.1 KB gz, Five
   // Hundred's ~1.9, Ninety-Nine's bid-by-discard ~2.1 (2026-12-05). Each is
   // emitted once per bundle that runs bots (main thread and both workers).
@@ -100,7 +101,7 @@ const BUDGETS: readonly Budget[] = [
   // 2026-12-07: the Strategist's bidding simulation (bridgeSimulate.ts) and the
   // auction sampler it shares with the play (bridgeInference.ts) add ~2.4 KB.
   { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 18, description: "Bridge's bot kit: bidder + explanations + simulation (lazy)" },
-  { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
+  { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot|bidWhistBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
   { pattern: /\.css$/, maxKbGz: 8, description: 'CSS bundle' },
   { pattern: /\.js$/, maxKbGz: 30, description: 'Other lazy chunks (catch-all)' },
 ];

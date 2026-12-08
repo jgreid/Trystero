@@ -46,7 +46,14 @@ export function TrumpPicker({ state, seat, onCall, label }: TrumpPickerProps) {
     fontFamily: 'JetBrains Mono, monospace',
   });
 
-  const heading = phase.awaitingDiscard
+  // Bid Whist: the bidder says what the bid left open.
+  const naming = phase.namer !== undefined && !phase.awaitingDiscard;
+  const direction = state.contract?.direction;
+  const heading = naming && phase.names === 'direction'
+    ? 'No trump: which way?'
+    : naming && direction !== undefined
+      ? `Name trump (${direction === 'down' ? 'downtown' : 'uptown'})`
+      : phase.awaitingDiscard
     ? phase.discards !== undefined
       ? `Discard ${phase.discards} more`
       : 'Discard one'
@@ -97,7 +104,27 @@ export function TrumpPicker({ state, seat, onCall, label }: TrumpPickerProps) {
             );
           })}
         </div>
-      ) : phase.round === 1 ? (
+      ) : naming && phase.names === 'direction' ? (
+        <div className="flex items-center justify-center gap-2">
+          {(['up', 'down'] as const).map((way) => {
+            const call: TrumpCall = { kind: 'direction', direction: way };
+            const enabled = isLegal(call);
+            return (
+              <button
+                key={way}
+                type="button"
+                disabled={!enabled}
+                onClick={() => onCall(call)}
+                aria-label={way === 'up' ? 'Uptown: high cards win' : 'Downtown: low cards win'}
+                className={btn(enabled)}
+                style={btnStyle(enabled)}
+              >
+                {way === 'up' ? 'Uptown ↑' : 'Downtown ↓'}
+              </button>
+            );
+          })}
+        </div>
+      ) : phase.round === 1 && !naming ? (
         <div className="flex items-center justify-center gap-2">
           {turned && (
             <button
@@ -143,7 +170,7 @@ export function TrumpPicker({ state, seat, onCall, label }: TrumpPickerProps) {
               );
             })}
           </div>
-          <button
+          {!naming && <button
             type="button"
             disabled={!isLegal({ kind: 'pass' })}
             onClick={() => onCall({ kind: 'pass' })}
@@ -152,7 +179,7 @@ export function TrumpPicker({ state, seat, onCall, label }: TrumpPickerProps) {
             style={btnStyle(isLegal({ kind: 'pass' }))}
           >
             {isLegal({ kind: 'pass' }) ? 'Pass' : 'Dealer must name'}
-          </button>
+          </button>}
         </div>
       )}
     </div>

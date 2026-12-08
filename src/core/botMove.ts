@@ -70,6 +70,11 @@ export function randomLegalCall({ state, def, seat, rng }: MoveContext): Call {
   const side = teamOf(def.partnerships, seat);
   const legal = protocolLegalCalls(auction, phase, side, def.partnerships, state.houseRules);
   if (legal.length === 0) return { kind: 'pass' };
+  if (def.botHints.randomBidsLow) {
+    const lowest = Math.min(...legal.map((c) => (c.kind === 'bid' ? c.level : Infinity)));
+    const modest = legal.filter((c) => c.kind !== 'bid' || c.level === lowest);
+    return modest[rng.nextInt(modest.length)]!;
+  }
   return legal[rng.nextInt(legal.length)]!;
 }
 

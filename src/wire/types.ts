@@ -100,8 +100,12 @@ export interface Vulnerability {
  *   v11: Pitch: a new game id, and an optional `standing` (the match scores
  *       at the deal) on the hand views. A v10 client does not know the game,
  *       so it reloads.
+ *   v12: Bid Whist: a new game id; `direction` on a bid and on the contract
+ *       (and `trumpToName` while the suit is unnamed), a `direction` trump
+ *       call, and `names` / `kittyNext` on the trump-selection phase. A v11
+ *       client does not know the game, so it reloads.
  */
-export const WIRE_VERSION = 11 as const;
+export const WIRE_VERSION = 12 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */

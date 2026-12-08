@@ -150,7 +150,8 @@ function forecasterChooseCall(ctx: BotContext): Call {
   const side = teamOf(def.partnerships, seat);
   const legal = protocolLegalCalls(def.auction, state.phase, side, def.partnerships, state.houseRules);
   const same = (a: Call, b: Call) =>
-    a.kind === b.kind && (a.kind !== 'bid' || (b.kind === 'bid' && a.level === b.level && a.strain === b.strain));
+    a.kind === b.kind &&
+    (a.kind !== 'bid' || (b.kind === 'bid' && a.level === b.level && a.strain === b.strain && a.direction === b.direction));
   const candidates: Call[] = [];
   const add = (c: Call | undefined) => {
     if (c && legal.some((l) => same(l, c)) && !candidates.some((x) => same(x, c))) candidates.push(c);

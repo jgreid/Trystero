@@ -72,6 +72,13 @@ export function computeTableMemory(state: HandState, ranking: CardRanking = STAN
     voids[seat]![lead] = true;
     if (ranking.mustTrumpWhenVoid === true && isStandardSuit(trumpSuit) && suit !== trumpSuit) voids[seat]![trumpSuit] = true;
   };
+  // A dead card led (Bid Whist's jokers in no trump) was played before the
+  // trick had a suit: it shows no void in the suit the next card set.
+  const ledDead = (plays: readonly { readonly card: Card }[]): number => {
+    if (ranking.nullSuit === undefined) return 0;
+    const live = plays.findIndex((p) => ranking.effectiveSuit(p.card, trumpSuit) !== ranking.nullSuit);
+    return live < 0 ? plays.length : live;
+  };
 
   for (const t of state.completedTricks) {
     tricksWon[t.winner] = (tricksWon[t.winner] ?? 0) + 1;
@@ -80,23 +87,25 @@ export function computeTableMemory(state: HandState, ranking: CardRanking = STAN
       leadCount[leadSeat] = (leadCount[leadSeat] ?? 0) + 1;
     }
     const lead = t.leadSuit;
-    for (const play of t.plays) {
+    const skip = ledDead(t.plays);
+    for (const [i, play] of t.plays.entries()) {
       if (isSpecialCard(play.card)) continue;
       if (isStandardSuit(play.card.suit)) {
         remainingBySuit[play.card.suit]--;
         remainingPointsBySuit[play.card.suit] -= play.card.rank;
       }
-      if (isStandardSuit(lead)) showOut(play.seat, play.card, lead);
+      if (i >= skip && isStandardSuit(lead)) showOut(play.seat, play.card, lead);
     }
   }
 
-  for (const play of trickPlays) {
+  const skipNow = ledDead(trickPlays);
+  for (const [i, play] of trickPlays.entries()) {
     if (isSpecialCard(play.card)) continue;
     if (isStandardSuit(play.card.suit)) {
       remainingBySuit[play.card.suit]--;
       remainingPointsBySuit[play.card.suit] -= play.card.rank;
     }
-    if (isStandardSuit(trickLead)) showOut(play.seat, play.card, trickLead);
+    if (i >= skipNow && isStandardSuit(trickLead)) showOut(play.seat, play.card, trickLead);
   }
 
   const trumpStandard = isStandardSuit(trumpSuit) ? trumpSuit : null;

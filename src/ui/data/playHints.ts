@@ -6,8 +6,9 @@
 //                 ("Must follow ♥", "Hearts aren't broken yet", ...).
 //   winningSeat — whose card is winning the trick in progress (Learn).
 
+import { rankingOf } from '../../core/types.js';
 import type { Card, GameDef, HandState, SeatIndex, Suit } from '../../core/types.js';
-import { STANDARD_RANKING, isSpecialCard } from '../../core/types.js';
+import { isSpecialCard } from '../../core/types.js';
 import { determineWinner, effectiveLeadSuit } from '../../modules/trickWinner.js';
 import { SUIT_NAME, SUIT_SYM } from './cardLabels.js';
 
@@ -25,7 +26,7 @@ export function dimReason(def: GameDef, hand: HandState, seat: SeatIndex): strin
   if (legal.length === 0 || legal.length >= cards.length) return null;
   const legalIds = new Set(legal.map((c) => c.id));
   const illegal = cards.filter((c) => !legalIds.has(c.id));
-  const ranking = def.ranking ?? STANDARD_RANKING;
+  const ranking = rankingOf(def, hand);
   const trump = hand.trump.suit;
   const suitOf = (c: Card): Suit => ranking.effectiveSuit(c, trump);
   const trick = hand.phase.trick;
@@ -57,5 +58,5 @@ export function winningSeat(def: GameDef, hand: HandState): SeatIndex | null {
   if (hand.phase.kind !== 'playing') return null;
   const { plays, leadSuit } = hand.phase.trick;
   if (plays.length === 0) return null;
-  return determineWinner(plays, leadSuit, hand.trump.suit, def.ranking ?? STANDARD_RANKING);
+  return determineWinner(plays, leadSuit, hand.trump.suit, rankingOf(def, hand));
 }

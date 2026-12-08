@@ -160,6 +160,8 @@ export const RECOMMENDED_BOT: Readonly<Record<GameId, SeatStrategyId>> = {
   contractWhist: 'tactician',
   // Arena 2026-12-07: the Forecaster, which plays its bids out, beats the Tactician.
   pitch: 'forecaster',
+  // Arena 2026-12-07: see lab/bot-experiments.md.
+  bidWhist: 'forecaster',
 };
 
 /**

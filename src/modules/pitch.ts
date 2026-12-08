@@ -95,6 +95,7 @@ export const PITCH_AUCTION: AuctionProtocol = {
   deriveContract: derivePitchContract,
   calls: PITCH_CALLS,
   bidLabel: (call) => pitchBidLabel(call.level),
+  declarerWord: 'pitcher',
   describeBid: (call) =>
     call.level >= SMUDGE
       ? 'Take all six tricks and all four points (the jack of trumps must be in play) to score 5, or be set back 5.'

@@ -47,6 +47,8 @@ interface AuctionLedgerProps {
   readonly describeBid?: (call: Extract<Call, { kind: 'bid' }>) => string;
   /** The game's own way of printing a bid (Pitch: "3", "Smudge"). */
   readonly bidLabel?: (call: Extract<Call, { kind: 'bid' }>) => string;
+  /** The game's own way of printing the final contract (Bid Whist: "4♠ uptown"). */
+  readonly contractLabel?: (contract: Contract) => string;
 }
 
 /** The amber of an alert (artificial call), readable on both themes. */
@@ -64,6 +66,7 @@ export function AuctionLedger({
   agreements,
   describeBid,
   bidLabel,
+  contractLabel,
 }: AuctionLedgerProps) {
   const columns = auctionColumns(dealer);
   const describeCall = useCallExplainer(!describeBid);
@@ -234,7 +237,7 @@ export function AuctionLedger({
         className="mt-2 text-xs"
         style={{ color: 'var(--t-text-fade)', fontFamily: 'JetBrains Mono, monospace' }}
       >
-        {captionFor(calls, contract, complete, toCall, playerNames, bidLabel)}
+        {captionFor(calls, contract, complete, toCall, playerNames, bidLabel, contractLabel)}
       </div>
     </section>
   );
@@ -247,6 +250,7 @@ function captionFor(
   toCall: SeatIndex | null,
   names: readonly [string, string, string, string],
   bidLabel?: (call: Extract<Call, { kind: 'bid' }>) => string,
+  contractLabel?: (contract: Contract) => string,
 ): string {
   if (!complete) {
     if (toCall !== null) return `${names[toCall]} to call`;
@@ -259,5 +263,6 @@ function captionFor(
     strain: contract.strain,
     ...(contract.misere ? { misere: contract.misere } : {}),
   }, bidLabel);
-  return `${bidLabel ? 'Bid' : 'Contract'}: ${bid.text}${DOUBLING_TAG[contract.doubling]} by ${names[contract.declarer]}`;
+  const text = contractLabel ? contractLabel(contract) : bid.text;
+  return `${bidLabel ? 'Bid' : 'Contract'}: ${text}${DOUBLING_TAG[contract.doubling]} by ${names[contract.declarer]}`;
 }
