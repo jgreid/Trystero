@@ -38,6 +38,8 @@ export interface MoveContext {
   readonly rng: PRNG;
   /** Auction games: the partnerships' bidding systems (public). Absent: the default system. */
   readonly agreements?: BiddingAgreements;
+  /** No wall-clock search budget: the move depends only on state and rng (BotContext.deterministic). */
+  readonly deterministic?: boolean;
 }
 
 /**

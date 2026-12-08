@@ -78,7 +78,6 @@ export function TrickArea({
       <ResolvedTrickView
         resolved={resolved}
         trumpSuit={trumpSuit}
-        playerNames={playerNames}
         viewerSeat={viewerSeat}
         players={players}
       />
@@ -96,6 +95,7 @@ export function TrickArea({
         isHumanTurn={isHumanTurn}
         away={currentPlayerAway}
         trickPlayCount={plays.length}
+        viewerHasPlayed={plays.some((p) => seatPositionOf(p.seat, viewerSeat, players) === 'south')}
       />
       {plays.map((play) => {
         const pos = seatPositionOf(play.seat, viewerSeat, players);
@@ -198,13 +198,11 @@ const SCOOP: Readonly<Record<SeatPosition, { x: string; y: string }>> = {
 function ResolvedTrickView({
   resolved,
   trumpSuit,
-  playerNames,
   viewerSeat,
   players,
 }: {
   readonly resolved: CompletedTrick;
   readonly trumpSuit: Suit | null;
-  readonly playerNames: readonly [string, string, string, string];
   readonly viewerSeat: SeatIndex;
   readonly players: 3 | 4;
 }) {
@@ -213,6 +211,11 @@ function ResolvedTrickView({
   // the end of the hold every card slides toward the winner's seat (theme.css
   // .t-trick-win / .t-trick-scoop; reduced motion makes both instant).
   const toward = SCOOP[seatPositionOf(resolved.winner, viewerSeat, players)];
+  // Who took the trick, and why, is said under the winning card. It used to be
+  // a headline across the top of the felt, where the north card covered its
+  // middle in every four-player game (smoke test 2026-12-08); the cards leave
+  // no free band for a headline at any size, and the goal bar's turn pill
+  // names the winner too, as the next to lead.
   return (
     <div className="relative h-full w-full">
       {resolved.plays.map((play) => {
@@ -240,11 +243,14 @@ function ResolvedTrickView({
             </div>
             <div className="mt-1.5 text-center" style={{ fontFamily: 'Outfit, sans-serif' }}>
               {isWinner && (
+                // Wider than the card, so it is centred on it and never wraps
+                // (a second line would shift a west or east card).
                 <div
-                  className="text-xs font-semibold"
+                  data-testid="trick-result"
+                  className="flex justify-center whitespace-nowrap text-xs font-semibold"
                   style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.08em' }}
                 >
-                  Wins
+                  Wins · {explainTrickWinner(resolved, trumpSuit)}
                 </div>
               )}
               {!isWinner && isLead && (
@@ -267,42 +273,6 @@ function ResolvedTrickView({
           </div>
         );
       })}
-      <div
-        className="pointer-events-none absolute left-1/2 top-2 flex -translate-x-1/2 items-baseline gap-2 whitespace-nowrap text-center"
-      >
-        <span
-          className="italic"
-          style={{
-            fontFamily: 'Cormorant Garamond, serif',
-            fontSize: '1.375rem',
-            color: 'var(--t-text)',
-          }}
-        >
-          {playerNames[resolved.winner]}
-        </span>
-        <span
-          style={{
-            color: 'var(--t-text-muted)',
-            fontSize: '1rem',
-            fontFamily: 'Outfit, sans-serif',
-          }}
-        >
-          takes the trick
-        </span>
-        <span
-          className="uppercase"
-          style={{
-            fontSize: '1rem',
-            color: explainTrickWinner(resolved, trumpSuit) === 'trump'
-              ? 'var(--t-gold)'
-              : 'var(--t-text-muted)',
-            fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.08em',
-          }}
-        >
-          · {explainTrickWinner(resolved, trumpSuit)}
-        </span>
-      </div>
     </div>
   );
 }
@@ -322,7 +292,10 @@ function CenterStatus({
   isHumanTurn,
   away,
   trickPlayCount,
+  viewerHasPlayed,
 }: {
+  /** The viewer's own card is on the felt, in the south slot. */
+  readonly viewerHasPlayed: boolean;
   readonly currentPlayer: SeatIndex | null;
   readonly playerNames: readonly [string, string, string, string];
   readonly isHumanTurn: boolean;
@@ -345,7 +318,10 @@ function CenterStatus({
   }
   return (
     <div
-      className="pointer-events-none absolute left-1/2 top-[57%] -translate-x-1/2 -translate-y-1/2"
+      // From the tablet layout up the south card (100 px in a 280 px row)
+      // covers this line, so it steps aside once that card is down: the goal
+      // bar's turn pill and the lit seat still say who is to play.
+      className={`pointer-events-none absolute left-1/2 top-[57%] -translate-x-1/2 -translate-y-1/2${viewerHasPlayed ? ' md:hidden' : ''}`}
       style={{
         fontFamily: active ? 'Outfit, sans-serif' : 'Cormorant Garamond, serif',
         fontStyle: active ? 'normal' : 'italic',
@@ -370,6 +346,6 @@ function explainTrickWinner(t: CompletedTrick, trumpSuit: Suit | null): string {
   const c = winning.card;
   if (c.suit === 'wizard') return 'wizard';
   if (trumpSuit !== null && c.suit === trumpSuit) return 'trump';
-  if (c.suit === t.leadSuit) return 'highest of lead';
-  return 'leader';
+  if (c.suit === t.leadSuit) return 'high card';
+  return 'led';
 }

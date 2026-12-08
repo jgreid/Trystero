@@ -8,7 +8,7 @@
 // sleep, and a wake rebuilds all of that from the record and the attached
 // sockets.
 //
-// One MatchRoom per (gameId, matchId). The Worker (../index.ts) routes
+// One MatchRoom per (gameId, matchId). The Worker (./app.ts) routes
 // /match/:gameId/:matchId/ws → idFromName(`${gameId}:${matchId}`).
 //
 // State persistence model: the match lives in memory while the room is
@@ -166,7 +166,7 @@ export interface IssuedRoom {
   readonly lastUsed: number;
 }
 
-/** The DO's view of the Worker env: only the dev switch (see index.ts). */
+/** The DO's view of the Worker env: only the dev switch (see app.ts). */
 export interface RoomEnv {
   readonly DEV_MODE?: string;
 }

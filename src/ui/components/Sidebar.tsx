@@ -78,7 +78,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
         <HeartsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} {...(def.botHints.cardPenalty ? { def } : {})} />
       )}
       {bags && def.partnerships && <BagsBadge bags={bags} partnerships={def.partnerships} playerNames={playerNames} />}
-      {hand.vulnerability && def.auction == null && <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />}
+      {def.vulnerabilityForBoard && hand.vulnerability && def.auction == null && <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />}
       <MatchBadge
         handNumber={hand.handNumber}
         targetScore={match.targetScore}

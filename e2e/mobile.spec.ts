@@ -14,7 +14,8 @@
 //   - cards play tap-then-confirm on a touch screen (4.0 card-play setting);
 //   - Bridge's call picker rides in the dock with the hand, every call button
 //     on screen and not covered (playtest 2026-12-06: the sticky hand covered
-//     bid levels 1–4).
+//     bid levels 1–4), and its buttons hold still while a bid's meaning
+//     shows, so the bid tapped is the bid made.
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -108,6 +109,30 @@ test.describe('phone layout', () => {
       expect(onTop, `${name} is covered`).not.toBeNull();
     }
     await noHorizontalScroll(page, 'bridge auction');
+  });
+
+  test('bridge: the call buttons hold still while a meaning shows, and a tapped bid is made', async ({ page }) => {
+    // Smoke test 2026-12-08: a bid's meaning grew the picker by a line as it
+    // appeared, the dock grows upward, and the tap landed between two buttons.
+    await openFresh(page, '/?seed=28');
+    await page.getByRole('dialog').getByRole('button', { name: /bridge/i }).first().click();
+    await page.getByRole('button', { name: /^begin$/i }).click();
+    const picker = page.getByRole('group', { name: 'Auction call picker' });
+    await expect(picker).toBeVisible({ timeout: 15_000 });
+    const bids = picker.locator('button:not([disabled])[aria-label^="Bid "]');
+    const first = bids.first();
+    const name = (await first.getAttribute('aria-label'))!;
+    const before = (await first.boundingBox())!;
+    const count = await bids.count();
+    for (let i = 0; i < count; i += 3) {
+      await bids.nth(i).dispatchEvent('mouseover');
+      const now = (await first.boundingBox())!;
+      expect(Math.abs(now.y - before.y), `previewing bid ${i} moved the grid`).toBeLessThan(1);
+      await bids.nth(i).dispatchEvent('mouseout');
+    }
+    await first.tap();
+    // The lowest bid is never legal again once it has been made.
+    await expect(picker.getByRole('button', { name, exact: true })).toHaveCount(0, { timeout: 15_000 });
   });
 
   test('local play fits: table, fan in reach, tap targets, four cards apart', async ({ page }) => {

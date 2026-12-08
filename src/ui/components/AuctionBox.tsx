@@ -309,8 +309,14 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         })}
       </div>
 
+      {/* The meaning's height is reserved (three lines; four where a game words
+          its own bids at length): a meaning that grew the box as it appeared
+          moved the buttons out from under the pointer, and in the phone's dock,
+          which grows upward, a tap on a bid landed between two buttons
+          (smoke test 2026-12-08). */}
       <div
-        className="min-h-[2.5em] max-w-[280px] text-center text-xs leading-snug"
+        data-testid="call-meaning"
+        className={`${bidLabel ? 'min-h-[5.5em]' : 'min-h-[4.125em]'} max-w-[280px] text-center text-xs leading-snug`}
         aria-live="polite"
         style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
       >

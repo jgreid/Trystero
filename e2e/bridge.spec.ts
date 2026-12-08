@@ -79,3 +79,36 @@ test('bridge: auction → contract → dummy exposed → declarer plays dummy', 
   expect(dummyPlays, 'the declarer played from the dummy').toBeGreaterThanOrEqual(2);
   expect(pageErrors, `no uncaught page errors:\n${pageErrors.join('\n')}`).toEqual([]);
 });
+
+// A defender's view: the dummy at a side seat stays inside its seat panel,
+// clear of the seat's trick count (smoke test 2026-12-08: its four suit rows
+// overran the felt's fixed middle row, clipping the clubs).
+test('bridge: a side-seat dummy fits its panel', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => window.localStorage.clear());
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Seed 7: South opens 1♦ and passes after; West plays 1♠ and East is the dummy.
+  await page.goto('/?seed=7');
+  await page.getByRole('dialog').getByRole('button', { name: /bridge/i }).first().click();
+  await page.getByRole('button', { name: /^(begin|restart)/i }).click();
+  await page.getByRole('button', { name: 'I know it' }).click();
+  const auction = page.getByRole('group', { name: 'Auction call picker' });
+  await auction.getByRole('button', { name: /^Bid 1 diamonds$/ }).click();
+  const dummy = page.getByRole('group', { name: /^Dummy hand/ });
+  const lead = page.getByRole('button', { name: /^Play / }).first();
+  for (let i = 0; i < 6 && !(await dummy.isVisible()); i++) {
+    const pass = auction.getByRole('button', { name: /^Pass$/ });
+    await expect(pass.or(lead).or(dummy).first()).toBeVisible({ timeout: 20_000 });
+    if (await pass.isVisible()) await pass.click();
+    else if (await lead.isVisible()) await lead.click();
+  }
+  await expect(dummy, 'seed 7 should leave South defending with the dummy at a side seat').toBeVisible({ timeout: 20_000 });
+  const side = page.locator('.t-felt-east, .t-felt-west').filter({ has: dummy });
+  await expect(side).toHaveCount(1);
+  const panel = (await side.boundingBox())!;
+  const box = (await dummy.boundingBox())!;
+  expect(box.y + box.height, 'the dummy runs out of its seat panel').toBeLessThanOrEqual(panel.y + panel.height);
+  const clubs = (await dummy.getByRole('group', { name: 'Clubs' }).boundingBox())!;
+  const stat = (await side.getByText(/^\d+ tricks?$/).last().boundingBox())!;
+  expect(stat.y, 'the trick count sits under the dummy, not on it').toBeGreaterThanOrEqual(clubs.y + clubs.height - 1);
+});

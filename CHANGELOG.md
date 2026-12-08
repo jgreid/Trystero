@@ -9,6 +9,56 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### Smoke-test fixes before the 3.1.0 tag (2026-12-08)
+
+One hand of each of the 19 games at six screen sizes, remote play, the daily
+board with a friends board, feedback and the rules tabs, on the 3.1.0 build
+against a local Worker. What it turned up:
+
+- **A tapped bid could miss (phones, upright tablets).** A bid's meaning grew
+  the call picker by a line as it appeared; the dock grows upward, so the
+  buttons moved under the finger and the tap landed between two of them, or
+  on the bid above. The meaning's height is now reserved (`AuctionBox`):
+  three lines, four where a game words its own bids (Pitch, Bid Whist).
+- **The daily field was not the same for everyone.** The field's Strategists
+  searched under the interactive 500 ms budget, so a slower or busier device
+  sampled fewer layouts and played different cards: two friends with the
+  identical result were scored against different fields (−9 and −7.3 IMPs).
+  `BotContext.deterministic` drops every wall-clock budget, and
+  `otherTableResult` sets it for each table (about 15 to 25 s for nine tables
+  on a laptop, in the worker, while the player plays).
+- **"Full rules" on a game's intro** opened Settings on the Game tab of the
+  game at the table. It opens the Rules tab for the game picked, and closing
+  it returns to that game's intro.
+- **Bridge's dummy at a side seat** overran the felt's fixed middle row: the
+  clubs were clipped and the cards sat on the seat's trick count. That row now
+  grows to hold it (`.t-felt-side-dummy`).
+- **The trick result was under the north card.** "{name} takes the trick ·
+  TRUMP" ran across the top of the felt, where the north card covered its
+  middle in every four-player game. It is now the winning card's label ("Wins
+  · trump", "Wins · high card"); the goal bar's turn pill names the winner as
+  the next to lead. "{name} is playing…" steps aside from the tablet layout up
+  once your own card, which covered it, is down.
+- **Laptop-height screens** (the 236 px felt row): two 100 px cards and their
+  labels did not stack, so the north card's label ran under the south card.
+  Cards in play are a size down there (58 × 80).
+- A remote table of any game showed a "Vulnerable: None" box (the wire always
+  carries the field); only a game with vulnerability shows it. A friends-board
+  invite read "where Jeff play".
+- **`npm run dev` in `worker/`** failed to start on current workerd, which
+  reads every named export of the entry module as a handler ("Incorrect type
+  for map entry 'CREATE_MATCH_LIMIT'"). The Worker's code moved to
+  `worker/src/app.ts`; `index.ts` exports only the handler and the Durable
+  Object classes. Deploys were not affected.
+
+Tests: `e2e/mobile.spec.ts` (the call buttons hold still while a meaning
+shows, and a tapped bid is made), `e2e/bridge.spec.ts` (a side-seat dummy fits
+its panel), `e2e/games.spec.ts` (full rules shows the game picked and returns
+to its intro), `tests/bridgeField.test.ts` (the field asks every bot for a
+deterministic decision; a deterministic Strategist never reads the clock),
+`tests/ui/tableShell.test.tsx` (the result label, no vulnerability box
+outside Bridge), `tests/ui/friendsBoard.test.tsx`.
+
 ### Clarity pass: larger type, trump on the goal bar, the hand in one row (2026-12-08)
 
 Jeff's playtest note: the fonts are too small and the important things are

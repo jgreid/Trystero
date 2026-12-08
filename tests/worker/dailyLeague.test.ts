@@ -7,7 +7,7 @@
 // shared validators in src/wire/dailyLeague.ts.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import worker, { LEAGUE_LIMIT, leagueLimiter, type Env } from '../../worker/src/index.js';
+import worker, { LEAGUE_LIMIT, leagueLimiter, type Env } from '../../worker/src/app.js';
 import { DailyLeague } from '../../worker/src/DailyLeague.js';
 import {
   KEEP_DAYS,

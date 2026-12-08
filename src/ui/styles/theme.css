@@ -244,6 +244,10 @@ body {
 }
 /* A decision on the felt (3.1 redesign decision tray, lg+): the middle row grows to fit it. */
 .t-felt.t-felt-deciding { grid-template-rows: auto minmax(280px, auto) auto; }
+/* Bridge's dummy at a side seat: four suit rows under the name do not fit the fixed row. */
+@media (min-width: 768px) and (min-height: 520px) {
+  .t-felt.t-felt-side-dummy { grid-template-rows: auto minmax(280px, auto) auto; }
+}
 .t-felt-north { grid-area: north; }
 .t-felt-west { grid-area: west; }
 .t-felt-trick { grid-area: trick; position: relative; }
@@ -285,6 +289,16 @@ body {
 @media (min-width: 768px) and (min-height: 520px) and (max-height: 860px), (min-width: 768px) and (max-width: 1023.98px) and (min-height: 520px) {
   .t-felt { min-height: 0; padding: 8px; gap: 8px; grid-template-rows: auto 236px auto; }
   .t-felt.t-felt-deciding { grid-template-rows: auto minmax(236px, auto) auto; }
+  .t-felt.t-felt-side-dummy { grid-template-rows: auto minmax(236px, auto) auto; }
+  /* Two 100 px cards and their labels do not stack in 236 px: the north
+     card's label ran under the south card. Cards in play are a size down. */
+  .t-felt-trick {
+    --t-card-w: 58px;
+    --t-card-h: 80px;
+    --t-card-rank: 26px;
+    --t-card-sym: 34px;
+    --t-card-corner: 4px;
+  }
 }
 
 .t-phone-only { display: none; }

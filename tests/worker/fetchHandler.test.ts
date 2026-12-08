@@ -1,4 +1,4 @@
-// The Worker's `fetch` handler (worker/src/index.ts) with a fake env: origin
+// The Worker's `fetch` handler (worker/src/app.ts) with a fake env: origin
 // policy (D2), issued rooms and the upgrade rate limit (D3), /healthz and the
 // admin purge route (D6). The Durable Object namespace is a recording stub —
 // MatchRoom itself is covered by matchRoom.test.ts.
@@ -11,7 +11,7 @@ import worker, {
   isOriginAllowed,
   upgradeLimiter,
   type Env,
-} from '../../worker/src/index.js';
+} from '../../worker/src/app.js';
 import { MAX_IDENTITY_LENGTH } from '../../src/wire/types.js';
 
 interface Recorded {

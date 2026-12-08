@@ -38,10 +38,15 @@ interface SettingsModalProps {
   readonly gameLocked?: string;
   /** "Copy diagnostics" text for the Rules tab footer (E5), built at click time. */
   readonly diagnostics?: () => string;
+  /**
+   * Opened by "Full rules" on a game's intro: the modal starts on the Rules
+   * tab and that tab shows this game, which need not be the one at the table.
+   */
+  readonly rulesFor?: GameId;
 }
 
-export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnostics }: SettingsModalProps) {
-  const [tab, setTab] = useState<Tab>('game');
+export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnostics, rulesFor }: SettingsModalProps) {
+  const [tab, setTab] = useState<Tab>(rulesFor !== undefined ? 'rules' : 'game');
   const dialogRef = useDialog<HTMLDivElement>(onClose);
 
   const setGameId = (gameId: GameId) => onChange(withGameSwitch(settings, gameId));
@@ -156,7 +161,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
 
         <div className="min-h-[280px]">
           {tab === 'rules' && (
-            <RulesTab gameId={settings.gameId} {...(diagnostics ? { diagnostics } : {})} />
+            <RulesTab gameId={rulesFor ?? settings.gameId} {...(diagnostics ? { diagnostics } : {})} />
           )}
           {tab === 'game' && (
             <GameTab

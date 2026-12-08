@@ -225,6 +225,11 @@ export function Table({
       />
     ) : null;
 
+  // The dummy's four suit rows are taller than the felt's fixed middle row:
+  // at a side seat they ran over the seat's trick count and out of the panel
+  // (smoke test 2026-12-08), so that row grows to hold them.
+  const sideDummy = dummySeat !== null && dummySeat !== viewerSeat && (dummySeat === seatAt.west || dummySeat === seatAt.east);
+
   // "Trick N / total" — V3 parity (artifact:6798-6804). During the hold, show
   // the trick that's still on screen (don't preview the next one); during
   // play, show the in-progress trick number. Max across seats, not seat 0's
@@ -248,7 +253,7 @@ export function Table({
     <>
     <GoalBar line={goalLine(goal)} trick={trickCounter} compact={density === 'expert'} />
     <section
-      className={decision != null ? 't-felt t-felt-deciding relative' : 't-felt relative'}
+      className={`t-felt relative${decision != null ? ' t-felt-deciding' : ''}${sideDummy ? ' t-felt-side-dummy' : ''}`}
       style={{
         background:
           'radial-gradient(circle at 50% 35%, var(--t-felt-1), var(--t-felt-2) 60%, var(--t-felt-3) 100%)',

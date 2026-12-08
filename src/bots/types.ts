@@ -14,6 +14,15 @@ export interface BotContext {
    * card. Absent: every side plays Standard American, as before.
    */
   readonly agreements?: BiddingAgreements;
+  /**
+   * The decision must depend only on `state` and `rng`: no wall-clock search
+   * budget. Set by drivers whose result must be the same on every machine
+   * (the Bridge field, which every player of a daily board is scored against:
+   * with the interactive 500 ms budget a slower or busier device searched
+   * fewer layouts, played a different card and so scored the same result
+   * against a different field). Absent: budgets apply, as at a live table.
+   */
+  readonly deterministic?: boolean;
 }
 
 export interface BotStrategy {

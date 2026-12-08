@@ -68,3 +68,22 @@ for (const game of GAMES) {
     ).toBeVisible({ timeout: 10_000 });
   });
 }
+
+// "Full rules" on a game's intro opens that game's rules, whatever game is at
+// the table, and closing them returns to the intro (smoke test 2026-12-08: it
+// opened the Settings of the game at the table, on the Game tab).
+test('full rules on an intro shows the rules of the game picked, then returns to its intro', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.clear());
+  await page.goto('/');
+  const welcome = page.getByRole('dialog');
+  await welcome.getByRole('button', { name: /^pitch/i }).first().click();
+  await page.getByRole('button', { name: /^full rules$/i }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings).toBeVisible();
+  await expect(settings.getByText('Pitch', { exact: true })).toBeVisible();
+  await expect(settings.getByText(/history/i).first()).toBeVisible({ timeout: 10_000 });
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^full rules$/i })).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('Pitch', { exact: true }).first()).toBeVisible();
+});

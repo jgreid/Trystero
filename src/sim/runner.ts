@@ -66,11 +66,23 @@ export function standardRngPool(seed: number): RngSource {
 }
 
 /** The move `bots[seat]` makes now. Throws in the scoring phase. */
-export function botMove(def: GameDef, bots: readonly BotStrategy[], state: HandState, rng: RngSource): Move {
+export function botMove(
+  def: GameDef,
+  bots: readonly BotStrategy[],
+  state: HandState,
+  rng: RngSource,
+  options: { readonly deterministic?: boolean } = {},
+): Move {
   const { seat, stream } = actorOf(state);
   const bot = bots[seat];
   if (!bot) throw new Error(`botMove: no bot for seat ${seat}`);
-  const move = chooseMoveForPhase(bot, { state, def, seat, rng: rng(seat, stream) });
+  const move = chooseMoveForPhase(bot, {
+    state,
+    def,
+    seat,
+    rng: rng(seat, stream),
+    ...(options.deterministic ? { deterministic: true } : {}),
+  });
   if (move === null) throw new Error('botMove: nobody moves in the scoring phase');
   return move;
 }
@@ -115,7 +127,8 @@ export function otherTableResult(def: GameDef, lineup: readonly BotStrategy[], d
   return playReferenceField(def, dealt, fieldSizeOf(def), (k) => {
     const bots = fieldLineup(lineup, k);
     const rng = standardRngPool(fieldSeed(dealt, k));
-    return (refDef, s) => botMove(refDef, bots, s, rng);
+    // Deterministic: everyone scored against this field must get the same one.
+    return (refDef, s) => botMove(refDef, bots, s, rng, { deterministic: true });
   });
 }
 

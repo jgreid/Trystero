@@ -3,16 +3,18 @@
 // and player (core/reference.ts), bridgeTeamsScoring against a field, the sim
 // runner playing every table, the field's display grouping
 // (ui/data/fieldResults.ts) and the daily board's field scoring and share line
-// (ui/data/dailyBoard.ts).
+// (ui/data/dailyBoard.ts); and that the field is played without a wall-clock
+// search budget, so it is the same on every machine.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import { fieldResult, fieldSeed, fieldSizeOf, referenceSeed } from '../src/core/reference.js';
 import type { HandState, ReferenceResult, ReferenceTableResult } from '../src/core/types.js';
 import { bridge, bridgeImps, BRIDGE_FIELD_SIZE } from '../src/games/bridge.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { crossImps, impsFromDiff } from '../src/modules/scoring.js';
-import { tacticianBot } from '../src/bots/index.js';
+import { strategistBot, tacticianBot } from '../src/bots/index.js';
+import { prepareBots, type BotStrategy } from '../src/bots/types.js';
 import { FIELD_STYLES, fieldLineup } from '../src/bots/fieldStyles.js';
 import { botMove, otherTableResult, standardRngPool } from '../src/sim/runner.js';
 import { groupFieldResults } from '../src/ui/data/fieldResults.js';
@@ -215,5 +217,45 @@ describe('the field for display and the daily board', () => {
       imps: 10,
     };
     expect(shareLine(r, 'u')).toContain('+620 vs par +170, +10 IMPs (beat par)');
+  });
+});
+
+// The field must be the same on every machine (smoke test 2026-12-08: two
+// friends with the identical daily result were scored against different
+// fields, because the Strategist's interactive 500 ms search budget cut the
+// search short on the busier device).
+describe('the field is played without a wall-clock budget', () => {
+  it('otherTableResult asks every bot for a deterministic decision', () => {
+    const flags = new Set<boolean | undefined>();
+    const spy: BotStrategy = {
+      ...tacticianBot,
+      chooseCard: (ctx) => (flags.add(ctx.deterministic), tacticianBot.chooseCard(ctx)),
+      chooseCall: (ctx) => (flags.add(ctx.deterministic), tacticianBot.chooseCall!(ctx)),
+    };
+    otherTableResult(bridgeImps, [spy, spy, spy, spy], deal(11));
+    expect([...flags]).toEqual([true]);
+  });
+
+  it('a deterministic Strategist decision at Bridge never reads the clock; a live one does', async () => {
+    await prepareBots([strategistBot], bridge);
+    // Bid the hand out with Tacticians to reach the opening lead.
+    let s = dealHand(bridge, makeMatch(bridge), mulberry32(5));
+    const rng = standardRngPool(5);
+    for (let seed = 5; s.phase.kind !== 'playing'; ) {
+      if (s.phase.kind === 'scoring') s = dealHand(bridge, makeMatch(bridge), mulberry32(++seed)); // passed out
+      else s = applyMove(bridge, s, botMove(bridge, BOTS, s, rng));
+    }
+    const seat = s.phase.currentPlayer;
+    const clock = vi.spyOn(Date, 'now');
+    try {
+      const fixed = strategistBot.chooseCard({ state: s, def: bridge, seat, rng: mulberry32(1), deterministic: true });
+      expect(clock).not.toHaveBeenCalled();
+      const again = strategistBot.chooseCard({ state: s, def: bridge, seat, rng: mulberry32(1), deterministic: true });
+      expect(again.id).toBe(fixed.id);
+      strategistBot.chooseCard({ state: s, def: bridge, seat, rng: mulberry32(1) });
+      expect(clock).toHaveBeenCalled();
+    } finally {
+      clock.mockRestore();
+    }
   });
 });
