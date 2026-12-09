@@ -9,6 +9,50 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+## 3.3.0 — 2026-12-09
+
+Pinochle, the twentieth game; three table looks that are three different
+rooms (Ledger, Compass, Theatre), each with its own palette, type and
+ornament, at every screen width; and the fixes tagged as v3.2.1 on the way
+(that tag shipped with 3.2.0 still written in `package.json`, so the app has
+not shown a 3.2.1).
+
+### Before the 3.3.0 tag (2026-12-09)
+
+Version 3.3.0 in both `package.json`s, the runbook, the protocol spec and the
+tester kit; the roadmap's heading follows.
+
+A last pass played every one of the twenty games to the end of a hand in each
+of the four looks at a desktop, an iPhone and an iPad size (240 hands). What
+it found:
+
+- **Theatre on an iPad: a tap on Pass made no call.** Theatre sets type
+  112.5 % larger and the auction picker's meaning column was 240 px whatever
+  the type size, so a meaning wrapped to one line more than the picker
+  reserves, the box grew and Pass moved 16 px out from under the finger. The
+  column is sized in rem now (`AuctionBox.tsx`). `e2e/smoke.spec.ts` "Theatre
+  on an iPad" fails without it.
+- **The hand summary opens on the result.** The dialog's first button is at
+  its foot, and focusing it scrolled the summary past its headline on a phone
+  and an iPad; focus is now taken without scrolling (`useFocusTrap.ts`). On a
+  phone "The whole hand" starts folded, so the result, the scores and "Next
+  hand" are one screen; names in the score table's heading are cut with an
+  ellipsis where they ran into each other. `tests/ui/dialogs.test.tsx`,
+  `tests/ui/handRecap.test.tsx`.
+- **The coverage job has a time limit it can meet.** It was cancelled at 15
+  minutes on the last two pushes to main with every finished test green; the
+  limit is 30 (`ci.yml`), and `CLAUDE.md` gives the real duration.
+
+### The Network tab loads on its own (2026-12-09)
+
+The staging deploy of the Pinochle merge failed its bundle check: the Settings
+modal chunk came to 6.00 KB gzipped against a 6 KB budget in the deploy build
+(which carries the lobby address; CI's build does not, so the pull request was
+green). Settings → Network, the largest tab and the last one opened, is now a
+lazy chunk of its own (2.4 KB); the modal is 4.7 KB. Covered by
+`tests/ui/networkTab.test.tsx`, the mobile e2e that opens every Settings tab,
+and `npm run bundle:check` on a build with `VITE_LOBBY_URL` set.
+
 ### Pinochle, the twentieth game (2026-12-09)
 
 Jeff: "what would it take to implement pinochle", then "keep it, and make it

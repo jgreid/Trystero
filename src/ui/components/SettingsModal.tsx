@@ -4,7 +4,7 @@
 // Each tab lives under `./SettingsModal/` as its own file so a tab can be
 // extended without touching the others.
 
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { GameId } from '../data/gameCatalog.js';
 import { GAMES } from '../../games/index.js';
 import {
@@ -19,10 +19,16 @@ import type { BotSpeed } from '../data/names.js';
 import { PostHorn } from './PostHorn.js';
 import { BotsTab } from './SettingsModal/BotsTab.js';
 import { GameTab } from './SettingsModal/GameTab.js';
-import { NetworkTab } from './SettingsModal/NetworkTab.js';
 import { RulesTab } from './SettingsModal/RulesTab.js';
 import { VisualTab } from './SettingsModal/VisualTab.js';
 import { backdropClose, useDialog } from '../hooks/useDialog.js';
+
+// The Network tab (hosting, joining, the lobby) is the largest tab and the
+// last one a player opens: its own chunk, so this one stays inside its budget
+// (the deploy build of 2026-12-09 put the modal at 6.00 KB of 6).
+const NetworkTab = lazy(() =>
+  import('./SettingsModal/NetworkTab.js').then((m) => ({ default: m.NetworkTab })),
+);
 
 type Tab = 'rules' | 'game' | 'bots' | 'visual' | 'network';
 const TABS: readonly Tab[] = ['rules', 'game', 'bots', 'visual', 'network'];
@@ -218,20 +224,22 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
             />
           )}
           {tab === 'network' && (
-            <NetworkTab
-              mode={settings.mode}
-              gameId={settings.gameId}
-              remoteUrl={settings.remoteUrl}
-              lobbyUrl={settings.lobbyUrl}
-              remoteRole={settings.remoteRole}
-              remoteName={settings.remoteName}
-              onChangeMode={setMode}
-              onChangeRemoteName={setRemoteName}
-              onChangeRemoteUrl={setRemoteUrl}
-              onChangeLobbyUrl={setLobbyUrl}
-              onChangeRemoteRole={setRemoteRole}
-              onChangeRemoteRoom={setRemoteRoom}
-            />
+            <Suspense fallback={null}>
+              <NetworkTab
+                mode={settings.mode}
+                gameId={settings.gameId}
+                remoteUrl={settings.remoteUrl}
+                lobbyUrl={settings.lobbyUrl}
+                remoteRole={settings.remoteRole}
+                remoteName={settings.remoteName}
+                onChangeMode={setMode}
+                onChangeRemoteName={setRemoteName}
+                onChangeRemoteUrl={setRemoteUrl}
+                onChangeLobbyUrl={setLobbyUrl}
+                onChangeRemoteRole={setRemoteRole}
+                onChangeRemoteRoom={setRemoteRoom}
+              />
+            </Suspense>
           )}
         </div>
       </div>

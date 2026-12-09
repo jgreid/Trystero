@@ -32,8 +32,10 @@ export function useFocusTrap<T extends HTMLElement>(): RefObject<T | null> {
       Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
 
     // Move focus into the dialog: first focusable child, else the container.
+    // Without scrolling: the hand summary's first button is at its foot, and
+    // focusing it opened the summary scrolled past the result on a phone.
     if (!node.contains(document.activeElement)) {
-      (focusables()[0] ?? node).focus();
+      (focusables()[0] ?? node).focus({ preventScroll: true });
     }
 
     const onKeyDown = (e: KeyboardEvent): void => {

@@ -127,7 +127,7 @@ export function SeatHeader({
       {seats.map((s) => (
         <div
           key={s}
-          className="text-center"
+          className="truncate text-center"
           style={{ color: playerNames[s] === 'You' ? 'var(--t-gold-bright)' : 'var(--t-text-3)' }}
         >
           {playerNames[s]}

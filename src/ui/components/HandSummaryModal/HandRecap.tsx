@@ -4,6 +4,7 @@
 // after play is over". Bridge marks the declarer and the dummy (Five Hundred,
 // the declarer only: its partner plays an ordinary hand).
 
+import { useState } from 'react';
 import type { Card, Contract, HandState, SeatIndex, Suit } from '../../../core/types.js';
 import { IS_RED, SUIT_COLOR, SUIT_NAME, SUIT_SYM, rankLabel } from '../../data/cardLabels.js';
 import { recapHands } from '../../data/handRecap.js';
@@ -27,6 +28,9 @@ export function HandRecap({
   readonly declarerWord?: string;
 }) {
   const hands = recapHands(hand);
+  // Open on a wide screen. On a phone the four hands are a screen of their
+  // own, and open they pushed "Next hand" below the fold after every hand.
+  const [open, setOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 640);
   if (hands === null) return null;
   const at = (offset: number) => ((viewerSeat + offset) % players) as SeatIndex;
   const contract = hand.contract ?? null;
@@ -36,7 +40,7 @@ export function HandRecap({
     </div>
   );
   return (
-    <details open className="mt-5 rounded-md border px-3 py-2" style={{ borderColor: 'var(--t-border-mid)' }}>
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="mt-5 rounded-md border px-3 py-2" style={{ borderColor: 'var(--t-border-mid)' }}>
       <summary
         className="cursor-pointer text-xs font-semibold uppercase"
         style={{ color: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
