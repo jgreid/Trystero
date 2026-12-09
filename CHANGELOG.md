@@ -9,6 +9,16 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### The Network tab loads on its own (2026-12-09)
+
+The staging deploy of the Pinochle merge failed its bundle check: the Settings
+modal chunk came to 6.00 KB gzipped against a 6 KB budget in the deploy build
+(which carries the lobby address; CI's build does not, so the pull request was
+green). Settings → Network, the largest tab and the last one opened, is now a
+lazy chunk of its own (2.4 KB); the modal is 4.7 KB. Covered by
+`tests/ui/networkTab.test.tsx`, the mobile e2e that opens every Settings tab,
+and `npm run bundle:check` on a build with `VITE_LOBBY_URL` set.
+
 ### Pinochle, the twentieth game (2026-12-09)
 
 Jeff: "what would it take to implement pinochle", then "keep it, and make it
