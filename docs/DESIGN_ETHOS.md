@@ -135,8 +135,10 @@ how far they push one idea.
 **Parlor** is the standing table with the one-screen layout and compact seats
 and none of the above; it is the default.
 
-The looks restyle the table on a wide screen. Carrying each to the modals, the
-home screen and the phone layout is open (ROADMAP, "The table").
+A look has two parts. Its style (frames, type, the sparkline, the round table)
+applies at every width and to every dialog. Its layout (the full-width hand,
+Theatre's drawer and larger type) needs a wide screen. A fuller treatment of the
+dialogs, the home screen and the phone layout is open (ROADMAP, "The table").
 
 ## Sources
 

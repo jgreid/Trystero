@@ -20,6 +20,19 @@ and the two globals workerd has stubbed: the solver it builds solves a board,
 and `process.type` and `location` are put back, also when the load fails.
 `worker/src` is at 95.0 % of lines; the floor is unchanged.
 
+### Table looks show at every width (2026-12-09)
+
+Jeff, on desktop: "the different skin options don't seem to work". Every rule
+of a look sat behind the wide-screen media query (≥ 1024 px), so in a narrower
+desktop window, on an upright tablet or on a phone, choosing Ledger, Compass or
+Theatre changed nothing; and at any width nothing changed while the Settings
+dialog was open, because the dialog covers the table. `looks.css` is now in two
+parts: a look's style (frames, type, the sparkline, Compass's round table)
+applies at every width and to every dialog, so the Settings dialog itself
+changes as a look is picked; its layout (the full-width hand, Theatre's drawer
+and larger type) stays on wide screens. Test: `e2e/smoke.spec.ts` (a look shows
+in a 900 px window, and on the Settings dialog).
+
 ## 3.2.0 — 2026-12-09
 
 Bridge bots that play their cards far better, at a table with friends as well
