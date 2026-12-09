@@ -9,6 +9,17 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### The Worker's DDS loader has a test (2026-12-09)
+
+The `coverage` job on `main` has failed since the Worker began seating the
+Strategist at Bridge: `worker/src/ddsWasm.ts` ran only under workerd, so its
+17 lines took `worker/src` to 92.6 % against a 93 % floor (the job runs on
+`main` only, so no pull request showed it). `tests/worker/ddsWasm.test.ts` now
+runs the loader in Node, with the `.wasm` import mocked by the extracted file
+and the two globals workerd has stubbed: the solver it builds solves a board,
+and `process.type` and `location` are put back, also when the load fails.
+`worker/src` is at 95.0 % of lines; the floor is unchanged.
+
 ### Table looks show at every width (2026-12-09)
 
 Jeff, on desktop: "the different skin options don't seem to work". Every rule
