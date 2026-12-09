@@ -45,7 +45,7 @@ import { STANDARD_RANKING, STANDARD_SUITS, isStandardSuit, partnerOf } from '../
 import { BOWER_RANKING, trumpCountIf } from '../modules/bowers.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { penaltyAvoidanceCard, penaltyAvoidancePass } from './penaltyAvoidance.js';
-import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, pitchCall, pitchCard, prepareBotKits } from './botKits.js';
+import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, pinochleCall, pinochleCard, pinochlePass, pinochleTrumpCall, pitchCall, pitchCard, prepareBotKits } from './botKits.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { partnershipStatus } from './partnership.js';
 import { determineWinner, wouldWin } from '../modules/trickWinner.js';
@@ -317,6 +317,8 @@ function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
       return def.botHints.cardPenalty ? penaltyAvoidanceCard(ctx, legal) : pointAvoidanceChoose(state, seat, legal);
     case 'pitch':
       return pitchCard(ctx, legal);
+    case 'pinochle':
+      return pinochleCard(ctx, legal);
     case 'exactBid':
       return exactBidChoose(def, state, seat, legal, () =>
         trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, rankingOf(def, state)),
@@ -456,6 +458,8 @@ export function tacticianPass(ctx: BotContext): readonly Card[] {
   // Ninety-Nine's bid-by-discard: the discard is the bid.
   if (state.phase.kind === 'passing' && state.phase.pass.direction === 'discard') return heuristicDiscard(ctx).cards;
   if (def.botHints.cardPenalty) return penaltyAvoidancePass(ctx);
+  // Pinochle's exchange between the bidder and partner.
+  if (def.botHints.auctionStyle === 'pinochle') return pinochlePass(ctx);
   const passSize = def.passing?.passSize ?? 3;
   const hand = [...(state.hands[seat] ?? [])];
   const picks: Card[] = [];
@@ -510,7 +514,7 @@ export function tacticianPass(ctx: BotContext): readonly Card[] {
 /** The auction bidder for the def: Bridge's, or Five Hundred's (`botHints.auctionStyle`). */
 export const tacticianCall = (ctx: BotContext): Call => {
   const style = ctx.def.botHints.auctionStyle;
-  return style === 'fiveHundred' ? fiveHundredCall(ctx) : style === 'pitch' ? pitchCall(ctx) : style === 'bidWhist' ? bidWhistCall(ctx) : bridgeCall(ctx);
+  return style === 'fiveHundred' ? fiveHundredCall(ctx) : style === 'pitch' ? pitchCall(ctx) : style === 'bidWhist' ? bidWhistCall(ctx) : style === 'pinochle' ? pinochleCall(ctx) : bridgeCall(ctx);
 };
 
 // ─── Euchre: trump selection ────────────────────────────────────────────────
@@ -553,6 +557,7 @@ export function tacticianTrumpCall(ctx: BotContext): TrumpCall {
   if (state.phase.kind !== 'trumpSelection') return first;
   // Bid Whist: the suit or the direction, then the kitty, all in its kit.
   if (ctx.def.botHints.auctionStyle === 'bidWhist') return bidWhistTrumpCall(ctx);
+  if (ctx.def.botHints.auctionStyle === 'pinochle') return pinochleTrumpCall(ctx);
   const hand = state.hands[seat] ?? [];
   const turned = state.trump.flippedCard;
   // Five Hundred's kitty exchange: three discards in a row.

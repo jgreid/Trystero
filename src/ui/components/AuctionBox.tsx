@@ -64,6 +64,10 @@ interface AuctionBoxProps {
   readonly agreements?: BiddingAgreements;
 }
 
+/** How many of a long ladder's bids show at once. */
+const LADDER_SHOWN = 5;
+const STEP_STYLE = { background: 'transparent', color: 'var(--t-text-2)', borderColor: 'var(--t-border-mid)', fontFamily: 'JetBrains Mono, monospace', minWidth: 32 } as const;
+
 export function AuctionBox({ def, state, seat, onCall, label, agreements }: AuctionBoxProps) {
   const phase = state.phase.kind === 'auction' ? state.phase : null;
   const [preview, setPreview] = useState<Call | null>(null);
@@ -71,6 +75,8 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
   // the felt: it shows the three lowest rows with a bid still open, and the
   // rest behind "Higher bids", so the seats stay in view (smoke test 2026-12-08).
   const [higher, setHigher] = useState(false);
+  /** Where the ladder's window starts, counted in bids still open (see `ladder`). */
+  const [step, setStep] = useState(0);
   const describeBid = def.auction?.describeBid;
   // A game whose bids name no suit (Pitch) prints them its own way, in one row.
   const bidLabel = def.auction?.bidLabel;
@@ -137,12 +143,19 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
   const doublingTag = phase.doubling === 'doubled' ? ' X' : phase.doubling === 'redoubled' ? ' XX' : '';
   const contractLabel = sb ? `${sb.misere ? bidName(sb) : bidLabel ? bidLabel(lastBidCall ?? { kind: 'bid', level: sb.level, strain: sb.strain }) : `${sb.level}${glyphFor(sb.strain)}`}${doublingTag}` : '—';
   const isLegal = (c: Call) => legalKeys.has(callKey(c));
-  const rows: readonly (readonly Call[])[] = bidLabel ? labelRows : layout.levels.map((level) => layout.strains.map((strain) => ({ kind: 'bid', level, strain })));
+  // A long ladder of bids (Pinochle's 250 to 1000 in tens): the few lowest
+  // still open, with steps to walk further up, not seventy-six buttons.
+  const ladder = bidLabel !== undefined && labelRows.length === 1 && labelRows[0]!.length > LADDER_SHOWN * 2;
+  const open = ladder ? labelRows[0]!.filter(isLegal) : [];
+  const from = Math.min(step, Math.max(0, open.length - LADDER_SHOWN));
+  const shownRows = ladder ? [open.slice(from, from + LADDER_SHOWN)] : labelRows;
+  const rows: readonly (readonly Call[])[] = bidLabel ? shownRows : layout.levels.map((level) => layout.strains.map((strain) => ({ kind: 'bid', level, strain })));
   const firstOpen = rows.findIndex((row) => row.some(isLegal));
   /** A row's class: off a small screen when it is dead, or past the first three open. */
   const rowClass = (r: number): string =>
     `flex items-center justify-center gap-1${firstOpen >= 0 && r >= firstOpen && (higher || r < firstOpen + PHONE_ROWS) ? '' : ' max-lg:hidden'}`;
   const hasHigher = firstOpen >= 0 && rows.length > firstOpen + PHONE_ROWS;
+  const handNote = def.auction?.handNote?.(state.hands[seat]) ?? null;
 
   // About 40% shorter than they were (Jeff, 2026-12-05); on a touch screen they
   // keep 28 px, the smallest height that stays easy to tap.
@@ -200,8 +213,13 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
           whole table fits one screen. */}
       <div className="flex flex-col items-center gap-2 lg:contents">
       <div className="flex flex-col gap-1 lg:col-start-1 lg:row-span-3 lg:row-start-1">
-      {bidLabel && labelRows.map((row, r) => (
-        <div key={r} className={rowClass(r)}>
+      {bidLabel && shownRows.map((row, r) => (
+        <div key={r} className={ladder ? 'flex items-center justify-center gap-1' : rowClass(r)}>
+          {ladder && open.length > LADDER_SHOWN && (
+            <button type="button" disabled={from === 0} onClick={() => setStep(Math.max(0, from - LADDER_SHOWN))} aria-label="Lower bids" className={btn(from > 0)} style={STEP_STYLE}>
+              −
+            </button>
+          )}
           {row.map((call) => {
             const enabled = isLegal(call);
             const text = bidLabel(call);
@@ -227,6 +245,11 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
               </button>
             );
           })}
+          {ladder && open.length > LADDER_SHOWN && (
+            <button type="button" disabled={from + LADDER_SHOWN >= open.length} onClick={() => setStep(from + LADDER_SHOWN)} aria-label="Higher bids" className={btn(from + LADDER_SHOWN < open.length)} style={STEP_STYLE}>
+              +
+            </button>
+          )}
         </div>
       ))}
       {!bidLabel && (
@@ -347,6 +370,11 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
           which grows upward, a tap on a bid landed between two buttons
           (smoke test 2026-12-08). A touch screen below lg has nothing to
           point with, so the dock does not spend the lines there. */}
+      {handNote && (
+        <div className="text-center text-sm font-semibold" style={{ color: 'var(--t-text)', fontFamily: 'JetBrains Mono, monospace' }}>
+          {handNote}
+        </div>
+      )}
       <div
         data-testid="call-meaning"
         className={`${bidLabel ? 'min-h-[5.5em]' : 'min-h-[4.125em]'} max-w-[280px] max-lg:pointer-coarse:hidden text-center text-xs leading-snug lg:text-sm`}

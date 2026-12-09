@@ -350,6 +350,31 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     ],
   },
 
+  pinochle: {
+    history:
+      'Pinochle descends from the French game Bezique by way of Binokel, played in Switzerland and southern Germany. German immigrants brought it to America in the last quarter of the nineteenth century, where the name was respelled as it sounded; the usual derivation is the French binocle, "two eyes". It was popular enough to be banned in Syracuse, New York, during the First World War for being German. The two-hand game is the oldest; the four-hand partnership game with an auction is the one most people now mean.',
+    standard:
+      'Partners, a 48-card pack (two each of A, 10, K, Q, J, 9), twelve cards each. Bidding in numbers from 250 in tens, a pass is final, and the dealer takes the bid at 250 if the others pass. The bidder names trumps, the partner passes four cards and the bidder four back, and everyone melds. Follow suit, head the trick, trump when void. Aces, tens and kings count 10 each and the last trick 10. The bidders score meld plus tricks if that reaches the bid and lose the bid if not; the others score theirs if they take a point. Game is 1500, and the bidding side wins if both get there together.',
+    differences: [
+      'A hand is thrown in only when the bid cannot be reached at all; the bidder cannot concede one that still could be made.',
+      '"Pass with help", a pass that tells partner you have meld, is not offered.',
+    ],
+    variants: [
+      'No passing between the bidder and partner, sometimes called cutthroat (a house rule here).',
+      'Only a trump lead has to be beaten: no duty to head a side suit or to overtrump (a house rule here).',
+      'The older count of ace 11, ten 10, king 4, queen 3, jack 2 (a house rule here).',
+      'No extra score for a single spare king or queen beside a run, and all scores divided by ten.',
+      'Double-deck Pinochle: 80 cards with no nines, twenty each, bidding from 500. The tournament game.',
+      'Auction Pinochle for three, each for themselves, with a widow of three cards for the bidder.',
+      'Two-hand Pinochle, drawing from a stock and melding after each trick won.',
+    ],
+    sources: [
+      { title: 'Pinochle (pagat.com)', url: 'https://pagat.com/marriage/pinmain.html', note: `The rules followed here: the bidding, the pass, the meld table and the scoring. ${PAGAT}.` },
+      { title: 'Double Deck Pinochle (pagat.com)', url: 'https://www.pagat.com/marriage/pindd.html', note: 'The 80-card game, for comparison.' },
+      { title: 'Pinochle (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Pinochle', note: 'The game’s history, its name, and its two-, three- and four-hand forms.' },
+    ],
+  },
+
   bridge: {
     history:
       'Bridge descends from Whist by way of Biritch (rules printed in 1886), Bridge-Whist and Auction Bridge. Contract Bridge, where only the tricks you bid count toward game, dates from the 1920s and was made a craze in America by Ely Culbertson. Milton Work’s 4-3-2-1 point count comes from the same decade.',

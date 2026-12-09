@@ -116,7 +116,7 @@ function callText(c: Call, bidText?: BidText): string {
 const GLYPH_WORD: Readonly<Record<string, string>> = { '♣': ' clubs', '♦': ' diamonds', '♥': ' hearts', '♠': ' spades' };
 /** The game's own contract label with the suit in words ("4 hearts downtown"): "4♥" in plain text reads as a card. */
 function contractWords(def: GameDef, contract: Contract): string | undefined {
-  return def.auction?.contractLabel?.(contract).replace(/[♣♦♥♠]/g, (g) => GLYPH_WORD[g] ?? g);
+  return def.auction?.contractLabel?.(contract).replace(/ ?[♣♦♥♠]/g, (g) => GLYPH_WORD[g.trim()] ?? g);
 }
 
 function trumpCallText(c: TrumpCall): string {
@@ -513,6 +513,10 @@ export function render(def: GameDef, s: TextSession): string {
   if (v.phase.kind === 'auction' && v.phase.calls.length) {
     out.push('Auction: ' + v.phase.calls.map((c) => `${seatName(c.seat, s.you, P)} ${callText(c.call, def.auction?.bidLabel)}`).join(', '));
   }
+  // Pinochle: the meld every seat showed, and (in the auction) what your own cards would meld.
+  if (v.melds) out.push('Meld: ' + seats.map((seat) => `${seatName(seat, s.you, P)} ${v.melds![seat].points}${v.melds![seat].items.length ? ` (${v.melds![seat].items.map((i) => i.name).join(', ')})` : ''}`).join(' · '));
+  const note = v.phase.kind === 'auction' || v.phase.kind === 'trumpSelection' ? def.auction?.handNote?.(v.hand) : undefined;
+  if (note) out.push(note);
   if (v.ownPass) out.push(`You passed ${v.ownPass.cards.map(cardText).join(' ')} to ${seatName(v.ownPass.to, s.you, P)}.`);
   out.push(`Your hand: ${handLine(rankingOf(def, v), v.hand, v.trump.suit)}`);
   out.push('');
@@ -538,8 +542,12 @@ export function render(def: GameDef, s: TextSession): string {
   const opts = textOptions(def, s.hand);
   out.push(`Your move${forWhom}:`);
   // Short labels (bids, calls, cards) go several to a line so a 38-call auction stays readable.
-  const cells = opts.map((o, i) => `${i + 1}) ${o.label}`);
+  // A long ladder of bids (Pinochle's 250 to 1000): the lowest few, and the rest by typing the number.
+  const LADDER = 8;
+  const ladder = s.hand.phase.kind === 'auction' && opts.length > 3 * LADDER;
+  const cells = (ladder ? opts.slice(0, LADDER) : opts).map((o, i) => `${i + 1}) ${o.label}`);
   const perLine = cells.every((c) => c.length <= 12) ? 7 : 1;
   for (let i = 0; i < cells.length; i += perLine) out.push('  ' + cells.slice(i, i + perLine).map((c) => c.padEnd(12)).join('').trimEnd());
+  if (ladder) out.push(`  … and on up to ${opts[opts.length - 1]!.label}: type the number you bid.`);
   return out.join('\n');
 }

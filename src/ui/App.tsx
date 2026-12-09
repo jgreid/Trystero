@@ -45,10 +45,8 @@ import { dimReason } from './data/playHints.js';
 import { TakeBackButton } from './components/TakeBackButton.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
 import { useReplayRecorder } from './hooks/useReplayRecorder.js';
-import { ObservationPanel } from './components/ObservationPanel.js';
 import { ShortcutsHint } from './components/ShortcutsHint.js';
 import { StatsPanel } from './components/StatsPanel.js';
-import { StrategistReasoningPeek } from './components/StrategistReasoningPeek.js';
 import { Table } from './components/Table.js';
 import { WelcomeModal } from './components/WelcomeModal.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
@@ -81,6 +79,14 @@ const BidCardModal = lazy(() =>
 // ends, so it stays off the first-paint path (warmed once the table is up, below).
 const loadHandSummary = () => import('./components/HandSummaryModal.js');
 const HandSummaryModal = lazy(() => loadHandSummary().then((m) => ({ default: m.HandSummaryModal })));
+// The all-bot table's controls and the bots' reasoning peek: each behind a
+// setting most players never turn on, so neither rides in the first paint.
+const ObservationPanel = lazy(() =>
+  import('./components/ObservationPanel.js').then((m) => ({ default: m.ObservationPanel })),
+);
+const StrategistReasoningPeek = lazy(() =>
+  import('./components/StrategistReasoningPeek.js').then((m) => ({ default: m.StrategistReasoningPeek })),
+);
 const TournamentSummary = lazy(() =>
   import('./components/TournamentSummary.js').then((m) => ({ default: m.TournamentSummary })),
 );
@@ -757,6 +763,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
         log={
           <>
           {observationMode && (
+            <Suspense fallback={null}>
             <ObservationPanel
               paused={settings.paused}
               onTogglePause={togglePause}
@@ -778,6 +785,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
               onRun={runTournament}
               onStop={stopTournament}
             />
+            </Suspense>
           )}
           <Sidebar
             def={def}
@@ -800,11 +808,9 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             seats={playingSeats(def)}
           />
           {settings.showBotReasoning && (
-            <StrategistReasoningPeek
-              hand={hand}
-              seats={settings.seats}
-              playerNames={playerNames}
-            />
+            <Suspense fallback={null}>
+              <StrategistReasoningPeek hand={hand} seats={settings.seats} playerNames={playerNames} />
+            </Suspense>
           )}
           </>
         }

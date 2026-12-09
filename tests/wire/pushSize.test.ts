@@ -98,6 +98,8 @@ const MEASURED_MAX: Readonly<Record<string, number>> = {
   contractWhist: 4428,
   pitch: 5076,
   bidWhist: 7763,
+  // Twelve cards a hand, and every seat's meld (cards and names) on the table.
+  pinochle: 11343,
 };
 
 describe('wire: largest server push stays under MAX_WIRE_BYTES (C8)', () => {

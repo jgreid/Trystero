@@ -21,6 +21,7 @@ import {
   blackMaria,
   pitch,
   bidWhist,
+  pinochle,
   ohHell,
   romanianWhist,
   contractWhist,
@@ -546,6 +547,41 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       },
     ],
   },
+  pinochle: {
+    id: 'pinochle',
+    def: pinochle,
+    era: '1880s',
+    tagline: 'Count your meld, then go and earn the rest.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Pinochle')} is two games in one hand. First the {emphasis('meld')}:
+        runs, marriages and the pinochle itself, laid on the table for points.
+        Then the tricks, where every ace, ten and king you capture counts. You
+        bid on the two together, and your partner sends four cards across to
+        help you get there.
+        {' '}{italic('Two of every card, and the ten outranks the king.')}
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Seats (S, N) partner against (W, E). 48 cards: two each of A, 10, K, Q, J, 9 in every suit, ranking in that order. Twelve each.' },
+      {
+        num: '02',
+        text: 'Bid a number from 250, in tens, or pass for good. It is a promise for your side’s meld plus its points in the tricks. If three pass, the dealer is stuck with 250. The high bidder names trumps.',
+      },
+      {
+        num: '03',
+        text: 'The bidder’s partner passes four cards across; the bidder passes any four back. Then everyone shows their meld: a run in trumps 150, marriages 20 (40 in trumps), a pinochle (Q♠ J♦) 40, aces around 100, and more.',
+      },
+      {
+        num: '04',
+        text: 'The bidder leads. Follow suit and beat the best card so far if you can; with none of the suit, you must trump. Of two identical cards the first played wins.',
+      },
+      {
+        num: '05',
+        text: 'Each ace, ten and king you take counts 10, the last trick 10 more: 250 a hand. Reach your bid and score it all; miss and lose the bid. The defenders keep their meld only if they take a point. First side to 1500.',
+      },
+    ],
+  },
 };
 
 /**
@@ -553,7 +589,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
  * so a shipped game cannot linger in the teaser: tests/ui/gameCatalog.test.ts
  * fails when a name here matches a catalog entry (Euchre did, 2026-10 to 12).
  */
-export const COMING_NEXT: readonly string[] = ['Pinochle'];
+export const COMING_NEXT: readonly string[] = [];
 
 export const GAME_ORDER: readonly GameId[] = [
   'sloppySeconds',
@@ -575,6 +611,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'contractWhist',
   'pitch',
   'bidWhist',
+  'pinochle',
 ] as const;
 
 /**
@@ -605,4 +642,5 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   contractWhist: 'tricks',
   pitch: 'tricks',
   bidWhist: 'tricks',
+  pinochle: 'tricks',
 };

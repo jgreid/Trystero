@@ -40,10 +40,18 @@ function assertNoLeak(def: GameDef, s: TextSession, text: string) {
   // Bridge calls ("2♠", "7NT") read like cards: leave out the lines that are calls.
   const isCallLine = (l: string) => /^(Auction:|\w+: )|contract/i.test(l) || (s.hand.phase.kind === 'auction' && /^\s+\d+\)/.test(l));
   const lines = text.split('\n').filter((l) => !isCallLine(l));
+  // A doubled pack (Pinochle) has two of every card: a hidden card whose twin
+  // the player holds, or has seen played, is not told apart from it by its text.
+  const seen = new Set<string>([
+    ...(s.hand.hands[s.you] as readonly Card[]),
+    ...s.hand.completedTricks.flatMap((t) => t.plays.map((p) => p.card)),
+    ...(s.hand.phase.kind === 'playing' ? s.hand.phase.trick.plays.map((p) => p.card) : []),
+    ...(s.hand.melds?.flatMap((m) => m.cards) ?? []),
+  ].map(cardText));
   for (const seat of [0, 1, 2, 3] as SeatIndex[]) {
     if (seat === s.you || seat === (s.hand.exposedSeat ?? null)) continue;
     for (const c of s.hand.hands[seat] as readonly Card[]) {
-      if (c.suit === 'wizard' || c.suit === 'jester' || known.has(c.id)) continue;
+      if (c.suit === 'wizard' || c.suit === 'jester' || known.has(c.id) || seen.has(cardText(c))) continue;
       // Card text is unique per card in a standard deck; a match would be a leak.
       expect(lines.filter((l) => new RegExp(`(^|\\s)${cardText(c).replace(/[♣♦♥♠]/, '\\$&')}(\\s|$|,)`).test(l)), `${def.id}: ${cardText(c)} of seat ${seat} leaked`).toEqual([]);
     }

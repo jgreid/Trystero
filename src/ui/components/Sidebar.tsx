@@ -2,7 +2,7 @@
 // auction ledger, the game's scoreboard, vulnerability and the match badge.
 // Extra panels (the local shortcuts legend) go in as children.
 
-import type { ReactNode } from 'react';
+import { Suspense, lazy, type ReactNode } from 'react';
 import { matchShape } from '../../core/engine.js';
 import { handNoun } from '../data/handNoun.js';
 import type { BiddingAgreements, GameDef, HandState, MatchState, SeatIndex } from '../../core/types.js';
@@ -10,11 +10,15 @@ import { playingSeats } from '../../core/types.js';
 import { scoreboardKind, type GameId } from '../data/gameCatalog.js';
 import { AuctionLedger } from './AuctionLedger.js';
 import { BagsBadge } from './BagsBadge.js';
-import { ContractBoard } from './ContractBoard.js';
 import { MatchBadge } from './MatchBadge.js';
 import { TricksBoard } from './TricksBoard.js';
 import { VulnerabilityBadge } from './VulnerabilityBadge.js';
 import { HeartsBoard, SuitPulse, SuitsBoard } from './scoreboards.js';
+
+// Pinochle's bid-and-meld panel: off the first paint, and only that game's.
+const PinochleBoard = lazy(() => import('./PinochleBoard.js'));
+// The contract panel: only the auction games' tables show one.
+const ContractBoard = lazy(() => import('./ContractBoard.js').then((m) => ({ default: m.ContractBoard })));
 
 interface SidebarProps {
   readonly def: GameDef;
@@ -46,9 +50,17 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
     <aside className={className}>
       {/* Contract games: the contract, each side's tricks (and Bridge's vulnerability), first.
           Five Hundred and Bid Whist have an auction but no vulnerability: they get the board too.
-          Pitch bids points, not tricks: its goal bar carries the race instead. */}
-      {def.auction != null && gameId !== 'pitch' && (
-        <ContractBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} partnerships={def.partnerships} def={def} />
+          Pitch bids points, not tricks: its goal bar carries the race instead.
+          Pinochle bids points too, and has meld to show: a board of its own. */}
+      {gameId === 'pinochle' && (
+        <Suspense fallback={null}>
+          <PinochleBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} def={def} />
+        </Suspense>
+      )}
+      {def.auction != null && gameId !== 'pitch' && gameId !== 'pinochle' && (
+        <Suspense fallback={null}>
+          <ContractBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} partnerships={def.partnerships} def={def} />
+        </Suspense>
       )}
       {showAuctionLedger && (
         <AuctionLedger

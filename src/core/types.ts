@@ -201,6 +201,25 @@ export interface PassRecord {
   readonly cards: readonly Card[];
 }
 
+/**
+ * Cards a seat lays face up before the first lead and then takes back into
+ * its hand (Pinochle's meld): what they are, what they score, and the
+ * combinations that make them up. Public from the moment play starts.
+ */
+export interface MeldShow {
+  /** Every card shown, each once (a card may serve several combinations). */
+  readonly cards: readonly Card[];
+  readonly points: number;
+  readonly items: readonly MeldItem[];
+}
+
+/** One scoring combination in a meld ("Run", "Aces around"). */
+export interface MeldItem {
+  readonly name: string;
+  readonly points: number;
+  readonly cards: readonly Card[];
+}
+
 // ─── Auction (Bridge) ───────────────────────────────────────────────────────
 //
 // Bridge replaces the single-number-per-seat `bidding` phase with a multi-round
@@ -215,9 +234,9 @@ export type Strain = StandardSuit | 'notrump';
  * A bid's level, as the game says it aloud; the def's `AuctionProtocol`
  * decides which are legal and what they mean. Bridge: 1–7, odd tricks above
  * the 6-trick "book" (1 ⇒ 7 tricks, 7 ⇒ 13). Five Hundred: 6–10, the tricks
- * themselves.
+ * themselves. Pinochle: the points bid, 250 and up in tens.
  */
-export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type Level = number;
 
 /** Five Hundred's two misère bids. */
 export type Misere = 'closed' | 'open';
@@ -352,6 +371,9 @@ export interface CardRanking {
    */
   readonly mustTrumpWhenVoid?: boolean;
 }
+
+/** How far the duty to beat the cards already played goes (`mustFollowTrumpAndHead`). */
+export type HeadRule = 'always' | 'trumpOnly';
 
 export const STANDARD_RANKING: CardRanking = Object.freeze({
   effectiveSuit: (card: Card): Suit => card.suit,
@@ -596,6 +618,13 @@ export interface HandState {
    * bid would take a side out. Public, and projected on the wire views.
    */
   readonly standing?: MatchStanding;
+  /**
+   * What each seat showed before the first lead (`GameDef.meld`; Pinochle),
+   * stamped when play starts. Public: the cards were on the table. A shown
+   * card is back in its owner's hand until it is played, which the projection
+   * leaves hidden but determinization honours.
+   */
+  readonly melds?: SeatTuple<MeldShow>;
 }
 
 /**
@@ -851,6 +880,13 @@ export interface PassingProtocol {
   readonly bidOf?: (cards: readonly Card[]) => number;
   /** Bid-by-discard: a seat may declare or reveal with its discard. */
   readonly premiums?: boolean;
+  /**
+   * Another round of passing follows the swap just made (Pinochle: the
+   * bidder's partner passes four across, then the bidder passes four back).
+   * Asked after each swap with the swapped state, whose `passLog` says who
+   * has passed; `passers` then names the next round's seats.
+   */
+  readonly again?: (state: HandState) => boolean;
 }
 
 /** The auction phase, named for protocol signatures. */
@@ -897,6 +933,11 @@ export interface AuctionProtocol {
    * the call under the partnership's bidding system.
    */
   readonly describeBid?: (call: Extract<Call, { kind: 'bid' }>) => string;
+  /**
+   * What the caller's own cards are worth to the auction, in a line for the
+   * picker (Pinochle: the meld they hold with each suit as trumps). Absent: nothing.
+   */
+  readonly handNote?: (hand: readonly Card[]) => string;
   /**
    * How many tricks the contract needs, out of how many in the hand (Five
    * Hundred: the level itself, of 10). Absent: Bridge's book of six plus the
@@ -1050,6 +1091,18 @@ export interface GameDef {
   };
 
   readonly initialHandState: (ctx: DealContext) => InitialHandState;
+  /**
+   * What each seat lays face up when play is about to start (Pinochle's
+   * meld), from the hands as they then are. The engine stamps the answer on
+   * the hand (`HandState.melds`); the def's scoring reads it from there.
+   */
+  readonly meld?: (state: HandState) => SeatTuple<MeldShow>;
+  /**
+   * With the melds on the table, is the hand already decided (Pinochle: a
+   * bid that the meld and every point in the tricks cannot reach)? Then it
+   * is scored as it stands and no card is played.
+   */
+  readonly settledBeforePlay?: (state: HandState) => boolean;
   readonly legalMoves: LegalMoveRule;
   /**
    * A card whose lead names the suit the others must follow (Five Hundred's
@@ -1152,7 +1205,7 @@ export interface BotHints {
    * Which auction bidder the bots use (games with an `auction`). Absent:
    * 'bridge', the shared Bridge bidder (bots/bridgeBidder.ts).
    */
-  readonly auctionStyle?: 'bridge' | 'fiveHundred' | 'pitch' | 'bidWhist';
+  readonly auctionStyle?: 'bridge' | 'fiveHundred' | 'pitch' | 'bidWhist' | 'pinochle';
   /**
    * The Forecaster chooses its auction call by playing the hand out on
    * sampled deals (pass against the lowest bid it may make), instead of

@@ -50,6 +50,7 @@ export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, call
           seat={viewerSeat}
           onCall={onTrumpCall}
           label={actionLabel(playerNames, viewerSeat, 'Your call', 'calls')}
+          note={def.auction?.handNote?.(hand.hands[viewerSeat]) ?? null}
         />
       )}
       {calling && (

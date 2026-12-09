@@ -26,6 +26,7 @@ import type {
 } from '../core/types.js';
 import { mapSeats } from '../core/types.js';
 import type {
+  IncomingPass,
   MatchView,
   PassSelectionView,
   PlayerView,
@@ -69,12 +70,14 @@ export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
     ...(state.houseRules !== undefined ? { houseRules: state.houseRules } : {}),
     ...(state.blind !== undefined ? { blind: state.blind } : {}),
     ...(state.standing !== undefined ? { standing: state.standing } : {}),
+    ...(state.melds !== undefined ? { melds: state.melds } : {}),
     ...secretBidFields(state, seat),
     dummySeat,
     dummyHand,
     auctionRecord: state.auctionRecord ?? [],
     vulnerability: state.vulnerability ?? NOT_VULNERABLE,
     ...ownPassFor(state, seat),
+    ...passesToFor(state, seat),
     phase: projectPhaseFor(state.phase, seat),
   };
 }
@@ -111,6 +114,21 @@ function ownPassFor(state: HandState, seat: SeatIndex): { ownPass: PassRecord } 
 }
 
 /**
+ * The passes made TO this seat: the cards are in its own hand, so it is told
+ * which they were and who sent them. Never a pass between two other seats.
+ */
+function passesToFor(state: HandState, seat: SeatIndex): { passesToMe: readonly IncomingPass[] } | Record<never, never> {
+  const incoming: IncomingPass[] = [];
+  // Only while a pass is still to be made in answer (Pinochle's bidder, after
+  // their partner's four): once play starts the cards are simply in the hand.
+  if (state.phase.kind !== 'passing') return {};
+  state.passLog?.forEach((rec, from) => {
+    if (rec && rec.to === seat && from !== seat) incoming.push({ from: from as SeatIndex, cards: rec.cards });
+  });
+  return incoming.length > 0 ? { passesToMe: incoming } : {};
+}
+
+/**
  * Build a SpectatorView from a full server-side HandState. Spectators have
  * no seat, no hand, and no visibility into passing selections.
  */
@@ -132,6 +150,7 @@ export function projectForSpectator(state: HandState): SpectatorView {
     ...(state.houseRules !== undefined ? { houseRules: state.houseRules } : {}),
     ...(state.blind !== undefined ? { blind: state.blind } : {}),
     ...(state.standing !== undefined ? { standing: state.standing } : {}),
+    ...(state.melds !== undefined ? { melds: state.melds } : {}),
     ...secretBidFields(state, null),
     dummySeat,
     dummyHand,

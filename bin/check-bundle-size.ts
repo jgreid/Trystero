@@ -57,7 +57,8 @@ const BUDGETS: readonly Budget[] = [
   // ~5 KB gz when it was added (2026-12-07), 8.1 with Romanian Whist and
   // Contract Whist and the variants the canonical-rules review turned into
   // options; it grows by ~0.5 KB a game. Loaded when the Rules tab opens.
-  { pattern: /^GameSourcesPanel-.*\.js$/, maxKbGz: 10, description: 'Rules tab history and sources (lazy)' },
+  // 9.8 with nineteen games, 10.6 with Pinochle: 10 → 12 (2026-12-09).
+  { pattern: /^GameSourcesPanel-.*\.js$/, maxKbGz: 12, description: 'Rules tab history and sources (lazy)' },
   // 4.7 KB gz before the streak strip and friends-board wiring (2026-12-07), 6.6 after.
   { pattern: /^DailyApp-.*\.js$/, maxKbGz: 8, description: 'Daily Bridge board page (lazy)' },
   // ~2.6 KB gz when it was added (2026-12-07); loaded only with a lobby Worker.
@@ -80,7 +81,10 @@ const BUDGETS: readonly Budget[] = [
   // one is played: ~24.3 KB gz after (30.8 before), budget back to 29. A game's
   // def, rules module and rules text still ride here, about 2 KB gz a game:
   // 27.6 with seventeen games, 29.8 with Pitch, budget 29 → 32 (2026-12-07).
-  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 32, description: 'Bot Web Worker' },
+  // Pinochle is the largest rules module yet (the auction, the meld table, the
+  // exchange, the count, three house rules): 32.0 → 35.1, budget 32 → 36
+  // (2026-12-09). Its rules text is ~0.9 KB of that; see the note below.
+  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 36, description: 'Bot Web Worker' },
   // The reference-table worker (Bridge's "other table" and field): the same
   // engine, games and bots as the bot worker, so it grows with it. ~25.7 KB gz
   // with the bot kits split out (31.7 before). 31.4 after the canonical-rules
@@ -89,7 +93,8 @@ const BUDGETS: readonly Budget[] = [
   // rides along unused (~3 KB gz); moving it out of GameDef is the way back down.
   // 33.0 on main before Pitch, 35.2 with it, 37.5 with Bid Whist: budget
   // 33 → 40 (2026-12-07).
-  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 40, description: 'Reference-table Web Worker' },
+  // 37.7 on main before Pinochle, 40.9 with it: budget 40 → 43 (2026-12-09).
+  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 43, description: 'Reference-table Web Worker' },
   // A game's bot kit (bots/botKits.ts): Bridge's bidder ~4.1 KB gz, Five
   // Hundred's ~1.9, Ninety-Nine's bid-by-discard ~2.1 (2026-12-05). Each is
   // emitted once per bundle that runs bots (main thread and both workers).
@@ -101,7 +106,7 @@ const BUDGETS: readonly Budget[] = [
   // 2026-12-07: the Strategist's bidding simulation (bridgeSimulate.ts) and the
   // auction sampler it shares with the play (bridgeInference.ts) add ~2.4 KB.
   { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 18, description: "Bridge's bot kit: bidder + explanations + simulation (lazy)" },
-  { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot|bidWhistBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
+  { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot|bidWhistBot|pinochleBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
   // 8.0 KB before the clarity pass of 2026-12-08, 8.5 after (a larger type
   // scale, the hand sized to one row, the dock sticky at every width): 9.
   { pattern: /\.css$/, maxKbGz: 9, description: 'CSS bundle' },

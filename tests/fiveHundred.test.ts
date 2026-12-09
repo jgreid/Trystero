@@ -403,11 +403,15 @@ describe('fiveHundred: on the wire', () => {
     expect(kittyIds.size).toBe(3);
   });
 
-  it('the schema accepts a joker play and bids to 10, and rejects 11', () => {
+  it('the schema accepts a joker play and bids to 10; the server, not the schema, rejects 11', () => {
     const move = (m: unknown) => parseClientMessage({ kind: 'move', playerId: 'p', seq: 0, basedOnStateVersion: 0, move: m });
     expect(move({ kind: 'play', seat: 0, card: JOKER }).ok).toBe(true);
     expect(move({ kind: 'call', seat: 0, call: { kind: 'bid', level: 10, strain: 'notrump' } }).ok).toBe(true);
-    expect(move({ kind: 'call', seat: 0, call: { kind: 'bid', level: 11, strain: 'notrump' } }).ok).toBe(false);
+    // The schema is one for every game, and Pinochle bids in points (to 1000):
+    // an eleven is well-formed, and Five Hundred's own auction refuses it.
+    expect(move({ kind: 'call', seat: 0, call: { kind: 'bid', level: 1001, strain: 'notrump' } }).ok).toBe(false);
+    const phase: AuctionPhase = { kind: 'auction', toCall: 0, calls: [], standingBid: null, doubling: 'none', consecutivePasses: 0 };
+    expect(fiveHundred.auction!.isLegalCall(phase, { kind: 'bid', level: 11, strain: 'notrump' }, 0)).toBe(false);
   });
 });
 

@@ -32,7 +32,7 @@ export function HandRecap({
   const contract = hand.contract ?? null;
   const seat = (s: SeatIndex, area: string) => (
     <div style={{ gridArea: area }} className="min-w-0">
-      <SeatHand cards={hands[s]} name={playerNames[s]} role={roleOf(contract, s, declarerWord)} laidAside={hand.discards?.[s] ?? null} />
+      <SeatHand cards={hands[s]} name={playerNames[s]} role={roleOf(contract, s, declarerWord)} laidAside={hand.discards?.[s] ?? null} tenHigh={hand.melds !== undefined} />
     </div>
   );
   return (
@@ -73,13 +73,17 @@ function SeatHand({
   name,
   role,
   laidAside,
+  tenHigh,
 }: {
   readonly cards: readonly Card[];
   readonly name: string;
   readonly role: string | null;
   /** Ninety-Nine: the bid-cards laid aside (shown once the hand is over), or null. */
   readonly laidAside: readonly Card[] | null;
+  /** The ten ranks next below the ace (a game with meld: Pinochle). */
+  readonly tenHigh: boolean;
 }) {
+  const key = (c: Card): number => (tenHigh && c.rank === 10 ? 13.5 : c.rank);
   return (
     <div role="group" aria-label={`${name}'s hand: ${cards.length} cards`} className="flex flex-col gap-0.5">
       <div className="truncate text-sm" style={{ color: 'var(--t-text)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}>
@@ -91,7 +95,7 @@ function SeatHand({
         )}
       </div>
       {ROWS.map((suit) => {
-        const row = cards.filter((c) => c.suit === suit).sort((a, b) => b.rank - a.rank);
+        const row = cards.filter((c) => c.suit === suit).sort((a, b) => key(b) - key(a));
         if (row.length === 0 && OPTIONAL.has(suit)) return null;
         return (
           <div key={suit} className="flex items-start gap-x-1 text-sm leading-5" aria-label={`${SUIT_NAME[suit]}: ${row.map(rankLabel).join(' ') || 'none'}`}>

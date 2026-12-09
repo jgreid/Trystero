@@ -298,6 +298,8 @@ function generateCandidatePassSets(hand: readonly Card[], baseSet: readonly Card
 function forecasterChoosePass(ctx: BotContext): readonly Card[] {
   const { state, def, seat, rng } = ctx;
   if (!def.passing) return tacticianPass(ctx);
+  // Pinochle's exchange is made in turn between two partners, not searched.
+  if (def.botHints.auctionStyle === 'pinochle') return tacticianPass(ctx);
   const hand = state.hands[seat] ?? [];
   if (hand.length < def.passing.passSize) return tacticianPass(ctx);
 

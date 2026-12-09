@@ -12,6 +12,7 @@ import { BidTookDiffRows, BidTookRows } from './HandSummaryModal/BidBreakdowns.j
 import { FiveHundredBreakdown, fiveHundredHandRow } from './HandSummaryModal/FiveHundredBreakdown.js';
 import { PitchBreakdown } from './HandSummaryModal/PitchBreakdown.js';
 import { BidWhistBreakdown } from './HandSummaryModal/BidWhistBreakdown.js';
+import { PinochleBreakdown } from './HandSummaryModal/PinochleBreakdown.js';
 import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
 import { HandRecap } from './HandSummaryModal/HandRecap.js';
 import { HeartsBreakdown, heartsHandRow } from './HandSummaryModal/HeartsBreakdown.js';
@@ -140,6 +141,7 @@ export function HandSummaryModal({
         {gameId === 'fiveHundred' && <FiveHundredBreakdown result={result} match={match} playerNames={playerNames} />}
         {gameId === 'pitch' && <PitchBreakdown result={result} playerNames={playerNames} />}
         {gameId === 'bidWhist' && <BidWhistBreakdown result={result} playerNames={playerNames} />}
+        {gameId === 'pinochle' && <PinochleBreakdown result={result} playerNames={playerNames} />}
 
         <ScoreRow
           label="hand"
@@ -168,7 +170,7 @@ export function HandSummaryModal({
           />
         )}
 
-        {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length === 3 ? 3 : 4} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' ? { declarerWord: 'bidder' } : {})} />}
+        {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length === 3 ? 3 : 4} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' ? { declarerWord: 'bidder' } : {})} />}
 
         <div className="mt-6 flex flex-col items-stretch gap-2 sm:flex-row">
           {onReplay && (

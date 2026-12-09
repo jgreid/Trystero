@@ -105,11 +105,8 @@ const movePassSelectSchema = z.object({
 const strainSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'notrump']);
 // Bid Whist (wire v9): a trump bid says uptown or downtown and names no suit.
 const directionSchema = z.enum(['up', 'down']);
-const levelSchema = z.union([
-  z.literal(1), z.literal(2), z.literal(3), z.literal(4),
-  z.literal(5), z.literal(6), z.literal(7), z.literal(8),
-  z.literal(9), z.literal(10),
-]);
+// Pinochle (wire v13) bids points, 250 to 1000; the protocol rules on the rest.
+const levelSchema = z.int().check(z.minimum(1), z.maximum(1000));
 const callSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('bid'),

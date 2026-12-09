@@ -10,7 +10,7 @@
 // concerns (suit-following, 2♣ first-trick, hearts-not-led-until-broken) into
 // one function; here they're three separate one-liners.
 
-import type { Card, CardRanking, HandState, SeatIndex } from '../core/types.js';
+import type { Card, CardRanking, HeadRule, HandState, SeatIndex } from '../core/types.js';
 import { isSpecialCard, STANDARD_RANKING } from '../core/types.js';
 
 export type LegalMoveRule = (state: HandState, seat: SeatIndex) => readonly Card[];
@@ -79,6 +79,44 @@ export const followLeadOrTrump: LegalMoveRule = (state, seat) => {
   const trump = state.trump.suit;
   return hand.filter((c) => c.suit === lead || c.suit === trump);
 };
+
+/**
+ * Pinochle: follow suit; with none of the suit led play a trump; with neither,
+ * anything. On top of that a player must head the trick when able:
+ *   - following a trump lead, play a trump that beats the best one so far;
+ *   - trumping in, beat a trump already played to the trick;
+ *   - `head: 'always'` (the older rule) also when following a side suit that
+ *     nobody has trumped: play a card that beats the best of the suit so far.
+ * A player who cannot beat the trick is still bound to follow, or to trump.
+ * Of two identical cards the first played wins, so "beats" is strictly higher.
+ */
+export const mustFollowTrumpAndHead =
+  (ranking: CardRanking, head: (state: HandState) => HeadRule): LegalMoveRule =>
+  (state, seat) => {
+    const hand = handOf(state, seat);
+    const lead = leadSuitOrNull(state);
+    if (!lead) return hand;
+    const trump = state.trump.suit;
+    const suitOf = (c: Card) => ranking.effectiveSuit(c, trump);
+    const valueOf = (c: Card) => ranking.rankValue(c, trump);
+    const best = (suit: string): number =>
+      Math.max(-1, ...trickPlaysOrEmpty(state).filter((p) => suitOf(p.card) === suit).map((p) => valueOf(p.card)));
+    const higher = (cards: readonly Card[], than: number): readonly Card[] => {
+      const over = cards.filter((c) => valueOf(c) > than);
+      return over.length > 0 ? over : cards;
+    };
+    const followers = hand.filter((c) => suitOf(c) === lead);
+    if (followers.length > 0) {
+      if (lead === trump) return higher(followers, best(lead));
+      // A side suit somebody has trumped cannot be won by following.
+      if (head(state) === 'always' && trump !== null && best(trump) < 0) return higher(followers, best(lead));
+      return followers;
+    }
+    if (trump === null) return hand;
+    const trumps = hand.filter((c) => suitOf(c) === trump);
+    if (trumps.length === 0) return hand;
+    return head(state) === 'always' ? higher(trumps, best(trump)) : trumps;
+  };
 
 /** `mustFollowLeadWith(STANDARD_RANKING)`: follow the printed suit. */
 export const mustFollowLead: LegalMoveRule = mustFollowLeadWith(STANDARD_RANKING);

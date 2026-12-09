@@ -170,6 +170,8 @@ export const RECOMMENDED_BOT: Readonly<Record<GameId, SeatStrategyId>> = {
   pitch: 'forecaster',
   // Arena 2026-12-07: see lab/bot-experiments.md.
   bidWhist: 'forecaster',
+  // Arena 2026-12-09: see lab/bot-experiments.md.
+  pinochle: 'forecaster',
 };
 
 /**

@@ -21,6 +21,7 @@ import type {
   HouseRules,
   MatchStanding,
   MatchAux,
+  MeldShow,
   Move,
   PassDirection,
   PassRecord,
@@ -104,8 +105,13 @@ export interface Vulnerability {
  *       (and `trumpToName` while the suit is unnamed), a `direction` trump
  *       call, and `names` / `kittyNext` on the trump-selection phase. A v11
  *       client does not know the game, so it reloads.
+ *   v13: Pinochle: a new game id; a bid's `level` is any whole number up to
+ *       1000 (the points bid); `melds` on the hand views (what each seat laid
+ *       down before the first lead) and `passesToMe` on a seated view (the
+ *       cards a partner passed across, while the answering pass is owed). A v12 client does not know the game,
+ *       so it reloads.
  */
-export const WIRE_VERSION = 12 as const;
+export const WIRE_VERSION = 13 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -195,6 +201,12 @@ export type SpectatorPhase =
 
 // ─── Views ──────────────────────────────────────────────────────────────────
 
+/** A pass made to the viewing seat: the sender and the cards (now in the viewer's hand). */
+export interface IncomingPass {
+  readonly from: SeatIndex;
+  readonly cards: readonly Card[];
+}
+
 /** A seated player's view: own hand visible, others' contents hidden. */
 export interface PlayerView {
   readonly kind: 'seated';
@@ -257,6 +269,15 @@ export interface PlayerView {
    * that predates it: an additive field, no wire bump).
    */
   readonly ownPass?: PassRecord;
+  /**
+   * Passes made to THIS seat (wire v13): who sent which cards. They are in
+   * the viewer's own hand, so nothing leaks; the table can show a player what
+   * their partner sent (Pinochle). Sent only while a pass is still to be made
+   * in answer; absent otherwise.
+   */
+  readonly passesToMe?: readonly IncomingPass[];
+  /** What every seat laid down before the first lead (Pinochle's meld, wire v13); public. */
+  readonly melds?: SeatTuple<MeldShow>;
 
   readonly phase: ProjectedPhase;
 }
@@ -292,6 +313,8 @@ export interface SpectatorView {
   /** Blind bidding offered this hand (Spades’ blind nil, wire v10); public. A seat still `open` is sent an empty `hand`. */
   readonly blind?: BlindBidState;
   readonly standing?: MatchStanding;
+  /** What every seat laid down before the first lead (Pinochle's meld, wire v13); public. */
+  readonly melds?: SeatTuple<MeldShow>;
   /** Bid-by-discard: whose bids are still secret; `bids` and `discards` are null for those seats. */
   readonly hiddenBids?: SeatTuple<boolean>;
   readonly discards?: SeatTuple<readonly Card[] | null>;

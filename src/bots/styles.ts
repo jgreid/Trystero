@@ -19,4 +19,6 @@ export type TacticianStyle =
   /** Ninety-Nine: take exactly the bid — win tricks until it is made, then duck. */
   | 'exactBid'
   /** Pitch: win the four points (High, Low, Jack, Game), not the tricks. */
-  | 'pitch';
+  | 'pitch'
+  /** Pinochle: win the aces, tens and kings and the last trick. */
+  | 'pinochle';

@@ -15,6 +15,8 @@ interface PitchFields { readonly made?: boolean; readonly high?: boolean; readon
 const pitchPointNames = (f: PitchFields): readonly string[] =>
   [f.high ? 'High' : null, f.low ? 'Low' : null, f.jack ? 'Jack' : null, f.game ? 'Game' : null].filter((x): x is string => x !== null);
 
+interface PinochleFields { readonly made?: boolean; readonly meld?: number; readonly trickPoints?: number }
+
 const STRAIN: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠', notrump: 'NT' };
 const EXACT_BID: ReadonlySet<GameId> = new Set<GameId>(['ohHell', 'wizard', 'ninetyNine', 'romanianWhist', 'contractWhist']);
 
@@ -84,6 +86,17 @@ export function handStory(input: StoryInput): string | null {
     const names = pitchPointNames(b);
     const list = names.length === 0 ? 'nothing' : names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]!}`;
     return b.made ? `${who} bid ${label} and made it: ${list}.` : `${who} bid ${label} and ${who === 'You' ? 'were' : 'was'} set back, winning ${names.length === 0 ? 'nothing' : `only ${list}`}.`;
+  }
+
+  // Pinochle: the bid against the meld and the points in the tricks.
+  if (contract !== null && gameId === 'pinochle') {
+    const b = hand.phase.kind === 'scoring' ? (hand.phase.result.breakdown[contract.declarer] as PinochleFields | undefined) : undefined;
+    if (!b) return null;
+    const who = name(contract.declarer);
+    const sum = (b.meld ?? 0) + (b.trickPoints ?? 0);
+    return b.made
+      ? `${who} bid ${contract.level} and made it: ${b.meld ?? 0} in meld and ${b.trickPoints ?? 0} in tricks.`
+      : `${who} bid ${contract.level} and ${who === 'You' ? 'were' : 'was'} set, ${contract.level - sum} short.`;
   }
 
   // Contract games: the trick that made or set it.

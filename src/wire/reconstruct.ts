@@ -13,6 +13,7 @@ import type {
   HandPhase,
   HandState,
   PassingState,
+  PassRecord,
   SeatIndex,
   SeatTuple,
 } from '../core/types.js';
@@ -78,6 +79,7 @@ function commonReconstructFields(view: AnyView): Omit<HandState, 'hands' | 'phas
     ...(view.houseRules !== undefined ? { houseRules: view.houseRules } : {}),
     ...(view.blind !== undefined ? { blind: view.blind } : {}),
     ...(view.standing !== undefined ? { standing: view.standing } : {}),
+    ...(view.melds !== undefined ? { melds: view.melds } : {}),
     ...(view.hiddenBids !== undefined ? { hiddenBids: view.hiddenBids } : {}),
     ...(view.discards !== undefined ? { discards: view.discards } : {}),
     ...(view.premium !== undefined ? { premium: view.premium } : {}),
@@ -108,6 +110,15 @@ function seatFlippedCard(
     (view.phase.kind === 'playing' && view.phase.trick.plays.some((p) => p.card.id === card.id));
   if (played) return hands;
   return setSeat(hands, holder, [...held.slice(0, -1), card]);
+}
+
+/** The pass records a seated viewer may know: its own, and those made to it. */
+function passLogFields(view: PlayerView): { passLog?: SeatTuple<PassRecord | null> } {
+  if (!view.ownPass && !view.passesToMe) return {};
+  let log: SeatTuple<PassRecord | null> = [null, null, null, null];
+  for (const p of view.passesToMe ?? []) log = setSeat(log, p.from, { to: view.seat, cards: p.cards });
+  if (view.ownPass) log = setSeat(log, view.seat, view.ownPass);
+  return { passLog: log };
 }
 
 /** Predicate: is this view a seated player view (vs. spectator)? */
@@ -159,8 +170,9 @@ export function reconstructStateFromPlayerView(view: PlayerView): HandState {
   return {
     ...commonReconstructFields(view),
     hands,
-    // Our own pass only (C9): determinize reads just the perspective's entry.
-    ...(view.ownPass ? { passLog: setSeat([null, null, null, null], seat, view.ownPass) } : {}),
+    // Our own pass (C9: determinize reads just the perspective's entry) and
+    // the passes made to us, which the table shows.
+    ...passLogFields(view),
     phase: reconstructPhase(view.phase, seat),
   };
 }

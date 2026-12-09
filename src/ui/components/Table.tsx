@@ -189,8 +189,11 @@ export function Table({
   // HandoffOverlay is accepted, so the next human sees everyone's cards. It's an
   // observation aid meant for solo-vs-bots watching; SettingsModal's toggle warns
   // when it's enabled alongside more than one human seat.
+  // Pinochle's showing: every seat's meld lies face up by its plate until the
+  // first trick is in (the score column keeps the list after that).
+  const showing = hand.melds !== undefined && hand.completedTricks.length === 0 && hand.phase.kind === 'playing';
   const revealFor = (seat: SeatIndex): readonly Card[] | null =>
-    showAllHands && seat !== viewerSeat && seat !== dummySeat ? hand.hands[seat] : null;
+    showAllHands && seat !== viewerSeat && seat !== dummySeat ? hand.hands[seat] : showing ? hand.melds![seat].cards : null;
 
   const cardButton = (seat: SeatIndex): ReactNode => {
     const l = bidCards?.label(seat) ?? null;
@@ -465,6 +468,7 @@ function SeatSlot({
   position,
   speech,
   revealCards,
+  revealWord = 'hand',
   presence,
   out,
   exposed,
@@ -490,6 +494,8 @@ function SeatSlot({
   readonly speech: Speech | null;
   /** "Show all hands": this seat's cards to reveal face-up, or null when off. */
   readonly revealCards: readonly Card[] | null;
+  /** What the revealed cards are: the whole hand, or the meld a Pinochle seat shows. */
+  readonly revealWord?: 'hand' | 'meld';
   readonly presence?: SeatPresence;
 }) {
   const meta = STRATEGY_META[strategyId];
@@ -517,9 +523,9 @@ function SeatSlot({
         <div
           className="mt-1 flex flex-wrap justify-center pl-2"
           role="group"
-          aria-label={`${playerNames[seat]}'s hand (revealed): ${revealCards.length} cards`}
+          aria-label={`${playerNames[seat]}'s ${revealWord} (revealed): ${revealCards.length} cards`}
         >
-          {sortHandForDisplay(revealCards).map((card) => (
+          {sortHandForDisplay(revealCards, revealWord === 'meld').map((card) => (
             <MiniCard key={card.id} card={card} />
           ))}
         </div>

@@ -151,6 +151,18 @@ export function determinize(
     }
   }
 
+  // Meld (Pinochle): every seat laid cards face up before the first lead and
+  // took them back. Until one is played it is known to sit in its owner's
+  // hand, so it is seated there and leaves the unknown pool, like a passed card.
+  state.melds?.forEach((meld, s) => {
+    if (knownHandSeats.has(s as SeatIndex)) return;
+    for (const c of meld.cards) {
+      if (known.has(c.id)) continue;
+      known.add(c.id);
+      passedAssignments.push({ seat: s as SeatIndex, card: c });
+    }
+  });
+
   const unknown = fullDeck.filter((c) => !known.has(c.id));
 
   // Seat the still-held flipped card with its holder when that hand is one we
