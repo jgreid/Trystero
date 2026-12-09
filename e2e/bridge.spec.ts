@@ -110,5 +110,32 @@ test('bridge: a side-seat dummy fits its panel', async ({ page }) => {
   expect(box.y + box.height, 'the dummy runs out of its seat panel').toBeLessThanOrEqual(panel.y + panel.height);
   const clubs = (await dummy.getByRole('group', { name: 'Clubs' }).boundingBox())!;
   const stat = (await side.getByText(/^\d+ tricks?$/).last().boundingBox())!;
-  expect(stat.y, 'the trick count sits under the dummy, not on it').toBeGreaterThanOrEqual(clubs.y + clubs.height - 1);
+  // The seat's count is on the row above the dummy (compact seats, 2026-12-09); it was under it.
+  const clear = stat.y + stat.height <= box.y + 1 || stat.y >= clubs.y + clubs.height - 1;
+  expect(clear, 'the trick count is clear of the dummy, not on it').toBe(true);
 });
+
+// The wide table is one screen (2026-12-09): at a laptop window and on an iPad
+// on its side the page does not scroll, and the bidding box, the viewer's seat
+// strip and the whole hand are in view together during the auction, the
+// tallest state the felt has.
+for (const [width, height] of [[1440, 900], [1280, 720], [1024, 700]] as const) {
+  test(`bridge: the auction fits one screen at ${width} × ${height}`, async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.clear());
+    await page.setViewportSize({ width, height });
+    await page.goto('/?seed=7');
+    await page.getByRole('dialog').getByRole('button', { name: /bridge/i }).first().click();
+    await page.getByRole('button', { name: /^(begin|restart)/i }).click();
+    const auction = page.getByRole('group', { name: 'Auction call picker' });
+    await expect(auction).toBeVisible();
+    const scrolls = await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 1);
+    expect(scrolls, 'the page scrolls').toBe(false);
+    const hand = (await page.getByLabel(/Your hand: 13 cards/).boundingBox())!;
+    expect(hand.y + hand.height, 'the hand runs off the screen').toBeLessThanOrEqual(height);
+    const box = (await auction.boundingBox())!;
+    const south = (await page.locator('.t-felt-south').boundingBox())!;
+    expect(box.y, 'the bidding box starts above the felt').toBeGreaterThanOrEqual((await page.locator('.t-felt').boundingBox())!.y);
+    expect(box.y + box.height, 'the bidding box runs into the seat strip').toBeLessThanOrEqual(south.y + 1);
+    expect(south.y + south.height, 'the seat strip is under the hand').toBeLessThanOrEqual(hand.y + 1);
+  });
+}

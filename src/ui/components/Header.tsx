@@ -3,9 +3,13 @@
 // game" / "settings"; remote adds its status pill, session actions and
 // "back to local", under the title "Trystero · Remote".
 
-import type { ReactNode } from 'react';
+import { Suspense, lazy, type ReactNode } from 'react';
 import { useLogSheet } from './logSheet.js';
 import { PostHorn } from './PostHorn.js';
+
+// The three table looks under review (wide-screen pass): a lazy chunk, so the
+// switch and its stylesheet stay off the first paint.
+const LookSwitch = lazy(() => import('./LookSwitch.js').then((m) => ({ default: m.LookSwitch })));
 
 interface HeaderProps {
   readonly gameName: string;
@@ -35,10 +39,13 @@ export function Header({ gameName, title = 'Trystero', children }: HeaderProps) 
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <Suspense fallback={null}>
+          <LookSwitch />
+        </Suspense>
         {children}
         {/* Below lg the log column folds into a sheet (TableLayout); this opens it. */}
         {logSheet.hasLog && (
-          <span className="lg:hidden">
+          <span className="t-log-btn">
             <HeaderButton onClick={() => logSheet.setOpen(true)}>Scores</HeaderButton>
           </span>
         )}

@@ -19,7 +19,7 @@ import type { GameId } from '../data/gameCatalog.js';
 import type { SeatPosition } from '../data/seatPosition.js';
 import { STRATEGY_META } from '../data/strategyMeta.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
-import { controllerOf } from '../../core/types.js';
+import { controllerOf, teamOf } from '../../core/types.js';
 import type { Card, CompletedTrick, GameDef, HandState, SeatIndex, SeatTuple } from '../../core/types.js';
 import { GAMES } from '../../games/index.js';
 import type { SeatPresence } from '../../wire/types.js';
@@ -220,6 +220,7 @@ export function Table({
         dummyName={playerNames[seat]}
         enabled={viewerIsDeclarer && dummyPlay.enabled}
         viewerIsDeclarer={viewerIsDeclarer}
+        inline={seat === seatAt.north}
         {...(contract ? { declarerName: playerNames[contract.declarer] } : {})}
         {...(viewerIsDeclarer ? { onPlay: dummyPlay.onPlay } : {})}
       />
@@ -238,6 +239,7 @@ export function Table({
   // denominator would flicker (worst case "trick 12 / 12" on the final trick of
   // a 13-trick hand). A seat that hasn't played to the open trick still holds
   // one card per remaining trick, open trick included.
+  const pairs = GAMES[gameId].partnerships;
   const trickCounter = ((): string | null => {
     if (hand.phase.kind !== 'playing' && hand.phase.kind !== 'scoring') return null;
     const total = Math.max(...handCounts) + hand.completedTricks.length;
@@ -251,14 +253,20 @@ export function Table({
 
   return (
     <>
-    <GoalBar line={goalLine(goal)} trick={trickCounter} compact={density === 'expert'} />
+    <GoalBar
+      line={goalLine(goal)}
+      trick={trickCounter}
+      compact={density === 'expert'}
+      won={hand.completedTricks.map((t) => (pairs ? teamOf(pairs, t.winner) === teamOf(pairs, viewerSeat) : t.winner === viewerSeat))}
+      tricks={Math.max(...handCounts) + hand.completedTricks.length}
+    />
     <section
       className={`t-felt relative${decision != null ? ' t-felt-deciding' : ''}${sideDummy ? ' t-felt-side-dummy' : ''}`}
       style={{
         background:
           'radial-gradient(circle at 50% 35%, var(--t-felt-1), var(--t-felt-2) 60%, var(--t-felt-3) 100%)',
         border: '1px solid var(--t-felt-border)',
-        borderRadius: 16,
+        borderRadius: 8,
         boxShadow: 'inset 0 0 60px var(--t-felt-shadow)',
       }}
     >
@@ -378,7 +386,7 @@ export function Table({
         }`}
       >
         <span
-          className="text-xs font-semibold uppercase leading-none"
+          className="t-seat-chip text-xs font-semibold uppercase leading-none"
           style={{
             color: 'var(--t-gold-bright)',
             background: 'var(--t-border-soft)',
@@ -391,7 +399,7 @@ export function Table({
           {SEAT_LABEL.south}
         </span>
         <span
-          className="text-xl italic"
+          className="text-xl italic leading-none"
           style={{
             color: activeSeat === seatAt.south ? 'var(--t-gold-bright)' : 'var(--t-text)',
             fontFamily: 'Cormorant Garamond, serif',

@@ -26,6 +26,8 @@ export interface DummyHandProps {
   /** True when the viewer is the declarer: the dummy is then their partner. */
   readonly viewerIsDeclarer?: boolean;
   readonly onPlay?: (card: Card) => void;
+  /** The suits side by side, as at the top of a bridge diagram (the north seat); the side seats stack them. */
+  readonly inline?: boolean;
 }
 
 const ROW_ORDER: readonly Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
@@ -39,6 +41,7 @@ export function DummyHand({
   declarerName,
   viewerIsDeclarer = false,
   onPlay,
+  inline = false,
 }: DummyHandProps) {
   const cards = state.hands[dummySeat];
   const legalIds = useMemo(() => {
@@ -57,14 +60,14 @@ export function DummyHand({
     <div
       role="group"
       aria-label={`Dummy hand (${dummyName}): ${cards.length} cards`}
-      className="mt-1 flex flex-col gap-0.5 rounded-lg px-1.5 py-1"
+      className={`mt-1 flex rounded-md px-1.5 py-1 ${inline ? 'flex-wrap items-center gap-x-4 gap-y-1' : 'flex-col gap-0.5'}`}
       style={{
         background: 'var(--t-hand-bar)',
         border: `1px solid ${hasLegal ? 'var(--t-gold)' : 'var(--t-border-soft)'}`,
         ...(hasLegal ? { boxShadow: '0 0 18px rgba(201,169,97,0.28)' } : {}),
       }}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2 leading-tight">
+      <div className={`flex flex-wrap items-baseline justify-between gap-x-2 leading-tight${inline ? ' w-full' : ''}`}>
         <span
           className="text-xs font-semibold"
           style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' }}
@@ -100,7 +103,7 @@ export function DummyHand({
                   disabled={!legal || onPlay === undefined}
                   onClick={() => onPlay?.(card)}
                   aria-label={`${legal && onPlay ? 'Play ' : ''}${rankLabel(card)}${SUIT_SYM[suit]}`}
-                  className="min-w-5 rounded-sm px-0.5 text-xs font-semibold leading-[22px]"
+                  className="min-w-5 rounded-sm px-0.5 text-xs font-semibold leading-[22px] md:min-w-6 md:text-sm md:leading-[26px]"
                   style={{
                     background: '#f4ede0',
                     color: IS_RED[suit] ? '#8b1a1a' : '#1a1a1a',

@@ -11,7 +11,17 @@ import type { GoalLine } from '../data/goalLine.js';
 const TRUMP_FACT = /^Trump ([♠♥♦♣])$/;
 const SUIT_VAR: Readonly<Record<string, string>> = { '♠': 'spades', '♥': 'hearts', '♦': 'diamonds', '♣': 'clubs' };
 
-export function GoalBar({ line, trick, compact = false }: { readonly line: GoalLine; readonly trick: string | null; readonly compact?: boolean }) {
+interface GoalBarProps {
+  readonly line: GoalLine;
+  readonly trick: string | null;
+  readonly compact?: boolean;
+  /** The hand so far, a trick at a time: true where the viewer's side took it. Drawn as a sparkline by the looks that ask for one. */
+  readonly won?: readonly boolean[];
+  /** Tricks in the hand, for the sparkline's length. */
+  readonly tricks?: number;
+}
+
+export function GoalBar({ line, trick, compact = false, won, tricks = 0 }: GoalBarProps) {
   const { title, progress, turn, yourTurn, moment } = line;
   // Trump leaves the facts line for a badge of its own, shown at every width
   // (a phone hides the facts line, and used to hide trump with it).
@@ -19,7 +29,7 @@ export function GoalBar({ line, trick, compact = false }: { readonly line: GoalL
   const details = line.details.filter((d) => !TRUMP_FACT.test(d));
   return (
     <div
-      className="t-goal-bar mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl px-4 py-2.5"
+      className="t-goal-bar mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md px-4 py-2.5"
       style={{
         background: 'var(--t-panel)',
         border: `1px solid ${moment?.good ? 'var(--t-gold)' : 'var(--t-border-mid)'}`,
@@ -27,12 +37,13 @@ export function GoalBar({ line, trick, compact = false }: { readonly line: GoalL
       }}
       data-testid="goal-bar"
     >
-      <div className="min-w-[8rem] flex-1">
+      <div className="t-goal-main min-w-[8rem] flex-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="m-0 text-base font-semibold leading-tight sm:text-xl xl:text-2xl" style={{ color: 'var(--t-text)' }}>
             {title}
           </h2>
           {progress !== null && progress.need > 0 && <Pips have={progress.have} need={progress.need} />}
+          {won && tricks > 0 && <Spark won={won} tricks={tricks} />}
           {moment && (
             // key: the chip re-mounts (and replays its entrance) when the moment changes.
             <span
@@ -88,12 +99,27 @@ export function GoalBar({ line, trick, compact = false }: { readonly line: GoalL
   );
 }
 
+/**
+ * The hand as a word-sized graphic (Tufte's sparkline): one tick a trick, up
+ * where the viewer's side took it, down where it did not, a dot for each
+ * trick to come. Decoration for the eye: the count is said in words beside it.
+ */
+function Spark({ won, tricks }: { readonly won: readonly boolean[]; readonly tricks: number }) {
+  return (
+    <span className="t-spark" aria-hidden="true">
+      {Array.from({ length: Math.max(tricks, won.length) }, (_, i) => (
+        <i key={i} data-w={won[i] === undefined ? undefined : won[i] ? 'u' : 'd'} />
+      ))}
+    </span>
+  );
+}
+
 /** Tricks toward a target: filled pips for tricks taken, then the count in words for screen readers. */
 function Pips({ have, need }: { readonly have: number; readonly need: number }) {
   const shown = Math.min(need, 13);
   return (
     <span className="t-goal-pips flex items-center gap-1.5" role="img" aria-label={`${have} of ${need} tricks`}>
-      <span className="flex gap-[3px]" aria-hidden="true">
+      <span className="t-pip-row flex gap-[3px]" aria-hidden="true">
         {Array.from({ length: shown }, (_, i) => (
           <span
             key={i}

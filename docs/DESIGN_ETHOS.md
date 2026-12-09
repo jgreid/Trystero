@@ -1,0 +1,150 @@
+# Design ethos: the table
+
+Draft, 2026-12-09. Written for the wide-screen pass (desktop and iPad
+landscape) after Jeff's brief: the table must fit one screen at 100 %, the
+design language must get more compact, "Bauhaus meets Pynchon in a card
+parlor", and it should learn from Edward Tufte. Three takes on this ethos are
+built and switchable from the header (`src/ui/styles/looks.css`,
+`LookSwitch.tsx`); when one is chosen, this file is trimmed to the rules that
+won and the other looks are deleted.
+
+## What the table has to say
+
+A player glancing at the table needs seven things, in this order:
+
+1. My cards, and which of them I may play.
+2. The trick: who played what, who led, who is winning.
+3. Whose turn it is.
+4. What I am trying to do this hand, and how it is going.
+5. Trump.
+6. Each seat's one number (its bid or its tricks) and how many cards it holds.
+7. Everything else (the auction, the score sheet, statistics, rules), on
+   demand.
+
+Items 1 to 6 are the table. Item 7 is the deep dive. The test of a layout is
+how much of the screen items 1 and 2 get, and whether 3 to 6 can be read
+without hunting.
+
+## What we take from Tufte
+
+Sources are listed at the end. The principles, and what each one means at a
+card table:
+
+- **Above all else, show the data. Maximise the data-ink ratio.** The data
+  here is cards, names and a handful of numbers. A frame around a seat, a frame
+  around the frame, a shadow under both: none of it is data. Every border,
+  fill and shadow has to earn its place or go.
+- **Chartjunk.** Thirteen stacked slivers to say "13 cards" is a duck: a
+  picture pretending to be a number. One card back with the number on it says
+  the same in a tenth of the space.
+- **1 + 1 = 3.** Two boxes side by side make a third thing, the gap between
+  them, and the eye reads it. A screen of boxed panels is mostly gaps. Separate
+  with whitespace and, where that is not enough, one hairline.
+- **The smallest effective difference.** Mark a difference with the least
+  change that still reads. The seat to play needs one gold rule, not a glow, a
+  border, a tint and a pulsing diamond together.
+- **Layering and separation.** Quiet ground, loud figure. The felt, rules and
+  labels sit back in muted tones; cards and the one live element (your turn,
+  the winning card) come forward. Gold means "live" and nothing else.
+- **Micro / macro.** The table should read at a glance (who is ahead, whose
+  turn) and reward a closer look (the exact count, the auction) without a mode
+  switch.
+- **Sparklines: "data-intense, design-simple, word-sized graphics".** The hand
+  so far is a row of ticks, one a trick, up where your side took it and down
+  where it did not. It sits in the sentence that states the goal and carries
+  the tempo of the hand, which a count alone does not.
+- **Tables beat pictures for small sets of numbers.** Four players and two
+  columns is a table, set in plain type with hairlines, not four widgets.
+- **Each number once.** A number shown in three places is one number and two
+  pieces of noise, and the reader must check they agree.
+- **Administrative debris.** Tufte on interfaces: the content is the
+  interface; chrome that "hogs the screen" is debris; prefer "tight words" to
+  roomy icons; put material "adjacent in space rather than stacked in time".
+  The header, banners and hints are debris and get one slim line. The deep
+  dive stays beside the table where there is room, because a drawer stacks it
+  in time.
+- **"Clutter and confusion are failures of design, not attributes of
+  information."** The answer to a crowded table is better arrangement, not
+  less information. "To clarify, add detail."
+
+## What we take from the Bauhaus
+
+- Form follows function: a control looks like what it does and is as big as
+  its importance.
+- Geometry and the grid: rectangles on a shared grid, flat planes, square or
+  barely rounded corners, no gradients-as-decoration, no drop shadows.
+- A small set of elements, repeated exactly: one rule weight, one accent
+  colour, one sans (Outfit, a geometric face already in the app).
+- Economy: nothing is there because there was room for it.
+
+## What we take from Pynchon, and the card parlor
+
+Trystero is the secret postal system of *The Crying of Lot 49*; the muted
+post horn is its mark. The voice is conspiratorial, dry and a little
+baroque, and it belongs in the words, not in ornament:
+
+- The serif italic (Cormorant Garamond) is the parlor's handwriting. It is
+  used for names and for the one sentence that says what the hand is about.
+- Bot names, bot remarks and the hand story carry the humour. They are
+  content, so they stay.
+- The palette is the room at night: dark navy, a pool of green light on the
+  felt, brass. The post horn is the only emblem.
+
+The Bauhaus sets the structure and Pynchon sets the voice. Where they pull
+apart, structure wins on the table and voice wins in the words.
+
+## The rules
+
+1. One screen. On a wide screen the table never scrolls. The felt takes
+   whatever height the header, the goal line and the hand leave.
+2. The cards are the biggest things on the screen: the hand first, the trick
+   second. Freed space goes to them and to type size, not to padding.
+3. Seats stand next to their cards, not at the walls.
+4. A decision (a bid, a call, naming trump) takes the stage: it sits where the
+   trick would be, as wide and as short as it can be.
+5. No box inside a box. At most one frame around any piece of information, and
+   prefer none.
+6. Gold is for what is live: your turn, the seat to play, a legal card, the
+   winning card.
+7. Each number once on the table.
+8. Body type is never below 16 px on the table; a seat's name and number are
+   larger than that.
+9. Chrome gets one line. A first-run prompt gets one line and then leaves.
+10. The deep dive is always one glance or one click away, and never on top of
+    the cards.
+
+## The three takes
+
+All three share the one-screen layout and the compact seats. They differ in
+how far they push one idea.
+
+- **Ledger** (Tufte first). No frames at all. The goal is a sentence in the
+  serif with a sparkline of the hand; seats are plain type with a gold rule
+  under the one to play; the log is a ruled column of tables; match scores
+  appear once, in the log. The quietest of the three.
+- **Compass** (Bauhaus first). Flat planes and square corners. The table is a
+  disc with the cards on it and the seats against its edge, each with a bar
+  that turns gold on its turn. The goal is a heavy capital line. The hand runs
+  the full width of the window under the table and the log, so its cards are
+  the largest of the three.
+- **Theatre** (the cards first). The log leaves the screen and waits behind a
+  "Scores" button as a drawer; the table and the hand take the full width and
+  all type is a size up. It breaks "adjacent in space" on purpose, to show what
+  the table looks like when nothing competes with it. Each seat keeps its match
+  score, since the log is not in view.
+
+**Parlor** is the standing table with the one-screen layout and compact seats
+and none of the above; it is the baseline to compare against.
+
+## Sources
+
+- Edward Tufte, *The Visual Display of Quantitative Information* (data-ink,
+  chartjunk, small multiples), *Envisioning Information* (layering and
+  separation, 1 + 1 = 3, micro/macro, "to clarify, add detail"), *Visual
+  Explanations* (the smallest effective difference), *Beautiful Evidence*
+  (sparklines).
+- Tufte on interface design, "iPhone interface design":
+  https://www.edwardtufte.com/?p=182
+- Course notes summarising the principles:
+  https://websites.umich.edu/~mmmc/516/notes/TuftePrinciples.pdf and
+  https://staff.washington.edu/larryg/Classes/R560/zz-tufte.html
