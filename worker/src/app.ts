@@ -88,6 +88,12 @@ export interface Env {
    * rooms that create-match never issued. Never set on a deployment.
    */
   readonly DEV_MODE?: string;
+  /**
+   * "0" seats the rule-based Tactician at every game. Unset, Bridge's bots
+   * search over the DDS solver (src/server/serverBots.ts), which costs
+   * 20–250 ms of CPU a card: more than a Workers Free invocation is allowed.
+   */
+  readonly BOT_SEARCH?: string;
   /** Build identity for /healthz, passed by deploy.yml with `--var`. */
   readonly APP_VERSION?: string;
   readonly GIT_SHA?: string;

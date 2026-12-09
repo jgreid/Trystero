@@ -215,6 +215,8 @@ src/
 │   ├── LocalClient.ts     — bot-driven client; consumes server PlayerView
 │   ├── botFill.ts         — server-side bot fill: top a partial table up with bots (+ the paced bot client)
 │   ├── seatSteward.ts     — away-seat policy: grace period, then a stand-in bot under the same playerId
+│   ├── serverBots.ts      — which bot a server seats: the Tactician; the Strategist where the def plays
+│   │                        double dummy (Bridge), decided without a clock
 │   └── transport/
 │       ├── WsServer.ts    — Node `ws` adapter for InProcessServer
 │       └── WsClient.ts    — Node `ws` client wrapping LocalClient
@@ -250,7 +252,9 @@ src/
                            unseededPrng (the UI's unseeded game PRNG)
 
 worker/                  — the Cloudflare Workers deployment (see STAGE3_PROTOCOL.md)
-├── src/index.ts         — the entry: the fetch handler and the Durable Object classes, nothing else
+├── src/index.ts         — the entry: the fetch handler, the Durable Object classes, the Bridge solver's install
+├── src/ddsWasm.ts       — DDS inside a Worker: the solver's WebAssembly as an imported module (src/dds.wasm,
+│                          written by bin/extract-dds-wasm.mjs before every wrangler dev / deploy)
 ├── src/app.ts           — lobby Worker: routes /match/:gameId/:matchId/ws to a DO;
 │                          serves /healthz and /api/lobby/create-match (rate-limited); ALLOWED_ORIGINS gate;
 │                          the ADMIN_TOKEN purge route (docs/RUNBOOK.md); POST /api/feedback and
@@ -324,6 +328,9 @@ npx tsx bench/bridge-eval.ts               # Bridge bot evaluation (auction + do
 npx tsx bench/bridge-dd-eval.ts 1200 --seed=2   # Bridge bidding vs DDS: games/slams reached, IMPs vs par;
                                            # --baseline=<other bridgeBidder.ts> for a duplicate A/B
 npx tsx bench/bridge-play-ab.ts 300        # Bridge card play: PIMC over DDS vs over the in-house solver, duplicate IMPs
+npx tsx bench/bridge-play-audit.ts 60      # Bridge card play, card by card: tricks given away vs double dummy on the
+                                           # real layout, per role and seat of the trick; --bot=tactician|forecaster,
+                                           # --no-dds, --worlds=N, --examples=10 prints the costly cards
 npm run demo           # in-process server + 4 bot clients, whist
 npm run demo -- hearts # any game id from src/games/index.ts (hearts, spades, bridge, euchre, fiveHundred, …)
 npm run wsdemo                       # WebSocket transport: 4 bots over real ws frames

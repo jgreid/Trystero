@@ -34,6 +34,18 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   lists what has been tried.
 - **Bots that bid by the match score** (Five Hundred, Bid Whist, Pitch's
   novice bidder, which calls Smudge one time in five).
+- **A remote table's bots are not the bots a player meets alone**, Bridge
+  apart (`server/serverBots.ts`). The Worker seats the Tactician where the
+  game alone recommends the Forecaster (Sloppy Seconds, Ninety-Nine, Five
+  Hundred, Black Maria, Romanian Whist, Pitch, Bid Whist); the recommendation
+  lives in the UI (`RECOMMENDED_BOT`) and would move to the `GameDef`. At
+  Bridge the Worker's Strategist solves 20 layouts a card, a player's own
+  browser up to 60, and remote bots bid Standard American whatever the table
+  chose.
+- **Bridge on a device where DDS does not load** falls back to the rules
+  until seven cards are left and gives away 3.5 tricks a board. "Copy
+  diagnostics" now says which engine played (`bridge play: …`); Safari on
+  iOS has not been checked.
 - **Bridge:** signals on discards and suit preference; simulation in
   competitive decisions (doubles, sacrifices); grand slams; Stayman and
   transfers over 2NT, control cue-bids, Michaels and the Unusual 2NT; bidding

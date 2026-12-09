@@ -33,6 +33,12 @@
 name = "trystero"
 main = "src/index.ts"
 compatibility_date = "2026-09-01"
+
+# The Bridge solver's WebAssembly: decoded out of the `bridge-dds` package
+# (the repository root's node_modules) into src/dds.wasm before every dev and
+# deploy; src/ddsWasm.ts imports it. A Worker cannot compile it at run time.
+[build]
+command = "node ../bin/extract-dds-wasm.mjs"
 # nodejs_compat is NOT enabled — the engine + wire layer use only standard
 # JS APIs. If a future feature pulls in Node built-ins, flip this on.
 

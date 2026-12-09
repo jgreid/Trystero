@@ -763,6 +763,7 @@ An explicit `ALLOWED_ORIGINS` still wins over it.
 | `join`, `rejoin`, `spectate`, `leave`, `abandon` | room | seat, seats bound, whether the match is over |
 | `match-over` | room | one line per match played to the end (an `abandon` has its own line) |
 | `stand-in`, `stand-down`, `stand-in-deferred` (grace over, nobody at the table) | room | seat |
+| `bot-engine` (once per live Bridge room, at its bots' first card with a choice) | room | `engine`: `dds`, or `in-house` / `rules` with `level: 'error'` when the solver did not load; `layouts` |
 | `room-refused` (`reason`: `not issued`, or `bot id` for an upgrade carrying a fill bot's id), `room-full` (with `role`), `room-restored` (with the stand-ins re-seated), `room-woken` (`sockets`, `restored`), `room-purged` | room | — |
 | errors (`handle-threw` with the state version, `persist-failed`, `sink-threw`, `send-failed`, `rate-limited`, `decode-failed`, `player-mismatch`, `restore-failed`, `bot-move-failed`, `stand-in-move-failed`) | room | written with `level: 'error'` |
 
@@ -781,7 +782,9 @@ one socket, one identity. Browser clients append the param
 automatically (`withPlayerId` in `src/ui/data/remoteTransport.ts`).
 
 **Server-side bot fill**: `bots` (0–3, default 0) reserves seats the
-room fills with server-side Tactician bots (`src/server/botFill.ts`)
+room fills with server-side bots (`src/server/botFill.ts`: the Tactician;
+at Bridge the Strategist, searching over DDS without a clock,
+`src/server/serverBots.ts`; `BOT_SEARCH=0` keeps the Tactician everywhere)
 after the first human `join` — the creator lands at seat 0 and a lone
 browser plays immediately. The count rides in the room URL minted by
 create-match, so every client sharing an invite carries the same
@@ -795,7 +798,7 @@ at once (below); before the deal it frees the seat.
 the table sees it as `away` (the `presence` field). The room's seat
 steward (`src/server/seatSteward.ts`) waits `AWAY_GRACE_MS` (90 s — a
 locked phone, a network switch, a reload) and then seats a stand-in
-Tactician **under the same `playerId`**: no binding changes, the seat
+bot (the one bot fill would seat) **under the same `playerId`**: no binding changes, the seat
 reads `bot`, and the other three keep playing — provided someone is there
 to play: while no other seated human and no spectator is connected the
 takeover is deferred (`stand-in-deferred`) and the table waits where the

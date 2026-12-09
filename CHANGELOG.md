@@ -9,44 +9,79 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
-### The wide table fits one screen; three looks to choose from (2026-12-09)
+### Bridge card play: an audit, more layouts, a trick in hand (2026-12-08)
 
-Jeff, on desktop and an iPad on its side: the table "doesn't use the space
-efficiently", a Bridge auction did not fit a 1440 × 900 window at 100 %, and
-the dead space kept the type small. He asked for a more compact design
-language ("Bauhaus meets Pynchon in a card parlor") built on Tufte's
-principles, and three takes on it. `docs/DESIGN_ETHOS.md` is the ethos.
+Asked: are the Bridge bots playing to the best of their ability? They were
+seen losing tricks that a higher card would have taken.
 
-- **One screen (≥ 1024 px wide).** The page is the height of the window and
-  does not scroll: the header, the goal bar and the hand take what they need
-  and the felt takes the rest (`theme.css`, "the wide table"). The header and
-  the goal bar are one slim line each; the log column scrolls on its own. If a
-  decision cannot fit (a very short window), the table column scrolls, not the
-  page.
-- **Compact seats.** A seat is a pod of one or two rows that sizes to its
-  content (`BotPanel`): the stack of thirteen face-down slivers is one card
-  back with the count on it, and the seats stand beside the trick, not at the
-  walls of the felt.
-- **The trick grows with the felt.** Its cards size themselves from the felt's
-  height (container units), up to 128 px tall.
-- **A decision takes the stage.** With a bid, call or trump picker on the felt
-  the three seats line up above it. The auction box lies on its side on a wide
-  screen (bids left; the auction so far, pass, double and the meaning right),
-  so it is half as tall and its buttons are larger.
-- **The dummy at north** lays its suits side by side, as in a bridge diagram.
-- **Three table looks**, chosen in Settings → Visual ("Table look", saved as
-  `settings.look`; `looks.css` is a lazy chunk) and applied on a wide screen:
-  Ledger (no frames, a serif goal sentence with a sparkline of the hand),
-  Compass (flat planes, a round table, the hand the full width of the window)
-  and Theatre (no log column, everything a size up, the log in a drawer).
-  Parlor, the standing table, is the default. Jeff's decision (2026-12-09):
-  all three stay as options.
-
-Tests: `e2e/bridge.spec.ts` (the auction fits one screen at 1440 × 900,
-1280 × 720 and 1024 × 700; the side-seat dummy stays clear of the seat's
-count, which is now on the row above it; a look chosen in Settings restyles
-the table and survives a reload); `tests/ui/look.test.ts` (the saved look is
-sanitised).
+- **A card-by-card audit** (`bench/bridge-play-audit.ts`). It plays whole
+  deals and grades each card against the double-dummy value of the real
+  layout (`ddsMoveValues` in `modules/ddsSolver.ts`: every card's own value in
+  one solve), by role and by seat of the trick, and counts the case a player
+  sees at once: a seat that could beat the cards on the table played under
+  them and it cost a trick. Tricks given away a board, all four seats:
+  the Strategist (alone and on the daily board) 1.19 ± 0.16 over 360 boards;
+  the Forecaster 3.7 ± 0.9 (60 boards); the Tactician, which is what a remote
+  table seats, 6.4 ± 0.6 (200 boards). A double-dummy loss is not always a
+  mistake (a finesse right on the odds loses to an offside king), so these
+  are ceilings on error, comparable with each other.
+- **Sixty layouts a decision, not twenty** (`DEFAULT_PIMC_CONFIG.maxWorlds`),
+  inside the same half-second budget: 0.17 ± 0.12 fewer tricks given away a
+  board (paired on the same 360 boards). In the production bundle in Chromium
+  a card takes a median 58 ms and averages 57 layouts. Tables that run without
+  a clock (`BotContext.deterministic`: the daily field, the Teams other table,
+  the bench gate) stay at twenty (`DETERMINISTIC_PIMC_WORLDS`), so the field
+  takes no longer and is still the same on every device.
+- **A trick in hand** (`PimcConfig.sureTrickSlack`, 0.3). Following to a trick
+  the other side holds, a card that takes it for certain (no layout drawn
+  gives a later opponent a card to beat it) is preferred to a card that was
+  optimal in up to 30 % more layouts. Double dummy sees no hurry to take a
+  trick it can take later; at the table the trick ducked is often the trick
+  lost (North, last to play with A K 5 2 of trumps over dummy's jack, played
+  the five). Costly ducks 6 → 2 in 180 boards; tricks given away −0.06 ± 0.13,
+  no detectable difference by itself. Partner's trick is never overtaken.
+- **Both together**, the shipped settings: 1.04 ± 0.13 tricks a board against
+  1.19 ± 0.16, paired difference −0.14 ± 0.13 (360 boards); costly ducks 10 → 6.
+  What is left is mostly judgement that double dummy rates equal or better in
+  the layouts drawn: second hand low holding the ace, a finesse declined.
+- **Which engine played is no longer invisible.** If the DDS chunk fails to
+  load, the Strategist plays the rules until seven cards are left and gives
+  away 3.5 ± 0.6 tricks a board (60 boards, `--no-dds`), and nothing said so.
+  Its reasoning now carries `engine` (`dds`, `in-house`, `rules`) and the
+  layouts solved, and "copy diagnostics" has a line for the table:
+  `bridge play: dds 41 (avg 57 layouts), rules 2`.
+- Tried and not kept: choosing the card with the most tricks on average over
+  the layouts instead of the card most often optimal (−0.03 ± 0.11 tricks a
+  board at three times the time). Not a cause: the bots reading a person's
+  off-book bids as book bids (+0.06 ± 0.20).
+- **A remote Bridge table gets the same bots.** The Worker seated the
+  Tactician at every game; at Bridge it now seats the Strategist
+  (`src/server/serverBots.ts`, chosen by `botHints.useDoubleDummy`, never by
+  game id), as bot fill and as an absent player's stand-in. It decides without
+  a clock (20 layouts a card): a Worker's clock does not advance while it
+  computes, so a time budget there would never end the search. DDS could not
+  load in a Worker as published (`bridge-dds` compiles its WebAssembly from
+  bytes, which Workers refuse), so `bin/extract-dds-wasm.mjs` writes the
+  binary to `worker/src/dds.wasm` before every `wrangler dev` / `deploy`
+  (`[build]` in `wrangler.toml`) and `worker/src/ddsWasm.ts` hands the
+  package's own glue an instance of the imported module
+  (`modules/ddsSolver.ts` `setDdsFactory`). The Worker bundle goes from
+  133 KiB gzipped to 444. Checked against `wrangler dev`: a probe seat
+  at a `bots=3` Bridge room saw the room log `bot-engine … "engine":"dds"`
+  and a bot card arrive 656 ms (median) after the last, 650 of it the pacing
+  delay. **CPU:** a bot card costs 20–250 ms, more than a Workers Free
+  invocation is allowed; `BOT_SEARCH=0` seats the Tactician again
+  (docs/RUNBOOK.md "Bridge bots and CPU"). Other games' remote bots are
+  still the Tactician where the game alone recommends the Forecaster
+  (ROADMAP).
+- Tests: `tests/ddsSolver.test.ts` (each card's value agrees with the
+  in-house solver; last to play takes a trick the other side holds; the
+  Strategist reports its engine and layout count),
+  `tests/doubleDummyTable.test.ts` (the fallback card reports `rules`),
+  `tests/server/serverBots.test.ts` (which bot a server seats; four server
+  Strategists bid and play three tricks through the wire over DDS with the
+  fixed layout count) and `tests/ddsWasmExtract.test.ts` (the extracted file
+  is the solver's WebAssembly).
 
 ### Smoke-test fixes before the 3.1.0 tag (2026-12-08)
 

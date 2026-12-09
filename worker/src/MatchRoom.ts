@@ -34,7 +34,7 @@
 // Absent players: a seated human whose socket drops keeps the seat (a
 // `rejoin` resumes it) and the table sees the seat as `away`. A seat steward
 // (src/server/seatSteward.ts) gives them AWAY_GRACE_MS to come back, then a
-// stand-in Tactician takes the seat under the same playerId so the other
+// stand-in bot (the Tactician; at Bridge the Strategist, serverBots.ts) takes the seat under the same playerId so the other
 // three can keep playing; the human's return supersedes it. After a restart
 // every human is away until they reconnect, so the steward is re-armed for
 // all of them and the ones who come back cancel it.
@@ -63,6 +63,7 @@
 import { InProcessServer, type ServerSnapshot } from '../../src/server/InProcessServer.js';
 import { fillSeatsWithBots, mintBotIds, type BotFillHandle } from '../../src/server/botFill.js';
 import { attachSeatSteward, type SeatStewardHandle } from '../../src/server/seatSteward.js';
+import { serverBotFor, serverBotSearch } from '../../src/server/serverBots.js';
 import {
   decodeClient,
   encodeServer,
@@ -166,9 +167,10 @@ export interface IssuedRoom {
   readonly lastUsed: number;
 }
 
-/** The DO's view of the Worker env: only the dev switch (see app.ts). */
+/** The DO's view of the Worker env: the dev switch and the bot search switch (see app.ts). */
 export interface RoomEnv {
   readonly DEV_MODE?: string;
+  readonly BOT_SEARCH?: string;
 }
 
 /** Storage key for the room record; one record per DO. */
@@ -305,10 +307,13 @@ export class MatchRoom implements DurableObject {
 
   /** DEV_MODE: boot rooms create-match never issued (a URL typed against `wrangler dev`). */
   private readonly adHocRooms: boolean;
+  /** BOT_SEARCH is not "0": Bridge's bots search (serverBots.ts); "0" seats the Tactician. */
+  private readonly botSearch: boolean;
 
   constructor(state: DurableObjectState, env: RoomEnv | undefined) {
     this.state = state;
     this.adHocRooms = env?.DEV_MODE === '1';
+    this.botSearch = env?.BOT_SEARCH !== '0';
     // The runtime answers the keepalive itself, without waking the room.
     if (typeof WebSocketRequestResponsePair !== 'undefined') {
       state.setWebSocketAutoResponse(new WebSocketRequestResponsePair(KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE));
@@ -803,6 +808,7 @@ export class MatchRoom implements DurableObject {
   private stewardOptions(def: GameDef) {
     return {
       def,
+      strategy: serverBotFor(def, { search: this.botSearch }),
       awayGraceMs: AWAY_GRACE_MS,
       seed: crypto.getRandomValues(new Uint32Array(1))[0]!,
       moveDelayMs: BOT_MOVE_DELAY_MS,
@@ -839,7 +845,10 @@ export class MatchRoom implements DurableObject {
       def,
       rng: mulberry32(crypto.getRandomValues(new Uint32Array(1))[0]!),
       handSummaryMs: HAND_SUMMARY_MS,
-      onCommit: () => this.persist(),
+      onCommit: () => {
+        this.noteBotEngine(def);
+        this.persist();
+      },
       // A sink that throws (every socket sink guards its own send, so this
       // is a bot client's bug) is logged; the broadcast reaches the others.
       onSinkError: (err: unknown, playerId: string) => {
@@ -848,9 +857,28 @@ export class MatchRoom implements DurableObject {
     };
   }
 
+  /** The engine line has been logged for this live room. */
+  private botEngineLogged = false;
+
+  /**
+   * Log, once per live room, what is choosing the searching bots' cards. A
+   * room whose line reads `rules` or `in-house` has bots playing far below
+   * strength (the solver did not load): docs/RUNBOOK.md.
+   */
+  private noteBotEngine(def: GameDef): void {
+    if (this.botEngineLogged || !this.botSearch || !def.botHints.useDoubleDummy) return;
+    const search = serverBotSearch();
+    if (search === null) return;
+    this.botEngineLogged = true;
+    (search.engine === 'dds' ? logEvent : logError)('bot-engine', { room: this.matchKey, engine: search.engine, layouts: search.layouts });
+  }
+
   private botFillOptions(def: GameDef) {
     return {
       def,
+      // The bot the game recommends to a player alone (Bridge: the searching
+      // Strategist, not the rules), so a table here plays as one there does.
+      strategy: serverBotFor(def, { search: this.botSearch }),
       seed: crypto.getRandomValues(new Uint32Array(1))[0]!,
       moveDelayMs: BOT_MOVE_DELAY_MS,
       onError: (err: unknown, botId: string) => {

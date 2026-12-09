@@ -27,6 +27,7 @@ import { parseInviteHash, type InvitePayload } from './data/inviteLink.js';
 import { JoinCard } from './components/WelcomeModal/JoinCard.js';
 import { withGameSwitch, type MatchSnapshot } from './data/persistence.js';
 import { formatDiagnostics } from './data/diagnostics.js';
+import { bridgeEngineSummary } from './data/botRunner.js';
 import { effectiveLobbyUrl } from './data/buildConfig.js';
 import { feedbackEndpoint } from './data/feedback.js';
 import { HandoffOverlay } from './components/HandoffOverlay.js';
@@ -876,6 +877,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
                 phase: hand.phase.kind,
                 'deal seed': dealSeed,
                 'match seed': urlSeed,
+                'bridge play': bridgeEngineSummary(),
                 scores: match.cumulativeScores.join(','),
                 target: match.targetScore,
               })

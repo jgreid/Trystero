@@ -11,6 +11,7 @@
 //   tsx bench/bridge-play-ab.ts 300 --auction   # both DDS: layouts that fit the
 //                                                # auction (bridgeInference.ts) vs auction-blind
 //   --draws=N --repairs=M   the auction-aware side's sampler (default 4 draws, 300 swaps)
+//   tsx bench/bridge-play-ab.ts 150 --worlds-ab=60 # shipped config; 60 layouts a decision vs --worlds
 //   tsx bench/bridge-play-ab.ts 150 --features=rebid,infer,signal
 //                                                # both auction-aware; the candidate adds the
 //                                                # re-bid check / play inference / signals
@@ -21,7 +22,7 @@ import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import type { HandState, SeatIndex } from '../src/core/types.js';
 import { bridge } from '../src/games/bridge.js';
 import { plainBridgeBidder as bridgeBidder } from '../src/bots/bridgeBidder.js';
-import { pimcChooseCard, type PimcConfig } from '../src/bots/bridgePlay.js';
+import { DEFAULT_PIMC_CONFIG, pimcChooseCard, type PimcConfig } from '../src/bots/bridgePlay.js';
 import { loadDdsSolver } from '../src/modules/ddsSolver.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { impsFromDiff } from '../src/modules/scoring.js';
@@ -49,6 +50,14 @@ if (features.length > 0) {
     ...(features.includes('infer') ? { playInference: true } : {}),
     ...(features.includes('signal') ? { signals: true } : {}),
   });
+}
+// --worlds-ab=N: both sides play the shipped configuration; the candidate
+// imagines N layouts a decision, the baseline `--worlds`.
+const worldsAb = Number(args.find((a) => a.startsWith('--worlds-ab='))?.slice(12) ?? 0);
+if (worldsAb > 0) {
+  const { timeBudgetMs: _b, ...shipped } = DEFAULT_PIMC_CONFIG;
+  Object.assign(OLD, shipped, { maxWorlds: worlds });
+  Object.assign(DDS, shipped, { maxWorlds: worldsAb });
 }
 const time = { dds: 0, old: 0, ddsN: 0, oldN: 0 };
 
@@ -90,7 +99,7 @@ async function main(): Promise<void> {
   const mean = imps.reduce((a, x) => a + x, 0) / n;
   const sd = Math.sqrt(imps.reduce((a, x) => a + (x - mean) ** 2, 0) / Math.max(1, n - 1));
   const half = (1.96 * sd) / Math.sqrt(n);
-  const [cand, basel] = features.length > 0 ? [`auction-aware + ${features.join('+')}`, 'auction-aware'] : auctionMode ? [`auction-aware (${draws} draws, ${repairs} swaps)`, 'auction-blind'] : ['PIMC+DDS', 'PIMC (in-house endgame)'];
+  const [cand, basel] = worldsAb > 0 ? [`${worldsAb} layouts`, `${worlds} layouts`] : features.length > 0 ? [`auction-aware + ${features.join('+')}`, 'auction-aware'] : auctionMode ? [`auction-aware (${draws} draws, ${repairs} swaps)`, 'auction-blind'] : ['PIMC+DDS', 'PIMC (in-house endgame)'];
   console.log(`${cand} vs ${basel} — ${n} boards, ${worlds} worlds, seed ${seed0}`);
   console.log(`  IMPs a board for ${cand}: ${mean.toFixed(3)} ± ${half.toFixed(3)} (95 % CI); boards that swung: ${imps.filter((x) => x !== 0).length}`);
   console.log(`  ms a decision: candidate ${(time.dds / time.ddsN).toFixed(1)}, baseline ${(time.old / time.oldN).toFixed(1)}`);
