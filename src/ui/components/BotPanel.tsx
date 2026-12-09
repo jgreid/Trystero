@@ -1,12 +1,8 @@
-// Per-seat bot panel. Horizontal variant for North; vertical for East/West.
-// Renders name, score, trick/hand counts, chips, and (when present) a speech
-// bubble. No bid badge yet.
-//
-// The vertical panel fills its grid cell (the felt's 280 px middle row) rather
-// than a fixed 380 px that overflowed into the South strip (K17). Below 768 px
-// both variants drop the face-down stacks and the speech bubble
-// (`.t-hide-phone`) and show the card count as text: West and East sit side by
-// side as compact panels above the trick area.
+// Per-seat panel: a compact pod with the seat's name, the cards it holds,
+// its one number, and (when present) a speech bubble. North lays out in one
+// row; West and East stack two short rows beside the trick. Below 768 px the
+// card count and the match score drop out (`.t-hide-phone`): West and East sit
+// side by side above the trick area.
 
 import type { SeatPosition } from '../data/seatPosition.js';
 import type { CSSProperties, ReactNode } from 'react';
@@ -67,6 +63,10 @@ export function BotPanel(props: BotPanelProps) {
   return <HorizontalPanel {...props} />;
 }
 
+// Both panels are compact pods (wide-screen pass, 2026-12-09): the seat and
+// its name, then the cards it holds and its one number. They size to their
+// content, so the felt's room goes to the trick, not to an empty frame.
+
 function VerticalPanel({
   name,
   score,
@@ -86,50 +86,42 @@ function VerticalPanel({
 }: BotPanelProps) {
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl backdrop-blur-xs transition-all duration-300"
-      style={{ ...frame(isActive), padding: '0.8rem 0.7rem', ...(out ? OUT_STYLE : {}) }}
+      className="t-pod flex shrink-0 flex-col gap-1 overflow-hidden rounded-md transition-all duration-300"
+      data-active={isActive || undefined}
+      style={{ ...frame(isActive), padding: '0.45rem 0.6rem', ...(out ? OUT_STYLE : {}) }}
     >
-      <div className="mb-2 flex items-center justify-between">
+      <div className="flex min-w-0 items-baseline gap-1.5">
         {seatLabel && <SeatChip label={seatLabel} />}
-        {/* A phone has no room for both: the seat's one number takes the
-            score's place (the match score is in the scoreboard below). */}
-        <span className="t-phone-only">{stat ?? <TrickCount value={tricksWon} />}</span>
-        <span className="t-hide-phone">
-          <ScoreTag score={score} />
+        <span
+          className="min-w-0 flex-1 truncate text-xl leading-tight"
+          style={{
+            color: isActive ? 'var(--t-text)' : 'var(--t-text-3)',
+            fontFamily: 'Cormorant Garamond, serif',
+            fontStyle: 'italic',
+          }}
+          {...(strategyShort ? { title: strategyShort } : {})}
+        >
+          <SeatName name={name} onOpen={onOpen} />
         </span>
+        {isDealer && <DealerChip />}
+        {isActive && <ActiveDot />}
       </div>
-      <div
-        className="mb-1.5 wrap-break-word text-xl leading-tight"
-        style={{
-          color: isActive ? 'var(--t-text)' : 'var(--t-text-3)',
-          fontFamily: 'Cormorant Garamond, serif',
-          fontStyle: 'italic',
-          lineHeight: 1.1,
-        }}
-        {...(strategyShort ? { title: strategyShort } : {})}
-      >
-        <SeatName name={name} onOpen={onOpen} />
-      </div>
-      <div className="mb-2 flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {exposed === undefined && <CardsLeft count={handCount} />}
+        {stat ?? <TrickCount value={tricksWon} />}
         {cardButton}
         {presence !== undefined && <PresenceChip presence={presence} />}
         {out && <OutChip />}
-        {isDealer && <DealerChip />}
-        {isActive && <ActiveDot />}
+        <span className="t-hide-phone ml-auto">
+          <ScoreTag score={score} />
+        </span>
       </div>
       {exposed === undefined && speech !== undefined && (
         <div className="t-hide-phone">
           <SpeechBubble speech={speech} />
         </div>
       )}
-      {exposed !== undefined ? (
-        <div className="flex min-h-0 flex-1 flex-col">{exposed}</div>
-      ) : (
-        <div className="t-hide-phone flex min-h-0 flex-1 flex-col">
-          <FaceDownStack count={handCount} />
-        </div>
-      )}
-      <div className="t-hide-phone flex flex-wrap items-baseline gap-x-2">{stat ?? <TrickCount value={tricksWon} />}</div>
+      {exposed}
     </div>
   );
 }
@@ -153,14 +145,15 @@ function HorizontalPanel({
 }: BotPanelProps) {
   return (
     <div
-      className="flex h-full flex-col rounded-xl backdrop-blur-xs transition-all duration-300"
-      style={{ ...frame(isActive), padding: '0.7rem 1rem', ...(out ? OUT_STYLE : {}) }}
+      className="t-pod flex flex-col rounded-md transition-all duration-300"
+      data-active={isActive || undefined}
+      style={{ ...frame(isActive), padding: '0.4rem 0.75rem', ...(out ? OUT_STYLE : {}) }}
     >
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
         <div className="flex min-w-0 items-baseline gap-1.5">
           {seatLabel && <SeatChip label={seatLabel} />}
           <span
-            className="truncate text-2xl"
+            className="truncate text-2xl leading-tight"
             style={{
               color: isActive ? 'var(--t-text)' : 'var(--t-text-3)',
               fontFamily: 'Cormorant Garamond, serif',
@@ -173,30 +166,23 @@ function HorizontalPanel({
           {isDealer && <DealerChip />}
           {isActive && <ActiveDot />}
         </div>
-        <div className="flex items-baseline gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {exposed === undefined && <CardsLeft count={handCount} />}
+          {stat ?? <TrickCount value={tricksWon} />}
           {cardButton}
           {presence !== undefined && <PresenceChip presence={presence} />}
           {out && <OutChip />}
-          <span className="t-phone-only">{stat ?? <TrickCount value={tricksWon} />}</span>
           <span className="t-hide-phone">
             <ScoreTag score={score} />
           </span>
         </div>
       </div>
       {exposed === undefined && speech !== undefined && (
-        <div className="t-hide-phone mt-1">
+        <div className="t-hide-phone">
           <SpeechBubble speech={speech} />
         </div>
       )}
       {exposed}
-      <div className="t-hide-phone mt-2 flex flex-1 flex-wrap items-center gap-3">
-        {exposed === undefined && (
-          <span className="t-hide-phone">
-            <FaceDownStack count={handCount} horizontal />
-          </span>
-        )}
-        {stat ?? <TrickCount value={tricksWon} />}
-      </div>
     </div>
   );
 }
@@ -244,7 +230,7 @@ function OutChip() {
 function ScoreTag({ score }: { score: number }) {
   return (
     <span
-      className="whitespace-nowrap text-sm leading-none"
+      className="t-score-tag whitespace-nowrap text-sm leading-none"
       title="Match score"
       style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
     >
@@ -256,7 +242,7 @@ function ScoreTag({ score }: { score: number }) {
 function SeatChip({ label }: { label: string }) {
   return (
     <span
-      className="shrink-0 rounded-sm text-xs font-semibold uppercase leading-none"
+      className="t-seat-chip shrink-0 rounded-sm text-xs font-semibold uppercase leading-none"
       style={{
         color: 'var(--t-gold-bright)',
         background: 'var(--t-border-soft)',
@@ -320,51 +306,23 @@ function ActiveDot() {
   );
 }
 
-function FaceDownStack({ count, horizontal = false }: { count: number; horizontal?: boolean }) {
-  const capped = Math.min(count, 13);
-  if (horizontal) {
-    return (
-      <div className="flex items-end gap-[2px]">
-        {Array.from({ length: capped }).map((_, i) => (
-          <div
-            key={i}
-            style={{
-              width: 8,
-              height: 36,
-              background: 'linear-gradient(135deg, #131a2e, #0a0e1a)',
-              border: '1px solid #2a3550',
-              borderRadius: 1.5,
-            }}
-          />
-        ))}
-      </div>
-    );
-  }
+/** The cards a seat still holds: one card back with the count on it (it was a stack of thirteen slivers). */
+function CardsLeft({ count }: { count: number }) {
   return (
-    <div className="flex flex-1 flex-col items-center overflow-hidden">
-      <div className="flex flex-col items-center" style={{ marginTop: 4 }}>
-        {Array.from({ length: capped }).map((_, i) => (
-          <div
-            key={i}
-            style={{
-              width: 70,
-              height: 10,
-              marginTop: i === 0 ? 0 : -2.5,
-              background: 'linear-gradient(135deg, #131a2e, #0a0e1a)',
-              border: '1px solid #2a3550',
-              borderRadius: 1.5,
-            }}
-          />
-        ))}
-      </div>
-      <span
-        className="mt-1.5 text-xs"
-        title="Cards in hand"
-        style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
-      >
-        {count}
-      </span>
-    </div>
+    <span
+      className="t-cards-left t-hide-phone inline-flex h-8 w-6 shrink-0 items-center justify-center rounded-sm text-sm font-semibold leading-none"
+      role="img"
+      aria-label={`${count} card${count === 1 ? '' : 's'} in hand`}
+      title="Cards in hand"
+      style={{
+        background: 'linear-gradient(135deg, #1b2542, #0a0e1a)',
+        border: '1px solid #3a4870',
+        color: '#d8cfb8',
+        fontFamily: 'Outfit, sans-serif',
+      }}
+    >
+      {count}
+    </span>
   );
 }
 

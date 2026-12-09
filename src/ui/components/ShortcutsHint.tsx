@@ -13,7 +13,7 @@ export function ShortcutsHint() {
   return (
     <div
       // 3.1 redesign: sentence case at the 13 px floor; it may wrap in the narrow column.
-      className="t-hide-phone rounded-xl px-3 py-2 text-xs"
+      className="t-keys t-hide-phone rounded-xl px-3 py-2 text-xs"
       style={{
         background: 'var(--t-panel-soft)',
         border: '1px solid var(--t-border-soft)',

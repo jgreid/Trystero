@@ -34,6 +34,12 @@ export type SeatStrategyId =
   | 'strategist';
 
 export type Theme = 'night' | 'light';
+/**
+ * The table's look on a wide screen (docs/DESIGN_ETHOS.md): Parlor is the
+ * standing table; Ledger, Compass and Theatre restyle it (styles/looks.css).
+ */
+export const LOOKS = ['parlor', 'ledger', 'compass', 'theatre'] as const;
+export type Look = (typeof LOOKS)[number];
 
 /**
  * Match driver mode.
@@ -98,6 +104,8 @@ export interface SettingsSnapshot {
    * screen and tap with a mouse.
    */
   readonly cardPlay?: CardPlay;
+  /** The table's look; absent means Parlor. */
+  readonly look?: Look;
 }
 
 /** Interface density (3.1 redesign): how much the table explains. Independent of bot strength. */
@@ -433,7 +441,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     typeof merged.targetScore === 'number' && Number.isFinite(merged.targetScore)
       ? merged.targetScore
       : undefined;
-  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, cardPlay: rawCardPlay, ...rest } = merged;
+  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, cardPlay: rawCardPlay, look: rawLook, ...rest } = merged;
   const houseRules = sanitizeHouseRules(rawRules);
   const density = sanitizeDensity(rawDensity);
   void _dropped;
@@ -455,6 +463,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     ...(houseRules !== undefined ? { houseRules } : {}),
     ...(density !== undefined ? { density } : {}),
     ...(rawCardPlay === 'confirm' || rawCardPlay === 'tap' ? { cardPlay: rawCardPlay } : {}),
+    ...(rawLook !== 'parlor' && LOOKS.includes(rawLook as Look) ? { look: rawLook as Look } : {}),
   };
 }
 

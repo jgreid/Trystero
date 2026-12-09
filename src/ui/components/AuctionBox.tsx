@@ -136,7 +136,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
   // keep 28 px, the smallest height that stays easy to tap.
   const btn = (enabled: boolean) =>
     [
-      'inline-flex h-[26px] items-center justify-center rounded-md border px-2 text-sm leading-none font-semibold transition-colors pointer-coarse:h-7',
+      'inline-flex h-[26px] items-center justify-center rounded-md border px-2 text-sm leading-none font-semibold transition-colors pointer-coarse:h-7 lg:h-[clamp(26px,4.2dvh,34px)] lg:px-2.5',
       enabled ? 'cursor-pointer hover:bg-(--t-gold) hover:text-[#0a0e1a]' : 'cursor-not-allowed opacity-25',
     ].join(' ');
 
@@ -144,7 +144,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
     <div
       role="group"
       aria-label="Auction call picker"
-      className="flex flex-col items-center gap-2 rounded-xl border px-3 py-3"
+      className="flex flex-col items-center gap-2 rounded-xl border px-3 py-3 lg:grid lg:grid-cols-[auto_240px] lg:content-center lg:justify-items-center lg:gap-x-4 lg:gap-y-1.5"
       style={{
         background: 'var(--t-panel)',
         borderColor: 'var(--t-border-mid)',
@@ -152,19 +152,19 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
       }}
     >
       <div
-        className="text-xs font-semibold"
+        className="text-xs font-semibold lg:col-start-2 lg:self-end lg:text-sm"
         style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
       >
         {label ?? 'Your call'}
       </div>
       {phase.calls.length === 0 ? (
-        <div className="text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
+        <div className="text-xs lg:col-start-2" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
           You open the bidding
         </div>
       ) : (
         // The auction so far and what the last real call showed, right above
         // the buttons: on a phone the ledger is a long scroll away.
-        <div className="max-w-xs text-center text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
+        <div className="max-w-xs text-center text-xs lg:col-start-2 lg:text-sm" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
           <div aria-label="Auction so far">
             {phase.calls.map((c, i) => (
               <span key={i} className="whitespace-nowrap">
@@ -182,6 +182,12 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         </div>
       )}
 
+      {/* On a wide screen the box sits on the felt and lies on its side (a
+          two-column grid): the bids on the left; the auction so far, pass,
+          double and what a call means on the right. It is half as tall, so the
+          whole table fits one screen. */}
+      <div className="flex flex-col items-center gap-2 lg:contents">
+      <div className="flex flex-col gap-1 lg:col-start-1 lg:row-span-3 lg:row-start-1">
       {bidLabel && labelRows.map((row, r) => (
         <div key={r} className="flex items-center justify-center gap-1">
           {row.map((call) => {
@@ -249,6 +255,8 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
       </div>
       )}
 
+      </div>
+      <div className="flex flex-col items-center gap-2 lg:col-start-2 lg:self-start">
       {layout.extras.length > 0 && (
         <div className="mt-1 flex items-center justify-center gap-2">
           {layout.extras.map((call) => {
@@ -278,7 +286,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         </div>
       )}
 
-      <div className="mt-1 flex items-center justify-center gap-2">
+      <div className="mt-1 lg:mt-0 flex flex-wrap items-center justify-center gap-2">
         {([
           { kind: 'pass', text: 'Pass' },
           { kind: 'double', text: 'Double' },
@@ -316,7 +324,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
           (smoke test 2026-12-08). */}
       <div
         data-testid="call-meaning"
-        className={`${bidLabel ? 'min-h-[5.5em]' : 'min-h-[4.125em]'} max-w-[280px] text-center text-xs leading-snug`}
+        className={`${bidLabel ? 'min-h-[5.5em]' : 'min-h-[4.125em]'} max-w-[280px] text-center text-xs leading-snug lg:text-sm`}
         aria-live="polite"
         style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
       >
@@ -334,6 +342,8 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
             {bidLabel ? 'Point at a bid to see what it asks of you.' : describeBid ? 'Point at a bid to see what it is worth.' : 'Point at a call to see what it would tell partner.'}
           </span>
         )}
+      </div>
+      </div>
       </div>
     </div>
   );

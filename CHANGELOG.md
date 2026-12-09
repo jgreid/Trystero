@@ -9,6 +9,45 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### The wide table fits one screen; three looks to choose from (2026-12-09)
+
+Jeff, on desktop and an iPad on its side: the table "doesn't use the space
+efficiently", a Bridge auction did not fit a 1440 × 900 window at 100 %, and
+the dead space kept the type small. He asked for a more compact design
+language ("Bauhaus meets Pynchon in a card parlor") built on Tufte's
+principles, and three takes on it. `docs/DESIGN_ETHOS.md` is the ethos.
+
+- **One screen (≥ 1024 px wide).** The page is the height of the window and
+  does not scroll: the header, the goal bar and the hand take what they need
+  and the felt takes the rest (`theme.css`, "the wide table"). The header and
+  the goal bar are one slim line each; the log column scrolls on its own. If a
+  decision cannot fit (a very short window), the table column scrolls, not the
+  page.
+- **Compact seats.** A seat is a pod of one or two rows that sizes to its
+  content (`BotPanel`): the stack of thirteen face-down slivers is one card
+  back with the count on it, and the seats stand beside the trick, not at the
+  walls of the felt.
+- **The trick grows with the felt.** Its cards size themselves from the felt's
+  height (container units), up to 128 px tall.
+- **A decision takes the stage.** With a bid, call or trump picker on the felt
+  the three seats line up above it. The auction box lies on its side on a wide
+  screen (bids left; the auction so far, pass, double and the meaning right),
+  so it is half as tall and its buttons are larger.
+- **The dummy at north** lays its suits side by side, as in a bridge diagram.
+- **Three table looks**, chosen in Settings → Visual ("Table look", saved as
+  `settings.look`; `looks.css` is a lazy chunk) and applied on a wide screen:
+  Ledger (no frames, a serif goal sentence with a sparkline of the hand),
+  Compass (flat planes, a round table, the hand the full width of the window)
+  and Theatre (no log column, everything a size up, the log in a drawer).
+  Parlor, the standing table, is the default. Jeff's decision (2026-12-09):
+  all three stay as options.
+
+Tests: `e2e/bridge.spec.ts` (the auction fits one screen at 1440 × 900,
+1280 × 720 and 1024 × 700; the side-seat dummy stays clear of the seat's
+count, which is now on the row above it; a look chosen in Settings restyles
+the table and survives a reload); `tests/ui/look.test.ts` (the saved look is
+sanitised).
+
 ### Smoke-test fixes before the 3.1.0 tag (2026-12-08)
 
 One hand of each of the 19 games at six screen sizes, remote play, the daily
