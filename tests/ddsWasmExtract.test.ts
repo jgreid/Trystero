@@ -3,7 +3,7 @@
 // which a Worker must import as a module because it may not compile bytes at
 // run time. Checks the file is a WebAssembly module naming the solver's entry
 // point, so a `bridge-dds` release that changes its build fails here and not
-// on a deploy. (worker/src/ddsWasm.ts itself runs only under workerd.)
+// on a deploy. (tests/worker/ddsWasm.test.ts runs the loader on this file.)
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
