@@ -1,6 +1,6 @@
 {
   "name": "trystero",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "A platform for trick-taking card games. TypeScript engine, Vite/React UI, server-authoritative wire protocol, Cloudflare Workers + Durable Objects reference deployment.",
   "type": "module",
   "private": true,

@@ -108,3 +108,31 @@ test('a table look shows in a narrow window, and on the Settings dialog itself',
   await page.keyboard.press('Escape');
   expect(await radius(goal)).toBe('0px');
 });
+
+// The Theatre look sets type 112.5 % larger. The auction picker's meaning
+// column was 240 px wide whatever the type size, so a meaning wrapped to a
+// line more than the picker reserves, the box grew, and the Pass button moved
+// out from under the finger: on an iPad a tap on Pass showed what a pass
+// means and made no call (the 3.3.0 pass, 2026-12-09). The column is now
+// sized in rem, so it wraps as it does in every other look.
+test('Theatre on an iPad: pointing at Pass does not move it', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!window.sessionStorage.getItem('seeded')) {
+      window.localStorage.clear();
+      window.localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: { look: 'theatre' } }));
+      window.sessionStorage.setItem('seeded', '1');
+    }
+  });
+  await page.setViewportSize({ width: 1080, height: 810 });
+  await page.goto('/?seed=11');
+  await page.getByRole('dialog').getByRole('button', { name: /^bridge/i }).first().click();
+  await page.getByRole('button', { name: /^begin$/i }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'theatre');
+  const pass = page.getByRole('button', { name: /^Pass$/ });
+  await expect(pass).toBeVisible();
+  const before = (await pass.boundingBox())!;
+  await pass.hover();
+  await expect(page.getByTestId('call-meaning')).not.toContainText('Point at a call');
+  const after = (await pass.boundingBox())!;
+  expect(Math.abs(after.y - before.y), 'Pass stays where it was when its meaning appears').toBeLessThan(1);
+});

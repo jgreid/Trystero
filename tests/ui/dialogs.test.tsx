@@ -57,6 +57,15 @@ describe('useDialog (E8)', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('takes focus without scrolling the dialog (the hand summary opened at its foot on a phone)', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    render(<Opener />);
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'first' }));
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    focus.mockRestore();
+  });
+
   it('closes on Esc even after focus has fallen out of the dialog (F3)', () => {
     render(<Opener />);
     fireEvent.click(screen.getByRole('button', { name: 'open' }));

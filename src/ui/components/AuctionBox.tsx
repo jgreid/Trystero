@@ -169,7 +169,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
     <div
       role="group"
       aria-label="Auction call picker"
-      className="flex flex-col items-center gap-2 rounded-xl border px-3 py-3 lg:grid lg:grid-cols-[auto_240px] lg:content-center lg:justify-items-center lg:gap-x-4 lg:gap-y-1.5"
+      className="flex flex-col items-center gap-2 rounded-xl border px-3 py-3 lg:grid lg:grid-cols-[auto_15rem] lg:content-center lg:justify-items-center lg:gap-x-4 lg:gap-y-1.5"
       style={{
         background: 'var(--t-panel)',
         borderColor: 'var(--t-border-mid)',
@@ -377,7 +377,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
       )}
       <div
         data-testid="call-meaning"
-        className={`${bidLabel ? 'min-h-[5.5em]' : 'min-h-[4.125em]'} max-w-[280px] max-lg:pointer-coarse:hidden text-center text-xs leading-snug lg:text-sm`}
+        className={`${bidLabel ? 'min-h-[5.5em]' : 'min-h-[4.125em]'} max-w-[17.5rem] max-lg:pointer-coarse:hidden text-center text-xs leading-snug lg:text-sm`}
         aria-live="polite"
         style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
       >

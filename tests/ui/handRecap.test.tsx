@@ -72,4 +72,19 @@ describe('HandRecap', () => {
       expect(within(all).getByText('dummy')).toBeTruthy();
     }
   });
+
+  it('is open on a wide screen and folded on a phone, where it would push "Next hand" off the screen', () => {
+    const { done } = playOut(hearts, 3);
+    const width = window.innerWidth;
+    try {
+      const wide = render(<HandRecap hand={done} playerNames={NAMES} viewerSeat={0} />);
+      expect(wide.container.querySelector('details')?.open).toBe(true);
+      wide.unmount();
+      window.innerWidth = 390;
+      const phone = render(<HandRecap hand={done} playerNames={NAMES} viewerSeat={0} />);
+      expect(phone.container.querySelector('details')?.open).toBe(false);
+    } finally {
+      window.innerWidth = width;
+    }
+  });
 });
