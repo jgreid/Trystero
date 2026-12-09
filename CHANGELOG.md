@@ -9,6 +9,26 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### The three table looks are three different rooms (2026-12-09)
+
+Playtest verdict on Ledger, Compass and Theatre: "just slightly tweaked
+layouts", too little colour and decoration, and Ledger not Tuftean. Each look
+now owns a palette, a typeface and its ornament (`src/ui/styles/looks.css`,
+still a lazy chunk; `docs/DESIGN_ETHOS.md` describes them):
+
+- **Ledger** is a page: paper, ink and one red, a serif, no felt, frames or
+  pills; the turn and trump are words, bids are figures, the hand a sparkline.
+- **Compass** is Bauhaus: cream, black blocks, red, yellow and blue; a red disc
+  for the table, a primary per seat, capitals, square corners.
+- **Theatre** is the parlor: oxblood walls, baize in a brass rail with the post
+  horn in the cloth, a marquee goal bar, brass seat plaques.
+
+A look resets the theme tokens on `<html data-look>`, so dialogs, the home
+screen and phones follow without further rules; Night and Light apply to
+Parlor only. The over-bid badge reads `--t-red` so a look can recolour it. The
+looks load EB Garamond and Jost from Google Fonts with the chunk. Covered by
+the existing look tests in `e2e/smoke.spec.ts` and `tests/ui/look.test.ts`.
+
 ### The Worker's DDS loader has a test (2026-12-09)
 
 The `coverage` job on `main` has failed since the Worker began seating the

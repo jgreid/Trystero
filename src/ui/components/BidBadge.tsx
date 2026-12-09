@@ -44,7 +44,7 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
   let bg: string;
   let border: string;
   if (over) {
-    color = '#e88';
+    color = 'var(--t-red)';
     bg = 'rgba(180, 50, 50, 0.18)';
     border = '1px solid rgba(180, 50, 50, 0.55)';
   } else if (onTrack) {
