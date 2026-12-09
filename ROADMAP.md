@@ -48,9 +48,9 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## The table
 
-- Choose one of the three wide-table looks (`docs/DESIGN_ETHOS.md`: Ledger,
-  Compass, Theatre), delete the others and the header switch, then carry the
-  chosen language to the modals, the home screen and the phone layout.
+- Carry the three table looks (`docs/DESIGN_ETHOS.md`: Ledger, Compass,
+  Theatre; today they restyle the wide table only) to the modals, the home
+  screen and the phone layout.
 - A landscape phone layout (today a sideways phone is asked to turn upright).
 - Sounds.
 - Scripted teaching hands for the Learn level.

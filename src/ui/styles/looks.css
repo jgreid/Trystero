@@ -1,25 +1,12 @@
 /*
- * Three takes on the wide table, under review (docs/DESIGN_ETHOS.md). Loaded
- * with LookSwitch, which writes <html data-look>; "parlor", the standing
- * table, needs nothing from here. Wide screens only: a phone keeps the
- * standing look. The components paint their frames inline, hence the
- * !important. When a look is chosen its rules move into theme.css and the
- * component styles, and this file goes.
+ * The table's looks on a wide screen (docs/DESIGN_ETHOS.md): Ledger, Compass
+ * and Theatre, chosen in Settings → Visual and written to <html data-look>
+ * (App.tsx). "Parlor", the standing table, needs nothing from here, so this
+ * sheet is a lazy chunk, loaded the first time another look is chosen. Wide
+ * screens only: a phone keeps the standing look. The components paint their
+ * frames inline, hence the !important.
  */
 @media (min-width: 1024px) and (min-height: 520px) {
-  .t-look-switch {
-    display: inline-flex;
-    margin-right: 6px;
-    border: 1px solid var(--t-border-soft);
-  }
-  .t-look-switch button {
-    min-height: 0 !important;
-    padding: 5px 9px;
-    font: 600 0.8125rem Outfit, sans-serif;
-    color: var(--t-text-muted);
-  }
-  .t-look-switch button[aria-pressed='true'] { background: var(--t-gold-bright); color: var(--t-bg); }
-
   /* The hand so far as a sparkline, in place of the pip row. */
   :is([data-look='ledger'], [data-look='theatre']) {
     .t-pip-row { display: none; }

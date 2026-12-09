@@ -1,7 +1,7 @@
 // Visual tab: theme, reduced motion, and the 3.1 redesign's table settings (how much
 // the table explains in this game, and how a tap plays a card).
 
-import type { CardPlay, Density, Theme } from '../../data/persistence.js';
+import type { CardPlay, Density, Look, Theme } from '../../data/persistence.js';
 import { Row, Toggle } from './primitives.js';
 
 function Choice<T extends string>({
@@ -45,6 +45,8 @@ export function VisualTab({
   onChangeDensity,
   cardPlay,
   onChangeCardPlay,
+  look,
+  onChangeLook,
 }: {
   readonly theme: Theme;
   readonly reducedMotion: boolean;
@@ -54,12 +56,24 @@ export function VisualTab({
   readonly onChangeDensity: (d: Density) => void;
   readonly cardPlay: CardPlay;
   readonly onChangeCardPlay: (c: CardPlay) => void;
+  readonly look: Look;
+  readonly onChangeLook: (l: Look) => void;
 }) {
   return (
     <div className="space-y-4">
       <Row label="Theme">
         <Choice options={[['night', 'Night'], ['light', 'Light']]} value={theme} onChange={onChangeTheme} />
       </Row>
+      <Row label="Table look">
+        <Choice
+          options={[['parlor', 'Parlor'], ['ledger', 'Ledger'], ['compass', 'Compass'], ['theatre', 'Theatre']]}
+          value={look}
+          onChange={onChangeLook}
+        />
+      </Row>
+      <p className="m-0 text-sm" style={{ color: 'var(--t-text-muted)' }}>
+        On a wide screen. Ledger: plain type, no frames. Compass: a round table, the widest hand. Theatre: the table alone, larger.
+      </p>
       <Toggle label="Reduce motion" value={reducedMotion} onChange={onChangeReducedMotion} />
       <Row label="Table help (this game)">
         <Choice

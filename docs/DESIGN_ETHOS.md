@@ -1,12 +1,11 @@
 # Design ethos: the table
 
-Draft, 2026-12-09. Written for the wide-screen pass (desktop and iPad
-landscape) after Jeff's brief: the table must fit one screen at 100 %, the
-design language must get more compact, "Bauhaus meets Pynchon in a card
-parlor", and it should learn from Edward Tufte. Three takes on this ethos are
-built and switchable from the header (`src/ui/styles/looks.css`,
-`LookSwitch.tsx`); when one is chosen, this file is trimmed to the rules that
-won and the other looks are deleted.
+Written 2026-12-09 for the wide-screen pass (desktop and iPad landscape) after
+Jeff's brief: the table must fit one screen at 100 %, the design language must
+get more compact, "Bauhaus meets Pynchon in a card parlor", and it should learn
+from Edward Tufte. Three takes on this ethos are built as table looks
+(`src/ui/styles/looks.css`), chosen in Settings → Visual; Jeff decided to keep
+all three as options beside the standing table.
 
 ## What the table has to say
 
@@ -134,7 +133,10 @@ how far they push one idea.
   score, since the log is not in view.
 
 **Parlor** is the standing table with the one-screen layout and compact seats
-and none of the above; it is the baseline to compare against.
+and none of the above; it is the default.
+
+The looks restyle the table on a wide screen. Carrying each to the modals, the
+home screen and the phone layout is open (ROADMAP, "The table").
 
 ## Sources
 

@@ -34,16 +34,19 @@ principles, and three takes on it. `docs/DESIGN_ETHOS.md` is the ethos.
   screen (bids left; the auction so far, pass, double and the meaning right),
   so it is half as tall and its buttons are larger.
 - **The dummy at north** lays its suits side by side, as in a bridge diagram.
-- **Three looks under review**, switched from the header on a wide screen
-  (`LookSwitch`, `looks.css`, a lazy chunk; `?look=ledger|compass|theatre`):
+- **Three table looks**, chosen in Settings → Visual ("Table look", saved as
+  `settings.look`; `looks.css` is a lazy chunk) and applied on a wide screen:
   Ledger (no frames, a serif goal sentence with a sparkline of the hand),
   Compass (flat planes, a round table, the hand the full width of the window)
   and Theatre (no log column, everything a size up, the log in a drawer).
-  Parlor is the standing table. The switch goes when one is chosen.
+  Parlor, the standing table, is the default. Jeff's decision (2026-12-09):
+  all three stay as options.
 
 Tests: `e2e/bridge.spec.ts` (the auction fits one screen at 1440 × 900,
 1280 × 720 and 1024 × 700; the side-seat dummy stays clear of the seat's
-count, which is now on the row above it).
+count, which is now on the row above it; a look chosen in Settings restyles
+the table and survives a reload); `tests/ui/look.test.ts` (the saved look is
+sanitised).
 
 ### Smoke-test fixes before the 3.1.0 tag (2026-12-08)
 

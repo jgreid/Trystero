@@ -16,7 +16,7 @@ Where things are written down (keep it to these; a fact lives in one place):
 - `lab/` — Playtest Lab baselines and `lab/bot-experiments.md`, the append-only
   log of bot ideas tried, kept and reverted.
 - `docs/DESIGN_ETHOS.md` — what the table must say and the rules for laying
-  it out (Tufte, Bauhaus, Pynchon); the three looks under review.
+  it out (Tufte, Bauhaus, Pynchon); the table looks (Settings → Visual).
 - `docs/N_SEAT_PLAN.md` — the open plan for seats that drop out and N-seat tables.
 - `docs/history/` — finished plans and audits (Stage 2, Bridge, the double-dummy
   solver, the 3.0 hardening plan and readiness review, the 2.x rules audit,

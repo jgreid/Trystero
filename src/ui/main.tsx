@@ -37,6 +37,7 @@ window.addEventListener('vite:preloadError', (event) => {
 const saved = loadState()?.settings;
 if (saved?.theme === 'light') document.documentElement.classList.add('theme-light');
 if (saved?.reducedMotion) document.documentElement.classList.add('reduce-motion');
+if (saved?.look) document.documentElement.dataset.look = saved.look;
 
 const rootEl = document.getElementById('root');
 if (!rootEl) throw new Error('#root not found');

@@ -59,3 +59,31 @@ test('a first visit is not warned that a match will be discarded', async ({ page
   await expect(page.getByRole('button', { name: /^begin$/i })).toBeVisible();
   await expect(page.getByText(/will be discarded/i)).toHaveCount(0);
 });
+
+// The table look (Settings → Visual, docs/DESIGN_ETHOS.md): choosing one
+// restyles the wide table at once (Theatre folds the score column into a
+// "Scores" button) and the choice survives a reload.
+test('a table look chosen in Settings restyles the table and is kept', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!window.sessionStorage.getItem('seeded')) {
+      window.localStorage.clear();
+      window.sessionStorage.setItem('seeded', '1');
+    }
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/');
+  await page.getByRole('dialog').getByRole('button', { name: /whist/i }).first().click();
+  await page.getByRole('button', { name: /^begin$/i }).click();
+  const log = page.getByRole('complementary', { name: 'Scores and history' });
+  await expect(log).toBeVisible();
+  await page.getByRole('button', { name: /^settings$/i }).click();
+  const settings = page.getByRole('dialog');
+  await settings.getByRole('button', { name: /^visual$/i }).click();
+  await settings.getByRole('button', { name: 'Theatre' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'theatre');
+  await page.keyboard.press('Escape');
+  await expect(log).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Scores' })).toBeVisible();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'theatre');
+});

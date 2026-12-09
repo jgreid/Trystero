@@ -380,8 +380,8 @@ body {
   :root { --t-log-w: 330px; }
 }
 
-/* Drawn only by the looks under review (looks.css, loaded with LookSwitch). */
-.t-spark, .t-look-switch { display: none; }
+/* Drawn only by the looks that ask for it (looks.css). */
+.t-spark { display: none; }
 /* The log is a column from lg up: its sheet and the header button that opens it stand down. */
 @media (min-width: 1024px) {
   .t-log-btn, .t-log-wrap { display: none; }

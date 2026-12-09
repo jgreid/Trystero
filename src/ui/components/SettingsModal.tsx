@@ -209,6 +209,12 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
               onChangeDensity={(d) => onChange({ ...settings, density: { ...settings.density, [settings.gameId]: d } })}
               cardPlay={settings.cardPlay ?? 'auto'}
               onChangeCardPlay={(cardPlay) => onChange({ ...settings, cardPlay })}
+              look={settings.look ?? 'parlor'}
+              onChangeLook={(look) => {
+                const { look: _old, ...rest } = settings;
+                void _old;
+                onChange(look === 'parlor' ? rest : { ...rest, look });
+              }}
             />
           )}
           {tab === 'network' && (
