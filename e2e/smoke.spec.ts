@@ -87,3 +87,24 @@ test('a table look chosen in Settings restyles the table and is kept', async ({ 
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-look', 'theatre');
 });
+
+// A look's style applies at every width (2026-12-09: in a desktop window
+// under 1024 px the looks did nothing at all, and read as broken), and the
+// Settings dialog takes it too, so the choice shows the moment it is made.
+test('a table look shows in a narrow window, and on the Settings dialog itself', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.clear());
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.goto('/');
+  await page.getByRole('dialog').getByRole('button', { name: /whist/i }).first().click();
+  await page.getByRole('button', { name: /^begin$/i }).click();
+  const goal = page.getByTestId('goal-bar');
+  const radius = (l: typeof goal) => l.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+  expect(await radius(goal)).not.toBe('0px');
+  await page.getByRole('button', { name: /^settings$/i }).click();
+  const settings = page.getByRole('dialog');
+  await settings.getByRole('button', { name: /^visual$/i }).click();
+  await settings.getByRole('button', { name: 'Compass' }).click();
+  await expect.poll(() => radius(settings)).toBe('0px');
+  await page.keyboard.press('Escape');
+  expect(await radius(goal)).toBe('0px');
+});

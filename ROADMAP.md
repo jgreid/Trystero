@@ -60,9 +60,9 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## The table
 
-- Carry the three table looks (`docs/DESIGN_ETHOS.md`: Ledger, Compass,
-  Theatre; today they restyle the wide table only) to the modals, the home
-  screen and the phone layout.
+- Finish the three table looks (`docs/DESIGN_ETHOS.md`) beyond the table: the
+  dialogs take only a look's frame today, the home screen nothing, and a phone
+  gets the style but no layout of its own.
 - A landscape phone layout (today a sideways phone is asked to turn upright).
 - **A seat of your choice at a table with friends.** The host and the first
   friend to join are seated as opponents; partners have to arrange it by who

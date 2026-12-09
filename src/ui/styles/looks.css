@@ -1,58 +1,106 @@
 /*
- * The table's looks on a wide screen (docs/DESIGN_ETHOS.md): Ledger, Compass
- * and Theatre, chosen in Settings → Visual and written to <html data-look>
- * (App.tsx). "Parlor", the standing table, needs nothing from here, so this
- * sheet is a lazy chunk, loaded the first time another look is chosen. Wide
- * screens only: a phone keeps the standing look. The components paint their
- * frames inline, hence the !important.
+ * The table's looks (docs/DESIGN_ETHOS.md): Ledger, Compass and Theatre,
+ * chosen in Settings → Visual and written to <html data-look> (App.tsx).
+ * "Parlor", the standing table, needs nothing from here, so this sheet is a
+ * lazy chunk, loaded the first time another look is chosen.
+ *
+ * Two parts. A look's style (frames, type, the sparkline, the round table)
+ * applies at every width, phones included, and to every dialog, so choosing
+ * one in Settings shows at once. Its layout (the full-width hand, Theatre's
+ * drawer and larger type) needs a wide screen and is in the media query at
+ * the end. The components paint their frames inline, hence the !important.
  */
-@media (min-width: 1024px) and (min-height: 520px) {
+
+/* Ledger and Theatre: no frames; whitespace and a hairline separate; gold marks only what is live. */
+:is([data-look='ledger'], [data-look='theatre']) {
   /* The hand so far as a sparkline, in place of the pip row. */
-  :is([data-look='ledger'], [data-look='theatre']) {
-    .t-pip-row { display: none; }
-    .t-spark { display: inline-flex; align-items: center; gap: 2px; height: 28px; }
-    .t-spark i { width: 6px; height: 2px; background: var(--t-border-strong); }
-    .t-spark i[data-w] { height: 12px; }
-    .t-spark i[data-w='u'] { background: var(--t-gold-bright); translate: 0 -6px; }
-    .t-spark i[data-w='d'] { background: var(--t-text-muted); translate: 0 6px; }
+  .t-pip-row { display: none; }
+  .t-spark { display: inline-flex; align-items: center; gap: 2px; height: 28px; }
+  .t-spark i { width: 6px; height: 2px; background: var(--t-border-strong); }
+  .t-spark i[data-w] { height: 12px; }
+  .t-spark i[data-w='u'] { background: var(--t-gold-bright); translate: 0 -6px; }
+  .t-spark i[data-w='d'] { background: var(--t-text-muted); translate: 0 6px; }
 
-    /* No frames: whitespace and a hairline separate; gold marks only what is live. */
-    .t-goal-bar, .t-pod, .t-log .rounded-xl {
-      background: none !important;
-      border-color: transparent !important;
-      border-radius: 0 !important;
-      box-shadow: none !important;
-    }
-    .t-goal-bar { border-bottom-color: var(--t-border-mid) !important; padding-inline: 4px; }
-    .t-goal-bar h2 { font: italic 500 1.9rem/1.1 'Cormorant Garamond', serif; }
-    .t-pod[data-active] { box-shadow: inset 0 -2px var(--t-gold-bright) !important; }
-    .t-seat-chip { background: none !important; border: 0 !important; padding: 0 !important; }
-    .t-cards-left { background: none !important; border-color: var(--t-border-mid) !important; }
-    .t-felt {
-      border-color: transparent !important;
-      box-shadow: none !important;
-      background: radial-gradient(ellipse at 50% 48%, var(--t-felt-1), transparent 68%) !important;
-    }
-    .t-fan {
-      background: none !important;
-      border-width: 2px 0 0 !important;
-      border-radius: 0 !important;
-      box-shadow: none !important;
-    }
-    header button { border-color: transparent !important; }
+  .t-goal-bar, .t-pod, :is(.t-log, .t-log-sheet) .rounded-xl {
+    background: none !important;
+    border-color: transparent !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
   }
-
-  /* LEDGER — Tufte's table: the log is a ruled column of plain type; each number once. */
-  [data-look='ledger'] {
-    .t-score-tag, .t-keys { display: none; }
-    .t-log { border-left: 1px solid var(--t-border-soft); padding-left: 14px; }
-    .t-log .rounded-xl { padding-inline: 0 !important; }
-    .t-log .rounded-xl + .rounded-xl { border-top-color: var(--t-border-soft) !important; }
+  .t-goal-bar { border-bottom-color: var(--t-border-mid) !important; padding-inline: 4px; }
+  .t-goal-bar h2 { font: italic 500 clamp(1.3rem, 1rem + 1.4vw, 1.9rem) / 1.1 'Cormorant Garamond', serif; }
+  .t-pod[data-active] { box-shadow: inset 0 -2px var(--t-gold-bright) !important; }
+  .t-seat-chip { background: none !important; border: 0 !important; padding: 0 !important; }
+  .t-cards-left { background: none !important; border-color: var(--t-border-mid) !important; }
+  .t-felt {
+    border-color: transparent !important;
+    box-shadow: none !important;
+    background: radial-gradient(ellipse at 50% 48%, var(--t-felt-1), transparent 68%) !important;
   }
+  .t-fan {
+    background: none !important;
+    border-width: 2px 0 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  header button { border-color: transparent !important; }
+  [role='dialog'] { border-color: var(--t-border-mid) !important; border-radius: 2px !important; box-shadow: none !important; }
+}
 
-  /* The hand runs the full width of the window, under the table and the log. */
-  :is([data-look='compass'], [data-look='theatre']) .t-fan {
-    --t-card-w: clamp(46px, min((min(100vw, 1500px) - 130px) / 13, 12dvh), 104px);
+/* LEDGER — Tufte's table: the log is ruled plain type; each number once. */
+[data-look='ledger'] {
+  .t-score-tag, .t-keys { display: none; }
+  :is(.t-log, .t-log-sheet) .rounded-xl { padding-inline: 0 !important; }
+  :is(.t-log, .t-log-sheet) .rounded-xl + .rounded-xl { border-top-color: var(--t-border-soft) !important; }
+}
+
+/* COMPASS — Bauhaus: flat planes, a round table, the seats at its edge, square corners. */
+[data-look='compass'] {
+  .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button, [role='dialog'] {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  [role='dialog'] { border-width: 0 0 0 6px !important; border-color: var(--t-gold-bright) !important; }
+  .t-goal-bar { background: none !important; border-width: 0 0 0 6px !important; border-color: var(--t-gold-bright) !important; }
+  .t-goal-bar h2 { text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; }
+  .t-goal-bar [role='status'] { border-radius: 0; }
+  .t-felt { background: none !important; border-color: transparent !important; }
+  /* The table is a disc; the cards in play sit on it, the seats against it. */
+  .t-felt-trick::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    translate: -50%;
+    aspect-ratio: 1;
+    max-width: 100%;
+    border-radius: 50%;
+    background: var(--t-felt-1);
+    border: 1px solid var(--t-border-mid);
+  }
+  .t-felt-deciding .t-felt-trick::before { display: none; }
+  .t-pod {
+    background: var(--t-panel) !important;
+    border-width: 0 0 0 4px !important;
+    border-color: var(--t-border-strong) !important;
+  }
+  .t-pod[data-active] { border-color: var(--t-gold-bright) !important; background: var(--t-border-soft) !important; }
+  .t-seat-chip { background: var(--t-gold-bright) !important; color: var(--t-bg) !important; border: 0 !important; border-radius: 0; padding: 3px 6px !important; }
+  .t-score-tag, .t-keys { display: none; }
+  .t-fan { background: none !important; border-width: 4px 0 0 !important; }
+  :is(.t-log, .t-log-sheet) .rounded-xl { background: none !important; border-width: 2px 0 0 !important; border-color: var(--t-border-strong) !important; padding-inline: 2px !important; }
+}
+
+/* The layouts: a wide screen (a desktop, a tablet on its side). */
+@media (min-width: 1024px) and (min-height: 520px) {
+  [data-look='ledger'] .t-log { border-left: 1px solid var(--t-border-soft); padding-left: 14px; }
+
+  /* The hand runs the full width of the window, under the table and the log;
+     it gives a decision room on a short screen. */
+  :is([data-look='compass'], [data-look='theatre']) {
+    .t-fan { --t-card-w: clamp(46px, min((min(100vw, 1500px) - 130px) / 13, 12dvh), 104px); }
+    .t-layout:has(.t-felt-deciding) .t-fan { --t-card-w: clamp(46px, min((min(100vw, 1500px) - 130px) / 13, 8.5dvh), 104px); }
   }
 
   /* THEATRE — the table alone, large; the log waits in a drawer (Scores). */
@@ -62,11 +110,10 @@
     .t-layout { grid-template-columns: minmax(0, 1fr); }
     .t-log-btn { display: inline; }
     .t-log-wrap { display: flex; flex-direction: row; justify-content: flex-end; }
-    .t-log-sheet { width: 420px; height: 100%; max-height: none; border-radius: 0; }
+    .t-log-sheet { width: 420px; height: 100%; max-height: none; border-radius: 0 !important; }
     .t-felt-trick > * { --t-card-h: clamp(62px, 50cqh - 56px, 150px); }
   }
 
-  /* COMPASS — Bauhaus: flat planes, a round table, the seats at its edge, square corners. */
   [data-look='compass'] {
     .t-layout { grid-template-rows: auto minmax(0, 1fr); grid-auto-rows: auto; row-gap: 6px; }
     .t-layout > main { display: contents; }
@@ -74,44 +121,7 @@
     .t-layout > main > .t-felt { grid-area: 2 / 1; }
     .t-log { grid-area: 2 / 2; }
     .t-goal-bar, .t-fan-dock { margin: 0; }
-    .t-goal-bar, .t-pod, .t-fan, .t-felt, .t-log .rounded-xl, header button {
-      border-radius: 0 !important;
-      box-shadow: none !important;
-    }
-    .t-goal-bar { background: none !important; border-width: 0 0 0 6px !important; border-color: var(--t-gold-bright) !important; }
-    .t-goal-bar h2 { text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; }
-    .t-goal-bar [role='status'] { border-radius: 0; }
-    .t-felt {
-      background: none !important;
-      border-color: transparent !important;
-      grid-template-columns: minmax(150px, 1fr) clamp(300px, 46dvh, 560px) minmax(150px, 1fr);
-    }
-    /* The table is a disc; the cards in play sit on it, the seats against it. */
-    .t-felt-trick::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 50%;
-      translate: -50%;
-      aspect-ratio: 1;
-      border-radius: 50%;
-      background: var(--t-felt-1);
-      border: 1px solid var(--t-border-mid);
-    }
-    .t-felt-deciding .t-felt-trick::before { display: none; }
-    /* The hand gives a decision room on a short screen. */
-    :is(&, [data-look='theatre']) .t-layout:has(.t-felt-deciding) .t-fan { --t-card-w: clamp(46px, min((min(100vw, 1500px) - 130px) / 13, 8.5dvh), 104px); }
+    .t-felt { grid-template-columns: minmax(150px, 1fr) clamp(300px, 46dvh, 560px) minmax(150px, 1fr); }
     .t-felt-trick > * { --t-reach: max(120px, var(--t-card-w) * 1.9); }
-    .t-pod {
-      background: var(--t-panel) !important;
-      border-width: 0 0 0 4px !important;
-      border-color: var(--t-border-strong) !important;
-    }
-    .t-pod[data-active] { border-color: var(--t-gold-bright) !important; background: var(--t-border-soft) !important; }
-    .t-seat-chip { background: var(--t-gold-bright) !important; color: var(--t-bg) !important; border: 0 !important; border-radius: 0; padding: 3px 6px !important; }
-    .t-score-tag, .t-keys { display: none; }
-    .t-fan { background: none !important; border-width: 4px 0 0 !important; }
-    .t-log .rounded-xl { background: none !important; border-width: 2px 0 0 !important; border-color: var(--t-border-strong) !important; padding-inline: 2px !important; }
   }
 }
