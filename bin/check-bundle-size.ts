@@ -109,7 +109,9 @@ const BUDGETS: readonly Budget[] = [
   { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot|bidWhistBot|pinochleBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
   // 8.0 KB before the clarity pass of 2026-12-08, 8.5 after (a larger type
   // scale, the hand sized to one row, the dock sticky at every width): 9.
-  { pattern: /\.css$/, maxKbGz: 9, description: 'CSS bundle' },
+  // 9.12 after the big-cards pass of 2026-12-09 (the hand full width, type
+  // that scales with a large screen, a larger decision): 9.5.
+  { pattern: /\.css$/, maxKbGz: 9.5, description: 'CSS bundle' },
   { pattern: /\.js$/, maxKbGz: 30, description: 'Other lazy chunks (catch-all)' },
 ];
 

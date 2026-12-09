@@ -9,6 +9,30 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### Big cards and no vacant space on the wide table (2026-12-09)
+
+Playtest: "the cards on the board should be so much bigger", then "no wasted
+vacant space, the ink where you want the eye" and "make everything easy to see
+and read". On a wide screen (at least 1024 px), in every look:
+
+- **The trick.** Cards on the felt take half the felt's height each (up to
+  260 px tall) and stand as one tight group: 139 × 193 px at 1440 × 900, from
+  92 × 128, and 173 × 241 at 1920 × 1080.
+- **The hand** runs the full width of the window, under the table and the log
+  (it did so only in Compass and Theatre): 102 × 141 px at 1440 × 900, from
+  75 × 105. It no longer shrinks for a decision unless the window is under
+  860 px tall, and a card never animates its size.
+- **The page** uses a wide monitor to 1840 px (was 1500); the felt's middle
+  column is only as wide as four cards need, so the seats stand by the trick.
+- **Type.** Every size is in rem, so the root size steps up with the screen:
+  112.5 % from 1280 × 860, 125 % from 1700 × 1000; the log column widens with
+  it. A decision on the felt (the bid box, the Bridge auction) is drawn a
+  quarter larger where the window is at least 860 px tall.
+
+The stylesheet budget goes from 9 to 9.5 KB (9.12 used). Covered by the
+one-screen and hand-in-view tests in `e2e/bridge.spec.ts`, `e2e/smoke.spec.ts`
+and `e2e/mobile.spec.ts`, which pass unchanged.
+
 ## 3.3.0 — 2026-12-09
 
 Pinochle, the twentieth game; three table looks that are three different
