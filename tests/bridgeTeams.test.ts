@@ -1,4 +1,4 @@
-// Bridge (Teams): the other table (src/core/reference.ts), the teams IMP stage
+// Duplicate Bridge (IMPs): the other table (src/core/reference.ts), the teams IMP stage
 // (bridgeTeamsScoring), fixed-length matches in boards (GameDef.matchLength),
 // and every driver attaching the other table (sim runner, InProcessServer).
 

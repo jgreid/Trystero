@@ -48,7 +48,7 @@ interface TeamsFields {
 }
 
 /**
- * Bridge (Teams): the other table's result and the IMPs the board swung, from
+ * Duplicate Bridge (IMPs): the other table's result and the IMPs the board swung, from
  * the viewer-independent N-S side (seat 0's breakdown). Null for a raw-point
  * board, and for a board scored against zero because the other table was not
  * played (then a short note says so).
@@ -83,7 +83,7 @@ function TeamsLine({ result }: { readonly result: HandScoreResult }) {
 }
 
 /**
- * Bridge (Teams) against a field: each other table's contract and result
+ * Duplicate Bridge (IMPs) against a field: each other table's contract and result
  * (grouped), and the board's IMPs, cross-IMPed against all of them.
  */
 function FieldLine({ result }: { readonly result: HandScoreResult }) {

@@ -264,7 +264,7 @@ body {
  */
 @media (min-width: 768px) and (min-height: 520px) {
   .t-fan {
-    --t-card-w: clamp(46px, calc((100vw - 140px) / 13), 72px);
+    --t-card-w: clamp(46px, calc((100vw - 140px) / var(--t-fan-n, 13)), 72px);
     --t-card-h: calc(var(--t-card-w) * 1.39);
     --t-card-rank: calc(var(--t-card-w) * 0.44);
     --t-card-sym: calc(var(--t-card-w) * 0.58);
@@ -372,7 +372,7 @@ body {
   /* Thirteen in one row beside the log column, and never taller than a
      seventh of the window. */
   .t-fan {
-    --t-card-w: clamp(46px, min((min(100vw, 1500px) - var(--t-log-w) - 130px) / 13, 10.5dvh), 96px);
+    --t-card-w: clamp(46px, min((min(100vw, 1500px) - var(--t-log-w) - 130px) / var(--t-fan-n, 13), 10.5dvh), 96px);
     gap: 4px;
   }
 }

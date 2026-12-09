@@ -43,6 +43,22 @@ describe('remoteSeatNames with names from the wire (R23)', () => {
   });
 });
 
+describe('remoteSeatNames: a bot with no name on the wire', () => {
+  it('gets a house name, the same at every seat of the room, and never "Seat N"', () => {
+    const presence = ['connected', 'bot', 'connected', 'bot'] as const;
+    const fromSouth = remoteSeatNames(S(0), ['Ann', null, 'Bo', null], presence, 'wss://x/match/whist/abc/ws');
+    const fromNorth = remoteSeatNames(S(2), ['Ann', null, 'Bo', null], presence, 'wss://x/match/whist/abc/ws');
+    expect(fromSouth[0]).toBe('You');
+    expect(fromNorth[0]).toBe('Ann');
+    expect(fromSouth[1]).toBe(fromNorth[1]);
+    expect(fromSouth[3]).toBe(fromNorth[3]);
+    expect(fromSouth[1]).not.toBe(fromSouth[3]);
+    for (const name of [fromSouth[1], fromSouth[3]]) expect(name).not.toMatch(/^Seat /);
+    // An empty seat and an unnamed human keep the neutral label; a stand-in keeps its player's name.
+    expect(remoteSeatNames(S(0), [null, null, 'Bo', null], ['connected', 'empty', 'bot', 'connected'], 'r')).toEqual(['You', 'Seat 2', 'Bo', 'Seat 4']);
+  });
+});
+
 describe('remoteSeatNames', () => {
   it('labels our seat "You" and the rest "Seat N" (1-based)', () => {
     expect(remoteSeatNames(S(2))).toEqual(['Seat 1', 'Seat 2', 'You', 'Seat 4']);

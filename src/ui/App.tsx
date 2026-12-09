@@ -389,7 +389,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     agreements,
     ...(urlSeed !== null ? { seed: urlSeed } : {}),
     botSpeed: settings.botSpeed,
-    // A board count (Bridge (Teams)) only takes one of its own presets: a
+    // A board count (Duplicate Bridge (IMPs)) only takes one of its own presets: a
     // points target carried over from another game (or the old IMP target)
     // would otherwise mean a 100-board match.
     ...(settings.targetScore !== undefined &&
@@ -554,7 +554,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   const showSummary =
     hand.phase.kind === 'scoring' && !welcomeOpen && !settingsOpen && !trickHoldActive &&
     (!skipToResult || gameOver) &&
-    // Bridge (Teams): the board's IMPs wait for the other table's result.
+    // Duplicate Bridge (IMPs): the board's IMPs wait for the other table's result.
     !otherTablePending;
   const showHandoff = handoffTarget !== null;
 
@@ -737,8 +737,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
         }
         dock={
           <>
-            <TakeBackButton kind={takeBackKind} left={takeBacksLeft} onTakeBack={takeBack} />
             <ActionDock
+              slip={<TakeBackButton kind={takeBackKind} left={takeBacksLeft} onTakeBack={takeBack} />}
               def={def}
               hand={hand}
               viewerSeat={viewerSeat}

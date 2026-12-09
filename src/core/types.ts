@@ -1076,7 +1076,7 @@ export interface GameDef {
 
   readonly defaultTargetScore: number;
   /**
-   * 'hands': the target counts hands, not points (Bridge (Teams): a match of
+   * 'hands': the target counts hands, not points (Duplicate Bridge (IMPs): a match of
    * 8, 16 or 24 boards). The match ends after that many hands and the top
    * cumulative score wins (a tie co-wins). Absent: first to the target score.
    */

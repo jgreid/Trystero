@@ -2,6 +2,7 @@
 // Curated for single-word names that fit in bot panels — drawn from V., Lot 49,
 // Gravity's Rainbow, Vineland, Mason & Dixon, Against the Day, Inherent Vice,
 // Bleeding Edge.
+import { mulberry32 } from '../../modules/prng.js';
 
 const PYNCHON_NAMES = [
   'Slothrop', 'Pirate', 'Geli', 'Säure', 'Profane', 'Genghis', 'Yashmeen',
@@ -26,6 +27,18 @@ export function pickRandomBotNames(rng: () => number = Math.random): readonly [s
     picked.push(name!);
   }
   return [picked[0]!, picked[1]!, picked[2]!, picked[3]!] as const;
+}
+
+/**
+ * The four names a key always gives (a remote room's URL): everyone at a
+ * table with friends reads the same name over the same bot. The wire names
+ * no bot (`seatNames` is null for one), so the name is the UI's to give.
+ */
+export function botNamesFor(key: string): readonly [string, string, string, string] {
+  let h = 0x811c9dc5; // FNV-1a
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
+  const rng = mulberry32(h);
+  return pickRandomBotNames(() => rng.next());
 }
 
 /**

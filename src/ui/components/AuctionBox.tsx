@@ -23,6 +23,8 @@ const STRAINS: readonly { readonly strain: Strain; readonly glyph: string }[] = 
   { strain: 'notrump', glyph: 'NT' },
 ];
 const BRIDGE_LEVELS: readonly Level[] = [1, 2, 3, 4, 5, 6, 7];
+/** Rows of bids a small screen shows before "Higher bids". */
+const PHONE_ROWS = 3;
 const ALL_CALL_KINDS = new Set<Call['kind']>(['pass', 'double', 'redouble']);
 const STRAIN_WORD: Record<Strain, string> = {
   clubs: 'clubs', diamonds: 'diamonds', hearts: 'hearts', spades: 'spades', notrump: 'no-trump',
@@ -65,6 +67,10 @@ interface AuctionBoxProps {
 export function AuctionBox({ def, state, seat, onCall, label, agreements }: AuctionBoxProps) {
   const phase = state.phase.kind === 'auction' ? state.phase : null;
   const [preview, setPreview] = useState<Call | null>(null);
+  // Below lg (a phone, an upright tablet) the picker rides in the dock over
+  // the felt: it shows the three lowest rows with a bid still open, and the
+  // rest behind "Higher bids", so the seats stay in view (smoke test 2026-12-08).
+  const [higher, setHigher] = useState(false);
   const describeBid = def.auction?.describeBid;
   // A game whose bids name no suit (Pitch) prints them its own way, in one row.
   const bidLabel = def.auction?.bidLabel;
@@ -131,6 +137,12 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
   const doublingTag = phase.doubling === 'doubled' ? ' X' : phase.doubling === 'redoubled' ? ' XX' : '';
   const contractLabel = sb ? `${sb.misere ? bidName(sb) : bidLabel ? bidLabel(lastBidCall ?? { kind: 'bid', level: sb.level, strain: sb.strain }) : `${sb.level}${glyphFor(sb.strain)}`}${doublingTag}` : '—';
   const isLegal = (c: Call) => legalKeys.has(callKey(c));
+  const rows: readonly (readonly Call[])[] = bidLabel ? labelRows : layout.levels.map((level) => layout.strains.map((strain) => ({ kind: 'bid', level, strain })));
+  const firstOpen = rows.findIndex((row) => row.some(isLegal));
+  /** A row's class: off a small screen when it is dead, or past the first three open. */
+  const rowClass = (r: number): string =>
+    `flex items-center justify-center gap-1${firstOpen >= 0 && r >= firstOpen && (higher || r < firstOpen + PHONE_ROWS) ? '' : ' max-lg:hidden'}`;
+  const hasHigher = firstOpen >= 0 && rows.length > firstOpen + PHONE_ROWS;
 
   // About 40% shorter than they were (Jeff, 2026-12-05); on a touch screen they
   // keep 28 px, the smallest height that stays easy to tap.
@@ -189,7 +201,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
       <div className="flex flex-col items-center gap-2 lg:contents">
       <div className="flex flex-col gap-1 lg:col-start-1 lg:row-span-3 lg:row-start-1">
       {bidLabel && labelRows.map((row, r) => (
-        <div key={r} className="flex items-center justify-center gap-1">
+        <div key={r} className={rowClass(r)}>
           {row.map((call) => {
             const enabled = isLegal(call);
             const text = bidLabel(call);
@@ -219,8 +231,8 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
       ))}
       {!bidLabel && (
       <div className="flex flex-col gap-1">
-        {layout.levels.map((level) => (
-          <div key={level} className="flex items-center justify-center gap-1">
+        {layout.levels.map((level, r) => (
+          <div key={level} className={rowClass(r)}>
             {layout.strains.map((strain) => {
               const glyph = glyphFor(strain);
               const call: Call = { kind: 'bid', level, strain };
@@ -287,6 +299,18 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
       )}
 
       <div className="mt-1 lg:mt-0 flex flex-wrap items-center justify-center gap-2">
+        {hasHigher && (
+          <button
+            type="button"
+            aria-expanded={higher}
+            aria-label="Higher bids"
+            onClick={() => setHigher(!higher)}
+            className={`${btn(true)} lg:hidden`}
+            style={{ background: 'transparent', color: 'var(--t-text-2)', borderColor: 'var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}
+          >
+            {higher ? 'Fewer' : 'Higher'}
+          </button>
+        )}
         {([
           { kind: 'pass', text: 'Pass' },
           { kind: 'double', text: 'Double' },
@@ -321,10 +345,11 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
           its own bids at length): a meaning that grew the box as it appeared
           moved the buttons out from under the pointer, and in the phone's dock,
           which grows upward, a tap on a bid landed between two buttons
-          (smoke test 2026-12-08). */}
+          (smoke test 2026-12-08). A touch screen below lg has nothing to
+          point with, so the dock does not spend the lines there. */}
       <div
         data-testid="call-meaning"
-        className={`${bidLabel ? 'min-h-[5.5em]' : 'min-h-[4.125em]'} max-w-[280px] text-center text-xs leading-snug lg:text-sm`}
+        className={`${bidLabel ? 'min-h-[5.5em]' : 'min-h-[4.125em]'} max-w-[280px] max-lg:pointer-coarse:hidden text-center text-xs leading-snug lg:text-sm`}
         aria-live="polite"
         style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
       >

@@ -360,7 +360,7 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     ],
     variants: [
       'Rubber bridge and Chicago.',
-      'Teams, scored in IMPs against other tables (our Bridge: Teams).',
+      'Teams, scored in IMPs against other tables (our Duplicate Bridge).',
       'Pairs, scored in matchpoints.',
     ],
     sources: BRIDGE_SOURCES,

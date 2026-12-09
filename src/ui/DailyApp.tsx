@@ -371,8 +371,8 @@ function DailyTable(props: DailyTableProps) {
         }
         dock={
           <>
-            <TakeBackButton kind={takeBackKind} left={null} onTakeBack={takeBack} />
             <ActionDock
+              slip={<TakeBackButton kind={takeBackKind} left={null} onTakeBack={takeBack} />}
               def={bridge}
               hand={hand}
               viewerSeat={VIEWER}

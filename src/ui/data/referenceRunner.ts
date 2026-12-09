@@ -1,4 +1,4 @@
-// Where the other table is played (Bridge (Teams)): a dedicated Web Worker
+// Where the other table is played (Duplicate Bridge (IMPs)): a dedicated Web Worker
 // when there is one, in-thread otherwise (tests, old browsers). One request
 // per deal; a worker that fails answers its pending requests in-thread, so
 // every request resolves.

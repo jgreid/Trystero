@@ -3,6 +3,7 @@
 // and a rename from the waiting panel or Settings → Network re-sends the
 // handshake with the new name without reconnecting.
 
+import { botNamesFor } from '../../src/ui/data/names.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { RemoteApp } from '../../src/ui/RemoteApp.js';
@@ -67,12 +68,14 @@ async function mount(settings: SettingsSnapshot, onChangeSettings?: (s: Settings
 }
 
 describe('seat names on the felt', () => {
-  it('labels the other seats by the names the server sent, "Seat N" where there is none, "You" for ours', async () => {
+  it('labels the other seats by the names the server sent, a house name for a bot, "Seat N" for a seat with nobody, "You" for ours', async () => {
     const { ws } = await mount(base);
     expect(lastSent(ws)).not.toHaveProperty('displayName'); // no name saved: none sent
     deliver(ws, welcome(['Ada', null, 'Me', null]));
     expect(screen.getAllByText('Ada').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Seat 2').length).toBeGreaterThan(0);
+    // Seat 2 is a bot the wire did not name: one of the house names, never "Seat 2".
+    expect(screen.queryByText('Seat 2')).toBeNull();
+    expect(screen.getAllByText(botNamesFor('wss://lobby.example/match/whist/room-names/ws')[1]).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Seat 4').length).toBeGreaterThan(0);
     expect(screen.queryByText('Me')).toBeNull(); // our own name reads "You"
     // A later push renames a seat.

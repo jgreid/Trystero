@@ -10,7 +10,7 @@
 // so the visual highlight can never drift out of sync with keyboard focus (the
 // bug when a container-level roving highlight was tracked separately).
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
 import { PlayingCard } from './PlayingCard.js';
@@ -31,6 +31,13 @@ interface HandFanProps {
 }
 
 const NO_CARDS: readonly Card[] = [];
+
+/**
+ * A hand longer than thirteen (Black Maria's seventeen) still fits one row on
+ * a wide screen: theme.css divides the row by `--t-fan-n`. One card over the
+ * count, for the extra gaps and the pass picker's frame.
+ */
+export const fanCount = (n: number): CSSProperties => (n > 13 ? ({ '--t-fan-n': n + 1 } as CSSProperties) : {});
 
 export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel, confirm = false }: HandFanProps) {
   // A blind bid still on offer (Spades' blind nil): the viewer has not looked,
@@ -85,6 +92,7 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
       // glow when it's the user's turn to play, so the eye is drawn down
       // from the felt to the cards.
       style={{
+        ...fanCount(hand.length),
         background: 'var(--t-hand-bar)',
         border: `1px solid ${hasLegal ? 'var(--t-gold)' : 'var(--t-border-soft)'}`,
         boxShadow: hasLegal

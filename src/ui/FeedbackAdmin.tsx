@@ -132,7 +132,7 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
         {data !== null && (
           <>
             <p className="text-sm" style={{ color: 'var(--t-text-muted)' }}>
-              {data.summary.total.up + data.summary.total.down} votes from {data.summary.total.testers} tester
+              {data.summary.total.up + data.summary.total.down} vote{data.summary.total.up + data.summary.total.down === 1 ? '' : 's'} from {data.summary.total.testers} tester
               {data.summary.total.testers === 1 ? '' : 's'}: {data.summary.total.up} 👍, {data.summary.total.down} 👎 ({pct(data.summary.total)} liked),{' '}
               {data.summary.total.comments} with a note.
             </p>

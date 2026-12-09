@@ -11,22 +11,33 @@
 
 import type { HandState, SeatIndex } from '../../core/types.js';
 import { controllerOf } from '../../core/types.js';
-import type { SeatNames } from '../../wire/types.js';
+import type { SeatNames, SeatPresence, SeatTuple } from '../../wire/types.js';
+import { botNamesFor } from './names.js';
 
 export type SeatTupleStr = readonly [string, string, string, string];
 
 /**
  * Display names for the four seats from our perspective: our own seat is
  * "You"; another seat is the name its player gave (`seatNames` on every push,
- * R23) or a neutral "Seat N" label (1-based) when there is none — a bot, an
- * empty seat, an unnamed human. A spectator (seat === null) sees all four by
- * name or label.
+ * R23). A seat with none: a bot (`presence`) gets one of the house names, the
+ * same at every screen of the room (`botNamesFor(room)`), as a bot has when
+ * you play alone (smoke test 2026-12-08: "Seat 2" and "Seat 3" played the
+ * hand); an empty seat or an unnamed human a neutral "Seat N" (1-based). A
+ * spectator (seat === null) sees all four by name or label.
  */
-export function remoteSeatNames(seat: SeatIndex | null, names: SeatNames | null = null): SeatTupleStr {
+export function remoteSeatNames(
+  seat: SeatIndex | null,
+  names: SeatNames | null = null,
+  presence: SeatTuple<SeatPresence> | null = null,
+  room = '',
+): SeatTupleStr {
+  let bots: SeatTupleStr | null = null;
   const label = (i: SeatIndex): string => {
     if (i === seat) return 'You';
     const name = names?.[i];
-    return name !== null && name !== undefined && name !== '' ? name : `Seat ${i + 1}`;
+    if (name !== null && name !== undefined && name !== '') return name;
+    if (presence?.[i] === 'bot') return (bots ??= botNamesFor(room))[i];
+    return `Seat ${i + 1}`;
   };
   return [label(0), label(1), label(2), label(3)];
 }

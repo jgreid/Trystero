@@ -15,7 +15,9 @@
 //
 // Routes (internal: only the Worker's fetch reaches a Durable Object):
 //   POST /init    { name }               → 204, 409 when the code is taken
-//   POST /result  LeagueResult (valid)   → 204; 409 already posted that day;
+//   POST /result  LeagueResult (valid)   → 204; 200 already posted that day
+//                                          (the first stands; a 409 here read
+//                                          as an error in a player's console);
 //                                          404 no such board; 507 board full
 //   GET  /board?code=&day=&me=           → LeagueStandings; 404 no such board
 
@@ -63,7 +65,7 @@ export class DailyLeague implements DurableObject {
     if ((await storage.get<LeagueMeta>(LEAGUE_META_KEY)) === undefined) return new Response('no such board', { status: 404 });
     const key = `${LEAGUE_RESULT_PREFIX}${r.day}:${r.tester}`;
     // The day's first, scored play is the one that counts.
-    if ((await storage.get<LeagueEntry>(key)) !== undefined) return new Response('already posted', { status: 409 });
+    if ((await storage.get<LeagueEntry>(key)) !== undefined) return new Response('already posted', { status: 200 });
     const memberKey = `${LEAGUE_MEMBER_PREFIX}${r.tester}`;
     const member = await storage.get<LeagueMember>(memberKey);
     if (member === undefined) {

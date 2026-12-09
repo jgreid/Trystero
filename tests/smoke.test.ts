@@ -16,7 +16,7 @@ describe('smoke: every game × every bot × N hands, no exceptions', () => {
     for (const botId of Object.keys(BOTS)) {
       if (botId === 'strategist') continue;
       const bot = BOTS[botId]!;
-      // A def with other tables (Bridge (Teams)) plays every hand 1 + fieldSize
+      // A def with other tables (Duplicate Bridge (IMPs)) plays every hand 1 + fieldSize
       // times. Before the field (2026-12-05) that was two tables a hand, 50 in
       // all; hold the TABLES played at that count, not the hands, so nine extra
       // tables a deal do not make this one config ~5× the slow project's

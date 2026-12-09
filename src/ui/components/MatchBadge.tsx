@@ -14,7 +14,7 @@ interface MatchBadgeProps {
   readonly handSizeVaries: boolean;
   /** No score target (Knockout Whist): the badge says how the match ends instead. */
   readonly endsByElimination?: boolean;
-  /** The target counts hands (Bridge (Teams), Oh Hell): the badge reads "board 3 of 16". */
+  /** The target counts hands (Duplicate Bridge (IMPs), Oh Hell): the badge reads "board 3 of 16". */
   readonly countsHands?: boolean;
   /** What a deal is called when hands are counted: "board" (Bridge) or "hand". */
   readonly noun?: 'board' | 'hand';

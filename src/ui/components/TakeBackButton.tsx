@@ -1,10 +1,25 @@
-// Take-backs (the 3.1 redesign). Two looks for two offers:
+// Take-backs (the 3.1 redesign): one slip, one place. It rides on the top edge
+// of the dock (ActionDock's `slip`), over the corner of the felt nearest the
+// hand, so it never moves the cards or the bidding box as it comes and goes
+// and never covers the goal bar or the trick (smoke test 2026-12-08: the
+// misclick pill was fixed to the top of the viewport and did both). Two offers
+// share it:
 // - the misclick window (useMatch `takeBackKind === 'window'`), right after
-//   the player's own bid, call, pass or card and before anyone else moves: a
-//   gold pill fixed near the top of the viewport, so it never covers the hand
-//   or the bidding box, and gone in a second and a half;
-// - a solo rewind (`'rewind'`, one human against bots, on their turn): a quiet
-//   button just above the hand that says how many take-backs the hand has left.
+//   the player's own bid, call, pass or card and before anyone else moves,
+//   gone in a second and a half: "Take back";
+// - a solo rewind (`'rewind'`, one human against bots, on their turn), and a
+//   table with friends (RemoteTakeBack): "Take back · N left".
+
+/** The slip's place: `.t-fan-dock` is sticky, so it is the containing block. */
+export const TAKE_BACK_SLIP = 'absolute right-2 bottom-full z-10 mb-1.5';
+export const TAKE_BACK_PILL = 't-hover-text min-h-11 rounded-full px-4 text-sm font-semibold';
+export const TAKE_BACK_STYLE = {
+  background: 'var(--t-bg)',
+  border: '1px solid var(--t-gold)',
+  color: 'var(--t-gold-bright)',
+  fontFamily: 'Outfit, sans-serif',
+  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.45)',
+} as const;
 
 export function TakeBackButton({
   kind,
@@ -17,37 +32,17 @@ export function TakeBackButton({
   readonly onTakeBack: () => void;
 }) {
   if (kind === null) return null;
-  if (kind === 'rewind') {
-    return (
-      <div className="mt-3 flex justify-center">
-        <button
-          type="button"
-          onClick={onTakeBack}
-          aria-label={`Take back your last move (${left ?? 0} left this hand)`}
-          className="t-hover-text min-h-11 rounded-full px-4 text-sm font-semibold"
-          style={{ border: '1px solid var(--t-border-mid)', color: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif' }}
-        >
-          Take back{left !== null ? ` · ${left} left` : ''}
-        </button>
-      </div>
-    );
-  }
+  const count = kind === 'rewind' && left !== null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-3 z-40 flex justify-center">
+    <div className={TAKE_BACK_SLIP}>
       <button
         type="button"
         onClick={onTakeBack}
-        aria-label="Take back your last move"
-        className="pointer-events-auto rounded-full px-5 text-base font-semibold"
-        style={{
-          minHeight: 44,
-          background: 'var(--t-gold-bright)',
-          color: 'var(--t-bg)',
-          fontFamily: 'Outfit, sans-serif',
-          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.5)',
-        }}
+        aria-label={`Take back your last move${count ? ` (${left} left this hand)` : ''}`}
+        className={TAKE_BACK_PILL}
+        style={TAKE_BACK_STYLE}
       >
-        Take back
+        Take back{count ? ` · ${left} left` : ''}
       </button>
     </div>
   );

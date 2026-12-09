@@ -1,4 +1,4 @@
-// The other table's worker (Bridge (Teams)): plays a whole second table per
+// The other table's worker (Duplicate Bridge (IMPs)): plays a whole second table per
 // request, off the main thread and off the table bots' worker. Loaded by
 // ui/data/referenceRunner.ts; the protocol is ./referenceProtocol.ts.
 

@@ -125,7 +125,7 @@ describe('engine: match accumulation', () => {
         },
       }) as HandState;
 
-    // Bridge (Teams) now counts boards (matchLength 'hands'); the float-drift
+    // Duplicate Bridge (IMPs) now counts boards (matchLength 'hands'); the float-drift
     // guard is in matchWinners, so drive it through the same def as a
     // race-to-a-score match.
     const { matchLength: _boards, ...raceDef } = bridgeImps;

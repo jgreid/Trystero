@@ -86,6 +86,8 @@ interface ActionDockProps {
   readonly hand: HandState;
   readonly viewerSeat: SeatIndex;
   readonly playerNames: Names;
+  /** The take-back slip (TakeBackButton, RemoteTakeBack): it hangs on the dock's top edge. */
+  readonly slip?: ReactNode;
   /** First in the dock (remote: where an unconfirmed move stands). */
   readonly status?: ReactNode;
   /** Controls above the cards (remote: the pickers); dimmed and inert unless `live`. */
@@ -112,6 +114,7 @@ export function ActionDock({
   hand,
   viewerSeat,
   playerNames,
+  slip,
   status,
   controls,
   live = true,
@@ -139,6 +142,7 @@ export function ActionDock({
   };
   return (
     <div className="t-fan-dock mt-4 flex flex-col items-center gap-3">
+      {slip}
       {status}
       {inertControls && (
         // Kept mounted while the socket is down so a half-made choice (a

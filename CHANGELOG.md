@@ -9,6 +9,79 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+## 3.2.0 — 2026-12-09
+
+Bridge bots that play their cards far better, at a table with friends as well
+as alone; a wide table that fits one screen, in four looks; and the phone
+problems the 3.1.0 smoke test left open.
+
+### Before the 3.2.0 tag: the phone's take-back and auction, and loose ends (2026-12-09)
+
+The items the 3.1.0 smoke test recorded as open, and what the two entries
+below left undone.
+
+- **One take-back slip, in one place.** There were two buttons: a gold pill
+  fixed to the top of the window for the second and a half after a move, and
+  an outlined button in the page above the hand on a solo player's turn. On a
+  phone the pill covered the goal bar (and the trick, with the phone on its
+  side), and the second button took a row of its own above the hand every turn. Both
+  are now one slip that hangs on the top edge of the dock, over the corner of
+  the felt nearest the hand (`TakeBackButton`, `ActionDock`'s `slip`): it
+  takes no room, so nothing moves as it comes and goes. A table with friends
+  uses the same slip (`RemoteTakeBack`).
+- **The auction picker leaves the table in view on a phone** (Bridge, Five
+  Hundred, Bid Whist). Below 1024 px it shows the three lowest rows that still
+  hold a legal bid; "Higher" brings the rest. Rows with nothing left to bid
+  are not drawn there, and a touch screen no longer keeps four empty lines
+  for a meaning that only a pointer can ask for. At Bridge the picker took
+  nearly the whole of an iPhone's screen above the hand; it now takes under
+  half, and the seats and their bid cards show above it. A wide screen shows every row, as before.
+- **A hand of seventeen in one row** (Black Maria) on a desktop: the hand and
+  the pass picker size their cards by how many there are (`--t-fan-n`), and
+  the pass picker draws its cards at the hand's size rather than a fixed
+  60 px, so a phone passes from cards the size of the ones it plays.
+  An iPad on its side still takes two rows at the 46 px floor (ROADMAP).
+- **Bots at a table with friends have names.** The wire names no bot, so the
+  table read "Seat 2" and "Seat 3"; a bot's seat now takes one of the house
+  names, drawn from the room's address so every screen at the table reads the
+  same one (`botNamesFor`, `remoteSeatNames`).
+- **"Bridge (Teams)" is now "Duplicate Bridge (IMPs)"** in the game list and
+  everywhere a player reads it (Jeff, 2026-12-09); the game's id, `bridgeImps`,
+  and saved matches are unchanged.
+- **Small things:** the feedback page says "1 vote"; a second post of the
+  same day to a friends board is answered 204, not 409 (the first result
+  still stands; the 409 printed an error in the player's console on every
+  revisit; the page still accepts a 409 from an older Worker).
+- Version 3.2.0 in both `package.json`s, the runbook and the tester kit.
+- Tests: `e2e/mobile.spec.ts` (the slip clears the goal bar and the trick and
+  is out of the flow; the Bridge picker is under half the screen with the
+  north seat above it, and 7NT is one tap away), `tests/ui/bidWhist.test.tsx`
+  (which rows a small screen shows), `tests/ui/remoteView.test.ts` (a bot's
+  name is the same from every seat), `tests/worker/dailyLeague.test.ts` (the
+  repeat post).
+
+### The wide table fits one screen, in four looks (2026-12-09)
+
+Asked: a desktop or an iPad on its side wasted its width, a Bridge auction
+did not fit one screen at 100 %, and the dead space made the type small.
+
+- **One screen.** At 1024 px and wider the page is the height of the window:
+  the felt takes what the header, the goal bar and the hand leave, and only
+  the log column scrolls. Seats are compact pods beside the trick (a count
+  replaces the face-down stack), the trick's cards grow with the felt, and a
+  decision takes the felt with the three seats in a row above it; the auction
+  box lies on its side.
+- **`docs/DESIGN_ETHOS.md`:** what the table must say and ten rules for laying
+  it out (Tufte, Bauhaus, Pynchon).
+- **Table looks** (Settings → Visual → Table look, saved as `settings.look`):
+  Parlor (the standing table), Ledger (frameless, with a sparkline of the
+  score), Compass (flat, a round table, the hand full width) and Theatre (no
+  log column, larger type, the log in a drawer). `looks.css` loads the first
+  time a look other than Parlor is chosen. The looks restyle the wide table
+  only; modals, the home screen and phones are in the ROADMAP.
+- Tests: `e2e/bridge.spec.ts` (the auction fits one screen),
+  `e2e/smoke.spec.ts` (choosing a look), `tests/ui/look.test.ts`.
+
 ### Bridge card play: an audit, more layouts, a trick in hand (2026-12-08)
 
 Asked: are the Bridge bots playing to the best of their ability? They were
@@ -82,6 +155,31 @@ seen losing tricks that a higher card would have taken.
   Strategists bid and play three tricks through the wire over DDS with the
   fixed layout count) and `tests/ddsWasmExtract.test.ts` (the extracted file
   is the solver's WebAssembly).
+
+## 3.1.0 — 2026-12-08
+
+The first public release. Since 3.0.0 the cardroom grew from ten games to
+nineteen, the table was redesigned, and Bridge became a game worth coming back
+to every day.
+
+- **Nine new games:** Knockout Whist, Ninety-Nine and Black Maria (three
+  players), Five Hundred, Romanian Whist, Contract Whist, Pitch, Bid Whist, and
+  classic partnership Whist (the old four-handed game stays as Cutthroat
+  Whist). Every game's default now follows its published rules, with the
+  popular variants as house rules and its history and sources on the Rules tab.
+- **A redesigned table** (called "4.0" while it was being built, which is the
+  name the entries below use): readable type, a goal bar that says what you are
+  trying to do, decisions on the felt, a phone-first layout, Learn / Play /
+  Expert help levels, seat cards, take-backs, rivals who remember you, and a
+  one-line story of each hand.
+- **Bridge:** Teams scoring against a field of nine bot tables, a WebAssembly
+  double-dummy solver, bidding that reaches its games and slams, explanations
+  and a bid card for every seat, the Forcing 1♣ as a second system, card play
+  that reads the auction, and a daily board with a streak and friends boards.
+- **Play with friends** from the first screen, with a waiting room and one
+  invite link; a thumbs up or down after each hand for playtest feedback.
+- **Tools for designing games:** the Playtest Lab (`npm run lab`), the Bot
+  Arena (`npm run arena`) and the text seat (`npm run play`).
 
 ### Smoke-test fixes before the 3.1.0 tag (2026-12-08)
 
@@ -163,31 +261,6 @@ iPad.
 Tests: `e2e/mobile.spec.ts` gains the iPad-on-its-side case (one row, in view,
 trick above the hand, trump on the goal bar); `tests/ui/components.test.tsx`
 and `tableShell.test.tsx` follow the sandbag wording.
-
-## 3.1.0 — 2026-12-08
-
-The first public release. Since 3.0.0 the cardroom grew from ten games to
-nineteen, the table was redesigned, and Bridge became a game worth coming back
-to every day.
-
-- **Nine new games:** Knockout Whist, Ninety-Nine and Black Maria (three
-  players), Five Hundred, Romanian Whist, Contract Whist, Pitch, Bid Whist, and
-  classic partnership Whist (the old four-handed game stays as Cutthroat
-  Whist). Every game's default now follows its published rules, with the
-  popular variants as house rules and its history and sources on the Rules tab.
-- **A redesigned table** (called "4.0" while it was being built, which is the
-  name the entries below use): readable type, a goal bar that says what you are
-  trying to do, decisions on the felt, a phone-first layout, Learn / Play /
-  Expert help levels, seat cards, take-backs, rivals who remember you, and a
-  one-line story of each hand.
-- **Bridge:** Teams scoring against a field of nine bot tables, a WebAssembly
-  double-dummy solver, bidding that reaches its games and slams, explanations
-  and a bid card for every seat, the Forcing 1♣ as a second system, card play
-  that reads the auction, and a daily board with a streak and friends boards.
-- **Play with friends** from the first screen, with a waiting room and one
-  invite link; a thumbs up or down after each hand for playtest feedback.
-- **Tools for designing games:** the Playtest Lab (`npm run lab`), the Bot
-  Arena (`npm run arena`) and the text seat (`npm run play`).
 
 ### Housekeeping for the public release (2026-12-08)
 

@@ -158,7 +158,7 @@ export interface UseMatchResult {
   /** The seed the current hand was dealt from; null for a hand revived from a save that predates seeds. */
   readonly dealSeed: number | null;
   /**
-   * The other table (Bridge (Teams)) is still being played for this scored
+   * The other table (Duplicate Bridge (IMPs)) is still being played for this scored
    * hand: its IMPs are not in yet, so hold the summary. False for every def
    * without one, and once the other table failed (the board then shows its
    * swing-against-zero fallback).
@@ -265,7 +265,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   const [runner] = useState(() => new BotRunner());
   useEffect(() => () => runner.dispose(), [runner]);
 
-  // ─── The other table (GameDef.referenceTable, Bridge (Teams)) ───────────
+  // ─── The other table (GameDef.referenceTable, Duplicate Bridge (IMPs)) ───────────
   // Each deal is also played by bots at a second table, on its own worker,
   // while the player plays this one. The deal is re-made from its seed (the
   // match it was dealt from is still `match` until the hand is finalized),

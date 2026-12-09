@@ -1,7 +1,7 @@
 {
   "schema": "trystero-lab/1",
   "game": "bridgeImps",
-  "name": "Bridge (Teams)",
+  "name": "Duplicate Bridge (IMPs)",
   "field": "Tactician",
   "options": {
     "matches": 60,

@@ -23,7 +23,7 @@
 // moved.
 // Re-recorded on purpose 2026-12-04: the four `fixtures bridgeImps` and four
 // `tournament bridgeImps` rows,
-// when Bridge (Teams) became a fixed-length match in boards scored against an
+// when Duplicate Bridge (IMPs) became a fixed-length match in boards scored against an
 // other table (matchLength 'hands'): matches now end on a board count, not a
 // score. The other table draws from its own seeded pool, so no other row moved.
 // Re-recorded on purpose 2026-12-05: the same eight bridgeImps rows, when a

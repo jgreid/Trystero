@@ -1,4 +1,4 @@
-// A Bridge field's results for display (Bridge (Teams) and the daily board):
+// A Bridge field's results for display (Duplicate Bridge (IMPs) and the daily board):
 // the tables that reached the same contract and result are counted once, best
 // result for the viewer's side first, the way a traveller reads.
 
