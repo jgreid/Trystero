@@ -103,7 +103,7 @@ export interface ServerOptions {
   readonly handSummaryMs?: number;
   /**
    * The bot that plays the other table, for a def that compares against one
-   * (`GameDef.referenceTable`, Bridge (Teams)). Default: the Tactician, the
+   * (`GameDef.referenceTable`, Duplicate Bridge (IMPs)). Default: the Tactician, the
    * same bot that fills empty seats, so both tables play at one strength and
    * a deal costs milliseconds, not seconds, on the server.
    */

@@ -32,7 +32,7 @@ is held sideways.
 ## What to expect
 
 - **Nineteen trick-taking games** (Sloppy Seconds, Whist, Cutthroat Whist, Oh
-  Hell, Hearts, Wizard, Diminishing Whist, Spades, Bridge, Bridge (Teams),
+  Hell, Hearts, Wizard, Diminishing Whist, Spades, Bridge, Duplicate Bridge (IMPs),
   Euchre, Knockout Whist, Ninety-Nine and Black Maria for three players, Five
   Hundred, Romanian Whist, Contract Whist, Pitch, Bid Whist) against bots, with a rules page and a per-game intro. Settings (the **settings** button, or
   `,` on a keyboard) changes the game, the bots, the theme and the target
@@ -136,7 +136,7 @@ Steps 5–7 test a sleeping phone, a silent connection and a second tab; step
 | 11 | A: **play again**. B and D open A's new invite; C rejoins with it too. After at least a minute, someone opens the **old** invite. | A new table at a new address, dealt when all four are in. The old address offers a fresh waiting table. |
 | 12 | A, alone: Settings → Network → Bot seats **3** → **create Hearts match** → **go to the table**; make sure no watch link is open; then turn Wi-Fi off (or close the tab) for two minutes and come back. | On return the bots have *not* played the match out: play stopped at A's turn. The server log shows `stand-in-deferred`. |
 
-Record one row per run: the date, the build (the "Trystero 3.1.0 (abc1234)"
+Record one row per run: the date, the build (the "Trystero 3.2.0 (abc1234)"
 line at the foot of Settings → Rules), each device with browser and OS
 version, pass/fail per step, and the issue number for any failure.
 
@@ -179,8 +179,8 @@ app sends on its own, and only when you tap it.)
 ## For the host
 
 **Order of events.** Merge the release → finish the one-time Cloudflare
-setup (`docs/RUNBOOK.md` "Before the first deploy") → `git tag v3.1.0 &&
-git push origin v3.1.0` (deploys production) → the runbook's smoke checks →
+setup (`docs/RUNBOOK.md` "Before the first deploy") → `git tag v3.2.0 &&
+git push origin v3.2.0` (deploys production) → the runbook's smoke checks →
 fill in the URL above → run the remote script once → two-week cycles until
 the exit criteria hold. Fixes found during testing ship as patch tags (`v3.1.x`).
 

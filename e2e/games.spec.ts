@@ -26,7 +26,7 @@ const GAMES: ReadonlyArray<{ readonly name: RegExp; readonly id: string }> = [
   { name: /diminishing whist/i, id: 'diminishingWhist' },
   { name: /spades/i, id: 'spades' },
   { name: /bridge/i, id: 'bridge' }, // opens in the auction; the hand fan still mounts
-  { name: /bridge \(teams\)/i, id: 'bridgeImps' }, // same play as Bridge, scored against an other table
+  { name: /duplicate bridge \(imps\)/i, id: 'bridgeImps' }, // same play as Bridge, scored against an other table
   { name: /euchre/i, id: 'euchre' }, // opens in trump selection; the hand fan still mounts
   { name: /knockout whist/i, id: 'knockoutWhist' }, // seven cards, turned trump
   { name: /ninety-nine/i, id: 'ninetyNine' }, // three players; opens on the bid-by-discard picker

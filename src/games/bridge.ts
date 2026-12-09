@@ -13,7 +13,7 @@
 //
 // Scoring: vulnerability follows the canonical 16-board duplicate cycle, and the
 // base game accumulates per-board raw points to a target. The sibling
-// `bridgeImps` (Bridge (Teams)) scores each board in IMPs against the same deal
+// `bridgeImps` (Duplicate Bridge (IMPs)) scores each board in IMPs against the same deal
 // played at a second, all-bot table (see below). Still simple by design: bidding
 // is the sane `bridgeBidder` (not expert). A passed-out board scores 0 and
 // advances (no redeal). Par-IMPs and matchpoints remain future work (the Bridge
@@ -185,7 +185,7 @@ export const BRIDGE_FIELD_SIZE = 9;
 export const bridgeImps: GameDef = {
   ...bridge,
   id: 'bridgeImps',
-  name: 'Bridge (Teams)',
+  name: 'Duplicate Bridge (IMPs)',
   short: 'IMP',
   scoring: composeScoring([bridgeTeamsScoring]),
   // Nine other tables, one per pairing of bidding styles (bots/fieldStyles.ts).

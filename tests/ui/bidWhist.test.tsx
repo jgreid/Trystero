@@ -2,9 +2,10 @@
 // downtown, no trump), the naming step in the trump picker (a suit, or the
 // direction after a no-trump bid), the goal bar and ledger printing the
 // contract the game's way, the two jokers' labels, and the summary's books
-// with a MADE / SET badge.
+// with a MADE / SET badge. Also the picker's small-screen window (three rows,
+// "Higher bids"), which Bridge and Five Hundred share.
 import { describe, expect, it } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { AuctionBox } from '../../src/ui/components/AuctionBox.js';
 import { TrumpPicker } from '../../src/ui/components/TrumpPicker.js';
 import { HandSummaryModal } from '../../src/ui/components/HandSummaryModal.js';
@@ -58,8 +59,26 @@ describe('the bid picker', () => {
       'Bid 4 no trump',
       'Bid 5 uptown',
     ]);
-    expect(names).toHaveLength(16);
-    expect(names[15]).toBe('Pass');
+    expect(names).toHaveLength(17);
+    expect(names.slice(15)).toEqual(['Higher bids', 'Pass']);
+  });
+
+  it('on a small screen shows the three lowest rows with a bid open; "Higher bids" brings the rest', () => {
+    const s = call(fresh(), bid(4, 'up'));
+    if (s.phase.kind !== 'auction') throw new Error('expected the auction');
+    render(<AuctionBox def={bidWhist} state={s} seat={s.phase.toCall} onCall={() => {}} />);
+    const picker = screen.getByRole('group', { name: 'Auction call picker' });
+    // jsdom applies no stylesheet: `max-lg:hidden` is the class that takes a row off a phone.
+    const offPhone = (label: string): boolean => within(picker).getByRole('button', { name: label }).parentElement!.className.includes('max-lg:hidden');
+    expect(offPhone('Bid 3 uptown (not available)')).toBe(true); // a dead row
+    expect(offPhone('Bid 4 no trump')).toBe(false);
+    expect(offPhone('Bid 6 uptown')).toBe(false);
+    expect(offPhone('Bid 7 uptown')).toBe(true);
+    const higher = within(picker).getByRole('button', { name: 'Higher bids' });
+    expect(higher.className).toContain('lg:hidden'); // a wide screen shows every row and no toggle
+    fireEvent.click(higher);
+    expect(offPhone('Bid 7 uptown')).toBe(false);
+    expect(higher.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('takes Pass away from a stuck dealer', () => {

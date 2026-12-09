@@ -1,5 +1,6 @@
-// Take-backs at a table with friends (wire v8, the 3.1 redesign). Above the hand:
-// - your own ask: "Take back · N left" while the server says you can, then
+// Take-backs at a table with friends (wire v8, the 3.1 redesign). In the dock:
+// - your own ask: "Take back · N left" (the same slip as a solo table's,
+//   TakeBackButton) while the server says you can, then
 //   "Asking the table…" with who has still to answer;
 // - someone else's ask that waits on you: "Ann asks to take back their last
 //   move" with Allow / No and the seconds left (no answer is a no).
@@ -7,6 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import type { SeatIndex, TakeBackStatus } from '../../wire/types.js';
+import { TAKE_BACK_PILL, TAKE_BACK_SLIP, TAKE_BACK_STYLE } from './TakeBackButton.js';
 
 type Names = readonly [string, string, string, string];
 
@@ -51,7 +53,7 @@ export function RemoteTakeBack({ status, seat, playerNames, live, onRequest, onA
       <div
         role="alertdialog"
         aria-label="Take-back request"
-        className="mx-auto mt-3 flex max-w-md flex-wrap items-center justify-center gap-3 rounded-xl px-4 py-3"
+        className="mx-auto flex max-w-md flex-wrap items-center justify-center gap-3 rounded-xl px-4 py-3"
         style={{ background: 'var(--t-panel)', border: '1px solid var(--t-gold)', fontFamily: 'Outfit, sans-serif' }}
       >
         <p className="m-0 text-base" style={{ color: 'var(--t-text)' }}>
@@ -71,7 +73,7 @@ export function RemoteTakeBack({ status, seat, playerNames, live, onRequest, onA
   }
   if (pending !== null && pending.from === seat) {
     return (
-      <p role="status" className="mt-3 text-center text-sm" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
+      <p role="status" className="m-0 text-center text-sm" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
         Asking the table to take back your move · waiting for {pending.awaiting.map((s) => who(playerNames, s)).join(', ')}
         {seconds !== null ? ` · ${seconds} s` : ''}
       </p>
@@ -80,14 +82,14 @@ export function RemoteTakeBack({ status, seat, playerNames, live, onRequest, onA
   if (pending === null && status.canRequest[seat]) {
     const left = status.left[seat];
     return (
-      <div className="mt-3 flex justify-center">
+      <div className={TAKE_BACK_SLIP}>
         <button
           type="button"
           disabled={!live}
           onClick={onRequest}
           aria-label={`Ask to take back your last move (${left} left this hand)`}
-          className={`t-hover-text ${pill}`}
-          style={quiet}
+          className={TAKE_BACK_PILL}
+          style={TAKE_BACK_STYLE}
         >
           Take back · {left} left
         </button>

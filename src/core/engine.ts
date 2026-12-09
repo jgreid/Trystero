@@ -1061,7 +1061,7 @@ export function finalizeHand(def: GameDef, state: HandState, match: MatchState):
   cumulative = mapSeats(cumulative, (s) => Math.round(s * 1e6) / 1e6);
   // A game that ends by elimination says so through finalizeMatch (Knockout
   // Whist); otherwise the score target decides.
-  // A fixed-length match (Bridge (Teams)) ends after `targetScore` hands.
+  // A fixed-length match (Duplicate Bridge (IMPs)) ends after `targetScore` hands.
   // `null` from finalizeMatch means "not over yet", whatever the scores say.
   const winners =
     declared !== undefined

@@ -722,7 +722,7 @@ export function crossImps(here: number, field: readonly number[]): number {
  * (`comparedWith: 'zero'`), so a missing other table is visible rather than
  * silently scored differently (the 2.x B6 lesson).
  *
- * With a field (`ref.field`, more than one other table: Bridge (Teams) plays
+ * With a field (`ref.field`, more than one other table: Duplicate Bridge (IMPs) plays
  * nine) the board is cross-IMPed against every table (`crossImps`), to one
  * decimal, and the side that beat the field on average gets the IMPs
  * (`comparedWith: 'field'`). One other table is a coin flip on how those bots

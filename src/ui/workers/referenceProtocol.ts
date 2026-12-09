@@ -1,4 +1,4 @@
-// The other table's worker protocol (Bridge (Teams), GameDef.referenceTable).
+// The other table's worker protocol (Duplicate Bridge (IMPs), GameDef.referenceTable).
 // The whole second table is one request: the dealt hand and a bot strategy
 // per seat go in, the other table's result comes out. It runs on its own
 // worker (reference.worker.ts), so it neither queues behind nor delays the

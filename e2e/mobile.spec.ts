@@ -14,8 +14,11 @@
 //   - cards play tap-then-confirm on a touch screen (4.0 card-play setting);
 //   - Bridge's call picker rides in the dock with the hand, every call button
 //     on screen and not covered (playtest 2026-12-06: the sticky hand covered
-//     bid levels 1–4), and its buttons hold still while a bid's meaning
-//     shows, so the bid tapped is the bid made.
+//     bid levels 1–4), the three lowest open levels at first so the seats stay
+//     in view, and its buttons hold still while a bid's meaning shows, so the
+//     bid tapped is the bid made;
+//   - the take-back slip hangs on the dock: it covers neither the goal bar
+//     nor the trick, and the hand does not move as it comes and goes.
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -96,7 +99,17 @@ test.describe('phone layout', () => {
     const picker = page.getByRole('group', { name: 'Auction call picker' });
     await expect(picker).toBeVisible({ timeout: 15_000 });
     const viewport = page.viewportSize()!;
-    for (const name of ['Bid 1 clubs', 'Bid 4 spades', 'Bid 7 no-trump', 'Pass']) {
+    // The picker shows the three lowest levels still open and leaves the
+    // seats in view above it (smoke test 2026-12-08: all seven levels hid the
+    // table); the rest are one tap away.
+    const pickerBox = (await picker.boundingBox())!;
+    expect(pickerBox.height, 'the picker takes over half the screen').toBeLessThan(viewport.height / 2);
+    await expect(picker.getByRole('button', { name: 'Bid 7 no-trump', exact: true })).toBeHidden();
+    const seatName = page.locator('.t-felt-north').first();
+    const seatBox = (await seatName.boundingBox())!;
+    expect(seatBox.y + seatBox.height, 'the north seat is under the picker').toBeLessThanOrEqual(pickerBox.y + 1);
+    for (const name of ['Bid 1 clubs', 'Bid 3 spades', 'Pass', 'Higher bids', 'Bid 4 spades', 'Bid 7 no-trump']) {
+      if (name === 'Bid 4 spades') await picker.getByRole('button', { name: 'Higher bids' }).tap();
       const btn = picker.getByRole('button', { name, exact: true });
       const box = (await btn.boundingBox())!;
       expect(box.y + box.height, `${name} is below the screen`).toBeLessThanOrEqual(viewport.height);
@@ -133,6 +146,41 @@ test.describe('phone layout', () => {
     await first.tap();
     // The lowest bid is never legal again once it has been made.
     await expect(picker.getByRole('button', { name, exact: true })).toHaveCount(0, { timeout: 15_000 });
+  });
+
+  test('take back: one slip on the dock, clear of the goal bar and the trick, and the hand holds still', async ({ page }) => {
+    // Smoke test 2026-12-08: the misclick pill was fixed to the top of the
+    // viewport, over the goal bar; the solo rewind was a second button in the
+    // flow that pushed the hand down on every turn.
+    await openFresh(page, '/?seed=7');
+    await startWhist(page);
+    const fan = page.getByRole('group', { name: /Your hand: 13 cards/ });
+    await expect(fan).toBeVisible();
+    const first = page.getByRole('button', { name: /^Play / }).first();
+    await expect(first).toBeVisible({ timeout: 15_000 });
+    await tapToPlay(first);
+    const clear = async (slip: Locator, what: string): Promise<void> => {
+      const box = (await slip.boundingBox())!;
+      const goal = (await page.locator('.t-goal-bar').first().boundingBox())!;
+      expect(overlap(box, goal), `${what} covers the goal bar`).toBe(false);
+      for (const el of await page.getByTestId('trick-card').all()) {
+        const card = await el.locator('> div').first().boundingBox();
+        if (card) expect(overlap(box, card), `${what} covers a card of the trick`).toBe(false);
+      }
+      expect(box.x + box.width, `${what} runs off the screen`).toBeLessThanOrEqual(page.viewportSize()!.width);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    };
+    // The misclick window: a second and a half after our own card.
+    const windowSlip = page.getByRole('button', { name: 'Take back your last move', exact: true });
+    await expect(windowSlip).toBeVisible();
+    await clear(windowSlip, 'the misclick slip');
+    // Our next turn: the same slip, counting what the hand has left.
+    const rewind = page.getByRole('button', { name: /^Take back your last move \(\d left this hand\)$/ });
+    await expect(rewind).toBeVisible({ timeout: 20_000 });
+    await clear(rewind, 'the rewind slip');
+    // Out of the flow: it takes no room in the dock, so nothing under it moves.
+    expect(await rewind.evaluate((el) => getComputedStyle(el.parentElement!).position)).toBe('absolute');
+    await expect(page.getByRole('group', { name: /Your hand: 12 cards/ })).toBeInViewport({ ratio: 1 });
   });
 
   test('local play fits: table, fan in reach, tap targets, four cards apart', async ({ page }) => {

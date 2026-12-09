@@ -53,7 +53,7 @@ describe('crossImps', () => {
 });
 
 describe('the field (core/reference.ts, bots/fieldStyles.ts)', () => {
-  it('Bridge (Teams) plays nine tables; plain Bridge plays none', () => {
+  it('Duplicate Bridge (IMPs) plays nine tables; plain Bridge plays none', () => {
     expect(BRIDGE_FIELD_SIZE).toBe(9);
     expect(fieldSizeOf(bridgeImps)).toBe(9);
     expect(fieldSizeOf(bridge)).toBe(1);

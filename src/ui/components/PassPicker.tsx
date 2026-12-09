@@ -19,6 +19,7 @@ import type {
 import { SUIT_SYM } from '../data/cardLabels.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
 import { passReceiver } from '../data/seatPosition.js';
+import { fanCount } from './HandFan.js';
 import { PlayingCard } from './PlayingCard.js';
 
 interface PassPickerProps {
@@ -99,17 +100,18 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
           each card bids by suit: ♦ 0 · ♠ 1 · ♥ 2 · ♣ 3
         </div>
       )}
-      <div className="flex flex-wrap items-end justify-center gap-1.5">
+      {/* Sized as the hand is (`t-fan`), so a long hand passes from one row on a wide screen. */}
+      <div className="t-fan flex flex-wrap items-end justify-center gap-1.5" style={fanCount(sorted.length)}>
         {sorted.map((card) => {
           const isSelected = selected.includes(card.id);
           if (seat0Committed) {
-            return <PlayingCard key={card.id} card={card} size="md" dimmed />;
+            return <PlayingCard key={card.id} card={card} size="table" dimmed />;
           }
           return (
             <PlayingCard
               key={card.id}
               card={card}
-              size="md"
+              size="table"
               highlighted={isSelected}
               verb={discarding ? 'Bid with' : 'Pass'}
               onClick={toggle}

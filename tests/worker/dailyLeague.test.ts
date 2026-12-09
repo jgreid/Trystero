@@ -1,6 +1,6 @@
 // Friends boards on the Worker: the DailyLeague Durable Object and the
 // /api/daily/leagues routes in front of it — starting a board (a fresh code,
-// name validated), posting a day's result (first one counts, 409 after;
+// name validated), posting a day's result (first one counts, a repeat is set aside without an error;
 // unknown board 404; the member cap; a day out of range; bad bodies), the
 // standings (names only until you've played: no scores, the week leaves today
 // out), the weekly table, pruning old days, origin and rate limits, and the
@@ -150,12 +150,13 @@ describe('starting a board', () => {
 });
 
 describe('posting results', () => {
-  it('keeps the first result of the day and refuses a second', async () => {
+  it('keeps the first result of the day and sets a second aside, without an error status', async () => {
     const { env } = setup();
     const code = await start(env);
     expect((await postResult(env, code)).status).toBe(204);
     const again = await postResult(env, code, { imps: 12, contract: '6♠ by S', result: '+1' });
-    expect(again.status).toBe(409);
+    // Not a 409: the browser printed that as a console error on every revisit.
+    expect(again.status).toBe(204);
     const s = await board(env, code);
     expect(s.today).toEqual([{ name: 'Alice', imps: 2.3, against: 'field', nsScore: 420, contract: '4♠ by S', result: '=', you: true }]);
   });

@@ -12,7 +12,8 @@
 //
 // Fairness, the daily board's rule: only the day's first, scored play counts.
 // The page posts only that result (never a replay), and the store keeps the
-// first result per player per day and refuses a second (409). Spoilers: until
+// first result per player per day and sets a second aside (204, not an error:
+// the board has that day, which is what the sender wanted). Spoilers: until
 // you have posted today's result, the board answers with names only — who
 // has played, not what they scored — and the weekly table leaves today out.
 //

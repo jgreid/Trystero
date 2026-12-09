@@ -1,4 +1,4 @@
-// Bridge (Teams) in the local loop: useMatch plays each deal at the other
+// Duplicate Bridge (IMPs) in the local loop: useMatch plays each deal at the other
 // table (ReferenceRunner; in jsdom there is no Worker, so it runs in-thread),
 // holds the hand-end on `otherTablePending` until that result is in, then
 // re-scores the board against it (the whole field of nine tables). Also otherTableStrategies: who sits in a

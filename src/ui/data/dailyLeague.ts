@@ -135,7 +135,7 @@ export async function startBoard(base: string, name: string): Promise<JoinedBoar
   }
 }
 
-/** Post one result. 'ok' also covers 409: the board already has that day, which is the point. */
+/** Post one result. 'ok' also covers a repeat (204; 409 from a Worker before 3.2): the board already has that day, which is the point. */
 export async function postResult(base: string, code: string, body: LeagueResult): Promise<'ok' | 'gone' | 'failed'> {
   try {
     const res = await fetch(`${base}/${code}/results`, {

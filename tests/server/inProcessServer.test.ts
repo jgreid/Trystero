@@ -194,7 +194,7 @@ describe('InProcessServer: full match via wire', () => {
     expect(server.getMatch().winners).not.toBeNull();
   }, 60_000);
 
-  it('Bridge (Teams): boards are compared with the field, which never crosses the wire', () => {
+  it('Duplicate Bridge (IMPs): boards are compared with the field, which never crosses the wire', () => {
     const { server, clients } = wireUp(bridgeImps, 37, { targetScore: 2 });
     const sent: string[] = [];
     playerIds.forEach((playerId, i) => {

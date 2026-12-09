@@ -288,7 +288,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
     tagline: 'Bridge scored against a field.',
     renderIntro: ({ name, emphasis, italic }) => (
       <>
-        {name('Bridge (Teams)')} plays exactly like {emphasis('Bridge')}, but every
+        {name('Duplicate Bridge (IMPs)')} plays exactly like {emphasis('Bridge')}, but every
         board is also played at nine other tables by bots holding the same cards. You
         score the {italic('difference')} in IMPs against each table, averaged, so bad
         cards don’t lose a match: out-bidding and out-playing the field wins it.

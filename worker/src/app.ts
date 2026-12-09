@@ -11,7 +11,7 @@
 //   GET  /admin/feedback[?format=csv][&game=X]     → summary + entries, or CSV (Bearer ADMIN_TOKEN)
 //   DELETE /admin/feedback                         → 204, every entry gone (Bearer ADMIN_TOKEN)
 //   POST /api/daily/leagues                        → { code } (start a friends board, src/wire/dailyLeague.ts)
-//   POST /api/daily/leagues/:code/results          → 204 (a day's first, scored result; 409 if already posted)
+//   POST /api/daily/leagues/:code/results          → 204 (a day's first, scored result; also for a repeat: the first stands)
 //   GET  /api/daily/leagues/:code?day=D&me=T       → LeagueStandings (names only until T has played D)
 //
 // `bots` (0–3, default 0) reserves seats for server-side bot fill: the DO

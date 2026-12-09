@@ -89,6 +89,7 @@ import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { PHONE_MEDIA_QUERY, useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
 import { botCountFromRoomUrl, createRemoteMatch, lobbyBaseForRoom } from './data/lobby.js';
+import { botNamesFor } from './data/names.js';
 import { remoteActionState, remoteSeatNames, remoteSeatStrategies } from './data/remoteView.js';
 import { feedbackEndpoint } from './data/feedback.js';
 import { LiveAnnouncer } from './components/LiveAnnouncer.js';
@@ -380,7 +381,7 @@ function RemoteSession({
     formatDiagnostics({
       mode: 'remote',
       game: gameId,
-      room: settings.remoteUrl.replace(/\?.*$/, '') || '(none)',
+      room: roomKey(settings.remoteUrl) || '(none)',
       role: settings.remoteRole,
       player: playerTag(playerId),
       seat: seat === null ? 'none' : `seat ${seat + 1}`,
@@ -452,7 +453,8 @@ function RemoteSession({
   }, [def, hand, match]);
   const showSummary =
     scoring && summaryMatch !== null && !trickHoldActive && summaryDismissedAt !== stateVersion;
-  const playerNames = remoteSeatNames(seat, seatNames);
+  const room = roomKey(settings.remoteUrl);
+  const playerNames = remoteSeatNames(seat, seatNames, presence, room);
   // The playtest thumbs go to this room's own Worker; a spectator isn't asked.
   const feedbackTo = seat === null ? null : feedbackEndpoint(lobbyBaseForRoom(settings.remoteUrl) ?? '');
 
@@ -547,6 +549,7 @@ function RemoteSession({
           trickHoldActive={trickHoldActive}
           presence={presence}
           seatNames={seatNames}
+          room={room}
           takeBack={takeBack}
           onRequestTakeBack={requestTakeBack}
           onAnswerTakeBack={answerTakeBack}
@@ -637,6 +640,8 @@ interface RemoteBoardProps {
   /** Who is behind each seat, from the latest push (null from an older server). */
   readonly presence: SeatTuple<SeatPresence> | null;
   readonly seatNames: SeatNames | null;
+  /** The room's key (`roomKey`): what its bots' names are drawn from. */
+  readonly room: string;
   /** Take-backs (wire v8): the server's status, and the two things a player can send. */
   readonly takeBack: TakeBackStatus | null;
   readonly onRequestTakeBack: () => void;
@@ -660,13 +665,14 @@ function RemoteBoard({
   trickHoldActive,
   presence,
   seatNames,
+  room,
   takeBack,
   onRequestTakeBack,
   onAnswerTakeBack,
   tableHelp,
 }: RemoteBoardProps): JSX.Element {
   const viewerSeat = (seat ?? 0) as SeatIndex;
-  const playerNames = remoteSeatNames(seat, seatNames);
+  const playerNames = remoteSeatNames(seat, seatNames, presence, room);
   const seatStrategies = remoteSeatStrategies(seat);
   const scores = match.cumulativeScores as readonly [number, number, number, number];
   const action = remoteActionState(hand, seat);
@@ -764,17 +770,6 @@ function RemoteBoard({
         }
         dock={
           <>
-            {/* Take-backs: your own ask, or a friend's that waits on your answer. */}
-      {seat !== null && !matchOver && (
-        <RemoteTakeBack
-          status={takeBack}
-          seat={seat}
-          playerNames={playerNames}
-          live={connected}
-          onRequest={onRequestTakeBack}
-          onAnswer={onAnswerTakeBack}
-        />
-      )}
       {/* Phase-action widgets for the seated viewer. */}
             {seat !== null && !matchOver && (
               <ActionDock
@@ -782,6 +777,17 @@ function RemoteBoard({
                 hand={hand}
                 viewerSeat={viewerSeat}
                 playerNames={playerNames}
+                // Take-backs: your own ask, or a friend's that waits on your answer.
+                slip={
+                  <RemoteTakeBack
+                    status={takeBack}
+                    seat={seat}
+                    playerNames={playerNames}
+                    live={connected}
+                    onRequest={onRequestTakeBack}
+                    onAnswer={onAnswerTakeBack}
+                  />
+                }
                 status={
                   inFlight ? (
                     // E3: say where the move is. Queued = it never left this device and
@@ -949,7 +955,7 @@ function WaitingPanel({
                 const who =
                   i === seat
                     ? `You${from !== undefined ? ` (${from})` : ''}`
-                    : (seatNames?.[i] ?? (p === 'bot' ? 'Bot' : p === 'empty' ? 'Waiting for a friend…' : `Seat ${i + 1}`));
+                    : (seatNames?.[i] ?? (p === 'bot' ? botNamesFor(roomKey(remoteUrl))[i]! : p === 'empty' ? 'Waiting for a friend…' : `Seat ${i + 1}`));
                 const tag = p === 'bot' ? 'bot' : p === 'empty' ? 'open' : p === 'away' ? 'away' : 'here';
                 return (
                   <li key={i} className="flex items-center justify-between px-3 py-2" style={{ borderColor: 'var(--t-border-soft)' }}>
@@ -1141,6 +1147,9 @@ function Diagnostics({
 }
 
 // ─── Session controls ───────────────────────────────────────────────────────
+
+/** A room's URL without its query (the player id, the bot count): the same string at every seat. */
+const roomKey = (url: string): string => url.replace(/\?.*$/, '');
 
 /**
  * First-connect attempts before the banner says the room may be gone (R6).

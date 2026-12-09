@@ -17,7 +17,7 @@
 // caller that cannot wait still gets a legal move: until a kit is in, the bot
 // plays a plain fallback for that one decision and starts the load. Code that
 // drives bots synchronously and never ships to a browser (the server, whose
-// Bridge (Teams) other table is played at deal time; the bench; the tests)
+// Duplicate Bridge (IMPs) other table is played at deal time; the bench; the tests)
 // imports allBotKits.ts instead, which installs every kit statically.
 //
 // Which kits a game needs is read from its GameDef, never its id: an auction

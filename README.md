@@ -33,7 +33,7 @@ characters and the muted post horn is the logo.
 | Bid Whist | 4, partners | Uptown, downtown, or no trump at all. |
 | Ninety-Nine | 3 | Your discard is your bid. |
 | Contract Bridge | 4, partners | The auction, the dummy, the contract. |
-| Bridge (Teams) | 4, partners | Every board scored in IMPs against a field of nine bot tables. |
+| Duplicate Bridge (IMPs) | 4, partners | Every board scored in IMPs against a field of nine bot tables. |
 | Sloppy Seconds | 4 | The second-highest score wins. |
 
 Each game's default follows its published rules; the popular variants are house
@@ -136,7 +136,7 @@ src/
 │   ├── diminishingWhist.ts — variable hand size, 7→1 cycle, trump turned from the stock
 │                         (house rule: the dealer's last card)
 │   ├── spades.ts       — partnerships, fixed trump, spades-broken, nil, sandbags
-│   ├── bridge.ts       — auction, dummy, contract scoring, vulnerability; + Bridge (Teams) variant
+│   ├── bridge.ts       — auction, dummy, contract scoring, vulnerability; + Duplicate Bridge (IMPs) variant
 │   ├── euchre.ts       — 24 cards, bowers (`ranking`), trump selection with stick-the-dealer, 1/2/euchred to 10;
 │                         house rule: dealer's partner can't order up
 │   ├── knockoutWhist.ts — 7→1 cards, unequal deals (`dealSizes`), the namer (a tie turns trump), dog's life,
@@ -360,7 +360,7 @@ failure CI opens or updates a "Weekly bench gate failed" issue.
 ## Playtest Lab
 
 `npm run lab` measures what a designer asks of a game, with bots standing in
-for players (`src/sim/lab.ts`, `bin/lab.ts`; a few minutes for most games, longer for Sloppy Seconds and Bridge (Teams),
+for players (`src/sim/lab.ts`, `bin/lab.ts`; a few minutes for most games, longer for Sloppy Seconds and Duplicate Bridge (IMPs),
 `--quick` for a rough pass in ~30 s). Per game:
 
 - **Skill** — hand-win share of Random, Tactician and Forecaster (and, with

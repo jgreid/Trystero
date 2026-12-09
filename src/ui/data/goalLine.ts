@@ -197,7 +197,7 @@ export function goalLine(input: GoalInput): GoalLine {
       if (won.jack !== null) details.push(won.jack === mine ? 'Your side has the jack' : 'They have the jack');
     }
   } else if (contract !== null) {
-    // Bridge, Bridge (Teams), Five Hundred.
+    // Bridge, Duplicate Bridge (IMPs), Five Hundred.
     const { need, toSet } = contractTricks(def, contract);
     const dbl = contract.doubling === 'doubled' ? 'X' : contract.doubling === 'redoubled' ? 'XX' : '';
     const declaring = contract.declarer === viewerSeat || contract.dummy === viewerSeat;

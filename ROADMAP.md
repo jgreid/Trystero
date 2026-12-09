@@ -1,6 +1,6 @@
 # Roadmap
 
-What is open after 3.1.0, grouped by kind and roughly in order of value within
+What is open after 3.2.0, grouped by kind and roughly in order of value within
 a group. Each item is scoped to ship as one pull request with its own tests and
 evidence (see "Evidence" in [`CLAUDE.md`](./CLAUDE.md)). The plan this file
 replaced, with the design notes for everything that shipped between 2.4.0 and
@@ -64,6 +64,17 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   Theatre; today they restyle the wide table only) to the modals, the home
   screen and the phone layout.
 - A landscape phone layout (today a sideways phone is asked to turn upright).
+- **A seat of your choice at a table with friends.** The host and the first
+  friend to join are seated as opponents; partners have to arrange it by who
+  joins when.
+- **What a call would mean, on a touch screen.** The auction picker explains a
+  call when it is pointed at; a tap makes the call, so a phone never sees it.
+- A hand of seventeen (Black Maria) takes two rows on an iPad on its side; a
+  desktop fits it in one.
+- When the viewer is dummy the dock shows two fans and the felt gets short
+  (on an iPad in the Theatre look the trick's cards reach their smallest size).
+- The daily board's field takes 15 to 25 seconds to play its nine tables on a
+  phone, behind the result card.
 - Sounds.
 - Scripted teaching hands for the Learn level.
 - Per-match wins in the tournament harness's summary (it reports per hand).
