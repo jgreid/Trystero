@@ -10,7 +10,7 @@ export function NewToGame({ gameName, onAnswer }: { readonly gameName: string; r
   return (
     <Notice tone="gold">
       <span style={{ color: 'var(--t-text)' }}>
-        New to {gameName}? <span className="t-hide-phone">Learn mode explains the table as you play: why a card can&apos;t be played, which card is winning.</span>
+        New to {gameName}? <span className="t-hide-phone">Learn mode explains the table as you play.</span>
       </span>
       <span className="flex gap-2">
         <button type="button" onClick={() => onAnswer(true)} className={button} style={{ background: 'var(--t-gold-bright)', color: 'var(--t-bg)' }}>

@@ -23,8 +23,8 @@ const POSITION_STYLE: Record<'south' | 'west' | 'north' | 'east', React.CSSPrope
   north: { left: '50%', top: 12, transform: 'translateX(-50%)' },
   // West and East sit within reach of the centre: on a wide felt the four cards
   // read as one trick, not as cards at opposite walls (12 px is the phone's edge).
-  west: { left: 'max(12px, 50% - 200px)', top: '50%', transform: 'translateY(-50%)' },
-  east: { right: 'max(12px, 50% - 200px)', top: '50%', transform: 'translateY(-50%)' },
+  west: { left: 'max(12px, 50% - var(--t-reach, 200px))', top: '50%', transform: 'translateY(-50%)' },
+  east: { right: 'max(12px, 50% - var(--t-reach, 200px))', top: '50%', transform: 'translateY(-50%)' },
 };
 
 interface TrickAreaProps {
@@ -303,7 +303,8 @@ function CenterStatus({
   readonly trickPlayCount: number;
 }) {
   if (currentPlayer === null) return null;
-  const name = playerNames[currentPlayer];
+  // A human dummy's turn is played by the declarer: "You is playing…" read wrong.
+  const name = playerNames[currentPlayer] === 'You' ? 'Your hand' : playerNames[currentPlayer];
   let text: string;
   let active = false;
   if (isHumanTurn) {
@@ -321,7 +322,7 @@ function CenterStatus({
       // From the tablet layout up the south card (100 px in a 280 px row)
       // covers this line, so it steps aside once that card is down: the goal
       // bar's turn pill and the lit seat still say who is to play.
-      className={`pointer-events-none absolute left-1/2 top-[57%] -translate-x-1/2 -translate-y-1/2${viewerHasPlayed ? ' md:hidden' : ''}`}
+      className={`t-turn pointer-events-none absolute left-1/2 top-[57%] -translate-x-1/2 -translate-y-1/2${viewerHasPlayed ? ' md:hidden' : ''}`}
       style={{
         fontFamily: active ? 'Outfit, sans-serif' : 'Cormorant Garamond, serif',
         fontStyle: active ? 'normal' : 'italic',

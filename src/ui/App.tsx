@@ -120,6 +120,14 @@ export function App() {
     if (settings.reducedMotion) root.classList.add('reduce-motion');
     else root.classList.remove('reduce-motion');
   }, [settings.reducedMotion]);
+  // The table's look: <html data-look>, and the looks' stylesheet the first
+  // time one other than the standing table is chosen (a lazy chunk).
+  useEffect(() => {
+    if (settings.look) {
+      document.documentElement.dataset.look = settings.look;
+      void import('./styles/looks.css');
+    } else delete document.documentElement.dataset.look;
+  }, [settings.look]);
 
   // Invite-link entry: a `#join?ws=…&game=…` fragment (see data/inviteLink.ts)
   // switches this session into remote mode pointed at the shared room. Applied

@@ -23,7 +23,7 @@ export function AppShell({ header, announcement, banners, children }: AppShellPr
   return (
     <LogSheetContext.Provider value={logSheet}>
     <div
-      className="mx-auto min-h-screen max-w-[1500px] px-4 py-4 font-sans lg:px-6 lg:py-5"
+      className="t-shell mx-auto min-h-screen max-w-[1500px] px-4 py-4 font-sans"
       style={{ background: 'var(--t-bg)', color: 'var(--t-text)' }}
     >
       {announcement && <LiveAnnouncer message={announcement.text} nonce={announcement.seq} />}
@@ -50,7 +50,7 @@ export function Notice({
   return (
     <div
       role={role}
-      className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-sm px-4 py-2 text-sm"
+      className="t-notice mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-sm px-4 py-2 text-sm"
       style={{
         background: 'var(--t-panel-soft)',
         border: `1px solid ${color}`,

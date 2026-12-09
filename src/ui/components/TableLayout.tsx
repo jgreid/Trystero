@@ -28,13 +28,13 @@ export function TableLayout({ table, dock, log, after }: TableLayoutProps) {
   }, [setHasLog]);
   return (
     <>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="t-layout grid gap-3">
         <main className="min-w-0">
           {table}
           {dock}
           {after}
         </main>
-        <aside className="hidden space-y-3 lg:block" aria-label="Scores and history">
+        <aside className="t-log hidden space-y-3 lg:block" aria-label="Scores and history">
           {log}
         </aside>
       </div>
@@ -47,7 +47,7 @@ export function TableLayout({ table, dock, log, after }: TableLayoutProps) {
 export function LogSheet({ onClose, children }: { readonly onClose: () => void; readonly children: ReactNode }) {
   const ref = useDialog<HTMLDivElement>(onClose);
   return (
-    <div role="presentation" className="fixed inset-0 z-50 flex flex-col justify-end lg:hidden" style={{ background: 'rgba(4, 7, 15, 0.6)' }} onClick={backdropClose(onClose)}>
+    <div role="presentation" className="t-log-wrap fixed inset-0 z-50 flex flex-col justify-end" style={{ background: 'rgba(4, 7, 15, 0.6)' }} onClick={backdropClose(onClose)}>
       <div
         ref={ref}
         role="dialog"

@@ -38,7 +38,7 @@ export function Header({ gameName, title = 'Trystero', children }: HeaderProps) 
         {children}
         {/* Below lg the log column folds into a sheet (TableLayout); this opens it. */}
         {logSheet.hasLog && (
-          <span className="lg:hidden">
+          <span className="t-log-btn">
             <HeaderButton onClick={() => logSheet.setOpen(true)}>Scores</HeaderButton>
           </span>
         )}
