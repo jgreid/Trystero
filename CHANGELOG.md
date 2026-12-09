@@ -9,7 +9,7 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
-### Big cards and no vacant space on the wide table (2026-12-09)
+### Big cards and no vacant space on a wide screen (2026-12-09)
 
 Playtest: "the cards on the board should be so much bigger", then "no wasted
 vacant space, the ink where you want the eye" and "make everything easy to see
@@ -29,7 +29,15 @@ and read". On a wide screen (at least 1024 px), in every look:
   it. A decision on the felt (the bid box, the Bridge auction) is drawn a
   quarter larger where the window is at least 860 px tall.
 
-The stylesheet budget goes from 9 to 9.5 KB (9.12 used). Covered by the
+- **Dialogs** use a wide screen too (from 1100 px): the home screen is as
+  wide as the window, with its masthead and the daily board on one row and
+  the games four or five to a row (15 of 20 in view at 1440 × 900, from 6;
+  all 20 at 1920 × 1080); Settings and the hand summary set their content in
+  two columns (rules beside their history, the scores beside the whole hand),
+  so neither scrolls for what fits the window; a game's intro is wider. Their
+  widths are in rem, so they grow with the type.
+
+The stylesheet budget goes from 9 to 9.5 KB (9.4 used). Covered by the
 one-screen and hand-in-view tests in `e2e/bridge.spec.ts`, `e2e/smoke.spec.ts`
 and `e2e/mobile.spec.ts`, which pass unchanged.
 

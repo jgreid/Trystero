@@ -401,6 +401,34 @@ body {
   :root, html[data-look] { font-size: 125%; --t-log-w: 400px; }
 }
 
+/*
+ * Dialogs on a wide screen use it: the home screen shows every game at once,
+ * Settings and the hand summary set their content in two columns, so nothing
+ * that fits the window is behind a scroll bar. (The dialogs carry their phone
+ * widths inline, hence the !important.)
+ */
+@media (min-width: 1100px) {
+  [aria-label='Trystero — pick a game'] { max-width: 72rem !important; }
+  [aria-label='Games'] > .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  [aria-label$='— intro'] { max-width: 44rem !important; }
+  [aria-label='Settings'], [aria-label$=' complete'] { max-width: 66rem !important; }
+  [aria-label='Settings'] .min-h-\[280px\] > div, [aria-label$=' complete'] { columns: 2; column-gap: 40px; }
+  [aria-label='Settings'] .min-h-\[280px\] > div > *, [aria-label$=' complete'] > * { break-inside: avoid; }
+  [aria-label$=' complete'] > :is(:first-child, :last-child, .t-hand-story) { column-span: all; }
+  [aria-label$=' complete'] > details { break-before: column; }
+  [aria-label='Settings'] .grid > * { min-width: 0; }
+  [aria-label='Settings'] input { min-width: 0; }
+  /* The home screen's masthead and the daily board share one row. */
+  [aria-label='Trystero — pick a game'] { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 28px; align-items: center; }
+  [aria-label='Trystero — pick a game'] > * { grid-column: 1 / -1; }
+  [aria-label='Trystero — pick a game'] > .pr-10 { grid-area: 1 / 1; }
+  [aria-label='Trystero — pick a game'] > a { grid-area: 1 / 2; margin-right: 44px; }
+}
+@media (min-width: 1360px) {
+  [aria-label='Trystero — pick a game'] { max-width: 88rem !important; }
+  [aria-label='Games'] > .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
 /* Drawn only by the looks that ask for it (looks.css). */
 .t-spark { display: none; }
 /* The log is a column from lg up: its sheet and the header button that opens it stand down. */
