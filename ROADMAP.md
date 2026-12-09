@@ -60,9 +60,9 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## The table
 
-- Finish the three table looks (`docs/DESIGN_ETHOS.md`) beyond the table: the
-  dialogs take only a look's frame today, the home screen nothing, and a phone
-  gets the style but no layout of its own.
+- The table looks (`docs/DESIGN_ETHOS.md`): a dark Ledger and Compass (they
+  own one palette each and ignore the Night/Light theme); card faces and backs
+  of their own; a phone layout per look (a phone gets the style only).
 - A landscape phone layout (today a sideways phone is asked to turn upright).
 - **A seat of your choice at a table with friends.** The host and the first
   friend to join are seated as opponents; partners have to arrange it by who
