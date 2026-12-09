@@ -36,7 +36,13 @@ export function dimReason(def: GameDef, hand: HandState, seat: SeatIndex): strin
     const legalReal = legal.filter((c) => !isSpecialCard(c));
     if (lead !== null && legalReal.length > 0 && legalReal.every((c) => suitOf(c) === lead)) {
       const anySpecial = legal.some(isSpecialCard);
+      // Some cards of the suit led are barred too: the trick must be headed (Pinochle).
+      if (legalReal.length < cards.filter((c) => !isSpecialCard(c) && suitOf(c) === lead).length) return `Must follow ${SUIT_SYM[lead]} and beat the trick`;
       return `Must follow ${SUIT_SYM[lead]}${anySpecial ? ' (or play a wizard or jester)' : ''}`;
+    }
+    // Out of the suit led and held to trumps (Pinochle, Romanian Whist), perhaps to a higher one.
+    if (lead !== null && trump !== null && lead !== trump && legal.every((c) => suitOf(c) === trump) && illegal.some((c) => suitOf(c) !== trump)) {
+      return illegal.some((c) => suitOf(c) === trump) ? `No ${SUIT_SYM[lead]}: you must beat the trump played` : `No ${SUIT_SYM[lead]}: you must trump`;
     }
     if (hand.completedTricks.length === 0 && illegal.some(isPointCard)) return 'No points on the first trick';
     return "Some cards can't be played now";

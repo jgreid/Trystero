@@ -9,6 +9,76 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### Pinochle, the twentieth game (2026-12-09)
+
+Jeff: "what would it take to implement pinochle", then "keep it, and make it
+great". The four-player, single-deck partnership game as pagat.com gives it,
+with the partner's pass in the default.
+
+- **The game** (`games/pinochle.ts`, `modules/pinochle.ts`). 48 cards (two
+  each of A 10 K Q J 9, the ten next below the ace; of two identical cards the
+  first played wins), twelve each. Bids are points, from 250 in tens; a pass is
+  final and the dealer is stuck at 250. The bidder names trumps, their partner
+  passes four cards across and the bidder passes any four back; then all four
+  hands show their meld (run 150, royal marriage 40, marriage 20, nine of
+  trumps 10, pinochle 40, the arounds 100 / 80 / 60 / 40, and the doubles).
+  Play is strict: follow suit, head the trick when you can, trump when you
+  cannot follow. Aces, tens and kings count ten, the last trick ten: 250 a
+  hand. The bidders score meld plus tricks if that reaches the bid and lose
+  the bid if not; the defenders keep their meld only if they take a point
+  (their nines of trumps always score); a bid out of reach of the meld and
+  all 250 is scored unplayed ("not on the board"). To 1500, and the bidders go
+  out first when both sides get there. House rules: no passing; only trumps
+  must be beaten; the 11-10-4-3-2 count.
+- **Engine seams**, none of which names the game: a bid's `Level` is any whole
+  number; `PassingProtocol.again` (a pass in turns: the engine asks after each
+  swap whether another is owed, and keeps every turn in `passLog`); a passing
+  phase after the declarer's naming step; `GameDef.meld` and `HandState.melds`
+  (stamped when play starts, public); `GameDef.settledBeforePlay` (a hand
+  scored without a card played); `mustFollowTrumpAndHead` in
+  `modules/legalMoves.ts`; `AuctionProtocol.handNote` (a line about the
+  caller's own cards for the bid picker); `determinize` keeps cards shown in
+  meld in the hands that showed them.
+- **Wire v13**: the `pinochle` game id, bid levels to 1000, `melds` on both
+  hand views, and `passesToMe` on a seated view while an answering pass is
+  owed. A pass between two seats is never told to a third or to a spectator.
+- **Bots** (`bots/pinochleBot.ts`, a lazy kit). The bid comes from a linear
+  model of the hand (meld in the best suit plus trick points with the
+  exchange, fitted by `bench/pinochle-calibrate.ts` to 8,000 played hands);
+  the partner passes trumps and aces, the bidder returns four that cost no
+  meld. Arena: Tactician over Random +0.168 ± 0.108; Forecaster over Tactician
+  +0.015 ± 0.014 (about 45 points a deal, 225 deals × 2 seatings), so the
+  Forecaster is recommended. Lab (`lab/baselines/pinochle.json`): Random pair
+  wins 13.8 % ± 4.4 of hands against Tacticians, 6.4 hands a match, the same
+  side wins 92.5 % of replays of a deal (the meld is half the score, so the
+  deal matters more than in the plain trick games), 28 % of matches are
+  comebacks. Two rows in the weekly gate.
+- **The table.** The bid picker shows the five lowest bids still open with
+  steps up the ladder (not 76 buttons) and prices your own hand's meld in
+  each suit; the trump picker shows the same line. The hand sorts the ten
+  beside the ace. At the showing every seat's meld lies face up by its plate
+  until the first trick is in; a score-column panel (`PinochleBoard`, lazy)
+  keeps the bid, each side's meld, trick points and sum, and what each seat
+  showed, for the rest of the hand. The goal bar says what the bidders still
+  need from the tricks and calls "Made it" or "Set" the moment it is settled.
+  The pass picker tells the bidder what their partner sent. The hand summary
+  has a meld / tricks / scores table with the reason beside it. Dimmed cards
+  now say why when a rule of heading or trumping holds them ("Must follow ♥
+  and beat the trick", "No ♥: you must trump"), for every game with such a
+  rule. The text seat (`npm run play -- new pinochle`) shows the meld and the
+  first eight bids.
+- **Budgets.** The observation panel, the bots' reasoning peek and the
+  contract panel became lazy chunks, which keeps the main chunk at 65.9 of
+  66 KB. The bot worker (32 → 36 KB) and the reference worker (40 → 43) grow
+  with the largest rules module yet, and the sources panel 10 → 12.
+- Tests: `tests/pinochle.test.ts` (the pack, the auction, the exchange, the
+  meld table, the rule of play and its house rule, the count, every scoring
+  case, the match rule, the bots, the wire and determinization) and
+  `tests/ui/pinochle.test.tsx` (the picker's ladder and meld note, the sort,
+  the goal bar, the panel, the pass picker, the summary, the hints). The
+  schema test that refused a bid of 11 now checks that Five Hundred's own
+  auction refuses it; the text-seat leak check allows for a doubled pack.
+
 ### The Worker's DDS loader has a test (2026-12-09)
 
 The `coverage` job on `main` has failed since the Worker began seating the

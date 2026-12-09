@@ -13,6 +13,7 @@ import { handNoun } from './handNoun.js';
 import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { contractTricks, controllerOf, teamOf } from '../../core/types.js';
 import { PITCH_PARTNERS, SMUDGE, pitchBidLabel, pitchPoints } from '../../modules/pitch.js';
+import { TRICK_POINTS, sideMeld, trickPoints } from '../../modules/pinochle.js';
 import { penaltySpadesOut, penaltyStats } from './penalties.js';
 
 const SUIT_GLYPH: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
@@ -133,9 +134,10 @@ function turnWords(input: GoalInput): { turn: string | null; yourTurn: boolean }
   if (hand.phase.kind === 'passing') {
     const mine = hand.phase.pass.selections[viewerSeat] === null;
     const discard = hand.phase.pass.direction === 'discard';
-    return mine
-      ? { turn: discard ? 'Your bid: set aside 3 cards' : 'Choose 3 cards to pass', yourTurn: true }
-      : { turn: 'Waiting for the others to pass', yourTurn: false };
+    if (mine) return { turn: discard ? 'Your bid: set aside 3 cards' : `Choose ${input.def.passing?.passSize ?? 3} cards to pass`, yourTurn: true };
+    // One seat passes at a time (Pinochle's exchange): name it.
+    const waiting = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => hand.phase.kind === 'passing' && hand.phase.pass.selections[s] === null);
+    return { turn: waiting.length === 1 ? `${playerNames[waiting[0]!]} to pass` : 'Waiting for the others to pass', yourTurn: false };
   }
   const a = actor(hand);
   if (a === null) return { turn: null, yourTurn: false };
@@ -196,6 +198,30 @@ export function goalLine(input: GoalInput): GoalLine {
       details.push(`Game ${won.gameCount[mine]} to ${won.gameCount[theirs]}`);
       if (won.jack !== null) details.push(won.jack === mine ? 'Your side has the jack' : 'They have the jack');
     }
+  } else if (contract !== null && gameId === 'pinochle') {
+    // Pinochle: the bid is in points; the meld is on the table, the rest must come from the tricks.
+    const bidders = teamOf(def.partnerships!, contract.declarer);
+    const mine = teamOf(def.partnerships!, viewerSeat);
+    const ours = bidders === mine;
+    const name = def.auction?.contractLabel?.(contract) ?? String(contract.level);
+    const by = `${name} by ${nameOf(contract.declarer)}`;
+    if (!hand.melds) {
+      title = hand.trump.suit === null ? `${by} · ${contract.declarer === viewerSeat ? 'name trumps' : 'naming trumps'}` : `${by} · partners exchange four cards`;
+    } else {
+      const meld = [sideMeld(hand, 0), sideMeld(hand, 1)] as const;
+      const pts = trickPoints(hand);
+      const need = Math.max(0, contract.level - meld[bidders]);
+      const have = pts[bidders];
+      const theirs = pts[bidders === 0 ? 1 : 0];
+      title = need > TRICK_POINTS ? `${by} · not on the board` : need === 0 ? `${by} · the meld covers it` : `${by} · ${have} of ${need} in tricks`;
+      details.push(`Meld: ${ours ? 'yours' : 'theirs'} ${meld[bidders]}, ${ours ? 'theirs' : 'yours'} ${meld[bidders === 0 ? 1 : 0]}`);
+      details.push(`${ours ? 'Their' : 'Your'} tricks ${theirs}`);
+      if (!ours && theirs === 0 && meld[mine] > 0) details.push('take a point to keep your meld');
+      if (have >= need) moment = ours ? { text: 'Made it', good: true } : { text: 'They made it', good: false };
+      else if (theirs > TRICK_POINTS - need) moment = ours ? { text: 'Set', good: false } : { text: 'Set it!', good: true };
+    }
+    const glyph = hand.trump.suit ? SUIT_GLYPH[hand.trump.suit] : undefined;
+    if (glyph) details.unshift(`Trump ${glyph}`);
   } else if (contract !== null) {
     // Bridge, Duplicate Bridge (IMPs), Five Hundred.
     const { need, toSet } = contractTricks(def, contract);
@@ -322,6 +348,10 @@ export function seatStat(input: GoalInput, seat: SeatIndex): string {
   if (hand.seatsInPlay !== undefined && !hand.seatsInPlay[seat]) return 'out';
   if (gameId === 'hearts') return plural(heartsPoints(hand.wonCards[seat] ?? []), 'pt');
   if (gameId === 'blackMaria') return plural(penaltyStats(input.def, hand, seat).points, 'pt');
+  if (gameId === 'pinochle') {
+    const m = hand.melds?.[seat];
+    return m ? `meld ${m.points}` : hand.contract?.declarer === seat ? `bid ${hand.contract.level}` : '';
+  }
   if (EXACT_BID.has(gameId) || gameId === 'spades') {
     const hidden = input.hiddenBid?.(seat) === true;
     const bid = hand.bids[seat] ?? null;

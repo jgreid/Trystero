@@ -16,8 +16,8 @@ import type {
   Premium,
   SeatIndex,
 } from '../../core/types.js';
-import { SUIT_SYM } from '../data/cardLabels.js';
-import { sortHandForDisplay } from '../data/cardLabels.js';
+import { SUIT_SYM, rankLabel } from '../data/cardLabels.js';
+import { sortHandForDisplay, tenHigh } from '../data/cardLabels.js';
 import { passReceiver } from '../data/seatPosition.js';
 import { fanCount } from './HandFan.js';
 import { PlayingCard } from './PlayingCard.js';
@@ -32,10 +32,16 @@ interface PassPickerProps {
 
 export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 }: PassPickerProps) {
   const hand = state.hands[viewerSeat];
-  const sorted = useMemo(() => sortHandForDisplay(hand), [hand]);
+  const sorted = useMemo(() => sortHandForDisplay(hand, tenHigh(def)), [hand, def]);
   const passSize = def.passing?.passSize ?? 3;
   const direction: PassDirection =
     state.phase.kind === 'passing' ? state.phase.pass.direction : 'none';
+
+  // A pass that answers one (Pinochle: the bidder, after their partner's four): what came.
+  const received = useMemo(
+    () => (state.passLog ?? []).flatMap((sent) => (sent && sent.to === viewerSeat ? sent.cards : [])),
+    [state.passLog, viewerSeat],
+  );
 
   const [selected, setSelected] = useState<readonly string[]>([]);
 
@@ -95,6 +101,15 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
           ? `Bid: lay ${passSize} aside · ${trump ? `${SUIT_SYM[trump]} trump` : 'no trump'}`
           : <>Pass {passSize} {direction === 'none' ? '(hold this hand)' : `→ ${directionLabel(direction)} (${receiverName})`}</>}
       </div>
+      {received.length > 0 && (
+        <div className="text-xs" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
+          {receiverName} sent you{' '}
+          <span style={{ fontFamily: 'JetBrains Mono, monospace', color: 'var(--t-text)' }}>
+            {received.map((c) => `${rankLabel(c)}${SUIT_SYM[c.suit]}`).join(' ')}
+          </span>
+          : pass any {passSize} back.
+        </div>
+      )}
       {discarding && (
         <div className="text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
           each card bids by suit: ♦ 0 · ♠ 1 · ♥ 2 · ♣ 3

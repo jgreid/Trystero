@@ -176,6 +176,15 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   the contract while its winner has a suit to name; a `direction` trump call;
   and `names` and `kittyNext` on the trump-selection phase. No v11 → v12
   shim: a v11 client does not know the game, so it reloads.
+- **v13** — Pinochle: the `pinochle` game id; a `bid` call's `level` is any
+  whole number from 1 to 1000 (Pinochle bids in points; each game's own
+  auction still refuses what it does not offer); `melds` on both hand views,
+  what every seat laid down before the first lead (cards, points and the
+  names of the combinations: public); and `passesToMe` on a seated view, the
+  cards passed to that seat and by whom, sent only while a pass in answer is
+  still owed (Pinochle's bidder, after their partner's four) and never to
+  another seat or a spectator. No v12 → v13 shim: a v12 client does not know
+  the game, so it reloads.
 
 ## Schema validation
 

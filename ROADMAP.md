@@ -20,6 +20,9 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   play.
 - **Bid Whist:** a match to 7 is about three hands (11 and 21 are offered);
   sporting the kitty; the Boston bonus.
+- **Pinochle:** the double-deck game (80 cards, twenty each, bids from 500)
+  and three-handed Auction Pinochle with a widow; "pass with help" and other
+  bidding conventions; throwing in a hand that could still make.
 - **Pitch:** the off-jack and jokers (ten-point Pitch), cutthroat for three.
 - **Black Maria:** a match counted in deals, as the books end it, rather than
   to a score.
@@ -32,12 +35,17 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   Whist and Sloppy Seconds. In Bid Whist the Tactician's card play as bidder
   trails the Forecaster by more than a point a hand. `lab/bot-experiments.md`
   lists what has been tried.
-- **Bots that bid by the match score** (Five Hundred, Bid Whist, Pitch's
-  novice bidder, which calls Smudge one time in five).
+- **Bots that bid by the match score** (Five Hundred, Bid Whist, Pinochle,
+  Pitch's novice bidder, which calls Smudge one time in five).
+- **Pinochle's bots bid on their own hand alone.** They read nothing from a
+  partner's bid and send no signal with their own, and the Forecaster searches
+  only the card play: it wins the same hands as the Tactician by a few more
+  points. A search over the four cards to pass is the next thing to try.
 - **A remote table's bots are not the bots a player meets alone**, Bridge
   apart (`server/serverBots.ts`). The Worker seats the Tactician where the
   game alone recommends the Forecaster (Sloppy Seconds, Ninety-Nine, Five
-  Hundred, Black Maria, Romanian Whist, Pitch, Bid Whist); the recommendation
+  Hundred, Black Maria, Romanian Whist, Pitch, Bid Whist, Pinochle); the
+  recommendation
   lives in the UI (`RECOMMENDED_BOT`) and would move to the `GameDef`. At
   Bridge the Worker's Strategist solves 20 layouts a card, a player's own
   browser up to 60, and remote bots bid Standard American whatever the table
@@ -71,6 +79,10 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   call when it is pointed at; a tap makes the call, so a phone never sees it.
 - A hand of seventeen (Black Maria) takes two rows on an iPad on its side; a
   desktop fits it in one.
+- **Pinochle:** your own meld is not marked in your hand at the showing; a
+  remote table says "waiting for the others to pass" where a local one names
+  the seat; on a short laptop screen the bid-and-meld panel pushes the auction
+  ledger below the fold.
 - When the viewer is dummy the dock shows two fans and the felt gets short
   (on an iPad in the Theatre look the trick's cards reach their smallest size).
 - The daily board's field takes 15 to 25 seconds to play its nine tables on a
@@ -81,6 +93,9 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## Platform
 
+- **The rules text still rides in both workers.** Every game's `rulesText`
+  (about 3 KB gzipped in all) is bundled where only the Rules tab reads it;
+  moving it out of `GameDef` would give the worker budgets that room back.
 - **Five or more seats**, and player-count options for Oh Hell and Wizard:
   Phase 2 of [`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md). Three-player
   games already work on an empty fourth chair.

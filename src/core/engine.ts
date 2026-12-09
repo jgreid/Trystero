@@ -484,7 +484,7 @@ function advanceFromAuction(def: GameDef, state: HandState, contract: Contract |
           maker: contract.declarer,
           awaitingDiscard: false,
           namer: contract.declarer,
-          ...(contract.direction === undefined ? { names: 'direction' as const } : {}),
+          ...(contract.direction === undefined && !contract.trumpToName ? { names: 'direction' as const } : {}),
           ...((state.kitty ?? []).length > 0 ? { kittyNext: true as const } : {}),
         },
       };
@@ -573,6 +573,10 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
           }
         : { ...state, maker: move.seat, ...(state.contract ? { contract: { ...state.contract, direction: move.call.direction } } : {}) };
     if (phase.kittyNext) return startKittyExchange(named, move.seat);
+    // A pass that follows the naming (Pinochle: partner to bidder and back).
+    if (def.phaseSequence[def.phaseSequence.indexOf('trumpSelection') + 1] === 'passing') {
+      return startPassing(def, { ...named, phase: { ...phase, maker: move.seat } });
+    }
     // A game that bids after trump is known (Wizard: the dealer names it when
     // a Wizard is turned) goes on to its bidding; otherwise play starts.
     if (def.bidding && def.phaseSequence.includes('bidding')) {
@@ -796,14 +800,17 @@ function performPassSwap(def: GameDef, state: HandState, pass: PassingState): Ha
   // the hand so imperfect-information bots know where their own passed cards went
   // — see `PassRecord` and `determinize`. A self-directed pass (only possible via
   // a 'none' direction, which never enters the passing phase) records nothing.
+  // A second round (Pinochle's return pass) keeps the first round's records.
   const passLog: SeatTuple<PassRecord | null> = mapSeats(pass.selections, (sel, seat) => {
     const target = receiver(seat);
-    return sel && sel.length > 0 && target !== seat ? { to: target, cards: sel } : null;
+    return sel && sel.length > 0 && target !== seat ? { to: target, cards: sel } : state.passLog?.[seat] ?? null;
   });
 
+  const swapped: HandState = { ...state, hands: minusSelections, passLog };
+  if (def.passing?.again?.(swapped)) return startPassing(def, swapped);
   // After pass, transition into 'playing'. firstLeader may now be a different
   // seat than pre-pass (Hearts: holder of 2♣ leads, which travels with the pass).
-  return startPlaying(def, { ...state, hands: minusSelections, passLog });
+  return startPlaying(def, swapped);
 }
 
 // ─── Playing ────────────────────────────────────────────────────────────────
@@ -1002,7 +1009,14 @@ function startPassing(def: GameDef, state: HandState): HandState {
   return { ...state, phase };
 }
 
-function startPlaying(def: GameDef, state: HandState): HandState {
+function startPlaying(def: GameDef, dealt: HandState): HandState {
+  // Meld (Pinochle): every seat's is on the table before the first lead, and
+  // may already settle the hand (a bid out of reach is scored unplayed).
+  const state: HandState = def.meld ? { ...dealt, melds: def.meld(dealt) } : dealt;
+  if (def.settledBeforePlay?.(state)) {
+    const preScoring: HandState = { ...state, phase: { kind: 'scoring', result: ZERO_SCORE_RESULT } };
+    return { ...preScoring, phase: { kind: 'scoring', result: def.scoring(preScoring) } };
+  }
   const leader = def.firstLeader({
     hands: state.hands,
     dealer: state.dealer,

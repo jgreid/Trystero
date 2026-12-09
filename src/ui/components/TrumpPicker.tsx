@@ -17,6 +17,8 @@ interface TrumpPickerProps {
   readonly seat: SeatIndex;
   readonly onCall: (call: TrumpCall) => void;
   readonly label?: string;
+  /** A line about the namer's own cards (Pinochle: their meld in each suit). */
+  readonly note?: string | null;
 }
 
 const PANEL_STYLE = {
@@ -25,7 +27,7 @@ const PANEL_STYLE = {
   boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
 } as const;
 
-export function TrumpPicker({ state, seat, onCall, label }: TrumpPickerProps) {
+export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPickerProps) {
   const phase = state.phase.kind === 'trumpSelection' ? state.phase : null;
   const legal = useMemo(() => legalTrumpCalls(state, seat), [state, seat]);
   if (!phase) return null;
@@ -77,6 +79,11 @@ export function TrumpPicker({ state, seat, onCall, label }: TrumpPickerProps) {
       >
         {heading}
       </div>
+      {note && naming && (
+        <div className="text-sm font-semibold" style={{ color: 'var(--t-text)', fontFamily: 'JetBrains Mono, monospace' }}>
+          {note}
+        </div>
+      )}
       {turned && !phase.awaitingDiscard && (
         <div className="text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
           {phase.round === 1 ? 'Turned up: ' : 'Turned down: '}

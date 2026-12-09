@@ -81,11 +81,16 @@ const SUIT_ORDER: Readonly<Record<Suit, number>> = {
   joker: 5,
 };
 
-export function sortHandForDisplay(hand: readonly Card[]): Card[] {
+export function sortHandForDisplay(hand: readonly Card[], tenHigh = false): Card[] {
+  // Pinochle ranks the ten next below the ace (`tenHigh`): it sits there in the hand too.
+  const key = (c: Card): number => (tenHigh && c.rank === 10 ? 13.5 : c.rank);
   return [...hand].sort((a, b) => {
     const sa = SUIT_ORDER[a.suit];
     const sb = SUIT_ORDER[b.suit];
     if (sa !== sb) return sa - sb;
-    return a.rank - b.rank;
+    return key(a) - key(b);
   });
 }
+
+/** Does this game rank the ten next below the ace (Pinochle)? The hand is sorted to match. */
+export const tenHigh = (def: { readonly id: string }): boolean => def.id === 'pinochle';

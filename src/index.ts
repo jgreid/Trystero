@@ -20,6 +20,7 @@ export {
   blackMaria,
   pitch,
   bidWhist,
+  pinochle,
   diminishingWhist,
   ninetyNine,
   hearts,
