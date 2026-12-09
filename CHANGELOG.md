@@ -40,6 +40,11 @@ and the two globals workerd has stubbed: the solver it builds solves a board,
 and `process.type` and `location` are put back, also when the load fails.
 `worker/src` is at 95.0 % of lines; the floor is unchanged.
 
+That test then failed the same job on a clean checkout: the runner reads the
+loader's `.wasm` import when it loads the module, and the gitignored file was
+there only if `tests/ddsWasmExtract.test.ts` had run first. `tests/globalSetup.ts`
+now writes it before any test file loads.
+
 ### Table looks show at every width (2026-12-09)
 
 Jeff, on desktop: "the different skin options don't seem to work". Every rule
