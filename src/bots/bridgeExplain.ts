@@ -9,7 +9,7 @@
 // Only public information is used: the calls and the agreements, never a hand.
 //
 // An `alert` marks an artificial call — one whose meaning is not "I like this
-// strain" (Stayman, transfers, the strong 2♣ and its 2♦ reply, Blackwood and
+// strain" (Stayman, transfers, the strong 2♣ and its negative 2♦, Blackwood and
 // its answers, the forcing 1♣ and its negative 1♦). Natural calls are not
 // alerted, as at a real table.
 //
@@ -207,7 +207,7 @@ function opening(call: Call, fcSide: boolean): CallMeaning | null {
       { hcp: [15, 17] },
     );
   if (same(call, 2, 'notrump')) return m('Balanced 20–21', { hcp: [20, 21] });
-  if (same(call, 2, 'clubs')) return m('Strong and artificial: 22+ HCP, any shape, forcing to game', { alert: true, hcp: [22, MAX_HCP] });
+  if (same(call, 2, 'clubs')) return m('Strong and artificial: 22+ HCP, any shape, forcing to game. Partner answers 2♦ with 0–7', { alert: true, hcp: [22, MAX_HCP] });
   if (level === 1 && strain !== 'notrump')
     return m(
       isMajor(strain)
@@ -256,26 +256,93 @@ function slamCheck(v: AuctionView, call: Call, agreements?: BiddingAgreements): 
   return null;
 }
 
+/**
+ * The strong 2♣ auction, as bridgeBidder.ts strongTwoClubs bids it: 2♦ is the
+ * negative reply (0–7 HCP), 8+ bids a suit or 2NT, and the auction runs to
+ * game (the one stop: 2♣ – 2♦ – 2NT passed on 0–2).
+ */
 function strongTwoClubs(v: AuctionView, call: Call, partnerOpened: boolean, iAmOpener: boolean): CallMeaning | null {
   const b = isBid(call) ? call : null;
-  if (partnerOpened && !v.iHaveBid && same(b, 2, 'diamonds'))
-    return m('Waiting: artificial, says nothing about diamonds; game is forced', { alert: true });
+  const gameIn = (s: Strain): number => (s === 'notrump' ? 3 : isMajor(s) ? 4 : 5);
   const P = v.partnerBids.at(-1) ?? null;
-  if (iAmOpener && same(P, 2, 'diamonds') && v.myBids.length === 1 && b) {
-    if (same(b, 2, 'notrump')) return m('Balanced 22–24', { hcp: [22, 24] });
-    if (same(b, 3, 'notrump')) return m('Balanced 25+', { hcp: [25, MAX_HCP] });
-    if (b.strain !== 'notrump') return m(`Natural: ${b.strain} is the longest suit; game is forced`, { hcp: [22, MAX_HCP], len: { [b.strain]: 4 } });
+  // The caller's first call since the opening (a pass before partner opened does not count).
+  const openedAt = v.prior.findIndex((c) => c.seat === v.openerSeat && isBid(c.call));
+  const firstTurn = !v.prior.some((c, i) => i > openedAt && c.seat === v.seat);
+  const partnerNegative = same(v.partnerBids[0], 2, 'diamonds');
+  const iWasNegative = same(v.myBids[0], 2, 'diamonds');
+
+  // Responder's first call.
+  if (partnerOpened && firstTurn && b) {
+    if (same(b, 2, 'diamonds'))
+      return m('Negative: 0–7 HCP. Artificial, says nothing about diamonds; the auction still runs to game', { alert: true, hcp: [0, 7] });
+    if (same(b, 2, 'notrump'))
+      return m('Positive: 8+ HCP with no five-card major and no long minor to show', { hcp: [8, MAX_HCP], max: { hearts: 4, spades: 4 } });
+    if (b.strain !== 'notrump' && b.level === (isMajor(b.strain) ? 2 : 3))
+      return m(`Positive: 5+ ${b.strain} and 8+ HCP`, { hcp: [8, MAX_HCP], len: { [b.strain]: 5 } });
+    return null;
   }
-  if (iAmOpener && P && b && P.strain !== 'notrump' && b.strain === P.strain) return m('Game in the agreed suit: no slam');
-  if (partnerOpened && v.iHaveBid && P && b) {
-    if (same(P, 2, 'notrump') && same(b, 3, 'notrump')) return m('Game opposite 22–24: no slam');
-    if (P.strain !== 'notrump' && b.strain === P.strain && v.myBids.length === 1) {
-      const gameAt = isMajor(P.strain) ? 4 : 5;
-      if (b.level < gameAt) return m(`Positive raise: 3+ ${P.strain} and 7+ HCP, slam interest`, { hcp: [7, MAX_HCP], len: { [P.strain]: 3 } });
-      return m(`Game: 3+ ${P.strain}, a bare hand${P.level + 1 < gameAt ? ' (under 7 HCP)' : ''}`, { ...(P.level + 1 < gameAt ? { hcp: [0, 6] as const } : {}), len: { [P.strain]: 3 } });
+
+  // Opener's first rebid.
+  if (iAmOpener && v.myBids.length === 1 && b) {
+    const X = P && !partnerNegative && P.strain !== 'notrump' ? P.strain : null;
+    if (X && b.strain === X) return m(`Agrees ${X}: 3+ card support. Forcing; slam is close`, { hcp: [22, MAX_HCP], len: { [X]: 3 } });
+    const noFit = X ? { max: { [X]: 2 } } : {};
+    const short = X ? `, fewer than three ${X}` : '';
+    if (b.strain === 'notrump' && b.level <= 3) {
+      const cheapest = (P && (P.level === 3 || P.strain === 'notrump')) ? 3 : 2;
+      if (b.level === cheapest) return m(`Balanced 22–24${short}${cheapest === 2 && !partnerNegative && P ? '; forcing' : ''}`, { hcp: [22, 24], ...noFit });
+      if (cheapest === 2) return m(`Balanced 25+${short}`, { hcp: [25, MAX_HCP], ...noFit });
     }
-    if (same(b, 3, 'notrump')) return m(`Game in notrump: fewer than three ${P.strain === 'notrump' ? 'cards' : P.strain}`);
+    if (b.strain !== 'notrump' && b.level <= 4)
+      return m(`Natural: ${b.strain} is the longest suit${short}; forcing to game`, { hcp: [22, MAX_HCP], len: { [b.strain]: 4 }, ...noFit });
+    return null;
   }
+
+  // Our auction from here only while partner holds the standing bid.
+  // After interference the later calls are natural and carry no bounds.
+  if (!v.uncontested) return b ? m(b.strain === 'notrump' ? 'Natural, over the interference' : `Natural: ${b.strain}, over the interference`) : null;
+  if (!v.sb || v.sb.by !== v.partner || !P) return null;
+  const below = v.sb.level < gameIn(v.sb.strain);
+  if (call.kind === 'pass') {
+    if (!below) return null;
+    if (partnerOpened && iWasNegative && v.myBids.length === 1 && same(P, 2, 'notrump'))
+      return m('A bust: 0–2 HCP, too little for game opposite 22–24', { hcp: [0, 2] });
+    return m('Stops below game. The 2♣ opening forces to game, so the bots never pass here');
+  }
+  if (!b) return null;
+
+  if (partnerOpened && v.myBids.length === 1) {
+    if (iWasNegative) {
+      if (P.strain === 'notrump') return same(b, 3, 'notrump') ? m('Game opposite 22–24: 3–7 HCP', { hcp: [3, 7] }) : null;
+      const gameAt = gameIn(P.strain);
+      const slow = P.level + 1 < gameAt;
+      if (b.strain === P.strain) {
+        if (b.level < gameAt) return m(`Raise: 3+ ${P.strain} and 4–7 HCP. Forcing: opener goes on to game`, { hcp: [4, 7], len: { [P.strain]: 3 } });
+        return m(`Game: 3+ ${P.strain}${slow ? ' and a bust (0–3 HCP)' : ', 0–7 HCP'}`, { hcp: slow ? [0, 3] : [0, 7], len: { [P.strain]: 3 } });
+      }
+      if (same(b, 3, 'notrump')) return m(`No fit: fewer than three ${P.strain}, 0–7 HCP`, { hcp: [0, 7], max: { [P.strain]: 2 } });
+      if (b.strain !== 'notrump' && b.level <= 3)
+        return m(`Natural: 5+ ${b.strain}, fewer than three ${P.strain}, 0–7 HCP. Forcing to game`, { hcp: [0, 7], len: { [b.strain]: 5 }, max: { [P.strain]: 2 } });
+      return null;
+    }
+    const mine = v.myBids[0]!.strain;
+    if (P.strain === 'notrump') {
+      if (same(b, 3, 'notrump')) return m('Game in notrump: no slam opposite the balanced hand');
+      if (b.strain === mine && b.level === 4) return m(`Game in the six-card suit: 6+ ${b.strain}`, { len: { [b.strain]: 6 } });
+      return null;
+    }
+    if (b.strain === P.strain && P.strain !== mine) return m(`Support: 3+ ${P.strain}${b.level < gameIn(P.strain) ? '. Forcing to game' : ''}`, { len: { [P.strain]: 3 } });
+    if (b.strain === mine && mine !== 'notrump' && P.strain !== mine) {
+      if (b.level <= (isMajor(mine) ? 4 : 3)) return m(`Rebids the suit: 6+ ${b.strain}, fewer than three ${P.strain}`, { len: { [b.strain]: 6 }, max: { [P.strain]: 2 } });
+      return m(`Game in ${b.strain}: no fit for ${P.strain} and 3NT has gone by`, { max: { [P.strain]: 2 } });
+    }
+    if (b.strain === mine && P.strain === mine) return m('Game in the agreed suit: no slam');
+    if (same(b, 3, 'notrump')) return m(`Game in notrump: fewer than three ${P.strain}`, { max: { [P.strain]: 2 } });
+    return null;
+  }
+  if (b.strain !== 'notrump' && b.strain === P.strain) return m(`Game in ${b.strain}: no slam`);
+  if (same(b, 3, 'notrump')) return m('Game in notrump: no fit found');
+  if (iAmOpener && same(P, 3, 'notrump') && b.level === 4) return m(`Game in the long suit: 6+ ${b.strain}`, { len: { [b.strain]: 6 } });
   return null;
 }
 

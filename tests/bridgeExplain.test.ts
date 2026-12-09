@@ -83,7 +83,7 @@ describe('describeCall: alerts on the artificial calls', () => {
     expect(last(seated(bid(1, 'notrump'), P, bid(2, 'hearts'))).alert).toBe(true);
     expect(last(seated(bid(1, 'notrump'), P, bid(3, 'notrump'))).alert).toBe(false);
   });
-  it('alerts the strong 2♣ and its 2♦ waiting reply', () => {
+  it('alerts the strong 2♣ and its negative 2♦ reply', () => {
     expect(last(seated(bid(2, 'clubs'))).alert).toBe(true);
     expect(last(seated(bid(2, 'clubs'), P, bid(2, 'diamonds'))).alert).toBe(true);
   });

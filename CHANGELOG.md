@@ -9,6 +9,28 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+- **Bridge: 2♦ over a strong 2♣ is the negative reply (0–7 HCP).** It was a
+  waiting bid of any strength, so the opener never learned whether partner
+  held nothing or twelve, and the follow-ups explained themselves badly: a
+  friend's 2♣ – 2♦ – 3♣ – 4♣ read "7+ HCP, slam interest" from a hand that
+  had promised nothing, and did not say the raise was forcing. Now 8+ bids a
+  five-card major (2♥ / 2♠), a long minor (3♣ / 3♦) or 2NT; the opener raises
+  a positive suit with three, bids notrump when balanced (22–24 the cheapest,
+  25+ a jump) or its longest suit. After the negative, a raise of opener's
+  suit shows 4–7 and is forcing, a jump to game is a bust, a five-card suit is
+  shown below 3NT, else 3NT; every later turn goes on to game, and the one
+  stop below it is 2♣ – 2♦ – 2NT passed on 0–2 HCP. A pass below game in a
+  2♣ auction is explained as stopping short of the force. Both systems (the
+  Forcing 1♣ opens the same 2♣). The slam check no longer counts losers
+  opposite a negative that has not shown a fit, and a 2♣ opener facing a
+  positive reply goes on over a raise to game. The convention card has a
+  section "Over partner's 2♣". Against the old bidder at double dummy, on
+  boards where a hand holds 22+: +0.44 ± 0.22 IMPs a board (1,500 boards,
+  `bench/bridge-dd-eval.ts --only=strong2c`, new). Tests:
+  `tests/bridgeStrongTwoClubs.test.ts` (fixed hands; 3,000 dealt 2♣ auctions,
+  each explained range and length held to the hand, none stopping below game
+  but the 2NT stop).
+
 ## 3.3.0 — 2026-12-09
 
 Pinochle, the twentieth game; three table looks that are three different
