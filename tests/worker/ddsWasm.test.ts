@@ -1,7 +1,8 @@
 // The Worker's DDS loader (worker/src/ddsWasm.ts) run in Node. Under workerd
 // the solver's binary is an imported module (dds.wasm, compiled by wrangler);
 // here the import is mocked with the same file compiled from its bytes
-// (bin/extract-dds-wasm.mjs writes it, as wrangler's build step does), and the
+// (tests/globalSetup.ts writes it before any test loads, as wrangler's build
+// step does before a deploy), and the
 // loader hands the package's own glue an instance of it. workerd's two
 // globals that the glue's environment probe reads (`WorkerGlobalScope`,
 // `self`) are stubbed, since Node has neither. Covers: the solver
@@ -17,12 +18,8 @@ vi.mock('../../worker/src/dds.wasm', async () => {
   // Node's own modules by a computed name: this file typechecks under the
   // Worker's tsconfig (workers-types, no Node types), as every test here does.
   const node = (name: string): string => `node:${name}`;
-  const { execFileSync } = (await import(/* @vite-ignore */ node('child_process'))) as {
-    execFileSync(file: string, args: readonly string[], options: { stdio: 'pipe' }): unknown;
-  };
   const { readFileSync } = (await import(/* @vite-ignore */ node('fs'))) as { readFileSync(path: string): Uint8Array<ArrayBuffer> };
   const at = (path: string): string => decodeURIComponent(new URL(path, (import.meta as unknown as { url: string }).url).pathname);
-  execFileSync((globalThis as unknown as { process: { execPath: string } }).process.execPath, [at('../../bin/extract-dds-wasm.mjs')], { stdio: 'pipe' });
   // workers-types declares Module without a constructor: a Worker may not compile bytes. Node may.
   const Compile = WebAssembly.Module as unknown as new (bytes: Uint8Array) => WebAssembly.Module;
   return { default: new Compile(readFileSync(at('../../worker/src/dds.wasm'))) };

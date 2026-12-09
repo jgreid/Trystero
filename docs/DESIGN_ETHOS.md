@@ -114,31 +114,39 @@ apart, structure wins on the table and voice wins in the words.
 
 ## The three takes
 
-All three share the one-screen layout and the compact seats. They differ in
-how far they push one idea.
+All three share the one-screen layout and the compact seats. Each is a room of
+its own: a look owns its palette (it resets the theme tokens, so the Night and
+Light themes apply to Parlor only), its typeface and its ornament.
 
-- **Ledger** (Tufte first). No frames at all. The goal is a sentence in the
-  serif with a sparkline of the hand; seats are plain type with a gold rule
-  under the one to play; the log is a ruled column of tables; match scores
-  appear once, in the log. The quietest of the three.
-- **Compass** (Bauhaus first). Flat planes and square corners. The table is a
-  disc with the cards on it and the seats against its edge, each with a bar
-  that turns gold on its turn. The goal is a heavy capital line. The hand runs
-  the full width of the window under the table and the log, so its cards are
-  the largest of the three.
-- **Theatre** (the cards first). The log leaves the screen and waits behind a
-  "Scores" button as a drawer; the table and the hand take the full width and
-  all type is a size up. It breaks "adjacent in space" on purpose, to show what
-  the table looks like when nothing competes with it. Each seat keeps its match
-  score, since the log is not in view.
+- **Ledger** (Tufte's page). Paper, ink and one red. No felt, no frames and no
+  pills: whitespace and a hairline separate. The goal is a sentence in the
+  serif with a sparkline of the hand; the turn and the trump are words; bids
+  and counts are figures, not badges; a seat is small capitals under a rule
+  that turns red on its turn; the log is a ruled column of tables and match
+  scores appear once, there. Red marks only what is live or over.
+- **Compass** (Bauhaus). Cream paper, black blocks and the three primaries,
+  square corners and a geometric sans. The table is a red disc ringed in black
+  with a yellow one behind it; each seat is a black block with its own primary
+  and turns yellow on its turn; the goal is a black bar in capitals; a decision
+  is a paper block with a blue shadow. The hand runs the full width of the
+  window on a wide screen.
+- **Theatre** (the card parlor after hours). Oxblood walls with a damask and a
+  lamp, green baize in a brass and mahogany rail with the muted post horn in
+  the cloth, a marquee of bulbs round the goal, brass plaques for the seats
+  (the one to act is lit) and the hand on the rail. On a wide screen the log
+  waits behind a "Scores" button as a drawer and all type is a size up; each
+  seat keeps its match score, since the log is not in view.
 
-**Parlor** is the standing table with the one-screen layout and compact seats
-and none of the above; it is the default.
+**Parlor** is the standing night-and-gold table; it is the default.
 
-A look has two parts. Its style (frames, type, the sparkline, the round table)
-applies at every width and to every dialog. Its layout (the full-width hand,
-Theatre's drawer and larger type) needs a wide screen. A fuller treatment of the
-dialogs, the home screen and the phone layout is open (ROADMAP, "The table").
+Ornament is allowed where it carries the room and never where it carries a
+number: a look may dress the table, the frames and the type, and may not add a
+mark that looks like data.
+
+A look has two parts. Its style (palette, type, frames, the sparkline, the
+table) applies at every width, on phones and in every dialog and the home
+screen. Its layout (the full-width hand, Compass's grid, Theatre's drawer and
+larger type) needs a wide screen.
 
 ## Sources
 

@@ -1,95 +1,317 @@
+@import url('https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Jost:wght@400;600;700&display=swap');
+
 /*
  * The table's looks (docs/DESIGN_ETHOS.md): Ledger, Compass and Theatre,
  * chosen in Settings → Visual and written to <html data-look> (App.tsx).
  * "Parlor", the standing table, needs nothing from here, so this sheet is a
  * lazy chunk, loaded the first time another look is chosen.
  *
- * Two parts. A look's style (frames, type, the sparkline, the round table)
- * applies at every width, phones included, and to every dialog, so choosing
- * one in Settings shows at once. Its layout (the full-width hand, Theatre's
- * drawer and larger type) needs a wide screen and is in the media query at
- * the end. The components paint their frames inline, hence the !important.
+ * Each look is a room: its palette, its type and its ornament apply at every
+ * width, phones included, and to every dialog. Its layout (the full-width
+ * hand, Theatre's drawer and larger type) needs a wide screen and is in the
+ * media query at the end. The components paint their frames and name their
+ * faces inline, hence the !important and the [style*=…] selectors.
  */
 
-/* Ledger and Theatre: no frames; whitespace and a hairline separate; gold marks only what is live. */
-:is([data-look='ledger'], [data-look='theatre']) {
+/*
+ * Each look owns a palette (the theme tokens, reset on <html>, which beats
+ * both :root and .theme-light), a typeface and its ornament.
+ */
+
+/* LEDGER — Tufte's page: paper, ink and one red. No felt, no frames, no pills;
+   whitespace and a hairline separate, the red marks only what is live. */
+html[data-look='ledger'] {
+  --t-bg: #fffff8;
+  --t-modal-bg: #fffff8;
+  --t-modal-backdrop: rgba(17, 17, 17, 0.4);
+  --t-panel: transparent;
+  --t-panel-soft: transparent;
+  --t-hand-bar: transparent;
+  --t-text: #111;
+  --t-text-2: #222;
+  --t-text-3: #3a3a36;
+  --t-text-muted: #5a5a52;
+  --t-gold: #111;
+  --t-gold-bright: #a00000;
+  --t-gold-mid: #7a0000;
+  --t-border-soft: rgba(17, 17, 17, 0.12);
+  --t-border-mid: rgba(17, 17, 17, 0.3);
+  --t-border-strong: rgba(17, 17, 17, 0.65);
+  --t-felt-1: transparent;
+  --t-felt-2: transparent;
+  --t-felt-3: transparent;
+  --t-felt-shadow: transparent;
+  --t-felt-border: transparent;
+  --t-red: #a00000;
+  --t-suit-hearts: #a00000;
+  --t-suit-diamonds: #a00000;
+  --t-suit-clubs: #111;
+  --t-suit-spades: #111;
+
+  /* The components name their faces inline; a look restates them. */
+  body, #root, button, [style*='Outfit'], [style*='JetBrains'] { font-family: 'EB Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif !important; }
+  [style*='JetBrains'] { font-variant-numeric: tabular-nums lining-nums; }
+  body { font-size: 106%; }
+
   /* The hand so far as a sparkline, in place of the pip row. */
   .t-pip-row { display: none; }
   .t-spark { display: inline-flex; align-items: center; gap: 2px; height: 28px; }
-  .t-spark i { width: 6px; height: 2px; background: var(--t-border-strong); }
-  .t-spark i[data-w] { height: 12px; }
+  .t-spark i { width: 6px; height: 1px; background: var(--t-border-strong); }
+  .t-spark i[data-w] { height: 12px; width: 3px; margin-inline: 1.5px; }
   .t-spark i[data-w='u'] { background: var(--t-gold-bright); translate: 0 -6px; }
-  .t-spark i[data-w='d'] { background: var(--t-text-muted); translate: 0 6px; }
+  .t-spark i[data-w='d'] { background: var(--t-text); translate: 0 6px; }
 
-  .t-goal-bar, .t-pod, :is(.t-log, .t-log-sheet) .rounded-xl {
+  .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button {
     background: none !important;
     border-color: transparent !important;
     border-radius: 0 !important;
     box-shadow: none !important;
   }
-  .t-goal-bar { border-bottom-color: var(--t-border-mid) !important; padding-inline: 4px; }
-  .t-goal-bar h2 { font: italic 500 clamp(1.3rem, 1rem + 1.4vw, 1.9rem) / 1.1 'Cormorant Garamond', serif; }
-  .t-pod[data-active] { box-shadow: inset 0 -2px var(--t-gold-bright) !important; }
-  .t-seat-chip { background: none !important; border: 0 !important; padding: 0 !important; }
-  .t-cards-left { background: none !important; border-color: var(--t-border-mid) !important; }
-  .t-felt {
-    border-color: transparent !important;
-    box-shadow: none !important;
-    background: radial-gradient(ellipse at 50% 48%, var(--t-felt-1), transparent 68%) !important;
-  }
-  .t-fan {
+  .t-goal-bar { border-bottom: 1px solid var(--t-text) !important; padding-inline: 2px; }
+  .t-goal-bar h2 { font: italic 400 clamp(1.5rem, 1.1rem + 1.6vw, 2.3rem) / 1.1 'Cormorant Garamond', Georgia, serif; }
+  /* No pills: the turn, the trump and the moment are words, set in red. */
+  .t-goal-bar :is([role='status'], .rounded-full, .rounded-lg) {
     background: none !important;
-    border-width: 2px 0 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    color: var(--t-gold-bright) !important;
+    font-style: italic;
+    font-weight: 400;
   }
-  header button { border-color: transparent !important; }
-  [role='dialog'] { border-color: var(--t-border-mid) !important; border-radius: 2px !important; box-shadow: none !important; }
-}
-
-/* LEDGER — Tufte's table: the log is ruled plain type; each number once. */
-[data-look='ledger'] {
+  .t-pod { border-top: 1px solid var(--t-border-mid) !important; font-variant-caps: small-caps; letter-spacing: 0.03em; }
+  .t-pod[data-active] { border-top: 3px solid var(--t-gold-bright) !important; }
+  .t-seat-chip { background: none !important; border: 0 !important; padding: 0 !important; font-variant-caps: small-caps; }
+  .t-cards-left { background: none !important; border: 0 !important; }
+  .t-fan { border-top: 1px solid var(--t-text) !important; }
   .t-score-tag, .t-keys { display: none; }
-  :is(.t-log, .t-log-sheet) .rounded-xl { padding-inline: 0 !important; }
-  :is(.t-log, .t-log-sheet) .rounded-xl + .rounded-xl { border-top-color: var(--t-border-soft) !important; }
+  :is(.t-log, .t-log-sheet) .rounded-xl { padding-inline: 0 !important; border-top: 1px solid var(--t-border-mid) !important; }
+  :is(.t-log, .t-log-sheet) :is(h3, h4, summary) { font-variant-caps: small-caps; letter-spacing: 0.06em; color: var(--t-gold-bright) !important; }
+  [role='dialog'] { border: 1px solid var(--t-text) !important; border-radius: 0 !important; box-shadow: 8px 8px 0 var(--t-border-soft) !important; }
+
+  /* Bids and counts are figures, not badges. */
+  :is(.t-pod, .t-felt-south) .rounded-sm:not(.t-seat-chip) { background: none !important; border: 0 !important; padding: 0 !important; letter-spacing: 0 !important; }
+  :is(.t-pod, .t-felt-south) .rounded-sm:not(.t-seat-chip, [style*='--t-red']) { color: var(--t-text) !important; }
+  /* A decision is a ruled box on the page; a notice is a line of italic. */
+  :is(.t-felt-trick, .t-fan-dock) .rounded-xl { background: var(--t-bg) !important; border: 1px solid var(--t-text) !important; border-radius: 0 !important; box-shadow: none !important; }
+  :is(.t-felt-trick, .t-fan-dock) .rounded-xl button { border-radius: 0 !important; }
+  .t-notice { background: none !important; border-width: 0 0 1px !important; border-radius: 0 !important; font-style: italic; padding-inline: 2px !important; }
 }
 
-/* COMPASS — Bauhaus: flat planes, a round table, the seats at its edge, square corners. */
-[data-look='compass'] {
-  .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button, [role='dialog'] {
+/* COMPASS — Bauhaus: cream paper, black blocks, red, yellow and blue; a red
+   disc for a table, a seat to each primary, square corners, capitals. */
+html[data-look='compass'] {
+  --t-bg: #f1ead8;
+  --t-modal-bg: #f1ead8;
+  --t-modal-backdrop: rgba(17, 17, 17, 0.6);
+  --t-panel: transparent;
+  --t-panel-soft: transparent;
+  --t-hand-bar: transparent;
+  --t-text: #111;
+  --t-text-2: #1c1c1c;
+  --t-text-3: #333;
+  --t-text-muted: #55514a;
+  --t-gold: #1b4a9c;
+  --t-gold-bright: #c8201a;
+  --t-gold-mid: #111;
+  --t-border-soft: rgba(17, 17, 17, 0.14);
+  --t-border-mid: rgba(17, 17, 17, 0.45);
+  --t-border-strong: #111;
+  --t-felt-1: #d5281b;
+  --t-felt-2: transparent;
+  --t-felt-3: transparent;
+  --t-felt-shadow: transparent;
+  --t-felt-border: transparent;
+  --t-red: #c8201a;
+  --t-suit-hearts: #c8201a;
+  --t-suit-diamonds: #b06a00;
+  --t-suit-clubs: #1b6a3c;
+  --t-suit-spades: #1b4a9c;
+
+  body, #root, button, [style*='Outfit'], [style*='Cormorant'] { font-family: Futura, Jost, 'Century Gothic', Outfit, sans-serif !important; font-style: normal !important; }
+  button, .rounded-xl, .rounded-lg, .rounded-full, .rounded-sm { border-radius: 0 !important; }
+  /* The paper carries the school's shapes: a blue quarter, a yellow bar. */
+  #root {
+    background:
+      radial-gradient(circle at 0 100%, #1b4a9c 0 190px, transparent 191px),
+      linear-gradient(135deg, transparent 0 calc(100% - 150px), #f2b705 calc(100% - 150px) calc(100% - 96px), transparent calc(100% - 96px)),
+      var(--t-bg);
+  }
+
+  .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button, [role='dialog'], .t-goal-bar * {
     border-radius: 0 !important;
     box-shadow: none !important;
   }
-  [role='dialog'] { border-width: 0 0 0 6px !important; border-color: var(--t-gold-bright) !important; }
-  .t-goal-bar { background: none !important; border-width: 0 0 0 6px !important; border-color: var(--t-gold-bright) !important; }
-  .t-goal-bar h2 { text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; }
-  .t-goal-bar [role='status'] { border-radius: 0; }
+  [role='dialog'] { border: 3px solid #111 !important; box-shadow: 12px 12px 0 #c8201a !important; }
+  [role='dialog'] h2 { text-transform: uppercase; letter-spacing: 0.06em; }
+  /* The goal bar is a black block with a red end; its text is paper, its pill yellow. */
+  .t-goal-bar {
+    --t-text: #f1ead8;
+    --t-text-2: #e4dcc6;
+    --t-text-muted: #c9c1ab;
+    --t-gold-bright: #f2b705;
+    --t-bg: #111;
+    --t-border-mid: #f1ead8;
+    background: #111 !important;
+    border-width: 0 0 0 18px !important;
+    border-style: solid !important;
+    border-color: #c8201a !important;
+  }
+  .t-goal-bar h2 { text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }
   .t-felt { background: none !important; border-color: transparent !important; }
-  /* The table is a disc; the cards in play sit on it, the seats against it. */
+  /* The table is a red disc, ringed in black, a yellow one behind it. */
   .t-felt-trick::before {
     content: '';
     position: absolute;
-    top: 0;
-    bottom: 0;
+    top: 6px;
+    bottom: 6px;
     left: 50%;
     translate: -50%;
     aspect-ratio: 1;
     max-width: 100%;
     border-radius: 50%;
     background: var(--t-felt-1);
-    border: 1px solid var(--t-border-mid);
+    border: 5px solid #111;
+    box-shadow: 22px 18px 0 -4px #f2b705;
   }
   .t-felt-deciding .t-felt-trick::before { display: none; }
+  /* Seats are black blocks, each with its primary; the one to act turns yellow. */
   .t-pod {
-    background: var(--t-panel) !important;
-    border-width: 0 0 0 4px !important;
-    border-color: var(--t-border-strong) !important;
+    --t-text: #f1ead8;
+    --t-text-2: #e4dcc6;
+    --t-text-3: #d6ceb8;
+    --t-text-muted: #c9c1ab;
+    --t-gold: #f2b705;
+    --t-gold-bright: #f2b705;
+    --t-border-mid: rgba(241, 234, 216, 0.4);
+    background: #111 !important;
+    border-width: 0 0 0 12px !important;
+    border-style: solid !important;
+    border-color: #c8201a !important;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
   }
-  .t-pod[data-active] { border-color: var(--t-gold-bright) !important; background: var(--t-border-soft) !important; }
-  .t-seat-chip { background: var(--t-gold-bright) !important; color: var(--t-bg) !important; border: 0 !important; border-radius: 0; padding: 3px 6px !important; }
+  .t-felt-west .t-pod { border-color: #f2b705 !important; }
+  .t-felt-east .t-pod { border-color: #1b4a9c !important; }
+  .t-pod[data-active] {
+    --t-text: #111;
+    --t-text-2: #111;
+    --t-text-3: #222;
+    --t-text-muted: #333;
+    --t-gold: #111;
+    --t-gold-bright: #111;
+    background: #f2b705 !important;
+    border-color: #111 !important;
+  }
+  .t-seat-chip { background: #1b4a9c !important; color: #f1ead8 !important; border: 0 !important; padding: 4px 8px !important; }
   .t-score-tag, .t-keys { display: none; }
-  .t-fan { background: none !important; border-width: 4px 0 0 !important; }
-  :is(.t-log, .t-log-sheet) .rounded-xl { background: none !important; border-width: 2px 0 0 !important; border-color: var(--t-border-strong) !important; padding-inline: 2px !important; }
+  .t-fan { background: none !important; border-width: 6px 0 0 !important; border-style: solid !important; border-color: #111 !important; }
+  :is(.t-log, .t-log-sheet) .rounded-xl { background: var(--t-bg) !important; border-width: 5px 0 0 !important; border-style: solid !important; border-color: #111 !important; padding-inline: 4px !important; }
+  :is(.t-log, .t-log-sheet) .rounded-xl:nth-child(3n + 2) { border-color: #c8201a !important; }
+  :is(.t-log, .t-log-sheet) .rounded-xl:nth-child(3n) { border-color: #1b4a9c !important; }
+  :is(.t-log, .t-log-sheet) :is(h3, h4, summary) { text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
+
+  .t-pod { --t-red: #ff9a8f; }
+  .t-pod[data-active] { --t-red: #8a0f0a; --t-border-mid: rgba(17, 17, 17, 0.5); --t-border-soft: rgba(17, 17, 17, 0.12); }
+  .t-pod .rounded-sm:not(.t-seat-chip) { background: none !important; }
+  /* Words on the disc are paper; a decision is a paper block with a blue shadow. */
+  .t-felt-trick { --t-gold-bright: #f1ead8; --t-gold: #f1ead8; --t-text-muted: #f1ead8; }
+  .t-felt-deciding .t-felt-trick, :is(.t-felt-trick, .t-fan-dock) .rounded-xl { --t-gold-bright: #c8201a; --t-gold: #1b4a9c; --t-text-muted: #55514a; }
+  :is(.t-felt-trick, .t-fan-dock) .rounded-xl { background: var(--t-bg) !important; border: 3px solid #111 !important; box-shadow: 9px 9px 0 #1b4a9c !important; }
+  :is(.t-felt-trick, .t-fan-dock) .rounded-xl button { border-width: 2px; font-weight: 700; }
+  .t-notice { --t-text: #111; --t-gold-bright: #111; --t-bg: #f2b705; --t-gold: #111; --t-border-mid: #111; background: #f2b705 !important; border: 0 !important; color: #111 !important; font-weight: 600; }
+}
+
+/* THEATRE — the card parlor after hours: oxblood walls, green baize in a brass
+   rail, the muted post horn in the cloth, a marquee for the goal, brass plaques. */
+html[data-look='theatre'] {
+  --t-bg: #16050a;
+  --t-modal-bg: #2a0b14;
+  --t-modal-backdrop: rgba(8, 0, 2, 0.85);
+  --t-panel: rgba(58, 14, 26, 0.85);
+  --t-panel-soft: rgba(58, 14, 26, 0.6);
+  --t-hand-bar: rgba(255, 224, 138, 0.04);
+  --t-text: #fdf3d7;
+  --t-text-2: #f0e2bd;
+  --t-text-3: #dccb9f;
+  --t-text-muted: #c4ae82;
+  --t-gold: #d4af5a;
+  --t-gold-bright: #ffe08a;
+  --t-gold-mid: #ecc766;
+  --t-border-soft: rgba(212, 175, 90, 0.2);
+  --t-border-mid: rgba(212, 175, 90, 0.42);
+  --t-border-strong: rgba(212, 175, 90, 0.75);
+  --t-felt-1: #2f8f5e;
+  --t-felt-2: #1a5c3c;
+  --t-felt-3: #0b3120;
+  --t-felt-shadow: rgba(0, 0, 0, 0.6);
+  --t-felt-border: #d4af5a;
+
+  /* Damask on the walls, a lamp over the table. */
+  #root {
+    background:
+      radial-gradient(ellipse 70% 55% at 50% 0, rgba(255, 214, 140, 0.16), transparent 70%),
+      radial-gradient(circle at 50% 50%, rgba(212, 175, 90, 0.09) 0 7px, transparent 8px) 0 0 / 44px 44px,
+      radial-gradient(circle at 50% 50%, rgba(212, 175, 90, 0.06) 0 3px, transparent 4px) 22px 22px / 44px 44px,
+      linear-gradient(#2a0911, #16050a);
+  }
+  .t-pip-row { display: flex; }
+  /* The marquee: bulbs round the goal. */
+  .t-goal-bar {
+    background: linear-gradient(#3d0d1a, #24070f) !important;
+    border: 4px dotted var(--t-gold-bright) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 0 0 3px #24070f, 0 0 22px rgba(255, 214, 140, 0.25) !important;
+    padding-block: 10px;
+  }
+  .t-goal-bar h2 { font: italic 600 clamp(1.5rem, 1.1rem + 1.6vw, 2.3rem) / 1.1 'Cormorant Garamond', serif; color: var(--t-gold-bright) !important; text-shadow: 0 0 14px rgba(255, 214, 140, 0.45); }
+  /* Baize in a brass and mahogany rail, the horn woven into the cloth. */
+  .t-felt {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='%23ffe08a' fill-opacity='.13'%3E%3Cpath d='M12 32Q12 18 26 18L42 18Q56 18 56 30L56 36Q56 42 50 42L44 42L44 36L50 36L50 30Q50 24 42 24L26 24Q18 24 18 32Q18 40 26 40L32 40L32 46L26 46Q12 46 12 32Z'/%3E%3Crect x='36' y='14' width='4' height='34' transform='rotate(35 38 31)'/%3E%3Ccircle cx='14' cy='32' r='3'/%3E%3C/g%3E%3C/svg%3E") center / auto 62% no-repeat,
+      repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 5px),
+      radial-gradient(ellipse at 50% 40%, var(--t-felt-1), var(--t-felt-2) 62%, var(--t-felt-3)) !important;
+    border: 3px solid #e6c670 !important;
+    border-radius: 26px !important;
+    box-shadow: 0 0 0 9px #4a2412, 0 0 0 11px #a8823a, 0 14px 30px rgba(0, 0, 0, 0.6), inset 0 0 90px rgba(0, 0, 0, 0.55) !important;
+    margin: 12px;
+  }
+  /* Seats are brass plaques, engraved dark; the one to act is lit. */
+  .t-pod {
+    --t-text: #2a1206;
+    --t-text-2: #3a1c0a;
+    --t-text-3: #4a2812;
+    --t-text-muted: #5a3716;
+    --t-gold: #4a2412;
+    --t-gold-bright: #6b1020;
+    --t-border-mid: rgba(42, 18, 6, 0.4);
+    background: linear-gradient(160deg, #f3dc9a, #c9a24e 55%, #a37c30) !important;
+    border: 1px solid #6b4a16 !important;
+    border-radius: 4px !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 3px 8px rgba(0, 0, 0, 0.5) !important;
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 600;
+  }
+  .t-pod[data-active] { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 0 0 3px #ffe08a, 0 0 26px rgba(255, 224, 138, 0.8) !important; }
+  .t-seat-chip { background: linear-gradient(160deg, #f3dc9a, #c9a24e) !important; color: #2a1206 !important; border: 1px solid #6b4a16 !important; font-family: 'Cormorant Garamond', serif; }
+  /* The hand rests on the rail. */
+  .t-fan {
+    background: linear-gradient(#5a2c16, #2e140a) !important;
+    border: 0 !important;
+    border-top: 3px solid #e6c670 !important;
+    border-radius: 0 !important;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.5) !important;
+  }
+  [role='dialog'] { border: 3px double var(--t-gold) !important; border-radius: 10px !important; box-shadow: 0 0 0 6px #2a0b14, 0 0 0 7px var(--t-gold), 0 30px 60px rgba(0, 0, 0, 0.7) !important; }
+  [role='dialog'] h2 { font-family: 'Cormorant Garamond', serif; font-style: italic; color: var(--t-gold-bright); }
+
+  .t-pod { --t-red: #8a0f1c; --t-border-soft: rgba(42, 18, 6, 0.1); }
+  /* A decision is a velvet card with a gilt edge. */
+  :is(.t-felt-trick, .t-fan-dock) .rounded-xl {
+    background: linear-gradient(#45101e, #26080f) !important;
+    border: 2px solid var(--t-gold) !important;
+    box-shadow: 0 0 0 4px #26080f, 0 0 0 5px rgba(212, 175, 90, 0.5), 0 14px 30px rgba(0, 0, 0, 0.6) !important;
+  }
+  .t-notice { border-style: double !important; border-width: 3px !important; border-radius: 8px !important; }
 }
 
 /* The layouts: a wide screen (a desktop, a tablet on its side). */

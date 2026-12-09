@@ -84,6 +84,8 @@ export default defineConfig({
     // Baselines (lines / branches): bots 95.9 / 86.1, core 89.3 / 77.8,
     // games 100 / 89.1, modules 99.4 / 87.3, server 91.9 / 86.3,
     // ui 76.9 / 62.7, wire 96.2 / 91.2, worker 95.0 / 83.1.
+    // Writes worker/src/dds.wasm before any file is loaded (tests/globalSetup.ts).
+    globalSetup: ['tests/globalSetup.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}', 'worker/src/**/*.ts'],

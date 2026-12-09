@@ -72,7 +72,7 @@ export function VisualTab({
         />
       </Row>
       <p className="m-0 text-sm" style={{ color: 'var(--t-text-muted)' }}>
-        Ledger: plain type, no frames. Compass: flat, a round table. Theatre: the table alone, larger on a wide screen.
+        Ledger: paper, ink, one red. Compass: Bauhaus primaries. Theatre: baize and brass. Each has its own colours.
       </p>
       <Toggle label="Reduce motion" value={reducedMotion} onChange={onChangeReducedMotion} />
       <Row label="Table help (this game)">
