@@ -9,18 +9,23 @@
 // the two globals it dresses for the glue's environment probe (`process.type`,
 // `location`) are put back, also when the load fails.
 
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const wasm = vi.hoisted(() => ({ fail: false }));
 
 vi.mock('../../worker/src/dds.wasm', async () => {
-  const root = resolve(import.meta.dirname, '../..');
-  execFileSync(process.execPath, [resolve(root, 'bin/extract-dds-wasm.mjs')], { stdio: 'pipe' });
-  const module = await WebAssembly.compile(readFileSync(resolve(root, 'worker/src/dds.wasm')));
-  return { default: module };
+  // Node's own modules by a computed name: this file typechecks under the
+  // Worker's tsconfig (workers-types, no Node types), as every test here does.
+  const node = (name: string): string => `node:${name}`;
+  const { execFileSync } = (await import(/* @vite-ignore */ node('child_process'))) as {
+    execFileSync(file: string, args: readonly string[], options: { stdio: 'pipe' }): unknown;
+  };
+  const { readFileSync } = (await import(/* @vite-ignore */ node('fs'))) as { readFileSync(path: string): Uint8Array<ArrayBuffer> };
+  const at = (path: string): string => decodeURIComponent(new URL(path, (import.meta as unknown as { url: string }).url).pathname);
+  execFileSync((globalThis as unknown as { process: { execPath: string } }).process.execPath, [at('../../bin/extract-dds-wasm.mjs')], { stdio: 'pipe' });
+  // workers-types declares Module without a constructor: a Worker may not compile bytes. Node may.
+  const Compile = WebAssembly.Module as unknown as new (bytes: Uint8Array) => WebAssembly.Module;
+  return { default: new Compile(readFileSync(at('../../worker/src/dds.wasm'))) };
 });
 
 vi.mock('bridge-dds/dist/lib/dds', async (original) => {
