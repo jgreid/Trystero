@@ -4,6 +4,7 @@
 // card count and the match score drop out (`.t-hide-phone`): West and East sit
 // side by side above the trick area.
 
+import { portraitHue } from '../data/rivals.js';
 import type { SeatPosition } from '../data/seatPosition.js';
 import type { CSSProperties, ReactNode } from 'react';
 import type { SeatPresence } from '../../wire/types.js';
@@ -92,6 +93,7 @@ function VerticalPanel({
     >
       <div className="flex min-w-0 items-baseline gap-1.5">
         {seatLabel && <SeatChip label={seatLabel} />}
+        <Face name={name} />
         <span
           className="min-w-0 flex-1 truncate text-xl leading-tight"
           style={{
@@ -152,6 +154,7 @@ function HorizontalPanel({
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
         <div className="flex min-w-0 items-baseline gap-1.5">
           {seatLabel && <SeatChip label={seatLabel} />}
+        <Face name={name} />
           <span
             className="truncate text-2xl leading-tight"
             style={{
@@ -188,6 +191,20 @@ function HorizontalPanel({
 }
 
 /** The seat's name; a button that opens the seat card when the table offers one. */
+/** The seat's face: its initial on a disc of its own colour (the seat card's portrait, small). */
+function Face({ name }: { readonly name: string }) {
+  const hue = portraitHue(name);
+  return (
+    <span
+      aria-hidden="true"
+      className="t-face flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-full text-base italic"
+      style={{ background: `hsl(${hue} 35% 22%)`, border: `1px solid hsl(${hue} 45% 55%)`, color: `hsl(${hue} 70% 82%)`, fontFamily: 'Cormorant Garamond, serif', fontWeight: 600 }}
+    >
+      {name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
 function SeatName({ name, onOpen }: { readonly name: string; readonly onOpen: (() => void) | undefined }) {
   if (!onOpen) return <>{name}</>;
   return (

@@ -9,6 +9,41 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### Things to look at, not only to read (2026-12-10)
+
+Playtest: "make sure that the screens are as fun and easy to engage with as
+possible". Played through as a tester, the flat spots were a home screen of
+twenty text tiles, a hand summary that was only numbers, seats with no faces
+and a match that ended without a moment.
+
+- **The hand as a picture** (`HandPicture`, in the summary's chunk). The
+  summary opens with a ribbon of the hand's tricks in the order played, filled
+  for the ones your side won, and a race bar for each side (each player
+  without partnerships) toward the match target, with this hand's gain drawn
+  brighter and growing in; a loss is drawn red. It reads partnerships, the
+  target and score direction from the `GameDef`, never a game id.
+- **A card for every game.** Each home tile carries the game's emblem as a
+  small tilted card (Hearts its heart, Euchre its bower, Ninety-Nine its
+  number) that straightens when pointed at. From tablet width up, "Learn"
+  runs under the tile so the text keeps its width.
+- **Faces on the seats.** Each seat shows the disc from its seat card (the
+  initial in that player's own colour); the seat on turn wears a gold ring.
+- **Tricks as marks.** The scores table draws one mark a trick beside each
+  count.
+- **A winner's moment.** When you win the match the heading is set large in
+  gold and the four suits rain down once over the summary (index-derived
+  positions, no random numbers; stilled by reduce-motion).
+- **Fix: a saved table look no longer flashes in.** Its stylesheet now loads
+  before the first render (`main.tsx`). Loaded after, the page was drawn as
+  the standing table and then changed palette and type size, the seats easing
+  to their new size over 300 ms. That easing is what made
+  "Theatre on an iPad: pointing at Pass does not move it" fail now and then.
+- Budgets: the hand summary chunk is 9.2 KB gzipped (budget 9 → 9.5); the
+  stylesheet is at 9.98 of 10 KB.
+
+Tests: `fiveHundredSummary.test.tsx` (the race bars, the trick ribbon),
+`home.test.tsx` (an emblem on every tile).
+
 - **Bridge: 2♦ over a strong 2♣ is the negative reply (0–7 HCP).** It was a
   waiting bid of any strength, so the opener never learned whether partner
   held nothing or twelve, and the follow-ups explained themselves badly: a

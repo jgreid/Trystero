@@ -42,10 +42,18 @@ if (saved?.look) document.documentElement.dataset.look = saved.look;
 const rootEl = document.getElementById('root');
 if (!rootEl) throw new Error('#root not found');
 
-createRoot(rootEl).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </StrictMode>,
-);
+const start = () =>
+  createRoot(rootEl).render(
+    <StrictMode>
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+// A saved table look: its stylesheet (a lazy chunk) is in place before the
+// first render. Loaded after it, the page was drawn as the standing table and
+// then changed palette, type size and seat sizes in front of the player, the
+// seats easing to their new size over 300 ms (which also moved a bid button
+// under a pointer in e2e/smoke.spec.ts when the timing fell that way).
+if (saved?.look) void import('./styles/looks.css').then(start, start);
+else start();

@@ -71,6 +71,12 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
                 {playerNames[seat]}
               </td>
               <td className="px-2 text-right text-lg font-bold" style={{ color: tricks[seat] > 0 ? 'var(--t-gold-bright)' : 'var(--t-text)' }}>
+                {/* One mark a trick: the hand's standing reads as four bars, not four digits. */}
+                <span aria-hidden="true" className="mr-2 inline-flex gap-0.5 align-middle">
+                  {Array.from({ length: tricks[seat] }, (_, i) => (
+                    <span key={i} className="t-trick-pip inline-block h-3 w-1.5 rounded-sm" style={{ background: 'var(--t-gold)' }} />
+                  ))}
+                </span>
                 {tricks[seat]}
               </td>
               <td className="text-right" style={{ color: 'var(--t-text-2)' }}>
