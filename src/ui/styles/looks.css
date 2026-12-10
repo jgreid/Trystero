@@ -318,13 +318,6 @@ html[data-look='theatre'] {
 @media (min-width: 1024px) and (min-height: 520px) {
   [data-look='ledger'] .t-log { border-left: 1px solid var(--t-border-soft); padding-left: 14px; }
 
-  /* The hand runs the full width of the window, under the table and the log;
-     it gives a decision room on a short screen. */
-  :is([data-look='compass'], [data-look='theatre']) {
-    .t-fan { --t-card-w: clamp(46px, min((min(100vw, 1500px) - 130px) / 13, 12dvh), 104px); }
-    .t-layout:has(.t-felt-deciding) .t-fan { --t-card-w: clamp(46px, min((min(100vw, 1500px) - 130px) / 13, 8.5dvh), 104px); }
-  }
-
   /* THEATRE — the table alone, large; the log waits in a drawer (Scores). */
   [data-look='theatre'] {
     font-size: 112.5%;
@@ -333,17 +326,9 @@ html[data-look='theatre'] {
     .t-log-btn { display: inline; }
     .t-log-wrap { display: flex; flex-direction: row; justify-content: flex-end; }
     .t-log-sheet { width: 420px; height: 100%; max-height: none; border-radius: 0 !important; }
-    .t-felt-trick > * { --t-card-h: clamp(62px, 50cqh - 56px, 150px); }
   }
 
   [data-look='compass'] {
-    .t-layout { grid-template-rows: auto minmax(0, 1fr); grid-auto-rows: auto; row-gap: 6px; }
-    .t-layout > main { display: contents; }
-    .t-layout > main > * { grid-column: 1 / -1; }
-    .t-layout > main > .t-felt { grid-area: 2 / 1; }
-    .t-log { grid-area: 2 / 2; }
-    .t-goal-bar, .t-fan-dock { margin: 0; }
-    .t-felt { grid-template-columns: minmax(150px, 1fr) clamp(300px, 46dvh, 560px) minmax(150px, 1fr); }
-    .t-felt-trick > * { --t-reach: max(120px, var(--t-card-w) * 1.9); }
+    .t-felt { grid-template-columns: minmax(150px, 1fr) clamp(300px, 62dvh, 720px) minmax(150px, 1fr); }
   }
 }

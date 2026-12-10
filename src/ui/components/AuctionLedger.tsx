@@ -162,10 +162,10 @@ export function AuctionLedger({
               return (
                 <div
                   key={key}
-                  className={`rounded-sm py-1 text-center text-xs ${awaitingHere ? 'animate-pulse' : ''}`}
-                  style={{ color: 'var(--t-text-muted)' }}
+                  className={`rounded-sm py-1 text-center text-base font-semibold ${awaitingHere ? 'animate-pulse' : ''}`}
+                  style={{ color: 'var(--t-gold-bright)' }}
                 >
-                  {awaitingHere ? '…' : ''}
+                  {awaitingHere ? '?' : ''}
                 </div>
               );
             }
@@ -178,7 +178,7 @@ export function AuctionLedger({
               <button
                 key={key}
                 type="button"
-                className="relative rounded-sm py-1 text-center text-xs font-semibold"
+                className="relative rounded-sm py-1 text-center text-base font-semibold"
                 aria-label={`${seatLetter} ${lbl.text}${alert ? ', alerted' : ''}: ${meaning?.text ?? ''}`}
                 aria-pressed={pickedValid === idx}
                 title={meaning?.text}
@@ -234,8 +234,8 @@ export function AuctionLedger({
       )}
 
       <div
-        className="mt-2 text-xs"
-        style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
+        className="mt-2 text-sm font-semibold"
+        style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
       >
         {captionFor(calls, contract, complete, toCall, playerNames, bidLabel, contractLabel)}
       </div>

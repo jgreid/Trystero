@@ -29,6 +29,7 @@ import { GoalBar } from './GoalBar.js';
 import { winningSeat } from '../data/playHints.js';
 import type { Density } from '../data/persistence.js';
 import { goalLine, seatStat, type GoalInput } from '../data/goalLine.js';
+import { callLabel } from '../data/auctionLedger.js';
 import { DummyHand } from './DummyHand.js';
 import { MiniCard } from './MiniCard.js';
 import type { Speech } from './SpeechBubble.js';
@@ -168,8 +169,34 @@ export function Table({
     hiddenBid: secret,
     ...(target !== undefined ? { match: { scores, target } } : {}),
   };
+  // During an auction a seat says what it has called, latest call largest, and
+  // the seat on turn says so: the whole auction reads off the table.
+  const auction = hand.phase.kind === 'auction' ? hand.phase : null;
   const statFor = (s: SeatIndex, position: SeatPosition): ReactNode =>
-    hasBidding ? (
+    auction ? (
+      <span className="t-calls flex flex-wrap items-baseline gap-x-2 font-semibold" style={{ fontFamily: 'Outfit, sans-serif' }}>
+        {auction.calls
+          .filter((c) => c.seat === s)
+          .map((c, i, mine) => {
+            const l = callLabel(c.call, GAMES[gameId].auction?.bidLabel);
+            const last = i === mine.length - 1;
+            return (
+              <span
+                key={i}
+                className={last ? 'text-xl' : 'text-sm'}
+                style={{ color: !last || l.kind === 'pass' ? 'var(--t-text-2)' : l.red ? 'var(--t-red)' : 'var(--t-gold-bright)' }}
+              >
+                {l.text}
+              </span>
+            );
+          })}
+        {auction.toCall === s && (
+          <span className="animate-pulse text-base" style={{ color: 'var(--t-gold-bright)' }}>
+            {s === viewerSeat ? 'your bid' : 'bidding…'}
+          </span>
+        )}
+      </span>
+    ) : hasBidding ? (
       <BidBadge bid={shownBids[s] ?? null} tricks={tricksWon[s]} variant={position === 'west' || position === 'east' ? 'compact' : 'wide'} {...bidFlags(s)} />
     ) : (
       <StatText text={seatStat(goal, s)} lit={GAMES[gameId].lowScoreWins ? false : tricksWon[s] > 0} />
@@ -264,7 +291,7 @@ export function Table({
       tricks={Math.max(...handCounts) + hand.completedTricks.length}
     />
     <section
-      className={`t-felt relative${decision != null ? ' t-felt-deciding' : ''}${sideDummy ? ' t-felt-side-dummy' : ''}`}
+      className={`t-felt relative${decision != null ? ' t-felt-deciding' : ''}${auction ? ' t-felt-auction' : ''}${sideDummy ? ' t-felt-side-dummy' : ''}`}
       style={{
         background:
           'radial-gradient(circle at 50% 35%, var(--t-felt-1), var(--t-felt-2) 60%, var(--t-felt-3) 100%)',

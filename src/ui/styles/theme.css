@@ -266,6 +266,8 @@ body {
   .t-fan {
     --t-card-w: clamp(46px, calc((100vw - 140px) / var(--t-fan-n, 13)), 72px);
     --t-card-h: calc(var(--t-card-w) * 1.39);
+  }
+  .t-fan, .t-felt-trick > * {
     --t-card-rank: calc(var(--t-card-w) * 0.44);
     --t-card-sym: calc(var(--t-card-w) * 0.58);
   }
@@ -317,6 +319,8 @@ body {
     flex-direction: column;
     height: 100dvh;
     min-height: 0;
+    /* A wide monitor is used to its edges: the cards take the room. */
+    max-width: 1840px;
     padding-block: 8px;
     overflow: hidden;
   }
@@ -326,10 +330,14 @@ body {
   @media (pointer: fine) {
     .t-shell header button, .t-notice button { min-height: 34px; }
   }
-  .t-layout { flex: 1; min-height: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(--t-log-w); }
-  .t-layout > main { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
-  .t-layout > aside { min-height: 0; overflow-y: auto; }
-  .t-goal-bar { margin-bottom: 6px; padding-block: 5px; }
+  /* Rows: the goal, then the table beside the log, then the hand; the goal
+     and the hand run the full width, so thirteen big cards fit in one row. */
+  .t-layout { flex: 1; min-height: 0; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) var(--t-log-w); grid-auto-rows: auto; row-gap: 6px; }
+  .t-layout > main { display: contents; }
+  .t-layout > main > * { grid-column: 1 / -1; }
+  .t-layout > main > .t-felt { grid-area: 2 / 1; }
+  .t-layout > aside { grid-area: 2 / 2; min-height: 0; overflow-y: auto; }
+  .t-goal-bar { margin: 0; padding-block: 5px; }
   .t-goal-main { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 16px; }
   .t-goal-facts { margin-top: 0; }
   .t-felt, .t-felt.t-felt-deciding, .t-felt.t-felt-side-dummy {
@@ -337,16 +345,16 @@ body {
     min-height: 0;
     gap: 8px;
     padding: 8px;
-    /* The seats stand next to the trick, not at the walls of a wide felt. */
-    grid-template-columns: minmax(150px, 1fr) minmax(0, 760px) minmax(150px, 1fr);
+    /* The seats stand next to the trick, not at the walls of a wide felt:
+       the middle column is only as wide as four big cards need. */
+    grid-template-columns: minmax(150px, 1fr) minmax(0, 640px) minmax(150px, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
   /* A decision on the felt takes the stage: the three seats line up above
      it and it has the full width. If it is taller than the room left (a
      first-run banner on a short screen), the table column scrolls. */
-  .t-felt.t-felt-deciding {
-    flex-basis: auto;
-    grid-template-rows: auto minmax(min-content, 1fr) auto;
+  .t-felt.t-felt-deciding { flex-basis: auto; grid-template-rows: auto minmax(min-content, 1fr) auto; }
+  .t-felt:is(.t-felt-deciding, .t-felt-auction) {
     grid-template-areas:
       'west  north east'
       'trick trick trick'
@@ -355,30 +363,123 @@ body {
   .t-felt-deciding .t-felt-west, .t-felt-deciding .t-felt-east { min-height: auto; }
   /* Before a card is played every seat holds a full hand and no tricks: the
      row says only what differs (a bid, a bid card). */
-  .t-felt-deciding :is(.t-cards-left, .t-score-tag) { display: none; }
   .t-felt:not(.t-felt-deciding) .t-felt-trick { container-type: size; }
   .t-felt-trick > * {
-    --t-card-h: clamp(62px, 50cqh - 56px, 128px);
+    --t-card-h: clamp(62px, min(50cqh - 40px, 40cqw), 260px);
     --t-card-w: calc(var(--t-card-h) / 1.39);
-    --t-card-rank: calc(var(--t-card-w) * 0.44);
-    --t-card-sym: calc(var(--t-card-w) * 0.58);
-    --t-reach: max(150px, var(--t-card-w) * 2.4);
+    --t-reach: calc(var(--t-card-w) * 1.6);
   }
   .t-turn { top: 50%; }
   .t-felt-west { align-items: flex-end; }
   .t-felt-east { align-items: flex-start; }
-  .t-felt-west > *, .t-felt-east > * { width: min(100%, 210px); }
-  .t-fan-dock { margin-top: 6px; gap: 6px; }
-  /* Thirteen in one row beside the log column, and never taller than a
-     seventh of the window. */
+  .t-felt-west > *, .t-felt-east > * { width: min(100%, 250px); }
+  /* The choice in front of you is the largest thing on the felt. */
+  @media (min-height: 860px) {
+    .t-felt-trick .rounded-xl { zoom: 1.25; }
+  }
+  .t-fan-dock { margin: 0; gap: 6px; }
+  /* Thirteen big cards in one row, the full width of the window; on a short
+     screen a decision on the felt is given room by a shorter hand. */
   .t-fan {
-    --t-card-w: clamp(46px, min((min(100vw, 1500px) - var(--t-log-w) - 130px) / var(--t-fan-n, 13), 10.5dvh), 96px);
+    --t-card-w: clamp(46px, min((min(100vw, 1840px) - 120px) / var(--t-fan-n, 13), var(--t-fan-max, 13dvh)), 136px);
     gap: 4px;
   }
+  /* A card changes size with the window, never as an animation. */
+  .t-fan > div { transition-property: transform, box-shadow, opacity; }
+  @media (max-height: 859px) {
+    .t-layout:has(.t-felt-deciding) .t-fan { --t-fan-max: 9dvh; }
+  }
 }
-@media (min-width: 1440px) and (min-height: 520px) {
-  :root { --t-log-w: 330px; }
+
+/* A large screen has room for larger type everywhere: every size is in rem. */
+@media (min-width: 1280px) and (min-height: 860px) {
+  :root { font-size: 112.5%; --t-log-w: 340px; }
 }
+@media (min-width: 1700px) and (min-height: 1000px) {
+  :root, html[data-look] { font-size: 125%; --t-log-w: 400px; }
+}
+
+/*
+ * Dialogs on a wide screen use it: the home screen shows every game at once,
+ * Settings and the hand summary set their content in two columns, so nothing
+ * that fits the window is behind a scroll bar. (The dialogs carry their phone
+ * widths inline, hence the !important.)
+ */
+@media (min-width: 1100px) {
+  [aria-label='Trystero — pick a game'] { max-width: 72rem !important; }
+  [aria-label='Games'] > .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  [aria-label$='— intro'] { max-width: 44rem !important; }
+  [aria-label='Settings'], [aria-label$=' complete'] { max-width: 66rem !important; }
+  [aria-label='Settings'] .min-h-\[280px\] > div, [aria-label$=' complete'] { columns: 2; column-gap: 40px; }
+  [aria-label='Settings'] .min-h-\[280px\] > div > *, [aria-label$=' complete'] > * { break-inside: avoid; }
+  [aria-label$=' complete'] > :is(:first-child, :last-child, .t-hand-story) { column-span: all; }
+  [aria-label$=' complete'] > details { break-before: column; }
+  [aria-label='Settings'] .grid > * { min-width: 0; }
+  [aria-label='Settings'] input { min-width: 0; }
+  /* The home screen's masthead and the daily board share one row. */
+  [aria-label='Trystero — pick a game'] { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 28px; align-items: center; }
+  [aria-label='Trystero — pick a game'] > * { grid-column: 1 / -1; }
+  [aria-label='Trystero — pick a game'] > .pr-10 { grid-area: 1 / 1; }
+  [aria-label='Trystero — pick a game'] > a { grid-area: 1 / 2; margin-right: 44px; }
+}
+@media (min-width: 1360px) {
+  [aria-label='Trystero — pick a game'] { max-width: 88rem !important; }
+  [aria-label='Games'] > .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+/*
+ * An upright tablet is one screen too. The felt takes the height the table
+ * used to leave empty below the hand, the cards in play grow with it, and the
+ * hand is two rows of big cards. Type is a step up, as on a large monitor.
+ */
+@media (min-width: 768px) and (max-width: 1023.98px) and (min-height: 900px) {
+  :root { font-size: 112.5%; }
+  .t-shell:has(.t-layout) { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  .t-layout { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .t-layout > main { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+  .t-felt, .t-felt.t-felt-side-dummy { flex: 1 0 auto; grid-template-rows: auto minmax(0, 1fr) auto; }
+  /* Through an auction the three seats stand in one row; a choice above the
+     hand is given room by a smaller hand. */
+  .t-felt-auction { grid-template-areas: 'west north east' 'trick trick trick' 'south south south'; }
+  @media (max-height: 1049px) {
+    main:has(.t-fan-dock .rounded-xl) .t-fan { --t-card-w: calc((100vw - 130px) / max(13, var(--t-fan-n, 13))); }
+    .t-fan-dock .rounded-xl { zoom: 1.1; }
+  }
+  .t-felt-trick { container-type: size; }
+  .t-felt-trick > * {
+    --t-card-h: clamp(80px, min(50cqh - 40px, 36cqw), 230px);
+    --t-card-w: calc(var(--t-card-h) / 1.39);
+    --t-reach: calc(var(--t-card-w) * 1.6);
+  }
+  .t-fan {
+    --t-card-w: clamp(46px, min((100vw - 96px) / max(7, var(--t-fan-n, 13) / 2 + 0.5), 9.5dvh), 112px);
+    gap: 4px;
+  }
+  .t-fan > div { transition-property: transform, box-shadow, opacity; }
+  .t-fan-dock { margin-top: 8px; gap: 8px; }
+  .t-fan-dock .rounded-xl { zoom: 1.3; }
+}
+/* Dialogs between a phone and a wide screen: three columns of games. */
+@media (min-width: 768px) and (max-width: 1099.98px) {
+  [aria-label='Trystero — pick a game'], [aria-label='Settings'], [aria-label$=' complete'], [aria-label$='— intro'] { max-width: 46rem !important; }
+  [aria-label='Games'] > .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* A phone held upright: the cards in play and the hand are as large as the
+   width allows, and the bid buttons are larger than a fingertip. */
+@media (max-width: 767.98px) and (min-height: 700px) {
+  /* The goal bar says whose turn it is; the felt is for the cards. */
+  .t-turn { display: none; }
+  .t-felt-trick { --t-card-w: 62px; --t-card-h: 86px; --t-card-rank: 27px; --t-card-sym: 35px; --t-reach: 112px; }
+  .t-fan {
+    --t-card-w: clamp(44px, (100vw - 58px) / 7, 66px);
+    --t-card-h: calc(var(--t-card-w) * 1.39);
+    --t-card-rank: calc(var(--t-card-w) * 0.44);
+    --t-card-sym: calc(var(--t-card-w) * 0.58);
+  }
+}
+
+/* Through an auction a seat says only what it has called. */
+.t-felt:is(.t-felt-deciding, .t-felt-auction) :is(.t-cards-left, .t-score-tag) { display: none; }
 
 /* Drawn only by the looks that ask for it (looks.css). */
 .t-spark { display: none; }

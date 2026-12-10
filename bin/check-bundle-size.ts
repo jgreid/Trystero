@@ -40,7 +40,9 @@ const BUDGETS: readonly Budget[] = [
   // before the daily streak on the home tile (2026-12-07), 65.3 after: 66.
   // ~60 KB once the hand summary became its own chunk (2026-12-07, below); the
   // budget stays at 66 for the games still to come.
-  { pattern: /^index-.*\.js$/, maxKbGz: 66, description: 'Main entry chunk (app code)' },
+  // 66.2 with each seat's calls on the table through an auction and the
+  // standing bid in the goal bar (2026-12-10): 67.
+  { pattern: /^index-.*\.js$/, maxKbGz: 67, description: 'Main entry chunk (app code)' },
   // The hand summary and every game's score breakdown: first needed when a
   // hand ends, fetched while the first hand is played. ~6.2 KB gz when it was
   // split out of the main chunk (2026-12-07); it grows a little with each game.
@@ -109,7 +111,11 @@ const BUDGETS: readonly Budget[] = [
   { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot|bidWhistBot|pinochleBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
   // 8.0 KB before the clarity pass of 2026-12-08, 8.5 after (a larger type
   // scale, the hand sized to one row, the dock sticky at every width): 9.
-  { pattern: /\.css$/, maxKbGz: 9, description: 'CSS bundle' },
+  // 9.4 after the big-cards pass of 2026-12-09 (the hand full width, type
+  // that scales with a large screen, a larger decision, wide dialogs): 9.5.
+  // 9.7 with the one-screen table on an upright tablet and the larger phone
+  // cards (2026-12-10): 10.
+  { pattern: /\.css$/, maxKbGz: 10, description: 'CSS bundle' },
   { pattern: /\.js$/, maxKbGz: 30, description: 'Other lazy chunks (catch-all)' },
 ];
 
