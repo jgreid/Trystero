@@ -66,7 +66,9 @@ export function DummyHand({
           className="text-xs font-semibold"
           style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' }}
         >
-          Dummy · {dummyName}
+          Dummy
+          {/* The seat above it carries the name; a phone has no room to say it twice. */}
+          <span className="t-hide-phone"> · {dummyName}</span>
         </span>
         {subLabel !== null && (
           <span className="text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' }}>

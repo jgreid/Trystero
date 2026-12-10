@@ -60,12 +60,13 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
     background: bg,
     border,
     fontFamily: 'Outfit, sans-serif',
-    letterSpacing: '0.06em',
+    // A compact badge sits in a half-width phone pod: no tracking, so "Bid 10 · 0 taken" fits at 18 px.
+    letterSpacing: variant === 'compact' ? '0' : '0.06em',
   };
 
   return (
     <span
-      className={`inline-flex items-baseline whitespace-nowrap rounded-sm py-0.5 text-base ${variant === 'compact' ? 'gap-1 px-1.5' : 'gap-1.5 px-2.5'}`}
+      className={`inline-flex items-baseline whitespace-nowrap rounded-sm py-0.5 text-base ${variant === 'compact' ? 'gap-1 px-1' : 'gap-1.5 px-2.5'}`}
       style={style}
     >
       <span className="font-semibold">Bid {bid}</span>
