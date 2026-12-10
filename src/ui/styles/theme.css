@@ -43,8 +43,6 @@
  * Trystero theme tokens. Night palette is the default; the `.theme-light`
  * class on the app root swaps to cream. Tokens are read by Tailwind via
  * arbitrary values, e.g. `bg-[var(--t-panel)] text-[var(--t-gold)]`.
- *
- * Verbatim port from artifact/trystero.jsx:5820-5886.
  */
 
 :root {

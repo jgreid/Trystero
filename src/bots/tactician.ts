@@ -406,8 +406,8 @@ export function tacticianBid(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
   let bid = Math.round(expected);
   bid = Math.max(0, Math.min(maxBid, bid));
   if (state.phase.kind === 'bidding' && state.phase.hookForbidden === bid) {
-    // Hook-rule fallback direction matches the Stage 1 artifact's pickBid (artifact/trystero.jsx
-    // 2293-2299): bias UP unless we're already at the max. Tactician's play
+    // Hook-rule fallback direction matches the Stage 1 artifact's pickBid:
+    // bias UP unless we're already at the max. Tactician's play
     // policy is trickMax, which tends to OVER-shoot the natural bid; biasing
     // the hook shift upward keeps the bid in step with the play. The earlier
     // (downward) bias was a small but consistent OhHell-only deficit
