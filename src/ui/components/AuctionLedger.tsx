@@ -178,7 +178,7 @@ export function AuctionLedger({
               <button
                 key={key}
                 type="button"
-                className="relative rounded-sm py-1 text-center text-base font-semibold"
+                className={`relative min-w-0 rounded-sm py-1 text-center font-semibold leading-tight [overflow-wrap:anywhere] ${lbl.text.length > 6 ? "text-xs" : "text-base"}`}
                 aria-label={`${seatLetter} ${lbl.text}${alert ? ', alerted' : ''}: ${meaning?.text ?? ''}`}
                 aria-pressed={pickedValid === idx}
                 title={meaning?.text}

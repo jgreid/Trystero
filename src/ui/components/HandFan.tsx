@@ -37,7 +37,9 @@ const NO_CARDS: readonly Card[] = [];
  * a wide screen: theme.css divides the row by `--t-fan-n`. One card over the
  * count, for the extra gaps and the pass picker's frame.
  */
-export const fanCount = (n: number): CSSProperties => (n > 13 ? ({ '--t-fan-n': n + 1 } as CSSProperties) : {});
+export const fanCount = (n: number): CSSProperties => ({ '--t-fan-k': n, ...(n > 13 ? { '--t-fan-n': n + 1 } : {}) }) as CSSProperties;
+/** Where a hand in two rows breaks so the rows are even (a hand too long for two rows wraps as it will). */
+export const rowBreakAt = (n: number): number => (n > 7 && n <= 14 ? Math.ceil(n / 2) : -1);
 
 export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel, confirm = false }: HandFanProps) {
   // A blind bid still on offer (Spades' blind nil): the viewer has not looked,
@@ -113,7 +115,7 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
           // holding reads as a block and its length at a glance.
           ...(i > 0 && sorted[i - 1]!.suit !== card.suit ? [<span key={`gap-${card.id}`} className="t-suit-gap" aria-hidden="true" />] : []),
           // Two rows are two even rows (a phone, an upright tablet): never seven cards and one left over.
-          ...(sorted.length > 7 && i === Math.ceil(sorted.length / 2) ? [<span key="row" className="t-row-break" aria-hidden="true" />] : []),
+          ...(rowBreakAt(sorted.length) === i ? [<span key="row" className="t-row-break" aria-hidden="true" />] : []),
           <PlayingCard
             key={card.id}
             card={card}

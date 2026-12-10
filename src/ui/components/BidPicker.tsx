@@ -3,6 +3,8 @@
 // equal hand size). The engine guards against an illegal bid anyway via
 // applyBid; this just keeps the affordance honest.
 
+import type { CSSProperties } from 'react';
+
 interface BidPickerProps {
   readonly maxBid: number;
   readonly hookForbidden: number | null;
@@ -33,7 +35,11 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label }: BidPickerPro
       >
         {label ?? 'Your bid'}
       </div>
-      <div className="flex flex-wrap items-center justify-center gap-2">
+      {/* Even rows, never one number left over: a phone has five to a row at most, a wide screen one row or two. */}
+      <div
+        className="grid grid-cols-[repeat(var(--n-s),auto)] justify-center gap-2 md:grid-cols-[repeat(var(--n),auto)]"
+        style={{ '--n-s': Math.ceil(values.length / Math.ceil(values.length / 5)), '--n': Math.ceil(values.length / (values.length > 10 ? 2 : 1)) } as CSSProperties}
+      >
         {values.map((v) => {
           const disabled = hookForbidden !== null && v === hookForbidden;
           return (

@@ -7,7 +7,7 @@
 // and — where the game allows premiums — offers "bid", "declare" and "reveal"
 // as the commit.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type {
   Card,
   GameDef,
@@ -19,7 +19,7 @@ import type {
 import { SUIT_SYM, rankLabel } from '../data/cardLabels.js';
 import { sortHandForDisplay, tenHigh } from '../data/cardLabels.js';
 import { passReceiver } from '../data/seatPosition.js';
-import { fanCount } from './HandFan.js';
+import { fanCount, rowBreakAt } from './HandFan.js';
 import { PlayingCard } from './PlayingCard.js';
 
 interface PassPickerProps {
@@ -82,7 +82,7 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
     <div
       role="group"
       aria-label={discarding ? `Bid with ${passSize} cards` : `Pass ${passSize} cards`}
-      className="flex flex-col items-center gap-3 rounded-xl border px-4 py-3"
+      className="flex flex-col items-center gap-3 rounded-xl border px-1 py-3 sm:px-4"
       style={{
         background: 'var(--t-panel)',
         borderColor: 'var(--t-border-mid)',
@@ -115,27 +115,30 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
           each card bids by suit: ♦ 0 · ♠ 1 · ♥ 2 · ♣ 3
         </div>
       )}
-      {/* Sized as the hand is (`t-fan`), so a long hand passes from one row on a wide screen. */}
-      <div className="t-fan flex flex-wrap items-end justify-center gap-1.5" style={fanCount(sorted.length)}>
-        {sorted.map((card) => {
+      {/* Sized as the hand is (`t-fan`), one card over the count for this frame's own padding, so the pass is one row on a wide screen in every look. */}
+      <div className="t-fan flex flex-wrap items-end justify-center gap-1.5" style={{ ...fanCount(sorted.length), '--t-fan-n': Math.max(14, sorted.length + 1) } as CSSProperties}>
+        {sorted.flatMap((card, i) => {
           const isSelected = selected.includes(card.id);
-          if (seat0Committed) {
-            return <PlayingCard key={card.id} card={card} size="table" dimmed />;
-          }
-          return (
-            <PlayingCard
-              key={card.id}
-              card={card}
-              size="table"
-              highlighted={isSelected}
-              verb={discarding ? 'Bid with' : 'Pass'}
-              onClick={toggle}
-            />
-          );
+          return [
+            // Two rows are two even rows, as in the hand (HandFan).
+            ...(rowBreakAt(sorted.length) === i ? [<span key="row" className="t-row-break" aria-hidden="true" />] : []),
+            seat0Committed ? (
+              <PlayingCard key={card.id} card={card} size="table" dimmed />
+            ) : (
+              <PlayingCard
+                key={card.id}
+                card={card}
+                size="table"
+                highlighted={isSelected}
+                verb={discarding ? 'Bid with' : 'Pass'}
+                onClick={toggle}
+              />
+            ),
+          ];
         })}
       </div>
-      <div className="flex items-center gap-3 text-xs" style={{ fontFamily: 'Outfit, sans-serif' }}>
-        <span style={{ color: 'var(--t-text-muted)' }}>
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs" style={{ fontFamily: 'Outfit, sans-serif' }}>
+        <span className="max-sm:w-full max-sm:text-center" style={{ color: 'var(--t-text-muted)' }}>
           {selected.length} of {passSize} chosen
           {bid !== null && selected.length > 0 && (
             <span style={{ color: 'var(--t-gold-bright)' }}>

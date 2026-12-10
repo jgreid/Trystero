@@ -26,6 +26,9 @@ const WORD = { mine: 'yours', shown: 'face up', unseen: 'not seen', played: 'pla
 export default function PackMap({ def, state, viewerSeat }: PackMapProps) {
   const rows = packMap(def, state, viewerSeat, tenHigh(def));
   if (rows === null) return null;
+  // The suits need not be the same length (Five Hundred's red suits run to the
+  // four, its joker is a row of one): the table is as wide as the longest.
+  const cols = Math.max(...rows.map((r) => r.cells.length));
   const anyShown = rows.some((r) => r.cells.some((c) => c.shown > 0));
   return (
     <section
@@ -36,7 +39,7 @@ export default function PackMap({ def, state, viewerSeat }: PackMapProps) {
       <table className="w-full table-fixed border-separate text-sm" style={{ borderSpacing: '1px 2px', letterSpacing: '-0.03em' }}>
         <colgroup>
           <col style={{ width: '1.4rem' }} />
-          {rows[0]?.cells.map((c) => <col key={c.rank} />)}
+          {Array.from({ length: cols }, (_, i) => <col key={i} />)}
           <col style={{ width: '3.4rem' }} />
         </colgroup>
         <tbody>
@@ -71,7 +74,7 @@ export default function PackMap({ def, state, viewerSeat }: PackMapProps) {
                   </td>
                 );
               })}
-              <td className="whitespace-nowrap pl-2 text-right" style={{ color: row.unseen > 0 ? 'var(--t-text)' : 'var(--t-text-muted)' }}>
+              <td colSpan={cols - row.cells.length + 1} className="whitespace-nowrap pl-2 text-right" style={{ color: row.unseen > 0 ? 'var(--t-text)' : 'var(--t-text-muted)' }}>
                 <b>{row.unseen}</b> out
               </td>
             </tr>

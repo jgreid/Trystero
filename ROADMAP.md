@@ -84,8 +84,6 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   remote table says "waiting for the others to pass" where a local one names
   the seat; on a short laptop screen the bid-and-meld panel pushes the auction
   ledger below the fold.
-- When the viewer is dummy the dock shows two fans and the felt gets short
-  (on an iPad in the Theatre look the trick's cards reach their smallest size).
 - The daily board's field takes 15 to 25 seconds to play its nine tables on a
   phone, behind the result card.
 - Sounds.

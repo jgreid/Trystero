@@ -37,14 +37,14 @@ function Row({ id, onSelect }: { readonly id: GameId; readonly onSelect: (id: Ga
         <span className="flex items-baseline gap-2">
           <span
             className="min-w-0 flex-1"
-            style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: '1.4rem', fontWeight: 600, color: 'var(--t-text)', lineHeight: 1.1 }}
+            style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: '1.3rem', fontWeight: 600, color: 'var(--t-text)', lineHeight: 1.1 }}
           >
             {c.def.name}
           </span>
           {cells.map((text, i) => (
             <span
               key={CELLS[i]![0]}
-              className="shrink-0 whitespace-nowrap text-sm tabular-nums"
+              className={`shrink-0 whitespace-nowrap text-sm tabular-nums${i === 3 ? ' t-idx-from' : ''}`}
               style={{ ...sans, width: CELLS[i]![1], color: i === 4 ? 'var(--t-gold-bright)' : 'var(--t-text-3)' }}
             >
               {text}
@@ -79,8 +79,8 @@ export default function GameIndex({ ids, onSelect }: { readonly ids: readonly Ga
                 }}
               >
                 <span className="flex-1">Game</span>
-                {CELLS.map(([word, width]) => (
-                  <span key={word} className="shrink-0" style={{ width }}>
+                {CELLS.map(([word, width], i) => (
+                  <span key={word} className={`shrink-0${i === 3 ? ' t-idx-from' : ''}`} style={{ width }}>
                     {word}
                   </span>
                 ))}

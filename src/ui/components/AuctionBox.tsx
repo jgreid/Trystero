@@ -169,7 +169,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
     <div
       role="group"
       aria-label="Auction call picker"
-      className="flex flex-col items-center gap-2 rounded-xl border px-3 py-3 lg:grid lg:grid-cols-[auto_15rem] lg:content-center lg:justify-items-center lg:gap-x-4 lg:gap-y-1.5"
+      className={`${bidLabel || describeBid ? 't-tray-tall ' : ''}flex flex-col items-center gap-2 rounded-xl border px-3 py-3 lg:grid lg:grid-cols-[auto_minmax(15rem,21rem)] lg:content-center lg:justify-items-center lg:gap-x-4 lg:gap-y-1.5`}
       style={{
         background: 'var(--t-panel)',
         borderColor: 'var(--t-border-mid)',
@@ -189,7 +189,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
       ) : (
         // The auction so far and what the last real call showed, right above
         // the buttons: on a phone the ledger is a long scroll away.
-        <div className="max-w-xs text-center text-xs lg:col-start-2 lg:text-sm" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
+        <div className="max-w-xs lg:max-w-none text-center text-xs lg:col-start-2 lg:text-sm" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
           {/* Where the climb is drawn beside the box it says this, and the line stands down (`t-recap`, theme.css). */}
           <div aria-label="Auction so far" className="t-recap">
             {phase.calls.map((c, i) => (
@@ -291,6 +291,12 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
       </div>
       )}
 
+      {/* The hand's own figures sit under the bids they bear on, where a wide box has the room. */}
+      {handNote && (
+        <div className="mt-1 text-center text-sm font-semibold" style={{ color: 'var(--t-text)', fontFamily: 'Outfit, sans-serif' }}>
+          {handNote}
+        </div>
+      )}
       </div>
       <div className="flex flex-col items-center gap-2 lg:col-start-2 lg:self-start">
       {layout.extras.length > 0 && (
@@ -371,14 +377,9 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
           which grows upward, a tap on a bid landed between two buttons
           (smoke test 2026-12-08). A touch screen below lg has nothing to
           point with, so the dock does not spend the lines there. */}
-      {handNote && (
-        <div className="text-center text-sm font-semibold" style={{ color: 'var(--t-text)', fontFamily: 'JetBrains Mono, monospace' }}>
-          {handNote}
-        </div>
-      )}
       <div
         data-testid="call-meaning"
-        className={`${bidLabel ? 'min-h-[5.5em]' : 'min-h-[4.125em]'} max-w-[17.5rem] max-lg:pointer-coarse:hidden text-center text-xs leading-snug lg:text-sm`}
+        className={`${bidLabel ? 'min-h-[5.5em] lg:min-h-[4.2em]' : 'min-h-[4.125em]'} max-w-[17.5rem] lg:max-w-none max-lg:pointer-coarse:hidden text-center text-xs leading-snug lg:text-sm`}
         aria-live="polite"
         style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
       >

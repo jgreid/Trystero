@@ -119,7 +119,9 @@ const BUDGETS: readonly Budget[] = [
   // that scales with a large screen, a larger decision, wide dialogs): 9.5.
   // 9.7 with the one-screen table on an upright tablet and the larger phone
   // cards (2026-12-10): 10.
-  { pattern: /\.css$/, maxKbGz: 10, description: 'CSS bundle' },
+  // 10 → 10.5 (2026-12-10, the space pass): a phone and an upright tablet got
+  // the one-screen layout a wide screen has, about 0.25 KB of rules.
+  { pattern: /\.css$/, maxKbGz: 10.5, description: 'CSS bundle' },
   { pattern: /\.js$/, maxKbGz: 30, description: 'Other lazy chunks (catch-all)' },
 ];
 

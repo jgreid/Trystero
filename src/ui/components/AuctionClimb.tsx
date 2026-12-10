@@ -42,16 +42,24 @@ export default function AuctionClimb({ calls, toCall, viewerSeat, seatLetter, pa
   // Before the first measure (and where nothing measures, as under test): room for a short auction.
   const [room, setRoom] = useState(420);
   const [tall, setTall] = useState(196);
+  // The bid box joins and leaves the row as the turn comes round: measure again.
+  const mine = toCall === viewerSeat;
   useEffect(() => {
     const el = box.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
+    // The room is what the row has left beside the bid box, not this box's own
+    // width: where the drawing does not fit it gives its place up, so the bid
+    // box stands in the middle of the felt and not beside an empty band.
+    const row = el.parentElement ?? el;
     const ro = new ResizeObserver(() => {
-      setRoom(el.clientWidth);
-      setTall(el.clientHeight);
+      const tray = el.nextElementSibling;
+      setRoom(row.clientWidth - (tray ? tray.getBoundingClientRect().width + 16 : 0));
+      setTall(row.clientHeight);
     });
-    ro.observe(el);
+    ro.observe(row);
+    if (el.nextElementSibling) ro.observe(el.nextElementSibling);
     return () => ro.disconnect();
-  }, []);
+  }, [mine]);
 
   const climb = auctionClimb(calls, bidLabel);
   const ours = (s: SeatIndex): boolean => (partnerships ? teamOf(partnerships, s) === teamOf(partnerships, viewerSeat) : s === viewerSeat);
@@ -80,7 +88,7 @@ export default function AuctionClimb({ calls, toCall, viewerSeat, seatLetter, pa
   const said = climb.calls.map((c) => `${seatLetter(c.seat)} ${c.label.text}`).join(', ');
 
   return (
-    <div ref={box} className="relative min-h-0 min-w-0 flex-1 self-stretch overflow-hidden">
+    <div ref={box} className={`relative min-h-0 min-w-0 self-stretch overflow-hidden${fits ? ' flex-1' : ''}`}>
       {fits && (
         <svg
           className="t-climb absolute"
