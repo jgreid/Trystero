@@ -10,6 +10,7 @@
 
 import type { GameId } from './gameCatalog.js';
 import { handNoun } from './handNoun.js';
+import { callLabel } from './auctionLedger.js';
 import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { contractTricks, controllerOf, teamOf } from '../../core/types.js';
 import { PITCH_PARTNERS, SMUDGE, pitchBidLabel, pitchPoints } from '../../modules/pitch.js';
@@ -250,7 +251,13 @@ export function goalLine(input: GoalInput): GoalLine {
     } else if (declTricks >= need) moment = declaring ? { text: 'Made it', good: true } : { text: 'They made it', good: false };
     else if (defTricks >= toSet) moment = declaring ? { text: 'Set', good: false } : { text: 'Set it!', good: true };
   } else if (hand.phase.kind === 'auction') {
-    title = 'Auction';
+    // The bid that stands, and who made it: the thing the next call must beat.
+    let top = 'no bid yet';
+    for (const c of hand.phase.calls) {
+      if (c.call.kind === 'bid') top = `${callLabel(c.call, def.auction?.bidLabel).text} by ${playerNames[c.seat]}`;
+      else if (c.call.kind !== 'pass') top += c.call.kind === 'double' ? ' · doubled' : ' · redoubled';
+    }
+    title = `Auction · ${top}`;
   } else if (gameId === 'hearts') {
     const mine = heartsPoints(hand.wonCards[viewerSeat] ?? []);
     title = mine === 0 ? 'Avoid points · you have none' : `Avoid points · you have ${mine}`;

@@ -37,6 +37,21 @@ describe('goalLine', () => {
     expect(line.progress).toEqual({ have: 2, need: 4 });
   });
 
+  it('auction: the title names the bid that stands and who made it, with a double', () => {
+    const base = input('bridge');
+    expect(base.hand.phase.kind).toBe('auction');
+    expect(goalLine(base).title).toBe('Auction · no bid yet');
+    const calls = [
+      { seat: 0, call: { kind: 'bid', level: 1, strain: 'clubs' } },
+      { seat: 1, call: { kind: 'bid', level: 1, strain: 'spades' } },
+      { seat: 2, call: { kind: 'pass' } },
+    ];
+    const phase = { ...base.hand.phase, calls };
+    expect(goalLine({ ...base, hand: { ...base.hand, phase } as unknown as HandState }).title).toBe('Auction · 1♠ by West');
+    const doubled = { ...base.hand.phase, calls: [...calls, { seat: 3, call: { kind: 'pass' } }, { seat: 0, call: { kind: 'double' } }] };
+    expect(goalLine({ ...base, hand: { ...base.hand, phase: doubled } as unknown as HandState }).title).toBe('Auction · 1♠ by West · doubled');
+  });
+
   it('Bridge: vulnerability is a detail', () => {
     const g = input('bridge', { vulnerability: { ns: true, ew: false } });
     expect(goalLine(g).details).toContain('N-S vulnerable');

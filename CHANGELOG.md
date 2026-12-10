@@ -9,6 +9,70 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### A clear auction, and every screen size uses its space (2026-12-10)
+
+Playtest: "it isn't very clear what the bids have been and who is bidding
+next", and "improving readability and better use of screen space in all UI".
+
+- **The auction on the table.** Through an auction each seat shows what it
+  has called, latest call largest (it showed "0 tricks"), and the seat on turn
+  says "bidding…" ("your bid" at your own seat). The goal bar names the bid
+  that stands and who made it ("Auction · 1♠ by Etzel", "· doubled"); it said
+  only "Auction". The three seats stay in one row for the whole auction, not
+  only while you choose, so nothing moves between calls. The auction record in
+  the log is set a size larger and marks the seat to call with "?".
+- **An upright tablet** (768 to 1023 px wide, at least 900 tall) is one
+  screen, as the wide table is: the felt takes the height that stood empty
+  under the hand, the cards in play grow with it, the hand is two rows of big
+  cards (61 × 85 px to 105 × 146 on an iPad), type is 112.5 %, the bid box is
+  drawn 1.3 times larger, and the home screen has three columns of games.
+- **A phone held upright** (at least 700 px tall): cards in play 62 × 86 px,
+  from 44 × 62; the hand's cards as wide as seven in a row allow; the "… is
+  playing" line on the felt, which the larger cards covered and the goal bar
+  already says, is gone.
+- **Tricks so far** (`TrickLog`, a lazy chunk): the log column lists the
+  tricks played this hand, one row a trick and one column a seat, the lead
+  underlined and the winner boxed. It fills the column's empty lower half
+  with what a player looks for mid-hand; the same cards were already on each
+  seat's card.
+- Budgets: the stylesheet is 9.7 KB gzipped (budget 9.5 → 10) and the main
+  chunk 66.2 KB (66 → 67).
+
+Tests: `goalLine.test.ts` (the auction title), `tableShell.test.tsx` (the
+trick log).
+
+### Big cards and no vacant space on a wide screen (2026-12-09)
+
+Playtest: "the cards on the board should be so much bigger", then "no wasted
+vacant space, the ink where you want the eye" and "make everything easy to see
+and read". On a wide screen (at least 1024 px), in every look:
+
+- **The trick.** Cards on the felt take half the felt's height each (up to
+  260 px tall) and stand as one tight group: 139 × 193 px at 1440 × 900, from
+  92 × 128, and 173 × 241 at 1920 × 1080.
+- **The hand** runs the full width of the window, under the table and the log
+  (it did so only in Compass and Theatre): 102 × 141 px at 1440 × 900, from
+  75 × 105. It no longer shrinks for a decision unless the window is under
+  860 px tall, and a card never animates its size.
+- **The page** uses a wide monitor to 1840 px (was 1500); the felt's middle
+  column is only as wide as four cards need, so the seats stand by the trick.
+- **Type.** Every size is in rem, so the root size steps up with the screen:
+  112.5 % from 1280 × 860, 125 % from 1700 × 1000; the log column widens with
+  it. A decision on the felt (the bid box, the Bridge auction) is drawn a
+  quarter larger where the window is at least 860 px tall.
+
+- **Dialogs** use a wide screen too (from 1100 px): the home screen is as
+  wide as the window, with its masthead and the daily board on one row and
+  the games four or five to a row (15 of 20 in view at 1440 × 900, from 6;
+  all 20 at 1920 × 1080); Settings and the hand summary set their content in
+  two columns (rules beside their history, the scores beside the whole hand),
+  so neither scrolls for what fits the window; a game's intro is wider. Their
+  widths are in rem, so they grow with the type.
+
+The stylesheet budget goes from 9 to 9.5 KB (9.4 used). Covered by the
+one-screen and hand-in-view tests in `e2e/bridge.spec.ts`, `e2e/smoke.spec.ts`
+and `e2e/mobile.spec.ts`, which pass unchanged.
+
 ## 3.3.0 — 2026-12-09
 
 Pinochle, the twentieth game; three table looks that are three different
