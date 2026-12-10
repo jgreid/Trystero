@@ -98,13 +98,17 @@ export function PickerStage({
           >
             Today's Bridge board
           </span>
-          <span className="mt-0.5 block text-sm" style={{ color: 'var(--t-text-muted)' }}>
+          {/* The pitch (never played) stands down where the row is short; a streak always shows. */}
+          <span className={`mt-0.5 block text-sm${dailyTileText().startsWith('One deal') ? ' t-daily-pitch' : ''}`} style={{ color: 'var(--t-text-muted)' }}>
             {dailyTileText()}
           </span>
         </a>
       )}
       <GameLibrary friends={friends} onSelect={onSelect} />
 
+      {/* One line under the index on a wide window (theme.css), stacked on a phone. */}
+      <div className="t-home-foot">
+      {COMING_NEXT.length > 0 && (
       <div
         className="mb-4 border-b pb-4 text-center"
         style={{ borderColor: 'var(--t-border-soft)' }}
@@ -129,6 +133,7 @@ export function PickerStage({
           {COMING_NEXT.join(' · ')}
         </div>
       </div>
+      )}
 
       <div
         className="pt-2 text-center italic"
@@ -141,7 +146,7 @@ export function PickerStage({
       >
         <span style={{ color: 'var(--t-text-muted)' }}>Trystero</span> takes its name from the
         secret postal network in Thomas Pynchon's{' '}
-        <span style={{ color: 'var(--t-text-muted)' }}>The Crying of Lot 49</span>.
+        <span style={{ color: 'var(--t-text-muted)' }}>The Crying of Lot 49</span>.{' '}
         <br />
         Look for the muted post horn.
       </div>
@@ -161,6 +166,7 @@ export function PickerStage({
           </a>
         </div>
       )}
+      </div>
     </Modal>
   );
 }

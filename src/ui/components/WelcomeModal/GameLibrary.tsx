@@ -7,7 +7,7 @@
 
 import { lazy, Suspense, useState } from 'react';
 import { GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
-import { FILTERS, OPPOSITE, type FilterId, gameTraits, passesFilters, traitLine } from '../../data/gameFilters.js';
+import { FILTERS, OPPOSITE, type FilterId, gameTraits, passesFilters } from '../../data/gameFilters.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
 
 const GameIndex = lazy(() => import('./GameIndex.js'));
@@ -21,7 +21,9 @@ export function GameLibrary({
 }) {
   // A wide window gets the ruled index (one row a game, traits in columns);
   // tiles below that, where the columns would not fit.
+  // The index holds twenty games on one page: three columns on a wide window, two on an upright tablet.
   const wide = useMediaQuery('(min-width: 1100px)');
+  const index = useMediaQuery('(min-width: 700px)');
   const [on, setOn] = useState<ReadonlySet<FilterId>>(new Set());
   const toggle = (f: FilterId) =>
     setOn((prev) => {
@@ -38,16 +40,13 @@ export function GameLibrary({
   const shown = GAME_ORDER.filter((id) => passesFilters(gameTraits(id, GAME_CATALOG[id].def), on));
 
   return (
-    <section aria-label="Games" className="mb-6">
-      <div className="mb-2 flex items-baseline justify-between gap-2">
+    <section aria-label="Games" className="mb-4">
+      {/* The heading and the filters share a row where there is room. */}
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 className="text-base font-semibold" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
           {friends ? 'Pick a game to play with friends' : 'Pick a game'}
         </h2>
-        <span className="text-xs" style={{ color: 'var(--t-text-muted)' }} aria-live="polite">
-          {on.size > 0 && `${shown.length} of ${GAME_ORDER.length}`}
-        </span>
-      </div>
-      <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter games">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter games">
         {FILTERS.map((f) => {
           const pressed = on.has(f.id);
           return (
@@ -79,6 +78,10 @@ export function GameLibrary({
           </button>
         )}
       </div>
+        <span className="ml-auto text-xs" style={{ color: 'var(--t-text-muted)' }} aria-live="polite">
+          {on.size > 0 && `${shown.length} of ${GAME_ORDER.length}`}
+        </span>
+      </div>
 
       {shown.length === 0 && (
         <p className="text-sm" style={{ color: 'var(--t-text-3)' }}>
@@ -86,14 +89,15 @@ export function GameLibrary({
         </p>
       )}
 
-      {wide ? (
+      {index ? (
         <Suspense fallback={null}>
-          <GameIndex ids={shown} onSelect={onSelect} />
+          <GameIndex ids={shown} onSelect={onSelect} columns={wide ? 3 : 2} />
         </Suspense>
       ) : (
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-1">
           {shown.map((id) => {
             const c = GAME_CATALOG[id];
+            // A phone shows all twenty on one screen, so a tile is the game's name; the filters above sort them, and the game in a sentence is on the next page.
             return (
               <div
                 key={id}
@@ -102,19 +106,12 @@ export function GameLibrary({
                 className="flex items-stretch overflow-hidden rounded-sm"
                 style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-mid)' }}
               >
-                <button type="button" onClick={() => onSelect(id)} className="t-hover-tile min-w-0 flex-1 px-3 py-2.5 text-left">
+                <button type="button" onClick={() => onSelect(id)} className="t-hover-tile flex min-h-9 min-w-0 flex-1 items-center px-2.5 text-left">
                   <span
                     className="block"
-                    style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: '1.5rem', fontWeight: 600, color: 'var(--t-text)', lineHeight: 1.1 }}
+                    style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: '1.15rem', fontWeight: 600, color: 'var(--t-text)', lineHeight: 1.1 }}
                   >
                     {c.def.name}
-                  </span>
-                  <span className="mt-1 block text-sm" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-2)' }}>
-                    {c.tagline}
-                  </span>
-                  <span className="mt-0.5 block text-xs" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-muted)' }}>
-                    {traitLine(gameTraits(id, c.def))}
-                    {/\d/.test(c.era) && ` · ${c.era}`}
                   </span>
                 </button>
               </div>

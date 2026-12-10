@@ -424,18 +424,46 @@ body {
   [aria-label='Settings'] .min-h-\[280px\] > div > * { break-inside: avoid; }
   [aria-label='Settings'] .grid > * { min-width: 0; }
   [aria-label='Settings'] input { min-width: 0; }
-  /* The home screen's masthead and the daily board share one row. */
-  [aria-label='Trystero — pick a game'] { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 28px; align-items: center; }
-  [aria-label='Trystero — pick a game'] > * { grid-column: 1 / -1; }
-  [aria-label='Trystero — pick a game'] > .pr-10 { grid-area: 1 / 1; }
-  [aria-label='Trystero — pick a game'] > a { grid-area: 1 / 2; margin-right: 60px; }
 }
 @media (min-width: 1360px) {
   [aria-label='Trystero — pick a game'] { max-width: 88rem !important; }
 }
-/* The index's first column is the game's name: on a narrower window the era
-   gives its width up so a name stays on one line. */
-@media (max-width: 1599.98px) { .t-idx-from { display: none; } }
+@media (min-width: 700px) {
+  /* The home screen's masthead and the daily board share one row. */
+  [aria-label='Trystero — pick a game'] { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 28px; align-items: center; }
+  [aria-label='Trystero — pick a game'] > * { grid-column: 1 / -1; }
+  [aria-label='Trystero — pick a game'] > .pr-10 { grid-area: 1 / 1; }
+  [aria-label='Trystero — pick a game'] > a { grid-area: 1 / 2; margin-right: 60px; }
+  /* Home on one page: the daily board is one line, and so is everything under the index. */
+  [aria-label='Trystero — pick a game'] > a { padding-block: 6px; }
+  [aria-label='Trystero — pick a game'] > a > span { display: inline; margin: 0 0.4em 0 0; }
+  [aria-label='Trystero — pick a game'] > :is(.pr-10, a) { margin-bottom: 10px; }
+  [aria-label='Trystero — pick a game'] section { margin-bottom: 8px; }
+}
+/* Everything under the games is one small line (wrapping on a phone). */
+.t-home-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 24px; }
+.t-home-foot > div { margin: 0; padding: 0; border: 0; text-align: left; }
+.t-home-foot > div > div { display: inline; margin-right: 0.5em; }
+.t-home-foot br { display: none; }
+.t-home-foot a { min-height: 0; padding: 0; }
+.t-home-foot, .t-home-foot * { font-size: 0.8rem !important; line-height: 1.3 !important; }
+@media (min-width: 1100px) { [aria-label='Trystero — pick a game'] { padding: 14px 24px !important; } }
+/* Two columns of the index (an upright tablet): the record column gives its width to the names. */
+@media (max-width: 1099.98px) { .t-idx-w, .t-daily-pitch.t-daily-pitch { display: none; } }
+/* A phone: all twenty games on one screen. */
+@media (max-width: 699.98px) {
+  [aria-label='Trystero — pick a game'] { padding: 14px !important; }
+  [aria-label='Trystero — pick a game'] > .pr-10 { margin-bottom: 8px; }
+  [aria-label='Trystero — pick a game'] > .pr-10 .text-xs { display: none; }
+  [aria-label='Trystero — pick a game'] > a { padding-block: 6px; margin-bottom: 10px; }
+  [aria-label='Filter games'] button { padding-inline: 8px; }
+  [aria-label='Games'] > .flex { gap: 6px; }
+  [aria-label='Filter games'] { display: contents; }
+  .t-home-foot { justify-content: center; text-align: center; }
+}
+/* The index's first column is the game's name: under 1700 px the two traits
+   the filters also carry give their width up so a name stays on one line. */
+@media (max-width: 1699.98px) { .t-idx-x { display: none; } }
 
 /*
  * An upright tablet is one screen too. The felt takes the height the table
@@ -497,10 +525,9 @@ body {
 }
 @media (max-width: 1599.98px) { .t-trick-pip.t-trick-pip { flex-direction: column; } }
 @media (max-width: 699.98px) { .t-sum { --t-chart-h: 5rem; } }
-/* Dialogs between a phone and a wide screen: three columns of games. */
+/* Dialogs between a phone and a wide screen. */
 @media (min-width: 768px) and (max-width: 1099.98px) {
   [aria-label='Trystero — pick a game'], [aria-label='Settings'], [aria-label$=' complete'], [aria-label$='— intro'] { max-width: 46rem !important; }
-  [aria-label='Games'] > .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 /* A phone held upright: the cards in play and the hand are as large as the
    width allows, and the bid buttons are larger than a fingertip. */
