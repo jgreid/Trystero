@@ -190,7 +190,8 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         // The auction so far and what the last real call showed, right above
         // the buttons: on a phone the ledger is a long scroll away.
         <div className="max-w-xs text-center text-xs lg:col-start-2 lg:text-sm" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
-          <div aria-label="Auction so far">
+          {/* Where the climb is drawn beside the box it says this, and the line stands down (`t-recap`, theme.css). */}
+          <div aria-label="Auction so far" className="t-recap">
             {phase.calls.map((c, i) => (
               <span key={i} className="whitespace-nowrap">
                 {i > 0 && ' · '}

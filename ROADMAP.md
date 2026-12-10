@@ -69,7 +69,7 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## The table
 
-- The table looks (`docs/DESIGN_ETHOS.md`): a dark Ledger and Compass (they
+- The table looks (`docs/DESIGN_ETHOS.md`): a light Ledger and a dark Compass (they
   own one palette each and ignore the Night/Light theme); card faces and backs
   of their own; a phone layout per look (a phone gets the style only).
 - A landscape phone layout (today a sideways phone is asked to turn upright).

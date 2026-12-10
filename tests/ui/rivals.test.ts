@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GAMES } from '../../src/games/index.js';
-import { newRivals, portraitHue, recordAgainst, recordMatch, recordWords, rivalNames } from '../../src/ui/data/rivals.js';
+import { newRivals, ownRecord, portraitHue, recordAgainst, recordMatch, recordWords, rivalNames } from '../../src/ui/data/rivals.js';
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -62,6 +62,22 @@ describe('recordMatch', () => {
 
     recordMatch({ gameId: 'ohHell', def: GAMES.ohHell, playerNames: ['P1', 'Katje', 'P2', 'Stray'], seats: ['human', 'tactician', 'human', 'tactician'], scores: [1, 2, 3, 4], winners: [3] });
     expect(recordAgainst('Katje', 'ohHell')).toEqual({ wins: 0, losses: 0, ties: 0 });
+  });
+});
+
+describe('your own record at a game', () => {
+  it('counts a match won, lost or tied by the one human; a partner shares the win', () => {
+    expect(ownRecord('whist')).toEqual({ wins: 0, losses: 0, ties: 0 });
+    recordMatch({ gameId: 'whist', def: GAMES.cutthroatWhist, playerNames: NAMES, seats: BOTS, scores: [20, 30, 10, 10], winners: [1] });
+    recordMatch({ gameId: 'whist', def: GAMES.cutthroatWhist, playerNames: NAMES, seats: BOTS, scores: [30, 10, 10, 10], winners: [0] });
+    recordMatch({ gameId: 'whist', def: GAMES.cutthroatWhist, playerNames: NAMES, seats: BOTS, scores: [10, 10, 10, 10], winners: null });
+    expect(ownRecord('whist')).toEqual({ wins: 1, losses: 1, ties: 1 });
+    recordMatch({ gameId: 'spades', def: GAMES.spades, playerNames: NAMES, seats: BOTS, scores: [500, 300, 500, 300], winners: [0, 2] });
+    expect(ownRecord('spades')).toEqual({ wins: 1, losses: 0, ties: 0 });
+    expect(ownRecord('hearts')).toEqual({ wins: 0, losses: 0, ties: 0 });
+    // Hot-seat (two humans) is nobody's record.
+    recordMatch({ gameId: 'ohHell', def: GAMES.ohHell, playerNames: NAMES, seats: ['human', 'tactician', 'human', 'tactician'], scores: [1, 2, 3, 4], winners: [0] });
+    expect(ownRecord('ohHell')).toEqual({ wins: 0, losses: 0, ties: 0 });
   });
 });
 

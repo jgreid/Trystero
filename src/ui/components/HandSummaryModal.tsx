@@ -82,7 +82,7 @@ export function HandSummaryModal({
         className="w-full overflow-y-auto rounded-lg p-8"
         style={{
           maxWidth: 720,
-          maxHeight: '90vh',
+          maxHeight: '94dvh',
           background: 'var(--t-modal-bg)',
           border: '1px solid var(--t-gold)',
           boxShadow: '0 0 60px rgba(201,169,97,0.2)',
@@ -121,8 +121,10 @@ export function HandSummaryModal({
           </p>
         )}
 
+        <div className="t-sum-cols">
         <HandPicture def={GAMES[gameId]} result={result} match={match} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
 
+        <div>
         <SeatHeader playerNames={playerNames} seats={seats} />
 
         {gameId === 'sloppySeconds' && <SuitsBreakdown result={result} />}
@@ -174,7 +176,11 @@ export function HandSummaryModal({
 
         {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length === 3 ? 3 : 4} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' ? { declarerWord: 'bidder' } : {})} />}
 
-        <div className="mt-6 flex flex-col items-stretch gap-2 sm:flex-row">
+        </div>
+        </div>
+
+        {/* The way on stays in reach when a long summary scrolls. */}
+        <div className="mt-4 flex flex-col items-stretch gap-2 py-3 sm:sticky sm:flex-row" style={{ bottom: '-2rem', background: 'var(--t-modal-bg)' }}>
           {onReplay && (
             <button
               type="button"

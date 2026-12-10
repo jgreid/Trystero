@@ -332,7 +332,8 @@ test.describe('phone layout', () => {
     await expect(fan).toBeVisible();
     const fanBox = (await fan.boundingBox())!;
     expect(fanBox.y + fanBox.height, 'the hand is on screen without a scroll').toBeLessThanOrEqual(740 + 1);
-    const tops = await fan.locator(':scope > *').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    // Cards only: the fan also holds the zero-size gaps between suits.
+    const tops = await fan.locator(':scope > div').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
     expect(tops).toHaveLength(13);
     expect(new Set(tops).size, 'thirteen cards sit in one row').toBe(1);
     // Trump is named on the goal bar at every width, not only in the score column.

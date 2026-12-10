@@ -48,12 +48,13 @@
  */
 
 :root {
-  /* TRYSTERO NIGHT (default) — dark navy + gold + cream */
-  --t-bg: #06080f;
-  --t-modal-bg: #0e1426;
+  /* TRYSTERO NIGHT (default, the Parlor look): black lacquer, claret velvet
+     and candle gold (2026-12-10, "luxurious and sinister"). */
+  --t-bg: #08050a;
+  --t-modal-bg: #170a11;
   --t-modal-backdrop: rgba(0, 0, 0, 0.85);
-  --t-panel: rgba(10, 14, 25, 0.65);
-  --t-panel-soft: rgba(10, 14, 25, 0.55);
+  --t-panel: rgba(20, 8, 13, 0.7);
+  --t-panel-soft: rgba(20, 8, 13, 0.55);
   --t-hand-bar: rgba(255, 255, 255, 0.03);
 
   --t-text: #fff8e0;
@@ -70,12 +71,12 @@
   --t-border-mid: rgba(201, 169, 97, 0.25);
   --t-border-strong: rgba(201, 169, 97, 0.45);
 
-  --t-felt-grad-1: #131a2e;
-  --t-felt-grad-2: #0a0e1a;
-  --t-felt-1: rgba(56, 78, 66, 0.50);
-  --t-felt-2: rgba(20, 28, 42, 0.7);
-  --t-felt-3: rgba(10, 14, 25, 0.9);
-  --t-felt-shadow: rgba(0, 0, 0, 0.55);
+  --t-felt-grad-1: #220a12;
+  --t-felt-grad-2: #0b0508;
+  --t-felt-1: rgba(128, 18, 38, 0.5);
+  --t-felt-2: rgba(52, 10, 22, 0.75);
+  --t-felt-3: rgba(10, 4, 7, 0.94);
+  --t-felt-shadow: rgba(0, 0, 0, 0.7);
   --t-felt-pattern: rgba(201, 169, 97, 0.035);
   --t-felt-border: rgba(201, 169, 97, 0.25);
 
@@ -313,7 +314,7 @@ body {
   .t-felt-north { justify-self: center; }
 }
 @media (min-width: 1024px) and (min-height: 520px) {
-  :root { --t-log-w: 300px; }
+  :root { --t-log-w: 18rem; }
   .t-shell:has(.t-layout) {
     display: flex;
     flex-direction: column;
@@ -347,7 +348,7 @@ body {
     padding: 8px;
     /* The seats stand next to the trick, not at the walls of a wide felt:
        the middle column is only as wide as four big cards need. */
-    grid-template-columns: minmax(150px, 1fr) minmax(0, 640px) minmax(150px, 1fr);
+    grid-template-columns: minmax(11.5rem, 1fr) minmax(0, 640px) minmax(11.5rem, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
   /* A decision on the felt takes the stage: the three seats line up above
@@ -371,7 +372,7 @@ body {
   }
   .t-felt-west { align-items: flex-end; }
   .t-felt-east { align-items: flex-start; }
-  .t-felt-west > *, .t-felt-east > * { width: min(100%, 250px); }
+  .t-felt-west > *, .t-felt-east > * { width: min(100%, 15rem); }
   /* The choice in front of you is the largest thing on the felt. */
   @media (min-height: 860px) {
     .t-felt-trick .rounded-xl { zoom: 1.25; }
@@ -383,6 +384,7 @@ body {
     --t-card-w: clamp(46px, min((min(100vw, 1840px) - 120px) / var(--t-fan-n, 13), var(--t-fan-max, 13dvh)), 136px);
     gap: 4px;
   }
+  .t-suit-gap { display: block; width: 6px; }
   /* A card changes size with the window, never as an animation. */
   .t-fan > div { transition-property: transform, box-shadow, opacity; }
   @media (max-height: 859px) {
@@ -390,12 +392,18 @@ body {
   }
 }
 
-/* A large screen has room for larger type everywhere: every size is in rem. */
-@media (min-width: 1280px) and (min-height: 860px) {
-  :root { font-size: 112.5%; --t-log-w: 340px; }
-}
+/* The type scale: every size is in rem, so one figure here sets them all.
+   2026-12-10, "the font may still be too small generally": each tier is a
+   step up (a tablet or small laptop 18 px, a laptop 19 or 20 by its height,
+   a large monitor 22, a phone 17 where it is 700 px tall or more: under that the bid tray
+   would cover the seats). */
+:root { --t-type: 1; font-size: calc(100% * var(--t-type)); }
+@media (min-width: 360px) and (min-height: 700px) { :root { --t-type: 1.0625; } }
+@media (min-width: 768px) and (min-height: 600px) { :root { --t-type: 1.125; } }
+@media (min-width: 1280px) and (min-height: 760px) { :root { --t-type: 1.1875; } }
+@media (min-width: 1280px) and (min-height: 860px) { :root { --t-type: 1.25; } }
 @media (min-width: 1700px) and (min-height: 1000px) {
-  :root, html[data-look] { font-size: 125%; --t-log-w: 400px; }
+  :root { --t-type: 1.375; }
 }
 
 /*
@@ -406,13 +414,12 @@ body {
  */
 @media (min-width: 1100px) {
   [aria-label='Trystero — pick a game'] { max-width: 72rem !important; }
-  [aria-label='Games'] > .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   [aria-label$='— intro'] { max-width: 44rem !important; }
   [aria-label='Settings'], [aria-label$=' complete'] { max-width: 66rem !important; }
-  [aria-label='Settings'] .min-h-\[280px\] > div, [aria-label$=' complete'] { columns: 2; column-gap: 40px; }
-  [aria-label='Settings'] .min-h-\[280px\] > div > *, [aria-label$=' complete'] > * { break-inside: avoid; }
-  [aria-label$=' complete'] > :is(:first-child, :last-child, .t-hand-story) { column-span: all; }
-  [aria-label$=' complete'] > details { break-before: column; }
+  [aria-label='Settings'] .min-h-\[280px\] > div { columns: 2; column-gap: 40px; }
+  [aria-label='Settings'] .min-h-\[280px\] > div > * { break-inside: avoid; }
+  /* The picture of the hand is the first column, its figures the second. */
+  .t-sum-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
   [aria-label='Settings'] .grid > * { min-width: 0; }
   [aria-label='Settings'] input { min-width: 0; }
   /* The home screen's masthead and the daily board share one row. */
@@ -423,7 +430,6 @@ body {
 }
 @media (min-width: 1360px) {
   [aria-label='Trystero — pick a game'] { max-width: 88rem !important; }
-  [aria-label='Games'] > .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
 /*
@@ -432,7 +438,7 @@ body {
  * hand is two rows of big cards. Type is a step up, as on a large monitor.
  */
 @media (min-width: 768px) and (max-width: 1023.98px) and (min-height: 900px) {
-  :root { font-size: 112.5%; }
+  :root { --t-type: 1.25; }
   .t-shell:has(.t-layout) { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
   .t-layout { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
   .t-layout > main { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
@@ -468,7 +474,7 @@ body {
 @media (max-width: 767.98px) and (min-height: 700px) {
   .t-felt-trick { --t-card-w: 62px; --t-card-h: 86px; --t-card-rank: 27px; --t-card-sym: 35px; --t-reach: 124px; }
   .t-fan {
-    --t-card-w: clamp(44px, (100vw - 58px) / 7, 66px);
+    --t-card-w: clamp(44px, (100vw - 4rem) / 7, 66px);
     --t-card-h: calc(var(--t-card-w) * 1.39);
     --t-card-rank: calc(var(--t-card-w) * 0.44);
     --t-card-sym: calc(var(--t-card-w) * 0.58);
@@ -479,10 +485,18 @@ body {
    column puts it back on the seats), a bid and a trick count are the seat's
    (so the wide column leaves them out), and what the goal bar says the column
    does not repeat. A phone's score sheet (.t-log-sheet) shows the lot. */
-.t-score-tag, .t-col-bid, .t-log :is(.t-at-seat, .t-in-bar) { display: none; }
+.t-score-tag, .t-col-bid, .t-log :is(.t-at-seat, .t-in-bar, .t-all-at-seat) { display: none; }
 
 /* Drawn only by the looks that ask for it (looks.css). */
-.t-spark { display: none; }
+.t-spark, .t-suit-gap, .t-row-break { display: none; }
+/* The auction is drawn beside the bid box: its line of calls is said once. */
+.t-felt-trick:has(.t-climb) .t-recap { display: none; }
+/* On a phone the bid tray covers the foot of the felt: the tray's own line says the auction. */
+@media (max-width: 767px) { .t-climb[data-mine] { display: none; } }
+/* A hand in two rows (a phone upright, an upright tablet) is two even rows. */
+@media (max-width: 767.98px) and (min-height: 520px), (min-width: 768px) and (max-width: 1023.98px) and (min-height: 900px) {
+  .t-row-break { display: block; flex-basis: 100%; height: 0; }
+}
 /* The log is a column from lg up: its sheet and the header button that opens it stand down. */
 @media (min-width: 1024px) {
   .t-log-btn, .t-log-wrap { display: none; }
@@ -512,6 +526,14 @@ body {
      sidebar's boards below. */
   .t-goal-bar { padding: 6px 10px; margin-bottom: 6px; column-gap: 10px; }
   .t-goal-facts { display: none; }
+  /* Two rows: the sentence with whose turn it is, then the bar of tricks, the moment and trump. */
+  .t-goal-main, .t-goal-main > div { display: contents; }
+  .t-goal-bar h2 { flex: 1 1 55%; }
+  .t-goal-bar > [role='status']:last-child { order: 1; }
+  .t-goal-bar > :not(h2, [role='status']:last-child), .t-goal-main > div > :not(h2) { order: 2; }
+  .t-tug, .t-goal-pips { flex: 1 1 50%; min-width: 0; }
+  .t-shell header button { font-size: 0.875rem; padding-inline: 8px; }
+  .t-shell header h1 { font-size: 1.4rem; }
 
   .t-fan {
     gap: 2px !important;
@@ -564,7 +586,7 @@ body {
 @media (hover: hover) {
   .t-hover-fill:hover:not(:disabled) {
     background: var(--t-gold) !important;
-    color: #0a0e1a !important;
+    color: var(--t-bg) !important;
   }
   .t-hover-outline:hover:not(:disabled) {
     color: var(--t-gold-bright) !important;

@@ -19,13 +19,17 @@ interface GoalBarProps {
   readonly won?: readonly boolean[];
   /** Tricks in the hand, for the sparkline's length. */
   readonly tricks?: number;
+  /** Two sides share the tricks (partners, or declarer and defence): the pips become the tug bar. */
+  readonly sides?: boolean;
 }
 
-export function GoalBar({ line, trick, compact = false, won, tricks = 0 }: GoalBarProps) {
+export function GoalBar({ line, trick, compact = false, won, tricks = 0, sides = false }: GoalBarProps) {
   const { title, progress, turn, yourTurn, moment } = line;
   // Trump leaves the facts line for a badge of its own, shown at every width
   // (a phone hides the facts line, and used to hide trump with it).
   const trump = line.details.map((d) => TRUMP_FACT.exec(d)?.[1]).find((g) => g !== undefined);
+  // Where the sentence already gives the count ("bid 4 · have 2") the graphic does not repeat it.
+  const said = progress !== null && new RegExp(`\\bha(ve|s) ${progress.have}\\b`).test(title);
   const details = line.details.filter((d) => !TRUMP_FACT.test(d));
   return (
     <div
@@ -39,12 +43,15 @@ export function GoalBar({ line, trick, compact = false, won, tricks = 0 }: GoalB
     >
       <div className="t-goal-main min-w-[8rem] flex-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="m-0 text-base font-semibold leading-tight sm:text-xl xl:text-2xl" style={{ color: 'var(--t-text)' }}>
+          <h2 className="m-0 text-base font-semibold leading-tight sm:text-xl" style={{ color: 'var(--t-text)' }}>
             {title}
           </h2>
           {progress !== null && progress.need > 0 && (
-            // Where the sentence already gives the count ("bid 4 · have 2") the pips stand alone.
-            <Pips have={progress.have} need={progress.need} figure={!new RegExp(`\\bha(ve|s) ${progress.have}\\b`).test(title)} />
+            sides && won && tricks >= progress.need ? (
+              <Tug have={progress.have} need={progress.need} theirs={won.filter((w) => !w).length} tricks={tricks} figure={!said} />
+            ) : (
+              <Pips have={progress.have} need={progress.need} figure={!said} />
+            )
           )}
           {won && tricks > 0 && <Spark won={won} tricks={tricks} />}
           {moment && (
@@ -78,7 +85,8 @@ export function GoalBar({ line, trick, compact = false, won, tricks = 0 }: GoalB
           className="flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-semibold sm:px-2.5 sm:py-1 sm:text-sm"
           style={{ border: '1px solid var(--t-border-mid)', color: 'var(--t-text-2)' }}
         >
-          Trump
+          {/* A phone's goal bar keeps to two rows: the bordered suit alone says trump there. */}
+          <span className="t-hide-phone">Trump</span>
           <span aria-hidden="true" className="text-2xl leading-none" style={{ color: `var(--t-suit-${SUIT_VAR[trump]})` }}>
             {trump}
           </span>
@@ -113,6 +121,43 @@ function Spark({ won, tricks }: { readonly won: readonly boolean[]; readonly tri
       {Array.from({ length: Math.max(tricks, won.length) }, (_, i) => (
         <i key={i} data-w={won[i] === undefined ? undefined : won[i] ? 'u' : 'd'} />
       ))}
+    </span>
+  );
+}
+
+/**
+ * The hand as a tug of war (the data deep dive, 2026-12-10): one cell a trick.
+ * The viewer's side fills from the left in gold, the other side from the
+ * right, and the cell the viewer's side needs last is marked. Whoever takes
+ * the marked cell has won the hand's question (the contract, the bid, the odd
+ * trick), so one glance says how far each side is from it.
+ */
+function Tug({ have, need, theirs, tricks, figure }: { readonly have: number; readonly need: number; readonly theirs: number; readonly tricks: number; readonly figure: boolean }) {
+  return (
+    <span className="t-tug flex min-w-0 max-w-full items-center gap-2" role="img" aria-label={`Your side ${have} of the ${need} it needs; the other side ${theirs} of the ${tricks - need + 1} it needs`}>
+      {figure && (
+        <span className="text-base font-semibold" style={{ color: 'var(--t-gold-bright)' }} aria-hidden="true">
+          {have}
+        </span>
+      )}
+      <span className="flex min-w-0 gap-[3px]" aria-hidden="true">
+        {Array.from({ length: tricks }, (_, i) => (
+          <span
+            key={i}
+            style={{
+              // Shrinks on a narrow phone rather than run under the trump badge.
+              width: 14,
+              minWidth: 4,
+              height: i === need - 1 ? 14 : 8,
+              background: i < have ? 'var(--t-gold-bright)' : i >= tricks - theirs ? 'var(--t-text-2)' : 'transparent',
+              boxShadow: `inset 0 0 0 1.5px ${i === need - 1 ? 'var(--t-gold-bright)' : i < have || i >= tricks - theirs ? 'transparent' : 'var(--t-border-mid)'}`,
+            }}
+          />
+        ))}
+      </span>
+      <span className="text-base font-semibold" style={{ color: 'var(--t-text-2)' }} aria-hidden="true">
+        {theirs}
+      </span>
     </span>
   );
 }
