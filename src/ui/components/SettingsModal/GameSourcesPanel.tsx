@@ -23,12 +23,12 @@ function List({ title, items }: { readonly title: string; readonly items: readon
   );
 }
 
-/** `part`: the Rules tab shows the panel as two pages, so each fits the window. */
-export function GameSourcesPanel({ gameId, part }: { readonly gameId: GameId; readonly part: 'history' | 'variants' }) {
+/** `part`: the Rules tab shows the panel as three pages, so each fits the window. */
+export function GameSourcesPanel({ gameId, part }: { readonly gameId: GameId; readonly part: 'history' | 'variants' | 'sources' }) {
   const s = GAME_SOURCES[gameId];
   return (
     <section
-      aria-label={part === 'history' ? 'History' : 'Variants and sources'}
+      aria-label={part === 'history' ? 'History' : part === 'variants' ? 'Variants' : 'Sources'}
       className="space-y-3"
     >
       {part === 'history' ? (
@@ -42,10 +42,13 @@ export function GameSourcesPanel({ gameId, part }: { readonly gameId: GameId; re
           <p className="mt-1 text-sm leading-normal" style={body}>{s.standard}</p>
         </div>
         </>
-      ) : (
+      ) : part === 'variants' ? (
         <>
         <List title="Where this table differs" items={s.differences} />
         <List title="Popular variants" items={s.variants} />
+        </>
+      ) : (
+        <>
         <div>
           <div className={HEAD} style={gold}>Sources and further reading</div>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-sm" style={body}>

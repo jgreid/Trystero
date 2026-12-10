@@ -10,6 +10,34 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+### Every dialog on one page (2026-12-10)
+
+The hand summary, the home page, the game intros, Settings, the rules and the
+bid card needed a scroll bar on nearly every screen (the home page ran 500 to
+680 px past a laptop's height, the Bridge bid card 3000 px). Each is laid out
+again so it fits at 100 % on a full screen.
+
+- **Hand summary**: the heading and the story share a line; the race is one
+  line a side; from 1100 px the picture, the figures and all four hands stand
+  in three columns (two, with the hands in a row beneath, on an upright
+  tablet). Hearts shows its points row only when a jack or a moon makes it
+  differ from the hand row; Pinochle's reason sits under the side's name.
+  All 20 games fit on laptops, desktops and tablets; phones are within 145 px.
+- **Home**: the ruled index from 700 px (three columns; two on an upright
+  tablet), without the From column; Players and Bidding from 1700 px, Won from
+  1100 px. Phone tiles carry the game's name only. Masthead and daily board
+  share a row; the footer is one small line.
+- **Game intro**: header on one line, the steps as ruled rows in two columns;
+  on a phone they fold under "How it plays, in N steps".
+- **Settings**: title, tabs and close in one row; a label and its control
+  share a row; a strategy is described once. **Rules** is five short pages
+  (In brief, Full rules, History, Variants, Sources) set in columns.
+- **Bid card**: pages of sections sized to the window, with Back and Next.
+
+Tests: `tests/ui/home.test.tsx`, `gameSources.test.tsx`, `bidCard.test.tsx`
+and `pinochle.test.tsx` follow the new layouts; the Playwright suite passes
+unchanged. The HandSummaryModal chunk budget rises from 10.5 to 11 KB.
+
 ## 3.5.0 — 2026-12-10
 
 The table as data: a map of the pack, the auction drawn as a climb, the hand

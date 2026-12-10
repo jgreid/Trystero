@@ -67,20 +67,26 @@ describe('the player’s own card', () => {
     unmount();
 
     render(<BidCardModal subject={{ kind: 'me', name: 'You', partnershipSystem: 'sa' }} onClose={onClose} />);
-    expect(screen.getByText('12–14, weak notrump')).toBeTruthy();
+    // Read, the card is pages of sections: turn to the one that holds the openings.
+    const turnTo = (text: string) => {
+      while (screen.queryByText(text) === null) fireEvent.click(screen.getByRole('button', { name: /next/i }));
+      return screen.getByText(text);
+    };
+    expect(turnTo('12–14, weak notrump')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /reset to the preset/i }));
     expect(window.localStorage.getItem(MY_BID_CARD_KEY)).toBeNull();
-    expect(screen.getByText('15–17, balanced')).toBeTruthy();
+    expect(turnTo('15–17, balanced')).toBeTruthy();
   });
 
   it('a bot’s card links its sources and explains where the explanations come from', () => {
     render(<BidCardModal subject={{ kind: 'bot', name: 'Pökler', system: 'sa' }} onClose={() => {}} />);
     const dialog = screen.getByRole('dialog', { name: 'Pökler’s bid card' });
     // The card is pages of whole sections, sized to the window: count the links on every page.
-    let links = within(dialog).getAllByRole('link', { name: /source/ }).length;
+    let links = within(dialog).queryAllByRole('link', { name: /source/ }).length;
     for (let next = within(dialog).queryByRole('button', { name: /next/i }); next && !(next as HTMLButtonElement).disabled; ) {
       fireEvent.click(next);
-      links += within(dialog).getAllByRole('link', { name: /source/ }).length;
+      links += within(dialog).queryAllByRole('link', { name: /source/ }).length;
+      next = within(dialog).queryByRole('button', { name: /next/i });
     }
     expect(links).toBeGreaterThan(10);
     fireEvent.click(within(dialog).getByRole('button', { name: /where these explanations come from/i }));

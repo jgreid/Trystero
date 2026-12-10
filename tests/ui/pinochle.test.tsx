@@ -186,14 +186,14 @@ describe('the hand summary', () => {
     const hand = summary(playing(7, 17));
     expect(screen.getByText('set')).toBeTruthy();
     // 24 ten-point cards in all; the last trick is not among the nine recorded, so no ten for it.
-    expect(rows()).toEqual(['You & North60170230', 'West & East12070-300110 short: set']);
+    expect(rows()).toEqual(['You & North60170230', 'West & East110 short: set12070-300']);
     expect(handStory({ gameId: 'pinochle', def: pinochle, hand, viewerSeat: 0, playerNames: NAMES })).toBe('West bid 300 and was set, 110 short.');
   });
 
   it('a made bid against defenders who took nothing', () => {
     const hand = summary(playing(24));
     expect(screen.getByText('made')).toBeTruthy();
-    expect(rows()).toEqual(['You & North6000took no point: meld lost', 'West & East120240360made the bid']);
+    expect(rows()).toEqual(['You & Northtook no point: meld lost6000', 'West & Eastmade the bid120240360']);
     expect(handStory({ gameId: 'pinochle', def: pinochle, hand, viewerSeat: 0, playerNames: NAMES })).toBe('West bid 300 and made it: 120 in meld and 240 in tricks.');
   });
 });

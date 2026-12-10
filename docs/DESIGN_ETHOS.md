@@ -95,7 +95,9 @@ apart, structure wins on the table and voice wins in the words.
 ## The rules
 
 1. One screen. On a wide screen the table never scrolls. The felt takes
-   whatever height the header, the goal line and the hand leave.
+   whatever height the header, the goal line and the hand leave. A dialog
+   fits the window too: lay it out in columns or turn it into pages before
+   letting it scroll.
 2. The cards are the biggest things on the screen: the hand first, the trick
    second. Freed space goes to them and to type size, not to padding.
 3. Seats stand next to their cards, not at the walls.

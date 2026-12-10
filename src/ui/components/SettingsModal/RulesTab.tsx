@@ -21,7 +21,7 @@ export function RulesTab({
   readonly diagnostics?: () => string;
 }) {
   const c = GAME_CATALOG[gameId];
-  const [page, setPage] = useState<'brief' | 'rules' | 'history' | 'variants'>('brief');
+  const [page, setPage] = useState<'brief' | 'rules' | 'history' | 'variants' | 'sources'>('brief');
   return (
     <div className="t-rules space-y-3">
       {/* One row: the game, and which page of its rules is open. Each page fits the window, so neither needs a scroll bar on a wide screen. */}
@@ -32,8 +32,8 @@ export function RulesTab({
         >
           {c.def.name}
         </div>
-        <div className="flex gap-1.5" role="group" aria-label="Rules pages">
-          {(['brief', 'rules', 'history', 'variants'] as const).map((p) => (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Rules pages">
+          {(['brief', 'rules', 'history', 'variants', 'sources'] as const).map((p) => (
             <button
               key={p}
               type="button"
@@ -47,7 +47,7 @@ export function RulesTab({
                 fontFamily: 'Outfit, sans-serif',
               }}
             >
-              {p === 'brief' ? 'In brief' : p === 'rules' ? 'Full rules' : p === 'history' ? 'History' : 'Variants and sources'}
+              {p === 'brief' ? 'In brief' : p === 'rules' ? 'Full rules' : p === 'history' ? 'History' : p === 'variants' ? 'Variants' : 'Sources'}
             </button>
           ))}
         </div>
@@ -91,7 +91,8 @@ export function RulesTab({
           </Suspense>
         </div>
       )}
-      {diagnostics !== undefined && (
+      {/* The report line sits on the two short pages, so the long ones keep the whole window. */}
+      {diagnostics !== undefined && (page === 'brief' || page === 'sources') && (
         <div
           className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs"
           style={{ borderColor: 'var(--t-border-soft)', color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}

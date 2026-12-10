@@ -37,7 +37,8 @@ describe('the home screen', () => {
     expect(within(games).getAllByRole('group').length).toBe(GAME_ORDER.length + 1); // + the chip row
     // A tile is type alone: one button (the game), no emblem and no second "Learn" button.
     expect(within(games).getByRole('group', { name: 'Hearts' }).querySelectorAll('button').length).toBe(1);
-    expect(within(games).getByRole('group', { name: 'Whist' }).textContent).toContain('· 1742');
+    // On a phone a tile is the game's name and nothing else, so all twenty share one screen.
+    expect(within(games).getByRole('group', { name: 'Whist' }).textContent).toBe('Whist');
     fireEvent.click(screen.getByRole('button', { name: 'Partners' }));
     fireEvent.click(screen.getByRole('button', { name: 'No partners' }));
     expect(screen.getByRole('button', { name: 'Partners' }).getAttribute('aria-pressed')).toBe('false');
@@ -57,7 +58,7 @@ describe('the home screen', () => {
 });
 
 describe('the game index (wide windows)', () => {
-  it('is one row a game in two columns read down, with traits in cells and your record once you have one', async () => {
+  it('is one row a game in three columns read down (two on a tablet), with traits in cells and your record once you have one', async () => {
     const { default: GameIndex } = await import('../../src/ui/components/WelcomeModal/GameIndex.js');
     const { recordMatch } = await import('../../src/ui/data/rivals.js');
     const store = new Map<string, string>();
@@ -76,9 +77,9 @@ describe('the game index (wide windows)', () => {
     const { container } = render(<GameIndex ids={GAME_ORDER} onSelect={onSelect} />);
     const rows = screen.getAllByRole('group');
     expect(rows).toHaveLength(GAME_ORDER.length);
-    // Read down the left column, then the right: the list's own order.
+    // Read down each column in turn: the list's own order.
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(GAME_ORDER.map((id) => GAME_CATALOG[id].def.name));
-    expect(container.firstElementChild!.children).toHaveLength(2);
+    expect(container.firstElementChild!.children).toHaveLength(3);
 
     const row = screen.getByRole('group', { name: 'Spades' });
     expect(row.textContent).toContain('partners');

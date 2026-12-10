@@ -30,13 +30,14 @@ describe('game sources', () => {
 
   it('shows history and sources as two pages of the Rules tab, with links that open in a new tab', async () => {
     render(<RulesTab gameId="euchre" />);
-    // The rules tab is four pages, each short enough for one screen; history is the third, variants and sources the last.
+    // The rules tab is five pages, each short enough for one screen: in brief, full rules, history, variants, sources.
     fireEvent.click(screen.getByRole('button', { name: 'History' }));
     const history = await screen.findByRole('region', { name: 'History' });
     expect(within(history).getByText(/Jucker/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Variants and sources' }));
-    const section = await screen.findByRole('region', { name: 'Variants and sources' });
-    expect(within(section).getByText('Where this table differs')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Variants' }));
+    expect(within(await screen.findByRole('region', { name: 'Variants' })).getByText('Where this table differs')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sources' }));
+    const section = await screen.findByRole('region', { name: 'Sources' });
     const link = within(section).getByRole('link', { name: 'Euchre (pagat.com)' });
     expect(link.getAttribute('href')).toBe('https://www.pagat.com/euchre/euchre.html');
     expect(link.getAttribute('target')).toBe('_blank');
@@ -45,8 +46,8 @@ describe('game sources', () => {
 
   it('leaves out the differences heading for a game with none', async () => {
     render(<RulesTab gameId="diminishingWhist" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Variants and sources' }));
-    const section = await screen.findByRole('region', { name: 'Variants and sources' });
+    fireEvent.click(screen.getByRole('button', { name: 'Variants' }));
+    const section = await screen.findByRole('region', { name: 'Variants' });
     expect(within(section).queryByText('Where this table differs')).toBeNull();
   });
 });

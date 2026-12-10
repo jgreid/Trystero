@@ -173,7 +173,7 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
           })}
           {lo < 0 && (
             <div className="t-race-axis relative h-4 text-xs" aria-hidden="true" style={{ color: 'var(--t-text-muted)', gridColumn: 2 }}>
-              {pos(0) >= 20 && <span className="absolute left-0">{formatScore(lo)}</span>}
+              <span className="absolute left-0">{formatScore(lo)}</span>
               <span className="absolute" style={{ left: `${pos(0)}%`, transform: 'translateX(-50%)' }}>0</span>
               <span className="absolute right-0">{target}</span>
             </div>
