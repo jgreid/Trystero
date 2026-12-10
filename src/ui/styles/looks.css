@@ -326,6 +326,7 @@ html[data-look='theatre'] {
     .t-log { border-left: 1px solid var(--t-border-soft); padding-left: 14px; }
     .t-seat-stat { display: none; }
     .t-log .t-at-seat, .t-col-bid { display: table-cell; }
+    .t-log .t-all-at-seat { display: block; }
   }
 
   /* THEATRE — the table alone, large; the log waits in a drawer (Scores). */

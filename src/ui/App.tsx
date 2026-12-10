@@ -426,6 +426,9 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     setSettings({ ...settings, paused: !settings.paused });
   }, [settings, setSettings]);
 
+  // The score after each finished hand, for the column's score line.
+  const history = useMemo(() => log.map((e) => e.cumulativeScores), [log]);
+
   // Reset cumulative stats when the seat-strategy combo changes — the panel
   // accumulates across hands of a single strategy lineup (V3 parity). Game
   // change is already handled by useMatch's def-change effect (resets log).
@@ -797,6 +800,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             className="space-y-3"
             agreements={agreements}
             aids={density !== 'expert'}
+            history={history}
           />
           <StatsPanel
             handHistory={log}

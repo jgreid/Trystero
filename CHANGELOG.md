@@ -9,6 +9,25 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### The table as data, screen 4: the score pad (2026-12-10)
+
+A partnership game's score was said three ways in the column: Spades listed
+four players for two scores, the auction games had a line of running text,
+and the sandbags were a second line that wrapped. `ScorePad.tsx` is one
+ruled row a side: who, the bags as a figure in a column of their own (red
+within two of the penalty, the rule on the heading's tooltip as before),
+the score, and a rule under the name for how far that is to the target.
+
+- `ScoreLine.tsx` (lazy) draws the score after each hand as a line a side
+  once two hands are in, for every game. A local match keeps those scores
+  (`useMatch`'s log); a remote table has none and draws none.
+- The tricks panel drops its Score column in a partnership game, and stands
+  down in the column where the seats already carry its bid and tricks
+  (Spades in Parlor); Ledger keeps it as its one table.
+- `BagsBadge.tsx` is gone (the pad has its column).
+- Tests: `tests/ui/components.test.tsx` (ScorePad, ScoreLine),
+  `tests/ui/tableShell.test.tsx` (the Sidebar's rows for Spades and Bridge).
+
 ### The table as data, screen 3: the hand story (2026-12-10)
 
 The summary's trick ribbon said who won each trick (by an initial two bots

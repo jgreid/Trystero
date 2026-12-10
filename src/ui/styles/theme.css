@@ -485,7 +485,7 @@ body {
    column puts it back on the seats), a bid and a trick count are the seat's
    (so the wide column leaves them out), and what the goal bar says the column
    does not repeat. A phone's score sheet (.t-log-sheet) shows the lot. */
-.t-score-tag, .t-col-bid, .t-log :is(.t-at-seat, .t-in-bar) { display: none; }
+.t-score-tag, .t-col-bid, .t-log :is(.t-at-seat, .t-in-bar, .t-all-at-seat) { display: none; }
 
 /* Drawn only by the looks that ask for it (looks.css). */
 .t-spark, .t-suit-gap { display: none; }

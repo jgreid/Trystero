@@ -5,12 +5,11 @@
 import { Suspense, lazy, type ReactNode } from 'react';
 import { matchShape } from '../../core/engine.js';
 import { handNoun } from '../data/handNoun.js';
-import { formatScore } from '../data/formatScore.js';
 import type { BiddingAgreements, GameDef, HandState, MatchState, SeatIndex } from '../../core/types.js';
 import { playingSeats } from '../../core/types.js';
 import { scoreboardKind, type GameId } from '../data/gameCatalog.js';
 import { AuctionLedger } from './AuctionLedger.js';
-import { BagsBadge } from './BagsBadge.js';
+import { ScorePad } from './ScorePad.js';
 import { MatchBadge } from './MatchBadge.js';
 import { TricksBoard } from './TricksBoard.js';
 import { VulnerabilityBadge } from './VulnerabilityBadge.js';
@@ -21,6 +20,8 @@ const PinochleBoard = lazy(() => import('./PinochleBoard.js'));
 const TrickLog = lazy(() => import('./TrickLog.js'));
 // The pack map: a memory aid, so only where the table offers aids (`aids`).
 const PackMap = lazy(() => import('./PackMap.js'));
+// The match so far as a line a side: nothing to draw until two hands are in.
+const ScoreLine = lazy(() => import('./ScoreLine.js'));
 // The contract panel: only the auction games' tables show one.
 const ContractBoard = lazy(() => import('./ContractBoard.js').then((m) => ({ default: m.ContractBoard })));
 
@@ -37,10 +38,12 @@ interface SidebarProps {
   readonly agreements?: BiddingAgreements;
   /** Memory aids (the pack map): off at the Expert density and on the scored daily board. */
   readonly aids?: boolean;
+  /** The cumulative scores after each finished hand of this match (a local match keeps them): the score line. */
+  readonly history?: readonly (readonly number[])[];
   readonly children?: ReactNode;
 }
 
-export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, className, agreements, aids = false, children }: SidebarProps) {
+export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, className, agreements, aids = false, history, children }: SidebarProps) {
   const board = scoreboardKind[gameId];
   const scores = match.cumulativeScores as readonly [number, number, number, number];
   // Auction ledger: live calls during the auction, the preserved record after.
@@ -99,6 +102,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           viewerSeat={viewerSeat}
           bids={def.bidding !== undefined || hand.bids.some((b) => b !== null)}
           atSeats={def.bidding !== undefined || def.partnerships === undefined}
+          score={def.partnerships === undefined}
         />
       )}
       {board === 'suits' && (
@@ -110,19 +114,22 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       {board === 'avoidance' && (
         <HeartsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} {...(def.botHints.cardPenalty ? { def } : {})} />
       )}
-      {bags && def.partnerships && <BagsBadge bags={bags} partnerships={def.partnerships} playerNames={playerNames} />}
       {def.vulnerabilityForBoard && hand.vulnerability && def.auction == null && <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />}
-      {/* An auction game's panels carry no match score (it stood on the seat plates): one line for it here. */}
-      {def.auction != null && (
-        <div className="t-col-score px-3 text-sm" role="group" aria-label="Match score" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
-          Score
-          {(def.partnerships ?? playingSeats(def).map((s) => [s] as const)).map((side) => (
-            <span key={side[0]} className="ml-2">
-              {side.map((s) => playerNames[s]).join(' & ')}{' '}
-              <span style={{ color: 'var(--t-text)', fontWeight: 600 }}>{formatScore(scores[side[0]!]!)}</span>
-            </span>
-          ))}
-        </div>
+      {/* One ruled row a side: the match score, its distance to the target, and Spades' bags. */}
+      {def.partnerships && (
+        <ScorePad
+          partnerships={def.partnerships}
+          playerNames={playerNames}
+          scores={scores}
+          viewerSeat={viewerSeat}
+          bags={bags}
+          target={def.matchLength !== 'hands' && match.targetScore > 0 ? match.targetScore : null}
+        />
+      )}
+      {history && history.length > 1 && (
+        <Suspense fallback={null}>
+          <ScoreLine history={history} sides={def.partnerships ?? playingSeats(def).map((s) => [s])} playerNames={playerNames} viewerSeat={viewerSeat} />
+        </Suspense>
       )}
       <MatchBadge
         handNumber={hand.handNumber}

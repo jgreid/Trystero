@@ -434,7 +434,7 @@ A React/Vite UI sits on top of the engine. A compass-rotating table, every game 
   `BidPicker` with hook-rule disable, `PassPicker` for Hearts, `TrumpPicker` for Euchre (and Five Hundred's kitty discard), `AuctionBox` laid out from the game's own calls, `HandFan` with
   legal-move gating and Tab + Enter/Space keyboard play.
 - **Scoreboards** dispatched on `gameId`: `TricksBoard`, `SuitsBoard +
-  SuitPulse`, `HeartsBoard` with moon watch; Spades adds a live `BagsBadge`.
+  SuitPulse`, `HeartsBoard` with moon watch; partnership games get `ScorePad` (a row a side, Spades' bags in a column) and every game `ScoreLine`.
 - **Pass-and-play hot-seat** — any subset of seats can be human; `HandoffOverlay`
   hides the device between two humans' turns.
 - **Settings** modal with Rules / Game / Bots / Visual / Network tabs; `,` shortcut.
