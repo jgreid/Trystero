@@ -13,7 +13,8 @@
 // useRemoteMatch's reconstructed HandState) without coupling to local-mode
 // useMatch internals.
 
-import { Suspense, lazy, useState, type ReactNode } from 'react';
+import type { AuctionClimbProps } from './AuctionClimb.js';
+import { Suspense, lazy, useState, type ComponentType, type ReactNode } from 'react';
 import { seatCardFacts } from '../data/seatCard.js';
 import type { GameId } from '../data/gameCatalog.js';
 import type { SeatPosition } from '../data/seatPosition.js';
@@ -35,6 +36,13 @@ import { MiniCard } from './MiniCard.js';
 import type { Speech } from './SpeechBubble.js';
 import { TrickArea } from './TrickArea.js';
 
+// Suits a seat has shown out of: a memory aid, lazy with the pack map.
+const SeatVoids = lazy(() => import('./SeatVoids.js'));
+// The auction as a climb: only an auction game's table draws it. The bid box
+// waits for it (same Suspense), so the climb never arrives late and pushes
+// the Pass button out from under a finger; if the chunk cannot be fetched the
+// box shows without it.
+const AuctionClimb = lazy<ComponentType<AuctionClimbProps>>(() => import('./AuctionClimb.js').catch(() => ({ default: () => null })));
 const SeatCardModal = lazy(() => import('./SeatCardModal.js').then((m) => ({ default: m.SeatCardModal })));
 
 const SEAT_LABEL: Record<SeatPosition, string> = {
@@ -82,6 +90,8 @@ export interface TableProps {
    * goal bar to its title, pips and turn. Default Play.
    */
   readonly density?: Density;
+  /** Memory aids at the seats (suits shown out of): off at the Expert density and on the scored daily board. */
+  readonly aids?: boolean;
   /** The match target (points, or hands for a match of so many boards): the goal bar shows the race near the end. */
   readonly target?: number;
   /** Local play: a bot's record against you ("3 wins, 2 losses"), for its seat card; null for none yet. */
@@ -117,6 +127,7 @@ export function Table({
   bidCards,
   decision,
   density = 'play',
+  aids = false,
   target,
   rivalRecord,
 }: TableProps) {
@@ -172,7 +183,17 @@ export function Table({
   // During an auction a seat says what it has called, latest call largest, and
   // the seat on turn says so: the whole auction reads off the table.
   const auction = hand.phase.kind === 'auction' ? hand.phase : null;
-  const statFor = (s: SeatIndex, position: SeatPosition): ReactNode =>
+  const statFor = (s: SeatIndex, position: SeatPosition): ReactNode => (
+    <>
+      {figureFor(s, position)}
+      {aids && s !== viewerSeat && hand.phase.kind === 'playing' && (
+        <Suspense fallback={null}>
+          <SeatVoids def={GAMES[gameId]} state={hand} seat={s} />
+        </Suspense>
+      )}
+    </>
+  );
+  const figureFor = (s: SeatIndex, position: SeatPosition): ReactNode =>
     auction ? (
       <span className="t-calls flex flex-wrap items-baseline gap-x-2 font-semibold" style={{ fontFamily: 'Outfit, sans-serif' }}>
         {auction.calls
@@ -296,6 +317,7 @@ export function Table({
       trick={trickCounter}
       compact={density === 'expert'}
       won={hand.completedTricks.map((t) => (pairs ? teamOf(pairs, t.winner) === teamOf(pairs, viewerSeat) : t.winner === viewerSeat))}
+      sides={pairs !== undefined}
       tricks={Math.max(...handCounts) + hand.completedTricks.length}
     />
     <section
@@ -349,7 +371,22 @@ export function Table({
       </div>
 
       <div className="t-felt-trick min-w-0">
-        {decision != null ? (
+        {auction ? (
+          // The climb fills the felt while the others call, and stands beside the bid box on the viewer's turn.
+          <div className="flex h-full items-center justify-center gap-4">
+            <Suspense fallback={null}>
+              <AuctionClimb
+                calls={auction.calls}
+                toCall={auction.toCall}
+                viewerSeat={viewerSeat}
+                seatLetter={(s) => (s === viewerSeat ? 'You' : s === seatAt.west ? 'W' : s === seatAt.east ? 'E' : 'N')}
+                partnerships={pairs}
+                bidLabel={GAMES[gameId].auction?.bidLabel}
+              />
+              {decision}
+            </Suspense>
+          </div>
+        ) : decision != null ? (
           <div className="flex h-full items-center justify-center">{decision}</div>
         ) : (
         <TrickArea

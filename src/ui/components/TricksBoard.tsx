@@ -24,11 +24,13 @@ interface TricksBoardProps {
   /** The game has per-seat bids: a Bid column. A hidden bid reads "?". */
   readonly viewerSeat?: SeatIndex;
   readonly bids?: boolean;
+  /** The match score a seat: off for a partnership game, whose score pad has one row a side. */
+  readonly score?: boolean;
 }
 
 const ALL_SEATS: readonly SeatIndex[] = [0, 1, 2, 3];
 
-export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_SEATS, atSeats = false, bids = false, viewerSeat = 0 }: TricksBoardProps) {
+export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_SEATS, atSeats = false, bids = false, viewerSeat = 0, score = true }: TricksBoardProps) {
   const tricks = tricksWonBySeat(state);
   const dup = atSeats ? ' t-at-seat' : '';
   const bidOf = (seat: SeatIndex): string => {
@@ -39,7 +41,8 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
 
   return (
     <div
-      className="t-scores rounded-xl p-3"
+      // With its figures at the seats and the score on the pad, only names are left: the panel stands down where the seats speak.
+      className={`t-scores rounded-xl p-3${atSeats && !score ? ' t-all-at-seat' : ''}`}
       style={{
         background: 'var(--t-panel)',
         border: '1px solid rgba(201,169,97,0.28)',
@@ -60,7 +63,7 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
             <th className="text-left font-normal"><span className="sr-only">Player</span></th>
             {bids && <th className={`t-col-bid px-2 text-right font-normal${dup}`}>Bid</th>}
             <th className={`px-2 text-right font-normal${dup}`}>Tricks</th>
-            <th className="t-col-score text-right font-normal">Score</th>
+            {score && <th className="t-col-score text-right font-normal">Score</th>}
           </tr>
         </thead>
         <tbody>
@@ -86,9 +89,11 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
                 </span>
                 {tricks[seat]}
               </td>
-              <td className="t-col-score text-right" style={{ color: 'var(--t-text-2)' }}>
-                {formatScore(cumulativeScores[seat])}
-              </td>
+              {score && (
+                <td className="t-col-score text-right" style={{ color: 'var(--t-text-2)' }}>
+                  {formatScore(cumulativeScores[seat])}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

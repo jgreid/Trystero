@@ -4,11 +4,10 @@
 //   tricks <  bid → "under"     (dim — still chasing)
 //   tricks == bid → "on-track"  (gold — locked in if no more tricks)
 //   tricks >  bid → "over"      (red — busted: OH = 0, Wizard = -10/extra)
-//   bid == 0      → special-case wording ("0 bid")
 //
-// Variants:
-//   compact — vertical W/E panels; minimal width
-//   wide    — N panel and seat-0; "bid X · Y taken"
+// Every seat reads the same way, "Bid X · Y taken" (the data deep dive,
+// 2026-12-10: the side seats used to say "Y / X", so one screen gave the same
+// figure in two orders). `compact` only tightens the padding for a side seat.
 
 import type { CSSProperties } from 'react';
 
@@ -30,7 +29,7 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
         style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
         {...(hidden ? { 'aria-label': `secret bid, ${tricks} taken`, title: 'Bid laid aside face down' } : {})}
       >
-        {hidden ? (variant === 'compact' ? `? · ${tricks}` : `Bid ? · ${tricks} taken`) : 'Bidding…'}
+        {hidden ? `Bid ? · ${tricks} taken` : 'Bidding…'}
       </span>
     );
   }
@@ -38,7 +37,6 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
 
   const onTrack = tricks === bid;
   const over = tricks > bid;
-  const zeroBid = bid === 0;
 
   let color: string;
   let bg: string;
@@ -65,34 +63,14 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
     letterSpacing: '0.06em',
   };
 
-  if (variant === 'compact') {
-    return (
-      <span
-        className="inline-flex items-baseline gap-1 rounded-sm px-2 py-0.5 text-base"
-        title={`${tricks} taken of ${bid} bid`}
-        style={style}
-      >
-        <span className="font-semibold">{tricks}</span>
-        <span style={{ opacity: 0.5 }}>/</span>
-        <span>{bid}</span>
-        {premium && <span title={premium === 'reveal' ? 'revealed' : 'declared'}>{premium === 'reveal' ? '◉' : '◎'}</span>}
-      </span>
-    );
-  }
-
   return (
     <span
-      className="inline-flex items-baseline gap-1.5 rounded-sm px-2.5 py-0.5 text-base"
+      className={`inline-flex items-baseline whitespace-nowrap rounded-sm py-0.5 text-base ${variant === 'compact' ? 'gap-1 px-1.5' : 'gap-1.5 px-2.5'}`}
       style={style}
     >
       <span className="font-semibold">Bid {bid}</span>
       <span style={{ opacity: 0.5 }}>·</span>
       <span>{tricks} taken{premiumTag}</span>
-      {zeroBid && tricks === 0 && (
-        <span className="ml-1 text-xs" style={{ opacity: 0.7 }}>
-          (zero)
-        </span>
-      )}
     </span>
   );
 }

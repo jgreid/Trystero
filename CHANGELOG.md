@@ -26,12 +26,173 @@ saying how it got there.
   a row a hand, each side's change and running total, the way the game is
   scored on paper. The per-seat wins / average / total it replaces counted no
   wins (partners always tie) and summed points the cap had held back; other
-  games keep it.
+  games keep it. The panel is a lazy chunk now (nothing to draw before a hand
+  is scored), which keeps the main chunk in budget.
 - Five Hundred's summary drops its four seat columns and "hand" row: two
   sides score, and the bars and the contract line already say the points.
 
 Tests: `tests/ui/fiveHundredSummary.test.tsx` (the sums, the climb back to
 nothing, the cap, the below-zero scale), `tests/ui/scoreSheet.test.tsx`.
+
+### The table as data, screen 6: home as an index (2026-12-10)
+
+- From 1100 px wide the home screen lists every game on one ruled index in
+  place of a wall of tiles (`WelcomeModal/GameIndex.tsx`, lazy): a row a game,
+  read down two columns, with players, bidding, length and era in cells that
+  line up, so "which games have partners" is one look down a column. A cell
+  that does not apply is blank. Tiles stay below 1100 px, where the columns
+  would not fit. Why: on a wide screen the tiles repeated "4 players · no
+  partners · no bidding" twenty times and none of it could be compared.
+- The last column is new data: your own record at each game ("3 of 4" matches
+  won), blank until you finish one. `data/rivals.ts` keeps it beside the
+  rivals' records (`mine` in `trystero:rivals:v1`, `ownRecord`), counted where
+  those are: a finished match with exactly one human.
+- Fix: the bid box now waits for the auction climb's chunk (one Suspense in
+  `Table.tsx`; a failed fetch shows the box alone). On a slow connection the
+  climb arrived after the box and pushed Pass sideways or down, which is what
+  the e2e "Theatre on an iPad: pointing at Pass does not move it" caught in CI.
+- Tests: `tests/ui/home.test.tsx` (the index: order, cells, record, select),
+  `tests/ui/rivals.test.ts` (won, lost, tied, partner's win, hot-seat ignored).
+
+### The table as data, screen 5: the phone (2026-12-10)
+
+- The phone's goal bar is two rows: the sentence with whose turn it is,
+  then the bar of tricks, the moment and trump (the bordered suit alone). It ran
+  to four rows in Spades, which is why phone type had been held back.
+- So phone type steps up too, 16 → 17 px, where the window is 700 px tall
+  or more. Under that (an iPhone 13 in Safari is 664) it stays at 16: at 17
+  the bid tray covered the seats in a Bridge auction, which
+  `e2e/mobile.spec.ts` caught. The header keeps to one row.
+- A hand in two rows is two even rows (a phone upright, an upright tablet):
+  eight cards are four and four, never seven and one left over. The phone's
+  card width is in rem so seven still fit a row at the larger type.
+- Not done: the pack map as a strip on the phone table. It is the first
+  thing in the Scores sheet; the table has no room for it above the hand.
+- Tests: the Playwright phone specs (`e2e/mobile.spec.ts`).
+
+### The table as data, screen 4: the score pad (2026-12-10)
+
+A partnership game's score was said three ways in the column: Spades listed
+four players for two scores, the auction games had a line of running text,
+and the sandbags were a second line that wrapped. `ScorePad.tsx` is one
+ruled row a side: who, the bags as a figure in a column of their own (red
+within two of the penalty, the rule on the heading's tooltip as before),
+the score, and a rule under the name for how far that is to the target.
+
+- `ScoreLine.tsx` (lazy) draws the score after each hand as a line a side
+  once two hands are in, for every game. A local match keeps those scores
+  (`useMatch`'s log); a remote table has none and draws none.
+- The tricks panel drops its Score column in a partnership game, and stands
+  down in the column where the seats already carry its bid and tricks
+  (Spades in Parlor); Ledger keeps it as its one table.
+- `BagsBadge.tsx` is gone (the pad has its column).
+- Tests: `tests/ui/components.test.tsx` (ScorePad, ScoreLine),
+  `tests/ui/tableShell.test.tsx` (the Sidebar's rows for Spades and Bridge).
+
+### The table as data, screen 3: the hand story (2026-12-10)
+
+The summary's trick ribbon said who won each trick (by an initial two bots
+could share) and nothing about when the hand was decided. It is now a race:
+each side's running count of tricks as a stepped line, a dashed line at the
+number each side needed (the contract and what sets it, a side's bids), a
+dot where the first side got there, and under each trick the card that won
+it. Hearts and Black Maria race in penalty points taken, a line a player.
+
+- `src/ui/data/trickRace.ts` (pure; completed tricks, the contract and the
+  bids only, never the game id). A need is drawn only where the contract
+  counts this hand's tricks, so Pitch's points and Pinochle's are left out;
+  with a line a player only the viewer's own bid is ruled.
+- On a wide screen the summary is a two-column grid (the picture, then the
+  figures) in place of balanced CSS columns, which split the score table
+  once the picture grew.
+- The `HandSummaryModal` chunk budget goes 9.5 → 10.5 KB (10.1 used): the
+  chart is the first thing in the dialog, so it is not a chunk of its own.
+- Not done: the score as a receipt with one total a side, and the "against
+  perfect play" line for Bridge.
+- Tests: `tests/ui/trickRace.test.tsx`.
+
+### Bigger type, and the looks' characters (2026-12-10)
+
+"The font may still be too small generally." Every size is in rem, so one
+figure (`--t-type`) now sets the root by screen: a tablet or small laptop
+16 → 18 px, a laptop 16 or 18 → 19 or 20 (most laptop browser windows are
+under 860 px tall and were getting no step at all), a large monitor 20 → 22,
+an upright tablet 18 → 20. (A phone waited for its goal bar: see screen 5.)
+
+- So the cards in play keep their size: the log column and the side seats
+  are sized in rem, the goal line and the top seat's name stop at their old
+  pixel size, and Theatre's own 112.5 % is dropped (the base passed it). The
+  trick cards are 5 to 8 % smaller than before at the same window.
+- The hand summary's buttons stay in reach (sticky) when the summary scrolls.
+- **Ledger** is a blueprint: a flat blue ground, pale line work, one yellow,
+  a condensed technical sans in tracked capitals (Barlow Semi Condensed, in
+  place of EB Garamond). **Compass** is more geometric: every corner square,
+  cards included, and each seat one of the primary forms in its colour.
+  **Parlor** (the default night palette) is black lacquer and a claret felt
+  in place of navy. `docs/DESIGN_ETHOS.md` says each.
+- A filled button's hover text was a fixed navy and vanished in Ledger; it
+  is the page colour now.
+- Tests: the Playwright suite (layout at every size, contrast in the default
+  and light themes).
+
+### The table as data, screen 2: the auction as a climb (2026-12-10)
+
+The felt was blank while the bots bid, and the calls sat in a grid that
+shows their order but not how high each one went. The auction is now drawn
+on the felt as a climb: a column per call in turn order, a point per bid at
+its height (level, plus a fifth per step of strain), the viewer's side in
+gold and named above its points, the other side named below, a pass as a
+tick on the floor, a double on the bid it doubles, and a ring where the next
+call will land. A jump, a fight and who pushed whom can be seen at a glance.
+
+- `src/ui/data/auctionClimb.ts` is the layout (pure; reads calls only, never
+  the game id); `AuctionClimb.tsx` draws it, lazily, at its measured width
+  and height so the type keeps its size beside the bid box. With too little
+  room (an upright tablet or a phone while the bid tray is up, a very long
+  auction) it stands down and the tray's one-line recap says the auction;
+  where the climb is drawn that recap is hidden, so the auction is said once
+  on the felt.
+- Not done here: the bid box is unchanged (the mock-up's strains-as-rows box
+  was dropped: the current box already fits beside the climb), and seats
+  still carry their own calls beside it.
+- Tests: `tests/ui/auctionClimb.test.tsx` (heights follow bidding order, a
+  double sits on its bid, the framing, no drawing before a bid, the label).
+
+### The table as data, screen 1: the table in play (2026-12-10)
+
+First of six screens from the data-presentation deep dive ("let's make it
+super cool"; the standing rule is information, not decoration). The table
+showed the state of the hand but not what a player reasons with: which cards
+are still out, who has shown out of what, and how far each side is from the
+trick that settles it.
+
+- **The pack map** (`PackMap`, `data/packMap.ts`): the whole deck as a small
+  table at the top of the log column, a row a suit and a column a rank. A
+  card is yours (filled), face up (boxed: the dummy, a turned card), played
+  (struck) or unseen (bright), and each row counts its unseen cards. It reads
+  the game's own deck (Euchre's 24, Pinochle's two copies, Wizard's specials)
+  and public cards only. It is a memory aid, so the Expert density and the
+  scored daily board leave it out; a hand that deals under half the pack has
+  none. The tricks-played list stays below it.
+- **The tug bar** in the goal line, where two sides share the tricks: one
+  cell a trick, your side filling from the left and the other from the
+  right, with the cell your side needs last marked. Whoever takes that cell
+  has made or set the contract (or the bid, or the odd trick). With both
+  sides' tricks there, a wide screen's column drops the contract panel that
+  repeated them (a phone's score sheet keeps it).
+- **Shown out**: a seat that failed to follow a suit says "no ♦" beside its
+  name, from the bots' own inference (`computeTableMemory`, so a left bower
+  or a joker played to a trump lead is not a void). Same aid, same rule.
+- **The hand is grouped by suit** on a wide screen: one more gap where the
+  suit changes.
+- **One wording for a seat's bid**: the side seats said "2 / 3" where the top
+  seat said "Bid 3 · 2 taken". All seats now say the second, and "(zero)"
+  beside "Bid 0" is gone.
+- Theatre: the dummy's label and suit marks were gold on brass and could not
+  be read; they are ink now.
+
+Tests: `tests/ui/packMap.test.tsx` (public cards only, the dummy, Pinochle,
+Euchre, short hands, voids, the tug bar's label, the bid wording).
 
 - **Bridge: your partnership plays the Forcing 1♣ unless Settings says
   otherwise, and the auction says who plays what.** The system was a Settings

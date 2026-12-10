@@ -45,7 +45,6 @@ import { dimReason } from './data/playHints.js';
 import { TakeBackButton } from './components/TakeBackButton.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
 import { useReplayRecorder } from './hooks/useReplayRecorder.js';
-import { StatsPanel } from './components/StatsPanel.js';
 import { Table } from './components/Table.js';
 import { WelcomeModal } from './components/WelcomeModal.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
@@ -80,6 +79,8 @@ const loadHandSummary = () => import('./components/HandSummaryModal.js');
 const HandSummaryModal = lazy(() => loadHandSummary().then((m) => ({ default: m.HandSummaryModal })));
 // The all-bot table's controls and the bots' reasoning peek: each behind a
 // setting most players never turn on, so neither rides in the first paint.
+// Nothing to draw until a hand has been scored, so it is not on the first-paint path.
+const StatsPanel = lazy(() => import('./components/StatsPanel.js').then((m) => ({ default: m.StatsPanel })));
 const ObservationPanel = lazy(() =>
   import('./components/ObservationPanel.js').then((m) => ({ default: m.ObservationPanel })),
 );
@@ -426,6 +427,9 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     setSettings({ ...settings, paused: !settings.paused });
   }, [settings, setSettings]);
 
+  // The score after each finished hand, for the column's score line.
+  const history = useMemo(() => log.map((e) => e.cumulativeScores), [log]);
+
   // Reset cumulative stats when the seat-strategy combo changes — the panel
   // accumulates across hands of a single strategy lineup (V3 parity). Game
   // change is already handled by useMatch's def-change effect (resets log).
@@ -737,6 +741,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             dummyPlay={{ def, enabled: !showSummary && !trickHoldActive, onPlay: handleHumanPlay }}
             {...(deciding && wide ? { decision: phasePickersEl() } : {})}
             density={density ?? 'play'}
+            aids={density !== 'expert'}
             {...(usesBiddingSystems(def) ? { bidCards: { label: (s: SeatIndex) => seatCardLabel(seatCardCtx, s), open: setCardSeat } } : {})}
           />
         }
@@ -795,7 +800,11 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             viewerSeat={viewerSeat}
             className="space-y-3"
             agreements={agreements}
+            aids={density !== 'expert'}
+            history={history}
           />
+          {log.length > 0 && (
+            <Suspense fallback={null}>
           <StatsPanel
             handHistory={log}
             strategies={settings.seats}
@@ -805,6 +814,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             seats={playingSeats(def)}
             sides={def.partnerships}
           />
+            </Suspense>
+          )}
           {settings.showBotReasoning && (
             <Suspense fallback={null}>
               <StrategistReasoningPeek hand={hand} seats={settings.seats} playerNames={playerNames} />

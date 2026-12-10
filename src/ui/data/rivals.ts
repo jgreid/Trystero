@@ -23,6 +23,8 @@ export interface Record3 {
 interface Stored {
   readonly names?: readonly [string, string, string, string];
   readonly records?: Readonly<Record<string, Readonly<Partial<Record<GameId, Record3>>>>>;
+  /** Your own finished matches, a game. */
+  readonly mine?: Readonly<Partial<Record<GameId, Record3>>>;
 }
 
 function storage(): Storage | null {
@@ -73,6 +75,11 @@ export function newRivals(pick: () => readonly [string, string, string, string] 
 
 const ZERO: Record3 = { wins: 0, losses: 0, ties: 0 };
 
+/** Your own record at one game: matches won, lost and tied as the one human. */
+export function ownRecord(gameId: GameId): Record3 {
+  return load().mine?.[gameId] ?? ZERO;
+}
+
 /** A bot's record against you: in one game, or across every game. */
 export function recordAgainst(name: string, gameId?: GameId): Record3 {
   const byGame = load().records?.[name];
@@ -118,7 +125,9 @@ export function recordMatch(m: FinishedMatch): void {
     const prev = records[name]?.[m.gameId] ?? ZERO;
     records[name] = { ...(records[name] ?? {}), [m.gameId]: { ...prev, [outcome]: prev[outcome] + 1 } };
   }
-  save({ ...s, records });
+  const result = won(me) ? 'wins' : m.winners?.length ? 'losses' : 'ties';
+  const mine = s.mine?.[m.gameId] ?? ZERO;
+  save({ ...s, records, mine: { ...s.mine, [m.gameId]: { ...mine, [result]: mine[result] + 1 } } });
 }
 
 /** "3 wins, 2 losses" from your side; null before the first finished match. */

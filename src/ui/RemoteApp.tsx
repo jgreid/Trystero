@@ -757,6 +757,7 @@ function RemoteBoard({
             {...(presence ? { presence } : {})}
             dummyPlay={{ def, enabled: tableFree, onPlay }}
             density={tableHelp.density ?? 'play'}
+            aids={tableHelp.density !== 'expert'}
             {...(remoteDeciding
               ? {
                   decision: (
@@ -836,6 +837,7 @@ function RemoteBoard({
             playerNames={playerNames}
             viewerSeat={viewerSeat}
             className="space-y-3"
+            aids={tableHelp.density !== 'expert'}
           />
         }
       />

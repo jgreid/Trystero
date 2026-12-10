@@ -146,7 +146,7 @@ function HorizontalPanel({
         <div className="flex min-w-0 items-baseline gap-1.5">
           {seatLabel && <SeatChip label={seatLabel} />}
           <span
-            className="truncate text-2xl leading-tight"
+            className="truncate text-xl leading-tight"
             style={{
               color: isActive ? 'var(--t-text)' : 'var(--t-text-3)',
               fontFamily: 'Cormorant Garamond, serif',

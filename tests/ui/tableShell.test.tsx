@@ -98,15 +98,13 @@ describe('Sidebar', () => {
   it('shows the Spades sandbag counter from the deal (zeros before the first hand is scored) and the accumulator after', () => {
     const hand = dealHand(spades, makeMatch(spades), mulberry32(4));
     const { unmount } = render(<Sidebar def={spades} gameId="spades" hand={hand} match={makeMatch(spades)} playerNames={NAMES} viewerSeat={0} className="x" />);
-    const fresh = screen.getByRole('group', { name: 'Sandbags' });
-    expect(fresh.textContent).toContain('You & North0');
-    expect(fresh.textContent).toContain('West & East0');
+    // One row a side: the side, its bags, its score.
+    const rows = () => [...screen.getByRole('group', { name: 'Match score' }).querySelectorAll('tbody tr')].map((r) => [...r.querySelectorAll('td')].map((c) => c.textContent));
+    expect(rows()).toEqual([['You & North', '0', '0'], ['West & East', '0', '0']]);
     unmount();
     const match = { ...makeMatch(spades), aux: { bags: [4, 11] } };
     render(<Sidebar def={spades} gameId="spades" hand={hand} match={match} playerNames={NAMES} viewerSeat={0} className="x" />);
-    const later = screen.getByRole('group', { name: 'Sandbags' });
-    expect(later.textContent).toContain('You & North4');
-    expect(later.textContent).toContain('West & East11');
+    expect(rows()).toEqual([['You & North', '4', '0'], ['West & East', '11', '0']]);
   });
 
   it('shows no vulnerability box for a game without vulnerability, though a remote hand always carries the field', () => {
@@ -117,10 +115,10 @@ describe('Sidebar', () => {
     expect(screen.queryByText('Vulnerable')).toBeNull();
   });
 
-  it('shows no sandbag counter for a game without partnerships', () => {
+  it('shows no sandbag column for a game without sandbags', () => {
     const hand = dealHand(whist, makeMatch(whist), mulberry32(4));
     render(<Sidebar def={whist} gameId="whist" hand={hand} match={makeMatch(whist)} playerNames={NAMES} viewerSeat={0} className="x" />);
-    expect(screen.queryByRole('group', { name: 'Sandbags' })).toBeNull();
+    expect(screen.queryByText('Bags')).toBeNull();
   });
 });
 
@@ -337,7 +335,8 @@ describe('each number once', () => {
     const hand = dealHand(spades, makeMatch(spades), mulberry32(4));
     const { container } = render(<Sidebar def={spades} gameId="spades" hand={hand} match={makeMatch(spades)} playerNames={NAMES} viewerSeat={0} className="" />);
     const head = [...container.querySelectorAll('.t-scores th')].map((th) => `${th.textContent}:${th.className.includes('t-at-seat')}`);
-    expect(head).toEqual(['Player:false', 'Bid:true', 'Tricks:true', 'Score:false']);
+    // No Score column: two sides have two scores, and the score pad has a row for each.
+    expect(head).toEqual(['Player:false', 'Bid:true', 'Tricks:true']);
     expect(container.querySelector('.t-scores')!.textContent).not.toMatch(/trump/i); // trump is the goal bar's
   });
 
@@ -350,6 +349,9 @@ describe('each number once', () => {
   it('Bridge: the column has one line for the match score, a side each', () => {
     const hand = bridgeAfterLead();
     render(<Sidebar def={bridge} gameId="bridge" hand={hand} match={makeMatch(bridge)} playerNames={NAMES} viewerSeat={0} className="" />);
-    expect(screen.getByRole('group', { name: 'Match score' }).textContent).toBe('ScoreYou & North 0West & East 0');
+    const pad = screen.getByRole('group', { name: 'Match score' });
+    expect([...pad.querySelectorAll('tbody tr')].map((r) => [...r.querySelectorAll('td')].map((c) => c.textContent))).toEqual([['You & North', '0'], ['West & East', '0']]);
+    // Bridge has no sandbags: no Bags column.
+    expect(pad.textContent).not.toContain('Bags');
   });
 });

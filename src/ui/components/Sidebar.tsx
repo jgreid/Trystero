@@ -5,12 +5,11 @@
 import { Suspense, lazy, type ReactNode } from 'react';
 import { matchShape } from '../../core/engine.js';
 import { handNoun } from '../data/handNoun.js';
-import { formatScore } from '../data/formatScore.js';
 import type { BiddingAgreements, GameDef, HandState, MatchState, SeatIndex } from '../../core/types.js';
 import { playingSeats } from '../../core/types.js';
 import { scoreboardKind, type GameId } from '../data/gameCatalog.js';
 import { AuctionLedger } from './AuctionLedger.js';
-import { BagsBadge } from './BagsBadge.js';
+import { ScorePad } from './ScorePad.js';
 import { MatchBadge } from './MatchBadge.js';
 import { TricksBoard } from './TricksBoard.js';
 import { VulnerabilityBadge } from './VulnerabilityBadge.js';
@@ -19,6 +18,10 @@ import { HeartsBoard, SuitPulse, SuitsBoard } from './scoreboards.js';
 // Pinochle's bid-and-meld panel: off the first paint, and only that game's.
 const PinochleBoard = lazy(() => import('./PinochleBoard.js'));
 const TrickLog = lazy(() => import('./TrickLog.js'));
+// The pack map: a memory aid, so only where the table offers aids (`aids`).
+const PackMap = lazy(() => import('./PackMap.js'));
+// The match so far as a line a side: nothing to draw until two hands are in.
+const ScoreLine = lazy(() => import('./ScoreLine.js'));
 // The contract panel: only the auction games' tables show one.
 const ContractBoard = lazy(() => import('./ContractBoard.js').then((m) => ({ default: m.ContractBoard })));
 
@@ -33,10 +36,14 @@ interface SidebarProps {
   readonly className: string;
   /** Bridge: the partnerships' bidding systems, for the auction's explanations. */
   readonly agreements?: BiddingAgreements;
+  /** Memory aids (the pack map): off at the Expert density and on the scored daily board. */
+  readonly aids?: boolean;
+  /** The cumulative scores after each finished hand of this match (a local match keeps them): the score line. */
+  readonly history?: readonly (readonly number[])[];
   readonly children?: ReactNode;
 }
 
-export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, className, agreements, children }: SidebarProps) {
+export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, className, agreements, aids = false, history, children }: SidebarProps) {
   const board = scoreboardKind[gameId];
   const scores = match.cumulativeScores as readonly [number, number, number, number];
   // Auction ledger: live calls during the auction, the preserved record after.
@@ -49,7 +56,15 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
     auxBags ? [auxBags[0] ?? 0, auxBags[1] ?? 0] : gameId === 'spades' ? [0, 0] : null;
   const shape = matchShape(def, match);
   return (
-    <aside className={className}>
+    // Focusable: the column scrolls on its own on a one-screen table, and a keyboard must be able to scroll it.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must take focus (axe scrollable-region-focusable)
+    <aside className={className} tabIndex={0}>
+      {/* In play the pack comes first: it is what a player looks across for most. */}
+      {aids && (
+        <Suspense fallback={null}>
+          <PackMap def={def} state={hand} viewerSeat={viewerSeat} />
+        </Suspense>
+      )}
       {/* Contract games: the contract, each side's tricks (and Bridge's vulnerability), first.
           Five Hundred and Bid Whist have an auction but no vulnerability: they get the board too.
           Pitch bids points, not tricks: its goal bar carries the race instead.
@@ -87,6 +102,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           viewerSeat={viewerSeat}
           bids={def.bidding !== undefined || hand.bids.some((b) => b !== null)}
           atSeats={def.bidding !== undefined || def.partnerships === undefined}
+          score={def.partnerships === undefined}
         />
       )}
       {board === 'suits' && (
@@ -98,19 +114,22 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       {board === 'avoidance' && (
         <HeartsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} {...(def.botHints.cardPenalty ? { def } : {})} />
       )}
-      {bags && def.partnerships && <BagsBadge bags={bags} partnerships={def.partnerships} playerNames={playerNames} />}
       {def.vulnerabilityForBoard && hand.vulnerability && def.auction == null && <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />}
-      {/* An auction game's panels carry no match score (it stood on the seat plates): one line for it here. */}
-      {def.auction != null && (
-        <div className="t-col-score px-3 text-sm" role="group" aria-label="Match score" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
-          Score
-          {(def.partnerships ?? playingSeats(def).map((s) => [s] as const)).map((side) => (
-            <span key={side[0]} className="ml-2">
-              {side.map((s) => playerNames[s]).join(' & ')}{' '}
-              <span style={{ color: 'var(--t-text)', fontWeight: 600 }}>{formatScore(scores[side[0]!]!)}</span>
-            </span>
-          ))}
-        </div>
+      {/* One ruled row a side: the match score, its distance to the target, and Spades' bags. */}
+      {def.partnerships && (
+        <ScorePad
+          partnerships={def.partnerships}
+          playerNames={playerNames}
+          scores={scores}
+          viewerSeat={viewerSeat}
+          bags={bags}
+          target={def.matchLength !== 'hands' && match.targetScore > 0 ? match.targetScore : null}
+        />
+      )}
+      {history && history.length > 1 && (
+        <Suspense fallback={null}>
+          <ScoreLine history={history} sides={def.partnerships ?? playingSeats(def).map((s) => [s])} playerNames={playerNames} viewerSeat={viewerSeat} />
+        </Suspense>
       )}
       <MatchBadge
         handNumber={hand.handNumber}

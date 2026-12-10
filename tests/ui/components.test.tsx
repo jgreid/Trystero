@@ -14,7 +14,7 @@ import { DEFAULT_BRIDGE_SYSTEM } from '../../src/ui/data/bidCardSeats.js';
 import { Table } from '../../src/ui/components/Table.js';
 import { BotPanel } from '../../src/ui/components/BotPanel.js';
 import { MatchBadge } from '../../src/ui/components/MatchBadge.js';
-import { BagsBadge } from '../../src/ui/components/BagsBadge.js';
+import { ScorePad } from '../../src/ui/components/ScorePad.js';
 import { SuitPulse } from '../../src/ui/components/scoreboards.js';
 import { SpadesBreakdown } from '../../src/ui/components/HandSummaryModal/SpadesBreakdown.js';
 import type {
@@ -318,15 +318,32 @@ describe('BotPanel: presence chip (remote mode)', () => {
   });
 });
 
-describe('BagsBadge (Spades sandbags, ROADMAP 7)', () => {
-  it('names each pair with its count, warns near the penalty and keeps the rule in a tooltip', () => {
-    render(<BagsBadge bags={[3, 9]} partnerships={[[0, 2], [1, 3]]} playerNames={['You', 'West', 'North', 'East']} />);
-    const badge = screen.getByRole('group', { name: 'Sandbags' });
-    expect(badge.textContent).toContain('You & North3');
-    expect(badge.textContent).toContain('West & East9');
+describe('ScorePad (a row a side; Spades sandbags, ROADMAP 7)', () => {
+  it('gives each pair its bags and score, warns near the penalty, keeps the rule in a tooltip and draws the distance to the target', () => {
+    render(<ScorePad bags={[3, 9]} partnerships={[[0, 2], [1, 3]]} playerNames={['You', 'West', 'North', 'East']} scores={[250, 40, 250, 40]} viewerSeat={0} target={500} />);
+    const pad = screen.getByRole('group', { name: 'Match score' });
+    expect([...pad.querySelectorAll('tbody tr')].map((r) => [...r.querySelectorAll('td')].map((c) => c.textContent))).toEqual([['You & North', '3', '250'], ['West & East', '9', '40']]);
     // The rule is a tooltip on the word, not a standing sentence.
-    expect(badge.querySelector('[title="10 bags cost 100 points"]')?.textContent).toBe('Bags');
-    expect(badge.querySelector('[title="West & East: 9 bags, 1 more cost 100"]')).not.toBeNull();
-    expect(badge.querySelector('[title="You & North: 3 bags, 7 more cost 100"]')).not.toBeNull();
+    expect(pad.querySelector('[title="10 bags cost 100 points"]')?.textContent).toBe('Bags');
+    expect(pad.querySelector('[title="West & East: 9 bags, 1 more cost 100"]')).not.toBeNull();
+    expect(pad.querySelector('[title="You & North: 3 bags, 7 more cost 100"]')).not.toBeNull();
+    // Half way to 500 is half a rule under the side's name.
+    expect((pad.querySelector('tbody tr td span[aria-hidden]') as HTMLElement).style.width).toBe('50%');
+    expect(pad.querySelector('thead')?.textContent).toContain('Score to 500');
+  });
+});
+
+describe('ScoreLine (the match so far, a line a side)', () => {
+  it('draws nothing until two hands are in, then a line a side from zero and says the scores', async () => {
+    const { default: ScoreLine } = await import('../../src/ui/components/ScoreLine.js');
+    const sides = [[0, 2], [1, 3]] as const;
+    const names = ['You', 'West', 'North', 'East'];
+    const { container, rerender } = render(<ScoreLine history={[[60, -20, 60, -20]]} sides={sides} playerNames={names} viewerSeat={0} />);
+    expect(container.querySelector('svg')).toBeNull();
+    rerender(<ScoreLine history={[[60, -20, 60, -20], [130, 40, 130, 40]]} sides={sides} playerNames={names} viewerSeat={0} />);
+    const chart = screen.getByRole('img', { name: 'Score after each hand: You & North 60, 130; West & East -20, 40' });
+    const lines = [...chart.querySelectorAll('polyline')].map((l) => l.getAttribute('points'));
+    // Scale: the top is 130 (y 0); each line starts at nothing (y 130).
+    expect(lines).toEqual(['0,130 1,70 2,0', '0,130 1,150 2,90']);
   });
 });

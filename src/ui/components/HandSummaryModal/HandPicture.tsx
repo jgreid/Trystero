@@ -1,7 +1,8 @@
 // The hand as a picture, above the numbers of the summary:
-//  - a ribbon of the hand's tricks, one square a trick in the order played,
-//    filled for the ones the viewer (or the viewer's side) won, so the run of
-//    play reads at a glance ("we took the first four, then they ran the rest");
+//  - the hand as a race (`data/trickRace.ts`): each side's running count of
+//    tricks (penalty points in Hearts) as a stepped line, a dashed line at the
+//    number each side needed, a dot where the first side got there, and under
+//    each trick the card that won it;
 //  - a race bar for each side (each player without partnerships): how far the
 //    match score is to the target, with this hand's gain drawn brighter and
 //    the sum written out beside the total ("-140 + 140 = 0"). A side below
@@ -12,6 +13,7 @@
 import type { GameDef, HandScoreResult, HandState, MatchState, SeatIndex } from '../../../core/types.js';
 import { formatScore } from '../../data/formatScore.js';
 import { handRow } from './handRow.js';
+import { trickRace } from '../../data/trickRace.js';
 
 interface HandPictureProps {
   readonly def: GameDef;
@@ -46,29 +48,82 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
   const step = (target ?? 0) / 5;
   const lo = lowest < 0 && step > 0 ? Math.floor(lowest / step) * step : 0;
   const pos = (n: number): number => (target === null ? 0 : Math.max(0, Math.min(100, ((n - lo) / (target - lo)) * 100)));
+  const race = hand ? trickRace(def, hand, viewerSeat, seats) : null;
+  const n = tricks.length;
+  const tone = (ours: boolean): string => (ours ? 'var(--t-gold-bright)' : 'var(--t-text-2)');
+  const pct = (count: number): number => (race ? (1 - count / race.max) * 100 : 0);
+  // Two sides: both needs are drawn. A line a player: only the viewer's, or the chart is all dashes.
+  const needs = (race?.lines ?? []).filter((l) => l.need !== null && (race!.lines.length === 2 || l.mine));
+  const sameNeed = needs.length === 2 && needs[0]!.need === needs[1]!.need;
+  // The side that reached its number first: that trick decided the hand.
+  const decided = needs.filter((l) => l.reachedAt !== null).sort((a, b) => a.reachedAt! - b.reachedAt!)[0];
+  // Each line's last figure at its right end, kept a line apart where two end close together.
+  const ends = (race?.lines ?? [])
+    .map((l, k) => ({ k, mine: l.mine, final: l.counts[l.counts.length - 1] ?? 0, name: l.mine ? (def.partnerships ? 'yours' : 'you') : race!.lines.length === 2 ? 'theirs' : playerNames[l.seats[0]!], top: 0 }))
+    .sort((a, b) => b.final - a.final);
+  ends.forEach((e, i) => {
+    e.top = Math.max(pct(e.final), i === 0 ? 0 : ends[i - 1]!.top + 17);
+  });
   return (
     <div className="t-hand-picture mb-5" style={{ fontFamily: 'Outfit, sans-serif' }}>
-      {tricks.length > 0 && (
+      {race !== null && (
         <div className="mb-4" role="img" aria-label={`You${def.partnerships ? 'r side' : ''} won ${won} of ${tricks.length} tricks`}>
           <div className="mb-1 flex items-baseline justify-between text-sm" style={{ color: 'var(--t-text-2)' }}>
-            <span>Trick by trick</span>
+            <span>{race.unit === 'points' ? 'Points taken, trick by trick' : 'Trick by trick'}</span>
             <span>
               <strong className="text-xl" style={{ color: 'var(--t-gold-bright)' }}>{won}</strong> of {tricks.length}
             </span>
           </div>
-          <div className="flex gap-1">
-            {tricks.map((t, i) => (
+          <div className="mt-5 flex">
+            <div className="relative min-w-0 flex-1" style={{ height: '6.5rem' }}>
+              <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox={`0 0 ${n} ${race.max}`} preserveAspectRatio="none" aria-hidden="true">
+                <line x1={0} x2={n} y1={race.max} y2={race.max} stroke="var(--t-border-mid)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+                {needs.map((l, k) => (
+                  <line key={`n${k}`} x1={0} x2={n} y1={race.max - l.need!} y2={race.max - l.need!} stroke={sameNeed ? 'var(--t-text-2)' : tone(l.mine)} strokeWidth={1} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+                ))}
+                {race.lines.map((l, k) => (
+                  <path
+                    key={k}
+                    d={`M0,${race.max}${l.counts.map((c, t) => ` H${t + 0.5} V${race.max - c}`).join('')} H${n}`}
+                    fill="none"
+                    stroke={tone(l.mine)}
+                    strokeWidth={l.mine ? 3 : 1.5}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))}
+              </svg>
+              {(sameNeed ? needs.slice(0, 1) : needs).map((l, k) => (
+                <span key={k} className="absolute left-0 text-xs leading-none" style={{ top: `calc(${pct(l.need!)}% - 1.1em)`, color: sameNeed ? 'var(--t-text-2)' : tone(l.mine) }}>
+                  {sameNeed ? 'each side needs' : l.mine ? 'you need' : 'they need'} {l.need}
+                </span>
+              ))}
+              {decided && (
+                <span
+                  className="absolute h-3 w-3 rounded-full"
+                  title={`Trick ${decided.reachedAt}`}
+                  style={{ left: `calc(${((decided.reachedAt! - 0.5) / n) * 100}% - 0.375rem)`, top: `calc(${pct(decided.need!)}% - 0.375rem)`, background: tone(decided.mine), boxShadow: '0 0 0 3px var(--t-modal-bg)' }}
+                />
+              )}
+            </div>
+            <div className="relative w-20 shrink-0 text-sm" style={{ height: '6.5rem' }}>
+              {ends.map((e) => (
+                <span key={e.k} className="absolute left-2 whitespace-nowrap leading-none" style={{ top: `calc(${e.top}% - 0.5em)`, color: tone(e.mine) }}>
+                  <strong>{e.final}</strong> {e.name}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="mt-1 flex gap-1 pr-20">
+            {race.tricks.map((t, i) => (
               <span
                 key={i}
-                className="t-trick-pip flex h-7 min-w-0 flex-1 items-center justify-center rounded-sm text-xs font-semibold"
+                className="t-trick-pip flex min-w-0 flex-1 flex-col items-center whitespace-nowrap text-xs font-semibold leading-none sm:flex-row sm:justify-center"
                 title={`Trick ${i + 1}: ${playerNames[t.winner]}`}
-                style={{
-                  ...(mine(t.winner)
-                    ? { background: 'var(--t-gold)', color: 'var(--t-bg)' }
-                    : { border: '1px solid var(--t-border-mid)', color: 'var(--t-text-muted)' }),
-                }}
+                style={{ color: t.mine ? 'var(--t-gold-bright)' : 'var(--t-text-muted)', ...(decided?.reachedAt === i + 1 ? { boxShadow: `inset 0 -2px 0 ${tone(decided.mine)}` } : {}) }}
               >
-                {playerNames[t.winner].slice(0, 1)}
+                {/* Rank over suit on a phone, where thirteen tricks share the width. */}
+                <span>{t.card.slice(0, -1)}</span>
+                <span>{t.card.slice(-1)}</span>
               </span>
             ))}
           </div>
