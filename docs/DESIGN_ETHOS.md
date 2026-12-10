@@ -167,10 +167,11 @@ played; Theatre has no column, so the seats carry it all. Each is a room of
 its own: a look owns its palette (it resets the theme tokens, so the Night and
 Light themes apply to Parlor only), its typeface and its ornament.
 
-- **Ledger** (the drafting table, as a blueprint). One flat blue ground, pale
-  line work and one process yellow for what is live; a condensed technical
+- **Ledger** (the drafting sheet). One flat ground of non-photo blue, navy
+  line work and one red for what is live; a condensed technical
   sans in small tracked capitals, no serifs and no italics (the brief:
-  "an architect's drafted letters", "blueprint, but chic", The Designers
+  "an architect's drafted letters", "blueprint, but chic", "non-photo blue,
+  lighter on the eye", The Designers
   Republic's Warp sleeves of 1991). No felt, no frames, no pills and no grid
   paper: whitespace and a hairline separate. The goal is a sentence with a
   sparkline of the hand; the turn and the trump are words; bids and counts

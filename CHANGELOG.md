@@ -10,6 +10,25 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+### The page holds still during play (2026-12-10)
+
+Late in a hand the table ran past a desktop Chrome window (Hearts by 19 px at
+1920x1080 with the browser's toolbars, 159 px at 1440x900, more with every
+trick; every game with a trick list). The trick list's screen-reader labels
+are absolutely placed, and the log column that scrolls them did not contain
+them, so each row scrolled out of the column lengthened the page instead.
+The column, the table and the phone score sheet now contain their own
+(`position: relative`), and the trick list is set smaller so thirteen rows
+take less of the column. Test: `e2e/local.spec.ts` "the page does not grow as
+tricks pile up" (449 px over without the fix).
+
+### Ledger in non-photo blue (2026-12-10)
+
+Ledger's dark blueprint blue gives way to non-photo blue (`#a4dded`), the
+draughtsman's pencil a camera does not see: lighter on the eye, with navy
+line work and one red for what is live and for the red suits. Test: the
+Ledger case in `e2e/a11y.spec.ts` (axe contrast on four screens).
+
 ### The card count is for beginners (2026-12-10)
 
 The pack map (the cards played and still out) and the suits a seat has shown

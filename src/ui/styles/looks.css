@@ -18,37 +18,38 @@
  * both :root and .theme-light), a typeface and its ornament.
  */
 
-/* LEDGER — the drafting table as a blueprint (2026-12-10: "an architect's
-   drafted letters", "go blueprint, but chic": The Designers Republic's Warp
-   sleeves, c. 1991). One flat blue ground, pale line work, one process
-   yellow for what is live. No felt, no frames, no pills, no grid paper. */
+/* LEDGER — the drafting sheet (2026-12-10: "an architect's drafted letters",
+   "go blueprint, but chic": The Designers Republic's Warp sleeves, c. 1991;
+   then "non-photo blue ... lighter on the eye"). One flat ground of non-photo
+   blue, the pencil a draughtsman's camera does not see, navy line work, and
+   one red for what is live. No felt, no frames, no pills, no grid paper. */
 html[data-look='ledger'] {
-  --t-bg: #16306b;
-  --t-modal-bg: #16306b;
-  --t-modal-backdrop: rgba(6, 14, 38, 0.7);
+  --t-bg: #a4dded;
+  --t-modal-bg: #a4dded;
+  --t-modal-backdrop: rgba(15, 39, 71, 0.55);
   --t-panel: transparent;
   --t-panel-soft: transparent;
   --t-hand-bar: transparent;
-  --t-text: #f2f6ff;
-  --t-text-2: #dbe5fb;
-  --t-text-3: #c6d4f3;
-  --t-text-muted: #aebfe8;
-  --t-gold: #f2f6ff;
-  --t-gold-bright: #ffe14a;
-  --t-gold-mid: #ffe98a;
-  --t-border-soft: rgba(242, 246, 255, 0.16);
-  --t-border-mid: rgba(242, 246, 255, 0.36);
-  --t-border-strong: rgba(242, 246, 255, 0.7);
+  --t-text: #0f2747;
+  --t-text-2: #17304f;
+  --t-text-3: #213a59;
+  --t-text-muted: #2c4763;
+  --t-gold: #0f2747;
+  --t-gold-bright: #8a1505;
+  --t-gold-mid: #6d1104;
+  --t-border-soft: rgba(15, 39, 71, 0.14);
+  --t-border-mid: rgba(15, 39, 71, 0.42);
+  --t-border-strong: rgba(15, 39, 71, 0.8);
   --t-felt-1: transparent;
   --t-felt-2: transparent;
   --t-felt-3: transparent;
   --t-felt-shadow: transparent;
   --t-felt-border: transparent;
-  --t-red: #ff9c8c;
-  --t-suit-hearts: #ff9c8c;
-  --t-suit-diamonds: #ff9c8c;
-  --t-suit-clubs: #f2f6ff;
-  --t-suit-spades: #f2f6ff;
+  --t-red: #8a1505;
+  --t-suit-hearts: #8a1505;
+  --t-suit-diamonds: #8a1505;
+  --t-suit-clubs: #0f2747;
+  --t-suit-spades: #0f2747;
 
   /* Drafted lettering: one upright single-stroke face for everything; names
      and labels in small tracked capitals, no italics and no serifs. */

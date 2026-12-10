@@ -218,6 +218,20 @@ test('observation mode: Run 10 plays a tournament and the summary reports 10 han
   await expect(summary).toHaveCount(0);
 });
 
+// ─── 3b. The page holds still as the trick list grows ─────────────────────
+
+test('a laptop window: the page does not grow as tricks pile up in the log column', async ({ page }) => {
+  // The trick list's screen-reader labels are absolutely placed; before the log
+  // column contained them, each row scrolled out of the column lengthened the
+  // page, so a Chrome window scrolled by a few pixels more with every trick.
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 765 });
+  await startLocal(page, { seed: 5, settings: { gameId: 'whist', seats: ALL_BOTS, botSpeed: 'fast' } });
+  await expect(page.getByRole('region', { name: 'Tricks so far' }).locator('tbody tr')).toHaveCount(12, { timeout: 90_000 });
+  const over = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  expect(over, 'px the page runs past the window').toBeLessThanOrEqual(0);
+});
+
 // ─── 4. Replay viewer ──────────────────────────────────────────────────────
 
 test('replay viewer: from the hand summary, step with next and ArrowRight, close with Esc', async ({ page }) => {

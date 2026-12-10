@@ -3,6 +3,8 @@
 // underlined and the card that won is boxed in gold. It fills the log column
 // with the thing a player looks for mid-hand ("what went on that trick?")
 // instead of leaving it empty; the same cards are on each seat's card.
+// Thirteen rows have to share the column with the scores, so the rows are
+// set small and tight: it is reference, read a row at a time.
 
 import type { HandState, SeatIndex } from '../../core/types.js';
 import { IS_RED, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
@@ -20,10 +22,10 @@ export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
   return (
     <section
       aria-label="Tricks so far"
-      className="rounded-xl p-3"
+      className="rounded-xl px-3 py-2"
       style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}
     >
-      <table className="w-full table-fixed text-base">
+      <table className="w-full table-fixed leading-tight" style={{ fontSize: '0.8rem' }}>
         <thead>
           <tr className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
             <th className="w-7 text-left font-normal">
@@ -47,9 +49,9 @@ export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
                 if (!play) return <td key={s} />;
                 const won = t.winner === s;
                 return (
-                  <td key={s} className="px-1 py-px text-center">
+                  <td key={s} className="px-1 text-center">
                     <span
-                      className="inline-block rounded px-1.5 font-semibold"
+                      className="inline-block rounded px-1 font-semibold leading-none"
                       style={{
                         color: IS_RED[play.card.suit] ? 'var(--t-red)' : 'var(--t-text)',
                         border: `1px solid ${won ? 'var(--t-gold)' : 'transparent'}`,

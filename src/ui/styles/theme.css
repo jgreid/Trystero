@@ -470,6 +470,10 @@ body {
 @media (max-width: 1699.98px) { .t-daily-pitch.t-daily-pitch { display: none; } }
 @media (max-width: 1099.98px) { [aria-label='Trystero — pick a game']:has(.t-resume) .t-home-foot > div:not(:has(a)) { display: none; } }
 @media (min-width: 700px) and (max-width: 1099.98px) { [aria-label='Trystero — pick a game'] { column-gap: 12px; } .t-who button { padding-inline: 10px; } .t-who-x { display: none; } .t-who button::first-letter { text-transform: uppercase; } }
+/* The log column and the table scroll inside themselves, so they must also contain their
+   absolutely placed children: a screen-reader-only label (.sr-only) in a row scrolled out of
+   the column otherwise lengthens the page itself, by a few pixels more with each trick. */
+.t-layout > :is(main, aside), .t-log-sheet { position: relative; }
 /* A phone: all twenty games on one screen. */
 @media (max-width: 699.98px) {
   [aria-label='Trystero — pick a game'] { padding: 14px !important; }
