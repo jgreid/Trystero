@@ -418,26 +418,79 @@ body {
  */
 @media (min-width: 1100px) {
   [aria-label='Trystero — pick a game'] { max-width: 72rem !important; }
-  [aria-label$='— intro'] { max-width: 44rem !important; }
+  [aria-label$='— intro'] { max-width: 68rem !important; padding-block: 16px !important; }
   [aria-label='Settings'], [aria-label$=' complete'] { max-width: 66rem !important; }
   [aria-label='Settings'] .min-h-\[280px\] > div { columns: 2; column-gap: 40px; }
   [aria-label='Settings'] .min-h-\[280px\] > div > * { break-inside: avoid; }
-  /* The picture of the hand is the first column, its figures the second. */
-  .t-sum-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
+  [aria-label='Settings'] .min-h-\[280px\] > .t-rules { columns: auto; }
   [aria-label='Settings'] .grid > * { min-width: 0; }
   [aria-label='Settings'] input { min-width: 0; }
-  /* The home screen's masthead and the daily board share one row. */
-  [aria-label='Trystero — pick a game'] { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 28px; align-items: center; }
-  [aria-label='Trystero — pick a game'] > * { grid-column: 1 / -1; }
-  [aria-label='Trystero — pick a game'] > .pr-10 { grid-area: 1 / 1; }
-  [aria-label='Trystero — pick a game'] > a { grid-area: 1 / 2; margin-right: 60px; }
 }
 @media (min-width: 1360px) {
   [aria-label='Trystero — pick a game'] { max-width: 88rem !important; }
 }
-/* The index's first column is the game's name: on a narrower window the era
-   gives its width up so a name stays on one line. */
-@media (max-width: 1599.98px) { .t-idx-from { display: none; } }
+@media (min-width: 700px) {
+  /* The home screen's masthead and the daily board share one row. */
+  [aria-label='Trystero — pick a game'] { display: grid; grid-template-columns: max-content minmax(0, 1fr) minmax(0, max-content) max-content; column-gap: 20px; align-items: center; }
+  [aria-label='Trystero — pick a game'] > * { grid-column: 1 / -1; }
+  [aria-label='Trystero — pick a game'] > .pr-10 { grid-area: 1 / 1; padding-right: 0; }
+  [aria-label='Trystero — pick a game'] > a { grid-area: 1 / 3; margin-right: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The bots-or-friends choice and a match to continue stand in that row too. */
+  [aria-label='Trystero — pick a game'] > .t-who { grid-area: 1 / 4; margin: 0 60px 10px 0; }
+  [aria-label='Trystero — pick a game'] > .t-who ~ a { margin-right: 0; }
+  .t-who button { min-height: 2.25rem; }
+  [aria-label='Trystero — pick a game'] > .t-resume { grid-area: 2 / 1 / 3 / -1; }
+  /* Home on one page: the daily board is one line, and so is everything under the index. */
+  [aria-label='Trystero — pick a game'] > a { padding-block: 6px; }
+  [aria-label='Trystero — pick a game'] > a > span { display: inline; margin: 0 0.4em 0 0; }
+  [aria-label='Trystero — pick a game'] > :is(.pr-10, a) { margin-bottom: 10px; }
+  [aria-label='Trystero — pick a game'] section { margin-bottom: 8px; }
+}
+/* A match to continue is one line. */
+.t-resume.t-resume { padding-block: 6px; margin-bottom: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-resume > span { display: inline; margin-right: 0.5em; }
+/* Everything under the games is one small line (wrapping on a phone). */
+.t-home-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 24px; }
+.t-home-foot > div { margin: 0; padding: 0; border: 0; text-align: left; }
+.t-home-foot > div > div { display: inline; margin-right: 0.5em; }
+.t-home-foot br { display: none; }
+.t-home-foot a { min-height: 0; padding: 0; }
+.t-home-foot, .t-home-foot * { font-size: 0.8rem !important; line-height: 1.3 !important; }
+@media (min-width: 1100px) { [aria-label='Trystero — pick a game'] { padding: 14px 24px !important; } [aria-label='Trystero — pick a game'] > .t-resume { grid-area: 1 / 2; } }
+/* A short laptop: the masthead's second line goes, so the last row of games stays on the page in every look. */
+@media (min-width: 1100px) and (max-height: 799.98px) {
+  [aria-label='Trystero — pick a game'] > .pr-10 .text-xs { display: none; }
+  [aria-label='Trystero — pick a game'] { padding-block: 8px !important; }
+  [aria-label$='— intro'] { padding-block: 10px !important; }
+  .t-steps .text-sm { line-height: 1.3; }
+  .t-index button { padding-block: 0; }
+}
+/* Two columns of the index (an upright tablet): the record column gives its width to the names. */
+@media (max-width: 1099.98px) { .t-idx-w, .t-daily-pitch.t-daily-pitch { display: none; } }
+@media (max-width: 1699.98px) { .t-daily-pitch.t-daily-pitch { display: none; } }
+@media (max-width: 1099.98px) { [aria-label='Trystero — pick a game']:has(.t-resume) .t-home-foot > div:not(:has(a)) { display: none; } }
+@media (min-width: 700px) and (max-width: 1099.98px) { [aria-label='Trystero — pick a game'] { column-gap: 12px; } .t-who button { padding-inline: 10px; } .t-who-x { display: none; } .t-who button::first-letter { text-transform: uppercase; } }
+/* A phone: all twenty games on one screen. */
+@media (max-width: 699.98px) {
+  [aria-label='Trystero — pick a game'] { padding: 14px !important; }
+  [aria-label='Trystero — pick a game'] > .pr-10 { margin-bottom: 8px; }
+  [aria-label='Trystero — pick a game'] > .pr-10 .text-xs { display: none; }
+  [aria-label='Trystero — pick a game'] > a { padding-block: 6px; margin-bottom: 10px; }
+  [aria-label='Filter games'] button { padding-inline: 7px; font-size: 0.8rem; }
+  .t-who { margin-bottom: 8px; }
+  .t-who button { min-height: 2.4rem; font-size: 0.85rem; }
+  /* Setting up a table with friends: the pitch stands down so the box and its button share the screen. */
+  [aria-label$='— intro']:has(.t-online) > p { display: none; }
+  [aria-label='Games'] button.min-h-9 { min-height: 2rem; padding-block: 2px; }
+  /* The note on the name is the first thing to go where every row counts. */
+  .t-home-foot > div:not(:has(a)) { display: none; }
+  [aria-label='Games'] > .flex { gap: 6px; }
+  [aria-label='Filter games'] { display: contents; }
+  .t-home-foot { justify-content: center; text-align: center; }
+}
+/* The index's first column is the game's name: under 1700 px the two traits
+   the filters also carry give their width up so a name stays on one line. */
+@media (max-width: 1699.98px) { .t-idx-x { display: none; } }
 
 /*
  * An upright tablet is one screen too. The felt takes the height the table
@@ -483,10 +536,42 @@ body {
   /* A tray of buttons is enlarged; a tray of cards (the pass) is already hand-sized. */
   .t-fan-dock .rounded-xl:not(:has(.t-fan)) { zoom: 1.18; }
 }
-/* Dialogs between a phone and a wide screen: three columns of games. */
+/* The hand summary on one page: the picture of the hand, its figures and the
+   four hands side by side (two columns on a tablet, the hands under the figures). */
+@media (min-width: 700px) {
+  .t-sum-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; align-items: start; }
+  .t-sum-all { grid-column: 1 / -1; }
+}
+/* Under both columns on an upright tablet, the four hands lie in one row, clockwise from the left. */
+@media (min-width: 700px) and (max-width: 1099.98px) {
+  .t-sum-compass { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; grid-template-areas: 'w n e s' !important; align-items: start !important; }
+}
+@media (min-width: 1100px) {
+  .t-sum-cols { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .t-sum-all.t-sum-all { grid-column: auto; margin-top: 0; }
+}
+@media (max-width: 1599.98px) { .t-trick-pip.t-trick-pip { flex-direction: column; } }
+/* A phone: the summary gives its small label, some chart height and its margins to the figures. */
+@media (max-width: 699.98px) {
+  .t-sum { --t-chart-h: 4rem; padding: 12px !important; }
+  .t-sum-label { display: none; }
+  .t-sum-go > button { white-space: nowrap; letter-spacing: 0.04em; padding-inline: 8px; }
+  .t-sum .t-sum-pic { margin-bottom: 6px; }
+  .t-sum .t-sum-all { margin-top: 6px; }
+}
+@media (min-width: 700px) {
+  .t-steps { columns: 2; column-gap: 28px; }
+  .t-bidcard { columns: 2; column-gap: 28px; }
+  .t-bidcard-dialog { max-width: 60rem; }
+}
+@media (min-width: 1100px) {
+  .t-bidcard { columns: 3; }
+  .t-bidcard-dialog { max-width: 84rem; }
+}
+@media (min-width: 700px) and (max-width: 1099.98px) { .t-steps { column-gap: 20px; } .t-steps > div { padding-block: 3px; } .t-steps .text-sm { line-height: 1.25; } }
+/* Dialogs between a phone and a wide screen. */
 @media (min-width: 768px) and (max-width: 1099.98px) {
   [aria-label='Trystero — pick a game'], [aria-label='Settings'], [aria-label$=' complete'], [aria-label$='— intro'] { max-width: 46rem !important; }
-  [aria-label='Games'] > .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 /* A phone held upright: the cards in play and the hand are as large as the
    width allows, and the bid buttons are larger than a fingertip. */

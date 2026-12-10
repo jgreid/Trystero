@@ -287,7 +287,7 @@ function StartCard({ name, onStart }: { readonly name: string; readonly onStart:
       className="space-y-2"
     >
       <p className="text-sm" style={dim}>
-        Play it with friends: start a friends board and send them the link. You all get the same deal, and see each other's results once you've played.
+        Play it with friends: start a board and send them the link. Same deal for all, results shown once you've played.
       </p>
       <NameField id="board-start-name" value={draft} onChange={setDraft} />
       <button type="submit" disabled={state === 'busy' || cleanName(draft) === null} className={`${smallBtn} w-full`} style={goldBtnStyle}>

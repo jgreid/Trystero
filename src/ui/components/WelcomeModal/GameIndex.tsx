@@ -9,12 +9,13 @@ import { GAME_CATALOG, type GameId } from '../../data/gameCatalog.js';
 import { gameTraits } from '../../data/gameFilters.js';
 import { ownRecord } from '../../data/rivals.js';
 
+// Players and Bidding are also filters above the index; on a window too narrow
+// for three columns of four traits they stand down (class t-idx-x).
 const CELLS = [
-  ['Players', '4.25rem'],
-  ['Bidding', '3.75rem'],
-  ['Length', '3.75rem'],
-  ['From', '3.5rem'],
-  ['Won', '3.25rem'],
+  ['Players', '3.9rem'],
+  ['Bidding', '3.4rem'],
+  ['Length', '3.4rem'],
+  ['Won', '2.8rem'],
 ] as const;
 
 const sans = { fontFamily: 'Outfit, sans-serif' } as const;
@@ -28,31 +29,30 @@ function Row({ id, onSelect }: { readonly id: GameId; readonly onSelect: (id: Ga
     t.partners ? 'partners' : t.players === 3 ? '3 players' : '',
     t.bidding ? 'bidding' : '',
     t.length,
-    /\d/.test(c.era) ? c.era : '',
     played > 0 ? `${r.wins} of ${played}` : '',
   ];
   return (
     <div role="group" aria-label={c.def.name} style={{ borderBottom: '1px solid var(--t-border-soft)' }}>
-      <button type="button" onClick={() => onSelect(id)} className="t-hover-tile block w-full px-2 py-1.5 text-left">
+      <button type="button" onClick={() => onSelect(id)} className="t-hover-tile block w-full px-2 py-0.5 text-left">
         <span className="flex items-baseline gap-2">
           <span
             className="min-w-0 flex-1"
-            style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: '1.3rem', fontWeight: 600, color: 'var(--t-text)', lineHeight: 1.1 }}
+            style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: '1.2rem', fontWeight: 600, color: 'var(--t-text)', lineHeight: 1.1 }}
           >
             {c.def.name}
           </span>
           {cells.map((text, i) => (
             <span
               key={CELLS[i]![0]}
-              className={`shrink-0 whitespace-nowrap text-sm tabular-nums${i === 3 ? ' t-idx-from' : ''}`}
-              style={{ ...sans, width: CELLS[i]![1], color: i === 4 ? 'var(--t-gold-bright)' : 'var(--t-text-3)' }}
+              className={`shrink-0 whitespace-nowrap text-sm tabular-nums${i < 2 ? ' t-idx-x' : i === 3 ? ' t-idx-w' : ''}`}
+              style={{ ...sans, width: CELLS[i]![1], color: i === 3 ? 'var(--t-gold-bright)' : 'var(--t-text-3)' }}
             >
               {text}
             </span>
           ))}
         </span>
         {/* The game in a sentence runs under the whole row, so it never squeezes the name. */}
-        <span className="block truncate text-sm" style={{ ...sans, color: 'var(--t-text-2)' }}>
+        <span className="block truncate text-sm leading-snug" style={{ ...sans, color: 'var(--t-text-2)' }}>
           {c.tagline}
         </span>
       </button>
@@ -60,12 +60,12 @@ function Row({ id, onSelect }: { readonly id: GameId; readonly onSelect: (id: Ga
   );
 }
 
-export default function GameIndex({ ids, onSelect }: { readonly ids: readonly GameId[]; readonly onSelect: (id: GameId) => void }) {
-  // Two columns read down, then across: the first half of the list on the left.
-  const half = Math.ceil(ids.length / 2);
+export default function GameIndex({ ids, onSelect, columns = 3 }: { readonly ids: readonly GameId[]; readonly onSelect: (id: GameId) => void; readonly columns?: 2 | 3 }) {
+  // Three columns read down, then across, so twenty games are seven rows and the page needs no scrolling.
+  const per = Math.ceil(ids.length / columns);
   return (
-    <div className="t-index grid grid-cols-2 items-start" style={{ columnGap: '40px' }}>
-      {[ids.slice(0, half), ids.slice(half)].map(
+    <div className="t-index grid items-start" style={{ columnGap: '28px', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+      {Array.from({ length: columns }, (_, n) => ids.slice(n * per, (n + 1) * per)).map(
         (col, n) =>
           col.length > 0 && (
             <div key={n}>
@@ -80,7 +80,7 @@ export default function GameIndex({ ids, onSelect }: { readonly ids: readonly Ga
               >
                 <span className="flex-1">Game</span>
                 {CELLS.map(([word, width], i) => (
-                  <span key={word} className={`shrink-0${i === 3 ? ' t-idx-from' : ''}`} style={{ width }}>
+                  <span key={word} className={`shrink-0${i < 2 ? ' t-idx-x' : i === 3 ? ' t-idx-w' : ''}`} style={{ width }}>
                     {word}
                   </span>
                 ))}

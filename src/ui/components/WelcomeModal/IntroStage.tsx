@@ -70,6 +70,9 @@ export function IntroStage({
 }) {
   const c = GAME_CATALOG[gameId];
   const [friendsOpen, setFriendsOpen] = useState(initialFriendsOpen);
+  const wideEnough = (): boolean => typeof window === 'undefined' || window.innerWidth >= 640;
+  // The steps fold while the friends box is up, so the box and its button stay on the page.
+  const [stepsOpen, setStepsOpen] = useState(() => wideEnough() && !initialFriendsOpen);
   const warnDiscard = matchInProgress;
   // Begin / Restart / Switch — three flavors of the primary CTA.
   let primaryLabel: string;
@@ -84,7 +87,8 @@ export function IntroStage({
       ariaLabel={`${c.def.name} — intro`}
       maxWidth={580}
     >
-      <div className="mb-2 flex items-center justify-between">
+      {/* One row: the way back, the game's name, its era (clear of the close button). */}
+      <div className="mb-1 flex items-center justify-between gap-2 pr-8">
         <button
           type="button"
           onClick={onBack}
@@ -97,6 +101,16 @@ export function IntroStage({
         >
           ← back
         </button>
+        <div
+          className="min-w-0 text-center text-3xl leading-none"
+          style={{
+            color: 'var(--t-text)',
+            fontFamily: 'Cormorant Garamond, serif',
+            fontStyle: 'italic',
+          }}
+        >
+          {c.def.name}
+        </div>
         <span
           className="text-xs uppercase tracking-widest"
           style={{
@@ -108,17 +122,7 @@ export function IntroStage({
         </span>
       </div>
       <div
-        className="mb-1 text-center text-4xl"
-        style={{
-          color: 'var(--t-text)',
-          fontFamily: 'Cormorant Garamond, serif',
-          fontStyle: 'italic',
-        }}
-      >
-        {c.def.name}
-      </div>
-      <div
-        className="mb-6 text-center text-base italic"
+        className="mb-3 text-center text-base italic"
         style={{
           color: 'var(--t-gold-bright)',
           fontFamily: 'Cormorant Garamond, serif',
@@ -128,39 +132,46 @@ export function IntroStage({
         {c.tagline}
       </div>
       <p
-        className="mb-6 text-base leading-relaxed"
+        className="mb-3 text-base leading-normal"
         style={{ color: 'var(--t-text-2)', fontFamily: 'Cormorant Garamond, serif' }}
       >
         {c.renderIntro(introHelpers)}
       </p>
-      <div className="mb-6 space-y-3">
-        {c.concepts.map((concept) => (
-          <div
-            key={concept.num}
-            className="flex items-baseline gap-3 rounded-md border px-3 py-2.5"
-            style={{
-              background: 'var(--t-panel-soft)',
-              borderColor: 'var(--t-border-soft)',
-            }}
-          >
-            <span
-              className="font-mono text-xs uppercase tracking-widest"
-              style={{ color: 'var(--t-gold-bright)' }}
+      {/* The steps as a ruled list, two columns where the dialog is wide enough. On a phone they
+          fold under one line, so the pitch and the way in share the first screen. */}
+      <details open={stepsOpen} onToggle={(e) => setStepsOpen(e.currentTarget.open)} className="mb-3">
+        <summary
+          className={`min-h-11 cursor-pointer items-center text-xs font-semibold uppercase${friendsOpen ? '' : ' sm:hidden'}`}
+          style={{ color: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
+        >
+          How it plays, in {c.concepts.length} steps
+        </summary>
+        <div className="t-steps">
+          {c.concepts.map((concept) => (
+            <div
+              key={concept.num}
+              className="flex items-baseline gap-3 border-t py-1.5"
+              style={{ borderColor: 'var(--t-border-soft)', breakInside: 'avoid' }}
             >
-              {concept.num}
-            </span>
-            <span
-              className="text-sm leading-snug"
-              style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
-            >
-              {concept.text}
-            </span>
-          </div>
-        ))}
-      </div>
+              <span
+                className="font-mono text-xs uppercase tracking-widest"
+                style={{ color: 'var(--t-gold-bright)' }}
+              >
+                {concept.num}
+              </span>
+              <span
+                className="text-sm leading-snug"
+                style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
+              >
+                {concept.text}
+              </span>
+            </div>
+          ))}
+        </div>
+      </details>
 
       {c.def.describeMatchLength && onChangeLength && (
-        <div className="mb-6" role="group" aria-label="Match length">
+        <div className="mb-3" role="group" aria-label="Match length">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
               How long?
@@ -193,7 +204,7 @@ export function IntroStage({
 
       {warnDiscard && (
         <div
-          className="mb-4 rounded-md border px-3 py-2 text-xs"
+          className="mb-3 rounded-md border px-3 py-1.5 text-xs"
           role="alert"
           style={{
             background: 'rgba(232, 112, 112, 0.08)',
@@ -232,7 +243,10 @@ export function IntroStage({
             <button
               type="button"
               aria-expanded={friendsOpen}
-              onClick={() => setFriendsOpen((open) => !open)}
+              onClick={() => {
+                setStepsOpen(friendsOpen && wideEnough());
+                setFriendsOpen(!friendsOpen);
+              }}
               className="t-hover-fill min-h-11 rounded-md border px-6 py-2 text-sm font-semibold uppercase tracking-widest transition-colors"
               style={{
                 background: friendsOpen ? 'var(--t-border-soft)' : 'transparent',

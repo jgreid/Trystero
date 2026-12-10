@@ -1,0 +1,16 @@
+/* The daily board's own rules, loaded with its chunk (DailyApp.tsx) so the
+   first-paint stylesheet does not carry them. */
+/* The result on one page: the result, the friends board and the
+   whole hand side by side (two columns, the hand beneath, on an upright tablet). */
+[role='dialog'][aria-label^='Daily board'] { padding: 18px 20px !important; }
+@media (min-width: 700px) {
+  [role='dialog'][aria-label^='Daily board'] { max-width: 60rem !important; }
+  .t-daily-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; align-items: start; }
+  .t-daily-cols > .t-daily-hand { grid-column: 1 / -1; }
+}
+@media (min-width: 1100px) {
+  [role='dialog'][aria-label^='Daily board'] { max-width: 84rem !important; }
+  .t-daily-cols { grid-template-columns: 1.1fr 1fr 1fr; }
+  .t-daily-cols > .t-daily-hand { grid-column: auto; }
+  .t-daily-hand > .t-sum-all { margin-top: 0; }
+}

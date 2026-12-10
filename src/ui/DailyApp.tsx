@@ -6,6 +6,7 @@
 // this page plays it, keeps a hand in progress across a reload (so a peek and a
 // reload is not a second try), and stores the day's result.
 
+import './styles/daily.css';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { BiddingAgreements, Call, Card, CompletedTrick, SeatIndex } from '../core/types.js';
 import { bridge, bridgeImps } from '../games/bridge.js';
@@ -397,6 +398,7 @@ function DailyTable(props: DailyTableProps) {
             viewerSeat={VIEWER}
             className="space-y-3"
             agreements={AGREEMENTS}
+            oneBoard
           />
         }
       />
@@ -453,6 +455,9 @@ function ResultCard({
   const against = againstOf(r);
   return (
     <Modal ariaLabel={`Daily board #${r.number} result`} onClose={onClose} maxWidth={460}>
+      {/* One page (theme.css): the result, the friends board and the whole hand stand side by side on a wide window. */}
+      <div className="t-daily-cols">
+      <div>
       <div className="text-center">
         <div className="text-xs uppercase tracking-[0.1em]" style={{ color: 'var(--t-gold)' }}>
           Daily board #{r.number}
@@ -509,21 +514,31 @@ function ResultCard({
           }}
         />
       )}
-      {friends}
-      {recap}
-      <p className="mt-3 text-xs" style={{ color: 'var(--t-text-muted)' }}>
+      </div>
+      <div>
+        {friends}
+      {/* Folded on a phone, where the result and the buttons come first. */}
+      <details open={typeof window === 'undefined' || window.innerWidth >= 640} className="mt-3 text-xs" style={{ color: 'var(--t-text-muted)' }}>
+        <summary className="min-h-9 cursor-pointer uppercase tracking-widest sm:hidden">How the score works</summary>
+        <p className="m-0">
         {against === 'field'
           ? `${r.field?.length ?? 0} bot tables played this deal, some pairs bidding boldly and some soundly. Your score is IMPed against each table and averaged. Par is what perfect bidding and play by all four seats would score, with every card in view.`
           : 'Par is what perfect bidding and play by all four seats would score, with every card in view. Beating it means the bots, or you, did better than perfect for your side.'}
-      </p>
+        </p>
+      </details>
+      </div>
+      <div className="t-daily-hand">
+        {recap}
       {!replay && (
       <pre
-        className="mt-3 whitespace-pre-wrap rounded-sm p-2 text-xs"
+        className="mt-3 hidden whitespace-pre-wrap rounded-sm p-2 text-xs sm:block"
         style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-soft)', fontFamily: 'Outfit, sans-serif' }}
       >
         {line}
       </pre>
       )}
+      </div>
+      </div>
       <div className="mt-3 flex flex-wrap justify-center gap-2">
         {!replay && (
           <CopyButton

@@ -40,10 +40,12 @@ interface SidebarProps {
   readonly aids?: boolean;
   /** The cumulative scores after each finished hand of this match (a local match keeps them): the score line. */
   readonly history?: readonly (readonly number[])[];
+  /** One scored deal (the daily board): no match score and no hand count, which would say nothing. */
+  readonly oneBoard?: boolean;
   readonly children?: ReactNode;
 }
 
-export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, className, agreements, aids = false, history, children }: SidebarProps) {
+export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, className, agreements, aids = false, history, oneBoard = false, children }: SidebarProps) {
   const board = scoreboardKind[gameId];
   const scores = match.cumulativeScores as readonly [number, number, number, number];
   // Auction ledger: live calls during the auction, the preserved record after.
@@ -116,7 +118,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       )}
       {def.vulnerabilityForBoard && hand.vulnerability && def.auction == null && <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />}
       {/* One ruled row a side: the match score, its distance to the target, and Spades' bags. */}
-      {def.partnerships && (
+      {def.partnerships && !oneBoard && (
         <ScorePad
           partnerships={def.partnerships}
           playerNames={playerNames}
@@ -131,6 +133,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           <ScoreLine history={history} sides={def.partnerships ?? playingSeats(def).map((s) => [s])} playerNames={playerNames} viewerSeat={viewerSeat} />
         </Suspense>
       )}
+      {!oneBoard && (
       <MatchBadge
         handNumber={hand.handNumber}
         targetScore={match.targetScore}
@@ -141,6 +144,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
         countsHands={def.matchLength === 'hands'}
         noun={handNoun(def)}
       />
+      )}
       <Suspense fallback={null}>
         <TrickLog state={hand} playerNames={playerNames} seats={playingSeats(def)} />
       </Suspense>

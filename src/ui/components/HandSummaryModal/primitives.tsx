@@ -16,7 +16,8 @@ export const SEATS = [0, 1, 2, 3] as const;
 const columns = (seatCount: number) =>
   seatCount === 4 ? undefined : { gridTemplateColumns: `repeat(${seatCount + 1}, minmax(0, 1fr))` };
 
-export type CellValue = string | { text: string; color: string };
+/** `sub`: a word under the figure (Ninety-Nine's "declared"), small, so it fits a seat's column. */
+export type CellValue = string | { text: string; color?: string; sub?: string };
 
 export function Row({
   label,
@@ -30,7 +31,7 @@ export function Row({
   readonly small?: boolean;
 }) {
   return (
-    <div className="grid grid-cols-5 items-center gap-2 py-1" style={columns(values.length)}>
+    <div className="grid grid-cols-5 items-center gap-2 py-0.5" style={columns(values.length)}>
       <div
         className="text-xs uppercase tracking-widest"
         style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
@@ -39,7 +40,8 @@ export function Row({
       </div>
       {values.map((v, i) => {
         const text = typeof v === 'string' ? v : v.text;
-        const color = typeof v === 'string' ? 'var(--t-text-3)' : v.color;
+        const color = typeof v === 'string' ? 'var(--t-text-3)' : (v.color ?? 'var(--t-text-3)');
+        const sub = typeof v === 'string' ? undefined : v.sub;
         return (
           <div
             key={i}
@@ -52,6 +54,11 @@ export function Row({
             }}
           >
             {text}
+            {sub !== undefined && (
+              <span className="block text-xs font-normal leading-none" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-muted)' }}>
+                {sub}
+              </span>
+            )}
           </div>
         );
       })}
@@ -72,7 +79,7 @@ export function ScoreRow({
 }) {
   return (
     <div
-      className="grid grid-cols-5 items-center gap-2 py-1"
+      className="grid grid-cols-5 items-center gap-2 py-0.5"
       style={highlight ? { borderTop: '1px dashed var(--t-border-soft)', ...columns(values.length) } : columns(values.length)}
     >
       <div
@@ -114,7 +121,7 @@ export function SeatHeader({
 }) {
   return (
     <div
-      className="mb-1 grid grid-cols-5 gap-2 border-b pb-2 text-sm font-semibold uppercase tracking-widest"
+      className="mb-1 grid grid-cols-5 gap-2 border-b pb-1 text-sm font-semibold uppercase tracking-widest"
       style={{
         color: 'var(--t-text-muted)',
         fontFamily: 'Outfit, sans-serif',

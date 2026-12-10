@@ -7,20 +7,21 @@ import { SEATS } from './primitives.js';
 
 export function SuitsBreakdown({ result }: { readonly result: HandScoreResult }) {
   return (
-    <div className="mb-2 space-y-1.5">
+    <div className="mb-1">
       {STANDARD_SUITS.map((suit) => (
-        <div key={suit} className="grid grid-cols-5 items-center gap-2 py-1">
+        <div key={suit} className="grid grid-cols-5 items-center gap-2 py-0.5">
           <div className="flex items-center gap-2">
             <span
               style={{
                 color: IS_RED[suit] ? 'var(--t-red)' : 'var(--t-gold-bright)',
-                fontSize: '1.5rem',
+                fontSize: '1.25rem',
                 lineHeight: 1,
               }}
             >
               {SUIT_SYM[suit]}
             </span>
             <span
+              className="t-hide-phone"
               style={{
                 color: 'var(--t-text-3)',
                 fontFamily: 'Outfit, sans-serif',
@@ -56,7 +57,7 @@ export function SuitsBreakdown({ result }: { readonly result: HandScoreResult })
 function FloorRow({ result }: { readonly result: HandScoreResult }) {
   if (!result.floored.some(Boolean)) return null;
   return (
-    <div className="grid grid-cols-5 items-center gap-2 py-1">
+    <div className="grid grid-cols-5 items-center gap-2 py-0.5">
       <div
         className="text-xs uppercase tracking-widest"
         style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}

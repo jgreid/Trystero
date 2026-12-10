@@ -4,6 +4,7 @@
 // Each tab lives under `./SettingsModal/` as its own file so a tab can be
 // extended without touching the others.
 
+import '../styles/settings.css';
 import { lazy, Suspense, useState } from 'react';
 import type { GameId } from '../data/gameCatalog.js';
 import { GAMES } from '../../games/index.js';
@@ -108,7 +109,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
         role="dialog"
         aria-modal="true"
         aria-label="Settings"
-        className="relative my-auto w-full min-w-0 rounded-lg p-4 sm:p-7"
+        className="relative my-auto w-full min-w-0 rounded-lg p-4 sm:p-5"
         style={{
           maxWidth: 720,
           background: 'var(--t-modal-bg)',
@@ -116,9 +117,10 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
           boxShadow: '0 0 60px rgba(201,169,97,0.2)',
         }}
       >
-        <div className="mb-5 flex items-center justify-between">
+        {/* One row on a wide screen: the title, the tabs, the way out. On a phone the tabs wrap under the title. */}
+        <div className="mb-3 flex flex-wrap items-center gap-x-5 border-b" style={{ borderColor: 'var(--t-border-soft)' }}>
           <div className="flex items-center gap-3">
-            <PostHorn size={28} style={{ color: 'var(--t-gold)' }} />
+            <PostHorn size={24} style={{ color: 'var(--t-gold)' }} />
             <span
               className="text-2xl italic"
               style={{
@@ -129,11 +131,30 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
               Settings
             </span>
           </div>
+          <div className="order-last flex w-full flex-wrap gap-1 sm:order-none sm:w-auto sm:flex-1">
+            {TABS.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTab(t)}
+                className="min-h-11 rounded-t-md px-3 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
+                style={{
+                  color: tab === t ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
+                  background: tab === t ? 'var(--t-border-soft)' : 'transparent',
+                  borderBottom: tab === t ? '2px solid var(--t-gold)' : '2px solid transparent',
+                  fontFamily: 'Outfit, sans-serif',
+                  letterSpacing: '0.08em',
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="t-hover-text flex min-h-11 min-w-11 items-center justify-center rounded-sm p-1 transition-colors"
+            className="t-hover-text ml-auto flex sm:ml-0 min-h-11 min-w-11 items-center justify-center rounded-sm p-1 transition-colors"
             style={{ color: 'var(--t-text-muted)' }}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -141,29 +162,6 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
               <line x1="6" y1="18" x2="18" y2="6" />
             </svg>
           </button>
-        </div>
-
-        <div
-          className="mb-4 flex flex-wrap gap-1 border-b"
-          style={{ borderColor: 'var(--t-border-soft)' }}
-        >
-          {TABS.map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              className="min-h-11 rounded-t-md px-3 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
-              style={{
-                color: tab === t ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
-                background: tab === t ? 'var(--t-border-soft)' : 'transparent',
-                borderBottom: tab === t ? '2px solid var(--t-gold)' : '2px solid transparent',
-                fontFamily: 'Outfit, sans-serif',
-                letterSpacing: '0.08em',
-              }}
-            >
-              {t}
-            </button>
-          ))}
         </div>
 
         <div className="min-h-[280px]">

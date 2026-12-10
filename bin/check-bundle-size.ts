@@ -48,9 +48,11 @@ const BUDGETS: readonly Budget[] = [
   // split out of the main chunk (2026-12-07); it grows a little with each game.
   // 9.2 with the hand's picture (the trick ribbon, the race bars) and the
   // winner's suit shower (2026-12-10): 9.5. 10.1 with the trick race in place
-  // of the ribbon (the data deep dive): 10.5. It is drawn the moment the
-  // dialog opens, so it is not a chunk of its own.
-  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 10.5, description: 'Hand summary + score breakdowns (lazy)' },
+  // of the ribbon (the data deep dive): 10.5. 10.6 with the one-page layout
+  // (the race bars on one line a side, the header's story beside the heading,
+  // a word under a figure): 11. It is drawn the moment the dialog opens, so
+  // it is not a chunk of its own.
+  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 11, description: 'Hand summary + score breakdowns (lazy)' },
   // ~5.0 KB gz in CI; a deployed build inlines VITE_LOBBY_URL and keeps the
   // network tab's deployed branch, which put it 0.01 KB over a 5 KB budget and
   // failed the deploy of 2026-12-05. Budget what the deploy builds.

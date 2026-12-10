@@ -71,7 +71,7 @@ export function HandSummaryModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-4"
       style={{ background: 'var(--t-modal-backdrop)' }}
     >
       <div
@@ -80,22 +80,23 @@ export function HandSummaryModal({
         role="dialog"
         aria-modal="true"
         aria-label={gameOver ? 'Match complete' : 'Hand complete'}
-        className="w-full overflow-y-auto rounded-lg p-8"
+        className="t-sum w-full overflow-y-auto rounded-lg p-4 sm:p-6"
         style={{
           maxWidth: 720,
-          maxHeight: '94dvh',
+          maxHeight: 'calc(100dvh - 0.75rem)',
           background: 'var(--t-modal-bg)',
           border: '1px solid var(--t-gold)',
           boxShadow: '0 0 60px rgba(201,169,97,0.2)',
         }}
       >
+        {/* One row on a wide screen: what happened (the heading), then the hand's turning point beside it. */}
         <div
-          className="mb-6 flex items-center gap-3 border-b pb-4"
+          className="mb-2 flex flex-wrap items-end gap-x-6 gap-y-1 border-b pb-2"
           style={{ borderColor: 'var(--t-border-mid)' }}
         >
           <div>
             <div
-              className="text-xs font-semibold"
+              className={`text-xs font-semibold${gameOver ? '' : ' t-sum-label'}`}
               style={{
                 color: 'var(--t-text-muted)',
                 fontFamily: 'Outfit, sans-serif',
@@ -104,7 +105,7 @@ export function HandSummaryModal({
               {gameOver ? 'Match complete' : 'Hand complete'}
             </div>
             <div
-              className={gameOver ? 'text-4xl' : 'text-3xl'}
+              className={gameOver ? 'text-3xl leading-tight' : 'text-2xl leading-tight'}
               style={{
                 color: gameOver ? 'var(--t-gold-bright)' : 'var(--t-text)',
                 fontFamily: 'Cormorant Garamond, serif',
@@ -114,13 +115,12 @@ export function HandSummaryModal({
               {heading}
             </div>
           </div>
+          {story && (
+            <p className="m-0 min-w-0 flex-1 basis-80 text-base leading-snug sm:text-lg sm:leading-snug" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
+              {story}
+            </p>
+          )}
         </div>
-
-        {story && (
-          <p className="-mt-2 mb-5 text-lg leading-snug" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
-            {story}
-          </p>
-        )}
 
         <div className="t-sum-cols">
         <HandPicture def={GAMES[gameId]} result={result} match={match} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
@@ -166,18 +166,18 @@ export function HandSummaryModal({
           />
         )}
 
-        {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length === 3 ? 3 : 4} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' ? { declarerWord: 'bidder' } : {})} />}
-
         </div>
+
+        {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length === 3 ? 3 : 4} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' ? { declarerWord: 'bidder' } : {})} />}
         </div>
 
         {/* The way on stays in reach when a long summary scrolls. */}
-        <div className="mt-4 flex flex-col items-stretch gap-2 py-3 sm:sticky sm:flex-row" style={{ bottom: '-2rem', background: 'var(--t-modal-bg)' }}>
+        <div className="t-sum-go mt-2 flex items-stretch gap-2 pt-2 sm:sticky" style={{ bottom: '-1.5rem', background: 'var(--t-modal-bg)' }}>
           {onReplay && (
             <button
               type="button"
               onClick={onReplay}
-              className="t-hover-outline rounded-md border px-4 py-3 text-sm font-semibold uppercase tracking-widest transition-colors sm:flex-1"
+              className="t-hover-outline rounded-md border px-4 py-2 text-sm font-semibold uppercase tracking-widest transition-colors flex-1"
               style={{
                 background: 'transparent',
                 color: 'var(--t-text-muted)',
@@ -192,7 +192,7 @@ export function HandSummaryModal({
           <button
             type="button"
             onClick={onContinue}
-            className="t-hover-fill rounded-md border px-4 py-3 text-sm font-semibold uppercase tracking-widest transition-colors sm:flex-2"
+            className="t-hover-fill rounded-md border px-4 py-2 text-sm font-semibold uppercase tracking-widest transition-colors flex-2"
             style={{
               background: 'transparent',
               color: 'var(--t-gold-bright)',

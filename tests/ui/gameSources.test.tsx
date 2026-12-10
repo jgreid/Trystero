@@ -3,7 +3,7 @@
 // one https source; no URL is listed twice for a game; and the Rules tab
 // renders the section with links that open in a new tab.
 import { describe, expect, it } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { ALL_GAMES } from '../../src/games/index.js';
 import { GAME_SOURCES } from '../../src/ui/data/gameSources.js';
 import { RulesTab } from '../../src/ui/components/SettingsModal/RulesTab.js';
@@ -28,11 +28,16 @@ describe('game sources', () => {
     }
   });
 
-  it('shows the section on the Rules tab, with links that open in a new tab', async () => {
+  it('shows history and sources as two pages of the Rules tab, with links that open in a new tab', async () => {
     render(<RulesTab gameId="euchre" />);
-    const section = await screen.findByRole('region', { name: 'History and sources' });
-    expect(within(section).getByText(/Jucker/)).toBeTruthy();
-    expect(within(section).getByText('Where this table differs')).toBeTruthy();
+    // The rules tab is five pages, each short enough for one screen: in brief, full rules, history, variants, sources.
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
+    const history = await screen.findByRole('region', { name: 'History' });
+    expect(within(history).getByText(/Jucker/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Variants' }));
+    expect(within(await screen.findByRole('region', { name: 'Variants' })).getByText('Where this table differs')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sources' }));
+    const section = await screen.findByRole('region', { name: 'Sources' });
     const link = within(section).getByRole('link', { name: 'Euchre (pagat.com)' });
     expect(link.getAttribute('href')).toBe('https://www.pagat.com/euchre/euchre.html');
     expect(link.getAttribute('target')).toBe('_blank');
@@ -41,7 +46,8 @@ describe('game sources', () => {
 
   it('leaves out the differences heading for a game with none', async () => {
     render(<RulesTab gameId="diminishingWhist" />);
-    const section = await screen.findByRole('region', { name: 'History and sources' });
+    fireEvent.click(screen.getByRole('button', { name: 'Variants' }));
+    const section = await screen.findByRole('region', { name: 'Variants' });
     expect(within(section).queryByText('Where this table differs')).toBeNull();
   });
 });

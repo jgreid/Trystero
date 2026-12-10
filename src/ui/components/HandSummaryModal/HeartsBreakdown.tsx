@@ -40,7 +40,7 @@ export function HeartsBreakdown({
   const jacks = SEATS.map((s) => readBool(result.breakdown[s], 'jack'));
 
   return (
-    <div className="mb-2 space-y-1">
+    <div className="mb-1">
       <Row label="hearts" values={hearts.map((h) => (h === null ? '—' : String(h)))} />
       <Row
         label="queen"
@@ -52,14 +52,17 @@ export function HeartsBreakdown({
           values={jacks.map((j) => (j ? { text: 'J♦ −10', color: 'var(--t-gold-bright)' } : '—'))}
         />
       )}
-      <Row
-        label="points"
-        values={points.map((p) => ({
-          text: p === null ? '—' : String(p),
-          color: p !== null && p <= 0 ? 'var(--t-gold-bright)' : p && p >= 13 ? 'var(--t-red)' : 'var(--t-text)',
-        }))}
-        bold
-      />
+      {/* The points row is the hand row said twice unless a jack or a moon moved them apart. */}
+      {(jackRule || shotSeat !== undefined) && (
+        <Row
+          label="points"
+          values={points.map((p) => ({
+            text: p === null ? '—' : String(p),
+            color: p !== null && p <= 0 ? 'var(--t-gold-bright)' : p && p >= 13 ? 'var(--t-red)' : 'var(--t-text)',
+          }))}
+          bold
+        />
+      )}
       {shotSeat !== undefined && (
         <div
           className="mt-2 rounded-sm border px-3 py-2 text-center text-sm uppercase tracking-widest"

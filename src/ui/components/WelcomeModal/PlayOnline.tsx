@@ -62,11 +62,11 @@ export function PlayOnline({
         }
       }}
       aria-label="Play online"
-      className="mt-4 space-y-3 rounded-md border px-4 py-3"
+      className="t-online mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md border px-4 py-2"
       style={{ borderColor: 'var(--t-gold)', background: 'var(--t-panel-soft)' }}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="w-32 text-xs font-semibold uppercase" style={label}>
+      <div className="flex items-center gap-2">
+        <span className="text-xs font-semibold uppercase" style={label}>
           Friends coming
         </span>
         {([1, 2, 3] as const).filter((n) => n <= otherSeats).map((n) => (
@@ -83,8 +83,8 @@ export function PlayOnline({
         ))}
       </div>
       {onChangeName !== undefined && (
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="play-online-name" className="w-32 text-xs font-semibold uppercase" style={label}>
+        <div className="flex min-w-48 flex-1 items-center gap-2">
+          <label htmlFor="play-online-name" className="whitespace-nowrap text-xs font-semibold uppercase" style={label}>
             Your name
           </label>
           <input
@@ -100,22 +100,22 @@ export function PlayOnline({
           />
         </div>
       )}
-      <p className="text-sm" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
-        A new {gameName} table for you and {friends === 1 ? 'one friend' : `${friends} friends`}
-        {bots === 0 ? '.' : `; ${bots} bot${bots === 1 ? '' : 's'} fill the other seat${bots === 1 ? '' : 's'}.`} Next
-        you get a link to send; the cards are dealt when everyone is in.
-      </p>
       <button
         type="button"
         disabled={busy}
         onClick={() => void create()}
-        className="t-hover-fill min-h-11 w-full rounded-md border px-4 text-sm font-semibold uppercase tracking-widest"
+        className="t-hover-fill min-h-11 grow rounded-md sm:grow-0 border px-4 text-sm font-semibold uppercase tracking-widest"
         style={{ ...chip(true), opacity: busy ? 0.6 : 1 }}
       >
         {busy ? 'creating…' : 'create table'}
       </button>
+      <p className="m-0 w-full text-sm" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
+        A new {gameName} table for you and {friends === 1 ? 'one friend' : `${friends} friends`}
+        {bots === 0 ? '.' : `; ${bots} bot${bots === 1 ? '' : 's'} fill the other seat${bots === 1 ? '' : 's'}.`} Next
+        you get a link to send; the cards are dealt when everyone is in.
+      </p>
       {error !== null && (
-        <p role="alert" className="text-xs" style={{ color: 'var(--t-rose, #c97070)' }}>
+        <p role="alert" className="m-0 w-full text-xs" style={{ color: 'var(--t-rose, #c97070)' }}>
           Couldn&apos;t create the table: {error}
         </p>
       )}
