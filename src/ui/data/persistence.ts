@@ -85,7 +85,8 @@ export interface SettingsSnapshot {
   /**
    * Bridge: the bidding system your partnership (South and North) plays at a
    * local table — the bots bid it and the auction explains it. East-West play
-   * Standard American. Absent in older saves: Standard American.
+   * Standard American. Absent: the default, the Forcing 1♣
+   * (DEFAULT_BRIDGE_SYSTEM in bidCardSeats.ts).
    */
   readonly bridgeSystem?: BridgeSystemId;
   /**

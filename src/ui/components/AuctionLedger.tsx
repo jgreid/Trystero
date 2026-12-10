@@ -16,6 +16,7 @@ import { useMemo, useState } from 'react';
 import type { BiddingAgreements, Call, Contract, SeatIndex, SeatedCall } from '../../core/types.js';
 import { useCallExplainer } from '../hooks/useCallExplainer.js';
 import { seatPositionOf, type SeatPosition } from '../data/seatPosition.js';
+import { SYSTEM_NAME } from '../data/bidCardSeats.js';
 import { auctionColumns, auctionGrid, callLabel, cellOf, columnOf, finalBidIndex } from '../data/auctionLedger.js';
 
 const COMPASS_LETTER: Record<SeatPosition, string> = {
@@ -102,6 +103,13 @@ export function AuctionLedger({
       >
         Auction
       </div>
+      {agreements && !describeBid && (
+        // Who plays what, so a forcing or artificial call is no surprise (seats 0/2 are one pair).
+        <p className="mb-2 text-xs" style={{ color: 'var(--t-text-muted)' }} data-testid="auction-systems">
+          You and partner: <strong style={{ color: 'var(--t-text)' }}>{SYSTEM_NAME[agreements.systems[(viewerSeat % 2) as 0 | 1]]}</strong>
+          {' · '}Opponents: {SYSTEM_NAME[agreements.systems[((viewerSeat + 1) % 2) as 0 | 1]]}
+        </p>
+      )}
 
       <div className="grid grid-cols-4 gap-1" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
         {columns.map((seat) => {

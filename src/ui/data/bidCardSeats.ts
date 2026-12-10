@@ -7,6 +7,17 @@ import { CROSS_TABLE, teamOf } from '../../core/types.js';
 import { systemOf } from '../../bots/bridgeSystems.js';
 import type { BidCardSubject } from '../components/BidCardModal.js';
 
+/**
+ * The system the player's partnership plays until Settings says otherwise:
+ * the Forcing 1♣ (Jeff's choice, 2026-12-10; a friend's 1♣ was passed by a
+ * partner playing Standard American, the old default). A saved choice of
+ * Standard American stays.
+ */
+export const DEFAULT_BRIDGE_SYSTEM: BiddingSystemId = 'forcingClub';
+
+/** A system's name on the auction's "who plays what" line. */
+export const SYSTEM_NAME: Readonly<Record<BiddingSystemId, string>> = { sa: 'Standard American', forcingClub: 'Forcing 1♣' };
+
 /** The seat button's short system name. */
 export const SYSTEM_SHORT: Readonly<Record<BiddingSystemId, string>> = { sa: 'SA', forcingClub: '1♣' };
 
