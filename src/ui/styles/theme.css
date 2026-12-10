@@ -414,7 +414,6 @@ body {
  */
 @media (min-width: 1100px) {
   [aria-label='Trystero — pick a game'] { max-width: 72rem !important; }
-  [aria-label='Games'] > .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   [aria-label$='— intro'] { max-width: 44rem !important; }
   [aria-label='Settings'], [aria-label$=' complete'] { max-width: 66rem !important; }
   [aria-label='Settings'] .min-h-\[280px\] > div { columns: 2; column-gap: 40px; }
@@ -431,7 +430,6 @@ body {
 }
 @media (min-width: 1360px) {
   [aria-label='Trystero — pick a game'] { max-width: 88rem !important; }
-  [aria-label='Games'] > .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
 /*

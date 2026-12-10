@@ -9,6 +9,22 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### The table as data, screen 6: home as an index (2026-12-10)
+
+- From 1100 px wide the home screen lists every game on one ruled index in
+  place of a wall of tiles (`WelcomeModal/GameIndex.tsx`, lazy): a row a game,
+  read down two columns, with players, bidding, length and era in cells that
+  line up, so "which games have partners" is one look down a column. A cell
+  that does not apply is blank. Tiles stay below 1100 px, where the columns
+  would not fit. Why: on a wide screen the tiles repeated "4 players · no
+  partners · no bidding" twenty times and none of it could be compared.
+- The last column is new data: your own record at each game ("3 of 4" matches
+  won), blank until you finish one. `data/rivals.ts` keeps it beside the
+  rivals' records (`mine` in `trystero:rivals:v1`, `ownRecord`), counted where
+  those are: a finished match with exactly one human.
+- Tests: `tests/ui/home.test.tsx` (the index: order, cells, record, select),
+  `tests/ui/rivals.test.ts` (won, lost, tied, partner's win, hot-seat ignored).
+
 ### The table as data, screen 5: the phone (2026-12-10)
 
 - The phone's goal bar is two rows: the sentence with whose turn it is,

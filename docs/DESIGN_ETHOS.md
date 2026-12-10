@@ -133,7 +133,9 @@ Rule 7 was applied to every screen. What it settled:
   a tooltip, not a standing sentence.
 - **The home screen** is type: a tile is the game, its tagline and its
   traits. No emblem (it said nothing the name does not) and no "Learn" on
-  every tile (each game asks once, at its first deal).
+  every tile (each game asks once, at its first deal). On a wide window the
+  tiles become one ruled index: a row a game, its traits in columns that line
+  up, and your own record at that game in the last one.
 - **The hand summary** gives each total once, on its race bar.
 - Nothing is drawn under the cards: no watermark on the felt in any look.
 

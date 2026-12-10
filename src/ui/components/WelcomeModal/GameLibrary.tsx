@@ -5,9 +5,12 @@
 // nothing the name does not, and a "Learn" button on every tile repeated the
 // one question each game asks on its first deal (NewToGame).
 
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
 import { FILTERS, OPPOSITE, type FilterId, gameTraits, passesFilters, traitLine } from '../../data/gameFilters.js';
+import { useMediaQuery } from '../../hooks/useMediaQuery.js';
+
+const GameIndex = lazy(() => import('./GameIndex.js'));
 
 export function GameLibrary({
   friends,
@@ -16,6 +19,9 @@ export function GameLibrary({
   readonly friends: boolean;
   readonly onSelect: (id: GameId) => void;
 }) {
+  // A wide window gets the ruled index (one row a game, traits in columns);
+  // tiles below that, where the columns would not fit.
+  const wide = useMediaQuery('(min-width: 1100px)');
   const [on, setOn] = useState<ReadonlySet<FilterId>>(new Set());
   const toggle = (f: FilterId) =>
     setOn((prev) => {
@@ -80,36 +86,42 @@ export function GameLibrary({
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        {shown.map((id) => {
-          const c = GAME_CATALOG[id];
-          return (
-            <div
-              key={id}
-              role="group"
-              aria-label={c.def.name}
-              className="flex items-stretch overflow-hidden rounded-sm"
-              style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-mid)' }}
-            >
-              <button type="button" onClick={() => onSelect(id)} className="t-hover-tile min-w-0 flex-1 px-3 py-2.5 text-left">
-                <span
-                  className="block"
-                  style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: '1.5rem', fontWeight: 600, color: 'var(--t-text)', lineHeight: 1.1 }}
-                >
-                  {c.def.name}
-                </span>
-                <span className="mt-1 block text-sm" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-2)' }}>
-                  {c.tagline}
-                </span>
-                <span className="mt-0.5 block text-xs" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-muted)' }}>
-                  {traitLine(gameTraits(id, c.def))}
-                  {/\d/.test(c.era) && ` · ${c.era}`}
-                </span>
-              </button>
-            </div>
-          );
-        })}
-      </div>
+      {wide ? (
+        <Suspense fallback={null}>
+          <GameIndex ids={shown} onSelect={onSelect} />
+        </Suspense>
+      ) : (
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {shown.map((id) => {
+            const c = GAME_CATALOG[id];
+            return (
+              <div
+                key={id}
+                role="group"
+                aria-label={c.def.name}
+                className="flex items-stretch overflow-hidden rounded-sm"
+                style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-mid)' }}
+              >
+                <button type="button" onClick={() => onSelect(id)} className="t-hover-tile min-w-0 flex-1 px-3 py-2.5 text-left">
+                  <span
+                    className="block"
+                    style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: '1.5rem', fontWeight: 600, color: 'var(--t-text)', lineHeight: 1.1 }}
+                  >
+                    {c.def.name}
+                  </span>
+                  <span className="mt-1 block text-sm" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-2)' }}>
+                    {c.tagline}
+                  </span>
+                  <span className="mt-0.5 block text-xs" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-muted)' }}>
+                    {traitLine(gameTraits(id, c.def))}
+                    {/\d/.test(c.era) && ` · ${c.era}`}
+                  </span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

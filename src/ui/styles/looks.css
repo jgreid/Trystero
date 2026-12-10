@@ -56,6 +56,9 @@ html[data-look='ledger'] {
   [style*='JetBrains'] { font-variant-numeric: tabular-nums lining-nums; }
   [style*='Cormorant'], h1, h2, h3, h4, summary, button, .t-pod, .t-seat-chip { text-transform: uppercase; letter-spacing: 0.09em; }
   [style*='Cormorant'] { font-size: 0.85em; font-weight: 500; }
+  /* The home index: cells stay in sentence case so its columns hold their widths. */
+  .t-index button { text-transform: none; letter-spacing: 0; }
+  .t-index [style*='Cormorant'] { font-size: 1.1rem !important; letter-spacing: 0.06em; }
 
   /* The hand so far as a sparkline, in place of the pip row. */
   .t-pip-row { display: none; }
@@ -137,6 +140,8 @@ html[data-look='compass'] {
      triangle, a red square, a blue circle), the viewer a black square. */
   * { border-radius: 0 !important; }
   h1, h2, h3, h4, summary, button, [style*='Cormorant'] { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700 !important; }
+  .t-index button { text-transform: none; letter-spacing: 0; font-weight: 400 !important; }
+  .t-index [style*='Cormorant'] { font-size: 1rem !important; letter-spacing: 0; white-space: nowrap; }
   .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button, [role='dialog'], .t-goal-bar * {
     border-radius: 0 !important;
     box-shadow: none !important;

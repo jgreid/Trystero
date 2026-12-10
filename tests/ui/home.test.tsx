@@ -55,3 +55,44 @@ describe('the home screen', () => {
     expect(onContinue).toHaveBeenCalled();
   });
 });
+
+describe('the game index (wide windows)', () => {
+  it('is one row a game in two columns read down, with traits in cells and your record once you have one', async () => {
+    const { default: GameIndex } = await import('../../src/ui/components/WelcomeModal/GameIndex.js');
+    const { recordMatch } = await import('../../src/ui/data/rivals.js');
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+    const spades = GAME_CATALOG.spades.def;
+    const seats = ['human', 'tactician', 'tactician', 'tactician'];
+    const names = ['You', 'Katje', 'Vibe', 'Stray'];
+    recordMatch({ gameId: 'spades', def: spades, playerNames: names, seats, scores: [500, 300, 500, 300], winners: [0, 2] });
+    recordMatch({ gameId: 'spades', def: spades, playerNames: names, seats, scores: [100, 500, 100, 500], winners: [1, 3] });
+
+    const onSelect = vi.fn();
+    const { container } = render(<GameIndex ids={GAME_ORDER} onSelect={onSelect} />);
+    const rows = screen.getAllByRole('group');
+    expect(rows).toHaveLength(GAME_ORDER.length);
+    // Read down the left column, then the right: the list's own order.
+    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(GAME_ORDER.map((id) => GAME_CATALOG[id].def.name));
+    expect(container.firstElementChild!.children).toHaveLength(2);
+
+    const row = screen.getByRole('group', { name: 'Spades' });
+    expect(row.textContent).toContain('partners');
+    expect(row.textContent).toContain('bidding');
+    expect(row.textContent).toContain('long');
+    expect(row.textContent).toContain('1 of 2');
+    // A game never finished says nothing in the last cell; a cell that does not apply is blank.
+    const hearts = screen.getByRole('group', { name: 'Hearts' });
+    expect(hearts.textContent).not.toContain(' of ');
+    expect(hearts.textContent).not.toContain('bidding');
+    expect(screen.getByRole('group', { name: 'Ninety-Nine' }).textContent).toContain('3 players');
+
+    fireEvent.click(within(hearts).getByRole('button'));
+    expect(onSelect).toHaveBeenCalledWith('hearts');
+    vi.unstubAllGlobals();
+  });
+});
