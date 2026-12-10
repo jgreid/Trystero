@@ -1,7 +1,7 @@
 // What the viewer acts with, the same in both apps (E10): the bid / call
-// pickers, and the dock under the felt — the Hearts pass picker, for a human
-// Bridge dummy the bot declarer's cards, the hand fan. (The dummy itself is
-// drawn in its own seat on the felt: Table.)
+// pickers, and the dock under the felt — the Hearts pass picker and the hand
+// fan. (The dummy is drawn in its own seat on the felt, and so are a bot
+// declarer's cards for a human dummy: Table.)
 // Below 768 px the dock sticks to the bottom of the viewport (`t-fan-dock`,
 // theme.css), so the cards are always in reach.
 
@@ -10,7 +10,6 @@ import type { BiddingAgreements, Call, Card, GameDef, HandState, Premium, SeatIn
 import { handCountsBySeat, passReceiverName } from '../data/tableCounts.js';
 import { AuctionBox } from './AuctionBox.js';
 import { BidPicker, BlindOffer } from './BidPicker.js';
-import { DeclarerPeek } from './DeclarerPeek.js';
 import { HandFan } from './HandFan.js';
 import { PassPicker } from './PassPicker.js';
 import { TrumpPicker } from './TrumpPicker.js';
@@ -102,8 +101,6 @@ interface ActionDockProps {
   readonly canPlay: boolean;
   /** `named`: the suit a lead names (Five Hundred's joker at no-trumps). */
   readonly onPlay: (card: Card, named?: Suit) => void;
-  /** The declarer is a bot: a human dummy follows the play on the declarer's cards. */
-  readonly declarerIsBot?: boolean;
   /** 3.1 redesign card-play setting: tap-then-confirm for the hand fan. */
   readonly confirm?: boolean;
   /** 3.1 redesign decision tray: why some cards are dimmed ("Must follow ♥"); null for none. */
@@ -123,13 +120,9 @@ export function ActionDock({
   onPass,
   canPlay,
   onPlay,
-  declarerIsBot = false,
   confirm = false,
   hint = null,
 }: ActionDockProps) {
-  const contract = hand.contract ?? null;
-  const viewerIsDeclarer = contract != null && contract.declarer === viewerSeat;
-  const dummySeat = hand.phase.kind === 'playing' ? (hand.exposedSeat ?? null) : null;
   const inertControls = (controls !== undefined && controls !== null) || passing;
   // A lead that names the suit to follow (Five Hundred's joker at no-trumps):
   // hold the card and ask which suit, unless there is only one to name.
@@ -161,12 +154,6 @@ export function ActionDock({
             />
           )}
         </div>
-      )}
-      {/* Bridge: a human dummy watches their bot partner play; show the
-          declarer's cards face-up (read-only). Only for a bot declarer: a
-          human declarer's cards are theirs alone. */}
-      {dummySeat !== null && dummySeat === viewerSeat && contract && !viewerIsDeclarer && declarerIsBot && (
-        <DeclarerPeek def={def} state={hand} declarerSeat={contract.declarer} declarerName={playerNames[contract.declarer]} />
       )}
       {naming !== null && canPlay && (
         <NamedLeadPicker

@@ -26,6 +26,10 @@ export interface DummyHandProps {
   readonly onPlay?: (card: Card) => void;
   /** The suits side by side, as at the top of a bridge diagram (the north seat); the side seats stack them. */
   readonly inline?: boolean;
+  /** What the hand is called: "Dummy", or "Declarer" where a human dummy follows a bot partner's cards. */
+  readonly title?: string;
+  /** A line beside the title, in place of the declarer's "you play it". */
+  readonly note?: string;
 }
 
 const ROW_ORDER: readonly Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
@@ -39,6 +43,8 @@ export function DummyHand({
   viewerIsDeclarer = false,
   onPlay,
   inline = false,
+  title = 'Dummy',
+  note,
 }: DummyHandProps) {
   const cards = state.hands[dummySeat];
   const legalIds = useMemo(() => {
@@ -48,12 +54,12 @@ export function DummyHand({
   if (cards.length === 0) return null;
   const hasLegal = legalIds !== null && cards.some((c) => legalIds.has(c.id));
   // Who declares is the goal bar's to say; the label adds only what to do.
-  const subLabel = viewerIsDeclarer ? 'Your partner · you play it' : null;
+  const subLabel = note ?? (viewerIsDeclarer ? 'Your partner · you play it' : null);
 
   return (
     <div
       role="group"
-      aria-label={`Dummy hand (${dummyName}): ${cards.length} cards`}
+      aria-label={`${title} hand (${dummyName}): ${cards.length} cards`}
       className={`mt-1 flex rounded-md px-1.5 py-1 ${inline ? 'flex-wrap items-center gap-x-4 gap-y-1' : 'flex-col gap-0.5'}`}
       style={{
         background: 'var(--t-hand-bar)',
@@ -66,7 +72,7 @@ export function DummyHand({
           className="text-xs font-semibold"
           style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' }}
         >
-          Dummy
+          {title}
           {/* The seat above it carries the name; a phone has no room to say it twice. */}
           <span className="t-hide-phone"> · {dummyName}</span>
         </span>

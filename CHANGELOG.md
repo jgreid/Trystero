@@ -23,6 +23,51 @@ Version 3.5.0 in both `package.json`s, the runbook, the protocol spec and the
 tester kit. After merging, `git tag v3.5.0 && git push origin v3.5.0` deploys
 production.
 
+### The space pass (2026-12-10)
+
+"Focus the review on making the use of space efficient." All twenty games
+were played at a phone, an iPad both ways, a laptop and a large monitor, in
+every look, and the screens were measured for empty areas, cramped spots and
+wraps. What changed:
+
+- **You are dummy.** A bot declarer's cards used to be a second full hand
+  above your own, which left the felt a strip with the trick's cards on top of
+  each other. They now lie face up in the declarer's own seat, drawn as the
+  dummy is drawn for a declarer (`DummyHand` with a title; `DeclarerPeek` is
+  gone). Local tables only, and never a human declarer's cards.
+- **A phone is one screen.** The felt takes the height the hand leaves, so
+  there is no empty band under the cards, the cards in play grow into it, and
+  a hand of seven or fewer is one row of larger cards (Euchre's five are half
+  as large again).
+- **The goal bar.** Trump never has a row to itself on a phone; the bar of
+  tricks shares its row with "Bid made" and trump; a bot's turn is its name
+  ("Tchitcherine", not "Tchitcherine to play"), which gives the sentence the
+  width a long declarer's name needs. An upright tablet's bar runs on as a
+  wide screen's does and is about half as tall.
+- **A decision.** The tray on the felt grows with a large monitor instead of
+  staying laptop-sized in an empty felt; an auction box that words its bids
+  at length (Five Hundred, Pinochle, Bid Whist) stays inside a laptop's felt;
+  the climb gives its place up where it does not fit, so the box is centred;
+  the bid numbers sit in even rows (never a lone 13); Euchre's turned card is
+  a card, not two characters; the pass is two even rows on a phone and an
+  upright tablet and one row in every look on a wide screen; Ninety-Nine's
+  "3 of 3 chosen" no longer wraps beside its buttons.
+- **An upright tablet.** The seats give width to the trick, so its cards are
+  about a third larger; a hand laid open at north takes one row.
+- **The column.** The pack map is as wide as its longest suit (Five Hundred's
+  red suits and joker clipped its counts); a long call ("3 downtown") no
+  longer runs over the next cell of the auction record.
+- **The looks.** Theatre's "Dummy" label is ink on brass; Compass's seats
+  have the width for a name.
+- **Home.** On a laptop a game's name stays on one line (the era column
+  stands down under 1600 px).
+- The trick's "Wins · high card" has its own ground where it crosses a card.
+
+The stylesheet budget goes 10 → 10.5 KB for the phone and tablet layouts.
+Covered by `tests/ui/tableShell.test.tsx` (the declarer's cards in the
+declarer's seat, bot declarers only, nothing extra in the dock) and the
+existing e2e geometry specs.
+
 ### Type up again (2026-12-10)
 
 "Bump up fonts even more." Every tier of the type scale (`--t-type`,

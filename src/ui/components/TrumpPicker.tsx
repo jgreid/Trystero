@@ -6,10 +6,11 @@
 // (modules/trumpSelection.legalTrumpCalls), so the widget offers exactly what
 // applyMove accepts.
 
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import type { Card, HandState, SeatIndex, StandardSuit, TrumpCall } from '../../core/types.js';
 import { STANDARD_SUITS } from '../../core/types.js';
 import { legalTrumpCalls, sameTrumpCall } from '../../modules/trumpSelection.js';
+import { PlayingCard } from './PlayingCard.js';
 import { IS_RED, SUIT_COLOR, SUIT_NAME, SUIT_SYM, rankLabel, sortHandForDisplay } from '../data/cardLabels.js';
 
 interface TrumpPickerProps {
@@ -26,6 +27,9 @@ const PANEL_STYLE = {
   borderColor: 'var(--t-border-mid)',
   boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
 } as const;
+
+/** The turned card's size in the tray: a small card, in rem so it follows the type scale. */
+const TURNED_SIZE = { '--t-card-w': '3.3rem', '--t-card-h': '4.6rem', '--t-card-rank': '1.45rem', '--t-card-sym': '1.9rem', '--t-card-corner': '4px' } as CSSProperties;
 
 export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPickerProps) {
   const phase = state.phase.kind === 'trumpSelection' ? state.phase : null;
@@ -85,9 +89,16 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
         </div>
       )}
       {turned && !phase.awaitingDiscard && (
-        <div className="text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
-          {phase.round === 1 ? 'Turned up: ' : 'Turned down: '}
-          <span style={{ color: cardColor(turned) }}>{cardText(turned)}</span>
+        // The turned card is the whole question, so it is shown as a card and
+        // not as two characters of text (turned down, it is dimmed).
+        <div className="flex items-center gap-3 text-sm" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
+          <span aria-hidden="true" style={TURNED_SIZE}>
+            <PlayingCard card={turned} size="table" dimmed={phase.round !== 1} />
+          </span>
+          <span>
+            {phase.round === 1 ? 'Turned up: ' : 'Turned down: '}
+            <span style={{ color: cardColor(turned) }}>{cardText(turned)}</span>
+          </span>
         </div>
       )}
 

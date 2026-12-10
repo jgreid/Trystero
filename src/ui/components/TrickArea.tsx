@@ -225,10 +225,13 @@ function ResolvedTrickView({
                 // (a second line would shift a west or east card).
                 <div
                   data-testid="trick-result"
-                  className="flex justify-center whitespace-nowrap text-xs font-semibold"
+                  className="relative z-10 flex justify-center whitespace-nowrap text-xs font-semibold"
                   style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.08em' }}
                 >
-                  Wins · {explainTrickWinner(resolved, trumpSuit)}
+                  {/* On its own ground: under the north card it lies across the west and east cards. */}
+                  <span className="rounded-sm px-1.5" style={{ background: 'var(--t-modal-bg)' }}>
+                    Wins · {explainTrickWinner(resolved, trumpSuit)}
+                  </span>
                 </div>
               )}
               {!isWinner && isLead && (

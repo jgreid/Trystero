@@ -145,7 +145,8 @@ describe('the Bridge dummy, in its own seat', () => {
   const hand = bridgeAfterLead();
   const contract = hand.contract!;
   const zeros = [0, 0, 0, 0] as const;
-  const table = (viewerSeat: SeatIndex, onPlay: (c: unknown) => void = () => {}) =>
+  type Seats = readonly [string, string, string, string];
+  const table = (viewerSeat: SeatIndex, onPlay: (c: unknown) => void = () => {}, local: { readonly seats: Seats } | null = null) =>
     render(
       <Table
         hand={hand}
@@ -160,10 +161,10 @@ describe('the Bridge dummy, in its own seat', () => {
         dealer={hand.dealer}
         bids={hand.bids}
         viewerSeat={viewerSeat}
-        seats={['human', 'tactician', 'tactician', 'tactician']}
+        seats={local?.seats ?? ['human', 'tactician', 'tactician', 'tactician']}
         showAllHands={false}
         seatSpeech={[null, null, null, null]}
-        dummyPlay={{ def: bridge, enabled: true, onPlay }}
+        dummyPlay={{ def: bridge, enabled: true, onPlay, ...(local ? { peek: true } : {}) }}
       />,
     );
   const dock = (viewerSeat: SeatIndex, extra: Partial<Parameters<typeof ActionDock>[0]> = {}) =>
@@ -208,16 +209,26 @@ describe('the Bridge dummy, in its own seat', () => {
     expect(screen.getByRole('group', { name: /^Your hand/ })).toBeTruthy();
   });
 
-  it('the dummy sees only its own fan, plus the declarer\'s cards when the declarer is a bot', () => {
+  it('the dummy sees only its own fan; at a local table a bot declarer\'s cards lie face up in the declarer\'s seat', () => {
+    // No peek asked for (a remote table, where the declarer's cards are not known).
     const t = table(contract.dummy);
     expect(screen.queryByRole('group', { name: /^Dummy hand/ })).toBeNull();
-    t.unmount();
-    const { unmount } = dock(contract.dummy);
     expect(screen.queryByRole('group', { name: /^Declarer hand/ })).toBeNull();
+    t.unmount();
+    const d = dock(contract.dummy);
+    expect(screen.getAllByRole('group')).toHaveLength(1); // the viewer's own hand and no second one above it
     expect(screen.getByRole('group', { name: /^Your hand/ })).toBeTruthy();
-    unmount();
-    dock(contract.dummy, { declarerIsBot: true });
-    expect(screen.getByRole('group', { name: /^Declarer hand/ })).toBeTruthy();
+    d.unmount();
+    // A local table with a bot declarer: the partner's cards are across the table, read-only.
+    const bots = ['tactician', 'tactician', 'tactician', 'tactician'] as const;
+    const local = table(contract.dummy, () => {}, { seats: bots });
+    const peek = screen.getByRole('group', { name: /^Declarer hand/ });
+    expect(local.container.querySelector('.t-felt-north')!.contains(peek)).toBe(true);
+    expect(within(peek).getAllByRole('button').every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+    local.unmount();
+    // A human declarer's cards are theirs alone.
+    table(contract.dummy, () => {}, { seats: bots.map((s, i) => (i === contract.declarer ? 'human' : s)) as unknown as typeof bots });
+    expect(screen.queryByRole('group', { name: /^Declarer hand/ })).toBeNull();
   });
 });
 

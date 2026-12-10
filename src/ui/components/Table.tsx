@@ -104,6 +104,8 @@ export interface DummyPlay {
   /** The table is free for a move (no summary, no held trick, no move in flight). */
   readonly enabled: boolean;
   readonly onPlay: (card: Card) => void;
+  /** A local table: a human dummy may follow a bot declarer's cards (never set remotely, where they are not known). */
+  readonly peek?: boolean;
 }
 
 export function Table({
@@ -271,8 +273,17 @@ export function Table({
 
   const contract = hand.contract ?? null;
   const viewerIsDeclarer = contract !== null && contract.declarer === viewerSeat;
+  // A human dummy has nothing to decide and follows their bot partner's play:
+  // the declarer's cards lie face up in the declarer's own seat, drawn as the
+  // dummy is drawn for a declarer. (They used to be a second full hand above
+  // the viewer's own, which left the felt a strip.) Local tables only, and
+  // never a human declarer's cards; real Bridge shows the dummy nothing.
+  const peekSeat =
+    dummyPlay?.peek && dummySeat === viewerSeat && contract !== null && !viewerIsDeclarer && seats[contract.declarer] !== 'human' ? contract.declarer : null;
   const dummyAt = (seat: SeatIndex) =>
-    dummySeat === seat && seat !== viewerSeat && dummyPlay !== undefined ? (
+    seat === peekSeat && dummyPlay !== undefined ? (
+      <DummyHand def={dummyPlay.def} state={hand} dummySeat={seat} dummyName={playerNames[seat]} enabled={false} inline={seat === seatAt.north} title="Declarer" note="Your partner plays both hands" />
+    ) : dummySeat === seat && seat !== viewerSeat && dummyPlay !== undefined ? (
       <DummyHand
         def={dummyPlay.def}
         state={hand}

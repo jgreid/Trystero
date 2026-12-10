@@ -82,7 +82,7 @@ export function GoalBar({ line, trick, compact = false, won, tricks = 0, sides =
       </div>
       {trump !== undefined && (
         <div
-          className="flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-semibold sm:px-2.5 sm:py-1 sm:text-sm"
+          className="t-trump flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-semibold sm:px-2.5 sm:py-1 sm:text-sm"
           style={{ border: '1px solid var(--t-border-mid)', color: 'var(--t-text-2)' }}
         >
           {/* A phone's goal bar keeps to two rows: the bordered suit alone says trump there. */}
@@ -103,7 +103,8 @@ export function GoalBar({ line, trick, compact = false, won, tricks = 0, sides =
               : { border: '1px solid var(--t-border-mid)', color: 'var(--t-text-2)' }
           }
         >
-          {turn}
+          {/* A phone names who is to move; the lit seat and the phase say what the move is. */}
+          {yourTurn || !/ to \w+$/.test(turn) ? turn : <>{turn.slice(0, turn.lastIndexOf(' to '))}<span className="t-hide-phone">{turn.slice(turn.lastIndexOf(' to '))}</span></>}
         </div>
       )}
     </div>

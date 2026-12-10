@@ -486,7 +486,6 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   }, [activeHumanSeat, viewerSeat, handoffTarget, settings.seats]);
 
   // ─── Phase-action callbacks ─────────────────────────────────────────────
-  const contract = hand.contract ?? null;
   const handleHumanPlay = (card: Card, named?: Suit) => {
     if (hand.phase.kind !== 'playing') return;
     const cp = hand.phase.currentPlayer;
@@ -738,7 +737,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             seats={settings.seats}
             showAllHands={settings.showAllHands}
             seatSpeech={seatSpeech}
-            dummyPlay={{ def, enabled: !showSummary && !trickHoldActive, onPlay: handleHumanPlay }}
+            dummyPlay={{ def, enabled: !showSummary && !trickHoldActive, onPlay: handleHumanPlay, peek: true }}
             {...(deciding && wide ? { decision: phasePickersEl() } : {})}
             density={density ?? 'play'}
             aids={density !== 'expert'}
@@ -757,7 +756,6 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
               onPass={handleHumanPass}
               canPlay={humanIsPlaying && !showSummary && !trickHoldActive}
               onPlay={handleHumanPlay}
-              declarerIsBot={contract !== null && settings.seats[contract.declarer] !== 'human'}
               {...(deciding && !wide ? { controls: phasePickersEl() } : {})}
               confirm={confirm}
               hint={density === 'expert' ? null : dimReason(def, hand, viewerSeat)}
