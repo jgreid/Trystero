@@ -8,7 +8,7 @@ import { GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js
 import { FILTERS, OPPOSITE, type FilterId, gameTraits, passesFilters, traitLine } from '../../data/gameFilters.js';
 
 /**
- * Each game's emblem: a card from it, drawn as a small tilted card on its tile,
+ * Each game's emblem: a card from it, drawn as a small card on its tile,
  * so twenty tiles of text become twenty things to recognise (Hearts its heart,
  * Euchre its bower, Ninety-Nine its number). Red when it shows a red suit.
  */

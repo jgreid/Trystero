@@ -486,24 +486,6 @@ body {
 /* Through an auction a seat says only what it has called. */
 .t-felt:is(.t-felt-deciding, .t-felt-auction) :is(.t-cards-left, .t-score-tag) { display: none; }
 
-/* The hand summary's picture: tricks drop in one by one, the hand's gain grows. */
-@keyframes t-pip-in { from { opacity: 0; transform: translateY(-6px); } }
-@keyframes t-grow { from { transform: scaleX(0); } }
-.t-trick-pip { animation: t-pip-in 0.3s both; }
-.t-race-gain { transform-origin: left; animation: t-grow 0.9s 0.5s both cubic-bezier(0.2, 0.8, 0.2, 1); }
-
-/* A game's emblem card on its home tile: dealt at a tilt, straightens when pointed at. */
-.t-emblem { transform: rotate(-6deg); transition: transform 0.2s; }
-[role='group']:nth-child(even) > button > .t-emblem { transform: rotate(5deg); }
-.t-hover-tile:hover > .t-emblem { transform: rotate(0) scale(1.12); }
-
-/* The winner's moment: suits fall once over the match summary. */
-@keyframes t-fall { to { transform: translateY(110vh) rotate(300deg); opacity: 0.2; } }
-.t-fall { animation: t-fall 3s ease-in both; }
-
-/* The face of the seat on turn wears a gold ring. */
-[data-active] .t-face { box-shadow: 0 0 0 2px var(--t-gold-bright); }
-
 /* Drawn only by the looks that ask for it (looks.css). */
 .t-spark { display: none; }
 /* The log is a column from lg up: its sheet and the header button that opens it stand down. */

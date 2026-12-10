@@ -3,8 +3,7 @@
 //    filled for the ones the viewer (or the viewer's side) won, so the run of
 //    play reads at a glance ("we took the first four, then they ran the rest");
 //  - a race bar for each side (each player without partnerships): how far the
-//    match score is to the target, with this hand's gain drawn brighter and
-//    growing in. In a low-score-wins game the bar fills toward the limit.
+//    match score is to the target, with this hand's gain drawn brighter. In a low-score-wins game the bar fills toward the limit.
 // Nothing here reads a game id: partnerships, the target and the direction of
 // the score come from the GameDef and the match.
 
@@ -44,7 +43,6 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
                 className="t-trick-pip flex h-7 min-w-0 flex-1 items-center justify-center rounded-sm text-xs font-semibold"
                 title={`Trick ${i + 1}: ${playerNames[t.winner]}`}
                 style={{
-                  animationDelay: `${i * 45}ms`,
                   ...(mine(t.winner)
                     ? { background: 'var(--t-gold)', color: 'var(--t-bg)' }
                     : { border: '1px solid var(--t-border-mid)', color: 'var(--t-text-muted)' }),

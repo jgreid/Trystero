@@ -91,7 +91,6 @@ export function HandSummaryModal({
           boxShadow: '0 0 60px rgba(201,169,97,0.2)',
         }}
       >
-        {gameOver && winnerSeats?.includes(viewerSeat) && <SuitShower />}
         <div
           className="mb-6 flex items-center gap-3 border-b pb-4"
           style={{ borderColor: 'var(--t-border-mid)' }}
@@ -108,7 +107,7 @@ export function HandSummaryModal({
               {gameOver ? 'Match complete' : 'Hand complete'}
             </div>
             <div
-              className={gameOver ? 't-moment text-4xl' : 'text-3xl'}
+              className={gameOver ? 'text-4xl' : 'text-3xl'}
               style={{
                 color: gameOver ? 'var(--t-gold-bright)' : 'var(--t-text)',
                 fontFamily: 'Cormorant Garamond, serif',
@@ -236,32 +235,4 @@ function formatWinnerHeading(
   }
   const tied = winnerSeats.map((s) => names[s]).join(', ');
   return `${tied} tie`;
-}
-
-/**
- * The winner's moment: when the viewer wins the match, the four suits rain
- * down over the summary once. Positions come from the index, not a random
- * number, so every render is the same; the reduce-motion rules still it.
- */
-function SuitShower() {
-  const suits = ['♠', '♥', '♦', '♣'] as const;
-  return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
-      {Array.from({ length: 28 }, (_, i) => (
-        <span
-          key={i}
-          className="t-fall absolute text-3xl"
-          style={{
-            left: `${(i * 37) % 100}%`,
-            top: '-3rem',
-            color: i % 4 === 1 || i % 4 === 2 ? 'var(--t-red)' : 'var(--t-gold-bright)',
-            animationDelay: `${(i % 7) * 0.22}s`,
-            animationDuration: `${2.6 + (i % 5) * 0.35}s`,
-          }}
-        >
-          {suits[i % 4]}
-        </span>
-      ))}
-    </div>
-  );
 }
