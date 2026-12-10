@@ -1,7 +1,8 @@
 // The pack map (the data deep dive, 2026-12-10): the whole deck as one small
 // table in the log column, a row a suit and a column a rank, each card marked
 // by where the viewer knows it to be. The cards still unseen are the ones a
-// player reasons about, so they are the loud ones; the played cards sit back.
+// player reasons about, so they are the loud ones; the played cards sit back
+// (struck, in the quiet tone at full strength: fading them failed contrast).
 // Cells are set in the text colour (the row's suit mark carries the suit's
 // hue): a suit hue at this size failed contrast in the light theme.
 // It is a memory aid, like the tricks-played list below it, so the Expert
@@ -61,7 +62,7 @@ export default function PackMap({ def, state, viewerSeat }: PackMapProps) {
                           ? { boxShadow: 'inset 0 0 0 1.5px var(--t-text-2)', color: 'var(--t-text)', fontWeight: 600 }
                           : w === 'unseen'
                             ? { color: 'var(--t-text)', fontWeight: 700 }
-                            : { color: 'var(--t-text-muted)', opacity: 0.55, textDecoration: 'line-through' }
+                            : { color: 'var(--t-text-muted)', textDecoration: 'line-through' }
                     }
                   >
                     {c.label}
