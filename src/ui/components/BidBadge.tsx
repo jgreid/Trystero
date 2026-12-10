@@ -1,4 +1,4 @@
-// Bid status badge for Oh Hell + Wizard. Port of artifact/trystero.jsx:3403-3470.
+// Bid status badge for Oh Hell + Wizard. Port of the Stage 1 artifact.
 //
 // Color/label coding:
 //   tricks <  bid → "under"     (dim — still chasing)

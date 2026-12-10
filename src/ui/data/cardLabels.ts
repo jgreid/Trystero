@@ -1,5 +1,5 @@
-// Suit & rank rendering helpers — verbatim port of the Stage 1 artifact's constants from
-// artifact/trystero.jsx:10-26. Centralized so every UI surface (PlayingCard,
+// Suit & rank rendering helpers — verbatim port of the Stage 1 artifact's
+// constants. Centralized so every UI surface (PlayingCard,
 // MiniCard, BidBadge, scoreboard cells) renders glyphs consistently.
 
 import type { Card, Suit } from '../../core/types.js';
@@ -67,7 +67,7 @@ export function rankLabel(card: Card): string {
 }
 
 /**
- * Match the Stage 1 artifact's sort order from artifact/trystero.jsx:81-88: jesters first,
+ * Match the Stage 1 artifact's sort order: jesters first,
  * then standard suits clubs→diamonds→hearts→spades, then wizards last;
  * within a suit, low rank → high rank.
  */

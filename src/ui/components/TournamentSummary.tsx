@@ -1,6 +1,6 @@
 // Post-tournament summary modal. Shows per-run + cumulative stats for the
 // completed N hands, with a small per-seat histogram of wins / shared-best /
-// shared-worst. Port of artifact/trystero.jsx:4189-4500.
+// shared-worst. Port of the Stage 1 artifact.
 
 import type { HandResult, TournamentStats } from '../data/tournament.js';
 import { statsFor } from '../data/tournament.js';

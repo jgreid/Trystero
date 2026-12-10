@@ -330,8 +330,8 @@ function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
 
 // Bid heuristic weights, per-game.
 //
-// The Stage 1 artifact ships two distinct tables (artifact/trystero.jsx ohHellBidHeuristic
-// at 2036 vs wizardBidHeuristic at 2167). Wizard's "likely tricks" weights
+// The Stage 1 artifact ships two distinct tables (ohHellBidHeuristic and
+// wizardBidHeuristic). Wizard's "likely tricks" weights
 // are systematically ~0.05 lower than Oh Hell's — Wizard's 60-card deck and
 // 7-card hands mean any individual non-special card is less reliable. The
 // port used to share the Oh Hell table for both games, which biased Wizard
@@ -470,7 +470,7 @@ export function tacticianPass(ctx: BotContext): readonly Card[] {
     if (idx >= 0) hand.splice(idx, 1);
   };
 
-  // Order matches the Stage 1 artifact's heartsPassChoose (artifact/trystero.jsx:1725-1777):
+  // Order matches the Stage 1 artifact's heartsPassChoose:
   // A♠, K♠ auto-pass; then Q♠ (conditional on <3 lower spades); then A♥;
   // then fill from shortest suit. Putting A♥ before Q♠ — the previous order
   // here — meant the bot held Q♠ in hands where the Stage 1 artifact would dump it, and

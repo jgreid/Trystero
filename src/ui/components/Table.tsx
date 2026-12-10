@@ -301,7 +301,7 @@ export function Table({
   // (smoke test 2026-12-08), so that row grows to hold them.
   const sideDummy = dummySeat !== null && dummySeat !== viewerSeat && (dummySeat === seatAt.west || dummySeat === seatAt.east);
 
-  // "Trick N / total" — V3 parity (artifact:6798-6804). During the hold, show
+  // "Trick N / total" — V3 parity. During the hold, show
   // the trick that's still on screen (don't preview the next one); during
   // play, show the in-progress trick number. Max across seats, not seat 0's
   // count: the engine removes a card from the hand the moment it's played, so

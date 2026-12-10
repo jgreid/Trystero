@@ -1,5 +1,5 @@
 // Muted post horn — the W.A.S.T.E. emblem. Verbatim from
-// artifact/trystero.jsx:3236-3253.
+// the Stage 1 artifact.
 
 interface PostHornProps {
   readonly size?: number;

@@ -1,4 +1,4 @@
-// The four-card centerpiece. Port of artifact/trystero.jsx:3732-3816.
+// The four-card centerpiece. Port of the Stage 1 artifact.
 //
 // Layout: cards positioned by the playing seat's compass position. The lead
 // player gets a "led" badge; trump cards (after the lead-suit is fixed) get
@@ -247,7 +247,7 @@ function ResolvedTrickView({
   );
 }
 
-// ─── Center status overlay (V3 parity, artifact:7056-7068) ──────────────────
+// ─── Center status overlay ──────────────────
 //
 // Sits in the middle of the felt during active play. Three states:
 //   - your turn        (monospace, gold-bright, when human is up)

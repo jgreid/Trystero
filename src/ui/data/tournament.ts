@@ -2,7 +2,7 @@
 // strategies and reports per-hand results. Designed for batched (no React
 // state per hand) execution at speed.
 //
-// Port of artifact/trystero.jsx:6700-7400 batched run logic.
+// Port of the Stage 1 artifact batched run logic.
 
 import { finalizeHand, makeMatch } from '../../core/engine.js';
 import type { GameDef, MatchState, Partnerships, SeatIndex } from '../../core/types.js';

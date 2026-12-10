@@ -1,5 +1,5 @@
 // 22×30 card chip used in pass-summaries and bot-hand peeks. Port of
-// artifact/trystero.jsx:3353-3388.
+// the Stage 1 artifact.
 
 import type { Card } from '../../core/types.js';
 import { IS_RED, SUIT_SYM, rankLabel } from '../data/cardLabels.js';

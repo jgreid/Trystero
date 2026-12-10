@@ -2,7 +2,7 @@
 // the shared "hand" / "match" total rows. Each game's specific breakdown
 // lives under `./HandSummaryModal/`.
 //
-// Port of artifact/trystero.jsx:4517-4740.
+// Port of the Stage 1 artifact.
 
 import type { HandScoreResult, HandState, MatchState, Partnerships, SeatIndex } from '../../core/types.js';
 import { GAMES } from '../../games/index.js';

@@ -23,8 +23,9 @@ Where things are written down (keep it to these; a fact lives in one place):
   the 2.4–3.1 roadmap). Read them for why something is the way it is; do not
   update them. Code comments cite their items by name (e.g.
   "V3_HARDENING_PLAN C4"; "ROADMAP 5" is an item of `ROADMAP-3.0.md`).
-- `artifact/` — the single-file prototype the project grew from ("the Stage 1
-  artifact" in comments). Nothing builds or tests it; leave it as it is.
+- "The Stage 1 artifact" in comments is the single-file prototype the project
+  grew from. It left the tree in 3.5.0; `git show v3.4.0:artifact/trystero.jsx`
+  (and `artifact/PROJECT.md`) has it.
 
 ## Commands
 

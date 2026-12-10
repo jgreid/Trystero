@@ -1,5 +1,5 @@
 // Observation controls — visible only when seat 0 is a bot (i.e. you're
-// watching, not playing). Port of artifact/trystero.jsx:6668-6753.
+// watching, not playing). Port of the Stage 1 artifact.
 //
 // Contents (top to bottom):
 //   - Pause / Resume + Step (Step appears only while paused)

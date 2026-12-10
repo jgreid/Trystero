@@ -1,7 +1,8 @@
 # Changelog: 3.0.0
 
 Moved here from `CHANGELOG.md` when 3.1.0 was released (2026-12-08). Not
-updated. "The artifact" below is the single-file prototype under `artifact/`.
+updated. "The artifact" below is the single-file prototype that lived under `artifact/`
+until 3.5.0 (`git show v3.4.0:artifact/trystero.jsx`).
 
 ## 3.0.0 — 2026-10-02
 

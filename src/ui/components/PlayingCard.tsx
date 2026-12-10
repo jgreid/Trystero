@@ -1,4 +1,4 @@
-// Card face renderer. Port of artifact/trystero.jsx:3255-3351.
+// Card face renderer. Port of the Stage 1 artifact.
 //
 // Standard cards get a cream face, red suits get burgundy, black suits get
 // near-black. Wizards get a deep purple field with gold star; jesters get a

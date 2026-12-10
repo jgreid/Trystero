@@ -82,7 +82,7 @@ to run it locally. On Windows, start with
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md) and [`CLAUDE.md`](./CLAUDE.md): how to work in the repository and the conventions that matter.
 - [`lab/`](./lab/): Playtest Lab baselines and the log of bot experiments, kept and reverted.
 - [`docs/history/`](./docs/history/): finished plans and audits, for why something is the way it is.
-- [`artifact/`](./artifact/): the single-file React prototype (five games) the project grew from. Comments that say "the Stage 1 artifact" mean it.
+- "The Stage 1 artifact" in comments is the single-file React prototype (five games) the project grew from. It left the tree in 3.5.0: `git show v3.4.0:artifact/trystero.jsx`.
 
 ## Architecture
 

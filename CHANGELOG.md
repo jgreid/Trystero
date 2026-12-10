@@ -38,6 +38,10 @@ helpers now cover what they wrapped.
   their tests called (`tests/ui/auctionLedger.test.ts` now checks
   `auctionGrid`); seven class names with no rule; three felt variables per
   theme that nothing read; one font weight that nothing set.
+- **The prototype.** `artifact/` (the single-file React prototype, 832 KB,
+  built and tested by nothing) left the tree; `git show
+  v3.4.0:artifact/trystero.jsx` has it. Comments that cited its line numbers
+  now just say "the Stage 1 artifact".
 - **Documents.** The protocol spec said wire version 12 (it is 13). The README
   no longer keeps a second copy of the UI's file list, and `src/ui/README.md`
   is a map by folder instead of a list that had fallen 37 files behind; the

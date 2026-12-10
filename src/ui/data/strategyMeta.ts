@@ -1,5 +1,5 @@
-// Bot-strategy display metadata. Verbatim port of the Stage 1 artifact's BOT_STRATEGIES map
-// (artifact/trystero.jsx:1030-1038). Settings, scoreboards, and bot panels
+// Bot-strategy display metadata. Verbatim port of the Stage 1 artifact's BOT_STRATEGIES map.
+// Settings, scoreboards, and bot panels
 // reach in for the short label and description.
 
 export interface StrategyMeta {
