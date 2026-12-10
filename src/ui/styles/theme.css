@@ -528,11 +528,12 @@ body {
      sidebar's boards below. */
   .t-goal-bar { padding: 6px 10px; margin-bottom: 6px; column-gap: 10px; }
   .t-goal-facts { display: none; }
-  /* Two rows at most: the sentence, then the bar of tricks, the moment, trump and the turn. */
+  /* Two rows: the sentence with whose turn it is, then the bar of tricks, the moment and trump. */
   .t-goal-main, .t-goal-main > div { display: contents; }
-  .t-goal-bar h2 { flex: 1 1 60%; }
-  .t-goal-bar > [role='status']:last-child { margin-left: auto; }
-  .t-tug, .t-goal-pips { flex: 1 1 4rem; min-width: 0; }
+  .t-goal-bar h2 { flex: 1 1 55%; }
+  .t-goal-bar > [role='status']:last-child { order: 1; }
+  .t-goal-bar > :not(h2, [role='status']:last-child), .t-goal-main > div > :not(h2) { order: 2; }
+  .t-tug, .t-goal-pips { flex: 1 1 50%; min-width: 0; }
   .t-shell header button { font-size: 0.875rem; padding-inline: 8px; }
   .t-shell header h1 { font-size: 1.4rem; }
 

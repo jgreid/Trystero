@@ -11,8 +11,8 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ### The table as data, screen 5: the phone (2026-12-10)
 
-- The phone's goal bar is two rows at most: the sentence, then the bar of
-  tricks, the moment, trump (the bordered suit alone) and the turn. It ran
+- The phone's goal bar is two rows: the sentence with whose turn it is,
+  then the bar of tricks, the moment and trump (the bordered suit alone). It ran
   to four rows in Spades, which is why phone type had been held back.
 - So phone type steps up too, 16 → 17 px, where the window is 700 px tall
   or more. Under that (an iPhone 13 in Safari is 664) it stays at 16: at 17
