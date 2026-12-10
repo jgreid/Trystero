@@ -484,6 +484,10 @@ body {
 
 /* Drawn only by the looks that ask for it (looks.css). */
 .t-spark, .t-suit-gap { display: none; }
+/* The auction is drawn beside the bid box: its line of calls is said once. */
+.t-felt-trick:has(.t-climb) .t-recap { display: none; }
+/* On a phone the bid tray covers the foot of the felt: the tray's own line says the auction. */
+@media (max-width: 767px) { .t-climb[data-mine] { display: none; } }
 /* The log is a column from lg up: its sheet and the header button that opens it stand down. */
 @media (min-width: 1024px) {
   .t-log-btn, .t-log-wrap { display: none; }

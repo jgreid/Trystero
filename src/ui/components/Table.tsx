@@ -37,6 +37,8 @@ import { TrickArea } from './TrickArea.js';
 
 // Suits a seat has shown out of: a memory aid, lazy with the pack map.
 const SeatVoids = lazy(() => import('./SeatVoids.js'));
+// The auction as a climb: only an auction game's table draws it.
+const AuctionClimb = lazy(() => import('./AuctionClimb.js'));
 const SeatCardModal = lazy(() => import('./SeatCardModal.js').then((m) => ({ default: m.SeatCardModal })));
 
 const SEAT_LABEL: Record<SeatPosition, string> = {
@@ -365,7 +367,22 @@ export function Table({
       </div>
 
       <div className="t-felt-trick min-w-0">
-        {decision != null ? (
+        {auction ? (
+          // The climb fills the felt while the others call, and stands beside the bid box on the viewer's turn.
+          <div className="flex h-full items-center justify-center gap-4">
+            <Suspense fallback={null}>
+              <AuctionClimb
+                calls={auction.calls}
+                toCall={auction.toCall}
+                viewerSeat={viewerSeat}
+                seatLetter={(s) => (s === viewerSeat ? 'You' : s === seatAt.west ? 'W' : s === seatAt.east ? 'E' : 'N')}
+                partnerships={pairs}
+                bidLabel={GAMES[gameId].auction?.bidLabel}
+              />
+            </Suspense>
+            {decision}
+          </div>
+        ) : decision != null ? (
           <div className="flex h-full items-center justify-center">{decision}</div>
         ) : (
         <TrickArea

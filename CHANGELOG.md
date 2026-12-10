@@ -9,6 +9,29 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### The table as data, screen 2: the auction as a climb (2026-12-10)
+
+The felt was blank while the bots bid, and the calls sat in a grid that
+shows their order but not how high each one went. The auction is now drawn
+on the felt as a climb: a column per call in turn order, a point per bid at
+its height (level, plus a fifth per step of strain), the viewer's side in
+gold and named above its points, the other side named below, a pass as a
+tick on the floor, a double on the bid it doubles, and a ring where the next
+call will land. A jump, a fight and who pushed whom can be seen at a glance.
+
+- `src/ui/data/auctionClimb.ts` is the layout (pure; reads calls only, never
+  the game id); `AuctionClimb.tsx` draws it, lazily, at its measured width
+  and height so the type keeps its size beside the bid box. With too little
+  room (an upright tablet or a phone while the bid tray is up, a very long
+  auction) it stands down and the tray's one-line recap says the auction;
+  where the climb is drawn that recap is hidden, so the auction is said once
+  on the felt.
+- Not done here: the bid box is unchanged (the mock-up's strains-as-rows box
+  was dropped: the current box already fits beside the climb), and seats
+  still carry their own calls beside it.
+- Tests: `tests/ui/auctionClimb.test.tsx` (heights follow bidding order, a
+  double sits on its bid, the framing, no drawing before a bid, the label).
+
 ### The table as data, screen 1: the table in play (2026-12-10)
 
 First of six screens from the data-presentation deep dive ("let's make it
