@@ -418,7 +418,7 @@ body {
  */
 @media (min-width: 1100px) {
   [aria-label='Trystero — pick a game'] { max-width: 72rem !important; }
-  [aria-label$='— intro'] { max-width: 44rem !important; }
+  [aria-label$='— intro'] { max-width: 68rem !important; padding-block: 16px !important; }
   [aria-label='Settings'], [aria-label$=' complete'] { max-width: 66rem !important; }
   [aria-label='Settings'] .min-h-\[280px\] > div { columns: 2; column-gap: 40px; }
   [aria-label='Settings'] .min-h-\[280px\] > div > * { break-inside: avoid; }
@@ -525,6 +525,7 @@ body {
 }
 @media (max-width: 1599.98px) { .t-trick-pip.t-trick-pip { flex-direction: column; } }
 @media (max-width: 699.98px) { .t-sum { --t-chart-h: 5rem; } }
+@media (min-width: 700px) { .t-steps { columns: 2; column-gap: 28px; } }
 /* Dialogs between a phone and a wide screen. */
 @media (min-width: 768px) and (max-width: 1099.98px) {
   [aria-label='Trystero — pick a game'], [aria-label='Settings'], [aria-label$=' complete'], [aria-label$='— intro'] { max-width: 46rem !important; }
