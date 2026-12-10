@@ -459,6 +459,11 @@ body {
   .t-fan-dock { margin-top: 8px; gap: 8px; }
   .t-fan-dock .rounded-xl { zoom: 1.3; }
 }
+/* Three or more tiles to a row: Learn runs under the tile, so the text has its width. */
+@media (min-width: 768px) {
+  [aria-label='Games'] > .grid > div { flex-direction: column; }
+  [aria-label='Games'] > .grid > div > button + button { border-left: 0; border-top: 1px solid var(--t-border-mid); padding-block: 5px; }
+}
 /* Dialogs between a phone and a wide screen: three columns of games. */
 @media (min-width: 768px) and (max-width: 1099.98px) {
   [aria-label='Trystero — pick a game'], [aria-label='Settings'], [aria-label$=' complete'], [aria-label$='— intro'] { max-width: 46rem !important; }
@@ -469,7 +474,7 @@ body {
 @media (max-width: 767.98px) and (min-height: 700px) {
   /* The goal bar says whose turn it is; the felt is for the cards. */
   .t-turn { display: none; }
-  .t-felt-trick { --t-card-w: 62px; --t-card-h: 86px; --t-card-rank: 27px; --t-card-sym: 35px; --t-reach: 112px; }
+  .t-felt-trick { --t-card-w: 62px; --t-card-h: 86px; --t-card-rank: 27px; --t-card-sym: 35px; --t-reach: 124px; }
   .t-fan {
     --t-card-w: clamp(44px, (100vw - 58px) / 7, 66px);
     --t-card-h: calc(var(--t-card-w) * 1.39);

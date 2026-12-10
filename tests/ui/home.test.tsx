@@ -35,6 +35,7 @@ describe('the home screen', () => {
     render(<WelcomeModal onBegin={() => {}} />);
     const games = screen.getByRole('region', { name: 'Games' });
     expect(within(games).getAllByRole('group').length).toBe(GAME_ORDER.length + 1); // + the chip row
+    expect(games.querySelectorAll('.t-emblem').length).toBe(GAME_ORDER.length); // every game has its card
     fireEvent.click(screen.getByRole('button', { name: 'Partners' }));
     fireEvent.click(screen.getByRole('button', { name: 'No partners' }));
     expect(screen.getByRole('button', { name: 'Partners' }).getAttribute('aria-pressed')).toBe('false');

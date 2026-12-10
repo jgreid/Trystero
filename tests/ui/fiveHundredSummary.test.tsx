@@ -3,7 +3,7 @@
 // the note says how many counted and the "hand" row shows what reached the
 // match total, so the two rows agree.
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { HandSummaryModal } from '../../src/ui/components/HandSummaryModal.js';
 import { dealHand, finalizeHand, makeMatch } from '../../src/core/engine.js';
 import { fiveHundred } from '../../src/games/index.js';
@@ -53,6 +53,31 @@ function summary(tricks: number, before: SeatTuple<number>) {
 }
 
 describe('Five Hundred hand summary', () => {
+  it('opens with the hand as a picture: a race bar a side, and the tricks in order when the hand is given', () => {
+    summary(4, [100, 100, 100, 100]);
+    const race = screen.getByRole('group', { name: /^Race to \d+$/ });
+    expect(race.querySelectorAll('.t-race-gain').length).toBe(2); // two sides, not four seats
+    expect(screen.queryByRole('img', { name: /won \d+ of 10 tricks/ })).toBeNull(); // no hand, no ribbon
+    cleanup();
+    const hand = scored(4);
+    if (hand.phase.kind !== 'scoring') throw new Error('expected scoring');
+    render(
+      <HandSummaryModal
+        gameId="fiveHundred"
+        result={hand.phase.result}
+        match={finalizeHand(fiveHundred, hand, makeMatch(fiveHundred))}
+        playerNames={['You', 'West', 'North', 'East']}
+        gameOver={false}
+        winnerSeats={null}
+        onContinue={() => {}}
+        hand={hand}
+      />,
+    );
+    // `scored(4)`: West takes four tricks, the viewer the other six.
+    const ribbon = screen.getByRole('img', { name: 'Your side won 6 of 10 tricks' });
+    expect(ribbon.querySelectorAll('.t-trick-pip').length).toBe(10);
+  });
+
   it('a set contract: SET, both sides’ points, and no cap note under the target', () => {
     const rows = summary(4, [100, 100, 100, 100]);
     expect(screen.getByText('set')).toBeTruthy();

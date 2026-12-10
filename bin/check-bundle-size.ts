@@ -46,7 +46,9 @@ const BUDGETS: readonly Budget[] = [
   // The hand summary and every game's score breakdown: first needed when a
   // hand ends, fetched while the first hand is played. ~6.2 KB gz when it was
   // split out of the main chunk (2026-12-07); it grows a little with each game.
-  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 9, description: 'Hand summary + score breakdowns (lazy)' },
+  // 9.2 with the hand's picture (the trick ribbon, the race bars) and the
+  // winner's suit shower (2026-12-10): 9.5.
+  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 9.5, description: 'Hand summary + score breakdowns (lazy)' },
   // ~5.0 KB gz in CI; a deployed build inlines VITE_LOBBY_URL and keeps the
   // network tab's deployed branch, which put it 0.01 KB over a 5 KB budget and
   // failed the deploy of 2026-12-05. Budget what the deploy builds.

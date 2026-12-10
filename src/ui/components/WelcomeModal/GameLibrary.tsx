@@ -7,6 +7,34 @@ import { useState } from 'react';
 import { GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
 import { FILTERS, OPPOSITE, type FilterId, gameTraits, passesFilters, traitLine } from '../../data/gameFilters.js';
 
+/**
+ * Each game's emblem: a card from it, drawn as a small card on its tile,
+ * so twenty tiles of text become twenty things to recognise (Hearts its heart,
+ * Euchre its bower, Ninety-Nine its number). Red when it shows a red suit.
+ */
+const EMBLEM: Readonly<Record<GameId, string>> = {
+  sloppySeconds: '2♣',
+  whist: 'A♦',
+  cutthroatWhist: 'K♣',
+  ohHell: '0',
+  hearts: '♥',
+  wizard: '★',
+  diminishingWhist: '7♥',
+  spades: 'A♠',
+  bridge: 'NT',
+  bridgeImps: '±',
+  euchre: 'J♣',
+  knockoutWhist: '✕',
+  ninetyNine: '99',
+  fiveHundred: '500',
+  blackMaria: 'Q♠',
+  romanianWhist: '8♦',
+  contractWhist: '♣',
+  pitch: '2♠',
+  bidWhist: 'JK',
+  pinochle: 'J♦',
+};
+
 export function GameLibrary({
   friends,
   onSelect,
@@ -91,7 +119,15 @@ export function GameLibrary({
               className="flex items-stretch overflow-hidden rounded-sm"
               style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-mid)' }}
             >
-              <button type="button" onClick={() => onSelect(id)} className="t-hover-tile min-w-0 flex-1 px-4 py-3 text-left">
+              <button type="button" onClick={() => onSelect(id)} className="t-hover-tile flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left">
+                <span
+                  aria-hidden="true"
+                  className="t-emblem flex h-14 w-10 shrink-0 items-center justify-center rounded text-base font-bold"
+                  style={{ background: '#f4ede0', color: /[♥♦]/.test(EMBLEM[id]) ? '#8b1a1a' : '#1a1a1a', fontFamily: 'Outfit, sans-serif', boxShadow: '0 2px 6px rgba(0,0,0,0.45)' }}
+                >
+                  {EMBLEM[id]}
+                </span>
+                <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
                   <span
                     style={{
@@ -112,6 +148,7 @@ export function GameLibrary({
                 </span>
                 <span className="mt-1 block text-xs" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-muted)' }}>
                   {traitLine(gameTraits(id, c.def))}
+                </span>
                 </span>
               </button>
               {onLearn && (

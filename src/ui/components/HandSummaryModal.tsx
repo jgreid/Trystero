@@ -15,6 +15,7 @@ import { BidWhistBreakdown } from './HandSummaryModal/BidWhistBreakdown.js';
 import { PinochleBreakdown } from './HandSummaryModal/PinochleBreakdown.js';
 import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
 import { HandRecap } from './HandSummaryModal/HandRecap.js';
+import { HandPicture } from './HandSummaryModal/HandPicture.js';
 import { HeartsBreakdown, heartsHandRow } from './HandSummaryModal/HeartsBreakdown.js';
 import { BlackMariaBreakdown } from './HandSummaryModal/BlackMariaBreakdown.js';
 import { ScoreRow, SeatHeader } from './HandSummaryModal/primitives.js';
@@ -106,9 +107,9 @@ export function HandSummaryModal({
               {gameOver ? 'Match complete' : 'Hand complete'}
             </div>
             <div
-              className="text-3xl"
+              className={gameOver ? 'text-4xl' : 'text-3xl'}
               style={{
-                color: 'var(--t-text)',
+                color: gameOver ? 'var(--t-gold-bright)' : 'var(--t-text)',
                 fontFamily: 'Cormorant Garamond, serif',
                 fontStyle: 'italic',
               }}
@@ -123,6 +124,8 @@ export function HandSummaryModal({
             {story}
           </p>
         )}
+
+        <HandPicture def={GAMES[gameId]} result={result} match={match} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
 
         <SeatHeader playerNames={playerNames} seats={seats} />
 
