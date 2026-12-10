@@ -92,7 +92,7 @@ export default function AuctionClimb({ calls, toCall, viewerSeat, seatLetter, pa
             <g key={level}>
               <line x1={LEFT} x2={width} y1={y(level)} y2={y(level)} stroke="var(--t-border-mid)" strokeWidth={1} />
               {level < climb.hi && (
-                <text x={LEFT - 6} y={y(level) - 5} textAnchor="end" fontSize={14} fill="var(--t-text-2)">
+                <text x={LEFT - 6} y={y(level) - 5} textAnchor="end" fontSize="0.8rem" fill="var(--t-text-2)">
                   {level}
                 </text>
               )}
@@ -103,7 +103,7 @@ export default function AuctionClimb({ calls, toCall, viewerSeat, seatLetter, pa
             const mine = ours(c.seat);
             return (
               <g key={i}>
-                <text x={x(i)} y={FLOOR + 38} textAnchor="middle" fontSize={14} fontWeight={600} fill={mine ? gold : 'var(--t-text-2)'}>
+                <text x={x(i)} y={FLOOR + 38} textAnchor="middle" fontSize="0.8rem" fontWeight={600} fill={mine ? gold : 'var(--t-text-2)'}>
                   {seatLetter(c.seat)}
                 </text>
                 {c.label.kind === 'pass' && <line x1={x(i) - 5} x2={x(i) + 5} y1={FLOOR + 12} y2={FLOOR + 12} stroke="var(--t-text-2)" strokeWidth={2} />}
@@ -111,13 +111,13 @@ export default function AuctionClimb({ calls, toCall, viewerSeat, seatLetter, pa
                   <>
                     <circle cx={x(i)} cy={y(c.height)} r={i === climb.standing ? 7 : 5} fill={mine ? gold : ink} />
                     {/* The viewer's side is named above its point and the other side below: two bids a step apart never collide. */}
-                    <text x={x(i)} y={y(c.height) + (mine ? -12 : 24)} textAnchor="middle" fontSize={17} fontWeight={700} fill={mine ? gold : ink}>
+                    <text x={x(i)} y={y(c.height) + (mine ? -12 : 24)} textAnchor="middle" fontSize="1rem" fontWeight={700} fill={mine ? gold : ink}>
                       {c.label.text}
                     </text>
                   </>
                 )}
                 {(c.label.kind === 'double' || c.label.kind === 'redouble') && c.height !== null && (
-                  <text x={x(i)} y={y(c.height) + 6} textAnchor="middle" fontSize={17} fontWeight={700} fill={mine ? gold : ink}>
+                  <text x={x(i)} y={y(c.height) + 6} textAnchor="middle" fontSize="1rem" fontWeight={700} fill={mine ? gold : ink}>
                     {c.label.text}
                   </text>
                 )}
@@ -127,7 +127,7 @@ export default function AuctionClimb({ calls, toCall, viewerSeat, seatLetter, pa
           {toCall !== null && last !== null && (
             <g>
               <circle cx={x(end)} cy={y(last)} r={9} fill="none" stroke={gold} strokeWidth={2} />
-              <text x={x(end)} y={FLOOR + 38} textAnchor="middle" fontSize={14} fontWeight={700} fill={gold}>
+              <text x={x(end)} y={FLOOR + 38} textAnchor="middle" fontSize="0.8rem" fontWeight={700} fill={gold}>
                 {seatLetter(toCall)}?
               </text>
             </g>

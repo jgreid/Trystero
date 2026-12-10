@@ -162,14 +162,21 @@ played; Theatre has no column, so the seats carry it all. Each is a room of
 its own: a look owns its palette (it resets the theme tokens, so the Night and
 Light themes apply to Parlor only), its typeface and its ornament.
 
-- **Ledger** (Tufte's page). Paper, ink and one red. No felt, no frames and no
-  pills: whitespace and a hairline separate. The goal is a sentence in the
-  serif with a sparkline of the hand; the turn and the trump are words; bids
-  and counts are figures, not badges; a seat is small capitals under a rule
-  that turns red on its turn; the log is a ruled column of tables and match
-  scores appear once, there. Red marks only what is live or over.
+- **Ledger** (the drafting table, as a blueprint). One flat blue ground, pale
+  line work and one process yellow for what is live; a condensed technical
+  sans in small tracked capitals, no serifs and no italics (the brief:
+  "an architect's drafted letters", "blueprint, but chic", The Designers
+  Republic's Warp sleeves of 1991). No felt, no frames, no pills and no grid
+  paper: whitespace and a hairline separate. The goal is a sentence with a
+  sparkline of the hand; the turn and the trump are words; bids and counts
+  are figures, not badges; a seat is a name under a rule that turns yellow on
+  its turn; the log is a ruled column of tables and match scores appear
+  once, there.
 - **Compass** (Bauhaus). Cream paper, black blocks and the three primaries,
-  square corners and a geometric sans. The table is a red disc ringed in black
+  every corner square (cards included) and a geometric sans in capitals. Each
+  seat carries one of the three primary forms in its primary colour: West a
+  yellow triangle, North a red square, East a blue circle, the viewer a black
+  square. The table is a red disc ringed in black
   with a yellow one behind it; each seat is a black block with its own primary
   and turns yellow on its turn; the goal is a black bar in capitals; a decision
   is a paper block with a blue shadow. The hand runs the full width of the
@@ -177,10 +184,18 @@ Light themes apply to Parlor only), its typeface and its ornament.
 - **Theatre** (the card parlor after hours). Oxblood walls with a damask and a
   lamp, green baize in a brass and mahogany rail, a marquee of bulbs round the goal, brass plaques for the seats
   (the one to act is lit) and the hand on the rail. On a wide screen the log
-  waits behind a "Scores" button as a drawer and all type is a size up; each
+  waits behind a "Scores" button as a drawer; each
   seat keeps its match score, since the log is not in view.
 
-**Parlor** is the standing night-and-gold table; it is the default.
+**Parlor** is the default: the back room after midnight. Black lacquer, a
+claret felt lit from its centre and candle gold in hairlines ("luxurious and
+sinister"). Its mood is in the palette, not in added marks.
+
+**Type scale.** Every size is in rem and one figure (`--t-type` in
+`theme.css`) sets the root by screen: 18 px on a tablet or small laptop, 19
+or 20 on a laptop by its height, 22 on a large monitor, 20 on an upright
+tablet; a phone stays at 16 until its goal bar is rebuilt. Widths that hold
+text (the log column, the side seats) are in rem too, so they grow with it.
 
 Ornament is allowed where it carries the room and never where it carries a
 number: a look may dress the table, the frames and the type, and may not add a
@@ -188,8 +203,8 @@ mark that looks like data.
 
 A look has two parts. Its style (palette, type, frames, the sparkline, the
 table) applies at every width, on phones and in every dialog and the home
-screen. Its layout (the full-width hand, Compass's grid, Theatre's drawer and
-larger type) needs a wide screen.
+screen. Its layout (the full-width hand, Compass's grid, Theatre's drawer)
+needs a wide screen.
 
 ## Sources
 

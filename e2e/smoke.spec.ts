@@ -109,7 +109,7 @@ test('a table look shows in a narrow window, and on the Settings dialog itself',
   expect(await radius(goal)).toBe('0px');
 });
 
-// The Theatre look sets type 112.5 % larger. The auction picker's meaning
+// The Theatre look set type 112.5 % larger (until the 2026-12-10 type scale). The auction picker's meaning
 // column was 240 px wide whatever the type size, so a meaning wrapped to a
 // line more than the picker reserves, the box grew, and the Pass button moved
 // out from under the finger: on an iPad a tap on Pass showed what a pass

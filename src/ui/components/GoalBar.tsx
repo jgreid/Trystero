@@ -43,7 +43,7 @@ export function GoalBar({ line, trick, compact = false, won, tricks = 0, sides =
     >
       <div className="t-goal-main min-w-[8rem] flex-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="m-0 text-base font-semibold leading-tight sm:text-xl xl:text-2xl" style={{ color: 'var(--t-text)' }}>
+          <h2 className="m-0 text-base font-semibold leading-tight sm:text-xl" style={{ color: 'var(--t-text)' }}>
             {title}
           </h2>
           {progress !== null && progress.need > 0 && (

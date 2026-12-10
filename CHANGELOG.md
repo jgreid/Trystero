@@ -9,6 +9,31 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### Bigger type, and the looks' characters (2026-12-10)
+
+"The font may still be too small generally." Every size is in rem, so one
+figure (`--t-type`) now sets the root by screen: a tablet or small laptop
+16 → 18 px, a laptop 16 or 18 → 19 or 20 (most laptop browser windows are
+under 860 px tall and were getting no step at all), a large monitor 20 → 22,
+an upright tablet 18 → 20. A phone stays at 16: one step more wrapped its
+goal bar to four rows, so it waits for the phone screen of the deep dive.
+
+- So the cards in play keep their size: the log column and the side seats
+  are sized in rem, the goal line and the top seat's name stop at their old
+  pixel size, and Theatre's own 112.5 % is dropped (the base passed it). The
+  trick cards are 5 to 8 % smaller than before at the same window.
+- The hand summary's buttons stay in reach (sticky) when the summary scrolls.
+- **Ledger** is a blueprint: a flat blue ground, pale line work, one yellow,
+  a condensed technical sans in tracked capitals (Barlow Semi Condensed, in
+  place of EB Garamond). **Compass** is more geometric: every corner square,
+  cards included, and each seat one of the primary forms in its colour.
+  **Parlor** (the default night palette) is black lacquer and a claret felt
+  in place of navy. `docs/DESIGN_ETHOS.md` says each.
+- A filled button's hover text was a fixed navy and vanished in Ledger; it
+  is the page colour now.
+- Tests: the Playwright suite (layout at every size, contrast in the default
+  and light themes).
+
 ### The table as data, screen 2: the auction as a climb (2026-12-10)
 
 The felt was blank while the bots bid, and the calls sat in a grid that

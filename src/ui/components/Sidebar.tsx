@@ -53,7 +53,9 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
     auxBags ? [auxBags[0] ?? 0, auxBags[1] ?? 0] : gameId === 'spades' ? [0, 0] : null;
   const shape = matchShape(def, match);
   return (
-    <aside className={className}>
+    // Focusable: the column scrolls on its own on a one-screen table, and a keyboard must be able to scroll it.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must take focus (axe scrollable-region-focusable)
+    <aside className={className} tabIndex={0}>
       {/* In play the pack comes first: it is what a player looks across for most. */}
       {aids && (
         <Suspense fallback={null}>
