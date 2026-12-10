@@ -415,10 +415,10 @@ body {
   [aria-label='Games'] > .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   [aria-label$='— intro'] { max-width: 44rem !important; }
   [aria-label='Settings'], [aria-label$=' complete'] { max-width: 66rem !important; }
-  [aria-label='Settings'] .min-h-\[280px\] > div, [aria-label$=' complete'] { columns: 2; column-gap: 40px; }
-  [aria-label='Settings'] .min-h-\[280px\] > div > *, [aria-label$=' complete'] > * { break-inside: avoid; }
-  [aria-label$=' complete'] > :is(:first-child, :last-child, .t-hand-story) { column-span: all; }
-  [aria-label$=' complete'] > details { break-before: column; }
+  [aria-label='Settings'] .min-h-\[280px\] > div { columns: 2; column-gap: 40px; }
+  [aria-label='Settings'] .min-h-\[280px\] > div > * { break-inside: avoid; }
+  /* The picture of the hand is the first column, its figures the second. */
+  .t-sum-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
   [aria-label='Settings'] .grid > * { min-width: 0; }
   [aria-label='Settings'] input { min-width: 0; }
   /* The home screen's masthead and the daily board share one row. */

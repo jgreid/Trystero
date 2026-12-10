@@ -9,6 +9,28 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### The table as data, screen 3: the hand story (2026-12-10)
+
+The summary's trick ribbon said who won each trick (by an initial two bots
+could share) and nothing about when the hand was decided. It is now a race:
+each side's running count of tricks as a stepped line, a dashed line at the
+number each side needed (the contract and what sets it, a side's bids), a
+dot where the first side got there, and under each trick the card that won
+it. Hearts and Black Maria race in penalty points taken, a line a player.
+
+- `src/ui/data/trickRace.ts` (pure; completed tricks, the contract and the
+  bids only, never the game id). A need is drawn only where the contract
+  counts this hand's tricks, so Pitch's points and Pinochle's are left out;
+  with a line a player only the viewer's own bid is ruled.
+- On a wide screen the summary is a two-column grid (the picture, then the
+  figures) in place of balanced CSS columns, which split the score table
+  once the picture grew.
+- The `HandSummaryModal` chunk budget goes 9.5 → 10.5 KB (10.1 used): the
+  chart is the first thing in the dialog, so it is not a chunk of its own.
+- Not done: the score as a receipt with one total a side, and the "against
+  perfect play" line for Bridge.
+- Tests: `tests/ui/trickRace.test.tsx`.
+
 ### Bigger type, and the looks' characters (2026-12-10)
 
 "The font may still be too small generally." Every size is in rem, so one
