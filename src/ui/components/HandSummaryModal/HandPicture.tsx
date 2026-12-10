@@ -65,17 +65,17 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
     e.top = Math.max(pct(e.final), i === 0 ? 0 : ends[i - 1]!.top + 17);
   });
   return (
-    <div className="mb-5" style={{ fontFamily: 'Outfit, sans-serif' }}>
+    <div className="t-sum-pic mb-4" style={{ fontFamily: 'Outfit, sans-serif' }}>
       {race !== null && (
-        <div className="mb-4" role="img" aria-label={`You${def.partnerships ? 'r side' : ''} won ${won} of ${tricks.length} tricks`}>
+        <div className="mb-3" role="img" aria-label={`You${def.partnerships ? 'r side' : ''} won ${won} of ${tricks.length} tricks`}>
           <div className="mb-1 flex items-baseline justify-between text-sm" style={{ color: 'var(--t-text-2)' }}>
             <span>{race.unit === 'points' ? 'Points taken, trick by trick' : 'Trick by trick'}</span>
             <span>
               <strong className="text-xl" style={{ color: 'var(--t-gold-bright)' }}>{won}</strong> of {tricks.length}
             </span>
           </div>
-          <div className="mt-5 flex">
-            <div className="relative min-w-0 flex-1" style={{ height: '6.5rem' }}>
+          <div className="mt-4 flex">
+            <div className="relative min-w-0 flex-1" style={{ height: 'var(--t-chart-h, 6.5rem)' }}>
               <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox={`0 0 ${n} ${race.max}`} preserveAspectRatio="none" aria-hidden="true">
                 <line x1={0} x2={n} y1={race.max} y2={race.max} stroke="var(--t-border-mid)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
                 {needs.map((l, k) => (
@@ -105,7 +105,7 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
                 />
               )}
             </div>
-            <div className="relative w-20 shrink-0 text-sm" style={{ height: '6.5rem' }}>
+            <div className="relative w-20 shrink-0 text-sm" style={{ height: 'var(--t-chart-h, 6.5rem)' }}>
               {ends.map((e) => (
                 <span key={e.k} className="absolute left-2 whitespace-nowrap leading-none" style={{ top: `calc(${e.top}% - 0.5em)`, color: tone(e.mine) }}>
                   <strong>{e.final}</strong> {e.name}
@@ -130,7 +130,7 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
         </div>
       )}
       {target !== null && (
-        <div className="grid gap-2" role="group" aria-label={`Race to ${target}`}>
+        <div className="grid items-center gap-x-3 gap-y-1 text-sm" style={{ gridTemplateColumns: 'minmax(0, auto) minmax(2rem, 1fr) auto' }} role="group" aria-label={`Race to ${target}`}>
           {sides.map((side, i) => {
             const seat = side[0]!;
             const { total, gain, before } = scores[i]!;
@@ -140,24 +140,10 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
             const tone = ours ? 'var(--t-gold-bright)' : 'var(--t-text-2)';
             const names = side.map((s) => playerNames[s]).join(' & ');
             return (
-              <div key={seat}>
-                <div className="flex items-baseline justify-between gap-3 text-sm" style={{ color: tone }}>
-                  <span className="truncate font-semibold">{names}</span>
-                  <span
-                    className="whitespace-nowrap"
-                    aria-label={`${names}: ${formatScore(before)} before, ${gain < 0 ? 'minus' : 'plus'} ${formatScore(Math.abs(gain))} this hand, now ${formatScore(total)} of ${target}`}
-                  >
-                    {/* The sum, said out: a total that moves by a whole bid (or back to nothing) reads as a mistake without it. */}
-                    {gain !== 0 && (
-                      <span className="t-race-sum" style={{ color: 'var(--t-text-muted)' }}>
-                        {formatScore(before)} {gain < 0 ? '-' : '+'} {formatScore(Math.abs(gain))} ={' '}
-                      </span>
-                    )}
-                    <strong className="text-xl">{formatScore(total)}</strong>
-                    <span style={{ color: 'var(--t-text-muted)' }}> / {target}</span>
-                  </span>
-                </div>
-                <div className="relative mt-0.5 h-3 overflow-hidden rounded-full" style={{ background: 'var(--t-border-soft)' }}>
+              // One line a side: the name, the bar, the sum.
+              <div key={seat} className="contents" style={{ color: tone }}>
+                  <span className="min-w-0 font-semibold leading-tight" style={{ maxWidth: '11rem' }}>{names}</span>
+                <div className="relative h-3 overflow-hidden rounded-full" style={{ background: 'var(--t-border-soft)' }}>
                   {/* The score itself, measured from nothing: leftward once a side is below it. */}
                   <span
                     className="absolute inset-y-0"
@@ -169,18 +155,31 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
                   />
                   {lo < 0 && <span className="absolute inset-y-0" style={{ left: `${pos(0)}%`, width: 2, background: 'var(--t-text)' }} />}
                 </div>
+                  <span
+                    className="whitespace-nowrap text-right"
+                    aria-label={`${names}: ${formatScore(before)} before, ${gain < 0 ? 'minus' : 'plus'} ${formatScore(Math.abs(gain))} this hand, now ${formatScore(total)} of ${target}`}
+                  >
+                    {/* The sum, said out: a total that moves by a whole bid (or back to nothing) reads as a mistake without it. */}
+                    {gain !== 0 && (
+                      <span className="t-race-sum" style={{ color: 'var(--t-text-muted)' }}>
+                        {formatScore(before)} {gain < 0 ? '-' : '+'} {formatScore(Math.abs(gain))} ={' '}
+                      </span>
+                    )}
+                    <strong className="text-lg">{formatScore(total)}</strong>
+                    <span className="t-hide-phone" style={{ color: 'var(--t-text-muted)' }}> / {target}</span>
+                  </span>
               </div>
             );
           })}
           {lo < 0 && (
-            <div className="t-race-axis relative h-4 text-xs" aria-hidden="true" style={{ color: 'var(--t-text-muted)' }}>
-              <span className="absolute left-0">{formatScore(lo)}</span>
+            <div className="t-race-axis relative h-4 text-xs" aria-hidden="true" style={{ color: 'var(--t-text-muted)', gridColumn: 2 }}>
+              {pos(0) >= 20 && <span className="absolute left-0">{formatScore(lo)}</span>}
               <span className="absolute" style={{ left: `${pos(0)}%`, transform: 'translateX(-50%)' }}>0</span>
               <span className="absolute right-0">{target}</span>
             </div>
           )}
           {def.lowScoreWins && (
-            <p className="m-0 text-xs" style={{ color: 'var(--t-text-muted)' }}>
+            <p className="t-hide-phone col-span-full m-0 text-xs" style={{ color: 'var(--t-text-muted)' }}>
               Low score wins: the game ends when a bar is full.
             </p>
           )}

@@ -422,8 +422,6 @@ body {
   [aria-label='Settings'], [aria-label$=' complete'] { max-width: 66rem !important; }
   [aria-label='Settings'] .min-h-\[280px\] > div { columns: 2; column-gap: 40px; }
   [aria-label='Settings'] .min-h-\[280px\] > div > * { break-inside: avoid; }
-  /* The picture of the hand is the first column, its figures the second. */
-  .t-sum-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
   [aria-label='Settings'] .grid > * { min-width: 0; }
   [aria-label='Settings'] input { min-width: 0; }
   /* The home screen's masthead and the daily board share one row. */
@@ -483,6 +481,22 @@ body {
   /* A tray of buttons is enlarged; a tray of cards (the pass) is already hand-sized. */
   .t-fan-dock .rounded-xl:not(:has(.t-fan)) { zoom: 1.18; }
 }
+/* The hand summary on one page: the picture of the hand, its figures and the
+   four hands side by side (two columns on a tablet, the hands under the figures). */
+@media (min-width: 700px) {
+  .t-sum-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; align-items: start; }
+  .t-sum-all { grid-column: 1 / -1; }
+}
+/* Under both columns on an upright tablet, the four hands lie in one row, clockwise from the left. */
+@media (min-width: 700px) and (max-width: 1099.98px) {
+  .t-sum-compass { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; grid-template-areas: 'w n e s' !important; align-items: start !important; }
+}
+@media (min-width: 1100px) {
+  .t-sum-cols { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .t-sum-all.t-sum-all { grid-column: auto; margin-top: 0; }
+}
+@media (max-width: 1599.98px) { .t-trick-pip.t-trick-pip { flex-direction: column; } }
+@media (max-width: 699.98px) { .t-sum { --t-chart-h: 5rem; } }
 /* Dialogs between a phone and a wide screen: three columns of games. */
 @media (min-width: 768px) and (max-width: 1099.98px) {
   [aria-label='Trystero — pick a game'], [aria-label='Settings'], [aria-label$=' complete'], [aria-label$='— intro'] { max-width: 46rem !important; }

@@ -105,7 +105,7 @@ function FieldLine({ result }: { readonly result: HandScoreResult }) {
     >
       <span>the field, {rows.length} tables:</span>
       {groupFieldResults(rows).map((g) => (
-        <span key={g.label} style={{ color: 'var(--t-text-2)' }}>
+        <span key={g.label} className="whitespace-nowrap" style={{ color: 'var(--t-text-2)' }}>
           {colorizeContract(g.label)}
           {g.count > 1 ? <span style={{ color: 'var(--t-text-muted)' }}> ×{g.count}</span> : null}
         </span>
@@ -173,7 +173,7 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
 
   return (
     <div
-      className="mb-3 flex flex-col items-center gap-2 rounded-lg px-4 py-3"
+      className="mb-2 flex flex-col items-center gap-1 rounded-lg px-3 py-2"
       style={{ background: 'var(--t-panel-soft)', border: '1px solid var(--t-border-soft)' }}
     >
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">

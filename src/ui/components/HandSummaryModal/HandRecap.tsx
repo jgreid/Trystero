@@ -40,7 +40,7 @@ export function HandRecap({
     </div>
   );
   return (
-    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="mt-5 rounded-md border px-3 py-2" style={{ borderColor: 'var(--t-border-mid)' }}>
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="t-sum-all mt-4 rounded-md border px-3 py-2" style={{ borderColor: 'var(--t-border-mid)' }}>
       <summary
         className="cursor-pointer text-xs font-semibold uppercase"
         style={{ color: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
@@ -50,10 +50,12 @@ export function HandRecap({
       <div
         role="group"
         aria-label={players === 3 ? 'All three hands as dealt' : 'All four hands as dealt'}
-        className="mt-2 grid gap-2"
+        className={`${players === 4 ? 't-sum-compass ' : ''}mt-1 grid gap-x-2 gap-y-1`}
         style={{
           gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)',
-          gridTemplateAreas: players === 3 ? "'w . e' '. s .'" : "'. n .' 'w . e' '. s .'",
+          // North over South in the middle, West and East beside them: a compass two hands tall, not three.
+          gridTemplateAreas: players === 3 ? "'w s e'" : "'w n e' 'w s e'",
+          alignItems: 'center',
         }}
       >
         {players === 4 && seat(at(2), 'n')}
@@ -90,10 +92,10 @@ function SeatHand({
   const key = (c: Card): number => (tenHigh && c.rank === 10 ? 13.5 : c.rank);
   return (
     <div role="group" aria-label={`${name}'s hand: ${cards.length} cards`} className="flex flex-col gap-0.5">
-      <div className="truncate text-sm" style={{ color: 'var(--t-text)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}>
+      <div className="flex flex-wrap items-baseline gap-x-1.5 text-sm leading-tight" style={{ color: 'var(--t-text)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}>
         {name}
         {role && (
-          <span className="ml-1.5 text-xs uppercase not-italic tracking-widest" style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif' }}>
+          <span className="text-xs uppercase not-italic tracking-widest" style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif' }}>
             {role}
           </span>
         )}

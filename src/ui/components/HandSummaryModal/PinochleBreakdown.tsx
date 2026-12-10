@@ -48,7 +48,7 @@ export function PinochleBreakdown({ result, playerNames }: Props) {
           ? ''
           : 'took no point: meld lost';
   return (
-    <div className="my-3 flex flex-col items-center gap-2">
+    <div className="my-2 flex flex-col items-center gap-1">
       <div className="flex flex-wrap items-center justify-center gap-3">
         <span className="text-2xl font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace', color: 'var(--t-text)' }}>
           {a.bid} {trump && <span style={{ color: SUIT_COLOR[trump] }}>{SUIT_SYM[trump]}</span>}
@@ -63,14 +63,13 @@ export function PinochleBreakdown({ result, playerNames }: Props) {
           bid by {playerNames[a.declarer]}
         </span>
       </div>
-      <table className="text-sm" style={text} aria-label="Meld and tricks">
+      <table className="w-full text-sm" style={text} aria-label="Meld and tricks">
         <thead>
           <tr className="text-xs uppercase" style={{ color: 'var(--t-text-muted)' }}>
             <th />
             <th scope="col" className="px-2 text-right font-semibold">Meld</th>
             <th scope="col" className="px-2 text-right font-semibold">Tricks</th>
             <th scope="col" className="px-2 text-right font-semibold">Scores</th>
-            <th />
           </tr>
         </thead>
         <tbody>
@@ -78,13 +77,14 @@ export function PinochleBreakdown({ result, playerNames }: Props) {
             <tr key={team}>
               <th scope="row" className="pr-2 text-left font-semibold" style={{ color: 'var(--t-text)' }}>
                 {sideName(team as 0 | 1)}
+                {/* Why the side scored what it did, under its name: a fifth column ran off a phone. */}
+                {why(f) !== '' && <span className="block text-xs font-normal" style={{ color: 'var(--t-text-muted)' }}>{why(f)}</span>}
               </th>
               <td className="px-2 text-right" style={{ fontFamily: 'JetBrains Mono, monospace' }}>{f.meld ?? 0}</td>
               <td className="px-2 text-right" style={{ fontFamily: 'JetBrains Mono, monospace' }}>{unplayed ? '—' : (f.trickPoints ?? 0)}</td>
               <td className="px-2 text-right font-bold" style={{ fontFamily: 'JetBrains Mono, monospace', color: (f.points ?? 0) < 0 ? '#e06666' : 'var(--t-text)' }}>
                 {formatScore(f.points ?? 0)}
               </td>
-              <td className="pl-2 text-xs" style={{ color: 'var(--t-text-muted)' }}>{why(f)}</td>
             </tr>
           ))}
         </tbody>
