@@ -71,13 +71,10 @@
   --t-border-mid: rgba(201, 169, 97, 0.25);
   --t-border-strong: rgba(201, 169, 97, 0.45);
 
-  --t-felt-grad-1: #220a12;
-  --t-felt-grad-2: #0b0508;
   --t-felt-1: rgba(128, 18, 38, 0.5);
   --t-felt-2: rgba(52, 10, 22, 0.75);
   --t-felt-3: rgba(10, 4, 7, 0.94);
   --t-felt-shadow: rgba(0, 0, 0, 0.7);
-  --t-felt-pattern: rgba(201, 169, 97, 0.035);
   --t-felt-border: rgba(201, 169, 97, 0.25);
 
   --t-red: #e87070;
@@ -115,13 +112,10 @@
   --t-border-mid: rgba(140, 100, 30, 0.35);
   --t-border-strong: rgba(140, 100, 30, 0.55);
 
-  --t-felt-grad-1: #d8d0bc;
-  --t-felt-grad-2: #c0b89e;
   --t-felt-1: rgba(170, 195, 158, 0.65);
   --t-felt-2: rgba(180, 175, 145, 0.40);
   --t-felt-3: rgba(220, 215, 195, 0.15);
   --t-felt-shadow: rgba(60, 50, 30, 0.18);
-  --t-felt-pattern: rgba(140, 100, 30, 0.06);
   --t-felt-border: rgba(140, 100, 40, 0.45);
 
   --t-red: #a04040;

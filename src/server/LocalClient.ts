@@ -51,8 +51,6 @@ export interface LocalClientOptions {
   readonly send: (msg: ClientMessage) => void;
   readonly rng: PRNG;
   readonly def: GameDef;
-  /** Debug log for moves chosen. */
-  readonly onAct?: (move: Move) => void;
   /**
    * The strategy threw while deciding. The client plays the guaranteed-legal
    * fallback for the phase instead, so a bot's bug costs one poor move, not
@@ -176,7 +174,6 @@ export class LocalClient {
     const move = legalizeBotMove(this.opts.def, fakeState, actorSeat, candidate);
     if (!move) return;
 
-    this.opts.onAct?.(move);
     this.opts.send({
       kind: 'move',
       playerId: this.opts.playerId,

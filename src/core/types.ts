@@ -570,7 +570,7 @@ export interface HandState {
   /**
    * The same deal's result at the other table, for a def that compares
    * against one (`GameDef.referenceTable`): stamped by the driver that dealt
-   * the hand (`attachReferenceTable`), read by the def's scoring. SERVER-ONLY,
+   * the hand (`withOtherTable` in sim/runner.ts), read by the def's scoring. SERVER-ONLY,
    * never projected: it says how the cards lie (who made what). Clients see
    * its effect through the scored hand's breakdown (`otherTable`, the IMPs).
    */

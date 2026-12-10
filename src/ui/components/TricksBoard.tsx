@@ -101,6 +101,3 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
     </div>
   );
 }
-
-// Silence unused-import lint when only used as a type internally.
-export type { SeatIndex };

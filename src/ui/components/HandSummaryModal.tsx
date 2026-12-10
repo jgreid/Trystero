@@ -117,7 +117,7 @@ export function HandSummaryModal({
         </div>
 
         {story && (
-          <p className="t-hand-story -mt-2 mb-5 text-lg leading-snug" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
+          <p className="-mt-2 mb-5 text-lg leading-snug" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
             {story}
           </p>
         )}

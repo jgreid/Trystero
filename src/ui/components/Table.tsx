@@ -197,7 +197,7 @@ export function Table({
   );
   const figureFor = (s: SeatIndex, position: SeatPosition): ReactNode =>
     auction ? (
-      <span className="t-calls flex flex-wrap items-baseline gap-x-2 font-semibold" style={{ fontFamily: 'Outfit, sans-serif' }}>
+      <span className="flex flex-wrap items-baseline gap-x-2 font-semibold" style={{ fontFamily: 'Outfit, sans-serif' }}>
         {auction.calls
           .filter((c) => c.seat === s)
           .map((c, i, mine) => {
@@ -403,11 +403,8 @@ export function Table({
         <TrickArea
           trick={hand.phase.kind === 'playing' ? hand.phase.trick : { leadSuit: null, plays: [] }}
           trumpSuit={hand.trump.suit}
-          ineligibleSuit={hand.trump.ineligible}
-          breakStatus={hand.breakStatus}
           lastTrick={lastTrick}
           resolved={resolvedTrick}
-          gameId={gameId}
           playerNames={playerNames}
           viewerSeat={viewerSeat}
           players={players}
