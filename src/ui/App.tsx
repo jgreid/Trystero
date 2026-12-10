@@ -34,7 +34,7 @@ import { HandoffOverlay } from './components/HandoffOverlay.js';
 import { Header, HeaderButton } from './components/Header.js';
 import { AppShell, Notice } from './components/AppShell.js';
 import { Sidebar } from './components/Sidebar.js';
-import { seatCardLabel, seatCardSubject } from './data/bidCardSeats.js';
+import { DEFAULT_BRIDGE_SYSTEM, seatCardLabel, seatCardSubject } from './data/bidCardSeats.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
 import { TableLayout } from './components/TableLayout.js';
 import { useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
@@ -361,9 +361,9 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // bots play the rest out at once). The request lasts for this match only.
   const [skipToResult, setSkipToResult] = useState(false);
 
-  // Bridge: South-North play the system chosen in Settings; East-West play
-  // Standard American. The bots bid it and the auction explains it.
-  const bridgeSystem = settings.bridgeSystem ?? 'sa';
+  // Bridge: South-North play the system chosen in Settings (the Forcing 1♣
+  // until one is chosen); East-West play Standard American. The bots bid it and the auction explains it.
+  const bridgeSystem = settings.bridgeSystem ?? DEFAULT_BRIDGE_SYSTEM;
   const agreements = useMemo<BiddingAgreements>(() => ({ systems: [bridgeSystem, 'sa'] }), [bridgeSystem]);
   // The seat whose bid card is open (Bridge), or null.
   const [cardSeat, setCardSeat] = useState<SeatIndex | null>(null);

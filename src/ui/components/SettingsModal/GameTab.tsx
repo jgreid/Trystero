@@ -2,6 +2,7 @@
 
 import { GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
 import { BRIDGE_SYSTEMS, type BridgeSystemId } from '../../data/bridgeSystemsMeta.js';
+import { DEFAULT_BRIDGE_SYSTEM } from '../../data/bidCardSeats.js';
 import { Row, Toggle, selectStyle } from './primitives.js';
 import { usesBiddingSystems } from '../../../core/types.js';
 import { resolveHouseRules } from '../../../core/engine.js';
@@ -12,7 +13,7 @@ export function GameTab({
   targetScore,
   onChangeGameId,
   onChangeTargetScore,
-  bridgeSystem = 'sa',
+  bridgeSystem = DEFAULT_BRIDGE_SYSTEM,
   onChangeBridgeSystem,
   houseRules,
   onChangeHouseRule,
