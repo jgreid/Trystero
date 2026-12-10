@@ -17,6 +17,7 @@ import { HeartsBoard, SuitPulse, SuitsBoard } from './scoreboards.js';
 
 // Pinochle's bid-and-meld panel: off the first paint, and only that game's.
 const PinochleBoard = lazy(() => import('./PinochleBoard.js'));
+const TrickLog = lazy(() => import('./TrickLog.js'));
 // The contract panel: only the auction games' tables show one.
 const ContractBoard = lazy(() => import('./ContractBoard.js').then((m) => ({ default: m.ContractBoard })));
 
@@ -101,6 +102,9 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
         countsHands={def.matchLength === 'hands'}
         noun={handNoun(def)}
       />
+      <Suspense fallback={null}>
+        <TrickLog state={hand} playerNames={playerNames} seats={playingSeats(def)} />
+      </Suspense>
       {children}
     </aside>
   );

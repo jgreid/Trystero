@@ -9,6 +9,38 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### A clear auction, and every screen size uses its space (2026-12-10)
+
+Playtest: "it isn't very clear what the bids have been and who is bidding
+next", and "improving readability and better use of screen space in all UI".
+
+- **The auction on the table.** Through an auction each seat shows what it
+  has called, latest call largest (it showed "0 tricks"), and the seat on turn
+  says "bidding…" ("your bid" at your own seat). The goal bar names the bid
+  that stands and who made it ("Auction · 1♠ by Etzel", "· doubled"); it said
+  only "Auction". The three seats stay in one row for the whole auction, not
+  only while you choose, so nothing moves between calls. The auction record in
+  the log is set a size larger and marks the seat to call with "?".
+- **An upright tablet** (768 to 1023 px wide, at least 900 tall) is one
+  screen, as the wide table is: the felt takes the height that stood empty
+  under the hand, the cards in play grow with it, the hand is two rows of big
+  cards (61 × 85 px to 105 × 146 on an iPad), type is 112.5 %, the bid box is
+  drawn 1.3 times larger, and the home screen has three columns of games.
+- **A phone held upright** (at least 700 px tall): cards in play 62 × 86 px,
+  from 44 × 62; the hand's cards as wide as seven in a row allow; the "… is
+  playing" line on the felt, which the larger cards covered and the goal bar
+  already says, is gone.
+- **Tricks so far** (`TrickLog`, a lazy chunk): the log column lists the
+  tricks played this hand, one row a trick and one column a seat, the lead
+  underlined and the winner boxed. It fills the column's empty lower half
+  with what a player looks for mid-hand; the same cards were already on each
+  seat's card.
+- Budgets: the stylesheet is 9.7 KB gzipped (budget 9.5 → 10) and the main
+  chunk 66.2 KB (66 → 67).
+
+Tests: `goalLine.test.ts` (the auction title), `tableShell.test.tsx` (the
+trick log).
+
 ### Big cards and no vacant space on a wide screen (2026-12-09)
 
 Playtest: "the cards on the board should be so much bigger", then "no wasted

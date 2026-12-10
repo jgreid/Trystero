@@ -82,6 +82,19 @@ describe('Sidebar', () => {
     expect(screen.getByLabelText('Auction record')).toBeTruthy();
   });
 
+  it('lists the tricks played so far, one row a trick, once a trick is complete', async () => {
+    const dealt = dealHand(whist, makeMatch(whist), mulberry32(2));
+    const { unmount } = render(<Sidebar def={whist} gameId="whist" hand={dealt} match={makeMatch(whist)} playerNames={NAMES} viewerSeat={0} className="x" />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByLabelText('Tricks so far')).toBeNull();
+    unmount();
+    const hand = playUntil(whist, dealt, (s) => s.completedTricks.length === 2);
+    render(<Sidebar def={whist} gameId="whist" hand={hand} match={makeMatch(whist)} playerNames={NAMES} viewerSeat={0} className="x" />);
+    const log = await screen.findByLabelText('Tricks so far');
+    expect(log.querySelectorAll('tbody tr').length).toBe(2);
+    expect(log.textContent).toContain('(won)');
+  });
+
   it('shows the Spades sandbag counter from the deal (zeros before the first hand is scored) and the accumulator after', () => {
     const hand = dealHand(spades, makeMatch(spades), mulberry32(4));
     const { unmount } = render(<Sidebar def={spades} gameId="spades" hand={hand} match={makeMatch(spades)} playerNames={NAMES} viewerSeat={0} className="x" />);

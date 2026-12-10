@@ -353,9 +353,8 @@ body {
   /* A decision on the felt takes the stage: the three seats line up above
      it and it has the full width. If it is taller than the room left (a
      first-run banner on a short screen), the table column scrolls. */
-  .t-felt.t-felt-deciding {
-    flex-basis: auto;
-    grid-template-rows: auto minmax(min-content, 1fr) auto;
+  .t-felt.t-felt-deciding { flex-basis: auto; grid-template-rows: auto minmax(min-content, 1fr) auto; }
+  .t-felt:is(.t-felt-deciding, .t-felt-auction) {
     grid-template-areas:
       'west  north east'
       'trick trick trick'
@@ -364,7 +363,6 @@ body {
   .t-felt-deciding .t-felt-west, .t-felt-deciding .t-felt-east { min-height: auto; }
   /* Before a card is played every seat holds a full hand and no tricks: the
      row says only what differs (a bid, a bid card). */
-  .t-felt-deciding :is(.t-cards-left, .t-score-tag) { display: none; }
   .t-felt:not(.t-felt-deciding) .t-felt-trick { container-type: size; }
   .t-felt-trick > * {
     --t-card-h: clamp(62px, min(50cqh - 40px, 40cqw), 260px);
@@ -428,6 +426,60 @@ body {
   [aria-label='Trystero — pick a game'] { max-width: 88rem !important; }
   [aria-label='Games'] > .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
+
+/*
+ * An upright tablet is one screen too. The felt takes the height the table
+ * used to leave empty below the hand, the cards in play grow with it, and the
+ * hand is two rows of big cards. Type is a step up, as on a large monitor.
+ */
+@media (min-width: 768px) and (max-width: 1023.98px) and (min-height: 900px) {
+  :root { font-size: 112.5%; }
+  .t-shell:has(.t-layout) { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  .t-layout { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .t-layout > main { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+  .t-felt, .t-felt.t-felt-side-dummy { flex: 1 0 auto; grid-template-rows: auto minmax(0, 1fr) auto; }
+  /* Through an auction the three seats stand in one row; a choice above the
+     hand is given room by a smaller hand. */
+  .t-felt-auction { grid-template-areas: 'west north east' 'trick trick trick' 'south south south'; }
+  @media (max-height: 1049px) {
+    main:has(.t-fan-dock .rounded-xl) .t-fan { --t-card-w: calc((100vw - 130px) / max(13, var(--t-fan-n, 13))); }
+    .t-fan-dock .rounded-xl { zoom: 1.1; }
+  }
+  .t-felt-trick { container-type: size; }
+  .t-felt-trick > * {
+    --t-card-h: clamp(80px, min(50cqh - 40px, 36cqw), 230px);
+    --t-card-w: calc(var(--t-card-h) / 1.39);
+    --t-reach: calc(var(--t-card-w) * 1.6);
+  }
+  .t-fan {
+    --t-card-w: clamp(46px, min((100vw - 96px) / max(7, var(--t-fan-n, 13) / 2 + 0.5), 9.5dvh), 112px);
+    gap: 4px;
+  }
+  .t-fan > div { transition-property: transform, box-shadow, opacity; }
+  .t-fan-dock { margin-top: 8px; gap: 8px; }
+  .t-fan-dock .rounded-xl { zoom: 1.3; }
+}
+/* Dialogs between a phone and a wide screen: three columns of games. */
+@media (min-width: 768px) and (max-width: 1099.98px) {
+  [aria-label='Trystero — pick a game'], [aria-label='Settings'], [aria-label$=' complete'], [aria-label$='— intro'] { max-width: 46rem !important; }
+  [aria-label='Games'] > .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* A phone held upright: the cards in play and the hand are as large as the
+   width allows, and the bid buttons are larger than a fingertip. */
+@media (max-width: 767.98px) and (min-height: 700px) {
+  /* The goal bar says whose turn it is; the felt is for the cards. */
+  .t-turn { display: none; }
+  .t-felt-trick { --t-card-w: 62px; --t-card-h: 86px; --t-card-rank: 27px; --t-card-sym: 35px; --t-reach: 112px; }
+  .t-fan {
+    --t-card-w: clamp(44px, (100vw - 58px) / 7, 66px);
+    --t-card-h: calc(var(--t-card-w) * 1.39);
+    --t-card-rank: calc(var(--t-card-w) * 0.44);
+    --t-card-sym: calc(var(--t-card-w) * 0.58);
+  }
+}
+
+/* Through an auction a seat says only what it has called. */
+.t-felt:is(.t-felt-deciding, .t-felt-auction) :is(.t-cards-left, .t-score-tag) { display: none; }
 
 /* Drawn only by the looks that ask for it (looks.css). */
 .t-spark { display: none; }
