@@ -137,6 +137,20 @@ Rule 7 was applied to every screen. What it settled:
 - **The hand summary** gives each total once, on its race bar.
 - Nothing is drawn under the cards: no watermark on the felt in any look.
 
+## What a player reasons with (the 2026-12-10 data deep dive)
+
+The table said the state of the hand; a player also carries three things in
+their head, and the table now carries them too:
+
+- **The pack**: every card, and whether it is yours, face up, played or still
+  unseen. One small table, a row a suit; the unseen cards are the loud ones.
+- **Who has shown out of what**: said at the seat, in two words.
+- **How far each side is from the trick that settles it**: the tug bar, one
+  cell a trick, the two sides filling toward the marked cell.
+
+These are memory aids. The Learn and Play densities show them; Expert and the
+scored daily board do not.
+
 ## The three takes
 
 All three share the one-screen layout and the compact seats, and each answers

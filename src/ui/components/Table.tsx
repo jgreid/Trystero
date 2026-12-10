@@ -35,6 +35,8 @@ import { MiniCard } from './MiniCard.js';
 import type { Speech } from './SpeechBubble.js';
 import { TrickArea } from './TrickArea.js';
 
+// Suits a seat has shown out of: a memory aid, lazy with the pack map.
+const SeatVoids = lazy(() => import('./SeatVoids.js'));
 const SeatCardModal = lazy(() => import('./SeatCardModal.js').then((m) => ({ default: m.SeatCardModal })));
 
 const SEAT_LABEL: Record<SeatPosition, string> = {
@@ -82,6 +84,8 @@ export interface TableProps {
    * goal bar to its title, pips and turn. Default Play.
    */
   readonly density?: Density;
+  /** Memory aids at the seats (suits shown out of): off at the Expert density and on the scored daily board. */
+  readonly aids?: boolean;
   /** The match target (points, or hands for a match of so many boards): the goal bar shows the race near the end. */
   readonly target?: number;
   /** Local play: a bot's record against you ("3 wins, 2 losses"), for its seat card; null for none yet. */
@@ -117,6 +121,7 @@ export function Table({
   bidCards,
   decision,
   density = 'play',
+  aids = false,
   target,
   rivalRecord,
 }: TableProps) {
@@ -172,7 +177,17 @@ export function Table({
   // During an auction a seat says what it has called, latest call largest, and
   // the seat on turn says so: the whole auction reads off the table.
   const auction = hand.phase.kind === 'auction' ? hand.phase : null;
-  const statFor = (s: SeatIndex, position: SeatPosition): ReactNode =>
+  const statFor = (s: SeatIndex, position: SeatPosition): ReactNode => (
+    <>
+      {figureFor(s, position)}
+      {aids && s !== viewerSeat && hand.phase.kind === 'playing' && (
+        <Suspense fallback={null}>
+          <SeatVoids def={GAMES[gameId]} state={hand} seat={s} />
+        </Suspense>
+      )}
+    </>
+  );
+  const figureFor = (s: SeatIndex, position: SeatPosition): ReactNode =>
     auction ? (
       <span className="t-calls flex flex-wrap items-baseline gap-x-2 font-semibold" style={{ fontFamily: 'Outfit, sans-serif' }}>
         {auction.calls
@@ -296,6 +311,7 @@ export function Table({
       trick={trickCounter}
       compact={density === 'expert'}
       won={hand.completedTricks.map((t) => (pairs ? teamOf(pairs, t.winner) === teamOf(pairs, viewerSeat) : t.winner === viewerSeat))}
+      sides={pairs !== undefined}
       tricks={Math.max(...handCounts) + hand.completedTricks.length}
     />
     <section

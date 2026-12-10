@@ -383,6 +383,7 @@ body {
     --t-card-w: clamp(46px, min((min(100vw, 1840px) - 120px) / var(--t-fan-n, 13), var(--t-fan-max, 13dvh)), 136px);
     gap: 4px;
   }
+  .t-suit-gap { display: block; width: 6px; }
   /* A card changes size with the window, never as an animation. */
   .t-fan > div { transition-property: transform, box-shadow, opacity; }
   @media (max-height: 859px) {
@@ -482,7 +483,7 @@ body {
 .t-score-tag, .t-col-bid, .t-log :is(.t-at-seat, .t-in-bar) { display: none; }
 
 /* Drawn only by the looks that ask for it (looks.css). */
-.t-spark { display: none; }
+.t-spark, .t-suit-gap { display: none; }
 /* The log is a column from lg up: its sheet and the header button that opens it stand down. */
 @media (min-width: 1024px) {
   .t-log-btn, .t-log-wrap { display: none; }

@@ -19,6 +19,8 @@ import { HeartsBoard, SuitPulse, SuitsBoard } from './scoreboards.js';
 // Pinochle's bid-and-meld panel: off the first paint, and only that game's.
 const PinochleBoard = lazy(() => import('./PinochleBoard.js'));
 const TrickLog = lazy(() => import('./TrickLog.js'));
+// The pack map: a memory aid, so only where the table offers aids (`aids`).
+const PackMap = lazy(() => import('./PackMap.js'));
 // The contract panel: only the auction games' tables show one.
 const ContractBoard = lazy(() => import('./ContractBoard.js').then((m) => ({ default: m.ContractBoard })));
 
@@ -33,10 +35,12 @@ interface SidebarProps {
   readonly className: string;
   /** Bridge: the partnerships' bidding systems, for the auction's explanations. */
   readonly agreements?: BiddingAgreements;
+  /** Memory aids (the pack map): off at the Expert density and on the scored daily board. */
+  readonly aids?: boolean;
   readonly children?: ReactNode;
 }
 
-export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, className, agreements, children }: SidebarProps) {
+export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, className, agreements, aids = false, children }: SidebarProps) {
   const board = scoreboardKind[gameId];
   const scores = match.cumulativeScores as readonly [number, number, number, number];
   // Auction ledger: live calls during the auction, the preserved record after.
@@ -50,6 +54,12 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
   const shape = matchShape(def, match);
   return (
     <aside className={className}>
+      {/* In play the pack comes first: it is what a player looks across for most. */}
+      {aids && (
+        <Suspense fallback={null}>
+          <PackMap def={def} state={hand} viewerSeat={viewerSeat} />
+        </Suspense>
+      )}
       {/* Contract games: the contract, each side's tricks (and Bridge's vulnerability), first.
           Five Hundred and Bid Whist have an auction but no vulnerability: they get the board too.
           Pitch bids points, not tricks: its goal bar carries the race instead.

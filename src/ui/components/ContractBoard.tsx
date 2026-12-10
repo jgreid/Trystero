@@ -1,7 +1,9 @@
 // The score column's panel for contract games (Bridge, Five Hundred): the
 // contract and the tricks each side has against what it needs, one row a
 // side. Vulnerability is one line, and only where the goal bar is not saying
-// it (`t-in-bar`: a phone's score sheet). During the auction there is no
+// it (`t-in-bar`: a phone's score sheet). On a wide screen the goal bar's tug
+// bar gives both sides' tricks against what each needs, so the whole panel is
+// `t-in-bar` there (the data deep dive, 2026-12-10). During the auction there is no
 // contract and no tricks, so the panel is that line alone. It replaces the per-seat tricks list and the separate
 // vulnerability badge for auction games (playtest feedback, 2026-12-06: "both
 // too much information and not enough": four per-seat trick rows repeated the
@@ -62,7 +64,7 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
   if (!contract && (vulLine === null || state.phase.kind !== 'auction')) return null;
 
   return (
-    <section className={`rounded-xl p-3${contract ? '' : ' t-in-bar'}`} style={panel} aria-label="Contract">
+    <section className="t-in-bar rounded-xl p-3" style={panel} aria-label="Contract">
       {contract && (
         <div className="t-in-bar flex items-baseline gap-2">
           <span

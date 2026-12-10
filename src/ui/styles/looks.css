@@ -56,6 +56,8 @@ html[data-look='ledger'] {
   /* The hand so far as a sparkline, in place of the pip row. */
   .t-pip-row { display: none; }
   .t-spark { display: inline-flex; align-items: center; gap: 2px; height: 28px; }
+  /* The tug bar already draws the hand: the sparkline stands down beside it. */
+  .t-tug ~ .t-spark { display: none; }
   .t-spark i { width: 6px; height: 1px; background: var(--t-border-strong); }
   .t-spark i[data-w] { height: 12px; width: 3px; margin-inline: 1.5px; }
   .t-spark i[data-w='u'] { background: var(--t-gold-bright); translate: 0 -6px; }
@@ -294,6 +296,8 @@ html[data-look='theatre'] {
   [role='dialog'] h2 { font-family: 'Cormorant Garamond', serif; font-style: italic; color: var(--t-gold-bright); }
 
   .t-pod { --t-red: #8a0f1c; --t-border-soft: rgba(42, 18, 6, 0.1); }
+  /* The dummy's label and suit marks stand on brass: ink, not gold (gold on brass could not be read). */
+  .t-pod [aria-label^='Dummy'] { --t-gold-bright: #2a1206; --t-text-muted: #4a2a14; --t-suit-spades: #143a78; --t-suit-clubs: #0f5228; --t-suit-hearts: #8a0f1c; --t-suit-diamonds: #8a4a00; }
   /* A decision is a velvet card with a gilt edge. */
   :is(.t-felt-trick, .t-fan-dock) .rounded-xl {
     background: linear-gradient(#45101e, #26080f) !important;

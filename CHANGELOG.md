@@ -9,6 +9,42 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### The table as data, screen 1: the table in play (2026-12-10)
+
+First of six screens from the data-presentation deep dive ("let's make it
+super cool"; the standing rule is information, not decoration). The table
+showed the state of the hand but not what a player reasons with: which cards
+are still out, who has shown out of what, and how far each side is from the
+trick that settles it.
+
+- **The pack map** (`PackMap`, `data/packMap.ts`): the whole deck as a small
+  table at the top of the log column, a row a suit and a column a rank. A
+  card is yours (filled), face up (boxed: the dummy, a turned card), played
+  (struck) or unseen (bright), and each row counts its unseen cards. It reads
+  the game's own deck (Euchre's 24, Pinochle's two copies, Wizard's specials)
+  and public cards only. It is a memory aid, so the Expert density and the
+  scored daily board leave it out; a hand that deals under half the pack has
+  none. The tricks-played list stays below it.
+- **The tug bar** in the goal line, where two sides share the tricks: one
+  cell a trick, your side filling from the left and the other from the
+  right, with the cell your side needs last marked. Whoever takes that cell
+  has made or set the contract (or the bid, or the odd trick). With both
+  sides' tricks there, a wide screen's column drops the contract panel that
+  repeated them (a phone's score sheet keeps it).
+- **Shown out**: a seat that failed to follow a suit says "no ♦" beside its
+  name, from the bots' own inference (`computeTableMemory`, so a left bower
+  or a joker played to a trump lead is not a void). Same aid, same rule.
+- **The hand is grouped by suit** on a wide screen: one more gap where the
+  suit changes.
+- **One wording for a seat's bid**: the side seats said "2 / 3" where the top
+  seat said "Bid 3 · 2 taken". All seats now say the second, and "(zero)"
+  beside "Bid 0" is gone.
+- Theatre: the dummy's label and suit marks were gold on brass and could not
+  be read; they are ink now.
+
+Tests: `tests/ui/packMap.test.tsx` (public cards only, the dummy, Pinochle,
+Euchre, short hands, voids, the tug bar's label, the bid wording).
+
 ## 3.4.0 — 2026-12-10
 
 The table reads at a glance: big cards and no vacant space on a wide screen,

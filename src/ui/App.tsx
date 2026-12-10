@@ -737,6 +737,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             dummyPlay={{ def, enabled: !showSummary && !trickHoldActive, onPlay: handleHumanPlay }}
             {...(deciding && wide ? { decision: phasePickersEl() } : {})}
             density={density ?? 'play'}
+            aids={density !== 'expert'}
             {...(usesBiddingSystems(def) ? { bidCards: { label: (s: SeatIndex) => seatCardLabel(seatCardCtx, s), open: setCardSeat } } : {})}
           />
         }
@@ -795,6 +796,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             viewerSeat={viewerSeat}
             className="space-y-3"
             agreements={agreements}
+            aids={density !== 'expert'}
           />
           <StatsPanel
             handHistory={log}
