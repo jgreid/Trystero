@@ -12,28 +12,28 @@ export function Row({
   readonly children: ReactNode;
 }) {
   return (
-    <div className="grid items-start gap-3 sm:grid-cols-[180px_1fr]">
-      <div>
-        <div
-          className="text-xs font-semibold uppercase tracking-widest"
-          style={{
-            color: 'var(--t-text-muted)',
-            fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.08em',
-          }}
-        >
-          {label}
-        </div>
-        {hint && (
-          <div
-            className="mt-0.5 text-xs italic leading-snug"
-            style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}
-          >
-            {hint}
-          </div>
-        )}
+    // The label and its control share a row; the hint runs under both at full width
+    // (in the label's narrow column it wrapped to a dozen lines beside empty space).
+    <div className="grid items-center gap-x-3 gap-y-0.5 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)]">
+      <div
+        className="text-xs font-semibold uppercase tracking-widest"
+        style={{
+          color: 'var(--t-text-muted)',
+          fontFamily: 'Outfit, sans-serif',
+          letterSpacing: '0.08em',
+        }}
+      >
+        {label}
       </div>
       <div>{children}</div>
+      {hint && (
+        <div
+          className="col-span-full text-xs italic leading-snug"
+          style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}
+        >
+          {hint}
+        </div>
+      )}
     </div>
   );
 }

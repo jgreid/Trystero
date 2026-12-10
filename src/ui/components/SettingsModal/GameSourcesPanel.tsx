@@ -23,44 +23,51 @@ function List({ title, items }: { readonly title: string; readonly items: readon
   );
 }
 
-export function GameSourcesPanel({ gameId }: { readonly gameId: GameId }) {
+/** `part`: the Rules tab shows the panel as two pages, so each fits the window. */
+export function GameSourcesPanel({ gameId, part }: { readonly gameId: GameId; readonly part: 'history' | 'variants' }) {
   const s = GAME_SOURCES[gameId];
   return (
     <section
-      aria-label="History and sources"
-      className="space-y-3 border-t pt-3"
-      style={{ borderColor: 'var(--t-border-soft)' }}
+      aria-label={part === 'history' ? 'History' : 'Variants and sources'}
+      className="space-y-3"
     >
-      <div>
-        <div className={HEAD} style={gold}>History</div>
-        <p className="mt-1 text-sm leading-relaxed" style={body}>{s.history}</p>
-      </div>
-      <div>
-        <div className={HEAD} style={gold}>The standard game</div>
-        <p className="mt-1 text-sm leading-relaxed" style={body}>{s.standard}</p>
-      </div>
-      <List title="Where this table differs" items={s.differences} />
-      <List title="Popular variants" items={s.variants} />
-      <div>
-        <div className={HEAD} style={gold}>Sources and further reading</div>
-        <ul className="mt-1 list-disc space-y-1 pl-5 text-sm" style={body}>
-          {s.sources.map((src) => (
-            <li key={src.url}>
-              <a
-                href={src.url}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="underline underline-offset-2"
-                style={{ color: 'var(--t-gold-mid)' }}
-              >
-                {src.title}
-              </a>
-              {' '}
-              {src.note}
-            </li>
-          ))}
-        </ul>
-      </div>
+      {part === 'history' ? (
+        <>
+        <div>
+          <div className={HEAD} style={gold}>History</div>
+          <p className="mt-1 text-sm leading-normal" style={body}>{s.history}</p>
+        </div>
+        <div>
+          <div className={HEAD} style={gold}>The standard game</div>
+          <p className="mt-1 text-sm leading-normal" style={body}>{s.standard}</p>
+        </div>
+        </>
+      ) : (
+        <>
+        <List title="Where this table differs" items={s.differences} />
+        <List title="Popular variants" items={s.variants} />
+        <div>
+          <div className={HEAD} style={gold}>Sources and further reading</div>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm" style={body}>
+            {s.sources.map((src) => (
+              <li key={src.url}>
+                <a
+                  href={src.url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="underline underline-offset-2"
+                  style={{ color: 'var(--t-gold-mid)' }}
+                >
+                  {src.title}
+                </a>
+                {' '}
+                {src.note}
+              </li>
+            ))}
+          </ul>
+        </div>
+        </>
+      )}
     </section>
   );
 }

@@ -422,6 +422,9 @@ body {
   [aria-label='Settings'], [aria-label$=' complete'] { max-width: 66rem !important; }
   [aria-label='Settings'] .min-h-\[280px\] > div { columns: 2; column-gap: 40px; }
   [aria-label='Settings'] .min-h-\[280px\] > div > * { break-inside: avoid; }
+  [aria-label='Settings'] .min-h-\[280px\] > .t-rules { columns: auto; }
+  .t-rules-body { columns: 3; column-gap: 32px; }
+  .t-rules-body > section > * { break-inside: avoid; margin-top: 0; margin-bottom: 0.75rem; }
   [aria-label='Settings'] .grid > * { min-width: 0; }
   [aria-label='Settings'] input { min-width: 0; }
 }
@@ -526,6 +529,7 @@ body {
 @media (max-width: 1599.98px) { .t-trick-pip.t-trick-pip { flex-direction: column; } }
 @media (max-width: 699.98px) { .t-sum { --t-chart-h: 5rem; } }
 @media (min-width: 700px) { .t-steps { columns: 2; column-gap: 28px; } }
+@media (min-width: 700px) and (max-width: 1099.98px) { .t-rules-body { columns: 2; column-gap: 28px; } }
 /* Dialogs between a phone and a wide screen. */
 @media (min-width: 768px) and (max-width: 1099.98px) {
   [aria-label='Trystero — pick a game'], [aria-label='Settings'], [aria-label$=' complete'], [aria-label$='— intro'] { max-width: 46rem !important; }

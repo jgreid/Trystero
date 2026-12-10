@@ -57,8 +57,10 @@ export function BotsTab({
           A three-player game: the fourth chair stays empty.
         </p>
       )}
-      {shown.map((idx) => {
-        const hint = STRATEGY_META[seats[idx]]?.description;
+      {shown.map((idx, n) => {
+        // A strategy is described once, at the first seat that plays it.
+        const first = shown.findIndex((other) => seats[other] === seats[idx]) === n;
+        const hint = first ? STRATEGY_META[seats[idx]]?.description : undefined;
         return (
           <Row key={idx} label={seatNames[idx]} {...(hint ? { hint } : {})}>
             <select
