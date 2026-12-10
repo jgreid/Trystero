@@ -80,8 +80,8 @@ describe('strong 2♣', () => {
     expect(call({ hands: only(h, 0), seat: 0, toCall: 0 })).toEqual(bid(2, 'clubs'));
   });
 
-  it('responder makes the game-forcing 2♦ waiting bid', () => {
-    const h = hand([9, 7, 5, 2], [10, 8, 4], [9, 6, 3], [10, 7, 3]); // a bust — still 2♦, GF
+  it('responder answers a bust with the negative 2♦', () => {
+    const h = hand([9, 7, 5, 2], [10, 8, 4], [9, 6, 3], [10, 7, 3]); // a bust: 2♦, 0–7
     const calls = [sBid(0, 2, 'clubs'), sPass(1)];
     const c = call({ hands: only(h, 2), seat: 2, toCall: 2, calls, standingBid: { level: 2, strain: 'clubs', by: 0 } });
     expect(c).toEqual(bid(2, 'diamonds'));

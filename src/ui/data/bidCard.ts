@@ -105,7 +105,7 @@ const STANDARD_SECTIONS: readonly BidCardSection[] = [
       { label: '1♣ / 1♦', value: '12–21 HCP (10–11 by the Rule of 20), 3+ cards. 1♦ with 4-4 in the minors, 1♣ with 3-3', source: 'ruleOf20' },
       { label: '1♥ / 1♠', value: '12–21 HCP (10–11 by the Rule of 20), 5+ cards', source: 'sayc' },
       { label: '1NT', value: '15–17, balanced', source: 'sayc' },
-      { label: '2♣', value: '22+ HCP, any shape: artificial and forcing to game. 2♦ is the waiting reply', source: 'strong2c' },
+      { label: '2♣', value: '22+ HCP, any shape: artificial and forcing to game. 2♦ is the negative reply (0–7)', source: 'strong2c' },
       { label: '2♦ / 2♥ / 2♠', value: 'Weak two: a six-card suit, 5–10 HCP', source: 'weakTwo' },
       { label: '2NT', value: '20–21, balanced', source: 'sayc' },
       { label: '3 of a suit', value: 'Preempt: a seven-card suit, 5–10 HCP', source: 'preempt' },
@@ -135,6 +135,17 @@ const STANDARD_SECTIONS: readonly BidCardSection[] = [
       { label: '2NT', value: 'Invites 3NT, 8–9 HCP. Opener accepts with 16–17', source: 'sayc' },
       { label: '3NT', value: '10–15, to play', source: 'sayc' },
       { label: '4NT / 6NT', value: '4NT quantitative (16–17, opener bids 6NT with a maximum); 6NT with 18+', source: 'sayc' },
+    ],
+  },
+  {
+    id: 'strongTwo',
+    title: 'Over partner’s 2♣',
+    rows: [
+      { label: '2♦', value: 'Negative: 0–7 HCP, artificial, says nothing about diamonds', source: 'strong2c' },
+      { label: '2♥ / 2♠ / 3♣ / 3♦', value: 'Positive: 8+ HCP and a five-card suit (a minor is six cards, or five in an unbalanced hand)', source: 'strong2c' },
+      { label: '2NT', value: 'Positive: 8+ HCP, no five-card major', source: 'strong2c' },
+      { label: 'Opener’s rebid', value: 'Raises a positive suit with three; notrump when balanced (the cheapest 22–24, a jump 25+); else the longest suit', source: 'strong2c' },
+      { label: 'After 2♦', value: 'With three of opener’s suit: one raise shows 4–7, a jump to game a bust. Else a five-card suit, or 3NT. All forcing to game; only 2♣–2♦–2NT may be passed (0–2 HCP)', source: 'strong2c' },
     ],
   },
   {
@@ -183,7 +194,7 @@ const STANDARD_SECTIONS: readonly BidCardSection[] = [
     id: 'notPlayed',
     title: 'Not played (so don’t expect it)',
     rows: [
-      { label: 'Conventions', value: '2/1 game forcing, Roman Key Card Blackwood, Michaels, Unusual 2NT, transfers over 2NT, cue-bid control showing, lead-directing doubles' },
+      { label: 'Conventions', value: '2/1 game forcing, Roman Key Card Blackwood, Michaels, Unusual 2NT, Stayman and transfers over 2NT, a second negative after 2♣, cue-bid control showing, lead-directing doubles' },
     ],
   },
 ];

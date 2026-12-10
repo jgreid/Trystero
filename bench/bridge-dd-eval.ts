@@ -27,12 +27,13 @@
 //       [--simulate]   the candidate bids like the Strategist: final placements reviewed by simulation
 //       [--baseline-persona=anchor]   # the baseline bids in another persona (persona vs persona: --baseline=src/bots/bridgeBidder.ts)
 //   DUPLIST=1 prints every board where the two tables' contracts differ.
+//       [--only=strong2c]   # duplicate only: N boards on which some hand holds 22+ HCP
 //   DD results are cached by seed in $DD_CACHE (default /tmp/bridge-dd-cache.json).
 
 import '../src/bots/allBotKits.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import { bridge } from '../src/games/bridge.js';
-import { makeBridgeBidder } from '../src/bots/bridgeBidder.js';
+import { highCardPoints, makeBridgeBidder } from '../src/bots/bridgeBidder.js';
 import { BRIDGE_PERSONAS } from '../src/bots/bridgePersona.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { encodeCard } from '../src/modules/doubleDummy.js';
@@ -254,8 +255,13 @@ async function duplicate(): Promise<void> {
   const t0 = Date.now();
   const imps: number[] = [];
   let differ = 0;
-  for (let i = 0; i < N; i++) {
+  // --only=strong2c: skip deals with no 22+ HCP hand, so N counts the boards
+  // where a strong 2♣ can be opened (about one deal in sixty).
+  const onlyStrong = arg('only', '') === 'strong2c';
+  for (let i = 0, n = 0; n < N; i++) {
     const seed = baseSeed * 100_003 + i;
+    if (onlyStrong && !dealHand(bridge, makeMatch(bridge), mulberry32(seed)).hands.some((h) => highCardPoints(h) >= 22)) continue;
+    n++;
     const boardNumber = (i % 16) + 1;
     const dealerPrev = (((i % 4) - 1 + 4) % 4) as SeatIndex;
     const vul = vulnerabilityForBoard(boardNumber);

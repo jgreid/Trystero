@@ -28,7 +28,7 @@
 //
 //   • Weak-two & preemptive openings.
 //   • Stayman and Jacoby transfers over 1NT (both seats).
-//   • Strong 2♣ with a game-forcing 2♦ waiting response.
+//   • Strong 2♣: 2♦ is the negative reply (0–7); 8+ bids a suit or 2NT.
 //   • Blackwood 4NT (ask + answer + placement) and the 5NT king-ask for grands;
 //     4NT over a natural notrump auction is read as quantitative, not Blackwood.
 //   • Takeout doubles of an opponent's opening, with a mandatory advance.
@@ -553,13 +553,22 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
     // strong 2♣ opener's first rebid.
     const firstResponse = partnerOpened && !iHaveBid;
     const owesAnswer = iAmOpener && myBids.length === 1 && (jacobyAsked() || (opening.level === 2 && opening.strain === 'clubs'));
-    if (!firstResponse && !owesAnswer) {
+    // After the negative 2♦ to a strong 2♣ and one more call, responder has
+    // told its story (0–7 and a fit or a suit): the opener is the captain.
+    const negativeSaidAll = partnerOpened && opening.level === 2 && opening.strain === 'clubs' &&
+      myBids.length >= 2 && myBids[0]!.level === 2 && myBids[0]!.strain === 'diamonds';
+    if (!firstResponse && !owesAnswer && !negativeSaidAll) {
       const st = slamTry();
       if (st) return st;
       // Partner's four of a minor below game (a slam try, or opener's big
       // raise) and no slam here: sign off in five.
+      // (After a strong 2♣ a four-level minor can be the opener's first
+      // natural suit; that is strongTwoClubs' to answer.)
+      const strong = opening.level === 2 && opening.strain === 'clubs';
+      const namedBefore = [...partnerBids.slice(iAmOpener ? 0 : 1, -1), ...myBids.slice(iAmOpener ? 1 : 0)]
+        .some((x) => x.strain === sb?.strain && !(x.level === 2 && x.strain === 'diamonds' && partnerOpened));
       if (sb && sb.by === partnerSeat && sb.level === 4 && (sb.strain === 'clubs' || sb.strain === 'diamonds') &&
-          partnerBids.length >= 2 && !partnerSplintered()) {
+          partnerBids.length >= 2 && !partnerSplintered() && (!strong || namedBefore)) {
         return bid(5, sb.strain);
       }
     }
@@ -843,7 +852,10 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
     };
     const partnerSpokeLast = lastBidBy(partnerSeat) > lastBidBy(seat);
     const placedGame = !!sb && sb.by === partnerSeat && partnerSpokeLast && (sb.strain === 'notrump' ? sb.level >= 3 : sb.level >= (isMajor(sb.strain) ? 4 : 5));
-    if (placedGame && iHaveBid && hcp < estimate(me.hcp) + 2) return null;
+    // (Not a 2♣ opener facing a positive reply: 22 opposite 8 is slam country,
+    // and responder's raise to game was the only raise there was room for.)
+    const strongFacingPositive = iAmOpener && !!opening && opening.level === 2 && opening.strain === 'clubs' && partner.hcp[0] >= 8;
+    if (placedGame && iHaveBid && hcp < estimate(me.hcp) + 2 && !strongFacingPositive) return null;
     const fourNT: Call = { kind: 'bid', level: 4, strain: 'notrump' };
     const asks = (): StandardSuit | null => blackwoodTrump(calls, seat, ctx.agreements, partnerships);
 
@@ -876,7 +888,11 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
       const narrow = partner.hcp[0] >= 10 || partner.hcp[1] - partner.hcp[0] <= 9;
       // Twelve LTC tricks make slam only about a third of the time at double
       // dummy; thirteen, or twelve with 29+ points, is worth bidding.
-      const byLtc = persona.ltcSlams && narrow && (tricks >= 13 || (tricks >= 12 && combined >= slam(29))) && hcp + pEst >= slam(25);
+      // A partner limited to 7 HCP (the negative reply to a strong 2♣) must have
+      // shown support: the count assumes a fit, and a self-sufficient suit
+      // opposite a doubleton is not one.
+      const fitShown = partner.hcp[1] > 7 || partner.len[fit] >= 3;
+      const byLtc = persona.ltcSlams && narrow && fitShown && (tricks >= 13 || (tricks >= 12 && combined >= slam(29))) && hcp + pEst >= slam(25);
       if (combined < slam(31) && !byLtc) return null;
       if (legal(fourNT) && asks() === fit) return fourNT;
       // 4NT would not ask for this suit: name it at the four level first (a
@@ -1131,45 +1147,131 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
     return PASS;
   }
 
-  /** The strong, game-forcing 2♣ auction (our side opened 2♣). */
+  /**
+   * The strong 2♣ auction (our side opened 2♣). The opening forces to game.
+   *
+   * Responder's first call: 2♦ is NEGATIVE, 0–7 HCP, and says nothing about
+   * diamonds (Jeff's choice, 2026-12-09; before that it was a waiting bid of
+   * any strength, so opener never learned whether responder held 0 or 12).
+   * With 8+ responder is positive: a five-card major (2♥ / 2♠), a long minor
+   * (3♣ / 3♦: six cards, or five in an unbalanced hand), else 2NT.
+   *
+   * Opener's rebid describes the hand: over a positive suit a raise with
+   * three, else notrump when balanced (the cheapest with 22–24, a jump with
+   * 25+) or the longest suit. After a negative, responder raises opener's suit
+   * slowly with 4–7 and jumps to game with a bust, shows a five-card suit of
+   * its own, or bids 3NT. Every later turn goes on to game (`placeGame`): the
+   * one stop below it is 2♣ – 2♦ – 2NT passed on 0–2 HCP.
+   */
   function strongTwoClubs(): Call {
-    // Responder's first call: a 2♦ waiting bid (game-forcing regardless).
-    if (partnerOpened && !iHaveBid) return bid(2, 'diamonds');
-
+    const gameIn = (s: Strain): number => (s === 'notrump' ? 3 : isMajor(s) ? 4 : 5);
     const P = partnerBids.at(-1) ?? null;
-    if (iAmOpener) {
-      // First rebid over 2♦ waiting: describe the hand.
-      if (P && P.level === 2 && P.strain === 'diamonds' && myBids.length === 1) {
-        if (isBalanced(hand)) return hcp >= 25 ? bid(3, 'notrump') : bid(2, 'notrump');
+    // My first call since the opening (a pass before partner opened does not count).
+    const openedAt = calls.findIndex((c) => c.seat === openerSeat && isBid(c.call));
+    const firstTurn = !calls.some((c, i) => i > openedAt && c.seat === seat);
+    const partnerNegative = partnerBids[0]?.level === 2 && partnerBids[0].strain === 'diamonds';
+    const iWasNegative = myBids[0]?.level === 2 && myBids[0].strain === 'diamonds';
+
+    // Responder's first call.
+    if (partnerOpened && firstTurn) {
+      if (hcp >= 8) {
         const s = longestSuit(hand);
-        return bid(strainRank(s) > strainRank('diamonds') ? 2 : 3, s); // ≥ 2♦; a minor needs the 3-level
+        const n = lengthIn(hand, s);
+        if (isMajor(s) ? n >= 5 : n >= 6 || (n === 5 && !isBalanced(hand))) return bid(isMajor(s) ? 2 : 3, s);
+        return bid(2, 'notrump');
       }
-      // Responder raised my suit below game: bid it (the slam check has looked).
-      if (P && P.strain !== 'notrump' && myBids.some((b) => b.strain === P.strain) && sb && sb.by === partnerSeat) {
-        const gameAt = isMajor(P.strain) ? 4 : 5;
-        if (P.level < gameAt) return cheapestLegalInStrain(P.strain, gameAt) ?? PASS;
-      }
-      return PASS; // responder captains from here (any slam ask is handled above)
+      return bid(2, 'diamonds');
     }
 
-    // Responder's later calls: reach at least game.
-    if (partnerOpened && iHaveBid && P) {
-      if (myBids.length >= 2) return PASS; // game is placed; slams come from the slam check
-      if (P.strain === 'notrump') {
-        if (P.level === 2) return bid(3, 'notrump'); // 22–24 balanced; the slam check bids 4NT/6NT
-        return PASS; // opener already showed 25+ (3NT)
+    // Opener's first rebid: describe the hand.
+    if (iAmOpener && myBids.length === 1) {
+      const X = P && !partnerNegative && P.strain !== 'notrump' ? P.strain : null; // responder's positive suit
+      if (X && lengthIn(hand, X) >= 3) return bid(P!.level + 1, X);
+      if (isBalanced(hand)) {
+        if (P && P.level === 3) return hcp >= 25 ? bid(6, 'notrump') : bid(3, 'notrump'); // over 3♣ / 3♦
+        if (P && P.strain === 'notrump') return hcp >= 25 ? bid(6, 'notrump') : bid(3, 'notrump'); // over the positive 2NT
+        return hcp >= 25 ? bid(3, 'notrump') : bid(2, 'notrump');
       }
-      // Opener named a suit (game-forcing): with support, a slow raise shows 7+
-      // (slam interest) and the jump to game a bare hand; else 3NT.
-      const sup = lengthIn(hand, P.strain as StandardSuit);
-      if (sup >= 3) {
-        const gameAt = isMajor(P.strain) ? 4 : 5;
-        if (hcp >= 7 && P.level + 1 < gameAt) return bid(P.level + 1, P.strain);
-        return bid(gameAt, P.strain);
-      }
-      return bid(3, 'notrump');
+      const s = longestSuit(hand);
+      return cheapestLegalInStrain(s, 2) ?? PASS;
     }
-    return PASS;
+
+    // From here the auction is ours only while partner holds the standing bid.
+    if (!sb || sb.by !== partnerSeat || !P) return PASS;
+    const below = sb.level < gameIn(sb.strain);
+
+    /** Go on to game: the agreed suit, a major fit, 3NT, or the longest suit. */
+    const placeGame = (): Call => {
+      if (!below) return PASS;
+      if (P.strain !== 'notrump') {
+        const sup = lengthIn(hand, P.strain);
+        // I have bid the suit too (the 2♣ opening and the 2♦ negative are artificial).
+        const agreed = myBids.slice(iAmOpener || iWasNegative ? 1 : 0).some((x) => x.strain === P.strain);
+        if (agreed || sup >= 3) return cheapestLegalInStrain(P.strain, gameIn(P.strain)) ?? PASS;
+      }
+      const three = bid(3, 'notrump');
+      if (three.kind !== 'pass') return three;
+      const mine = longestSuit(hand);
+      return cheapestLegalInStrain(mine, gameIn(mine)) ?? PASS;
+    };
+
+    if (partnerOpened) {
+      // Responder's second call after the negative.
+      if (iWasNegative && myBids.length === 1) {
+        if (P.strain === 'notrump') {
+          if (P.level >= 3) return PASS; // opener showed 25+ and placed the game
+          return hcp <= 2 ? PASS : bid(3, 'notrump'); // 22–24: the one stop below game
+        }
+        const sup = lengthIn(hand, P.strain);
+        const gameAt = gameIn(P.strain);
+        if (sup >= 3) {
+          // A slow raise shows 4–7; the jump to game a bust (fast arrival).
+          if (hcp >= 4 && P.level + 1 < gameAt) return bid(P.level + 1, P.strain);
+          return bid(gameAt, P.strain);
+        }
+        // No fit: a five-card suit of my own below 3NT, else 3NT.
+        const own = longestSuit(hand);
+        if (own !== P.strain && lengthIn(hand, own) >= 5) {
+          const c = cheapestLegalInStrain(own, 2);
+          if (c && isBid(c) && c.level <= 3) return c;
+        }
+        return placeGame();
+      }
+      // Responder's second call after a positive.
+      if (myBids.length === 1) {
+        const mySuit = myBids[0]!.strain !== 'notrump' ? (myBids[0]!.strain as StandardSuit) : null;
+        if (P.strain === 'notrump') {
+          // Opener is balanced: add up, whatever my shape (the slam check
+          // leaves an unbalanced hand, and a game it reads as placed, alone).
+          const partner = shownBy(calls, partnerSeat, ctx.agreements, partnerships);
+          if (hcp + partner.hcp[0] >= slam(33)) return bid(6, 'notrump');
+          const fourNT: Call = { kind: 'bid', level: 4, strain: 'notrump' };
+          if (hcp + estimate(partner.hcp) >= slam(32) && legal(fourNT) && blackwoodTrump(calls, seat, ctx.agreements, partnerships) === null) return fourNT;
+          if (mySuit && isMajor(mySuit) && lengthIn(hand, mySuit) >= 6) return cheapestLegalInStrain(mySuit, 4) ?? PASS;
+          return placeGame();
+        }
+        if (mySuit && P.strain === mySuit) return placeGame(); // raised, and no slam: game
+        if (lengthIn(hand, P.strain) >= 3) {
+          const gameAt = gameIn(P.strain);
+          return bid(Math.min(P.level + 1, gameAt), P.strain);
+        }
+        if (mySuit && lengthIn(hand, mySuit) >= 6) {
+          const c = cheapestLegalInStrain(mySuit, 2);
+          if (c && isBid(c) && c.level <= (isMajor(mySuit) ? 4 : 3)) return c; // a minor stays below 3NT
+        }
+        return placeGame();
+      }
+      return placeGame();
+    }
+
+    // Opener's later calls (the slam check has looked).
+    if (P.strain === 'notrump') {
+      // Responder chose notrump: a six-card major plays better in the suit.
+      const mine = longestSuit(hand);
+      if (P.level === 3 && isMajor(mine) && lengthIn(hand, mine) >= 6 && myBids.slice(1).some((x) => x.strain === mine)) return bid(4, mine);
+      return placeGame();
+    }
+    return placeGame();
   }
 
   /** Opener's rebid after partner has responded (uncontested). */

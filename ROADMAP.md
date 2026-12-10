@@ -56,7 +56,8 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   iOS has not been checked.
 - **Bridge:** signals on discards and suit preference; simulation in
   competitive decisions (doubles, sacrifices); grand slams; Stayman and
-  transfers over 2NT, control cue-bids, Michaels and the Unusual 2NT; bidding
+  transfers over 2NT (and over 2♣ – 2♦ – 2NT), a second negative after 2♣,
+  control cue-bids, Michaels and the Unusual 2NT; bidding
   personas at the player's own table (today only the field's tables use them).
 
 ## Bridge and the daily board

@@ -29,6 +29,10 @@ describe('the bots’ bid cards', () => {
       for (const r of s.rows) expect(r.source, `${s.title}: ${r.label}`).toBeDefined();
     }
     for (const src of Object.values(SOURCES)) expect(src.url).toMatch(/^https:\/\//);
+    // The reply to the strong 2♣ is the negative 2♦ (0–7), not a waiting bid.
+    const strong = card.sections.find((s) => s.id === 'strongTwo')!;
+    expect(strong.rows.find((r) => r.label === '2♦')!.value).toMatch(/Negative: 0–7 HCP/);
+    expect(openings.rows.find((r) => r.label === '2♣')!.value).not.toMatch(/waiting/);
   });
 
   it('the Forcing 1♣ card swaps in its openings and the responses to 1♣', () => {
