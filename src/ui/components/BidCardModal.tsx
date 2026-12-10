@@ -65,7 +65,7 @@ export function BidCardModal({ subject, onClose }: BidCardModalProps) {
     return () => window.removeEventListener('resize', onResize);
   }, []);
   const tall = Math.max(0.5, (height - 260) / 640);
-  const pages = paginate(card?.sections ?? [], editing ? Infinity : (wide ? 1450 : mid ? 700 : 520) * tall);
+  const pages = paginate(card?.sections ?? [], editing ? Infinity : (wide ? 1450 : mid ? 650 : 520) * tall);
   const at = Math.min(pageIdx, Math.max(0, pages.length - 1));
   const shown = pages[at] ?? [];
 

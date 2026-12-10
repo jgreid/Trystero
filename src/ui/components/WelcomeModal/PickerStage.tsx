@@ -56,7 +56,7 @@ export function PickerStage({
         <button
           type="button"
           onClick={resume.onContinue}
-          className="t-hover-tile mb-4 block w-full rounded-md px-4 py-3 text-left"
+          className="t-resume t-hover-tile mb-4 block w-full rounded-md px-4 py-3 text-left"
           style={{ background: 'var(--t-gold-bright)', color: 'var(--t-bg)', border: '1px solid var(--t-gold)' }}
         >
           <span className="block text-base font-semibold" style={{ fontFamily: 'Outfit, sans-serif' }}>
@@ -66,14 +66,15 @@ export function PickerStage({
         </button>
       )}
       {onChooseFriends !== undefined && (
-        <div className="mb-4 flex justify-center gap-2" role="group" aria-label="Who are you playing with?">
+        <div className="t-who mb-3 flex justify-center gap-2" role="group" aria-label="Who are you playing with?">
           {([false, true] as const).map((f) => (
             <button
               key={String(f)}
               type="button"
               aria-pressed={friends === f}
+              aria-label={f ? 'Play with friends' : 'Play the bots'}
               onClick={() => onChooseFriends(f)}
-              className="t-hover-fill min-h-11 rounded-md border px-4 text-sm font-semibold"
+              className="t-hover-fill min-h-11 flex-1 whitespace-nowrap rounded-md border px-3 text-sm font-semibold sm:flex-none sm:px-4"
               style={{
                 background: friends === f ? 'var(--t-border-soft)' : 'transparent',
                 color: friends === f ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
@@ -81,7 +82,8 @@ export function PickerStage({
                 fontFamily: 'Outfit, sans-serif',
               }}
             >
-              {f ? 'Play with friends' : 'Play the bots'}
+              <span className="t-who-x">{f ? 'Play with ' : 'Play the '}</span>
+              {f ? 'friends' : 'bots'}
             </button>
           ))}
         </div>
@@ -96,7 +98,7 @@ export function PickerStage({
             className="block"
             style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', fontSize: '0.9375rem', fontWeight: 600 }}
           >
-            Today's Bridge board
+            Today's <span className="t-who-x">Bridge </span>board
           </span>
           {/* The pitch (never played) stands down where the row is short; a streak always shows. */}
           <span className={`mt-0.5 block text-sm${dailyTileText().startsWith('One deal') ? ' t-daily-pitch' : ''}`} style={{ color: 'var(--t-text-muted)' }}>

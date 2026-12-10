@@ -1,0 +1,17 @@
+/* The Settings dialog's own rules, loaded with its chunk (SettingsModal.tsx)
+   so the first-paint stylesheet does not carry them. */
+/* The rules pages read across columns instead of down one long one. */
+@media (min-width: 700px) {
+  .t-rules-body { columns: 3; column-gap: 32px; }
+  .t-rules-body > section > * { margin-top: 0; margin-bottom: 0.75rem; }
+  .t-rules-body li { break-inside: avoid; }
+}
+@media (min-width: 700px) and (max-width: 1099.98px) {
+  .t-rules-body { columns: 2; column-gap: 24px; }
+  .t-rules-body :is(p, li) { line-height: 1.28; }
+  .t-rules-body > section > * { margin-bottom: 0.5rem; }
+}
+/* A phone: the five tabs on one row. */
+@media (max-width: 699.98px) {
+  [aria-label='Settings'] button.rounded-t-md { padding-inline: 4px; letter-spacing: 0; font-size: 0.68rem; }
+}

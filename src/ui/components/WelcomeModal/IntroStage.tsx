@@ -70,7 +70,9 @@ export function IntroStage({
 }) {
   const c = GAME_CATALOG[gameId];
   const [friendsOpen, setFriendsOpen] = useState(initialFriendsOpen);
-  const [stepsOpen, setStepsOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 640);
+  const wideEnough = (): boolean => typeof window === 'undefined' || window.innerWidth >= 640;
+  // The steps fold while the friends box is up, so the box and its button stay on the page.
+  const [stepsOpen, setStepsOpen] = useState(() => wideEnough() && !initialFriendsOpen);
   const warnDiscard = matchInProgress;
   // Begin / Restart / Switch — three flavors of the primary CTA.
   let primaryLabel: string;
@@ -139,7 +141,7 @@ export function IntroStage({
           fold under one line, so the pitch and the way in share the first screen. */}
       <details open={stepsOpen} onToggle={(e) => setStepsOpen(e.currentTarget.open)} className="mb-3">
         <summary
-          className="min-h-11 cursor-pointer items-center text-xs font-semibold uppercase sm:hidden"
+          className={`min-h-11 cursor-pointer items-center text-xs font-semibold uppercase${friendsOpen ? '' : ' sm:hidden'}`}
           style={{ color: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
         >
           How it plays, in {c.concepts.length} steps
@@ -241,7 +243,10 @@ export function IntroStage({
             <button
               type="button"
               aria-expanded={friendsOpen}
-              onClick={() => setFriendsOpen((open) => !open)}
+              onClick={() => {
+                setStepsOpen(friendsOpen && wideEnough());
+                setFriendsOpen(!friendsOpen);
+              }}
               className="t-hover-fill min-h-11 rounded-md border px-6 py-2 text-sm font-semibold uppercase tracking-widest transition-colors"
               style={{
                 background: friendsOpen ? 'var(--t-border-soft)' : 'transparent',

@@ -4,6 +4,7 @@
 // Each tab lives under `./SettingsModal/` as its own file so a tab can be
 // extended without touching the others.
 
+import '../styles/settings.css';
 import { lazy, Suspense, useState } from 'react';
 import type { GameId } from '../data/gameCatalog.js';
 import { GAMES } from '../../games/index.js';

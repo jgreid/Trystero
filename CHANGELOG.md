@@ -33,6 +33,18 @@ again so it fits at 100 % on a full screen.
   share a row; a strategy is described once. **Rules** is five short pages
   (In brief, Full rules, History, Variants, Sources) set in columns.
 - **Bid card**: pages of sections sized to the window, with Back and Next.
+- **A deployed build** (it has a lobby, which a local build does not): the
+  bots-or-friends choice and the Continue card stand in the masthead row
+  instead of adding two rows; the **Play online** box is one row and the
+  steps fold while it is open.
+- **Daily board**: the result card was a 460 px column over 1000 px too tall
+  on every screen; now the result, the friends board and the whole hand stand
+  side by side. The side column drops the match score and hand count, which
+  say nothing on a one-deal board (`oneBoard` on `Sidebar`).
+- **Phones**: the hand summary gives up its small label and some margin, so
+  all 20 games fit; the Settings tabs take one row and a label shares a line
+  with its control where both fit.
+- **Compass**: the intro's paragraph is sentence case at reading weight.
 
 Tests: `tests/ui/home.test.tsx`, `gameSources.test.tsx`, `bidCard.test.tsx`
 and `pinochle.test.tsx` follow the new layouts; the Playwright suite passes

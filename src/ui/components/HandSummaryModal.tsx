@@ -71,7 +71,7 @@ export function HandSummaryModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-4"
       style={{ background: 'var(--t-modal-backdrop)' }}
     >
       <div
@@ -83,7 +83,7 @@ export function HandSummaryModal({
         className="t-sum w-full overflow-y-auto rounded-lg p-4 sm:p-6"
         style={{
           maxWidth: 720,
-          maxHeight: 'calc(100dvh - 1.5rem)',
+          maxHeight: 'calc(100dvh - 0.75rem)',
           background: 'var(--t-modal-bg)',
           border: '1px solid var(--t-gold)',
           boxShadow: '0 0 60px rgba(201,169,97,0.2)',
@@ -96,7 +96,7 @@ export function HandSummaryModal({
         >
           <div>
             <div
-              className="text-xs font-semibold"
+              className={`text-xs font-semibold${gameOver ? '' : ' t-sum-label'}`}
               style={{
                 color: 'var(--t-text-muted)',
                 fontFamily: 'Outfit, sans-serif',
@@ -172,7 +172,7 @@ export function HandSummaryModal({
         </div>
 
         {/* The way on stays in reach when a long summary scrolls. */}
-        <div className="mt-2 flex items-stretch gap-2 pt-2 sm:sticky" style={{ bottom: '-1.5rem', background: 'var(--t-modal-bg)' }}>
+        <div className="t-sum-go mt-2 flex items-stretch gap-2 pt-2 sm:sticky" style={{ bottom: '-1.5rem', background: 'var(--t-modal-bg)' }}>
           {onReplay && (
             <button
               type="button"
