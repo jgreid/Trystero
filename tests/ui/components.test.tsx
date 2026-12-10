@@ -10,6 +10,7 @@ import { LiveAnnouncer } from '../../src/ui/components/LiveAnnouncer.js';
 import { SpeechBubble } from '../../src/ui/components/SpeechBubble.js';
 import { PostHorn } from '../../src/ui/components/PostHorn.js';
 import { AuctionLedger } from '../../src/ui/components/AuctionLedger.js';
+import { DEFAULT_BRIDGE_SYSTEM } from '../../src/ui/data/bidCardSeats.js';
 import { Table } from '../../src/ui/components/Table.js';
 import { BotPanel } from '../../src/ui/components/BotPanel.js';
 import { MatchBadge } from '../../src/ui/components/MatchBadge.js';
@@ -146,6 +147,16 @@ describe('AuctionLedger call explanations', () => {
       />,
     );
     expect(await screen.findByRole('button', { name: /^S 1♣, alerted: Forcing 1♣/ })).toBeTruthy();
+    // The panel says which pair plays what (a friend expected a forcing 1♣ and nothing on screen said otherwise).
+    expect(screen.getByTestId('auction-systems').textContent).toBe('You and partner: Forcing 1♣ · Opponents: Standard American');
+  });
+
+  it('names the systems from the viewer\'s side, and the default for the player\'s pair is the Forcing 1♣', () => {
+    expect(DEFAULT_BRIDGE_SYSTEM).toBe('forcingClub');
+    render(
+      <AuctionLedger calls={[]} dealer={0} viewerSeat={1 as SeatIndex} playerNames={names} contract={null} toCall={0 as SeatIndex} complete={false} agreements={{ systems: ['forcingClub', 'sa'] }} />,
+    );
+    expect(screen.getByTestId('auction-systems').textContent).toBe('You and partner: Standard American · Opponents: Forcing 1♣');
   });
 });
 
