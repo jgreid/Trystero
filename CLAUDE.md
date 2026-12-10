@@ -9,7 +9,7 @@ Where things are written down (keep it to these; a fact lives in one place):
 - `README.md` — what the project is, the architecture map, how to run things.
 - `ROADMAP.md` — what is open, grouped by kind. An item that ships is deleted
   from it; the CHANGELOG is the record.
-- `CHANGELOG.md` — what changed and why (3.0.0 and earlier in `docs/history/`).
+- `CHANGELOG.md` — what changed and why (3.4.0 and earlier in `docs/history/`).
 - `STAGE3_PROTOCOL.md` — the wire protocol spec.
 - `docs/TESTING.md` — the tester kit (the manual checklists live there, nowhere
   else); `docs/RUNBOOK.md` — operating a deployment; `docs/QUICKSTART_WINDOWS.md`.

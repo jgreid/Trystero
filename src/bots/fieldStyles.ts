@@ -1,5 +1,5 @@
-// The field's bidding styles (GameDef.referenceTable.fieldSize > 1, Bridge
-// (Teams) and the daily board). A field of identical bots on one deal mostly
+// The field's bidding styles (GameDef.referenceTable.fieldSize > 1, Duplicate
+// Bridge (IMPs) and the daily board). A field of identical bots on one deal mostly
 // reaches one contract: the play varies with each table's random stream, but
 // the auctions, which decide most IMPs, barely do. Real fields differ because
 // players do: some open light and bid thin games, some wait for sound values.

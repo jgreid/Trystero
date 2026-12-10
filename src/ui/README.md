@@ -8,105 +8,29 @@ not here.
 
 ## Module layout
 
+Every file opens with a comment saying what it is, so the index is the files
+themselves (`head -n 3 src/ui/components/*.tsx`); this is only the map.
+
 ```
 src/ui/
-├── main.tsx                 entry; mounts <ErrorBoundary><App/></ErrorBoundary>
-├── App.tsx                  thin router: LocalApp (rich pass-and-play) vs RemoteApp
-├── RemoteApp.tsx            full remote table over useRemoteMatch (lazy chunk)
-├── tsconfig.json            UI project (DOM lib + jsx)
-├── styles/theme.css         CSS variables (--t-*); night/light themes; the responsive felt (.t-felt, --t-card-*)
-├── components/              presentational; no engine calls
-│   ├── ErrorBoundary.tsx    catches render escapes; report a problem / copy diagnostics / reload
-│   ├── Table.tsx            four-compass felt; server-state-shaped, reused by both apps
-│   ├── TrickArea.tsx        compass-orientated trick display
-│   ├── BotPanel.tsx         seat tile (name / score / one stat / dealer; strategy in the tooltip)
-│   ├── TableLayout.tsx      the 3.1 redesign's page: felt + dock, log column (lg) or the phone's log sheet
-│   ├── RotatePrompt.tsx     "turn your phone upright" for a sideways touch screen (dismissible)
-│   ├── GoalBar.tsx          the 3.1 redesign's goal bar above the felt (words from data/goalLine.ts)
-│   ├── BidPicker.tsx        bid input with hook-rule disable
-│   ├── BidBadge.tsx         per-seat bid display (compact + wide variants)
-│   ├── AuctionBox.tsx       Bridge: call picker (level/strain, pass/double/redouble)
-│   ├── AuctionLedger.tsx    Bridge: the auction so far, by seat
-│   ├── VulnerabilityBadge.tsx Bridge: this board's NS/EW vulnerability
-│   ├── HandFan.tsx          viewer-seat cards with legal-move gating + keyboard nav
-│   ├── DummyHand.tsx        Bridge: exposed dummy, face-up to all after the opening lead
-│                            (and, to a human dummy at a local table, a bot declarer's cards in the declarer's seat)
-│   ├── PassPicker.tsx       Hearts 3-card pass commit UI
-│   ├── PlayingCard.tsx      full card art
-│   ├── MiniCard.tsx         compact card glyph (trick history)
-│   ├── MatchBadge.tsx       hand N · target · low-score-wins badge
-│   ├── scoreboards.tsx      SuitsBoard / HeartsBoard (+ SuitPulse)
-│   ├── TricksBoard.tsx      per-seat tricks side panel
-│   ├── HandSummaryModal.tsx end-of-hand score summary + Replay/Continue (+ HandSummaryModal/)
-│   ├── SettingsModal.tsx    Rules / Game / Bots / Visual / Network tabs (+ SettingsModal/)
-│   ├── AppShell.tsx         page shell (announcer, header, banners) + Notice; both apps
-│   ├── Header.tsx           title + game + the buttons each app passes (HeaderButton)
-│   ├── Sidebar.tsx          score column: auction ledger, scoreboard, badges; both apps
-│   ├── ActionDock.tsx       PhasePickers + the dock: pass picker, Bridge dummy, hand fan
-│   ├── WelcomeModal.tsx     the home screen (Continue, daily board, filtered library) + per-game intro (WelcomeModal/ stages)
-│   ├── HandoffOverlay.tsx   pass-the-device curtain between two humans
-│   ├── NewToGame.tsx        "New to this game?" banner: picks Learn or Play once per game
-│   ├── TakeBackButton.tsx   the misclick window's "Take back" (useMatch canTakeBack / takeBack)
-│   ├── ReplayViewer.tsx     trick-by-trick scrubber over recorded snapshots
-│   ├── TournamentSummary.tsx   this-run + cumulative stats modal
-│   ├── ObservationPanel.tsx    pause/step + Run 10/50/200/1000 + Stop (left aside)
-│   ├── StatsPanel.tsx          wins/avg/total per seat; in a partnership game the score sheet, a row a hand
-│   ├── StrategistReasoningPanel.tsx  top-5 MCTS candidates
-│   ├── StrategistReasoningPeek.tsx   left-aside reasoning summary
-│   ├── SpeechBubble.tsx     per-seat ephemeral line render
-│   ├── LiveAnnouncer.tsx    aria-live region for trick winners + phase changes
-│   ├── SeatCardModal.tsx    the seat card opened from a seat's name (facts from data/seatCard.ts)
-│   ├── CopyButton.tsx       copy (or share) with feedback; "select and copy" when the clipboard is blocked
-│   ├── ReportButton.tsx     "report a problem": a new-issue link pre-filled with the diagnostics (G2)
-│   └── PostHorn.tsx         brand glyph
-├── hooks/
-│   ├── useMatch.ts          local engine bridge: (matchState, handState); bot driver
-│   ├── useRemoteMatch.ts    server-authoritative bridge; mirrors useMatch's surface
-│   ├── useSettings.ts       SettingsSnapshot + persistence wire-up
-│   ├── useTournament.ts     sync / chunked tournament run loop
-│   ├── useSpeechBus.ts      bot-move → per-seat speech events
-│   ├── useKeyboardShortcuts.ts  global ? / , / Esc bindings
-│   ├── useFocusTrap.ts      cycle Tab/Shift+Tab within a dialog; restore focus on close
-│   ├── useDialog.ts         focus trap + Esc-to-close + backdropClose for every dialog
-│   ├── useTrickAnnouncer.ts trick winners + phase changes for <LiveAnnouncer> (both apps)
-│   ├── useTableHelp.ts      the game's Learn/Play/Expert density and whether card play needs a confirm tap
-│   ├── useMediaQuery.ts     a media query as state; PHONE_MEDIA_QUERY = the stylesheet's phone breakpoint
-│   └── useReplayRecorder.ts snapshot accumulator keyed by phase progress
-├── workers/
-│   ├── bot.worker.ts        the local bots' Web Worker (E9)
-│   └── botProtocol.ts       request/reply types + runBotRequest (shared with in-thread)
-└── data/                    pure helpers (no React)
-    ├── gameCatalog.tsx      GameId → GameDef + scoreboardKind metadata
-    ├── botRunner.ts         bot decisions: the worker, or in-thread without one
-    ├── tableCounts.ts       tricksWonBySeat, handCountsBySeat, passReceiverName
-    ├── handStory.ts         the hand summary's one sentence about the turning point
-    ├── rivals.ts            the bots' names kept between visits and each bot's record against you
-    ├── seatCard.ts          a seat card's public facts: who, partner, roles, calls/bid, cards played, voids
-    ├── gameFilters.ts       the home screen's library traits and filters (players, partners, bidding, Lab-measured length)
-    ├── playHints.ts         why a card is dimmed (dimReason) and which seat is winning the trick
-    ├── goalLine.ts          the goal bar's words (goal, pips, facts, turn) and each seat's one stat
-    ├── remoteTransport.ts   WebSocket browser transport (RemoteTransport)
-    ├── remoteView.ts        remote view-model: seat names (from the wire, or "Seat N"), seat strategies, turn gating
-    ├── feedback.ts          playtest 👍 👎: the Worker endpoint, an anonymous tester id, the send
-    ├── seatPosition.ts      seat↔compass mapping (rotates with viewer)
-    ├── handoff.ts           hot-seat state-machine (pure)
-    ├── strategyMeta.ts      strategyId → short label + tooltip
-    ├── persistence.ts       trystero:v1 localStorage I/O
-    ├── auctionLedger.ts     Bridge auction → ledger rows (pure)
-    ├── formatScore.ts       score formatting
-    ├── lobby.ts             create-match client (address normalization, fetch contract)
-    ├── inviteLink.ts        #join?ws=…&game=…[&role=spectator] build / parse
-    ├── share.ts             share sheet, clipboard, execCommand fallbacks
-    ├── identity.ts          per-room player ids (trystero:identity:*)
-    ├── buildConfig.ts       VITE_LOBBY_URL and the Settings override
-    ├── diagnostics.ts       BUILD (version + sha), the player tag, the "copy diagnostics" block
-    ├── reportProblem.ts     the problem report: GitHub issue, email or clipboard (VITE_REPORT_TO); the tester-guide URL
-    ├── wireErrors.ts        every wire error code in words, with an action where there is one
-    ├── unseededPrng.ts      the one sanctioned Math.random (UI only)
-    ├── tournament.ts        sync + chunked run; per-hand result + stats
-    ├── names.ts             Pynchon-themed bot names + BOT_SPEED_MS
-    ├── botLines.ts          the Stage 1 artifact's personality lines + frequencies
-    └── cardLabels.ts        rank/suit display strings
+├── main.tsx          entry; mounts <ErrorBoundary><App/></ErrorBoundary>
+├── App.tsx           thin router: LocalApp (the bots, pass-and-play) or one of the lazy apps below
+├── RemoteApp.tsx     a table with friends, over useRemoteMatch
+├── DailyApp.tsx      the daily Bridge board (`?daily`)
+├── FeedbackAdmin.tsx the playtest feedback page (`?feedback`)
+├── styles/           theme.css (Tailwind 4 @theme, the --t-* variables, night / light, the responsive
+│                     felt) and looks.css (Ledger, Compass, Theatre; loaded with the look)
+├── components/       presentational, no engine calls. The table (Table, TableLayout, GoalBar, BotPanel,
+│                     TrickArea, HandFan, DummyHand, ActionDock), a picker per phase (BidPicker,
+│                     PassPicker, TrumpPicker, AuctionBox), the score column (Sidebar and the boards),
+│                     and the dialogs: WelcomeModal/ (home and intro), SettingsModal/ (one file a tab),
+│                     HandSummaryModal/ (one breakdown a scoring family)
+├── hooks/            useMatch (the local engine and bot driver), useRemoteMatch (the same surface
+│                     from server pushes), useSettings, useDialog + useFocusTrap, and smaller ones
+├── workers/          bot.worker.ts (the table's bots) and reference.worker.ts (the other table at
+│                     Duplicate Bridge), each with its protocol file
+└── data/             pure helpers, no React: gameCatalog, persistence, goalLine and the other
+                      view-models, the remote transport, the daily board, diagnostics
 ```
 
 ## State ownership
@@ -152,8 +76,8 @@ src/ui/
    leaf components; the parent passes the slice it needs.
 3. If the component mounts conditionally and isn't on the first-paint critical
    path, code-split it via `lazy(() => import(...))` in `App.tsx` and wrap the
-   render in `<Suspense fallback={null}>`. Current lazy chunks: `RemoteApp`,
-   `SettingsModal`, `ReplayViewer`, `TournamentSummary`.
+   render in `<Suspense fallback={null}>` (`grep -rn "lazy(" src/ui` lists the
+   current chunks; `bin/check-bundle-size.ts` holds their budgets).
 4. If it owns side effects (animations, audio, timers), put the cleanup in
    the same `useEffect`'s return — the bot driver in `useMatch` is the
    reference pattern.
@@ -184,3 +108,5 @@ modal pick up new entries automatically via the catalog.
 CSS variables under `--t-*` in `styles/theme.css`. The `light` theme adds
 `html.theme-light` to the root and overrides the same variables. Reduced
 motion adds `html.reduce-motion`; component animations gate on that class.
+The looks (Settings → Visual) restyle the same markup from `styles/looks.css`;
+`docs/DESIGN_ETHOS.md` has the rules for laying the table out.

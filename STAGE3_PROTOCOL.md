@@ -86,7 +86,7 @@ rooms for local `wrangler dev`; a deployment never sets it.
 
 ## Versioning
 
-`WIRE_VERSION = 12`. Both parties exchange it in the first message of a
+`WIRE_VERSION = 13`. Both parties exchange it in the first message of a
 session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
 `ServerWelcome`). Mismatch → the server answers `error wire-version-mismatch`
 (both `WsServer` and the Worker, which then closes `1003`), and the browser
@@ -981,6 +981,3 @@ stay connected.
 - **Compression** via state-delta pushes (see above).
 - **Chat / emotes**: a `ClientChat` / `ServerChat` pair, orthogonal to
   game-state messages.
-- ~~**Per-seat disconnect indicator**~~ — shipped (additively in wire v2) as
-  `presence` on every `welcome` / `state` push (`connected` / `away` / `bot`
-  / `empty` per seat), so UIs show "Seat 3 is away…" from the push itself.

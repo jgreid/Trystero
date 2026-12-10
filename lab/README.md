@@ -10,4 +10,5 @@ than three combined standard errors. Reports are pure functions of the code,
 so an unchanged tree matches exactly; a change that is meant to move a metric
 (a rule change, a stronger bot) re-records here and says why in the CHANGELOG.
 
-Recorded 2026-12-04 at the commit that introduced the lab.
+First recorded 2026-12-04; `git log lab/baselines/<game>.json` says when and why
+a game's report was last re-recorded.

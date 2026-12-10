@@ -1,3 +1,6 @@
+// The browser entry: applies the saved theme before first paint, then mounts
+// <StrictMode><ErrorBoundary><App/>.
+
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.js';

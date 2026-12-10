@@ -92,8 +92,10 @@ src/
 ├── core/
 │   ├── types.ts        — GameDef (incl. `houseRules`), HandState, HandPhase (discriminated), Move
 │   ├── engine.ts       — dealHand, applyMove, finalizeHand, makeMatch (resolves house rules per match)
-│   └── botMove.ts      — the one bot driver (chooseMoveForPhase) + its safety net:
-│                         fallbackMove / legalizeBotMove
+│   ├── botMove.ts      — the one bot driver (chooseMoveForPhase) + its safety net:
+│   │                     fallbackMove / legalizeBotMove
+│   └── reference.ts    — the other table (`GameDef.referenceTable`): the same deal played by bots, one
+│                         table or a field, for a def that scores against it (Duplicate Bridge)
 ├── modules/
 │   ├── prng.ts         — seeded mulberry32 + shuffle (the UI's unseededPrng lives in ui/data/)
 │   ├── deck.ts         — declarative deck composition
@@ -197,6 +199,8 @@ src/
 │   │                      sacrifices, how slams are valued)
 │   ├── bridgeSystems.ts — bidding systems per partnership (Standard American, Forcing 1♣)
 │   ├── bridgeForcingClub.ts — the Forcing 1♣: its bids and their explanations side by side
+│   ├── bridgeExplainForcingClub.ts — the Forcing 1♣'s explanations (bridgeExplain reads them)
+│   ├── fieldStyles.ts   — the bidding styles of a field's tables, so nine bot tables do not bid as one
 │   ├── bridgeExplain.ts — describeCall: what each call means, alerts on artificial calls; shownBy (what a
 │   │                      seat has shown) and blackwoodTrump (what a 4NT asks), which the bidder reads too
 │   ├── bridgeAuctionView.ts — the auction as one seat sees it (shared by the three above)
@@ -216,8 +220,9 @@ src/
 │   ├── validate.ts      — validateMove (Result-typed, doesn't throw)
 │   ├── serialize.ts     — encode / decode (JSON + version negotiation)
 │   ├── reconstruct.ts   — PlayerView / SpectatorView → HandState (shared by Node + browser clients)
-│   └── feedback.ts      — playtest feedback (not the game protocol): the submission, its validation,
-│                          the per-game summary and CSV, shared by the UI and the Worker
+│   ├── feedback.ts      — playtest feedback (not the game protocol): the submission, its validation,
+│   │                      the per-game summary and CSV, shared by the UI and the Worker
+│   └── dailyLeague.ts   — the daily board's friends boards (with dayKeys.ts), shared the same way
 ├── server/              — Reference server + transports
 │   ├── index.ts           — barrel (Node-only: re-exports the ws transports)
 │   ├── InProcessServer.ts — canonical reducer: validate, apply, project, broadcast; snapshot/restore
@@ -229,36 +234,8 @@ src/
 │   └── transport/
 │       ├── WsServer.ts    — Node `ws` adapter for InProcessServer
 │       └── WsClient.ts    — Node `ws` client wrapping LocalClient
-└── ui/                  — Vite/React UI (see src/ui/README.md)
-    ├── main.tsx         — entry: <StrictMode><ErrorBoundary><App/>
-    ├── App.tsx          — thin router: local vs remote mode; LocalApp
-    ├── RemoteApp.tsx    — full remote table driven by useRemoteMatch (lazy chunk)
-    ├── DailyApp.tsx     — the daily Bridge board (`?daily`): one deal a day, IMPs vs a bot field
-                           (lazy chunk; the pure half is data/dailyBoard.ts), the streak
-                           (data/dailyStreak.ts) and friends boards (components/FriendsBoard.tsx,
-                           data/dailyLeague.ts; `?daily&friends=CODE` joins one)
-    ├── FeedbackAdmin.tsx — the playtest feedback page (`?feedback`, ADMIN_TOKEN): thumbs per game
-                           and per table, the notes, CSV (lazy chunk)
-    ├── styles/theme.css — Tailwind 4 @theme + the --t-* night/light variables
-    ├── hooks/           — useMatch, useRemoteMatch, useSettings, useTournament,
-    │                      useSpeechBus, useKeyboardShortcuts, useFocusTrap, useDialog,
-    │                      useReplayRecorder, useTrickAnnouncer, useMediaQuery
-    ├── workers/         — bot.worker.ts + botProtocol.ts: bot decisions off the main
-    │                      thread (botRunner in data/ picks worker or in-thread)
-    ├── components/      — table, hand fan, modals, scoreboards (Bridge: ContractBoard, the per-seat
-    │                      BidCardModal over data/bidCard.ts, sources linked); CopyButton + ReportButton
-    │                      (copy diagnostics / open a pre-filled issue); FeedbackPrompt (👍 👎)
-    └── data/            — gameCatalog, persistence, names, botLines, tournament,
-                           cardLabels, seatPosition, formatScore, handoff, tableCounts,
-                           auctionLedger, strategyMeta, remoteTransport +
-                           remoteView (WebSocket browser transport + projection),
-                           lobby + inviteLink + share (create-match client, share links),
-                           identity (per-room player ids), buildConfig (VITE_LOBBY_URL),
-                           diagnostics + reportProblem (the diagnostics block; the new-issue URL),
-                           feedback (the playtest thumbs' endpoint, tester id and send),
-                           wireErrors (every wire error code in words),
-                           botRunner (the local bots' worker, or in-thread),
-                           unseededPrng (the UI's unseeded game PRNG)
+└── ui/                  — Vite/React UI: the table, the daily Bridge board (`?daily`) and the playtest
+                           feedback page (`?feedback`); its own map is src/ui/README.md
 
 worker/                  — the Cloudflare Workers deployment (see STAGE3_PROTOCOL.md)
 ├── src/index.ts         — the entry: the fetch handler, the Durable Object classes, the Bridge solver's install
@@ -305,7 +282,7 @@ deal seed of every hand is in Settings → Rules → copy diagnostics.
 ### Playtest checklists
 
 The manual passes live in one place, [`docs/TESTING.md`](./docs/TESTING.md):
-a 20-minute solo checklist over the surface no headless test covers, and the
+a 40-minute solo checklist over the surface no headless test covers, and the
 30-minute four-device remote script (with the second-tab, sleeping-phone and
 lone-player steps), plus how to report — Settings → Rules → **report a
 problem** opens a pre-filled issue. The app's welcome screen links the same
@@ -422,66 +399,31 @@ Strategist's search share and average outcome for its top candidate cards.
 and the session is a JSON file (`.play/session.json`), an agent with a shell
 can playtest a game the way a person does.
 
-First-time Playwright setup: `npm run test:e2e:install` downloads
-Chromium (~150MB). Skip this if you only run the vitest unit suite.
-
 ## UI (`src/ui/`)
 
-A React/Vite UI sits on top of the engine. A compass-rotating table, every game end-to-end:
+A React/Vite UI on top of the engine; it owns no game logic.
+[`src/ui/README.md`](./src/ui/README.md) has its map, which hook owns which
+state, and the accessibility and theming conventions. In short:
 
-- **Game picker** with per-game intro pages and `?` keyboard shortcut.
-- **Phase widgets** for seat 0 (or the active human seat in hot-seat mode):
-  `BidPicker` with hook-rule disable, `PassPicker` for Hearts, `TrumpPicker` for Euchre (and Five Hundred's kitty discard), `AuctionBox` laid out from the game's own calls, `HandFan` with
-  legal-move gating and Tab + Enter/Space keyboard play.
-- **Scoreboards** dispatched on `gameId`: `TricksBoard`, `SuitsBoard +
-  SuitPulse`, `HeartsBoard` with moon watch; partnership games get `ScorePad` (a row a side, Spades' bags in a column) and every game `ScoreLine`.
-- **Pass-and-play hot-seat** — any subset of seats can be human; `HandoffOverlay`
-  hides the device between two humans' turns.
-- **Settings** modal with Rules / Game / Bots / Visual / Network tabs; `,` shortcut.
-- **Persistence** via `trystero:v1` localStorage blob — settings + an
-  in-progress match resume after reload.
-- **Speech bubbles** — each bot's personality lines, gated on the settings toggle.
-- **Strategist reasoning peek** — live MCTS top-5 candidates for the playing
-  seat when running the Strategist strategy.
-- **Tournament harness** (observation mode, no human seats): Run 10 / 50 /
-  200 / 1000 with progress + ETA + Stop; per-run + cumulative stats modal
-  with strict / shared-best / shared-worst, means, medians, streaks.
-- **Themes** — night (default) + light, swap by `--t-*` CSS variable scope.
-- **a11y** — every dialog traps focus, returns it on close and closes on Esc
-  (`useDialog`); WCAG AA text contrast in both themes (an axe e2e pass); hidden `aria-live` announcer for
-  trick winners and phase changes, full keyboard navigation of seat 0's hand.
-- **Remote mode** — Settings → Network toggles `local` ↔ `remote`. Point it at
-  a lobby server (the deployed Worker, or `wrangler dev`) and click **Create
-  match**: pick how many seats the server fills with bots (a lone browser
-  plays three server-side Tacticians immediately), then share the generated
-  **invite link** — friends who open it land straight at the table (`#join`
-  fragment, parsed at mount). A raw room URL can still be pasted by hand. The
-  transport appends this browser's per-room `playerId` (localStorage, so a
-  reopened invite reclaims the seat) to the socket URL, which the Worker
-  requires at the upgrade. The header has **leave table** (a stand-in bot
-  takes the seat mid-match) and **end match** (confirmed inline; ends it for
-  everyone); a finished match offers **play again** — a fresh room on the same
-  lobby with the same bots, whose invite shows in the waiting panel. The `useRemoteMatch` hook mirrors
-  `useMatch`'s surface, so `RemoteApp` renders the full table — felt, hand
-  fan, bid/pass/play widgets, scoreboards — from server pushes using the same
-  presentational components as local mode (plus a thin `data/remoteView.ts`
-  view-model for the inputs the wire protocol doesn't carry). The table keeps
-  local mode's beats: a 1.4 s hold on the resolved trick (client-side, pushes
-  buffered meanwhile) and a hand summary while the server pauses before the
-  next deal. A dropped socket reconnects indefinitely (backoff capped at 15 s,
-  immediately when the network comes back, the tab becomes visible, or
-  **Reconnect now** is pressed — also when an attempt has stalled while
-  connecting), re-handshakes by role (`rejoin` seated, `spectate` spectating)
-  and falls back to a fresh `join` if the server has forgotten the seat. The
-  action dock is inert while the socket is down; a card sent just before a
-  drop keeps the dock gated until the resumed welcome shows it applied or the
-  5 s fallback re-enables it. Every push also carries who is behind each seat
-  (**presence**): the seat panels mark an **away** player or a **bot**, the
-  felt says "Seat 3 is away…", and an absent player's seat is given 90 s and
-  then a stand-in bot under the same id until they return, so one closed
-  laptop no longer stalls the other three. A second, read-only **spectator link** seats nobody; **Join as**
-  in the Network tab picks player vs. spectator. Lazy-loaded, rendered only
-  when remote mode is active.
+- **One table for every game:** the goal bar, the felt, the hand, and a picker
+  per phase (bids, passes, trump, the auction), laid out from the `GameDef`.
+- **Learn / Play / Expert** per game; night and light themes and three more
+  looks (Ledger, Compass, Theatre) in Settings → Visual.
+- **Pass-and-play:** any seats can be human; a curtain hides the device
+  between two players' turns.
+- **Watching the bots** (no human seat): pause and step, runs of 10 to 1,000
+  hands with a summary, and the Strategist's top candidates as it thinks.
+- **Persistence:** settings and a match in progress survive a reload
+  (`trystero:v1` in localStorage).
+- **Accessibility:** every dialog traps focus and closes on Esc, the hand is
+  keyboard playable, trick winners are announced, and text meets WCAG AA in
+  both themes (an axe e2e pass).
+- **Remote tables:** the same table drawn from server pushes (`RemoteApp`, a
+  lazy chunk): invite and spectator links, a per-room player id that reclaims
+  the seat, reconnects with backoff, who is away or a bot, a stand-in bot
+  after 90 s, leave / end / play again.
+  [`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md) has the protocol and the trust
+  model.
 
 ## Test coverage
 
@@ -512,10 +454,6 @@ game come from `npm run lab`.
 other rules still missing, stronger expert bots in a few games, Bridge
 matchpoints, and tables of five or more seats
 ([`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md)).
-
-## Changelog
-
-See [`CHANGELOG.md`](./CHANGELOG.md).
 
 ## License
 
