@@ -17,6 +17,7 @@ import {
 } from '../data/persistence.js';
 import type { BotSpeed } from '../data/names.js';
 import { PostHorn } from './PostHorn.js';
+import { DEFAULT_BRIDGE_SYSTEM } from '../data/bidCardSeats.js';
 import { BotsTab } from './SettingsModal/BotsTab.js';
 import { GameTab } from './SettingsModal/GameTab.js';
 import { RulesTab } from './SettingsModal/RulesTab.js';
@@ -175,7 +176,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
               targetScore={settings.targetScore}
               onChangeGameId={setGameId}
               onChangeTargetScore={setTargetScore}
-              bridgeSystem={settings.bridgeSystem ?? 'sa'}
+              bridgeSystem={settings.bridgeSystem ?? DEFAULT_BRIDGE_SYSTEM}
               onChangeBridgeSystem={(bridgeSystem) => onChange({ ...settings, bridgeSystem })}
               {...(settings.houseRules?.[settings.gameId] !== undefined ? { houseRules: settings.houseRules[settings.gameId] } : {})}
               onChangeHouseRule={(ruleId, on) =>

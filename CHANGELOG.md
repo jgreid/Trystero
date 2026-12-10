@@ -9,6 +9,17 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+- **Bridge: your partnership plays the Forcing 1♣ unless Settings says
+  otherwise, and the auction says who plays what.** The system was a Settings
+  choice that started on Standard American, with nothing on the table naming
+  it: a friend opened 1♣ expecting it to be forcing and partner passed on 5
+  HCP. A table with no saved choice now plays the Forcing 1♣ for South-North
+  (a saved Standard American stays; East-West, remote tables and the daily
+  board play Standard American as before), and the auction panel carries a
+  line under its heading, "You and partner: Forcing 1♣ · Opponents: Standard
+  American". Tests: `tests/ui/components.test.tsx` (the line, from either
+  side; the default).
+
 ## 3.4.0 — 2026-12-10
 
 The table reads at a glance: big cards and no vacant space on a wide screen,
