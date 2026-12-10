@@ -1,4 +1,4 @@
-// Cumulative hand-history stats panel. Port of artifact/trystero.jsx:5644-5748.
+// Cumulative hand-history stats panel. Port of the Stage 1 artifact.
 //
 // Data source is the `log` array from useMatch — each entry contains the
 // per-hand scores and the cumulative-after-hand scores. We derive a per-hand

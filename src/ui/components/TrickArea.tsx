@@ -1,19 +1,13 @@
-// The four-card centerpiece. Port of artifact/trystero.jsx:3732-3816.
+// The four-card centerpiece. Port of the Stage 1 artifact.
 //
 // Layout: cards positioned by the playing seat's compass position. The lead
 // player gets a "led" badge; trump cards (after the lead-suit is fixed) get
 // a "trump" badge; if the trick has just resolved, the winner gets a "wins"
 // badge with a gold glow. When no trick is in progress, the previous trick
 // is faded in as a mini-recap.
-//
-// Central status overlay (V3 parity, artifact:7056-7068) sits in the middle
-// of the felt: "— your turn —", "{name} leads", "{name} is playing…".
-// Bottom strip (V3 parity, artifact:6976-7026) shows trump / hearts-broken /
-// SS ineligible badges depending on the game.
 
 import type { CSSProperties } from 'react';
-import type { ActiveTrick, BreakStatus, CompletedTrick, SeatIndex, Suit } from '../../core/types.js';
-import type { GameId } from '../data/gameCatalog.js';
+import type { ActiveTrick, CompletedTrick, SeatIndex, Suit } from '../../core/types.js';
 import { seatPositionOf, type SeatPosition } from '../data/seatPosition.js';
 import { PlayingCard } from './PlayingCard.js';
 
@@ -29,9 +23,6 @@ const POSITION_STYLE: Record<'south' | 'west' | 'north' | 'east', React.CSSPrope
 interface TrickAreaProps {
   readonly trick: ActiveTrick;
   readonly trumpSuit: Suit | null;
-  /** SS only — the locked-out (first-broken) suit before trump emerges. */
-  readonly ineligibleSuit?: Suit | null;
-  readonly breakStatus?: BreakStatus;
   readonly lastTrick: CompletedTrick | null;
   /**
    * When set, render this completed trick as if it were active (4 large cards
@@ -41,8 +32,6 @@ interface TrickAreaProps {
    * trick before it scoops.
    */
   readonly resolved?: CompletedTrick | null;
-  /** Identifies game type for trump/break badge logic. */
-  readonly gameId?: GameId;
   readonly playerNames: readonly [string, string, string, string];
   readonly viewerSeat?: SeatIndex;
   /** Players at the table: 3 lays the trick out south / west / east (Ninety-Nine). */
@@ -258,7 +247,7 @@ function ResolvedTrickView({
   );
 }
 
-// ─── Center status overlay (V3 parity, artifact:7056-7068) ──────────────────
+// ─── Center status overlay ──────────────────
 //
 // Sits in the middle of the felt during active play. Three states:
 //   - your turn        (monospace, gold-bright, when human is up)

@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import type { Call, SeatedCall, SeatIndex } from '../../src/core/types.js';
 import {
   auctionColumns,
-  auctionRows,
+  auctionGrid,
   callLabel,
   cellOf,
   finalBidIndex,
@@ -26,7 +26,7 @@ describe('auctionColumns', () => {
   });
 });
 
-describe('auctionRows', () => {
+describe('auctionGrid', () => {
   it('chunks calls into rows of four aligned to the columns', () => {
     const calls: SeatedCall[] = [
       sc(0, { kind: 'bid', level: 1, strain: 'hearts' }),
@@ -36,11 +36,11 @@ describe('auctionRows', () => {
       sc(0, { kind: 'pass' }),
       sc(1, { kind: 'pass' }),
     ];
-    const rows = auctionRows(calls, 0);
+    const rows = auctionGrid(calls, 0);
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveLength(4);
+    expect(rows[0]).toEqual([0, 1, 2, 3]);
     // Final round is padded with nulls for seats yet to call.
-    expect(rows[1]).toEqual([{ kind: 'pass' }, { kind: 'pass' }, null, null]);
+    expect(rows[1]).toEqual([4, 5, null, null]);
   });
 
   it('puts a call in its seat\'s column when seats are skipped (Five Hundred)', () => {
@@ -53,15 +53,15 @@ describe('auctionRows', () => {
       sc(1, { kind: 'bid', level: 7, strain: 'hearts' }),
       sc(3, { kind: 'pass' }),
     ];
-    expect(auctionRows(calls, 0)).toEqual([
-      [null, calls[0]!.call, calls[1]!.call, calls[2]!.call],
-      [calls[3]!.call, calls[4]!.call, null, calls[5]!.call],
+    expect(auctionGrid(calls, 0)).toEqual([
+      [null, 0, 1, 2],
+      [3, 4, null, 5],
     ]);
     expect(cellOf(calls, 0, 5)).toEqual({ row: 1, col: 3 });
   });
 
   it('returns no rows for an empty auction', () => {
-    expect(auctionRows([], 0)).toEqual([]);
+    expect(auctionGrid([], 0)).toEqual([]);
   });
 });
 

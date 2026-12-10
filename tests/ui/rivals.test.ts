@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GAMES } from '../../src/games/index.js';
-import { newRivals, ownRecord, portraitHue, recordAgainst, recordMatch, recordWords, rivalNames } from '../../src/ui/data/rivals.js';
+import { ownRecord, portraitHue, recordAgainst, recordMatch, recordWords, rivalNames } from '../../src/ui/data/rivals.js';
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -24,11 +24,9 @@ const NAMES = ['You', 'Katje', 'Vibe', 'Stray'] as const;
 const BOTS = ['human', 'tactician', 'tactician', 'tactician'] as const;
 
 describe('rivalNames', () => {
-  it('keeps the same four names until new rivals are drawn', () => {
+  it('keeps the same four names between visits', () => {
     const first = rivalNames(() => ['A', 'B', 'C', 'D']);
     expect(rivalNames(() => ['E', 'F', 'G', 'H'])).toEqual(first);
-    expect(newRivals(() => ['E', 'F', 'G', 'H'])).toEqual(['E', 'F', 'G', 'H']);
-    expect(rivalNames()).toEqual(['E', 'F', 'G', 'H']);
   });
 
   it('draws new names when the saved ones are damaged', () => {

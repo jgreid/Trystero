@@ -167,7 +167,7 @@ export function ActionDock({
         />
       )}
       {hint !== null && canPlay && (
-        <p role="note" className="t-dim-reason m-0 text-center text-base font-semibold" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
+        <p role="note" className="m-0 text-center text-base font-semibold" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
           {hint}
         </p>
       )}

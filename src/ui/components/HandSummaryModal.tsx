@@ -2,7 +2,7 @@
 // the shared "hand" / "match" total rows. Each game's specific breakdown
 // lives under `./HandSummaryModal/`.
 //
-// Port of artifact/trystero.jsx:4517-4740.
+// Port of the Stage 1 artifact.
 
 import type { HandScoreResult, HandState, MatchState, Partnerships, SeatIndex } from '../../core/types.js';
 import { GAMES } from '../../games/index.js';
@@ -117,7 +117,7 @@ export function HandSummaryModal({
         </div>
 
         {story && (
-          <p className="t-hand-story -mt-2 mb-5 text-lg leading-snug" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
+          <p className="-mt-2 mb-5 text-lg leading-snug" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
             {story}
           </p>
         )}

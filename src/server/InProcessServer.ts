@@ -51,7 +51,6 @@ import { tacticianBot } from '../bots/tactician.js';
 // Server bots decide synchronously (the other table is played at deal time):
 // every game's bot kit is installed up front, not loaded on demand.
 import '../bots/allBotKits.js';
-import type { BotStrategy } from '../bots/types.js';
 import { withOtherTable } from '../sim/runner.js';
 import { isSeedablePrng, mulberry32 } from '../modules/prng.js';
 import {
@@ -101,13 +100,6 @@ export interface ServerOptions {
    * A concluded match never pauses: its final `scoring` state stays up.
    */
   readonly handSummaryMs?: number;
-  /**
-   * The bot that plays the other table, for a def that compares against one
-   * (`GameDef.referenceTable`, Duplicate Bridge (IMPs)). Default: the Tactician, the
-   * same bot that fills empty seats, so both tables play at one strength and
-   * a deal costs milliseconds, not seconds, on the server.
-   */
-  readonly referenceBot?: BotStrategy;
   /**
    * Called after every committed change to the persisted state — a seat
    * bound or freed, a move applied, the deferred deal committed. A host that
@@ -1140,10 +1132,15 @@ export class InProcessServer {
     this.broadcastState();
   }
 
-  /** Deal the hand after `match`, with the other table attached when the def has one. */
+  /**
+   * Deal the hand after `match`, with the other table attached when the def
+   * has one (`GameDef.referenceTable`, Duplicate Bridge (IMPs)). Tacticians
+   * play it, the bot that fills empty seats: both tables at one strength, and
+   * a deal costs milliseconds, not seconds, on the server.
+   */
   private deal(match: MatchState): HandState {
     const dealt = dealHand(this.opts.def, match, this.opts.rng);
-    const bot = this.opts.referenceBot ?? tacticianBot;
+    const bot = tacticianBot;
     return withOtherTable(this.opts.def, [bot, bot, bot, bot], dealt);
   }
 

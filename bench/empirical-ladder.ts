@@ -2,7 +2,7 @@
 //
 // Runs the documented Stage 1 match-ups at a configurable N (hands) and prints
 // a table comparing observed win-share against the targets from
-// artifact/PROJECT.md §9. Matches the Stage 1 artifact's methodology: per-HAND win share
+// the Stage 1 artifact's PROJECT.md §9. Matches the Stage 1 artifact's methodology: per-HAND win share
 // over independent hands (NOT per-match — match wins compound per-hand edges
 // massively).
 //
@@ -245,7 +245,7 @@ function bridgeNetSamples(ns: BotStrategy, ew: BotStrategy, boards: number, seed
 
 // ─── Benchmark rows ─────────────────────────────────────────────────────────
 //
-// Targets are from artifact/PROJECT.md §9 ("Empirical baselines"). Each row
+// Targets are from the Stage 1 artifact's PROJECT.md §9 ("Empirical baselines"). Each row
 // is (game, seat-0 bot, opponent bot, target win share %).
 //
 // `knownDeltaPct` documents an accepted current-baseline deviation from the

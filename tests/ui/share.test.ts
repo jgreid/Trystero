@@ -2,7 +2,7 @@
 // the execCommand fallback, and an honest failure; local-only origins.
 
 import { describe, expect, it, vi } from 'vitest';
-import { canShare, copyText, isLocalOnlyOrigin, shareOrCopy } from '../../src/ui/data/share.js';
+import { copyText, isLocalOnlyOrigin, shareOrCopy } from '../../src/ui/data/share.js';
 
 function fakeDoc(execResult: boolean | 'throw') {
   const appended: unknown[] = [];
@@ -52,7 +52,6 @@ describe('copyText', () => {
 describe('shareOrCopy', () => {
   it('uses the share sheet where there is one', async () => {
     const share = vi.fn(async () => {});
-    expect(canShare({ navigator: { share } })).toBe(true);
     expect(await shareOrCopy({ title: 'T', url: 'https://x/#join' }, { navigator: { share } })).toBe('shared');
     expect(share).toHaveBeenCalledWith({ title: 'T', url: 'https://x/#join' });
   });

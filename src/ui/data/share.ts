@@ -57,11 +57,6 @@ export async function copyText(text: string, env: ClipboardEnv = defaultEnv()): 
   return legacyCopy(text, env.document);
 }
 
-/** Whether a share sheet is available here. */
-export function canShare(env: ClipboardEnv = defaultEnv()): boolean {
-  return typeof env.navigator?.share === 'function';
-}
-
 /**
  * Offer `url` through the share sheet when there is one, else copy it.
  * `cancelled` is the user closing the sheet: not a failure, nothing to report.

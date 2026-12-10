@@ -1,4 +1,4 @@
-// Pynchon character pool. Ported verbatim from artifact/trystero.jsx:32-40.
+// Pynchon character pool. Ported verbatim from the Stage 1 artifact.
 // Curated for single-word names that fit in bot panels — drawn from V., Lot 49,
 // Gravity's Rainbow, Vineland, Mason & Dixon, Against the Day, Inherent Vice,
 // Bleeding Edge.

@@ -45,7 +45,7 @@ const WORKER_GLOBALS = {
 
 export default [
   {
-    ignores: ['dist/**', 'node_modules/**', 'artifact/**', 'coverage/**', 'playwright-report/**', 'test-results/**', 'worker/node_modules/**'],
+    ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'playwright-report/**', 'test-results/**', 'worker/node_modules/**'],
   },
   js.configs.recommended,
   {

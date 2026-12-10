@@ -33,7 +33,7 @@ export default function PackMap({ def, state, viewerSeat }: PackMapProps) {
   return (
     <section
       aria-label="The pack: where each card is"
-      className="t-pack rounded-xl p-3"
+      className="rounded-xl p-3"
       style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}
     >
       <table className="w-full table-fixed border-separate text-sm" style={{ borderSpacing: '1px 2px', letterSpacing: '-0.03em' }}>

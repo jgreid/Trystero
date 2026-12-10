@@ -29,7 +29,6 @@
   "exclude": [
     "node_modules",
     "dist",
-    "artifact",
     "src/ui",
     "worker",
     // UI-touching tests typecheck under src/ui/tsconfig.json instead.

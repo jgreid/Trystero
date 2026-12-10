@@ -46,8 +46,6 @@ export interface WsClientOptions {
    */
   readonly rng?: PRNG;
   readonly displayName?: string;
-  /** Called once when the match concludes (matchOver received). */
-  readonly onMatchOver?: (final: Extract<ServerMessage, { kind: 'matchOver' }>) => void;
   /** Called on every inbound server message (for tracing). */
   readonly onMessage?: (msg: ServerMessage) => void;
   /** Called on transport-level errors / abnormal closures. */
@@ -184,7 +182,6 @@ export class WsClient {
     }
     if (msg.kind === 'matchOver') {
       this.done = true;
-      this.opts.onMatchOver?.(msg);
       this.resolveReady?.();
     }
     this.bot?.receive(msg);

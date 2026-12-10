@@ -197,7 +197,7 @@ export function Table({
   );
   const figureFor = (s: SeatIndex, position: SeatPosition): ReactNode =>
     auction ? (
-      <span className="t-calls flex flex-wrap items-baseline gap-x-2 font-semibold" style={{ fontFamily: 'Outfit, sans-serif' }}>
+      <span className="flex flex-wrap items-baseline gap-x-2 font-semibold" style={{ fontFamily: 'Outfit, sans-serif' }}>
         {auction.calls
           .filter((c) => c.seat === s)
           .map((c, i, mine) => {
@@ -301,7 +301,7 @@ export function Table({
   // (smoke test 2026-12-08), so that row grows to hold them.
   const sideDummy = dummySeat !== null && dummySeat !== viewerSeat && (dummySeat === seatAt.west || dummySeat === seatAt.east);
 
-  // "Trick N / total" — V3 parity (artifact:6798-6804). During the hold, show
+  // "Trick N / total" — V3 parity. During the hold, show
   // the trick that's still on screen (don't preview the next one); during
   // play, show the in-progress trick number. Max across seats, not seat 0's
   // count: the engine removes a card from the hand the moment it's played, so
@@ -403,11 +403,8 @@ export function Table({
         <TrickArea
           trick={hand.phase.kind === 'playing' ? hand.phase.trick : { leadSuit: null, plays: [] }}
           trumpSuit={hand.trump.suit}
-          ineligibleSuit={hand.trump.ineligible}
-          breakStatus={hand.breakStatus}
           lastTrick={lastTrick}
           resolved={resolvedTrick}
-          gameId={gameId}
           playerNames={playerNames}
           viewerSeat={viewerSeat}
           players={players}

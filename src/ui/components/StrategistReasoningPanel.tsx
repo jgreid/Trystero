@@ -1,6 +1,6 @@
 // Live peek at the Strategist's IS-MCTS top-5 candidates for whichever seat
 // is currently playing. Renders nothing when the active player isn't running
-// the Strategist strategy. Port of artifact/trystero.jsx:6902-7000.
+// the Strategist strategy. Port of the Stage 1 artifact.
 
 import type { Reasoning } from '../../bots/strategist.js';
 import type { SeatIndex } from '../../core/types.js';
@@ -17,7 +17,7 @@ export function StrategistReasoningPanel({ reasoning, playerName, seat }: PanelP
   const top5 = reasoning.candidates.slice(0, 5);
   if (top5.length === 0) return null;
 
-  // V3 (artifact:6837) ranked candidates by share of total visits — gives a
+  // V3 ranked candidates by share of total visits — gives a
   // quick sense of how peaked the search was.
   const totalVisits = reasoning.candidates.reduce((s, c) => s + c.visits, 0) || 1;
 

@@ -10,7 +10,7 @@ export default function SeatVoids({ def, state, seat }: { readonly def: GameDef;
   const suits = knownVoids(def, state)[seat] ?? [];
   if (suits.length === 0) return null;
   return (
-    <span className="t-voids whitespace-nowrap text-sm" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }} title="Showed out: did not follow this suit">
+    <span className="whitespace-nowrap text-sm" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }} title="Showed out: did not follow this suit">
       no{' '}
       {suits.map((s) => (
         <span key={s} style={{ color: SUIT_COLOR[s] }}>

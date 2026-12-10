@@ -775,6 +775,6 @@ interface RewindState {
 }
 const EMPTY_REWIND: RewindState = { stack: [], used: 0 };
 
-/** The Stage 1 artifact's trickResolveDelay (artifact/trystero.jsx:5986). 1.4s so the player can see who took it. */
+/** The Stage 1 artifact's trickResolveDelay. 1.4s so the player can see who took it. */
 const TRICK_HOLD_MS = 1400;
 

@@ -74,11 +74,6 @@ export function auctionGrid(calls: readonly SeatedCall[], dealer: SeatIndex): re
 /** A seat's column in the dealer-first grid. */
 export const columnOf = (seat: SeatIndex, dealer: SeatIndex): number => (seat - dealer + 4) % 4;
 
-/** `auctionGrid` with the calls themselves in the cells. */
-export function auctionRows(calls: readonly SeatedCall[], dealer: SeatIndex): readonly (readonly (Call | null)[])[] {
-  return auctionGrid(calls, dealer).map((row) => row.map((i) => (i === null ? null : calls[i]!.call)));
-}
-
 /**
  * Flat index of the contract-setting (last) bid in the call list, or null if no
  * one bid (a passed-out auction). Used to highlight the winning call.

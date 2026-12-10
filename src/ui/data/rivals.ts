@@ -66,13 +66,6 @@ export function rivalNames(pick: () => readonly [string, string, string, string]
   return names;
 }
 
-/** New opponents: four fresh names (records stay with the old names). */
-export function newRivals(pick: () => readonly [string, string, string, string] = pickRandomBotNames): readonly [string, string, string, string] {
-  const names = pick();
-  save({ ...load(), names });
-  return names;
-}
-
 const ZERO: Record3 = { wins: 0, losses: 0, ties: 0 };
 
 /** Your own record at one game: matches won, lost and tied as the one human. */

@@ -127,7 +127,7 @@ export const bridge: GameDef = {
   },
 
   rulesText:
-    'Contract Bridge. Partners (0,2) vs (1,3). A multi-round auction of calls — level 1–7 × ' +
+    'Contract Bridge. You and the player opposite are partners. A multi-round auction of calls — level 1–7 × ' +
     'strain (♣<♦<♥<♠<NT) plus Pass/Double/Redouble — ends after three consecutive passes follow a ' +
     'bid (four opening passes with no bid at all pass the board out, scored zero). The ' +
     'final bid sets the contract: its strain is trump (or No-Trump), and the declarer is the first ' +

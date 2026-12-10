@@ -1,5 +1,5 @@
 // Per-seat speech bubble. The artifact uses a small italic Cormorant Garamond
-// quote inside the bot panel (artifact/trystero.jsx:3565-3577). We render
+// quote inside the bot panel. We render
 // that here as a self-contained sub-component so BotPanel stays focused on
 // the seat frame.
 //

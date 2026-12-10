@@ -1,3 +1,6 @@
+// Catches an error that escapes rendering and offers a way on: report the
+// problem, copy the diagnostics, reload, or reset the saved match.
+
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { STORAGE_KEY } from '../data/persistence.js';
 import { BUILD, formatDiagnostics } from '../data/diagnostics.js';

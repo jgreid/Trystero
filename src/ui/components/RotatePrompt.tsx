@@ -41,7 +41,7 @@ export function RotatePrompt() {
       style={{ background: 'var(--t-bg)', fontFamily: 'Outfit, sans-serif' }}
     >
       <div className="flex max-w-sm flex-col items-center gap-3 text-center">
-        <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true" className="t-rotate-icon">
+        <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
           <rect x="18" y="6" width="20" height="36" rx="4" fill="none" stroke="var(--t-gold-bright)" strokeWidth="2.5" />
           <circle cx="28" cy="37" r="1.8" fill="var(--t-gold-bright)" />
           <path d="M10 30 a18 18 0 0 0 14 18" fill="none" stroke="var(--t-text-2)" strokeWidth="2" strokeLinecap="round" />

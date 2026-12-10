@@ -14,7 +14,6 @@ import { applyMove } from './engine.js';
 
 /** Chooses the next move at the other table (`refDef` is the def it plays under). */
 export type ReferenceChooser = (refDef: GameDef, state: HandState) => Move;
-export type AsyncReferenceChooser = (refDef: GameDef, state: HandState) => Move | Promise<Move>;
 
 /** More moves than any hand needs (Bridge: 4 × 13 cards + a long auction). */
 const MOVE_CAP = 2_000;
@@ -43,22 +42,6 @@ export function playReferenceTable(def: GameDef, dealt: HandState, choose: Refer
   for (let n = 0; state.phase.kind !== 'scoring'; n++) {
     if (n >= MOVE_CAP) throw new Error('playReferenceTable: the other table did not finish');
     state = applyMove(ref.def, state, choose(ref.def, state));
-  }
-  return resultOf(def, state);
-}
-
-/** As `playReferenceTable`, for a chooser that answers asynchronously (a bot worker). */
-export async function playReferenceTableAsync(
-  def: GameDef,
-  dealt: HandState,
-  choose: AsyncReferenceChooser,
-): Promise<ReferenceResult> {
-  const ref = def.referenceTable;
-  if (!ref) throw new Error(`playReferenceTableAsync: ${def.id} has no referenceTable`);
-  let state = startOf(dealt);
-  for (let n = 0; state.phase.kind !== 'scoring'; n++) {
-    if (n >= MOVE_CAP) throw new Error('playReferenceTableAsync: the other table did not finish');
-    state = applyMove(ref.def, state, await choose(ref.def, state));
   }
   return resultOf(def, state);
 }
@@ -98,12 +81,6 @@ export function fieldResult(tables: readonly ReferenceTableResult[]): ReferenceR
  */
 export function fieldSeed(dealt: HandState, table: number): number {
   return (referenceSeed(dealt) + Math.imul(table, 0x9e3779b1)) >>> 0;
-}
-
-/** `dealt` with the other table's result stamped on it; unchanged for a def without one. */
-export function attachReferenceTable(def: GameDef, dealt: HandState, choose: ReferenceChooser): HandState {
-  if (!def.referenceTable) return dealt;
-  return { ...dealt, reference: playReferenceTable(def, dealt, choose) };
 }
 
 /**

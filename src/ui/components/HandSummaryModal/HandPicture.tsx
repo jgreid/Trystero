@@ -65,7 +65,7 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
     e.top = Math.max(pct(e.final), i === 0 ? 0 : ends[i - 1]!.top + 17);
   });
   return (
-    <div className="t-hand-picture mb-5" style={{ fontFamily: 'Outfit, sans-serif' }}>
+    <div className="mb-5" style={{ fontFamily: 'Outfit, sans-serif' }}>
       {race !== null && (
         <div className="mb-4" role="img" aria-label={`You${def.partnerships ? 'r side' : ''} won ${won} of ${tricks.length} tricks`}>
           <div className="mb-1 flex items-baseline justify-between text-sm" style={{ color: 'var(--t-text-2)' }}>

@@ -127,10 +127,9 @@ npm run test:e2e:install                # one-time Playwright Chromium download 
 npm run test:e2e                        # Playwright browser smoke
 npm run bench                           # empirical ladder, N=100 (~2 min)
 npm run bench -- 500                    # tighter numbers (~10 min)
-npm run bench -- 1000                   # the Stage 1 artifact's sample size (~30–60 min)
 npm run bench -- 500 --strategist=full  # full adaptive Strategist budget (~6× slower)
 npm run demo                            # in-process Stage 3 server + 4 bot clients, whist
-npm run demo -- hearts                  # other game: sloppySeconds | whist | ohHell | hearts | wizard | diminishingWhist | spades | bridge | bridgeImps | euchre
+npm run demo -- hearts                  # any game id from src\games\index.ts
 npm run demo -- whist quiet             # suppress the per-message trace
 npm run dev                             # Vite dev server (http://localhost:5173)
 npm run ui:build                        # Production bundle into dist/
@@ -149,45 +148,16 @@ cannot mask anything the dev server smooths over. Keyboard shortcuts: `?` =
 welcome / game picker, `,` = settings, `Esc` = close modal, `Tab`/`Shift+Tab`
 = move focus across the legal cards, `Enter`/`Space` = play the focused card.
 
-## 7. Key tests to run (what each one guards)
+## 7. Running tests
 
-Run the whole suite with `npm test`. The notable files (see `tests/`):
-
-| Test file                       | What it pins down                                                        |
-|---------------------------------|--------------------------------------------------------------------------|
-| `engine.test.ts`                | Full-hand completion per game, scoring invariants, illegal-move rejection. |
-| `smoke.test.ts`                 | Every non-Strategist bot × every game × 25 hands. The big regression net. |
-| `strategist.test.ts`            | Strategist completes every game; reasoning peek; cache invalidation; reward inversion; timeBudgetMs early-exit. |
-| `botStrength.test.ts`           | Tactician > Random (≥35%), Saboteur < Tactician (< 18%), Forecaster > Random (Whist); a Spades Tactician pair beats a Random pair and the pre-ROADMAP-5 pair. |
-| `trickWinner.test.ts`           | Wizard precedence, jester-led, effective lead.                           |
-| `legalMoves.test.ts`            | Hearts 2♣ opening, hearts-broken rule, Wizard specials always legal.     |
-| `scoring.test.ts`               | The base scoring pipelines, shoot-the-moon, hook-rule miss. (Bridge/Spades scoring: `bridgeScoring`, `bridgeImpScoring`, `spadesSandbags` tests.) |
-| `memory.test.ts`                | Void inference with and without special-card pollution.                  |
-| `determinize.test.ts`           | Hand-size preservation, void respect, Wizard specials.                   |
-| `simulator.test.ts`             | Reaches scoring per game; all cards consumed; idempotent.                |
-| `deck.test.ts`                  | Deck composition for STANDARD_52 / WIZARD_60 / Pinochle-shaped doubles.  |
-| `diminishingWhist.test.ts`      | Variable hand size (7→1 cycle), 1-card hand completion, match termination. |
-| `serialization.test.ts`         | HandState / MatchState JSON round-trip, mid-trick restore, Wizard identity. |
-| `wire/messages.test.ts`         | Wire-message round-trip per kind, version negotiation, malformed-input rejection. |
-| `wire/view.test.ts`             | `PlayerView` hides opponents' hands; passing-phase selection masking.    |
-| `wire/validate.test.ts`         | `validateMove` rejection codes (`not-your-turn` / `illegal-move`).       |
-| `server/inProcessServer.test.ts`| Stage 3 reference server: handshake, validation, full match via wire.    |
-| `handoff.test.ts`               | UI hot-seat handoff overlay logic (typechecked with the UI tsconfig; runs in Node). |
-| `persistence.test.ts`           | `localStorage` blob round-trip; resume after reload (runs in Node).      |
-| `replay.test.ts`                | The replay recorder's snapshot key and progress ordinal (redeal detection). |
-| `tournament.test.ts`            | Tournament harness aggregates (runs in Node).                            |
-
-To run just one file:
+`npm test` runs the whole suite. Every test file opens with a comment saying
+what it covers, so there is no list to keep here:
 
 ```powershell
-npx vitest run tests/engine.test.ts
-```
-
-For the nine Playwright specs — `smoke` (welcome modal mounts, `Begin` advances, `,` opens settings, `?` reopens welcome), `games` (all ten reach the table), `persistence`, `bridge` (auction → dummy → play), `local` (hot-seat, settings across a reload, replay, next hand, match end), `a11y` (axe), `botWorker` (bots off the main thread), `mobile` (the phone project) and `remote` (invite link → bot-filled table; this one starts `bin/e2e-room-server.ts` on port 8788, so expect a second firewall prompt):
-
-```powershell
-npm run test:e2e:install   # first time only
-npm run test:e2e
+npx vitest run tests/engine.test.ts                      # one file
+Get-Content tests\engine.test.ts -TotalCount 3           # what a file covers
+npm run test:e2e:install                                 # first time only: Playwright's Chromium
+npm run ui:build; npm run test:e2e                       # the Playwright specs in e2e\, against the production bundle
 ```
 
 ## 8. If something looks broken

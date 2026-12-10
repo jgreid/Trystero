@@ -1,6 +1,6 @@
 // UI-side catalog of the games: tagline, era, intro paragraph fragments,
 // and numbered concept cards for the welcome modal. Ported from
-// artifact/trystero.jsx:4770-4866; Diminishing Whist added as a 6th option
+// the Stage 1 artifact; Diminishing Whist added as a 6th option
 // validating the variable-hand-size dimension (G-1 in PROJECT.md §10.3).
 //
 // The engine's GameDef carries the rulesText (long-form, for the Settings
