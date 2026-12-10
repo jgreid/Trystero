@@ -194,9 +194,11 @@ claret felt lit from its centre and candle gold in hairlines ("luxurious and
 sinister"). Its mood is in the palette, not in added marks.
 
 **Type scale.** Every size is in rem and one figure (`--t-type` in
-`theme.css`) sets the root by screen: 18 px on a tablet or small laptop, 19
-or 20 on a laptop by its height, 22 on a large monitor, 20 on an upright
-tablet, 17 on a phone 700 px tall or more (16 under that, so the bid tray leaves the seats in view). Widths that hold
+`theme.css`) sets the root by screen: 20 px on a tablet or small laptop, 21
+or 22 on a laptop by its height, 24 on a large monitor, 22 on an upright
+tablet, 18 on a phone 700 px tall or more (16 under that, so the bid tray
+leaves the seats in view). A decision tray on the felt is sized to its room
+and does not follow the scale. Widths that hold
 text (the log column, the side seats) are in rem too, so they grow with it.
 
 Ornament is allowed where it carries the room and never where it carries a

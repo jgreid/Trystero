@@ -9,6 +9,41 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+## 3.5.0 — 2026-12-10
+
+The table as data: a map of the pack, the auction drawn as a climb, the hand
+as a race, a score pad, a phone layout that holds together and a home index
+with your own record; the score shown adding up; the Forcing 1♣ as your
+pair's default; three looks with characters of their own; and type two steps
+larger. Wire version unchanged (13).
+
+### Before the 3.5.0 tag (2026-12-10)
+
+Version 3.5.0 in both `package.json`s, the runbook, the protocol spec and the
+tester kit. After merging, `git tag v3.5.0 && git push origin v3.5.0` deploys
+production.
+
+### Type up again (2026-12-10)
+
+"Bump up fonts even more." Every tier of the type scale (`--t-type`,
+`theme.css`) goes up: a tablet or small laptop 18 → 20 px, a laptop 19/20 →
+21/22 by its height, a large monitor 22 → 24, an upright tablet 20 → 22, a
+phone 17 → 18 where it is 700 px tall or more. What had to give so each
+screen is still one screen:
+
+- The decision tray on the felt (the bid box) was already sized to fill its
+  room, so it keeps its size (`zoom` 0.9, or 1.13 from 860 px tall; the
+  upright tablet's dock tray likewise).
+- The hand's row width and the side-seat columns are reckoned in rem, so 13
+  cards stay on one row (and 7 + 6 on an upright tablet) at any type size.
+- On a phone the goal sentence keeps its 17 px so it still shares a row with
+  whose turn it is; a dummy says "Dummy" alone (the seat above it has the
+  name); a compact bid badge loses its letter-spacing so "Bid 0 · 0 taken"
+  fits a half-width seat.
+
+Covered by the e2e layout tests (`bridge.spec.ts` "the auction fits one
+screen" at three sizes, `mobile.spec.ts`), unchanged.
+
 ### The score, shown adding up (2026-12-10)
 
 Playtest, Five Hundred: "it was round to round... it seemed to reset and go
