@@ -9,6 +9,30 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### The score, shown adding up (2026-12-10)
+
+Playtest, Five Hundred: "it was round to round... it seemed to reset and go
+negative". The scoring was right (re-checked against the Avondale schedule
+and a hand-by-hand recount), but the screen showed only totals: a side set on
+7♠ stood at -140, made the same bid next hand, and read **0**, with nothing
+saying how it got there.
+
+- The hand summary's race bars write the sum out beside each total
+  ("-140 + 140 = **0** / 500"), using the points as they reached the match
+  (Five Hundred's 490 cap, Hearts' moon: `HandSummaryModal/handRow.ts`). A
+  side below nothing gets a scale that runs below it, a mark where nothing
+  is, and a red fill; before, every score under zero drew the same empty bar.
+- In a partnership game the column's stats panel is the match's score sheet:
+  a row a hand, each side's change and running total, the way the game is
+  scored on paper. The per-seat wins / average / total it replaces counted no
+  wins (partners always tie) and summed points the cap had held back; other
+  games keep it.
+- Five Hundred's summary drops its four seat columns and "hand" row: two
+  sides score, and the bars and the contract line already say the points.
+
+Tests: `tests/ui/fiveHundredSummary.test.tsx` (the sums, the climb back to
+nothing, the cap, the below-zero scale), `tests/ui/scoreSheet.test.tsx`.
+
 ## 3.4.0 — 2026-12-10
 
 The table reads at a glance: big cards and no vacant space on a wide screen,

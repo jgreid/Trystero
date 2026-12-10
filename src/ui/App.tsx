@@ -803,6 +803,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             lowScoreWins={def.lowScoreWins}
             onReset={resetStats}
             seats={playingSeats(def)}
+            sides={def.partnerships}
           />
           {settings.showBotReasoning && (
             <Suspense fallback={null}>
