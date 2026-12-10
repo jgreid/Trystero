@@ -10,6 +10,14 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+### The card count is for beginners (2026-12-10)
+
+The pack map (the cards played and still out) and the suits a seat has shown
+out of were on at the Learn and Play levels, so every player got them by
+default. They now show at Learn only; Play, the default, and Expert do not
+count cards for you. Settings → Visual → Table help says what Learn adds.
+Tests: `tests/ui/tableAids.test.tsx`.
+
 ### Every dialog on one page (2026-12-10)
 
 The hand summary, the home page, the game intros, Settings, the rules and the

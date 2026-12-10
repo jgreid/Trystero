@@ -38,7 +38,7 @@ import { DEFAULT_BRIDGE_SYSTEM, seatCardLabel, seatCardSubject } from './data/bi
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
 import { TableLayout } from './components/TableLayout.js';
 import { useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
-import { useTableHelp, withDensity } from './hooks/useTableHelp.js';
+import { showsAids, useTableHelp, withDensity } from './hooks/useTableHelp.js';
 import type { Density } from './data/persistence.js';
 import { NewToGame } from './components/NewToGame.js';
 import { dimReason } from './data/playHints.js';
@@ -740,7 +740,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             dummyPlay={{ def, enabled: !showSummary && !trickHoldActive, onPlay: handleHumanPlay, peek: true }}
             {...(deciding && wide ? { decision: phasePickersEl() } : {})}
             density={density ?? 'play'}
-            aids={density !== 'expert'}
+            aids={showsAids(density)}
             {...(usesBiddingSystems(def) ? { bidCards: { label: (s: SeatIndex) => seatCardLabel(seatCardCtx, s), open: setCardSeat } } : {})}
           />
         }
@@ -798,7 +798,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             viewerSeat={viewerSeat}
             className="space-y-3"
             agreements={agreements}
-            aids={density !== 'expert'}
+            aids={showsAids(density)}
             history={history}
           />
           {log.length > 0 && (

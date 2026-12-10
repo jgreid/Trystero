@@ -152,7 +152,8 @@ their head, and the table now carries them too:
 - **How far each side is from the trick that settles it**: the tug bar, one
   cell a trick, the two sides filling toward the marked cell.
 
-These are memory aids. The Learn and Play densities show them; Expert and the
+These are memory aids. The pack map and the suits shown out of are for
+beginners: the Learn level shows them; Play (the default), Expert and the
 scored daily board do not.
 
 ## The three takes
