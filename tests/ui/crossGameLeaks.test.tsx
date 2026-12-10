@@ -100,7 +100,7 @@ describe('the contract panel counts Five Hundred tricks', () => {
       phase: { kind: 'playing', currentPlayer: 1, trick: { plays: [], leadSuit: null } },
     } as unknown as HandState;
     render(<ContractBoard state={hand} playerNames={NAMES} viewerSeat={0} def={def} />);
-    expect(screen.getByText(/West declares · 8 tricks to make/)).toBeTruthy();
+    expect(screen.getByText(/by West \(W\)/)).toBeTruthy();
     expect(screen.getByText('/8')).toBeTruthy();
     expect(screen.getByText('/3')).toBeTruthy();
     expect(screen.queryByText(/vulnerable/i)).toBeNull();
@@ -117,7 +117,6 @@ describe('the contract panel follows each game', () => {
       phase: playing,
     } as unknown as HandState;
     render(<ContractBoard state={hand} playerNames={NAMES} viewerSeat={0} def={def} />);
-    expect(screen.getByText(/West declares · take no tricks/)).toBeTruthy();
     expect(screen.getByText('/1')).toBeTruthy();
     expect(screen.getByText(/take none/i)).toBeTruthy();
   });
@@ -128,7 +127,7 @@ describe('the contract panel follows each game', () => {
     const hand = { ...dealHand(def, makeMatch(def), mulberry32(1)), contract, phase: playing } as unknown as HandState;
     render(<ContractBoard state={hand} playerNames={NAMES} viewerSeat={0} def={def} />);
     expect(screen.getByText(def.auction!.contractLabel!(contract as never))).toBeTruthy();
-    expect(screen.getByText(/West declares · 9 tricks to make/)).toBeTruthy();
+    expect(screen.getByText('/9')).toBeTruthy();
   });
 
   it('Pitch bids points, not tricks: no trick panel', () => {

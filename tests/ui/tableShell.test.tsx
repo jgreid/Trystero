@@ -289,3 +289,67 @@ describe('TrickArea: the resolved trick', () => {
     expect(screen.getByTestId('trick-result').textContent).toBe('Wins · high card');
   });
 });
+
+// Each number once (docs/DESIGN_ETHOS.md, the 2026-12-10 clutter pass): what
+// the goal bar says, the felt and the score column do not say again, and a
+// figure lives either at the seat or in the column's table, by look.
+describe('each number once', () => {
+  const zeros = [0, 0, 0, 0] as const;
+  const tableFor = (gameId: 'bridge' | 'spades', hand: HandState) =>
+    render(
+      <Table
+        hand={hand}
+        gameId={gameId}
+        playerNames={NAMES}
+        scores={zeros}
+        tricksWon={tricksWonBySeat(hand) as readonly [number, number, number, number]}
+        handCounts={handCountsBySeat(hand) as readonly [number, number, number, number]}
+        lastTrick={null}
+        resolvedTrick={null}
+        trickHoldActive={false}
+        dealer={hand.dealer}
+        bids={hand.bids}
+        viewerSeat={0}
+        seats={['human', 'tactician', 'tactician', 'tactician']}
+        showAllHands={false}
+        seatSpeech={[null, null, null, null]}
+        bidCards={{ label: () => 'SA', open: () => {} }}
+      />,
+    );
+
+  it('Bridge in play: no seat counts its own tricks, the felt does not repeat the turn, and the bid cards have left the plates', () => {
+    const { container } = tableFor('bridge', bridgeAfterLead());
+    const felt = container.querySelector('.t-felt')!;
+    expect(within(felt as HTMLElement).queryByText(/^\d+ tricks?$/)).toBeNull();
+    expect(within(felt as HTMLElement).queryByText(/leads$|is playing…$|^Your turn$/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /bid card/ })).toBeNull();
+    expect(container.querySelector('.t-cards-left')).toBeNull();
+    // The turn is said once, by the goal bar.
+    expect(within(screen.getByTestId('goal-bar')).getAllByRole('status').length).toBeGreaterThan(0);
+  });
+
+  it('Bridge in the auction: every seat offers its bid card', () => {
+    tableFor('bridge', dealHand(bridge, makeMatch(bridge), mulberry32(4)));
+    expect(screen.getAllByRole('button', { name: /bid card: SA$/ }).length).toBe(4);
+  });
+
+  it('Spades: bids and tricks stand at the seats, so the column marks those cells as the seats’ (and keeps a Bid column for the Ledger look)', () => {
+    const hand = dealHand(spades, makeMatch(spades), mulberry32(4));
+    const { container } = render(<Sidebar def={spades} gameId="spades" hand={hand} match={makeMatch(spades)} playerNames={NAMES} viewerSeat={0} className="" />);
+    const head = [...container.querySelectorAll('.t-scores th')].map((th) => `${th.textContent}:${th.className.includes('t-at-seat')}`);
+    expect(head).toEqual(['Player:false', 'Bid:true', 'Tricks:true', 'Score:false']);
+    expect(container.querySelector('.t-scores')!.textContent).not.toMatch(/trump/i); // trump is the goal bar's
+  });
+
+  it('Whist: partners count together, so the column is where each seat’s tricks are', () => {
+    const hand = dealHand(whist, makeMatch(whist), mulberry32(4));
+    const { container } = render(<Sidebar def={whist} gameId="whist" hand={hand} match={makeMatch(whist)} playerNames={NAMES} viewerSeat={0} className="" />);
+    expect(container.querySelector('.t-scores .t-at-seat')).toBeNull();
+  });
+
+  it('Bridge: the column has one line for the match score, a side each', () => {
+    const hand = bridgeAfterLead();
+    render(<Sidebar def={bridge} gameId="bridge" hand={hand} match={makeMatch(bridge)} playerNames={NAMES} viewerSeat={0} className="" />);
+    expect(screen.getByRole('group', { name: 'Match score' }).textContent).toBe('ScoreYou & North 0West & East 0');
+  });
+});

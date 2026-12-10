@@ -43,7 +43,7 @@ src/ui/
 │   ├── Header.tsx           title + game + the buttons each app passes (HeaderButton)
 │   ├── Sidebar.tsx          score column: auction ledger, scoreboard, badges; both apps
 │   ├── ActionDock.tsx       PhasePickers + the dock: pass picker, Bridge dummy, hand fan
-│   ├── WelcomeModal.tsx     the home screen (Continue, daily board, filtered library, Learn) + per-game intro (WelcomeModal/ stages)
+│   ├── WelcomeModal.tsx     the home screen (Continue, daily board, filtered library) + per-game intro (WelcomeModal/ stages)
 │   ├── HandoffOverlay.tsx   pass-the-device curtain between two humans
 │   ├── NewToGame.tsx        "New to this game?" banner: picks Learn or Play once per game
 │   ├── TakeBackButton.tsx   the misclick window's "Take back" (useMatch canTakeBack / takeBack)
@@ -56,7 +56,6 @@ src/ui/
 │   ├── SpeechBubble.tsx     per-seat ephemeral line render
 │   ├── LiveAnnouncer.tsx    aria-live region for trick winners + phase changes
 │   ├── SeatCardModal.tsx    the seat card opened from a seat's name (facts from data/seatCard.ts)
-│   ├── ShortcutsHint.tsx    keyboard-shortcut legend (right sidebar)
 │   ├── CopyButton.tsx       copy (or share) with feedback; "select and copy" when the clipboard is blocked
 │   ├── ReportButton.tsx     "report a problem": a new-issue link pre-filled with the diagnostics (G2)
 │   └── PostHorn.tsx         brand glyph

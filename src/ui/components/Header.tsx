@@ -50,9 +50,12 @@ export function Header({ gameName, title = 'Trystero', children }: HeaderProps) 
 export function HeaderButton({
   onClick,
   short,
+  keys,
   children,
 }: {
   readonly onClick: () => void;
+  /** The button's keyboard shortcut: its tooltip says so (this was a standing legend in the score column). */
+  readonly keys?: string;
   /** A shorter label for phones, so the header stays one row. */
   readonly short?: string;
   readonly children: ReactNode;
@@ -61,6 +64,7 @@ export function HeaderButton({
     <button
       type="button"
       onClick={onClick}
+      {...(keys ? { title: `Shortcut: ${keys}`, 'aria-keyshortcuts': keys } : {})}
       className="t-hover-outline min-h-11 whitespace-nowrap rounded-sm border px-2.5 py-1 text-xs font-semibold transition-colors sm:px-3 sm:text-sm"
       style={{
         background: 'transparent',

@@ -16,7 +16,6 @@ import type { ActiveTrick, BreakStatus, CompletedTrick, SeatIndex, Suit } from '
 import type { GameId } from '../data/gameCatalog.js';
 import { seatPositionOf, type SeatPosition } from '../data/seatPosition.js';
 import { PlayingCard } from './PlayingCard.js';
-import { PostHorn } from './PostHorn.js';
 
 const POSITION_STYLE: Record<'south' | 'west' | 'north' | 'east', React.CSSProperties> = {
   south: { left: '50%', bottom: 12, transform: 'translateX(-50%)' },
@@ -42,12 +41,6 @@ interface TrickAreaProps {
    * trick before it scoops.
    */
   readonly resolved?: CompletedTrick | null;
-  /** Current seat to act, or null when not in a playing phase. */
-  readonly currentPlayer?: SeatIndex | null;
-  /** True when the current player is the viewer (human at south). */
-  readonly isHumanTurn?: boolean;
-  /** Remote mode: the current player's connection is down (the seat is waiting). */
-  readonly currentPlayerAway?: boolean;
   /** Identifies game type for trump/break badge logic. */
   readonly gameId?: GameId;
   readonly playerNames: readonly [string, string, string, string];
@@ -63,9 +56,6 @@ export function TrickArea({
   trumpSuit,
   lastTrick,
   resolved = null,
-  currentPlayer = null,
-  isHumanTurn = false,
-  currentPlayerAway = false,
   playerNames,
   viewerSeat = 0,
   players = 4,
@@ -89,14 +79,7 @@ export function TrickArea({
 
   return (
     <div className="relative h-full w-full">
-      <CenterStatus
-        currentPlayer={currentPlayer}
-        playerNames={playerNames}
-        isHumanTurn={isHumanTurn}
-        away={currentPlayerAway}
-        trickPlayCount={plays.length}
-        viewerHasPlayed={plays.some((p) => seatPositionOf(p.seat, viewerSeat, players) === 'south')}
-      />
+      {/* Whose turn it is is the goal bar's to say, once; a seat that is away says so on its plate. */}
       {plays.map((play) => {
         const pos = seatPositionOf(play.seat, viewerSeat, players);
         const isLead = play.seat === leadSeat;
@@ -172,11 +155,6 @@ export function TrickArea({
         </div>
       )}
 
-      {plays.length === 0 && !lastTrick && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <PostHorn size={180} style={{ color: 'var(--t-gold)', opacity: 0.07 }} />
-        </div>
-      )}
     </div>
   );
 }
@@ -285,60 +263,6 @@ function ResolvedTrickView({
 //   - {name} is playing… (when a bot is deliberating)
 //   - {name} is away…    (remote: the seat's connection dropped; waiting)
 // Hidden during the resolved-trick hold (the winner readout already says it).
-
-function CenterStatus({
-  currentPlayer,
-  playerNames,
-  isHumanTurn,
-  away,
-  trickPlayCount,
-  viewerHasPlayed,
-}: {
-  /** The viewer's own card is on the felt, in the south slot. */
-  readonly viewerHasPlayed: boolean;
-  readonly currentPlayer: SeatIndex | null;
-  readonly playerNames: readonly [string, string, string, string];
-  readonly isHumanTurn: boolean;
-  readonly away: boolean;
-  readonly trickPlayCount: number;
-}) {
-  if (currentPlayer === null) return null;
-  // A human dummy's turn is played by the declarer: "You is playing…" read wrong.
-  const name = playerNames[currentPlayer] === 'You' ? 'Your hand' : playerNames[currentPlayer];
-  let text: string;
-  let active = false;
-  if (isHumanTurn) {
-    text = 'Your turn';
-    active = true;
-  } else if (away) {
-    text = `${name} is away…`;
-  } else if (trickPlayCount === 0) {
-    text = `${name} leads`;
-  } else {
-    text = `${name} is playing…`;
-  }
-  return (
-    <div
-      // From the tablet layout up the south card (100 px in a 280 px row)
-      // covers this line, so it steps aside once that card is down: the goal
-      // bar's turn pill and the lit seat still say who is to play.
-      className={`t-turn pointer-events-none absolute left-1/2 top-[57%] -translate-x-1/2 -translate-y-1/2${viewerHasPlayed ? ' md:hidden' : ''}`}
-      style={{
-        fontFamily: active ? 'Outfit, sans-serif' : 'Cormorant Garamond, serif',
-        fontStyle: active ? 'normal' : 'italic',
-        fontSize: active ? '1.5rem' : '1.25rem',
-        fontWeight: active ? 600 : 400,
-        color: active ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
-        letterSpacing: '0.01em',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {text}
-    </div>
-  );
-}
-
-// The trump / hearts-broken / SS-ineligible strip moved to the goal bar (3.1 redesign step 2).
 
 /** Plain-English reason the winning card took the trick. */
 function explainTrickWinner(t: CompletedTrick, trumpSuit: Suit | null): string {

@@ -32,10 +32,8 @@ export function MatchBadge({
 }: MatchBadgeProps) {
   return (
     <div
-      className="rounded-xl px-3 py-2 text-sm first-letter:uppercase"
+      className="px-3 text-sm first-letter:uppercase"
       style={{
-        background: 'var(--t-panel-soft)',
-        border: '1px solid var(--t-border-soft)',
         color: 'var(--t-text-muted)',
         fontFamily: 'Outfit, sans-serif',
       }}

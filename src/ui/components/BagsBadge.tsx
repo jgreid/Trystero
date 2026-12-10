@@ -16,17 +16,15 @@ interface BagsBadgeProps {
 export function BagsBadge({ bags, partnerships, playerNames }: BagsBadgeProps) {
   return (
     <div
-      className="rounded-xl px-3 py-2 text-sm"
+      className="px-3 text-sm"
       role="group"
       aria-label="Sandbags"
       style={{
-        background: 'var(--t-panel-soft)',
-        border: '1px solid var(--t-border-soft)',
         color: 'var(--t-text-muted)',
         fontFamily: 'Outfit, sans-serif',
       }}
     >
-      <span>Bags</span>
+      <span title={`${SPADES_BAG_THRESHOLD} bags cost ${SPADES_BAG_PENALTY} points`}>Bags</span>
       {partnerships.map(([a, b], team) => {
         const count = bags[team] ?? 0;
         // Bags are docked in tens; what is left is how close the next −100 is.
@@ -40,9 +38,6 @@ export function BagsBadge({ bags, partnerships, playerNames }: BagsBadgeProps) {
           </span>
         );
       })}
-      <span className="ml-2 italic" style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}>
-        ({SPADES_BAG_THRESHOLD} bags cost {SPADES_BAG_PENALTY} points)
-      </span>
     </div>
   );
 }

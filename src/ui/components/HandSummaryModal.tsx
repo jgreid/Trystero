@@ -7,7 +7,6 @@
 import type { HandScoreResult, HandState, MatchState, Partnerships, SeatIndex } from '../../core/types.js';
 import { GAMES } from '../../games/index.js';
 import type { GameId } from '../data/gameCatalog.js';
-import { PostHorn } from './PostHorn.js';
 import { BidTookDiffRows, BidTookRows } from './HandSummaryModal/BidBreakdowns.js';
 import { FiveHundredBreakdown, fiveHundredHandRow } from './HandSummaryModal/FiveHundredBreakdown.js';
 import { PitchBreakdown } from './HandSummaryModal/PitchBreakdown.js';
@@ -15,7 +14,7 @@ import { BidWhistBreakdown } from './HandSummaryModal/BidWhistBreakdown.js';
 import { PinochleBreakdown } from './HandSummaryModal/PinochleBreakdown.js';
 import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
 import { HandRecap } from './HandSummaryModal/HandRecap.js';
-import { HandPicture } from './HandSummaryModal/HandPicture.js';
+import { HandPicture, hasRace } from './HandSummaryModal/HandPicture.js';
 import { HeartsBreakdown, heartsHandRow } from './HandSummaryModal/HeartsBreakdown.js';
 import { BlackMariaBreakdown } from './HandSummaryModal/BlackMariaBreakdown.js';
 import { ScoreRow, SeatHeader } from './HandSummaryModal/primitives.js';
@@ -59,8 +58,6 @@ export function HandSummaryModal({
   viewerSeat = 0,
   feedback,
 }: HandSummaryModalProps) {
-  // V3 prefixed the game-over winner line with ✦ — small punchline that
-  // tells the eye "this is the result" before the name registers.
   // Esc is the Continue button (E8: every dialog traps focus and closes on Esc).
   const dialogRef = useDialog<HTMLDivElement>(onContinue);
   // The seats at the table: Ninety-Nine's empty chair gets no column.
@@ -68,7 +65,7 @@ export function HandSummaryModal({
   // 3.1 redesign "moments": one sentence about the turning point, above the numbers.
   const story = hand ? handStory({ gameId, def: GAMES[gameId], hand, viewerSeat, playerNames, match }) : null;
   const heading = gameOver
-    ? `✦ ${formatWinnerHeading(winnerSeats, playerNames, GAMES[gameId].partnerships)}`
+    ? formatWinnerHeading(winnerSeats, playerNames, GAMES[gameId].partnerships)
     : 'The hand is scored';
 
   return (
@@ -95,7 +92,6 @@ export function HandSummaryModal({
           className="mb-6 flex items-center gap-3 border-b pb-4"
           style={{ borderColor: 'var(--t-border-mid)' }}
         >
-          <PostHorn size={36} style={{ color: 'var(--t-gold)' }} />
           <div>
             <div
               className="text-xs font-semibold"
@@ -157,11 +153,14 @@ export function HandSummaryModal({
           }
           highlight
         />
-        <ScoreRow
-          label="match"
-          values={seats.map((s) => match.cumulativeScores[s])}
-          big
-        />
+        {/* The race bars above give each total against the target; the row repeats them only where there are no bars. */}
+        {!hasRace(GAMES[gameId], match) && (
+          <ScoreRow
+            label="match"
+            values={seats.map((s) => match.cumulativeScores[s])}
+            big
+          />
+        )}
 
         {feedback !== undefined && (
           <FeedbackPrompt

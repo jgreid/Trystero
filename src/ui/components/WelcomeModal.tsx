@@ -33,8 +33,6 @@ interface WelcomeModalProps {
   readonly onChangeRemoteName?: (name: string) => void;
   /** The match in progress, for the home screen's Continue card (3.1 redesign). */
   readonly resume?: { readonly title: string; readonly detail: string; readonly onContinue: () => void };
-  /** Start a game in Learn mode from its tile. */
-  readonly onLearn?: (id: GameId) => void;
 }
 
 export function WelcomeModal({
@@ -48,7 +46,6 @@ export function WelcomeModal({
   remoteName,
   onChangeRemoteName,
   resume,
-  onLearn,
 }: WelcomeModalProps) {
   const [stage, setStage] = useState<'picker' | 'intro'>(initialGameId ? 'intro' : 'picker');
   const [selected, setSelected] = useState<GameId>(initialGameId ?? 'sloppySeconds');
@@ -91,7 +88,6 @@ export function WelcomeModal({
       friends={friends}
       {...(onPlayOnline ? { onChooseFriends: setFriends } : {})}
       {...(resume ? { resume } : {})}
-      {...(onLearn ? { onLearn } : {})}
     />
   );
 }

@@ -19,12 +19,12 @@ import type { GameId } from '../data/gameCatalog.js';
 import type { SeatPosition } from '../data/seatPosition.js';
 import { STRATEGY_META } from '../data/strategyMeta.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
-import { controllerOf, teamOf } from '../../core/types.js';
+import { teamOf } from '../../core/types.js';
 import type { Card, CompletedTrick, GameDef, HandState, SeatIndex, SeatTuple } from '../../core/types.js';
 import { GAMES } from '../../games/index.js';
 import type { SeatPresence } from '../../wire/types.js';
 import { BidBadge } from './BidBadge.js';
-import { BotPanel, PresenceChip, StatText } from './BotPanel.js';
+import { BotPanel, PresenceChip, ScoreTag, StatText } from './BotPanel.js';
 import { GoalBar } from './GoalBar.js';
 import { winningSeat } from '../data/playHints.js';
 import type { Density } from '../data/persistence.js';
@@ -197,10 +197,17 @@ export function Table({
         )}
       </span>
     ) : hasBidding ? (
-      <BidBadge bid={shownBids[s] ?? null} tricks={tricksWon[s]} variant={position === 'west' || position === 'east' ? 'compact' : 'wide'} {...bidFlags(s)} />
-    ) : (
-      <StatText text={seatStat(goal, s)} lit={GAMES[gameId].lowScoreWins ? false : tricksWon[s] > 0} />
+      <span className="t-seat-stat">
+        <BidBadge bid={shownBids[s] ?? null} tricks={tricksWon[s]} variant={position === 'west' || position === 'east' ? 'compact' : 'wide'} {...bidFlags(s)} />
+      </span>
+    ) : sideCounts(seatStat(goal, s)) ? null : (
+      <span className="t-seat-stat">
+        <StatText text={seatStat(goal, s)} lit={GAMES[gameId].lowScoreWins ? false : tricksWon[s] > 0} />
+      </span>
     );
+  // Partners count tricks together: the goal bar and the score column give the
+  // side's count, and a seat's own share of it is not a number anyone plays to.
+  const sideCounts = (stat: string) => GAMES[gameId].partnerships !== undefined && /^\d+ tricks?$/.test(stat);
 
   // Bridge: the exposed dummy sits face-up in its own seat once the opening
   // lead is made. A viewer who IS the dummy already has these cards in the fan.
@@ -224,7 +231,9 @@ export function Table({
 
   const cardButton = (seat: SeatIndex): ReactNode => {
     const l = bidCards?.label(seat) ?? null;
-    if (!bidCards || l === null) return null;
+    // The card explains calls, so it is offered while calls are being made;
+    // afterwards it is a click away on the seat's own card.
+    if (!bidCards || l === null || !auction) return null;
     return (
       <button
         type="button"
@@ -251,7 +260,6 @@ export function Table({
         enabled={viewerIsDeclarer && dummyPlay.enabled}
         viewerIsDeclarer={viewerIsDeclarer}
         inline={seat === seatAt.north}
-        {...(contract ? { declarerName: playerNames[contract.declarer] } : {})}
         {...(viewerIsDeclarer ? { onPlay: dummyPlay.onPlay } : {})}
       />
     ) : null;
@@ -305,8 +313,6 @@ export function Table({
           seat={seatAt.north}
           playerNames={playerNames}
           scores={scores}
-          handCounts={handCounts}
-          tricksWon={tricksWon}
           activeSeat={activeSeat}
           dealer={dealer}
           strategyId={seats[seatAt.north]}
@@ -327,8 +333,6 @@ export function Table({
           seat={seatAt.west}
           playerNames={playerNames}
           scores={scores}
-          handCounts={handCounts}
-          tricksWon={tricksWon}
           activeSeat={activeSeat}
           dealer={dealer}
           strategyId={seats[seatAt.west]}
@@ -355,27 +359,6 @@ export function Table({
           breakStatus={hand.breakStatus}
           lastTrick={lastTrick}
           resolved={resolvedTrick}
-          currentPlayer={
-            hand.phase.kind === 'playing' ? hand.phase.currentPlayer : null
-          }
-          isHumanTurn={
-            hand.phase.kind === 'playing' &&
-            // Bridge: the declarer controls the dummy's turns, so "the viewer
-            // must act" is a controller question, not a currentPlayer one. A
-            // human dummy on the dummy's turn has no move (their bot/partner
-            // declarer plays it); a human declarer DOES act on the dummy's
-            // turn. controllerOf is the identity for every other game.
-            controllerOf(hand, hand.phase.currentPlayer) === viewerSeat &&
-            seats[viewerSeat] === 'human'
-          }
-          currentPlayerAway={
-            // The controller, not the seat on turn: a Bridge dummy's turn is
-            // the declarer's to play, so it is the declarer's absence that
-            // stalls the table.
-            presence !== undefined &&
-            hand.phase.kind === 'playing' &&
-            presence[controllerOf(hand, hand.phase.currentPlayer)] === 'away'
-          }
           gameId={gameId}
           playerNames={playerNames}
           viewerSeat={viewerSeat}
@@ -390,8 +373,6 @@ export function Table({
           seat={seatAt.east}
           playerNames={playerNames}
           scores={scores}
-          handCounts={handCounts}
-          tricksWon={tricksWon}
           activeSeat={activeSeat}
           dealer={dealer}
           strategyId={seats[seatAt.east]}
@@ -448,7 +429,9 @@ export function Table({
         {cardButton(seatAt.south)}
         {/* A spectator's south seat is somebody else's: show its presence too. */}
         {presence !== undefined && <PresenceChip presence={presence[seatAt.south]} />}
-        <span className="ml-2">{statFor(seatAt.south, 'south')}</span>
+        {statFor(seatAt.south, 'south')}
+        {/* Drawn only by the looks that keep the match score at the seats (looks.css). */}
+        <ScoreTag score={scores[seatAt.south]} />
       </div>
     </section>
     {openSeat !== null && (
@@ -487,8 +470,6 @@ function SeatSlot({
   seat,
   playerNames,
   scores,
-  handCounts,
-  tricksWon,
   activeSeat,
   dealer,
   strategyId,
@@ -512,8 +493,6 @@ function SeatSlot({
   readonly seat: SeatIndex;
   readonly playerNames: readonly [string, string, string, string];
   readonly scores: readonly [number, number, number, number];
-  readonly handCounts: readonly [number, number, number, number];
-  readonly tricksWon: readonly [number, number, number, number];
   readonly activeSeat: SeatIndex | null;
   readonly dealer: SeatIndex;
   readonly strategyId: string;
@@ -531,8 +510,6 @@ function SeatSlot({
       <BotPanel
         name={playerNames[seat]}
         score={scores[seat]}
-        handCount={handCounts[seat]}
-        tricksWon={tricksWon[seat]}
         isActive={activeSeat === seat}
         isDealer={dealer === seat}
         seatLabel={SEAT_LABEL[position]}

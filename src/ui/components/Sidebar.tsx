@@ -5,6 +5,7 @@
 import { Suspense, lazy, type ReactNode } from 'react';
 import { matchShape } from '../../core/engine.js';
 import { handNoun } from '../data/handNoun.js';
+import { formatScore } from '../data/formatScore.js';
 import type { BiddingAgreements, GameDef, HandState, MatchState, SeatIndex } from '../../core/types.js';
 import { playingSeats } from '../../core/types.js';
 import { scoreboardKind, type GameId } from '../data/gameCatalog.js';
@@ -75,11 +76,18 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           {...(agreements ? { agreements } : {})}
           {...(def.auction?.describeBid ? { describeBid: def.auction.describeBid } : {})}
           {...(def.auction?.bidLabel ? { bidLabel: def.auction.bidLabel } : {})}
-          {...(def.auction?.contractLabel ? { contractLabel: def.auction.contractLabel } : {})}
         />
       )}
       {def.auction == null && board === 'tricks' && (
-        <TricksBoard state={hand} playerNames={playerNames} cumulativeScores={scores} seats={playingSeats(def)} />
+        <TricksBoard
+          state={hand}
+          playerNames={playerNames}
+          cumulativeScores={scores}
+          seats={playingSeats(def)}
+          viewerSeat={viewerSeat}
+          bids={def.bidding !== undefined || hand.bids.some((b) => b !== null)}
+          atSeats={def.bidding !== undefined || def.partnerships === undefined}
+        />
       )}
       {board === 'suits' && (
         <>
@@ -92,6 +100,18 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       )}
       {bags && def.partnerships && <BagsBadge bags={bags} partnerships={def.partnerships} playerNames={playerNames} />}
       {def.vulnerabilityForBoard && hand.vulnerability && def.auction == null && <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />}
+      {/* An auction game's panels carry no match score (it stood on the seat plates): one line for it here. */}
+      {def.auction != null && (
+        <div className="t-col-score px-3 text-sm" role="group" aria-label="Match score" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+          Score
+          {(def.partnerships ?? playingSeats(def).map((s) => [s] as const)).map((side) => (
+            <span key={side[0]} className="ml-2">
+              {side.map((s) => playerNames[s]).join(' & ')}{' '}
+              <span style={{ color: 'var(--t-text)', fontWeight: 600 }}>{formatScore(scores[side[0]!]!)}</span>
+            </span>
+          ))}
+        </div>
+      )}
       <MatchBadge
         handNumber={hand.handNumber}
         targetScore={match.targetScore}

@@ -49,7 +49,10 @@ function summary(tricks: number, before: SeatTuple<number>) {
     Array.from(screen.getByText(label, { selector: 'div' }).parentElement!.children)
       .slice(1)
       .map((d) => d.textContent);
-  return { hand: row('hand'), match: row('match') };
+  // The match totals are said once, on the race bars (a side each); there is no "match" row under them.
+  expect(screen.queryByText('match', { selector: 'div' })).toBeNull();
+  const race = screen.getByRole('group', { name: /^Race to \d+$/ });
+  return { hand: row('hand'), match: Array.from(race.querySelectorAll('strong')).map((n) => n.textContent) };
 }
 
 describe('Five Hundred hand summary', () => {
@@ -84,14 +87,14 @@ describe('Five Hundred hand summary', () => {
     expect(screen.getByText(/4 of 10 tricks: declarers -200, defenders 60/)).toBeTruthy();
     expect(screen.queryByText(/stop at 490/)).toBeNull();
     expect(rows.hand).toEqual(['60', '-200', '60', '-200']);
-    expect(rows.match).toEqual(['160', '-100', '160', '-100']);
+    expect(rows.match).toEqual(['160', '-100']);
   });
 
-  it('the cap: the note says what counted, and the hand row agrees with the match row', () => {
+  it('the cap: the note says what counted, and the hand row agrees with the match totals', () => {
     const rows = summary(4, [450, 320, 450, 320]);
     expect(screen.getByText(/stop at 490: only a made bid wins, so only 40 counts/)).toBeTruthy();
     expect(rows.hand).toEqual(['40', '-200', '40', '-200']);
-    expect(rows.match).toEqual(['490', '120', '490', '120']);
+    expect(rows.match).toEqual(['490', '120']);
   });
 
   it('already at 490, none of the trick points count', () => {

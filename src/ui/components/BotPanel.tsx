@@ -1,4 +1,4 @@
-// Per-seat panel: a compact pod with the seat's name, the cards it holds,
+// Per-seat panel: a compact pod with the seat's name,
 // its one number, and (when present) a speech bubble. North lays out in one
 // row; West and East stack two short rows beside the trick. Below 768 px the
 // card count and the match score drop out (`.t-hide-phone`): West and East sit
@@ -13,8 +13,6 @@ import { formatScore } from '../data/formatScore.js';
 export interface BotPanelProps {
   readonly name: string;
   readonly score: number;
-  readonly handCount: number;
-  readonly tricksWon: number;
   readonly isActive: boolean;
   readonly isDealer: boolean;
   readonly seatLabel?: string;
@@ -22,7 +20,8 @@ export interface BotPanelProps {
   readonly strategyShort?: string;
   /**
    * The seat's one number this hand (3.1 redesign "each number once"): a bid badge in
-   * exact-bid games, points in Hearts, tricks otherwise. Absent: tricks.
+   * exact-bid games, points in Hearts, tricks otherwise. Absent where partners
+   * count tricks together: the side's count is on the goal bar.
    */
   readonly stat?: ReactNode;
   readonly position: SeatPosition;
@@ -70,8 +69,6 @@ export function BotPanel(props: BotPanelProps) {
 function VerticalPanel({
   name,
   score,
-  handCount,
-  tricksWon,
   isActive,
   isDealer,
   seatLabel,
@@ -104,11 +101,9 @@ function VerticalPanel({
           <SeatName name={name} onOpen={onOpen} />
         </span>
         {isDealer && <DealerChip />}
-        {isActive && <ActiveDot />}
       </div>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        {exposed === undefined && <CardsLeft count={handCount} />}
-        {stat ?? <TrickCount value={tricksWon} />}
+        {stat}
         {cardButton}
         {presence !== undefined && <PresenceChip presence={presence} />}
         {out && <OutChip />}
@@ -129,8 +124,6 @@ function VerticalPanel({
 function HorizontalPanel({
   name,
   score,
-  handCount,
-  tricksWon,
   isActive,
   isDealer,
   seatLabel,
@@ -164,11 +157,9 @@ function HorizontalPanel({
             <SeatName name={name} onOpen={onOpen} />
           </span>
           {isDealer && <DealerChip />}
-          {isActive && <ActiveDot />}
-        </div>
+          </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {exposed === undefined && <CardsLeft count={handCount} />}
-          {stat ?? <TrickCount value={tricksWon} />}
+            {stat}
           {cardButton}
           {presence !== undefined && <PresenceChip presence={presence} />}
           {out && <OutChip />}
@@ -227,7 +218,7 @@ function OutChip() {
 }
 
 /** The seat's match score: small and labelled, so a bare "0" is never mistaken for tricks (3.1 redesign). */
-function ScoreTag({ score }: { score: number }) {
+export function ScoreTag({ score }: { score: number }) {
   return (
     <span
       className="t-score-tag whitespace-nowrap text-sm leading-none"
@@ -293,41 +284,6 @@ function DealerChip() {
       D
     </span>
   );
-}
-
-function ActiveDot() {
-  return (
-    <span
-      className="animate-pulse text-xs leading-none"
-      style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif' }}
-    >
-      ◆
-    </span>
-  );
-}
-
-/** The cards a seat still holds: one card back with the count on it (it was a stack of thirteen slivers). */
-function CardsLeft({ count }: { count: number }) {
-  return (
-    <span
-      className="t-cards-left t-hide-phone inline-flex h-8 w-6 shrink-0 items-center justify-center rounded-sm text-sm font-semibold leading-none"
-      role="img"
-      aria-label={`${count} card${count === 1 ? '' : 's'} in hand`}
-      title="Cards in hand"
-      style={{
-        background: 'linear-gradient(135deg, #1b2542, #0a0e1a)',
-        border: '1px solid #3a4870',
-        color: '#d8cfb8',
-        fontFamily: 'Outfit, sans-serif',
-      }}
-    >
-      {count}
-    </span>
-  );
-}
-
-function TrickCount({ value }: { value: number }) {
-  return <StatText text={`${value} trick${value === 1 ? '' : 's'}`} lit={value > 0} />;
 }
 
 /** A seat's one number, in words ("2 tricks", "5 pts"): readable at a glance, not a tracked-caps label. */

@@ -35,7 +35,9 @@ describe('the home screen', () => {
     render(<WelcomeModal onBegin={() => {}} />);
     const games = screen.getByRole('region', { name: 'Games' });
     expect(within(games).getAllByRole('group').length).toBe(GAME_ORDER.length + 1); // + the chip row
-    expect(games.querySelectorAll('.t-emblem').length).toBe(GAME_ORDER.length); // every game has its card
+    // A tile is type alone: one button (the game), no emblem and no second "Learn" button.
+    expect(within(games).getByRole('group', { name: 'Hearts' }).querySelectorAll('button').length).toBe(1);
+    expect(within(games).getByRole('group', { name: 'Whist' }).textContent).toContain('· 1742');
     fireEvent.click(screen.getByRole('button', { name: 'Partners' }));
     fireEvent.click(screen.getByRole('button', { name: 'No partners' }));
     expect(screen.getByRole('button', { name: 'Partners' }).getAttribute('aria-pressed')).toBe('false');
@@ -46,14 +48,10 @@ describe('the home screen', () => {
     expect(within(games).getByRole('group', { name: 'Hearts' })).toBeTruthy();
   });
 
-  it('shows Continue for a match in progress and Learn starts a game in Learn mode', () => {
+  it('shows Continue for a match in progress', () => {
     const onContinue = vi.fn();
-    const onLearn = vi.fn();
-    render(<WelcomeModal onBegin={() => {}} onLearn={onLearn} resume={{ title: 'Continue Whist', detail: 'Hand 3 · your score 4', onContinue }} />);
+    render(<WelcomeModal onBegin={() => {}} resume={{ title: 'Continue Whist', detail: 'Hand 3 · your score 4', onContinue }} />);
     fireEvent.click(screen.getByRole('button', { name: /Continue Whist/ }));
     expect(onContinue).toHaveBeenCalled();
-    const hearts = screen.getByRole('group', { name: 'Hearts' });
-    fireEvent.click(within(hearts).getByRole('button', { name: 'Learn mode' }));
-    expect(onLearn).toHaveBeenCalledWith('hearts');
   });
 });
