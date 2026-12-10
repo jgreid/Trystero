@@ -22,6 +22,10 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
   won), blank until you finish one. `data/rivals.ts` keeps it beside the
   rivals' records (`mine` in `trystero:rivals:v1`, `ownRecord`), counted where
   those are: a finished match with exactly one human.
+- Fix: the bid box now waits for the auction climb's chunk (one Suspense in
+  `Table.tsx`; a failed fetch shows the box alone). On a slow connection the
+  climb arrived after the box and pushed Pass sideways or down, which is what
+  the e2e "Theatre on an iPad: pointing at Pass does not move it" caught in CI.
 - Tests: `tests/ui/home.test.tsx` (the index: order, cells, record, select),
   `tests/ui/rivals.test.ts` (won, lost, tied, partner's win, hot-seat ignored).
 

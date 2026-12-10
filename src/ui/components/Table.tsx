@@ -13,7 +13,8 @@
 // useRemoteMatch's reconstructed HandState) without coupling to local-mode
 // useMatch internals.
 
-import { Suspense, lazy, useState, type ReactNode } from 'react';
+import type { AuctionClimbProps } from './AuctionClimb.js';
+import { Suspense, lazy, useState, type ComponentType, type ReactNode } from 'react';
 import { seatCardFacts } from '../data/seatCard.js';
 import type { GameId } from '../data/gameCatalog.js';
 import type { SeatPosition } from '../data/seatPosition.js';
@@ -37,8 +38,11 @@ import { TrickArea } from './TrickArea.js';
 
 // Suits a seat has shown out of: a memory aid, lazy with the pack map.
 const SeatVoids = lazy(() => import('./SeatVoids.js'));
-// The auction as a climb: only an auction game's table draws it.
-const AuctionClimb = lazy(() => import('./AuctionClimb.js'));
+// The auction as a climb: only an auction game's table draws it. The bid box
+// waits for it (same Suspense), so the climb never arrives late and pushes
+// the Pass button out from under a finger; if the chunk cannot be fetched the
+// box shows without it.
+const AuctionClimb = lazy<ComponentType<AuctionClimbProps>>(() => import('./AuctionClimb.js').catch(() => ({ default: () => null })));
 const SeatCardModal = lazy(() => import('./SeatCardModal.js').then((m) => ({ default: m.SeatCardModal })));
 
 const SEAT_LABEL: Record<SeatPosition, string> = {
@@ -379,8 +383,8 @@ export function Table({
                 partnerships={pairs}
                 bidLabel={GAMES[gameId].auction?.bidLabel}
               />
+              {decision}
             </Suspense>
-            {decision}
           </div>
         ) : decision != null ? (
           <div className="flex h-full items-center justify-center">{decision}</div>

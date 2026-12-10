@@ -16,7 +16,7 @@ import { teamOf } from '../../core/types.js';
 import { auctionClimb } from '../data/auctionClimb.js';
 import type { BidLabel } from '../data/auctionLedger.js';
 
-interface AuctionClimbProps {
+export interface AuctionClimbProps {
   readonly calls: readonly SeatedCall[];
   readonly toCall: SeatIndex | null;
   readonly viewerSeat: SeatIndex;
