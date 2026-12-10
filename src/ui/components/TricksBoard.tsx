@@ -1,10 +1,14 @@
-// Tricks-board scoreboard variant. Used by Whist, Oh Hell, Wizard (Sprint 2
-// expands this with the bid-tension summary). Port of
-// artifact/trystero.jsx:3821-3938.
+// The score column's table for trick-count games (Whist, Oh Hell, Wizard,
+// Spades): one row a seat, the match score, and this hand's bid and tricks.
 //
-// Sprint 1: tricks won this hand + trump indicator. No bid columns yet.
+// Each number once (docs/DESIGN_ETHOS.md): where the seats on the felt carry
+// the bid and the tricks (`atSeats`), the wide column shows the score alone
+// and those cells are `t-at-seat`; the Ledger look turns that round (figures
+// in the table, names on the felt), and a phone's score sheet shows it all.
+// Trump is the goal bar's to say; only a turned card that is not trump's own
+// mark is named here.
 
-import type { HandState, SeatIndex, Trump } from '../../core/types.js';
+import type { HandState, SeatIndex } from '../../core/types.js';
 import { IS_RED, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
 import { formatScore } from '../data/formatScore.js';
 import { tricksWonBySeat } from '../data/tableCounts.js';
@@ -15,46 +19,48 @@ interface TricksBoardProps {
   readonly cumulativeScores: readonly [number, number, number, number];
   /** The seats at the table (Ninety-Nine leaves seat 3 empty). Default all four. */
   readonly seats?: readonly SeatIndex[];
+  /** The seats on the felt show each bid and trick count (every game but plain partnership tricks). */
+  readonly atSeats?: boolean;
+  /** The game has per-seat bids: a Bid column. A hidden bid reads "?". */
+  readonly viewerSeat?: SeatIndex;
+  readonly bids?: boolean;
 }
 
 const ALL_SEATS: readonly SeatIndex[] = [0, 1, 2, 3];
 
-export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_SEATS }: TricksBoardProps) {
+export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_SEATS, atSeats = false, bids = false, viewerSeat = 0 }: TricksBoardProps) {
   const tricks = tricksWonBySeat(state);
+  const dup = atSeats ? ' t-at-seat' : '';
+  const bidOf = (seat: SeatIndex): string => {
+    const b = state.bids[seat] ?? null;
+    if (state.hiddenBids?.[seat] === true && seat !== viewerSeat) return '?';
+    return b === null ? '–' : String(b);
+  };
 
   return (
     <div
-      className="rounded-xl p-3"
+      className="t-scores rounded-xl p-3"
       style={{
         background: 'var(--t-panel)',
         border: '1px solid rgba(201,169,97,0.28)',
         boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
       }}
     >
-      <div
-        className="mb-1 flex items-baseline justify-between border-b pb-1"
-        style={{ borderColor: 'var(--t-border-mid)' }}
-      >
-        <div
-          className="text-xs font-semibold uppercase tracking-widest"
-          style={{
-            color: 'var(--t-gold-bright)',
-            fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.08em',
-          }}
-        >
-          tricks
+      {state.trump.flippedCard && (
+        <div className="mb-1 text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+          Turned card {rankLabel(state.trump.flippedCard)}
+          <span style={{ color: IS_RED[state.trump.flippedCard.suit] ? 'var(--t-red)' : 'var(--t-text)' }}>{SUIT_SYM[state.trump.flippedCard.suit]}</span>
         </div>
-        <TrumpReadout trump={state.trump} />
-      </div>
+      )}
       {/* One row a seat: tricks this hand (the number that matters now) and the
           match score, each under its own heading so a bare number is never a guess. */}
       <table className="w-full text-sm" style={{ fontFamily: 'Outfit, sans-serif' }}>
         <thead>
           <tr className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
             <th className="text-left font-normal"><span className="sr-only">Player</span></th>
-            <th className="px-2 text-right font-normal">Tricks</th>
-            <th className="text-right font-normal">Score</th>
+            {bids && <th className={`t-col-bid px-2 text-right font-normal${dup}`}>Bid</th>}
+            <th className={`px-2 text-right font-normal${dup}`}>Tricks</th>
+            <th className="t-col-score text-right font-normal">Score</th>
           </tr>
         </thead>
         <tbody>
@@ -70,7 +76,8 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
               >
                 {playerNames[seat]}
               </td>
-              <td className="px-2 text-right text-lg font-bold" style={{ color: tricks[seat] > 0 ? 'var(--t-gold-bright)' : 'var(--t-text)' }}>
+              {bids && <td className={`t-col-bid px-2 text-right text-lg${dup}`}>{bidOf(seat)}</td>}
+              <td className={`px-2 text-right text-lg font-bold${dup}`} style={{ color: tricks[seat] > 0 ? 'var(--t-gold-bright)' : 'var(--t-text)' }}>
                 {/* One mark a trick: the hand's standing reads as four bars, not four digits. */}
                 <span aria-hidden="true" className="mr-2 inline-flex gap-0.5 align-middle">
                   {Array.from({ length: tricks[seat] }, (_, i) => (
@@ -79,47 +86,13 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
                 </span>
                 {tricks[seat]}
               </td>
-              <td className="text-right" style={{ color: 'var(--t-text-2)' }}>
+              <td className="t-col-score text-right" style={{ color: 'var(--t-text-2)' }}>
                 {formatScore(cumulativeScores[seat])}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-function TrumpReadout({ trump }: { trump: Trump }) {
-  return (
-    <div className="flex items-center gap-1.5 text-xs" style={{ fontFamily: 'Outfit, sans-serif' }}>
-      <span
-        className="uppercase tracking-widest"
-        style={{ color: 'var(--t-text-muted)', letterSpacing: '0.06em' }}
-      >
-        trump
-      </span>
-      <span
-        className="leading-none"
-        style={{
-          fontSize: '1.4rem',
-          color: trump.suit && IS_RED[trump.suit] ? 'var(--t-red)' : 'var(--t-gold-bright)',
-        }}
-      >
-        {trump.suit ? SUIT_SYM[trump.suit] : '—'}
-      </span>
-      {/* The flipped / turned card. Its suit is spelled out only when it is not
-          the trump suit: Euchre's turned card before it is ordered up, or
-          after it is turned down. */}
-      {trump.flippedCard && (
-        <span
-          className="text-xs"
-          style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
-        >
-          ({rankLabel(trump.flippedCard)}
-          {trump.flippedCard.suit === trump.suit ? '' : SUIT_SYM[trump.flippedCard.suit]})
-        </span>
-      )}
     </div>
   );
 }

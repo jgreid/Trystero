@@ -25,11 +25,6 @@ const COMPASS_LETTER: Record<SeatPosition, string> = {
   east: 'E',
 };
 
-const DOUBLING_TAG: Record<Contract['doubling'], string> = {
-  none: '',
-  doubled: ' X',
-  redoubled: ' XX',
-};
 
 interface AuctionLedgerProps {
   readonly calls: readonly SeatedCall[];
@@ -47,8 +42,6 @@ interface AuctionLedgerProps {
   readonly describeBid?: (call: Extract<Call, { kind: 'bid' }>) => string;
   /** The game's own way of printing a bid (Pitch: "3", "Smudge"). */
   readonly bidLabel?: (call: Extract<Call, { kind: 'bid' }>) => string;
-  /** The game's own way of printing the final contract (Bid Whist: "4♠ uptown"). */
-  readonly contractLabel?: (contract: Contract) => string;
 }
 
 /** The amber of an alert (artificial call), readable on both themes. */
@@ -66,7 +59,6 @@ export function AuctionLedger({
   agreements,
   describeBid,
   bidLabel,
-  contractLabel,
 }: AuctionLedgerProps) {
   const columns = auctionColumns(dealer);
   const describeCall = useCallExplainer(!describeBid);
@@ -233,36 +225,13 @@ export function AuctionLedger({
         </div>
       )}
 
-      <div
-        className="mt-2 text-sm font-semibold"
-        style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
-      >
-        {captionFor(calls, contract, complete, toCall, playerNames, bidLabel, contractLabel)}
-      </div>
+      {/* Who calls next and the final contract are the goal bar's and the "?" cell's to say. */}
+      {complete && contract === null && (
+        <div className="mt-2 text-sm font-semibold" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
+          {calls.length > 0 ? 'Passed out: no contract' : 'No auction'}
+        </div>
+      )}
     </section>
   );
 }
 
-function captionFor(
-  calls: readonly SeatedCall[],
-  contract: Contract | null,
-  complete: boolean,
-  toCall: SeatIndex | null,
-  names: readonly [string, string, string, string],
-  bidLabel?: (call: Extract<Call, { kind: 'bid' }>) => string,
-  contractLabel?: (contract: Contract) => string,
-): string {
-  if (!complete) {
-    if (toCall !== null) return `${names[toCall]} to call`;
-    return 'Auction in progress';
-  }
-  if (contract === null) return calls.length > 0 ? 'Passed out — no contract' : 'No auction';
-  const bid = callLabel({
-    kind: 'bid',
-    level: contract.level,
-    strain: contract.strain,
-    ...(contract.misere ? { misere: contract.misere } : {}),
-  }, bidLabel);
-  const text = contractLabel ? contractLabel(contract) : bid.text;
-  return `${bidLabel ? 'Bid' : 'Contract'}: ${text}${DOUBLING_TAG[contract.doubling]} by ${names[contract.declarer]}`;
-}

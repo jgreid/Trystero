@@ -21,8 +21,6 @@ export interface DummyHandProps {
   readonly dummySeat: SeatIndex;
   readonly dummyName: string;
   readonly enabled: boolean;
-  /** Name of the declarer (whose partner the dummy is); shown for provenance. */
-  readonly declarerName?: string;
   /** True when the viewer is the declarer: the dummy is then their partner. */
   readonly viewerIsDeclarer?: boolean;
   readonly onPlay?: (card: Card) => void;
@@ -38,7 +36,6 @@ export function DummyHand({
   dummySeat,
   dummyName,
   enabled,
-  declarerName,
   viewerIsDeclarer = false,
   onPlay,
   inline = false,
@@ -50,11 +47,8 @@ export function DummyHand({
   }, [def, state, enabled, dummySeat]);
   if (cards.length === 0) return null;
   const hasLegal = legalIds !== null && cards.some((c) => legalIds.has(c.id));
-  const subLabel = viewerIsDeclarer
-    ? 'Your partner · you play it'
-    : declarerName !== undefined
-      ? `Declarer ${declarerName}`
-      : 'Declaring side';
+  // Who declares is the goal bar's to say; the label adds only what to do.
+  const subLabel = viewerIsDeclarer ? 'Your partner · you play it' : null;
 
   return (
     <div
@@ -74,12 +68,11 @@ export function DummyHand({
         >
           Dummy · {dummyName}
         </span>
-        <span
-          className="text-xs"
-          style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' }}
-        >
-          {subLabel}
-        </span>
+        {subLabel !== null && (
+          <span className="text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.06em' }}>
+            {subLabel}
+          </span>
+        )}
       </div>
       {ROW_ORDER.map((suit) => {
         const row = cards.filter((c) => c.suit === suit).sort((a, b) => b.rank - a.rank);

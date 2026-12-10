@@ -20,10 +20,15 @@ interface HandPictureProps {
   readonly hand?: HandState;
 }
 
+/** The match is a race to a score, so the picture draws it (and the summary's "match" row stands down). */
+export function hasRace(def: GameDef, match: MatchState): boolean {
+  return def.matchLength !== 'hands' && match.targetScore > 0;
+}
+
 export function HandPicture({ def, result, match, playerNames, seats, viewerSeat, hand }: HandPictureProps) {
   const sides: readonly (readonly SeatIndex[])[] = def.partnerships ?? seats.map((s) => [s]);
   const mine = (s: SeatIndex) => sides.some((side) => side.includes(s) && side.includes(viewerSeat));
-  const target = def.matchLength === 'hands' || match.targetScore <= 0 ? null : match.targetScore;
+  const target = hasRace(def, match) ? match.targetScore : null;
   const tricks = hand?.completedTricks ?? [];
   const won = tricks.filter((t) => mine(t.winner)).length;
   return (
@@ -70,8 +75,8 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
                 <div className="flex items-baseline justify-between gap-3 text-sm" style={{ color: tone }}>
                   <span className="truncate font-semibold">{side.map((s) => playerNames[s]).join(' & ')}</span>
                   <span className="whitespace-nowrap">
-                    <span style={{ color: gain < 0 ? 'var(--t-red)' : tone }}>{gain >= 0 ? `+${formatScore(gain)}` : formatScore(gain)}</span>
-                    <strong className="ml-2 text-xl">{formatScore(total)}</strong>
+                    {/* This hand's gain is the bright end of the bar, and a figure in the "hand" row below. */}
+                    <strong className="text-xl">{formatScore(total)}</strong>
                     <span style={{ color: 'var(--t-text-muted)' }}> / {target}</span>
                   </span>
                 </div>

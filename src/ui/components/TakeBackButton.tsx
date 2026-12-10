@@ -11,7 +11,8 @@
 //   table with friends (RemoteTakeBack): "Take back · N left".
 
 /** The slip's place: `.t-fan-dock` is sticky, so it is the containing block. */
-export const TAKE_BACK_SLIP = 'absolute right-2 bottom-full z-10 mb-1.5';
+// From lg up the dock runs under the score column too, so the slip keeps to the felt's own (left) corner.
+export const TAKE_BACK_SLIP = 'absolute right-2 bottom-full z-10 mb-1.5 lg:left-2 lg:right-auto';
 export const TAKE_BACK_PILL = 't-hover-text min-h-11 rounded-full px-4 text-sm font-semibold';
 export const TAKE_BACK_STYLE = {
   background: 'var(--t-bg)',

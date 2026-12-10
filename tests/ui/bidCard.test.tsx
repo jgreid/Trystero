@@ -108,12 +108,12 @@ describe('which seats show a card', () => {
 describe('ContractBoard', () => {
   const names = ['You', 'Pökler', 'Cyprian', 'Frenesi'] as const;
   const dealt = (): HandState => dealHand(bridge, makeMatch(bridge), mulberry32(1));
-  it('during the auction: dealer and each side’s vulnerability', () => {
+  it('during the auction: one line of vulnerability, marked as the goal bar’s to say on a wide screen', () => {
     const hand = { ...dealt(), vulnerability: { ns: false, ew: true } };
-    render(<ContractBoard state={hand} playerNames={names} viewerSeat={0} />);
-    expect(screen.getByText(/^Dealer:/)).toBeTruthy();
-    expect(screen.getByLabelText('Your side not vulnerable')).toBeTruthy();
-    expect(screen.getByLabelText('Opponents vulnerable')).toBeTruthy();
+    const { container } = render(<ContractBoard state={hand} playerNames={names} viewerSeat={0} />);
+    expect(screen.getByText('Opponents vulnerable')).toBeTruthy();
+    expect(screen.queryByText(/^Dealer:/)).toBeNull(); // the seats and the auction mark the dealer
+    expect(container.querySelector('section.t-in-bar')).toBeTruthy();
   });
   it('during play: the contract, tricks to make and to set, by side', () => {
     const base = dealt();
@@ -129,7 +129,9 @@ describe('ContractBoard', () => {
     };
     render(<ContractBoard state={hand} playerNames={names} viewerSeat={0} />);
     expect(screen.getByText(/4♥/)).toBeTruthy();
-    expect(screen.getByText(/Pökler declares · 10 tricks to make/)).toBeTruthy();
+    expect(screen.getByText(/by Pökler \(W\)/)).toBeTruthy();
+    expect(screen.getAllByText(/to make|to set/).map((n) => n.textContent)).toEqual(['to set', 'to make']); // one row a side, said once
+    expect(screen.getByText('Your side vulnerable').className).toContain('t-in-bar');
     expect(screen.getByText('/10')).toBeTruthy(); // declarers need 10
     expect(screen.getByText('/4')).toBeTruthy(); // defenders need 4 to set
   });

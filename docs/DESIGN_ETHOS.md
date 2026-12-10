@@ -16,7 +16,7 @@ A player glancing at the table needs seven things, in this order:
 3. Whose turn it is.
 4. What I am trying to do this hand, and how it is going.
 5. Trump.
-6. Each seat's one number (its bid or its tricks) and how many cards it holds.
+6. Each seat's one number (its bid or its tricks).
 7. Everything else (the auction, the score sheet, statistics, rules), on
    demand.
 
@@ -34,8 +34,8 @@ card table:
   around the frame, a shadow under both: none of it is data. Every border,
   fill and shadow has to earn its place or go.
 - **Chartjunk.** Thirteen stacked slivers to say "13 cards" is a duck: a
-  picture pretending to be a number. One card back with the number on it says
-  the same in a tenth of the space.
+  picture pretending to be a number. And the number itself is the same at every
+  seat and already in "trick 6 / 13", so it is not drawn at all.
 - **1 + 1 = 3.** Two boxes side by side make a third thing, the gap between
   them, and the eye reads it. A screen of boxed panels is mostly gaps. Separate
   with whitespace and, where that is not enough, one hairline.
@@ -112,9 +112,39 @@ apart, structure wins on the table and voice wins in the words.
 10. The deep dive is always one glance or one click away, and never on top of
     the cards.
 
+## Each thing once (the 2026-12-10 clutter pass)
+
+Rule 7 was applied to every screen. What it settled:
+
+- **The turn** is said by the goal bar and shown by the lit seat. The felt
+  does not say it again, and the lit seat has no second mark.
+- **Trump** is the goal bar's. The score column names only a turned card.
+- **A seat** carries its name, the dealer's mark and its one number. Not the
+  cards it holds (the same at every seat), and not its own share of tricks
+  where partners count together (the side's count is on the goal bar).
+- **A bid card** is offered on the seats while calls are being made;
+  afterwards it is on the seat's own card.
+- **The contract, the declarer and vulnerability** are the goal bar's on a
+  wide screen; the column keeps the two sides' tricks. A phone's score sheet
+  still shows them all, since the sheet covers the bar.
+- **The match score** has one home on a wide screen, and which one is the
+  look's choice (below).
+- **A rule** that does not change (ten bags cost 100, a keyboard shortcut) is
+  a tooltip, not a standing sentence.
+- **The home screen** is type: a tile is the game, its tagline and its
+  traits. No emblem (it said nothing the name does not) and no "Learn" on
+  every tile (each game asks once, at its first deal).
+- **The hand summary** gives each total once, on its race bar.
+- Nothing is drawn under the cards: no watermark on the felt in any look.
+
 ## The three takes
 
-All three share the one-screen layout and the compact seats. Each is a room of
+All three share the one-screen layout and the compact seats, and each answers
+"where do the figures live" its own way: Parlor puts this hand's number at
+the seat and the match score in the column; Ledger puts every figure in one
+ruled table and leaves names and cards on the page; Compass stands every
+figure at its seat and keeps the column for the auction and the tricks
+played; Theatre has no column, so the seats carry it all. Each is a room of
 its own: a look owns its palette (it resets the theme tokens, so the Night and
 Light themes apply to Parlor only), its typeface and its ornament.
 
@@ -131,8 +161,7 @@ Light themes apply to Parlor only), its typeface and its ornament.
   is a paper block with a blue shadow. The hand runs the full width of the
   window on a wide screen.
 - **Theatre** (the card parlor after hours). Oxblood walls with a damask and a
-  lamp, green baize in a brass and mahogany rail with the muted post horn in
-  the cloth, a marquee of bulbs round the goal, brass plaques for the seats
+  lamp, green baize in a brass and mahogany rail, a marquee of bulbs round the goal, brass plaques for the seats
   (the one to act is lit) and the hand on the rail. On a wide screen the log
   waits behind a "Scores" button as a drawer and all type is a size up; each
   seat keeps its match score, since the log is not in view.

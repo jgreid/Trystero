@@ -42,7 +42,10 @@ export function GoalBar({ line, trick, compact = false, won, tricks = 0 }: GoalB
           <h2 className="m-0 text-base font-semibold leading-tight sm:text-xl xl:text-2xl" style={{ color: 'var(--t-text)' }}>
             {title}
           </h2>
-          {progress !== null && progress.need > 0 && <Pips have={progress.have} need={progress.need} />}
+          {progress !== null && progress.need > 0 && (
+            // Where the sentence already gives the count ("bid 4 · have 2") the pips stand alone.
+            <Pips have={progress.have} need={progress.need} figure={!new RegExp(`\\bha(ve|s) ${progress.have}\\b`).test(title)} />
+          )}
           {won && tricks > 0 && <Spark won={won} tricks={tricks} />}
           {moment && (
             // key: the chip re-mounts (and replays its entrance) when the moment changes.
@@ -115,7 +118,7 @@ function Spark({ won, tricks }: { readonly won: readonly boolean[]; readonly tri
 }
 
 /** Tricks toward a target: filled pips for tricks taken, then the count in words for screen readers. */
-function Pips({ have, need }: { readonly have: number; readonly need: number }) {
+function Pips({ have, need, figure }: { readonly have: number; readonly need: number; readonly figure: boolean }) {
   const shown = Math.min(need, 13);
   return (
     <span className="t-goal-pips flex items-center gap-1.5" role="img" aria-label={`${have} of ${need} tricks`}>
@@ -132,9 +135,11 @@ function Pips({ have, need }: { readonly have: number; readonly need: number }) 
           />
         ))}
       </span>
-      <span className="text-base font-semibold" style={{ color: have >= need ? 'var(--t-gold-bright)' : 'var(--t-text-2)' }} aria-hidden="true">
-        {have}/{need}
-      </span>
+      {figure && (
+        <span className="text-base font-semibold" style={{ color: have >= need ? 'var(--t-gold-bright)' : 'var(--t-text-2)' }} aria-hidden="true">
+          {have}/{need}
+        </span>
+      )}
     </span>
   );
 }

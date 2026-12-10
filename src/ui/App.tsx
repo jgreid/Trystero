@@ -45,7 +45,6 @@ import { dimReason } from './data/playHints.js';
 import { TakeBackButton } from './components/TakeBackButton.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
 import { useReplayRecorder } from './hooks/useReplayRecorder.js';
-import { ShortcutsHint } from './components/ShortcutsHint.js';
 import { StatsPanel } from './components/StatsPanel.js';
 import { Table } from './components/Table.js';
 import { WelcomeModal } from './components/WelcomeModal.js';
@@ -663,8 +662,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
       announcement={announcement}
       header={
         <Header gameName={def.name}>
-          <HeaderButton onClick={() => setWelcomeOpen(true)} short="Games">Change game</HeaderButton>
-          <HeaderButton onClick={() => setSettingsOpen(true)}>Settings</HeaderButton>
+          <HeaderButton onClick={() => setWelcomeOpen(true)} short="Games" keys="?">Change game</HeaderButton>
+          <HeaderButton onClick={() => setSettingsOpen(true)} keys=",">Settings</HeaderButton>
         </Header>
       }
       banners={
@@ -796,9 +795,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             viewerSeat={viewerSeat}
             className="space-y-3"
             agreements={agreements}
-          >
-            <ShortcutsHint />
-          </Sidebar>
+          />
           <StatsPanel
             handHistory={log}
             strategies={settings.seats}
@@ -822,7 +819,6 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           currentGameId={gameId}
           matchInProgress={isMatchInProgress(match, hand)}
           onBegin={(id, length) => beginGame(id, undefined, length)}
-          onLearn={(id) => beginGame(id, 'learn')}
           {...(isMatchInProgress(match, hand)
             ? {
                 resume: {

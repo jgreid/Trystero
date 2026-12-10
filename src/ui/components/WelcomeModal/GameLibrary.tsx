@@ -1,48 +1,20 @@
 // The home screen's game library (3.1 redesign step 5): filter chips (partners,
-// bidding, quick, three players) over the game tiles. Each tile names the
-// game, its era and tagline, and one line of traits ("4 players · partners ·
-// bidding · quick"); beside it a "Learn" button starts the game in Learn mode.
+// bidding, quick, three players) over the game tiles. Each tile is three lines
+// of type: the game, its tagline, and its traits and era ("4 players ·
+// partners · bidding · quick · 1742"). Nothing else: the emblem cards said
+// nothing the name does not, and a "Learn" button on every tile repeated the
+// one question each game asks on its first deal (NewToGame).
 
 import { useState } from 'react';
 import { GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
 import { FILTERS, OPPOSITE, type FilterId, gameTraits, passesFilters, traitLine } from '../../data/gameFilters.js';
 
-/**
- * Each game's emblem: a card from it, drawn as a small card on its tile,
- * so twenty tiles of text become twenty things to recognise (Hearts its heart,
- * Euchre its bower, Ninety-Nine its number). Red when it shows a red suit.
- */
-const EMBLEM: Readonly<Record<GameId, string>> = {
-  sloppySeconds: '2♣',
-  whist: 'A♦',
-  cutthroatWhist: 'K♣',
-  ohHell: '0',
-  hearts: '♥',
-  wizard: '★',
-  diminishingWhist: '7♥',
-  spades: 'A♠',
-  bridge: 'NT',
-  bridgeImps: '±',
-  euchre: 'J♣',
-  knockoutWhist: '✕',
-  ninetyNine: '99',
-  fiveHundred: '500',
-  blackMaria: 'Q♠',
-  romanianWhist: '8♦',
-  contractWhist: '♣',
-  pitch: '2♠',
-  bidWhist: 'JK',
-  pinochle: 'J♦',
-};
-
 export function GameLibrary({
   friends,
   onSelect,
-  onLearn,
 }: {
   readonly friends: boolean;
   readonly onSelect: (id: GameId) => void;
-  readonly onLearn?: (id: GameId) => void;
 }) {
   const [on, setOn] = useState<ReadonlySet<FilterId>>(new Set());
   const toggle = (f: FilterId) =>
@@ -66,7 +38,7 @@ export function GameLibrary({
           {friends ? 'Pick a game to play with friends' : 'Pick a game'}
         </h2>
         <span className="text-xs" style={{ color: 'var(--t-text-muted)' }} aria-live="polite">
-          {on.size > 0 ? `${shown.length} of ${GAME_ORDER.length}` : `${GAME_ORDER.length} games`}
+          {on.size > 0 && `${shown.length} of ${GAME_ORDER.length}`}
         </span>
       </div>
       <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter games">
@@ -119,50 +91,21 @@ export function GameLibrary({
               className="flex items-stretch overflow-hidden rounded-sm"
               style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-mid)' }}
             >
-              <button type="button" onClick={() => onSelect(id)} className="t-hover-tile flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left">
+              <button type="button" onClick={() => onSelect(id)} className="t-hover-tile min-w-0 flex-1 px-3 py-2.5 text-left">
                 <span
-                  aria-hidden="true"
-                  className="t-emblem flex h-14 w-10 shrink-0 items-center justify-center rounded text-base font-bold"
-                  style={{ background: '#f4ede0', color: /[♥♦]/.test(EMBLEM[id]) ? '#8b1a1a' : '#1a1a1a', fontFamily: 'Outfit, sans-serif', boxShadow: '0 2px 6px rgba(0,0,0,0.45)' }}
+                  className="block"
+                  style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: '1.5rem', fontWeight: 600, color: 'var(--t-text)', lineHeight: 1.1 }}
                 >
-                  {EMBLEM[id]}
+                  {c.def.name}
                 </span>
-                <span className="min-w-0 flex-1">
-                <span className="flex items-baseline justify-between gap-2">
-                  <span
-                    style={{
-                      fontFamily: 'Cormorant Garamond, serif',
-                      fontStyle: 'italic',
-                      fontSize: '1.4rem',
-                      fontWeight: 600,
-                      color: 'var(--t-text)',
-                      lineHeight: 1.1,
-                    }}
-                  >
-                    {c.def.name}
-                  </span>
-                  <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.875rem', color: 'var(--t-text-muted)' }}>{c.era}</span>
-                </span>
-                <span className="mt-1 block text-xs" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-3)' }}>
+                <span className="mt-1 block text-sm" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-2)' }}>
                   {c.tagline}
                 </span>
-                <span className="mt-1 block text-xs" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-muted)' }}>
+                <span className="mt-0.5 block text-xs" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-muted)' }}>
                   {traitLine(gameTraits(id, c.def))}
-                </span>
+                  {/\d/.test(c.era) && ` · ${c.era}`}
                 </span>
               </button>
-              {onLearn && (
-                <button
-                  type="button"
-                  onClick={() => onLearn(id)}
-                  aria-label="Learn mode"
-                  title="Start in Learn mode: the table explains itself as you play"
-                  className="t-hover-fill shrink-0 border-l px-3 text-xs font-semibold"
-                  style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
-                >
-                  Learn
-                </button>
-              )}
             </div>
           );
         })}

@@ -297,9 +297,9 @@ test('match end: a one-point match ends after the first hand and names the winne
   await expect(summary).toHaveAccessibleName('Match complete');
   await expect(summary.getByText(/^match complete$/i)).toBeVisible();
 
-  const heading = summary.getByText(/^✦ /);
+  const heading = summary.getByText(/ (?:wins|win|tie)$/);
   await expect(heading).toBeVisible();
-  const text = (await heading.innerText()).replace(/^✦\s*/, '');
+  const text = await heading.innerText();
   const named = /^(.+?) (?:wins|win|tie)$/.exec(text);
   expect(named, `winner heading: "${text}"`).not.toBeNull();
   // Every name in the heading is one of the four players at the table.

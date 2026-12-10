@@ -81,9 +81,7 @@ html[data-look='ledger'] {
   .t-pod { border-top: 1px solid var(--t-border-mid) !important; font-variant-caps: small-caps; letter-spacing: 0.03em; }
   .t-pod[data-active] { border-top: 3px solid var(--t-gold-bright) !important; }
   .t-seat-chip { background: none !important; border: 0 !important; padding: 0 !important; font-variant-caps: small-caps; }
-  .t-cards-left { background: none !important; border: 0 !important; }
   .t-fan { border-top: 1px solid var(--t-text) !important; }
-  .t-score-tag, .t-keys { display: none; }
   :is(.t-log, .t-log-sheet) .rounded-xl { padding-inline: 0 !important; border-top: 1px solid var(--t-border-mid) !important; }
   :is(.t-log, .t-log-sheet) :is(h3, h4, summary) { font-variant-caps: small-caps; letter-spacing: 0.06em; color: var(--t-gold-bright) !important; }
   [role='dialog'] { border: 1px solid var(--t-text) !important; border-radius: 0 !important; box-shadow: 8px 8px 0 var(--t-border-soft) !important; }
@@ -129,14 +127,6 @@ html[data-look='compass'] {
 
   body, #root, button, [style*='Outfit'], [style*='Cormorant'] { font-family: Futura, Jost, 'Century Gothic', Outfit, sans-serif !important; font-style: normal !important; }
   button, .rounded-xl, .rounded-lg, .rounded-full, .rounded-sm { border-radius: 0 !important; }
-  /* The paper carries the school's shapes: a blue quarter, a yellow bar. */
-  #root {
-    background:
-      radial-gradient(circle at 0 100%, #1b4a9c 0 190px, transparent 191px),
-      linear-gradient(135deg, transparent 0 calc(100% - 150px), #f2b705 calc(100% - 150px) calc(100% - 96px), transparent calc(100% - 96px)),
-      var(--t-bg);
-  }
-
   .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button, [role='dialog'], .t-goal-bar * {
     border-radius: 0 !important;
     box-shadow: none !important;
@@ -203,7 +193,6 @@ html[data-look='compass'] {
     border-color: #111 !important;
   }
   .t-seat-chip { background: #1b4a9c !important; color: #f1ead8 !important; border: 0 !important; padding: 4px 8px !important; }
-  .t-score-tag, .t-keys { display: none; }
   .t-fan { background: none !important; border-width: 6px 0 0 !important; border-style: solid !important; border-color: #111 !important; }
   :is(.t-log, .t-log-sheet) .rounded-xl { background: var(--t-bg) !important; border-width: 5px 0 0 !important; border-style: solid !important; border-color: #111 !important; padding-inline: 4px !important; }
   :is(.t-log, .t-log-sheet) .rounded-xl:nth-child(3n + 2) { border-color: #c8201a !important; }
@@ -212,7 +201,8 @@ html[data-look='compass'] {
 
   .t-pod { --t-red: #ff9a8f; }
   .t-pod[data-active] { --t-red: #8a0f0a; --t-border-mid: rgba(17, 17, 17, 0.5); --t-border-soft: rgba(17, 17, 17, 0.12); }
-  .t-pod .rounded-sm:not(.t-seat-chip) { background: none !important; }
+  /* Not the dummy's cards: they were black on the black block. */
+  .t-pod .rounded-sm:not(.t-seat-chip, [aria-label^='Dummy'] *) { background: none !important; }
   /* Words on the disc are paper; a decision is a paper block with a blue shadow. */
   .t-felt-trick { --t-gold-bright: #f1ead8; --t-gold: #f1ead8; --t-text-muted: #f1ead8; }
   .t-felt-deciding .t-felt-trick, :is(.t-felt-trick, .t-fan-dock) .rounded-xl { --t-gold-bright: #c8201a; --t-gold: #1b4a9c; --t-text-muted: #55514a; }
@@ -264,10 +254,9 @@ html[data-look='theatre'] {
     padding-block: 10px;
   }
   .t-goal-bar h2 { font: italic 600 clamp(1.5rem, 1.1rem + 1.6vw, 2.3rem) / 1.1 'Cormorant Garamond', serif; color: var(--t-gold-bright) !important; text-shadow: 0 0 14px rgba(255, 214, 140, 0.45); }
-  /* Baize in a brass and mahogany rail, the horn woven into the cloth. */
+  /* Baize in a brass and mahogany rail. Nothing is woven into the cloth: the cards lie there. */
   .t-felt {
     background:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='%23ffe08a' fill-opacity='.13'%3E%3Cpath d='M12 32Q12 18 26 18L42 18Q56 18 56 30L56 36Q56 42 50 42L44 42L44 36L50 36L50 30Q50 24 42 24L26 24Q18 24 18 32Q18 40 26 40L32 40L32 46L26 46Q12 46 12 32Z'/%3E%3Crect x='36' y='14' width='4' height='34' transform='rotate(35 38 31)'/%3E%3Ccircle cx='14' cy='32' r='3'/%3E%3C/g%3E%3C/svg%3E") center / auto 62% no-repeat,
       repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 5px),
       radial-gradient(ellipse at 50% 40%, var(--t-felt-1), var(--t-felt-2) 62%, var(--t-felt-3)) !important;
     border: 3px solid #e6c670 !important;
@@ -316,19 +305,30 @@ html[data-look='theatre'] {
 
 /* The layouts: a wide screen (a desktop, a tablet on its side). */
 @media (min-width: 1024px) and (min-height: 520px) {
-  [data-look='ledger'] .t-log { border-left: 1px solid var(--t-border-soft); padding-left: 14px; }
+  /* LEDGER — the figures are one ruled table in the column (bid, tricks,
+     score); the felt keeps names and cards. */
+  [data-look='ledger'] {
+    .t-log { border-left: 1px solid var(--t-border-soft); padding-left: 14px; }
+    .t-seat-stat { display: none; }
+    .t-log .t-at-seat, .t-col-bid { display: table-cell; }
+  }
 
   /* THEATRE — the table alone, large; the log waits in a drawer (Scores). */
   [data-look='theatre'] {
     font-size: 112.5%;
     .t-log { display: none; }
+    .t-felt:not(.t-felt-deciding, .t-felt-auction) .t-score-tag { display: inline; }
     .t-layout { grid-template-columns: minmax(0, 1fr); }
     .t-log-btn { display: inline; }
     .t-log-wrap { display: flex; flex-direction: row; justify-content: flex-end; }
     .t-log-sheet { width: 420px; height: 100%; max-height: none; border-radius: 0 !important; }
   }
 
+  /* COMPASS — every figure stands at its seat (bid, tricks, match score);
+     the column keeps what has no seat: the auction and the tricks played. */
   [data-look='compass'] {
+    .t-felt:not(.t-felt-deciding, .t-felt-auction) .t-score-tag { display: inline; }
+    .t-log :is(.t-col-score, .t-scores:has(.t-at-seat)) { display: none; }
     .t-felt { grid-template-columns: minmax(150px, 1fr) clamp(300px, 62dvh, 720px) minmax(150px, 1fr); }
   }
 }

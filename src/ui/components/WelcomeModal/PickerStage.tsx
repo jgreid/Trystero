@@ -1,7 +1,6 @@
 // The home screen (3.1 redesign step 5), the first stage of the welcome modal:
 // Continue the match in progress, Today's board, play the bots or friends,
-// and the game library with filters (players, partners, bidding, length) and
-// a "Learn" start per game that opens it in Learn mode.
+// and the game library with filters (players, partners, bidding, length).
 
 import { COMING_NEXT, type GameId } from '../../data/gameCatalog.js';
 import { Brand } from './Brand.js';
@@ -40,12 +39,9 @@ export function PickerStage({
   friends = false,
   onChooseFriends,
   resume,
-  onLearn,
 }: {
   /** The match in progress: a Continue card at the top that returns to it. */
   readonly resume?: { readonly title: string; readonly detail: string; readonly onContinue: () => void };
-  /** Start a game in Learn mode (the tile's "Learn" button). */
-  readonly onLearn?: (id: GameId) => void;
   readonly onSelect: (id: GameId) => void;
   readonly onClose?: () => void;
   /** "Play with friends" chosen on this screen: the next intro opens its friends box. */
@@ -107,7 +103,7 @@ export function PickerStage({
           </span>
         </a>
       )}
-      <GameLibrary friends={friends} onSelect={onSelect} {...(onLearn && !friends ? { onLearn } : {})} />
+      <GameLibrary friends={friends} onSelect={onSelect} />
 
       <div
         className="mb-4 border-b pb-4 text-center"

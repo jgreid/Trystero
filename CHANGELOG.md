@@ -9,6 +9,69 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+## 3.4.0 — 2026-12-10
+
+The table reads at a glance: big cards and no vacant space on a wide screen,
+an auction you can follow from the seats, a layout for every screen size, the
+hand drawn as a picture, and then a pass that removed everything said twice.
+Wire version unchanged (13).
+
+### Before the 3.4.0 tag (2026-12-10)
+
+Version 3.4.0 in both `package.json`s, the runbook, the protocol spec and the
+tester kit. After merging, `git tag v3.4.0 && git push origin v3.4.0` deploys
+production.
+
+### Each thing once: a clutter pass over every screen (2026-12-10)
+
+Playtest: "make sure we aren't cluttering the view with irrelevance". Every
+screen was read at desktop, iPad and phone size in all four looks against one
+test: does this element tell the player something they need now, that nothing
+else on the screen is already telling them? What failed it is gone or is one
+click away (`docs/DESIGN_ETHOS.md`, "Each thing once").
+
+- **The turn, once.** The goal bar says whose turn it is and the seat is lit.
+  The felt no longer repeats it ("Your turn" was printed over the previous
+  trick), and the lit seat lost its pulsing diamond.
+- **Trump, once.** The score column's "Trump ♠" header is gone (the goal bar
+  has it); a turned card that differs from trump is still named.
+- **Seats.** No cards-in-hand badge (the same number at every seat, and
+  "trick 6 / 13" says it). Where partners count tricks together (Whist,
+  Bridge, Five Hundred, Euchre) a seat no longer shows its own share. Bid-card
+  buttons stand on the seats during the auction only. The dummy's label no
+  longer repeats who declares.
+- **The score column.** The contract panel is two rows (a side's tricks
+  against what it needs); the contract, the declarer and vulnerability are
+  left to the goal bar on a wide screen and kept on a phone's score sheet.
+  The auction panel drops its "X to call" / "Contract: …" footer. Auction
+  games get one "Score" line (it used to stand on each seat). The keyboard
+  legend is now the header buttons' tooltips; the sandbag rule is a tooltip
+  on "Bags"; the hand and bags lines lost their boxes.
+- **Where the figures live, by look.** Parlor: bid and tricks at the seat,
+  match score in the column. Ledger: one ruled table (bid, tricks, score) in
+  the column, names alone on the page. Compass: every figure at its seat,
+  the column keeps the auction and the tricks played. Theatre: the seats
+  carry it all (it has no column). The trick marks added last pass are
+  therefore drawn in Ledger, on a phone's score sheet and for partnership
+  trick games, not beside a seat that already says "2 taken".
+- **Home.** A tile is three lines of type: game, tagline, traits and era.
+  The emblem cards are cut (they said nothing the name does not) and so is
+  the "Learn" button on all twenty tiles (each game asks "new to this?" at
+  its first deal, and the level is in Settings). The masthead drops the
+  version (it is in Settings → Rules) and the "20 games" count.
+- **Hand summary.** Each side's total is on its race bar, so the "match" row
+  under it is drawn only where there are no bars; the bar's "+46" figure is
+  left to the "hand" row. No ✦ and no post horn in the heading.
+- **Goal bar.** The "4/4" figure is dropped where the sentence already gives
+  the count ("bid 4 · have 4").
+- **Nothing under the cards.** The post horn watermark on an empty felt, the
+  horn in Theatre's cloth and Compass's page shapes are gone.
+- Fix: "Take back" sat over the tricks-played list on a wide screen; it now
+  keeps to the felt's left corner.
+
+Tests: `tests/ui/tableShell.test.tsx` ("each number once"), and the contract
+panel, home, bags and Five Hundred summary tests follow the new panels.
+
 ### Data drawn, not only printed (2026-12-10)
 
 Playtest: "make sure that the screens are as fun and easy to engage with as

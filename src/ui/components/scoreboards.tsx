@@ -395,7 +395,7 @@ function CumulativeFooter({
 }) {
   return (
     <div
-      className="mt-2 grid grid-cols-4 gap-2 border-t pt-2 text-xs uppercase tracking-widest"
+      className="t-col-score mt-2 grid grid-cols-4 gap-2 border-t pt-2 text-xs uppercase tracking-widest"
       style={{
         borderColor: 'var(--t-border-soft)',
         color: 'var(--t-text-muted)',

@@ -108,11 +108,9 @@ test('bridge: a side-seat dummy fits its panel', async ({ page }) => {
   const panel = (await side.boundingBox())!;
   const box = (await dummy.boundingBox())!;
   expect(box.y + box.height, 'the dummy runs out of its seat panel').toBeLessThanOrEqual(panel.y + panel.height);
-  const clubs = (await dummy.getByRole('group', { name: 'Clubs' }).boundingBox())!;
-  const stat = (await side.getByText(/^\d+ tricks?$/).last().boundingBox())!;
-  // The seat's count is on the row above the dummy (compact seats, 2026-12-09); it was under it.
-  const clear = stat.y + stat.height <= box.y + 1 || stat.y >= clubs.y + clubs.height - 1;
-  expect(clear, 'the trick count is clear of the dummy, not on it').toBe(true);
+  // Partners count tricks together (the goal bar has the side's count), so the
+  // seat has no count of its own to collide with the dummy (it once sat on it).
+  await expect(side.getByText(/^\d+ tricks?$/)).toHaveCount(0);
 });
 
 // The wide table is one screen (2026-12-09): at a laptop window and on an iPad
