@@ -45,7 +45,6 @@ import { dimReason } from './data/playHints.js';
 import { TakeBackButton } from './components/TakeBackButton.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
 import { useReplayRecorder } from './hooks/useReplayRecorder.js';
-import { StatsPanel } from './components/StatsPanel.js';
 import { Table } from './components/Table.js';
 import { WelcomeModal } from './components/WelcomeModal.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
@@ -80,6 +79,8 @@ const loadHandSummary = () => import('./components/HandSummaryModal.js');
 const HandSummaryModal = lazy(() => loadHandSummary().then((m) => ({ default: m.HandSummaryModal })));
 // The all-bot table's controls and the bots' reasoning peek: each behind a
 // setting most players never turn on, so neither rides in the first paint.
+// Nothing to draw until a hand has been scored, so it is not on the first-paint path.
+const StatsPanel = lazy(() => import('./components/StatsPanel.js').then((m) => ({ default: m.StatsPanel })));
 const ObservationPanel = lazy(() =>
   import('./components/ObservationPanel.js').then((m) => ({ default: m.ObservationPanel })),
 );
@@ -802,6 +803,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             aids={density !== 'expert'}
             history={history}
           />
+          {log.length > 0 && (
+            <Suspense fallback={null}>
           <StatsPanel
             handHistory={log}
             strategies={settings.seats}
@@ -809,7 +812,10 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             lowScoreWins={def.lowScoreWins}
             onReset={resetStats}
             seats={playingSeats(def)}
+            sides={def.partnerships}
           />
+            </Suspense>
+          )}
           {settings.showBotReasoning && (
             <Suspense fallback={null}>
               <StrategistReasoningPeek hand={hand} seats={settings.seats} playerNames={playerNames} />

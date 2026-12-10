@@ -8,14 +8,15 @@ import type { HandScoreResult, HandState, MatchState, Partnerships, SeatIndex } 
 import { GAMES } from '../../games/index.js';
 import type { GameId } from '../data/gameCatalog.js';
 import { BidTookDiffRows, BidTookRows } from './HandSummaryModal/BidBreakdowns.js';
-import { FiveHundredBreakdown, fiveHundredHandRow } from './HandSummaryModal/FiveHundredBreakdown.js';
+import { FiveHundredBreakdown } from './HandSummaryModal/FiveHundredBreakdown.js';
+import { handRow } from './HandSummaryModal/handRow.js';
 import { PitchBreakdown } from './HandSummaryModal/PitchBreakdown.js';
 import { BidWhistBreakdown } from './HandSummaryModal/BidWhistBreakdown.js';
 import { PinochleBreakdown } from './HandSummaryModal/PinochleBreakdown.js';
 import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
 import { HandRecap } from './HandSummaryModal/HandRecap.js';
 import { HandPicture, hasRace } from './HandSummaryModal/HandPicture.js';
-import { HeartsBreakdown, heartsHandRow } from './HandSummaryModal/HeartsBreakdown.js';
+import { HeartsBreakdown } from './HandSummaryModal/HeartsBreakdown.js';
 import { BlackMariaBreakdown } from './HandSummaryModal/BlackMariaBreakdown.js';
 import { ScoreRow, SeatHeader } from './HandSummaryModal/primitives.js';
 import { NinetyNineBreakdown } from './HandSummaryModal/NinetyNineBreakdown.js';
@@ -125,7 +126,7 @@ export function HandSummaryModal({
         <HandPicture def={GAMES[gameId]} result={result} match={match} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
 
         <div>
-        <SeatHeader playerNames={playerNames} seats={seats} />
+        {gameId !== 'fiveHundred' && <SeatHeader playerNames={playerNames} seats={seats} />}
 
         {gameId === 'sloppySeconds' && <SuitsBreakdown result={result} />}
         {(gameId === 'ohHell' || gameId === 'contractWhist') && <BidTookRows result={result} />}
@@ -144,17 +145,8 @@ export function HandSummaryModal({
         {gameId === 'bidWhist' && <BidWhistBreakdown result={result} playerNames={playerNames} />}
         {gameId === 'pinochle' && <PinochleBreakdown result={result} playerNames={playerNames} />}
 
-        <ScoreRow
-          label="hand"
-          values={
-            gameId === 'fiveHundred'
-              ? seats.map((s) => fiveHundredHandRow(result, match)[s]!)
-              : gameId === 'hearts'
-                ? seats.map((s) => heartsHandRow(result, match)[s]!)
-                : seats.map((s) => result.handScores[s])
-          }
-          highlight
-        />
+        {/* Five Hundred's breakdown and its race bars (a side each, with the sum) say the hand's points; four seat columns would say each twice. */}
+        {gameId !== 'fiveHundred' && <ScoreRow label="hand" values={seats.map((s) => handRow(gameId, result, match)[s]!)} highlight />}
         {/* The race bars above give each total against the target; the row repeats them only where there are no bars. */}
         {!hasRace(GAMES[gameId], match) && (
           <ScoreRow

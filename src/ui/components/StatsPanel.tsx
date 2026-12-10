@@ -5,6 +5,9 @@
 // winner from the scores using the game's lowScoreWins flag, matching the V3
 // behavior where `handHistory[i].winner` was stored alongside the scores.
 //
+// In a partnership game the panel is the match's score sheet instead (`sides`):
+// a row a hand, each side's change and running total.
+//
 // Stats accumulate across consecutive hands of the same match; clear via the
 // reset button (calls `useMatch.resetStats()`).
 
@@ -13,7 +16,10 @@ import { STRATEGY_META } from '../data/strategyMeta.js';
 import { formatScore } from '../data/formatScore.js';
 
 interface HandHistoryEntry {
+  readonly handNumber?: number;
   readonly handScores: readonly number[];
+  /** The match scores after the hand (the score sheet's running totals). */
+  readonly cumulativeScores?: readonly number[];
 }
 
 interface StatsPanelProps {
@@ -24,6 +30,8 @@ interface StatsPanelProps {
   readonly onReset: () => void;
   /** The chairs in play: all four by default, three in a three-player game. */
   readonly seats?: readonly number[];
+  /** A partnership game's two sides: the panel is then the match's score sheet, a row a hand. */
+  readonly sides?: readonly (readonly number[])[] | undefined;
 }
 
 export function StatsPanel({
@@ -33,8 +41,11 @@ export function StatsPanel({
   lowScoreWins,
   onReset,
   seats = [0, 1, 2, 3],
+  sides,
 }: StatsPanelProps) {
   const N = handHistory.length;
+  // Per-seat wins and averages say nothing true about two sides that score together.
+  if (sides && N > 0) return <ScoreSheet handHistory={handHistory} sides={sides} playerNames={playerNames} />;
 
   // Nothing to show before the first hand ends: no placeholder panel (playtest
   // feedback, 2026-12-06: the table had too much on it that said nothing).
@@ -196,6 +207,69 @@ export function StatsPanel({
   );
 }
 
+/** A signed change: "+40", "-140", and a dash for a hand that moved nothing. */
+const signed = (n: number): string => (n === 0 ? '–' : `${n > 0 ? '+' : ''}${formatScore(n)}`);
+
+/**
+ * The match as the paper score sheet a partnership table keeps: a row a hand,
+ * and for each side what the hand added or took and the total it left. A
+ * total that drops by a whole bid, goes below nothing or climbs back to it
+ * can be followed down the column (Five Hundred playtest, 2026-12-10: the
+ * totals alone "seemed to reset and go negative").
+ */
+function ScoreSheet({
+  handHistory,
+  sides,
+  playerNames,
+}: {
+  readonly handHistory: readonly HandHistoryEntry[];
+  readonly sides: readonly (readonly number[])[];
+  readonly playerNames: readonly string[];
+}) {
+  const firsts = sides.map((side) => side[0] ?? 0);
+  const rows = handHistory.map((h, i) =>
+    firsts.map((seat) => {
+      const total = h.cumulativeScores?.[seat] ?? 0;
+      // The change is the difference of two totals, so it is what the match added (a cap included).
+      const before = i > 0 ? (handHistory[i - 1]!.cumulativeScores?.[seat] ?? 0) : total - (h.handScores[seat] ?? 0);
+      return { total, change: total - before };
+    }),
+  );
+  const num = { fontFamily: 'JetBrains Mono, monospace' } as const;
+  // The hand's own number where the log has it (a log cleared mid-match does not start at one).
+  const h = (i: number): number => handHistory[i]?.handNumber ?? i + 1;
+  return (
+    <div className="rounded-xl p-2.5" style={{ background: 'var(--t-panel-soft)', border: '1px solid var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}>
+      <table className="w-full text-sm" aria-label="Score sheet: each hand's points and the running total">
+        <thead>
+          <tr className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
+            <th className="pb-1 text-left font-semibold uppercase tracking-widest" style={{ color: 'var(--t-gold)' }}>Hand</th>
+            {sides.map((side, k) => (
+              <th key={k} colSpan={2} className="pb-1 pl-2 text-right font-semibold" style={{ color: 'var(--t-text-3)' }}>
+                {side.map((s) => playerNames[s]).join(' & ')}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i} style={{ borderTop: '1px solid var(--t-border-soft)' }}>
+              <td className="py-0.5" style={{ color: 'var(--t-text-muted)' }}>{h(i)}</td>
+              {row.map((c, k) => [
+                <td key={`c${k}`} className="pl-2 text-right" style={{ ...num, color: c.change < 0 ? 'var(--t-red)' : 'var(--t-text-muted)' }}>
+                  {signed(c.change)}
+                </td>,
+                <td key={`t${k}`} className="pl-2 text-right font-semibold" style={{ ...num, color: 'var(--t-text)' }}>
+                  {formatScore(c.total)}
+                </td>,
+              ])}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 function winnerOf(scores: readonly number[], lowScoreWins: boolean, seats: readonly number[]): number | null {
   if (scores.length < 4) return null;

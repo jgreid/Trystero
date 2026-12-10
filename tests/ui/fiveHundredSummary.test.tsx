@@ -1,7 +1,8 @@
 // The Five Hundred hand summary: the contract and its result, both sides'
-// points, and the 490 cap. When the defenders' trick points run into the cap,
-// the note says how many counted and the "hand" row shows what reached the
-// match total, so the two rows agree.
+// points, and the 490 cap. Each side's race bar writes its sum out (what it
+// had, what the hand added or took, the total), with the points as they
+// reached the match (the cap included), and a side below nothing gets a scale
+// that shows where nothing is. There are no per-seat columns: two sides score.
 import { describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { HandSummaryModal } from '../../src/ui/components/HandSummaryModal.js';
@@ -45,14 +46,16 @@ function summary(tricks: number, before: SeatTuple<number>) {
       onContinue={() => {}}
     />,
   );
-  const row = (label: string) =>
-    Array.from(screen.getByText(label, { selector: 'div' }).parentElement!.children)
-      .slice(1)
-      .map((d) => d.textContent);
   // The match totals are said once, on the race bars (a side each); there is no "match" row under them.
   expect(screen.queryByText('match', { selector: 'div' })).toBeNull();
   const race = screen.getByRole('group', { name: /^Race to \d+$/ });
-  return { hand: row('hand'), match: Array.from(race.querySelectorAll('strong')).map((n) => n.textContent) };
+  // No seat columns: the bars (a side each) and the breakdown line carry the hand's points.
+  expect(screen.queryByText('hand', { selector: 'div' })).toBeNull();
+  return {
+    race,
+    sums: Array.from(race.querySelectorAll('.t-race-sum')).map((n) => n.textContent!.trim()),
+    match: Array.from(race.querySelectorAll('strong')).map((n) => n.textContent),
+  };
 }
 
 describe('Five Hundred hand summary', () => {
@@ -86,20 +89,42 @@ describe('Five Hundred hand summary', () => {
     expect(screen.getByText('set')).toBeTruthy();
     expect(screen.getByText(/4 of 10 tricks: declarers -200, defenders 60/)).toBeTruthy();
     expect(screen.queryByText(/stop at 490/)).toBeNull();
-    expect(rows.hand).toEqual(['60', '-200', '60', '-200']);
+    expect(rows.sums).toEqual(['100 + 60 =', '100 - 200 =']);
     expect(rows.match).toEqual(['160', '-100']);
+    // A side below nothing: the scale reaches below it and marks nothing.
+    expect(rows.race.querySelector('.t-race-axis')!.textContent).toBe('-1000500');
   });
 
-  it('the cap: the note says what counted, and the hand row agrees with the match totals', () => {
+  it('a side that climbs back to nothing shows the sum, not a bare 0 (the playtest "reset")', () => {
+    cleanup();
+    const hand = scored(7); // West makes 7♥: +200
+    if (hand.phase.kind !== 'scoring') throw new Error('expected scoring');
+    const match = finalizeHand(fiveHundred, hand, { ...makeMatch(fiveHundred), cumulativeScores: [40, -200, 40, -200] });
+    render(<HandSummaryModal gameId="fiveHundred" result={hand.phase.result} match={match} playerNames={['You', 'West', 'North', 'East']} gameOver={false} winnerSeats={null} onContinue={() => {}} />);
+    const race = screen.getByRole('group', { name: /^Race to \d+$/ });
+    expect(Array.from(race.querySelectorAll('.t-race-sum')).map((n) => n.textContent!.trim())).toEqual(['40 + 30 =', '-200 + 200 =']);
+    expect(Array.from(race.querySelectorAll('strong')).map((n) => n.textContent)).toEqual(['70', '0']);
+    expect(screen.getByLabelText('West & East: -200 before, plus 200 this hand, now 0 of 500')).toBeTruthy();
+    // It was below nothing before the hand, so the scale still shows it.
+    expect(race.querySelector('.t-race-axis')).not.toBeNull();
+  });
+
+  it('no side below nothing: the plain scale, no axis', () => {
+    const rows = summary(7, [100, 100, 100, 100]);
+    expect(rows.sums).toEqual(['100 + 30 =', '100 + 200 =']);
+    expect(rows.race.querySelector('.t-race-axis')).toBeNull();
+  });
+
+  it('the cap: the note says what counted, and the sum agrees with the match totals', () => {
     const rows = summary(4, [450, 320, 450, 320]);
     expect(screen.getByText(/stop at 490: only a made bid wins, so only 40 counts/)).toBeTruthy();
-    expect(rows.hand).toEqual(['40', '-200', '40', '-200']);
+    expect(rows.sums).toEqual(['450 + 40 =', '320 - 200 =']);
     expect(rows.match).toEqual(['490', '120']);
   });
 
   it('already at 490, none of the trick points count', () => {
     const rows = summary(4, [490, 320, 490, 320]);
     expect(screen.getByText(/none of them count/)).toBeTruthy();
-    expect(rows.hand).toEqual(['0', '-200', '0', '-200']);
+    expect(rows.sums).toEqual(['320 - 200 =']); // nothing was added to 490, so no sum is written for it
   });
 });

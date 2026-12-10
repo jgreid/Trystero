@@ -50,7 +50,7 @@ src/ui/
 │   ├── ReplayViewer.tsx     trick-by-trick scrubber over recorded snapshots
 │   ├── TournamentSummary.tsx   this-run + cumulative stats modal
 │   ├── ObservationPanel.tsx    pause/step + Run 10/50/200/1000 + Stop (left aside)
-│   ├── StatsPanel.tsx          cumulative wins/avg/total + win-share bar (left aside)
+│   ├── StatsPanel.tsx          wins/avg/total per seat; in a partnership game the score sheet, a row a hand
 │   ├── StrategistReasoningPanel.tsx  top-5 MCTS candidates
 │   ├── StrategistReasoningPeek.tsx   left-aside reasoning summary
 │   ├── SpeechBubble.tsx     per-seat ephemeral line render
