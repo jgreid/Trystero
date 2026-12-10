@@ -528,7 +528,15 @@ body {
 }
 @media (max-width: 1599.98px) { .t-trick-pip.t-trick-pip { flex-direction: column; } }
 @media (max-width: 699.98px) { .t-sum { --t-chart-h: 5rem; } }
-@media (min-width: 700px) { .t-steps { columns: 2; column-gap: 28px; } }
+@media (min-width: 700px) {
+  .t-steps { columns: 2; column-gap: 28px; }
+  .t-bidcard { columns: 2; column-gap: 28px; }
+  .t-bidcard-dialog { max-width: 60rem; }
+}
+@media (min-width: 1100px) {
+  .t-bidcard { columns: 3; }
+  .t-bidcard-dialog { max-width: 84rem; }
+}
 @media (min-width: 700px) and (max-width: 1099.98px) { .t-rules-body { columns: 2; column-gap: 28px; } }
 /* Dialogs between a phone and a wide screen. */
 @media (min-width: 768px) and (max-width: 1099.98px) {

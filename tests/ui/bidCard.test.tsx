@@ -76,7 +76,13 @@ describe('the player’s own card', () => {
   it('a bot’s card links its sources and explains where the explanations come from', () => {
     render(<BidCardModal subject={{ kind: 'bot', name: 'Pökler', system: 'sa' }} onClose={() => {}} />);
     const dialog = screen.getByRole('dialog', { name: 'Pökler’s bid card' });
-    expect(within(dialog).getAllByRole('link', { name: /source/ }).length).toBeGreaterThan(10);
+    // The card is pages of whole sections, sized to the window: count the links on every page.
+    let links = within(dialog).getAllByRole('link', { name: /source/ }).length;
+    for (let next = within(dialog).queryByRole('button', { name: /next/i }); next && !(next as HTMLButtonElement).disabled; ) {
+      fireEvent.click(next);
+      links += within(dialog).getAllByRole('link', { name: /source/ }).length;
+    }
+    expect(links).toBeGreaterThan(10);
     fireEvent.click(within(dialog).getByRole('button', { name: /where these explanations come from/i }));
     expect(within(dialog).getByText(/automated test bids thousands of deals/)).toBeTruthy();
     expect(within(dialog).getByRole('link', { name: /Rule of 20 \(ACBL\)/ }).getAttribute('href')).toBe(SOURCES.ruleOf20.url);

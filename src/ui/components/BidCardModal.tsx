@@ -7,9 +7,10 @@
 // and is saved in this browser with the rest of their settings. Loaded lazily:
 // nothing here is on the first-paint path.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { BiddingSystemId } from '../../core/types.js';
 import { backdropClose, useDialog } from '../hooks/useDialog.js';
+import { useMediaQuery } from '../hooks/useMediaQuery.js';
 import {
   type BidCard,
   type MyBidCard,
@@ -50,6 +51,24 @@ export function BidCardModal({ subject, onClose }: BidCardModalProps) {
 
   const title = subject.kind === 'me' ? 'Your bid card' : `${subject.name}’s bid card`;
 
+  // A card is ten sections: more than one screen holds. Read, it is a few pages of whole sections,
+  // each sized to the window (three columns wide, two on a tablet, one on a phone), with the page's
+  // sections named beside the arrows. Edited, it is one form, every section in reach.
+  const wide = useMediaQuery('(min-width: 1100px)');
+  const mid = useMediaQuery('(min-width: 700px)');
+  const [pageIdx, setPageIdx] = useState(0);
+  // The budget follows the window's height as well as its columns.
+  const [height, setHeight] = useState(() => (typeof window === 'undefined' ? 900 : window.innerHeight));
+  useEffect(() => {
+    const onResize = () => setHeight(window.innerHeight);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const tall = Math.max(0.5, (height - 260) / 640);
+  const pages = paginate(card?.sections ?? [], editing ? Infinity : (wide ? 1450 : mid ? 700 : 520) * tall);
+  const at = Math.min(pageIdx, Math.max(0, pages.length - 1));
+  const shown = pages[at] ?? [];
+
   const edit = (sectionIdx: number, rowIdx: number, value: string) => {
     const base = mine ?? presetCard(subject.kind === 'me' ? subject.partnershipSystem : 'sa');
     const sections = base.sections.map((s, i) =>
@@ -71,7 +90,7 @@ export function BidCardModal({ subject, onClose }: BidCardModalProps) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-2xl rounded-xl p-4 sm:p-6"
+        className="t-bidcard-dialog w-full max-w-2xl rounded-xl p-4 sm:p-5"
         style={{ background: 'var(--t-panel)', border: '1px solid var(--t-gold)', color: 'var(--t-text)' }}
       >
         <div className="mb-3 flex items-start justify-between gap-3">
@@ -107,19 +126,33 @@ export function BidCardModal({ subject, onClose }: BidCardModalProps) {
         )}
 
         {card && (
-          <div className="space-y-4">
-            {card.sections.map((section, si) => (
-              <section key={section.id} aria-label={section.title}>
-                <h3 className="mb-1 text-xs font-semibold uppercase" style={{ ...label, color: GOLD }}>
+          <div className="t-bidcard">
+            {pages.length > 1 && (
+              <div className="mb-2 flex items-center gap-2 text-sm" style={{ columnSpan: 'all', color: 'var(--t-text-3)' }}>
+                <ActionButton onClick={() => setPageIdx(Math.max(0, at - 1))} disabled={at === 0}>
+                  ‹ Back
+                </ActionButton>
+                <ActionButton onClick={() => setPageIdx(Math.min(pages.length - 1, at + 1))} disabled={at === pages.length - 1}>
+                  Next ›
+                </ActionButton>
+                <span aria-live="polite">
+                  Page {at + 1} of {pages.length}
+                </span>
+              </div>
+            )}
+            {shown.map(({ section, si, rows }) => (
+              <section key={`${section.id}-${rows[0]?.ri ?? 0}`} aria-label={section.title} className="mb-3">
+                <h3 className="mb-1 text-xs font-semibold uppercase" style={{ ...label, color: GOLD, breakAfter: 'avoid' }}>
                   {section.title}
                 </h3>
-                <dl className="grid grid-cols-[minmax(6rem,9rem)_1fr] gap-x-3 gap-y-1 text-sm">
-                  {section.rows.map((row, ri) => (
-                    <div key={`${section.id}-${ri}`} className="contents">
-                      <dt className="font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace', color: 'var(--t-text)' }}>
+                {/* Each row is a block, so a long section runs on into the next column. */}
+                <dl className="text-sm leading-snug">
+                  {rows.map(({ row, ri }) => (
+                    <div key={`${section.id}-${ri}`} className="flex gap-x-3 py-0.5" style={{ breakInside: 'avoid' }}>
+                      <dt className="w-24 shrink-0 font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace', color: 'var(--t-text)' }}>
                         {row.label}
                       </dt>
-                      <dd style={{ color: 'var(--t-text-3)' }}>
+                      <dd className="min-w-0 flex-1" style={{ color: 'var(--t-text-3)' }}>
                         {editing ? (
                           <textarea
                             aria-label={`${section.title}: ${row.label}`}
@@ -200,7 +233,7 @@ export function BidCardModal({ subject, onClose }: BidCardModalProps) {
           </div>
         )}
 
-        <div className="mt-5 border-t pt-3" style={{ borderColor: 'var(--t-border-mid)' }}>
+        <div className="mt-2 border-t pt-2" style={{ borderColor: 'var(--t-border-mid)' }}>
           <button
             type="button"
             className="text-xs font-semibold uppercase underline-offset-2 hover:underline"
@@ -215,6 +248,35 @@ export function BidCardModal({ subject, onClose }: BidCardModalProps) {
       </div>
     </div>
   );
+}
+
+type Section = BidCard['sections'][number];
+type Part = { readonly section: Section; readonly si: number; readonly rows: readonly { readonly row: Section['rows'][number]; readonly ri: number }[] };
+
+/** Sections in order, as many rows to a page as the budget of text allows (a row costs its words plus its label); a long section carries over. */
+function paginate(sections: readonly Section[], budget: number): Part[][] {
+  const pages: Part[][] = [[]];
+  let used = 0;
+  sections.forEach((section, si) => {
+    let part: { row: Section['rows'][number]; ri: number }[] = [];
+    const flush = () => {
+      if (part.length > 0) pages[pages.length - 1]!.push({ section, si, rows: part });
+      part = [];
+    };
+    used += 60;
+    section.rows.forEach((row, ri) => {
+      const cost = 45 + row.value.length;
+      if (used + cost > budget && used > 60) {
+        flush();
+        pages.push([]);
+        used = 60;
+      }
+      part.push({ row, ri });
+      used += cost;
+    });
+    flush();
+  });
+  return pages.filter((p) => p.length > 0);
 }
 
 function SourceLink({ id }: { readonly id: SourceId }) {
@@ -259,13 +321,14 @@ function SourcesNote() {
   );
 }
 
-function ActionButton({ onClick, children }: { readonly onClick: () => void; readonly children: string }) {
+function ActionButton({ onClick, children, disabled = false }: { readonly onClick: () => void; readonly children: string; readonly disabled?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className="t-hover-fill rounded-md border px-4 py-1.5 text-xs font-semibold uppercase tracking-widest"
-      style={{ borderColor: 'var(--t-gold)', color: GOLD, fontFamily: 'Outfit, sans-serif' }}
+      style={{ borderColor: 'var(--t-gold)', color: GOLD, fontFamily: 'Outfit, sans-serif', opacity: disabled ? 0.4 : 1 }}
     >
       {children}
     </button>
