@@ -85,7 +85,8 @@ export function GoalBar({ line, trick, compact = false, won, tricks = 0, sides =
           className="flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-semibold sm:px-2.5 sm:py-1 sm:text-sm"
           style={{ border: '1px solid var(--t-border-mid)', color: 'var(--t-text-2)' }}
         >
-          Trump
+          {/* A phone's goal bar keeps to two rows: the bordered suit alone says trump there. */}
+          <span className="t-hide-phone">Trump</span>
           <span aria-hidden="true" className="text-2xl leading-none" style={{ color: `var(--t-suit-${SUIT_VAR[trump]})` }}>
             {trump}
           </span>

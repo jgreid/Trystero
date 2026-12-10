@@ -9,6 +9,22 @@ Older releases: [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 
 ## Unreleased
 
+### The table as data, screen 5: the phone (2026-12-10)
+
+- The phone's goal bar is two rows at most: the sentence, then the bar of
+  tricks, the moment, trump (the bordered suit alone) and the turn. It ran
+  to four rows in Spades, which is why phone type had been held back.
+- So phone type steps up too, 16 → 17 px, where the window is 700 px tall
+  or more. Under that (an iPhone 13 in Safari is 664) it stays at 16: at 17
+  the bid tray covered the seats in a Bridge auction, which
+  `e2e/mobile.spec.ts` caught. The header keeps to one row.
+- A hand in two rows is two even rows (a phone upright, an upright tablet):
+  eight cards are four and four, never seven and one left over. The phone's
+  card width is in rem so seven still fit a row at the larger type.
+- Not done: the pack map as a strip on the phone table. It is the first
+  thing in the Scores sheet; the table has no room for it above the hand.
+- Tests: the Playwright phone specs (`e2e/mobile.spec.ts`).
+
 ### The table as data, screen 4: the score pad (2026-12-10)
 
 A partnership game's score was said three ways in the column: Spades listed
@@ -56,8 +72,7 @@ it. Hearts and Black Maria race in penalty points taken, a line a player.
 figure (`--t-type`) now sets the root by screen: a tablet or small laptop
 16 → 18 px, a laptop 16 or 18 → 19 or 20 (most laptop browser windows are
 under 860 px tall and were getting no step at all), a large monitor 20 → 22,
-an upright tablet 18 → 20. A phone stays at 16: one step more wrapped its
-goal bar to four rows, so it waits for the phone screen of the deep dive.
+an upright tablet 18 → 20. (A phone waited for its goal bar: see screen 5.)
 
 - So the cards in play keep their size: the log column and the side seats
   are sized in rem, the goal line and the top seat's name stop at their old

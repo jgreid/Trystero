@@ -395,8 +395,10 @@ body {
 /* The type scale: every size is in rem, so one figure here sets them all.
    2026-12-10, "the font may still be too small generally": each tier is a
    step up (a tablet or small laptop 18 px, a laptop 19 or 20 by its height,
-   a large monitor 22; a phone stays at 16 until its goal bar is rebuilt). */
+   a large monitor 22, a phone 17 where it is 700 px tall or more: under that the bid tray
+   would cover the seats). */
 :root { --t-type: 1; font-size: calc(100% * var(--t-type)); }
+@media (min-width: 360px) and (min-height: 700px) { :root { --t-type: 1.0625; } }
 @media (min-width: 768px) and (min-height: 600px) { :root { --t-type: 1.125; } }
 @media (min-width: 1280px) and (min-height: 760px) { :root { --t-type: 1.1875; } }
 @media (min-width: 1280px) and (min-height: 860px) { :root { --t-type: 1.25; } }
@@ -474,7 +476,7 @@ body {
 @media (max-width: 767.98px) and (min-height: 700px) {
   .t-felt-trick { --t-card-w: 62px; --t-card-h: 86px; --t-card-rank: 27px; --t-card-sym: 35px; --t-reach: 124px; }
   .t-fan {
-    --t-card-w: clamp(44px, (100vw - 58px) / 7, 66px);
+    --t-card-w: clamp(44px, (100vw - 4rem) / 7, 66px);
     --t-card-h: calc(var(--t-card-w) * 1.39);
     --t-card-rank: calc(var(--t-card-w) * 0.44);
     --t-card-sym: calc(var(--t-card-w) * 0.58);
@@ -488,11 +490,15 @@ body {
 .t-score-tag, .t-col-bid, .t-log :is(.t-at-seat, .t-in-bar, .t-all-at-seat) { display: none; }
 
 /* Drawn only by the looks that ask for it (looks.css). */
-.t-spark, .t-suit-gap { display: none; }
+.t-spark, .t-suit-gap, .t-row-break { display: none; }
 /* The auction is drawn beside the bid box: its line of calls is said once. */
 .t-felt-trick:has(.t-climb) .t-recap { display: none; }
 /* On a phone the bid tray covers the foot of the felt: the tray's own line says the auction. */
 @media (max-width: 767px) { .t-climb[data-mine] { display: none; } }
+/* A hand in two rows (a phone upright, an upright tablet) is two even rows. */
+@media (max-width: 767.98px) and (min-height: 520px), (min-width: 768px) and (max-width: 1023.98px) and (min-height: 900px) {
+  .t-row-break { display: block; flex-basis: 100%; height: 0; }
+}
 /* The log is a column from lg up: its sheet and the header button that opens it stand down. */
 @media (min-width: 1024px) {
   .t-log-btn, .t-log-wrap { display: none; }
@@ -522,6 +528,13 @@ body {
      sidebar's boards below. */
   .t-goal-bar { padding: 6px 10px; margin-bottom: 6px; column-gap: 10px; }
   .t-goal-facts { display: none; }
+  /* Two rows at most: the sentence, then the bar of tricks, the moment, trump and the turn. */
+  .t-goal-main, .t-goal-main > div { display: contents; }
+  .t-goal-bar h2 { flex: 1 1 60%; }
+  .t-goal-bar > [role='status']:last-child { margin-left: auto; }
+  .t-tug, .t-goal-pips { flex: 1 1 4rem; min-width: 0; }
+  .t-shell header button { font-size: 0.875rem; padding-inline: 8px; }
+  .t-shell header h1 { font-size: 1.4rem; }
 
   .t-fan {
     gap: 2px !important;

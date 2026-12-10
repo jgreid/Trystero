@@ -194,7 +194,7 @@ sinister"). Its mood is in the palette, not in added marks.
 **Type scale.** Every size is in rem and one figure (`--t-type` in
 `theme.css`) sets the root by screen: 18 px on a tablet or small laptop, 19
 or 20 on a laptop by its height, 22 on a large monitor, 20 on an upright
-tablet; a phone stays at 16 until its goal bar is rebuilt. Widths that hold
+tablet, 17 on a phone 700 px tall or more (16 under that, so the bid tray leaves the seats in view). Widths that hold
 text (the log column, the side seats) are in rem too, so they grow with it.
 
 Ornament is allowed where it carries the room and never where it carries a

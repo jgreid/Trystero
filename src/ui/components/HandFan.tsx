@@ -112,6 +112,8 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
           // A suit is a group: one more gap where the suit changes, so a
           // holding reads as a block and its length at a glance.
           ...(i > 0 && sorted[i - 1]!.suit !== card.suit ? [<span key={`gap-${card.id}`} className="t-suit-gap" aria-hidden="true" />] : []),
+          // Two rows are two even rows (a phone, an upright tablet): never seven cards and one left over.
+          ...(sorted.length > 7 && i === Math.ceil(sorted.length / 2) ? [<span key="row" className="t-row-break" aria-hidden="true" />] : []),
           <PlayingCard
             key={card.id}
             card={card}
