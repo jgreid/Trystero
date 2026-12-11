@@ -46,7 +46,7 @@ import { BOWER_RANKING, trumpCountIf } from '../modules/bowers.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { moonCard, moonDefenceCard } from './moon.js';
 import { penaltyAvoidanceCard, penaltyAvoidancePass } from './penaltyAvoidance.js';
-import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, pinochleCall, pinochleCard, pinochlePass, pinochleTrumpCall, pitchCall, pitchCard, prepareBotKits } from './botKits.js';
+import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, misereDefence, pinochleCall, pinochleCard, pinochlePass, pinochleTrumpCall, pitchCall, pitchCard, prepareBotKits } from './botKits.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { partnershipStatus } from './partnership.js';
 import { determineWinner, wouldWin } from '../modules/trickWinner.js';
@@ -302,6 +302,13 @@ export interface TacticianOptions {
 const DEFAULT_OPTIONS: TacticianOptions = { partnerAware: true };
 
 function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_OPTIONS): Card {
+  const card = heuristicCard(ctx, opts);
+  // Defending a misère is worked out, not guessed (bots/misereDefence.ts); the rule's card stands among equals.
+  return misereDefence(ctx, card) ?? card;
+}
+
+/** The rule-based card alone: what the play-outs use. */
+function heuristicCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_OPTIONS): Card {
   const { state, def, seat } = ctx;
   const legal = def.legalMoves(state, seat);
   if (legal.length === 0) throw new Error('tactician: no legal moves');
@@ -610,7 +617,7 @@ export function tacticianTrumpCall(ctx: BotContext): TrumpCall {
  */
 export function tacticianPlayoutCard(ctx: BotContext): Card {
   if (ctx.def.botHints.tacticianStyle === 'suitPointsSecond') return ssHeuristicCard(ctx.def, ctx.state, ctx.seat);
-  return tacticianChooseCard(ctx);
+  return heuristicCard(ctx);
 }
 
 /**

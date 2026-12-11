@@ -33,7 +33,7 @@ import { tricksWon } from '../modules/scoring.js';
 import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { terminalReward } from './reward.js';
-import { prepareBotKits, searchDiscard } from './botKits.js';
+import { misereDefence, prepareBotKits, searchDiscard } from './botKits.js';
 import { tacticianBid, tacticianCall, tacticianPass, tacticianPlayoutCard, tacticianStandingCard, tacticianTrumpCall } from './tactician.js';
 
 // ─── Sample helpers ─────────────────────────────────────────────────────────
@@ -87,6 +87,12 @@ function forecasterChooseCard(ctx: BotContext): Card {
   // A rule the play-outs cannot judge (stopping a moon) is not searched.
   const standing = tacticianStandingCard(ctx);
   if (standing && legal.some((c) => c.id === standing.id)) return standing;
+
+  // Defending a misère is solved outright (bots/misereDefence.ts); the play-outs decide only what it leaves open.
+  if (state.contract?.misere && state.contract.declarer !== seat) {
+    const solved = misereDefence(ctx, tacticianPlayoutCard({ state, def, seat, rng: mulberry32(seat * 7 + 13) }));
+    if (solved) return solved;
+  }
 
   const cardsLeft = (state.hands[seat] ?? []).length;
   const N = samplesPerCard(cardsLeft);

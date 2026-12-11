@@ -11,6 +11,17 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+## 4.1.0 — 2026-12-11
+
+Bots that handle the special plays, and a table that says less. The bots stop
+a moon in Hearts and finish their own, the expert Spades bot plays to set the
+other side, and Five Hundred's defenders solve a misère. The Parlor is dressed
+in Art Deco, Ledger's ground is paler, a Data view opens from the header, and
+played cards are tracked at the Beginner level only. Version 4.1.0 in both
+`package.json`s, the runbook, the protocol spec and the tester kit. The wire
+version is unchanged (14): after merging, `git tag v4.1.0 && git push origin
+v4.1.0` deploys production.
+
 - **The bots handle the moon, and the expert Spades bot plays to set the
   other side.** A check of the special plays in every game found two that the
   bots got wrong.
@@ -43,14 +54,45 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     `tests/spadesReward.test.ts`. Seven Hearts rows of
     `tests/botTrajectory.test.ts` re-recorded on purpose. Evidence in
     `lab/bot-experiments.md`.
+- **Five Hundred: the bots defend a misère by working it out.** The defenders
+  played an opponent's nil rule (lead low, stay under) and never looked at an
+  open misère's hand on the table: open and closed were beaten equally often.
+  Now a defender deals out the cards it cannot see (the declarer's hand
+  weighted towards one someone would bid misère on; against an open misère
+  only the other defender's), solves each deal face up
+  (`src/bots/misereSolver.ts`, exact: three hands, no trumps, over at the
+  declarer's first trick) and plays the card that traps the declarer in the
+  most deals (`src/bots/misereDefence.ts`); the old rule decides among
+  equals. Every level above the novice does this, in the Five Hundred bot
+  kit, at a median 3 ms a card (95th percentile about 100 ms). On the
+  misère bench (`bench/five-hundred-misere.ts`, the second caller made to bid
+  it on every deal, 1,500 deals) a misère made 31.9% ± 2.4% against the rule
+  and makes 24.8% ± 2.2% now; an open one 15.3% ± 1.8%, where 9.9% cannot be
+  beaten with every card seen. On hands a bot would bid (two dangerous cards
+  or fewer, 20,000 deals) it makes 57% closed and 45% open, against the 73%
+  to 90% the bidder had been told, so the bidder's table was measured again:
+  the bots bid misère on a hand with at most one dangerous card (it was
+  two), and open misère on a hand with none, as before. The bench prints the
+  face-up ceiling beside each row. Tests: `tests/misereDefence.test.ts`.
+- **Said once.** In an auction the player's own seat no longer says "your
+  bid" (the plaque and the bid box's heading say it) and another seat no
+  longer says "bidding…" (the plaque names the seat and its frame is
+  marked). In partnership Whist the column's board of each seat's tricks is
+  gone: the goal bar's line already draws both sides' tricks, and a seat's
+  own count decides nothing. "When in doubt leave it out."
+  `tests/ui/columnFit.test.tsx` (Whist's column has no tricks board).
 
 - **The Parlor in Art Deco.** The default look is dressed as a card room of
-  about 1930. Nothing is added to the table: every frame is square with a
-  double gold rule (only cards keep round corners), names, headings and
+  about 1930. Nothing is added to the table: every frame is square with one
+  gold rule (only cards keep round corners), names, headings and
   buttons are lettered in bold geometric capitals (Josefin Sans) with the
   wordmark in a marquee face (Limelight), whose turn it is sits on a lozenge
-  plaque, a seat's letter is an octagonal stud and the seat to play wears a
-  stepped gold cap. Prose, the bots' remarks and the hand story keep the
+  plaque, and a seat's letter is an octagonal stud. (A second, inner rule on every
+  frame, a frame drawn round the hand and a gold cap on the seat to play,
+  which the turn frame already marks, were tried and cut in review. The
+  square-corners rule is written with Tailwind's radius variables: as one
+  broad selector it cost about 200 ms of main-thread time over two tricks
+  at a phone's speed, and `e2e/botWorker.spec.ts` caught it.) Prose, the bots' remarks and the hand story keep the
   serif italic, since a sentence is read, not announced. The dress is its
   own stylesheet (`styles/parlor.css`), in place before the first render as
   the other looks' is, so the entry stylesheet stays inside its budget. On a
@@ -107,15 +149,6 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   10.1, purple 7.2 from 6.4, red 5.6 from 4.9). `e2e/a11y.spec.ts`
   (the Ledger case) waits for the new ground and runs axe on four screens.
 
-- **The last tidy before the 4.0.0 tag.** A sweep of every export, source
-  file, stylesheet rule, dependency and document path found no dead code, so
-  the changes are to the documents: this file keeps 4.0.0 only (3.5.0 and
-  3.6.0 moved to `docs/history/`, as 3.1 to 3.4 did at 3.5.0); the README no
-  longer lists tables of five and six as still to come and says how many
-  friends a table takes; `src/ui/README.md` names the stylesheets that load
-  with their screens; `CLAUDE.md` says what is left of the N-seat plan. No
-  code changed.
-
 ## 4.0.0 — 2026-12-11
 
 Four new things a player can do: be walked through a first hand of any of the
@@ -126,6 +159,15 @@ or six. Version 4.0.0 in both `package.json`s, the runbook, the
 protocol spec and the tester kit. The wire version moved to 14, so the Worker
 and the app go out together: after merging, `git tag v4.0.0 && git push origin
 v4.0.0` deploys both to production.
+
+- **The last tidy before the 4.0.0 tag.** A sweep of every export, source
+  file, stylesheet rule, dependency and document path found no dead code, so
+  the changes are to the documents: this file keeps 4.0.0 only (3.5.0 and
+  3.6.0 moved to `docs/history/`, as 3.1 to 3.4 did at 3.5.0); the README no
+  longer lists tables of five and six as still to come and says how many
+  friends a table takes; `src/ui/README.md` names the stylesheets that load
+  with their screens; `CLAUDE.md` says what is left of the N-seat plan. No
+  code changed.
 
 ### Tables of three to six
 

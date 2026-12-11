@@ -242,11 +242,6 @@ export function Table({
               </span>
             );
           })}
-        {auction.toCall === s && (
-          <span className="animate-pulse text-base" style={{ color: 'var(--t-gold-bright)' }}>
-            {s === viewerSeat ? 'your bid' : 'bidding…'}
-          </span>
-        )}
       </span>
     ) : hasBidding ? (
       <span className="t-seat-stat">

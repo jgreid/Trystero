@@ -92,7 +92,10 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           {...(def.auction?.bidLabel ? { bidLabel: def.auction.bidLabel } : {})}
         />
       )}
-      {def.auction == null && board === 'tricks' && (
+      {/* A partnership game with no bids (Whist): the goal bar's line already draws each side's tricks,
+          and a seat's own count decides nothing, so the column does not say it again (2026-12-11:
+          "when in doubt leave it out"). */}
+      {def.auction == null && board === 'tricks' && !(def.partnerships && def.bidding === undefined && hand.bids.every((b) => b === null)) && (
         <TricksBoard
           state={hand}
           playerNames={playerNames}

@@ -50,10 +50,10 @@ describe('the score column makes room', () => {
     expect(container.querySelector('.t-all-at-seat .t-all-at-seat')?.textContent).toMatch(/points this hand/i);
   });
 
-  it('Whist: a tight column drops each seat’s share of the tricks and the plain hand line', () => {
+  it('Whist: the column has no tricks board (the goal bar draws each side’s tricks), and a tight column drops the plain hand line', () => {
     const { container } = column(whist, 'whist');
+    expect(container.textContent).not.toMatch(/Tricks/);
     const drops = Array.from(container.querySelectorAll('.t-tight-hide'), (e) => e.textContent ?? '');
-    expect(drops.some((t) => /Tricks/.test(t))).toBe(true);
     expect(drops.some((t) => /hand\s*1/i.test(t))).toBe(true);
     // The match score is not among them.
     expect(drops.some((t) => /Score to/.test(t))).toBe(false);

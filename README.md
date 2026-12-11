@@ -193,6 +193,8 @@ src/
 │   │                      it only for a measured gain), with MC bid + Hearts MC pass-eval
 │   ├── strategist.ts    — IS-MCTS with tree reuse + optional timeBudgetMs; reasoning-peek API
 │   ├── fiveHundredBidder.ts — Five Hundred bidding by expected score, and the kitty discard
+│   ├── misereDefence.ts — defending a Five Hundred misère: sampled deals, each solved face up
+│   ├── misereSolver.ts  — the exact misère solver (can the defenders force a trick on the declarer?)
 │   ├── fiveHundredModel.ts  — its trick model, fitted by bench/five-hundred-calibrate.ts
 │   ├── bidWhistBot.ts   — Bid Whist: the bid from a fitted books model (bench/bid-whist-calibrate.ts), the
 │   │                      suit or direction to name, and the six discards
