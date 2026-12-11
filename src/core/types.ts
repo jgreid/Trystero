@@ -979,6 +979,9 @@ export interface AuctionProtocol {
  * `describeBid` and has no system. Read this rather than `def.auction`: the
  * auction alone does not make a game Bridge.
  */
+/** The id of the bot a table of this game seats by default (`BotHints.recommended`). */
+export const recommendedBot = (def: Pick<GameDef, 'botHints'>): 'tactician' | 'forecaster' | 'strategist' => def.botHints.recommended ?? 'tactician';
+
 export function usesBiddingSystems(def: Pick<GameDef, 'auction'>): boolean {
   return def.auction !== undefined && def.auction.describeBid === undefined;
 }
@@ -1185,6 +1188,13 @@ export interface BotHints {
   readonly negativeScoreShift: number;
   /** Selects the right Tactician archetype for this game (see bots/styles.ts). */
   readonly tacticianStyle: TacticianStyle;
+  /**
+   * The bot that plays this game best at a pace a table can bear, by the
+   * Arena's measurements (lab/bot-experiments.md): the one a table seats
+   * unless told otherwise, alone or with friends, and the one the guided
+   * hand's coach asks. Absent: the Tactician. Read it through `recommendedBot`.
+   */
+  readonly recommended?: 'forecaster' | 'strategist';
   /**
    * Optional per-seat terminal reward for the search bots (Forecaster /
    * Strategist), overriding the default `handScores[seat]`. Partnership-contract

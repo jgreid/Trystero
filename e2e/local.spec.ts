@@ -409,3 +409,39 @@ test('match end: a one-point match ends after the first hand and names the winne
   await expect(summary).toHaveCount(0);
   await expect(matchBadge(page)).toHaveText(/^hand\s*1\b/i, { timeout: 10_000 });
 });
+
+// ─── The guided hand (4.0) ──────────────────────────────────────────────────
+
+test('guided hand: the coach names a move and makes it, the lesson line leaves after the first move, and End lesson ends it', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => window.localStorage.clear());
+  await page.goto('/');
+  const welcome = page.getByRole('dialog');
+  await expect(welcome).toBeVisible({ timeout: 10_000 });
+  await welcome.getByRole('button', { name: /^hearts/i }).first().click();
+  await page.getByRole('button', { name: /^guided hand$/i }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // The game's aim and what the pass is for, over the table; the coach's pass on a button.
+  await expect(page.getByText(/Tricks are bad here/)).toBeVisible({ timeout: 10_000 });
+  const coach = page.getByRole('note', { name: 'Coach' });
+  const move = coach.getByRole('button', { name: /^Pass / });
+  await expect(move).toBeVisible({ timeout: 15_000 });
+  await move.click();
+  // The pass is made: the lesson line for the pass has gone, and the play gets its own.
+  await expect(page.getByText(/Tricks are bad here/)).toHaveCount(0);
+  await expect(page.getByText(/When you are out of the suit led/)).toBeVisible({ timeout: 15_000 });
+  // At the first card the coach marks its card in the hand and names it.
+  const play = coach.getByRole('button', { name: /^Play / });
+  await expect(play).toBeVisible({ timeout: 20_000 });
+  const named = (await play.innerText()).replace(/^Play /, '');
+  await expect(page.getByRole('button', { name: `Play ${named}`, exact: true }).first()).toBeVisible();
+  // No sideways or downward scroll on a laptop while the lesson is up.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
+
+  await coach.getByRole('button', { name: 'End lesson' }).click();
+  await expect(page.getByRole('note', { name: 'Coach' })).toHaveCount(0);
+  const stored = await storedSettings(page);
+  expect(stored?.guide).toBeUndefined();
+  expect((stored?.density as Record<string, string> | undefined)?.hearts).toBe('learn');
+});

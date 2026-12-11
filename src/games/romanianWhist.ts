@@ -150,6 +150,7 @@ export const romanianWhist: GameDef = {
     // bidding game; the dedicated exact-bid style measured no better here
     // (hit rate 53.0% vs 54.1% over 200 matches, 35% vs 42% on eight-card hands).
     tacticianStyle: 'trickMaximize',
+    recommended: 'forecaster',
   },
 
   rulesText:

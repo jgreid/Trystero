@@ -113,6 +113,10 @@ interface ActionDockProps {
   readonly confirm?: boolean;
   /** 3.1 redesign decision tray: why some cards are dimmed ("Must follow ♥"); null for none. */
   readonly hint?: string | null;
+  /** The guided hand's coach (4.0): it speaks just above the cards, in the hint's place. */
+  readonly coach?: ReactNode;
+  /** The card the coach would play: marked in the hand. */
+  readonly suggest?: string | null;
 }
 
 export function ActionDock({
@@ -130,6 +134,8 @@ export function ActionDock({
   onPlay,
   confirm = false,
   hint = null,
+  coach,
+  suggest = null,
 }: ActionDockProps) {
   const inertControls = (controls !== undefined && controls !== null) || passing;
   // A lead that names the suit to follow (Five Hundred's joker at no-trumps):
@@ -174,13 +180,14 @@ export function ActionDock({
           onCancel={() => setNaming(null)}
         />
       )}
-      {hint !== null && canPlay && (
+      {coach}
+      {hint !== null && canPlay && coach === undefined && (
         <p role="note" className="m-0 text-center text-base font-semibold" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
           {hint}
         </p>
       )}
       {(hand.phase.kind === 'playing' || hand.phase.kind === 'bidding' || hand.phase.kind === 'auction' || hand.phase.kind === 'trumpSelection') && (
-        <HandFan def={def} state={hand} enabled={canPlay && naming === null} onPlay={play} viewerSeat={viewerSeat} confirm={confirm} />
+        <HandFan def={def} state={hand} enabled={canPlay && naming === null} onPlay={play} viewerSeat={viewerSeat} confirm={confirm} suggest={suggest} />
       )}
     </div>
   );

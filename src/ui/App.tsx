@@ -24,13 +24,11 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { activeHumanSeatOf, decideHandoff, humansAllOut, initialViewerSeat } from './data/handoff.js';
 import { parseInviteHash, type InvitePayload } from './data/inviteLink.js';
-import { JoinCard } from './components/WelcomeModal/JoinCard.js';
 import { withGameSwitch, type MatchSnapshot } from './data/persistence.js';
 import { formatDiagnostics } from './data/diagnostics.js';
 import { bridgeEngineSummary } from './data/botRunner.js';
 import { effectiveLobbyUrl } from './data/buildConfig.js';
 import { feedbackEndpoint } from './data/feedback.js';
-import { HandoffOverlay } from './components/HandoffOverlay.js';
 import { Header, HeaderButton } from './components/Header.js';
 import { AppShell, Notice } from './components/AppShell.js';
 import { Sidebar } from './components/Sidebar.js';
@@ -39,7 +37,7 @@ import { ActionDock, PhasePickers } from './components/ActionDock.js';
 import { TableLayout } from './components/TableLayout.js';
 import { useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
 import { showsAids, useTableHelp, withDensity } from './hooks/useTableHelp.js';
-import type { Density } from './data/persistence.js';
+import type { Density, SettingsSnapshot } from './data/persistence.js';
 import { NewToGame } from './components/NewToGame.js';
 import { dimReason } from './data/playHints.js';
 import { TakeBackButton } from './components/TakeBackButton.js';
@@ -80,6 +78,14 @@ const HandSummaryModal = lazy(() => loadHandSummary().then((m) => ({ default: m.
 // The all-bot table's controls and the bots' reasoning peek: each behind a
 // setting most players never turn on, so neither rides in the first paint.
 // Nothing to draw until a hand has been scored, so it is not on the first-paint path.
+// Off the first-paint path of a solo table (bundle budget): the card an invited
+// friend lands on, and the pass-the-device screen of a hot-seat table.
+const JoinCard = lazy(() => import('./components/WelcomeModal/JoinCard.js').then((m) => ({ default: m.JoinCard })));
+const HandoffOverlay = lazy(() => import('./components/HandoffOverlay.js').then((m) => ({ default: m.HandoffOverlay })));
+// The guided hand's coach and its lesson line (4.0): loaded when a lesson starts.
+const loadCoach = () => import('./components/Coach.js');
+const Coach = lazy(() => loadCoach().then((m) => ({ default: m.Coach })));
+const LessonBanner = lazy(() => loadCoach().then((m) => ({ default: m.LessonBanner })));
 const StatsPanel = lazy(() => import('./components/StatsPanel.js').then((m) => ({ default: m.StatsPanel })));
 const ObservationPanel = lazy(() =>
   import('./components/ObservationPanel.js').then((m) => ({ default: m.ObservationPanel })),
@@ -206,6 +212,7 @@ export function App() {
       });
     };
     return (
+      <Suspense fallback={null}>
       <JoinCard
         gameId={pendingInvite.gameId as GameId}
         {...(pendingInvite.from !== undefined ? { from: pendingInvite.from } : {})}
@@ -214,6 +221,7 @@ export function App() {
         onWatch={() => enter('spectator')}
         onDecline={() => setPendingInvite(null)}
       />
+      </Suspense>
     );
   }
 
@@ -373,11 +381,12 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     match,
     hand,
     log,
-    submit,
+    submit: submitMove,
     advance,
     reset,
     stepOnce,
     resetStats,
+    consult,
     trickHoldActive,
     dealSeed,
     otherTablePending,
@@ -486,6 +495,13 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   }, [activeHumanSeat, viewerSeat, handoffTarget, settings.seats]);
 
   // ─── Phase-action callbacks ─────────────────────────────────────────────
+  // The guided hand says what each part of a hand is for until the player's
+  // first move in it (`null`: no move yet in the lesson, so the game's aim too).
+  const [lessonMoved, setLessonMoved] = useState<string | null>(null);
+  const submit = (move: Move): boolean => {
+    setLessonMoved(`${hand.handNumber}:${hand.phase.kind}`);
+    return submitMove(move);
+  };
   const handleHumanPlay = (card: Card, named?: Suit) => {
     if (hand.phase.kind !== 'playing') return;
     const cp = hand.phase.currentPlayer;
@@ -598,6 +614,33 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     reset();
   }, [redeal, reset]);
 
+  // ─── The guided hand (4.0) ───────────────────────────────────────────────
+  // (`submit`, above the handlers, notes the player's first move of a lesson.)
+  // A lesson is for one player at their own table. It deals the game's
+  // lesson hand (data/lessonDeals.ts) once the settings have landed.
+  const guiding = settings.guide?.game === gameId && settings.seats.filter((s) => s === 'human').length === 1;
+  // The seed of a lesson deal waiting to be dealt (0: any deal).
+  const [lessonDeal, setLessonDeal] = useState<number | null>(null);
+  useEffect(() => {
+    if (lessonDeal === null) return;
+    setLessonDeal(null);
+    reset(lessonDeal !== 0 ? { dealSeed: lessonDeal } : undefined);
+  }, [lessonDeal, reset]);
+  const [coachCard, setCoachCard] = useState<string | null>(null);
+  const startLesson = (id: GameId, base: SettingsSnapshot = settings, fresh = true): void => {
+    void loadCoach().then((m) => {
+      setSettings(m.withLesson(base, id));
+      setLessonMoved(null);
+      if (!fresh) return;
+      clearGame();
+      setLessonDeal(m.LESSON_DEALS[id].deal);
+    });
+  };
+  const endLesson = (left = 0): void => {
+    const { guide, ...rest } = settings;
+    setSettings(guide && left > 0 ? { ...rest, guide: { game: guide.game, left } } : rest);
+  };
+
   const beginGame = (id: GameId, density?: Density, length?: number) => {
     const switchingGames = id !== gameId;
     const inProgress = isMatchInProgress(match, hand);
@@ -607,6 +650,12 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     const { targetScore: _oldTarget, ...unsized } = settings;
     const sized = !newLength ? settings : length === lengthDef.defaultTargetScore ? unsized : { ...settings, targetScore: length };
     const base = density ? withDensity(sized, id, density) : sized;
+    if (density === 'learn') {
+      // "Guided hand" on the intro: a fresh match on the lesson's deal.
+      startLesson(id, switchingGames ? withGameSwitch(base, id) : base);
+      setWelcomeOpen(false);
+      return;
+    }
     if (switchingGames) {
       // Different game: setSettings triggers useMatch's def-change
       // effect which deals a fresh match. Clear the persisted
@@ -698,7 +747,19 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           )}
           {botNotice !== null && <Notice tone="gold">{botNotice}</Notice>}
           {density === null && !welcomeOpen && settings.seats.includes('human') && (
-            <NewToGame gameName={def.name} onAnswer={(isNew) => setSettings(withDensity(settings, gameId, isNew ? 'learn' : 'play'))} />
+            <NewToGame
+              gameName={def.name}
+              onAnswer={(isNew) => {
+                // New to it: the coach takes the first hand (dealt afresh unless one is already under way).
+                if (isNew && settings.seats.filter((s) => s === 'human').length === 1) startLesson(gameId, settings, !isMatchInProgress(match, hand) && hand.completedTricks.length === 0);
+                else setSettings(withDensity(settings, gameId, isNew ? 'learn' : 'play'));
+              }}
+            />
+          )}
+          {guiding && !welcomeOpen && hand.phase.kind !== 'scoring' && lessonMoved !== `${hand.handNumber}:${hand.phase.kind}` && (
+            <Suspense fallback={null}>
+              <LessonBanner gameId={gameId} hand={hand} opening={lessonMoved === null} />
+            </Suspense>
           )}
           {humansOut && !skipToResult && hand.phase.kind !== 'scoring' && (
             <Notice tone="gold">
@@ -767,6 +828,29 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
               {...(deciding && !wide ? { controls: phasePickersEl() } : {})}
               confirm={confirm}
               hint={density === 'expert' ? null : dimReason(def, hand, viewerSeat)}
+              {...(guiding
+                ? {
+                    suggest: coachCard,
+                    coach: (
+                      <Suspense fallback={null}>
+                        <Coach
+                          def={def}
+                          gameId={gameId}
+                          hand={hand}
+                          viewerSeat={viewerSeat}
+                          dealSeed={dealSeed}
+                          playerNames={playerNames}
+                          live={!showSummary && !trickHoldActive && !welcomeOpen && !settingsOpen && !showHandoff && hand.phase.kind !== 'scoring'}
+                          agreements={agreements}
+                          consult={consult}
+                          onMove={submit}
+                          onSuggest={setCoachCard}
+                          onEnd={() => endLesson()}
+                        />
+                      </Suspense>
+                    ),
+                  }
+                : {})}
             />
           </>
         }
@@ -837,6 +921,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           currentGameId={gameId}
           matchInProgress={isMatchInProgress(match, hand)}
           onBegin={(id, length) => beginGame(id, undefined, length)}
+          onLearn={(id) => beginGame(id, 'learn')}
           {...(isMatchInProgress(match, hand)
             ? {
                 resume: {
@@ -908,6 +993,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
       )}
 
       {showHandoff && handoffTarget !== null && (
+        // Until the screen arrives the table stays covered: the next player's cards are not for this one.
+        <Suspense fallback={<div className="fixed inset-0 z-50" style={{ background: 'var(--t-bg)' }} />}>
         <HandoffOverlay
           toName={playerNames[handoffTarget]}
           {...(phaseSubtitle(hand) ? { subtitle: phaseSubtitle(hand)! } : {})}
@@ -916,6 +1003,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             setHandoffTarget(null);
           }}
         />
+        </Suspense>
       )}
 
       {tournament?.active === false && (
@@ -947,6 +1035,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           winnerSeats={finalizedMatch.winners}
           hand={hand}
           viewerSeat={viewerSeat}
+          lesson={guiding}
           {...(feedbackTo !== null && hand.phase.kind === 'scoring'
             ? {
                 feedback: {
@@ -971,6 +1060,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             : {})}
           {...(replay.snapshots.length > 1 ? { onReplay: () => setReplayOpen(true) } : {})}
           onContinue={() => {
+            if (guiding) endLesson((settings.guide?.left ?? 1) - 1);
             if (gameOver) {
               if (!observationMode) {
                 recordMatch({

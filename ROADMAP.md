@@ -84,7 +84,6 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   the seat.
 - The daily board's field takes 15 to 25 seconds to play its nine tables on a
   phone, behind the result card.
-- Scripted teaching hands for the Beginner level.
 - Per-match wins in the tournament harness's summary (it reports per hand).
 
 ## Platform

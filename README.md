@@ -47,7 +47,8 @@ rules in Settings, and the Rules tab gives the game's history and sources.
   Bridge has its own engines: a Standard American bidder (or the Forcing 1♣)
   that explains every call, and card play by a double-dummy solver over hands
   sampled to fit the auction.
-- **A table that explains itself.** A goal bar says what you are trying to do,
+- **A table that explains itself.** Every game has a guided first hand: a
+  coach names a move at each decision and says why. A goal bar says what you are trying to do,
   Beginner / Normal / Expert sets how much help is on the felt, every seat has a
   card, a slip can be taken back, and each hand ends with its story in a line.
   Phone first, keyboard playable, WCAG AA contrast.
@@ -407,6 +408,9 @@ state, and the accessibility and theming conventions. In short:
 
 - **One table for every game:** the goal bar, the felt, the hand, and a picker
   per phase (bids, passes, trump, the auction), laid out from the `GameDef`.
+- **A guided first hand** per game (`components/Coach.tsx`; the words in
+  `data/coach.ts` and `data/lessons.ts`, the deals in `data/lessonDeals.ts`,
+  re-found with `npx tsx bin/find-lesson-deals.ts`).
 - **Beginner / Normal / Expert** per game; night and light themes and three more
   looks (Ledger, Compass, Theatre) in Settings → Visual.
 - **Pass-and-play:** any seats can be human; a curtain hides the device

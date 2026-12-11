@@ -10,6 +10,49 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+Toward 4.0: new things a player can do. The version is set when they have all
+landed.
+
+### A guided first hand in every game
+
+Answer "I'm new" to a game's first question, or press **Guided hand** on its
+intro, and a coach takes the first hand with you (three hands of Wizard, five
+of Romanian Whist, whose first hands are a card or two).
+
+- **At each of your decisions the coach names a move and says why**, on a
+  button just above your cards that makes the move; a card it would play is
+  raised and ruled in the hand. You are never held to it: the hand and the
+  pickers work as always. The move is the game's recommended bot's, asked
+  where the bots think (`useMatch.consult`). The words (`data/coach.ts`) say
+  only what the table shows (who is winning the trick, what you are out of,
+  whether anything left beats a card, how you stand against your bid), so a
+  sentence is true whatever the bot was thinking. Between your turns it says
+  why the last trick went where it did.
+- **A line over the table says what the hand is for**: the game's aim, then
+  what this part of the hand asks of you (the pass, the bid, the auction, the
+  play), from `data/lessons.ts`, one lesson per game. It stays until your
+  first move in that part and then goes, so the table has its whole height
+  for the rest of the hand. The hand's summary adds a sentence on how it was
+  scored. "End lesson", beside the coach, ends it at once.
+- **The lesson is played on a chosen deal** (`data/lessonDeals.ts`, found by
+  `bin/find-lesson-deals.ts`): one where following the coach goes well and
+  the advice meets several different situations. Hands after it are dealt as
+  usual.
+- **A game's recommended bot is the game's own** (`botHints.recommended`,
+  read through `recommendedBot(def)`); the interface's table of them is now
+  derived from the twenty `GameDef`s.
+- The card an invited friend lands on and the pass-the-device screen are
+  loaded when needed, which pays for the lesson's wiring in the main chunk.
+
+Tests: `tests/ui/coach.test.ts` plays every game on six deals with the coach
+in a seat and checks each sentence against the position it is said in (a card
+said to take the trick takes it, one said to be unbeatable is not beaten in
+its suit, "the only card" is the only card), that every game's lesson speaks
+at each kind of decision the game has, and that a lesson survives a reload;
+`tests/ui/coachPanel.test.tsx` covers the coach's button, the marked card, an
+illegal answer from the bot, and the lesson line; `e2e/local.spec.ts` plays the
+start of a guided Hearts hand in a browser.
+
 ## 3.6.0 — 2026-12-11
 
 Decisions get the space, the side column holds still, Ledger speaks in a

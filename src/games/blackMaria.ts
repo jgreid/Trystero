@@ -151,6 +151,7 @@ export const blackMaria: GameDef = {
     mctsRewardScale: 43,
     negativeScoreShift: 0,
     tacticianStyle: 'pointAvoidance',
+    recommended: 'forecaster',
     cardPenalty: (card, state) => blackMariaPenalty(card, state.houseRules),
   },
 

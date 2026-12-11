@@ -114,6 +114,7 @@ export const pinochle: GameDef = {
     negativeScoreShift: PINOCHLE_REWARD_SHIFT,
     seatReward: pinochleSeatReward,
     tacticianStyle: 'pinochle',
+    recommended: 'forecaster',
     auctionStyle: 'pinochle',
     // The novice passes or bids the least it may: a random 900 would end the match.
     randomBidsLow: true,

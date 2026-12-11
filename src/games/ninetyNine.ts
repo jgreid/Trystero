@@ -198,6 +198,7 @@ export const ninetyNine: GameDef = {
     mctsRewardScale: 200,
     negativeScoreShift: 100,
     tacticianStyle: 'exactBid',
+    recommended: 'forecaster',
     seatReward,
   },
 

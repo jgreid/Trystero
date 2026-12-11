@@ -41,6 +41,7 @@ export function IntroStage({
   matchInProgress,
   onBack,
   onBegin,
+  onLearn,
   length,
   onChangeLength,
   onOpenRules,
@@ -55,6 +56,8 @@ export function IntroStage({
   readonly matchInProgress: boolean;
   readonly onBack: () => void;
   readonly onBegin: () => void;
+  /** Start the guided hand instead. */
+  readonly onLearn?: () => void;
   /** The match length chosen for a game that offers a short game up front (Oh Hell, Wizard), with its setter. */
   readonly length?: number;
   readonly onChangeLength?: (length: number) => void;
@@ -222,22 +225,32 @@ export function IntroStage({
       )}
 
       <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:justify-between">
-        {onOpenRules && (
-          <button
-            type="button"
-            onClick={onOpenRules}
-            className="t-hover-outline min-h-11 rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
-            style={{
-              background: 'transparent',
-              color: 'var(--t-text-muted)',
-              borderColor: 'var(--t-border-mid)',
-              fontFamily: 'Outfit, sans-serif',
-              letterSpacing: '0.08em',
-            }}
-          >
-            Full Rules
-          </button>
-        )}
+        {/* The quiet pair: read the rules, or be walked through a first hand by the coach (4.0). */}
+        <div className="flex flex-wrap gap-2">
+          {[
+            ['Full Rules', onOpenRules],
+            ['Guided hand', onLearn],
+          ].map(
+            ([label, act]) =>
+              typeof act === 'function' && (
+                <button
+                  key={label as string}
+                  type="button"
+                  onClick={act}
+                  className="t-hover-outline min-h-11 rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
+                  style={{
+                    background: 'transparent',
+                    color: 'var(--t-text-muted)',
+                    borderColor: 'var(--t-border-mid)',
+                    fontFamily: 'Outfit, sans-serif',
+                    letterSpacing: '0.08em',
+                  }}
+                >
+                  {label as string}
+                </button>
+              ),
+          )}
+        </div>
         <div className="flex flex-col items-stretch gap-2 sm:flex-row">
           {onPlayOnline && (
             <button
