@@ -599,6 +599,13 @@ body {
 
 /* Drawn only by the looks that ask for it (looks.css). */
 .t-spark, .t-suit-gap, .t-row-break { display: none; }
+/* The auction is drawn beside the bid box: its line of calls is said once. */
+.t-felt-trick:has(.t-climb) .t-recap { display: none; }
+/* On a phone the bid tray covers the foot of the felt: the tray's own line says the auction. */
+@media (max-width: 767px) { .t-climb[data-mine] { display: none; } }
+
+/* Over the viewer's own decision the seats' quote lines stand down: the tray needs the row (and nothing shifts under the pointer as a quote expires). */
+.t-felt-deciding .t-quote { display: none; }
 /* A hand in two rows (a phone upright, an upright tablet) is two even rows. */
 @media (max-width: 767.98px) and (min-height: 520px), (min-width: 768px) and (max-width: 1023.98px) and (min-height: 900px) {
   .t-row-break { display: block; flex-basis: 100%; height: 0; }

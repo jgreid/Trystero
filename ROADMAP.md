@@ -84,8 +84,6 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   the seat.
 - The daily board's field takes 15 to 25 seconds to play its nine tables on a
   phone, behind the result card.
-- On the smallest sideways phones (667 px wide) a long goal sentence is cut
-  short with an ellipsis; the scores sheet has it in full.
 - Scripted teaching hands for the Beginner level.
 - Per-match wins in the tournament harness's summary (it reports per hand).
 

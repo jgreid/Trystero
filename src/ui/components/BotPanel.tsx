@@ -112,7 +112,7 @@ function VerticalPanel({
         </span>
       </div>
       {exposed === undefined && speech !== undefined && (
-        <div className="t-hide-phone">
+        <div className="t-quote t-hide-phone">
           <SpeechBubble speech={speech} />
         </div>
       )}
@@ -169,7 +169,7 @@ function HorizontalPanel({
         </div>
       </div>
       {exposed === undefined && speech !== undefined && (
-        <div className="t-hide-phone">
+        <div className="t-quote t-hide-phone">
           <SpeechBubble speech={speech} />
         </div>
       )}

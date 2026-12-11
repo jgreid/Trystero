@@ -34,7 +34,9 @@ default"):
   buttons share the goal bar's line, the seats flank the trick on one line
   each, the hand is one row sized to the phone (seventeen cards too), a bid or
   call is laid over the middle of the felt, and the hand summary fits with its
-  buttons in reach. 844 × 390, 932 × 430 and 667 × 375, all four looks.
+  buttons in reach. 844 × 390, 932 × 430 and 667 × 375, all four looks. On
+  the smallest the goal sentence takes two short lines in the same bar and the
+  chip and bar that repeat it stand down.
 - All of it lives in `styles/play.css`, fetched with the first table and not
   with the first paint, together with the trick's existing moments.
 
@@ -53,15 +55,18 @@ switch); `e2e/mobile.spec.ts` "a phone held sideways is one screen".
   one "Tricks 1 to n: show" line, before it scrolls (it kept two rows, which
   left Spades in Ledger and Sloppy Seconds 11 to 23 px over on a 1440 × 765
   window). Pinochle's bid-and-meld panel gives way whole in a tight column:
-  the goal bar states the bid, both melds and the tricks. Measured over two
+  the goal bar states the bid, both melds and the tricks. Over the viewer's
+  own decision the seats' quote lines stand down (`.t-quote`), which keeps the
+  south seat's line above the hand in Pinochle's auction on that window. Measured over two
   hands at 1440 × 765 with the first-run strip showing: Pinochle (both looks),
   Spades and Sloppy Seconds 0 px over in play; Hearts and Oh Hell in Ledger 2
   to 3 px.
 - **Housekeeping.** The hand summary's and the bid card's layout rules moved
   out of the entry stylesheet into sheets fetched with those dialogs
-  (`styles/summary.css`, `styles/bidcard.css`), and the auction climb's two
-  rules into `play.css`: the entry stylesheet is 10.1 of 10.5 KB (it was at
-  10.50). `WIDE_QUERY` now needs 520 px of height, as the stylesheet's wide
+  (`styles/summary.css`, `styles/bidcard.css`): the entry stylesheet is 10.2 of
+  10.5 KB (it was at 10.50). Rules that lay the upright table out stay in the
+  entry sheet: two that were moved shifted the bid tray as the late sheet
+  arrived (`e2e/mobile.spec.ts` "every call button is on screen" caught it). `WIDE_QUERY` now needs 520 px of height, as the stylesheet's wide
   layout always did.
 
 ### Ledger: the draughtsman's conventions
