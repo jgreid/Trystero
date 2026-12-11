@@ -15,13 +15,15 @@ export interface BidBadgeProps {
   readonly bid: number | null;
   readonly tricks: number;
   readonly variant?: 'compact' | 'wide';
-  /** Ninety-Nine: the bid is secret (laid aside face down) — shown as such, not as "bidding…". */
+  /** Ninety-Nine: the bid is secret (laid aside face down) — shown as such, not as a seat yet to bid. */
   readonly hidden?: boolean;
   /** Ninety-Nine: this seat declared or revealed its bid. */
   readonly premium?: 'declare' | 'reveal';
 }
 
 export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premium }: BidBadgeProps) {
+  // No bid yet: nothing to say. Who bids now is the goal bar's and the lit seat's (each thing once).
+  if (bid === null && !hidden) return null;
   if (bid === null) {
     return (
       <span
@@ -29,7 +31,7 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
         style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
         {...(hidden ? { 'aria-label': `secret bid, ${tricks} taken`, title: 'Bid laid aside face down' } : {})}
       >
-        {hidden ? `Bid: ? · ${tricks} taken` : 'Bidding…'}
+        {`Bid: ? · ${tricks} taken`}
       </span>
     );
   }

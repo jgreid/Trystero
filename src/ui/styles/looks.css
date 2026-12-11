@@ -149,7 +149,7 @@ html[data-look='compass'] {
     border-radius: 0 !important;
     box-shadow: none !important;
   }
-  [role='dialog'] { border: 3px solid #111 !important; box-shadow: 12px 12px 0 #c8201a !important; }
+  [role='dialog'] { border: 3px solid #111 !important; box-shadow: none !important; }
   [role='dialog'] h2 { text-transform: uppercase; letter-spacing: 0.06em; }
   /* The goal bar is a black block with a red end; its text is paper, its pill yellow. */
   .t-goal-bar {
@@ -166,7 +166,7 @@ html[data-look='compass'] {
   }
   .t-goal-bar h2 { text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }
   .t-felt { background: none !important; border-color: transparent !important; }
-  /* The table is a red disc, ringed in black, a yellow one behind it. */
+  /* The table is a red disc, ringed in black. */
   .t-felt-trick::before {
     content: '';
     position: absolute;
@@ -179,7 +179,6 @@ html[data-look='compass'] {
     border-radius: 50%;
     background: var(--t-felt-1);
     border: 5px solid #111;
-    box-shadow: 22px 18px 0 -4px #f2b705;
   }
   .t-felt-deciding .t-felt-trick::before { display: none; }
   /* Seats are black blocks, each with its primary; the one to act turns yellow. */
@@ -213,11 +212,12 @@ html[data-look='compass'] {
   .t-seat-chip { display: inline-grid !important; place-items: center; width: 1.7em; height: 1.7em; background: #111 !important; color: #f1ead8 !important; border: 0 !important; padding: 0 !important; font-weight: 700; align-self: center; }
   .t-felt-north .t-seat-chip { background: #c8201a !important; }
   .t-felt-east .t-seat-chip { background: #1b4a9c !important; border-radius: 50% !important; }
+  /* The player is the fourth colour of the set, ink black, on the one plain shape left: a diamond. The name is black too; red is North's. */
+  .t-felt-south .t-seat-chip { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); width: 2.4em; height: 2.4em; font-size: 0.75em; }
+  .t-felt-south [style*='Cormorant'] { color: #111 !important; }
   .t-felt-west .t-seat-chip { background: #f2b705 !important; color: #111 !important; clip-path: polygon(50% 0, 100% 100%, 0 100%); width: 2.5em; height: 2.2em; padding-top: 0.9em !important; font-size: 0.7em; }
   .t-fan { background: none !important; border-width: 6px 0 0 !important; border-style: solid !important; border-color: #111 !important; }
   :is(.t-log, .t-log-sheet) .rounded-xl { background: var(--t-bg) !important; border-width: 5px 0 0 !important; border-style: solid !important; border-color: #111 !important; padding-inline: 4px !important; }
-  :is(.t-log, .t-log-sheet) .rounded-xl:nth-child(3n + 2) { border-color: #c8201a !important; }
-  :is(.t-log, .t-log-sheet) .rounded-xl:nth-child(3n) { border-color: #1b4a9c !important; }
   :is(.t-log, .t-log-sheet) :is(h3, h4, summary) { text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
 
   .t-pod { --t-red: #ff9a8f; }
@@ -227,7 +227,7 @@ html[data-look='compass'] {
   /* Words on the disc are paper; a decision is a paper block with a blue shadow. */
   .t-felt-trick { --t-gold-bright: #f1ead8; --t-gold: #f1ead8; --t-text-muted: #f1ead8; }
   .t-felt-deciding .t-felt-trick, :is(.t-felt-trick, .t-fan-dock) .rounded-xl { --t-gold-bright: #c8201a; --t-gold: #1b4a9c; --t-text-muted: #55514a; }
-  :is(.t-felt-trick, .t-fan-dock) .rounded-xl { background: var(--t-bg) !important; border: 3px solid #111 !important; box-shadow: 9px 9px 0 #1b4a9c !important; }
+  :is(.t-felt-trick, .t-fan-dock) .rounded-xl { background: var(--t-bg) !important; border: 3px solid #111 !important; box-shadow: none !important; }
   :is(.t-felt-trick, .t-fan-dock) .rounded-xl button { border-width: 2px; font-weight: 700; }
   .t-notice { --t-text: #111; --t-gold-bright: #111; --t-bg: #f2b705; --t-gold: #111; --t-border-mid: #111; background: #f2b705 !important; border: 0 !important; color: #111 !important; font-weight: 600; }
 }
