@@ -11,13 +11,25 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Said once.** In an auction the player's own seat no longer says "your
+  bid" (the plaque and the bid box's heading say it) and another seat no
+  longer says "bidding…" (the plaque names the seat and its frame is
+  marked). In partnership Whist the column's board of each seat's tricks is
+  gone: the goal bar's line already draws both sides' tricks, and a seat's
+  own count decides nothing. "When in doubt leave it out."
+  `tests/ui/columnFit.test.tsx` (Whist's column has no tricks board).
+
 - **The Parlor in Art Deco.** The default look is dressed as a card room of
-  about 1930. Nothing is added to the table: every frame is square with a
-  double gold rule (only cards keep round corners), names, headings and
+  about 1930. Nothing is added to the table: every frame is square with one
+  gold rule (only cards keep round corners), names, headings and
   buttons are lettered in bold geometric capitals (Josefin Sans) with the
   wordmark in a marquee face (Limelight), whose turn it is sits on a lozenge
-  plaque, a seat's letter is an octagonal stud and the seat to play wears a
-  stepped gold cap. Prose, the bots' remarks and the hand story keep the
+  plaque, and a seat's letter is an octagonal stud. (A second, inner rule on every
+  frame, a frame drawn round the hand and a gold cap on the seat to play,
+  which the turn frame already marks, were tried and cut in review. The
+  square-corners rule is written with Tailwind's radius variables: as one
+  broad selector it cost about 200 ms of main-thread time over two tricks
+  at a phone's speed, and `e2e/botWorker.spec.ts` caught it.) Prose, the bots' remarks and the hand story keep the
   serif italic, since a sentence is read, not announced. The dress is its
   own stylesheet (`styles/parlor.css`), in place before the first render as
   the other looks' is, so the entry stylesheet stays inside its budget. On a
