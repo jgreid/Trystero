@@ -8,7 +8,8 @@
 // table rather than an import so the Lab's JSON stays out of the bundle; re-check
 // it when a default target or a game's hand size changes.
 
-import type { GameDef } from '../../core/types.js';
+import { seatChoices } from '../../core/types.js';
+import type { GameDef, SeatCount } from '../../core/types.js';
 import type { GameId } from './gameCatalog.js';
 
 export type MatchLength = 'quick' | 'medium' | 'long';
@@ -37,7 +38,9 @@ export const MATCH_LENGTH: Readonly<Record<GameId, MatchLength>> = {
 };
 
 export interface GameTraits {
-  readonly players: 3 | 4;
+  readonly players: SeatCount;
+  /** Every table size the game offers (Oh Hell: 3, 4, 5, 6). */
+  readonly sizes: readonly SeatCount[];
   readonly partners: boolean;
   readonly bidding: boolean;
   readonly length: MatchLength;
@@ -46,6 +49,7 @@ export interface GameTraits {
 export function gameTraits(id: GameId, def: GameDef): GameTraits {
   return {
     players: def.seatCount ?? 4,
+    sizes: seatChoices(def),
     partners: def.partnerships !== undefined,
     // Tricks are bid for: a bid per seat (Oh Hell, Wizard, Spades), an auction
     // (Bridge, Five Hundred), or a bid laid down in discards (Ninety-Nine).
@@ -57,14 +61,14 @@ export function gameTraits(id: GameId, def: GameDef): GameTraits {
 /** One line under a game's name: "4 players · partners · bidding · quick". */
 export function traitLine(t: GameTraits): string {
   return [
-    `${t.players} players`,
+    t.sizes.length > 1 ? `${Math.min(...t.sizes)} to ${Math.max(...t.sizes)} players` : `${t.players} players`,
     t.partners ? 'partners' : 'no partners',
     t.bidding ? 'bidding' : 'no bidding',
     t.length === 'quick' ? 'quick' : t.length === 'long' ? 'long' : 'medium',
   ].join(' · ');
 }
 
-export type FilterId = 'partners' | 'solo' | 'bidding' | 'noBidding' | 'quick' | 'three';
+export type FilterId = 'partners' | 'solo' | 'bidding' | 'noBidding' | 'quick' | 'three' | 'crowd';
 
 export const FILTERS: readonly { readonly id: FilterId; readonly label: string }[] = [
   { id: 'partners', label: 'Partners' },
@@ -73,6 +77,7 @@ export const FILTERS: readonly { readonly id: FilterId; readonly label: string }
   { id: 'noBidding', label: 'No bidding' },
   { id: 'quick', label: 'Quick' },
   { id: 'three', label: 'Three players' },
+  { id: 'crowd', label: 'Five or six' },
 ];
 
 const PASSES: Readonly<Record<FilterId, (t: GameTraits) => boolean>> = {
@@ -81,7 +86,8 @@ const PASSES: Readonly<Record<FilterId, (t: GameTraits) => boolean>> = {
   bidding: (t) => t.bidding,
   noBidding: (t) => !t.bidding,
   quick: (t) => t.length === 'quick',
-  three: (t) => t.players === 3,
+  three: (t) => t.sizes.includes(3),
+  crowd: (t) => t.sizes.some((n) => n > 4),
 };
 
 /** Opposite filters: turning one on turns its opposite off. */

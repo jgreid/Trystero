@@ -17,7 +17,7 @@ import type { AuctionClimbProps } from './AuctionClimb.js';
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { seatCardFacts } from '../data/seatCard.js';
 import type { GameId } from '../data/gameCatalog.js';
-import type { SeatPosition } from '../data/seatPosition.js';
+import { seatPositionOf, seatsAround, type SeatPosition } from '../data/seatPosition.js';
 import { STRATEGY_META } from '../data/strategyMeta.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
 import { teamOf } from '../../core/types.js';
@@ -50,11 +50,15 @@ const SEAT_LABEL: Record<SeatPosition, string> = {
   west: 'W',
   north: 'N',
   east: 'E',
+  northwest: 'NW',
+  northeast: 'NE',
 };
 
 export interface TableProps {
   readonly hand: HandState;
   readonly gameId: GameId;
+  /** The game at this table's size, when that is not the catalogue's four (Oh Hell at six). */
+  readonly def?: GameDef;
   readonly playerNames: readonly [string, string, string, string];
   readonly scores: readonly [number, number, number, number];
   readonly tricksWon: readonly [number, number, number, number];
@@ -113,6 +117,7 @@ export interface DummyPlay {
 export function Table({
   hand,
   gameId,
+  def: sized,
   playerNames,
   scores,
   tricksWon,
@@ -173,26 +178,14 @@ export function Table({
   // Knockout Whist: a seat dealt no cards this hand is out.
   const isOut = (s: SeatIndex): boolean => hand.seatsInPlay !== undefined && !hand.seatsInPlay[s];
   const presenceAt = (seat: SeatIndex) => (presence ? { presence: presence[seat] } : {});
-  const hasBidding = GAMES[gameId].bidding !== undefined || gameId === 'ninetyNine';
-  // Ninety-Nine: three players. The next two seats in turn sit left and
-  // right, and north is the empty chair (not drawn).
-  const players = GAMES[gameId].seatCount === 3 ? 3 : 4;
-
-  // Compute the seat at each compass position from viewer's perspective.
-  const seatAt: Record<SeatPosition, SeatIndex> =
-    players === 3
-      ? {
-          south: viewerSeat,
-          west: ((viewerSeat + 1) % 3) as SeatIndex,
-          north: 3,
-          east: ((viewerSeat + 2) % 3) as SeatIndex,
-        }
-      : {
-          south: viewerSeat,
-          west: ((viewerSeat + 1) % 4) as SeatIndex,
-          north: ((viewerSeat + 2) % 4) as SeatIndex,
-          east: ((viewerSeat + 3) % 4) as SeatIndex,
-        };
+  const def = sized ?? GAMES[gameId];
+  const hasBidding = def.bidding !== undefined || gameId === 'ninetyNine';
+  // Players at the table: the next seat in turn sits on the left, the last on
+  // the right, and the rest along the far side (none at a three-player table,
+  // whose fourth chair is empty and not drawn).
+  const players = def.seatCount ?? 4;
+  const around = seatsAround(viewerSeat, players);
+  const seatAt = { south: viewerSeat, west: around.west, east: around.east, north: around.far[Math.floor(around.far.length / 2)] ?? (3 as SeatIndex) };
   // Secret bids (Ninety-Nine): shown as hidden rather than "bidding…", and a
   // declared or revealed bid carries its premium.
   // A local hand holds every real bid: mask the secret ones here, as the wire
@@ -209,7 +202,7 @@ export function Table({
   // public state, so a seat never repeats what the bar or another seat says.
   const goal: GoalInput = {
     gameId,
-    def: GAMES[gameId],
+    def: def,
     hand,
     viewerSeat,
     playerNames,
@@ -225,7 +218,7 @@ export function Table({
       {figureFor(s, position)}
       {aids && s !== viewerSeat && hand.phase.kind === 'playing' && (
         <Suspense fallback={null}>
-          <SeatVoids def={GAMES[gameId]} state={hand} seat={s} />
+          <SeatVoids def={def} state={hand} seat={s} />
         </Suspense>
       )}
     </>
@@ -236,7 +229,7 @@ export function Table({
         {auction.calls
           .filter((c) => c.seat === s)
           .map((c, i, mine) => {
-            const l = callLabel(c.call, GAMES[gameId].auction?.bidLabel);
+            const l = callLabel(c.call, def.auction?.bidLabel);
             const last = i === mine.length - 1;
             return (
               <span
@@ -260,12 +253,12 @@ export function Table({
       </span>
     ) : sideCounts(seatStat(goal, s)) ? null : (
       <span className="t-seat-stat">
-        <StatText text={seatStat(goal, s)} lit={GAMES[gameId].lowScoreWins ? false : tricksWon[s] > 0} />
+        <StatText text={seatStat(goal, s)} lit={def.lowScoreWins ? false : tricksWon[s] > 0} />
       </span>
     );
   // Partners count tricks together: the goal bar and the score column give the
   // side's count, and a seat's own share of it is not a number anyone plays to.
-  const sideCounts = (stat: string) => GAMES[gameId].partnerships !== undefined && /^\d+ tricks?$/.test(stat);
+  const sideCounts = (stat: string) => def.partnerships !== undefined && /^\d+ tricks?$/.test(stat);
 
   // Bridge: the exposed dummy sits face-up in its own seat once the opening
   // lead is made. A viewer who IS the dummy already has these cards in the fan.
@@ -345,7 +338,7 @@ export function Table({
   // denominator would flicker (worst case "trick 12 / 12" on the final trick of
   // a 13-trick hand). A seat that hasn't played to the open trick still holds
   // one card per remaining trick, open trick included.
-  const pairs = GAMES[gameId].partnerships;
+  const pairs = def.partnerships;
   const trickCounter = ((): string | null => {
     if (hand.phase.kind !== 'playing' && hand.phase.kind !== 'scoring') return null;
     const total = Math.max(...handCounts) + hand.completedTricks.length;
@@ -379,24 +372,30 @@ export function Table({
       }}
     >
       <div ref={turn} className="t-turn" aria-hidden="true" style={{ position: 'absolute', boxSizing: 'border-box', opacity: 0, pointerEvents: 'none' }} />
-      <div className="t-felt-north min-w-0">
-        {players === 4 && <SeatSlot
-          seat={seatAt.north}
-          playerNames={playerNames}
-          scores={scores}
-          activeSeat={activeSeat}
-          dealer={dealer}
-          strategyId={seats[seatAt.north]}
-          position="north"
-          speech={seatSpeech[seatAt.north] ?? null}
-          revealCards={revealFor(seatAt.north)}
-          {...presenceAt(seatAt.north)}
-          out={isOut(seatAt.north)}
-          exposed={dummyAt(seatAt.north)}
-          cardButton={cardButton(seatAt.north)}
-          onOpen={() => setOpenSeat(seatAt.north)}
-          stat={statFor(seatAt.north, 'north')}
-        />}
+      <div className="t-felt-north min-w-0" data-n={around.far.length}>
+        {around.far.map((s) => {
+          const position = seatPositionOf(s, viewerSeat, players);
+          return (
+            <SeatSlot
+              key={s}
+              seat={s}
+              playerNames={playerNames}
+              scores={scores}
+              activeSeat={activeSeat}
+              dealer={dealer}
+              strategyId={seats[s] ?? seats[1]}
+              position={position}
+              speech={seatSpeech[s] ?? null}
+              revealCards={revealFor(s)}
+              {...presenceAt(s)}
+              out={isOut(s)}
+              exposed={dummyAt(s)}
+              cardButton={cardButton(s)}
+              onOpen={() => setOpenSeat(s)}
+              stat={statFor(s, position)}
+            />
+          );
+        })}
       </div>
 
       <div className="t-felt-west flex min-h-0 min-w-0 flex-col items-stretch gap-1">
@@ -406,7 +405,7 @@ export function Table({
           scores={scores}
           activeSeat={activeSeat}
           dealer={dealer}
-          strategyId={seats[seatAt.west]}
+          strategyId={seats[seatAt.west] ?? seats[1]}
           position="west"
           speech={seatSpeech[seatAt.west] ?? null}
           revealCards={revealFor(seatAt.west)}
@@ -430,7 +429,7 @@ export function Table({
                 viewerSeat={viewerSeat}
                 seatLetter={(s) => (s === viewerSeat ? 'You' : s === seatAt.west ? 'W' : s === seatAt.east ? 'E' : 'N')}
                 partnerships={pairs}
-                bidLabel={GAMES[gameId].auction?.bidLabel}
+                bidLabel={def.auction?.bidLabel}
               />
               {decision}
             </Suspense>
@@ -458,7 +457,7 @@ export function Table({
           scores={scores}
           activeSeat={activeSeat}
           dealer={dealer}
-          strategyId={seats[seatAt.east]}
+          strategyId={seats[seatAt.east] ?? seats[1]}
           position="east"
           speech={seatSpeech[seatAt.east] ?? null}
           revealCards={revealFor(seatAt.east)}
@@ -521,7 +520,7 @@ export function Table({
       <Suspense fallback={null}>
         <SeatCardModal
           facts={seatCardFacts({
-            def: GAMES[gameId],
+            def: def,
             hand,
             seat: openSeat,
             viewerSeat,

@@ -16,9 +16,9 @@
 // corrupt match never costs the player their settings or lobby address.
 
 import type { BiddingSystemId as BridgeSystemId } from '../../core/types.js';
-import type { HandState, MatchState } from '../../core/types.js';
+import type { GameDef, HandState, MatchState, SeatCount } from '../../core/types.js';
 import { GAMES, gameById, isGameId } from '../../games/index.js';
-import { recommendedBot } from '../../core/types.js';
+import { atSeats, chairCount, recommendedBot, seatChoices } from '../../core/types.js';
 import type { GameId } from './gameCatalog.js';
 import { BOT_SPEED_MS, type BotSpeed } from './names.js';
 
@@ -100,6 +100,11 @@ export interface SettingsSnapshot {
    * with no entry asks "New to this game?" on its first run. Absent in older saves.
    */
   readonly density?: Readonly<Record<string, Density>>;
+  /**
+   * Players at the table per game (game id → 3, 5 or 6), for a game that
+   * offers other sizes (`GameDef.seatOptions`). No entry: the game's own size.
+   */
+  readonly tableSize?: Readonly<Record<string, number>>;
   /**
    * How a tap plays a card (3.1 redesign): `confirm` raises it and a second tap plays
    * it, `tap` plays at once, `auto` (the default) is confirm on a touch
@@ -303,13 +308,13 @@ function isValidMatchShape(x: unknown): boolean {
   // it here so load() falls back to a fresh deal, exactly like a version mismatch.
   if (gameById(x.defId) === null) return false;
   if (typeof x.targetScore !== 'number') return false;
-  if (!Array.isArray(x.cumulativeScores) || x.cumulativeScores.length !== 4) return false;
+  if (!Array.isArray(x.cumulativeScores) || !isChairs(x.cumulativeScores.length)) return false;
   return true;
 }
 
 /** A seat index that indexes a 4-tuple safely: an integer in 0..3. */
 function isSeat(x: unknown): boolean {
-  return typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 3;
+  return typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 5;
 }
 
 /**
@@ -331,7 +336,7 @@ function isValidPhaseShape(phase: Record<string, unknown>): boolean {
   switch (phase.kind) {
     case 'bidding':
       // `bidder` indexes seat tuples; `bids` is iterated on resume.
-      return isSeat(phase.bidder) && Array.isArray(phase.bids) && phase.bids.length === 4;
+      return isSeat(phase.bidder) && Array.isArray(phase.bids) && isChairs(phase.bids.length);
     case 'auction':
       // `toCall` indexes seat tuples; `calls` is read by snapshotKey and the UI.
       return isSeat(phase.toCall) && Array.isArray(phase.calls);
@@ -342,7 +347,7 @@ function isValidPhaseShape(phase: Record<string, unknown>): boolean {
       // `pass.selections` (a 4-tuple) is iterated by snapshotKey and the UI.
       const pass = phase.pass;
       return (
-        isObject(pass) && Array.isArray(pass.selections) && pass.selections.length === 4
+        isObject(pass) && Array.isArray(pass.selections) && isChairs(pass.selections.length)
       );
     }
     case 'playing': {
@@ -356,7 +361,7 @@ function isValidPhaseShape(phase: Record<string, unknown>): boolean {
       return (
         isObject(result) &&
         Array.isArray(result.handScores) &&
-        result.handScores.length === 4
+        isChairs(result.handScores.length)
       );
     }
     default:
@@ -373,14 +378,14 @@ function isValidHandShape(x: unknown): boolean {
   if (!isObject(x.phase) || typeof x.phase.kind !== 'string') return false;
   if (!VALID_PHASE_KINDS.has(x.phase.kind)) return false;
   if (!isValidPhaseShape(x.phase)) return false;
-  if (!Array.isArray(x.hands) || x.hands.length !== 4) return false;
+  if (!Array.isArray(x.hands) || !isChairs(x.hands.length)) return false;
   // Each seat's hand must itself be an array — a shape-valid-but-corrupt blob
   // with non-array entries would pass the length check and then crash the first
   // render on `hands[i].length`. Same for wonCards + completedTricks below.
   if (!x.hands.every(Array.isArray)) return false;
   // `wonCards` is a per-seat 4-tuple of arrays, read by the scoreboards and by
   // determinize (`state.wonCards.forEach`); a bad shape crashes on resume.
-  if (!Array.isArray(x.wonCards) || x.wonCards.length !== 4) return false;
+  if (!Array.isArray(x.wonCards) || !isChairs(x.wonCards.length)) return false;
   if (!x.wonCards.every(Array.isArray)) return false;
   // `trump` (.suit/.flippedCard) and `breakStatus` (.heartsBroken/…) are read by
   // legalMoves and determinize; a non-object here crashes the first bot turn.
@@ -389,7 +394,7 @@ function isValidHandShape(x: unknown): boolean {
   if (!Array.isArray(x.completedTricks)) return false;
   // `bids` is a per-seat 4-tuple, iterated by useReplayRecorder.snapshotKey; a
   // non-array or wrong length would crash or misindex on resume.
-  if (!Array.isArray(x.bids) || x.bids.length !== 4) return false;
+  if (!Array.isArray(x.bids) || !isChairs(x.bids.length)) return false;
   return true;
 }
 
@@ -434,9 +439,10 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     typeof merged.targetScore === 'number' && Number.isFinite(merged.targetScore)
       ? merged.targetScore
       : undefined;
-  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, cardPlay: rawCardPlay, look: rawLook, sound: rawSound, guide: rawGuide, bots: _bots, ...rest } = merged;
+  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, tableSize: rawTableSize, cardPlay: rawCardPlay, look: rawLook, sound: rawSound, guide: rawGuide, bots: _bots, ...rest } = merged;
   const houseRules = sanitizeHouseRules(rawRules);
   const density = sanitizeDensity(rawDensity);
+  const tableSize = sanitizeTableSize(rawTableSize);
   void _dropped;
   void _bots;
   return {
@@ -457,6 +463,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     ...(rawSystem !== undefined ? { bridgeSystem: rawSystem === 'forcingClub' ? 'forcingClub' : 'sa' } : {}),
     ...(houseRules !== undefined ? { houseRules } : {}),
     ...(density !== undefined ? { density } : {}),
+    ...(tableSize !== undefined ? { tableSize } : {}),
     ...(rawCardPlay === 'confirm' || rawCardPlay === 'tap' ? { cardPlay: rawCardPlay } : {}),
     ...(rawLook !== 'parlor' && LOOKS.includes(rawLook as Look) ? { look: rawLook as Look } : {}),
     ...(rawSound === true ? { sound: true } : {}),
@@ -465,6 +472,41 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
       : {}),
   };
 }
+
+/** Keep only a size the game offers, other than its own. */
+function sanitizeTableSize(raw: unknown): SettingsSnapshot['tableSize'] {
+  if (!isObject(raw)) return undefined;
+  const out: Record<string, number> = {};
+  for (const [game, n] of Object.entries(raw)) {
+    const def = gameById(game);
+    if (def !== null && typeof n === 'number' && n !== (def.seatCount ?? 4) && seatChoices(def).includes(n as SeatCount)) out[game] = n;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
+ * The settings with `gameId` at a table of `n`. The match length goes back to
+ * the game's own for that size (Wizard's rounds are 60 cards over the players).
+ */
+export function withTableSize(settings: SettingsSnapshot, gameId: GameId, n: number): SettingsSnapshot {
+  const { tableSize, targetScore: _length, ...rest } = settings;
+  const { [gameId]: _old, ...others } = tableSize ?? {};
+  const def = GAMES[gameId];
+  const next = n !== (def.seatCount ?? 4) && seatChoices(def).includes(n as SeatCount) ? { ...others, [gameId]: n } : others;
+  return { ...rest, ...(Object.keys(next).length > 0 ? { tableSize: next } : {}) };
+}
+
+/** Whether a saved match was played at this def's table: the same chairs, and the same empty one. */
+export function snapshotFits(def: GameDef, snap: MatchSnapshot): boolean {
+  if (snap.match.defId !== def.id) return false;
+  if (snap.hand.hands.length !== chairCount(def)) return false;
+  if (!def.seatOptions) return true;
+  return (def.seatCount === 3) === (snap.hand.seatsInPlay?.[3] === false);
+}
+
+/** The game the settings name, at the table size chosen for it. A guided hand is a set deal for the usual table. */
+export const sizedDef = (settings: Pick<SettingsSnapshot, 'tableSize' | 'guide'>, gameId: GameId): GameDef =>
+  settings.guide?.game === gameId ? GAMES[gameId] : atSeats(GAMES[gameId], settings.tableSize?.[gameId]);
 
 /** Keep only shipped game ids mapping to a known density. */
 function sanitizeDensity(raw: unknown): SettingsSnapshot['density'] {
@@ -487,6 +529,9 @@ function sanitizeHouseRules(raw: unknown): SettingsSnapshot['houseRules'] {
   }
   return Object.keys(out).length > 0 ? out : undefined;
 }
+
+/** A table has four chairs, or five or six at a wider one. */
+const isChairs = (n: number): boolean => n >= 4 && n <= 6;
 
 function isObject(x: unknown): x is Record<string, unknown> {
   return typeof x === 'object' && x !== null;

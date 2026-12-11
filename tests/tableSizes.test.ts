@@ -175,7 +175,7 @@ describe.each(each)('%s at %i', (_id, n, def) => {
     // Everything the server sent is a message the protocol's schema accepts.
     for (const msg of seen) {
       const parsed = parseServerMessage(JSON.parse(JSON.stringify(msg)));
-      expect(parsed.ok, parsed.ok ? '' : `${msg.kind}: ${JSON.stringify(parsed.error)}`).toBe(true);
+      expect(parsed.ok, parsed.ok ? '' : `${msg.kind}: ${parsed.message}`).toBe(true);
     }
   });
 });

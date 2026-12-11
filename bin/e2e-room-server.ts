@@ -44,6 +44,7 @@ import {
   type SeatStewardHandle,
 } from '../src/server/index.js';
 import { gameById } from '../src/games/index.js';
+import { atSeats, playingSeats, type GameDef } from '../src/core/types.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { decodeClient, encodeServer, KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE } from '../src/wire/serialize.js';
 
@@ -53,6 +54,8 @@ const BOT_SEATS = 3;
 const AWAY_GRACE_MS = Number(process.env['E2E_AWAY_GRACE_MS'] ?? 8000);
 
 interface Room {
+  /** The game at this room's table size. */
+  readonly def: GameDef;
   readonly server: InProcessServer;
   readonly bots: BotFillHandle;
   readonly steward: SeatStewardHandle;
@@ -65,21 +68,23 @@ interface Room {
 const rooms = new Map<string, Room>();
 const ROUTE = /^\/match\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)\/ws$/;
 
-function roomFor(gameId: string, roomId: string, seedParam: string | null = null, botsParam: string | null = null): Room | null {
+function roomFor(gameId: string, roomId: string, seedParam: string | null = null, botsParam: string | null = null, seatsParam: string | null = null): Room | null {
   const key = `${gameId}:${roomId}`;
   const existing = rooms.get(key);
   if (existing) return existing;
-  const def = gameById(gameId);
-  if (!def) return null;
+  const base = gameById(gameId);
+  if (!base) return null;
+  // `?seats=N` (3 to 6) on the first connection: the game at a table of that size, where it has one.
+  const def = atSeats(base, seatsParam !== null && /^[3-6]$/.test(seatsParam) ? Number(seatsParam) : undefined);
   // `?seed=N` on the first connection fixes the deal and the bots' play, so
   // a spec can choose the table it needs (a Bridge deal where the browser is
   // the dummy, e2e/remote.spec.ts); an unseeded room is a fresh one.
   const seed = seedParam !== null && /^\d{1,10}$/.test(seedParam) ? Number(seedParam) >>> 0 : (Date.now() ^ rooms.size) >>> 0;
-  // `?bots=N` (0 to 3) on the first connection makes it a table for friends,
+  // `?bots=N` (0 to 5) on the first connection makes it a table for friends,
   // as the Worker's rooms are: N bots, chairs that can be changed before the
   // deal, a first hand that waits for `start` when two people share the
   // table, and "deal now" seating a bot in each open chair (wire v14).
-  const friends = botsParam !== null && /^[0-3]$/.test(botsParam);
+  const friends = botsParam !== null && /^[0-5]$/.test(botsParam);
   const late: BotFillHandle[] = [];
   const server: InProcessServer = new InProcessServer({
     def,
@@ -94,9 +99,9 @@ function roomFor(gameId: string, roomId: string, seedParam: string | null = null
         }
       : {}),
   });
-  const bots = fillSeatsWithBots(server, { def, count: friends ? Number(botsParam) : BOT_SEATS, seed: seed ^ 0x9e3779b9 });
+  const bots = fillSeatsWithBots(server, { def, count: friends ? Number(botsParam) : Math.max(BOT_SEATS, playingSeats(def).length - 1), seed: seed ^ 0x9e3779b9 });
   const steward = attachSeatSteward(server, { def, awayGraceMs: AWAY_GRACE_MS, seed: seed ^ 0x5eed });
-  const room = { server, bots, steward, sockets: new Map<string, WebSocket>(), muted: new Set<WebSocket>() };
+  const room = { def, server, bots, steward, sockets: new Map<string, WebSocket>(), muted: new Set<WebSocket>() };
   rooms.set(key, room);
   return room;
 }
@@ -105,8 +110,8 @@ function roomFor(gameId: string, roomId: string, seedParam: string | null = null
 function restartRoom(gameId: string, roomId: string): boolean {
   const key = `${gameId}:${roomId}`;
   const old = rooms.get(key);
-  const def = gameById(gameId);
-  if (!old || !def) return false;
+  if (!old) return false;
+  const def = old.def;
   const snapshot = JSON.parse(JSON.stringify(old.server.snapshot())) as ReturnType<InProcessServer['snapshot']>;
   const botIds = old.bots.botIds;
   // What MatchRoom's record carries besides the snapshot: the seats whose
@@ -123,7 +128,7 @@ function restartRoom(gameId: string, roomId: string): boolean {
   const bots = fillSeatsWithBots(server, { def, count: botIds.length, seed, resume: botIds });
   const steward = attachSeatSteward(server, { def, awayGraceMs: AWAY_GRACE_MS, seed: seed ^ 0x5eed });
   steward.armAllAway(expired);
-  rooms.set(key, { server, bots, steward, sockets: new Map<string, WebSocket>(), muted: new Set<WebSocket>() });
+  rooms.set(key, { def, server, bots, steward, sockets: new Map<string, WebSocket>(), muted: new Set<WebSocket>() });
   return true;
 }
 
@@ -168,7 +173,7 @@ http.on('upgrade', (req, socket, head) => {
     socket.destroy();
     return;
   }
-  const room = roomFor(match[1]!, match[2]!, url.searchParams.get('seed'), url.searchParams.get('bots'));
+  const room = roomFor(match[1]!, match[2]!, url.searchParams.get('seed'), url.searchParams.get('bots'), url.searchParams.get('seats'));
   if (room === null) {
     socket.destroy();
     return;

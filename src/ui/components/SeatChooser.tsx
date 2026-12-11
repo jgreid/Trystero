@@ -39,14 +39,17 @@ export function SeatChooser({
   // Where a chair is drawn, the viewer at the bottom and play passing to the
   // left: at four, left / top / right; at three, left and right.
   const order = chairs.indexOf(seat);
-  const placeOf = (s: SeatIndex): 'left' | 'top' | 'right' => {
+  // Six columns under every table size: the chairs across share the top row
+  // (one, two or three of them), the two beside you share the middle row,
+  // and yours spans the bottom. A chair has room for a name in heavy type on a phone.
+  const far = Math.max(0, chairs.length - 3);
+  const areaOf = (s: SeatIndex): string => {
     const steps = (chairs.indexOf(s) - order + chairs.length) % chairs.length;
-    return chairs.length === 4 ? (['left', 'top', 'right'] as const)[steps - 1]! : steps === 1 ? 'left' : 'right';
+    if (steps === 1) return '2 / 1 / 3 / 4';
+    if (steps === chairs.length - 1) return '2 / 4 / 3 / 7';
+    const span = 6 / far;
+    return `1 / ${(steps - 2) * span + 1} / 2 / ${(steps - 1) * span + 1}`;
   };
-  // Two columns, so a chair has room for a name in heavy type on a phone: the
-  // chair across spans the top, the two beside you share the middle row, and
-  // yours spans the bottom.
-  const area: Record<'left' | 'top' | 'right', string> = { left: '2 / 1', top: '1 / 1 / 2 / 3', right: '2 / 2' };
   const muted: React.CSSProperties = { color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' };
   const action: React.CSSProperties = {
     background: 'transparent',
@@ -57,7 +60,7 @@ export function SeatChooser({
   const chairBox: React.CSSProperties = { background: 'var(--t-panel)', border: '1px solid var(--t-border-soft)' };
   return (
     <div className="mt-4 max-w-xl">
-      <div className="grid items-center gap-2" role="group" aria-label="Seats" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+      <div className="grid items-center gap-2" role="group" aria-label="Seats" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }}>
         {chairs
           .filter((s) => s !== seat)
           .map((s) => {
@@ -69,7 +72,7 @@ export function SeatChooser({
             const target = pairs ? partnerOf(s) : s;
             const label = pairs ? (presence[s] === 'empty' ? 'My partner sits here' : `Partner with ${who}`) : presence[s] === 'empty' ? 'Sit here' : `Swap with ${who}`;
             return (
-              <div key={s} className="rounded-sm p-2 text-center" style={{ ...chairBox, gridArea: area[placeOf(s)] }}>
+              <div key={s} className="rounded-sm p-2 text-center" style={{ ...chairBox, gridArea: areaOf(s) }}>
                 <p className="break-words text-base font-semibold" style={{ color: presence[s] === 'empty' ? 'var(--t-text-muted)' : 'var(--t-text)' }}>
                   {who}
                 </p>
@@ -91,7 +94,7 @@ export function SeatChooser({
               </div>
             );
           })}
-        <div className="rounded-sm p-2 text-center" style={{ ...chairBox, gridArea: '3 / 1 / 4 / 3', borderColor: 'var(--t-gold)' }}>
+        <div className="rounded-sm p-2 text-center" style={{ ...chairBox, gridArea: '3 / 1 / 4 / 7', borderColor: 'var(--t-gold)' }}>
           <p className="text-base font-semibold" style={{ color: 'var(--t-text)' }}>
             You
           </p>

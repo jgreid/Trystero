@@ -73,13 +73,15 @@ import {
 } from '../../src/wire/serialize.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { gameById } from '../../src/games/index.js';
+import { atSeats, seatChoices } from '../../src/core/types.js';
+import type { SeatCount } from '../../src/core/types.js';
 import type { GameDef } from '../../src/core/types.js';
 import type { ServerMessage } from '../../src/wire/types.js';
 import { errorMessage, logError, logEvent, playerTag } from './log.js';
 
 /**
  * Parse a `bots` query value into a seat count. Anything that isn't an
- * integer 0–3 collapses to the nearest sane value: non-numeric → 0,
+ * integer 0–5 collapses to the nearest sane value: non-numeric → 0,
  * out-of-range clamps. Shared by the lobby (create-match echoes it into the
  * room URL) and the DO (reads it at boot).
  */
@@ -87,8 +89,26 @@ export function parseBotCount(raw: string | null): number {
   if (raw === null || raw === '') return 0;
   const n = Number(raw);
   if (!Number.isInteger(n)) return 0;
-  return Math.max(0, Math.min(3, n));
+  return Math.max(0, Math.min(5, n));
 }
+
+/**
+ * Parse a `seats` query value into the table size of a room: 3, 5 or 6 when
+ * the game offers it, otherwise undefined (the game's own size). Shared by
+ * the lobby and the DO like `parseBotCount`.
+ */
+export function parseSeats(gameId: string, raw: string | null): number | undefined {
+  const def = gameById(gameId);
+  const n = Number(raw);
+  if (def === null || raw === null || !Number.isInteger(n)) return undefined;
+  return n !== (def.seatCount ?? 4) && seatChoices(def).includes(n as SeatCount) ? n : undefined;
+}
+
+/** The game a room plays: the registry's, at the room's table size. */
+const roomDef = (gameId: string, seats: number | undefined): GameDef | null => {
+  const def = gameById(gameId);
+  return def === null ? null : atSeats(def, seats);
+};
 
 
 /**
@@ -163,6 +183,8 @@ export interface IssuedRoom {
   readonly gameId: string;
   readonly matchId: string;
   readonly botCount: number;
+  /** The table size, when it is not the game's own (a room of five or six, or three). */
+  readonly seats?: number;
   /** Issue time, then refreshed whenever a match in the room ends; drives the purge. */
   readonly lastUsed: number;
 }
@@ -188,6 +210,8 @@ export interface PersistedRoom {
   readonly gameId: string;
   readonly matchId: string;
   readonly botCount: number;
+  /** The table size, when it is not the game's own (a room of five or six, or three). */
+  readonly seats?: number;
   /** Ids of the server-side bots already bound to seats (resume via `rejoin`). */
   readonly botIds: readonly string[];
   /**
@@ -230,6 +254,8 @@ export interface SocketAttachment {
   readonly gameId: string;
   readonly matchId: string;
   readonly botCount: number;
+  /** The table size, when it is not the game's own (a room of five or six, or three). */
+  readonly seats?: number;
 }
 
 function attachmentOf(ws: WebSocket): SocketAttachment | null {
@@ -284,6 +310,8 @@ export class MatchRoom implements DurableObject {
    * lands at seat 0 and `4 - botCount` seats stay open for further humans.
    */
   private botCount = 0;
+  /** The room's table size when it is not the game's own; fixed when the room is issued. */
+  private seats: number | undefined = undefined;
   private botFill: BotFillHandle | null = null;
   /** Grace timers and stand-ins for away seats; lives and dies with the live room. */
   private steward: SeatStewardHandle | null = null;
@@ -417,6 +445,7 @@ export class MatchRoom implements DurableObject {
       gameId,
       matchId,
       botCount: this.botCount,
+      ...(this.seats !== undefined ? { seats: this.seats } : {}),
     };
     server.serializeAttachment(attachment);
     this.openSocket(server, playerId, asSpectator);
@@ -450,8 +479,10 @@ export class MatchRoom implements DurableObject {
       const issued = await this.state.storage.get<IssuedRoom>(ISSUED_STORAGE_KEY);
       if (issued !== undefined && issued.gameId === gameId && issued.matchId === matchId) {
         this.botCount = issued.botCount;
+        this.seats = issued.seats;
       } else if (this.adHocRooms) {
         this.botCount = parseBotCount(url.searchParams.get('bots'));
+        this.seats = parseSeats(gameId, url.searchParams.get('seats'));
       } else {
         logEvent('room-refused', { room: `${gameId}:${matchId}`, reason: 'not issued' });
         return new Response('unknown room', { status: 404 });
@@ -629,6 +660,7 @@ export class MatchRoom implements DurableObject {
       // No usable record: nobody held a seat (only watchers, or a socket that
       // never joined). The sockets were admitted, so no marker check.
       this.botCount = first.botCount;
+      this.seats = first.seats;
       this.bootServer(first.gameId, first.matchId);
     }
     // (`this.server` was set by the restore or the boot above.)
@@ -681,6 +713,7 @@ export class MatchRoom implements DurableObject {
       gameId,
       matchId,
       botCount: parseBotCount(url.searchParams.get('bots')),
+      ...(parseSeats(gameId, url.searchParams.get('seats')) !== undefined ? { seats: parseSeats(gameId, url.searchParams.get('seats'))! } : {}),
       lastUsed: Date.now(),
     };
     await this.state.storage.put(ISSUED_STORAGE_KEY, marker);
@@ -742,7 +775,7 @@ export class MatchRoom implements DurableObject {
   // ─── Internals ───────────────────────────────────────────────────────────
 
   private bootServer(gameId: string, matchId: string): void {
-    const def = gameById(gameId);
+    const def = roomDef(gameId, this.seats);
     if (def === null) {
       // Caller validated gameId in fetch(), so this should be unreachable.
       throw new Error(`MatchRoom.bootServer: unknown gameId ${gameId}`);
@@ -761,7 +794,7 @@ export class MatchRoom implements DurableObject {
    * instance untouched so the caller can boot fresh.
    */
   private restoreRoom(saved: PersistedRoom): boolean {
-    const def = gameById(saved.gameId);
+    const def = roomDef(saved.gameId, saved.seats);
     if (def === null) return false;
     // A concluded match is not worth restoring: every seat is still bound, so
     // a friend reopening the invite link would get `table-full` for a day.
@@ -780,6 +813,7 @@ export class MatchRoom implements DurableObject {
     this.matchId = saved.matchId;
     this.def = def;
     this.botCount = saved.botCount;
+    this.seats = saved.seats;
     this.lastActivity = saved.lastActivity;
     this.server = server;
     this.botIds = saved.botIds;
@@ -950,6 +984,7 @@ export class MatchRoom implements DurableObject {
       gameId: this.gameId,
       matchId: this.matchId,
       botCount: this.botCount,
+      ...(this.seats !== undefined ? { seats: this.seats } : {}),
       botIds: this.botIds,
       standIns: this.steward?.expiredAway() ?? [],
       lastActivity: this.lastActivity,

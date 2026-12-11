@@ -119,7 +119,7 @@ export function runArena(
       for (const seats of seatings) {
         const hero = seats[0]!;
         const withCandidate = chairsOf(def).map((s) => (seats.includes(s) ? candidate : baseline));
-        const control = [baseline, baseline, baseline, baseline];
+        const control = chairsOf(def).map(() => baseline);
         // The same RNG pool seed for both tables: the opponents see the same
         // streams, so where the candidate plays as the baseline would, the
         // whole hand replays identically and the difference is exactly zero.

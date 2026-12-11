@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { GAMES } from '../src/games/index.js';
+import { atSeats } from '../src/core/types.js';
 import { BOTS, makeStrategistBot } from '../src/bots/index.js';
 import { prepareBots, type BotStrategy } from '../src/bots/types.js';
 import { renderArena, runArena, type ArenaReport } from '../src/sim/arena.js';
@@ -37,14 +38,18 @@ const usage = (msg: string): never => {
   process.exit(2);
 };
 
-const valued = new Set(['candidate', 'baseline', 'baseline-ref', 'json', 'seed', 'max-deals', 'log', 'strategist-iterations']);
+const valued = new Set(['seats', 'candidate', 'baseline', 'baseline-ref', 'json', 'seed', 'max-deals', 'log', 'strategist-iterations']);
 const positional = args.filter((a, i) => {
   if (a.startsWith('--')) return false;
   const prev = args[i - 1];
   return !(prev?.startsWith('--') && !prev.includes('=') && valued.has(prev.slice(2)));
 });
 const gameId = positional[0] ?? usage('Name a game.');
-const def = withHouseRules(GAMES[gameId as keyof typeof GAMES] ?? usage(`Unknown game: ${gameId}`), houseRuleArgs(args));
+// --seats=N: the game at a table of N players.
+const seatsArg = valueOf('seats');
+const sized = atSeats(GAMES[gameId as keyof typeof GAMES] ?? usage(`Unknown game: ${gameId}`), seatsArg !== undefined ? Number(seatsArg) : undefined);
+if (seatsArg !== undefined && (sized.seatCount ?? 4) !== Number(seatsArg)) usage(`${gameId} is not played at a table of ${seatsArg}.`);
+const def = withHouseRules(sized, houseRuleArgs(args));
 
 const iterations = Number(valueOf('strategist-iterations') ?? 0);
 const pick = (registry: Readonly<Record<string, BotStrategy>>, id: string, where: string): BotStrategy => {

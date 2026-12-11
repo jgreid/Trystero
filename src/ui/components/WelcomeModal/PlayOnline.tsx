@@ -7,7 +7,7 @@
 
 import { useRef, useState } from 'react';
 
-export type FriendCount = 1 | 2 | 3;
+export type FriendCount = 1 | 2 | 3 | 4 | 5;
 
 export function PlayOnline({
   gameName,
@@ -69,7 +69,7 @@ export function PlayOnline({
         <span className="text-xs font-semibold uppercase" style={label}>
           Friends coming
         </span>
-        {([1, 2, 3] as const).filter((n) => n <= otherSeats).map((n) => (
+        {([1, 2, 3, 4, 5] as const).filter((n) => n <= otherSeats).map((n) => (
           <button
             key={n}
             type="button"

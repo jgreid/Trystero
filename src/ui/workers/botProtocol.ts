@@ -4,7 +4,7 @@
 // seat's PRNG state word, which comes back advanced, so a move made in the
 // worker is exactly the move the same bot would make in-thread.
 
-import type { HandState, Move, SeatIndex } from '../../core/types.js';
+import { atSeats, type HandState, type Move, type SeatIndex } from '../../core/types.js';
 import { BOTS, strategistBot, type Reasoning } from '../../bots/index.js';
 import { chooseMoveForPhase } from '../../core/botMove.js';
 import { gameById } from '../../games/index.js';
@@ -15,6 +15,8 @@ export interface BotRequest {
   readonly id: number;
   readonly strategyId: string;
   readonly defId: string;
+  /** The table's size where it is not the game's usual one (`GameDef.seatOptions`). */
+  readonly seats?: number;
   readonly state: HandState;
   readonly seat: SeatIndex;
   /** The seat's PRNG state word (`SeedablePRNG.state()`). */
@@ -38,7 +40,8 @@ export type BotReply =
 /** Look up the strategy and game a request names. */
 function resolve(req: BotRequest) {
   const strategy = BOTS[req.strategyId];
-  const def = gameById(req.defId);
+  const base = gameById(req.defId);
+  const def = base ? atSeats(base, req.seats) : base;
   if (!strategy) throw new Error(`no bot registered for strategy "${req.strategyId}"`);
   if (!def) throw new Error(`unknown game "${req.defId}"`);
   return { strategy, def };

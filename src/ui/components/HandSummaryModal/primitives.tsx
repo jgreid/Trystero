@@ -10,7 +10,9 @@
 import type { HandScoreResult, SeatIndex } from '../../../core/types.js';
 import { formatScore } from '../../data/formatScore.js';
 
-export const SEATS = [0, 1, 2, 3] as const;
+/** The usual table. A breakdown at a table of another size is handed its seats. */
+export const SEATS: readonly SeatIndex[] = [0, 1, 2, 3];
+const FOUR = SEATS;
 
 /** A three-seat table (Ninety-Nine) draws four columns, not five: one label, three seats. */
 const columns = (seatCount: number) =>
@@ -98,7 +100,8 @@ export function ScoreRow({
           className="text-center"
           style={{
             fontFamily: big ? 'Outfit, sans-serif' : 'JetBrains Mono, monospace',
-            fontSize: big ? '1.85rem' : '1.15rem',
+            // Five or six columns: the match figures step down so three digits stand clear of their neighbours.
+            fontSize: big ? (values.length > 4 ? '1.35rem' : '1.85rem') : '1.15rem',
             fontWeight: big ? 600 : highlight ? 700 : 500,
             color: big || highlight ? 'var(--t-gold-bright)' : 'var(--t-text)',
             lineHeight: big ? 1.05 : undefined,
@@ -113,7 +116,7 @@ export function ScoreRow({
 
 export function SeatHeader({
   playerNames,
-  seats = SEATS,
+  seats = FOUR,
 }: {
   readonly playerNames: readonly [string, string, string, string];
   /** The seats at the table; Ninety-Nine's empty chair (seat 3) is left out. */
@@ -121,7 +124,7 @@ export function SeatHeader({
 }) {
   return (
     <div
-      className="mb-1 grid grid-cols-5 gap-2 border-b pb-1 text-sm font-semibold uppercase tracking-widest"
+      className={`mb-1 grid grid-cols-5 gap-2 border-b pb-1 font-semibold uppercase ${seats.length > 4 ? 'text-xs' : 'text-sm tracking-widest'}`}
       style={{
         color: 'var(--t-text-muted)',
         fontFamily: 'Outfit, sans-serif',

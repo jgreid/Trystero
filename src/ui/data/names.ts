@@ -30,6 +30,16 @@ export function pickRandomBotNames(rng: () => number = Math.random): readonly [s
 }
 
 /**
+ * Names for a table of more than four: the four given, then others from the
+ * list in its own order, so the same four always bring the same two with them.
+ */
+export function namesForTable(four: readonly string[], chairs: number): readonly string[] {
+  if (chairs <= four.length) return four;
+  const spare = PYNCHON_NAMES.filter((n) => !four.includes(n));
+  return [...four, ...spare.slice(0, chairs - four.length)];
+}
+
+/**
  * The four names a key always gives (a remote room's URL): everyone at a
  * table with friends reads the same name over the same bot. The wire names
  * no bot (`seatNames` is null for one), so the name is the UI's to give.
@@ -38,7 +48,9 @@ export function botNamesFor(key: string): readonly [string, string, string, stri
   let h = 0x811c9dc5; // FNV-1a
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
   const rng = mulberry32(h);
-  return pickRandomBotNames(() => rng.next());
+  // Six, for a table of five or six: the first four are the four a smaller table reads.
+  const four = pickRandomBotNames(() => rng.next());
+  return namesForTable(four, 6) as unknown as readonly [string, string, string, string];
 }
 
 /**

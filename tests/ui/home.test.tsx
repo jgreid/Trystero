@@ -25,7 +25,9 @@ describe('gameTraits', () => {
   it('filters combine with AND', () => {
     const pick = (on: Parameters<typeof passesFilters>[1]) => GAME_ORDER.filter((id) => passesFilters(traits(id), on));
     expect(pick(new Set(['partners', 'bidding']))).toEqual(['spades', 'bridge', 'bridgeImps', 'fiveHundred', 'pitch', 'bidWhist', 'pinochle']);
-    expect(pick(new Set(['three']))).toEqual(['ninetyNine', 'blackMaria']);
+    // Oh Hell, Hearts and Wizard play at three to six, so they answer to both size chips.
+    expect(pick(new Set(['three']))).toEqual(GAME_ORDER.filter((id) => ['ohHell', 'hearts', 'wizard', 'ninetyNine', 'blackMaria'].includes(id)));
+    expect(pick(new Set(['crowd']))).toEqual(GAME_ORDER.filter((id) => ['ohHell', 'hearts', 'wizard'].includes(id)));
     expect(pick(new Set())).toHaveLength(GAME_ORDER.length);
   });
 });
@@ -44,7 +46,8 @@ describe('the home screen', () => {
     expect(screen.getByRole('button', { name: 'Partners' }).getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: 'Three players' }));
     expect(within(games).getByRole('group', { name: 'Ninety-Nine' })).toBeTruthy();
-    expect(within(games).queryByRole('group', { name: 'Hearts' })).toBeNull();
+    expect(within(games).getByRole('group', { name: 'Hearts' })).toBeTruthy(); // Hearts plays at three too
+    expect(within(games).queryByRole('group', { name: 'Spades' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(within(games).getByRole('group', { name: 'Hearts' })).toBeTruthy();
   });

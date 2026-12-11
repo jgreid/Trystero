@@ -40,7 +40,7 @@ export function activeHumanSeatOf(hand: HandState, seats: Seats): SeatIndex | nu
     return seats[controller] === 'human' ? controller : null;
   }
   if (hand.phase.kind === 'passing') {
-    for (const i of [0, 1, 2, 3] as const) {
+    for (const i of hand.hands.keys() as IterableIterator<SeatIndex>) {
       if (seats[i] === 'human' && hand.phase.pass.selections[i] === null) {
         return i;
       }
@@ -134,7 +134,7 @@ export function humansAllOut(hand: HandState, seats: Seats): boolean {
   const inPlay = hand.seatsInPlay;
   if (inPlay === undefined) return false;
   let humans = 0;
-  for (const s of [0, 1, 2, 3] as const) {
+  for (const s of seats.keys() as IterableIterator<SeatIndex>) {
     if (seats[s] !== 'human') continue;
     humans++;
     if (inPlay[s]) return false;

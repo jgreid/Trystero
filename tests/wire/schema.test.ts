@@ -213,7 +213,9 @@ describe('zod schema: wire v8 take-backs', () => {
   it('accepts sit and start (wire v14); a sit needs a seat at the table', () => {
     expect(parseClientMessage({ kind: 'sit', playerId: 'p1', seat: 2 }).ok).toBe(true);
     expect(parseClientMessage({ kind: 'sit', playerId: 'p1' }).ok).toBe(false);
-    expect(parseClientMessage({ kind: 'sit', playerId: 'p1', seat: 4 }).ok).toBe(false);
+    // Chairs 4 and 5 exist at a table of five or six; the server refuses one the table lacks.
+    expect(parseClientMessage({ kind: 'sit', playerId: 'p1', seat: 4 }).ok).toBe(true);
+    expect(parseClientMessage({ kind: 'sit', playerId: 'p1', seat: 6 }).ok).toBe(false);
     expect(parseClientMessage({ kind: 'start', playerId: 'p1' }).ok).toBe(true);
     expect(parseClientMessage({ kind: 'start' }).ok).toBe(false);
   });

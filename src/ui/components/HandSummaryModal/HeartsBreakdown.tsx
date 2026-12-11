@@ -26,18 +26,20 @@ export function HeartsBreakdown({
   result,
   match,
   playerNames,
+  seats = SEATS,
 }: {
+  readonly seats?: readonly SeatIndex[];
   readonly result: HandScoreResult;
   readonly match: MatchState;
   readonly playerNames: readonly [string, string, string, string];
 }) {
-  const hearts = SEATS.map((s) => readNumber(result.breakdown[s], 'hearts'));
-  const queens = SEATS.map((s) => readBool(result.breakdown[s], 'queen'));
-  const points = SEATS.map((s) => readNumber(result.breakdown[s], 'points'));
-  const shotSeat = SEATS.find((s) => readBool(result.breakdown[s], 'shotTheMoon'));
+  const hearts = seats.map((s) => readNumber(result.breakdown[s], 'hearts'));
+  const queens = seats.map((s) => readBool(result.breakdown[s], 'queen'));
+  const points = seats.map((s) => readNumber(result.breakdown[s], 'points'));
+  const shotSeat = seats.find((s) => readBool(result.breakdown[s], 'shotTheMoon'));
   const offOwn = moonOffOwnSeat(match) !== undefined;
-  const jackRule = SEATS.some((s) => result.breakdown[s]?.['jack'] !== undefined);
-  const jacks = SEATS.map((s) => readBool(result.breakdown[s], 'jack'));
+  const jackRule = seats.some((s) => result.breakdown[s]?.['jack'] !== undefined);
+  const jacks = seats.map((s) => readBool(result.breakdown[s], 'jack'));
 
   return (
     <div className="mb-1">

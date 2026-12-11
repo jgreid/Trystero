@@ -24,6 +24,8 @@ const COMPASS_LETTER: Record<SeatPosition, string> = {
   west: 'W',
   north: 'N',
   east: 'E',
+  northwest: 'NW',
+  northeast: 'NE',
 };
 
 

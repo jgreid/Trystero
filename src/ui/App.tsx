@@ -10,6 +10,7 @@
 import type { BiddingAgreements, GameDef } from '../core/types.js';
 import { formatScore } from './data/formatScore.js';
 import { recordAgainst, recordMatch, recordWords, rivalNames } from './data/rivals.js';
+import { namesForTable } from './data/names.js';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
   GAME_CATALOG,
@@ -24,7 +25,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { activeHumanSeatOf, decideHandoff, humansAllOut, initialViewerSeat } from './data/handoff.js';
 import { parseInviteHash, type InvitePayload } from './data/inviteLink.js';
-import { withGameSwitch, type MatchSnapshot } from './data/persistence.js';
+import { sizedDef, snapshotFits, withGameSwitch, withTableSize, type MatchSnapshot } from './data/persistence.js';
 import { formatDiagnostics } from './data/diagnostics.js';
 import { bridgeEngineSummary } from './data/botRunner.js';
 import { effectiveLobbyUrl } from './data/buildConfig.js';
@@ -107,7 +108,7 @@ import type {
   SeatIndex,
   TrumpCall,
 } from '../core/types.js';
-import { playingSeats, usesBiddingSystems } from '../core/types.js';
+import { atSeats, chairCount, playingSeats, recommendedBot, usesBiddingSystems } from '../core/types.js';
 import { finalizeHand } from '../core/engine.js';
 
 // App owns settings and routes between modes. Each branch is a distinct
@@ -281,7 +282,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     () =>
       !(
         initialGame !== null &&
-        initialGame.match.defId === GAME_CATALOG[settings.gameId].def.id &&
+        snapshotFits(sizedDef(settings, settings.gameId), initialGame) &&
         seedFromUrl() === null &&
         isMatchInProgress(initialGame.match, initialGame.hand)
       ),
@@ -303,22 +304,31 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   }, [welcomeOpen]);
 
   const gameId: GameId = settings.gameId;
-  const def = GAME_CATALOG[gameId].def;
+  const def = sizedDef(settings, gameId);
+  // A table of five or six: the settings name four seats, and bots of the
+  // game's recommended level take the chairs beyond them.
+  const tableSeats = useMemo<SettingsSnapshot['seats']>(() => {
+    const chairs = chairCount(def);
+    if (chairs === 4) return settings.seats;
+    const extra = Array.from({ length: chairs - 4 }, () => recommendedBot(def));
+    return [...settings.seats, ...extra] as unknown as SettingsSnapshot['seats'];
+  }, [settings.seats, def]);
+  const tableNames = useMemo(() => namesForTable(botNames, chairCount(def)), [botNames, def]);
 
   // Map seat strategy to a display name. A single human gets "You" whatever
   // seat they occupy; bots get their Pynchon name. With hot-seat, multiple
   // seats are human — name them P1 / P2 / etc. Downstream components key the
   // viewer-emphasis styling off the literal name 'You'.
   const playerNames = useMemo<readonly [string, string, string, string]>(() => {
-    const humanCount = settings.seats.filter((s) => s === 'human').length;
+    const humanCount = tableSeats.filter((s) => s === 'human').length;
     let humanIdx = 0;
-    return ([0, 1, 2, 3] as const).map((seat) => {
-      if (settings.seats[seat] !== 'human') return botNames[seat];
+    return tableSeats.map((strategy, seat) => {
+      if (strategy !== 'human') return tableNames[seat]!;
       humanIdx++;
       if (humanCount === 1) return 'You';
       return `P${humanIdx}`;
     }) as unknown as readonly [string, string, string, string];
-  }, [settings.seats, botNames]);
+  }, [tableSeats, tableNames]);
 
   const onMatchChange = useCallback(
     (snap: MatchSnapshot) => {
@@ -330,14 +340,14 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     [persistGame],
   );
 
-  const observationMode = settings.seats.every((s) => s !== 'human');
+  const observationMode = tableSeats.every((s) => s !== 'human');
 
   const { tournament, cumulativeHistory, runTournament, stopTournament, closeTournamentSummary } =
-    useTournament({ def, gameId, seats: settings.seats });
+    useTournament({ def, gameId, seats: tableSeats });
 
   const { seatSpeech, onBotMove } = useSpeechBus({
     enabled: settings.showBotSpeech,
-    seats: settings.seats,
+    seats: tableSeats,
     gameId,
   });
 
@@ -395,10 +405,10 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     takeBack,
   } = useMatch({
     def,
-    seats: settings.seats,
+    seats: tableSeats,
     // One human against bots: 4 take-backs a hand on top of the misclick
     // window. Hot-seat tables keep the window only (no undoing a friend's turn).
-    takeBack: settings.seats.filter((s) => s === 'human').length === 1 ? 'solo' : true,
+    takeBack: tableSeats.filter((s) => s === 'human').length === 1 ? 'solo' : true,
     // Expert density: a shorter misclick window, so the bots answer sooner.
     ...(density === 'expert' ? { takeBackWindowMs: 500 } : {}),
     agreements,
@@ -418,7 +428,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     // warned that "your current match will be discarded" (2026-12-04).
     paused: effectivePaused || welcomeOpen,
     fastForward: skipToResult,
-    ...(initialGame && initialGame.match.defId === def.id && urlSeed === null
+    ...(initialGame && snapshotFits(def, initialGame) && urlSeed === null
       ? { snapshot: initialGame }
       : {}),
     onChange: onMatchChange,
@@ -427,7 +437,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     onBotError: onBotError,
   });
 
-  const humansOut = !observationMode && match.winners === null && humansAllOut(hand, settings.seats);
+  const humansOut = !observationMode && match.winners === null && humansAllOut(hand, tableSeats);
   useEffect(() => {
     if (!humansOut && skipToResult) setSkipToResult(false);
   }, [humansOut, skipToResult]);
@@ -455,8 +465,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // The decision logic lives in `data/handoff.ts` as a pure function so it
   // can be unit-tested. This component only owns the React state.
   const activeHumanSeat = useMemo<SeatIndex | null>(
-    () => activeHumanSeatOf(hand, settings.seats),
-    [hand, settings.seats],
+    () => activeHumanSeatOf(hand, tableSeats),
+    [hand, tableSeats],
   );
 
   // viewerSeat is the seat whose perspective the table renders from. Never
@@ -469,7 +479,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // covers both fresh load and resume-from-localStorage, since it keys off the
   // seat layout, not the revived hand.
   const [viewerSeat, setViewerSeat] = useState<SeatIndex>(() =>
-    initialViewerSeat(settings.seats),
+    initialViewerSeat(tableSeats),
   );
   const [handoffTarget, setHandoffTarget] = useState<SeatIndex | null>(null);
 
@@ -478,7 +488,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     // (the `,` shortcut), so the target seat may have been switched to a bot.
     // Following through would park the viewer on the bot's seat and render
     // its hand face-up — cancel the handoff instead.
-    if (handoffTarget !== null && settings.seats[handoffTarget] !== 'human') {
+    if (handoffTarget !== null && tableSeats[handoffTarget] !== 'human') {
       setHandoffTarget(null);
       return;
     }
@@ -486,13 +496,13 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
       activeHuman: activeHumanSeat,
       viewer: viewerSeat,
       handoffTarget,
-      seats: settings.seats,
+      seats: tableSeats,
     });
     if (decision.viewer !== null) setViewerSeat(decision.viewer);
     if (decision.handoffTarget !== undefined && decision.handoffTarget !== null) {
       setHandoffTarget(decision.handoffTarget);
     }
-  }, [activeHumanSeat, viewerSeat, handoffTarget, settings.seats]);
+  }, [activeHumanSeat, viewerSeat, handoffTarget, tableSeats]);
 
   // ─── Phase-action callbacks ─────────────────────────────────────────────
   // The guided hand says what each part of a hand is for until the player's
@@ -618,7 +628,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // (`submit`, above the handlers, notes the player's first move of a lesson.)
   // A lesson is for one player at their own table. It deals the game's
   // lesson hand (data/lessonDeals.ts) once the settings have landed.
-  const guiding = settings.guide?.game === gameId && settings.seats.filter((s) => s === 'human').length === 1;
+  const guiding = settings.guide?.game === gameId && tableSeats.filter((s) => s === 'human').length === 1;
   // The seed of a lesson deal waiting to be dealt (0: any deal).
   const [lessonDeal, setLessonDeal] = useState<number | null>(null);
   useEffect(() => {
@@ -641,14 +651,18 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     setSettings(guide && left > 0 ? { ...rest, guide: { game: guide.game, left } } : rest);
   };
 
-  const beginGame = (id: GameId, density?: Density, length?: number) => {
-    const switchingGames = id !== gameId;
+  const beginGame = (id: GameId, density?: Density, length?: number, players?: number) => {
+    // A table size picked on the intro: the game is dealt again at that size.
+    const resized = players !== undefined && players !== (sizedDef(settings, id).seatCount ?? 4);
+    const switchingGames = id !== gameId || resized;
     const inProgress = isMatchInProgress(match, hand);
     // A length picked on the intro (Oh Hell, Wizard) is the match's target.
-    const lengthDef = GAME_CATALOG[id].def;
-    const newLength = length !== undefined && length !== (settings.targetScore ?? lengthDef.defaultTargetScore);
-    const { targetScore: _oldTarget, ...unsized } = settings;
-    const sized = !newLength ? settings : length === lengthDef.defaultTargetScore ? unsized : { ...settings, targetScore: length };
+    const settings0 = settings;
+    const lengthDef = atSeats(GAME_CATALOG[id].def, players ?? settings0.tableSize?.[id]);
+    const atSize = resized ? withTableSize(settings0, id, players) : settings0;
+    const newLength = length !== undefined && length !== (atSize.targetScore ?? lengthDef.defaultTargetScore);
+    const { targetScore: _oldTarget, ...unsized } = atSize;
+    const sized = !newLength ? atSize : length === lengthDef.defaultTargetScore ? unsized : { ...atSize, targetScore: length };
     const base = density ? withDensity(sized, id, density) : sized;
     if (density === 'learn') {
       // "Guided hand" on the intro: a fresh match on the lesson's deal.
@@ -690,7 +704,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   const seatCardCtx = {
     viewerSeat,
     playerNames,
-    isBot: (seat: SeatIndex) => settings.seats[seat] !== 'human',
+    isBot: (seat: SeatIndex) => tableSeats[seat] !== 'human',
     agreements,
     partnerships: def.partnerships,
   };
@@ -746,12 +760,12 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             </div>
           )}
           {botNotice !== null && <Notice tone="gold">{botNotice}</Notice>}
-          {density === null && !welcomeOpen && settings.seats.includes('human') && (
+          {density === null && !welcomeOpen && tableSeats.includes('human') && (
             <NewToGame
               gameName={def.name}
               onAnswer={(isNew) => {
                 // New to it: the coach takes the first hand (dealt afresh unless one is already under way).
-                if (isNew && settings.seats.filter((s) => s === 'human').length === 1) startLesson(gameId, settings, !isMatchInProgress(match, hand) && hand.completedTricks.length === 0);
+                if (isNew && tableSeats.filter((s) => s === 'human').length === 1) startLesson(gameId, settings, !isMatchInProgress(match, hand) && hand.completedTricks.length === 0);
                 else setSettings(withDensity(settings, gameId, isNew ? 'learn' : 'play'));
               }}
             />
@@ -764,7 +778,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           {humansOut && !skipToResult && hand.phase.kind !== 'scoring' && (
             <Notice tone="gold">
               <span>
-                {settings.seats.filter((s) => s === 'human').length > 1 ? 'Every human player is' : "You're"} out
+                {tableSeats.filter((s) => s === 'human').length > 1 ? 'Every human player is' : "You're"} out
                 of this game. Watch the rest, or skip to the result.
               </span>
               <button
@@ -790,10 +804,11 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           <Table
             hand={hand}
             gameId={gameId}
+            def={def}
             playerNames={playerNames}
             scores={match.cumulativeScores as readonly [number, number, number, number]}
             target={match.targetScore}
-            rivalRecord={(seat) => (settings.seats[seat] !== 'human' ? recordWords(recordAgainst(playerNames[seat], gameId)) : null)}
+            rivalRecord={(seat) => (tableSeats[seat] !== 'human' ? recordWords(recordAgainst(playerNames[seat], gameId)) : null)}
             tricksWon={tricksWon}
             handCounts={handCounts}
             lastTrick={lastTrick}
@@ -802,14 +817,14 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             dealer={hand.dealer}
             bids={bids}
             viewerSeat={viewerSeat}
-            seats={settings.seats}
+            seats={tableSeats}
             showAllHands={settings.showAllHands}
             seatSpeech={seatSpeech}
             dummyPlay={{ def, enabled: !showSummary && !trickHoldActive, onPlay: handleHumanPlay, peek: true }}
             {...(deciding && wide ? { decision: phasePickersEl() } : {})}
             density={density ?? 'play'}
             aids={showsAids(density)}
-            turnTick={settings.sound === true && settings.seats[viewerSeat] === 'human'}
+            turnTick={settings.sound === true && tableSeats[viewerSeat] === 'human'}
             {...(usesBiddingSystems(def) ? { bidCards: { label: (s: SeatIndex) => seatCardLabel(seatCardCtx, s), open: setCardSeat } } : {})}
           />
         }
@@ -897,7 +912,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             <Suspense fallback={null}>
           <StatsPanel
             handHistory={log}
-            strategies={settings.seats}
+            strategies={tableSeats}
             playerNames={playerNames}
             lowScoreWins={def.lowScoreWins}
             onReset={resetStats}
@@ -908,7 +923,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           )}
           {settings.showBotReasoning && (
             <Suspense fallback={null}>
-              <StrategistReasoningPeek hand={hand} seats={settings.seats} playerNames={playerNames} />
+              <StrategistReasoningPeek hand={hand} seats={tableSeats} playerNames={playerNames} />
             </Suspense>
           )}
           </>
@@ -920,13 +935,14 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           {...(introGame !== null ? { initialGameId: introGame } : {})}
           currentGameId={gameId}
           matchInProgress={isMatchInProgress(match, hand)}
-          onBegin={(id, length) => beginGame(id, undefined, length)}
+          onBegin={(id, length, players) => beginGame(id, undefined, length, players)}
+          {...(settings.tableSize ? { tableSize: settings.tableSize } : {})}
           onLearn={(id) => beginGame(id, 'learn')}
           {...(isMatchInProgress(match, hand)
             ? {
                 resume: {
                   title: `Continue ${def.name}`,
-                  detail: resumeDetail(def, hand.handNumber, match.cumulativeScores, settings.seats),
+                  detail: resumeDetail(def, hand.handNumber, match.cumulativeScores, tableSeats),
                   onContinue: () => setWelcomeOpen(false),
                 },
               }
@@ -941,13 +957,17 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             ? {
                 remoteName: settings.remoteName,
                 onChangeRemoteName: (remoteName: string) => setSettings({ ...settings, remoteName }),
-                onPlayOnline: async (id: GameId, friends: number) => {
+                onPlayOnline: async (id: GameId, friends: number, players?: number) => {
+                  const tableDef = atSeats(GAME_CATALOG[id].def, players ?? settings.tableSize?.[id]);
+                  const seats = tableDef.seatCount !== (GAME_CATALOG[id].def.seatCount ?? 4) ? tableDef.seatCount : undefined;
                   // lobby.ts stays in its lazy chunk: only this click needs it.
                   const { createRemoteMatch } = await import('./data/lobby.js');
                   const { wsUrl } = await createRemoteMatch(
                     effectiveLobbyUrl(settings.lobbyUrl),
                     id,
-                    Math.max(0, playingSeats(GAME_CATALOG[id].def).length - 1 - friends),
+                    Math.max(0, playingSeats(tableDef).length - 1 - friends),
+                    fetch,
+                    seats,
                   );
                   setSettings({ ...withGameSwitch(settings, id), mode: 'remote', remoteUrl: wsUrl, remoteRole: 'seated' });
                 },
@@ -976,7 +996,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
               formatDiagnostics({
                 mode: 'local',
                 game: gameId,
-                seats: settings.seats.join(','),
+                seats: tableSeats.join(','),
                 hand: match.handNumber,
                 dealer: `seat ${hand.dealer + 1}`,
                 phase: hand.phase.kind,
@@ -1028,6 +1048,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
         <Suspense fallback={null}>
         <HandSummaryModal
           gameId={gameId}
+          def={def}
           result={hand.phase.result}
           match={finalizedMatch}
           playerNames={playerNames}
@@ -1067,7 +1088,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
                   gameId,
                   def,
                   playerNames,
-                  seats: settings.seats,
+                  seats: tableSeats,
                   scores: finalizedMatch.cumulativeScores,
                   winners: finalizedMatch.winners,
                 });

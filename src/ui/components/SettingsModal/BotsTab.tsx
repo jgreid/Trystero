@@ -33,7 +33,7 @@ export function BotsTab({
 }: {
   readonly seats: readonly [SeatStrategyId, SeatStrategyId, SeatStrategyId, SeatStrategyId];
   /** Players at the table: 3 for Ninety-Nine, whose fourth chair stays empty. */
-  readonly players?: 3 | 4;
+  readonly players?: number;
   readonly botSpeed: BotSpeed;
   readonly showAllHands: boolean;
   readonly showBotReasoning: boolean;
@@ -47,7 +47,9 @@ export function BotsTab({
   const seatNames: readonly [string, string, string, string] =
     players === 3
       ? ['South (you, seat 0)', 'Left (seat 1)', 'Right (seat 2)', 'Empty chair (seat 3)']
-      : ['South (you, seat 0)', 'West (seat 1)', 'North (seat 2)', 'East (seat 3)'];
+      : players !== undefined && players > 4
+        ? ['You (seat 0)', 'First on your left (seat 1)', 'Second on your left (seat 2)', 'Third on your left (seat 3)']
+        : ['South (you, seat 0)', 'West (seat 1)', 'North (seat 2)', 'East (seat 3)'];
   const shown = players === 3 ? ([0, 1, 2] as const) : ([0, 1, 2, 3] as const);
   // "Show all hands" reveals every seat face-up. With more than one human seat
   // (hot-seat play) that defeats the between-turns handoff concealment, so warn
@@ -58,6 +60,11 @@ export function BotsTab({
       {players === 3 && (
         <p className="text-sm" style={{ color: 'var(--t-text-muted)' }}>
           A three-player game: the fourth chair stays empty.
+        </p>
+      )}
+      {players !== undefined && players > 4 && (
+        <p className="text-sm" style={{ color: 'var(--t-text-muted)' }}>
+          {players === 5 ? 'The fifth chair is an expert bot.' : 'The fifth and sixth chairs are expert bots.'}
         </p>
       )}
       {shown.map((idx, n) => {

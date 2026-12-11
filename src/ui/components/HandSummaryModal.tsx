@@ -6,7 +6,7 @@
 
 import { LESSONS } from '../data/lessons.js';
 import '../styles/summary.css';
-import type { HandScoreResult, HandState, MatchState, Partnerships, SeatIndex } from '../../core/types.js';
+import type { GameDef, HandScoreResult, HandState, MatchState, Partnerships, SeatIndex } from '../../core/types.js';
 import { GAMES } from '../../games/index.js';
 import type { GameId } from '../data/gameCatalog.js';
 import { BidTookDiffRows, BidTookRows } from './HandSummaryModal/BidBreakdowns.js';
@@ -34,6 +34,8 @@ export interface HandSummaryModalProps {
   readonly result: HandScoreResult;
   readonly match: MatchState;
   readonly playerNames: readonly [string, string, string, string];
+  /** The game at this table's size, when that is not the catalogue's four. */
+  readonly def?: GameDef;
   readonly gameOver: boolean;
   readonly winnerSeats: readonly number[] | null;
   readonly continueLabel?: string;
@@ -51,6 +53,7 @@ export interface HandSummaryModalProps {
 
 export function HandSummaryModal({
   gameId,
+  def: sized,
   result,
   match,
   playerNames,
@@ -64,14 +67,15 @@ export function HandSummaryModal({
   feedback,
   lesson = false,
 }: HandSummaryModalProps) {
+  const def = sized ?? GAMES[gameId];
   // Esc is the Continue button (E8: every dialog traps focus and closes on Esc).
   const dialogRef = useDialog<HTMLDivElement>(onContinue);
   // The seats at the table: Ninety-Nine's empty chair gets no column.
-  const seats = playingSeats(GAMES[gameId]);
+  const seats = playingSeats(def);
   // 3.1 redesign "moments": one sentence about the turning point, above the numbers.
-  const story = hand ? handStory({ gameId, def: GAMES[gameId], hand, viewerSeat, playerNames, match }) : null;
+  const story = hand ? handStory({ gameId, def: def, hand, viewerSeat, playerNames, match }) : null;
   const heading = gameOver
-    ? formatWinnerHeading(winnerSeats, playerNames, GAMES[gameId].partnerships)
+    ? formatWinnerHeading(winnerSeats, playerNames, def.partnerships)
     : 'The hand is scored';
 
   return (
@@ -133,15 +137,15 @@ export function HandSummaryModal({
           </p>
         )}
         <div className="t-sum-cols">
-        <HandPicture def={GAMES[gameId]} result={result} match={match} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
+        <HandPicture def={def} result={result} match={match} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
 
         <div>
         {gameId !== 'fiveHundred' && <SeatHeader playerNames={playerNames} seats={seats} />}
 
         {gameId === 'sloppySeconds' && <SuitsBreakdown result={result} />}
-        {(gameId === 'ohHell' || gameId === 'contractWhist') && <BidTookRows result={result} />}
-        {(gameId === 'wizard' || gameId === 'romanianWhist') && <BidTookDiffRows result={result} />}
-        {gameId === 'hearts' && <HeartsBreakdown result={result} match={match} playerNames={playerNames} />}
+        {(gameId === 'ohHell' || gameId === 'contractWhist') && <BidTookRows result={result} seats={seats} />}
+        {(gameId === 'wizard' || gameId === 'romanianWhist') && <BidTookDiffRows result={result} seats={seats} />}
+        {gameId === 'hearts' && <HeartsBreakdown result={result} match={match} playerNames={playerNames} seats={seats} />}
         {gameId === 'spades' && (
           <SpadesBreakdown result={result} match={match} playerNames={playerNames} />
         )}
@@ -158,7 +162,7 @@ export function HandSummaryModal({
         {/* Five Hundred's breakdown and its race bars (a side each, with the sum) say the hand's points; four seat columns would say each twice. */}
         {gameId !== 'fiveHundred' && <ScoreRow label="hand" values={seats.map((s) => handRow(gameId, result, match)[s]!)} highlight />}
         {/* The race bars above give each total against the target; the row repeats them only where there are no bars. */}
-        {!hasRace(GAMES[gameId], match) && (
+        {!hasRace(def, match) && (
           <ScoreRow
             label="match"
             values={seats.map((s) => match.cumulativeScores[s])}
@@ -178,7 +182,7 @@ export function HandSummaryModal({
 
         </div>
 
-        {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length === 3 ? 3 : 4} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' ? { declarerWord: 'bidder' } : {})} />}
+        {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length as 3 | 4 | 5 | 6} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' ? { declarerWord: 'bidder' } : {})} />}
         </div>
 
         {/* The way on stays in reach when a long summary scrolls. */}

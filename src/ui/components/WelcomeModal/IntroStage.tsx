@@ -4,7 +4,7 @@ import { GAME_CATALOG, type GameId, type IntroHelpers } from '../../data/gameCat
 import { Modal } from './Modal.js';
 import { useState } from 'react';
 import { PlayOnline, type FriendCount } from './PlayOnline.js';
-import { playingSeats } from '../../../core/types.js';
+import { atSeats, playingSeats, seatChoices } from '../../../core/types.js';
 
 const introHelpers: IntroHelpers = {
   name: (text) => (
@@ -41,6 +41,8 @@ export function IntroStage({
   matchInProgress,
   onBack,
   onBegin,
+  players,
+  onChangePlayers,
   onLearn,
   length,
   onChangeLength,
@@ -61,6 +63,9 @@ export function IntroStage({
   /** The match length chosen for a game that offers a short game up front (Oh Hell, Wizard), with its setter. */
   readonly length?: number;
   readonly onChangeLength?: (length: number) => void;
+  /** The table size chosen for a game played at more than one (Oh Hell: three to six), with its setter. */
+  readonly players?: number;
+  readonly onChangePlayers?: (players: number) => void;
   readonly onOpenRules?: () => void;
   readonly onClose?: () => void;
   /** Present when a lobby is configured: offer "Play online" (E2). */
@@ -72,6 +77,9 @@ export function IntroStage({
   readonly onChangeRemoteName?: (name: string) => void;
 }) {
   const c = GAME_CATALOG[gameId];
+  // The game at the table size picked here: its lengths, and how many chairs friends can fill.
+  const def = atSeats(c.def, players);
+  const sizes = seatChoices(c.def);
   const [friendsOpen, setFriendsOpen] = useState(initialFriendsOpen);
   const wideEnough = (): boolean => typeof window === 'undefined' || window.innerWidth >= 640;
   // The steps fold while the friends box is up, so the box and its button stay on the page.
@@ -173,14 +181,45 @@ export function IntroStage({
         </div>
       </details>
 
-      {c.def.describeMatchLength && onChangeLength && (
+      {sizes.length > 1 && onChangePlayers && (
+        <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Players">
+          <span className="text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+            How many?
+          </span>
+          {sizes.map((n) => {
+            const on = (def.seatCount ?? 4) === n;
+            return (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={on}
+                aria-label={`${n} players`}
+                onClick={() => onChangePlayers(n)}
+                className="min-h-11 min-w-11 rounded-sm border px-3 text-base font-semibold"
+                style={{
+                  background: on ? 'var(--t-border-soft)' : 'transparent',
+                  color: on ? 'var(--t-gold-bright)' : 'var(--t-text-2)',
+                  borderColor: on ? 'var(--t-gold)' : 'var(--t-border-mid)',
+                }}
+              >
+                {n}
+              </button>
+            );
+          })}
+          <span className="text-sm italic" style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}>
+            you and {(def.seatCount ?? 4) - 1} others
+          </span>
+        </div>
+      )}
+
+      {def.describeMatchLength && onChangeLength && (
         <div className="mb-3" role="group" aria-label="Match length">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
               How long?
             </span>
-            {c.def.targetScorePresets.map((n) => {
-              const on = (length ?? c.def.defaultTargetScore) === n;
+            {def.targetScorePresets.map((n) => {
+              const on = (length ?? def.defaultTargetScore) === n;
               return (
                 <button
                   key={n}
@@ -194,13 +233,13 @@ export function IntroStage({
                     borderColor: on ? 'var(--t-gold)' : 'var(--t-border-mid)',
                   }}
                 >
-                  {n === c.def.defaultTargetScore ? 'Full game' : n === Math.min(...c.def.targetScorePresets) ? 'Short' : 'Medium'}
+                  {n === def.defaultTargetScore ? 'Full game' : n === Math.min(...def.targetScorePresets) ? 'Short' : 'Medium'}
                 </button>
               );
             })}
           </div>
           <div className="mt-1 text-sm italic" style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}>
-            {c.def.describeMatchLength({ targetScore: length ?? c.def.defaultTargetScore, houseRules: {} })}
+            {def.describeMatchLength({ targetScore: length ?? def.defaultTargetScore, houseRules: {} })}
           </div>
         </div>
       )}
@@ -292,7 +331,7 @@ export function IntroStage({
       {onPlayOnline && friendsOpen && (
         <PlayOnline
           gameName={c.def.name}
-          otherSeats={playingSeats(c.def).length - 1}
+          otherSeats={playingSeats(def).length - 1}
           onCreate={onPlayOnline}
           {...(remoteName !== undefined ? { name: remoteName } : {})}
           {...(onChangeRemoteName ? { onChangeName: onChangeRemoteName } : {})}

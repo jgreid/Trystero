@@ -23,7 +23,7 @@ export function HandRecap({
   readonly playerNames: readonly [string, string, string, string];
   readonly viewerSeat: SeatIndex;
   /** Three players (Ninety-Nine): left and right of the viewer, no north. */
-  readonly players?: 3 | 4;
+  readonly players?: 3 | 4 | 5 | 6;
   /** What the game calls the seat that won the bidding (Pitch: the pitcher). */
   readonly declarerWord?: string;
 }) {
@@ -49,18 +49,21 @@ export function HandRecap({
       </summary>
       <div
         role="group"
-        aria-label={players === 3 ? 'All three hands as dealt' : 'All four hands as dealt'}
+        aria-label={`All ${['three', 'four', 'five', 'six'][players - 3]} hands as dealt`}
         className={`${players === 4 ? 't-sum-compass ' : ''}mt-1 grid gap-x-2 gap-y-1`}
         style={{
           gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)',
           // North over South in the middle, West and East beside them: a compass two hands tall, not three.
-          gridTemplateAreas: players === 3 ? "'w s e'" : "'w n e' 'w s e'",
+          gridTemplateAreas: players === 3 ? "'w s e'" : players === 4 ? "'w n e' 'w s e'" : players === 5 ? "'nw . ne' 'w s e'" : "'nw n ne' 'w s e'",
           alignItems: 'center',
         }}
       >
         {players === 4 && seat(at(2), 'n')}
+        {players > 4 && seat(at(2), 'nw')}
+        {players === 6 && seat(at(3), 'n')}
+        {players > 4 && seat(at(players - 2), 'ne')}
         {seat(at(1), 'w')}
-        {seat(at(players === 3 ? 2 : 3), 'e')}
+        {seat(at(players - 1), 'e')}
         {seat(at(0), 's')}
       </div>
     </details>
