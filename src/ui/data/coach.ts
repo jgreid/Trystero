@@ -11,7 +11,7 @@
 
 import { playingSeats, rankingOf } from '../../core/types.js';
 import type { Card, CompletedTrick, GameDef, HandState, Move, SeatIndex, Suit, TrumpCall } from '../../core/types.js';
-import { isSpecialCard, teamOf } from '../../core/types.js';
+import { STANDARD_SUITS, isSpecialCard, teamOf } from '../../core/types.js';
 import { buildDeck } from '../../modules/deck.js';
 import { determineWinner, effectiveLeadSuit, wouldWin } from '../../modules/trickWinner.js';
 import { callLabel } from './auctionLedger.js';
@@ -223,7 +223,7 @@ function trumpCallAdvice(hand: HandState, def: GameDef, seat: SeatIndex, call: T
     case 'name':
       return { act: `Name ${SUIT_SYM[call.suit]}`, why: count(call.suit) };
     case 'discard':
-      return { act: `Discard ${cardName(call.card)}`, why: 'The card you need least.' };
+      return { act: `Discard ${cardName(call.card)}`, why: discardReason(def, hand, seat, call.card) };
     case 'direction':
       return {
         act: call.direction === 'up' ? 'Uptown' : 'Downtown',
@@ -261,7 +261,8 @@ export function advise(def: GameDef, hand: HandState, seat: SeatIndex, move: Mov
       const text = callLabel(move.call, def.auction?.bidLabel).text;
       const act = move.call.kind === 'bid' ? `Bid ${text}` : move.call.kind === 'double' ? 'Double' : move.call.kind === 'redouble' ? 'Redouble' : 'Pass';
       const meaning = move.call.kind === 'bid' ? (def.auction?.describeBid?.(move.call) ?? '') : '';
-      return { act, why: meaning, kind: move.call.kind === 'bid' && move.call.misere ? 'call-misere' : `call-${move.call.kind}` };
+      const why = move.call.kind === 'pass' ? auctionPassReason(def, hand, seat) : meaning;
+      return { act, why, kind: move.call.kind === 'bid' && move.call.misere ? 'call-misere' : `call-${move.call.kind}` };
     }
     case 'trumpCall':
       return { ...trumpCallAdvice(hand, def, seat, move.call), kind: `trump-${move.call.kind}` };
@@ -269,9 +270,60 @@ export function advise(def: GameDef, hand: HandState, seat: SeatIndex, move: Mov
       const discard = hand.phase.kind === 'passing' && hand.phase.pass.direction === 'discard';
       // In a game of penalty cards the lesson says to pass the high ones: a pass that does is the plain case.
       const plain = aim !== 'avoid' || move.cards.every((c) => c.rank >= 10 || penaltyOf(def, hand, c) > 1);
-      return { act: `${discard ? 'Lay aside' : 'Pass'} ${cardList(move.cards)}${move.premium ? `, and ${move.premium}` : ''}`, why: '', kind: plain ? 'pass' : 'pass-odd' };
+      return { act: `${discard ? 'Lay aside' : 'Pass'} ${cardList(move.cards)}${move.premium ? `, and ${move.premium}` : ''}`, why: passReason(def, hand, seat, move.cards, aim, discard), kind: plain ? 'pass' : 'pass-odd' };
     }
   }
+}
+
+/** "clubs", for a sentence. */
+const suitWord = (s: Suit): string => SUIT_NAME[s].toLowerCase();
+
+/** Why this card leaves the hand when a kitty is taken up or a turned card is picked up. */
+function discardReason(def: GameDef, hand: HandState, seat: SeatIndex, card: Card): string {
+  const trump = hand.trump.suit;
+  const ranking = rankingOf(def, hand);
+  const suitOf = (c: Card): Suit => (trump !== null ? ranking.effectiveSuit(c, trump) : c.suit);
+  const suit = suitOf(card);
+  if (isSpecialCard(card) || suit === trump) return 'The card you need least.';
+  const rest = hand.hands[seat].filter((c) => c.id !== card.id && suitOf(c) === suit).length;
+  if (rest === 0 && trump !== null) return `Your only ${suitWord(suit).replace(/s$/, '')}: with none left you can trump when ${suitWord(suit)} are led.`;
+  if (card.rank <= 10) return `A low ${suitWord(suit).replace(/s$/, '')} that will not win a trick.`;
+  return 'The card you need least.';
+}
+
+/** Why these cards are the ones to pass or lay aside. */
+function passReason(def: GameDef, hand: HandState, seat: SeatIndex, cards: readonly Card[], aim: Aim, discard: boolean): string {
+  if (cards.length === 0) return '';
+  const left = hand.hands[seat].filter((c) => !cards.some((x) => x.id === c.id));
+  if (discard) {
+    const bid = def.passing?.bidOf?.(cards);
+    return bid !== undefined ? `Laid aside, their suits say your bid: ${bid} ${bid === 1 ? 'trick' : 'tricks'}. They are cards this hand can spare.` : 'Cards this hand can spare.';
+  }
+  if (aim === 'avoid') {
+    const parts: string[] = [];
+    const worst = cards.filter((c) => penaltyOf(def, hand, c) > 1);
+    if (worst.length > 0) parts.push(`${cardList(worst)} ${worst.length === 1 ? 'is' : 'are'} costly to be caught with.`);
+    const emptied = STANDARD_SUITS.filter((s) => cards.some((c) => c.suit === s) && !left.some((c) => c.suit === s));
+    if (emptied.length > 0) parts.push(`With no ${suitWord(emptied[0]!)} left you can throw a bad card when ${suitWord(emptied[0]!)} are led.`);
+    else if (cards.some((c) => c.rank >= 10 && penaltyOf(def, hand, c) <= 1)) parts.push('High cards win tricks, and here tricks carry the points.');
+    return parts.join(' ');
+  }
+  // A pass between partners: what helps the hand that will play the contract.
+  const trump = hand.trump.suit;
+  const good = cards.filter((c) => c.suit === trump || c.rank === 14);
+  if (good.length > 0) return `${good.length === cards.length ? 'Trumps and aces' : cardList(good)}: what your partner's hand can use most.`;
+  return 'Cards your own hand can spare.';
+}
+
+/** Why the coach passes in an auction: from who holds the bid now. */
+function auctionPassReason(def: GameDef, hand: HandState, seat: SeatIndex): string {
+  if (hand.phase.kind !== 'auction') return '';
+  const standing = hand.phase.standingBid;
+  if (standing === null) return 'Not enough here to open the bidding.';
+  const mine = def.partnerships !== undefined && standing.by !== seat && teamOf(def.partnerships, standing.by) === teamOf(def.partnerships, seat);
+  if (mine) return "Your partner holds the bid: going higher would promise more than the two hands show.";
+  if (standing.by === seat) return 'The bid is yours already.';
+  return 'To bid over that would promise more tricks than this hand can find.';
 }
 
 /** Why the last trick went where it did: one sentence, from the viewer's side. */

@@ -172,7 +172,7 @@ export function runLab(def: GameDef, bots: LabBots, options: LabOptions = {}): L
     handCap: options.handCap ?? 60,
   };
   const field = bots.field;
-  const four = [field, field, field, field] as const;
+  const four = chairsOf(def).map(() => field);
 
   const skill = bots.ladder.map((hero) => ({ bot: hero.name, share: skillShare(def, hero, field, opts) }));
   const shares = skill.map((s) => s.share.mean);
@@ -232,7 +232,7 @@ function skillShare(def: GameDef, hero: BotStrategy, field: BotStrategy, opts: R
  */
 function luckOf(def: GameDef, field: BotStrategy, opts: Required<LabOptions>): LabReport['luck'] {
   const bot = noisy(field, 0.15);
-  const lineup = [bot, bot, bot, bot] as const;
+  const lineup = chairsOf(def).map(() => bot);
   const same: number[] = [];
   const winCounts = chairsOf(def).map(() => 0);
   let total = 0;
@@ -442,9 +442,10 @@ const num = (x: number) => x.toFixed(2);
 export function renderReport(r: LabReport): string {
   const lines: string[] = [];
   lines.push(`### ${r.name}`, '');
-  lines.push(`Field: ${r.fairShare === 1 / 3 ? 'three' : 'four'} ${r.field}s. ${r.options.matches} matches, ${r.options.skillHands} hands per ladder bot, ${r.options.luckDeals} deals × ${r.options.luckReplays} replays. ±: 95% interval.`, '');
+  const players = r.seat.byPosition.length;
+  lines.push(`Field: ${['three', 'four', 'five', 'six'][players - 3] ?? players} ${r.field}s. ${r.options.matches} matches, ${r.options.skillHands} hands per ladder bot, ${r.options.luckDeals} deals × ${r.options.luckReplays} replays. ±: 95% interval.`, '');
   lines.push('| Measure | Value | Reading |', '| --- | --- | --- |');
-  const rivals = r.fairShare === 1 / 3 ? 2 : 3;
+  const rivals = players - 1;
   for (const s of r.skill) lines.push(`| Skill: ${s.bot} vs ${rivals} ${r.field}s | ${pm(s.share)} | hand-win share; fair share ${pct(r.fairShare)}${r.fairShare === 0.5 ? ' (a pair)' : ''} |`);
   lines.push(`| Skill spread | ${pct(r.skillSpread)} | best ladder bot minus worst; small = the deal outweighs play |`);
   lines.push(`| Luck: same winner on every replay | ${pm(r.luck.sameWinner)} | chance level ${pct(r.luck.chance)}; high = the deal decides the hand |`);

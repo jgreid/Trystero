@@ -84,9 +84,14 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - **The rules text still rides in both workers.** Every game's `rulesText`
   (about 3 KB gzipped in all) is bundled where only the Rules tab reads it;
   moving it out of `GameDef` would give the worker budgets that room back.
-- **Five or more seats**, and player-count options for Oh Hell and Wizard:
-  Phase 2 of [`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md). Three-player
-  games already work on an empty fourth chair.
+- **Widen the seat types honestly.** Oh Hell, Wizard and Hearts play at
+  three to six, but `SeatIndex` is still typed 0–3 and `SeatTuple` as four
+  long: a table of five or six carries longer arrays behind those types
+  (the note on `SeatIndex` in `core/types.ts`). Typing them by table size
+  touches about a thousand sites; see [`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md).
+- **More games at other table sizes:** Knockout Whist at three to six (its
+  knocked-out state is indexed by four), Spades and Sloppy Seconds for
+  three, and a guided first hand at sizes other than the usual one.
 - **Retire the bench's single-seed mode.** `npm run bench` without `--seeds`
   still compares against the Stage 1 artifact's numbers with hand-kept
   offsets; the multi-seed gate replaced it for everything but the advisory PR

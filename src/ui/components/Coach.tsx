@@ -128,7 +128,7 @@ export function LessonBanner({ gameId, hand, opening }: LessonBannerProps) {
   if (!opening && part === '') return null;
   return (
     <Notice tone="gold">
-      <span className="min-w-0 flex-1 text-base" style={{ color: 'var(--t-text)', letterSpacing: 0 }}>
+      <span className="t-lesson min-w-0 flex-1 text-base" style={{ color: 'var(--t-text)', letterSpacing: 0 }}>
         {opening && <strong>{lesson.goal} </strong>}
         {part}
       </span>
