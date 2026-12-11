@@ -110,6 +110,13 @@ test.describe('phone layout', () => {
     const seatName = page.locator('.t-felt-north').first();
     const seatBox = (await seatName.boundingBox())!;
     expect(seatBox.y + seatBox.height, 'the north seat is under the picker').toBeLessThanOrEqual(pickerBox.y + 1);
+    // The deal is a movement (3.6.0): the cards cross the picker on their way to the hand, so wait until they have landed.
+    await expect
+      .poll(() => page.evaluate(() => {
+        const fan = document.querySelector('.t-fan');
+        return fan?.firstElementChild ? fan.firstElementChild.getBoundingClientRect().y - fan.getBoundingClientRect().y : -1;
+      }))
+      .toBeGreaterThanOrEqual(0);
     for (const name of ['Bid 1 clubs', 'Bid 3 spades', 'Pass', 'Higher bids', 'Bid 4 spades', 'Bid 7 no-trump']) {
       if (name === 'Bid 4 spades') await picker.getByRole('button', { name: 'Higher bids' }).tap();
       const btn = picker.getByRole('button', { name, exact: true });

@@ -10,11 +10,13 @@
 //
 // Stats accumulate across consecutive hands of the same match; clear via the
 // reset button (calls `useMatch.resetStats()`).
+//
+// It is a look back, so it lives in the table's Data view (DataPanels), not
+// in the score column: there the per-seat fold is open (`open`).
 
 import type { SeatStrategyId } from '../data/persistence.js';
 import { STRATEGY_META } from '../data/strategyMeta.js';
 import { formatScore } from '../data/formatScore.js';
-import '../styles/stats.css';
 
 interface HandHistoryEntry {
   readonly handNumber?: number;
@@ -33,6 +35,8 @@ interface StatsPanelProps {
   readonly seats?: readonly number[];
   /** A partnership game's two sides: the panel is then the match's score sheet, a row a hand. */
   readonly sides?: readonly (readonly number[])[] | undefined;
+  /** The per-seat fold starts open (the Data view); shut by default. */
+  readonly open?: boolean;
 }
 
 export function StatsPanel({
@@ -43,6 +47,7 @@ export function StatsPanel({
   onReset,
   seats = [0, 1, 2, 3],
   sides,
+  open = false,
 }: StatsPanelProps) {
   const N = handHistory.length;
   // Per-seat wins and averages say nothing true about two sides that score together.
@@ -78,11 +83,10 @@ export function StatsPanel({
   );
 
   return (
-    // A tight column drops it while it is shut ("Show the whole column" brings it back).
-    // Folded until asked for: the match score stands above it, and how often each seat has won
-    // is a look back, not something the hand in play needs (it also cost the column a scroll bar).
+    // How often each seat has won is a look back, not something the hand in play needs.
     <details
-      className="t-stats t-tight-hide rounded-xl px-2.5"
+      open={open}
+      className="t-stats rounded-xl px-2.5"
       style={{
         background: 'var(--t-panel-soft)',
         border: '1px solid var(--t-border-mid)',
@@ -239,8 +243,7 @@ function ScoreSheet({
   // The hand's own number where the log has it (a log cleared mid-match does not start at one).
   const h = (i: number): number => handHistory[i]?.handNumber ?? i + 1;
   return (
-    // It grows a row a hand: a tight column drops it (the match score stands above; "Show the whole column" brings it back).
-    <div className="t-tight-hide rounded-xl p-2.5" style={{ background: 'var(--t-panel-soft)', border: '1px solid var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}>
+    <div className="rounded-xl p-2.5" style={{ background: 'var(--t-panel-soft)', border: '1px solid var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}>
       <table className="w-full text-sm" aria-label="Score sheet: each hand's points and the running total">
         <thead>
           <tr className="text-xs" style={{ color: 'var(--t-text-muted)' }}>

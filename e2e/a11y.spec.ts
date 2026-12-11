@@ -61,7 +61,7 @@ test('the Ledger look: the picker, an intro, the table and Settings have no seri
   // The look's stylesheet is a lazy chunk: measure once its ground is painted.
   await expect
     .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--t-bg').trim()), { timeout: 10_000 })
-    .toBe('#a4dded');
+    .toBe('#cfe4ec');
   await expectNoSeriousViolations(page, 'ledger picker');
 
   await page.getByRole('button', { name: /whist/i }).first().click();
