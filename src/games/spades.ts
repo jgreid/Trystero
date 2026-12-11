@@ -221,19 +221,16 @@ export const spades: GameDef = {
   lowScoreWins: false,
 
   botHints: {
-    // Range of the search bots' per-seat reward (spadesSeatReward: the team
-    // payoff with each bag this hand charged its expected sandbag cost of 10;
-    // only 13 tricks exist, so a team bid above 13 can never be made):
-    //   max: contract bid 13, all 13 made → 130, plus a partner nil made (+100)
-    //        → 230 ceiling (no bags).
-    //   min: contract bid 26 (both partners bid 13), took 0 → −260, or a
-    //        failed nil (−100) with 13 bags (−130 charged, +13 scored) → −217;
-    //        the floor is −260.
-    // Span = max − min = 230 − (−260) = 490; shift = −min = 260 (UCB1 non-neg).
+    // Range of the search bots' per-seat reward (spadesSeatReward: the side's
+    // margin over the other side, each side's payoff taken with every bag this
+    // hand charged its expected sandbag cost of 10). One side's payoff runs
+    // from −260 (both partners bid 13 and took nothing) to 230 (13 bid and
+    // made, plus a partner's nil), so the margin stays within ±490:
+    // shift 490, span 980 (UCB1 non-negative; bots/reward.ts clamps the rest).
     // A blind nil (±200) can fall outside this range; it is rare, and the
     // search only loses a little exploration balance on those hands.
-    mctsRewardScale: 490,
-    negativeScoreShift: 260,
+    mctsRewardScale: 980,
+    negativeScoreShift: 490,
     seatReward: spadesSeatReward,
     // A bot bids blind nil only as a long shot: when its side is this far
     // behind. (Measured, 2026-12-07: see lab/bot-experiments.md.)

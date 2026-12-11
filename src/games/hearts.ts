@@ -148,6 +148,7 @@ const make = (n: SeatCount): GameDef => {
     negativeScoreShift: 0,
     tacticianStyle: 'pointAvoidance',
     recommended: 'forecaster',
+    takeAllPays: () => true,
   },
 
   rulesText:

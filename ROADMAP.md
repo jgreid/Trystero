@@ -37,6 +37,14 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   there. In Bid Whist the Tactician's card play as bidder trails the
   Forecaster by more than a point a hand. `lab/bot-experiments.md` lists what
   has been tried.
+- **Special plays the bots still miss.** The Hearts Tactician knows nothing
+  of the jack of diamonds house rule (it neither chases the card nor guards
+  it; the search bots see it in the score). No bot plans a moon from the deal
+  or passes for one: the Tactician goes on only once half the points are its
+  own. Nobody plays to the match score in Hearts (the queen goes to whoever
+  wins the trick, not to the leader). `bench/moon-probe.ts` is the pattern
+  for checking another one: a scripted opponent who tries the play, and what
+  it was worth.
 - **Bots that bid by the match score** (Five Hundred, Bid Whist, Pinochle,
   Pitch's novice bidder, which calls Smudge one time in five).
 - **Pinochle's bots bid on their own hand alone.** They read nothing from a

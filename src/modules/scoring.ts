@@ -320,17 +320,25 @@ export function spadesHandBags(state: HandState): readonly [number, number] {
 }
 
 /**
- * Spades per-seat reward for the search bots (ROADMAP 5): the hand score with
- * each of the team's bags this hand charged its expected sandbag cost
- * (SPADES_BAG_PENALTY / SPADES_BAG_THRESHOLD = 10 a bag), so an overtrick is
- * worth −9 net instead of +1 and Forecaster / Strategist stop hunting bags.
- * The match's running bag count is not visible here (the reward is hand-local
- * by design); the expected cost per bag is the same wherever the count stands.
+ * Spades per-seat reward for the search bots: the side's margin over the
+ * other side this hand, each side's score taken with its bags charged their
+ * expected sandbag cost (SPADES_BAG_PENALTY / SPADES_BAG_THRESHOLD = 10 a
+ * bag), so an overtrick is worth −9 net instead of +1 and Forecaster /
+ * Strategist stop hunting bags (ROADMAP 5). The match's running bag count is
+ * not visible here (the reward is hand-local by design); the expected cost
+ * per bag is the same wherever the count stands.
+ *
+ * The margin, not the side's own score: a bot that counts only its own side
+ * has no reason to set the other side's bid or nil, which is half of Spades
+ * (bench/reward-ab.ts; lab/bot-experiments.md 2026-12-11).
  */
 export function spadesSeatReward(state: HandState, seat: SeatIndex): number {
   if (state.phase.kind !== 'scoring') return 0;
-  const bags = spadesHandBags(state)[teamOf(SPADES_PARTNERS, seat)];
-  return (state.phase.result.handScores[seat] ?? 0) - (SPADES_BAG_PENALTY / SPADES_BAG_THRESHOLD) * bags;
+  const scores = state.phase.result.handScores;
+  const bags = spadesHandBags(state);
+  const side = (team: number): number => (scores[SPADES_PARTNERS[team]![0]] ?? 0) - (SPADES_BAG_PENALTY / SPADES_BAG_THRESHOLD) * (bags[team as 0 | 1] ?? 0);
+  const mine = teamOf(SPADES_PARTNERS, seat);
+  return side(mine) - side(mine === 0 ? 1 : 0);
 }
 
 const readSpadesBags = (aux: MatchAux | undefined): [number, number] => {

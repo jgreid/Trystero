@@ -11,6 +11,38 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The bots handle the moon, and the expert Spades bot plays to set the
+  other side.** A check of the special plays in every game found two that the
+  bots got wrong.
+  - *Hearts (and Black Maria with its moon rule on).* The standard bot fed a
+    seat that was shooting the moon: it threw its queen and its hearts on
+    whatever trick it could not win, so a seat that simply played its highest
+    card every trick shot the moon in 104 of 300 hands against three of them.
+    The Tactician now reads the piles (`src/bots/moon.ts`,
+    `botHints.takeAllPays`): while one other seat holds every point so far,
+    five or more, it keeps its points off the tricks that seat is winning,
+    puts them on anybody else's, keeps its high cards as stoppers and takes a
+    cheap trick with a point in it; and once half the hand's points are its
+    own and nobody else has any, it cashes its boss cards and goes for the
+    rest. The Forecaster plays the stopping card without searching past it
+    (its play-outs seat a Tactician in every chair, which does not shoot
+    from the deal as a person might). `bench/moon-probe.ts` seats a scripted
+    shooter: the share of its attempts that came off fell from 65 % to 12 %
+    against the standard bot, 28 % to 10 % against the expert, and 85 % to
+    5 % in Black Maria; shooting at the bots now loses points where it won
+    them.
+  - *Spades.* The search bots valued a hand by their own side's score alone,
+    so they had no reason to set the other side's bid or nil. Their reward is
+    now the side's margin over the other side (`spadesSeatReward`, bags still
+    charged 10 each). A Forecaster pair playing for the margin won 60.7 % of
+    150 matches from a pair playing as before. The same change made no
+    difference in Euchre or Oh Hell and was left out there
+    (`bench/reward-ab.ts`).
+  - Tests: `tests/moon.test.ts` (each rule on a built position, the
+    Forecaster keeping the stopping card, the greedy seat's moons),
+    `tests/spadesReward.test.ts`. Seven Hearts rows of
+    `tests/botTrajectory.test.ts` re-recorded on purpose. Evidence in
+    `lab/bot-experiments.md`.
 - **The last tidy before the 4.0.0 tag.** A sweep of every export, source
   file, stylesheet rule, dependency and document path found no dead code, so
   the changes are to the documents: this file keeps 4.0.0 only (3.5.0 and

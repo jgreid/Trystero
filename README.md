@@ -180,6 +180,8 @@ src/
 │   ├── tactician.ts     — memory-aware, dispatches on botHints.tacticianStyle; partner-aware in
 │   │                      partnership games (team bids, nil cover, bag ducking)
 │   ├── partnership.ts   — both teams' contracts read off the table, for the rule-based bots
+│   ├── moon.ts          — the moon in Hearts and Black Maria: stopping a seat that holds every point
+│   │                      so far, and finishing one's own
 │   ├── specialist.ts    — SS two-suit commitment; defers to Tactician elsewhere
 │   ├── botKits.ts       — game-specific bot code (Bridge, Five Hundred, Ninety-Nine bidding) as lazy
 │   │                      chunks a bot's `prepare` loads; legal fallbacks until they arrive
@@ -318,6 +320,12 @@ npm run bench -- 50 --seeds=2 --only=Whist  # gate mode on a subset, for local i
 npx tsx bench/match-ab.ts euchre --candidate=forecaster --baseline=tactician --matches=600
                                            # one bot against another in whole MATCHES won (the Arena compares hand scores,
                                            # which say little where a match is an elimination or a race)
+npx tsx bench/moon-probe.ts hearts --bot=tactician --hands=2000
+                                           # a scripted moon shooter against three of a bot: attempts made, and what
+                                           # shooting was worth (also blackMaria --rule=shootTheMoon)
+npx tsx bench/reward-ab.ts spades --reward=own --matches=150
+                                           # a search bot playing for a different reward (its own side only, or the
+                                           # margin over the others) against the same bot as shipped, in matches won
 npx tsx bench/dd-bench.ts                   # double-dummy solver benchmark (timings per cards/hand)
 npx tsx bench/bridge-eval.ts               # Bridge bot evaluation (auction + double-dummy play)
 npx tsx bench/bridge-dd-eval.ts 1200 --seed=2   # Bridge bidding vs DDS: games/slams reached, IMPs vs par;

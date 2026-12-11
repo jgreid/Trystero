@@ -34,7 +34,7 @@ import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { terminalReward } from './reward.js';
 import { prepareBotKits, searchDiscard } from './botKits.js';
-import { tacticianBid, tacticianCall, tacticianPass, tacticianPlayoutCard, tacticianTrumpCall } from './tactician.js';
+import { tacticianBid, tacticianCall, tacticianPass, tacticianPlayoutCard, tacticianStandingCard, tacticianTrumpCall } from './tactician.js';
 
 // ─── Sample helpers ─────────────────────────────────────────────────────────
 
@@ -84,6 +84,9 @@ function forecasterChooseCard(ctx: BotContext): Card {
   const legal = def.legalMoves(state, seat);
   if (legal.length === 0) throw new Error('forecaster: no legal moves');
   if (legal.length === 1) return legal[0]!;
+  // A rule the play-outs cannot judge (stopping a moon) is not searched.
+  const standing = tacticianStandingCard(ctx);
+  if (standing && legal.some((c) => c.id === standing.id)) return standing;
 
   const cardsLeft = (state.hands[seat] ?? []).length;
   const N = samplesPerCard(cardsLeft);
