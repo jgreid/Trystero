@@ -99,7 +99,7 @@ function secretBidFields(
   viewer: SeatIndex | null,
 ): Pick<PlayerView, 'hiddenBids' | 'discards' | 'premium'> | Record<never, never> {
   if (!state.hiddenBids) return {};
-  const discards = state.discards ?? [null, null, null, null];
+  const discards = state.discards ?? mapSeats(state.hands, () => null);
   return {
     hiddenBids: state.hiddenBids,
     discards: mapSeats(discards, (d, s) => (d !== null && bidVisible(state, s, viewer) ? d : null)),
@@ -192,12 +192,7 @@ function projectPhaseFor(phase: HandPhase, seat: SeatIndex): ProjectedPhase {
       return phase;
     case 'passing': {
       const sel = phase.pass.selections;
-      const projected: SeatTuple<PassSelectionView> = [
-        passSelectionFor(seat, 0 as SeatIndex, sel[0]),
-        passSelectionFor(seat, 1 as SeatIndex, sel[1]),
-        passSelectionFor(seat, 2 as SeatIndex, sel[2]),
-        passSelectionFor(seat, 3 as SeatIndex, sel[3]),
-      ];
+      const projected: SeatTuple<PassSelectionView> = mapSeats(sel, (x, s) => passSelectionFor(seat, s, x));
       return {
         kind: 'passing',
         direction: phase.pass.direction,
@@ -222,12 +217,7 @@ function projectPhaseForSpectator(phase: HandPhase): SpectatorPhase {
       return phase;
     case 'passing': {
       const sel = phase.pass.selections;
-      const projected: SeatTuple<SpectatorPassSelection> = [
-        maskedSelection(sel[0]),
-        maskedSelection(sel[1]),
-        maskedSelection(sel[2]),
-        maskedSelection(sel[3]),
-      ];
+      const projected: SeatTuple<SpectatorPassSelection> = mapSeats(sel, (x) => maskedSelection(x));
       return {
         kind: 'passing',
         direction: phase.pass.direction,

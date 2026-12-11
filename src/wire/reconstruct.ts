@@ -17,7 +17,7 @@ import type {
   SeatIndex,
   SeatTuple,
 } from '../core/types.js';
-import { CROSS_TABLE, setSeat, teamOf } from '../core/types.js';
+import { CROSS_TABLE, mapSeats, setSeat, teamOf } from '../core/types.js';
 import type {
   AnyView,
   PlayerView,
@@ -115,7 +115,7 @@ function seatFlippedCard(
 /** The pass records a seated viewer may know: its own, and those made to it. */
 function passLogFields(view: PlayerView): { passLog?: SeatTuple<PassRecord | null> } {
   if (!view.ownPass && !view.passesToMe) return {};
-  let log: SeatTuple<PassRecord | null> = [null, null, null, null];
+  let log: SeatTuple<PassRecord | null> = mapSeats(view.handSizes, () => null);
   for (const p of view.passesToMe ?? []) log = setSeat(log, p.from, { to: view.seat, cards: p.cards });
   if (view.ownPass) log = setSeat(log, view.seat, view.ownPass);
   return { passLog: log };
@@ -166,7 +166,7 @@ export function reconstructStateFromPlayerView(view: PlayerView): HandState {
   };
   const realSeats = new Set<SeatIndex>([seat]);
   if (view.dummySeat != null && view.dummyHand) realSeats.add(view.dummySeat);
-  const hands = seatFlippedCard([handFor(0), handFor(1), handFor(2), handFor(3)], view, realSeats);
+  const hands = seatFlippedCard(mapSeats(view.handSizes, (_, s) => handFor(s)), view, realSeats);
   return {
     ...commonReconstructFields(view),
     hands,
@@ -193,7 +193,7 @@ export function reconstructStateFromSpectatorView(view: SpectatorView): HandStat
     view.dummySeat === s && view.dummyHand ? view.dummyHand : fill(view.handSizes[s]);
   const realSeats = new Set<SeatIndex>();
   if (view.dummySeat != null && view.dummyHand) realSeats.add(view.dummySeat);
-  const specHands = seatFlippedCard([handFor(0), handFor(1), handFor(2), handFor(3)], view, realSeats);
+  const specHands = seatFlippedCard(mapSeats(view.handSizes, (_, s) => handFor(s)), view, realSeats);
   let phase: HandPhase;
   switch (view.phase.kind) {
     case 'bidding':
@@ -206,7 +206,7 @@ export function reconstructStateFromSpectatorView(view: SpectatorView): HandStat
     case 'passing': {
       const pass: PassingState = {
         direction: view.phase.direction,
-        selections: [null, null, null, null],
+        selections: mapSeats(view.handSizes, () => null),
       };
       phase = { kind: 'passing', pass };
       break;

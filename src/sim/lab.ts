@@ -13,13 +13,14 @@
 
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../core/engine.js';
 import type { Card, GameDef, HandState, MatchState, Move, PRNG, SeatIndex } from '../core/types.js';
-import { playingSeats } from '../core/types.js';
+import { chairCount, fillSeats, playingSeats } from '../core/types.js';
 import { mulberry32 } from '../modules/prng.js';
 import type { BotContext, BotStrategy } from '../bots/types.js';
 import { botMove, playOut, standardRngPool, withOtherTable } from './runner.js';
 import { chooseMoveForPhase } from '../core/botMove.js';
 
-const SEATS = [0, 1, 2, 3] as const satisfies readonly SeatIndex[];
+/** Every chair at the game's table (four, or five or six at a wider one). */
+const chairsOf = (def: GameDef): readonly SeatIndex[] => fillSeats(chairCount(def), (s) => s);
 
 // ─── Small statistics ───────────────────────────────────────────────────────
 
@@ -55,9 +56,9 @@ export function handCredit(def: GameDef, state: HandState): readonly [number, nu
   const seated = playingSeats(def).map((s) => scores[s]);
   const best = def.lowScoreWins ? Math.min(...seated) : Math.max(...seated);
   const allowNeg = (def.botHints.negativeScoreShift ?? 0) !== 0;
-  if (!def.lowScoreWins && !allowNeg && best <= 0) return [0, 0, 0, 0];
+  if (!def.lowScoreWins && !allowNeg && best <= 0) return chairsOf(def).map(() => 0) as unknown as readonly [number, number, number, number];
   const winners = playingSeats(def).filter((s) => scores[s] === best);
-  return SEATS.map((s) => (winners.includes(s) ? 1 / winners.length : 0)) as unknown as readonly [
+  return chairsOf(def).map((s) => (winners.includes(s) ? 1 / winners.length : 0)) as unknown as readonly [
     number,
     number,
     number,
@@ -209,7 +210,7 @@ function skillShare(def: GameDef, hero: BotStrategy, field: BotStrategy, opts: R
     const seats = playingSeats(def);
     const heroSeat = seats[m % seats.length]!;
     const partner = def.partnerships ? ((heroSeat + 2) % 4) as SeatIndex : null;
-    const lineup = SEATS.map((s) => (s === heroSeat || s === partner ? hero : field));
+    const lineup = chairsOf(def).map((s) => (s === heroSeat || s === partner ? hero : field));
     let match = makeMatch(def);
     for (let h = 0; h < opts.handCap && match.winners === null && samples.length < opts.skillHands; h++) {
       const dealSeed = opts.seed * 7919 + m * 1009 + h * 7;
@@ -233,7 +234,7 @@ function luckOf(def: GameDef, field: BotStrategy, opts: Required<LabOptions>): L
   const bot = noisy(field, 0.15);
   const lineup = [bot, bot, bot, bot] as const;
   const same: number[] = [];
-  const winCounts = [0, 0, 0, 0];
+  const winCounts = chairsOf(def).map(() => 0);
   let total = 0;
   for (let d = 0; d < opts.luckDeals; d++) {
     const dealSeed = opts.seed * 104729 + d * 1013;

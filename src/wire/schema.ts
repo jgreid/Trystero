@@ -45,14 +45,17 @@ import { MAX_IDENTITY_LENGTH, WIRE_VERSION } from './types.js';
 
 // ─── Primitives ─────────────────────────────────────────────────────────────
 
-// `z.union` of integer literals already produces the literal-union type
-// 0|1|2|3, which equals SeatIndex — no transform needed.
+// A chair number: 0–3 at the standard table, 4 and 5 too at a table of five or
+// six. Typed as `SeatIndex` (see its note in core/types.ts).
+const fourSeats = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
 const seatIndexSchema = z.union([
   z.literal(0),
   z.literal(1),
   z.literal(2),
   z.literal(3),
-]);
+  z.literal(4),
+  z.literal(5),
+]) as unknown as typeof fourSeats;
 
 const suitSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'wizard', 'jester', 'joker']);
 
@@ -71,9 +74,11 @@ const cardSchema = z.object({
 
 const bidSchema = nonNegativeInt();
 
-// Length-4 tuple helper (`z.tuple` is exact-length: no extra or missing items).
+// A per-seat tuple: one item per chair, four to six of them. Typed as the
+// four-long `SeatTuple`.
+const fourOf = <T extends z.ZodMiniType>(item: T) => z.tuple([item, item, item, item]);
 const seatTuple = <T extends z.ZodMiniType>(item: T) =>
-  z.tuple([item, item, item, item]);
+  z.tuple([item, item, item, item], item).check(z.maxLength(6)) as unknown as ReturnType<typeof fourOf<T>>;
 
 // ─── Move ───────────────────────────────────────────────────────────────────
 
