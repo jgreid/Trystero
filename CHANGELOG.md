@@ -10,6 +10,36 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+### Heavier, larger type
+
+Jeff: "choose heavier weight fonts that are easier to read, and bump fonts up
+as far as you can justify. Mostly old people with bad eyes are likely to play
+lots of card games against bots."
+
+- **Every weight one step heavier.** Body text is 500 (was 400), and
+  Tailwind's `font-normal / medium / semibold / bold` are 500 / 600 / 700 /
+  800 (`@theme` in `theme.css`). Names and titles in Cormorant Garamond,
+  whose hairlines are the first thing weak eyes lose, are 600.
+- **The heavy weights are real.** The font link loaded Outfit to 600 and
+  JetBrains Mono to 500, so every "bold" was the browser smearing a lighter
+  cut. It now loads Outfit 500–800, Cormorant 500–700 (upright and italic)
+  and JetBrains Mono 500 and 700; Ledger's Barlow Semi Condensed and
+  Compass's Jost load 500–800.
+- **Larger type where there is room.** A 1080p monitor is 24 px in a Chrome
+  window (was 22) and 26 full screen (was 24); a 1440p monitor is 32 (was
+  24). Laptops, tablets and phones keep their sizes: the 3.5.0 bump took
+  them as far as the table fits. The bid card's page budget follows the
+  type size, so its pages still fit.
+
+Measured with the new type: no column scroll late in a hand in 18 games at
+1440×765, 1920×945, 1920×1080 and 2560×1305; home, intro, hand summary,
+Settings, the daily result and the bid card fit at 1920×945, 1920×1080,
+2560×1305 and 2560×1440, and at laptop and tablet sizes as before. Not
+re-measured: phones (sizes unchanged, weights heavier; the phone e2e specs
+pass) and the three other looks beyond their a11y specs.
+
+Tests: no new file; `npm run check` and `npm run test:e2e` (68) pass.
+
 ### The side column fits without a scroll bar
 
 Jeff, on a Hearts table: "a slight layout change and there would be no need

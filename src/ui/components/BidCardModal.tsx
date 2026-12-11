@@ -64,7 +64,9 @@ export function BidCardModal({ subject, onClose }: BidCardModalProps) {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-  const tall = Math.max(0.5, (height - 260) / 640);
+  // The budgets were set at 24 px type; a large monitor's bigger type (theme.css) holds less text in the same window.
+  const rem = typeof window === 'undefined' ? 24 : parseFloat(getComputedStyle(document.documentElement).fontSize) || 24;
+  const tall = Math.max(0.5, (height - 260) / 640) * Math.min(1, 24 / rem) ** 2;
   const pages = paginate(card?.sections ?? [], editing ? Infinity : (wide ? 1450 : mid ? 650 : 520) * tall);
   const at = Math.min(pageIdx, Math.max(0, pages.length - 1));
   const shown = pages[at] ?? [];

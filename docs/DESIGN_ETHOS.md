@@ -203,7 +203,7 @@ sinister"). Its mood is in the palette, not in added marks.
 
 **Type scale.** Every size is in rem and one figure (`--t-type` in
 `theme.css`) sets the root by screen: 20 px on a tablet or small laptop, 21
-or 22 on a laptop by its height, 24 on a large monitor, 22 on an upright
+or 22 on a laptop by its height, 24 to 32 on a large monitor (24 in a 1080p browser window, 26 full screen, 32 at 1440p), 22 on an upright
 tablet, 18 on a phone 700 px tall or more (16 under that, so the bid tray
 leaves the seats in view). A decision tray on the felt is sized to its room
 and does not follow the scale. Widths that hold
