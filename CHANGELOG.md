@@ -11,6 +11,14 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Said once.** In an auction the player's own seat no longer says "your
+  bid" (the plaque and the bid box's heading say it) and another seat no
+  longer says "bidding…" (the plaque names the seat and its frame is
+  marked). In partnership Whist the column's board of each seat's tricks is
+  gone: the goal bar's line already draws both sides' tricks, and a seat's
+  own count decides nothing. "When in doubt leave it out."
+  `tests/ui/columnFit.test.tsx` (Whist's column has no tricks board).
+
 - **The Parlor in Art Deco.** The default look is dressed as a card room of
   about 1930. Nothing is added to the table: every frame is square with one
   gold rule (only cards keep round corners), names, headings and
