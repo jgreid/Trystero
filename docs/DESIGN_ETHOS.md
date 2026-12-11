@@ -201,6 +201,36 @@ These are memory aids. The pack map and the suits shown out of are for
 beginners: the Beginner level shows them; Normal (the default), Expert and the
 scored daily board do not.
 
+**Played cards are not open information** (2026-12-11: "you should only track
+it when the player is asking for the additional help (not 'normal')"). At a
+real table a player may see the trick in front of them and ask to see the
+last one; everything before that is theirs to remember. So only the Beginner
+level tracks cards: the pack map, the suits a seat has shown out of, the list
+of every trick played, on a seat's card the cards it has played, Sloppy
+Seconds' count of the points still to come in each suit, and the goal bar's
+note of whether the Q♠ is still out (a seat's running points are the score,
+and stay). At
+Normal and Expert, and on the daily board, the column shows the last trick
+alone and a seat's card lists no cards. Anything new that would let a player
+read back what has been played belongs to Beginner, wherever on the screen it
+is put.
+
+## The Data view (2026-12-11)
+
+What a player studies rather than plays from is not on the table: it waits
+behind the header's **Data** button ("add some of the data elements and views
+to a data tab at the top, that way we can keep the default UI uncluttered").
+The score column keeps what the hand in play needs (the scoreboard, the
+auction, the last trick); the Data view holds the look back:
+the match as a line a side, and the stats or the partnership score sheet. A
+new view of the data goes here first, and earns a place on the table only if
+a hand cannot be played well without it. One kind of data does not go here:
+anything that tracks the cards played. Played cards are not open information
+("you should only track it when the player is asking for the additional
+help"), so the pack map stays with the Beginner level and is not one press
+away at Normal. Where the log is itself a sheet (a phone, the Theatre look) there is one
+button, Scores, and the same panels follow the scores in it.
+
 ## The three takes
 
 All three share the one-screen layout and the compact seats, and each answers
@@ -212,7 +242,7 @@ played; Theatre has no column, so the seats carry it all. Each is a room of
 its own: a look owns its palette (it resets the theme tokens, so the Night and
 Light themes apply to Parlor only), its typeface and its ornament.
 
-- **Ledger** (the drafting sheet). One flat ground of non-photo blue with a
+- **Ledger** (the drafting sheet). One flat ground of washed, pastel non-photo blue with a
   faint drafting grid, navy line work, mimeograph purple for what is live and
   red only for hearts and diamonds; a condensed technical sans in small
   tracked capitals (the brief: "an architect's drafted letters", "blueprint,
@@ -256,9 +286,24 @@ Light themes apply to Parlor only), its typeface and its ornament.
   waits behind a "Scores" button as a drawer; each
   seat keeps its match score, since the log is not in view.
 
-**Parlor** is the default: the back room after midnight. Black lacquer, a
-claret felt lit from its centre and candle gold in hairlines ("luxurious and
-sinister"). Its mood is in the palette, not in added marks.
+**Parlor** is the default: a card room of about 1930, after midnight. Black
+lacquer, a claret felt lit from its centre and candle gold ("luxurious and
+sinister"), in Art Deco dress since 2026-12-11 (`styles/parlor.css`). The
+dress adds no part to the table; each device is the period's way of drawing
+a part that was already there:
+
+- every frame (goal bar, felt, panel, dialog) is square with one gold rule;
+  only a playing card keeps round corners. A second rule inside the first
+  was tried and cut: it carried nothing;
+- names, headings and buttons are lettered in geometric capitals (Josefin
+  Sans, bold, tracked), and the name over the door is in a marquee face
+  (Limelight). A sentence is read, not announced, so prose, the bots'
+  remarks and the hand story keep the serif italic;
+- whose turn it is, and a verdict, sit on a lozenge plaque; a seat's letter
+  is an octagonal stud.
+
+On a phone the header's buttons keep their plain face and the wordmark is
+smaller, so the header and the goal bar stay one row each.
 
 **Type scale.** Every size is in rem and one figure (`--t-type` in
 `theme.css`) sets the root by screen: 20 px on a tablet or small laptop, 21

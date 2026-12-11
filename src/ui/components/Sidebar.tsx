@@ -20,8 +20,6 @@ const PinochleBoard = lazy(() => import('./PinochleBoard.js'));
 const TrickLog = lazy(() => import('./TrickLog.js'));
 // The pack map: a memory aid, so only where the table offers aids (`aids`).
 const PackMap = lazy(() => import('./PackMap.js'));
-// The match so far as a line a side: nothing to draw until two hands are in.
-const ScoreLine = lazy(() => import('./ScoreLine.js'));
 // The contract panel: only the auction games' tables show one.
 const ContractBoard = lazy(() => import('./ContractBoard.js').then((m) => ({ default: m.ContractBoard })));
 
@@ -36,16 +34,14 @@ interface SidebarProps {
   readonly className: string;
   /** Bridge: the partnerships' bidding systems, for the auction's explanations. */
   readonly agreements?: BiddingAgreements;
-  /** Memory aids (the pack map): at the Learn level only; never on the scored daily board. */
+  /** Memory aids (the pack map, every trick played and not the last alone): at the Beginner level only; never on the scored daily board. */
   readonly aids?: boolean;
-  /** The cumulative scores after each finished hand of this match (a local match keeps them): the score line. */
-  readonly history?: readonly (readonly number[])[];
   /** One scored deal (the daily board): no match score and no hand count, which would say nothing. */
   readonly oneBoard?: boolean;
   readonly children?: ReactNode;
 }
 
-export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, className, agreements, aids = false, history, oneBoard = false, children }: SidebarProps) {
+export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, className, agreements, aids = false, oneBoard = false, children }: SidebarProps) {
   const board = scoreboardKind[gameId];
   const scores = match.cumulativeScores as readonly [number, number, number, number];
   // Auction ledger: live calls during the auction, the preserved record after.
@@ -57,6 +53,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
   const bags: readonly [number, number] | null =
     auxBags ? [auxBags[0] ?? 0, auxBags[1] ?? 0] : gameId === 'spades' ? [0, 0] : null;
   const shape = matchShape(def, match);
+  const target = def.matchLength !== 'hands' && match.targetScore > 0 ? match.targetScore : null;
   return (
     // Focusable: the column scrolls on its own on a one-screen table, and a keyboard must be able to scroll it.
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must take focus (axe scrollable-region-focusable)
@@ -95,7 +92,10 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           {...(def.auction?.bidLabel ? { bidLabel: def.auction.bidLabel } : {})}
         />
       )}
-      {def.auction == null && board === 'tricks' && (
+      {/* A partnership game with no bids (Whist): the goal bar's line already draws each side's tricks,
+          and a seat's own count decides nothing, so the column does not say it again (2026-12-11:
+          "when in doubt leave it out"). */}
+      {def.auction == null && board === 'tricks' && !(def.partnerships && def.bidding === undefined && hand.bids.every((b) => b === null)) && (
         <TricksBoard
           state={hand}
           playerNames={playerNames}
@@ -110,7 +110,8 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       {board === 'suits' && (
         <>
           <SuitsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />
-          <SuitPulse state={hand} />
+          {/* The points still to come in each suit is a count of the cards played: Beginner's. */}
+          {aids && <SuitPulse state={hand} />}
         </>
       )}
       {board === 'avoidance' && (
@@ -125,16 +126,8 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           scores={scores}
           viewerSeat={viewerSeat}
           bags={bags}
-          target={def.matchLength !== 'hands' && match.targetScore > 0 ? match.targetScore : null}
+          target={target}
         />
-      )}
-      {history && history.length > 1 && (
-        // The first thing a tight column drops: the hand summary draws the same line, and the tricks matter more mid-hand.
-        <div className="t-tight-hide">
-          <Suspense fallback={null}>
-            <ScoreLine history={history} sides={def.partnerships ?? playingSeats(def).map((s) => [s])} playerNames={playerNames} viewerSeat={viewerSeat} />
-          </Suspense>
-        </div>
       )}
       {!oneBoard && (
       <MatchBadge
@@ -149,7 +142,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       />
       )}
       <Suspense fallback={null}>
-        <TrickLog state={hand} playerNames={playerNames} seats={playingSeats(def)} />
+        <TrickLog state={hand} playerNames={playerNames} seats={playingSeats(def)} lastOnly={!aids} />
       </Suspense>
       {children}
     </aside>

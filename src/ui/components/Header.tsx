@@ -55,11 +55,18 @@ export function Header({ gameName, title = 'Trystero', sheet, children }: Header
         ))}
       </div>
       <div ref={buttons} className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        {/* The look back at the match: off the table until asked for. Shown where the log is a column (play.css),
+            and first in the row, so the buttons after it stay where they were when it arrives. */}
+        {logSheet.hasData && (
+          <span className="t-data-btn hidden">
+            <HeaderButton onClick={() => logSheet.setOpen('data')}>Data</HeaderButton>
+          </span>
+        )}
         {children}
         {/* Below lg the log column folds into a sheet (TableLayout); this opens it. */}
         {logSheet.hasLog && (
           <span className="t-log-btn">
-            <HeaderButton onClick={() => logSheet.setOpen(true)}>Scores</HeaderButton>
+            <HeaderButton onClick={() => logSheet.setOpen('log')}>Scores</HeaderButton>
           </span>
         )}
       </div>
