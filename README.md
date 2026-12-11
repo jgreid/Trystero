@@ -270,7 +270,7 @@ The welcome modal opens on first visit; pick a game and click
 to play. To watch the AI play itself, open Settings (`,`) → Bots tab and
 swap seat 0 from `human` to any bot. On a build that knows its server
 (`VITE_LOBBY_URL`, set by the deploy workflow) the intro also offers **Play
-with friends** (1–3) beside **Play the bots** → **create table**, which opens
+with friends** (one to three; up to five at a table of six) beside **Play the bots** → **create table**, which opens
 a waiting room with one invite button; a friend's invite opens a join card
 that asks their name. Add `?seed=N` to the URL for a reproducible local match; the
 deal seed of every hand is in Settings → Rules → copy diagnostics.
@@ -464,8 +464,8 @@ game come from `npm run lab`.
 
 [`ROADMAP.md`](./ROADMAP.md) has the open list: Euchre's going alone and the
 other rules still missing, stronger expert bots in a few games, Bridge
-matchpoints, and tables of five or more seats
-([`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md)).
+matchpoints, and more games at tables of other sizes
+([`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md) has how three to six seats work).
 
 ## License
 

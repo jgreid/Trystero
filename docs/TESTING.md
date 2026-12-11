@@ -37,7 +37,7 @@ sideways has a one-screen table of its own.
   Hundred, Romanian Whist, Contract Whist, Pitch, Bid Whist, Pinochle) against bots, with a rules page and a per-game intro. Settings (the **settings** button, or
   `,` on a keyboard) changes the game, the bots, the theme and the target
   score; **change game** in the header, or `?`, reopens the welcome screen.
-- **Play with friends** (1–3), from a game's intro, beside **Play the bots**.
+- **Play with friends** (one to three; up to five at a table of six), from a game's intro, beside **Play the bots**.
   Choose how many friends are coming and your name, then **create table**;
   bots take the remaining seats for the whole match. The waiting room has one
   **send the invite** button and the table's chairs, yours at the bottom.
