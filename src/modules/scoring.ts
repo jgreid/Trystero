@@ -59,8 +59,20 @@ export type ScoringStage = (acc: ScoringAccumulator, state: HandState) => void;
 
 export type ScoringPipeline = (state: HandState) => HandScoreResult;
 
-/** Tricks a seat won, from its captured-card pile (4 cards per trick). */
+/** Tricks a seat won, from its captured-card pile (4 cards per trick: the four-handed games). */
 export const tricksWon = (wonCards: readonly Card[]): number => Math.floor(wonCards.length / 4);
+
+/** Tricks each chair won, counted from the tricks themselves: right at a table of any size. */
+export const tricksTaken = (state: HandState): number[] => {
+  // A state that carries piles but no trick record (a hand-built one) is the standard table's.
+  if (state.completedTricks.length === 0) return state.wonCards.map(tricksWon);
+  const t = state.hands.map(() => 0);
+  for (const trick of state.completedTricks) t[trick.winner] = (t[trick.winner] ?? 0) + 1;
+  return t;
+};
+
+/** A chair nobody plays from this hand (the empty chair of a three-player table, a seat that is out). */
+const sitsOut = (state: HandState, seat: number): boolean => state.seatsInPlay?.[seat] === false;
 
 /**
  * Split the four seats into the declaring side and the defenders for a resolved
@@ -104,8 +116,9 @@ export const secondPlaceSuitPoints: ScoringStage = (acc, state) => {
 
 /** Whist: one point per trick. */
 export const trickCount: ScoringStage = (acc, state) => {
-  state.wonCards.forEach((wc, i) => {
-    const t = tricksWon(wc);
+  const taken = tricksTaken(state);
+  state.wonCards.forEach((_, i) => {
+    const t = taken[i] ?? 0;
     bump(acc.scores, i, t);
     bump(acc.raw, i, t);
   });
@@ -203,8 +216,10 @@ export const bidPayoffStage = (
 ): ScoringStage =>
   (acc, state) => {
     const bids = readBids(state.bids);
-    state.wonCards.forEach((wc, i) => {
-      const took = tricksWon(wc);
+    const taken = tricksTaken(state);
+    state.wonCards.forEach((_, i) => {
+      if (sitsOut(state, i)) return;
+      const took = taken[i] ?? 0;
       const bid = bids[i] ?? 0;
       const score = payoff(took, bid, state.houseRules);
       bump(acc.scores, i, score);
@@ -928,6 +943,8 @@ export const heartsPoints: ScoringStage = (acc, state) => {
 
   const shooter = pts.findIndex((p) => p === HEARTS_MOON);
   pts.forEach((p, i) => {
+    // The empty chair of a three-player table is not one of "everyone else" after a moon.
+    if (sitsOut(state, i)) return;
     const jack = jackOf(i);
     const base = shooter >= 0 ? (i === shooter ? 0 : HEARTS_MOON) : p;
     const points = base + (jack ? HEARTS_JACK_BONUS : 0);
@@ -964,13 +981,15 @@ export function heartsMoonChoice(ctx: FinalizeMatchContext): FinalizeMatchResult
   const result = ctx.hand.phase.kind === 'scoring' ? ctx.hand.phase.result : null;
   const shooter = result?.shotTheMoon;
   if (shooter === undefined) return { aux };
-  const lowest = (scores: readonly number[]) => Math.min(...scores);
+  // Only the chairs somebody plays from: the empty one of a three-player table sits on 0.
+  const plays = (i: number): boolean => !sitsOut(ctx.hand, i);
+  const lowest = (scores: readonly number[]) => Math.min(...scores.filter((_, i) => plays(i)));
   const ends = (scores: readonly number[]) => scores.some((s) => s >= ctx.targetScore);
   const adding = ctx.cumulative;
   // Not the end of the match, or the shooter wins it anyway: add 26 to the others.
   if (!ends(adding) || adding[shooter] === lowest(adding)) return { aux };
   // Otherwise 26 off the shooter's own score: undo the others' 26, charge the shooter −26.
-  const scoreDelta: SeatTuple<number> = [-HEARTS_MOON, -HEARTS_MOON, -HEARTS_MOON, -HEARTS_MOON];
+  const scoreDelta = ctx.cumulative.map((_, i) => (plays(i) ? -HEARTS_MOON : 0)) as unknown as SeatTuple<number>;
   return { aux: { ...aux, moonOffOwn: { hand: ctx.hand.handNumber, seat: shooter } }, scoreDelta };
 }
 
@@ -998,25 +1017,25 @@ export const minimumFloor = (floor: number, blankStaysRule?: string): ScoringSta
 // ─── Pipeline factory ───────────────────────────────────────────────────────
 
 /** Tuplify a length-4 array. Internal — composeScoring is the only caller. */
-const toSeatTuple = <T>(arr: readonly T[]): SeatTuple<T> => {
-  if (arr.length !== 4) throw new Error(`toSeatTuple: array length ${arr.length} (need 4)`);
-  return [arr[0]!, arr[1]!, arr[2]!, arr[3]!];
+const toSeatTuple = <T>(arr: readonly T[], chairs: number): SeatTuple<T> => {
+  if (arr.length !== chairs) throw new Error(`toSeatTuple: array length ${arr.length} (need ${chairs})`);
+  return [...arr] as unknown as SeatTuple<T>;
 };
 
 export function composeScoring(stages: readonly ScoringStage[]): ScoringPipeline {
   return (state: HandState): HandScoreResult => {
     const acc: ScoringAccumulator = {
-      scores: [0, 0, 0, 0],
-      raw: [0, 0, 0, 0],
-      floored: [false, false, false, false],
-      breakdown: [{}, {}, {}, {}],
+      scores: state.hands.map(() => 0),
+      raw: state.hands.map(() => 0),
+      floored: state.hands.map(() => false),
+      breakdown: state.hands.map(() => ({})),
     };
     for (const stage of stages) stage(acc, state);
     return {
-      handScores: toSeatTuple(acc.scores),
-      raw: toSeatTuple(acc.raw),
-      floored: toSeatTuple(acc.floored),
-      breakdown: toSeatTuple(acc.breakdown),
+      handScores: toSeatTuple(acc.scores, state.hands.length),
+      raw: toSeatTuple(acc.raw, state.hands.length),
+      floored: toSeatTuple(acc.floored, state.hands.length),
+      breakdown: toSeatTuple(acc.breakdown, state.hands.length),
       ...(acc.shotTheMoon !== undefined ? { shotTheMoon: acc.shotTheMoon } : {}),
     };
   };

@@ -14,7 +14,7 @@
 // rule "Seven cards every hand" deals seven throughout, which is how this
 // table played Oh Hell until 2026-12-07 (then as a race to 100 points).
 
-import type { GameDef, BiddingProtocol, MatchShape, SeatIndex } from '../core/types.js';
+import type { GameDef, BiddingProtocol, MatchShape, SeatCount, SeatIndex } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
@@ -42,28 +42,45 @@ export function seriesHandSize(handNumber: number, hands: number): number {
   return n <= peak ? peak - n + 1 : n - peak + 1;
 }
 
-const ohHellHandSize = (handNumber: number, shape?: MatchShape): number =>
-  shape?.houseRules[SEVEN_EVERY_HAND] === true
-    ? FIXED_SIZE
-    : seriesHandSize(handNumber, shape?.targetScore ?? FULL_SERIES);
+/** The most cards each at a table of `n`: the series' ten, or what the pack allows with one card left to turn. */
+const maxHand = (n: number): number => Math.min(MAX_HAND, Math.floor(51 / n));
 
-const ohHellBidding: BiddingProtocol = {
-  firstBidder: ({ dealer }) => (((dealer + 1) % 4) as SeatIndex),
+const handSizeAt =
+  (n: number) =>
+  (handNumber: number, shape?: MatchShape): number =>
+    Math.min(
+      maxHand(n),
+      shape?.houseRules[SEVEN_EVERY_HAND] === true ? FIXED_SIZE : seriesHandSize(handNumber, shape?.targetScore ?? FULL_SERIES),
+    );
+
+const biddingAt = (n: number): BiddingProtocol => ({
+  firstBidder: ({ dealer }) => (((dealer + 1) % n) as SeatIndex),
   hookRule: true,
   maxBid: (handSize) => handSize,
   payoff: ohHellPayoff,
+});
+
+const SIZES: readonly SeatCount[] = [3, 4, 5, 6];
+const built = new Map<SeatCount, GameDef>();
+const at = (n: SeatCount): GameDef => {
+  let def = built.get(n);
+  if (!def) built.set(n, (def = make(n)));
+  return def;
 };
 
-export const ohHell: GameDef = {
+const make = (n: SeatCount): GameDef => ({
   id: 'ohHell',
   name: 'Oh Hell',
   short: 'OH',
 
   deck: STANDARD_52,
-  handSize: ohHellHandSize,
+  handSize: handSizeAt(n),
+  ...(n !== 4 ? { seatCount: n } : {}),
+  seatOptions: SIZES,
+  forSeats: at,
 
   phaseSequence: ['bidding', 'playing', 'scoring'],
-  bidding: ohHellBidding,
+  bidding: biddingAt(n),
 
   houseRules: [
     {
@@ -79,7 +96,7 @@ export const ohHell: GameDef = {
     // Top of the undealt stock turned for trump (four players never deal the pack out).
     const flipped = deck[dealt];
     if (!flipped) throw new Error('ohHell: not enough cards for trump flip');
-    const firstBidder = ohHellBidding.firstBidder({ dealer });
+    const firstBidder = ((dealer + 1) % n) as SeatIndex;
     return {
       trump: { suit: flipped.suit, ineligible: null, flippedCard: flipped },
       breakStatus: {},
@@ -100,7 +117,7 @@ export const ohHell: GameDef = {
   targetScorePresets: [10, 13, FULL_SERIES],
   describeMatchLength: ({ targetScore, houseRules }) => {
     if (houseRules[SEVEN_EVERY_HAND] === true) return `${targetScore} hands of seven cards`;
-    const peak = seriesPeak(targetScore);
+    const peak = Math.min(seriesPeak(targetScore), maxHand(n));
     return targetScore % 2 === 1
       ? `${targetScore} hands: ${peak} cards each, down to 1, and back up to ${peak}`
       : `${targetScore} hands: ${peak} cards each, down to 1`;
@@ -116,5 +133,10 @@ export const ohHell: GameDef = {
   },
 
   rulesText:
-    'A series of hands that shrink and grow: ten cards each, then nine, down to one, then back up to ten. After the deal the next card is turned up: its suit is trump. In turn, starting left of the dealer, each player bids exactly how many tricks they will take. The hook: the dealer bids last and may not make the bids add up to the number of tricks, so someone must miss. Follow suit if you can. You score 1 point for every trick you take, and 10 more if you took exactly what you bid. The highest total after the last hand wins.',
-};
+    (n === 6
+      ? 'A series of hands that shrink and grow. With six at the table the pack allows eight cards each, so the hands are eight cards, down to one, then back up to eight.'
+      : 'A series of hands that shrink and grow: ten cards each, then nine, down to one, then back up to ten.') +
+    ' After the deal the next card is turned up: its suit is trump. In turn, starting left of the dealer, each player bids exactly how many tricks they will take. The hook: the dealer bids last and may not make the bids add up to the number of tricks, so someone must miss. Follow suit if you can. You score 1 point for every trick you take, and 10 more if you took exactly what you bid. The highest total after the last hand wins.',
+});
+
+export const ohHell: GameDef = at(4);

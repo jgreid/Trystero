@@ -7,8 +7,8 @@
 // (modules/scoring.ts heartsMoonChoice). First to 100 LOSES — lowest score wins.
 // House rule: the jack of diamonds is worth −10 (Omnibus Hearts).
 
-import type { GameDef, HandPhase, PassDirection, PassingProtocol } from '../core/types.js';
-import { STANDARD_52 } from '../modules/deck.js';
+import type { GameDef, HandPhase, PassDirection, PassingProtocol, SeatCount } from '../core/types.js';
+import { STANDARD_52, type DeckConfig } from '../modules/deck.js';
 import {
   intersectLegalMoves,
   mustFollowLead,
@@ -20,13 +20,51 @@ import { holderOfTwoOfClubs } from '../modules/firstLeader.js';
 import { composeScoring, heartsMoonChoice, heartsPoints, HEARTS_JACK_OF_DIAMONDS } from '../modules/scoring.js';
 import { freshPlayingPhase } from './phases.js';
 
-const heartsPassing: PassingProtocol = {
-  passSize: 3,
-  direction: (handNumber) => {
+/**
+ * The pass goes round in a cycle, then a hand is held. Across the table only
+ * where somebody sits there: with four or six players.
+ */
+const passingAt = (n: number): PassingProtocol => {
+  const cycle: readonly PassDirection[] = n % 2 === 0 ? ['left', 'right', 'across', 'none'] : ['left', 'right', 'none'];
+  return {
+    passSize: 3,
     // 1-indexed: L, R, A, hold, L, R, A, hold, ...
-    const idx = (handNumber - 1) % 4;
-    return (['left', 'right', 'across', 'none'] as const)[idx]!;
-  },
+    direction: (handNumber) => cycle[(handNumber - 1) % cycle.length]!,
+  };
+};
+
+/**
+ * Low cards leave the pack until it deals out evenly: the 2♦ for three
+ * players (17 each), the 2♦ and 2♣ for five (10 each), and both black and red
+ * low pairs for six (8 each). No heart and no Q♠ ever leaves.
+ */
+const OMIT: Readonly<Record<SeatCount, readonly { suit: 'clubs' | 'diamonds'; rank: 2 | 3 }[]>> = {
+  3: [{ suit: 'diamonds', rank: 2 }],
+  4: [],
+  5: [{ suit: 'diamonds', rank: 2 }, { suit: 'clubs', rank: 2 }],
+  6: [{ suit: 'diamonds', rank: 2 }, { suit: 'clubs', rank: 2 }, { suit: 'diamonds', rank: 3 }, { suit: 'clubs', rank: 3 }],
+};
+const DECKS = new Map<SeatCount, DeckConfig>();
+const deckAt = (n: SeatCount): DeckConfig => {
+  if (n === 4) return STANDARD_52;
+  let d = DECKS.get(n);
+  if (!d) DECKS.set(n, (d = { ...STANDARD_52, omit: OMIT[n] }));
+  return d;
+};
+const LOW_CLUB: Readonly<Record<SeatCount, string>> = { 3: '2♣', 4: '2♣', 5: '3♣', 6: '4♣' };
+const LEFT_OUT: Readonly<Record<SeatCount, string>> = {
+  3: 'Three play with 51 cards, 17 each: the 2♦ is left out. ',
+  4: '',
+  5: 'Five play with 50 cards, 10 each: the 2♦ and 2♣ are left out. ',
+  6: 'Six play with 48 cards, 8 each: the twos and threes of clubs and diamonds are left out. ',
+};
+
+const SIZES: readonly SeatCount[] = [3, 4, 5, 6];
+const built = new Map<SeatCount, GameDef>();
+const at = (n: SeatCount): GameDef => {
+  let def = built.get(n);
+  if (!def) built.set(n, (def = make(n)));
+  return def;
 };
 
 const passingPhase = (direction: PassDirection): HandPhase => ({
@@ -34,13 +72,18 @@ const passingPhase = (direction: PassDirection): HandPhase => ({
   pass: { direction, selections: [null, null, null, null] },
 });
 
-export const hearts: GameDef = {
+const make = (n: SeatCount): GameDef => {
+  const heartsPassing = passingAt(n);
+  return {
   id: 'hearts',
   name: 'Hearts',
   short: 'Hearts',
 
-  deck: STANDARD_52,
-  handSize: () => 13,
+  deck: deckAt(n),
+  handSize: () => Math.floor(52 / n),
+  ...(n !== 4 ? { seatCount: n } : {}),
+  seatOptions: SIZES,
+  forSeats: at,
 
   phaseSequence: ['passing', 'playing', 'scoring'],
   passing: heartsPassing,
@@ -108,5 +151,8 @@ export const hearts: GameDef = {
   },
 
   rulesText:
-    "Avoid points. Each heart = 1, Q♠ = 13. Can't lead hearts until broken (unless hearts is all you hold), and no point cards may be played on the first trick (unless that's all you hold). Player with 2♣ leads first trick. Shoot the moon: take ALL 26 and opponents each get 26 instead; if that would end the match with you behind, 26 comes off your own score instead. First to 100 LOSES. Pass 3 cards in rotation: L, R, A, hold.",
+    `${LEFT_OUT[n]}Avoid points. Each heart = 1, Q♠ = 13. Can't lead hearts until broken (unless hearts is all you hold), and no point cards may be played on the first trick (unless that's all you hold). Player with ${LOW_CLUB[n]} leads first trick. Shoot the moon: take ALL 26 and opponents each get 26 instead; if that would end the match with you behind, 26 comes off your own score instead. First to 100 LOSES. Pass 3 cards in rotation: ${n % 2 === 0 ? 'L, R, A, hold' : 'L, R, hold'}.`,
+  };
 };
+
+export const hearts: GameDef = at(4);

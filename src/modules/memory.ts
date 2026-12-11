@@ -55,9 +55,9 @@ export function computeTableMemory(state: HandState, ranking: CardRanking = STAN
     clubs: FULL_SUIT_POINTS, diamonds: FULL_SUIT_POINTS,
     hearts: FULL_SUIT_POINTS, spades: FULL_SUIT_POINTS,
   };
-  const voids = [newVoids(), newVoids(), newVoids(), newVoids()];
-  const tricksWon = [0, 0, 0, 0];
-  const leadCount = [0, 0, 0, 0];
+  const voids = state.hands.map(() => newVoids());
+  const tricksWon = state.hands.map(() => 0);
+  const leadCount = state.hands.map(() => 0);
 
   const trickPlays = state.phase.kind === 'playing' ? state.phase.trick.plays : [];
   const trickLead = state.phase.kind === 'playing' ? state.phase.trick.leadSuit : null;
@@ -125,7 +125,7 @@ export function computeTableMemory(state: HandState, ranking: CardRanking = STAN
 /** Convenience: how many seats other than `seat` are void in `suit`. */
 export function voidCount(mem: TableMemory, suit: StandardSuit, exceptSeat: SeatIndex): number {
   let count = 0;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < mem.voids.length; i++) {
     if (i === exceptSeat) continue;
     if (mem.voids[i]?.[suit]) count++;
   }
