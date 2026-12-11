@@ -12,12 +12,14 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 ## Unreleased
 
 - **The Parlor in Art Deco.** The default look is dressed as a card room of
-  about 1930. Nothing is added to the table: every frame is square with a
-  double gold rule (only cards keep round corners), names, headings and
+  about 1930. Nothing is added to the table: every frame is square with one
+  gold rule (only cards keep round corners), names, headings and
   buttons are lettered in bold geometric capitals (Josefin Sans) with the
   wordmark in a marquee face (Limelight), whose turn it is sits on a lozenge
   plaque, a seat's letter is an octagonal stud and the seat to play wears a
-  stepped gold cap. Prose, the bots' remarks and the hand story keep the
+  gold cap. (A second, inner rule on every frame, a frame drawn round the
+  hand and steps on the cap were tried and cut in review: none said
+  anything.) Prose, the bots' remarks and the hand story keep the
   serif italic, since a sentence is read, not announced. The dress is its
   own stylesheet (`styles/parlor.css`), in place before the first render as
   the other looks' is, so the entry stylesheet stays inside its budget. On a

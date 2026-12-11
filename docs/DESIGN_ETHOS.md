@@ -292,14 +292,15 @@ sinister"), in Art Deco dress since 2026-12-11 (`styles/parlor.css`). The
 dress adds no part to the table; each device is the period's way of drawing
 a part that was already there:
 
-- every frame (goal bar, felt, hand, panel, dialog) is square with a double
-  gold rule; only a playing card keeps round corners;
+- every frame (goal bar, felt, panel, dialog) is square with one gold rule;
+  only a playing card keeps round corners. A second rule inside the first
+  was tried and cut: it carried nothing;
 - names, headings and buttons are lettered in geometric capitals (Josefin
   Sans, bold, tracked), and the name over the door is in a marquee face
   (Limelight). A sentence is read, not announced, so prose, the bots'
   remarks and the hand story keep the serif italic;
 - whose turn it is, and a verdict, sit on a lozenge plaque; a seat's letter
-  is an octagonal stud; the seat to play wears a stepped gold cap.
+  is an octagonal stud; the seat to play wears a gold cap.
 
 On a phone the header's buttons keep their plain face and the wordmark is
 smaller, so the header and the goal bar stay one row each.
