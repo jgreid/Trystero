@@ -186,8 +186,8 @@ Light themes apply to Parlor only), its typeface and its ornament.
   every corner square (cards included) and a geometric sans in capitals. Each
   seat carries one of the three primary forms in its primary colour: West a
   yellow triangle, North a red square, East a blue circle, the viewer a black
-  square. The table is a red disc ringed in black
-  with a yellow one behind it; each seat is a black block with its own primary
+  diamond with the name in black (no bot's colour). The table is a red disc
+  ringed in black, with no drop shadows anywhere; each seat is a black block with its own primary
   and turns yellow on its turn; the goal is a black bar in capitals; a decision
   is a paper block with a blue shadow. The hand runs the full width of the
   window on a wide screen.

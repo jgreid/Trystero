@@ -10,6 +10,20 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+### Compass: the player is a black diamond; less ornament
+
+Jeff: "What icon and color should be associated with the player themselves?"
+then "do it -- also bring more minimalism, if you think it worthy". In the
+Compass look the bots hold the three primaries on a triangle, a square and a
+circle; the player's mark is now ink black on a diamond and the name is black
+(it was red, North's colour). Ornament that said nothing is gone from
+Compass: the yellow disc behind the table, the offset colour shadows under
+dialogs and decision trays, and the red and blue rules that cycled through
+the score column's panels (all black now). In every look a seat that has not
+bid yet shows nothing instead of "Bidding…": the goal bar and the lit seat
+already say whose bid it is. Covered by the Compass case in
+`e2e/a11y.spec.ts`; checked by eye at 1440×765.
+
 ### A seat's bid reads "Bid: 0"
 
 Jeff, bidding in Oh Hell: "how do I tell what the previous bids are?" and
