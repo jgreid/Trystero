@@ -43,6 +43,7 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     `tests/spadesReward.test.ts`. Seven Hearts rows of
     `tests/botTrajectory.test.ts` re-recorded on purpose. Evidence in
     `lab/bot-experiments.md`.
+
 - **The Parlor in Art Deco.** The default look is dressed as a card room of
   about 1930. Nothing is added to the table: every frame is square with a
   double gold rule (only cards keep round corners), names, headings and
