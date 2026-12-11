@@ -96,7 +96,7 @@ describe('room URL helpers (Play again)', () => {
 
   it('botCountFromRoomUrl: the echoed bots param, clamped', () => {
     expect(botCountFromRoomUrl('wss://w/match/whist/abc/ws?bots=3')).toBe(3);
-    expect(botCountFromRoomUrl('wss://w/match/whist/abc/ws?bots=9')).toBe(3);
+    expect(botCountFromRoomUrl('wss://w/match/whist/abc/ws?bots=9')).toBe(5); // a table of six has five other chairs
     expect(botCountFromRoomUrl('wss://w/match/whist/abc/ws')).toBe(0);
     expect(botCountFromRoomUrl('wss://w/match/whist/abc/ws?bots=x')).toBe(0);
     expect(botCountFromRoomUrl('garbage')).toBe(0);

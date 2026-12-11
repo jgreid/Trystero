@@ -446,3 +446,37 @@ test('guided hand: the coach names a move and makes it, the lesson line leaves a
   expect(stored?.guide).toBeUndefined();
   expect((stored?.density as Record<string, string> | undefined)?.hearts).toBe('learn');
 });
+
+test('a table of six: Oh Hell deals to six, a trick is played round, and a reload keeps the size of the table', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(String(err)));
+  await startLocal(page, {
+    seed: 21,
+    tile: /oh hell/i,
+    settings: { gameId: 'whist', seats: ['human', 'tactician', 'tactician', 'tactician'], botSpeed: 'fast', tableSize: { ohHell: 6 } },
+  });
+  // Five other chairs, each with a seat card; eight cards in hand (fifty-one cards over six).
+  const others = page.getByRole('button', { name: /: seat card$/ });
+  await expect(others).toHaveCount(5, { timeout: 10_000 });
+  await expect(page.getByLabel('Your hand: 8 cards')).toBeVisible();
+
+  // Bid when it is our turn, then play to the first trick.
+  const bid = page.getByRole('button', { name: /^Bid \d+$/ }).first();
+  await expect(bid).toBeVisible({ timeout: 30_000 });
+  await bid.click();
+  const playable = page.getByRole('button', { name: /^Play / });
+  await expect(playable.first()).toBeVisible({ timeout: 30_000 });
+  await playable.first().click();
+  const counter = page.locator('.t-trick-counter').first();
+  await expect(counter).toHaveText(/trick 2 \/ 8/, { timeout: 30_000 });
+  await expect(page.getByLabel('Your hand: 7 cards')).toBeVisible({ timeout: 30_000 });
+
+  // A seeded page deals afresh on reload: the table it deals to is still the six-seat one.
+  await page.reload();
+  await expect(page.getByRole('button', { name: /: seat card$/ })).toHaveCount(5, { timeout: 10_000 });
+  await expect(page.getByLabel('Your hand: 8 cards')).toBeVisible();
+  const stored = await storedSettings(page);
+  expect((stored?.tableSize as Record<string, number> | undefined)?.ohHell).toBe(6);
+  expect(errors).toEqual([]);
+});

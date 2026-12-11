@@ -13,13 +13,14 @@
 
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../core/engine.js';
 import type { Card, GameDef, HandState, MatchState, Move, PRNG, SeatIndex } from '../core/types.js';
-import { playingSeats } from '../core/types.js';
+import { chairCount, fillSeats, playingSeats } from '../core/types.js';
 import { mulberry32 } from '../modules/prng.js';
 import type { BotContext, BotStrategy } from '../bots/types.js';
 import { botMove, playOut, standardRngPool, withOtherTable } from './runner.js';
 import { chooseMoveForPhase } from '../core/botMove.js';
 
-const SEATS = [0, 1, 2, 3] as const satisfies readonly SeatIndex[];
+/** Every chair at the game's table (four, or five or six at a wider one). */
+const chairsOf = (def: GameDef): readonly SeatIndex[] => fillSeats(chairCount(def), (s) => s);
 
 // ─── Small statistics ───────────────────────────────────────────────────────
 
@@ -55,9 +56,9 @@ export function handCredit(def: GameDef, state: HandState): readonly [number, nu
   const seated = playingSeats(def).map((s) => scores[s]);
   const best = def.lowScoreWins ? Math.min(...seated) : Math.max(...seated);
   const allowNeg = (def.botHints.negativeScoreShift ?? 0) !== 0;
-  if (!def.lowScoreWins && !allowNeg && best <= 0) return [0, 0, 0, 0];
+  if (!def.lowScoreWins && !allowNeg && best <= 0) return chairsOf(def).map(() => 0) as unknown as readonly [number, number, number, number];
   const winners = playingSeats(def).filter((s) => scores[s] === best);
-  return SEATS.map((s) => (winners.includes(s) ? 1 / winners.length : 0)) as unknown as readonly [
+  return chairsOf(def).map((s) => (winners.includes(s) ? 1 / winners.length : 0)) as unknown as readonly [
     number,
     number,
     number,
@@ -171,7 +172,7 @@ export function runLab(def: GameDef, bots: LabBots, options: LabOptions = {}): L
     handCap: options.handCap ?? 60,
   };
   const field = bots.field;
-  const four = [field, field, field, field] as const;
+  const four = chairsOf(def).map(() => field);
 
   const skill = bots.ladder.map((hero) => ({ bot: hero.name, share: skillShare(def, hero, field, opts) }));
   const shares = skill.map((s) => s.share.mean);
@@ -209,7 +210,7 @@ function skillShare(def: GameDef, hero: BotStrategy, field: BotStrategy, opts: R
     const seats = playingSeats(def);
     const heroSeat = seats[m % seats.length]!;
     const partner = def.partnerships ? ((heroSeat + 2) % 4) as SeatIndex : null;
-    const lineup = SEATS.map((s) => (s === heroSeat || s === partner ? hero : field));
+    const lineup = chairsOf(def).map((s) => (s === heroSeat || s === partner ? hero : field));
     let match = makeMatch(def);
     for (let h = 0; h < opts.handCap && match.winners === null && samples.length < opts.skillHands; h++) {
       const dealSeed = opts.seed * 7919 + m * 1009 + h * 7;
@@ -231,9 +232,9 @@ function skillShare(def: GameDef, hero: BotStrategy, field: BotStrategy, opts: R
  */
 function luckOf(def: GameDef, field: BotStrategy, opts: Required<LabOptions>): LabReport['luck'] {
   const bot = noisy(field, 0.15);
-  const lineup = [bot, bot, bot, bot] as const;
+  const lineup = chairsOf(def).map(() => bot);
   const same: number[] = [];
-  const winCounts = [0, 0, 0, 0];
+  const winCounts = chairsOf(def).map(() => 0);
   let total = 0;
   for (let d = 0; d < opts.luckDeals; d++) {
     const dealSeed = opts.seed * 104729 + d * 1013;
@@ -441,9 +442,10 @@ const num = (x: number) => x.toFixed(2);
 export function renderReport(r: LabReport): string {
   const lines: string[] = [];
   lines.push(`### ${r.name}`, '');
-  lines.push(`Field: ${r.fairShare === 1 / 3 ? 'three' : 'four'} ${r.field}s. ${r.options.matches} matches, ${r.options.skillHands} hands per ladder bot, ${r.options.luckDeals} deals × ${r.options.luckReplays} replays. ±: 95% interval.`, '');
+  const players = r.seat.byPosition.length;
+  lines.push(`Field: ${['three', 'four', 'five', 'six'][players - 3] ?? players} ${r.field}s. ${r.options.matches} matches, ${r.options.skillHands} hands per ladder bot, ${r.options.luckDeals} deals × ${r.options.luckReplays} replays. ±: 95% interval.`, '');
   lines.push('| Measure | Value | Reading |', '| --- | --- | --- |');
-  const rivals = r.fairShare === 1 / 3 ? 2 : 3;
+  const rivals = players - 1;
   for (const s of r.skill) lines.push(`| Skill: ${s.bot} vs ${rivals} ${r.field}s | ${pm(s.share)} | hand-win share; fair share ${pct(r.fairShare)}${r.fairShare === 0.5 ? ' (a pair)' : ''} |`);
   lines.push(`| Skill spread | ${pct(r.skillSpread)} | best ladder bot minus worst; small = the deal outweighs play |`);
   lines.push(`| Luck: same winner on every replay | ${pm(r.luck.sameWinner)} | chance level ${pct(r.luck.chance)}; high = the deal decides the hand |`);

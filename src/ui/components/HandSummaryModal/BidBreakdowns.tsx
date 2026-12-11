@@ -1,14 +1,14 @@
 // Oh Hell and Wizard score breakdowns. Both render bid/took rows; Wizard
 // additionally renders the diff so the over-/under-bid is glanceable.
 
-import type { HandScoreResult } from '../../../core/types.js';
+import type { HandScoreResult, SeatIndex } from '../../../core/types.js';
 import { hitColor, readNumber, Row, SEATS } from './primitives.js';
 
-export function BidTookRows({ result }: { readonly result: HandScoreResult }) {
-  const bids: readonly (number | null)[] = SEATS.map((s) =>
+export function BidTookRows({ result, seats = SEATS }: { readonly result: HandScoreResult; readonly seats?: readonly SeatIndex[] }) {
+  const bids: readonly (number | null)[] = seats.map((s) =>
     readNumber(result.breakdown[s], 'bid'),
   );
-  const tooks: readonly (number | null)[] = SEATS.map((s) =>
+  const tooks: readonly (number | null)[] = seats.map((s) =>
     readNumber(result.breakdown[s], 'tricks'),
   );
   return (
@@ -26,14 +26,14 @@ export function BidTookRows({ result }: { readonly result: HandScoreResult }) {
   );
 }
 
-export function BidTookDiffRows({ result }: { readonly result: HandScoreResult }) {
-  const bids: readonly (number | null)[] = SEATS.map((s) =>
+export function BidTookDiffRows({ result, seats = SEATS }: { readonly result: HandScoreResult; readonly seats?: readonly SeatIndex[] }) {
+  const bids: readonly (number | null)[] = seats.map((s) =>
     readNumber(result.breakdown[s], 'bid'),
   );
-  const tooks: readonly (number | null)[] = SEATS.map((s) =>
+  const tooks: readonly (number | null)[] = seats.map((s) =>
     readNumber(result.breakdown[s], 'tricks'),
   );
-  const diffs: readonly (number | null)[] = SEATS.map((i) => {
+  const diffs: readonly (number | null)[] = seats.map((i) => {
     const b = bids[i] ?? null;
     const t = tooks[i] ?? null;
     if (b === null || t === null) return null;

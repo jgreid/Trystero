@@ -114,7 +114,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
         </>
       )}
       {board === 'avoidance' && (
-        <HeartsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} {...(def.botHints.cardPenalty ? { def } : {})} />
+        <HeartsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} def={def} />
       )}
       {def.vulnerabilityForBoard && hand.vulnerability && def.auction == null && <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />}
       {/* One ruled row a side: the match score, its distance to the target, and Spades' bags. */}

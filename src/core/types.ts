@@ -49,35 +49,64 @@ export const cardPoints = (rank: Rank): number => (rank === 14 ? 1 : rank);
 
 // ─── Seats ──────────────────────────────────────────────────────────────────
 
-/** Four-handed games; widen to a generic N if/when partnerships demand it. */
+/**
+ * A chair at the table. Typed as the four of the standard table, which is what
+ * every partnership game and most of the code means by it. A wider table
+ * (`GameDef.seatCount` 5 or 6) also uses 4 and 5: those values are minted only
+ * by `playingSeats`, `seatAfter` and `fillSeats`, and a `SeatTuple` at such a
+ * table is that long at run time. Code shared by every game therefore never
+ * writes `% 4`, `[0, 1, 2, 3]` or a four-element literal: it asks these helpers.
+ * (Widening the two types honestly is on the ROADMAP.)
+ */
 export type SeatIndex = 0 | 1 | 2 | 3;
+/** The four chairs of the standard table. A game of another size: `playingSeats(def)`. */
 export const SEATS: readonly SeatIndex[] = [0, 1, 2, 3];
 
 /**
- * A fixed-length, per-seat tuple. With `noUncheckedIndexedAccess`,
- * `tuple[seat]` (where seat: SeatIndex) is `T` — not `T | undefined` — because
- * a literal-indexed tuple position is always defined.
+ * A per-seat tuple, one entry per chair (`chairCount(def)`: four, or five or
+ * six at a wider table). With `noUncheckedIndexedAccess`, `tuple[seat]` (where
+ * seat: SeatIndex) is `T`, not `T | undefined`.
  */
 export type SeatTuple<T> = readonly [T, T, T, T];
 
+/** Players a game seats. */
+export type SeatCount = 3 | 4 | 5 | 6;
+type Sized = { readonly seatCount?: SeatCount };
+
+const SEAT_LISTS: Readonly<Record<number, readonly SeatIndex[]>> = {
+  3: [0, 1, 2],
+  4: SEATS,
+  5: [0, 1, 2, 3, 4] as unknown as readonly SeatIndex[],
+  6: [0, 1, 2, 3, 4, 5] as unknown as readonly SeatIndex[],
+};
+
 /**
- * The seats that play a game: all four, or 0–2 for a three-player game
- * (`GameDef.seatCount`). Seat 3 of a three-player game is an empty chair.
+ * The seats that play a game (`GameDef.seatCount`, default four). Seat 3 of a
+ * three-player game is an empty chair; a five- or six-player game has that
+ * many chairs.
  */
-const THREE_SEATS: readonly SeatIndex[] = [0, 1, 2];
-export const playingSeats = (def: { readonly seatCount?: 3 | 4 }): readonly SeatIndex[] =>
-  def.seatCount === 3 ? THREE_SEATS : SEATS;
+export const playingSeats = (def: Sized): readonly SeatIndex[] => SEAT_LISTS[def.seatCount ?? 4]!;
+
+/** Chairs at the table, which is the length of every `SeatTuple`: never fewer than four. */
+export const chairCount = (def: Sized): number => Math.max(4, def.seatCount ?? 4);
+
+/** The chair `by` places clockwise of `seat` at a table of `chairs`. */
+export const seatAfter = (seat: SeatIndex, chairs: number, by = 1): SeatIndex => (((seat + by) % chairs) as SeatIndex);
+
+/** A `SeatTuple` for a table of `chairs`, each entry from `fn`. */
+export const fillSeats = <T>(chairs: number, fn: (seat: SeatIndex) => T): SeatTuple<T> =>
+  Array.from({ length: chairs }, (_, i) => fn(i as SeatIndex)) as unknown as SeatTuple<T>;
 
 /** Update one seat's value in a SeatTuple. Returns a new tuple; original unchanged. */
 export const setSeat = <T>(t: SeatTuple<T>, seat: SeatIndex, val: T): SeatTuple<T> => {
-  const r: [T, T, T, T] = [t[0], t[1], t[2], t[3]];
+  const r = [...t];
   r[seat] = val;
-  return r;
+  return r as unknown as SeatTuple<T>;
 };
 
-/** Map across all four seats. */
+/** Map across every chair. */
 export const mapSeats = <T, U>(t: SeatTuple<T>, fn: (val: T, seat: SeatIndex) => U): SeatTuple<U> =>
-  [fn(t[0], 0), fn(t[1], 1), fn(t[2], 2), fn(t[3], 3)];
+  t.map((v, i) => fn(v, i as SeatIndex)) as unknown as SeatTuple<U>;
 
 // ─── Trick ──────────────────────────────────────────────────────────────────
 
@@ -1031,7 +1060,14 @@ export interface GameDef {
    * match: it is dealt nothing, never deals, and drivers, the UI, the Lab and
    * remote rooms skip it. Read it through `playingSeats(def)`.
    */
-  readonly seatCount?: 3 | 4;
+  readonly seatCount?: SeatCount;
+  /**
+   * Other table sizes this game is played at, and the game at each (Oh Hell at
+   * three to six). `forSeats(n)` returns a def of the same id with
+   * `seatCount: n`, the same object each time. Read both through `atSeats`.
+   */
+  readonly seatOptions?: readonly SeatCount[];
+  readonly forSeats?: (n: SeatCount) => GameDef;
   /**
    * Rules a table may switch per match (Settings → Game in local play; remote
    * rooms play the defaults). Read in the def's hooks through
@@ -1261,3 +1297,10 @@ export class InvalidMoveError extends Error {
 export function rankingOf(def: Pick<GameDef, 'ranking' | 'rankingFor'>, hand: Pick<HandState, 'contract' | 'trump'>): CardRanking {
   return def.rankingFor?.(hand) ?? def.ranking ?? STANDARD_RANKING;
 }
+
+/** Table sizes a game offers: its own, and any `seatOptions`. */
+export const seatChoices = (def: GameDef): readonly SeatCount[] => def.seatOptions ?? [def.seatCount ?? 4];
+
+/** The game at a table of `n` players; the def itself when that is its size or it offers no other. */
+export const atSeats = (def: GameDef, n: number | undefined): GameDef =>
+  n === undefined || n === (def.seatCount ?? 4) || !def.forSeats || !def.seatOptions?.includes(n as SeatCount) ? def : def.forSeats(n as SeatCount);

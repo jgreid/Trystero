@@ -242,7 +242,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   // `dealSeed` state below.
   const firstSeedRef = useRef<number | null>(null);
   const botRngs = useRef(
-    [0, 1, 2, 3].map((i) =>
+    [0, 1, 2, 3, 4, 5].map((i) =>
       seed !== undefined ? mulberry32(seed + 1000 + i) : unseededPrng(),
     ),
   );
@@ -331,7 +331,9 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   // values are read at re-deal time. Adding them here would create
   // surprising no-op renders (the early-return on def.id sameness would
   // swallow them silently).
-  const defIdRef = useRef(def.id);
+  // The table's size is part of which game this is: the same id at another size is another deal.
+  const defKey = `${def.id}/${def.seatCount ?? 4}`;
+  const defIdRef = useRef(defKey);
   const latestSeed = useRef(seed);
   const latestTarget = useRef(targetScore);
   const latestRules = useRef(houseRules);
@@ -339,13 +341,13 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   latestTarget.current = targetScore;
   latestRules.current = houseRules;
   useEffect(() => {
-    if (defIdRef.current === def.id) return;
-    defIdRef.current = def.id;
+    if (defIdRef.current === defKey) return;
+    defIdRef.current = defKey;
     seedStream.current = latestSeed.current !== undefined ? mulberry32(latestSeed.current) : null;
     // Reseed the bot RNGs too, matching reset(): otherwise a game switch would
     // leave bots running from their previously-advanced state rather than a
     // deterministic reseed derived from the current seed.
-    botRngs.current = [0, 1, 2, 3].map((i) =>
+    botRngs.current = [0, 1, 2, 3, 4, 5].map((i) =>
       latestSeed.current !== undefined ? mulberry32(latestSeed.current + 1000 + i) : unseededPrng(),
     );
     const fresh = makeMatch(def, matchOptions(latestTarget.current, latestRules.current));
@@ -484,7 +486,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     }
     if (hand.phase.kind === 'passing') {
       const sels = hand.phase.pass.selections;
-      for (const i of [0, 1, 2, 3] as const) {
+      for (const i of sels.keys() as IterableIterator<SeatIndex>) {
         if (sels[i] !== null) continue;
         const bot = resolveBot(seats[i]);
         if (bot !== null) return { seat: i, strategy: bot };
@@ -649,6 +651,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       const reply = runner.choose({
         strategyId: strategy.id,
         defId: def.id,
+        ...(def.seatCount !== undefined ? { seats: def.seatCount } : {}),
         state: hand,
         seat,
         rngState: botRngs.current[seat]!.state(),
@@ -702,7 +705,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       const first = resetOpts?.dealSeed;
       seedStream.current = nextSeed !== undefined ? mulberry32(nextSeed) : null;
       const botSeed = first ?? nextSeed;
-      botRngs.current = [0, 1, 2, 3].map((i) =>
+      botRngs.current = [0, 1, 2, 3, 4, 5].map((i) =>
         botSeed !== undefined ? mulberry32(botSeed + 1000 + i) : unseededPrng(),
       );
       const fresh = makeMatch(def, matchOptions(targetScore, houseRules));
@@ -743,6 +746,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       const reply = await runner.choose({
         strategyId,
         defId: def.id,
+        ...(def.seatCount !== undefined ? { seats: def.seatCount } : {}),
         state: latestHand.current,
         seat,
         rngState,

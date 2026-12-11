@@ -126,13 +126,13 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
     renderIntro: ({ name, emphasis }) => (
       <>
         {name('Oh Hell')} rewards bidding the {emphasis('exact')} number of
-        tricks you'll take, over hands that shrink from ten cards to one and
+        tricks you'll take, over hands that shrink to a single card and
         grow back. Hit your bid for the bonus; the dealer's bid makes sure
         someone can't.
       </>
     ),
     concepts: [
-      { num: '01', text: '10 cards each, then 9, down to 1, and back up to 10. The next card of the deck is turned up: its suit is trump.' },
+      { num: '01', text: 'Hands shrink a card at a time to 1, then grow back (four players start at 10 cards each). The next card of the deck is turned up: its suit is trump.' },
       {
         num: '02',
         text: "Each player bids their exact tricks before play. Dealer bids last and can't make the bids total to hand size (the hook).",
@@ -153,14 +153,14 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       </>
     ),
     concepts: [
-      { num: '01', text: '13 cards each. No trump. The 2♣ leads first trick.' },
+      { num: '01', text: 'The pack dealt out: 13 cards each for four players. No trump. The lowest club dealt (the 2♣ for four) leads the first trick.' },
       {
         num: '02',
         text: 'Hearts can’t be led until "broken" — once any heart has been played — unless hearts is all you hold. No point cards on the first trick.',
       },
       {
         num: '03',
-        text: 'Before each hand (except every 4th), pass 3 cards: hand 1 left, 2 right, 3 across, 4 hold.',
+        text: 'Before each hand (except every 4th), pass 3 cards: hand 1 left, 2 right, 3 across, 4 hold (three or five players: left, right, hold).',
       },
       {
         num: '04',
@@ -184,7 +184,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
     concepts: [
       {
         num: '01',
-        text: '60-card deck (52 + 4 Wizards + 4 Jesters). Fifteen rounds: 1 card each, then 2, up to 15. The next card turned sets trump: a Jester means none, a Wizard lets the dealer choose.',
+        text: '60-card deck (52 + 4 Wizards + 4 Jesters). Round one deals 1 card each, round two 2, until the pack runs out (fifteen rounds for four players). The next card turned sets trump: a Jester means none, a Wizard lets the dealer choose.',
       },
       {
         num: '02',

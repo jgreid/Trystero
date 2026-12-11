@@ -26,6 +26,17 @@ moves to `docs/history/`.*
 > second three-player game (e.g. three-handed Hearts, Oh Hell at three) can
 > reuse the empty chair.
 
+> **Status 2026-12-11: five and six seats shipped for three games** (4.0,
+> wire v14). Oh Hell, Wizard and Hearts play at three to six through
+> `GameDef.seatOptions` and `forSeats(n)`, read with `atSeats(def, n)`: a
+> def of the same id at another `seatCount`. Three reuses the empty chair;
+> five and six carry per-seat arrays of that length, and the engine reads
+> the table's size from the state (`state.hands.length`) or `chairCount(def)`.
+> One departure from Phase 2 below: `SeatIndex` and `SeatTuple` keep their
+> four-seat declarations (widening them broke about a thousand sites, tried
+> two ways), so the longer arrays sit behind the old types. What is left is
+> in ROADMAP.md: the honest types, and more games at other sizes.
+
 ## Why
 
 Every game on the platform is four players, all of whom play every hand. Two

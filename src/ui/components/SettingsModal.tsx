@@ -7,8 +7,8 @@
 import '../styles/settings.css';
 import { lazy, Suspense, useState } from 'react';
 import type { GameId } from '../data/gameCatalog.js';
-import { GAMES } from '../../games/index.js';
 import {
+  sizedDef,
   withGameSwitch,
   type MatchMode,
   type RemoteRole,
@@ -192,7 +192,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
           {tab === 'bots' && (
             <BotsTab
               seats={settings.seats}
-              players={GAMES[settings.gameId].seatCount === 3 ? 3 : 4}
+              players={sizedDef(settings, settings.gameId).seatCount ?? 4}
               botSpeed={settings.botSpeed}
               showAllHands={settings.showAllHands}
               showBotReasoning={settings.showBotReasoning}

@@ -14,7 +14,7 @@
 //   POST /api/daily/leagues/:code/results          → 204 (a day's first, scored result; also for a repeat: the first stands)
 //   GET  /api/daily/leagues/:code?day=D&me=T       → LeagueStandings (names only until T has played D)
 //
-// `bots` (0–3, default 0) reserves seats for server-side bot fill: the DO
+// `bots` (0–5, default 0; at most the other seats) reserves seats for server-side bot fill: the DO
 // seats that many bots after the first human joins, so a lone browser can
 // play. It rides in the returned room URL (`?bots=N`), which is what invite
 // links share — every participant carries the same room config.
@@ -47,7 +47,7 @@
 // Logs (D6): one structured line per create-match and per upgrade (see
 // log.ts); the room logs sockets and handshakes. docs/RUNBOOK.md reads them.
 
-import { MatchRoom, parseBotCount } from './MatchRoom.js';
+import { MatchRoom, parseBotCount, parseSeats } from './MatchRoom.js';
 import { FeedbackLog } from './FeedbackLog.js';
 import { DailyLeague } from './DailyLeague.js';
 import {
@@ -347,12 +347,14 @@ async function upgradeOutcome(
   // (and the bot-fill count) from query params (Workers' DO API doesn't
   // propagate path params).
   const bots = parseBotCount(url.searchParams.get('bots'));
+  const seats = parseSeats(gameId, url.searchParams.get('seats'));
+  const seatsParam = seats !== undefined ? `&seats=${seats}` : '';
   // `role=spectator` puts the socket on the room's spectator allowance (D5).
   const role = url.searchParams.get('role') === 'spectator' ? '&role=spectator' : '';
   const forwarded = new Request(
     `https://do/match?gameId=${encodeURIComponent(gameId)}&matchId=${encodeURIComponent(
       matchId,
-    )}&playerId=${encodeURIComponent(playerId)}&bots=${bots}${role}`,
+    )}&playerId=${encodeURIComponent(playerId)}&bots=${bots}${seatsParam}${role}`,
     request,
   );
   return stub.fetch(forwarded);
@@ -379,7 +381,10 @@ async function handleCreateMatch(
   if (gameById(game) === null) {
     return new Response(`unknown game: ${game}`, { status: 404, headers: cors });
   }
-  const bots = parseBotCount(url.searchParams.get('bots'));
+  // `seats`: the table size, for a game that offers others (Oh Hell at six). The bots fill what the friends leave.
+  const seats = parseSeats(game, url.searchParams.get('seats'));
+  const players = seats ?? gameById(game)?.seatCount ?? 4;
+  const bots = Math.min(parseBotCount(url.searchParams.get('bots')), players - 1);
   // Random 12-char ID. crypto.randomUUID is available in Workers; we slice
   // it for a friendlier URL. Collisions over 48 bits are extraordinarily
   // unlikely for human-scale match counts.
@@ -389,7 +394,7 @@ async function handleCreateMatch(
   const stub = env.MATCH_ROOM.get(env.MATCH_ROOM.idFromName(`${game}:${matchId}`));
   const issued = await stub.fetch(
     new Request(
-      `https://do/issue?gameId=${encodeURIComponent(game)}&matchId=${encodeURIComponent(matchId)}&bots=${bots}`,
+      `https://do/issue?gameId=${encodeURIComponent(game)}&matchId=${encodeURIComponent(matchId)}&bots=${bots}${seats !== undefined ? `&seats=${seats}` : ''}`,
       { method: 'POST' },
     ),
   );
@@ -406,10 +411,11 @@ async function handleCreateMatch(
   });
   // Bot fill rides in the room URL so every client that shares the invite
   // carries the same config (the issued marker is what the DO trusts).
+  const query = [...(bots > 0 ? [`bots=${bots}`] : []), ...(seats !== undefined ? [`seats=${seats}`] : [])];
   const wsUrl = `${url.origin.replace(/^http/, 'ws')}/match/${game}/${matchId}/ws${
-    bots > 0 ? `?bots=${bots}` : ''
+    query.length > 0 ? `?${query.join('&')}` : ''
   }`;
-  return jsonResponse({ matchId, url: wsUrl, game, bots }, 200, cors);
+  return jsonResponse({ matchId, url: wsUrl, game, bots, ...(seats !== undefined ? { seats } : {}) }, 200, cors);
 }
 
 /**

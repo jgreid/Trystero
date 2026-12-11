@@ -42,7 +42,9 @@ const BUDGETS: readonly Budget[] = [
   // budget stays at 66 for the games still to come.
   // 66.2 with each seat's calls on the table through an auction and the
   // standing bid in the goal bar (2026-12-10): 67.
-  { pattern: /^index-.*\.js$/, maxKbGz: 67, description: 'Main entry chunk (app code)' },
+  // 67.7 with tables of three to six (2026-12-11): the seat helpers, the
+  // sized defs' rules and the far-side seats are all first-paint code: 68.5.
+  { pattern: /^index-.*\.js$/, maxKbGz: 68.5, description: 'Main entry chunk (app code)' },
   // The hand summary and every game's score breakdown: first needed when a
   // hand ends, fetched while the first hand is played. ~6.2 KB gz when it was
   // split out of the main chunk (2026-12-07); it grows a little with each game.
@@ -92,7 +94,8 @@ const BUDGETS: readonly Budget[] = [
   // Pinochle is the largest rules module yet (the auction, the meld table, the
   // exchange, the count, three house rules): 32.0 → 35.1, budget 32 → 36
   // (2026-12-09). Its rules text is ~0.9 KB of that; see the note below.
-  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 36, description: 'Bot Web Worker' },
+  // 36.1 with Oh Hell, Wizard and Hearts at three to six seats (2026-12-11): 37.
+  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 37, description: 'Bot Web Worker' },
   // The reference-table worker (Bridge's "other table" and field): the same
   // engine, games and bots as the bot worker, so it grows with it. ~25.7 KB gz
   // with the bot kits split out (31.7 before). 31.4 after the canonical-rules

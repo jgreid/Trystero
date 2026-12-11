@@ -18,7 +18,7 @@
 // the wizard wins outright. Jesters always lose, EXCEPT a trick of nothing but
 // Jesters, which goes to the leader. Specials are *always* legal to play.
 
-import type { GameDef, BiddingProtocol, MatchShape, SeatIndex } from '../core/types.js';
+import type { GameDef, BiddingProtocol, MatchShape, SeatCount, SeatIndex } from '../core/types.js';
 import { WIZARD_60 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLeadOrSpecial } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
@@ -30,37 +30,58 @@ export const WIZARD_SEVEN_EVERY_HAND = 'sevenEveryHand';
 
 /** Rounds in the full game for four players: 60 cards / 4. */
 export const WIZARD_FULL_ROUNDS = 15;
-const WIZARD_SHORT_ROUNDS = 8;
 const WIZARD_FIXED_SIZE = 7;
+
+/** Rounds in the full game at a table of `n`: the 60 cards dealt right out in the last. */
+const fullRounds = (n: number): number => 60 / n;
+/** Rounds in the short game: every other round of the full one (1, 3, 5, …). */
+const shortRounds = (n: number): number => Math.ceil(fullRounds(n) / 2);
 
 /**
  * Cards each in round `handNumber`: the round number in the full game, every
- * other round (1, 3, … 15) in the short one, seven under the house rule.
+ * other round (1, 3, …) in the short one, seven under the house rule.
  */
-const wizardHandSize = (handNumber: number, shape?: MatchShape): number => {
-  if (shape?.houseRules[WIZARD_SEVEN_EVERY_HAND] === true) return WIZARD_FIXED_SIZE;
-  const rounds = shape?.targetScore ?? WIZARD_FULL_ROUNDS;
-  const n = Math.min(Math.max(1, handNumber), rounds);
-  return rounds === WIZARD_SHORT_ROUNDS ? Math.min(WIZARD_FULL_ROUNDS, 2 * n - 1) : Math.min(WIZARD_FULL_ROUNDS, n);
+const handSizeAt =
+  (n: number) =>
+  (handNumber: number, shape?: MatchShape): number => {
+    if (shape?.houseRules[WIZARD_SEVEN_EVERY_HAND] === true) return WIZARD_FIXED_SIZE;
+    const full = fullRounds(n);
+    const rounds = shape?.targetScore ?? full;
+    const r = Math.min(Math.max(1, handNumber), rounds);
+    return rounds === shortRounds(n) ? Math.min(full, 2 * r - 1) : Math.min(full, r);
+  };
+
+const NUMBER = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty'];
+
+const SIZES: readonly SeatCount[] = [3, 4, 5, 6];
+const built = new Map<SeatCount, GameDef>();
+const at = (n: SeatCount): GameDef => {
+  let def = built.get(n);
+  if (!def) built.set(n, (def = make(n)));
+  return def;
 };
 
-// The reward range is taken over the largest hand, so it holds for every round.
-const wizardPayoffRange = bidPayoffRange(wizardPayoff, WIZARD_FULL_ROUNDS);
+const make = (n: SeatCount): GameDef => {
+  const full = fullRounds(n);
+  const short = shortRounds(n);
+  const wizardPayoffRange = bidPayoffRange(wizardPayoff, full);
+  const wizardBidding: BiddingProtocol = {
+    firstBidder: ({ dealer }) => (((dealer + 1) % n) as SeatIndex),
+    hookRule: false,
+    maxBid: (handSize) => handSize,
+    payoff: wizardPayoff,
+  };
+  return {
 
-const wizardBidding: BiddingProtocol = {
-  firstBidder: ({ dealer }) => (((dealer + 1) % 4) as SeatIndex),
-  hookRule: false,
-  maxBid: (handSize) => handSize,
-  payoff: wizardPayoff,
-};
-
-export const wizard: GameDef = {
   id: 'wizard',
   name: 'Wizard',
   short: 'Wiz',
 
   deck: WIZARD_60,
-  handSize: wizardHandSize,
+  handSize: handSizeAt(n),
+  ...(n !== 4 ? { seatCount: n } : {}),
+  seatOptions: SIZES,
+  forSeats: at,
 
   phaseSequence: ['bidding', 'playing', 'scoring'],
   bidding: wizardBidding,
@@ -111,14 +132,14 @@ export const wizard: GameDef = {
 
   // The match is a fixed number of rounds; the number names the series.
   matchLength: 'hands',
-  defaultTargetScore: WIZARD_FULL_ROUNDS,
-  targetScorePresets: [WIZARD_SHORT_ROUNDS, WIZARD_FULL_ROUNDS],
+  defaultTargetScore: full,
+  targetScorePresets: [short, full],
   describeMatchLength: ({ targetScore, houseRules }) =>
     houseRules[WIZARD_SEVEN_EVERY_HAND] === true
       ? `${targetScore} hands of seven cards`
-      : targetScore === WIZARD_SHORT_ROUNDS
-        ? '8 rounds: 1 card each, then 3, 5, up to 15'
-        : '15 rounds: 1 card each, then 2, 3, up to 15',
+      : targetScore === short
+        ? `${short} rounds: 1 card each, then 3, 5, up to ${2 * short - 1}`
+        : `${full} rounds: 1 card each, then 2, 3, up to ${full}`,
   lowScoreWins: false,
 
   // Wizard's hand-score range is derived from the payoff function over the
@@ -132,5 +153,8 @@ export const wizard: GameDef = {
   },
 
   rulesText:
-    "60-card deck: the usual 52, four Wizards and four Jesters. Fifteen rounds: one card each in the first, two in the second, up to all fifteen. After the deal the next card is turned up: its suit is trump. A Jester turned means no trump; a Wizard turned lets the dealer choose trump after looking at their hand; the last round has no card to turn and no trump. Each player bids exactly how many tricks they will take. Follow suit if you can, but a Wizard or Jester may always be played. The first Wizard played wins the trick, and leading a Wizard frees everyone from following suit. Jesters always lose — except a trick of nothing but Jesters, which goes to the player who led. Hit your bid: 20 + 10 a trick. Miss: −10 for each trick over or under. The highest total after the last round wins.",
+    `60-card deck: the usual 52, four Wizards and four Jesters. ${NUMBER[full]} rounds: one card each in the first, two in the second, up to all ${NUMBER[full]!.toLowerCase()}. After the deal the next card is turned up: its suit is trump. A Jester turned means no trump; a Wizard turned lets the dealer choose trump after looking at their hand; the last round has no card to turn and no trump. Each player bids exactly how many tricks they will take. Follow suit if you can, but a Wizard or Jester may always be played. The first Wizard played wins the trick, and leading a Wizard frees everyone from following suit. Jesters always lose — except a trick of nothing but Jesters, which goes to the player who led. Hit your bid: 20 + 10 a trick. Miss: −10 for each trick over or under. The highest total after the last round wins.`,
+  };
 };
+
+export const wizard: GameDef = at(4);

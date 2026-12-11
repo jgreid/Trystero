@@ -32,7 +32,7 @@ import type {
   SeatIndex,
   SeatTuple,
 } from '../core/types.js';
-import { isStandardSuit, mapSeats, SEATS, setSeat } from '../core/types.js';
+import { isStandardSuit, mapSeats, setSeat } from '../core/types.js';
 import { buildDeck } from './deck.js';
 import { computeTableMemory } from './memory.js';
 import { shuffle } from './prng.js';
@@ -123,7 +123,7 @@ export function determinize(
     const controllerOf = (s: SeatIndex): SeatIndex =>
       def.controllerForSeat ? def.controllerForSeat(state, s) : s;
     const myController = controllerOf(perspective);
-    for (const s of SEATS) {
+    for (const s of state.hands.keys() as IterableIterator<SeatIndex>) {
       if (controllerOf(s) === myController) knownHandSeats.add(s);
     }
     for (const s of knownHandSeats) {
@@ -174,7 +174,7 @@ export function determinize(
   const flippedHolder: SeatIndex | null = (() => {
     if (!flipped || flippedSeen) return null;
     if (state.trump.flippedCardHolder != null) return state.trump.flippedCardHolder;
-    for (const s of SEATS) {
+    for (const s of state.hands.keys() as IterableIterator<SeatIndex>) {
       if (state.hands[s].some((c) => c.id === flipped.id)) return s;
     }
     return null;
@@ -190,7 +190,7 @@ export function determinize(
 
   // Seats we must fill from the unknown pool = everyone whose hand we don't
   // already know (own hand, exposed dummy, declaring partner's hand).
-  const opponents: SeatIndex[] = [0, 1, 2, 3].filter((i) => !knownHandSeats.has(i as SeatIndex)) as SeatIndex[];
+  const opponents: SeatIndex[] = state.hands.map((_, i) => i as SeatIndex).filter((i) => !knownHandSeats.has(i));
 
   // Fill the most constrained opponent first.
   const voidCountFor = (seat: SeatIndex): number => {
@@ -205,7 +205,7 @@ export function determinize(
   function tryDeal(): { readonly dealt: readonly Card[][]; readonly left: readonly Card[] } | null {
     const pool = shuffle(unknown, rng);
     const remaining = [...pool];
-    const dealt: Card[][] = [[], [], [], []];
+    const dealt: Card[][] = state.hands.map(() => []);
 
     // Whist family: seat the publicly-known flipped trump card with its
     // holder (the dealer) first. The rest of that seat's hand fills from
@@ -302,7 +302,7 @@ export function determinize(
     const left = [...deal.left];
     let discards = state.discards;
     let bids = state.bids;
-    for (const s of SEATS) {
+    for (const s of state.hands.keys() as IterableIterator<SeatIndex>) {
       if (s === perspective || !secret[s]) continue;
       const size = def.passing?.passSize ?? 0;
       const drawn = left.splice(0, size);

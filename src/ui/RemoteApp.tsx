@@ -88,7 +88,7 @@ import { ReportButton } from './components/ReportButton.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { PHONE_MEDIA_QUERY, useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
-import { botCountFromRoomUrl, createRemoteMatch, lobbyBaseForRoom } from './data/lobby.js';
+import { botCountFromRoomUrl, createRemoteMatch, lobbyBaseForRoom, seatsFromRoomUrl } from './data/lobby.js';
 import { botNamesFor } from './data/names.js';
 import { SeatChooser } from './components/SeatChooser.js';
 import { remoteActionState, remoteSeatNames, remoteSeatStrategies } from './data/remoteView.js';
@@ -120,7 +120,7 @@ import type {
   SeatTuple,
   TrumpCall,
 } from '../core/types.js';
-import { playingSeats } from '../core/types.js';
+import { atSeats, playingSeats } from '../core/types.js';
 import type { SeatNames, SeatPresence, SeatingStatus, TakeBackStatus } from '../wire/types.js';
 import type { RemoteMatchEnd } from './hooks/useRemoteMatch.js';
 
@@ -157,7 +157,7 @@ export function RemoteApp({
   onChangeSettings,
 }: RemoteAppProps): JSX.Element {
   const gameId = settings.gameId as GameId;
-  const def = GAME_CATALOG[gameId].def;
+  const def = atSeats(GAME_CATALOG[gameId].def, seatsFromRoomUrl(settings.remoteUrl));
   // Settings (E6): the modal is RemoteApp's; the session supplies diagnostics.
   const [settingsOpen, setSettingsOpen] = useState(false);
   const noop = useCallback(() => {}, []);
@@ -316,7 +316,7 @@ function RemoteSession({
 }: RemoteSessionProps): JSX.Element {
   const gameId = settings.gameId as GameId;
   const tableHelp = useTableHelp(settings, gameId);
-  const def = GAME_CATALOG[gameId].def;
+  const def = atSeats(GAME_CATALOG[gameId].def, seatsFromRoomUrl(settings.remoteUrl));
   const displayName = sanitizeDisplayName(settings.remoteName);
   // The last server refusal, in words (E4). Cleared by the next state push —
   // not by any message: a keepalive `pong` used to wipe it within 45 s.
@@ -580,6 +580,7 @@ function RemoteSession({
         <Suspense fallback={null}>
         <HandSummaryModal
           gameId={gameId}
+          def={def}
           result={hand.phase.result}
           match={summaryMatch}
           playerNames={playerNames}
@@ -680,7 +681,7 @@ function RemoteBoard({
 }: RemoteBoardProps): JSX.Element {
   const viewerSeat = (seat ?? 0) as SeatIndex;
   const playerNames = remoteSeatNames(seat, seatNames, presence, room);
-  const seatStrategies = remoteSeatStrategies(seat);
+  const seatStrategies = remoteSeatStrategies(seat, playerNames.length);
   const scores = match.cumulativeScores as readonly [number, number, number, number];
   const action = remoteActionState(hand, seat);
   const lastTrick: CompletedTrick | null =
@@ -747,6 +748,7 @@ function RemoteBoard({
           <Table
             hand={hand}
             gameId={gameId}
+            def={def}
             playerNames={playerNames}
             scores={scores}
             target={match.targetScore}
@@ -760,7 +762,7 @@ function RemoteBoard({
             viewerSeat={viewerSeat}
             seats={seatStrategies}
             showAllHands={false}
-            seatSpeech={[null, null, null, null]}
+            seatSpeech={[]}
             {...(presence ? { presence } : {})}
             dummyPlay={{ def, enabled: tableFree, onPlay }}
             density={tableHelp.density ?? 'play'}
@@ -890,7 +892,8 @@ function WaitingPanel({
   useEffect(() => setDraftName(name), [name]);
   // A three-player game leaves seat 3 empty for good: count and list only
   // the chairs in play.
-  const inPlay = new Set<number>(playingSeats(GAME_CATALOG[gameId].def));
+  const tableDef = atSeats(GAME_CATALOG[gameId].def, seatsFromRoomUrl(remoteUrl));
+  const inPlay = new Set<number>(playingSeats(tableDef));
   const empty = presence === null ? null : presence.filter((p, i) => inPlay.has(i) && p === 'empty').length;
   const headline = !connected
     ? 'Connecting to the server…'
@@ -971,7 +974,7 @@ function WaitingPanel({
           )}
           {connected && presence !== null && seating !== null && seat !== null && role === 'seated' && onSit !== undefined && onStart !== undefined ? (
             <SeatChooser
-              def={GAME_CATALOG[gameId].def}
+              def={tableDef}
               seat={seat}
               presence={presence}
               seatNames={seatNames}
@@ -1298,7 +1301,7 @@ function PlayAgain({
     setBusy(true);
     setError(null);
     try {
-      const { wsUrl } = await createRemoteMatch(lobby, gameId, botCountFromRoomUrl(remoteUrl));
+      const { wsUrl } = await createRemoteMatch(lobby, gameId, botCountFromRoomUrl(remoteUrl), fetch, seatsFromRoomUrl(remoteUrl));
       onChangeRoom(wsUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

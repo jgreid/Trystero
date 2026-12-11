@@ -11,13 +11,23 @@ import type { ActiveTrick, CompletedTrick, SeatIndex, Suit } from '../../core/ty
 import { seatPositionOf, type SeatPosition } from '../data/seatPosition.js';
 import { PlayingCard } from './PlayingCard.js';
 
-const POSITION_STYLE: Record<'south' | 'west' | 'north' | 'east', React.CSSProperties> = {
+const POSITION_STYLE: Record<SeatPosition, React.CSSProperties> = {
   south: { left: '50%', bottom: 12, transform: 'translateX(-50%)' },
   north: { left: '50%', top: 12, transform: 'translateX(-50%)' },
   // West and East sit within reach of the centre: on a wide felt the four cards
   // read as one trick, not as cards at opposite walls (12 px is the phone's edge).
   west: { left: 'max(12px, 50% - var(--t-reach, 200px))', top: '50%', transform: 'translateY(-50%)' },
   east: { right: 'max(12px, 50% - var(--t-reach, 200px))', top: '50%', transform: 'translateY(-50%)' },
+  // A table of five or six: two more seats along the far side, either side of the middle.
+  // A table of five or six: two more seats along the far side, a card's width either side of the middle.
+  northwest: { left: 'calc(50% - var(--t-card-w) * 1.1)', top: 12, transform: 'translateX(-50%)' },
+  northeast: { left: 'calc(50% + var(--t-card-w) * 1.1)', top: 12, transform: 'translateX(-50%)' },
+};
+/** At a table of five or six the side cards stand clear of the far row: no card of a trick covers another. */
+const WIDE_STYLE: Record<SeatPosition, React.CSSProperties> = {
+  ...POSITION_STYLE,
+  west: { left: 'max(4px, 50% - var(--t-card-w) * 3)', top: '50%', transform: 'translateY(-50%)' },
+  east: { right: 'max(4px, 50% - var(--t-card-w) * 3)', top: '50%', transform: 'translateY(-50%)' },
 };
 
 /**
@@ -29,6 +39,8 @@ const FROM: Readonly<Record<SeatPosition, CSSProperties>> = {
   north: { '--from-x': '0px', '--from-y': '-70px' } as CSSProperties,
   west: { '--from-x': '-90px', '--from-y': '0px' } as CSSProperties,
   east: { '--from-x': '90px', '--from-y': '0px' } as CSSProperties,
+  northwest: { '--from-x': '-50px', '--from-y': '-70px' } as CSSProperties,
+  northeast: { '--from-x': '50px', '--from-y': '-70px' } as CSSProperties,
 };
 
 interface TrickAreaProps {
@@ -46,7 +58,7 @@ interface TrickAreaProps {
   readonly playerNames: readonly [string, string, string, string];
   readonly viewerSeat?: SeatIndex;
   /** Players at the table: 3 lays the trick out south / west / east (Ninety-Nine). */
-  readonly players?: 3 | 4;
+  readonly players?: 3 | 4 | 5 | 6;
   /** Learn density (3.1 redesign): the seat whose card is winning the trick so far, marked "winning". */
   readonly winning?: SeatIndex | null;
 }
@@ -92,7 +104,7 @@ export function TrickArea({
             data-testid="trick-card"
             data-pos={pos}
             className="absolute transition-all duration-500"
-            style={POSITION_STYLE[pos]}
+            style={(players > 4 ? WIDE_STYLE : POSITION_STYLE)[pos]}
           >
             <div className="t-play-in mx-auto w-fit" style={FROM[pos]}>
               <PlayingCard card={play.card} size="table" highlighted={isWinning} />
@@ -175,6 +187,8 @@ const SCOOP: Readonly<Record<SeatPosition, { x: string; y: string }>> = {
   north: { x: '0px', y: '-48px' },
   west: { x: '-56px', y: '0px' },
   east: { x: '56px', y: '0px' },
+  northwest: { x: '-40px', y: '-48px' },
+  northeast: { x: '40px', y: '-48px' },
 };
 
 function ResolvedTrickView({
@@ -186,7 +200,7 @@ function ResolvedTrickView({
   readonly resolved: CompletedTrick;
   readonly trumpSuit: Suit | null;
   readonly viewerSeat: SeatIndex;
-  readonly players: 3 | 4;
+  readonly players: 3 | 4 | 5 | 6;
 }) {
   const leadSeat = resolved.plays.length > 0 ? resolved.plays[0]!.seat : null;
   // 3.1 redesign "moments": the winning card lifts as the trick resolves, then near
@@ -213,7 +227,7 @@ function ResolvedTrickView({
             data-pos={pos}
             className="absolute transition-all duration-500"
             style={{
-              ...POSITION_STYLE[pos],
+              ...(players > 4 ? WIDE_STYLE : POSITION_STYLE)[pos],
               filter: isWinner
                 ? 'drop-shadow(0 0 14px rgba(244, 220, 142, 0.55))'
                 : 'none',

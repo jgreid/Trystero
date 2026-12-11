@@ -45,7 +45,7 @@ import type {
   SeatIndex,
   SeatTuple,
 } from '../core/types.js';
-import { mapSeats, playingSeats } from '../core/types.js';
+import { chairCount, fillSeats, mapSeats, playingSeats } from '../core/types.js';
 import { dealHand, finalizeHand, makeMatch } from '../core/engine.js';
 import { tacticianBot } from '../bots/tactician.js';
 // Server bots decide synchronously (the other table is played at deal time):
@@ -256,6 +256,7 @@ export class InProcessServer {
 
   constructor(private readonly opts: ServerOptions) {
     this.match = makeMatch(opts.def, opts.targetScore !== undefined ? { targetScore: opts.targetScore } : undefined);
+    this.takeBackUsed = this.chairs().map(() => 0) as [number, number, number, number];
   }
 
   /**
@@ -534,7 +535,7 @@ export class InProcessServer {
 
   /** Per-seat presence right now (public; see `SeatPresence`). */
   presence(): SeatTuple<SeatPresence> {
-    return mapSeats([0, 1, 2, 3] as const, (_, seat): SeatPresence => {
+    return mapSeats(this.chairs(), (_, seat): SeatPresence => {
       const pid = this.seatBindings.get(seat);
       if (pid === undefined) return 'empty';
       if (this.botDriven.has(pid)) return 'bot';
@@ -544,7 +545,7 @@ export class InProcessServer {
 
   /** Per-seat display names right now (public; see `SeatNames`). */
   seatNames(): SeatNames {
-    return mapSeats([0, 1, 2, 3] as const, (_, seat): string | null => {
+    return mapSeats(this.chairs(), (_, seat): string | null => {
       const pid = this.seatBindings.get(seat);
       return pid === undefined ? null : (this.displayNames.get(pid) ?? null);
     });
@@ -1143,7 +1144,7 @@ export class InProcessServer {
     if (handNumber !== this.takeBackHand) {
       this.takeBackHand = handNumber;
       this.takeBackRing = [];
-      this.takeBackUsed = [0, 0, 0, 0];
+      this.takeBackUsed = this.chairs().map(() => 0) as [number, number, number, number];
     }
   }
 
@@ -1159,11 +1160,16 @@ export class InProcessServer {
     return null;
   }
 
+  /** Every chair at this table, as a tuple to map over. */
+  private chairs(): SeatTuple<SeatIndex> {
+    return fillSeats(chairCount(this.opts.def), (s) => s);
+  }
+
   /** Public take-back status for `state` / `welcome` (null between hands). */
   private takeBackStatus(): TakeBackStatus | undefined {
     if (this.hand === null || this.match.winners !== null) return undefined;
     this.syncTakeBackHand();
-    const seats = [0, 1, 2, 3] as const;
+    const seats = this.chairs();
     const p = this.takeBackPending;
     return {
       canRequest: mapSeats(seats, (s) => p === null && this.seatBindings.has(s) && this.takeBackTarget(s) !== null),

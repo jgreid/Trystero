@@ -252,6 +252,8 @@ body {
   .t-felt.t-felt-side-dummy { grid-template-rows: auto minmax(280px, auto) auto; }
 }
 .t-felt-north { grid-area: north; }
+/* Five or six at the table: two or three seats share the far side, in the order they play. */
+.t-felt-north:not([data-n='1']) { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .t-felt-west { grid-area: west; }
 .t-felt-trick { grid-area: trick; position: relative; }
 .t-felt-east { grid-area: east; }
@@ -366,6 +368,8 @@ body {
       'south south south';
   }
   .t-felt-deciding .t-felt-west, .t-felt-deciding .t-felt-east { min-height: auto; }
+  /* Five or six: the far seats keep to the middle of that row, between the two beside you. */
+  .t-felt:is(.t-felt-deciding, .t-felt-auction) .t-felt-north { grid-column: north; }
   /* Before a card is played every seat holds a full hand and no tricks: the
      row says only what differs (a bid, a bid card). */
   .t-felt:not(.t-felt-deciding) .t-felt-trick { container-type: size; }
@@ -685,4 +689,12 @@ body {
 /* Upright phone: the side cards of the trick sit a line higher, clear of the Take back slip above the dock. */
 @media (max-width: 639.98px) and (orientation: portrait) {
   [data-pos='east'], [data-pos='west'] { margin-top: -1rem; }
+  /* A guided hand on a phone still fits one screen: the coach's line takes the header's room; while the
+     lesson is being read it stands where the goal and the other seats were (the trick stays); and a pass
+     tray, which covers the felt anyway, replaces it. */
+  .t-shell:has(.t-coach) header, .t-layout:has(.t-coach):has(.t-dock-tray[data-pass]) .t-felt,
+  .t-shell:has(.t-lesson) :is(.t-goal-bar, .t-felt-north, .t-felt-west, .t-felt-east, .t-turn) { display: none; }
+  /* Three seats across the far side of a phone (a table of six): the name gets the line, the bid sits over the tricks. */
+  .t-felt-north[data-n='3'] .t-seat-chip, .t-felt-north[data-n='3'] .t-bid-badge > :nth-child(2) { display: none; }
+  .t-felt-north[data-n='3'] .t-bid-badge { flex-direction: column; align-items: center; gap: 0; }
 }

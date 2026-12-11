@@ -12,13 +12,72 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## 4.0.0 — 2026-12-11
 
-Three new things a player can do: be walked through a first hand of any of the
+Four new things a player can do: be walked through a first hand of any of the
 twenty games, play bots whose expert level beats the standard one everywhere
-(and meet the same bots at a table with friends), and choose a seat and a
-partner at that table. Version 4.0.0 in both `package.json`s, the runbook, the
+(and meet the same bots at a table with friends), choose a seat and a
+partner at that table, and play Oh Hell, Wizard and Hearts with three, five
+or six. Version 4.0.0 in both `package.json`s, the runbook, the
 protocol spec and the tester kit. The wire version moved to 14, so the Worker
 and the app go out together: after merging, `git tag v4.0.0 && git push origin
 v4.0.0` deploys both to production.
+
+### Tables of three to six
+
+Oh Hell, Wizard and Hearts are no longer four-player games only.
+
+- **How many?** A game's intro asks, where the game has an answer: 3, 4, 5 or
+  6. The choice is remembered per game, the length line under it follows the
+  size, and "Play with friends" makes a table of that size (one to five
+  friends). A guided hand is always the usual four.
+- **The rules at each size.** Oh Hell starts at ten cards for three to five
+  players and eight for six, and the hook still binds the dealer. Wizard's 60
+  cards make 20, 15, 12 or 10 rounds. Hearts sets aside low cards so the pack
+  deals out (2♦ for three; 2♦ 2♣ for five; 2♦ 2♣ 3♦ 3♣ for six), the lowest
+  club dealt leads, and an odd table passes left, right, then holds. Each
+  size has its own rules text.
+- **The table.** With five or six the far side holds two or three seats in
+  playing order; the trick spreads so no card covers another; the hand
+  summary, the whole-hand recap, the trick log and the friends' seat chooser
+  draw as many columns or chairs as there are players. On a phone three far
+  seats put the bid over the tricks so the names stay readable.
+- **How it is built.** A size is a def of the same id: `GameDef.seatOptions`
+  and `forSeats(n)`, read through `atSeats(def, n)`. Three players reuse the
+  empty fourth chair; five and six carry per-seat arrays of that length and
+  the engine reads the table's size from the state. `SeatIndex` and
+  `SeatTuple` keep their four-seat declarations (ROADMAP: widen them
+  honestly). Wire v14 carries it: seat indexes to 5, tuples of four to six,
+  `seats` on create-match and the room URL, `bots` up to five. Nothing
+  changes at a table of four: the golden hands are byte-identical.
+- **Evidence.** Arena, Forecaster against Tactician at 3, 5 and 6 seats in
+  each game: keep in all nine (`lab/bot-experiments.md`). The Lab at each
+  size (`lab/baselines/<game>-<N>p.json`, `npm run lab -- <game> --seats=N`):
+  the biggest edge by position from the dealer is 3.3 % (Hearts at three, 60
+  matches), inside its interval everywhere. Hearts to 100 takes 8.4 ± 0.4
+  hands at three, 12.7 ± 0.6 at five and 13.9 ± 0.8 at six. At six the
+  expert's edge is thin: it scores better but does not win more hands
+  (Wizard 14.2 % ± 3.7 against a fair 16.7 %).
+- **Budgets.** The seat helpers and sized rules are first-paint code: the
+  index chunk's budget goes 67 → 68.5 KB (67.9 used) and the bot worker's
+  36 → 37 (36.1).
+- Tests: `tests/tableSizes.test.ts` (deal, dealer and turn order, whole
+  matches with both bots, determinization, the wire round trip and a server
+  match at every size), `tests/ui/tableSizes.test.tsx` (seat positions, the
+  picker, the remembered size, the seat chooser and names at six, the recap)
+  and `e2e/local.spec.ts` "a table of six".
+
+### The coach says why it passes
+
+In a guided hand the coach gave no reason for the cards it passed, for a pass
+in an auction, or for a kitty discard beyond "the card you need least". It
+now says what the pass does (the Q♠ is costly to be caught with; with no
+clubs left you can throw a bad card when clubs are led; high cards win
+tricks, and here tricks carry the points; trumps and aces for a partner),
+what a laid-aside bid adds up to in Ninety-Nine, why it will not bid higher,
+and why a discard goes (your only card of a suit, so you can trump it). On an
+upright phone a guided hand gives the header's room to the coach, and while
+the lesson line is being read it stands in for the goal bar and the other
+seats, so the opening of a guided Hearts hand fits one screen (it scrolled
+by 467 px). Bidding games still scroll a little at their first lesson line.
 
 ### The Take back slip clears the trick on a small phone
 

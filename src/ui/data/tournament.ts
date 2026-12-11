@@ -96,7 +96,7 @@ function playNextHand(
   return {
     result: {
       handNumber,
-      scores: [scores[0], scores[1], scores[2], scores[3]] as const,
+      scores: [...scores] as unknown as readonly [number, number, number, number],
       winner: winners.length === 1 ? winners[0]! : null,
       winners,
     },
@@ -227,19 +227,24 @@ export function statsFor(
   inPlay: readonly SeatIndex[] = [0, 1, 2, 3],
 ): TournamentStats {
   const N = history.length;
-  const wins: [number, number, number, number] = [0, 0, 0, 0];
-  const sharedBest: [number, number, number, number] = [0, 0, 0, 0];
-  const sharedWorst: [number, number, number, number] = [0, 0, 0, 0];
-  const totals: [number, number, number, number] = [0, 0, 0, 0];
-  const maxes: [number, number, number, number] = [-Infinity, -Infinity, -Infinity, -Infinity];
-  const zeros: [number, number, number, number] = [0, 0, 0, 0];
-  const cur: [number, number, number, number] = [0, 0, 0, 0];
-  const longest: [number, number, number, number] = [0, 0, 0, 0];
-  const allScores: number[][] = [[], [], [], []];
+  // As many chairs as the hands were scored for (four, or a table of five or six).
+  const chairs = Math.max(4, ...history.map((h) => h.scores.length));
+  type Four = [number, number, number, number];
+  const filled = (v: number) => Array.from({ length: chairs }, () => v) as Four;
+  const all = Array.from({ length: chairs }, (_, i) => i as SeatIndex);
+  const wins = filled(0);
+  const sharedBest = filled(0);
+  const sharedWorst = filled(0);
+  const totals = filled(0);
+  const maxes = filled(-Infinity);
+  const zeros = filled(0);
+  const cur = filled(0);
+  const longest = filled(0);
+  const allScores: number[][] = all.map(() => []);
   let tiedHands = 0;
 
   for (const h of history) {
-    for (const i of [0, 1, 2, 3] as const) {
+    for (const i of all) {
       totals[i] += h.scores[i];
       if (h.scores[i] > maxes[i]) maxes[i] = h.scores[i];
       if (h.scores[i] === 0) zeros[i]++;

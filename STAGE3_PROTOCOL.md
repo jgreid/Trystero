@@ -191,6 +191,9 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   `table-not-full` errors. A server with seating on no longer deals the
   moment a table two people share is full, so a v13 client there would wait
   for cards that never come: no v13 → v14 shim, it reloads.
+  Also in v14, tables of three to six: a room may be created at another
+  size (`seats`, below), where a seat index runs to 5 and the per-seat
+  tuples are as long as the table.
 
 ## Schema validation
 
@@ -772,9 +775,10 @@ Routing:
 
 ```
 GET  /healthz                                       → 200 { ok, version, sha, ts }
-GET  /api/lobby/create-match?game=:gameId&bots=:n   → { matchId, url, game, bots }
+GET  /api/lobby/create-match?game=:gameId&bots=:n[&seats=:m]
+                                                    → { matchId, url, game, bots[, seats] }
                                                        (issues the room: POST /issue to its DO)
-GET  /match/:gameId/:matchId/ws?playerId=[&bots=:n][&role=spectator]
+GET  /match/:gameId/:matchId/ws?playerId=[&bots=:n][&seats=:m][&role=spectator]
                                                     → 101 WebSocket upgrade
                                                        (403 foreign origin or a fill bot's id, 400 missing or
                                                        over-long playerId, 404 unknown game or unissued room,
@@ -837,7 +841,16 @@ closes (1008) any socket whose wire-body playerId differs from it —
 one socket, one identity. Browser clients append the param
 automatically (`withPlayerId` in `src/ui/data/remoteTransport.ts`).
 
-**Server-side bot fill**: `bots` (0–3, default 0) reserves seats the
+**Table size**: `seats` (3–6) asks for the game at a table of that many
+players, where the game offers it (`GameDef.seatOptions`: Oh Hell, Wizard
+and Hearts at three to six); anything else is the game's usual table. It
+rides in the room URL beside `bots`, and a client reads it there to lay
+out the table (`seatsFromRoomUrl`). At a table of five or six every
+per-seat tuple in a message is five or six long and a seat index may be 4
+or 5; at three the tuples stay four long and seat 3 is the empty chair.
+
+**Server-side bot fill**: `bots` (0–5, default 0, never more than the
+table's other chairs) reserves seats the
 room fills with server-side bots (`src/server/botFill.ts`: the Tactician;
 at Bridge the Strategist, searching over DDS without a clock,
 `src/server/serverBots.ts`; `BOT_SEARCH=0` keeps the Tactician everywhere)

@@ -19,6 +19,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GAMES } from '../src/games/index.js';
+import { atSeats } from '../src/core/types.js';
 import { forecasterBot, makeStrategistBot, randomBot, tacticianBot } from '../src/bots/index.js';
 import { prepareBots, type BotStrategy } from '../src/bots/types.js';
 import { compareReports, renderReport, runLab, type LabOptions, type LabReport } from '../src/sim/lab.js';
@@ -52,8 +53,15 @@ for (const id of Object.keys(rules)) {
     process.exit(2);
   }
 }
+// --seats=N: the games at a table of N (those that offer it). Baselines are kept per size: lab/baselines/<game>-<N>p.json.
+const seats = valueOf('seats') !== undefined ? Number(valueOf('seats')) : undefined;
+const labId = (def: { readonly id: string }): string => (seats !== undefined && seats !== 4 ? `${def.id}-${seats}p` : def.id);
 const games = (gameArgs.length ? gameArgs : Object.keys(GAMES)).map((id) => {
-  const def = GAMES[id as keyof typeof GAMES]!;
+  const def = atSeats(GAMES[id as keyof typeof GAMES]!, seats);
+  if (seats !== undefined && (def.seatCount ?? 4) !== seats) {
+    console.error(`${id} is not played at a table of ${seats}.`);
+    process.exit(2);
+  }
   const mine = Object.fromEntries(Object.entries(rules).filter(([r]) => def.houseRules?.some((h) => h.id === r)));
   return withHouseRules(def, mine);
 });
@@ -82,16 +90,16 @@ for (const def of games) {
   if (flag('write-baseline')) {
     mkdirSync(baselineDir, { recursive: true });
     const { wallMs: _wallMs, ...stable } = report;
-    writeFileSync(baselinePath(def.id), JSON.stringify(stable, null, 2) + '\n');
-    console.log(`Recorded ${baselinePath(def.id)}\n`);
+    writeFileSync(baselinePath(labId(def)), JSON.stringify(stable, null, 2) + '\n');
+    console.log(`Recorded ${baselinePath(labId(def))}\n`);
   }
   if (flag('check')) {
-    if (!existsSync(baselinePath(def.id))) {
+    if (!existsSync(baselinePath(labId(def)))) {
       console.log(`No baseline for ${def.id} (run with --write-baseline).\n`);
       drifted++;
       continue;
     }
-    const baseline = JSON.parse(readFileSync(baselinePath(def.id), 'utf8')) as LabReport;
+    const baseline = JSON.parse(readFileSync(baselinePath(labId(def)), 'utf8')) as LabReport;
     if (JSON.stringify(baseline.options) !== JSON.stringify(report.options) || baseline.skill.length !== report.skill.length) {
       console.log(`Baseline for ${def.id} was recorded with other options or another ladder; re-run with the same flags.\n`);
       drifted++;

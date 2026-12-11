@@ -5,18 +5,19 @@
 // left of the declarer makes the opening lead (`leftOfDeclarer`).
 
 import type { FirstLeaderContext, SeatIndex } from '../core/types.js';
-import { SEATS } from '../core/types.js';
+import { seatAfter } from '../core/types.js';
 
 export type FirstLeaderRule = (ctx: FirstLeaderContext) => SeatIndex;
 
-export const leftOfDealer: FirstLeaderRule = ({ dealer }) =>
-  (((dealer + 1) % 4) as SeatIndex);
+export const leftOfDealer: FirstLeaderRule = ({ dealer, hands }) => seatAfter(dealer, hands.length);
 
 export const holderOfTwoOfClubs: FirstLeaderRule = ({ hands, dealer }) => {
-  for (const i of SEATS) {
-    const hand = hands[i];
-    if (hand?.some((c) => c.suit === 'clubs' && c.rank === 2)) return i;
-  }
+  // The lowest club dealt: the 2♣, or the next one up at a table that plays without it.
+  let best: { seat: number; rank: number } | null = null;
+  hands.forEach((hand, seat) => {
+    for (const c of hand) if (c.suit === 'clubs' && (best === null || c.rank < best.rank)) best = { seat, rank: c.rank };
+  });
+  if (best !== null) return (best as { seat: number }).seat as SeatIndex;
   // The 2♣ is always dealt in a 52-card game. Fallback is defensive.
   return leftOfDealer({ hands, dealer, contract: null });
 };

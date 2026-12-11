@@ -238,7 +238,7 @@ export function HeartsBoard({
   cumulativeScores,
   def,
 }: BoardProps & {
-  /** A game with its own penalty cards and seats (Black Maria); absent: Hearts. */
+  /** The game: its seats, and its own penalty cards where it has them (Black Maria). */
   readonly def?: GameDef;
 }) {
   const seats = def ? playingSeats(def) : ([0, 1, 2, 3] as const);
@@ -247,7 +247,7 @@ export function HeartsBoard({
     const x = penaltyStats(def, state, s);
     return { hearts: x.hearts, hasQueen: false, points: x.points, spades: x.spades };
   };
-  const stats = [0, 1, 2, 3].map((s) => statOf(s as SeatIndex));
+  const stats = state.hands.map((_, s) => statOf(s as SeatIndex));
   const totalPoints = stats.reduce((sum, x) => sum + x.points, 0);
   const concentratorIdx = totalPoints > 0 ? stats.findIndex((x) => x.points === totalPoints) : -1;
   // The moon is Hearts' rule; another game has it only where its table turned it on.
@@ -292,7 +292,9 @@ export function HeartsBoard({
       </div>
       <div className="t-rows space-y-1">
         {seats.map((s) => {
-          const x = stats[s]!;
+          const x = stats[s];
+          // One render after the table changes size the hand is still the old table's.
+          if (!x) return null;
           return (
             <div key={s} className="flex items-center justify-between rounded-sm px-1 py-0.5">
               <div className="flex min-w-0 items-baseline gap-2">

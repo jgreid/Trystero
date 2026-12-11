@@ -8,12 +8,7 @@
 import type { Card, HandState, SeatTuple } from '../../core/types.js';
 
 export function recapHands(state: HandState): SeatTuple<readonly Card[]> | null {
-  const hands: [Card[], Card[], Card[], Card[]] = [
-    [...state.hands[0]],
-    [...state.hands[1]],
-    [...state.hands[2]],
-    [...state.hands[3]],
-  ];
+  const hands = state.hands.map((h) => [...h]) as unknown as [Card[], Card[], Card[], Card[]];
   const plays = state.completedTricks.flatMap((t) => t.plays);
   if (state.phase.kind === 'playing') plays.push(...state.phase.trick.plays);
   for (const p of plays) hands[p.seat].push(p.card);

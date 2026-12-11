@@ -23,13 +23,15 @@ interface WelcomeModalProps {
    */
   readonly matchInProgress?: boolean;
   /** `length`: the match length picked on the intro, for a game that offers one there. */
-  readonly onBegin: (id: GameId, length?: number) => void;
+  readonly onBegin: (id: GameId, length?: number, players?: number) => void;
+  /** The table size last chosen for a game (game id → players), to open its intro on. */
+  readonly tableSize?: Readonly<Record<string, number>>;
   /** Start the game's guided hand (4.0): a coach names a move at each decision and says why. */
   readonly onLearn?: (id: GameId) => void;
   readonly onOpenRules?: (id: GameId) => void;
   readonly onClose?: () => void;
   /** Create a remote table for `id` with `friends` human seats (E2); absent without a lobby. */
-  readonly onPlayOnline?: (id: GameId, friends: FriendCount) => Promise<void>;
+  readonly onPlayOnline?: (id: GameId, friends: FriendCount, players?: number) => Promise<void>;
   /** The name the friends will see (R23), with its setter; shown beside "Play online". */
   readonly remoteName?: string;
   readonly onChangeRemoteName?: (name: string) => void;
@@ -42,6 +44,7 @@ export function WelcomeModal({
   currentGameId,
   matchInProgress = false,
   onBegin,
+  tableSize,
   onLearn,
   onOpenRules,
   onClose,
@@ -57,6 +60,9 @@ export function WelcomeModal({
   const [friends, setFriends] = useState(false);
   // The match length picked on the intro (Oh Hell, Wizard); a new game starts at its default.
   const [length, setLength] = useState<number | undefined>(undefined);
+  // The table size picked on the intro (Oh Hell: three to six); a game opens on the size last played.
+  const [players, setPlayers] = useState<number | undefined>(undefined);
+  const size = players ?? tableSize?.[selected];
 
   if (stage === 'intro') {
     return (
@@ -66,16 +72,23 @@ export function WelcomeModal({
         matchInProgress={matchInProgress}
         onBack={() => {
           setLength(undefined);
+          setPlayers(undefined);
           setStage('picker');
         }}
-        onBegin={() => onBegin(selected, length)}
+        onBegin={() => (size !== undefined ? onBegin(selected, length, size) : onBegin(selected, length))}
         {...(onLearn ? { onLearn: () => onLearn(selected) } : {})}
         {...(length !== undefined ? { length } : {})}
         onChangeLength={setLength}
+        {...(size !== undefined ? { players: size } : {})}
+        onChangePlayers={(n) => {
+          // The lengths on offer change with the table (Wizard's rounds), so the pick starts over.
+          setLength(undefined);
+          setPlayers(n);
+        }}
         initialFriendsOpen={friends}
         {...(onOpenRules ? { onOpenRules: () => onOpenRules(selected) } : {})}
         {...(onClose ? { onClose } : {})}
-        {...(onPlayOnline ? { onPlayOnline: (friends: FriendCount) => onPlayOnline(selected, friends) } : {})}
+        {...(onPlayOnline ? { onPlayOnline: (friends: FriendCount) => (size !== undefined ? onPlayOnline(selected, friends, size) : onPlayOnline(selected, friends)) } : {})}
         {...(remoteName !== undefined ? { remoteName } : {})}
         {...(onChangeRemoteName ? { onChangeRemoteName } : {})}
       />

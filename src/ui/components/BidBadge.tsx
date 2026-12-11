@@ -68,7 +68,7 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
 
   return (
     <span
-      className={`inline-flex items-baseline whitespace-nowrap rounded-sm py-0.5 text-base ${variant === 'compact' ? 'gap-1 px-1' : 'gap-1.5 px-2.5'}`}
+      className={`t-bid-badge inline-flex items-baseline whitespace-nowrap rounded-sm py-0.5 text-base ${variant === 'compact' ? 'gap-1 px-1' : 'gap-1.5 px-2.5'}`}
       style={style}
     >
       <span className="font-semibold">Bid: {bid}</span>

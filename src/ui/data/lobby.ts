@@ -42,8 +42,8 @@ export function normalizeLobbyBase(input: string): string | null {
 }
 
 /** The create-match endpoint URL for a normalized base. */
-export function createMatchUrl(base: string, gameId: string, bots: number): string {
-  return `${base}/api/lobby/create-match?game=${encodeURIComponent(gameId)}&bots=${bots}`;
+export function createMatchUrl(base: string, gameId: string, bots: number, seats?: number): string {
+  return `${base}/api/lobby/create-match?game=${encodeURIComponent(gameId)}&bots=${bots}${seats !== undefined ? `&seats=${seats}` : ''}`;
 }
 
 /**
@@ -55,12 +55,14 @@ export async function createRemoteMatch(
   gameId: string,
   bots: number,
   fetchImpl: typeof fetch = fetch,
+  /** The table size, for a game played at more than one (absent: the game's own). */
+  seats?: number,
 ): Promise<CreatedMatch> {
   const base = normalizeLobbyBase(lobbyBase);
   if (base === null) {
     throw new Error(`invalid lobby server address: "${lobbyBase}"`);
   }
-  const res = await fetchImpl(createMatchUrl(base, gameId, bots));
+  const res = await fetchImpl(createMatchUrl(base, gameId, bots, seats));
   if (!res.ok) {
     const body = await res.text().catch(() => '');
     throw new Error(`create-match failed (${res.status}): ${body || res.statusText}`);
@@ -97,7 +99,7 @@ export function lobbyBaseForRoom(roomUrl: string): string | null {
 /**
  * The bot-seat count a room was created with (the `bots` param create-match
  * echoes into the URL); 0 when absent or unreadable. Mirrors the Worker's
- * `parseBotCount` clamp to 0–3.
+ * `parseBotCount` clamp to 0–5.
  */
 export function botCountFromRoomUrl(roomUrl: string): number {
   let raw: string | null;
@@ -109,5 +111,19 @@ export function botCountFromRoomUrl(roomUrl: string): number {
   if (raw === null || raw === '') return 0;
   const n = Number(raw);
   if (!Number.isInteger(n)) return 0;
-  return Math.max(0, Math.min(3, n));
+  return Math.max(0, Math.min(5, n));
+}
+
+/**
+ * The table size a room was created with (the `seats` param create-match
+ * echoes into the URL), or undefined for the game's own size.
+ */
+export function seatsFromRoomUrl(roomUrl: string): number | undefined {
+  try {
+    const raw = new URL(roomUrl.trim()).searchParams.get('seats');
+    const n = Number(raw);
+    return raw !== null && Number.isInteger(n) && n >= 3 && n <= 6 ? n : undefined;
+  } catch {
+    return undefined;
+  }
 }

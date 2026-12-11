@@ -19,13 +19,14 @@
 
 import { dealHand, makeMatch } from '../core/engine.js';
 import type { GameDef, HandState, MatchState, SeatIndex } from '../core/types.js';
-import { playingSeats } from '../core/types.js';
+import { chairCount, fillSeats, playingSeats } from '../core/types.js';
 import { mulberry32 } from '../modules/prng.js';
 import type { BotStrategy } from '../bots/types.js';
 import { playOut, standardRngPool } from './runner.js';
 import { estimate, handCredit, type Estimate } from './lab.js';
 
-const SEATS = [0, 1, 2, 3] as const satisfies readonly SeatIndex[];
+/** Every chair at the game's table (four, or five or six at a wider one). */
+const chairsOf = (def: GameDef): readonly SeatIndex[] => fillSeats(chairCount(def), (s) => s);
 
 export interface ArenaOptions {
   /** Deals per batch (default 25). */
@@ -70,10 +71,10 @@ export interface ArenaReport {
 export function relativeScore(def: GameDef, state: HandState, seat: SeatIndex): number {
   if (state.phase.kind !== 'scoring') throw new Error('relativeScore: hand is not scored');
   const raw = state.phase.result.handScores;
-  const scores = def.botHints.seatReward ? SEATS.map((s) => def.botHints.seatReward!(state, s)) : [...raw];
+  const scores = def.botHints.seatReward ? chairsOf(def).map((s) => def.botHints.seatReward!(state, s)) : [...raw];
   const mine = scores[seat]!;
   const opponents = def.partnerships
-    ? SEATS.filter((s) => s !== seat && s !== ((seat + 2) % 4))
+    ? chairsOf(def).filter((s) => s !== seat && s !== ((seat + 2) % 4))
     : playingSeats(def).filter((s) => s !== seat);
   const theirs = opponents.reduce<number>((a, s) => a + scores[s]!, 0) / opponents.length;
   const diff = def.lowScoreWins ? theirs - mine : mine - theirs;
@@ -117,8 +118,8 @@ export function runArena(
       const deal = dealHand(def, priorFor(def, deals), mulberry32(dealSeed));
       for (const seats of seatings) {
         const hero = seats[0]!;
-        const withCandidate = SEATS.map((s) => (seats.includes(s) ? candidate : baseline));
-        const control = [baseline, baseline, baseline, baseline];
+        const withCandidate = chairsOf(def).map((s) => (seats.includes(s) ? candidate : baseline));
+        const control = chairsOf(def).map(() => baseline);
         // The same RNG pool seed for both tables: the opponents see the same
         // streams, so where the candidate plays as the baseline would, the
         // whole hand replays identically and the difference is exactly zero.

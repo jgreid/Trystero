@@ -150,7 +150,7 @@ export function handStory(input: StoryInput): string | null {
   // Hearts: the moon, or who got the queen.
   if (gameId === 'hearts') {
     const queenTrick = tricks.findIndex((t) => t.plays.some((p) => p.card.suit === 'spades' && p.card.rank === 12));
-    const pointsBy = ([0, 1, 2, 3] as SeatIndex[]).map((s) =>
+    const pointsBy = hand.hands.map((_, s) => s as SeatIndex).map((s) =>
       (hand.wonCards[s] ?? []).reduce((n, c) => n + (c.suit === 'hearts' ? 1 : c.suit === 'spades' && c.rank === 12 ? 13 : 0), 0),
     );
     const shooter = pointsBy.findIndex((p) => p === 26);
@@ -214,7 +214,7 @@ export function handStory(input: StoryInput): string | null {
   // Knockout Whist: who goes out. A first blank is a dog's life (one card
   // next hand), not out: only the finalized match knows which it was.
   if (gameId === 'knockoutWhist') {
-    const inPlay = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => hand.seatsInPlay?.[s] !== false);
+    const inPlay = hand.hands.map((_, s) => s as SeatIndex).filter((s) => hand.seatsInPlay?.[s] !== false);
     const blank = inPlay.filter((s) => tricksOf(new Set([s])) === 0);
     if (blank.length === 0) return 'Everyone took a trick: no one goes out.';
     const outNow = knockedOut(input.match);
@@ -243,9 +243,9 @@ export function handStory(input: StoryInput): string | null {
 
   // Plain trick-takers: who took the most.
   if (gameId === 'sloppySeconds') return null;
-  const counts = ([0, 1, 2, 3] as SeatIndex[]).map((s) => tricksOf(new Set([s])));
+  const counts = hand.hands.map((_, s) => s as SeatIndex).map((s) => tricksOf(new Set([s])));
   const top = Math.max(...counts);
-  const leaders = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => counts[s] === top);
+  const leaders = hand.hands.map((_, s) => s as SeatIndex).filter((s) => counts[s] === top);
   if (leaders.length > 2) return null;
   return `${leaders.map(name).join(' and ')} took the most tricks, ${top}${leaders.length > 1 ? ' each' : ''}.`;
 }

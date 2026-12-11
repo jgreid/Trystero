@@ -19,12 +19,12 @@ characters and the muted post horn is the logo.
 | Whist | 4, partners | The 1742 original: partners, a turned trump, odd tricks. |
 | Cutthroat Whist | 4 | Whist, every player for themselves. |
 | Knockout Whist | 4 | Seven cards down to one. Take a trick or go home. |
-| Oh Hell | 4 | Bid exactly; the dealer's bid makes sure someone misses. |
+| Oh Hell | 3–6 | Bid exactly; the dealer's bid makes sure someone misses. |
 | Contract Whist | 4 | The British Oh Hell: seven down to one and back. |
 | Romanian Whist | 4 | One card to eight and back; every miss costs. |
 | Diminishing Whist | 4 | Hand sizes shrink, then start over. |
-| Wizard | 4 | Oh Hell with Wizards that always win and Jesters that always lose. |
-| Hearts | 4 | Avoid the queen, or take everything. |
+| Wizard | 3–6 | Oh Hell with Wizards that always win and Jesters that always lose. |
+| Hearts | 3–6 | Avoid the queen, or take everything. |
 | Black Maria | 3 | The British Hearts: the queen brought her king and her ace. |
 | Spades | 4, partners | Spades are trump; bid your tricks, mind the bags. |
 | Euchre | 4, partners | 24 cards, bowers, five tricks, ten points. |

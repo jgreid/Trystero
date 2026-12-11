@@ -39,7 +39,10 @@ import type {
   TrumpCall,
   Suit,
 } from './types.js';
-import { InvalidMoveError, SEATS, isSpecialCard, mapSeats, playingSeats, setSeat, teamOf } from './types.js';
+import { InvalidMoveError, chairCount, fillSeats, isSpecialCard, mapSeats, playingSeats, seatAfter, setSeat, teamOf } from './types.js';
+
+/** Every chair of the table a tuple describes. */
+const seatsOf = (t: { readonly length: number }): readonly SeatIndex[] => Array.from({ length: t.length }, (_, i) => i as SeatIndex);
 import { buildDeck } from '../modules/deck.js';
 import { shuffle } from '../modules/prng.js';
 import { determineWinner, nextLeadSuit } from '../modules/trickWinner.js';
@@ -54,7 +57,7 @@ export function makeMatch(
   return {
     defId: def.id,
     targetScore: options?.targetScore ?? def.defaultTargetScore,
-    cumulativeScores: [0, 0, 0, 0],
+    cumulativeScores: fillSeats(chairCount(def), () => 0),
     handNumber: 0,
     dealer: 0,
     winners: null,
@@ -104,9 +107,10 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
   // Cards per seat: equal unless the def deals unequally (Knockout Whist's
   // knocked-out seats get none, a seat on its dog's life one).
   // A three-player game (`seatCount: 3`) leaves seat 3 empty every hand.
+  const N = chairCount(def);
   const sizes: SeatTuple<number> = def.dealSizes
     ? def.dealSizes(match, handSize)
-    : [handSize, handSize, handSize, def.seatCount === 3 ? 0 : handSize];
+    : fillSeats(N, (s) => (def.seatCount === 3 && s === 3 ? 0 : handSize));
   const inPlay = mapSeats(sizes, (n) => n > 0);
   if (!inPlay.some(Boolean)) throw new Error(`dealHand: ${def.id} dealt no seat into hand ${handNumber}`);
   // Dealer rotates left each hand, past any seat sitting the hand out. First
@@ -114,22 +118,18 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
   // randomized the opening dealer).
   let dealer: SeatIndex = 0;
   if (match.handNumber !== 0) {
-    dealer = ((match.dealer + 1) % 4) as SeatIndex;
-    while (!inPlay[dealer]) dealer = ((dealer + 1) % 4) as SeatIndex;
+    dealer = seatAfter(match.dealer, N);
+    while (!inPlay[dealer]) dealer = seatAfter(dealer, N);
   }
 
   const deck = shuffle(buildDeck(def.deck), rng);
-  const hand0: Card[] = [];
-  const hand1: Card[] = [];
-  const hand2: Card[] = [];
-  const hand3: Card[] = [];
-  const hands: SeatTuple<Card[]> = [hand0, hand1, hand2, hand3];
+  const hands: SeatTuple<Card[]> = fillSeats(N, () => []);
   // Round-robin from seat 0, skipping a seat once it holds its share. With
   // equal shares this is card i → seat i % 4, exactly as before.
-  const total = sizes[0] + sizes[1] + sizes[2] + sizes[3];
+  const total = sizes.reduce((a, b) => a + b, 0);
   let dealt = 0;
   for (let i = 0; dealt < total; i++) {
-    const seat = (i % 4) as SeatIndex;
+    const seat = (i % N) as SeatIndex;
     if (hands[seat].length >= sizes[seat]) continue;
     const card = deck[dealt];
     if (!card) throw new Error('dealHand: deck too small for handSize');
@@ -157,8 +157,29 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
   // bypassing rules like "holder of 2♣ leads" / "left of dealer". Normalize here
   // so `firstLeader` is the single source of truth for the opening leader on
   // every path, matching what `startPlaying` does after bidding/passing/auction.
+  // A def writes its opening state for the standard table; at a wider one the
+  // per-seat tuples are stretched to the chairs, and a turn stamped on a chair
+  // that holds no cards (the empty one of a three-player table) passes on.
+  const wide = <T>(t: SeatTuple<T>, empty: T): SeatTuple<T> => (t.length === N ? t : fillSeats(N, (s) => (s < t.length ? t[s] : empty)));
+  const holder = (s: SeatIndex): SeatIndex => holdingLeader(hands, s);
+  const fitted: HandPhase =
+    initial.phase.kind === 'bidding'
+      ? { ...initial.phase, bidder: holder(initial.phase.bidder), bids: wide(initial.phase.bids, null) }
+      : initial.phase.kind === 'passing'
+        ? {
+            ...initial.phase,
+            pass: {
+              ...initial.phase.pass,
+              // A chair that holds no cards has nothing to pass.
+              selections: mapSeats(wide(initial.phase.pass.selections, null), (sel, s) => (hands[s].length === 0 ? [] : sel)),
+              ...(initial.phase.pass.premiums ? { premiums: wide(initial.phase.pass.premiums, null) } : {}),
+            },
+          }
+        : initial.phase;
   const phase: HandPhase =
-    initial.phase.kind === 'playing'
+    fitted.kind !== 'playing'
+      ? fitted
+      : initial.phase.kind === 'playing'
       ? {
           ...initial.phase,
           currentPlayer: holdingLeader(
@@ -174,11 +195,11 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     handNumber,
     dealer,
     hands,
-    wonCards: [[], [], [], []],
+    wonCards: fillSeats(N, () => []),
     trump: initial.trump,
     breakStatus: initial.breakStatus,
     completedTricks: [],
-    bids: initial.bids,
+    bids: wide(initial.bids, null),
     phase,
     // Bridge: stamp this board's vulnerability from the board number (absent for
     // games without it, so their HandState is byte-identical).
@@ -209,7 +230,7 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
  */
 function assertHookRuleInvariant(def: GameDef, dealer: SeatIndex, phase: HandPhase): void {
   if (!def.bidding?.hookRule) return;
-  const expected = ((dealer + 1) % 4) as SeatIndex;
+  const expected = ((dealer + 1) % (def.seatCount ?? 4)) as SeatIndex;
   const declared = def.bidding.firstBidder({ dealer });
   if (declared !== expected) {
     throw new Error(
@@ -297,8 +318,10 @@ function applyBid(
   }
 
   const bids = setSeat(state.bids, move.seat, move.bid);
-  const nextSeat = ((move.seat + 1) % 4) as SeatIndex;
-  const allBid = bids.every((b) => b !== null);
+  // The next seat that holds cards: the empty chair of a three-player table never bids.
+  const holds = (s: SeatIndex): boolean => state.hands[s].length > 0;
+  const allBid = seatsOf(bids).every((s) => bids[s] !== null || !holds(s));
+  const nextSeat = allBid ? move.seat : nextHolding(move.seat, holds, bids.length);
 
   if (allBid) {
     return advanceFromBidding(def, { ...state, bids });
@@ -582,7 +605,7 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
     if (def.bidding && def.phaseSequence.includes('bidding')) {
       return {
         ...named,
-        phase: { kind: 'bidding', bidder: def.bidding.firstBidder({ dealer: state.dealer }), bids: [null, null, null, null], hookForbidden: null },
+        phase: { kind: 'bidding', bidder: holdingLeader(state.hands, def.bidding.firstBidder({ dealer: state.dealer })), bids: fillSeats(state.hands.length, () => null), hookForbidden: null },
       };
     }
     return startPlaying(def, { ...named, phase: { ...phase, maker: move.seat } });
@@ -722,8 +745,9 @@ function applyPassSelect(
  */
 export function resolvePremium(premiums: SeatTuple<Premium | null>, dealer: SeatIndex): PremiumBid | null {
   let best: PremiumBid | null = null;
-  for (let k = 1; k <= 4; k++) {
-    const seat = ((dealer + k) % 4) as SeatIndex;
+  const N = premiums.length;
+  for (let k = 1; k <= N; k++) {
+    const seat = seatAfter(dealer, N, k);
     const kind = premiums[seat];
     if (kind === null) continue;
     if (best === null || (kind === 'reveal' && best.kind === 'declare')) best = { seat, kind };
@@ -767,15 +791,16 @@ function performPassSwap(def: GameDef, state: HandState, pass: PassingState): Ha
   // the pass goes to the next player that way, never into the chair.
   const holds = (s: SeatIndex): boolean => state.hands[s].length > 0;
   const step = (passer: SeatIndex, by: 1 | 3): SeatIndex => {
-    let s = ((passer + by) % 4) as SeatIndex;
-    while (!holds(s) && s !== passer) s = ((s + by) % 4) as SeatIndex;
+    const N = state.hands.length;
+    let s = seatAfter(passer, N, by === 1 ? 1 : N - 1);
+    while (!holds(s) && s !== passer) s = seatAfter(s, N, by === 1 ? 1 : N - 1);
     return s;
   };
   const receiver = (passer: SeatIndex): SeatIndex => {
     switch (pass.direction) {
       case 'left': return step(passer, 1);
       case 'right': return step(passer, 3);
-      case 'across': return ((passer + 2) % 4) as SeatIndex;
+      case 'across': return seatAfter(passer, state.hands.length, state.hands.length / 2);
       case 'none':
       case 'discard': return passer;
     }
@@ -789,7 +814,7 @@ function performPassSwap(def: GameDef, state: HandState, pass: PassingState): Ha
     const selectedIds = new Set(selected.map((c) => c.id));
     return [...h].filter((c) => !selectedIds.has(c.id));
   });
-  for (const seat of SEATS) {
+  for (const seat of seatsOf(state.hands)) {
     const selected = pass.selections[seat] ?? [];
     const target = receiver(seat);
     minusSelections[target].push(...selected);
@@ -884,7 +909,7 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
   // With four equal hands that is the fourth play, as always; a seat that sits
   // the hand out (or has played its single dog's-life card) holds none.
   const yetToPlay = (s: SeatIndex) => newHands[s].length > 0 && !newPlays.some((p) => p.seat === s);
-  if (!SEATS.some(yetToPlay)) {
+  if (!seatsOf(newHands).some(yetToPlay)) {
     const winner = determineWinner(newPlays, newLeadSuit, upd.trump.suit, ranking);
     const tricksPlayed = state.phase.tricksPlayed + 1;
     const cards = newPlays.map((p) => p.card);
@@ -940,7 +965,7 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
         trick: { leadSuit: null, plays: [] },
         // The winner leads — unless they won with their last card (a seat on
         // its dog's life), when the lead passes to the next seat holding cards.
-        currentPlayer: newHands[winner].length > 0 ? winner : nextHolding(winner, (x) => newHands[x].length > 0),
+        currentPlayer: newHands[winner].length > 0 ? winner : nextHolding(winner, (x) => newHands[x].length > 0, newHands.length),
         tricksPlayed,
       },
     };
@@ -955,7 +980,7 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
     phase: {
       kind: 'playing',
       trick: { leadSuit: newLeadSuit, plays: newPlays },
-      currentPlayer: nextHolding(move.seat, yetToPlay),
+      currentPlayer: nextHolding(move.seat, yetToPlay, newHands.length),
       tricksPlayed: state.phase.tricksPlayed,
     },
   };
@@ -963,13 +988,13 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
 
 /** `leader`, or the next seat holding cards when the leader sits the hand out (unequal deals). */
 function holdingLeader(hands: SeatTuple<readonly Card[]>, leader: SeatIndex): SeatIndex {
-  return hands[leader].length > 0 ? leader : nextHolding(leader, (s) => hands[s].length > 0);
+  return hands[leader].length > 0 ? leader : nextHolding(leader, (s) => hands[s].length > 0, hands.length);
 }
 
 /** The first seat after `from`, clockwise, that satisfies `pred`. */
-function nextHolding(from: SeatIndex, pred: (s: SeatIndex) => boolean): SeatIndex {
-  for (let k = 1; k <= 4; k++) {
-    const s = ((from + k) % 4) as SeatIndex;
+function nextHolding(from: SeatIndex, pred: (s: SeatIndex) => boolean, chairs: number): SeatIndex {
+  for (let k = 1; k <= chairs; k++) {
+    const s = seatAfter(from, chairs, k);
     if (pred(s)) return s;
   }
   throw new Error('nextHolding: no seat qualifies');
@@ -1003,7 +1028,7 @@ function startPassing(def: GameDef, state: HandState): HandState {
     pass: {
       direction,
       selections,
-      ...(direction === 'discard' && def.passing.premiums ? { premiums: [null, null, null, null] as const } : {}),
+      ...(direction === 'discard' && def.passing.premiums ? { premiums: fillSeats<Premium | null>(state.hands.length, () => null) } : {}),
     },
   };
   return { ...state, phase };

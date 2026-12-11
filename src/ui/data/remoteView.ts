@@ -39,7 +39,9 @@ export function remoteSeatNames(
     if (presence?.[i] === 'bot') return (bots ??= botNamesFor(room))[i];
     return `Seat ${i + 1}`;
   };
-  return [label(0), label(1), label(2), label(3)];
+  // A table of five or six says so in its presence: a name for each of its chairs.
+  const chairs = Math.max(4, presence?.length ?? 0, names?.length ?? 0);
+  return Array.from({ length: chairs }, (_, i) => label(i as SeatIndex)) as unknown as SeatTupleStr;
 }
 
 /**
@@ -51,9 +53,9 @@ export function remoteSeatNames(
  * connected is public (`presence` on every push) and is drawn by the seat
  * panel's presence chip instead.
  */
-export function remoteSeatStrategies(seat: SeatIndex | null): SeatTupleStr {
+export function remoteSeatStrategies(seat: SeatIndex | null, chairs = 4): SeatTupleStr {
   const id = (i: SeatIndex): string => (i === seat ? 'human' : 'remote');
-  return [id(0), id(1), id(2), id(3)];
+  return Array.from({ length: Math.max(4, chairs) }, (_, i) => id(i as SeatIndex)) as unknown as SeatTupleStr;
 }
 
 /** What, if anything, the seated viewer may do in the current phase. */

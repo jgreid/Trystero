@@ -153,8 +153,11 @@ export const mustLeadTwoOfClubsFirstTrick: LegalMoveRule = (state, seat) => {
   const isFirstTrick = state.completedTricks.length === 0;
   if (!isLeading || !isFirstTrick) return handOf(state, seat);
   const hand = handOf(state, seat);
-  const twoOfClubs = hand.find((c) => c.suit === 'clubs' && c.rank === 2);
-  return twoOfClubs ? [twoOfClubs] : hand;
+  // The opening leader holds the lowest club in the pack (the 2♣, or the next
+  // one up at a table that plays without it), so it is the lowest club here.
+  const clubs = hand.filter((c) => c.suit === 'clubs');
+  const lowest = clubs.reduce<Card | undefined>((a, c) => (a === undefined || c.rank < a.rank ? c : a), undefined);
+  return lowest ? [lowest] : hand;
 };
 
 /** A Hearts point card: any heart, or the Q♠ (spades rank 12). */

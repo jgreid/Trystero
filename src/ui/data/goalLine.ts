@@ -12,7 +12,7 @@ import type { GameId } from './gameCatalog.js';
 import { handNoun } from './handNoun.js';
 import { callLabel } from './auctionLedger.js';
 import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
-import { contractTricks, controllerOf, teamOf } from '../../core/types.js';
+import { contractTricks, controllerOf, playingSeats, teamOf } from '../../core/types.js';
 import { PITCH_PARTNERS, SMUDGE, pitchBidLabel, pitchPoints } from '../../modules/pitch.js';
 import { TRICK_POINTS, sideMeld, trickPoints } from '../../modules/pinochle.js';
 import { penaltySpadesOut, penaltyStats } from './penalties.js';
@@ -69,7 +69,7 @@ export function raceLine(input: GoalInput): string | null {
     const noun = handNoun(def);
     return left === 0 ? `Last ${noun}` : left > 0 && left <= 3 ? `${left + 1} ${noun}s left` : null;
   }
-  const seats = ([0, 1, 2, 3] as SeatIndex[]).slice(0, def.seatCount ?? 4);
+  const seats = playingSeats(def);
   const partner = partnerOf(def, viewerSeat);
   const rivals = seats.filter((s) => s !== viewerSeat && s !== partner);
   const score = (s: SeatIndex) => match.scores[s] ?? 0;
@@ -137,7 +137,7 @@ function turnWords(input: GoalInput): { turn: string | null; yourTurn: boolean }
     const discard = hand.phase.pass.direction === 'discard';
     if (mine) return { turn: discard ? 'Your bid: set aside 3 cards' : `Choose ${input.def.passing?.passSize ?? 3} cards to pass`, yourTurn: true };
     // One seat passes at a time (Pinochle's exchange): name it.
-    const waiting = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => hand.phase.kind === 'passing' && hand.phase.pass.selections[s] === null);
+    const waiting = hand.hands.map((_, s) => s as SeatIndex).filter((s) => hand.phase.kind === 'passing' && hand.phase.pass.selections[s] === null);
     return { turn: waiting.length === 1 ? `${playerNames[waiting[0]!]} to pass` : 'Waiting for the others to pass', yourTurn: false };
   }
   const a = actor(hand);

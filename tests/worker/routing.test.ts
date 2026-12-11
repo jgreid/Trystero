@@ -69,7 +69,7 @@ describe('worker: parseBotCount (bot-fill seat reservation)', () => {
   });
 
   it('clamps out-of-range values', () => {
-    expect(parseBotCount('7')).toBe(3);
+    expect(parseBotCount('7')).toBe(5); // a table of six has five other chairs
     expect(parseBotCount('-1')).toBe(0);
   });
 
