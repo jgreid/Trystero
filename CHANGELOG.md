@@ -27,14 +27,19 @@ tricks pile up" (449 px over without the fix).
 Ledger's dark blueprint blue gives way to non-photo blue (`#a4dded`), the
 draughtsman's pencil a camera does not see: lighter on the eye, with navy
 line work and one red for what is live and for the red suits. Test: the
-Ledger case in `e2e/a11y.spec.ts` (axe contrast on four screens).
+Ledger case in `e2e/a11y.spec.ts` (axe contrast on four screens). A bot's
+spoken line no longer fades in: mid-fade it was below contrast, which that
+test caught one run in five.
 
 ### The card count is for beginners (2026-12-10)
 
 The pack map (the cards played and still out) and the suits a seat has shown
 out of were on at the Learn and Play levels, so every player got them by
-default. They now show at Learn only; Play, the default, and Expert do not
-count cards for you. Settings → Visual → Table help says what Learn adds.
+default. They now show at the first help level only, and the levels are
+renamed to say what they are: Beginner / Normal / Expert (were Learn / Play /
+Expert; saved choices carry over, the stored values are unchanged). Normal,
+the default, and Expert do not count cards for you. Settings → Visual → Table
+help says what Beginner adds.
 Tests: `tests/ui/tableAids.test.tsx`.
 
 ### Every dialog on one page (2026-12-10)

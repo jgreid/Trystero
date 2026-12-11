@@ -153,7 +153,7 @@ their head, and the table now carries them too:
   cell a trick, the two sides filling toward the marked cell.
 
 These are memory aids. The pack map and the suits shown out of are for
-beginners: the Learn level shows them; Play (the default), Expert and the
+beginners: the Beginner level shows them; Normal (the default), Expert and the
 scored daily board do not.
 
 ## The three takes

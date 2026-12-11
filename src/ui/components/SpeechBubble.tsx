@@ -20,7 +20,7 @@ interface SpeechBubbleProps {
 }
 
 export function SpeechBubble({ speech }: SpeechBubbleProps) {
-  // Re-render once when the speech expires, so the opacity transitions out
+  // Re-render once when the speech expires, so the line clears
   // without the caller having to nudge state.
   const [, force] = useState(0);
   useEffect(() => {
@@ -41,8 +41,9 @@ export function SpeechBubble({ speech }: SpeechBubbleProps) {
         fontStyle: 'italic',
         color: 'var(--t-text-2)',
         minHeight: '1.4em',
+        // No fade: mid-fade the line is below contrast (axe caught it on Ledger's
+        // light ground), and the text is already gone when the line expires.
         opacity: fresh ? 1 : 0,
-        transition: 'opacity 0.4s ease-out',
       }}
     >
       {fresh ? `"${speech!.text}"` : ' '}
