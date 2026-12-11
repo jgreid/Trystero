@@ -121,6 +121,10 @@ Rule 7 was applied to every screen. What it settled:
 - **The turn** is said by the goal bar and shown by the lit seat. The felt
   does not say it again, and the lit seat has no second mark.
 - **Trump** is the goal bar's. The score column names only a turned card.
+- **The score column does not scroll.** The trick list folds its earliest
+  rows first; then a tight column (`data-tight`) drops the parts tagged
+  `t-tight-hide`, each of which the table says elsewhere, with one link to
+  bring them back. A new panel either fits or carries the tag.
 - **A seat** carries its name, the dealer's mark and its one number. Not the
   cards it holds (the same at every seat), and not its own share of tricks
   where partners count together (the side's count is on the goal bar).
@@ -152,7 +156,8 @@ their head, and the table now carries them too:
 - **How far each side is from the trick that settles it**: the tug bar, one
   cell a trick, the two sides filling toward the marked cell.
 
-These are memory aids. The Learn and Play densities show them; Expert and the
+These are memory aids. The pack map and the suits shown out of are for
+beginners: the Beginner level shows them; Normal (the default), Expert and the
 scored daily board do not.
 
 ## The three takes
@@ -166,10 +171,11 @@ played; Theatre has no column, so the seats carry it all. Each is a room of
 its own: a look owns its palette (it resets the theme tokens, so the Night and
 Light themes apply to Parlor only), its typeface and its ornament.
 
-- **Ledger** (the drafting table, as a blueprint). One flat blue ground, pale
-  line work and one process yellow for what is live; a condensed technical
+- **Ledger** (the drafting sheet). One flat ground of non-photo blue, navy
+  line work and one red for what is live; a condensed technical
   sans in small tracked capitals, no serifs and no italics (the brief:
-  "an architect's drafted letters", "blueprint, but chic", The Designers
+  "an architect's drafted letters", "blueprint, but chic", "non-photo blue,
+  lighter on the eye", The Designers
   Republic's Warp sleeves of 1991). No felt, no frames, no pills and no grid
   paper: whitespace and a hairline separate. The goal is a sentence with a
   sparkline of the hand; the turn and the trump are words; bids and counts
@@ -197,7 +203,7 @@ sinister"). Its mood is in the palette, not in added marks.
 
 **Type scale.** Every size is in rem and one figure (`--t-type` in
 `theme.css`) sets the root by screen: 20 px on a tablet or small laptop, 21
-or 22 on a laptop by its height, 24 on a large monitor, 22 on an upright
+or 22 on a laptop by its height, 24 to 32 on a large monitor (24 in a 1080p browser window, 26 full screen, 32 at 1440p), 22 on an upright
 tablet, 18 on a phone 700 px tall or more (16 under that, so the bid tray
 leaves the seats in view). A decision tray on the felt is sized to its room
 and does not follow the scale. Widths that hold

@@ -123,6 +123,15 @@ describe('Sidebar', () => {
 });
 
 describe('PhasePickers', () => {
+  it('states what the bids so far add up to, the one figure no seat carries', () => {
+    const dealt = dealHand(ohHell, makeMatch(ohHell), mulberry32(3));
+    const seat = actor(dealt);
+    const bids = dealt.bids.map((_, i) => (i === seat ? null : i === (seat + 1) % 4 ? 0 : 1));
+    const hand = { ...dealt, bids } as unknown as typeof dealt;
+    const { container } = render(<PhasePickers def={ohHell} hand={hand} viewerSeat={seat} playerNames={NAMES} bidding calling={false} onBid={() => {}} onCall={() => {}} />);
+    expect(container.textContent).toMatch(new RegExp(`Bids so far add up to 2 of ${dealt.hands[seat].length} tricks`));
+  });
+
   it('labels the pick for the one human, and names the seat in hot-seat', () => {
     const hand = dealHand(ohHell, makeMatch(ohHell), mulberry32(3));
     const seat = actor(hand);
@@ -132,6 +141,8 @@ describe('PhasePickers', () => {
       <PhasePickers def={ohHell} hand={hand} viewerSeat={seat} playerNames={names} bidding calling={false} onBid={onBid} onCall={() => {}} />,
     );
     expect(screen.getByText('Your bid')).toBeTruthy();
+    // No bid made yet: no total to state.
+    expect(screen.queryByText(/Bids so far/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Bid 1' }));
     expect(onBid).toHaveBeenCalledWith(1);
     unmount();

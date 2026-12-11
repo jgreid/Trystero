@@ -32,7 +32,8 @@ export function MatchBadge({
 }: MatchBadgeProps) {
   return (
     <div
-      className="px-3 text-sm first-letter:uppercase"
+      // "Hand 3 · target 500" and no more: the first line a tight column drops (TrickLog); the score pad names the target.
+      className={`first-letter:uppercase px-3 text-sm${countsHands || handSizeVaries || endsByElimination ? '' : ' t-tight-hide'}`}
       style={{
         color: 'var(--t-text-muted)',
         fontFamily: 'Outfit, sans-serif',

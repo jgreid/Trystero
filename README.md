@@ -48,7 +48,7 @@ rules in Settings, and the Rules tab gives the game's history and sources.
   that explains every call, and card play by a double-dummy solver over hands
   sampled to fit the auction.
 - **A table that explains itself.** A goal bar says what you are trying to do,
-  Learn / Play / Expert sets how much help is on the felt, every seat has a
+  Beginner / Normal / Expert sets how much help is on the felt, every seat has a
   card, a slip can be taken back, and each hand ends with its story in a line.
   Phone first, keyboard playable, WCAG AA contrast.
 - **Play with friends.** Create a table, send one link. The server holds the
@@ -407,7 +407,7 @@ state, and the accessibility and theming conventions. In short:
 
 - **One table for every game:** the goal bar, the felt, the hand, and a picker
   per phase (bids, passes, trump, the auction), laid out from the `GameDef`.
-- **Learn / Play / Expert** per game; night and light themes and three more
+- **Beginner / Normal / Expert** per game; night and light themes and three more
   looks (Ledger, Compass, Theatre) in Settings → Visual.
 - **Pass-and-play:** any seats can be human; a curtain hides the device
   between two players' turns.

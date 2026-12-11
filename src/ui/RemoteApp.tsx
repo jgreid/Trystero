@@ -99,7 +99,7 @@ import { Sidebar } from './components/Sidebar.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
 import { TableLayout } from './components/TableLayout.js';
 import { RemoteTakeBack } from './components/RemoteTakeBack.js';
-import { useTableHelp } from './hooks/useTableHelp.js';
+import { showsAids, useTableHelp } from './hooks/useTableHelp.js';
 import { dimReason } from './data/playHints.js';
 import type { Density } from './data/persistence.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
@@ -757,7 +757,7 @@ function RemoteBoard({
             {...(presence ? { presence } : {})}
             dummyPlay={{ def, enabled: tableFree, onPlay }}
             density={tableHelp.density ?? 'play'}
-            aids={tableHelp.density !== 'expert'}
+            aids={showsAids(tableHelp.density)}
             {...(remoteDeciding
               ? {
                   decision: (
@@ -837,7 +837,7 @@ function RemoteBoard({
             playerNames={playerNames}
             viewerSeat={viewerSeat}
             className="space-y-3"
-            aids={tableHelp.density !== 'expert'}
+            aids={showsAids(tableHelp.density)}
           />
         }
       />

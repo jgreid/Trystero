@@ -3,7 +3,10 @@
 // underlined and the card that won is boxed in gold. It fills the log column
 // with the thing a player looks for mid-hand ("what went on that trick?")
 // instead of leaving it empty; the same cards are on each seat's card.
+// Thirteen rows have to share the column with the scores, so the rows are
+// set small and tight: it is reference, read a row at a time.
 
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { HandState, SeatIndex } from '../../core/types.js';
 import { IS_RED, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
 
@@ -14,16 +17,95 @@ interface TrickLogProps {
   readonly seats: readonly SeatIndex[];
 }
 
+/** The latest tricks always shown, however short the column (two once the column is tight). */
+const MIN_SHOWN = 3;
+
 export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
   const tricks = state.completedTricks;
-  if (tricks.length === 0) return null;
+  const ref = useRef<HTMLElement>(null);
+  // In the wide log column the list gives way before the column scrolls: the
+  // earliest tricks fold into one row ("Tricks 1 to 5: show") and the latest
+  // stay in view. `all` is the player asking for the lot, for this hand.
+  const [hidden, setHidden] = useState(0);
+  const [all, setAll] = useState(false);
+  const [tick, setTick] = useState(0);
+  // `tight`: folding the tricks was not enough, so the column drops what the
+  // rest of the table already says (the finished auction, the legend below):
+  // `data-tight` on the column, `t-tight-hide` on those parts. It holds until
+  // the next hand or a resize, so the panels do not come and go as tricks land.
+  const [tight, setTight] = useState(false);
+  const hand = state.handNumber;
+  useEffect(() => {
+    setAll(false);
+    setTight(false);
+  }, [hand]);
+  useEffect(() => setTight(false), [tick]);
+  useEffect(() => {
+    const col = ref.current?.closest('aside.t-log');
+    if (!col || typeof ResizeObserver === 'undefined') return;
+    // The column's outer box only: a scroll bar coming and going narrows the
+    // inside, and fitting must not answer its own doing.
+    let was = '';
+    const ro = new ResizeObserver(() => {
+      const r = col.getBoundingClientRect();
+      const now = `${Math.round(r.width)}x${Math.round(r.height)}`;
+      if (now !== was) setTick((t) => t + 1);
+      was = now;
+    });
+    ro.observe(col);
+    return () => ro.disconnect();
+  }, []);
+  // On every move: the panels above change height as the hand goes on. It only
+  // sets state when the measure changes, and every step is sized so the next
+  // measure cannot undo it (a fold frees at least what it was asked for; an
+  // unfold takes at most the room there is).
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const col = el?.closest('aside.t-log');
+    if (!el || !col) return;
+    col.toggleAttribute('data-tight', tight && !all);
+    if (all) {
+      if (hidden !== 0) setHidden(0);
+      return;
+    }
+    // How far the column's content runs past the column (negative: room to spare).
+    const bottom = Math.max(...Array.from(col.children, (c) => c.getBoundingClientRect().bottom));
+    const over = bottom + col.scrollTop - col.getBoundingClientRect().bottom;
+    const rowH = el.querySelector('tbody tr:last-child')?.getBoundingClientRect().height ?? 0;
+    let next = hidden;
+    const room = rowH > 0 ? Math.max(0, Math.floor(-over / rowH)) : 0;
+    if (rowH > 0 && tight) {
+      // A tight column keeps the link row whatever is folded: rows trade one for one.
+      next = over > 1 ? hidden + Math.ceil(over / rowH) : hidden - room;
+      next = Math.max(0, Math.min(next, tricks.length - 2));
+    } else if (rowH > 0) {
+      // The fold takes a row itself: fold one more than asked, and open fully
+      // only when every folded trick has room without counting that row back.
+      if (over > 1) next = hidden + Math.ceil(over / rowH) + (hidden === 0 ? 1 : 0);
+      else if (hidden > 0) next = room >= hidden ? 0 : Math.max(2, hidden - room);
+      next = Math.max(0, Math.min(next, tricks.length - MIN_SHOWN));
+      if (next === 1) next = 0;
+    }
+    if (next !== hidden) setHidden(next);
+    else if (over > 1 && !tight) setTight(true);
+  }, [state, all, tick, hidden, tight, tricks.length]);
+  const link = (label: string) => (
+    <button type="button" onClick={() => setAll(true)} className="t-hover-text block w-full text-left text-xs underline" style={{ color: 'var(--t-text-muted)' }}>
+      {label}
+    </button>
+  );
+  const whole = tight && !all;
+  if (tricks.length === 0) return <section ref={ref} hidden={!whole} className="px-3">{whole && link('Show the whole column')}</section>;
+  if (tricks.length === 0) return <section ref={ref} hidden={!whole} className="px-3">{whole}</section>;
+  const from = all ? 0 : Math.min(hidden, tricks.length);
   return (
     <section
+      ref={ref}
       aria-label="Tricks so far"
-      className="rounded-xl p-3"
+      className="rounded-xl px-3 py-2"
       style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}
     >
-      <table className="w-full table-fixed text-base">
+      <table className="w-full table-fixed" style={{ fontSize: '0.8rem', lineHeight: 1.1 }}>
         <thead>
           <tr className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
             <th className="w-7 text-left font-normal">
@@ -37,7 +119,12 @@ export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
           </tr>
         </thead>
         <tbody>
-          {tricks.map((t, i) => (
+          {(from > 0 || whole) && (
+            <tr>
+              <td colSpan={seats.length + 1}>{link(from === 0 ? 'Show the whole column' : from === 1 ? 'Trick 1: show' : `Tricks 1 to ${from}: show`)}</td>
+            </tr>
+          )}
+          {tricks.map((t, i) => i < from ? null : (
             <tr key={i}>
               <td className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
                 {i + 1}
@@ -47,9 +134,9 @@ export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
                 if (!play) return <td key={s} />;
                 const won = t.winner === s;
                 return (
-                  <td key={s} className="px-1 py-px text-center">
+                  <td key={s} className="px-1 text-center">
                     <span
-                      className="inline-block rounded px-1.5 font-semibold"
+                      className="inline-block rounded px-1 font-semibold leading-none"
                       style={{
                         color: IS_RED[play.card.suit] ? 'var(--t-red)' : 'var(--t-text)',
                         border: `1px solid ${won ? 'var(--t-gold)' : 'transparent'}`,
@@ -68,7 +155,7 @@ export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
           ))}
         </tbody>
       </table>
-      <p className="m-0 mt-1 text-xs" style={{ color: 'var(--t-text-muted)' }}>
+      <p className="t-tight-hide m-0 mt-1 text-xs" style={{ color: 'var(--t-text-muted)' }}>
         Underlined led · boxed won
       </p>
     </section>

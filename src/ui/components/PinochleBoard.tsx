@@ -36,11 +36,12 @@ export default function PinochleBoard({ state, playerNames, viewerSeat, def }: P
 
   return (
     <section className="rounded-xl p-3" style={panel} aria-label="Bid and meld">
-      <div className="text-xs font-semibold uppercase" style={kicker}>
+      <div className={`text-xs font-semibold uppercase${contract ? ' t-tight-hide' : ''}`} style={kicker}>
         {contract ? 'Bid' : state.phase.kind === 'auction' ? 'Bidding' : 'No bid'}
       </div>
       {contract ? (
-        <div className="flex items-baseline gap-2">
+        // The goal bar states the bid too: a tight column keeps the sums and the meld.
+        <div className="t-tight-hide flex items-baseline gap-2">
           <span className="text-3xl font-semibold" style={{ ...mono, color: RED[contract.strain] ? '#e06666' : 'var(--t-gold-bright)' }}>
             {label}
           </span>
@@ -55,7 +56,7 @@ export default function PinochleBoard({ state, playerNames, viewerSeat, def }: P
       )}
       {contract && melds && (
         <>
-          <table className="mt-2 w-full text-sm" style={{ color: 'var(--t-text)' }}>
+          <table className="w-full text-sm" style={{ color: 'var(--t-text)' }}>
             <thead>
               <tr className="text-xs uppercase" style={kicker}>
                 <th className="text-left font-semibold" scope="col">Side</th>
@@ -78,15 +79,15 @@ export default function PinochleBoard({ state, playerNames, viewerSeat, def }: P
               ))}
             </tbody>
           </table>
-          <div className="mt-1 text-xs" style={{ color: 'var(--t-text-3)' }}>
+          <div className="t-tight-hide mt-1 text-xs" style={{ color: 'var(--t-text-3)' }}>
             {need > TRICK_POINTS
               ? '★ The bid is out of reach: not on the board.'
               : `★ needs ${need} of the ${TRICK_POINTS} in tricks to make ${contract.level}.`}
           </div>
-          <div className="mt-2 text-xs font-semibold uppercase" style={kicker}>
+          <div className="t-tight-hide mt-2 text-xs font-semibold uppercase" style={kicker}>
             Meld shown
           </div>
-          <ul className="m-0 list-none space-y-1 p-0 text-xs" style={{ color: 'var(--t-text-2)' }}>
+          <ul className="t-tight-hide m-0 list-none space-y-1 p-0 text-xs" style={{ color: 'var(--t-text-2)' }}>
             {teams.flatMap(seatsOf).map((s) => {
               const m = melds[s];
               return (

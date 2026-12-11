@@ -312,10 +312,10 @@ export function goalLine(input: GoalInput): GoalLine {
       const left = bid - have;
       title =
         left === 0
-          ? `Bid ${bid} · made it exactly, take no more`
+          ? `Bid: ${bid} · made it exactly, take no more`
           : left > 0
-            ? `Bid ${bid} · have ${have} · need ${left} more`
-            : `Bid ${bid} · over by ${-left}`;
+            ? `Bid: ${bid} · have ${have} · need ${left} more`
+            : `Bid: ${bid} · over by ${-left}`;
       if (bid > 0) progress = { have, need: bid };
       if (left === 0 && bid > 0) moment = { text: 'Exactly', good: true };
       else if (left < 0) moment = { text: 'Over', good: false };

@@ -95,7 +95,7 @@ export interface SettingsSnapshot {
    */
   readonly houseRules?: Readonly<Record<string, Readonly<Record<string, boolean>>>>;
   /**
-   * 3.1 redesign interface density per game (game id → Learn / Play / Expert). A game
+   * 3.1 redesign interface density per game (game id → learn / play / expert, shown to players as Beginner / Normal / Expert). A game
    * with no entry asks "New to this game?" on its first run. Absent in older saves.
    */
   readonly density?: Readonly<Record<string, Density>>;

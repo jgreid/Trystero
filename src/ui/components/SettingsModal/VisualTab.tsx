@@ -75,9 +75,9 @@ export function VisualTab({
         Ledger: paper, ink, one red. Compass: Bauhaus primaries. Theatre: baize and brass. Each has its own colours.
       </p>
       <Toggle label="Reduce motion" value={reducedMotion} onChange={onChangeReducedMotion} />
-      <Row label="Table help (this game)">
+      <Row label="Table help (this game)" hint="Beginner adds a card count: the cards played and still out, and who has shown out of a suit.">
         <Choice
-          options={[['learn', 'Learn'], ['play', 'Play'], ['expert', 'Expert']]}
+          options={[['learn', 'Beginner'], ['play', 'Normal'], ['expert', 'Expert']]}
           value={density}
           onChange={onChangeDensity}
         />

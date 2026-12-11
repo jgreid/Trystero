@@ -19,7 +19,16 @@
   --text-2xl: 1.75rem;
   --tracking-wider: 0.04em;
   --tracking-widest: 0.06em;
+  /* Every weight one step heavier (2026-12-11: the players are mostly older,
+     with weaker eyes). The font link loads these weights; before it, "bold"
+     was the browser smearing a 600. */
+  --font-weight-normal: 500;
+  --font-weight-medium: 600;
+  --font-weight-semibold: 700;
+  --font-weight-bold: 800;
 }
+/* The serif's hairlines are the first thing weak eyes lose: names and titles in it are set at 600. */
+@layer base { [style*='Cormorant'], .font-serif { font-weight: 600; } }
 
 /*
   The default border color has changed to `currentcolor` in Tailwind CSS v4,
@@ -135,6 +144,7 @@ body,
   background: var(--t-bg);
   color: var(--t-text);
   font-family: 'Outfit', system-ui, sans-serif;
+  font-weight: 500;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -406,9 +416,12 @@ body {
 @media (min-width: 768px) and (min-height: 600px) { :root { --t-type: 1.25; } }
 @media (min-width: 1280px) and (min-height: 760px) { :root { --t-type: 1.3125; } }
 @media (min-width: 1280px) and (min-height: 860px) { :root { --t-type: 1.375; } }
-@media (min-width: 1700px) and (min-height: 1000px) {
-  :root { --t-type: 1.5; }
-}
+/* 2026-12-11 ("bump fonts up as far as you can justify"): the large tiers go up
+   again where there is room to spare. A 1080p monitor is 24 px in a Chrome
+   window and 26 full screen; a 1440p one 32. */
+@media (min-width: 1700px) and (min-height: 900px) { :root { --t-type: 1.5; } }
+@media (min-width: 1700px) and (min-height: 1000px) { :root { --t-type: 1.625; } }
+@media (min-width: 2200px) and (min-height: 1300px) { :root { --t-type: 2; } }
 
 /*
  * Dialogs on a wide screen use it: the home screen shows every game at once,
@@ -470,6 +483,10 @@ body {
 @media (max-width: 1699.98px) { .t-daily-pitch.t-daily-pitch { display: none; } }
 @media (max-width: 1099.98px) { [aria-label='Trystero — pick a game']:has(.t-resume) .t-home-foot > div:not(:has(a)) { display: none; } }
 @media (min-width: 700px) and (max-width: 1099.98px) { [aria-label='Trystero — pick a game'] { column-gap: 12px; } .t-who button { padding-inline: 10px; } .t-who-x { display: none; } .t-who button::first-letter { text-transform: uppercase; } }
+/* The log column and the table scroll inside themselves, so they must also contain their
+   absolutely placed children: a screen-reader-only label (.sr-only) in a row scrolled out of
+   the column otherwise lengthens the page itself, by a few pixels more with each trick. */
+.t-layout > :is(main, aside), .t-log-sheet { position: relative; }
 /* A phone: all twenty games on one screen. */
 @media (max-width: 699.98px) {
   [aria-label='Trystero — pick a game'] { padding: 14px !important; }
@@ -604,6 +621,9 @@ body {
    (so the wide column leaves them out), and what the goal bar says the column
    does not repeat. A phone's score sheet (.t-log-sheet) shows the lot. */
 .t-score-tag, .t-col-bid, .t-log :is(.t-at-seat, .t-in-bar, .t-all-at-seat) { display: none; }
+/* With its rows at the seats, a points panel is the match totals alone: no rule above them. */
+.t-log .t-all-at-seat ~ .t-col-score { margin-top: 0; border-top: 0; padding-top: 0; }
+.t-log[data-tight] .t-tight-hide { display: none; }
 
 /* Drawn only by the looks that ask for it (looks.css). */
 .t-spark, .t-suit-gap, .t-row-break { display: none; }

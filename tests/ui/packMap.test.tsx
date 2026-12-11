@@ -123,7 +123,7 @@ describe('BidBadge', () => {
   it('reads the same at a side seat as at the top', () => {
     const { container: wide } = render(<BidBadge bid={3} tricks={2} />);
     const { container: side } = render(<BidBadge bid={3} tricks={2} variant="compact" />);
-    expect(wide.textContent).toBe('Bid 3·2 taken');
+    expect(wide.textContent).toBe('Bid: 3·2 taken');
     expect(side.textContent).toBe(wide.textContent);
   });
 });

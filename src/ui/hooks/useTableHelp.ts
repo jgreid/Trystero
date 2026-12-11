@@ -20,3 +20,12 @@ export function useTableHelp(settings: SettingsSnapshot, gameId: GameId): { read
 export function withDensity(settings: SettingsSnapshot, gameId: GameId, density: Density): SettingsSnapshot {
   return { ...settings, density: { ...settings.density, [gameId]: density } };
 }
+
+/**
+ * Does this level count cards for the player (the pack map, the suits a seat
+ * has shown out of)? Only Learn: the default, Play, leaves the counting to
+ * the player, and an unanswered level is the default.
+ */
+export function showsAids(density: Density | null | undefined): boolean {
+  return density === 'learn';
+}

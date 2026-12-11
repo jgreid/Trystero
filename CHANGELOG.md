@@ -10,6 +10,120 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+### A seat's bid reads "Bid: 0"
+
+Jeff, bidding in Oh Hell: "how do I tell what the previous bids are?" and
+"I'd prefer Bid: 0 ... bid 1 could be interpreted as the first bid". Every
+seat, the seat card and the goal line now say "Bid: 1 · 0 taken" (`BidBadge`,
+`seatCard.ts`, `goalLine.ts`); the buttons that make a bid keep "Bid 1", an
+action. The bid picker adds the one figure no seat carries, "Bids so far add
+up to 2 of 4 tricks" (`BidPicker` prop `spoken`; left out while any bid is
+secret). Tests: `tests/ui/goalLine.test.ts`, `seatCard.test.tsx`,
+`packMap.test.tsx` (wording), `tests/ui/tableShell.test.tsx` (the total).
+
+### Heavier, larger type
+
+Jeff: "choose heavier weight fonts that are easier to read, and bump fonts up
+as far as you can justify. Mostly old people with bad eyes are likely to play
+lots of card games against bots."
+
+- **Every weight one step heavier.** Body text is 500 (was 400), and
+  Tailwind's `font-normal / medium / semibold / bold` are 500 / 600 / 700 /
+  800 (`@theme` in `theme.css`). Names and titles in Cormorant Garamond,
+  whose hairlines are the first thing weak eyes lose, are 600.
+- **The heavy weights are real.** The font link loaded Outfit to 600 and
+  JetBrains Mono to 500, so every "bold" was the browser smearing a lighter
+  cut. It now loads Outfit 500–800, Cormorant 500–700 (upright and italic)
+  and JetBrains Mono 500 and 700; Ledger's Barlow Semi Condensed and
+  Compass's Jost load 500–800.
+- **Larger type where there is room.** A 1080p monitor is 24 px in a Chrome
+  window (was 22) and 26 full screen (was 24); a 1440p monitor is 32 (was
+  24). Laptops, tablets and phones keep their sizes: the 3.5.0 bump took
+  them as far as the table fits. The bid card's page budget follows the
+  type size, so its pages still fit.
+
+Measured with the new type: no column scroll late in a hand in 18 games at
+1440×765, 1920×945, 1920×1080 and 2560×1305; home, intro, hand summary,
+Settings, the daily result and the bid card fit at 1920×945, 1920×1080,
+2560×1305 and 2560×1440, and at laptop and tablet sizes as before. Not
+re-measured: phones (sizes unchanged, weights heavier; the phone e2e specs
+pass) and the three other looks beyond their a11y specs.
+
+Tests: no new file; `npm run check` and `npm run test:e2e` (68) pass.
+
+### The side column fits without a scroll bar
+
+Jeff, on a Hearts table: "a slight layout change and there would be no need
+for the right hand scroll bar on the panel." The column beside the felt had
+grown panel by panel until, late in a hand, it scrolled in a Chrome window in
+most games (Hearts by 130–280 px at 1440×765, Pinochle by about 840).
+
+- **Each thing once.** Hearts' "points this hand" rows repeated the figure
+  on every seat: in the wide column they are gone (`t-all-at-seat`) and the
+  match totals stay. A phone's score sheet, and Ledger, whose seats carry no
+  figures, keep the rows.
+- **Stats are a fold.** The per-seat stats panel is a `<details>`, shut until
+  asked for; its label column is wide enough that "Win" no longer runs into
+  the figures.
+- **The trick list gives way first.** `TrickLog` measures its column and
+  folds the earliest tricks into one row ("Tricks 1 to 8: show") so the
+  latest three stay in view; with room it shows all thirteen.
+- **Then a tight column drops what the table already says.** If folding is
+  not enough, the column is marked `data-tight` for the hand and parts tagged
+  `t-tight-hide` stand down: a finished auction (the goal bar states the
+  contract; Bridge keeps its calls, which are evidence for the play, and
+  drops only the notes under them), each seat's share of the tricks where
+  partners count together, the plain "Hand 1 · target 7" line (the score pad names the
+  target), the trick list's legend, Sloppy Seconds' suit pulse and Pinochle's
+  bid line and meld list. One link, "Show the whole column", brings it all
+  back for the hand, with a scroll bar.
+- **Smaller panels.** The tricks table's rows are a line each and the turned
+  card shares the headings' line (276 → 147 px with four seats); Sloppy
+  Seconds' match totals are one row on the standings' own grid.
+
+Measured late in a hand (two cards left), Parlor, Normal help, every game but
+the two Bridges (unchanged, and they fitted before): no column scroll at
+1440×765 or 1920×945 in all 18. Left: in a 1366×633 window
+only Sloppy Seconds (32 px) and Pinochle (50 px) still scroll. Bridge in a
+tight column was not measured late in a hand.
+
+Tests: `tests/ui/columnFit.test.tsx` (the mark-up that makes room; outside the
+wide column the list shows every trick); `e2e/local.spec.ts` "a laptop
+window" now also asserts the log column does not scroll at trick 12 and that
+the fold row is there.
+
+### The page holds still during play (2026-12-10)
+
+Late in a hand the table ran past a desktop Chrome window (Hearts by 19 px at
+1920x1080 with the browser's toolbars, 159 px at 1440x900, more with every
+trick; every game with a trick list). The trick list's screen-reader labels
+are absolutely placed, and the log column that scrolls them did not contain
+them, so each row scrolled out of the column lengthened the page instead.
+The column, the table and the phone score sheet now contain their own
+(`position: relative`), and the trick list is set smaller so thirteen rows
+take less of the column. Test: `e2e/local.spec.ts` "the page does not grow as
+tricks pile up" (449 px over without the fix).
+
+### Ledger in non-photo blue (2026-12-10)
+
+Ledger's dark blueprint blue gives way to non-photo blue (`#a4dded`), the
+draughtsman's pencil a camera does not see: lighter on the eye, with navy
+line work and one red for what is live and for the red suits. Test: the
+Ledger case in `e2e/a11y.spec.ts` (axe contrast on four screens). A bot's
+spoken line no longer fades in: mid-fade it was below contrast, which that
+test caught one run in five.
+
+### The card count is for beginners (2026-12-10)
+
+The pack map (the cards played and still out) and the suits a seat has shown
+out of were on at the Learn and Play levels, so every player got them by
+default. They now show at the first help level only, and the levels are
+renamed to say what they are: Beginner / Normal / Expert (were Learn / Play /
+Expert; saved choices carry over, the stored values are unchanged). Normal,
+the default, and Expert do not count cards for you. Settings → Visual → Table
+help says what Beginner adds.
+Tests: `tests/ui/tableAids.test.tsx`.
+
 ### Every dialog on one page (2026-12-10)
 
 The hand summary, the home page, the game intros, Settings, the rules and the

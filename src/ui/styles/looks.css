@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&family=Jost:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&family=Jost:wght@500;600;700;800&display=swap');
 
 /*
  * The table's looks (docs/DESIGN_ETHOS.md): Ledger, Compass and Theatre,
@@ -18,44 +18,45 @@
  * both :root and .theme-light), a typeface and its ornament.
  */
 
-/* LEDGER — the drafting table as a blueprint (2026-12-10: "an architect's
-   drafted letters", "go blueprint, but chic": The Designers Republic's Warp
-   sleeves, c. 1991). One flat blue ground, pale line work, one process
-   yellow for what is live. No felt, no frames, no pills, no grid paper. */
+/* LEDGER — the drafting sheet (2026-12-10: "an architect's drafted letters",
+   "go blueprint, but chic": The Designers Republic's Warp sleeves, c. 1991;
+   then "non-photo blue ... lighter on the eye"). One flat ground of non-photo
+   blue, the pencil a draughtsman's camera does not see, navy line work, and
+   one red for what is live. No felt, no frames, no pills, no grid paper. */
 html[data-look='ledger'] {
-  --t-bg: #16306b;
-  --t-modal-bg: #16306b;
-  --t-modal-backdrop: rgba(6, 14, 38, 0.7);
+  --t-bg: #a4dded;
+  --t-modal-bg: #a4dded;
+  --t-modal-backdrop: rgba(15, 39, 71, 0.55);
   --t-panel: transparent;
   --t-panel-soft: transparent;
   --t-hand-bar: transparent;
-  --t-text: #f2f6ff;
-  --t-text-2: #dbe5fb;
-  --t-text-3: #c6d4f3;
-  --t-text-muted: #aebfe8;
-  --t-gold: #f2f6ff;
-  --t-gold-bright: #ffe14a;
-  --t-gold-mid: #ffe98a;
-  --t-border-soft: rgba(242, 246, 255, 0.16);
-  --t-border-mid: rgba(242, 246, 255, 0.36);
-  --t-border-strong: rgba(242, 246, 255, 0.7);
+  --t-text: #0f2747;
+  --t-text-2: #17304f;
+  --t-text-3: #213a59;
+  --t-text-muted: #2c4763;
+  --t-gold: #0f2747;
+  --t-gold-bright: #8a1505;
+  --t-gold-mid: #6d1104;
+  --t-border-soft: rgba(15, 39, 71, 0.14);
+  --t-border-mid: rgba(15, 39, 71, 0.42);
+  --t-border-strong: rgba(15, 39, 71, 0.8);
   --t-felt-1: transparent;
   --t-felt-2: transparent;
   --t-felt-3: transparent;
   --t-felt-shadow: transparent;
   --t-felt-border: transparent;
-  --t-red: #ff9c8c;
-  --t-suit-hearts: #ff9c8c;
-  --t-suit-diamonds: #ff9c8c;
-  --t-suit-clubs: #f2f6ff;
-  --t-suit-spades: #f2f6ff;
+  --t-red: #8a1505;
+  --t-suit-hearts: #8a1505;
+  --t-suit-diamonds: #8a1505;
+  --t-suit-clubs: #0f2747;
+  --t-suit-spades: #0f2747;
 
   /* Drafted lettering: one upright single-stroke face for everything; names
      and labels in small tracked capitals, no italics and no serifs. */
   body, #root, button, [style*='Outfit'], [style*='JetBrains'], [style*='Cormorant'] { font-family: 'Barlow Semi Condensed', 'Arial Narrow', 'Helvetica Neue', sans-serif !important; font-style: normal !important; }
   [style*='JetBrains'] { font-variant-numeric: tabular-nums lining-nums; }
   [style*='Cormorant'], h1, h2, h3, h4, summary, button, .t-pod, .t-seat-chip { text-transform: uppercase; letter-spacing: 0.09em; }
-  [style*='Cormorant'] { font-size: 0.85em; font-weight: 500; }
+  [style*='Cormorant'] { font-size: 0.85em; font-weight: 600; }
   /* The home index: cells stay in sentence case so its columns hold their widths. */
   .t-index button { text-transform: none; letter-spacing: 0; }
   .t-index [style*='Cormorant'] { font-size: 1.1rem !important; letter-spacing: 0.06em; }
@@ -77,14 +78,14 @@ html[data-look='ledger'] {
     box-shadow: none !important;
   }
   .t-goal-bar { border-bottom: 1px solid var(--t-text) !important; padding-inline: 2px; }
-  .t-goal-bar h2 { font-weight: 500; font-size: clamp(1.25rem, 0.9rem + 1vw, 1.75rem); line-height: 1.15; letter-spacing: 0.06em; }
+  .t-goal-bar h2 { font-weight: 600; font-size: clamp(1.25rem, 0.9rem + 1vw, 1.75rem); line-height: 1.15; letter-spacing: 0.06em; }
   /* No pills: the turn, the trump and the moment are words, set in red. */
   .t-goal-bar :is([role='status'], .rounded-full, .rounded-lg) {
     background: none !important;
     border: 0 !important;
     padding: 0 !important;
     color: var(--t-gold-bright) !important;
-    font-weight: 400;
+    font-weight: 500;
   }
   .t-pod { border-top: 1px solid var(--t-border-mid) !important; }
   .t-pod[data-active] { border-top: 3px solid var(--t-gold-bright) !important; }
@@ -141,8 +142,8 @@ html[data-look='compass'] {
   * { border-radius: 0 !important; }
   h1, h2, h3, h4, summary, button, [style*='Cormorant'] { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700 !important; }
   /* A paragraph of prose is read, not announced: sentence case at reading weight. */
-  [aria-label$='— intro'] > p[style*='Cormorant'] { text-transform: none; letter-spacing: 0; font-weight: 400 !important; }
-  .t-index button { text-transform: none; letter-spacing: 0; font-weight: 400 !important; }
+  [aria-label$='— intro'] > p[style*='Cormorant'] { text-transform: none; letter-spacing: 0; font-weight: 500 !important; }
+  .t-index button { text-transform: none; letter-spacing: 0; font-weight: 500 !important; }
   .t-index [style*='Cormorant'] { font-size: 1rem !important; letter-spacing: 0; white-space: nowrap; }
   .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button, [role='dialog'], .t-goal-bar * {
     border-radius: 0 !important;

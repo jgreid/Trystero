@@ -36,7 +36,7 @@ interface SidebarProps {
   readonly className: string;
   /** Bridge: the partnerships' bidding systems, for the auction's explanations. */
   readonly agreements?: BiddingAgreements;
-  /** Memory aids (the pack map): off at the Expert density and on the scored daily board. */
+  /** Memory aids (the pack map): at the Learn level only; never on the scored daily board. */
   readonly aids?: boolean;
   /** The cumulative scores after each finished hand of this match (a local match keeps them): the score line. */
   readonly history?: readonly (readonly number[])[];
