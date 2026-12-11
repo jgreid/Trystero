@@ -10,8 +10,15 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
-Toward 4.0: new things a player can do. The version is set when they have all
-landed.
+## 4.0.0 — 2026-12-11
+
+Three new things a player can do: be walked through a first hand of any of the
+twenty games, play bots whose expert level beats the standard one everywhere
+(and meet the same bots at a table with friends), and choose a seat and a
+partner at that table. Version 4.0.0 in both `package.json`s, the runbook, the
+protocol spec and the tester kit. The wire version moved to 14, so the Worker
+and the app go out together: after merging, `git tag v4.0.0 && git push origin
+v4.0.0` deploys both to production.
 
 ### Choose your seat at a table with friends
 
@@ -78,6 +85,10 @@ a table with friends seats the same bot as a table alone.
   pair at Euchre, both ways round), `tests/server/serverBots.test.ts` (all
   twenty games), `tests/persistence.test.ts` (the one-time move). The
   `fixtures whist forecaster` trajectory was re-recorded on purpose.
+
+Lab baselines re-recorded for Whist and Cutthroat Whist, where the stronger
+Forecaster moved its own skill row on purpose (hand-win share 0.500 → 0.658
+and 0.275 → 0.399); no other metric of either game moved.
 
 ### A guided first hand in every game
 
