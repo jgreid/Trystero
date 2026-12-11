@@ -10,9 +10,10 @@
 // so the visual highlight can never drift out of sync with keyboard focus (the
 // bug when a container-level roving highlight was tracked separately).
 
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { sortHandForDisplay, tenHigh } from '../data/cardLabels.js';
+import { EASE, still } from '../data/motion.js';
 import { PlayingCard } from './PlayingCard.js';
 
 interface HandFanProps {
@@ -69,6 +70,28 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
     onPlay(card);
   };
 
+  // The hand closes the gap a played card leaves: each card that stays slides
+  // from where it was to where it is now, so the eye keeps its place in the
+  // hand (first, last, invert, play). Not on a first deal, and not across a
+  // resize, whose old places mean nothing.
+  const fan = useRef<HTMLDivElement>(null);
+  const places = useRef<{ readonly w: number; readonly at: ReadonlyMap<string, readonly [number, number]> }>({ w: 0, at: new Map() });
+  useLayoutEffect(() => {
+    const was = places.current;
+    const at = new Map<string, readonly [number, number]>();
+    const move = was.w === window.innerWidth && !still();
+    for (const el of fan.current?.querySelectorAll<HTMLElement>('[data-card]') ?? []) {
+      const id = el.dataset.card ?? '';
+      const now = [el.offsetLeft, el.offsetTop] as const;
+      at.set(id, now);
+      const from = was.at.get(id);
+      if (move && from && (from[0] !== now[0] || from[1] !== now[1]) && typeof el.animate === 'function') {
+        el.animate([{ translate: `${from[0] - now[0]}px ${from[1] - now[1]}px` }, { translate: '0 0' }], { duration: 220, easing: EASE });
+      }
+    }
+    places.current = { w: window.innerWidth, at };
+  }, [sorted]);
+
   const hasLegal = useMemo(
     () => (legalIds === null ? false : sorted.some((c) => legalIds.has(c.id))),
     [sorted, legalIds],
@@ -87,6 +110,7 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
 
   return (
     <div
+      ref={fan}
       role="group"
       aria-label={ariaLabel ?? `Your hand: ${hand.length} cards`}
       className="t-fan flex flex-wrap items-end justify-center gap-1.5 rounded-md px-3 py-2"

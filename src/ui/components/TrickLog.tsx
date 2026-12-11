@@ -17,7 +17,7 @@ interface TrickLogProps {
   readonly seats: readonly SeatIndex[];
 }
 
-/** The latest tricks always shown, however short the column (two once the column is tight). */
+/** The latest tricks always shown while the column is loose (a tight one folds as far as it must). */
 const MIN_SHOWN = 3;
 
 export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
@@ -103,7 +103,8 @@ export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
     if (rowH > 0 && tight) {
       // A tight column keeps the link row whatever is folded: rows trade one for one.
       next = over > 1 ? hidden + Math.ceil(over / rowH) : hidden - room;
-      next = Math.max(0, Math.min(next, tricks.length - 2));
+      // To the last trick, and then to none: the link row alone, before the column scrolls.
+      next = Math.max(0, Math.min(next, tricks.length));
     } else if (rowH > 0) {
       // The fold takes a row itself: fold one more than asked, and open fully
       // only when every folded trick has room without counting that row back.
@@ -127,7 +128,7 @@ export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
     <section
       ref={ref}
       aria-label="Tricks so far"
-      className="t-yield rounded-xl px-3 py-2"
+      className="rounded-xl px-3 py-2"
       style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}
     >
       <table className="w-full table-fixed" style={{ fontSize: '0.8rem', lineHeight: 1.1 }}>

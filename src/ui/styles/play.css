@@ -1,0 +1,155 @@
+/*
+ * The table in play: what moves, and the table on a phone held sideways.
+ * Off the first-paint path (TableLayout fetches it as the table mounts), so
+ * the entry stylesheet keeps to its budget. Nothing here is needed to lay the
+ * first table out upright; a rule that is belongs in theme.css: one that
+ * moved the upright table as this sheet arrived made a tap land on the wrong
+ * thing (the auction climb's rules, for the minute they lived here).
+ *
+ * Motion says where something went, never decorates: a card travels from the
+ * seat that played it, the hand closes the gap it left (HandFan, in script),
+ * the turn mark slides to the seat that is up, a trick goes to its winner.
+ * Reduced motion (the system setting or Settings → Visual) makes every one
+ * instant: theme.css cuts animation and transition durations for both.
+ */
+
+/* The goal bar's Made it / Set! chip pops in when the deciding trick lands. */
+@keyframes t-pop {
+  60% { transform: scale(1.12); }
+}
+.t-moment, .t-trick-win { animation: t-pop 0.4s; }
+
+/* The resolved trick (held 1.4 s): the winning card pops at once; from 1.0 s
+   every card slides toward the winner's seat and fades (--scoop-x / --scoop-y
+   set per trick in TrickArea). */
+@keyframes t-trick-scoop {
+  to { translate: var(--scoop-x) var(--scoop-y); opacity: 0.15; }
+}
+.t-trick-scoop { animation: t-trick-scoop 380ms ease-in 1s both; }
+
+/* A card just played arrives from its seat (--from-x / --from-y, TrickArea):
+   who played it is read from where it came from, before the eye finds a label. */
+@keyframes t-play-in {
+  from { translate: var(--from-x) var(--from-y); opacity: 0.25; }
+}
+.t-play-in { animation: t-play-in 240ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+
+/* The turn mark: one frame on the felt that slides to the seat that is up
+   (Table sets its box). At the viewer's own turn it lies along the felt's
+   bottom edge, over the hand. */
+.t-turn {
+  border: 2px solid var(--t-gold-bright);
+  border-radius: 8px;
+  box-shadow: 0 0 14px rgba(201, 169, 97, 0.35);
+  transition: left 260ms cubic-bezier(0.2, 0.7, 0.2, 1), top 260ms cubic-bezier(0.2, 0.7, 0.2, 1), width 260ms, height 260ms, opacity 200ms;
+}
+html[data-look='ledger'] .t-turn { border-width: 5px 0 0; border-radius: 0; box-shadow: none; }
+html[data-look='compass'] .t-turn { border-radius: 0; box-shadow: none; border-width: 3px; }
+
+/*
+ * A phone held sideways (844 × 390, 667 × 375), or any window as short: one
+ * screen and no scrolling, as everywhere else. The page header gives up its
+ * row: its buttons sit at the right end of the goal bar's line, and the
+ * take-back slip has a standing place beside them. The felt has the height
+ * the hand leaves: north over west on the left, east on the right, the trick
+ * between them. A decision is laid over the middle of the felt, where the
+ * trick is not yet; the hand is one row along the bottom, sized to fit.
+ */
+@media (orientation: landscape) and (max-height: 519.98px) {
+  .t-shell:has(.t-layout) { display: flex; flex-direction: column; height: 100dvh; min-height: 0; overflow: hidden; padding: 4px 8px 0; }
+  .t-shell:has(.t-layout) > header {
+    position: absolute;
+    top: 4px;
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    z-index: 30;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0;
+  }
+  .t-shell:has(.t-layout) > header > :first-child { display: none; }
+  .t-shell header button, .t-slip button { min-height: 36px; }
+  .t-notice { margin-bottom: 4px; padding-block: 2px; }
+  .t-layout { display: flex; flex: 1; min-height: 0; }
+  /* A window this short and over 1024 px wide: still the one table, the scores in their sheet. */
+  .t-layout > aside { display: none; }
+  .t-log-btn { display: inline; }
+  .t-log-wrap { display: flex; }
+  .t-layout > main { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+  /* `!important`: a look sets its own goal bar (looks.css), and whichever sheet arrives second would win. */
+  .t-goal-bar { min-height: 36px; margin: 0 calc(var(--t-head-w, 13.5rem) + 7.25rem) 4px 0 !important; padding: 2px 10px !important; }
+  /* One row: the sentence gives way first (to two lines), then the bar of tricks. */
+  .t-goal-bar { flex-wrap: nowrap; }
+  /* Two short lines fit the bar's 36 px: a long sentence is said in full on the smallest phone. */
+  .t-goal-bar h2 { display: -webkit-box; flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 0.875rem !important; line-height: 1.1 !important; text-wrap: balance; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .t-goal-bar [role='status'] { padding-top: 0; padding-bottom: 0; }
+  .t-goal-pips { display: none; }
+  .t-tug { flex: 0 10 5rem; min-width: 0; overflow: hidden; }
+  /* The slip: always the same place, in the top line, so it never lies on the felt or the cards. */
+  .t-slip.t-slip {
+    position: fixed;
+    inset: 4px calc(var(--t-head-w, 13.5rem) + 16px + env(safe-area-inset-right, 0px)) auto auto;
+    margin: 0;
+  }
+  .t-felt {
+    flex: 1;
+    min-height: 0;
+    padding: 6px;
+    gap: 6px;
+    grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) minmax(7rem, 11rem);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      'north trick east'
+      'west  trick south';
+  }
+  .t-felt.t-felt-deciding, .t-felt.t-felt-side-dummy { grid-template-rows: auto minmax(0, 1fr); }
+  .t-felt-west, .t-felt-east { justify-content: flex-start; }
+  /* A seat is one line (its name, then its number), so two seats and a dummy's four rows stack in the felt's height. */
+  .t-felt .t-pod { flex-flow: row wrap; align-items: baseline; gap: 0 8px; padding: 3px 8px !important; }
+  .t-felt .t-pod > [role='group'] { flex-basis: 100%; margin-top: 0; }
+  .t-felt .t-pod > [role='group'] > :first-child > span + span { display: none; }
+  .t-felt-south { align-self: end; justify-content: flex-end; }
+  .t-felt-trick { --t-reach: 128px; min-height: 0; }
+  /* Top and bottom cards keep to the edges, so their labels clear each other in 220 px. */
+  .t-felt-trick [data-testid='trick-card'] { margin-block: -8px; }
+  .t-fan-dock { position: relative; margin-top: 4px; gap: 2px; }
+  .t-fan-dock > [role='note'] { font-size: 0.875rem; line-height: 1.2; }
+  /* One row, whatever the hand: thirteen 52 px cards on an 844 px phone, narrower on a smaller one. */
+  .t-fan {
+    --t-card-w: min(52px, (100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 44px) / var(--t-fan-n, 13) - 2px);
+    --t-card-h: calc(var(--t-card-w) * 1.39);
+    --t-card-rank: calc(var(--t-card-w) * 0.44);
+    --t-card-sym: calc(var(--t-card-w) * 0.58);
+    flex-wrap: nowrap;
+    padding: 4px 6px !important;
+  }
+  .t-fan .t-row-break.t-row-break { display: none !important; }
+  /* A decision that is not the hand itself (a bid, a call, trumps): over the felt's middle. */
+  .t-dock-tray:not([data-pass]) {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    z-index: 25;
+    max-height: calc(100dvh - 148px);
+    overflow-y: auto;
+    translate: -50% 0;
+  }
+  .t-dock-tray:not([data-pass]) .rounded-xl { box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); }
+  /* The pass is the hand: it stays in the dock, set tight so both side seats stay in view above it. */
+  .t-dock-tray[data-pass] .rounded-xl { gap: 4px; padding-block: 4px; }
+  .t-dock-tray[data-pass] button { min-height: 36px; }
+  /* On the viewer's turn the bid box says the auction: the climb behind it is dropped, as on an upright phone. */
+  .t-climb[data-mine] { display: none; }
+  .t-moment { white-space: nowrap; }
+  /* The smallest phones (667 × 375): tighter buttons, a tray small enough to leave the seats' bids in view. */
+  @media (max-width: 719.98px) {
+    .t-shell header button, .t-slip button { padding-inline: 6px; font-size: 0.8125rem; }
+    .t-dock-tray:not([data-pass]) { zoom: 0.85; }
+    /* The sentence states the count and the result; the bar and the chip that repeat them give it their room. */
+    .t-tug, .t-moment { display: none; }
+  }
+  /* Dialogs give their margins to their contents: the hand summary is one screen here too. */
+  .fixed.inset-0:has(> [role='dialog']), [role='dialog'].fixed.inset-0 { padding: 4px; }
+  .t-sum.t-sum { max-height: calc(100dvh - 8px) !important; padding: 6px 16px; }
+  /* Its buttons stay in reach however long the scores above them run. */
+  .t-sum .t-sum-go { position: sticky; bottom: -6px; padding-block: 4px; background: var(--t-modal-bg); }
+}

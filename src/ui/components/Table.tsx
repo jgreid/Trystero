@@ -14,7 +14,7 @@
 // useMatch internals.
 
 import type { AuctionClimbProps } from './AuctionClimb.js';
-import { Suspense, lazy, useState, type ComponentType, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { seatCardFacts } from '../data/seatCard.js';
 import type { GameId } from '../data/gameCatalog.js';
 import type { SeatPosition } from '../data/seatPosition.js';
@@ -96,6 +96,8 @@ export interface TableProps {
   readonly target?: number;
   /** Local play: a bot's record against you ("3 wins, 2 losses"), for its seat card; null for none yet. */
   readonly rivalRecord?: (seat: SeatIndex) => string | null;
+  /** The player asked for the your-turn tick (off by default), and the viewer's seat is theirs to play. */
+  readonly turnTick?: boolean;
 }
 
 /** What the felt needs to make the dummy playable: the declarer plays it on the dummy's turn. */
@@ -132,9 +134,42 @@ export function Table({
   aids = false,
   target,
   rivalRecord,
+  turnTick = false,
 }: TableProps) {
   const [openSeat, setOpenSeat] = useState<SeatIndex | null>(null);
   const activeSeat = activeSeatOf(hand);
+  // The one sound: a tick each time the turn comes to the player (every move that leaves it with them counts).
+  const mine = turnTick && activeSeat === viewerSeat;
+  useEffect(() => {
+    if (mine) void import('../data/tick.js').then((m) => m.tick());
+  }, [mine, hand]);
+  // The turn mark: one frame that slides to the seat that is up (play.css
+  // `.t-turn`), so the eye is led round the table instead of hunting for the
+  // lit seat. At the viewer's own turn it lies along the felt's bottom edge,
+  // over the hand, which lights up itself.
+  const felt = useRef<HTMLElement>(null);
+  const turn = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const f = felt.current;
+    const m = turn.current;
+    if (!f || !m) return;
+    const place = (): void => {
+      const box = f.getBoundingClientRect();
+      const pod = f.querySelector('.t-pod[data-active]')?.getBoundingClientRect();
+      const at = pod
+        ? [pod.left - box.left, pod.top - box.top, pod.width, pod.height]
+        : activeSeat === viewerSeat
+          ? [box.width * 0.3, box.height - 5, box.width * 0.4, 0]
+          : null;
+      m.style.opacity = at ? '1' : '0';
+      if (at) Object.assign(m.style, { left: `${at[0]! - f.clientLeft}px`, top: `${at[1]! - f.clientTop}px`, width: `${at[2]}px`, height: `${at[3]}px` });
+    };
+    place();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(place);
+    ro.observe(f);
+    return () => ro.disconnect();
+  }, [activeSeat, viewerSeat, hand]);
   // Knockout Whist: a seat dealt no cards this hand is out.
   const isOut = (s: SeatIndex): boolean => hand.seatsInPlay !== undefined && !hand.seatsInPlay[s];
   const presenceAt = (seat: SeatIndex) => (presence ? { presence: presence[seat] } : {});
@@ -333,6 +368,7 @@ export function Table({
       tricks={Math.max(...handCounts) + hand.completedTricks.length}
     />
     <section
+      ref={felt}
       className={`t-felt relative${decision != null ? ' t-felt-deciding' : ''}${auction ? ' t-felt-auction' : ''}${sideDummy ? ' t-felt-side-dummy' : ''}`}
       style={{
         background:
@@ -342,6 +378,7 @@ export function Table({
         boxShadow: 'inset 0 0 60px var(--t-felt-shadow)',
       }}
     >
+      <div ref={turn} className="t-turn" aria-hidden="true" style={{ position: 'absolute', boxSizing: 'border-box', opacity: 0, pointerEvents: 'none' }} />
       <div className="t-felt-north min-w-0">
         {players === 4 && <SeatSlot
           seat={seatAt.north}

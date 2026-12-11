@@ -553,37 +553,9 @@ body {
   /* A tray of buttons is enlarged; a tray of cards (the pass) is already hand-sized. */
   .t-fan-dock .rounded-xl:not(:has(.t-fan)) { zoom: 1.18; }
 }
-/* The hand summary on one page: the picture of the hand, its figures and the
-   four hands side by side (two columns on a tablet, the hands under the figures). */
-@media (min-width: 700px) {
-  .t-sum-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; align-items: start; }
-  .t-sum-all { grid-column: 1 / -1; }
-}
-/* Under both columns on an upright tablet, the four hands lie in one row, clockwise from the left. */
-@media (min-width: 700px) and (max-width: 1099.98px) {
-  .t-sum-compass { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; grid-template-areas: 'w n e s' !important; align-items: start !important; }
-}
-@media (min-width: 1100px) {
-  .t-sum-cols { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); }
-  .t-sum-all.t-sum-all { grid-column: auto; margin-top: 0; }
-}
 @media (max-width: 1599.98px) { .t-trick-pip.t-trick-pip { flex-direction: column; } }
-/* A phone: the summary gives its small label, some chart height and its margins to the figures. */
-@media (max-width: 699.98px) {
-  .t-sum { --t-chart-h: 4rem; padding: 12px !important; }
-  .t-sum-label { display: none; }
-  .t-sum-go > button { white-space: nowrap; letter-spacing: 0.04em; padding-inline: 8px; }
-  .t-sum .t-sum-pic { margin-bottom: 6px; }
-  .t-sum .t-sum-all { margin-top: 6px; }
-}
 @media (min-width: 700px) {
   .t-steps { columns: 2; column-gap: 28px; }
-  .t-bidcard { columns: 2; column-gap: 28px; }
-  .t-bidcard-dialog { max-width: 60rem; }
-}
-@media (min-width: 1100px) {
-  .t-bidcard { columns: 3; }
-  .t-bidcard-dialog { max-width: 84rem; }
 }
 @media (min-width: 700px) and (max-width: 1099.98px) { .t-steps { column-gap: 20px; } .t-steps > div { padding-block: 3px; } .t-steps .text-sm { line-height: 1.25; } }
 /* Dialogs between a phone and a wide screen. */
@@ -631,6 +603,9 @@ body {
 .t-felt-trick:has(.t-climb) .t-recap { display: none; }
 /* On a phone the bid tray covers the foot of the felt: the tray's own line says the auction. */
 @media (max-width: 767px) { .t-climb[data-mine] { display: none; } }
+
+/* Over the viewer's own decision the seats' quote lines stand down: the tray needs the row (and nothing shifts under the pointer as a quote expires). */
+.t-felt-deciding .t-quote { display: none; }
 /* A hand in two rows (a phone upright, an upright tablet) is two even rows. */
 @media (max-width: 767.98px) and (min-height: 520px), (min-width: 768px) and (max-width: 1023.98px) and (min-height: 900px) {
   .t-row-break { display: block; flex-basis: 100%; height: 0; }
@@ -683,42 +658,6 @@ body {
 }
 
 /*
- * A phone held sideways (short and wide, R15): the stacked phone layout puts
- * north, west/east and then the trick area under a 390 px viewport whose
- * bottom 86 px is the sticky fan, so the cards in play start below it. Here
- * the side panels flank the trick area instead — north over west on the
- * left, east on the right — and the trick row's minimum drops to 200 px:
- * with ~400 px of width the west and east cards sit clear of the centred
- * north and south ones, so the area only has to hold three card heights.
- * The header, felt padding and fan are unchanged, so at 844 × 390 the whole
- * trick is above the fan at scroll 0 whatever the side panels hold.
- */
-/* A phone held sideways has even less height: the goal bar shrinks to one
-   slim line (title and turn), the page header tightens. */
-@media (max-height: 519.98px) {
-  .t-goal-bar { padding: 2px 10px; margin-bottom: 4px; }
-  .t-goal-bar h2 { font-size: 0.875rem; }
-  .t-goal-bar [role='status'] { padding-top: 0; padding-bottom: 0; }
-  .t-goal-pips { display: none; }
-  header { margin-bottom: 4px !important; padding-bottom: 4px !important; }
-}
-
-@media (max-height: 519.98px) and (min-width: 640px) {
-  .t-felt {
-    grid-template-columns: minmax(120px, 200px) minmax(0, 1fr) minmax(120px, 200px);
-    grid-template-rows: auto auto auto;
-    grid-template-areas:
-      'north trick east'
-      'west  trick east'
-      'south south south';
-  }
-  /* A fixed height, not a minimum: the trick cell spans the north and west
-     rows, and a long name wrapping in a side panel would otherwise stretch
-     it and push the south card under the fan. */
-  .t-felt-trick { height: 200px; align-self: start; }
-}
-
-/*
  * Hover affordances (V3_HARDENING_PLAN E8), only where a pointer can hover:
  * the old onMouseEnter style mutations stuck after a tap on a phone (touch
  * emulates mouseenter and never sends the leave). `!important` beats the
@@ -741,27 +680,4 @@ body {
     background: var(--t-border-soft) !important;
     box-shadow: 0 0 18px rgba(201, 169, 97, 0.18) !important;
   }
-}
-
-/* 3.1 redesign "moments": the goal bar's Made it / Set! chip pops in when the deciding
-   trick lands (reduced motion: the global rule above makes it instant). */
-@keyframes t-pop {
-  60% { transform: scale(1.12); }
-}
-.t-moment {
-  animation: t-pop 0.4s;
-}
-
-/* 3.1 redesign "moments": the resolved trick (held 1.4 s). The winning card pops at
-   once (t-pop, above); from 1.0 s every card slides toward the winner's seat and fades
-   (--scoop-x / --scoop-y set per trick in TrickArea). Reduced motion: the
-   global rule makes both instant, so the trick simply shows and goes. */
-@keyframes t-trick-scoop {
-  to { translate: var(--scoop-x) var(--scoop-y); opacity: 0.15; }
-}
-.t-trick-scoop {
-  animation: t-trick-scoop 380ms ease-in 1s both;
-}
-.t-trick-win {
-  animation: t-pop 0.4s;
 }

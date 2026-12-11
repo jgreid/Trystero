@@ -1,0 +1,24 @@
+/* The hand summary's own layout: fetched with the dialog (HandSummaryModal), not with the first paint. */
+
+/* The hand summary on one page: the picture of the hand, its figures and the
+   four hands side by side (two columns on a tablet, the hands under the figures). */
+@media (min-width: 700px) {
+  .t-sum-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; align-items: start; }
+  .t-sum-all { grid-column: 1 / -1; }
+}
+/* Under both columns on an upright tablet, the four hands lie in one row, clockwise from the left. */
+@media (min-width: 700px) and (max-width: 1099.98px) {
+  .t-sum-compass { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; grid-template-areas: 'w n e s' !important; align-items: start !important; }
+}
+@media (min-width: 1100px) {
+  .t-sum-cols { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .t-sum-all.t-sum-all { grid-column: auto; margin-top: 0; }
+}
+/* A phone: the summary gives its small label, some chart height and its margins to the figures. */
+@media (max-width: 699.98px) {
+  .t-sum { --t-chart-h: 4rem; padding: 12px !important; }
+  .t-sum-label { display: none; }
+  .t-sum-go > button { white-space: nowrap; letter-spacing: 0.04em; padding-inline: 8px; }
+  .t-sum .t-sum-pic { margin-bottom: 6px; }
+  .t-sum .t-sum-all { margin-top: 6px; }
+}

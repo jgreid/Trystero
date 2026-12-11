@@ -9,6 +9,9 @@ import { useEffect, type ReactNode } from 'react';
 import { backdropClose, useDialog } from '../hooks/useDialog.js';
 import { useLogSheet } from './logSheet.js';
 
+// What moves on the table, and the table on a phone held sideways: fetched with the first table, not with the first paint.
+void import('../styles/play.css');
+
 interface TableLayoutProps {
   /** The goal bar and the felt (Table). */
   readonly table: ReactNode;

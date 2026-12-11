@@ -26,8 +26,8 @@ to him.
 layout emulated with iPhone metrics), so reports from **iPhone Safari**,
 Android Chrome, desktop Safari and Firefox, and a messaging app's built-in
 browser are the most valuable. Write the browser and OS version in every
-report. The layout switches to phone mode below tablet width and when a phone
-is held sideways.
+report. The layout switches to phone mode below tablet width; a phone held
+sideways has a one-screen table of its own.
 
 ## What to expect
 
@@ -105,7 +105,7 @@ number.
 | 6 | Settings → Bots → South = `strategist`, **Show bot reasoning** on. | The reasoning panel updates each turn. |
 | 7 | Hearts, **Show speech bubbles** on (Settings → Bots). | Bot lines fire on plays, the pass and the Q♠. |
 | 8 | Keyboard only: Tab to the hand, Enter or Space to play; a screen reader on if you have one; Settings → Visual → reduced motion. | A whole hand is playable without a mouse; tricks are announced; nothing animates with reduced motion on. |
-| 9 | On a phone, portrait and sideways. | No sideways scrolling anywhere; the fan stays in reach; one tap plays a card and a quick second tap never zooms the page. |
+| 9 | On a phone, portrait and sideways. | No sideways scrolling anywhere; held sideways the whole table is one screen (the header's buttons beside the goal line, the hand in one row) and nothing scrolls; the fan stays in reach; one tap plays a card and a quick second tap never zooms the page. |
 
 | Date | Build | Device / browser | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -136,7 +136,7 @@ Steps 5–7 test a sleeping phone, a silent connection and a second tab; step
 | 11 | A: **play again**. B and D open A's new invite; C rejoins with it too. After at least a minute, someone opens the **old** invite. | A new table at a new address, dealt when all four are in. The old address offers a fresh waiting table. |
 | 12 | A, alone: Settings → Network → Bot seats **3** → **create Hearts match** → **go to the table**; make sure no watch link is open; then turn Wi-Fi off (or close the tab) for two minutes and come back. | On return the bots have *not* played the match out: play stopped at A's turn. The server log shows `stand-in-deferred`. |
 
-Record one row per run: the date, the build (the "Trystero 3.5.0 (abc1234)"
+Record one row per run: the date, the build (the "Trystero 3.6.0 (abc1234)"
 line at the foot of Settings → Rules), each device with browser and OS
 version, pass/fail per step, and the issue number for any failure.
 
@@ -179,8 +179,8 @@ app sends on its own, and only when you tap it.)
 ## For the host
 
 **Order of events.** Merge the release → finish the one-time Cloudflare
-setup (`docs/RUNBOOK.md` "Before the first deploy") → `git tag v3.5.0 &&
-git push origin v3.5.0` (deploys production) → the runbook's smoke checks →
+setup (`docs/RUNBOOK.md` "Before the first deploy") → `git tag v3.6.0 &&
+git push origin v3.6.0` (deploys production) → the runbook's smoke checks →
 fill in the URL above → run the remote script once → two-week cycles until
 the exit criteria hold. Fixes found during testing ship as patch tags (`v3.1.x`).
 

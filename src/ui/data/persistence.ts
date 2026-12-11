@@ -107,6 +107,8 @@ export interface SettingsSnapshot {
   readonly cardPlay?: CardPlay;
   /** The table's look; absent means Parlor. */
   readonly look?: Look;
+  /** The your-turn tick, the table's one sound (3.6): absent means off. */
+  readonly sound?: boolean;
 }
 
 /** Interface density (3.1 redesign): how much the table explains. Independent of bot strength. */
@@ -444,7 +446,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     typeof merged.targetScore === 'number' && Number.isFinite(merged.targetScore)
       ? merged.targetScore
       : undefined;
-  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, cardPlay: rawCardPlay, look: rawLook, ...rest } = merged;
+  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, cardPlay: rawCardPlay, look: rawLook, sound: rawSound, ...rest } = merged;
   const houseRules = sanitizeHouseRules(rawRules);
   const density = sanitizeDensity(rawDensity);
   void _dropped;
@@ -467,6 +469,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     ...(density !== undefined ? { density } : {}),
     ...(rawCardPlay === 'confirm' || rawCardPlay === 'tap' ? { cardPlay: rawCardPlay } : {}),
     ...(rawLook !== 'parlor' && LOOKS.includes(rawLook as Look) ? { look: rawLook as Look } : {}),
+    ...(rawSound === true ? { sound: true } : {}),
   };
 }
 
