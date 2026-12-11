@@ -1,6 +1,6 @@
 # Roadmap
 
-What is open after 3.6.0, grouped by kind and roughly in order of value within
+What is open after 4.0.0, grouped by kind and roughly in order of value within
 a group. Each item is scoped to ship as one pull request with its own tests and
 evidence (see "Evidence" in [`CLAUDE.md`](./CLAUDE.md)). The plan this file
 replaced, with the design notes for everything that shipped between 2.4.0 and
@@ -30,26 +30,22 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## Bots
 
-- **Experts that are not yet expert.** In Euchre the Forecaster is weaker than
-  the Tactician, and the search bots are close to the Tactician in Knockout
-  Whist and Sloppy Seconds. In Bid Whist the Tactician's card play as bidder
-  trails the Forecaster by more than a point a hand. `lab/bot-experiments.md`
-  lists what has been tried.
+- **The Strategist is no stronger than the Forecaster.** It beats the
+  Tactician in thirteen games and only equals it in Knockout Whist,
+  Diminishing Whist, Pitch, Black Maria and Pinochle (150 deals each); the
+  Forecaster's anchor on the Tactician's card (4.0) is the first thing to try
+  there. In Bid Whist the Tactician's card play as bidder trails the
+  Forecaster by more than a point a hand. `lab/bot-experiments.md` lists what
+  has been tried.
 - **Bots that bid by the match score** (Five Hundred, Bid Whist, Pinochle,
   Pitch's novice bidder, which calls Smudge one time in five).
 - **Pinochle's bots bid on their own hand alone.** They read nothing from a
   partner's bid and send no signal with their own, and the Forecaster searches
   only the card play: it wins the same hands as the Tactician by a few more
   points. A search over the four cards to pass is the next thing to try.
-- **A remote table's bots are not the bots a player meets alone**, Bridge
-  apart (`server/serverBots.ts`). The Worker seats the Tactician where the
-  game alone recommends the Forecaster (Sloppy Seconds, Ninety-Nine, Five
-  Hundred, Black Maria, Romanian Whist, Pitch, Bid Whist, Pinochle); the
-  recommendation
-  lives in the UI (`RECOMMENDED_BOT`) and would move to the `GameDef`. At
-  Bridge the Worker's Strategist solves 20 layouts a card, a player's own
-  browser up to 60, and remote bots bid Standard American whatever the table
-  chose.
+- **Bridge at a remote table:** the Worker's Strategist solves 20 layouts a
+  card, a player's own browser up to 60, and remote bots bid Standard
+  American whatever the table chose.
 - **Bridge on a device where DDS does not load** falls back to the rules
   until seven cards are left and gives away 3.5 tricks a board. "Copy
   diagnostics" now says which engine played (`bridge play: …`); Safari on
@@ -72,9 +68,6 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - The table looks (`docs/DESIGN_ETHOS.md`): a light Ledger and a dark Compass (they
   own one palette each and ignore the Night/Light theme); card faces and backs
   of their own; a phone layout per look (a phone gets the style only).
-- **A seat of your choice at a table with friends.** The host and the first
-  friend to join are seated as opponents; partners have to arrange it by who
-  joins when.
 - **What a call would mean, on a touch screen.** The auction picker explains a
   call when it is pointed at; a tap makes the call, so a phone never sees it.
 - A hand of seventeen (Black Maria) takes two rows on an iPad on its side; a
@@ -84,7 +77,6 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   the seat.
 - The daily board's field takes 15 to 25 seconds to play its nine tables on a
   phone, behind the result card.
-- Scripted teaching hands for the Beginner level.
 - Per-match wins in the tournament harness's summary (it reports per hand).
 
 ## Platform

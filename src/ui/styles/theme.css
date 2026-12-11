@@ -681,3 +681,8 @@ body {
     box-shadow: 0 0 18px rgba(201, 169, 97, 0.18) !important;
   }
 }
+
+/* Upright phone: the side cards of the trick sit a line higher, clear of the Take back slip above the dock. */
+@media (max-width: 639.98px) and (orientation: portrait) {
+  [data-pos='east'], [data-pos='west'] { margin-top: -1rem; }
+}

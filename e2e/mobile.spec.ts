@@ -162,9 +162,16 @@ test.describe('phone layout', () => {
     await expect(first).toBeVisible({ timeout: 15_000 });
     await tapToPlay(first);
     const clear = async (slip: Locator, what: string): Promise<void> => {
+      // Measured at the top of the page, where a player who never scrolled sees it,
+      // and in one frame: a tap scrolls the page, and the dock is sticky while the felt moves.
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.waitForFunction(() => !document.getAnimations().some((a) => (a as CSSAnimation).animationName === 't-play-in'));
       const box = (await slip.boundingBox())!;
       const goal = (await page.locator('.t-goal-bar').first().boundingBox())!;
       expect(overlap(box, goal), `${what} covers the goal bar`).toBe(false);
+      // At rest: a card still flying in from its seat (`t-play-in`, 240 ms) can
+      // cross the slip on its way, and the search bots now answer at any moment.
+      await page.waitForFunction(() => !document.getAnimations().some((a) => (a as CSSAnimation).animationName === 't-play-in'));
       for (const el of await page.getByTestId('trick-card').all()) {
         const card = await el.locator('> div').first().boundingBox();
         if (card) expect(overlap(box, card), `${what} covers a card of the trick`).toBe(false);

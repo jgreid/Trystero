@@ -112,6 +112,7 @@ export const ohHell: GameDef = {
     mctsRewardScale: MAX_HAND + OH_HELL_EXACT_BONUS,
     negativeScoreShift: 0,
     tacticianStyle: 'trickMaximize',
+    recommended: 'forecaster',
   },
 
   rulesText:

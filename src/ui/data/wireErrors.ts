@@ -45,6 +45,8 @@ const COPY: Readonly<Record<WireErrorCode, WireErrorCopy | null>> = {
   'rejoin-failed': null,
   'unknown-player': null,
   'out-of-order-seq': null,
+  'seating-closed': { text: 'The cards are dealt: seats are set for this match.' },
+  'table-not-full': { text: 'There are still open chairs at this table.' },
   'take-back-unavailable': { text: "That can't be taken back now: someone has moved since, or the hand's take-backs are used." },
 };
 

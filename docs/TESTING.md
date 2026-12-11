@@ -40,8 +40,11 @@ sideways has a one-screen table of its own.
 - **Play with friends** (1–3), from a game's intro, beside **Play the bots**.
   Choose how many friends are coming and your name, then **create table**;
   bots take the remaining seats for the whole match. The waiting room has one
-  **send the invite** button and a seat list ("Waiting for a friend…" until
-  they arrive); the cards are dealt when all four seats are filled. A friend
+  **send the invite** button and the table's chairs, yours at the bottom.
+  Until the cards are out anyone can change chairs: **Be partners** on an
+  opponent's chair in a partnership game, **Sit here** elsewhere. When two or
+  more people are at a full table the cards wait for anyone to press **Deal
+  the cards**; with chairs still open, **Deal now** seats bots in them. A friend
   who opens the invite sees who invited them and is asked their name before
   taking the seat. A read-only **watch** link seats nobody; it is under
   "more: the links themselves" in the waiting room, before the deal.
@@ -136,7 +139,7 @@ Steps 5–7 test a sleeping phone, a silent connection and a second tab; step
 | 11 | A: **play again**. B and D open A's new invite; C rejoins with it too. After at least a minute, someone opens the **old** invite. | A new table at a new address, dealt when all four are in. The old address offers a fresh waiting table. |
 | 12 | A, alone: Settings → Network → Bot seats **3** → **create Hearts match** → **go to the table**; make sure no watch link is open; then turn Wi-Fi off (or close the tab) for two minutes and come back. | On return the bots have *not* played the match out: play stopped at A's turn. The server log shows `stand-in-deferred`. |
 
-Record one row per run: the date, the build (the "Trystero 3.6.0 (abc1234)"
+Record one row per run: the date, the build (the "Trystero 4.0.0 (abc1234)"
 line at the foot of Settings → Rules), each device with browser and OS
 version, pass/fail per step, and the issue number for any failure.
 
@@ -179,8 +182,8 @@ app sends on its own, and only when you tap it.)
 ## For the host
 
 **Order of events.** Merge the release → finish the one-time Cloudflare
-setup (`docs/RUNBOOK.md` "Before the first deploy") → `git tag v3.6.0 &&
-git push origin v3.6.0` (deploys production) → the runbook's smoke checks →
+setup (`docs/RUNBOOK.md` "Before the first deploy") → `git tag v4.0.0 &&
+git push origin v4.0.0` (deploys production) → the runbook's smoke checks →
 fill in the URL above → run the remote script once → two-week cycles until
 the exit criteria hold. Fixes found during testing ship as patch tags (`v3.1.x`).
 

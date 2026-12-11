@@ -138,8 +138,18 @@ export interface UseMatchResult {
   submit(move: Move): boolean;
   /** Force-advance from `scoring` into the next deal (or game over). */
   advance(): void;
-  /** Reset and start fresh — keeps seats, optionally new seed. */
-  reset(opts?: { seed?: number }): void;
+  /**
+   * Reset and start fresh — keeps seats, optionally new seed. `dealSeed`
+   * deals the first hand from exactly that deal (a lesson's deal) and seeds
+   * the bots from it; later hands are dealt as usual.
+   */
+  reset(opts?: { seed?: number; dealSeed?: number }): void;
+  /**
+   * What `strategyId` would do for `seat` in the hand on the table, thought
+   * out where the bots think (the coach asks this for the player's own seat).
+   * Null when the bot fails or has no move.
+   */
+  consult(strategyId: string, seat: SeatIndex, rngState: number): Promise<Move | null>;
   /**
    * One-shot bypass for `paused`: lets the current pending bot turn fire
    * exactly once, then re-engages the pause gate. No-op when not paused or
@@ -687,15 +697,20 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
 
   // ─── Reset ───────────────────────────────────────────────────────────────
   const reset = useCallback(
-    (resetOpts?: { seed?: number }) => {
+    (resetOpts?: { seed?: number; dealSeed?: number }) => {
       const nextSeed = resetOpts?.seed ?? seed;
+      const first = resetOpts?.dealSeed;
       seedStream.current = nextSeed !== undefined ? mulberry32(nextSeed) : null;
+      const botSeed = first ?? nextSeed;
       botRngs.current = [0, 1, 2, 3].map((i) =>
-        nextSeed !== undefined ? mulberry32(nextSeed + 1000 + i) : unseededPrng(),
+        botSeed !== undefined ? mulberry32(botSeed + 1000 + i) : unseededPrng(),
       );
       const fresh = makeMatch(def, matchOptions(targetScore, houseRules));
       setMatch(fresh);
-      setHand(deal(def, fresh));
+      if (first !== undefined) {
+        setDealSeed(first);
+        setHand(dealHand(def, fresh, mulberry32(first)));
+      } else setHand(deal(def, fresh));
       setRewind(EMPTY_REWIND);
       setLog([]);
     },
@@ -723,6 +738,21 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     setLog([]);
   }, []);
 
+  const consult = useCallback(
+    async (strategyId: string, seat: SeatIndex, rngState: number): Promise<Move | null> => {
+      const reply = await runner.choose({
+        strategyId,
+        defId: def.id,
+        state: latestHand.current,
+        seat,
+        rngState,
+        ...(agreementsRef.current ? { agreements: agreementsRef.current } : {}),
+      });
+      return reply.ok ? reply.move : null;
+    },
+    [runner, def],
+  );
+
   return {
     match,
     hand,
@@ -733,6 +763,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     reset,
     stepOnce,
     resetStats,
+    consult,
     trickHoldActive,
     dealSeed,
     otherTablePending,

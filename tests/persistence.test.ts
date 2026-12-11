@@ -7,6 +7,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   withGameSwitch,
+  sanitizeSettings,
+  BOTS_REVISION,
   RECOMMENDED_BOT,
   DEFAULT_SETTINGS,
   loadState,
@@ -491,12 +493,24 @@ describe('persistence: settings version-skew is repaired, not crashed on', () =>
 });
 
 describe('persistence: switching games upgrades seats on the recommended bot', () => {
-  it('Sloppy Seconds recommends the Forecaster; a deliberate choice and humans are kept', () => {
-    expect(RECOMMENDED_BOT.sloppySeconds).toBe('forecaster');
-    const start = { ...DEFAULT_SETTINGS, gameId: 'whist' as const, seats: ['human', 'tactician', 'random', 'tactician'] as const };
-    const ss = withGameSwitch({ ...start, seats: [...start.seats] }, 'sloppySeconds');
-    expect(ss.seats).toEqual(['human', 'forecaster', 'random', 'forecaster']);
-    // And back: Forecaster seats return to Whist's Tactician.
-    expect(withGameSwitch(ss, 'whist').seats).toEqual(['human', 'tactician', 'random', 'tactician']);
+  it('every game but Bridge recommends the Forecaster; a deliberate choice and humans are kept', () => {
+    expect(RECOMMENDED_BOT.whist).toBe('forecaster');
+    expect(RECOMMENDED_BOT.bridge).toBe('strategist');
+    const start = { ...DEFAULT_SETTINGS, gameId: 'whist' as const, seats: ['human', 'forecaster', 'random', 'tactician'] as const };
+    const br = withGameSwitch({ ...start, seats: [...start.seats] }, 'bridge');
+    expect(br.seats).toEqual(['human', 'strategist', 'random', 'tactician']);
+    // And back: Strategist seats return to Whist's Forecaster.
+    expect(withGameSwitch(br, 'whist').seats).toEqual(['human', 'forecaster', 'random', 'tactician']);
+  });
+
+  it('a save from before 4.0 has its Tactician seats moved up once, and never again', () => {
+    const old = sanitizeSettings({ gameId: 'hearts', seats: ['human', 'tactician', 'random', 'tactician'] });
+    expect(old.seats).toEqual(['human', 'forecaster', 'random', 'forecaster']);
+    expect(old.bots).toBe(BOTS_REVISION);
+    // The player then picks the Tactician on purpose: it is kept from then on.
+    const chosen = sanitizeSettings({ ...old, seats: ['human', 'tactician', 'random', 'forecaster'] });
+    expect(chosen.seats).toEqual(['human', 'tactician', 'random', 'forecaster']);
+    // A Tactician at Bridge was a choice (Bridge already sat the Strategist): kept.
+    expect(sanitizeSettings({ gameId: 'bridge', seats: ['human', 'tactician', 'strategist', 'tactician'] }).seats).toEqual(['human', 'tactician', 'strategist', 'tactician']);
   });
 });

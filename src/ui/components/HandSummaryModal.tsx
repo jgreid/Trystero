@@ -4,6 +4,7 @@
 //
 // Port of the Stage 1 artifact.
 
+import { LESSONS } from '../data/lessons.js';
 import '../styles/summary.css';
 import type { HandScoreResult, HandState, MatchState, Partnerships, SeatIndex } from '../../core/types.js';
 import { GAMES } from '../../games/index.js';
@@ -44,6 +45,8 @@ export interface HandSummaryModalProps {
   readonly viewerSeat?: SeatIndex;
   /** The playtest thumbs: where to send them and what to send with them. Absent, no prompt. */
   readonly feedback?: { readonly endpoint: string; readonly context: FeedbackContext };
+  /** The hand was a guided one (4.0): say how it was scored. */
+  readonly lesson?: boolean;
 }
 
 export function HandSummaryModal({
@@ -59,6 +62,7 @@ export function HandSummaryModal({
   hand,
   viewerSeat = 0,
   feedback,
+  lesson = false,
 }: HandSummaryModalProps) {
   // Esc is the Continue button (E8: every dialog traps focus and closes on Esc).
   const dialogRef = useDialog<HTMLDivElement>(onContinue);
@@ -123,6 +127,11 @@ export function HandSummaryModal({
           )}
         </div>
 
+        {lesson && (
+          <p className="m-0 mb-2 text-base leading-snug font-semibold" style={{ color: 'var(--t-text)', fontFamily: 'Outfit, sans-serif' }}>
+            {LESSONS[gameId].scoring}
+          </p>
+        )}
         <div className="t-sum-cols">
         <HandPicture def={GAMES[gameId]} result={result} match={match} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
 

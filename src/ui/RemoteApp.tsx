@@ -90,6 +90,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { PHONE_MEDIA_QUERY, useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
 import { botCountFromRoomUrl, createRemoteMatch, lobbyBaseForRoom } from './data/lobby.js';
 import { botNamesFor } from './data/names.js';
+import { SeatChooser } from './components/SeatChooser.js';
 import { remoteActionState, remoteSeatNames, remoteSeatStrategies } from './data/remoteView.js';
 import { feedbackEndpoint } from './data/feedback.js';
 import { LiveAnnouncer } from './components/LiveAnnouncer.js';
@@ -120,7 +121,7 @@ import type {
   TrumpCall,
 } from '../core/types.js';
 import { playingSeats } from '../core/types.js';
-import type { SeatNames, SeatPresence, TakeBackStatus } from '../wire/types.js';
+import type { SeatNames, SeatPresence, SeatingStatus, TakeBackStatus } from '../wire/types.js';
 import type { RemoteMatchEnd } from './hooks/useRemoteMatch.js';
 
 // The hand summary: its own lazy chunk, as in local mode.
@@ -347,6 +348,9 @@ function RemoteSession({
     takeBack,
     requestTakeBack,
     answerTakeBack,
+    seating,
+    sit,
+    start,
   } = useRemoteMatch({
     transport,
     playerId,
@@ -565,6 +569,9 @@ function RemoteSession({
           presence={presence}
           seatNames={seatNames}
           name={settings.remoteName}
+          seating={seating}
+          onSit={sit}
+          onStart={start}
           {...(onChangeSettings ? { onChangeName: (remoteName: string) => onChangeSettings({ ...settings, remoteName }) } : {})}
         />
       )}
@@ -858,6 +865,9 @@ function WaitingPanel({
   seatNames = null,
   name = '',
   onChangeName,
+  seating = null,
+  onSit,
+  onStart,
 }: {
   readonly connected: boolean;
   readonly seat: SeatIndex | null;
@@ -871,6 +881,10 @@ function WaitingPanel({
   /** This player's name as saved in Settings; editable here while the table waits. */
   readonly name?: string;
   readonly onChangeName?: (name: string) => void;
+  /** Chairs may still be changed (wire v14): the seats become a chooser with the deal under it. */
+  readonly seating?: SeatingStatus | null;
+  readonly onSit?: (seat: SeatIndex) => void;
+  readonly onStart?: () => void;
 }): JSX.Element {
   const [draftName, setDraftName] = useState(name);
   useEffect(() => setDraftName(name), [name]);
@@ -885,7 +899,9 @@ function WaitingPanel({
       : empty === null
         ? 'Waiting for the remaining seats…'
         : empty === 0
-          ? 'Everyone is here. Dealing…'
+          ? seating !== null
+            ? 'Everyone is here.'
+            : 'Everyone is here. Dealing…'
           : `Waiting for ${empty === 1 ? 'one friend' : `${empty} friends`} to join`;
   // Invite links for THIS room: the bare remoteUrl (never the playerId'd
   // socket URL — that's this session's identity) wrapped in the app's own
@@ -920,13 +936,15 @@ function WaitingPanel({
           e.g. <Code>ws://127.0.0.1:8787/match/whist/test/ws</Code>.
         </p>
       ) : (
-        <>
+        <div className={seating !== null ? 'lg:grid lg:grid-cols-2 lg:items-start lg:gap-10' : undefined}>
           {invite !== null && role === 'seated' && (
             <div className="mt-4 max-w-xl space-y-2">
               <p style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
                 {empty === 0
                   ? 'Anyone else who opens the invite can watch.'
-                  : 'Send this link to your friends. Each one who opens it takes an empty seat; the cards are dealt as soon as every seat is filled.'}
+                  : seating !== null
+                    ? 'Send this link to your friends. Each one who opens it takes an open chair, and anyone can change seats before the deal.'
+                    : 'Send this link to your friends. Each one who opens it takes an empty seat; the cards are dealt as soon as every seat is filled.'}
               </p>
               {empty !== 0 && (
                 <CopyButton
@@ -951,7 +969,18 @@ function WaitingPanel({
               )}
             </div>
           )}
-          {connected && presence !== null && (
+          {connected && presence !== null && seating !== null && seat !== null && role === 'seated' && onSit !== undefined && onStart !== undefined ? (
+            <SeatChooser
+              def={GAME_CATALOG[gameId].def}
+              seat={seat}
+              presence={presence}
+              seatNames={seatNames}
+              botNames={botNamesFor(roomKey(remoteUrl))}
+              seating={seating}
+              onSit={onSit}
+              onStart={onStart}
+            />
+          ) : connected && presence !== null && (
             <ul className="mt-4 max-w-xl divide-y rounded-sm border" aria-label="Seats" style={{ borderColor: 'var(--t-border-soft)' }}>
               {presence.map((p, i) => {
                 if (!inPlay.has(i)) return null;
@@ -973,7 +1002,7 @@ function WaitingPanel({
               })}
             </ul>
           )}
-        </>
+        </div>
       )}
       {onChangeName !== undefined && role === 'seated' && (name === '' || renaming) && (
         <form

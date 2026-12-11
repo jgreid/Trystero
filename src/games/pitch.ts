@@ -105,10 +105,10 @@ export const pitch: GameDef = {
     negativeScoreShift: PITCH_REWARD_SHIFT,
     seatReward: pitchSeatReward,
     tacticianStyle: 'pitch',
+    recommended: 'forecaster',
     auctionStyle: 'pitch',
     // The bid is most of the skill, and a point is a quarter of a hand.
     searchCalls: true,
-    rewardTieBand: 0.05,
   },
 
   rulesText:

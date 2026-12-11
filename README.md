@@ -44,16 +44,21 @@ rules in Settings, and the Rules tab gives the game's history and sources.
 
 - **Six bots**, from Random and a deliberately bad Saboteur up through the
   rule-based Tactician and Specialist, a Monte-Carlo Forecaster and an IS-MCTS Strategist.
+  The Forecaster is the bot a table seats, alone or with friends, in every game
+  but Bridge: it beats the Tactician in all eighteen (`lab/bot-experiments.md`).
   Bridge has its own engines: a Standard American bidder (or the Forcing 1♣)
   that explains every call, and card play by a double-dummy solver over hands
   sampled to fit the auction.
-- **A table that explains itself.** A goal bar says what you are trying to do,
+- **A table that explains itself.** Every game has a guided first hand: a
+  coach names a move at each decision and says why. A goal bar says what you are trying to do,
   Beginner / Normal / Expert sets how much help is on the felt, every seat has a
   card, a slip can be taken back, and each hand ends with its story in a line.
   Phone first, keyboard playable, WCAG AA contrast.
-- **Play with friends.** Create a table, send one link. The server holds the
-  cards, so nobody's browser can peek; a dropped player gets a stand-in bot
-  and their seat back when they return.
+- **Play with friends.** Create a table, send one link. Before the deal
+  anyone can change chairs (choose your partner), and a table can start with
+  bots in the chairs nobody took. The server holds the cards, so nobody's
+  browser can peek; a dropped player gets a stand-in bot and their seat back
+  when they return.
 - **A daily Bridge board:** the same deal for everyone, scored against the
   field and against par, with a streak and private friends boards.
 - **Tools for designing games:** the [Playtest Lab](#playtest-lab) measures
@@ -182,7 +187,8 @@ src/
 │   ├── bidByDiscard.ts  — Ninety-Nine: measured trick tables, the heuristic and search discards,
 │   │                      exact-bid card play (Tactician style `exactBid`)
 │   ├── penaltyAvoidance.ts — Black Maria: pass and play by a game's own penalty cards (`botHints.cardPenalty`)
-│   ├── forecaster.ts    — Monte-Carlo: determinize + simulate, with MC bid + Hearts MC pass-eval
+│   ├── forecaster.ts    — Monte-Carlo: determinize + simulate, anchored on the Tactician's card (it leaves
+│   │                      it only for a measured gain), with MC bid + Hearts MC pass-eval
 │   ├── strategist.ts    — IS-MCTS with tree reuse + optional timeBudgetMs; reasoning-peek API
 │   ├── fiveHundredBidder.ts — Five Hundred bidding by expected score, and the kitty discard
 │   ├── fiveHundredModel.ts  — its trick model, fitted by bench/five-hundred-calibrate.ts
@@ -229,8 +235,8 @@ src/
 │   ├── LocalClient.ts     — bot-driven client; consumes server PlayerView
 │   ├── botFill.ts         — server-side bot fill: top a partial table up with bots (+ the paced bot client)
 │   ├── seatSteward.ts     — away-seat policy: grace period, then a stand-in bot under the same playerId
-│   ├── serverBots.ts      — which bot a server seats: the Tactician; the Strategist where the def plays
-│   │                        double dummy (Bridge), decided without a clock
+│   ├── serverBots.ts      — which bot a server seats: the one the game recommends to a player alone
+│   │                        (the Forecaster; the Strategist at Bridge), decided without a clock
 │   └── transport/
 │       ├── WsServer.ts    — Node `ws` adapter for InProcessServer
 │       └── WsClient.ts    — Node `ws` client wrapping LocalClient
@@ -309,6 +315,9 @@ npm run bench -- 500 --strategist=full     # full adaptive Strategist budget (20
 npm run bench -- 500 --strict              # single seed: fail on drift > 8pp from the documented targets
 npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json   # the weekly gate locally (~10 min on 4 cores; CI splits it per game)
 npm run bench -- 50 --seeds=2 --only=Whist  # gate mode on a subset, for local iteration
+npx tsx bench/match-ab.ts euchre --candidate=forecaster --baseline=tactician --matches=600
+                                           # one bot against another in whole MATCHES won (the Arena compares hand scores,
+                                           # which say little where a match is an elimination or a race)
 npx tsx bench/dd-bench.ts                   # double-dummy solver benchmark (timings per cards/hand)
 npx tsx bench/bridge-eval.ts               # Bridge bot evaluation (auction + double-dummy play)
 npx tsx bench/bridge-dd-eval.ts 1200 --seed=2   # Bridge bidding vs DDS: games/slams reached, IMPs vs par;
@@ -407,6 +416,9 @@ state, and the accessibility and theming conventions. In short:
 
 - **One table for every game:** the goal bar, the felt, the hand, and a picker
   per phase (bids, passes, trump, the auction), laid out from the `GameDef`.
+- **A guided first hand** per game (`components/Coach.tsx`; the words in
+  `data/coach.ts` and `data/lessons.ts`, the deals in `data/lessonDeals.ts`,
+  re-found with `npx tsx bin/find-lesson-deals.ts`).
 - **Beginner / Normal / Expert** per game; night and light themes and three more
   looks (Ledger, Compass, Theatre) in Settings → Visual.
 - **Pass-and-play:** any seats can be human; a curtain hides the device

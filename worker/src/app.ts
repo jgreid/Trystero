@@ -89,9 +89,11 @@ export interface Env {
    */
   readonly DEV_MODE?: string;
   /**
-   * "0" seats the rule-based Tactician at every game. Unset, Bridge's bots
-   * search over the DDS solver (src/server/serverBots.ts), which costs
-   * 20–250 ms of CPU a card: more than a Workers Free invocation is allowed.
+   * "0" seats the rule-based Tactician at every game. Unset, a room seats
+   * the bot its game recommends to a player alone (src/server/serverBots.ts):
+   * the Forecaster (1–17 ms of CPU a decision at the median, up to ~300), and
+   * at Bridge the Strategist over the DDS solver (20–250 ms a card). Either
+   * is more than a Workers Free invocation is allowed.
    */
   readonly BOT_SEARCH?: string;
   /** Build identity for /healthz, passed by deploy.yml with `--var`. */

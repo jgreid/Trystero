@@ -103,6 +103,7 @@ export const fiveHundred: GameDef = {
     negativeScoreShift: FIVE_HUNDRED_REWARD_SHIFT,
     seatReward: fiveHundredSeatReward,
     tacticianStyle: 'trickMaximize',
+    recommended: 'forecaster',
     auctionStyle: 'fiveHundred',
   },
 

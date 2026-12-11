@@ -17,7 +17,8 @@
 
 import type { BiddingSystemId as BridgeSystemId } from '../../core/types.js';
 import type { HandState, MatchState } from '../../core/types.js';
-import { gameById, isGameId } from '../../games/index.js';
+import { GAMES, gameById, isGameId } from '../../games/index.js';
+import { recommendedBot } from '../../core/types.js';
 import type { GameId } from './gameCatalog.js';
 import { BOT_SPEED_MS, type BotSpeed } from './names.js';
 
@@ -109,7 +110,17 @@ export interface SettingsSnapshot {
   readonly look?: Look;
   /** The your-turn tick, the table's one sound (3.6): absent means off. */
   readonly sound?: boolean;
+  /** A guided hand in progress (4.0): the game being taught and the guided hands still to play. Absent: no lesson. */
+  readonly guide?: { readonly game: string; readonly left: number; readonly moved?: boolean };
+  /**
+   * The revision of the recommended bots this save has met. 4.0 (revision 2)
+   * made the Forecaster the bot every game but Bridge seats; a save from
+   * before it has its Tactician seats moved up once, on load (`sanitizeSettings`).
+   */
+  readonly bots?: typeof BOTS_REVISION;
 }
+
+export const BOTS_REVISION = 2;
 
 /** Interface density (3.1 redesign): how much the table explains. Independent of bot strength. */
 export type Density = 'learn' | 'play' | 'expert';
@@ -130,52 +141,19 @@ export interface PersistedState {
 }
 
 /**
- * Per-game recommended bot for the non-human seats. Most games play well with
+ * Per-game recommended bot for the non-human seats, from each game's own
+ * `botHints.recommended` (4.0: the Worker seats the same bot at a table with
+ * friends, and the guided hand's coach asks it). Most games play well with
  * the rule-based Tactician; Bridge rewards real calculation, so it recommends
- * the Strategist (double-dummy PIMC card play). Switching games upgrades any
+ * the Strategist (double-dummy PIMC card play); the games where the Arena
+ * found the Forecaster ahead recommend it (lab/bot-experiments.md). Switching games upgrades any
  * seat still on the previous game's recommendation to the new one, so picking
  * Bridge gives strong opponents out of the box without clobbering a seat the
  * user set on purpose. See SettingsModal.setGameId.
  */
-export const RECOMMENDED_BOT: Readonly<Record<GameId, SeatStrategyId>> = {
-  // Sloppy Seconds: the Forecaster beats the Tactician by +0.32 ± 0.24 reward
-  // units a hand in the Arena (75 duplicate deals, 2026-12-05) even after the
-  // Tactician learned to look a trick ahead (it was +0.76 over the old
-  // per-card heuristic, which barely beat Random). About 9 ms a decision.
-  sloppySeconds: 'forecaster',
-  whist: 'tactician',
-  cutthroatWhist: 'tactician',
-  ohHell: 'tactician',
-  hearts: 'tactician',
-  wizard: 'tactician',
-  diminishingWhist: 'tactician',
-  spades: 'tactician',
-  bridge: 'strategist',
-  bridgeImps: 'strategist',
-  euchre: 'tactician',
-  knockoutWhist: 'tactician',
-  // Ninety-Nine: the Forecaster plays its discard out on sampled deals and
-  // beats the Tactician by +12.6 ± 8.7 points a hand in the Arena (50
-  // duplicate deals × 3 seats, 2026-12-05).
-  ninetyNine: 'forecaster',
-  // Five Hundred: the Forecaster beats the Tactician in the Arena by
-  // +0.087 ± 0.068 reward units a hand (50 duplicate deals, 2026-12-05) and the
-  // Strategist is no better than it (+0.004 ± 0.033, 150 deals). Its median is
-  // ~5 ms a card (p95 27 ms), so it is the "expert" default.
-  fiveHundred: 'forecaster',
-  // Black Maria: the Forecaster beats the Tactician in the Arena by
-  // +0.092 ± 0.079 reward units a hand (about 4 points; 75 duplicate deals ×
-  // 3 seatings, 2026-12-07), at roughly 18 ms a card.
-  blackMaria: 'forecaster',
-  romanianWhist: 'forecaster',
-  contractWhist: 'tactician',
-  // Arena 2026-12-07: the Forecaster, which plays its bids out, beats the Tactician.
-  pitch: 'forecaster',
-  // Arena 2026-12-07: see lab/bot-experiments.md.
-  bidWhist: 'forecaster',
-  // Arena 2026-12-09: see lab/bot-experiments.md.
-  pinochle: 'forecaster',
-};
+export const RECOMMENDED_BOT = Object.fromEntries(
+  (Object.keys(GAMES) as GameId[]).map((id) => [id, recommendedBot(GAMES[id])]),
+) as Readonly<Record<GameId, SeatStrategyId>>;
 
 /**
  * Switch the selected game, upgrading bot seats still on the *previous* game's
@@ -195,7 +173,7 @@ export function withGameSwitch(settings: SettingsSnapshot, gameId: GameId): Sett
 
 export const DEFAULT_SETTINGS: SettingsSnapshot = {
   gameId: 'whist',
-  seats: ['human', 'tactician', 'tactician', 'tactician'],
+  seats: ['human', 'forecaster', 'forecaster', 'forecaster'],
   botSpeed: 'normal',
   theme: 'night',
   reducedMotion: false,
@@ -208,6 +186,7 @@ export const DEFAULT_SETTINGS: SettingsSnapshot = {
   lobbyUrl: '',
   remoteRole: 'seated',
   remoteName: '',
+  bots: BOTS_REVISION,
 };
 
 // ─── I/O ────────────────────────────────────────────────────────────────────
@@ -432,12 +411,21 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     typeof merged.gameId === 'string' && isGameId(merged.gameId)
       ? merged.gameId
       : DEFAULT_SETTINGS.gameId;
-  const seats =
+  const savedSeats =
     Array.isArray(merged.seats) &&
     merged.seats.length === 4 &&
     merged.seats.every((s) => typeof s === 'string' && SEAT_STRATEGIES.has(s))
       ? (merged.seats as SettingsSnapshot['seats'])
       : DEFAULT_SETTINGS.seats;
+  // A save from before 4.0 sat the Tactician wherever a game recommended it.
+  // Those games now recommend the Forecaster, and a seat left on the Tactician
+  // would never move up again (`withGameSwitch` follows the recommendation), so
+  // it moves once here. A deliberate Random, Saboteur or Specialist is kept,
+  // and so is a Tactician at Bridge, which was never Bridge's own choice.
+  const seats =
+    x.bots === BOTS_REVISION
+      ? savedSeats
+      : (savedSeats.map((s) => (s === 'tactician' && RECOMMENDED_BOT[gameId] === 'forecaster' ? 'forecaster' : s)) as unknown as SettingsSnapshot['seats']);
   const botSpeed: BotSpeed =
     typeof merged.botSpeed === 'string' && merged.botSpeed in BOT_SPEED_MS
       ? (merged.botSpeed as BotSpeed)
@@ -446,14 +434,16 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     typeof merged.targetScore === 'number' && Number.isFinite(merged.targetScore)
       ? merged.targetScore
       : undefined;
-  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, cardPlay: rawCardPlay, look: rawLook, sound: rawSound, ...rest } = merged;
+  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, cardPlay: rawCardPlay, look: rawLook, sound: rawSound, guide: rawGuide, bots: _bots, ...rest } = merged;
   const houseRules = sanitizeHouseRules(rawRules);
   const density = sanitizeDensity(rawDensity);
   void _dropped;
+  void _bots;
   return {
     ...(rest as unknown as SettingsSnapshot),
     gameId,
     seats,
+    bots: BOTS_REVISION,
     botSpeed,
     ...(targetScore !== undefined ? { targetScore } : {}),
     remoteUrl: typeof merged.remoteUrl === 'string' ? merged.remoteUrl : '',
@@ -470,6 +460,9 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     ...(rawCardPlay === 'confirm' || rawCardPlay === 'tap' ? { cardPlay: rawCardPlay } : {}),
     ...(rawLook !== 'parlor' && LOOKS.includes(rawLook as Look) ? { look: rawLook as Look } : {}),
     ...(rawSound === true ? { sound: true } : {}),
+    ...(isObject(rawGuide) && typeof rawGuide.game === 'string' && gameById(rawGuide.game) !== null && typeof rawGuide.left === 'number' && rawGuide.left >= 1
+      ? { guide: { game: rawGuide.game, left: Math.floor(rawGuide.left) } }
+      : {}),
   };
 }
 

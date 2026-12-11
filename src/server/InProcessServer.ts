@@ -73,7 +73,10 @@ import type {
   ClientTakeBackRequest,
   ClientPing,
   ClientRejoin,
+  ClientSit,
   ClientSpectate,
+  ClientStart,
+  SeatingStatus,
   PlayerId,
   SeatNames,
   SeatPresence,
@@ -116,6 +119,22 @@ export interface ServerOptions {
    * the broadcast is complete, so a bug is never swallowed in tests.
    */
   readonly onSinkError?: (err: unknown, playerId: PlayerId) => void;
+  /**
+   * Let players choose their chairs (wire v14). Before the first deal a
+   * seated player may `sit` elsewhere, and a table that two or more people
+   * share is not dealt the moment it fills: it waits for one of them to
+   * `start`, so the last to arrive can still change chairs. A table with one
+   * person (the rest bots) is dealt at once, as without the option. Absent:
+   * `sit` and `start` are refused and a full table is dealt at once.
+   */
+  readonly seating?: boolean;
+  /**
+   * A player asked to `start` a table that still has `free` open chairs. A
+   * host that can seat bots (the Worker's room) does it here, synchronously;
+   * the table is dealt as soon as it is full. Absent: such a `start` is
+   * answered `table-not-full`. Only consulted with `seating`.
+   */
+  readonly onStartRequested?: (free: number) => void;
 }
 
 /**
@@ -195,6 +214,8 @@ export class InProcessServer {
    * `presence()` only.
    */
   private readonly botDriven = new Set<PlayerId>();
+  /** A seated player sent `start` (see `ServerOptions.seating`). Transport-level: a restart asks again. */
+  private startRequested = false;
   /** Set when a seated player abandoned the match (see `handleAbandon`). */
   private abandonedBy: SeatIndex | null = null;
   /** Hosts' hooks for a mid-match `leave` (the seat steward). */
@@ -413,6 +434,12 @@ export class InProcessServer {
       case 'takeBackAnswer':
         this.handleTakeBackAnswer(msg);
         return;
+      case 'sit':
+        this.handleSit(msg);
+        return;
+      case 'start':
+        this.handleStart(msg);
+        return;
       case 'ping':
         this.handlePing(msg);
         return;
@@ -611,8 +638,8 @@ export class InProcessServer {
     this.seatBindings.set(seat, msg.playerId);
     this.setDisplayName(msg.playerId, msg.displayName);
 
-    // If we're now full, deal hand 1.
-    if (this.seatBindings.size === this.tableSize() && this.hand === null) {
+    // If we're now full, deal hand 1 (unless the table waits for `start`).
+    if (this.readyToDeal()) {
       this.hand = this.deal(this.match);
       this.stateVersion++;
     }
@@ -630,6 +657,7 @@ export class InProcessServer {
       presence: this.presence(),
       seatNames: this.seatNames(),
       ...this.takeBackField(),
+      ...this.seatingField(),
     });
 
     if (this.seatBindings.size === this.tableSize() && this.hand) {
@@ -697,6 +725,7 @@ export class InProcessServer {
       presence: this.presence(),
       seatNames: this.seatNames(),
       ...this.takeBackField(),
+      ...this.seatingField(),
     });
     if (renamed) this.broadcastPresence(msg.playerId);
     // If the match has already concluded, replay the matchOver so a fresh
@@ -752,6 +781,7 @@ export class InProcessServer {
       presence: this.presence(),
       seatNames: this.seatNames(),
       ...this.takeBackField(),
+      ...this.seatingField(),
     });
     // If the match has already concluded, replay the matchOver so a
     // spectator that joins post-game sees the result.
@@ -812,6 +842,106 @@ export class InProcessServer {
    * progress is dropped (its deferred deal is never played). The table sees
    * the final `state` and then `matchOver { reason: 'abandoned' }`.
    */
+  // ─── Seating (wire v14) ────────────────────────────────────────────────────
+
+  /** Seated ids that no server-side bot drives. */
+  private humansSeated(): number {
+    let n = 0;
+    for (const pid of this.seatBindings.values()) if (!this.botDriven.has(pid)) n++;
+    return n;
+  }
+
+  /** Chairs may still be changed: `seating` is on and no hand has been dealt. */
+  private seatingOpen(): boolean {
+    return this.opts.seating === true && this.hand === null && this.match.winners === null;
+  }
+
+  /**
+   * A full table with no hand yet is dealt now, unless it is one that waits
+   * for `start`: `seating` is on, two or more people share it, and none of
+   * them has asked.
+   */
+  private readyToDeal(): boolean {
+    if (this.hand !== null || this.seatBindings.size !== this.tableSize()) return false;
+    if (this.opts.seating !== true || this.startRequested) return true;
+    return this.humansSeated() < 2;
+  }
+
+  private seatingField(): { readonly seating?: SeatingStatus } {
+    if (!this.seatingOpen()) return {};
+    return { seating: { full: this.seatBindings.size === this.tableSize(), fill: this.opts.onStartRequested !== undefined } };
+  }
+
+  /** The `welcome` that tells a player whose chair changed where they now sit. */
+  private sendSeat(playerId: PlayerId, seat: SeatIndex): void {
+    this.sendTo(playerId, {
+      kind: 'welcome',
+      wireVersion: WIRE_VERSION,
+      seat,
+      playerId,
+      stateVersion: this.stateVersion,
+      resumed: true,
+      match: projectMatch(this.match),
+      view: this.hand ? projectHandFor(this.hand, seat) : null,
+      presence: this.presence(),
+      seatNames: this.seatNames(),
+      ...this.seatingField(),
+    });
+  }
+
+  private handleSit(msg: ClientSit): void {
+    const from = this.seatFor(msg.playerId);
+    if (from === undefined) {
+      this.sendTo(msg.playerId, { kind: 'error', code: 'unknown-player', message: 'only a seated player can change chairs' });
+      return;
+    }
+    if (!this.seatingOpen()) {
+      this.sendTo(msg.playerId, { kind: 'error', code: 'seating-closed', message: 'chairs can be changed only before the first deal' });
+      return;
+    }
+    const to = msg.seat;
+    if (!playingSeats(this.opts.def).includes(to)) {
+      this.sendTo(msg.playerId, { kind: 'error', code: 'seating-closed', message: `seat ${to} is not in play at this table` });
+      return;
+    }
+    if (to === from) return;
+    // An open chair is taken; a held one is swapped, whoever holds it. Before
+    // the deal nothing rides on a chair, and anyone moved can move back.
+    const other = this.seatBindings.get(to);
+    this.seatBindings.set(to, msg.playerId);
+    if (other !== undefined) this.seatBindings.set(from, other);
+    else this.seatBindings.delete(from);
+    this.opts.onCommit?.();
+    this.sendSeat(msg.playerId, to);
+    if (other !== undefined) this.sendSeat(other, from);
+    this.broadcastPresence();
+  }
+
+  private handleStart(msg: ClientStart): void {
+    if (this.seatFor(msg.playerId) === undefined) {
+      this.sendTo(msg.playerId, { kind: 'error', code: 'unknown-player', message: 'only a seated player can deal' });
+      return;
+    }
+    if (!this.seatingOpen()) {
+      this.sendTo(msg.playerId, { kind: 'error', code: 'seating-closed', message: 'the first hand has been dealt' });
+      return;
+    }
+    const free = this.tableSize() - this.seatBindings.size;
+    if (free > 0 && this.opts.onStartRequested === undefined) {
+      this.sendTo(msg.playerId, { kind: 'error', code: 'table-not-full', message: `${free} chair(s) still open` });
+      return;
+    }
+    this.startRequested = true;
+    // The host seats its bots through `join`, which deals when the last lands.
+    if (free > 0) this.opts.onStartRequested?.(free);
+    if (this.readyToDeal()) {
+      this.hand = this.deal(this.match);
+      this.stateVersion++;
+      this.opts.onCommit?.();
+      this.broadcastState();
+    }
+  }
+
   private handleAbandon(msg: ClientAbandon): void {
     const seat = this.seatFor(msg.playerId);
     if (seat === undefined) {
@@ -1268,6 +1398,7 @@ export class InProcessServer {
           presence: this.presence(),
           seatNames: this.seatNames(),
           ...(takeBack !== undefined ? { takeBack } : {}),
+          ...this.seatingField(),
         });
       }
       if (this.spectators.size > 0) {
@@ -1283,6 +1414,7 @@ export class InProcessServer {
             presence: this.presence(),
             seatNames: this.seatNames(),
             ...(takeBack !== undefined ? { takeBack } : {}),
+            ...this.seatingField(),
           });
         }
       }

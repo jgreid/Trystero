@@ -92,6 +92,7 @@ export const diminishingWhist: GameDef = {
     mctsRewardScale: MAX_HAND_SIZE,
     negativeScoreShift: 0,
     tacticianStyle: 'trickMaximize',
+    recommended: 'forecaster',
   },
 
   rulesText:

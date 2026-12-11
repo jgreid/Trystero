@@ -10,6 +10,135 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+## 4.0.0 — 2026-12-11
+
+Three new things a player can do: be walked through a first hand of any of the
+twenty games, play bots whose expert level beats the standard one everywhere
+(and meet the same bots at a table with friends), and choose a seat and a
+partner at that table. Version 4.0.0 in both `package.json`s, the runbook, the
+protocol spec and the tester kit. The wire version moved to 14, so the Worker
+and the app go out together: after merging, `git tag v4.0.0 && git push origin
+v4.0.0` deploys both to production.
+
+### The Take back slip clears the trick on a small phone
+
+On an upright phone the slip above the hand covered the foot of East's card
+when it was your turn and the dock carried its "Must follow" line. The side
+cards of the trick now sit a line higher. The phone test that guards this
+(`e2e/mobile.spec.ts`, "take back") measured the slip and the cards across a
+scroll in progress and passed or failed by timing; it now measures at the top
+of the page, at rest.
+
+### Choose your seat at a table with friends
+
+Before the first deal a table with friends is now a table you arrange.
+
+- **Change chairs until the cards are out.** The waiting room draws the table
+  as it will be played, you at the bottom. In a partnership game each
+  opponent's chair says **Be partners** (you take the chair opposite them);
+  in a game without sides a chair says **Sit here**. An open chair is taken,
+  a held one is swapped, with a bot or a person, and anyone moved can move
+  back. Before, the host and the first friend to join were always opponents.
+- **The cards wait for someone to deal.** A table two or more people share
+  is no longer dealt the moment the last one arrives, so the last to arrive
+  can still choose: anyone presses **Deal the cards**. A table with one
+  person and bots is dealt at once, as before.
+- **Deal now, with bots in the open chairs.** If a friend is not coming, any
+  player can start: the room seats a bot in each open chair.
+- Wire v14 (`sit`, `start`, `seating` on `welcome` and `state`, a second
+  `welcome` when a chair changes; STAGE3_PROTOCOL.md). The server side is
+  `ServerOptions.seating` and `onStartRequested`; the Worker's rooms turn
+  both on, and the chairs are in the room record. A deployment must update
+  the Worker and the app together (a v13 client reloads).
+- Tests: `tests/server/seating.test.ts` (12: taking, swapping, the held deal,
+  dealing with bots, refusals, a three-player table, a snapshot, a match
+  played out from changed chairs), three in `tests/worker/matchRoom.test.ts`,
+  `tests/wire/schema.test.ts`, `tests/ui/seatChooser.test.tsx`, and a
+  two-browser test in `e2e/remote.spec.ts`.
+
+### Expert bots, and the same bots at every table
+
+The bot that searches now beats the bot that follows rules in every game, and
+a table with friends seats the same bot as a table alone.
+
+- **The Forecaster is anchored on the Tactician's card.** It still plays every
+  legal card out on sampled deals, but it starts from the card the Tactician
+  would play and leaves it only for a card that did better on those same
+  deals by more than half a standard error of the paired differences
+  (`bots/forecaster.ts`). Before, the choice among near-equal cards was
+  sampling noise, and in the games where most cards are near-equal it gave
+  back more than it won: a Forecaster pair took 35.5 % ± 3.8 of 600 Euchre
+  matches from a Tactician pair. Anchored it takes 69.7 % ± 3.7, and 31.8 %
+  ± 2.6 of 1,200 Knockout Whist matches against three Tacticians where it
+  took 23.1 % ± 2.4 (even is 25 %; `bench/match-ab.ts`, new, counts whole
+  matches). In the Arena it now beats the Tactician on hand scores in the
+  other seventeen games it plays, Whist and Diminishing Whist among them
+  (a tie and a loss before); the figures are in `lab/bot-experiments.md`.
+  `botHints.rewardTieBand`, the earlier per-game answer to the same noise, is
+  gone.
+- **Every game but Bridge now seats the Forecaster** (`botHints.recommended`
+  in ten more games: Whist, Cutthroat Whist, Oh Hell, Hearts, Wizard,
+  Diminishing Whist, Spades, Euchre, Knockout Whist, Contract Whist). A
+  decision costs a median of 1–17 ms. A save from before 4.0 has its
+  Tactician seats moved up once on load (`SettingsSnapshot.bots`); a player
+  who then picks the Tactician in Settings keeps it. The guided hands' deals
+  were chosen again for the stronger coach.
+- **A remote table seats the bot a player meets alone**, in every game
+  (`server/serverBots.ts` reads `recommendedBot(def)`; before, the Worker
+  sat the Tactician everywhere but Bridge). `BOT_SEARCH=0` still seats the
+  Tactician everywhere for a host on Workers Free (docs/RUNBOOK.md, "Bots
+  and CPU").
+- Tests: `tests/forecasterAnchor.test.ts` (with nothing to gain it plays the
+  Tactician's card at every decision of a hand; it still takes a certain
+  gain), `tests/botStrength.test.ts` (a Forecaster pair beats a Tactician
+  pair at Euchre, both ways round), `tests/server/serverBots.test.ts` (all
+  twenty games), `tests/persistence.test.ts` (the one-time move). The
+  `fixtures whist forecaster` trajectory was re-recorded on purpose.
+
+Lab baselines re-recorded for Whist and Cutthroat Whist, where the stronger
+Forecaster moved its own skill row on purpose (hand-win share 0.500 → 0.658
+and 0.275 → 0.399); no other metric of either game moved.
+
+### A guided first hand in every game
+
+Answer "I'm new" to a game's first question, or press **Guided hand** on its
+intro, and a coach takes the first hand with you (three hands of Wizard, five
+of Romanian Whist, whose first hands are a card or two).
+
+- **At each of your decisions the coach names a move and says why**, on a
+  button just above your cards that makes the move; a card it would play is
+  raised and ruled in the hand. You are never held to it: the hand and the
+  pickers work as always. The move is the game's recommended bot's, asked
+  where the bots think (`useMatch.consult`). The words (`data/coach.ts`) say
+  only what the table shows (who is winning the trick, what you are out of,
+  whether anything left beats a card, how you stand against your bid), so a
+  sentence is true whatever the bot was thinking. Between your turns it says
+  why the last trick went where it did.
+- **A line over the table says what the hand is for**: the game's aim, then
+  what this part of the hand asks of you (the pass, the bid, the auction, the
+  play), from `data/lessons.ts`, one lesson per game. It stays until your
+  first move in that part and then goes, so the table has its whole height
+  for the rest of the hand. The hand's summary adds a sentence on how it was
+  scored. "End lesson", beside the coach, ends it at once.
+- **The lesson is played on a chosen deal** (`data/lessonDeals.ts`, found by
+  `bin/find-lesson-deals.ts`): one where following the coach goes well and
+  the advice meets several different situations. Hands after it are dealt as
+  usual.
+- **A game's recommended bot is the game's own** (`botHints.recommended`,
+  read through `recommendedBot(def)`); the interface's table of them is now
+  derived from the twenty `GameDef`s.
+- The card an invited friend lands on and the pass-the-device screen are
+  loaded when needed, which pays for the lesson's wiring in the main chunk.
+
+Tests: `tests/ui/coach.test.ts` plays every game on six deals with the coach
+in a seat and checks each sentence against the position it is said in (a card
+said to take the trick takes it, one said to be unbeatable is not beaten in
+its suit, "the only card" is the only card), that every game's lesson speaks
+at each kind of decision the game has, and that a lesson survives a reload;
+`tests/ui/coachPanel.test.tsx` covers the coach's button, the marked card, an
+illegal answer from the bot, and the lesson line; `e2e/local.spec.ts` plays the
+start of a guided Hearts hand in a browser.
+
 ## 3.6.0 — 2026-12-11
 
 Decisions get the space, the side column holds still, Ledger speaks in a

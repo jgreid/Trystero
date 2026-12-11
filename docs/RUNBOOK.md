@@ -44,8 +44,8 @@ Overview sidebar.
    send to whoever invited them, an email address opens a pre-filled email to
    it, and `github` opens a GitHub issue (and shows the tester-guide link),
    which works only while the repository is public.
-6. **Deploy.** The next push to `main` deploys staging. A `v*` tag (for this release, `v3.6.0`)
-   deploys production: `git tag v3.6.0 && git push origin v3.6.0`. A tag
+6. **Deploy.** The next push to `main` deploys staging. A `v*` tag (for this release, `v4.0.0`)
+   deploys production: `git tag v4.0.0 && git push origin v4.0.0`. A tag
    pushed before step 4 was skipped; deploy it with Actions → Deploy → Run
    workflow → the tag, target `production`.
 7. **The admin token, per environment, after that environment's first
@@ -70,7 +70,7 @@ over HTTP/2 it drops the `Upgrade` header and the Worker answers 426 instead:
 ```sh
 W=https://trystero-staging.<account>.workers.dev      # or trystero.<account> for production
 UI=https://staging.<project>.pages.dev                # or <project>.pages.dev
-curl -s $W/healthz                                    # {"ok":true,"version":"3.6.0","sha":"<7 chars>","ts":…}
+curl -s $W/healthz                                    # {"ok":true,"version":"4.0.0","sha":"<7 chars>","ts":…}
 curl -si --http1.1 -H "Connection: Upgrade" -H "Upgrade: websocket" \
   -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \
   -H "Origin: https://evil.example" "$W/match/whist/anything/ws?playerId=p" | head -1   # HTTP 403: a foreign origin
@@ -94,7 +94,7 @@ tail open and record each step in its table, and tally weekly
 
 ```sh
 curl -s https://<worker-host>/healthz
-# {"ok":true,"version":"3.6.0","sha":"abc1234","ts":…}
+# {"ok":true,"version":"4.0.0","sha":"abc1234","ts":…}
 ```
 
 `dev` / `unknown` means the Worker was deployed by hand without
@@ -265,29 +265,34 @@ Object (migration `v3`, applied by the first deploy that has it; the
 - The tail shows `league-create` and `league-result` lines with the status.
   There is no admin read route.
 
-## Bridge bots and CPU
+## Bots and CPU
 
-At a Bridge table the Worker's bots are the Strategist, the same search a
-player meets alone: each card solves 20 imagined layouts with DDS (a
-WebAssembly module, `worker/src/dds.wasm`, written from the `bridge-dds`
-package by `bin/extract-dds-wasm.mjs` before every `wrangler dev` and
-`deploy`). Every other game seats the rule-based Tactician, which costs
-nothing to speak of.
+A table on the Worker seats the bot the same game seats for a player alone
+(`botHints.recommended`, `src/server/serverBots.ts`): the Forecaster in every
+game but Bridge, and at Bridge the Strategist, whose every card solves 20
+imagined layouts with DDS (a WebAssembly module, `worker/src/dds.wasm`,
+written from the `bridge-dds` package by `bin/extract-dds-wasm.mjs` before
+every `wrangler dev` and `deploy`).
 
-- **Cost.** A bot card takes 20–250 ms of CPU and a bot's final calls in the
-  auction more (they are checked by simulation); a hand with three bots is a
-  few seconds in all. Workers Paid allows 30 s per message and includes 30
-  million CPU-ms a month, several thousand hands. **Workers Free allows about
-  10 ms per invocation**, so on a Free account a Bridge room with bots is
-  likely to be reset mid-hand with `Exceeded CPU Time Limits` in the
-  dashboard (Workers & Pages → the Worker → Metrics → Errors).
-- **Is the search running?** Each live Bridge room logs `bot-engine` once.
-  `"engine":"dds"` is right. `in-house` or `rules` (written as errors) mean
-  the solver did not load and the bots are playing far below strength.
+- **Cost.** A Forecaster decision plays a fixed number of sampled deals out:
+  a median of 1–17 ms of CPU by game, 5–95 ms at the 95th percentile, and up
+  to about 300 ms for a Ninety-Nine discard (measured on Node, 2026-12-11).
+  A Bridge card takes 20–250 ms and a bot's final calls in the auction more
+  (they are checked by simulation); a hand with three bots is a few seconds
+  in all. Workers Paid allows 30 s per message and includes 30 million CPU-ms
+  a month, several thousand hands. **Workers Free allows about 10 ms per
+  invocation**, so on a Free account a room with bots is likely to be reset
+  mid-hand with `Exceeded CPU Time Limits` in the dashboard (Workers & Pages
+  → the Worker → Metrics → Errors): turn the search off there.
+- **Is the Bridge search running?** Each live Bridge room logs `bot-engine`
+  once. `"engine":"dds"` is right. `in-house` or `rules` (written as errors)
+  mean the solver did not load and the bots are playing far below strength.
 - **Turning it off.** `npx wrangler deploy … --var BOT_SEARCH:0` (or add the
   `--var` to the Deploy workflow's `wrangler deploy` line) seats the
-  Tactician at Bridge too. Tables keep working; the bots give away about six
-  tricks a board there instead of one (`bench/bridge-play-audit.ts`).
+  rule-based Tactician at every game, which costs nothing to speak of.
+  Tables keep working; the bots are the weaker ones of 3.x, and at Bridge
+  give away about six tricks a board instead of one
+  (`bench/bridge-play-audit.ts`).
 
 ## Rolling back
 

@@ -82,6 +82,7 @@ export const sloppySeconds: GameDef = {
     mctsRewardScale: 30,
     negativeScoreShift: 0,
     tacticianStyle: 'suitPointsSecond',
+    recommended: 'forecaster',
   },
 
   rulesText:

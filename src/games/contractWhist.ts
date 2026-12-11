@@ -120,6 +120,7 @@ export const contractWhist: GameDef = {
     mctsRewardScale: PEAK + OH_HELL_EXACT_BONUS,
     negativeScoreShift: 0,
     tacticianStyle: 'trickMaximize',
+    recommended: 'forecaster',
   },
 
   rulesText:

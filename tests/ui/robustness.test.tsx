@@ -190,7 +190,8 @@ describe('App: Welcome and invite entry (E11)', () => {
     window.history.replaceState(null, '', `/#join?${new URLSearchParams({ ws: 'wss://w.example/match/hearts/r1/ws', game: 'hearts', from: 'Jeff' }).toString()}`);
     render(<App />);
     await act(async () => {});
-    const card = screen.getByRole('dialog', { name: 'Join a game of Hearts' });
+    // The card is loaded on demand (4.0: off the solo table's first paint).
+    const card = await screen.findByRole('dialog', { name: 'Join a game of Hearts' });
     expect(card.textContent).toContain('Jeff invited you to');
     expect(window.location.hash).toBe('');
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: '  Ben ' } });
@@ -214,7 +215,7 @@ describe('App: Welcome and invite entry (E11)', () => {
     window.history.replaceState(null, '', `/#join?${new URLSearchParams({ ws: 'wss://w.example/match/whist/r2/ws', game: 'whist' }).toString()}`);
     const { unmount } = render(<App />);
     await act(async () => {});
-    expect(screen.getByRole('dialog', { name: 'Join a game of Whist' }).textContent).toContain('You are invited to');
+    expect((await screen.findByRole('dialog', { name: 'Join a game of Whist' })).textContent).toContain('You are invited to');
     fireEvent.click(screen.getByRole('button', { name: 'not now' }));
     expect(screen.queryByRole('dialog', { name: /Join a game/ })).toBeNull();
     expect(screen.queryByRole('heading', { name: /trystero · remote/i })).toBeNull();

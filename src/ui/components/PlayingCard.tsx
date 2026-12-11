@@ -49,6 +49,8 @@ export interface PlayingCardProps {
   readonly picked?: boolean;
   /** Tap-then-confirm (3.1 redesign): this card is raised, and the next tap plays it. */
   readonly pressed?: boolean;
+  /** The guided hand: the card the coach would play. Ruled thick and raised a little, short of a picked card. */
+  readonly suggested?: boolean;
   readonly dimmed?: boolean;
   readonly size?: CardSize;
   /**
@@ -66,6 +68,7 @@ export function PlayingCard({
   highlighted = false,
   picked,
   pressed,
+  suggested = false,
   dimmed = false,
   size = 'md',
   verb = 'Play',
@@ -180,13 +183,13 @@ export function PlayingCard({
         borderColor,
         boxShadow: isWizard
           ? '0 2px 10px rgba(90,63,140,0.5), 0 0 18px rgba(233,210,122,0.18)'
-          : picked
+          : picked || suggested
             ? '0 0 0 4px var(--t-gold-bright), 0 10px 18px rgba(0,0,0,0.45)'
           : interactive
             ? `${playableGlow}, 0 2px 6px rgba(0,0,0,0.35)`
             : '0 2px 6px rgba(0,0,0,0.35)',
         opacity: dimmed ? 0.35 : 1,
-        transform: picked ? 'translateY(-24%)' : pressed ? 'translateY(-14px)' : highlighted ? 'translateY(-6px)' : 'translateY(0)',
+        transform: picked ? 'translateY(-24%)' : pressed ? 'translateY(-14px)' : suggested ? 'translateY(-10px)' : highlighted ? 'translateY(-6px)' : 'translateY(0)',
       }}
     >
       {/* big centered suit/special glyph */}

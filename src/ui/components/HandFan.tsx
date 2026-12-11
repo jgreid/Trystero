@@ -29,6 +29,8 @@ interface HandFanProps {
    * a second tap on it plays it, a tap on another card raises that one.
    */
   readonly confirm?: boolean;
+  /** The guided hand: the card the coach would play, marked while it may be played. */
+  readonly suggest?: string | null;
 }
 
 const NO_CARDS: readonly Card[] = [];
@@ -42,7 +44,7 @@ export const fanCount = (n: number): CSSProperties => ({ '--t-fan-k': n, ...(n >
 /** Where a hand in two rows breaks so the rows are even (a hand too long for two rows wraps as it will). */
 export const rowBreakAt = (n: number): number => (n > 7 && n <= 14 ? Math.ceil(n / 2) : -1);
 
-export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel, confirm = false }: HandFanProps) {
+export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel, confirm = false, suggest = null }: HandFanProps) {
   // A blind bid still on offer (Spades' blind nil): the viewer has not looked,
   // so the cards stay face down here too (a remote seat is not even sent them).
   const unseen = state.blind?.open[viewerSeat] === true;
@@ -147,6 +149,7 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
             card={card}
             size="table"
             dimmed={dimmed}
+            suggested={legal && suggest === card.id}
             {...(legal && onPlay ? { onClick: tap, ...(confirm ? { pressed: raised === card.id } : {}) } : { disabled: true })}
           />,
         ];

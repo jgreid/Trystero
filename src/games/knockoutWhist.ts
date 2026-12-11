@@ -240,6 +240,7 @@ export const knockoutWhist: GameDef = {
     mctsRewardScale: 7,
     negativeScoreShift: 2,
     tacticianStyle: 'trickMaximize',
+    recommended: 'forecaster',
     seatReward,
   },
 

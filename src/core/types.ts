@@ -979,6 +979,9 @@ export interface AuctionProtocol {
  * `describeBid` and has no system. Read this rather than `def.auction`: the
  * auction alone does not make a game Bridge.
  */
+/** The id of the bot a table of this game seats by default (`BotHints.recommended`). */
+export const recommendedBot = (def: Pick<GameDef, 'botHints'>): 'tactician' | 'forecaster' | 'strategist' => def.botHints.recommended ?? 'tactician';
+
 export function usesBiddingSystems(def: Pick<GameDef, 'auction'>): boolean {
   return def.auction !== undefined && def.auction.describeBid === undefined;
 }
@@ -1186,6 +1189,13 @@ export interface BotHints {
   /** Selects the right Tactician archetype for this game (see bots/styles.ts). */
   readonly tacticianStyle: TacticianStyle;
   /**
+   * The bot that plays this game best at a pace a table can bear, by the
+   * Arena's measurements (lab/bot-experiments.md): the one a table seats
+   * unless told otherwise, alone or with friends, and the one the guided
+   * hand's coach asks. Absent: the Tactician. Read it through `recommendedBot`.
+   */
+  readonly recommended?: 'forecaster' | 'strategist';
+  /**
    * Optional per-seat terminal reward for the search bots (Forecaster /
    * Strategist), overriding the default `handScores[seat]`. Partnership-contract
    * games (Bridge) supply a per-SIDE reward — making the contract vs going down
@@ -1213,13 +1223,6 @@ export interface BotHints {
    * short hand (Pitch), where the bid is most of the skill.
    */
   readonly searchCalls?: boolean;
-  /**
-   * How close two cards' mean rewards must be for the Forecaster to prefer
-   * the steadier one. Default 0.5, in the game's score units: right for
-   * scores in tens or hundreds, far too wide for a game played for four
-   * points a hand (Pitch).
-   */
-  readonly rewardTieBand?: number;
   /**
    * The Random bot's auction: a pass or one of the lowest bids on offer, not
    * any legal call. For a game where a wild bid ends the match (Bid Whist: a

@@ -119,12 +119,10 @@ export const bidWhist: GameDef = {
     negativeScoreShift: BID_WHIST_REWARD_SHIFT,
     seatReward: bidWhistSeatReward,
     tacticianStyle: 'trickMaximize',
+    recommended: 'forecaster',
     auctionStyle: 'bidWhist',
     // The novice bids at random, but only the least it may: a random 7 no trump would end the match.
     randomBidsLow: true,
-    // A book is a point: the Forecaster's default tie band (half a score unit)
-    // would call most cards equal. Measured in lab/bot-experiments.md.
-    rewardTieBand: 0.1,
   },
 
   rulesText:

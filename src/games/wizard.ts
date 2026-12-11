@@ -128,6 +128,7 @@ export const wizard: GameDef = {
     mctsRewardScale: wizardPayoffRange.max - wizardPayoffRange.min,
     negativeScoreShift: -wizardPayoffRange.min,
     tacticianStyle: 'trickMaximize',
+    recommended: 'forecaster',
   },
 
   rulesText:

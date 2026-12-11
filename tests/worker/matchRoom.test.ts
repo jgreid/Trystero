@@ -656,6 +656,69 @@ describe('MatchRoom: leave, abandon and sink parity (wire v3, B3/B9)', () => {
   }, 60_000);
 });
 
+describe('MatchRoom: choosing chairs before the deal (wire v14)', () => {
+  const lastOf = (sock: FakeSocket) => {
+    const msgs = sock.received();
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const m = msgs[i]!;
+      if (m.kind === 'state' || m.kind === 'welcome') return m;
+    }
+    throw new Error('no state seen');
+  };
+  const seatOf = (sock: FakeSocket) => {
+    const w = sock.received().filter((m) => m.kind === 'welcome').at(-1);
+    return w?.kind === 'welcome' ? w.seat : undefined;
+  };
+
+  it('a table two people share waits for one of them to deal, and a restart keeps the chairs chosen', async () => {
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    const ann = await connectAndJoin(room, 'ann', '2');
+    const ben = await connectAndJoin(room, 'ben', '2');
+    expect(lastOf(ben).view).toBeNull();
+    expect(lastOf(ben).seating).toEqual({ full: true, fill: true });
+    expect(seatOf(ben)).toBe(3);
+    // Ben takes the chair opposite Ann: her partner.
+    ben.deliver({ kind: 'sit', playerId: 'ben', seat: 2 });
+    await flush();
+    expect(seatOf(ben)).toBe(2);
+    expect(lastOf(ann).presence).toEqual(['connected', 'bot', 'connected', 'bot']);
+
+    // The record carries the chairs: a new instance restores them, still waiting.
+    const again = newRoom(storage);
+    const ben2 = await connectAndJoin(again, 'ben', '2');
+    expect(seatOf(ben2)).toBe(2);
+    expect(lastOf(ben2).view).toBeNull();
+    expect(lastOf(ben2).seating?.full).toBe(true);
+    ben2.deliver({ kind: 'start', playerId: 'ben' });
+    await flush();
+    expect(lastOf(ben2).view).not.toBeNull();
+    expect(lastOf(ben2).seating).toBeUndefined();
+  });
+
+  it('"deal now" seats a bot in each open chair, and the record keeps the new bots', async () => {
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    const ann = await connectAndJoin(room, 'ann', '0');
+    const ben = await connectAndJoin(room, 'ben', '0');
+    expect(lastOf(ann).seating).toEqual({ full: false, fill: true });
+    ann.deliver({ kind: 'start', playerId: 'ann' });
+    await flush();
+    expect(lastOf(ann).view).not.toBeNull();
+    expect(lastOf(ben).presence).toEqual(['connected', 'connected', 'bot', 'bot']);
+    const record = storage.map.get(ROOM_STORAGE_KEY) as { botIds: string[]; botCount: number };
+    expect(record.botIds).toHaveLength(2);
+    expect(record.botCount).toBe(2);
+  });
+
+  it('one person with bots is dealt at once, as before', async () => {
+    const room = newRoom(new FakeStorage());
+    const solo = await connectAndJoin(room, 'solo', '3');
+    expect(lastOf(solo).view).not.toBeNull();
+    expect(lastOf(solo).seating).toBeUndefined();
+  });
+});
+
 describe('MatchRoom: issued rooms only (D3)', () => {
   it('an upgrade to a room create-match never issued gets 404 and leaves storage empty', async () => {
     const storage = new FakeStorage();

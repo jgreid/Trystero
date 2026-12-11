@@ -24,6 +24,8 @@ interface WelcomeModalProps {
   readonly matchInProgress?: boolean;
   /** `length`: the match length picked on the intro, for a game that offers one there. */
   readonly onBegin: (id: GameId, length?: number) => void;
+  /** Start the game's guided hand (4.0): a coach names a move at each decision and says why. */
+  readonly onLearn?: (id: GameId) => void;
   readonly onOpenRules?: (id: GameId) => void;
   readonly onClose?: () => void;
   /** Create a remote table for `id` with `friends` human seats (E2); absent without a lobby. */
@@ -40,6 +42,7 @@ export function WelcomeModal({
   currentGameId,
   matchInProgress = false,
   onBegin,
+  onLearn,
   onOpenRules,
   onClose,
   onPlayOnline,
@@ -66,6 +69,7 @@ export function WelcomeModal({
           setStage('picker');
         }}
         onBegin={() => onBegin(selected, length)}
+        {...(onLearn ? { onLearn: () => onLearn(selected) } : {})}
         {...(length !== undefined ? { length } : {})}
         onChangeLength={setLength}
         initialFriendsOpen={friends}
