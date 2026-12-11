@@ -300,7 +300,7 @@ a part that was already there:
   (Limelight). A sentence is read, not announced, so prose, the bots'
   remarks and the hand story keep the serif italic;
 - whose turn it is, and a verdict, sit on a lozenge plaque; a seat's letter
-  is an octagonal stud; the seat to play wears a gold cap.
+  is an octagonal stud.
 
 On a phone the header's buttons keep their plain face and the wordmark is
 smaller, so the header and the goal bar stay one row each.

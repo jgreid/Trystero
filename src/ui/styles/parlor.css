@@ -13,15 +13,18 @@
  *     bots' quips keep the serif, since a sentence is read, not announced.
  *   - The turn pill and a verdict: a lozenge, the period's plaque.
  *   - Seat letters (N, W, E, S): an octagonal stud.
- *   - The seat to play: its frame gains a gold cap.
  * Its own sheet, in place before the first render (main.tsx), like the other
  * looks' (looks.css): the entry stylesheet keeps to its budget.
  */
 html:not([data-look]) {
-  /* Every corner is square but a playing card's (a card, face up or down, is `shrink-0` or carries `data-card`). */
-  :is([class*='rounded'], button, input, select, [role='dialog']):not([data-card], [data-card] *, .shrink-0) {
-    border-radius: 0 !important;
-  }
+  /* Every corner is square but a playing card's. The radii are Tailwind's variables, so the rule is three
+     plain selectors: one that matched every rounded thing but a card's insides cost the page ~200 ms of
+     main-thread time over two tricks at a phone's speed (e2e/botWorker.spec.ts). */
+  --radius-sm: 0; --radius-md: 0; --radius-lg: 0; --radius-xl: 0; --radius-2xl: 0;
+  .rounded, .rounded-full:not(.shrink-0) { border-radius: 0 !important; }
+  /* A card, face up or down, is `shrink-0 rounded-md`: it and what is drawn on it keep their corners. */
+  .shrink-0.rounded-md { --radius-sm: 0.25rem; --radius-md: 0.375rem; --radius-lg: 0.5rem; }
+
   /* One rule a frame, in gold. (A second, inner rule was tried and cut the same day: it said nothing the first did not.) */
   .t-goal-bar, .t-felt, [role='dialog'], .t-log-sheet { border-color: var(--t-border-strong) !important; }
   /* Lettering. */
@@ -67,8 +70,8 @@ html:not([data-look]) {
     background: var(--t-gold) !important;
     clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
   }
-  /* The seat to play: a gold cap on its frame. */
-  .t-pod[data-active] { border-top: 4px solid var(--t-gold-bright) !important; }
+  /* The seat to play is marked by the turn frame (play.css), squared here. (A gold cap on the seat was a second mark of the same thing: cut.) */
+  .t-turn { border-radius: 0; }
   /* A phone's dialogs: capitals at the italic's size would not fit the tiles or clear the close button. */
   @media (max-width: 767px) {
     /* The table on a phone has no room to spare: the plaque and the names keep to the width the italic had. */
