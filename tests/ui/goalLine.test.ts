@@ -65,9 +65,9 @@ describe('goalLine', () => {
   });
 
   it('Oh Hell: exact bids, made-it and over', () => {
-    expect(goalLine(input('ohHell', { bids: [2, null, null, null] }, [1, 0, 0, 0])).title).toBe('Bid 2 · have 1 · need 1 more');
-    expect(goalLine(input('ohHell', { bids: [2, null, null, null] }, [2, 0, 0, 0])).title).toBe('Bid 2 · made it exactly, take no more');
-    expect(goalLine(input('ohHell', { bids: [1, null, null, null] }, [3, 0, 0, 0])).title).toBe('Bid 1 · over by 2');
+    expect(goalLine(input('ohHell', { bids: [2, null, null, null] }, [1, 0, 0, 0])).title).toBe('Bid: 2 · have 1 · need 1 more');
+    expect(goalLine(input('ohHell', { bids: [2, null, null, null] }, [2, 0, 0, 0])).title).toBe('Bid: 2 · made it exactly, take no more');
+    expect(goalLine(input('ohHell', { bids: [1, null, null, null] }, [3, 0, 0, 0])).title).toBe('Bid: 1 · over by 2');
   });
 
   it('Hearts: your points, the queen and hearts broken', () => {

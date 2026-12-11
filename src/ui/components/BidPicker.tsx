@@ -10,9 +10,11 @@ interface BidPickerProps {
   readonly hookForbidden: number | null;
   readonly onPick: (bid: number) => void;
   readonly label?: string;
+  /** The bids already made, summed, and the tricks in the hand: the sum is on no seat, and it is what a bid is weighed against. */
+  readonly spoken?: { readonly sum: number; readonly of: number };
 }
 
-export function BidPicker({ maxBid, hookForbidden, onPick, label }: BidPickerProps) {
+export function BidPicker({ maxBid, hookForbidden, onPick, label, spoken }: BidPickerProps) {
   const values: number[] = [];
   for (let v = 0; v <= maxBid; v++) values.push(v);
 
@@ -69,6 +71,11 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label }: BidPickerPro
           );
         })}
       </div>
+      {spoken && (
+        <div className="text-sm" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
+          Bids so far add up to <strong>{spoken.sum}</strong> of {spoken.of} {spoken.of === 1 ? 'trick' : 'tricks'}
+        </div>
+      )}
       {hookForbidden !== null && (
         <div
           className="text-xs italic"

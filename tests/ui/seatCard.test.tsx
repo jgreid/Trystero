@@ -72,8 +72,8 @@ describe('seatCardFacts', () => {
 
   it('shows a bid, and keeps a secret one secret', () => {
     const hand = playing(spades, [], { bids: [3, 0, null, null] } as Partial<HandState>);
-    expect(seatCardFacts(input(spades, hand, 0)).bid).toBe('Bid 3');
-    expect(seatCardFacts(input(spades, hand, 1)).bid).toBe('Bid nil');
+    expect(seatCardFacts(input(spades, hand, 0)).bid).toBe('Bid: 3');
+    expect(seatCardFacts(input(spades, hand, 1)).bid).toBe('Bid: nil');
     expect(seatCardFacts(input(spades, hand, 2)).bid).toBeUndefined();
     expect(seatCardFacts(input(spades, hand, 0, { bidHidden: true })).bid).toBe('Bid hidden');
   });

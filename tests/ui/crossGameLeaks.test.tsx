@@ -147,7 +147,7 @@ describe('"nil" is a Spades bid', () => {
     for (const gameId of ['ohHell', 'wizard', 'ninetyNine'] as const) {
       const g = input(gameId, { bids: [null, 0, null, null] });
       expect(seatStat(g, 1)).toBe('0 of 0');
-      expect(seatCardFacts({ def: g.def, hand: g.hand, seat: 1, viewerSeat: 0, playerNames: NAMES, seats: ['human', 'tactician', 'tactician', 'tactician'], scores: [0, 0, 0, 0], tricksWon: [0, 0, 0, 0] }).bid).toBe('Bid 0');
+      expect(seatCardFacts({ def: g.def, hand: g.hand, seat: 1, viewerSeat: 0, playerNames: NAMES, seats: ['human', 'tactician', 'tactician', 'tactician'], scores: [0, 0, 0, 0], tricksWon: [0, 0, 0, 0] }).bid).toBe('Bid: 0');
     }
     expect(seatStat(input('spades', { bids: [null, 0, null, null] }), 1)).toBe('0 of nil');
   });

@@ -10,6 +10,17 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+### A seat's bid reads "Bid: 0"
+
+Jeff, bidding in Oh Hell: "how do I tell what the previous bids are?" and
+"I'd prefer Bid: 0 ... bid 1 could be interpreted as the first bid". Every
+seat, the seat card and the goal line now say "Bid: 1 · 0 taken" (`BidBadge`,
+`seatCard.ts`, `goalLine.ts`); the buttons that make a bid keep "Bid 1", an
+action. The bid picker adds the one figure no seat carries, "Bids so far add
+up to 2 of 4 tricks" (`BidPicker` prop `spoken`; left out while any bid is
+secret). Tests: `tests/ui/goalLine.test.ts`, `seatCard.test.tsx`,
+`packMap.test.tsx` (wording), `tests/ui/tableShell.test.tsx` (the total).
+
 ### Heavier, larger type
 
 Jeff: "choose heavier weight fonts that are easier to read, and bump fonts up

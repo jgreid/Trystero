@@ -41,6 +41,9 @@ interface PhasePickersProps {
 
 /** The bid picker, the auction box or the trump picker, when it is the viewer's decision. */
 export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, calling, trumpCalling = false, onBid, onCall, onTrumpCall, agreements }: PhasePickersProps) {
+  // The bids made so far, summed: shown with the picker unless some bid is secret (Ninety-Nine).
+  const made = hand.bids.filter((b): b is number => b !== null);
+  const spoken = made.length > 0 && !hand.hiddenBids?.some(Boolean) ? { sum: made.reduce((a, b) => a + b, 0), of: handCountsBySeat(hand)[viewerSeat] } : null;
   return (
     <>
       {trumpCalling && onTrumpCall && (
@@ -75,6 +78,7 @@ export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, call
           hookForbidden={hand.phase.hookForbidden}
           onPick={onBid}
           label={actionLabel(playerNames, viewerSeat, 'Your bid', 'bids')}
+          {...(spoken ? { spoken } : {})}
         />
       )}
     </>

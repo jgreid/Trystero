@@ -5,7 +5,7 @@
 //   tricks == bid → "on-track"  (gold — locked in if no more tricks)
 //   tricks >  bid → "over"      (red — busted: OH = 0, Wizard = -10/extra)
 //
-// Every seat reads the same way, "Bid X · Y taken" (the data deep dive,
+// Every seat reads the same way, "Bid: X · Y taken" (the data deep dive,
 // 2026-12-10: the side seats used to say "Y / X", so one screen gave the same
 // figure in two orders). `compact` only tightens the padding for a side seat.
 
@@ -29,7 +29,7 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
         style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
         {...(hidden ? { 'aria-label': `secret bid, ${tricks} taken`, title: 'Bid laid aside face down' } : {})}
       >
-        {hidden ? `Bid ? · ${tricks} taken` : 'Bidding…'}
+        {hidden ? `Bid: ? · ${tricks} taken` : 'Bidding…'}
       </span>
     );
   }
@@ -60,7 +60,7 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
     background: bg,
     border,
     fontFamily: 'Outfit, sans-serif',
-    // A compact badge sits in a half-width phone pod: no tracking, so "Bid 10 · 0 taken" fits at 18 px.
+    // A compact badge sits in a half-width phone pod: no tracking, so "Bid: 10 · 0 taken" fits at 18 px.
     letterSpacing: variant === 'compact' ? '0' : '0.06em',
   };
 
@@ -69,7 +69,7 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
       className={`inline-flex items-baseline whitespace-nowrap rounded-sm py-0.5 text-base ${variant === 'compact' ? 'gap-1 px-1' : 'gap-1.5 px-2.5'}`}
       style={style}
     >
-      <span className="font-semibold">Bid {bid}</span>
+      <span className="font-semibold">Bid: {bid}</span>
       <span style={{ opacity: 0.5 }}>·</span>
       <span>{tricks} taken{premiumTag}</span>
     </span>
