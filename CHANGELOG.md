@@ -20,6 +20,15 @@ protocol spec and the tester kit. The wire version moved to 14, so the Worker
 and the app go out together: after merging, `git tag v4.0.0 && git push origin
 v4.0.0` deploys both to production.
 
+### The Take back slip clears the trick on a small phone
+
+On an upright phone the slip above the hand covered the foot of East's card
+when it was your turn and the dock carried its "Must follow" line. The side
+cards of the trick now sit a line higher. The phone test that guards this
+(`e2e/mobile.spec.ts`, "take back") measured the slip and the cards across a
+scroll in progress and passed or failed by timing; it now measures at the top
+of the page, at rest.
+
 ### Choose your seat at a table with friends
 
 Before the first deal a table with friends is now a table you arrange.

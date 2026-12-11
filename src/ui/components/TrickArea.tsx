@@ -90,6 +90,7 @@ export function TrickArea({
             // Keyed by the card: each one mounts as it is played, so each one arrives.
             key={play.card.id}
             data-testid="trick-card"
+            data-pos={pos}
             className="absolute transition-all duration-500"
             style={POSITION_STYLE[pos]}
           >
@@ -209,6 +210,7 @@ function ResolvedTrickView({
           <div
             key={play.seat}
             data-testid="trick-card"
+            data-pos={pos}
             className="absolute transition-all duration-500"
             style={{
               ...POSITION_STYLE[pos],
