@@ -201,13 +201,24 @@ These are memory aids. The pack map and the suits shown out of are for
 beginners: the Beginner level shows them; Normal (the default), Expert and the
 scored daily board do not.
 
+**Played cards are not open information** (2026-12-11: "you should only track
+it when the player is asking for the additional help (not 'normal')"). At a
+real table a player may see the trick in front of them and ask to see the
+last one; everything before that is theirs to remember. So only the Beginner
+level tracks cards: the pack map, the suits a seat has shown out of, the list
+of every trick played, and on a seat's card the cards it has played. At
+Normal and Expert, and on the daily board, the column shows the last trick
+alone and a seat's card lists no cards. Anything new that would let a player
+read back what has been played belongs to Beginner, wherever on the screen it
+is put.
+
 ## The Data view (2026-12-11)
 
 What a player studies rather than plays from is not on the table: it waits
 behind the header's **Data** button ("add some of the data elements and views
 to a data tab at the top, that way we can keep the default UI uncluttered").
 The score column keeps what the hand in play needs (the scoreboard, the
-auction, the tricks played); the Data view holds the look back:
+auction, the last trick); the Data view holds the look back:
 the match as a line a side, and the stats or the partnership score sheet. A
 new view of the data goes here first, and earns a place on the table only if
 a hand cannot be played well without it. One kind of data does not go here:

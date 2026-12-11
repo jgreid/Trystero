@@ -230,7 +230,8 @@ test('a laptop window: neither the page nor the log column scrolls as tricks pil
   // A seated player: a table of four bots puts the observation panel in the column too.
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 1440, height: 765 });
-  await startLocal(page, { seed: 5, settings: { gameId: 'whist', botSpeed: 'fast', cardPlay: 'tap' } });
+  // At the Beginner level: the other levels list the last trick alone, which has nothing to fold.
+  await startLocal(page, { seed: 5, settings: { gameId: 'whist', botSpeed: 'fast', cardPlay: 'tap', density: { whist: 'learn' } } });
   const log = page.getByRole('region', { name: 'Tricks so far' });
   const rows = log.locator('tbody tr');
   const legal = page.locator('.t-fan [aria-label^="Play "]:not([aria-disabled="true"])');
@@ -259,7 +260,7 @@ test('the Data view: Stats waits behind the header\u2019s Data button, and the p
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await startLocal(page, { seed: 5, tile: /cutthroat/i, settings: { gameId: 'cutthroatWhist', botSpeed: 'fast', cardPlay: 'tap', targetScore: 60 } });
-  const log = page.getByRole('region', { name: 'Tricks so far' });
+  const log = page.getByRole('region', { name: 'The last trick' });
   const rows = log.locator('tbody tr');
   const legal = page.locator('.t-fan [aria-label^="Play "]:not([aria-disabled="true"])');
   const next = handSummary(page).getByRole('button', { name: /^next hand$/i });
@@ -274,6 +275,9 @@ test('the Data view: Stats waits behind the header\u2019s Data button, and the p
     throw new Error('the hands are still being played');
   }).toPass({ timeout: 200_000, intervals: [150] });
   const column = page.locator('aside.t-log');
+  // Normal lists the last trick alone: the sixth, under its own number.
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Tricks so far' })).toHaveCount(0);
   await expect(column.locator('details.t-stats')).toHaveCount(0);
   await expect(column.getByRole('region', { name: /the pack/i })).toHaveCount(0);
   expect(await column.evaluate((col) => col.scrollHeight - col.clientHeight), 'px the log column scrolls').toBeLessThanOrEqual(1);
@@ -300,7 +304,7 @@ test('the Ledger look: the column fits through a second hand', async ({ page }) 
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 765 });
   await startLocal(page, { seed: 3, tile: /cutthroat/i, settings: { gameId: 'cutthroatWhist', look: 'ledger', botSpeed: 'fast', cardPlay: 'tap', targetScore: 60 } });
-  const rows = page.getByRole('region', { name: 'Tricks so far' }).locator('tbody tr');
+  const rows = page.getByRole('region', { name: 'The last trick' }).locator('tbody tr');
   const legal = page.locator('.t-fan [aria-label^="Play "]:not([aria-disabled="true"])');
   const next = handSummary(page).getByRole('button', { name: /^next hand$/i });
   let hands = 1;

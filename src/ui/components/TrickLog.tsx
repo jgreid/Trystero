@@ -5,6 +5,11 @@
 // instead of leaving it empty; the same cards are on each seat's card.
 // Thirteen rows have to share the column with the scores, so the rows are
 // set small and tight: it is reference, read a row at a time.
+//
+// The whole list is a memory aid, so it is the Beginner level's. Played cards
+// are not open information (2026-12-11): at Normal and Expert, and on the
+// daily board, the list is the last trick alone (`lastOnly`), which is what a
+// player at a real table may ask to see.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { HandState, SeatIndex } from '../../core/types.js';
@@ -15,13 +20,17 @@ interface TrickLogProps {
   readonly playerNames: readonly [string, string, string, string];
   /** The seats at the table (Ninety-Nine leaves seat 3 empty). */
   readonly seats: readonly SeatIndex[];
+  /** The last trick alone: every level but Beginner. */
+  readonly lastOnly?: boolean;
 }
 
 /** The latest tricks always shown while the column is loose (a tight one folds as far as it must). */
 const MIN_SHOWN = 3;
 
-export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
-  const tricks = state.completedTricks;
+export default function TrickLog({ state, playerNames, seats, lastOnly = false }: TrickLogProps) {
+  // The rows on offer, and the number of the first of them.
+  const first = lastOnly ? Math.max(0, state.completedTricks.length - 1) : 0;
+  const tricks = lastOnly ? state.completedTricks.slice(first) : state.completedTricks;
   const ref = useRef<HTMLElement>(null);
   // In the wide log column the list gives way before the column scrolls: the
   // earliest tricks fold into one row ("Tricks 1 to 5: show") and the latest
@@ -127,7 +136,7 @@ export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
   return (
     <section
       ref={ref}
-      aria-label="Tricks so far"
+      aria-label={lastOnly ? 'The last trick' : 'Tricks so far'}
       className="rounded-xl px-3 py-2"
       style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}
     >
@@ -147,13 +156,13 @@ export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
         <tbody>
           {(from > 0 || whole) && (
             <tr>
-              <td colSpan={seats.length + 1}>{link(from === 0 ? 'Show the whole column' : from === 1 ? 'Trick 1: show' : `Tricks 1 to ${from}: show`)}</td>
+              <td colSpan={seats.length + 1}>{link(from === 0 ? 'Show the whole column' : lastOnly ? 'The last trick: show' : from === 1 ? 'Trick 1: show' : `Tricks 1 to ${from}: show`)}</td>
             </tr>
           )}
           {tricks.map((t, i) => i < from ? null : (
-            <tr key={i}>
+            <tr key={first + i}>
               <td className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
-                {i + 1}
+                {first + i + 1}
               </td>
               {seats.map((s) => {
                 const play = t.plays.find((p) => p.seat === s);

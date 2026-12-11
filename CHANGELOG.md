@@ -11,6 +11,18 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Played cards are tracked at the Beginner level only.** Played cards are
+  not open information: at a real table a player sees the trick in front of
+  them and may ask to see the last one. The column's list of every trick
+  played is now the Beginner level's; Normal, Expert and the daily board show
+  the last trick alone (under its own number). A seat's card no longer lists
+  the cards the seat has played or the suits it is out of except at Beginner.
+  The pack map and the seats' shown-out marks were already Beginner's. Tests:
+  `tests/ui/columnFit.test.tsx` (the last trick alone), `tests/ui/tableShell.test.tsx`
+  (the column at both levels), `tests/ui/seatCard.test.tsx` (the card without
+  aids), and `e2e/local.spec.ts` (the Data view test counts one row at Normal;
+  the laptop-window test folds the full list at Beginner).
+
 - **A Data view, opened from the header.** The table keeps what the hand in
   play needs and the rest waits behind a **Data** button at the top: the match
   as a line a side and the stats (or a partnership's score sheet) leave the

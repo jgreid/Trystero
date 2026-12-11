@@ -34,7 +34,7 @@ interface SidebarProps {
   readonly className: string;
   /** Bridge: the partnerships' bidding systems, for the auction's explanations. */
   readonly agreements?: BiddingAgreements;
-  /** Memory aids (the pack map): at the Learn level only; never on the scored daily board. */
+  /** Memory aids (the pack map, every trick played and not the last alone): at the Beginner level only; never on the scored daily board. */
   readonly aids?: boolean;
   /** One scored deal (the daily board): no match score and no hand count, which would say nothing. */
   readonly oneBoard?: boolean;
@@ -137,7 +137,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       />
       )}
       <Suspense fallback={null}>
-        <TrickLog state={hand} playerNames={playerNames} seats={playingSeats(def)} />
+        <TrickLog state={hand} playerNames={playerNames} seats={playingSeats(def)} lastOnly={!aids} />
       </Suspense>
       {children}
     </aside>

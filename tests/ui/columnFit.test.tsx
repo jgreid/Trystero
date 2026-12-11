@@ -80,4 +80,19 @@ describe('the score column makes room', () => {
     expect(screen.getByRole('region', { name: 'Tricks so far' }).querySelectorAll('tbody tr')).toHaveLength(9);
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('every level but Beginner: the list is the last trick alone, under its own number', () => {
+    const { hand } = playing(whist);
+    const trick = (n: number) => ({
+      winner: 0 as const,
+      plays: ([0, 1, 2, 3] as const).map((seat) => ({ seat, card: hand.hands[seat][n]! })),
+    });
+    const state = { ...hand, completedTricks: Array.from({ length: 9 }, (_, i) => trick(i)) } as unknown as HandState;
+    render(<TrickLog state={state} playerNames={NAMES} seats={[0, 1, 2, 3]} lastOnly />);
+    expect(screen.queryByRole('region', { name: 'Tricks so far' })).toBeNull();
+    const rows = screen.getByRole('region', { name: 'The last trick' }).querySelectorAll('tbody tr');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.querySelector('td')!.textContent).toBe('9');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
 });

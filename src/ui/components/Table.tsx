@@ -94,7 +94,7 @@ export interface TableProps {
    * goal bar to its title, pips and turn. Default Play.
    */
   readonly density?: Density;
-  /** Memory aids at the seats (suits shown out of): at the Learn level only; never on the scored daily board. */
+  /** Memory aids at the seats (suits shown out of, and on a seat's card the cards it has played): at the Beginner level only; never on the scored daily board. */
   readonly aids?: boolean;
   /** The match target (points, or hands for a match of so many boards): the goal bar shows the race near the end. */
   readonly target?: number;
@@ -532,6 +532,7 @@ export function Table({
             ...(rivalRecord ? { record: rivalRecord(openSeat) } : {}),
           })}
           onClose={() => setOpenSeat(null)}
+          aids={aids}
           {...(bidCards && bidCards.label(openSeat) !== null
             ? {
                 onBidCard: () => {
