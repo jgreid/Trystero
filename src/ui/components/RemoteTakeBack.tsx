@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import type { SeatIndex, TakeBackStatus } from '../../wire/types.js';
-import { TAKE_BACK_PILL, TAKE_BACK_SLIP, TAKE_BACK_STYLE } from './TakeBackButton.js';
+import { TAKE_BACK_PILL, TAKE_BACK_SLIP, TAKE_BACK_STYLE, takeBackLeft } from './TakeBackButton.js';
 
 type Names = readonly [string, string, string, string];
 
@@ -91,7 +91,7 @@ export function RemoteTakeBack({ status, seat, playerNames, live, onRequest, onA
           className={TAKE_BACK_PILL}
           style={TAKE_BACK_STYLE}
         >
-          Take back · {left} left
+          Take back{takeBackLeft(left)}
         </button>
       </div>
     );

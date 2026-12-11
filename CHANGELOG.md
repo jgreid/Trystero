@@ -10,6 +10,60 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+### Motion that says where things went, one sound, and a sideways phone
+
+Jeff: "do all 3", of the last three open items, and "make sure that we're
+making it the best we can". From the trimmed delight plan ("keep the user
+focused on what matters, minimal distraction and adornment"; "sound off by
+default"):
+
+- **Three movements.** A card just played arrives from the seat that played
+  it (`TrickArea` `.t-play-in`; the card that completes a trick arrives too).
+  The hand closes the gap a played card leaves: each card that stays slides
+  from where it was (`HandFan`, first-last-invert-play on `[data-card]`). The
+  turn mark is one frame on the felt that slides to the seat that is up, and
+  lies along the felt's edge over your hand at your own turn (`Table`
+  `.t-turn`). All under 300 ms, all instant under reduced motion (the system
+  setting or Settings → Visual; `data/motion.ts` for the scripted ones).
+- **One sound.** A soft tick when the turn comes to you (`data/tick.ts`, Web
+  Audio, fetched only when wanted). Off by default; the switch is in Settings
+  → Visual and plays the tick once when turned on. Saved as `sound: true`;
+  anything else stored there loads as off.
+- **A phone held sideways is one screen.** It used to be asked to turn upright
+  (`RotatePrompt`, removed) and scrolled if it carried on. Now the header's
+  buttons share the goal bar's line, the seats flank the trick on one line
+  each, the hand is one row sized to the phone (seventeen cards too), a bid or
+  call is laid over the middle of the felt, and the hand summary fits with its
+  buttons in reach. 844 × 390, 932 × 430 and 667 × 375, all four looks.
+- All of it lives in `styles/play.css`, fetched with the first table and not
+  with the first paint, together with the trick's existing moments.
+
+Tests: `tests/ui/tableMotion.test.tsx` (a card's direction of arrival per
+seat, only the last card of a resolved trick, the slip, the tick's setting and
+switch); `e2e/mobile.spec.ts` "a phone held sideways is one screen".
+
+### The take-back slip stands clear; the last column scrolls go
+
+- **Take back.** With a mouse the slip is as low as the south seat's line it
+  sits beside (34 px, it was 50), so it no longer crowds the bid box in a
+  Bridge auction. On a phone it reads "Take back" (the count stays in its
+  accessible name): the full slip lay over the player's own card just played.
+  Sideways it has a standing place in the top line.
+- **Side column.** A tight column may now fold every trick away, down to the
+  one "Tricks 1 to n: show" line, before it scrolls (it kept two rows, which
+  left Spades in Ledger and Sloppy Seconds 11 to 23 px over on a 1440 × 765
+  window). Pinochle's bid-and-meld panel gives way whole in a tight column:
+  the goal bar states the bid, both melds and the tricks. Measured over two
+  hands at 1440 × 765 with the first-run strip showing: Pinochle (both looks),
+  Spades and Sloppy Seconds 0 px over in play; Hearts and Oh Hell in Ledger 2
+  to 3 px.
+- **Housekeeping.** The hand summary's and the bid card's layout rules moved
+  out of the entry stylesheet into sheets fetched with those dialogs
+  (`styles/summary.css`, `styles/bidcard.css`), and the auction climb's two
+  rules into `play.css`: the entry stylesheet is 10.1 of 10.5 KB (it was at
+  10.50). `WIDE_QUERY` now needs 520 px of height, as the stylesheet's wide
+  layout always did.
+
 ### Ledger: the draughtsman's conventions
 
 Jeff: "review the blueprint style to make sure we've made full use of the

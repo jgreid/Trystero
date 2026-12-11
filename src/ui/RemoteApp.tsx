@@ -647,7 +647,7 @@ interface RemoteBoardProps {
   readonly onRequestTakeBack: () => void;
   readonly onAnswerTakeBack: (accept: boolean) => void;
   /** 3.1 redesign table settings: density for this game and tap-then-confirm. */
-  readonly tableHelp: { readonly density: Density | null; readonly confirm: boolean };
+  readonly tableHelp: { readonly density: Density | null; readonly confirm: boolean; readonly tick: boolean };
 }
 
 function RemoteBoard({
@@ -758,6 +758,7 @@ function RemoteBoard({
             dummyPlay={{ def, enabled: tableFree, onPlay }}
             density={tableHelp.density ?? 'play'}
             aids={showsAids(tableHelp.density)}
+            turnTick={tableHelp.tick && seat !== null}
             {...(remoteDeciding
               ? {
                   decision: (

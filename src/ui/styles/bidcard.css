@@ -1,0 +1,9 @@
+/* A bid card's columns: fetched with the card (BidCardModal). */
+@media (min-width: 700px) {
+  .t-bidcard { columns: 2; column-gap: 28px; }
+  .t-bidcard-dialog { max-width: 60rem; }
+}
+@media (min-width: 1100px) {
+  .t-bidcard { columns: 3; }
+  .t-bidcard-dialog { max-width: 84rem; }
+}

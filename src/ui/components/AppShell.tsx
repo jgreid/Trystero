@@ -4,7 +4,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Announcement } from '../hooks/useTrickAnnouncer.js';
 import { LiveAnnouncer } from './LiveAnnouncer.js';
-import { RotatePrompt } from './RotatePrompt.js';
 import { LogSheetContext } from './logSheet.js';
 
 interface AppShellProps {
@@ -30,7 +29,6 @@ export function AppShell({ header, announcement, banners, children }: AppShellPr
       {header}
       {banners}
       {children}
-      <RotatePrompt />
     </div>
     </LogSheetContext.Provider>
   );

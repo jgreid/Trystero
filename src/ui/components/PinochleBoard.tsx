@@ -35,7 +35,8 @@ export default function PinochleBoard({ state, playerNames, viewerSeat, def }: P
   const teams: readonly (0 | 1)[] = mine === 0 ? [0, 1] : [1, 0];
 
   return (
-    <section className="rounded-xl p-3" style={panel} aria-label="Bid and meld">
+    // Once a bid stands the goal bar states it, both melds and the tricks: a tight column drops the whole panel.
+    <section className={`rounded-xl p-3${contract ? ' t-tight-hide' : ''}`} style={panel} aria-label="Bid and meld">
       <div className={`text-xs font-semibold uppercase${contract ? ' t-tight-hide' : ''}`} style={kicker}>
         {contract ? 'Bid' : state.phase.kind === 'auction' ? 'Bidding' : 'No bid'}
       </div>

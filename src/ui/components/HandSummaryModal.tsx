@@ -4,6 +4,7 @@
 //
 // Port of the Stage 1 artifact.
 
+import '../styles/summary.css';
 import type { HandScoreResult, HandState, MatchState, Partnerships, SeatIndex } from '../../core/types.js';
 import { GAMES } from '../../games/index.js';
 import type { GameId } from '../data/gameCatalog.js';

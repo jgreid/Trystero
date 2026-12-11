@@ -214,6 +214,12 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
               onChangeDensity={(d) => onChange({ ...settings, density: { ...settings.density, [settings.gameId]: d } })}
               cardPlay={settings.cardPlay ?? 'auto'}
               onChangeCardPlay={(cardPlay) => onChange({ ...settings, cardPlay })}
+              sound={settings.sound === true}
+              onChangeSound={(on) => {
+                const { sound: _was, ...rest } = settings;
+                void _was;
+                onChange(on ? { ...rest, sound: true } : rest);
+              }}
               look={settings.look ?? 'parlor'}
               onChangeLook={(look) => {
                 const { look: _old, ...rest } = settings;

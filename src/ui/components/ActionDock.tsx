@@ -150,7 +150,7 @@ export function ActionDock({
         // Kept mounted while the socket is down so a half-made choice (a
         // Hearts pass selection) survives a blip; `inert` makes it
         // non-interactive for mouse and keyboard, and the dimming says why.
-        <div inert={live ? undefined : true} aria-disabled={!live} className={live ? undefined : 'pointer-events-none opacity-60'}>
+        <div inert={live ? undefined : true} aria-disabled={!live} data-pass={passing || undefined} className={`t-dock-tray${live ? '' : ' pointer-events-none opacity-60'}`}>
           {controls}
           {passing && (
             <PassPicker

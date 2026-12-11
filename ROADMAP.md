@@ -72,7 +72,6 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - The table looks (`docs/DESIGN_ETHOS.md`): a light Ledger and a dark Compass (they
   own one palette each and ignore the Night/Light theme); card faces and backs
   of their own; a phone layout per look (a phone gets the style only).
-- A landscape phone layout (today a sideways phone is asked to turn upright).
 - **A seat of your choice at a table with friends.** The host and the first
   friend to join are seated as opponents; partners have to arrange it by who
   joins when.
@@ -82,11 +81,11 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   desktop fits it in one.
 - **Pinochle:** your own meld is not marked in your hand at the showing; a
   remote table says "waiting for the others to pass" where a local one names
-  the seat; on a short laptop screen the bid-and-meld panel pushes the auction
-  ledger below the fold.
+  the seat.
 - The daily board's field takes 15 to 25 seconds to play its nine tables on a
   phone, behind the result card.
-- Sounds.
+- On the smallest sideways phones (667 px wide) a long goal sentence is cut
+  short with an ellipsis; the scores sheet has it in full.
 - Scripted teaching hands for the Beginner level.
 - Per-match wins in the tournament harness's summary (it reports per hand).
 

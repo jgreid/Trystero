@@ -3,7 +3,7 @@
 // game" / "settings"; remote adds its status pill, session actions and
 // "back to local", under the title "Trystero · Remote".
 
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useLogSheet } from './logSheet.js';
 import { PostHorn } from './PostHorn.js';
 
@@ -22,6 +22,15 @@ interface HeaderProps {
 
 export function Header({ gameName, title = 'Trystero', sheet, children }: HeaderProps) {
   const logSheet = useLogSheet();
+  // How wide the buttons are: on a phone held sideways they share the goal bar's line, which leaves them this room (play.css).
+  const buttons = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = buttons.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--t-head-w', `${el.offsetWidth}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
     <header
       className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b pb-2 sm:mb-4"
@@ -45,7 +54,7 @@ export function Header({ gameName, title = 'Trystero', sheet, children }: Header
           </span>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <div ref={buttons} className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         {children}
         {/* Below lg the log column folds into a sheet (TableLayout); this opens it. */}
         {logSheet.hasLog && (

@@ -20,6 +20,17 @@ const POSITION_STYLE: Record<'south' | 'west' | 'north' | 'east', React.CSSPrope
   east: { right: 'max(12px, 50% - var(--t-reach, 200px))', top: '50%', transform: 'translateY(-50%)' },
 };
 
+/**
+ * Where a card just played comes from: its seat (play.css `.t-play-in`). The
+ * viewer's own comes the furthest, up from the hand.
+ */
+const FROM: Readonly<Record<SeatPosition, CSSProperties>> = {
+  south: { '--from-x': '0px', '--from-y': '120px' } as CSSProperties,
+  north: { '--from-x': '0px', '--from-y': '-70px' } as CSSProperties,
+  west: { '--from-x': '-90px', '--from-y': '0px' } as CSSProperties,
+  east: { '--from-x': '90px', '--from-y': '0px' } as CSSProperties,
+};
+
 interface TrickAreaProps {
   readonly trick: ActiveTrick;
   readonly trumpSuit: Suit | null;
@@ -76,12 +87,15 @@ export function TrickArea({
         const isWinning = winning === play.seat && plays.length > 1;
         return (
           <div
-            key={play.seat}
+            // Keyed by the card: each one mounts as it is played, so each one arrives.
+            key={play.card.id}
             data-testid="trick-card"
             className="absolute transition-all duration-500"
             style={POSITION_STYLE[pos]}
           >
-            <PlayingCard card={play.card} size="table" highlighted={isWinning} />
+            <div className="t-play-in mx-auto w-fit" style={FROM[pos]}>
+              <PlayingCard card={play.card} size="table" highlighted={isWinning} />
+            </div>
             <div className="mt-1.5 text-center" style={{ fontFamily: 'Outfit, sans-serif' }}>
               {isWinning && (
                 <div className="text-xs font-semibold" style={{ color: 'var(--t-gold-bright)' }}>
@@ -178,6 +192,7 @@ function ResolvedTrickView({
   // the end of the hold every card slides toward the winner's seat (theme.css
   // .t-trick-win / .t-trick-scoop; reduced motion makes both instant).
   const toward = SCOOP[seatPositionOf(resolved.winner, viewerSeat, players)];
+  const last = resolved.plays[resolved.plays.length - 1];
   // Who took the trick, and why, is said under the winning card. It used to be
   // a headline across the top of the felt, where the north card covered its
   // middle in every four-player game (smoke test 2026-12-08); the cards leave
@@ -203,9 +218,13 @@ function ResolvedTrickView({
               opacity: isWinner ? 1 : 0.78,
             }}
           >
-            <div className="t-trick-scoop" style={{ '--scoop-x': toward.x, '--scoop-y': toward.y } as CSSProperties}>
-              <div className={isWinner ? 't-trick-win' : undefined}>
-                <PlayingCard card={play.card} size="table" highlighted={isWinner} />
+            {/* As wide as the card: a "Wins" label wider than it is centred under it, not hung to its right. */}
+            <div className="t-trick-scoop mx-auto w-fit" style={{ '--scoop-x': toward.x, '--scoop-y': toward.y } as CSSProperties}>
+              {/* The trick resolves as its last card lands (the engine does both at once): that card still arrives. */}
+              <div className={play === last ? 't-play-in' : undefined} style={play === last ? FROM[pos] : undefined}>
+                <div className={isWinner ? 't-trick-win' : undefined}>
+                  <PlayingCard card={play.card} size="table" highlighted={isWinner} />
+                </div>
               </div>
             </div>
             <div className="mt-1.5 text-center" style={{ fontFamily: 'Outfit, sans-serif' }}>

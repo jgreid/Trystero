@@ -154,6 +154,7 @@ export function PlayingCard({
 
   return (
     <div
+      data-card={card.id}
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}
       aria-label={interactive ? `${verb} ${cornerLabel}${centerSym}` : undefined}

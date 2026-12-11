@@ -7,8 +7,8 @@
 //   - a fan card is a ≥ 44 px tap target;
 //   - the Settings modal fits the screen on every tab;
 //   - the trick area and the fan are on screen together (R16);
-//   - a phone held sideways gets the phone layout, with the whole trick
-//     above the fan (R15);
+//   - a phone held sideways is one screen: the whole trick above a one-row
+//     hand, nothing scrolling (R15, the 2026-12-11 sideways table);
 //   - the log (scores, history) is a bottom sheet behind the header's
 //     "Scores" button, not panels stacked under the hand (4.0);
 //   - cards play tap-then-confirm on a touch screen (4.0 card-play setting);
@@ -78,6 +78,8 @@ async function fullTrickBoxes(page: Page): Promise<Box[]> {
     } catch {
       continue; // the trick was still open behind us; play again
     }
+    // At rest: the card that completed the trick arrives from its seat (play.css `t-play-in`, 240 ms).
+    await page.waitForFunction(() => !document.getAnimations().some((a) => (a as CSSAnimation).animationName === 't-play-in'));
     const boxes: Box[] = [];
     for (const el of await trickCards.all()) {
       // The card itself, not its "led"/"wins" label.
@@ -277,35 +279,30 @@ test.describe('phone layout', () => {
     expect(fanBox.y + fanBox.height).toBeLessThanOrEqual(viewport.height + 1);
   });
 
-  test('a phone held sideways gets the phone layout too (844 × 390)', async ({ page }) => {
-    // Wider than the tablet breakpoint, but with no room for the three-column
-    // felt and a fan below it: the height query keeps the stacked layout (R15).
+  test('a phone held sideways is one screen (844 × 390)', async ({ page }) => {
+    // The sideways table (play.css): the header's buttons share the goal bar's
+    // line, the seats flank the trick, the hand is one row along the bottom,
+    // and nothing scrolls. (It used to ask the player to turn the phone upright.)
     await page.setViewportSize({ width: 844, height: 390 });
     await openFresh(page);
-    // Portrait first (4.0): a phone on its side is asked to turn upright, and
-    // can carry on sideways.
-    const rotate = page.getByRole('dialog', { name: 'Turn your phone upright' });
-    await expect(rotate).toBeVisible();
-    await rotate.getByRole('button', { name: 'Play sideways anyway' }).click();
-    await expect(rotate).not.toBeVisible();
     await startWhist(page);
     await noHorizontalScroll(page, 'landscape table');
     const fan = page.getByRole('group', { name: /Your hand: 13 cards/ });
     await expect(fan).toBeVisible();
+    // The lazy stylesheet has arrived once the felt takes the sideways grid.
+    const felt = page.locator('.t-felt').first();
+    await expect.poll(() => felt.evaluate((el) => getComputedStyle(el).gridTemplateAreas)).toMatch(/"north trick east" "west trick south"/);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), 'the page does not scroll').toBeLessThanOrEqual(0);
     const fanBox = (await fan.boundingBox())!;
     expect(fanBox.y + fanBox.height).toBeLessThanOrEqual(390 + 1);
-    // The phone layout, not the desktop felt: the fan is docked, the felt has
-    // no 420 px floor, and the side panels flank the trick area so that it
-    // fits above the fan in the height that is left.
-    const dock = page.locator('.t-fan-dock').first();
-    expect(await dock.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
-    const felt = page.locator('.t-felt').first();
-    const grid = await felt.evaluate((el) => ({
-      minHeight: getComputedStyle(el).minHeight,
-      areas: getComputedStyle(el).gridTemplateAreas,
-    }));
-    expect(grid.minHeight).toBe('0px');
-    expect(grid.areas).toMatch(/"north trick east"/);
+    // Thirteen cards in one row.
+    const tops = await fan.locator('[data-card]').evaluateAll((els) => [...new Set(els.map((el) => Math.round(el.getBoundingClientRect().top)))]);
+    expect(tops).toHaveLength(1);
+    // The header's buttons and the goal bar share the top line without touching.
+    const goal = (await page.getByTestId('goal-bar').boundingBox())!;
+    const games = (await page.getByRole('button', { name: /^(Change game|Games)$/ }).boundingBox())!;
+    expect(goal.x + goal.width).toBeLessThanOrEqual(games.x);
+    expect(Math.abs(goal.y - games.y)).toBeLessThan(12);
     // Every card of the trick, not only the led one, is above the fan: play
     // until a trick is complete and check all four.
     const boxes = await fullTrickBoxes(page);

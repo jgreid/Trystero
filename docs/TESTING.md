@@ -26,8 +26,8 @@ to him.
 layout emulated with iPhone metrics), so reports from **iPhone Safari**,
 Android Chrome, desktop Safari and Firefox, and a messaging app's built-in
 browser are the most valuable. Write the browser and OS version in every
-report. The layout switches to phone mode below tablet width and when a phone
-is held sideways.
+report. The layout switches to phone mode below tablet width; a phone held
+sideways has a one-screen table of its own.
 
 ## What to expect
 
@@ -105,7 +105,7 @@ number.
 | 6 | Settings → Bots → South = `strategist`, **Show bot reasoning** on. | The reasoning panel updates each turn. |
 | 7 | Hearts, **Show speech bubbles** on (Settings → Bots). | Bot lines fire on plays, the pass and the Q♠. |
 | 8 | Keyboard only: Tab to the hand, Enter or Space to play; a screen reader on if you have one; Settings → Visual → reduced motion. | A whole hand is playable without a mouse; tricks are announced; nothing animates with reduced motion on. |
-| 9 | On a phone, portrait and sideways. | No sideways scrolling anywhere; the fan stays in reach; one tap plays a card and a quick second tap never zooms the page. |
+| 9 | On a phone, portrait and sideways. | No sideways scrolling anywhere; held sideways the whole table is one screen (the header's buttons beside the goal line, the hand in one row) and nothing scrolls; the fan stays in reach; one tap plays a card and a quick second tap never zooms the page. |
 
 | Date | Build | Device / browser | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|

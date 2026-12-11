@@ -7,6 +7,7 @@
 // and is saved in this browser with the rest of their settings. Loaded lazily:
 // nothing here is on the first-paint path.
 
+import '../styles/bidcard.css';
 import { useEffect, useState } from 'react';
 import type { BiddingSystemId } from '../../core/types.js';
 import { backdropClose, useDialog } from '../hooks/useDialog.js';

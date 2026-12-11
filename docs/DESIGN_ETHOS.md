@@ -116,6 +116,44 @@ apart, structure wins on the table and voice wins in the words.
 9. Chrome gets one line. A first-run prompt gets one line and then leaves.
 10. The deep dive is always one glance or one click away, and never on top of
     the cards.
+11. Use all the space, but never make a view to have somewhere to put
+    something. Spare room goes to bigger cards and bigger type. If an idea
+    needs a new panel to live in, the idea goes.
+12. Cards read as cards: card red and black on a card-white face, in every
+    look. A look may change the table, never the pack.
+13. The players are mostly older, with tired eyes, playing many hands against
+    bots: type is heavy (500 for text, 700 to 800 for figures) and as large as
+    the screen allows. When type and a panel compete, the panel folds.
+14. Some scrolling is fine at the edges (a long rules page, a very short
+    window); a standard game on a standard screen has none.
+
+## What moves, and the one sound (2026-12-11)
+
+Motion says where something went. It never decorates, and there are four
+movements only (`styles/play.css`, `HandFan`, `Table`):
+
+- a card arrives from the seat that played it, so who played it is read from
+  where it came from;
+- the hand closes the gap the card left, so the eye keeps its place in the
+  hand;
+- the turn mark, one frame, slides to the seat that is up (at your own turn it
+  lies along the felt's edge over your hand, which lights);
+- a finished trick goes to the seat that won it.
+
+Each is under 300 ms and all are instant under reduced motion. Nothing is
+dealt in a sweep, no score bar grows, no seat pulses. The table makes one
+sound, a soft tick when the turn comes to you, and only if the player turns it
+on (Settings → Visual).
+
+## A phone held sideways (2026-12-11)
+
+Rule 1 holds there too: one screen, no scrolling. A sideways phone has about
+390 px of height, so every row is spent once. The page header gives up its row
+(its buttons stand at the right end of the goal line, with a standing place
+for the take-back slip beside them); the seats flank the trick, each on one
+line; the hand is one row along the bottom, sized to fit; a decision that is
+not the hand itself is laid over the middle of the felt, where the trick is
+not yet.
 
 ## Each thing once (the 2026-12-10 clutter pass)
 

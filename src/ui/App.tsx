@@ -748,6 +748,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             {...(deciding && wide ? { decision: phasePickersEl() } : {})}
             density={density ?? 'play'}
             aids={showsAids(density)}
+            turnTick={settings.sound === true && settings.seats[viewerSeat] === 'human'}
             {...(usesBiddingSystems(def) ? { bidCards: { label: (s: SeatIndex) => seatCardLabel(seatCardCtx, s), open: setCardSeat } } : {})}
           />
         }

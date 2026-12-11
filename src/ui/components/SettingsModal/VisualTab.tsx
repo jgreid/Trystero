@@ -47,6 +47,8 @@ export function VisualTab({
   onChangeCardPlay,
   look,
   onChangeLook,
+  sound,
+  onChangeSound,
 }: {
   readonly theme: Theme;
   readonly reducedMotion: boolean;
@@ -58,6 +60,8 @@ export function VisualTab({
   readonly onChangeCardPlay: (c: CardPlay) => void;
   readonly look: Look;
   readonly onChangeLook: (l: Look) => void;
+  readonly sound: boolean;
+  readonly onChangeSound: (v: boolean) => void;
 }) {
   return (
     <div className="space-y-4">
@@ -75,6 +79,15 @@ export function VisualTab({
         Ledger: paper, ink, one red. Compass: Bauhaus primaries. Theatre: baize and brass. Each has its own colours.
       </p>
       <Toggle label="Reduce motion" value={reducedMotion} onChange={onChangeReducedMotion} />
+      {/* The table's one sound. Turning it on plays it once, so the player hears what they chose. */}
+      <Toggle
+        label="A soft tick when it is your turn"
+        value={sound}
+        onChange={(v) => {
+          onChangeSound(v);
+          if (v) void import('../../data/tick.js').then((m) => m.tick());
+        }}
+      />
       <Row label="Table help (this game)" hint="Beginner adds a card count: the cards played and still out, and who has shown out of a suit.">
         <Choice
           options={[['learn', 'Beginner'], ['play', 'Normal'], ['expert', 'Expert']]}
