@@ -608,6 +608,9 @@ body {
    (so the wide column leaves them out), and what the goal bar says the column
    does not repeat. A phone's score sheet (.t-log-sheet) shows the lot. */
 .t-score-tag, .t-col-bid, .t-log :is(.t-at-seat, .t-in-bar, .t-all-at-seat) { display: none; }
+/* With its rows at the seats, a points panel is the match totals alone: no rule above them. */
+.t-log .t-all-at-seat ~ .t-col-score { margin-top: 0; border-top: 0; padding-top: 0; }
+.t-log[data-tight] .t-tight-hide { display: none; }
 
 /* Drawn only by the looks that ask for it (looks.css). */
 .t-spark, .t-suit-gap, .t-row-break { display: none; }

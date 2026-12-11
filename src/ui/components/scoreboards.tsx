@@ -46,7 +46,9 @@ export function SuitsBoard({ state, playerNames, cumulativeScores }: BoardProps)
         boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
       }}
     >
-      <BoardHeader title="suit standings" />
+      <div className="t-tight-hide">
+        <BoardHeader title="suit standings" />
+      </div>
       <div className="mb-1 grid grid-cols-[32px_1fr_1fr_1fr_1fr] gap-1 px-0.5">
         <div />
         {seats.map((s) => (
@@ -81,7 +83,7 @@ export function SuitsBoard({ state, playerNames, cumulativeScores }: BoardProps)
                 <span
                   className="leading-none"
                   style={{
-                    fontSize: '1.7rem',
+                    fontSize: '1.3rem',
                     color: IS_RED[suit] ? 'var(--t-red)' : isTrump ? 'var(--t-gold-bright)' : 'var(--t-text)',
                     opacity: isOut ? 0.4 : 1,
                     textShadow: '0 1px 2px rgba(0,0,0,0.4)',
@@ -114,7 +116,7 @@ export function SuitsBoard({ state, playerNames, cumulativeScores }: BoardProps)
                   <div
                     key={s}
                     className="text-center"
-                    style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '1.4rem', lineHeight: 1.05 }}
+                    style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '1.2rem', lineHeight: 1.05 }}
                   >
                     <span
                       style={{
@@ -132,7 +134,7 @@ export function SuitsBoard({ state, playerNames, cumulativeScores }: BoardProps)
           );
         })}
       </div>
-      <CumulativeFooter playerNames={playerNames} scores={cumulativeScores} />
+      <CumulativeFooter playerNames={playerNames} scores={cumulativeScores} under />
     </div>
   );
 }
@@ -143,7 +145,7 @@ export function SuitPulse({ state }: { readonly state: HandState }) {
   const trickPlays = state.phase.kind === 'playing' ? state.phase.trick.plays : [];
   return (
     <div
-      className="mt-2 rounded-xl p-2"
+      className="t-tight-hide mt-2 rounded-xl p-2"
       style={{
         background: 'var(--t-panel)',
         border: '1px solid var(--t-border-mid)',
@@ -261,6 +263,9 @@ export function HeartsBoard({
         boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
       }}
     >
+      {/* Each seat already says its points for the hand, so the wide column leaves these rows
+          out (t-all-at-seat); the phone's score sheet and Ledger, whose seats carry no figures, keep them. */}
+      <div className="t-all-at-seat">
       <div
         className="mb-1 flex items-baseline justify-between border-b pb-1"
         style={{ borderColor: 'var(--t-border-mid)' }}
@@ -347,6 +352,7 @@ export function HeartsBoard({
           );
         })}
       </div>
+      </div>
       {possibleMoon && stats[concentratorIdx]!.points >= 20 && (
         <div
           className="mt-1.5 border-t pt-1.5 text-center text-xs uppercase tracking-widest"
@@ -387,7 +393,10 @@ function CumulativeFooter({
   playerNames,
   scores,
   seats = [0, 1, 2, 3],
+  under = false,
 }: {
+  /** The totals sit under a table whose columns are the seats: one row on its grid, the names not said twice. */
+  readonly under?: boolean;
   readonly playerNames: readonly [string, string, string, string];
   readonly scores: readonly [number, number, number, number];
   /** The seats at the table (three for Black Maria); absent: all four. */
@@ -395,16 +404,17 @@ function CumulativeFooter({
 }) {
   return (
     <div
-      className="t-col-score mt-2 grid grid-cols-4 gap-2 border-t pt-2 text-xs uppercase tracking-widest"
+      className={`t-col-score grid border-t text-xs uppercase tracking-widest ${under ? 'mt-1 grid-cols-[32px_1fr_1fr_1fr_1fr] items-baseline gap-1 px-0.5 pt-1' : 'mt-2 grid-cols-4 gap-2 pt-2'}`}
       style={{
         borderColor: 'var(--t-border-soft)',
         color: 'var(--t-text-muted)',
-        ...(seats.length === 4 ? {} : { gridTemplateColumns: `repeat(${seats.length}, minmax(0, 1fr))` }),
+        ...(seats.length === 4 || under ? {} : { gridTemplateColumns: `repeat(${seats.length}, minmax(0, 1fr))` }),
       }}
     >
+      {under && <div className="whitespace-nowrap">Match</div>}
       {seats.map((s) => (
         <div key={s} className="text-center">
-          <div style={{ color: 'var(--t-text-muted)' }}>{playerNames[s].slice(0, 4)}</div>
+          <div className={under ? 'sr-only' : undefined} style={{ color: 'var(--t-text-muted)' }}>{playerNames[s].slice(0, 4)}</div>
           <div
             className="mt-0.5"
             style={{

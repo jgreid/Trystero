@@ -121,6 +121,10 @@ Rule 7 was applied to every screen. What it settled:
 - **The turn** is said by the goal bar and shown by the lit seat. The felt
   does not say it again, and the lit seat has no second mark.
 - **Trump** is the goal bar's. The score column names only a turned card.
+- **The score column does not scroll.** The trick list folds its earliest
+  rows first; then a tight column (`data-tight`) drops the parts tagged
+  `t-tight-hide`, each of which the table says elsewhere, with one link to
+  bring them back. A new panel either fits or carries the tag.
 - **A seat** carries its name, the dealer's mark and its one number. Not the
   cards it holds (the same at every seat), and not its own share of tricks
   where partners count together (the side's count is on the goal bar).

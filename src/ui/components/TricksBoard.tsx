@@ -42,25 +42,29 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
   return (
     <div
       // With its figures at the seats and the score on the pad, only names are left: the panel stands down where the seats speak.
-      className={`t-scores rounded-xl p-3${atSeats && !score ? ' t-all-at-seat' : ''}`}
+      // Partners count together on the goal bar: each seat's share is the first panel a tight column drops (TrickLog).
+      className={`t-scores rounded-xl px-3 py-2${atSeats && !score ? ' t-all-at-seat' : ''}${!atSeats && !score ? ' t-tight-hide' : ''}`}
       style={{
         background: 'var(--t-panel)',
         border: '1px solid rgba(201,169,97,0.28)',
         boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
       }}
     >
-      {state.trump.flippedCard && (
-        <div className="mb-1 text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
-          Turned card {rankLabel(state.trump.flippedCard)}
-          <span style={{ color: IS_RED[state.trump.flippedCard.suit] ? 'var(--t-red)' : 'var(--t-text)' }}>{SUIT_SYM[state.trump.flippedCard.suit]}</span>
-        </div>
-      )}
       {/* One row a seat: tricks this hand (the number that matters now) and the
           match score, each under its own heading so a bare number is never a guess. */}
       <table className="w-full text-sm" style={{ fontFamily: 'Outfit, sans-serif' }}>
         <thead>
           <tr className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
-            <th className="text-left font-normal"><span className="sr-only">Player</span></th>
+            <th className="text-left font-normal">
+              <span className="sr-only">Player</span>
+              {/* Trump is the goal bar's; a turned card is named here, on the headings' line. */}
+              {state.trump.flippedCard && (
+                <>
+                  Turned card {rankLabel(state.trump.flippedCard)}
+                  <span style={{ color: IS_RED[state.trump.flippedCard.suit] ? 'var(--t-red)' : 'var(--t-text)' }}>{SUIT_SYM[state.trump.flippedCard.suit]}</span>
+                </>
+              )}
+            </th>
             {bids && <th className={`t-col-bid px-2 text-right font-normal${dup}`}>Bid</th>}
             <th className={`px-2 text-right font-normal${dup}`}>Tricks</th>
             {score && <th className="t-col-score text-right font-normal">Score</th>}
@@ -70,7 +74,7 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
           {seats.map((seat) => (
             <tr key={seat}>
               <td
-                className="py-0.5 text-lg"
+                className="leading-tight"
                 style={{
                   fontFamily: 'Cormorant Garamond, serif',
                   fontStyle: 'italic',
@@ -79,8 +83,8 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
               >
                 {playerNames[seat]}
               </td>
-              {bids && <td className={`t-col-bid px-2 text-right text-lg${dup}`}>{bidOf(seat)}</td>}
-              <td className={`px-2 text-right text-lg font-bold${dup}`} style={{ color: tricks[seat] > 0 ? 'var(--t-gold-bright)' : 'var(--t-text)' }}>
+              {bids && <td className={`t-col-bid px-2 text-right leading-tight${dup}`}>{bidOf(seat)}</td>}
+              <td className={`px-2 text-right font-bold leading-tight${dup}`} style={{ color: tricks[seat] > 0 ? 'var(--t-gold-bright)' : 'var(--t-text)' }}>
                 {/* One mark a trick: the hand's standing reads as four bars, not four digits. */}
                 <span aria-hidden="true" className="mr-2 inline-flex gap-0.5 align-middle">
                   {Array.from({ length: tricks[seat] }, (_, i) => (

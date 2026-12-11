@@ -220,16 +220,32 @@ test('observation mode: Run 10 plays a tournament and the summary reports 10 han
 
 // ─── 3b. The page holds still as the trick list grows ─────────────────────
 
-test('a laptop window: the page does not grow as tricks pile up in the log column', async ({ page }) => {
+test('a laptop window: neither the page nor the log column scrolls as tricks pile up', async ({ page }) => {
   // The trick list's screen-reader labels are absolutely placed; before the log
   // column contained them, each row scrolled out of the column lengthened the
   // page, so a Chrome window scrolled by a few pixels more with every trick.
-  test.setTimeout(120_000);
+  // The column itself gives way too: the earliest tricks fold into one row and
+  // the parts the table already says stand down, before a scroll bar appears.
+  // A seated player: a table of four bots puts the observation panel in the column too.
+  test.setTimeout(150_000);
   await page.setViewportSize({ width: 1440, height: 765 });
-  await startLocal(page, { seed: 5, settings: { gameId: 'whist', seats: ALL_BOTS, botSpeed: 'fast' } });
-  await expect(page.getByRole('region', { name: 'Tricks so far' }).locator('tbody tr')).toHaveCount(12, { timeout: 90_000 });
-  const over = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-  expect(over, 'px the page runs past the window').toBeLessThanOrEqual(0);
+  await startLocal(page, { seed: 5, settings: { gameId: 'whist', botSpeed: 'fast', cardPlay: 'tap' } });
+  const log = page.getByRole('region', { name: 'Tricks so far' });
+  const rows = log.locator('tbody tr');
+  const legal = page.locator('.t-fan [aria-label^="Play "]:not([aria-disabled="true"])');
+  // Play any legal card on each turn until the twelfth trick is in the list.
+  await expect(async () => {
+    if ((await rows.count()) > 0 && (await rows.last().locator('td').first().textContent()) === '12') return;
+    if ((await legal.count()) > 0) await legal.first().click({ timeout: 1_000 }).catch(() => {});
+    throw new Error('the hand is still being played');
+  }).toPass({ timeout: 120_000, intervals: [150] });
+  await expect(log.getByRole('button', { name: /^Tricks 1 to \d+: show$/ })).toBeVisible();
+  const over = await page.evaluate(() => {
+    const col = document.querySelector('aside.t-log')!;
+    return { page: document.documentElement.scrollHeight - window.innerHeight, column: col.scrollHeight - col.clientHeight };
+  });
+  expect(over.page, 'px the page runs past the window').toBeLessThanOrEqual(0);
+  expect(over.column, 'px the log column scrolls').toBeLessThanOrEqual(1);
 });
 
 // ─── 4. Replay viewer ──────────────────────────────────────────────────────

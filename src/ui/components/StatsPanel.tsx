@@ -66,7 +66,7 @@ export function StatsPanel({
   const maxWins = Math.max(...wins);
   const bestAvg = lowScoreWins ? Math.min(...avgs) : Math.max(...avgs);
 
-  const COLS = `grid ${seats.length === 3 ? 'grid-cols-[38px_1fr_1fr_1fr]' : 'grid-cols-[38px_1fr_1fr_1fr_1fr]'} items-baseline gap-1`;
+  const COLS = `grid ${seats.length === 3 ? 'grid-cols-[3.2rem_1fr_1fr_1fr]' : 'grid-cols-[3.2rem_1fr_1fr_1fr_1fr]'} items-baseline gap-1`;
   const rowLabel = (text: string) => (
     <div
       className="text-xs uppercase tracking-widest"
@@ -77,28 +77,26 @@ export function StatsPanel({
   );
 
   return (
-    <div
-      className="rounded-xl p-2.5"
+    // Folded until asked for: the match score stands above it, and how often each seat has won
+    // is a look back, not something the hand in play needs (it also cost the column a scroll bar).
+    <details
+      className="rounded-xl px-2.5"
       style={{
         background: 'var(--t-panel-soft)',
         border: '1px solid var(--t-border-mid)',
-        boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
       }}
     >
-      <div
-        className="mb-1.5 flex items-center justify-between border-b pb-1.5"
-        style={{ borderColor: 'var(--t-border-mid)' }}
+      <summary
+        className="flex min-h-9 cursor-pointer items-center text-sm font-semibold uppercase tracking-widest"
+        style={{ color: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif' }}
       >
-        <div
-          className="text-sm font-semibold uppercase tracking-widest"
-          style={{ color: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif' }}
-        >
-          stats · {N} {N === 1 ? 'hand' : 'hands'}
-        </div>
+        stats · {N} {N === 1 ? 'hand' : 'hands'}
+      </summary>
+      <div className="mb-1.5 flex justify-end border-b" style={{ borderColor: 'var(--t-border-mid)' }}>
         <button
           type="button"
           onClick={onReset}
-          className="t-hover-text -my-3 min-h-11 px-2 text-xs uppercase tracking-widest transition-colors"
+          className="t-hover-text min-h-9 px-2 text-xs uppercase tracking-widest transition-colors"
           style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
         >
           reset
@@ -140,7 +138,7 @@ export function StatsPanel({
             >
               <span style={{ fontSize: '1rem' }}>{w}</span>
               <span className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
-                {' '}· {Math.round((w / N) * 100)}%
+                {' '}{Math.round((w / N) * 100)}%
               </span>
             </div>
           );
@@ -203,7 +201,7 @@ export function StatsPanel({
           })}
         </div>
       </div>
-    </div>
+    </details>
   );
 }
 

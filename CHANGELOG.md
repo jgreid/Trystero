@@ -10,6 +10,47 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+### The side column fits without a scroll bar
+
+Jeff, on a Hearts table: "a slight layout change and there would be no need
+for the right hand scroll bar on the panel." The column beside the felt had
+grown panel by panel until, late in a hand, it scrolled in a Chrome window in
+most games (Hearts by 130–280 px at 1440×765, Pinochle by about 840).
+
+- **Each thing once.** Hearts' "points this hand" rows repeated the figure
+  on every seat: in the wide column they are gone (`t-all-at-seat`) and the
+  match totals stay. A phone's score sheet, and Ledger, whose seats carry no
+  figures, keep the rows.
+- **Stats are a fold.** The per-seat stats panel is a `<details>`, shut until
+  asked for; its label column is wide enough that "Win" no longer runs into
+  the figures.
+- **The trick list gives way first.** `TrickLog` measures its column and
+  folds the earliest tricks into one row ("Tricks 1 to 8: show") so the
+  latest three stay in view; with room it shows all thirteen.
+- **Then a tight column drops what the table already says.** If folding is
+  not enough, the column is marked `data-tight` for the hand and parts tagged
+  `t-tight-hide` stand down: a finished auction (the goal bar states the
+  contract; Bridge keeps its calls, which are evidence for the play, and
+  drops only the notes under them), each seat's share of the tricks where
+  partners count together, the plain "Hand 1 · target 7" line (the score pad names the
+  target), the trick list's legend, Sloppy Seconds' suit pulse and Pinochle's
+  bid line and meld list. One link, "Show the whole column", brings it all
+  back for the hand, with a scroll bar.
+- **Smaller panels.** The tricks table's rows are a line each and the turned
+  card shares the headings' line (276 → 147 px with four seats); Sloppy
+  Seconds' match totals are one row on the standings' own grid.
+
+Measured late in a hand (two cards left), Parlor, Normal help, every game but
+the two Bridges (unchanged, and they fitted before): no column scroll at
+1440×765 or 1920×945 in all 18. Left: in a 1366×633 window
+only Sloppy Seconds (32 px) and Pinochle (50 px) still scroll. Bridge in a
+tight column was not measured late in a hand.
+
+Tests: `tests/ui/columnFit.test.tsx` (the mark-up that makes room; outside the
+wide column the list shows every trick); `e2e/local.spec.ts` "a laptop
+window" now also asserts the log column does not scroll at trick 12 and that
+the fold row is there.
+
 ### The page holds still during play (2026-12-10)
 
 Late in a hand the table ran past a desktop Chrome window (Hearts by 19 px at

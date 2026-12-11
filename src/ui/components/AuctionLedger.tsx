@@ -90,7 +90,9 @@ export function AuctionLedger({
   return (
     <section
       aria-label="Auction record"
-      className="rounded-xl border px-3 py-3"
+      // Once play starts the goal bar states the contract: a tight column drops a simple auction's record (TrickLog).
+      // Bridge's calls are evidence for the play, so its record stays and only the notes under it go.
+      className={`rounded-xl border px-3 py-3${complete && describeBid ? ' t-tight-hide' : ''}`}
       style={{
         background: 'var(--t-panel)',
         borderColor: 'var(--t-border-mid)',
@@ -105,7 +107,7 @@ export function AuctionLedger({
       </div>
       {agreements && !describeBid && (
         // Who plays what, so a forcing or artificial call is no surprise (seats 0/2 are one pair).
-        <p className="mb-2 text-xs" style={{ color: 'var(--t-text-muted)' }} data-testid="auction-systems">
+        <p className={`mb-2 text-xs${complete ? ' t-tight-hide' : ''}`} style={{ color: 'var(--t-text-muted)' }} data-testid="auction-systems">
           You and partner: <strong style={{ color: 'var(--t-text)' }}>{SYSTEM_NAME[agreements.systems[(viewerSeat % 2) as 0 | 1]]}</strong>
           {' · '}Opponents: {SYSTEM_NAME[agreements.systems[((viewerSeat + 1) % 2) as 0 | 1]]}
         </p>
@@ -212,7 +214,7 @@ export function AuctionLedger({
 
       {shown && shownCall && shown.text && (
         <div
-          className="mt-2 rounded-sm px-2 py-1.5 text-xs leading-snug"
+          className={`mt-2 rounded-sm px-2 py-1.5 text-xs leading-snug${complete ? ' t-tight-hide' : ''}`}
           aria-live="polite"
           style={{
             color: 'var(--t-text)',
