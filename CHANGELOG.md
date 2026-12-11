@@ -10,6 +10,49 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+### Ledger: the draughtsman's conventions
+
+Jeff: "review the blueprint style to make sure we've made full use of the
+concept and reference to architectural draftsmanship", "go deep and make it
+really great and interesting", then, to a list of eight devices, "do it
+all"; and "use all the space, but don't create views to give yourself a reason
+to show something". So every device sits on a part the table already had, and
+each is used for what it says on a drawing (`styles/looks.css`,
+DESIGN_ETHOS "The three takes"):
+
+- **Title block.** On a wide screen the header is a ruled strip of captioned
+  cells: project, drawing (the game), sheet ("Hand 3", "Board 3 of 16"),
+  target and dealt by (`Header`'s new `sheet` prop, local play). The column's
+  "Hand 3 · target 500" line stands down there, which gives the column a row.
+- **Line weights.** Heavy for the seat to play and your own mark, medium for a
+  seat and a card, hairline for the tables' rules, dashed for a card you may
+  not play. Cards are flat (no shadows); pills are ruled boxes.
+- **Grid bubbles.** Each seat's compass letter stands in a circle; the seat to
+  play is filled, yours is drawn heavy.
+- **Dimension lines.** In the tricks table a seat's tricks stand on a line as
+  long as its bid, ticked at both ends, so short, made and over read as
+  lengths (a hidden bid draws none). The hand's top rule is a dimension line
+  lettered "10 to play".
+- **Revision cloud.** The trick just entered in the list is clouded and the
+  cloud fades after a few seconds.
+- **North arrow.** On a pass, a needle in a circle points at the seat the
+  cards go to.
+- **Section marks.** The column's panels are lettered A, B, C in the gutter.
+- **Lettering.** Players' names, the project and the drawing are in
+  hand-lettered capitals (Architects Daughter). Everything with a figure in it
+  keeps the single-stroke face: a hand-lettered 1 read as an I.
+- **Grid.** A faint drafting grid, one square to the em, under the sheet.
+
+A fix found while measuring it: the column's fit used two measures that could
+disagree by a few pixels, and a fold could then trade places with an unfold
+until React stopped the page (error 185), early in a second hand. Room to
+unfold is now counted short, and one move may take a bounded number of steps.
+
+Tests: `e2e/local.spec.ts` "the Ledger look: the column fits through a second
+hand"; `tests/ui/ledgerDrafting.test.tsx` (the header's cells; the dimension
+hook keeps a hidden bid hidden; the north arrow's direction); the Ledger case
+of `e2e/a11y.spec.ts`.
+
 ### Bridge auction: each thing once, and the column fits
 
 Jeff, on a Bridge auction (Ledger, 1920x1200): "another needless scroll bar".
@@ -20,10 +63,9 @@ scrolled.
   column's record no longer explains it too (point at any call there to read
   it, as before). With one call made, the box no longer repeats that call on a
   line of its own above its meaning.
-- The systems line reads "We play Forcing 1♣ · they play Standard American",
-  and a tight column drops it (the seats name their systems).
-- The seat buttons for the bid cards read "SA", "1♣" and, for your own,
-  "Card" (they read "SA card", "Your card").
+- The systems line reads "We: Forcing 1♣ · They: Standard American", and a
+  tight column drops it (the seats name their systems).
+- Your own bid-card button reads "Card" (it read "Your card").
 
 Tests: `tests/ui/components.test.tsx` (the systems line).
 

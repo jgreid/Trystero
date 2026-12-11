@@ -104,7 +104,7 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
       >
         {discarding
           ? `Bid: lay ${passSize} aside · ${trump ? `${SUIT_SYM[trump]} trump` : 'no trump'}`
-          : <>Pass {passSize} {direction === 'none' ? '(hold this hand)' : `→ ${directionLabel(direction)} (${receiverName})`}</>}
+          : <>{/* Ledger's north arrow: the needle points at the seat the cards go to (looks.css). */}<span className="t-north hidden" data-d={direction} aria-hidden="true" />Pass {passSize} {direction === 'none' ? '(hold this hand)' : `→ ${directionLabel(direction)} (${receiverName})`}</>}
       </div>
       {received.length > 0 && (
         <div className="text-xs" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>

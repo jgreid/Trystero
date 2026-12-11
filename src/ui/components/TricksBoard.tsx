@@ -8,6 +8,7 @@
 // Trump is the goal bar's to say; only a turned card that is not trump's own
 // mark is named here.
 
+import type { CSSProperties } from 'react';
 import type { HandState, SeatIndex } from '../../core/types.js';
 import { IS_RED, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
 import { formatScore } from '../data/formatScore.js';
@@ -86,7 +87,8 @@ export function TricksBoard({ state, playerNames, cumulativeScores, seats = ALL_
               {bids && <td className={`t-col-bid px-2 text-right leading-tight${dup}`}>{bidOf(seat)}</td>}
               <td className={`px-2 text-right font-bold leading-tight${dup}`} style={{ color: tricks[seat] > 0 ? 'var(--t-gold-bright)' : 'var(--t-text)' }}>
                 {/* One mark a trick: the hand's standing reads as four bars, not four digits. */}
-                <span aria-hidden="true" className="mr-2 inline-flex gap-0.5 align-middle">
+                {/* Ledger rules a dimension line under the marks, as long as the bid: the tricks are read against it (looks.css). */}
+                <span aria-hidden="true" className="t-dim mr-2 inline-flex gap-0.5 align-middle" style={typeof state.bids[seat] === 'number' && (state.hiddenBids?.[seat] !== true || seat === viewerSeat) ? ({ '--bid': state.bids[seat] } as CSSProperties) : undefined}>
                   {Array.from({ length: tricks[seat] }, (_, i) => (
                     <span key={i} className="t-trick-pip inline-block h-3 w-1.5 rounded-sm" style={{ background: 'var(--t-gold)' }} />
                   ))}

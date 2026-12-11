@@ -110,8 +110,8 @@ export function AuctionLedger({
         // Who plays what, so a forcing or artificial call is no surprise (seats 0/2 are one pair).
         // A tight column drops it: during the auction each seat's card button names its system.
         <p className="t-tight-hide mb-2 text-xs" style={{ color: 'var(--t-text-muted)' }} data-testid="auction-systems">
-          We play <strong style={{ color: 'var(--t-text)' }}>{SYSTEM_NAME[agreements.systems[(viewerSeat % 2) as 0 | 1]]}</strong>
-          {' · '}they play {SYSTEM_NAME[agreements.systems[((viewerSeat + 1) % 2) as 0 | 1]]}
+          We: <strong style={{ color: 'var(--t-text)' }}>{SYSTEM_NAME[agreements.systems[(viewerSeat % 2) as 0 | 1]]}</strong>
+          {' · '}They: {SYSTEM_NAME[agreements.systems[((viewerSeat + 1) % 2) as 0 | 1]]}
         </p>
       )}
 

@@ -11,11 +11,16 @@ interface HeaderProps {
   readonly gameName: string;
   /** Defaults to "Trystero". */
   readonly title?: string;
+  /**
+   * The match's facts as caption and value ("Sheet", "Hand 3"): drawn only by
+   * the Ledger look, whose header is a drawing's title block (looks.css).
+   */
+  readonly sheet?: readonly (readonly [caption: string, value: string])[];
   /** The right-hand side: HeaderButtons and anything else. */
   readonly children?: ReactNode;
 }
 
-export function Header({ gameName, title = 'Trystero', children }: HeaderProps) {
+export function Header({ gameName, title = 'Trystero', sheet, children }: HeaderProps) {
   const logSheet = useLogSheet();
   return (
     <header
@@ -31,8 +36,14 @@ export function Header({ gameName, title = 'Trystero', children }: HeaderProps) 
           className="t-hide-phone text-xs uppercase tracking-widest"
           style={{ color: 'var(--t-text-muted)', letterSpacing: '0.08em' }}
         >
-          · {gameName}
+          <span className="t-dot">· </span>
+          {gameName}
         </span>
+        {sheet?.map(([k, v]) => (
+          <span key={k} data-k={k} className="t-sheet hidden">
+            {v}
+          </span>
+        ))}
       </div>
       <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         {children}

@@ -279,6 +279,33 @@ test('Stats opened: the column does not scroll', async ({ page }) => {
   await expect.poll(column, { message: 'px the log column scrolls, Stats shut again' }).toBeLessThanOrEqual(1);
 });
 
+test('the Ledger look: the column fits through a second hand', async ({ page }) => {
+  // Ledger hangs its section marks in the column's gutter. One hung below a
+  // short panel made the column's two measures disagree, and the fold traded
+  // places with the unfold until React gave up (error 185) early in hand two.
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 765 });
+  await startLocal(page, { seed: 3, tile: /cutthroat/i, settings: { gameId: 'cutthroatWhist', look: 'ledger', botSpeed: 'fast', cardPlay: 'tap', targetScore: 60 } });
+  const rows = page.getByRole('region', { name: 'Tricks so far' }).locator('tbody tr');
+  const legal = page.locator('.t-fan [aria-label^="Play "]:not([aria-disabled="true"])');
+  const next = handSummary(page).getByRole('button', { name: /^next hand$/i });
+  let hands = 1;
+  let worst = 0;
+  await expect(async () => {
+    await expect(page.getByText(/something broke/i)).toHaveCount(0);
+    if (hands === 2 && (await rows.count()) > 0 && (await rows.last().locator('td').first().textContent()) === '6') return;
+    if ((await next.count()) > 0) {
+      await next.click({ timeout: 1_000 }).catch(() => {});
+      hands = 2;
+    } else if ((await legal.count()) > 0) {
+      worst = Math.max(worst, await page.evaluate(() => { const col = document.querySelector('aside.t-log')!; return col.scrollHeight - col.clientHeight; }));
+      await legal.first().click({ timeout: 1_000 }).catch(() => {});
+    }
+    throw new Error('the hands are still being played');
+  }).toPass({ timeout: 200_000, intervals: [150] });
+  expect(worst, 'px the log column scrolled at its worst, measured on each of the player’s turns').toBeLessThanOrEqual(1);
+});
+
 // ─── 4. Replay viewer ──────────────────────────────────────────────────────
 
 test('replay viewer: from the hand summary, step with next and ArrowRight, close with Esc', async ({ page }) => {

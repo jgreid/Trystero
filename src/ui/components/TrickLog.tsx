@@ -35,6 +35,9 @@ export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
   // the next hand or a resize, so the panels do not come and go as tricks land.
   const [tight, setTight] = useState(false);
   const hand = state.handNumber;
+  const fitKey = useRef('');
+  const fitFor = useRef<HandState | null>(null);
+  const fitSteps = useRef(0);
   useEffect(() => {
     setAll(false);
     setTight(false);
@@ -74,6 +77,16 @@ export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
     const col = el?.closest('aside.t-log');
     if (!el || !col) return;
     col.toggleAttribute('data-tight', tight && !all);
+    // A bound on the steps one move (or one resize) may take. The two measures below can
+    // disagree by a few pixels (a look may hang a mark outside a panel's box),
+    // and a fold and an unfold that each look right to one of them would
+    // otherwise trade places for ever (React error 185).
+    if (fitFor.current !== state || fitKey.current !== `${tick}:${String(all)}`) {
+      fitFor.current = state;
+      fitKey.current = `${tick}:${String(all)}`;
+      fitSteps.current = 0;
+    }
+    if (++fitSteps.current > 16) return;
     if (all) {
       if (hidden !== 0) setHidden(0);
       return;
@@ -85,7 +98,8 @@ export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
     const over = scrolls > 1 ? scrolls : bottom + col.scrollTop - col.getBoundingClientRect().bottom;
     const rowH = el.querySelector('tbody tr:last-child')?.getBoundingClientRect().height ?? 0;
     let next = hidden;
-    const room = rowH > 0 ? Math.max(0, Math.floor(-over / rowH)) : 0;
+    // Room to unfold is counted short by a few pixels, for the same reason.
+    const room = rowH > 0 ? Math.max(0, Math.floor((-over - 6) / rowH)) : 0;
     if (rowH > 0 && tight) {
       // A tight column keeps the link row whatever is folded: rows trade one for one.
       next = over > 1 ? hidden + Math.ceil(over / rowH) : hidden - room;

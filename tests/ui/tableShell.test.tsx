@@ -264,7 +264,8 @@ describe('Header', () => {
       </Header>,
     );
     expect(screen.getByRole('heading', { name: 'Trystero · Remote' })).toBeTruthy();
-    expect(screen.getByText('· Whist')).toBeTruthy();
+    // The dot is its own span (the Ledger look's title block drops it), so the words are read off the banner.
+    expect(screen.getByRole('banner').textContent).toContain('· Whist');
     fireEvent.click(screen.getByRole('button', { name: 'Back to local' }));
     expect(onClick).toHaveBeenCalled();
   });

@@ -664,7 +664,14 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     <AppShell
       announcement={announcement}
       header={
-        <Header gameName={def.name}>
+        <Header
+          gameName={def.name}
+          sheet={[
+            ['Sheet', `${handNoun(def) === 'board' ? 'Board' : 'Hand'} ${hand.handNumber}${def.matchLength === 'hands' ? ` of ${match.targetScore}` : ''}`],
+            ...(def.matchLength !== 'hands' && match.targetScore > 0 ? [['Target', `${match.targetScore}${def.lowScoreWins ? ', low wins' : ''}`] as const] : []),
+            ['Dealt by', playerNames[hand.dealer]],
+          ]}
+        >
           <HeaderButton onClick={() => setWelcomeOpen(true)} short="Games" keys="?">Change game</HeaderButton>
           <HeaderButton onClick={() => setSettingsOpen(true)} keys=",">Settings</HeaderButton>
         </Header>
