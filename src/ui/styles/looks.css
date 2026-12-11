@@ -20,15 +20,17 @@
 
 /* LEDGER — the drafting sheet (2026-12-10: "an architect's drafted letters",
    "go blueprint, but chic": The Designers Republic's Warp sleeves, c. 1991;
-   then "non-photo blue ... lighter on the eye"). One flat ground of non-photo
-   blue, the pencil a draughtsman's camera does not see, and navy line work.
+   then "non-photo blue ... lighter on the eye"; 2026-12-11: "veer more
+   pastel ... more washed out to make a better background"). One flat ground
+   of washed non-photo blue, the pencil a draughtsman's camera does not see,
+   and navy line work.
    The colourway is the sheet's own (2026-12-11: "a more rational colorway ...
    the burgundy is weird"): navy ink, mimeograph purple for what is live (his pick), and red
    kept for the one thing that is red, hearts and diamonds. No felt, no
    frames, no pills, no grid paper. */
 html[data-look='ledger'] {
-  --t-bg: #a4dded;
-  --t-modal-bg: #a4dded;
+  --t-bg: #cfe4ec;
+  --t-modal-bg: #cfe4ec;
   --t-modal-backdrop: rgba(15, 39, 71, 0.55);
   --t-panel: transparent;
   --t-panel-soft: transparent;

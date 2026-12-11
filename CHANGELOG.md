@@ -11,6 +11,14 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Ledger's ground is paler.** The non-photo blue is washed out to a pastel
+  (`#a4dded` to `#cfe4ec`: the same hue with about a third less colour and
+  more white), because the saturated cyan competed with the ink and tired
+  the eye as a background. Ink, purple and red are unchanged, and each now
+  reads against the ground with more contrast than before (navy 11.4:1 from
+  10.1, purple 7.2 from 6.4, red 5.6 from 4.9). `e2e/a11y.spec.ts`
+  (the Ledger case) waits for the new ground and runs axe on four screens.
+
 - **The last tidy before the 4.0.0 tag.** A sweep of every export, source
   file, stylesheet rule, dependency and document path found no dead code, so
   the changes are to the documents: this file keeps 4.0.0 only (3.5.0 and

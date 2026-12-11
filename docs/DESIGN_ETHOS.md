@@ -212,7 +212,7 @@ played; Theatre has no column, so the seats carry it all. Each is a room of
 its own: a look owns its palette (it resets the theme tokens, so the Night and
 Light themes apply to Parlor only), its typeface and its ornament.
 
-- **Ledger** (the drafting sheet). One flat ground of non-photo blue with a
+- **Ledger** (the drafting sheet). One flat ground of washed, pastel non-photo blue with a
   faint drafting grid, navy line work, mimeograph purple for what is live and
   red only for hearts and diamonds; a condensed technical sans in small
   tracked capitals (the brief: "an architect's drafted letters", "blueprint,
