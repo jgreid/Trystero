@@ -125,7 +125,6 @@ import type { SeatNames, SeatPresence, SeatingStatus, TakeBackStatus } from '../
 import type { RemoteMatchEnd } from './hooks/useRemoteMatch.js';
 
 // The hand summary: its own lazy chunk, as in local mode.
-const DataPanels = lazy(() => import('./components/DataPanels.js'));
 const HandSummaryModal = lazy(() =>
   import('./components/HandSummaryModal.js').then((m) => ({ default: m.HandSummaryModal })),
 );
@@ -839,15 +838,6 @@ function RemoteBoard({
             )}
           </>
         }
-        {...(!showsAids(tableHelp.density) && tableHelp.density !== 'expert'
-          ? {
-              data: (
-                <Suspense fallback={null}>
-                  <DataPanels def={def} hand={hand} viewerSeat={viewerSeat} playerNames={playerNames} map />
-                </Suspense>
-              ),
-            }
-          : {})}
         log={
           <Sidebar
             def={def}

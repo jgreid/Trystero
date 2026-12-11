@@ -14,14 +14,14 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 - **A Data view, opened from the header.** The table keeps what the hand in
   play needs and the rest waits behind a **Data** button at the top: the match
   as a line a side and the stats (or a partnership's score sheet) leave the
-  score column for it, and at the Normal level the pack map is offered there
-  too (Beginner still has it in the column; Expert and the daily board still
-  have none). The view is a sheet over the table with its panels side by
-  side; with nothing to show yet it says so. Where the log is already a sheet
+  score column for it, so the button appears once a hand has been scored. The
+  pack map is not there: played cards are not open information, so it stays
+  an aid of the Beginner level. The view is a sheet over the table with its
+  panels side by side. Where the log is already a sheet
   (a phone, the Theatre look) there is still one button, Scores, and the same
   panels follow the scores. The column no longer needs the rule that let an
-  opened Stats panel take it over (`styles/stats.css` is gone). Remote tables
-  get the button for the pack map. `tests/ui/dataView.test.tsx` covers the
+  opened Stats panel take it over (`styles/stats.css` is gone). A remote
+  table keeps no hand-by-hand record, so it has no Data button. `tests/ui/dataView.test.tsx` covers the
   button, the two sheets and the panels; `e2e/local.spec.ts` ("the Data
   view") plays into a second hand and checks the column carries none of them,
   the button opens them, and a phone finds them in its scores sheet.

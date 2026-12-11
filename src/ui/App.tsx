@@ -87,7 +87,7 @@ const HandoffOverlay = lazy(() => import('./components/HandoffOverlay.js').then(
 const loadCoach = () => import('./components/Coach.js');
 const Coach = lazy(() => loadCoach().then((m) => ({ default: m.Coach })));
 const LessonBanner = lazy(() => loadCoach().then((m) => ({ default: m.LessonBanner })));
-// The Data view (the pack map, the match as a line, the stats): off the table until its header button is pressed.
+// The Data view (the match as a line, the stats): off the table until its header button is pressed.
 const DataPanels = lazy(() => import('./components/DataPanels.js'));
 const ObservationPanel = lazy(() =>
   import('./components/ObservationPanel.js').then((m) => ({ default: m.ObservationPanel })),
@@ -449,8 +449,6 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
 
   // The score after each finished hand, for the column's score line.
   const history = useMemo(() => log.map((e) => e.cumulativeScores), [log]);
-  // The pack map is in the Data view where the column does not show it (Beginner does) and the level allows it (Expert does not).
-  const dataMap = !showsAids(density) && density !== 'expert';
 
   // Reset cumulative stats when the seat-strategy combo changes — the panel
   // accumulates across hands of a single strategy lineup (V3 parity). Game
@@ -872,16 +870,14 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             />
           </>
         }
-        {...(dataMap || log.length > 0
+        {...(log.length > 0
           ? {
               data: (
                 <Suspense fallback={null}>
                   <DataPanels
                     def={def}
-                    hand={hand}
                     viewerSeat={viewerSeat}
                     playerNames={playerNames}
-                    map={dataMap}
                     history={history}
                     stats={{ handHistory: log, strategies: tableSeats, lowScoreWins: def.lowScoreWins, onReset: resetStats, seats: playingSeats(def), sides: def.partnerships }}
                   />

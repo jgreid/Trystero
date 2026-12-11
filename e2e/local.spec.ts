@@ -249,12 +249,13 @@ test('a laptop window: neither the page nor the log column scrolls as tricks pil
   expect(over.column, 'px the log column scrolls').toBeLessThanOrEqual(1);
 });
 
-test('the Data view: Stats and the pack map wait behind the header\u2019s Data button', async ({ page }) => {
+test('the Data view: Stats waits behind the header\u2019s Data button, and the pack map is nowhere at Normal', async ({ page }) => {
   // Stats (a look back) used to be a fold in the score column, and opening it
   // mid-hand cost the column a scroll bar. It now lives in the Data view with
-  // the pack map and the match line: the column carries none of them, the
-  // header's "Data" button opens them over the table, and a phone (one
-  // "Scores" button) finds them at the foot of its scores sheet.
+  // the match line: the column carries neither, the header's "Data" button
+  // opens them over the table, and a phone (one "Scores" button) finds them
+  // at the foot of its scores sheet. The pack map is in neither place at the
+  // Normal level: played cards are not open information.
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await startLocal(page, { seed: 5, tile: /cutthroat/i, settings: { gameId: 'cutthroatWhist', botSpeed: 'fast', cardPlay: 'tap', targetScore: 60 } });
@@ -281,7 +282,7 @@ test('the Data view: Stats and the pack map wait behind the header\u2019s Data b
   await header.getByRole('button', { name: 'Data' }).click();
   const data = page.getByRole('dialog', { name: 'Data' });
   await expect(data.getByRole('button', { name: /^reset$/i })).toBeVisible();
-  await expect(data.getByRole('region', { name: /the pack/i })).toBeVisible();
+  await expect(data.getByRole('region', { name: /the pack/i })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(data).toBeHidden();
 

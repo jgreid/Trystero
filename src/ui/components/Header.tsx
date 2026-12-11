@@ -55,7 +55,7 @@ export function Header({ gameName, title = 'Trystero', sheet, children }: Header
         ))}
       </div>
       <div ref={buttons} className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-        {/* The look back and the study aids: off the table until asked for. Shown where the log is a column (play.css),
+        {/* The look back at the match: off the table until asked for. Shown where the log is a column (play.css),
             and first in the row, so the buttons after it stay where they were when it arrives. */}
         {logSheet.hasData && (
           <span className="t-data-btn hidden">

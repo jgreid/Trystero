@@ -1,7 +1,7 @@
 // The state of the table's two sheets, shared by the page's header (its
 // "Scores" and "Data" buttons) and TableLayout (which owns their contents).
 // "Scores" is the phone's log (the 3.1 redesign, step 3); "Data" holds the
-// views that are a look back or a study aid, kept off the table until asked
+// views that are a look back at the match, kept off the table until asked
 // for. AppShell provides it; a page with no TableLayout mounted (the remote
 // waiting room) shows neither button.
 

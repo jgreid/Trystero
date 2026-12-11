@@ -4,7 +4,7 @@
 // the log folds into a bottom sheet that the header's "Scores" button opens
 // (state in logSheet.ts, provided by AppShell), so a phone shows the table and
 // the hand and nothing scrolls under them. The Data view (`data`) is what a
-// player studies rather than plays from (the pack map, the match as a line,
+// player looks back at rather than plays from (the match as a line,
 // the stats): the header's "Data" button opens it over the table, and where
 // the log is a sheet it follows the log in that sheet.
 

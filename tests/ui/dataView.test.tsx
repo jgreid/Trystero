@@ -3,20 +3,18 @@
 // it. Covers: the button exists only when the table has data; it opens a
 // dialog named "Data" holding the data panels and not the log; the log's own
 // sheet ("Scores") carries the log and then the data, which is how a phone
-// reaches them; DataPanels says so when it has nothing, draws no pack map
-// when the caller withholds it, and shows the per-seat stats open.
+// reaches them; DataPanels shows the per-seat stats open, the match line from
+// the second scored hand, and never the pack map (played cards are not open
+// information: that aid is the Beginner level's alone).
 // Which widths show the button is CSS (play.css): e2e/local.spec.ts covers it.
 
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { dealHand, makeMatch } from '../../src/core/engine.js';
 import { whist } from '../../src/games/index.js';
-import { mulberry32 } from '../../src/modules/prng.js';
 import { AppShell } from '../../src/ui/components/AppShell.js';
 import DataPanels from '../../src/ui/components/DataPanels.js';
 import { Header } from '../../src/ui/components/Header.js';
 import { TableLayout } from '../../src/ui/components/TableLayout.js';
-import type { HandState } from '../../src/core/types.js';
 
 const NAMES = ['You', 'West', 'North', 'East'] as const;
 
@@ -26,11 +24,6 @@ function page(data?: string) {
       <TableLayout table={<div>felt</div>} dock={<div>hand</div>} log={<div>the log</div>} {...(data !== undefined ? { data: <div>{data}</div> } : {})} />
     </AppShell>,
   );
-}
-
-function hand(): HandState {
-  const dealt = dealHand(whist, makeMatch(whist), mulberry32(4));
-  return { ...dealt, phase: { kind: 'playing', currentPlayer: 0, trick: { leadSuit: null, plays: [] }, tricksPlayed: 0 } } as HandState;
 }
 
 describe('the Data view', () => {
@@ -62,19 +55,13 @@ describe('the Data view', () => {
 describe('DataPanels', () => {
   const stats = { handHistory: [{ handNumber: 1, handScores: [7, 2, 2, 2], cumulativeScores: [7, 2, 2, 2] }], strategies: ['human', 'tactician', 'tactician', 'tactician'] as const, lowScoreWins: false, onReset: () => {} };
 
-  it('in play it maps the pack; with the map withheld and no hand scored it says there is nothing yet', () => {
-    const { container, rerender } = render(<DataPanels def={whist} hand={hand()} viewerSeat={0} playerNames={NAMES} map />);
-    expect(container.querySelector('table')).toBeTruthy();
-    rerender(<DataPanels def={whist} hand={hand()} viewerSeat={0} playerNames={NAMES} map={false} />);
-    expect(container.querySelector('table')).toBeNull();
-    expect(container.textContent).toMatch(/nothing yet/i);
-  });
-
   it('the per-seat stats are open here, and the match line waits for a second hand', () => {
-    const { container, rerender } = render(<DataPanels def={{ ...whist, partnerships: undefined } as unknown as typeof whist} hand={hand()} viewerSeat={0} playerNames={NAMES} map={false} history={[[7, 2, 2, 2]]} stats={stats} />);
+    const { container, rerender } = render(<DataPanels def={{ ...whist, partnerships: undefined } as unknown as typeof whist} viewerSeat={0} playerNames={NAMES} history={[[7, 2, 2, 2]]} stats={stats} />);
     expect(container.querySelector('details')?.open).toBe(true);
     expect(container.querySelector('svg')).toBeNull();
-    rerender(<DataPanels def={{ ...whist, partnerships: undefined } as unknown as typeof whist} hand={hand()} viewerSeat={0} playerNames={NAMES} map={false} history={[[7, 2, 2, 2], [9, 8, 4, 5]]} stats={stats} />);
+    rerender(<DataPanels def={{ ...whist, partnerships: undefined } as unknown as typeof whist} viewerSeat={0} playerNames={NAMES} history={[[7, 2, 2, 2], [9, 8, 4, 5]]} stats={stats} />);
     expect(container.querySelector('svg')?.getAttribute('aria-label')).toMatch(/score after each hand/i);
+    // Played cards are not open information: nothing here tracks them (the pack map is Beginner's, in the column).
+    expect(container.querySelector('[aria-label^="The pack"]')).toBeNull();
   });
 });
