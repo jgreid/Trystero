@@ -141,7 +141,8 @@ export function AuctionLedger({
                 {isDeclarer ? (bidLabel ? ' · bid' : ' · decl') : ''}
               </span>
               <span
-                className="max-w-full truncate text-xs"
+                // In a tight column, once play starts, the seats on the felt carry the names.
+                className={`max-w-full truncate text-xs${complete ? ' t-tight-hide' : ''}`}
                 style={{ color: isViewer ? 'var(--t-gold-mid)' : 'var(--t-text-muted)' }}
                 title={playerNames[seat]}
               >
@@ -180,7 +181,7 @@ export function AuctionLedger({
               <button
                 key={key}
                 type="button"
-                className={`relative min-w-0 rounded-sm py-1 text-center font-semibold leading-tight [overflow-wrap:anywhere] ${lbl.text.length > 6 ? "text-xs" : "text-base"}`}
+                className={`relative min-w-0 rounded-sm ${complete ? 'py-0' : 'py-1'} text-center font-semibold leading-tight [overflow-wrap:anywhere] ${lbl.text.length > 6 ? "text-xs" : "text-base"}`}
                 aria-label={`${seatLetter} ${lbl.text}${alert ? ', alerted' : ''}: ${meaning?.text ?? ''}`}
                 aria-pressed={pickedValid === idx}
                 title={meaning?.text}

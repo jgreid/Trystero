@@ -102,7 +102,10 @@ apart, structure wins on the table and voice wins in the words.
    second. Freed space goes to them and to type size, not to padding.
 3. Seats stand next to their cards, not at the walls.
 4. A decision (a bid, a call, naming trump) takes the stage: it sits where the
-   trick would be, as wide and as short as it can be.
+   trick would be, as wide and as short as it can be. Whatever is being
+   decided gets the space (a pass or a discard is chosen from large cards, a
+   bid from large buttons), and what has been chosen is unmistakable: lifted
+   clear, ringed, and named in words. What is not on offer is struck out.
 5. No box inside a box. At most one frame around any piece of information, and
    prefer none.
 6. Gold is for what is live: your turn, the seat to play, a legal card, the

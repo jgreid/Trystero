@@ -52,10 +52,10 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label, spoken }: BidP
               disabled={disabled}
               aria-label={`Bid ${v}${disabled ? ' (forbidden by hook rule)' : ''}`}
               className={[
-                // Kept short (Jeff, 2026-12-05) but the number is 18 px now; 36 px on a touch screen.
-                'inline-flex h-7 items-center justify-center rounded-md border px-3 text-base leading-none font-semibold transition-colors pointer-coarse:h-9',
+                // Big: the bid is the decision, so its buttons get the space (Jeff, 2026-12-11). The forbidden bid is struck out.
+                'inline-flex h-10 items-center justify-center rounded-md border px-3 text-2xl leading-none font-semibold transition-colors',
                 disabled
-                  ? 'cursor-not-allowed opacity-30'
+                  ? 'cursor-not-allowed'
                   : 'cursor-pointer hover:bg-(--t-gold) hover:text-[#0a0e1a]',
               ].join(' ')}
               style={{
@@ -63,7 +63,8 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label, spoken }: BidP
                 color: disabled ? 'var(--t-text-muted)' : 'var(--t-gold-bright)',
                 borderColor: disabled ? 'var(--t-border-soft)' : 'var(--t-gold)',
                 fontFamily: 'JetBrains Mono, monospace',
-                minWidth: 46,
+                minWidth: '3.1rem',
+                ...(disabled ? { textDecoration: 'line-through', opacity: 0.5 } : {}),
               }}
             >
               {v}
@@ -109,7 +110,7 @@ export function BlindOffer({
   readonly onLook: () => void;
 }) {
   const button =
-    'inline-flex h-7 cursor-pointer items-center justify-center rounded-md border px-3 text-sm leading-none font-semibold transition-colors hover:bg-(--t-gold) hover:text-[#0a0e1a] pointer-coarse:h-9';
+    'inline-flex h-10 cursor-pointer items-center justify-center rounded-md border px-4 text-base leading-none font-semibold transition-colors hover:bg-(--t-gold) hover:text-[#0a0e1a]';
   return (
     <div
       className="flex max-w-md flex-col items-center gap-2 rounded-xl border px-4 py-3 text-center"

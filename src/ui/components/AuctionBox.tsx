@@ -276,8 +276,8 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                     borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
                     fontFamily: 'JetBrains Mono, monospace',
                     // Two-digit levels (Five Hundred's 10) need a tighter cell to fit five across.
-                    fontSize: compact ? '0.95rem' : '1.05rem',
-                    minWidth: compact ? 42 : 46,
+                    fontSize: compact ? '0.95rem' : '1.2rem',
+                    minWidth: compact ? 42 : '3.2rem',
                     ...(compact ? { paddingLeft: 4, paddingRight: 4 } : {}),
                   }}
                 >

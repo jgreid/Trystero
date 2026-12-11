@@ -10,6 +10,43 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+### The decision gets the space, and the choice is unmistakable
+
+Jeff, on a Black Maria pass at 1920x1200: "why are the cards so small and the
+selected cards so slightly different... there's acres of space...", then
+"where can we apply that thinking in other places" and, to the list that came
+back, "do it all great". The rule (DESIGN_ETHOS rule 4): whatever you are
+deciding gets the space, and what you have chosen is unmistakable.
+
+- **Passing.** A hand over thirteen cards takes two rows of large cards on a
+  wide screen instead of one row of small ones. A chosen card rises by a
+  quarter of its height with a thick ring (it rose 6 px before); once the pass
+  is full the other cards stand back, and the count line names the choice
+  ("3 of 3 chosen: K♠ Q♠ Q♣"). Pinochle's exchange and Ninety-Nine's bid by
+  discard use the same picker and get the same.
+- **Bidding.** The number buttons are about twice the size, and the dealer's
+  forbidden bid is struck out as well as faded.
+- **Trump, kitty and discard.** The four suits are large square buttons; a
+  call that is not on offer is struck out. A discard (Euchre, Five Hundred,
+  Bid Whist) is chosen from the cards themselves, drawn large, in two rows
+  past seven, where it was a row of small text buttons.
+- **Bridge.** The bidding box's figures and the dummy's cards are set larger.
+  The box's buttons keep their height on laptops: taller ones pushed the
+  auction off one screen at 1440x900 and below (e2e "the auction fits one
+  screen").
+- **Meld and shown cards** at a seat are drawn about 40% larger and follow the
+  type scale.
+- **Side column.** The Hearts family's panel no longer shows a row of match
+  totals that are all zero under a row of hand points that are all zero; in a
+  tight column a finished Bridge auction drops its row of names (the seats
+  carry them).
+
+Dimming the cards you may not play was already in place. The trump picker is
+now its own lazy chunk (1.8 KB), which keeps the main chunk inside its budget.
+Tests: `tests/ui/decisionStage.test.tsx` (chosen cards pressed, lifted and
+named; the rest stand back; forbidden bid struck out),
+`tests/ui/columnFit.test.tsx` (no row of zero totals).
+
 ### Compass: the player is a black diamond; less ornament
 
 Jeff: "What icon and color should be associated with the player themselves?"

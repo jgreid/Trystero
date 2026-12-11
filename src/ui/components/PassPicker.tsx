@@ -21,6 +21,7 @@ import { sortHandForDisplay, tenHigh } from '../data/cardLabels.js';
 import { passReceiver } from '../data/seatPosition.js';
 import { fanCount, rowBreakAt } from './HandFan.js';
 import { PlayingCard } from './PlayingCard.js';
+import { WIDE_QUERY, useMediaQuery } from '../hooks/useMediaQuery.js';
 
 interface PassPickerProps {
   readonly def: GameDef;
@@ -44,6 +45,10 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
   );
 
   const [selected, setSelected] = useState<readonly string[]>([]);
+  // The felt is empty while cards are chosen, so a long hand (Black Maria's
+  // seventeen) takes two rows of big cards on a wide screen, not one of small.
+  const twoRows = useMediaQuery(WIDE_QUERY) && sorted.length > 13;
+  const breakAt = twoRows ? Math.ceil(sorted.length / 2) : rowBreakAt(sorted.length);
 
   // Drop any in-progress selection when the hand or viewer changes underneath
   // us (a new deal, or a pass-and-play seat handoff). Otherwise stale card ids
@@ -115,13 +120,16 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
           each card bids by suit: ♦ 0 · ♠ 1 · ♥ 2 · ♣ 3
         </div>
       )}
-      {/* Sized as the hand is (`t-fan`), one card over the count for this frame's own padding, so the pass is one row on a wide screen in every look. */}
-      <div className="t-fan flex flex-wrap items-end justify-center gap-1.5" style={{ ...fanCount(sorted.length), '--t-fan-n': Math.max(14, sorted.length + 1) } as CSSProperties}>
+      {/* Sized as the hand is (`t-fan`), one card over the row's count for this frame's own padding. The top padding is the room a chosen card rises into. */}
+      <div
+        className="t-fan flex flex-wrap items-end justify-center gap-1.5"
+        style={{ ...fanCount(sorted.length), '--t-fan-n': twoRows ? breakAt + 1 : Math.max(14, sorted.length + 1), paddingTop: 'calc(var(--t-card-w, 60px) * 0.34)', rowGap: twoRows ? 'calc(var(--t-card-w, 60px) * 0.2)' : undefined } as CSSProperties}
+      >
         {sorted.flatMap((card, i) => {
           const isSelected = selected.includes(card.id);
           return [
             // Two rows are two even rows, as in the hand (HandFan).
-            ...(rowBreakAt(sorted.length) === i ? [<span key="row" className="t-row-break" aria-hidden="true" />] : []),
+            ...(breakAt === i ? [<span key="row" className="t-row-break" aria-hidden="true" {...(twoRows ? { style: { display: 'block', flexBasis: '100%', height: 0 } } : {})} />] : []),
             seat0Committed ? (
               <PlayingCard key={card.id} card={card} size="table" dimmed />
             ) : (
@@ -129,7 +137,9 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
                 key={card.id}
                 card={card}
                 size="table"
-                highlighted={isSelected}
+                picked={isSelected}
+                // The choice made, the rest stand back: which three go is plain at a glance.
+                dimmed={!isSelected && selected.length === passSize}
                 verb={discarding ? 'Bid with' : 'Pass'}
                 onClick={toggle}
               />
@@ -138,8 +148,8 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
         })}
       </div>
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs" style={{ fontFamily: 'Outfit, sans-serif' }}>
-        <span className="max-sm:w-full max-sm:text-center" style={{ color: 'var(--t-text-muted)' }}>
-          {selected.length} of {passSize} chosen
+        <span className="max-sm:w-full max-sm:text-center text-sm" style={{ color: 'var(--t-text-2)' }}>
+          {selected.length} of {passSize} chosen{chosen.length > 0 && <strong style={{ color: 'var(--t-text)' }}>: {chosen.map((c) => `${rankLabel(c)}${SUIT_SYM[c.suit]}`).join(' ')}</strong>}
           {bid !== null && selected.length > 0 && (
             <span style={{ color: 'var(--t-gold-bright)' }}>
               {' '}· bid {bid}

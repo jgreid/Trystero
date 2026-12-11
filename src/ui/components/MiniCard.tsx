@@ -1,5 +1,6 @@
-// 22×30 card chip used in pass-summaries and bot-hand peeks. Port of
-// the Stage 1 artifact.
+// A small card chip for cards shown at a seat (meld, a declared bid) and on
+// the seat card. Sized in rem so it follows the type scale: about 31×43 px
+// on a laptop, large enough to read across the felt.
 
 import type { Card } from '../../core/types.js';
 import { IS_RED, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
@@ -34,21 +35,21 @@ export function MiniCard({ card, faded = false }: MiniCardProps) {
     <div
       className="relative shrink-0 rounded-sm"
       style={{
-        width: 22,
-        height: 30,
+        width: '1.5rem',
+        height: '2.05rem',
         background,
         border,
         boxShadow: '0 1px 2px rgba(0,0,0,0.4)',
         opacity: faded ? 0.45 : 1,
-        marginLeft: -8,
+        marginLeft: '-0.3rem',
       }}
     >
       <div
         className="absolute inset-0 flex flex-col items-center justify-center leading-none"
         style={{ color, fontFamily: 'Outfit, sans-serif' }}
       >
-        <span style={{ fontSize: 13, fontWeight: 600 }}>{rankLabel(card)}</span>
-        <span style={{ fontSize: 13, marginTop: -1 }}>{SUIT_SYM[card.suit]}</span>
+        <span style={{ fontSize: '0.9rem', fontWeight: 700 }}>{rankLabel(card)}</span>
+        <span style={{ fontSize: '0.9rem', marginTop: -1 }}>{SUIT_SYM[card.suit]}</span>
       </div>
     </div>
   );

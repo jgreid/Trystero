@@ -5,14 +5,16 @@
 // Below 768 px the dock sticks to the bottom of the viewport (`t-fan-dock`,
 // theme.css), so the cards are always in reach.
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import type { BiddingAgreements, Call, Card, GameDef, HandState, Premium, SeatIndex, Suit, TrumpCall } from '../../core/types.js';
 import { handCountsBySeat, passReceiverName } from '../data/tableCounts.js';
 import { AuctionBox } from './AuctionBox.js';
 import { BidPicker, BlindOffer } from './BidPicker.js';
 import { HandFan } from './HandFan.js';
 import { PassPicker } from './PassPicker.js';
-import { TrumpPicker } from './TrumpPicker.js';
+
+// Off the first-paint path: only games that name a trump or discard to a kitty show it.
+const TrumpPicker = lazy(() => import('./TrumpPicker.js').then((m) => ({ default: m.TrumpPicker })));
 
 type Names = readonly [string, string, string, string];
 
@@ -47,13 +49,15 @@ export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, call
   return (
     <>
       {trumpCalling && onTrumpCall && (
-        <TrumpPicker
-          state={hand}
-          seat={viewerSeat}
-          onCall={onTrumpCall}
-          label={actionLabel(playerNames, viewerSeat, 'Your call', 'calls')}
-          note={def.auction?.handNote?.(hand.hands[viewerSeat]) ?? null}
-        />
+        <Suspense fallback={null}>
+          <TrumpPicker
+            state={hand}
+            seat={viewerSeat}
+            onCall={onTrumpCall}
+            label={actionLabel(playerNames, viewerSeat, 'Your call', 'calls')}
+            note={def.auction?.handNote?.(hand.hands[viewerSeat]) ?? null}
+          />
+        </Suspense>
       )}
       {calling && (
         <AuctionBox

@@ -254,9 +254,12 @@ export function HeartsBoard({
   const moonInPlay = def?.botHints.cardPenalty ? state.houseRules?.['shootTheMoon'] === true : true;
   const possibleMoon = moonInPlay && totalPoints >= 13 && concentratorIdx >= 0;
 
+  const moonNote = possibleMoon && stats[concentratorIdx]!.points >= 20;
+  const totals = cumulativeScores.some((x) => x !== 0);
   return (
     <div
-      className="rounded-xl p-2"
+      // With no totals and no notice only the seats' own rows are left: the whole panel stands down with them.
+      className={`rounded-xl p-2${totals || moonNote ? '' : ' t-all-at-seat'}`}
       style={{
         background: 'var(--t-panel)',
         border: '1px solid rgba(201,169,97,0.28)',
@@ -353,7 +356,7 @@ export function HeartsBoard({
         })}
       </div>
       </div>
-      {possibleMoon && stats[concentratorIdx]!.points >= 20 && (
+      {moonNote && (
         <div
           className="mt-1.5 border-t pt-1.5 text-center text-xs uppercase tracking-widest"
           style={{
@@ -366,7 +369,8 @@ export function HeartsBoard({
           ✦ {playerNames[concentratorIdx as SeatIndex]} could shoot the moon
         </div>
       )}
-      <CumulativeFooter playerNames={playerNames} scores={cumulativeScores} seats={seats} />
+      {/* Before a hand has been scored the match totals are all nothing: a second row of zeros under the first says no more. */}
+      {totals && <CumulativeFooter playerNames={playerNames} scores={cumulativeScores} seats={seats} />}
     </div>
   );
 }
