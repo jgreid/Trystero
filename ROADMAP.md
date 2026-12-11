@@ -37,6 +37,11 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   there. In Bid Whist the Tactician's card play as bidder trails the
   Forecaster by more than a point a hand. `lab/bot-experiments.md` lists what
   has been tried.
+- **Five Hundred: the misère declarer still plays by rule of thumb**, and the
+  bidder judges a misère hand by a count of dangerous cards. The defenders
+  solve it (`src/bots/misereDefence.ts`); against a hidden hand they beat
+  about three in four of the misères that could be beaten, the gap being what
+  they cannot know of each other's cards.
 - **Bots that bid by the match score** (Five Hundred, Bid Whist, Pinochle,
   Pitch's novice bidder, which calls Smudge one time in five).
 - **Pinochle's bots bid on their own hand alone.** They read nothing from a

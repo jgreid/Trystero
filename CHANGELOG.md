@@ -11,6 +11,26 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Five Hundred: the bots defend a misère by working it out.** The defenders
+  played an opponent's nil rule (lead low, stay under) and never looked at an
+  open misère's hand on the table: open and closed were beaten equally often.
+  Now a defender deals out the cards it cannot see (the declarer's hand
+  weighted towards one someone would bid misère on; against an open misère
+  only the other defender's), solves each deal face up
+  (`src/bots/misereSolver.ts`, exact: three hands, no trumps, over at the
+  declarer's first trick) and plays the card that traps the declarer in the
+  most deals (`src/bots/misereDefence.ts`); the old rule decides among
+  equals. Every level above the novice does this, in the Five Hundred bot
+  kit, at a median 3 ms a card (95th percentile about 100 ms). On the
+  misère bench (`bench/five-hundred-misere.ts`, the second caller made to bid
+  it on every deal, 1,500 deals) a misère made 31.9% ± 2.4% against the rule
+  and makes 24.8% ± 2.2% now; an open one 15.3% ± 1.8%, where 9.9% cannot be
+  beaten with every card seen. On hands a bot would bid (two dangerous cards
+  or fewer, 20,000 deals) it makes 57% closed and 45% open, against the 73%
+  to 90% the bidder had been told, so the bidder's table was measured again:
+  the bots bid misère on a hand with at most one dangerous card (it was
+  two), and open misère on a hand with none, as before. The bench prints the
+  face-up ceiling beside each row. Tests: `tests/misereDefence.test.ts`.
 - **The last tidy before the 4.0.0 tag.** A sweep of every export, source
   file, stylesheet rule, dependency and document path found no dead code, so
   the changes are to the documents: this file keeps 4.0.0 only (3.5.0 and

@@ -19,7 +19,11 @@ import { protocolLegalCalls } from '../modules/auction.js';
 import { LEFT_BOWER_VALUE, RIGHT_BOWER_VALUE } from '../modules/bowers.js';
 import { DEFENDER_TRICK_POINTS, FIVE_HUNDRED_RANKING, JOKER_VALUE, bidValue, callValue, isJoker } from '../modules/fiveHundred.js';
 import { dot, modelFor } from './fiveHundredModel.js';
+import { misereDanger } from './misereDefence.js';
 import type { BotContext } from './types.js';
+
+// The kit also carries the defence to a misère (misereDefence.ts).
+export { misereDanger, misereDefenceCard } from './misereDefence.js';
 
 type BidCall = Extract<Call, { kind: 'bid' }>;
 
@@ -99,50 +103,35 @@ export function handFeatures(hand: readonly Card[], strain: Strain): readonly nu
 
 // ─── Misère ─────────────────────────────────────────────────────────────────
 
-/**
- * How unsafe each card is in a hand trying to take no tricks: the i-th lowest
- * card of a suit is safe when someone else will still hold a lower one on
- * that suit's i-th round, which a rank of about 6 + 2i allows (5 or 6 lowest,
- * then 7 or 8, …). The excess over that is the danger; the joker, which wins
- * whatever it is played to, is the worst card of all.
- */
-export function misereDanger(hand: readonly Card[]): ReadonlyMap<string, number> {
-  const danger = new Map<string, number>();
-  for (const c of hand) if (isJoker(c)) danger.set(c.id, 20);
-  for (const s of STANDARD_SUITS) {
-    const cards = hand.filter((c) => c.suit === s).sort((a, b) => a.rank - b.rank);
-    cards.forEach((c, i) => danger.set(c.id, Math.max(0, c.rank - (6 + 2 * i))));
-  }
-  return danger;
-}
-
 /** Cards that could be forced to win a trick. */
 export const misereDangerCount = (hand: readonly Card[]): number =>
   [...misereDanger(hand).values()].filter((d) => d > 0).length;
 
 /**
  * The chance a misère comes home, by the hand's dangerous cards before the
- * kitty (three discards, but three unknown cards to fit in). Measured:
- * `npx tsx bench/five-hundred-misere.ts 3000`, Tactician at every seat
- * (0: 13 of 13, 1: 78% ± 13%, 2: 73% ± 8%, 3: 53% ± 6%, 4: 48% ± 5%,
- * 5: 39% ± 4%, 6 or more: 21% ± 2%; the Forecaster's 500 deals agree).
+ * kitty (three discards, but three unknown cards to fit in), against
+ * defenders who work their cards out (misereDefence.ts). Measured with the
+ * Tactician at every seat, `npx tsx bench/five-hundred-misere.ts`: 0 to 2
+ * dangerous cards on 20,000 deals `--max-danger=2` (0: 76% ± 11% of 55,
+ * 1: 63% ± 6% of 278, 2: 54% ± 3% of 799), the rest on 3,000 (3: 46% ± 6%,
+ * 4: 38% ± 5%, 5: 30% ± 4%, 6 or more: 17% ± 2%). Against the rule-of-thumb
+ * defence before 2026-12-11 the same hands made 90%, 78%, 73%, 53%, ….
  */
-export const MISERE_MAKE: readonly number[] = [0.9, 0.78, 0.73, 0.53, 0.48, 0.39, 0.21];
+export const MISERE_MAKE: readonly number[] = [0.76, 0.63, 0.54, 0.46, 0.38, 0.3, 0.17];
+/**
+ * The same for an open misère: face up after the first trick, the defenders
+ * see where to attack (`--open`; 0: 69% ± 12% of 55, 1: 51% ± 6%,
+ * 2: 42% ± 3%; then 30%, 22%, 15%, 8% on 1,500 deals).
+ */
+export const OPEN_MISERE_MAKE: readonly number[] = [0.69, 0.51, 0.42, 0.3, 0.22, 0.15, 0.08];
 /** A misère is bid only on a hand at least this likely to make it: a coin toss for 250 is not a bid. */
 export const MISERE_MIN_MAKE = 0.6;
-/**
- * Face up after the first trick, the defenders see where to attack: an open
- * misère wants a hand with nothing to attack. (With a lower bar the bots
- * opened it on a fifth of all hands, since it needs no bid of seven first.)
- */
-export const OPEN_MISERE_MIN_MAKE = 0.85;
-export const OPEN_MISERE_DISCOUNT = 0.8;
 
 /** Expected score difference of playing a misère worth `value` with this hand; −∞ for a hand too unsafe to try. */
 export function misereWorth(hand: readonly Card[], value: number, open: boolean): number {
-  const base = MISERE_MAKE[Math.min(misereDangerCount(hand), MISERE_MAKE.length - 1)]!;
-  if (base < (open ? OPEN_MISERE_MIN_MAKE : MISERE_MIN_MAKE)) return -Infinity;
-  const p = base * (open ? OPEN_MISERE_DISCOUNT : 1);
+  const table = open ? OPEN_MISERE_MAKE : MISERE_MAKE;
+  const p = table[Math.min(misereDangerCount(hand), table.length - 1)]!;
+  if (p < MISERE_MIN_MAKE) return -Infinity;
   return p * value - (1 - p) * value;
 }
 
