@@ -191,7 +191,8 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         // the buttons: on a phone the ledger is a long scroll away.
         <div className="max-w-xs lg:max-w-none text-center text-xs lg:col-start-2 lg:text-sm" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
           {/* Where the climb is drawn beside the box it says this, and the line stands down (`t-recap`, theme.css). */}
-          <div aria-label="Auction so far" className="t-recap">
+          {/* One call so far: the meaning under it names the call, so the line would only repeat it. */}
+          <div aria-label="Auction so far" className="t-recap" hidden={phase.calls.length === 1 && !!lastMeaning}>
             {phase.calls.map((c, i) => (
               <span key={i} className="whitespace-nowrap">
                 {i > 0 && ' · '}
@@ -276,8 +277,8 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                     borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
                     fontFamily: 'JetBrains Mono, monospace',
                     // Two-digit levels (Five Hundred's 10) need a tighter cell to fit five across.
-                    fontSize: compact ? '0.95rem' : '1.05rem',
-                    minWidth: compact ? 42 : 46,
+                    fontSize: compact ? '0.95rem' : '1.2rem',
+                    minWidth: compact ? 42 : '3.2rem',
                     ...(compact ? { paddingLeft: 4, paddingRight: 4 } : {}),
                   }}
                 >

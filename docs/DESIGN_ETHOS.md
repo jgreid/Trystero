@@ -102,7 +102,10 @@ apart, structure wins on the table and voice wins in the words.
    second. Freed space goes to them and to type size, not to padding.
 3. Seats stand next to their cards, not at the walls.
 4. A decision (a bid, a call, naming trump) takes the stage: it sits where the
-   trick would be, as wide and as short as it can be.
+   trick would be, as wide and as short as it can be. Whatever is being
+   decided gets the space (a pass or a discard is chosen from large cards, a
+   bid from large buttons), and what has been chosen is unmistakable: lifted
+   clear, ringed, and named in words. What is not on offer is struck out.
 5. No box inside a box. At most one frame around any piece of information, and
    prefer none.
 6. Gold is for what is live: your turn, the seat to play, a legal card, the
@@ -171,17 +174,35 @@ played; Theatre has no column, so the seats carry it all. Each is a room of
 its own: a look owns its palette (it resets the theme tokens, so the Night and
 Light themes apply to Parlor only), its typeface and its ornament.
 
-- **Ledger** (the drafting sheet). One flat ground of non-photo blue, navy
-  line work and one red for what is live; a condensed technical
-  sans in small tracked capitals, no serifs and no italics (the brief:
-  "an architect's drafted letters", "blueprint, but chic", "non-photo blue,
-  lighter on the eye", The Designers
-  Republic's Warp sleeves of 1991). No felt, no frames, no pills and no grid
-  paper: whitespace and a hairline separate. The goal is a sentence with a
-  sparkline of the hand; the turn and the trump are words; bids and counts
-  are figures, not badges; a seat is a name under a rule that turns yellow on
-  its turn; the log is a ruled column of tables and match scores appear
-  once, there.
+- **Ledger** (the drafting sheet). One flat ground of non-photo blue with a
+  faint drafting grid, navy line work, mimeograph purple for what is live and
+  red only for hearts and diamonds; a condensed technical sans in small
+  tracked capitals (the brief: "an architect's drafted letters", "blueprint,
+  but chic", "non-photo blue, lighter on the eye", The Designers Republic's
+  Warp sleeves of 1991; then "make full use of the concept and reference to
+  architectural draftsmanship"). No felt, no frames, no pills. Each drafting
+  convention is used for what it says on a drawing, on parts the table
+  already had (no panel exists to carry one):
+  - *Title block.* The header is a ruled strip of captioned cells: project,
+    drawing (the game), sheet (hand or board), target, dealt by. The column's
+    own "Hand 3 · target 500" line stands down.
+  - *Line weights.* Heavy for the seat to play and your own mark, medium for a
+    seat and a card, hairline for a table's rules, dashed (a hidden line) for
+    a card that cannot be played.
+  - *Grid bubbles.* A seat is its compass letter in a circle; the seat to
+    play is filled.
+  - *Dimension lines.* A seat's tricks stand on a line as long as its bid,
+    ticked at both ends; the hand's top rule is lettered with the cards left.
+  - *Revision cloud.* The trick just entered in the list is clouded, and the
+    cloud fades.
+  - *North arrow.* On a pass the needle points at the seat the cards go to.
+  - *Section marks.* The column's panels are lettered A, B, C in the gutter.
+  - *Lettering.* Names (players, project, drawing) in hand-lettered capitals;
+    anything with a figure stays in the single-stroke face (a lettered 1 reads
+    as an I).
+  The goal is a sentence with a sparkline of the hand; the turn and the trump
+  are words; bids and counts are figures, not badges; the log is a ruled
+  column of tables and match scores appear once, there.
 - **Compass** (Bauhaus). Cream paper, black blocks and the three primaries,
   every corner square (cards included) and a geometric sans in capitals. Each
   seat carries one of the three primary forms in its primary colour: West a

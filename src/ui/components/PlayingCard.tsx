@@ -45,6 +45,8 @@ export interface PlayingCardProps {
   readonly onClick?: (card: Card) => void;
   readonly disabled?: boolean;
   readonly highlighted?: boolean;
+  /** A picker's chosen card (the pass, a bid by discard): lifted clear of the row and ruled thick, so the choice reads at a glance. */
+  readonly picked?: boolean;
   /** Tap-then-confirm (3.1 redesign): this card is raised, and the next tap plays it. */
   readonly pressed?: boolean;
   readonly dimmed?: boolean;
@@ -62,6 +64,7 @@ export function PlayingCard({
   onClick,
   disabled = false,
   highlighted = false,
+  picked,
   pressed,
   dimmed = false,
   size = 'md',
@@ -119,7 +122,7 @@ export function PlayingCard({
   } else {
     background = '#f4ede0';
     // Of two jokers the little one is the black one.
-    color = IS_RED[card.suit] && !(card.suit === 'joker' && card.rank === 16) ? '#8b1a1a' : '#1a1a1a';
+    color = IS_RED[card.suit] && !(card.suit === 'joker' && card.rank === 16) ? '#c8102e' : '#111';
     borderColor = highlighted ? 'var(--t-gold)' : '#d8cfb8';
     cornerLabel = rankLabel(card);
     centerSym = SUIT_SYM[card.suit];
@@ -155,7 +158,7 @@ export function PlayingCard({
       tabIndex={interactive ? 0 : undefined}
       aria-label={interactive ? `${verb} ${cornerLabel}${centerSym}` : undefined}
       aria-disabled={disabled || undefined}
-      aria-pressed={interactive && pressed !== undefined ? pressed : undefined}
+      aria-pressed={interactive && (pressed ?? picked) !== undefined ? (pressed ?? picked) : undefined}
       onClick={handleClick}
       onKeyDown={handleKey}
       className={[
@@ -176,11 +179,13 @@ export function PlayingCard({
         borderColor,
         boxShadow: isWizard
           ? '0 2px 10px rgba(90,63,140,0.5), 0 0 18px rgba(233,210,122,0.18)'
+          : picked
+            ? '0 0 0 4px var(--t-gold-bright), 0 10px 18px rgba(0,0,0,0.45)'
           : interactive
             ? `${playableGlow}, 0 2px 6px rgba(0,0,0,0.35)`
             : '0 2px 6px rgba(0,0,0,0.35)',
         opacity: dimmed ? 0.35 : 1,
-        transform: pressed ? 'translateY(-14px)' : highlighted ? 'translateY(-6px)' : 'translateY(0)',
+        transform: picked ? 'translateY(-24%)' : pressed ? 'translateY(-14px)' : highlighted ? 'translateY(-6px)' : 'translateY(0)',
       }}
     >
       {/* big centered suit/special glyph */}

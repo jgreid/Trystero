@@ -266,7 +266,8 @@ export function Table({
         className="t-hover-fill rounded-sm border px-1.5 py-0.5 text-xs font-semibold leading-none"
         style={{ borderColor: 'var(--t-gold)', color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
       >
-        {l} card
+        {/* Your own is just "Card"; a bot's names its system ("SA card": the bare name read as a call beside the seat's bid). */}
+        {l === 'Your' ? 'Card' : `${l} card`}
       </button>
     );
   };

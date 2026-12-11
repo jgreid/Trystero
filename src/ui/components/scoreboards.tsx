@@ -254,9 +254,12 @@ export function HeartsBoard({
   const moonInPlay = def?.botHints.cardPenalty ? state.houseRules?.['shootTheMoon'] === true : true;
   const possibleMoon = moonInPlay && totalPoints >= 13 && concentratorIdx >= 0;
 
+  const moonNote = possibleMoon && stats[concentratorIdx]!.points >= 20;
+  const totals = cumulativeScores.some((x) => x !== 0);
   return (
     <div
-      className="rounded-xl p-2"
+      // With no totals and no notice only the seats' own rows are left: the whole panel stands down with them.
+      className={`rounded-xl p-2${totals || moonNote ? '' : ' t-all-at-seat'}`}
       style={{
         background: 'var(--t-panel)',
         border: '1px solid rgba(201,169,97,0.28)',
@@ -284,10 +287,10 @@ export function HeartsBoard({
           className="text-xs uppercase tracking-widest"
           style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
         >
-          lower wins
+          lower wins{totals && <span className="t-row-match hidden w-12 text-right">Match</span>}
         </div>
       </div>
-      <div className="space-y-1">
+      <div className="t-rows space-y-1">
         {seats.map((s) => {
           const x = stats[s]!;
           return (
@@ -347,13 +350,15 @@ export function HeartsBoard({
                 <span className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
                   pt{x.points === 1 ? '' : 's'}
                 </span>
+                {/* Ledger's ruled table: the match total closes the seat's own row, and the totals row below stands down. */}
+                {totals && <span className="t-row-match hidden w-12 text-right font-bold" style={{ fontSize: '1.1rem' }}>{cumulativeScores[s]}</span>}
               </div>
             </div>
           );
         })}
       </div>
       </div>
-      {possibleMoon && stats[concentratorIdx]!.points >= 20 && (
+      {moonNote && (
         <div
           className="mt-1.5 border-t pt-1.5 text-center text-xs uppercase tracking-widest"
           style={{
@@ -366,7 +371,8 @@ export function HeartsBoard({
           ✦ {playerNames[concentratorIdx as SeatIndex]} could shoot the moon
         </div>
       )}
-      <CumulativeFooter playerNames={playerNames} scores={cumulativeScores} seats={seats} />
+      {/* Before a hand has been scored the match totals are all nothing: a second row of zeros under the first says no more. */}
+      {totals && <CumulativeFooter playerNames={playerNames} scores={cumulativeScores} seats={seats} />}
     </div>
   );
 }
@@ -408,10 +414,11 @@ function CumulativeFooter({
       style={{
         borderColor: 'var(--t-border-soft)',
         color: 'var(--t-text-muted)',
-        ...(seats.length === 4 || under ? {} : { gridTemplateColumns: `repeat(${seats.length}, minmax(0, 1fr))` }),
+        ...(under ? {} : { gridTemplateColumns: `auto repeat(${seats.length}, minmax(0, 1fr))` }),
       }}
     >
-      {under && <div className="whitespace-nowrap">Match</div>}
+      {/* Said, so the totals do not read as the hand's points a second time. */}
+      <div className={under ? 'whitespace-nowrap' : 'self-end'}>Match</div>
       {seats.map((s) => (
         <div key={s} className="text-center">
           <div className={under ? 'sr-only' : undefined} style={{ color: 'var(--t-text-muted)' }}>{playerNames[s].slice(0, 4)}</div>

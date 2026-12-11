@@ -28,6 +28,12 @@ const PANEL_STYLE = {
   boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
 } as const;
 
+/** The discard's cards: sized to half the window's width a row (the tray stands on the felt, which the column narrows), two rows past seven. */
+const discardSize = (n: number): CSSProperties => {
+  const w = `clamp(40px, calc(50vw / ${n > 7 ? Math.ceil(n / 2) : Math.max(n, 5)}), 110px)`;
+  return { '--t-card-w': w, '--t-card-h': `calc(${w} * 1.39)`, '--t-card-rank': `calc(${w} * 0.44)`, '--t-card-sym': `calc(${w} * 0.58)`, '--t-card-corner': '4px' } as CSSProperties;
+};
+
 /** The turned card's size in the tray: a small card, in rem so it follows the type scale. */
 const TURNED_SIZE = { '--t-card-w': '3.3rem', '--t-card-h': '4.6rem', '--t-card-rank': '1.45rem', '--t-card-sym': '1.9rem', '--t-card-corner': '4px' } as CSSProperties;
 
@@ -38,18 +44,19 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
   const isLegal = (call: TrumpCall) => legal.some((c) => sameTrumpCall(c, call));
   const turned = state.trump.flippedCard ?? null;
 
-  // About 40% shorter than they were (Jeff, 2026-12-05); on a touch screen they
-  // keep 28 px, the smallest height that stays easy to tap.
+  // The decision gets the space (Jeff, 2026-12-11, reversing the short buttons of
+  // 2026-12-05): big buttons, and a choice that is not on offer is struck out.
   const btn = (enabled: boolean) =>
     [
-      'inline-flex h-5 items-center justify-center rounded-md border px-3 text-sm leading-none font-semibold transition-colors pointer-coarse:h-7',
-      enabled ? 'cursor-pointer hover:bg-(--t-gold) hover:text-[#0a0e1a]' : 'cursor-not-allowed opacity-25',
+      'inline-flex h-10 items-center justify-center rounded-md border px-4 text-base leading-none font-semibold transition-colors',
+      enabled ? 'cursor-pointer hover:bg-(--t-gold) hover:text-[#0a0e1a]' : 'cursor-not-allowed',
     ].join(' ');
   const btnStyle = (enabled: boolean, color = 'var(--t-gold-bright)') => ({
     background: 'transparent',
     color: enabled ? color : 'var(--t-text-muted)',
     borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
     fontFamily: 'JetBrains Mono, monospace',
+    ...(enabled ? {} : { textDecoration: 'line-through', opacity: 0.4 }),
   });
 
   // Bid Whist: the bidder says what the bid left open.
@@ -103,23 +110,15 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
       )}
 
       {phase.awaitingDiscard ? (
-        <div className="flex flex-wrap items-center justify-center gap-1">
-          {sortHandForDisplay(state.hands[seat] ?? []).map((card) => {
+        // The cards themselves, big: a discard is chosen as a card is played, by taking hold of it.
+        <div className="flex flex-wrap items-end justify-center gap-1.5" style={discardSize((state.hands[seat] ?? []).length)}>
+          {sortHandForDisplay(state.hands[seat] ?? []).flatMap((card, i, all) => {
             const call: TrumpCall = { kind: 'discard', card };
             const enabled = isLegal(call);
-            return (
-              <button
-                key={card.id}
-                type="button"
-                disabled={!enabled}
-                onClick={() => onCall(call)}
-                aria-label={`Discard ${rankLabel(card)} of ${SUIT_NAME[card.suit]}`}
-                className={btn(enabled)}
-                style={{ ...btnStyle(enabled, cardColor(card)), fontSize: '1.05rem', minWidth: 46 }}
-              >
-                {cardText(card)}
-              </button>
-            );
+            return [
+              ...(all.length > 7 && i === Math.ceil(all.length / 2) ? [<span key="row" aria-hidden="true" style={{ flexBasis: '100%', height: 0 }} />] : []),
+              <PlayingCard key={card.id} card={card} size="table" verb="Discard" {...(enabled ? { onClick: () => onCall(call) } : { disabled: true, dimmed: true })} />,
+            ];
           })}
         </div>
       ) : naming && phase.names === 'direction' ? (
@@ -169,7 +168,7 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2">
-          <div className="flex items-center justify-center gap-1">
+          <div className="flex items-center justify-center gap-2">
             {STANDARD_SUITS.map((suit: StandardSuit) => {
               const call: TrumpCall = { kind: 'name', suit };
               const enabled = isLegal(call);
@@ -181,7 +180,7 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
                   onClick={() => onCall(call)}
                   aria-label={`Name ${SUIT_NAME[suit]}${enabled ? '' : ' (not available)'}`}
                   className={btn(enabled)}
-                  style={{ ...btnStyle(enabled, IS_RED[suit] ? 'var(--t-red)' : SUIT_COLOR[suit]), fontSize: '1.2rem', minWidth: 46 }}
+                  style={{ ...btnStyle(enabled, IS_RED[suit] ? 'var(--t-red)' : SUIT_COLOR[suit]), fontSize: '2.2rem', minWidth: '4rem', height: '4rem' }}
                 >
                   {SUIT_SYM[suit]}
                 </button>

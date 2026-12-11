@@ -104,10 +104,10 @@ export function DummyHand({
                   disabled={!legal || onPlay === undefined}
                   onClick={() => onPlay?.(card)}
                   aria-label={`${legal && onPlay ? 'Play ' : ''}${rankLabel(card)}${SUIT_SYM[suit]}`}
-                  className="min-w-5 rounded-sm px-0.5 text-xs font-semibold leading-[22px] md:min-w-6 md:text-sm md:leading-[26px]"
+                  className="min-w-5 rounded-sm px-0.5 text-xs font-semibold leading-[22px] md:min-w-6 md:text-sm md:leading-[26px] lg:text-base"
                   style={{
                     background: '#f4ede0',
-                    color: IS_RED[suit] ? '#8b1a1a' : '#1a1a1a',
+                    color: IS_RED[suit] ? '#c8102e' : '#111',
                     border: `1px solid ${legal ? 'var(--t-gold)' : '#d8cfb8'}`,
                     boxShadow: legal ? '0 0 6px rgba(201,169,97,0.6)' : '0 1px 2px rgba(0,0,0,0.35)',
                     opacity: dimmed ? 0.4 : 1,

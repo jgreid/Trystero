@@ -10,6 +10,136 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+### Ledger: the draughtsman's conventions
+
+Jeff: "review the blueprint style to make sure we've made full use of the
+concept and reference to architectural draftsmanship", "go deep and make it
+really great and interesting", then, to a list of eight devices, "do it
+all"; and "use all the space, but don't create views to give yourself a reason
+to show something". So every device sits on a part the table already had, and
+each is used for what it says on a drawing (`styles/looks.css`,
+DESIGN_ETHOS "The three takes"):
+
+- **Title block.** On a wide screen the header is a ruled strip of captioned
+  cells: project, drawing (the game), sheet ("Hand 3", "Board 3 of 16"),
+  target and dealt by (`Header`'s new `sheet` prop, local play). The column's
+  "Hand 3 · target 500" line stands down there, which gives the column a row.
+- **Line weights.** Heavy for the seat to play and your own mark, medium for a
+  seat and a card, hairline for the tables' rules, dashed for a card you may
+  not play. Cards are flat (no shadows); pills are ruled boxes.
+- **Grid bubbles.** Each seat's compass letter stands in a circle; the seat to
+  play is filled, yours is drawn heavy.
+- **Dimension lines.** In the tricks table a seat's tricks stand on a line as
+  long as its bid, ticked at both ends, so short, made and over read as
+  lengths (a hidden bid draws none). The hand's top rule is a dimension line
+  lettered "10 to play".
+- **Revision cloud.** The trick just entered in the list is clouded and the
+  cloud fades after a few seconds.
+- **North arrow.** On a pass, a needle in a circle points at the seat the
+  cards go to.
+- **Section marks.** The column's panels are lettered A, B, C in the gutter.
+- **Lettering.** Players' names, the project and the drawing are in
+  hand-lettered capitals (Architects Daughter). Everything with a figure in it
+  keeps the single-stroke face: a hand-lettered 1 read as an I.
+- **Grid.** A faint drafting grid, one square to the em, under the sheet.
+
+A fix found while measuring it: the column's fit used two measures that could
+disagree by a few pixels, and a fold could then trade places with an unfold
+until React stopped the page (error 185), early in a second hand. Room to
+unfold is now counted short, and one move may take a bounded number of steps.
+
+Tests: `e2e/local.spec.ts` "the Ledger look: the column fits through a second
+hand"; `tests/ui/ledgerDrafting.test.tsx` (the header's cells; the dimension
+hook keeps a hidden bid hidden; the north arrow's direction); the Ledger case
+of `e2e/a11y.spec.ts`.
+
+### Bridge auction: each thing once, and the column fits
+
+Jeff, on a Bridge auction (Ledger, 1920x1200): "another needless scroll bar".
+The meaning of the last call was on screen three times and the column
+scrolled.
+
+- On your own turn the bid box on the felt explains the latest call, so the
+  column's record no longer explains it too (point at any call there to read
+  it, as before). With one call made, the box no longer repeats that call on a
+  line of its own above its meaning.
+- The systems line reads "We: Forcing 1♣ · They: Standard American", and a
+  tight column drops it (the seats name their systems).
+- Your own bid-card button reads "Card" (it read "Your card").
+
+Tests: `tests/ui/components.test.tsx` (the systems line).
+
+### The side column holds still for Stats; Ledger in purple; card red and black
+
+Jeff, on a Black Maria screenshot (Ledger, 1920x1200, trick 13, Stats opened):
+"why do we need the right pane to scroll?"; then "make a more rational
+colorway for the blueprint style... the burgandy is weird", "what about
+mimeograph purple", and "the cards should read as card red and black".
+
+- **Stats opened takes the column.** While the Stats panel is open the rest
+  of the column stands down (`styles/stats.css`, loaded with the panel), and
+  the column measures itself again when a panel is opened or shut, so opening
+  the look back no longer brings a scroll bar. A fix with it: a resize reset
+  the column's tightening after the new measure had asked for it, which could
+  leave a scroll bar until the next card.
+- **The score chart goes first.** "Score after each hand" is the first thing a
+  tight column drops (the hand summary draws the same line); the tricks stay.
+  The partnership games' score sheet, which grows a row a hand, gives way too.
+  So does the Stats panel's own line while it is shut: from the second hand it
+  cost Oh Hell, Knockout, Diminishing and Contract Whist 47 px of scroll at
+  1440x765 (measured in all 20 games over two hands, both looks; Pinochle
+  still scrolls 40 to 70 px there and Sloppy Seconds 13).
+- **Totals are labelled.** The Hearts family's row of match totals says
+  "Match", so it no longer reads as the hand's points a second time. In Ledger
+  the total closes each seat's own row (one ruled table: hand, match) and the
+  separate totals row is gone.
+- **Ledger's colours.** The accent (what is live: your turn, headings, the
+  chosen card's ring) is mimeograph purple `#5a2d91` in place of the dark red;
+  red is kept for hearts and diamonds (`#b00020` on the blue ground).
+- **Card faces, every look.** Red suits are card red `#c8102e` and black suits
+  near black `#111` (they were a dark maroon `#8b1a1a` and `#1a1a1a`).
+
+Tests: `e2e/local.spec.ts` "Stats opened: the column does not scroll" (shut, open,
+shut again);
+`e2e/a11y.spec.ts` Ledger case (contrast of the new colours).
+
+### The decision gets the space, and the choice is unmistakable
+
+Jeff, on a Black Maria pass at 1920x1200: "why are the cards so small and the
+selected cards so slightly different... there's acres of space...", then
+"where can we apply that thinking in other places" and, to the list that came
+back, "do it all great". The rule (DESIGN_ETHOS rule 4): whatever you are
+deciding gets the space, and what you have chosen is unmistakable.
+
+- **Passing.** A hand over thirteen cards takes two rows of large cards on a
+  wide screen instead of one row of small ones. A chosen card rises by a
+  quarter of its height with a thick ring (it rose 6 px before); once the pass
+  is full the other cards stand back, and the count line names the choice
+  ("3 of 3 chosen: K♠ Q♠ Q♣"). Pinochle's exchange and Ninety-Nine's bid by
+  discard use the same picker and get the same.
+- **Bidding.** The number buttons are about twice the size, and the dealer's
+  forbidden bid is struck out as well as faded.
+- **Trump, kitty and discard.** The four suits are large square buttons; a
+  call that is not on offer is struck out. A discard (Euchre, Five Hundred,
+  Bid Whist) is chosen from the cards themselves, drawn large, in two rows
+  past seven, where it was a row of small text buttons.
+- **Bridge.** The bidding box's figures and the dummy's cards are set larger.
+  The box's buttons keep their height on laptops: taller ones pushed the
+  auction off one screen at 1440x900 and below (e2e "the auction fits one
+  screen").
+- **Meld and shown cards** at a seat are drawn about 40% larger and follow the
+  type scale.
+- **Side column.** The Hearts family's panel no longer shows a row of match
+  totals that are all zero under a row of hand points that are all zero; in a
+  tight column a finished Bridge auction drops its row of names (the seats
+  carry them).
+
+Dimming the cards you may not play was already in place. The trump picker is
+now its own lazy chunk (1.8 KB), which keeps the main chunk inside its budget.
+Tests: `tests/ui/decisionStage.test.tsx` (chosen cards pressed, lifted and
+named; the rest stand back; forbidden bid struck out),
+`tests/ui/columnFit.test.tsx` (no row of zero totals).
+
 ### Compass: the player is a black diamond; less ornament
 
 Jeff: "What icon and color should be associated with the player themselves?"

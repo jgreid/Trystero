@@ -71,7 +71,8 @@ export function AuctionLedger({
   const [picked, setPicked] = useState<number | null>(null);
   const pickedValid = picked !== null && picked < calls.length ? picked : null;
   // Nothing pointed at: the latest call while the auction runs, the contract's bid once it is over.
-  const fallbackIdx = complete ? finalBidIndex(calls) : calls.length > 0 ? calls.length - 1 : null;
+  // On the viewer's own turn the bid box on the felt explains the latest call: it is not said here a second time.
+  const fallbackIdx = complete ? finalBidIndex(calls) : calls.length > 0 && toCall !== viewerSeat ? calls.length - 1 : null;
   const shownIdx = hovered ?? pickedValid ?? fallbackIdx;
   const shown = shownIdx !== null ? meanings[shownIdx] : undefined;
   const shownCall = shownIdx !== null ? calls[shownIdx] : undefined;
@@ -107,9 +108,10 @@ export function AuctionLedger({
       </div>
       {agreements && !describeBid && (
         // Who plays what, so a forcing or artificial call is no surprise (seats 0/2 are one pair).
-        <p className={`mb-2 text-xs${complete ? ' t-tight-hide' : ''}`} style={{ color: 'var(--t-text-muted)' }} data-testid="auction-systems">
-          You and partner: <strong style={{ color: 'var(--t-text)' }}>{SYSTEM_NAME[agreements.systems[(viewerSeat % 2) as 0 | 1]]}</strong>
-          {' · '}Opponents: {SYSTEM_NAME[agreements.systems[((viewerSeat + 1) % 2) as 0 | 1]]}
+        // A tight column drops it: during the auction each seat's card button names its system.
+        <p className="t-tight-hide mb-2 text-xs" style={{ color: 'var(--t-text-muted)' }} data-testid="auction-systems">
+          We: <strong style={{ color: 'var(--t-text)' }}>{SYSTEM_NAME[agreements.systems[(viewerSeat % 2) as 0 | 1]]}</strong>
+          {' · '}They: {SYSTEM_NAME[agreements.systems[((viewerSeat + 1) % 2) as 0 | 1]]}
         </p>
       )}
 
@@ -141,7 +143,8 @@ export function AuctionLedger({
                 {isDeclarer ? (bidLabel ? ' · bid' : ' · decl') : ''}
               </span>
               <span
-                className="max-w-full truncate text-xs"
+                // In a tight column, once play starts, the seats on the felt carry the names.
+                className={`max-w-full truncate text-xs${complete ? ' t-tight-hide' : ''}`}
                 style={{ color: isViewer ? 'var(--t-gold-mid)' : 'var(--t-text-muted)' }}
                 title={playerNames[seat]}
               >
@@ -180,7 +183,7 @@ export function AuctionLedger({
               <button
                 key={key}
                 type="button"
-                className={`relative min-w-0 rounded-sm py-1 text-center font-semibold leading-tight [overflow-wrap:anywhere] ${lbl.text.length > 6 ? "text-xs" : "text-base"}`}
+                className={`relative min-w-0 rounded-sm ${complete ? 'py-0' : 'py-1'} text-center font-semibold leading-tight [overflow-wrap:anywhere] ${lbl.text.length > 6 ? "text-xs" : "text-base"}`}
                 aria-label={`${seatLetter} ${lbl.text}${alert ? ', alerted' : ''}: ${meaning?.text ?? ''}`}
                 aria-pressed={pickedValid === idx}
                 title={meaning?.text}

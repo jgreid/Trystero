@@ -248,6 +248,66 @@ test('a laptop window: neither the page nor the log column scrolls as tricks pil
   expect(over.column, 'px the log column scrolls').toBeLessThanOrEqual(1);
 });
 
+test('Stats opened: the column does not scroll', async ({ page }) => {
+  // Stats (a look back, shut by default) appears from the second hand. Opened
+  // mid-hand it used to push the column into a scroll bar; now it takes the
+  // column (the trick list stands down until it is shut) and the column
+  // measures itself again when a panel is opened or shut.
+  // (At 1440 x 900: in a shorter window a tight column drops the shut panel's
+  // line, and Stats is reached through "Show the whole column".)
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startLocal(page, { seed: 5, tile: /cutthroat/i, settings: { gameId: 'cutthroatWhist', botSpeed: 'fast', cardPlay: 'tap', targetScore: 60 } });
+  const log = page.getByRole('region', { name: 'Tricks so far' });
+  const rows = log.locator('tbody tr');
+  const legal = page.locator('.t-fan [aria-label^="Play "]:not([aria-disabled="true"])');
+  const stats = page.locator('aside.t-log details.t-stats');
+  const next = handSummary(page).getByRole('button', { name: /^next hand$/i });
+  // Play through hand one and on to the sixth trick of hand two (a long match, so there is a hand two).
+  await expect(async () => {
+    if ((await stats.count()) > 0 && (await rows.count()) > 0 && (await rows.last().locator('td').first().textContent()) === '6') return;
+    if ((await next.count()) > 0) await next.click({ timeout: 1_000 }).catch(() => {});
+    else if ((await legal.count()) > 0) await legal.first().click({ timeout: 1_000 }).catch(() => {});
+    throw new Error('the hands are still being played');
+  }).toPass({ timeout: 200_000, intervals: [150] });
+  const column = () => page.evaluate(() => { const col = document.querySelector('aside.t-log')!; return col.scrollHeight - col.clientHeight; });
+  expect(await column(), 'px the log column scrolls, Stats shut').toBeLessThanOrEqual(1);
+  await stats.locator('summary').click();
+  await expect(stats.getByRole('button', { name: /^reset$/i })).toBeVisible();
+  await expect(log).toBeHidden();
+  expect(await column(), 'px the log column scrolls, Stats open').toBeLessThanOrEqual(1);
+  await stats.locator('summary').click();
+  await expect(log).toBeVisible();
+  await expect.poll(column, { message: 'px the log column scrolls, Stats shut again' }).toBeLessThanOrEqual(1);
+});
+
+test('the Ledger look: the column fits through a second hand', async ({ page }) => {
+  // Ledger hangs its section marks in the column's gutter. One hung below a
+  // short panel made the column's two measures disagree, and the fold traded
+  // places with the unfold until React gave up (error 185) early in hand two.
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 765 });
+  await startLocal(page, { seed: 3, tile: /cutthroat/i, settings: { gameId: 'cutthroatWhist', look: 'ledger', botSpeed: 'fast', cardPlay: 'tap', targetScore: 60 } });
+  const rows = page.getByRole('region', { name: 'Tricks so far' }).locator('tbody tr');
+  const legal = page.locator('.t-fan [aria-label^="Play "]:not([aria-disabled="true"])');
+  const next = handSummary(page).getByRole('button', { name: /^next hand$/i });
+  let hands = 1;
+  let worst = 0;
+  await expect(async () => {
+    await expect(page.getByText(/something broke/i)).toHaveCount(0);
+    if (hands === 2 && (await rows.count()) > 0 && (await rows.last().locator('td').first().textContent()) === '6') return;
+    if ((await next.count()) > 0) {
+      await next.click({ timeout: 1_000 }).catch(() => {});
+      hands = 2;
+    } else if ((await legal.count()) > 0) {
+      worst = Math.max(worst, await page.evaluate(() => { const col = document.querySelector('aside.t-log')!; return col.scrollHeight - col.clientHeight; }));
+      await legal.first().click({ timeout: 1_000 }).catch(() => {});
+    }
+    throw new Error('the hands are still being played');
+  }).toPass({ timeout: 200_000, intervals: [150] });
+  expect(worst, 'px the log column scrolled at its worst, measured on each of the player’s turns').toBeLessThanOrEqual(1);
+});
+
 // ─── 4. Replay viewer ──────────────────────────────────────────────────────
 
 test('replay viewer: from the hand summary, step with next and ArrowRight, close with Esc', async ({ page }) => {

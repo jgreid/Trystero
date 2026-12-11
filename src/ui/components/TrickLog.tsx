@@ -35,25 +35,38 @@ export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
   // the next hand or a resize, so the panels do not come and go as tricks land.
   const [tight, setTight] = useState(false);
   const hand = state.handNumber;
+  const fitKey = useRef('');
+  const fitFor = useRef<HandState | null>(null);
+  const fitSteps = useRef(0);
   useEffect(() => {
     setAll(false);
     setTight(false);
   }, [hand]);
-  useEffect(() => setTight(false), [tick]);
   useEffect(() => {
     const col = ref.current?.closest('aside.t-log');
     if (!col || typeof ResizeObserver === 'undefined') return;
     // The column's outer box only: a scroll bar coming and going narrows the
     // inside, and fitting must not answer its own doing.
     let was = '';
+    // Start over from a loose column, in the same update as the new measure (a
+    // later reset would undo the tightening that measure asks for).
+    const bump = () => {
+      setTight(false);
+      setTick((t) => t + 1);
+    };
     const ro = new ResizeObserver(() => {
       const r = col.getBoundingClientRect();
       const now = `${Math.round(r.width)}x${Math.round(r.height)}`;
-      if (now !== was) setTick((t) => t + 1);
+      if (now !== was) bump();
       was = now;
     });
     ro.observe(col);
-    return () => ro.disconnect();
+    // A panel opened or shut by hand (Stats) changes what fits: measure again.
+    col.addEventListener('toggle', bump, true);
+    return () => {
+      ro.disconnect();
+      col.removeEventListener('toggle', bump, true);
+    };
   }, []);
   // On every move: the panels above change height as the hand goes on. It only
   // sets state when the measure changes, and every step is sized so the next
@@ -64,16 +77,29 @@ export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
     const col = el?.closest('aside.t-log');
     if (!el || !col) return;
     col.toggleAttribute('data-tight', tight && !all);
+    // A bound on the steps one move (or one resize) may take. The two measures below can
+    // disagree by a few pixels (a look may hang a mark outside a panel's box),
+    // and a fold and an unfold that each look right to one of them would
+    // otherwise trade places for ever (React error 185).
+    if (fitFor.current !== state || fitKey.current !== `${tick}:${String(all)}`) {
+      fitFor.current = state;
+      fitKey.current = `${tick}:${String(all)}`;
+      fitSteps.current = 0;
+    }
+    if (++fitSteps.current > 16) return;
     if (all) {
       if (hidden !== 0) setHidden(0);
       return;
     }
     // How far the column's content runs past the column (negative: room to spare).
     const bottom = Math.max(...Array.from(col.children, (c) => c.getBoundingClientRect().bottom));
-    const over = bottom + col.scrollTop - col.getBoundingClientRect().bottom;
+    // The browser's own count where the column does scroll (it rounds up, and counts margins the boxes do not).
+    const scrolls = col.scrollHeight - col.clientHeight;
+    const over = scrolls > 1 ? scrolls : bottom + col.scrollTop - col.getBoundingClientRect().bottom;
     const rowH = el.querySelector('tbody tr:last-child')?.getBoundingClientRect().height ?? 0;
     let next = hidden;
-    const room = rowH > 0 ? Math.max(0, Math.floor(-over / rowH)) : 0;
+    // Room to unfold is counted short by a few pixels, for the same reason.
+    const room = rowH > 0 ? Math.max(0, Math.floor((-over - 6) / rowH)) : 0;
     if (rowH > 0 && tight) {
       // A tight column keeps the link row whatever is folded: rows trade one for one.
       next = over > 1 ? hidden + Math.ceil(over / rowH) : hidden - room;
@@ -96,13 +122,12 @@ export default function TrickLog({ state, playerNames, seats }: TrickLogProps) {
   );
   const whole = tight && !all;
   if (tricks.length === 0) return <section ref={ref} hidden={!whole} className="px-3">{whole && link('Show the whole column')}</section>;
-  if (tricks.length === 0) return <section ref={ref} hidden={!whole} className="px-3">{whole}</section>;
   const from = all ? 0 : Math.min(hidden, tricks.length);
   return (
     <section
       ref={ref}
       aria-label="Tricks so far"
-      className="rounded-xl px-3 py-2"
+      className="t-yield rounded-xl px-3 py-2"
       style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}
     >
       <table className="w-full table-fixed" style={{ fontSize: '0.8rem', lineHeight: 1.1 }}>

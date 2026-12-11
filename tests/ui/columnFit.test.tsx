@@ -27,19 +27,27 @@ function playing(def: GameDef): { hand: HandState; match: ReturnType<typeof make
   return { hand, match };
 }
 
-function column(def: GameDef, gameId: GameId) {
-  const { hand, match } = playing(def);
+function column(def: GameDef, gameId: GameId, scores?: readonly number[]) {
+  const dealt = playing(def);
+  const hand = dealt.hand;
+  const match = (scores ? { ...dealt.match, cumulativeScores: scores } : dealt.match) as typeof dealt.match;
   return render(<Sidebar def={def} gameId={gameId} hand={hand} match={match} playerNames={NAMES} viewerSeat={0} className="t-log" />);
 }
 
 describe('the score column makes room', () => {
   it('Hearts: the points the seats show are in the block the wide column hides; the match totals are not', () => {
-    const { container } = column(hearts, 'hearts');
+    const { container } = column(hearts, 'hearts', [13, 0, 12, 1]);
     const dup = container.querySelector('.t-all-at-seat');
     expect(dup?.textContent).toMatch(/points this hand/i);
     const totals = container.querySelector('.t-col-score');
     expect(totals).toBeTruthy();
     expect(dup!.contains(totals)).toBe(false);
+  });
+
+  it('Hearts, before a hand is scored: no row of zero totals, and the panel stands down with the seats\u2019 rows', () => {
+    const { container } = column(hearts, 'hearts');
+    expect(container.querySelector('.t-col-score')).toBeNull();
+    expect(container.querySelector('.t-all-at-seat .t-all-at-seat')?.textContent).toMatch(/points this hand/i);
   });
 
   it('Whist: a tight column drops each seat’s share of the tricks and the plain hand line', () => {

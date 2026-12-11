@@ -129,9 +129,12 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
         />
       )}
       {history && history.length > 1 && (
-        <Suspense fallback={null}>
-          <ScoreLine history={history} sides={def.partnerships ?? playingSeats(def).map((s) => [s])} playerNames={playerNames} viewerSeat={viewerSeat} />
-        </Suspense>
+        // The first thing a tight column drops: the hand summary draws the same line, and the tricks matter more mid-hand.
+        <div className="t-tight-hide">
+          <Suspense fallback={null}>
+            <ScoreLine history={history} sides={def.partnerships ?? playingSeats(def).map((s) => [s])} playerNames={playerNames} viewerSeat={viewerSeat} />
+          </Suspense>
+        </div>
       )}
       {!oneBoard && (
       <MatchBadge

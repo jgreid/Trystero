@@ -148,7 +148,7 @@ describe('AuctionLedger call explanations', () => {
     );
     expect(await screen.findByRole('button', { name: /^S 1♣, alerted: Forcing 1♣/ })).toBeTruthy();
     // The panel says which pair plays what (a friend expected a forcing 1♣ and nothing on screen said otherwise).
-    expect(screen.getByTestId('auction-systems').textContent).toBe('You and partner: Forcing 1♣ · Opponents: Standard American');
+    expect(screen.getByTestId('auction-systems').textContent).toBe('We: Forcing 1♣ · They: Standard American');
   });
 
   it('names the systems from the viewer\'s side, and the default for the player\'s pair is the Forcing 1♣', () => {
@@ -156,7 +156,7 @@ describe('AuctionLedger call explanations', () => {
     render(
       <AuctionLedger calls={[]} dealer={0} viewerSeat={1 as SeatIndex} playerNames={names} contract={null} toCall={0 as SeatIndex} complete={false} agreements={{ systems: ['forcingClub', 'sa'] }} />,
     );
-    expect(screen.getByTestId('auction-systems').textContent).toBe('You and partner: Standard American · Opponents: Forcing 1♣');
+    expect(screen.getByTestId('auction-systems').textContent).toBe('We: Standard American · They: Forcing 1♣');
   });
 });
 

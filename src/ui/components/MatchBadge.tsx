@@ -33,7 +33,7 @@ export function MatchBadge({
   return (
     <div
       // "Hand 3 · target 500" and no more: the first line a tight column drops (TrickLog); the score pad names the target.
-      className={`first-letter:uppercase px-3 text-sm${countsHands || handSizeVaries || endsByElimination ? '' : ' t-tight-hide'}`}
+      className={`t-match-badge first-letter:uppercase px-3 text-sm${countsHands || handSizeVaries || endsByElimination ? '' : ' t-tight-hide'}`}
       style={{
         color: 'var(--t-text-muted)',
         fontFamily: 'Outfit, sans-serif',

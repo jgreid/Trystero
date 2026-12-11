@@ -1,0 +1,7 @@
+/* The Stats panel's own rule, loaded with its chunk (StatsPanel.tsx) so the
+   first-paint stylesheet does not carry it. Opened, the look back takes the
+   column: everything else in it stands down until Stats is shut, so the
+   column does not scroll for it. */
+.t-log:has(> .t-stats[open]) > :not(.t-stats) { display: none; }
+/* Shut, a tight column drops the panel (t-tight-hide); open, it stays. */
+.t-log[data-tight] > .t-stats[open] { display: block; }
