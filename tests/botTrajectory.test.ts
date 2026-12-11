@@ -56,6 +56,10 @@
 // Jacoby 2NT, splinters, the slam check, opener's second suits and jump
 // shifts, five-card overcalls, weak jump and 1NT overcalls, negative doubles
 // and balancing. No other row moved.
+// Re-recorded on purpose 2026-12-11: `fixtures whist forecaster`, when the
+// Forecaster's card choice came to be anchored on the Tactician's card (it
+// leaves it only for a card better by more than the sampling explains). No
+// other row moved.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../src/games/index.js';
@@ -244,7 +248,7 @@ const GOLDEN: Record<string, string> = {
   'ui bridgeImps tactician': '8d948973',
   'ui bridgeImps random': 'e4345c0f',
   'ui bridgeImps saboteur': 'a6350340',
-  'fixtures whist forecaster': '6ba9aa61',
+  'fixtures whist forecaster': 'e1da30ea',
   // Whist as the classic partnership game, recorded 2026-12-07 when its
   // default changed (canonical-rules review). The cutthroatWhist rows above
   // are the old whist rows, hash for hash: the old game plays exactly as before.

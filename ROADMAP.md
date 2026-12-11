@@ -30,26 +30,22 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## Bots
 
-- **Experts that are not yet expert.** In Euchre the Forecaster is weaker than
-  the Tactician, and the search bots are close to the Tactician in Knockout
-  Whist and Sloppy Seconds. In Bid Whist the Tactician's card play as bidder
-  trails the Forecaster by more than a point a hand. `lab/bot-experiments.md`
-  lists what has been tried.
+- **The Strategist is no stronger than the Forecaster.** It beats the
+  Tactician in thirteen games and only equals it in Knockout Whist,
+  Diminishing Whist, Pitch, Black Maria and Pinochle (150 deals each); the
+  Forecaster's anchor on the Tactician's card (4.0) is the first thing to try
+  there. In Bid Whist the Tactician's card play as bidder trails the
+  Forecaster by more than a point a hand. `lab/bot-experiments.md` lists what
+  has been tried.
 - **Bots that bid by the match score** (Five Hundred, Bid Whist, Pinochle,
   Pitch's novice bidder, which calls Smudge one time in five).
 - **Pinochle's bots bid on their own hand alone.** They read nothing from a
   partner's bid and send no signal with their own, and the Forecaster searches
   only the card play: it wins the same hands as the Tactician by a few more
   points. A search over the four cards to pass is the next thing to try.
-- **A remote table's bots are not the bots a player meets alone**, Bridge
-  apart (`server/serverBots.ts`). The Worker seats the Tactician where the
-  game alone recommends the Forecaster (Sloppy Seconds, Ninety-Nine, Five
-  Hundred, Black Maria, Romanian Whist, Pitch, Bid Whist, Pinochle); the
-  recommendation
-  lives in the UI (`RECOMMENDED_BOT`) and would move to the `GameDef`. At
-  Bridge the Worker's Strategist solves 20 layouts a card, a player's own
-  browser up to 60, and remote bots bid Standard American whatever the table
-  chose.
+- **Bridge at a remote table:** the Worker's Strategist solves 20 layouts a
+  card, a player's own browser up to 60, and remote bots bid Standard
+  American whatever the table chose.
 - **Bridge on a device where DDS does not load** falls back to the rules
   until seven cards are left and gives away 3.5 tricks a board. "Copy
   diagnostics" now says which engine played (`bridge play: …`); Safari on

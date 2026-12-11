@@ -13,6 +13,45 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 Toward 4.0: new things a player can do. The version is set when they have all
 landed.
 
+### Expert bots, and the same bots at every table
+
+The bot that searches now beats the bot that follows rules in every game, and
+a table with friends seats the same bot as a table alone.
+
+- **The Forecaster is anchored on the Tactician's card.** It still plays every
+  legal card out on sampled deals, but it starts from the card the Tactician
+  would play and leaves it only for a card that did better on those same
+  deals by more than half a standard error of the paired differences
+  (`bots/forecaster.ts`). Before, the choice among near-equal cards was
+  sampling noise, and in the games where most cards are near-equal it gave
+  back more than it won: a Forecaster pair took 35.5 % ± 3.8 of 600 Euchre
+  matches from a Tactician pair. Anchored it takes 69.7 % ± 3.7, and 31.8 %
+  ± 2.6 of 1,200 Knockout Whist matches against three Tacticians where it
+  took 23.1 % ± 2.4 (even is 25 %; `bench/match-ab.ts`, new, counts whole
+  matches). In the Arena it now beats the Tactician on hand scores in the
+  other seventeen games it plays, Whist and Diminishing Whist among them
+  (a tie and a loss before); the figures are in `lab/bot-experiments.md`.
+  `botHints.rewardTieBand`, the earlier per-game answer to the same noise, is
+  gone.
+- **Every game but Bridge now seats the Forecaster** (`botHints.recommended`
+  in ten more games: Whist, Cutthroat Whist, Oh Hell, Hearts, Wizard,
+  Diminishing Whist, Spades, Euchre, Knockout Whist, Contract Whist). A
+  decision costs a median of 1–17 ms. A save from before 4.0 has its
+  Tactician seats moved up once on load (`SettingsSnapshot.bots`); a player
+  who then picks the Tactician in Settings keeps it. The guided hands' deals
+  were chosen again for the stronger coach.
+- **A remote table seats the bot a player meets alone**, in every game
+  (`server/serverBots.ts` reads `recommendedBot(def)`; before, the Worker
+  sat the Tactician everywhere but Bridge). `BOT_SEARCH=0` still seats the
+  Tactician everywhere for a host on Workers Free (docs/RUNBOOK.md, "Bots
+  and CPU").
+- Tests: `tests/forecasterAnchor.test.ts` (with nothing to gain it plays the
+  Tactician's card at every decision of a hand; it still takes a certain
+  gain), `tests/botStrength.test.ts` (a Forecaster pair beats a Tactician
+  pair at Euchre, both ways round), `tests/server/serverBots.test.ts` (all
+  twenty games), `tests/persistence.test.ts` (the one-time move). The
+  `fixtures whist forecaster` trajectory was re-recorded on purpose.
+
 ### A guided first hand in every game
 
 Answer "I'm new" to a game's first question, or press **Guided hand** on its

@@ -1224,13 +1224,6 @@ export interface BotHints {
    */
   readonly searchCalls?: boolean;
   /**
-   * How close two cards' mean rewards must be for the Forecaster to prefer
-   * the steadier one. Default 0.5, in the game's score units: right for
-   * scores in tens or hundreds, far too wide for a game played for four
-   * points a hand (Pitch).
-   */
-  readonly rewardTieBand?: number;
-  /**
    * The Random bot's auction: a pass or one of the lowest bids on offer, not
    * any legal call. For a game where a wild bid ends the match (Bid Whist: a
    * random 7 no trump loses 14 of the 7 points a game is played to).

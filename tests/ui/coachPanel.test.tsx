@@ -37,7 +37,7 @@ describe('the coach at the table', () => {
     await act(async () => {
       render(<Coach def={cutthroatWhist} gameId="cutthroatWhist" hand={hand} viewerSeat={0} dealSeed={5} playerNames={NAMES} live consult={consult} onMove={onMove} onSuggest={onSuggest} onEnd={() => undefined} />);
     });
-    expect(consult).toHaveBeenCalledWith('tactician', 0, expect.any(Number));
+    expect(consult).toHaveBeenCalledWith('forecaster', 0, expect.any(Number));
     const button = await screen.findByRole('button', { name: /^Play / });
     expect(onSuggest).toHaveBeenLastCalledWith(card.id);
     fireEvent.click(button);

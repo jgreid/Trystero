@@ -34,7 +34,7 @@ export const STRATEGY_META: Readonly<Record<string, StrategyMeta>> = {
     name: 'Tactician',
     short: 'Tact',
     description:
-      'Rule-based reactive play. Tracks rank in each suit and adjusts trick by trick.',
+      'Standard. Plays by rules of thumb: tracks what has gone in each suit and adjusts trick by trick.',
   },
   specialist: {
     id: 'specialist',
@@ -48,7 +48,7 @@ export const STRATEGY_META: Readonly<Record<string, StrategyMeta>> = {
     name: 'Forecaster',
     short: 'Fcst',
     description:
-      'Monte Carlo simulation. Samples futures and picks the move with the best expected score.',
+      'Expert. Plays each card out on imagined deals and keeps the one that scores best. The bot a table seats in every game but Bridge.',
   },
   strategist: {
     id: 'strategist',

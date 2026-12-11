@@ -34,7 +34,7 @@
 // Absent players: a seated human whose socket drops keeps the seat (a
 // `rejoin` resumes it) and the table sees the seat as `away`. A seat steward
 // (src/server/seatSteward.ts) gives them AWAY_GRACE_MS to come back, then a
-// stand-in bot (the Tactician; at Bridge the Strategist, serverBots.ts) takes the seat under the same playerId so the other
+// stand-in bot (the game's recommended bot, serverBots.ts) takes the seat under the same playerId so the other
 // three can keep playing; the human's return supersedes it. After a restart
 // every human is away until they reconnect, so the steward is re-armed for
 // all of them and the ones who come back cancel it.
@@ -307,7 +307,7 @@ export class MatchRoom implements DurableObject {
 
   /** DEV_MODE: boot rooms create-match never issued (a URL typed against `wrangler dev`). */
   private readonly adHocRooms: boolean;
-  /** BOT_SEARCH is not "0": Bridge's bots search (serverBots.ts); "0" seats the Tactician. */
+  /** BOT_SEARCH is not "0": each game seats its recommended, searching bot (serverBots.ts); "0" seats the Tactician. */
   private readonly botSearch: boolean;
 
   constructor(state: DurableObjectState, env: RoomEnv | undefined) {
@@ -876,7 +876,7 @@ export class MatchRoom implements DurableObject {
   private botFillOptions(def: GameDef) {
     return {
       def,
-      // The bot the game recommends to a player alone (Bridge: the searching
+      // The bot the game recommends to a player alone (the Forecaster; Bridge: the
       // Strategist, not the rules), so a table here plays as one there does.
       strategy: serverBotFor(def, { search: this.botSearch }),
       seed: crypto.getRandomValues(new Uint32Array(1))[0]!,

@@ -104,6 +104,7 @@ export const hearts: GameDef = {
     mctsRewardScale: 26,
     negativeScoreShift: 0,
     tacticianStyle: 'pointAvoidance',
+    recommended: 'forecaster',
   },
 
   rulesText:

@@ -87,6 +87,7 @@ export const euchre: GameDef = {
     // trickMaximize with the partner-trust gate (partnerships are declared);
     // there are no per-seat bids, so the team-aware bidding never fires.
     tacticianStyle: 'trickMaximize',
+    recommended: 'forecaster',
   },
 
   rulesText:

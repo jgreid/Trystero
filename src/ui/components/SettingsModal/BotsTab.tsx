@@ -15,6 +15,9 @@ const STRATEGY_IDS: readonly SeatStrategyId[] = [
   'strategist',
 ];
 
+/** How strong a bot is, in a word beside its name: measured in the Arena (lab/bot-experiments.md). */
+const LEVEL: Partial<Record<SeatStrategyId, string>> = { random: 'novice', tactician: 'standard', forecaster: 'expert' };
+
 export function BotsTab({
   seats,
   players = 4,
@@ -73,6 +76,7 @@ export function BotsTab({
               {STRATEGY_IDS.map((s) => (
                 <option key={s} value={s}>
                   {STRATEGY_META[s]?.name ?? s}
+                  {LEVEL[s] ? ` (${LEVEL[s]})` : ''}
                 </option>
               ))}
             </select>

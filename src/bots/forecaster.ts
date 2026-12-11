@@ -1,8 +1,10 @@
 // Forecaster — Monte-Carlo lookahead bot.
 //
 // For each legal card, samples K determinizations and simulates the rest of
-// the hand using Tactician at every seat. Picks the card with highest mean
-// reward (lowest mean points for Hearts, normalized in the reward function).
+// the hand using Tactician at every seat. It plays the Tactician's own card
+// unless another did better on those same deals by more than the sampling
+// explains (the anchor, in forecasterChooseCard); reward is normalized so
+// that higher is better (Hearts' points are inverted in the reward function).
 //
 // Bidding (Oh Hell, Wizard): K determinizations, simulate from current state,
 // record how many tricks our seat takes in each sample — under trick-hunting
@@ -35,6 +37,9 @@ import { prepareBotKits, searchDiscard } from './botKits.js';
 import { tacticianBid, tacticianCall, tacticianPass, tacticianPlayoutCard, tacticianTrumpCall } from './tactician.js';
 
 // ─── Sample helpers ─────────────────────────────────────────────────────────
+
+/** Standard errors of the paired gain a card needs to displace the Tactician's card. */
+const ANCHOR_Z = 0.5;
 
 const samplesPerCard = (cardsLeft: number): number =>
   cardsLeft >= 10 ? 16 : cardsLeft >= 5 ? 24 : 32;
@@ -99,39 +104,50 @@ function forecasterChooseCard(ctx: BotContext): Card {
     }
   }
 
-  type Cand = { card: Card; mean: number; variance: number };
-  const candidates: Cand[] = [];
-
-  for (const card of legal) {
-    const samples: number[] = [];
-    for (const world of worlds) {
-      try {
-        const afterMove = applyMove(def, world, { kind: 'play', seat, card });
-        const finalState = simulateToScoring(def, afterMove, policies);
-        samples.push(terminalReward(def, finalState, seat));
-      } catch {
-        // Skip impossible follow-ons for this (card, world).
-      }
+  // The anchor: the card the Tactician would play here. Every card is
+  // measured against it world by world (the same sampled deals), and the
+  // search leaves it only for a card that is better by more than the sampling
+  // could explain: a mean gain over `ANCHOR_Z` standard errors of the paired
+  // differences. Without it the choice among near-equal cards was sampling
+  // noise (Euchre: 16–32 worlds cannot tell a quarter-point apart), and the
+  // Forecaster gave back in such spots what it won in the clear ones.
+  const anchorCard = tacticianPlayoutCard({ state, def, seat, rng: mulberry32(seat * 7 + 13) });
+  const anchor = legal.find((c) => c.id === anchorCard.id) ?? legal[0]!;
+  const rewardOf = (card: Card, world: HandState): number | null => {
+    try {
+      const afterMove = applyMove(def, world, { kind: 'play', seat, card });
+      return terminalReward(def, simulateToScoring(def, afterMove, policies), seat);
+    } catch {
+      return null; // an impossible follow-on for this (card, world)
     }
-    candidates.push({ card, ...trimmedMean(samples) });
+  };
+  const base = worlds.map((w) => rewardOf(anchor, w));
+  let best = anchor;
+  let bestGain = 0;
+  for (const card of legal) {
+    if (card.id === anchor.id) continue;
+    let n = 0;
+    let sum = 0;
+    let sumSq = 0;
+    worlds.forEach((world, i) => {
+      const b = base[i];
+      if (b === null || b === undefined) return;
+      const r = rewardOf(card, world);
+      if (r === null) return;
+      const d = r - b;
+      n++;
+      sum += d;
+      sumSq += d * d;
+    });
+    if (n < 4) continue;
+    const mean = sum / n;
+    const se = Math.sqrt(Math.max(0, sumSq / n - mean * mean) / (n - 1));
+    if (mean > bestGain && mean > ANCHOR_Z * se) {
+      best = card;
+      bestGain = mean;
+    }
   }
-
-  // Argmax of mean; among candidates within 0.5 of the best mean, prefer
-  // lower variance (more confident). Done as a scan rather than a sort:
-  // "approximately equal mean" is not transitive, so a comparator built on it
-  // is inconsistent and Array.sort's result would depend on TimSort internals
-  // — breaking the seeded reproducibility the common-random-numbers sampling
-  // above exists to provide.
-  const band = def.botHints.rewardTieBand ?? 0.5;
-  const bestMean = Math.max(...candidates.map((c) => c.mean));
-  let best = candidates[0]!;
-  for (const c of candidates) {
-    const cClose = bestMean - c.mean < band;
-    const bestClose = bestMean - best.mean < band;
-    if (!cClose) continue;
-    if (!bestClose || c.variance < best.variance) best = c;
-  }
-  return best.card;
+  return best;
 }
 
 // ─── Auction call by play-out (Pitch) ───────────────────────────────────────

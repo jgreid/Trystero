@@ -37,7 +37,8 @@ async function startLocal(page: Page, setup: LocalSetup = {}): Promise<void> {
     if (window.sessionStorage.getItem('pw-seeded') !== null) return;
     window.localStorage.clear();
     if (s !== null) {
-      window.localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: s }));
+      // `bots: 2`: a save that has met 4.0's bots, so a seeded Tactician seat stays one.
+      window.localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: { bots: 2, ...s } }));
     }
     window.sessionStorage.setItem('pw-seeded', '1');
   }, Object.keys(settings).length > 0 ? settings : null);
@@ -162,7 +163,7 @@ test('settings round-trip: theme, bot speed, a seat strategy and the target surv
     theme: 'light',
     botSpeed: 'slow',
     targetScore: 5,
-    seats: ['human', 'random', 'tactician', 'tactician'],
+    seats: ['human', 'random', 'forecaster', 'forecaster'],
   };
   await expect.poll(() => storedSettings(page)).toMatchObject(saved);
 
@@ -182,7 +183,7 @@ test('settings round-trip: theme, bot speed, a seat strategy and the target surv
   await expect(settings).toBeVisible({ timeout: 10_000 });
   await settings.getByRole('button', { name: /^bots$/i }).click();
   await expect(settings.getByLabel('West (seat 1)')).toHaveValue('random');
-  await expect(settings.getByLabel('North (seat 2)')).toHaveValue('tactician');
+  await expect(settings.getByLabel('North (seat 2)')).toHaveValue('forecaster');
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
   // And the match itself runs to the persisted target.

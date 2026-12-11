@@ -112,7 +112,15 @@ export interface SettingsSnapshot {
   readonly sound?: boolean;
   /** A guided hand in progress (4.0): the game being taught and the guided hands still to play. Absent: no lesson. */
   readonly guide?: { readonly game: string; readonly left: number; readonly moved?: boolean };
+  /**
+   * The revision of the recommended bots this save has met. 4.0 (revision 2)
+   * made the Forecaster the bot every game but Bridge seats; a save from
+   * before it has its Tactician seats moved up once, on load (`sanitizeSettings`).
+   */
+  readonly bots?: typeof BOTS_REVISION;
 }
+
+export const BOTS_REVISION = 2;
 
 /** Interface density (3.1 redesign): how much the table explains. Independent of bot strength. */
 export type Density = 'learn' | 'play' | 'expert';
@@ -165,7 +173,7 @@ export function withGameSwitch(settings: SettingsSnapshot, gameId: GameId): Sett
 
 export const DEFAULT_SETTINGS: SettingsSnapshot = {
   gameId: 'whist',
-  seats: ['human', 'tactician', 'tactician', 'tactician'],
+  seats: ['human', 'forecaster', 'forecaster', 'forecaster'],
   botSpeed: 'normal',
   theme: 'night',
   reducedMotion: false,
@@ -178,6 +186,7 @@ export const DEFAULT_SETTINGS: SettingsSnapshot = {
   lobbyUrl: '',
   remoteRole: 'seated',
   remoteName: '',
+  bots: BOTS_REVISION,
 };
 
 // ─── I/O ────────────────────────────────────────────────────────────────────
@@ -402,12 +411,21 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     typeof merged.gameId === 'string' && isGameId(merged.gameId)
       ? merged.gameId
       : DEFAULT_SETTINGS.gameId;
-  const seats =
+  const savedSeats =
     Array.isArray(merged.seats) &&
     merged.seats.length === 4 &&
     merged.seats.every((s) => typeof s === 'string' && SEAT_STRATEGIES.has(s))
       ? (merged.seats as SettingsSnapshot['seats'])
       : DEFAULT_SETTINGS.seats;
+  // A save from before 4.0 sat the Tactician wherever a game recommended it.
+  // Those games now recommend the Forecaster, and a seat left on the Tactician
+  // would never move up again (`withGameSwitch` follows the recommendation), so
+  // it moves once here. A deliberate Random, Saboteur or Specialist is kept,
+  // and so is a Tactician at Bridge, which was never Bridge's own choice.
+  const seats =
+    x.bots === BOTS_REVISION
+      ? savedSeats
+      : (savedSeats.map((s) => (s === 'tactician' && RECOMMENDED_BOT[gameId] === 'forecaster' ? 'forecaster' : s)) as unknown as SettingsSnapshot['seats']);
   const botSpeed: BotSpeed =
     typeof merged.botSpeed === 'string' && merged.botSpeed in BOT_SPEED_MS
       ? (merged.botSpeed as BotSpeed)
@@ -416,14 +434,16 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     typeof merged.targetScore === 'number' && Number.isFinite(merged.targetScore)
       ? merged.targetScore
       : undefined;
-  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, cardPlay: rawCardPlay, look: rawLook, sound: rawSound, guide: rawGuide, ...rest } = merged;
+  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, cardPlay: rawCardPlay, look: rawLook, sound: rawSound, guide: rawGuide, bots: _bots, ...rest } = merged;
   const houseRules = sanitizeHouseRules(rawRules);
   const density = sanitizeDensity(rawDensity);
   void _dropped;
+  void _bots;
   return {
     ...(rest as unknown as SettingsSnapshot),
     gameId,
     seats,
+    bots: BOTS_REVISION,
     botSpeed,
     ...(targetScore !== undefined ? { targetScore } : {}),
     remoteUrl: typeof merged.remoteUrl === 'string' ? merged.remoteUrl : '',

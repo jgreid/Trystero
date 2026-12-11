@@ -53,6 +53,7 @@ export const whist: GameDef = {
     seatReward: whistSeatReward,
     // trickMaximize with the partner-trust gate (partnerships are declared).
     tacticianStyle: 'trickMaximize',
+    recommended: 'forecaster',
   },
 
   rulesText:
@@ -85,6 +86,7 @@ export const cutthroatWhist: GameDef = {
     mctsRewardScale: 13,
     negativeScoreShift: 0,
     tacticianStyle: 'trickMaximize',
+    recommended: 'forecaster',
   },
 
   rulesText:

@@ -1,6 +1,7 @@
-// Which bot a server seats (src/server/serverBots.ts): the Tactician for most
-// games, the Strategist where the def asks for double-dummy play (Bridge),
-// the Tactician again when the host has the search switched off; the server
+// Which bot a server seats (src/server/serverBots.ts): the bot each game
+// recommends to a player alone, for all twenty games (the Forecaster, the
+// Strategist at Bridge, the Tactician where a def names none), the Tactician
+// everywhere when the host has the search switched off; the server
 // Strategist decides without a clock (a fixed layout count, the DDS engine);
 // and four of them bid and play the first tricks of a Bridge hand through
 // the wire.
@@ -8,18 +9,23 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { InProcessServer, LocalClient } from '../../src/server/index.js';
 import { serverBotFor, serverBotSearch, serverStrategistBot } from '../../src/server/serverBots.js';
-import { strategistBot, tacticianBot } from '../../src/bots/index.js';
+import { forecasterBot, strategistBot, tacticianBot } from '../../src/bots/index.js';
+import { recommendedBot } from '../../src/core/types.js';
 import { DETERMINISTIC_PIMC_WORLDS } from '../../src/bots/bridgePlay.js';
-import { bridge, hearts, whist } from '../../src/games/index.js';
+import { GAMES, bridge, bridgeImps, hearts, whist } from '../../src/games/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import type { ClientMessage, ServerMessage } from '../../src/wire/types.js';
 
 describe('serverBotFor', () => {
-  it('seats the Tactician, and the Strategist where the def plays double dummy', () => {
-    expect(serverBotFor(whist)).toBe(tacticianBot);
-    expect(serverBotFor(hearts)).toBe(tacticianBot);
+  it('seats, in every game, the bot the game recommends to a player alone', () => {
+    for (const def of Object.values(GAMES)) {
+      expect(serverBotFor(def).id, def.id).toBe(recommendedBot(def));
+    }
     expect(serverBotFor(bridge)).toBe(serverStrategistBot);
+    expect(serverBotFor(bridgeImps)).toBe(serverStrategistBot);
     expect(serverStrategistBot.id).toBe(strategistBot.id);
+    expect(serverBotFor(hearts)).toBe(forecasterBot);
+    expect(serverBotFor({ ...whist, botHints: { ...whist.botHints, recommended: undefined as never } })).toBe(tacticianBot);
   });
 
   it('seats the Tactician everywhere when the host switches the search off', () => {

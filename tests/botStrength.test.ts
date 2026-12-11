@@ -167,3 +167,19 @@ describe('bot strength: Forecaster beats Random (validates MC infrastructure)', 
     expect(share).toBeGreaterThanOrEqual(MIN_WIN_SHARE);
   }, 120_000);
 });
+
+describe('bot strength: the expert beats the standard bot (4.0)', () => {
+  // Before the Forecaster's card choice was anchored on the Tactician's card
+  // (forecaster.ts), a Forecaster pair LOST to a Tactician pair at Euchre:
+  // 35.5 % ± 3.8 of 600 matches (bench/match-ab.ts). Anchored: 69.7 % ± 3.7.
+  // Measured 2026-12-11 at seeds 17 / 23 / 29 / 31 / 37 over 60 matches, both
+  // ways round the table: 0.57-0.87 a side, 0.64-0.72 combined (fair 0.50).
+  // The bar sits under every combined value and well clear of fair share.
+  it('euchre: a Forecaster pair beats a Tactician pair, either way round the table', () => {
+    const asNorthSouth = teamWinShare(euchre, forecasterBot, tacticianBot, 60, 17);
+    const asEastWest = 1 - teamWinShare(euchre, tacticianBot, forecasterBot, 60, 17);
+    const combined = (asNorthSouth + asEastWest) / 2;
+    console.log(`  euchre: Forecaster pair vs Tactician pair = ${(asNorthSouth * 100).toFixed(1)}% (N-S), ${(asEastWest * 100).toFixed(1)}% (E-W)`);
+    expect(combined).toBeGreaterThan(0.56);
+  }, 120_000);
+});

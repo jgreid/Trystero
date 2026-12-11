@@ -244,6 +244,7 @@ export const spades: GameDef = {
     // pair's total in mind and ducks bags once the contract is made
     // (ROADMAP 5, bots/partnership.ts).
     tacticianStyle: 'trickMaximize',
+    recommended: 'forecaster',
   },
 
   rulesText:

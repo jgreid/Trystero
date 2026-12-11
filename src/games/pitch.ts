@@ -109,7 +109,6 @@ export const pitch: GameDef = {
     auctionStyle: 'pitch',
     // The bid is most of the skill, and a point is a quarter of a hand.
     searchCalls: true,
-    rewardTieBand: 0.05,
   },
 
   rulesText:

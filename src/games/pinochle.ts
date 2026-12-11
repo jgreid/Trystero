@@ -118,8 +118,6 @@ export const pinochle: GameDef = {
     auctionStyle: 'pinochle',
     // The novice passes or bids the least it may: a random 900 would end the match.
     randomBidsLow: true,
-    // Scores move in tens.
-    rewardTieBand: 2,
   },
 
   rulesText:
