@@ -47,10 +47,14 @@ export default function TrickLog({ state, playerNames, seats, lastOnly = false }
   const fitKey = useRef('');
   const fitFor = useRef<HandState | null>(null);
   const fitSteps = useRef(0);
+  // A new hand, and a new phase of one (the auction's panels give way to the
+  // play's): the column is measured afresh, so it is not left tight, with a
+  // "Show the whole column" link, over panels that are no longer there.
+  const phase = state.phase.kind;
   useEffect(() => {
     setAll(false);
     setTight(false);
-  }, [hand]);
+  }, [hand, phase]);
   useEffect(() => {
     const col = ref.current?.closest('aside.t-log');
     if (!col || typeof ResizeObserver === 'undefined') return;

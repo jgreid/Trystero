@@ -11,12 +11,23 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The score column says less during bidding and play.** A pass over the
+  primary views with the Data view in mind. In a partnership game the score
+  pad heads its column "Score to 500", so the line under it ("hand 3 · target
+  500") is gone; it stays where it carries more (the cards dealt this hand, a
+  count of boards, a knockout, a game with no score pad). The column is
+  measured afresh when the auction gives way to the play, so it is not left
+  with a "Show the whole column" link over panels that are no longer there.
+  `tests/ui/columnFit.test.tsx` covers the hand line and the suit pulse.
+
 - **Played cards are tracked at the Beginner level only.** Played cards are
   not open information: at a real table a player sees the trick in front of
   them and may ask to see the last one. The column's list of every trick
   played is now the Beginner level's; Normal, Expert and the daily board show
   the last trick alone (under its own number). A seat's card no longer lists
   the cards the seat has played or the suits it is out of except at Beginner.
+  Sloppy Seconds' "suit pulse" (the points still to come in each suit) is a
+  count of the cards played, so it is Beginner's too.
   The pack map and the seats' shown-out marks were already Beginner's. Tests:
   `tests/ui/columnFit.test.tsx` (the last trick alone), `tests/ui/tableShell.test.tsx`
   (the column at both levels), `tests/ui/seatCard.test.tsx` (the card without

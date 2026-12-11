@@ -206,7 +206,8 @@ it when the player is asking for the additional help (not 'normal')"). At a
 real table a player may see the trick in front of them and ask to see the
 last one; everything before that is theirs to remember. So only the Beginner
 level tracks cards: the pack map, the suits a seat has shown out of, the list
-of every trick played, and on a seat's card the cards it has played. At
+of every trick played, on a seat's card the cards it has played, and Sloppy
+Seconds' count of the points still to come in each suit. At
 Normal and Expert, and on the daily board, the column shows the last trick
 alone and a seat's card lists no cards. Anything new that would let a player
 read back what has been played belongs to Beginner, wherever on the screen it

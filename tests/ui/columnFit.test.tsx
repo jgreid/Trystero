@@ -2,7 +2,8 @@
 // These pin the mark-up that makes room: the Hearts rows the seats already
 // show sit in a block the wide column hides (`t-all-at-seat`) while the match
 // totals stay; the per-seat stats are a fold, shut until asked for; and the
-// parts a tight column drops first carry `t-tight-hide` (the plain hand line,
+// parts a tight column drops first carry `t-tight-hide` (the plain hand line
+// where there is one: a partnership's score pad names the target instead;
 // partners' separate trick counts, a finished auction). The fitting itself needs real layout: e2e/local.spec.ts
 // ("a laptop window") measures it in a browser. Outside the wide column (a
 // phone's sheet, and here) the trick list shows every trick.
@@ -10,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { dealHand, makeMatch } from '../../src/core/engine.js';
-import { hearts, whist } from '../../src/games/index.js';
+import { hearts, sloppySeconds, whist } from '../../src/games/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { Sidebar } from '../../src/ui/components/Sidebar.js';
 import { StatsPanel } from '../../src/ui/components/StatsPanel.js';
@@ -50,13 +51,30 @@ describe('the score column makes room', () => {
     expect(container.querySelector('.t-all-at-seat .t-all-at-seat')?.textContent).toMatch(/points this hand/i);
   });
 
-  it('Whist: a tight column drops each seat’s share of the tricks and the plain hand line', () => {
+  it('Whist: a tight column drops each seat’s share of the tricks; the score pad names the target, so there is no hand line', () => {
     const { container } = column(whist, 'whist');
     const drops = Array.from(container.querySelectorAll('.t-tight-hide'), (e) => e.textContent ?? '');
     expect(drops.some((t) => /Tricks/.test(t))).toBe(true);
-    expect(drops.some((t) => /hand\s*1/i.test(t))).toBe(true);
-    // The match score is not among them.
+    expect(container.textContent).toMatch(/Score to \d+/);
+    expect(container.querySelector('.t-match-badge')).toBeNull();
+    // The match score is not among the parts a tight column drops.
     expect(drops.some((t) => /Score to/.test(t))).toBe(false);
+  });
+
+  it('Hearts (no score pad): the plain hand line stays, and is the first thing a tight column drops', () => {
+    const { container } = column(hearts, 'hearts');
+    const line = container.querySelector('.t-match-badge');
+    expect(line?.textContent).toMatch(/hand\s*1/i);
+    expect(line?.classList.contains('t-tight-hide')).toBe(true);
+  });
+
+  it('Sloppy Seconds: the points still to come in each suit count the cards played, so only Beginner shows them', () => {
+    const { hand, match } = playing(sloppySeconds);
+    const col = (aids: boolean) => render(<Sidebar def={sloppySeconds} gameId="sloppySeconds" hand={hand} match={match} playerNames={NAMES} viewerSeat={0} className="t-log" aids={aids} />);
+    const normal = col(false);
+    expect(normal.container.textContent).not.toMatch(/suit pulse/i);
+    normal.unmount();
+    expect(col(true).container.textContent).toMatch(/suit pulse/i);
   });
 
   it('the per-seat stats are a fold, shut until asked for', () => {

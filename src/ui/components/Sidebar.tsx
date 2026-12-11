@@ -53,6 +53,10 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
   const bags: readonly [number, number] | null =
     auxBags ? [auxBags[0] ?? 0, auxBags[1] ?? 0] : gameId === 'spades' ? [0, 0] : null;
   const shape = matchShape(def, match);
+  const target = def.matchLength !== 'hands' && match.targetScore > 0 ? match.targetScore : null;
+  // The score pad heads its column "Score to 500": a line that says "hand 3 · target 500" under it says nothing
+  // the hand in play needs. It stays where it carries more (the cards dealt this hand, a count of boards, a knockout).
+  const padSaysTarget = def.partnerships != null && target !== null && def.matchLength !== 'hands' && def.targetScorePresets.length > 0 && def.handSize(1, shape) === def.handSize(2, shape);
   return (
     // Focusable: the column scrolls on its own on a one-screen table, and a keyboard must be able to scroll it.
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must take focus (axe scrollable-region-focusable)
@@ -106,7 +110,8 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       {board === 'suits' && (
         <>
           <SuitsBoard state={hand} playerNames={playerNames} cumulativeScores={scores} />
-          <SuitPulse state={hand} />
+          {/* The points still to come in each suit is a count of the cards played: Beginner's. */}
+          {aids && <SuitPulse state={hand} />}
         </>
       )}
       {board === 'avoidance' && (
@@ -121,10 +126,10 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           scores={scores}
           viewerSeat={viewerSeat}
           bags={bags}
-          target={def.matchLength !== 'hands' && match.targetScore > 0 ? match.targetScore : null}
+          target={target}
         />
       )}
-      {!oneBoard && (
+      {!oneBoard && !padSaysTarget && (
       <MatchBadge
         handNumber={hand.handNumber}
         targetScore={match.targetScore}
