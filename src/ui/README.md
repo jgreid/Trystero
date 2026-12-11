@@ -19,7 +19,8 @@ src/ui/
 ├── DailyApp.tsx      the daily Bridge board (`?daily`)
 ├── FeedbackAdmin.tsx the playtest feedback page (`?feedback`)
 ├── styles/           theme.css (Tailwind 4 @theme, the --t-* variables, night / light, the responsive
-│                     felt), looks.css (Ledger, Compass, Theatre; loaded with the look), and one sheet per
+│                     felt), parlor.css (the default look's Art Deco dress) and looks.css (Ledger, Compass, Theatre): whichever
+│                     the saved look needs is in place before the first render (main.tsx); and one sheet per
 │                     lazy screen, loaded with it (play, summary, bidcard, settings, daily)
 ├── components/       presentational, no engine calls. The table (Table, TableLayout, GoalBar, BotPanel,
 │                     TrickArea, HandFan, DummyHand, ActionDock), a picker per phase (BidPicker,
@@ -109,5 +110,6 @@ modal pick up new entries automatically via the catalog.
 CSS variables under `--t-*` in `styles/theme.css`. The `light` theme adds
 `html.theme-light` to the root and overrides the same variables. Reduced
 motion adds `html.reduce-motion`; component animations gate on that class.
-The looks (Settings → Visual) restyle the same markup from `styles/looks.css`;
+The looks (Settings → Visual) restyle the same markup from `styles/looks.css`,
+and the default look's period dress is `styles/parlor.css`;
 `docs/DESIGN_ETHOS.md` has the rules for laying the table out.

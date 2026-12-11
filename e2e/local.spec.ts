@@ -405,7 +405,8 @@ test('match end: a one-point match ends after the first hand and names the winne
 
   const heading = summary.getByText(/ (?:wins|win|tie)$/);
   await expect(heading).toBeVisible();
-  const text = await heading.innerText();
+  // The words as written: a look may set the heading in capitals, which `innerText` would hand back.
+  const text = (await heading.textContent()) ?? '';
   const named = /^(.+?) (?:wins|win|tie)$/.exec(text);
   expect(named, `winner heading: "${text}"`).not.toBeNull();
   // Every name in the heading is one of the four players at the table.

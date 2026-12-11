@@ -140,7 +140,10 @@ export function App() {
     if (settings.look) {
       document.documentElement.dataset.look = settings.look;
       void import('./styles/looks.css');
-    } else delete document.documentElement.dataset.look;
+    } else {
+      delete document.documentElement.dataset.look;
+      void import('./styles/parlor.css');
+    }
   }, [settings.look]);
 
   // Invite-link entry: a `#join?ws=…&game=…` fragment (see data/inviteLink.ts)

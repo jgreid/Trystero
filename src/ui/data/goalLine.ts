@@ -50,6 +50,11 @@ export interface GoalInput {
   readonly hiddenBid?: (seat: SeatIndex) => boolean;
   /** The match so far, for the race to the target near the end (3.1 redesign "moments"). */
   readonly match?: { readonly scores: readonly number[]; readonly target: number };
+  /**
+   * Memory aids (the Beginner level): say which penalty cards are still out.
+   * Played cards are not open information, so every other level leaves it to the player.
+   */
+  readonly aids?: boolean;
 }
 
 /** How close to the target the leader must be before the race shows (a quarter of the way out). */
@@ -262,13 +267,13 @@ export function goalLine(input: GoalInput): GoalLine {
     const mine = heartsPoints(hand.wonCards[viewerSeat] ?? []);
     title = mine === 0 ? 'Avoid points · you have none' : `Avoid points · you have ${mine}`;
     const queenOut = !hand.wonCards.some((w) => w.some((c) => c.suit === 'spades' && c.rank === 12));
-    details.push(queenOut ? 'Q♠ still out' : 'Q♠ taken');
+    if (input.aids) details.push(queenOut ? 'Q♠ still out' : 'Q♠ taken');
     details.push(hand.breakStatus.heartsBroken ? 'Hearts broken' : 'Hearts not broken');
   } else if (gameId === 'blackMaria') {
     const mine = penaltyStats(def, hand, viewerSeat).points;
     title = mine === 0 ? 'Avoid points · you have none' : `Avoid points · you have ${mine}`;
     const out = penaltySpadesOut(def, hand);
-    details.push(out.length > 0 ? `${out.join(' ')} still out` : 'The spades are taken');
+    if (input.aids) details.push(out.length > 0 ? `${out.join(' ')} still out` : 'The spades are taken');
   } else if (gameId === 'euchre') {
     const maker = hand.maker ?? null;
     if (maker === null) {

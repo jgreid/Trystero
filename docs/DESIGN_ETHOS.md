@@ -206,8 +206,10 @@ it when the player is asking for the additional help (not 'normal')"). At a
 real table a player may see the trick in front of them and ask to see the
 last one; everything before that is theirs to remember. So only the Beginner
 level tracks cards: the pack map, the suits a seat has shown out of, the list
-of every trick played, on a seat's card the cards it has played, and Sloppy
-Seconds' count of the points still to come in each suit. At
+of every trick played, on a seat's card the cards it has played, Sloppy
+Seconds' count of the points still to come in each suit, and the goal bar's
+note of whether the Q♠ is still out (a seat's running points are the score,
+and stay). At
 Normal and Expert, and on the daily board, the column shows the last trick
 alone and a seat's card lists no cards. Anything new that would let a player
 read back what has been played belongs to Beginner, wherever on the screen it
@@ -284,9 +286,23 @@ Light themes apply to Parlor only), its typeface and its ornament.
   waits behind a "Scores" button as a drawer; each
   seat keeps its match score, since the log is not in view.
 
-**Parlor** is the default: the back room after midnight. Black lacquer, a
-claret felt lit from its centre and candle gold in hairlines ("luxurious and
-sinister"). Its mood is in the palette, not in added marks.
+**Parlor** is the default: a card room of about 1930, after midnight. Black
+lacquer, a claret felt lit from its centre and candle gold ("luxurious and
+sinister"), in Art Deco dress since 2026-12-11 (`styles/parlor.css`). The
+dress adds no part to the table; each device is the period's way of drawing
+a part that was already there:
+
+- every frame (goal bar, felt, hand, panel, dialog) is square with a double
+  gold rule; only a playing card keeps round corners;
+- names, headings and buttons are lettered in geometric capitals (Josefin
+  Sans, bold, tracked), and the name over the door is in a marquee face
+  (Limelight). A sentence is read, not announced, so prose, the bots'
+  remarks and the hand story keep the serif italic;
+- whose turn it is, and a verdict, sit on a lozenge plaque; a seat's letter
+  is an octagonal stud; the seat to play wears a stepped gold cap.
+
+On a phone the header's buttons keep their plain face and the wordmark is
+smaller, so the header and the goal bar stay one row each.
 
 **Type scale.** Every size is in rem and one figure (`--t-type` in
 `theme.css`) sets the root by screen: 20 px on a tablet or small laptop, 21

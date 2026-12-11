@@ -11,14 +11,28 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
-- **The score column says less during bidding and play.** A pass over the
-  primary views with the Data view in mind. In a partnership game the score
-  pad heads its column "Score to 500", so the line under it ("hand 3 · target
-  500") is gone; it stays where it carries more (the cards dealt this hand, a
-  count of boards, a knockout, a game with no score pad). The column is
-  measured afresh when the auction gives way to the play, so it is not left
-  with a "Show the whole column" link over panels that are no longer there.
-  `tests/ui/columnFit.test.tsx` covers the hand line and the suit pulse.
+- **The Parlor in Art Deco.** The default look is dressed as a card room of
+  about 1930. Nothing is added to the table: every frame is square with a
+  double gold rule (only cards keep round corners), names, headings and
+  buttons are lettered in bold geometric capitals (Josefin Sans) with the
+  wordmark in a marquee face (Limelight), whose turn it is sits on a lozenge
+  plaque, a seat's letter is an octagonal stud and the seat to play wears a
+  stepped gold cap. Prose, the bots' remarks and the hand story keep the
+  serif italic, since a sentence is read, not announced. The dress is its
+  own stylesheet (`styles/parlor.css`), in place before the first render as
+  the other looks' is, so the entry stylesheet stays inside its budget. On a
+  phone the header's buttons keep their plain face, so the header and the
+  goal bar are one row each as before. Tests: `e2e/smoke.spec.ts` tells the
+  looks apart by Compass's own marks (the corner radius is no longer one);
+  `e2e/local.spec.ts` reads the winner's name as written, not as lettered;
+  `e2e/mobile.spec.ts` (the Bridge call buttons) waits for the dealt cards to
+  land before it asks what covers a button, since the deal crosses the
+  picker and the test passed or failed by timing; `e2e/a11y.spec.ts` runs
+  axe on the dressed screens.
+
+- **The column is measured afresh when the auction gives way to the play**
+  (`TrickLog`), so it is not left tight, with a "Show the whole column" link,
+  over panels that are no longer there.
 
 - **Played cards are tracked at the Beginner level only.** Played cards are
   not open information: at a real table a player sees the trick in front of
@@ -27,7 +41,10 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   the last trick alone (under its own number). A seat's card no longer lists
   the cards the seat has played or the suits it is out of except at Beginner.
   Sloppy Seconds' "suit pulse" (the points still to come in each suit) is a
-  count of the cards played, so it is Beginner's too.
+  count of the cards played, so it is Beginner's too, and so is the goal
+  bar's note of where the penalty spades are in Hearts and Black Maria ("Q♠
+  still out"); each seat's running points stay, being the score
+  (`tests/ui/goalLine.test.ts`; the suit pulse in `tests/ui/columnFit.test.tsx`).
   The pack map and the seats' shown-out marks were already Beginner's. Tests:
   `tests/ui/columnFit.test.tsx` (the last trick alone), `tests/ui/tableShell.test.tsx`
   (the column at both levels), `tests/ui/seatCard.test.tsx` (the card without

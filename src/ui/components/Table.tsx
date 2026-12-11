@@ -208,6 +208,7 @@ export function Table({
     playerNames,
     tricksWon,
     hiddenBid: secret,
+    aids,
     ...(target !== undefined ? { match: { scores, target } } : {}),
   };
   // During an auction a seat says what it has called, latest call largest, and
