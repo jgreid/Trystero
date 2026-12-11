@@ -14,6 +14,7 @@
 import type { SeatStrategyId } from '../data/persistence.js';
 import { STRATEGY_META } from '../data/strategyMeta.js';
 import { formatScore } from '../data/formatScore.js';
+import '../styles/stats.css';
 
 interface HandHistoryEntry {
   readonly handNumber?: number;
@@ -80,7 +81,7 @@ export function StatsPanel({
     // Folded until asked for: the match score stands above it, and how often each seat has won
     // is a look back, not something the hand in play needs (it also cost the column a scroll bar).
     <details
-      className="rounded-xl px-2.5"
+      className="t-stats rounded-xl px-2.5"
       style={{
         background: 'var(--t-panel-soft)',
         border: '1px solid var(--t-border-mid)',
@@ -237,7 +238,8 @@ function ScoreSheet({
   // The hand's own number where the log has it (a log cleared mid-match does not start at one).
   const h = (i: number): number => handHistory[i]?.handNumber ?? i + 1;
   return (
-    <div className="rounded-xl p-2.5" style={{ background: 'var(--t-panel-soft)', border: '1px solid var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}>
+    // It grows a row a hand: a tight column drops it (the match score stands above; "Show the whole column" brings it back).
+    <div className="t-tight-hide rounded-xl p-2.5" style={{ background: 'var(--t-panel-soft)', border: '1px solid var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}>
       <table className="w-full text-sm" aria-label="Score sheet: each hand's points and the running total">
         <thead>
           <tr className="text-xs" style={{ color: 'var(--t-text-muted)' }}>

@@ -27,7 +27,7 @@ export function MiniCard({ card, faded = false }: MiniCardProps) {
     border = '1px solid #bcb29b';
   } else {
     background = '#f4ede0';
-    color = IS_RED[card.suit] ? '#8b1a1a' : '#1a1a1a';
+    color = IS_RED[card.suit] ? '#c8102e' : '#111';
     border = '1px solid #d8cfb8';
   }
 

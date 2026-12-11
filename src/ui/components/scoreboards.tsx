@@ -287,10 +287,10 @@ export function HeartsBoard({
           className="text-xs uppercase tracking-widest"
           style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
         >
-          lower wins
+          lower wins{totals && <span className="t-row-match hidden w-12 text-right">Match</span>}
         </div>
       </div>
-      <div className="space-y-1">
+      <div className="t-rows space-y-1">
         {seats.map((s) => {
           const x = stats[s]!;
           return (
@@ -350,6 +350,8 @@ export function HeartsBoard({
                 <span className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
                   pt{x.points === 1 ? '' : 's'}
                 </span>
+                {/* Ledger's ruled table: the match total closes the seat's own row, and the totals row below stands down. */}
+                {totals && <span className="t-row-match hidden w-12 text-right font-bold" style={{ fontSize: '1.1rem' }}>{cumulativeScores[s]}</span>}
               </div>
             </div>
           );
@@ -412,10 +414,11 @@ function CumulativeFooter({
       style={{
         borderColor: 'var(--t-border-soft)',
         color: 'var(--t-text-muted)',
-        ...(seats.length === 4 || under ? {} : { gridTemplateColumns: `repeat(${seats.length}, minmax(0, 1fr))` }),
+        ...(under ? {} : { gridTemplateColumns: `auto repeat(${seats.length}, minmax(0, 1fr))` }),
       }}
     >
-      {under && <div className="whitespace-nowrap">Match</div>}
+      {/* Said, so the totals do not read as the hand's points a second time. */}
+      <div className={under ? 'whitespace-nowrap' : 'self-end'}>Match</div>
       {seats.map((s) => (
         <div key={s} className="text-center">
           <div className={under ? 'sr-only' : undefined} style={{ color: 'var(--t-text-muted)' }}>{playerNames[s].slice(0, 4)}</div>

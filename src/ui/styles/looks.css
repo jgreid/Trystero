@@ -21,8 +21,11 @@
 /* LEDGER — the drafting sheet (2026-12-10: "an architect's drafted letters",
    "go blueprint, but chic": The Designers Republic's Warp sleeves, c. 1991;
    then "non-photo blue ... lighter on the eye"). One flat ground of non-photo
-   blue, the pencil a draughtsman's camera does not see, navy line work, and
-   one red for what is live. No felt, no frames, no pills, no grid paper. */
+   blue, the pencil a draughtsman's camera does not see, and navy line work.
+   The colourway is the sheet's own (2026-12-11: "a more rational colorway ...
+   the burgundy is weird"): navy ink, mimeograph purple for what is live (his pick), and red
+   kept for the one thing that is red, hearts and diamonds. No felt, no
+   frames, no pills, no grid paper. */
 html[data-look='ledger'] {
   --t-bg: #a4dded;
   --t-modal-bg: #a4dded;
@@ -35,8 +38,8 @@ html[data-look='ledger'] {
   --t-text-3: #213a59;
   --t-text-muted: #2c4763;
   --t-gold: #0f2747;
-  --t-gold-bright: #8a1505;
-  --t-gold-mid: #6d1104;
+  --t-gold-bright: #5a2d91;
+  --t-gold-mid: #47207a;
   --t-border-soft: rgba(15, 39, 71, 0.14);
   --t-border-mid: rgba(15, 39, 71, 0.42);
   --t-border-strong: rgba(15, 39, 71, 0.8);
@@ -45,9 +48,9 @@ html[data-look='ledger'] {
   --t-felt-3: transparent;
   --t-felt-shadow: transparent;
   --t-felt-border: transparent;
-  --t-red: #8a1505;
-  --t-suit-hearts: #8a1505;
-  --t-suit-diamonds: #8a1505;
+  --t-red: #b00020;
+  --t-suit-hearts: #b00020;
+  --t-suit-diamonds: #b00020;
   --t-suit-clubs: #0f2747;
   --t-suit-spades: #0f2747;
 
@@ -79,7 +82,7 @@ html[data-look='ledger'] {
   }
   .t-goal-bar { border-bottom: 1px solid var(--t-text) !important; padding-inline: 2px; }
   .t-goal-bar h2 { font-weight: 600; font-size: clamp(1.25rem, 0.9rem + 1vw, 1.75rem); line-height: 1.15; letter-spacing: 0.06em; }
-  /* No pills: the turn, the trump and the moment are words, set in red. */
+  /* No pills: the turn, the trump and the moment are words, set in purple. */
   .t-goal-bar :is([role='status'], .rounded-full, .rounded-lg) {
     background: none !important;
     border: 0 !important;
@@ -335,6 +338,12 @@ html[data-look='theatre'] {
     .t-seat-stat { display: none; }
     .t-log .t-at-seat, .t-col-bid { display: table-cell; }
     .t-log .t-all-at-seat { display: block; }
+    /* One ruled table: each seat's row ends in its match total, so the totals row is not said again. */
+    .t-log .t-row-match { display: inline-block; }
+    .t-log .t-all-at-seat:has(.t-row-match) ~ .t-col-score { display: none; }
+    /* A tight column sets the table's rows solid. */
+    .t-log[data-tight] .t-rows > * { margin-top: 0; padding-block: 0; line-height: 1.15; }
+    .t-log[data-tight] .rounded-xl { padding-block: 2px !important; }
   }
 
   /* THEATRE — the table alone, large; the log waits in a drawer (Scores). */

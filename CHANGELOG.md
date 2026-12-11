@@ -10,6 +10,36 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+### The side column holds still for Stats; Ledger in purple; card red and black
+
+Jeff, on a Black Maria screenshot (Ledger, 1920x1200, trick 13, Stats opened):
+"why do we need the right pane to scroll?"; then "make a more rational
+colorway for the blueprint style... the burgandy is weird", "what about
+mimeograph purple", and "the cards should read as card red and black".
+
+- **Stats opened takes the column.** While the Stats panel is open the rest
+  of the column stands down (`styles/stats.css`, loaded with the panel), and
+  the column measures itself again when a panel is opened or shut, so opening
+  the look back no longer brings a scroll bar. A fix with it: a resize reset
+  the column's tightening after the new measure had asked for it, which could
+  leave a scroll bar until the next card.
+- **The score chart goes first.** "Score after each hand" is the first thing a
+  tight column drops (the hand summary draws the same line); the tricks stay.
+  The partnership games' score sheet, which grows a row a hand, gives way too.
+- **Totals are labelled.** The Hearts family's row of match totals says
+  "Match", so it no longer reads as the hand's points a second time. In Ledger
+  the total closes each seat's own row (one ruled table: hand, match) and the
+  separate totals row is gone.
+- **Ledger's colours.** The accent (what is live: your turn, headings, the
+  chosen card's ring) is mimeograph purple `#5a2d91` in place of the dark red;
+  red is kept for hearts and diamonds (`#b00020` on the blue ground).
+- **Card faces, every look.** Red suits are card red `#c8102e` and black suits
+  near black `#111` (they were a dark maroon `#8b1a1a` and `#1a1a1a`).
+
+Tests: `e2e/local.spec.ts` "Stats opened: the column does not scroll" (shut, open,
+shut again);
+`e2e/a11y.spec.ts` Ledger case (contrast of the new colours).
+
 ### The decision gets the space, and the choice is unmistakable
 
 Jeff, on a Black Maria pass at 1920x1200: "why are the cards so small and the
