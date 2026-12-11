@@ -40,8 +40,11 @@ sideways has a one-screen table of its own.
 - **Play with friends** (1–3), from a game's intro, beside **Play the bots**.
   Choose how many friends are coming and your name, then **create table**;
   bots take the remaining seats for the whole match. The waiting room has one
-  **send the invite** button and a seat list ("Waiting for a friend…" until
-  they arrive); the cards are dealt when all four seats are filled. A friend
+  **send the invite** button and the table's chairs, yours at the bottom.
+  Until the cards are out anyone can change chairs: **Be partners** on an
+  opponent's chair in a partnership game, **Sit here** elsewhere. When two or
+  more people are at a full table the cards wait for anyone to press **Deal
+  the cards**; with chairs still open, **Deal now** seats bots in them. A friend
   who opens the invite sees who invited them and is asked their name before
   taking the seat. A read-only **watch** link seats nobody; it is under
   "more: the links themselves" in the waiting room, before the deal.

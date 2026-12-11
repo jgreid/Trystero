@@ -86,7 +86,7 @@ rooms for local `wrangler dev`; a deployment never sets it.
 
 ## Versioning
 
-`WIRE_VERSION = 13`. Both parties exchange it in the first message of a
+`WIRE_VERSION = 14`. Both parties exchange it in the first message of a
 session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
 `ServerWelcome`). Mismatch → the server answers `error wire-version-mismatch`
 (both `WsServer` and the Worker, which then closes `1003`), and the browser
@@ -185,6 +185,12 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   still owed (Pinochle's bidder, after their partner's four) and never to
   another seat or a spectator. No v12 → v13 shim: a v12 client does not know
   the game, so it reloads.
+- **v14** — choosing chairs: `sit` and `start` from the client, an optional
+  `seating` status on `welcome` and `state`, a second `welcome` to a player
+  whose chair changed before the deal, and the `seating-closed` and
+  `table-not-full` errors. A server with seating on no longer deals the
+  moment a table two people share is full, so a v13 client there would wait
+  for cards that never come: no v13 → v14 shim, it reloads.
 
 ## Schema validation
 
@@ -358,6 +364,36 @@ takeBack?: {
 on `welcome` and on every `state` while a hand is in play; a request
 opening, an answer and a close each push a `state`.
 
+### `sit` and `start`
+
+```ts
+{ kind: 'sit', playerId, seat }
+{ kind: 'start', playerId }
+```
+
+Wire v14, and only at a server that offers seating (`ServerOptions.seating`;
+the Worker's rooms do). Until the first hand is dealt, `welcome` and `state`
+carry `seating`, and a seated player may:
+
+- **`sit`** in another chair in play. An open chair is taken. A chair someone
+  holds, a bot or a person, is swapped for the sender's: before the deal
+  nothing rides on a chair, and anyone moved can move back. Each player whose
+  chair changed is sent a `welcome` (`resumed: true`) naming the new seat,
+  and everyone a `state` with the new `presence` and `seatNames`. Sitting
+  where you sit is a no-op.
+- **`start`** the match. With seating on, a full table that two or more
+  people share is **not** dealt until one of them sends `start` (so the last
+  to arrive can still change chairs); a table with one person, the rest
+  bots, is dealt the moment it fills, as without seating. `start` at a table
+  with open chairs asks the host to fill them (`onStartRequested`: the
+  Worker seats a bot in each, then the hand is dealt); a host that cannot
+  answers `table-not-full`.
+
+After the deal, or at a server without seating, both get `seating-closed`.
+From a player with no seat, `unknown-player`. The chairs are part of the
+snapshot (`seatBindings`), so a restarted room comes back as chosen and still
+waiting; a `start` that was asked but not yet met is not kept.
+
 ### `move`
 
 ```ts
@@ -445,11 +481,18 @@ type ServerMessage =
   view,          // PlayerView | SpectatorView | null
   presence?,     // SeatTuple<'connected' | 'away' | 'bot' | 'empty'>
   seatNames?,    // SeatTuple<string | null>
+  seating?,      // { full: boolean, fill: boolean }: chairs may still be changed (v14)
 }
 ```
 
 Sent in response to `join`, `rejoin`, or `spectate`. Carries the
 player's seat assignment (or null) and the initial projected state.
+Since v14 it is also sent, unasked, to a player whose chair changed before
+the deal (`sit`, theirs or someone else's): the client takes the new `seat`.
+
+`seating` is present only before the first deal at a server that offers
+seating. `full`: every chair is taken, so `start` deals. `fill`: a `start`
+with chairs open has the host seat bots in them.
 
 `resumed: true` indicates the welcome came from a rejoin and the
 client should drop any local optimistic state in favor of the
@@ -458,7 +501,7 @@ server's view.
 ### `state`
 
 ```ts
-{ kind: 'state', stateVersion, match, view, presence?, seatNames? }
+{ kind: 'state', stateVersion, match, view, presence?, seatNames?, seating? }
 ```
 
 Pushed after every state change. **`view` is projected for the
@@ -538,6 +581,10 @@ Codes:
   player (a seated id that sends `spectate` gets `spectate-failed`)
 - `take-back-unavailable` — a `takeBackRequest` or `takeBackAnswer` that
   doesn't apply now (wire v8)
+- `seating-closed` — a `sit` or `start` after the first deal, at a server
+  without seating, or a `sit` to a chair that is not in play (wire v14)
+- `table-not-full` — a `start` with chairs open at a host that does not
+  fill them (wire v14)
 
 ### `pong`
 

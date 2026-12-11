@@ -65,7 +65,7 @@ interface Room {
 const rooms = new Map<string, Room>();
 const ROUTE = /^\/match\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)\/ws$/;
 
-function roomFor(gameId: string, roomId: string, seedParam: string | null = null): Room | null {
+function roomFor(gameId: string, roomId: string, seedParam: string | null = null, botsParam: string | null = null): Room | null {
   const key = `${gameId}:${roomId}`;
   const existing = rooms.get(key);
   if (existing) return existing;
@@ -75,12 +75,26 @@ function roomFor(gameId: string, roomId: string, seedParam: string | null = null
   // a spec can choose the table it needs (a Bridge deal where the browser is
   // the dummy, e2e/remote.spec.ts); an unseeded room is a fresh one.
   const seed = seedParam !== null && /^\d{1,10}$/.test(seedParam) ? Number(seedParam) >>> 0 : (Date.now() ^ rooms.size) >>> 0;
-  const server = new InProcessServer({
+  // `?bots=N` (0 to 3) on the first connection makes it a table for friends,
+  // as the Worker's rooms are: N bots, chairs that can be changed before the
+  // deal, a first hand that waits for `start` when two people share the
+  // table, and "deal now" seating a bot in each open chair (wire v14).
+  const friends = botsParam !== null && /^[0-3]$/.test(botsParam);
+  const late: BotFillHandle[] = [];
+  const server: InProcessServer = new InProcessServer({
     def,
     rng: mulberry32(seed),
     handSummaryMs: HAND_SUMMARY_MS,
+    ...(friends
+      ? {
+          seating: true,
+          onStartRequested: (free: number) => {
+            late.push(fillSeatsWithBots(server, { def, count: free, seed: seed ^ 0x51ed270b }));
+          },
+        }
+      : {}),
   });
-  const bots = fillSeatsWithBots(server, { def, count: BOT_SEATS, seed: seed ^ 0x9e3779b9 });
+  const bots = fillSeatsWithBots(server, { def, count: friends ? Number(botsParam) : BOT_SEATS, seed: seed ^ 0x9e3779b9 });
   const steward = attachSeatSteward(server, { def, awayGraceMs: AWAY_GRACE_MS, seed: seed ^ 0x5eed });
   const room = { server, bots, steward, sockets: new Map<string, WebSocket>(), muted: new Set<WebSocket>() };
   rooms.set(key, room);
@@ -154,7 +168,7 @@ http.on('upgrade', (req, socket, head) => {
     socket.destroy();
     return;
   }
-  const room = roomFor(match[1]!, match[2]!, url.searchParams.get('seed'));
+  const room = roomFor(match[1]!, match[2]!, url.searchParams.get('seed'), url.searchParams.get('bots'));
   if (room === null) {
     socket.destroy();
     return;

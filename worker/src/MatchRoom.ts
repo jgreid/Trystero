@@ -854,6 +854,11 @@ export class MatchRoom implements DurableObject {
       onSinkError: (err: unknown, playerId: string) => {
         logError('sink-threw', { room: this.matchKey, player: playerTag(playerId), err: errorMessage(err) });
       },
+      // Players choose their chairs before the first deal, and a table two
+      // people share waits for one of them to deal (wire v14). "Deal now" at
+      // a table with open chairs seats bots in them.
+      seating: true,
+      onStartRequested: (free: number) => this.fillOpenChairs(free),
     };
   }
 
@@ -1179,7 +1184,7 @@ export class MatchRoom implements DurableObject {
       return;
     }
     // Handshakes and exits, one line each: who, which seat it landed on.
-    if (kind === 'join' || kind === 'rejoin' || kind === 'spectate' || kind === 'leave' || kind === 'abandon') {
+    if (kind === 'join' || kind === 'rejoin' || kind === 'spectate' || kind === 'leave' || kind === 'abandon' || kind === 'sit' || kind === 'start') {
       const seat = server.seatOf(playerId);
       logEvent(kind, {
         room: this.matchKey,
@@ -1224,6 +1229,30 @@ export class MatchRoom implements DurableObject {
     const options = this.botFillOptions(this.def);
     this.botIds = mintBotIds(count, options.seed);
     this.botFill = fillSeatsWithBots(server, { ...options, count, ids: this.botIds });
+  }
+
+  /**
+   * A player asked to deal with chairs still open: seat a bot in each. These
+   * join the room's bots (`botIds`), so a restore resumes them with the rest.
+   */
+  private fillOpenChairs(free: number): void {
+    const server = this.server;
+    if (server === null || this.def === null || free <= 0) return;
+    const options = this.botFillOptions(this.def);
+    const taken = new Set(this.botIds);
+    const ids = mintBotIds(free, options.seed).map((id, i) => (taken.has(id) ? `${id}-${i}` : id));
+    const earlier = this.botFill;
+    this.botIds = [...this.botIds, ...ids];
+    this.botCount = this.botIds.length;
+    const added = fillSeatsWithBots(server, { ...options, count: ids.length, ids });
+    this.botFill = {
+      botIds: this.botIds,
+      stop: () => {
+        earlier?.stop();
+        added.stop();
+      },
+    };
+    logEvent('fill-open-chairs', { room: this.matchKey, bots: ids.length });
   }
 
   /** Open sockets whose player sent `leave` and has not identified itself since. */

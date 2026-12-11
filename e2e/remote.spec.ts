@@ -384,3 +384,50 @@ test('bridge over remote: the auction is shown, the browser calls through it, an
   // The contract's auction record stays on screen through play.
   await expect(ledger).toBeVisible();
 });
+
+// ─── Choosing chairs before the deal (wire v14) ─────────────────────────────
+
+test('two friends at a table: the second makes the first their partner, either deals, and they sit opposite', async ({ browser }) => {
+  // Two bots at the table (`?bots=2`), so the room is one for friends: chairs
+  // can be changed and the cards wait for someone to deal.
+  const ws = `${freshRoom('whist')}?bots=2`;
+  const seatAs = async (name: string) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      if (window.sessionStorage.getItem('pw-fresh') !== null) return;
+      window.localStorage.clear();
+      window.sessionStorage.setItem('pw-fresh', '1');
+    });
+    await page.goto(inviteUrl(ws, 'whist'));
+    await page.getByLabel('Your name').fill(name);
+    await page.getByRole('button', { name: 'join the table' }).click({ timeout: 10_000 });
+    return { context, page };
+  };
+  const ada = await seatAs('Ada');
+  const seats = (page: Page) => page.getByRole('group', { name: 'Seats' });
+  // Alone with two bots and an open chair: nothing is dealt, and she could deal now.
+  await expect(seats(ada.page)).toBeVisible({ timeout: 10_000 });
+  await expect(ada.page.getByRole('button', { name: /^Deal now, with a bot in the open chair$/ })).toBeVisible();
+  await expect(ada.page.getByRole('button', { name: 'My partner sits here' })).toBeVisible();
+
+  const ben = await seatAs('Ben');
+  // The table is full and waits: Ben arrived as Ada's opponent.
+  await expect(ben.page.getByRole('button', { name: /^deal the cards$/i })).toBeVisible({ timeout: 10_000 });
+  await expect(ben.page.getByLabel(/Your hand: \d+ cards/)).toHaveCount(0);
+  await ben.page.getByRole('button', { name: 'Partner with Ada' }).click();
+  // Now she is his partner (no button on a partner's chair), and he is hers.
+  await expect(ben.page.getByRole('button', { name: 'Partner with Ada' })).toHaveCount(0, { timeout: 10_000 });
+  await expect(seats(ben.page).getByText('your partner')).toBeVisible();
+  await expect(ada.page.getByRole('button', { name: 'Partner with Ben' })).toHaveCount(0, { timeout: 10_000 });
+
+  // Either may deal. Both get thirteen cards and see each other's name at the table.
+  await ada.page.getByRole('button', { name: /^deal the cards$/i }).click();
+  await expect(ada.page.getByLabel(/Your hand: 13 cards/)).toBeVisible({ timeout: 10_000 });
+  await expect(ben.page.getByLabel(/Your hand: 13 cards/)).toBeVisible({ timeout: 10_000 });
+  await expect(ada.page.getByText('Ben').first()).toBeVisible();
+  await expect(ben.page.getByText('Ada').first()).toBeVisible();
+
+  await ada.context.close();
+  await ben.context.close();
+});

@@ -204,6 +204,17 @@ const clientTakeBackAnswerSchema = z.object({
   accept: z.boolean(),
 });
 
+const clientSitSchema = z.object({
+  kind: z.literal('sit'),
+  playerId: playerIdSchema(),
+  seat: seatIndexSchema,
+});
+
+const clientStartSchema = z.object({
+  kind: z.literal('start'),
+  playerId: playerIdSchema(),
+});
+
 const clientPingSchema = z.object({
   kind: z.literal('ping'),
   playerId: playerIdSchema(),
@@ -219,6 +230,8 @@ const clientMessageSchema = z.discriminatedUnion('kind', [
   clientMoveSchema,
   clientTakeBackRequestSchema,
   clientTakeBackAnswerSchema,
+  clientSitSchema,
+  clientStartSchema,
   clientPingSchema,
 ]);
 
@@ -247,6 +260,9 @@ const seatNameSchema = z.nullable(z.string().check(z.maxLength(MAX_IDENTITY_LENG
 // wire v2); the reference server always sends it.
 const seatPresenceSchema = z.enum(['connected', 'away', 'bot', 'empty']);
 
+// The table before its first deal (public, wire v14).
+const seatingStatusSchema = z.object({ full: z.boolean(), fill: z.boolean() });
+
 // Take-back status (public, wire v8).
 const takeBackStatusSchema = z.object({
   canRequest: seatTuple(z.boolean()),
@@ -272,6 +288,7 @@ const serverWelcomeSchema = z.object({
   presence: z.optional(seatTuple(seatPresenceSchema)),
   seatNames: z.optional(seatTuple(seatNameSchema)),
   takeBack: z.optional(takeBackStatusSchema),
+  seating: z.optional(seatingStatusSchema),
 });
 
 const serverStateSchema = z.object({
@@ -282,6 +299,7 @@ const serverStateSchema = z.object({
   presence: z.optional(seatTuple(seatPresenceSchema)),
   seatNames: z.optional(seatTuple(seatNameSchema)),
   takeBack: z.optional(takeBackStatusSchema),
+  seating: z.optional(seatingStatusSchema),
 });
 
 const serverErrorSchema = z.object({
@@ -300,6 +318,8 @@ const serverErrorSchema = z.object({
     'table-full',
     'role-conflict',
     'take-back-unavailable',
+    'seating-closed',
+    'table-not-full',
   ]),
   message: z.string(),
   seq: z.optional(z.int()),

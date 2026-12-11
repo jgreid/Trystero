@@ -13,6 +13,33 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 Toward 4.0: new things a player can do. The version is set when they have all
 landed.
 
+### Choose your seat at a table with friends
+
+Before the first deal a table with friends is now a table you arrange.
+
+- **Change chairs until the cards are out.** The waiting room draws the table
+  as it will be played, you at the bottom. In a partnership game each
+  opponent's chair says **Be partners** (you take the chair opposite them);
+  in a game without sides a chair says **Sit here**. An open chair is taken,
+  a held one is swapped, with a bot or a person, and anyone moved can move
+  back. Before, the host and the first friend to join were always opponents.
+- **The cards wait for someone to deal.** A table two or more people share
+  is no longer dealt the moment the last one arrives, so the last to arrive
+  can still choose: anyone presses **Deal the cards**. A table with one
+  person and bots is dealt at once, as before.
+- **Deal now, with bots in the open chairs.** If a friend is not coming, any
+  player can start: the room seats a bot in each open chair.
+- Wire v14 (`sit`, `start`, `seating` on `welcome` and `state`, a second
+  `welcome` when a chair changes; STAGE3_PROTOCOL.md). The server side is
+  `ServerOptions.seating` and `onStartRequested`; the Worker's rooms turn
+  both on, and the chairs are in the room record. A deployment must update
+  the Worker and the app together (a v13 client reloads).
+- Tests: `tests/server/seating.test.ts` (12: taking, swapping, the held deal,
+  dealing with bots, refusals, a three-player table, a snapshot, a match
+  played out from changed chairs), three in `tests/worker/matchRoom.test.ts`,
+  `tests/wire/schema.test.ts`, `tests/ui/seatChooser.test.tsx`, and a
+  two-browser test in `e2e/remote.spec.ts`.
+
 ### Expert bots, and the same bots at every table
 
 The bot that searches now beats the bot that follows rules in every game, and

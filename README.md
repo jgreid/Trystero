@@ -54,9 +54,11 @@ rules in Settings, and the Rules tab gives the game's history and sources.
   Beginner / Normal / Expert sets how much help is on the felt, every seat has a
   card, a slip can be taken back, and each hand ends with its story in a line.
   Phone first, keyboard playable, WCAG AA contrast.
-- **Play with friends.** Create a table, send one link. The server holds the
-  cards, so nobody's browser can peek; a dropped player gets a stand-in bot
-  and their seat back when they return.
+- **Play with friends.** Create a table, send one link. Before the deal
+  anyone can change chairs (choose your partner), and a table can start with
+  bots in the chairs nobody took. The server holds the cards, so nobody's
+  browser can peek; a dropped player gets a stand-in bot and their seat back
+  when they return.
 - **A daily Bridge board:** the same deal for everyone, scored against the
   field and against par, with a streak and private friends boards.
 - **Tools for designing games:** the [Playtest Lab](#playtest-lab) measures

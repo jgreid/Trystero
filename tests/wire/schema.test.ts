@@ -209,6 +209,26 @@ describe('zod schema: wire v8 take-backs', () => {
     expect(parseServerMessage({ ...base, takeBack: { ...takeBack, left: [-1, 4, 4, 4] } }).ok).toBe(false);
     expect(parseServerMessage({ kind: 'error', code: 'take-back-unavailable', message: 'x' }).ok).toBe(true);
   });
+
+  it('accepts sit and start (wire v14); a sit needs a seat at the table', () => {
+    expect(parseClientMessage({ kind: 'sit', playerId: 'p1', seat: 2 }).ok).toBe(true);
+    expect(parseClientMessage({ kind: 'sit', playerId: 'p1' }).ok).toBe(false);
+    expect(parseClientMessage({ kind: 'sit', playerId: 'p1', seat: 4 }).ok).toBe(false);
+    expect(parseClientMessage({ kind: 'start', playerId: 'p1' }).ok).toBe(true);
+    expect(parseClientMessage({ kind: 'start' }).ok).toBe(false);
+  });
+
+  it('keeps the seating status on a welcome and a state, and knows its two errors', () => {
+    const match = { defId: 'whist', targetScore: 7, cumulativeScores: [0, 0, 0, 0], handNumber: 1, dealer: 0, winners: null };
+    const seating = { full: true, fill: false };
+    const state = parseServerMessage({ kind: 'state', stateVersion: 0, match, view: null, seating });
+    expect(state.ok && state.value.kind === 'state' && state.value.seating).toEqual(seating);
+    const welcome = parseServerMessage({ kind: 'welcome', wireVersion: 14, seat: 2, playerId: 'p1', stateVersion: 0, resumed: true, match, view: null, seating });
+    expect(welcome.ok && welcome.value.kind === 'welcome' && welcome.value.seating).toEqual(seating);
+    expect(parseServerMessage({ kind: 'state', stateVersion: 0, match, view: null, seating: { full: 'yes', fill: false } }).ok).toBe(false);
+    expect(parseServerMessage({ kind: 'error', code: 'seating-closed', message: 'x' }).ok).toBe(true);
+    expect(parseServerMessage({ kind: 'error', code: 'table-not-full', message: 'x' }).ok).toBe(true);
+  });
 });
 
 describe('zod schema: ServerMessage shape validation', () => {

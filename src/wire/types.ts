@@ -110,8 +110,12 @@ export interface Vulnerability {
  *       down before the first lead) and `passesToMe` on a seated view (the
  *       cards a partner passed across, while the answering pass is owed). A v12 client does not know the game,
  *       so it reloads.
+ *   v14: choosing chairs: `sit` and `start` from the client, `seating` on
+ *       `welcome` and `state`, a second `welcome` when a chair changes, and
+ *       the `seating-closed` / `table-not-full` errors. A table two people
+ *       share waits for `start`, which a v13 client cannot send: it reloads.
  */
-export const WIRE_VERSION = 13 as const;
+export const WIRE_VERSION = 14 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -445,6 +449,29 @@ export interface ClientTakeBackAnswer {
   readonly accept: boolean;
 }
 
+/**
+ * Take another chair before the first deal (wire v14). An open chair is
+ * taken; a chair someone holds (a bot or a person) is swapped for the
+ * sender's. Everyone whose seat changed gets a fresh `welcome` naming it.
+ * Accepted only while the server reports `seating`.
+ */
+export interface ClientSit {
+  readonly kind: 'sit';
+  readonly playerId: PlayerId;
+  readonly seat: SeatIndex;
+}
+
+/**
+ * Deal the first hand (wire v14): any seated player, while the server
+ * reports `seating`. At a full table the cards are dealt. At a table with
+ * open chairs the host fills them with bots first, where `seating.fill` says
+ * it can; otherwise the answer is `table-not-full`.
+ */
+export interface ClientStart {
+  readonly kind: 'start';
+  readonly playerId: PlayerId;
+}
+
 /** Heartbeat. Server should `pong` back. */
 export interface ClientPing {
   readonly kind: 'ping';
@@ -461,6 +488,8 @@ export type ClientMessage =
   | ClientMove
   | ClientTakeBackRequest
   | ClientTakeBackAnswer
+  | ClientSit
+  | ClientStart
   | ClientPing;
 
 // ─── Server → Client messages ───────────────────────────────────────────────
@@ -510,7 +539,20 @@ export interface TakeBackStatus {
 }
 
 /**
- * Server's response to `join`, `rejoin`, or `spectate`. Assigns a seat
+ * The table before its first deal, at a server that lets players choose
+ * their chairs (wire v14). Present on `welcome` and `state` only while `sit`
+ * and `start` are accepted: before the first hand is dealt.
+ */
+export interface SeatingStatus {
+  /** Every chair is taken: `start` deals. */
+  readonly full: boolean;
+  /** `start` at a table with open chairs fills them with bots, then deals. */
+  readonly fill: boolean;
+}
+
+/**
+ * Server's response to `join`, `rejoin`, or `spectate`, and (wire v14) what a
+ * player whose chair changed before the deal is sent. Assigns a seat
  * (or `null` for spectators) and sends initial state.
  */
 export interface ServerWelcome {
@@ -533,6 +575,8 @@ export interface ServerWelcome {
   readonly seatNames?: SeatNames;
   /** Take-backs (wire v8); the reference server sends it while a hand is in play. */
   readonly takeBack?: TakeBackStatus;
+  /** Chairs may still be changed (wire v14); see `SeatingStatus`. */
+  readonly seating?: SeatingStatus;
 }
 
 /**
@@ -552,6 +596,8 @@ export interface ServerState {
   readonly seatNames?: SeatNames;
   /** See `ServerWelcome.takeBack`; re-pushed when a request opens, is answered or closes. */
   readonly takeBack?: TakeBackStatus;
+  /** See `ServerWelcome.seating`. */
+  readonly seating?: SeatingStatus;
 }
 
 /** Server rejects a client move or session-level action. */
@@ -579,7 +625,11 @@ export type WireErrorCode =
   /** The playerId is already bound in an incompatible role (e.g. seated ↔ spectating). */
   | 'role-conflict'
   /** A take-back request or answer that does not apply now (wire v8). */
-  | 'take-back-unavailable';
+  | 'take-back-unavailable'
+  /** `sit` or `start` after the first deal, or at a server without seating (wire v14). */
+  | 'seating-closed'
+  /** `start` at a table with open chairs that the host does not fill (wire v14). */
+  | 'table-not-full';
 
 /** Heartbeat reply. */
 export interface ServerPong {

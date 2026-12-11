@@ -68,9 +68,6 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - The table looks (`docs/DESIGN_ETHOS.md`): a light Ledger and a dark Compass (they
   own one palette each and ignore the Night/Light theme); card faces and backs
   of their own; a phone layout per look (a phone gets the style only).
-- **A seat of your choice at a table with friends.** The host and the first
-  friend to join are seated as opponents; partners have to arrange it by who
-  joins when.
 - **What a call would mean, on a touch screen.** The auction picker explains a
   call when it is pointed at; a tap makes the call, so a phone never sees it.
 - A hand of seventeen (Black Maria) takes two rows on an iPad on its side; a

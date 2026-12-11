@@ -68,6 +68,7 @@ import type {
   PlayerId,
   SeatNames,
   TakeBackStatus,
+  SeatingStatus,
   SeatPresence,
   ServerMessage,
 } from '../../wire/types.js';
@@ -149,6 +150,8 @@ export interface UseRemoteMatchResult {
   readonly seatNames: SeatNames | null;
   /** Take-back status from the latest push (wire v8); null between hands or before the welcome. */
   readonly takeBack: TakeBackStatus | null;
+  /** Chairs may still be changed (wire v14): present before the first deal at a server that allows it. */
+  readonly seating: SeatingStatus | null;
   /** Set once the server's `matchOver` arrives (replayed on a rejoin). */
   readonly matchEnd: RemoteMatchEnd | null;
   /**
@@ -176,6 +179,10 @@ export interface UseRemoteMatchResult {
   requestTakeBack(): boolean;
   /** Accept or refuse the pending take-back (wire v8). False if not seated or not connected. */
   answerTakeBack(accept: boolean): boolean;
+  /** Take another chair before the first deal (wire v14); false when it could not be sent. */
+  sit(seat: SeatIndex): boolean;
+  /** Deal the first hand (wire v14): a full table, or one whose open chairs the host fills with bots. */
+  start(): boolean;
   /** Skip the current backoff and try to reconnect now (no-op on transports without it). */
   reconnectNow(): void;
 }
@@ -216,6 +223,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
   const [presence, setPresence] = useState<SeatTuple<SeatPresence> | null>(null);
   const [seatNames, setSeatNames] = useState<SeatNames | null>(null);
   const [takeBack, setTakeBack] = useState<TakeBackStatus | null>(null);
+  const [seating, setSeating] = useState<SeatingStatus | null>(null);
   const [matchEnd, setMatchEnd] = useState<RemoteMatchEnd | null>(null);
   // Mirror for the status listener: after the match there is nothing to resume.
   const matchEndedRef = useRef(false);
@@ -403,6 +411,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           setPresence(msg.presence ?? null);
           setSeatNames(msg.seatNames ?? null);
           setTakeBack(msg.takeBack ?? null);
+          setSeating(msg.seating ?? null);
           stateVersionRef.current = msg.stateVersion;
           latestViewRef.current = msg.view;
           lastSentVersionRef.current = 0;
@@ -439,6 +448,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           if (msg.seatNames !== undefined) setSeatNames(msg.seatNames);
           // Not game state either: a request to answer shows at once.
           setTakeBack(msg.takeBack ?? null);
+          setSeating(msg.seating ?? null);
           applyState(msg);
           return;
         case 'matchOver':
@@ -681,6 +691,8 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     (accept: boolean): boolean => sendSeated({ kind: 'takeBackAnswer', playerId, accept }),
     [sendSeated, playerId],
   );
+  const sit = useCallback((to: SeatIndex): boolean => sendSeated({ kind: 'sit', playerId, seat: to }), [sendSeated, playerId]);
+  const start = useCallback((): boolean => sendSeated({ kind: 'start', playerId }), [sendSeated, playerId]);
 
   // Release the optimistic-concurrency latch (and drop any queued move) when a
   // submitted move goes unacknowledged. Without this, a UI fallback that
@@ -709,6 +721,7 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     presence,
     seatNames,
     takeBack,
+    seating,
     matchEnd,
     queued,
     submit,
@@ -717,6 +730,8 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
     abandon,
     requestTakeBack,
     answerTakeBack,
+    sit,
+    start,
     reconnectNow,
   };
 }
