@@ -78,10 +78,11 @@ export function StatsPanel({
   );
 
   return (
+    // A tight column drops it while it is shut ("Show the whole column" brings it back).
     // Folded until asked for: the match score stands above it, and how often each seat has won
     // is a look back, not something the hand in play needs (it also cost the column a scroll bar).
     <details
-      className="t-stats rounded-xl px-2.5"
+      className="t-stats t-tight-hide rounded-xl px-2.5"
       style={{
         background: 'var(--t-panel-soft)',
         border: '1px solid var(--t-border-mid)',

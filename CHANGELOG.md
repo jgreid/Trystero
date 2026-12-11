@@ -85,6 +85,10 @@ mimeograph purple", and "the cards should read as card red and black".
 - **The score chart goes first.** "Score after each hand" is the first thing a
   tight column drops (the hand summary draws the same line); the tricks stay.
   The partnership games' score sheet, which grows a row a hand, gives way too.
+  So does the Stats panel's own line while it is shut: from the second hand it
+  cost Oh Hell, Knockout, Diminishing and Contract Whist 47 px of scroll at
+  1440x765 (measured in all 20 games over two hands, both looks; Pinochle
+  still scrolls 40 to 70 px there and Sloppy Seconds 13).
 - **Totals are labelled.** The Hearts family's row of match totals says
   "Match", so it no longer reads as the hand's points a second time. In Ledger
   the total closes each seat's own row (one ruled table: hand, match) and the

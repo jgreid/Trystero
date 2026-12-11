@@ -253,8 +253,10 @@ test('Stats opened: the column does not scroll', async ({ page }) => {
   // mid-hand it used to push the column into a scroll bar; now it takes the
   // column (the trick list stands down until it is shut) and the column
   // measures itself again when a panel is opened or shut.
+  // (At 1440 x 900: in a shorter window a tight column drops the shut panel's
+  // line, and Stats is reached through "Show the whole column".)
   test.setTimeout(240_000);
-  await page.setViewportSize({ width: 1440, height: 765 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await startLocal(page, { seed: 5, tile: /cutthroat/i, settings: { gameId: 'cutthroatWhist', botSpeed: 'fast', cardPlay: 'tap', targetScore: 60 } });
   const log = page.getByRole('region', { name: 'Tricks so far' });
   const rows = log.locator('tbody tr');
