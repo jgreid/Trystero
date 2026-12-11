@@ -19,7 +19,8 @@ src/ui/
 ├── DailyApp.tsx      the daily Bridge board (`?daily`)
 ├── FeedbackAdmin.tsx the playtest feedback page (`?feedback`)
 ├── styles/           theme.css (Tailwind 4 @theme, the --t-* variables, night / light, the responsive
-│                     felt) and looks.css (Ledger, Compass, Theatre; loaded with the look)
+│                     felt), looks.css (Ledger, Compass, Theatre; loaded with the look), and one sheet per
+│                     lazy screen, loaded with it (play, summary, bidcard, settings, stats, daily)
 ├── components/       presentational, no engine calls. The table (Table, TableLayout, GoalBar, BotPanel,
 │                     TrickArea, HandFan, DummyHand, ActionDock), a picker per phase (BidPicker,
 │                     PassPicker, TrumpPicker, AuctionBox), the score column (Sidebar and the boards),

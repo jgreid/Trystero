@@ -9,7 +9,7 @@ Where things are written down (keep it to these; a fact lives in one place):
 - `README.md` — what the project is, the architecture map, how to run things.
 - `ROADMAP.md` — what is open, grouped by kind. An item that ships is deleted
   from it; the CHANGELOG is the record.
-- `CHANGELOG.md` — what changed and why (3.4.0 and earlier in `docs/history/`).
+- `CHANGELOG.md` — what changed and why (3.6.0 and earlier in `docs/history/`).
 - `STAGE3_PROTOCOL.md` — the wire protocol spec.
 - `docs/TESTING.md` — the tester kit (the manual checklists live there, nowhere
   else); `docs/RUNBOOK.md` — operating a deployment; `docs/QUICKSTART_WINDOWS.md`.
@@ -17,7 +17,9 @@ Where things are written down (keep it to these; a fact lives in one place):
   log of bot ideas tried, kept and reverted.
 - `docs/DESIGN_ETHOS.md` — what the table must say and the rules for laying
   it out (Tufte, Bauhaus, Pynchon); the table looks (Settings → Visual).
-- `docs/N_SEAT_PLAN.md` — the open plan for seats that drop out and N-seat tables.
+- `docs/N_SEAT_PLAN.md` — the plan for seats that drop out and N-seat tables: shipped
+  for Knockout Whist, Ninety-Nine and tables of three to six; what is left (seat types
+  typed by table size) is in `ROADMAP.md`.
 - `docs/history/` — finished plans and audits (Stage 2, Bridge, the double-dummy
   solver, the 3.0 hardening plan and readiness review, the 2.x rules audit,
   the 2.4–3.1 roadmap). Read them for why something is the way it is; do not
