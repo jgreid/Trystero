@@ -10,6 +10,14 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+## 3.6.0 — 2026-12-11
+
+Decisions get the space, the side column holds still, Ledger speaks in a
+draughtsman's conventions, the table moves only to say where something went,
+and a phone held sideways is one screen. Version 3.6.0 in both
+`package.json`s, the runbook, the protocol spec and the tester kit. After
+merging, `git tag v3.6.0 && git push origin v3.6.0` deploys production.
+
 ### Motion that says where things went, one sound, and a sideways phone
 
 Jeff: "do all 3", of the last three open items, and "make sure that we're
