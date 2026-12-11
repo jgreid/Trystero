@@ -266,7 +266,8 @@ export function Table({
         className="t-hover-fill rounded-sm border px-1.5 py-0.5 text-xs font-semibold leading-none"
         style={{ borderColor: 'var(--t-gold)', color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}
       >
-        {l} card
+        {/* The system's name is the label (the column says whose it is); your own card is just "Card". */}
+        {l === 'Your' ? 'Card' : l}
       </button>
     );
   };

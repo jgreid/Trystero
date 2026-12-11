@@ -10,6 +10,23 @@ Older releases: [3.1.0 to 3.4.0](./docs/history/CHANGELOG-3.1-to-3.4.md),
 
 ## Unreleased
 
+### Bridge auction: each thing once, and the column fits
+
+Jeff, on a Bridge auction (Ledger, 1920x1200): "another needless scroll bar".
+The meaning of the last call was on screen three times and the column
+scrolled.
+
+- On your own turn the bid box on the felt explains the latest call, so the
+  column's record no longer explains it too (point at any call there to read
+  it, as before). With one call made, the box no longer repeats that call on a
+  line of its own above its meaning.
+- The systems line reads "We play Forcing 1♣ · they play Standard American",
+  and a tight column drops it (the seats name their systems).
+- The seat buttons for the bid cards read "SA", "1♣" and, for your own,
+  "Card" (they read "SA card", "Your card").
+
+Tests: `tests/ui/components.test.tsx` (the systems line).
+
 ### The side column holds still for Stats; Ledger in purple; card red and black
 
 Jeff, on a Black Maria screenshot (Ledger, 1920x1200, trick 13, Stats opened):
