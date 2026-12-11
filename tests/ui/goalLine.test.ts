@@ -70,11 +70,15 @@ describe('goalLine', () => {
     expect(goalLine(input('ohHell', { bids: [1, null, null, null] }, [3, 0, 0, 0])).title).toBe('Bid: 1 · over by 2');
   });
 
-  it('Hearts: your points, the queen and hearts broken', () => {
+  it('Hearts: your points and hearts broken; where the queen is, at the Beginner level only', () => {
     const won = [[card('hearts', 4), card('spades', 12)], [], [], []] as unknown as HandState['wonCards'];
-    const line = goalLine(input('hearts', { wonCards: won, breakStatus: { heartsBroken: true } }));
+    const g = input('hearts', { wonCards: won, breakStatus: { heartsBroken: true } });
+    const line = goalLine(g);
     expect(line.title).toBe('Avoid points · you have 14');
-    expect(line.details).toEqual(expect.arrayContaining(['Q♠ taken', 'Hearts broken']));
+    // Played cards are not open information: the queen's whereabouts is a memory aid.
+    expect(line.details).toContain('Hearts broken');
+    expect(line.details.join(' ')).not.toMatch(/Q♠/);
+    expect(goalLine({ ...g, aids: true }).details).toEqual(expect.arrayContaining(['Q♠ taken', 'Hearts broken']));
     expect(heartsPoints(won[0])).toBe(14);
   });
 

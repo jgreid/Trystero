@@ -27,9 +27,11 @@ export interface SeatCardModalProps {
   readonly onClose: () => void;
   /** Bridge: open this seat's bid card (absent when the seat has none to show). */
   readonly onBidCard?: () => void;
+  /** Memory aids (the cards the seat has played, the suits it is out of): the Beginner level only. Played cards are not open information. */
+  readonly aids?: boolean;
 }
 
-export function SeatCardModal({ facts, onClose, onBidCard }: SeatCardModalProps) {
+export function SeatCardModal({ facts, onClose, onBidCard, aids = false }: SeatCardModalProps) {
   const dialogRef = useDialog<HTMLDivElement>(onClose);
   const title = facts.who === 'You' ? 'Your seat' : `${facts.name}’s seat`;
   const thisHand: string[] = [...facts.roles];
@@ -99,7 +101,7 @@ export function SeatCardModal({ facts, onClose, onBidCard }: SeatCardModalProps)
               ))}
             </p>
           )}
-          {facts.showedOut.length > 0 && (
+          {aids && facts.showedOut.length > 0 && (
             <p className="mt-1 text-sm" style={body}>
               Out of{' '}
               {facts.showedOut.map((s, i) => (
@@ -112,6 +114,7 @@ export function SeatCardModal({ facts, onClose, onBidCard }: SeatCardModalProps)
           )}
         </Section>
 
+        {aids && (
         <Section title={facts.played.length > 0 ? `Played (${facts.played.length})` : 'Played'}>
           {facts.played.length > 0 ? (
             <div className="flex flex-wrap gap-y-1 pl-2" role="group" aria-label={`Cards ${facts.name} has played this hand`}>
@@ -123,6 +126,7 @@ export function SeatCardModal({ facts, onClose, onBidCard }: SeatCardModalProps)
             <p className="text-sm" style={body}>No cards yet this hand.</p>
           )}
         </Section>
+        )}
 
         {onBidCard && (
           <button

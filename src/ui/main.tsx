@@ -58,5 +58,5 @@ const start = () =>
 // then changed palette, type size and seat sizes in front of the player, the
 // seats easing to their new size over 300 ms (which also moved a bid button
 // under a pointer in e2e/smoke.spec.ts when the timing fell that way).
-if (saved?.look) void import('./styles/looks.css').then(start, start);
-else start();
+// The standing table has a sheet of its own too (parlor.css), for the same reason.
+void (saved?.look ? import('./styles/looks.css') : import('./styles/parlor.css')).then(start, start);

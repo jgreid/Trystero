@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { dealHand, makeMatch } from '../../src/core/engine.js';
-import { hearts, whist } from '../../src/games/index.js';
+import { hearts, sloppySeconds, whist } from '../../src/games/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { Sidebar } from '../../src/ui/components/Sidebar.js';
 import { StatsPanel } from '../../src/ui/components/StatsPanel.js';
@@ -59,6 +59,15 @@ describe('the score column makes room', () => {
     expect(drops.some((t) => /Score to/.test(t))).toBe(false);
   });
 
+  it('Sloppy Seconds: the points still to come in each suit count the cards played, so only Beginner shows them', () => {
+    const { hand, match } = playing(sloppySeconds);
+    const col = (aids: boolean) => render(<Sidebar def={sloppySeconds} gameId="sloppySeconds" hand={hand} match={match} playerNames={NAMES} viewerSeat={0} className="t-log" aids={aids} />);
+    const normal = col(false);
+    expect(normal.container.textContent).not.toMatch(/suit pulse/i);
+    normal.unmount();
+    expect(col(true).container.textContent).toMatch(/suit pulse/i);
+  });
+
   it('the per-seat stats are a fold, shut until asked for', () => {
     const log = [{ handNumber: 1, handScores: [13, 0, 12, 1], cumulativeScores: [13, 0, 12, 1] }];
     const { container } = render(
@@ -78,6 +87,21 @@ describe('the score column makes room', () => {
     const state = { ...hand, completedTricks: Array.from({ length: 9 }, (_, i) => trick(i)) } as unknown as HandState;
     render(<TrickLog state={state} playerNames={NAMES} seats={[0, 1, 2, 3]} />);
     expect(screen.getByRole('region', { name: 'Tricks so far' }).querySelectorAll('tbody tr')).toHaveLength(9);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('every level but Beginner: the list is the last trick alone, under its own number', () => {
+    const { hand } = playing(whist);
+    const trick = (n: number) => ({
+      winner: 0 as const,
+      plays: ([0, 1, 2, 3] as const).map((seat) => ({ seat, card: hand.hands[seat][n]! })),
+    });
+    const state = { ...hand, completedTricks: Array.from({ length: 9 }, (_, i) => trick(i)) } as unknown as HandState;
+    render(<TrickLog state={state} playerNames={NAMES} seats={[0, 1, 2, 3]} lastOnly />);
+    expect(screen.queryByRole('region', { name: 'Tricks so far' })).toBeNull();
+    const rows = screen.getByRole('region', { name: 'The last trick' }).querySelectorAll('tbody tr');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.querySelector('td')!.textContent).toBe('9');
     expect(screen.queryByRole('button')).toBeNull();
   });
 });

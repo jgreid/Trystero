@@ -43,6 +43,69 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     `tests/spadesReward.test.ts`. Seven Hearts rows of
     `tests/botTrajectory.test.ts` re-recorded on purpose. Evidence in
     `lab/bot-experiments.md`.
+- **The Parlor in Art Deco.** The default look is dressed as a card room of
+  about 1930. Nothing is added to the table: every frame is square with a
+  double gold rule (only cards keep round corners), names, headings and
+  buttons are lettered in bold geometric capitals (Josefin Sans) with the
+  wordmark in a marquee face (Limelight), whose turn it is sits on a lozenge
+  plaque, a seat's letter is an octagonal stud and the seat to play wears a
+  stepped gold cap. Prose, the bots' remarks and the hand story keep the
+  serif italic, since a sentence is read, not announced. The dress is its
+  own stylesheet (`styles/parlor.css`), in place before the first render as
+  the other looks' is, so the entry stylesheet stays inside its budget. On a
+  phone the header's buttons keep their plain face, so the header and the
+  goal bar are one row each as before. Tests: `e2e/smoke.spec.ts` tells the
+  looks apart by Compass's own marks (the corner radius is no longer one);
+  `e2e/local.spec.ts` reads the winner's name as written, not as lettered;
+  `e2e/mobile.spec.ts` (the Bridge call buttons) waits for the dealt cards to
+  land before it asks what covers a button, since the deal crosses the
+  picker and the test passed or failed by timing; `e2e/a11y.spec.ts` runs
+  axe on the dressed screens.
+
+- **The column is measured afresh when the auction gives way to the play**
+  (`TrickLog`), so it is not left tight, with a "Show the whole column" link,
+  over panels that are no longer there.
+
+- **Played cards are tracked at the Beginner level only.** Played cards are
+  not open information: at a real table a player sees the trick in front of
+  them and may ask to see the last one. The column's list of every trick
+  played is now the Beginner level's; Normal, Expert and the daily board show
+  the last trick alone (under its own number). A seat's card no longer lists
+  the cards the seat has played or the suits it is out of except at Beginner.
+  Sloppy Seconds' "suit pulse" (the points still to come in each suit) is a
+  count of the cards played, so it is Beginner's too, and so is the goal
+  bar's note of where the penalty spades are in Hearts and Black Maria ("Q♠
+  still out"); each seat's running points stay, being the score
+  (`tests/ui/goalLine.test.ts`; the suit pulse in `tests/ui/columnFit.test.tsx`).
+  The pack map and the seats' shown-out marks were already Beginner's. Tests:
+  `tests/ui/columnFit.test.tsx` (the last trick alone), `tests/ui/tableShell.test.tsx`
+  (the column at both levels), `tests/ui/seatCard.test.tsx` (the card without
+  aids), and `e2e/local.spec.ts` (the Data view test counts one row at Normal;
+  the laptop-window test folds the full list at Beginner).
+
+- **A Data view, opened from the header.** The table keeps what the hand in
+  play needs and the rest waits behind a **Data** button at the top: the match
+  as a line a side and the stats (or a partnership's score sheet) leave the
+  score column for it, so the button appears once a hand has been scored. The
+  pack map is not there: played cards are not open information, so it stays
+  an aid of the Beginner level. The view is a sheet over the table with its
+  panels side by side. Where the log is already a sheet
+  (a phone, the Theatre look) there is still one button, Scores, and the same
+  panels follow the scores. The column no longer needs the rule that let an
+  opened Stats panel take it over (`styles/stats.css` is gone). A remote
+  table keeps no hand-by-hand record, so it has no Data button. `tests/ui/dataView.test.tsx` covers the
+  button, the two sheets and the panels; `e2e/local.spec.ts` ("the Data
+  view") plays into a second hand and checks the column carries none of them,
+  the button opens them, and a phone finds them in its scores sheet.
+
+- **Ledger's ground is paler.** The non-photo blue is washed out to a pastel
+  (`#a4dded` to `#cfe4ec`: the same hue with about a third less colour and
+  more white), because the saturated cyan competed with the ink and tired
+  the eye as a background. Ink, purple and red are unchanged, and each now
+  reads against the ground with more contrast than before (navy 11.4:1 from
+  10.1, purple 7.2 from 6.4, red 5.6 from 4.9). `e2e/a11y.spec.ts`
+  (the Ledger case) waits for the new ground and runs axe on four screens.
+
 - **The last tidy before the 4.0.0 tag.** A sweep of every export, source
   file, stylesheet rule, dependency and document path found no dead code, so
   the changes are to the documents: this file keeps 4.0.0 only (3.5.0 and

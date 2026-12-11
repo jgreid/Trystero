@@ -4,7 +4,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Announcement } from '../hooks/useTrickAnnouncer.js';
 import { LiveAnnouncer } from './LiveAnnouncer.js';
-import { LogSheetContext } from './logSheet.js';
+import { LogSheetContext, type SheetView } from './logSheet.js';
 
 interface AppShellProps {
   readonly header: ReactNode;
@@ -16,9 +16,10 @@ interface AppShellProps {
 }
 
 export function AppShell({ header, announcement, banners, children }: AppShellProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<SheetView | false>(false);
   const [hasLog, setHasLog] = useState(false);
-  const logSheet = useMemo(() => ({ open: open && hasLog, setOpen, hasLog, setHasLog }), [open, hasLog]);
+  const [hasData, setHasData] = useState(false);
+  const logSheet = useMemo(() => ({ open: hasLog && open, setOpen, hasLog, setHasLog, hasData, setHasData }), [open, hasLog, hasData]);
   return (
     <LogSheetContext.Provider value={logSheet}>
     <div

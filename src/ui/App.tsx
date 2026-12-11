@@ -87,7 +87,8 @@ const HandoffOverlay = lazy(() => import('./components/HandoffOverlay.js').then(
 const loadCoach = () => import('./components/Coach.js');
 const Coach = lazy(() => loadCoach().then((m) => ({ default: m.Coach })));
 const LessonBanner = lazy(() => loadCoach().then((m) => ({ default: m.LessonBanner })));
-const StatsPanel = lazy(() => import('./components/StatsPanel.js').then((m) => ({ default: m.StatsPanel })));
+// The Data view (the match as a line, the stats): off the table until its header button is pressed.
+const DataPanels = lazy(() => import('./components/DataPanels.js'));
 const ObservationPanel = lazy(() =>
   import('./components/ObservationPanel.js').then((m) => ({ default: m.ObservationPanel })),
 );
@@ -139,7 +140,10 @@ export function App() {
     if (settings.look) {
       document.documentElement.dataset.look = settings.look;
       void import('./styles/looks.css');
-    } else delete document.documentElement.dataset.look;
+    } else {
+      delete document.documentElement.dataset.look;
+      void import('./styles/parlor.css');
+    }
   }, [settings.look]);
 
   // Invite-link entry: a `#join?ws=…&game=…` fragment (see data/inviteLink.ts)
@@ -869,6 +873,21 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             />
           </>
         }
+        {...(log.length > 0
+          ? {
+              data: (
+                <Suspense fallback={null}>
+                  <DataPanels
+                    def={def}
+                    viewerSeat={viewerSeat}
+                    playerNames={playerNames}
+                    history={history}
+                    stats={{ handHistory: log, strategies: tableSeats, lowScoreWins: def.lowScoreWins, onReset: resetStats, seats: playingSeats(def), sides: def.partnerships }}
+                  />
+                </Suspense>
+              ),
+            }
+          : {})}
         log={
           <>
           {observationMode && (
@@ -906,21 +925,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             className="space-y-3"
             agreements={agreements}
             aids={showsAids(density)}
-            history={history}
           />
-          {log.length > 0 && (
-            <Suspense fallback={null}>
-          <StatsPanel
-            handHistory={log}
-            strategies={tableSeats}
-            playerNames={playerNames}
-            lowScoreWins={def.lowScoreWins}
-            onReset={resetStats}
-            seats={playingSeats(def)}
-            sides={def.partnerships}
-          />
-            </Suspense>
-          )}
           {settings.showBotReasoning && (
             <Suspense fallback={null}>
               <StrategistReasoningPeek hand={hand} seats={tableSeats} playerNames={playerNames} />

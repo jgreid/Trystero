@@ -98,15 +98,17 @@ test('a table look shows in a narrow window, and on the Settings dialog itself',
   await page.getByRole('dialog').getByRole('button', { name: /whist/i }).first().click();
   await page.getByRole('button', { name: /^begin$/i }).click();
   const goal = page.getByTestId('goal-bar');
-  const radius = (l: typeof goal) => l.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
-  expect(await radius(goal)).not.toBe('0px');
+  // Compass's own marks (Parlor is square-cornered too now): a goal bar that is a black block, a dialog ruled 3 px.
+  const ground = (l: typeof goal) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const rule = (l: typeof goal) => l.evaluate((el) => getComputedStyle(el).borderTopWidth);
+  expect(await ground(goal)).not.toBe('rgb(17, 17, 17)');
   await page.getByRole('button', { name: /^settings$/i }).click();
   const settings = page.getByRole('dialog');
   await settings.getByRole('button', { name: /^visual$/i }).click();
   await settings.getByRole('button', { name: 'Compass' }).click();
-  await expect.poll(() => radius(settings)).toBe('0px');
+  await expect.poll(() => rule(settings)).toBe('3px');
   await page.keyboard.press('Escape');
-  expect(await radius(goal)).toBe('0px');
+  expect(await ground(goal)).toBe('rgb(17, 17, 17)');
 });
 
 // The Theatre look set type 112.5 % larger (until the 2026-12-10 type scale). The auction picker's meaning

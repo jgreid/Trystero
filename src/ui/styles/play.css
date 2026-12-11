@@ -46,6 +46,20 @@
 html[data-look='ledger'] .t-turn { border-width: 5px 0 0; border-radius: 0; box-shadow: none; }
 html[data-look='compass'] .t-turn { border-radius: 0; box-shadow: none; border-width: 3px; }
 
+/* The Data view (TableLayout, DataPanels): its header button shows where the
+   log is a column (elsewhere the log's sheet carries the same panels), and
+   from there it is a sheet in the middle of the window, its panels side by
+   side. */
+@media (min-width: 1024px) {
+  .t-data-btn { display: inline; }
+  .t-data-wrap { align-items: center; justify-content: center; }
+  .t-data-wrap > .t-log-sheet { width: min(68rem, 94vw); border-radius: 1rem; border: 1px solid var(--t-border-mid); }
+  .t-data-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); align-items: start; gap: 1rem 1.5rem; }
+  .t-data-grid > * { margin-top: 0 !important; }
+  /* No drag handle: it is not a sheet pulled up from the foot of a phone. */
+  .t-data-wrap .t-log-sheet > .sticky > [aria-hidden='true'] { display: none; }
+}
+
 /*
  * A phone held sideways (844 × 390, 667 × 375), or any window as short: one
  * screen and no scrolling, as everywhere else. The page header gives up its
@@ -73,6 +87,7 @@ html[data-look='compass'] .t-turn { border-radius: 0; box-shadow: none; border-w
   /* A window this short and over 1024 px wide: still the one table, the scores in their sheet. */
   .t-layout > aside { display: none; }
   .t-log-btn { display: inline; }
+  .t-data-btn { display: none; }
   .t-log-wrap { display: flex; }
   .t-layout > main { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
   /* `!important`: a look sets its own goal bar (looks.css), and whichever sheet arrives second would win. */

@@ -113,11 +113,21 @@ describe('SeatCardModal', () => {
   it('shows the facts and offers the bid card when there is one', () => {
     const facts = seatCardFacts(input(cutthroatWhist, playing(cutthroatWhist, [heartsTrick]), 2));
     let opened = false;
-    render(<SeatCardModal facts={facts} onClose={() => {}} onBidCard={() => { opened = true; }} />);
+    render(<SeatCardModal facts={facts} aids onClose={() => {}} onBidCard={() => { opened = true; }} />);
     const dialog = screen.getByRole('dialog', { name: 'Bo’s seat' });
     expect(dialog.textContent).toContain('Out of');
     expect(screen.getByRole('group', { name: 'Cards Bo has played this hand' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Bid card' }));
     expect(opened).toBe(true);
+  });
+
+  it('without the Beginner aids it tracks no cards: no list of cards played, no suits shown out of', () => {
+    const facts = seatCardFacts(input(cutthroatWhist, playing(cutthroatWhist, [heartsTrick]), 2));
+    render(<SeatCardModal facts={facts} onClose={() => {}} />);
+    const dialog = screen.getByRole('dialog', { name: 'Bo’s seat' });
+    expect(dialog.textContent).not.toContain('Out of');
+    expect(dialog.textContent).not.toMatch(/Played/);
+    expect(screen.queryByRole('group', { name: 'Cards Bo has played this hand' })).toBeNull();
+    expect(dialog.textContent).toMatch(/tricks? taken/);
   });
 });

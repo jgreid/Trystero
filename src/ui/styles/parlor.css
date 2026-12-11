@@ -1,0 +1,88 @@
+@import url('https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600;700&family=Limelight&display=swap');
+
+/*
+ * PARLOR, the standing table, in period dress (2026-12-11: "make it more
+ * period art deco design fabulous"). A card room of about 1930: black
+ * lacquer, claret and gold (the palette is theme.css's, so Night and Light
+ * both wear it), square corners, a double gold rule round everything that is
+ * a frame, lettering in geometric capitals, and the marquee face for the
+ * name over the door. Nothing is added to the table: each device is the
+ * period's way of drawing a part that was already there, and the type stays
+ * heavy and large (the players' eyes come first).
+ *   - Frames (goal bar, felt, hand, panels, dialogs): square, double-ruled.
+ *   - Names and headings: Josefin Sans capitals, tracked; prose and the
+ *     bots' quips keep the serif, since a sentence is read, not announced.
+ *   - The turn pill and a verdict: a lozenge, the period's plaque.
+ *   - Seat letters (N, W, E, S): an octagonal stud.
+ *   - The seat to play: its frame gains a stepped gold cap.
+ * Its own sheet, in place before the first render (main.tsx), like the other
+ * looks' (looks.css): the entry stylesheet keeps to its budget.
+ */
+html:not([data-look]) {
+  /* Every corner is square but a playing card's (a card, face up or down, is `shrink-0` or carries `data-card`). */
+  :is([class*='rounded'], button, input, select, [role='dialog']):not([data-card], [data-card] *, .shrink-0) {
+    border-radius: 0 !important;
+  }
+  /* The double rule: the frame's own line, a band of lacquer, a second line. */
+  .t-goal-bar, .t-felt, .t-fan, [role='dialog'], .t-log-sheet {
+    border-color: var(--t-border-strong) !important;
+    box-shadow: inset 0 0 0 3px var(--t-bg), inset 0 0 0 4px var(--t-border-mid) !important;
+  }
+  /* Lettering. */
+  [style*='Cormorant'], .font-serif, .t-seat-name, :is(h2, h3, h4):not(.t-goal-bar *), summary, header button, .t-trump, .t-seat-chip {
+    font-family: 'Josefin Sans', Outfit, sans-serif !important;
+    font-style: normal !important;
+    font-weight: 700 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+  }
+  .t-pod .t-seat-name { font-size: 1.1rem !important; letter-spacing: 0.05em; }
+  /* Josefin's capitals sit high on the line. */
+  header button, .t-trump, h2, h3, h4 { padding-top: 0.12em; }
+  /* The name over the door. */
+  header h1.font-serif, [role='dialog'] [style*='2.25rem'] { font-family: Limelight, 'Josefin Sans', serif !important; font-weight: 400 !important; font-size: 1.7rem; letter-spacing: 0.06em; }
+  /* A sentence is read, not announced: prose and the bots' quips keep the serif italic. */
+  .t-quote, .t-quote *, .t-match-badge *, p[style*='Cormorant'], p [style*='Cormorant'], p.font-serif, :is(div, span).italic[style*='Cormorant'] {
+    font-family: 'Cormorant Garamond', serif !important;
+    font-style: italic !important;
+    font-weight: 600 !important;
+    font-size: inherit;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  /* The home index: a game's name in sentence case, so its column holds its width. */
+  .t-index button { text-transform: none; letter-spacing: 0; }
+  .t-index [style*='Cormorant'] { font-size: 1.05rem !important; text-transform: none; letter-spacing: 0.02em; white-space: nowrap; }
+  /* The plaque: whose turn it is, and a verdict. */
+  .t-goal-bar > .rounded-full, .t-moment {
+    border-radius: 0 !important;
+    padding-inline: 1.5rem !important;
+    clip-path: polygon(0.8rem 0, calc(100% - 0.8rem) 0, 100% 50%, calc(100% - 0.8rem) 100%, 0.8rem 100%, 0 50%);
+    font-family: 'Josefin Sans', Outfit, sans-serif !important;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    padding-top: 0.5em !important;
+  }
+  /* The seat's letter: an octagonal stud. */
+  .t-seat-chip {
+    border: 0 !important;
+    padding: 5px 7px 2px !important;
+    color: var(--t-bg) !important;
+    background: var(--t-gold) !important;
+    clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  }
+  /* The seat to play: a stepped cap of gold on its frame. */
+  .t-pod[data-active] { border-top: 4px solid var(--t-gold-bright) !important; box-shadow: 0 -4px 0 -1px var(--t-bg), 0 -7px 0 -1px var(--t-gold) !important; }
+  /* A phone's dialogs: capitals at the italic's size would not fit the tiles or clear the close button. */
+  @media (max-width: 767px) {
+    /* The table on a phone has no room to spare: the plaque and the names keep to the width the italic had. */
+    header h1.font-serif { font-size: 1rem; letter-spacing: 0.02em; }
+    header button { font-family: inherit !important; text-transform: none; letter-spacing: 0; padding: 0.25rem 0.25rem !important; }
+    header h1.font-serif { white-space: nowrap; }
+    .t-goal-bar > .rounded-full, .t-moment { padding-inline: 0.8rem !important; padding-top: 0.35em !important; letter-spacing: 0.02em; font-size: 0.9rem; clip-path: polygon(0.5rem 0, calc(100% - 0.5rem) 0, 100% 50%, calc(100% - 0.5rem) 100%, 0.5rem 100%, 0 50%); }
+    .t-pod .t-seat-name { font-size: 0.95rem !important; letter-spacing: 0.02em; }
+    .t-seat-chip { padding: 3px 5px 1px !important; }
+    [role='dialog'] button [style*='Cormorant'] { font-size: 0.95rem !important; letter-spacing: 0.04em; }
+    [role='dialog'] [style*='2.25rem'] { font-size: 1.7rem !important; }
+  }
+}
