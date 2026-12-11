@@ -249,37 +249,47 @@ test('a laptop window: neither the page nor the log column scrolls as tricks pil
   expect(over.column, 'px the log column scrolls').toBeLessThanOrEqual(1);
 });
 
-test('Stats opened: the column does not scroll', async ({ page }) => {
-  // Stats (a look back, shut by default) appears from the second hand. Opened
-  // mid-hand it used to push the column into a scroll bar; now it takes the
-  // column (the trick list stands down until it is shut) and the column
-  // measures itself again when a panel is opened or shut.
-  // (At 1440 x 900: in a shorter window a tight column drops the shut panel's
-  // line, and Stats is reached through "Show the whole column".)
+test('the Data view: Stats and the pack map wait behind the header\u2019s Data button', async ({ page }) => {
+  // Stats (a look back) used to be a fold in the score column, and opening it
+  // mid-hand cost the column a scroll bar. It now lives in the Data view with
+  // the pack map and the match line: the column carries none of them, the
+  // header's "Data" button opens them over the table, and a phone (one
+  // "Scores" button) finds them at the foot of its scores sheet.
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await startLocal(page, { seed: 5, tile: /cutthroat/i, settings: { gameId: 'cutthroatWhist', botSpeed: 'fast', cardPlay: 'tap', targetScore: 60 } });
   const log = page.getByRole('region', { name: 'Tricks so far' });
   const rows = log.locator('tbody tr');
   const legal = page.locator('.t-fan [aria-label^="Play "]:not([aria-disabled="true"])');
-  const stats = page.locator('aside.t-log details.t-stats');
   const next = handSummary(page).getByRole('button', { name: /^next hand$/i });
+  let hands = 1;
   // Play through hand one and on to the sixth trick of hand two (a long match, so there is a hand two).
   await expect(async () => {
-    if ((await stats.count()) > 0 && (await rows.count()) > 0 && (await rows.last().locator('td').first().textContent()) === '6') return;
-    if ((await next.count()) > 0) await next.click({ timeout: 1_000 }).catch(() => {});
-    else if ((await legal.count()) > 0) await legal.first().click({ timeout: 1_000 }).catch(() => {});
+    if (hands === 2 && (await rows.count()) > 0 && (await rows.last().locator('td').first().textContent()) === '6') return;
+    if ((await next.count()) > 0) {
+      await next.click({ timeout: 1_000 });
+      hands = 2;
+    } else if ((await legal.count()) > 0) await legal.first().click({ timeout: 1_000 }).catch(() => {});
     throw new Error('the hands are still being played');
   }).toPass({ timeout: 200_000, intervals: [150] });
-  const column = () => page.evaluate(() => { const col = document.querySelector('aside.t-log')!; return col.scrollHeight - col.clientHeight; });
-  expect(await column(), 'px the log column scrolls, Stats shut').toBeLessThanOrEqual(1);
-  await stats.locator('summary').click();
-  await expect(stats.getByRole('button', { name: /^reset$/i })).toBeVisible();
-  await expect(log).toBeHidden();
-  expect(await column(), 'px the log column scrolls, Stats open').toBeLessThanOrEqual(1);
-  await stats.locator('summary').click();
-  await expect(log).toBeVisible();
-  await expect.poll(column, { message: 'px the log column scrolls, Stats shut again' }).toBeLessThanOrEqual(1);
+  const column = page.locator('aside.t-log');
+  await expect(column.locator('details.t-stats')).toHaveCount(0);
+  await expect(column.getByRole('region', { name: /the pack/i })).toHaveCount(0);
+  expect(await column.evaluate((col) => col.scrollHeight - col.clientHeight), 'px the log column scrolls').toBeLessThanOrEqual(1);
+
+  const header = page.getByRole('banner');
+  await header.getByRole('button', { name: 'Data' }).click();
+  const data = page.getByRole('dialog', { name: 'Data' });
+  await expect(data.getByRole('button', { name: /^reset$/i })).toBeVisible();
+  await expect(data.getByRole('region', { name: /the pack/i })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(data).toBeHidden();
+
+  // A phone keeps its one sheet: no Data button, and the same panels after the scores.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(header.getByRole('button', { name: 'Data' })).toBeHidden();
+  await header.getByRole('button', { name: 'Scores' }).click();
+  await expect(page.getByRole('dialog', { name: 'Scores and history' }).getByRole('button', { name: /^reset$/i })).toBeAttached();
 });
 
 test('the Ledger look: the column fits through a second hand', async ({ page }) => {

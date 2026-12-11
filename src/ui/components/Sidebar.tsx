@@ -20,8 +20,6 @@ const PinochleBoard = lazy(() => import('./PinochleBoard.js'));
 const TrickLog = lazy(() => import('./TrickLog.js'));
 // The pack map: a memory aid, so only where the table offers aids (`aids`).
 const PackMap = lazy(() => import('./PackMap.js'));
-// The match so far as a line a side: nothing to draw until two hands are in.
-const ScoreLine = lazy(() => import('./ScoreLine.js'));
 // The contract panel: only the auction games' tables show one.
 const ContractBoard = lazy(() => import('./ContractBoard.js').then((m) => ({ default: m.ContractBoard })));
 
@@ -38,14 +36,12 @@ interface SidebarProps {
   readonly agreements?: BiddingAgreements;
   /** Memory aids (the pack map): at the Learn level only; never on the scored daily board. */
   readonly aids?: boolean;
-  /** The cumulative scores after each finished hand of this match (a local match keeps them): the score line. */
-  readonly history?: readonly (readonly number[])[];
   /** One scored deal (the daily board): no match score and no hand count, which would say nothing. */
   readonly oneBoard?: boolean;
   readonly children?: ReactNode;
 }
 
-export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, className, agreements, aids = false, history, oneBoard = false, children }: SidebarProps) {
+export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, className, agreements, aids = false, oneBoard = false, children }: SidebarProps) {
   const board = scoreboardKind[gameId];
   const scores = match.cumulativeScores as readonly [number, number, number, number];
   // Auction ledger: live calls during the auction, the preserved record after.
@@ -127,14 +123,6 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           bags={bags}
           target={def.matchLength !== 'hands' && match.targetScore > 0 ? match.targetScore : null}
         />
-      )}
-      {history && history.length > 1 && (
-        // The first thing a tight column drops: the hand summary draws the same line, and the tricks matter more mid-hand.
-        <div className="t-tight-hide">
-          <Suspense fallback={null}>
-            <ScoreLine history={history} sides={def.partnerships ?? playingSeats(def).map((s) => [s])} playerNames={playerNames} viewerSeat={viewerSeat} />
-          </Suspense>
-        </div>
       )}
       {!oneBoard && (
       <MatchBadge

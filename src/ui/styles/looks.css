@@ -458,6 +458,7 @@ html[data-look='theatre'] {
     .t-felt:not(.t-felt-deciding, .t-felt-auction) .t-score-tag { display: inline; }
     .t-layout { grid-template-columns: minmax(0, 1fr); }
     .t-log-btn { display: inline; }
+    .t-data-btn { display: none; }
     .t-log-wrap { display: flex; flex-direction: row; justify-content: flex-end; }
     .t-log-sheet { width: 420px; height: 100%; max-height: none; border-radius: 0 !important; }
   }

@@ -201,6 +201,20 @@ These are memory aids. The pack map and the suits shown out of are for
 beginners: the Beginner level shows them; Normal (the default), Expert and the
 scored daily board do not.
 
+## The Data view (2026-12-11)
+
+What a player studies rather than plays from is not on the table: it waits
+behind the header's **Data** button ("add some of the data elements and views
+to a data tab at the top, that way we can keep the default UI uncluttered").
+The score column keeps what the hand in play needs (the scoreboard, the
+auction, the tricks played); the Data view holds the look back and the study
+aids: the match as a line a side, the stats or the partnership score sheet,
+and, at the Normal level, the pack map (Beginner has it in the column; Expert
+and the daily board have it nowhere). A new view of the data goes here first,
+and earns a place on the table only if a hand cannot be played well without
+it. Where the log is itself a sheet (a phone, the Theatre look) there is one
+button, Scores, and the same panels follow the scores in it.
+
 ## The three takes
 
 All three share the one-screen layout and the compact seats, and each answers
