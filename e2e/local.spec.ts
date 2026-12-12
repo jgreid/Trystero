@@ -65,8 +65,10 @@ function storedSettings(page: Page): Promise<Record<string, unknown> | null> {
   });
 }
 
-/** The right-rail "hand N · target X" badge (its spans concatenate without spaces). */
-const matchBadge = (page: Page) => page.getByText(/^hand\s*\d+.*·\s*target\s*\d+/i);
+/** The right-rail "hand N" badge (its spans concatenate without spaces). */
+const matchBadge = (page: Page) => page.locator('.t-log .t-match-badge');
+/** Where the column says the match's target: the score pad's heading ("Score to 5"), or the badge where there is no pad. */
+const matchTarget = (page: Page, n: number) => page.locator('.t-log').getByText(new RegExp(`(Score to|target)\\s*${n}$`, 'i')).first();
 
 /** The per-hand summary dialog (Hand complete / Match complete). */
 const handSummary = (page: Page) => page.getByRole('dialog', { name: /^(Hand|Match) complete$/ });
@@ -187,7 +189,7 @@ test('settings round-trip: theme, bot speed, a seat strategy and the target surv
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
   // And the match itself runs to the persisted target.
-  await expect(matchBadge(page)).toHaveText(/target\s*5/i);
+  await expect(matchTarget(page, 5)).toBeVisible();
 });
 
 // ─── 3. Tournament: Run 10 ─────────────────────────────────────────────────
@@ -395,7 +397,7 @@ test('match end: a one-point match ends after the first hand and names the winne
     seed: 13,
     settings: { gameId: 'whist', seats: ALL_BOTS, botSpeed: 'fast', targetScore: 1 },
   });
-  await expect(matchBadge(page)).toHaveText(/target\s*1$/i, { timeout: 10_000 });
+  await expect(matchTarget(page, 1)).toBeVisible({ timeout: 10_000 });
 
   const summary = handSummary(page);
   await expect(summary).toBeVisible({ timeout: 120_000 });

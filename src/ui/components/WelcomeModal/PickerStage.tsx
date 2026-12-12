@@ -16,21 +16,21 @@ import { computeStreak, dailyKey, playedDays, streakText } from '../../data/dail
 const SHOW_TESTER_GUIDE = reportTarget(BUILT_IN_REPORT_TO).kind === 'github';
 
 /**
- * The daily tile's second line: the pitch until you've played one, then your
- * streak and whether today's deal is still waiting. An invitation, not a
- * warning: nothing here counts days missed.
+ * What the daily board's button adds once you have played one: your streak, or
+ * that today's deal is waiting. An invitation, not a warning: nothing here
+ * counts days missed. Empty until then (the board explains itself when opened).
  */
 export function dailyTileText(now: Date = new Date()): string {
   let storage: Storage | null = null;
   try {
     storage = window.localStorage ?? null;
   } catch {
-    /* blocked: the pitch */
+    /* blocked: nothing to add */
   }
   const s = computeStreak(playedDays(storage), dailyKey(now));
-  if (s.total === 0) return 'One deal for everyone, played with the bots and scored against a field of bot tables. Share how you did.';
-  if (s.playedToday) return `${streakText(s) || 'Played today'}. A new deal at midnight.`;
-  return s.current > 0 ? `${streakText(s)}. Today's deal is waiting.` : "Today's deal is waiting. One a day, the same for everyone.";
+  if (s.total === 0) return '';
+  if (s.playedToday) return streakText(s) || 'Played today';
+  return s.current > 0 ? `${streakText(s)}, today's deal is waiting` : "Today's deal is waiting";
 }
 
 export function PickerStage({
@@ -51,62 +51,56 @@ export function PickerStage({
 }) {
   return (
     <Modal {...(onClose ? { onClose } : {})} ariaLabel="Trystero — pick a game" maxWidth={620}>
-      <Brand />
-      {resume && (
-        <button
-          type="button"
-          onClick={resume.onContinue}
-          className="t-resume t-hover-tile mb-4 block w-full rounded-md px-4 py-3 text-left"
-          style={{ background: 'var(--t-gold-bright)', color: 'var(--t-bg)', border: '1px solid var(--t-gold)' }}
-        >
-          <span className="block text-base font-semibold" style={{ fontFamily: 'Outfit, sans-serif' }}>
-            {resume.title}
-          </span>
-          <span className="block text-sm">{resume.detail}</span>
-        </button>
-      )}
-      {onChooseFriends !== undefined && (
-        <div className="t-who mb-3 flex justify-center gap-2" role="group" aria-label="Who are you playing with?">
-          {([false, true] as const).map((f) => (
-            <button
-              key={String(f)}
-              type="button"
-              aria-pressed={friends === f}
-              aria-label={f ? 'Play with friends' : 'Play the bots'}
-              onClick={() => onChooseFriends(f)}
-              className="t-hover-fill min-h-11 flex-1 whitespace-nowrap rounded-md border px-3 text-sm font-semibold sm:flex-none sm:px-4"
-              style={{
-                background: friends === f ? 'var(--t-border-soft)' : 'transparent',
-                color: friends === f ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
-                borderColor: friends === f ? 'var(--t-gold)' : 'var(--t-border-mid)',
-                fontFamily: 'Outfit, sans-serif',
-              }}
-            >
-              <span className="t-who-x">{f ? 'Play with ' : 'Play the '}</span>
-              {f ? 'friends' : 'bots'}
-            </button>
-          ))}
-        </div>
-      )}
-      {!friends && (
-        <a
-          href="?daily"
-          className="t-hover-tile mb-4 block rounded-sm px-4 py-3 text-center"
-          style={{ background: 'var(--t-panel)', border: '1px solid var(--t-gold)', textDecoration: 'none' }}
-        >
-          <span
-            className="block"
-            style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', fontSize: '0.9375rem', fontWeight: 600 }}
+      {/* One row that wraps: the name over the door, then what to do (carry on, bots or friends, today's board). The close button has the corner. */}
+      <div className="t-home-top">
+        <Brand />
+        {resume && (
+          <button
+            type="button"
+            onClick={resume.onContinue}
+            className="t-resume t-hover-tile min-h-11 rounded-md px-4 text-left"
+            style={{ background: 'var(--t-gold-bright)', color: 'var(--t-bg)', border: '1px solid var(--t-gold)', fontFamily: 'Outfit, sans-serif' }}
           >
-            Today's <span className="t-who-x">Bridge </span>board
-          </span>
-          {/* The pitch (never played) stands down where the row is short; a streak always shows. */}
-          <span className={`mt-0.5 block text-sm${dailyTileText().startsWith('One deal') ? ' t-daily-pitch' : ''}`} style={{ color: 'var(--t-text-muted)' }}>
-            {dailyTileText()}
-          </span>
-        </a>
-      )}
-      <GameLibrary friends={friends} onSelect={onSelect} />
+            <strong className="text-base font-semibold">{resume.title}</strong> <span className="text-sm">{resume.detail}</span>
+          </button>
+        )}
+        <div className="t-home-acts">
+        {onChooseFriends !== undefined && (
+          <div className="t-who flex gap-2" role="group" aria-label="Who are you playing with?">
+            {([false, true] as const).map((f) => (
+              <button
+                key={String(f)}
+                type="button"
+                aria-pressed={friends === f}
+                aria-label={f ? 'Play with friends' : 'Play the bots'}
+                onClick={() => onChooseFriends(f)}
+                className="t-hover-fill min-h-11 flex-1 whitespace-nowrap rounded-md border px-3 text-sm font-semibold"
+                style={{
+                  background: friends === f ? 'var(--t-border-soft)' : 'transparent',
+                  color: friends === f ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
+                  borderColor: friends === f ? 'var(--t-gold)' : 'var(--t-border-mid)',
+                  fontFamily: 'Outfit, sans-serif',
+                }}
+              >
+                <span className="t-who-x">{f ? 'Play with ' : 'Play the '}</span>
+                {f ? 'friends' : 'bots'}
+              </button>
+            ))}
+          </div>
+        )}
+        {!friends && (
+          <a
+            href="?daily"
+            className="t-daily t-hover-tile flex min-h-11 items-center justify-center whitespace-nowrap rounded-md px-3 text-sm font-semibold"
+            style={{ border: '1px solid var(--t-gold)', color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', textDecoration: 'none' }}
+          >
+            Today's <span className="t-who-x">&nbsp;Bridge</span>&nbsp;board
+            {dailyTileText() !== '' && <span className="t-who-x font-normal" style={{ color: 'var(--t-text-muted)' }}>&nbsp;· {dailyTileText()}</span>}
+          </a>
+        )}
+        </div>
+      </div>
+      <GameLibrary onSelect={onSelect} />
 
       {/* One line under the index on a wide window (theme.css), stacked on a phone. */}
       <div className="t-home-foot">

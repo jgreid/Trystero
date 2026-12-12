@@ -86,9 +86,8 @@ describe('AuctionLedger compass labels', () => {
   // screen. The compass letter must be absolute regardless of viewerSeat.
   const names: readonly [string, string, string, string] = ['Sam', 'Wei', 'Nora', 'Eve'];
   const compassForSeatName = (name: string): string | null => {
-    // Each column is `<span>{compass}</span><span title={name}>{name}</span>`.
-    const nameSpan = screen.getByTitle(name);
-    return nameSpan.previousElementSibling?.textContent ?? null;
+    // Each column is `<div title={name}><span>{compass}</span></div>`: the name is the seat's on the felt, and a tooltip here.
+    return screen.getByTitle(name).firstElementChild?.textContent ?? null;
   };
 
   it('labels seats by absolute compass (0=S,1=W,2=N,3=E) even for a seat-1 viewer', () => {

@@ -145,7 +145,8 @@ describe('PhasePickers', () => {
     const { unmount } = render(
       <PhasePickers def={ohHell} hand={hand} viewerSeat={seat} playerNames={names} bidding calling={false} onBid={onBid} onCall={() => {}} />,
     );
-    expect(screen.getByText('Your bid')).toBeTruthy();
+    // The goal bar says "Your bid": the tray does not say it again.
+    expect(screen.queryByText('Your bid')).toBeNull();
     // No bid made yet: no total to state.
     expect(screen.queryByText(/Bids so far/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Bid 1' }));

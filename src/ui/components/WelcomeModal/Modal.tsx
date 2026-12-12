@@ -26,7 +26,7 @@ export function Modal({
         aria-modal="true"
         aria-label={ariaLabel}
         tabIndex={-1}
-        className="relative my-auto w-full rounded-lg p-7 outline-hidden"
+        className="relative my-auto w-full rounded-lg p-4 outline-hidden sm:p-7"
         style={{
           maxWidth,
           background: 'var(--t-modal-bg)',

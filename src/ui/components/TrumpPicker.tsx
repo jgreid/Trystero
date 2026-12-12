@@ -17,7 +17,7 @@ interface TrumpPickerProps {
   readonly state: HandState;
   readonly seat: SeatIndex;
   readonly onCall: (call: TrumpCall) => void;
-  readonly label?: string;
+  readonly label?: string | undefined;
   /** A line about the namer's own cards (Pinochle: their meld in each suit). */
   readonly note?: string | null;
 }

@@ -152,8 +152,6 @@ html[data-look='compass'] .t-turn { border-radius: 0; box-shadow: none; border-w
   /* The pass is the hand: it stays in the dock, set tight so both side seats stay in view above it. */
   .t-dock-tray[data-pass] .rounded-xl { gap: 4px; padding-block: 4px; }
   .t-dock-tray[data-pass] button { min-height: 36px; }
-  /* On the viewer's turn the bid box says the auction: the climb behind it is dropped, as on an upright phone. */
-  .t-climb[data-mine] { display: none; }
   .t-moment { white-space: nowrap; }
   /* The smallest phones (667 × 375): tighter buttons, a tray small enough to leave the seats' bids in view. */
   @media (max-width: 719.98px) {

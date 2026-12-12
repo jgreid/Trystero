@@ -59,7 +59,7 @@ interface AuctionBoxProps {
   readonly state: HandState;
   readonly seat: SeatIndex;
   readonly onCall: (call: Call) => void;
-  readonly label?: string;
+  readonly label?: string | undefined;
   /** The partnerships' bidding systems, for "this call would mean …". Absent: Standard American. */
   readonly agreements?: BiddingAgreements;
 }
@@ -176,12 +176,11 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
       }}
     >
-      <div
-        className="text-xs font-semibold lg:col-start-2 lg:self-end lg:text-sm"
-        style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
-      >
-        {label ?? 'Your call'}
-      </div>
+      {label !== undefined && (
+        <div className="text-xs font-semibold lg:col-start-2 lg:self-end lg:text-sm" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}>
+          {label}
+        </div>
+      )}
       {phase.calls.length === 0 ? (
         <div className="text-xs lg:col-start-2" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
           You open the bidding
@@ -190,7 +189,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         // The auction so far and what the last real call showed, right above
         // the buttons: on a phone the ledger is a long scroll away.
         <div className="max-w-xs lg:max-w-none text-center text-xs lg:col-start-2 lg:text-sm" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
-          {/* Where the climb is drawn beside the box it says this, and the line stands down (`t-recap`, theme.css). */}
+          {/* On the felt of a wide table the seats around the box say this, and the line stands down (`t-recap`, theme.css). */}
           {/* One call so far: the meaning under it names the call, so the line would only repeat it. */}
           <div aria-label="Auction so far" className="t-recap" hidden={phase.calls.length === 1 && !!lastMeaning}>
             {phase.calls.map((c, i) => (

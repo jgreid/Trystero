@@ -6,7 +6,7 @@ import { PostHorn } from '../PostHorn.js';
 
 export function Brand() {
   return (
-    <div className="mb-4 flex items-center gap-3 pr-10">
+    <div className="t-brand flex items-center gap-3">
       <span className="shrink-0" style={{ color: 'var(--t-gold)' }}>
         <PostHorn size={40} />
       </span>

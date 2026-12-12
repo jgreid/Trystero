@@ -18,9 +18,9 @@ const TrumpPicker = lazy(() => import('./TrumpPicker.js').then((m) => ({ default
 
 type Names = readonly [string, string, string, string];
 
-/** "Your bid" for the one human, "P2 bids" in hot-seat. */
-const actionLabel = (names: Names, seat: SeatIndex, own: string, verb: string): string =>
-  names[seat] === 'You' ? own : `${names[seat]} ${verb}`;
+/** "P2 bids" on a shared screen; nothing for the one human, whose goal bar already says "Your bid" (each thing once). */
+const actionLabel = (names: Names, seat: SeatIndex, verb: string): string | undefined =>
+  names[seat] === 'You' ? undefined : `${names[seat]} ${verb}`;
 
 interface PhasePickersProps {
   readonly def: GameDef;
@@ -54,7 +54,7 @@ export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, call
             state={hand}
             seat={viewerSeat}
             onCall={onTrumpCall}
-            label={actionLabel(playerNames, viewerSeat, 'Your call', 'calls')}
+            label={actionLabel(playerNames, viewerSeat, 'calls')}
             note={def.auction?.handNote?.(hand.hands[viewerSeat]) ?? null}
           />
         </Suspense>
@@ -65,7 +65,7 @@ export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, call
           state={hand}
           seat={viewerSeat}
           onCall={onCall}
-          label={actionLabel(playerNames, viewerSeat, 'Your call', 'calls')}
+          label={actionLabel(playerNames, viewerSeat, 'calls')}
           {...(agreements ? { agreements } : {})}
         />
       )}
@@ -81,7 +81,7 @@ export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, call
           maxBid={def.bidding.maxBid(handCountsBySeat(hand)[viewerSeat])}
           hookForbidden={hand.phase.hookForbidden}
           onPick={onBid}
-          label={actionLabel(playerNames, viewerSeat, 'Your bid', 'bids')}
+          label={actionLabel(playerNames, viewerSeat, 'bids')}
           {...(spoken ? { spoken } : {})}
         />
       )}
@@ -113,6 +113,8 @@ interface ActionDockProps {
   readonly confirm?: boolean;
   /** 3.1 redesign decision tray: why some cards are dimmed ("Must follow ♥"); null for none. */
   readonly hint?: string | null;
+  /** The viewer's decision tray is on the felt (a wide table), so a tray that draws the hand stands in for the fan here too. */
+  readonly handInTray?: boolean;
   /** The guided hand's coach (4.0): it speaks just above the cards, in the hint's place. */
   readonly coach?: ReactNode;
   /** The card the coach would play: marked in the hand. */
@@ -134,10 +136,15 @@ export function ActionDock({
   onPlay,
   confirm = false,
   hint = null,
+  handInTray = false,
   coach,
   suggest = null,
 }: ActionDockProps) {
   const inertControls = (controls !== undefined && controls !== null) || passing;
+  // A discard to the kitty is chosen from the hand itself, drawn in the tray: the fan under it would be the same cards twice.
+  const discarding = hand.phase.kind === 'trumpSelection' && hand.phase.awaitingDiscard === true;
+  // Only where the tray is on screen: in this dock, or on the felt of a wide table (`handInTray`).
+  const canDiscardHere = inertControls || handInTray;
   // A lead that names the suit to follow (Five Hundred's joker at no-trumps):
   // hold the card and ask which suit, unless there is only one to name.
   const [naming, setNaming] = useState<{ readonly card: Card; readonly suits: readonly Suit[] } | null>(null);
@@ -156,7 +163,7 @@ export function ActionDock({
         // Kept mounted while the socket is down so a half-made choice (a
         // Hearts pass selection) survives a blip; `inert` makes it
         // non-interactive for mouse and keyboard, and the dimming says why.
-        <div inert={live ? undefined : true} aria-disabled={!live} data-pass={passing || undefined} className={`t-dock-tray${live ? '' : ' pointer-events-none opacity-60'}`}>
+        <div inert={live ? undefined : true} aria-disabled={!live} data-pass={passing || discarding || undefined} className={`t-dock-tray${live ? '' : ' pointer-events-none opacity-60'}`}>
           {controls}
           {passing && (
             <PassPicker
@@ -186,7 +193,7 @@ export function ActionDock({
           {hint}
         </p>
       )}
-      {(hand.phase.kind === 'playing' || hand.phase.kind === 'bidding' || hand.phase.kind === 'auction' || hand.phase.kind === 'trumpSelection') && (
+      {(hand.phase.kind === 'playing' || hand.phase.kind === 'bidding' || hand.phase.kind === 'auction' || hand.phase.kind === 'trumpSelection') && !(discarding && canDiscardHere) && (
         <HandFan def={def} state={hand} enabled={canPlay && naming === null} onPlay={play} viewerSeat={viewerSeat} confirm={confirm} suggest={suggest} />
       )}
     </div>

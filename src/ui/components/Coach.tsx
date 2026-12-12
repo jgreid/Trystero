@@ -79,7 +79,7 @@ export function Coach({ def, gameId, hand, viewerSeat, dealSeed, playerNames, li
     </button>
   );
   const row = 't-coach flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center';
-  const words = 'm-0 max-w-[62ch] text-base font-semibold';
+  const words = 't-coach-why m-0 max-w-[62ch] text-base font-semibold';
   if (advice === null || move === null) {
     // Between decisions: why the last trick went where it did, or nothing to say.
     return (
@@ -114,6 +114,8 @@ interface LessonBannerProps {
   readonly hand: HandState;
   /** The player has not moved yet in the lesson: the game's aim comes first. */
   readonly opening: boolean;
+  /** A phone: one thing at a time, so the aim is said alone and this part of the hand waits for the next decision. */
+  readonly brief?: boolean;
 }
 
 /**
@@ -122,14 +124,14 @@ interface LessonBannerProps {
  * takes it away, so the words are there when they are news and the table has
  * its whole height the rest of the time.
  */
-export function LessonBanner({ gameId, hand, opening }: LessonBannerProps) {
+export function LessonBanner({ gameId, hand, opening, brief = false }: LessonBannerProps) {
   const lesson = LESSONS[gameId];
-  const part = lesson.at[hand.phase.kind] ?? '';
+  const part = opening && brief ? '' : (lesson.at[hand.phase.kind] ?? '');
   if (!opening && part === '') return null;
   return (
     <Notice tone="gold">
       <span className="t-lesson min-w-0 flex-1 text-base" style={{ color: 'var(--t-text)', letterSpacing: 0 }}>
-        {opening && <strong>{lesson.goal} </strong>}
+        {opening && <strong>{lesson.goal}{part && ' '}</strong>}
         {part}
       </span>
     </Notice>
