@@ -11,6 +11,30 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **A real novice.** The easy opponent was a bot that played at random: it
+  taught a new player nothing and lost in ways nobody could read. The Novice
+  (`bots/novice.ts`) is a beginner who knows the rules and a few habits and
+  looks no further than the trick on the table: it leads its best card, wins
+  with its best card (and ruffs with its biggest trump, partner's ace
+  included), throws a middle card when it cannot win, bids a trick for every
+  honour and every trump and then takes all it can; in Hearts it leads high
+  "to get the big cards out of the way" and goes low only once a point is
+  down. It remembers nothing and plans no moon, nil or misère. Its auction
+  calls are the standard bot's.
+  - Measured in every game (Arena, 400 deals; Knockout Whist by 600 matches):
+    the standard bot beats it in 17 of 19, and it beats Random in 18 (in
+    Sloppy Seconds it is level with Random). In Ninety-Nine the standard bot
+    is not shown to be better, and in Wizard the Novice scores more than it:
+    both are on the roadmap as the standard bot's gaps, not the Novice's.
+  - Settings offers Novice where it offered Random, and a saved Random seat
+    moves to it once (`BOTS_REVISION` 3). Random stays in the registry as the
+    benches' floor.
+  - The main chunk's budget goes from 68.5 to 69 KB: the bot registry is
+    first-paint code and the Novice rides in it.
+  - Tests: `tests/novice.test.ts` (the habits; a hand of every game with
+    legal moves; ahead of Random and behind the Tactician at Whist),
+    `tests/persistence.test.ts` (the one-time move of saved seats);
+    `e2e/local.spec.ts` picks the Novice in Settings.
 - **The regulars each have a temperament, to be found out by playing.** A
   bot's name draws its nerve (`bots/temperament.ts`: five levels from
   cautious to bold, about a fifth of the 554 names at each, the same name the

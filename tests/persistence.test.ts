@@ -504,13 +504,24 @@ describe('persistence: switching games upgrades seats on the recommended bot', (
   });
 
   it('a save from before 4.0 has its Tactician seats moved up once, and never again', () => {
-    const old = sanitizeSettings({ gameId: 'hearts', seats: ['human', 'tactician', 'random', 'tactician'] });
-    expect(old.seats).toEqual(['human', 'forecaster', 'random', 'forecaster']);
+    const old = sanitizeSettings({ gameId: 'hearts', seats: ['human', 'tactician', 'saboteur', 'tactician'] });
+    expect(old.seats).toEqual(['human', 'forecaster', 'saboteur', 'forecaster']);
     expect(old.bots).toBe(BOTS_REVISION);
     // The player then picks the Tactician on purpose: it is kept from then on.
-    const chosen = sanitizeSettings({ ...old, seats: ['human', 'tactician', 'random', 'forecaster'] });
-    expect(chosen.seats).toEqual(['human', 'tactician', 'random', 'forecaster']);
+    const chosen = sanitizeSettings({ ...old, seats: ['human', 'tactician', 'saboteur', 'forecaster'] });
+    expect(chosen.seats).toEqual(['human', 'tactician', 'saboteur', 'forecaster']);
     // A Tactician at Bridge was a choice (Bridge already sat the Strategist): kept.
     expect(sanitizeSettings({ gameId: 'bridge', seats: ['human', 'tactician', 'strategist', 'tactician'] }).seats).toEqual(['human', 'tactician', 'strategist', 'tactician']);
+  });
+
+  it('a saved Random seat becomes the Novice once: from a 4.0 save its Tactician stays', () => {
+    // Before 4.0 (no revision): both moves at once.
+    expect(sanitizeSettings({ gameId: 'hearts', seats: ['human', 'random', 'tactician', 'random'] }).seats).toEqual(['human', 'novice', 'forecaster', 'novice']);
+    // A 4.x save (revision 2): the Tactician there was chosen, only Random moves.
+    const four = sanitizeSettings({ gameId: 'hearts', bots: 2, seats: ['human', 'random', 'tactician', 'forecaster'] });
+    expect(four.seats).toEqual(['human', 'novice', 'tactician', 'forecaster']);
+    expect(four.bots).toBe(BOTS_REVISION);
+    // A current save keeps a Random seat (it is still a bot, though Settings no longer offers it).
+    expect(sanitizeSettings({ ...four, seats: ['human', 'random', 'tactician', 'forecaster'] }).seats).toEqual(['human', 'random', 'tactician', 'forecaster']);
   });
 });

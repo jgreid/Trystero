@@ -7,7 +7,7 @@ import { Row, Toggle, selectStyle } from './primitives.js';
 
 const STRATEGY_IDS: readonly SeatStrategyId[] = [
   'human',
-  'random',
+  'novice',
   'saboteur',
   'tactician',
   'specialist',
@@ -16,7 +16,7 @@ const STRATEGY_IDS: readonly SeatStrategyId[] = [
 ];
 
 /** How strong a bot is, in a word beside its name: measured in the Arena (lab/bot-experiments.md). */
-const LEVEL: Partial<Record<SeatStrategyId, string>> = { random: 'novice', tactician: 'standard', forecaster: 'expert' };
+const LEVEL: Partial<Record<SeatStrategyId, string>> = { tactician: 'standard', forecaster: 'expert' };
 
 export function BotsTab({
   seats,
