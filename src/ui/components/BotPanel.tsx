@@ -234,6 +234,7 @@ function SeatChip({ label }: { label: string }) {
   return (
     <span
       className="t-seat-chip shrink-0 rounded-sm text-xs font-semibold uppercase leading-none"
+      data-seat={label}
       style={{
         color: 'var(--t-gold-bright)',
         background: 'var(--t-border-soft)',

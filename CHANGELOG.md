@@ -11,6 +11,31 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Two new looks, Shanghai and Tokyo, and Paris bent toward Art Nouveau.**
+  Settings → Visual now offers six cities.
+  - *Shanghai* is Shanghai Deco, the counterpart to Paris: black lacquer, a
+    jade table with a lattice of nested squares, cinnabar rules, condensed
+    poster capitals, a stepped plaque for the turn (cinnabar when it is
+    yours) and a seat's letter as a wind tile (北 東 南 西 under N E S W; a
+    table of five or six and a phone keep the plain letter).
+  - *Tokyo* is ink on paper: a washi ground, one typeface with no capitals
+    or italics, no felt and no frames, and one vermilion kept for the seal
+    (your turn, a verdict, the stroke under the seat to play, your line on a
+    chart, the red suits).
+  - *Paris* keeps its night palette and gold rule and takes the curve, so it
+    and Shanghai read as two cities: the felt and dialogs are arched at the
+    head, the turn plaque is a leaf (it was a lozenge) and the wordmark is a
+    swash poster letter (Elsie Swash Caps for Limelight).
+  - Found while setting all six side by side: Berlin's and London's seat
+    names broke mid-word on an iPad and a phone ("MOSSM/OON"); the names step
+    down a size there and Berlin's disc gives the side seats room. The
+    summary's buttons are sentence case in the source ("Next hand"), which
+    shows only in Tokyo, the one look without capitals.
+  - Tests: `tests/ui/look.test.ts` keeps the two new ids; `e2e/a11y.spec.ts`
+    runs axe on the picker, an intro, the table and Settings in Shanghai and
+    Tokyo as well as New York. `docs/DESIGN_ETHOS.md` describes each look's
+    devices.
+
 - **A pass for feel: results said from your chair, the looks named for
   cities, New York on graph paper.**
   - *A hand ends with what happened.* The summary's heading was "The hand is

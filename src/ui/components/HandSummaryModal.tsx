@@ -227,7 +227,7 @@ export function HandSummaryModal({
               letterSpacing: '0.08em',
             }}
           >
-            {continueLabel ?? (gameOver ? 'New Match' : 'Next Hand')}
+            {continueLabel ?? (gameOver ? 'New match' : 'Next hand')}
           </button>
         </div>
       </div>

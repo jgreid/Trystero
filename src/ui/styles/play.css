@@ -45,6 +45,7 @@
 }
 html[data-look='ledger'] .t-turn { border-width: 5px 0 0; border-radius: 0; box-shadow: none; }
 html[data-look='compass'] .t-turn { border-radius: 0; box-shadow: none; border-width: 3px; }
+html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-shadow: none; translate: 0 0.6rem; }
 
 /* The Data view (TableLayout, DataPanels): its header button shows where the
    log is a column (elsewhere the log's sheet carries the same panels), and
