@@ -36,7 +36,7 @@ import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { randomBid, randomChooseCard, randomPass } from './random.js';
 import { terminalReward } from './reward.js';
-import { lazyBridgeBidder, misereDefence, prepareBotKits, searchDiscard, strategistBridgeCall } from './botKits.js';
+import { lazyBridgeBidder, misereCard, prepareBotKits, searchDiscard, strategistBridgeCall } from './botKits.js';
 import { tacticianPlay } from './forecaster.js';
 import { tacticianBid, tacticianBot, tacticianCall, tacticianPass, tacticianPlayoutCard, tacticianTrumpCall } from './tactician.js';
 import { bridgePlayIfLoaded, bridgePlayLoadFailed, loadBridgePlay } from './bridgePlayLoader.js';
@@ -249,9 +249,9 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
     const legal = def.legalMoves(state, seat);
     if (legal.length === 0) throw new Error('strategist: no legal moves');
 
-    // Defending a misère is solved outright (bots/misereDefence.ts); the search decides only what it leaves open.
-    if (state.contract?.misere && state.contract.declarer !== seat && legal.length > 1) {
-      const solved = misereDefence(ctx, tacticianPlayoutCard(ctx));
+    // A misère is solved outright, by defender and declarer (bots/misereDefence.ts); the search decides only what it leaves open.
+    if (state.contract?.misere && legal.length > 1) {
+      const solved = misereCard(ctx, tacticianPlayoutCard(ctx));
       if (solved) {
         cache.delete(seat);
         reasoningStore.set(seat, { defId: def.id, seat, handNumber: state.handNumber, chosen: solved.id, candidates: [], engine: 'in-house', worlds: 0 });

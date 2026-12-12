@@ -265,6 +265,24 @@ describe('fiveHundred misère: the bots', () => {
     expect(misereWorth(strong, 250, false)).toBe(-Infinity);
   });
 
+  it('nerve moves the bar: the bold bid with two dangerous cards, the cautious only with none', () => {
+    const swap = (hand: readonly Card[], out: Card, into: Card): Card[] => hand.map((c) => (c.id === out.id ? into : c));
+    const one = swap(safe, card('hearts', 6), card('hearts', 12));
+    const two = swap(one, card('diamonds', 5), card('diamonds', 11));
+    expect(misereDangerCount(one)).toBe(1);
+    expect(misereDangerCount(two)).toBe(2);
+    // Even nerve: one dangerous card is a bid, two are not.
+    expect(misereWorth(one, 250, false)).toBeGreaterThan(0);
+    expect(misereWorth(two, 250, false)).toBe(-Infinity);
+    expect(misereWorth(two, 250, false, 1)).toBeGreaterThan(0);
+    expect(misereWorth(one, 250, false, -1)).toBe(-Infinity);
+    expect(misereWorth(safe, 250, false, -1)).toBeGreaterThan(0);
+    // Nerve never takes a bid under an even chance: three dangerous cards stay unbid.
+    const three = swap(two, card('clubs', 8), card('clubs', 13));
+    expect(misereDangerCount(three)).toBe(3);
+    expect(misereWorth(three, 250, false, 1)).toBe(-Infinity);
+  });
+
   it('bid misère over a seven on a safe hand (open on a hand with nothing to attack), never on a strong one', () => {
     const opened = callOn(deal(41), bid(7, 'spades'));
     if (opened.phase.kind !== 'auction') throw new Error('no auction');

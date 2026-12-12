@@ -522,7 +522,9 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   'SS: Forecaster vs Tactician': 32.7, // SE 1.21; per seed 35.0 / 29.1 / 34.0 (2026-12-05)
   'Whist: Forecaster vs Tactician': 26.5, // SE 1.04; per seed 25.9 / 27.4 / 26.2
   'OhHell: Forecaster vs Tactician': 39.0, // per seed 38.4 / 38.9 / 39.8 (2026-12-07, over the series)
-  'Hearts: Forecaster vs Tactician': 25.1, // SE 0.99; per seed 25.4 / 24.7 / 25.1
+  // Re-recorded 2026-12-12 (same N, seeds and budget): the anchored Forecaster of 4.0 had moved it to
+  // 30.0 (per seed 31.5 / 29.2 / 29.4 on main), and the planned moon and the margin reward read 31.1.
+  'Hearts: Forecaster vs Tactician': 31.1, // SE 1.05; per seed 32.1 / 29.3 / 31.8
   'Wizard: Forecaster vs Tactician': 47.1, // per seed 49.1 / 46.8 / 45.4 (2026-12-07, over the series)
   'SS: Strategist vs Tactician': 39.7, // per seed 40.2 / 41.7 / 37.2 (2026-12-05)
   'Whist: Strategist vs Tactician': 30.7, // SE 1.10; per seed 30.6 / 33.1 / 28.5
