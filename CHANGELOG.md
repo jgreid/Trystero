@@ -11,6 +11,28 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+## 4.2.0 — 2026-12-12
+
+Six cities to play in, and bots with nerve. The looks are named for cities and
+two are new, Shanghai and Tokyo, with Paris bent toward Art Nouveau; a hand and
+a match end with what happened, said from your chair; the home screen and every
+dialog were checked at every size. The Hearts expert plans a moon from the
+deal, Five Hundred's misère declarer works its cards out, and the bots are
+named from 554 Pynchon characters. Version 4.2.0 in both `package.json`s, the
+runbook, the protocol spec and the tester kit. The wire version is unchanged
+(14): after merging, `git tag v4.2.0 && git push origin v4.2.0` deploys
+production.
+
+- **Last fixes before the release.** Berlin on a tablet: a side seat's
+  figures fit their block ("BID: 2 · 2 TAKEN" was cut at its edge) and the
+  Take back slip stands at the right, clear of the player's own name. The
+  hand summary on a phone: the chart there is too short to letter its dashed
+  lines (a label sat on the line beside it), so "you need 3 · they need 2" is
+  said beside "Trick by trick", and the score scale's low end, which sat on
+  its 0, is left unlabelled. Checked on screen at 1024, 1180 and 1440 wide
+  and at 390 × 844; `tests/ui/fiveHundredSummary.test.tsx` still reads the
+  scale.
+
 - **Two new looks, Shanghai and Tokyo, and Paris bent toward Art Nouveau.**
   Settings → Visual now offers six cities.
   - *Shanghai* is Shanghai Deco, the counterpart to Paris: black lacquer, a
