@@ -11,6 +11,20 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The regulars each have a temperament, to be found out by playing.** A
+  bot's name draws its nerve (`bots/temperament.ts`: five levels from
+  cautious to bold, about a fifth of the 554 names at each, the same name the
+  same every visit), and at a table against the regulars each bot plays with
+  its own: who shoots the moon on a thin hand in Hearts, who bids the misère
+  in Five Hundred. Nothing on the table says which is which. Temperament
+  never changes what a bot is able to do, only which of the plays worth
+  making it prefers. A table opened from a seed and a guided hand keep the
+  even temperament (the seed must replay the same game; the lesson's deal
+  was chosen for it), and so do the bots at a friends' table for now.
+  Tests: `tests/temperament.test.ts` (the draw is fixed, spread over every
+  level, and the bot worker plays a named seat with its temperament: a bold
+  name bids a misère that an unnamed or a cautious one leaves alone).
+
 ## 4.2.0 — 2026-12-12
 
 Six cities to play in, and bots with nerve. The looks are named for cities and
