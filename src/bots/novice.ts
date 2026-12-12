@@ -11,8 +11,8 @@
 //
 //   - Taking tricks (most games): lead the highest card held, off trumps
 //     while there is one; follow with the highest card that wins, ruff with
-//     the lowest trump that does; otherwise throw the lowest card. Once its
-//     own bid is made it ducks.
+//     the lowest trump that does; otherwise throw the lowest card. It goes on
+//     taking tricks after its bid is made.
 //   - Avoiding points (Hearts, Black Maria, its own misère): always the
 //     lowest card, which keeps the dangerous high ones for later; with none
 //     of the suit led, the card worth the most points, then the highest.
@@ -40,12 +40,8 @@ function noviceChooseCard(ctx: BotContext): Card {
   const trick = state.phase.trick;
   const leading = trick.plays.length === 0;
 
-  const bid = state.bids[seat];
-  const won = state.completedTricks.filter((t) => t.winner === seat).length;
   const avoiding =
-    def.botHints.tacticianStyle === 'pointAvoidance' ||
-    (state.contract?.misere !== undefined && state.contract.declarer === seat) ||
-    false;
+    def.botHints.tacticianStyle === 'pointAvoidance' || (state.contract?.misere !== undefined && state.contract.declarer === seat);
 
   if (avoiding) {
     if (leading) return low(legal);
