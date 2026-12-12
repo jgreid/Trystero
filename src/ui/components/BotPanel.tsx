@@ -146,7 +146,7 @@ function HorizontalPanel({
         <div className="flex min-w-0 items-baseline gap-1.5">
           {seatLabel && <SeatChip label={seatLabel} />}
           <span
-            className="min-w-0 text-xl leading-tight"
+            className="text-xl leading-tight"
             style={{
               color: isActive ? 'var(--t-text)' : 'var(--t-text-3)',
               fontFamily: 'Cormorant Garamond, serif',
@@ -187,7 +187,7 @@ function SeatName({ name, onOpen }: { readonly name: string; readonly onOpen: ((
       onClick={onOpen}
       aria-label={`${name}: seat card`}
       aria-haspopup="dialog"
-      className="t-seat-name max-w-full text-left wrap-anywhere"
+      className="t-seat-name max-w-full text-left wrap-break-word"
       style={{ font: 'inherit', color: 'inherit', textDecoration: 'underline dotted', textDecorationColor: 'var(--t-border-mid)', textUnderlineOffset: '0.2em' }}
     >
       {name}

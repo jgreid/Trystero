@@ -37,6 +37,7 @@ html:not([data-look]) {
   }
   /* A seat's name is a person's: upper and lower case, so the longest (Padzhitnoff) fits its seat whole. */
   .t-pod .t-seat-name { font-size: 1.15rem !important; letter-spacing: 0.03em; text-transform: none; }
+  @media (max-width: 1099.98px) { .t-pod .t-seat-name { font-size: 1.02rem !important; letter-spacing: 0; } }
   /* Josefin's capitals sit high on the line. */
   header button, .t-trump, h2, h3, h4 { padding-top: 0.12em; }
   /* The name over the door. */

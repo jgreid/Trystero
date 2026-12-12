@@ -362,6 +362,8 @@ body {
      first-run banner on a short screen), the table column scrolls. */
   .t-felt.t-felt-deciding { flex-basis: auto; grid-template-rows: auto minmax(min-content, 1fr) auto; }
   .t-felt:is(.t-felt-deciding, .t-felt-auction) {
+    /* Three seats, three equal shares of the row: none is squeezed to a sliver by the other two. */
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas:
       'west  north east'
       'trick trick trick'

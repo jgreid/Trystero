@@ -253,8 +253,9 @@ test('bridge over remote, seeded: the browser is the dummy, its hand is exposed 
   await openFresh(page, inviteUrl(ws, 'bridge'));
   await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 10_000 });
   await expect(page.getByLabel(/^Your hand: 13 cards$/)).toBeVisible({ timeout: 10_000 });
-  const ledger = page.getByRole('region', { name: 'Auction record' });
-  await expect(ledger).toBeVisible({ timeout: 10_000 });
+  // On a wide table the seats say the calls while they are made; the record is in the page (and shown once play starts).
+  const ledger = page.locator('[aria-label="Auction record"]');
+  await expect(ledger).toBeAttached({ timeout: 10_000 });
 
   // The declarer is a bot and the dummy never acts, so once the auction
   // ends the whole hand plays out in about a second and the next deal's
@@ -289,9 +290,9 @@ test('bridge over remote, seeded: the browser is the dummy, its hand is exposed 
   for (let i = 0; i < 12 && !(await playing()); i++) {
     await expect.poll(async () => (await pass.isVisible()) || (await playing()), { timeout: 30_000 }).toBe(true);
     if (await pass.isVisible()) {
-      const before = await ledger.innerText();
+      const before = await ledger.textContent();
       await pass.click();
-      await expect.poll(() => ledger.innerText(), { timeout: 10_000 }).not.toBe(before);
+      await expect.poll(() => ledger.textContent(), { timeout: 10_000 }).not.toBe(before);
     }
   }
   await expect.poll(() => recorded().then((r) => r.maxTrick), { timeout: 60_000 }).toBeGreaterThanOrEqual(2);
@@ -311,8 +312,9 @@ test('bridge over remote: the auction is shown, the browser calls through it, an
   await expect(page.getByLabel(/^Your hand: 13 cards$/)).toBeVisible({ timeout: 10_000 });
 
   // The deal opens in the auction: the ledger is up before any card is played.
-  const ledger = page.getByRole('region', { name: 'Auction record' });
-  await expect(ledger).toBeVisible({ timeout: 10_000 });
+  // On a wide table the seats say the calls while they are made; the record is in the page (and shown once play starts).
+  const ledger = page.locator('[aria-label="Auction record"]');
+  await expect(ledger).toBeAttached({ timeout: 10_000 });
   await expect(page.getByText(/^trick \d+ \/ 13$/)).toHaveCount(0);
 
   const picker = page.getByRole('group', { name: 'Auction call picker' });
@@ -329,7 +331,7 @@ test('bridge over remote: the auction is shown, the browser calls through it, an
   const text = (l: ReturnType<Page['getByText']>) => l.innerText({ timeout: 1_000 }).catch(() => '');
   const tableState = async () =>
     [
-      await text(ledger),
+      await ledger.textContent({ timeout: 1_000 }).catch(() => ''),
       await fan.getAttribute('aria-label', { timeout: 1_000 }).catch(() => ''),
       await text(page.getByText(/^trick \d+ \/ 13$/)),
       await page.getByRole('button', { name: /^Play / }).count(),
