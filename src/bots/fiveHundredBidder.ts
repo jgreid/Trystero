@@ -22,8 +22,8 @@ import { dot, modelFor } from './fiveHundredModel.js';
 import { misereDanger } from './misereDefence.js';
 import type { BotContext } from './types.js';
 
-// The kit also carries the defence to a misère (misereDefence.ts).
-export { misereDanger, misereDefenceCard } from './misereDefence.js';
+// The kit also carries the worked-out play at a misère, both sides of it (misereDefence.ts).
+export { misereDanger, misereDeclarerCard, misereDefenceCard } from './misereDefence.js';
 
 type BidCall = Extract<Call, { kind: 'bid' }>;
 
@@ -109,29 +109,46 @@ export const misereDangerCount = (hand: readonly Card[]): number =>
 
 /**
  * The chance a misère comes home, by the hand's dangerous cards before the
- * kitty (three discards, but three unknown cards to fit in), against
- * defenders who work their cards out (misereDefence.ts). Measured with the
- * Tactician at every seat, `npx tsx bench/five-hundred-misere.ts`: 0 to 2
- * dangerous cards on 20,000 deals `--max-danger=2` (0: 76% ± 11% of 55,
- * 1: 63% ± 6% of 278, 2: 54% ± 3% of 799), the rest on 3,000 (3: 46% ± 6%,
- * 4: 38% ± 5%, 5: 30% ± 4%, 6 or more: 17% ± 2%). Against the rule-of-thumb
- * defence before 2026-12-11 the same hands made 90%, 78%, 73%, 53%, ….
+ * kitty (three discards, but three unknown cards to fit in), with a declarer
+ * and defenders who both work their cards out (misereDefence.ts). Measured
+ * with the Tactician at every seat, `npx tsx bench/five-hundred-misere.ts`:
+ * 0 to 3 dangerous cards on 20,000 deals `--max-danger=3` (0: 81% ± 11% of
+ * 53, 1: 73% ± 5% of 273, 2: 64% ± 3% of 796, 3: 54% ± 2% of 1,803), the
+ * rest on 400 (4: 44% ± 13%, then as before the declarer worked its cards
+ * out, where it made no difference). With the rule-of-thumb declarer before
+ * 2026-12-12 the first four were 76%, 63%, 54%, 46%.
  */
-export const MISERE_MAKE: readonly number[] = [0.76, 0.63, 0.54, 0.46, 0.38, 0.3, 0.17];
+export const MISERE_MAKE: readonly number[] = [0.81, 0.72, 0.64, 0.54, 0.44, 0.3, 0.17];
 /**
  * The same for an open misère: face up after the first trick, the defenders
- * see where to attack (`--open`; 0: 69% ± 12% of 55, 1: 51% ± 6%,
- * 2: 42% ± 3%; then 30%, 22%, 15%, 8% on 1,500 deals).
+ * see where to attack (`--open`; 0: 72% ± 11% of 65 and 1: 58% ± 5% of 358
+ * on 26,500 deals `--max-danger=1`; 2: 48% ± 10% and 3: 35% ± 6% on 2,500;
+ * the rest as they were).
  */
-export const OPEN_MISERE_MAKE: readonly number[] = [0.69, 0.51, 0.42, 0.3, 0.22, 0.15, 0.08];
-/** A misère is bid only on a hand at least this likely to make it: a coin toss for 250 is not a bid. */
-export const MISERE_MIN_MAKE = 0.6;
+export const OPEN_MISERE_MAKE: readonly number[] = [0.72, 0.58, 0.48, 0.35, 0.22, 0.15, 0.08];
+/**
+ * A misère is bid only on a hand at least this likely to make it. The bar is
+ * set for the table as much as for the bidder: a misère sits the partner out,
+ * so it should stay an event. At 0.68 a table of four bids it on 2.9% of
+ * hands (58 of 2,000, 64% made; before the declarer worked its cards out,
+ * 2.8% and 55%: `bench/five-hundred-misere.ts 2000 --table`).
+ */
+export const MISERE_MIN_MAKE = 0.68;
+/**
+ * What a seat's nerve (−1 to +1, `BotContext.temperament`) moves that bar by.
+ * The bold bid misère down to two dangerous cards (6.8% of hands at a table
+ * of them, 135 of 2,000, 64% made), the cautious only on a hand with none
+ * (0.3%, 6 of 2,000). Every bar in the band is well over an even chance, and
+ * a made misère scores what a failed one costs: nerve chooses how often,
+ * never whether to lose.
+ */
+export const MISERE_NERVE = 0.1;
 
 /** Expected score difference of playing a misère worth `value` with this hand; −∞ for a hand too unsafe to try. */
-export function misereWorth(hand: readonly Card[], value: number, open: boolean): number {
+export function misereWorth(hand: readonly Card[], value: number, open: boolean, nerve = 0): number {
   const table = open ? OPEN_MISERE_MAKE : MISERE_MAKE;
   const p = table[Math.min(misereDangerCount(hand), table.length - 1)]!;
-  if (p < MISERE_MIN_MAKE) return -Infinity;
+  if (p < MISERE_MIN_MAKE - MISERE_NERVE * Math.max(-1, Math.min(1, nerve))) return -Infinity;
   return p * value - (1 - p) * value;
 }
 
@@ -257,7 +274,7 @@ function fiveHundredCallWith(ctx: BotContext, params: BidderParams): Call {
   for (const c of legal) {
     if (c.kind !== 'bid') continue;
     if (c.misere) {
-      const worth = misereWorth(hand, callValue(c), c.misere === 'open');
+      const worth = misereWorth(hand, callValue(c), c.misere === 'open', ctx.temperament?.nerve);
       if (worth > bestWorth) {
         best = c;
         bestWorth = worth;

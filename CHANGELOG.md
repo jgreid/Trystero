@@ -115,6 +115,41 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     `tests/botTrajectory.test.ts` that seat a Tactician are re-recorded on
     purpose (the defender's discard). `tests/moonPlan.test.ts`, `tests/prize.test.ts`,
     `tests/moon.test.ts`.
+- **Five Hundred: the misère declarer works its cards out, and nerve reaches
+  the misère bid.** The second work on skill and temperament.
+  - *The declarer (Tactician, Forecaster and Strategist alike).* While it has
+    taken no trick, the declarer of a misère deals out the defenders' hands a
+    number of times, solves each face up (`bots/misereSolver.ts`) and plays
+    the card after which the fewest of them can force a trick on it
+    (`misereDeclarerCard` in `bots/misereDefence.ts`; the rule's card stands
+    among equals). It played by rule of thumb against defenders who solved.
+    On hands worth bidding (three dangerous cards or fewer) it brings home
+    60% of misères where the rule brought home 48%, the same 741 hands; on
+    worse hands it makes no difference.
+  - *The bid.* `MISERE_MAKE` and `OPEN_MISERE_MAKE` are re-measured for the
+    new declarer (81%, 72%, 64%, 54% at none to three dangerous cards, 20,000
+    deals), and the bar a hand must clear goes from 0.6 to 0.68 so that the
+    table bids misère as often as before (2.9% of hands) and makes more of
+    them (64%, was 55%).
+  - *Nerve.* A seat's nerve moves that bar by a tenth: the bold bid with two
+    dangerous cards (6.8% of hands at a table of them), the cautious only
+    with none (0.3%), each making about 64%. No table seats a temperament
+    yet.
+  - Tried and left out: working out the three kitty discards together by the
+    same solver (no gain over throwing the three most dangerous cards, and up
+    to four seconds a decision).
+  - `bench/five-hundred-misere.ts` gains `--declarer=rules` (the old
+    declarer on the same deals) and `--table [--nerve=N]` (hands as the bots
+    bid them: misères played and made).
+  - Tests: `tests/misereDefence.test.ts` (the declarer's card is the
+    declarer's alone and legal; over thirty hands worth bidding it brings
+    home more than the rule against the same defence),
+    `tests/fiveHundredMisere.test.ts` (nerve moves the bar and never takes it
+    under an even chance).
+- **The bench gate's Hearts expert row is re-recorded** (Forecaster vs
+  Tactician, 25.1% to 31.1%). The September baseline predated the anchored
+  Forecaster of 4.0: main read 30.0% on the same seeds, at the edge of the
+  tolerance, and the planned moon reads 31.1%.
 - **554 bot names, up from 44.** The pool the bots are named from now takes
   one-word characters from every Pynchon novel and the early stories (Oedipa,
   Enzian, Zoyd, Dixon, Dally, Shasta, Windust, …), so a new table is far less
