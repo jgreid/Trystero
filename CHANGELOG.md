@@ -51,6 +51,45 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   - `tests/ui/matchEnd.test.tsx` (headings, tone, record, the names row),
     `tests/ui/moments.test.ts` (the race wording), `tests/ui/tableMotion.test.tsx`,
     `e2e/local.spec.ts`, `e2e/smoke.spec.ts` and `e2e/a11y.spec.ts`.
+- **The Hearts expert plans a moon from the deal, and the standard bot knows
+  the jack of diamonds.** The first work on the bots' two layers, skill and
+  temperament (what a bot can do, and what it likes to do).
+  - *The planned moon (Forecaster; Hearts, and Black Maria with its house
+    rule).* At the pass and at every card while no other seat holds a point,
+    the hand is also played out with this seat shooting (`shooterCard` /
+    `shooterPass` in `bots/moon.ts`: keep the high cards, cash the sure
+    tricks side suits first, win what it can, stop the moment a point goes
+    elsewhere) on the same sampled deals as the ordinary play, and the seat
+    shoots when the paired gain clears a bar. Until now a bot shot only once
+    half the points were already its own.
+  - *What a moon is worth to the search.* Hearts' search reward is the seat's
+    points against the other seats' mean (`botHints.seatReward`). It ranks
+    ordinary hands exactly as the seat's own points do; a moon made or
+    suffered now counts for what it does to the table, where "none taken"
+    used to be all a made moon said.
+  - *Nerve, the first temperament dial.* `BotContext.temperament.nerve`
+    (−1 to +1, `withTemperament`) moves that bar (`moonThreshold`): a bold
+    seat shoots on a thinner showing, a cautious one wants it plain. No table
+    seats a temperament yet; the regulars get theirs in a later step.
+  - *The defence that goes with it.* Planning made moons too common, and the
+    cause was the defenders: against a seat alone on the points they threw
+    their highest harmless cards away, so a shooter who ran out of winners led
+    a small card at the end and found nobody able to take it. A defender now
+    keeps a card in every suit (a card of a suit the shooter is out of goes
+    first, then the lowest of its longest suit). At a table of four
+    Forecasters a moon came in 10 % of hands before this work, 20.5 % with
+    planning and the old defence, and 12.6 % ± 2.3 with the new (800 hands).
+  - *The jack of diamonds (house rule).* The Tactician used to treat the J♦ as
+    any other card. With the rule on it takes a trick the jack is on when
+    what comes with it costs less, plays its own jack only where it wins,
+    leads it once the higher diamonds have gone, and keeps the jack and the
+    diamonds that catch it out of its discards and its pass
+    (`botHints.cardBonus`, `bots/prize.ts`). With the rule off nothing changes.
+  - Measurements are in the pull request and `lab/bot-experiments.md`;
+    `bench/moon-plan.ts` is the new bench. Five Hearts rows of
+    `tests/botTrajectory.test.ts` that seat a Tactician are re-recorded on
+    purpose (the defender's discard). `tests/moonPlan.test.ts`, `tests/prize.test.ts`,
+    `tests/moon.test.ts`.
 - **554 bot names, up from 44.** The pool the bots are named from now takes
   one-word characters from every Pynchon novel and the early stories (Oedipa,
   Enzian, Zoyd, Dixon, Dally, Shasta, Windust, …), so a new table is far less

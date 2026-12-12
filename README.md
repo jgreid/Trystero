@@ -181,7 +181,10 @@ src/
 │   │                      partnership games (team bids, nil cover, bag ducking)
 │   ├── partnership.ts   — both teams' contracts read off the table, for the rule-based bots
 │   ├── moon.ts          — the moon in Hearts and Black Maria: stopping a seat that holds every point
-│   │                      so far, and finishing one's own
+│   │                      so far, finishing one's own, and the shooter's play and pass the search
+│   │                      bots plan one with from the deal (the bar set by the seat's nerve)
+│   ├── prize.ts         — a prize card in a point-avoidance game (Hearts' jack of diamonds house
+│   │                      rule): taken, cashed and kept by the rule-based bots
 │   ├── specialist.ts    — SS two-suit commitment; defers to Tactician elsewhere
 │   ├── botKits.ts       — game-specific bot code (Bridge, Five Hundred, Ninety-Nine bidding) as lazy
 │   │                      chunks a bot's `prepare` loads; legal fallbacks until they arrive
@@ -325,6 +328,9 @@ npx tsx bench/match-ab.ts euchre --candidate=forecaster --baseline=tactician --m
 npx tsx bench/moon-probe.ts hearts --bot=tactician --hands=2000
                                            # a scripted moon shooter against three of a bot: attempts made, and what
                                            # shooting was worth (also blackMaria --rule=shootTheMoon)
+npx tsx bench/moon-plan.ts hearts --hands=400 --nerve=0 --opp=forecaster
+                                           # the planned moon: a bot planning one against the same bot with the plan
+                                           # off, on the same deals (moons made, hands left with 18+, points a hand)
 npx tsx bench/reward-ab.ts spades --reward=own --matches=150
                                            # a search bot playing for a different reward (its own side only, or the
                                            # margin over the others) against the same bot as shipped, in matches won

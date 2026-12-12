@@ -23,6 +23,46 @@ export interface BotContext {
    * against a different field). Absent: budgets apply, as at a live table.
    */
   readonly deterministic?: boolean;
+  /**
+   * How this seat likes to play, apart from how well (`withTemperament`).
+   * Absent: neutral, the tuned play.
+   */
+  readonly temperament?: Temperament;
+}
+
+/**
+ * A bot's temperament: what it prefers among plays it values about equally,
+ * and how thin a chance it will take on a set piece. It is separate from
+ * skill (which bot sits in the chair): a temperament may change what a seat
+ * tries, and is measured not to make it lose more. Each dial runs from −1 to
+ * +1 with 0 the tuned play.
+ */
+export interface Temperament {
+  /**
+   * Nerve: −1 waits for sure things, +1 tries thin ones. Read where a bot
+   * weighs a risky set piece against the ordinary play: the planned moon in
+   * Hearts (bots/moon.ts `moonThreshold`), the misère bid in Five Hundred.
+   */
+  readonly nerve?: number;
+}
+
+/** `bot` playing with `temperament`: the same skill, another disposition. */
+export function withTemperament(bot: BotStrategy, temperament: Temperament): BotStrategy {
+  const wrap = <R>(f: ((ctx: BotContext) => R) | undefined): ((ctx: BotContext) => R) | undefined =>
+    f ? (ctx) => f(ctx.temperament ? ctx : { ...ctx, temperament }) : undefined;
+  const opt = <K extends 'chooseBid' | 'choosePass' | 'chooseDiscard' | 'chooseCall' | 'chooseTrumpCall'>(k: K): Pick<BotStrategy, K> | object => {
+    const f = wrap(bot[k] as ((ctx: BotContext) => unknown) | undefined);
+    return f ? { [k]: f } : {};
+  };
+  return {
+    ...bot,
+    chooseCard: wrap(bot.chooseCard)!,
+    ...opt('chooseBid'),
+    ...opt('choosePass'),
+    ...opt('chooseDiscard'),
+    ...opt('chooseCall'),
+    ...opt('chooseTrumpCall'),
+  } as BotStrategy;
 }
 
 export interface BotStrategy {
