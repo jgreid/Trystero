@@ -37,14 +37,19 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   there. In Bid Whist the Tactician's card play as bidder trails the
   Forecaster by more than a point a hand. `lab/bot-experiments.md` lists what
   has been tried.
-- **Special plays the bots still miss.** The Hearts Tactician knows nothing
-  of the jack of diamonds house rule (it neither chases the card nor guards
-  it; the search bots see it in the score). No bot plans a moon from the deal
-  or passes for one: the Tactician goes on only once half the points are its
-  own. Nobody plays to the match score in Hearts (the queen goes to whoever
-  wins the trick, not to the leader). `bench/moon-probe.ts` is the pattern
-  for checking another one: a scripted opponent who tries the play, and what
-  it was worth.
+- **Special plays the bots still miss.** Nobody plays to the match score in
+  Hearts (the queen goes to whoever wins the trick, not to the leader, and
+  no seat shoots because it is far behind). The planned moon is the
+  Forecaster's alone: the Strategist's tree search does not try one. A
+  defender does not yet take a pointless trick to get the lead off a
+  shooter. `bench/moon-probe.ts` and `bench/moon-plan.ts` are the pattern for
+  checking another one: a seat that tries the play, the same deals without
+  it, and what it was worth.
+- **Temperament is one dial in one game.** `BotContext.temperament.nerve`
+  shades the planned moon (`bots/moon.ts`). Next: the misère bid in Five
+  Hundred, the table's regulars each given a temperament by name and one line
+  on the seat card, the Bridge personas read off the same dials, and the
+  other two dials (tempo, aim).
 - **Five Hundred: the misère declarer still plays by rule of thumb**, and the
   bidder judges a misère hand by a count of dangerous cards. The defenders
   solve it (`src/bots/misereDefence.ts`); against a hidden hand they beat

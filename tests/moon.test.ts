@@ -43,10 +43,22 @@ describe('stopping a moon (Hearts)', () => {
   it('keeps its points off a trick the shooter is winning', () => {
     const hand = [card('spades', 12), card('hearts', 13), card('diamonds', 9), card('diamonds', 4)];
     const s = spot(hand, [play(1, card('clubs', 14)), play(2, card('clubs', 5)), play(3, card('clubs', 6))], { 1: [...shooting[1]] });
-    expect(choose(s).id).toBe('diamonds-9');
+    // A low card of its long suit: the high one may yet take a trick from the shooter.
+    expect(choose(s).id).toBe('diamonds-4');
     // With the points spread over two piles there is no moon to stop: the queen goes.
     const spread = spot(hand, [play(1, card('clubs', 14)), play(2, card('clubs', 5)), play(3, card('clubs', 6))], { 1: heartsOf(2, 3, 4), 2: heartsOf(5, 6, 7) });
     expect(choose(spread).id).toBe('spades-12');
+  });
+
+  it('discards so as to keep a card in every suit, and first from a suit the shooter is out of', () => {
+    // Clubs led by the shooter, who is winning: diamonds are the long suit, so a low one goes and the lone spade stays.
+    const hand = [card('hearts', 13), card('spades', 9), card('diamonds', 10), card('diamonds', 4)];
+    const led = [play(1, card('clubs', 14)), play(2, card('clubs', 5)), play(3, card('clubs', 6))];
+    const s = spot(hand, led, { 1: [...shooting[1]] });
+    expect(choose(s).id).toBe('diamonds-4');
+    // The shooter has shown out of spades: a spade can take nothing from it, so it goes first.
+    const out = { leadSuit: 'spades' as const, trumpSuit: null, winner: 2 as SeatIndex, plays: [play(2, card('spades', 14)), play(1, card('diamonds', 2))] };
+    expect(choose({ ...s, completedTricks: [...s.completedTricks.slice(1), out] }).id).toBe('spades-9');
   });
 
   it('puts them on a trick the shooter has already lost', () => {

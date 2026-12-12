@@ -17,7 +17,7 @@ import {
   noPointsOnFirstTrick,
 } from '../modules/legalMoves.js';
 import { holderOfTwoOfClubs } from '../modules/firstLeader.js';
-import { composeScoring, heartsMoonChoice, heartsPoints, HEARTS_JACK_OF_DIAMONDS } from '../modules/scoring.js';
+import { composeScoring, heartsMoonChoice, heartsPoints, HEARTS_JACK_BONUS, HEARTS_JACK_OF_DIAMONDS, HEARTS_MOON } from '../modules/scoring.js';
 import { freshPlayingPhase } from './phases.js';
 
 /**
@@ -149,6 +149,20 @@ const make = (n: SeatCount): GameDef => {
     tacticianStyle: 'pointAvoidance',
     recommended: 'forecaster',
     takeAllPays: () => true,
+    cardBonus: (card, state) =>
+      state.houseRules?.[HEARTS_JACK_OF_DIAMONDS] === true && card.suit === 'diamonds' && card.rank === 11 ? -HEARTS_JACK_BONUS : 0,
+    // The search bots value a hand by the seat's points against the other
+    // seats' mean, on the same 0 to 26 scale (lower is better). In an
+    // ordinary hand that ranks plays exactly as the seat's own points do; a
+    // moon, made or suffered, is worth what it does to the table: 26 to each
+    // of the others, where the seat's own points say only "none taken".
+    seatReward: (state, seat) => {
+      if (state.phase.kind !== 'scoring') return 0;
+      const scores = state.phase.result.handScores;
+      const others = scores.filter((_, s) => s !== seat && s < n);
+      const mean = others.reduce<number>((t, x) => t + x, 0) / others.length;
+      return ((scores[seat] ?? 0) - mean + HEARTS_MOON) / 2;
+    },
   },
 
   rulesText:

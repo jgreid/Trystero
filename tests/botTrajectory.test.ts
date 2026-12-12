@@ -65,6 +65,11 @@
 // stop a seat that is shooting the moon and to finish a moon of its own
 // (bots/moon.ts). No other row moved.
 
+// Re-recorded on purpose 2026-12-12: five Hearts rows that seat a Tactician
+// (fixtures tactician, saboteur+tactician and specialist; tournament random
+// and saboteur, which play one), when a defender against a seat alone on the
+// points began keeping a card in every suit instead of throwing its highest
+// harmless card (bots/moon.ts `spareCard`). No other row moved.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../src/games/index.js';
 import { BOTS, forecasterBot, randomBot, saboteurBot, specialistBot, tacticianBot } from '../src/bots/index.js';
@@ -186,13 +191,13 @@ const GOLDEN: Record<string, string> = {
   'ui ohHell tactician': '2dff2518',
   'ui ohHell random': '075b029e',
   'ui ohHell saboteur': 'a1189caa',
-  'fixtures hearts tactician': 'deba97a8',
+  'fixtures hearts tactician': 'db58e87b',
   'fixtures hearts random': '67b71c7b',
-  'fixtures hearts saboteur+tactician': '7692fd2b',
-  'fixtures hearts specialist': 'deba97a8',
+  'fixtures hearts saboteur+tactician': '2f269034',
+  'fixtures hearts specialist': 'db58e87b',
   'tournament hearts tactician': '6ccace15',
-  'tournament hearts random': '0effd3ca',
-  'tournament hearts saboteur': '1007b027',
+  'tournament hearts random': '4970ba94',
+  'tournament hearts saboteur': '5b355291',
   'tournament hearts specialist': '6ccace15',
   'ui hearts tactician': 'b37ba17f',
   'ui hearts random': '5fec520d',

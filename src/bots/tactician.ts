@@ -45,6 +45,7 @@ import { STANDARD_RANKING, STANDARD_SUITS, isStandardSuit, partnerOf } from '../
 import { BOWER_RANKING, trumpCountIf } from '../modules/bowers.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { moonCard, moonDefenceCard } from './moon.js';
+import { prizeKeepers, prizePass, prizePlay } from './prize.js';
 import { penaltyAvoidanceCard, penaltyAvoidancePass } from './penaltyAvoidance.js';
 import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, misereDefence, pinochleCall, pinochleCard, pinochlePass, pinochleTrumpCall, pitchCall, pitchCard, prepareBotKits } from './botKits.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
@@ -242,6 +243,12 @@ const heartsPointsOf = (card: Card): number => {
   return 0;
 };
 
+/** What each card costs its taker in a point-avoidance game: the def's own table, or Hearts' queen and hearts. */
+export function avoidancePenalty(def: GameDef, state: HandState): (card: Card) => number {
+  const hint = def.botHints.cardPenalty;
+  return hint ? (c) => hint(c, state) : heartsPointsOf;
+}
+
 export function pointAvoidanceChoose(
   state: HandState,
   seat: SeatIndex,
@@ -323,10 +330,19 @@ function heuristicCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_OPTIONS
     case 'pointAvoidance': {
       // Where the moon pays, it comes first: stop a seat that is shooting, or finish our own (bots/moon.ts).
       const hint = def.botHints.cardPenalty;
-      const moon = def.botHints.takeAllPays?.(state) ? moonCard(state, seat, legal, hint ? (c) => hint(c, state) : heartsPointsOf) : null;
+      const moonPays = def.botHints.takeAllPays?.(state) === true;
+      const moon = moonPays ? moonCard(state, seat, legal, hint ? (c) => hint(c, state) : heartsPointsOf) : null;
       if (moon) return moon;
+      let pool = legal;
+      // A prize card (Hearts' jack of diamonds house rule) is taken, cashed and kept (bots/prize.ts).
+      const bonus = def.botHints.cardBonus;
+      if (bonus) {
+        const prize = prizePlay(state, seat, pool, (c) => bonus(c, state), avoidancePenalty(def, state));
+        if (prize.card) return prize.card;
+        pool = prize.allowed;
+      }
       // A game with its own penalty table (Black Maria) plays by it.
-      return hint ? penaltyAvoidanceCard(ctx, legal) : pointAvoidanceChoose(state, seat, legal);
+      return hint ? penaltyAvoidanceCard(ctx, pool) : pointAvoidanceChoose(state, seat, pool);
     }
     case 'pitch':
       return pitchCard(ctx, legal);
@@ -467,6 +483,16 @@ const BID_ROUND_UP_AT = 0.3;
 // ─── Pass heuristic (Hearts) ────────────────────────────────────────────────
 
 export function tacticianPass(ctx: BotContext): readonly Card[] {
+  const picks = plainPass(ctx);
+  // A prize card and the cards that catch it stay out of the pass (bots/prize.ts).
+  const bonus = ctx.def.botHints.cardBonus;
+  if (!bonus || ctx.state.phase.kind !== 'passing' || ctx.state.phase.pass.direction === 'discard') return picks;
+  const hand = ctx.state.hands[ctx.seat] ?? [];
+  const keepers = prizeKeepers(ctx.state, hand, (c) => bonus(c, ctx.state));
+  return keepers.length > 0 ? prizePass(picks, hand, keepers) : picks;
+}
+
+function plainPass(ctx: BotContext): readonly Card[] {
   const { state, def, seat } = ctx;
   // Ninety-Nine's bid-by-discard: the discard is the bid.
   if (state.phase.kind === 'passing' && state.phase.pass.direction === 'discard') return heuristicDiscard(ctx).cards;
