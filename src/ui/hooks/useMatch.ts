@@ -81,6 +81,12 @@ export interface UseMatchOptions {
   readonly takeBackWindowMs?: number;
   /** Bridge: each partnership's bidding system, read by the bots' bidder. Absent: Standard American. */
   readonly agreements?: BiddingAgreements;
+  /**
+   * The seats' names, where the bots at this table are its regulars: each
+   * plays with the temperament its name draws (bots/temperament.ts). Absent
+   * (a seeded table, a guided hand): every bot plays the even temperament.
+   */
+  readonly seatNames?: readonly string[] | undefined;
   /** Optional snapshot to revive from. If present, dealHand is NOT called. */
   readonly snapshot?: { match: MatchState; hand: HandState; dealSeed?: number } | undefined;
   /** Called whenever (match, hand) changes — caller uses this to persist. */
@@ -231,6 +237,8 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   // without re-running the turn driver).
   const agreementsRef = useRef(opts.agreements);
   agreementsRef.current = opts.agreements;
+  const seatNamesRef = useRef(opts.seatNames);
+  seatNamesRef.current = opts.seatNames;
   const onBotErrorRef = useRef(onBotError);
   onBotErrorRef.current = onBotError;
 
@@ -656,6 +664,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
         seat,
         rngState: botRngs.current[seat]!.state(),
         ...(agreementsRef.current ? { agreements: agreementsRef.current } : {}),
+        ...(seatNamesRef.current?.[seat] !== undefined ? { name: seatNamesRef.current[seat] } : {}),
       });
       if (reply instanceof Promise) void reply.then(finish);
       else finish(reply);

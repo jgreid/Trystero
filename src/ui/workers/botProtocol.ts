@@ -6,6 +6,7 @@
 
 import { atSeats, type HandState, type Move, type SeatIndex } from '../../core/types.js';
 import { BOTS, strategistBot, type Reasoning } from '../../bots/index.js';
+import { temperamentOf } from '../../bots/temperament.js';
 import { chooseMoveForPhase } from '../../core/botMove.js';
 import { gameById } from '../../games/index.js';
 import { mulberry32 } from '../../modules/prng.js';
@@ -23,6 +24,8 @@ export interface BotRequest {
   readonly rngState: number;
   /** Bridge bidding systems (plain data); absent = Standard American. */
   readonly agreements?: BiddingAgreements;
+  /** The seat's name where it is one of the table's regulars: its temperament is drawn from it (bots/temperament.ts). */
+  readonly name?: string;
 }
 
 export type BotReply =
@@ -58,6 +61,7 @@ export function runBotRequest(req: BotRequest): BotReply {
       seat: req.seat,
       rng,
       ...(req.agreements ? { agreements: req.agreements } : {}),
+      ...(req.name !== undefined ? { temperament: temperamentOf(req.name) } : {}),
     });
     const reasoning = req.strategyId === strategistBot.id ? (strategistBot.lastReasoning.get(req.seat) ?? null) : null;
     return { id: req.id, ok: true, move, rngState: rng.state(), reasoning };

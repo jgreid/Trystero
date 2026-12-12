@@ -45,12 +45,14 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   shooter. `bench/moon-probe.ts` and `bench/moon-plan.ts` are the pattern for
   checking another one: a seat that tries the play, the same deals without
   it, and what it was worth.
-- **Temperament is one dial in two games.** `BotContext.temperament.nerve`
-  shades the planned moon in Hearts (`bots/moon.ts`) and the misère bid in
-  Five Hundred (`MISERE_NERVE`), and no table seats one yet. Next: the
-  table's regulars each given a temperament by name, to be found out by
-  playing and not printed on the seat card; the Bridge personas read off the
-  same dials; and the other two dials (tempo, aim).
+- **Temperament is one dial in two games, at local tables only.** A
+  regular's name draws its nerve (`bots/temperament.ts`), which shades the
+  planned moon in Hearts (`bots/moon.ts`) and the misère bid in Five Hundred
+  (`MISERE_NERVE`); it is found out by playing and is not printed anywhere.
+  Next: the bots at a friends' table (the server seats them and does not know
+  the names the screens show: the names or the draw must cross the wire);
+  the Bridge personas read off the same dials; and the other two dials
+  (tempo, aim).
 - **Five Hundred: the misère bidder judges a hand by a count of dangerous
   cards** (`MISERE_MAKE`), which cannot tell a hand with a long safe suit
   from one without. Both sides of the play are solved

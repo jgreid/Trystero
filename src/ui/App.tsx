@@ -417,6 +417,10 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     ...(density === 'expert' ? { takeBackWindowMs: 500 } : {}),
     agreements,
     ...(urlSeed !== null ? { seed: urlSeed } : {}),
+    // The regulars play with the temperament their names draw. Not at a seeded
+    // table (the seed must replay the same game) nor in a guided hand (its
+    // deal was chosen for what the even-tempered bots do with it).
+    seatNames: urlSeed === null && settings.guide?.game !== gameId ? tableNames : undefined,
     botSpeed: settings.botSpeed,
     // A board count (Duplicate Bridge (IMPs)) only takes one of its own presets: a
     // points target carried over from another game (or the old IMP target)
