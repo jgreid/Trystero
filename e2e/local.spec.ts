@@ -152,7 +152,7 @@ test('settings round-trip: theme, bot speed, a seat strategy and the target surv
   // Bots tab: slow bots, and West becomes a Random bot.
   await settings.getByRole('button', { name: /^bots$/i }).click();
   await settings.getByRole('button', { name: /^slow$/i }).click();
-  await settings.getByLabel('West (seat 1)').selectOption('random');
+  await settings.getByLabel('West', { exact: true }).selectOption('random');
   // Visual tab: the light theme applies at once.
   await settings.getByRole('button', { name: /^visual$/i }).click();
   await settings.getByRole('button', { name: /^light$/i }).click();
@@ -184,8 +184,8 @@ test('settings round-trip: theme, bot speed, a seat strategy and the target surv
   await page.getByRole('button', { name: /^settings$/i }).click();
   await expect(settings).toBeVisible({ timeout: 10_000 });
   await settings.getByRole('button', { name: /^bots$/i }).click();
-  await expect(settings.getByLabel('West (seat 1)')).toHaveValue('random');
-  await expect(settings.getByLabel('North (seat 2)')).toHaveValue('forecaster');
+  await expect(settings.getByLabel('West', { exact: true })).toHaveValue('random');
+  await expect(settings.getByLabel('North', { exact: true })).toHaveValue('forecaster');
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
   // And the match itself runs to the persisted target.

@@ -212,7 +212,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
           two-column grid): the bids on the left; the auction so far, pass,
           double and what a call means on the right. It is half as tall, so the
           whole table fits one screen. */}
-      <div className="flex flex-col items-center gap-2 lg:contents">
+      <div className="t-ab-ladder flex flex-col items-center gap-2 lg:contents">
       <div className="flex flex-col gap-1 lg:col-start-1 lg:row-span-3 lg:row-start-1">
       {bidLabel && shownRows.map((row, r) => (
         <div key={r} className={ladder ? 'flex items-center justify-center gap-1' : rowClass(r)}>
@@ -298,7 +298,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         </div>
       )}
       </div>
-      <div className="flex flex-col items-center gap-2 lg:col-start-2 lg:self-start">
+      <div className="t-ab-acts flex flex-col items-center gap-2 lg:col-start-2 lg:self-start">
       {layout.extras.length > 0 && (
         <div className="mt-1 flex items-center justify-center gap-2">
           {layout.extras.map((call) => {

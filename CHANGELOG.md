@@ -34,10 +34,30 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     screen: the goal bar, each seat's calls, the climb graph, the column's
     table and the call box's recap. Now the seats say the calls, the goal bar
     the standing bid, and the call box what the last call meant. The climb is
-    removed; the column's table (and its systems line, which the seats' card
-    buttons repeat) waits until play starts, when the seats stop showing the
-    calls; a phone's Scores sheet shows it throughout. The table's row of
-    names, cut short in a quarter of the column, is a tooltip.
+    removed. The column's table stays throughout (Jeff: "I like the auction
+    table. Keep it throughout… useful but minimalist"), without its systems
+    line (the seats' card buttons say it) and its row of names (cut short in a
+    quarter of the column; now a tooltip).
+  - *The hand summary.* The seat headings read "DRIB…", "STE…": they are now
+    whole, in upper and lower case, on two lines if a name needs them. The
+    chart's end labels ("13 Padzhitnoff") ran into the table beside them and,
+    on a phone's shorter chart, onto each other: the labels' column is as wide
+    as its longest name and the labels keep a line apart at any height. The
+    "hand" row is dropped where the race bars already say the sum
+    ("0 + 13 = 13"), as Five Hundred's was.
+  - *Settings.* Seats are "West", not "West (seat 1)"; the Strategist is
+    described in a player's words, not "Information-Set MCTS… UCB1"; a hint
+    under a setting is sentence case in Compass and Ledger (it was set in
+    capitals).
+  - *A sideways phone at Safari's real sizes* (331 to 380 px tall once its
+    bar is counted, with a notch's inset each side; checked with the insets
+    emulated at 844 × 340, 667 × 331 and 932 × 380 in nine games). The bid box
+    covered the side seats' bids and, on the smallest, ran under the hand with
+    Pass out of view. While a decision is open the side seats keep to narrow
+    columns and the tray to the width between them; the call box lies on its
+    side (bids left, Pass and Double right) and drops its line of calls, which
+    the seats say. Dialogs keep clear of the notch (the game selection
+    screen's tiles ran under it).
   - *Other things said twice.* The bid tray's "Your bid" / "Your call" title
     (the goal bar says it; a shared screen still names the seat); "0 taken"
     beside every bid before a card is played, and the gold "on track" a bid of

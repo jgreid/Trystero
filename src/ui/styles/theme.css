@@ -230,6 +230,8 @@ body {
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
 }
+/* A dialog's layer is fixed to the window, not the body: it keeps clear of a sideways phone's notch itself. */
+.fixed.inset-0 { left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); }
 
 .t-felt {
   display: grid;

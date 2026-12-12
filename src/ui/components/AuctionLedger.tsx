@@ -95,8 +95,7 @@ export function AuctionLedger({
       aria-label="Auction record"
       // Once play starts the goal bar states the contract: a tight column drops a simple auction's record (TrickLog).
       // Bridge's calls are evidence for the play, so its record stays and only the notes under it go.
-      // While the calls are being made the seats say them, each beside its name: the column keeps the table for the record once play starts (the phone's sheet shows it throughout).
-      className={`rounded-xl border px-3 py-3${complete && describeBid ? ' t-tight-hide' : ''}${complete ? '' : ' t-in-bar'}`}
+      className={`rounded-xl border px-3 py-3${complete && describeBid ? ' t-tight-hide' : ''}`}
       style={{
         background: 'var(--t-panel)',
         borderColor: 'var(--t-border-mid)',

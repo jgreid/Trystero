@@ -124,12 +124,11 @@ export function SeatHeader({
 }) {
   return (
     <div
-      className={`mb-1 grid grid-cols-5 gap-2 border-b pb-1 font-semibold uppercase ${seats.length > 4 ? 'text-xs' : 'text-sm tracking-widest'}`}
+      className={`mb-1 t-sum-all grid grid-cols-5 items-end gap-1 border-b pb-1 font-semibold leading-tight ${seats.length > 4 ? 'text-xs' : 'text-sm'}`}
       style={{
         color: 'var(--t-text-muted)',
         fontFamily: 'Outfit, sans-serif',
         borderColor: 'var(--t-border-soft)',
-        letterSpacing: '0.06em',
         ...columns(seats.length),
       }}
     >
@@ -137,7 +136,7 @@ export function SeatHeader({
       {seats.map((s) => (
         <div
           key={s}
-          className="truncate text-center"
+          className="t-sum-name min-w-0 text-center"
           style={{ color: playerNames[s] === 'You' ? 'var(--t-gold-bright)' : 'var(--t-text-3)' }}
         >
           {playerNames[s]}

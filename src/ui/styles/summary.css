@@ -22,3 +22,5 @@
   .t-sum .t-sum-pic { margin-bottom: 6px; }
   .t-sum .t-sum-all { margin-top: 6px; }
 }
+/* A name over a hand is a person's: whole, in upper and lower case, in every look. */
+.t-sum-name { text-transform: none !important; letter-spacing: -0.01em !important; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; hyphenate-limit-chars: 6 3 3; }

@@ -149,6 +149,23 @@ html[data-look='compass'] .t-turn { border-radius: 0; box-shadow: none; border-w
     translate: -50% 0;
   }
   .t-dock-tray:not([data-pass]) .rounded-xl { box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); }
+  /* In Safari a sideways phone is 331 to 380 px tall (its bar takes the rest), with a notch's inset each side.
+     While a decision is open the side seats keep to narrow columns and the tray to the width between them,
+     so no seat's bid is under it; the tray is set tight and never taller than the felt. */
+  .t-layout:has(.t-dock-tray:not([data-pass])) .t-felt { grid-template-columns: 7.5rem minmax(0, 1fr) 7.5rem; }
+  .t-dock-tray:not([data-pass]) { max-width: calc(100vw - 15rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 44px); max-height: calc(100dvh - 150px); }
+  .t-dock-tray:not([data-pass]) .rounded-xl { gap: 4px; padding: 6px 8px; }
+  /* The seats beside the tray say the calls: its own line of them stands down. */
+  .t-dock-tray .t-recap { display: none; }
+  /* The call box lies on its side, as on a wide table: what the last call meant across the top, the bids on the left, pass and double on the right. */
+  .t-dock-tray .t-ab-ladder { flex-direction: row; gap: 8px; }
+  /* Beside an open tray a seat is three short lines (name, calls, card), so north and west both stand in the felt's height. */
+  .t-layout:has(.t-dock-tray:not([data-pass])) .t-felt .t-pod { gap: 0 6px; padding: 2px 6px !important; }
+  .t-layout:has(.t-dock-tray:not([data-pass])) .t-felt .t-pod > * { gap: 0 6px; }
+  .t-felt .t-seat-calls > span { line-height: 1.15; }
+  .t-shell .t-felt .t-pod .t-seat-name { font-size: 0.95rem !important; letter-spacing: 0 !important; }
+  .t-dock-tray [aria-label='Auction call picker'] > * { max-width: none; }
+  .t-dock-tray .t-ab-acts > div { flex-direction: column; margin-top: 0; }
   /* The pass is the hand: it stays in the dock, set tight so both side seats stay in view above it. */
   .t-dock-tray[data-pass] .rounded-xl { gap: 4px; padding-block: 4px; }
   .t-dock-tray[data-pass] button { min-height: 36px; }
@@ -156,7 +173,11 @@ html[data-look='compass'] .t-turn { border-radius: 0; box-shadow: none; border-w
   /* The smallest phones (667 × 375): tighter buttons, a tray small enough to leave the seats' bids in view. */
   @media (max-width: 719.98px) {
     .t-shell header button, .t-slip button { padding-inline: 6px; font-size: 0.8125rem; }
-    .t-dock-tray:not([data-pass]) { zoom: 0.85; }
+    /* Lengths inside a zoomed box are scaled with it: each is divided back, so the tray still ends above the hand and under the goal bar. */
+    .t-layout:has(.t-dock-tray:not([data-pass])) .t-felt { grid-template-columns: 6.75rem minmax(0, 1fr) 6.75rem; }
+    .t-dock-tray:not([data-pass]) .rounded-xl { padding: 4px 6px; }
+    .t-dock-tray .t-ab-ladder { gap: 6px; }
+    .t-dock-tray:not([data-pass]) { zoom: 0.8; bottom: calc((100% + 8px) / 0.8); max-width: calc((100vw - 13.5rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 44px) / 0.8); max-height: calc((100dvh - 150px) / 0.8); }
     /* The sentence states the count and the result; the bar and the chip that repeat them give it their room. */
     .t-tug, .t-moment { display: none; }
   }
