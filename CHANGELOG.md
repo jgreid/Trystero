@@ -11,6 +11,15 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **554 bot names, up from 44.** The pool the bots are named from now takes
+  one-word characters from every Pynchon novel and the early stories (Oedipa,
+  Enzian, Zoyd, Dixon, Dally, Shasta, Windust, …), so a new table is far less
+  likely to seat the same faces. The original 44 stay first in the list, so
+  the regulars a browser has saved, and the extra two they bring to a table
+  of five or six, do not change. Left out on purpose: real people who walk
+  through the books, names that read as a card or a call ("Ace", "Deuce"),
+  ordinary first names a friend might share, and the cruder jokes. No name is
+  longer than "Tchitcherine", the longest before. `tests/ui/names.test.ts`.
 - **Every screen checked at every size, and each thing said once.** A sweep
   of the game selection screen, the intro, the table and its trays on a phone
   (upright and sideways), an iPad (both ways), a laptop and a desktop, in all
