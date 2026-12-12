@@ -511,8 +511,10 @@ export type SeatPresence = 'connected' | 'away' | 'bot' | 'empty';
 /**
  * Per-seat display names, as the server sanitized them
  * (`sanitizeDisplayName`): the name the seated player gave on `join` /
- * `rejoin`, or null for an unnamed human, a bot and an empty seat. Public
- * (spectators get it too); never an id. A stand-in bot playing an away
+ * `rejoin`, or null for an unnamed human and an empty seat. A bot filling a
+ * chair joins under a house regular's name (server/botFill.ts); one seated
+ * without a name is null. Public (spectators get it too); never an id. A
+ * stand-in bot playing an away
  * player's seat keeps that player's name — the `presence` chip says `bot`.
  */
 export type SeatNames = SeatTuple<string | null>;

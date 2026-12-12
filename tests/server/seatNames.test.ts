@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { InProcessServer, fillSeatsWithBots } from '../../src/server/index.js';
+import { PYNCHON_NAMES, regularFor } from '../../src/bots/regulars.js';
 import { whist } from '../../src/games/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { WIRE_VERSION } from '../../src/wire/types.js';
@@ -47,12 +48,22 @@ describe('seat names: join, the welcome and the table', () => {
     expect(states(watcher).at(-1)!.seatNames).toEqual(['Ada', 'Ben', null, null]);
   });
 
-  it('fill bots have no name; the deal carries the humans\' names to everyone', () => {
+  it('fill bots are named as regulars, each a different one; the deal carries every name to everyone', () => {
     const server = new InProcessServer({ def: whist, rng: mulberry32(1) });
     const fill = fillSeatsWithBots(server, { def: whist, count: 3, seed: 7 });
     const me = seat(server, 'me', 'Ada');
-    expect(welcomes(me)[0]!.seatNames).toEqual([null, null, null, 'Ada']);
-    expect(states(me).at(-1)!.seatNames).toEqual([null, null, null, 'Ada']);
+    const names = welcomes(me)[0]!.seatNames!;
+    expect(names[3]).toBe('Ada');
+    const bots = names.slice(0, 3) as string[];
+    for (const n of bots) expect(PYNCHON_NAMES as readonly string[]).toContain(n);
+    expect(new Set(bots).size).toBe(3);
+    // Each is the regular its id draws, so a restarted room seats the same three.
+    const taken = new Set<string>();
+    fill.botIds.forEach((id, i) => {
+      expect(bots[i]).toBe(regularFor(id, taken));
+      taken.add(bots[i]!);
+    });
+    expect(states(me).at(-1)!.seatNames).toEqual(names);
     fill.stop();
   });
 });

@@ -51,6 +51,8 @@ export interface LocalClientOptions {
   readonly send: (msg: ClientMessage) => void;
   readonly rng: PRNG;
   readonly def: GameDef;
+  /** A display name to join under (a bot fill's regular); absent joins unnamed. */
+  readonly name?: string;
   /**
    * The strategy threw while deciding. The client plays the guaranteed-legal
    * fallback for the phase instead, so a bot's bug costs one poor move, not
@@ -76,6 +78,7 @@ export class LocalClient {
       kind: 'join',
       wireVersion: WIRE_VERSION satisfies WireVersion,
       playerId: this.opts.playerId,
+      ...(this.opts.name !== undefined ? { displayName: this.opts.name } : {}),
     };
     this.opts.send(msg);
   }
