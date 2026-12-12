@@ -44,8 +44,8 @@ const BUDGETS: readonly Budget[] = [
   // standing bid in the goal bar (2026-12-10): 67.
   // 67.7 with tables of three to six (2026-12-11): the seat helpers, the
   // sized defs' rules and the far-side seats are all first-paint code: 68.5.
-  // 2026-12-12, work in progress: the novice bot (bots/novice.ts) rides in the bot registry here
-  // (68.85): 69. To settle before it merges: trim it, or load the registry's lesser bots lazily.
+  // 2026-12-12: the Novice (bots/novice.ts) rides in the bot registry, which is first-paint code: 69.
+  // The next thing to need room here should instead load the registry's lesser bots lazily.
   { pattern: /^index-.*\.js$/, maxKbGz: 69, description: 'Main entry chunk (app code)' },
   // The hand summary and every game's score breakdown: first needed when a
   // hand ends, fetched while the first hand is played. ~6.2 KB gz when it was

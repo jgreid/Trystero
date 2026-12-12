@@ -42,7 +42,8 @@ rules in Settings, and the Rules tab gives the game's history and sources.
 
 ## What is in the box
 
-- **Six bots**, from Random and a deliberately bad Saboteur up through the
+- **Seven bots**, from Random and a deliberately bad Saboteur, through a Novice
+  who plays a beginner's habits one trick at a time, up through the
   rule-based Tactician and Specialist, a Monte-Carlo Forecaster and an IS-MCTS Strategist.
   The Forecaster is the bot a table seats, alone or with friends, in every game
   but Bridge: it beats the Tactician in all eighteen (`lab/bot-experiments.md`).
@@ -174,7 +175,8 @@ src/
 │   ├── types.ts         — BotStrategy / BotContext
 │   ├── styles.ts        — TacticianStyle archetypes
 │   ├── reward.ts        — terminal reward for the search bots (per-seat / per-side)
-│   ├── random.ts        — uniform legal pick (hook-aware bid)
+│   ├── random.ts        — uniform legal pick (hook-aware bid): the benches' floor
+│   ├── novice.ts        — the easy opponent: a beginner's habits, one trick at a time, nothing remembered
 │   ├── saboteur.ts      — adversarial floor; shares ssScoring with Tactician
 │   ├── ssLookahead.ts   — the Sloppy Seconds Tactician: one trick ahead, scored by expected second places
 │   ├── tactician.ts     — memory-aware, dispatches on botHints.tacticianStyle; partner-aware in

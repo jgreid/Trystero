@@ -35,43 +35,51 @@ function noviceChooseCard(ctx: BotContext): Card {
   const ranking = rankingOf(def, state);
   const rv = (c: Card): number => ranking.rankValue(c, trump);
   const isTrump = (c: Card): boolean => trump !== null && ranking.effectiveSuit(c, trump) === trump;
-  const low = (cards: readonly Card[]): Card => [...cards].sort((a, b) => Number(isTrump(a)) - Number(isTrump(b)) || rv(a) - rv(b))[0]!;
-  const high = (cards: readonly Card[]): Card => [...cards].sort((a, b) => Number(isTrump(a)) - Number(isTrump(b)) || rv(b) - rv(a))[0]!;
+  const byValue = (cards: readonly Card[]): Card[] => [...cards].sort((a, b) => Number(isTrump(a)) - Number(isTrump(b)) || rv(a) - rv(b));
+  const low = (cards: readonly Card[]): Card => byValue(cards)[0]!;
+  const high = (cards: readonly Card[]): Card => byValue(cards)[cards.length - 1]!;
   const trick = state.phase.trick;
   const leading = trick.plays.length === 0;
-
   const avoiding =
     def.botHints.tacticianStyle === 'pointAvoidance' || (state.contract?.misere !== undefined && state.contract.declarer === seat);
 
   if (avoiding) {
-    if (leading) return low(legal);
+    const penalty = def.botHints.tacticianStyle === 'pointAvoidance' ? avoidancePenalty(def, state) : () => 0;
+    // "Get the big cards out of the way": it leads its highest harmless card.
+    if (leading) {
+      const harmless = legal.filter((c) => penalty(c) === 0);
+      return high(harmless.length > 0 ? harmless : legal);
+    }
     const lead = trick.leadSuit;
     const following = lead !== null && legal.some((c) => ranking.effectiveSuit(c, trump) === lead);
-    if (following) return low(legal);
-    // None of the suit: the card it least wants to be left with.
-    const penalty = def.botHints.tacticianStyle === 'pointAvoidance' ? avoidancePenalty(def, state) : () => 0;
-    return [...legal].sort((a, b) => penalty(b) - penalty(a) || rv(b) - rv(a))[0]!;
+    // Following, it throws a high card on a trick that looks harmless so far, and goes low once a point is down.
+    if (following) return trick.plays.some((p) => penalty(p.card) > 0) ? low(legal) : high(legal);
+    // None of the suit: its highest card, whatever it is worth.
+    return [...legal].sort((a, b) => rv(b) - rv(a))[0]!;
   }
 
+  // Its best card first, trumps and all.
   if (leading) return high(legal);
   const winners = legal.filter((c) => wouldWin(c, trick, trump, ranking));
-  if (winners.length === 0) return low(legal);
-  const inSuit = winners.filter((c) => !isTrump(c) || ranking.effectiveSuit(c, trump) === trick.leadSuit);
-  // Following suit it spends its best card; ruffing, its smallest trump.
-  return inSuit.length > 0 ? [...inSuit].sort((a, b) => rv(b) - rv(a))[0]! : [...winners].sort((a, b) => rv(a) - rv(b))[0]!;
+  // It wins with its best card (and ruffs with its biggest trump) ...
+  if (winners.length > 0) return high(winners);
+  // ... and when it cannot win it does not think to save the high ones: a card from the middle.
+  const sorted = byValue(legal);
+  return sorted[Math.floor(sorted.length / 2)]!;
 }
 
 function noviceBid(ctx: BotContext): number {
   const { state, def, seat } = ctx;
   const hand = state.hands[seat] ?? [];
+  const max = def.bidding?.maxBid(hand.length) ?? hand.length;
+  // Hopeful: a trick for each ace, king and queen, and for every trump. (Counting
+  // only aces and kings was tried and made it stronger: lab/bot-experiments.md.)
   const trump = state.trump.suit;
   const ranking = rankingOf(def, state);
-  const max = def.bidding?.maxBid(hand.length) ?? hand.length;
-  // A trick for each ace and king, and for each trump from the jack up.
   let bid = 0;
   for (const c of hand) {
     const isTrump = trump !== null && ranking.effectiveSuit(c, trump) === trump;
-    if (c.rank >= 13 || (isTrump && c.rank >= 11)) bid++;
+    if (c.rank >= 12 || isTrump) bid++;
   }
   bid = Math.max(0, Math.min(max, bid));
   if (state.phase.kind === 'bidding' && state.phase.hookForbidden === bid) bid = bid < max ? bid + 1 : bid - 1;
@@ -91,7 +99,11 @@ export const noviceBot: BotStrategy = {
   chooseCard: noviceChooseCard,
   chooseBid: noviceBid,
   choosePass: novicePass,
-  ...(tacticianBot.chooseDiscard ? { chooseDiscard: tacticianBot.chooseDiscard } : {}),
+  // Bid-by-discard (Ninety-Nine): it lays aside its three lowest cards without reading what they bid.
+  chooseDiscard: (ctx) => ({
+    cards: [...(ctx.state.hands[ctx.seat] ?? [])].sort((a, b) => a.rank - b.rank).slice(0, ctx.def.passing?.passSize ?? 3),
+    premium: null,
+  }),
   ...(tacticianBot.chooseCall ? { chooseCall: tacticianBot.chooseCall } : {}),
   ...(tacticianBot.chooseTrumpCall ? { chooseTrumpCall: tacticianBot.chooseTrumpCall } : {}),
   ...(tacticianBot.prepare ? { prepare: tacticianBot.prepare } : {}),

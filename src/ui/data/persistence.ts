@@ -28,6 +28,7 @@ export const SCHEMA_VERSION = 1;
 export type SeatStrategyId =
   | 'human'
   | 'random'
+  | 'novice'
   | 'saboteur'
   | 'tactician'
   | 'specialist'
@@ -124,11 +125,13 @@ export interface SettingsSnapshot {
    * The revision of the recommended bots this save has met. 4.0 (revision 2)
    * made the Forecaster the bot every game but Bridge seats; a save from
    * before it has its Tactician seats moved up once, on load (`sanitizeSettings`).
+   * Revision 3 put a real beginner (the Novice) where the Random bot was the
+   * easy opponent: a saved Random seat moves to it once.
    */
   readonly bots?: typeof BOTS_REVISION;
 }
 
-export const BOTS_REVISION = 2;
+export const BOTS_REVISION = 3;
 
 /** Interface density (3.1 redesign): how much the table explains. Independent of bot strength. */
 export type Density = 'learn' | 'play' | 'expert';
@@ -404,6 +407,7 @@ function isValidHandShape(x: unknown): boolean {
 const SEAT_STRATEGIES: ReadonlySet<string> = new Set<SeatStrategyId>([
   'human',
   'random',
+  'novice',
   'saboteur',
   'tactician',
   'specialist',
@@ -430,10 +434,12 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
   // would never move up again (`withGameSwitch` follows the recommendation), so
   // it moves once here. A deliberate Random, Saboteur or Specialist is kept,
   // and so is a Tactician at Bridge, which was never Bridge's own choice.
-  const seats =
-    x.bots === BOTS_REVISION
-      ? savedSeats
-      : (savedSeats.map((s) => (s === 'tactician' && RECOMMENDED_BOT[gameId] === 'forecaster' ? 'forecaster' : s)) as unknown as SettingsSnapshot['seats']);
+  // A save from before revision 3 chose Random as the easy opponent: the
+  // Novice is that level now, and Random is no longer offered.
+  const met = typeof x.bots === 'number' ? x.bots : 1;
+  const seats = savedSeats.map((s) =>
+    met < 2 && s === 'tactician' && RECOMMENDED_BOT[gameId] === 'forecaster' ? 'forecaster' : met < 3 && s === 'random' ? 'novice' : s,
+  ) as unknown as SettingsSnapshot['seats'];
   const botSpeed: BotSpeed =
     typeof merged.botSpeed === 'string' && merged.botSpeed in BOT_SPEED_MS
       ? (merged.botSpeed as BotSpeed)

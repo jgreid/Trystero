@@ -14,7 +14,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
-type Seat = 'human' | 'random' | 'tactician';
+type Seat = 'human' | 'random' | 'novice' | 'tactician';
 
 interface LocalSetup {
   /** Partial SettingsSnapshot; persistence.sanitizeSettings fills the rest. */
@@ -37,8 +37,8 @@ async function startLocal(page: Page, setup: LocalSetup = {}): Promise<void> {
     if (window.sessionStorage.getItem('pw-seeded') !== null) return;
     window.localStorage.clear();
     if (s !== null) {
-      // `bots: 2`: a save that has met 4.0's bots, so a seeded Tactician seat stays one.
-      window.localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: { bots: 2, ...s } }));
+      // `bots: 3`: a save that has met the current bots, so a seeded Tactician or Random seat stays one.
+      window.localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: { bots: 3, ...s } }));
     }
     window.sessionStorage.setItem('pw-seeded', '1');
   }, Object.keys(settings).length > 0 ? settings : null);
@@ -149,10 +149,10 @@ test('settings round-trip: theme, bot speed, a seat strategy and the target surv
 
   // Game tab (the default): game at 5 instead of Whist's default 7.
   await settings.getByRole('button', { name: /^5$/ }).click();
-  // Bots tab: slow bots, and West becomes a Random bot.
+  // Bots tab: slow bots, and West becomes the novice.
   await settings.getByRole('button', { name: /^bots$/i }).click();
   await settings.getByRole('button', { name: /^slow$/i }).click();
-  await settings.getByLabel('West', { exact: true }).selectOption('random');
+  await settings.getByLabel('West', { exact: true }).selectOption('novice');
   // Visual tab: the light theme applies at once.
   await settings.getByRole('button', { name: /^visual$/i }).click();
   await settings.getByRole('button', { name: /^light$/i }).click();
@@ -165,7 +165,7 @@ test('settings round-trip: theme, bot speed, a seat strategy and the target surv
     theme: 'light',
     botSpeed: 'slow',
     targetScore: 5,
-    seats: ['human', 'random', 'forecaster', 'forecaster'],
+    seats: ['human', 'novice', 'forecaster', 'forecaster'],
   };
   await expect.poll(() => storedSettings(page)).toMatchObject(saved);
 
@@ -184,7 +184,7 @@ test('settings round-trip: theme, bot speed, a seat strategy and the target surv
   await page.getByRole('button', { name: /^settings$/i }).click();
   await expect(settings).toBeVisible({ timeout: 10_000 });
   await settings.getByRole('button', { name: /^bots$/i }).click();
-  await expect(settings.getByLabel('West', { exact: true })).toHaveValue('random');
+  await expect(settings.getByLabel('West', { exact: true })).toHaveValue('novice');
   await expect(settings.getByLabel('North', { exact: true })).toHaveValue('forecaster');
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);

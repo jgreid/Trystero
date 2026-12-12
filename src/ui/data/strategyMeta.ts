@@ -22,6 +22,13 @@ export const STRATEGY_META: Readonly<Record<string, StrategyMeta>> = {
     short: 'Rand',
     description: 'Picks a random legal card. Baseline for comparison.',
   },
+  novice: {
+    id: 'novice',
+    name: 'Novice',
+    short: 'Nov',
+    description:
+      'Novice. Knows the rules and plays one trick at a time: wins with its best card, counts nothing, bids hopefully.',
+  },
   saboteur: {
     id: 'saboteur',
     name: 'Saboteur',

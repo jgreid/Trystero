@@ -45,6 +45,14 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   shooter. `bench/moon-probe.ts` and `bench/moon-plan.ts` are the pattern for
   checking another one: a seat that tries the play, the same deals without
   it, and what it was worth.
+- **The standard bot is barely ahead of a beginner in several games.** The
+  Novice's first build (lead high, win when you can, otherwise the lowest
+  card; no mistakes on purpose) was not detectably worse than the Tactician
+  in a dozen games and scored more in Hearts, Wizard and two Whist variants
+  (`lab/bot-experiments.md`, 2026-12-12). The Novice was then given real
+  beginner's mistakes; the Tactician was not made better. Still open: in
+  Wizard the Novice outscores it, and in Ninety-Nine it is not shown to be
+  ahead. The expert (Forecaster) is the bot tables seat and beats both.
 - **Temperament is one dial in two games, at local tables only.** A
   regular's name draws its nerve (`bots/temperament.ts`), which shades the
   planned moon in Hearts (`bots/moon.ts`) and the misère bid in Five Hundred
