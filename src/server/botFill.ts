@@ -22,8 +22,10 @@
 // the `ws` package (MatchRoom imports it directly, not via server/index.ts).
 
 import type { GameDef, PRNG } from '../core/types.js';
-import type { BotStrategy } from '../bots/types.js';
+import { withTemperament, type BotStrategy } from '../bots/types.js';
+import { regularFor } from '../bots/regulars.js';
 import { tacticianBot } from '../bots/tactician.js';
+import { temperamentOf } from '../bots/temperament.js';
 import { mulberry32 } from '../modules/prng.js';
 import type { ClientMessage, PlayerId } from '../wire/types.js';
 import type { InProcessServer } from './InProcessServer.js';
@@ -93,6 +95,8 @@ export interface BotFillHandle {
 
 export interface PacedBotClientOptions {
   readonly playerId: PlayerId;
+  /** The name the bot joins under (bot fill names its bots; a stand-in keeps its player's). */
+  readonly name?: string;
   readonly strategy: BotStrategy;
   readonly rng: PRNG;
   readonly def: GameDef;
@@ -153,6 +157,7 @@ export function pacedBotClient(server: InProcessServer, opts: PacedBotClientOpti
     send,
     rng: opts.rng,
     def: opts.def,
+    ...(opts.name !== undefined ? { name: opts.name } : {}),
     // A strategy that throws plays the fallback move and is reported here.
     ...(opts.onError ? { onBotError: (err: unknown) => opts.onError?.(err, opts.playerId) } : {}),
   });
@@ -201,11 +206,28 @@ export function fillSeatsWithBots(
 
   const resume = opts.resume ?? null;
   const botIds: readonly PlayerId[] = resume ?? opts.ids ?? mintBotIds(opts.count, opts.seed);
+  // Each bot is one of the regulars (bots/regulars.ts), drawn from its id,
+  // and plays with the temperament that name has at every table
+  // (bots/temperament.ts). The name rides to the screens as the seat's
+  // display name. No two seats share a name: the names already at the table
+  // are taken. A bot that resumes keeps the name the server holds for its
+  // seat; one seated before bots had names has none, so it plays even.
+  const taken = new Set<string>();
+  for (const n of server.seatNames()) if (n !== null) taken.add(n);
   for (let i = 0; i < botIds.length; i++) {
     const botId = botIds[i]!;
+    let name: string | undefined;
+    if (resume !== null) {
+      const seat = server.seatOf(botId);
+      name = (seat !== undefined ? server.seatNames()[seat] : null) ?? undefined;
+    } else {
+      name = regularFor(botId, taken);
+      taken.add(name);
+    }
     const paced = pacedBotClient(server, {
       playerId: botId,
-      strategy,
+      ...(name !== undefined ? { name } : {}),
+      strategy: name !== undefined ? withTemperament(strategy, temperamentOf(name)) : strategy,
       rng: mulberry32((opts.seed ^ ((i + 1) * 0x9e3779b9)) >>> 0),
       def: opts.def,
       moveDelayMs,

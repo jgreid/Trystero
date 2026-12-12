@@ -11,6 +11,19 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The regulars sit down at a friends' table too.** A bot the server seats
+  to fill a chair is now one of the house regulars (`bots/regulars.ts`, where
+  the name pool moved from the interface; `regularFor(id)` draws the same
+  name for the same bot at every restart of its room), joins under that name,
+  and plays with the temperament the name has everywhere
+  (`server/botFill.ts`). The name reaches every screen in `seatNames`, which
+  was `null` for a bot: the screens used to make up the bot's name from the
+  room's address, each for itself. No wire version change (the field and its
+  type are as they were; a client already shows a seat's name when it has
+  one). A stand-in for a player who is away keeps that player's name and the
+  even temperament. Tests: `tests/server/seatNames.test.ts` (fill bots are
+  named, each differently, as their ids draw), `tests/temperament.test.ts`
+  (each fill bot decides with its name's temperament).
 - **A real novice.** The easy opponent was a bot that played at random: it
   taught a new player nothing and lost in ways nobody could read. The Novice
   (`bots/novice.ts`) is a beginner who knows the rules and a few habits and
@@ -44,7 +57,7 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   never changes what a bot is able to do, only which of the plays worth
   making it prefers. A table opened from a seed and a guided hand keep the
   even temperament (the seed must replay the same game; the lesson's deal
-  was chosen for it), and so do the bots at a friends' table for now.
+  was chosen for it).
   Tests: `tests/temperament.test.ts` (the draw is fixed, spread over every
   level, and the bot worker plays a named seat with its temperament: a bold
   name bids a misère that an unnamed or a cautious one leaves alone).

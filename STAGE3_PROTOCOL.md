@@ -537,7 +537,12 @@ public — spectators get it too. It never carries ids or hands:
 
 `seatNames` (on `welcome` and `state`, beside `presence`) is the display name
 each seated player gave on `join` or `rejoin`, or `null` for an unnamed
-human, a bot and an empty seat. Public, spectators included; never an id.
+human and an empty seat. A bot the server seats to fill a chair
+(`fillSeatsWithBots`) joins under the name of one of the house regulars
+(`src/bots/regulars.ts`, drawn from its id), so every screen reads the same
+name over it; a bot seated by a server that names none (or before this was
+added) is `null`, and a client gives it a name of its own. Public,
+spectators included; never an id.
 The server sanitizes a name before keeping it (`sanitizeDisplayName` in
 `src/wire/displayName.ts`: control and format characters stripped, whitespace
 collapsed, trimmed, capped at 64; an empty result is "no name"), keeps it for
