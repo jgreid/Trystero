@@ -103,8 +103,8 @@ export function GoalBar({ line, trick, compact = false, won, tricks = 0, sides =
               : { border: '1px solid var(--t-border-mid)', color: 'var(--t-text-2)' }
           }
         >
-          {/* A phone names who is to move; the lit seat and the phase say what the move is. */}
-          {yourTurn || !/ to \w+$/.test(turn) ? turn : <>{turn.slice(0, turn.lastIndexOf(' to '))}<span className="t-hide-phone">{turn.slice(turn.lastIndexOf(' to '))}</span></>}
+          {/* A phone, and any screen short of room, names who is to move; the lit seat and the phase say what the move is. */}
+          {yourTurn || !/ to \w+$/.test(turn) ? turn : <>{turn.slice(0, turn.lastIndexOf(' to '))}<span className="t-hide-phone t-turn-verb">{turn.slice(turn.lastIndexOf(' to '))}</span></>}
         </div>
       )}
     </div>

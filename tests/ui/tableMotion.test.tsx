@@ -68,7 +68,7 @@ describe('the your-turn tick', () => {
     render(
       <VisualTab theme="night" reducedMotion={false} onChangeTheme={noop} onChangeReducedMotion={noop} density="play" onChangeDensity={noop} cardPlay="auto" onChangeCardPlay={noop} look="parlor" onChangeLook={noop} sound={false} onChangeSound={noop} />,
     );
-    const toggle = screen.getByRole('switch', { name: /tick when it is your turn/i });
+    const toggle = screen.getByRole('switch', { name: /soft tick at your turn/i });
     expect(toggle.getAttribute('aria-checked')).toBe('false');
   });
 });

@@ -187,3 +187,13 @@ html[data-look='compass'] .t-turn { border-radius: 0; box-shadow: none; border-w
   /* Its buttons stay in reach however long the scores above them run. */
   .t-sum .t-sum-go { position: sticky; bottom: -6px; padding-block: 4px; background: var(--t-modal-bg); }
 }
+
+/* The goal bar keeps its height from turn to turn. Another seat's turn is its name alone until the
+   screen is wide (the lit seat says the rest), and the bar of tricks narrows its cells before it
+   drops to a line of its own: a bar that changes height moves the whole table under the eye. */
+@media (min-width: 768px) and (min-height: 520px) {
+  .t-goal-main > div:has(> .t-tug) { flex-wrap: nowrap; & > h2 { flex: none; } }
+}
+@media (max-width: 1499.98px) { .t-turn-verb { display: none; } }
+/* A number bid is the decision, so on a tablet and a desktop its buttons are as big as a thumb. */
+@media (min-width: 768px) and (min-height: 520px) { .t-bid-n { height: 3.5rem; min-width: 4rem !important; font-size: 1.875rem; font-weight: 700; } }

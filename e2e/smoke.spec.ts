@@ -79,7 +79,7 @@ test('a table look chosen in Settings restyles the table and is kept', async ({ 
   await page.getByRole('button', { name: /^settings$/i }).click();
   const settings = page.getByRole('dialog');
   await settings.getByRole('button', { name: /^visual$/i }).click();
-  await settings.getByRole('button', { name: 'Theatre' }).click();
+  await settings.getByRole('button', { name: 'London' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-look', 'theatre');
   await page.keyboard.press('Escape');
   await expect(log).toBeHidden();
@@ -105,7 +105,7 @@ test('a table look shows in a narrow window, and on the Settings dialog itself',
   await page.getByRole('button', { name: /^settings$/i }).click();
   const settings = page.getByRole('dialog');
   await settings.getByRole('button', { name: /^visual$/i }).click();
-  await settings.getByRole('button', { name: 'Compass' }).click();
+  await settings.getByRole('button', { name: 'Berlin' }).click();
   await expect.poll(() => rule(settings)).toBe('3px');
   await page.keyboard.press('Escape');
   expect(await ground(goal)).toBe('rgb(17, 17, 17)');

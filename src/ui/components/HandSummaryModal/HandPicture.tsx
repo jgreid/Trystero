@@ -72,9 +72,6 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
         <div className="mb-3" role="img" aria-label={`You${def.partnerships ? 'r side' : ''} won ${won} of ${tricks.length} tricks`}>
           <div className="mb-1 flex items-baseline justify-between text-sm" style={{ color: 'var(--t-text-2)' }}>
             <span>{race.unit === 'points' ? 'Points taken, trick by trick' : 'Trick by trick'}</span>
-            <span>
-              <strong className="text-xl" style={{ color: 'var(--t-gold-bright)' }}>{won}</strong> of {tricks.length}
-            </span>
           </div>
           <div className="mt-4 flex">
             <div className="min-w-0 flex-1">
@@ -95,8 +92,9 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
                   />
                 ))}
               </svg>
-              {(sameNeed ? needs.slice(0, 1) : needs).map((l, k) => (
-                <span key={k} className="absolute left-0 text-xs leading-none" style={{ top: `calc(${pct(l.need!)}% - 1.1em)`, color: sameNeed ? 'var(--t-text-2)' : tone(l.mine) }}>
+              {(sameNeed ? needs.slice(0, 1) : needs).map((l, k, all) => (
+                // Two needs: the higher is written over its line and the lower under its own, so near neighbours never share a line of type.
+                <span key={k} className="absolute left-0 text-xs leading-none" style={{ top: all.length === 2 && l.need! < all[1 - k]!.need! ? `calc(${pct(l.need!)}% + 0.25em)` : `calc(${pct(l.need!)}% - 1.1em)`, color: sameNeed ? 'var(--t-text-2)' : tone(l.mine) }}>
                   {sameNeed ? 'each side needs' : l.mine ? 'you need' : 'they need'} {l.need}
                 </span>
               ))}

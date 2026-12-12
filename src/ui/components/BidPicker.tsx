@@ -49,7 +49,7 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label, spoken }: BidP
               aria-label={`Bid ${v}${disabled ? ' (forbidden by hook rule)' : ''}`}
               className={[
                 // Big: the bid is the decision, so its buttons get the space (Jeff, 2026-12-11). The forbidden bid is struck out.
-                'inline-flex h-10 items-center justify-center rounded-md border px-3 text-2xl leading-none font-semibold transition-colors',
+                't-bid-n inline-flex h-10 items-center justify-center rounded-md border px-3 text-2xl leading-none font-semibold transition-colors',
                 disabled
                   ? 'cursor-not-allowed'
                   : 'cursor-pointer hover:bg-(--t-gold) hover:text-[#0a0e1a]',

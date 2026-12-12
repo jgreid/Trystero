@@ -25,8 +25,8 @@ export function SpadesBreakdown({ result, match, playerNames }: SpadesBreakdownP
 
   return (
     <div
-      className="mb-3 flex flex-col items-center gap-1 text-sm"
-      style={{ color: 'var(--t-gold-mid)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}
+      className="mb-3 flex flex-col gap-1 text-base leading-snug"
+      style={{ color: 'var(--t-text)', fontFamily: 'Outfit, sans-serif' }}
     >
       {/* Team 0 = seats 0 & 2, team 1 = seats 1 & 3: the only pairing supported. */}
       {CROSS_TABLE.map(([a, b], teamIdx) => {

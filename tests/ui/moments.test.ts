@@ -67,13 +67,13 @@ describe('raceLine', () => {
     const early = { ...input('cutthroatWhist'), match: { scores: [10, 5, 3, 2], target: 30 } };
     expect(raceLine(early)).toBeNull();
     const late = { ...input('cutthroatWhist'), match: { scores: [18, 25, 3, 2], target: 30 } };
-    expect(raceLine(late)).toBe('You need 12 · West needs 5');
-    expect(goalLine(late).details).toContain('You need 12 · West needs 5');
+    expect(raceLine(late)).toBe('You need 12 to win · West needs 5');
+    expect(goalLine(late).details).toContain('You need 12 to win · West needs 5');
   });
 
   it('low score wins: says where it ends; partnerships race as sides; boards count down', () => {
     expect(raceLine({ ...input('hearts'), match: { scores: [40, 80, 20, 10], target: 100 } })).toBe('Ends at 100 · West has 80');
-    expect(raceLine({ ...input('spades'), match: { scores: [400, 450, 400, 450], target: 500 } })).toBe("Your side needs 100 · West's side needs 50");
+    expect(raceLine({ ...input('spades'), match: { scores: [400, 450, 400, 450], target: 500 } })).toBe("Your side needs 100 to win · West's side needs 50");
     const teams = input('bridgeImps', { handNumber: 15 });
     expect(raceLine({ ...teams, match: { scores: [0, 0, 0, 0], target: 16 } })).toBe('2 boards left');
     expect(raceLine({ ...input('knockoutWhist'), match: { scores: [0, 0, 0, 0], target: 0 } })).toBeNull();

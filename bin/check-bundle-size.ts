@@ -54,7 +54,9 @@ const BUDGETS: readonly Budget[] = [
   // (the race bars on one line a side, the header's story beside the heading,
   // a word under a figure): 11. It is drawn the moment the dialog opens, so
   // it is not a chunk of its own.
-  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 11, description: 'Hand summary + score breakdowns (lazy)' },
+  // 11.26 with the match's end said from the player's chair (the record line,
+  // the hands a match took, the chime) on 2026-12-12: 11.5.
+  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 11.5, description: 'Hand summary + score breakdowns (lazy)' },
   // ~5.0 KB gz in CI; a deployed build inlines VITE_LOBBY_URL and keeps the
   // network tab's deployed branch, which put it 0.01 KB over a 5 KB budget and
   // failed the deploy of 2026-12-05. Budget what the deploy builds.

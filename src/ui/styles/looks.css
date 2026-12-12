@@ -27,10 +27,10 @@
    The colourway is the sheet's own (2026-12-11: "a more rational colorway ...
    the burgundy is weird"): navy ink, mimeograph purple for what is live (his pick), and red
    kept for the one thing that is red, hearts and diamonds. No felt, no
-   frames, no pills, no grid paper. */
+   frames, no pills. The player knows it as New York (4.2). */
 html[data-look='ledger'] {
-  --t-bg: #cfe4ec;
-  --t-modal-bg: #cfe4ec;
+  --t-bg: #e6f0f4;
+  --t-modal-bg: #e6f0f4;
   --t-modal-backdrop: rgba(15, 39, 71, 0.55);
   --t-panel: transparent;
   --t-panel-soft: transparent;
@@ -110,11 +110,21 @@ html[data-look='ledger'] {
      concept and reference to architectural draftsmanship"). Each is used for
      what it says on a drawing, not for how it looks. —— */
 
-  /* The grid: a faint drafting grid under the sheet, one square to the type's em. */
-  #root {
-    background-image: linear-gradient(rgba(15, 39, 71, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(15, 39, 71, 0.05) 1px, transparent 1px);
-    background-size: 1rem 1rem;
+  /* Graph paper (2026-12-12: "even more washed out ... a subtle graph paper or gridded/lined
+     look ... clearer where to look for what"). The ground is nearly white and the non-photo
+     blue is in the ruling: a fine square to the type's em and a heavier line every fifth, as
+     the paper is printed. The ruling lies under the drawing (the table and the hand); the
+     schedule beside it (scores, the auction, the tricks) and every dialog are on plain paper,
+     so the grid itself says which part of the sheet is the plan and which is the figures. */
+  .t-shell {
+    --rule: rgba(64, 150, 186, 0.17);
+    --rule-5: rgba(64, 150, 186, 0.34);
+    background-image: linear-gradient(var(--rule-5) 1px, transparent 1px), linear-gradient(90deg, var(--rule-5) 1px, transparent 1px), linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px) !important;
+    background-size: 5rem 5rem, 5rem 5rem, 1rem 1rem, 1rem 1rem !important;
   }
+  .t-log { background: var(--t-bg) !important; }
+  /* Who won the match is the sheet's title, not a caption. */
+  .t-sum-head:not(.t-sum-story) { font-size: 1.7rem !important; font-weight: 700; }
 
   /* Lettering: names (the players, the project, the drawing) in a
      draughtsman's hand-lettered capitals. Anything that carries a figure, the

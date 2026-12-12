@@ -38,6 +38,9 @@ export type Theme = 'night' | 'light';
 /**
  * The table's look on a wide screen (docs/DESIGN_ETHOS.md): Parlor is the
  * standing table; Ledger, Compass and Theatre restyle it (styles/looks.css).
+ * The player knows them by city (4.2): Paris (parlor), New York (ledger),
+ * Berlin (compass), London (theatre). The ids are what a save holds, so they
+ * keep their first names.
  */
 export const LOOKS = ['parlor', 'ledger', 'compass', 'theatre'] as const;
 export type Look = (typeof LOOKS)[number];

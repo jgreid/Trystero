@@ -9,7 +9,7 @@
 
 import type { BiddingAgreements, GameDef } from '../core/types.js';
 import { formatScore } from './data/formatScore.js';
-import { recordAgainst, recordMatch, recordWords, rivalNames } from './data/rivals.js';
+import { matchRecord, ownRecord, recordAgainst, recordMatch, recordWords, rivalNames } from './data/rivals.js';
 import { namesForTable } from './data/names.js';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
@@ -581,6 +581,12 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     [def, hand, match],
   );
   const gameOver = finalizedMatch.winners !== null && finalizedMatch.winners.length > 0;
+  // "New to this game?" is a first-run prompt, so it leaves by itself: a player who has
+  // played a trick without answering keeps the table as it is (Settings → Visual changes it).
+  const firstTrickDone = hand.completedTricks.length > 0;
+  useEffect(() => {
+    if (density === null && firstTrickDone && tableSeats.includes('human')) setSettings(withDensity(settings, gameId, 'play'));
+  }, [density, firstTrickDone, tableSeats, settings, gameId, setSettings]);
   // The playtest thumbs on the summary: only with a Worker to send to, and
   // only when someone played (a bots-only table has no one to ask).
   const feedbackTo = observationMode ? null : feedbackEndpoint(effectiveLobbyUrl(settings.lobbyUrl));
@@ -1066,6 +1072,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           hand={hand}
           viewerSeat={viewerSeat}
           lesson={guiding}
+          sound={settings.sound === true}
+          record={gameOver && !observationMode && tableSeats.filter((s) => s === 'human').length === 1 ? recordWords(matchRecord(ownRecord(gameId), finalizedMatch.winners?.includes(viewerSeat) === true)) : null}
           {...(feedbackTo !== null && hand.phase.kind === 'scoring'
             ? {
                 feedback: {

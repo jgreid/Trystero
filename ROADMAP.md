@@ -78,7 +78,7 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## The table
 
-- The table looks (`docs/DESIGN_ETHOS.md`): a light Ledger and a dark Compass (they
+- The table looks (`docs/DESIGN_ETHOS.md`): a light New York and a dark Berlin (they
   own one palette each and ignore the Night/Light theme); card faces and backs
   of their own; a phone layout per look (a phone gets the style only).
 - **What a call would mean, on a touch screen.** The auction picker explains a

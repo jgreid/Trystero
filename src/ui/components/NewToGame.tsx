@@ -1,12 +1,13 @@
 // "New to this game?" (3.1 redesign, Jeff's decision): asked on a game's first run,
 // and the answer picks the table's density, Learn or Play. A banner over the
 // table rather than a dialog, so the first hand can start under it; Settings
-// → Visual changes it any time.
+// → Visual changes it any time. It is a first-run prompt (DESIGN_ETHOS rule 9):
+// unanswered, it leaves with the first trick, and the table stays as it is (App).
 
 import { Notice } from './AppShell.js';
 
 export function NewToGame({ gameName, onAnswer }: { readonly gameName: string; readonly onAnswer: (isNew: boolean) => void }) {
-  const button = 'min-h-11 rounded-full px-4 text-sm font-semibold';
+  const button = 'min-h-11 rounded-full px-2.5 text-sm font-semibold sm:px-4';
   return (
     <Notice tone="gold">
       <span style={{ color: 'var(--t-text)' }}>
