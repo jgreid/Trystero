@@ -634,6 +634,11 @@ html[data-look='tokyo'] {
 
 /* A name is not broken mid-word: where the seats are narrow, Berlin's and London's names step down a size. */
 @media (max-width: 1279.98px) { html[data-look='compass'] .t-pod .t-seat-name { font-size: 0.8rem !important; letter-spacing: 0 !important; } }
+/* Berlin on a tablet: a side seat's figures are set to fit the block ("BID: 2 · 2 TAKEN" was cut at its edge), and
+   the Take back slip stands at the right, clear of the player's own name at the left of the felt's foot. */
+@media (min-width: 1024px) and (max-width: 1279.98px) { html[data-look='compass'] :is(.t-felt-west, .t-felt-east) .t-pod { letter-spacing: 0; padding-inline: 6px !important; & .rounded-sm:not(.t-seat-chip) { font-size: 0.8rem !important; padding-inline: 4px !important; } } }
+@media (min-width: 1024px) and (max-width: 1099.98px) { html[data-look='compass'] :is(.t-felt-west, .t-felt-east) .t-pod .rounded-sm:not(.t-seat-chip) { font-size: 0.7rem !important; } }
+@media (min-width: 1024px) { html[data-look='compass'] .t-slip { left: auto; right: 0.5rem; } }
 @media (max-width: 767.98px) { html:is([data-look='compass'], [data-look='theatre']) .t-pod .t-seat-name { font-size: 0.85rem !important; letter-spacing: 0 !important; } }
 
 /* The layouts: a wide screen (a desktop, a tablet on its side). */
