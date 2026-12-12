@@ -1,8 +1,9 @@
-// Bot registry. Six bots: Random, Saboteur, Tactician, Specialist, and the two
-// search bots Forecaster (Monte-Carlo) and Strategist (IS-MCTS).
+// Bot registry. Seven bots: Random, Saboteur, Novice, Tactician, Specialist,
+// and the two search bots Forecaster (Monte-Carlo) and Strategist (IS-MCTS).
 
 import { randomBot, randomCall } from './random.js';
 import { tacticianBot } from './tactician.js';
+import { noviceBot } from './novice.js';
 import { saboteurBot } from './saboteur.js';
 import { specialistBot } from './specialist.js';
 import { forecasterBot } from './forecaster.js';
@@ -12,6 +13,7 @@ import type { BotStrategy } from './types.js';
 export const BOTS: Readonly<Record<string, BotStrategy>> = {
   random: randomBot,
   saboteur: saboteurBot,
+  novice: noviceBot,
   tactician: tacticianBot,
   specialist: specialistBot,
   forecaster: forecasterBot,
@@ -21,6 +23,7 @@ export const BOTS: Readonly<Record<string, BotStrategy>> = {
 export {
   randomBot,
   randomCall,
+  noviceBot,
   tacticianBot,
   saboteurBot,
   specialistBot,
