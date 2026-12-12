@@ -1,5 +1,7 @@
-// The Spades search-bot reward charges each bag its expected sandbag cost
-// (ROADMAP 5), so Forecaster / Strategist stop valuing an overtrick at +1.
+// The Spades search-bot reward: the side's margin over the other side, with
+// each bag charged its expected sandbag cost (ROADMAP 5), so Forecaster /
+// Strategist stop valuing an overtrick at +1 and have a reason to set the
+// other side's bid or nil.
 
 import { describe, expect, it } from 'vitest';
 import { spades } from '../src/games/index.js';
@@ -15,7 +17,7 @@ const S = (n: number): SeatIndex => n as SeatIndex;
 const perBag = SPADES_BAG_PENALTY / SPADES_BAG_THRESHOLD;
 
 describe('spadesSeatReward', () => {
-  it('is the hand score minus 10 per bag of the seat\'s team, and 0 before scoring', () => {
+  it('is the side\'s bag-charged score minus the other side\'s, and 0 before scoring', () => {
     const dealt = dealHand(spades, makeMatch(spades), mulberry32(2));
     expect(spadesSeatReward(dealt, S(0))).toBe(0);
     const s: HandState = playHand(spades, forecasterBot, 3);
@@ -23,12 +25,16 @@ describe('spadesSeatReward', () => {
     const bags = spadesHandBags(s);
     for (const seat of [0, 1, 2, 3] as const) {
       const team = seat % 2 === 0 ? 0 : 1;
-      expect(spadesSeatReward(s, seat)).toBe(s.phase.result.handScores[seat] - perBag * bags[team]);
+      const own = s.phase.result.handScores[seat] - perBag * bags[team];
+      const other = s.phase.result.handScores[S((seat + 1) % 4)] - perBag * bags[1 - team]!;
+      expect(spadesSeatReward(s, seat)).toBe(own - other);
+      // Zero-sum between the sides: what one side gains the other loses.
+      expect(spadesSeatReward(s, seat) + spadesSeatReward(s, S((seat + 1) % 4))).toBe(0);
     }
     expect(perBag).toBe(10);
   });
 
-  it('feeds terminalReward: a bag is worth −9 net to its team, and the reward stays in [0, scale]', () => {
+  it('feeds terminalReward: a bag is worth −9 net to its team, the other side\'s loss is this side\'s gain, and the reward stays in [0, scale]', () => {
     const scale = spades.botHints.mctsRewardScale;
     let sawBags = false;
     for (let seed = 1; seed <= 6; seed++) {
@@ -40,7 +46,9 @@ describe('spadesSeatReward', () => {
         expect(r).toBeGreaterThanOrEqual(0);
         expect(r).toBeLessThanOrEqual(scale);
         const team = seat % 2 === 0 ? 0 : 1;
-        expect(r).toBe(s.phase.result.handScores[seat] - perBag * bags[team] + spades.botHints.negativeScoreShift);
+        const own = s.phase.result.handScores[seat] - perBag * bags[team];
+        const other = s.phase.result.handScores[S((seat + 1) % 4)] - perBag * bags[1 - team]!;
+        expect(r).toBe(own - other + spades.botHints.negativeScoreShift);
         if (bags[team] > 0) sawBags = true;
       }
     }

@@ -1,6 +1,6 @@
 # Roadmap
 
-What is open after 4.0.0, grouped by kind and roughly in order of value within
+What is open after 4.1.0, grouped by kind and roughly in order of value within
 a group. Each item is scoped to ship as one pull request with its own tests and
 evidence (see "Evidence" in [`CLAUDE.md`](./CLAUDE.md)). The plan this file
 replaced, with the design notes for everything that shipped between 2.4.0 and
@@ -37,6 +37,14 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   there. In Bid Whist the Tactician's card play as bidder trails the
   Forecaster by more than a point a hand. `lab/bot-experiments.md` lists what
   has been tried.
+- **Special plays the bots still miss.** The Hearts Tactician knows nothing
+  of the jack of diamonds house rule (it neither chases the card nor guards
+  it; the search bots see it in the score). No bot plans a moon from the deal
+  or passes for one: the Tactician goes on only once half the points are its
+  own. Nobody plays to the match score in Hearts (the queen goes to whoever
+  wins the trick, not to the leader). `bench/moon-probe.ts` is the pattern
+  for checking another one: a scripted opponent who tries the play, and what
+  it was worth.
 - **Five Hundred: the misère declarer still plays by rule of thumb**, and the
   bidder judges a misère hand by a count of dangerous cards. The defenders
   solve it (`src/bots/misereDefence.ts`); against a hidden hand they beat

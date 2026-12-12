@@ -153,6 +153,7 @@ export const blackMaria: GameDef = {
     tacticianStyle: 'pointAvoidance',
     recommended: 'forecaster',
     cardPenalty: (card, state) => blackMariaPenalty(card, state.houseRules),
+    takeAllPays: (state) => state.houseRules?.[SHOOT_THE_MOON] === true,
   },
 
   rulesText:

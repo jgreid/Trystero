@@ -44,6 +44,7 @@ import type {
 import { STANDARD_RANKING, STANDARD_SUITS, isStandardSuit, partnerOf } from '../core/types.js';
 import { BOWER_RANKING, trumpCountIf } from '../modules/bowers.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
+import { moonCard, moonDefenceCard } from './moon.js';
 import { penaltyAvoidanceCard, penaltyAvoidancePass } from './penaltyAvoidance.js';
 import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, misereDefence, pinochleCall, pinochleCard, pinochlePass, pinochleTrumpCall, pitchCall, pitchCard, prepareBotKits } from './botKits.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
@@ -319,9 +320,14 @@ function heuristicCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_OPTIONS
       return ssLookaheadCard(def, state, seat, ctx.rng);
     case 'trickMaximize':
       return trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, rankingOf(def, state));
-    case 'pointAvoidance':
+    case 'pointAvoidance': {
+      // Where the moon pays, it comes first: stop a seat that is shooting, or finish our own (bots/moon.ts).
+      const hint = def.botHints.cardPenalty;
+      const moon = def.botHints.takeAllPays?.(state) ? moonCard(state, seat, legal, hint ? (c) => hint(c, state) : heartsPointsOf) : null;
+      if (moon) return moon;
       // A game with its own penalty table (Black Maria) plays by it.
-      return def.botHints.cardPenalty ? penaltyAvoidanceCard(ctx, legal) : pointAvoidanceChoose(state, seat, legal);
+      return hint ? penaltyAvoidanceCard(ctx, legal) : pointAvoidanceChoose(state, seat, legal);
+    }
     case 'pitch':
       return pitchCard(ctx, legal);
     case 'pinochle':
@@ -612,6 +618,20 @@ export function tacticianTrumpCall(ctx: BotContext): TrumpCall {
 export function tacticianPlayoutCard(ctx: BotContext): Card {
   if (ctx.def.botHints.tacticianStyle === 'suitPointsSecond') return ssHeuristicCard(ctx.def, ctx.state, ctx.seat);
   return heuristicCard(ctx);
+}
+
+/**
+ * A card the Tactician plays by a rule the search bots' play-outs cannot
+ * judge, or null. The play-outs seat a Tactician in every chair, and a
+ * Tactician goes for the moon only once half the points are its own; a
+ * person at the table may have been going for it from the deal. So the card
+ * that stops a seat alone on the points stands, whatever the play-outs say.
+ */
+export function tacticianStandingCard(ctx: BotContext): Card | null {
+  const { state, def, seat } = ctx;
+  if (def.botHints.tacticianStyle !== 'pointAvoidance' || !def.botHints.takeAllPays?.(state)) return null;
+  const hint = def.botHints.cardPenalty;
+  return moonDefenceCard(state, seat, def.legalMoves(state, seat), hint ? (c) => hint(c, state) : heartsPointsOf);
 }
 
 /** A Tactician with `opts` (the bench compares partner-aware against not). */

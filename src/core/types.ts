@@ -1272,6 +1272,13 @@ export interface BotHints {
    * (bots/penaltyAvoidance.ts) instead of assuming Hearts' queen and hearts.
    */
   readonly cardPenalty?: (card: Card, state: HandState) => number;
+  /**
+   * A point-avoidance game where taking every penalty card in a hand pays
+   * this hand (Hearts' moon; Black Maria's house rule). When it answers true
+   * the heuristic bots stop feeding a seat that holds every point so far, and
+   * go on themselves when most of the points are already theirs (bots/moon.ts).
+   */
+  readonly takeAllPays?: (state: HandState) => boolean;
 }
 
 // ─── PRNG ───────────────────────────────────────────────────────────────────
