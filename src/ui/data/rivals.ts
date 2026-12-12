@@ -84,6 +84,9 @@ export function recordAgainst(name: string, gameId?: GameId): Record3 {
   );
 }
 
+/** A record with one more decided match on it: what the match-end screen shows before the match is filed. */
+export const matchRecord = (r: Record3, won: boolean): Record3 => (won ? { ...r, wins: r.wins + 1 } : { ...r, losses: r.losses + 1 });
+
 export interface FinishedMatch {
   readonly gameId: GameId;
   readonly def: GameDef;

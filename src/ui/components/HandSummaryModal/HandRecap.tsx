@@ -52,7 +52,9 @@ export function HandRecap({
         aria-label={`All ${['three', 'four', 'five', 'six'][players - 3]} hands as dealt`}
         className={`${players === 4 ? 't-sum-compass ' : ''}mt-1 grid gap-x-2 gap-y-1`}
         style={{
-          gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)',
+          // Each column as wide as its hands: a long name or a long suit keeps its line, and the spare width goes between the columns.
+          gridTemplateColumns: 'repeat(3, minmax(0, auto))',
+          justifyContent: 'space-between',
           // North over South in the middle, West and East beside them: a compass two hands tall, not three.
           gridTemplateAreas: players === 3 ? "'w s e'" : players === 4 ? "'w n e' 'w s e'" : players === 5 ? "'nw . ne' 'w s e'" : "'nw n ne' 'w s e'",
           alignItems: 'center',

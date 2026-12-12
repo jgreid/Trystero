@@ -379,8 +379,9 @@ test('hand summary: Continue deals hand 2', async ({ page }) => {
   const summary = handSummary(page);
   await expect(summary).toBeVisible({ timeout: 120_000 });
   await expect(summary).toHaveAccessibleName('Hand complete');
-  await expect(summary.getByText(/^hand complete$/i)).toBeVisible();
-  await expect(summary.getByText('The hand is scored')).toBeVisible();
+  // The heading is the hand's own story, under which hand it was.
+  await expect(summary.getByText(/^hand 1$/i)).toBeVisible();
+  await expect(summary.locator('.t-sum-story')).toHaveText(/\w/);
 
   await summary.getByRole('button', { name: /^next hand$/i }).click();
   await expect(summary).toHaveCount(0);
@@ -403,7 +404,7 @@ test('match end: a one-point match ends after the first hand and names the winne
   await expect(summary).toBeVisible({ timeout: 120_000 });
   // A Whist hand always gives one side at least one odd trick: target 1 is hit.
   await expect(summary).toHaveAccessibleName('Match complete');
-  await expect(summary.getByText(/^match complete$/i)).toBeVisible();
+  await expect(summary.getByText(/^match complete in 1 hand$/i)).toBeVisible();
 
   const heading = summary.getByText(/ (?:wins|win|tie)$/);
   await expect(heading).toBeVisible();
@@ -412,11 +413,10 @@ test('match end: a one-point match ends after the first hand and names the winne
   const named = /^(.+?) (?:wins|win|tie)$/.exec(text);
   expect(named, `winner heading: "${text}"`).not.toBeNull();
   // Every name in the heading is one of the four players at the table.
-  // (The seat header is the summary's first five-column row: a blank cell,
-  // then the four names; textContent, since the header is CSS-uppercased.)
-  const players = (await summary.locator('div.grid-cols-5').first().locator('> div').allTextContents())
-    .map((t) => t.trim())
-    .filter((t) => t !== '');
+  // (Whist's summary has no table of figures, so no row of names: the four
+  // hands of the recap are each labelled "<name>'s hand: 13 cards".)
+  const players = (await summary.getByRole('group', { name: /'s hand: \d+ cards$/ }).evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? '')))
+    .map((t) => t.replace(/'s hand: \d+ cards$/, ''));
   expect(players).toHaveLength(4);
   // Whist is a partnership game: "A and B win".
   for (const name of named![1]!.split(/, | and /)) {

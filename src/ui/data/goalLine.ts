@@ -93,7 +93,8 @@ export function raceLine(input: GoalInput): string | null {
     const part = (n: number, who: string) => (n === 0 ? `${who} can go out on a made bid` : `${who} needs ${n}`);
     return `${part(mine, 'Your side')} · ${part(theirs, rivalName)}`;
   }
-  return `${partner !== null ? 'Your side needs' : 'You need'} ${mine} · ${rivalName} needs ${theirs}`;
+  // "to win": the hand's own sentence counts tricks ("need 7 to score"), and this one counts the match.
+  return `${partner !== null ? 'Your side needs' : 'You need'} ${mine} to win · ${rivalName} needs ${theirs}`;
 }
 
 /** Games where each player bids the exact number of tricks they will take. */

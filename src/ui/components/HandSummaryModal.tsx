@@ -25,7 +25,9 @@ import { NinetyNineBreakdown } from './HandSummaryModal/NinetyNineBreakdown.js';
 import { playingSeats } from '../../core/types.js';
 import { SpadesBreakdown } from './HandSummaryModal/SpadesBreakdown.js';
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
+import { useEffect } from 'react';
 import { useDialog } from '../hooks/useDialog.js';
+import { handNoun } from '../data/handNoun.js';
 import { handStory } from '../data/handStory.js';
 import { FeedbackPrompt, type FeedbackContext } from './FeedbackPrompt.js';
 
@@ -49,6 +51,10 @@ export interface HandSummaryModalProps {
   readonly feedback?: { readonly endpoint: string; readonly context: FeedbackContext };
   /** The hand was a guided one (4.0): say how it was scored. */
   readonly lesson?: boolean;
+  /** At the end of a match: the player's record at this game with this match counted ("3 wins, 2 losses"). */
+  readonly record?: string | null;
+  /** The player has the table's sound on: a won match is rung in. */
+  readonly sound?: boolean;
 }
 
 export function HandSummaryModal({
@@ -66,6 +72,8 @@ export function HandSummaryModal({
   viewerSeat = 0,
   feedback,
   lesson = false,
+  record = null,
+  sound = false,
 }: HandSummaryModalProps) {
   const def = sized ?? GAMES[gameId];
   // Esc is the Continue button (E8: every dialog traps focus and closes on Esc).
@@ -74,9 +82,18 @@ export function HandSummaryModal({
   const seats = playingSeats(def);
   // 3.1 redesign "moments": one sentence about the turning point, above the numbers.
   const story = hand ? handStory({ gameId, def: def, hand, viewerSeat, playerNames, match }) : null;
-  const heading = gameOver
-    ? formatWinnerHeading(winnerSeats, playerNames, def.partnerships)
-    : 'The hand is scored';
+  // The result from the player's chair. A hand's heading is its turning point (the story), so
+  // nothing says "the hand is scored" over a sentence that says how; a match names who won it,
+  // in gold only when that is the viewer's side (gold is for what is yours and live).
+  const won = winnerSeats?.includes(viewerSeat) === true;
+  const heading = gameOver ? formatWinnerHeading(winnerSeats, playerNames, def.partnerships) : (story ?? 'The hand is scored');
+  const noun = handNoun(def) === 'board' ? 'Board' : 'Hand';
+  const label = gameOver
+    ? `Match complete${hand ? ` in ${hand.handNumber} ${noun.toLowerCase()}${hand.handNumber === 1 ? '' : 's'}` : ''}`
+    : hand ? `${noun} ${hand.handNumber}` : 'Hand complete';
+  useEffect(() => {
+    if (gameOver && won && sound) void import('../data/tick.js').then((m) => m.chime());
+  }, [gameOver, won, sound]);
 
   return (
     <div
@@ -104,29 +121,24 @@ export function HandSummaryModal({
           style={{ borderColor: 'var(--t-border-mid)' }}
         >
           <div>
-            <div
-              className={`text-xs font-semibold${gameOver ? '' : ' t-sum-label'}`}
-              style={{
-                color: 'var(--t-text-muted)',
-                fontFamily: 'Outfit, sans-serif',
-              }}
-            >
-              {gameOver ? 'Match complete' : 'Hand complete'}
+            <div className={`text-sm font-semibold${gameOver ? '' : ' t-sum-label'}`} style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+              {label}
             </div>
             <div
-              className={gameOver ? 'text-3xl leading-tight' : 'text-2xl leading-tight'}
+              className={gameOver ? 't-sum-head text-3xl leading-tight' : 't-sum-head t-sum-story'}
               style={{
-                color: gameOver ? 'var(--t-gold-bright)' : 'var(--t-text)',
-                fontFamily: 'Cormorant Garamond, serif',
-                fontStyle: 'italic',
+                color: gameOver ? (won ? 'var(--t-gold-bright)' : 'var(--t-text)') : 'var(--t-gold-bright)',
+                fontFamily: gameOver ? 'Cormorant Garamond, serif' : 'Outfit, sans-serif',
+                ...(gameOver ? { fontStyle: 'italic' } : { fontWeight: 600 }),
               }}
             >
               {heading}
             </div>
           </div>
-          {story && (
-            <p className="m-0 min-w-0 flex-1 basis-80 text-base leading-snug sm:text-lg sm:leading-snug" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
+          {gameOver && (story !== null || record !== null) && (
+            <p className="m-0 min-w-0 flex-1 basis-80 text-base leading-snug sm:text-lg sm:leading-snug" style={{ color: 'var(--t-text)', fontFamily: 'Outfit, sans-serif' }}>
               {story}
+              {record !== null && <span className="block" style={{ color: 'var(--t-text-2)' }}>Your record at {def.name}: {record}.</span>}
             </p>
           )}
         </div>
@@ -140,7 +152,8 @@ export function HandSummaryModal({
         <HandPicture def={def} result={result} match={match} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
 
         <div>
-        {gameId !== 'fiveHundred' && <SeatHeader playerNames={playerNames} seats={seats} />}
+        {/* A row of names heads a table of figures; where the race bars say it all (Whist, Euchre) there is no table to head. */}
+        {gameId !== 'fiveHundred' && (BREAKDOWN.has(gameId) || !hasRace(def, match)) && <SeatHeader playerNames={playerNames} seats={seats} />}
 
         {gameId === 'sloppySeconds' && <SuitsBreakdown result={result} />}
         {(gameId === 'ohHell' || gameId === 'contractWhist') && <BidTookRows result={result} seats={seats} />}
@@ -222,6 +235,9 @@ export function HandSummaryModal({
   );
 }
 
+/** The games whose summary has rows of its own under the seats' names. */
+const BREAKDOWN: ReadonlySet<GameId> = new Set<GameId>(['sloppySeconds', 'ohHell', 'contractWhist', 'wizard', 'romanianWhist', 'hearts', 'blackMaria', 'ninetyNine']);
+
 function formatWinnerHeading(
   winnerSeats: readonly number[] | null,
   names: readonly [string, string, string, string],
@@ -243,6 +259,6 @@ function formatWinnerHeading(
     // the human sat elsewhere ("Slothrop win" / "You wins").
     return names[seat] === 'You' ? 'You win' : `${names[seat]} wins`;
   }
-  const tied = winnerSeats.map((s) => names[s]).join(', ');
-  return `${tied} tie`;
+  const tied = winnerSeats.map((s) => names[s]);
+  return `${tied.slice(0, -1).join(', ')} and ${tied[tied.length - 1]} tie`;
 }

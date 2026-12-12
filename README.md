@@ -436,7 +436,7 @@ state, and the accessibility and theming conventions. In short:
   `data/coach.ts` and `data/lessons.ts`, the deals in `data/lessonDeals.ts`,
   re-found with `npx tsx bin/find-lesson-deals.ts`).
 - **Beginner / Normal / Expert** per game; night and light themes and three more
-  looks (Ledger, Compass, Theatre) in Settings → Visual.
+  looks (New York, Berlin, London; Paris is the standing one) in Settings → Visual.
 - **Pass-and-play:** any seats can be human; a curtain hides the device
   between two players' turns.
 - **Watching the bots** (no human seat): pause and step, runs of 10 to 1,000

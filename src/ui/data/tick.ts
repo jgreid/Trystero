@@ -1,6 +1,7 @@
-// The one sound the table makes: a short, soft tick when the turn comes to
-// the player. Off unless they turn it on (Settings → Visual), and fetched only
-// then. Two quick sine partials with a fast decay: a tap on wood, not a beep.
+// The table's two sounds, both off unless the player turns sound on (Settings
+// → Visual) and fetched only then: a short, soft tick when the turn comes to
+// them (two quick sine partials with a fast decay: a tap on wood, not a beep),
+// and three rising notes when they win a match.
 
 let ctx: AudioContext | undefined;
 
@@ -25,5 +26,30 @@ export function tick(): void {
     }
   } catch {
     // No audio here (an old browser, a blocked context): the table is silent, as it is by default.
+  }
+}
+
+/** A won match: three soft notes going up (a major triad), under a second in all. */
+export function chime(): void {
+  try {
+    ctx ??= new AudioContext();
+    void ctx.resume();
+    const t = ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach((hz, i) => {
+      const at = t + i * 0.14;
+      const g = ctx!.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.14, at + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.5);
+      g.connect(ctx!.destination);
+      const o = ctx!.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(hz, at);
+      o.connect(g);
+      o.start(at);
+      o.stop(at + 0.55);
+    });
+  } catch {
+    // Silent, as above.
   }
 }

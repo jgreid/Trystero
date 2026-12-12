@@ -92,6 +92,14 @@ baroque, and it belongs in the words, not in ornament:
 The Bauhaus sets the structure and Pynchon sets the voice. Where they pull
 apart, structure wins on the table and voice wins in the words.
 
+## The looks are cities (2026-12-12)
+
+The player picks a look by its city: **Paris** (the Parlor, Art Deco by
+night), **New York** (the Ledger, a drafting sheet), **Berlin** (the Compass,
+Bauhaus) and **London** (the Theatre, baize and brass). The older names are
+the ids a save holds (`parlor`, `ledger`, `compass`, `theatre`) and the names
+this document and the stylesheets use for them.
+
 ## The rules
 
 1. One screen. On a wide screen the table never scrolls. The felt takes
@@ -141,9 +149,18 @@ movements only (`styles/play.css`, `HandFan`, `Table`):
 - a finished trick goes to the seat that won it.
 
 Each is under 300 ms and all are instant under reduced motion. Nothing is
-dealt in a sweep, no score bar grows, no seat pulses. The table makes one
-sound, a soft tick when the turn comes to you, and only if the player turns it
-on (Settings → Visual).
+dealt in a sweep, no score bar grows, no seat pulses. The table makes two
+sounds, and only if the player turns sound on (Settings → Visual): a soft tick
+when the turn comes to you, and three rising notes when you win a match.
+
+## How a hand and a match end (2026-12-12)
+
+The result is said from the player's chair, once. A hand's summary is headed
+by which hand it was and the sentence that tells its turning point; nothing
+says "the hand is scored" over a sentence that says how. A match names who
+won, in gold only when that is the viewer's side (rule 6: gold is for what is
+live and yours), with the hands it took, the turning point and the player's
+record at that game. A row of names heads a table of figures or is not drawn.
 
 ## A phone held sideways (2026-12-11)
 
@@ -242,8 +259,13 @@ played; Theatre has no column, so the seats carry it all. Each is a room of
 its own: a look owns its palette (it resets the theme tokens, so the Night and
 Light themes apply to Parlor only), its typeface and its ornament.
 
-- **Ledger** (the drafting sheet). One flat ground of washed, pastel non-photo blue with a
-  faint drafting grid, navy line work, mimeograph purple for what is live and
+- **Ledger** (the drafting sheet; New York). Graph paper: a nearly white ground ruled in
+  non-photo blue, a fine square to the em and a heavier line every fifth
+  (2026-12-12: "even more washed out ... a subtle graph paper ... clearer
+  where to look for what"). The ruling lies under the drawing, the table and
+  the hand; the schedule beside it (scores, auction, tricks) and every dialog
+  are on plain paper, so the paper says which part is the plan and which the
+  figures. Navy line work, mimeograph purple for what is live and
   red only for hearts and diamonds; a condensed technical sans in small
   tracked capitals (the brief: "an architect's drafted letters", "blueprint,
   but chic", "non-photo blue, lighter on the eye", The Designers Republic's

@@ -11,6 +11,46 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **A pass for feel: results said from your chair, the looks named for
+  cities, New York on graph paper.**
+  - *A hand ends with what happened.* The summary's heading was "The hand is
+    scored" over the sentence that says how; the sentence is now the heading,
+    under "Hand 3". A row of the four names stood over an empty table in the
+    games whose race bars say everything (Whist, Euchre, Spades): it is drawn
+    only over a table of figures. The unlabelled "6 of 13" beside "Points
+    taken" is gone (the chart's own labels give the counts), "you need" and
+    "they need" no longer print over each other, a long name is set smaller
+    or given a wider column rather than broken mid-word ("Gaspereau/x"), and
+    Spades' result lines are plain type, not small italic capitals.
+  - *A match ends with who won, from where you sit.* "Elmhurst and Sloane
+    win" was gold whoever won. Gold is now for your side's win; the heading is
+    followed by the hands the match took, the last hand's turning point and
+    your record at that game with this match counted ("Your record at Euchre:
+    3 wins, 2 losses"). A tie reads "A and B tie". With sound on, a won match
+    rings three rising notes (`data/tick.ts` `chime`); sound stays off by
+    default and the switch now names both sounds.
+  - *"New to this game?" leaves by itself.* The first-run line stayed over
+    the table for whole matches until answered (two rows of a phone). Left
+    unanswered, it goes with the first trick and the table stays as it is.
+  - *The goal bar keeps its height.* Another seat's turn is its name alone
+    below 1500 px (the lit seat says the rest) and the bar of tricks narrows
+    before it wraps, so the table no longer shifts when the turn passes. The
+    match race reads "Your side needs 7 to win · …", which the hand's own
+    "need 7 to score" could be mistaken for.
+  - *Number bids are bigger* on a tablet and a desktop (56 px buttons, were
+    40): the bid is the decision.
+  - *The looks are cities:* Paris (Parlor), New York (Ledger), Berlin
+    (Compass), London (Theatre). Only the names a player reads change; a save
+    holds the old ids.
+  - *New York is graph paper.* A nearly white ground with the non-photo blue
+    in the ruling (a fine square, a heavier line every fifth) under the table
+    and the hand, and plain paper under the scores, so the paper itself
+    separates the plan from the figures.
+  - Five Hundred's guided deal is re-found (the old one had drifted from the
+    coach's line as the bots changed).
+  - `tests/ui/matchEnd.test.tsx` (headings, tone, record, the names row),
+    `tests/ui/moments.test.ts` (the race wording), `tests/ui/tableMotion.test.tsx`,
+    `e2e/local.spec.ts`, `e2e/smoke.spec.ts` and `e2e/a11y.spec.ts`.
 - **The Hearts expert plans a moon from the deal, and the standard bot knows
   the jack of diamonds.** The first work on the bots' two layers, skill and
   temperament (what a bot can do, and what it likes to do).

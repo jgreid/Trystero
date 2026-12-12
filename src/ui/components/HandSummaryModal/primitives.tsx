@@ -137,7 +137,8 @@ export function SeatHeader({
         <div
           key={s}
           className="t-sum-name min-w-0 text-center"
-          style={{ color: playerNames[s] === 'You' ? 'var(--t-gold-bright)' : 'var(--t-text-3)' }}
+          // A long name is set smaller, not broken: a column holds about seven letters at full size.
+          style={{ color: playerNames[s] === 'You' ? 'var(--t-gold-bright)' : 'var(--t-text-3)', ...(playerNames[s].length > 7 ? { fontSize: `${Math.max(0.7, 7 / playerNames[s].length)}em` } : {}) }}
         >
           {playerNames[s]}
         </div>
