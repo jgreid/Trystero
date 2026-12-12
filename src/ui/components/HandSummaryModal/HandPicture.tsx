@@ -72,6 +72,12 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
         <div className="mb-3" role="img" aria-label={`You${def.partnerships ? 'r side' : ''} won ${won} of ${tricks.length} tricks`}>
           <div className="mb-1 flex items-baseline justify-between text-sm" style={{ color: 'var(--t-text-2)' }}>
             <span>{race.unit === 'points' ? 'Points taken, trick by trick' : 'Trick by trick'}</span>
+            {/* A phone's chart is too short to letter its dashed lines (a label sat on the line beside it): the needs are said here. */}
+            {needs.length > 0 && (
+              <span className="t-phone-only text-xs">
+                {sameNeed ? `each side needs ${needs[0]!.need}` : needs.map((l) => `${l.mine ? 'you need' : 'they need'} ${l.need}`).join(' · ')}
+              </span>
+            )}
           </div>
           <div className="mt-4 flex">
             <div className="min-w-0 flex-1">
@@ -94,7 +100,7 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
               </svg>
               {(sameNeed ? needs.slice(0, 1) : needs).map((l, k, all) => (
                 // Two needs: the higher is written over its line and the lower under its own, so near neighbours never share a line of type.
-                <span key={k} className="absolute left-0 text-xs leading-none" style={{ top: all.length === 2 && l.need! < all[1 - k]!.need! ? `calc(${pct(l.need!)}% + 0.25em)` : `calc(${pct(l.need!)}% - 1.1em)`, color: sameNeed ? 'var(--t-text-2)' : tone(l.mine) }}>
+                <span key={k} className="t-hide-phone absolute left-0 text-xs leading-none" style={{ top: all.length === 2 && l.need! < all[1 - k]!.need! ? `calc(${pct(l.need!)}% + 0.25em)` : `calc(${pct(l.need!)}% - 1.1em)`, color: sameNeed ? 'var(--t-text-2)' : tone(l.mine) }}>
                   {sameNeed ? 'each side needs' : l.mine ? 'you need' : 'they need'} {l.need}
                 </span>
               ))}
@@ -179,9 +185,10 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
               </div>
             );
           })}
+          {/* Where nothing is, and the target: a phone's short bar leaves the low end unlabelled, where its figure sat on the 0. */}
           {lo < 0 && (
             <div className="t-race-axis relative h-4 text-xs" aria-hidden="true" style={{ color: 'var(--t-text-muted)', gridColumn: 2 }}>
-              <span className="absolute left-0">{formatScore(lo)}</span>
+              <span className="t-hide-phone absolute left-0">{formatScore(lo)}</span>
               <span className="absolute" style={{ left: `${pos(0)}%`, transform: 'translateX(-50%)' }}>0</span>
               <span className="absolute right-0">{target}</span>
             </div>
