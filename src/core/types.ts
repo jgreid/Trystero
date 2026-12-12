@@ -1279,6 +1279,14 @@ export interface BotHints {
    * go on themselves when most of the points are already theirs (bots/moon.ts).
    */
   readonly takeAllPays?: (state: HandState) => boolean;
+  /**
+   * A point-avoidance game's prize card: what taking `card` is worth to its
+   * taker this hand, in the game's points (Hearts with the jack of diamonds
+   * house rule: 10 for the J♦). When it answers above zero the heuristic bots
+   * keep the card and the higher cards of its suit, take a trick it is on,
+   * and cash it once it is the best of its suit (bots/prize.ts).
+   */
+  readonly cardBonus?: (card: Card, state: HandState) => number;
 }
 
 // ─── PRNG ───────────────────────────────────────────────────────────────────

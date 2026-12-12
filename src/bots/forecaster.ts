@@ -34,7 +34,8 @@ import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { terminalReward } from './reward.js';
 import { misereDefence, prepareBotKits, searchDiscard } from './botKits.js';
-import { tacticianBid, tacticianCall, tacticianPass, tacticianPlayoutCard, tacticianStandingCard, tacticianTrumpCall } from './tactician.js';
+import { moonThreshold, shooterCard, shooterPass } from './moon.js';
+import { avoidancePenalty, tacticianBid, tacticianCall, tacticianPass, tacticianPlayoutCard, tacticianStandingCard, tacticianTrumpCall } from './tactician.js';
 
 // ─── Sample helpers ─────────────────────────────────────────────────────────
 
@@ -75,6 +76,35 @@ function tacticianPolicies(def: GameDef): Parameters<typeof simulateToScoring>[2
 /** The Tactician's card play as a play-out policy (a fixed stream per seat, as above). */
 export function tacticianPlay(def: GameDef): (state: HandState, seat: SeatIndex) => Card {
   return (state, seat) => tacticianPlayoutCard({ state, def, seat, rng: mulberry32(seat * 7 + 13) });
+}
+
+// ─── The planned moon ───────────────────────────────────────────────────────
+//
+// Where taking every point pays (`botHints.takeAllPays`), the hand is also
+// played out with this seat shooting: `shooterCard` at its every turn until
+// the attempt dies, the ordinary play after that, and the other seats
+// defending as the Tactician does. The same sampled deals are played the
+// ordinary way, and the seat shoots when the paired gain clears its nerve's
+// bar (`moonThreshold`). Asked again at every card, so an attempt that stops
+// paying is dropped at once, and one that another seat ends plays on as an
+// ordinary hand.
+
+/** `policies` with `seat` going for every point while it can. */
+function shootingPolicies(def: GameDef, root: HandState, seat: SeatIndex, policies: ReturnType<typeof tacticianPolicies>): ReturnType<typeof tacticianPolicies> {
+  const penalty = avoidancePenalty(def, root);
+  return {
+    ...policies,
+    play: (state, s) => (s === seat ? shooterCard(state, s, def.legalMoves(state, s), penalty) : null) ?? policies.play(state, s),
+  };
+}
+
+/** Does a mean paired gain over `diffs` clear `z` standard errors? */
+function clears(diffs: readonly number[], z: number): boolean {
+  const n = diffs.length;
+  if (n < 4) return false;
+  const mean = diffs.reduce((a, b) => a + b, 0) / n;
+  const se = Math.sqrt(diffs.reduce((a, b) => a + (b - mean) ** 2, 0) / n / (n - 1));
+  return mean > 0 && mean > z * se;
 }
 
 // ─── Card choice ────────────────────────────────────────────────────────────
@@ -131,6 +161,26 @@ function forecasterChooseCard(ctx: BotContext): Card {
     }
   };
   const base = worlds.map((w) => rewardOf(anchor, w));
+
+  // The planned moon: the shooter's card, the hand played on as a shooter.
+  if (def.botHints.takeAllPays?.(state)) {
+    const shot = shooterCard(state, seat, legal, avoidancePenalty(def, state));
+    if (shot) {
+      const shooting = shootingPolicies(def, state, seat, policies);
+      const gains: number[] = [];
+      worlds.forEach((world, i) => {
+        const b = base[i];
+        if (b === null || b === undefined) return;
+        try {
+          gains.push(terminalReward(def, simulateToScoring(def, applyMove(def, world, { kind: 'play', seat, card: shot }), shooting), seat) - b);
+        } catch {
+          // an impossible follow-on in this world
+        }
+      });
+      if (clears(gains, moonThreshold(ctx.temperament?.nerve))) return shot;
+    }
+  }
+
   let best = anchor;
   let bestGain = 0;
   for (const card of legal) {
@@ -320,6 +370,9 @@ function generateCandidatePassSets(hand: readonly Card[], baseSet: readonly Card
   return candidates;
 }
 
+/** Sampled deals on which a shooter's pass is tried against the best ordinary one. */
+const MOON_PASS_SAMPLES = 24;
+
 function forecasterChoosePass(ctx: BotContext): readonly Card[] {
   const { state, def, seat, rng } = ctx;
   if (!def.passing) return tacticianPass(ctx);
@@ -333,41 +386,70 @@ function forecasterChoosePass(ctx: BotContext): readonly Card[] {
   const NUM_SAMPLES = 8;
   const policies = tacticianPolicies(def);
 
+  /** The hand played out from `det` after this seat passes `cards` and the others pass as the Tactician does. */
+  const playOut = (start: HandState, cards: readonly Card[], pol: typeof policies): number | null => {
+    try {
+      let det = start;
+      if (det.phase.kind !== 'passing') return null;
+      det = applyMove(def, det, { kind: 'passSelect', seat, cards });
+      while (det.phase.kind === 'passing') {
+        const next = det.phase.pass.selections.findIndex((s) => s === null);
+        if (next < 0) break;
+        const oppSeat = next as SeatIndex;
+        const oppPass = tacticianPass({ state: det, def, seat: oppSeat, rng });
+        det = applyMove(def, det, { kind: 'passSelect', seat: oppSeat, cards: oppPass });
+      }
+      const final = simulateToScoring(def, det, pol);
+      // The shared terminal reward (higher = better for the seat, Hearts'
+      // lower-is-better inverted there), the same contract as card play.
+      return final.phase.kind === 'scoring' ? terminalReward(def, final, seat) : null;
+    } catch {
+      return null;
+    }
+  };
+
   let bestSet = baseSet;
   let bestMean = -Infinity; // terminalReward: higher = better for this seat
 
   for (const candidate of candidates) {
     const samples: number[] = [];
     for (let i = 0; i < NUM_SAMPLES; i++) {
+      let det: HandState;
       try {
-        let det = determinize(def, state, seat, rng);
-        if (det.phase.kind !== 'passing') continue;
-        // Apply our pass.
-        det = applyMove(def, det, { kind: 'passSelect', seat, cards: candidate });
-        // Apply the other seats' inferred passes (Tactician-style).
-        while (det.phase.kind === 'passing') {
-          const next = det.phase.pass.selections.findIndex((s) => s === null);
-          if (next < 0) break;
-          const oppSeat = next as SeatIndex;
-          const oppPass = tacticianPass({ state: det, def, seat: oppSeat, rng });
-          det = applyMove(def, det, { kind: 'passSelect', seat: oppSeat, cards: oppPass });
-        }
-        const final = simulateToScoring(def, det, policies);
-        // Use the shared terminal-reward normalization (higher = better for the
-        // seat, Hearts' lower-is-better inverted there) rather than raw
-        // handScores, so pass evaluation is on the same contract as card play.
-        if (final.phase.kind === 'scoring') {
-          samples.push(terminalReward(def, final, seat));
-        }
+        det = determinize(def, state, seat, rng);
       } catch {
-        /* skip */
+        continue;
       }
+      const r = playOut(det, candidate, policies);
+      if (r !== null) samples.push(r);
     }
     if (samples.length === 0) continue;
     const { mean } = trimmedMean(samples);
     if (mean > bestMean) {
       bestMean = mean;
       bestSet = [...candidate];
+    }
+  }
+
+  // The planned moon starts here: keep the high cards, pass the low ones, and
+  // play the hand as a shooter, against the best ordinary pass on the same deals.
+  if (def.botHints.takeAllPays?.(state)) {
+    const shootSet = shooterPass(hand, def.passing.passSize, avoidancePenalty(def, state));
+    if (shootSet.length === def.passing.passSize) {
+      const shooting = shootingPolicies(def, state, seat, policies);
+      const gains: number[] = [];
+      for (let i = 0; i < MOON_PASS_SAMPLES; i++) {
+        let det: HandState;
+        try {
+          det = determinize(def, state, seat, rng);
+        } catch {
+          continue;
+        }
+        const usual = playOut(det, bestSet, policies);
+        const shot = playOut(det, shootSet, shooting);
+        if (usual !== null && shot !== null) gains.push(shot - usual);
+      }
+      if (clears(gains, moonThreshold(ctx.temperament?.nerve))) return shootSet;
     }
   }
   return bestSet;

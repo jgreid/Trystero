@@ -75,8 +75,7 @@ function bossTest(state: HandState, seat: SeatIndex): (card: Card) => boolean {
 export function moonCard(state: HandState, seat: SeatIndex, legal: readonly Card[], penalty: Penalty): Card | null {
   if (state.phase.kind !== 'playing' || legal.length < 2) return null;
   const holder = soleHolder(state, penalty);
-  if (!holder) return null;
-  if (holder.seat === seat) {
+  if (holder?.seat === seat) {
     return holder.taken >= MOON_ATTACK_SHARE * handTotal(penalty) ? attack(state, seat, legal, penalty) : null;
   }
   return moonDefenceCard(state, seat, legal, penalty);
@@ -88,6 +87,27 @@ export function moonDefenceCard(state: HandState, seat: SeatIndex, legal: readon
   const holder = soleHolder(state, penalty);
   if (!holder || holder.seat === seat || holder.taken < MOON_DEFEND_AT) return null;
   return defend(state, seat, legal, penalty, holder.seat);
+}
+
+/**
+ * The discard that gives up least against `shooter`: a seat that runs out of
+ * winners has to lead something small at the end, and whoever kept a card of
+ * that suit takes the trick and the points thrown on it. So a card of a suit
+ * the shooter has shown out of goes first (it can never take a trick from
+ * them), then the lowest card of the seat's longest suit, and a suit is not
+ * emptied while another has a card to spare.
+ */
+function spareCard(state: HandState, seat: SeatIndex, free: readonly Card[], shooter: SeatIndex): Card {
+  const shownOut = new Set<string>();
+  const tricks = state.phase.kind === 'playing' ? [...state.completedTricks, state.phase.trick] : state.completedTricks;
+  for (const t of tricks) {
+    const played = t.plays.find((p) => p.seat === shooter);
+    if (played && t.leadSuit !== null && played.card.suit !== t.leadSuit) shownOut.add(t.leadSuit);
+  }
+  const dead = free.filter((c) => shownOut.has(c.suit));
+  if (dead.length > 0) return [...dead].sort(byRankDesc)[0]!;
+  const held = (c: Card): number => state.hands[seat].filter((h) => h.suit === c.suit).length;
+  return [...free].sort((a, b) => held(b) - held(a) || a.rank - b.rank)[0]!;
 }
 
 function attack(state: HandState, seat: SeatIndex, legal: readonly Card[], penalty: Penalty): Card | null {
@@ -130,9 +150,9 @@ function defend(state: HandState, seat: SeatIndex, legal: readonly Card[], penal
       const points = legal.filter((c) => penalty(c) > 0);
       return points.length > 0 ? [...points].sort((a, b) => penalty(b) - penalty(a) || b.rank - a.rank)[0]! : null;
     }
-    // The shooter holds it or may yet: no points, the highest harmless card instead.
+    // The shooter holds it or may yet: no points, a harmless card that stops nothing instead.
     const free = legal.filter((c) => penalty(c) === 0);
-    if (free.length > 0) return [...free].sort(byRankDesc)[0]!;
+    if (free.length > 0) return spareCard(state, seat, free, shooter);
     return [...legal].sort((a, b) => penalty(a) - penalty(b) || a.rank - b.rank)[0]!;
   }
 
@@ -151,3 +171,79 @@ function defend(state: HandState, seat: SeatIndex, legal: readonly Card[], penal
   if (losers.length > 0) return [...losers].sort((a, b) => penalty(a) - penalty(b) || a.rank - b.rank)[0]!;
   return null;
 }
+
+// ─── The moon, planned ──────────────────────────────────────────────────────
+//
+// `moonCard` above is the standard bot's moon: it goes on once half the
+// points are already its own. The expert plans one from the deal: the search
+// bots play the hand out with this seat shooting (`shooterCard` as its
+// policy, the other seats defending as above) and with it playing as usual,
+// on the same sampled deals, and shoot when that is worth more
+// (forecaster.ts). How much more is the seat's nerve (`moonThreshold`).
+
+/** No other seat holds a point yet: this seat could still take them all. */
+export function moonOpenFor(state: HandState, seat: SeatIndex, penalty: Penalty): boolean {
+  for (let s = 0; s < state.wonCards.length; s++) {
+    if (s !== seat && sum(state.wonCards[s as SeatIndex] ?? [], penalty) > 0) return false;
+  }
+  return true;
+}
+
+/**
+ * The card of a seat that is going for every point, or null when the attempt
+ * is over (another seat holds a point, or is about to take one this seat
+ * cannot stop) and the ordinary play should stand.
+ *
+ * Leading: the sure tricks, side suits before hearts, so the points fall on
+ * tricks that are already won; with none, the top of the longest suit.
+ * Following: a card that wins, the highest unless it plays last; with none
+ * and no point on the table, the lowest harmless card.
+ */
+export function shooterCard(state: HandState, seat: SeatIndex, legal: readonly Card[], penalty: Penalty): Card | null {
+  if (state.phase.kind !== 'playing' || legal.length === 0) return null;
+  if (!moonOpenFor(state, seat, penalty)) return null;
+  const trick = state.phase.trick;
+  const hand = state.hands[seat];
+  if (trick.plays.length === 0) {
+    const boss = bossTest(state, seat);
+    const bosses = legal.filter(boss);
+    const side = bosses.filter((c) => penalty(c) === 0);
+    // The longest side suit first: its small cards become winners once the others run out.
+    const len = (c: Card): number => hand.filter((h) => h.suit === c.suit).length;
+    if (side.length > 0) return [...side].sort((a, b) => len(b) - len(a) || b.rank - a.rank)[0]!;
+    if (bosses.length > 0) return [...bosses].sort(byRankDesc)[0]!;
+    const free = legal.filter((c) => penalty(c) <= 1);
+    return [...(free.length > 0 ? free : legal)].sort((a, b) => len(b) - len(a) || b.rank - a.rank)[0]!;
+  }
+  const winners = legal.filter((c) => wouldWin(c, trick, null));
+  if (winners.length > 0) {
+    const last = trick.plays.length === state.hands.filter((h, s) => s === seat || h.length > 0).length - 1;
+    return [...winners].sort(last ? byRankAsc : byRankDesc)[0]!;
+  }
+  // This trick is somebody else's. A point on it, or only points to throw, ends the attempt.
+  if (sum(trick.plays.map((p) => p.card), penalty) > 0) return null;
+  const free = legal.filter((c) => penalty(c) === 0);
+  return free.length > 0 ? [...free].sort(byRankAsc)[0]! : null;
+}
+
+/** The pass of a seat that means to shoot: its lowest cards, low hearts first; the high ones stay. */
+export function shooterPass(hand: readonly Card[], size: number, penalty: Penalty): readonly Card[] {
+  return [...hand]
+    .filter((c) => penalty(c) <= 1)
+    .sort((a, b) => a.rank - b.rank || penalty(b) - penalty(a))
+    .slice(0, size);
+}
+
+/** Standard errors of paired gain a planned moon needs over the ordinary play, at neutral nerve. */
+export const MOON_PLAN_Z = 1.5;
+/** How far one full step of nerve moves that bar. */
+export const MOON_PLAN_NERVE = 1;
+
+/**
+ * The bar a planned moon has to clear, in standard errors of its mean gain
+ * over the ordinary play on the same deals. A bold seat (nerve +1) shoots on
+ * a thinner showing, a cautious one (−1) wants it plain. A nerve of −Infinity
+ * never plans one: the control `bench/moon-plan.ts` measures against.
+ */
+export const moonThreshold = (nerve = 0): number =>
+  nerve === -Infinity ? Infinity : MOON_PLAN_Z - MOON_PLAN_NERVE * Math.max(-1, Math.min(1, nerve));
