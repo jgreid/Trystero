@@ -13,8 +13,7 @@
 // useRemoteMatch's reconstructed HandState) without coupling to local-mode
 // useMatch internals.
 
-import type { AuctionClimbProps } from './AuctionClimb.js';
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { seatCardFacts } from '../data/seatCard.js';
 import type { GameId } from '../data/gameCatalog.js';
 import { seatPositionOf, seatsAround, type SeatPosition } from '../data/seatPosition.js';
@@ -38,11 +37,6 @@ import { TrickArea } from './TrickArea.js';
 
 // Suits a seat has shown out of: a memory aid, lazy with the pack map.
 const SeatVoids = lazy(() => import('./SeatVoids.js'));
-// The auction as a climb: only an auction game's table draws it. The bid box
-// waits for it (same Suspense), so the climb never arrives late and pushes
-// the Pass button out from under a finger; if the chunk cannot be fetched the
-// box shows without it.
-const AuctionClimb = lazy<ComponentType<AuctionClimbProps>>(() => import('./AuctionClimb.js').catch(() => ({ default: () => null })));
 const SeatCardModal = lazy(() => import('./SeatCardModal.js').then((m) => ({ default: m.SeatCardModal })));
 
 const SEAT_LABEL: Record<SeatPosition, string> = {
@@ -226,7 +220,7 @@ export function Table({
   );
   const figureFor = (s: SeatIndex, position: SeatPosition): ReactNode =>
     auction ? (
-      <span className="flex flex-wrap items-baseline gap-x-2 font-semibold" style={{ fontFamily: 'Outfit, sans-serif' }}>
+      <span className="t-seat-calls flex flex-wrap items-baseline gap-x-2 font-semibold" style={{ fontFamily: 'Outfit, sans-serif' }}>
         {auction.calls
           .filter((c) => c.seat === s)
           .map((c, i, mine) => {
@@ -245,7 +239,7 @@ export function Table({
       </span>
     ) : hasBidding ? (
       <span className="t-seat-stat">
-        <BidBadge bid={shownBids[s] ?? null} tricks={tricksWon[s]} variant={position === 'west' || position === 'east' ? 'compact' : 'wide'} {...bidFlags(s)} />
+        <BidBadge bid={shownBids[s] ?? null} tricks={tricksWon[s]} variant={position === 'west' || position === 'east' ? 'compact' : 'wide'} bidding={hand.phase.kind !== 'playing' && hand.completedTricks.length === 0} {...bidFlags(s)} />
       </span>
     ) : sideCounts(seatStat(goal, s)) ? null : (
       <span className="t-seat-stat">
@@ -415,22 +409,7 @@ export function Table({
       </div>
 
       <div className="t-felt-trick min-w-0">
-        {auction ? (
-          // The climb fills the felt while the others call, and stands beside the bid box on the viewer's turn.
-          <div className="flex h-full items-center justify-center gap-4">
-            <Suspense fallback={null}>
-              <AuctionClimb
-                calls={auction.calls}
-                toCall={auction.toCall}
-                viewerSeat={viewerSeat}
-                seatLetter={(s) => (s === viewerSeat ? 'You' : s === seatAt.west ? 'W' : s === seatAt.east ? 'E' : 'N')}
-                partnerships={pairs}
-                bidLabel={def.auction?.bidLabel}
-              />
-              {decision}
-            </Suspense>
-          </div>
-        ) : decision != null ? (
+        {decision != null ? (
           <div className="flex h-full items-center justify-center">{decision}</div>
         ) : (
         <TrickArea

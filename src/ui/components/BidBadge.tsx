@@ -19,9 +19,11 @@ export interface BidBadgeProps {
   readonly hidden?: boolean;
   /** Ninety-Nine: this seat declared or revealed its bid. */
   readonly premium?: 'declare' | 'reveal';
+  /** No card has been played yet: the seat says its bid alone (nobody has taken anything, and "0 taken" is no news). */
+  readonly bidding?: boolean;
 }
 
-export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premium }: BidBadgeProps) {
+export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premium, bidding = false }: BidBadgeProps) {
   // No bid yet: nothing to say. Who bids now is the goal bar's and the lit seat's (each thing once).
   if (bid === null && !hidden) return null;
   if (bid === null) {
@@ -31,14 +33,15 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
         style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
         {...(hidden ? { 'aria-label': `secret bid, ${tricks} taken`, title: 'Bid laid aside face down' } : {})}
       >
-        {`Bid: ? · ${tricks} taken`}
+        {bidding ? 'Bid: ?' : `Bid: ? · ${tricks} taken`}
       </span>
     );
   }
   const premiumTag = premium ? (premium === 'reveal' ? ' · revealed' : ' · declared') : '';
 
-  const onTrack = tricks === bid;
-  const over = tricks > bid;
+  // On track or over means something only once tricks are being taken.
+  const onTrack = !bidding && tricks === bid;
+  const over = !bidding && tricks > bid;
 
   let color: string;
   let bg: string;
@@ -72,8 +75,14 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
       style={style}
     >
       <span className="font-semibold">Bid: {bid}</span>
-      <span style={{ opacity: 0.5 }}>·</span>
-      <span>{tricks} taken{premiumTag}</span>
+      {bidding ? (
+        premiumTag && <span>{premiumTag.slice(3)}</span>
+      ) : (
+        <>
+          <span style={{ opacity: 0.5 }}>·</span>
+          <span>{tricks} taken{premiumTag}</span>
+        </>
+      )}
     </span>
   );
 }

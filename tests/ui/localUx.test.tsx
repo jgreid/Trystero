@@ -141,7 +141,6 @@ describe('Play online on the intro stage (E2)', () => {
     const friends = screen.getByRole('button', { name: 'Play with friends' });
     fireEvent.click(friends);
     expect(friends.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('Pick a game to play with friends')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /spades/i }));
     expect(screen.getByRole('region', { name: 'Play online' })).toBeTruthy();
     await act(async () => {

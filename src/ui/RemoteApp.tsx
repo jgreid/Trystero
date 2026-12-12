@@ -827,6 +827,7 @@ function RemoteBoard({
                   ) : null
                 }
                 controls={inFlight || remoteDeciding ? null : remotePickers}
+                handInTray={remoteDeciding && !inFlight}
                 live={connected}
                 passing={action.isPassing && !inFlight}
                 onPass={onPass}

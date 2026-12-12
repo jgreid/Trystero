@@ -127,6 +127,7 @@ export function AuctionLedger({
               key={seat}
               className="flex flex-col items-center gap-0.5 border-b pb-1 text-center"
               style={{ borderColor: 'var(--t-border-soft)' }}
+              title={playerNames[seat]}
             >
               <span
                 className="text-xs font-semibold uppercase tracking-wider"
@@ -144,14 +145,7 @@ export function AuctionLedger({
                 {isDealer ? ' · D' : ''}
                 {isDeclarer ? (bidLabel ? ' · bid' : ' · decl') : ''}
               </span>
-              <span
-                // In a tight column, once play starts, the seats on the felt carry the names.
-                className={`max-w-full truncate text-xs${complete ? ' t-tight-hide' : ''}`}
-                style={{ color: isViewer ? 'var(--t-gold-mid)' : 'var(--t-text-muted)' }}
-                title={playerNames[seat]}
-              >
-                {playerNames[seat]}
-              </span>
+              {/* The letter is the seat's chip on the felt, where the name is: a name squeezed into a quarter of this column was cut short. */}
             </div>
           );
         })}

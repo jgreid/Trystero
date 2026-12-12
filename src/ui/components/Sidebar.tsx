@@ -133,6 +133,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       <MatchBadge
         handNumber={hand.handNumber}
         targetScore={match.targetScore}
+        targetSaid={def.partnerships !== undefined && target !== null}
         lowScoreWins={def.lowScoreWins}
         currentHandSize={def.handSize(hand.handNumber, shape)}
         handSizeVaries={def.handSize(1, shape) !== def.handSize(2, shape)}

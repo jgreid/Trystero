@@ -59,10 +59,12 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
   const decided = needs.filter((l) => l.reachedAt !== null).sort((a, b) => a.reachedAt! - b.reachedAt!)[0];
   // Each line's last figure at its right end, kept a line apart where two end close together.
   const ends = (race?.lines ?? [])
-    .map((l, k) => ({ k, mine: l.mine, final: l.counts[l.counts.length - 1] ?? 0, name: l.mine ? (def.partnerships ? 'yours' : 'you') : race!.lines.length === 2 ? 'theirs' : playerNames[l.seats[0]!], top: 0 }))
+    .map((l, k) => ({ k, mine: l.mine, final: l.counts[l.counts.length - 1] ?? 0, name: l.mine ? (def.partnerships ? 'yours' : 'you') : race!.lines.length === 2 ? 'theirs' : playerNames[l.seats[0]!], top: '' }))
     .sort((a, b) => b.final - a.final);
+  // A line of type apart whatever the chart's height, and never below its foot.
   ends.forEach((e, i) => {
-    e.top = Math.max(pct(e.final), i === 0 ? 0 : ends[i - 1]!.top + 17);
+    const at = i === 0 ? `${pct(e.final)}%` : `max(${pct(e.final)}%, calc(${ends[i - 1]!.top} + 1.15em))`;
+    e.top = `min(${at}, calc(100% - ${(ends.length - 1 - i) * 1.15}em))`;
   });
   return (
     <div className="t-sum-pic mb-4" style={{ fontFamily: 'Outfit, sans-serif' }}>
@@ -75,7 +77,8 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
             </span>
           </div>
           <div className="mt-4 flex">
-            <div className="relative min-w-0 flex-1" style={{ height: 'var(--t-chart-h, 6.5rem)' }}>
+            <div className="min-w-0 flex-1">
+            <div className="relative" style={{ height: 'var(--t-chart-h, 6.5rem)' }}>
               <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox={`0 0 ${n} ${race.max}`} preserveAspectRatio="none" aria-hidden="true">
                 <line x1={0} x2={n} y1={race.max} y2={race.max} stroke="var(--t-border-mid)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
                 {needs.map((l, k) => (
@@ -105,15 +108,7 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
                 />
               )}
             </div>
-            <div className="relative w-20 shrink-0 text-sm" style={{ height: 'var(--t-chart-h, 6.5rem)' }}>
-              {ends.map((e) => (
-                <span key={e.k} className="absolute left-2 whitespace-nowrap leading-none" style={{ top: `calc(${e.top}% - 0.5em)`, color: tone(e.mine) }}>
-                  <strong>{e.final}</strong> {e.name}
-                </span>
-              ))}
-            </div>
-          </div>
-          <div className="mt-1 flex gap-1 pr-20">
+            <div className="mt-1 flex gap-1">
             {race.tricks.map((t, i) => (
               <span
                 key={i}
@@ -126,6 +121,21 @@ export function HandPicture({ def, result, match, playerNames, seats, viewerSeat
                 <span>{t.card.slice(-1)}</span>
               </span>
             ))}
+            </div>
+            </div>
+            {/* The labels' column is as wide as its longest name: a name is never cut and never runs into what is beside it. */}
+            <div className="relative shrink-0 text-sm" style={{ height: 'var(--t-chart-h, 6.5rem)', minWidth: '4rem' }}>
+              {ends.map((e) => (
+                <span key={`w${e.k}`} aria-hidden className="invisible block h-0 whitespace-nowrap pl-2">
+                  <strong>{e.final}</strong> {e.name}
+                </span>
+              ))}
+              {ends.map((e) => (
+                <span key={e.k} className="absolute left-2 whitespace-nowrap leading-none" style={{ top: `calc(${e.top} - 0.5em)`, color: tone(e.mine) }}>
+                  <strong>{e.final}</strong> {e.name}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
       )}

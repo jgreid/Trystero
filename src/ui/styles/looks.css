@@ -64,6 +64,8 @@ html[data-look='ledger'] {
   [style*='Cormorant'] { font-size: 0.85em; font-weight: 600; }
   /* The home index: cells stay in sentence case so its columns hold their widths. */
   .t-index button { text-transform: none; letter-spacing: 0; }
+  /* A hint under a setting is prose: sentence case, so it reads. */
+  [role='dialog'] div.italic[style*='Cormorant'] { text-transform: none; letter-spacing: 0; font-size: 1em; }
   .t-index [style*='Cormorant'] { font-size: 1.1rem !important; letter-spacing: 0.06em; }
 
   /* The hand so far as a sparkline, in place of the pip row. */
@@ -223,7 +225,7 @@ html[data-look='compass'] {
   * { border-radius: 0 !important; }
   h1, h2, h3, h4, summary, button, [style*='Cormorant'] { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700 !important; }
   /* A paragraph of prose is read, not announced: sentence case at reading weight. */
-  [aria-label$='— intro'] > p[style*='Cormorant'] { text-transform: none; letter-spacing: 0; font-weight: 500 !important; }
+  [aria-label$='— intro'] > p[style*='Cormorant'], [role='dialog'] div.italic[style*='Cormorant'] { text-transform: none; letter-spacing: 0; font-weight: 500 !important; }
   .t-index button { text-transform: none; letter-spacing: 0; font-weight: 500 !important; }
   .t-index [style*='Cormorant'] { font-size: 1rem !important; letter-spacing: 0; white-space: nowrap; }
   .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button, [role='dialog'], .t-goal-bar * {

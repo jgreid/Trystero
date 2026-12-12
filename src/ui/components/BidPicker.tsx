@@ -9,7 +9,8 @@ interface BidPickerProps {
   readonly maxBid: number;
   readonly hookForbidden: number | null;
   readonly onPick: (bid: number) => void;
-  readonly label?: string;
+  /** Who is bidding, where the goal bar does not already say so (a shared screen). */
+  readonly label?: string | undefined;
   /** The bids already made, summed, and the tricks in the hand: the sum is on no seat, and it is what a bid is weighed against. */
   readonly spoken?: { readonly sum: number; readonly of: number };
 }
@@ -27,16 +28,11 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label, spoken }: BidP
         boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
       }}
     >
-      <div
-        className="text-xs font-semibold"
-        style={{
-          color: 'var(--t-gold-bright)',
-          fontFamily: 'Outfit, sans-serif',
-          letterSpacing: '0.08em',
-        }}
-      >
-        {label ?? 'Your bid'}
-      </div>
+      {label !== undefined && (
+        <div className="text-xs font-semibold" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}>
+          {label}
+        </div>
+      )}
       {/* Even rows, never one number left over: a phone has five to a row at most, a wide screen one row or two. */}
       <div
         className="grid grid-cols-[repeat(var(--n-s),auto)] justify-center gap-2 md:grid-cols-[repeat(var(--n),auto)]"
@@ -72,22 +68,15 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label, spoken }: BidP
           );
         })}
       </div>
-      {spoken && (
+      {/* One line under the buttons: what the bids add up to, and with it why the dealer's struck-out bid is barred. */}
+      {(spoken || hookForbidden !== null) && (
         <div className="text-sm" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
-          Bids so far add up to <strong>{spoken.sum}</strong> of {spoken.of} {spoken.of === 1 ? 'trick' : 'tricks'}
-        </div>
-      )}
-      {hookForbidden !== null && (
-        <div
-          className="text-xs italic"
-          style={{
-            color: 'var(--t-text-muted)',
-            fontFamily: 'Cormorant Garamond, serif',
-            letterSpacing: '0.02em',
-          }}
-        >
-          hook rule: dealer may not bid <span style={{ color: 'var(--t-gold-mid)' }}>{hookForbidden}</span>
-          {' '}(sum would equal hand size)
+          {spoken && (
+            <>
+              Bids so far add up to <strong>{spoken.sum}</strong> of {spoken.of} {spoken.of === 1 ? 'trick' : 'tricks'}
+            </>
+          )}
+          {hookForbidden !== null && `${spoken ? ': a' : 'A'}s dealer you may not bid ${hookForbidden}`}
         </div>
       )}
     </div>

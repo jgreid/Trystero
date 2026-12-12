@@ -39,8 +39,6 @@ describe('the home screen', () => {
     expect(within(games).getAllByRole('group').length).toBe(GAME_ORDER.length + 1); // + the chip row
     // A tile is type alone: one button (the game), no emblem and no second "Learn" button.
     expect(within(games).getByRole('group', { name: 'Hearts' }).querySelectorAll('button').length).toBe(1);
-    // On a phone a tile is the game's name and nothing else, so all twenty share one screen.
-    expect(within(games).getByRole('group', { name: 'Whist' }).textContent).toBe('Whist');
     fireEvent.click(screen.getByRole('button', { name: 'Partners' }));
     fireEvent.click(screen.getByRole('button', { name: 'No partners' }));
     expect(screen.getByRole('button', { name: 'Partners' }).getAttribute('aria-pressed')).toBe('false');
@@ -60,9 +58,8 @@ describe('the home screen', () => {
   });
 });
 
-describe('the game index (wide windows)', () => {
-  it('is one row a game in three columns read down (two on a tablet), with traits in cells and your record once you have one', async () => {
-    const { default: GameIndex } = await import('../../src/ui/components/WelcomeModal/GameIndex.js');
+describe('the game grid', () => {
+  it("is every game once, in the list's order, with its length, its sentence, and your record once you have one", async () => {
     const { recordMatch } = await import('../../src/ui/data/rivals.js');
     const store = new Map<string, string>();
     vi.stubGlobal('localStorage', {
@@ -76,27 +73,22 @@ describe('the game index (wide windows)', () => {
     recordMatch({ gameId: 'spades', def: spades, playerNames: names, seats, scores: [500, 300, 500, 300], winners: [0, 2] });
     recordMatch({ gameId: 'spades', def: spades, playerNames: names, seats, scores: [100, 500, 100, 500], winners: [1, 3] });
 
-    const onSelect = vi.fn();
-    const { container } = render(<GameIndex ids={GAME_ORDER} onSelect={onSelect} />);
-    const rows = screen.getAllByRole('group');
-    expect(rows).toHaveLength(GAME_ORDER.length);
-    // Read down each column in turn: the list's own order.
+    render(<WelcomeModal onBegin={() => {}} />);
+    const games = screen.getByRole('region', { name: 'Games' });
+    const rows = within(games).getAllByRole('group').filter((g) => g.getAttribute('aria-label') !== 'Filter games');
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(GAME_ORDER.map((id) => GAME_CATALOG[id].def.name));
-    expect(container.firstElementChild!.children).toHaveLength(3);
 
-    const row = screen.getByRole('group', { name: 'Spades' });
-    expect(row.textContent).toContain('partners');
-    expect(row.textContent).toContain('bidding');
+    const row = within(games).getByRole('group', { name: 'Spades' });
     expect(row.textContent).toContain('long');
-    expect(row.textContent).toContain('1 of 2');
-    // A game never finished says nothing in the last cell; a cell that does not apply is blank.
-    const hearts = screen.getByRole('group', { name: 'Hearts' });
+    expect(row.textContent).toContain('won 1 of 2');
+    expect(row.textContent).toContain(GAME_CATALOG.spades.tagline);
+    // A game never finished says nothing about a record.
+    const hearts = within(games).getByRole('group', { name: 'Hearts' });
     expect(hearts.textContent).not.toContain(' of ');
-    expect(hearts.textContent).not.toContain('bidding');
-    expect(screen.getByRole('group', { name: 'Ninety-Nine' }).textContent).toContain('3 players');
 
+    // The game's row is the way in: its intro opens.
     fireEvent.click(within(hearts).getByRole('button'));
-    expect(onSelect).toHaveBeenCalledWith('hearts');
+    expect(screen.getByRole('dialog').getAttribute('aria-label')).toMatch(/Hearts/);
     vi.unstubAllGlobals();
   });
 });

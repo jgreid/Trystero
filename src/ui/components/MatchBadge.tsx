@@ -9,6 +9,8 @@ interface MatchBadgeProps {
    */
   readonly handNumber: number;
   readonly targetScore: number;
+  /** The score pad beside the badge already says the target ("Score to 500"): the badge is the hand's number alone. */
+  readonly targetSaid?: boolean;
   readonly lowScoreWins: boolean;
   readonly currentHandSize: number;
   readonly handSizeVaries: boolean;
@@ -23,6 +25,7 @@ interface MatchBadgeProps {
 export function MatchBadge({
   handNumber,
   targetScore,
+  targetSaid = false,
   lowScoreWins,
   currentHandSize,
   handSizeVaries,
@@ -63,8 +66,8 @@ export function MatchBadge({
           </span>
         </>
       )}
-      {!countsHands && <span>·</span>}
-      {countsHands ? null : endsByElimination ? (
+      {!countsHands && !targetSaid && <span>·</span>}
+      {countsHands || targetSaid ? null : endsByElimination ? (
         <span className="mx-1">last one standing</span>
       ) : (
         <>

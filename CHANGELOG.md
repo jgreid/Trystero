@@ -11,6 +11,78 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Every screen checked at every size, and each thing said once.** A sweep
+  of the game selection screen, the intro, the table and its trays on a phone
+  (upright and sideways), an iPad (both ways), a laptop and a desktop, in all
+  four looks, with a script that flags controls that overlap, text that is cut
+  short, and dialogs taller than the screen.
+  - *The game selection screen is rebuilt.* The close button sat on "Play with
+    friends", game descriptions ended in "…", "Today's Bridge board" shrank to
+    "T…" on an upright iPad and "Duplicate Bridge (IMPs)" ran into its length.
+    The top is now one wrapping row (the name, Continue, bots or friends,
+    today's board) and the games are one grid whose columns are as many as
+    fit, so nothing is placed by hand. A game is its name, its length (and
+    your record once you have one) and its sentence, which wraps and is never
+    cut. A phone, either way up, shows names alone at a full 44 px tap target,
+    without the filter chips (every game is already on screen). The index's
+    column headings, the daily board's pitch line and the separate wide-window
+    component (`GameIndex`) are gone. `tests/ui/home.test.tsx`.
+  - *The intro.* The game's name no longer collides with its era on a phone
+    (the era is cut: the History page has it); "How many?" and "How long?" are
+    tidy rows; "you and 3 others" is cut; the steps fold on a sideways phone.
+  - *The Bridge auction is told once.* It was drawn five ways on a wide
+    screen: the goal bar, each seat's calls, the climb graph, the column's
+    table and the call box's recap. Now the seats say the calls, the goal bar
+    the standing bid, and the call box what the last call meant. The climb is
+    removed. The column's table stays throughout (Jeff: "I like the auction
+    table. Keep it throughout… useful but minimalist"), without its systems
+    line (the seats' card buttons say it) and its row of names (cut short in a
+    quarter of the column; now a tooltip).
+  - *The hand summary.* The seat headings read "DRIB…", "STE…": they are now
+    whole, in upper and lower case, on two lines if a name needs them. The
+    chart's end labels ("13 Padzhitnoff") ran into the table beside them and,
+    on a phone's shorter chart, onto each other: the labels' column is as wide
+    as its longest name and the labels keep a line apart at any height. The
+    "hand" row is dropped where the race bars already say the sum
+    ("0 + 13 = 13"), as Five Hundred's was.
+  - *Settings.* Seats are "West", not "West (seat 1)"; the Strategist is
+    described in a player's words, not "Information-Set MCTS… UCB1"; a hint
+    under a setting is sentence case in Compass and Ledger (it was set in
+    capitals).
+  - *A sideways phone at Safari's real sizes* (331 to 380 px tall once its
+    bar is counted, with a notch's inset each side; checked with the insets
+    emulated at 844 × 340, 667 × 331 and 932 × 380 in nine games). The bid box
+    covered the side seats' bids and, on the smallest, ran under the hand with
+    Pass out of view. While a decision is open the side seats keep to narrow
+    columns and the tray to the width between them; the call box lies on its
+    side (bids left, Pass and Double right) and drops its line of calls, which
+    the seats say. Dialogs keep clear of the notch (the game selection
+    screen's tiles ran under it).
+  - *Other things said twice.* The bid tray's "Your bid" / "Your call" title
+    (the goal bar says it; a shared screen still names the seat); "0 taken"
+    beside every bid before a card is played, and the gold "on track" a bid of
+    0 got with it; the hand drawn a second time under a kitty discard (Bid
+    Whist, Five Hundred, Euchre's dealer); "target 500" in the match badge
+    where the score pad's heading says "Score to 500"; the Oh Hell dealer's
+    barred bid explained in one line, not two.
+  - *Phones.* The bid box no longer covers the West and East seats at 390 px
+    (Spades, Oh Hell, Five Hundred, Bid Whist): the trump badge shares the goal
+    bar's first row, and under a call box the side seats keep to their names
+    (the box's own line says the auction). Seat names are never cut short: the
+    Parlor sets them in upper and lower case, and a name too long for its seat
+    wraps.
+  - *The guided first hand fits a phone.* The lesson said the game's aim and
+    the part of the hand at once, and with the tray, the coach and the hand
+    the page scrolled in most games. On a phone the aim comes alone, then the
+    part of the hand before the next decision; while it is read the felt
+    gives its room to a tray, the goal bar is the trump suit alone, and the
+    coach's reason and buttons are two fixed lines. Measured at the first four
+    decisions of all 19 lessons at 390 × 664: nothing hangs below the screen
+    and the page does not scroll while a lesson line shows.
+  - Tests: `tests/ui/home.test.tsx`, `tests/ui/tableShell.test.tsx`,
+    `tests/ui/components.test.tsx`, `tests/ui/dailyStreak.test.ts`,
+    `e2e/local.spec.ts` (the match target is read from the score pad).
+
 ## 4.1.0 — 2026-12-11
 
 Bots that handle the special plays, and a table that says less. The bots stop

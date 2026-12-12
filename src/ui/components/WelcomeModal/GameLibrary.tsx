@@ -1,29 +1,24 @@
-// The home screen's game library (3.1 redesign step 5): filter chips (partners,
-// bidding, quick, three players) over the game tiles. Each tile is three lines
-// of type: the game, its tagline, and its traits and era ("4 players ·
-// partners · bidding · quick · 1742"). Nothing else: the emblem cards said
-// nothing the name does not, and a "Learn" button on every tile repeated the
-// one question each game asks on its first deal (NewToGame).
+// The home screen's game library: every game once, in one grid that the
+// stylesheet fits to the window (theme.css, "The home screen"). A game is its
+// name, how long a match runs (and your record at it once you have one), and
+// the game in a sentence, which wraps and is never cut short. Where every row
+// counts (a phone, either way up) a game is its name alone, a full tap target,
+// and the filter chips stand down: every game is already on the screen.
+// Nothing else: no column headings (each word says what it is), no emblem, and
+// no "Learn" button (each game asks on its first deal, NewToGame).
 
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
 import { FILTERS, OPPOSITE, type FilterId, gameTraits, passesFilters } from '../../data/gameFilters.js';
-import { useMediaQuery } from '../../hooks/useMediaQuery.js';
+import { ownRecord } from '../../data/rivals.js';
 
-const GameIndex = lazy(() => import('./GameIndex.js'));
+const sans = { fontFamily: 'Outfit, sans-serif' } as const;
 
 export function GameLibrary({
-  friends,
   onSelect,
 }: {
-  readonly friends: boolean;
   readonly onSelect: (id: GameId) => void;
 }) {
-  // A wide window gets the ruled index (one row a game, traits in columns);
-  // tiles below that, where the columns would not fit.
-  // The index holds twenty games on one page: three columns on a wide window, two on an upright tablet.
-  const wide = useMediaQuery('(min-width: 1100px)');
-  const index = useMediaQuery('(min-width: 700px)');
   const [on, setOn] = useState<ReadonlySet<FilterId>>(new Set());
   const toggle = (f: FilterId) =>
     setOn((prev) => {
@@ -41,12 +36,12 @@ export function GameLibrary({
 
   return (
     <section aria-label="Games" className="mb-4">
-      {/* The heading and the filters share a row where there is room. */}
+      {/* The heading and the filters share a row. */}
       <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 className="text-base font-semibold" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
-          {friends ? 'Pick a game to play with friends' : 'Pick a game'}
+          Pick a game
         </h2>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter games">
+      <div className="t-idx-x flex flex-wrap gap-1.5" role="group" aria-label="Filter games">
         {FILTERS.map((f) => {
           const pressed = on.has(f.id);
           return (
@@ -55,7 +50,7 @@ export function GameLibrary({
               type="button"
               aria-pressed={pressed}
               onClick={() => toggle(f.id)}
-              className="t-hover-fill min-h-9 rounded-full border px-3 text-xs"
+              className="t-hover-fill min-h-9 rounded-full border px-3 text-sm"
               style={{
                 background: pressed ? 'var(--t-border-soft)' : 'transparent',
                 color: pressed ? 'var(--t-gold-bright)' : 'var(--t-text-3)',
@@ -89,36 +84,29 @@ export function GameLibrary({
         </p>
       )}
 
-      {index ? (
-        <Suspense fallback={null}>
-          <GameIndex ids={shown} onSelect={onSelect} columns={wide ? 3 : 2} />
-        </Suspense>
-      ) : (
-        <div className="grid grid-cols-2 gap-1">
-          {shown.map((id) => {
-            const c = GAME_CATALOG[id];
-            // A phone shows all twenty on one screen, so a tile is the game's name; the filters above sort them, and the game in a sentence is on the next page.
-            return (
-              <div
-                key={id}
-                role="group"
-                aria-label={c.def.name}
-                className="flex items-stretch overflow-hidden rounded-sm"
-                style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-mid)' }}
-              >
-                <button type="button" onClick={() => onSelect(id)} className="t-hover-tile flex min-h-9 min-w-0 flex-1 items-center px-2.5 text-left">
-                  <span
-                    className="block"
-                    style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: '1.15rem', fontWeight: 600, color: 'var(--t-text)', lineHeight: 1.1 }}
-                  >
-                    {c.def.name}
-                  </span>
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <div className="t-index">
+        {shown.map((id) => {
+          const c = GAME_CATALOG[id];
+          const r = ownRecord(id);
+          const played = r.wins + r.losses + r.ties;
+          return (
+            <div key={id} role="group" aria-label={c.def.name}>
+              <button type="button" onClick={() => onSelect(id)} className="t-hover-tile">
+                <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: '1.2rem', fontWeight: 600, color: 'var(--t-text)', lineHeight: 1.1 }}>
+                  {c.def.name}
+                </span>
+                <span className="t-idx-x text-sm" style={{ ...sans, color: 'var(--t-text-3)' }}>
+                  {gameTraits(id, c.def).length}
+                  {played > 0 && <strong style={{ color: 'var(--t-gold-bright)' }}>{` · won ${r.wins} of ${played}`}</strong>}
+                </span>
+                <span className="t-idx-x text-sm leading-snug" style={{ ...sans, color: 'var(--t-text-2)' }}>
+                  {c.tagline}
+                </span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }

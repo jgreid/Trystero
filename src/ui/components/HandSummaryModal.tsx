@@ -159,9 +159,8 @@ export function HandSummaryModal({
         {gameId === 'bidWhist' && <BidWhistBreakdown result={result} playerNames={playerNames} />}
         {gameId === 'pinochle' && <PinochleBreakdown result={result} playerNames={playerNames} />}
 
-        {/* Five Hundred's breakdown and its race bars (a side each, with the sum) say the hand's points; four seat columns would say each twice. */}
-        {gameId !== 'fiveHundred' && <ScoreRow label="hand" values={seats.map((s) => handRow(gameId, result, match)[s]!)} highlight />}
-        {/* The race bars above give each total against the target; the row repeats them only where there are no bars. */}
+        {/* The race bars say what the hand added and the new total ("0 + 13 = 13"); the rows repeat them only where there are no bars. */}
+        {!hasRace(def, match) && gameId !== 'fiveHundred' && <ScoreRow label="hand" values={seats.map((s) => handRow(gameId, result, match)[s]!)} highlight />}
         {!hasRace(def, match) && (
           <ScoreRow
             label="match"

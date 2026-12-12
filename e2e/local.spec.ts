@@ -65,8 +65,10 @@ function storedSettings(page: Page): Promise<Record<string, unknown> | null> {
   });
 }
 
-/** The right-rail "hand N · target X" badge (its spans concatenate without spaces). */
-const matchBadge = (page: Page) => page.getByText(/^hand\s*\d+.*·\s*target\s*\d+/i);
+/** The right-rail "hand N" badge (its spans concatenate without spaces). */
+const matchBadge = (page: Page) => page.locator('.t-log .t-match-badge');
+/** Where the column says the match's target: the score pad's heading ("Score to 5"), or the badge where there is no pad. */
+const matchTarget = (page: Page, n: number) => page.locator('.t-log').getByText(new RegExp(`(Score to|target)\\s*${n}$`, 'i')).first();
 
 /** The per-hand summary dialog (Hand complete / Match complete). */
 const handSummary = (page: Page) => page.getByRole('dialog', { name: /^(Hand|Match) complete$/ });
@@ -150,7 +152,7 @@ test('settings round-trip: theme, bot speed, a seat strategy and the target surv
   // Bots tab: slow bots, and West becomes a Random bot.
   await settings.getByRole('button', { name: /^bots$/i }).click();
   await settings.getByRole('button', { name: /^slow$/i }).click();
-  await settings.getByLabel('West (seat 1)').selectOption('random');
+  await settings.getByLabel('West', { exact: true }).selectOption('random');
   // Visual tab: the light theme applies at once.
   await settings.getByRole('button', { name: /^visual$/i }).click();
   await settings.getByRole('button', { name: /^light$/i }).click();
@@ -182,12 +184,12 @@ test('settings round-trip: theme, bot speed, a seat strategy and the target surv
   await page.getByRole('button', { name: /^settings$/i }).click();
   await expect(settings).toBeVisible({ timeout: 10_000 });
   await settings.getByRole('button', { name: /^bots$/i }).click();
-  await expect(settings.getByLabel('West (seat 1)')).toHaveValue('random');
-  await expect(settings.getByLabel('North (seat 2)')).toHaveValue('forecaster');
+  await expect(settings.getByLabel('West', { exact: true })).toHaveValue('random');
+  await expect(settings.getByLabel('North', { exact: true })).toHaveValue('forecaster');
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
   // And the match itself runs to the persisted target.
-  await expect(matchBadge(page)).toHaveText(/target\s*5/i);
+  await expect(matchTarget(page, 5)).toBeVisible();
 });
 
 // ─── 3. Tournament: Run 10 ─────────────────────────────────────────────────
@@ -395,7 +397,7 @@ test('match end: a one-point match ends after the first hand and names the winne
     seed: 13,
     settings: { gameId: 'whist', seats: ALL_BOTS, botSpeed: 'fast', targetScore: 1 },
   });
-  await expect(matchBadge(page)).toHaveText(/target\s*1$/i, { timeout: 10_000 });
+  await expect(matchTarget(page, 1)).toBeVisible({ timeout: 10_000 });
 
   const summary = handSummary(page);
   await expect(summary).toBeVisible({ timeout: 120_000 });

@@ -511,9 +511,12 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // ─── Phase-action callbacks ─────────────────────────────────────────────
   // The guided hand says what each part of a hand is for until the player's
   // first move in it (`null`: no move yet in the lesson, so the game's aim too).
+  // A phone has room for one thing at a time: the aim alone before the first
+  // move ('aim' once it is made), then what this part of the hand is for.
   const [lessonMoved, setLessonMoved] = useState<string | null>(null);
+  const lessonBrief = useMediaQuery('(max-width: 639.98px), (max-height: 519.98px)');
   const submit = (move: Move): boolean => {
-    setLessonMoved(`${hand.handNumber}:${hand.phase.kind}`);
+    setLessonMoved(lessonBrief && lessonMoved === null ? 'aim' : `${hand.handNumber}:${hand.phase.kind}`);
     return submitMove(move);
   };
   const handleHumanPlay = (card: Card, named?: Suit) => {
@@ -776,7 +779,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           )}
           {guiding && !welcomeOpen && hand.phase.kind !== 'scoring' && lessonMoved !== `${hand.handNumber}:${hand.phase.kind}` && (
             <Suspense fallback={null}>
-              <LessonBanner gameId={gameId} hand={hand} opening={lessonMoved === null} />
+              <LessonBanner gameId={gameId} hand={hand} opening={lessonMoved === null} brief={lessonBrief} />
             </Suspense>
           )}
           {humansOut && !skipToResult && hand.phase.kind !== 'scoring' && (
@@ -845,6 +848,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
               canPlay={humanIsPlaying && !showSummary && !trickHoldActive}
               onPlay={handleHumanPlay}
               {...(deciding && !wide ? { controls: phasePickersEl() } : {})}
+              handInTray={deciding && wide}
               confirm={confirm}
               hint={density === 'expert' ? null : dimReason(def, hand, viewerSeat)}
               {...(guiding

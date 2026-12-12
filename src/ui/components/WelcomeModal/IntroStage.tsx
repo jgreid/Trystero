@@ -81,7 +81,7 @@ export function IntroStage({
   const def = atSeats(c.def, players);
   const sizes = seatChoices(c.def);
   const [friendsOpen, setFriendsOpen] = useState(initialFriendsOpen);
-  const wideEnough = (): boolean => typeof window === 'undefined' || window.innerWidth >= 640;
+  const wideEnough = (): boolean => typeof window === 'undefined' || window.innerWidth >= 640 && window.innerHeight >= 520;
   // The steps fold while the friends box is up, so the box and its button stay on the page.
   const [stepsOpen, setStepsOpen] = useState(() => wideEnough() && !initialFriendsOpen);
   const warnDiscard = matchInProgress;
@@ -98,39 +98,20 @@ export function IntroStage({
       ariaLabel={`${c.def.name} — intro`}
       maxWidth={580}
     >
-      {/* One row: the way back, the game's name, its era (clear of the close button). */}
-      <div className="mb-1 flex items-center justify-between gap-2 pr-8">
+      {/* One row: the way back and the game's name, centred between it and the close button's corner. */}
+      <div className="mb-1 flex items-center gap-2">
         <button
           type="button"
           onClick={onBack}
-          className="t-hover-text min-h-11 rounded-sm px-2 py-1 text-xs uppercase tracking-widest transition-colors"
-          style={{
-            color: 'var(--t-text-muted)',
-            fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.08em',
-          }}
+          className="t-hover-text min-h-11 w-16 shrink-0 rounded-sm py-1 text-left text-xs uppercase tracking-widest transition-colors"
+          style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
         >
           ← back
         </button>
-        <div
-          className="min-w-0 text-center text-3xl leading-none"
-          style={{
-            color: 'var(--t-text)',
-            fontFamily: 'Cormorant Garamond, serif',
-            fontStyle: 'italic',
-          }}
-        >
+        <div className="min-w-0 flex-1 text-center text-3xl leading-none" style={{ color: 'var(--t-text)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}>
           {c.def.name}
         </div>
-        <span
-          className="text-xs uppercase tracking-widest"
-          style={{
-            color: 'var(--t-text-muted)',
-            fontFamily: 'JetBrains Mono, monospace',
-          }}
-        >
-          {c.era}
-        </span>
+        <span className="w-16 shrink-0" />
       </div>
       <div
         className="mb-3 text-center text-base italic"
@@ -152,7 +133,7 @@ export function IntroStage({
           fold under one line, so the pitch and the way in share the first screen. */}
       <details open={stepsOpen} onToggle={(e) => setStepsOpen(e.currentTarget.open)} className="mb-3">
         <summary
-          className={`min-h-11 cursor-pointer items-center text-xs font-semibold uppercase${friendsOpen ? '' : ' sm:hidden'}`}
+          className={`cursor-pointer text-xs leading-[2.75rem] font-semibold uppercase${friendsOpen || !stepsOpen ? '' : ' sm:hidden'}`}
           style={{ color: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
         >
           How it plays, in {c.concepts.length} steps
@@ -181,9 +162,11 @@ export function IntroStage({
         </div>
       </details>
 
+      {/* How many and how long: side by side where the dialog is wide, one under the other on a phone. */}
+      <div className="flex flex-wrap items-start gap-x-8">
       {sizes.length > 1 && onChangePlayers && (
         <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Players">
-          <span className="text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+          <span className="basis-full text-xs uppercase tracking-widest sm:basis-auto" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
             How many?
           </span>
           {sizes.map((n) => {
@@ -206,16 +189,13 @@ export function IntroStage({
               </button>
             );
           })}
-          <span className="text-sm italic" style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}>
-            you and {(def.seatCount ?? 4) - 1} others
-          </span>
         </div>
       )}
 
       {def.describeMatchLength && onChangeLength && (
         <div className="mb-3" role="group" aria-label="Match length">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+            <span className="basis-full text-xs uppercase tracking-widest sm:basis-auto" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
               How long?
             </span>
             {def.targetScorePresets.map((n) => {
@@ -243,6 +223,7 @@ export function IntroStage({
           </div>
         </div>
       )}
+      </div>
 
       {warnDiscard && (
         <div

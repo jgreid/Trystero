@@ -99,18 +99,18 @@ describe('stored results', () => {
 });
 
 describe('the home tile and the share line', () => {
-  it('pitches until the first play, then shows the streak without nagging', () => {
+  it('says nothing until the first play, then shows the streak without nagging', () => {
     const store = new Map<string, string>();
     const fake = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
     const original = Object.getOwnPropertyDescriptor(globalThis, 'window');
     Object.defineProperty(globalThis, 'window', { value: { localStorage: fake }, configurable: true });
     try {
       const now = new Date(2026, 11, 20, 12);
-      expect(dailyTileText(now)).toContain('One deal for everyone');
+      expect(dailyTileText(now)).toBe('');
       store.set(DAILY_RESULTS_KEY, JSON.stringify({ '2026-12-18': { imps: 1 }, '2026-12-19': { imps: -3 } }));
-      expect(dailyTileText(now)).toBe("🔥 2 days in a row. Today's deal is waiting.");
+      expect(dailyTileText(now)).toBe("🔥 2 days in a row, today's deal is waiting");
       store.set(DAILY_RESULTS_KEY, JSON.stringify({ '2026-12-19': { imps: 1 }, '2026-12-20': { imps: 1 } }));
-      expect(dailyTileText(now)).toBe('🔥 2 days in a row. A new deal at midnight.');
+      expect(dailyTileText(now)).toBe('🔥 2 days in a row');
       store.set(DAILY_RESULTS_KEY, JSON.stringify({ '2026-12-01': { imps: 1 } }));
       expect(dailyTileText(now)).not.toMatch(/miss|lost|broke/i);
     } finally {

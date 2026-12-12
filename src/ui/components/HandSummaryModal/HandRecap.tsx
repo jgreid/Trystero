@@ -94,8 +94,8 @@ function SeatHand({
 }) {
   const key = (c: Card): number => (tenHigh && c.rank === 10 ? 13.5 : c.rank);
   return (
-    <div role="group" aria-label={`${name}'s hand: ${cards.length} cards`} className="flex flex-col gap-0.5">
-      <div className="flex flex-wrap items-baseline gap-x-1.5 text-sm leading-tight" style={{ color: 'var(--t-text)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}>
+    <div role="group" aria-label={`${name}'s hand: ${cards.length} cards`} className="flex min-w-0 flex-col gap-0.5">
+      <div className="t-sum-name flex flex-wrap items-baseline gap-x-1.5 text-sm leading-tight" style={{ color: 'var(--t-text)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}>
         {name}
         {role && (
           <span className="text-xs uppercase not-italic tracking-widest" style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif' }}>

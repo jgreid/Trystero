@@ -46,10 +46,10 @@ export function BotsTab({
 }) {
   const seatNames: readonly [string, string, string, string] =
     players === 3
-      ? ['South (you, seat 0)', 'Left (seat 1)', 'Right (seat 2)', 'Empty chair (seat 3)']
+      ? ['South (you)', 'Left', 'Right', 'Empty chair']
       : players !== undefined && players > 4
-        ? ['You (seat 0)', 'First on your left (seat 1)', 'Second on your left (seat 2)', 'Third on your left (seat 3)']
-        : ['South (you, seat 0)', 'West (seat 1)', 'North (seat 2)', 'East (seat 3)'];
+        ? ['You', 'First on your left', 'Second on your left', 'Third on your left']
+        : ['South (you)', 'West', 'North', 'East'];
   const shown = players === 3 ? ([0, 1, 2] as const) : ([0, 1, 2, 3] as const);
   // "Show all hands" reveals every seat face-up. With more than one human seat
   // (hot-seat play) that defeats the between-turns handoff concealment, so warn
