@@ -70,13 +70,13 @@ export function VisualTab({
       </Row>
       <Row label="Table look">
         <Choice
-          options={[['parlor', 'Paris'], ['ledger', 'New York'], ['compass', 'Berlin'], ['theatre', 'London']]}
+          options={[['parlor', 'Paris'], ['ledger', 'New York'], ['compass', 'Berlin'], ['theatre', 'London'], ['shanghai', 'Shanghai'], ['tokyo', 'Tokyo']]}
           value={look}
           onChange={onChangeLook}
         />
       </Row>
       <p className="m-0 text-sm" style={{ color: 'var(--t-text-muted)' }}>
-        Paris: Art Deco by night. New York: drafting paper, ink, one red. Berlin: Bauhaus primaries. London: baize and brass.
+        Paris: Art Nouveau turning Deco. New York: drafting paper, ink, one red. Berlin: Bauhaus primaries. London: baize and brass. Shanghai: lacquer, jade and cinnabar. Tokyo: ink on paper, one red seal.
       </p>
       <Toggle label="Reduce motion" value={reducedMotion} onChange={onChangeReducedMotion} />
       {/* The table's sounds. Turning them on plays the tick once, so the player hears what they chose. */}

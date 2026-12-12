@@ -94,11 +94,17 @@ apart, structure wins on the table and voice wins in the words.
 
 ## The looks are cities (2026-12-12)
 
-The player picks a look by its city: **Paris** (the Parlor, Art Deco by
-night), **New York** (the Ledger, a drafting sheet), **Berlin** (the Compass,
-Bauhaus) and **London** (the Theatre, baize and brass). The older names are
-the ids a save holds (`parlor`, `ledger`, `compass`, `theatre`) and the names
-this document and the stylesheets use for them.
+The player picks a look by its city: **Paris** (the Parlor, Art Nouveau
+turning Deco, by night), **New York** (the Ledger, a drafting sheet), **Berlin**
+(the Compass, Bauhaus), **London** (the Theatre, baize and brass), **Shanghai**
+(Shanghai Deco: lacquer, jade and cinnabar) and **Tokyo** (ink on paper). The
+older names are the ids a save holds (`parlor`, `ledger`, `compass`, `theatre`)
+and the names this document and the stylesheets use for them; Shanghai and
+Tokyo were cities from the start (`shanghai`, `tokyo`).
+
+Paris and Shanghai are the same decade seen from two ports, and are kept apart
+on purpose: Paris is the curve (arches, a leaf, a swash letter), Shanghai is
+the step and the lattice (square frames, stepped plaques, condensed capitals).
 
 ## The rules
 
@@ -308,6 +314,26 @@ Light themes apply to Parlor only), its typeface and its ornament.
   waits behind a "Scores" button as a drawer; each
   seat keeps its match score, since the log is not in view.
 
+- **Shanghai** (Shanghai Deco, the Bund about 1930). Black lacquer, a jade
+  table and cinnabar rules, ivory and gold for the words. Its devices: a
+  lattice of nested squares woven into the jade (a window screen; it is the
+  table's texture and sits under no figure); a stepped plaque for whose turn
+  it is and for a verdict, cinnabar when the turn is yours; condensed poster
+  capitals (Big Shoulders Display) for names and headings; and a seat's letter
+  as a wind tile, ivory with a jade edge, carrying the seat's wind (北 東 南 西)
+  under its Latin letter. The tile is the seat chip every look has, so it adds
+  no part; a table of five or six, whose seats are not winds, and a phone,
+  where the tile would be too small to read, keep the plain letter. Layout is
+  the standing table's.
+- **Tokyo** (ink on paper). The fewest devices of any look. Washi for a
+  ground, its fibre the only texture; sumi ink for every word and line; one
+  vermilion. No felt, no frames, no capitals, no italics, one typeface (Zen
+  Kaku Gothic New): regions are told apart by the space between them and,
+  where space is not enough, a hairline. The vermilion is the seal: whose
+  turn it is when it is yours, a verdict, a stroke under the seat to play,
+  your side's line on a chart, and the red suits. Nothing else is coloured,
+  so the eye has one place to go. Layout is the standing table's.
+
 **Parlor** is the default: a card room of about 1930, after midnight. Black
 lacquer, a claret felt lit from its centre and candle gold ("luxurious and
 sinister"), in Art Deco dress since 2026-12-11 (`styles/parlor.css`). The
@@ -317,12 +343,16 @@ a part that was already there:
 - every frame (goal bar, felt, panel, dialog) is square with one gold rule;
   only a playing card keeps round corners. A second rule inside the first
   was tried and cut: it carried nothing;
+- the felt and a dialog are arched at the head and square at the foot, the
+  Métro entrance's doorway (2026-12-12, "bend towards art nouveau into deco",
+  so that Paris is the curved city and Shanghai the stepped one);
 - names, headings and buttons are lettered in geometric capitals (Josefin
-  Sans, bold, tracked), and the name over the door is in a marquee face
-  (Limelight). A sentence is read, not announced, so prose, the bots'
-  remarks and the hand story keep the serif italic;
-- whose turn it is, and a verdict, sit on a lozenge plaque; a seat's letter
-  is an octagonal stud.
+  Sans, bold, tracked), and the name over the door is in a swash poster
+  letter (Elsie Swash Caps; it was the marquee face Limelight). A sentence
+  is read, not announced, so prose, the bots' remarks and the hand story keep
+  the serif italic;
+- whose turn it is, and a verdict, sit on a leaf (two opposite corners
+  rounded; it was a lozenge); a seat's letter is an octagonal stud.
 
 On a phone the header's buttons keep their plain face and the wordmark is
 smaller, so the header and the goal bar stay one row each.

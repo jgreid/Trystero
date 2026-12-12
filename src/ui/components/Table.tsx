@@ -455,6 +455,7 @@ export function Table({
       >
         <span
           className="t-seat-chip text-xs font-semibold uppercase leading-none"
+          data-seat={SEAT_LABEL.south}
           style={{
             color: 'var(--t-gold-bright)',
             background: 'var(--t-border-soft)',

@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS, sanitizeSettings } from '../../src/ui/data/persistenc
 
 describe('settings.look', () => {
   it('keeps a shipped look', () => {
-    for (const look of ['ledger', 'compass', 'theatre'] as const) {
+    for (const look of ['ledger', 'compass', 'theatre', 'shanghai', 'tokyo'] as const) {
       expect(sanitizeSettings({ ...DEFAULT_SETTINGS, look }).look).toBe(look);
     }
   });
