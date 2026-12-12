@@ -47,7 +47,7 @@ import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { moonCard, moonDefenceCard } from './moon.js';
 import { prizeKeepers, prizePass, prizePlay } from './prize.js';
 import { penaltyAvoidanceCard, penaltyAvoidancePass } from './penaltyAvoidance.js';
-import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, misereDefence, pinochleCall, pinochleCard, pinochlePass, pinochleTrumpCall, pitchCall, pitchCard, prepareBotKits } from './botKits.js';
+import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, misereCard, pinochleCall, pinochleCard, pinochlePass, pinochleTrumpCall, pitchCall, pitchCard, prepareBotKits } from './botKits.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { partnershipStatus } from './partnership.js';
 import { determineWinner, wouldWin } from '../modules/trickWinner.js';
@@ -310,8 +310,8 @@ const DEFAULT_OPTIONS: TacticianOptions = { partnerAware: true };
 
 function tacticianChooseCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_OPTIONS): Card {
   const card = heuristicCard(ctx, opts);
-  // Defending a misère is worked out, not guessed (bots/misereDefence.ts); the rule's card stands among equals.
-  return misereDefence(ctx, card) ?? card;
+  // A misère is worked out, not guessed, by its defenders and its declarer (bots/misereDefence.ts); the rule's card stands among equals.
+  return misereCard(ctx, card) ?? card;
 }
 
 /** The rule-based card alone: what the play-outs use. */

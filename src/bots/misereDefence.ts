@@ -117,7 +117,6 @@ export function misereDefenceCard(
   if (declarer === null || declarer === seat || state.phase.kind !== 'playing') return null;
   const legal = def.legalMoves(state, seat);
   if (legal.length <= 1) return legal[0] ?? null;
-  const leading = state.phase.trick.plays.length === 0;
   const open = state.exposedSeat === declarer;
 
   // What the declarer has shown so far: it and a sampled rest make the hand it bid on.
@@ -148,28 +147,82 @@ export function misereDefenceCard(
   }
   drawn.sort((a, b) => a.order - b.order);
 
-  const moves = legal.map((card) => toPlay(card, leading ? (fiveHundredNamedLead(state, seat, card)?.[0] ?? null) : null));
-  const score = legal.map(() => 0);
-  let solved = 0;
-  const counter = { nodes: 0 };
-  for (const { world } of drawn.slice(0, want)) {
-    const pos = miserePosition(world);
-    if (!pos) return null;
-    const memo: MisereGame = new Map();
-    const results = moves.map((m) => misereBeatableAfter(pos, m, opts.budget, memo, counter));
-    if (results.some((r) => r === null)) break;
-    solved++;
-    results.forEach((r, j) => {
-      if (r) score[j]!++;
-    });
-  }
-  if (solved === 0) return null;
+  const score = beatenCounts(state, seat, legal, drawn.slice(0, want).map((d) => d.world), opts.budget);
+  if (!score) return null;
   const best = Math.max(...score);
   if (best === Math.min(...score)) return null;
   const top = legal.filter((_, j) => score[j] === best);
   if (fallback && top.some((c) => c.id === fallback.id)) return fallback;
   // Among equals keep low cards for later: play the highest (never the joker by choice).
   return [...top].sort((a, b) => Number(isJoker(a)) - Number(isJoker(b)) || b.rank - a.rank)[0]!;
+}
+
+/**
+ * For each of `legal`, the number of `worlds` in which the declarer can be
+ * forced to take a trick once `seat` has played it. Null when no world could
+ * be solved within `budget` positions.
+ */
+function beatenCounts(
+  state: HandState,
+  seat: SeatIndex,
+  legal: readonly Card[],
+  worlds: readonly HandState[],
+  budget: number,
+): number[] | null {
+  const leading = state.phase.kind === 'playing' && state.phase.trick.plays.length === 0;
+  const moves = legal.map((card) => toPlay(card, leading ? (fiveHundredNamedLead(state, seat, card)?.[0] ?? null) : null));
+  const score = legal.map(() => 0);
+  let solved = 0;
+  const counter = { nodes: 0 };
+  for (const world of worlds) {
+    const pos = miserePosition(world);
+    if (!pos) return null;
+    const memo: MisereGame = new Map();
+    const results = moves.map((m) => misereBeatableAfter(pos, m, budget, memo, counter));
+    if (results.some((r) => r === null)) break;
+    solved++;
+    results.forEach((r, j) => {
+      if (r) score[j]!++;
+    });
+  }
+  return solved === 0 ? null : score;
+}
+
+/**
+ * The declarer's card in its own misère, while it has taken no trick: the
+ * legal card after which the fewest sampled deals of the defenders' hands
+ * can still force a trick on it, `fallback` when that is among the safest.
+ * Null when it is not the declarer's turn in a live misère, or when the
+ * samples cannot tell the cards apart.
+ */
+export function misereDeclarerCard(
+  def: GameDef,
+  state: HandState,
+  seat: SeatIndex,
+  rng: PRNG,
+  fallback: Card | null,
+  opts: MisereDefenceOptions = MISERE_DEFENCE,
+): Card | null {
+  if (liveMisereDeclarer(state) !== seat || state.phase.kind !== 'playing') return null;
+  const legal = def.legalMoves(state, seat);
+  if (legal.length <= 1) return legal[0] ?? null;
+  const worlds: HandState[] = [];
+  for (let i = 0; i < opts.closedWorlds; i++) {
+    try {
+      worlds.push(determinize(def, state, seat, rng));
+    } catch {
+      continue;
+    }
+  }
+  const score = beatenCounts(state, seat, legal, worlds, opts.budget);
+  if (!score) return null;
+  const best = Math.min(...score);
+  if (best === Math.max(...score)) return null;
+  const top = legal.filter((_, j) => score[j] === best);
+  if (fallback && top.some((c) => c.id === fallback.id)) return fallback;
+  // Among equals shed the card most likely to be stuck with a trick later.
+  const danger = misereDanger(state.hands[seat]);
+  return [...top].sort((a, b) => (danger.get(b.id) ?? 0) - (danger.get(a.id) ?? 0) || b.rank - a.rank)[0]!;
 }
 
 /** Every card seen: can this misère be beaten from `state`? Null when the search ran out of budget. */

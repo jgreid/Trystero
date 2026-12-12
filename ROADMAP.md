@@ -45,16 +45,19 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   shooter. `bench/moon-probe.ts` and `bench/moon-plan.ts` are the pattern for
   checking another one: a seat that tries the play, the same deals without
   it, and what it was worth.
-- **Temperament is one dial in one game.** `BotContext.temperament.nerve`
-  shades the planned moon (`bots/moon.ts`). Next: the misère bid in Five
-  Hundred, the table's regulars each given a temperament by name and one line
-  on the seat card, the Bridge personas read off the same dials, and the
-  other two dials (tempo, aim).
-- **Five Hundred: the misère declarer still plays by rule of thumb**, and the
-  bidder judges a misère hand by a count of dangerous cards. The defenders
-  solve it (`src/bots/misereDefence.ts`); against a hidden hand they beat
+- **Temperament is one dial in two games.** `BotContext.temperament.nerve`
+  shades the planned moon in Hearts (`bots/moon.ts`) and the misère bid in
+  Five Hundred (`MISERE_NERVE`), and no table seats one yet. Next: the
+  table's regulars each given a temperament by name, to be found out by
+  playing and not printed on the seat card; the Bridge personas read off the
+  same dials; and the other two dials (tempo, aim).
+- **Five Hundred: the misère bidder judges a hand by a count of dangerous
+  cards** (`MISERE_MAKE`), which cannot tell a hand with a long safe suit
+  from one without. Both sides of the play are solved
+  (`src/bots/misereDefence.ts`); against a hidden hand the defenders beat
   about three in four of the misères that could be beaten, the gap being what
-  they cannot know of each other's cards.
+  they cannot know of each other's cards. Working the kitty discards out by
+  the solver was tried and gained nothing (`lab/bot-experiments.md`).
 - **Bots that bid by the match score** (Five Hundred, Bid Whist, Pinochle,
   Pitch's novice bidder, which calls Smudge one time in five).
 - **Pinochle's bots bid on their own hand alone.** They read nothing from a

@@ -5,6 +5,9 @@
 // misère it leads under the hand on the table where the rule of thumb leads
 // its lowest card), and that over a fixed run of deals the bots' defence
 // beats more misères than the rule alone and never plays an illegal card.
+// And the declarer's side of it (`misereDeclarerCard`): it speaks only to a
+// declarer who has taken no trick, and over a fixed run of deals brings home
+// more misères than the rule of thumb against the same defence.
 
 import { describe, expect, it } from 'vitest';
 import type { Card, HandState, SeatIndex } from '../src/core/types.js';
@@ -17,7 +20,8 @@ import { fiveHundred } from '../src/games/index.js';
 import { tacticianBot } from '../src/bots/index.js';
 import { tacticianPlayoutCard } from '../src/bots/tactician.js';
 import { misereBeatable, misereBeatableAfter, type MiserePosition } from '../src/bots/misereSolver.js';
-import { misereBeatableFrom, misereDefenceCard, miserePosition } from '../src/bots/misereDefence.js';
+import { misereBeatableFrom, misereDeclarerCard, misereDefenceCard, miserePosition } from '../src/bots/misereDefence.js';
+import { misereDangerCount } from '../src/bots/fiveHundredBidder.js';
 import { card } from './fixtures.js';
 
 /** Ranks as a bitmask. */
@@ -102,8 +106,11 @@ function toPlay(s: HandState, open: boolean): { state: HandState; declarer: Seat
   return { state: s, declarer };
 }
 
-/** Play a misère out; the defenders by the bot (solved) or by the rule alone. True when the declarer took a trick. */
-function beaten(seed: number, open: boolean, solved: boolean): boolean {
+/**
+ * Play a misère out; the defenders by the bot (solved) or by the rule alone,
+ * the declarer by the bot unless `ruleDeclarer`. True when the declarer took a trick.
+ */
+function beaten(seed: number, open: boolean, solved: boolean, ruleDeclarer = false): boolean {
   const start = toPlay(dealHand(fiveHundred, makeMatch(fiveHundred), mulberry32(seed)), open);
   let s = start.state;
   const rng = mulberry32(seed + 7);
@@ -111,7 +118,7 @@ function beaten(seed: number, open: boolean, solved: boolean): boolean {
     const seat = s.phase.currentPlayer;
     const ctx = { state: s, def: fiveHundred, seat, rng };
     const move =
-      solved || seat === start.declarer
+      (seat === start.declarer ? !ruleDeclarer : solved)
         ? legalizeBotMove(fiveHundred, s, seat, chooseMoveForPhase(tacticianBot, ctx)!, (bad) => {
             throw new Error(`illegal move: ${JSON.stringify(bad)}`);
           })!
@@ -167,4 +174,31 @@ describe('misère defence', () => {
       if (open) expect(solved).toBeGreaterThan(rule);
     }
   }, 120_000);
+});
+
+describe('misère declarer', () => {
+  it('speaks to the declarer alone, and plays a legal card', () => {
+    const { state: s, declarer } = toPlay(dealHand(fiveHundred, makeMatch(fiveHundred), mulberry32(40_001)), false);
+    if (s.phase.kind !== 'playing') throw new Error('expected play');
+    expect(s.phase.currentPlayer).toBe(declarer);
+    const defender = ([0, 1, 2, 3] as SeatIndex[]).find((x) => x !== declarer && s.seatsInPlay?.[x] !== false)!;
+    expect(misereDeclarerCard(fiveHundred, s, defender, mulberry32(1), null)).toBeNull();
+    const chosen = misereDeclarerCard(fiveHundred, s, declarer, mulberry32(1), null);
+    if (chosen) expect(fiveHundred.legalMoves(s, declarer).some((c) => c.id === chosen.id)).toBe(true);
+  });
+
+  it('brings home more misères than the rule of thumb on hands worth bidding, over the same deals and the same defence', () => {
+    // Hands with at most three dangerous cards before the kitty: on worse
+    // ones the misère is lost whatever the declarer plays (bench/five-hundred-misere.ts).
+    const seeds: number[] = [];
+    for (let seed = 40_100; seeds.length < 30; seed++) {
+      const s = dealHand(fiveHundred, makeMatch(fiveHundred), mulberry32(seed));
+      if (s.phase.kind !== 'auction') throw new Error('expected an auction');
+      const second = ((s.phase.toCall + 1) % 4) as SeatIndex;
+      if (misereDangerCount(s.hands[second]) <= 3) seeds.push(seed);
+    }
+    const rule = seeds.filter((seed) => !beaten(seed, false, true, true)).length;
+    const solved = seeds.filter((seed) => !beaten(seed, false, true)).length;
+    expect(solved).toBeGreaterThan(rule);
+  }, 240_000);
 });

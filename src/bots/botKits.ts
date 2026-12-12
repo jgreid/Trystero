@@ -217,15 +217,19 @@ export function fiveHundredDiscard(state: HandState, seat: SeatIndex): TrumpCall
 }
 
 /**
- * A defender's card against a misère that is still alive (Five Hundred): the
- * kit's solved choice, or null when this is no such decision, the kit is not
- * in yet, or the solver has no preference. `fallback` is the caller's own
- * card, kept when it is among the best.
+ * A card worked out at a misère that is still alive (Five Hundred): a
+ * defender's, or the declarer's own. Null when this is no such decision, the
+ * kit is not in yet, or the solver has no preference. `fallback` is the
+ * caller's own card, kept when it is among the best.
  */
-export function misereDefence(ctx: BotContext, fallback: Card | null): Card | null {
+export function misereCard(ctx: BotContext, fallback: Card | null): Card | null {
   const c = ctx.state.contract;
-  if (!c?.misere || c.declarer === ctx.seat) return null;
-  return botKit('fiveHundred')?.misereDefenceCard(ctx.def, ctx.state, ctx.seat, ctx.rng, fallback) ?? null;
+  if (!c?.misere) return null;
+  const kit = botKit('fiveHundred');
+  if (!kit) return null;
+  return c.declarer === ctx.seat
+    ? kit.misereDeclarerCard(ctx.def, ctx.state, ctx.seat, ctx.rng, fallback)
+    : kit.misereDefenceCard(ctx.def, ctx.state, ctx.seat, ctx.rng, fallback);
 }
 
 /** Bid Whist's bid. */
