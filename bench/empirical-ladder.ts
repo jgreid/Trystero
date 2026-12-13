@@ -533,7 +533,11 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   'Wizard: Strategist vs Tactician': 43.5, // per seed 45.6 / 42.2 / 42.6 (2026-12-07, over the series)
   'SS: Saboteur vs Tactician': 10.9, // per seed 9.8 / 11.1 / 11.8 (2026-12-05)
   'Whist: Saboteur vs Tactician': 13.1, // SE 0.79; per seed 14.2 / 13.6 / 11.3
-  'Bridge: Forecaster vs Random (net pts/board)': 610.8, // SE 6.96; per seed 610.5 / 610.8 / 611.1
+  // Re-recorded 2026-12-13 (same N, seeds and budget): main read 640.9 (per seed 632.7 / 641.7 / 648.2,
+  // the 2026-09 baseline of 610.8 still inside its interval), and the bidder's replies to the
+  // opponents' bidding (free bids, penalty and negative doubles, bids over interference) read 731.6:
+  // a seat that bids at random is now answered instead of passed over.
+  'Bridge: Forecaster vs Random (net pts/board)': 731.6, // SE 19.3; per seed 737.9 / 743.9 / 713.1
   // Recorded 2026-09-30 (same N, seeds and budget) on the partner-aware Tactician (ROADMAP 5).
   'Spades: Tactician vs Random': 94.9, // SE 0.56; per seed 95.4 / 94.2 / 95.2
   // Recorded 2026-12-04 (same N, seeds and budget). Diminishing Whist deals hand
