@@ -829,6 +829,15 @@ export interface InitialHandState {
 }
 
 /** Where the match stood when a hand was dealt: public, like the scoreboard. */
+/**
+ * How a seat likes to value a result, where a def's `seatReward` leaves room
+ * for taste (a bot's temperament, bots/types.ts). Absent: the tuned value.
+ */
+export interface RewardStyle {
+  /** −1 plays its own hand, +1 goes after whoever is winning the match. */
+  readonly aim?: number;
+}
+
 export interface MatchStanding {
   readonly scores: SeatTuple<number>;
   readonly target: number;
@@ -1238,7 +1247,7 @@ export interface BotHints {
    * by N — so declarer and defenders optimize the contract outcome rather than
    * just their own seat's points. Pure function of the terminal (scoring) state.
    */
-  readonly seatReward?: (state: HandState, seat: SeatIndex) => number;
+  readonly seatReward?: (state: HandState, seat: SeatIndex, style?: RewardStyle) => number;
   /**
    * When set, the Strategist plays cards with the double-dummy PIMC engine
    * (modules/doubleDummy.ts + bots/bridgePlay.ts) instead of IS-MCTS. Only the

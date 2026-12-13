@@ -155,7 +155,7 @@ function forecasterChooseCard(ctx: BotContext): Card {
   const rewardOf = (card: Card, world: HandState): number | null => {
     try {
       const afterMove = applyMove(def, world, { kind: 'play', seat, card });
-      return terminalReward(def, simulateToScoring(def, afterMove, policies), seat);
+      return terminalReward(def, simulateToScoring(def, afterMove, policies), seat, ctx.temperament);
     } catch {
       return null; // an impossible follow-on for this (card, world)
     }
@@ -172,7 +172,7 @@ function forecasterChooseCard(ctx: BotContext): Card {
         const b = base[i];
         if (b === null || b === undefined) return;
         try {
-          gains.push(terminalReward(def, simulateToScoring(def, applyMove(def, world, { kind: 'play', seat, card: shot }), shooting), seat) - b);
+          gains.push(terminalReward(def, simulateToScoring(def, applyMove(def, world, { kind: 'play', seat, card: shot }), shooting), seat, ctx.temperament) - b);
         } catch {
           // an impossible follow-on in this world
         }
@@ -256,7 +256,7 @@ function forecasterChooseCall(ctx: BotContext): Call {
           const who = s.phase.toCall;
           s = applyMove(def, s, { kind: 'call', seat: who, call: tacticianCall({ state: s, def, seat: who, rng: mulberry32(who * 17 + 23) }) });
         }
-        samples.push(terminalReward(def, simulateToScoring(def, s, policies), seat));
+        samples.push(terminalReward(def, simulateToScoring(def, s, policies), seat, ctx.temperament));
       } catch {
         // Skip a world the play-out cannot finish.
       }
@@ -402,7 +402,7 @@ function forecasterChoosePass(ctx: BotContext): readonly Card[] {
       const final = simulateToScoring(def, det, pol);
       // The shared terminal reward (higher = better for the seat, Hearts'
       // lower-is-better inverted there), the same contract as card play.
-      return final.phase.kind === 'scoring' ? terminalReward(def, final, seat) : null;
+      return final.phase.kind === 'scoring' ? terminalReward(def, final, seat, ctx.temperament) : null;
     } catch {
       return null;
     }

@@ -145,11 +145,11 @@ export const MISERE_MIN_MAKE = 0.68;
 export const MISERE_NERVE = 0.1;
 
 /** Expected score difference of playing a misère worth `value` with this hand; −∞ for a hand too unsafe to try. */
-export function misereWorth(hand: readonly Card[], value: number, open: boolean, nerve = 0): number {
+export function misereWorth(hand: readonly Card[], value: number, open: boolean, nerve = 0, side: SideStanding | null = null): number {
   const table = open ? OPEN_MISERE_MAKE : MISERE_MAKE;
   const p = table[Math.min(misereDangerCount(hand), table.length - 1)]!;
   if (p < MISERE_MIN_MAKE - MISERE_NERVE * Math.max(-1, Math.min(1, nerve))) return -Infinity;
-  return p * value - (1 - p) * value;
+  return p * value - (1 - p) * value + matchSwing(p, value, side);
 }
 
 /** The last bid partner made, if any. */
@@ -171,11 +171,36 @@ function phi(z: number): number {
   return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
 }
 
+/**
+ * What winning or losing the match on this hand is worth beside the hand's
+ * own points. A side goes out only by making a bid that takes it to the
+ * target, and is out at minus the target, so near either end a bid is worth
+ * more or less than its points: a side 60 short bids the seven it would
+ * otherwise leave, and will not let the other side play the bid that takes
+ * it out without a fight. Measured in whole matches against the same bot not
+ * shown the scores (`bench/match-ab.ts fiveHundred --candidate=tactician
+ * --blind`): at 150 it won 53.5% ± 1.3 of 6,000, at 250 52.9% ± 1.1 of
+ * 8,000, and at 500 it overbid and lost (48.1% ± 1.3 of 6,000).
+ */
+export const MATCH_WORTH = 150;
+
+/** A side's score and the match's target, when the hand carries the match scores. */
+export interface SideStanding {
+  readonly score: number;
+  readonly target: number;
+}
+
+/** What a contract worth `value`, made with chance `p`, does to its side's match beyond the points. */
+export function matchSwing(p: number, value: number, side: SideStanding | null): number {
+  if (!side) return 0;
+  return (side.score + value >= side.target ? p * MATCH_WORTH : 0) - (side.score - value <= -side.target ? (1 - p) * MATCH_WORTH : 0);
+}
+
 /** Expected score difference for the side that plays `level` in `strain`, expecting `mean` tricks with spread `sd`. */
-export function bidWorth(level: number, strain: Strain, mean: number, sd: number): number {
+export function bidWorth(level: number, strain: Strain, mean: number, sd: number, side: SideStanding | null = null): number {
   const value = bidValue(level, strain);
   const p = phi((mean - level + 0.5) / sd);
-  return p * value - (1 - p) * value - DEFENDER_TRICK_POINTS * (10 - mean);
+  return p * value - (1 - p) * value - DEFENDER_TRICK_POINTS * (10 - mean) + matchSwing(p, value, side);
 }
 
 /** What I expect our side to take in `strain` with me declaring, and its spread. */
@@ -208,11 +233,11 @@ export function sideTricks(
 }
 
 /** What partner's standing contract is worth to us, from what my hand adds to it. */
-function partnerContractWorth(hand: readonly Card[], standing: BidCall, raisedMe: boolean, params: BidderParams): number {
+function partnerContractWorth(hand: readonly Card[], standing: BidCall, raisedMe: boolean, params: BidderParams, side: SideStanding | null): number {
   const m = modelFor(standing.strain);
-  if (raisedMe) return bidWorth(standing.level, standing.strain, standing.level + params.partnerBidMargin, m.sd);
+  if (raisedMe) return bidWorth(standing.level, standing.strain, standing.level + params.partnerBidMargin, m.sd, side);
   const mineAsPartner = dot(m.partner, handFeatures(hand, standing.strain)) - dot(m.partner, m.meanFeatures);
-  return bidWorth(standing.level, standing.strain, standing.level + params.partnerBidMargin + mineAsPartner, m.sd);
+  return bidWorth(standing.level, standing.strain, standing.level + params.partnerBidMargin + mineAsPartner, m.sd, side);
 }
 
 /**
@@ -221,10 +246,10 @@ function partnerContractWorth(hand: readonly Card[], standing: BidCall, raisedMe
  * (a little over its level), and what my hand leaves them (ten less what we
  * would take in their strain, less the kitty and the lead they have).
  */
-function opponentsWorth(hand: readonly Card[], standing: BidCall, params: BidderParams): number {
+function opponentsWorth(hand: readonly Card[], standing: BidCall, params: BidderParams, side: SideStanding | null): number {
   const ours = sideTricks(hand, standing.strain, null, false, false, params).mean - params.declarerEdge;
   const theirs = (standing.level + params.opponentBidMargin + (10 - ours)) / 2;
-  return bidWorth(standing.level, standing.strain, theirs, params.opponentBidSd);
+  return bidWorth(standing.level, standing.strain, theirs, params.opponentBidSd, side);
 }
 
 /** A Five Hundred bidder with `params` (the bench A/Bs the constants). */
@@ -259,14 +284,19 @@ function fiveHundredCallWith(ctx: BotContext, params: BidderParams): Call {
   const sb = state.phase.standingBid;
   // Passing leaves the standing bid to be played: partner's (worth what my
   // hand adds to it), the opponents' (their edge, against us), or nobody's.
+  // The match, when the hand carries its scores: what going out or going
+  // under is worth to each side beyond the points (`matchSwing`).
+  const at = (s: SeatIndex): SideStanding | null => (state.standing ? { score: state.standing.scores[s], target: state.standing.target } : null);
+  const ours = at(seat);
+  const theirs = at(((seat + 1) % 4) as SeatIndex);
   let passWorth = 0;
   if (sb?.misere) {
     // A misère is its bidder's alone: partner's stands (they know their hand),
     // an opponent's is taken at face value as a coin toss.
-    passWorth = sb.by === partner ? callValue(sb) : 0;
+    passWorth = sb.by === partner ? callValue(sb) + matchSwing(1, callValue(sb), ours) : -matchSwing(0.5, callValue(sb), theirs);
   } else if (sb) {
     const standing: BidCall = { kind: 'bid', level: sb.level, strain: sb.strain };
-    passWorth = sb.by === partner ? partnerContractWorth(hand, standing, raisedMe, params) : -opponentsWorth(hand, standing, params);
+    passWorth = sb.by === partner ? partnerContractWorth(hand, standing, raisedMe, params, ours) : -opponentsWorth(hand, standing, params, theirs);
   }
   let best: Call = pass;
   let bestWorth = passWorth + params.hurdle;
@@ -274,7 +304,7 @@ function fiveHundredCallWith(ctx: BotContext, params: BidderParams): Call {
   for (const c of legal) {
     if (c.kind !== 'bid') continue;
     if (c.misere) {
-      const worth = misereWorth(hand, callValue(c), c.misere === 'open', ctx.temperament?.nerve);
+      const worth = misereWorth(hand, callValue(c), c.misere === 'open', ctx.temperament?.nerve, ours);
       if (worth > bestWorth) {
         best = c;
         bestWorth = worth;
@@ -286,7 +316,7 @@ function fiveHundredCallWith(ctx: BotContext, params: BidderParams): Call {
       est = sideTricks(hand, c.strain, pBid, partnerPassed, raisedMe, params);
       estimates.set(c.strain, est);
     }
-    const worth = bidWorth(c.level, c.strain, est.mean, est.sd);
+    const worth = bidWorth(c.level, c.strain, est.mean, est.sd, ours);
     if (worth > bestWorth) {
       best = c;
       bestWorth = worth;
