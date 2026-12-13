@@ -16,11 +16,17 @@ interface HeaderProps {
    * the Ledger look, whose header is a drawing's title block (looks.css).
    */
   readonly sheet?: readonly (readonly [caption: string, value: string])[];
+  /**
+   * The first-run question (NewToGame), on the wide table only (play.css `.t-ask`):
+   * there it stands in this row, between the game's name and the buttons, so
+   * the one-screen table does not give it a row for a trick and take it back.
+   */
+  readonly notice?: ReactNode;
   /** The right-hand side: HeaderButtons and anything else. */
   readonly children?: ReactNode;
 }
 
-export function Header({ gameName, title = 'Trystero', sheet, children }: HeaderProps) {
+export function Header({ gameName, title = 'Trystero', sheet, notice, children }: HeaderProps) {
   const logSheet = useLogSheet();
   // How wide the buttons are: on a phone held sideways they share the goal bar's line, which leaves them this room (play.css).
   const buttons = useRef<HTMLDivElement>(null);
@@ -54,6 +60,7 @@ export function Header({ gameName, title = 'Trystero', sheet, children }: Header
           </span>
         ))}
       </div>
+      {notice && <div className="t-ask hidden">{notice}</div>}
       <div ref={buttons} className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         {/* The look back at the match: off the table until asked for. Shown where the log is a column (play.css),
             and first in the row, so the buttons after it stay where they were when it arrives. */}

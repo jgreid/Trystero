@@ -131,6 +131,7 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
       }}
     >
       {confirm && raised !== null && (
+        // On a phone it takes the line over the hand where the hint stands (play.css `.t-fan > p`), so arming a card moves nothing.
         <p className="m-0 w-full text-center text-sm" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
           Tap it again to play
         </p>

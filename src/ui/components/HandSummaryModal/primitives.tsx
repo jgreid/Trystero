@@ -137,10 +137,12 @@ export function SeatHeader({
         <div
           key={s}
           className="t-sum-name min-w-0 text-center"
-          // A long name is set smaller, not broken: a column holds about seven letters at full size.
-          style={{ color: playerNames[s] === 'You' ? 'var(--t-gold-bright)' : 'var(--t-text-3)', ...(playerNames[s].length > 7 ? { fontSize: `${Math.max(0.7, 7 / playerNames[s].length)}em` } : {}) }}
+          // A long name is set smaller, never broken: the column is the measure (a container), and the name's
+          // size is the one at which its letters, about 0.62 em each, fit it. Counting letters alone broke
+          // "Omnopon" and "Dnubietna" mid-word in a phone's narrow columns.
+          style={{ color: playerNames[s] === 'You' ? 'var(--t-gold-bright)' : 'var(--t-text-3)', containerType: 'inline-size' }}
         >
-          {playerNames[s]}
+          <span style={{ whiteSpace: 'nowrap', fontSize: `min(1em, 100cqw / ${(playerNames[s].length * 0.62).toFixed(2)})` }}>{playerNames[s]}</span>
         </div>
       ))}
     </div>

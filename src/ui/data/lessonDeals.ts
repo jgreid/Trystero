@@ -25,7 +25,7 @@ export const LESSON_DEALS: Readonly<Record<GameId, { readonly deal: number; read
   euchre: { deal: 3991144993 },
   knockoutWhist: { deal: 1807171426 },
   ninetyNine: { deal: 346883668 },
-  fiveHundred: { deal: 2229161875 },
+  fiveHundred: { deal: 86017387 },
   blackMaria: { deal: 118446674 },
   romanianWhist: { deal: 2690050691, hands: 5 },
   contractWhist: { deal: 1573023860 },
