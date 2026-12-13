@@ -43,6 +43,18 @@ export interface BidWhistParams {
   readonly shutOut: number;
   /** Books to spare before taking the bid from partner. */
   readonly overPartner: number;
+  /**
+   * The match in the bid, in books of spare a bid is forgiven or charged when
+   * the hand carries the match scores (`HandState.standing`). Only the side
+   * that plays the bid scores, so a side goes out by making a bid and in no
+   * other way: `goOut` is forgiven a bid that would take its side out, `block`
+   * a bid made while the other side stands where any bid would take it out,
+   * and `ruin` is charged to a bid whose failure puts its side out at minus
+   * the target.
+   */
+  readonly goOut: number;
+  readonly block: number;
+  readonly ruin: number;
 }
 
 export const DEFAULT_BID_WHIST: BidWhistParams = {
@@ -52,6 +64,9 @@ export const DEFAULT_BID_WHIST: BidWhistParams = {
   noTrumpMargin: -0.75,
   shutOut: 0.8,
   overPartner: 1.5,
+  goOut: 0.5,
+  block: 1,
+  ruin: 1,
 };
 
 /** What the books model reads for a hand played with a trump suit. */
@@ -151,8 +166,22 @@ export function makeBidWhistBidder(params: BidWhistParams = DEFAULT_BID_WHIST): 
     const mayPass = legal.some((c) => c.kind === 'pass');
     if (bids.length === 0) return pass;
     const hand = state.hands[seat] ?? [];
-    const scored = bids.map((bid) => ({ bid, spare: spare(hand, bid, params) }));
     const lowest = Math.min(...bids.map((b) => b.level));
+    // The match (see `BidWhistParams.goOut`): what each side stands at, and
+    // what a bid's making or failing would do.
+    const standing = state.standing;
+    const ours = standing?.scores[seat] ?? 0;
+    const theirs = standing?.scores[(seat + 1) % 4] ?? 0;
+    const matchSpare = (bid: BidCall): number => {
+      if (!standing) return 0;
+      const stake = bid.level * (isNoTrumpBid(bid) ? 2 : 1);
+      return (
+        (ours + stake >= standing.target ? params.goOut : 0) +
+        (theirs + lowest >= standing.target ? params.block : 0) -
+        (ours - stake <= -standing.target ? params.ruin : 0)
+      );
+    };
+    const scored = bids.map((bid) => ({ bid, spare: spare(hand, bid, params) + matchSpare(bid) }));
     // Among bids of one number: the one with most to spare (no trump has
     // already paid its larger margin, and scores double).
     const bestAt = (level: number) =>
