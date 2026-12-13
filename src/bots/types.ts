@@ -44,6 +44,12 @@ export interface Temperament {
    * Hearts (bots/moon.ts `moonThreshold`), the misère bid in Five Hundred.
    */
   readonly nerve?: number;
+  /**
+   * Aim: −1 plays its own hand, +1 goes after whoever is winning the match.
+   * Read where a def's reward weighs the other seats (`RewardStyle`): in
+   * Hearts, how much it matters who the points land on.
+   */
+  readonly aim?: number;
 }
 
 /** `bot` playing with `temperament`: the same skill, another disposition. */

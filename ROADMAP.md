@@ -37,9 +37,10 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   there. In Bid Whist the Tactician's card play as bidder trails the
   Forecaster by more than a point a hand. `lab/bot-experiments.md` lists what
   has been tried.
-- **Special plays the bots still miss.** Nobody plays to the match score in
-  Hearts (the queen goes to whoever wins the trick, not to the leader, and
-  no seat shoots because it is far behind). The planned moon is the
+- **Special plays the bots still miss.** In Hearts the expert plays to the
+  match score (`heartsReward`), but no seat shoots because it is far behind
+  and the standard bot still gives the queen to whoever wins the trick; Black
+  Maria and the bidding games do not read the match at all. The planned moon is the
   Forecaster's alone: the Strategist's tree search does not try one. A
   defender does not yet take a pointless trick to get the lead off a
   shooter. `bench/moon-probe.ts` and `bench/moon-plan.ts` are the pattern for
@@ -53,12 +54,14 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   beginner's mistakes; the Tactician was not made better. Still open: in
   Wizard the Novice outscores it, and in Ninety-Nine it is not shown to be
   ahead. The expert (Forecaster) is the bot tables seat and beats both.
-- **Temperament is one dial in two games.** A regular's name draws its
+- **Temperament is two dials in two games.** A regular's name draws its
   nerve (`bots/temperament.ts`), at a table alone and at a friends' table
   alike, and it shades the planned moon in Hearts (`bots/moon.ts`) and the
   misère bid in Five Hundred (`MISERE_NERVE`); it is found out by playing and
-  is not printed anywhere. Next: the Bridge personas read off the same dials,
-  and the other two dials (tempo, aim). A stand-in for a player who is away
+  is not printed anywhere. Its aim (how much the seat that is winning
+  counts for) is drawn the same way and read in Hearts alone. Next: the Bridge
+  personas read off the same dials, aim in the other games, and the third
+  dial (tempo). A stand-in for a player who is away
   plays the even temperament.
 - **Five Hundred: the misère bidder judges a hand by a count of dangerous
   cards** (`MISERE_MAKE`), which cannot tell a hand with a long safe suit

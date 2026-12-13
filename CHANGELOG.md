@@ -11,6 +11,32 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Hearts is played as a match, and the regulars differ in who they go
+  after.** The expert valued every hand on its own, so the queen of spades
+  went to whoever happened to win the trick and nobody cared that a hand was
+  about to end the match. A Hearts hand now carries the match scores
+  (`HandState.standing`, as Pitch's does), and the search bots' reward
+  (`heartsReward`, games/hearts.ts) reads them: points count for more on a
+  seat that is winning the match than on one that is out of it, and a hand
+  that puts somebody over the target is worth what the ending does to the
+  seat's chance, so the seat in front wants it and a seat close behind would
+  sooner take a few points and play another hand. Measured
+  (`lab/bot-experiments.md`): one chair that plays this way at a table of
+  experts that do not wins no more matches (25.4 % ± 3.8 of 500), but a
+  table of them plays a different game. With a seat ten or more points ahead,
+  that seat takes 7.8 points a hand to the others' 6.1 (6.7 to 6.4 before),
+  matches finish 19 points apart instead of 24, and the seat ahead going into
+  the last hand wins 83 % of the time instead of 94 % (150 matches each way,
+  `bench/match-sense.ts`). A lead has to be defended now. The second
+  temperament dial, aim, sets how much the leader counts for
+  (`Temperament.aim`, drawn from the regular's name apart from its nerve;
+  `RewardStyle` on `botHints.seatReward`): at −1 a regular plays its own hand,
+  at +1 it has eyes only for whoever is in front. Either chair among even
+  ones wins as many matches as they do (23.8 % ± 5.4 of 240, both ways).
+  Like nerve, it is found out by playing. `tests/heartsMatchSense.test.ts` covers the reward
+  (the plain margin without scores, the leader's weight and the aim, both
+  sides of an ending, the scale, the deal's stamp); `tests/temperament.test.ts`
+  the aim's draw.
 - **The regulars sit down at a friends' table too.** A bot the server seats
   to fill a chair is now one of the house regulars (`bots/regulars.ts`, where
   the name pool moved from the interface; `regularFor(id)` draws the same

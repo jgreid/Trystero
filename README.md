@@ -338,6 +338,8 @@ npx tsx bench/moon-plan.ts hearts --hands=400 --nerve=0 --opp=forecaster
 npx tsx bench/reward-ab.ts spades --reward=own --matches=150
                                            # a search bot playing for a different reward (its own side only, or the
                                            # margin over the others) against the same bot as shipped, in matches won
+npx tsx bench/match-sense.ts --matches=75   # Hearts as a match: who the queen lands on and how close matches finish,
+                                           # at a table of experts as shipped (add --blind for each hand valued alone)
 npx tsx bench/dd-bench.ts                   # double-dummy solver benchmark (timings per cards/hand)
 npx tsx bench/bridge-eval.ts               # Bridge bot evaluation (auction + double-dummy play)
 npx tsx bench/bridge-dd-eval.ts 1200 --seed=2   # Bridge bidding vs DDS: games/slams reached, IMPs vs par;
