@@ -87,8 +87,10 @@ test('bridge: a side-seat dummy fits its panel', async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => window.localStorage.clear());
   await page.setViewportSize({ width: 1440, height: 900 });
-  // Seed 7: South opens 1♦ and passes after; West plays 1♠ and East is the dummy.
-  await page.goto('/?seed=7');
+  // Seed 10: South opens 1♦ and passes after; East-West buy the contract and
+  // the dummy comes down at a side seat. (Seed 7 served until the bots learned
+  // to answer an overcall: there North now bids on and North-South declare.)
+  await page.goto('/?seed=10');
   await page.getByRole('dialog').getByRole('button', { name: /bridge/i }).first().click();
   await page.getByRole('button', { name: /^(begin|restart)/i }).click();
   await page.getByRole('button', { name: 'I know it' }).click();
@@ -102,7 +104,7 @@ test('bridge: a side-seat dummy fits its panel', async ({ page }) => {
     if (await pass.isVisible()) await pass.click();
     else if (await lead.isVisible()) await lead.click();
   }
-  await expect(dummy, 'seed 7 should leave South defending with the dummy at a side seat').toBeVisible({ timeout: 20_000 });
+  await expect(dummy, 'seed 10 should leave South defending with the dummy at a side seat').toBeVisible({ timeout: 20_000 });
   const side = page.locator('.t-felt-east, .t-felt-west').filter({ has: dummy });
   await expect(side).toHaveCount(1);
   const panel = (await side.boundingBox())!;
