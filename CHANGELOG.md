@@ -11,6 +11,20 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Five Hundred is bid by the match score.** A side goes out only by making
+  a bid that takes it to the target, and is out at minus the target, but the
+  bots bid every hand as if it were the first. The hand now carries the match
+  scores (`HandState.standing`) and the bidder adds what the ending is worth
+  to a bid's points (`matchSwing`, `MATCH_WORTH` = 150, in
+  bots/fiveHundredBidder.ts): a side that a bid would take out opens hands it
+  would have passed, and settles for the six that is enough; a side whose
+  opponents have bid the contract that takes them out fights it on hands it
+  would have given up; a side near minus the target thinks twice. Every level
+  bids this way (the bidder is shared). Against the same bot not shown the
+  scores it won 53.5 % ± 1.3 of 6,000 matches; twice the weight overbid and
+  lost (`lab/bot-experiments.md`). The misère bar is as it was.
+  `tests/fiveHundredMatchSense.test.ts` covers the swing, the deal's stamp,
+  and both changes of mind over dealt hands.
 - **Hearts is played as a match, and the regulars differ in who they go
   after.** The expert valued every hand on its own, so the queen of spades
   went to whoever happened to win the trick and nobody cared that a hand was

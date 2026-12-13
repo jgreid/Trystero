@@ -14,8 +14,7 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - **Ninety-Nine:** declare and reveal premiums are still decided at the same
   time rather than in turn, and there is no 100-point game premium.
 - **Five Hundred:** the joker's leader may name a suit already shown out of,
-  and a beaten misère is played out to the last card. Bots bid on the hand
-  alone, not on the match score.
+  and a beaten misère is played out to the last card.
 - **Romanian Whist:** streak bonuses, and the blind one-card hands some tables
   play.
 - **Bid Whist:** a match to 7 is about three hands (11 and 21 are offered);
@@ -70,8 +69,9 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   about three in four of the misères that could be beaten, the gap being what
   they cannot know of each other's cards. Working the kitty discards out by
   the solver was tried and gained nothing (`lab/bot-experiments.md`).
-- **Bots that bid by the match score** (Five Hundred, Bid Whist, Pinochle,
-  Pitch's novice bidder, which calls Smudge one time in five).
+- **Bots that bid by the match score** in Bid Whist and Pinochle, as Five
+  Hundred's now do (`matchSwing`); and Pitch's novice bidder, which calls
+  Smudge one time in five.
 - **Pinochle's bots bid on their own hand alone.** They read nothing from a
   partner's bid and send no signal with their own, and the Forecaster searches
   only the card play: it wins the same hands as the Tactician by a few more

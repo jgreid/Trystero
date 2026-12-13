@@ -62,7 +62,7 @@ export const fiveHundred: GameDef = {
 
   // The three cards left after the deal are the kitty: server-only until the
   // declarer takes them when the auction closes.
-  initialHandState: ({ deck, dealer, dealt }) => {
+  initialHandState: ({ deck, dealer, dealt, scores, targetScore }) => {
     const kitty = deck.slice(dealt, dealt + KITTY_SIZE);
     if (kitty.length !== KITTY_SIZE) throw new Error('fiveHundred: no kitty');
     return {
@@ -78,6 +78,8 @@ export const fiveHundred: GameDef = {
         consecutivePasses: 0,
       },
       kitty,
+      // The match scores, for the bots: a bid that goes out, or stops the other side going out.
+      standing: { scores, target: targetScore },
     };
   },
 
