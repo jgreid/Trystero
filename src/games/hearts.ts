@@ -7,7 +7,7 @@
 // (modules/scoring.ts heartsMoonChoice). First to 100 LOSES — lowest score wins.
 // House rule: the jack of diamonds is worth −10 (Omnibus Hearts).
 
-import type { GameDef, HandPhase, PassDirection, PassingProtocol, SeatCount } from '../core/types.js';
+import type { GameDef, HandPhase, HandState, PassDirection, PassingProtocol, RewardStyle, SeatCount, SeatIndex } from '../core/types.js';
 import { STANDARD_52, type DeckConfig } from '../modules/deck.js';
 import {
   intersectLegalMoves,
@@ -59,6 +59,69 @@ const LEFT_OUT: Readonly<Record<SeatCount, string>> = {
   6: 'Six play with 48 cards, 8 each: the twos and threes of clubs and diamonds are left out. ',
 };
 
+/** Points apart at which one seat is about e times likelier than another to win the match. */
+const STANDING_SPREAD = 15;
+/**
+ * How far a seat's weight follows its chance of winning (0: every seat alike;
+ * 1: the leader is all that counts). The even play, and how far a seat's aim
+ * moves it either way.
+ */
+const LEADER_WEIGHT = 0.5;
+const LEADER_WEIGHT_AIM = 0.5;
+/** What winning or losing the match on this hand is worth, in points of a hand, at a full swing of the chance. */
+const MATCH_END_WORTH = HEARTS_MOON;
+
+/** Each playing seat's rough chance of winning from `totals` (lowest wins): a softmax over the gaps. */
+const winChances = (totals: readonly number[], n: number): number[] => {
+  const low = Math.min(...totals.slice(0, n));
+  const w = totals.slice(0, n).map((t) => Math.exp(-(t - low) / STANDING_SPREAD));
+  const sum = w.reduce((a, b) => a + b, 0);
+  return w.map((x) => x / sum);
+};
+
+/**
+ * What a scored hand is worth to `seat` for the search bots, on the hand's
+ * own 0 to 26 scale (lower is better): the seat's points against the other
+ * seats' weighted mean. In an ordinary hand early in a match that ranks plays
+ * exactly as the seat's own points do; a moon, made or suffered, is worth what
+ * it does to the table (26 to each of the others, where the seat's own points
+ * say only "none taken").
+ *
+ * With the match scores on the hand (`standing`) it is played as a match:
+ *  - points are worth more on a seat that is winning the match than on one
+ *    that is out of it, so the queen goes to the leader when there is a choice
+ *    (how much more is the seat's aim: `style.aim` −1 treats every seat alike,
+ *    +1 counts the leader alone);
+ *  - a hand that ends the match is worth what the ending does to the seat's
+ *    chance: the seat in front wants the hand that puts somebody over, a seat
+ *    behind would sooner take a few points than let it end.
+ */
+export function heartsReward(state: HandState, seat: SeatIndex, n: number, style?: RewardStyle): number {
+  if (state.phase.kind !== 'scoring') return 0;
+  const hand = state.phase.result.handScores;
+  const standing = state.standing;
+  const before = standing ? winChances(standing.scores, n) : null;
+  const lead = Math.max(0, Math.min(1, LEADER_WEIGHT + LEADER_WEIGHT_AIM * (style?.aim ?? 0)));
+  let others = 0;
+  for (let s = 0; s < n; s++) {
+    if (s === seat) continue;
+    // A seat's weight follows its share of the others' chances: 1 on average, so the weights sum to n − 1.
+    const share = before ? (before[s]! / (1 - before[seat]!)) * (n - 1) : 1;
+    others += (1 - lead + lead * share) * (hand[s] ?? 0);
+  }
+  let value = ((hand[seat] ?? 0) - others / (n - 1) + HEARTS_MOON) / 2;
+  if (standing) {
+    const after = standing.scores.slice(0, n).map((t, s) => t + (hand[s] ?? 0));
+    if (after.some((t) => t >= standing.target)) {
+      const low = Math.min(...after);
+      const winners = after.filter((t) => t === low).length;
+      const won = after[seat] === low ? 1 / winners : 0;
+      value += MATCH_END_WORTH * (winChances(after, n)[seat]! - won);
+    }
+  }
+  return Math.max(0, Math.min(HEARTS_MOON, value));
+}
+
 const SIZES: readonly SeatCount[] = [3, 4, 5, 6];
 const built = new Map<SeatCount, GameDef>();
 const at = (n: SeatCount): GameDef => {
@@ -88,9 +151,11 @@ const make = (n: SeatCount): GameDef => {
   phaseSequence: ['passing', 'playing', 'scoring'],
   passing: heartsPassing,
 
-  initialHandState: ({ handNumber }) => {
+  initialHandState: ({ handNumber, scores, targetScore }) => {
     const direction = heartsPassing.direction(handNumber);
     return {
+      // The match scores, for the bots: who to hold back, and what ends the match.
+      standing: { scores, target: targetScore },
       trump: { suit: null, ineligible: null },
       breakStatus: { heartsBroken: false },
       bids: [null, null, null, null],
@@ -151,18 +216,7 @@ const make = (n: SeatCount): GameDef => {
     takeAllPays: () => true,
     cardBonus: (card, state) =>
       state.houseRules?.[HEARTS_JACK_OF_DIAMONDS] === true && card.suit === 'diamonds' && card.rank === 11 ? -HEARTS_JACK_BONUS : 0,
-    // The search bots value a hand by the seat's points against the other
-    // seats' mean, on the same 0 to 26 scale (lower is better). In an
-    // ordinary hand that ranks plays exactly as the seat's own points do; a
-    // moon, made or suffered, is worth what it does to the table: 26 to each
-    // of the others, where the seat's own points say only "none taken".
-    seatReward: (state, seat) => {
-      if (state.phase.kind !== 'scoring') return 0;
-      const scores = state.phase.result.handScores;
-      const others = scores.filter((_, s) => s !== seat && s < n);
-      const mean = others.reduce<number>((t, x) => t + x, 0) / others.length;
-      return ((scores[seat] ?? 0) - mean + HEARTS_MOON) / 2;
-    },
+    seatReward: (state, seat, style) => heartsReward(state, seat, n, style),
   },
 
   rulesText:
