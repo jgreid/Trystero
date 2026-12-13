@@ -50,10 +50,25 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     stand up against the bots' new bidding): a new deal (`lessonDeals.ts`),
     found with `bin/find-lesson-deals.ts --suit-bid` (new: the lesson's bid
     is a suit bid the player then plays as declarer).
+  - *The game picker* ran a row or two past the window at several sizes (a
+    1280 × 800 window in every look; Berlin on most laptops), behind a
+    scrollbar. The list is now set smaller, a step at a time and not below
+    seven tenths, until the screen holds it (`GameLibrary`; the index
+    script's budget 69 -> 69.2 KB for it). A phone's list scrolls as before.
+  - *The Bridge bid card.* In New York, Berlin and Tokyo the card had no
+    ground of its own (those looks' panels are clear), so its text lay over
+    the table: it stands on the dialog's ground in every look. On a phone it
+    came to thirty-one pages of two or three rows, half a screen each: a
+    page is now sized to the screen, and one that still runs past it gives up
+    budget until it fits (`BidCardModal`), so no page scrolls; your own card
+    (a row of buttons under it) ran 17 px over on a desktop. A phone on its
+    side has no height for a page, and scrolls the card as one list.
   Tests: `e2e/mobile.spec.ts` (an upright phone is one screen and the felt
   holds still as a card is armed; Bridge seats whole above the call box; the
   summary's names and its buttons sideways; the upright iPad's header; the
-  laptop's first-run question in the header).
+  laptop's first-run question in the header; the game list fits a 1280 × 800
+  window; the bid card is opaque in every look and its page does not scroll
+  on a phone).
 
 - **The regulars sit down at a friends' table too.** A bot the server seats
   to fill a chair is now one of the house regulars (`bots/regulars.ts`, where

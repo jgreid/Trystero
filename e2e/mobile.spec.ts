@@ -383,6 +383,50 @@ test.describe('phone layout', () => {
     await expect.poll(async () => { const b = (await next.boundingBox())!; return b.y + b.height; }, { message: 'Next hand is on screen sideways' }).toBeLessThanOrEqual(340);
   });
 
+  for (const look of ['parlor', 'ledger', 'compass', 'tokyo']) {
+    test(`bridge: the bid card stands on its own ground and its page does not scroll (${look})`, async ({ page }) => {
+      // Three looks have a clear panel: the card's text lay over the table. And a phone's page was
+      // two or three rows of thirty-one; a page now fills the screen and never runs past it.
+      await page.addInitScript((l) => {
+        if (!localStorage.getItem('trystero:v1')) localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: { look: l } }));
+      }, look);
+      await page.goto('/');
+      await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+      await page.getByRole('button', { name: /^bridge/i }).first().click();
+      await page.getByRole('button', { name: /^begin$/i }).click();
+      await page.getByRole('button', { name: 'I know it' }).click();
+      await page.getByRole('button', { name: /'s bid card:/ }).first().click();
+      const card = page.getByRole('dialog', { name: /bid card$/ });
+      await expect(card).toBeVisible();
+      await expect(card.getByText(/^Page 1 of \d+$/)).toBeVisible();
+      const seen = await card.evaluate((d) => {
+        const box = d.parentElement!;
+        const alpha = (c: string) => (c.startsWith('rgba') ? Number(c.slice(5, -1).split(',')[3]) : c === 'transparent' ? 0 : 1);
+        const pages = Number(/of (\d+)/.exec(d.textContent ?? '')?.[1] ?? 99);
+        return { over: box.scrollHeight - box.clientHeight, alpha: alpha(getComputedStyle(d).backgroundColor), pages };
+      });
+      expect(seen.alpha, 'the card is opaque').toBe(1);
+      expect(seen.over, 'the page does not scroll').toBeLessThanOrEqual(1);
+      expect(seen.pages, 'a page holds a screenful').toBeLessThanOrEqual(20);
+    });
+  }
+
+  test('a laptop window (1280 × 800): the game list is set smaller until the screen holds it', async ({ page }) => {
+    // Twenty games in three columns ran a row or two past the window, behind a scrollbar.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openFresh(page);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('group', { name: 'Pinochle' })).toBeVisible();
+    const over = await dialog.evaluate((d) => {
+      const box = d.parentElement!;
+      return Math.max(box.scrollHeight - box.clientHeight, document.documentElement.scrollHeight - window.innerHeight);
+    });
+    expect(over, 'the game picker does not scroll').toBeLessThanOrEqual(0);
+    const last = (await page.getByRole('group', { name: 'Pinochle' }).boundingBox())!;
+    expect(last.y + last.height, 'the last game is on the screen').toBeLessThanOrEqual(800);
+  });
+
   test('an upright iPad (820 × 1180): the header is one row', async ({ page }) => {
     // The three buttons used to wrap under the wordmark, a row the table then lacked.
     await page.setViewportSize({ width: 820, height: 1180 });
