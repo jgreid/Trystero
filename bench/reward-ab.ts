@@ -14,10 +14,15 @@
 // `--reward=own`: the seat's own shipped reward with the margin taken back out
 // is not recoverable in general, so for a def that already plays for the margin
 // this names the legacy rewards kept below (Spades, Euchre), for re-measuring.
+// `--reward=hand`: the shipped reward not shown the match scores (the hand's
+// `standing`), for a def whose reward plays to the match (Hearts): what the
+// match sense is worth is this result turned round.
+// `--reward=shipped --aim=N`: the shipped reward in a chair whose temperament
+// has that aim, against even chairs: what a regular's aim costs or gains.
 
 import { GAMES } from '../src/games/index.js';
 import { BOTS } from '../src/bots/index.js';
-import { prepareBots, type BotContext, type BotStrategy } from '../src/bots/types.js';
+import { prepareBots, withTemperament, type BotContext, type BotStrategy } from '../src/bots/types.js';
 import { playingSeats, teamOf, type GameDef, type HandState, type SeatIndex } from '../src/core/types.js';
 import { SPADES_BAG_PENALTY, SPADES_BAG_THRESHOLD, spadesHandBags } from '../src/modules/scoring.js';
 import { playMatch } from '../src/sim/runner.js';
@@ -27,8 +32,8 @@ const opt = (name: string, fallback: string): string => args.find((a) => a.start
 const def = GAMES[args[0] as keyof typeof GAMES];
 const bot = BOTS[opt('bot', 'forecaster')];
 const kind = opt('reward', 'margin');
-if (!def || !bot || !['margin', 'own'].includes(kind)) {
-  console.error('Usage: tsx bench/reward-ab.ts <game> --reward=margin|own [--bot=forecaster] [--matches=200] [--seed=1]');
+if (!def || !bot || !['margin', 'own', 'hand', 'shipped'].includes(kind)) {
+  console.error('Usage: tsx bench/reward-ab.ts <game> --reward=margin|own|hand|shipped [--aim=N] [--swap] [--bot=forecaster] [--matches=200] [--seed=1]');
   process.exit(2);
 }
 const matches = Number(opt('matches', '200'));
@@ -63,7 +68,11 @@ if (kind === 'own' && !legacy) {
 }
 const scale = def.botHints.mctsRewardScale;
 const variant: GameDef =
-  kind === 'own'
+  kind === 'shipped'
+    ? def
+    : kind === 'hand'
+    ? { ...def, botHints: { ...def.botHints, seatReward: (state, seat) => shipped({ ...state, standing: undefined } as unknown as HandState, seat) } }
+    : kind === 'own'
     ? { ...def, botHints: { ...def.botHints, seatReward: legacy!.reward, mctsRewardScale: legacy!.scale, negativeScoreShift: legacy!.shift } }
     : { ...def, botHints: { ...def.botHints, seatReward: margin, mctsRewardScale: 2 * scale, negativeScoreShift: def.lowScoreWins ? 0 : scale } };
 
@@ -82,7 +91,10 @@ const seeing = (as: GameDef): BotStrategy => {
     ...opt2('chooseTrumpCall', wrap(bot.chooseTrumpCall)),
   };
 };
-const candidate = seeing(variant);
+const aim = opt('aim', '');
+const candidate = aim === '' ? seeing(variant) : withTemperament(seeing(variant), { aim: Number(aim) });
+// `--swap`: the shipped bot takes the one chair and the variant fills the others.
+const swap = args.includes('--swap');
 
 let won = 0;
 let played = 0;
@@ -91,7 +103,7 @@ const perHand: number[] = [];
 for (let m = 0; m < matches; m++) {
   const at = seats[m % seats.length]!;
   const mine = (s: number): boolean => (def.partnerships ? teamOf(def.partnerships, s as SeatIndex) === teamOf(def.partnerships, at) : s === at);
-  const lineup = [0, 1, 2, 3, 4, 5].map((s) => (mine(s) ? candidate : bot));
+  const lineup = [0, 1, 2, 3, 4, 5].map((s) => (mine(s) !== swap ? candidate : bot));
   // Independent deals per match (playMatch's default seeds overlap between matches).
   const run = playMatch(def, lineup, seed * 100_003 + m * 1009, { dealSeed: (s, h) => s * 31 + h * 7919, keepHands: true });
   for (const final of run.handStates) {
@@ -113,6 +125,8 @@ const fair = def.partnerships ? 0.5 : 1 / seats.length;
 const half = 1.96 * Math.sqrt((p * (1 - p)) / played);
 const mean = perHand.reduce((a, b) => a + b, 0) / perHand.length;
 const sd = Math.sqrt(perHand.reduce((a, b) => a + (b - mean) ** 2, 0) / (perHand.length - 1));
+const what = (kind === 'margin' ? 'the margin' : kind === 'hand' ? 'the hand alone' : kind === 'shipped' ? 'the shipped reward' : 'its own side only') + (aim === '' ? '' : ` with aim ${aim}`);
+const who = swap ? `${bot.id} as shipped, at a table of ${bot.id} playing for ${what}` : `${bot.id} playing for ${what} against ${bot.id} as shipped`;
 console.log(
-  `${def.id}: ${bot.id} playing for ${kind === 'margin' ? 'the margin' : 'its own side only'} against ${bot.id} as shipped: won ${(100 * p).toFixed(1)} % ± ${(100 * half).toFixed(1)} of ${played} matches (even = ${(100 * fair).toFixed(0)} %); ${mean >= 0 ? '+' : ''}${mean.toFixed(2)} ± ${((1.96 * sd) / Math.sqrt(perHand.length)).toFixed(2)} points a hand over ${hands} hands`,
+  `${def.id}: ${who}: won ${(100 * p).toFixed(1)} % ± ${(100 * half).toFixed(1)} of ${played} matches (even = ${(100 * fair).toFixed(0)} %); ${mean >= 0 ? '+' : ''}${mean.toFixed(2)} ± ${((1.96 * sd) / Math.sqrt(perHand.length)).toFixed(2)} points a hand over ${hands} hands`,
 );

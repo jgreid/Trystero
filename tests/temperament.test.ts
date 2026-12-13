@@ -45,6 +45,18 @@ describe('temperament by name', () => {
     }
   });
 
+  it('draws a name\'s aim apart from its nerve: every pairing of the two turns up', () => {
+    const pairs = new Set(PYNCHON_NAMES.map((n) => `${temperamentOf(n).nerve}/${temperamentOf(n).aim}`));
+    expect(pairs.size).toBe(NERVE_LEVELS.length * NERVE_LEVELS.length);
+    const counts = new Map<number, number>();
+    for (const name of PYNCHON_NAMES) counts.set(temperamentOf(name).aim!, (counts.get(temperamentOf(name).aim!) ?? 0) + 1);
+    for (const level of NERVE_LEVELS) {
+      const share = (counts.get(level) ?? 0) / PYNCHON_NAMES.length;
+      expect(share).toBeGreaterThan(0.12);
+      expect(share).toBeLessThan(0.28);
+    }
+  });
+
   it('the first regulars a new player meets are not all of one mind', () => {
     const first = PYNCHON_NAMES.slice(0, 44).map((n) => temperamentOf(n).nerve!);
     expect(first.some((n) => n > 0)).toBe(true);

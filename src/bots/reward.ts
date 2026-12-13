@@ -8,9 +8,9 @@
 // per-side reward, Spades' bag-charged team payoff), else the engine's
 // `handScores[seat]`.
 
-import type { GameDef, HandState, SeatIndex } from '../core/types.js';
+import type { GameDef, HandState, RewardStyle, SeatIndex } from '../core/types.js';
 
-export function terminalReward(def: GameDef, terminal: HandState, seat: SeatIndex): number {
+export function terminalReward(def: GameDef, terminal: HandState, seat: SeatIndex, style?: RewardStyle): number {
   if (terminal.phase.kind !== 'scoring') return 0;
   // Per-HAND reward only: this reads the just-scored hand, never the match, so
   // it cannot see Spades' running sandbag count (the −100 per 10 accumulated
@@ -19,7 +19,7 @@ export function terminalReward(def: GameDef, terminal: HandState, seat: SeatInde
   // overtrick is worth −9 net rather than +1 and Forecaster / Strategist stop
   // hunting bags (ROADMAP 5); the reward signal stays deliberately hand-local.
   const raw = def.botHints.seatReward
-    ? def.botHints.seatReward(terminal, seat)
+    ? def.botHints.seatReward(terminal, seat, style)
     : (terminal.phase.result.handScores[seat] ?? 0);
   if (def.lowScoreWins) return def.botHints.mctsRewardScale - raw;
   if (def.botHints.negativeScoreShift > 0) {
