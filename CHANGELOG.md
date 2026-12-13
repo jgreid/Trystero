@@ -11,6 +11,40 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The Bridge bots bid as they explain, and answer when the opponents bid.**
+  A player's partner opened 1♥ on a 5-5 hand with a spade void, an opponent
+  overcalled 1NT, the player bid 2♠, and the bot passed; the panel called the
+  2♠ an "Overcall". Both came from one gap: the bidder was a tree of
+  uncontested auctions, and when an opponent's bid made the call it meant
+  illegal it passed (9.6 boards in 100, `bench/bridge-bid-audit.ts`), while
+  the explanations read the opening side's calls after interference as if
+  that side were the overcallers. Now (`bots/bridgeBidder.ts`,
+  `bots/bridgeExplain.ts`): responder has free bids over an overcall (a new
+  suit is forcing: 6+ at the one level, 10+ at the two level, 12+ at the
+  three level), negative doubles up to 3♠, raises and notrump bids by
+  strength, and over their 1NT a double with 10+ or a suit to play; over
+  interference with our 1NT Stayman and transfers are off (two of a major to
+  play, three forcing, four with six, a penalty double); the opener raises,
+  rebids a six-card suit, answers a negative double, runs from a misfit with
+  a second five-card suit, and bids notrump only with their suit stopped; an
+  advancer raises partner's overcall over the next hand's bid; Forcing 1♣
+  falls back to these natural replies when an opponent bids over the 1♣.
+  Explanations carry a `forcing` mark, and a bot never passes a call its own
+  explanation calls forcing (`forcedCall`: the cheapest natural call whose
+  explanation fits the hand). Fixed on the way: a 1NT *response* was read as
+  a 1NT opening (2♥ over it as a transfer), a second bid after Stayman as a
+  transfer, a jump rebid was explained as "16+" but made on fewer with a
+  good suit, and other texts that claimed a range or a length the bidder
+  did not keep. The audit deals boards, seats a player who bids
+  off the book about half the time, and checks every bot call against the
+  HCP range, suit lengths, figures and forcing mark of its own explanation:
+  none broken in 200,000 boards across both systems and each chair (passes
+  for want of a legal call: 9.6 → 2.7 boards in 100, nearly all a minimum
+  opener with nothing to add). At double dummy against the old bidder:
+  +0.17 ± 0.06 IMPs a board in Standard American and +0.22 ± 0.06 in Forcing 1♣ (6,000 duplicate boards each, `bench/bridge-dd-eval.ts --baseline`). The bots' bid card says the new agreements; the Bridge kit's bundle
+  budget goes 18 → 22 KB. Tests: `tests/bridgeBiddingAudit.test.ts` (the
+  board itself, the free bids, and the audit over 7,500 boards in five
+  seatings); five Bridge rows of `tests/botTrajectory.test.ts` re-recorded.
 - **The regulars sit down at a friends' table too.** A bot the server seats
   to fill a chair is now one of the house regulars (`bots/regulars.ts`, where
   the name pool moved from the interface; `regularFor(id)` draws the same

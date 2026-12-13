@@ -342,6 +342,9 @@ npx tsx bench/dd-bench.ts                   # double-dummy solver benchmark (tim
 npx tsx bench/bridge-eval.ts               # Bridge bot evaluation (auction + double-dummy play)
 npx tsx bench/bridge-dd-eval.ts 1200 --seed=2   # Bridge bidding vs DDS: games/slams reached, IMPs vs par;
                                            # --baseline=<other bridgeBidder.ts> for a duplicate A/B
+npx tsx bench/bridge-bid-audit.ts 20000 --probe   # Bridge bidding against its own explanations: every bot call checked
+                                           # for the HCP, lengths and forcing its words give; --probe seats a player
+                                           # who bids off the book (--human=seat), --system=mixed|sa|fc, --only=kind
 npx tsx bench/bridge-play-ab.ts 300        # Bridge card play: PIMC over DDS vs over the in-house solver, duplicate IMPs
 npx tsx bench/bridge-play-audit.ts 60      # Bridge card play, card by card: tricks given away vs double dummy on the
                                            # real layout, per role and seat of the trick; --bot=tactician|forecaster,

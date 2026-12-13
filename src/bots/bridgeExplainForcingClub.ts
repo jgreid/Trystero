@@ -17,6 +17,7 @@ export function describeForcingClub(v: AuctionView, call: Call): CallMeaning | n
       return m('Forcing 1♣: balanced 12–16 (no 5-card major), or balanced 18–19, or 5+ clubs, or 4-4-1-4 (10–11 by the Rule of 20); partner must answer', {
         alert: true,
         hcp: [10, 21],
+        forcing: 'round',
       });
     if (same(b, 1, 'diamonds'))
       return m('5+ diamonds, or four in a 4-4-4-1; 12–21 HCP (10–11 by the Rule of 20)', { hcp: [10, 21], len: { diamonds: 4 } });
@@ -31,15 +32,10 @@ export function describeForcingClub(v: AuctionView, call: Call): CallMeaning | n
 
   if (partnerOpened && !v.iHaveBid) {
     if (v.iHaveActed) return pass ? m('Has already acted') : null;
-    if (rhoBid) {
-      if (pass) return m('Passes: the overcall releases the force (under 8 HCP, or nothing to show)');
-      if (same(b, 3, 'notrump')) return m('To play: balanced 13+ after the overcall', { hcp: [13, MAX] });
-      if (b && b.strain !== 'notrump') return m(`Natural after the overcall: 5+ ${b.strain}, 8+ HCP`, { hcp: [8, MAX], len: { [b.strain]: 5 } });
-      return null;
-    }
+    if (rhoBid) return pass ? m('Passes: nothing to show over their bid') : null;
     if (same(b, 1, 'diamonds')) return m('Negative: 0–7 HCP, any shape (says nothing about diamonds)', { alert: true, hcp: [0, 7] });
     if (b && b.level === 1 && (b.strain === 'hearts' || b.strain === 'spades'))
-      return m(`Positive: 4+ ${b.strain}, 8+ HCP, forcing`, { hcp: [8, MAX], len: { [b.strain]: 4 } });
+      return m(`Positive: 4+ ${b.strain}, 8+ HCP, forcing`, { hcp: [8, MAX], len: { [b.strain]: 4 }, forcing: 'round' });
     if (same(b, 1, 'notrump')) return m('Positive: balanced 8–10, no 4-card major', { hcp: [8, 10] });
     if (same(b, 2, 'notrump')) return m('Balanced 11–12, no 4-card major', { hcp: [11, 12] });
     if (same(b, 3, 'notrump')) return m('To play: balanced 13+, no 4-card major', { hcp: [13, MAX] });
@@ -53,7 +49,7 @@ export function describeForcingClub(v: AuctionView, call: Call): CallMeaning | n
       if (same(b, 2, 'notrump')) return m('Balanced 18–19: invites 3NT', { hcp: [18, 19] });
       if (same(b, 3, 'clubs')) return m('Long clubs, 17+ HCP: invites 3NT', { hcp: [17, MAX], len: { clubs: 5 } });
       if (b && b.level === 1 && (b.strain === 'hearts' || b.strain === 'spades'))
-        return m(`4+ ${b.strain}, 10–17 HCP; not forcing`, { hcp: [10, 17], len: { [b.strain]: 4 } });
+        return m(`4+ ${b.strain}; up to 17 HCP, or 18+ with a singleton. Not forcing`, { hcp: [10, 21], len: { [b.strain]: 4 } });
       if (same(b, 2, 'clubs')) return m('Long clubs (5+), 10–16 HCP, no 4-card major; not forcing', { hcp: [10, 16], len: { clubs: 5 } });
       if (same(b, 1, 'notrump')) return m('Balanced 11–16, no 4-card major; not forcing', { hcp: [11, 16] });
     }
@@ -75,7 +71,7 @@ export function describeForcingClub(v: AuctionView, call: Call): CallMeaning | n
       if (same(b, 3, 'notrump')) return m('Game: 17+ HCP', { hcp: [17, MAX] });
       if (same(b, 2, 'clubs')) return m('Long clubs, to play', { len: { clubs: 5 } });
       if (same(b, 2, 'notrump')) return m('Invites 3NT: balanced 15–16', { hcp: [15, 16] });
-      if (pass) return m('Balanced 11–14: no game opposite 8–10', v.uncontested ? { hcp: [11, 14] } : {});
+      if (pass) return v.uncontested ? m('Balanced 11–14: no game opposite 8–10', { hcp: [11, 14] }) : m('Passes: nothing to add over their bid');
     }
     if (P.level === 2 && (P.strain === 'clubs' || P.strain === 'diamonds')) {
       if (same(b, 3, 'notrump')) return m('Game: 17+ HCP', { hcp: [17, MAX] });
@@ -83,7 +79,7 @@ export function describeForcingClub(v: AuctionView, call: Call): CallMeaning | n
     }
     if (same(P, 2, 'notrump')) {
       if (same(b, 3, 'notrump')) return m('Accepts the invitation: 14+ HCP', { hcp: [14, MAX] });
-      if (pass) return m('Declines the invitation: 11–13 HCP', v.uncontested ? { hcp: [11, 13] } : {});
+      if (pass) return v.uncontested ? m('Declines the invitation: under 14 HCP', { hcp: [10, 13] }) : m('Passes: nothing to add over their bid');
     }
     return pass ? m('Nothing more to show') : null;
   }
@@ -115,6 +111,8 @@ export function describeForcingClub(v: AuctionView, call: Call): CallMeaning | n
     if (pass) return m('No game');
     return null;
   }
-  if (b && b.level >= 3) return m('Accepts the invitation: the top of the range');
+  if (b && b.level >= 3 && v.openerSeat === v.seat && v.myBids.length === 2 && P && v.sb?.by === v.partner && (same(P, 2, 'notrump') || P.level === 3) &&
+      (same(b, 3, 'notrump') || (b.level === 4 && b.strain === P.strain)))
+    return m('Accepts the invitation: the top of the range');
   return pass ? m('Nothing more to show') : null;
 }

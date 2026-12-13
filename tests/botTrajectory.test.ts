@@ -70,6 +70,12 @@
 // and saboteur, which play one), when a defender against a seat alone on the
 // points began keeping a card in every suit instead of throwing its highest
 // harmless card (bots/moon.ts `spareCard`). No other row moved.
+// Re-recorded on purpose 2026-12-13: five `tournament` bridge / bridgeImps
+// rows (bridge specialist and tactician; bridgeImps random, specialist and
+// tactician), when the Bridge bidder learned its replies to the opponents'
+// bidding (free bids, negative doubles to the three level, bids over
+// interference with 1NT, the opener's calls in competition) and stopped
+// passing a forcing bid (bench/bridge-bid-audit.ts). No other row moved.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../src/games/index.js';
 import { BOTS, forecasterBot, randomBot, saboteurBot, specialistBot, tacticianBot } from '../src/bots/index.js';
@@ -239,10 +245,10 @@ const GOLDEN: Record<string, string> = {
   'fixtures bridge random': 'c6f5fb9f',
   'fixtures bridge saboteur+tactician': 'c45087f3',
   'fixtures bridge specialist': 'bfb9d3f9',
-  'tournament bridge tactician': '3ca56866',
+  'tournament bridge tactician': 'afea562a',
   'tournament bridge random': '84367982',
   'tournament bridge saboteur': '7d10a9f2',
-  'tournament bridge specialist': '3ca56866',
+  'tournament bridge specialist': 'afea562a',
   'ui bridge tactician': '3afde96b',
   'ui bridge random': '7ced5ea1',
   'ui bridge saboteur': '21e53f52',
@@ -250,10 +256,10 @@ const GOLDEN: Record<string, string> = {
   'fixtures bridgeImps random': '20c8165f',
   'fixtures bridgeImps saboteur+tactician': 'a40a1bc3',
   'fixtures bridgeImps specialist': '819809c9',
-  'tournament bridgeImps tactician': '455ca9e2',
-  'tournament bridgeImps random': '9ed37c70',
+  'tournament bridgeImps tactician': 'b53cfbe2',
+  'tournament bridgeImps random': 'ed95aabe',
   'tournament bridgeImps saboteur': '811d13e0',
-  'tournament bridgeImps specialist': '455ca9e2',
+  'tournament bridgeImps specialist': 'b53cfbe2',
   'ui bridgeImps tactician': '8d948973',
   'ui bridgeImps random': 'e4345c0f',
   'ui bridgeImps saboteur': 'a6350340',

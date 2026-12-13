@@ -44,9 +44,9 @@ import type { BotContext } from './types.js';
 import { isLegalCall, legalCalls, strainRank } from '../modules/auction.js';
 import { type BridgePersona, STANDARD_PERSONA } from './bridgePersona.js';
 import { systemOf } from './bridgeSystems.js';
-import { auctionView } from './bridgeAuctionView.js';
+import { auctionView, cheapestLevel, contestedBeforeFirstBid, firstBidOverInterference, jumpedAt, stopperIn } from './bridgeAuctionView.js';
 import { forcingClubCall } from './bridgeForcingClub.js';
-import { type Shown, blackwoodStep, blackwoodTrump, countsFromStep, describeCall, quantitativeAccept, shownBy } from './bridgeExplain.js';
+import { type Shown, blackwoodStep, blackwoodTrump, countsFromStep, describeCall, partnerForces, quantitativeAccept, shownBy } from './bridgeExplain.js';
 import { type SimCandidate, simulateContracts } from './bridgeSimulate.js';
 import { ddsReady } from '../modules/ddsSolver.js';
 
@@ -187,6 +187,21 @@ function weakTwoSuit(hand: readonly Card[]): StandardSuit | null {
 
 const PARTNERSHIPS: Partnerships = CROSS_TABLE;
 
+/**
+ * The audit's probe (bench/bridge-bid-audit.ts): called when a call the rules
+ * chose was no longer legal and became a pass. A bot that passes for that
+ * reason has not judged the hand; the audit counts how often it happens.
+ */
+/** Responder rebids a six-card suit over opener's rebid when there is no game. */
+const RESPONDER_REBIDS_SIX = true;
+/** Opener's reopening double (off until the duplicate A/B says it pays). */
+const REOPENING_DOUBLE = false;
+
+let overtakenHook: ((intended: Call, ctx: BotContext) => void) | null = null;
+export function setOvertakenHook(fn: ((intended: Call, ctx: BotContext) => void) | null): void {
+  overtakenHook = fn;
+}
+
 const isBid = (c: Call): c is BidCall => c.kind === 'bid';
 
 /**
@@ -308,6 +323,75 @@ function reviewPlacement(ctx: BotContext, call: Call, persona: BridgePersona, pl
 }
 
 function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
+  const rules = makeTreeBidder(persona);
+  return function bridgeBidder(ctx: BotContext): Call {
+    const call = rules(ctx);
+    if (call.kind !== 'pass') return call;
+    return forcedCall(ctx) ?? call;
+  };
+}
+
+/**
+ * The bots keep their word: a pass of a call that the bot's own explanation
+ * calls forcing (bridgeExplain.ts `partnerForces`) is replaced by a bid. The
+ * tree below was written for auctions the bots bid among themselves; a human
+ * partner bids sequences it has no branch for, and a tree that falls through
+ * to "pass" there drops a forcing bid. The replacement is the most natural
+ * legal call whose own explanation is true of this hand: a raise of partner's
+ * suit, a long suit of one's own, notrump, a preference.
+ */
+function forcedCall(ctx: BotContext): Call | null {
+  const { state, seat, def } = ctx;
+  if (state.phase.kind !== 'auction') return null;
+  const phase = state.phase;
+  const partnerships = def.partnerships ?? PARTNERSHIPS;
+  const calls = phase.calls;
+  if (!partnerForces(calls, seat, ctx.agreements, partnerships)) return null;
+  const mySide = teamOf(partnerships, seat);
+  const hand = state.hands[seat];
+  const hcp = highCardPoints(hand);
+  const pc = calls[calls.length - 2]!.call;
+  const sb = phase.standingBid;
+  if (!sb) return null;
+  // A double asks for a suit, but a hand full of their trumps passes for penalty.
+  if (pc.kind === 'double' && sb.strain !== 'notrump') {
+    const t = sb.strain;
+    const honours = hand.filter((c) => c.suit === t && c.rank >= 11).length;
+    if (lengthIn(hand, t) >= 5 || (lengthIn(hand, t) === 4 && honours >= 2)) return null;
+  }
+  const P: StandardSuit | null = pc.kind === 'bid' && pc.strain !== 'notrump' && !describeCall(calls, calls.length - 2, ctx.agreements, partnerships).alert ? pc.strain : null;
+  const theirs = new Set<Strain>(calls.filter((c) => isBid(c.call) && teamOf(partnerships, c.seat) !== mySide).map((c) => (c.call as BidCall).strain));
+  const stopped = [...theirs].every((x) => x === 'notrump' || stopperIn(hand, x));
+  const flat = noShortSuit(hand);
+  const scored: { call: Call; score: number }[] = [];
+  for (const c of legalCalls(phase, mySide, partnerships)) {
+    if (!isBid(c)) continue;
+    const over = c.level - cheapestLevel(sb, c.strain); // 0 = the cheapest bid in this strain
+    if (over > 0) continue;
+    let score: number;
+    if (c.strain === 'notrump') score = flat && stopped ? 6 : flat ? 2 : 0;
+    else {
+      const n = lengthIn(hand, c.strain);
+      if (theirs.has(c.strain)) continue;
+      if (c.strain === P) score = n >= 4 ? 9 : n === 3 ? 7 : n === 2 ? 3 : -2;
+      else score = n >= 6 ? 8 : n === 5 ? 5 : n === 4 ? 4 : -4;
+    }
+    // Cheaper is better: every level costs.
+    score -= 1.5 * Math.max(0, c.level - sb.level) + (c.level >= 4 ? 2 : 0);
+    scored.push({ call: c, score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  for (const { call } of scored) {
+    const mm = describeCall([...calls, { seat, call }], calls.length, ctx.agreements, partnerships);
+    if (mm.alert) continue;
+    if (mm.hcp && (hcp < mm.hcp[0] || hcp > mm.hcp[1])) continue;
+    if (STANDARD_SUITS.some((x) => lengthIn(hand, x) < (mm.minLength?.[x] ?? 0) || lengthIn(hand, x) > (mm.maxLength?.[x] ?? 13))) continue;
+    return call;
+  }
+  return scored[0]?.call ?? null;
+}
+
+function makeTreeBidder(persona: BridgePersona): (ctx: BotContext) => Call {
   return function bridgeBidder(ctx: BotContext): Call {
   const { state, seat, def } = ctx;
   if (state.phase.kind !== 'auction') return { kind: 'pass' };
@@ -326,7 +410,11 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
   const compete = (base: number): number => base - persona.competeShade;
 
   const legal = (call: Call): boolean => isLegalCall(phase, call, mySide, partnerships);
-  const safe = (call: Call): Call => (legal(call) ? call : PASS);
+  const safe = (call: Call): Call => {
+    if (legal(call)) return call;
+    overtakenHook?.(call, ctx);
+    return PASS;
+  };
   const bid = (level: number, strain: Strain): Call => safe({ kind: 'bid', level: level as Level, strain });
   /**
    * Cheapest legal bid in `strain` at or above `minLevel`, or null if none.
@@ -366,8 +454,10 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
   const openerSeat: SeatIndex | null = ourSeatedBids[0]?.seat ?? null;
   const iAmOpener = openerSeat === seat;
   const partnerOpened = openerSeat === partnerSeat;
-  const partnerOpened1NT = partnerBids.some((b) => b.level === 1 && b.strain === 'notrump');
-  const iOpened1NT = myBids.some((b) => b.level === 1 && b.strain === 'notrump');
+  // A 1NT that started our side's bidding (an opening or a 1NT overcall), not a 1NT response or rebid.
+  const sideBegan1NT = opening !== null && opening.level === 1 && opening.strain === 'notrump';
+  const partnerOpened1NT = sideBegan1NT && partnerOpened;
+  const iOpened1NT = sideBegan1NT && iAmOpener;
 
   // ── Slam machinery (Blackwood / quantitative 4NT / 5NT king-ask) ────────
   // Checked first: 4NT/5NT own their sequences regardless of the tree below.
@@ -451,18 +541,20 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
   // ── Notrump convention continuations (Stayman / Jacoby transfers) ─────────
 
   // Stayman, opener's rebid: I opened 1NT and partner answered 2♣.
-  if (iOpened1NT && sb && sb.by === partnerSeat && sb.level === 2 && sb.strain === 'clubs') {
+  const systemOn = partnerBids.length === 1 && !contestedBeforeFirstBid(calls, partnerSeat, partnerships);
+  if (systemOn && iOpened1NT && sb && sb.by === partnerSeat && sb.level === 2 && sb.strain === 'clubs') {
     if (lengthIn(hand, 'hearts') >= 4) return bid(2, 'hearts');
     if (lengthIn(hand, 'spades') >= 4) return bid(2, 'spades');
     return bid(2, 'diamonds');
   }
   // Jacoby transfer, opener completes: partner's 2♦ shows hearts, 2♥ shows spades.
-  if (iOpened1NT && sb && sb.by === partnerSeat && sb.level === 2 &&
+  if (systemOn && iOpened1NT && sb && sb.by === partnerSeat && sb.level === 2 &&
       (sb.strain === 'diamonds' || sb.strain === 'hearts')) {
     return bid(2, sb.strain === 'diamonds' ? 'hearts' : 'spades');
   }
   // Stayman, responder's placement: I bid 2♣ and partner rebid 2♦/2♥/2♠.
-  const iBidStayman = myLastBid?.level === 2 && myLastBid.strain === 'clubs';
+  const mySystemOn = myBids.length === 1 && !contestedBeforeFirstBid(calls, seat, partnerships); // my first bid was not over their overcall
+  const iBidStayman = mySystemOn && myLastBid?.level === 2 && myLastBid.strain === 'clubs';
   if (
     iBidStayman && partnerOpened1NT && sb && sb.by === partnerSeat && sb.level === 2 &&
     (sb.strain === 'diamonds' || sb.strain === 'hearts' || sb.strain === 'spades')
@@ -484,7 +576,7 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
   }
   // Jacoby transfer, responder's placement: I transferred and partner completed.
   const myTransfer =
-    myLastBid && myLastBid.level === 2 && (myLastBid.strain === 'diamonds' || myLastBid.strain === 'hearts');
+    mySystemOn && myLastBid && myLastBid.level === 2 && (myLastBid.strain === 'diamonds' || myLastBid.strain === 'hearts');
   if (myTransfer && partnerOpened1NT && sb && sb.by === partnerSeat && sb.level === 2) {
     const M: StandardSuit = myLastBid!.strain === 'diamonds' ? 'hearts' : 'spades';
     if (sb.strain === M) {
@@ -499,6 +591,13 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
   // 1NT opener answers responder's invitations — accept with a maximum (16–17).
   // Before this, a 1NT opener accepted every 2NT invitation (the generic "14+"
   // rebid rule, which every 15–17 hand meets) and declined every 3♥/3♠ one.
+  if (opened1NTMyself() && sb && sb.by === partnerSeat && contestedBeforeFirstBid(calls, partnerSeat, partnerships)) {
+    if (partnerBids.length > 1) return PASS;
+    // Partner bid naturally over their overcall (respondOverNotrumpInterference).
+    if (sb.level === 3 && isMajor(sb.strain)) return lengthIn(hand, sb.strain as StandardSuit) >= 3 ? bid(4, sb.strain) : bid(3, 'notrump');
+    if (sb.level === 2 && sb.strain === 'notrump') return hcp >= 16 ? bid(3, 'notrump') : PASS;
+    return PASS;
+  }
   if (opened1NTMyself() && sb && sb.by === partnerSeat) {
     const M = completedTransferMajor;
     if (sb.level === 2 && sb.strain === 'notrump') {
@@ -509,6 +608,12 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
       return hcp >= 16 || (hcp === 15 && losingTrickCount(hand) <= 6) ? bid(4, sb.strain) : PASS;
     }
     if (sb.level === 3 && sb.strain === 'notrump' && M && lengthIn(hand, M) >= 3) return bid(4, M);
+  }
+
+  // My Stayman or transfer was overcalled and partner passed: bid on naturally.
+  if (partnerOpened1NT && myBids.length === 1 && sb && teamOf(partnerships, sb.by) !== mySide && mySystemOn && partnerBids.length === 1 &&
+      myLastBid && myLastBid.level === 2 && myLastBid.strain !== 'notrump' && myLastBid.strain !== 'spades') {
+    return respondOverNotrumpInterference(sb);
   }
 
   // A sacrifice (Dasher only): the opponents bid game over our fit.
@@ -578,7 +683,12 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
     }
     if (opening.level === 2 && opening.strain === 'clubs') return strongTwoClubs();
     if (partnerOpened && !iHaveBid) return respondToOpening();
-    if (iAmOpener && partnerBids.length > 0) return openerRebid();
+    if (iAmOpener && partnerBids.length > 0) {
+      const c = openerRebid();
+      // The rebid was overtaken by their bid: compete, or pass (partner has another turn).
+      if (c.kind === 'pass' && sb && teamOf(partnerships, sb.by) !== mySide && myBids.length === 1) return openerCompetes() ?? PASS;
+      return c;
+    }
     if (partnerOpened && iHaveBid) return responderRebid();
     if (iAmOpener && myBids.length === 1 && partnerBids.length === 0) return openerInCompetition();
     return PASS;
@@ -634,6 +744,14 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
     }
     return PASS;
   }
+  // Partner overcalled in a suit and the next hand bid over it: raise with a
+  // fit (to the two level on three trumps and 6+, to the three level on four).
+  const partnerSuit = partnerBids.length === 1 && partnerBids[0]!.strain !== 'notrump' ? (partnerBids[0]!.strain as StandardSuit) : null;
+  if (partnerSuit && !weOpened && openerSeat === partnerSeat && sb.strain !== partnerSuit) {
+    const n = lengthIn(hand, partnerSuit);
+    const c = cheapestBid(partnerSuit);
+    if (c && n >= 3 && ((c.level <= 2 && hcp >= 6) || (c.level === 3 && n >= 4 && hcp >= 5))) return c;
+  }
   // Opponents own the contract.
   const theirSuit = sb.strain;
   const afterOpening = sb.level === 1 && theirSuit !== 'notrump';
@@ -642,10 +760,7 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
   const sbIndex = phase.calls.findIndex((c) => isBid(c.call) && c.seat === sb.by && (c.call as BidCall).level === sb.level && (c.call as BidCall).strain === sb.strain);
   const balancing = afterOpening && phase.calls.length - sbIndex === 3 && phase.calls.slice(sbIndex + 1).every((c) => c.call.kind === 'pass');
   const lighter = balancing ? 3 : 0;
-  const stopper = (x: StandardSuit): boolean => {
-    const cards = hand.filter((c) => c.suit === x).map((c) => c.rank);
-    return cards.includes(14) || (cards.includes(13) && cards.length >= 2) || (cards.includes(12) && cards.length >= 3) || (cards.includes(11) && cards.length >= 4);
-  };
+  const stopper = (x: StandardSuit): boolean => stopperIn(hand, x);
   // 1NT overcall: balanced 15–18 with their suit stopped (11–14 balancing).
   if (afterOpening && isBalanced(hand) && stopper(theirSuit as StandardSuit) &&
       hcp >= 15 - lighter - persona.competeShade && hcp <= 18 - lighter && legal({ kind: 'bid', level: 1, strain: 'notrump' })) {
@@ -730,6 +845,11 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
     const honours = hand.filter((c) => c.suit === t && c.rank >= 11).length;
     if (trumps >= 4 || (trumps === 3 && honours >= 2)) return { kind: 'double' };
     return null;
+  }
+
+  /** Partner's first bid came directly over an opponent's bid (a free bid, not a reply in our own system). */
+  function partnerBidOverInterference(): boolean {
+    return firstBidOverInterference(calls, partnerSeat, partnerships);
   }
 
   /** Our side's opening was my 1NT (not a 1NT rebid). */
@@ -926,6 +1046,7 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
     const o = opening;
     const first = partnerBids[0];
     if (!o || !iAmOpener || o.level !== 1 || !isMajor(o.strain) || !first || first.strain === 'notrump' || first.strain === o.strain) return false;
+    if (contestedBeforeFirstBid(calls, partnerSeat, partnerships)) return false; // a jump over their overcall is natural
     const sp = splinterCall(o.strain, first.strain);
     return sp.kind === 'bid' && sp.level === first.level;
   }
@@ -934,7 +1055,7 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
   function jacobyAsked(): boolean {
     const o = opening;
     return !!o && iAmOpener && o.level === 1 && isMajor(o.strain) && partnerBids.length === 1 &&
-      partnerBids[0]!.level === 2 && partnerBids[0]!.strain === 'notrump';
+      partnerBids[0]!.level === 2 && partnerBids[0]!.strain === 'notrump' && !contestedBeforeFirstBid(calls, partnerSeat, partnerships);
   }
 
   /** A 4+ card suit higher-ranking than `over` that can be shown at the 1-level. */
@@ -997,12 +1118,142 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
       const stop = hand.some((c) => c.suit === oppSuit && c.rank === 14) || (hand.some((c) => c.suit === oppSuit && c.rank === 13) && lengthIn(hand, oppSuit) >= 2);
       if (stop && legal({ kind: 'bid', level: 3, strain: 'notrump' })) return bid(3, 'notrump');
     }
-    // Jump the response with invitational+ values.
-    if (hcp >= 11 && cheapest.level < 7) {
+    // The next hand bid over the double: no call is owed, so a hand with no
+    // four-card suit to show passes.
+    const rhoCall = calls.at(-1)?.call;
+    if (rhoCall && isBid(rhoCall) && (bestLen < 4 || hcp < 5)) return PASS;
+    // Jump the response with invitational+ values and a real suit.
+    if (hcp >= 11 && bestLen >= 4 && cheapest.level < 7) {
       const jump: Call = { kind: 'bid', level: (cheapest.level + 1) as Level, strain: best };
       if (legal(jump)) return jump;
     }
     return cheapest;
+  }
+
+
+  /** The cheapest legal bid in `strain`, as a bid (or null). */
+  function cheapestBid(strain: Strain): BidCall | null {
+    const c = cheapestLegalInStrain(strain, 1);
+    return c && c.kind === 'bid' ? c : null;
+  }
+
+  /**
+   * Responder's call when an opponent has bid over partner's one-level suit
+   * opening (an overcall, a jump overcall, their 1NT). The uncontested tree's
+   * calls are mostly gone by then, and "the call I meant is no longer legal"
+   * is not a reason to pass: before this a responder with 18 points passed
+   * 1♦ – (2♥), and one with A K Q J x x of spades passed 1♦ – (3♣).
+   *
+   *   • their 1NT: double for penalty with 10+; under that, raise with a fit
+   *     or bid a five-card suit to play (not forcing)
+   *   • a fit: raise by strength to the level still open
+   *   • a five-card suit with the values for its level (6+ at the one level,
+   *     10+ at the two level, 12+ at the three level): bid it, forcing
+   *   • a four-card unbid major that cannot be shown: the negative double
+   *     (6+ / 8+ / 10+ over a one / two / three-level overcall)
+   *   • their suit stopped: 1NT 7–10, 2NT 11–12, 3NT 13+
+   *   • 12+ and nothing else: the double, on values
+   * A 1♣ opening of a side playing the Forcing 1♣ may be short, so a raise
+   * of it wants five.
+   */
+  function respondOverOvercall(open: BidCall, rho: { level: number; strain: Strain }): Call {
+    const O = open.strain as StandardSuit;
+    const T = rho.strain;
+    const L = rho.level;
+    const fcClub = systemOf(ctx.agreements, mySide) === 'forcingClub' && O === 'clubs';
+    const supNeed = isMajor(O) ? 3 : fcClub ? 5 : 4;
+    const support = lengthIn(hand, O);
+    const dbl: Call = { kind: 'double' };
+    const own = cheapestBid(O);
+
+    if (T === 'notrump') {
+      if (hcp >= 10 && legal(dbl)) return dbl;
+      if (support >= supNeed && hcp >= 5 && own && own.level <= 2) return own;
+      const suit = longestSuit(hand);
+      const c = suit === O ? null : cheapestBid(suit);
+      if (c && c.level <= 2 && lengthIn(hand, suit) >= 5 && hcp >= 5) return c;
+      return PASS;
+    }
+
+    // A suit of my own, with the values to show it at the level it costs.
+    const showable = (x: StandardSuit): BidCall | null => {
+      if (x === O || x === T) return null;
+      const c = cheapestBid(x);
+      const n = lengthIn(hand, x);
+      if (!c) return null;
+      if (c.level === 1) return n >= 4 && hcp >= 6 ? c : null;
+      if (c.level === 2) return n >= 5 && hcp >= 10 ? c : null;
+      if (c.level === 3) return n >= 5 && hcp >= 12 ? c : null;
+      return null;
+    };
+    const suits = [...STANDARD_SUITS].sort((a, b) => lengthIn(hand, b) - lengthIn(hand, a) || strainRank(b) - strainRank(a));
+    const majors = MAJORS.filter((M) => M !== O && M !== T && lengthIn(hand, M) >= 4);
+    const fiveMajor = MAJORS.map(showable).find((c) => c && lengthIn(hand, c.strain as StandardSuit) >= 5) ?? null;
+    const atOne = majors.map(showable).find((c) => c && c.level === 1) ?? null;
+    const negMin = L === 1 ? 6 : L === 2 ? 8 : 10;
+    const negative = L <= 3 && majors.length > 0 && !atOne && hcp >= negMin && legal(dbl);
+    // Opposite a minor, a major comes before a raise (as without the overcall).
+    if (!isMajor(O)) {
+      if (fiveMajor) return fiveMajor;
+      if (atOne) return atOne;
+      if (negative) return dbl;
+    }
+
+    if (support >= supNeed && own) {
+      const total = hcp + shortnessPoints(hand);
+      const ltc = losingTrickCount(hand);
+      const gameValues = total >= game(13) || (isMajor(O) && ltc <= 7 && hcp >= 8);
+      const limitValues = total >= 10 || (isMajor(O) && ltc <= 8 && hcp >= 6);
+      if (isMajor(O)) {
+        if (gameValues && own.level <= 4) return bid(4, O);
+        if (limitValues && own.level <= 3) return bid(3, O);
+      } else {
+        if (gameValues && stopperIn(hand, T) && noShortSuit(hand) && legal({ kind: 'bid', level: 3, strain: 'notrump' })) return bid(3, 'notrump');
+        if (total >= 15 && !noShortSuit(hand) && own.level <= 5) return bid(5, O);
+        if (limitValues && hcp <= 12 && own.level <= 3) return bid(3, O);
+      }
+      const weak = (hcp >= 6 || support >= 5) && (own.level <= 2 || (own.level === 3 && (hcp >= 8 || support >= supNeed + 1)));
+      if (weak && hcp <= 12) return own;
+      if (hcp < 12) return PASS;
+      // 13+ with a minor fit and no game to bid: the double below, on values.
+    }
+
+    if (fiveMajor) return fiveMajor;
+    if (negative) return dbl;
+    const five = suits.map(showable).find((c) => c && lengthIn(hand, c.strain as StandardSuit) >= 5);
+    if (five) return five;
+    const four = suits.map(showable).find((c) => !!c);
+    if (four) return four;
+    if (stopperIn(hand, T)) {
+      if (hcp >= game(13) && L <= 3 && legal({ kind: 'bid', level: 3, strain: 'notrump' })) return bid(3, 'notrump');
+      if (hcp >= 11 && hcp <= 12 && legal({ kind: 'bid', level: 2, strain: 'notrump' })) return bid(2, 'notrump');
+      if (hcp >= 7 && hcp <= 10 && legal({ kind: 'bid', level: 1, strain: 'notrump' })) return bid(1, 'notrump');
+    }
+    if (hcp >= 12 && L <= 3 && lengthIn(hand, T) <= 3 && legal(dbl)) return dbl;
+    return PASS;
+  }
+
+  /**
+   * Responder's call when an opponent has bid a suit over partner's 1NT.
+   * Stayman and the transfers are off (their bid has usually taken them);
+   * everything is natural: a six-card major to game, a five-card major at the
+   * three level forcing, 3NT with their suit stopped (or 13+), a penalty
+   * double with 10+ and no better call, 2NT to invite, two of a major to play.
+   */
+  function respondOverNotrumpInterference(rho: { level: number; strain: Strain }): Call {
+    const T = rho.strain;
+    if (T === 'notrump' || rho.level > 3) return PASS;
+    const dbl: Call = { kind: 'double' };
+    const major = MAJORS.filter((M) => M !== T && lengthIn(hand, M) >= 5).sort((a, b) => lengthIn(hand, b) - lengthIn(hand, a))[0] ?? null;
+    if (major && lengthIn(hand, major) >= 6 && hcp >= 8 && legal({ kind: 'bid', level: 4, strain: major })) return bid(4, major);
+    if (major && hcp >= 10 && legal({ kind: 'bid', level: 3, strain: major })) return bid(3, major);
+    if (hcp >= 10) {
+      if ((stopperIn(hand, T) || hcp >= 13) && legal({ kind: 'bid', level: 3, strain: 'notrump' })) return bid(3, 'notrump');
+      if (legal(dbl)) return dbl;
+    }
+    if (major && legal({ kind: 'bid', level: 2, strain: major })) return bid(2, major);
+    if (hcp >= 8 && stopperIn(hand, T) && legal({ kind: 'bid', level: 2, strain: 'notrump' })) return bid(2, 'notrump');
+    return PASS;
   }
 
   /** Responder's first action opposite partner's opening (interference allowed). */
@@ -1022,19 +1273,30 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
         if (total >= 10 && P.level < 3) return bid(3, P.strain);
         return PASS;
       }
-      if (hcp >= 12 && legal({ kind: 'bid', level: 3, strain: 'notrump' }) && P.level <= 2) return bid(3, 'notrump');
+      // Game values: 3NT with their suit stopped, else game in partner's
+      // major with three, a raise of partner's suit, or 3NT all the same.
+      if (hcp >= 12 && P.level <= 3) {
+        const theirs = calls.find((c) => isBid(c.call) && teamOf(partnerships, c.seat) !== mySide)!.call as BidCall;
+        const three: Call = { kind: 'bid', level: 3, strain: 'notrump' };
+        if (theirs.strain !== 'notrump' && stopperIn(hand, theirs.strain) && legal(three)) return three;
+        if (P.strain !== 'notrump' && lengthIn(hand, P.strain as StandardSuit) >= 4 && P.level < 4) return bid(P.level + 1, P.strain);
+        if (P.level <= 2 && legal(three)) return three;
+      }
       return PASS;
     }
-    // Negative double: an opponent overcalled partner's one-level suit opening
-    // at the one or two level and I hold four cards in an unbid major I cannot
-    // show cheaply (6+ HCP, 8+ over a two-level overcall), without support.
     const rho = sb && teamOf(partnerships, sb.by) !== mySide ? sb : null;
-    if (rho && open.level === 1 && O !== 'notrump' && rho.strain !== 'notrump' && rho.level <= 2 && legal({ kind: 'double' }) &&
-        lengthIn(hand, O as StandardSuit) < (isMajor(O) ? 3 : 5)) {
-      const unbid = MAJORS.filter((M) => M !== O && M !== rho.strain && lengthIn(hand, M) >= 4);
-      const showable = unbid.find((M) => legal({ kind: 'bid', level: 1, strain: M }));
-      if (unbid.length > 0 && !showable && hcp >= (rho.level === 1 ? 6 : 8)) return { kind: 'double' };
+    // Partner (the opener) doubled their suit again for takeout: pick a suit,
+    // or pass for penalty with their suit.
+    const partnerLast = [...calls].reverse().find((c) => c.seat === partnerSeat)?.call ?? null;
+    if (rho && partnerLast?.kind === 'double' && myCalls.length === 0 && (O === 'notrump' || rho.strain === 'notrump')) return PASS; // penalty
+    if (rho && partnerLast?.kind === 'double' && myCalls.length === 0) {
+      const t = rho.strain as StandardSuit;
+      const honours = hand.filter((c) => c.suit === t && c.rank >= 11).length;
+      if (lengthIn(hand, t) >= 5 || (lengthIn(hand, t) === 4 && honours >= 2)) return PASS;
+      return advanceTakeout();
     }
+    // An opponent has bid over partner's one-level opening: the free bids.
+    if (rho && open.level === 1) return O === 'notrump' ? respondOverNotrumpInterference(rho) : respondOverOvercall(open, rho);
 
     // Opposite 1NT (15–17).
     if (open.level === 1 && O === 'notrump') {
@@ -1280,6 +1542,13 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
     const O = open.strain;
     const P = partnerBids.at(-1)!;
     const total = hcp + shortnessPoints(hand);
+    // A notrump opening has said it all; its conventions were answered above.
+    if (open.strain === 'notrump') return PASS;
+    // Partner doubled their notrump for penalty, or made a bid to play over it.
+    const first = partnerBids[0]!;
+    if (partnerBids.length === 1 && partnerBidOverInterference() && theirNotrumpBefore(first) && first.strain !== O) {
+      return runFromMisfit(first.strain as StandardSuit) ?? PASS;
+    }
 
     // Jacoby 2NT: show a singleton or void (3 of it), else strength —
     // 3M 18+, 3NT 15–17, 4M a minimum.
@@ -1291,7 +1560,8 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
       return bid(4, O);
     }
     // After Jacoby or a splinter the slam check has spoken: settle in game.
-    if ((partnerSplintered() || partnerBids[0]?.level === 2 && partnerBids[0].strain === 'notrump' && isMajor(O) && open.level === 1) && O !== 'notrump') {
+    const partnerJacoby = partnerBids[0]?.level === 2 && partnerBids[0].strain === 'notrump' && isMajor(O) && open.level === 1 && !contestedBeforeFirstBid(calls, partnerSeat, partnerships);
+    if ((partnerSplintered() || partnerJacoby) && O !== 'notrump') {
       return sb && sb.by === partnerSeat && sb.level >= 4 && sb.strain === O ? PASS : cheapestLegalInStrain(O, 4) ?? PASS;
     }
 
@@ -1367,19 +1637,84 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
       }
       // Up the line: a four-card suit that fits in at the one level.
       if (second && secondAt && secondLevel === 1 && hcp <= 18) return secondAt;
-      if (noShortSuit(hand)) {
+      // Notrump, but not over a suit of theirs I cannot stop.
+      const theirSuits = calls.filter((c) => teamOf(partnerships, c.seat) !== mySide && isBid(c.call) && c.call.strain !== 'notrump').map((c) => (c.call as BidCall).strain as StandardSuit);
+      if (noShortSuit(hand) && theirSuits.every((x) => stopperIn(hand, x))) {
         if (hcp >= 18) return bid(2, 'notrump');
         const nt1 = bid(1, 'notrump');
         return nt1.kind === 'bid' ? nt1 : bid(2, 'notrump'); // cheapest legal notrump
       }
       const six = longMajorSix(hand) ?? (lengthIn(hand, O as StandardSuit) >= 6 ? (O as StandardSuit) : null);
-      if (six) return bid(hcp >= 16 || losingTrickCount(hand) <= 5 ? open.level + 2 : open.level + 1, six);
+      if (six) {
+        const want: Call = { kind: 'bid', level: (hcp >= 16 || losingTrickCount(hand) <= 5 ? open.level + 2 : open.level + 1) as Level, strain: six };
+        if (legal(want)) return want;
+        // Their bid took the cheap rebid: the suit one level up, to the three level.
+        const up = cheapestBid(six);
+        return up && up.level <= 3 ? up : safe(want);
+      }
       // A second suit at the two level: below the opening suit at any strength
       // up to 18; above it (a reverse) only with 16+.
       if (second && secondAt && secondLevel === 2 && hcp <= 18 && (strainRank(second) < strainRank(O) || hcp >= 16)) return secondAt;
-      return bid(open.level + 1, O);
+      const own = cheapestBid(O);
+      if (own && own.level === open.level + 1) return own;
+      // The cheap rebid is gone (their bid, or partner's bid over it, took it).
+      return runFromMisfit(R as StandardSuit) ?? bid(open.level + 1, O);
     }
     return PASS;
+  }
+
+  /** The opponents bid notrump before partner's bid `b` (so it was to play, not forcing). */
+  function theirNotrumpBefore(b: BidCall): boolean {
+    const i = calls.findIndex((c) => c.seat === partnerSeat && c.call === b);
+    return calls.slice(0, Math.max(0, i)).some((c) => teamOf(partnerships, c.seat) !== mySide && isBid(c.call) && c.call.strain === 'notrump');
+  }
+
+  /**
+   * Partner bid suit `R` and my cheap rebid is not available. With a void or
+   * singleton in it and a second five-card suit, show that suit (partner can
+   * pass, or go back to the first); with six of my own, rebid them. Up to the
+   * three level. Otherwise null: pass a bid that is not forcing.
+   */
+  function runFromMisfit(R: StandardSuit): Call | null {
+    const O = (opening as BidCall).strain as StandardSuit;
+    if (lengthIn(hand, R) <= 1) {
+      const second = STANDARD_SUITS.filter((x) => x !== O && x !== R && lengthIn(hand, x) >= 5)
+        .sort((a, b) => lengthIn(hand, b) - lengthIn(hand, a))[0];
+      const c = second ? cheapestBid(second) : null;
+      if (c && c.level <= 3) return c;
+    }
+    if (lengthIn(hand, O) >= 6 && lengthIn(hand, R) <= 2) {
+      const c = cheapestBid(O);
+      if (c && c.level <= 3) return c;
+    }
+    return null;
+  }
+
+  /**
+   * Opener's rebid when the next hand bid over partner's response and took the
+   * call the rebid rules chose. Partner has another turn, so a minimum passes;
+   * but four-card support for partner's suit competes one level higher (to the
+   * three level with 14+), a six-card suit is rebid (at the three level with
+   * 15+), and 18+ balanced with their suit stopped bids notrump.
+   */
+  function openerCompetes(): Call | null {
+    const open = opening as BidCall;
+    const O = open.strain;
+    const P = partnerBids.at(-1)!;
+    if (O === 'notrump' || !sb || sb.strain === 'notrump') return null;
+    if (P.strain !== 'notrump' && P.strain !== O && lengthIn(hand, P.strain) >= 4) {
+      const c = cheapestBid(P.strain);
+      if (c && (c.level <= 2 || (c.level === 3 && hcp >= 14))) return c;
+    }
+    if (lengthIn(hand, O as StandardSuit) >= 6) {
+      const c = cheapestBid(O);
+      if (c && (c.level <= 2 || (c.level === 3 && hcp >= 15))) return c;
+    }
+    if (hcp >= 18 && noShortSuit(hand) && stopperIn(hand, sb.strain)) {
+      const c = cheapestBid('notrump');
+      if (c && c.level <= 3) return c;
+    }
+    return null;
   }
 
   /** Responder's second turn: accept/decline an invitation or place the game. */
@@ -1392,7 +1727,7 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
     const agreed = myFirst.strain;
 
     // I bid Jacoby 2NT and the slam check passed: game in opener's major.
-    if (myFirst.level === 2 && myFirst.strain === 'notrump' && open.level === 1 && isMajor(O) && myBids.length === 1) {
+    if (myFirst.level === 2 && myFirst.strain === 'notrump' && open.level === 1 && isMajor(O) && myBids.length === 1 && !contestedBeforeFirstBid(calls, seat, partnerships)) {
       if (sb && sb.by === partnerSeat && sb.strain === O && sb.level >= 4) return PASS;
       return cheapestLegalInStrain(O, 4) ?? PASS;
     }
@@ -1446,7 +1781,16 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
       }
       if (hcp >= 13 && noShortSuit(hand)) return bid(3, 'notrump');
     }
-    return responderPlacesGame();
+    const placed = responderPlacesGame();
+    if (placed.kind !== 'pass') return placed;
+    // No game: a six-card suit of my own is rebid rather than left in
+    // opener's second suit (or in a suit I am short in).
+    if (RESPONDER_REBIDS_SIX && agreed !== 'notrump' && lengthIn(hand, agreed) >= 6 && P.strain !== agreed && sb && sb.by === partnerSeat && myBids.length === 1 &&
+        (P.strain === 'notrump' || lengthIn(hand, P.strain) <= 2)) {
+      const c = cheapestBid(agreed);
+      if (c && c.level <= 3 && c.level === cheapestLevel(sb, agreed)) return c;
+    }
+    return placed;
   }
 
   /**
@@ -1462,11 +1806,12 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
     if (!sb || sb.by !== partnerSeat) return PASS;
     const atGame = sb.strain === 'notrump' ? sb.level >= 3 : sb.level >= (isMajor(sb.strain) ? 4 : 5);
     if (atGame) return PASS;
-    const partnerJumped = P.strain === open.strain && P.level === open.level + 2 && partnerBids.length >= 2;
+    const partnerJumped = P.strain === open.strain && P.level === open.level + 2 && partnerBids.length >= 2 &&
+      jumpedAt(calls, calls.findIndex((c) => c.seat === partnerSeat && c.call === P));
     // Opener's jump in a new suit (19+) forces to game.
     const mine = myBids[0];
-    const jumpShift = !!mine && partnerBids.length === 2 && P.strain !== open.strain && P.strain !== 'notrump' &&
-      P.level === (strainRank(P.strain) > strainRank(mine.strain) ? mine.level : mine.level + 1) + 1;
+    const pIndex = calls.findIndex((c) => c.seat === partnerSeat && c.call === P);
+    const jumpShift = !!mine && mine.level === 1 && partnerBids.length === 2 && P.strain !== open.strain && P.strain !== 'notrump' && jumpedAt(calls, pIndex);
     if (hcp < (jumpShift ? 0 : partnerJumped ? 8 : game(13))) return PASS;
     const ownMajor = longMajorSix(hand);
     if (ownMajor) return bid(4, ownMajor);
@@ -1495,21 +1840,41 @@ function makeRuleBidder(persona: BridgePersona): (ctx: BotContext) => Call {
       return c && c.kind === 'bid' ? c : null;
     };
     const partnerLast = [...phase.calls].reverse().find((c) => c.seat === partnerSeat)?.call ?? null;
+    // Partner's double of their notrump is for penalty: it stands.
+    if (partnerLast?.kind === 'double' && sb.strain === 'notrump') return PASS;
     if (partnerLast?.kind === 'double' && sb.by !== partnerSeat) {
+      // Answer the negative double at the cheapest level, up to the three level:
+      // an unbid four-card major, notrump with their suit stopped, a five-card
+      // suit of my own, another four-card suit, else the opening suit again.
+      const T = sb.strain as StandardSuit;
+      const top = 3;
       for (const M of MAJORS) {
-        if (M === sb.strain || M === O || lengthIn(hand, M) < 4) continue;
+        if (M === T || M === O || lengthIn(hand, M) < 4) continue;
         const c = cheapest(M);
-        if (c && c.level <= 2) return c;
+        if (c && c.level <= top) return c;
       }
       const own = cheapest(O);
-      if (own && own.level <= 2 && lengthIn(hand, O as StandardSuit) >= 5) return own;
       const nt = cheapest('notrump');
-      if (nt && nt.level <= 2) return nt;
-      return own && own.level <= 2 ? own : PASS;
+      if (nt && nt.level <= top && stopperIn(hand, T) && noShortSuit(hand)) return nt;
+      if (own && own.level <= top && lengthIn(hand, O as StandardSuit) >= 5) return own;
+      for (const x of STANDARD_SUITS) {
+        if (x === T || x === O || lengthIn(hand, x) < 4) continue;
+        const c = cheapest(x);
+        if (c && c.level <= top) return c;
+      }
+      return own && own.level <= top ? own : PASS;
     }
     if (lengthIn(hand, O as StandardSuit) >= 6) {
       const own = cheapest(O);
       if (own && (own.level <= 2 || (own.level === 3 && hcp >= compete(16)))) return own;
+    }
+    // Their overcall is passed round to me: with shortness in it and support
+    // for the other suits, double again for takeout. Partner may hold a
+    // penalty pass (their suit, and no call over it), and otherwise picks a suit.
+    const passedRound = calls.length >= 2 && calls.slice(-2).every((c) => c.call.kind === 'pass');
+    if (REOPENING_DOUBLE && passedRound && sb.strain !== 'notrump' && sb.level <= 2 && hcp >= compete(13) && lengthIn(hand, sb.strain) <= 2 &&
+        STANDARD_SUITS.filter((x) => x !== sb.strain && x !== O).every((x) => lengthIn(hand, x) >= 3) && legal({ kind: 'double' })) {
+      return { kind: 'double' };
     }
     return PASS;
   }

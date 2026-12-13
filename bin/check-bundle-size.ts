@@ -123,7 +123,10 @@ const BUDGETS: readonly Budget[] = [
   // chunk). Only a Bridge table loads it, next to the 176 KB DDS solver.
   // 2026-12-07: the Strategist's bidding simulation (bridgeSimulate.ts) and the
   // auction sampler it shares with the play (bridgeInference.ts) add ~2.4 KB.
-  { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 18, description: "Bridge's bot kit: bidder + explanations + simulation (lazy)" },
+  // 2026-12-13: replies to the opponents' bidding (free bids, negative doubles
+  // to the three level, bids over interference with 1NT, the opener's calls
+  // in competition) and their explanations add ~3.4 KB: 18 -> 22.
+  { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 22, description: "Bridge's bot kit: bidder + explanations + simulation (lazy)" },
   { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot|bidWhistBot|pinochleBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
   // 8.0 KB before the clarity pass of 2026-12-08, 8.5 after (a larger type
   // scale, the hand sized to one row, the dock sticky at every width): 9.
