@@ -19,6 +19,13 @@
 //     bid tapped is the bid made;
 //   - the take-back slip hangs on the dock: it covers neither the goal bar
 //     nor the trick, and the hand does not move as it comes and goes.
+//   - the polish sprint of 2026-12-13: an upright phone in Safari (390 × 664)
+//     is one screen through a trick, first-run question and all, and the felt
+//     holds still as a card is armed; the side seats stand whole above an
+//     open call box; a name over a column of the hand summary is one line and
+//     the summary's buttons are in reach on a phone held sideways; an upright
+//     iPad's header is one row; on a laptop the first-run question stands in
+//     the header's row.
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -293,6 +300,120 @@ test.describe('phone layout', () => {
     expect(fanBox.y + fanBox.height).toBeLessThanOrEqual(viewport.height + 1);
   });
 
+  test('an upright phone is one screen through a trick, and the felt holds still as a card is armed', async ({ page }) => {
+    // 390 × 664 is a phone in Safari with its bars showing. The table there used
+    // to scroll, with the hand's dock lying over the foot of the felt; and the
+    // line over the hand ("Must follow", "Tap it again to play") resized the felt
+    // as it came and went, moving the trick under the eye.
+    await openFresh(page);
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: /whist/i }).first().click();
+    await page.getByRole('button', { name: /^begin$/i }).click();
+    // The first-run question answered: under it (one hand, once a game) a phone this short still scrolls by its height.
+    await page.getByRole('button', { name: 'I know it' }).click();
+    const fan = page.getByRole('group', { name: /Your hand: \d+ cards/ });
+    const felt = page.locator('.t-felt').first();
+    const legal = page.getByRole('button', { name: /^Play / }).first();
+    await expect(legal).toBeVisible({ timeout: 15_000 });
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), 'the page does not scroll').toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'a card flying in does not widen the page').toBeLessThanOrEqual(0);
+    const before = (await felt.boundingBox())!;
+    await legal.click();
+    await expect(legal).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('Tap it again to play')).toBeVisible();
+    const armed = (await felt.boundingBox())!;
+    expect(armed.y, 'the felt does not move when a card is armed').toBe(before.y);
+    expect(armed.height, 'the felt does not resize when a card is armed').toBe(before.height);
+    await legal.click();
+    const fanBox = (await fan.boundingBox())!;
+    for (const card of await page.getByTestId('trick-card').all()) {
+      const box = await card.locator('> div').first().boundingBox();
+      if (box) expect(box.y + box.height, 'a trick card must sit above the hand').toBeLessThanOrEqual(fanBox.y + 1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), 'the page does not scroll mid-trick').toBeLessThanOrEqual(0);
+  });
+
+  test('bridge: the three seats stand whole above the call box', async ({ page }) => {
+    // The call box rides over the hand; with the trick's row kept open under it,
+    // the box lay over the foot of the felt and cut through West and East.
+    await openFresh(page);
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: /bridge/i }).first().click();
+    await page.getByRole('button', { name: /^begin$/i }).click();
+    const picker = page.getByRole('group', { name: 'Auction call picker' });
+    await expect(picker).toBeVisible({ timeout: 10_000 });
+    const top = (await picker.boundingBox())!.y;
+    const seats = page.locator('.t-felt .t-pod');
+    await expect(seats).toHaveCount(3);
+    for (const seat of await seats.all()) {
+      const box = (await seat.boundingBox())!;
+      expect(box.y, 'a seat is on screen').toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, 'a seat ends above the call box').toBeLessThanOrEqual(top + 1);
+    }
+  });
+
+  test('the hand summary: names in one line each, and its buttons in reach sideways', async ({ page }) => {
+    // Romanian Whist opens on a one-card hand, so its summary is a tap away.
+    // A long name over a column used to break mid-word ("Omnopo / n"); sideways,
+    // the summary's buttons hung 17 px below the screen.
+    await openFresh(page);
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: /romanian whist/i }).first().click();
+    await page.getByRole('button', { name: /^begin$/i }).click();
+    await page.getByRole('button', { name: 'I know it' }).click();
+    const summary = page.getByRole('dialog', { name: 'Hand complete' });
+    for (let i = 0; i < 40 && !(await summary.isVisible()); i++) {
+      const bid = page.getByRole('button', { name: /^Bid \d+$/ }).first();
+      const card = page.getByRole('button', { name: /^Play / }).first();
+      if (await bid.isVisible()) await bid.click();
+      else if (await card.isVisible()) await tapToPlay(card);
+      else await page.waitForTimeout(250);
+    }
+    await expect(summary).toBeVisible();
+    const names = summary.locator('.t-sum-name > span');
+    expect(await names.count()).toBeGreaterThanOrEqual(4);
+    // One line: a span that wraps has more than one client rect.
+    expect(await names.evaluateAll((els) => els.map((el) => el.getClientRects().length))).toEqual(Array.from({ length: await names.count() }, () => 1));
+    for (const name of await names.all()) {
+      const [own, cell] = await name.evaluate((el) => [el.getBoundingClientRect().width, el.parentElement!.getBoundingClientRect().width]);
+      expect(own, 'a name fits its column').toBeLessThanOrEqual(cell! + 1);
+    }
+    await page.setViewportSize({ width: 844, height: 340 });
+    const next = summary.getByRole('button', { name: /^next hand$/i });
+    await expect.poll(async () => { const b = (await next.boundingBox())!; return b.y + b.height; }, { message: 'Next hand is on screen sideways' }).toBeLessThanOrEqual(340);
+  });
+
+  test('an upright iPad (820 × 1180): the header is one row', async ({ page }) => {
+    // The three buttons used to wrap under the wordmark, a row the table then lacked.
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await openFresh(page);
+    await startWhist(page);
+    const title = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+    const settings = (await page.getByRole('banner').getByRole('button', { name: /^settings$/i }).boundingBox())!;
+    expect(settings.y, 'Settings is beside the wordmark, not under it').toBeLessThan(title.y + title.height);
+    await noHorizontalScroll(page, 'upright tablet');
+  });
+
+  test('a laptop (1280 × 720): the first-run question stands in the header, and the table does not move when it leaves', async ({ page }) => {
+    // On the one-screen table the question's row was taken from the felt for the
+    // first trick and given back after it.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await openFresh(page);
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: /whist/i }).first().click();
+    await page.getByRole('button', { name: /^begin$/i }).click();
+    const know = page.getByRole('button', { name: 'I know it' });
+    await expect(know).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('button', { name: 'I know it' })).toBeVisible();
+    const felt = page.locator('.t-felt').first();
+    const before = (await felt.boundingBox())!;
+    await know.click();
+    await expect(know).toHaveCount(0);
+    const after = (await felt.boundingBox())!;
+    expect(after.y).toBe(before.y);
+    expect(after.height).toBe(before.height);
+  });
+
   test('a phone held sideways is one screen (844 × 390)', async ({ page }) => {
     // The sideways table (play.css): the header's buttons share the goal bar's
     // line, the seats flank the trick, the hand is one row along the bottom,
@@ -307,6 +428,7 @@ test.describe('phone layout', () => {
     const felt = page.locator('.t-felt').first();
     await expect.poll(() => felt.evaluate((el) => getComputedStyle(el).gridTemplateAreas)).toMatch(/"north trick east" "west trick south"/);
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), 'the page does not scroll').toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'a card flying in does not widen the page').toBeLessThanOrEqual(0);
     const fanBox = (await fan.boundingBox())!;
     expect(fanBox.y + fanBox.height).toBeLessThanOrEqual(390 + 1);
     // Thirteen cards in one row.

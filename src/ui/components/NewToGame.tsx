@@ -7,11 +7,14 @@
 import { Notice } from './AppShell.js';
 
 export function NewToGame({ gameName, onAnswer }: { readonly gameName: string; readonly onAnswer: (isNew: boolean) => void }) {
-  const button = 'min-h-11 rounded-full px-2.5 text-sm font-semibold sm:px-4';
+  // `t-new-b`: in the header's row these are not the header's own buttons, which every look restyles (`header button:not(.t-new-b)`).
+  const button = 't-new-b min-h-11 rounded-full px-2.5 text-sm font-semibold sm:px-4';
   return (
     <Notice tone="gold">
+      {/* One row at every width (play.css): a long name wraps beside the buttons.
+          On the wide table it stands in the header's row, between the game's name and the buttons. */}
       <span style={{ color: 'var(--t-text)' }}>
-        New to {gameName}? <span className="t-hide-phone">Beginner help explains the table as you play.</span>
+        New to {gameName}?
       </span>
       <span className="flex gap-2">
         <button type="button" onClick={() => onAnswer(true)} className={button} style={{ background: 'var(--t-gold-bright)', color: 'var(--t-bg)' }}>

@@ -1,6 +1,6 @@
 // Finds the deal for each game's guided first hand (src/ui/data/lessonDeals.ts).
 //
-//   npx tsx bin/find-lesson-deals.ts [game ...] [--tries=400] [--avoid=trump-name]
+//   npx tsx bin/find-lesson-deals.ts [game ...] [--tries=400] [--avoid=trump-name] [--suit-bid]
 //
 // For every candidate deal seed it plays the hand the way the table will when
 // the player follows the coach: seat 0 makes the coach's move (the game's
@@ -10,6 +10,12 @@
 // (its score is the best at the table), and among those the one whose advice
 // covers the most different situations wins (`Advice.kind`: a trick won, a
 // trick let go, a trump, a discard, a bid, ...).
+//
+// --suit-bid (an auction game): keep only deals on which the player's first
+// call is a bid in a suit made over no bid of their partner's, and the player
+// then plays the contract. Five Hundred's deal had drifted to one where the
+// coach's first word was "raise partner's 6 no trump to 7": true to the bot,
+// and no way to meet the game.
 //
 // The result is a likelihood, not a promise: a player who leaves the coach's
 // line plays a different hand, and a search bot on a worker can differ in a
@@ -36,7 +42,7 @@ interface Trial {
   readonly vague: number;
 }
 
-function tryDeal(def: GameDef, gameId: GameId, seed: number): Trial | null {
+function tryDeal(def: GameDef, gameId: GameId, seed: number, suitBid = false): Trial | null {
   const bot = BOTS[recommendedBot(def)]!;
   const rngs = [0, 1, 2, 3].map((i) => mulberry32(seed + 1000 + i));
   let hand: HandState = dealHand(def, makeMatch(def), mulberry32(seed));
@@ -57,6 +63,12 @@ function tryDeal(def: GameDef, gameId: GameId, seed: number): Trial | null {
     if (move === null) return null;
     const legal = legalizeBotMove(def, hand, seat, move);
     if (legal === null) return null;
+    if (suitBid && coached && legal.kind === 'call' && hand.phase.kind === 'auction' && !hand.phase.calls.some((c) => c.seat === 0)) {
+      const { call } = legal;
+      const partners = hand.phase.standingBid !== null && def.partnerships !== undefined && teamOf(def.partnerships, hand.phase.standingBid.by) === teamOf(def.partnerships, 0);
+      if (call.kind !== 'bid' || call.strain === 'notrump' || call.misere !== undefined || partners) return null;
+    }
+    if (suitBid && hand.phase.kind === 'playing' && hand.contract != null && hand.contract.declarer !== 0) return null;
     if (coached) {
       const { kind } = advise(def, hand, seat, legal, LESSONS[gameId].aim);
       kinds.add(kind);
@@ -87,6 +99,7 @@ async function main(): Promise<void> {
   const tries = Number(args.find((a) => a.startsWith('--tries='))?.slice(8) ?? 400);
   // --avoid=kind,kind: skip deals on which the coach gives advice of these kinds (a rare side rule on a first hand).
   const avoid = (args.find((a) => a.startsWith('--avoid='))?.slice(8) ?? '').split(',').filter(Boolean);
+  const suitBid = args.includes('--suit-bid');
   const named = args.filter((a) => !a.startsWith('--'));
   const ids = (named.length > 0 ? named : Object.keys(GAMES)) as GameId[];
   for (const id of ids) {
@@ -97,7 +110,7 @@ async function main(): Promise<void> {
     let best: Trial | null = null;
     let good = 0;
     for (let i = 1; i <= n; i++) {
-      const t = tryDeal(def, id, (Math.imul(i, 2654435761) ^ 0x51ed270b) >>> 0);
+      const t = tryDeal(def, id, (Math.imul(i, 2654435761) ^ 0x51ed270b) >>> 0, suitBid);
       if (t === null || avoid.some((k) => t.kinds.has(k))) continue;
       if (t.good) good++;
       const better =

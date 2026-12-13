@@ -11,6 +11,50 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **A polish pass over every screen, in every look.** Twenty games walked on a
+  desktop, a laptop, an iPad both ways and a phone both ways, in all six
+  looks; what was found and fixed:
+  - *A phone in Safari (390 × 664).* The table scrolled, the hand lying over
+    the foot of the felt, and the felt changed height as "Must follow" and
+    "Tap it again to play" came and went, so the trick moved under the eye.
+    The one-screen phone layout now starts at 600 px of height (was 700), the
+    line over the hand keeps its room, and "Tap it again" stands over the hand
+    without taking a row. A card flying in from the east seat no longer widens
+    the page for the length of its flight (the browser zoomed out to fit).
+  - *Seats under a bid box.* On an upright phone or tablet a bid or call box
+    takes the trick's row (no trick is in play while one is open), so the
+    three seats stand whole above it; they were cut off by it.
+  - *An upright iPad.* The header is one row (short button labels, the game's
+    name ellipsed) and so is the first-run question; both wrapped to two.
+  - *A laptop.* The first-run question stands in the header (`Header`'s
+    `notice` slot, from 1240 px), so the table does not jump a row when it
+    is answered or leaves after the first trick.
+  - *A phone held sideways.* The summary's buttons stay in reach under long
+    scores; West is no longer hidden beside a dummy at East; the dummy is
+    whole; a bid box no longer lies over the turn chip.
+  - *The hand summary.* A long name is set smaller on one line instead of
+    breaking mid-word.
+  - *New York and Berlin on a phone.* The header is one row. Berlin's disc is
+    dropped where the trick's row is too short to hold it.
+  - *Berlin on a laptop and an iPad.* Take back stood over the last lines of
+    the score column on a short laptop: from 1200 px it stands at the foot of
+    the felt. The goal line's capitals ran under the tricks bar and the trump
+    badge between 1024 and 1280 px: a size down, both fit.
+  - *Pinochle on a phone.* The goal line broke one word to a row beside the
+    trump badge.
+  - *Settings on a phone.* The tabs are a readable size and the dialog hangs
+    from the top, so it does not jump as tabs of different lengths are chosen.
+  - *A seat's name under a finger* takes the tap from a taller area (its line
+    was 19 px).
+  - *The Five Hundred guided hand* was stale again (the coach's bid did not
+    stand up against the bots' new bidding): a new deal (`lessonDeals.ts`),
+    found with `bin/find-lesson-deals.ts --suit-bid` (new: the lesson's bid
+    is a suit bid the player then plays as declarer).
+  Tests: `e2e/mobile.spec.ts` (an upright phone is one screen and the felt
+  holds still as a card is armed; Bridge seats whole above the call box; the
+  summary's names and its buttons sideways; the upright iPad's header; the
+  laptop's first-run question in the header).
+
 - **The regulars sit down at a friends' table too.** A bot the server seats
   to fill a chair is now one of the house regulars (`bots/regulars.ts`, where
   the name pool moved from the interface; `regularFor(id)` draws the same

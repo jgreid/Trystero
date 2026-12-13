@@ -740,12 +740,25 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // The decision tray: on the felt at lg and above, above the hand below it.
   const deciding = humanIsAuctioning || humanIsBidding || humanIsTrumpCalling;
 
+  // The first-run question: a row over the table on a phone or an upright tablet, in the header's row on the wide table (Header).
+  const newToGame =
+    density === null && !welcomeOpen && tableSeats.includes('human') ? (
+      <NewToGame
+        gameName={def.name}
+        onAnswer={(isNew) => {
+          // New to it: the coach takes the first hand (dealt afresh unless one is already under way).
+          if (isNew && tableSeats.filter((s) => s === 'human').length === 1) startLesson(gameId, settings, !isMatchInProgress(match, hand) && hand.completedTricks.length === 0);
+          else setSettings(withDensity(settings, gameId, isNew ? 'learn' : 'play'));
+        }}
+      />
+    ) : null;
   return (
     <AppShell
       announcement={announcement}
       header={
         <Header
           gameName={def.name}
+          notice={newToGame}
           sheet={[
             ['Sheet', `${handNoun(def) === 'board' ? 'Board' : 'Hand'} ${hand.handNumber}${def.matchLength === 'hands' ? ` of ${match.targetScore}` : ''}`],
             ...(def.matchLength !== 'hands' && match.targetScore > 0 ? [['Target', `${match.targetScore}${def.lowScoreWins ? ', low wins' : ''}`] as const] : []),
@@ -777,16 +790,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             </div>
           )}
           {botNotice !== null && <Notice tone="gold">{botNotice}</Notice>}
-          {density === null && !welcomeOpen && tableSeats.includes('human') && (
-            <NewToGame
-              gameName={def.name}
-              onAnswer={(isNew) => {
-                // New to it: the coach takes the first hand (dealt afresh unless one is already under way).
-                if (isNew && tableSeats.filter((s) => s === 'human').length === 1) startLesson(gameId, settings, !isMatchInProgress(match, hand) && hand.completedTricks.length === 0);
-                else setSettings(withDensity(settings, gameId, isNew ? 'learn' : 'play'));
-              }}
-            />
-          )}
+          {newToGame}
           {guiding && !welcomeOpen && hand.phase.kind !== 'scoring' && lessonMoved !== `${hand.handNumber}:${hand.phase.kind}` && (
             <Suspense fallback={null}>
               <LessonBanner gameId={gameId} hand={hand} opening={lessonMoved === null} brief={lessonBrief} />
