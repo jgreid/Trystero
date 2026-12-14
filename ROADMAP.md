@@ -78,13 +78,15 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - **Pitch's novice bidder** calls Smudge one time in five. (The bidding
   games' bots all read the match score now: Five Hundred `matchSwing`, Bid
   Whist, Pinochle and Rook `goOut` / `block`, Pitch's Smudge.)
-- **Rook's bots** bid past what their fitted model expects (the best setting
-  found makes 62 % of its bids): the model is fitted on hands made to bid and
-  reads a real auction's winner about 15 points low, so the bar carries the
-  correction. A model fitted on auction winners is the next step. They read
-  nothing from a partner's bid, the Forecaster searches only the card play
-  (not the five cards laid away), and the Tactician's defence is the weaker
-  half of its play (the Forecaster pair wins 62.5 % of hands from it).
+- **Rook's bots** bid to about ten points past what their hand expects, and
+  62 % of their bids are made: the side that holds the bid names trumps and
+  buries its losers, so the bid pays at well under an even chance, and a
+  bolder bar still won matches (`lab/bot-experiments.md`) at the cost of a
+  set every other hand. The bar is one number for every hand; a bid chosen
+  by its expected score against passing is the next step. They read nothing
+  from a partner's bid, the Forecaster searches only the card play (not the
+  five cards laid away), and the Tactician's defence is the weaker half of
+  its play (the Forecaster pair wins 62.5 % of hands from it).
 - **Pinochle's bots bid on their own hand alone.** They read nothing from a
   partner's bid and send no signal with their own, and the Forecaster searches
   only the card play: it wins the same hands as the Tactician by a few more
