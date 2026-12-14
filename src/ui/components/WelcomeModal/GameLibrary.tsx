@@ -1,13 +1,14 @@
 // The home screen's game library: every game once, in one grid that the
 // stylesheet fits to the window (theme.css, "The home screen"). A game is its
 // name, how long a match runs (and your record at it once you have one), and
-// the game in a sentence, which wraps and is never cut short. Where every row
+// the game in a sentence, which wraps and is never cut short; the whole list is
+// set smaller, a step at a time, until the screen holds it. Where every row
 // counts (a phone, either way up) a game is its name alone, a full tap target,
 // and the filter chips stand down: every game is already on the screen.
 // Nothing else: no column headings (each word says what it is), no emblem, and
 // no "Learn" button (each game asks on its first deal, NewToGame).
 
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
 import { FILTERS, OPPOSITE, type FilterId, gameTraits, passesFilters } from '../../data/gameFilters.js';
 import { ownRecord } from '../../data/rivals.js';
@@ -33,6 +34,25 @@ export function GameLibrary({
     });
 
   const shown = GAME_ORDER.filter((id) => passesFilters(gameTraits(id, GAME_CATALOG[id].def), on));
+
+  // The list is set a step smaller until the screen holds it: no scrollbar on a desktop or a tablet (a
+  // window of 1280 x 800 ran a row or two over). Not below seven tenths, where it would stop being
+  // readable; a phone's list of names scrolls as before.
+  const index = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = index.current;
+    const box = el?.closest('.fixed');
+    if (!el || !box) return;
+    const fit = () => {
+      for (let z = 1; z > 0.69; z -= 0.05) {
+        el.style.zoom = String(z);
+        if (innerWidth < 700 || box.scrollHeight <= box.clientHeight) break;
+      }
+    };
+    fit();
+    addEventListener('resize', fit);
+    return () => removeEventListener('resize', fit);
+  }, [shown.length]);
 
   return (
     <section aria-label="Games" className="mb-4">
@@ -84,7 +104,7 @@ export function GameLibrary({
         </p>
       )}
 
-      <div className="t-index">
+      <div ref={index} className="t-index">
         {shown.map((id) => {
           const c = GAME_CATALOG[id];
           const r = ownRecord(id);

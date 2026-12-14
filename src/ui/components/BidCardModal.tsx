@@ -8,7 +8,7 @@
 // nothing here is on the first-paint path.
 
 import '../styles/bidcard.css';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import type { BiddingSystemId } from '../../core/types.js';
 import { backdropClose, useDialog } from '../hooks/useDialog.js';
 import { useMediaQuery } from '../hooks/useMediaQuery.js';
@@ -61,14 +61,28 @@ export function BidCardModal({ subject, onClose }: BidCardModalProps) {
   // The budget follows the window's height as well as its columns.
   const [height, setHeight] = useState(() => (typeof window === 'undefined' ? 900 : window.innerHeight));
   useEffect(() => {
-    const onResize = () => setHeight(window.innerHeight);
+    const onResize = () => {
+      setHeight(window.innerHeight);
+      setFit(1);
+    };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
   // The budgets were set at 24 px type; a large monitor's bigger type (theme.css) holds less text in the same window.
   const rem = typeof window === 'undefined' ? 24 : parseFloat(getComputedStyle(document.documentElement).fontSize) || 24;
-  const tall = Math.max(0.5, (height - 260) / 640) * Math.min(1, 24 / rem) ** 2;
-  const pages = paginate(card?.sections ?? [], editing ? Infinity : (wide ? 1450 : mid ? 650 : 520) * tall);
+  // Your own card has a row of buttons under it: that much less room for the page.
+  const tall = Math.max(0.5, (height - (subject.kind === 'me' ? 340 : 260)) / 640) * Math.min(1, 24 / rem) ** 2;
+  // An upright phone's page is as much as its screen holds under the card's heading (it was two or three rows,
+  // half a screen, and the card came to thirty-one pages). A phone on its side has no height for a page: one list that scrolls.
+  const budget = height < 520 ? Infinity : wide ? 1450 * tall : mid ? 900 * tall : Math.max(300, (height - (subject.kind === 'me' ? 350 : 290)) * 2.2);
+  // The budget counts words, and how tall words stand depends on the look's type and the column's width: a page
+  // that still runs past the screen gives up an eighth of its budget until it fits (a page never scrolls).
+  const [fit, setFit] = useState(1);
+  useLayoutEffect(() => {
+    const box = dialogRef.current?.parentElement;
+    if (box && !editing && !showSources && budget !== Infinity && fit > 0.5 && box.scrollHeight > box.clientHeight + 1) setFit(fit * 0.88);
+  }, [dialogRef, editing, showSources, budget, fit, pageIdx, mine]);
+  const pages = paginate(card?.sections ?? [], editing ? Infinity : budget * fit);
   const at = Math.min(pageIdx, Math.max(0, pages.length - 1));
   const shown = pages[at] ?? [];
 
@@ -84,7 +98,7 @@ export function BidCardModal({ subject, onClose }: BidCardModalProps) {
     <div
       role="presentation"
       className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto p-3 sm:p-6"
-      style={{ background: 'rgba(0,0,0,0.8)' }}
+      style={{ background: 'var(--t-modal-backdrop)' }}
       onClick={backdropClose(onClose)}
     >
       <div
@@ -94,7 +108,8 @@ export function BidCardModal({ subject, onClose }: BidCardModalProps) {
         aria-modal="true"
         aria-label={title}
         className="t-bidcard-dialog w-full max-w-2xl rounded-xl p-4 sm:p-5"
-        style={{ background: 'var(--t-panel)', border: '1px solid var(--t-gold)', color: 'var(--t-text)' }}
+        // The dialog's own ground, not the panel's: three looks (New York, Berlin, Tokyo) have a clear panel, and the card was set over the table.
+        style={{ background: 'var(--t-modal-bg)', border: '1px solid var(--t-gold)', color: 'var(--t-text)' }}
       >
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>

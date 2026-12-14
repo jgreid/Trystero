@@ -47,7 +47,7 @@ html[data-look='ledger'] .t-turn { border-width: 5px 0 0; border-radius: 0; box-
 html[data-look='compass'] .t-turn { border-radius: 0; box-shadow: none; border-width: 3px; }
 html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-shadow: none; translate: 0 0.6rem; }
 
-/* The Data view (TableLayout, DataPanels): its header button shows where the
+/* The Data view (TableLayout, DataPanels): its header button:not(.t-new-b) shows where the
    log is a column (elsewhere the log's sheet carries the same panels), and
    from there it is a sheet in the middle of the window, its panels side by
    side. */
@@ -82,8 +82,10 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
     border: 0;
   }
   .t-shell:has(.t-layout) > header > :first-child { display: none; }
-  .t-shell header button, .t-slip button { min-height: 36px; }
+  .t-shell header button:not(.t-new-b), .t-slip button { min-height: 36px; }
   .t-notice { margin-bottom: 4px; padding-block: 2px; }
+  /* Its buttons follow the question: at the far end they were under the header's. */
+  .t-notice.t-notice:has(.t-new-b) > span:first-child { flex: 0 1 auto; }
   .t-layout { display: flex; flex: 1; min-height: 0; }
   /* A window this short and over 1024 px wide: still the one table, the scores in their sheet. */
   .t-layout > aside { display: none; }
@@ -118,6 +120,12 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
       'west  trick south';
   }
   .t-felt.t-felt-deciding, .t-felt.t-felt-side-dummy { grid-template-rows: auto minmax(0, 1fr); }
+  /* Dummy at the east seat is as tall as the felt: it takes the whole right side, and the player's own line
+     goes under west. In the two-row plan its height was the first row's, and west was pushed out of sight. */
+  .t-felt:has(.t-felt-east [aria-label*=' hand (']) { grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: 'north trick east' 'west trick east' 'south trick east'; }
+  .t-felt:has(.t-felt-east [aria-label*=' hand (']) .t-felt-south { justify-content: flex-start; }
+  /* A laid-open hand at a side seat is set a size down: four suits, five or six cards to a row, in the felt's 200 px. */
+  .t-felt :is(.t-felt-west, .t-felt-east, .t-felt-north) [aria-label*=' hand ('] { zoom: 0.84; }
   .t-felt-west, .t-felt-east { justify-content: flex-start; }
   /* A seat is one line (its name, then its number), so two seats and a dummy's four rows stack in the felt's height. */
   .t-felt .t-pod { flex-flow: row wrap; align-items: baseline; gap: 0 8px; padding: 3px 8px !important; }
@@ -156,6 +164,8 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   .t-layout:has(.t-dock-tray:not([data-pass])) .t-felt { grid-template-columns: 7.5rem minmax(0, 1fr) 7.5rem; }
   .t-dock-tray:not([data-pass]) { max-width: calc(100vw - 15rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 44px); max-height: calc(100dvh - 150px); }
   .t-dock-tray:not([data-pass]) .rounded-xl { gap: 4px; padding: 6px 8px; }
+  /* The first-run question waits for the first card while a decision is open: with its row over the goal bar, the tray covered the turn chip. */
+  .t-shell:has(.t-dock-tray:not([data-pass])) .t-notice:has(.t-new-b) { display: none; }
   /* The seats beside the tray say the calls: its own line of them stands down. */
   .t-dock-tray .t-recap { display: none; }
   /* The call box lies on its side, as on a wide table: what the last call meant across the top, the bids on the left, pass and double on the right. */
@@ -173,7 +183,7 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   .t-moment { white-space: nowrap; }
   /* The smallest phones (667 × 375): tighter buttons, a tray small enough to leave the seats' bids in view. */
   @media (max-width: 719.98px) {
-    .t-shell header button, .t-slip button { padding-inline: 6px; font-size: 0.8125rem; }
+    .t-shell header button:not(.t-new-b), .t-slip button { padding-inline: 6px; font-size: 0.8125rem; }
     /* Lengths inside a zoomed box are scaled with it: each is divided back, so the tray still ends above the hand and under the goal bar. */
     .t-layout:has(.t-dock-tray:not([data-pass])) .t-felt { grid-template-columns: 6.75rem minmax(0, 1fr) 6.75rem; }
     .t-dock-tray:not([data-pass]) .rounded-xl { padding: 4px 6px; }
@@ -186,7 +196,7 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   .fixed.inset-0:has(> [role='dialog']), [role='dialog'].fixed.inset-0 { padding: 4px; }
   .t-sum.t-sum { max-height: calc(100dvh - 8px) !important; padding: 6px 16px; }
   /* Its buttons stay in reach however long the scores above them run. */
-  .t-sum .t-sum-go { position: sticky; bottom: -6px; padding-block: 4px; background: var(--t-modal-bg); }
+  .t-sum .t-sum-go { position: sticky; bottom: -6px !important; z-index: 1; padding-block: 4px; background: var(--t-modal-bg); }
 }
 
 /* The goal bar keeps its height from turn to turn. Another seat's turn is its name alone until the
@@ -198,3 +208,89 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
 @media (max-width: 1499.98px) { .t-turn-verb { display: none; } }
 /* A number bid is the decision, so on a tablet and a desktop its buttons are as big as a thumb. */
 @media (min-width: 768px) and (min-height: 520px) { .t-bid-n { height: 3.5rem; min-width: 4rem !important; font-size: 1.875rem; font-weight: 700; } }
+
+/* ── The 4.3 polish pass: rules for the table at sizes where it was cut, wrapped or moved. They live here,
+   not in theme.css, because the first-paint stylesheet is at its budget. ── */
+/* A phone in Safari with its bars showing (390 × 664): the trick's row gives up height (the cards in it are
+   sized by it), so the felt ends where the hand begins instead of running on under it. */
+@media (max-width: 767.98px) and (min-height: 600px) and (max-height: 699.98px) {
+  .t-felt { grid-template-rows: auto auto minmax(140px, 1fr) auto; gap: 6px; padding: 6px; }
+  /* The first-run question is set tight, so the first bid and the first trick still fit under it. */
+  .t-notice:has(.t-new-b) { margin-bottom: 6px; padding-block: 3px; & button { min-height: 38px; } }
+  .t-shell > header { margin-bottom: 6px; padding-bottom: 6px; }
+  /* The far card and the player's own keep to the row's edges, so the two stand apart in as little as 140 px. */
+  .t-felt-trick [data-pos='north'] { top: 2px !important; }
+  .t-felt-trick [data-pos='south'] { bottom: 2px !important; }
+  /* The side cards stand further out than these small cards' own reach: a winner's label ("Wins · high card") is wider than its card. */
+  .t-felt-trick > * { --t-reach: 7.5rem; }
+  /* A bid box a touch smaller: with eleven numbers in it, it reached the side seats' bids. */
+  .t-dock-tray:not([data-pass]) { zoom: 0.92; }
+}
+/* Below the wide table (a phone, an upright tablet) the two lines over the table are one row each. The
+   header keeps its buttons beside the wordmark (on an upright iPad they wrapped under it), with the short
+   labels a phone has and the game's name giving way; the first-run question keeps its buttons beside it. */
+@media (max-width: 1023.98px) {
+  .t-notice:has(.t-new-b) { flex-wrap: nowrap; }
+  .t-notice:has(.t-new-b) > span:first-child { flex: 1; min-width: 0; text-wrap: balance; }
+  .t-notice:has(.t-new-b) > span:last-child { flex: none; }
+}
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .t-shell > header, .t-shell > header > div { flex-wrap: nowrap; }
+  .t-shell > header h1 { flex: none; }
+  .t-shell > header h1 + span { display: block !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-shell > header > div:last-child { flex: none; }
+  .t-shell header button:not(.t-new-b) { padding-inline: 0.6rem; font-size: 0.8rem; }
+  .t-shell header button:not(.t-new-b) .t-hide-phone { display: none; }
+  .t-shell header button:not(.t-new-b) .t-phone-only { display: initial; }
+}
+/* A card flying in from the east seat starts beyond the page's edge; on a phone that widened the page for
+   the length of the flight (the browser zooms out to fit, and the table jiggles). The shell clips it. */
+@media (max-width: 767.98px) { .t-shell { overflow-x: clip; } }
+/* A seat's name opens its card: under a finger its 19 px line is too small a target, so the area that
+   takes the tap reaches up and out into the seat's own padding (not down, where a bid card's button is). */
+@media (pointer: coarse) {
+  .t-seat-name { position: relative; }
+  .t-seat-name::after { content: ''; position: absolute; inset: -14px -10px -3px; }
+}
+/* From a tablet up, "Tap it again to play" stands under the hand: over it, the card that had just risen covered half the words. */
+@media (min-width: 768px) and (min-height: 520px) { .t-fan > p { order: 99; } }
+/* The wide table is one screen, cut to the pixel: the first-run question took a row of it for the first
+   trick and gave it back after, so on a laptop the first hand overflowed (dummy ran off the felt, the meld
+   lay on the trick) and the table moved when the row left. Here it stands in the header's row, in the room
+   between the game's name and the buttons (from 1240 px: an iPad on its side has the height to spare and not the width). */
+@media (min-width: 1240px) and (min-height: 520px) {
+  :not(.t-ask) > .t-notice:has(.t-new-b) { display: none; }
+  header:has(.t-ask) { flex-wrap: nowrap; }
+  header:has(.t-ask) > :last-child { flex: none; flex-wrap: nowrap; }
+  .t-ask button { min-height: 34px; }
+  .t-ask { display: block; flex: none; margin-left: auto; }
+  .t-ask .t-notice { margin: 0; padding: 2px 6px 2px 14px; white-space: nowrap; }
+  /* The game's name gives way to it, whole words first. */
+  header:has(.t-ask) > :first-child { flex: 0 1 auto; flex-wrap: nowrap; overflow: hidden; }
+  header:has(.t-ask) > :first-child > * { flex: none; }
+  header:has(.t-ask) h1 + span { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* An upright phone or tablet with a decision open over the hand (a bid, a call, the pass): no trick is on
+   the table yet, so its row closes up and the felt is the seats alone, whole, above the tray. With the row
+   kept, the tray lay over the foot of the felt and cut through the side seats' names and bids. */
+@media (max-width: 1023.98px) and (min-height: 520px) {
+  .t-layout:has(.t-dock-tray) .t-felt { grid-template-rows: auto auto auto auto; }
+  .t-layout:has(.t-dock-tray) .t-felt-trick { display: none; }
+}
+/* The line over the hand is always there on a one-screen phone: the hint ("Must follow ♠") when there is
+   one, "Tap it again to play" over it once a card is up, and its room kept when there is neither. The
+   felt above was resized, and the trick moved, each time that line came and went. */
+@media (max-width: 767.98px) and (min-height: 600px) {
+  .t-fan-dock > [role='note'] { min-height: 1.5rem; line-height: 1.5rem; }
+  .t-fan-dock:not(:has(> [role='note'], > .t-dock-tray, .t-coach)) { padding-top: calc(1.5rem + 8px); }
+  .t-fan-dock .t-fan { position: relative; }
+  /* The hint gives its line up to it (a look's larger hint showed over the top of the cover). */
+  .t-fan-dock:has(.t-fan > p) > [role='note'] { visibility: hidden; }
+  .t-fan > p { position: absolute; inset: auto 0 calc(100% + 1px); z-index: 1; padding-bottom: 8px; background: var(--t-bg); line-height: 1.5rem; }
+}
+/* A phone's goal line keeps a readable measure: beside a long chip ("Choose 4 cards to pass") it was one word
+   a line, so the chip takes the next row; beside a trump badge alone it wraps under it, not to a word a row. */
+@media (max-width: 767.98px) and (min-height: 520px) {
+  .t-goal-bar h2 { min-width: min(100%, 11rem); text-wrap: balance; }
+  .t-goal-bar:has(> .t-trump):not(:has(.t-tug, .t-goal-pips, .t-moment)) { flex-wrap: wrap; & > [role='status']:last-child { order: 2; } & h2 { min-width: min(100% - 3.5rem, 8.5rem); } }
+}
