@@ -206,7 +206,8 @@ function ResolvedTrickView({
   // 3.1 redesign "moments": the winning card lifts as the trick resolves, then near
   // the end of the hold every card slides toward the winner's seat (theme.css
   // .t-trick-win / .t-trick-scoop; reduced motion makes both instant).
-  const toward = SCOOP[seatPositionOf(resolved.winner, viewerSeat, players)];
+  const winnerPos = seatPositionOf(resolved.winner, viewerSeat, players);
+  const toward = SCOOP[winnerPos];
   const last = resolved.plays[resolved.plays.length - 1];
   // Who took the trick, and why, is said under the winning card. It used to be
   // a headline across the top of the felt, where the north card covered its
@@ -214,7 +215,7 @@ function ResolvedTrickView({
   // no free band for a headline at any size, and the goal bar's turn pill
   // names the winner too, as the next to lead.
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full" data-to={winnerPos}>
       {resolved.plays.map((play) => {
         const pos = seatPositionOf(play.seat, viewerSeat, players);
         const isLead = play.seat === leadSeat;

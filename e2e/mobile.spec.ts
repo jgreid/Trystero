@@ -28,10 +28,14 @@
 //     the header's row.
 //   - the leftovers pass of 2026-12-14: every phone from 320 × 568 to
 //     412 × 760 is one screen in the looks that take the most room, header in
-//     one row; a short laptop's (1366 × 650) trick cards stand apart at 90 px
+//     one row; a short laptop's (1366 × 650) trick cards stand apart at 140 px
 //     and up; Bridge there keeps its column from scrolling and the dummy's
 //     four suits clear of Take back; Settings' Game, Bots and Visual tabs do
 //     not scroll on a phone.
+//   - the bigger table of 2026-12-14: on a 1280 × 800 window the four cards
+//     of a trick are 200 px tall or more in every look that frames the felt
+//     differently, stand apart, lie inside the felt and under the row of
+//     seats, and the page does not scroll; an upright tablet's are 180 px.
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -503,15 +507,45 @@ test.describe('phone layout', () => {
     });
   }
 
-  test('a short laptop (1366 × 650): the four cards of a trick stand apart, each 90 px tall or more', async ({ page }) => {
+  for (const [width, height, floor] of [[1280, 800, 200], [820, 1180, 180]] as const) {
+    test(`a ${width} × ${height} window: the cards in play are ${floor} px tall or more, apart, inside the felt and under the seats`, async ({ page }) => {
+      // They were 79 × 111 px at 1280 × 800: the side seats stood either side of the trick and the cards had
+      // the third of the felt between them. The seats are one row now and the trick one row under it (play.css).
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width, height });
+      for (const look of ['parlor', 'compass', 'theatre'] as const) {
+        await page.goto('about:blank');
+        await page.addInitScript((look) => {
+          window.sessionStorage.clear();
+          window.localStorage.clear();
+          window.localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: { look } }));
+        }, look);
+        await page.goto('/');
+        await startWhist(page);
+        const boxes = await fullTrickBoxes(page);
+        const felt = (await page.locator('.t-felt').boundingBox())!;
+        const seats = await page.locator('.t-felt-west .t-pod, .t-felt-north .t-pod, .t-felt-east .t-pod').evaluateAll((els) => Math.max(...els.map((e) => e.getBoundingClientRect().bottom)));
+        for (let i = 0; i < boxes.length; i++) {
+          const b = boxes[i]!;
+          expect(b.height, `${look}: trick card ${i} is ${b.height}px tall`).toBeGreaterThanOrEqual(floor);
+          expect(b.x >= felt.x && b.x + b.width <= felt.x + felt.width && b.y + b.height <= felt.y + felt.height, `${look}: trick card ${i} lies inside the felt`).toBe(true);
+          expect(b.y, `${look}: trick card ${i} is under the row of seats`).toBeGreaterThanOrEqual(seats - 1);
+          for (let j = i + 1; j < boxes.length; j++) expect(overlap(b, boxes[j]!), `${look}: trick cards ${i} and ${j} overlap`).toBe(false);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), `${look}: the page does not scroll`).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+
+  test('a short laptop (1366 × 650): the four cards of a trick stand apart, each 140 px tall or more', async ({ page }) => {
     // In the cross (the far card over the player's own) the row's 150 px left each card 62 px beside a hand
-    // of 115; the far card and the player's own now step to either side of the middle (play.css).
+    // of 115. They are one row under the row of seats now, each seat one line (play.css): 204 px in Paris.
     await page.setViewportSize({ width: 1366, height: 650 });
     await openFresh(page);
     await startWhist(page);
     const boxes = await fullTrickBoxes(page);
     for (let i = 0; i < boxes.length; i++) {
-      expect(boxes[i]!.height, `trick card ${i} is ${boxes[i]!.height}px tall`).toBeGreaterThanOrEqual(90);
+      expect(boxes[i]!.height, `trick card ${i} is ${boxes[i]!.height}px tall`).toBeGreaterThanOrEqual(140);
       for (let j = i + 1; j < boxes.length; j++) expect(overlap(boxes[i]!, boxes[j]!), `trick cards ${i} and ${j} overlap`).toBe(false);
     }
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);

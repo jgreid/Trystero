@@ -11,6 +11,27 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The cards in play are the largest thing on the table.** Asked for: "the
+  cards should be 2-4x bigger". On a 1280 × 800 window a trick card was
+  79 × 111 to 94 × 130 px (by the height the seats took): the two side seats stood either side of the trick, 240 px each,
+  and four cards in a cross had the third of the felt between them. On a
+  desktop or a tablet the seats are now one row across the top of the felt and
+  the trick is one row under it in the same order, the player's own card set
+  lower than the others: 183 × 255 px there (twice as wide and as tall, or more), 284 × 396 on
+  a 1080p monitor, 168 × 234 on an upright tablet (was 95 × 132), 146 × 204 on
+  a 1366 × 650 laptop (was 94 × 132), where each seat is one line and says no
+  remark. Tables of three, five and six are laid out the same way (five at a
+  table: 144 × 201, was 94 × 130). Bridge's dummy at a side seat keeps its side
+  of the felt, a size up, and the trick has the rest (119 × 165, was 62 × 86).
+  A card still arrives from its seat and a taken trick still goes to the
+  winner's (`data-to` on the resolved trick); trick labels grow with the cards.
+  Berlin's labels are ink on paper and its cards opaque, since a row of cards
+  is wider than the disc. Phones are unchanged: four cards already span a
+  phone's width. All of it is CSS in `play.css` over the cross `TrickArea`
+  still sets inline. `e2e/mobile.spec.ts`: at 1280 × 800 and 820 × 1180 in
+  three looks the four cards are 200 px (180 px) tall or more, apart, inside
+  the felt and under the seats, and the page does not scroll; the short-laptop
+  floor is raised from 90 to 140 px.
 - **Fixed: `npm ci` failed on main.** The 4.3.2 version commit rewrote every
   "4.3.0" in `package-lock.json`, so the lockfile asked the registry for
   `std-env` 4.3.2 and `esrecurse` 4.3.2, which do not exist, and every CI job
