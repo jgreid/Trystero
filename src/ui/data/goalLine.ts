@@ -251,18 +251,24 @@ export function goalLine(input: GoalInput): GoalLine {
       // The two cards laid away count for the declarer, who alone knows them.
       const away = mine && hand.kittySeenBy === viewerSeat ? skatPointsIn(hand.kitty ?? []) : 0;
       const name = declarationName(d);
-      title = mine ? `${name} · you have ${race.declarer + away} of the 61 you need` : `${name} by ${by} · your side has ${race.defenders} of the 60 that beat it`;
+      // The running count is a memory aid (the Beginner level): a table counts its card points in its head.
+      const counted = input.aids === true;
+      title = mine
+        ? counted ? `${name} · you have ${race.declarer + away} of the 61 you need` : `${name} · take 61 of the 120 card points`
+        : counted ? `${name} by ${by} · your side has ${race.defenders} of the 60 that beat it` : `${name} by ${by} · take 60 card points between you to beat it`;
       details.push(d.game === 'grand' ? 'Only the jacks are trumps' : `Trumps: ${SUIT_GLYPH[d.game]} and the jacks`);
       if (away > 0) details.push(`${away} laid away`);
-      if (!mine) details.push(`${by} has ${race.declarer}`);
-      if (race.declarer + away >= SKAT_TO_WIN) moment = mine ? { text: 'Made it', good: true } : { text: 'They made it', good: false };
+      if (!mine && counted) details.push(`${by} has ${race.declarer}`);
+      if (!counted) {
+        // No verdict before the last card: it would give the count away.
+      } else if (race.declarer + away >= SKAT_TO_WIN) moment = mine ? { text: 'Made it', good: true } : { text: 'They made it', good: false };
       else if (race.defenders >= SKAT_TO_BEAT) moment = mine ? { text: 'Set', good: false } : { text: 'Set it!', good: true };
     }
     if (d) details.push(`Bid ${contract.level}`);
   } else if (gameId === 'skat' && hand.phase.kind === 'playing') {
     // Ramsch: nobody bid, and the most card points loses.
     const pts = skatPointsIn(hand.wonCards[viewerSeat] ?? []);
-    title = `Ramsch · take the fewest points · you have ${pts}`;
+    title = input.aids ? `Ramsch · take the fewest points · you have ${pts}` : 'Ramsch · take the fewest card points';
     details.push('Only the jacks are trumps');
   } else if (contract !== null) {
     // Bridge, Duplicate Bridge (IMPs), Five Hundred.
@@ -401,7 +407,9 @@ export function seatStat(input: GoalInput, seat: SeatIndex): string {
     const c = hand.contract;
     if (c && !c.declared) return c.declarer === seat ? `bid ${c.level}` : '';
     if (c?.declared?.game === 'null') return plural(tricksWon[seat], 'trick');
-    return hand.phase.kind === 'playing' || hand.phase.kind === 'scoring' ? plural(skatPointsIn(hand.wonCards[seat] ?? []), 'pt') : '';
+    if (hand.phase.kind !== 'playing' && hand.phase.kind !== 'scoring') return '';
+    // Card points at the Beginner level and once the hand is over; otherwise the tricks, which lie in plain sight.
+    return input.aids || hand.phase.kind === 'scoring' ? plural(skatPointsIn(hand.wonCards[seat] ?? []), 'pt') : plural(tricksWon[seat], 'trick');
   }
   if (gameId === 'pinochle') {
     const m = hand.melds?.[seat];

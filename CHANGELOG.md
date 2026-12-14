@@ -34,7 +34,9 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     them reach it; the game picker (`SkatDeclare`) prints every game's value
     and its sum ("3 × 12") on its button and how far a game falls short of
     your bid; the side board (`SkatBoard`) lists the bidding in words ("holds
-    20"), the game and the card points each side has towards 61 and 60; the
+    20"), the game and, at the Beginner level, the card points each side has
+    towards 61 and 60 (a table counts in its head: the other levels name the
+    target and show tricks); the
     hand summary writes the sum out ("with 1 + game + schneider = 3 × Grand 24
     = 72 · won: +72"), shows the skat, and draws the race in card points
     (`GameDef.pointRace`). The hand sorts jacks apart, trumps beside them,
@@ -54,14 +56,17 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     profit over sixteen sampled skats; with the skat in hand the model picks
     the game and the two cards to lay away from all 66 pairs; the play is by
     rule for each game (`bots/skatBot.ts`, a lazy bot kit), and the Forecaster
-    searches over it. Arena: Tactician over Random +0.216 ± 0.111 and over the
+    searches over it. A Grand's chance is marked down by 0.08 when the games
+    are compared (`GRAND_SHADE`), so the bots name it as often as a table does:
+    27 % of games, won 90.5 % (unshaded 40 % and 87 %; no difference in
+    strength, −0.001 ± 0.004 over 1,000 deals). Arena: Tactician over Random +0.216 ± 0.111 and over the
     Novice +0.062 ± 0.048, Forecaster over Tactician +0.047 ± 0.038 (50 deals ×
     3 seatings each, 3 SE; `lab/bot-experiments.md`). Three Tacticians over
-    1,200 hands (`bench/skat-stats.ts`): 7.7 % thrown in, the declarer wins
-    79.7 %, 0.3 % overbid, forehand declares 37 % of the games. Lab
-    (`lab/baselines/skat.json`): Random 7.7 % ± 2.0, Tactician 33.1 % ± 5.2,
-    Forecaster 38.7 % ± 5.4 of hands against two Tacticians; the same winner on
-    replay 66.7 % ± 8.5; biggest seat edge 2.0 %. Two bench-gate rows.
+    1,200 hands (`bench/skat-stats.ts`): 8.8 % thrown in, the declarer wins
+    81.6 %, 0.1 % overbid, forehand declares 38 % of the games. Lab
+    (`lab/baselines/skat.json`): Random 7.1 % ± 1.9, Tactician 33.0 % ± 5.3,
+    Forecaster 39.0 % ± 5.4 of hands against two Tacticians; the same winner on
+    replay 68.3 % ± 8.4; biggest seat edge 2.4 %. Two bench-gate rows.
   - Tests: `tests/skat.test.ts` (the bidding, the skat, each ranking, values,
     scoring, the house rules, the wire, determinization, the bots); the
     all-games suites (push size, trajectories, catalog, e2e) take the game in.

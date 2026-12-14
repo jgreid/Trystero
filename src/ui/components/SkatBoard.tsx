@@ -1,7 +1,7 @@
 // The score column's main panel for Skat: who said what in the bidding (one
 // seat names numbers, another holds or passes, so a list reads better than
 // Bridge's four-column grid), then the game, who plays it alone and at what
-// bid, and the card points each side has taken towards 61. The declarer also
+// bid, and (at the Beginner level) the card points each side has taken towards 61. The declarer also
 // sees what their game is worth and the sum that makes it. A lazy chunk: only
 // Skat asks for it.
 
@@ -13,6 +13,8 @@ interface SkatBoardProps {
   readonly state: HandState;
   readonly playerNames: readonly [string, string, string, string];
   readonly viewerSeat: SeatIndex;
+  /** Memory aids (the Beginner level): the running count of card points each side has taken. */
+  readonly aids?: boolean;
 }
 
 /** The viewer's own cards this hand: held, played, and the skat once they have seen it. */
@@ -22,7 +24,7 @@ function ownCards(state: HandState, seat: SeatIndex): readonly Card[] {
   return [...(state.hands[seat] ?? []), ...played, ...open, ...(state.kittySeenBy === seat ? (state.kitty ?? []) : [])];
 }
 
-export default function SkatBoard({ state, playerNames, viewerSeat }: SkatBoardProps) {
+export default function SkatBoard({ state, playerNames, viewerSeat, aids = false }: SkatBoardProps) {
   const contract = state.contract ?? null;
   const d = contract?.declared;
   const calls = state.phase.kind === 'auction' ? state.phase.calls : (state.auctionRecord ?? []);
@@ -31,7 +33,8 @@ export default function SkatBoard({ state, playerNames, viewerSeat }: SkatBoardP
   const mono = { fontFamily: 'JetBrains Mono, monospace' } as const;
   const who = (s: SeatIndex): string => (s === viewerSeat ? 'You' : (playerNames[s] ?? ''));
   const mine = contract?.declarer === viewerSeat;
-  const race = d && d.game !== 'null' ? skatRace(state) : null;
+  // A table counts its points in its head: the running count is shown as an aid, and when the hand is over.
+  const race = d && d.game !== 'null' && (aids || state.phase.kind === 'scoring') ? skatRace(state) : null;
   const away = mine && state.kittySeenBy === viewerSeat ? skatPointsIn(state.kitty ?? []) : 0;
 
   // What each call was: a number, a hold of the number before it, or a pass.

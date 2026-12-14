@@ -320,8 +320,8 @@ const BIDWHIST_FCST_TARGET_PCT = 59.1;
 const PINOCHLE_TACT_TARGET_PCT = 88.5;
 const PINOCHLE_FCST_TARGET_PCT = 50.5;
 // Skat rows (2026-12-14): likewise. Three-handed, so the fair share is 33.3 %.
-const SKAT_TACT_TARGET_PCT = 55.9;
-const SKAT_FCST_TARGET_PCT = 34.3;
+const SKAT_TACT_TARGET_PCT = 55.1;
+const SKAT_FCST_TARGET_PCT = 34.0;
 
 const rows: readonly Row[] = [
   // Tactician vs 3×Random
@@ -602,8 +602,8 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   // by the top score at the table, and two of the three chairs defend, so one
   // strong chair moves the share slowly: the Forecaster's edge shows in the
   // Arena's score (+0.047 ± 0.038), hardly here. A tripwire, as in Pinochle.
-  'Skat: Tactician vs Random': 55.9, // per seed 55.2 / 57.8 / 54.8
-  'Skat: Forecaster vs Tactician': 34.3, // per seed 33.1 / 36.1 / 33.8
+  'Skat: Tactician vs Random': 55.1, // per seed 54.8 / 56.8 / 53.7
+  'Skat: Forecaster vs Tactician': 34.0, // per seed 33.8 / 34.7 / 33.4
 };
 
 /**

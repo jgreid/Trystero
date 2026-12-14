@@ -150,6 +150,16 @@ export function winChance(kept: readonly Card[], game: SkatGame, banked: number,
 /** An open null is played against two defenders who see every card: only a hand with no way in is safe. */
 const OUVERT_DISCOUNT = 0.55;
 
+/**
+ * A Grand's chance is marked down by this much when the games are compared.
+ * Its double base value otherwise wins the comparison on hands a table would
+ * play in a suit: unshaded, the bots named a Grand in 40 % of their games and
+ * won 87 % of them; a club table names it in a quarter to three in ten and
+ * wins about nine in ten. Measured with bench/skat-stats.ts (1,200 hands):
+ * 0.04 → 35 %, 0.06 → 32 %, 0.08 → 27 % (this), 0.1 → 22 %, 0.2 → 5 %.
+ */
+const GRAND_SHADE = 0.08;
+
 export interface SkatPlan {
   readonly declaration: Declaration;
   readonly discard: readonly Card[];
@@ -195,7 +205,7 @@ export function skatPlans(twelve: readonly Card[], bid: number, forehand: boolea
       best = { discard: low, chance: winChance(kept, game, skatPointsIn(low), forehand, model) };
     }
     const chance = value >= bid ? best.chance : 0;
-    plans.push({ declaration: { game }, discard: best.discard, value, chance, expected: value >= bid ? expectedScore(value, chance) : -2 * SKAT_BASE[game] * Math.ceil(bid / SKAT_BASE[game]) });
+    plans.push({ declaration: { game }, discard: best.discard, value, chance, expected: value >= bid ? expectedScore(value, game === 'grand' ? chance - GRAND_SHADE : chance) : -2 * SKAT_BASE[game] * Math.ceil(bid / SKAT_BASE[game]) });
   }
   let bestNull: { discard: [Card, Card]; chance: number } | null = null;
   for (const pair of all) {

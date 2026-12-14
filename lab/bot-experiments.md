@@ -90,3 +90,5 @@ decisions log of the 2.x project doc and repeated here for the same reason.
 - 2026-12-14 · `a5714f8` · **skat** tactician vs novice → **keep** (score +0.0618 ± 0.0476, 50 deals). Skat: the Tactician against the Novice.
 
 - 2026-12-14 · `a5714f8` · **skat** forecaster vs tactician → **keep** (score +0.0470 ± 0.0379, 50 deals). Skat recommends the Forecaster (rollouts with the Tactician above as the play-out policy; the declarer's score, shaded by the card points, as the reward).
+
+- 2026-12-14 · `d1a1a3b` · **skat** tactician vs tactician@d1a1a3b → **no-difference** (score -0.0011 ± 0.0039, 1000 deals). Skat: a Grand's chance is marked down by 0.08 when the declarer compares games (GRAND_SHADE). For realism, not strength: three Tacticians named a Grand in 40 % of games and won 87 %; now 27 % and 90.5 % (bench/skat-stats.ts, 1,200 hands; a club table: a quarter to three in ten). Kept although the Arena reads no difference.

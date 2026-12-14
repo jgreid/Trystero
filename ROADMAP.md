@@ -78,8 +78,7 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   games' bots all read the match score now: Five Hundred `matchSwing`, Bid
   Whist and Pinochle `goOut` / `block`, Pitch's Smudge.)
 - **Skat's bots judge a hand by a fitted formula, and defend by rule.** The
-  bidder's model (`bots/skatBot.ts`) declares a Grand in a third of its games
-  (a club table plays nearer a quarter) and reads nothing from the bidding:
+  bidder's model (`bots/skatBot.ts`) reads nothing from the bidding:
   who passed at 18, who held to 30. The defenders do not signal to each other
   or count the declarer's hand, and the bid does not read the match score.
   The expert's search plays out the cards; it does not search the choice of

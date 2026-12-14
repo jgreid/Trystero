@@ -78,7 +78,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       )}
       {gameId === 'skat' && (
         <Suspense fallback={null}>
-          <SkatBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} />
+          <SkatBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} aids={aids} />
         </Suspense>
       )}
       {def.auction != null && gameId !== 'pitch' && gameId !== 'pinochle' && gameId !== 'skat' && (
