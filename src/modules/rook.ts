@@ -166,7 +166,7 @@ export const ROOK_AUCTION: AuctionProtocol = {
   nextCaller: nextRookCaller,
   bidLabel: (call) => String(call.level),
   describeBid: (call) =>
-    `Your side must take ${call.level} of the ${MAX_BID} points in tricks, or lose ${call.level}. You take the nest and name trumps.`,
+    `The bidding side must take ${call.level} of the ${MAX_BID} points in tricks, or lose ${call.level}. The bidder takes the nest and names trumps.`,
   // The bid is counted in points.
   contractTricks: (c) => ({ need: c.level, of: c.level }),
   declarerNames: true,

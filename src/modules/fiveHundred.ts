@@ -210,10 +210,10 @@ export const FIVE_HUNDRED_AUCTION: AuctionProtocol = {
   nextCaller: nextFiveHundredCaller,
   describeBid: (call) => {
     if (call.misere === 'closed') {
-      return `Worth ${MISERE_VALUE}: lose every trick, playing alone at no-trumps (your partner sits out), or lose ${MISERE_VALUE}.`;
+      return `Worth ${MISERE_VALUE}: lose every trick, playing alone at no-trumps (the bidder’s partner sits out), or lose ${MISERE_VALUE}.`;
     }
     if (call.misere === 'open') {
-      return `Worth ${OPEN_MISERE_VALUE}: lose every trick, alone at no-trumps, with your hand face up after the first trick, or lose ${OPEN_MISERE_VALUE}.`;
+      return `Worth ${OPEN_MISERE_VALUE}: lose every trick, alone at no-trumps, with the bidder’s hand face up after the first trick, or lose ${OPEN_MISERE_VALUE}.`;
     }
     const value = bidValue(call.level, call.strain);
     const slam = value < SLAM_VALUE ? `, ${SLAM_VALUE} for all ten` : '';

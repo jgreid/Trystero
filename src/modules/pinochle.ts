@@ -134,7 +134,7 @@ export const PINOCHLE_AUCTION: AuctionProtocol = {
   nextCaller: nextPinochleCaller,
   bidLabel: (call) => String(call.level),
   describeBid: (call) =>
-    `Your side’s meld and the points you take in tricks (250 a hand) must come to ${call.level}, or you lose ${call.level}. You name trumps.`,
+    `The bidding side’s meld and the points it takes in tricks (250 a hand) must come to ${call.level}, or it loses ${call.level}. The bidder names trumps.`,
   // The bid is counted in points; the tricks alone hold 250 of them.
   contractTricks: (c) => ({ need: c.level, of: c.level }),
   declarerNames: true,
