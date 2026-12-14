@@ -11,7 +11,7 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
-## 4.3.0 — 2026-12-14
+## 4.3.2 — 2026-12-14
 
 Regulars with temperaments, bots that play the match, and a table that fits
 every screen. Each named bot plays with a nerve and an aim of its own, to be
@@ -21,10 +21,11 @@ by the match score; and the Bridge bots bid as their explanations say, and
 answer when the opponents bid. Two polish passes went over every screen in
 every look: the table is one screen on every phone from 320 × 568 to
 430 × 740, a short laptop's trick is readable, and the game list and Bridge's
-bid card fit their windows. Version 4.3.0 in both `package.json`s, the
-runbook, the protocol spec and the tester kit. The wire version is unchanged
-(14): after merging, `git tag v4.3.0 && git push origin v4.3.0` deploys
-production.
+bid card fit their windows. The tags `v4.3.0` and `v4.3.1` went out while the
+version strings still read 4.2.0, so this section is all three: 4.3.2 in both
+`package.json`s, the runbook, the protocol spec and the tester kit, to match
+the next tag. The wire version is unchanged (14): after merging,
+`git tag v4.3.2 && git push origin v4.3.2` deploys production.
 
 - **The polish sprint's leftovers: every phone is one screen, a short laptop's trick is readable, and Bridge
   fits there.** *Phones.* The table is one screen in every look from 320 × 568 to 430 × 740. Three height tiers
