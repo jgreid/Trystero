@@ -273,7 +273,7 @@ html[data-look='compass'] {
     background: var(--t-felt-1);
     border: 5px solid #111;
   }
-  .t-felt-deciding .t-felt-trick::before { display: none; }
+  .t-felt-deciding .t-felt-trick::before, .t-felt-trick:has(> .t-pass-stage)::before { display: none; }
   /* Seats are black blocks, each with its primary; the one to act turns yellow. */
   .t-pod {
     --t-text: #f1ead8;
@@ -319,7 +319,7 @@ html[data-look='compass'] {
   .t-pod .rounded-sm:not(.t-seat-chip, .t-dummy *) { background: none !important; }
   /* Words on the disc are paper; a decision is a paper block with a blue shadow. */
   .t-felt-trick { --t-gold-bright: #f1ead8; --t-gold: #f1ead8; --t-text-muted: #f1ead8; }
-  .t-felt-deciding .t-felt-trick, :is(.t-felt-trick, .t-fan-dock) .rounded-xl { --t-gold-bright: #c8201a; --t-gold: #1b4a9c; --t-text-muted: #55514a; }
+  .t-felt-deciding .t-felt-trick, .t-felt-trick .t-pass-stage, :is(.t-felt-trick, .t-fan-dock) .rounded-xl { --t-gold-bright: #c8201a; --t-gold: #1b4a9c; --t-text-muted: #55514a; }
   :is(.t-felt-trick, .t-fan-dock) .rounded-xl { background: var(--t-bg) !important; border: 3px solid #111 !important; box-shadow: none !important; }
   :is(.t-felt-trick, .t-fan-dock) .rounded-xl button { border-width: 2px; font-weight: 700; }
   .t-notice { --t-text: #111; --t-gold-bright: #111; --t-bg: #f2b705; --t-gold: #111; --t-border-mid: #111; background: #f2b705 !important; border: 0 !important; color: #111 !important; font-weight: 600; }
@@ -635,6 +635,9 @@ html[data-look='tokyo'] {
 /* A name is not broken mid-word: where the seats are narrow, Berlin's and London's names step down a size. */
 @media (max-width: 1279.98px) { html[data-look='compass'] .t-pod .t-seat-name { font-size: 0.8rem !important; letter-spacing: 0 !important; } }
 @media (min-width: 1280px) and (max-width: 1699.98px) { html[data-look='compass'] .t-pod .t-seat-name[data-long] { font-size: 0.85rem !important; letter-spacing: 0 !important; } }
+/* Seven and eight letters ("MUFFAG/E", "HEPWOR/TH" at a side seat beside the auction): a step, not a break. */
+@media (min-width: 1280px) and (max-width: 1439.98px) { html[data-look='compass'] .t-pod .t-seat-name[data-mid] { font-size: 0.9rem !important; letter-spacing: 0 !important; } }
+@media (min-width: 768px) and (max-width: 1279.98px) { html[data-look='compass'] .t-pod .t-seat-name[data-mid] { font-size: 0.7rem !important; } }
 /* Berlin on a tablet: a side seat's figures are set to fit the block ("BID: 2 · 2 TAKEN" was cut at its edge), and
    the Take back slip stands at the right of the felt's foot (not of the column, whose last lines it covered on a
    short laptop), clear of the player's own name at the left. */

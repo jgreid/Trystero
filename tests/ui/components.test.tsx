@@ -16,7 +16,7 @@ import { BotPanel } from '../../src/ui/components/BotPanel.js';
 import { MatchBadge } from '../../src/ui/components/MatchBadge.js';
 import { ScorePad } from '../../src/ui/components/ScorePad.js';
 import { SuitPulse } from '../../src/ui/components/scoreboards.js';
-import { SpadesBreakdown } from '../../src/ui/components/HandSummaryModal/SpadesBreakdown.js';
+import { SpadesBreakdown, SpadesColumns } from '../../src/ui/components/HandSummaryModal/SpadesBreakdown.js';
 import type {
   Card,
   HandScoreResult,
@@ -277,9 +277,12 @@ describe('SpadesBreakdown', () => {
         {},
       ],
     } as unknown as HandScoreResult;
-    render(<SpadesBreakdown result={result} match={match} playerNames={names} />);
-    expect(screen.getByText(/bid 4, took 5 — set/)).toBeTruthy();
-    expect(screen.queryByText(/bid 4, took 5 — made/)).toBeNull();
+    const { container } = render(<><SpadesColumns result={result} match={match} /><SpadesBreakdown result={result} playerNames={names} /></>);
+    // Columns bid, took, bags; the first line is team 0's.
+    const line = (n: number) => [...container.querySelectorAll('.t-tally-col')].map((col) => col.children[n]!.textContent);
+    expect(line(1)).toEqual(['4', '5set', '2']);
+    expect(line(2)).toEqual(['3', '8made', '0']);
+    expect(screen.getByText(/nil failed: −100/)).toBeTruthy();
   });
 });
 

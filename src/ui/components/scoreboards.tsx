@@ -116,7 +116,7 @@ export function SuitsBoard({ state, playerNames, cumulativeScores }: BoardProps)
                   <div
                     key={s}
                     className="text-center"
-                    style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '1.2rem', lineHeight: 1.05 }}
+                    style={{ fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums', fontSize: '1.2rem', lineHeight: 1.05 }}
                   >
                     <span
                       style={{
@@ -199,7 +199,7 @@ export function SuitPulse({ state }: { readonly state: HandState }) {
               <div
                 className="text-right"
                 style={{
-                  fontFamily: 'JetBrains Mono, monospace',
+                  fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums',
                   fontSize: '0.875rem',
                   color: alive === 0 ? 'var(--t-text-muted)' : 'var(--t-text-2)',
                   width: 42,
@@ -311,7 +311,7 @@ export function HeartsBoard({
                 {x.hearts > 0 && (
                   <span
                     className="flex items-baseline gap-0.5 text-xs"
-                    style={{ color: 'var(--t-red)', fontFamily: 'JetBrains Mono, monospace' }}
+                    style={{ color: 'var(--t-red)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}
                   >
                     <span style={{ fontSize: '0.875rem' }}>♥</span>
                     {x.hearts}
@@ -320,7 +320,7 @@ export function HeartsBoard({
                 {x.hasQueen && (
                   <span
                     className="text-xs font-bold"
-                    style={{ color: 'var(--t-red)', fontFamily: 'JetBrains Mono, monospace' }}
+                    style={{ color: 'var(--t-red)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}
                   >
                     ♠Q
                   </span>
@@ -328,13 +328,13 @@ export function HeartsBoard({
                 {'spades' in x && x.spades.length > 0 && (
                   <span
                     className="text-xs font-bold"
-                    style={{ color: 'var(--t-red)', fontFamily: 'JetBrains Mono, monospace' }}
+                    style={{ color: 'var(--t-red)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}
                   >
                     {x.spades.join(' ')}
                   </span>
                 )}
               </div>
-              <div className="flex items-baseline gap-2" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+              <div className="flex items-baseline gap-2" style={{ fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}>
                 <span
                   style={{
                     fontSize: '1.1rem',

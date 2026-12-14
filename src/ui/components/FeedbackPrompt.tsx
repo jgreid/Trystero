@@ -63,7 +63,7 @@ export function FeedbackPrompt({ endpoint, context, question = 'How was that han
   };
 
   return (
-    <div className="mt-5 flex flex-col items-center gap-2 text-sm" style={QUIET} data-testid="feedback-prompt">
+    <div className="t-fb mt-5 flex flex-col items-center gap-2 text-sm" style={QUIET} data-testid="feedback-prompt">
       <div className="flex items-center gap-2" role="group" aria-label={question}>
         <span>{verdict === null ? question : 'Thanks!'}</span>
         <Thumb label="I liked it" glyph="👍" pressed={verdict === 'up'} onClick={() => vote('up')} />

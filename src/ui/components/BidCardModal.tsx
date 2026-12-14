@@ -74,7 +74,8 @@ export function BidCardModal({ subject, onClose }: BidCardModalProps) {
   const tall = Math.max(0.5, (height - (subject.kind === 'me' ? 340 : 260)) / 640) * Math.min(1, 24 / rem) ** 2;
   // An upright phone's page is as much as its screen holds under the card's heading (it was two or three rows,
   // half a screen, and the card came to thirty-one pages). A phone on its side has no height for a page: one list that scrolls.
-  const budget = height < 520 ? Infinity : wide ? 1450 * tall : mid ? 900 * tall : Math.max(300, (height - (subject.kind === 'me' ? 350 : 290)) * 2.2);
+  const budget = height < 520 ? Infinity : wide ? 2000 * tall : mid ? 900 * tall : Math.max(300, (height - (subject.kind === 'me' ? 350 : 290)) * 2.2);
+  // (The wide budget is generous on purpose: 1450 left a third of a laptop's window empty under seven pages. The loop below trims a page that runs over.)
   // The budget counts words, and how tall words stand depends on the look's type and the column's width: a page
   // that still runs past the screen gives up an eighth of its budget until it fits (a page never scrolls).
   const [fit, setFit] = useState(1);
@@ -167,7 +168,7 @@ export function BidCardModal({ subject, onClose }: BidCardModalProps) {
                 <dl className="text-sm leading-snug">
                   {rows.map(({ row, ri }) => (
                     <div key={`${section.id}-${ri}`} className="flex gap-x-3 py-0.5" style={{ breakInside: 'avoid' }}>
-                      <dt className="w-24 shrink-0 font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace', color: 'var(--t-text)' }}>
+                      <dt className="w-24 shrink-0 font-semibold" style={{ fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums', color: 'var(--t-text)' }}>
                         {row.label}
                       </dt>
                       <dd className="min-w-0 flex-1" style={{ color: 'var(--t-text-3)' }}>

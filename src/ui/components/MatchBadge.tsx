@@ -59,7 +59,7 @@ export function MatchBadge({
           <span>·</span>
           <span
             className="mx-1"
-            style={{ color: 'var(--t-gold-mid)', fontFamily: 'JetBrains Mono, monospace' }}
+            style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}
             title="cards dealt this hand"
           >
             {currentHandSize}c

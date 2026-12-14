@@ -91,7 +91,10 @@ export function VisualTab({
       <Toggle label="Reduce motion" value={reducedMotion} onChange={onChangeReducedMotion} />
       {/* The table's sounds. Turning them on plays the tick once, so the player hears what they chose. */}
       <Toggle
-        label="Sound: a soft tick at your turn, three notes when you win a match"
+        // A label is a word or two; what it does is the line under it (as a label, the sentence stood four lines tall in capitals).
+        label="Sound"
+        name="Sound: a soft tick at your turn, three notes when you win a match"
+        hint="A soft tick at your turn, three notes when you win a match."
         value={sound}
         onChange={(v) => {
           onChangeSound(v);

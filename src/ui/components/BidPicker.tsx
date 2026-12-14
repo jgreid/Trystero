@@ -58,7 +58,7 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label, spoken }: BidP
                 background: 'transparent',
                 color: disabled ? 'var(--t-text-muted)' : 'var(--t-gold-bright)',
                 borderColor: disabled ? 'var(--t-border-soft)' : 'var(--t-gold)',
-                fontFamily: 'JetBrains Mono, monospace',
+                fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums',
                 minWidth: '3.1rem',
                 ...(disabled ? { textDecoration: 'line-through', opacity: 0.5 } : {}),
               }}
