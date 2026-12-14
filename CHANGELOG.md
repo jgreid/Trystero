@@ -11,6 +11,11 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Component tests render the narrow layout whatever jsdom answers.** jsdom
+  31.2 (a minor bump) implements `matchMedia` for a 1024 × 768 window, so two
+  pass-picker tests on main rendered the wide table's layout and failed
+  looking for "3 of 3 chosen". `tests/ui/setup.ts` pins `matchMedia` to no
+  match, the environment those tests were written in.
 - **A long name at a table of six on a tablet keeps to its seat.** The layout
   test for six seats at 1024 × 768 failed about one run in sixty: the
   regulars' names are drawn afresh for each table, and a twelve-letter one
