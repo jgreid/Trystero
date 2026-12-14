@@ -28,14 +28,16 @@
 //     the header's row.
 //   - the leftovers pass of 2026-12-14: every phone from 320 × 568 to
 //     412 × 760 is one screen in the looks that take the most room, header in
-//     one row; a short laptop's (1366 × 650) trick cards stand apart at 140 px
+//     one row; a short laptop's (1366 × 650) trick cards stand apart at 105 px
 //     and up; Bridge there keeps its column from scrolling and the dummy's
 //     four suits clear of Take back; Settings' Game, Bots and Visual tabs do
 //     not scroll on a phone.
 //   - the bigger table of 2026-12-14: on a 1280 × 800 window the four cards
-//     of a trick are 200 px tall or more in every look that frames the felt
+//     of a trick are 130 px tall or more in every look that frames the felt
 //     differently, stand apart, lie inside the felt and under the row of
-//     seats, and the page does not scroll; an upright tablet's are 180 px.
+//     seats, and the page does not scroll; an upright tablet's too (and no more than 19 % of the window's height: in step with the hand).
+//     Bridge's dummy there is a hand of cards 60 px wide and up, inside the
+//     felt and clear of the trick.
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -507,7 +509,7 @@ test.describe('phone layout', () => {
     });
   }
 
-  for (const [width, height, floor] of [[1280, 800, 200], [820, 1180, 180]] as const) {
+  for (const [width, height, floor] of [[1280, 800, 130], [820, 1180, 130]] as const) {
     test(`a ${width} × ${height} window: the cards in play are ${floor} px tall or more, apart, inside the felt and under the seats`, async ({ page }) => {
       // They were 79 × 111 px at 1280 × 800: the side seats stood either side of the trick and the cards had
       // the third of the felt between them. The seats are one row now and the trick one row under it (play.css).
@@ -528,6 +530,7 @@ test.describe('phone layout', () => {
         for (let i = 0; i < boxes.length; i++) {
           const b = boxes[i]!;
           expect(b.height, `${look}: trick card ${i} is ${b.height}px tall`).toBeGreaterThanOrEqual(floor);
+          expect(b.height, `${look}: trick card ${i} is in step with the hand, not double it`).toBeLessThanOrEqual(height * 0.2);
           expect(b.x >= felt.x && b.x + b.width <= felt.x + felt.width && b.y + b.height <= felt.y + felt.height, `${look}: trick card ${i} lies inside the felt`).toBe(true);
           expect(b.y, `${look}: trick card ${i} is under the row of seats`).toBeGreaterThanOrEqual(seats - 1);
           for (let j = i + 1; j < boxes.length; j++) expect(overlap(b, boxes[j]!), `${look}: trick cards ${i} and ${j} overlap`).toBe(false);
@@ -537,15 +540,15 @@ test.describe('phone layout', () => {
     });
   }
 
-  test('a short laptop (1366 × 650): the four cards of a trick stand apart, each 140 px tall or more', async ({ page }) => {
+  test('a short laptop (1366 × 650): the four cards of a trick stand apart, each 105 px tall or more', async ({ page }) => {
     // In the cross (the far card over the player's own) the row's 150 px left each card 62 px beside a hand
-    // of 115. They are one row under the row of seats now, each seat one line (play.css): 204 px in Paris.
+    // of 115. They are one row under the row of seats now, each seat one line (play.css): 123 px in Paris, in step with the hand's 115.
     await page.setViewportSize({ width: 1366, height: 650 });
     await openFresh(page);
     await startWhist(page);
     const boxes = await fullTrickBoxes(page);
     for (let i = 0; i < boxes.length; i++) {
-      expect(boxes[i]!.height, `trick card ${i} is ${boxes[i]!.height}px tall`).toBeGreaterThanOrEqual(140);
+      expect(boxes[i]!.height, `trick card ${i} is ${boxes[i]!.height}px tall`).toBeGreaterThanOrEqual(105);
       for (let j = i + 1; j < boxes.length; j++) expect(overlap(boxes[i]!, boxes[j]!), `trick cards ${i} and ${j} overlap`).toBe(false);
     }
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
@@ -568,8 +571,9 @@ test.describe('phone layout', () => {
       if (await pass.isVisible()) await pass.click({ timeout: 1000 }).catch(() => undefined);
       await expect(play).toBeVisible({ timeout: 1500 });
     }).toPass({ timeout: 45_000 });
-    await play.click();
-    await expect(play).toBeVisible({ timeout: 20_000 });
+    // The opening lead (a touch device: tap, then confirm); the dummy is laid down after it.
+    await tapToPlay(play);
+    await expect(page.locator('.t-felt .t-dummy')).toBeVisible({ timeout: 20_000 });
     const column = page.locator('aside.t-log');
     await expect(async () => {
       const over = await column.evaluate((el) => el.scrollHeight - el.clientHeight);
@@ -583,6 +587,43 @@ test.describe('phone layout', () => {
       const s = (await slip.first().boundingBox())!;
       expect(overlap(d, s), 'Take back does not lie over the dummy').toBe(false);
     }
+  });
+
+  test('a 1280 × 800 window, Bridge: the dummy is a hand of cards 60 px wide or more, inside the felt and clear of the trick', async ({ page }) => {
+    // The dummy was four rows of rank chips 26 px square inside its seat. It lies as cards now (play.css,
+    // `t-dummy`): columns down its side of the felt, the last card of each suit a whole face.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openFresh(page, '/?seed=1');
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: /^bridge/i }).first().click();
+    await page.getByRole('button', { name: /^begin$/i }).click();
+    await page.getByRole('button', { name: 'I know it' }).click();
+    const pass = page.getByRole('button', { name: /^pass$/i }).first();
+    const play = page.getByRole('button', { name: /^Play / }).first();
+    await expect(async () => {
+      if (await play.count()) return;
+      if (await pass.isVisible()) await pass.click({ timeout: 1000 }).catch(() => undefined);
+      await expect(play).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 45_000 });
+    // The dummy is laid down once the opening lead is made (a touch device: tap, then confirm).
+    await tapToPlay(play);
+    const dummy = page.locator('.t-felt .t-dummy');
+    await expect(dummy).toBeVisible();
+    const felt = (await page.locator('.t-felt').boundingBox())!;
+    const d = (await dummy.boundingBox())!;
+    expect(d.x >= felt.x && d.x + d.width <= felt.x + felt.width && d.y + d.height <= felt.y + felt.height, 'the dummy lies inside the felt').toBe(true);
+    const faces = await dummy.locator('.t-dummy-card:last-of-type').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ w: r.width, h: r.height })));
+    expect(faces.length, 'a suit that has cards ends in a whole card').toBeGreaterThan(0);
+    for (const f of faces) {
+      expect(f.w, `a dummy card is ${f.w}px wide`).toBeGreaterThanOrEqual(60);
+      expect(f.h, 'the last card of a suit shows its face').toBeGreaterThan(f.w);
+    }
+    const tricks = await page.getByTestId('trick-card').evaluateAll((els) => els.map((e) => { const r = e.firstElementChild!.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
+    for (const t of tricks) {
+      expect(overlap(d, t), 'a card in play does not lie over the dummy').toBe(false);
+      expect(t.height, `a card in play is ${t.height}px tall`).toBeGreaterThanOrEqual(120);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), 'the page does not scroll').toBeLessThanOrEqual(0);
   });
 
   test('a phone held sideways is one screen (844 × 390)', async ({ page }) => {

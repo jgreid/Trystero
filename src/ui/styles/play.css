@@ -421,6 +421,8 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
     grid-template-rows: auto minmax(0, 1fr) auto;
     & :is(.t-felt-west, .t-felt-east):has(.t-dummy) { grid-row: 1 / span 2; justify-content: flex-start; align-items: stretch; }
     & .t-quote { display: none; }
+    /* The other two seats share what the dummy's columns leave of the top row: a long name steps down before it breaks. */
+    & .t-seat-name[data-long] { font-size: 0.82rem !important; letter-spacing: 0 !important; }
   }
   .t-felt.t-felt-side-dummy:has(.t-felt-west .t-dummy):not(.t-felt-deciding) {
     grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1fr);
@@ -440,7 +442,8 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   }
   .t-felt:not(.t-felt-deciding) .t-pod:has(.t-dummy) { width: auto; max-width: none; overflow: visible; }
   .t-felt:not(.t-felt-deciding) :is(.t-felt-west, .t-felt-north, .t-felt-east) .t-dummy {
-    --dw: clamp(44px, min(6.4vw, 10dvh), 130px);
+    /* Its width, or what the felt's height leaves for four cards and a strip to each card over them. */
+    --dw: clamp(40px, min(6.4vw, (100dvh - 510px) / 3.4), 120px);
     --dh: calc(var(--dw) * 1.39);
     --ds: calc(var(--dw) * 0.4);
     zoom: 1;
@@ -502,7 +505,7 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
     }
   }
   /* No score column beside the felt (an upright tablet): the side dummy has more of the width. */
-  @media (max-width: 1023.98px) { .t-felt:not(.t-felt-deciding) :is(.t-felt-west, .t-felt-east) .t-dummy { --dw: clamp(44px, min(9vw, 10dvh), 130px); } }
+  @media (max-width: 1023.98px) { .t-felt:not(.t-felt-deciding) :is(.t-felt-west, .t-felt-east) .t-dummy { --dw: clamp(40px, min(9vw, (100dvh - 510px) / 3.4), 120px); } }
   /* The trick is one row, in the order of the seats above it, the player's own card set low: `--k` is the row's
      width in cards and each card's place is counted in cards from the middle (1.16 to a card: a sixth of a
      card between two). A card is nearly the height of the row, or as wide as the row's share allows. */
@@ -513,7 +516,8 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
     & .t-felt-east { align-items: flex-end; }
     & .t-felt-trick > * {
       --k: 4.5;
-      --t-card-h: clamp(80px, min(100cqh - 60px, 139cqw / var(--k)), 420px);
+      /* In proportion with the hand under it (2026-12-14: "maybe the cards are too big now"): about a quarter larger than a card of the hand, whatever room the felt has. */
+      --t-card-h: clamp(80px, min(100cqh - 60px, 139cqw / var(--k), 19dvh, 19.5vw), 300px);
       --t-card-w: calc(var(--t-card-h) / 1.39);
       --t-card-rank: calc(var(--t-card-w) * 0.44);
       --t-card-sym: calc(var(--t-card-w) * 0.58);

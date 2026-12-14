@@ -758,6 +758,10 @@ html[data-look='tokyo'] {
 /* Berlin's trick labels were paper-coloured for the red disc; in a row of cards wider than the disc they stand off it,
    so each is ink on its own slip of paper, and the winner's is paper on ink. A card that is not winning is set back
    by shade and not by letting the disc show through it. */
+/* Berlin's table under a row of cards is a red bar the width of the felt, not a disc the row overhangs. */
+@media (min-width: 768px) and (min-height: 520px) {
+  html[data-look='compass'] .t-felt:not(.t-felt-deciding) .t-felt-trick::before { top: 50%; bottom: auto; left: 0; right: 0; translate: 0 -50%; height: clamp(56px, 11dvh, 120px); aspect-ratio: auto; max-width: none; border-radius: 0; border-width: 5px 0; }
+}
 html[data-look='compass'] .t-felt-trick {
   & [data-pos] > div + div > div:not([data-testid]) { width: fit-content; margin-inline: auto; padding-inline: 4px; background: var(--t-bg); color: var(--t-text) !important; }
   & [data-testid='trick-result'] > span { background: #111 !important; color: #f1ead8 !important; }
