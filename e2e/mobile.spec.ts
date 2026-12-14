@@ -489,7 +489,12 @@ test.describe('phone layout', () => {
         await page.getByRole('button', { name: 'I know it' }).click();
         await expect(page.getByRole('button', { name: /^Play / }).first()).toBeVisible({ timeout: 15_000 });
         await noHorizontalScroll(page, `${look} at ${w}`);
-        expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), `${look}: the page does not scroll`).toBeLessThanOrEqual(0);
+        // What stands where, for the message: a failure names the part that grew.
+        const parts = await page.evaluate(() => ['.t-shell > header', '.t-goal-bar', '.t-felt', '.t-felt-trick', '.t-fan-dock'].map((sel) => {
+          const r = document.querySelector(sel)?.getBoundingClientRect();
+          return `${sel} ${r ? `${Math.round(r.top)}+${Math.round(r.height)}` : 'none'}`;
+        }).join(', '));
+        expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), `${look}: the page does not scroll (${parts})`).toBeLessThanOrEqual(0);
         const tops = await page.getByRole('banner').getByRole('button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
         expect(new Set(tops).size, `${look}: the header's buttons are in one row`).toBe(1);
         const hand = await page.getByRole('button', { name: /^Play |^[2-9AKQJ10]+ of /i }).evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
