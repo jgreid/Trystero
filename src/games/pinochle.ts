@@ -75,7 +75,7 @@ export const pinochle: GameDef = {
     },
   ],
 
-  initialHandState: ({ dealer, houseRules }) => ({
+  initialHandState: ({ dealer, houseRules, scores, targetScore }) => ({
     trump: { suit: null, ineligible: null },
     breakStatus: {},
     bids: [null, null, null, null],
@@ -88,6 +88,8 @@ export const pinochle: GameDef = {
       consecutivePasses: 0,
     },
     houseRules,
+    // The match scores, for the bots: the bidding side goes out first.
+    standing: { scores, target: targetScore },
   }),
 
   meld: pinochleMeld,
