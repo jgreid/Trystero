@@ -22,6 +22,21 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   same bot not shown the scores it won 52.9 % ± 1.0 of 10,000 matches
   (`lab/bot-experiments.md`). `tests/pinochleMatchSense.test.ts` covers the
   deal's stamp and both changes of mind over dealt hands.
+## 4.3.0 — 2026-12-14
+
+Regulars with temperaments, bots that play the match, and a table that fits
+every screen. Each named bot plays with a nerve and an aim of its own, to be
+found out by playing, at a friends' table as at your own; a real Novice
+replaces the random bot; Hearts, Five Hundred and Bid Whist are played and bid
+by the match score; and the Bridge bots bid as their explanations say, and
+answer when the opponents bid. Two polish passes went over every screen in
+every look: the table is one screen on every phone from 320 × 568 to
+430 × 740, a short laptop's trick is readable, and the game list and Bridge's
+bid card fit their windows. Version 4.3.0 in both `package.json`s, the
+runbook, the protocol spec and the tester kit. The wire version is unchanged
+(14): after merging, `git tag v4.3.0 && git push origin v4.3.0` deploys
+production.
+
 - **The polish sprint's leftovers: every phone is one screen, a short laptop's trick is readable, and Bridge
   fits there.** *Phones.* The table is one screen in every look from 320 × 568 to 430 × 740. Three height tiers
   each leaked: the smallest phones (375 × 553, an iPhone SE in Safari) scrolled, the one-screen plan now starts
