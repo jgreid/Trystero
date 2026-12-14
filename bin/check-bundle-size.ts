@@ -66,7 +66,9 @@ const BUDGETS: readonly Budget[] = [
   // reached, in the saved settings and on the intro): +1.8 KB. The
   // briefing panel, the orders and the longer words are lazy (CoopTable, coopWords).
   // With Rook, Skat and The Muted Horn all in (2026-12-14, the Horn merged third): 73.93, budget 74.1.
-  { pattern: /^index-.*\.js$/, maxKbGz: 74.1, description: 'Main entry chunk (app code)' },
+  // 4.4.0's play-through (2026-12-14): the Take back slip measures its own place, the friends' header on a phone,
+  // Skat's discard line: +0.6 KB, 74.55.
+  { pattern: /^index-.*\.js$/, maxKbGz: 74.7, description: 'Main entry chunk (app code)' },
   // The hand summary and every game's score breakdown: first needed when a
   // hand ends, fetched while the first hand is played. ~6.2 KB gz when it was
   // split out of the main chunk (2026-12-07); it grows a little with each game.

@@ -63,6 +63,9 @@ runbook, the protocol spec and the tester kit: after merging,
     local" is inside it.
   - **The first-run question is one line on a phone** ("First time?"): "New
     to The Muted Horn?" took three, out of the felt.
+  - **A pass is "pass" where the bids are numbers.** A phone's line of the
+    bidding so far read "E P" in Skat and Rook: Bridge's shorthand, kept for
+    Bridge.
   - `tests/describeBid.test.ts` names Skat among the games whose bids it
     reads (it already read them; The Muted Horn has no auction).
 - **Component tests render the narrow layout whatever jsdom answers.** jsdom
