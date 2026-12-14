@@ -135,9 +135,8 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - Per-match wins in the tournament harness's summary (it reports per hand).
 - Settings' Rules tab (the rules' own text) and Network tab scroll on a phone; Berlin's Visual tab runs 40 px
   over on a 390 × 664 phone. A Bridge auction of five rounds or more still scrolls the column on a short laptop.
-- A phone's cards in play are as they were (72 × 101 px on a 390 × 664 phone): four in a row span its width, so
-  growing them means overlapping them or putting the three seats on one line. At a table of six on a 1024 px
-  tablet the five seats across the top are 110 px each and a long name still breaks.
+- At a table of six on a 1024 px tablet a name of eleven letters or more still breaks in New York, whose
+  lettering is the widest.
 - A first-run question ("New to this game?") adds its own height on the smallest phones (375 × 553) for the one
   hand it shows.
 
