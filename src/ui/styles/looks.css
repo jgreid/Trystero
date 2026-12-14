@@ -316,7 +316,7 @@ html[data-look='compass'] {
   .t-pod { --t-red: #ff9a8f; }
   .t-pod[data-active] { --t-red: #8a0f0a; --t-border-mid: rgba(17, 17, 17, 0.5); --t-border-soft: rgba(17, 17, 17, 0.12); }
   /* Not the dummy's cards: they were black on the black block. */
-  .t-pod .rounded-sm:not(.t-seat-chip, [aria-label^='Dummy'] *) { background: none !important; }
+  .t-pod .rounded-sm:not(.t-seat-chip, .t-dummy *) { background: none !important; }
   /* Words on the disc are paper; a decision is a paper block with a blue shadow. */
   .t-felt-trick { --t-gold-bright: #f1ead8; --t-gold: #f1ead8; --t-text-muted: #f1ead8; }
   .t-felt-deciding .t-felt-trick, :is(.t-felt-trick, .t-fan-dock) .rounded-xl { --t-gold-bright: #c8201a; --t-gold: #1b4a9c; --t-text-muted: #55514a; }
@@ -610,7 +610,7 @@ html[data-look='tokyo'] {
   [role='dialog'] { border: 1px solid var(--t-border-strong) !important; box-shadow: none !important; }
   :is(.t-felt-trick, .t-fan-dock) .rounded-xl { background: var(--t-modal-bg) !important; border: 1px solid var(--t-border-mid) !important; box-shadow: none !important; }
   /* Bids and counts are figures, not badges; a seat's letter is a letter. */
-  :is(.t-pod, .t-felt-south) .rounded-sm:not(.t-seat-chip, [aria-label^='Dummy'] *) { background: none !important; border: 0 !important; padding: 0 !important; color: var(--t-text) !important; }
+  :is(.t-pod, .t-felt-south) .rounded-sm:not(.t-seat-chip, .t-dummy *) { background: none !important; border: 0 !important; padding: 0 !important; color: var(--t-text) !important; }
   .t-seat-chip { background: none !important; border: 0 !important; padding: 0 !important; color: var(--t-text-muted) !important; font-size: 0.9rem; font-weight: 500; }
   .t-pod .t-seat-name { font-size: 1.25rem !important; }
   .t-goal-bar h2 { font-weight: 700; }
@@ -736,7 +736,7 @@ html[data-look='tokyo'] {
     .t-felt:not(.t-felt-deciding, .t-felt-auction) .t-score-tag { display: inline; }
     .t-log :is(.t-col-score, .t-scores:has(.t-at-seat)) { display: none; }
     /* The seats have the width for a name: the disc is as wide as the cards on it need. */
-    .t-felt:is(.t-felt-deciding, .t-felt-side-dummy) { grid-template-columns: minmax(150px, 1fr) clamp(300px, min(52dvh, 100% - 400px), 720px) minmax(150px, 1fr); }
+    .t-felt.t-felt-deciding { grid-template-columns: minmax(150px, 1fr) clamp(300px, min(52dvh, 100% - 400px), 720px) minmax(150px, 1fr); }
     .t-pod .t-seat-name { font-size: 1.1rem !important; }
   }
 }
