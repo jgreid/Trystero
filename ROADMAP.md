@@ -69,9 +69,9 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   about three in four of the misères that could be beaten, the gap being what
   they cannot know of each other's cards. Working the kitty discards out by
   the solver was tried and gained nothing (`lab/bot-experiments.md`).
-- **Bots that bid by the match score** in Bid Whist and Pinochle, as Five
-  Hundred's now do (`matchSwing`); and Pitch's novice bidder, which calls
-  Smudge one time in five.
+- **Bots that bid by the match score** in Pinochle, as Five Hundred's
+  (`matchSwing`) and Bid Whist's (`goOut`, `block`, `ruin`) now do; and
+  Pitch's novice bidder, which calls Smudge one time in five.
 - **Pinochle's bots bid on their own hand alone.** They read nothing from a
   partner's bid and send no signal with their own, and the Forecaster searches
   only the card play: it wins the same hands as the Tactician by a few more

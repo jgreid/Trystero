@@ -11,6 +11,20 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Bid Whist is bid by the match score.** A match to 7 is about three
+  hands, and only the side that plays the bid scores, so who gets the bid at
+  5 points to 4 is most of the match; the bots bid every hand as if it were
+  the first. The bidder now reads the match scores the deal already stamps
+  (`HandState.standing`) and forgives or charges a bid some of the books it
+  wants to spare (`BidWhistParams` `goOut` 0.5, `block` 1, `ruin` 1, in
+  bots/bidWhistBot.ts): a bid that would take its side out, a bid made while
+  the other side stands where any bid takes it out, and a bid whose failure
+  puts its side out at minus the target. Every level bids this way (the
+  bidder is shared). Against the same bot not shown the scores it won
+  53.6 % ± 0.5 of 40,000 matches; pushed twice as hard it lost
+  (`lab/bot-experiments.md`). `tests/bidWhistMatchSense.test.ts` covers the
+  three changes of mind over dealt hands. The four `tournament bidWhist`
+  rows of `tests/botTrajectory.test.ts` are re-recorded on purpose.
 - **The Bridge bots bid as they explain, and answer when the opponents bid.**
   A player's partner opened 1♥ on a 5-5 hand with a spade void, an opponent
   overcalled 1NT, the player bid 2♠, and the bot passed; the panel called the

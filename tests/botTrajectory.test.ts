@@ -70,6 +70,10 @@
 // and saboteur, which play one), when a defender against a seat alone on the
 // points began keeping a card in every suit instead of throwing its highest
 // harmless card (bots/moon.ts `spareCard`). No other row moved.
+// Re-recorded on purpose 2026-12-13: the 4 `tournament bidWhist` rows, when the
+// Bid Whist bidder came to read the match scores (goOut / block / ruin in
+// bots/bidWhistBot.ts): from the second hand of a match a side near the
+// target, or facing one, bids differently. No other row moved.
 // Re-recorded on purpose 2026-12-13: five `tournament` bridge / bridgeImps
 // rows (bridge specialist and tactician; bridgeImps random, specialist and
 // tactician), when the Bridge bidder learned its replies to the opponents'
@@ -389,10 +393,10 @@ const GOLDEN: Record<string, string> = {
   'fixtures bidWhist random': '45972bc0',
   'fixtures bidWhist saboteur+tactician': '2022cebb',
   'fixtures bidWhist specialist': '714c7b30',
-  'tournament bidWhist tactician': '43ebaea4',
-  'tournament bidWhist random': '83e9eb28',
-  'tournament bidWhist saboteur': 'acbb2c32',
-  'tournament bidWhist specialist': '43ebaea4',
+  'tournament bidWhist tactician': 'ca8f48e8',
+  'tournament bidWhist random': 'e0cb66a8',
+  'tournament bidWhist saboteur': '0d80f148',
+  'tournament bidWhist specialist': 'ca8f48e8',
   'ui bidWhist tactician': '2a10dc71',
   'ui bidWhist random': '6004f100',
   'ui bidWhist saboteur': 'd4da8328',
