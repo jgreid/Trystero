@@ -381,7 +381,7 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     standard:
       'The International Skat Order (Internationale Skatordnung), kept by the German Skat Association (DSkV) and the International Skat Players Association (ISPA). Three active players, 32 cards, ten each and two in the skat. Bidding by game value from 18; forehand may play at 18 if the others pass. The declarer takes the skat or plays Hand, and announces a suit game, Grand or Null; schneider, schwarz and ouvert may be announced only in Hand games (Null Ouvert also after the skat). 61 card points win. Game value is base times matadors plus the multipliers; Null is 23, 35, 46 or 59. A won game scores its value and a lost game, or an overbid one, costs twice its value.',
     differences: [
-      'Every hand is played out to the last trick: the declarer cannot claim or concede, and a Null does not stop at the declarer’s first trick.',
+      'The declarer cannot claim or concede: a hand is played out, unless a trick has already lost it beyond recall (a Null that takes a trick, a game with every trick announced that loses one), when it stops there.',
       'A hand all three pass is thrown in and the deal moves on (Ramsch is a house rule here). The ISkO deals it again with the next dealer too.',
       'With four at a table the dealer sits out each hand; here the game is for exactly three.',
       'A match is a set number of deals at the plain game values; the league’s 50-point bonuses are a house rule.',
@@ -390,7 +390,7 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     variants: [
       'Ramsch: a hand nobody bids on is played with no declarer, jacks as trumps, and the most card points loses (a house rule here).',
       'Tournament (Fabian-Seeger) scoring: 50 extra for each game won, 50 off for each lost, and 40 to each defender of a lost game (a house rule here).',
-      'Kontra and Re: a defender may double the game and the declarer double it back. Not in the official rules.',
+      'Kontra and Re: before the first card a defender may double the hand’s score and the declarer double it back (a house rule here). Not in the official rules; many tables allow Kontra until the defender’s first card, or bar it to a player who passed at 18.',
       'Bock rounds: a round of doubled scores after a special event, often played with compulsory Ramsch.',
       'Schieberamsch: in Ramsch each player in turn may take the skat and pass two cards on.',
       'Texas Skat and the older North American game, with tournee (turning a skat card for trumps) and guckser.',

@@ -1,13 +1,13 @@
 // The score column's main panel for Skat: who said what in the bidding (one
 // seat names numbers, another holds or passes, so a list reads better than
-// Bridge's four-column grid), then the game, who plays it alone and at what
+// Bridge's four-column grid; once it is over, how far each seat went), the game, who plays it alone and at what
 // bid, and (at the Beginner level) the card points each side has taken towards 61. The declarer also
 // sees what their game is worth and the sum that makes it. A lazy chunk: only
 // Skat asks for it.
 
 import type { Card, HandState, SeatIndex } from '../../core/types.js';
 import { declarationName } from '../../modules/declaration.js';
-import { SKAT_BASE, declaredValue, matadors, skatPointsIn, skatRace } from '../../modules/skat.js';
+import { SKAT_BASE, declaredValue, matadors, skatPointsIn, skatRace, skatUndertaking } from '../../modules/skat.js';
 
 interface SkatBoardProps {
   readonly state: HandState;
@@ -16,6 +16,8 @@ interface SkatBoardProps {
   /** Memory aids (the Beginner level): the running count of card points each side has taken. */
   readonly aids?: boolean;
 }
+
+const SEATS: readonly SeatIndex[] = [0, 1, 2];
 
 /** The viewer's own cards this hand: held, played, and the skat once they have seen it. */
 function ownCards(state: HandState, seat: SeatIndex): readonly Card[] {
@@ -34,17 +36,38 @@ export default function SkatBoard({ state, playerNames, viewerSeat, aids = false
   const who = (s: SeatIndex): string => (s === viewerSeat ? 'You' : (playerNames[s] ?? ''));
   const mine = contract?.declarer === viewerSeat;
   // A table counts its points in its head: the running count is shown as an aid, and when the hand is over.
-  const race = d && d.game !== 'null' && (aids || state.phase.kind === 'scoring') ? skatRace(state) : null;
+  const aim = d ? skatUndertaking(d) : null;
+  const need = aim === 'ninety' ? 90 : 61;
+  const race = (aim === 'sixtyOne' || aim === 'ninety') && (aids || state.phase.kind === 'scoring') ? skatRace(state) : null;
   const away = mine && state.kittySeenBy === viewerSeat ? skatPointsIn(state.kitty ?? []) : 0;
 
   // What each call was: a number, a hold of the number before it, or a pass.
   let standing = 0;
-  const said = calls.map((c) => {
+  const each = calls.map((c) => {
     if (c.call.kind !== 'bid') return { seat: c.seat, text: c.seat === viewerSeat ? 'pass' : 'passes', bid: false };
     const hold = c.call.level === standing;
     standing = c.call.level;
     return { seat: c.seat, text: hold ? `holds ${standing}` : `${standing}`, bid: true };
   });
+  // Once the bidding is over, what the table remembers of it: how far each player went, one line a seat.
+  const said = !contract
+    ? each
+    : SEATS.map((seat) => {
+        let top = 0;
+        let held = false;
+        let level = 0;
+        for (const c of calls) {
+          if (c.call.kind !== 'bid') continue;
+          if (c.seat === seat) {
+            top = c.call.level;
+            held = c.call.level === level;
+          }
+          level = c.call.level;
+        }
+        return top === 0
+          ? { seat, text: 'passed', bid: false }
+          : { seat, text: seat === contract.declarer ? `${top}` : held ? `held ${top}` : `bid ${top}`, bid: true };
+      });
 
   let worth: string | null = null;
   if (mine && d) {
@@ -62,7 +85,7 @@ export default function SkatBoard({ state, playerNames, viewerSeat, aids = false
   return (
     <section className="rounded-xl p-3" style={panel} aria-label="Bidding and game">
       {contract && (
-        <div className="t-tight-hide">
+        <div>
           <div className="text-xs font-semibold uppercase" style={kicker}>
             {d ? 'Game' : 'Declarer'}
           </div>
@@ -74,6 +97,11 @@ export default function SkatBoard({ state, playerNames, viewerSeat, aids = false
               {d ? `by ${who(contract.declarer)} · bid ${contract.level}` : `at ${contract.level}`}
             </span>
           </div>
+          {contract.doubling !== 'none' && (
+            <div className="text-sm font-semibold" style={{ color: 'var(--t-gold-bright)' }}>
+              {contract.doubling === 'redoubled' ? 'Kontra and Re: the score counts four times' : 'Kontra: the score counts double'}
+            </div>
+          )}
           {worth && (
             <div className="text-sm font-semibold" style={{ color: 'var(--t-text-2)' }}>
               {worth}
@@ -86,13 +114,13 @@ export default function SkatBoard({ state, playerNames, viewerSeat, aids = false
           <tbody style={mono}>
             <tr>
               <th scope="row" className="text-left font-normal" style={{ fontFamily: 'Outfit, sans-serif' }}>
-                {who(contract.declarer)} <span style={{ color: 'var(--t-text-3)' }}>· 61 wins</span>
+                {who(contract.declarer)} <span style={{ color: 'var(--t-text-3)' }}>· {need} wins</span>
               </th>
               <td className="text-right text-lg font-bold">{race.declarer + away}</td>
             </tr>
             <tr>
               <th scope="row" className="text-left font-normal" style={{ fontFamily: 'Outfit, sans-serif' }}>
-                {mine ? 'Defenders' : 'Your side'} <span style={{ color: 'var(--t-text-3)' }}>· 60 beats it</span>
+                {mine ? 'Defenders' : 'Your side'} <span style={{ color: 'var(--t-text-3)' }}>· {121 - need} beats it</span>
               </th>
               <td className="text-right text-lg font-bold">{race.defenders}</td>
             </tr>

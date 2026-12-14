@@ -18,9 +18,11 @@ import {
   RAMSCH,
   SKAT_AUCTION,
   SKAT_BID_VALUES,
+  KONTRA,
   TOURNAMENT_SCORING,
   declaredValue,
   describeSkatBid,
+  skatUndertaking,
   forehandOf,
   matadors,
   middlehandOf,
@@ -353,6 +355,16 @@ describe('scoring', () => {
     expect(r).toMatchObject({ won: false, overbid: true, value: 48, score: -96 });
   });
 
+  it("Kontra doubles the score, won or lost, and leaves the game's value alone", () => {
+    const plain = scored({ game: 'clubs' }, 18, takes(61), [], two);
+    const withDoubling = (s: HandState, doubling: 'doubled' | 'redoubled'): HandState => ({ ...s, contract: { ...s.contract!, doubling } });
+    expect(skatResult(withDoubling(plain, 'doubled'))!).toMatchObject({ value: 36, score: 72, kontra: 2 });
+    expect(skatResult(withDoubling(plain, 'redoubled'))!).toMatchObject({ value: 36, score: 144, kontra: 4 });
+    const lost = scored({ game: 'clubs' }, 18, takes(60), [], two);
+    expect(skatResult(withDoubling(lost, 'doubled'))!).toMatchObject({ value: 36, score: -144 });
+    expect(skatResult(plain)!.kontra).toBe(1);
+  });
+
   it('a Null is won with no trick and lost with one', () => {
     expect(skatResult(scored({ game: 'null', hand: true }, 23, [], [], two, 0))!).toMatchObject({ won: true, value: 35, score: 35 });
     expect(skatResult(scored({ game: 'null', hand: true }, 23, [], [], two, 1))!).toMatchObject({ won: false, score: -70 });
@@ -377,6 +389,119 @@ describe('scoring', () => {
     expect(b).toMatchObject({ value: r.value, won: r.won, declarerPoints: r.points });
     expect(b.skatCards).toHaveLength(2);
     expect(end.phase.result.handScores[r.declarer]).toBe(r.score);
+  });
+});
+
+describe('a game a trick has already lost stops there', () => {
+  // Properties that hold for every deal: first-legal play decides nothing about where the hand may end.
+  const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
+
+  it('a Null ends with the first trick its declarer takes, the rest unplayed', () => {
+    let beaten = 0;
+    for (const seed of seeds) {
+      const end = playOut(declare(middlehandWins(deal(seed)), { game: 'null', hand: true }));
+      expect(end.phase.kind).toBe('scoring');
+      const declarer = end.contract!.declarer;
+      const won = end.completedTricks.filter((t) => t.winner === declarer);
+      if (won.length === 0) {
+        expect(end.completedTricks).toHaveLength(10);
+        expect(skatResult(end)!.won).toBe(true);
+        continue;
+      }
+      beaten += 1;
+      expect(won).toHaveLength(1);
+      expect(end.completedTricks[end.completedTricks.length - 1]!.winner).toBe(declarer);
+      const left = 10 - end.completedTricks.length;
+      expect(SEATS.map((x) => end.hands[x].length)).toEqual([left, left, left]);
+      expect(skatResult(end)!).toMatchObject({ won: false, score: -70 });
+    }
+    expect(beaten).toBeGreaterThan(0);
+  });
+
+  it('a game with every trick announced ends with the first trick a defender takes', () => {
+    for (const seed of seeds) {
+      const end = playOut(declare(middlehandWins(deal(seed)), { game: 'grand', hand: true, schneider: true, schwarz: true }));
+      expect(end.phase.kind).toBe('scoring');
+      const declarer = end.contract!.declarer;
+      const lost = end.completedTricks.filter((t) => t.winner !== declarer);
+      expect(lost.length).toBeLessThanOrEqual(1);
+      if (lost.length === 1) {
+        expect(end.completedTricks[end.completedTricks.length - 1]!.winner).not.toBe(declarer);
+        expect(skatResult(end)!.won).toBe(false);
+      } else expect(end.completedTricks).toHaveLength(10);
+    }
+  });
+
+  it('a game counted in card points is played to the last card, announced schneider or not', () => {
+    for (const seed of seeds.slice(0, 8)) {
+      expect(playOut(declare(middlehandWins(deal(seed)), { game: 'clubs', hand: true, schneider: true })).completedTricks).toHaveLength(10);
+      expect(playOut(declare(middlehandWins(deal(seed)), { game: 'grand', hand: true })).completedTricks).toHaveLength(10);
+    }
+  });
+
+  it('says what the declarer undertook', () => {
+    expect(skatUndertaking({ game: 'null' })).toBe('noTrick');
+    expect(skatUndertaking({ game: 'hearts' })).toBe('sixtyOne');
+    expect(skatUndertaking({ game: 'hearts', hand: true, schneider: true })).toBe('ninety');
+    expect(skatUndertaking({ game: 'hearts', hand: true, schneider: true, schwarz: true })).toBe('everyTrick');
+    expect(skatUndertaking({ game: 'grand', hand: true, schneider: true, schwarz: true, ouvert: true })).toBe('everyTrick');
+  });
+});
+
+describe('Kontra and Re (house rule)', () => {
+  const on = (): HandState => declare(middlehandWins(deal(1, rules({ [KONTRA]: true }))), { game: 'clubs', hand: true });
+  const say = (s: HandState, kind: 'pass' | 'double' | 'redouble'): HandState => act(s, { kind });
+  const offered = (s: HandState): readonly string[] => (s.phase.kind === 'trumpSelection' ? legalTrumpCalls(s, s.phase.toAct).map((k) => k.kind) : []);
+
+  it('is not asked without the rule: the game is named and play starts', () => {
+    expect(declare(middlehandWins(), { game: 'clubs', hand: true }).phase.kind).toBe('playing');
+  });
+
+  it('asks each defender in turn, the one after the declarer first; two passes start the play', () => {
+    const s = on();
+    const declarer = s.contract!.declarer;
+    expect(s.phase).toMatchObject({ kind: 'trumpSelection', toAct: (declarer + 1) % 3 });
+    expect(offered(s)).toEqual(['pass', 'double']);
+    const second = say(s, 'pass');
+    expect(second.phase).toMatchObject({ kind: 'trumpSelection', toAct: (declarer + 2) % 3 });
+    const play = say(second, 'pass');
+    expect(play.phase.kind).toBe('playing');
+    expect(play.contract!.doubling).toBe('none');
+  });
+
+  it('a Kontra goes to the declarer, who may say Re or play on', () => {
+    const k = say(on(), 'double');
+    expect(k.contract!.doubling).toBe('doubled');
+    expect(k.phase).toMatchObject({ kind: 'trumpSelection', toAct: k.contract!.declarer });
+    expect(offered(k)).toEqual(['pass', 'redouble']);
+    expect(say(k, 'pass')).toMatchObject({ phase: { kind: 'playing' }, contract: { doubling: 'doubled' } });
+    expect(say(k, 'redouble')).toMatchObject({ phase: { kind: 'playing' }, contract: { doubling: 'redoubled' } });
+    // The second defender can still say it after the first has passed.
+    expect(say(say(on(), 'pass'), 'double').contract!.doubling).toBe('doubled');
+  });
+
+  it('refuses a Re nobody doubled and a Kontra from the declarer', () => {
+    expect(() => say(on(), 'redouble')).toThrow();
+    expect(() => say(say(on(), 'double'), 'double')).toThrow();
+  });
+
+  it('the bots pass or double legally through whole matches, and the wire takes both calls', () => {
+    for (const bot of [randomBot, tacticianBot]) {
+      const out = playMatch(skat, [bot, bot, bot], 7, { houseRules: { [KONTRA]: true }, targetScore: 6 });
+      expect(out.hands).toBe(6);
+      expect(out.decided).toBe(true);
+    }
+    const msg = (kind: string) => ({ kind: 'move', playerId: 'p-1', seq: 1, basedOnStateVersion: 0, move: { kind: 'trumpCall', seat: 1, call: { kind } } });
+    expect(parseClientMessage(msg('double')).ok).toBe(true);
+    expect(parseClientMessage(msg('redouble')).ok).toBe(true);
+  });
+
+  it('a view rebuilt at the client offers the same answers', () => {
+    const k = say(on(), 'double');
+    const declarer = k.contract!.declarer;
+    const again = reconstructStateFromPlayerView(projectHandFor(k, declarer));
+    expect(legalTrumpCalls(again, declarer).map((x) => x.kind)).toEqual(['pass', 'redouble']);
+    expect(again.contract!.doubling).toBe('doubled');
   });
 });
 

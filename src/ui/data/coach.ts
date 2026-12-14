@@ -233,6 +233,7 @@ function trumpCallAdvice(hand: HandState, def: GameDef, seat: SeatIndex, call: T
     case 'orderUp':
       return { act: 'Order it up', why: turned !== null ? count(turned) : '' };
     case 'pass':
+      if (hand.phase.kind === 'trumpSelection' && hand.phase.challenge !== undefined) return { act: 'Pass', why: 'Double only a game you expect to beat.' };
       return { act: 'Pass', why: turned !== null && hand.phase.kind === 'trumpSelection' && hand.phase.round === 1 ? count(turned, true) : 'No suit of yours is strong enough to name.' };
     case 'name':
       return { act: `Name ${SUIT_SYM[call.suit]}`, why: count(call.suit) };
@@ -246,7 +247,10 @@ function trumpCallAdvice(hand: HandState, def: GameDef, seat: SeatIndex, call: T
     case 'takeKitty':
       return { act: 'Pick up the skat', why: 'Two more cards to choose from, and you may lay away the two you like least. Only a hand that is already sure is played without them.' };
     case 'declare':
-      return { act: `Play ${declarationName(call.declaration)}`, why: declareReason(hand, seat, call.declaration) };
+      return { act: `Play ${declarationName(call.declaration)}`, why: declareReason(hand, seat, call.declaration) };    case 'double':
+      return { act: 'Say Kontra', why: 'Whatever the hand scores is doubled.' };
+    case 'redouble':
+      return { act: 'Say Re', why: 'The score doubles again.' };
   }
 }
 

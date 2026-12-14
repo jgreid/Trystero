@@ -25,6 +25,7 @@ interface Fields {
   readonly bid?: number;
   readonly won?: boolean;
   readonly value?: number;
+  readonly kontra?: number;
   readonly declarerPoints?: number;
   readonly cardPoints?: number;
   readonly tricks?: number;
@@ -118,6 +119,9 @@ export default function SkatBreakdown({ result, playerNames, viewerSeat }: Props
   const natural = (f.multiplier ?? 0) * (f.base ?? 0);
   const inTricks = (f.declarerPoints ?? 0) - (f.skatPoints ?? 0);
   const total = 120;
+  // The `kontra` house rule: the score, not the game's value, counts twice or four times.
+  const k = f.kontra ?? 1;
+  const kontra = k === 4 ? ', Kontra and Re ×4' : k === 2 ? ', Kontra ×2' : '';
   return (
     <div className="my-2 flex flex-col items-center gap-1 text-center">
       <div className="flex flex-wrap items-center justify-center gap-3">
@@ -145,7 +149,7 @@ export default function SkatBreakdown({ result, playerNames, viewerSeat }: Props
         )}
         {f.overbid && ` · under the bid of ${f.bid}, so it counts ${value}`}
         {' · '}
-        <span style={{ color: won ? '#6cc58c' : '#e06666' }}>{won ? `won: +${value}` : `lost, doubled: −${2 * value}`}</span>
+        <span style={{ color: won ? '#6cc58c' : '#e06666' }}>{won ? `won${kontra}: +${k * value}` : `lost, doubled${kontra}: −${2 * k * value}`}</span>
       </div>
       <div className="text-sm" style={text}>
         {d.game === 'null' ? (

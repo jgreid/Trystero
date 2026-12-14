@@ -16,7 +16,7 @@
 // tricks and give the declarer nothing. A null turns it over: the declarer
 // ducks, the defenders lead low.
 
-import type { Call, Card, CardRanking, Declaration, Play, SeatIndex, Suit, TrumpCall } from '../core/types.js';
+import type { Call, Card, CardRanking, Declaration, HandState, Play, SeatIndex, Suit, TrumpCall } from '../core/types.js';
 import { STANDARD_SUITS, auctionPairs, rankingOf, teamOf } from '../core/types.js';
 import { protocolLegalCalls } from '../modules/auction.js';
 import { buildDeck } from '../modules/deck.js';
@@ -93,6 +93,29 @@ export function trumpGameFeatures(kept: readonly Card[], game: TrumpGame, banked
     voids,
     banked / 10,
     forehand ? 1 : 0,
+  ];
+}
+
+/**
+ * What a defender reads from its own ten cards against `game` (a suit or
+ * grand): trumps held, the jacks' weight, the trump ace and ten, side aces,
+ * side tens, whether the game is played from the hand, how far above 18 the
+ * bidding went (in tens), and the trumps held beyond three.
+ */
+export function kontraFeatures(cards: readonly Card[], game: TrumpGame, hand: boolean, bid: number): number[] {
+  const jacks = cards.filter(isJack);
+  const suitTrumps = game === 'grand' ? [] : cards.filter((c) => !isJack(c) && c.suit === game);
+  const side = cards.filter((c) => !isJack(c) && c.suit !== game);
+  return [
+    jacks.length + suitTrumps.length,
+    jacks.reduce((n, c) => n + (JACK_WEIGHT[c.suit] ?? 0), 0),
+    suitTrumps.some((c) => c.rank === 14) ? 1 : 0,
+    suitTrumps.some((c) => c.rank === 10) ? 1 : 0,
+    side.filter((c) => c.rank === 14).length,
+    side.filter((c) => c.rank === 10).length,
+    hand ? 1 : 0,
+    (bid - 18) / 10,
+    Math.max(0, jacks.length + suitTrumps.length - 3),
   ];
 }
 
@@ -342,6 +365,44 @@ function handGame(hand: readonly Card[], bid: number, forehand: boolean, model: 
   return best?.declaration ?? null;
 }
 
+// ─── Kontra and Re (the `kontra` house rule) ────────────────────────────────
+
+/** Logistic: the chance the declarer loses a suit game, from one defender's cards (`kontraFeatures`). */
+export interface KontraModel {
+  readonly suit: { readonly intercept: number; readonly weights: readonly number[] };
+}
+
+/** Fitted by bench/skat-kontra.ts (see lab/bot-experiments.md). */
+export const KONTRA_MODEL: KontraModel = {
+  // 17432 defender hands, the declarer lost 20.3%, log loss 0.476
+  suit: { intercept: -1.798, weights: [-0.084, 0.035, 0.022, 0.135, 0.181, 0.143, -1.862, 0.089, 1.028] },
+};
+
+/**
+ * A defender says Kontra to a suit game it gives better than an even chance
+ * of failing: in the fit that is about one defender hand in forty, right
+ * nearly six times in ten. One hand says too little about a grand (lost one
+ * time in eleven) or a null to double either.
+ */
+const KONTRA_AT = 0.5;
+/** The declarer answers Re only on a game its own model calls all but certain. */
+const RE_AT = 0.92;
+
+/** The challenge after the game is announced: `double`, `redouble` or `pass`. */
+function skatChallenge(state: HandState, seat: SeatIndex, model: SkatModel): TrumpCall['kind'] {
+  const contract = state.contract;
+  const d = contract?.declared;
+  if (!contract || !d || d.game === 'null') return 'pass';
+  const hand = state.hands[seat] ?? [];
+  if (seat === contract.declarer) {
+    const banked = state.kittySeenBy === seat ? skatPointsIn(state.kitty ?? []) : 0;
+    return winChance(hand, d.game, banked, seat === forehandOf(state.dealer), model) >= RE_AT ? 'redouble' : 'pass';
+  }
+  if (d.game === 'grand') return 'pass';
+  const m = KONTRA_MODEL.suit;
+  return sigmoid(m.intercept + dot(m.weights, kontraFeatures(hand, d.game, d.hand === true, contract.level))) >= KONTRA_AT ? 'double' : 'pass';
+}
+
 export function makeSkatDeclarer(model: SkatModel = SKAT_MODEL): (ctx: BotContext) => TrumpCall {
   return ({ state, seat }) => {
     const legal = legalTrumpCalls(state, seat);
@@ -352,6 +413,10 @@ export function makeSkatDeclarer(model: SkatModel = SKAT_MODEL): (ctx: BotContex
     const bid = state.contract?.level ?? 0;
     const forehand = seat === forehandOf(state.dealer);
     const offer = (call: TrumpCall): TrumpCall => legal.find((c) => sameTrumpCall(c, call)) ?? first;
+    if (state.phase.challenge !== undefined) {
+      const say = skatChallenge(state, seat, model);
+      return legal.find((c) => c.kind === say) ?? first;
+    }
     // The skat still lies there: play from the hand, or pick it up.
     if (legal.some((c) => c.kind === 'takeKitty')) {
       const declaration = handGame(hand, bid, forehand, model);

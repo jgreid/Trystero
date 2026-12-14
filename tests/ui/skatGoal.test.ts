@@ -4,13 +4,13 @@
 // levels the line names the target and the plates show tricks.
 import { describe, expect, it } from 'vitest';
 import { applyMove, dealHand, makeMatch } from '../../src/core/engine.js';
-import type { HandState, SeatIndex } from '../../src/core/types.js';
+import type { Declaration, HandState, SeatIndex } from '../../src/core/types.js';
 import { skat } from '../../src/games/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { goalLine, seatStat, type GoalInput } from '../../src/ui/data/goalLine.js';
 
 /** Middlehand wins at 18 and plays Clubs from the hand; three tricks are played with first legal cards. */
-function threeTricksIn(): HandState {
+function threeTricksIn(declaration: Declaration = { game: 'clubs', hand: true }, upTo = 3): HandState {
   let s = dealHand(skat, makeMatch(skat), mulberry32(1));
   const call = (k: { kind: 'pass' } | { kind: 'bid'; level: number; strain: 'notrump' }): void => {
     if (s.phase.kind !== 'auction') throw new Error('not in the auction');
@@ -20,8 +20,8 @@ function threeTricksIn(): HandState {
   call({ kind: 'pass' });
   call({ kind: 'pass' });
   if (s.phase.kind !== 'trumpSelection') throw new Error('not declaring');
-  s = applyMove(skat, s, { kind: 'trumpCall', seat: s.phase.toAct, call: { kind: 'declare', declaration: { game: 'clubs', hand: true } } });
-  while (s.phase.kind === 'playing' && s.completedTricks.length < 3) {
+  s = applyMove(skat, s, { kind: 'trumpCall', seat: s.phase.toAct, call: { kind: 'declare', declaration } });
+  while (s.phase.kind === 'playing' && s.completedTricks.length < upTo) {
     const seat = s.phase.currentPlayer;
     s = applyMove(skat, s, { kind: 'play', seat, card: skat.legalMoves(s, seat)[0]! });
   }
@@ -58,5 +58,14 @@ describe('Skat: the goal line', () => {
 
   it('says which cards are trumps either way', () => {
     expect(goalLine(input(hand, defender, false)).details).toContain('Trumps: ♣ and the jacks');
+  });
+
+  it('names what was announced: 90 for schneider, every trick for schwarz and ouvert', () => {
+    const ninety = threeTricksIn({ game: 'clubs', hand: true, schneider: true });
+    expect(goalLine(input(ninety, declarer, false)).title).toBe('Clubs Hand, schneider announced · take 90 of the 120 card points');
+    expect(goalLine(input(ninety, defender, false)).title).toMatch(/take 31 card points between you to beat it$/);
+    const every = threeTricksIn({ game: 'grand', hand: true, schneider: true, schwarz: true, ouvert: true }, 0);
+    expect(goalLine(input(every, declarer, true)).title).toMatch(/ · take every trick$/);
+    expect(goalLine(input(every, defender, true)).title).toMatch(/ · take one trick to beat it$/);
   });
 });

@@ -15,12 +15,12 @@ import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { contractTricks, controllerOf, playingSeats, teamOf } from '../../core/types.js';
 import { PITCH_PARTNERS, SMUDGE, pitchBidLabel, pitchPoints } from '../../modules/pitch.js';
 import { TRICK_POINTS, sideMeld, trickPoints } from '../../modules/pinochle.js';
-import { skatPointsIn, skatRace } from '../../modules/skat.js';
+import { skatPointsIn, skatRace, skatUndertaking } from '../../modules/skat.js';
 import { declarationName } from '../../modules/declaration.js';
 
-/** Skat: the declarer needs 61 of the 120 card points; the defenders beat it with 60. */
+/** Skat: the declarer needs 61 of the 120 card points (90 with schneider announced); the defenders beat it with the rest and one. */
 const SKAT_TO_WIN = 61;
-const SKAT_TO_BEAT = 60;
+const SKAT_POINTS = 120;
 import { penaltySpadesOut, penaltyStats } from './penalties.js';
 
 const SUIT_GLYPH: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
@@ -251,20 +251,28 @@ export function goalLine(input: GoalInput): GoalLine {
       // The two cards laid away count for the declarer, who alone knows them.
       const away = mine && hand.kittySeenBy === viewerSeat ? skatPointsIn(hand.kitty ?? []) : 0;
       const name = declarationName(d);
+      const aim = skatUndertaking(d);
       // The running count is a memory aid (the Beginner level): a table counts its card points in its head.
       const counted = input.aids === true;
-      title = mine
-        ? counted ? `${name} · you have ${race.declarer + away} of the 61 you need` : `${name} · take 61 of the 120 card points`
-        : counted ? `${name} by ${by} · your side has ${race.defenders} of the 60 that beat it` : `${name} by ${by} · take 60 card points between you to beat it`;
+      const need = aim === 'ninety' ? 90 : SKAT_TO_WIN;
+      const beat = SKAT_POINTS - need + 1;
+      if (aim === 'everyTrick') {
+        title = mine ? `${name} · take every trick` : `${name} by ${by} · take one trick to beat it`;
+      } else {
+        title = mine
+          ? counted ? `${name} · you have ${race.declarer + away} of the ${need} you need` : `${name} · take ${need} of the 120 card points`
+          : counted ? `${name} by ${by} · your side has ${race.defenders} of the ${beat} that beat it` : `${name} by ${by} · take ${beat} card points between you to beat it`;
+      }
       details.push(d.game === 'grand' ? 'Only the jacks are trumps' : `Trumps: ${SUIT_GLYPH[d.game]} and the jacks`);
-      if (away > 0) details.push(`${away} laid away`);
-      if (!mine && counted) details.push(`${by} has ${race.declarer}`);
-      if (!counted) {
-        // No verdict before the last card: it would give the count away.
-      } else if (race.declarer + away >= SKAT_TO_WIN) moment = mine ? { text: 'Made it', good: true } : { text: 'They made it', good: false };
-      else if (race.defenders >= SKAT_TO_BEAT) moment = mine ? { text: 'Set', good: false } : { text: 'Set it!', good: true };
+      if (away > 0 && aim !== 'everyTrick') details.push(`${away} laid away`);
+      if (!mine && counted && aim !== 'everyTrick') details.push(`${by} has ${race.declarer}`);
+      if (aim === 'everyTrick' || !counted) {
+        // No verdict before the last card: it would give the count away. (A lost trick ends an every-trick game on the spot.)
+      } else if (race.declarer + away >= need) moment = mine ? { text: 'Made it', good: true } : { text: 'They made it', good: false };
+      else if (race.defenders >= beat) moment = mine ? { text: 'Set', good: false } : { text: 'Set it!', good: true };
     }
     if (d) details.push(`Bid ${contract.level}`);
+    if (contract.doubling !== 'none') details.push(contract.doubling === 'redoubled' ? 'Kontra and Re: scores ×4' : 'Kontra: scores ×2');
   } else if (gameId === 'skat' && hand.phase.kind === 'playing') {
     // Ramsch: nobody bid, and the most card points loses.
     const pts = skatPointsIn(hand.wonCards[viewerSeat] ?? []);

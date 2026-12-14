@@ -82,6 +82,9 @@
 // passing a forcing bid (bench/bridge-bid-audit.ts). No other row moved.
 // Added 2026-12-14: the eleven Skat rows; the seams that shipped with it (a
 // pairless auction, the declarer's game step) moved no existing row.
+// `fixtures skat random` was recorded again the same day, when a Null that
+// takes a trick began to end there (`GameDef.settledInPlay`): the Random bot
+// plays one, the hand is shorter, and no other row moved.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../src/games/index.js';
 import { BOTS, forecasterBot, randomBot, saboteurBot, specialistBot, tacticianBot } from '../src/bots/index.js';
@@ -414,7 +417,7 @@ const GOLDEN: Record<string, string> = {
   'ui pinochle tactician': '1acc3aa6',
   'ui pinochle random': 'ed2d5914',
   'ui pinochle saboteur': '83d1aad8',
-  'fixtures skat random': '67706a71',
+  'fixtures skat random': '2d221274',
   'fixtures skat saboteur+tactician': '4b200670',
   'fixtures skat specialist': 'aeff13a6',
   'fixtures skat tactician': 'aeff13a6',

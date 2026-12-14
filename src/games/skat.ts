@@ -29,14 +29,19 @@
 //   - `tournamentScoring`: the Fabian-Seeger table: 50 more for a game won,
 //     50 less for one lost, and 40 to each defender when the declarer loses.
 //
-// Not here: Kontra and Re (doubling by the defenders), Bock rounds, and
-// conceding or claiming before the last trick (every hand is played out).
+//   - `kontra`: before the first lead a defender may double the hand's score
+//     (Kontra) and the declarer double it again (Re).
+//
+// Not here: Bock rounds, and
+// conceding or claiming before the last trick. A hand is played out unless a
+// trick has already lost it beyond recall (`skatSettled`).
 
 import type { GameDef } from '../core/types.js';
 import { mustFollowLeadWith } from '../modules/legalMoves.js';
 import { composeScoring } from '../modules/scoring.js';
 import {
   skatCardPoints,
+  KONTRA,
   RAMSCH,
   SKAT_32,
   SKAT_AUCTION,
@@ -50,6 +55,8 @@ import {
   forehandOf,
   skatRankingFor,
   skatScoring,
+  skatSettled,
+  skatUndertaking,
   skatSeatReward,
 } from '../modules/skat.js';
 
@@ -80,14 +87,25 @@ export const skat: GameDef = {
         'The league table (Fabian-Seeger): a declarer who wins scores the game and 50 more; one who loses is down twice the game and 50 more, and each defender scores 40. It rewards playing and winning many games over one big one.',
       default: false,
     },
+    {
+      id: KONTRA,
+      label: 'Kontra and Re',
+      description:
+        'Before the first card a defender may say Kontra: whatever the hand scores, won or lost, is doubled. The declarer may answer Re and double it again.',
+      default: false,
+    },
   ],
 
   phaseSequence: ['auction', 'trumpSelection', 'playing', 'scoring'],
   auction: SKAT_AUCTION,
   rankingFor: skatRankingFor,
   kittyCounts: true,
-  // A suit game or a grand is a race to 61 of the 120 card points.
-  pointRace: (hand) => (hand.contract?.declared && hand.contract.declared.game !== 'null' ? { points: skatCardPoints, need: 61, total: 120 } : null),
+  // A suit game or a grand is a race to 61 of the 120 card points (90 with schneider announced).
+  pointRace: (hand) => {
+    const d = hand.contract?.declared;
+    const aim = d ? skatUndertaking(d) : null;
+    return aim === 'sixtyOne' || aim === 'ninety' ? { points: skatCardPoints, need: aim === 'ninety' ? 90 : 61, total: 120 } : null;
+  },
 
   // The two cards left after the deal are the skat: server-only until the
   // declarer takes them (or, in a hand game, until the hand is scored).
@@ -118,6 +136,9 @@ export const skat: GameDef = {
 
   onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus }),
 
+  // A null that takes a trick, or an announced schwarz that loses one, is over there and then.
+  settledInPlay: skatSettled,
+
   // Forehand leads, whoever declared.
   firstLeader: ({ dealer }) => forehandOf(dealer),
 
@@ -141,5 +162,5 @@ export const skat: GameDef = {
   },
 
   rulesText:
-    'Three players, 32 cards (7 to ace), ten each and two face down: the skat. One player, the declarer, plays alone against the other two. Who declares is settled by bidding numbers. Each number is the least value of the game its bidder is willing to play; 18 is the lowest. The player after the dealer’s left-hand neighbour bids first, to that neighbour, who answers each number with “hold” (I would play at that too) or passes; whoever passes is out. The dealer then bids on to the survivor in the same way. The last player in is the declarer, at the last number named. If nobody bids, the dealer’s left-hand neighbour may play at 18 or the hand is thrown in. The declarer may pick up the skat and discard any two cards, or leave it and play “Hand”, then announces the game. In a suit game that suit is trumps; in a Grand only the four jacks are. In both, the jacks are the highest trumps, ranking clubs, spades, hearts, diamonds, and in every suit the ten ranks just below the ace: A 10 K Q 9 8 7. A jack belongs to the trump suit, not the suit printed on it. The dealer’s left-hand neighbour leads; follow suit if you can, otherwise play anything. The cards count: ace 11, ten 10, king 4, queen 3, jack 2, which is 120 in all, and the declarer needs 61, counting the two cards of the skat. Taking 90 is schneider; taking every trick is schwarz. In Null there are no trumps, the cards rank A K Q J 10 9 8 7, and the declarer must lose every trick. What a game is worth: its base value (diamonds 9, hearts 10, spades 11, clubs 12, Grand 24) times a multiplier. Count the matadors: the top trumps in unbroken sequence from the jack of clubs that the declarer holds (“with”) or lacks (“without”), counting the skat. Add 1 for the game, 1 for Hand, 1 for schneider, 1 for schwarz. A Hand player may also announce schneider (1 more), schwarz (1 more) or play Ouvert, cards face up, undertaking every trick (1 more). Clubs with two matadors is 3 × 12 = 36. Null is worth 23, Null Hand 35, Null Ouvert 46, Null Ouvert Hand 59. A declarer who wins scores the game’s value; one who loses, or whose game turns out worth less than the bid, loses twice the value. The defenders score nothing. After the agreed number of deals the highest score wins.',
+    'Three players, 32 cards (7 to ace), ten each and two face down: the skat. One player, the declarer, plays alone against the other two. Who declares is settled by bidding numbers. Each number is the least value of the game its bidder is willing to play; 18 is the lowest. The player after the dealer’s left-hand neighbour bids first, to that neighbour, who answers each number with “hold” (I would play at that too) or passes; whoever passes is out. The dealer then bids on to the survivor in the same way. The last player in is the declarer, at the last number named. If nobody bids, the dealer’s left-hand neighbour may play at 18 or the hand is thrown in. The declarer may pick up the skat and discard any two cards, or leave it and play “Hand”, then announces the game. In a suit game that suit is trumps; in a Grand only the four jacks are. In both, the jacks are the highest trumps, ranking clubs, spades, hearts, diamonds, and in every suit the ten ranks just below the ace: A 10 K Q 9 8 7. A jack belongs to the trump suit, not the suit printed on it. The dealer’s left-hand neighbour leads; follow suit if you can, otherwise play anything. The cards count: ace 11, ten 10, king 4, queen 3, jack 2, which is 120 in all, and the declarer needs 61, counting the two cards of the skat. Taking 90 is schneider; taking every trick is schwarz. In Null there are no trumps, the cards rank A K Q J 10 9 8 7, and the declarer must lose every trick: the hand stops the moment the declarer takes one. What a game is worth: its base value (diamonds 9, hearts 10, spades 11, clubs 12, Grand 24) times a multiplier. Count the matadors: the top trumps in unbroken sequence from the jack of clubs that the declarer holds (“with”) or lacks (“without”), counting the skat. Add 1 for the game, 1 for Hand, 1 for schneider, 1 for schwarz. A Hand player may also announce schneider (1 more), schwarz (1 more) or play Ouvert, cards face up, undertaking every trick (1 more). Clubs with two matadors is 3 × 12 = 36. Null is worth 23, Null Hand 35, Null Ouvert 46, Null Ouvert Hand 59. A declarer who wins scores the game’s value; one who loses, or whose game turns out worth less than the bid, loses twice the value. The defenders score nothing. After the agreed number of deals the highest score wins.',
 };

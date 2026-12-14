@@ -323,6 +323,7 @@ export const SKAT_AUCTION: AuctionProtocol = {
   holds: true,
   declarerDeclares: true,
   passedOutPlays: (rules) => rules?.[RAMSCH] === true,
+  challenge: (rules) => rules?.[KONTRA] === true,
 };
 
 // ─── House rules ────────────────────────────────────────────────────────────
@@ -331,6 +332,8 @@ export const SKAT_AUCTION: AuctionProtocol = {
 export const RAMSCH = 'ramsch';
 /** Tournament (Fabian-Seeger) scoring: 50 more for a game won, 50 less for one lost, and 40 to each defender. */
 export const TOURNAMENT_SCORING = 'tournamentScoring';
+/** House rule: a defender may double the announced game (Kontra), and the declarer double back (Re). */
+export const KONTRA = 'kontra';
 
 export const TOURNAMENT_WIN = 50;
 export const TOURNAMENT_LOSS = 50;
@@ -349,8 +352,10 @@ export interface SkatResult {
   readonly won: boolean;
   /** The game's value as scored (an overbid game is raised to the least multiple that meets the bid). */
   readonly value: number;
-  /** What the declarer scores: the value, or minus twice it. */
+  /** What the declarer scores: the value, or minus twice it; times `kontra`. */
   readonly score: number;
+  /** 2 after a Kontra, 4 after Kontra and Re (the `kontra` house rule); else 1. The score is multiplied, not the game's value. */
+  readonly kontra: 1 | 2 | 4;
   readonly matadors: { readonly with: boolean; readonly count: number } | null;
   readonly multiplier: number | null;
   readonly base: number | null;
@@ -378,12 +383,13 @@ export function skatResult(state: HandState): SkatResult | null {
   const skat = state.kitty ?? [];
   const tricks = tricksOf(state, declarer);
   const points = skatPointsIn(state.wonCards[declarer]) + skatPointsIn(skat);
-  const common = { declarer, declaration: d, bid: c.level, points, tricks, skat };
+  const kontra = c.doubling === 'redoubled' ? 4 : c.doubling === 'doubled' ? 2 : 1;
+  const common = { declarer, declaration: d, bid: c.level, points, tricks, skat, kontra } as const;
   if (d.game === 'null') {
     const value = nullValue(d);
     const overbid = value < c.level;
     const won = tricks === 0 && !overbid;
-    return { ...common, won, value, score: won ? value : -2 * value, matadors: null, multiplier: null, base: null, schneider: false, schwarz: false, overbid };
+    return { ...common, won, value, score: kontra * (won ? value : -2 * value), matadors: null, multiplier: null, base: null, schneider: false, schwarz: false, overbid };
   }
   const total = state.completedTricks.length;
   // Schneider and schwarz count for whichever side suffers them.
@@ -405,7 +411,32 @@ export function skatResult(state: HandState): SkatResult | null {
   if (overbid) value = base * Math.ceil(c.level / base);
   const made = points >= 61 && (!d.schneider || points >= 90) && (!d.schwarz || tricks === total);
   const won = made && !overbid;
-  return { ...common, won, value, score: won ? value : -2 * value, matadors: m, multiplier, base, schneider, schwarz, overbid };
+  return { ...common, won, value, score: kontra * (won ? value : -2 * value), matadors: m, multiplier, base, schneider, schwarz, overbid };
+}
+
+/**
+ * What the declarer undertook, beyond the game itself: no trick at all (a
+ * null), every trick (schwarz announced, or ouvert), 90 card points
+ * (schneider announced), or the plain 61.
+ */
+export type SkatUndertaking = 'noTrick' | 'everyTrick' | 'ninety' | 'sixtyOne';
+export const skatUndertaking = (d: Declaration): SkatUndertaking =>
+  d.game === 'null' ? 'noTrick' : d.schwarz || d.ouvert ? 'everyTrick' : d.schneider ? 'ninety' : 'sixtyOne';
+
+/**
+ * Is the game already lost by a trick, so that no card left can change what
+ * it scores? A null whose declarer has taken a trick, and a game with every
+ * trick announced whose declarer has lost one: the table stops there. (A
+ * game counted in card points is played out: schneider and schwarz, for
+ * either side, still change what it is worth.)
+ */
+export function skatSettled(state: Pick<HandState, 'contract' | 'completedTricks'>): boolean {
+  const c = state.contract;
+  if (!c?.declared) return false;
+  const aim = skatUndertaking(c.declared);
+  if (aim === 'noTrick') return state.completedTricks.some((t) => t.winner === c.declarer);
+  if (aim === 'everyTrick') return state.completedTricks.some((t) => t.winner !== c.declarer);
+  return false;
 }
 
 /** The card points taken in tricks so far: the declarer's, and the two defenders' together. The skat is not in either. */
@@ -497,6 +528,7 @@ export const skatScoring: ScoringStage = (acc, state) => {
         schneider: r.schneider,
         schwarz: r.schwarz,
         overbid: r.overbid,
+        ...(r.kontra > 1 ? { kontra: r.kontra } : {}),
         skatCards: r.skat,
         skatPoints: skatPointsIn(r.skat),
         points: scores[seat]!,
@@ -542,7 +574,8 @@ export function skatSeatReward(state: HandState, seat: SeatIndex): number {
     return ramsch.scores[seat]! - mean - POINT_WEIGHT * ramsch.points[seat]!;
   }
   const shade = r.declaration.game === 'null' ? -4 * r.tricks : POINT_WEIGHT * (r.points - 60);
-  const forDeclarer = r.score + shade;
+  // The doubling scales every outcome alike: the play is judged on the game itself.
+  const forDeclarer = r.score / r.kontra + shade;
   return seat === r.declarer ? forDeclarer : -forDeclarer;
 }
 

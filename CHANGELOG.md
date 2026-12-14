@@ -23,10 +23,16 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   Hand, schneider, schwarz and their announcements; Null is 23 / 35 / 46 / 59.
   Won, the declarer scores the value; lost, or worth less than the bid, twice
   the value is taken off. A match is twelve deals (six and nine are offered).
-  House rules, both off: **Ramsch** (a hand nobody bids on is played, jacks as
-  trumps, and whoever takes the most points pays) and **tournament scoring**
-  (+50 a won game, −50 a lost one, 40 to each defender). Not built: Kontra and
-  Re, Bock rounds, claiming the rest (`ROADMAP.md`).
+  A game a trick has already lost stops at that trick: a Null whose declarer
+  takes one, and a game with every trick announced (schwarz, ouvert) that
+  loses one (`GameDef.settledInPlay`); a game counted in card points is played
+  to the last card, since schneider still changes what it is worth.
+  House rules, all off: **Ramsch** (a hand nobody bids on is played, jacks as
+  trumps, and whoever takes the most points pays), **tournament scoring**
+  (+50 a won game, −50 a lost one, 40 to each defender) and **Kontra and Re**
+  (before the first card each defender in turn may double what the hand
+  scores, and the declarer may double it back; the game's value and the bid
+  are untouched). Not built: Bock rounds, claiming the rest (`ROADMAP.md`).
   - **The values are on the table, not in a rule page.** A bid is a promise
     about a number few new players can work out, so: the bid box says what
     each of your games is worth if won ("With 2. Worth if won: ♣ 36 · ♠ 33 ·
@@ -49,8 +55,11 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     seat that took it and nobody else, and a search deals the unseen cards
     with two left over); `AuctionProtocol.passedOutPlays`; `describeBid`
     takes the caller's own hand; a ranking whose trumps are not a suit
-    (`trumpWhenNoTrump`, the Grand's jacks). **Wire v15** (the two calls, the
-    declaration, the skat's owner): clients reload.
+    (`trumpWhenNoTrump`, the Grand's jacks); `GameDef.settledInPlay` (a hand
+    scored with cards still unplayed); `AuctionProtocol.challenge` with the
+    calls `double` and `redouble` and `challenge` on the phase (the answer is
+    `Contract.doubling`). **Wire v15** (the four calls, the declaration, the
+    skat's owner): clients reload.
   - **Bots.** The bid is the highest number at which a hand model fitted from
     play (`bench/skat-calibrate.ts`, two passes of 4,000 deals) still expects a
     profit over sixteen sampled skats; with the skat in hand the model picks
@@ -67,9 +76,35 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     (`lab/baselines/skat.json`): Random 7.1 % ± 1.9, Tactician 33.0 % ± 5.3,
     Forecaster 39.0 % ± 5.4 of hands against two Tacticians; the same winner on
     replay 68.3 % ± 8.4; biggest seat edge 2.4 %. Two bench-gate rows.
+    Kontra and Re (`bench/skat-kontra.ts`, `KONTRA_MODEL`): a defender
+    doubles a suit game its own ten cards give better than an even chance of
+    failing (a logistic fit on 17,432 defender hands; long trumps carry it),
+    and never a Grand or a Null, where one hand says too little; the declarer
+    answers Re on a game its model puts at 0.92 or better. Three Tacticians
+    with the rule on, 800 matches: Kontra in 312 of 8,730 games (3.6 %), the
+    declarer then lost 178 (57.1 % ± 5.5, against 17.9 % of all games); Re 33
+    times, won 21. With the rule off nothing moves (the Lab matches its
+    baseline, and the table's figures above are the same to the decimal).
+  - **Played through and put right** (the screens the first pass had not
+    reached: Null and Null Ouvert, Hand games with each announcement, Ramsch,
+    tournament scoring, the six looks, a table with friends, the guided
+    hand). The goal line named 61 card points for a game that had announced
+    schneider or schwarz: it now says 90, or "take every trick" (and the
+    summary's race and story follow, `skatUndertaking`). A beaten Null ran on
+    for up to nine dead tricks: it stops (above). After a long auction the
+    side board's list pushed the column into its tight mode, which hid the
+    whole board and left an empty frame: once the bidding is over the board
+    says how far each seat went, one line a seat ("held 22"), and the game
+    line stays whatever folds. The game picker's note is a line shorter, so
+    it sits better in the Berlin look. The e2e room
+    server seated three bots at a table for three, so a browser found Skat
+    (and Black Maria) full: it fills every seat but one
+    (`bin/e2e-room-server.ts`, and a spec in `e2e/remote.spec.ts`).
   - Tests: `tests/skat.test.ts` (the bidding, the skat, each ranking, values,
-    scoring, the house rules, the wire, determinization, the bots); the
-    all-games suites (push size, trajectories, catalog, e2e) take the game in.
+    scoring, where a lost game stops, Kontra and Re, the house rules, the
+    wire, determinization, the bots); `tests/ui/skatGoal.test.ts` (the goal
+    line at each level and for each announcement); the all-games suites (push
+    size, trajectories, catalog, e2e) take the game in.
 
 - **The cards in play are the largest thing on the table.** Asked for: "the
   cards should be 2-4x bigger". On a 1280 × 800 window a trick card was

@@ -194,10 +194,13 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   Also in v14, tables of three to six: a room may be created at another
   size (`seats`, below), where a seat index runs to 5 and the per-seat
   tuples are as long as the table.
-- **v15** — Skat (the twenty-first game): two `trumpCall` calls,
-  `{kind:'takeKitty'}` and `{kind:'declare', declaration}` (a `declaration`
-  is `{game, hand?, schneider?, schwarz?, ouvert?}`); `names: 'game'` on the
-  `trumpSelection` phase; an optional `declared` on the contract; and an
+- **v15** — Skat (the twenty-first game): four `trumpCall` calls,
+  `{kind:'takeKitty'}`, `{kind:'declare', declaration}` (a `declaration`
+  is `{game, hand?, schneider?, schwarz?, ouvert?}`) and, where a table
+  plays Kontra and Re, `{kind:'double'}` and `{kind:'redouble'}`;
+  `names: 'game'` and an optional `challenge` (the seats still to be asked
+  for a double) on the `trumpSelection` phase; a hand may reach `scoring`
+  with cards still in hand (a game a trick has already lost); an optional `declared` on the contract; and an
   optional `kittySeenBy` (a seat) on both views, with the `kitty` itself on
   the view of that seat alone. No v14 → v15 shim: a v14 client does not know
   the game, so it reloads.

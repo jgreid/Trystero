@@ -178,7 +178,7 @@ src/
 │                         must be beaten, the 11-10-4-3-2 count
 │   └── skat.ts         — Skat: three players, bid by value from 18, take the skat or play Hand, declare a
 │                         suit, Grand or Null (`names: 'game'`), 61 of 120 to win; a match is a number of
-│                         deals; house rules: Ramsch, tournament scoring
+│                         deals; house rules: Ramsch, tournament scoring, Kontra and Re
 ├── bots/                — six general strategies + Bridge-specific engines
 │   ├── index.ts         — BOTS registry
 │   ├── types.ts         — BotStrategy / BotContext

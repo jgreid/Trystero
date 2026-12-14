@@ -11,6 +11,7 @@ import { SUIT_SYM, rankLabel } from './cardLabels.js';
 import { penaltyOf } from './penalties.js';
 import { pitchBidLabel } from '../../modules/pitch.js';
 import { declarationName } from '../../modules/declaration.js';
+import { skatUndertaking } from '../../modules/skat.js';
 
 interface PitchFields { readonly made?: boolean; readonly high?: boolean; readonly low?: boolean; readonly jack?: boolean; readonly game?: boolean }
 const pitchPointNames = (f: PitchFields): readonly string[] =>
@@ -122,9 +123,19 @@ export function handStory(input: StoryInput): string | null {
       return `${poss(contract.declarer)} ${game} was beaten on trick ${first + 1}, forced to win it with the ${c ? cardText(c) : 'card'}.`;
     }
     const pts = b.declarerPoints ?? 0;
+    const aim = skatUndertaking(d);
+    if (aim === 'everyTrick' && !b.won) {
+      // Every trick was announced: the first one lost ended it.
+      const first = tricks.findIndex((t) => t.winner !== contract.declarer);
+      if (first >= 0) {
+        const c = winningCard(tricks[first]!);
+        return `${poss(contract.declarer)} ${game} was beaten on trick ${first + 1}: ${name(tricks[first]!.winner)} took it with the ${c ? cardText(c) : 'card'}.`;
+      }
+    }
+    if (aim === 'ninety' && !b.won && pts >= 61 && !b.overbid) return `${who} took ${pts} points, ${90 - pts} short of the schneider announced.`;
     if (b.won) return `${who} made ${game} with ${pts} of the 120 points${b.schwarz ? ', every trick: schwarz' : b.schneider ? ': schneider' : ''}.`;
     if (b.overbid && pts >= 61) return `${who} took ${pts} points, but the game was worth less than the bid of ${b.bid ?? contract.level}.`;
-    return `${who} lost ${game} with ${pts} points, ${61 - pts} short${b.schneider ? ': schneider' : ''}.`;
+    return `${who} lost ${game} with ${pts} points, ${(aim === 'ninety' ? 90 : 61) - pts} short${b.schneider && aim !== 'ninety' ? ': schneider' : ''}.`;
   }
 
   // Contract games: the trick that made or set it.

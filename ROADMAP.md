@@ -22,9 +22,10 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - **Pinochle:** the double-deck game (80 cards, twenty each, bids from 500)
   and three-handed Auction Pinochle with a widow; "pass with help" and other
   bidding conventions; throwing in a hand that could still make.
-- **Skat:** Kontra and Re, Bock rounds, and Ramsch's own variants (Schieberamsch,
-  a Grand Hand in place of it); claiming or conceding the rest; a Null that
-  is beaten is played out to the last card; four at a table with the dealer
+- **Skat:** Bock rounds, and Ramsch's own variants (Schieberamsch, a Grand
+  Hand in place of it); claiming or conceding the rest (schenken); Kontra's
+  table variants (until the defender's first card, barred after a pass at
+  18) and bots that double a Grand or a Null; four at a table with the dealer
   sitting out; a list scored over 36 or 48 deals; the German-suited pack.
 - **Pitch:** the off-jack and jokers (ten-point Pitch), cutthroat for three.
 - **Black Maria:** a match counted in deals, as the books end it, rather than

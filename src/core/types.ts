@@ -471,7 +471,11 @@ export type TrumpCall =
   /** Skat: the declarer picks up the kitty (and will discard as many cards) before announcing a game. */
   | { readonly kind: 'takeKitty' }
   /** Skat: the declarer announces the game (`Declaration`). */
-  | { readonly kind: 'declare'; readonly declaration: Declaration };
+  | { readonly kind: 'declare'; readonly declaration: Declaration }
+  /** The challenge after the game is announced (Skat's Kontra): a defender doubles what the hand scores. */
+  | { readonly kind: 'double' }
+  /** The declarer's answer to a double (Skat's Re): doubled again. */
+  | { readonly kind: 'redouble' };
 
 export type HandPhase =
   | { readonly kind: 'bidding'; readonly bidder: SeatIndex; readonly bids: BidsState; readonly hookForbidden: Bid | null }
@@ -518,6 +522,14 @@ export type HandPhase =
       readonly names?: 'direction' | 'game';
       /** The namer takes the kitty (the kitty exchange above) once it has named. */
       readonly kittyNext?: true;
+      /**
+       * The challenge (`AuctionProtocol.challenge`, Skat's Kontra and Re): the
+       * game is announced and, before the first lead, each defender in turn
+       * may `double` or `pass`; after a double the declarer may `redouble`
+       * or `pass`. Present: the challenge is on, and these are the seats
+       * still to be asked after `toAct`. `Contract.doubling` holds the answer.
+       */
+      readonly challenge?: readonly SeatIndex[];
     }
   | {
       /**
@@ -1052,6 +1064,12 @@ export interface AuctionProtocol {
    */
   readonly passedOutPlays?: (houseRules: HouseRules | undefined) => boolean;
   /**
+   * After the declarer names the game (`declarerDeclares`), may the defenders
+   * double it, and the declarer double back (Skat's Kontra and Re, a house
+   * rule)? The hand's score is then twice or four times what the game came to.
+   */
+  readonly challenge?: (houseRules: HouseRules | undefined) => boolean;
+  /**
    * A seat that takes no part in the play of `contract` (Five Hundred: the
    * partner of a misère bidder). The engine sets its cards aside when the
    * auction closes and marks it out of the hand (`seatsInPlay`).
@@ -1226,6 +1244,13 @@ export interface GameDef {
    * is scored as it stands and no card is played.
    */
   readonly settledBeforePlay?: (state: HandState) => boolean;
+  /**
+   * After a completed trick, is the hand decided beyond recall (Skat: a null
+   * whose declarer took a trick, an announced schwarz that lost one)? Then
+   * it is scored as it stands, with the cards still in hand unplayed. Asked
+   * with the trick already in `completedTricks` and `wonCards`.
+   */
+  readonly settledInPlay?: (state: HandState) => boolean;
   readonly legalMoves: LegalMoveRule;
   /**
    * A card whose lead names the suit the others must follow (Five Hundred's

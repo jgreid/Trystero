@@ -136,6 +136,10 @@ function trumpCallText(c: TrumpCall): string {
       return 'Pick up the skat';
     case 'declare':
       return `Play ${declarationName(c.declaration)}`;
+    case 'double':
+      return 'Kontra (double the score)';
+    case 'redouble':
+      return 'Re (double it again)';
   }
 }
 
@@ -255,7 +259,11 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
               ? [`name ${call.suit}`, `name ${SUIT_LETTER[call.suit]}`]
               : call.kind === 'orderUp'
                 ? ['order up', 'orderup', 'order']
-                : ['pass', 'p'],
+                : call.kind === 'double'
+                  ? ['kontra', 'double', 'x']
+                  : call.kind === 'redouble'
+                    ? ['re', 'redouble', 'xx']
+                    : ['pass', 'p'],
         move: { kind: 'trumpCall', seat, call },
       }));
     case 'passing':

@@ -10,13 +10,16 @@
 // rule page. A game that falls short of the bid can still be named (a
 // schneider may lift it), and says how far short it is.
 //
+// Under the `kontra` house rule the same panel then asks each defender for
+// Kontra and, after one, the declarer for Re.
+//
 // Rendered by TrumpPicker for a `names: 'game'` step; every control is one of
 // `legalTrumpCalls`.
 
 import { useMemo, useState } from 'react';
 import type { Card, Declaration, HandState, SeatIndex, TrumpCall } from '../../core/types.js';
 import { legalTrumpCalls, sameTrumpCall } from '../../modules/trumpSelection.js';
-import { DECLARED_GAMES } from '../../modules/declaration.js';
+import { DECLARED_GAMES, declarationName } from '../../modules/declaration.js';
 import { SKAT_BASE, declaredValue, matadors, skatGameMark } from '../../modules/skat.js';
 
 interface Props {
@@ -68,6 +71,40 @@ export default function SkatDeclare({ state, seat, onCall }: Props) {
   const sans = { fontFamily: 'Outfit, sans-serif' } as const;
   const bigBtn = 'inline-flex h-10 cursor-pointer items-center justify-center rounded-md border px-4 text-base font-semibold transition-colors hover:bg-(--t-gold) hover:text-[#0a0e1a]';
 
+  // The `kontra` house rule: the game is named, and before the first card a defender may double the score, and the declarer double it back.
+  if (state.phase.kind === 'trumpSelection' && state.phase.challenge !== undefined) {
+    const declarer = state.contract?.declarer === seat;
+    const game = state.contract?.declared ? declarationName(state.contract.declared) : 'the game';
+    const say: TrumpCall = declarer ? { kind: 'redouble' } : { kind: 'double' };
+    return (
+      <div
+        role="group"
+        aria-label={declarer ? 'Answer the Kontra' : 'Kontra, or pass'}
+        className="flex flex-col items-center gap-2 rounded-xl border px-3 py-3"
+        style={{ background: 'var(--t-panel)', borderColor: 'var(--t-border-mid)', boxShadow: '0 4px 12px rgba(0,0,0,0.35)' }}
+      >
+        <div className="text-center text-base font-semibold" style={{ color: gold, ...sans }}>
+          {declarer ? `Kontra! Your ${game} now scores double.` : `The game is ${game}. Will you beat it?`}
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button type="button" onClick={() => onCall({ kind: 'pass' })} className={bigBtn} style={{ background: 'var(--t-gold)', borderColor: 'var(--t-gold)', color: '#0a0e1a', ...sans }}>
+            {declarer ? 'Play on' : 'Pass'}
+          </button>
+          {isLegal(say) && (
+            <button type="button" onClick={() => onCall(say)} className={bigBtn} style={{ background: 'transparent', borderColor: 'var(--t-gold)', color: gold, ...sans }}>
+              {declarer ? 'Re (double again)' : 'Kontra (double the score)'}
+            </button>
+          )}
+        </div>
+        <div className="text-center text-sm leading-snug" style={{ maxWidth: '34rem', color: 'var(--t-text-2)', ...sans }}>
+          {declarer
+            ? 'Say Re only if you are still sure of the game: won or lost, it would then score four times over.'
+            : 'Kontra doubles whatever this hand scores, won or lost. Say it only when your cards will beat the game.'}
+        </div>
+      </div>
+    );
+  }
+
   const gameButton = (d: Declaration, label: string) => {
     const call: TrumpCall = { kind: 'declare', declaration: d };
     if (!isLegal(call)) return null;
@@ -81,7 +118,7 @@ export default function SkatDeclare({ state, seat, onCall }: Props) {
         type="button"
         onClick={() => onCall(call)}
         aria-label={`Play ${label}, worth ${value}${short ? `, ${bid - value} short of your bid` : ''}`}
-        className="flex cursor-pointer flex-col items-center rounded-md border px-2 py-1 transition-colors hover:bg-(--t-gold) hover:text-[#0a0e1a]"
+        className="flex cursor-pointer flex-col items-center rounded-md border px-1 py-1 transition-colors hover:bg-(--t-gold) hover:text-[#0a0e1a]"
         style={{ minWidth: '4.4rem', background: 'transparent', borderColor: short ? 'var(--t-border-soft)' : 'var(--t-gold)', color: short ? 'var(--t-text-3)' : gold }}
       >
         <span className="text-lg font-bold leading-tight" style={{ ...mono, ...(RED.has(d.game) && !short ? { color: 'var(--t-red)' } : {}) }}>
@@ -156,7 +193,7 @@ export default function SkatDeclare({ state, seat, onCall }: Props) {
           ? 'Pick it up to mend your hand, then lay any two cards away. Or leave it and play Hand: one step more for every game.'
           : hand && announce !== 'none'
             ? `Announced: ${ANNOUNCE.find((a) => a.id === announce)!.says}. Fall short and the game is lost.`
-            : `${run} A game is worth its suit (♦9 ♥10 ♠11 ♣12, Grand 24) times one more than that run. Take 61 of the 120 card points and score it; lose, or name less than your bid, and pay double.`}
+            : `${run} A game is worth its suit’s number times one more than that run. Take 61 of the 120 card points to win it; lose, or name less than your bid, and pay double.`}
       </div>
     </div>
   );
