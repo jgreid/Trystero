@@ -11,6 +11,23 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Tempo, the third thing a regular's name decides.** On lead, a regular
+  either forces the play or sits back: it draws trumps (any game with a trump
+  suit) or leads a spade under the queen while she is out (Hearts, and the
+  heaviest penalty card's suit in Black Maria), or it holds off. Like nerve
+  and aim it is drawn from the name, found out by playing and printed nowhere.
+  It only chooses among leads the expert's play-outs cannot tell from the best
+  one (within half a standard error at full tempo, `TEMPO_Z` in the new
+  bots/tempo.ts; the Forecaster's card search reads it), so it changes how a
+  seat plays and not how well: a table that forces leads a trump to 42 % of
+  the first four tricks of Whist and one that waits to 15 % (Five Hundred
+  38 % and 22 %; in Hearts a low spade while the queen is out, 30 % and
+  16 %), and a chair of either kind among even experts scored the
+  same on the same deals in Whist, Five Hundred, Euchre and Hearts
+  (`bench/tempo.ts`; figures in lab/bot-experiments.md). The Tactician and
+  the Bridge bots do not read it. Three bundle budgets rise by 0.3 KB for it
+  (index 69.6, bot worker 39.3, reference worker 45.3). Tests:
+  tests/tempo.test.ts.
 ## 4.3.2 — 2026-12-14
 
 Regulars with temperaments, bots that play the match, and a table that fits

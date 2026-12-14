@@ -21,9 +21,9 @@ function hash(name: string): number {
   return h >>> 0;
 }
 
-/** The temperament `name` plays with: its nerve, and its aim on the same five steps, drawn apart. */
+/** The temperament `name` plays with: its nerve, and its aim and its tempo on the same five steps, each drawn apart. */
 export function temperamentOf(name: string): Temperament {
   const h = hash(name);
   const steps = NERVE_LEVELS.length;
-  return { nerve: NERVE_LEVELS[h % steps]!, aim: NERVE_LEVELS[Math.floor(h / steps) % steps]! };
+  return { nerve: NERVE_LEVELS[h % steps]!, aim: NERVE_LEVELS[Math.floor(h / steps) % steps]!, tempo: NERVE_LEVELS[Math.floor(h / (steps * steps)) % steps]! };
 }
