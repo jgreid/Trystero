@@ -112,14 +112,19 @@ the step and the lattice (square frames, stepped plaques, condensed capitals).
    whatever height the header, the goal line and the hand leave. A dialog
    fits the window too: lay it out in columns or turn it into pages before
    letting it scroll.
-2. The cards are the biggest things on the screen, and the cards in play are
-   the biggest of them (2026-12-14): the trick is what everyone at the table
-   is looking at. Freed space goes to them and to type size, not to padding.
+2. The cards are the biggest things on the screen. The cards in play are a
+   size up from the hand, about a quarter larger (2026-12-14): the trick is
+   what everyone at the table is looking at, but at twice the hand's size it
+   stopped belonging to the same table. Freed space goes to the cards and to
+   type size, not to padding, and no further than that proportion.
 3. The seats stand in one row over the trick, and the trick is one row under
    them in the same order, the player's own card set lower than the rest.
    Seats either side of the trick took two thirds of the felt's width and
-   left the cards a third. (Bridge's dummy at a side seat keeps its side of
-   the felt: thirteen cards need the height.)
+   left the cards a third. A hand laid open (Bridge's dummy) is cards too,
+   and lies where it lies at a table: a row of fans along the top when it
+   is across from the player, columns of overlapping cards down its side of
+   the felt when it is at the left or the right. The seats and the trick
+   do not change their grammar for it.
 4. A decision (a bid, a call, naming trump) takes the stage: it sits where the
    trick would be, as wide and as short as it can be. Whatever is being
    decided gets the space (a pass or a discard is chosen from large cards, a
