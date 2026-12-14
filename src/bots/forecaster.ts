@@ -34,6 +34,7 @@ import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { terminalReward } from './reward.js';
 import { misereCard, prepareBotKits, searchDiscard } from './botKits.js';
+import { tempoLead, type LeadReading } from './tempo.js';
 import { moonThreshold, shooterCard, shooterPass } from './moon.js';
 import { avoidancePenalty, tacticianBid, tacticianCall, tacticianPass, tacticianPlayoutCard, tacticianStandingCard, tacticianTrumpCall } from './tactician.js';
 
@@ -181,8 +182,8 @@ function forecasterChooseCard(ctx: BotContext): Card {
     }
   }
 
-  let best = anchor;
-  let bestGain = 0;
+  let best: LeadReading = { card: anchor, mean: 0, se: 0 };
+  const readings: LeadReading[] = [best];
   for (const card of legal) {
     if (card.id === anchor.id) continue;
     let n = 0;
@@ -201,12 +202,12 @@ function forecasterChooseCard(ctx: BotContext): Card {
     if (n < 4) continue;
     const mean = sum / n;
     const se = Math.sqrt(Math.max(0, sumSq / n - mean * mean) / (n - 1));
-    if (mean > bestGain && mean > ANCHOR_Z * se) {
-      best = card;
-      bestGain = mean;
-    }
+    readings.push({ card, mean, se });
+    if (mean > best.mean && mean > ANCHOR_Z * se) best = { card, mean, se };
   }
-  return best;
+  // Tempo: on lead, a seat that forces the play (or sits back) takes the lead
+  // of its kind when the play-outs cannot tell it from the best one.
+  return tempoLead(def, state, seat, ctx.temperament?.tempo ?? 0, best, readings);
 }
 
 // ─── Auction call by play-out (Pitch) ───────────────────────────────────────

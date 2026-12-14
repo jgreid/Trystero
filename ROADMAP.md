@@ -53,14 +53,15 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   beginner's mistakes; the Tactician was not made better. Still open: in
   Wizard the Novice outscores it, and in Ninety-Nine it is not shown to be
   ahead. The expert (Forecaster) is the bot tables seat and beats both.
-- **Temperament is two dials in two games.** A regular's name draws its
-  nerve (`bots/temperament.ts`), at a table alone and at a friends' table
-  alike, and it shades the planned moon in Hearts (`bots/moon.ts`) and the
-  misère bid in Five Hundred (`MISERE_NERVE`); it is found out by playing and
-  is not printed anywhere. Its aim (how much the seat that is winning
-  counts for) is drawn the same way and read in Hearts alone. Next: the Bridge
-  personas read off the same dials, aim in the other games, and the third
-  dial (tempo). A stand-in for a player who is away
+- **Temperament is three dials, two of them in two games.** A regular's name
+  draws its nerve, aim and tempo (`bots/temperament.ts`), at a table alone and
+  at a friends' table alike; none is printed anywhere. Nerve shades the
+  planned moon in Hearts (`bots/moon.ts`) and the misère bid in Five Hundred
+  (`MISERE_NERVE`); aim (how much the seat that is winning counts for) is
+  read in Hearts alone; tempo (forcing leads or waiting ones, `bots/tempo.ts`)
+  is read by the expert's card search in every game but Bridge. Next: the
+  Bridge personas read off the same dials, nerve and aim in the other games,
+  tempo for the Tactician. A stand-in for a player who is away
   plays the even temperament.
 - **Five Hundred: the misère bidder judges a hand by a count of dangerous
   cards** (`MISERE_MAKE`), which cannot tell a hand with a long safe suit

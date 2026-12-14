@@ -50,6 +50,13 @@ export interface Temperament {
    * Hearts, how much it matters who the points land on.
    */
   readonly aim?: number;
+  /**
+   * Tempo: −1 sits back and lets the others commit, +1 forces the play. Read
+   * where the search bot leads (bots/tempo.ts): among leads its play-outs
+   * cannot tell apart, whether it draws trumps or flushes the big penalty
+   * card, or waits.
+   */
+  readonly tempo?: number;
 }
 
 /** `bot` playing with `temperament`: the same skill, another disposition. */

@@ -200,7 +200,7 @@ src/
 │   ├── fiveHundredBidder.ts — Five Hundred bidding by expected score, and the kitty discard
 │   ├── misereDefence.ts — a Five Hundred misère worked out, by its defenders and its declarer: sampled deals, each solved face up
 │   ├── misereSolver.ts  — the exact misère solver (can the defenders force a trick on the declarer?)
-│   ├── temperament.ts   — a regular's temperament, drawn from its name (nerve); found out by playing, shown nowhere
+│   ├── temperament.ts   — a regular's temperament, drawn from its name (nerve, aim, tempo); found out by playing, shown nowhere
 │   ├── regulars.ts      — the pool of names the bots are drawn from, and the regular a server's bot id draws
 │   ├── fiveHundredModel.ts  — its trick model, fitted by bench/five-hundred-calibrate.ts
 │   ├── bidWhistBot.ts   — Bid Whist: the bid from a fitted books model (bench/bid-whist-calibrate.ts), the
