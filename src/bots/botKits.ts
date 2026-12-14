@@ -41,6 +41,7 @@ import type * as BidWhist from './bidWhistBot.js';
 import type * as Pinochle from './pinochleBot.js';
 import type * as Rook from './rookBot.js';
 import type * as Skat from './skatBot.js';
+import type * as Orders from './mutedHornBot.js';
 
 interface Kits {
   readonly bridgeBidding: typeof BridgeBidding;
@@ -51,6 +52,7 @@ interface Kits {
   readonly pinochle: typeof Pinochle;
   readonly rook: typeof Rook;
   readonly skat: typeof Skat;
+  readonly orders: typeof Orders;
 }
 
 export type BotKitName = keyof Kits;
@@ -64,9 +66,10 @@ const IMPORTERS: { readonly [K in BotKitName]: () => Promise<Kits[K]> } = {
   pinochle: () => import('./pinochleBot.js'),
   rook: () => import('./rookBot.js'),
   skat: () => import('./skatBot.js'),
+  orders: () => import('./mutedHornBot.js'),
 };
 
-export const BOT_KIT_NAMES: readonly BotKitName[] = ['bridgeBidding', 'fiveHundred', 'bidByDiscard', 'pitch', 'bidWhist', 'pinochle', 'rook', 'skat'];
+export const BOT_KIT_NAMES: readonly BotKitName[] = ['bridgeBidding', 'fiveHundred', 'bidByDiscard', 'pitch', 'bidWhist', 'pinochle', 'rook', 'skat', 'orders'];
 
 const loaded: { -readonly [K in BotKitName]?: Kits[K] } = {};
 const pending: { -readonly [K in BotKitName]?: Promise<Kits[K]> } = {};
@@ -81,6 +84,8 @@ export function botKitsFor(def: GameDef): readonly BotKitName[] {
       style === 'fiveHundred' ? 'fiveHundred' : style === 'pitch' ? 'pitch' : style === 'bidWhist' ? 'bidWhist' : style === 'pinochle' ? 'pinochle' : style === 'rook' ? 'rook' : style === 'skat' ? 'skat' : 'bridgeBidding',
     );
   }
+  // A co-operative game's orders (The Muted Horn): the card, the claim and the postcard.
+  if (def.coop) kits.push('orders');
   if (def.passing?.bidOf !== undefined || def.botHints.tacticianStyle === 'exactBid') kits.push('bidByDiscard');
   return kits;
 }
@@ -313,6 +318,30 @@ export function skatTrumpCall(ctx: BotContext): TrumpCall {
 /** Skat's card: the kit's, or the first legal card while it loads. */
 export function skatCard(ctx: BotContext, legal: readonly Card[]): Card {
   return botKit('skat')?.skatCard(ctx, legal) ?? legal[0]!;
+}
+
+/**
+ * A co-operative game's card. `samples` > 0 searches (Forecaster, Strategist);
+ * 0 plays the rules (Tactician). The first legal card while the kit loads.
+ */
+export function ordersPlay(ctx: BotContext, legal: readonly Card[], samples = 0): Card {
+  const kit = botKit('orders');
+  if (!kit) return legal[0]!;
+  return samples > 0 ? kit.searchCard(ctx, legal, samples) : kit.ordersCard(ctx, legal);
+}
+
+/** A co-operative game's claim: the kit's, or the first legal one while it loads. */
+export function ordersTake(ctx: BotContext, samples = 0): { readonly task: number; readonly value?: number } {
+  const kit = botKit('orders');
+  const claim = kit ? (samples > 0 ? kit.searchClaim(ctx, samples) : kit.ordersClaim(ctx.def, ctx.state, ctx.seat)) : null;
+  const first = claim ?? ctx.def.coop?.claims(ctx.state, ctx.seat)[0];
+  if (!first) throw new Error('ordersTake: nothing this seat may claim');
+  return first;
+}
+
+/** A co-operative game's signal: the kit's, or none while it loads. */
+export function ordersPostcard(ctx: BotContext): Card | null {
+  return botKit('orders')?.ordersSignal(ctx.def, ctx.state, ctx.seat) ?? null;
 }
 
 /** Bid-by-discard: the heuristic discard (Tactician, Specialist). */

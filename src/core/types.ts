@@ -16,10 +16,12 @@
  * Standard suits plus the specials: Wizard's two (always-win / always-lose)
  * and Five Hundred's joker. The joker is NOT an `isSpecialCard`: it has no
  * Wizard lead semantics, and a def's `ranking` gives it an effective suit
- * (Five Hundred: the trump suit, or its own suit in no-trumps).
+ * (Five Hundred: the trump suit, or its own suit in no-trumps). The Muted
+ * Horn's `horn` is an ordinary fifth suit of four cards (ranks 1 to 4) that is
+ * always trump: it follows and wins like any suit, with no special lead rule.
  */
 export type StandardSuit = 'clubs' | 'diamonds' | 'hearts' | 'spades';
-export type SpecialSuit = 'wizard' | 'jester' | 'joker';
+export type SpecialSuit = 'wizard' | 'jester' | 'joker' | 'horn';
 export type Suit = StandardSuit | SpecialSuit;
 
 export const STANDARD_SUITS = ['clubs', 'diamonds', 'hearts', 'spades'] as const satisfies readonly StandardSuit[];
@@ -457,6 +459,127 @@ export const teamOf = (partnerships: Partnerships, seat: SeatIndex): 0 | 1 =>
 export const fallbackBid = (hookForbidden: number | null): number =>
   hookForbidden === 0 ? 1 : 0;
 
+
+// ─── Co-operative play: tasks and signals ───────────────────────────────────
+//
+// A co-operative game (The Muted Horn) is won or lost by the whole table. The
+// hand carries a list of TASKS (what must happen), who owns each, and the
+// SIGNALS seats have sent: the one piece of talk the rules allow. All of it is
+// public. The def's `CoopProtocol` says what the tasks are and judges them;
+// the engine runs the briefing (claims, then signals) and ends the hand the
+// moment the tasks are settled.
+
+/** Where a task must fall among the deliveries: first of all, last of all, or in numbered order. */
+export type TaskMark = 'first' | 'last' | number;
+
+export interface Task {
+  /** The def's own word for the task ('letter', 'lieLow', 'count', 'handDelivery'); the engine never reads it. */
+  readonly kind: string;
+  /** The card the task names, when it names one. */
+  readonly card?: Card;
+  readonly mark?: TaskMark;
+  /** The seat that must do it: set at the deal, or by a claim; null for a task the whole table carries. */
+  readonly owner: SeatIndex | null;
+  /** Taken in the briefing's claim step (false: dealt with its owner, or to the table). */
+  readonly claimable: boolean;
+  /** A number the owner named with the claim (the count: tricks to win exactly). */
+  readonly value?: number;
+  readonly status: 'open' | 'done' | 'failed';
+  /** The trick (0-based) that settled it. */
+  readonly settledAt?: number;
+}
+
+/** Where a shown card stood in its suit in the sender's hand: the highest, the lowest, the only one, or none of those. */
+export type SignalTag = 'highest' | 'lowest' | 'only' | 'middle';
+
+/** What a signal says about its card, beyond showing it: the def decides which (`CoopProtocol.signalSays`). */
+export interface SignalSays {
+  readonly tag?: SignalTag;
+  /** Cards of the shown card's suit in the hand when it was sent, the shown card included. */
+  readonly count?: number;
+}
+
+/** A claim in a co-operative briefing: the task taken, and the number named with it. */
+export interface Claim {
+  readonly task: number;
+  readonly value?: number;
+}
+
+/** A signal: a card shown from the hand, and what the rules had it say about that card. */
+export interface Signal extends SignalSays {
+  readonly card: Card;
+  /** Cards the seat had already played when it sent the signal, so a reader can tell what it has played since. */
+  readonly played: number;
+}
+
+export interface CoopState {
+  readonly tasks: readonly Task[];
+  /** Every signal each seat has sent this hand, oldest first. */
+  readonly signals: SeatTuple<readonly Signal[]>;
+  /** Signals each seat may still send. */
+  readonly signalsLeft: SeatTuple<number>;
+  /** When the table shares its signals: how many are left between everyone. Absent: only the per-seat limit. */
+  readonly signalPool?: number;
+  /** What a signal says this hand, for the table to show: the card's standing in its suit, the count of the suit, or the card alone. */
+  readonly signalKind?: 'tag' | 'count' | 'card';
+  /** Cards dealt to nobody and turned face up (the dead letter at a table of three). */
+  readonly aside?: readonly Card[];
+  readonly result: 'open' | 'won' | 'lost';
+  /** The def's label for what is being played (the lot number), for the table and the record. */
+  readonly stage?: number;
+}
+
+/**
+ * How a def runs a co-operative hand. `initialHandState` deals the tasks
+ * (`InitialHandState.coop`) and opens in the `briefing` phase.
+ */
+export interface CoopProtocol {
+  /**
+   * Every claim `seat` may make now: a task still open (its index in
+   * `coop.tasks`), with each number it may name when the task asks for one.
+   * Empty: the seat has nothing it may take, and the claim round passes it by.
+   */
+  readonly claims: (state: HandState, seat: SeatIndex) => readonly Claim[];
+  /** The cards `seat` may show as a signal now (never a trump, in The Muted Horn). */
+  readonly signalable: (state: HandState, seat: SeatIndex) => readonly Card[];
+  /** What a signal showing `card` says about it now (true by construction: the engine stamps it). Absent: the card alone. */
+  readonly signalSays?: (state: HandState, seat: SeatIndex, card: Card) => SignalSays;
+  /**
+   * The tasks after a claim round or a completed trick: each one open, done or
+   * failed, and the hand's result. Called by the engine with the trick
+   * already in `completedTricks`; when the last card has been played it must
+   * answer 'won' or 'lost'.
+   */
+  readonly judge: (state: HandState) => CoopState;
+  /** What is being played, for the table to read out before the hand: the stage's name, its story, and any rule it changes. */
+  readonly brief?: (state: HandState) => readonly string[];
+  /**
+   * A game played as a run of numbered stages (The Muted Horn's lots): how
+   * many there are, and the match accumulator that starts a match at one of
+   * them (`makeMatch({aux})`), so a table can pick up where it left off.
+   */
+  readonly stages?: { readonly count: number; readonly startAt: (stage: number) => MatchAux };
+}
+
+/** Cards of `card`'s suit in `hand`, by the ranking in force (what a signal's count says). */
+export const signalCount = (hand: readonly Card[], card: Card, ranking: CardRanking, trump: Suit | null): number =>
+  hand.filter((c) => ranking.effectiveSuit(c, trump) === ranking.effectiveSuit(card, trump)).length;
+
+/** Where `card` stands in its suit in `hand`, by the ranking in force (what a signal's tag says). */
+export function signalTag(hand: readonly Card[], card: Card, ranking: CardRanking, trump: Suit | null): SignalTag {
+  const suit = ranking.effectiveSuit(card, trump);
+  const mine = ranking.rankValue(card, trump);
+  const others = hand.filter((c) => c.id !== card.id && ranking.effectiveSuit(c, trump) === suit).map((c) => ranking.rankValue(c, trump));
+  if (others.length === 0) return 'only';
+  if (others.every((v) => v < mine)) return 'highest';
+  if (others.every((v) => v > mine)) return 'lowest';
+  return 'middle';
+}
+
+/** May `seat` send a signal now, by its own allowance and the table's shared pool? */
+export const maySignal = (coop: CoopState, seat: SeatIndex): boolean =>
+  coop.result === 'open' && (coop.signalsLeft[seat] ?? 0) > 0 && (coop.signalPool === undefined || coop.signalPool > 0);
+
 // ─── Hand phase (discriminated union) ───────────────────────────────────────
 
 /**
@@ -554,6 +677,18 @@ export type HandPhase =
       readonly consecutivePasses: number;
     }
   | { readonly kind: 'passing'; readonly pass: PassingState }
+  | {
+      /**
+       * A co-operative hand's briefing, before the first lead (`CoopProtocol`).
+       * `claim`: seats take the open tasks one at a time, in turn. `signal`:
+       * each seat in turn sends a signal or holds it for later (`left` seats
+       * still to answer). Fully public.
+       */
+      readonly kind: 'briefing';
+      readonly step: 'claim' | 'signal';
+      readonly toAct: SeatIndex;
+      readonly left: number;
+    }
   | { readonly kind: 'playing'; readonly trick: ActiveTrick; readonly currentPlayer: SeatIndex; readonly tricksPlayed: number }
   | { readonly kind: 'scoring'; readonly result: HandScoreResult };
 
@@ -709,6 +844,8 @@ export interface HandState {
    * leaves hidden but determinization honours.
    */
   readonly melds?: SeatTuple<MeldShow>;
+  /** A co-operative hand's tasks, signals and result (`GameDef.coop`). Public. */
+  readonly coop?: CoopState;
 }
 
 /**
@@ -831,7 +968,15 @@ export type Move =
       readonly card: Card;
       /** A lead that names the suit to follow (`GameDef.namedLead`); absent, the engine takes the def's first choice. */
       readonly named?: Suit;
-    };
+    }
+  /** Co-operative briefing: take task `task` (its index in `coop.tasks`), naming `value` when the task asks for a number. */
+  | { readonly kind: 'claim'; readonly seat: SeatIndex; readonly task: number; readonly value?: number }
+  /**
+   * Co-operative play: show `card` as a signal. In the briefing's signal step
+   * the seat on turn answers with a card or with null (hold it for later);
+   * during play a seat may send one on its own turn, before it plays.
+   */
+  | { readonly kind: 'signal'; readonly seat: SeatIndex; readonly card: Card | null };
 
 // ─── Score results ──────────────────────────────────────────────────────────
 
@@ -881,6 +1026,8 @@ export interface InitialHandState {
   readonly houseRules?: HouseRules;
   /** The match scores going into the hand, for a def whose bots bid by them (`HandState.standing`). */
   readonly standing?: MatchStanding;
+  /** A co-operative hand's tasks and signal allowances (`HandState.coop`). */
+  readonly coop?: CoopState;
 }
 
 /** Where the match stood when a hand was dealt: public, like the scoreboard. */
@@ -985,6 +1132,7 @@ export interface PassingProtocol {
 /** The auction phase, named for protocol signatures. */
 export type AuctionPhase = Extract<HandPhase, { kind: 'auction' }>;
 export type TrumpSelectionPhase = Extract<HandPhase, { kind: 'trumpSelection' }>;
+export type BriefingPhase = Extract<HandPhase, { kind: 'briefing' }>;
 
 /**
  * Multi-round auction protocol (Bridge). Mirrors the optional `bidding?`/
@@ -1243,7 +1391,26 @@ export interface GameDef {
     readonly fieldSize?: number;
   };
 
+  /**
+   * Put the shuffled pack in order before the deal, when a rule needs a card
+   * kept in or out of the hands (The Muted Horn at a table of three: the one
+   * card left over is never a Horn). Must return the same cards. Absent: the
+   * pack is dealt as shuffled.
+   */
+  readonly arrangeDeck?: (deck: readonly Card[], dealt: number) => readonly Card[];
   readonly initialHandState: (ctx: DealContext) => InitialHandState;
+  /**
+   * A co-operative game: the table wins or loses each hand together
+   * (`CoopProtocol`). The hand opens in the `briefing` phase, carries its
+   * tasks on `HandState.coop`, and ends as soon as they are settled.
+   */
+  readonly coop?: CoopProtocol;
+  /**
+   * The match's cross-hand accumulator before the first hand, for a def whose
+   * first deal reads it (The Muted Horn: which lot the table starts on).
+   * `makeMatch` takes a caller's own in its place.
+   */
+  readonly initialAux?: MatchAux;
   /**
    * The kitty's cards count in the scoring (Skat: the skat's card points are
    * the declarer's), so a sampled world must hold them: determinization puts

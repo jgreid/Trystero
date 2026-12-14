@@ -86,7 +86,7 @@ rooms for local `wrangler dev`; a deployment never sets it.
 
 ## Versioning
 
-`WIRE_VERSION = 16`. Both parties exchange it in the first message of a
+`WIRE_VERSION = 17`. Both parties exchange it in the first message of a
 session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
 `ServerWelcome`). Mismatch → the server answers `error wire-version-mismatch`
 (both `WsServer` and the Worker, which then closes `1003`), and the browser
@@ -214,6 +214,14 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   every game with a kitty) and not to the declarer as such, so a declarer
   who plays from the hand as dealt is never sent it. No v15 → v16 shim: a
   v15 client does not know the game, so it reloads.
+- **v17** — co-operative play (The Muted Horn): the `mutedHorn` game id; a
+  fifth suit, `horn`; a hand phase `briefing` (`step` `claim` or `signal`,
+  `toAct`, `left`); two moves, `claim` (`seat`, `task`, optional `value`) and
+  `signal` (`seat`, `card` or `null` to hold it; also legal on the seat's own
+  turn in `playing`); and `coop` on both views: the tasks and their owners,
+  the signals sent, signals left, cards set aside, the result. All of `coop`
+  is public; hands are projected as before. No v16 → v17 shim: a v16 client
+  does not know the phase, so it reloads.
 
 ## Schema validation
 

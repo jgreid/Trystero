@@ -14,12 +14,14 @@
 import { rankingOf } from './types.js';
 import type { StandardSuit } from './types.js';
 import type {
+  MatchAux,
   MatchShape,
   AuctionPhase,
   Call,
   Card,
   CompletedTrick,
   Contract,
+  CoopState,
   GameDef,
   HandPhase,
   HandScoreResult,
@@ -34,12 +36,14 @@ import type {
   PRNG,
   Play,
   SeatedCall,
+  Signal,
   SeatIndex,
   SeatTuple,
+  Task,
   TrumpCall,
   Suit,
 } from './types.js';
-import { InvalidMoveError, auctionPairs, chairCount, fillSeats, isSpecialCard, mapSeats, playingSeats, seatAfter, setSeat, teamOf } from './types.js';
+import { InvalidMoveError, auctionPairs, chairCount, fillSeats, isSpecialCard, mapSeats, maySignal, playingSeats, seatAfter, setSeat, teamOf } from './types.js';
 
 /** Every chair of the table a tuple describes. */
 const seatsOf = (t: { readonly length: number }): readonly SeatIndex[] => Array.from({ length: t.length }, (_, i) => i as SeatIndex);
@@ -53,8 +57,9 @@ import { canonicalDeclaration, isSuitGame } from '../modules/declaration.js';
 
 export function makeMatch(
   def: GameDef,
-  options?: { targetScore?: number; houseRules?: Readonly<Record<string, boolean>> },
+  options?: { targetScore?: number; houseRules?: Readonly<Record<string, boolean>>; aux?: MatchAux },
 ): MatchState {
+  const aux = options?.aux ?? def.initialAux;
   return {
     defId: def.id,
     targetScore: options?.targetScore ?? def.defaultTargetScore,
@@ -63,6 +68,7 @@ export function makeMatch(
     dealer: 0,
     winners: null,
     ...(def.houseRules && def.houseRules.length > 0 ? { houseRules: resolveHouseRules(def, options?.houseRules) } : {}),
+    ...(aux !== undefined ? { aux } : {}),
   };
 }
 
@@ -123,11 +129,12 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     while (!inPlay[dealer]) dealer = seatAfter(dealer, N);
   }
 
-  const deck = shuffle(buildDeck(def.deck), rng);
+  const total = sizes.reduce((a, b) => a + b, 0);
+  const shuffled = shuffle(buildDeck(def.deck), rng);
+  const deck = def.arrangeDeck ? def.arrangeDeck(shuffled, total) : shuffled;
   const hands: SeatTuple<Card[]> = fillSeats(N, () => []);
   // Round-robin from seat 0, skipping a seat once it holds its share. With
   // equal shares this is card i → seat i % 4, exactly as before.
-  const total = sizes.reduce((a, b) => a + b, 0);
   let dealt = 0;
   for (let i = 0; dealt < total; i++) {
     const seat = (i % N) as SeatIndex;
@@ -192,7 +199,7 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
 
   assertHookRuleInvariant(def, dealer, phase);
 
-  return {
+  const state: HandState = {
     handNumber,
     dealer,
     hands,
@@ -217,7 +224,12 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     ...(initial.houseRules !== undefined ? { houseRules: initial.houseRules } : {}),
     // The match standing only for a def whose bots bid by it.
     ...(initial.standing !== undefined ? { standing: initial.standing } : {}),
+    // Tasks and signal allowances only for a co-operative def.
+    ...(initial.coop !== undefined ? { coop: initial.coop } : {}),
   };
+  // A briefing opens on the first step that has something to do (a lot whose
+  // tasks are all dealt with their owners has nothing to claim).
+  return state.phase.kind === 'briefing' ? openBriefing(def, state) : state;
 }
 
 /**
@@ -261,7 +273,130 @@ export function applyMove(def: GameDef, state: HandState, move: Move): HandState
       return applyPassSelect(def, state, move);
     case 'play':
       return applyPlay(def, state, move);
+    case 'claim':
+      return applyClaim(def, state, move);
+    case 'signal':
+      return applySignal(def, state, move);
   }
+}
+
+// ─── Co-operative briefing: claims and signals ──────────────────────────────
+
+const unclaimed = (coop: CoopState): number => coop.tasks.filter((t) => t.claimable && t.owner === null && t.status === 'open').length;
+
+/** The seat a co-operative hand turns on: the def's first leader (The Muted Horn's Postmaster). */
+function coopLeader(def: GameDef, state: HandState): SeatIndex {
+  return holdingLeader(state.hands, def.firstLeader({ hands: state.hands, dealer: state.dealer, contract: null }));
+}
+
+/** Open the briefing at its claim step, or pass straight on when no task is there to claim. */
+function openBriefing(def: GameDef, state: HandState): HandState {
+  if (!def.coop || !state.coop) throw new Error(`briefing: ${def.id} has no co-operative protocol or dealt no tasks`);
+  return claimTurn(def, state, coopLeader(def, state));
+}
+
+/** The claim round at `seat`, passing over a seat that may take nothing; on to the signals when nobody may. */
+function claimTurn(def: GameDef, state: HandState, seat: SeatIndex): HandState {
+  const open = state.coop ? unclaimed(state.coop) : 0;
+  if (open > 0) {
+    let s = seat;
+    for (let k = 0; k < state.hands.length; k++) {
+      if (state.hands[s].length > 0 && def.coop!.claims(state, s).length > 0) {
+        return { ...state, phase: { kind: 'briefing', step: 'claim', toAct: s, left: open } };
+      }
+      s = seatAfter(s, state.hands.length);
+    }
+  }
+  return afterClaims(def, state);
+}
+
+/** Every task is taken: judge once (a claim can already settle a task), then the signal round. */
+function afterClaims(def: GameDef, state: HandState): HandState {
+  const coop = def.coop!.judge(state);
+  const judged: HandState = { ...state, coop };
+  if (coop.result !== 'open') return scoreNow(def, judged);
+  const seats = seatsOf(state.hands).filter((s) => state.hands[s].length > 0).length;
+  return signalTurn(def, judged, coopLeader(def, judged), seats);
+}
+
+/** The signal round at `seat` with `left` seats still to answer, passing over a seat with nothing to send. */
+function signalTurn(def: GameDef, state: HandState, seat: SeatIndex, left: number): HandState {
+  let s = seat;
+  let n = left;
+  while (n > 0) {
+    if (state.coop && maySignal(state.coop, s) && def.coop!.signalable(state, s).length > 0) {
+      return { ...state, phase: { kind: 'briefing', step: 'signal', toAct: s, left: n } };
+    }
+    n--;
+    if (n > 0) s = nextHolding(s, (x) => state.hands[x].length > 0, state.hands.length);
+  }
+  return startPlaying(def, state);
+}
+
+/** Score a hand as it stands (a co-operative hand whose tasks are settled). */
+function scoreNow(def: GameDef, state: HandState): HandState {
+  const preScoring: HandState = { ...state, phase: { kind: 'scoring', result: ZERO_SCORE_RESULT } };
+  return { ...preScoring, phase: { kind: 'scoring', result: def.scoring(preScoring) } };
+}
+
+function applyClaim(def: GameDef, state: HandState, move: { seat: SeatIndex; task: number; value?: number }): HandState {
+  const asMove = { kind: 'claim', ...move } as Move;
+  const phase = state.phase;
+  if (phase.kind !== 'briefing' || phase.step !== 'claim' || !def.coop || !state.coop) {
+    throw new InvalidMoveError(`claim: phase is ${phase.kind}, not the briefing's claim step`, asMove);
+  }
+  if (phase.toAct !== move.seat) throw new InvalidMoveError(`claim: out of turn (expected ${phase.toAct})`, asMove);
+  const task = Number.isInteger(move.task) ? state.coop.tasks[move.task] : undefined;
+  if (!task || !task.claimable || task.owner !== null || task.status !== 'open') {
+    throw new InvalidMoveError(`claim: task ${move.task} is not open to claim`, asMove);
+  }
+  if (!def.coop.claims(state, move.seat).some((c) => c.task === move.task && c.value === move.value)) {
+    throw new InvalidMoveError(`claim: seat ${move.seat} may not take task ${move.task}${move.value !== undefined ? ` with ${move.value}` : ''}`, asMove);
+  }
+  const taken: Task = { ...task, owner: move.seat, ...(move.value !== undefined ? { value: move.value } : {}) };
+  const coop: CoopState = { ...state.coop, tasks: state.coop.tasks.map((t, i) => (i === move.task ? taken : t)) };
+  return claimTurn(def, { ...state, coop }, seatAfter(move.seat, state.hands.length));
+}
+
+function applySignal(def: GameDef, state: HandState, move: { seat: SeatIndex; card: Card | null }): HandState {
+  const asMove = { kind: 'signal', ...move } as Move;
+  const phase = state.phase;
+  if (!def.coop || !state.coop) throw new InvalidMoveError('signal: not a co-operative hand', asMove);
+  const briefing = phase.kind === 'briefing' && phase.step === 'signal';
+  if (!briefing && phase.kind !== 'playing') {
+    throw new InvalidMoveError(`signal: phase is ${phase.kind}`, asMove);
+  }
+  const onTurn = phase.kind === 'briefing' ? phase.toAct : phase.kind === 'playing' ? phase.currentPlayer : null;
+  if (onTurn !== move.seat) throw new InvalidMoveError(`signal: out of turn (expected ${String(onTurn)})`, asMove);
+  const pass = (after: HandState): HandState =>
+    phase.kind === 'briefing'
+      ? signalTurn(def, after, phase.left > 1 ? nextHolding(move.seat, (x) => state.hands[x].length > 0, state.hands.length) : move.seat, phase.left - 1)
+      : after;
+  if (move.card === null) {
+    if (!briefing) throw new InvalidMoveError('signal: nothing to hold back during play', asMove);
+    return pass(state);
+  }
+  if (!maySignal(state.coop, move.seat)) throw new InvalidMoveError('signal: no signal left to send', asMove);
+  // The engine's own card object, as in applyPlay: never the client's.
+  const card = def.coop.signalable(state, move.seat).find((c) => c.id === move.card!.id);
+  if (card === undefined) throw new InvalidMoveError(`signal: ${move.card.id} may not be shown`, asMove);
+  const says = def.coop.signalSays?.(state, move.seat, card) ?? {};
+  const played =
+    state.completedTricks.reduce((n, t) => n + t.plays.filter((p) => p.seat === move.seat).length, 0) +
+    (phase.kind === 'playing' ? phase.trick.plays.filter((p) => p.seat === move.seat).length : 0);
+  const signal: Signal = {
+    card,
+    ...(says.tag !== undefined ? { tag: says.tag } : {}),
+    ...(says.count !== undefined ? { count: says.count } : {}),
+    played,
+  };
+  const coop: CoopState = {
+    ...state.coop,
+    signals: setSeat(state.coop.signals, move.seat, [...state.coop.signals[move.seat], signal]),
+    signalsLeft: setSeat(state.coop.signalsLeft, move.seat, state.coop.signalsLeft[move.seat] - 1),
+    ...(state.coop.signalPool !== undefined ? { signalPool: state.coop.signalPool - 1 } : {}),
+  };
+  return pass({ ...state, coop });
 }
 
 // ─── Bidding ────────────────────────────────────────────────────────────────
@@ -1014,10 +1149,28 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
       winner,
     };
 
+    const cardsOut = newHands.every((h) => h.length === 0);
+    // A co-operative hand is judged after every trick, and ends as soon as its
+    // tasks are settled (the last one met, or one become impossible).
+    const judged: CoopState | undefined =
+      def.coop && state.coop
+        ? def.coop.judge({
+            ...state,
+            hands: newHands,
+            wonCards: newWonCards,
+            completedTricks: [...state.completedTricks, completed],
+            phase: { kind: 'playing', trick: { leadSuit: null, plays: [] }, currentPlayer: winner, tricksPlayed },
+          })
+        : undefined;
+    if (judged && cardsOut && judged.result === 'open') {
+      throw new Error(`applyPlay: ${def.id} left its tasks open with every card played`);
+    }
+    const coopUpd = judged ? { coop: judged } : {};
     const completed_ = [...state.completedTricks, completed];
     const preScoring: HandState = {
       ...state,
       ...exposedOverride,
+      ...coopUpd,
       hands: newHands,
       wonCards: newWonCards,
       trump: upd.trump,
@@ -1026,8 +1179,9 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
       // Placeholder phase; we re-set it below once the result is computed.
       phase: { kind: 'playing', trick: { leadSuit: null, plays: [] }, currentPlayer: winner, tricksPlayed },
     };
-    // Over when the cards run out, or when this trick settled it (a Skat null that took a trick).
-    const handDone = newHands.every((h) => h.length === 0) || def.settledInPlay?.(preScoring) === true;
+    // Over when the cards run out, when a co-operative hand's tasks are settled, or when this trick
+    // settled it (a Skat null that took a trick).
+    const handDone = cardsOut || (judged !== undefined && judged.result !== 'open') || def.settledInPlay?.(preScoring) === true;
     if (handDone) {
       const result = def.scoring(preScoring);
       // Secret bids (bid-by-discard) are shown once the hand is over.
@@ -1044,6 +1198,7 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
       ...state,
       ...exposedOverride,
       ...(faceUp !== null ? { exposedSeat: faceUp } : {}),
+      ...coopUpd,
       hands: newHands,
       wonCards: newWonCards,
       trump: upd.trump,

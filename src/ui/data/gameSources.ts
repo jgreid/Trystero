@@ -350,6 +350,19 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     ],
   },
 
+  mutedHorn: {
+    history:
+      'Written for Trystero in 2026. Co-operative trick-taking, where the table wins or loses together against a set of tasks and may say very little, became a genre of its own in the late 2010s; this is an original game in that family, with its own pack, orders and lots. The name and the four Horns are the muted post horn, the mark of the secret mail.',
+    standard:
+      'There is no older game to measure against: the rules on this tab are the game.',
+    differences: [],
+    variants: [
+      'An easier table: two postcards each (a house rule here).',
+      'A harder table: two postcards for the whole table, and one letter more (a house rule here).',
+    ],
+    sources: [{ title: 'Trick-taking game (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Trick-taking_game', note: 'The family, including its co-operative branch.' }],
+  },
+
   pinochle: {
     history:
       'Pinochle descends from the French game Bezique by way of Binokel, played in Switzerland and southern Germany. German immigrants brought it to America in the last quarter of the nineteenth century, where the name was respelled as it sounded; the usual derivation is the French binocle, "two eyes". It was popular enough to be banned in Syracuse, New York, during the First World War for being German. The two-hand game is the oldest; the four-hand partnership game with an auction is the one most people now mean.',

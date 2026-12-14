@@ -9,6 +9,7 @@ import { contractTricks } from '../../core/types.js';
 import type { GameId } from './gameCatalog.js';
 import { SUIT_SYM, rankLabel } from './cardLabels.js';
 import { penaltyOf } from './penalties.js';
+import { failureWords } from './coopWords.js';
 import { pitchBidLabel } from '../../modules/pitch.js';
 import { declarationName } from '../../modules/declaration.js';
 import { skatUndertaking } from '../../modules/skat.js';
@@ -69,6 +70,15 @@ function reachedOn(tricks: readonly CompletedTrick[], side: ReadonlySet<SeatInde
 export function handStory(input: StoryInput): string | null {
   const { gameId, def, hand, viewerSeat, playerNames } = input;
   const tricks = hand.completedTricks;
+  // A co-operative lot: cleared (and at which attempt), or the order that lost it.
+  if (hand.coop && hand.coop.result !== 'open') {
+    const lot = hand.coop.stage !== undefined ? `Lot ${hand.coop.stage}` : 'The lot';
+    if (hand.coop.result === 'lost') return `${failureWords(hand, playerNames.map((n, s) => (s === viewerSeat ? 'You' : n))) ?? `${lot} is lost`}. The same lot is dealt again.`;
+    // The finalized sitting lists each cleared lot with the deals it took.
+    const cleared = (input.match?.aux as { cleared?: readonly { lot?: number; attempts?: number }[] } | undefined)?.cleared;
+    const took = Array.isArray(cleared) ? cleared.find((c) => c.lot === hand.coop?.stage)?.attempts : undefined;
+    return `${lot} cleared${took !== undefined && took > 1 ? ` at attempt ${took}` : took === 1 ? ' at the first attempt' : ''}`;
+  }
   if (tricks.length === 0) return null;
   const name = (s: SeatIndex) => (s === viewerSeat ? 'You' : (playerNames[s] ?? ''));
   const poss = (s: SeatIndex) => (s === viewerSeat ? 'Your' : `${playerNames[s] ?? ''}'s`);

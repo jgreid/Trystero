@@ -36,7 +36,7 @@ export interface PackRow {
 }
 
 /** Display order of the rows: the bridge order, then any special cards. */
-const ROW_ORDER: readonly Suit[] = ['spades', 'hearts', 'diamonds', 'clubs', 'wizard', 'jester', 'joker'];
+const ROW_ORDER: readonly Suit[] = ['horn', 'spades', 'hearts', 'diamonds', 'clubs', 'wizard', 'jester', 'joker'];
 
 /** Every card played this hand, the open trick included. */
 function playedCards(hand: HandState): Card[] {
@@ -63,6 +63,9 @@ export function packMap(def: GameDef, hand: HandState, viewerSeat: SeatIndex, te
   const flipped = hand.trump.flippedCard;
   if (flipped) where.set(flipped.id, 'shown');
   if (exposed !== null && exposed !== viewerSeat) for (const c of hand.hands[exposed]) where.set(c.id, 'shown');
+  // A co-operative hand: the card set aside face up, and every postcard another seat has shown.
+  for (const c of hand.coop?.aside ?? []) where.set(c.id, 'shown');
+  hand.coop?.signals.forEach((list, seat) => { if (seat !== viewerSeat) for (const sig of list) where.set(sig.card.id, 'shown'); });
   if (hand.blind?.open[viewerSeat] !== true) for (const c of hand.hands[viewerSeat]) where.set(c.id, 'mine');
   for (const c of played) where.set(c.id, 'played');
   // The skat the viewer laid away (Skat's declarer): out of play, and they know it.

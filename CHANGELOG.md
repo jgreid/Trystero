@@ -170,6 +170,115 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     a few hands in a hundred apart, and thirty could not tell them apart once
     the declarer's samples stopped dealing out its own discards: 51 against
     49 made of 90, 66 against 64 of 120).
+- **The Muted Horn has all 49 lots (step three of three).** Circuits 4 to 7
+  bring five more kinds of order (`modules/mutedHorn.ts`): the small change
+  (the table must win some trick with an Ace or a 2 of a suit), the first
+  trick and the last trick (each claimed by a courier; the last holds the
+  hand to its final card), and two rules of the night that bind the whole
+  table for as long as the hand lasts, quiet Horns (no trick may be won by a
+  Horn) and the relay (nobody wins two tricks running). Horn I can be named
+  for hand delivery, and a lot can deal its letters to couriers unseen
+  (`LotSpec.blind`), leaving one free to lie low. A lot may also ask
+  something else of a table of three or five (`lettersAt`, and now
+  `extrasAt`: Relay drops its count at three, where it cleared one deal in
+  eight). The bots' rules read the new orders (who must win now, who must
+  not, which cards a rule of the night forbids) and the search plays them
+  out as before. Screens and the text seat say each new order in words; the
+  goal bar and the briefing name what binds the whole table. The proposal's
+  "sealed" order and its "blind address" as first written were not built:
+  the blind deal of letters takes their place. Measured with bots only
+  (`lab/muted-horn.md`): a table of Forecasters at four players clears 51 %
+  [48, 54], 57 % [54, 60], 49 % [46, 53] and 32 % [29, 35] of circuits 4 to
+  7 (840 deals each), and Lot 49 itself 19 % [13, 27] of 120. The two
+  workers' budgets rise 1.9 KB for the 28 lots' text. Tests:
+  `tests/mutedHorn.test.ts` (each new order judged won, open and lost; what
+  the later lots deal at each size; every lot from 22 to 49 played to an end
+  at three, four and five).
+- **The Muted Horn is at the table (step two of three).** It is on the picker
+  and plays on every screen. Before the deal the felt reads out the lot (its
+  name, its story, and what it changes about postcards, said only when it
+  changes something); the Postmaster and then each courier takes an order with
+  one press (the count asks for its number; an order that lie low rules out is
+  shown and barred); then each may show one card, labelled with what the
+  postcard would say, or keep it for later (one quiet button above the hand on
+  their turn). Each seat carries the orders it holds, ticked or crossed as
+  they settle, and its postcard until that card is played. The goal bar says
+  the lot, the orders met and your own; the score column lists every order
+  with its courier and the sitting so far (a co-operative table has no score
+  rows to show). The four Horns are their own card face: night blue, a gold
+  post horn and a Roman numeral. The hand summary says how the lot went ("Lot
+  3 cleared at attempt 2", "5♦ went to you, not Harvitz. The same lot is dealt
+  again.") and lists the orders, not seat columns. A table of three shows its
+  dead letter. The pack map (Beginner) and the whole-hand recap have a Horns
+  row. Checked in a browser at desktop, laptop, tablet, phone and sideways
+  phone sizes, in all six looks, at three, four and five players, at a
+  friends' table and in the guided hand.
+  - **The campaign carries on.** A cleared lot opens the next one for good
+    (saved in the browser), and a new sitting starts where the table stands;
+    the intro offers "The start" and the lot reached. New seam:
+    `GameDef.coop.stages` (how many, and the match accumulator that starts at
+    one), `useMatch({startStage})`, `settings.stages`. A friends' table starts
+    at lot 1.
+  - **The lot's postcard sentence is read from the deal**, so the Beginner and
+    Expert house rules are said as they stand ("Tonight every courier has 2
+    postcards"); it said "as usual" under both before.
+  - The intro's length chips said "Medium" for a length longer than the full
+    game (Hearts to 200, a Muted Horn round of 21): now "Long".
+  - Budgets: main chunk 70.4 -> 72.3 KB (the briefing phase in the app, the
+    dock and the remote table, the goal bar's words, the Horn face, the stage
+    reached), hand summary 11.5 -> 12.3 KB. The briefing panel, the orders and
+    the longer words are lazy (`CoopTable`, 3.1 KB; `coopWords`).
+  - Tests: `tests/ui/mutedHornTable.test.tsx` (13), the game added to
+    `e2e/games.spec.ts`; the size filters in `tests/ui/home.test.tsx` know it.
+- **The Muted Horn, a co-operative game, plays from the text seat (wire v17).**
+  Asked for: "something like the crew" on a pack of ace to nine in four suits
+  and four trumps. It is an original game: three to five couriers of a post
+  that officially does not exist, forty cards with four Horns as the trumps,
+  and a campaign of lots, each a set of orders the whole table meets or fails
+  together. A letter is delivered when its owner takes the trick it falls in;
+  a postmark sets the order (First, Last, numbered); a courier may have to lie
+  low (no tricks) or call an exact count. Whoever holds Horn IV is the
+  Postmaster, who claims first and leads. Nobody may talk about their cards;
+  each courier has one postcard a hand, a suit card shown and marked as the
+  hand's highest, lowest, only or a middle card of its suit, and about half
+  the lots change that rule (the count of the suit in place of the mark, the
+  card alone, a few for the whole table, none). A hand stops the moment the
+  lot is settled; a lost lot is dealt again. This is step one of three: the
+  rules, the bots and the measurements for circuits 1 to 3 (21 lots);
+  `npm run play -- new mutedHorn` plays it from the text seat.
+  - *Engine.* A generic co-operative seam, no game id in core: `GameDef.coop`
+    (`CoopProtocol`: the claims a seat may make, the cards it may show, what a
+    signal says, the judge), `HandState.coop` (tasks, signals, result: all
+    public), a `briefing` phase (claims in turn, then signals), `claim` and
+    `signal` moves, the hand ended by the judge after any trick, a fifth suit
+    `horn`, `GameDef.arrangeDeck` (the dead letter at three is never a Horn)
+    and `GameDef.initialAux` / `makeMatch({ aux })` (a sitting starts on a
+    lot). Wire v17 carries the phase, the moves and `coop`; no v16 shim.
+    `determinize` treats a postcard as a fact: the card stays with its
+    sender, and the mark or the count bounds that suit in the sender's hand.
+  - *Bots* (`bots/mutedHornBot.ts`, a kit of its own): rules that read who
+    must win each trick (Tactician, and the Novice, since a partner who
+    ignores the orders loses every lot), and a search that plays each card
+    or claim out on sampled deals with those rules in every chair
+    (Forecaster 24 deals, Strategist 48).
+  - *Measured* (`bench/muted-horn.ts`, lab/muted-horn.md; bots only): tables
+    of Forecasters clear 80 % [78, 82] of 1,260 deals at three players, 69 %
+    [67, 71] of 2,100 at four and 58 % [56, 59] of 4,200 at five, from about
+    95 % on lot 1 to about 45 % on lot 21 at four. Five lots have a letter
+    fewer at five players, where they cleared under 41 %. The postcard rule,
+    on the same 2,100 deals at four: none 61 %, the card alone 67 %, the mark
+    69 %, the count 72 % (each ±2).
+  - *Budgets raised:* the bot worker 39.3 to 44.4 KB and the reference worker
+    45.3 to 51.4 (the game's def, orders and 21 lots with their text ride in
+    the registry), the main chunk 69.6 to 70.4.
+  - Tests: `tests/mutedHorn.test.ts` (the pack and deal, the briefing and the
+    lie-low rule, postcards under each rule, the judging on written-out
+    tricks, the sitting, the wire, determinization, the bots); the new game
+    also runs through the smoke, text-seat, trajectory, push-size and catalog
+    suites.
+- **The cards in play are the largest thing on the table.** Asked for: "the
+  cards should be 2-4x bigger". On a 1280 × 800 window a trick card was
+  79 × 111 to 94 × 130 px (by the height the seats took): the two side seats stood either side of the trick, 240 px each,
 - **A decision takes the felt: Bridge's bid box fills its frame, and a pass is laid on the table.** Two leftovers
   of the screen audit. Bridge's (and Five Hundred's) bid grid on a wide table was buttons of 61 × 30 px in a
   frame it filled less than half of at 1280 × 800: the grid now takes its share of the frame's width (89 × 38

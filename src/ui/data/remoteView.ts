@@ -68,6 +68,8 @@ export interface RemoteActionState {
   readonly isTrumpSelection: boolean;
   readonly isPassing: boolean;
   readonly isPlaying: boolean;
+  /** A co-operative briefing: our seat is to claim an order or decide on its postcard now. */
+  readonly isBriefing?: boolean;
 }
 
 const NO_ACTION: RemoteActionState = {
@@ -118,6 +120,8 @@ export function remoteActionState(
       const ours = controller === seat;
       return { isOurTurn: ours, isBidding: false, isAuction: false, isTrumpSelection: false, isPassing: false, isPlaying: ours };
     }
+    case 'briefing':
+      return { ...NO_ACTION, isOurTurn: phase.toAct === seat, isBriefing: phase.toAct === seat };
     case 'scoring':
       return NO_ACTION;
   }

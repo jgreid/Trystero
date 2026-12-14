@@ -23,7 +23,7 @@
 // instead of freezing the table.
 
 import type { BiddingAgreements, Call, Card, GameDef, HandState, Move, Premium, PRNG, SeatIndex, TrumpCall } from './types.js';
-import { auctionPairs, fallbackBid, teamOf } from './types.js';
+import { auctionPairs, fallbackBid, maySignal, teamOf } from './types.js';
 import { applyMove } from './engine.js';
 import { protocolLegalCalls } from '../modules/auction.js';
 import { fallbackTrumpCall } from '../modules/trumpSelection.js';
@@ -54,6 +54,16 @@ export interface MoveChooser {
   readonly chooseDiscard?: (ctx: MoveContext) => { readonly cards: readonly Card[]; readonly premium: Premium | null };
   readonly chooseCall?: (ctx: MoveContext) => Call;
   readonly chooseTrumpCall?: (ctx: MoveContext) => TrumpCall;
+  readonly chooseClaim?: (ctx: MoveContext) => { readonly task: number; readonly value?: number };
+  readonly chooseSignal?: (ctx: MoveContext) => Card | null;
+}
+
+/**
+ * A legal claim in a co-operative briefing: the first the def lists for the
+ * seat. Null when it may take nothing.
+ */
+export function fallbackClaim(def: GameDef, state: HandState, seat: SeatIndex): { readonly task: number; readonly value?: number } | null {
+  return def.coop?.claims(state, seat)[0] ?? null;
 }
 
 /**
@@ -91,7 +101,9 @@ export function randomLegalCall({ state, def, seat, rng }: MoveContext): Call {
  *   - no `chooseCall`: a random legal call;
  *   - no `chooseTrumpCall`: pass, or the forced default (`fallbackTrumpCall`);
  *   - no `choosePass`: the first `passSize` cards of the hand;
- *   - no `chooseDiscard` (bid-by-discard): `choosePass`, without a premium.
+ *   - no `chooseDiscard` (bid-by-discard): `choosePass`, without a premium;
+ *   - no `chooseClaim` (co-operative briefing): the first open task;
+ *   - no `chooseSignal`: the signal is held, and never sent.
  * The bot's own choice is NOT validated here: drivers pass it through
  * `legalizeBotMove` / `applyBotMoveWithFallback`. May throw (the bot's code).
  */
@@ -125,8 +137,21 @@ export function chooseMoveForPhase(bot: MoveChooser, ctx: MoveContext): Move | n
           : (state.hands[seat] ?? []).slice(0, def.passing?.passSize ?? 0);
       return { kind: 'passSelect', seat, cards };
     }
-    case 'playing':
+    case 'briefing': {
+      if (state.phase.step === 'claim') {
+        const claim = bot.chooseClaim ? bot.chooseClaim(ctx) : fallbackClaim(def, state, seat);
+        return claim ? { kind: 'claim', seat, ...claim } : null;
+      }
+      return { kind: 'signal', seat, card: bot.chooseSignal ? bot.chooseSignal(ctx) : null };
+    }
+    case 'playing': {
+      // A co-operative seat that still holds a signal may send it before it plays.
+      if (bot.chooseSignal && state.coop && maySignal(state.coop, seat)) {
+        const card = bot.chooseSignal(ctx);
+        if (card) return { kind: 'signal', seat, card };
+      }
       return { kind: 'play', seat, card: bot.chooseCard(ctx) };
+    }
     case 'scoring':
       return null;
   }
@@ -154,6 +179,7 @@ export function blindAnswer(def: GameDef, state: HandState, seat: SeatIndex): 'd
  *   - auction:  a pass, or the lowest legal call when a pass is not legal
  *   - trumpSelection: a pass, or the forced default when the seat cannot pass
  *   - passing:  the first `passSize` cards of the seat's hand (owned, right count)
+ *   - briefing: the first open task, or the signal held
  *   - playing:  the first card `def.legalMoves` allows (legal by construction)
  *   - scoring:  null (no move is expected)
  *
@@ -185,6 +211,11 @@ export function fallbackMove(def: GameDef, state: HandState, seat: SeatIndex): M
       const size = def.passing?.passSize ?? 0;
       const cards = (state.hands[seat] ?? []).slice(0, size);
       return { kind: 'passSelect', seat, cards };
+    }
+    case 'briefing': {
+      if (state.phase.step === 'signal') return { kind: 'signal', seat, card: null };
+      const claim = fallbackClaim(def, state, seat);
+      return claim ? { kind: 'claim', seat, ...claim } : null;
     }
     case 'playing': {
       const legal = def.legalMoves(state, seat);

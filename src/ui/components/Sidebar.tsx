@@ -19,6 +19,7 @@ import { HeartsBoard, SuitPulse, SuitsBoard } from './scoreboards.js';
 const PinochleBoard = lazy(() => import('./PinochleBoard.js'));
 // Skat's bidding, game and card points: likewise.
 const SkatBoard = lazy(() => import('./SkatBoard.js'));
+const OrdersBoard = lazy(() => import('./CoopTable.js').then((m) => ({ default: m.OrdersBoard })));
 const TrickLog = lazy(() => import('./TrickLog.js'));
 // The pack map: a memory aid, so only where the table offers aids (`aids`).
 const PackMap = lazy(() => import('./PackMap.js'));
@@ -72,6 +73,12 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           Pitch bids points, not tricks: its goal bar carries the race instead.
           Pinochle bids points too, and has meld to show: a board of its own.
           Rook bids points as well: the goal bar counts them. */}
+      {/* A co-operative game: the lot, every order and its courier. */}
+      {def.coop && (
+        <Suspense fallback={null}>
+          <OrdersBoard def={def} hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} sitting={{ cleared: match.cumulativeScores[viewerSeat] ?? 0, target: match.targetScore, attempt: typeof match.aux?.attempts === 'number' ? match.aux.attempts + 1 : 1 }} />
+        </Suspense>
+      )}
       {gameId === 'pinochle' && (
         <Suspense fallback={null}>
           <PinochleBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} def={def} />
@@ -104,7 +111,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       {/* A partnership game with no bids (Whist): the goal bar's line already draws each side's tricks,
           and a seat's own count decides nothing, so the column does not say it again (2026-12-11:
           "when in doubt leave it out"). */}
-      {def.auction == null && board === 'tricks' && !(def.partnerships && def.bidding === undefined && hand.bids.every((b) => b === null)) && (
+      {def.auction == null && !def.coop && board === 'tricks' && !(def.partnerships && def.bidding === undefined && hand.bids.every((b) => b === null)) && (
         <TricksBoard
           state={hand}
           playerNames={playerNames}
@@ -138,7 +145,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           target={target}
         />
       )}
-      {!oneBoard && (
+      {!oneBoard && !def.coop && (
       <MatchBadge
         handNumber={hand.handNumber}
         targetScore={match.targetScore}

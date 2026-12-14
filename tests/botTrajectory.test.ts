@@ -130,6 +130,7 @@ function actor(def: GameDef, state: HandState): SeatIndex {
     case 'auction':
       return state.phase.toCall;
     case 'trumpSelection':
+    case 'briefing':
       return state.phase.toAct;
     case 'passing':
       return state.phase.pass.selections.findIndex((x) => x === null) as SeatIndex;
@@ -440,6 +441,18 @@ const GOLDEN: Record<string, string> = {
   'ui skat random': '8044499c',
   'ui skat saboteur': 'b633cca1',
   'ui skat tactician': 'e1ed323b',
+  // The Muted Horn (2026-12-14): the Tactician plays its orders' rules; the saboteur and the specialist claim by the driver's default.
+  'fixtures mutedHorn random': '62a389f5',
+  'fixtures mutedHorn saboteur+tactician': '4916c5d5',
+  'fixtures mutedHorn specialist': 'a5156300',
+  'fixtures mutedHorn tactician': 'a5156300',
+  'tournament mutedHorn random': '6478e3d0',
+  'tournament mutedHorn saboteur': '6478e3d0',
+  'tournament mutedHorn specialist': '6478e3d0',
+  'tournament mutedHorn tactician': '6478e3d0',
+  'ui mutedHorn random': '91c8f20a',
+  'ui mutedHorn saboteur': 'b7765a84',
+  'ui mutedHorn tactician': 'cfa005f7',
 };
 
 // ─── Every driver gives a bid-less bot the same hook-aware default (C4) ─────

@@ -56,6 +56,7 @@ export function decisionSeat(def: GameDef, hand: HandState, viewer: SeatIndex): 
     case 'auction':
       return p.toCall === viewer ? viewer : null;
     case 'trumpSelection':
+    case 'briefing':
       return p.toAct === viewer ? viewer : null;
     case 'passing':
       return p.pass.selections[viewer] === null && (hand.hands[viewer]?.length ?? 0) > 0 ? viewer : null;
@@ -288,6 +289,11 @@ export function advise(def: GameDef, hand: HandState, seat: SeatIndex, move: Mov
     }
     case 'trumpCall':
       return { ...trumpCallAdvice(hand, def, seat, move.call), kind: `trump-${move.call.kind}` };
+    // Co-operative games: the table for these arrives with their own screens; the coach names the move.
+    case 'claim':
+      return { act: 'Take this order', why: '', kind: 'claim' };
+    case 'signal':
+      return { act: move.card ? `Show ${cardName(move.card)}` : 'Keep your signal', why: '', kind: 'signal' };
     case 'passSelect': {
       const discard = hand.phase.kind === 'passing' && hand.phase.pass.direction === 'discard';
       // In a game of penalty cards the lesson says to pass the high ones: a pass that does is the plain case.

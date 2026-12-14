@@ -23,6 +23,7 @@ export {
   pinochle,
   rook,
   skat,
+  mutedHorn,
   diminishingWhist,
   ninetyNine,
   hearts,

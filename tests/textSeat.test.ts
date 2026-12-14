@@ -47,6 +47,11 @@ function assertNoLeak(def: GameDef, s: TextSession, text: string) {
     ...s.hand.completedTricks.flatMap((t) => t.plays.map((p) => p.card)),
     ...(s.hand.phase.kind === 'playing' ? s.hand.phase.trick.plays.map((p) => p.card) : []),
     ...(s.hand.melds?.flatMap((m) => m.cards) ?? []),
+    // A postcard shows its card to the table (The Muted Horn).
+    ...(s.hand.coop?.signals.flatMap((sent) => sent.map((sig) => sig.card)) ?? []),
+    // An order names its card to the table; who holds it stays hidden (tests/mutedHorn.test.ts checks the view).
+    ...(s.hand.coop?.tasks.flatMap((t) => (t.card ? [t.card] : [])) ?? []),
+    ...(s.hand.coop?.aside ?? []),
   ].map(cardText));
   for (const seat of [0, 1, 2, 3] as SeatIndex[]) {
     if (seat === s.you || seat === (s.hand.exposedSeat ?? null)) continue;

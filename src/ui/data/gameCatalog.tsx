@@ -24,6 +24,7 @@ import {
   pinochle,
   rook,
   skat,
+  mutedHorn,
   ohHell,
   romanianWhist,
   contractWhist,
@@ -653,7 +654,37 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       },
     ],
   },
+  mutedHorn: {
+    id: 'mutedHorn',
+    def: mutedHorn,
+    era: '2026',
+    tagline: 'One table, one side, and almost nothing you may say.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('The Muted Horn')} is played {emphasis('together')}. You are
+        couriers of a post that officially does not exist, and each lot hands
+        the table its orders: letters that must reach the right courier, a
+        courier who must take no trick at all. Every order met and the lot is
+        cleared; one missed and it is dealt again.
+        {' '}{italic('You may not talk about your hand. You may send one postcard.')}
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Forty cards: ace (low) to nine in four suits, and four Horns, I to IV, which are the trumps. Whoever holds Horn IV is the Postmaster: first to choose an order, and first to lead.' },
+      { num: '02', text: 'A letter is a card named by the lot. The courier who takes it must win the trick it is played to, whoever holds it. Postmarks set the order letters must arrive in.' },
+      { num: '03', text: 'Other orders: lie low (take no trick), the count (take exactly the number you named), hand delivery (a named middle card must itself win a trick).' },
+      { num: '04', text: 'One postcard each a hand: show a suit card and say whether it is your highest, lowest or only card of that suit, or none of those. Some lots change what a postcard may say.' },
+      { num: '05', text: 'The hand stops the moment every order is met or one is lost. A sitting is a run of lots, each harder than the last.' },
+    ],
+  },
 };
+
+/**
+ * Games in the registry that the table cannot seat yet: they are played from
+ * the text seat and measured in the Lab, and stay off the picker until their
+ * screens exist (The Muted Horn needs a claim step and a postcard).
+ */
+export const NOT_AT_THE_TABLE_YET: readonly GameId[] = [];
 
 /**
  * Games teased on the picker as "coming next". Kept here, beside the catalog,
@@ -685,6 +716,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'pinochle',
   'rook',
   'skat',
+  'mutedHorn',
 ] as const;
 
 /**
@@ -718,4 +750,5 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   pinochle: 'tricks',
   rook: 'tricks',
   skat: 'tricks',
+  mutedHorn: 'tricks',
 };

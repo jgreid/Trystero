@@ -31,6 +31,7 @@ import type {
   PRNG,
   SeatIndex,
   SeatTuple,
+  Suit,
 } from '../core/types.js';
 import { isStandardSuit, mapSeats, setSeat } from '../core/types.js';
 import { buildDeck } from './deck.js';
@@ -170,6 +171,19 @@ export function determinize(
     }
   });
 
+  // Co-operative signals: a shown card sits in its sender's hand until it is
+  // played, like a meld. Cards dealt to nobody and turned face up are out of
+  // play and known.
+  state.coop?.aside?.forEach((c) => known.add(c.id));
+  state.coop?.signals.forEach((sent, s) => {
+    if (knownHandSeats.has(s as SeatIndex)) return;
+    for (const sig of sent) {
+      if (known.has(sig.card.id)) continue;
+      known.add(sig.card.id);
+      passedAssignments.push({ seat: s as SeatIndex, card: sig.card });
+    }
+  });
+
   const unknown = fullDeck.filter((c) => !known.has(c.id));
 
   // Seat the still-held flipped card with its holder when that hand is one we
@@ -194,6 +208,47 @@ export function determinize(
   const ranking = rankingOf(def, state);
   const mem = computeTableMemory(state, ranking);
   const voids = mem.voids;
+
+  // A suit outside the standard four that is led like any other (The Muted
+  // Horn's Horns): a seat that did not follow it holds none. The table memory
+  // tracks the four standard suits only, so these voids are read here.
+  const extraVoids: Set<Suit>[] = state.hands.map(() => new Set<Suit>());
+  const noteExtra = (lead: Suit | null, plays: readonly { readonly seat: SeatIndex; readonly card: Card }[]): void => {
+    if (lead === null || isStandardSuit(lead) || lead === 'wizard' || lead === 'jester' || lead === ranking.nullSuit) return;
+    for (const p of plays) if (ranking.effectiveSuit(p.card, state.trump.suit) !== lead) extraVoids[p.seat]!.add(lead);
+  };
+  for (const t of state.completedTricks) noteExtra(t.leadSuit, t.plays);
+  if (state.phase.kind === 'playing') noteExtra(state.phase.trick.leadSuit, state.phase.trick.plays);
+
+  // What a signal said (co-operative play). A count: the seat held exactly
+  // that many of the suit when it sent the signal, so it holds that many less
+  // what it has played of the suit since.
+  const exact: Map<Suit, number>[] = state.hands.map(() => new Map<Suit, number>());
+  const bounds: { suit: Suit; above?: number; below?: number }[][] = state.hands.map(() => []);
+  state.coop?.signals.forEach((sent, s) => {
+    if (knownHandSeats.has(s as SeatIndex)) return;
+    const seatPlays: Card[] = [];
+    for (const t of state.completedTricks) for (const p of t.plays) if (p.seat === s) seatPlays.push(p.card);
+    if (state.phase.kind === 'playing') for (const p of state.phase.trick.plays) if (p.seat === s) seatPlays.push(p.card);
+    for (const sig of sent) {
+      const suit = ranking.effectiveSuit(sig.card, state.trump.suit);
+      const value = ranking.rankValue(sig.card, state.trump.suit);
+      const since = seatPlays.slice(sig.played).filter((c) => ranking.effectiveSuit(c, state.trump.suit) === suit).length;
+      // 'only' is a count of one. 'highest' and 'lowest' bound the suit for
+      // the rest of the hand: a hand never gains cards.
+      const count = sig.count ?? (sig.tag === 'only' ? 1 : undefined);
+      if (count !== undefined) exact[s]!.set(suit, Math.max(0, count - since));
+      if (sig.tag === 'highest') bounds[s]!.push({ suit, above: value });
+      if (sig.tag === 'lowest') bounds[s]!.push({ suit, below: value });
+    }
+  });
+  const barred = (seat: SeatIndex, card: Card): boolean => {
+    const b = bounds[seat]!;
+    if (b.length === 0) return false;
+    const suit = ranking.effectiveSuit(card, state.trump.suit);
+    const value = ranking.rankValue(card, state.trump.suit);
+    return b.some((x) => x.suit === suit && ((x.above !== undefined && value > x.above) || (x.below !== undefined && value < x.below)));
+  };
 
   // Seats we must fill from the unknown pool = everyone whose hand we don't
   // already know (own hand, exposed dummy, declaring partner's hand).
@@ -242,6 +297,20 @@ export function determinize(
       dealt[pa.seat]!.push(pa.card);
     }
 
+    // Signalled counts first: each such seat takes exactly its number of the
+    // suit (the cards already seated with it included), and no more later.
+    for (const opp of opponents) {
+      for (const [suit, want] of exact[opp]!) {
+        const have = dealt[opp]!.filter((c) => ranking.effectiveSuit(c, state.trump.suit) === suit).length;
+        for (let need = want - have; need > 0; need--) {
+          const j = remaining.findIndex((c) => ranking.effectiveSuit(c, state.trump.suit) === suit && !barred(opp, c));
+          if (j === -1) return null;
+          dealt[opp]!.push(remaining.splice(j, 1)[0]!);
+        }
+        if (dealt[opp]!.length > (targetSizes[opp] ?? 0)) return null;
+      }
+    }
+
     for (const opp of opponents) {
       const target = targetSizes[opp] ?? 0;
       const oppVoids = voids[opp];
@@ -254,6 +323,7 @@ export function determinize(
           // By effective suit: a void in trump keeps the bowers and the joker out too.
           const suit = ranking.effectiveSuit(card, state.trump.suit);
           if (isStandardSuit(suit) && oppVoids?.[suit]) continue;
+          if (extraVoids[opp]!.has(suit) || exact[opp]!.has(suit) || barred(opp, card)) continue;
           if (suit === wild && wildVoid.has(opp)) continue;
           pickedIdx = j;
           break;

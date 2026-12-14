@@ -72,6 +72,7 @@ export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
     ...(state.standing !== undefined ? { standing: state.standing } : {}),
     ...(state.melds !== undefined ? { melds: state.melds } : {}),
     ...kittyFor(state, seat),
+    ...(state.coop !== undefined ? { coop: state.coop } : {}),
     ...secretBidFields(state, seat),
     dummySeat,
     dummyHand,
@@ -171,6 +172,7 @@ export function projectForSpectator(state: HandState): SpectatorView {
     ...(state.standing !== undefined ? { standing: state.standing } : {}),
     ...(state.melds !== undefined ? { melds: state.melds } : {}),
     ...kittyFor(state, null),
+    ...(state.coop !== undefined ? { coop: state.coop } : {}),
     ...secretBidFields(state, null),
     dummySeat,
     dummyHand,
@@ -206,6 +208,9 @@ function projectPhaseFor(phase: HandPhase, seat: SeatIndex): ProjectedPhase {
     case 'trumpSelection':
       // Fully public: the turned card and every call are on the table.
       return phase;
+    case 'briefing':
+      // Fully public: claims and signals are made in front of everyone.
+      return phase;
     case 'playing':
       return phase;
     case 'scoring':
@@ -230,6 +235,8 @@ function projectPhaseForSpectator(phase: HandPhase): SpectatorPhase {
       // Fully public: spectators see the whole auction.
       return phase;
     case 'trumpSelection':
+      return phase;
+    case 'briefing':
       return phase;
     case 'playing':
       return phase;
