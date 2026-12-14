@@ -9,8 +9,65 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 4.4.0 — 2026-12-14
 
+Three new games and a table drawn around the cards. Rook (Kentucky Discard),
+Skat and The Muted Horn, an original co-operative game with a campaign of 49
+lots, make twenty-three; the wire version goes from 14 to 17 with them, so the
+app and the Worker deploy together, as a tag does. The cards in play are the
+largest thing on the table and sized to the hand under them, Bridge's dummy is
+a hand of cards in its own seat, a decision (the bid box, a pass) is laid on
+the felt, and the hand summary is one score sheet. Tempo joins nerve and aim
+among the things a regular's name decides. 4.4.0 in both `package.json`s, the
+runbook, the protocol spec and the tester kit: after merging,
+`git tag v4.4.0 && git push origin v4.4.0` deploys production.
+
+- **A play-through of the three new games before the tag, and what it found.**
+  Asked for: "review everything and make sure we're fixing all the issues and
+  putting our best foot forward with the new games". About a hundred hands of
+  Rook, Skat and The Muted Horn were played in a browser (as bidder and as
+  defender; desktop, a tablet both ways up, phones from 320 × 568; the six
+  looks; a friends' table), with a check at each decision for anything off the
+  screen, cut short or lying on something else.
+  - **Skat's summary gave the declarer the viewer's tricks.** Under a Null
+    that came home it read "Platt took 7 tricks": each seat's breakdown carries
+    that seat's tricks, and the sentence read the first seat's. It reads the
+    declarer's own line (`tests/ui/skatSummary.test.tsx`).
+  - **Skat's goal line asks for what is wanted.** With the skat in hand it
+    still said "name your game"; it says "lay two cards away" until they are
+    laid (`tests/ui/skatGoal.test.ts`).
+  - **Rook's four colours fit a phone.** "Green Yellow Red Black" in a row ran
+    off both sides of a 390 px screen; below 640 px they are two rows of two.
+    In the auction record a dealer who is also the bidder ("S · D · BID") no
+    longer breaks its column heading over two lines.
+  - **An order's card is a card in every look.** New York, Berlin and Tokyo
+    strip the box from a figure in a seat, and took the face off the small
+    cards there too: in Berlin's black blocks a black letter was an empty
+    outline. `MiniCard` is left alone (`.t-mini`), in an order, a postcard and
+    a shown hand.
+  - **Take back keeps off what the table is saying**, in every game. Its
+    corner of the felt is free at a table of four, but a trick of five on a
+    phone ran into it, and a tall picker (a postcard, Skat's games) lifted it
+    onto the turn chip. The slip is measured as it appears (`Slip` in
+    TakeBackButton.tsx; never as cards land, which would move it from under a
+    finger): on a card of the trick, a seat's words or the goal bar it takes
+    the felt's other bottom corner, and over an open picker with neither free
+    it steps into the dock's own corner.
+  - **The label under a trick card keeps to the trick's row.** The row kept
+    22 px for it, less than the line at a tablet's type, and "Led" lay on the
+    seat below: on the player's own order card at The Muted Horn with three
+    at 1024 × 768.
+  - **A friends' table on a phone has a header that fits.** "Trystero ·
+    Remote" ran under the buttons. The phone keeps the wordmark and the live
+    light, the session menu is set like the other buttons, and "Back to
+    local" is inside it.
+  - **The first-run question is one line on a phone** ("First time?"): "New
+    to The Muted Horn?" took three, out of the felt.
+  - **A pass is "pass" where the bids are numbers.** A phone's line of the
+    bidding so far read "E P" in Skat and Rook: Bridge's shorthand, kept for
+    Bridge.
+  - `tests/describeBid.test.ts` names Skat among the games whose bids it
+    reads (it already read them; The Muted Horn has no auction).
 - **Component tests render the narrow layout whatever jsdom answers.** jsdom
   31.2 (a minor bump) implements `matchMedia` for a 1024 × 768 window, so two
   pass-picker tests on main rendered the wide table's layout and failed

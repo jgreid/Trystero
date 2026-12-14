@@ -10,7 +10,7 @@ describe('describeBid', () => {
   const games = ALL_GAMES.filter((def) => def.auction?.describeBid);
 
   it('covers the games that describe their own bids', () => {
-    expect(games.map((g) => g.id)).toEqual(expect.arrayContaining(['fiveHundred', 'pitch', 'bidWhist', 'pinochle', 'rook']));
+    expect(games.map((g) => g.id)).toEqual(expect.arrayContaining(['fiveHundred', 'pitch', 'bidWhist', 'pinochle', 'rook', 'skat']));
   });
 
   it.each(games.map((def) => [def.id, def] as const))('%s: no bid is described as the reader’s', (_id, def) => {

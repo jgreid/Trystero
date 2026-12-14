@@ -139,7 +139,7 @@ Steps 5–7 test a sleeping phone, a silent connection and a second tab; step
 | 11 | A: **play again**. B and D open A's new invite; C rejoins with it too. After at least a minute, someone opens the **old** invite. | A new table at a new address, dealt when all four are in. The old address offers a fresh waiting table. |
 | 12 | A, alone: Settings → Network → Bot seats **3** → **create Hearts match** → **go to the table**; make sure no watch link is open; then turn Wi-Fi off (or close the tab) for two minutes and come back. | On return the bots have *not* played the match out: play stopped at A's turn. The server log shows `stand-in-deferred`. |
 
-Record one row per run: the date, the build (the "Trystero 4.3.2 (abc1234)"
+Record one row per run: the date, the build (the "Trystero 4.4.0 (abc1234)"
 line at the foot of Settings → Rules), each device with browser and OS
 version, pass/fail per step, and the issue number for any failure.
 
@@ -182,8 +182,8 @@ app sends on its own, and only when you tap it.)
 ## For the host
 
 **Order of events.** Merge the release → finish the one-time Cloudflare
-setup (`docs/RUNBOOK.md` "Before the first deploy") → `git tag v4.3.2 &&
-git push origin v4.3.2` (deploys production) → the runbook's smoke checks →
+setup (`docs/RUNBOOK.md` "Before the first deploy") → `git tag v4.4.0 &&
+git push origin v4.4.0` (deploys production) → the runbook's smoke checks →
 fill in the URL above → run the remote script once → two-week cycles until
 the exit criteria hold. Fixes found during testing ship as patch tags (`v3.1.x`).
 

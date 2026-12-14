@@ -44,8 +44,8 @@ Overview sidebar.
    send to whoever invited them, an email address opens a pre-filled email to
    it, and `github` opens a GitHub issue (and shows the tester-guide link),
    which works only while the repository is public.
-6. **Deploy.** The next push to `main` deploys staging. A `v*` tag (for this release, `v4.3.2`)
-   deploys production: `git tag v4.3.2 && git push origin v4.3.2`. A tag
+6. **Deploy.** The next push to `main` deploys staging. A `v*` tag (for this release, `v4.4.0`)
+   deploys production: `git tag v4.4.0 && git push origin v4.4.0`. A tag
    pushed before step 4 was skipped; deploy it with Actions → Deploy → Run
    workflow → the tag, target `production`.
 7. **The admin token, per environment, after that environment's first
@@ -70,7 +70,7 @@ over HTTP/2 it drops the `Upgrade` header and the Worker answers 426 instead:
 ```sh
 W=https://trystero-staging.<account>.workers.dev      # or trystero.<account> for production
 UI=https://staging.<project>.pages.dev                # or <project>.pages.dev
-curl -s $W/healthz                                    # {"ok":true,"version":"4.3.2","sha":"<7 chars>","ts":…}
+curl -s $W/healthz                                    # {"ok":true,"version":"4.4.0","sha":"<7 chars>","ts":…}
 curl -si --http1.1 -H "Connection: Upgrade" -H "Upgrade: websocket" \
   -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \
   -H "Origin: https://evil.example" "$W/match/whist/anything/ws?playerId=p" | head -1   # HTTP 403: a foreign origin
@@ -94,7 +94,7 @@ tail open and record each step in its table, and tally weekly
 
 ```sh
 curl -s https://<worker-host>/healthz
-# {"ok":true,"version":"4.3.2","sha":"abc1234","ts":…}
+# {"ok":true,"version":"4.4.0","sha":"abc1234","ts":…}
 ```
 
 `dev` / `unknown` means the Worker was deployed by hand without

@@ -262,6 +262,7 @@ function RemoteFrame({
   onSwitchToLocal,
   onOpenSettings,
   actions,
+  localInMenu = false,
   children,
 }: {
   readonly gameName: string;
@@ -271,6 +272,8 @@ function RemoteFrame({
   readonly onOpenSettings: () => void;
   /** Session controls (leave / end match) shown beside the status pill. */
   readonly actions?: React.ReactNode;
+  /** A phone: "Back to local" is in the session menu (`actions`), where the header has no room for a fifth button. */
+  readonly localInMenu?: boolean;
   readonly children: React.ReactNode;
 }): JSX.Element {
   return (
@@ -280,7 +283,7 @@ function RemoteFrame({
           <StatusPill status={status} connected={connected} />
           {actions}
           <HeaderButton onClick={onOpenSettings}>Settings</HeaderButton>
-          <HeaderButton onClick={onSwitchToLocal} short="Local">Back to local</HeaderButton>
+          {!localInMenu && <HeaderButton onClick={onSwitchToLocal} short="Local">Back to local</HeaderButton>}
         </Header>
       }
     >
@@ -473,11 +476,12 @@ function RemoteSession({
       connected={connected}
       onSwitchToLocal={onSwitchToLocal}
       onOpenSettings={onOpenSettings}
+      localInMenu={phone && seat !== null}
       actions={
         seat === null ? null : phone ? (
           <details className="relative">
             <summary
-              className="min-h-11 cursor-pointer list-none rounded-sm border px-3 py-1 text-xs font-semibold uppercase tracking-widest"
+              className="min-h-11 cursor-pointer list-none whitespace-nowrap rounded-sm border px-3 py-1 text-xs font-semibold uppercase tracking-widest"
               style={{ ...headerButtonStyle, display: 'inline-flex', alignItems: 'center', letterSpacing: '0.08em' }}
             >
               session ▾
@@ -487,6 +491,9 @@ function RemoteSession({
               style={{ background: 'var(--t-panel-soft)', borderColor: 'var(--t-border-mid)' }}
             >
               <SessionActions canAbandon={connected && !matchOver} onAbandon={abandon} onLeave={leaveTable} />
+              <button type="button" onClick={onSwitchToLocal} className="min-h-11 rounded-sm border px-3 py-1 text-xs uppercase tracking-widest" style={headerButtonStyle}>
+                back to local
+              </button>
             </div>
           </details>
         ) : (
@@ -1458,7 +1465,8 @@ function StatusPill({
         aria-hidden
         style={{ width: 8, height: 8, borderRadius: '50%', background: color, display: 'inline-block' }}
       />
-      {label}
+      {/* Live, a phone shows the light alone; any other state is said in words. */}
+      <span className={connected ? 't-hide-phone' : undefined}>{label}</span>
     </span>
   );
 }

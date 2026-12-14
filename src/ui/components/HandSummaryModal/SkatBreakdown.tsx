@@ -110,7 +110,8 @@ export default function SkatBreakdown({ result, playerNames, viewerSeat }: Props
       </div>
     );
   }
-  const f = first;
+  // The declarer's own line: `tricks` and `cardPoints` are each seat's, and the first line is the viewer's ("Platt took 7 tricks" under a Null that came home).
+  const f = (first.declarer !== undefined ? rows[first.declarer] : undefined) ?? first;
   const d = f.declaration;
   if (f.declarer === undefined || !d) return null;
   const won = f.won === true;

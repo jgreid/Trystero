@@ -44,8 +44,9 @@ export function Header({ gameName, title = 'Trystero', sheet, notice, children }
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-3">
         <PostHorn size={28} style={{ color: 'var(--t-gold)' }} />
-        <h1 className="font-serif text-2xl italic sm:text-3xl" style={{ color: 'var(--t-gold-bright)' }}>
-          {title}
+        <h1 aria-label={title} className="font-serif text-2xl italic sm:text-3xl" style={{ color: 'var(--t-gold-bright)' }}>
+          {/* A phone keeps the wordmark alone: "Trystero · Remote" ran under the friends' table's buttons there, and the "live" light beside it says the rest. */}
+          {title.includes(' · ') ? <>{title.slice(0, title.indexOf(' · '))}<span className="t-hide-phone">{title.slice(title.indexOf(' · '))}</span></> : title}
         </h1>
         <span
           className="t-hide-phone text-xs uppercase tracking-widest"

@@ -36,7 +36,8 @@ const SEAT_LETTER_3 = ['S', 'W', 'E'] as const;
 type BidLabel = (call: Extract<Call, { kind: 'bid' }>) => string;
 const callText = (c: Call, bidLabel?: BidLabel): string =>
   c.kind === 'pass'
-    ? 'P'
+    ? // "P" is Bridge's shorthand; an auction in numbers (Rook, Skat, Pinochle) says the word.
+      bidLabel ? 'pass' : 'P'
     : c.kind === 'double'
       ? 'X'
       : c.kind === 'redouble'

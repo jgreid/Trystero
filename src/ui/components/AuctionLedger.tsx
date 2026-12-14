@@ -130,7 +130,7 @@ export function AuctionLedger({
               title={playerNames[seat]}
             >
               <span
-                className="text-xs font-semibold uppercase tracking-wider"
+                className="whitespace-nowrap text-xs font-semibold uppercase tracking-wider"
                 style={{ color: isViewer ? 'var(--t-gold-bright)' : 'var(--t-text-muted)' }}
               >
                 {/* ABSOLUTE compass (seat 0=S, 1=W, 2=N, 3=E), NOT viewer-relative.
@@ -142,8 +142,8 @@ export function AuctionLedger({
                     the vulnerability badge showed. The table LAYOUT stays
                     viewer-relative (you sit at the bottom); only this label is fixed. */}
                 {COMPASS_LETTER[seatPositionOf(seat)]}
-                {isDealer ? ' · D' : ''}
-                {isDeclarer ? (bidLabel ? ' · bid' : ' · decl') : ''}
+                {/* Dealer and bidder at once ("S · D · BID") broke over two lines in a quarter of the column: the marks close up. */}
+                {isDealer && isDeclarer ? `·D·${bidLabel ? 'bid' : 'decl'}` : isDealer ? ' · D' : isDeclarer ? (bidLabel ? ' · bid' : ' · decl') : ''}
               </span>
               {/* The letter is the seat's chip on the felt, where the name is: a name squeezed into a quarter of this column was cut short. */}
             </div>
