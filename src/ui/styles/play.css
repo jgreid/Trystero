@@ -213,8 +213,10 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
    not in theme.css, because the first-paint stylesheet is at its budget. ── */
 /* A phone in Safari with its bars showing (390 × 664): the trick's row gives up height (the cards in it are
    sized by it), so the felt ends where the hand begins instead of running on under it. */
-@media (max-width: 767.98px) and (min-height: 600px) and (max-height: 699.98px) {
-  .t-felt { grid-template-rows: auto auto minmax(140px, 1fr) auto; gap: 6px; padding: 6px; }
+@media (max-width: 767.98px) and (min-height: 520px) and (max-height: 699.98px) {
+  .t-felt { grid-template-rows: auto auto minmax(120px, 1fr) auto; gap: 6px; padding: 6px; }
+  /* Seven cards to a row down to a 320 px screen (they went to a third row at 360). */
+  .t-fan { --t-card-w: clamp(36px, min((100vw - 62px) / max(7, var(--t-fan-n, 13) / 2 + 0.5), 9.5dvh), 112px); gap: 2px !important; }
   /* The first-run question is set tight, so the first bid and the first trick still fit under it. */
   .t-notice:has(.t-new-b) { margin-bottom: 6px; padding-block: 3px; & button { min-height: 38px; } }
   .t-shell > header { margin-bottom: 6px; padding-bottom: 6px; }
@@ -280,7 +282,7 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
 /* The line over the hand is always there on a one-screen phone: the hint ("Must follow ♠") when there is
    one, "Tap it again to play" over it once a card is up, and its room kept when there is neither. The
    felt above was resized, and the trick moved, each time that line came and went. */
-@media (max-width: 767.98px) and (min-height: 600px) {
+@media (max-width: 767.98px) and (min-height: 520px) {
   .t-fan-dock > [role='note'] { min-height: 1.5rem; line-height: 1.5rem; }
   .t-fan-dock:not(:has(> [role='note'], > .t-dock-tray, .t-coach)) { padding-top: calc(1.5rem + 8px); }
   .t-fan-dock .t-fan { position: relative; }
@@ -294,3 +296,110 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   .t-goal-bar h2 { min-width: min(100%, 11rem); text-wrap: balance; }
   .t-goal-bar:has(> .t-trump):not(:has(.t-tug, .t-goal-pips, .t-moment)) { flex-wrap: wrap; & > [role='status']:last-child { order: 2; } & h2 { min-width: min(100% - 3.5rem, 8.5rem); } }
 }
+
+/* A short laptop (1366 × 650): the trick's row is about 150 px, and four cards in a cross (the far card over
+   the player's own) left each one 62 px tall beside a hand of 115. In a row that short the far card and the
+   player's own step to either side of the middle, one high and one low, so every card can stand nearly the
+   row's height: the same four places, a diamond laid flat. A table of four only (the far side has one seat). */
+@container (max-height: 250px) and (min-width: 240px) {
+  .t-felt:has(.t-felt-north[data-n='1']) .t-felt-trick > * {
+    --t-card-h: clamp(56px, min(100cqh - 48px, 33cqw - 12px), 132px);
+    --t-reach: calc(var(--t-card-w) * 2.25);
+    & [data-pos='north'] { top: 0 !important; left: calc(50% - var(--t-card-w) * 0.58) !important; }
+    & [data-pos='south'] { bottom: 0 !important; left: calc(50% + var(--t-card-w) * 0.58) !important; }
+    /* A neighbour's label ("Wins · trump") reads over the player's own card, not under it. */
+    & [data-pos]:not([data-pos='south']) { z-index: 1; }
+    /* A label is as wide as its card: a longer one ("Wins · high card") is centred on it and does not push a side card inward. */
+    & [data-pos] > div + div { display: flex; justify-content: center; width: var(--t-card-w); white-space: nowrap; }
+  }
+}
+/* A wide table keeps the flat diamond up to a 300 px row (Bridge with dummy at a side seat on a 720 px laptop). */
+@media (min-width: 1024px) {
+  @container (min-height: 250.01px) and (max-height: 300px) and (min-width: 240px) {
+    .t-felt:has(.t-felt-north[data-n='1']) .t-felt-trick > * {
+      --t-card-h: clamp(56px, min(100cqh - 48px, 33cqw - 12px), 132px);
+      --t-reach: calc(var(--t-card-w) * 2.25);
+      & [data-pos='north'] { top: 0 !important; left: calc(50% - var(--t-card-w) * 0.58) !important; }
+      & [data-pos='south'] { bottom: 0 !important; left: calc(50% + var(--t-card-w) * 0.58) !important; }
+      & [data-pos]:not([data-pos='south']) { z-index: 1; }
+      & [data-pos] > div + div { display: flex; justify-content: center; width: var(--t-card-w); white-space: nowrap; }
+    }
+  }
+}
+/* On a phone the Take back slip stands over the right of the felt's foot: the three other cards keep to the
+   top of the row and the player's own steps to the left, clear of it. */
+@container (max-height: 250px) and (min-width: 240px) {
+  @media (max-width: 767.98px) {
+    .t-felt:has(.t-felt-north[data-n='1']) .t-felt-trick > * {
+      & [data-pos='north'] { left: calc(50% + var(--t-card-w) * 0.58) !important; }
+      & [data-pos='south'] { left: calc(50% - var(--t-card-w) * 0.58) !important; }
+      & :is([data-pos='west'], [data-pos='east']) { top: 0 !important; margin-top: 0 !important; transform: none !important; }
+      /* A label wider than its card ("Wins · high card") is centred under it without widening the card's place. */
+      & [data-pos] > div + div { display: flex; justify-content: center; width: var(--t-card-w); white-space: nowrap; }
+      /* Four labels share one line there: the winner's ("Wins · high card") stands alone. */
+      &:has([data-testid='trick-result']) [data-pos] > div + div > :not([data-testid='trick-result']) { visibility: hidden; }
+    }
+  }
+}
+
+/* The smallest phones in Safari (375 × 553, an iPhone SE with its bars showing): the same one screen, with
+   the page's top margin, the header and the goal bar set tighter and the trick's row down to 108 px (its
+   cards stand as a flat diamond there, above). The table scrolled, with the trick half under the hand. */
+@media (max-width: 767.98px) and (min-height: 520px) and (max-height: 639.98px) {
+  .t-shell:has(.t-layout) { padding-top: 6px; }
+  .t-shell:has(.t-layout) > header { margin-bottom: 4px; padding-bottom: 4px; }
+  .t-shell:has(.t-layout) > header button:not(.t-new-b) { min-height: 38px; }
+  .t-goal-bar { padding-block: 3px; margin-bottom: 4px; row-gap: 0; }
+  .t-felt { grid-template-rows: auto auto minmax(108px, 1fr) auto; gap: 4px; padding: 4px; }
+  .t-felt .t-pod { padding-block: 3px !important; }
+  .t-shell:has(.t-layout) > header { flex-wrap: nowrap; }
+  .t-shell:has(.t-layout) { padding-bottom: 4px; }
+  .t-fan-dock > [role='note'] { min-height: 1.25rem; line-height: 1.25rem; }
+  .t-fan-dock:not(:has(> [role='note'], > .t-dock-tray, .t-coach)) { padding-top: calc(1.25rem + 6px); }
+}
+/* A 320 px phone: the wordmark a size down, so the header's buttons stay beside it. */
+/* Under 400 px the three header buttons took a second row in most looks (all of them on a tall phone, where
+   the type is a size up): one row, the buttons set closer. */
+@media (max-width: 399.98px) {
+  .t-shell:has(.t-layout) > header { flex-wrap: nowrap; & > * { flex-wrap: nowrap; } & button:not(.t-new-b) { padding-inline: 5px !important; letter-spacing: 0 !important; font-size: min(0.8rem, 13.5px) !important; } }
+}
+@media (max-width: 359.98px) { .t-shell:has(.t-layout) > header h1 { font-size: 1.1rem !important; } }
+@media (min-width: 400px) and (max-width: 429.98px) {
+  .t-shell:has(.t-layout) > header { flex-wrap: nowrap; & > * { flex-wrap: nowrap; } & button:not(.t-new-b) { padding-inline: 6px !important; letter-spacing: 0 !important; } }
+}
+
+/* A tight column (TrickLog sets data-tight when its panels do not fit) closes
+   up before it scrolls: on a short laptop Bridge's auction, the score and the
+   last trick stand in 330 px. The auction's title goes (its seat row names it)
+   and a seat's "E · decl" keeps to one line. */
+.t-log[data-tight] > aside > * + * { margin-top: 4px !important; }
+.t-log[data-tight] .rounded-xl { padding-block: 4px !important; }
+.t-log[data-tight] [aria-label='Auction record'] {
+  & > div:first-child { display: none; }
+  & .grid > div > span { white-space: nowrap; letter-spacing: 0; }
+  & .grid { row-gap: 0; }
+  & .grid > * { line-height: 1.2; }
+}
+.t-log[data-tight] .t-rows > * { margin-top: 0; padding-block: 2px; line-height: 1.2; }
+.t-log[data-tight] [aria-label='Match score'] :is(td, th) { padding-block: 0 !important; line-height: 1.25; }
+
+/* A short laptop's felt gives the side seats 190 px: Bridge's dummy there (a
+   name and four suit rows) starts at the felt's top, beside the far seat,
+   so its last suit is not under Take back. */
+@media (min-width: 1024px) and (min-height: 520px) and (max-height: 759.98px) {
+  .t-felt-side-dummy :is(.t-felt-west, .t-felt-east):has([aria-label*=' hand (']) { grid-row: 1 / span 2; justify-content: flex-start; }
+}
+
+/* A taller phone (412 × 760, a phone in Chrome with its bars showing): the trick's row asked for 240 px whatever
+   was left, so the page ran 45 to 80 px past the screen and the hand's dock lay over the felt's foot. It takes
+   what the hand leaves, as on the shorter phones. */
+@media (max-width: 767.98px) and (min-height: 700px) {
+  .t-felt { grid-template-rows: auto auto minmax(132px, 1fr) auto; }
+}
+/* ...and under 390 px of width the hand keeps to two rows of seven there too (it went to a third). */
+@media (max-width: 389.98px) and (min-height: 700px) {
+  .t-fan { --t-card-w: clamp(36px, (100vw - 62px) / clamp(5, var(--t-fan-k, 13), 7), 66px); gap: 2px !important; }
+}
+
+/* A long name (nine letters and up, data-long) steps down on a phone's half-width seat before it breaks mid-word. */
+@media (max-width: 767.98px) { .t-shell .t-felt .t-pod .t-seat-name[data-long] { font-size: 0.8rem !important; letter-spacing: 0 !important; } }

@@ -17,3 +17,14 @@
   /* The dialog hangs from the top of the screen: centred, its tabs moved under the thumb as a short tab followed a long one. */
   [aria-label='Settings'] { margin-block: 0 auto; }
 }
+/* A phone: the rows stand closer and the rules' five pages share one row, so Bots and Visual are one screen
+   on a phone in Safari (they ran 70 and 130 px past it). The rules' text itself and Network still scroll. */
+@media (max-width: 699.98px) {
+  [aria-label='Settings'] .space-y-4 > * { margin-block: 0 0.5rem !important; }
+  [aria-label='Settings'] > div:first-child { margin-bottom: 0.5rem; }
+  [aria-label='Settings'] [aria-label='Close'] { min-height: 36px; }
+  [aria-label='Settings'] { padding: 10px 12px !important; }
+  .fixed:has(> [aria-label='Settings']) { padding: 4px; }
+  [aria-label='Rules pages'] { flex-wrap: nowrap; gap: 3px; }
+  [aria-label='Rules pages'] button { padding-inline: 6px; white-space: nowrap; font-size: 0.8rem; }
+}

@@ -561,7 +561,7 @@ body {
 }
 /* A phone held upright: the cards in play and the hand are as large as the
    width allows, and the bid buttons are larger than a fingertip. */
-@media (max-width: 767.98px) and (min-height: 600px) {
+@media (max-width: 767.98px) and (min-height: 520px) {
   /* One screen on a phone too: the felt takes the height the hand leaves, so
      nothing is empty under the cards, and the cards in play grow into it.
      From 600 px of height, which is a phone in Safari with its bars showing

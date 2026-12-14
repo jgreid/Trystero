@@ -190,8 +190,10 @@ export function AuctionLedger({
                 onClick={() => setPicked(pickedValid === idx ? null : idx)}
                 style={{
                   color: lbl.kind === 'pass' ? 'var(--t-text-muted)' : lbl.red ? '#e06666' : 'var(--t-gold-bright)',
-                  background: isShown ? 'var(--t-border-mid)' : alert ? ALERT_TINT : isFinalBid ? 'var(--t-border-soft)' : 'transparent',
-                  border: alert ? `1px solid ${ALERT}` : isFinalBid ? '1px solid var(--t-gold)' : '1px solid transparent',
+                  // The call being explained: a wash of the rule colour and a rule round it (the full colour is near black
+                  // in the paper looks, and a red suit could not be read on it).
+                  background: isShown ? 'color-mix(in srgb, var(--t-border-mid) 35%, transparent)' : alert ? ALERT_TINT : isFinalBid ? 'var(--t-border-soft)' : 'transparent',
+                  border: alert ? `1px solid ${ALERT}` : isFinalBid ? '1px solid var(--t-gold)' : isShown ? '1px solid var(--t-border-mid)' : '1px solid transparent',
                   cursor: 'pointer',
                 }}
               >

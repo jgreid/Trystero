@@ -634,6 +634,7 @@ html[data-look='tokyo'] {
 
 /* A name is not broken mid-word: where the seats are narrow, Berlin's and London's names step down a size. */
 @media (max-width: 1279.98px) { html[data-look='compass'] .t-pod .t-seat-name { font-size: 0.8rem !important; letter-spacing: 0 !important; } }
+@media (min-width: 1280px) and (max-width: 1699.98px) { html[data-look='compass'] .t-pod .t-seat-name[data-long] { font-size: 0.85rem !important; letter-spacing: 0 !important; } }
 /* Berlin on a tablet: a side seat's figures are set to fit the block ("BID: 2 · 2 TAKEN" was cut at its edge), and
    the Take back slip stands at the right of the felt's foot (not of the column, whose last lines it covered on a
    short laptop), clear of the player's own name at the left. */
@@ -641,7 +642,37 @@ html[data-look='tokyo'] {
 @media (min-width: 1024px) and (max-width: 1099.98px) { html[data-look='compass'] :is(.t-felt-west, .t-felt-east) .t-pod .rounded-sm:not(.t-seat-chip) { font-size: 0.7rem !important; } }
 @media (min-width: 1024px) { html[data-look='compass'] .t-slip { left: auto; right: 0.5rem; } }
 @media (min-width: 1200px) { html[data-look='compass'] .t-slip { right: calc(var(--t-log-w, 18rem) + 1.25rem); } }
+/* Berlin's goal line on a phone: capitals at the wide setting ran to three lines beside the turn chip. Set closer,
+   with a narrower red end, it is two. */
+@media (max-width: 767.98px) {
+  html[data-look='compass'] .t-goal-bar { border-left-width: 10px !important; padding-inline: 10px; column-gap: 8px; }
+  html[data-look='compass'] .t-goal-bar h2 { letter-spacing: 0.01em; font-size: min(0.95rem, 15px); }
+}
+/* London on a phone: the marquee and the rail gave up 30 px the one-screen table needs (390 × 664 scrolled). */
+@media (max-width: 767.98px) {
+  html[data-look='theatre'] .t-goal-bar { padding: 6px 10px !important; }
+  html[data-look='theatre'] .t-goal-bar h2 { font-size: 1.3rem; }
+  html[data-look='theatre'] .t-shell:has(.t-layout) { padding-top: 6px; }
+  html[data-look='theatre'] .t-goal-bar { margin-bottom: 8px; }
+  html[data-look='theatre'] .t-felt { padding: 4px !important; gap: 4px; }
+  html[data-look='theatre'] .t-felt .t-pod { padding-block: 4px !important; }
+}
+/* ...and on the smallest phones (375 × 553) the rail is thinner still and the marquee's line a size down. */
+@media (max-width: 767.98px) and (max-height: 639.98px) {
+  html[data-look='theatre'] .t-goal-bar { padding: 2px 8px !important; border-width: 3px !important; margin-bottom: 6px; row-gap: 0; }
+  html[data-look='theatre'] .t-goal-bar h2 { font-size: 1.15rem; }
+  html[data-look='theatre'] .t-felt { margin: 6px 8px; padding: 3px !important; border-radius: 18px !important; box-shadow: 0 0 0 4px #4a2412, 0 0 0 5px #a8823a, inset 0 0 60px rgba(0, 0, 0, 0.55) !important; }
+  html[data-look='theatre'] .t-felt .t-pod { padding-block: 1px !important; }
+}
+/* Under 400 px New York's and Tokyo's wordmark gives the header's buttons room (play.css keeps them to one row),
+   and New York's goal line is two lines, not three. */
+@media (max-width: 399.98px) {
+  html:is([data-look='ledger'], [data-look='tokyo']) .t-shell:has(.t-layout) > header h1 { font-size: min(1rem, 16px) !important; letter-spacing: 0 !important; }
+  html[data-look='compass'] .t-shell:has(.t-layout) > header h1 { font-size: min(0.95rem, 15px) !important; letter-spacing: 0 !important; }
+  html[data-look='ledger'] .t-goal-bar h2 { font-size: min(1rem, 16px); letter-spacing: 0.01em; }
+}
 @media (max-width: 767.98px) { html:is([data-look='compass'], [data-look='theatre']) .t-pod .t-seat-name { font-size: 0.85rem !important; letter-spacing: 0 !important; } }
+@media (max-width: 767.98px) { html:is([data-look='compass'], [data-look='ledger']) .t-pod .t-seat-name[data-long] { font-size: 0.72rem !important; letter-spacing: 0 !important; } }
 
 /* The layouts: a wide screen (a desktop, a tablet on its side). */
 @media (min-width: 1024px) and (min-height: 520px) {
@@ -724,3 +755,7 @@ html[data-look='tokyo'] {
 /* Berlin on an iPad on its side (1024 to 1180 px): the goal's capitals ran under the tricks bar and the trump
    badge; set a size down and closer, the line and the bar both fit. */
 @media (min-width: 1024px) and (max-width: 1279.98px) and (min-height: 520px) { html[data-look='compass'] .t-goal-bar h2 { font-size: 1.05rem; letter-spacing: 0.02em; } }
+/* Berlin's trick labels are paper-coloured for the red disc; on a phone's flat row they can stand off it. */
+@media (max-width: 767.98px) {
+  html[data-look='compass'] .t-felt-trick [data-pos] > div + div > div:not([data-testid]) { width: fit-content; margin-inline: auto; padding-inline: 4px; background: var(--t-bg); color: var(--t-text) !important; }
+}

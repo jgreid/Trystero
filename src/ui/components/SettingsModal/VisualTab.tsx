@@ -36,6 +36,16 @@ function Choice<T extends string>({
   );
 }
 
+/** The chosen look in a line (all six at once were a paragraph that pushed the tab past a phone's screen). */
+const LOOK_NOTE: Readonly<Record<Look, string>> = {
+  parlor: 'Paris: Art Nouveau turning Deco.',
+  ledger: 'New York: drafting paper, ink, one red.',
+  compass: 'Berlin: Bauhaus primaries.',
+  theatre: 'London: baize and brass.',
+  shanghai: 'Shanghai: lacquer, jade and cinnabar.',
+  tokyo: 'Tokyo: ink on paper, one red seal.',
+};
+
 export function VisualTab({
   theme,
   reducedMotion,
@@ -76,7 +86,7 @@ export function VisualTab({
         />
       </Row>
       <p className="m-0 text-sm" style={{ color: 'var(--t-text-muted)' }}>
-        Paris: Art Nouveau turning Deco. New York: drafting paper, ink, one red. Berlin: Bauhaus primaries. London: baize and brass. Shanghai: lacquer, jade and cinnabar. Tokyo: ink on paper, one red seal.
+        {LOOK_NOTE[look]}
       </p>
       <Toggle label="Reduce motion" value={reducedMotion} onChange={onChangeReducedMotion} />
       {/* The table's sounds. Turning them on plays the tick once, so the player hears what they chose. */}

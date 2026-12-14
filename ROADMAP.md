@@ -118,13 +118,10 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - The daily board's field takes 15 to 25 seconds to play its nine tables on a
   phone, behind the result card.
 - Per-match wins in the tournament harness's summary (it reports per hand).
-- **Small trick cards on a short laptop (1366 × 650).** The trick's row is about 150 px there, and a
-  card of the trick is sized so two stand one above the other in it: 40 × 60 px beside a hand of 85 × 115.
-  Setting the far card and the player's own to either side of the middle would let them grow by a third.
-- **The smallest phones (375 × 553, an iPhone SE in Safari)** still scroll at the table, the trick partly
-  under the hand; and on a 390 × 664 phone the first-run question adds its own height (46 px) to the
-  page for the one hand it is up.
-- Settings' Visual, Bots and Rules tabs scroll on a phone; Bridge's column scrolls on a short laptop.
+- Settings' Rules tab (the rules' own text) and Network tab scroll on a phone; Berlin's Visual tab runs 40 px
+  over on a 390 × 664 phone. A Bridge auction of five rounds or more still scrolls the column on a short laptop.
+- A first-run question ("New to this game?") adds its own height on the smallest phones (375 × 553) for the one
+  hand it shows.
 
 ## Platform
 

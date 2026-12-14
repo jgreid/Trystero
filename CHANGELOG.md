@@ -11,6 +11,28 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The polish sprint's leftovers: every phone is one screen, a short laptop's trick is readable, and Bridge
+  fits there.** *Phones.* The table is one screen in every look from 320 × 568 to 430 × 740. Three height tiers
+  each leaked: the smallest phones (375 × 553, an iPhone SE in Safari) scrolled, the one-screen plan now starts
+  at 520 px of height with a tighter header, goal bar and felt; London's marquee and rail cost 30 px at
+  390 × 664; and from 700 px up (a phone in Chrome with its bars showing, 412 × 760) the trick's row held
+  240 px whatever was left, so the page ran 45 to 80 px long with the hand's dock over the felt's foot. Under
+  430 px the header's three buttons keep one row, under 390 the hand keeps two rows of seven, Berlin's goal
+  line is two lines (three before) with a narrower red end, and a long seat name (nine letters and up) steps
+  down a size before it breaks mid-word (`data-long` on the name). *A short laptop (1366 × 650).* The trick's
+  row is 150 to 210 px there and four cards in a cross stood 62 px tall beside a hand of 115: in a row under
+  250 px (300 on a wide table) the far card and the player's own step to either side of the middle, a diamond
+  laid flat, and every card is 100 to 132 px tall; a label is held to its card's width so a long "Wins" line
+  does not push a side card inward. *Bridge there.* The column's auction, score and last trick stood 435 px
+  in 330: a tight column drops the auction's title, keeps "E · decl" on one line and closes its rows, and
+  fits; dummy at a side seat starts at the felt's top, so its fourth suit is no longer under Take back; and
+  the call being explained is a wash with a rule round it (the solid rule colour was near black in Berlin and
+  Tokyo, and a red suit could not be read on it). *Settings on a phone.* Game, Bots and Visual fit a
+  390 × 664 screen (Visual's six-look paragraph is one line about the look chosen; the rules' sub-tabs are one
+  row). Tests: `e2e/mobile.spec.ts` (five phone sizes × Paris, Berlin and London are one screen with a one-row
+  header and a two-row hand; the short laptop's four trick cards apart at 90 px and up; Bridge's column and
+  side dummy there; Settings' three tabs do not scroll).
+
 - **Bid Whist is bid by the match score.** A match to 7 is about three
   hands, and only the side that plays the bid scores, so who gets the bid at
   5 points to 4 is most of the match; the bots bid every hand as if it were

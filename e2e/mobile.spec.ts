@@ -26,6 +26,12 @@
 //     the summary's buttons are in reach on a phone held sideways; an upright
 //     iPad's header is one row; on a laptop the first-run question stands in
 //     the header's row.
+//   - the leftovers pass of 2026-12-14: every phone from 320 × 568 to
+//     412 × 760 is one screen in the looks that take the most room, header in
+//     one row; a short laptop's (1366 × 650) trick cards stand apart at 90 px
+//     and up; Bridge there keeps its column from scrolling and the dummy's
+//     four suits clear of Take back; Settings' Game, Bots and Visual tabs do
+//     not scroll on a phone.
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -280,6 +286,11 @@ test.describe('phone layout', () => {
       expect(box.x, `${tab}: modal starts off-screen`).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, `${tab}: modal wider than the screen`).toBeLessThanOrEqual(viewport.width);
       await noHorizontalScroll(page, `settings / ${tab}`);
+      // The three tabs of switches fit the screen (the leftovers pass); the rules' text and the network form may scroll.
+      if (tab === 'game' || tab === 'bots' || tab === 'visual') {
+        const over = await dialog.evaluate((el) => Math.max(el.scrollHeight - el.clientHeight, (el.parentElement?.scrollHeight ?? 0) - (el.parentElement?.clientHeight ?? 0)));
+        expect(over, `${tab}: the dialog scrolls by ${over}px`).toBeLessThanOrEqual(1);
+      }
     }
   });
 
@@ -456,6 +467,83 @@ test.describe('phone layout', () => {
     const after = (await felt.boundingBox())!;
     expect(after.y).toBe(before.y);
     expect(after.height).toBe(before.height);
+  });
+
+  for (const [w, h] of [[375, 553], [360, 640], [390, 700], [412, 760], [360, 780]] as const) {
+    test(`a ${w} × ${h} phone is one screen in Paris, Berlin and London, header in one row`, async ({ page }) => {
+      // Each height tier had its own leak: under 600 px the smallest phones, 600 to 700 London's marquee and
+      // rail, and from 700 up (a phone in Chrome with its bars showing) the trick's row held 240 px whatever
+      // was left, so the page ran 45 to 80 px long with the hand's dock over the felt's foot.
+      await page.setViewportSize({ width: w, height: h });
+      for (const look of ['parlor', 'compass', 'theatre']) {
+        await page.goto('about:blank');
+        await page.addInitScript((look) => {
+          window.sessionStorage.clear();
+          window.localStorage.clear();
+          window.localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: { look } }));
+        }, look);
+        await page.goto('/');
+        await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+        await page.getByRole('button', { name: /whist/i }).first().click();
+        await page.getByRole('button', { name: /^begin$/i }).click();
+        await page.getByRole('button', { name: 'I know it' }).click();
+        await expect(page.getByRole('button', { name: /^Play / }).first()).toBeVisible({ timeout: 15_000 });
+        await noHorizontalScroll(page, `${look} at ${w}`);
+        expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), `${look}: the page does not scroll`).toBeLessThanOrEqual(0);
+        const tops = await page.getByRole('banner').getByRole('button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+        expect(new Set(tops).size, `${look}: the header's buttons are in one row`).toBe(1);
+        const hand = await page.getByRole('button', { name: /^Play |^[2-9AKQJ10]+ of /i }).evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+        expect(hand, `${look}: thirteen cards are two rows at most`).toBeLessThanOrEqual(2);
+      }
+    });
+  }
+
+  test('a short laptop (1366 × 650): the four cards of a trick stand apart, each 90 px tall or more', async ({ page }) => {
+    // In the cross (the far card over the player's own) the row's 150 px left each card 62 px beside a hand
+    // of 115; the far card and the player's own now step to either side of the middle (play.css).
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await openFresh(page);
+    await startWhist(page);
+    const boxes = await fullTrickBoxes(page);
+    for (let i = 0; i < boxes.length; i++) {
+      expect(boxes[i]!.height, `trick card ${i} is ${boxes[i]!.height}px tall`).toBeGreaterThanOrEqual(90);
+      for (let j = i + 1; j < boxes.length; j++) expect(overlap(boxes[i]!, boxes[j]!), `trick cards ${i} and ${j} overlap`).toBe(false);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+  });
+
+  test('a short laptop (1366 × 650), Bridge: the column does not scroll in play, and a side dummy is clear of Take back', async ({ page }) => {
+    // The auction, the score and the last trick stood 435 px in a column of 330, and the dummy's fourth suit lay
+    // under the Take back slip. A tight column closes up (play.css) and a side dummy starts at the felt's top.
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await openFresh(page, '/?seed=1');
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: /^bridge/i }).first().click();
+    await page.getByRole('button', { name: /^begin$/i }).click();
+    await page.getByRole('button', { name: 'I know it' }).click();
+    const pass = page.getByRole('button', { name: /^pass$/i }).first();
+    const play = page.getByRole('button', { name: /^Play / }).first();
+    // Pass until the auction is over (a seeded table: the bots bid the same way each run).
+    await expect(async () => {
+      if (await play.count()) return;
+      if (await pass.isVisible()) await pass.click({ timeout: 1000 }).catch(() => undefined);
+      await expect(play).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 45_000 });
+    await play.click();
+    await expect(play).toBeVisible({ timeout: 20_000 });
+    const column = page.locator('aside.t-log');
+    await expect(async () => {
+      const over = await column.evaluate((el) => el.scrollHeight - el.clientHeight);
+      expect(over, 'the column does not scroll').toBeLessThanOrEqual(1);
+    }).toPass({ timeout: 5000 });
+    await expect(page.getByRole('group', { name: 'Match score' })).toBeInViewport({ ratio: 1 });
+    const dummy = page.locator(".t-felt :is(.t-felt-west, .t-felt-east) [aria-label*=' hand (']");
+    const slip = page.locator('.t-slip');
+    if ((await dummy.count()) > 0 && (await slip.count()) > 0) {
+      const d = (await dummy.first().boundingBox())!;
+      const s = (await slip.first().boundingBox())!;
+      expect(overlap(d, s), 'Take back does not lie over the dummy').toBe(false);
+    }
   });
 
   test('a phone held sideways is one screen (844 × 390)', async ({ page }) => {
