@@ -201,6 +201,16 @@ export const LESSONS: Readonly<Record<GameId, Lesson>> = {
     },
     scoring: 'Meld, plus 10 for each ace, ten and king taken and 10 for the last trick. The bidding side must reach its bid or lose it.',
   },
+  rook: {
+    aim: 'tricks',
+    goal: 'You and North are partners. Only some cards count: each 5 is worth 5, each 10 and 14 is worth 10, and the Rook 20. There are 120 points in a hand.',
+    at: {
+      auction: 'A bid promises that many of the 120 points for your side. The winner takes the five cards of the nest and names trump, which is worth a good deal: an ordinary hand can bid 75 or 80. Bid higher with the Rook or a long colour headed by its 14.',
+      trumpSelection: 'You won the bid. Lay five cards away, then name trump. Keep your long colour and your 14s. Loose 5s and 10s are safe in the nest if you win the last trick, which takes it.',
+      playing: 'Follow the colour led if you can. The Rook is the highest trump and may be played to any trick. Put counters on tricks your partner is winning.',
+    },
+    scoring: 'Each side counts its 5s, 10s, 14s and the Rook; the last trick takes the nest. The bidding side must reach its bid or lose it. First side to 300.',
+  },
   skat: {
     aim: 'tricks',
     goal: 'One player takes on the other two. The bidding decides who: the winner picks a game and needs 61 of the 120 points in the cards.',

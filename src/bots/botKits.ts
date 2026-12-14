@@ -39,6 +39,7 @@ import type * as BidByDiscard from './bidByDiscard.js';
 import type * as PitchBot from './pitchBot.js';
 import type * as BidWhist from './bidWhistBot.js';
 import type * as Pinochle from './pinochleBot.js';
+import type * as Rook from './rookBot.js';
 import type * as Skat from './skatBot.js';
 
 interface Kits {
@@ -48,6 +49,7 @@ interface Kits {
   readonly pitch: typeof PitchBot;
   readonly bidWhist: typeof BidWhist;
   readonly pinochle: typeof Pinochle;
+  readonly rook: typeof Rook;
   readonly skat: typeof Skat;
 }
 
@@ -60,10 +62,11 @@ const IMPORTERS: { readonly [K in BotKitName]: () => Promise<Kits[K]> } = {
   pitch: () => import('./pitchBot.js'),
   bidWhist: () => import('./bidWhistBot.js'),
   pinochle: () => import('./pinochleBot.js'),
+  rook: () => import('./rookBot.js'),
   skat: () => import('./skatBot.js'),
 };
 
-export const BOT_KIT_NAMES: readonly BotKitName[] = ['bridgeBidding', 'fiveHundred', 'bidByDiscard', 'pitch', 'bidWhist', 'pinochle', 'skat'];
+export const BOT_KIT_NAMES: readonly BotKitName[] = ['bridgeBidding', 'fiveHundred', 'bidByDiscard', 'pitch', 'bidWhist', 'pinochle', 'rook', 'skat'];
 
 const loaded: { -readonly [K in BotKitName]?: Kits[K] } = {};
 const pending: { -readonly [K in BotKitName]?: Promise<Kits[K]> } = {};
@@ -75,7 +78,7 @@ export function botKitsFor(def: GameDef): readonly BotKitName[] {
   const style = def.botHints.auctionStyle;
   if (def.auction) {
     kits.push(
-      style === 'fiveHundred' ? 'fiveHundred' : style === 'pitch' ? 'pitch' : style === 'bidWhist' ? 'bidWhist' : style === 'pinochle' ? 'pinochle' : style === 'skat' ? 'skat' : 'bridgeBidding',
+      style === 'fiveHundred' ? 'fiveHundred' : style === 'pitch' ? 'pitch' : style === 'bidWhist' ? 'bidWhist' : style === 'pinochle' ? 'pinochle' : style === 'rook' ? 'rook' : style === 'skat' ? 'skat' : 'bridgeBidding',
     );
   }
   if (def.passing?.bidOf !== undefined || def.botHints.tacticianStyle === 'exactBid') kits.push('bidByDiscard');
@@ -272,6 +275,25 @@ export function pinochlePass(ctx: BotContext): readonly Card[] {
 /** Pinochle's card: the kit's, or the first legal card while it loads. */
 export function pinochleCard(ctx: BotContext, legal: readonly Card[]): Card {
   return botKit('pinochle')?.pinochleCard(ctx, legal) ?? legal[0]!;
+}
+
+/** Rook's bid. */
+export function rookCall(ctx: BotContext): Call {
+  return botKit('rook')?.rookCall(ctx) ?? fallbackCall(ctx);
+}
+
+/** Rook after the auction: the five laid away, then the trump colour. */
+export function rookTrumpCall(ctx: BotContext): TrumpCall {
+  const kit = botKit('rook');
+  if (kit) return kit.rookTrumpCall(ctx);
+  const first = legalTrumpCalls(ctx.state, ctx.seat)[0];
+  if (!first) throw new Error('rookTrumpCall: not this seat\'s call');
+  return first;
+}
+
+/** Rook's card: the kit's, or the first legal card while it loads. */
+export function rookCard(ctx: BotContext, legal: readonly Card[]): Card {
+  return botKit('rook')?.rookCard(ctx, legal) ?? legal[0]!;
 }
 
 /** Skat's bid: the next number, a hold, or a pass. */

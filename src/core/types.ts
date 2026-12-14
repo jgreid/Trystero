@@ -422,6 +422,12 @@ export interface CardRanking {
    * memory read a plain discard as showing out of trumps as well.
    */
   readonly mustTrumpWhenVoid?: boolean;
+  /**
+   * A card that may be played to any trick, even by a player who holds the
+   * suit led (Rook's bird card). `mustFollowLeadWith` allows it beside the
+   * followers, and card memory reads no void from it.
+   */
+  readonly freeCard?: (card: Card, trump: Suit | null) => boolean;
 }
 
 /** How far the duty to beat the cards already played goes (`mustFollowTrumpAndHead`). */
@@ -669,8 +675,9 @@ export interface HandState {
   readonly kitty?: readonly Card[];
   /**
    * The seat that picked the kitty up and so knows what lies there now (its
-   * own discards), for a game whose kitty scores (`GameDef.kittyCounts`).
-   * Absent while nobody has looked. Public: everyone saw who took it.
+   * own discards): set by every kitty exchange (Five Hundred, Bid Whist,
+   * Rook, Skat). Absent while nobody has looked, which in a Skat Hand game is
+   * the whole hand. Public: everyone saw who took it.
    */
   readonly kittySeenBy?: SeatIndex;
   /**
@@ -1038,6 +1045,12 @@ export interface AuctionProtocol {
    */
   readonly declarerNames?: true;
   /**
+   * With `declarerNames`: the winner takes the kitty and discards first, and
+   * names trumps with those cards in hand (Rook's nest). Absent: the naming
+   * comes first (Bid Whist).
+   */
+  readonly kittyBeforeNaming?: true;
+  /**
    * How a won contract is printed once its winner has said the rest (Bid
    * Whist: "4♠ uptown", "5 no trump, downtown"). Absent: `bidLabel` of the
    * bid, else level and strain.
@@ -1178,11 +1191,17 @@ export interface GameDef {
    */
   readonly ranking?: CardRanking;
   /**
+   * The pack's own names for its four suits, where they are not the French
+   * ones: Rook's are colours (red, yellow, green, black). The engine never
+   * reads it; the table and the text seat print cards with it.
+   */
+  readonly suitNames?: Readonly<Record<StandardSuit, string>>;
+  /**
    * A ranking that depends on the hand (Bid Whist: the bid decides whether
    * the cards rank up or down, and whether the jokers are trumps or dead).
    * Wins over `ranking` when present. Read through `rankingOf`, never directly.
    */
-  readonly rankingFor?: (hand: Pick<HandState, 'contract' | 'trump'>) => CardRanking;
+  readonly rankingFor?: (hand: Pick<HandState, 'contract' | 'trump' | 'houseRules'>) => CardRanking;
   /**
    * A hand decided by the points in the cards a contract's declarer takes, not
    * by a number of tricks (Skat's 61 of 120): what a card counts, what the
@@ -1360,7 +1379,7 @@ export interface BotHints {
    * Which auction bidder the bots use (games with an `auction`). Absent:
    * 'bridge', the shared Bridge bidder (bots/bridgeBidder.ts).
    */
-  readonly auctionStyle?: 'bridge' | 'fiveHundred' | 'pitch' | 'bidWhist' | 'pinochle' | 'skat';
+  readonly auctionStyle?: 'bridge' | 'fiveHundred' | 'pitch' | 'bidWhist' | 'pinochle' | 'rook' | 'skat';
   /**
    * The Forecaster chooses its auction call by playing the hand out on
    * sampled deals (pass against the lowest bid it may make), instead of
@@ -1418,7 +1437,7 @@ export class InvalidMoveError extends Error {
 }
 
 /** The ranking in force in `hand`: the def's per-hand one, else its fixed one, else the printed cards. */
-export function rankingOf(def: Pick<GameDef, 'ranking' | 'rankingFor'>, hand: Pick<HandState, 'contract' | 'trump'>): CardRanking {
+export function rankingOf(def: Pick<GameDef, 'ranking' | 'rankingFor'>, hand: Pick<HandState, 'contract' | 'trump' | 'houseRules'>): CardRanking {
   return def.rankingFor?.(hand) ?? def.ranking ?? STANDARD_RANKING;
 }
 

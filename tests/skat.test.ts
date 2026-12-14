@@ -543,18 +543,33 @@ describe('the wire', () => {
     const declarer = s.contract!.declarer;
     const other = SEATS.find((x) => x !== declarer)!;
     // Face down: nobody is sent it.
-    for (const seat of SEATS) expect(JSON.stringify(projectHandFor(s, seat))).not.toContain('"kitty":[');
+    for (const seat of SEATS) {
+      const view = projectHandFor(s, seat);
+      expect(view.kitty).toEqual({ count: 2 });
+      for (const k of s.kitty!) expect(JSON.stringify(view)).not.toContain(`"${k.id}"`);
+    }
     const took = act(s, { kind: 'takeKitty' });
     const [x, y] = took.hands[declarer]!;
     const laid = act(act(took, { kind: 'discard', card: x! }), { kind: 'discard', card: y! });
     const mine = projectHandFor(laid, declarer);
     const theirs = projectHandFor(laid, other);
-    expect(mine.kitty?.map((k) => k.id)).toEqual([x!.id, y!.id]);
+    expect(mine.kitty?.cards?.map((k) => k.id)).toEqual([x!.id, y!.id]);
     expect(mine.kittySeenBy).toBe(declarer);
-    expect(theirs.kitty).toBeUndefined();
+    expect(theirs.kitty).toEqual({ count: 2 });
     expect(theirs.kittySeenBy).toBe(declarer);
     expect(JSON.stringify(theirs)).not.toContain(x!.id);
     expect(JSON.stringify(projectForSpectator(laid))).not.toContain(x!.id);
+  });
+
+  it('a Hand game\'s declarer is never sent the skat it did not pick up', () => {
+    const s = middlehandWins();
+    const hand = declare(s, { game: 'grand', hand: true });
+    for (const seat of SEATS) {
+      const view = projectHandFor(hand, seat);
+      expect(view.kitty).toEqual({ count: 2 });
+      expect(view.kittySeenBy).toBeUndefined();
+      for (const k of s.kitty!) expect(JSON.stringify(view)).not.toContain(`"${k.id}"`);
+    }
   });
 
   it('a view rebuilt at the client offers the calls the server accepts', () => {

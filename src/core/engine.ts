@@ -517,7 +517,7 @@ function advanceFromAuction(def: GameDef, state: HandState, contract: Contract |
   if (next === 'trumpSelection') {
     // Bid Whist: the winner first names what the bid left open (the trump
     // suit, or the direction of a no-trump bid), then takes the kitty.
-    if (def.auction?.declarerNames) {
+    if (def.auction?.declarerNames && !(def.auction.kittyBeforeNaming && (state.kitty ?? []).length > 0)) {
       return {
         ...withContract,
         maker: contract.declarer,
@@ -552,6 +552,7 @@ function startKittyExchange(state: HandState, declarer: SeatIndex): HandState {
     ...state,
     hands: setSeat(state.hands, declarer, [...state.hands[declarer], ...kitty]),
     kitty: [],
+    kittySeenBy: declarer,
     maker: declarer,
     phase: {
       kind: 'trumpSelection',
@@ -606,6 +607,13 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
     if (phase.names === 'game') {
       const { discards: _done, ...rest } = phase;
       return { ...discarded, phase: { ...rest, awaitingDiscard: false } };
+    }
+    // Rook: the kitty came first; with the discards made, the winner names trumps.
+    if (def.auction?.declarerNames && discarded.contract?.trumpToName) {
+      return {
+        ...discarded,
+        phase: { kind: 'trumpSelection', toAct: move.seat, round: 1, passes: [], maker: move.seat, awaitingDiscard: false, namer: move.seat },
+      };
     }
     return startPlaying(def, { ...discarded, phase: { ...phase, discards: 0, awaitingDiscard: false } });
   }

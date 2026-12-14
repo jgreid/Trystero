@@ -375,6 +375,27 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     ],
   },
 
+  rook: {
+    history:
+      'Parker Brothers brought Rook out in 1906. George S. Parker and his wife Grace made it for households that would not keep ordinary playing cards, which they tied to gambling and fortune-telling: the pack has no kings, queens or jacks, only the numbers 1 to 14 in four colours and the Rook Bird, 57 cards in all. Grace Parker named it. It has been played ever since, above all in Eastern Kentucky and in Mennonite communities in Ontario, Manitoba, Pennsylvania and Ohio. The pack carries many games; the partnership game with a nest, known as Kentucky Discard, is the one printed as the tournament rules.',
+    standard:
+      'Tournament Rook (Kentucky Discard). Partners, 41 cards (the 1s, 2s, 3s and 4s are left out), nine each and a nest of five. Bidding from the dealer’s left, 70 to 120 in fives, and a pass is final. The bidder takes the nest, lays any five cards away and names trumps. The player on the dealer’s left leads. Follow suit; the Rook Bird is the highest trump and may be played at any time. Fives count 5, tens and fourteens 10, the Rook 20. The winner of the last trick takes the nest. The bidders score their counters or lose their bid; the others always score theirs. Game is 300.',
+    differences: [
+      'A player dealt no counters cannot call for a new deal.',
+      'When the first three players pass, the dealer takes the bid at 70. The printed rules do not say what happens.',
+    ],
+    variants: [
+      'The Rook as the lowest trump instead of the highest (a house rule here).',
+      'The Rook following suit like any other trump, with no right to be played at any time (a house rule here).',
+      'Kentucky Rook with the 1s: 45 cards, the 1 the highest card of each colour and worth 15, 180 points a hand, bidding from 100, game 500, and no counters laid away in the nest.',
+      'Call Partner: all 57 cards, each player for themselves. The bidder names a card, and whoever holds it is the partner for that hand.',
+      'Rook with a standard pack: aces for the 1s, kings for the 14s, and a joker for the bird.',
+    ],
+    sources: [
+      { title: 'Rook (pagat.com)', url: 'https://www.pagat.com/kt5/rook.html', note: `Kentucky Rook, Kentucky Discard and the other partnership games, with their variations. ${PAGAT}.` },
+      { title: 'Rook (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Rook_(card_game)', note: 'The game’s history and the tournament rules followed here.' },
+    ],
+  },
   skat: {
     history:
       'Skat was put together between 1810 and 1817 by the members of a Tarock club in Altenburg, Thuringia, from the Wendish game Schafkopf (the jacks as permanent top trumps), with the two laid-away cards of Tarock and the bidding of l’Hombre; the name is the Italian scarto, the discard. Students carried it through the German universities, the first congress met in Altenburg in 1886, and the German Skat Association was founded there in 1899. Altenburg still makes the cards and seats the Skat Court that rules on disputes. German emigrants took the game to the American Midwest and Texas, where a simpler relative, Texas Skat, is still played. The German and international rules were unified as the International Skat Order on 1 January 1999.',

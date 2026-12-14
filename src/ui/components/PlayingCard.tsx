@@ -9,7 +9,7 @@
 // hover.
 
 import type { Card } from '../../core/types.js';
-import { IS_RED, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
+import { IS_RED, ROOK_INK, SUIT_NAME, SUIT_SYM, packFace, rankLabel } from '../data/cardLabels.js';
 import { PostHorn } from './PostHorn.js';
 
 /**
@@ -107,6 +107,11 @@ export function PlayingCard({
   let cornerLabel: string;
   let centerSym: string;
   let centerColor: string;
+  // A face that is not a glyph and a letter (Rook) supplies its own.
+  let center: React.ReactNode = null;
+  let corner: React.ReactNode = null;
+  let name: string | null = null;
+  let mirrored = true;
 
   if (isWizard) {
     background = 'linear-gradient(135deg, #2d1b4e 0%, #1a0f30 100%)';
@@ -122,6 +127,43 @@ export function PlayingCard({
     cornerLabel = 'J';
     centerSym = '✦';
     centerColor = '#7a7f96';
+  } else if (packFace() === 'rook') {
+    // A Rook card: its number in its colour, as printed, and the colour's
+    // initial under the corner number so that hue is never the only cue.
+    background = '#f4ede0';
+    color = ROOK_INK[card.suit];
+    borderColor = highlighted ? 'var(--t-gold)' : '#d8cfb8';
+    cornerLabel = rankLabel(card);
+    centerSym = '';
+    centerColor = color;
+    const bird = card.suit === 'joker';
+    name = bird ? 'Rook' : `${SUIT_NAME[card.suit]} ${card.rank}`;
+    mirrored = false;
+    corner = bird ? <span style={{ fontSize: '0.5em', letterSpacing: '0.04em' }}>ROOK</span> : cornerLabel;
+    center = bird ? (
+      <RookBird size={dims.symBig} />
+    ) : (
+      // The colour as a band along the foot of the card, lettered, where it shows even in a fanned hand.
+      <span
+        className="absolute flex items-center"
+        style={{
+          left: 0,
+          right: 0,
+          bottom: 0,
+          borderRadius: '0 0 2px 2px',
+          height: '34%',
+          paddingLeft: dims.cornerX,
+          background: color,
+          color: card.suit === 'diamonds' ? '#111' : '#f4ede0',
+          fontFamily: 'Outfit, sans-serif',
+          fontWeight: 700,
+          fontSize: `calc(${typeof dims.rank === 'number' ? `${dims.rank}px` : dims.rank} * 0.62)`,
+          lineHeight: 1,
+        }}
+      >
+        {SUIT_SYM[card.suit]}
+      </span>
+    );
   } else {
     background = '#f4ede0';
     // Of two jokers the little one is the black one.
@@ -160,7 +202,7 @@ export function PlayingCard({
       data-card={card.id}
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}
-      aria-label={interactive ? `${verb} ${cornerLabel}${centerSym}` : undefined}
+      aria-label={interactive ? `${verb} ${name ?? `${cornerLabel}${centerSym}`}` : undefined}
       aria-disabled={disabled || undefined}
       aria-pressed={interactive && (pressed ?? picked) !== undefined ? (pressed ?? picked) : undefined}
       onClick={handleClick}
@@ -194,19 +236,34 @@ export function PlayingCard({
     >
       {/* big centered suit/special glyph */}
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <span style={{ fontSize: dims.symBig, color: centerColor, lineHeight: 1 }}>{centerSym}</span>
+        {center ?? <span style={{ fontSize: dims.symBig, color: centerColor, lineHeight: 1 }}>{centerSym}</span>}
       </div>
       {/* top-left corner */}
       <div className="absolute" style={{ top: dims.corner, left: dims.cornerX, ...cornerStyle }}>
-        {cornerLabel}
+        {corner ?? cornerLabel}
       </div>
       {/* bottom-right corner, rotated 180 */}
-      <div
-        className="absolute rotate-180"
-        style={{ bottom: dims.corner, right: dims.cornerX, ...cornerStyle }}
-      >
-        {cornerLabel}
-      </div>
+      {mirrored && (
+        <div className="absolute rotate-180" style={{ bottom: dims.corner, right: dims.cornerX, ...cornerStyle }}>
+          {corner ?? cornerLabel}
+        </div>
+      )}
     </div>
+  );
+}
+
+/**
+ * The bird on the Rook card: a plain black rook on a perch, drawn here (not
+ * the publisher's artwork). Sized like a suit glyph.
+ */
+export function RookBird({ size }: { readonly size: Dim }) {
+  return (
+    <svg viewBox="0 0 48 48" style={{ width: `calc(${typeof size === 'number' ? `${size}px` : size} * 1.25)`, height: 'auto' }} aria-hidden>
+      <path
+        fill="#111"
+        d="M8 17l8-3c2-5 7-8 12-7 5 1 8 5 8 10 0 3-1 5-2 7l8 12-7-3-3 5-5-7c-2 1-5 1-7 0l-2 7h6v3H12v-3h5l2-9c-3-2-5-5-5-9z"
+      />
+      <circle cx="26" cy="14" r="1.6" fill="#f4ede0" />
+    </svg>
   );
 }

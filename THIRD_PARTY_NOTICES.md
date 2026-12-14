@@ -40,6 +40,11 @@ checked against are listed on that game's Rules tab
   Systems, Inc. "Wizard" is a trademark of its owner. Trystero is not
   affiliated with, licensed by or endorsed by the designer or the publisher,
   and uses none of the published game's artwork or rulebook text.
+- **Rook** was first published by Parker Brothers in 1906 and is published
+  today by Hasbro, Inc. "Rook" is a trademark of its owner. Trystero is not
+  affiliated with, licensed by or endorsed by the publisher; it plays the
+  traditional tournament rules as described at pagat.com, and its card
+  faces and bird are drawn for this project, not taken from the published pack.
 - **Ninety-Nine** was devised by David Parlett (1968;
   [parlettgames.uk](https://parlettgames.uk/oricards/ninety9.html)).
 - **Sloppy Seconds** follows the rules contributed to pagat.com's invented

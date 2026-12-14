@@ -45,6 +45,7 @@ function saboteurChooseCard(ctx: BotContext): Card {
     case 'pointAvoidance':
       return heartsSaboteurChoose(ctx);
     case 'pinochle':
+    case 'rook':
     case 'skat':
     case 'pitch':
       // Throws its tens and court cards at whatever trick is going.

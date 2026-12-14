@@ -19,6 +19,7 @@ export function HandRecap({
   viewerSeat,
   players = 4,
   declarerWord = 'declarer',
+  nest = false,
 }: {
   readonly hand: HandState;
   readonly playerNames: readonly [string, string, string, string];
@@ -27,6 +28,8 @@ export function HandRecap({
   readonly players?: 3 | 4 | 5 | 6;
   /** What the game calls the seat that won the bidding (Pitch: the pitcher). */
   readonly declarerWord?: string;
+  /** Rook: show the cards the bidder laid away, which go to the last trick. */
+  readonly nest?: boolean;
 }) {
   const hands = recapHands(hand);
   // Open on a wide screen. On a phone the four hands are a screen of their
@@ -35,9 +38,11 @@ export function HandRecap({
   if (hands === null) return null;
   const at = (offset: number) => ((viewerSeat + offset) % players) as SeatIndex;
   const contract = hand.contract ?? null;
+  // Rook: the five the bidder laid away, where this screen was sent them (card backs otherwise).
+  const nestCards = (hand.kitty ?? []).filter((c) => !c.id.startsWith('__placeholder'));
   const seat = (s: SeatIndex, area: string) => (
     <div style={{ gridArea: area }} className="min-w-0">
-      <SeatHand cards={hands[s]} name={playerNames[s]} role={roleOf(contract, s, declarerWord)} laidAside={hand.discards?.[s] ?? null} tenHigh={hand.melds !== undefined} />
+      <SeatHand cards={hands[s]} name={playerNames[s]} role={roleOf(contract, s, declarerWord)} laidAside={hand.discards?.[s] ?? (nest && contract?.declarer === s ? nestCards : null)} asideWord={hand.discards ? 'bid with' : 'laid away'} tenHigh={hand.melds !== undefined} />
     </div>
   );
   return (
@@ -84,6 +89,7 @@ function SeatHand({
   name,
   role,
   laidAside,
+  asideWord,
   tenHigh,
 }: {
   readonly cards: readonly Card[];
@@ -91,6 +97,7 @@ function SeatHand({
   readonly role: string | null;
   /** Ninety-Nine: the bid-cards laid aside (shown once the hand is over), or null. */
   readonly laidAside: readonly Card[] | null;
+  readonly asideWord: string;
   /** The ten ranks next below the ace (a game with meld: Pinochle). */
   readonly tenHigh: boolean;
 }) {
@@ -121,7 +128,7 @@ function SeatHand({
       })}
       {laidAside !== null && laidAside.length > 0 && (
         <div className="text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
-          bid with{' '}
+          {asideWord}{' '}
           {laidAside.map((c) => (
             <span key={c.id} style={{ color: IS_RED[c.suit] ? 'var(--t-suit-hearts)' : 'var(--t-text)' }}>
               {SUIT_SYM[c.suit]}

@@ -22,6 +22,11 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - **Pinochle:** the double-deck game (80 cards, twenty each, bids from 500)
   and three-handed Auction Pinochle with a widow; "pass with help" and other
   bidding conventions; throwing in a hand that could still make.
+- **Rook:** the game with the 1s (Kentucky Rook: 45 cards, the 1 high and
+  worth 15, 180 points, bids from 100, to 500) and the full 57-card pack,
+  which need a pack chosen by house rule; Call Partner for four or five; the
+  redeal a hand with no counters may ask for (`applyMove` has no PRNG); the
+  table rule that no counters go in the nest.
 - **Skat:** Bock rounds, and Ramsch's own variants (Schieberamsch, a Grand
   Hand in place of it); claiming or conceding the rest (schenken); Kontra's
   table variants (until the defender's first card, barred after a pass at
@@ -77,7 +82,16 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   the solver was tried and gained nothing (`lab/bot-experiments.md`).
 - **Pitch's novice bidder** calls Smudge one time in five. (The bidding
   games' bots all read the match score now: Five Hundred `matchSwing`, Bid
-  Whist and Pinochle `goOut` / `block`, Pitch's Smudge.)
+  Whist, Pinochle and Rook `goOut` / `block`, Pitch's Smudge.)
+- **Rook's bots** bid to about ten points past what their hand expects, and
+  62 % of their bids are made: the side that holds the bid names trumps and
+  buries its losers, so the bid pays at well under an even chance, and a
+  bolder bar still won matches (`lab/bot-experiments.md`) at the cost of a
+  set every other hand. The bar is one number for every hand; a bid chosen
+  by its expected score against passing is the next step. They read nothing
+  from a partner's bid, the Forecaster searches only the card play (not the
+  five cards laid away), and the Tactician's defence is the weaker half of
+  its play (the Forecaster pair wins 62.5 % of hands from it).
 - **Skat's bots judge a hand by a fitted formula, and defend by rule.** The
   bidder's model (`bots/skatBot.ts`) reads nothing from the bidding:
   who passed at 18, who held to 30. The defenders do not signal to each other

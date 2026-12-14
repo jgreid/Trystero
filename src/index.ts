@@ -21,6 +21,7 @@ export {
   pitch,
   bidWhist,
   pinochle,
+  rook,
   skat,
   diminishingWhist,
   ninetyNine,

@@ -19,6 +19,7 @@ import { handRow } from './HandSummaryModal/handRow.js';
 import { PitchBreakdown } from './HandSummaryModal/PitchBreakdown.js';
 import { BidWhistBreakdown } from './HandSummaryModal/BidWhistBreakdown.js';
 import { PinochleBreakdown, PinochleColumns, pinochleWhy } from './HandSummaryModal/PinochleBreakdown.js';
+import { RookBreakdown, rookWhy } from './HandSummaryModal/RookBreakdown.js';
 import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
 import { HandRecap } from './HandSummaryModal/HandRecap.js';
 import { hasRace, TrickChart } from './HandSummaryModal/HandPicture.js';
@@ -167,7 +168,7 @@ export function HandSummaryModal({
               <NameColumn
                 names={names}
                 mine={lines.map(ours)}
-                {...(gameId === 'pinochle' ? { subs: pinochleWhy(result) } : {})}
+                {...(gameId === 'pinochle' ? { subs: pinochleWhy(result) } : gameId === 'rook' ? { subs: rookWhy(result) } : {})}
               />
               {gameId === 'sloppySeconds' && <SuitsBreakdown result={result} />}
               {(gameId === 'ohHell' || gameId === 'contractWhist') && <BidTookRows result={result} seats={seats} />}
@@ -194,6 +195,7 @@ export function HandSummaryModal({
             {gameId === 'pitch' && <PitchBreakdown result={result} playerNames={playerNames} />}
             {gameId === 'bidWhist' && <BidWhistBreakdown result={result} playerNames={playerNames} />}
             {gameId === 'pinochle' && <PinochleBreakdown result={result} playerNames={playerNames} />}
+            {gameId === 'rook' && <RookBreakdown result={result} playerNames={playerNames} />}
             {gameId === 'skat' && (
               <Suspense fallback={null}>
                 <SkatBreakdown result={result} playerNames={playerNames} viewerSeat={viewerSeat} />
@@ -201,7 +203,7 @@ export function HandSummaryModal({
             )}
             <TrickChart def={def} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
           </div>
-          {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length as 3 | 4 | 5 | 6} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' ? { declarerWord: 'bidder' } : {})} />}
+          {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length as 3 | 4 | 5 | 6} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' || gameId === 'rook' ? { declarerWord: 'bidder' } : {})} nest={gameId === 'rook'} />}
         </div>
 
         {/* The way on stays in reach when a long summary scrolls; the playtest thumbs wait quietly beside it. */}

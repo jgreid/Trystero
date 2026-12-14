@@ -69,6 +69,8 @@ export function computeTableMemory(state: HandState, ranking: CardRanking = STAN
     if (suit === lead) return;
     // Where a player may trump while still holding the suit (Pitch), a trump says nothing.
     if (ranking.mayTrumpInstead === true && suit === trumpSuit) return;
+    // Nor does a card that may be played to any trick (Rook's bird).
+    if (ranking.freeCard?.(card, trumpSuit) === true) return;
     voids[seat]![lead] = true;
     if (ranking.mustTrumpWhenVoid === true && isStandardSuit(trumpSuit) && suit !== trumpSuit) voids[seat]![trumpSuit] = true;
   };
