@@ -74,7 +74,8 @@ export default defineConfig({
     // slow engine cases carry explicit budgets, each ≥ 3× (usually ≥ 4×) their
     // local duration: per-`it` timeouts in botStrength, bridgeBotStrength and
     // strategist, and the `slow` project below.
-    testTimeout: 15_000,
+    // Under coverage the budget doubles with everything else (BUDGET_SCALE).
+    testTimeout: 15_000 * BUDGET_SCALE,
     // `npm run test:coverage` (F7): v8 coverage of the shipped source — the
     // engine, the UI and the Worker — as a CI artifact, gated per directory
     // (V3_RELEASE_READINESS R26). Each threshold is the value measured on

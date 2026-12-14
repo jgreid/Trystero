@@ -173,7 +173,7 @@ describe('misère defence', () => {
       expect(solved).toBeGreaterThanOrEqual(rule);
       if (open) expect(solved).toBeGreaterThan(rule);
     }
-  }, 120_000);
+  }, 240_000); // ~30 s locally, ~60 s and more under coverage
 });
 
 describe('misère declarer', () => {
