@@ -9,6 +9,33 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+Three things the 4.4.0 play-through listed as left, done after the tag.
+
+- **The cards just picked up are marked.** After taking Rook's nest, Skat's
+  skat or the kitty in Five Hundred and Bid Whist, the bidder chose what to
+  lay away from one sorted hand with no way to tell the new cards from the
+  dealt ones. Each new card carries a "new" tag in the discard tray until it
+  is laid away or the discards are done (`TrumpPicker`: the pick-up puts the
+  cards last in the hand, noted before the first discard;
+  `tests/ui/rook.test.tsx`).
+- **Skat's summary is on one screen on a laptop and a desktop.** Its three
+  lines of working pushed the trick chart 40 to 80 px under the fold at
+  1280 × 800 and 1920 × 1080: the sheet's rows, the gaps and the chart give
+  way for them (`summary.css`, Skat only). Skat's game name, bids and
+  figures, and The Muted Horn's "exactly N" buttons, are set in the
+  table's own face, not the monospace the 4.3 audit removed everywhere
+  else. "3 laid away" in Skat's goal bar is "3 points laid away".
+- **The Muted Horn on small phones and at five couriers.** The goal bar's
+  "0 of 3 orders met" is left to the pips beside it on a phone, so the
+  lot's name has the line. Where neither corner of the felt is free (five
+  couriers, or a 320 px window), Take back takes the dock's first line,
+  beside "Send your postcard", and stays there for the hand so the cards do
+  not move as a trick fills; it also looks again each time a card lands, not
+  only when the dock changes size. Under a picker on a 320 px phone the
+  heading starts below the slip (it was squeezed to a word a line).
+
 ## 4.4.0 — 2026-12-14
 
 Three new games and a table drawn around the cards. Rook (Kentucky Discard),

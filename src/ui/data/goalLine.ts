@@ -312,7 +312,7 @@ export function goalLine(input: GoalInput): GoalLine {
           : counted ? `${name} by ${by} · your side has ${race.defenders} of the ${beat} that beat it` : `${name} by ${by} · take ${beat} card points between you to beat it`;
       }
       details.push(d.game === 'grand' ? 'Only the jacks are trumps' : `Trumps: ${SUIT_GLYPH[d.game]} and the jacks`);
-      if (away > 0 && aim !== 'everyTrick') details.push(`${away} laid away`);
+      if (away > 0 && aim !== 'everyTrick') details.push(`${away} ${away === 1 ? "point" : "points"} laid away`);
       if (!mine && counted && aim !== 'everyTrick') details.push(`${by} has ${race.declarer}`);
       if (aim === 'everyTrick' || !counted) {
         // No verdict before the last card: it would give the count away. (A lost trick ends an every-trick game on the spot.)
