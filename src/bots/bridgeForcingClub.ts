@@ -64,7 +64,13 @@ const bidOf = (level: number, strain: BidCall['strain']): BidCall => ({ kind: 'b
 
 /** Does this side's 1♣ own the auction? (Unopened, or our first bid was the forcing 1♣.) */
 export function forcingClubOwns(v: AuctionView): boolean {
-  return v.sb === null || (v.weOpened && same(v.opening, 1, 'clubs'));
+  if (v.sb === null) return true;
+  if (!v.weOpened || !same(v.opening, 1, 'clubs')) return false;
+  // An overcall directly over the 1♣ releases the force and ends the 1♦
+  // negative: the auction goes on in Standard American's free bids
+  // (bridgeBidder.ts respondOverOvercall), where a raise of clubs wants five.
+  const at = v.prior.findIndex((c) => c.call.kind === 'bid');
+  return v.prior[at + 1]?.call.kind !== 'bid';
 }
 
 export interface ForcingClubOptions {
@@ -119,17 +125,7 @@ export function forcingClubCall(
   // ── Responder's first call ──
   if (partnerOpened && !v.iHaveBid) {
     if (v.iHaveActed) return PASS;
-    if (rhoBid) {
-      // Interference releases the force: show values or pass.
-      if (hcp < 8) return PASS;
-      if (hcp >= 13 && bal) return bid(3, 'notrump');
-      const five = [...SUITS].reverse().find((s) => len(hand, s) >= 5);
-      if (five) {
-        const cheapest = [1, 2].map((l) => bidOf(l, five)).find(legal);
-        if (cheapest) return cheapest;
-      }
-      return PASS;
-    }
+    if (rhoBid) return PASS; // a later bid of theirs over partner's 1♣ (after my pass)
     if (hcp <= 7) return bid(1, 'diamonds');
     if (major) return bid(1, major);
     if (bal) return hcp >= 13 ? bid(3, 'notrump') : hcp >= 11 ? bid(2, 'notrump') : bid(1, 'notrump');
