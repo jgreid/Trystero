@@ -137,7 +137,7 @@ export function StatsPanel({
               key={i}
               className="text-center"
               style={{
-                fontFamily: 'JetBrains Mono, monospace',
+                fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums',
                 color: isLeader ? 'var(--t-gold-mid)' : 'var(--t-text-2)',
                 fontWeight: isLeader ? 700 : 500,
               }}
@@ -161,7 +161,7 @@ export function StatsPanel({
               key={i}
               className="text-center"
               style={{
-                fontFamily: 'JetBrains Mono, monospace',
+                fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums',
                 fontSize: '0.95rem',
                 color: isLeader ? 'var(--t-gold-mid)' : 'var(--t-text-2)',
                 fontWeight: isLeader ? 700 : 500,
@@ -181,7 +181,7 @@ export function StatsPanel({
             key={i}
             className="text-center"
             style={{
-              fontFamily: 'JetBrains Mono, monospace',
+              fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums',
               fontSize: '0.875rem',
               color: 'var(--t-text-muted)',
             }}
@@ -239,7 +239,7 @@ function ScoreSheet({
       return { total, change: total - before };
     }),
   );
-  const num = { fontFamily: 'JetBrains Mono, monospace' } as const;
+  const num = { fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' } as const;
   // The hand's own number where the log has it (a log cleared mid-match does not start at one).
   const h = (i: number): number => handHistory[i]?.handNumber ?? i + 1;
   return (

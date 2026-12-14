@@ -28,3 +28,17 @@
   [aria-label='Rules pages'] { flex-wrap: nowrap; gap: 3px; }
   [aria-label='Rules pages'] button { padding-inline: 6px; white-space: nowrap; font-size: 0.8rem; }
 }
+/* One column where the window is tall enough for it: in two, a row's choices (six looks, three ways to play a
+   card) had half the dialog less a label, and wrapped into ragged stacks beside empty space. A short laptop
+   keeps the two columns (theme.css), where one would scroll. */
+@media (min-width: 1100px) and (min-height: 760px) {
+  [aria-label='Settings'] .min-h-\[280px\] > div:not(.t-rules) { columns: 1; }
+  /* And the label's column is wide enough for the longest label on one line. */
+  [aria-label='Settings'] .min-h-\[280px\] .sm\:w-44 { width: 15rem; }
+}
+/* The dialog hangs from the top of the window off a phone: centred, it was a different height on each tab, and
+   the row of tabs moved under the pointer at every change (170 px between Game and Bots at 1280 x 800). */
+@media (min-width: 768px) and (min-height: 520px) {
+  .fixed:has(> [aria-label='Settings']) { align-items: flex-start; }
+  .fixed > [aria-label='Settings'] { margin-block: min(3dvh, 24px) auto; }
+}

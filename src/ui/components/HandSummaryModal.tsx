@@ -1,8 +1,12 @@
-// Per-hand scoring modal — orchestrates a per-game breakdown component and
-// the shared "hand" / "match" total rows. Each game's specific breakdown
-// lives under `./HandSummaryModal/`.
-//
-// Port of the Stage 1 artifact.
+// The hand summary: one layout for every game, look and size.
+//  - the heading is the hand's turning point, in a sentence;
+//  - then the score, the thing the player came to read: one score sheet, a
+//    player a line (a partnership a line where the sides are pairs), with the
+//    game's own figures, what the hand scored, the bar to the target and the total;
+//  - under it the hand trick by trick;
+//  - beside them (under them on a narrow screen) the four hands as dealt;
+//  - and at the foot the way on, with the playtest thumbs beside it.
+// Each game's own figures live under `./HandSummaryModal/`.
 
 import { LESSONS } from '../data/lessons.js';
 import '../styles/summary.css';
@@ -14,16 +18,16 @@ import { FiveHundredBreakdown } from './HandSummaryModal/FiveHundredBreakdown.js
 import { handRow } from './HandSummaryModal/handRow.js';
 import { PitchBreakdown } from './HandSummaryModal/PitchBreakdown.js';
 import { BidWhistBreakdown } from './HandSummaryModal/BidWhistBreakdown.js';
-import { PinochleBreakdown } from './HandSummaryModal/PinochleBreakdown.js';
+import { PinochleBreakdown, PinochleColumns, pinochleWhy } from './HandSummaryModal/PinochleBreakdown.js';
 import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
 import { HandRecap } from './HandSummaryModal/HandRecap.js';
-import { HandPicture, hasRace } from './HandSummaryModal/HandPicture.js';
-import { HeartsBreakdown } from './HandSummaryModal/HeartsBreakdown.js';
-import { BlackMariaBreakdown } from './HandSummaryModal/BlackMariaBreakdown.js';
-import { ScoreRow, SeatHeader } from './HandSummaryModal/primitives.js';
+import { hasRace, TrickChart } from './HandSummaryModal/HandPicture.js';
+import { HeartsBreakdown, HeartsMoonNote } from './HandSummaryModal/HeartsBreakdown.js';
+import { BlackMariaBreakdown, BlackMariaMoonNote } from './HandSummaryModal/BlackMariaBreakdown.js';
+import { NameColumn, ScoreColumns, Sheet } from './HandSummaryModal/primitives.js';
 import { NinetyNineBreakdown } from './HandSummaryModal/NinetyNineBreakdown.js';
 import { playingSeats } from '../../core/types.js';
-import { SpadesBreakdown } from './HandSummaryModal/SpadesBreakdown.js';
+import { SpadesBreakdown, SpadesColumns } from './HandSummaryModal/SpadesBreakdown.js';
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
 import { Suspense, lazy, useEffect } from 'react';
 import { useDialog } from '../hooks/useDialog.js';
@@ -94,6 +98,11 @@ export function HandSummaryModal({
   const label = gameOver
     ? `Match complete${hand ? ` in ${hand.handNumber} ${noun.toLowerCase()}${hand.handNumber === 1 ? '' : 's'}` : ''}`
     : hand ? `${noun} ${hand.handNumber}` : 'Hand complete';
+  // The score sheet's lines: a partnership a line where the sides are pairs, otherwise a player a line.
+  const lines: readonly (readonly SeatIndex[])[] = def.partnerships ?? seats.map((s) => [s]);
+  const ours = (side: readonly SeatIndex[]): boolean => side.includes(viewerSeat);
+  const names = lines.map((side) => side.map((s) => playerNames[s]).join(' & '));
+  const race = hasRace(def, match);
   useEffect(() => {
     if (gameOver && won && sound) void import('../data/tick.js').then((m) => m.chime());
   }, [gameOver, won, sound]);
@@ -146,72 +155,71 @@ export function HandSummaryModal({
           )}
         </div>
 
-        {lesson && (
-          <p className="m-0 mb-2 text-base leading-snug font-semibold" style={{ color: 'var(--t-text)', fontFamily: 'Outfit, sans-serif' }}>
-            {LESSONS[gameId].scoring}
-          </p>
-        )}
         <div className="t-sum-cols">
-        <HandPicture def={def} result={result} match={match} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
-
-        <div>
-        {/* A row of names heads a table of figures; where the race bars say it all (Whist, Euchre) there is no table to head. */}
-        {gameId !== 'fiveHundred' && (BREAKDOWN.has(gameId) || !hasRace(def, match)) && <SeatHeader playerNames={playerNames} seats={seats} />}
-
-        {gameId === 'sloppySeconds' && <SuitsBreakdown result={result} />}
-        {(gameId === 'ohHell' || gameId === 'contractWhist') && <BidTookRows result={result} seats={seats} />}
-        {(gameId === 'wizard' || gameId === 'romanianWhist') && <BidTookDiffRows result={result} seats={seats} />}
-        {gameId === 'hearts' && <HeartsBreakdown result={result} match={match} playerNames={playerNames} seats={seats} />}
-        {gameId === 'spades' && (
-          <SpadesBreakdown result={result} match={match} playerNames={playerNames} />
-        )}
-        {(gameId === 'bridge' || gameId === 'bridgeImps') && (
-          <BridgeBreakdown result={result} playerNames={playerNames} />
-        )}
-        {gameId === 'blackMaria' && <BlackMariaBreakdown result={result} seats={seats} playerNames={playerNames} />}
-        {gameId === 'ninetyNine' && <NinetyNineBreakdown result={result} seats={seats} {...(hand ? { hand } : {})} />}
-        {gameId === 'fiveHundred' && <FiveHundredBreakdown result={result} match={match} playerNames={playerNames} />}
-        {gameId === 'pitch' && <PitchBreakdown result={result} playerNames={playerNames} />}
-        {gameId === 'bidWhist' && <BidWhistBreakdown result={result} playerNames={playerNames} />}
-        {gameId === 'pinochle' && <PinochleBreakdown result={result} playerNames={playerNames} />}
-        {gameId === 'skat' && (
-          <Suspense fallback={null}>
-            <SkatBreakdown result={result} playerNames={playerNames} viewerSeat={viewerSeat} />
-          </Suspense>
-        )}
-
-        {/* The race bars say what the hand added and the new total ("0 + 13 = 13"); the rows repeat them only where there are no bars. */}
-        {!hasRace(def, match) && gameId !== 'fiveHundred' && <ScoreRow label="hand" values={seats.map((s) => handRow(gameId, result, match)[s]!)} highlight />}
-        {!hasRace(def, match) && (
-          <ScoreRow
-            label="match"
-            values={seats.map((s) => match.cumulativeScores[s])}
-            big
-          />
-        )}
-
-        {feedback !== undefined && (
-          <FeedbackPrompt
-            // A fresh prompt (and entry) per hand, even if the modal stays mounted.
-            key={`${feedback.context.kind}:${feedback.context.hand ?? ''}`}
-            endpoint={feedback.endpoint}
-            context={feedback.context}
-            question={gameOver ? 'How was that game?' : 'How was that hand?'}
-          />
-        )}
-
+          <div className="t-sum-main">
+            {lesson && (
+              <p className="m-0 text-base leading-snug font-semibold" style={{ color: 'var(--t-text)', fontFamily: 'Outfit, sans-serif' }}>
+                {LESSONS[gameId].scoring}
+              </p>
+            )}
+            {/* The score first: a player a line (the sheet), or a partnership a line (the race bars). */}
+            <Sheet seatCount={lines.length} {...(race ? { label: `Race to ${match.targetScore}` } : {})}>
+              <NameColumn
+                names={names}
+                mine={lines.map(ours)}
+                {...(gameId === 'pinochle' ? { subs: pinochleWhy(result) } : {})}
+              />
+              {gameId === 'sloppySeconds' && <SuitsBreakdown result={result} />}
+              {(gameId === 'ohHell' || gameId === 'contractWhist') && <BidTookRows result={result} seats={seats} />}
+              {(gameId === 'wizard' || gameId === 'romanianWhist') && <BidTookDiffRows result={result} seats={seats} />}
+              {gameId === 'hearts' && <HeartsBreakdown result={result} seats={seats} />}
+              {gameId === 'blackMaria' && <BlackMariaBreakdown result={result} seats={seats} />}
+              {gameId === 'ninetyNine' && <NinetyNineBreakdown result={result} seats={seats} {...(hand ? { hand } : {})} />}
+              {gameId === 'spades' && <SpadesColumns result={result} match={match} />}
+              {gameId === 'pinochle' && <PinochleColumns result={result} />}
+              <ScoreColumns
+                names={names}
+                gains={lines.map((side) => handRow(gameId, result, match)[side[0]!]!)}
+                totals={lines.map((side) => match.cumulativeScores[side[0]!]!)}
+                mine={lines.map(ours)}
+                target={race ? match.targetScore : null}
+                lowScoreWins={def.lowScoreWins === true}
+              />
+            </Sheet>
+            {gameId === 'hearts' && <HeartsMoonNote result={result} match={match} playerNames={playerNames} seats={seats} />}
+            {gameId === 'blackMaria' && <BlackMariaMoonNote result={result} seats={seats} playerNames={playerNames} />}
+            {gameId === 'spades' && <SpadesBreakdown result={result} playerNames={playerNames} />}
+            {(gameId === 'bridge' || gameId === 'bridgeImps') && <BridgeBreakdown result={result} playerNames={playerNames} />}
+            {gameId === 'fiveHundred' && <FiveHundredBreakdown result={result} match={match} playerNames={playerNames} />}
+            {gameId === 'pitch' && <PitchBreakdown result={result} playerNames={playerNames} />}
+            {gameId === 'bidWhist' && <BidWhistBreakdown result={result} playerNames={playerNames} />}
+            {gameId === 'pinochle' && <PinochleBreakdown result={result} playerNames={playerNames} />}
+            {gameId === 'skat' && (
+              <Suspense fallback={null}>
+                <SkatBreakdown result={result} playerNames={playerNames} viewerSeat={viewerSeat} />
+              </Suspense>
+            )}
+            <TrickChart def={def} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
+          </div>
+          {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length as 3 | 4 | 5 | 6} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' ? { declarerWord: 'bidder' } : {})} />}
         </div>
 
-        {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length as 3 | 4 | 5 | 6} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' ? { declarerWord: 'bidder' } : {})} />}
-        </div>
-
-        {/* The way on stays in reach when a long summary scrolls. */}
-        <div className="t-sum-go mt-2 flex items-stretch gap-2 pt-2 sm:sticky" style={{ bottom: '-1.5rem', background: 'var(--t-modal-bg)' }}>
+        {/* The way on stays in reach when a long summary scrolls; the playtest thumbs wait quietly beside it. */}
+        <div className="t-sum-go mt-3 flex flex-wrap items-center gap-2 pt-3 sm:sticky" style={{ bottom: '-1.5rem', background: 'var(--t-modal-bg)' }}>
+          {feedback !== undefined && (
+            <FeedbackPrompt
+              // A fresh prompt (and entry) per hand, even if the modal stays mounted.
+              key={`${feedback.context.kind}:${feedback.context.hand ?? ''}`}
+              endpoint={feedback.endpoint}
+              context={feedback.context}
+              question={gameOver ? 'How was that game?' : 'How was that hand?'}
+            />
+          )}
           {onReplay && (
             <button
               type="button"
               onClick={onReplay}
-              className="t-hover-outline rounded-md border px-4 py-2 text-sm font-semibold uppercase tracking-widest transition-colors flex-1"
+              className="t-hover-outline rounded-md border px-4 py-2 text-base font-semibold uppercase tracking-widest transition-colors flex-1"
               style={{
                 background: 'transparent',
                 color: 'var(--t-text-muted)',
@@ -226,7 +234,7 @@ export function HandSummaryModal({
           <button
             type="button"
             onClick={onContinue}
-            className="t-hover-fill rounded-md border px-4 py-2 text-sm font-semibold uppercase tracking-widest transition-colors flex-2"
+            className="t-hover-fill rounded-md border px-4 py-2 text-base font-bold uppercase tracking-widest transition-colors flex-2"
             style={{
               background: 'transparent',
               color: 'var(--t-gold-bright)',
@@ -242,9 +250,6 @@ export function HandSummaryModal({
     </div>
   );
 }
-
-/** The games whose summary has rows of its own under the seats' names. */
-const BREAKDOWN: ReadonlySet<GameId> = new Set<GameId>(['sloppySeconds', 'ohHell', 'contractWhist', 'wizard', 'romanianWhist', 'hearts', 'blackMaria', 'ninetyNine']);
 
 function formatWinnerHeading(
   winnerSeats: readonly number[] | null,

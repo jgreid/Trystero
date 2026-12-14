@@ -250,12 +250,13 @@ describe('the Bridge dummy, in its own seat', () => {
 });
 
 describe('ActionDock: the pass', () => {
-  it('keeps the pass picker mounted but inert while the connection is down', () => {
+  it('keeps the pass picker mounted but inert while the connection is down', async () => {
     const hand = dealHand(hearts, makeMatch(hearts), mulberry32(2));
     const { container } = render(
       <ActionDock def={hearts} hand={hand} viewerSeat={0} playerNames={NAMES} live={false} passing onPass={() => {}} canPlay={false} onPlay={() => {}} />,
     );
-    const picker = screen.getByRole('group', { name: /^Pass \d cards/ });
+    // The picker is its own chunk (ActionDock loads it when a hand first asks for a pass), so it is awaited.
+    const picker = await screen.findByRole('group', { name: /^Pass \d cards/ });
     expect(picker.closest('[inert]')).not.toBeNull();
     expect(container.querySelector('[aria-disabled="true"]')).not.toBeNull();
   });

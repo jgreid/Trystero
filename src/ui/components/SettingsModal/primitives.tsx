@@ -40,11 +40,14 @@ export function Row({
 
 export function Toggle({
   label,
+  name,
   hint,
   value,
   onChange,
 }: {
   readonly label: string;
+  /** What the switch is called unseen, where the short label alone ("Sound") says too little. */
+  readonly name?: string;
   readonly hint?: string;
   readonly value: boolean;
   readonly onChange: (v: boolean) => void;
@@ -55,7 +58,7 @@ export function Toggle({
         type="button"
         role="switch"
         aria-checked={value}
-        aria-label={label}
+        aria-label={name ?? label}
         onClick={() => onChange(!value)}
         className="flex items-center gap-2 rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
         style={{

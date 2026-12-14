@@ -68,7 +68,7 @@ interface AuctionBoxProps {
 
 /** How many of a long ladder's bids show at once. */
 const LADDER_SHOWN = 5;
-const STEP_STYLE = { background: 'transparent', color: 'var(--t-text-2)', borderColor: 'var(--t-border-mid)', fontFamily: 'JetBrains Mono, monospace', minWidth: 32 } as const;
+const STEP_STYLE = { background: 'transparent', color: 'var(--t-text-2)', borderColor: 'var(--t-border-mid)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums', minWidth: 32 } as const;
 
 export function AuctionBox({ def, state, seat, onCall, label, agreements }: AuctionBoxProps) {
   const phase = state.phase.kind === 'auction' ? state.phase : null;
@@ -191,13 +191,13 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         </div>
       )}
       {phase.calls.length === 0 ? (
-        <div className="text-xs lg:col-start-2" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
+        <div className="text-xs lg:col-start-2" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}>
           You open the bidding
         </div>
       ) : (
         // The auction so far and what the last real call showed, right above
         // the buttons: on a phone the ledger is a long scroll away.
-        <div className="max-w-xs lg:max-w-none text-center text-xs lg:col-start-2 lg:text-sm" style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
+        <div className="max-w-xs lg:max-w-none text-center text-xs lg:col-start-2 lg:text-sm" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}>
           {/* On the felt of a wide table the seats around the box say this, and the line stands down (`t-recap`, theme.css). */}
           {/* One call so far: the meaning under it names the call, so the line would only repeat it. */}
           <div aria-label="Auction so far" className="t-recap" hidden={phase.calls.length === 1 && !!lastMeaning}>
@@ -247,7 +247,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                   background: 'transparent',
                   color: enabled ? 'var(--t-gold-bright)' : 'var(--t-text-muted)',
                   borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
-                  fontFamily: 'JetBrains Mono, monospace',
+                  fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums',
                   fontSize: labelRows.length > 1 ? '0.85rem' : '1.05rem',
                   minWidth: labelRows.length > 1 ? 104 : 46,
                   whiteSpace: 'nowrap',
@@ -265,7 +265,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         </div>
       ))}
       {!bidLabel && (
-      <div className="flex flex-col gap-1">
+      <div className="t-ab-grid flex flex-col gap-1">
         {layout.levels.map((level, r) => (
           <div key={level} className={rowClass(r)}>
             {layout.strains.map((strain) => {
@@ -285,7 +285,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                     background: 'transparent',
                     color: enabled ? strainColor(strain) : 'var(--t-text-muted)',
                     borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
-                    fontFamily: 'JetBrains Mono, monospace',
+                    fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums',
                     // Two-digit levels (Five Hundred's 10) need a tighter cell to fit five across.
                     fontSize: compact ? '0.95rem' : '1.2rem',
                     minWidth: compact ? 42 : '3.2rem',
@@ -339,7 +339,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         </div>
       )}
 
-      <div className="mt-1 lg:mt-0 flex flex-wrap items-center justify-center gap-2">
+      <div className="t-ab-calls mt-1 lg:mt-0 flex flex-wrap items-center justify-center gap-2">
         {hasHigher && (
           <button
             type="button"

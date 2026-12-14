@@ -117,7 +117,7 @@ export function AuctionLedger({
         </p>
       )}
 
-      <div className="grid grid-cols-4 gap-1" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+      <div className="grid grid-cols-4 gap-1" style={{ fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}>
         {columns.map((seat) => {
           const isDealer = seat === dealer;
           const isDeclarer = contract != null && contract.declarer === seat;
@@ -224,7 +224,7 @@ export function AuctionLedger({
             fontFamily: 'Outfit, sans-serif',
           }}
         >
-          <span className="font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+          <span className="font-semibold" style={{ fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}>
             {COMPASS_LETTER[seatPositionOf(shownCall.seat)]} {callLabel(shownCall.call, bidLabel).text}
           </span>
           {shown.alert && (

@@ -46,7 +46,7 @@ export function PitchBreakdown({ result, playerNames }: Props) {
   const who = (mine: boolean | undefined, theirs: boolean | undefined) => (mine ? sideName(0) : theirs ? sideName(1) : 'nobody');
   const card = (rank: number | null | undefined) =>
     rank == null ? null : (
-      <span style={{ fontFamily: 'JetBrains Mono, monospace', color }}>
+      <span style={{ fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums', color }}>
         {rankText(rank)}
         {glyph}
       </span>
@@ -58,22 +58,22 @@ export function PitchBreakdown({ result, playerNames }: Props) {
     { label: 'Game', what: `${a.gameCount ?? 0} to ${b.gameCount ?? 0}`, to: a.game || b.game ? who(a.game, b.game) : 'tied: nobody' },
   ];
   return (
-    <div className="my-3 flex flex-col items-center gap-2">
+    <div className="flex flex-col items-start gap-2">
       <div className="flex items-center gap-3">
-        <span className="text-2xl font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace', color: 'var(--t-text)' }}>
+        <span className="text-2xl font-semibold" style={{ fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums', color: 'var(--t-text)' }}>
           {pitchBidLabel(a.level ?? 2)} <span style={{ color }}>{glyph}</span>
         </span>
         <span
-          className="rounded-sm px-2 py-0.5 text-xs font-bold uppercase tracking-widest"
+          className="rounded-sm px-2 py-0.5 text-sm font-bold uppercase tracking-widest"
           style={{ background: made ? 'rgba(80,170,110,0.18)' : 'rgba(220,90,90,0.18)', color: made ? '#6cc58c' : '#e06666' }}
         >
           {made ? 'made' : 'set back'}
         </span>
-        <span className="text-xs" style={text}>
+        <span className="text-base" style={text}>
           bid by {playerNames[decl]}
         </span>
       </div>
-      <table className="text-xs" style={text} aria-label="The four points">
+      <table className="text-base" style={text} aria-label="The four points">
         <tbody>
           {rows.map((r) => (
             <tr key={r.label}>
@@ -86,7 +86,7 @@ export function PitchBreakdown({ result, playerNames }: Props) {
           ))}
         </tbody>
       </table>
-      <div className="text-xs" style={{ ...text, color: 'var(--t-text-muted)' }}>
+      <div className="text-base" style={{ ...text, color: 'var(--t-text-muted)' }}>
         {sideName(0)} {formatScore(a.points ?? 0)}, {sideName(1)} {formatScore(b.points ?? 0)}
       </div>
     </div>

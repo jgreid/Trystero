@@ -146,7 +146,7 @@ export function IntroStage({
               style={{ borderColor: 'var(--t-border-soft)', breakInside: 'avoid' }}
             >
               <span
-                className="font-mono text-xs uppercase tracking-widest"
+                className="font-sans tabular-nums text-xs uppercase tracking-widest"
                 style={{ color: 'var(--t-gold-bright)' }}
               >
                 {concept.num}

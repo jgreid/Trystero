@@ -43,7 +43,7 @@ export function FiveHundredBreakdown({ result, match, playerNames }: Props) {
   const text = { fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-2)' } as const;
   if (!any || any.passedOut || any.declarer === undefined) {
     return (
-      <div className="my-3 text-center text-xs" style={text}>
+      <div className="text-base" style={text}>
         Everyone passed: the hand is thrown in and nobody scores.
       </div>
     );
@@ -58,9 +58,9 @@ export function FiveHundredBreakdown({ result, match, playerNames }: Props) {
   const defSeat = ((decl + 1) % 4) as SeatIndex;
   const held = -(fiveHundredCapped(match.aux)?.[defSeat] ?? 0);
   return (
-    <div className="my-3 flex flex-col items-center gap-1">
+    <div className="flex flex-col items-start gap-1">
       <div className="flex items-center gap-3">
-        <span className="text-2xl font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace', color: 'var(--t-text)' }}>
+        <span className="text-2xl font-semibold" style={{ fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums', color: 'var(--t-text)' }}>
           {makers.misere ? (
             makers.misere === 'open' ? 'Open misère' : 'Misère'
           ) : (
@@ -71,16 +71,16 @@ export function FiveHundredBreakdown({ result, match, playerNames }: Props) {
           )}
         </span>
         <span
-          className="rounded-sm px-2 py-0.5 text-xs font-bold uppercase tracking-widest"
+          className="rounded-sm px-2 py-0.5 text-sm font-bold uppercase tracking-widest"
           style={{ background: made ? 'rgba(80,170,110,0.18)' : 'rgba(220,90,90,0.18)', color: made ? '#6cc58c' : '#e06666' }}
         >
           {made ? (makers.slam ? 'slam' : 'made') : 'set'}
         </span>
-        <span className="text-xs" style={text}>
+        <span className="text-base" style={text}>
           by {playerNames[decl]}
         </span>
       </div>
-      <div className="text-xs" style={{ ...text, color: 'var(--t-text-muted)' }}>
+      <div className="text-base" style={{ ...text, color: 'var(--t-text-muted)' }}>
         {makers.misere ? (
           <>
             {(makers.teamTricks ?? 0) === 0 ? 'No tricks taken' : `Took ${makers.teamTricks} trick${makers.teamTricks === 1 ? '' : 's'}`}:
@@ -94,7 +94,7 @@ export function FiveHundredBreakdown({ result, match, playerNames }: Props) {
         )}
       </div>
       {held > 0 && (
-        <div className="text-center text-xs" style={{ ...text, color: 'var(--t-text-muted)' }}>
+        <div className="text-base" style={{ ...text, color: 'var(--t-text-muted)' }}>
           The defenders’ trick points stop at {match.targetScore - 10}: only a made bid wins, so{' '}
           {(defender.points ?? 0) - held === 0 ? 'none of them count' : `only ${formatScore((defender.points ?? 0) - held)} counts`}.
         </div>

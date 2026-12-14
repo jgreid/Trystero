@@ -120,7 +120,9 @@ export function BotsTab({
           like "Show all hands" it is a debug/observation aid — label it as
           revealing cards so a player doesn't flip it on mid-match unawares. */}
       <Toggle
-        label="Show bot reasoning (reveals Strategist cards, debug)"
+        label="Show bot reasoning"
+        name="Show bot reasoning (reveals Strategist cards, debug)"
+        hint="Reveals the Strategist's cards (debug)."
         value={showBotReasoning}
         onChange={onChangeShowBotReasoning}
       />

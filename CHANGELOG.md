@@ -106,6 +106,58 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     line at each level and for each announcement); the all-games suites (push
     size, trajectories, catalog, e2e) take the game in.
 
+- **A decision takes the felt: Bridge's bid box fills its frame, and a pass is laid on the table.** Two leftovers
+  of the screen audit. Bridge's (and Five Hundred's) bid grid on a wide table was buttons of 61 × 30 px in a
+  frame it filled less than half of at 1280 × 800: the grid now takes its share of the frame's width (89 × 38
+  there, 103 × 45 at 1440 × 900, 136 × 56 at 1080p; a short laptop's stay 26 px tall, set in smaller figures so
+  "NT" stands inside its button), and Pass, Double and Redouble are the same height beside it, Pass across the
+  column and the doubles under it, as in a bidding box. In Hearts, Black Maria at four and Ninety-Nine the felt
+  stood empty over a tray that held the hand, a count and the button: the cards chosen now stand on the felt
+  where the trick will be (seats, cards on the table, you, your hand: the order of play), a trick card's size,
+  between what is asked and the button that sends them; empty places are the count, a chosen card leaves its
+  outline in the hand, and a tap there takes it back. A wide table does so from 600 px of height (a short
+  laptop too), and a long hand (Black Maria's seventeen at three) is then one row under it, as in play: its
+  two rows of big cards in the tray stood over the player's own name at 1280 × 800. An upright tablet has the
+  same row in its tray; phones are as they were. The Settings dialog hangs from the top of the window off a
+  phone: centred, each tab was a different height and the row of tabs moved under the pointer at every change
+  (170 px between Game and Bots at 1280 × 800). In the hand summary, a score bar that reaches below nothing
+  names one point on its axis, "0" over the bars' black line: the low end's figure ("-100") was printed beside
+  it and the two overlapped in every game (`tests/ui/fiveHundredSummary.test.tsx`). Berlin's side seats at laptop widths set a name
+  of seven or eight letters a step smaller ("MUFFAG/E" and "HEPWOR/TH" broke beside the auction). The pass
+  picker is its own chunk, loaded when a hand first asks for a pass (as the trump picker is), which takes
+  1 KB off the main chunk. Tests: three in `e2e/mobile.spec.ts` (the bid grid's button width and its calls inside
+  the frame; three cards laid on the felt above the hand, taken back, committed; Settings' tabs in one place across tabs); `tests/ui/tableShell.test.tsx`
+  awaits the lazy picker.
+- **The hand summary is one score sheet, and every screen was checked against what it taught.**
+  From play: "I know you can do way better than this", over a Hearts summary
+  with a third of the dialog empty, the seats' names shrunk to fit as column
+  heads, figures in a monospace face nothing else used, score bars a tenth the
+  width of the numbers beside them and the four hands boxed so tightly that a
+  suit broke over two lines. The summary is now one layout for every game,
+  look and size: the turning point as the heading; one score sheet with a
+  player a line (a partnership a line where the sides are pairs) and a figure
+  a column (the game's own figures, the bar to the target, the sum this hand
+  made of the score, the total); the hand trick by trick under it; the four
+  hands as dealt beside them, each holding on one line; and the way on with
+  the playtest thumbs in its row. Spades' bid, took and bags and Pinochle's
+  meld and tricks are columns of the sheet instead of sentences and a second
+  table; a moon or a nil is a sentence under it. Every game fits its window
+  without scrolling from 1024 x 768 up (measured for Hearts, Spades, Whist, Oh Hell, Sloppy Seconds,
+  Bridge, Five Hundred and Pinochle); a phone folds the four hands away as before.
+  The audit that followed (fifteen screens, two looks, three sizes) applied
+  the same rules elsewhere: figures are set in Outfit with tabular figures on
+  every screen (monospace stays for addresses, errors and the debug panel);
+  Settings is one column where the window is tall enough, so six looks or
+  three ways to play a card stand on one line instead of a ragged stack, and
+  "Sound" and "Show bot reasoning" are labels with a line under them instead
+  of sentences in capitals; the bid card is two columns on a laptop (three
+  from 1600 px), with a call's meaning on a line or two instead of five, and
+  six pages instead of eight at 1280 x 800. `docs/DESIGN_ETHOS.md` rules 15 to
+  21 say what was learned. Tests: `tests/ui/matchEnd.test.tsx` (a line a
+  player or a partnership, each named once; the game's figures are columns of
+  the same sheet), `fiveHundredSummary.test.tsx` (the sums, the scale below
+  nothing, the spoken sum), `pinochle.test.tsx` and `components.test.tsx`
+  (Pinochle's and Spades' columns).
 - **The board is a hand of cards.** Asked for: "how about the board? in
   bridge for example", and "make it all make sense". A hand laid open on the
   felt (Bridge's dummy, a bot declarer's cards beside a human dummy) was four
