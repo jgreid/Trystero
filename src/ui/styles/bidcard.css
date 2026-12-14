@@ -4,6 +4,10 @@
   .t-bidcard-dialog { max-width: 60rem; }
 }
 @media (min-width: 1100px) {
-  .t-bidcard { columns: 3; }
   .t-bidcard-dialog { max-width: 84rem; }
+}
+/* Three columns only where each still holds a readable line: on a laptop a third of the card was a
+   column of five-word lines, and a call's meaning broke over five of them. */
+@media (min-width: 1600px) {
+  .t-bidcard { columns: 3; }
 }

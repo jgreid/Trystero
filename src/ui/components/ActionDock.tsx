@@ -11,9 +11,10 @@ import { handCountsBySeat, passReceiverName } from '../data/tableCounts.js';
 import { AuctionBox } from './AuctionBox.js';
 import { BidPicker, BlindOffer } from './BidPicker.js';
 import { HandFan } from './HandFan.js';
-import { PassPicker } from './PassPicker.js';
 
 // Off the first-paint path: only games that name a trump or discard to a kitty show it.
+// The pass, like the trump choice, is a few games' one moment: its picker loads when a hand first asks for it.
+const PassPicker = lazy(() => import('./PassPicker.js').then((m) => ({ default: m.PassPicker })));
 const TrumpPicker = lazy(() => import('./TrumpPicker.js').then((m) => ({ default: m.TrumpPicker })));
 
 // Off the first-paint path: only a co-operative game has a briefing or a postcard.
@@ -180,13 +181,15 @@ export function ActionDock({
         <div inert={live ? undefined : true} aria-disabled={!live} data-pass={passing || discarding || undefined} className={`t-dock-tray${live ? '' : ' pointer-events-none opacity-60'}`}>
           {controls}
           {passing && (
-            <PassPicker
-              def={def}
-              state={hand}
-              viewerSeat={viewerSeat}
-              onCommit={onPass}
-              receiverName={passReceiverName(hand, playerNames, viewerSeat)}
-            />
+            <Suspense fallback={null}>
+              <PassPicker
+                def={def}
+                state={hand}
+                viewerSeat={viewerSeat}
+                onCommit={onPass}
+                receiverName={passReceiverName(hand, playerNames, viewerSeat)}
+              />
+            </Suspense>
           )}
         </div>
       )}
@@ -257,7 +260,7 @@ function NamedLeadPicker({
               background: 'transparent',
               color: s === 'hearts' || s === 'diamonds' ? '#e06666' : 'var(--t-text)',
               borderColor: 'var(--t-gold)',
-              fontFamily: 'JetBrains Mono, monospace',
+              fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums',
               minWidth: 44,
             }}
           >

@@ -21,12 +21,12 @@ src/ui/
 ├── styles/           theme.css (Tailwind 4 @theme, the --t-* variables, night / light, the responsive
 │                     felt), parlor.css (the default look's Art Deco dress) and looks.css (Ledger, Compass, Theatre): whichever
 │                     the saved look needs is in place before the first render (main.tsx); and one sheet per
-│                     lazy screen, loaded with it (play, summary, bidcard, settings, daily)
+│                     lazy screen, loaded with it (play, summary, deal for the four hands as dealt, bidcard, settings, daily)
 ├── components/       presentational, no engine calls. The table (Table, TableLayout, GoalBar, BotPanel,
 │                     TrickArea, HandFan, DummyHand, ActionDock), a picker per phase (BidPicker,
 │                     PassPicker, TrumpPicker, AuctionBox), the score column (Sidebar and the boards),
 │                     and the dialogs: WelcomeModal/ (home and intro), SettingsModal/ (one file a tab),
-│                     HandSummaryModal/ (one breakdown a scoring family)
+│                     HandSummaryModal/ (the score sheet's primitives and each scoring family's columns)
 ├── hooks/            useMatch (the local engine and bot driver), useRemoteMatch (the same surface
 │                     from server pushes), useSettings, useDialog + useFocusTrap, and smaller ones
 ├── workers/          bot.worker.ts (the table's bots) and reference.worker.ts (the other table at

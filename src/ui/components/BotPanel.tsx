@@ -189,6 +189,8 @@ function SeatName({ name, onOpen }: { readonly name: string; readonly onOpen: ((
       aria-haspopup="dialog"
       // A long name steps down a size where a look sets names large (Berlin), before it breaks mid-word.
       data-long={name.length > 8 || undefined}
+      // Seven or eight letters: Berlin's side seats at laptop widths set the name a little smaller, whole.
+      data-mid={(name.length > 6 && name.length < 9) || undefined}
       className="t-seat-name max-w-full text-left wrap-break-word"
       style={{ font: 'inherit', color: 'inherit', textDecoration: 'underline dotted', textDecorationColor: 'var(--t-border-mid)', textUnderlineOffset: '0.2em' }}
     >

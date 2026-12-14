@@ -87,7 +87,7 @@ export function GameTab({
                   background: active ? 'var(--t-border-soft)' : 'transparent',
                   color: active ? 'var(--t-gold-bright)' : 'var(--t-text-2)',
                   borderColor: active ? 'var(--t-gold)' : 'var(--t-border-mid)',
-                  fontFamily: 'JetBrains Mono, monospace',
+                  fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums',
                 }}
               >
                 {preset}
