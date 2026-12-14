@@ -11,7 +11,7 @@
   .t-sum.t-sum { max-width: 66rem !important; }
   .t-sum-cols { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1.75rem; align-items: start; }
   /* One hairline between the two, not a frame round either. */
-  .t-sum-cols > .t-recap { border-left: 1px solid var(--t-border-mid); padding-left: 1.75rem; align-self: stretch; }
+  .t-sum-cols > .t-deal { border-left: 1px solid var(--t-border-mid); padding-left: 1.75rem; align-self: stretch; }
   .t-sum { --t-chart-h: 8rem; }
 }
 /* Under the score on an upright tablet, the four hands lie in one row, clockwise from the left. */
@@ -19,67 +19,67 @@
   .t-sum-compass { grid-template-columns: repeat(4, minmax(0, auto)) !important; grid-template-areas: 'w n e s' !important; align-items: start !important; }
 }
 
-/* The head of a column of the sheet: the same label as over the chart and the hands (`.t-sum-h`, recap.css). */
-.t-sheet-h { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--t-text-muted); }
+/* The head of a column of the sheet: the same label as over the chart and the hands (`.t-sum-h`, deal.css). */
+.t-tally-h { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--t-text-muted); }
 
 /* The score sheet: a player a line, a figure a column. It is a row of columns (primitives.tsx) whose
    cells are all one height, so the lines run straight across; one hairline under each line. The bar's
    column takes the width the figures leave. */
-.t-sheet { display: flex; align-items: stretch; --t-sheet-row: 3.2rem; }
-.t-sheet[data-seats='5'], .t-sheet[data-seats='6'] { --t-sheet-row: 2.6rem; }
-.t-sheet-col { display: flex; flex-direction: column; flex: 0 0 auto; min-width: 0; }
-.t-sheet:not(:has(.t-sheet-grow)) .t-sheet-names { flex-grow: 1; }
-.t-sheet-grow { flex: 1 1 5.5rem; min-width: 5.5rem; }
-.t-sheet-h { display: flex; align-items: flex-end; justify-content: flex-end; height: 1.6rem; padding: 0 0.7rem 0.3rem; white-space: nowrap; }
-.t-sheet-c { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; height: var(--t-sheet-row); padding: 0 0.7rem; border-top: 1px solid var(--t-border-mid); font-size: 1.45rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--t-text); white-space: nowrap; }
-.t-sheet-sm { font-size: 1.15rem; }
+.t-tally { display: flex; align-items: stretch; --t-tally-row: 3.2rem; }
+.t-tally[data-seats='5'], .t-tally[data-seats='6'] { --t-tally-row: 2.6rem; }
+.t-tally-col { display: flex; flex-direction: column; flex: 0 0 auto; min-width: 0; }
+.t-tally:not(:has(.t-tally-grow)) .t-tally-names { flex-grow: 1; }
+.t-tally-grow { flex: 1 1 5.5rem; min-width: 5.5rem; }
+.t-tally-h { display: flex; align-items: flex-end; justify-content: flex-end; height: 1.6rem; padding: 0 0.7rem 0.3rem; white-space: nowrap; }
+.t-tally-c { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; height: var(--t-tally-row); padding: 0 0.7rem; border-top: 1px solid var(--t-border-mid); font-size: 1.45rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--t-text); white-space: nowrap; }
+.t-tally-sm { font-size: 1.15rem; }
 /* Nothing to say (a dash, a hand that scored nothing) stands back. */
-.t-sheet-none { color: var(--t-text-muted); font-weight: 500; }
-.t-sheet-sub { font-size: 0.8rem; font-weight: 500; color: var(--t-text-muted); }
-.t-sheet-name { align-items: flex-start; padding-left: 0; font-size: 1.3rem; font-weight: 700; }
-.t-sheet-total { font-size: 1.9rem; font-weight: 800; padding-right: 0; font-variant-numeric: tabular-nums; }
-.t-sheet-col:last-child > * { padding-right: 0; }
+.t-tally-none { color: var(--t-text-muted); font-weight: 500; }
+.t-tally-sub { font-size: 0.8rem; font-weight: 500; color: var(--t-text-muted); }
+.t-tally-name { align-items: flex-start; padding-left: 0; font-size: 1.3rem; font-weight: 700; }
+.t-tally-total { font-size: 1.9rem; font-weight: 800; padding-right: 0; font-variant-numeric: tabular-nums; }
+.t-tally-col:last-child > * { padding-right: 0; }
 /* The bar to the target is as wide as the sheet can spare: it is the picture of the match. */
-.t-sheet-bar { align-items: stretch; }
-.t-sheet-bar-h { justify-content: space-between; gap: 0.5rem; }
+.t-tally-bar { align-items: stretch; }
+.t-tally-bar-h { justify-content: space-between; gap: 0.5rem; }
 .t-race-bar { height: 0.9rem; }
 
 /* The sum this hand made of the score, written out before its total: quieter than the total it ends in. */
-.t-sheet-c.t-race-sum { font-size: 1.2rem; font-weight: 500; color: var(--t-text-2); padding-right: 0; }
-.t-sheet-bar-h { position: relative; }
+.t-tally-c.t-race-sum { font-size: 1.2rem; font-weight: 500; color: var(--t-text-2); padding-right: 0; }
+.t-tally-bar-h { position: relative; }
 
 /* A narrower column (a small laptop beside the four hands, a tablet, a phone): the figures close up
    before anything is cut, and the bar is the first thing to give way; the names never do. */
 @container (max-width: 46rem) {
-  .t-sheet-c, .t-sheet-h { padding-inline: 0.5rem; }
+  .t-tally-c, .t-tally-h { padding-inline: 0.5rem; }
 }
 @container (max-width: 34rem) {
-  .t-sheet-c { font-size: 1.2rem; padding-inline: 0.4rem; }
-  .t-sheet-h { font-size: 0.72rem; letter-spacing: 0.03em; padding-inline: 0.4rem; }
-  .t-sheet-c.t-sheet-name { font-size: 1.1rem; }
-  .t-sheet-c.t-sheet-total { font-size: 1.5rem; }
-  .t-sheet-c.t-sheet-sm, .t-sheet-c.t-race-sum { font-size: 1rem; }
+  .t-tally-c { font-size: 1.2rem; padding-inline: 0.4rem; }
+  .t-tally-h { font-size: 0.72rem; letter-spacing: 0.03em; padding-inline: 0.4rem; }
+  .t-tally-c.t-tally-name { font-size: 1.1rem; }
+  .t-tally-c.t-tally-total { font-size: 1.5rem; }
+  .t-tally-c.t-tally-sm, .t-tally-c.t-race-sum { font-size: 1rem; }
   .t-sum .t-trick-pip.t-trick-pip { flex-direction: column; }
 }
 @container (max-width: 24rem) {
-  .t-sheet-c { font-size: 1.05rem; padding-inline: 0.22rem; }
-  .t-sheet-h { padding-inline: 0.22rem; letter-spacing: 0; }
-  .t-sheet-c.t-sheet-name { font-size: 1rem; }
-  .t-sheet-c.t-sheet-total { font-size: 1.3rem; }
+  .t-tally-c { font-size: 1.05rem; padding-inline: 0.22rem; }
+  .t-tally-h { padding-inline: 0.22rem; letter-spacing: 0; }
+  .t-tally-c.t-tally-name { font-size: 1rem; }
+  .t-tally-c.t-tally-total { font-size: 1.3rem; }
   /* The sum keeps what the hand added and lets go of where the line stood. */
-  .t-sheet-c.t-race-sum { font-size: 0.9rem; }
+  .t-tally-c.t-race-sum { font-size: 0.9rem; }
   .t-race-was { display: none; }
-  .t-sheet .t-sheet-grow { flex-basis: 1.5rem; min-width: 0; }
+  .t-tally .t-tally-grow { flex-basis: 1.5rem; min-width: 0; }
   /* The target is on the table behind; the bar's head has no room to say it again. */
-  .t-sheet-bar-h > span { display: none; }
+  .t-tally-bar-h > span { display: none; }
 }
 /* A short window: the lines and the chart give up height so the way on is never under the fold. */
 @media (min-width: 700px) and (max-height: 840px) {
-  .t-sheet { --t-sheet-row: 2.8rem; }
+  .t-tally { --t-tally-row: 2.8rem; }
   .t-sum.t-sum { --t-chart-h: 7rem; }
 }
 @media (min-width: 700px) and (max-height: 720px) {
-  .t-sheet { --t-sheet-row: 2.3rem; }
+  .t-tally { --t-tally-row: 2.3rem; }
   .t-sum.t-sum { --t-chart-h: 4.5rem; }
   .t-sum-main { gap: 0.7rem; }
 }
@@ -103,7 +103,7 @@
   .t-sum-main, .t-sum-cols { gap: 0.7rem; }
   .t-sum-go > button { white-space: nowrap; letter-spacing: 0.04em; padding-inline: 8px; min-height: 2.75rem; }
   .t-sum-go > .t-fb { flex-basis: 100%; align-items: center; margin: 0; }
-  .t-sheet { --t-sheet-row: 2.5rem; }
+  .t-tally { --t-tally-row: 2.5rem; }
   .t-sum .t-trick-pip { font-size: 0.75rem; }
   .t-chart-ends { font-size: 0.9rem; }
 }

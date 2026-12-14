@@ -29,7 +29,7 @@ export default function PinochleBoard({ state, playerNames, viewerSeat, def }: P
   const need = contract ? Math.max(0, contract.level - meld[bidders!]) : 0;
   const panel = { background: 'var(--t-panel)', border: '1px solid rgba(201,169,97,0.28)', boxShadow: '0 4px 12px rgba(0,0,0,0.35)' } as const;
   const kicker = { color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' } as const;
-  const mono = { fontFamily: 'JetBrains Mono, monospace' } as const;
+  const mono = { fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' } as const;
   const label = contract ? (def.auction?.contractLabel?.(contract) ?? String(contract.level)) : '';
   const seatsOf = (team: 0 | 1) => ([0, 1, 2, 3] as SeatIndex[]).filter((s) => teamOf(pairs, s) === team);
   const teams: readonly (0 | 1)[] = mine === 0 ? [0, 1] : [1, 0];

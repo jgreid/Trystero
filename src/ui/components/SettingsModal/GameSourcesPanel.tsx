@@ -5,7 +5,7 @@
 import type { GameId } from '../../data/gameCatalog.js';
 import { GAME_SOURCES } from '../../data/gameSources.js';
 
-const HEAD = 'font-mono text-xs uppercase tracking-widest';
+const HEAD = 'font-sans tabular-nums text-xs uppercase tracking-widest';
 const body = { color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' } as const;
 const gold = { color: 'var(--t-gold-bright)' } as const;
 

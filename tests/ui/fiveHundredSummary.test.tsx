@@ -54,7 +54,7 @@ function summary(tricks: number, before: SeatTuple<number>) {
   return {
     race,
     sums: Array.from(race.querySelectorAll('.t-race-sum')).map((n) => n.textContent!.trim()).filter((t) => t !== ''),
-    match: Array.from(race.querySelectorAll('.t-sheet-total')).map((n) => n.textContent),
+    match: Array.from(race.querySelectorAll('.t-tally-total')).map((n) => n.textContent),
   };
 }
 
@@ -103,7 +103,7 @@ describe('Five Hundred hand summary', () => {
     render(<HandSummaryModal gameId="fiveHundred" result={hand.phase.result} match={match} playerNames={['You', 'West', 'North', 'East']} gameOver={false} winnerSeats={null} onContinue={() => {}} />);
     const race = screen.getByRole('group', { name: /^Race to \d+$/ });
     expect(Array.from(race.querySelectorAll('.t-race-sum')).map((n) => n.textContent!.trim())).toEqual(['40 + 30 =', '-200 + 200 =']);
-    expect(Array.from(race.querySelectorAll('.t-sheet-total')).map((n) => n.textContent)).toEqual(['70', '0']);
+    expect(Array.from(race.querySelectorAll('.t-tally-total')).map((n) => n.textContent)).toEqual(['70', '0']);
     expect(screen.getByLabelText('West & East: -200 before, plus 200 this hand, now 0 of 500')).toBeTruthy();
     // It was below nothing before the hand, so the scale still shows it.
     expect(race.querySelector('.t-race-axis')).not.toBeNull();

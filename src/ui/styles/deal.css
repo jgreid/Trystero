@@ -2,23 +2,23 @@
 
 /* A holding is one line: a suit is read along its length, so it is never broken ("J 9 8 4 / 2"). The
    columns are as wide as their longest holding and the spare width goes between them. */
-.t-recap { font-family: Outfit, sans-serif; font-size: 1rem; line-height: 1.45; color: var(--t-text); }
-.t-recap > summary { list-style: none; }
-.t-recap > summary::-webkit-details-marker { display: none; }
-.t-recap-hands { column-gap: 1.25em; row-gap: 0.6em; }
-.t-recap-name { font-weight: 700; font-size: 1.1em; line-height: 1.25; }
-.t-recap-suit { white-space: nowrap; font-weight: 600; letter-spacing: 0.02em; }
-.t-recap-pip { width: 1.1em; }
+.t-deal { font-family: Outfit, sans-serif; font-size: 1rem; line-height: 1.45; color: var(--t-text); }
+.t-deal > summary { list-style: none; }
+.t-deal > summary::-webkit-details-marker { display: none; }
+.t-deal-hands { column-gap: 1.25em; row-gap: 0.6em; }
+.t-deal-name { font-weight: 700; font-size: 1.1em; line-height: 1.25; }
+.t-deal-suit { white-space: nowrap; font-weight: 600; letter-spacing: 0.02em; }
+.t-deal-pip { width: 1.1em; }
 /* A small laptop: the hands step down a size so the score beside them keeps its width. */
-@media (min-width: 640px) and (max-width: 1399.98px) { .t-recap { font-size: 0.92rem; } .t-recap-hands { column-gap: 1em; } }
+@media (min-width: 640px) and (max-width: 1399.98px) { .t-deal { font-size: 0.92rem; } .t-deal-hands { column-gap: 1em; } }
 /* A phone folds the four hands away (they are a screen of their own): the heading is the fold, and says so. */
 @media (max-width: 639.98px) {
-  .t-recap { font-size: 0.95rem; }
+  .t-deal { font-size: 0.95rem; }
   /* Three hands across a phone: a seven-card suit may turn the line there, and only there. */
-  .t-recap-suit { white-space: normal; }
-  .t-recap > summary::after { content: ' ▸'; }
-  .t-recap[open] > summary::after { content: ' ▾'; }
-  .t-recap-hands { column-gap: 0.6em; }
+  .t-deal-suit { white-space: normal; }
+  .t-deal > summary::after { content: ' ▸'; }
+  .t-deal[open] > summary::after { content: ' ▾'; }
+  .t-deal-hands { column-gap: 0.6em; }
 }
 /* A label over a block of the summary (the chart, the hands): one style. */
 .t-sum-h { font-family: Outfit, sans-serif; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--t-text-muted); }

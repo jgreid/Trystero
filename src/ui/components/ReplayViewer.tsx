@@ -147,7 +147,7 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
         {/* Per-seat tricks-won row */}
         <div
           className={`mb-4 grid ${players === 3 ? 'grid-cols-3' : 'grid-cols-4'} gap-2 text-sm`}
-          style={{ fontFamily: 'JetBrains Mono, monospace' }}
+          style={{ fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}
         >
           {seats.map((s) => (
             <div
@@ -221,7 +221,7 @@ export function ReplayViewer({ snapshots, playerNames, onClose, viewerSeat = 0, 
         </div>
         <div
           className="mt-2 text-center text-xs uppercase tracking-widest"
-          style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
+          style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}
         >
           step {idx + 1} / {snapshots.length} · ← / → arrow keys
         </div>

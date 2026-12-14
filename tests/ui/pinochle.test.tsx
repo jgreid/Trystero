@@ -181,7 +181,7 @@ describe('the hand summary', () => {
     return hand;
   }
   // The score sheet, a side a line: each column's cell for that line (the bar's cell is empty).
-  const rows = () => [1, 2].map((line) => [...document.querySelectorAll('.t-sheet-col')].map((col) => col.children[line]!.textContent).join('|'));
+  const rows = () => [1, 2].map((line) => [...document.querySelectorAll('.t-tally-col')].map((col) => col.children[line]!.textContent).join('|'));
 
   it('a set bid: the sum, what was scored, and how short it fell', () => {
     const hand = summary(playing(7, 17));

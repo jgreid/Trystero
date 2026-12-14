@@ -7,7 +7,7 @@
 // took, what it scored, where they stand.
 //
 // The sheet is a row of columns whose cells are all one height (summary.css
-// `.t-sheet`), so its lines run straight across. Each piece here is a column: `SeatHeader` the names, `Row` a figure for
+// `.t-tally`), so its lines run straight across. Each piece here is a column: `SeatHeader` the names, `Row` a figure for
 // each seat under its label (a plain string, or `{text, color}` where "took =
 // bid" is gold and a miss is red), `ScoreColumns` the bar to the target, the
 // sum this hand made of the score and the total.
@@ -25,7 +25,7 @@ export type CellValue = string | { text: string; color?: string; sub?: string };
 /** The score sheet: its children are columns (`SeatHeader`, `Row`, `ScoreColumns`), each a head and a cell a seat. */
 export function Sheet({ seatCount, label = 'Scores', children }: { readonly seatCount: number; readonly label?: string; readonly children: ReactNode }) {
   return (
-    <div className="t-sheet" role="group" aria-label={label} data-seats={seatCount}>
+    <div className="t-tally" role="group" aria-label={label} data-seats={seatCount}>
       {children}
     </div>
   );
@@ -44,16 +44,16 @@ export function Row({
   readonly small?: boolean;
 }) {
   return (
-    <div className="t-sheet-col">
-      <div className="t-sheet-h">{label}</div>
+    <div className="t-tally-col">
+      <div className="t-tally-h">{label}</div>
       {values.map((v, i) => {
         const text = typeof v === 'string' ? v : v.text;
         const color = typeof v === 'string' ? undefined : v.color;
         const sub = typeof v === 'string' ? undefined : v.sub;
         return (
-          <div key={i} className={`t-sheet-c${small ? ' t-sheet-sm' : ''}${text === '—' ? ' t-sheet-none' : ''}`} style={{ ...(color !== undefined ? { color } : {}), ...(bold ? { fontWeight: 800 } : {}) }}>
+          <div key={i} className={`t-tally-c${small ? ' t-tally-sm' : ''}${text === '—' ? ' t-tally-none' : ''}`} style={{ ...(color !== undefined ? { color } : {}), ...(bold ? { fontWeight: 800 } : {}) }}>
             {text}
-            {sub !== undefined && <span className="t-sheet-sub">{sub}</span>}
+            {sub !== undefined && <span className="t-tally-sub">{sub}</span>}
           </div>
         );
       })}
@@ -89,10 +89,10 @@ export function ScoreColumns({
 }) {
   const scale = raceScale(target, totals.flatMap((t, i) => [t, t - (gains[i] ?? 0)]));
   const total = (label: string) => (
-    <div className="t-sheet-col">
-      <div className="t-sheet-h">{label}</div>
+    <div className="t-tally-col">
+      <div className="t-tally-h">{label}</div>
       {totals.map((t, i) => (
-        <div key={i} className="t-sheet-c t-sheet-total" style={mine[i] ? { color: 'var(--t-gold-bright)' } : undefined}>
+        <div key={i} className="t-tally-c t-tally-total" style={mine[i] ? { color: 'var(--t-gold-bright)' } : undefined}>
           {formatScore(t)}
         </div>
       ))}
@@ -101,10 +101,10 @@ export function ScoreColumns({
   if (target === null) {
     return (
       <>
-        <div className="t-sheet-col">
-          <div className="t-sheet-h">hand</div>
+        <div className="t-tally-col">
+          <div className="t-tally-h">hand</div>
           {gains.map((g, i) => (
-            <div key={i} className={`t-sheet-c${g === 0 ? ' t-sheet-none' : ''}`}>
+            <div key={i} className={`t-tally-c${g === 0 ? ' t-tally-none' : ''}`}>
               {g > 0 ? '+' : ''}{formatScore(g)}
             </div>
           ))}
@@ -115,26 +115,26 @@ export function ScoreColumns({
   }
   return (
     <>
-      <div className="t-sheet-col t-sheet-grow">
-        <div className={`t-sheet-h t-sheet-bar-h${scale.lo < 0 ? ' t-race-axis' : ''}`} aria-hidden="true">
+      <div className="t-tally-col t-tally-grow">
+        <div className={`t-tally-h t-tally-bar-h${scale.lo < 0 ? ' t-race-axis' : ''}`} aria-hidden="true">
           <span>{scale.lo < 0 ? formatScore(scale.lo) : ''}</span>
           {scale.lo < 0 && <span className="absolute" style={{ left: `${scale.pos(0)}%`, transform: 'translateX(-50%)' }}>0</span>}
           <span>{lowScoreWins ? `out at ${target}` : `to ${target}`}</span>
         </div>
         {totals.map((t, i) => (
-          <div key={i} className="t-sheet-c t-sheet-bar">
+          <div key={i} className="t-tally-c t-tally-bar">
             <RaceBar total={t} gain={gains[i] ?? 0} scale={scale} ours={mine[i] === true} />
           </div>
         ))}
       </div>
-      <div className="t-sheet-col">
-        <div className="t-sheet-h" />
+      <div className="t-tally-col">
+        <div className="t-tally-h" />
         {gains.map((g, i) => {
           const before = (totals[i] ?? 0) - g;
           return (
             <div
               key={i}
-              className="t-sheet-c t-race-sum"
+              className="t-tally-c t-race-sum"
               role="img"
               aria-label={`${names[i]}: ${formatScore(before)} before, ${g < 0 ? 'minus' : 'plus'} ${formatScore(Math.abs(g))} this hand, now ${formatScore(totals[i] ?? 0)} of ${target}`}
             >
@@ -187,12 +187,12 @@ export function RaceBar({ total, gain, scale, ours }: { readonly total: number; 
 /** The sheet's first column: who each line is (a player, or a partnership), whole and large, with a word under the name where the game has one. */
 export function NameColumn({ names, mine, subs }: { readonly names: readonly string[]; readonly mine: readonly boolean[]; readonly subs?: readonly string[] }) {
   return (
-    <div className="t-sheet-col t-sheet-names">
-      <div className="t-sheet-h" />
+    <div className="t-tally-col t-tally-names">
+      <div className="t-tally-h" />
       {names.map((name, i) => (
-        <div key={i} className="t-sheet-c t-sheet-name t-sum-name" style={mine[i] ? { color: 'var(--t-gold-bright)' } : undefined}>
+        <div key={i} className="t-tally-c t-tally-name t-sum-name" style={mine[i] ? { color: 'var(--t-gold-bright)' } : undefined}>
           {name}
-          {subs?.[i] !== undefined && subs[i] !== '' && <span className="t-sheet-sub">{subs[i]}</span>}
+          {subs?.[i] !== undefined && subs[i] !== '' && <span className="t-tally-sub">{subs[i]}</span>}
         </div>
       ))}
     </div>

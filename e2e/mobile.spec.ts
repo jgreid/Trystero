@@ -369,7 +369,7 @@ test.describe('phone layout', () => {
 
   test('the hand summary: names in one line each, and its buttons in reach sideways', async ({ page }) => {
     // Romanian Whist opens on a one-card hand, so its summary is a tap away.
-    // A long name over a column used to break mid-word ("Omnopo / n"); sideways,
+    // A long name over a column used to break mid-word ("Omnopo / n"): the names now run down the side; sideways,
     // the summary's buttons hung 17 px below the screen.
     await openFresh(page);
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
@@ -385,14 +385,21 @@ test.describe('phone layout', () => {
       else await page.waitForTimeout(250);
     }
     await expect(summary).toBeVisible();
-    const names = summary.locator('.t-sum-name > span');
+    // The names run down the side of the score sheet (2026-12-14), each on one line and whole.
+    const names = summary.locator('.t-tally-name');
     expect(await names.count()).toBeGreaterThanOrEqual(4);
-    // One line: a span that wraps has more than one client rect.
-    expect(await names.evaluateAll((els) => els.map((el) => el.getClientRects().length))).toEqual(Array.from({ length: await names.count() }, () => 1));
     for (const name of await names.all()) {
-      const [own, cell] = await name.evaluate((el) => [el.getBoundingClientRect().width, el.parentElement!.getBoundingClientRect().width]);
+      const [lines, own, cell] = await name.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return [range.getClientRects().length, el.scrollWidth, el.clientWidth];
+      });
+      expect(lines, 'a name is one line').toBe(1);
       expect(own, 'a name fits its column').toBeLessThanOrEqual(cell! + 1);
     }
+    // And the sheet's columns fit the phone: nothing runs off its right edge.
+    const [sheetWide, sheetBox] = await summary.locator('.t-tally').evaluate((el) => [el.scrollWidth, el.clientWidth]);
+    expect(sheetWide, 'the score sheet fits the dialog').toBeLessThanOrEqual(sheetBox! + 1);
     await page.setViewportSize({ width: 844, height: 340 });
     const next = summary.getByRole('button', { name: /^next hand$/i });
     await expect.poll(async () => { const b = (await next.boundingBox())!; return b.y + b.height; }, { message: 'Next hand is on screen sideways' }).toBeLessThanOrEqual(340);

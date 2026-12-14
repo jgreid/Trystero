@@ -238,7 +238,7 @@ function NamedLeadPicker({
               background: 'transparent',
               color: s === 'hearts' || s === 'diamonds' ? '#e06666' : 'var(--t-text)',
               borderColor: 'var(--t-gold)',
-              fontFamily: 'JetBrains Mono, monospace',
+              fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums',
               minWidth: 44,
             }}
           >

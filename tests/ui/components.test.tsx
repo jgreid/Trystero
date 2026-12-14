@@ -279,7 +279,7 @@ describe('SpadesBreakdown', () => {
     } as unknown as HandScoreResult;
     const { container } = render(<><SpadesColumns result={result} match={match} /><SpadesBreakdown result={result} playerNames={names} /></>);
     // Columns bid, took, bags; the first line is team 0's.
-    const line = (n: number) => [...container.querySelectorAll('.t-sheet-col')].map((col) => col.children[n]!.textContent);
+    const line = (n: number) => [...container.querySelectorAll('.t-tally-col')].map((col) => col.children[n]!.textContent);
     expect(line(1)).toEqual(['4', '5set', '2']);
     expect(line(2)).toEqual(['3', '8made', '0']);
     expect(screen.getByText(/nil failed: −100/)).toBeTruthy();

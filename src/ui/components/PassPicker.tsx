@@ -109,7 +109,7 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
       {received.length > 0 && (
         <div className="text-xs" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
           {receiverName} sent you{' '}
-          <span style={{ fontFamily: 'JetBrains Mono, monospace', color: 'var(--t-text)' }}>
+          <span style={{ fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums', color: 'var(--t-text)' }}>
             {received.map((c) => `${rankLabel(c)}${SUIT_SYM[c.suit]}`).join(' ')}
           </span>
           : pass any {passSize} back.

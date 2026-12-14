@@ -11,6 +11,36 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The hand summary is one score sheet, and every screen was checked against what it taught.**
+  From play: "I know you can do way better than this", over a Hearts summary
+  with a third of the dialog empty, the seats' names shrunk to fit as column
+  heads, figures in a monospace face nothing else used, score bars a tenth the
+  width of the numbers beside them and the four hands boxed so tightly that a
+  suit broke over two lines. The summary is now one layout for every game,
+  look and size: the turning point as the heading; one score sheet with a
+  player a line (a partnership a line where the sides are pairs) and a figure
+  a column (the game's own figures, the bar to the target, the sum this hand
+  made of the score, the total); the hand trick by trick under it; the four
+  hands as dealt beside them, each holding on one line; and the way on with
+  the playtest thumbs in its row. Spades' bid, took and bags and Pinochle's
+  meld and tricks are columns of the sheet instead of sentences and a second
+  table; a moon or a nil is a sentence under it. Every game fits its window
+  without scrolling from 1024 x 768 up (measured for Hearts, Spades, Whist, Oh Hell, Sloppy Seconds,
+  Bridge, Five Hundred and Pinochle); a phone folds the four hands away as before.
+  The audit that followed (fifteen screens, two looks, three sizes) applied
+  the same rules elsewhere: figures are set in Outfit with tabular figures on
+  every screen (monospace stays for addresses, errors and the debug panel);
+  Settings is one column where the window is tall enough, so six looks or
+  three ways to play a card stand on one line instead of a ragged stack, and
+  "Sound" and "Show bot reasoning" are labels with a line under them instead
+  of sentences in capitals; the bid card is two columns on a laptop (three
+  from 1600 px), with a call's meaning on a line or two instead of five, and
+  six pages instead of eight at 1280 x 800. `docs/DESIGN_ETHOS.md` rules 15 to
+  21 say what was learned. Tests: `tests/ui/matchEnd.test.tsx` (a line a
+  player or a partnership, each named once; the game's figures are columns of
+  the same sheet), `fiveHundredSummary.test.tsx` (the sums, the scale below
+  nothing, the spoken sum), `pinochle.test.tsx` and `components.test.tsx`
+  (Pinochle's and Spades' columns).
 - **The cards in play are the largest thing on the table.** Asked for: "the
   cards should be 2-4x bigger". On a 1280 × 800 window a trick card was
   79 × 111 to 94 × 130 px (by the height the seats took): the two side seats stood either side of the trick, 240 px each,

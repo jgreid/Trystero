@@ -171,7 +171,44 @@ by which hand it was and the sentence that tells its turning point; nothing
 says "the hand is scored" over a sentence that says how. A match names who
 won, in gold only when that is the viewer's side (rule 6: gold is for what is
 live and yours), with the hands it took, the turning point and the player's
-record at that game. A row of names heads a table of figures or is not drawn.
+record at that game.
+
+## The hand summary, and what every screen takes from it (2026-12-14)
+
+The summary had grown three unrelated blocks: a chart with bars under it, a
+table of figures with the seats' names shrunk to fit as column heads, and the
+four hands in a box where a suit broke over two lines, with a third of the
+dialog empty between them. It is now one layout for every game, look and
+size (`HandSummaryModal.tsx`, `styles/summary.css`):
+
+1. The heading: which hand, and the sentence that tells its turning point.
+2. The score, as one sheet: a player a line (a partnership a line where the
+   sides are pairs), and a figure a column: the game's own figures (hearts and
+   the queen, bid and took, meld and tricks), the bar to the target, the sum
+   this hand made of the score ("37 + 10 =") and the total, the largest figure.
+3. The hand trick by trick, under the score.
+4. The four hands as dealt, beside them (under them on a tablet, folded on a
+   phone), each holding on one line.
+5. The way on, with the playtest thumbs in its row.
+
+The rules it was rebuilt by hold for every screen and dialog:
+
+15. One table for one set of things. If two blocks have the same rows (the
+    players), they are one table with more columns, and each name is set once.
+16. People run down the side, figures run across. A name is as long as it
+    is; as the head of a narrow column it is shrunk or broken, in a column of
+    names it is whole and large at any table size.
+17. A line that is read along its length is never broken: a suit's holding,
+    a row of choices (six looks, three ways to play a card), a call's meaning.
+    Give it the width (fewer columns, a narrower label) before it wraps.
+18. One face for figures: Outfit with tabular figures. Monospace is for what
+    is typed or copied (an address, an error), never for a score or a label.
+19. A label is a word or two. What a setting does is the line under it.
+20. A column that stands empty is a layout that is wrong: let the block that
+    needs width take what it needs and the other take the rest, and give
+    spare height to type and to the chart, not to a gap.
+21. The target of a race is said once, at the head of the bars, not after
+    every total.
 
 ## A phone held sideways (2026-12-11)
 

@@ -55,14 +55,14 @@ describe('the end of a hand', () => {
 
   it('Whist: the score sheet has a line a partnership, each named once', () => {
     const { container } = show(whist);
-    expect([...container.querySelectorAll('.t-sheet-name')].map((n) => n.textContent)).toEqual(['You & Mitzi', 'Gaspereaux & Sphere']);
+    expect([...container.querySelectorAll('.t-tally-name')].map((n) => n.textContent)).toEqual(['You & Mitzi', 'Gaspereaux & Sphere']);
   });
 
   it('Hearts: the score sheet has a line a player, each named once and whole', () => {
     const { container } = show(hearts);
-    expect([...container.querySelectorAll('.t-sheet-name')].map((n) => n.textContent)).toEqual([...NAMES]);
+    expect([...container.querySelectorAll('.t-tally-name')].map((n) => n.textContent)).toEqual([...NAMES]);
     // The game's own figures are columns of the same sheet, not a second table.
-    expect([...container.querySelectorAll('.t-sheet-h')].map((n) => n.textContent).filter(Boolean)).toEqual(['hearts', 'queen', 'out at 100', 'score']);
+    expect([...container.querySelectorAll('.t-tally-h')].map((n) => n.textContent).filter(Boolean)).toEqual(['hearts', 'queen', 'out at 100', 'score']);
   });
 });
 
