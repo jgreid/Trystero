@@ -39,7 +39,7 @@ import type {
   TrumpCall,
   Suit,
 } from './types.js';
-import { InvalidMoveError, chairCount, fillSeats, isSpecialCard, mapSeats, playingSeats, seatAfter, setSeat, teamOf } from './types.js';
+import { InvalidMoveError, auctionPairs, chairCount, fillSeats, isSpecialCard, mapSeats, playingSeats, seatAfter, setSeat, teamOf } from './types.js';
 
 /** Every chair of the table a tuple describes. */
 const seatsOf = (t: { readonly length: number }): readonly SeatIndex[] => Array.from({ length: t.length }, (_, i) => i as SeatIndex);
@@ -47,6 +47,7 @@ import { buildDeck } from '../modules/deck.js';
 import { shuffle } from '../modules/prng.js';
 import { determineWinner, nextLeadSuit } from '../modules/trickWinner.js';
 import { describeTrumpCall, isLegalTrumpCall } from '../modules/trumpSelection.js';
+import { canonicalDeclaration, isSuitGame } from '../modules/declaration.js';
 
 // ─── Dealing ────────────────────────────────────────────────────────────────
 
@@ -367,14 +368,13 @@ function applyCall(def: GameDef, state: HandState, move: { seat: SeatIndex; call
   if (!def.auction) {
     throw new InvalidMoveError(`call: game ${def.id} has no auction`, move as Move);
   }
-  if (!def.partnerships) {
-    throw new InvalidMoveError(`call: game ${def.id} has an auction but no partnerships`, move as Move);
-  }
+  // A game with no fixed sides (Skat) has no pairing; its protocol ignores the side.
+  const pairs = auctionPairs(def);
   const phase = state.phase;
   if (phase.toCall !== move.seat) {
     throw new InvalidMoveError(`call: out of turn (expected seat ${phase.toCall})`, move as Move);
   }
-  const side = teamOf(def.partnerships, move.seat);
+  const side = teamOf(pairs, move.seat);
   if (!def.auction.isLegalCall(phase, move.call, side, state.houseRules)) {
     throw new InvalidMoveError(`call: ${describeCall(move.call)} is not legal`, move as Move);
   }
@@ -384,7 +384,7 @@ function applyCall(def: GameDef, state: HandState, move: { seat: SeatIndex; call
   const nextPhase = def.auction.nextCaller ? { ...folded, toCall: def.auction.nextCaller(folded) } : folded;
 
   if (def.auction.isComplete(nextPhase)) {
-    const contract = def.auction.deriveContract(nextPhase.calls, def.partnerships);
+    const contract = def.auction.deriveContract(nextPhase.calls, pairs);
     return advanceFromAuction(def, { ...state, phase: nextPhase }, contract);
   }
   return { ...state, phase: nextPhase };
@@ -457,6 +457,10 @@ function advanceFromAuction(def: GameDef, state: HandState, contract: Contract |
   // makeable game unbid still concedes IMPs — hard-coding ZERO_SCORE_RESULT here
   // made that documented behavior unreachable. No redeal in v1 (STAGE6 D7).
   if (contract === null) {
+    // Skat's Ramsch house rule: a hand nobody bid on is played out, every seat for itself.
+    if (def.auction?.passedOutPlays?.(state.houseRules)) {
+      return startPlaying(def, { ...state, contract: null, auctionRecord });
+    }
     const preScoring: HandState = {
       ...state,
       contract: null,
@@ -492,6 +496,24 @@ function advanceFromAuction(def: GameDef, state: HandState, contract: Contract |
   // auction path from hard-coding that assumption.
   const idx = def.phaseSequence.indexOf('auction');
   const next = idx >= 0 ? def.phaseSequence[idx + 1] : undefined;
+  if (next === 'trumpSelection' && def.auction?.declarerDeclares) {
+    // Skat: the bid was only a number. Its winner announces the game, from
+    // the hand as dealt or after taking the kitty (`names: 'game'`).
+    return {
+      ...withContract,
+      maker: contract.declarer,
+      phase: {
+        kind: 'trumpSelection',
+        toAct: contract.declarer,
+        round: 1,
+        passes: [],
+        maker: contract.declarer,
+        awaitingDiscard: false,
+        namer: contract.declarer,
+        names: 'game',
+      },
+    };
+  }
   if (next === 'trumpSelection') {
     // Bid Whist: the winner first names what the bid left open (the trump
     // suit, or the direction of a no-trump bid), then takes the kitty.
@@ -580,7 +602,39 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
     };
     const left = phase.discards - 1;
     if (left > 0) return { ...discarded, phase: { ...phase, discards: left } };
+    // Skat: with the kitty exchanged, the declarer still has the game to announce.
+    if (phase.names === 'game') {
+      const { discards: _done, ...rest } = phase;
+      return { ...discarded, phase: { ...rest, awaitingDiscard: false } };
+    }
     return startPlaying(def, { ...discarded, phase: { ...phase, discards: 0, awaitingDiscard: false } });
+  }
+  // Skat: the declarer takes the kitty and discards as many cards, then
+  // comes back to announce; or announces, and play starts. A trump suit
+  // becomes the contract's strain; an ouvert hand goes face up at once.
+  if (phase.namer !== undefined && phase.names === 'game') {
+    if (move.call.kind === 'takeKitty') {
+      const kitty = state.kitty ?? [];
+      return {
+        ...state,
+        hands: setSeat(state.hands, move.seat, [...state.hands[move.seat], ...kitty]),
+        kitty: [],
+        kittySeenBy: move.seat,
+        phase: { ...phase, awaitingDiscard: true, discards: kitty.length },
+      };
+    }
+    if (move.call.kind === 'declare' && state.contract) {
+      const declared = canonicalDeclaration(move.call.declaration);
+      const suit = isSuitGame(declared.game) ? declared.game : null;
+      return startPlaying(def, {
+        ...state,
+        trump: { suit, ineligible: null },
+        contract: { ...state.contract, strain: suit ?? 'notrump', declared },
+        ...(declared.ouvert ? { exposedSeat: move.seat } : {}),
+        phase: { ...phase, maker: move.seat },
+      });
+    }
+    throw new InvalidMoveError('trumpCall: announce a game or take the kitty', move as Move);
   }
   // Knockout Whist: the namer names any suit; there is no turned card. Bid
   // Whist: the suit becomes the contract's strain, or (a no-trump bid) the
@@ -660,8 +714,10 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
       return startPlaying(def, { ...resolved, phase: { ...phase, maker: move.seat } });
     }
     case 'direction':
-      // Only a namer names a direction (handled above); isLegalTrumpCall has already refused it here.
-      throw new InvalidMoveError('trumpCall: nothing to name a direction for', move as Move);
+    case 'takeKitty':
+    case 'declare':
+      // Only a namer names a direction or a game (handled above); isLegalTrumpCall has already refused it here.
+      throw new InvalidMoveError('trumpCall: nothing to name here', move as Move);
   }
 }
 

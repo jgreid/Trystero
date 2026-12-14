@@ -22,6 +22,10 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - **Pinochle:** the double-deck game (80 cards, twenty each, bids from 500)
   and three-handed Auction Pinochle with a widow; "pass with help" and other
   bidding conventions; throwing in a hand that could still make.
+- **Skat:** Kontra and Re, Bock rounds, and Ramsch's own variants (Schieberamsch,
+  a Grand Hand in place of it); claiming or conceding the rest; a Null that
+  is beaten is played out to the last card; four at a table with the dealer
+  sitting out; a list scored over 36 or 48 deals; the German-suited pack.
 - **Pitch:** the off-jack and jokers (ten-point Pitch), cutthroat for three.
 - **Black Maria:** a match counted in deals, as the books end it, rather than
   to a score.
@@ -73,6 +77,13 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - **Pitch's novice bidder** calls Smudge one time in five. (The bidding
   games' bots all read the match score now: Five Hundred `matchSwing`, Bid
   Whist and Pinochle `goOut` / `block`, Pitch's Smudge.)
+- **Skat's bots judge a hand by a fitted formula, and defend by rule.** The
+  bidder's model (`bots/skatBot.ts`) declares a Grand in a third of its games
+  (a club table plays nearer a quarter) and reads nothing from the bidding:
+  who passed at 18, who held to 30. The defenders do not signal to each other
+  or count the declarer's hand, and the bid does not read the match score.
+  The expert's search plays out the cards; it does not search the choice of
+  game or the two cards laid away.
 - **Pinochle's bots bid on their own hand alone.** They read nothing from a
   partner's bid and send no signal with their own, and the Forecaster searches
   only the card play: it wins the same hands as the Tactician by a few more

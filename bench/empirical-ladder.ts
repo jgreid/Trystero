@@ -83,6 +83,7 @@ import {
   pitch,
   bidWhist,
   pinochle,
+  skat,
 } from '../src/games/index.js';
 import type { GameDef, HandState, SeatIndex } from '../src/core/types.js';
 import { playingSeats } from '../src/core/types.js';
@@ -318,6 +319,9 @@ const BIDWHIST_FCST_TARGET_PCT = 59.1;
 // Pinochle rows (2026-12-09): likewise. A pair's fair share is 50 %.
 const PINOCHLE_TACT_TARGET_PCT = 88.5;
 const PINOCHLE_FCST_TARGET_PCT = 50.5;
+// Skat rows (2026-12-14): likewise. Three-handed, so the fair share is 33.3 %.
+const SKAT_TACT_TARGET_PCT = 55.9;
+const SKAT_FCST_TARGET_PCT = 34.3;
 
 const rows: readonly Row[] = [
   // Tactician vs 3×Random
@@ -357,6 +361,7 @@ const rows: readonly Row[] = [
   { id: 'Pitch: Tactician vs Random', def: pitch,               seatZero: tacticianBot, partner: tacticianBot, others: randomBot, targetPct: PITCH_TACT_TARGET_PCT },
   { id: 'BidWhist: Tactician vs Random', def: bidWhist,         seatZero: tacticianBot, partner: tacticianBot, others: randomBot, targetPct: BIDWHIST_TACT_TARGET_PCT },
   { id: 'Pinochle: Tactician vs Random', def: pinochle,         seatZero: tacticianBot, partner: tacticianBot, others: randomBot, targetPct: PINOCHLE_TACT_TARGET_PCT },
+  { id: 'Skat: Tactician vs Random', def: skat,                 seatZero: tacticianBot, others: randomBot, targetPct: SKAT_TACT_TARGET_PCT },
 
   // Forecaster vs 3×Tactician — port-improvement-not-bug per STAGE2_PLAN bucket 2.
   // The four SS known deltas were re-set 2026-12-05 to the gate's pooled means
@@ -377,6 +382,7 @@ const rows: readonly Row[] = [
   { id: 'Pitch: Forecaster vs Tactician', def: pitch,           seatZero: forecasterBot, partner: forecasterBot, others: tacticianBot, targetPct: PITCH_FCST_TARGET_PCT },
   { id: 'BidWhist: Forecaster vs Tactician', def: bidWhist,     seatZero: forecasterBot, partner: forecasterBot, others: tacticianBot, targetPct: BIDWHIST_FCST_TARGET_PCT },
   { id: 'Pinochle: Forecaster vs Tactician', def: pinochle,     seatZero: forecasterBot, partner: forecasterBot, others: tacticianBot, targetPct: PINOCHLE_FCST_TARGET_PCT },
+  { id: 'Skat: Forecaster vs Tactician', def: skat,             seatZero: forecasterBot, others: tacticianBot, targetPct: SKAT_FCST_TARGET_PCT },
 
   // Strategist vs 3×Tactician. The targets were measured at the Stage 1 artifact's full
   // adaptive budget, so they only gate meaningfully under `--strategist=full`
@@ -592,6 +598,12 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   // scale), so its row is a tripwire for drift, not a claim of strength.
   'Pinochle: Tactician vs Random': 88.5, // per seed 88.4 / 87.8 / 89.2
   'Pinochle: Forecaster vs Tactician': 50.5, // per seed 51.4 / 49.4 / 50.6
+  // Skat shipped 2026-12-14 (three-handed, fair share 33.3 %). A hand is won
+  // by the top score at the table, and two of the three chairs defend, so one
+  // strong chair moves the share slowly: the Forecaster's edge shows in the
+  // Arena's score (+0.047 ± 0.038), hardly here. A tripwire, as in Pinochle.
+  'Skat: Tactician vs Random': 55.9, // per seed 55.2 / 57.8 / 54.8
+  'Skat: Forecaster vs Tactician': 34.3, // per seed 33.1 / 36.1 / 33.8
 };
 
 /**

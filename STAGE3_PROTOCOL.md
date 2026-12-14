@@ -86,7 +86,7 @@ rooms for local `wrangler dev`; a deployment never sets it.
 
 ## Versioning
 
-`WIRE_VERSION = 14`. Both parties exchange it in the first message of a
+`WIRE_VERSION = 15`. Both parties exchange it in the first message of a
 session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
 `ServerWelcome`). Mismatch → the server answers `error wire-version-mismatch`
 (both `WsServer` and the Worker, which then closes `1003`), and the browser
@@ -194,6 +194,13 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   Also in v14, tables of three to six: a room may be created at another
   size (`seats`, below), where a seat index runs to 5 and the per-seat
   tuples are as long as the table.
+- **v15** — Skat (the twenty-first game): two `trumpCall` calls,
+  `{kind:'takeKitty'}` and `{kind:'declare', declaration}` (a `declaration`
+  is `{game, hand?, schneider?, schwarz?, ouvert?}`); `names: 'game'` on the
+  `trumpSelection` phase; an optional `declared` on the contract; and an
+  optional `kittySeenBy` (a seat) on both views, with the `kitty` itself on
+  the view of that seat alone. No v14 → v15 shim: a v14 client does not know
+  the game, so it reloads.
 
 ## Schema validation
 

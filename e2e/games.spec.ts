@@ -37,6 +37,7 @@ const GAMES: ReadonlyArray<{ readonly name: RegExp; readonly id: string }> = [
   { name: /^pitch/i, id: 'pitch' }, // opens in the auction, six cards; the first card led names trump
   { name: /bid whist/i, id: 'bidWhist' }, // opens in the auction, twelve cards; the bidder names trump and takes a kitty of six
   { name: /pinochle/i, id: 'pinochle' }, // opens in the auction, twelve cards from a 48-card pack; the bidder names trump, then the exchange and the meld
+  { name: /^skat/i, id: 'skat' }, // three players; opens in the bidding by numbers, ten cards from a 32-card pack
 ];
 
 for (const game of GAMES) {

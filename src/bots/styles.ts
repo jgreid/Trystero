@@ -21,4 +21,6 @@ export type TacticianStyle =
   /** Pitch: win the four points (High, Low, Jack, Game), not the tricks. */
   | 'pitch'
   /** Pinochle: win the aces, tens and kings and the last trick. */
-  | 'pinochle';
+  | 'pinochle'
+  /** Skat: one against two for the card points; the declarer draws trumps, the defenders feed each other's tricks. */
+  | 'skat';

@@ -11,6 +11,61 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Skat, the twenty-first game.** Asked for: "Let's do Rook, Skat, and
+  something like The Crew". Germany's national game, by the International Skat
+  Order: three players, 32 cards, ten each and two to the skat. The bidding is
+  in numbers from 18, middlehand to forehand ("hold" or pass), then rearhand to
+  the survivor; the declarer takes the skat and lays two cards away, or plays
+  Hand, and names a suit, a Grand (only the jacks are trumps) or a Null (no
+  trumps, lose every trick). The jacks are the top trumps, the ten ranks under
+  the ace, and the declarer needs 61 of the 120 card points. A game is worth
+  its base (♦9 ♥10 ♠11 ♣12, Grand 24) times matadors plus one for the game,
+  Hand, schneider, schwarz and their announcements; Null is 23 / 35 / 46 / 59.
+  Won, the declarer scores the value; lost, or worth less than the bid, twice
+  the value is taken off. A match is twelve deals (six and nine are offered).
+  House rules, both off: **Ramsch** (a hand nobody bids on is played, jacks as
+  trumps, and whoever takes the most points pays) and **tournament scoring**
+  (+50 a won game, −50 a lost one, 40 to each defender). Not built: Kontra and
+  Re, Bock rounds, claiming the rest (`ROADMAP.md`).
+  - **The values are on the table, not in a rule page.** A bid is a promise
+    about a number few new players can work out, so: the bid box says what
+    each of your games is worth if won ("With 2. Worth if won: ♣ 36 · ♠ 33 ·
+    ♥ 30 · ♦ 27 · Grand 72 · Null 23") and, pointing at a number, which of
+    them reach it; the game picker (`SkatDeclare`) prints every game's value
+    and its sum ("3 × 12") on its button and how far a game falls short of
+    your bid; the side board (`SkatBoard`) lists the bidding in words ("holds
+    20"), the game and the card points each side has towards 61 and 60; the
+    hand summary writes the sum out ("with 1 + game + schneider = 3 × Grand 24
+    = 72 · won: +72"), shows the skat, and draws the race in card points
+    (`GameDef.pointRace`). The hand sorts jacks apart, trumps beside them,
+    tens under aces.
+  - **Seams.** `seatCount: 3` with no partnerships and an auction
+    (`auctionPairs`); a declarer's step `names: 'game'` with two calls,
+    `takeKitty` and `declare` (`modules/declaration.ts`,
+    `AuctionProtocol.declarerDeclares`); `Contract.declared`;
+    `HandState.kittySeenBy` and `GameDef.kittyCounts` (the skat is sent to the
+    seat that took it and nobody else, and a search deals the unseen cards
+    with two left over); `AuctionProtocol.passedOutPlays`; `describeBid`
+    takes the caller's own hand; a ranking whose trumps are not a suit
+    (`trumpWhenNoTrump`, the Grand's jacks). **Wire v15** (the two calls, the
+    declaration, the skat's owner): clients reload.
+  - **Bots.** The bid is the highest number at which a hand model fitted from
+    play (`bench/skat-calibrate.ts`, two passes of 4,000 deals) still expects a
+    profit over sixteen sampled skats; with the skat in hand the model picks
+    the game and the two cards to lay away from all 66 pairs; the play is by
+    rule for each game (`bots/skatBot.ts`, a lazy bot kit), and the Forecaster
+    searches over it. Arena: Tactician over Random +0.216 ± 0.111 and over the
+    Novice +0.062 ± 0.048, Forecaster over Tactician +0.047 ± 0.038 (50 deals ×
+    3 seatings each, 3 SE; `lab/bot-experiments.md`). Three Tacticians over
+    1,200 hands (`bench/skat-stats.ts`): 7.7 % thrown in, the declarer wins
+    79.7 %, 0.3 % overbid, forehand declares 37 % of the games. Lab
+    (`lab/baselines/skat.json`): Random 7.7 % ± 2.0, Tactician 33.1 % ± 5.2,
+    Forecaster 38.7 % ± 5.4 of hands against two Tacticians; the same winner on
+    replay 66.7 % ± 8.5; biggest seat edge 2.0 %. Two bench-gate rows.
+  - Tests: `tests/skat.test.ts` (the bidding, the skat, each ranking, values,
+    scoring, the house rules, the wire, determinization, the bots); the
+    all-games suites (push size, trajectories, catalog, e2e) take the game in.
+
 - **The cards in play are the largest thing on the table.** Asked for: "the
   cards should be 2-4x bigger". On a 1280 × 800 window a trick card was
   79 × 111 to 94 × 130 px (by the height the seats took): the two side seats stood either side of the trick, 240 px each,

@@ -25,7 +25,7 @@
 // bid-by-discard (`passing.bidOf`) or exact-bid card play.
 
 import type { Call, Card, GameDef, HandState, SeatIndex, TrumpCall } from '../core/types.js';
-import { teamOf } from '../core/types.js';
+import { auctionPairs, teamOf } from '../core/types.js';
 import { protocolLegalCalls } from '../modules/auction.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { randomPass } from './random.js';
@@ -39,6 +39,7 @@ import type * as BidByDiscard from './bidByDiscard.js';
 import type * as PitchBot from './pitchBot.js';
 import type * as BidWhist from './bidWhistBot.js';
 import type * as Pinochle from './pinochleBot.js';
+import type * as Skat from './skatBot.js';
 
 interface Kits {
   readonly bridgeBidding: typeof BridgeBidding;
@@ -47,6 +48,7 @@ interface Kits {
   readonly pitch: typeof PitchBot;
   readonly bidWhist: typeof BidWhist;
   readonly pinochle: typeof Pinochle;
+  readonly skat: typeof Skat;
 }
 
 export type BotKitName = keyof Kits;
@@ -58,9 +60,10 @@ const IMPORTERS: { readonly [K in BotKitName]: () => Promise<Kits[K]> } = {
   pitch: () => import('./pitchBot.js'),
   bidWhist: () => import('./bidWhistBot.js'),
   pinochle: () => import('./pinochleBot.js'),
+  skat: () => import('./skatBot.js'),
 };
 
-export const BOT_KIT_NAMES: readonly BotKitName[] = ['bridgeBidding', 'fiveHundred', 'bidByDiscard', 'pitch', 'bidWhist', 'pinochle'];
+export const BOT_KIT_NAMES: readonly BotKitName[] = ['bridgeBidding', 'fiveHundred', 'bidByDiscard', 'pitch', 'bidWhist', 'pinochle', 'skat'];
 
 const loaded: { -readonly [K in BotKitName]?: Kits[K] } = {};
 const pending: { -readonly [K in BotKitName]?: Promise<Kits[K]> } = {};
@@ -72,7 +75,7 @@ export function botKitsFor(def: GameDef): readonly BotKitName[] {
   const style = def.botHints.auctionStyle;
   if (def.auction) {
     kits.push(
-      style === 'fiveHundred' ? 'fiveHundred' : style === 'pitch' ? 'pitch' : style === 'bidWhist' ? 'bidWhist' : style === 'pinochle' ? 'pinochle' : 'bridgeBidding',
+      style === 'fiveHundred' ? 'fiveHundred' : style === 'pitch' ? 'pitch' : style === 'bidWhist' ? 'bidWhist' : style === 'pinochle' ? 'pinochle' : style === 'skat' ? 'skat' : 'bridgeBidding',
     );
   }
   if (def.passing?.bidOf !== undefined || def.botHints.tacticianStyle === 'exactBid') kits.push('bidByDiscard');
@@ -150,8 +153,9 @@ export function registerBotKits(kits: Partial<Kits>): void {
 
 /** Pass when it is legal, else the first legal call: never an accidental slam. */
 function fallbackCall({ state, def, seat }: BotContext): Call {
-  if (state.phase.kind !== 'auction' || !def.auction || !def.partnerships) return { kind: 'pass' };
-  const legal = protocolLegalCalls(def.auction, state.phase, teamOf(def.partnerships, seat), def.partnerships, state.houseRules);
+  if (state.phase.kind !== 'auction' || !def.auction) return { kind: 'pass' };
+  const pairs = auctionPairs(def);
+  const legal = protocolLegalCalls(def.auction, state.phase, teamOf(pairs, seat), pairs, state.houseRules);
   return legal.find((c) => c.kind === 'pass') ?? legal[0] ?? { kind: 'pass' };
 }
 
@@ -268,6 +272,25 @@ export function pinochlePass(ctx: BotContext): readonly Card[] {
 /** Pinochle's card: the kit's, or the first legal card while it loads. */
 export function pinochleCard(ctx: BotContext, legal: readonly Card[]): Card {
   return botKit('pinochle')?.pinochleCard(ctx, legal) ?? legal[0]!;
+}
+
+/** Skat's bid: the next number, a hold, or a pass. */
+export function skatCall(ctx: BotContext): Call {
+  return botKit('skat')?.skatCall(ctx) ?? fallbackCall(ctx);
+}
+
+/** Skat after the bidding: take the skat or play hand, the two discards, the game announced. */
+export function skatTrumpCall(ctx: BotContext): TrumpCall {
+  const kit = botKit('skat');
+  if (kit) return kit.skatTrumpCall(ctx);
+  const first = legalTrumpCalls(ctx.state, ctx.seat)[0];
+  if (!first) throw new Error('skatTrumpCall: not this seat\'s call');
+  return first;
+}
+
+/** Skat's card: the kit's, or the first legal card while it loads. */
+export function skatCard(ctx: BotContext, legal: readonly Card[]): Card {
+  return botKit('skat')?.skatCard(ctx, legal) ?? legal[0]!;
 }
 
 /** Bid-by-discard: the heuristic discard (Tactician, Specialist). */

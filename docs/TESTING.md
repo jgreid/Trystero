@@ -31,9 +31,9 @@ sideways has a one-screen table of its own.
 
 ## What to expect
 
-- **Twenty trick-taking games** (Sloppy Seconds, Whist, Cutthroat Whist, Oh
+- **Twenty-one trick-taking games** (Sloppy Seconds, Whist, Cutthroat Whist, Oh
   Hell, Hearts, Wizard, Diminishing Whist, Spades, Bridge, Duplicate Bridge (IMPs),
-  Euchre, Knockout Whist, Ninety-Nine and Black Maria for three players, Five
+  Euchre, Knockout Whist, Ninety-Nine, Black Maria and Skat for three players, Five
   Hundred, Romanian Whist, Contract Whist, Pitch, Bid Whist, Pinochle) against bots, with a rules page and a per-game intro. Settings (the **settings** button, or
   `,` on a keyboard) changes the game, the bots, the theme and the target
   score; **change game** in the header, or `?`, reopens the welcome screen.

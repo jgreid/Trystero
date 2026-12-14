@@ -80,6 +80,8 @@
 // bidding (free bids, negative doubles to the three level, bids over
 // interference with 1NT, the opener's calls in competition) and stopped
 // passing a forcing bid (bench/bridge-bid-audit.ts). No other row moved.
+// Added 2026-12-14: the eleven Skat rows; the seams that shipped with it (a
+// pairless auction, the declarer's game step) moved no existing row.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../src/games/index.js';
 import { BOTS, forecasterBot, randomBot, saboteurBot, specialistBot, tacticianBot } from '../src/bots/index.js';
@@ -412,6 +414,17 @@ const GOLDEN: Record<string, string> = {
   'ui pinochle tactician': '1acc3aa6',
   'ui pinochle random': 'ed2d5914',
   'ui pinochle saboteur': '83d1aad8',
+  'fixtures skat random': '67706a71',
+  'fixtures skat saboteur+tactician': '4b200670',
+  'fixtures skat specialist': 'b7fbf0bb',
+  'fixtures skat tactician': 'b7fbf0bb',
+  'tournament skat random': '5dcb395d',
+  'tournament skat saboteur': '5dcb395d',
+  'tournament skat specialist': '5dcb395d',
+  'tournament skat tactician': '5dcb395d',
+  'ui skat random': '8044499c',
+  'ui skat saboteur': 'b633cca1',
+  'ui skat tactician': 'e1ed323b',
 };
 
 // ─── Every driver gives a bid-less bot the same hook-aware default (C4) ─────

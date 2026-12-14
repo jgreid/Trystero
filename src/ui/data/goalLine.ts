@@ -15,6 +15,12 @@ import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { contractTricks, controllerOf, playingSeats, teamOf } from '../../core/types.js';
 import { PITCH_PARTNERS, SMUDGE, pitchBidLabel, pitchPoints } from '../../modules/pitch.js';
 import { TRICK_POINTS, sideMeld, trickPoints } from '../../modules/pinochle.js';
+import { skatPointsIn, skatRace } from '../../modules/skat.js';
+import { declarationName } from '../../modules/declaration.js';
+
+/** Skat: the declarer needs 61 of the 120 card points; the defenders beat it with 60. */
+const SKAT_TO_WIN = 61;
+const SKAT_TO_BEAT = 60;
 import { penaltySpadesOut, penaltyStats } from './penalties.js';
 
 const SUIT_GLYPH: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
@@ -229,6 +235,35 @@ export function goalLine(input: GoalInput): GoalLine {
     }
     const glyph = hand.trump.suit ? SUIT_GLYPH[hand.trump.suit] : undefined;
     if (glyph) details.unshift(`Trump ${glyph}`);
+  } else if (contract !== null && gameId === 'skat') {
+    // Skat: one against two, for 61 of the 120 card points (a null: for no trick at all).
+    const mine = contract.declarer === viewerSeat;
+    const d = contract.declared;
+    const by = nameOf(contract.declarer);
+    if (!d) {
+      title = mine ? `You won the bidding at ${contract.level} · name your game` : `${by} won the bidding at ${contract.level} and is choosing the game`;
+    } else if (d.game === 'null') {
+      const name = declarationName(d);
+      title = mine ? `${name} · take no trick` : `${name} by ${by} · make them take a trick`;
+      if (tricksWon[contract.declarer] > 0) moment = mine ? { text: 'Beaten', good: false } : { text: 'Beaten!', good: true };
+    } else {
+      const race = skatRace(hand)!;
+      // The two cards laid away count for the declarer, who alone knows them.
+      const away = mine && hand.kittySeenBy === viewerSeat ? skatPointsIn(hand.kitty ?? []) : 0;
+      const name = declarationName(d);
+      title = mine ? `${name} · you have ${race.declarer + away} of the 61 you need` : `${name} by ${by} · your side has ${race.defenders} of the 60 that beat it`;
+      details.push(d.game === 'grand' ? 'Only the jacks are trumps' : `Trumps: ${SUIT_GLYPH[d.game]} and the jacks`);
+      if (away > 0) details.push(`${away} laid away`);
+      if (!mine) details.push(`${by} has ${race.declarer}`);
+      if (race.declarer + away >= SKAT_TO_WIN) moment = mine ? { text: 'Made it', good: true } : { text: 'They made it', good: false };
+      else if (race.defenders >= SKAT_TO_BEAT) moment = mine ? { text: 'Set', good: false } : { text: 'Set it!', good: true };
+    }
+    if (d) details.push(`Bid ${contract.level}`);
+  } else if (gameId === 'skat' && hand.phase.kind === 'playing') {
+    // Ramsch: nobody bid, and the most card points loses.
+    const pts = skatPointsIn(hand.wonCards[viewerSeat] ?? []);
+    title = `Ramsch · take the fewest points · you have ${pts}`;
+    details.push('Only the jacks are trumps');
   } else if (contract !== null) {
     // Bridge, Duplicate Bridge (IMPs), Five Hundred.
     const { need, toSet } = contractTricks(def, contract);
@@ -361,6 +396,13 @@ export function seatStat(input: GoalInput, seat: SeatIndex): string {
   if (hand.seatsInPlay !== undefined && !hand.seatsInPlay[seat]) return 'out';
   if (gameId === 'hearts') return plural(heartsPoints(hand.wonCards[seat] ?? []), 'pt');
   if (gameId === 'blackMaria') return plural(penaltyStats(input.def, hand, seat).points, 'pt');
+  if (gameId === 'skat') {
+    // Card points decide a Skat hand, tricks only a null; before the game is named, who plays alone.
+    const c = hand.contract;
+    if (c && !c.declared) return c.declarer === seat ? `bid ${c.level}` : '';
+    if (c?.declared?.game === 'null') return plural(tricksWon[seat], 'trick');
+    return hand.phase.kind === 'playing' || hand.phase.kind === 'scoring' ? plural(skatPointsIn(hand.wonCards[seat] ?? []), 'pt') : '';
+  }
   if (gameId === 'pinochle') {
     const m = hand.melds?.[seat];
     return m ? `meld ${m.points}` : hand.contract?.declarer === seat ? `bid ${hand.contract.level}` : '';

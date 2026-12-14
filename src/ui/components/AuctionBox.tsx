@@ -10,10 +10,10 @@
 import { useMemo, useState } from 'react';
 import type { BiddingAgreements, Call, GameDef, HandState, Level, SeatIndex, StandardSuit, Strain } from '../../core/types.js';
 import { useCallExplainer } from '../hooks/useCallExplainer.js';
-import { teamOf } from '../../core/types.js';
+import { auctionPairs, teamOf } from '../../core/types.js';
 import { legalCalls, protocolLegalCalls, STRAIN_ORDER } from '../../modules/auction.js';
 import { SUIT_COLOR } from '../data/cardLabels.js';
-import { bidName } from '../data/auctionLedger.js';
+import { bidName, isHoldCall } from '../data/auctionLedger.js';
 
 const STRAINS: readonly { readonly strain: Strain; readonly glyph: string }[] = [
   { strain: 'clubs', glyph: '♣' },
@@ -30,7 +30,9 @@ const STRAIN_WORD: Record<Strain, string> = {
   clubs: 'clubs', diamonds: 'diamonds', hearts: 'hearts', spades: 'spades', notrump: 'no-trump',
 };
 
-const SEAT_LETTER = ['S', 'W', 'N', 'E'] as const;
+const SEAT_LETTER_4 = ['S', 'W', 'N', 'E'] as const;
+/** At a table of three the chairs are the viewer's, the left and the right. */
+const SEAT_LETTER_3 = ['S', 'W', 'E'] as const;
 type BidLabel = (call: Extract<Call, { kind: 'bid' }>) => string;
 const callText = (c: Call, bidLabel?: BidLabel): string =>
   c.kind === 'pass'
@@ -77,14 +79,19 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
   const [higher, setHigher] = useState(false);
   /** Where the ladder's window starts, counted in bids still open (see `ladder`). */
   const [step, setStep] = useState(0);
-  const describeBid = def.auction?.describeBid;
+  const SEAT_LETTER = def.seatCount === 3 ? SEAT_LETTER_3 : SEAT_LETTER_4;
+  const ownHand = state.hands[seat];
+  const describeBid = useMemo(() => {
+    const d = def.auction?.describeBid;
+    return d ? (call: Extract<Call, { kind: 'bid' }>, mine = false) => d(call, mine ? ownHand : undefined) : undefined;
+  }, [def.auction, ownHand]);
   // A game whose bids name no suit (Pitch) prints them its own way, in one row.
   const bidLabel = def.auction?.bidLabel;
   // The Bridge explainer is a lazy chunk: only Bridge asks for it.
   const describeCall = useCallExplainer(!describeBid);
   const previewMeaning = useMemo(() => {
     if (!phase || preview === null) return null;
-    if (describeBid) return { text: preview.kind === 'bid' ? describeBid(preview) : '', alert: false };
+    if (describeBid) return { text: preview.kind === 'bid' ? describeBid(preview, true) : '', alert: false };
     if (!describeCall) return null;
     const calls = [...phase.calls, { seat, call: preview }];
     return describeCall(calls, calls.length - 1, agreements, def.partnerships);
@@ -98,7 +105,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
     const c = phase.calls[i]!;
     const text = describeBid ? (c.call.kind === 'bid' ? describeBid(c.call) : '') : describeCall?.(phase.calls, i, agreements, def.partnerships).text ?? '';
     return text ? `${SEAT_LETTER[c.seat]} ${callText(c.call, bidLabel)}: ${text}` : null;
-  }, [describeBid, describeCall, phase, agreements, def.partnerships, bidLabel]);
+  }, [describeBid, describeCall, phase, agreements, def.partnerships, bidLabel, SEAT_LETTER]);
   // The grid and the bare calls, from the game's own call list.
   const layout = useMemo(() => {
     const universe = def.auction?.calls;
@@ -129,9 +136,11 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
   });
 
   const legalKeys = useMemo(() => {
-    if (!phase || !def.partnerships) return new Set<string>();
-    const side = teamOf(def.partnerships, seat);
-    const legal = def.auction ? protocolLegalCalls(def.auction, phase, side, def.partnerships, state.houseRules) : legalCalls(phase, side, def.partnerships);
+    if (!phase) return new Set<string>();
+    // A game without partnerships (Skat: every seat bids for itself) is checked against the cross-table pairs, which its own rule ignores.
+    const pairs = auctionPairs(def);
+    const side = teamOf(pairs, seat);
+    const legal = def.auction ? protocolLegalCalls(def.auction, phase, side, pairs, state.houseRules) : legalCalls(phase, side, pairs);
     return new Set(legal.map(callKey));
   }, [phase, def, seat, state.houseRules]);
 
@@ -195,7 +204,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
             {phase.calls.map((c, i) => (
               <span key={i} className="whitespace-nowrap">
                 {i > 0 && ' · '}
-                {SEAT_LETTER[c.seat]} <span style={{ color: c.call.kind === 'bid' ? strainColorOr(c.call) : 'var(--t-text-muted)' }}>{callText(c.call, bidLabel)}</span>
+                {SEAT_LETTER[c.seat]} <span style={{ color: c.call.kind === 'bid' ? strainColorOr(c.call) : 'var(--t-text-muted)' }}>{def.auction?.holds && isHoldCall(phase.calls, i) ? 'Hold' : callText(c.call, bidLabel)}</span>
               </span>
             ))}
           </div>
@@ -223,7 +232,8 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
           )}
           {row.map((call) => {
             const enabled = isLegal(call);
-            const text = bidLabel(call);
+            // A bid at the standing number is an answer to it (Skat's "hold"), not a raise.
+            const text = def.auction?.holds && sb && !sb.misere && call.kind === 'bid' && call.level === sb.level && call.strain === sb.strain ? `Hold ${bidLabel(call)}` : bidLabel(call);
             return (
               <button
                 key={callKey(call)}
@@ -240,6 +250,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                   fontFamily: 'JetBrains Mono, monospace',
                   fontSize: labelRows.length > 1 ? '0.85rem' : '1.05rem',
                   minWidth: labelRows.length > 1 ? 104 : 46,
+                  whiteSpace: 'nowrap',
                 }}
               >
                 {text}

@@ -71,6 +71,9 @@ export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
     ...(state.blind !== undefined ? { blind: state.blind } : {}),
     ...(state.standing !== undefined ? { standing: state.standing } : {}),
     ...(state.melds !== undefined ? { melds: state.melds } : {}),
+    ...(state.kittySeenBy !== undefined ? { kittySeenBy: state.kittySeenBy } : {}),
+    // The kitty goes only to the seat that picked it up: what it has laid away.
+    ...(state.kittySeenBy === seat && state.kitty !== undefined ? { kitty: state.kitty } : {}),
     ...secretBidFields(state, seat),
     dummySeat,
     dummyHand,
@@ -151,6 +154,7 @@ export function projectForSpectator(state: HandState): SpectatorView {
     ...(state.blind !== undefined ? { blind: state.blind } : {}),
     ...(state.standing !== undefined ? { standing: state.standing } : {}),
     ...(state.melds !== undefined ? { melds: state.melds } : {}),
+    ...(state.kittySeenBy !== undefined ? { kittySeenBy: state.kittySeenBy } : {}),
     ...secretBidFields(state, null),
     dummySeat,
     dummyHand,

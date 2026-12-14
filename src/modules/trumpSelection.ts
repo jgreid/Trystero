@@ -19,6 +19,7 @@
 
 import type { HandState, SeatIndex, TrumpCall, TrumpSelectionPhase } from '../core/types.js';
 import { STANDARD_SUITS } from '../core/types.js';
+import { declarationName, legalDeclarations, sameDeclaration } from './declaration.js';
 
 /** The calls `seat` may make now (empty when it is not that seat's decision). */
 export function legalTrumpCalls(state: HandState, seat: SeatIndex): readonly TrumpCall[] {
@@ -27,6 +28,13 @@ export function legalTrumpCalls(state: HandState, seat: SeatIndex): readonly Tru
   if (phase.toAct !== seat) return [];
   if (phase.awaitingDiscard) {
     return (state.hands[seat] ?? []).map((card): TrumpCall => ({ kind: 'discard', card }));
+  }
+  // Skat: the declarer announces a game from the hand, or takes the kitty
+  // first (then only the plain games are open, modules/declaration.ts).
+  if (phase.namer !== undefined && phase.names === 'game') {
+    const untouched = state.kittySeenBy === undefined;
+    const games = legalDeclarations(untouched).map((declaration): TrumpCall => ({ kind: 'declare', declaration }));
+    return untouched ? [{ kind: 'takeKitty' }, ...games] : games;
   }
   // Bid Whist after a no-trump bid: the namer says which way the cards rank.
   if (phase.namer !== undefined && phase.names === 'direction') {
@@ -61,6 +69,10 @@ export function sameTrumpCall(a: TrumpCall, b: TrumpCall): boolean {
       return b.kind === 'discard' && a.card.id === b.card.id;
     case 'direction':
       return b.kind === 'direction' && a.direction === b.direction;
+    case 'takeKitty':
+      return true;
+    case 'declare':
+      return b.kind === 'declare' && sameDeclaration(a.declaration, b.declaration);
   }
 }
 
@@ -88,6 +100,10 @@ export function describeTrumpCall(call: TrumpCall): string {
       return `discard ${call.card.id}`;
     case 'direction':
       return call.direction === 'up' ? 'uptown' : 'downtown';
+    case 'takeKitty':
+      return 'take the kitty';
+    case 'declare':
+      return `declare ${declarationName(call.declaration)}`;
   }
 }
 

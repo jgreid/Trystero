@@ -25,11 +25,14 @@ import { NinetyNineBreakdown } from './HandSummaryModal/NinetyNineBreakdown.js';
 import { playingSeats } from '../../core/types.js';
 import { SpadesBreakdown } from './HandSummaryModal/SpadesBreakdown.js';
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { useDialog } from '../hooks/useDialog.js';
 import { handNoun } from '../data/handNoun.js';
 import { handStory } from '../data/handStory.js';
 import { FeedbackPrompt, type FeedbackContext } from './FeedbackPrompt.js';
+
+// Skat's breakdown (the value's sum, the skat): only that game asks for it.
+const SkatBreakdown = lazy(() => import('./HandSummaryModal/SkatBreakdown.js'));
 
 export interface HandSummaryModalProps {
   readonly gameId: GameId;
@@ -171,6 +174,11 @@ export function HandSummaryModal({
         {gameId === 'pitch' && <PitchBreakdown result={result} playerNames={playerNames} />}
         {gameId === 'bidWhist' && <BidWhistBreakdown result={result} playerNames={playerNames} />}
         {gameId === 'pinochle' && <PinochleBreakdown result={result} playerNames={playerNames} />}
+        {gameId === 'skat' && (
+          <Suspense fallback={null}>
+            <SkatBreakdown result={result} playerNames={playerNames} viewerSeat={viewerSeat} />
+          </Suspense>
+        )}
 
         {/* The race bars say what the hand added and the new total ("0 + 13 = 13"); the rows repeat them only where there are no bars. */}
         {!hasRace(def, match) && gameId !== 'fiveHundred' && <ScoreRow label="hand" values={seats.map((s) => handRow(gameId, result, match)[s]!)} highlight />}

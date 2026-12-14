@@ -90,6 +90,11 @@ export function determinize(
   state.discards?.forEach((d, s) => {
     if (d && (s === perspective || !secret?.[s])) d.forEach((c) => known.add(c.id));
   });
+  // A kitty that scores (Skat's skat): the seat that picked it up knows what
+  // it laid away. For everyone else those cards are unseen, and the sampled
+  // world gets whatever the hands leave over (below).
+  const sawKitty = def.kittyCounts === true && state.kittySeenBy === perspective;
+  if (sawKitty) state.kitty?.forEach((c) => known.add(c.id));
   // Flipped trump indicator. The card is public, so it never goes into the
   // unknown pool (it is added to `known` below). Where it lives depends on the
   // game:
@@ -192,6 +197,20 @@ export function determinize(
   // already know (own hand, exposed dummy, declaring partner's hand).
   const opponents: SeatIndex[] = state.hands.map((_, i) => i as SeatIndex).filter((i) => !knownHandSeats.has(i));
 
+  // With no trump suit named, a ranking may still have a suit of its own that
+  // wins like one (Skat's jacks in a grand). The table memory tracks the four
+  // printed suits only, so who has shown out of that one is read here.
+  const wild = state.trump.suit === null ? ranking.trumpWhenNoTrump : undefined;
+  const wildVoid = new Set<SeatIndex>();
+  if (wild !== undefined) {
+    const read = (plays: readonly { readonly seat: SeatIndex; readonly card: Card }[], lead: string | null): void => {
+      if (lead !== wild) return;
+      for (const p of plays) if (ranking.effectiveSuit(p.card, null) !== wild) wildVoid.add(p.seat);
+    };
+    for (const t of state.completedTricks) read(t.plays, t.leadSuit);
+    if (state.phase.kind === 'playing') read(state.phase.trick.plays, state.phase.trick.leadSuit);
+  }
+
   // Fill the most constrained opponent first.
   const voidCountFor = (seat: SeatIndex): number => {
     const v = voids[seat];
@@ -233,6 +252,7 @@ export function determinize(
           // By effective suit: a void in trump keeps the bowers and the joker out too.
           const suit = ranking.effectiveSuit(card, state.trump.suit);
           if (isStandardSuit(suit) && oppVoids?.[suit]) continue;
+          if (suit === wild && wildVoid.has(opp)) continue;
           pickedIdx = j;
           break;
         }
@@ -311,6 +331,10 @@ export function determinize(
     }
     return { ...state, hands: newHands, discards, bids };
   }
+
+  // A kitty that scores: the cards no hand holds lie there, unless the
+  // perspective laid it away itself and knows it.
+  if (def.kittyCounts && !sawKitty && deal) return { ...state, hands: newHands, kitty: [...deal.left] };
 
   return { ...state, hands: newHands };
 }

@@ -80,6 +80,8 @@ function commonReconstructFields(view: AnyView): Omit<HandState, 'hands' | 'phas
     ...(view.blind !== undefined ? { blind: view.blind } : {}),
     ...(view.standing !== undefined ? { standing: view.standing } : {}),
     ...(view.melds !== undefined ? { melds: view.melds } : {}),
+    ...(view.kittySeenBy !== undefined ? { kittySeenBy: view.kittySeenBy } : {}),
+    ...(view.kind === 'seated' && view.kitty !== undefined ? { kitty: view.kitty } : {}),
     ...(view.hiddenBids !== undefined ? { hiddenBids: view.hiddenBids } : {}),
     ...(view.discards !== undefined ? { discards: view.discards } : {}),
     ...(view.premium !== undefined ? { premium: view.premium } : {}),

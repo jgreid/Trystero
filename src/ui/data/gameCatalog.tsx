@@ -22,6 +22,7 @@ import {
   pitch,
   bidWhist,
   pinochle,
+  skat,
   ohHell,
   romanianWhist,
   contractWhist,
@@ -582,6 +583,41 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       },
     ],
   },
+  skat: {
+    id: 'skat',
+    def: skat,
+    era: '1810s',
+    tagline: 'One against two, and the bidding is a dare.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Skat')} is Germany’s national game. Three players bid numbers,
+        and each number is a dare: {emphasis('“my game will be worth this much”')}.
+        The winner plays alone against the other two, picks up the two cards
+        of the skat, and names the game. The four jacks are the best cards in
+        the pack, and tens count almost as much as aces.
+        {' '}{italic('The table shows what your hand is worth before you bid.')}
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Three players, 32 cards (7 to ace), ten each. Two cards lie face down: the skat. One player, the declarer, plays alone against the other two.' },
+      {
+        num: '02',
+        text: 'Bidding is in numbers, from 18. A number is the least your game will be worth. One player names numbers; the other says “hold” or passes; then the third bids on to the survivor. The last one in is the declarer.',
+      },
+      {
+        num: '03',
+        text: 'The declarer may pick up the skat and lay away two cards, then names the game: a suit as trumps, Grand (only the jacks are trumps) or Null (no trumps; lose every trick).',
+      },
+      {
+        num: '04',
+        text: 'The jacks are the highest trumps: clubs, spades, hearts, diamonds. Then A, 10, K, Q, 9, 8, 7. Follow suit if you can. A jack follows trumps, not its own suit.',
+      },
+      {
+        num: '05',
+        text: 'Ace 11, ten 10, king 4, queen 3, jack 2: 120 in all. The declarer needs 61, counting the skat. A game is worth its base (♦9 ♥10 ♠11 ♣12 Grand 24) times one more than your run of top trumps. Win it and score it; lose and pay double.',
+      },
+    ],
+  },
 };
 
 /**
@@ -612,6 +648,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'pitch',
   'bidWhist',
   'pinochle',
+  'skat',
 ] as const;
 
 /**
@@ -643,4 +680,5 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   pitch: 'tricks',
   bidWhist: 'tricks',
   pinochle: 'tricks',
+  skat: 'tricks',
 };

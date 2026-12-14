@@ -375,6 +375,35 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     ],
   },
 
+  skat: {
+    history:
+      'Skat was put together between 1810 and 1817 by the members of a Tarock club in Altenburg, Thuringia, from the Wendish game Schafkopf (the jacks as permanent top trumps), with the two laid-away cards of Tarock and the bidding of l’Hombre; the name is the Italian scarto, the discard. Students carried it through the German universities, the first congress met in Altenburg in 1886, and the German Skat Association was founded there in 1899. Altenburg still makes the cards and seats the Skat Court that rules on disputes. German emigrants took the game to the American Midwest and Texas, where a simpler relative, Texas Skat, is still played. The German and international rules were unified as the International Skat Order on 1 January 1999.',
+    standard:
+      'The International Skat Order (Internationale Skatordnung), kept by the German Skat Association (DSkV) and the International Skat Players Association (ISPA). Three active players, 32 cards, ten each and two in the skat. Bidding by game value from 18; forehand may play at 18 if the others pass. The declarer takes the skat or plays Hand, and announces a suit game, Grand or Null; schneider, schwarz and ouvert may be announced only in Hand games (Null Ouvert also after the skat). 61 card points win. Game value is base times matadors plus the multipliers; Null is 23, 35, 46 or 59. A won game scores its value and a lost game, or an overbid one, costs twice its value.',
+    differences: [
+      'Every hand is played out to the last trick: the declarer cannot claim or concede, and a Null does not stop at the declarer’s first trick.',
+      'A hand all three pass is thrown in and the deal moves on (Ramsch is a house rule here). The ISkO deals it again with the next dealer too.',
+      'With four at a table the dealer sits out each hand; here the game is for exactly three.',
+      'A match is a set number of deals at the plain game values; the league’s 50-point bonuses are a house rule.',
+      'An overbid Null is scored as lost at its own value; the rules give no multiple to raise it to.',
+    ],
+    variants: [
+      'Ramsch: a hand nobody bids on is played with no declarer, jacks as trumps, and the most card points loses (a house rule here).',
+      'Tournament (Fabian-Seeger) scoring: 50 extra for each game won, 50 off for each lost, and 40 to each defender of a lost game (a house rule here).',
+      'Kontra and Re: a defender may double the game and the declarer double it back. Not in the official rules.',
+      'Bock rounds: a round of doubled scores after a special event, often played with compulsory Ramsch.',
+      'Schieberamsch: in Ramsch each player in turn may take the skat and pass two cards on.',
+      'Texas Skat and the older North American game, with tournee (turning a skat card for trumps) and guckser.',
+    ],
+    sources: [
+      { title: 'Skat (pagat.com)', url: 'https://www.pagat.com/schafkopf/skat.html', note: `The rules followed here: the bidding, the game values, hand games and announcements, and the variations. ${PAGAT}.` },
+      { title: 'Internationale Skatordnung (DSkV)', url: 'https://dskv.de/app/uploads/sites/18/2020/08/ISKO.pdf', note: 'The official rules, in German, from the German Skat Association.' },
+      { title: 'The Skatordnung in English (weddslist.com)', url: 'https://weddslist.com/skat/ordnung/skatordnung0.html', note: 'An English translation of the official rules.' },
+      { title: 'Skat (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Skat_(card_game)', note: 'The game’s history from Altenburg, the associations, and the scoring tables.' },
+      { title: 'David Parlett: Skat', url: 'https://www.parlettgames.uk/skat/skatplay.html', note: 'An English introduction to play and to the variants, by a card-game historian.' },
+    ],
+  },
+
   bridge: {
     history:
       'Bridge descends from Whist by way of Biritch (rules printed in 1886), Bridge-Whist and Auction Bridge. Contract Bridge, where only the tricks you bid count toward game, dates from the 1920s and was made a craze in America by Ely Culbertson. Milton Work’s 4-3-2-1 point count comes from the same decade.',

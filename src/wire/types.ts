@@ -114,8 +114,13 @@ export interface Vulnerability {
  *       `welcome` and `state`, a second `welcome` when a chair changes, and
  *       the `seating-closed` / `table-not-full` errors. A table two people
  *       share waits for `start`, which a v13 client cannot send: it reloads.
+ *   v15: Skat: a new game id; the `takeKitty` and `declare` trump calls,
+ *       `names: 'game'` on the trump-selection phase, `declared` on the
+ *       contract, and on the hand views `kittySeenBy` (who picked the skat
+ *       up; public) and, for that seat alone, `kitty` (what it laid away).
+ *       A v14 client does not know the game, so it reloads.
  */
-export const WIRE_VERSION = 14 as const;
+export const WIRE_VERSION = 15 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -282,6 +287,14 @@ export interface PlayerView {
   readonly passesToMe?: readonly IncomingPass[];
   /** What every seat laid down before the first lead (Pinochle's meld, wire v13); public. */
   readonly melds?: SeatTuple<MeldShow>;
+  /** Who picked the kitty up (Skat, wire v15); public. Absent while nobody has. */
+  readonly kittySeenBy?: SeatIndex;
+  /**
+   * The kitty as THIS seat knows it (wire v15): sent only to the seat that
+   * picked it up, and holds what it has laid away since. Its own knowledge,
+   * so nothing leaks. Absent for everyone else.
+   */
+  readonly kitty?: readonly Card[];
 
   readonly phase: ProjectedPhase;
 }
@@ -319,6 +332,8 @@ export interface SpectatorView {
   readonly standing?: MatchStanding;
   /** What every seat laid down before the first lead (Pinochle's meld, wire v13); public. */
   readonly melds?: SeatTuple<MeldShow>;
+  /** Who picked the kitty up (Skat, wire v15); public. */
+  readonly kittySeenBy?: SeatIndex;
   /** Bid-by-discard: whose bids are still secret; `bids` and `discards` are null for those seats. */
   readonly hiddenBids?: SeatTuple<boolean>;
   readonly discards?: SeatTuple<readonly Card[] | null>;
