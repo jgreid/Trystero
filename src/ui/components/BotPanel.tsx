@@ -187,6 +187,8 @@ function SeatName({ name, onOpen }: { readonly name: string; readonly onOpen: ((
       onClick={onOpen}
       aria-label={`${name}: seat card`}
       aria-haspopup="dialog"
+      // A long name steps down a size where a look sets names large (Berlin), before it breaks mid-word.
+      data-long={name.length > 8 || undefined}
       className="t-seat-name max-w-full text-left wrap-break-word"
       style={{ font: 'inherit', color: 'inherit', textDecoration: 'underline dotted', textDecorationColor: 'var(--t-border-mid)', textUnderlineOffset: '0.2em' }}
     >
