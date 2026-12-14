@@ -11,6 +11,11 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Fixed: `npm ci` failed on main.** The 4.3.2 version commit rewrote every
+  "4.3.0" in `package-lock.json`, so the lockfile asked the registry for
+  `std-env` 4.3.2 and `esrecurse` 4.3.2, which do not exist, and every CI job
+  and the deploy stopped at the install. The two packages are back at 4.3.0;
+  the project's own version in the lockfile stays 4.3.2.
 - **Tempo, the third thing a regular's name decides.** On lead, a regular
   either forces the play or sits back: it draws trumps (any game with a trump
   suit) or leads a spade under the queen while she is out (Hearts, and the
