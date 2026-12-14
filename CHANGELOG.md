@@ -20,12 +20,16 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   stood empty over a tray that held the hand, a count and the button: the cards chosen now stand on the felt
   where the trick will be (seats, cards on the table, you, your hand: the order of play), a trick card's size,
   between what is asked and the button that sends them; empty places are the count, a chosen card leaves its
-  outline in the hand, and a tap there takes it back. An upright tablet has the same row in its tray; phones,
-  short laptops and hands of fourteen and up are as they were. Berlin's side seats at laptop widths set a name
+  outline in the hand, and a tap there takes it back. A wide table does so from 600 px of height (a short
+  laptop too), and a long hand (Black Maria's seventeen at three) is then one row under it, as in play: its
+  two rows of big cards in the tray stood over the player's own name at 1280 × 800. An upright tablet has the
+  same row in its tray; phones are as they were. The Settings dialog hangs from the top of the window off a
+  phone: centred, each tab was a different height and the row of tabs moved under the pointer at every change
+  (170 px between Game and Bots at 1280 × 800). Berlin's side seats at laptop widths set a name
   of seven or eight letters a step smaller ("MUFFAG/E" and "HEPWOR/TH" broke beside the auction). The pass
   picker is its own chunk, loaded when a hand first asks for a pass (as the trump picker is), which takes
-  1 KB off the main chunk. Tests: two in `e2e/mobile.spec.ts` (the bid grid's button width and its calls inside
-  the frame; three cards laid on the felt above the hand, taken back, committed); `tests/ui/tableShell.test.tsx`
+  1 KB off the main chunk. Tests: three in `e2e/mobile.spec.ts` (the bid grid's button width and its calls inside
+  the frame; three cards laid on the felt above the hand, taken back, committed; Settings' tabs in one place across tabs); `tests/ui/tableShell.test.tsx`
   awaits the lazy picker.
 - **The hand summary is one score sheet, and every screen was checked against what it taught.**
   From play: "I know you can do way better than this", over a Hearts summary

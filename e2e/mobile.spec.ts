@@ -611,6 +611,22 @@ test.describe('phone layout', () => {
     await expect(page.getByRole('button', { name: /^Play / }).first()).toBeVisible({ timeout: 20_000 });
   });
 
+  test('a laptop (1280 × 800): the Settings tabs stay where they are from tab to tab', async ({ page }) => {
+    // Centred, the dialog was a different height on each tab and the tabs moved under the pointer.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openFresh(page);
+    await startWhist(page);
+    await page.getByRole('button', { name: /^settings$/i }).click();
+    const dialog = page.getByRole('dialog', { name: 'Settings' });
+    await expect(dialog).toBeVisible();
+    const tabs = dialog.locator('button.rounded-t-md');
+    const first = (await tabs.first().boundingBox())!;
+    for (let i = 1; i < (await tabs.count()); i++) {
+      await tabs.nth(i).click();
+      expect((await tabs.first().boundingBox())!.y, `the tabs' row after tab ${i}`).toBeCloseTo(first.y, 0);
+    }
+  });
+
   test('a short laptop (1366 × 650), Bridge: the column does not scroll in play, and a side dummy is clear of Take back', async ({ page }) => {
     // The auction, the score and the last trick stood 435 px in a column of 330, and the dummy's fourth suit lay
     // under the Take back slip. A tight column closes up (play.css) and a side dummy starts at the felt's top.

@@ -7,7 +7,7 @@
 // and — where the game allows premiums — offers "bid", "declare" and "reveal"
 // as the commit.
 
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import type {
   Card,
@@ -46,21 +46,21 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
   );
 
   const [selected, setSelected] = useState<readonly string[]>([]);
-  // The felt is empty while cards are chosen, so a long hand (Black Maria's
-  // seventeen) takes two rows of big cards on a wide screen, not one of small.
-  const twoRows = useMediaQuery(WIDE_QUERY) && sorted.length > 13;
-  const breakAt = twoRows ? Math.ceil(sorted.length / 2) : rowBreakAt(sorted.length);
   // Where the window has the room (a desktop, an upright tablet), the cards chosen are laid out above the hand,
   // larger, on the side they travel to, as a trick is laid on the felt: the band over the picker stood empty.
-  const laid = useMediaQuery(LAID_QUERY) && !twoRows;
+  const laid = useMediaQuery(LAID_QUERY);
   // On a wide table they stand on the felt itself, where the trick will be (seats, cards on the table, you, your
   // hand: the order of play), and the tray is the hand alone. The felt's slot is the table's, found once mounted;
   // without one (a tablet closes that row, a test renders the picker alone) the row stays in the tray.
   const wide = useMediaQuery(WIDE_QUERY);
   const [felt, setFelt] = useState<Element | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setFelt(laid && wide ? document.querySelector('.t-felt-trick') : null);
   }, [laid, wide]);
+  // In the tray a long hand (Black Maria's seventeen) takes two rows of big cards on a wide screen, not one of
+  // small; with the pass on the felt it is one row, as it is in play.
+  const twoRows = wide && felt === null && sorted.length > 13;
+  const breakAt = twoRows ? Math.ceil(sorted.length / 2) : rowBreakAt(sorted.length);
 
   // Drop any in-progress selection when the hand or viewer changes underneath
   // us (a new deal, or a pass-and-play seat handoff). Otherwise stale card ids
@@ -255,7 +255,7 @@ function directionLabel(d: PassDirection): string {
   }
 }
 
-/** Room for the chosen cards above the hand: not a phone, not a short laptop (the hand keeps its size first). */
-const LAID_QUERY = '(min-width: 768px) and (min-height: 760px)';
+/** Room for the chosen cards above the hand: a wide table of 600 px and up (on the felt), an upright tablet (in the tray); not a phone. */
+const LAID_QUERY = '(min-width: 1024px) and (min-height: 600px), (min-width: 768px) and (min-height: 760px)';
 
 export { passReceiver };
