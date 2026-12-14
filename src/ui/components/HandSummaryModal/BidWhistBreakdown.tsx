@@ -41,23 +41,23 @@ export function BidWhistBreakdown({ result, playerNames }: Props) {
   const made = a.made === true;
   const way = directionWord(a.direction ?? 'up');
   return (
-    <div className="my-3 flex flex-col items-center gap-2">
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <span className="text-2xl font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace', color: 'var(--t-text)' }}>
+    <div className="flex flex-col items-start gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-2xl font-semibold" style={{ fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums', color: 'var(--t-text)' }}>
           {level}
           {trump ? <span style={{ color: SUIT_COLOR[trump] }}>{SUIT_SYM[trump]}</span> : ' NT'} <span style={{ fontSize: "1rem" }}>{way}</span>
         </span>
         <span
-          className="rounded-sm px-2 py-0.5 text-xs font-bold uppercase tracking-widest"
+          className="rounded-sm px-2 py-0.5 text-sm font-bold uppercase tracking-widest"
           style={{ background: made ? 'rgba(80,170,110,0.18)' : 'rgba(220,90,90,0.18)', color: made ? '#6cc58c' : '#e06666' }}
         >
           {bid.boston ? 'boston' : made ? 'made' : 'set'}
         </span>
-        <span className="text-xs" style={text}>
+        <span className="text-base" style={text}>
           bid by {playerNames[decl]}
         </span>
       </div>
-      <table className="text-xs" style={text} aria-label="Books">
+      <table className="text-base" style={text} aria-label="Books">
         <tbody>
           <tr>
             <th scope="row" className="pr-3 text-left font-semibold" style={{ color: 'var(--t-text)' }}>
@@ -77,7 +77,7 @@ export function BidWhistBreakdown({ result, playerNames }: Props) {
           </tr>
         </tbody>
       </table>
-      <div className="text-xs" style={{ ...text, color: 'var(--t-text-muted)' }}>
+      <div className="text-base" style={{ ...text, color: 'var(--t-text-muted)' }}>
         {made
           ? `${(bid.books ?? 0) - 6} over six${a.noTrump ? ', doubled at no trump' : ''}`
           : `Set: minus the bid${a.noTrump ? ', doubled at no trump' : ''}`}

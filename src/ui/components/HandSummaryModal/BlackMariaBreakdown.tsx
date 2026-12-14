@@ -8,19 +8,16 @@ import { readBool, readNumber, Row } from './primitives.js';
 export function BlackMariaBreakdown({
   result,
   seats,
-  playerNames,
 }: {
   readonly result: HandScoreResult;
   readonly seats: readonly SeatIndex[];
-  readonly playerNames: readonly [string, string, string, string];
 }) {
   const spades = (s: SeatIndex): string =>
     [readBool(result.breakdown[s], 'ace') ? 'A♠' : '', readBool(result.breakdown[s], 'king') ? 'K♠' : '', readBool(result.breakdown[s], 'queen') ? 'Q♠' : '']
       .filter(Boolean)
       .join(' ');
-  const shooter = seats.find((s) => readBool(result.breakdown[s], 'shotTheMoon'));
   return (
-    <div className="mb-2 space-y-1">
+    <>
       <Row label="hearts" values={seats.map((s) => String(readNumber(result.breakdown[s], 'hearts') ?? '—'))} />
       <Row label="spades" values={seats.map((s) => (spades(s) ? { text: spades(s), color: 'var(--t-red)' } : '—'))} small />
       <Row
@@ -34,14 +31,11 @@ export function BlackMariaBreakdown({
         })}
         bold
       />
-      {shooter !== undefined && (
-        <div
-          className="mt-2 rounded-sm border px-3 py-2 text-center text-sm uppercase tracking-widest"
-          style={{ color: 'var(--t-gold-bright)', borderColor: 'var(--t-gold)', background: 'var(--t-border-soft)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
-        >
-          ✦ {playerNames[shooter]} shot the moon
-        </div>
-      )}
-    </div>
+    </>
   );
+}
+
+export function BlackMariaMoonNote({ result, seats, playerNames }: { readonly result: HandScoreResult; readonly seats: readonly SeatIndex[]; readonly playerNames: readonly [string, string, string, string] }) {
+  const shooter = seats.find((s) => readBool(result.breakdown[s], 'shotTheMoon'));
+  return shooter === undefined ? null : <p className="t-sum-note">{playerNames[shooter]} shot the moon.</p>;
 }

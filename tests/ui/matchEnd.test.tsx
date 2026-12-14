@@ -2,7 +2,7 @@
 // the hand's heading is its story under "Hand N"; a match names its winner in
 // gold only when that is the viewer's side, counts its hands, and gives the
 // player's record with this match on it; a tie reads "A and B tie"; a summary
-// with no table of figures (Whist) has no row of names over nothing; and the
+// is one score sheet, a line a side (Whist) or a player (Hearts); and the
 // record helper that feeds the line.
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -53,14 +53,16 @@ describe('the end of a hand', () => {
     expect(screen.queryByText('The hand is scored')).toBeNull();
   });
 
-  it('Whist: the race bars say it all, so no row of names stands over an empty table', () => {
+  it('Whist: the score sheet has a line a partnership, each named once', () => {
     const { container } = show(whist);
-    expect(container.querySelectorAll('.t-sum-name.text-center')).toHaveLength(0);
+    expect([...container.querySelectorAll('.t-sheet-name')].map((n) => n.textContent)).toEqual(['You & Mitzi', 'Gaspereaux & Sphere']);
   });
 
-  it('Hearts: the table of points keeps its row of names', () => {
+  it('Hearts: the score sheet has a line a player, each named once and whole', () => {
     const { container } = show(hearts);
-    expect([...container.querySelectorAll('.t-sum-name.text-center')].map((n) => n.textContent)).toEqual([...NAMES]);
+    expect([...container.querySelectorAll('.t-sheet-name')].map((n) => n.textContent)).toEqual([...NAMES]);
+    // The game's own figures are columns of the same sheet, not a second table.
+    expect([...container.querySelectorAll('.t-sheet-h')].map((n) => n.textContent).filter(Boolean)).toEqual(['hearts', 'queen', 'out at 100', 'score']);
   });
 });
 

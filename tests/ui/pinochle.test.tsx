@@ -180,20 +180,21 @@ describe('the hand summary', () => {
     render(<HandSummaryModal gameId="pinochle" result={hand.phase.result} match={match} playerNames={[...NAMES]} gameOver={false} winnerSeats={null} onContinue={() => {}} />);
     return hand;
   }
-  const rows = () => within(screen.getByRole('table', { name: 'Meld and tricks' })).getAllByRole('row').slice(1).map((r) => r.textContent);
+  // The score sheet, a side a line: each column's cell for that line (the bar's cell is empty).
+  const rows = () => [1, 2].map((line) => [...document.querySelectorAll('.t-sheet-col')].map((col) => col.children[line]!.textContent).join('|'));
 
   it('a set bid: the sum, what was scored, and how short it fell', () => {
     const hand = summary(playing(7, 17));
     expect(screen.getByText('set')).toBeTruthy();
     // 24 ten-point cards in all; the last trick is not among the nine recorded, so no ten for it.
-    expect(rows()).toEqual(['You & North60170230', 'West & East110 short: set12070-300']);
+    expect(rows()).toEqual(['You & North|60|170||0 + 230 =|230', 'West & East110 short: set|120|70||0 - 300 =|-300']);
     expect(handStory({ gameId: 'pinochle', def: pinochle, hand, viewerSeat: 0, playerNames: NAMES })).toBe('West bid 300 and was set, 110 short.');
   });
 
   it('a made bid against defenders who took nothing', () => {
     const hand = summary(playing(24));
     expect(screen.getByText('made')).toBeTruthy();
-    expect(rows()).toEqual(['You & Northtook no point: meld lost6000', 'West & Eastmade the bid120240360']);
+    expect(rows()).toEqual(['You & Northtook no point: meld lost|60|0|||0', 'West & Eastmade the bid|120|240||0 + 360 =|360']);
     expect(handStory({ gameId: 'pinochle', def: pinochle, hand, viewerSeat: 0, playerNames: NAMES })).toBe('West bid 300 and made it: 120 in meld and 240 in tricks.');
   });
 });

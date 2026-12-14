@@ -1,66 +1,59 @@
 // Shared row primitives + tiny readers used by the score breakdowns.
 //
-// `Row` renders a labeled 5-column grid (label, four seat cells); each cell
-// is either a plain string or `{text, color}` for per-cell tinting (used
-// when "took = bid" should show gold and a miss should show red).
+// The summary's figures are one score sheet (`Sheet`): a player a line, down
+// the side, and a figure a column. A name in a column of names has room to be
+// set whole and large at any table size (as the head of a narrow column it was
+// shrunk to fit), and a line reads across as that player's hand: what they
+// took, what it scored, where they stand.
 //
-// `ScoreRow` is the same grid but with numeric values and a "big total"
-// rendering toggle for the match-cumulative row.
+// The sheet is a row of columns whose cells are all one height (summary.css
+// `.t-sheet`), so its lines run straight across. Each piece here is a column: `SeatHeader` the names, `Row` a figure for
+// each seat under its label (a plain string, or `{text, color}` where "took =
+// bid" is gold and a miss is red), `ScoreColumns` the bar to the target, the
+// sum this hand made of the score and the total.
 
+import type { ReactNode } from 'react';
 import type { HandScoreResult, SeatIndex } from '../../../core/types.js';
 import { formatScore } from '../../data/formatScore.js';
 
 /** The usual table. A breakdown at a table of another size is handed its seats. */
 export const SEATS: readonly SeatIndex[] = [0, 1, 2, 3];
-const FOUR = SEATS;
 
-/** A three-seat table (Ninety-Nine) draws four columns, not five: one label, three seats. */
-const columns = (seatCount: number) =>
-  seatCount === 4 ? undefined : { gridTemplateColumns: `repeat(${seatCount + 1}, minmax(0, 1fr))` };
-
-/** `sub`: a word under the figure (Ninety-Nine's "declared"), small, so it fits a seat's column. */
+/** `sub`: a word under the figure (Ninety-Nine's "declared"), small. */
 export type CellValue = string | { text: string; color?: string; sub?: string };
 
+/** The score sheet: its children are columns (`SeatHeader`, `Row`, `ScoreColumns`), each a head and a cell a seat. */
+export function Sheet({ seatCount, label = 'Scores', children }: { readonly seatCount: number; readonly label?: string; readonly children: ReactNode }) {
+  return (
+    <div className="t-sheet" role="group" aria-label={label} data-seats={seatCount}>
+      {children}
+    </div>
+  );
+}
+
+/** One column of the sheet: its label at the head, then a figure a seat. */
 export function Row({
   label,
   values,
   bold = false,
   small = false,
 }: {
-  readonly label: string;
+  readonly label: ReactNode;
   readonly values: readonly CellValue[];
   readonly bold?: boolean;
   readonly small?: boolean;
 }) {
   return (
-    <div className="grid grid-cols-5 items-center gap-2 py-0.5" style={columns(values.length)}>
-      <div
-        className="text-xs uppercase tracking-widest"
-        style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
-      >
-        {label}
-      </div>
+    <div className="t-sheet-col">
+      <div className="t-sheet-h">{label}</div>
       {values.map((v, i) => {
         const text = typeof v === 'string' ? v : v.text;
-        const color = typeof v === 'string' ? 'var(--t-text-3)' : (v.color ?? 'var(--t-text-3)');
+        const color = typeof v === 'string' ? undefined : v.color;
         const sub = typeof v === 'string' ? undefined : v.sub;
         return (
-          <div
-            key={i}
-            className="text-center"
-            style={{
-              fontFamily: 'JetBrains Mono, monospace',
-              fontSize: small ? '1rem' : '1.15rem',
-              color,
-              fontWeight: bold ? 700 : 500,
-            }}
-          >
+          <div key={i} className={`t-sheet-c${small ? ' t-sheet-sm' : ''}${text === '—' ? ' t-sheet-none' : ''}`} style={{ ...(color !== undefined ? { color } : {}), ...(bold ? { fontWeight: 800 } : {}) }}>
             {text}
-            {sub !== undefined && (
-              <span className="block text-xs font-normal leading-none" style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--t-text-muted)' }}>
-                {sub}
-              </span>
-            )}
+            {sub !== undefined && <span className="t-sheet-sub">{sub}</span>}
           </div>
         );
       })}
@@ -68,81 +61,138 @@ export function Row({
   );
 }
 
-export function ScoreRow({
-  label,
-  values,
-  highlight = false,
-  big = false,
+/**
+ * What the hand scored and where each line stands. In a race to a score: a bar from nothing to the
+ * target with this hand's part of it drawn darker, then the sum written out ("37 + 10 =") and its
+ * total, the largest figure on the sheet. The sum is said because a total that moves by a whole bid
+ * (or back to nothing) reads as a mistake without it. The target is said once, at the head of the
+ * bar, not after every total. A line below nothing stretches the scale below it, and the head marks
+ * where nothing is. Where the match is a count of hands there is no bar: "hand", then "match".
+ */
+export function ScoreColumns({
+  names,
+  gains,
+  totals,
+  mine,
+  target = null,
+  lowScoreWins = false,
 }: {
-  readonly label: string;
-  readonly values: readonly number[];
-  readonly highlight?: boolean;
-  readonly big?: boolean;
+  /** Who each line is, for the sum read aloud. */
+  readonly names: readonly string[];
+  readonly gains: readonly number[];
+  readonly totals: readonly number[];
+  /** Which lines are the viewer's (their bar and total are in the accent). */
+  readonly mine: readonly boolean[];
+  /** The score the match is a race to, or null where it is a count of hands. */
+  readonly target?: number | null;
+  readonly lowScoreWins?: boolean;
 }) {
-  return (
-    <div
-      className="grid grid-cols-5 items-center gap-2 py-0.5"
-      style={highlight ? { borderTop: '1px dashed var(--t-border-soft)', ...columns(values.length) } : columns(values.length)}
-    >
-      <div
-        className="text-xs font-semibold uppercase tracking-widest"
-        style={{
-          color: 'var(--t-text-muted)',
-          fontFamily: 'Outfit, sans-serif',
-          letterSpacing: '0.08em',
-        }}
-      >
-        {label}
-      </div>
-      {values.map((v, i) => (
-        <div
-          key={i}
-          className="text-center"
-          style={{
-            fontFamily: big ? 'Outfit, sans-serif' : 'JetBrains Mono, monospace',
-            // Five or six columns: the match figures step down so three digits stand clear of their neighbours.
-            fontSize: big ? (values.length > 4 ? '1.35rem' : '1.85rem') : '1.15rem',
-            fontWeight: big ? 600 : highlight ? 700 : 500,
-            color: big || highlight ? 'var(--t-gold-bright)' : 'var(--t-text)',
-            lineHeight: big ? 1.05 : undefined,
-          }}
-        >
-          {formatScore(v)}
+  const scale = raceScale(target, totals.flatMap((t, i) => [t, t - (gains[i] ?? 0)]));
+  const total = (label: string) => (
+    <div className="t-sheet-col">
+      <div className="t-sheet-h">{label}</div>
+      {totals.map((t, i) => (
+        <div key={i} className="t-sheet-c t-sheet-total" style={mine[i] ? { color: 'var(--t-gold-bright)' } : undefined}>
+          {formatScore(t)}
         </div>
       ))}
     </div>
   );
+  if (target === null) {
+    return (
+      <>
+        <div className="t-sheet-col">
+          <div className="t-sheet-h">hand</div>
+          {gains.map((g, i) => (
+            <div key={i} className={`t-sheet-c${g === 0 ? ' t-sheet-none' : ''}`}>
+              {g > 0 ? '+' : ''}{formatScore(g)}
+            </div>
+          ))}
+        </div>
+        {total('match')}
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="t-sheet-col t-sheet-grow">
+        <div className={`t-sheet-h t-sheet-bar-h${scale.lo < 0 ? ' t-race-axis' : ''}`} aria-hidden="true">
+          <span>{scale.lo < 0 ? formatScore(scale.lo) : ''}</span>
+          {scale.lo < 0 && <span className="absolute" style={{ left: `${scale.pos(0)}%`, transform: 'translateX(-50%)' }}>0</span>}
+          <span>{lowScoreWins ? `out at ${target}` : `to ${target}`}</span>
+        </div>
+        {totals.map((t, i) => (
+          <div key={i} className="t-sheet-c t-sheet-bar">
+            <RaceBar total={t} gain={gains[i] ?? 0} scale={scale} ours={mine[i] === true} />
+          </div>
+        ))}
+      </div>
+      <div className="t-sheet-col">
+        <div className="t-sheet-h" />
+        {gains.map((g, i) => {
+          const before = (totals[i] ?? 0) - g;
+          return (
+            <div
+              key={i}
+              className="t-sheet-c t-race-sum"
+              role="img"
+              aria-label={`${names[i]}: ${formatScore(before)} before, ${g < 0 ? 'minus' : 'plus'} ${formatScore(Math.abs(g))} this hand, now ${formatScore(totals[i] ?? 0)} of ${target}`}
+            >
+              {g !== 0 && (
+                <span>
+                  <span className="t-race-was">{formatScore(before)} </span>
+                  {g < 0 ? '-' : '+'} {formatScore(Math.abs(g))} =
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {total('score')}
+    </>
+  );
 }
 
-export function SeatHeader({
-  playerNames,
-  seats = FOUR,
-}: {
-  readonly playerNames: readonly [string, string, string, string];
-  /** The seats at the table; Ninety-Nine's empty chair (seat 3) is left out. */
-  readonly seats?: readonly SeatIndex[];
-}) {
+export interface RaceScale {
+  readonly lo: number;
+  readonly pos: (n: number) => number;
+}
+
+/** The bars' scale: nothing to the target, or from below nothing (in fifths of the target) once a side is there. */
+export function raceScale(target: number | null, figures: readonly number[]): RaceScale {
+  const lowest = Math.min(0, ...figures);
+  const step = (target ?? 0) / 5;
+  const lo = lowest < 0 && step > 0 ? Math.floor(lowest / step) * step : 0;
+  return { lo, pos: (n) => (target === null ? 0 : Math.max(0, Math.min(100, ((n - lo) / (target - lo)) * 100))) };
+}
+
+/** One side's bar: the score measured from nothing (leftward once below it), this hand's part of it darker. */
+export function RaceBar({ total, gain, scale, ours }: { readonly total: number; readonly gain: number; readonly scale: RaceScale; readonly ours: boolean }) {
+  const { lo, pos } = scale;
+  const before = total - gain;
+  const from = pos(Math.min(total, before));
+  const to = pos(Math.max(total, before));
   return (
-    <div
-      className={`mb-1 t-sum-all grid grid-cols-5 items-end gap-1 border-b pb-1 font-semibold leading-tight ${seats.length > 4 ? 'text-xs' : 'text-sm'}`}
-      style={{
-        color: 'var(--t-text-muted)',
-        fontFamily: 'Outfit, sans-serif',
-        borderColor: 'var(--t-border-soft)',
-        ...columns(seats.length),
-      }}
-    >
-      <div></div>
-      {seats.map((s) => (
-        <div
-          key={s}
-          className="t-sum-name min-w-0 text-center"
-          // A long name is set smaller, never broken: the column is the measure (a container), and the name's
-          // size is the one at which its letters, about 0.7 em each at their widest (a name of wide letters ran 2 px over at 0.62), fit it. Counting letters alone broke
-          // "Omnopon" and "Dnubietna" mid-word in a phone's narrow columns.
-          style={{ color: playerNames[s] === 'You' ? 'var(--t-gold-bright)' : 'var(--t-text-3)', containerType: 'inline-size' }}
-        >
-          <span style={{ whiteSpace: 'nowrap', fontSize: `min(1em, 100cqw / ${(playerNames[s].length * 0.7).toFixed(2)})` }}>{playerNames[s]}</span>
+    <div className="t-race-bar relative overflow-hidden" style={{ background: 'var(--t-border-soft)' }} aria-hidden="true">
+      <span
+        className="absolute inset-y-0"
+        style={{ left: `${pos(Math.min(0, total))}%`, width: `${pos(Math.max(0, total)) - pos(Math.min(0, total))}%`, background: total < 0 ? 'var(--t-red)' : ours ? 'var(--t-gold)' : 'var(--t-text-muted)', opacity: 0.55 }}
+      />
+      <span className="t-race-gain absolute inset-y-0" style={{ left: `${from}%`, width: `${to - from}%`, background: gain < 0 ? 'var(--t-red)' : ours ? 'var(--t-gold-bright)' : 'var(--t-text-2)' }} />
+      {lo < 0 && <span className="absolute inset-y-0" style={{ left: `${pos(0)}%`, width: 2, background: 'var(--t-text)' }} />}
+    </div>
+  );
+}
+
+/** The sheet's first column: who each line is (a player, or a partnership), whole and large, with a word under the name where the game has one. */
+export function NameColumn({ names, mine, subs }: { readonly names: readonly string[]; readonly mine: readonly boolean[]; readonly subs?: readonly string[] }) {
+  return (
+    <div className="t-sheet-col t-sheet-names">
+      <div className="t-sheet-h" />
+      {names.map((name, i) => (
+        <div key={i} className="t-sheet-c t-sheet-name t-sum-name" style={mine[i] ? { color: 'var(--t-gold-bright)' } : undefined}>
+          {name}
+          {subs?.[i] !== undefined && subs[i] !== '' && <span className="t-sheet-sub">{subs[i]}</span>}
         </div>
       ))}
     </div>

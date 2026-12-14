@@ -46,15 +46,15 @@ function summary(tricks: number, before: SeatTuple<number>) {
       onContinue={() => {}}
     />,
   );
-  // The match totals are said once, on the race bars (a side each); there is no "match" row under them.
+  // The match totals are said once, on the score sheet (a side a line, each with its bar); there is no "match" column beside them.
   expect(screen.queryByText('match', { selector: 'div' })).toBeNull();
   const race = screen.getByRole('group', { name: /^Race to \d+$/ });
-  // No seat columns: the bars (a side each) and the breakdown line carry the hand's points.
+  // No "hand" column either: the sum written before each total and the breakdown line carry the hand's points.
   expect(screen.queryByText('hand', { selector: 'div' })).toBeNull();
   return {
     race,
-    sums: Array.from(race.querySelectorAll('.t-race-sum')).map((n) => n.textContent!.trim()),
-    match: Array.from(race.querySelectorAll('strong')).map((n) => n.textContent),
+    sums: Array.from(race.querySelectorAll('.t-race-sum')).map((n) => n.textContent!.trim()).filter((t) => t !== ''),
+    match: Array.from(race.querySelectorAll('.t-sheet-total')).map((n) => n.textContent),
   };
 }
 
@@ -92,7 +92,7 @@ describe('Five Hundred hand summary', () => {
     expect(rows.sums).toEqual(['100 + 60 =', '100 - 200 =']);
     expect(rows.match).toEqual(['160', '-100']);
     // A side below nothing: the scale reaches below it and marks nothing.
-    expect(rows.race.querySelector('.t-race-axis')!.textContent).toBe('-1000500');
+    expect(rows.race.querySelector('.t-race-axis')!.textContent).toBe('-1000to 500');
   });
 
   it('a side that climbs back to nothing shows the sum, not a bare 0 (the playtest "reset")', () => {
@@ -103,7 +103,7 @@ describe('Five Hundred hand summary', () => {
     render(<HandSummaryModal gameId="fiveHundred" result={hand.phase.result} match={match} playerNames={['You', 'West', 'North', 'East']} gameOver={false} winnerSeats={null} onContinue={() => {}} />);
     const race = screen.getByRole('group', { name: /^Race to \d+$/ });
     expect(Array.from(race.querySelectorAll('.t-race-sum')).map((n) => n.textContent!.trim())).toEqual(['40 + 30 =', '-200 + 200 =']);
-    expect(Array.from(race.querySelectorAll('strong')).map((n) => n.textContent)).toEqual(['70', '0']);
+    expect(Array.from(race.querySelectorAll('.t-sheet-total')).map((n) => n.textContent)).toEqual(['70', '0']);
     expect(screen.getByLabelText('West & East: -200 before, plus 200 this hand, now 0 of 500')).toBeTruthy();
     // It was below nothing before the hand, so the scale still shows it.
     expect(race.querySelector('.t-race-axis')).not.toBeNull();

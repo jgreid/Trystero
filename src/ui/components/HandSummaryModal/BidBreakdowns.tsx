@@ -12,7 +12,7 @@ export function BidTookRows({ result, seats = SEATS }: { readonly result: HandSc
     readNumber(result.breakdown[s], 'tricks'),
   );
   return (
-    <div className="mb-2 space-y-1">
+    <>
       <Row label="bid" values={bids.map((b) => (b === null ? '—' : String(b)))} />
       <Row
         label="took"
@@ -22,7 +22,7 @@ export function BidTookRows({ result, seats = SEATS }: { readonly result: HandSc
         }))}
         bold
       />
-    </div>
+    </>
   );
 }
 
@@ -40,7 +40,7 @@ export function BidTookDiffRows({ result, seats = SEATS }: { readonly result: Ha
     return t - b;
   });
   return (
-    <div className="mb-2 space-y-1">
+    <>
       <Row label="bid" values={bids.map((b) => (b === null ? '—' : String(b)))} />
       <Row
         label="took"
@@ -59,6 +59,6 @@ export function BidTookDiffRows({ result, seats = SEATS }: { readonly result: Ha
         })}
         small
       />
-    </div>
+    </>
   );
 }
