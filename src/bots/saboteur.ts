@@ -46,6 +46,7 @@ function saboteurChooseCard(ctx: BotContext): Card {
       return heartsSaboteurChoose(ctx);
     case 'pinochle':
     case 'rook':
+    case 'skat':
     case 'pitch':
       // Throws its tens and court cards at whatever trick is going.
       return [...legal].sort((a, b) => (b.rank === 10 ? 15 : b.rank) - (a.rank === 10 ? 15 : a.rank))[0]!;

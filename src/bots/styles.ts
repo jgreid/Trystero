@@ -23,4 +23,6 @@ export type TacticianStyle =
   /** Pinochle: win the aces, tens and kings and the last trick. */
   | 'pinochle'
   /** Rook: win the counters (5s, 10s, 14s, the bird) and the last trick, which takes the nest. */
-  | 'rook';
+  | 'rook'
+  /** Skat: one against two for the card points; the declarer draws trumps, the defenders feed each other's tricks. */
+  | 'skat';

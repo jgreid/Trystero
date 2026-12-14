@@ -111,16 +111,34 @@ const SUIT_ORDER: Readonly<Record<Suit, number>> = {
   joker: 5,
 };
 
-export function sortHandForDisplay(hand: readonly Card[], tenHigh = false): Card[] {
-  // Pinochle ranks the ten next below the ace (`tenHigh`): it sits there in the hand too.
+export function sortHandForDisplay(hand: readonly Card[], tenHigh = false, jacksApart = false, trumpSuit: Suit | null = null): Card[] {
+  // Pinochle and Skat rank the ten next below the ace (`tenHigh`): it sits there in the hand too.
   const key = (c: Card): number => (tenHigh && c.rank === 10 ? 13.5 : c.rank);
+  // Skat's jacks are trumps whatever their suit: they stand together past the suits, ♦ ♥ ♠ ♣ as they rank.
+  const apart = (c: Card): boolean => jacksApart && c.rank === 11 && c.suit in JACK_ORDER;
   return [...hand].sort((a, b) => {
-    const sa = SUIT_ORDER[a.suit];
-    const sb = SUIT_ORDER[b.suit];
+    const ja = apart(a);
+    const jb = apart(b);
+    if (ja !== jb) return ja ? 1 : -1;
+    if (ja) return JACK_ORDER[a.suit]! - JACK_ORDER[b.suit]!;
+    // With the jacks apart, the trump suit stands next to them: the trumps read as one run.
+    const sa = jacksApart && a.suit === trumpSuit ? 4.5 : SUIT_ORDER[a.suit];
+    const sb = jacksApart && b.suit === trumpSuit ? 4.5 : SUIT_ORDER[b.suit];
     if (sa !== sb) return sa - sb;
     return key(a) - key(b);
   });
 }
 
-/** Does this game rank the ten next below the ace (Pinochle)? The hand is sorted to match. */
-export const tenHigh = (def: { readonly id: string }): boolean => def.id === 'pinochle';
+const JACK_ORDER: Readonly<Partial<Record<Suit, number>>> = { diamonds: 0, hearts: 1, spades: 2, clubs: 3 };
+
+interface OrderDef { readonly id: string }
+interface OrderHand { readonly contract?: { readonly declared?: { readonly game: string } } | null }
+
+/** Skat while the game is not a null: jacks are trumps and the ten is high. */
+const skatTrumpOrder = (def: OrderDef, hand?: OrderHand): boolean => def.id === 'skat' && hand?.contract?.declared?.game !== 'null';
+
+/** Does this game rank the ten next below the ace (Pinochle; Skat outside a null game)? The hand is sorted to match. */
+export const tenHigh = (def: OrderDef, hand?: OrderHand): boolean => def.id === 'pinochle' || skatTrumpOrder(def, hand);
+
+/** Do the jacks stand apart from their suits (Skat outside a null game)? */
+export const jacksApart = (def: OrderDef, hand?: OrderHand): boolean => skatTrumpOrder(def, hand);

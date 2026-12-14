@@ -39,7 +39,7 @@ import type {
   TrumpCall,
   Suit,
 } from './types.js';
-import { InvalidMoveError, chairCount, fillSeats, isSpecialCard, mapSeats, playingSeats, seatAfter, setSeat, teamOf } from './types.js';
+import { InvalidMoveError, auctionPairs, chairCount, fillSeats, isSpecialCard, mapSeats, playingSeats, seatAfter, setSeat, teamOf } from './types.js';
 
 /** Every chair of the table a tuple describes. */
 const seatsOf = (t: { readonly length: number }): readonly SeatIndex[] => Array.from({ length: t.length }, (_, i) => i as SeatIndex);
@@ -47,6 +47,7 @@ import { buildDeck } from '../modules/deck.js';
 import { shuffle } from '../modules/prng.js';
 import { determineWinner, nextLeadSuit } from '../modules/trickWinner.js';
 import { describeTrumpCall, isLegalTrumpCall } from '../modules/trumpSelection.js';
+import { canonicalDeclaration, isSuitGame } from '../modules/declaration.js';
 
 // ─── Dealing ────────────────────────────────────────────────────────────────
 
@@ -367,14 +368,13 @@ function applyCall(def: GameDef, state: HandState, move: { seat: SeatIndex; call
   if (!def.auction) {
     throw new InvalidMoveError(`call: game ${def.id} has no auction`, move as Move);
   }
-  if (!def.partnerships) {
-    throw new InvalidMoveError(`call: game ${def.id} has an auction but no partnerships`, move as Move);
-  }
+  // A game with no fixed sides (Skat) has no pairing; its protocol ignores the side.
+  const pairs = auctionPairs(def);
   const phase = state.phase;
   if (phase.toCall !== move.seat) {
     throw new InvalidMoveError(`call: out of turn (expected seat ${phase.toCall})`, move as Move);
   }
-  const side = teamOf(def.partnerships, move.seat);
+  const side = teamOf(pairs, move.seat);
   if (!def.auction.isLegalCall(phase, move.call, side, state.houseRules)) {
     throw new InvalidMoveError(`call: ${describeCall(move.call)} is not legal`, move as Move);
   }
@@ -384,7 +384,7 @@ function applyCall(def: GameDef, state: HandState, move: { seat: SeatIndex; call
   const nextPhase = def.auction.nextCaller ? { ...folded, toCall: def.auction.nextCaller(folded) } : folded;
 
   if (def.auction.isComplete(nextPhase)) {
-    const contract = def.auction.deriveContract(nextPhase.calls, def.partnerships);
+    const contract = def.auction.deriveContract(nextPhase.calls, pairs);
     return advanceFromAuction(def, { ...state, phase: nextPhase }, contract);
   }
   return { ...state, phase: nextPhase };
@@ -457,6 +457,10 @@ function advanceFromAuction(def: GameDef, state: HandState, contract: Contract |
   // makeable game unbid still concedes IMPs — hard-coding ZERO_SCORE_RESULT here
   // made that documented behavior unreachable. No redeal in v1 (STAGE6 D7).
   if (contract === null) {
+    // Skat's Ramsch house rule: a hand nobody bid on is played out, every seat for itself.
+    if (def.auction?.passedOutPlays?.(state.houseRules)) {
+      return startPlaying(def, { ...state, contract: null, auctionRecord });
+    }
     const preScoring: HandState = {
       ...state,
       contract: null,
@@ -492,6 +496,24 @@ function advanceFromAuction(def: GameDef, state: HandState, contract: Contract |
   // auction path from hard-coding that assumption.
   const idx = def.phaseSequence.indexOf('auction');
   const next = idx >= 0 ? def.phaseSequence[idx + 1] : undefined;
+  if (next === 'trumpSelection' && def.auction?.declarerDeclares) {
+    // Skat: the bid was only a number. Its winner announces the game, from
+    // the hand as dealt or after taking the kitty (`names: 'game'`).
+    return {
+      ...withContract,
+      maker: contract.declarer,
+      phase: {
+        kind: 'trumpSelection',
+        toAct: contract.declarer,
+        round: 1,
+        passes: [],
+        maker: contract.declarer,
+        awaitingDiscard: false,
+        namer: contract.declarer,
+        names: 'game',
+      },
+    };
+  }
   if (next === 'trumpSelection') {
     // Bid Whist: the winner first names what the bid left open (the trump
     // suit, or the direction of a no-trump bid), then takes the kitty.
@@ -530,6 +552,7 @@ function startKittyExchange(state: HandState, declarer: SeatIndex): HandState {
     ...state,
     hands: setSeat(state.hands, declarer, [...state.hands[declarer], ...kitty]),
     kitty: [],
+    kittySeenBy: declarer,
     maker: declarer,
     phase: {
       kind: 'trumpSelection',
@@ -580,6 +603,11 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
     };
     const left = phase.discards - 1;
     if (left > 0) return { ...discarded, phase: { ...phase, discards: left } };
+    // Skat: with the kitty exchanged, the declarer still has the game to announce.
+    if (phase.names === 'game') {
+      const { discards: _done, ...rest } = phase;
+      return { ...discarded, phase: { ...rest, awaitingDiscard: false } };
+    }
     // Rook: the kitty came first; with the discards made, the winner names trumps.
     if (def.auction?.declarerNames && discarded.contract?.trumpToName) {
       return {
@@ -588,6 +616,55 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
       };
     }
     return startPlaying(def, { ...discarded, phase: { ...phase, discards: 0, awaitingDiscard: false } });
+  }
+  // The challenge: each defender in turn doubles or passes; the declarer answers a double; then play.
+  if (phase.challenge !== undefined && state.contract) {
+    const contract = state.contract;
+    if (move.call.kind === 'double') {
+      return { ...state, contract: { ...contract, doubling: 'doubled' }, phase: { ...phase, toAct: contract.declarer, challenge: [] } };
+    }
+    if (move.call.kind === 'redouble') {
+      const { challenge: _over, ...rest } = phase;
+      return startPlaying(def, { ...state, contract: { ...contract, doubling: 'redoubled' }, phase: rest });
+    }
+    const [next, ...later] = phase.challenge;
+    if (next !== undefined) return { ...state, phase: { ...phase, toAct: next, challenge: later } };
+    const { challenge: _over, ...rest } = phase;
+    return startPlaying(def, { ...state, phase: rest });
+  }
+  // Skat: the declarer takes the kitty and discards as many cards, then
+  // comes back to announce; or announces, and play starts. A trump suit
+  // becomes the contract's strain; an ouvert hand goes face up at once.
+  if (phase.namer !== undefined && phase.names === 'game') {
+    if (move.call.kind === 'takeKitty') {
+      const kitty = state.kitty ?? [];
+      return {
+        ...state,
+        hands: setSeat(state.hands, move.seat, [...state.hands[move.seat], ...kitty]),
+        kitty: [],
+        kittySeenBy: move.seat,
+        phase: { ...phase, awaitingDiscard: true, discards: kitty.length },
+      };
+    }
+    if (move.call.kind === 'declare' && state.contract) {
+      const declared = canonicalDeclaration(move.call.declaration);
+      const suit = isSuitGame(declared.game) ? declared.game : null;
+      const announced: HandState = {
+        ...state,
+        trump: { suit, ineligible: null },
+        contract: { ...state.contract, strain: suit ?? 'notrump', declared },
+        ...(declared.ouvert ? { exposedSeat: move.seat } : {}),
+        phase: { ...phase, maker: move.seat },
+      };
+      if (!def.auction?.challenge?.(state.houseRules)) return startPlaying(def, announced);
+      // The defenders are asked in turn, the one on the declarer's left first.
+      const [first, ...later] = playingSeats(def)
+        .map((_, i, seats) => seats[(seats.indexOf(move.seat) + 1 + i) % seats.length]!)
+        .filter((s) => s !== move.seat);
+      if (first === undefined) return startPlaying(def, announced);
+      return { ...announced, phase: { ...phase, maker: move.seat, toAct: first, challenge: later } };
+    }
+    throw new InvalidMoveError('trumpCall: announce a game or take the kitty', move as Move);
   }
   // Knockout Whist: the namer names any suit; there is no turned card. Bid
   // Whist: the suit becomes the contract's strain, or (a no-trump bid) the
@@ -667,8 +744,12 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
       return startPlaying(def, { ...resolved, phase: { ...phase, maker: move.seat } });
     }
     case 'direction':
-      // Only a namer names a direction (handled above); isLegalTrumpCall has already refused it here.
-      throw new InvalidMoveError('trumpCall: nothing to name a direction for', move as Move);
+    case 'takeKitty':
+    case 'declare':
+    case 'double':
+    case 'redouble':
+      // Only a namer names a direction or a game, and only a challenge doubles (handled above); isLegalTrumpCall has already refused it here.
+      throw new InvalidMoveError('trumpCall: nothing to name here', move as Move);
   }
 }
 
@@ -933,20 +1014,21 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
       winner,
     };
 
-    const handDone = newHands.every((h) => h.length === 0);
+    const completed_ = [...state.completedTricks, completed];
+    const preScoring: HandState = {
+      ...state,
+      ...exposedOverride,
+      hands: newHands,
+      wonCards: newWonCards,
+      trump: upd.trump,
+      breakStatus: upd.breakStatus,
+      completedTricks: completed_,
+      // Placeholder phase; we re-set it below once the result is computed.
+      phase: { kind: 'playing', trick: { leadSuit: null, plays: [] }, currentPlayer: winner, tricksPlayed },
+    };
+    // Over when the cards run out, or when this trick settled it (a Skat null that took a trick).
+    const handDone = newHands.every((h) => h.length === 0) || def.settledInPlay?.(preScoring) === true;
     if (handDone) {
-      const completed_ = [...state.completedTricks, completed];
-      const preScoring: HandState = {
-        ...state,
-        ...exposedOverride,
-        hands: newHands,
-        wonCards: newWonCards,
-        trump: upd.trump,
-        breakStatus: upd.breakStatus,
-        completedTricks: completed_,
-        // Placeholder phase; we re-set it below once the result is computed.
-        phase: { kind: 'playing', trick: { leadSuit: null, plays: [] }, currentPlayer: winner, tricksPlayed },
-      };
       const result = def.scoring(preScoring);
       // Secret bids (bid-by-discard) are shown once the hand is over.
       const shown = preScoring.hiddenBids ? { hiddenBids: mapSeats(preScoring.hiddenBids, () => false) } : {};

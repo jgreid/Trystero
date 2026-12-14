@@ -29,7 +29,8 @@ import type {
   Suit,
   TrumpCall,
 } from '../core/types.js';
-import { STANDARD_SUITS, playingSeats, rankingOf } from '../core/types.js';
+import { STANDARD_SUITS, auctionPairs, playingSeats, rankingOf } from '../core/types.js';
+import { declarationName } from '../modules/declaration.js';
 import type { CardRanking, Contract } from '../core/types.js';
 import { protocolLegalCalls } from '../modules/auction.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
@@ -152,6 +153,14 @@ function trumpCallText(c: TrumpCall): string {
       return `Discard ${cardText(c.card)}`;
     case 'direction':
       return c.direction === 'up' ? 'Uptown (high cards win)' : 'Downtown (low cards win)';
+    case 'takeKitty':
+      return 'Pick up the skat';
+    case 'declare':
+      return `Play ${declarationName(c.declaration)}`;
+    case 'double':
+      return 'Kontra (double the score)';
+    case 'redouble':
+      return 'Re (double it again)';
   }
 }
 
@@ -239,10 +248,11 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
       return legalOnly(opts);
     }
     case 'auction': {
-      if (!def.partnerships || !def.auction) return [];
-      const side = def.partnerships[0].includes(seat) ? 0 : 1;
+      if (!def.auction) return [];
+      const pairs = auctionPairs(def);
+      const side = pairs[0].includes(seat) ? 0 : 1;
       return legalOnly(
-        protocolLegalCalls(def.auction, state.phase, side, def.partnerships, state.houseRules).map((call) => ({
+        protocolLegalCalls(def.auction, state.phase, side, pairs, state.houseRules).map((call) => ({
           label: callText(call, def.auction?.bidLabel),
           keys:
             call.kind === 'bid'
@@ -272,7 +282,11 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
               ? [`name ${call.suit}`, `name ${SUIT_LETTER[call.suit]}`, ...(pack ? [`name ${suitWord(call.suit)}`, `name ${suitWord(call.suit)[0]}`, suitWord(call.suit)] : [])]
               : call.kind === 'orderUp'
                 ? ['order up', 'orderup', 'order']
-                : ['pass', 'p'],
+                : call.kind === 'double'
+                  ? ['kontra', 'double', 'x']
+                  : call.kind === 'redouble'
+                    ? ['re', 'redouble', 'xx']
+                    : ['pass', 'p'],
         move: { kind: 'trumpCall', seat, call },
       }));
     case 'passing':

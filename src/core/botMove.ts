@@ -23,7 +23,7 @@
 // instead of freezing the table.
 
 import type { BiddingAgreements, Call, Card, GameDef, HandState, Move, Premium, PRNG, SeatIndex, TrumpCall } from './types.js';
-import { fallbackBid, teamOf } from './types.js';
+import { auctionPairs, fallbackBid, teamOf } from './types.js';
 import { applyMove } from './engine.js';
 import { protocolLegalCalls } from '../modules/auction.js';
 import { fallbackTrumpCall } from '../modules/trumpSelection.js';
@@ -67,10 +67,11 @@ export interface MoveChooser {
 export function randomLegalCall({ state, def, seat, rng }: MoveContext): Call {
   if (state.phase.kind !== 'auction') throw new Error('randomCall: not in auction phase');
   const auction = def.auction;
-  if (!auction || !def.partnerships) throw new Error('randomCall: game has no auction/partnerships');
+  if (!auction) throw new Error('randomCall: game has no auction');
   const phase = state.phase;
-  const side = teamOf(def.partnerships, seat);
-  const legal = protocolLegalCalls(auction, phase, side, def.partnerships, state.houseRules);
+  const pairs = auctionPairs(def);
+  const side = teamOf(pairs, seat);
+  const legal = protocolLegalCalls(auction, phase, side, pairs, state.houseRules);
   if (legal.length === 0) return { kind: 'pass' };
   if (def.botHints.randomBidsLow) {
     const lowest = Math.min(...legal.map((c) => (c.kind === 'bid' ? c.level : Infinity)));
@@ -169,10 +170,11 @@ export function fallbackMove(def: GameDef, state: HandState, seat: SeatIndex): M
       // A pass, unless the protocol forbids it (Pitch's stuck dealer must bid):
       // then its first legal call, the lowest bid.
       const pass: Call = { kind: 'pass' };
-      if (!def.auction || !def.partnerships) return { kind: 'call', seat, call: pass };
-      const side = teamOf(def.partnerships, seat);
+      if (!def.auction) return { kind: 'call', seat, call: pass };
+      const pairs = auctionPairs(def);
+      const side = teamOf(pairs, seat);
       if (def.auction.isLegalCall(state.phase, pass, side, state.houseRules)) return { kind: 'call', seat, call: pass };
-      const first = protocolLegalCalls(def.auction, state.phase, side, def.partnerships, state.houseRules)[0];
+      const first = protocolLegalCalls(def.auction, state.phase, side, pairs, state.houseRules)[0];
       return { kind: 'call', seat, call: first ?? pass };
     }
     case 'trumpSelection': {

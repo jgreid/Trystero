@@ -65,6 +65,8 @@ export function packMap(def: GameDef, hand: HandState, viewerSeat: SeatIndex, te
   if (exposed !== null && exposed !== viewerSeat) for (const c of hand.hands[exposed]) where.set(c.id, 'shown');
   if (hand.blind?.open[viewerSeat] !== true) for (const c of hand.hands[viewerSeat]) where.set(c.id, 'mine');
   for (const c of played) where.set(c.id, 'played');
+  // The skat the viewer laid away (Skat's declarer): out of play, and they know it.
+  if (hand.kittySeenBy === viewerSeat) for (const c of hand.kitty ?? []) where.set(c.id, 'played');
 
   const key = (c: Card): number => (tenHigh && c.rank === 10 ? 13.5 : c.rank);
   const rows = new Map<Suit, Map<number, { card: Card; mine: number; shown: number; played: number; unseen: number }>>();

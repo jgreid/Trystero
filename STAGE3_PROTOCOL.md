@@ -86,7 +86,7 @@ rooms for local `wrangler dev`; a deployment never sets it.
 
 ## Versioning
 
-`WIRE_VERSION = 15`. Both parties exchange it in the first message of a
+`WIRE_VERSION = 16`. Both parties exchange it in the first message of a
 session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
 `ServerWelcome`). Mismatch → the server answers `error wire-version-mismatch`
 (both `WsServer` and the Worker, which then closes `1003`), and the browser
@@ -202,6 +202,18 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   hand or after it; a client that lacks them holds card backs, and Rook's
   nest is scored as what the tricks leave of the 120 so every client reaches
   the server's score. A v14 client does not know the game: no shim, it reloads.
+- **v16** — Skat (the twenty-second game): four `trumpCall` calls,
+  `{kind:'takeKitty'}`, `{kind:'declare', declaration}` (a `declaration`
+  is `{game, hand?, schneider?, schwarz?, ouvert?}`) and, where a table
+  plays Kontra and Re, `{kind:'double'}` and `{kind:'redouble'}`;
+  `names: 'game'` and an optional `challenge` (the seats still to be asked
+  for a double) on the `trumpSelection` phase; a hand may reach `scoring`
+  with cards still in hand (a game a trick has already lost); an optional
+  `declared` on the contract; and an optional `kittySeenBy` (a seat) on both
+  views: who picked the kitty up. `kitty.cards` now goes to that seat (in
+  every game with a kitty) and not to the declarer as such, so a declarer
+  who plays from the hand as dealt is never sent it. No v15 → v16 shim: a
+  v15 client does not know the game, so it reloads.
 
 ## Schema validation
 

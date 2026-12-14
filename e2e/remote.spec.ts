@@ -71,6 +71,17 @@ test('an invite link seats the browser at a bot-filled table and a card round-tr
   await expect(page.getByText(/trick [12] \/ 13/)).toBeVisible({ timeout: 10_000 });
 });
 
+test('a game for three seats the browser with two bots: Skat deals ten cards and asks for a bid', async ({ page }) => {
+  // The room server fills every seat but one, whatever the table's size (it
+  // once seated three bots at a table for three, and the browser found it full).
+  const ws = freshRoom('skat');
+  await openFresh(page, inviteUrl(ws, 'skat'));
+  await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByLabel(/Your hand: 10 cards/)).toBeVisible({ timeout: 10_000 });
+  // Every seat is asked at least once in Skat's bidding: the bots call at once, so the turn reaches the browser.
+  await expect(page.getByRole('button', { name: /^Pass$/ })).toBeVisible({ timeout: 10_000 });
+});
+
 test('a spectator link watches the table without a seat', async ({ browser }) => {
   const ws = freshRoom('whist');
 

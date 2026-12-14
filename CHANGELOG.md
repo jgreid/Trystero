@@ -11,6 +11,103 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Skat, the twenty-second game.** Asked for: "Let's do Rook, Skat, and
+  something like The Crew". Germany's national game, by the International Skat
+  Order: three players, 32 cards, ten each and two to the skat. The bidding is
+  in numbers from 18, middlehand to forehand ("hold" or pass), then rearhand to
+  the survivor; the declarer takes the skat and lays two cards away, or plays
+  Hand, and names a suit, a Grand (only the jacks are trumps) or a Null (no
+  trumps, lose every trick). The jacks are the top trumps, the ten ranks under
+  the ace, and the declarer needs 61 of the 120 card points. A game is worth
+  its base (♦9 ♥10 ♠11 ♣12, Grand 24) times matadors plus one for the game,
+  Hand, schneider, schwarz and their announcements; Null is 23 / 35 / 46 / 59.
+  Won, the declarer scores the value; lost, or worth less than the bid, twice
+  the value is taken off. A match is twelve deals (six and nine are offered).
+  A game a trick has already lost stops at that trick: a Null whose declarer
+  takes one, and a game with every trick announced (schwarz, ouvert) that
+  loses one (`GameDef.settledInPlay`); a game counted in card points is played
+  to the last card, since schneider still changes what it is worth.
+  House rules, all off: **Ramsch** (a hand nobody bids on is played, jacks as
+  trumps, and whoever takes the most points pays), **tournament scoring**
+  (+50 a won game, −50 a lost one, 40 to each defender) and **Kontra and Re**
+  (before the first card each defender in turn may double what the hand
+  scores, and the declarer may double it back; the game's value and the bid
+  are untouched). Not built: Bock rounds, claiming the rest (`ROADMAP.md`).
+  - **The values are on the table, not in a rule page.** A bid is a promise
+    about a number few new players can work out, so: the bid box says what
+    each of your games is worth if won ("With 2. Worth if won: ♣ 36 · ♠ 33 ·
+    ♥ 30 · ♦ 27 · Grand 72 · Null 23") and, pointing at a number, which of
+    them reach it; the game picker (`SkatDeclare`) prints every game's value
+    and its sum ("3 × 12") on its button and how far a game falls short of
+    your bid; the side board (`SkatBoard`) lists the bidding in words ("holds
+    20"), the game and, at the Beginner level, the card points each side has
+    towards 61 and 60 (a table counts in its head: the other levels name the
+    target and show tricks); the
+    hand summary writes the sum out ("with 1 + game + schneider = 3 × Grand 24
+    = 72 · won: +72"), shows the skat, and draws the race in card points
+    (`GameDef.pointRace`). The hand sorts jacks apart, trumps beside them,
+    tens under aces.
+  - **Seams.** `seatCount: 3` with no partnerships and an auction
+    (`auctionPairs`); a declarer's step `names: 'game'` with two calls,
+    `takeKitty` and `declare` (`modules/declaration.ts`,
+    `AuctionProtocol.declarerDeclares`); `Contract.declared`;
+    `HandState.kittySeenBy` and `GameDef.kittyCounts` (a kitty's cards go to
+    the seat that picked it up and nobody else, in every game with one: the
+    declarer of a Hand game is never sent the skat, and a Bid Whist bidder
+    is not sent the kitty before naming; a search deals the unseen cards
+    with the kitty left over); `AuctionProtocol.passedOutPlays`; `describeBid`
+    takes the caller's own hand; a ranking whose trumps are not a suit
+    (`trumpWhenNoTrump`, the Grand's jacks); `GameDef.settledInPlay` (a hand
+    scored with cards still unplayed); `AuctionProtocol.challenge` with the
+    calls `double` and `redouble` and `challenge` on the phase (the answer is
+    `Contract.doubling`). **Wire v16** (the four calls, the declaration, who
+    picked the kitty up): clients reload.
+  - **Bots.** The bid is the highest number at which a hand model fitted from
+    play (`bench/skat-calibrate.ts`, two passes of 4,000 deals) still expects a
+    profit over sixteen sampled skats; with the skat in hand the model picks
+    the game and the two cards to lay away from all 66 pairs; the play is by
+    rule for each game (`bots/skatBot.ts`, a lazy bot kit), and the Forecaster
+    searches over it. A Grand's chance is marked down by 0.08 when the games
+    are compared (`GRAND_SHADE`), so the bots name it as often as a table does:
+    27 % of games, won 90.5 % (unshaded 40 % and 87 %; no difference in
+    strength, −0.001 ± 0.004 over 1,000 deals). Arena: Tactician over Random +0.216 ± 0.111 and over the
+    Novice +0.062 ± 0.048, Forecaster over Tactician +0.047 ± 0.038 (50 deals ×
+    3 seatings each, 3 SE; `lab/bot-experiments.md`). Three Tacticians over
+    1,200 hands (`bench/skat-stats.ts`): 8.8 % thrown in, the declarer wins
+    81.6 %, 0.1 % overbid, forehand declares 38 % of the games. Lab
+    (`lab/baselines/skat.json`): Random 7.1 % ± 1.9, Tactician 33.0 % ± 5.3,
+    Forecaster 39.0 % ± 5.4 of hands against two Tacticians; the same winner on
+    replay 68.3 % ± 8.4; biggest seat edge 2.4 %. Two bench-gate rows.
+    Kontra and Re (`bench/skat-kontra.ts`, `KONTRA_MODEL`): a defender
+    doubles a suit game its own ten cards give better than an even chance of
+    failing (a logistic fit on 17,432 defender hands; long trumps carry it),
+    and never a Grand or a Null, where one hand says too little; the declarer
+    answers Re on a game its model puts at 0.92 or better. Three Tacticians
+    with the rule on, 800 matches: Kontra in 312 of 8,730 games (3.6 %), the
+    declarer then lost 178 (57.1 % ± 5.5, against 17.9 % of all games); Re 33
+    times, won 21. With the rule off nothing moves (the Lab matches its
+    baseline, and the table's figures above are the same to the decimal).
+  - **Played through and put right** (the screens the first pass had not
+    reached: Null and Null Ouvert, Hand games with each announcement, Ramsch,
+    tournament scoring, the six looks, a table with friends, the guided
+    hand). The goal line named 61 card points for a game that had announced
+    schneider or schwarz: it now says 90, or "take every trick" (and the
+    summary's race and story follow, `skatUndertaking`). A beaten Null ran on
+    for up to nine dead tricks: it stops (above). After a long auction the
+    side board's list pushed the column into its tight mode, which hid the
+    whole board and left an empty frame: once the bidding is over the board
+    says how far each seat went, one line a seat ("held 22"), and the game
+    line stays whatever folds. The game picker's note is a line shorter, so
+    it sits better in the Berlin look. The e2e room
+    server seated three bots at a table for three, so a browser found Skat
+    (and Black Maria) full: it fills every seat but one
+    (`bin/e2e-room-server.ts`, and a spec in `e2e/remote.spec.ts`).
+  - Tests: `tests/skat.test.ts` (the bidding, the skat, each ranking, values,
+    scoring, where a lost game stops, Kontra and Re, the house rules, the
+    wire, determinization, the bots); `tests/ui/skatGoal.test.ts` (the goal
+    line at each level and for each announcement); the all-games suites (push
+    size, trajectories, catalog, e2e) take the game in.
+
 - **Rook, the twenty-first game.** Asked for with Skat and a co-op game.
   Parker Brothers' 1906 game in its tournament form, "Kentucky Discard", as
   pagat.com gives it: 41 cards (5 to 14 in red, yellow, green and black, and

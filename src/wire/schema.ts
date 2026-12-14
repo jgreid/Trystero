@@ -141,6 +141,20 @@ const trumpCallSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('name'), suit: standardSuitSchema }),
   z.object({ kind: z.literal('discard'), card: cardSchema }),
   z.object({ kind: z.literal('direction'), direction: directionSchema }),
+  // Skat (wire v16): pick up the skat, or announce the game; Kontra and Re.
+  z.object({ kind: z.literal('takeKitty') }),
+  z.object({ kind: z.literal('double') }),
+  z.object({ kind: z.literal('redouble') }),
+  z.object({
+    kind: z.literal('declare'),
+    declaration: z.object({
+      game: z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'grand', 'null']),
+      hand: z.optional(z.literal(true)),
+      schneider: z.optional(z.literal(true)),
+      schwarz: z.optional(z.literal(true)),
+      ouvert: z.optional(z.literal(true)),
+    }),
+  }),
 ]);
 const moveTrumpCallSchema = z.object({
   kind: z.literal('trumpCall'),

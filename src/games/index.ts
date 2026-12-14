@@ -20,6 +20,7 @@ import { pitch } from './pitch.js';
 import { bidWhist } from './bidWhist.js';
 import { pinochle } from './pinochle.js';
 import { rook } from './rook.js';
+import { skat } from './skat.js';
 
 /**
  * Every shipped game, keyed by its `GameDef.id`. Keys are typed (`GameId`);
@@ -48,6 +49,7 @@ export const GAMES = {
   bidWhist,
   pinochle,
   rook,
+  skat,
 } as const satisfies Readonly<Record<string, GameDef>>;
 
 /** The id of a shipped game. */
@@ -66,4 +68,4 @@ export function gameById(id: string): GameDef | null {
   return isGameId(id) ? GAMES[id] : null;
 }
 
-export { sloppySeconds, whist, cutthroatWhist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps, euchre, knockoutWhist, ninetyNine, fiveHundred, blackMaria, romanianWhist, contractWhist, pitch, bidWhist, pinochle, rook };
+export { sloppySeconds, whist, cutthroatWhist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps, euchre, knockoutWhist, ninetyNine, fiveHundred, blackMaria, romanianWhist, contractWhist, pitch, bidWhist, pinochle, rook, skat };

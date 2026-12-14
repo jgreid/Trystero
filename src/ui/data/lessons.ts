@@ -211,4 +211,14 @@ export const LESSONS: Readonly<Record<GameId, Lesson>> = {
     },
     scoring: 'Each side counts its 5s, 10s, 14s and the Rook; the last trick takes the nest. The bidding side must reach its bid or lose it. First side to 300.',
   },
+  skat: {
+    aim: 'tricks',
+    goal: 'One player takes on the other two. The bidding decides who: the winner picks a game and needs 61 of the 120 points in the cards.',
+    at: {
+      auction: 'A bid is a number: the least your game will be worth. The line under the buttons says what each game is worth on your cards. Bid only as high as a game you would be glad to play.',
+      trumpSelection: 'You won the bidding. Pick up the two skat cards, lay away two, then name your game: your longest suit as trumps, Grand with jacks and aces, Null if your cards are all low.',
+      playing: 'The four jacks are the highest trumps, and the ten ranks just under the ace. Aces and tens are the points: win them, and give the other side nothing.',
+    },
+    scoring: 'The declarer scores the game’s value for 61 points or more, and loses twice the value otherwise. The defenders score nothing.',
+  },
 };

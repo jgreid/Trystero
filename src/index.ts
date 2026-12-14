@@ -22,6 +22,7 @@ export {
   bidWhist,
   pinochle,
   rook,
+  skat,
   diminishingWhist,
   ninetyNine,
   hearts,

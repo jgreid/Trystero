@@ -30,11 +30,14 @@ import { NinetyNineBreakdown } from './HandSummaryModal/NinetyNineBreakdown.js';
 import { playingSeats } from '../../core/types.js';
 import { SpadesBreakdown, SpadesColumns } from './HandSummaryModal/SpadesBreakdown.js';
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { useDialog } from '../hooks/useDialog.js';
 import { handNoun } from '../data/handNoun.js';
 import { handStory } from '../data/handStory.js';
 import { FeedbackPrompt, type FeedbackContext } from './FeedbackPrompt.js';
+
+// Skat's breakdown (the value's sum, the skat): only that game asks for it.
+const SkatBreakdown = lazy(() => import('./HandSummaryModal/SkatBreakdown.js'));
 
 export interface HandSummaryModalProps {
   readonly gameId: GameId;
@@ -193,6 +196,11 @@ export function HandSummaryModal({
             {gameId === 'bidWhist' && <BidWhistBreakdown result={result} playerNames={playerNames} />}
             {gameId === 'pinochle' && <PinochleBreakdown result={result} playerNames={playerNames} />}
             {gameId === 'rook' && <RookBreakdown result={result} playerNames={playerNames} />}
+            {gameId === 'skat' && (
+              <Suspense fallback={null}>
+                <SkatBreakdown result={result} playerNames={playerNames} viewerSeat={viewerSeat} />
+              </Suspense>
+            )}
             <TrickChart def={def} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
           </div>
           {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length as 3 | 4 | 5 | 6} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' || gameId === 'rook' ? { declarerWord: 'bidder' } : {})} nest={gameId === 'rook'} />}

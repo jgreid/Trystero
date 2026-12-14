@@ -117,8 +117,15 @@ export interface Vulnerability {
  *   v15: Rook: a new game id, and `kitty` on the hand views (how many cards
  *       lie in the kitty; the cards themselves only for the declarer who
  *       laid them away). A v14 client does not know the game, so it reloads.
+ *   v16: Skat: a new game id; the `takeKitty`, `declare`, `double` and
+ *       `redouble` trump calls, `names: 'game'` and `challenge` on the
+ *       trump-selection phase, `declared` on the contract, and on the hand
+ *       views `kittySeenBy` (who picked the kitty up; public). `kitty.cards`
+ *       now goes to that seat, so a declarer who plays from the hand as
+ *       dealt is never sent it. A v15 client does not know the game, so it
+ *       reloads.
  */
-export const WIRE_VERSION = 15 as const;
+export const WIRE_VERSION = 16 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -286,11 +293,13 @@ export interface PlayerView {
   /** What every seat laid down before the first lead (Pinochle's meld, wire v13); public. */
   readonly melds?: SeatTuple<MeldShow>;
   /**
-   * The kitty (Five Hundred, Bid Whist, Rook's nest): how many cards lie in
-   * it, and the cards for the one viewer who may see them: the declarer, once
-   * it has taken the kitty (they are its own discards).
+   * The kitty (Five Hundred, Bid Whist, Rook's nest, Skat's skat): how many
+   * cards lie in it, and the cards for the one viewer who may see them: the
+   * seat that picked it up (they are its own discards).
    */
   readonly kitty?: { readonly count: number; readonly cards?: readonly Card[] };
+  /** Who picked the kitty up (wire v16); public. Absent while nobody has. */
+  readonly kittySeenBy?: SeatIndex;
 
   readonly phase: ProjectedPhase;
 }
@@ -329,11 +338,13 @@ export interface SpectatorView {
   /** What every seat laid down before the first lead (Pinochle's meld, wire v13); public. */
   readonly melds?: SeatTuple<MeldShow>;
   /**
-   * The kitty (Five Hundred, Bid Whist, Rook's nest): how many cards lie in
-   * it, and the cards for the one viewer who may see them: the declarer, once
-   * it has taken the kitty (they are its own discards).
+   * The kitty (Five Hundred, Bid Whist, Rook's nest, Skat's skat): how many
+   * cards lie in it, and the cards for the one viewer who may see them: the
+   * seat that picked it up (they are its own discards).
    */
   readonly kitty?: { readonly count: number; readonly cards?: readonly Card[] };
+  /** Who picked the kitty up (wire v16); public. Absent while nobody has. */
+  readonly kittySeenBy?: SeatIndex;
   /** Bid-by-discard: whose bids are still secret; `bids` and `discards` are null for those seats. */
   readonly hiddenBids?: SeatTuple<boolean>;
   readonly discards?: SeatTuple<readonly Card[] | null>;

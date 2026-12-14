@@ -13,5 +13,6 @@ import * as pitch from './pitchBot.js';
 import * as bidWhist from './bidWhistBot.js';
 import * as pinochle from './pinochleBot.js';
 import * as rook from './rookBot.js';
+import * as skat from './skatBot.js';
 
-registerBotKits({ bridgeBidding, fiveHundred, bidByDiscard, pitch, bidWhist, pinochle, rook });
+registerBotKits({ bridgeBidding, fiveHundred, bidByDiscard, pitch, bidWhist, pinochle, rook, skat });

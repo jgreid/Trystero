@@ -109,14 +109,21 @@ function secretBidFields(
 }
 
 /**
- * The kitty: how many cards lie in it is public. The cards themselves are
- * shown only to the declarer, once it has taken the kitty: they are then its
- * own discards. Nobody else is ever sent them.
+ * The kitty: how many cards lie in it is public, and so is who picked it up.
+ * The cards themselves are shown only to that seat: they are then its own
+ * discards. Nobody else is ever sent them, and a kitty nobody has picked up
+ * (the auction; a Skat Hand game) is sent to nobody.
  */
-function kittyFor(state: HandState, viewer: SeatIndex | null): Pick<PlayerView, 'kitty'> | Record<never, never> {
+function kittyFor(
+  state: HandState,
+  viewer: SeatIndex | null,
+): Pick<PlayerView, 'kitty' | 'kittySeenBy'> | Record<never, never> {
   if (state.kitty === undefined) return {};
-  const shown = viewer !== null && state.phase.kind !== 'auction' && state.contract?.declarer === viewer;
-  return { kitty: { count: state.kitty.length, ...(shown ? { cards: state.kitty } : {}) } };
+  const shown = viewer !== null && state.kittySeenBy === viewer;
+  return {
+    kitty: { count: state.kitty.length, ...(shown ? { cards: state.kitty } : {}) },
+    ...(state.kittySeenBy !== undefined ? { kittySeenBy: state.kittySeenBy } : {}),
+  };
 }
 
 /** The seat's own completed pass (C9), copied field by field; never another seat's. */

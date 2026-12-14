@@ -2,11 +2,12 @@
 // side had after each trick, against the number it needed, so the summary
 // shows when the hand was decided and not only how it ended. In a game of
 // penalty cards (Hearts, Black Maria) the race is in points taken instead,
-// since tricks there mean nothing by themselves. Public facts only: the
+// since tricks there mean nothing by themselves, and so it is where a contract
+// is played for card points (`GameDef.pointRace`: Skat's 61). Public facts only: the
 // completed tricks, the contract and the bids. Nothing here asks which game
 // it is.
 
-import type { GameDef, HandState, SeatIndex } from '../../core/types.js';
+import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { contractTricks } from '../../core/types.js';
 import { rankLabel, SUIT_SYM } from './cardLabels.js';
 import { penaltyOf } from './penalties.js';
@@ -34,22 +35,27 @@ export interface TrickRace {
 export function trickRace(def: GameDef, hand: HandState, viewerSeat: SeatIndex, seats: readonly SeatIndex[]): TrickRace | null {
   const done = hand.completedTricks;
   if (done.length === 0) return null;
-  const sides: readonly (readonly SeatIndex[])[] = def.partnerships ?? seats.map((s) => [s]);
+  const contract = hand.contract ?? null;
+  // A contract played for card points (Skat): the declarer against the rest, counted in points.
+  const cardRace = contract !== null ? (def.pointRace?.(hand) ?? null) : null;
+  const sides: readonly (readonly SeatIndex[])[] =
+    cardRace && contract ? [[contract.declarer], seats.filter((s) => s !== contract.declarer)] : (def.partnerships ?? seats.map((s) => [s]));
   const sideOf = (s: SeatIndex): number => sides.findIndex((side) => side.includes(s));
   const mySide = sideOf(viewerSeat);
-  const contract = hand.contract ?? null;
   const bids = hand.bids;
   const noBids = bids.every((b) => b === null);
   // A penalty game: low score wins and nobody named a number of tricks.
-  const points = def.lowScoreWins === true && contract === null && noBids;
+  const points = cardRace !== null || (def.lowScoreWins === true && contract === null && noBids);
+  const worth = (card: Card): number => (cardRace ? cardRace.points(card) : penaltyOf(def, hand, card));
 
   const needOf = (side: readonly SeatIndex[]): number | null => {
+    if (cardRace && contract) return side.includes(contract.declarer) ? cardRace.need : cardRace.total - cardRace.need + 1;
     if (points) return null;
     if (contract !== null) {
       if (contract.misere) return null;
       const { need, toSet } = contractTricks(def, contract);
       // Only where the contract counts this hand's tricks (not Pitch's points or Pinochle's).
-      if (need + toSet - 1 !== done.length) return null;
+      if (need <= 0 || need + toSet - 1 !== done.length) return null;
       return side.includes(contract.declarer) ? need : toSet;
     }
     const named = side.map((s) => bids[s]).filter((b): b is number => b !== null && b !== undefined);
@@ -61,7 +67,7 @@ export function trickRace(def: GameDef, hand: HandState, viewerSeat: SeatIndex, 
   const lines: RaceLine[] = sides.map((side) => {
     let n = 0;
     const counts = done.map((t) => {
-      if (side.includes(t.winner)) n += points ? t.plays.reduce((p, play) => p + penaltyOf(def, hand, play.card), 0) : 1;
+      if (side.includes(t.winner)) n += points ? t.plays.reduce((p, play) => p + worth(play.card), 0) : 1;
       return n;
     });
     const need = needOf(side);
