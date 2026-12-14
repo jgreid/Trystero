@@ -726,6 +726,11 @@ test.describe('phone layout', () => {
     }).toPass({ timeout: 45_000 });
     await tapToPlay(play);
     await expect(page.getByTestId('trick-card').first()).toBeVisible();
+    // The regulars' names are drawn afresh for each table, so the layout is measured with the longest in the
+    // pool (twelve letters) in every seat: a run that happened to draw one used to fail where the others passed.
+    await page.locator('.t-felt .t-pod .t-seat-name').evaluateAll((els) => { for (const e of els) e.textContent = 'Spongiatosta'; });
+    const names = await page.locator('.t-felt .t-pod .t-seat-name').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+    for (const h of names) expect(h, 'a twelve-letter name keeps to one line').toBeLessThan(30);
     const pods = await page.locator('.t-felt :is(.t-felt-west, .t-felt-north, .t-felt-east) .t-pod').evaluateAll((els) =>
       els.map((e) => { const r = e.getBoundingClientRect(); return { h: Math.round(r.height), bottom: r.bottom, spills: e.scrollWidth > e.clientWidth + 1 }; }));
     expect(pods).toHaveLength(5);

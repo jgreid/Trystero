@@ -643,4 +643,7 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   .t-felt:has(.t-felt-north[data-n='3']) .t-pod .t-bid-badge { flex-direction: column; align-items: center; gap: 0; font-size: 0.8rem !important; letter-spacing: 0 !important; & > :nth-child(2) { display: none; } }
   .t-felt:has(.t-felt-north[data-n='3']) .t-pod .t-score-tag { font-size: 0.72rem !important; letter-spacing: 0 !important; white-space: nowrap; }
   .t-felt:has(.t-felt-north[data-n='3']):not(.t-felt-deciding) :is(.t-felt-west, .t-felt-east) .t-pod > :nth-child(n + 2) { flex-basis: 100%; }
+  /* The longest regular's name is twelve letters: it keeps to one line inside its seat, cut short with an ellipsis where the look's lettering is too wide for it. */
+  .t-felt:has(.t-felt-north[data-n='3']) :is(.t-felt-west, .t-felt-east, .t-felt-north) .t-pod { min-width: 0; padding-inline: 6px !important; & :has(.t-seat-name) { min-width: 0; max-width: 100%; } }
+  .t-felt:has(.t-felt-north[data-n='3']) :is(.t-felt-west, .t-felt-east, .t-felt-north) .t-pod .t-seat-name { display: block; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
