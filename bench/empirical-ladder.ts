@@ -520,7 +520,7 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   'Hearts: Tactician vs Random': 59.1, // SE 1.09; per seed 59.4 / 58.0 / 59.8
   'Wizard: Tactician vs Random': 43.8, // per seed 43.7 / 44.3 / 43.6 (2026-12-07, over the series)
   'SS: Forecaster vs Tactician': 32.7, // SE 1.21; per seed 35.0 / 29.1 / 34.0 (2026-12-05)
-  'Whist: Forecaster vs Tactician': 26.5, // SE 1.04; per seed 25.9 / 27.4 / 26.2
+  'Whist: Forecaster vs Tactician': 38.8, // per seed 37.6 / 41.2 / 37.6 (2026-12-14; was 26.5, recorded before the Forecaster was anchored on the Tactician's card in 4.0)
   'OhHell: Forecaster vs Tactician': 39.0, // per seed 38.4 / 38.9 / 39.8 (2026-12-07, over the series)
   // Re-recorded 2026-12-12 (same N, seeds and budget): the anchored Forecaster of 4.0 had moved it to
   // 30.0 (per seed 31.5 / 29.2 / 29.4 on main), and the planned moon and the margin reward read 31.1.
@@ -553,7 +553,7 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   // changed (PR 72): the Forecaster row moved 44.3 → 46.9 (inside tolerance),
   // the Tactician row's mean is unchanged by chance (per seed 68.4 / 66.8 / 69.0 before).
   'Euchre: Tactician vs Random': 68.1, // SE 1.20; per seed 70.0 / 66.4 / 67.8
-  'Euchre: Forecaster vs Tactician': 46.9, // SE 1.29; per seed 47.6 / 46.2 / 47.0
+  'Euchre: Forecaster vs Tactician': 53.6, // per seed 54.2 / 53.8 / 52.8 (2026-12-14; was 46.9, before the 4.0 anchor)
   // Recorded 2026-12-05 (same N, seeds and budget), the first gate rows for the
   // three newest games. Knockout Whist draws the hand size over 7→1 like
   // Diminishing; Ninety-Nine is three-handed (fair share 33.3 %, dealer drawn
@@ -571,7 +571,7 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   // Forecaster's edge over the Tactician is in points (about 4 a hand in the
   // Arena) more than in hands won outright.
   'BlackMaria: Tactician vs Random': 85.4, // per seed 87.5 / 84.0 / 84.8
-  'BlackMaria: Forecaster vs Tactician': 34.5, // per seed 35.7 / 34.1 / 33.6
+  'BlackMaria: Forecaster vs Tactician': 40.0, // per seed 41.7 / 38.7 / 39.7 (2026-12-14; was 34.5, before the 4.0 anchor)
   // Recorded 2026-12-07 (same N, seeds and budget), the first rows for Romanian
   // Whist and Contract Whist; both draw the hand number over the whole series.
   'Romanian: Tactician vs Random': 41.8, // per seed 43.6 / 43.0 / 38.7
@@ -586,7 +586,7 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   // Recorded 2026-12-07 when Bid Whist shipped. Random bids the least it may
   // but names trump and discards at random, and is set most hands.
   'BidWhist: Tactician vs Random': 92.7, // per seed 93.2 / 91.8 / 93.0
-  'BidWhist: Forecaster vs Tactician': 59.1, // per seed 57.2 / 58.6 / 61.4
+  'BidWhist: Forecaster vs Tactician': 64.5, // per seed 63.6 / 63.8 / 66.2 (2026-12-14; was 59.1, before the 4.0 anchor)
   // Pinochle shipped 2026-12-09. The Forecaster wins no more hands than the
   // Tactician (its edge is in points: the arena's +0.015 ± 0.014 of the reward
   // scale), so its row is a tripwire for drift, not a claim of strength.
