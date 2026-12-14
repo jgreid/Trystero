@@ -372,12 +372,6 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
 .t-log[data-tight] .t-rows > * { margin-top: 0; padding-block: 2px; line-height: 1.2; }
 .t-log[data-tight] [aria-label='Match score'] :is(td, th) { padding-block: 0 !important; line-height: 1.25; }
 
-/* A short laptop's felt gives the side seats 190 px: Bridge's dummy there (a
-   name and four suit rows) starts at the felt's top, beside the far seat,
-   so its last suit is not under Take back. */
-@media (min-width: 1024px) and (min-height: 520px) and (max-height: 759.98px) {
-  .t-felt-side-dummy :is(.t-felt-west, .t-felt-east):has([aria-label*=' hand (']) { grid-row: 1 / span 2; justify-content: flex-start; }
-}
 
 /* A taller phone (412 × 760, a phone in Chrome with its bars showing): the trick's row asked for 240 px whatever
    was left, so the page ran 45 to 80 px past the screen and the hand's dock lay over the felt's foot. It takes
@@ -413,21 +407,105 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   .t-felt:has(.t-felt-north[data-n='2']) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
   .t-felt:has(.t-felt-north[data-n='3']) { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr); }
   .t-felt .t-felt-north:not([data-n='1']) { grid-column: north; justify-self: stretch; }
-  /* Bridge's dummy at a side seat (a name and four rows of cards) keeps its side of the felt, top to foot, set
-     a size up; the other two seats share the top row and the trick has the rest. */
+  /*
+   * The board (2026-12-14: "how about the board? in bridge for example"; "make it all make sense"). A hand laid
+   * open on the felt (Bridge's dummy, a bot declarer's cards beside a human dummy) was four rows of rank chips
+   * 26 px square. It is cards now, and it lies where that hand lies at a table. Across from the player it is a
+   * row of four fans along the top of the felt, the mirror of the player's own hand, with the two side seats under
+   * it at either end of the trick. At the left or the right it is four columns of overlapping cards down that side
+   * of the felt, as a dummy is laid, under its seat's name. Either way a covered card shows its rank and the last
+   * of a suit its face, the three seats keep their places and the trick is the same row of cards as in every
+   * other game. `--dw` is a card's width, `--ds` the strip of a covered card.
+   */
   .t-felt.t-felt-side-dummy:not(.t-felt-deciding) {
     grid-template-rows: auto minmax(0, 1fr) auto;
-    & :is(.t-felt-west, .t-felt-east):has([aria-label*=' hand (']) { grid-row: 1 / span 2; justify-content: flex-start; }
-    & :is(.t-felt-west, .t-felt-east) [aria-label*=' hand ('] { zoom: 1.3; }
+    & :is(.t-felt-west, .t-felt-east):has(.t-dummy) { grid-row: 1 / span 2; justify-content: flex-start; align-items: stretch; }
+    & .t-quote { display: none; }
+    /* The other two seats share what the dummy's columns leave of the top row: a long name steps down before it breaks. */
+    & .t-seat-name[data-long] { font-size: 0.82rem !important; letter-spacing: 0 !important; }
   }
-  .t-felt.t-felt-side-dummy:has(.t-felt-west [aria-label*=' hand (']):not(.t-felt-deciding) {
-    grid-template-columns: fit-content(17rem) minmax(0, 1fr) minmax(0, 1fr);
+  .t-felt.t-felt-side-dummy:has(.t-felt-west .t-dummy):not(.t-felt-deciding) {
+    grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas: 'west north east' 'west trick trick' 'south south south';
   }
-  .t-felt.t-felt-side-dummy:has(.t-felt-east [aria-label*=' hand (']):not(.t-felt-deciding) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) fit-content(17rem);
+  .t-felt.t-felt-side-dummy:has(.t-felt-east .t-dummy):not(.t-felt-deciding) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
     grid-template-areas: 'west north east' 'trick trick east' 'south south south';
   }
+  .t-felt:has(.t-felt-north .t-dummy):not(.t-felt-deciding) {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 3fr) minmax(0, 1.3fr);
+    grid-template-areas: 'north north north' 'west trick east' 'south south south';
+    & :is(.t-felt-west, .t-felt-east) .t-seat-name[data-long] { font-size: 0.8rem !important; letter-spacing: 0 !important; }
+    & .t-felt-north { grid-column: 1 / -1; justify-self: stretch; container-type: inline-size; }
+    & .t-felt-north .t-pod { align-items: center; }
+    & .t-quote { display: none; }
+  }
+  .t-felt:not(.t-felt-deciding) .t-pod:has(.t-dummy) { width: auto; max-width: none; overflow: visible; }
+  .t-felt:not(.t-felt-deciding) :is(.t-felt-west, .t-felt-north, .t-felt-east) .t-dummy {
+    /* Its width, or what the felt's height leaves for four cards and a strip to each card over them. */
+    --dw: clamp(40px, min(6.4vw, (100dvh - 510px) / 3.4), 120px);
+    --dh: calc(var(--dw) * 1.39);
+    --ds: calc(var(--dw) * 0.4);
+    zoom: 1;
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: start;
+    align-items: start;
+    gap: 2px calc(var(--dw) * 0.08);
+    margin: 0;
+    padding: 6px;
+    /* A long suit closes up so the column keeps to the felt's height. */
+    &:not([data-inline]):has(.t-dummy-card:nth-of-type(6)) { --ds: calc(var(--dw) * 0.33); }
+    &:not([data-inline]):has(.t-dummy-card:nth-of-type(8)) { --ds: calc(var(--dw) * 0.25); }
+    & > :first-child { grid-column: 1 / -1; }
+    /* Its name is on the seat over it. */
+    & > :first-child .t-hide-phone { display: none; }
+    & .t-dummy-suit { flex-flow: column nowrap; align-items: stretch; gap: 0; min-width: calc(var(--dw) * 0.4); }
+    & .t-dummy-sym { width: auto; font-size: calc(var(--dw) * 0.3); line-height: 1.1; }
+    & .t-dummy-card {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      width: var(--dw);
+      min-width: 0;
+      height: var(--ds);
+      padding: 0 0 0 calc(var(--dw) * 0.09);
+      border-radius: 7px 7px 0 0;
+      font-size: calc(var(--dw) * 0.4);
+      font-weight: 700;
+      line-height: var(--ds);
+      letter-spacing: -0.02em;
+    }
+    & .t-dummy-card:last-of-type { height: var(--dh); border-radius: 7px; }
+    & .t-dummy-card:last-of-type::after { content: attr(data-sym); position: absolute; inset: calc(var(--dw) * 0.3) 0 0 0; display: grid; place-items: center; font-size: calc(var(--dw) * 0.66); line-height: 1; }
+  }
+  /* Across from the player: each suit a fan from the left, a covered card showing a strip half a card wide. */
+  .t-felt:not(.t-felt-deciding) .t-felt-north .t-dummy[data-inline] {
+    --dw: clamp(40px, min(100cqw / 10.2, 12.5dvh), 150px);
+    --dh: calc(var(--dw) * 1.2);
+    --ds: calc(var(--dw) * 0.5);
+    justify-content: center;
+    column-gap: calc(var(--dw) * 0.22);
+    & .t-dummy-suit { flex-flow: row nowrap; align-items: flex-start; }
+    & .t-dummy-suit:not(:has(.t-dummy-card)) { display: none; }
+    & .t-dummy-sym { display: none; }
+    & .t-dummy-card { width: var(--ds); height: var(--dh); border-radius: 7px 0 0 7px; line-height: 1.25; }
+    & .t-dummy-card:last-of-type { width: var(--dw); border-radius: 7px; }
+  }
+  /* A short window: the far hand's seat name, its label and its cards share one line, and the cards are cut short. */
+  @media (max-height: 759.98px) {
+    .t-felt:has(.t-felt-north .t-dummy):not(.t-felt-deciding) .t-felt-north .t-pod { flex-flow: row nowrap; justify-content: center; gap: 14px; & > * { flex: 0 0 auto; } }
+    .t-felt:not(.t-felt-deciding) .t-felt-north .t-dummy[data-inline] {
+      --dw: clamp(40px, min((100cqw - 260px) / 9.6, 12.5dvh), 150px);
+      --dh: calc(var(--dw) * 0.95);
+      grid-template-columns: min-content repeat(4, auto);
+      align-items: center;
+      & > :first-child { grid-column: 1; }
+      & > :first-child > span + span { display: none; }
+    }
+  }
+  /* No score column beside the felt (an upright tablet): the side dummy has more of the width. */
+  @media (max-width: 1023.98px) { .t-felt:not(.t-felt-deciding) :is(.t-felt-west, .t-felt-east) .t-dummy { --dw: clamp(40px, min(9vw, (100dvh - 510px) / 3.4), 120px); } }
   /* The trick is one row, in the order of the seats above it, the player's own card set low: `--k` is the row's
      width in cards and each card's place is counted in cards from the middle (1.16 to a card: a sixth of a
      card between two). A card is nearly the height of the row, or as wide as the row's share allows. */
@@ -438,7 +516,8 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
     & .t-felt-east { align-items: flex-end; }
     & .t-felt-trick > * {
       --k: 4.5;
-      --t-card-h: clamp(80px, min(100cqh - 60px, 139cqw / var(--k)), 420px);
+      /* In proportion with the hand under it (2026-12-14: "maybe the cards are too big now"): about a quarter larger than a card of the hand, whatever room the felt has. */
+      --t-card-h: clamp(80px, min(100cqh - 60px, 139cqw / var(--k), 19dvh, 19.5vw), 300px);
       --t-card-w: calc(var(--t-card-h) / 1.39);
       --t-card-rank: calc(var(--t-card-w) * 0.44);
       --t-card-sym: calc(var(--t-card-w) * 0.58);
@@ -547,4 +626,16 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
 .t-pass[data-staged] { padding-block: 10px; gap: 8px;
   & .t-fan { padding-top: 0 !important; }
   & .t-fan [aria-pressed='true'] { opacity: 0.28 !important; transform: none !important; box-shadow: none !important; }
+}
+/*
+ * A table of six on a tablet on its side (the column beside the felt leaves five seats about 120 px each): the
+ * name has the seat's line to itself, as on a phone (the row is in seat order, so the letter says nothing more),
+ * and no remark stands under it, so the five are one height.
+ */
+@media (min-width: 1024px) and (max-width: 1199.98px) and (min-height: 520px) {
+  .t-felt:has(.t-felt-north[data-n='3']) :is(.t-felt-west, .t-felt-east, .t-felt-north) :is(.t-seat-chip, .t-quote) { display: none !important; }
+  /* Its bid stands over its tricks, as on a phone, and the seats beside you are laid out as the far ones are. */
+  .t-felt:has(.t-felt-north[data-n='3']) .t-pod .t-bid-badge { flex-direction: column; align-items: center; gap: 0; font-size: 0.8rem !important; letter-spacing: 0 !important; & > :nth-child(2) { display: none; } }
+  .t-felt:has(.t-felt-north[data-n='3']) .t-pod .t-score-tag { font-size: 0.72rem !important; letter-spacing: 0 !important; white-space: nowrap; }
+  .t-felt:has(.t-felt-north[data-n='3']):not(.t-felt-deciding) :is(.t-felt-west, .t-felt-east) .t-pod > :nth-child(n + 2) { flex-basis: 100%; }
 }

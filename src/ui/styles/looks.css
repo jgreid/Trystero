@@ -316,7 +316,7 @@ html[data-look='compass'] {
   .t-pod { --t-red: #ff9a8f; }
   .t-pod[data-active] { --t-red: #8a0f0a; --t-border-mid: rgba(17, 17, 17, 0.5); --t-border-soft: rgba(17, 17, 17, 0.12); }
   /* Not the dummy's cards: they were black on the black block. */
-  .t-pod .rounded-sm:not(.t-seat-chip, [aria-label^='Dummy'] *) { background: none !important; }
+  .t-pod .rounded-sm:not(.t-seat-chip, .t-dummy *) { background: none !important; }
   /* Words on the disc are paper; a decision is a paper block with a blue shadow. */
   .t-felt-trick { --t-gold-bright: #f1ead8; --t-gold: #f1ead8; --t-text-muted: #f1ead8; }
   .t-felt-deciding .t-felt-trick, .t-felt-trick .t-pass-stage, :is(.t-felt-trick, .t-fan-dock) .rounded-xl { --t-gold-bright: #c8201a; --t-gold: #1b4a9c; --t-text-muted: #55514a; }
@@ -610,7 +610,7 @@ html[data-look='tokyo'] {
   [role='dialog'] { border: 1px solid var(--t-border-strong) !important; box-shadow: none !important; }
   :is(.t-felt-trick, .t-fan-dock) .rounded-xl { background: var(--t-modal-bg) !important; border: 1px solid var(--t-border-mid) !important; box-shadow: none !important; }
   /* Bids and counts are figures, not badges; a seat's letter is a letter. */
-  :is(.t-pod, .t-felt-south) .rounded-sm:not(.t-seat-chip, [aria-label^='Dummy'] *) { background: none !important; border: 0 !important; padding: 0 !important; color: var(--t-text) !important; }
+  :is(.t-pod, .t-felt-south) .rounded-sm:not(.t-seat-chip, .t-dummy *) { background: none !important; border: 0 !important; padding: 0 !important; color: var(--t-text) !important; }
   .t-seat-chip { background: none !important; border: 0 !important; padding: 0 !important; color: var(--t-text-muted) !important; font-size: 0.9rem; font-weight: 500; }
   .t-pod .t-seat-name { font-size: 1.25rem !important; }
   .t-goal-bar h2 { font-weight: 700; }
@@ -739,7 +739,7 @@ html[data-look='tokyo'] {
     .t-felt:not(.t-felt-deciding, .t-felt-auction) .t-score-tag { display: inline; }
     .t-log :is(.t-col-score, .t-scores:has(.t-at-seat)) { display: none; }
     /* The seats have the width for a name: the disc is as wide as the cards on it need. */
-    .t-felt:is(.t-felt-deciding, .t-felt-side-dummy) { grid-template-columns: minmax(150px, 1fr) clamp(300px, min(52dvh, 100% - 400px), 720px) minmax(150px, 1fr); }
+    .t-felt.t-felt-deciding { grid-template-columns: minmax(150px, 1fr) clamp(300px, min(52dvh, 100% - 400px), 720px) minmax(150px, 1fr); }
     .t-pod .t-seat-name { font-size: 1.1rem !important; }
   }
 }
@@ -761,6 +761,10 @@ html[data-look='tokyo'] {
 /* Berlin's trick labels were paper-coloured for the red disc; in a row of cards wider than the disc they stand off it,
    so each is ink on its own slip of paper, and the winner's is paper on ink. A card that is not winning is set back
    by shade and not by letting the disc show through it. */
+/* Berlin's table under a row of cards is a red bar the width of the felt, not a disc the row overhangs. */
+@media (min-width: 768px) and (min-height: 520px) {
+  html[data-look='compass'] .t-felt:not(.t-felt-deciding) .t-felt-trick::before { top: 50%; bottom: auto; left: 0; right: 0; translate: 0 -50%; height: clamp(56px, 11dvh, 120px); aspect-ratio: auto; max-width: none; border-radius: 0; border-width: 5px 0; }
+}
 html[data-look='compass'] .t-felt-trick {
   & [data-pos] > div + div > div:not([data-testid]) { width: fit-content; margin-inline: auto; padding-inline: 4px; background: var(--t-bg); color: var(--t-text) !important; }
   & [data-testid='trick-result'] > span { background: #111 !important; color: #f1ead8 !important; }

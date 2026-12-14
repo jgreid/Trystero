@@ -3,7 +3,10 @@
 // stack (it used to sit above the viewer's hand, where it read as a second hand
 // of your own). Laid out the way a bridge diagram is:
 // one row per suit, spades first, high cards first, so it fits the narrow
-// west/east columns as well as the north slot. Public to every viewer;
+// west/east columns as well as the north slot. That is a phone's dummy; on a
+// desktop or a tablet play.css lays the same markup out as cards (`t-dummy`):
+// four overlapping columns at a side seat, as a dummy lies on a table, and one
+// row of four fans across the felt at the far seat. Public to every viewer;
 // playable only by the declarer on the dummy's turn (`enabled` plus the
 // legal-move check here, the same gate HandFan uses).
 //
@@ -60,7 +63,8 @@ export function DummyHand({
     <div
       role="group"
       aria-label={`${title} hand (${dummyName}): ${cards.length} cards`}
-      className={`mt-1 flex rounded-md px-1.5 py-1 ${inline ? 'flex-wrap items-center gap-x-4 gap-y-1' : 'flex-col gap-0.5'}`}
+      data-inline={inline || undefined}
+      className={`t-dummy mt-1 flex rounded-md px-1.5 py-1 ${inline ? 'flex-wrap items-center gap-x-4 gap-y-1' : 'flex-col gap-0.5'}`}
       style={{
         background: 'var(--t-hand-bar)',
         border: `1px solid ${hasLegal ? 'var(--t-gold)' : 'var(--t-border-soft)'}`,
@@ -85,8 +89,8 @@ export function DummyHand({
       {ROW_ORDER.map((suit) => {
         const row = cards.filter((c) => c.suit === suit).sort((a, b) => b.rank - a.rank);
         return (
-          <div key={suit} role="group" className="flex flex-wrap items-center gap-0.5" aria-label={SUIT_NAME[suit]}>
-            <span aria-hidden className="w-4 shrink-0 text-center text-base leading-none" style={{ color: SUIT_COLOR[suit] }}>
+          <div key={suit} role="group" className="t-dummy-suit flex flex-wrap items-center gap-0.5" aria-label={SUIT_NAME[suit]}>
+            <span aria-hidden className="t-dummy-sym w-4 shrink-0 text-center text-base leading-none" style={{ color: SUIT_COLOR[suit] }}>
               {SUIT_SYM[suit]}
             </span>
             {row.length === 0 && (
@@ -104,7 +108,8 @@ export function DummyHand({
                   disabled={!legal || onPlay === undefined}
                   onClick={() => onPlay?.(card)}
                   aria-label={`${legal && onPlay ? 'Play ' : ''}${rankLabel(card)}${SUIT_SYM[suit]}`}
-                  className="min-w-5 rounded-sm px-0.5 text-xs font-semibold leading-[22px] md:min-w-6 md:text-sm md:leading-[26px] lg:text-base"
+                  data-sym={SUIT_SYM[suit]}
+                  className="t-dummy-card min-w-5 rounded-sm px-0.5 text-xs font-semibold leading-[22px] md:min-w-6 md:text-sm md:leading-[26px] lg:text-base"
                   style={{
                     background: '#f4ede0',
                     color: IS_RED[suit] ? '#c8102e' : '#111',
