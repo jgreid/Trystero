@@ -104,10 +104,12 @@ jobs:
     # runner (the slow project's bot-strength and smoke files dominate), which
     # would make this the slowest job on every PR (the F6 target is < 5 min).
     # The limit was 15 minutes until 2026-12-09, when two runs in a row were
-    # cancelled at it with every finished test green.
+    # cancelled at it with every finished test green. 45 since 2026-12-14: the
+    # suite has grown (201 files) and green runs took 18.5 to 29 minutes, the
+    # last one a minute inside the old limit of 30.
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

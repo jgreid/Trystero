@@ -37,6 +37,8 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   times their local run. No assertion changed.
   (3) The gate's report job did not know Black Maria, Pitch, Bid Whist and
   Pinochle were expected, so a missing result from one of them was not named.
+  (4) The coverage job's own limit is 45 minutes, up from 30: the first green
+  run after the fixes above took 29.
 - **Bid Whist is bid by the match score.** A match to 7 is about three
   hands, and only the side that plays the bid scores, so who gets the bid at
   5 points to 4 is most of the match; the bots bid every hand as if it were
