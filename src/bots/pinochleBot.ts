@@ -104,8 +104,18 @@ export interface PinochleBidParams {
   readonly caution: number;
   /** Extra expectation, in points, needed to bid over partner. */
   readonly overPartner: number;
+  /**
+   * The match in the bid, in spreads a hand bids further when the hand
+   * carries the match scores (`HandState.standing`). The bidding side goes
+   * out first, so the bid itself is worth having at the end: `goOut` when
+   * making this bid would take the side to the target, `block` when the other
+   * side holds, or could take at the least bid, a contract that would take it
+   * there.
+   */
+  readonly goOut: number;
+  readonly block: number;
 }
-export const DEFAULT_PINOCHLE_BID: PinochleBidParams = { caution: 0.35, overPartner: 40 };
+export const DEFAULT_PINOCHLE_BID: PinochleBidParams = { caution: 0.35, overPartner: 40, goOut: 0.35, block: 0.35 };
 
 const modelOf = (ctx: BotContext): PinochleModel =>
   ctx.state.houseRules?.[NO_PASSING] === true ? PINOCHLE_MODEL_NO_PASS : PINOCHLE_MODEL;
@@ -124,7 +134,17 @@ export function makePinochleBidder(params: PinochleBidParams = DEFAULT_PINOCHLE_
     const model = modelOf(ctx);
     const { expected } = bestTrump(state.hands[seat] ?? [], model);
     const partnerHolds = state.phase.standingBid?.by === partnerOf(seat);
-    const limit = expected - params.caution * model.sd - (partnerHolds ? params.overPartner : 0);
+    let reach = 0;
+    const standing = state.standing;
+    if (standing) {
+      const sb = state.phase.standingBid;
+      const ours = standing.scores[seat];
+      const theirs = standing.scores[(seat + 1) % 4] ?? 0;
+      if (ours + lowest.level >= standing.target) reach += params.goOut;
+      const theirBid = sb && !partnerHolds ? sb.level : sb ? null : lowest.level;
+      if (theirBid !== null && theirs + theirBid >= standing.target) reach += params.block;
+    }
+    const limit = expected - (params.caution - reach) * model.sd - (partnerHolds ? params.overPartner : 0);
     return lowest.level <= limit ? lowest : pass;
   };
 }
