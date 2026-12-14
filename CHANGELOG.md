@@ -11,6 +11,17 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Pinochle is bid by the match score.** The bidding side goes out first,
+  so with either side near 1500 the bid itself is worth having, and the bots
+  bid every hand alike. The hand now carries the match scores
+  (`HandState.standing`) and the bidder goes further, by a share of the
+  hand's spread (`PinochleBidParams` `goOut` 0.35 and `block` 0.35, in
+  bots/pinochleBot.ts), when making its bid would take its side out, and when
+  the other side holds, or could take at the least bid, a contract that would
+  take it out. Every level bids this way (the bidder is shared). Against the
+  same bot not shown the scores it won 52.9 % ± 1.0 of 10,000 matches
+  (`lab/bot-experiments.md`). `tests/pinochleMatchSense.test.ts` covers the
+  deal's stamp and both changes of mind over dealt hands.
 - **The polish sprint's leftovers: every phone is one screen, a short laptop's trick is readable, and Bridge
   fits there.** *Phones.* The table is one screen in every look from 320 × 568 to 430 × 740. Three height tiers
   each leaked: the smallest phones (375 × 553, an iPhone SE in Safari) scrolled, the one-screen plan now starts
