@@ -25,7 +25,9 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   two rows of big cards in the tray stood over the player's own name at 1280 × 800. An upright tablet has the
   same row in its tray; phones are as they were. The Settings dialog hangs from the top of the window off a
   phone: centred, each tab was a different height and the row of tabs moved under the pointer at every change
-  (170 px between Game and Bots at 1280 × 800). Berlin's side seats at laptop widths set a name
+  (170 px between Game and Bots at 1280 × 800). In the hand summary, a score bar that reaches below nothing
+  names one point on its axis, "0" over the bars' black line: the low end's figure ("-100") was printed beside
+  it and the two overlapped in every game (`tests/ui/fiveHundredSummary.test.tsx`). Berlin's side seats at laptop widths set a name
   of seven or eight letters a step smaller ("MUFFAG/E" and "HEPWOR/TH" broke beside the auction). The pass
   picker is its own chunk, loaded when a hand first asks for a pass (as the trump picker is), which takes
   1 KB off the main chunk. Tests: three in `e2e/mobile.spec.ts` (the bid grid's button width and its calls inside

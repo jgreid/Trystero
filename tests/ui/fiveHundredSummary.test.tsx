@@ -91,8 +91,9 @@ describe('Five Hundred hand summary', () => {
     expect(screen.queryByText(/stop at 490/)).toBeNull();
     expect(rows.sums).toEqual(['100 + 60 =', '100 - 200 =']);
     expect(rows.match).toEqual(['160', '-100']);
-    // A side below nothing: the scale reaches below it and marks nothing.
-    expect(rows.race.querySelector('.t-race-axis')!.textContent).toBe('-1000to 500');
+    // A side below nothing: the scale reaches below it and marks nothing, and only nothing (the low end's
+    // figure stood on the "0" in a narrow bar).
+    expect(rows.race.querySelector('.t-race-axis')!.textContent).toBe('0to 500');
   });
 
   it('a side that climbs back to nothing shows the sum, not a bare 0 (the playtest "reset")', () => {

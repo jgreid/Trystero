@@ -117,8 +117,11 @@ export function ScoreColumns({
     <>
       <div className="t-tally-col t-tally-grow">
         <div className={`t-tally-h t-tally-bar-h${scale.lo < 0 ? ' t-race-axis' : ''}`} aria-hidden="true">
-          <span>{scale.lo < 0 ? formatScore(scale.lo) : ''}</span>
-          {scale.lo < 0 && <span className="absolute" style={{ left: `${scale.pos(0)}%`, transform: 'translateX(-50%)' }}>0</span>}
+          {/* Below nothing, the axis names one point, nothing itself, over the bars' black line. The scale's low end
+              was printed too ("-100"), and in a bar this narrow the two stood on each other; the sums beside the bar
+              carry the figures. Far to the right it would meet the target's label, and the line stands alone. */}
+          <span />
+          {scale.lo < 0 && scale.pos(0) <= 30 && <span className="absolute" style={{ left: `${scale.pos(0)}%`, transform: 'translateX(-50%)' }}>0</span>}
           <span>{lowScoreWins ? `out at ${target}` : `to ${target}`}</span>
         </div>
         {totals.map((t, i) => (
