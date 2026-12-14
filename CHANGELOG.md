@@ -106,27 +106,62 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     line at each level and for each announcement); the all-games suites (push
     size, trajectories, catalog, e2e) take the game in.
 
-- **The cards in play are the largest thing on the table.** Asked for: "the
-  cards should be 2-4x bigger". On a 1280 × 800 window a trick card was
-  79 × 111 to 94 × 130 px (by the height the seats took): the two side seats stood either side of the trick, 240 px each,
+- **The board is a hand of cards.** Asked for: "how about the board? in
+  bridge for example", and "make it all make sense". A hand laid open on the
+  felt (Bridge's dummy, a bot declarer's cards beside a human dummy) was four
+  rows of rank chips 26 px square inside its seat. On a desktop or a tablet
+  it is cards now, lying where it lies at a table: across from the player a
+  row of four fans along the top of the felt (81 × 97 px a card on a
+  1280 × 800 window), the mirror of the player's own hand; at the left or
+  the right four columns of overlapping cards down that side (82 × 114 px,
+  sized by the felt's height so the last card stands clear of Take back),
+  each covered card showing its rank and the last of a suit its face. The
+  three seats keep their places and the trick is the same row as in every
+  other game. Tried and dropped on the
+  way: the dummy as one band under the seats whichever seat it was (three
+  stacked rows left the trick 104 px tall), and a cross of cards beside a
+  side dummy (a second arrangement of the trick for one case). Same markup
+  as before (`DummyHand` gains class names and `data-sym`); the layout is in
+  `play.css`; a phone keeps the rows of chips. Also fixed: in Berlin a bot
+  declarer's open cards were black on the seat's black. `e2e/mobile.spec.ts`:
+  at 1280 × 800 the dummy's cards are 60 px wide or more, inside the felt and
+  clear of the trick, and a card in play is 120 px tall or more; the
+  short-laptop Bridge test now makes the opening lead (it tapped once on a
+  tap-then-confirm table, so its dummy check never ran).
+- **A table of six on a tablet on its side.** At 1024 × 768 the five seats
+  across the top are about 110 px each: "Bid: 0 · 0 taken" ran over the next
+  seat, a name broke beside its seat letter, and a remark made one seat four
+  lines tall beside one of two. There (1024 to 1199 px wide, six at the table)
+  a seat is its name, with the bid over the tricks as on a phone; no seat
+  letter (the row is in seat order) and no remark. `play.css`, the last
+  block. `e2e/mobile.spec.ts`: six at Oh Hell on 1024 × 768, the seats are one
+  height, none spills, and a card in play lies under them. Looked at and left
+  alone: a phone's cards in play are already about 1.45 times its hand's
+  (73 × 107 px over 50 × 72), and the auction's bid box already spans the
+  felt at every window size measured.
+- **The cards in play are a size up from the hand, in one row under the
+  seats.** Asked for: "the cards should be 2-4x bigger", then, on seeing them
+  at 183 × 255 px beside a hand of 88 × 125, "maybe the cards are too big
+  now ... make it feel coherent with the rest of the design". On a 1280 × 800
+  window a trick card was 79 × 111 to 94 × 130 px, smaller than the hand it
+  was played from, because the two side seats stood either side of the trick
   and four cards in a cross had the third of the felt between them. On a
-  desktop or a tablet the seats are now one row across the top of the felt and
-  the trick is one row under it in the same order, the player's own card set
-  lower than the others: 183 × 255 px there (twice as wide and as tall, or more), 284 × 396 on
-  a 1080p monitor, 168 × 234 on an upright tablet (was 95 × 132), 146 × 204 on
-  a 1366 × 650 laptop (was 94 × 132), where each seat is one line and says no
-  remark. Tables of three, five and six are laid out the same way (five at a
-  table: 144 × 201, was 94 × 130). Bridge's dummy at a side seat keeps its side
-  of the felt, a size up, and the trick has the rest (119 × 165, was 62 × 86).
-  A card still arrives from its seat and a taken trick still goes to the
-  winner's (`data-to` on the resolved trick); trick labels grow with the cards.
-  Berlin's labels are ink on paper and its cards opaque, since a row of cards
-  is wider than the disc. Phones are unchanged: four cards already span a
-  phone's width. All of it is CSS in `play.css` over the cross `TrickArea`
-  still sets inline. `e2e/mobile.spec.ts`: at 1280 × 800 and 820 × 1180 in
-  three looks the four cards are 200 px (180 px) tall or more, apart, inside
-  the felt and under the seats, and the page does not scroll; the short-laptop
-  floor is raised from 90 to 140 px.
+  desktop or a tablet the seats are now one row across the top of the felt
+  and the trick is one row under it in the same order, the player's own card
+  set lower than the others, each card about a quarter larger than a card of
+  the hand whatever room the felt has (19 % of the window's height): 109 × 152
+  px there, 147 × 205 on a 1080p monitor, 115 × 159 on an upright tablet,
+  88 × 123 on a 1366 × 650 laptop, where each seat is one line and says no
+  remark. Tables of three, five and six are laid out the same way. A card
+  still arrives from its seat and a taken trick still goes to the winner's
+  (`data-to` on the resolved trick); trick labels grow with the cards. In
+  Berlin the table under the row is a red bar the felt's width where the disc
+  was, labels are ink on paper and cards opaque. Phones are unchanged: four
+  cards already span a phone's width. All of it is CSS in `play.css` over the
+  cross `TrickArea` still sets inline. `e2e/mobile.spec.ts`: at 1280 × 800 and
+  820 × 1180 in three looks the four cards are 130 px tall or more and no
+  more than a fifth of the window's height, apart, inside the felt and under
+  the seats, and the page does not scroll; the short-laptop floor is 105 px.
 - **Fixed: `npm ci` failed on main.** The 4.3.2 version commit rewrote every
   "4.3.0" in `package-lock.json`, so the lockfile asked the registry for
   `std-env` 4.3.2 and `esrecurse` 4.3.2, which do not exist, and every CI job
