@@ -412,6 +412,18 @@ const GOLDEN: Record<string, string> = {
   'ui pinochle tactician': '1acc3aa6',
   'ui pinochle random': 'ed2d5914',
   'ui pinochle saboteur': '83d1aad8',
+  // Rook (2026-12-14).
+  'fixtures rook tactician': 'b0ee91ba',
+  'fixtures rook random': '3b504157',
+  'fixtures rook saboteur+tactician': '31efc9c7',
+  'fixtures rook specialist': 'b0ee91ba',
+  'tournament rook tactician': 'ce4717bc',
+  'tournament rook random': '07ab8b84',
+  'tournament rook saboteur': 'b064aab0',
+  'tournament rook specialist': 'ce4717bc',
+  'ui rook tactician': '6d95533d',
+  'ui rook random': 'c6ec8366',
+  'ui rook saboteur': 'd97849d1',
 };
 
 // ─── Every driver gives a bid-less bot the same hook-aware default (C4) ─────

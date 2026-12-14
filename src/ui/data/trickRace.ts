@@ -71,7 +71,8 @@ export function trickRace(def: GameDef, hand: HandState, viewerSeat: SeatIndex, 
   const top = Math.max(1, ...lines.map((l) => Math.max(l.counts[l.counts.length - 1] ?? 0, l.need ?? 0)));
   const tricks = done.map((t) => {
     const card = t.plays.find((p) => p.seat === t.winner)?.card;
-    return { winner: t.winner, mine: sideOf(t.winner) === mySide, card: card ? `${rankLabel(card)}${SUIT_SYM[card.suit]}` : '' };
+    // The chart prints rank over suit: a card with no suit mark (Rook's bird) gets an empty one.
+    return { winner: t.winner, mine: sideOf(t.winner) === mySide, card: card ? `${rankLabel(card)}${SUIT_SYM[card.suit] || '\u200b'}` : '' };
   });
   return { unit: points ? 'points' : 'tricks', lines, max: top, tricks };
 }

@@ -3,36 +3,56 @@
 // MiniCard, BidBadge, scoreboard cells) renders glyphs consistently.
 
 import type { Card, Suit } from '../../core/types.js';
+import { ROOK_COLOUR } from '../../modules/rook.js';
 
-export const SUIT_SYM: Readonly<Record<Suit, string>> = {
-  hearts: '♥',
-  diamonds: '♦',
-  clubs: '♣',
-  spades: '♠',
-  wizard: '★',
-  jester: '✦',
-  joker: '★',
-};
+/**
+ * Which pack is on the table. Rook's cards are numbers in four colours and a
+ * bird, not hearts and spades: the engine deals them as the four suits and a
+ * joker (modules/rook.ts), and every label below prints them as a Rook player
+ * knows them while `face` is 'rook'.
+ *
+ * It is module state rather than an argument because some forty call sites
+ * ask this file for a suit's glyph, name or colour with nothing but the suit
+ * in hand. Each app sets it while rendering, before any card is drawn
+ * (`setPack`), and only one table is ever on screen.
+ */
+export type PackFace = 'french' | 'rook';
+let face: PackFace = 'french';
 
-export const SUIT_NAME: Readonly<Record<Suit, string>> = {
-  hearts: 'Hearts',
-  diamonds: 'Diamonds',
-  clubs: 'Clubs',
-  spades: 'Spades',
-  wizard: 'Wizard',
-  jester: 'Jester',
-  joker: 'Joker',
-};
+export const packFaceOf = (def: { readonly id: string }): PackFace => (def.id === 'rook' ? 'rook' : 'french');
+export const packFace = (): PackFace => face;
+/** Call while rendering the screen that owns the table (and in tests, to put the French pack back). */
+export function setPack(def: { readonly id: string } | null): void {
+  face = def ? packFaceOf(def) : 'french';
+}
 
-export const IS_RED: Readonly<Record<Suit, boolean>> = {
-  hearts: true,
-  diamonds: true,
-  clubs: false,
-  spades: false,
-  wizard: false,
-  jester: false,
-  joker: true,
-};
+/** One table per suit, French and Rook: `pick` reads the one in force each time it is asked. */
+function byFace<T>(french: Readonly<Record<Suit, T>>, rook: Partial<Readonly<Record<Suit, T>>>): Readonly<Record<Suit, T>> {
+  const out = {} as Record<Suit, T>;
+  for (const suit of Object.keys(french) as Suit[]) {
+    Object.defineProperty(out, suit, { enumerable: true, get: () => (face === 'rook' ? rook[suit] ?? french[suit] : french[suit]) });
+  }
+  return out;
+}
+
+/** A suit's mark beside a rank: "7♣"; at Rook the colour's initial, "14R". */
+export const SUIT_SYM: Readonly<Record<Suit, string>> = byFace(
+  { hearts: '♥', diamonds: '♦', clubs: '♣', spades: '♠', wizard: '★', jester: '✦', joker: '★' },
+  { hearts: 'R', diamonds: 'Y', clubs: 'G', spades: 'B', joker: '' },
+);
+
+/** A suit named inside a sentence: its glyph ("Must follow ♣"), or at Rook the colour's word ("Must follow green"). */
+export const suitWord = (suit: Suit): string => (face === 'rook' ? SUIT_NAME[suit].toLowerCase() : SUIT_SYM[suit]);
+
+export const SUIT_NAME: Readonly<Record<Suit, string>> = byFace(
+  { hearts: 'Hearts', diamonds: 'Diamonds', clubs: 'Clubs', spades: 'Spades', wizard: 'Wizard', jester: 'Jester', joker: 'Joker' },
+  { ...ROOK_COLOUR, joker: 'Rook' },
+);
+
+export const IS_RED: Readonly<Record<Suit, boolean>> = byFace(
+  { hearts: true, diamonds: true, clubs: false, spades: false, wizard: false, jester: false, joker: true },
+  { diamonds: false, joker: false },
+);
 
 // Four-color suit palette. The two-color scheme (IS_RED) leaves ♣ and ♠ sharing
 // a single "black" color, and on small controls (the bid panel) they blur into
@@ -41,14 +61,23 @@ export const IS_RED: Readonly<Record<Suit, boolean>> = {
 // resolve from theme variables (--t-suit-*) so they stay legible in both the
 // night and light themes; use this where suit legibility matters more than table
 // realism, and keep IS_RED for the felt cards themselves.
-export const SUIT_COLOR: Readonly<Record<Suit, string>> = {
-  hearts: 'var(--t-suit-hearts)',
-  diamonds: 'var(--t-suit-diamonds)',
-  clubs: 'var(--t-suit-clubs)',
-  spades: 'var(--t-suit-spades)',
-  wizard: 'var(--t-gold-bright)',
-  jester: 'var(--t-gold-bright)',
-  joker: 'var(--t-suit-hearts)',
+export const SUIT_COLOR: Readonly<Record<Suit, string>> = byFace(
+  {
+    hearts: 'var(--t-suit-hearts)',
+    diamonds: 'var(--t-suit-diamonds)',
+    clubs: 'var(--t-suit-clubs)',
+    spades: 'var(--t-suit-spades)',
+    wizard: 'var(--t-gold-bright)',
+    jester: 'var(--t-gold-bright)',
+    joker: 'var(--t-suit-hearts)',
+  },
+  // Red, yellow, green and black on whatever the look's ground is.
+  { diamonds: 'var(--t-gold-bright)', spades: 'var(--t-text)', joker: 'var(--t-text)' },
+);
+
+/** A Rook card's ink on its own cream face: the four colours as printed. */
+export const ROOK_INK: Readonly<Record<Suit, string>> = {
+  hearts: '#c8102e', diamonds: '#c79a00', clubs: '#1b7a3a', spades: '#111', wizard: '#111', jester: '#111', joker: '#111',
 };
 
 const RANK_LETTER: Readonly<Record<number, string>> = {
@@ -61,6 +90,7 @@ const RANK_LETTER: Readonly<Record<number, string>> = {
 export function rankLabel(card: Card): string {
   if (card.suit === 'wizard') return 'W';
   if (card.suit === 'jester') return 'J';
+  if (face === 'rook') return card.suit === 'joker' ? 'Rook' : String(card.rank);
   // A pack with two jokers (Bid Whist) ranks them 16 and 17: little and big.
   if (card.suit === 'joker') return card.rank >= 17 ? 'BJ' : card.rank === 16 ? 'LJ' : 'Jo';
   return RANK_LETTER[card.rank] ?? String(card.rank);

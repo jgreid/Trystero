@@ -21,6 +21,7 @@ export {
   pitch,
   bidWhist,
   pinochle,
+  rook,
   diminishingWhist,
   ninetyNine,
   hearts,

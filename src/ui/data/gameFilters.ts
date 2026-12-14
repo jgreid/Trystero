@@ -24,6 +24,7 @@ export const MATCH_LENGTH: Readonly<Record<GameId, MatchLength>> = {
   pitch: 'quick', //         10.6 hands × 6 = 64
   bidWhist: 'quick', //       3.2 hands × 12 = 38
   pinochle: 'quick', //       6.3 hands × 12 = 76
+  rook: 'quick', //           7.8 hands × 9 = 70
   ninetyNine: 'quick', //     6.0 hands × 12 = 72
   blackMaria: 'medium', //    5.4 hands × 17 = 91
   cutthroatWhist: 'medium', // 8.1 hands × 13 = 105

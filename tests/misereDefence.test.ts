@@ -190,8 +190,11 @@ describe('misère declarer', () => {
   it('brings home more misères than the rule of thumb on hands worth bidding, over the same deals and the same defence', () => {
     // Hands with at most three dangerous cards before the kitty: on worse
     // ones the misère is lost whatever the declarer plays (bench/five-hundred-misere.ts).
+    // The solver's edge over the rule is a few hands in a hundred, so the
+    // sample is ninety deals: thirty could not tell the two apart once the
+    // declarer's samples stopped dealing its own discards to the defenders.
     const seeds: number[] = [];
-    for (let seed = 40_100; seeds.length < 30; seed++) {
+    for (let seed = 40_100; seeds.length < 90; seed++) {
       const s = dealHand(fiveHundred, makeMatch(fiveHundred), mulberry32(seed));
       if (s.phase.kind !== 'auction') throw new Error('expected an auction');
       const second = ((s.phase.toCall + 1) % 4) as SeatIndex;
@@ -200,5 +203,5 @@ describe('misère declarer', () => {
     const rule = seeds.filter((seed) => !beaten(seed, false, true, true)).length;
     const solved = seeds.filter((seed) => !beaten(seed, false, true)).length;
     expect(solved).toBeGreaterThan(rule);
-  }, 240_000);
+  }, 600_000);
 });

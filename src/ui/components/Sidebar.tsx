@@ -67,13 +67,14 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       {/* Contract games: the contract, each side's tricks (and Bridge's vulnerability), first.
           Five Hundred and Bid Whist have an auction but no vulnerability: they get the board too.
           Pitch bids points, not tricks: its goal bar carries the race instead.
-          Pinochle bids points too, and has meld to show: a board of its own. */}
+          Pinochle bids points too, and has meld to show: a board of its own.
+          Rook bids points as well: the goal bar counts them. */}
       {gameId === 'pinochle' && (
         <Suspense fallback={null}>
           <PinochleBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} def={def} />
         </Suspense>
       )}
-      {def.auction != null && gameId !== 'pitch' && gameId !== 'pinochle' && (
+      {def.auction != null && gameId !== 'pitch' && gameId !== 'pinochle' && gameId !== 'rook' && (
         <Suspense fallback={null}>
           <ContractBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} partnerships={def.partnerships} def={def} />
         </Suspense>

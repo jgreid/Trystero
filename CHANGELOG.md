@@ -11,6 +11,68 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Rook, the twenty-first game.** Asked for with Skat and a co-op game.
+  Parker Brothers' 1906 game in its tournament form, "Kentucky Discard", as
+  pagat.com gives it: 41 cards (5 to 14 in red, yellow, green and black, and
+  the Rook Bird), nine each and five to the nest; partners bid 70 to 120 in
+  fives for the right to take the nest, lay any five cards away and then name
+  the trump colour; the bird is the highest trump and may be played to any
+  trick; fives count 5, tens and fourteens 10, the bird 20 (120 in all), and
+  the nest goes with the last trick; the bidders score what they took or lose
+  the bid, the others always score theirs; to 300 (200 and 500 offered). A
+  pass is final and the dealer is stuck at 70 when the others pass. House
+  rules, both off: the Rook is the lowest trump; the Rook follows like any
+  trump. History and sources are on the Rules tab; "Rook" is its publisher's
+  trademark (`THIRD_PARTY_NOTICES.md`), and the card faces and the bird are
+  drawn here.
+  - Engine seams, none of them asking which game is played:
+    `AuctionProtocol.kittyBeforeNaming` (the kitty is taken and the discards
+    made before the declarer names trumps; Bid Whist names first),
+    `CardRanking.freeCard` (a card that may be played whatever was led:
+    `mustFollowLeadWith` allows it, and the table memory reads no void from
+    it), `rankingFor` now sees the hand's house rules, and
+    `GameDef.suitNames` (the pack's own names for its suits, which the text
+    seat prints: `R14 G5 Bird`).
+  - Wire v15: `kitty` on both hand views, the count for everyone and the
+    cards for the declarer alone after the auction (they are its own
+    discards). This holds for Five Hundred and Bid Whist too, whose declarers
+    were sent nothing of what they laid away. The sampler (`determinize`) no
+    longer deals a declarer's discards into the other hands of its sampled
+    deals, and gives every other seat's samples the leftover cards as the
+    kitty. Rook's nest is scored as what the tricks leave of the 120, so a
+    client holding card backs there reaches the server's score.
+  - Bots (`bots/rookBot.ts`, a lazy kit): the bid from a fitted model of the
+    counters a hand takes (`bench/rook-calibrate.ts`), reading the match
+    score like the other bidding games (`goOut` / `block`: 53.1 % ± 0.8 of
+    15,000 matches against itself not shown the scores); the five cards for
+    the nest; the colour; card play that counts the counters. Bids average
+    97 and two in three are made. Arena: Tactician over Novice +0.28 ± 0.14,
+    Forecaster over Tactician +0.13 ± 0.11. Bench gate rows: a Tactician pair
+    wins 83.3 % of hands from Random, a Forecaster pair 62.5 % from
+    Tacticians. Lab (`lab/baselines/rook.json`): 7.8 hands a match, the same
+    winner on every replay of a deal 56 % of the time (Pinochle: 92 %), the
+    winner last at halfway in 32 % of matches. The tuning is in
+    `lab/bot-experiments.md`.
+  - The table: Rook's cards carry a number in their colour over a lettered
+    band of it, and the bird; colours are said in words everywhere a suit
+    glyph would stand ("Must follow green", "85 in red"); the goal bar counts
+    points toward the bid and says made or set the moment it is settled; the
+    summary shows each side's count, who took the nest and what was in it,
+    and to the bidder what they laid away. A guided first hand, the bid
+    ladder with the counters in hand, and the trump picker's own heading when
+    a colour or suit is to be named (Pinochle's read "Order it up?").
+  - Budgets: index JS 69.6 → 70.7, bot worker 39.3 → 40.5, reference worker
+    45.3 → 46.8, hand summary 11.5 → 11.7 KB gz.
+  - Tests: `tests/rook.test.ts` (the pack, the auction, the nest before the
+    naming, the bird, both house rules, scoring, the wire, the sampler, the
+    bots, whole matches), `tests/rookMatchSense.test.ts`,
+    `tests/ui/rook.test.tsx`; eleven `botTrajectory` rows added, none moved;
+    `tests/fiveHundred.test.ts` now asserts the kitty is shown to the
+    declarer alone; `tests/misereDefence.test.ts` compares the misère
+    declarer with the rule over ninety deals instead of thirty (the two are
+    a few hands in a hundred apart, and thirty could not tell them apart once
+    the declarer's samples stopped dealing out its own discards: 51 against
+    49 made of 90, 66 against 64 of 120).
 - **A decision takes the felt: Bridge's bid box fills its frame, and a pass is laid on the table.** Two leftovers
   of the screen audit. Bridge's (and Five Hundred's) bid grid on a wide table was buttons of 61 × 30 px in a
   frame it filled less than half of at 1280 × 800: the grid now takes its share of the frame's width (89 × 38

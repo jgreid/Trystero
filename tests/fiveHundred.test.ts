@@ -376,11 +376,16 @@ describe('fiveHundred: the bots bid', () => {
 });
 
 describe('fiveHundred: on the wire', () => {
-  it('never projects the kitty or the discards, and exposes no dummy after the opening lead', () => {
+  it('shows the discards to the declarer alone (wire v15), and exposes no dummy after the opening lead', () => {
     const s0 = deal(13);
     const declarer = auction(s0).toCall;
+    // During the auction nobody is sent the kitty, only that three cards lie there.
+    for (const seat of [0, 1, 2, 3] as SeatIndex[]) {
+      const view = projectHandFor(s0, seat);
+      expect(view.kitty).toEqual({ count: 3 });
+      for (const c of s0.kitty!) expect(JSON.stringify(view).includes(`"${c.id}"`)).toBe(false);
+    }
     let s = soleBid(s0, bid(6, 'hearts'));
-    const kittyIds = new Set(s0.kitty!.map((c) => c.id));
     for (let i = 0; i < 3; i++) {
       s = applyMove(fiveHundred, s, { kind: 'trumpCall', seat: declarer, call: fiveHundredDiscard(s, declarer) });
     }
@@ -388,19 +393,26 @@ describe('fiveHundred: on the wire', () => {
     s = applyMove(fiveHundred, s, { kind: 'play', seat: declarer, card: fiveHundred.legalMoves(s, declarer)[0]! });
     expect(s.exposedSeat ?? null).toBeNull();
     for (const seat of [0, 1, 2, 3] as SeatIndex[]) {
-      const view = JSON.stringify(projectHandFor(s, seat));
-      // Nobody's view names a discard, the declarer's included: they left every hand.
-      for (const id of discardIds) expect(view.includes(`"${id}"`)).toBe(false);
-      expect(JSON.parse(view)).not.toHaveProperty('kitty');
+      const view = projectHandFor(s, seat);
+      const text = JSON.stringify(view);
+      if (seat === declarer) {
+        // Its own discards: the declarer laid them away and may remember them.
+        expect(view.kitty?.cards?.map((c) => c.id)).toEqual(discardIds);
+      } else {
+        expect(view.kitty).toEqual({ count: 3 });
+        for (const id of discardIds) expect(text.includes(`"${id}"`)).toBe(false);
+      }
     }
     const spectator = projectForSpectator(s);
-    expect(spectator).not.toHaveProperty('kitty');
+    expect(spectator.kitty).toEqual({ count: 3 });
+    for (const id of discardIds) expect(JSON.stringify(spectator).includes(`"${id}"`)).toBe(false);
     expect(spectator.dummySeat).toBeNull();
-    // A seat's reconstruction carries the contract (no dummy) and no kitty.
+    // Another seat's reconstruction carries the contract (no dummy) and three card backs.
     const rebuilt = reconstructStateFromPlayerView(projectHandFor(s, S((declarer + 1) % 4)));
     expect(rebuilt.contract?.noDummy).toBe(true);
-    expect(rebuilt.kitty).toBeUndefined();
-    expect(kittyIds.size).toBe(3);
+    expect(rebuilt.kitty).toHaveLength(3);
+    expect(rebuilt.kitty!.every((c) => c.id.startsWith('__placeholder'))).toBe(true);
+    expect(reconstructStateFromPlayerView(projectHandFor(s, declarer)).kitty!.map((c) => c.id)).toEqual(discardIds);
   });
 
   it('the schema accepts a joker play and bids to 10; the server, not the schema, rejects 11', () => {

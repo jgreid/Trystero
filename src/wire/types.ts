@@ -114,8 +114,11 @@ export interface Vulnerability {
  *       `welcome` and `state`, a second `welcome` when a chair changes, and
  *       the `seating-closed` / `table-not-full` errors. A table two people
  *       share waits for `start`, which a v13 client cannot send: it reloads.
+ *   v15: Rook: a new game id, and `kitty` on the hand views (how many cards
+ *       lie in the kitty; the cards themselves only for the declarer who
+ *       laid them away). A v14 client does not know the game, so it reloads.
  */
-export const WIRE_VERSION = 14 as const;
+export const WIRE_VERSION = 15 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -282,6 +285,12 @@ export interface PlayerView {
   readonly passesToMe?: readonly IncomingPass[];
   /** What every seat laid down before the first lead (Pinochle's meld, wire v13); public. */
   readonly melds?: SeatTuple<MeldShow>;
+  /**
+   * The kitty (Five Hundred, Bid Whist, Rook's nest): how many cards lie in
+   * it, and the cards for the one viewer who may see them: the declarer, once
+   * it has taken the kitty (they are its own discards).
+   */
+  readonly kitty?: { readonly count: number; readonly cards?: readonly Card[] };
 
   readonly phase: ProjectedPhase;
 }
@@ -319,6 +328,12 @@ export interface SpectatorView {
   readonly standing?: MatchStanding;
   /** What every seat laid down before the first lead (Pinochle's meld, wire v13); public. */
   readonly melds?: SeatTuple<MeldShow>;
+  /**
+   * The kitty (Five Hundred, Bid Whist, Rook's nest): how many cards lie in
+   * it, and the cards for the one viewer who may see them: the declarer, once
+   * it has taken the kitty (they are its own discards).
+   */
+  readonly kitty?: { readonly count: number; readonly cards?: readonly Card[] };
   /** Bid-by-discard: whose bids are still secret; `bids` and `discards` are null for those seats. */
   readonly hiddenBids?: SeatTuple<boolean>;
   readonly discards?: SeatTuple<readonly Card[] | null>;

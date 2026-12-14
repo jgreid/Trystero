@@ -15,6 +15,7 @@ import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { contractTricks, controllerOf, playingSeats, teamOf } from '../../core/types.js';
 import { PITCH_PARTNERS, SMUDGE, pitchBidLabel, pitchPoints } from '../../modules/pitch.js';
 import { TRICK_POINTS, sideMeld, trickPoints } from '../../modules/pinochle.js';
+import { MAX_BID as ROOK_TOTAL, countersIn, rookPoints } from '../../modules/rook.js';
 import { penaltySpadesOut, penaltyStats } from './penalties.js';
 
 const SUIT_GLYPH: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
@@ -229,6 +230,23 @@ export function goalLine(input: GoalInput): GoalLine {
     }
     const glyph = hand.trump.suit ? SUIT_GLYPH[hand.trump.suit] : undefined;
     if (glyph) details.unshift(`Trump ${glyph}`);
+  } else if (contract !== null && gameId === 'rook') {
+    // Rook: the bid is in points, counted as the tricks come in; the nest goes with the last one.
+    const bidders = teamOf(def.partnerships!, contract.declarer);
+    const ours = bidders === teamOf(def.partnerships!, viewerSeat);
+    const by = `${def.auction?.contractLabel?.(contract) ?? String(contract.level)} by ${nameOf(contract.declarer)}`;
+    if (hand.phase.kind === 'trumpSelection') {
+      const mine = contract.declarer === viewerSeat;
+      title = hand.phase.awaitingDiscard ? `${by} · ${mine ? 'lay five cards away' : 'taking the nest'}` : `${by} · ${mine ? 'name trumps' : 'naming trumps'}`;
+    } else {
+      const pts = rookPoints(hand);
+      const have = pts[bidders];
+      const theirs = pts[bidders === 0 ? 1 : 0];
+      title = `${by} · ${ours ? 'you have' : 'they have'} ${have} of ${contract.level}`;
+      details.push(`${ours ? 'Their' : 'Your'} side ${theirs}`);
+      if (have >= contract.level) moment = ours ? { text: 'Made it', good: true } : { text: 'They made it', good: false };
+      else if (theirs > ROOK_TOTAL - contract.level) moment = ours ? { text: 'Set', good: false } : { text: 'Set it!', good: true };
+    }
   } else if (contract !== null) {
     // Bridge, Duplicate Bridge (IMPs), Five Hundred.
     const { need, toSet } = contractTricks(def, contract);
@@ -361,6 +379,7 @@ export function seatStat(input: GoalInput, seat: SeatIndex): string {
   if (hand.seatsInPlay !== undefined && !hand.seatsInPlay[seat]) return 'out';
   if (gameId === 'hearts') return plural(heartsPoints(hand.wonCards[seat] ?? []), 'pt');
   if (gameId === 'blackMaria') return plural(penaltyStats(input.def, hand, seat).points, 'pt');
+  if (gameId === 'rook') return hand.contract ? plural(countersIn(hand.wonCards[seat] ?? []), 'pt') : '';
   if (gameId === 'pinochle') {
     const m = hand.melds?.[seat];
     return m ? `meld ${m.points}` : hand.contract?.declarer === seat ? `bid ${hand.contract.level}` : '';

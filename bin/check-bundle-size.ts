@@ -51,7 +51,10 @@ const BUDGETS: readonly Budget[] = [
   // 2026-12-13: the game list steps its size down until the screen holds it (GameLibrary; first paint by nature): 69.2.
   // 2026-12-14: tempo, the third dial (bots/tempo.ts, read by the Forecaster's card search, which rides in the
   // registry): 69.14 -> 69.51, budget 69.6. The way back down is unchanged: load the registry's bots with their kits.
-  { pattern: /^index-.*\.js$/, maxKbGz: 69.6, description: 'Main entry chunk (app code)' },
+  // 2026-12-14: Rook, the twenty-first game: its def and rules module ride in the registry like every game's
+  // (~0.6 KB), and its pack has its own face (colours in words, numbers, the bird: cardLabels.ts, PlayingCard):
+  // 69.6 -> 70.6, budget 70.7.
+  { pattern: /^index-.*\.js$/, maxKbGz: 70.7, description: 'Main entry chunk (app code)' },
   // The hand summary and every game's score breakdown: first needed when a
   // hand ends, fetched while the first hand is played. ~6.2 KB gz when it was
   // split out of the main chunk (2026-12-07); it grows a little with each game.
@@ -63,7 +66,8 @@ const BUDGETS: readonly Budget[] = [
   // it is not a chunk of its own.
   // 11.26 with the match's end said from the player's chair (the record line,
   // the hands a match took, the chime) on 2026-12-12: 11.5.
-  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 11.5, description: 'Hand summary + score breakdowns (lazy)' },
+  // 11.61 with Rook's breakdown and the bidder's "laid away" line (2026-12-14): 11.7.
+  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 11.7, description: 'Hand summary + score breakdowns (lazy)' },
   // ~5.0 KB gz in CI; a deployed build inlines VITE_LOBBY_URL and keeps the
   // network tab's deployed branch, which put it 0.01 KB over a 5 KB budget and
   // failed the deploy of 2026-12-05. Budget what the deploy builds.
@@ -107,7 +111,8 @@ const BUDGETS: readonly Budget[] = [
   // 36.9 on main, 38.2 with the planned moon, the shooter's defence and the
   // jack of diamonds (bots/moon.ts, bots/prize.ts, 2026-12-12): 37 → 39.
   // 2026-12-14: 38.95 on main, 39.25 with tempo (bots/tempo.ts): 39 → 39.3.
-  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 39.3, description: 'Bot Web Worker' },
+  // 39.3 on main, 40.3 with Rook (the def, its rules module and rules text): 39.3 → 40.5.
+  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 40.5, description: 'Bot Web Worker' },
   // The reference-table worker (Bridge's "other table" and field): the same
   // engine, games and bots as the bot worker, so it grows with it. ~25.7 KB gz
   // with the bot kits split out (31.7 before). 31.4 after the canonical-rules
@@ -119,7 +124,8 @@ const BUDGETS: readonly Budget[] = [
   // 37.7 on main before Pinochle, 40.9 with it: budget 40 → 43 (2026-12-09).
   // 42.9 on main, 44.1 with the same Hearts bot code (2026-12-12): 43 → 45.
   // 2026-12-14: 44.76 on main, 45.06 with tempo (bots/tempo.ts): 45 → 45.3.
-  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 45.3, description: 'Reference-table Web Worker' },
+  // 45.3 on main, 46.6 with Rook: 45.3 → 46.8.
+  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 46.8, description: 'Reference-table Web Worker' },
   // A game's bot kit (bots/botKits.ts): Bridge's bidder ~4.1 KB gz, Five
   // Hundred's ~1.9, Ninety-Nine's bid-by-discard ~2.1 (2026-12-05). Each is
   // emitted once per bundle that runs bots (main thread and both workers).
@@ -134,7 +140,7 @@ const BUDGETS: readonly Budget[] = [
   // to the three level, bids over interference with 1NT, the opener's calls
   // in competition) and their explanations add ~3.4 KB: 18 -> 22.
   { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 22, description: "Bridge's bot kit: bidder + explanations + simulation (lazy)" },
-  { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot|bidWhistBot|pinochleBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
+  { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot|bidWhistBot|pinochleBot|rookBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
   // 8.0 KB before the clarity pass of 2026-12-08, 8.5 after (a larger type
   // scale, the hand sized to one row, the dock sticky at every width): 9.
   // 9.4 after the big-cards pass of 2026-12-09 (the hand full width, type

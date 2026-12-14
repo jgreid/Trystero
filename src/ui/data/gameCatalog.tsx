@@ -22,6 +22,7 @@ import {
   pitch,
   bidWhist,
   pinochle,
+  rook,
   ohHell,
   romanianWhist,
   contractWhist,
@@ -582,6 +583,40 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       },
     ],
   },
+  rook: {
+    id: 'rook',
+    def: rook,
+    era: '1900s',
+    tagline: 'No kings, no queens: four colours and one bird.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Rook')} is the pack Parker Brothers printed in 1906 for homes
+        that would not have playing cards in them: numbers in four colours,
+        and one Rook. Bid for the {emphasis('nest')}, name your colour, and
+        take the cards that count: fives, tens, fourteens and the bird.
+        {' '}{italic('The last trick takes whatever the bidder buried.')}
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Seats (S, N) partner against (W, E). 41 cards: 5 to 14 in red, yellow, green and black, and the Rook. Nine each and five face down in the nest.' },
+      {
+        num: '02',
+        text: 'Bid a number from 70 to 120, in fives, or pass for good: the points your side will take. If three pass, the dealer is stuck with 70.',
+      },
+      {
+        num: '03',
+        text: 'The high bidder picks up the nest, lays any five cards away, and then names the trump colour. The player on the dealer’s left leads.',
+      },
+      {
+        num: '04',
+        text: 'Follow the colour led if you can. The Rook is the highest trump, and it alone may be played to any trick, even when you could follow.',
+      },
+      {
+        num: '05',
+        text: 'Each 5 counts 5, each 10 and 14 counts 10, the Rook 20: 120 a hand. The last trick takes the five laid away. Reach your bid and score what you took; miss and lose the bid. The other side always scores its own. First side to 300.',
+      },
+    ],
+  },
 };
 
 /**
@@ -612,6 +647,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'pitch',
   'bidWhist',
   'pinochle',
+  'rook',
 ] as const;
 
 /**
@@ -643,4 +679,5 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   pitch: 'tricks',
   bidWhist: 'tricks',
   pinochle: 'tricks',
+  rook: 'tricks',
 };
