@@ -71,6 +71,7 @@ export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
     ...(state.blind !== undefined ? { blind: state.blind } : {}),
     ...(state.standing !== undefined ? { standing: state.standing } : {}),
     ...(state.melds !== undefined ? { melds: state.melds } : {}),
+    ...kittyFor(state, seat),
     ...secretBidFields(state, seat),
     dummySeat,
     dummyHand,
@@ -105,6 +106,17 @@ function secretBidFields(
     discards: mapSeats(discards, (d, s) => (d !== null && bidVisible(state, s, viewer) ? d : null)),
     premium: state.premium ?? null,
   };
+}
+
+/**
+ * The kitty: how many cards lie in it is public. The cards themselves are
+ * shown only to the declarer, once it has taken the kitty: they are then its
+ * own discards. Nobody else is ever sent them.
+ */
+function kittyFor(state: HandState, viewer: SeatIndex | null): Pick<PlayerView, 'kitty'> | Record<never, never> {
+  if (state.kitty === undefined) return {};
+  const shown = viewer !== null && state.phase.kind !== 'auction' && state.contract?.declarer === viewer;
+  return { kitty: { count: state.kitty.length, ...(shown ? { cards: state.kitty } : {}) } };
 }
 
 /** The seat's own completed pass (C9), copied field by field; never another seat's. */
@@ -151,6 +163,7 @@ export function projectForSpectator(state: HandState): SpectatorView {
     ...(state.blind !== undefined ? { blind: state.blind } : {}),
     ...(state.standing !== undefined ? { standing: state.standing } : {}),
     ...(state.melds !== undefined ? { melds: state.melds } : {}),
+    ...kittyFor(state, null),
     ...secretBidFields(state, null),
     dummySeat,
     dummyHand,

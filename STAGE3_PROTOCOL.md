@@ -86,7 +86,7 @@ rooms for local `wrangler dev`; a deployment never sets it.
 
 ## Versioning
 
-`WIRE_VERSION = 14`. Both parties exchange it in the first message of a
+`WIRE_VERSION = 15`. Both parties exchange it in the first message of a
 session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
 `ServerWelcome`). Mismatch → the server answers `error wire-version-mismatch`
 (both `WsServer` and the Worker, which then closes `1003`), and the browser
@@ -194,6 +194,14 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   Also in v14, tables of three to six: a room may be created at another
   size (`seats`, below), where a seat index runs to 5 and the per-seat
   tuples are as long as the table.
+- **v15** — Rook: the `rook` game id, and `kitty` on both hand views in any
+  game that sets cards aside (Rook's nest, Five Hundred's and Bid Whist's
+  kitty): `{ count }` for everyone, and `cards` as well for the declarer
+  alone once the auction is over, when the cards lying there are its own
+  discards. No other seat and no spectator is ever sent them, during the
+  hand or after it; a client that lacks them holds card backs, and Rook's
+  nest is scored as what the tricks leave of the 120 so every client reaches
+  the server's score. A v14 client does not know the game: no shim, it reloads.
 
 ## Schema validation
 

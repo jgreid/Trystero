@@ -22,6 +22,11 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - **Pinochle:** the double-deck game (80 cards, twenty each, bids from 500)
   and three-handed Auction Pinochle with a widow; "pass with help" and other
   bidding conventions; throwing in a hand that could still make.
+- **Rook:** the game with the 1s (Kentucky Rook: 45 cards, the 1 high and
+  worth 15, 180 points, bids from 100, to 500) and the full 57-card pack,
+  which need a pack chosen by house rule; Call Partner for four or five; the
+  redeal a hand with no counters may ask for (`applyMove` has no PRNG); the
+  table rule that no counters go in the nest.
 - **Pitch:** the off-jack and jokers (ten-point Pitch), cutthroat for three.
 - **Black Maria:** a match counted in deals, as the books end it, rather than
   to a score.
@@ -72,7 +77,14 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   the solver was tried and gained nothing (`lab/bot-experiments.md`).
 - **Pitch's novice bidder** calls Smudge one time in five. (The bidding
   games' bots all read the match score now: Five Hundred `matchSwing`, Bid
-  Whist and Pinochle `goOut` / `block`, Pitch's Smudge.)
+  Whist, Pinochle and Rook `goOut` / `block`, Pitch's Smudge.)
+- **Rook's bots** bid past what their fitted model expects (the best setting
+  found makes 62 % of its bids): the model is fitted on hands made to bid and
+  reads a real auction's winner about 15 points low, so the bar carries the
+  correction. A model fitted on auction winners is the next step. They read
+  nothing from a partner's bid, the Forecaster searches only the card play
+  (not the five cards laid away), and the Tactician's defence is the weaker
+  half of its play (the Forecaster pair wins 62.5 % of hands from it).
 - **Pinochle's bots bid on their own hand alone.** They read nothing from a
   partner's bid and send no signal with their own, and the Forecaster searches
   only the card play: it wins the same hands as the Tactician by a few more

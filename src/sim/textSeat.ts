@@ -81,14 +81,35 @@ const SUIT_SYM: Readonly<Record<string, string>> = { clubs: 'â™£', diamonds: 'â™
 const SUIT_LETTER: Readonly<Record<string, string>> = { clubs: 'c', diamonds: 'd', hearts: 'h', spades: 's' };
 const RANK: Readonly<Record<number, string>> = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
 
+/**
+ * The pack's own names for its suits (`GameDef.suitNames`: Rook's four
+ * colours), set from the game by every entry point that is given one, so
+ * the label helpers need no game passed down to them.
+ */
+let pack: Readonly<Record<string, string>> | null = null;
+const usePack = (def: GameDef): void => {
+  pack = def.suitNames ?? null;
+};
+const suitWord = (suit: string): string => pack?.[suit]?.toLowerCase() ?? suit;
+
 export function cardText(c: Card): string {
   if (c.suit === 'wizard') return 'Wizard';
   if (c.suit === 'jester') return 'Jester';
+  // One joker is the Joker (Rook's is the bird, so called here: "Rook" is the game on every header line);
+  // of two, the little and the big.
+  if (c.suit === 'joker') return pack ? 'Bird' : c.rank === 16 ? 'LittleJoker' : c.rank === 17 ? 'BigJoker' : 'Joker';
+  // A pack of colours prints the colour's initial before the number: R14, G5.
+  if (pack) return `${pack[c.suit]?.[0] ?? '?'}${c.rank}`;
   return `${RANK[c.rank] ?? String(c.rank)}${SUIT_SYM[c.suit]}`;
 }
 
 function cardKeys(c: Card): string[] {
   if (c.suit === 'wizard' || c.suit === 'jester') return [c.id.toLowerCase(), c.suit];
+  if (c.suit === 'joker') return [c.id.toLowerCase(), cardText(c).toLowerCase(), ...(pack ? ['rook'] : ['joker'])];
+  if (pack) {
+    const word = suitWord(c.suit);
+    return [`${word[0]}${c.rank}`, `${c.rank}${word[0]}`, `${word} ${c.rank}`, `${word}${c.rank}`, c.id.toLowerCase()];
+  }
   const r = (RANK[c.rank] ?? String(c.rank)).toLowerCase();
   const keys = [`${r}${SUIT_LETTER[c.suit]}`, `${r}${SUIT_SYM[c.suit]}`, c.id.toLowerCase()];
   if (c.rank === 10) keys.push(`t${SUIT_LETTER[c.suit]}`);
@@ -126,7 +147,7 @@ function trumpCallText(c: TrumpCall): string {
     case 'orderUp':
       return 'Order up';
     case 'name':
-      return `Name ${c.suit} trump`;
+      return `Name ${suitWord(c.suit)} trump`;
     case 'discard':
       return `Discard ${cardText(c.card)}`;
     case 'direction':
@@ -182,6 +203,7 @@ function decisionOf(def: GameDef, state: HandState): { seat: SeatIndex; controll
 
 /** True when the text player must decide (and not a bot). */
 export function awaitingYou(def: GameDef, s: TextSession): boolean {
+  usePack(def);
   const d = decisionOf(def, s.hand);
   return d !== null && d.controller === s.you;
 }
@@ -191,6 +213,7 @@ export function awaitingYou(def: GameDef, s: TextSession): boolean {
  * enumerated (a choice of k cards); `parseInput` takes the cards by name.
  */
 export function textOptions(def: GameDef, state: HandState): readonly TextOption[] {
+  usePack(def);
   const d = decisionOf(def, state);
   if (!d) return [];
   const seat = d.seat;
@@ -246,7 +269,7 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
           call.kind === 'discard'
             ? cardKeys(call.card).map((k) => `discard ${k}`)
             : call.kind === 'name'
-              ? [`name ${call.suit}`, `name ${SUIT_LETTER[call.suit]}`]
+              ? [`name ${call.suit}`, `name ${SUIT_LETTER[call.suit]}`, ...(pack ? [`name ${suitWord(call.suit)}`, `name ${suitWord(call.suit)[0]}`, suitWord(call.suit)] : [])]
               : call.kind === 'orderUp'
                 ? ['order up', 'orderup', 'order']
                 : ['pass', 'p'],
@@ -260,6 +283,7 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
 
 /** Parse the text player's input into a legal move, or explain why not. */
 export function parseInput(def: GameDef, state: HandState, input: string): { ok: true; move: Move } | { ok: false; error: string } {
+  usePack(def);
   const d = decisionOf(def, state);
   if (!d) return { ok: false, error: 'The hand is over; nobody moves now.' };
   const text = input.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -365,6 +389,7 @@ function explainPlay(bot: BotStrategy, seat: SeatIndex, card: Card): string | nu
 
 /** The hand's story in a few lines: tricks taken, bids met, scores. */
 export function handSummary(def: GameDef, state: HandState, you: SeatIndex): string[] {
+  usePack(def);
   const P = playersOf(def);
   if (state.phase.kind !== 'scoring') return [];
   const tricks = SEATS.map((s) => state.completedTricks.filter((t) => t.winner === s).length);
@@ -387,6 +412,7 @@ export function newSession(
   lookup: BotLookup,
   explain = false,
 ): TextSession {
+  usePack(def);
   const match = makeMatch(def, opts.targetScore !== undefined ? { targetScore: opts.targetScore } : undefined);
   const hand = dealHand(def, match, mulberry32(dealSeedOf(opts.seed, 0)));
   const s: TextSession = {
@@ -412,6 +438,7 @@ export function step(
   lookup: BotLookup,
   explain = false,
 ): { ok: true; session: TextSession } | { ok: false; error: string } {
+  usePack(def);
   if (s.hand.phase.kind === 'scoring') return { ok: false, error: 'The hand is over: use "next" to deal the next one.' };
   if (!awaitingYou(def, s)) return { ok: false, error: 'It is not your turn.' };
   const parsed = parseInput(def, s.hand, input);
@@ -428,6 +455,7 @@ export function step(
 
 /** After a scored hand: fold it into the match and deal the next (unless the match is won). */
 export function nextHand(def: GameDef, s: TextSession, lookup: BotLookup, explain = false): TextSession {
+  usePack(def);
   const P = playersOf(def);
   if (s.hand.phase.kind !== 'scoring') return s;
   const match = finalizeHand(def, s.hand, s.match);
@@ -464,6 +492,7 @@ function tricksLine(def: GameDef, tricks: readonly number[], you: SeatIndex): st
 
 /** The table as the text player sees it, the events since the last prompt, and what they can do. */
 export function render(def: GameDef, s: TextSession): string {
+  usePack(def);
   const P = playersOf(def);
   const v = projectHandFor(s.hand, s.you);
   const out: string[] = [];
@@ -484,7 +513,7 @@ export function render(def: GameDef, s: TextSession): string {
     }
   }
   const trumpBits: string[] = [];
-  if (v.trump.suit) trumpBits.push(`trump ${v.trump.suit}`);
+  if (v.trump.suit) trumpBits.push(`trump ${suitWord(v.trump.suit)}`);
   if (v.trump.flippedCard) trumpBits.push(`turned card ${cardText(v.trump.flippedCard)}`);
   if (v.contract) trumpBits.push(`${def.auction?.bidLabel ? 'bid' : 'contract'} ${contractWords(def, v.contract) ?? callText({ kind: 'bid', level: v.contract.level, strain: v.contract.strain }, def.auction?.bidLabel)} by ${seatName(v.contract.declarer, s.you, P)}`);
   if (v.maker !== undefined && v.maker !== null) trumpBits.push(`maker ${seatName(v.maker, s.you, P)}`);

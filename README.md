@@ -2,7 +2,7 @@
 
 > *"It's the only thing they leave us, the right to imagine."* — Pynchon, *The Crying of Lot 49*
 
-A cardroom for trick-taking games. Twenty games, from Whist (1742) to
+A cardroom for trick-taking games. Twenty-one games, from Whist (1742) to
 Contract Bridge, playable in the browser against bots of several strengths or
 with friends over an invite link. Underneath is a platform: a TypeScript engine
 that knows nothing about any particular game, a React UI, a server-authoritative
@@ -32,6 +32,7 @@ characters and the muted post horn is the logo.
 | Pitch (Setback) | 4, partners | Six cards, four points, one brave bid. |
 | Bid Whist | 4, partners | Uptown, downtown, or no trump at all. |
 | Pinochle | 4, partners | Count your meld, then go and earn the rest. |
+| Rook | 4, partners | No kings, no queens: four colours and one bird. |
 | Ninety-Nine | 3 | Your discard is your bid. |
 | Contract Bridge | 4, partners | The auction, the dummy, the contract. |
 | Duplicate Bridge (IMPs) | 4, partners | Every board scored in IMPs against a field of nine bot tables. |
@@ -119,6 +120,8 @@ src/
 │   │                     (dead jokers at no trump), the one-round auction, books with the kitty as the first
 │   ├── pinochle.ts     — Pinochle's pieces: the doubled 48-card pack (ten next below the ace), the auction in
 │   │                     points, the meld table, the two-turn exchange, the count of the tricks, the scoring
+│   ├── rook.ts         — Rook's pieces: the 41-card pack with the Rook Bird (highest trump, playable to any
+│   │                     trick: `CardRanking.freeCard`), the 70–120 auction, the counters, the nest's scoring
 │   ├── pitch.ts        — Pitch's pieces: the one-round auction (dealer's steal, stuck dealer), the four
 │   │                     points (High, Low, Jack, Game), set-back scoring, going out only on a made bid
 │   ├── scoring.ts      — composable scoring stages (trickCount, ohHellBidPayoff, bridge*, spades*, euchre*, …)
@@ -167,9 +170,11 @@ src/
 │   ├── bidWhist.ts     — Bid Whist: bid 3 to 7 uptown, downtown or no trump, name trump, take a kitty of six;
 │   │                     a per-hand ranking (`rankingFor`); house rules: no threes, downtown over uptown,
 │   │                     defenders score
-│   └── pinochle.ts     — Pinochle: bid from 250, name trumps, exchange four cards with partner, show meld
+│   ├── pinochle.ts     — Pinochle: bid from 250, name trumps, exchange four cards with partner, show meld
 │                         (`GameDef.meld`), follow / head / trump; house rules: no passing, only trumps
-│                         must be beaten, the 11-10-4-3-2 count
+│   │                     must be beaten, the 11-10-4-3-2 count
+│   └── rook.ts         — Rook (Kentucky Discard): bid 70 to 120, take the nest and lay five away, then name the
+│                         trump colour (`kittyBeforeNaming`); house rules: the Rook low, the Rook follows
 ├── bots/                — six general strategies + Bridge-specific engines
 │   ├── index.ts         — BOTS registry
 │   ├── types.ts         — BotStrategy / BotContext
@@ -207,6 +212,8 @@ src/
 │   │                      suit or direction to name, and the six discards
 │   ├── pinochleBot.ts   — Pinochle: the bid from a fitted model of meld plus trick points
 │   │                      (bench/pinochle-calibrate.ts), the suit to name, the four cards to pass, card play
+│   ├── rookBot.ts       — Rook: the bid from a fitted model of the counters a hand takes
+│   │                      (bench/rook-calibrate.ts), the five cards for the nest, the colour, card play
 │   ├── pitchBot.ts      — Pitch: the bid from an estimate of the four points, and card play for the points
 │   ├── bridgeBidder.ts  — constructive Standard-American auction bidding (five-card majors, Rule of 20,
 │   │                      Losing-Trick Count raises, Jacoby 2NT, splinters, Blackwood, a slam

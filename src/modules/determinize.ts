@@ -90,6 +90,13 @@ export function determinize(
   state.discards?.forEach((d, s) => {
     if (d && (s === perspective || !secret?.[s])) d.forEach((c) => known.add(c.id));
   });
+  // A kitty (Five Hundred, Bid Whist, Rook): once the declarer has taken it,
+  // the cards lying there are the declarer's own discards, known to that seat
+  // and to nobody else. For every other perspective, and for everyone during
+  // the auction, they are unseen cards like any other: the sample's leftover.
+  const kittyKnown =
+    state.kitty !== undefined && state.phase.kind !== 'auction' && state.contract?.declarer === perspective;
+  if (kittyKnown) state.kitty!.forEach((c) => known.add(c.id));
   // Flipped trump indicator. The card is public, so it never goes into the
   // unknown pool (it is added to `known` below). Where it lives depends on the
   // game:
@@ -312,5 +319,9 @@ export function determinize(
     return { ...state, hands: newHands, discards, bids };
   }
 
+  // The kitty a perspective cannot see is whatever the sample left undealt.
+  if (state.kitty !== undefined && !kittyKnown && deal) {
+    return { ...state, hands: newHands, kitty: deal.left.slice(0, state.kitty.length) };
+  }
   return { ...state, hands: newHands };
 }

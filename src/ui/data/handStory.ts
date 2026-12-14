@@ -99,6 +99,17 @@ export function handStory(input: StoryInput): string | null {
       : `${who} bid ${contract.level} and ${who === 'You' ? 'were' : 'was'} set, ${contract.level - sum} short.`;
   }
 
+  // Rook: the bid against the counters taken.
+  if (contract !== null && gameId === 'rook') {
+    const b = hand.phase.kind === 'scoring' ? (hand.phase.result.breakdown[contract.declarer] as { made?: boolean; counters?: number } | undefined) : undefined;
+    if (!b) return null;
+    const who = name(contract.declarer);
+    const took = b.counters ?? 0;
+    return b.made
+      ? `${who} bid ${contract.level} and made it with ${took}.`
+      : `${who} bid ${contract.level} and ${who === 'You' ? 'were' : 'was'} set, ${contract.level - took} short.`;
+  }
+
   // Contract games: the trick that made or set it.
   if (contract !== null) {
     const { need, toSet } = contractTricks(def, contract);

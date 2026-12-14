@@ -11,7 +11,7 @@ import type { Card, HandState, SeatIndex, StandardSuit, TrumpCall } from '../../
 import { STANDARD_SUITS } from '../../core/types.js';
 import { legalTrumpCalls, sameTrumpCall } from '../../modules/trumpSelection.js';
 import { PlayingCard } from './PlayingCard.js';
-import { IS_RED, SUIT_COLOR, SUIT_NAME, SUIT_SYM, rankLabel, sortHandForDisplay } from '../data/cardLabels.js';
+import { IS_RED, SUIT_COLOR, SUIT_NAME, SUIT_SYM, packFace, rankLabel, sortHandForDisplay } from '../data/cardLabels.js';
 
 interface TrumpPickerProps {
   readonly state: HandState;
@@ -70,10 +70,14 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
     ? phase.discards !== undefined
       ? `Discard ${phase.discards} more`
       : 'Discard one'
+    : naming
+      ? (label ?? 'Name trump')
     : phase.round === 1
       ? (label ?? 'Order it up?')
       : (label ?? 'Name trump');
 
+  // Rook's colours are named in words: a lone initial is not a suit glyph.
+  const rook = packFace() === 'rook';
   const cardText = (c: Card) => `${rankLabel(c)}${SUIT_SYM[c.suit]}`;
   const cardColor = (c: Card) => (IS_RED[c.suit] ? 'var(--t-red)' : SUIT_COLOR[c.suit]);
 
@@ -180,9 +184,9 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
                   onClick={() => onCall(call)}
                   aria-label={`Name ${SUIT_NAME[suit]}${enabled ? '' : ' (not available)'}`}
                   className={btn(enabled)}
-                  style={{ ...btnStyle(enabled, IS_RED[suit] ? 'var(--t-red)' : SUIT_COLOR[suit]), fontSize: '2.2rem', minWidth: '4rem', height: '4rem' }}
+                  style={{ ...btnStyle(enabled, IS_RED[suit] ? 'var(--t-red)' : SUIT_COLOR[suit]), ...(rook ? { fontSize: '1.4rem', minWidth: '6.5rem' } : { fontSize: '2.2rem', minWidth: '4rem' }), height: '4rem' }}
                 >
-                  {SUIT_SYM[suit]}
+                  {rook ? SUIT_NAME[suit] : SUIT_SYM[suit]}
                 </button>
               );
             })}

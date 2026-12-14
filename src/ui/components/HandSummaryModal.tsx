@@ -15,6 +15,7 @@ import { handRow } from './HandSummaryModal/handRow.js';
 import { PitchBreakdown } from './HandSummaryModal/PitchBreakdown.js';
 import { BidWhistBreakdown } from './HandSummaryModal/BidWhistBreakdown.js';
 import { PinochleBreakdown } from './HandSummaryModal/PinochleBreakdown.js';
+import { RookBreakdown } from './HandSummaryModal/RookBreakdown.js';
 import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
 import { HandRecap } from './HandSummaryModal/HandRecap.js';
 import { HandPicture, hasRace } from './HandSummaryModal/HandPicture.js';
@@ -171,6 +172,7 @@ export function HandSummaryModal({
         {gameId === 'pitch' && <PitchBreakdown result={result} playerNames={playerNames} />}
         {gameId === 'bidWhist' && <BidWhistBreakdown result={result} playerNames={playerNames} />}
         {gameId === 'pinochle' && <PinochleBreakdown result={result} playerNames={playerNames} />}
+        {gameId === 'rook' && <RookBreakdown result={result} playerNames={playerNames} />}
 
         {/* The race bars say what the hand added and the new total ("0 + 13 = 13"); the rows repeat them only where there are no bars. */}
         {!hasRace(def, match) && gameId !== 'fiveHundred' && <ScoreRow label="hand" values={seats.map((s) => handRow(gameId, result, match)[s]!)} highlight />}
@@ -194,7 +196,7 @@ export function HandSummaryModal({
 
         </div>
 
-        {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length as 3 | 4 | 5 | 6} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' ? { declarerWord: 'bidder' } : {})} />}
+        {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length as 3 | 4 | 5 | 6} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' || gameId === 'rook' ? { declarerWord: 'bidder' } : {})} nest={gameId === 'rook'} />}
         </div>
 
         {/* The way on stays in reach when a long summary scrolls. */}
