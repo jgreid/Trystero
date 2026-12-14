@@ -33,6 +33,17 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   clear of the trick, and a card in play is 120 px tall or more; the
   short-laptop Bridge test now makes the opening lead (it tapped once on a
   tap-then-confirm table, so its dummy check never ran).
+- **A table of six on a tablet on its side.** At 1024 × 768 the five seats
+  across the top are about 110 px each: "Bid: 0 · 0 taken" ran over the next
+  seat, a name broke beside its seat letter, and a remark made one seat four
+  lines tall beside one of two. There (1024 to 1199 px wide, six at the table)
+  a seat is its name, with the bid over the tricks as on a phone; no seat
+  letter (the row is in seat order) and no remark. `play.css`, the last
+  block. `e2e/mobile.spec.ts`: six at Oh Hell on 1024 × 768, the seats are one
+  height, none spills, and a card in play lies under them. Looked at and left
+  alone: a phone's cards in play are already about 1.45 times its hand's
+  (73 × 107 px over 50 × 72), and the auction's bid box already spans the
+  felt at every window size measured.
 - **The cards in play are a size up from the hand, in one row under the
   seats.** Asked for: "the cards should be 2-4x bigger", then, on seeing them
   at 183 × 255 px beside a hand of 88 × 125, "maybe the cards are too big

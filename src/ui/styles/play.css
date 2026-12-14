@@ -577,3 +577,15 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   .t-felt:not(.t-felt-deciding) .t-felt-north[data-n='1'] .t-pod:not(:has([aria-label*=' hand ('])) > :first-child { flex-wrap: nowrap; }
   .t-felt:not(.t-felt-deciding) :is(.t-felt-west, .t-felt-east) > .t-pod:not(:has([aria-label*=' hand ('])) { width: min(100%, 22rem); }
 }
+/*
+ * A table of six on a tablet on its side (the column beside the felt leaves five seats about 120 px each): the
+ * name has the seat's line to itself, as on a phone (the row is in seat order, so the letter says nothing more),
+ * and no remark stands under it, so the five are one height.
+ */
+@media (min-width: 1024px) and (max-width: 1199.98px) and (min-height: 520px) {
+  .t-felt:has(.t-felt-north[data-n='3']) :is(.t-felt-west, .t-felt-east, .t-felt-north) :is(.t-seat-chip, .t-quote) { display: none !important; }
+  /* Its bid stands over its tricks, as on a phone, and the seats beside you are laid out as the far ones are. */
+  .t-felt:has(.t-felt-north[data-n='3']) .t-pod .t-bid-badge { flex-direction: column; align-items: center; gap: 0; font-size: 0.8rem !important; letter-spacing: 0 !important; & > :nth-child(2) { display: none; } }
+  .t-felt:has(.t-felt-north[data-n='3']) .t-pod .t-score-tag { font-size: 0.72rem !important; letter-spacing: 0 !important; white-space: nowrap; }
+  .t-felt:has(.t-felt-north[data-n='3']):not(.t-felt-deciding) :is(.t-felt-west, .t-felt-east) .t-pod > :nth-child(n + 2) { flex-basis: 100%; }
+}

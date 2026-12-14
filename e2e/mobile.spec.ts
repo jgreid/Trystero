@@ -626,6 +626,42 @@ test.describe('phone layout', () => {
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), 'the page does not scroll').toBeLessThanOrEqual(0);
   });
 
+  test('a table of six on a 1024 × 768 tablet: every seat is the same height, nothing spills out of a seat, and a card in play is clear of them', async ({ page }) => {
+    // Five seats share the felt's width beside the column, about 110 px each (play.css, the last block): the name
+    // has the line (no seat letter, no remark) and a bid stands over its tricks. Before, "Bid: 0 · 0 taken" ran
+    // over the next seat and a remark made one seat four lines tall beside one of two.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('six')) return;
+      sessionStorage.setItem('six', '1');
+      localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: { tableSize: { ohHell: 6 }, botSpeed: 'fast' } }));
+    });
+    await page.goto('/?seed=5');
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: /^oh hell/i }).first().click();
+    await page.getByRole('button', { name: /^begin$/i }).click();
+    await page.getByRole('button', { name: 'I know it' }).click();
+    const bid = page.getByRole('button', { name: /^(bid )?0$/i }).first();
+    const play = page.getByRole('button', { name: /^Play / }).first();
+    await expect(async () => {
+      if (await play.count()) return;
+      if (await bid.isVisible()) await bid.click({ timeout: 1000 }).catch(() => undefined);
+      await expect(play).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 45_000 });
+    await tapToPlay(play);
+    await expect(page.getByTestId('trick-card').first()).toBeVisible();
+    const pods = await page.locator('.t-felt :is(.t-felt-west, .t-felt-north, .t-felt-east) .t-pod').evaluateAll((els) =>
+      els.map((e) => { const r = e.getBoundingClientRect(); return { h: Math.round(r.height), bottom: r.bottom, spills: e.scrollWidth > e.clientWidth + 1 }; }));
+    expect(pods).toHaveLength(5);
+    for (const p of pods) {
+      expect(p.spills, 'a seat holds its own figures').toBe(false);
+      expect(Math.abs(p.h - pods[0]!.h), `the seats are one height (${pods.map((q) => q.h).join(', ')})`).toBeLessThanOrEqual(6);
+    }
+    const tops = await page.getByTestId('trick-card').evaluateAll((els) => els.map((e) => e.firstElementChild!.getBoundingClientRect().top));
+    for (const t of tops) expect(t, 'a card in play lies under the seats').toBeGreaterThanOrEqual(Math.max(...pods.map((p) => p.bottom)) - 1);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), 'the page does not scroll').toBeLessThanOrEqual(0);
+  });
+
   test('a phone held sideways is one screen (844 × 390)', async ({ page }) => {
     // The sideways table (play.css): the header's buttons share the goal bar's
     // line, the seats flank the trick, the hand is one row along the bottom,
