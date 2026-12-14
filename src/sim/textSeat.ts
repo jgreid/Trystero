@@ -19,6 +19,7 @@ import { chooseMoveForPhase } from '../core/botMove.js';
 import type {
   Call,
   Card,
+  CoopState,
   GameDef,
   HandState,
   MatchState,
@@ -26,10 +27,13 @@ import type {
   SeatIndex,
   SeatTuple,
   Strain,
+  Signal,
   Suit,
+  Task,
   TrumpCall,
 } from '../core/types.js';
-import { STANDARD_SUITS, playingSeats, rankingOf } from '../core/types.js';
+import { STANDARD_SUITS, auctionPairs, maySignal, playingSeats, rankingOf } from '../core/types.js';
+import { declarationName } from '../modules/declaration.js';
 import type { CardRanking, Contract } from '../core/types.js';
 import { protocolLegalCalls } from '../modules/auction.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
@@ -42,7 +46,7 @@ import { actorOf } from './runner.js';
 const SEATS = [0, 1, 2, 3] as const satisfies readonly SeatIndex[];
 
 /** Display order, which passing positions also count in: suit (clubs → spades, then specials), high rank first. */
-const SUIT_ORDER: readonly string[] = [...STANDARD_SUITS, 'wizard', 'jester'];
+const SUIT_ORDER: readonly string[] = [...STANDARD_SUITS, 'wizard', 'jester', 'joker', 'horn'];
 const sortCards = (cards: readonly Card[]) =>
   [...cards].sort((a, b) => SUIT_ORDER.indexOf(a.suit) - SUIT_ORDER.indexOf(b.suit) || b.rank - a.rank);
 
@@ -79,16 +83,40 @@ export type BotLookup = (id: string) => BotStrategy;
 
 const SUIT_SYM: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
 const SUIT_LETTER: Readonly<Record<string, string>> = { clubs: 'c', diamonds: 'd', hearts: 'h', spades: 's' };
-const RANK: Readonly<Record<number, string>> = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+const RANK: Readonly<Record<number, string>> = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+const HORN_NUMERAL = ['I', 'II', 'III', 'IV'];
+
+/**
+ * The pack's own names for its suits (`GameDef.suitNames`: Rook's four
+ * colours), set from the game by every entry point that is given one, so
+ * the label helpers need no game passed down to them.
+ */
+let pack: Readonly<Record<string, string>> | null = null;
+const usePack = (def: GameDef): void => {
+  pack = def.suitNames ?? null;
+};
+const suitWord = (suit: string): string => pack?.[suit]?.toLowerCase() ?? suit;
 
 export function cardText(c: Card): string {
   if (c.suit === 'wizard') return 'Wizard';
   if (c.suit === 'jester') return 'Jester';
+  if (c.suit === 'horn') return `Horn ${HORN_NUMERAL[c.rank - 1] ?? c.rank}`;
+  // One joker is the Joker (Rook's is the bird, so called here: "Rook" is the game on every header line);
+  // of two, the little and the big.
+  if (c.suit === 'joker') return pack ? 'Bird' : c.rank === 16 ? 'LittleJoker' : c.rank === 17 ? 'BigJoker' : 'Joker';
+  // A pack of colours prints the colour's initial before the number: R14, G5.
+  if (pack) return `${pack[c.suit]?.[0] ?? '?'}${c.rank}`;
   return `${RANK[c.rank] ?? String(c.rank)}${SUIT_SYM[c.suit]}`;
 }
 
 function cardKeys(c: Card): string[] {
   if (c.suit === 'wizard' || c.suit === 'jester') return [c.id.toLowerCase(), c.suit];
+  if (c.suit === 'horn') return [`horn ${c.rank}`, `horn${c.rank}`, `h${c.rank}`, `horn ${(HORN_NUMERAL[c.rank - 1] ?? '').toLowerCase()}`, c.id.toLowerCase()];
+  if (c.suit === 'joker') return [c.id.toLowerCase(), cardText(c).toLowerCase(), ...(pack ? ['rook'] : ['joker'])];
+  if (pack) {
+    const word = suitWord(c.suit);
+    return [`${word[0]}${c.rank}`, `${c.rank}${word[0]}`, `${word} ${c.rank}`, `${word}${c.rank}`, c.id.toLowerCase()];
+  }
   const r = (RANK[c.rank] ?? String(c.rank)).toLowerCase();
   const keys = [`${r}${SUIT_LETTER[c.suit]}`, `${r}${SUIT_SYM[c.suit]}`, c.id.toLowerCase()];
   if (c.rank === 10) keys.push(`t${SUIT_LETTER[c.suit]}`);
@@ -126,11 +154,19 @@ function trumpCallText(c: TrumpCall): string {
     case 'orderUp':
       return 'Order up';
     case 'name':
-      return `Name ${c.suit} trump`;
+      return `Name ${suitWord(c.suit)} trump`;
     case 'discard':
       return `Discard ${cardText(c.card)}`;
     case 'direction':
       return c.direction === 'up' ? 'Uptown (high cards win)' : 'Downtown (low cards win)';
+    case 'takeKitty':
+      return 'Pick up the skat';
+    case 'declare':
+      return `Play ${declarationName(c.declaration)}`;
+    case 'double':
+      return 'Kontra (double the score)';
+    case 'redouble':
+      return 'Re (double it again)';
   }
 }
 
@@ -139,15 +175,17 @@ function trumpCallText(c: TrumpCall): string {
  * left (West). At a three-player table (Ninety-Nine) the others are Left and
  * Right, in turn order.
  */
-export function seatName(seat: SeatIndex, you: SeatIndex, players: 3 | 4 = 4): string {
+export function seatName(seat: SeatIndex, you: SeatIndex, players = 4): string {
   if (players === 3) return seat === 3 ? 'Nobody' : ['You', 'Left', 'Right'][(seat - you + 3) % 3]!;
+  if (players === 5) return ['You', 'West', 'Northwest', 'Northeast', 'East'][(seat - you + 5) % 5]!;
+  if (players === 6) return ['You', 'West', 'Northwest', 'North', 'Northeast', 'East'][(seat - you + 6) % 6]!;
   return ['You', 'West', 'North', 'East'][(seat - you + 4) % 4]!;
 }
 
-const playersOf = (def: GameDef): 3 | 4 => (def.seatCount === 3 ? 3 : 4);
+const playersOf = (def: GameDef): number => def.seatCount ?? 4;
 
 /** Plain-text description of a move, from the table's point of view. */
-export function describeMove(move: Move, you: SeatIndex, passSize = 0, P: 3 | 4 = 4, bidOf?: (cards: readonly Card[]) => number, bidText?: BidText): string {
+export function describeMove(move: Move, you: SeatIndex, passSize = 0, P: number = 4, bidOf?: (cards: readonly Card[]) => number, bidText?: BidText): string {
   const who = seatName(move.seat, you, P);
   switch (move.kind) {
     case 'bid':
@@ -168,7 +206,79 @@ export function describeMove(move: Move, you: SeatIndex, passSize = 0, P: 3 | 4 
       return move.seat === you ? `You passed ${move.cards.map(cardText).join(' ')}` : `${who} chose ${passSize} cards to pass`;
     case 'play':
       return `${who} played ${cardText(move.card)}`;
+    case 'claim':
+      return `${who} took an order`;
+    case 'signal':
+      return move.card ? `${who} sent a postcard: ${cardText(move.card)}` : `${who} held ${move.seat === you ? 'your' : 'their'} postcard`;
   }
+}
+
+// ─── Co-operative hands: orders and postcards ───────────────────────────────
+
+/** An order in words: "letter 7♥ (First)", "lie low", "the count (3)". */
+export function taskText(task: Task): string {
+  const mark = task.mark === undefined ? '' : ` (${task.mark === 'first' ? 'First' : task.mark === 'last' ? 'Last' : `No. ${task.mark}`})`;
+  switch (task.kind) {
+    case 'letter':
+      return `letter ${task.card ? cardText(task.card) : '?'}${mark}`;
+    case 'handDelivery':
+      return `${task.card ? cardText(task.card) : '?'} must win a trick`;
+    case 'lieLow':
+      return 'lie low (win no tricks)';
+    case 'count':
+      return task.value === undefined ? 'the count (win exactly the number you name)' : `the count (exactly ${task.value} trick${task.value === 1 ? '' : 's'})`;
+    case 'smallChange':
+      return 'small change (an Ace or a 2 must win a trick)';
+    case 'firstTrick':
+      return 'the front door (win the first trick)';
+    case 'tail':
+      return 'the tail (win the last trick)';
+    case 'quietHorns':
+      return 'quiet Horns (no Horn may win a trick)';
+    case 'noRepeat':
+      return 'shaken off (nobody wins two tricks in a row)';
+    default:
+      return task.kind;
+  }
+}
+
+/** A postcard in words: "7♥ (their only heart then)". */
+export function signalText(sig: Signal): string {
+  const suit = sig.card.suit;
+  const one = suit.endsWith('s') ? suit.slice(0, -1) : suit;
+  const said =
+    sig.tag === 'only' ? `the only ${one} held then` : sig.tag === 'middle' ? `a middle ${one}` : sig.tag ? `the ${sig.tag} ${one} held then` : sig.count !== undefined ? `${sig.count} ${suit} held then` : '';
+  return `${cardText(sig.card)}${said ? ` (${said})` : ''}`;
+}
+
+/** A claim or a postcard as the table saw it, read off the state it produced. */
+function coopMoveText(move: Move, after: HandState, you: SeatIndex, P: number): string | null {
+  const who = seatName(move.seat, you, P);
+  if (move.kind === 'claim') {
+    const task = after.coop?.tasks[move.task];
+    return task ? `${who} took: ${taskText(task)}` : null;
+  }
+  if (move.kind === 'signal' && move.card) {
+    const sent = after.coop?.signals[move.seat]?.at(-1);
+    return `${who} sent a postcard: ${sent ? signalText(sent) : cardText(move.card)}`;
+  }
+  return null;
+}
+
+/** The orders, postcards and dead letter of a co-operative hand, as lines of text. */
+function coopLines(coop: CoopState, you: SeatIndex, P: number, brief: readonly string[]): string[] {
+  const out: string[] = [...brief];
+  const owner = (t: Task) => (t.owner === null ? (t.claimable ? 'unclaimed' : 'the table') : seatName(t.owner, you, P));
+  const state = (t: Task) => (t.status === 'done' ? ' ✓' : t.status === 'failed' ? ' ✗' : '');
+  out.push('Orders:');
+  coop.tasks.forEach((t) => out.push(`  ${taskText(t)} — ${owner(t)}${state(t)}`));
+  const cards: string[] = [];
+  coop.signals.forEach((sent, seat) => {
+    for (const sig of sent) cards.push(`${seatName(seat as SeatIndex, you, P)} ${signalText(sig)}`);
+  });
+  if (cards.length) out.push(`Postcards: ${cards.join(' · ')}`);
+  if (coop.aside?.length) out.push(`Dead letter (out of play): ${coop.aside.map(cardText).join(' ')}`);
+  return out;
 }
 
 // ─── Options ────────────────────────────────────────────────────────────────
@@ -182,6 +292,7 @@ function decisionOf(def: GameDef, state: HandState): { seat: SeatIndex; controll
 
 /** True when the text player must decide (and not a bot). */
 export function awaitingYou(def: GameDef, s: TextSession): boolean {
+  usePack(def);
   const d = decisionOf(def, s.hand);
   return d !== null && d.controller === s.you;
 }
@@ -191,17 +302,35 @@ export function awaitingYou(def: GameDef, s: TextSession): boolean {
  * enumerated (a choice of k cards); `parseInput` takes the cards by name.
  */
 export function textOptions(def: GameDef, state: HandState): readonly TextOption[] {
+  usePack(def);
   const d = decisionOf(def, state);
   if (!d) return [];
   const seat = d.seat;
   const legalOnly = (opts: TextOption[]) => opts.filter((o) => validateMove(def, state, o.move).ok);
   switch (state.phase.kind) {
-    case 'playing':
-      return sortCards(def.legalMoves(state, seat)).map((card) => ({
+    case 'playing': {
+      const plays: TextOption[] = sortCards(def.legalMoves(state, seat)).map((card) => ({
         label: cardText(card),
         keys: cardKeys(card),
         move: { kind: 'play', seat, card },
       }));
+      // A co-operative seat that still holds a postcard may send it before it plays.
+      return state.coop && def.coop && maySignal(state.coop, seat) ? [...plays, ...signalOptions(def, state, seat)] : plays;
+    }
+    case 'briefing': {
+      if (state.phase.step === 'signal') {
+        return [{ label: 'Hold your postcard', keys: ['hold', 'h', 'pass'], move: { kind: 'signal', seat, card: null } }, ...signalOptions(def, state, seat)];
+      }
+      return (def.coop?.claims(state, seat) ?? []).flatMap((claim): TextOption[] => {
+        const task = state.coop?.tasks[claim.task];
+        if (!task) return [];
+        if (claim.value !== undefined) {
+          return [{ label: `Take the count: exactly ${claim.value}`, keys: [`count ${claim.value}`, `c${claim.value}`], move: { kind: 'claim', seat, ...claim } }];
+        }
+        const cardKey = task.card ? cardKeys(task.card) : [];
+        return [{ label: `Take: ${taskText(task)}`, keys: [...cardKey, ...cardKey.map((k) => `take ${k}`), ...(task.kind === 'lieLow' ? ['lie low', 'low'] : [])], move: { kind: 'claim', seat, ...claim } }];
+      });
+    }
     case 'bidding': {
       const max = def.bidding?.maxBid(state.hands[seat].length) ?? state.hands[seat].length;
       const opts: TextOption[] = [];
@@ -216,10 +345,11 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
       return legalOnly(opts);
     }
     case 'auction': {
-      if (!def.partnerships || !def.auction) return [];
-      const side = def.partnerships[0].includes(seat) ? 0 : 1;
+      if (!def.auction) return [];
+      const pairs = auctionPairs(def);
+      const side = pairs[0].includes(seat) ? 0 : 1;
       return legalOnly(
-        protocolLegalCalls(def.auction, state.phase, side, def.partnerships, state.houseRules).map((call) => ({
+        protocolLegalCalls(def.auction, state.phase, side, pairs, state.houseRules).map((call) => ({
           label: callText(call, def.auction?.bidLabel),
           keys:
             call.kind === 'bid'
@@ -246,10 +376,14 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
           call.kind === 'discard'
             ? cardKeys(call.card).map((k) => `discard ${k}`)
             : call.kind === 'name'
-              ? [`name ${call.suit}`, `name ${SUIT_LETTER[call.suit]}`]
+              ? [`name ${call.suit}`, `name ${SUIT_LETTER[call.suit]}`, ...(pack ? [`name ${suitWord(call.suit)}`, `name ${suitWord(call.suit)[0]}`, suitWord(call.suit)] : [])]
               : call.kind === 'orderUp'
                 ? ['order up', 'orderup', 'order']
-                : ['pass', 'p'],
+                : call.kind === 'double'
+                  ? ['kontra', 'double', 'x']
+                  : call.kind === 'redouble'
+                    ? ['re', 'redouble', 'xx']
+                    : ['pass', 'p'],
         move: { kind: 'trumpCall', seat, call },
       }));
     case 'passing':
@@ -258,8 +392,17 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
   }
 }
 
+function signalOptions(def: GameDef, state: HandState, seat: SeatIndex): TextOption[] {
+  return sortCards(def.coop?.signalable(state, seat) ?? []).map((card) => ({
+    label: `Postcard ${cardText(card)}`,
+    keys: cardKeys(card).flatMap((k) => [`show ${k}`, `post ${k}`, `postcard ${k}`]),
+    move: { kind: 'signal', seat, card },
+  }));
+}
+
 /** Parse the text player's input into a legal move, or explain why not. */
 export function parseInput(def: GameDef, state: HandState, input: string): { ok: true; move: Move } | { ok: false; error: string } {
+  usePack(def);
   const d = decisionOf(def, state);
   if (!d) return { ok: false, error: 'The hand is over; nobody moves now.' };
   const text = input.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -317,7 +460,7 @@ function advance(def: GameDef, s: TextSession, lookup: BotLookup, explain: boole
     if (!move) break;
     hand = applyMove(def, hand, move);
     ply++;
-    events.push(describeMove(move, s.you, passSize, P, def.passing?.bidOf, def.auction?.bidLabel) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P));
+    events.push((coopMoveText(move, hand, s.you, P) ?? describeMove(move, s.you, passSize, P, def.passing?.bidOf, def.auction?.bidLabel)) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P));
     if (explain && move.kind === 'play') {
       const why = explainPlay(bot, d.seat, move.card);
       if (why) events.push(why);
@@ -328,7 +471,7 @@ function advance(def: GameDef, s: TextSession, lookup: BotLookup, explain: boole
 }
 
 /** "You received …" once the pass resolves: what the player was handed is theirs to know. */
-function receivedNote(before: HandState, after: HandState, you: SeatIndex, P: 3 | 4): string[] {
+function receivedNote(before: HandState, after: HandState, you: SeatIndex, P: number): string[] {
   if (before.phase.kind !== 'passing' || after.phase.kind === 'passing' || !after.passLog) return [];
   const from = SEATS.find((s) => after.passLog?.[s]?.to === you);
   if (from === undefined) return [];
@@ -336,7 +479,7 @@ function receivedNote(before: HandState, after: HandState, you: SeatIndex, P: 3 
 }
 
 /** Ninety-Nine: once the discards resolve, who declared or revealed, and what. */
-function premiumNote(before: HandState, after: HandState, you: SeatIndex, P: 3 | 4): string[] {
+function premiumNote(before: HandState, after: HandState, you: SeatIndex, P: number): string[] {
   if (before.phase.kind !== 'passing' || after.phase.kind === 'passing' || !after.premium) return [];
   const { seat, kind } = after.premium;
   const who = seatName(seat, you, P);
@@ -344,7 +487,7 @@ function premiumNote(before: HandState, after: HandState, you: SeatIndex, P: 3 |
 }
 
 /** " — North wins the trick" when `move` closed one. */
-function trickNote(before: HandState, after: HandState, you: SeatIndex, P: 3 | 4): string {
+function trickNote(before: HandState, after: HandState, you: SeatIndex, P: number): string {
   if (after.completedTricks.length > before.completedTricks.length) {
     const t = after.completedTricks[after.completedTricks.length - 1]!;
     return ` — ${seatName(t.winner, you, P) === 'You' ? 'you win' : `${seatName(t.winner, you, P)} wins`} the trick`;
@@ -365,9 +508,19 @@ function explainPlay(bot: BotStrategy, seat: SeatIndex, card: Card): string | nu
 
 /** The hand's story in a few lines: tricks taken, bids met, scores. */
 export function handSummary(def: GameDef, state: HandState, you: SeatIndex): string[] {
+  usePack(def);
   const P = playersOf(def);
   if (state.phase.kind !== 'scoring') return [];
   const tricks = SEATS.map((s) => state.completedTricks.filter((t) => t.winner === s).length);
+  if (state.coop) {
+    const { result, tasks, stage } = state.coop;
+    const failed = tasks.filter((t) => t.status === 'failed').map(taskText);
+    return [
+      `Hand ${state.handNumber} over.`,
+      result === 'won' ? `Lot ${stage ?? '?'} cleared: every order met.` : `Lot ${stage ?? '?'} lost${failed.length ? `: ${failed.join('; ')}` : ''}.`,
+      ...(result === 'won' ? [] : ['The same lot is dealt again.']),
+    ];
+  }
   const lines = [`Hand ${state.handNumber} over.`];
   for (const s of playingSeats(def)) {
     const bid = state.bids[s];
@@ -387,6 +540,7 @@ export function newSession(
   lookup: BotLookup,
   explain = false,
 ): TextSession {
+  usePack(def);
   const match = makeMatch(def, opts.targetScore !== undefined ? { targetScore: opts.targetScore } : undefined);
   const hand = dealHand(def, match, mulberry32(dealSeedOf(opts.seed, 0)));
   const s: TextSession = {
@@ -412,6 +566,7 @@ export function step(
   lookup: BotLookup,
   explain = false,
 ): { ok: true; session: TextSession } | { ok: false; error: string } {
+  usePack(def);
   if (s.hand.phase.kind === 'scoring') return { ok: false, error: 'The hand is over: use "next" to deal the next one.' };
   if (!awaitingYou(def, s)) return { ok: false, error: 'It is not your turn.' };
   const parsed = parseInput(def, s.hand, input);
@@ -420,7 +575,7 @@ export function step(
   const before = s.hand;
   const hand = applyMove(def, s.hand, parsed.move);
   const passSize = def.passing?.passSize ?? 0;
-  const events = [describeMove(parsed.move, s.you, passSize, P, def.passing?.bidOf, def.auction?.bidLabel) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P)];
+  const events = [(coopMoveText(parsed.move, hand, s.you, P) ?? describeMove(parsed.move, s.you, passSize, P, def.passing?.bidOf, def.auction?.bidLabel)) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P)];
   let next: TextSession = { ...s, hand, ply: s.ply + 1, events };
   if (hand.phase.kind === 'scoring') next = { ...next, events: [...events, ...handSummary(def, hand, s.you)] };
   return { ok: true, session: advance(def, next, lookup, explain) };
@@ -428,6 +583,7 @@ export function step(
 
 /** After a scored hand: fold it into the match and deal the next (unless the match is won). */
 export function nextHand(def: GameDef, s: TextSession, lookup: BotLookup, explain = false): TextSession {
+  usePack(def);
   const P = playersOf(def);
   if (s.hand.phase.kind !== 'scoring') return s;
   const match = finalizeHand(def, s.hand, s.match);
@@ -464,6 +620,7 @@ function tricksLine(def: GameDef, tricks: readonly number[], you: SeatIndex): st
 
 /** The table as the text player sees it, the events since the last prompt, and what they can do. */
 export function render(def: GameDef, s: TextSession): string {
+  usePack(def);
   const P = playersOf(def);
   const v = projectHandFor(s.hand, s.you);
   const out: string[] = [];
@@ -484,7 +641,7 @@ export function render(def: GameDef, s: TextSession): string {
     }
   }
   const trumpBits: string[] = [];
-  if (v.trump.suit) trumpBits.push(`trump ${v.trump.suit}`);
+  if (v.trump.suit) trumpBits.push(v.trump.suit === 'horn' ? 'the Horns are trump' : `trump ${suitWord(v.trump.suit)}`);
   if (v.trump.flippedCard) trumpBits.push(`turned card ${cardText(v.trump.flippedCard)}`);
   if (v.contract) trumpBits.push(`${def.auction?.bidLabel ? 'bid' : 'contract'} ${contractWords(def, v.contract) ?? callText({ kind: 'bid', level: v.contract.level, strain: v.contract.strain }, def.auction?.bidLabel)} by ${seatName(v.contract.declarer, s.you, P)}`);
   if (v.maker !== undefined && v.maker !== null) trumpBits.push(`maker ${seatName(v.maker, s.you, P)}`);
@@ -517,6 +674,7 @@ export function render(def: GameDef, s: TextSession): string {
   if (v.melds) out.push('Meld: ' + seats.map((seat) => `${seatName(seat, s.you, P)} ${v.melds![seat].points}${v.melds![seat].items.length ? ` (${v.melds![seat].items.map((i) => i.name).join(', ')})` : ''}`).join(' · '));
   const note = v.phase.kind === 'auction' || v.phase.kind === 'trumpSelection' ? def.auction?.handNote?.(v.hand) : undefined;
   if (note) out.push(note);
+  if (v.coop) out.push(...coopLines(v.coop, s.you, P, def.coop?.brief?.(s.hand) ?? []));
   if (v.ownPass) out.push(`You passed ${v.ownPass.cards.map(cardText).join(' ')} to ${seatName(v.ownPass.to, s.you, P)}.`);
   out.push(`Your hand: ${handLine(rankingOf(def, v), v.hand, v.trump.suit)}`);
   out.push('');

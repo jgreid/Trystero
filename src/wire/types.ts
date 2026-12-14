@@ -13,10 +13,12 @@ import type {
   AuctionPhase,
   Bid,
   BidsState,
+  BriefingPhase,
   BreakStatus,
   Card,
   CompletedTrick,
   Contract,
+  CoopState,
   HandScoreResult,
   HouseRules,
   MatchStanding,
@@ -114,8 +116,22 @@ export interface Vulnerability {
  *       `welcome` and `state`, a second `welcome` when a chair changes, and
  *       the `seating-closed` / `table-not-full` errors. A table two people
  *       share waits for `start`, which a v13 client cannot send: it reloads.
+ *   v15: Rook: a new game id, and `kitty` on the hand views (how many cards
+ *       lie in the kitty; the cards themselves only for the declarer who
+ *       laid them away). A v14 client does not know the game, so it reloads.
+ *   v16: Skat: a new game id; the `takeKitty`, `declare`, `double` and
+ *       `redouble` trump calls, `names: 'game'` and `challenge` on the
+ *       trump-selection phase, `declared` on the contract, and on the hand
+ *       views `kittySeenBy` (who picked the kitty up; public). `kitty.cards`
+ *       now goes to that seat, so a declarer who plays from the hand as
+ *       dealt is never sent it. A v15 client does not know the game, so it
+ *       reloads.
+ *   v17: The Muted Horn: a new game id; the `horn` suit; a `briefing` phase
+ *       kind; `claim` and `signal` moves; `coop` on the hand views (a
+ *       co-operative hand's tasks, signals and result, all public). A v16
+ *       client does not know the game, so it reloads.
  */
-export const WIRE_VERSION = 14 as const;
+export const WIRE_VERSION = 17 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -159,6 +175,8 @@ export type ProjectedPhase =
   | AuctionPhase
   // Euchre's trump selection is fully public too (the turned card is `trump.flippedCard`).
   | TrumpSelectionPhase
+  // A co-operative briefing (claims, then signals) is public as well.
+  | BriefingPhase
   | {
       readonly kind: 'passing';
       readonly direction: PassDirection;
@@ -190,6 +208,8 @@ export type SpectatorPhase =
   | AuctionPhase
   // Euchre's trump selection is fully public too (the turned card is `trump.flippedCard`).
   | TrumpSelectionPhase
+  // A co-operative briefing (claims, then signals) is public as well.
+  | BriefingPhase
   | {
       readonly kind: 'passing';
       readonly direction: PassDirection;
@@ -282,6 +302,16 @@ export interface PlayerView {
   readonly passesToMe?: readonly IncomingPass[];
   /** What every seat laid down before the first lead (Pinochle's meld, wire v13); public. */
   readonly melds?: SeatTuple<MeldShow>;
+  /**
+   * The kitty (Five Hundred, Bid Whist, Rook's nest, Skat's skat): how many
+   * cards lie in it, and the cards for the one viewer who may see them: the
+   * seat that picked it up (they are its own discards).
+   */
+  readonly kitty?: { readonly count: number; readonly cards?: readonly Card[] };
+  /** Who picked the kitty up (wire v16); public. Absent while nobody has. */
+  readonly kittySeenBy?: SeatIndex;
+  /** A co-operative hand's tasks, signals and result (The Muted Horn, wire v17); public. */
+  readonly coop?: CoopState;
 
   readonly phase: ProjectedPhase;
 }
@@ -319,6 +349,16 @@ export interface SpectatorView {
   readonly standing?: MatchStanding;
   /** What every seat laid down before the first lead (Pinochle's meld, wire v13); public. */
   readonly melds?: SeatTuple<MeldShow>;
+  /**
+   * The kitty (Five Hundred, Bid Whist, Rook's nest, Skat's skat): how many
+   * cards lie in it, and the cards for the one viewer who may see them: the
+   * seat that picked it up (they are its own discards).
+   */
+  readonly kitty?: { readonly count: number; readonly cards?: readonly Card[] };
+  /** Who picked the kitty up (wire v16); public. Absent while nobody has. */
+  readonly kittySeenBy?: SeatIndex;
+  /** A co-operative hand's tasks, signals and result (The Muted Horn, wire v17); public. */
+  readonly coop?: CoopState;
   /** Bid-by-discard: whose bids are still secret; `bids` and `discards` are null for those seats. */
   readonly hiddenBids?: SeatTuple<boolean>;
   readonly discards?: SeatTuple<readonly Card[] | null>;

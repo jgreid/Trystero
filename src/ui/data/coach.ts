@@ -10,7 +10,9 @@
 // Pure and React-free; `bin/find-lesson-deals.ts` runs it in Node.
 
 import { playingSeats, rankingOf } from '../../core/types.js';
-import type { Card, CompletedTrick, GameDef, HandState, Move, SeatIndex, Suit, TrumpCall } from '../../core/types.js';
+import type { Card, CompletedTrick, Declaration, GameDef, HandState, Move, SeatIndex, Suit, TrumpCall } from '../../core/types.js';
+import { declarationName } from '../../modules/declaration.js';
+import { declaredValue } from '../../modules/skat.js';
 import { STANDARD_SUITS, isSpecialCard, teamOf } from '../../core/types.js';
 import { buildDeck } from '../../modules/deck.js';
 import { determineWinner, effectiveLeadSuit, wouldWin } from '../../modules/trickWinner.js';
@@ -54,6 +56,7 @@ export function decisionSeat(def: GameDef, hand: HandState, viewer: SeatIndex): 
     case 'auction':
       return p.toCall === viewer ? viewer : null;
     case 'trumpSelection':
+    case 'briefing':
       return p.toAct === viewer ? viewer : null;
     case 'passing':
       return p.pass.selections[viewer] === null && (hand.hands[viewer]?.length ?? 0) > 0 ? viewer : null;
@@ -202,6 +205,18 @@ function strongCards(def: GameDef, hand: HandState, seat: SeatIndex): readonly C
   });
 }
 
+/** Why this game: what it is worth against the bid, and what the hand holds for it. */
+function declareReason(hand: HandState, seat: SeatIndex, d: Declaration): string {
+  const bid = hand.contract?.level ?? 0;
+  const cards = [...hand.hands[seat], ...(hand.kittySeenBy === seat ? (hand.kitty ?? []) : [])];
+  const value = declaredValue(cards, d);
+  const worth = `It is worth ${value}, which covers your bid of ${bid}.`;
+  if (d.game === 'null') return `${worth} Your cards are low enough to stay under every trick.`;
+  const trumps = cards.filter((c) => c.rank === 11 || c.suit === d.game).length;
+  if (d.game === 'grand') return `${worth} With ${hand.hands[seat].filter((c) => c.rank === 11).length} jacks and your aces you can win the points without a trump suit.`;
+  return `${worth} You hold ${trumps} trumps, counting the jacks.`;
+}
+
 function trumpCallAdvice(hand: HandState, def: GameDef, seat: SeatIndex, call: TrumpCall): { readonly act: string; readonly why: string } {
   const ranking = rankingOf(def, hand);
   const cards = hand.hands[seat];
@@ -219,6 +234,7 @@ function trumpCallAdvice(hand: HandState, def: GameDef, seat: SeatIndex, call: T
     case 'orderUp':
       return { act: 'Order it up', why: turned !== null ? count(turned) : '' };
     case 'pass':
+      if (hand.phase.kind === 'trumpSelection' && hand.phase.challenge !== undefined) return { act: 'Pass', why: 'Double only a game you expect to beat.' };
       return { act: 'Pass', why: turned !== null && hand.phase.kind === 'trumpSelection' && hand.phase.round === 1 ? count(turned, true) : 'No suit of yours is strong enough to name.' };
     case 'name':
       return { act: `Name ${SUIT_SYM[call.suit]}`, why: count(call.suit) };
@@ -229,6 +245,13 @@ function trumpCallAdvice(hand: HandState, def: GameDef, seat: SeatIndex, call: T
         act: call.direction === 'up' ? 'Uptown' : 'Downtown',
         why: call.direction === 'up' ? 'Your high cards will win the tricks.' : 'Your low cards will win the tricks.',
       };
+    case 'takeKitty':
+      return { act: 'Pick up the skat', why: 'Two more cards to choose from, and you may lay away the two you like least. Only a hand that is already sure is played without them.' };
+    case 'declare':
+      return { act: `Play ${declarationName(call.declaration)}`, why: declareReason(hand, seat, call.declaration) };    case 'double':
+      return { act: 'Say Kontra', why: 'Whatever the hand scores is doubled.' };
+    case 'redouble':
+      return { act: 'Say Re', why: 'The score doubles again.' };
   }
 }
 
@@ -266,6 +289,11 @@ export function advise(def: GameDef, hand: HandState, seat: SeatIndex, move: Mov
     }
     case 'trumpCall':
       return { ...trumpCallAdvice(hand, def, seat, move.call), kind: `trump-${move.call.kind}` };
+    // Co-operative games: the table for these arrives with their own screens; the coach names the move.
+    case 'claim':
+      return { act: 'Take this order', why: '', kind: 'claim' };
+    case 'signal':
+      return { act: move.card ? `Show ${cardName(move.card)}` : 'Keep your signal', why: '', kind: 'signal' };
     case 'passSelect': {
       const discard = hand.phase.kind === 'passing' && hand.phase.pass.direction === 'discard';
       // In a game of penalty cards the lesson says to pass the high ones: a pass that does is the plain case.

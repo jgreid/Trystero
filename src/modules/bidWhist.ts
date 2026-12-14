@@ -203,11 +203,11 @@ export const BID_WHIST_AUCTION: AuctionProtocol = {
     const books = booksNeeded(call.level);
     const how =
       call.direction === 'up'
-        ? 'You name the trump suit; high cards win.'
+        ? 'The bidder names the trump suit; high cards win.'
         : call.direction === 'down'
-          ? 'You name the trump suit; low cards win (ace, then 2, 3 …).'
-          : 'No trumps and the jokers are dead; you say whether high or low cards win. Counts double.';
-    return `Take ${books} of the 13 books (the kitty is your first) or lose ${isNoTrumpBid(call) ? call.level * 2 : call.level}. ${how}`;
+          ? 'The bidder names the trump suit; low cards win (ace, then 2, 3 …).'
+          : 'No trumps and the jokers are dead; the bidder says whether high or low cards win. Counts double.';
+    return `Take ${books} of the 13 books (the kitty is the bidder’s first) or lose ${isNoTrumpBid(call) ? call.level * 2 : call.level}. ${how}`;
   },
   // Twelve tricks are played: the kitty is the bidder's first book, so a bid
   // of N needs N + 5 of them.

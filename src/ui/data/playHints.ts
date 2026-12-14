@@ -10,7 +10,7 @@ import { rankingOf } from '../../core/types.js';
 import type { Card, GameDef, HandState, SeatIndex, Suit } from '../../core/types.js';
 import { isSpecialCard } from '../../core/types.js';
 import { determineWinner, effectiveLeadSuit } from '../../modules/trickWinner.js';
-import { SUIT_NAME, SUIT_SYM } from './cardLabels.js';
+import { SUIT_NAME, suitWord } from './cardLabels.js';
 
 /** A point card under the usual "no points on the first trick" rule. */
 const isPointCard = (c: Card): boolean => c.suit === 'hearts' || (c.suit === 'spades' && c.rank === 12);
@@ -37,12 +37,12 @@ export function dimReason(def: GameDef, hand: HandState, seat: SeatIndex): strin
     if (lead !== null && legalReal.length > 0 && legalReal.every((c) => suitOf(c) === lead)) {
       const anySpecial = legal.some(isSpecialCard);
       // Some cards of the suit led are barred too: the trick must be headed (Pinochle).
-      if (legalReal.length < cards.filter((c) => !isSpecialCard(c) && suitOf(c) === lead).length) return `Must follow ${SUIT_SYM[lead]} and beat the trick`;
-      return `Must follow ${SUIT_SYM[lead]}${anySpecial ? ' (or play a wizard or jester)' : ''}`;
+      if (legalReal.length < cards.filter((c) => !isSpecialCard(c) && suitOf(c) === lead).length) return `Must follow ${suitWord(lead)} and beat the trick`;
+      return `Must follow ${suitWord(lead)}${anySpecial ? ' (or play a wizard or jester)' : ''}`;
     }
     // Out of the suit led and held to trumps (Pinochle, Romanian Whist), perhaps to a higher one.
     if (lead !== null && trump !== null && lead !== trump && legal.every((c) => suitOf(c) === trump) && illegal.some((c) => suitOf(c) !== trump)) {
-      return illegal.some((c) => suitOf(c) === trump) ? `No ${SUIT_SYM[lead]}: you must beat the trump played` : `No ${SUIT_SYM[lead]}: you must trump`;
+      return illegal.some((c) => suitOf(c) === trump) ? `No ${suitWord(lead)}: you must beat the trump played` : `No ${suitWord(lead)}: you must trump`;
     }
     if (hand.completedTricks.length === 0 && illegal.some(isPointCard)) return 'No points on the first trick';
     return "Some cards can't be played now";
@@ -52,7 +52,7 @@ export function dimReason(def: GameDef, hand: HandState, seat: SeatIndex): strin
   const held = new Set(illegal.map(suitOf));
   if (held.size === 1) {
     const suit = [...held][0]!;
-    if (suit === trump) return `Trump (${SUIT_SYM[suit]}) isn't broken yet`;
+    if (suit === trump) return `Trump (${suitWord(suit)}) isn't broken yet`;
     return `${SUIT_NAME[suit]} aren't broken yet`;
   }
   if (hand.completedTricks.length === 0) return 'The first lead is set by the rules';

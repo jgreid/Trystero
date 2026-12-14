@@ -47,7 +47,10 @@ export const mustFollowLeadWith =
     if (!lead || lead === 'wizard' || lead === 'jester' || lead === ranking.nullSuit) return hand;
     const trump = state.trump.suit;
     const followers = hand.filter((c) => ranking.effectiveSuit(c, trump) === lead);
-    return followers.length > 0 ? followers : hand;
+    if (followers.length === 0) return hand;
+    // A free card (Rook's bird) may be played beside the suit led.
+    const free = ranking.freeCard;
+    return free ? hand.filter((c) => ranking.effectiveSuit(c, trump) === lead || free(c, trump)) : followers;
   };
 
 /**

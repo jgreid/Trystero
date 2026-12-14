@@ -17,6 +17,9 @@ import { HeartsBoard, SuitPulse, SuitsBoard } from './scoreboards.js';
 
 // Pinochle's bid-and-meld panel: off the first paint, and only that game's.
 const PinochleBoard = lazy(() => import('./PinochleBoard.js'));
+// Skat's bidding, game and card points: likewise.
+const SkatBoard = lazy(() => import('./SkatBoard.js'));
+const OrdersBoard = lazy(() => import('./CoopTable.js').then((m) => ({ default: m.OrdersBoard })));
 const TrickLog = lazy(() => import('./TrickLog.js'));
 // The pack map: a memory aid, so only where the table offers aids (`aids`).
 const PackMap = lazy(() => import('./PackMap.js'));
@@ -46,7 +49,8 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
   const scores = match.cumulativeScores as readonly [number, number, number, number];
   // Auction ledger: live calls during the auction, the preserved record after.
   const auctionCalls = hand.phase.kind === 'auction' ? hand.phase.calls : (hand.auctionRecord ?? []);
-  const showAuctionLedger = def.auction != null && (hand.phase.kind === 'auction' || auctionCalls.length > 0);
+  // Skat's bidding is not a round of four: its own board lists it.
+  const showAuctionLedger = def.auction != null && gameId !== 'skat' && (hand.phase.kind === 'auction' || auctionCalls.length > 0);
   // Spades' sandbags: the accumulator exists once a hand has been scored; the
   // first hand shows zeros so the counter is in view from the deal.
   const auxBags = (match.aux as { readonly bags?: readonly number[] } | undefined)?.bags;
@@ -67,13 +71,25 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       {/* Contract games: the contract, each side's tricks (and Bridge's vulnerability), first.
           Five Hundred and Bid Whist have an auction but no vulnerability: they get the board too.
           Pitch bids points, not tricks: its goal bar carries the race instead.
-          Pinochle bids points too, and has meld to show: a board of its own. */}
+          Pinochle bids points too, and has meld to show: a board of its own.
+          Rook bids points as well: the goal bar counts them. */}
+      {/* A co-operative game: the lot, every order and its courier. */}
+      {def.coop && (
+        <Suspense fallback={null}>
+          <OrdersBoard def={def} hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} sitting={{ cleared: match.cumulativeScores[viewerSeat] ?? 0, target: match.targetScore, attempt: typeof match.aux?.attempts === 'number' ? match.aux.attempts + 1 : 1 }} />
+        </Suspense>
+      )}
       {gameId === 'pinochle' && (
         <Suspense fallback={null}>
           <PinochleBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} def={def} />
         </Suspense>
       )}
-      {def.auction != null && gameId !== 'pitch' && gameId !== 'pinochle' && (
+      {gameId === 'skat' && (
+        <Suspense fallback={null}>
+          <SkatBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} aids={aids} />
+        </Suspense>
+      )}
+      {def.auction != null && gameId !== 'pitch' && gameId !== 'pinochle' && gameId !== 'rook' && gameId !== 'skat' && (
         <Suspense fallback={null}>
           <ContractBoard state={hand} playerNames={playerNames} viewerSeat={viewerSeat} partnerships={def.partnerships} def={def} />
         </Suspense>
@@ -95,7 +111,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       {/* A partnership game with no bids (Whist): the goal bar's line already draws each side's tricks,
           and a seat's own count decides nothing, so the column does not say it again (2026-12-11:
           "when in doubt leave it out"). */}
-      {def.auction == null && board === 'tricks' && !(def.partnerships && def.bidding === undefined && hand.bids.every((b) => b === null)) && (
+      {def.auction == null && !def.coop && board === 'tricks' && !(def.partnerships && def.bidding === undefined && hand.bids.every((b) => b === null)) && (
         <TricksBoard
           state={hand}
           playerNames={playerNames}
@@ -129,7 +145,7 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
           target={target}
         />
       )}
-      {!oneBoard && (
+      {!oneBoard && !def.coop && (
       <MatchBadge
         handNumber={hand.handNumber}
         targetScore={match.targetScore}

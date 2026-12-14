@@ -29,7 +29,7 @@ import { GoalBar } from './GoalBar.js';
 import { winningSeat } from '../data/playHints.js';
 import type { Density } from '../data/persistence.js';
 import { goalLine, seatStat, type GoalInput } from '../data/goalLine.js';
-import { callLabel } from '../data/auctionLedger.js';
+import { callLabel, isHoldCall } from '../data/auctionLedger.js';
 import { DummyHand } from './DummyHand.js';
 import { MiniCard } from './MiniCard.js';
 import type { Speech } from './SpeechBubble.js';
@@ -37,6 +37,7 @@ import { TrickArea } from './TrickArea.js';
 
 // Suits a seat has shown out of: a memory aid, lazy with the pack map.
 const SeatVoids = lazy(() => import('./SeatVoids.js'));
+const SeatOrders = lazy(() => import('./CoopTable.js').then((m) => ({ default: m.SeatOrders })));
 const SeatCardModal = lazy(() => import('./SeatCardModal.js').then((m) => ({ default: m.SeatCardModal })));
 
 const SEAT_LABEL: Record<SeatPosition, string> = {
@@ -219,12 +220,19 @@ export function Table({
     </>
   );
   const figureFor = (s: SeatIndex, position: SeatPosition): ReactNode =>
-    auction ? (
+    hand.coop ? (
+      // Co-operative: a seat says the orders it took and shows the postcard it sent.
+      <Suspense fallback={null}>
+        <SeatOrders hand={hand} seat={s} tricks={tricksWon[s]} />
+      </Suspense>
+    ) : auction ? (
       <span className="t-seat-calls flex flex-wrap items-baseline gap-x-2 font-semibold" style={{ fontFamily: 'Outfit, sans-serif' }}>
         {auction.calls
+          .map((c, at) => ({ ...c, at }))
           .filter((c) => c.seat === s)
           .map((c, i, mine) => {
-            const l = callLabel(c.call, def.auction?.bidLabel);
+            // A bid at the number before it answers that bid (Skat's "hold"): the plate says so.
+            const l = def.auction?.holds && isHoldCall(auction.calls, c.at) ? { ...callLabel(c.call, def.auction?.bidLabel), text: 'Hold' } : callLabel(c.call, def.auction?.bidLabel);
             const last = i === mine.length - 1;
             return (
               <span
@@ -352,7 +360,7 @@ export function Table({
     />
     <section
       ref={felt}
-      className={`t-felt relative${decision != null ? ' t-felt-deciding' : ''}${auction ? ' t-felt-auction' : ''}${sideDummy ? ' t-felt-side-dummy' : ''}`}
+      className={`t-felt relative${decision != null ? ' t-felt-deciding' : ''}${auction ? ' t-felt-auction' : ''}${hand.coop ? ' t-felt-coop' : ''}${sideDummy ? ' t-felt-side-dummy' : ''}`}
       style={{
         background:
           'radial-gradient(circle at 50% 35%, var(--t-felt-1), var(--t-felt-2) 60%, var(--t-felt-3) 100%)',
@@ -601,7 +609,7 @@ function SeatSlot({
 function activeSeatOf(state: HandState): SeatIndex | null {
   if (state.phase.kind === 'bidding') return state.phase.bidder;
   if (state.phase.kind === 'auction') return state.phase.toCall;
-  if (state.phase.kind === 'trumpSelection') return state.phase.toAct;
+  if (state.phase.kind === 'trumpSelection' || state.phase.kind === 'briefing') return state.phase.toAct;
   if (state.phase.kind === 'playing') return state.phase.currentPlayer;
   return null;
 }

@@ -15,7 +15,15 @@ import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { contractTricks, controllerOf, playingSeats, teamOf } from '../../core/types.js';
 import { PITCH_PARTNERS, SMUDGE, pitchBidLabel, pitchPoints } from '../../modules/pitch.js';
 import { TRICK_POINTS, sideMeld, trickPoints } from '../../modules/pinochle.js';
+import { MAX_BID as ROOK_TOTAL, countersIn, rookPoints } from '../../modules/rook.js';
+import { skatPointsIn, skatRace, skatUndertaking } from '../../modules/skat.js';
+import { declarationName } from '../../modules/declaration.js';
+
+/** Skat: the declarer needs 61 of the 120 card points (90 with schneider announced); the defenders beat it with the rest and one. */
+const SKAT_TO_WIN = 61;
+const SKAT_POINTS = 120;
 import { penaltySpadesOut, penaltyStats } from './penalties.js';
+import { orderWords, ordersMet, ordersOf } from './coop.js';
 
 const SUIT_GLYPH: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
 const STRAIN_GLYPH: Readonly<Record<string, string>> = { ...SUIT_GLYPH, notrump: 'NT' };
@@ -69,6 +77,11 @@ const RACE_FROM = 0.75;
 export function raceLine(input: GoalInput): string | null {
   const { def, hand, viewerSeat, playerNames, match } = input;
   if (!match || match.target <= 0 || def.targetScorePresets.length === 0) return null;
+  // A co-operative sitting has no rivals: the table counts the lots it still has to clear.
+  if (def.coop) {
+    const left = match.target - (match.scores[viewerSeat] ?? 0);
+    return match.target > 1 && left > 0 ? `${left} ${left === 1 ? 'lot' : 'lots'} to go` : null;
+  }
   if (def.matchLength === 'hands') {
     const left = match.target - hand.handNumber;
     const noun = handNoun(def);
@@ -131,7 +144,9 @@ function actor(hand: HandState): { seat: SeatIndex; controller: SeatIndex } | nu
           ? p.toAct
           : p.kind === 'playing'
             ? p.currentPlayer
-            : null;
+            : p.kind === 'briefing'
+              ? p.toAct
+              : null;
   if (seat === null) return null;
   return { seat, controller: p.kind === 'playing' ? controllerOf(hand, seat) : seat };
 }
@@ -148,6 +163,11 @@ function turnWords(input: GoalInput): { turn: string | null; yourTurn: boolean }
   }
   const a = actor(hand);
   if (a === null) return { turn: null, yourTurn: false };
+  if (hand.phase.kind === 'briefing') {
+    const claim = hand.phase.step === 'claim';
+    if (a.seat === viewerSeat) return { turn: claim ? 'Take an order' : 'Your postcard', yourTurn: true };
+    return { turn: `${playerNames[a.seat]} ${claim ? 'to take an order' : 'may send a postcard'}`, yourTurn: false };
+  }
   const verb =
     hand.phase.kind === 'bidding' || hand.phase.kind === 'auction'
       ? 'bid'
@@ -182,7 +202,22 @@ export function goalLine(input: GoalInput): GoalLine {
   let moment: GoalLine['moment'] = null;
 
   const contract = hand.contract ?? null;
-  if (contract !== null && gameId === 'pitch') {
+  if (hand.coop) {
+    // Co-operative: the lot, the orders met, and the viewer's own orders.
+    const coop = hand.coop;
+    const { done, total } = ordersMet(coop);
+    const name = def.coop?.brief?.(hand)[0] ?? `Lot ${coop.stage ?? ''}`;
+    title = hand.phase.kind === 'briefing' ? name : `${name} · ${done} of ${total} ${total === 1 ? 'order' : 'orders'} met`;
+    progress = { have: done, need: total };
+    const mine = ordersOf(coop, viewerSeat).filter((t) => t.status === 'open');
+    if (mine.length > 0) details.push(`Yours: ${mine.map(orderWords).join(', ')}`);
+    else if (hand.phase.kind === 'playing') details.push('No order of your own: help the others');
+    // What the whole table carries (a hand delivery, the small change, a rule for the night) is everybody's to remember.
+    const table = coop.tasks.filter((t) => t.owner === null && !t.claimable && t.status === 'open');
+    if (table.length > 0) details.push(`The table: ${table.map(orderWords).join(', ')}`);
+    if (coop.result === 'won') moment = { text: 'Lot cleared', good: true };
+    else if (coop.result === 'lost') moment = { text: 'Lot lost', good: false };
+  } else if (contract !== null && gameId === 'pitch') {
     // Pitch: the bid is in points, and they are not settled until the last trick.
     const mine = teamOf(PITCH_PARTNERS, viewerSeat);
     const theirs = mine === 0 ? 1 : 0;
@@ -229,6 +264,66 @@ export function goalLine(input: GoalInput): GoalLine {
     }
     const glyph = hand.trump.suit ? SUIT_GLYPH[hand.trump.suit] : undefined;
     if (glyph) details.unshift(`Trump ${glyph}`);
+  } else if (contract !== null && gameId === 'rook') {
+    // Rook: the bid is in points, counted as the tricks come in; the nest goes with the last one.
+    const bidders = teamOf(def.partnerships!, contract.declarer);
+    const ours = bidders === teamOf(def.partnerships!, viewerSeat);
+    const by = `${def.auction?.contractLabel?.(contract) ?? String(contract.level)} by ${nameOf(contract.declarer)}`;
+    if (hand.phase.kind === 'trumpSelection') {
+      const mine = contract.declarer === viewerSeat;
+      title = hand.phase.awaitingDiscard ? `${by} · ${mine ? 'lay five cards away' : 'taking the nest'}` : `${by} · ${mine ? 'name trumps' : 'naming trumps'}`;
+    } else {
+      const pts = rookPoints(hand);
+      const have = pts[bidders];
+      const theirs = pts[bidders === 0 ? 1 : 0];
+      title = `${by} · ${ours ? 'you have' : 'they have'} ${have} of ${contract.level}`;
+      details.push(`${ours ? 'Their' : 'Your'} side ${theirs}`);
+      if (have >= contract.level) moment = ours ? { text: 'Made it', good: true } : { text: 'They made it', good: false };
+      else if (theirs > ROOK_TOTAL - contract.level) moment = ours ? { text: 'Set', good: false } : { text: 'Set it!', good: true };
+    }
+  } else if (contract !== null && gameId === 'skat') {
+    // Skat: one against two, for 61 of the 120 card points (a null: for no trick at all).
+    const mine = contract.declarer === viewerSeat;
+    const d = contract.declared;
+    const by = nameOf(contract.declarer);
+    if (!d) {
+      title = mine ? `You won the bidding at ${contract.level} · name your game` : `${by} won the bidding at ${contract.level} and is choosing the game`;
+    } else if (d.game === 'null') {
+      const name = declarationName(d);
+      title = mine ? `${name} · take no trick` : `${name} by ${by} · make them take a trick`;
+      if (tricksWon[contract.declarer] > 0) moment = mine ? { text: 'Beaten', good: false } : { text: 'Beaten!', good: true };
+    } else {
+      const race = skatRace(hand)!;
+      // The two cards laid away count for the declarer, who alone knows them.
+      const away = mine && hand.kittySeenBy === viewerSeat ? skatPointsIn(hand.kitty ?? []) : 0;
+      const name = declarationName(d);
+      const aim = skatUndertaking(d);
+      // The running count is a memory aid (the Beginner level): a table counts its card points in its head.
+      const counted = input.aids === true;
+      const need = aim === 'ninety' ? 90 : SKAT_TO_WIN;
+      const beat = SKAT_POINTS - need + 1;
+      if (aim === 'everyTrick') {
+        title = mine ? `${name} · take every trick` : `${name} by ${by} · take one trick to beat it`;
+      } else {
+        title = mine
+          ? counted ? `${name} · you have ${race.declarer + away} of the ${need} you need` : `${name} · take ${need} of the 120 card points`
+          : counted ? `${name} by ${by} · your side has ${race.defenders} of the ${beat} that beat it` : `${name} by ${by} · take ${beat} card points between you to beat it`;
+      }
+      details.push(d.game === 'grand' ? 'Only the jacks are trumps' : `Trumps: ${SUIT_GLYPH[d.game]} and the jacks`);
+      if (away > 0 && aim !== 'everyTrick') details.push(`${away} laid away`);
+      if (!mine && counted && aim !== 'everyTrick') details.push(`${by} has ${race.declarer}`);
+      if (aim === 'everyTrick' || !counted) {
+        // No verdict before the last card: it would give the count away. (A lost trick ends an every-trick game on the spot.)
+      } else if (race.declarer + away >= need) moment = mine ? { text: 'Made it', good: true } : { text: 'They made it', good: false };
+      else if (race.defenders >= beat) moment = mine ? { text: 'Set', good: false } : { text: 'Set it!', good: true };
+    }
+    if (d) details.push(`Bid ${contract.level}`);
+    if (contract.doubling !== 'none') details.push(contract.doubling === 'redoubled' ? 'Kontra and Re: scores ×4' : 'Kontra: scores ×2');
+  } else if (gameId === 'skat' && hand.phase.kind === 'playing') {
+    // Ramsch: nobody bid, and the most card points loses.
+    const pts = skatPointsIn(hand.wonCards[viewerSeat] ?? []);
+    title = input.aids ? `Ramsch · take the fewest points · you have ${pts}` : 'Ramsch · take the fewest card points';
+    details.push('Only the jacks are trumps');
   } else if (contract !== null) {
     // Bridge, Duplicate Bridge (IMPs), Five Hundred.
     const { need, toSet } = contractTricks(def, contract);
@@ -359,8 +454,19 @@ export function goalLine(input: GoalInput): GoalLine {
 export function seatStat(input: GoalInput, seat: SeatIndex): string {
   const { gameId, hand, tricksWon } = input;
   if (hand.seatsInPlay !== undefined && !hand.seatsInPlay[seat]) return 'out';
+  if (hand.coop) return ordersOf(hand.coop, seat).map(orderWords).join(' · ');
   if (gameId === 'hearts') return plural(heartsPoints(hand.wonCards[seat] ?? []), 'pt');
   if (gameId === 'blackMaria') return plural(penaltyStats(input.def, hand, seat).points, 'pt');
+  if (gameId === 'rook') return hand.contract ? plural(countersIn(hand.wonCards[seat] ?? []), 'pt') : '';
+  if (gameId === 'skat') {
+    // Card points decide a Skat hand, tricks only a null; before the game is named, who plays alone.
+    const c = hand.contract;
+    if (c && !c.declared) return c.declarer === seat ? `bid ${c.level}` : '';
+    if (c?.declared?.game === 'null') return plural(tricksWon[seat], 'trick');
+    if (hand.phase.kind !== 'playing' && hand.phase.kind !== 'scoring') return '';
+    // Card points at the Beginner level and once the hand is over; otherwise the tricks, which lie in plain sight.
+    return input.aids || hand.phase.kind === 'scoring' ? plural(skatPointsIn(hand.wonCards[seat] ?? []), 'pt') : plural(tricksWon[seat], 'trick');
+  }
   if (gameId === 'pinochle') {
     const m = hand.melds?.[seat];
     return m ? `meld ${m.points}` : hand.contract?.declarer === seat ? `bid ${hand.contract.level}` : '';

@@ -421,6 +421,10 @@ describe('on the wire', () => {
     const other = ((bidder + 1) % 4) as SeatIndex;
     const before = projectHandFor(won, other);
     for (const card of won.kitty!) expect(JSON.stringify(before)).not.toContain(`"${card.id}"`);
+    // The bidder names before the kitty is turned: not sent it either, until it is picked up.
+    const naming = projectHandFor(won, bidder);
+    expect(naming.kitty).toEqual({ count: 6 });
+    for (const card of won.kitty!) expect(JSON.stringify(naming)).not.toContain(`"${card.id}"`);
     const named = name(won, 'hearts');
     const view = projectHandFor(named, other);
     expect(view.contract).toMatchObject({ strain: 'hearts', direction: 'down' });

@@ -119,10 +119,12 @@ import type {
   SeatIndex,
   SeatTuple,
   TrumpCall,
+  Claim,
 } from '../core/types.js';
 import { atSeats, playingSeats } from '../core/types.js';
 import type { SeatNames, SeatPresence, SeatingStatus, TakeBackStatus } from '../wire/types.js';
 import type { RemoteMatchEnd } from './hooks/useRemoteMatch.js';
+import { setPack } from './data/cardLabels.js';
 
 // The hand summary: its own lazy chunk, as in local mode.
 const HandSummaryModal = lazy(() =>
@@ -158,6 +160,7 @@ export function RemoteApp({
 }: RemoteAppProps): JSX.Element {
   const gameId = settings.gameId as GameId;
   const def = atSeats(GAME_CATALOG[gameId].def, seatsFromRoomUrl(settings.remoteUrl));
+  setPack(def);
   // Settings (E6): the modal is RemoteApp's; the session supplies diagnostics.
   const [settingsOpen, setSettingsOpen] = useState(false);
   const noop = useCallback(() => {}, []);
@@ -317,6 +320,7 @@ function RemoteSession({
   const gameId = settings.gameId as GameId;
   const tableHelp = useTableHelp(settings, gameId);
   const def = atSeats(GAME_CATALOG[gameId].def, seatsFromRoomUrl(settings.remoteUrl));
+  setPack(def);
   const displayName = sanitizeDisplayName(settings.remoteName);
   // The last server refusal, in words (E4). Cleared by the next state push —
   // not by any message: a keepalive `pong` used to wipe it within 45 s.
@@ -698,6 +702,14 @@ function RemoteBoard({
     if (seat === null || hand.phase.kind !== 'auction' || hand.phase.toCall !== seat) return;
     submitMove({ kind: 'call', seat, call });
   };
+  const onClaim = (claim: Claim) => {
+    if (seat === null || action.isBriefing !== true) return;
+    submitMove({ kind: 'claim', seat, ...claim });
+  };
+  const onSignal = (card: Card | null) => {
+    if (seat === null || !action.isOurTurn) return;
+    submitMove({ kind: 'signal', seat, card });
+  };
   const onTrumpCall = (call: TrumpCall) => {
     if (seat === null || hand.phase.kind !== 'trumpSelection' || hand.phase.toAct !== seat) return;
     submitMove({ kind: 'trumpCall', seat, call });
@@ -735,10 +747,12 @@ function RemoteBoard({
       onBid={onBid}
       onCall={onCall}
       onTrumpCall={onTrumpCall}
+      {...(def.coop ? { briefing: { live: action.isBriefing === true && tableFree, onClaim, onSignal } } : {})}
     />
   );
+  const briefingOn = hand.phase.kind === 'briefing';
   const remoteDeciding =
-    wide && seat !== null && !matchOver && !inFlight && (action.isBidding || action.isAuction || action.isTrumpSelection);
+    wide && !matchOver && (briefingOn || (seat !== null && !inFlight && (action.isBidding || action.isAuction || action.isTrumpSelection)));
 
   return (
     <>
@@ -833,6 +847,7 @@ function RemoteBoard({
                 onPass={onPass}
                 canPlay={action.isPlaying && tableFree}
                 onPlay={onPlay}
+                {...(def.coop ? { onSignal } : {})}
                 confirm={tableHelp.confirm}
                 hint={tableHelp.density === 'expert' ? null : dimReason(def, hand, viewerSeat)}
               />

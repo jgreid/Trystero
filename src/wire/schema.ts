@@ -57,7 +57,7 @@ const seatIndexSchema = z.union([
   z.literal(5),
 ]) as unknown as FourSeats;
 
-const suitSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'wizard', 'jester', 'joker']);
+const suitSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'wizard', 'jester', 'joker', 'horn']);
 
 const nonEmptyString = () => z.string().check(z.minLength(1));
 const nonNegativeInt = () => z.int().check(z.nonnegative());
@@ -141,11 +141,39 @@ const trumpCallSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('name'), suit: standardSuitSchema }),
   z.object({ kind: z.literal('discard'), card: cardSchema }),
   z.object({ kind: z.literal('direction'), direction: directionSchema }),
+  // Skat (wire v16): pick up the skat, or announce the game; Kontra and Re.
+  z.object({ kind: z.literal('takeKitty') }),
+  z.object({ kind: z.literal('double') }),
+  z.object({ kind: z.literal('redouble') }),
+  z.object({
+    kind: z.literal('declare'),
+    declaration: z.object({
+      game: z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'grand', 'null']),
+      hand: z.optional(z.literal(true)),
+      schneider: z.optional(z.literal(true)),
+      schwarz: z.optional(z.literal(true)),
+      ouvert: z.optional(z.literal(true)),
+    }),
+  }),
 ]);
 const moveTrumpCallSchema = z.object({
   kind: z.literal('trumpCall'),
   seat: seatIndexSchema,
   call: trumpCallSchema,
+});
+
+// Co-operative play (wire v17): take a task in the briefing, and show a card
+// as a signal (null holds the signal in the briefing's signal round).
+const moveClaimSchema = z.object({
+  kind: z.literal('claim'),
+  seat: seatIndexSchema,
+  task: z.int().check(z.nonnegative(), z.maximum(63)),
+  value: z.optional(z.int().check(z.nonnegative(), z.maximum(63))),
+});
+const moveSignalSchema = z.object({
+  kind: z.literal('signal'),
+  seat: seatIndexSchema,
+  card: z.nullable(cardSchema),
 });
 
 const moveSchema = z.discriminatedUnion('kind', [
@@ -154,6 +182,8 @@ const moveSchema = z.discriminatedUnion('kind', [
   moveTrumpCallSchema,
   movePlaySchema,
   movePassSelectSchema,
+  moveClaimSchema,
+  moveSignalSchema,
 ]);
 
 // ─── ClientMessage ──────────────────────────────────────────────────────────

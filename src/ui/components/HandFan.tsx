@@ -12,7 +12,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
-import { sortHandForDisplay, tenHigh } from '../data/cardLabels.js';
+import { jacksApart, sortHandForDisplay, tenHigh } from '../data/cardLabels.js';
 import { EASE, still } from '../data/motion.js';
 import { PlayingCard } from './PlayingCard.js';
 
@@ -49,7 +49,7 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
   // so the cards stay face down here too (a remote seat is not even sent them).
   const unseen = state.blind?.open[viewerSeat] === true;
   const hand = unseen ? NO_CARDS : state.hands[viewerSeat];
-  const sorted = useMemo(() => sortHandForDisplay(hand, tenHigh(def)), [hand, def]);
+  const sorted = useMemo(() => sortHandForDisplay(hand, tenHigh(def, state), jacksApart(def, state), state.trump.suit), [hand, def, state]);
 
   const legalIds = useMemo(() => {
     if (!enabled) return null;
