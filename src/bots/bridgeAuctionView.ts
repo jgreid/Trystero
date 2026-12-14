@@ -19,7 +19,17 @@ export interface CallMeaning {
   readonly minLength?: Partial<Record<StandardSuit, number>>;
   /** At most this many cards, per suit (a splinter's singleton or void). */
   readonly maxLength?: Partial<Record<StandardSuit, number>>;
+  /**
+   * What the call asks of partner: 'round' = partner may not pass it (when the
+   * next hand passes); 'game' = neither partner passes below game from here;
+   * 'no' = passable even though a game force is on. Absent: not forcing. The
+   * bidder obeys this (bridgeBidder.ts `partnerForces`), so a bot never passes
+   * a call its own explanation calls forcing.
+   */
+  readonly forcing?: Forcing;
 }
+
+export type Forcing = 'round' | 'game' | 'no';
 
 /** The top of an open-ended HCP range ("22+"). */
 export const MAX_HCP = 37;
@@ -38,6 +48,7 @@ export function m(
     hcp?: readonly [number, number];
     len?: Partial<Record<StandardSuit, number>>;
     max?: Partial<Record<StandardSuit, number>>;
+    forcing?: Forcing;
   } = {},
 ): CallMeaning {
   return {
@@ -46,6 +57,7 @@ export function m(
     ...(opts.hcp ? { hcp: opts.hcp } : {}),
     ...(opts.len ? { minLength: opts.len } : {}),
     ...(opts.max ? { maxLength: opts.max } : {}),
+    ...(opts.forcing ? { forcing: opts.forcing } : {}),
   };
 }
 
@@ -69,6 +81,56 @@ export interface AuctionView {
   readonly weOpened: boolean;
   /** No opponent has bid or doubled yet. */
   readonly uncontested: boolean;
+}
+
+/** The cheapest level at which `strain` can be bid over the standing bid `sb`. */
+export function cheapestLevel(sb: { level: number; strain: Strain } | null, strain: Strain): number {
+  if (!sb) return 1;
+  return STRAIN_ORDER.indexOf(strain) > STRAIN_ORDER.indexOf(sb.strain) ? sb.level : sb.level + 1;
+}
+const STRAIN_ORDER: readonly Strain[] = ['clubs', 'diamonds', 'hearts', 'spades', 'notrump'];
+
+/** Was the bid at `index` a jump: above the cheapest level its strain could be bid at then? */
+export function jumpedAt(calls: readonly SeatedCall[], index: number): boolean {
+  const c = calls[index]?.call;
+  if (!c || !isBid(c)) return false;
+  let sb: BidCall | null = null;
+  for (let i = 0; i < index; i++) { const x = calls[i]!.call; if (isBid(x)) sb = x; }
+  return c.level > cheapestLevel(sb, c.strain);
+}
+
+/**
+ * `bidder`'s first bid came directly over an opponent's bid (a free bid, not a
+ * reply inside the partnership's own system): scanning back from it, an
+ * opponent's bid is met before either partner's call.
+ */
+export function firstBidOverInterference(calls: readonly SeatedCall[], bidder: SeatIndex, partnerships: Partnerships = CROSS_TABLE): boolean {
+  const side = teamOf(partnerships, bidder);
+  const i = calls.findIndex((c) => c.seat === bidder && isBid(c.call));
+  for (let k = i - 1; k >= 0; k--) {
+    const c = calls[k]!;
+    if (teamOf(partnerships, c.seat) === side) return false;
+    if (isBid(c.call)) return true;
+  }
+  return false;
+}
+
+/**
+ * An opponent bid after `bidder`'s side began bidding and before `bidder`'s
+ * own first bid: that bid was not made in the partnership's uncontested system.
+ */
+export function contestedBeforeFirstBid(calls: readonly SeatedCall[], bidder: SeatIndex, partnerships: Partnerships = CROSS_TABLE): boolean {
+  const side = teamOf(partnerships, bidder);
+  const from = calls.findIndex((c) => teamOf(partnerships, c.seat) === side && isBid(c.call));
+  const to = calls.findIndex((c) => c.seat === bidder && isBid(c.call));
+  if (from < 0) return false;
+  return calls.slice(from + 1, to < 0 ? calls.length : to).some((c) => teamOf(partnerships, c.seat) !== side && isBid(c.call));
+}
+
+/** A notrump stopper in a suit: A, Kx, Qxx or Jxxx. */
+export function stopperIn(hand: readonly { suit: string; rank: number }[], suit: StandardSuit): boolean {
+  const cards = hand.filter((c) => c.suit === suit).map((c) => c.rank);
+  return cards.includes(14) || (cards.includes(13) && cards.length >= 2) || (cards.includes(12) && cards.length >= 3) || (cards.includes(11) && cards.length >= 4);
 }
 
 export function auctionView(

@@ -88,6 +88,13 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   transfers over 2NT (and over 2♣ – 2♦ – 2NT), a second negative after 2♣,
   control cue-bids, Michaels and the Unusual 2NT; bidding
   personas at the player's own table (today only the field's tables use them).
+- **Bridge bidding in competition** (`bench/bridge-bid-audit.ts`): the opener's
+  reopening double is written and switched off (`REOPENING_DOUBLE`, not yet
+  measured); about 2.7 boards in 100 still see a bot pass because the
+  opponents took the bid it meant (mostly a minimum opener, rightly), and
+  0.4 in 100 a call with no better words than "Natural"; Lebensohl over
+  interference with our 1NT; a balancing 1NT (12–15) is answered as if it
+  were 15–18.
 
 ## Bridge and the daily board
 
