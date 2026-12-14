@@ -6,7 +6,7 @@
 // theme.css), so the cards are always in reach.
 
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
-import type { BiddingAgreements, Call, Card, GameDef, HandState, Premium, SeatIndex, Suit, TrumpCall } from '../../core/types.js';
+import type { BiddingAgreements, Call, Card, Claim, GameDef, HandState, Premium, SeatIndex, Suit, TrumpCall } from '../../core/types.js';
 import { handCountsBySeat, passReceiverName } from '../data/tableCounts.js';
 import { AuctionBox } from './AuctionBox.js';
 import { BidPicker, BlindOffer } from './BidPicker.js';
@@ -16,6 +16,10 @@ import { HandFan } from './HandFan.js';
 // The pass, like the trump choice, is a few games' one moment: its picker loads when a hand first asks for it.
 const PassPicker = lazy(() => import('./PassPicker.js').then((m) => ({ default: m.PassPicker })));
 const TrumpPicker = lazy(() => import('./TrumpPicker.js').then((m) => ({ default: m.TrumpPicker })));
+
+// Off the first-paint path: only a co-operative game has a briefing or a postcard.
+const Briefing = lazy(() => import('./CoopTable.js').then((m) => ({ default: m.Briefing })));
+const PostcardInPlay = lazy(() => import('./CoopTable.js').then((m) => ({ default: m.PostcardInPlay })));
 
 type Names = readonly [string, string, string, string];
 
@@ -40,15 +44,22 @@ interface PhasePickersProps {
   readonly onTrumpCall?: (call: TrumpCall) => void;
   /** Bridge: the partnerships' bidding systems, for the call picker's explanations. */
   readonly agreements?: BiddingAgreements;
+  /** A co-operative game's briefing: shown to everyone while it lasts; `live` when the choice is the viewer's to make now. */
+  readonly briefing?: { readonly live: boolean; readonly onClaim: (claim: Claim) => void; readonly onSignal: (card: Card | null) => void };
 }
 
 /** The bid picker, the auction box or the trump picker, when it is the viewer's decision. */
-export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, calling, trumpCalling = false, onBid, onCall, onTrumpCall, agreements }: PhasePickersProps) {
+export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, calling, trumpCalling = false, onBid, onCall, onTrumpCall, agreements, briefing }: PhasePickersProps) {
   // The bids made so far, summed: shown with the picker unless some bid is secret (Ninety-Nine).
   const made = hand.bids.filter((b): b is number => b !== null);
   const spoken = made.length > 0 && !hand.hiddenBids?.some(Boolean) ? { sum: made.reduce((a, b) => a + b, 0), of: handCountsBySeat(hand)[viewerSeat] } : null;
   return (
     <>
+      {briefing && hand.phase.kind === 'briefing' && (
+        <Suspense fallback={null}>
+          <Briefing def={def} hand={hand} viewerSeat={viewerSeat} playerNames={playerNames} live={briefing.live} onClaim={briefing.onClaim} onSignal={briefing.onSignal} />
+        </Suspense>
+      )}
       {trumpCalling && onTrumpCall && (
         <Suspense fallback={null}>
           <TrumpPicker
@@ -120,6 +131,8 @@ interface ActionDockProps {
   readonly coach?: ReactNode;
   /** The card the coach would play: marked in the hand. */
   readonly suggest?: string | null;
+  /** A co-operative game: send the postcard the viewer still holds, on their own turn in play. */
+  readonly onSignal?: (card: Card) => void;
 }
 
 export function ActionDock({
@@ -140,6 +153,7 @@ export function ActionDock({
   handInTray = false,
   coach,
   suggest = null,
+  onSignal,
 }: ActionDockProps) {
   const inertControls = (controls !== undefined && controls !== null) || passing;
   // A discard to the kitty is chosen from the hand itself, drawn in the tray: the fan under it would be the same cards twice.
@@ -190,13 +204,18 @@ export function ActionDock({
           onCancel={() => setNaming(null)}
         />
       )}
+      {onSignal && hand.coop && (
+        <Suspense fallback={null}>
+          <PostcardInPlay def={def} hand={hand} viewerSeat={viewerSeat} live={canPlay && live} onSignal={onSignal} />
+        </Suspense>
+      )}
       {coach}
       {hint !== null && canPlay && coach === undefined && (
         <p role="note" className="m-0 text-center text-base font-semibold" style={{ color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif' }}>
           {hint}
         </p>
       )}
-      {(hand.phase.kind === 'playing' || hand.phase.kind === 'bidding' || hand.phase.kind === 'auction' || hand.phase.kind === 'trumpSelection') && !(discarding && canDiscardHere) && (
+      {(hand.phase.kind === 'playing' || hand.phase.kind === 'bidding' || hand.phase.kind === 'auction' || hand.phase.kind === 'trumpSelection' || hand.phase.kind === 'briefing') && !(discarding && canDiscardHere) && (
         <HandFan def={def} state={hand} enabled={canPlay && naming === null} onPlay={play} viewerSeat={viewerSeat} confirm={confirm} suggest={suggest} />
       )}
     </div>

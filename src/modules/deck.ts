@@ -8,7 +8,7 @@ import type { Card, StandardSuit, Suit } from '../core/types.js';
 import { STANDARD_SUITS } from '../core/types.js';
 
 export interface SpecialCardConfig {
-  readonly suit: Extract<Suit, 'wizard' | 'jester' | 'joker'>;
+  readonly suit: Extract<Suit, 'wizard' | 'jester' | 'joker' | 'horn'>;
   readonly rank: number;
   readonly count: number;
 }
@@ -78,10 +78,10 @@ function buildDeckUncached(config: DeckConfig): Card[] {
   return cards;
 }
 
-/** Sort hand for display: jesters first, standard suits, wizards and the joker last. */
+/** Sort hand for display: jesters first, standard suits, then wizards, the joker and the Horns. */
 export function sortHand(hand: readonly Card[]): Card[] {
   const order: Record<Suit, number> = {
-    jester: -1, clubs: 0, diamonds: 1, hearts: 2, spades: 3, wizard: 4, joker: 5,
+    jester: -1, clubs: 0, diamonds: 1, hearts: 2, spades: 3, wizard: 4, joker: 5, horn: 6,
   };
   return [...hand].sort((a, b) => {
     if (order[a.suit] !== order[b.suit]) return order[a.suit] - order[b.suit];
@@ -92,6 +92,15 @@ export function sortHand(hand: readonly Card[]): Card[] {
 // ─── Preset configs ─────────────────────────────────────────────────────────
 
 export const STANDARD_52: DeckConfig = { rankRange: [2, 14] };
+
+/**
+ * The Muted Horn: Ace (1, low) to 9 in each suit, and four Horns ranked 1 to
+ * 4, a fifth suit that is always trump. Forty cards.
+ */
+export const MUTED_HORN_40: DeckConfig = {
+  rankRange: [1, 9],
+  specials: [1, 2, 3, 4].map((rank) => ({ suit: 'horn' as const, rank, count: 1 })),
+};
 
 export const WIZARD_60: DeckConfig = {
   rankRange: [2, 14],

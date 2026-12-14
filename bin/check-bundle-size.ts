@@ -54,7 +54,19 @@ const BUDGETS: readonly Budget[] = [
   // 2026-12-14: Rook, the twenty-first game: its def and rules module ride in the registry like every game's
   // (~0.6 KB), and its pack has its own face (colours in words, numbers, the bird: cardLabels.ts, PlayingCard):
   // 69.6 -> 70.6, budget 70.7.
-  { pattern: /^index-.*\.js$/, maxKbGz: 70.7, description: 'Main entry chunk (app code)' },
+  // 2026-12-14: Skat (its catalog entry, the goal line in card points, the declarer's game step in the engine,
+  // hold labels and a pairless auction at the table): 69.51 -> 70.91, budget 71. Its picker, side board and
+  // hand breakdown are lazy chunks, and the game's rules module is the shared `skat` chunk. The same day, the
+  // challenge step (Kontra and Re) and a hand that ends on a lost trick (`settledInPlay`) in the engine, and the
+  // goal line for announced games: 71.11. With Rook and Skat both in (Skat merged second): 71.25, budget 71.4.
+  // 2026-12-14: The Muted Horn (a fifth suit, the briefing phase and the claim and signal moves in the wire schema and
+  // the table's switches; its catalog entry): +0.8 KB.
+  // The Muted Horn at the table (2026-12-14: the briefing phase in the app, the dock and the
+  // remote table; the goal bar's words for a lot; the Horn card face; the stage a table has
+  // reached, in the saved settings and on the intro): +1.8 KB. The
+  // briefing panel, the orders and the longer words are lazy (CoopTable, coopWords).
+  // With Rook, Skat and The Muted Horn all in (2026-12-14, the Horn merged third): 73.93, budget 74.1.
+  { pattern: /^index-.*\.js$/, maxKbGz: 74.1, description: 'Main entry chunk (app code)' },
   // The hand summary and every game's score breakdown: first needed when a
   // hand ends, fetched while the first hand is played. ~6.2 KB gz when it was
   // split out of the main chunk (2026-12-07); it grows a little with each game.
@@ -67,7 +79,10 @@ const BUDGETS: readonly Budget[] = [
   // 11.26 with the match's end said from the player's chair (the record line,
   // the hands a match took, the chime) on 2026-12-12: 11.5.
   // 11.61 with Rook's breakdown and the bidder's "laid away" line (2026-12-14): 11.7.
-  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 11.7, description: 'Hand summary + score breakdowns (lazy)' },
+  // 11.33 on main, 11.91 with Skat's hand story and the race in card points (2026-12-14; its breakdown
+  // is a chunk of its own): 12. With the stories of an announced game lost: 12.01, budget 12.1.
+  // A co-operative lot's summary (2026-12-14: its story, why it was lost, no seat columns), with Rook and Skat in: 12.55, budget 12.7.
+  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 12.7, description: 'Hand summary + score breakdowns (lazy)' },
   // ~5.0 KB gz in CI; a deployed build inlines VITE_LOBBY_URL and keeps the
   // network tab's deployed branch, which put it 0.01 KB over a 5 KB budget and
   // failed the deploy of 2026-12-05. Budget what the deploy builds.
@@ -81,7 +96,8 @@ const BUDGETS: readonly Budget[] = [
   // Contract Whist and the variants the canonical-rules review turned into
   // options; it grows by ~0.5 KB a game. Loaded when the Rules tab opens.
   // 9.8 with nineteen games, 10.6 with Pinochle: 10 → 12 (2026-12-09).
-  { pattern: /^GameSourcesPanel-.*\.js$/, maxKbGz: 12, description: 'Rules tab history and sources (lazy)' },
+  // 11.3 with Rook, 12.63 with Rook and Skat (2026-12-14; Skat's entry is the longest, 1.3 KB): 12 → 13.
+  { pattern: /^GameSourcesPanel-.*\.js$/, maxKbGz: 13, description: 'Rules tab history and sources (lazy)' },
   // 4.7 KB gz before the streak strip and friends-board wiring (2026-12-07), 6.6 after.
   { pattern: /^DailyApp-.*\.js$/, maxKbGz: 8, description: 'Daily Bridge board page (lazy)' },
   // ~2.6 KB gz when it was added (2026-12-07); loaded only with a lobby Worker.
@@ -112,7 +128,14 @@ const BUDGETS: readonly Budget[] = [
   // jack of diamonds (bots/moon.ts, bots/prize.ts, 2026-12-12): 37 → 39.
   // 2026-12-14: 38.95 on main, 39.25 with tempo (bots/tempo.ts): 39 → 39.3.
   // 39.3 on main, 40.3 with Rook (the def, its rules module and rules text): 39.3 → 40.5.
-  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 40.5, description: 'Bot Web Worker' },
+  // 39.25 on main, 43.36 with Skat (2026-12-14): the def and its rules text, the bidding by numbers, the
+  // three rankings, the value table and scoring, Ramsch, and the declarer's step in the engine: 39.3 → 43.6.
+  // With Kontra and Re and the early end (the same day): 43.64. With Rook and Skat both in: 44.64, budget 44.8.
+  // 2026-12-14: The Muted Horn, the 23rd game: its def, the rules of its orders and 49 lots with their text ride in the
+  // registry (about 6 KB; the lots' names and texts are a third of it and are read only by a screen), the engine's
+  // briefing and determinize's postcard reading the rest. Its bot is a kit of its own. A game's text in the workers
+  // is the cost to cut (ROADMAP, Platform). With Rook and Skat in: 51.70, budget 51.9.
+  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 51.9, description: 'Bot Web Worker' },
   // The reference-table worker (Bridge's "other table" and field): the same
   // engine, games and bots as the bot worker, so it grows with it. ~25.7 KB gz
   // with the bot kits split out (31.7 before). 31.4 after the canonical-rules
@@ -125,7 +148,11 @@ const BUDGETS: readonly Budget[] = [
   // 42.9 on main, 44.1 with the same Hearts bot code (2026-12-12): 43 → 45.
   // 2026-12-14: 44.76 on main, 45.06 with tempo (bots/tempo.ts): 45 → 45.3.
   // 45.3 on main, 46.6 with Rook: 45.3 → 46.8.
-  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 46.8, description: 'Reference-table Web Worker' },
+  // 45.06 on main, 49.66 with Skat (2026-12-14, as the bot worker): 45.3 → 49.9.
+  // With Kontra and Re (the defenders' model rides in the kit) and the early end: 50.17.
+  // With Rook and Skat both in: 51.67, budget 51.9.
+  // 2026-12-14: The Muted Horn and its 49 lots, as in the bot worker above: 59.73, budget 59.9.
+  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 59.9, description: 'Reference-table Web Worker' },
   // A game's bot kit (bots/botKits.ts): Bridge's bidder ~4.1 KB gz, Five
   // Hundred's ~1.9, Ninety-Nine's bid-by-discard ~2.1 (2026-12-05). Each is
   // emitted once per bundle that runs bots (main thread and both workers).
@@ -140,7 +167,7 @@ const BUDGETS: readonly Budget[] = [
   // to the three level, bids over interference with 1NT, the opener's calls
   // in competition) and their explanations add ~3.4 KB: 18 -> 22.
   { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 22, description: "Bridge's bot kit: bidder + explanations + simulation (lazy)" },
-  { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot|bidWhistBot|pinochleBot|rookBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
+  { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot|bidWhistBot|pinochleBot|rookBot|skatBot|mutedHornBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
   // 8.0 KB before the clarity pass of 2026-12-08, 8.5 after (a larger type
   // scale, the hand sized to one row, the dock sticky at every width): 9.
   // 9.4 after the big-cards pass of 2026-12-09 (the hand full width, type

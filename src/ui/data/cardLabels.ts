@@ -37,7 +37,7 @@ function byFace<T>(french: Readonly<Record<Suit, T>>, rook: Partial<Readonly<Rec
 
 /** A suit's mark beside a rank: "7♣"; at Rook the colour's initial, "14R". */
 export const SUIT_SYM: Readonly<Record<Suit, string>> = byFace(
-  { hearts: '♥', diamonds: '♦', clubs: '♣', spades: '♠', wizard: '★', jester: '✦', joker: '★' },
+  { hearts: '♥', diamonds: '♦', clubs: '♣', spades: '♠', wizard: '★', jester: '✦', joker: '★', horn: '⌁' },
   { hearts: 'R', diamonds: 'Y', clubs: 'G', spades: 'B', joker: '' },
 );
 
@@ -45,12 +45,12 @@ export const SUIT_SYM: Readonly<Record<Suit, string>> = byFace(
 export const suitWord = (suit: Suit): string => (face === 'rook' ? SUIT_NAME[suit].toLowerCase() : SUIT_SYM[suit]);
 
 export const SUIT_NAME: Readonly<Record<Suit, string>> = byFace(
-  { hearts: 'Hearts', diamonds: 'Diamonds', clubs: 'Clubs', spades: 'Spades', wizard: 'Wizard', jester: 'Jester', joker: 'Joker' },
+  { hearts: 'Hearts', diamonds: 'Diamonds', clubs: 'Clubs', spades: 'Spades', wizard: 'Wizard', jester: 'Jester', joker: 'Joker', horn: 'Horns' },
   { ...ROOK_COLOUR, joker: 'Rook' },
 );
 
 export const IS_RED: Readonly<Record<Suit, boolean>> = byFace(
-  { hearts: true, diamonds: true, clubs: false, spades: false, wizard: false, jester: false, joker: true },
+  { hearts: true, diamonds: true, clubs: false, spades: false, wizard: false, jester: false, joker: true, horn: false },
   { diamonds: false, joker: false },
 );
 
@@ -70,6 +70,7 @@ export const SUIT_COLOR: Readonly<Record<Suit, string>> = byFace(
     wizard: 'var(--t-gold-bright)',
     jester: 'var(--t-gold-bright)',
     joker: 'var(--t-suit-hearts)',
+    horn: 'var(--t-gold-bright)',
   },
   // Red, yellow, green and black on whatever the look's ground is.
   { diamonds: 'var(--t-gold-bright)', spades: 'var(--t-text)', joker: 'var(--t-text)' },
@@ -77,11 +78,13 @@ export const SUIT_COLOR: Readonly<Record<Suit, string>> = byFace(
 
 /** A Rook card's ink on its own cream face: the four colours as printed. */
 export const ROOK_INK: Readonly<Record<Suit, string>> = {
-  hearts: '#c8102e', diamonds: '#c79a00', clubs: '#1b7a3a', spades: '#111', wizard: '#111', jester: '#111', joker: '#111',
+  hearts: '#c8102e', diamonds: '#c79a00', clubs: '#1b7a3a', spades: '#111', wizard: '#111', jester: '#111', joker: '#111', horn: '#111',
 };
 
 const RANK_LETTER: Readonly<Record<number, string>> = {
   14: 'A',
+  // The Muted Horn's Ace is the 1, and low.
+  1: 'A',
   13: 'K',
   12: 'Q',
   11: 'J',
@@ -93,6 +96,7 @@ export function rankLabel(card: Card): string {
   if (face === 'rook') return card.suit === 'joker' ? 'Rook' : String(card.rank);
   // A pack with two jokers (Bid Whist) ranks them 16 and 17: little and big.
   if (card.suit === 'joker') return card.rank >= 17 ? 'BJ' : card.rank === 16 ? 'LJ' : 'Jo';
+  if (card.suit === 'horn') return ['I', 'II', 'III', 'IV'][card.rank - 1] ?? String(card.rank);
   return RANK_LETTER[card.rank] ?? String(card.rank);
 }
 
@@ -109,18 +113,37 @@ const SUIT_ORDER: Readonly<Record<Suit, number>> = {
   spades: 3,
   wizard: 4,
   joker: 5,
+  horn: 6,
 };
 
-export function sortHandForDisplay(hand: readonly Card[], tenHigh = false): Card[] {
-  // Pinochle ranks the ten next below the ace (`tenHigh`): it sits there in the hand too.
+export function sortHandForDisplay(hand: readonly Card[], tenHigh = false, jacksApart = false, trumpSuit: Suit | null = null): Card[] {
+  // Pinochle and Skat rank the ten next below the ace (`tenHigh`): it sits there in the hand too.
   const key = (c: Card): number => (tenHigh && c.rank === 10 ? 13.5 : c.rank);
+  // Skat's jacks are trumps whatever their suit: they stand together past the suits, ♦ ♥ ♠ ♣ as they rank.
+  const apart = (c: Card): boolean => jacksApart && c.rank === 11 && c.suit in JACK_ORDER;
   return [...hand].sort((a, b) => {
-    const sa = SUIT_ORDER[a.suit];
-    const sb = SUIT_ORDER[b.suit];
+    const ja = apart(a);
+    const jb = apart(b);
+    if (ja !== jb) return ja ? 1 : -1;
+    if (ja) return JACK_ORDER[a.suit]! - JACK_ORDER[b.suit]!;
+    // With the jacks apart, the trump suit stands next to them: the trumps read as one run.
+    const sa = jacksApart && a.suit === trumpSuit ? 4.5 : SUIT_ORDER[a.suit];
+    const sb = jacksApart && b.suit === trumpSuit ? 4.5 : SUIT_ORDER[b.suit];
     if (sa !== sb) return sa - sb;
     return key(a) - key(b);
   });
 }
 
-/** Does this game rank the ten next below the ace (Pinochle)? The hand is sorted to match. */
-export const tenHigh = (def: { readonly id: string }): boolean => def.id === 'pinochle';
+const JACK_ORDER: Readonly<Partial<Record<Suit, number>>> = { diamonds: 0, hearts: 1, spades: 2, clubs: 3 };
+
+interface OrderDef { readonly id: string }
+interface OrderHand { readonly contract?: { readonly declared?: { readonly game: string } } | null }
+
+/** Skat while the game is not a null: jacks are trumps and the ten is high. */
+const skatTrumpOrder = (def: OrderDef, hand?: OrderHand): boolean => def.id === 'skat' && hand?.contract?.declared?.game !== 'null';
+
+/** Does this game rank the ten next below the ace (Pinochle; Skat outside a null game)? The hand is sorted to match. */
+export const tenHigh = (def: OrderDef, hand?: OrderHand): boolean => def.id === 'pinochle' || skatTrumpOrder(def, hand);
+
+/** Do the jacks stand apart from their suits (Skat outside a null game)? */
+export const jacksApart = (def: OrderDef, hand?: OrderHand): boolean => skatTrumpOrder(def, hand);

@@ -30,11 +30,14 @@ import { NinetyNineBreakdown } from './HandSummaryModal/NinetyNineBreakdown.js';
 import { playingSeats } from '../../core/types.js';
 import { SpadesBreakdown, SpadesColumns } from './HandSummaryModal/SpadesBreakdown.js';
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { useDialog } from '../hooks/useDialog.js';
 import { handNoun } from '../data/handNoun.js';
 import { handStory } from '../data/handStory.js';
 import { FeedbackPrompt, type FeedbackContext } from './FeedbackPrompt.js';
+
+// Skat's breakdown (the value's sum, the skat): only that game asks for it.
+const SkatBreakdown = lazy(() => import('./HandSummaryModal/SkatBreakdown.js'));
 
 export interface HandSummaryModalProps {
   readonly gameId: GameId;
@@ -61,6 +64,9 @@ export interface HandSummaryModalProps {
   /** The player has the table's sound on: a won match is rung in. */
   readonly sound?: boolean;
 }
+
+// A co-operative lot's orders, each met or missed: the same list the score column keeps.
+const OrdersBoard = lazy(() => import('./CoopTable.js').then((m) => ({ default: m.OrdersBoard })));
 
 export function HandSummaryModal({
   gameId,
@@ -91,10 +97,14 @@ export function HandSummaryModal({
   // nothing says "the hand is scored" over a sentence that says how; a match names who won it,
   // in gold only when that is the viewer's side (gold is for what is yours and live).
   const won = winnerSeats?.includes(viewerSeat) === true;
-  const heading = gameOver ? formatWinnerHeading(winnerSeats, playerNames, def.partnerships) : (story ?? 'The hand is scored');
+  // A co-operative sitting has no winner among the seats: it says how far the table got.
+  const lots = match.cumulativeScores[viewerSeat] ?? 0;
+  const heading = gameOver
+    ? def.coop ? `${lots === 1 ? 'One lot' : `${lots} lots`} cleared` : formatWinnerHeading(winnerSeats, playerNames, def.partnerships)
+    : (story ?? 'The hand is scored');
   const noun = handNoun(def) === 'board' ? 'Board' : 'Hand';
   const label = gameOver
-    ? `Match complete${hand ? ` in ${hand.handNumber} ${noun.toLowerCase()}${hand.handNumber === 1 ? '' : 's'}` : ''}`
+    ? `${def.coop ? 'Sitting' : 'Match'} complete${hand ? ` in ${hand.handNumber} ${noun.toLowerCase()}${hand.handNumber === 1 ? '' : 's'}` : ''}`
     : hand ? `${noun} ${hand.handNumber}` : 'Hand complete';
   // The score sheet's lines: a partnership a line where the sides are pairs, otherwise a player a line.
   const lines: readonly (readonly SeatIndex[])[] = def.partnerships ?? seats.map((s) => [s]);
@@ -160,8 +170,14 @@ export function HandSummaryModal({
                 {LESSONS[gameId].scoring}
               </p>
             )}
+            {/* A co-operative lot has no score to set seat against seat: its orders, each met or missed. */}
+            {def.coop && hand && (
+              <Suspense fallback={null}>
+                <OrdersBoard def={def} hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} bare sitting={{ cleared: lots, target: match.targetScore, attempt: 1 }} />
+              </Suspense>
+            )}
             {/* The score first: a player a line (the sheet), or a partnership a line (the race bars). */}
-            <Sheet seatCount={lines.length} {...(race ? { label: `Race to ${match.targetScore}` } : {})}>
+            {!def.coop && <Sheet seatCount={lines.length} {...(race ? { label: `Race to ${match.targetScore}` } : {})}>
               <NameColumn
                 names={names}
                 mine={lines.map(ours)}
@@ -183,7 +199,7 @@ export function HandSummaryModal({
                 target={race ? match.targetScore : null}
                 lowScoreWins={def.lowScoreWins === true}
               />
-            </Sheet>
+            </Sheet>}
             {gameId === 'hearts' && <HeartsMoonNote result={result} match={match} playerNames={playerNames} seats={seats} />}
             {gameId === 'blackMaria' && <BlackMariaMoonNote result={result} seats={seats} playerNames={playerNames} />}
             {gameId === 'spades' && <SpadesBreakdown result={result} playerNames={playerNames} />}
@@ -193,6 +209,11 @@ export function HandSummaryModal({
             {gameId === 'bidWhist' && <BidWhistBreakdown result={result} playerNames={playerNames} />}
             {gameId === 'pinochle' && <PinochleBreakdown result={result} playerNames={playerNames} />}
             {gameId === 'rook' && <RookBreakdown result={result} playerNames={playerNames} />}
+            {gameId === 'skat' && (
+              <Suspense fallback={null}>
+                <SkatBreakdown result={result} playerNames={playerNames} viewerSeat={viewerSeat} />
+              </Suspense>
+            )}
             <TrickChart def={def} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
           </div>
           {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length as 3 | 4 | 5 | 6} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' || gameId === 'rook' ? { declarerWord: 'bidder' } : {})} nest={gameId === 'rook'} />}
@@ -237,7 +258,7 @@ export function HandSummaryModal({
               letterSpacing: '0.08em',
             }}
           >
-            {continueLabel ?? (gameOver ? 'New match' : 'Next hand')}
+            {continueLabel ?? (def.coop ? (gameOver ? 'New sitting' : hand?.coop?.result === 'lost' ? 'Deal it again' : 'Next lot') : gameOver ? 'New match' : 'Next hand')}
           </button>
         </div>
       </div>

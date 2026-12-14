@@ -34,6 +34,8 @@ export function actorOf(state: HandState): { readonly seat: SeatIndex; readonly 
       return { seat: state.phase.toAct, stream: 'bid' };
     case 'passing':
       return { seat: state.phase.pass.selections.findIndex((s) => s === null) as SeatIndex, stream: 'pass' };
+    case 'briefing':
+      return { seat: state.phase.toAct, stream: 'bid' };
     case 'playing':
       return { seat: state.phase.currentPlayer, stream: 'play' };
     case 'scoring':

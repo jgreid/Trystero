@@ -10,8 +10,8 @@ import { IS_RED, SUIT_COLOR, SUIT_NAME, SUIT_SYM, rankLabel } from '../../data/c
 import { recapHands } from '../../data/handRecap.js';
 import '../../styles/deal.css';
 
-const ROWS: readonly Suit[] = ['spades', 'hearts', 'diamonds', 'clubs', 'wizard', 'jester', 'joker'];
-const OPTIONAL: ReadonlySet<Suit> = new Set(['wizard', 'jester', 'joker']);
+const ROWS: readonly Suit[] = ['horn', 'spades', 'hearts', 'diamonds', 'clubs', 'wizard', 'jester', 'joker'];
+const OPTIONAL: ReadonlySet<Suit> = new Set(['horn', 'wizard', 'jester', 'joker']);
 
 export function HandRecap({
   hand,

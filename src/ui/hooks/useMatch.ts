@@ -20,6 +20,7 @@ import {
 import type {
   GameDef,
   HandState,
+  MatchAux,
   MatchState,
   Move,
   ReferenceResult,
@@ -50,6 +51,8 @@ export interface UseMatchOptions {
   readonly targetScore?: number;
   /** House-rule choices for the next match (unknown ids dropped by `makeMatch`); like `targetScore`, applied at the next deal of a new match. */
   readonly houseRules?: Readonly<Record<string, boolean>>;
+  /** A staged co-operative game (`GameDef.coop.stages`): the stage a new match starts at. Absent: the first. */
+  readonly startStage?: number;
   readonly pauseOnHandEnd?: boolean;
   /**
    * Observation-mode pause. When true, the bot turn driver is gated until the
@@ -208,10 +211,16 @@ const resolveBot = (id: SeatConfigId): BotStrategy | null => {
 const matchOptions = (
   targetScore: number | undefined,
   houseRules: Readonly<Record<string, boolean>> | undefined,
-): { targetScore?: number; houseRules?: Readonly<Record<string, boolean>> } => ({
+  aux?: MatchAux,
+): { targetScore?: number; houseRules?: Readonly<Record<string, boolean>>; aux?: MatchAux } => ({
   ...(targetScore !== undefined ? { targetScore } : {}),
   ...(houseRules !== undefined ? { houseRules } : {}),
+  ...(aux !== undefined ? { aux } : {}),
 });
+
+/** The accumulator that starts a staged co-operative game at `stage`; undefined for any other game or no stage. */
+const stageAux = (def: GameDef, stage: number | undefined): MatchAux | undefined =>
+  stage !== undefined ? def.coop?.stages?.startAt(stage) : undefined;
 
 export function useMatch(opts: UseMatchOptions): UseMatchResult {
   const {
@@ -221,6 +230,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     botSpeed = 'normal',
     targetScore,
     houseRules,
+    startStage,
     pauseOnHandEnd = false,
     paused = false,
     fastForward: fastForwardRequested = false,
@@ -257,7 +267,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
 
   const [match, setMatch] = useState<MatchState>(() => {
     if (snapshot) return snapshot.match;
-    return makeMatch(def, matchOptions(targetScore, houseRules));
+    return makeMatch(def, matchOptions(targetScore, houseRules, stageAux(def, startStage)));
   });
   const [hand, setHand] = useState<HandState>(() => {
     if (snapshot) return snapshot.hand;
@@ -348,6 +358,8 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   latestSeed.current = seed;
   latestTarget.current = targetScore;
   latestRules.current = houseRules;
+  const latestStage = useRef(startStage);
+  latestStage.current = startStage;
   useEffect(() => {
     if (defIdRef.current === defKey) return;
     defIdRef.current = defKey;
@@ -358,7 +370,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     botRngs.current = [0, 1, 2, 3, 4, 5].map((i) =>
       latestSeed.current !== undefined ? mulberry32(latestSeed.current + 1000 + i) : unseededPrng(),
     );
-    const fresh = makeMatch(def, matchOptions(latestTarget.current, latestRules.current));
+    const fresh = makeMatch(def, matchOptions(latestTarget.current, latestRules.current, stageAux(def, latestStage.current)));
     setMatch(fresh);
     setHand(deal(def, fresh));
     setRewind(EMPTY_REWIND);
@@ -477,7 +489,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       const bot = resolveBot(seats[seat]);
       return bot !== null ? { seat, strategy: bot } : null;
     }
-    if (hand.phase.kind === 'trumpSelection') {
+    if (hand.phase.kind === 'trumpSelection' || hand.phase.kind === 'briefing') {
       const seat = hand.phase.toAct;
       const bot = resolveBot(seats[seat]);
       return bot !== null ? { seat, strategy: bot } : null;
@@ -717,7 +729,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       botRngs.current = [0, 1, 2, 3, 4, 5].map((i) =>
         botSeed !== undefined ? mulberry32(botSeed + 1000 + i) : unseededPrng(),
       );
-      const fresh = makeMatch(def, matchOptions(targetScore, houseRules));
+      const fresh = makeMatch(def, matchOptions(targetScore, houseRules, stageAux(def, latestStage.current)));
       setMatch(fresh);
       if (first !== undefined) {
         setDealSeed(first);
@@ -795,6 +807,7 @@ function actingSeat(def: GameDef, h: HandState): SeatIndex | null {
     case 'auction':
       return h.phase.toCall;
     case 'trumpSelection':
+    case 'briefing':
       return h.phase.toAct;
     case 'playing':
       return def.controllerForSeat ? def.controllerForSeat(h, h.phase.currentPlayer) : h.phase.currentPlayer;

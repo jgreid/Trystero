@@ -110,6 +110,12 @@ export interface SettingsSnapshot {
    */
   readonly tableSize?: Readonly<Record<string, number>>;
   /**
+   * A staged co-operative game (game id → where the table is): `at` is the
+   * stage the next match starts at, `reached` the furthest stage ever opened.
+   * No entry: the first stage.
+   */
+  readonly stages?: Readonly<Record<string, StagePlace>>;
+  /**
    * How a tap plays a card (3.1 redesign): `confirm` raises it and a second tap plays
    * it, `tap` plays at once, `auto` (the default) is confirm on a touch
    * screen and tap with a mouse.
@@ -448,10 +454,11 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     typeof merged.targetScore === 'number' && Number.isFinite(merged.targetScore)
       ? merged.targetScore
       : undefined;
-  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, tableSize: rawTableSize, cardPlay: rawCardPlay, look: rawLook, sound: rawSound, guide: rawGuide, bots: _bots, ...rest } = merged;
+  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, tableSize: rawTableSize, stages: rawStages, cardPlay: rawCardPlay, look: rawLook, sound: rawSound, guide: rawGuide, bots: _bots, ...rest } = merged;
   const houseRules = sanitizeHouseRules(rawRules);
   const density = sanitizeDensity(rawDensity);
   const tableSize = sanitizeTableSize(rawTableSize);
+  const stages = sanitizeStages(rawStages);
   void _dropped;
   void _bots;
   return {
@@ -473,6 +480,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     ...(houseRules !== undefined ? { houseRules } : {}),
     ...(density !== undefined ? { density } : {}),
     ...(tableSize !== undefined ? { tableSize } : {}),
+    ...(stages !== undefined ? { stages } : {}),
     ...(rawCardPlay === 'confirm' || rawCardPlay === 'tap' ? { cardPlay: rawCardPlay } : {}),
     ...(rawLook !== 'parlor' && LOOKS.includes(rawLook as Look) ? { look: rawLook as Look } : {}),
     ...(rawSound === true ? { sound: true } : {}),
@@ -480,6 +488,41 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
       ? { guide: { game: rawGuide.game, left: Math.floor(rawGuide.left) } }
       : {}),
   };
+}
+
+export interface StagePlace { readonly at: number; readonly reached: number }
+
+/** Keep only staged games, and stages they have. */
+function sanitizeStages(raw: unknown): SettingsSnapshot['stages'] {
+  if (!isObject(raw)) return undefined;
+  const out: Record<string, StagePlace> = {};
+  for (const [game, place] of Object.entries(raw)) {
+    const count = gameById(game)?.coop?.stages?.count;
+    if (count === undefined || !isObject(place)) continue;
+    const whole = (x: unknown): number => (typeof x === 'number' && Number.isFinite(x) ? Math.min(count, Math.max(1, Math.floor(x))) : 1);
+    const reached = whole(place.reached);
+    const at = Math.min(whole(place.at), reached);
+    if (reached > 1) out[game] = { at, reached };
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** Where the table is in a staged game: the first stage until one has been cleared. */
+export const stagePlace = (settings: Pick<SettingsSnapshot, 'stages'>, gameId: string): StagePlace => settings.stages?.[gameId] ?? { at: 1, reached: 1 };
+
+/** The settings with the next match of `gameId` starting at `at` (no further than the table has reached). */
+export function withStageAt(settings: SettingsSnapshot, gameId: string, at: number): SettingsSnapshot {
+  const place = stagePlace(settings, gameId);
+  const next = Math.min(place.reached, Math.max(1, Math.floor(at)));
+  return next === place.at ? settings : { ...settings, stages: { ...settings.stages, [gameId]: { at: next, reached: place.reached } } };
+}
+
+/** The settings after `stage` of `gameId` was cleared: the next stage is open, and the next match starts there. After the last, back to the first. */
+export function withStageCleared(settings: SettingsSnapshot, gameId: string, stage: number, count: number): SettingsSnapshot {
+  const place = stagePlace(settings, gameId);
+  const at = stage >= count ? 1 : stage + 1;
+  const reached = Math.max(place.reached, Math.min(count, stage + 1));
+  return at === place.at && reached === place.reached ? settings : { ...settings, stages: { ...settings.stages, [gameId]: { at, reached } } };
 }
 
 /** Keep only a size the game offers, other than its own. */

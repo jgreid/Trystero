@@ -17,7 +17,7 @@
 // are measured in lab/bot-experiments.md.
 
 import type { BidDirection, Call, Card, HandState, HouseRules, SeatIndex, StandardSuit, TrumpCall } from '../core/types.js';
-import { STANDARD_SUITS, partnerOf, teamOf } from '../core/types.js';
+import { STANDARD_SUITS, isStandardSuit, partnerOf, teamOf } from '../core/types.js';
 import { protocolLegalCalls } from '../modules/auction.js';
 import { BIG_JOKER_RANK, LITTLE_JOKER_RANK, booksNeeded, isJoker, isNoTrumpBid, rankingForDirection } from '../modules/bidWhist.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
@@ -243,7 +243,7 @@ function optionOf(state: HandState, seat: SeatIndex): Option {
   const hand = state.hands[seat] ?? [];
   const direction = state.contract?.direction;
   const suit = state.trump.suit;
-  if (direction !== undefined) return { direction, suit: suit === null || suit === 'joker' || suit === 'wizard' || suit === 'jester' ? null : suit };
+  if (direction !== undefined) return { direction, suit: suit === null || !isStandardSuit(suit) ? null : suit };
   return { direction: bestNoTrump(hand).direction, suit: null };
 }
 

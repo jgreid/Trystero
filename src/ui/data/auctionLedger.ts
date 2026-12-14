@@ -95,3 +95,14 @@ export function cellOf(calls: readonly SeatedCall[], dealer: SeatIndex, index: n
   }
   return { row: -1, col: -1 };
 }
+
+/** Does call `i` answer the bid before it at the same number (Skat's "hold")? */
+export const isHoldCall = (calls: readonly { readonly call: Call }[], i: number): boolean => {
+  const c = calls[i]!.call;
+  if (c.kind !== 'bid' || c.misere) return false;
+  for (let k = i - 1; k >= 0; k--) {
+    const p = calls[k]!.call;
+    if (p.kind === 'bid') return !p.misere && p.level === c.level && p.strain === c.strain;
+  }
+  return false;
+};

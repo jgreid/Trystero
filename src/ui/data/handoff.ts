@@ -28,7 +28,7 @@ export function activeHumanSeatOf(hand: HandState, seats: Seats): SeatIndex | nu
     const s = hand.phase.toCall;
     return seats[s] === 'human' ? s : null;
   }
-  if (hand.phase.kind === 'trumpSelection') {
+  if (hand.phase.kind === 'trumpSelection' || hand.phase.kind === 'briefing') {
     const s = hand.phase.toAct;
     return seats[s] === 'human' ? s : null;
   }

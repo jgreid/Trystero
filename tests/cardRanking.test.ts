@@ -28,7 +28,7 @@ const p = (seat: number, c: Card): Play => ({ seat: S(seat), card: c });
 // A Euchre-shaped ranking: the jack of trump (right bower) outranks the jack
 // of the same colour (left bower, which COUNTS AS TRUMP) outranks the ace.
 const SAME_COLOUR: Readonly<Record<Suit, Suit | null>> = {
-  clubs: 'spades', spades: 'clubs', hearts: 'diamonds', diamonds: 'hearts', wizard: null, jester: null, joker: null,
+  clubs: 'spades', spades: 'clubs', hearts: 'diamonds', diamonds: 'hearts', wizard: null, jester: null, joker: null, horn: null,
 };
 const BOWER_RANKING: CardRanking = {
   effectiveSuit: (c, trump) =>

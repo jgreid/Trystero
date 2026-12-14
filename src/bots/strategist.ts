@@ -36,7 +36,7 @@ import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { randomBid, randomChooseCard, randomPass } from './random.js';
 import { terminalReward } from './reward.js';
-import { lazyBridgeBidder, misereCard, prepareBotKits, searchDiscard, strategistBridgeCall } from './botKits.js';
+import { lazyBridgeBidder, misereCard, ordersPlay, ordersPostcard, ordersTake, prepareBotKits, searchDiscard, strategistBridgeCall } from './botKits.js';
 import { tacticianPlay } from './forecaster.js';
 import { tacticianBid, tacticianBot, tacticianCall, tacticianPass, tacticianPlayoutCard, tacticianTrumpCall } from './tactician.js';
 import { bridgePlayIfLoaded, bridgePlayLoadFailed, loadBridgePlay } from './bridgePlayLoader.js';
@@ -248,6 +248,8 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
     }
     const legal = def.legalMoves(state, seat);
     if (legal.length === 0) throw new Error('strategist: no legal moves');
+    // A co-operative game: the kit's search, on more deals than the Forecaster's.
+    if (def.coop) return ordersPlay(ctx, legal, 48);
 
     // A misère is solved outright, by defender and declarer (bots/misereDefence.ts); the search decides only what it leaves open.
     if (state.contract?.misere && legal.length > 1) {
@@ -445,6 +447,8 @@ export function makeStrategistBot(config: StrategistConfig = {}): BotStrategy & 
     id: 'strategist',
     name: 'Strategist',
     chooseCard,
+    chooseClaim: (ctx) => ordersTake(ctx, 48),
+    chooseSignal: ordersPostcard,
     chooseBid: tacticianBid,
     choosePass: tacticianPass,
     // Ninety-Nine: a deeper discard search than the Forecaster's.

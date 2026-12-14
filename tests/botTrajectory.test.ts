@@ -80,6 +80,11 @@
 // bidding (free bids, negative doubles to the three level, bids over
 // interference with 1NT, the opener's calls in competition) and stopped
 // passing a forcing bid (bench/bridge-bid-audit.ts). No other row moved.
+// Added 2026-12-14: the eleven Skat rows; the seams that shipped with it (a
+// pairless auction, the declarer's game step) moved no existing row.
+// `fixtures skat random` was recorded again the same day, when a Null that
+// takes a trick began to end there (`GameDef.settledInPlay`): the Random bot
+// plays one, the hand is shorter, and no other row moved.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../src/games/index.js';
 import { BOTS, forecasterBot, randomBot, saboteurBot, specialistBot, tacticianBot } from '../src/bots/index.js';
@@ -125,6 +130,7 @@ function actor(def: GameDef, state: HandState): SeatIndex {
     case 'auction':
       return state.phase.toCall;
     case 'trumpSelection':
+    case 'briefing':
       return state.phase.toAct;
     case 'passing':
       return state.phase.pass.selections.findIndex((x) => x === null) as SeatIndex;
@@ -424,6 +430,29 @@ const GOLDEN: Record<string, string> = {
   'ui rook tactician': '6d95533d',
   'ui rook random': 'c6ec8366',
   'ui rook saboteur': 'd97849d1',
+  'fixtures skat random': '2d221274',
+  'fixtures skat saboteur+tactician': '4b200670',
+  'fixtures skat specialist': 'aeff13a6',
+  'fixtures skat tactician': 'aeff13a6',
+  'tournament skat random': '5dcb395d',
+  'tournament skat saboteur': '5dcb395d',
+  'tournament skat specialist': '5dcb395d',
+  'tournament skat tactician': '5dcb395d',
+  'ui skat random': '8044499c',
+  'ui skat saboteur': 'b633cca1',
+  'ui skat tactician': 'e1ed323b',
+  // The Muted Horn (2026-12-14): the Tactician plays its orders' rules; the saboteur and the specialist claim by the driver's default.
+  'fixtures mutedHorn random': '62a389f5',
+  'fixtures mutedHorn saboteur+tactician': '4916c5d5',
+  'fixtures mutedHorn specialist': 'a5156300',
+  'fixtures mutedHorn tactician': 'a5156300',
+  'tournament mutedHorn random': '6478e3d0',
+  'tournament mutedHorn saboteur': '6478e3d0',
+  'tournament mutedHorn specialist': '6478e3d0',
+  'tournament mutedHorn tactician': '6478e3d0',
+  'ui mutedHorn random': '91c8f20a',
+  'ui mutedHorn saboteur': 'b7765a84',
+  'ui mutedHorn tactician': 'cfa005f7',
 };
 
 // ─── Every driver gives a bid-less bot the same hook-aware default (C4) ─────

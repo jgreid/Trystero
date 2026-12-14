@@ -80,10 +80,12 @@ function commonReconstructFields(view: AnyView): Omit<HandState, 'hands' | 'phas
     ...(view.blind !== undefined ? { blind: view.blind } : {}),
     ...(view.standing !== undefined ? { standing: view.standing } : {}),
     ...(view.melds !== undefined ? { melds: view.melds } : {}),
+    ...(view.kittySeenBy !== undefined ? { kittySeenBy: view.kittySeenBy } : {}),
     // A kitty the viewer may not see is card backs, like a hidden hand.
     ...(view.kitty !== undefined
       ? { kitty: view.kitty.cards ?? Array.from({ length: view.kitty.count }, (_, i): Card => ({ suit: 'jester', rank: 0, id: `__placeholder-kitty-${i}` })) }
       : {}),
+    ...(view.coop !== undefined ? { coop: view.coop } : {}),
     ...(view.hiddenBids !== undefined ? { hiddenBids: view.hiddenBids } : {}),
     ...(view.discards !== undefined ? { discards: view.discards } : {}),
     ...(view.premium !== undefined ? { premium: view.premium } : {}),
@@ -203,6 +205,7 @@ export function reconstructStateFromSpectatorView(view: SpectatorView): HandStat
     case 'bidding':
     case 'auction':
     case 'trumpSelection':
+    case 'briefing':
     case 'playing':
     case 'scoring':
       phase = view.phase;
@@ -234,6 +237,7 @@ function reconstructPhase(phase: ProjectedPhase, seat: SeatIndex): HandPhase {
     case 'bidding':
     case 'auction':
     case 'trumpSelection':
+    case 'briefing':
     case 'playing':
     case 'scoring':
       return phase;

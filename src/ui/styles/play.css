@@ -577,6 +577,11 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   .t-felt:not(.t-felt-deciding) .t-felt-north[data-n='1'] .t-pod:not(:has([aria-label*=' hand ('])) > :first-child { flex-wrap: nowrap; }
   .t-felt:not(.t-felt-deciding) :is(.t-felt-west, .t-felt-east) > .t-pod:not(:has([aria-label*=' hand ('])) { width: min(100%, 22rem); }
 }
+
+/* The Muted Horn's briefing. On the felt the seats say who took which order, so the panel does not;
+   the lot's story is read at the claim step and stands down for the postcard choice. */
+.t-felt .t-briefing-taken,
+.t-briefing[data-step='signal'] .t-briefing-story { display: none; }
 /*
  * The bid box on the felt of a wide table (Bridge, Five Hundred): the grid of bids is what is being chosen from, so
  * it takes the box's width and the height the felt has (DESIGN_ETHOS rule 4: a bid from large buttons). On a

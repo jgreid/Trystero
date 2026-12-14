@@ -2,7 +2,7 @@
 
 > *"It's the only thing they leave us, the right to imagine."* — Pynchon, *The Crying of Lot 49*
 
-A cardroom for trick-taking games. Twenty-one games, from Whist (1742) to
+A cardroom for trick-taking games. Twenty-three games, from Whist (1742) to
 Contract Bridge, playable in the browser against bots of several strengths or
 with friends over an invite link. Underneath is a platform: a TypeScript engine
 that knows nothing about any particular game, a React UI, a server-authoritative
@@ -34,6 +34,8 @@ characters and the muted post horn is the logo.
 | Pinochle | 4, partners | Count your meld, then go and earn the rest. |
 | Rook | 4, partners | No kings, no queens: four colours and one bird. |
 | Ninety-Nine | 3 | Your discard is your bid. |
+| Skat | 3 | One against two, and the bidding is a dare. |
+| The Muted Horn | 3 to 5, all on one side | Co-operative: orders the whole table meets or fails together, and one postcard each to say it with. A campaign of 49 lots in seven circuits. |
 | Contract Bridge | 4, partners | The auction, the dummy, the contract. |
 | Duplicate Bridge (IMPs) | 4, partners | Every board scored in IMPs against a field of nine bot tables. |
 | Sloppy Seconds | 4 | The second-highest score wins. |
@@ -118,10 +120,17 @@ src/
 │   │                     ranking, the 6–10 auction where a pass is final, Avondale scoring, the 490 cap
 │   ├── bidWhist.ts     — Bid Whist's pieces: 54 cards with two jokers, the uptown and downtown rankings
 │   │                     (dead jokers at no trump), the one-round auction, books with the kitty as the first
+│   ├── mutedHorn.ts    — The Muted Horn's orders: dealing a lot's letters and other orders, who may claim
+│   │                     what (the lie-low rule), and the judging after every trick (`CoopProtocol.judge`)
 │   ├── pinochle.ts     — Pinochle's pieces: the doubled 48-card pack (ten next below the ace), the auction in
 │   │                     points, the meld table, the two-turn exchange, the count of the tricks, the scoring
 │   ├── rook.ts         — Rook's pieces: the 41-card pack with the Rook Bird (highest trump, playable to any
 │   │                     trick: `CardRanking.freeCard`), the 70–120 auction, the counters, the nest's scoring
+│   ├── skat.ts         — Skat's pieces: the 32-card pack, the rankings (jacks above the trump suit, alone in a
+│   │                     Grand, in their suits in a Null), the bidding by numbers, matadors and game values,
+│   │                     the scoring (won, lost doubled, an overbid game), Ramsch, tournament scoring
+│   ├── declaration.ts  — a declarer's announcement of a game (`Declaration`: suit, grand or null; Hand,
+│   │                     schneider, schwarz, ouvert) and which are open with and without the kitty
 │   ├── pitch.ts        — Pitch's pieces: the one-round auction (dealer's steal, stuck dealer), the four
 │   │                     points (High, Low, Jack, Game), set-back scoring, going out only on a made bid
 │   ├── scoring.ts      — composable scoring stages (trickCount, ohHellBidPayoff, bridge*, spades*, euchre*, …)
@@ -170,11 +179,17 @@ src/
 │   ├── bidWhist.ts     — Bid Whist: bid 3 to 7 uptown, downtown or no trump, name trump, take a kitty of six;
 │   │                     a per-hand ranking (`rankingFor`); house rules: no threes, downtown over uptown,
 │   │                     defenders score
+│   ├── mutedHorn.ts    — The Muted Horn: co-operative (`GameDef.coop`), 40 cards with four Horns as trumps,
+│   │                     a briefing of claims and postcards, a sitting of lots (`mutedHornLots.ts`: the 49
+│   │                     lots of seven circuits and each one's postcard rule); house rules: Beginner, Expert
 │   ├── pinochle.ts     — Pinochle: bid from 250, name trumps, exchange four cards with partner, show meld
 │                         (`GameDef.meld`), follow / head / trump; house rules: no passing, only trumps
 │   │                     must be beaten, the 11-10-4-3-2 count
-│   └── rook.ts         — Rook (Kentucky Discard): bid 70 to 120, take the nest and lay five away, then name the
-│                         trump colour (`kittyBeforeNaming`); house rules: the Rook low, the Rook follows
+│   ├── rook.ts         — Rook (Kentucky Discard): bid 70 to 120, take the nest and lay five away, then name the
+│   │                     trump colour (`kittyBeforeNaming`); house rules: the Rook low, the Rook follows
+│   └── skat.ts         — Skat: three players, bid by value from 18, take the skat or play Hand, declare a
+│                         suit, Grand or Null (`names: 'game'`), 61 of 120 to win; a match is a number of
+│                         deals; house rules: Ramsch, tournament scoring, Kontra and Re
 ├── bots/                — six general strategies + Bridge-specific engines
 │   ├── index.ts         — BOTS registry
 │   ├── types.ts         — BotStrategy / BotContext
@@ -210,10 +225,14 @@ src/
 │   ├── fiveHundredModel.ts  — its trick model, fitted by bench/five-hundred-calibrate.ts
 │   ├── bidWhistBot.ts   — Bid Whist: the bid from a fitted books model (bench/bid-whist-calibrate.ts), the
 │   │                      suit or direction to name, and the six discards
+│   ├── mutedHornBot.ts  — The Muted Horn: the orders' rules for the card, the claim and the postcard, and
+│   │                      the search that plays each choice out with those rules in every chair
 │   ├── pinochleBot.ts   — Pinochle: the bid from a fitted model of meld plus trick points
 │   │                      (bench/pinochle-calibrate.ts), the suit to name, the four cards to pass, card play
 │   ├── rookBot.ts       — Rook: the bid from a fitted model of the counters a hand takes
 │   │                      (bench/rook-calibrate.ts), the five cards for the nest, the colour, card play
+│   ├── skatBot.ts       — Skat: the highest bid a fitted hand model (bench/skat-calibrate.ts) still likes over
+│   │                      sampled skats, the game and the two cards to lay away, card play for each game
 │   ├── pitchBot.ts      — Pitch: the bid from an estimate of the four points, and card play for the points
 │   ├── bridgeBidder.ts  — constructive Standard-American auction bidding (five-card majors, Rule of 20,
 │   │                      Losing-Trick Count raises, Jacoby 2NT, splinters, Blackwood, a slam
@@ -334,6 +353,7 @@ npm run bench -- 500 --strict              # single seed: fail on drift > 8pp fr
 npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json   # the weekly gate locally (~10 min on 4 cores; CI splits it per game)
 npm run bench -- 50 --seeds=2 --only=Whist  # gate mode on a subset, for local iteration
 npx tsx bench/match-ab.ts euchre --candidate=forecaster --baseline=tactician --matches=600
+npx tsx bench/muted-horn.ts --bot=forecaster --seats=4 --deals=100   # The Muted Horn: clear rate per lot (lab/muted-horn.md)
                                            # one bot against another in whole MATCHES won (the Arena compares hand scores,
                                            # which say little where a match is an elimination or a race)
 npx tsx bench/moon-probe.ts hearts --bot=tactician --hands=2000

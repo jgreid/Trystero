@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import type { GameId } from '../data/gameCatalog.js';
+import type { StagePlace } from '../data/persistence.js';
 import { IntroStage } from './WelcomeModal/IntroStage.js';
 import { PickerStage } from './WelcomeModal/PickerStage.js';
 import type { FriendCount } from './WelcomeModal/PlayOnline.js';
@@ -23,7 +24,9 @@ interface WelcomeModalProps {
    */
   readonly matchInProgress?: boolean;
   /** `length`: the match length picked on the intro, for a game that offers one there. */
-  readonly onBegin: (id: GameId, length?: number, players?: number) => void;
+  readonly onBegin: (id: GameId, length?: number, players?: number, stage?: number) => void;
+  /** Where the table is in each staged game (The Muted Horn's lots), to offer a start from. */
+  readonly stages?: Readonly<Record<string, StagePlace>>;
   /** The table size last chosen for a game (game id → players), to open its intro on. */
   readonly tableSize?: Readonly<Record<string, number>>;
   /** Start the game's guided hand (4.0): a coach names a move at each decision and says why. */
@@ -44,6 +47,7 @@ export function WelcomeModal({
   currentGameId,
   matchInProgress = false,
   onBegin,
+  stages,
   tableSize,
   onLearn,
   onOpenRules,
@@ -63,6 +67,8 @@ export function WelcomeModal({
   // The table size picked on the intro (Oh Hell: three to six); a game opens on the size last played.
   const [players, setPlayers] = useState<number | undefined>(undefined);
   const size = players ?? tableSize?.[selected];
+  // The stage picked on the intro of a staged game; unpicked, the table carries on where it was.
+  const [lot, setLot] = useState<number | undefined>(undefined);
 
   if (stage === 'intro') {
     return (
@@ -73,9 +79,12 @@ export function WelcomeModal({
         onBack={() => {
           setLength(undefined);
           setPlayers(undefined);
+          setLot(undefined);
           setStage('picker');
         }}
-        onBegin={() => (size !== undefined ? onBegin(selected, length, size) : onBegin(selected, length))}
+        onBegin={() => (lot !== undefined ? onBegin(selected, length, size, lot) : size !== undefined ? onBegin(selected, length, size) : onBegin(selected, length))}
+        {...(stages?.[selected] ? { place: stages[selected], onChangeStage: setLot } : {})}
+        {...(lot !== undefined ? { stage: lot } : {})}
         {...(onLearn ? { onLearn: () => onLearn(selected) } : {})}
         {...(length !== undefined ? { length } : {})}
         onChangeLength={setLength}
