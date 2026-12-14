@@ -11,6 +11,14 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **A long name at a table of six on a tablet keeps to its seat.** The layout
+  test for six seats at 1024 × 768 failed about one run in sixty: the
+  regulars' names are drawn afresh for each table, and a twelve-letter one
+  ("Spongiatosta") was wider than a 110 px seat. A name there is one line
+  inside its seat with the seat's full width (6 px padding), cut with an
+  ellipsis only where a look's lettering is too wide (Berlin, New York).
+  `e2e/mobile.spec.ts` now measures with the longest name in every seat, so
+  it no longer depends on the draw.
 - **A decision takes the felt: Bridge's bid box fills its frame, and a pass is laid on the table.** Two leftovers
   of the screen audit. Bridge's (and Five Hundred's) bid grid on a wide table was buttons of 61 × 30 px in a
   frame it filled less than half of at 1280 × 800: the grid now takes its share of the frame's width (89 × 38
