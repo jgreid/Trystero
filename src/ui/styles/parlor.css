@@ -85,7 +85,7 @@ html:not([data-look]) {
   @media (max-width: 767px) {
     /* The table on a phone has no room to spare: the plaque and the names keep to the width the italic had. */
     header h1.font-serif { font-size: 1rem; letter-spacing: 0.02em; }
-    header button:not(.t-new-b) { font-family: inherit !important; text-transform: none; letter-spacing: 0; padding: 0.25rem 0.25rem !important; }
+    header :is(button:not(.t-new-b), summary) { font-family: inherit !important; text-transform: none; letter-spacing: 0 !important; padding: 0.25rem 0.25rem !important; }
     header h1.font-serif { white-space: nowrap; }
     .t-goal-bar > .rounded-full, .t-moment { padding-inline: 0.8rem !important; padding-top: 0.35em !important; letter-spacing: 0.02em; font-size: 0.9rem; border-radius: 1.2em 0.2em !important; }
     .t-felt { border-radius: 1.4rem 1.4rem 0 0 !important; }

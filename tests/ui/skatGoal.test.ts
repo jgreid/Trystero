@@ -68,4 +68,16 @@ describe('Skat: the goal line', () => {
     expect(goalLine(input(every, declarer, true)).title).toMatch(/ · take every trick$/);
     expect(goalLine(input(every, defender, true)).title).toMatch(/ · take one trick to beat it$/);
   });
+  it('asks the declarer for two cards while the skat is in hand, then for the game', () => {
+    let s = dealHand(skat, makeMatch(skat), mulberry32(1));
+    for (const call of [{ kind: 'bid', level: 18, strain: 'notrump' }, { kind: 'pass' }, { kind: 'pass' }] as const) {
+      if (s.phase.kind !== 'auction') throw new Error('not in the auction');
+      s = applyMove(skat, s, { kind: 'call', seat: s.phase.toCall, call });
+    }
+    if (s.phase.kind !== 'trumpSelection') throw new Error('not declaring');
+    const seat = s.phase.toAct;
+    expect(goalLine(input(s, seat, false)).title).toBe('You won the bidding at 18 · name your game');
+    s = applyMove(skat, s, { kind: 'trumpCall', seat, call: { kind: 'takeKitty' } });
+    expect(goalLine(input(s, seat, false)).title).toBe('You won the bidding at 18 · lay two cards away');
+  });
 });

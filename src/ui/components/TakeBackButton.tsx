@@ -10,6 +10,8 @@
 // - a solo rewind (`'rewind'`, one human against bots, on their turn), and a
 //   table with friends (RemoteTakeBack): "Take back · N left".
 
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+
 /** The slip's place: `.t-fan-dock` is sticky, so it is the containing block. */
 // From lg up the dock runs under the score column too, so the slip keeps to the felt's own (left) corner.
 export const TAKE_BACK_SLIP = 't-slip absolute right-2 bottom-full z-10 mb-1.5 lg:left-2 lg:right-auto';
@@ -25,6 +27,60 @@ export const TAKE_BACK_STYLE = {
   boxShadow: '0 4px 12px rgba(0, 0, 0, 0.45)',
 } as const;
 
+const meet = (a: DOMRect, b: DOMRect): boolean => a.width > 0 && b.width > 0 && !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+
+/**
+ * The slip, kept off what the table is saying. Its standing corner is free at a table of four, but a trick of
+ * five on a phone runs into it, a label under a card ("Wins · trump") is wider than the card, and a tall
+ * picker lifts the dock until the slip lies on the turn chip. Measured when the slip appears and when the dock
+ * changes size (never as cards land, which would move it from under a finger): on a card of the trick, a seat's words or
+ * the goal bar it takes the felt's other bottom corner, and with neither free over an open picker it steps down
+ * into the dock's own top corner (play.css `.t-slip[data-in]`). A phone on its side keeps the slip in its top line.
+ */
+export function Slip({ children }: { readonly children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const slip = ref.current;
+    const dock = slip?.offsetParent;
+    if (!slip || !(dock instanceof HTMLElement)) return;
+    const place = (): void => {
+      slip.style.left = '';
+      slip.style.right = '';
+      delete slip.dataset.in;
+      if (typeof matchMedia === 'function' && matchMedia('(orientation: landscape) and (max-height: 519.98px)').matches) return;
+      const felt = document.querySelector('.t-felt')?.getBoundingClientRect();
+      const bar = document.querySelector('.t-goal-bar')?.getBoundingClientRect();
+      if (!felt || felt.width === 0) return;
+      // What must stay readable: the trick's cards and their labels, the goal bar, and the words and figures in a seat (not its empty corners).
+      const said = [...document.querySelectorAll<HTMLElement>('.t-felt .t-pod *')].filter((e) => e.childElementCount === 0 && (e.textContent ?? '').trim() !== '');
+      const taken = [...document.querySelectorAll('.t-felt-trick [data-pos], .t-felt-trick [data-pos] > div'), ...said].map((e) => e.getBoundingClientRect());
+      if (bar) taken.push(bar);
+      const hits = (): boolean => taken.some((r) => meet(slip.getBoundingClientRect(), r));
+      if (!hits()) return;
+      const at = slip.getBoundingClientRect();
+      const origin = dock.getBoundingClientRect().left + dock.clientLeft;
+      const toLeft = at.left + at.width / 2 > felt.left + felt.width / 2;
+      slip.style.right = 'auto';
+      slip.style.left = `${(toLeft ? felt.left + 8 : felt.right - 8 - at.width) - origin}px`;
+      if (!hits()) return;
+      slip.style.left = '';
+      slip.style.right = '';
+      // Neither corner is free. Over an open picker the dock's own corner is; over the trick the slip keeps its standing place.
+      if (dock.querySelector(':scope > .t-dock-tray') !== null) slip.dataset.in = '';
+    };
+    place();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(place);
+    ro.observe(dock);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className={TAKE_BACK_SLIP}>
+      {children}
+    </div>
+  );
+}
+
 export function TakeBackButton({
   kind,
   left,
@@ -38,7 +94,7 @@ export function TakeBackButton({
   if (kind === null) return null;
   const count = kind === 'rewind' && left !== null;
   return (
-    <div className={TAKE_BACK_SLIP}>
+    <Slip key={kind}>
       <button
         type="button"
         onClick={onTakeBack}
@@ -48,6 +104,6 @@ export function TakeBackButton({
       >
         Take back{count && takeBackLeft(left)}
       </button>
-    </div>
+    </Slip>
   );
 }

@@ -185,7 +185,8 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2">
-          <div className="flex items-center justify-center gap-2">
+          {/* Rook's colours are words: four of them in a row ran off both sides of a phone, so there they are two rows of two. */}
+          <div className={rook ? 'grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-center' : 'flex items-center justify-center gap-2'}>
             {STANDARD_SUITS.map((suit: StandardSuit) => {
               const call: TrumpCall = { kind: 'name', suit };
               const enabled = isLegal(call);

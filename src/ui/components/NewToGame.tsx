@@ -13,8 +13,10 @@ export function NewToGame({ gameName, onAnswer }: { readonly gameName: string; r
     <Notice tone="gold">
       {/* One row at every width (play.css): a long name wraps beside the buttons.
           On the wide table it stands in the header's row, between the game's name and the buttons. */}
+      {/* A phone asks in two words: "New to The Muted Horn?" ran to three lines there, and those lines came out of the felt. */}
       <span style={{ color: 'var(--t-text)' }}>
-        New to {gameName}?
+        <span className="sm:hidden">First time?</span>
+        <span className="hidden sm:inline">New to {gameName}?</span>
       </span>
       <span className="flex gap-2">
         <button type="button" onClick={() => onAnswer(true)} className={button} style={{ background: 'var(--t-gold-bright)', color: 'var(--t-bg)' }}>

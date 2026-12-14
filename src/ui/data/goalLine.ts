@@ -287,7 +287,9 @@ export function goalLine(input: GoalInput): GoalLine {
     const d = contract.declared;
     const by = nameOf(contract.declarer);
     if (!d) {
-      title = mine ? `You won the bidding at ${contract.level} · name your game` : `${by} won the bidding at ${contract.level} and is choosing the game`;
+      // With the skat in hand the question is which two cards go back, not yet the game.
+      const laying = hand.phase.kind === 'trumpSelection' && hand.phase.awaitingDiscard;
+      title = mine ? `You won the bidding at ${contract.level} · ${laying ? 'lay two cards away' : 'name your game'}` : `${by} won the bidding at ${contract.level} and is choosing the game`;
     } else if (d.game === 'null') {
       const name = declarationName(d);
       title = mine ? `${name} · take no trick` : `${name} by ${by} · make them take a trick`;

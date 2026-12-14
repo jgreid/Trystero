@@ -9,8 +9,20 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 4.4.0 — 2026-12-14
 
+Three new games and a table drawn around the cards. Rook (Kentucky Discard),
+Skat and The Muted Horn, an original co-operative game with a campaign of 49
+lots, make twenty-three; the wire version goes from 14 to 17 with them, so the
+app and the Worker deploy together, as a tag does. The cards in play are the
+largest thing on the table and sized to the hand under them, Bridge's dummy is
+a hand of cards in its own seat, a decision (the bid box, a pass) is laid on
+the felt, and the hand summary is one score sheet. Tempo joins nerve and aim
+among the things a regular's name decides. 4.4.0 in both `package.json`s, the
+runbook, the protocol spec and the tester kit: after merging,
+`git tag v4.4.0 && git push origin v4.4.0` deploys production.
+
+RELEASE_FIXES
 - **A long name at a table of six on a tablet keeps to its seat.** The layout
   test for six seats at 1024 × 768 failed about one run in sixty: the
   regulars' names are drawn afresh for each table, and a twelve-letter one

@@ -272,6 +272,13 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   header:has(.t-ask) > :first-child > * { flex: none; }
   header:has(.t-ask) h1 + span { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+/* A friends' table on a phone: the wordmark keeps its width (it shrank to nothing and its letters ran under the
+   buttons), and a header too full takes a second row. */
+@media (max-width: 767.98px) { .t-shell > header:has(details) > :first-child { flex: none; } }
+/* A picker so tall that the dock's top edge is at the goal bar: the slip (TakeBackButton `Slip`) steps down into the
+   dock's own top corner, and on a phone the picker's first line draws in from the corners to clear it. */
+.t-slip[data-in] { top: 6px; bottom: auto; margin: 0; }
+@media (max-width: 767.98px) { .t-fan-dock:has(> .t-slip[data-in]) > .t-dock-tray .rounded-xl > :first-child { padding-inline: 6.5rem; } }
 /* An upright phone or tablet with a decision open over the hand (a bid, a call, the pass): no trick is on
    the table yet, so its row closes up and the felt is the seats alone, whole, above the tray. With the row
    kept, the tray lay over the foot of the felt and cut through the side seats' names and bids. */
@@ -523,7 +530,8 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
       --t-card-sym: calc(var(--t-card-w) * 0.58);
       --step: calc(var(--t-card-w) * 1.16);
       /* The player's own card stands lower by up to two fifths of a card; in a row taller than that needs, the cards stand in its middle. */
-      --drop: min(100cqh - var(--t-card-h) - 22px, var(--t-card-h) * 0.4);
+      /* Under the card its label ("Led", "Wins") keeps a line of its own inside the row: 22 px was less than the line at a tablet's type, and the label lay on the seat below (an order card at The Muted Horn). */
+      --drop: min(100cqh - var(--t-card-h) - 1.25rem - 8px, var(--t-card-h) * 0.4);
       --top: max(0px, (100cqh - var(--t-card-h) - var(--drop) - 30px) / 2);
       /* Places, in steps from the middle: west and east at the ends, the far seats between, the player's own beside the middle. */
       --west: -1.5; --east: 1.5; --north: -0.5; --south: 0.5; --nw: -1; --ne: 1;

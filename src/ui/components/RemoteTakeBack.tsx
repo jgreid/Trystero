@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import type { SeatIndex, TakeBackStatus } from '../../wire/types.js';
-import { TAKE_BACK_PILL, TAKE_BACK_SLIP, TAKE_BACK_STYLE, takeBackLeft } from './TakeBackButton.js';
+import { Slip, TAKE_BACK_PILL, TAKE_BACK_STYLE, takeBackLeft } from './TakeBackButton.js';
 
 type Names = readonly [string, string, string, string];
 
@@ -82,7 +82,7 @@ export function RemoteTakeBack({ status, seat, playerNames, live, onRequest, onA
   if (pending === null && status.canRequest[seat]) {
     const left = status.left[seat];
     return (
-      <div className={TAKE_BACK_SLIP}>
+      <Slip>
         <button
           type="button"
           disabled={!live}
@@ -93,7 +93,7 @@ export function RemoteTakeBack({ status, seat, playerNames, live, onRequest, onA
         >
           Take back{takeBackLeft(left)}
         </button>
-      </div>
+      </Slip>
     );
   }
   return null;
