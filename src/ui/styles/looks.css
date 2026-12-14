@@ -78,7 +78,7 @@ html[data-look='ledger'] {
   .t-spark i[data-w='u'] { background: var(--t-gold-bright); translate: 0 -6px; }
   .t-spark i[data-w='d'] { background: var(--t-text); translate: 0 6px; }
 
-  .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button {
+  .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button:not(.t-new-b) {
     background: none !important;
     border-color: transparent !important;
     border-radius: 0 !important;
@@ -238,7 +238,7 @@ html[data-look='compass'] {
   [aria-label$='— intro'] > p[style*='Cormorant'], [role='dialog'] div.italic[style*='Cormorant'] { text-transform: none; letter-spacing: 0; font-weight: 500 !important; }
   .t-index button { text-transform: none; letter-spacing: 0; font-weight: 500 !important; }
   .t-index [style*='Cormorant'] { font-size: 1rem !important; letter-spacing: 0; white-space: nowrap; }
-  .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button, [role='dialog'], .t-goal-bar * {
+  .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button:not(.t-new-b), [role='dialog'], .t-goal-bar * {
     border-radius: 0 !important;
     box-shadow: none !important;
   }
@@ -481,7 +481,7 @@ html[data-look='shanghai'] {
   :is(.t-felt-trick, .t-fan-dock) .rounded-xl { background: var(--t-modal-bg) !important; border: 2px solid var(--t-border-strong) !important; box-shadow: none !important; }
 
   /* Lettering: poster capitals. Prose and the bots' quips keep the serif italic: a sentence is read, not announced. */
-  [style*='Cormorant'], .font-serif, .t-seat-name, :is(h2, h3, h4):not(.t-goal-bar *), summary, header button, .t-trump {
+  [style*='Cormorant'], .font-serif, .t-seat-name, :is(h2, h3, h4):not(.t-goal-bar *), summary, header button:not(.t-new-b), .t-trump {
     font-family: 'Big Shoulders Display', 'Barlow Semi Condensed', Outfit, sans-serif !important;
     font-style: normal !important;
     font-weight: 800 !important;
@@ -532,7 +532,7 @@ html[data-look='shanghai'] {
 
   @media (max-width: 767px) {
     header h1.font-serif { font-size: 1.1rem; letter-spacing: 0.06em; white-space: nowrap; }
-    header button { padding: 0.25rem 0.3rem !important; letter-spacing: 0.02em; }
+    header button:not(.t-new-b) { padding: 0.25rem 0.3rem !important; letter-spacing: 0.02em; }
     .t-goal-bar > .rounded-full, .t-moment { padding-inline: 1rem !important; font-size: 1rem; }
     .t-pod .t-seat-name { font-size: 1.05rem !important; letter-spacing: 0.03em; }
     /* No room for a tile beside a name: the counter alone. */
@@ -598,7 +598,7 @@ html[data-look='tokyo'] {
   --radius-sm: 0; --radius-md: 0; --radius-lg: 0; --radius-xl: 0; --radius-2xl: 0;
   .rounded, .rounded-full:not(.shrink-0) { border-radius: 0 !important; }
   .shrink-0.rounded-md { --radius-sm: 0.25rem; --radius-md: 0.375rem; --radius-lg: 0.5rem; }
-  .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button, .t-trump, .t-notice {
+  .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button:not(.t-new-b), .t-trump, .t-notice {
     background: none !important;
     border-color: transparent !important;
     box-shadow: none !important;
@@ -627,7 +627,7 @@ html[data-look='tokyo'] {
 
   @media (max-width: 767px) {
     header h1.font-serif { letter-spacing: 0.04em !important; font-size: 1.15rem !important; }
-    header button { padding-inline: 0.45rem !important; }
+    header button:not(.t-new-b) { padding-inline: 0.45rem !important; }
     .t-pod .t-seat-name { font-size: 1.05rem !important; }
   }
 }
@@ -635,10 +635,12 @@ html[data-look='tokyo'] {
 /* A name is not broken mid-word: where the seats are narrow, Berlin's and London's names step down a size. */
 @media (max-width: 1279.98px) { html[data-look='compass'] .t-pod .t-seat-name { font-size: 0.8rem !important; letter-spacing: 0 !important; } }
 /* Berlin on a tablet: a side seat's figures are set to fit the block ("BID: 2 · 2 TAKEN" was cut at its edge), and
-   the Take back slip stands at the right, clear of the player's own name at the left of the felt's foot. */
+   the Take back slip stands at the right of the felt's foot (not of the column, whose last lines it covered on a
+   short laptop), clear of the player's own name at the left. */
 @media (min-width: 1024px) and (max-width: 1279.98px) { html[data-look='compass'] :is(.t-felt-west, .t-felt-east) .t-pod { letter-spacing: 0; padding-inline: 6px !important; & .rounded-sm:not(.t-seat-chip) { font-size: 0.8rem !important; padding-inline: 4px !important; } } }
 @media (min-width: 1024px) and (max-width: 1099.98px) { html[data-look='compass'] :is(.t-felt-west, .t-felt-east) .t-pod .rounded-sm:not(.t-seat-chip) { font-size: 0.7rem !important; } }
 @media (min-width: 1024px) { html[data-look='compass'] .t-slip { left: auto; right: 0.5rem; } }
+@media (min-width: 1200px) { html[data-look='compass'] .t-slip { right: calc(var(--t-log-w, 18rem) + 1.25rem); } }
 @media (max-width: 767.98px) { html:is([data-look='compass'], [data-look='theatre']) .t-pod .t-seat-name { font-size: 0.85rem !important; letter-spacing: 0 !important; } }
 
 /* The layouts: a wide screen (a desktop, a tablet on its side). */
@@ -707,3 +709,18 @@ html[data-look='tokyo'] {
     .t-pod .t-seat-name { font-size: 1.1rem !important; }
   }
 }
+
+/* A phone's header is one row in New York and Berlin too, as in the other looks: their wordmark and
+   spaced capitals pushed the three buttons onto a row of their own, a row the table then lacked. */
+@media (max-width: 767.98px) {
+  html:is([data-look='ledger'], [data-look='compass']) {
+    .t-shell > header { flex-wrap: nowrap; }
+    header h1 { font-size: 1.15rem !important; letter-spacing: 0.03em !important; white-space: nowrap; }
+    header button:not(.t-new-b) { padding-inline: 0.4rem !important; font-size: 0.8rem !important; letter-spacing: 0.02em !important; }
+  }
+}
+/* Berlin's disc needs room: in a trick row under 200 px (a short phone) the cards overflowed it and the felt's edge cut it, so the cards lie on the paper. */
+@container (max-height: 200px) { html[data-look='compass'] .t-felt-trick::before { display: none; } }
+/* Berlin on an iPad on its side (1024 to 1180 px): the goal's capitals ran under the tricks bar and the trump
+   badge; set a size down and closer, the line and the bar both fit. */
+@media (min-width: 1024px) and (max-width: 1279.98px) and (min-height: 520px) { html[data-look='compass'] .t-goal-bar h2 { font-size: 1.05rem; letter-spacing: 0.02em; } }

@@ -13,5 +13,7 @@
 }
 /* A phone: the five tabs on one row. */
 @media (max-width: 699.98px) {
-  [aria-label='Settings'] button.rounded-t-md { padding-inline: 4px; letter-spacing: 0; font-size: 0.68rem; }
+  [aria-label='Settings'] button.rounded-t-md { padding-inline: 5px; letter-spacing: 0; font-size: 0.8rem; }
+  /* The dialog hangs from the top of the screen: centred, its tabs moved under the thumb as a short tab followed a long one. */
+  [aria-label='Settings'] { margin-block: 0 auto; }
 }

@@ -561,16 +561,19 @@ body {
 }
 /* A phone held upright: the cards in play and the hand are as large as the
    width allows, and the bid buttons are larger than a fingertip. */
-@media (max-width: 767.98px) and (min-height: 700px) {
+@media (max-width: 767.98px) and (min-height: 600px) {
   /* One screen on a phone too: the felt takes the height the hand leaves, so
-     nothing is empty under the cards, and the cards in play grow into it. */
+     nothing is empty under the cards, and the cards in play grow into it.
+     From 600 px of height, which is a phone in Safari with its bars showing
+     (390 × 664): on the scrolling table that was there before, the hand's dock
+     lay over the foot of the felt and half of the trick was under it. */
   .t-shell:has(.t-layout) { display: flex; flex-direction: column; min-height: 100dvh; }
   .t-layout { flex: 1; }
   .t-layout > main { display: flex; flex-direction: column; }
-  .t-felt { flex: 1; grid-template-rows: auto auto minmax(240px, 1fr) auto; }
+  .t-felt { flex: 1; grid-template-rows: auto auto minmax(190px, 1fr) auto; }
   .t-felt-trick { container-type: size; }
   .t-felt-trick > * {
-    --t-card-h: clamp(86px, min(50cqh - 36px, 31cqw), 124px);
+    --t-card-h: clamp(60px, min(50cqh - 36px, 31cqw), 124px);
     --t-card-w: calc(var(--t-card-h) / 1.39);
     --t-card-rank: calc(var(--t-card-w) * 0.44);
     --t-card-sym: calc(var(--t-card-w) * 0.58);
@@ -644,7 +647,6 @@ body {
   .t-tug, .t-goal-pips { flex: 1 1 5rem; min-width: 0; }
   /* Trump never has a row to itself: with no bar of tricks it joins the sentence's row. */
   .t-goal-bar:has(> .t-trump):not(:has(.t-tug, .t-goal-pips, .t-moment)) { flex-wrap: nowrap; & > .t-trump { order: 1; } & h2 { flex: 1 1 0; min-width: 0; } }
-  .t-goal-bar h2 { text-wrap: balance; }
   .t-shell header button { font-size: 0.875rem; padding-inline: 8px; }
   .t-shell header h1 { font-size: 1.4rem; }
 

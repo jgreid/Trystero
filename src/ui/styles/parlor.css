@@ -36,7 +36,7 @@ html:not([data-look]) {
   .t-felt { border-radius: 2.5rem 2.5rem 0 0 !important; }
   [role='dialog'] { border-radius: 2rem 2rem 0 0 !important; }
   /* Lettering. */
-  [style*='Cormorant'], .font-serif, .t-seat-name, :is(h2, h3, h4):not(.t-goal-bar *), summary, header button, .t-trump, .t-seat-chip {
+  [style*='Cormorant'], .font-serif, .t-seat-name, :is(h2, h3, h4):not(.t-goal-bar *), summary, header button:not(.t-new-b), .t-trump, .t-seat-chip {
     font-family: 'Josefin Sans', Outfit, sans-serif !important;
     font-style: normal !important;
     font-weight: 700 !important;
@@ -47,7 +47,7 @@ html:not([data-look]) {
   .t-pod .t-seat-name { font-size: 1.15rem !important; letter-spacing: 0.03em; text-transform: none; }
   @media (max-width: 1099.98px) { .t-pod .t-seat-name { font-size: 1.02rem !important; letter-spacing: 0; } }
   /* Josefin's capitals sit high on the line. */
-  header button, .t-trump, h2, h3, h4 { padding-top: 0.12em; }
+  header button:not(.t-new-b), .t-trump, h2, h3, h4 { padding-top: 0.12em; }
   /* The name over the door. */
   header h1.font-serif, [role='dialog'] [style*='2.25rem'] { font-family: 'Elsie Swash Caps', 'Josefin Sans', serif !important; font-weight: 900 !important; font-size: 1.8rem; letter-spacing: 0.05em; }
   /* A sentence is read, not announced: prose and the bots' quips keep the serif italic. */
@@ -85,7 +85,7 @@ html:not([data-look]) {
   @media (max-width: 767px) {
     /* The table on a phone has no room to spare: the plaque and the names keep to the width the italic had. */
     header h1.font-serif { font-size: 1rem; letter-spacing: 0.02em; }
-    header button { font-family: inherit !important; text-transform: none; letter-spacing: 0; padding: 0.25rem 0.25rem !important; }
+    header button:not(.t-new-b) { font-family: inherit !important; text-transform: none; letter-spacing: 0; padding: 0.25rem 0.25rem !important; }
     header h1.font-serif { white-space: nowrap; }
     .t-goal-bar > .rounded-full, .t-moment { padding-inline: 0.8rem !important; padding-top: 0.35em !important; letter-spacing: 0.02em; font-size: 0.9rem; border-radius: 1.2em 0.2em !important; }
     .t-felt { border-radius: 1.4rem 1.4rem 0 0 !important; }
