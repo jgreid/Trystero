@@ -71,6 +71,7 @@ export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
     ...(state.blind !== undefined ? { blind: state.blind } : {}),
     ...(state.standing !== undefined ? { standing: state.standing } : {}),
     ...(state.melds !== undefined ? { melds: state.melds } : {}),
+    ...kittyFor(state, seat),
     ...(state.coop !== undefined ? { coop: state.coop } : {}),
     ...secretBidFields(state, seat),
     dummySeat,
@@ -105,6 +106,24 @@ function secretBidFields(
     hiddenBids: state.hiddenBids,
     discards: mapSeats(discards, (d, s) => (d !== null && bidVisible(state, s, viewer) ? d : null)),
     premium: state.premium ?? null,
+  };
+}
+
+/**
+ * The kitty: how many cards lie in it is public, and so is who picked it up.
+ * The cards themselves are shown only to that seat: they are then its own
+ * discards. Nobody else is ever sent them, and a kitty nobody has picked up
+ * (the auction; a Skat Hand game) is sent to nobody.
+ */
+function kittyFor(
+  state: HandState,
+  viewer: SeatIndex | null,
+): Pick<PlayerView, 'kitty' | 'kittySeenBy'> | Record<never, never> {
+  if (state.kitty === undefined) return {};
+  const shown = viewer !== null && state.kittySeenBy === viewer;
+  return {
+    kitty: { count: state.kitty.length, ...(shown ? { cards: state.kitty } : {}) },
+    ...(state.kittySeenBy !== undefined ? { kittySeenBy: state.kittySeenBy } : {}),
   };
 }
 
@@ -152,6 +171,7 @@ export function projectForSpectator(state: HandState): SpectatorView {
     ...(state.blind !== undefined ? { blind: state.blind } : {}),
     ...(state.standing !== undefined ? { standing: state.standing } : {}),
     ...(state.melds !== undefined ? { melds: state.melds } : {}),
+    ...kittyFor(state, null),
     ...(state.coop !== undefined ? { coop: state.coop } : {}),
     ...secretBidFields(state, null),
     dummySeat,

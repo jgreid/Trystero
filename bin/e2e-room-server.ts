@@ -6,8 +6,9 @@
 //   ws://127.0.0.1:8788/match/:gameId/:roomId/ws?playerId=<id>
 //
 // Each roomId is an isolated InProcessServer (a fresh room per test attempt,
-// so retries never collide with a stale seat binding), pre-filled with three
-// server-side Tactician bots so the first browser to join deals immediately.
+// so retries never collide with a stale seat binding), pre-filled with a
+// server-side Tactician bot in every seat but one (three; two at a game for
+// three) so the first browser to join deals immediately.
 // The playerId comes from the URL, exactly as the Worker requires — the
 // browser transport appends it (`withPlayerId`) — and a socket may only act
 // as that id. A short hand-summary pause is configured so the spec can see
@@ -50,7 +51,6 @@ import { decodeClient, encodeServer, KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE } fro
 
 const PORT = Number(process.env['E2E_ROOM_PORT'] ?? 8788);
 const HAND_SUMMARY_MS = 1500;
-const BOT_SEATS = 3;
 const AWAY_GRACE_MS = Number(process.env['E2E_AWAY_GRACE_MS'] ?? 8000);
 
 interface Room {
@@ -99,7 +99,7 @@ function roomFor(gameId: string, roomId: string, seedParam: string | null = null
         }
       : {}),
   });
-  const bots = fillSeatsWithBots(server, { def, count: friends ? Number(botsParam) : Math.max(BOT_SEATS, playingSeats(def).length - 1), seed: seed ^ 0x9e3779b9 });
+  const bots = fillSeatsWithBots(server, { def, count: friends ? Number(botsParam) : playingSeats(def).length - 1, seed: seed ^ 0x9e3779b9 });
   const steward = attachSeatSteward(server, { def, awayGraceMs: AWAY_GRACE_MS, seed: seed ^ 0x5eed });
   const room = { def, server, bots, steward, sockets: new Map<string, WebSocket>(), muted: new Set<WebSocket>() };
   rooms.set(key, room);

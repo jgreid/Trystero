@@ -22,6 +22,8 @@ import {
   pitch,
   bidWhist,
   pinochle,
+  rook,
+  skat,
   mutedHorn,
   ohHell,
   romanianWhist,
@@ -583,6 +585,75 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
       },
     ],
   },
+  rook: {
+    id: 'rook',
+    def: rook,
+    era: '1900s',
+    tagline: 'No kings, no queens: four colours and one bird.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Rook')} is the pack Parker Brothers printed in 1906 for homes
+        that would not have playing cards in them: numbers in four colours,
+        and one Rook. Bid for the {emphasis('nest')}, name your colour, and
+        take the cards that count: fives, tens, fourteens and the bird.
+        {' '}{italic('The last trick takes whatever the bidder buried.')}
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Seats (S, N) partner against (W, E). 41 cards: 5 to 14 in red, yellow, green and black, and the Rook. Nine each and five face down in the nest.' },
+      {
+        num: '02',
+        text: 'Bid a number from 70 to 120, in fives, or pass for good: the points your side will take. If three pass, the dealer is stuck with 70.',
+      },
+      {
+        num: '03',
+        text: 'The high bidder picks up the nest, lays any five cards away, and then names the trump colour. The player on the dealer’s left leads.',
+      },
+      {
+        num: '04',
+        text: 'Follow the colour led if you can. The Rook is the highest trump, and it alone may be played to any trick, even when you could follow.',
+      },
+      {
+        num: '05',
+        text: 'Each 5 counts 5, each 10 and 14 counts 10, the Rook 20: 120 a hand. The last trick takes the five laid away. Reach your bid and score what you took; miss and lose the bid. The other side always scores its own. First side to 300.',
+      },
+    ],
+  },
+  skat: {
+    id: 'skat',
+    def: skat,
+    era: '1810s',
+    tagline: 'One against two, and the bidding is a dare.',
+    renderIntro: ({ name, emphasis, italic }) => (
+      <>
+        {name('Skat')} is Germany’s national game. Three players bid numbers,
+        and each number is a dare: {emphasis('“my game will be worth this much”')}.
+        The winner plays alone against the other two, picks up the two cards
+        of the skat, and names the game. The four jacks are the best cards in
+        the pack, and tens count almost as much as aces.
+        {' '}{italic('The table shows what your hand is worth before you bid.')}
+      </>
+    ),
+    concepts: [
+      { num: '01', text: 'Three players, 32 cards (7 to ace), ten each. Two cards lie face down: the skat. One player, the declarer, plays alone against the other two.' },
+      {
+        num: '02',
+        text: 'Bidding is in numbers, from 18. A number is the least your game will be worth. One player names numbers; the other says “hold” or passes; then the third bids on to the survivor. The last one in is the declarer.',
+      },
+      {
+        num: '03',
+        text: 'The declarer may pick up the skat and lay away two cards, then names the game: a suit as trumps, Grand (only the jacks are trumps) or Null (no trumps; lose every trick).',
+      },
+      {
+        num: '04',
+        text: 'The jacks are the highest trumps: clubs, spades, hearts, diamonds. Then A, 10, K, Q, 9, 8, 7. Follow suit if you can. A jack follows trumps, not its own suit.',
+      },
+      {
+        num: '05',
+        text: 'Ace 11, ten 10, king 4, queen 3, jack 2: 120 in all. The declarer needs 61, counting the skat. A game is worth its base (♦9 ♥10 ♠11 ♣12 Grand 24) times one more than your run of top trumps. Win it and score it; lose and pay double.',
+      },
+    ],
+  },
   mutedHorn: {
     id: 'mutedHorn',
     def: mutedHorn,
@@ -643,6 +714,8 @@ export const GAME_ORDER: readonly GameId[] = [
   'pitch',
   'bidWhist',
   'pinochle',
+  'rook',
+  'skat',
   'mutedHorn',
 ] as const;
 
@@ -675,5 +748,7 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   pitch: 'tricks',
   bidWhist: 'tricks',
   pinochle: 'tricks',
+  rook: 'tricks',
+  skat: 'tricks',
   mutedHorn: 'tricks',
 };

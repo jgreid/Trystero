@@ -210,4 +210,24 @@ export const LESSONS: Readonly<Record<GameId, Lesson>> = {
     },
     scoring: 'Meld, plus 10 for each ace, ten and king taken and 10 for the last trick. The bidding side must reach its bid or lose it.',
   },
+  rook: {
+    aim: 'tricks',
+    goal: 'You and North are partners. Only some cards count: each 5 is worth 5, each 10 and 14 is worth 10, and the Rook 20. There are 120 points in a hand.',
+    at: {
+      auction: 'A bid promises that many of the 120 points for your side. The winner takes the five cards of the nest and names trump, which is worth a good deal: an ordinary hand can bid 75 or 80. Bid higher with the Rook or a long colour headed by its 14.',
+      trumpSelection: 'You won the bid. Lay five cards away, then name trump. Keep your long colour and your 14s. Loose 5s and 10s are safe in the nest if you win the last trick, which takes it.',
+      playing: 'Follow the colour led if you can. The Rook is the highest trump and may be played to any trick. Put counters on tricks your partner is winning.',
+    },
+    scoring: 'Each side counts its 5s, 10s, 14s and the Rook; the last trick takes the nest. The bidding side must reach its bid or lose it. First side to 300.',
+  },
+  skat: {
+    aim: 'tricks',
+    goal: 'One player takes on the other two. The bidding decides who: the winner picks a game and needs 61 of the 120 points in the cards.',
+    at: {
+      auction: 'A bid is a number: the least your game will be worth. The line under the buttons says what each game is worth on your cards. Bid only as high as a game you would be glad to play.',
+      trumpSelection: 'You won the bidding. Pick up the two skat cards, lay away two, then name your game: your longest suit as trumps, Grand with jacks and aces, Null if your cards are all low.',
+      playing: 'The four jacks are the highest trumps, and the ten ranks just under the ace. Aces and tens are the points: win them, and give the other side nothing.',
+    },
+    scoring: 'The declarer scores the game’s value for 61 points or more, and loses twice the value otherwise. The defenders score nothing.',
+  },
 };

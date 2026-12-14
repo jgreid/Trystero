@@ -6,12 +6,15 @@
 // (modules/trumpSelection.legalTrumpCalls), so the widget offers exactly what
 // applyMove accepts.
 
-import { useMemo, type CSSProperties } from 'react';
+import { Suspense, lazy, useMemo, type CSSProperties } from 'react';
 import type { Card, HandState, SeatIndex, StandardSuit, TrumpCall } from '../../core/types.js';
 import { STANDARD_SUITS } from '../../core/types.js';
 import { legalTrumpCalls, sameTrumpCall } from '../../modules/trumpSelection.js';
 import { PlayingCard } from './PlayingCard.js';
-import { IS_RED, SUIT_COLOR, SUIT_NAME, SUIT_SYM, rankLabel, sortHandForDisplay } from '../data/cardLabels.js';
+import { IS_RED, SUIT_COLOR, SUIT_NAME, SUIT_SYM, packFace, rankLabel, sortHandForDisplay } from '../data/cardLabels.js';
+
+// Skat's game picker: only that game asks for it.
+const SkatDeclare = lazy(() => import('./SkatDeclare.js'));
 
 interface TrumpPickerProps {
   readonly state: HandState;
@@ -42,6 +45,14 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
   const legal = useMemo(() => legalTrumpCalls(state, seat), [state, seat]);
   if (!phase) return null;
   const isLegal = (call: TrumpCall) => legal.some((c) => sameTrumpCall(c, call));
+  // Skat: the declarer takes the skat or names the game (the discard between the two is the tray below).
+  if (phase.names === 'game' && !phase.awaitingDiscard) {
+    return (
+      <Suspense fallback={null}>
+        <SkatDeclare state={state} seat={seat} onCall={onCall} />
+      </Suspense>
+    );
+  }
   const turned = state.trump.flippedCard ?? null;
 
   // The decision gets the space (Jeff, 2026-12-11, reversing the short buttons of
@@ -68,12 +79,18 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
       ? `Name trump (${direction === 'down' ? 'downtown' : 'uptown'})`
       : phase.awaitingDiscard
     ? phase.discards !== undefined
-      ? `Discard ${phase.discards} more`
+      ? phase.names === 'game'
+        ? `Lay away ${phase.discards} more: ${phase.discards === 1 ? 'its' : 'their'} points count for you`
+        : `Discard ${phase.discards} more`
       : 'Discard one'
+    : naming
+      ? (label ?? 'Name trump')
     : phase.round === 1
       ? (label ?? 'Order it up?')
       : (label ?? 'Name trump');
 
+  // Rook's colours are named in words: a lone initial is not a suit glyph.
+  const rook = packFace() === 'rook';
   const cardText = (c: Card) => `${rankLabel(c)}${SUIT_SYM[c.suit]}`;
   const cardColor = (c: Card) => (IS_RED[c.suit] ? 'var(--t-red)' : SUIT_COLOR[c.suit]);
 
@@ -112,7 +129,7 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
       {phase.awaitingDiscard ? (
         // The cards themselves, big: a discard is chosen as a card is played, by taking hold of it.
         <div className="flex flex-wrap items-end justify-center gap-1.5" style={discardSize((state.hands[seat] ?? []).length)}>
-          {sortHandForDisplay(state.hands[seat] ?? []).flatMap((card, i, all) => {
+          {sortHandForDisplay(state.hands[seat] ?? [], phase.names === 'game', phase.names === 'game').flatMap((card, i, all) => {
             const call: TrumpCall = { kind: 'discard', card };
             const enabled = isLegal(call);
             return [
@@ -180,9 +197,9 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
                   onClick={() => onCall(call)}
                   aria-label={`Name ${SUIT_NAME[suit]}${enabled ? '' : ' (not available)'}`}
                   className={btn(enabled)}
-                  style={{ ...btnStyle(enabled, IS_RED[suit] ? 'var(--t-red)' : SUIT_COLOR[suit]), fontSize: '2.2rem', minWidth: '4rem', height: '4rem' }}
+                  style={{ ...btnStyle(enabled, IS_RED[suit] ? 'var(--t-red)' : SUIT_COLOR[suit]), ...(rook ? { fontSize: '1.4rem', minWidth: '6.5rem' } : { fontSize: '2.2rem', minWidth: '4rem' }), height: '4rem' }}
                 >
-                  {SUIT_SYM[suit]}
+                  {rook ? SUIT_NAME[suit] : SUIT_SYM[suit]}
                 </button>
               );
             })}

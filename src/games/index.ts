@@ -19,6 +19,8 @@ import { contractWhist } from './contractWhist.js';
 import { pitch } from './pitch.js';
 import { bidWhist } from './bidWhist.js';
 import { pinochle } from './pinochle.js';
+import { rook } from './rook.js';
+import { skat } from './skat.js';
 import { mutedHorn } from './mutedHorn.js';
 
 /**
@@ -47,6 +49,8 @@ export const GAMES = {
   pitch,
   bidWhist,
   pinochle,
+  rook,
+  skat,
   mutedHorn,
 } as const satisfies Readonly<Record<string, GameDef>>;
 
@@ -66,4 +70,4 @@ export function gameById(id: string): GameDef | null {
   return isGameId(id) ? GAMES[id] : null;
 }
 
-export { sloppySeconds, whist, cutthroatWhist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps, euchre, knockoutWhist, ninetyNine, fiveHundred, blackMaria, romanianWhist, contractWhist, pitch, bidWhist, pinochle, mutedHorn };
+export { sloppySeconds, whist, cutthroatWhist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps, euchre, knockoutWhist, ninetyNine, fiveHundred, blackMaria, romanianWhist, contractWhist, pitch, bidWhist, pinochle, rook, skat, mutedHorn };

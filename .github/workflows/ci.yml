@@ -192,7 +192,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: ['SS:', 'Whist:', 'OhHell:', 'Hearts:', 'Wizard:', 'Spades:', 'Diminishing:', 'Euchre:', 'Knockout:', 'NinetyNine:', 'FiveHundred:', 'BlackMaria:', 'Romanian:', 'Contract:', 'Pitch:', 'BidWhist:', 'Pinochle:', 'Bridge:']
+        game: ['SS:', 'Whist:', 'OhHell:', 'Hearts:', 'Wizard:', 'Spades:', 'Diminishing:', 'Euchre:', 'Knockout:', 'NinetyNine:', 'FiveHundred:', 'BlackMaria:', 'Romanian:', 'Contract:', 'Pitch:', 'BidWhist:', 'Pinochle:', 'Rook:', 'Skat:', 'Bridge:']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -232,7 +232,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: [sloppySeconds, whist, cutthroatWhist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps, euchre, knockoutWhist, ninetyNine, fiveHundred, blackMaria, romanianWhist, contractWhist, pitch, bidWhist, pinochle]
+        game: [sloppySeconds, whist, cutthroatWhist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps, euchre, knockoutWhist, ninetyNine, fiveHundred, blackMaria, romanianWhist, contractWhist, pitch, bidWhist, pinochle, rook, skat]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -276,7 +276,7 @@ jobs:
           script: |
             const fs = require('fs');
             const path = require('path');
-            const expected = ['ss', 'whist', 'ohhell', 'hearts', 'wizard', 'spades', 'diminishing', 'euchre', 'knockout', 'ninetynine', 'fivehundred', 'blackmaria', 'romanian', 'contract', 'pitch', 'bidwhist', 'pinochle', 'bridge'];
+            const expected = ['ss', 'whist', 'ohhell', 'hearts', 'wizard', 'spades', 'diminishing', 'euchre', 'knockout', 'ninetynine', 'fivehundred', 'blackmaria', 'romanian', 'contract', 'pitch', 'bidwhist', 'pinochle', 'rook', 'skat', 'bridge'];
             const reports = {};
             if (fs.existsSync('results')) {
               for (const dir of fs.readdirSync('results')) {

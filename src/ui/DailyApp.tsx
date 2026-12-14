@@ -6,6 +6,7 @@
 // this page plays it, keeps a hand in progress across a reload (so a peek and a
 // reload is not a second try), and stores the day's result.
 
+import { setPack } from './data/cardLabels.js';
 import './styles/daily.css';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { BiddingAgreements, Call, Card, CompletedTrick, SeatIndex } from '../core/types.js';
@@ -100,6 +101,8 @@ function writeJson(key: string, value: unknown): void {
 const dailyUrl = (): string => `${window.location.origin}${window.location.pathname}?daily`;
 
 export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
+  // The daily board is Bridge: the French pack, whatever table was open before.
+  setPack(null);
   const deal = useMemo(() => dailyDeal(dailyKey(new Date())), []);
   const names = useMemo<readonly [string, string, string, string]>(() => {
     const rng = mulberry32(deal.seed);

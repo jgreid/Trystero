@@ -47,7 +47,7 @@ import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { moonCard, moonDefenceCard } from './moon.js';
 import { prizeKeepers, prizePass, prizePlay } from './prize.js';
 import { penaltyAvoidanceCard, penaltyAvoidancePass } from './penaltyAvoidance.js';
-import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, misereCard, ordersPlay, ordersPostcard, ordersTake, pinochleCall, pinochleCard, pinochlePass, pinochleTrumpCall, pitchCall, pitchCard, prepareBotKits } from './botKits.js';
+import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, misereCard, ordersPlay, ordersPostcard, ordersTake, pinochleCall, pinochleCard, pinochlePass, pinochleTrumpCall, pitchCall, pitchCard, prepareBotKits, rookCall, rookCard, rookTrumpCall, skatCall, skatCard, skatTrumpCall } from './botKits.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { partnershipStatus } from './partnership.js';
 import { determineWinner, wouldWin } from '../modules/trickWinner.js';
@@ -350,6 +350,10 @@ function heuristicCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_OPTIONS
       return pitchCard(ctx, legal);
     case 'pinochle':
       return pinochleCard(ctx, legal);
+    case 'rook':
+      return rookCard(ctx, legal);
+    case 'skat':
+      return skatCard(ctx, legal);
     case 'exactBid':
       return exactBidChoose(def, state, seat, legal, () =>
         trickMaximizeChoose(state, seat, legal, mem, def.partnerships != null, opts.partnerAware, rankingOf(def, state)),
@@ -555,7 +559,7 @@ function plainPass(ctx: BotContext): readonly Card[] {
 /** The auction bidder for the def: Bridge's, or Five Hundred's (`botHints.auctionStyle`). */
 export const tacticianCall = (ctx: BotContext): Call => {
   const style = ctx.def.botHints.auctionStyle;
-  return style === 'fiveHundred' ? fiveHundredCall(ctx) : style === 'pitch' ? pitchCall(ctx) : style === 'bidWhist' ? bidWhistCall(ctx) : style === 'pinochle' ? pinochleCall(ctx) : bridgeCall(ctx);
+  return style === 'fiveHundred' ? fiveHundredCall(ctx) : style === 'pitch' ? pitchCall(ctx) : style === 'bidWhist' ? bidWhistCall(ctx) : style === 'pinochle' ? pinochleCall(ctx) : style === 'rook' ? rookCall(ctx) : style === 'skat' ? skatCall(ctx) : bridgeCall(ctx);
 };
 
 // ─── Euchre: trump selection ────────────────────────────────────────────────
@@ -599,6 +603,8 @@ export function tacticianTrumpCall(ctx: BotContext): TrumpCall {
   // Bid Whist: the suit or the direction, then the kitty, all in its kit.
   if (ctx.def.botHints.auctionStyle === 'bidWhist') return bidWhistTrumpCall(ctx);
   if (ctx.def.botHints.auctionStyle === 'pinochle') return pinochleTrumpCall(ctx);
+  if (ctx.def.botHints.auctionStyle === 'rook') return rookTrumpCall(ctx);
+  if (ctx.def.botHints.auctionStyle === 'skat') return skatTrumpCall(ctx);
   const hand = state.hands[seat] ?? [];
   const turned = state.trump.flippedCard;
   // Five Hundred's kitty exchange: three discards in a row.

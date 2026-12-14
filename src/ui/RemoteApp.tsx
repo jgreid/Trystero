@@ -124,6 +124,7 @@ import type {
 import { atSeats, playingSeats } from '../core/types.js';
 import type { SeatNames, SeatPresence, SeatingStatus, TakeBackStatus } from '../wire/types.js';
 import type { RemoteMatchEnd } from './hooks/useRemoteMatch.js';
+import { setPack } from './data/cardLabels.js';
 
 // The hand summary: its own lazy chunk, as in local mode.
 const HandSummaryModal = lazy(() =>
@@ -159,6 +160,7 @@ export function RemoteApp({
 }: RemoteAppProps): JSX.Element {
   const gameId = settings.gameId as GameId;
   const def = atSeats(GAME_CATALOG[gameId].def, seatsFromRoomUrl(settings.remoteUrl));
+  setPack(def);
   // Settings (E6): the modal is RemoteApp's; the session supplies diagnostics.
   const [settingsOpen, setSettingsOpen] = useState(false);
   const noop = useCallback(() => {}, []);
@@ -318,6 +320,7 @@ function RemoteSession({
   const gameId = settings.gameId as GameId;
   const tableHelp = useTableHelp(settings, gameId);
   const def = atSeats(GAME_CATALOG[gameId].def, seatsFromRoomUrl(settings.remoteUrl));
+  setPack(def);
   const displayName = sanitizeDisplayName(settings.remoteName);
   // The last server refusal, in words (E4). Cleared by the next state push —
   // not by any message: a keepalive `pong` used to wipe it within 45 s.

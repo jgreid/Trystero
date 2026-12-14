@@ -15,6 +15,13 @@ import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import { contractTricks, controllerOf, playingSeats, teamOf } from '../../core/types.js';
 import { PITCH_PARTNERS, SMUDGE, pitchBidLabel, pitchPoints } from '../../modules/pitch.js';
 import { TRICK_POINTS, sideMeld, trickPoints } from '../../modules/pinochle.js';
+import { MAX_BID as ROOK_TOTAL, countersIn, rookPoints } from '../../modules/rook.js';
+import { skatPointsIn, skatRace, skatUndertaking } from '../../modules/skat.js';
+import { declarationName } from '../../modules/declaration.js';
+
+/** Skat: the declarer needs 61 of the 120 card points (90 with schneider announced); the defenders beat it with the rest and one. */
+const SKAT_TO_WIN = 61;
+const SKAT_POINTS = 120;
 import { penaltySpadesOut, penaltyStats } from './penalties.js';
 import { orderWords, ordersMet, ordersOf } from './coop.js';
 
@@ -257,6 +264,66 @@ export function goalLine(input: GoalInput): GoalLine {
     }
     const glyph = hand.trump.suit ? SUIT_GLYPH[hand.trump.suit] : undefined;
     if (glyph) details.unshift(`Trump ${glyph}`);
+  } else if (contract !== null && gameId === 'rook') {
+    // Rook: the bid is in points, counted as the tricks come in; the nest goes with the last one.
+    const bidders = teamOf(def.partnerships!, contract.declarer);
+    const ours = bidders === teamOf(def.partnerships!, viewerSeat);
+    const by = `${def.auction?.contractLabel?.(contract) ?? String(contract.level)} by ${nameOf(contract.declarer)}`;
+    if (hand.phase.kind === 'trumpSelection') {
+      const mine = contract.declarer === viewerSeat;
+      title = hand.phase.awaitingDiscard ? `${by} · ${mine ? 'lay five cards away' : 'taking the nest'}` : `${by} · ${mine ? 'name trumps' : 'naming trumps'}`;
+    } else {
+      const pts = rookPoints(hand);
+      const have = pts[bidders];
+      const theirs = pts[bidders === 0 ? 1 : 0];
+      title = `${by} · ${ours ? 'you have' : 'they have'} ${have} of ${contract.level}`;
+      details.push(`${ours ? 'Their' : 'Your'} side ${theirs}`);
+      if (have >= contract.level) moment = ours ? { text: 'Made it', good: true } : { text: 'They made it', good: false };
+      else if (theirs > ROOK_TOTAL - contract.level) moment = ours ? { text: 'Set', good: false } : { text: 'Set it!', good: true };
+    }
+  } else if (contract !== null && gameId === 'skat') {
+    // Skat: one against two, for 61 of the 120 card points (a null: for no trick at all).
+    const mine = contract.declarer === viewerSeat;
+    const d = contract.declared;
+    const by = nameOf(contract.declarer);
+    if (!d) {
+      title = mine ? `You won the bidding at ${contract.level} · name your game` : `${by} won the bidding at ${contract.level} and is choosing the game`;
+    } else if (d.game === 'null') {
+      const name = declarationName(d);
+      title = mine ? `${name} · take no trick` : `${name} by ${by} · make them take a trick`;
+      if (tricksWon[contract.declarer] > 0) moment = mine ? { text: 'Beaten', good: false } : { text: 'Beaten!', good: true };
+    } else {
+      const race = skatRace(hand)!;
+      // The two cards laid away count for the declarer, who alone knows them.
+      const away = mine && hand.kittySeenBy === viewerSeat ? skatPointsIn(hand.kitty ?? []) : 0;
+      const name = declarationName(d);
+      const aim = skatUndertaking(d);
+      // The running count is a memory aid (the Beginner level): a table counts its card points in its head.
+      const counted = input.aids === true;
+      const need = aim === 'ninety' ? 90 : SKAT_TO_WIN;
+      const beat = SKAT_POINTS - need + 1;
+      if (aim === 'everyTrick') {
+        title = mine ? `${name} · take every trick` : `${name} by ${by} · take one trick to beat it`;
+      } else {
+        title = mine
+          ? counted ? `${name} · you have ${race.declarer + away} of the ${need} you need` : `${name} · take ${need} of the 120 card points`
+          : counted ? `${name} by ${by} · your side has ${race.defenders} of the ${beat} that beat it` : `${name} by ${by} · take ${beat} card points between you to beat it`;
+      }
+      details.push(d.game === 'grand' ? 'Only the jacks are trumps' : `Trumps: ${SUIT_GLYPH[d.game]} and the jacks`);
+      if (away > 0 && aim !== 'everyTrick') details.push(`${away} laid away`);
+      if (!mine && counted && aim !== 'everyTrick') details.push(`${by} has ${race.declarer}`);
+      if (aim === 'everyTrick' || !counted) {
+        // No verdict before the last card: it would give the count away. (A lost trick ends an every-trick game on the spot.)
+      } else if (race.declarer + away >= need) moment = mine ? { text: 'Made it', good: true } : { text: 'They made it', good: false };
+      else if (race.defenders >= beat) moment = mine ? { text: 'Set', good: false } : { text: 'Set it!', good: true };
+    }
+    if (d) details.push(`Bid ${contract.level}`);
+    if (contract.doubling !== 'none') details.push(contract.doubling === 'redoubled' ? 'Kontra and Re: scores ×4' : 'Kontra: scores ×2');
+  } else if (gameId === 'skat' && hand.phase.kind === 'playing') {
+    // Ramsch: nobody bid, and the most card points loses.
+    const pts = skatPointsIn(hand.wonCards[viewerSeat] ?? []);
+    title = input.aids ? `Ramsch · take the fewest points · you have ${pts}` : 'Ramsch · take the fewest card points';
+    details.push('Only the jacks are trumps');
   } else if (contract !== null) {
     // Bridge, Duplicate Bridge (IMPs), Five Hundred.
     const { need, toSet } = contractTricks(def, contract);
@@ -390,6 +457,16 @@ export function seatStat(input: GoalInput, seat: SeatIndex): string {
   if (hand.coop) return ordersOf(hand.coop, seat).map(orderWords).join(' · ');
   if (gameId === 'hearts') return plural(heartsPoints(hand.wonCards[seat] ?? []), 'pt');
   if (gameId === 'blackMaria') return plural(penaltyStats(input.def, hand, seat).points, 'pt');
+  if (gameId === 'rook') return hand.contract ? plural(countersIn(hand.wonCards[seat] ?? []), 'pt') : '';
+  if (gameId === 'skat') {
+    // Card points decide a Skat hand, tricks only a null; before the game is named, who plays alone.
+    const c = hand.contract;
+    if (c && !c.declared) return c.declarer === seat ? `bid ${c.level}` : '';
+    if (c?.declared?.game === 'null') return plural(tricksWon[seat], 'trick');
+    if (hand.phase.kind !== 'playing' && hand.phase.kind !== 'scoring') return '';
+    // Card points at the Beginner level and once the hand is over; otherwise the tricks, which lie in plain sight.
+    return input.aids || hand.phase.kind === 'scoring' ? plural(skatPointsIn(hand.wonCards[seat] ?? []), 'pt') : plural(tricksWon[seat], 'trick');
+  }
   if (gameId === 'pinochle') {
     const m = hand.melds?.[seat];
     return m ? `meld ${m.points}` : hand.contract?.declarer === seat ? `bid ${hand.contract.level}` : '';

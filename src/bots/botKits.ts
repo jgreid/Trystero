@@ -25,7 +25,7 @@
 // bid-by-discard (`passing.bidOf`) or exact-bid card play.
 
 import type { Call, Card, GameDef, HandState, SeatIndex, TrumpCall } from '../core/types.js';
-import { teamOf } from '../core/types.js';
+import { auctionPairs, teamOf } from '../core/types.js';
 import { protocolLegalCalls } from '../modules/auction.js';
 import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { randomPass } from './random.js';
@@ -39,6 +39,8 @@ import type * as BidByDiscard from './bidByDiscard.js';
 import type * as PitchBot from './pitchBot.js';
 import type * as BidWhist from './bidWhistBot.js';
 import type * as Pinochle from './pinochleBot.js';
+import type * as Rook from './rookBot.js';
+import type * as Skat from './skatBot.js';
 import type * as Orders from './mutedHornBot.js';
 
 interface Kits {
@@ -48,6 +50,8 @@ interface Kits {
   readonly pitch: typeof PitchBot;
   readonly bidWhist: typeof BidWhist;
   readonly pinochle: typeof Pinochle;
+  readonly rook: typeof Rook;
+  readonly skat: typeof Skat;
   readonly orders: typeof Orders;
 }
 
@@ -60,10 +64,12 @@ const IMPORTERS: { readonly [K in BotKitName]: () => Promise<Kits[K]> } = {
   pitch: () => import('./pitchBot.js'),
   bidWhist: () => import('./bidWhistBot.js'),
   pinochle: () => import('./pinochleBot.js'),
+  rook: () => import('./rookBot.js'),
+  skat: () => import('./skatBot.js'),
   orders: () => import('./mutedHornBot.js'),
 };
 
-export const BOT_KIT_NAMES: readonly BotKitName[] = ['bridgeBidding', 'fiveHundred', 'bidByDiscard', 'pitch', 'bidWhist', 'pinochle', 'orders'];
+export const BOT_KIT_NAMES: readonly BotKitName[] = ['bridgeBidding', 'fiveHundred', 'bidByDiscard', 'pitch', 'bidWhist', 'pinochle', 'rook', 'skat', 'orders'];
 
 const loaded: { -readonly [K in BotKitName]?: Kits[K] } = {};
 const pending: { -readonly [K in BotKitName]?: Promise<Kits[K]> } = {};
@@ -75,7 +81,7 @@ export function botKitsFor(def: GameDef): readonly BotKitName[] {
   const style = def.botHints.auctionStyle;
   if (def.auction) {
     kits.push(
-      style === 'fiveHundred' ? 'fiveHundred' : style === 'pitch' ? 'pitch' : style === 'bidWhist' ? 'bidWhist' : style === 'pinochle' ? 'pinochle' : 'bridgeBidding',
+      style === 'fiveHundred' ? 'fiveHundred' : style === 'pitch' ? 'pitch' : style === 'bidWhist' ? 'bidWhist' : style === 'pinochle' ? 'pinochle' : style === 'rook' ? 'rook' : style === 'skat' ? 'skat' : 'bridgeBidding',
     );
   }
   // A co-operative game's orders (The Muted Horn): the card, the claim and the postcard.
@@ -155,8 +161,9 @@ export function registerBotKits(kits: Partial<Kits>): void {
 
 /** Pass when it is legal, else the first legal call: never an accidental slam. */
 function fallbackCall({ state, def, seat }: BotContext): Call {
-  if (state.phase.kind !== 'auction' || !def.auction || !def.partnerships) return { kind: 'pass' };
-  const legal = protocolLegalCalls(def.auction, state.phase, teamOf(def.partnerships, seat), def.partnerships, state.houseRules);
+  if (state.phase.kind !== 'auction' || !def.auction) return { kind: 'pass' };
+  const pairs = auctionPairs(def);
+  const legal = protocolLegalCalls(def.auction, state.phase, teamOf(pairs, seat), pairs, state.houseRules);
   return legal.find((c) => c.kind === 'pass') ?? legal[0] ?? { kind: 'pass' };
 }
 
@@ -273,6 +280,44 @@ export function pinochlePass(ctx: BotContext): readonly Card[] {
 /** Pinochle's card: the kit's, or the first legal card while it loads. */
 export function pinochleCard(ctx: BotContext, legal: readonly Card[]): Card {
   return botKit('pinochle')?.pinochleCard(ctx, legal) ?? legal[0]!;
+}
+
+/** Rook's bid. */
+export function rookCall(ctx: BotContext): Call {
+  return botKit('rook')?.rookCall(ctx) ?? fallbackCall(ctx);
+}
+
+/** Rook after the auction: the five laid away, then the trump colour. */
+export function rookTrumpCall(ctx: BotContext): TrumpCall {
+  const kit = botKit('rook');
+  if (kit) return kit.rookTrumpCall(ctx);
+  const first = legalTrumpCalls(ctx.state, ctx.seat)[0];
+  if (!first) throw new Error('rookTrumpCall: not this seat\'s call');
+  return first;
+}
+
+/** Rook's card: the kit's, or the first legal card while it loads. */
+export function rookCard(ctx: BotContext, legal: readonly Card[]): Card {
+  return botKit('rook')?.rookCard(ctx, legal) ?? legal[0]!;
+}
+
+/** Skat's bid: the next number, a hold, or a pass. */
+export function skatCall(ctx: BotContext): Call {
+  return botKit('skat')?.skatCall(ctx) ?? fallbackCall(ctx);
+}
+
+/** Skat after the bidding: take the skat or play hand, the two discards, the game announced. */
+export function skatTrumpCall(ctx: BotContext): TrumpCall {
+  const kit = botKit('skat');
+  if (kit) return kit.skatTrumpCall(ctx);
+  const first = legalTrumpCalls(ctx.state, ctx.seat)[0];
+  if (!first) throw new Error('skatTrumpCall: not this seat\'s call');
+  return first;
+}
+
+/** Skat's card: the kit's, or the first legal card while it loads. */
+export function skatCard(ctx: BotContext, legal: readonly Card[]): Card {
+  return botKit('skat')?.skatCard(ctx, legal) ?? legal[0]!;
 }
 
 /**

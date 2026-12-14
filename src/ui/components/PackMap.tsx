@@ -24,7 +24,7 @@ const where = (c: PackCell): 'mine' | 'shown' | 'unseen' | 'played' =>
 const WORD = { mine: 'yours', shown: 'face up', unseen: 'not seen', played: 'played' } as const;
 
 export default function PackMap({ def, state, viewerSeat }: PackMapProps) {
-  const rows = packMap(def, state, viewerSeat, tenHigh(def));
+  const rows = packMap(def, state, viewerSeat, tenHigh(def, state));
   if (rows === null) return null;
   // The suits need not be the same length (Five Hundred's red suits run to the
   // four, its joker is a row of one): the table is as wide as the longest.

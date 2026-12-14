@@ -112,6 +112,7 @@ import type {
 } from '../core/types.js';
 import { atSeats, chairCount, playingSeats, recommendedBot, usesBiddingSystems } from '../core/types.js';
 import { finalizeHand } from '../core/engine.js';
+import { setPack } from './data/cardLabels.js';
 
 // App owns settings and routes between modes. Each branch is a distinct
 // component so React's Rules-of-Hooks count stays stable per render — the
@@ -310,6 +311,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
 
   const gameId: GameId = settings.gameId;
   const def = sizedDef(settings, gameId);
+  // The pack the labels print (Rook's colours and numbers), set before any card is drawn.
+  setPack(def);
   // A table of five or six: the settings name four seats, and bots of the
   // game's recommended level take the chairs beyond them.
   const tableSeats = useMemo<SettingsSnapshot['seats']>(() => {

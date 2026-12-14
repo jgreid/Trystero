@@ -3,7 +3,7 @@
 // on a laptop, large enough to read across the felt.
 
 import type { Card } from '../../core/types.js';
-import { IS_RED, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
+import { IS_RED, ROOK_INK, SUIT_SYM, packFace, rankLabel } from '../data/cardLabels.js';
 import { PostHorn } from './PostHorn.js';
 
 interface MiniCardProps {
@@ -32,7 +32,7 @@ export function MiniCard({ card, faded = false }: MiniCardProps) {
     border = '1px solid #bcb29b';
   } else {
     background = '#f4ede0';
-    color = IS_RED[card.suit] ? '#c8102e' : '#111';
+    color = packFace() === 'rook' ? ROOK_INK[card.suit] : IS_RED[card.suit] ? '#c8102e' : '#111';
     border = '1px solid #d8cfb8';
   }
 
@@ -53,7 +53,7 @@ export function MiniCard({ card, faded = false }: MiniCardProps) {
         className="absolute inset-0 flex flex-col items-center justify-center leading-none"
         style={{ color, fontFamily: 'Outfit, sans-serif' }}
       >
-        <span style={{ fontSize: '0.9rem', fontWeight: 700 }}>{rankLabel(card)}</span>
+        <span style={{ fontSize: card.suit === 'joker' && packFace() === 'rook' ? '0.55rem' : '0.9rem', fontWeight: 700 }}>{rankLabel(card)}</span>
         {card.suit === 'horn' ? <PostHorn size={15} /> : <span style={{ fontSize: '0.9rem', marginTop: -1 }}>{SUIT_SYM[card.suit]}</span>}
       </div>
     </div>

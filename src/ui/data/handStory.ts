@@ -11,11 +11,14 @@ import { SUIT_SYM, rankLabel } from './cardLabels.js';
 import { penaltyOf } from './penalties.js';
 import { failureWords } from './coopWords.js';
 import { pitchBidLabel } from '../../modules/pitch.js';
+import { declarationName } from '../../modules/declaration.js';
+import { skatUndertaking } from '../../modules/skat.js';
 
 interface PitchFields { readonly made?: boolean; readonly high?: boolean; readonly low?: boolean; readonly jack?: boolean; readonly game?: boolean }
 const pitchPointNames = (f: PitchFields): readonly string[] =>
   [f.high ? 'High' : null, f.low ? 'Low' : null, f.jack ? 'Jack' : null, f.game ? 'Game' : null].filter((x): x is string => x !== null);
 
+interface SkatFields { readonly won?: boolean; readonly declarerPoints?: number; readonly cardPoints?: number; readonly schneider?: boolean; readonly schwarz?: boolean; readonly overbid?: boolean; readonly bid?: number; readonly lost?: boolean; readonly march?: boolean }
 interface PinochleFields { readonly made?: boolean; readonly meld?: number; readonly trickPoints?: number }
 
 const STRAIN: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠', notrump: 'NT' };
@@ -107,6 +110,52 @@ export function handStory(input: StoryInput): string | null {
     return b.made
       ? `${who} bid ${contract.level} and made it: ${b.meld ?? 0} in meld and ${b.trickPoints ?? 0} in tricks.`
       : `${who} bid ${contract.level} and ${who === 'You' ? 'were' : 'was'} set, ${contract.level - sum} short.`;
+  }
+
+  // Rook: the bid against the counters taken.
+  if (contract !== null && gameId === 'rook') {
+    const b = hand.phase.kind === 'scoring' ? (hand.phase.result.breakdown[contract.declarer] as { made?: boolean; counters?: number } | undefined) : undefined;
+    if (!b) return null;
+    const who = name(contract.declarer);
+    const took = b.counters ?? 0;
+    return b.made
+      ? `${who} bid ${contract.level} and made it with ${took}.`
+      : `${who} bid ${contract.level} and ${who === 'You' ? 'were' : 'was'} set, ${contract.level - took} short.`;
+  }
+  // Skat: the card points against 61 (a null: the trick that beat it), and what it came to.
+  if (gameId === 'skat') {
+    const rows = hand.phase.kind === 'scoring' ? (hand.phase.result.breakdown as readonly (SkatFields | undefined)[]) : [];
+    if (contract === null) {
+      const loser = rows.findIndex((r) => r?.lost === true);
+      const march = rows.findIndex((r) => r?.march === true);
+      if (march >= 0) return `Ramsch: ${name(march as SeatIndex)} took every trick, and ${march === viewerSeat ? 'score' : 'scores'} for it.`;
+      return loser >= 0 ? `Ramsch: ${name(loser as SeatIndex)} took the most, ${rows[loser]!.cardPoints ?? 0}, and ${loser === viewerSeat ? 'pay' : 'pays'} for it.` : null;
+    }
+    const b = rows[contract.declarer];
+    const d = contract.declared;
+    if (!b || !d) return null;
+    const who = name(contract.declarer);
+    const game = declarationName(d);
+    if (d.game === 'null') {
+      const first = tricks.findIndex((t) => t.winner === contract.declarer);
+      if (first < 0) return `${poss(contract.declarer)} ${game} came home: not a trick taken.`;
+      const c = winningCard(tricks[first]!);
+      return `${poss(contract.declarer)} ${game} was beaten on trick ${first + 1}, forced to win it with the ${c ? cardText(c) : 'card'}.`;
+    }
+    const pts = b.declarerPoints ?? 0;
+    const aim = skatUndertaking(d);
+    if (aim === 'everyTrick' && !b.won) {
+      // Every trick was announced: the first one lost ended it.
+      const first = tricks.findIndex((t) => t.winner !== contract.declarer);
+      if (first >= 0) {
+        const c = winningCard(tricks[first]!);
+        return `${poss(contract.declarer)} ${game} was beaten on trick ${first + 1}: ${name(tricks[first]!.winner)} took it with the ${c ? cardText(c) : 'card'}.`;
+      }
+    }
+    if (aim === 'ninety' && !b.won && pts >= 61 && !b.overbid) return `${who} took ${pts} points, ${90 - pts} short of the schneider announced.`;
+    if (b.won) return `${who} made ${game} with ${pts} of the 120 points${b.schwarz ? ', every trick: schwarz' : b.schneider ? ': schneider' : ''}.`;
+    if (b.overbid && pts >= 61) return `${who} took ${pts} points, but the game was worth less than the bid of ${b.bid ?? contract.level}.`;
+    return `${who} lost ${game} with ${pts} points, ${(aim === 'ninety' ? 90 : 61) - pts} short${b.schneider && aim !== 'ninety' ? ': schneider' : ''}.`;
   }
 
   // Contract games: the trick that made or set it.
