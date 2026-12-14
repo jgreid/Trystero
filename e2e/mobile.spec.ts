@@ -36,6 +36,9 @@
 //     of a trick are 200 px tall or more in every look that frames the felt
 //     differently, stand apart, lie inside the felt and under the row of
 //     seats, and the page does not scroll; an upright tablet's are 180 px.
+//   - the decision on the felt, 2026-12-14: on a 1280 × 800 window Bridge's bid grid fills its frame (a button
+//     80 px wide or more) with the three calls inside it, and the cards chosen for a Hearts pass stand on the
+//     felt above the hand, as tall as the hand's or taller, the page not scrolling.
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -556,6 +559,56 @@ test.describe('phone layout', () => {
       for (let j = i + 1; j < boxes.length; j++) expect(overlap(boxes[i]!, boxes[j]!), `trick cards ${i} and ${j} overlap`).toBe(false);
     }
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+  });
+
+  test('a laptop (1280 × 800), Bridge: the bid grid fills its frame and the three calls stand inside it', async ({ page }) => {
+    // The grid's buttons were 61 × 30 px in a frame the grid filled less than half of (the 2026-12-14 audit).
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openFresh(page, '/?seed=1');
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: /^bridge/i }).first().click();
+    await page.getByRole('button', { name: /^begin$/i }).click();
+    await page.getByRole('button', { name: 'I know it' }).click();
+    const box = page.getByRole('group', { name: 'Auction call picker' });
+    await expect(box).toBeVisible({ timeout: 20_000 });
+    const frame = (await box.boundingBox())!;
+    const bid = (await box.getByRole('button', { name: /^Bid 7 /i }).last().boundingBox())!;
+    expect(bid.width, `a bid button is ${bid.width}px wide`).toBeGreaterThanOrEqual(80);
+    for (const name of [/^pass/i, /^double/i, /^redouble/i]) {
+      const b = (await box.getByRole('button', { name }).first().boundingBox())!;
+      expect(b.x, 'a call starts right of the grid').toBeGreaterThanOrEqual(bid.x + bid.width);
+      expect(b.x + b.width, 'a call ends inside the frame').toBeLessThanOrEqual(frame.x + frame.width);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+  });
+
+  test('a laptop (1280 × 800), Hearts: the cards chosen to pass stand on the felt, above the hand', async ({ page }) => {
+    // The felt stood empty over a tray that held the hand, the count and the button.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openFresh(page, '/?seed=1');
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: /^hearts/i }).first().click();
+    await page.getByRole('button', { name: /^begin$/i }).click();
+    await page.getByRole('button', { name: 'I know it' }).click();
+    const hand = page.getByRole('group', { name: /^Pass 3 cards/ }).getByRole('button', { name: /^Pass / });
+    await expect(hand).toHaveCount(13, { timeout: 20_000 });
+    const commit = page.getByRole('button', { name: 'Commit' });
+    await expect(commit).toBeDisabled();
+    for (const i of [0, 5, 12]) await hand.nth(i).click();
+    const laid = page.locator('.t-felt-trick .t-pass-slot[data-filled]');
+    await expect(laid).toHaveCount(3);
+    const up = (await laid.first().boundingBox())!;
+    const own = (await hand.first().boundingBox())!;
+    expect(up.height, 'a card laid out is as tall as a card in the hand').toBeGreaterThanOrEqual(own.height);
+    expect(up.y + up.height, 'the cards laid out are above the hand').toBeLessThanOrEqual(own.y);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+    // A tap on its place in the hand takes a card back.
+    await hand.nth(5).click();
+    await expect(laid).toHaveCount(2);
+    await expect(commit).toBeDisabled();
+    await hand.nth(5).click();
+    await commit.click();
+    await expect(page.getByRole('button', { name: /^Play / }).first()).toBeVisible({ timeout: 20_000 });
   });
 
   test('a short laptop (1366 × 650), Bridge: the column does not scroll in play, and a side dummy is clear of Take back', async ({ page }) => {

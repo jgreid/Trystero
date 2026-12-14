@@ -124,10 +124,11 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - A phone's cards in play are as they were (72 × 101 px on a 390 × 664 phone): four in a row span its width, so
   growing them means overlapping them or putting the three seats on one line. At a table of six on a 1024 px
   tablet the five seats across the top are 110 px each and a long name still breaks.
-- From the 2026-12-14 screen audit (`docs/DESIGN_ETHOS.md` rules 15 to 21), not yet done: Bridge's bid box on a
-  laptop (1280 × 800) is a grid of 62 × 28 px buttons in a frame it fills less than half of; Hearts' pass picker
-  leaves the felt above it empty where the cards could be larger; Settings' Game tab is two controls in a
-  dialog sized for the longest tab; the intro's step numbers and the long rules text were not reviewed line by line.
+- From the 2026-12-14 screen audit (`docs/DESIGN_ETHOS.md` rules 15 to 21), not yet done: Settings' Game tab is
+  two controls in a dialog sized for the longest tab; the intro's step numbers and the long rules text were not
+  reviewed line by line. A pass from a hand of fourteen cards or more (Black Maria at three, Pinochle) and a
+  pass on a short laptop (under 760 px tall) keep the picker in its tray, the felt above it unused; at Black
+  Maria's two rows on a 1280 × 800 window the tray stands over the player's own name.
 - A first-run question ("New to this game?") adds its own height on the smallest phones (375 × 553) for the one
   hand it shows.
 

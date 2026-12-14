@@ -11,6 +11,22 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **A decision takes the felt: Bridge's bid box fills its frame, and a pass is laid on the table.** Two leftovers
+  of the screen audit. Bridge's (and Five Hundred's) bid grid on a wide table was buttons of 61 × 30 px in a
+  frame it filled less than half of at 1280 × 800: the grid now takes its share of the frame's width (89 × 38
+  there, 103 × 45 at 1440 × 900, 136 × 56 at 1080p; a short laptop's stay 26 px tall, set in smaller figures so
+  "NT" stands inside its button), and Pass, Double and Redouble are the same height beside it, Pass across the
+  column and the doubles under it, as in a bidding box. In Hearts, Black Maria at four and Ninety-Nine the felt
+  stood empty over a tray that held the hand, a count and the button: the cards chosen now stand on the felt
+  where the trick will be (seats, cards on the table, you, your hand: the order of play), a trick card's size,
+  between what is asked and the button that sends them; empty places are the count, a chosen card leaves its
+  outline in the hand, and a tap there takes it back. An upright tablet has the same row in its tray; phones,
+  short laptops and hands of fourteen and up are as they were. Berlin's side seats at laptop widths set a name
+  of seven or eight letters a step smaller ("MUFFAG/E" and "HEPWOR/TH" broke beside the auction). The pass
+  picker is its own chunk, loaded when a hand first asks for a pass (as the trump picker is), which takes
+  1 KB off the main chunk. Tests: two in `e2e/mobile.spec.ts` (the bid grid's button width and its calls inside
+  the frame; three cards laid on the felt above the hand, taken back, committed); `tests/ui/tableShell.test.tsx`
+  awaits the lazy picker.
 - **The hand summary is one score sheet, and every screen was checked against what it taught.**
   From play: "I know you can do way better than this", over a Hearts summary
   with a third of the dialog empty, the seats' names shrunk to fit as column

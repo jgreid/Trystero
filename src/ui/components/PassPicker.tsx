@@ -8,6 +8,7 @@
 // as the commit.
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import type {
   Card,
   GameDef,
@@ -49,6 +50,17 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
   // seventeen) takes two rows of big cards on a wide screen, not one of small.
   const twoRows = useMediaQuery(WIDE_QUERY) && sorted.length > 13;
   const breakAt = twoRows ? Math.ceil(sorted.length / 2) : rowBreakAt(sorted.length);
+  // Where the window has the room (a desktop, an upright tablet), the cards chosen are laid out above the hand,
+  // larger, on the side they travel to, as a trick is laid on the felt: the band over the picker stood empty.
+  const laid = useMediaQuery(LAID_QUERY) && !twoRows;
+  // On a wide table they stand on the felt itself, where the trick will be (seats, cards on the table, you, your
+  // hand: the order of play), and the tray is the hand alone. The felt's slot is the table's, found once mounted;
+  // without one (a tablet closes that row, a test renders the picker alone) the row stays in the tray.
+  const wide = useMediaQuery(WIDE_QUERY);
+  const [felt, setFelt] = useState<Element | null>(null);
+  useEffect(() => {
+    setFelt(laid && wide ? document.querySelector('.t-felt-trick') : null);
+  }, [laid, wide]);
 
   // Drop any in-progress selection when the hand or viewer changes underneath
   // us (a new deal, or a pass-and-play seat handoff). Otherwise stale card ids
@@ -83,19 +95,22 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
   const bid = discarding ? def.passing!.bidOf!(chosen) : null;
   const trump = state.trump.suit;
 
-  return (
-    <div
-      role="group"
-      aria-label={discarding ? `Bid with ${passSize} cards` : `Pass ${passSize} cards`}
-      className="flex flex-col items-center gap-3 rounded-xl border px-1 py-3 sm:px-4"
-      style={{
-        background: 'var(--t-panel)',
-        borderColor: 'var(--t-border-mid)',
-        boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
-      }}
-    >
+  const top = (
+    <>
+      {laid && (
+        <div className="t-pass-laid" data-d={direction} aria-hidden="true">
+          {Array.from({ length: passSize }, (_, i) => {
+            const card = chosen[i];
+            return (
+              <div key={i} className="t-pass-slot" data-filled={card !== undefined || undefined}>
+                {card !== undefined && <PlayingCard card={card} size="table" />}
+              </div>
+            );
+          })}
+        </div>
+      )}
       <div
-        className="text-xs font-semibold"
+        className="t-pass-h text-xs font-semibold"
         style={{
           color: 'var(--t-gold-bright)',
           fontFamily: 'Outfit, sans-serif',
@@ -106,6 +121,57 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
           ? `Bid: lay ${passSize} aside · ${trump ? `${SUIT_SYM[trump]} trump` : 'no trump'}`
           : <>{/* Ledger's north arrow: the needle points at the seat the cards go to (looks.css). */}<span className="t-north hidden" data-d={direction} aria-hidden="true" />Pass {passSize} {direction === 'none' ? '(hold this hand)' : `→ ${directionLabel(direction)} (${receiverName})`}</>}
       </div>
+    </>
+  );
+  const go = (
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs" style={{ fontFamily: 'Outfit, sans-serif' }}>
+        <span className="max-sm:w-full max-sm:text-center text-sm" style={{ color: 'var(--t-text-2)' }}>
+          {/* Laid out, the cards and the empty places are the count. */}
+          {!laid && <>{selected.length} of {passSize} chosen</>}{chosen.length > 0 && !laid && <strong style={{ color: 'var(--t-text)' }}>: {chosen.map((c) => `${rankLabel(c)}${SUIT_SYM[c.suit]}`).join(' ')}</strong>}
+          {bid !== null && selected.length > 0 && (
+            <span style={{ color: 'var(--t-gold-bright)' }}>
+              {laid ? 'bid ' : ' · bid '}{bid}
+              {selected.length < passSize ? '…' : ` trick${bid === 1 ? '' : 's'}`}
+            </span>
+          )}
+        </span>
+        {discarding && def.passing?.premiums && (
+          <>
+            <PremiumButton label="Declare" title="Show your bid-cards: +30 if you make it, else each opponent scores 30" disabled={selected.length !== passSize || seat0Committed} onClick={() => commit('declare')} />
+            <PremiumButton label="Reveal" title="Show your bid-cards and play with your hand face up: +60 if you make it, else each opponent scores 60" disabled={selected.length !== passSize || seat0Committed} onClick={() => commit('reveal')} />
+          </>
+        )}
+        <button
+          type="button"
+          onClick={() => commit()}
+          disabled={selected.length !== passSize || seat0Committed}
+          className="min-h-11 rounded-md border px-3 py-1 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-30"
+          style={{
+            background: 'transparent',
+            color: 'var(--t-gold-bright)',
+            borderColor: 'var(--t-gold)',
+            fontFamily: 'Outfit, sans-serif',
+            letterSpacing: '0.08em',
+          }}
+        >
+          {seat0Committed ? 'Waiting…' : discarding ? 'Bid' : 'Commit'}
+        </button>
+      </div>
+  );
+  return (
+    <div
+      role="group"
+      aria-label={discarding ? `Bid with ${passSize} cards` : `Pass ${passSize} cards`}
+      data-laid={(laid && felt === null) || undefined}
+      data-staged={felt !== null || undefined}
+      className="t-pass flex flex-col items-center gap-3 rounded-xl border px-1 py-3 sm:px-4"
+      style={{
+        background: 'var(--t-panel)',
+        borderColor: 'var(--t-border-mid)',
+        boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
+      }}
+    >
+      {felt === null && top}
       {received.length > 0 && (
         <div className="text-xs" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
           {receiverName} sent you{' '}
@@ -139,7 +205,7 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
                 size="table"
                 picked={isSelected}
                 // The choice made, the rest stand back: which three go is plain at a glance.
-                dimmed={!isSelected && selected.length === passSize}
+                dimmed={!laid && !isSelected && selected.length === passSize}
                 verb={discarding ? 'Bid with' : 'Pass'}
                 onClick={toggle}
               />
@@ -147,38 +213,8 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
           ];
         })}
       </div>
-      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs" style={{ fontFamily: 'Outfit, sans-serif' }}>
-        <span className="max-sm:w-full max-sm:text-center text-sm" style={{ color: 'var(--t-text-2)' }}>
-          {selected.length} of {passSize} chosen{chosen.length > 0 && <strong style={{ color: 'var(--t-text)' }}>: {chosen.map((c) => `${rankLabel(c)}${SUIT_SYM[c.suit]}`).join(' ')}</strong>}
-          {bid !== null && selected.length > 0 && (
-            <span style={{ color: 'var(--t-gold-bright)' }}>
-              {' '}· bid {bid}
-              {selected.length < passSize ? '…' : ` trick${bid === 1 ? '' : 's'}`}
-            </span>
-          )}
-        </span>
-        {discarding && def.passing?.premiums && (
-          <>
-            <PremiumButton label="Declare" title="Show your bid-cards: +30 if you make it, else each opponent scores 30" disabled={selected.length !== passSize || seat0Committed} onClick={() => commit('declare')} />
-            <PremiumButton label="Reveal" title="Show your bid-cards and play with your hand face up: +60 if you make it, else each opponent scores 60" disabled={selected.length !== passSize || seat0Committed} onClick={() => commit('reveal')} />
-          </>
-        )}
-        <button
-          type="button"
-          onClick={() => commit()}
-          disabled={selected.length !== passSize || seat0Committed}
-          className="min-h-11 rounded-md border px-3 py-1 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-30"
-          style={{
-            background: 'transparent',
-            color: 'var(--t-gold-bright)',
-            borderColor: 'var(--t-gold)',
-            fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.08em',
-          }}
-        >
-          {seat0Committed ? 'Waiting…' : discarding ? 'Bid' : 'Commit'}
-        </button>
-      </div>
+      {felt === null && go}
+      {felt !== null && createPortal(<div role="group" aria-label={discarding ? 'Cards you bid with' : 'Cards to pass'} data-laid className="t-pass t-pass-stage">{top}{go}</div>, felt)}
     </div>
   );
 }
@@ -218,5 +254,8 @@ function directionLabel(d: PassDirection): string {
       return 'bid';
   }
 }
+
+/** Room for the chosen cards above the hand: not a phone, not a short laptop (the hand keeps its size first). */
+const LAID_QUERY = '(min-width: 768px) and (min-height: 760px)';
 
 export { passReceiver };

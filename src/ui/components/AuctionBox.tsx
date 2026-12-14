@@ -254,7 +254,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         </div>
       ))}
       {!bidLabel && (
-      <div className="flex flex-col gap-1">
+      <div className="t-ab-grid flex flex-col gap-1">
         {layout.levels.map((level, r) => (
           <div key={level} className={rowClass(r)}>
             {layout.strains.map((strain) => {
@@ -328,7 +328,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         </div>
       )}
 
-      <div className="mt-1 lg:mt-0 flex flex-wrap items-center justify-center gap-2">
+      <div className="t-ab-calls mt-1 lg:mt-0 flex flex-wrap items-center justify-center gap-2">
         {hasHigher && (
           <button
             type="button"
