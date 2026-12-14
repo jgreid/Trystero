@@ -308,6 +308,82 @@ describe('The Muted Horn: judging the orders', () => {
     expect(judged(tasks, [trick(0, filler(9), B)]).result).toBe('lost');
   });
 
+  it('asks the small change of the table: some trick to an Ace or a 2 of a suit, never a Horn', () => {
+    const tasks = [order('smallChange', { claimable: false })];
+    // The stand-in tricks are won by small diamonds, so these name a winner above a 2.
+    expect(judged(tasks, [wonWith(3, filler(9))]).result).toBe('open');
+    expect(judged(tasks, [wonWith(2, C)])).toMatchObject({ result: 'won', tasks: [{ status: 'done', settledAt: 0 }] });
+    expect(judged(tasks, [wonWith(2, card('horn', 1))]).result).toBe('open');
+    expect(judged(tasks, [wonWith(3, filler(9)), wonWith(2, filler(8))], 0).result).toBe('lost');
+  });
+
+  it('holds the first trick and the last to their couriers, and plays the hand out for the last', () => {
+    const first = [order('firstTrick', { owner: 1 })];
+    expect(judged(first, []).result).toBe('open');
+    expect(judged(first, [trick(1)]).result).toBe('won');
+    expect(judged(first, [trick(0), trick(1)])).toMatchObject({ result: 'lost', tasks: [{ settledAt: 0 }] });
+    const tail = [order('letter', { card: A, owner: 0 }), order('tail', { owner: 2 })];
+    // The letter is in, but the hand goes on to the last card.
+    expect(judged(tail, [trick(0, A), trick(2)]).result).toBe('open');
+    expect(judged(tail, [trick(0, A), trick(2)], 0).result).toBe('won');
+    expect(judged(tail, [trick(0, A), trick(2), trick(1)], 0).result).toBe('lost');
+  });
+
+  it('keeps a rule of the night for as long as the hand lasts, and counts it kept when the rest is done', () => {
+    const quiet = [order('letter', { card: A, owner: 0 }), order('quietHorns', { claimable: false })];
+    expect(statuses(judged(quiet, [trick(1)]))).toEqual(['open', 'open']);
+    expect(judged(quiet, [trick(1), trick(0, A)])).toMatchObject({ result: 'won', tasks: [{ status: 'done' }, { status: 'done' }] });
+    expect(judged(quiet, [wonWith(3, card('horn', 2))])).toMatchObject({ result: 'lost', tasks: [{ status: 'open' }, { status: 'failed', settledAt: 0 }] });
+    // A Horn that is played and loses to a higher Horn still means a Horn won.
+    const running = [order('letter', { card: A, owner: 0 }), order('noRepeat', { claimable: false })];
+    expect(judged(running, [trick(1), trick(2), trick(1)]).result).toBe('open');
+    expect(judged(running, [trick(1), trick(1)])).toMatchObject({ result: 'lost', tasks: [{ status: 'open' }, { status: 'failed', settledAt: 1 }] });
+    expect(judged(running, [trick(1), trick(0, A)]).result).toBe('won');
+    // Alone, a rule of the night is kept by reaching the last card.
+    expect(judged([order('noRepeat', { claimable: false })], [trick(1), trick(2)], 0).result).toBe('won');
+  });
+
+  it('deals the later lots what they name: table orders unclaimed, Horn I by hand, letters blind with a courier left free to lie low', () => {
+    for (const n of SIZES) {
+      for (let seed = 0; seed < 8; seed++) {
+        const tasksOf = (lot: number) => deal(n, lot, seed).hand.coop!.tasks;
+        expect(tasksOf(24).filter((t) => t.kind === 'smallChange')).toMatchObject([{ owner: null, claimable: false }]);
+        expect(tasksOf(36).filter((t) => t.kind === 'quietHorns')).toMatchObject([{ owner: null, claimable: false }]);
+        expect(tasksOf(38).filter((t) => t.kind === 'noRepeat')).toHaveLength(1);
+        expect(tasksOf(37).filter((t) => t.kind === 'firstTrick')).toMatchObject([{ owner: null, claimable: true }]);
+        expect(tasksOf(40).map((t) => t.kind)).toContain('tail');
+        expect(tasksOf(39).find((t) => t.kind === 'handDelivery')?.card).toMatchObject({ suit: 'horn', rank: 1 });
+        // A lot may ask something else of a table of three or five: Relay drops its count at three.
+        expect(tasksOf(41).some((t) => t.kind === 'count')).toBe(n !== 3);
+        expect(tasksOf(41).filter((t) => t.kind === 'noRepeat')).toHaveLength(1);
+        const blind = tasksOf(44);
+        const letters = blind.filter((t) => t.kind === 'letter');
+        expect(letters.every((t) => t.owner !== null && !t.claimable)).toBe(true);
+        const free = playingSeats(mutedHornWith(n)).filter((s) => !letters.some((t) => t.owner === s));
+        expect(free.length).toBeGreaterThanOrEqual(1);
+        // Nothing to claim but the lie low, and a free courier is there to take it.
+        const { def, hand } = deal(n, 44, seed);
+        const played = atPlay(def, hand, seed);
+        expect(played.coop!.tasks.find((t) => t.kind === 'lieLow')?.owner).not.toBeNull();
+      }
+    }
+  });
+
+  it('a lot of blind letters and no other order goes straight past the claim step', () => {
+    const { hand } = deal(4, 30, 3);
+    expect(hand.phase).toMatchObject({ kind: 'briefing', step: 'signal' });
+  });
+
+  it('every lot of the campaign plays to an end at every table size, with legal moves throughout', () => {
+    for (const n of SIZES) {
+      for (let lot = 22; lot <= LAST_LOT; lot++) {
+        const { def, hand } = deal(n, lot, lot * 7 + n);
+        const end = run(def, hand, tacticianBot, lot);
+        expect(end.coop!.result, `lot ${lot} at ${n}`).not.toBe('open');
+      }
+    }
+  });
+
   it('stops the hand the moment the lot is settled', () => {
     let early = 0;
     for (let seed = 0; seed < 30; seed++) {

@@ -197,6 +197,16 @@ export function taskText(task: Task): string {
       return 'lie low (win no tricks)';
     case 'count':
       return task.value === undefined ? 'the count (win exactly the number you name)' : `the count (exactly ${task.value} trick${task.value === 1 ? '' : 's'})`;
+    case 'smallChange':
+      return 'small change (an Ace or a 2 must win a trick)';
+    case 'firstTrick':
+      return 'the front door (win the first trick)';
+    case 'tail':
+      return 'the tail (win the last trick)';
+    case 'quietHorns':
+      return 'quiet Horns (no Horn may win a trick)';
+    case 'noRepeat':
+      return 'shaken off (nobody wins two tricks in a row)';
     default:
       return task.kind;
   }

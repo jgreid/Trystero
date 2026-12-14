@@ -4,7 +4,9 @@
 // hand, the orders and who took them, the postcards, the cards played):
 //
 //   - the RULES (`ordersCard`, `ordersClaim`, `ordersSignal`): who must win
-//     this trick, and what that asks of me. The Tactician plays these.
+//     this trick, and what that asks of me. The Tactician plays these. The
+//     later circuits' orders are read too: quiet Horns, no two tricks running,
+//     the first trick, the last, the small change.
 //   - the SEARCH (`searchCard`, `searchClaim`): deal the unseen cards a number
 //     of ways that fit what is known (modules/determinize.ts reads the
 //     postcards), play each choice out with the rules in every chair, and
@@ -23,7 +25,7 @@ import type { Card, Claim, GameDef, HandState, SeatIndex, Task } from '../core/t
 import { playingSeats } from '../core/types.js';
 import { applyMove } from '../core/engine.js';
 import { determinize } from '../modules/determinize.js';
-import { isHorn, tricksBySeat, tricksLeft } from '../modules/mutedHorn.js';
+import { SMALL_CHANGE_RANK, isHorn, tricksBySeat, tricksLeft } from '../modules/mutedHorn.js';
 import { simulateToScoring, type Policies } from '../modules/simulator.js';
 import type { BotContext } from './types.js';
 
@@ -118,8 +120,22 @@ function eligible(v: View, t: Task): boolean {
   return true;
 }
 
-/** A courier who must take no more tricks: lying low, or a count already reached. */
+/** Is an order of this kind still open (for `owner`, when one is given)? */
+const standing = (v: View, kind: string, owner?: SeatIndex): boolean => v.tasks.some((t) => t.kind === kind && t.status === 'open' && (owner === undefined || t.owner === owner));
+
+/** The courier who took the trick before this one, while nobody may win two running. */
+const justWon = (v: View): SeatIndex | null => (standing(v, 'noRepeat') ? (v.state.completedTricks[v.state.completedTricks.length - 1]?.winner ?? null) : null);
+
+/** The courier who must win this trick: the first, while that order is open. */
+const mustWinNow = (v: View): SeatIndex | null =>
+  v.state.completedTricks.length === 0 ? (v.tasks.find((t) => t.kind === 'firstTrick' && t.status === 'open')?.owner ?? null) : null;
+
+/** A low card that would pay the small change if it took the trick. */
+const isSmallChange = (c: Card): boolean => !isHorn(c) && c.rank <= SMALL_CHANGE_RANK;
+
+/** A courier who must take no more tricks: lying low, a count already reached, or the winner of the trick before while nobody may win two running. */
 function avoids(v: View, s: SeatIndex): boolean {
+  if (justWon(v) === s) return true;
   return v.tasks.some(
     (t) => t.owner === s && t.status === 'open' && (t.kind === 'lieLow' || (t.kind === 'count' && t.value !== undefined && (v.won[s] ?? 0) >= t.value)),
   );
@@ -208,6 +224,16 @@ function follow(v: View): Card {
   // A hand delivery is winning: it must not be beaten.
   if (inTrick.some((t) => t.kind === 'handDelivery') && v.taskOf.get(best.card.id)?.kind === 'handDelivery') return duck(best.seat);
 
+  // The first trick is somebody's to win.
+  const opener = mustWinNow(v);
+  if (opener !== null) {
+    if (opener === me) return winners.length > 0 ? win() : lowest(fit(v, legal, best.seat));
+    return best.seat === opener ? duck(opener) : lowest(fit(v, losers.length > 0 ? losers : legal, opener));
+  }
+
+  // An Ace or a 2 is winning and the table owes the small change: leave it be.
+  if (standing(v, 'smallChange') && isSmallChange(best.card) && !avoids(v, best.seat)) return duck(best.seat);
+
   // I must take no trick.
   if (iAvoid) return duck(best.seat);
 
@@ -254,6 +280,11 @@ function lead(v: View): Card {
   const base = suits.length > 0 ? suits : plain.length > 0 ? plain : legal;
   if (avoids(v, me)) return lowest(base);
 
+  // The first trick is somebody's to win: mine with my best card, theirs with my least.
+  const opener = mustWinNow(v);
+  if (opener === me) return highest(plain.length > 0 ? plain : legal);
+  if (opener !== null) return lowest(base);
+
   const letters = openLetters(v).filter((t) => eligible(v, t));
   const mineHeld = letters.filter((t) => t.owner === me && t.card && v.holderOf.get(t.card.id) === me);
   const mineAway = letters.filter((t) => t.owner === me && t.card && v.holderOf.get(t.card.id) !== me);
@@ -281,6 +312,12 @@ function lead(v: View): Card {
   if (countNeed(v, me) > 0) {
     const sure = plain.filter((c) => boss(v, c));
     if (sure.length > 0) return isHornOnly(sure) ? highest(sure) : highest(sure.filter((c) => !isHorn(c)));
+  }
+
+  // The small change: an Ace or a 2 that nothing left in its suit can beat.
+  if (standing(v, 'smallChange')) {
+    const coin = plain.filter((c) => isSmallChange(c) && boss(v, c));
+    if (coin.length > 0) return coin[0]!;
   }
 
   // A hand delivery of mine: lead it once it is the best of its suit.
@@ -317,8 +354,29 @@ const isHornOnly = (cards: readonly Card[]): boolean => cards.every(isHorn);
 /** The rules' card. */
 export function ordersCard(ctx: Pick<BotContext, 'def' | 'state' | 'seat'>, legal: readonly Card[]): Card {
   if (legal.length <= 1) return legal[0]!;
-  const v = look(ctx.def, ctx.state, ctx.seat, legal);
+  const all = look(ctx.def, ctx.state, ctx.seat, legal);
+  const v = { ...all, legal: allowed(all) };
+  if (v.legal.length === 1) return v.legal[0]!;
   return v.plays.length === 0 ? lead(v) : follow(v);
+}
+
+/**
+ * The legal cards the night's standing orders leave: no Horn while the Horns
+ * must stay quiet (any Horn played takes its trick), and the courier who must
+ * win the last trick keeps their best card for it.
+ */
+function allowed(v: View): readonly Card[] {
+  let cards = v.legal;
+  if (standing(v, 'quietHorns')) {
+    const suits = cards.filter((c) => !isHorn(c));
+    if (suits.length > 0) cards = suits;
+  }
+  if (standing(v, 'tail', v.me) && v.left > 1 && cards.length > 1) {
+    const best = highest(v.hand);
+    const rest = cards.filter((c) => c.id !== best.id);
+    if (rest.length > 0) cards = rest;
+  }
+  return cards;
 }
 
 // ─── The claim ──────────────────────────────────────────────────────────────
@@ -350,6 +408,9 @@ function claimWorth(state: HandState, seat: SeatIndex, claim: Claim): number {
     const want = Math.max(1, letters, Math.round(sureTricks(hand)));
     return -1 - Math.abs((claim.value ?? 0) - want) * 3;
   }
+  // The Postmaster leads the first trick and holds Horn IV, which takes it; kept back, it takes the last.
+  if (task.kind === 'firstTrick') return horns.some((c) => c.rank === 4) ? 6 : horns.length - 3;
+  if (task.kind === 'tail') return horns.some((c) => c.rank === 4) ? 4 : horns.some((c) => c.rank === 3) ? 0 : -3;
   const card = task.card;
   if (!card) return 0;
   const above = hand.filter((c) => c.suit === card.suit && c.rank > card.rank).length;

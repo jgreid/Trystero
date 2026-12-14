@@ -142,6 +142,15 @@ export function Briefing({ def, hand, viewerSeat, playerNames, live, onClaim, on
         </div>
       )}
       <DeadLetter coop={coop} />
+      {/* What nobody takes because everybody carries it: a hand delivery, the small change, a rule for the night. */}
+      {coop.tasks.some((t) => t.owner === null && !t.claimable) && (
+        <ul className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1" aria-label="For the whole table">
+          <li className="text-base" style={{ color: 'var(--t-text-2)', ...OUTFIT }}>For the whole table</li>
+          {coop.tasks.filter((t) => t.owner === null && !t.claimable).map((t, i) => (
+            <li key={i}><Order task={t} /></li>
+          ))}
+        </ul>
+      )}
       {/* On a narrow screen this panel stands where the seats were: it says who holds which order (play.css hides it on the felt). */}
       {coop.tasks.some((t) => t.owner !== null) && (
         <ul className="t-briefing-taken flex flex-wrap items-center justify-center gap-x-4 gap-y-1">

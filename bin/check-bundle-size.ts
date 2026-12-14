@@ -117,7 +117,9 @@ const BUDGETS: readonly Budget[] = [
   // 2026-12-14: The Muted Horn, the 21st game: its def, the rules of its orders and 21 lots with their text ride in the
   // registry (about 4 KB), the engine's briefing and determinize's postcard reading the rest: 39.25 -> 44.31, budget 44.4.
   // Its bot is a kit of its own. A game's text in the workers is the cost to cut (ROADMAP, Platform).
-  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 44.4, description: 'Bot Web Worker' },
+  // 2026-12-14: its lots 22 to 49 (28 more lots with their text, five more kinds of order in the rules): 44.31 -> 46.23,
+  // budget 46.3. The lots' names and texts are about two thirds of it and are read only by a screen.
+  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 46.3, description: 'Bot Web Worker' },
   // The reference-table worker (Bridge's "other table" and field): the same
   // engine, games and bots as the bot worker, so it grows with it. ~25.7 KB gz
   // with the bot kits split out (31.7 before). 31.4 after the canonical-rules
@@ -130,7 +132,8 @@ const BUDGETS: readonly Budget[] = [
   // 42.9 on main, 44.1 with the same Hearts bot code (2026-12-12): 43 → 45.
   // 2026-12-14: 44.76 on main, 45.06 with tempo (bots/tempo.ts): 45 → 45.3.
   // 2026-12-14: The Muted Horn, as in the bot worker above: 45.06 -> 51.27, budget 51.4.
-  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 51.4, description: 'Reference-table Web Worker' },
+  // 2026-12-14: its lots 22 to 49, as in the bot worker above: 51.27 -> 53.20, budget 53.3.
+  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 53.3, description: 'Reference-table Web Worker' },
   // A game's bot kit (bots/botKits.ts): Bridge's bidder ~4.1 KB gz, Five
   // Hundred's ~1.9, Ninety-Nine's bid-by-discard ~2.1 (2026-12-05). Each is
   // emitted once per bundle that runs bots (main thread and both workers).

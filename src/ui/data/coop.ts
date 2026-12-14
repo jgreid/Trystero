@@ -11,7 +11,7 @@ export const cardWords = (card: Card): string => (card.suit === 'horn' ? `Horn $
 export const markWords = (task: Task): string | null =>
   task.mark === undefined ? null : task.mark === 'first' ? 'First' : task.mark === 'last' ? 'Last' : `No. ${task.mark}`;
 
-/** An order in a few words: "7♣ First", "Lie low", "Exactly 2", "5♦ must win". */
+/** An order in a few words: "7♣ First", "Lie low", "Exactly 2", "5♦ must win", "No Horn may win". */
 export function orderWords(task: Task): string {
   const card = task.card ? cardWords(task.card) : '';
   switch (task.kind) {
@@ -23,6 +23,16 @@ export function orderWords(task: Task): string {
       return task.value !== undefined ? `Exactly ${task.value}` : 'The count';
     case 'handDelivery':
       return `${card} must win`;
+    case 'smallChange':
+      return 'An Ace or a 2 must win';
+    case 'firstTrick':
+      return 'First trick';
+    case 'tail':
+      return 'Last trick';
+    case 'quietHorns':
+      return 'No Horn may win';
+    case 'noRepeat':
+      return 'No two tricks running';
     default:
       return [task.kind, card].filter(Boolean).join(' ');
   }

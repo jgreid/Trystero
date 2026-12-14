@@ -14,18 +14,18 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   and crowds the goal bar: choosing by tapping the hand itself would fix both.
   The dead letter (three players) is shown at the briefing and in the score
   column, not on the felt. The guided hand is lot 1, which is often one trick.
-- **The Muted Horn: circuits 4 to 7.** Lots 22 to 49 are written (the proposal
-  doc) and need four more order kinds: small change (win a trick with a card
-  of rank 3 or lower), sealed (an order claimed before the hands are looked
-  at), quiet horns (no Horn may win a trick until an order says so), the tail
-  (win the last trick) and blind address (a letter whose card is turned up
-  only when its suit is first led). Each is a case in `judgeOrders` and
-  `legalClaims`, and a rule for the bots.
-- **The Muted Horn: tuning.** Measured with bots only (lab/muted-horn.md). A
-  table of three clears 80 % of circuits 1 to 3 and wants a letter more on
-  the early lots; the marks and the card alone are not told apart by the
-  bots; a search bot plans for partners who play its rules. People at the
-  table are the next measurement.
+- **The Muted Horn: tuning.** Measured with bots only (lab/muted-horn.md);
+  people at the table are the next measurement. Three players is the easy
+  size (80 % of circuits 1 to 3, seven in ten through circuit 6). Circuit 5
+  clears more than circuit 4, because its lots thin the postcards and the
+  bots lose less to that than people will. Lost property, The estate and
+  Lot 49 clear about one deal in five. At five, The ledger is easy for its
+  place (57 %). The marks and the card alone are not told apart by the bots;
+  a search bot plans for partners who play its rules.
+- **The Muted Horn: orders not built.** The proposal's sealed order (claimed
+  before the hands are looked at) and a letter whose card is turned up only
+  when its suit is first led. Lots 30, 33 and 44 deal letters to couriers unseen
+  in their place.
 
 - **Euchre: going alone.** The one canonical rule the game still lacks. Needs
   a seat that sits out a hand (the Five Hundred misère already does this) and

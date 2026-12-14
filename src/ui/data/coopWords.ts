@@ -19,6 +19,16 @@ export function orderMeaning(task: Task): string {
       return 'Name a number and win exactly that many tricks.';
     case 'handDelivery':
       return 'This card must itself win a trick. It belongs to the whole table.';
+    case 'smallChange':
+      return 'Some trick must be won by an Ace or a 2 of a suit. It belongs to the whole table.';
+    case 'firstTrick':
+      return 'Win the first trick.';
+    case 'tail':
+      return 'Win the last trick. The hand is played to the last card.';
+    case 'quietHorns':
+      return 'A rule for the night: no trick may be won by a Horn.';
+    case 'noRepeat':
+      return 'A rule for the night: nobody may win two tricks in a row.';
     default:
       return '';
   }
@@ -52,6 +62,16 @@ export function failureWords(hand: HandState, names: readonly string[]): string 
       return `${who} called exactly ${failed.value ?? '?'} and missed it`;
     case 'handDelivery':
       return `${cardWords(failed.card!)} was beaten`;
+    case 'smallChange':
+      return 'No trick went to an Ace or a 2';
+    case 'firstTrick':
+      return `${who} had to win the first trick, and ${taker} did`;
+    case 'tail':
+      return `${who} had to win the last trick, and ${taker} did`;
+    case 'quietHorns':
+      return `${taker} won a trick with a Horn`;
+    case 'noRepeat':
+      return `${taker} won two tricks running`;
     default:
       return orderWords(failed);
   }

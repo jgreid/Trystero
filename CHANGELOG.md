@@ -11,6 +11,30 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The Muted Horn has all 49 lots (step three of three).** Circuits 4 to 7
+  bring five more kinds of order (`modules/mutedHorn.ts`): the small change
+  (the table must win some trick with an Ace or a 2 of a suit), the first
+  trick and the last trick (each claimed by a courier; the last holds the
+  hand to its final card), and two rules of the night that bind the whole
+  table for as long as the hand lasts, quiet Horns (no trick may be won by a
+  Horn) and the relay (nobody wins two tricks running). Horn I can be named
+  for hand delivery, and a lot can deal its letters to couriers unseen
+  (`LotSpec.blind`), leaving one free to lie low. A lot may also ask
+  something else of a table of three or five (`lettersAt`, and now
+  `extrasAt`: Relay drops its count at three, where it cleared one deal in
+  eight). The bots' rules read the new orders (who must win now, who must
+  not, which cards a rule of the night forbids) and the search plays them
+  out as before. Screens and the text seat say each new order in words; the
+  goal bar and the briefing name what binds the whole table. The proposal's
+  "sealed" order and its "blind address" as first written were not built:
+  the blind deal of letters takes their place. Measured with bots only
+  (`lab/muted-horn.md`): a table of Forecasters at four players clears 51 %
+  [48, 54], 57 % [54, 60], 49 % [46, 53] and 32 % [29, 35] of circuits 4 to
+  7 (840 deals each), and Lot 49 itself 19 % [13, 27] of 120. The two
+  workers' budgets rise 1.9 KB for the 28 lots' text. Tests:
+  `tests/mutedHorn.test.ts` (each new order judged won, open and lost; what
+  the later lots deal at each size; every lot from 22 to 49 played to an end
+  at three, four and five).
 - **The Muted Horn is at the table (step two of three).** It is on the picker
   and plays on every screen. Before the deal the felt reads out the lot (its
   name, its story, and what it changes about postcards, said only when it

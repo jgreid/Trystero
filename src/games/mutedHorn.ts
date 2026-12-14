@@ -119,6 +119,10 @@ const RULES =
   'A stamped letter must be delivered First, Last, or in its numbered order among the numbered letters. ' +
   'A courier who lies low must win no tricks. A courier who takes the count names a number and must win exactly that many tricks. ' +
   'A courier who lies low takes no other order, and lie low cannot be added to an order already held. ' +
+  'Later lots bring more. A hand delivery names a card that must itself win a trick (sometimes Horn I); small change asks that some trick be won by an Ace or a 2 of a suit: both belong to the whole table. ' +
+  'A courier may have to win the first trick, or the last, in which case the hand is played to its last card. ' +
+  'Some nights have a rule that stands as long as the hand does: no trick may be won by a Horn, or nobody may win two tricks in a row. ' +
+  'Some lots deal their letters to couriers blind, with nothing to choose. ' +
   'Nobody may talk about their cards. Each courier has one postcard a hand: turn one suit card of your hand face up, never a Horn. ' +
   'It is marked as your highest card of that suit, your lowest, your only one, or a middle card that is none of those. It stays in your hand and is played as usual. ' +
   'Before the first lead each courier in turn may send theirs or hold it; a held postcard may be sent later, on your own turn before you play. ' +

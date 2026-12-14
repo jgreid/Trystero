@@ -13,6 +13,16 @@
 //   - 'count'         its owner names a number with the claim and must win
 //                     exactly that many tricks.
 //   - 'handDelivery'  a named card must itself win a trick (nobody owns it).
+//                     Circuit 6 names Horn I this way.
+//   - 'smallChange'   some trick must be won by an Ace or a 2 (the table's).
+//   - 'firstTrick'    its owner must win the first trick.
+//   - 'tail'          its owner must win the last trick, so the hand is
+//                     played to the last card.
+// and two RULES OF THE NIGHT, which are never met, only kept or broken: they
+// stand as long as the hand lasts and are done when every other order is.
+//   - 'quietHorns'    no trick may be won by a Horn.
+//   - 'noRepeat'      nobody may win two tricks in a row.
+// A lot may also deal its letters BLIND: each to a courier, unclaimed.
 
 import type { Card, Claim, CoopState, HandState, SeatIndex, Task, TaskMark } from '../core/types.js';
 import { mulberry32 } from './prng.js';
@@ -22,7 +32,13 @@ export const POSTMASTER_CARD_ID = 'horn-4';
 
 export const isHorn = (card: Card): boolean => card.suit === HORN;
 
-export type ExtraOrder = 'lieLow' | 'count' | 'handDelivery';
+export type ExtraOrder = 'lieLow' | 'count' | 'handDelivery' | 'hornOne' | 'smallChange' | 'firstTrick' | 'tail' | 'quietHorns' | 'noRepeat';
+
+/** A rule of the night: kept or broken, never delivered. */
+export const isStanding = (task: Task): boolean => task.kind === 'quietHorns' || task.kind === 'noRepeat';
+
+/** The rank an Ace or a 2 pays the small change with. */
+export const SMALL_CHANGE_RANK = 2;
 
 /** One lot of the campaign: what the table must do, and the text that goes with it. */
 export interface LotSpec {
@@ -33,11 +49,15 @@ export interface LotSpec {
   readonly letters: number;
   /** Letters at a table of three or five, where the measured clear rate asks for another number. */
   readonly lettersAt?: Readonly<Partial<Record<3 | 5, number>>>;
+  /** The extras at a table of three or five, where the lot's own measure too hard or too easy there. */
+  readonly extrasAt?: Readonly<Partial<Record<3 | 5, readonly ExtraOrder[]>>>;
   /** Which cards the letters are drawn from: 7 and up, 3 and down, or any with the first an Ace. */
   readonly ranks?: 'high' | 'low' | 'oneAce';
   /** Postmarks, on the first letters turned up, in this order. */
   readonly marks?: readonly TaskMark[];
   readonly extras?: readonly ExtraOrder[];
+  /** The letters are dealt to couriers, not claimed. */
+  readonly blind?: true;
   /** The night's postcard rule, where it is not the usual one. */
   readonly postcards?: PostcardRule;
 }
@@ -151,16 +171,29 @@ export function dealOrders(spec: LotSpec, deck: readonly Card[], inHands: readon
     const mark = spec.marks?.[i];
     return { kind: 'letter', card, owner: null, claimable: true, status: 'open', ...(mark !== undefined ? { mark } : {}) };
   });
-  for (const extra of spec.extras ?? []) {
+  for (const extra of (seats === 3 || seats === 5 ? spec.extrasAt?.[seats] : undefined) ?? spec.extras ?? []) {
     if (extra === 'handDelivery') {
       // A middle card: it can win, but only with the table's help.
       const card = take(pool.filter((c) => !used.has(c.id) && c.rank >= 4 && c.rank <= 7));
       if (!card) continue;
       used.add(card.id);
       tasks.push({ kind: 'handDelivery', card, owner: null, claimable: false, status: 'open' });
+    } else if (extra === 'hornOne') {
+      const card = inHands.find((c) => isHorn(c) && c.rank === 1);
+      if (card) tasks.push({ kind: 'handDelivery', card, owner: null, claimable: false, status: 'open' });
+    } else if (extra === 'smallChange' || extra === 'quietHorns' || extra === 'noRepeat') {
+      tasks.push({ kind: extra, owner: null, claimable: false, status: 'open' });
     } else {
       tasks.push({ kind: extra, owner: null, claimable: true, status: 'open' });
     }
+  }
+  if (spec.blind) {
+    // Dealt round the table from a courier the pack picks, leaving one courier free for each lie low.
+    const lieLows = tasks.filter((t) => t.kind === 'lieLow').length;
+    const carriers = Math.max(1, seats - lieLows);
+    const from = rng.nextInt(seats);
+    let k = 0;
+    return tasks.map((t) => (t.kind === 'letter' ? { ...t, owner: ((from + (k++ % carriers)) % seats) as SeatIndex, claimable: false } : t));
   }
   return tasks;
 }
@@ -227,6 +260,27 @@ export function judgeOrders(state: HandState): CoopState {
         if (mine > task.value || mine + left < task.value) return settle(task, 'failed', Math.max(0, tricks.length - 1));
         return cardsOut ? settle(task, 'done', tricks.length - 1) : reopen(task);
       }
+      case 'smallChange': {
+        const at = tricks.findIndex((t) => t.plays.some((p) => p.seat === t.winner && !isHorn(p.card) && p.card.rank <= SMALL_CHANGE_RANK));
+        if (at >= 0) return settle(task, 'done', at);
+        return cardsOut ? settle(task, 'failed', tricks.length - 1) : reopen(task);
+      }
+      case 'firstTrick': {
+        if (task.owner === null || tricks.length === 0) return reopen(task);
+        return settle(task, tricks[0]!.winner === task.owner ? 'done' : 'failed', 0);
+      }
+      case 'tail': {
+        if (task.owner === null || !cardsOut) return reopen(task);
+        return settle(task, tricks[tricks.length - 1]!.winner === task.owner ? 'done' : 'failed', tricks.length - 1);
+      }
+      case 'quietHorns': {
+        const at = tricks.findIndex((t) => t.plays.some((p) => p.seat === t.winner && isHorn(p.card)));
+        return at >= 0 ? settle(task, 'failed', at) : reopen(task);
+      }
+      case 'noRepeat': {
+        const at = tricks.findIndex((t, i) => i > 0 && tricks[i - 1]!.winner === t.winner);
+        return at >= 0 ? settle(task, 'failed', at) : reopen(task);
+      }
       default:
         return task;
     }
@@ -252,6 +306,12 @@ export function judgeOrders(state: HandState): CoopState {
     }
     return broken === null ? task : settle(task, 'failed', broken);
   });
+
+  // Third pass: a rule of the night has been kept once everything else is done (or the cards are out).
+  const restDone = tasks.every((t) => isStanding(t) || t.status === 'done');
+  if (tasks.some((t) => t.status === 'failed') === false && (restDone || cardsOut)) {
+    tasks = tasks.map((t) => (isStanding(t) && t.status === 'open' ? settle(t, 'done', Math.max(0, tricks.length - 1)) : t));
+  }
 
   const lost = tasks.some((t) => t.status === 'failed');
   const allDone = tasks.every((t) => t.status === 'done');

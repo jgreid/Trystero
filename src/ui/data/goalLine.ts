@@ -205,6 +205,9 @@ export function goalLine(input: GoalInput): GoalLine {
     const mine = ordersOf(coop, viewerSeat).filter((t) => t.status === 'open');
     if (mine.length > 0) details.push(`Yours: ${mine.map(orderWords).join(', ')}`);
     else if (hand.phase.kind === 'playing') details.push('No order of your own: help the others');
+    // What the whole table carries (a hand delivery, the small change, a rule for the night) is everybody's to remember.
+    const table = coop.tasks.filter((t) => t.owner === null && !t.claimable && t.status === 'open');
+    if (table.length > 0) details.push(`The table: ${table.map(orderWords).join(', ')}`);
     if (coop.result === 'won') moment = { text: 'Lot cleared', good: true };
     else if (coop.result === 'lost') moment = { text: 'Lot lost', good: false };
   } else if (contract !== null && gameId === 'pitch') {

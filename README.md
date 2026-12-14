@@ -33,7 +33,7 @@ characters and the muted post horn is the logo.
 | Bid Whist | 4, partners | Uptown, downtown, or no trump at all. |
 | Pinochle | 4, partners | Count your meld, then go and earn the rest. |
 | Ninety-Nine | 3 | Your discard is your bid. |
-| The Muted Horn | 3 to 5, all on one side | Co-operative: orders the whole table meets or fails together, and one postcard each to say it with. A campaign of 21 lots. |
+| The Muted Horn | 3 to 5, all on one side | Co-operative: orders the whole table meets or fails together, and one postcard each to say it with. A campaign of 49 lots in seven circuits. |
 | Contract Bridge | 4, partners | The auction, the dummy, the contract. |
 | Duplicate Bridge (IMPs) | 4, partners | Every board scored in IMPs against a field of nine bot tables. |
 | Sloppy Seconds | 4 | The second-highest score wins. |
@@ -171,8 +171,8 @@ src/
 │   │                     a per-hand ranking (`rankingFor`); house rules: no threes, downtown over uptown,
 │   │                     defenders score
 │   ├── mutedHorn.ts    — The Muted Horn: co-operative (`GameDef.coop`), 40 cards with four Horns as trumps,
-│   │                     a briefing of claims and postcards, a sitting of lots (`mutedHornLots.ts`: the 21
-│   │                     lots of circuits 1 to 3 and each one's postcard rule); house rules: Beginner, Expert
+│   │                     a briefing of claims and postcards, a sitting of lots (`mutedHornLots.ts`: the 49
+│   │                     lots of seven circuits and each one's postcard rule); house rules: Beginner, Expert
 │   └── pinochle.ts     — Pinochle: bid from 250, name trumps, exchange four cards with partner, show meld
 │                         (`GameDef.meld`), follow / head / trump; house rules: no passing, only trumps
 │                         must be beaten, the 11-10-4-3-2 count
