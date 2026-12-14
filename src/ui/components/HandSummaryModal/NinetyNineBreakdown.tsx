@@ -20,7 +20,7 @@ export function NinetyNineBreakdown({
   const tooks = seats.map((s) => readNumber(blob(s), 'tricks'));
   const premiumOf = (s: SeatIndex) => (blob(s)?.['premiumBid'] as 'declare' | 'reveal' | undefined) ?? null;
   return (
-    <div className="mb-1">
+    <>
       {hand?.discards && (
         <Row
           label="bid with"
@@ -43,6 +43,6 @@ export function NinetyNineBreakdown({
       />
       <Row label="bonus" small values={seats.map((s) => String(readNumber(blob(s), 'bonus') ?? 0))} />
       <Row label="premium" small values={seats.map((s) => String(readNumber(blob(s), 'premium') ?? 0))} />
-    </div>
+    </>
   );
 }

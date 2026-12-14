@@ -147,15 +147,12 @@ describe('the hand summary', () => {
     render(<HandSummaryModal gameId="rook" result={hand.phase.result} match={match} playerNames={[...NAMES]} gameOver={false} winnerSeats={null} onContinue={() => {}} />);
     return { hand, bidder };
   }
-  const rows = () => within(screen.getByRole('table', { name: 'Points taken' })).getAllByRole('row').map((r) => r.textContent);
-
   it('a made bid: both sides score what they took, the nest with the last trick', () => {
     const { hand, bidder } = summary(3);
     expect(screen.getByText('made')).toBeTruthy();
     // 90 in the bidders' tricks; the 30 the tricks did not hold lay in the nest and went with the last trick.
-    expect(rows()[0]).toContain('90 of the 85 bid');
-    expect(rows()[1]).toContain('30');
-    expect(rows()[1]).toContain('the last trick and the nest (30 in it)');
+    expect(screen.getByText('took 90 of the 85 bid')).toBeTruthy();
+    expect(screen.getByText('took 30, the nest with the last trick (30 in it)')).toBeTruthy();
     expect(hand.phase.kind === 'scoring' && hand.phase.result.handScores[bidder]).toBe(90);
     expect(handStory({ gameId: 'rook', def: rook, hand, viewerSeat: 0, playerNames: NAMES })).toContain('85');
   });
@@ -163,7 +160,7 @@ describe('the hand summary', () => {
   it('a set bid: the bidders lose the bid and the others keep their points', () => {
     const { hand, bidder } = summary(2);
     expect(screen.getByText('set')).toBeTruthy();
-    expect(rows()[0]).toContain('60 of the 85 bid');
+    expect(screen.getByText('took 60 of the 85 bid')).toBeTruthy();
     expect(hand.phase.kind === 'scoring' && hand.phase.result.handScores[bidder]).toBe(-85);
     expect(hand.phase.kind === 'scoring' && hand.phase.result.handScores[(bidder + 1) % 4]).toBe(60);
   });

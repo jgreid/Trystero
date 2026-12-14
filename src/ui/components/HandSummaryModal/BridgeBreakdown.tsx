@@ -57,7 +57,7 @@ function TeamsLine({ result }: { readonly result: HandScoreResult }) {
   const ns = result.breakdown[0] as TeamsFields | undefined;
   if (ns?.comparedWith === 'zero') {
     return (
-      <div className="text-xs" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+      <div className="text-base" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
         The other table did not play this board, so it is scored against zero.
       </div>
     );
@@ -71,8 +71,8 @@ function TeamsLine({ result }: { readonly result: HandScoreResult }) {
     nsImps > 0 ? `${formatScore(nsImps)} IMP${nsImps === 1 ? '' : 's'} to N-S` : ewImps > 0 ? `${formatScore(ewImps)} IMP${ewImps === 1 ? '' : 's'} to E-W` : 'a flat board, no IMPs';
   return (
     <div
-      className="flex flex-col items-center gap-0.5 text-xs"
-      style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
+      className="flex flex-col items-start gap-0.5 text-base"
+      style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}
     >
       <span>
         other table: <span style={{ color: 'var(--t-text-2)' }}>{colorizeContract(ns.otherTable ?? '—')}</span>
@@ -100,8 +100,8 @@ function FieldLine({ result }: { readonly result: HandScoreResult }) {
         : 'level with the field, no IMPs';
   return (
     <div
-      className="flex flex-col items-center gap-0.5 text-xs"
-      style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
+      className="flex flex-col items-start gap-0.5 text-base"
+      style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}
     >
       <span>the field, {rows.length} tables:</span>
       {groupFieldResults(rows).map((g) => (
@@ -129,7 +129,7 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
     );
     return (
       <div
-        className="mb-3 text-center text-sm"
+        className="mb-3 text-sm"
         style={{ color: 'var(--t-gold-mid)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}
       >
         {['table', 'field'].includes((result.breakdown[0] as TeamsFields | undefined)?.comparedWith ?? '')
@@ -173,13 +173,12 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
 
   return (
     <div
-      className="mb-2 flex flex-col items-center gap-1 rounded-lg px-3 py-2"
-      style={{ background: 'var(--t-panel-soft)', border: '1px solid var(--t-border-soft)' }}
+      className="flex flex-col items-start gap-1"
     >
-      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span
           className="tabular-nums"
-          style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '1.6rem', fontWeight: 700, color: 'var(--t-text)' }}
+          style={{ fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums', fontSize: '1.6rem', fontWeight: 700, color: 'var(--t-text)' }}
         >
           {colorizeContract(contract)}
         </span>
@@ -203,8 +202,8 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
       </div>
 
       <div
-        className="text-xs"
-        style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
+        className="text-base"
+        style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}
       >
         took <span style={{ color: 'var(--t-text-2)' }}>{declarerTricks}</span> of {contractTricks} tricks
         {isImpBoard && !isTeamsBoard && (

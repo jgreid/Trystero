@@ -170,14 +170,14 @@ function StatsTable({
         </span>
         <span
           className="text-xs uppercase tracking-widest"
-          style={{ color: 'var(--t-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}
+          style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}
         >
           {stats.tiedHands} tied · {lowScoreWins ? 'low wins' : 'high wins'}
         </span>
       </div>
       <table
         className="w-full text-sm"
-        style={{ fontFamily: 'JetBrains Mono, monospace' }}
+        style={{ fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}
       >
         <thead>
           <tr

@@ -4,6 +4,7 @@
 // blob written by spadesPartnershipPayoff.
 
 import { CROSS_TABLE, type HandScoreResult, type MatchState } from '../../../core/types.js';
+import { Row } from './primitives.js';
 
 interface SpadesBreakdownProps {
   readonly result: HandScoreResult;
@@ -20,39 +21,36 @@ type SpadesSeatBd = {
   readonly blindNil?: boolean;
 };
 
-export function SpadesBreakdown({ result, match, playerNames }: SpadesBreakdownProps) {
+/** The sheet's own columns at Spades: each side's bid, what it took (red when set) and its bags. */
+export function SpadesColumns({ result, match }: Omit<SpadesBreakdownProps, 'playerNames'>) {
   const bags = (match.aux as { readonly bags?: readonly number[] } | undefined)?.bags;
-
+  const sides = CROSS_TABLE.map(([a]) => (result.breakdown[a] ?? {}) as SpadesSeatBd);
   return (
-    <div
-      className="mb-3 flex flex-col gap-1 text-base leading-snug"
-      style={{ color: 'var(--t-text)', fontFamily: 'Outfit, sans-serif' }}
-    >
-      {/* Team 0 = seats 0 & 2, team 1 = seats 1 & 3: the only pairing supported. */}
-      {CROSS_TABLE.map(([a, b], teamIdx) => {
-        const bd = (result.breakdown[a] ?? {}) as SpadesSeatBd;
-        const teamBid = bd.teamBid ?? 0;
-        const teamTricks = bd.teamTricks ?? 0;
-        // Read the engine's nil-aware made/set flag rather than recomputing
-        // teamTricks >= teamBid: teamTricks is TOTAL team tricks (incl. a nil
-        // bidder's), so the naive compare mislabels a set-with-failed-nil hand
-        // as "made". teamMade uses contract tricks only (nil tricks excluded).
-        const made = bd.teamMade ?? teamTricks >= teamBid;
-        const nils = [a, b]
-          .filter((s) => (result.breakdown[s] as SpadesSeatBd | undefined)?.nil)
-          .map((s) => {
-            const ok = ((result.breakdown[s] as SpadesSeatBd | undefined)?.nilBonus ?? 0) > 0;
-            const blind = (result.breakdown[s] as SpadesSeatBd | undefined)?.blindNil === true;
-            return `${playerNames[s]} ${blind ? 'blind nil' : 'nil'} ${ok ? '✓ +' : '✗ −'}${blind ? 200 : 100}`;
-          });
-        const bagCount = bags?.[teamIdx];
-        const parts = [
-          `${playerNames[a]} & ${playerNames[b]}: bid ${teamBid}, took ${teamTricks} — ${made ? 'made' : 'set'}`,
-          ...nils,
-          ...(bagCount != null ? [`${bagCount} bag${bagCount === 1 ? '' : 's'}`] : []),
-        ];
-        return <div key={teamIdx}>{parts.join(' · ')}</div>;
-      })}
-    </div>
+    <>
+      <Row label="bid" values={sides.map((bd) => String(bd.teamBid ?? 0))} />
+      <Row
+        label="took"
+        // The engine's nil-aware made/set flag, not teamTricks >= teamBid: teamTricks counts a nil
+        // bidder's tricks too, so the naive compare calls a set-with-failed-nil hand "made".
+        values={sides.map((bd) => ({ text: String(bd.teamTricks ?? 0), color: (bd.teamMade ?? (bd.teamTricks ?? 0) >= (bd.teamBid ?? 0)) ? 'var(--t-gold-bright)' : 'var(--t-red)', sub: (bd.teamMade ?? (bd.teamTricks ?? 0) >= (bd.teamBid ?? 0)) ? 'made' : 'set' }))}
+        bold
+      />
+      {bags !== undefined && <Row label="bags" values={CROSS_TABLE.map((_, i) => String(bags[i] ?? 0))} />}
+    </>
   );
+}
+
+/** A nil is a player's own bet inside the side's hand: said in a sentence under the sheet. */
+export function SpadesBreakdown({ result, playerNames }: Omit<SpadesBreakdownProps, 'match'>) {
+  const nils = CROSS_TABLE.flatMap(([a, b]) => [a, b])
+    .filter((s) => (result.breakdown[s] as SpadesSeatBd | undefined)?.nil)
+    .map((s) => {
+      const bd = result.breakdown[s] as SpadesSeatBd | undefined;
+      const ok = (bd?.nilBonus ?? 0) > 0;
+      const blind = bd?.blindNil === true;
+      const who = playerNames[s];
+      return `${who === 'You' ? 'Your' : `${who}'s`} ${blind ? 'blind nil' : 'nil'} ${ok ? 'held' : 'failed'}: ${ok ? '+' : '−'}${blind ? 200 : 100}.`;
+    });
+  if (nils.length === 0) return null;
+  return <p className="t-sum-note">{nils.join(' ')}</p>;
 }

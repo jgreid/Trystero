@@ -69,7 +69,7 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
         <div className="t-in-bar flex items-baseline gap-2">
           <span
             className="text-2xl font-semibold"
-            style={{ color: RED[contract.strain] ? '#e06666' : 'var(--t-gold-bright)', fontFamily: 'JetBrains Mono, monospace' }}
+            style={{ color: RED[contract.strain] ? '#e06666' : 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}
           >
             {label ?? (
               <>
@@ -94,7 +94,7 @@ export function ContractBoard({ state, playerNames, viewerSeat, partnerships = C
                   <td className="py-0.5" style={{ color: 'var(--t-text)' }}>
                     {sideName(team)} <span style={{ color: 'var(--t-text-muted)' }}>{pair(team)}</span>
                   </td>
-                  <td className="text-right" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                  <td className="text-right" style={{ fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}>
                     <span className="text-lg font-bold" style={{ color: 'var(--t-text)' }}>
                       {sideTricks[team]}
                     </span>

@@ -1,9 +1,9 @@
 // Hearts score breakdown: hearts count, Q♠ indicator, the J♦ when that house
-// rule is on, total points, and a shot-the-moon ribbon when applicable. The
+// rule is on, total points, and a sentence under the sheet when the moon is shot. The
 // shooter's 26 normally lands on the other three; when that would have ended
 // the match against the shooter it came off their own score instead
 // (modules/scoring.ts heartsMoonChoice, recorded on `match.aux.moonOffOwn`),
-// and the ribbon and the "hand" row (`heartsHandRow`) say so.
+// and the sentence and the "hand" column (`heartsHandRow`) say so.
 
 import type { HandScoreResult, MatchState, SeatIndex } from '../../../core/types.js';
 import { HEARTS_MOON } from '../../../modules/scoring.js';
@@ -24,25 +24,20 @@ export function heartsHandRow(result: HandScoreResult, match: MatchState): reado
 
 export function HeartsBreakdown({
   result,
-  match,
-  playerNames,
   seats = SEATS,
 }: {
   readonly seats?: readonly SeatIndex[];
   readonly result: HandScoreResult;
-  readonly match: MatchState;
-  readonly playerNames: readonly [string, string, string, string];
 }) {
   const hearts = seats.map((s) => readNumber(result.breakdown[s], 'hearts'));
   const queens = seats.map((s) => readBool(result.breakdown[s], 'queen'));
   const points = seats.map((s) => readNumber(result.breakdown[s], 'points'));
   const shotSeat = seats.find((s) => readBool(result.breakdown[s], 'shotTheMoon'));
-  const offOwn = moonOffOwnSeat(match) !== undefined;
   const jackRule = seats.some((s) => result.breakdown[s]?.['jack'] !== undefined);
   const jacks = seats.map((s) => readBool(result.breakdown[s], 'jack'));
 
   return (
-    <div className="mb-1">
+    <>
       <Row label="hearts" values={hearts.map((h) => (h === null ? '—' : String(h)))} />
       <Row
         label="queen"
@@ -65,21 +60,21 @@ export function HeartsBreakdown({
           bold
         />
       )}
-      {shotSeat !== undefined && (
-        <div
-          className="mt-2 rounded-sm border px-3 py-2 text-center text-sm uppercase tracking-widest"
-          style={{
-            color: 'var(--t-gold-bright)',
-            borderColor: 'var(--t-gold)',
-            background: 'var(--t-border-soft)',
-            fontFamily: 'Outfit, sans-serif',
-            letterSpacing: '0.08em',
-          }}
-        >
-          ✦ {playerNames[shotSeat]} shot the moon —{' '}
-          {offOwn ? '26 off their own score (adding 26 to the others would have ended the match)' : 'others +26'}
-        </div>
-      )}
-    </div>
+    </>
+  );
+}
+
+/** A moon, said under the sheet in a sentence: who shot it and where the 26 went. */
+export function HeartsMoonNote({ result, match, playerNames, seats = SEATS }: { readonly result: HandScoreResult; readonly match: MatchState; readonly playerNames: readonly [string, string, string, string]; readonly seats?: readonly SeatIndex[] }) {
+  const shotSeat = seats.find((s) => readBool(result.breakdown[s], 'shotTheMoon'));
+  if (shotSeat === undefined) return null;
+  const who = playerNames[shotSeat];
+  return (
+    <p className="t-sum-note">
+      {who} shot the moon:{' '}
+      {moonOffOwnSeat(match) !== undefined
+        ? `26 came off ${who === 'You' ? 'your' : 'their'} own score (26 on each of the others would have ended the match).`
+        : '26 to each of the others.'}
+    </p>
   );
 }

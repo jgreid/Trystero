@@ -55,7 +55,7 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
     background: 'transparent',
     color: enabled ? color : 'var(--t-text-muted)',
     borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
-    fontFamily: 'JetBrains Mono, monospace',
+    fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums',
     ...(enabled ? {} : { textDecoration: 'line-through', opacity: 0.4 }),
   });
 
@@ -95,7 +95,7 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
         {heading}
       </div>
       {note && naming && (
-        <div className="text-sm font-semibold" style={{ color: 'var(--t-text)', fontFamily: 'JetBrains Mono, monospace' }}>
+        <div className="text-sm font-semibold" style={{ color: 'var(--t-text)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}>
           {note}
         </div>
       )}
