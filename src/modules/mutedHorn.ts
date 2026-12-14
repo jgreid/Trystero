@@ -57,17 +57,25 @@ export interface PostcardRule {
 
 export type PostcardSays = 'tag' | 'count' | 'card';
 
-/** A lot's postcard rule in a sentence, for the table to read out with the lot. */
-export function postcardRuleText(rule: PostcardRule | undefined): string {
-  if (rule?.none) return 'No postcards tonight.';
+/**
+ * What is different about tonight's postcards, in a sentence for the table
+ * to read out with the lot; empty when they are as usual. Read from the dealt
+ * state, so a house rule's allowance is said as it stands.
+ */
+export function postcardRuleText(coop: CoopState): string {
+  const sent = coop.signals.reduce((n, list) => n + list.length, 0);
+  const each = Math.max(0, ...coop.signalsLeft.map((left, seat) => left + (coop.signals[seat]?.length ?? 0)));
+  if (each === 0) return 'No postcards tonight.';
   const says =
-    rule?.says === 'count'
+    coop.signalKind === 'count'
       ? 'Tonight a postcard says how many cards of its suit you hold, not where the card stands.'
-      : rule?.says === 'card'
+      : coop.signalKind === 'card'
         ? 'Tonight a postcard shows its card and nothing more.'
         : '';
-  const shared = rule?.shared !== undefined ? `Tonight the table has ${rule.shared === 1 ? 'one postcard' : `${rule.shared} postcards`} between it.` : '';
-  return [says, shared].filter(Boolean).join(' ') || 'Postcards as usual: the card, marked highest, lowest, only or middle of its suit.';
+  const shared = coop.signalPool !== undefined ? coop.signalPool + sent : undefined;
+  const pool = shared !== undefined ? `Tonight the table has ${shared === 1 ? 'one postcard' : `${shared} postcards`} between it.` : '';
+  const more = shared === undefined && each > 1 ? `Tonight every courier has ${each} postcards.` : '';
+  return [says, pool, more].filter(Boolean).join(' ');
 }
 
 /**

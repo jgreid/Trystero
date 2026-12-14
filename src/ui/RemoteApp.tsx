@@ -119,6 +119,7 @@ import type {
   SeatIndex,
   SeatTuple,
   TrumpCall,
+  Claim,
 } from '../core/types.js';
 import { atSeats, playingSeats } from '../core/types.js';
 import type { SeatNames, SeatPresence, SeatingStatus, TakeBackStatus } from '../wire/types.js';
@@ -698,6 +699,14 @@ function RemoteBoard({
     if (seat === null || hand.phase.kind !== 'auction' || hand.phase.toCall !== seat) return;
     submitMove({ kind: 'call', seat, call });
   };
+  const onClaim = (claim: Claim) => {
+    if (seat === null || action.isBriefing !== true) return;
+    submitMove({ kind: 'claim', seat, ...claim });
+  };
+  const onSignal = (card: Card | null) => {
+    if (seat === null || !action.isOurTurn) return;
+    submitMove({ kind: 'signal', seat, card });
+  };
   const onTrumpCall = (call: TrumpCall) => {
     if (seat === null || hand.phase.kind !== 'trumpSelection' || hand.phase.toAct !== seat) return;
     submitMove({ kind: 'trumpCall', seat, call });
@@ -735,10 +744,12 @@ function RemoteBoard({
       onBid={onBid}
       onCall={onCall}
       onTrumpCall={onTrumpCall}
+      {...(def.coop ? { briefing: { live: action.isBriefing === true && tableFree, onClaim, onSignal } } : {})}
     />
   );
+  const briefingOn = hand.phase.kind === 'briefing';
   const remoteDeciding =
-    wide && seat !== null && !matchOver && !inFlight && (action.isBidding || action.isAuction || action.isTrumpSelection);
+    wide && !matchOver && (briefingOn || (seat !== null && !inFlight && (action.isBidding || action.isAuction || action.isTrumpSelection)));
 
   return (
     <>
@@ -833,6 +844,7 @@ function RemoteBoard({
                 onPass={onPass}
                 canPlay={action.isPlaying && tableFree}
                 onPlay={onPlay}
+                {...(def.coop ? { onSignal } : {})}
                 confirm={tableHelp.confirm}
                 hint={tableHelp.density === 'expert' ? null : dimReason(def, hand, viewerSeat)}
               />

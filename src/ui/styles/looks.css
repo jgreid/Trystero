@@ -722,7 +722,7 @@ html[data-look='tokyo'] {
   /* THEATRE — the table alone, large; the log waits in a drawer (Scores). */
   [data-look='theatre'] {
     .t-log { display: none; }
-    .t-felt:not(.t-felt-deciding, .t-felt-auction) .t-score-tag { display: inline; }
+    .t-felt:not(.t-felt-deciding, .t-felt-auction, .t-felt-coop) .t-score-tag { display: inline; }
     .t-layout { grid-template-columns: minmax(0, 1fr); }
     .t-log-btn { display: inline; }
     .t-data-btn { display: none; }
@@ -733,7 +733,7 @@ html[data-look='tokyo'] {
   /* COMPASS — every figure stands at its seat (bid, tricks, match score);
      the column keeps what has no seat: the auction and the tricks played. */
   [data-look='compass'] {
-    .t-felt:not(.t-felt-deciding, .t-felt-auction) .t-score-tag { display: inline; }
+    .t-felt:not(.t-felt-deciding, .t-felt-auction, .t-felt-coop) .t-score-tag { display: inline; }
     .t-log :is(.t-col-score, .t-scores:has(.t-at-seat)) { display: none; }
     /* The seats have the width for a name: the disc is as wide as the cards on it need. */
     .t-felt:is(.t-felt-deciding, .t-felt-side-dummy) { grid-template-columns: minmax(150px, 1fr) clamp(300px, min(52dvh, 100% - 400px), 720px) minmax(150px, 1fr); }

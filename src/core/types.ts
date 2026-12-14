@@ -524,6 +524,12 @@ export interface CoopProtocol {
   readonly judge: (state: HandState) => CoopState;
   /** What is being played, for the table to read out before the hand: the stage's name, its story, and any rule it changes. */
   readonly brief?: (state: HandState) => readonly string[];
+  /**
+   * A game played as a run of numbered stages (The Muted Horn's lots): how
+   * many there are, and the match accumulator that starts a match at one of
+   * them (`makeMatch({aux})`), so a table can pick up where it left off.
+   */
+  readonly stages?: { readonly count: number; readonly startAt: (stage: number) => MatchAux };
 }
 
 /** Cards of `card`'s suit in `hand`, by the ranking in force (what a signal's count says). */

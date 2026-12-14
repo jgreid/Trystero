@@ -2,7 +2,7 @@
 
 import { GAME_CATALOG, type GameId, type IntroHelpers } from '../../data/gameCatalog.js';
 import { Modal } from './Modal.js';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { PlayOnline, type FriendCount } from './PlayOnline.js';
 import { atSeats, playingSeats, seatChoices } from '../../../core/types.js';
 
@@ -46,6 +46,9 @@ export function IntroStage({
   onLearn,
   length,
   onChangeLength,
+  place,
+  stage,
+  onChangeStage,
   onOpenRules,
   onClose,
   onPlayOnline,
@@ -63,6 +66,10 @@ export function IntroStage({
   /** The match length chosen for a game that offers a short game up front (Oh Hell, Wizard), with its setter. */
   readonly length?: number;
   readonly onChangeLength?: (length: number) => void;
+  /** A staged game the table has got somewhere in: where it is, the stage picked here, and its setter. */
+  readonly place?: { readonly at: number; readonly reached: number };
+  readonly stage?: number;
+  readonly onChangeStage?: (stage: number) => void;
   /** The table size chosen for a game played at more than one (Oh Hell: three to six), with its setter. */
   readonly players?: number;
   readonly onChangePlayers?: (players: number) => void;
@@ -166,61 +173,40 @@ export function IntroStage({
       <div className="flex flex-wrap items-start gap-x-8">
       {sizes.length > 1 && onChangePlayers && (
         <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Players">
-          <span className="basis-full text-xs uppercase tracking-widest sm:basis-auto" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
-            How many?
-          </span>
-          {sizes.map((n) => {
-            const on = (def.seatCount ?? 4) === n;
-            return (
-              <button
-                key={n}
-                type="button"
-                aria-pressed={on}
-                aria-label={`${n} players`}
-                onClick={() => onChangePlayers(n)}
-                className="min-h-11 min-w-11 rounded-sm border px-3 text-base font-semibold"
-                style={{
-                  background: on ? 'var(--t-border-soft)' : 'transparent',
-                  color: on ? 'var(--t-gold-bright)' : 'var(--t-text-2)',
-                  borderColor: on ? 'var(--t-gold)' : 'var(--t-border-mid)',
-                }}
-              >
-                {n}
-              </button>
-            );
-          })}
+          <Ask>How many?</Ask>
+          {sizes.map((n) => (
+            <Pick key={n} on={(def.seatCount ?? 4) === n} label={`${n} players`} wide onClick={() => onChangePlayers(n)}>
+              {n}
+            </Pick>
+          ))}
         </div>
       )}
 
       {def.describeMatchLength && onChangeLength && (
         <div className="mb-3" role="group" aria-label="Match length">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="basis-full text-xs uppercase tracking-widest sm:basis-auto" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
-              How long?
-            </span>
-            {def.targetScorePresets.map((n) => {
-              const on = (length ?? def.defaultTargetScore) === n;
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => onChangeLength(n)}
-                  className="min-h-11 rounded-sm border px-3 text-sm font-semibold"
-                  style={{
-                    background: on ? 'var(--t-border-soft)' : 'transparent',
-                    color: on ? 'var(--t-gold-bright)' : 'var(--t-text-2)',
-                    borderColor: on ? 'var(--t-gold)' : 'var(--t-border-mid)',
-                  }}
-                >
-                  {n === def.defaultTargetScore ? 'Full game' : n === Math.min(...def.targetScorePresets) ? 'Short' : 'Medium'}
-                </button>
-              );
-            })}
+            <Ask>How long?</Ask>
+            {def.targetScorePresets.map((n) => (
+              <Pick key={n} on={(length ?? def.defaultTargetScore) === n} onClick={() => onChangeLength(n)}>
+                {n === def.defaultTargetScore ? 'Full game' : n === Math.min(...def.targetScorePresets) ? 'Short' : n > def.defaultTargetScore ? 'Long' : 'Medium'}
+              </Pick>
+            ))}
           </div>
           <div className="mt-1 text-sm italic" style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}>
             {def.describeMatchLength({ targetScore: length ?? def.defaultTargetScore, houseRules: {} })}
           </div>
+        </div>
+      )}
+
+      {/* A staged game the table has got somewhere in: the start, where it stands, the furthest it has been. */}
+      {place && onChangeStage && (
+        <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Start from">
+          <Ask>From?</Ask>
+          {[...new Set([1, place.at, place.reached])].map((n) => (
+            <Pick key={n} on={(stage ?? place.at) === n} onClick={() => onChangeStage(n)}>
+              {n === 1 ? 'The start' : `Lot ${n}`}
+            </Pick>
+          ))}
         </div>
       )}
       </div>
@@ -319,5 +305,34 @@ export function IntroStage({
         />
       )}
     </Modal>
+  );
+}
+
+/** The question a row of choices answers. */
+function Ask({ children }: { readonly children: ReactNode }) {
+  return (
+    <span className="basis-full text-xs uppercase tracking-widest sm:basis-auto" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+      {children}
+    </span>
+  );
+}
+
+/** One choice in a row: pressed when it is the one in force. `wide`: a bare number, set larger. */
+function Pick({ on, label, wide = false, onClick, children }: { readonly on: boolean; readonly label?: string; readonly wide?: boolean; readonly onClick: () => void; readonly children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      {...(label ? { 'aria-label': label } : {})}
+      onClick={onClick}
+      className={`min-h-11 rounded-sm border px-3 font-semibold ${wide ? 'min-w-11 text-base' : 'text-sm'}`}
+      style={{
+        background: on ? 'var(--t-border-soft)' : 'transparent',
+        color: on ? 'var(--t-gold-bright)' : 'var(--t-text-2)',
+        borderColor: on ? 'var(--t-gold)' : 'var(--t-border-mid)',
+      }}
+    >
+      {children}
+    </button>
   );
 }

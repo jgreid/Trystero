@@ -53,7 +53,11 @@ const BUDGETS: readonly Budget[] = [
   // registry): 69.14 -> 69.51, budget 69.6. The way back down is unchanged: load the registry's bots with their kits.
   // 2026-12-14: The Muted Horn (a fifth suit, the briefing phase and the claim and signal moves in the wire schema and
   // the table's switches; its catalog entry): 69.51 -> 70.32, budget 70.4.
-  { pattern: /^index-.*\.js$/, maxKbGz: 70.4, description: 'Main entry chunk (app code)' },
+  // The Muted Horn at the table (2026-12-14: the briefing phase in the app, the dock and the
+  // remote table; the goal bar's words for a lot; the Horn card face; the stage a table has
+  // reached, in the saved settings and on the intro): 70.32 -> 72.14, budget 72.3. The
+  // briefing panel, the orders and the longer words are lazy (CoopTable, coopWords).
+  { pattern: /^index-.*\.js$/, maxKbGz: 72.3, description: 'Main entry chunk (app code)' },
   // The hand summary and every game's score breakdown: first needed when a
   // hand ends, fetched while the first hand is played. ~6.2 KB gz when it was
   // split out of the main chunk (2026-12-07); it grows a little with each game.
@@ -65,7 +69,8 @@ const BUDGETS: readonly Budget[] = [
   // it is not a chunk of its own.
   // 11.26 with the match's end said from the player's chair (the record line,
   // the hands a match took, the chime) on 2026-12-12: 11.5.
-  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 11.5, description: 'Hand summary + score breakdowns (lazy)' },
+  // A co-operative lot's summary (2026-12-14: its story, why it was lost, no seat columns): 12.18, budget 12.3.
+  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 12.3, description: 'Hand summary + score breakdowns (lazy)' },
   // ~5.0 KB gz in CI; a deployed build inlines VITE_LOBBY_URL and keeps the
   // network tab's deployed branch, which put it 0.01 KB over a 5 KB budget and
   // failed the deploy of 2026-12-05. Budget what the deploy builds.

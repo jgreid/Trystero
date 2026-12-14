@@ -8,13 +8,12 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## Rules and variants
 
-- **The Muted Horn: the table.** The game plays from the text seat and in the
-  Lab only (`NOT_AT_THE_TABLE_YET` in `ui/data/gameCatalog.tsx` keeps it off
-  the picker). It needs: orders on the seat plates, the claim step, the
-  postcard (sending one, and reading the others'), the lot's brief before the
-  deal, a campaign page (lots cleared, attempts), the Beginner and Expert
-  levels in place of bot levels, and a guided first hand. A remote table
-  already carries all of it (wire v15); friends' tables need the same screens.
+- **The Muted Horn: what the table still lacks.** A friends' table always
+  starts at lot 1 (the stage a table has reached is kept in the browser, not
+  in the room). On a phone the postcard choice repeats the hand above the hand
+  and crowds the goal bar: choosing by tapping the hand itself would fix both.
+  The dead letter (three players) is shown at the briefing and in the score
+  column, not on the felt. The guided hand is lot 1, which is often one trick.
 - **The Muted Horn: circuits 4 to 7.** Lots 22 to 49 are written (the proposal
   doc) and need four more order kinds: small change (win a trick with a card
   of rank 3 or lower), sealed (an order claimed before the hands are looked

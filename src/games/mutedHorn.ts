@@ -214,10 +214,11 @@ const make = (n: SeatCount, forced: ForcedPostcards | undefined): GameDef => ({
       return {};
     },
     judge: judgeOrders,
+    stages: { count: LAST_LOT, startAt: (stage) => mutedHornStart(Math.min(LAST_LOT, Math.max(1, Math.floor(stage)))) },
     brief: (state) => {
       const spec = lotAt(state.coop?.stage ?? 1);
-      const rule = forced === undefined ? spec.postcards : forced === 'none' ? { none: true as const } : { says: forced };
-      return [`Lot ${spec.lot}: ${spec.name}`, spec.text, postcardRuleText(rule)];
+      const rule = state.coop ? postcardRuleText(state.coop) : '';
+      return [`Lot ${spec.lot}: ${spec.name}`, spec.text, ...(rule ? [rule] : [])];
     },
   },
 

@@ -9,8 +9,8 @@ import type { Card, Contract, HandState, SeatIndex, Suit } from '../../../core/t
 import { IS_RED, SUIT_COLOR, SUIT_NAME, SUIT_SYM, rankLabel } from '../../data/cardLabels.js';
 import { recapHands } from '../../data/handRecap.js';
 
-const ROWS: readonly Suit[] = ['spades', 'hearts', 'diamonds', 'clubs', 'wizard', 'jester', 'joker'];
-const OPTIONAL: ReadonlySet<Suit> = new Set(['wizard', 'jester', 'joker']);
+const ROWS: readonly Suit[] = ['horn', 'spades', 'hearts', 'diamonds', 'clubs', 'wizard', 'jester', 'joker'];
+const OPTIONAL: ReadonlySet<Suit> = new Set(['horn', 'wizard', 'jester', 'joker']);
 
 export function HandRecap({
   hand,

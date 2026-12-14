@@ -25,7 +25,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { activeHumanSeatOf, decideHandoff, humansAllOut, initialViewerSeat } from './data/handoff.js';
 import { parseInviteHash, type InvitePayload } from './data/inviteLink.js';
-import { sizedDef, snapshotFits, withGameSwitch, withTableSize, type MatchSnapshot } from './data/persistence.js';
+import { sizedDef, snapshotFits, stagePlace, withGameSwitch, withStageAt, withStageCleared, withTableSize, type MatchSnapshot } from './data/persistence.js';
 import { formatDiagnostics } from './data/diagnostics.js';
 import { bridgeEngineSummary } from './data/botRunner.js';
 import { effectiveLobbyUrl } from './data/buildConfig.js';
@@ -108,6 +108,7 @@ import type {
   Premium,
   SeatIndex,
   TrumpCall,
+  Claim,
 } from '../core/types.js';
 import { atSeats, chairCount, playingSeats, recommendedBot, usesBiddingSystems } from '../core/types.js';
 import { finalizeHand } from '../core/engine.js';
@@ -430,6 +431,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
       ? { targetScore: settings.targetScore }
       : {}),
     ...(settings.houseRules?.[def.id] !== undefined ? { houseRules: settings.houseRules[def.id] } : {}),
+    // A staged co-operative game picks up at the table's stage; a guided hand is always the first.
+    ...(def.coop?.stages && settings.guide?.game !== gameId ? { startStage: stagePlace(settings, gameId).at } : {}),
     pauseOnHandEnd: true,
     // Bots also wait while the welcome modal is up: otherwise they played the
     // opening cards behind it, and a first-time visitor who picked a game was
@@ -550,6 +553,15 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     if (hand.phase.toAct !== viewerSeat) return;
     submit({ kind: 'trumpCall', seat: viewerSeat, call });
   };
+  const handleHumanClaim = (claim: Claim) => {
+    if (hand.phase.kind !== 'briefing' || hand.phase.toAct !== viewerSeat) return;
+    submit({ kind: 'claim', seat: viewerSeat, ...claim });
+  };
+  const handleHumanSignal = (card: Card | null) => {
+    const onTurn = hand.phase.kind === 'briefing' ? hand.phase.toAct : hand.phase.kind === 'playing' ? hand.phase.currentPlayer : null;
+    if (onTurn !== viewerSeat) return;
+    submit({ kind: 'signal', seat: viewerSeat, card });
+  };
   const handleHumanPass = (cards: readonly Card[], premium?: Premium) => {
     if (hand.phase.kind !== 'passing') return;
     if (hand.phase.pass.selections[viewerSeat] !== null) return;
@@ -602,6 +614,15 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   useEffect(() => {
     void loadHandSummary().catch(() => undefined);
   }, []);
+  // A cleared stage opens the next one for good, the moment it is cleared (not at Continue:
+  // the next match must already find it). Not in a guided hand or at a table of bots.
+  const stageCleared = hand.phase.kind === 'scoring' && hand.coop?.result === 'won' && settings.guide?.game !== gameId && !observationMode ? (hand.coop.stage ?? null) : null;
+  const stageCount = def.coop?.stages?.count;
+  useEffect(() => {
+    if (stageCleared === null || stageCount === undefined) return;
+    const next = withStageCleared(settings, gameId, stageCleared, stageCount);
+    if (next !== settings) setSettings(next);
+  }, [stageCleared, stageCount, settings, gameId, setSettings]);
   const showSummary =
     hand.phase.kind === 'scoring' && !welcomeOpen && !settingsOpen && !trickHoldActive &&
     (!skipToResult || gameOver) &&
@@ -628,6 +649,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
       onCall={handleHumanCall}
       onTrumpCall={handleHumanTrumpCall}
       agreements={agreements}
+      {...(def.coop ? { briefing: { live: humanIsActive && hand.phase.kind === 'briefing' && hand.phase.toAct === viewerSeat, onClaim: handleHumanClaim, onSignal: handleHumanSignal } } : {})}
     />
   );
   // Start (or restart) a game from the home screen. `density` is set when
@@ -668,7 +690,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     setSettings(guide && left > 0 ? { ...rest, guide: { game: guide.game, left } } : rest);
   };
 
-  const beginGame = (id: GameId, density?: Density, length?: number, players?: number) => {
+  const beginGame = (id: GameId, density?: Density, length?: number, players?: number, stage?: number) => {
     // A table size picked on the intro: the game is dealt again at that size.
     const resized = players !== undefined && players !== (sizedDef(settings, id).seatCount ?? 4);
     const switchingGames = id !== gameId || resized;
@@ -676,10 +698,14 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     // A length picked on the intro (Oh Hell, Wizard) is the match's target.
     const settings0 = settings;
     const lengthDef = atSeats(GAME_CATALOG[id].def, players ?? settings0.tableSize?.[id]);
-    const atSize = resized ? withTableSize(settings0, id, players) : settings0;
-    const newLength = length !== undefined && length !== (atSize.targetScore ?? lengthDef.defaultTargetScore);
+    const atSize0 = resized ? withTableSize(settings0, id, players) : settings0;
+    // A stage picked on the intro (The Muted Horn's lot) starts the match there: dealt again, like a new length.
+    const newStage = stage !== undefined && stage !== stagePlace(settings0, id).at;
+    const atStage = newStage ? withStageAt(atSize0, id, stage) : atSize0;
+    const newLength = (length !== undefined && length !== (atSize0.targetScore ?? lengthDef.defaultTargetScore)) || newStage;
+    const atSize = atStage;
     const { targetScore: _oldTarget, ...unsized } = atSize;
-    const sized = !newLength ? atSize : length === lengthDef.defaultTargetScore ? unsized : { ...atSize, targetScore: length };
+    const sized = length === undefined || length === (atSize.targetScore ?? lengthDef.defaultTargetScore) ? atSize : length === lengthDef.defaultTargetScore ? unsized : { ...atSize, targetScore: length };
     const base = density ? withDensity(sized, id, density) : sized;
     if (density === 'learn') {
       // "Guided hand" on the intro: a fresh match on the lesson's deal.
@@ -738,7 +764,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // controller mapping (activeHumanSeatOf), so this holds for declarer-plays-dummy.
   const humanIsPlaying = humanIsActive && hand.phase.kind === 'playing';
   // The decision tray: on the felt at lg and above, above the hand below it.
-  const deciding = humanIsAuctioning || humanIsBidding || humanIsTrumpCalling;
+  // A co-operative briefing is on the felt for everyone while it lasts: the lot, and the orders still open.
+  const deciding = humanIsAuctioning || humanIsBidding || humanIsTrumpCalling || (hand.phase.kind === 'briefing' && !showHandoff);
 
   // The first-run question: a row over the table on a phone or an upright tablet, in the header's row on the wide table (Header).
   const newToGame =
@@ -861,6 +888,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
               onPass={handleHumanPass}
               canPlay={humanIsPlaying && !showSummary && !trickHoldActive}
               onPlay={handleHumanPlay}
+              {...(def.coop ? { onSignal: handleHumanSignal } : {})}
               {...(deciding && !wide ? { controls: phasePickersEl() } : {})}
               handInTray={deciding && wide}
               confirm={confirm}
@@ -958,7 +986,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           {...(introGame !== null ? { initialGameId: introGame } : {})}
           currentGameId={gameId}
           matchInProgress={isMatchInProgress(match, hand)}
-          onBegin={(id, length, players) => beginGame(id, undefined, length, players)}
+          onBegin={(id, length, players, stage) => beginGame(id, undefined, length, players, stage)}
+          {...(settings.stages ? { stages: settings.stages } : {})}
           {...(settings.tableSize ? { tableSize: settings.tableSize } : {})}
           onLearn={(id) => beginGame(id, 'learn')}
           {...(isMatchInProgress(match, hand)
@@ -1081,7 +1110,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           viewerSeat={viewerSeat}
           lesson={guiding}
           sound={settings.sound === true}
-          record={gameOver && !observationMode && tableSeats.filter((s) => s === 'human').length === 1 ? recordWords(matchRecord(ownRecord(gameId), finalizedMatch.winners?.includes(viewerSeat) === true)) : null}
+          record={gameOver && !observationMode && !def.coop && tableSeats.filter((s) => s === 'human').length === 1 ? recordWords(matchRecord(ownRecord(gameId), finalizedMatch.winners?.includes(viewerSeat) === true)) : null}
           {...(feedbackTo !== null && hand.phase.kind === 'scoring'
             ? {
                 feedback: {
@@ -1108,7 +1137,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           onContinue={() => {
             if (guiding) endLesson((settings.guide?.left ?? 1) - 1);
             if (gameOver) {
-              if (!observationMode) {
+              if (!observationMode && !def.coop) {
                 recordMatch({
                   gameId,
                   def,

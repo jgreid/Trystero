@@ -39,6 +39,9 @@ const DIMS: Readonly<
   },
 };
 
+/** The post horn on a Horn's face: half as large again as a suit glyph of the same card. */
+const hornSize = (sym: Dim): Dim => (typeof sym === 'number' ? Math.round(sym * 1.5) : `calc(${sym} * 1.5)`);
+
 export interface PlayingCardProps {
   readonly card: Card;
   readonly faceDown?: boolean;
@@ -101,6 +104,8 @@ export function PlayingCard({
 
   const isWizard = card.suit === 'wizard';
   const isJester = card.suit === 'jester';
+  // The Muted Horn's trumps: the post horn in gold on the night blue of the card backs, numbered I to IV.
+  const isHorn = card.suit === 'horn';
   let background: string;
   let color: string;
   let borderColor: string;
@@ -114,6 +119,13 @@ export function PlayingCard({
     borderColor = highlighted ? 'var(--t-gold)' : '#5a3f8c';
     cornerLabel = 'W';
     centerSym = '★';
+    centerColor = '#e9d27a';
+  } else if (isHorn) {
+    background = 'linear-gradient(135deg, #1b2440 0%, #0c1122 100%)';
+    color = '#e9d27a';
+    borderColor = highlighted ? 'var(--t-gold)' : '#8a6f2f';
+    cornerLabel = rankLabel(card);
+    centerSym = ' Horn';
     centerColor = '#e9d27a';
   } else if (isJester) {
     background = 'linear-gradient(135deg, #efe7d4 0%, #ddd3bc 100%)';
@@ -160,7 +172,7 @@ export function PlayingCard({
       data-card={card.id}
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}
-      aria-label={interactive ? `${verb} ${cornerLabel}${centerSym}` : undefined}
+      aria-label={interactive ? (isHorn ? `${verb} Horn ${cornerLabel}` : `${verb} ${cornerLabel}${centerSym}`) : undefined}
       aria-disabled={disabled || undefined}
       aria-pressed={interactive && (pressed ?? picked) !== undefined ? (pressed ?? picked) : undefined}
       onClick={handleClick}
@@ -194,7 +206,11 @@ export function PlayingCard({
     >
       {/* big centered suit/special glyph */}
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <span style={{ fontSize: dims.symBig, color: centerColor, lineHeight: 1 }}>{centerSym}</span>
+        {isHorn ? (
+          <PostHorn size={64} style={{ color: centerColor, width: hornSize(dims.symBig), height: hornSize(dims.symBig) }} />
+        ) : (
+          <span style={{ fontSize: dims.symBig, color: centerColor, lineHeight: 1 }}>{centerSym}</span>
+        )}
       </div>
       {/* top-left corner */}
       <div className="absolute" style={{ top: dims.corner, left: dims.cornerX, ...cornerStyle }}>

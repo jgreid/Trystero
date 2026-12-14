@@ -25,7 +25,7 @@ import { NinetyNineBreakdown } from './HandSummaryModal/NinetyNineBreakdown.js';
 import { playingSeats } from '../../core/types.js';
 import { SpadesBreakdown } from './HandSummaryModal/SpadesBreakdown.js';
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { useDialog } from '../hooks/useDialog.js';
 import { handNoun } from '../data/handNoun.js';
 import { handStory } from '../data/handStory.js';
@@ -57,6 +57,9 @@ export interface HandSummaryModalProps {
   readonly sound?: boolean;
 }
 
+// A co-operative lot's orders, each met or missed: the same list the score column keeps.
+const OrdersBoard = lazy(() => import('./CoopTable.js').then((m) => ({ default: m.OrdersBoard })));
+
 export function HandSummaryModal({
   gameId,
   def: sized,
@@ -86,10 +89,14 @@ export function HandSummaryModal({
   // nothing says "the hand is scored" over a sentence that says how; a match names who won it,
   // in gold only when that is the viewer's side (gold is for what is yours and live).
   const won = winnerSeats?.includes(viewerSeat) === true;
-  const heading = gameOver ? formatWinnerHeading(winnerSeats, playerNames, def.partnerships) : (story ?? 'The hand is scored');
+  // A co-operative sitting has no winner among the seats: it says how far the table got.
+  const lots = match.cumulativeScores[viewerSeat] ?? 0;
+  const heading = gameOver
+    ? def.coop ? `${lots === 1 ? 'One lot' : `${lots} lots`} cleared` : formatWinnerHeading(winnerSeats, playerNames, def.partnerships)
+    : (story ?? 'The hand is scored');
   const noun = handNoun(def) === 'board' ? 'Board' : 'Hand';
   const label = gameOver
-    ? `Match complete${hand ? ` in ${hand.handNumber} ${noun.toLowerCase()}${hand.handNumber === 1 ? '' : 's'}` : ''}`
+    ? `${def.coop ? 'Sitting' : 'Match'} complete${hand ? ` in ${hand.handNumber} ${noun.toLowerCase()}${hand.handNumber === 1 ? '' : 's'}` : ''}`
     : hand ? `${noun} ${hand.handNumber}` : 'Hand complete';
   useEffect(() => {
     if (gameOver && won && sound) void import('../data/tick.js').then((m) => m.chime());
@@ -149,11 +156,16 @@ export function HandSummaryModal({
           </p>
         )}
         <div className="t-sum-cols">
-        <HandPicture def={def} result={result} match={match} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
+        {def.coop && hand && (
+          <Suspense fallback={null}>
+            <OrdersBoard def={def} hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} bare sitting={{ cleared: lots, target: match.targetScore, attempt: 1 }} />
+          </Suspense>
+        )}
+        {!def.coop && <HandPicture def={def} result={result} match={match} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />}
 
         <div>
         {/* A row of names heads a table of figures; where the race bars say it all (Whist, Euchre) there is no table to head. */}
-        {gameId !== 'fiveHundred' && (BREAKDOWN.has(gameId) || !hasRace(def, match)) && <SeatHeader playerNames={playerNames} seats={seats} />}
+        {gameId !== 'fiveHundred' && !def.coop && (BREAKDOWN.has(gameId) || !hasRace(def, match)) && <SeatHeader playerNames={playerNames} seats={seats} />}
 
         {gameId === 'sloppySeconds' && <SuitsBreakdown result={result} />}
         {(gameId === 'ohHell' || gameId === 'contractWhist') && <BidTookRows result={result} seats={seats} />}
@@ -227,7 +239,7 @@ export function HandSummaryModal({
               letterSpacing: '0.08em',
             }}
           >
-            {continueLabel ?? (gameOver ? 'New match' : 'Next hand')}
+            {continueLabel ?? (def.coop ? (gameOver ? 'New sitting' : hand?.coop?.result === 'lost' ? 'Deal it again' : 'Next lot') : gameOver ? 'New match' : 'Next hand')}
           </button>
         </div>
       </div>

@@ -33,7 +33,7 @@ characters and the muted post horn is the logo.
 | Bid Whist | 4, partners | Uptown, downtown, or no trump at all. |
 | Pinochle | 4, partners | Count your meld, then go and earn the rest. |
 | Ninety-Nine | 3 | Your discard is your bid. |
-| The Muted Horn | 3 to 5, all on one side | Co-operative: orders to meet, and one postcard each to say it with. Text seat only for now. |
+| The Muted Horn | 3 to 5, all on one side | Co-operative: orders the whole table meets or fails together, and one postcard each to say it with. A campaign of 21 lots. |
 | Contract Bridge | 4, partners | The auction, the dummy, the contract. |
 | Duplicate Bridge (IMPs) | 4, partners | Every board scored in IMPs against a field of nine bot tables. |
 | Sloppy Seconds | 4 | The second-highest score wins. |

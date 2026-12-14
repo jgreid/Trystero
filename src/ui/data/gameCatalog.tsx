@@ -613,7 +613,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
  * the text seat and measured in the Lab, and stay off the picker until their
  * screens exist (The Muted Horn needs a claim step and a postcard).
  */
-export const NOT_AT_THE_TABLE_YET: readonly GameId[] = ['mutedHorn'];
+export const NOT_AT_THE_TABLE_YET: readonly GameId[] = [];
 
 /**
  * Games teased on the picker as "coming next". Kept here, beside the catalog,
@@ -643,6 +643,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'pitch',
   'bidWhist',
   'pinochle',
+  'mutedHorn',
 ] as const;
 
 /**

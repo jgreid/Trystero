@@ -16,6 +16,7 @@ import { contractTricks, controllerOf, playingSeats, teamOf } from '../../core/t
 import { PITCH_PARTNERS, SMUDGE, pitchBidLabel, pitchPoints } from '../../modules/pitch.js';
 import { TRICK_POINTS, sideMeld, trickPoints } from '../../modules/pinochle.js';
 import { penaltySpadesOut, penaltyStats } from './penalties.js';
+import { orderWords, ordersMet, ordersOf } from './coop.js';
 
 const SUIT_GLYPH: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
 const STRAIN_GLYPH: Readonly<Record<string, string>> = { ...SUIT_GLYPH, notrump: 'NT' };
@@ -69,6 +70,11 @@ const RACE_FROM = 0.75;
 export function raceLine(input: GoalInput): string | null {
   const { def, hand, viewerSeat, playerNames, match } = input;
   if (!match || match.target <= 0 || def.targetScorePresets.length === 0) return null;
+  // A co-operative sitting has no rivals: the table counts the lots it still has to clear.
+  if (def.coop) {
+    const left = match.target - (match.scores[viewerSeat] ?? 0);
+    return match.target > 1 && left > 0 ? `${left} ${left === 1 ? 'lot' : 'lots'} to go` : null;
+  }
   if (def.matchLength === 'hands') {
     const left = match.target - hand.handNumber;
     const noun = handNoun(def);
@@ -131,7 +137,9 @@ function actor(hand: HandState): { seat: SeatIndex; controller: SeatIndex } | nu
           ? p.toAct
           : p.kind === 'playing'
             ? p.currentPlayer
-            : null;
+            : p.kind === 'briefing'
+              ? p.toAct
+              : null;
   if (seat === null) return null;
   return { seat, controller: p.kind === 'playing' ? controllerOf(hand, seat) : seat };
 }
@@ -148,6 +156,11 @@ function turnWords(input: GoalInput): { turn: string | null; yourTurn: boolean }
   }
   const a = actor(hand);
   if (a === null) return { turn: null, yourTurn: false };
+  if (hand.phase.kind === 'briefing') {
+    const claim = hand.phase.step === 'claim';
+    if (a.seat === viewerSeat) return { turn: claim ? 'Take an order' : 'Your postcard', yourTurn: true };
+    return { turn: `${playerNames[a.seat]} ${claim ? 'to take an order' : 'may send a postcard'}`, yourTurn: false };
+  }
   const verb =
     hand.phase.kind === 'bidding' || hand.phase.kind === 'auction'
       ? 'bid'
@@ -182,7 +195,19 @@ export function goalLine(input: GoalInput): GoalLine {
   let moment: GoalLine['moment'] = null;
 
   const contract = hand.contract ?? null;
-  if (contract !== null && gameId === 'pitch') {
+  if (hand.coop) {
+    // Co-operative: the lot, the orders met, and the viewer's own orders.
+    const coop = hand.coop;
+    const { done, total } = ordersMet(coop);
+    const name = def.coop?.brief?.(hand)[0] ?? `Lot ${coop.stage ?? ''}`;
+    title = hand.phase.kind === 'briefing' ? name : `${name} · ${done} of ${total} ${total === 1 ? 'order' : 'orders'} met`;
+    progress = { have: done, need: total };
+    const mine = ordersOf(coop, viewerSeat).filter((t) => t.status === 'open');
+    if (mine.length > 0) details.push(`Yours: ${mine.map(orderWords).join(', ')}`);
+    else if (hand.phase.kind === 'playing') details.push('No order of your own: help the others');
+    if (coop.result === 'won') moment = { text: 'Lot cleared', good: true };
+    else if (coop.result === 'lost') moment = { text: 'Lot lost', good: false };
+  } else if (contract !== null && gameId === 'pitch') {
     // Pitch: the bid is in points, and they are not settled until the last trick.
     const mine = teamOf(PITCH_PARTNERS, viewerSeat);
     const theirs = mine === 0 ? 1 : 0;
@@ -359,6 +384,7 @@ export function goalLine(input: GoalInput): GoalLine {
 export function seatStat(input: GoalInput, seat: SeatIndex): string {
   const { gameId, hand, tricksWon } = input;
   if (hand.seatsInPlay !== undefined && !hand.seatsInPlay[seat]) return 'out';
+  if (hand.coop) return ordersOf(hand.coop, seat).map(orderWords).join(' · ');
   if (gameId === 'hearts') return plural(heartsPoints(hand.wonCards[seat] ?? []), 'pt');
   if (gameId === 'blackMaria') return plural(penaltyStats(input.def, hand, seat).points, 'pt');
   if (gameId === 'pinochle') {

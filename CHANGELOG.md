@@ -11,6 +11,42 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The Muted Horn is at the table (step two of three).** It is on the picker
+  and plays on every screen. Before the deal the felt reads out the lot (its
+  name, its story, and what it changes about postcards, said only when it
+  changes something); the Postmaster and then each courier takes an order with
+  one press (the count asks for its number; an order that lie low rules out is
+  shown and barred); then each may show one card, labelled with what the
+  postcard would say, or keep it for later (one quiet button above the hand on
+  their turn). Each seat carries the orders it holds, ticked or crossed as
+  they settle, and its postcard until that card is played. The goal bar says
+  the lot, the orders met and your own; the score column lists every order
+  with its courier and the sitting so far (a co-operative table has no score
+  rows to show). The four Horns are their own card face: night blue, a gold
+  post horn and a Roman numeral. The hand summary says how the lot went ("Lot
+  3 cleared at attempt 2", "5♦ went to you, not Harvitz. The same lot is dealt
+  again.") and lists the orders, not seat columns. A table of three shows its
+  dead letter. The pack map (Beginner) and the whole-hand recap have a Horns
+  row. Checked in a browser at desktop, laptop, tablet, phone and sideways
+  phone sizes, in all six looks, at three, four and five players, at a
+  friends' table and in the guided hand.
+  - **The campaign carries on.** A cleared lot opens the next one for good
+    (saved in the browser), and a new sitting starts where the table stands;
+    the intro offers "The start" and the lot reached. New seam:
+    `GameDef.coop.stages` (how many, and the match accumulator that starts at
+    one), `useMatch({startStage})`, `settings.stages`. A friends' table starts
+    at lot 1.
+  - **The lot's postcard sentence is read from the deal**, so the Beginner and
+    Expert house rules are said as they stand ("Tonight every courier has 2
+    postcards"); it said "as usual" under both before.
+  - The intro's length chips said "Medium" for a length longer than the full
+    game (Hearts to 200, a Muted Horn round of 21): now "Long".
+  - Budgets: main chunk 70.4 -> 72.3 KB (the briefing phase in the app, the
+    dock and the remote table, the goal bar's words, the Horn face, the stage
+    reached), hand summary 11.5 -> 12.3 KB. The briefing panel, the orders and
+    the longer words are lazy (`CoopTable`, 3.1 KB; `coopWords`).
+  - Tests: `tests/ui/mutedHornTable.test.tsx` (13), the game added to
+    `e2e/games.spec.ts`; the size filters in `tests/ui/home.test.tsx` know it.
 - **The Muted Horn, a co-operative game, plays from the text seat (wire v15).**
   Asked for: "something like the crew" on a pack of ace to nine in four suits
   and four trumps. It is an original game: three to five couriers of a post
@@ -25,9 +61,8 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   the lots change that rule (the count of the suit in place of the mark, the
   card alone, a few for the whole table, none). A hand stops the moment the
   lot is settled; a lost lot is dealt again. This is step one of three: the
-  rules, the bots and the measurements for circuits 1 to 3 (21 lots). The
-  table has no screens for it yet, so it is off the picker
-  (`NOT_AT_THE_TABLE_YET`); `npm run play -- new mutedHorn` plays it.
+  rules, the bots and the measurements for circuits 1 to 3 (21 lots);
+  `npm run play -- new mutedHorn` plays it from the text seat.
   - *Engine.* A generic co-operative seam, no game id in core: `GameDef.coop`
     (`CoopProtocol`: the claims a seat may make, the cards it may show, what a
     signal says, the judge), `HandState.coop` (tasks, signals, result: all
