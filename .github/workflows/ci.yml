@@ -215,12 +215,22 @@ jobs:
 
   lab-check:
     # Weekly Playtest Lab check (src/sim/lab.ts, bin/lab.ts): re-runs the lab
-    # for every game and fails when a game-health metric moved by more than
-    # three combined standard errors from lab/baselines. ~18 min: Bridge (Teams)
-    # alone is ~12 min since it plays every deal at a field of nine tables.
+    # for a game and fails when a game-health metric moved by more than three
+    # combined standard errors from lab/baselines.
+    #
+    # One job per game (2026-12-14), as the bench gate above. As one job it was
+    # ~18 min at eleven games; at twenty games with search bots that look
+    # further it ran past its 30 minutes and was cancelled, so the check
+    # reported nothing (run 49026538782). Timed on four local cores, four
+    # games at a time: most under 2 min, Pinochle 2.5, Sloppy Seconds 7, and
+    # Duplicate Bridge (every deal at a field of nine tables) 13.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [sloppySeconds, whist, cutthroatWhist, ohHell, hearts, wizard, diminishingWhist, spades, bridge, bridgeImps, euchre, knockoutWhist, ninetyNine, fiveHundred, blackMaria, romanianWhist, contractWhist, pitch, bidWhist, pinochle]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -228,13 +238,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Playtest Lab against the recorded baselines
-        run: npm run lab -- --check --json lab-report.json
+      - name: Playtest Lab for ${{ matrix.game }} against its recorded baseline
+        run: npm run lab -- ${{ matrix.game }} --check --json lab-report.json
       - name: Upload lab report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: lab-report
+          name: lab-report-${{ matrix.game }}
           path: lab-report.json
           retention-days: 90
           if-no-files-found: ignore
@@ -264,7 +274,7 @@ jobs:
           script: |
             const fs = require('fs');
             const path = require('path');
-            const expected = ['ss', 'whist', 'ohhell', 'hearts', 'wizard', 'spades', 'diminishing', 'euchre', 'knockout', 'ninetynine', 'fivehundred', 'romanian', 'contract', 'bridge'];
+            const expected = ['ss', 'whist', 'ohhell', 'hearts', 'wizard', 'spades', 'diminishing', 'euchre', 'knockout', 'ninetynine', 'fivehundred', 'blackmaria', 'romanian', 'contract', 'pitch', 'bidwhist', 'pinochle', 'bridge'];
             const reports = {};
             if (fs.existsSync('results')) {
               for (const dir of fs.readdirSync('results')) {

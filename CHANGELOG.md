@@ -33,6 +33,32 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   header and a two-row hand; the short laptop's four trick cards apart at 90 px and up; Bridge's column and
   side dummy there; Settings' three tabs do not scroll).
 
+- **Four stale rows of the weekly bench gate re-recorded.** The scheduled
+  gate of 2026-12-12 failed on "Forecaster vs Tactician" in Whist, Bid Whist,
+  Black Maria and Euchre, each because the expert now wins more than its
+  recorded baseline (38.8 % against 26.5, 64.5 against 59.1, 40.0 against
+  34.5, 53.6 against 46.9): the baselines predate the anchoring of the
+  Forecaster on the Tactician's card in 4.0 and were never re-recorded, as
+  the Hearts row was in 4.2.0. Re-measured on main at the gate's own
+  settings (500 hands × 3 seeds) and recorded in `bench/empirical-ladder.ts`.
+  No bot changed.
+- **The weekly checks finish, and the coverage job stops timing out.** Three
+  things were wrong in CI and none of them was a bot playing worse.
+  (1) The Playtest Lab check ran every game in one job and was cancelled at
+  its 30 minutes, so it reported nothing: it is one job per game now, as the
+  bench gate is (`.github/workflows/ci.yml`). Run that way, nineteen of
+  twenty games match their baselines; Hearts moved on purpose and is re-recorded
+  (`lab/baselines/hearts.json`, `hearts-3p.json`): since its bots play to the
+  match score, more of a player's decisions change the result (consequential
+  decisions 28.8 % to 31.7 %, at three players 26.6 % to 30.6 %).
+  (2) The coverage job, which runs the whole suite at about half speed, timed
+  out in two bot tests on main: a whole Hearts match of search bots at three
+  players (longer since PR 158) and the misère defence comparison. The
+  default test budget now doubles under coverage like the slow project's
+  (`vitest.config.ts`), and those tests carry explicit budgets of several
+  times their local run. No assertion changed.
+  (3) The gate's report job did not know Black Maria, Pitch, Bid Whist and
+  Pinochle were expected, so a missing result from one of them was not named.
 - **Bid Whist is bid by the match score.** A match to 7 is about three
   hands, and only the side that plays the bid scores, so who gets the bid at
   5 points to 4 is most of the match; the bots bid every hand as if it were
