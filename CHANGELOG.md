@@ -203,6 +203,15 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   the Bridge bots do not read it. Three bundle budgets rise by 0.3 KB for it
   (index 69.6, bot worker 39.3, reference worker 45.3). Tests:
   tests/tempo.test.ts.
+- **A bid's description names the bidder, not "you".** The auction record
+  shows a game's own words for a bid (`AuctionProtocol.describeBid`) under
+  every seat's bid, so with "90 in green by Zipi" standing against you the
+  panel read "Your side must take 90 of the 120 points in tricks, or lose 90":
+  the wrong side. Rook, Pinochle, Bid Whist and Five Hundred's misères now say
+  "the bidding side" and "the bidder" (Pitch already did), which reads true in
+  the bid picker and under anyone's bid. `tests/describeBid.test.ts` holds
+  every game's every bid to it.
+
 ## 4.3.2 — 2026-12-14
 
 Regulars with temperaments, bots that play the match, and a table that fits

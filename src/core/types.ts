@@ -973,8 +973,10 @@ export interface AuctionProtocol {
   readonly nextCaller?: (phase: AuctionPhase) => SeatIndex;
   /**
    * What a bid means under the game's rules, for the picker's preview (Five
-   * Hundred: what it is worth). Absent: the Bridge explainer, which describes
-   * the call under the partnership's bidding system.
+   * Hundred: what it is worth). The auction record shows the same words under
+   * every seat's bid, an opponent's too, so they name "the bidder" and never
+   * "you". Absent: the Bridge explainer, which describes the call under the
+   * partnership's bidding system.
    */
   readonly describeBid?: (call: Extract<Call, { kind: 'bid' }>) => string;
   /**
