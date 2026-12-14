@@ -23,6 +23,7 @@ export const MATCH_LENGTH: Readonly<Record<GameId, MatchLength>> = {
   romanianWhist: 'medium', // 24 hands, 1 → 8 → 1 = 94 tricks
   pitch: 'quick', //         10.6 hands × 6 = 64
   bidWhist: 'quick', //       3.2 hands × 12 = 38
+  mutedHorn: 'quick', //      a sitting of 7 lots, ~8 tricks a hand
   pinochle: 'quick', //       6.3 hands × 12 = 76
   ninetyNine: 'quick', //     6.0 hands × 12 = 72
   blackMaria: 'medium', //    5.4 hands × 17 = 91

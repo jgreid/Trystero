@@ -32,6 +32,7 @@ export const LESSON_DEALS: Readonly<Record<GameId, { readonly deal: number; read
   pitch: { deal: 1497107190 },
   bidWhist: { deal: 3726532658 },
   pinochle: { deal: 1268690684 },
+  mutedHorn: { deal: 1 },
 };
 
 /** `settings` with a lesson started for `game`: the table at the Beginner level, the coach on for the lesson's hands. */

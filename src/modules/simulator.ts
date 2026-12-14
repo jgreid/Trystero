@@ -24,6 +24,7 @@ import type {
 import { fallbackBid } from '../core/types.js';
 import { fallbackTrumpCall } from './trumpSelection.js';
 import { applyMove } from '../core/engine.js';
+import { fallbackClaim } from '../core/botMove.js';
 
 export type PlayPolicy = (state: HandState, seat: SeatIndex) => Card;
 export type BidPolicy = (state: HandState, seat: SeatIndex) => number;
@@ -33,6 +34,10 @@ export interface Policies {
   readonly play: PlayPolicy;
   readonly bid?: BidPolicy;
   readonly pass?: PassPolicy;
+  /** Co-operative briefing: the task a seat takes. Absent: the first open one. */
+  readonly claim?: (state: HandState, seat: SeatIndex) => { readonly task: number; readonly value?: number } | null;
+  /** Co-operative briefing: the signal a seat sends, or null to hold it. Absent: every signal is held. */
+  readonly signal?: (state: HandState, seat: SeatIndex) => Card | null;
 }
 
 // Upper bound on iterations of the phase-walk loop. A complete hand needs:
@@ -92,6 +97,17 @@ export function simulateToScoring(
         const call = fallbackTrumpCall(s, seat);
         if (!call) throw new Error('simulator: trumpSelection but no legal call?');
         s = applyMove(def, s, { kind: 'trumpCall', seat, call });
+        break;
+      }
+      case 'briefing': {
+        const seat = s.phase.toAct;
+        if (s.phase.step === 'signal') {
+          s = applyMove(def, s, { kind: 'signal', seat, card: policies.signal ? policies.signal(s, seat) : null });
+          break;
+        }
+        const claim = policies.claim?.(s, seat) ?? fallbackClaim(def, s, seat);
+        if (!claim) throw new Error('simulator: briefing but nothing to claim?');
+        s = applyMove(def, s, { kind: 'claim', seat, ...claim });
         break;
       }
       default:

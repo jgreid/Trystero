@@ -12,6 +12,7 @@ export const SUIT_SYM: Readonly<Record<Suit, string>> = {
   wizard: '★',
   jester: '✦',
   joker: '★',
+  horn: '⌁',
 };
 
 export const SUIT_NAME: Readonly<Record<Suit, string>> = {
@@ -22,6 +23,7 @@ export const SUIT_NAME: Readonly<Record<Suit, string>> = {
   wizard: 'Wizard',
   jester: 'Jester',
   joker: 'Joker',
+  horn: 'Horns',
 };
 
 export const IS_RED: Readonly<Record<Suit, boolean>> = {
@@ -32,6 +34,7 @@ export const IS_RED: Readonly<Record<Suit, boolean>> = {
   wizard: false,
   jester: false,
   joker: true,
+  horn: false,
 };
 
 // Four-color suit palette. The two-color scheme (IS_RED) leaves ♣ and ♠ sharing
@@ -49,10 +52,13 @@ export const SUIT_COLOR: Readonly<Record<Suit, string>> = {
   wizard: 'var(--t-gold-bright)',
   jester: 'var(--t-gold-bright)',
   joker: 'var(--t-suit-hearts)',
+  horn: 'var(--t-gold-bright)',
 };
 
 const RANK_LETTER: Readonly<Record<number, string>> = {
   14: 'A',
+  // The Muted Horn's Ace is the 1, and low.
+  1: 'A',
   13: 'K',
   12: 'Q',
   11: 'J',
@@ -63,6 +69,7 @@ export function rankLabel(card: Card): string {
   if (card.suit === 'jester') return 'J';
   // A pack with two jokers (Bid Whist) ranks them 16 and 17: little and big.
   if (card.suit === 'joker') return card.rank >= 17 ? 'BJ' : card.rank === 16 ? 'LJ' : 'Jo';
+  if (card.suit === 'horn') return ['I', 'II', 'III', 'IV'][card.rank - 1] ?? String(card.rank);
   return RANK_LETTER[card.rank] ?? String(card.rank);
 }
 
@@ -79,6 +86,7 @@ const SUIT_ORDER: Readonly<Record<Suit, number>> = {
   spades: 3,
   wizard: 4,
   joker: 5,
+  horn: 6,
 };
 
 export function sortHandForDisplay(hand: readonly Card[], tenHigh = false): Card[] {

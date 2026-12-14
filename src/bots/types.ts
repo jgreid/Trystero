@@ -63,7 +63,7 @@ export interface Temperament {
 export function withTemperament(bot: BotStrategy, temperament: Temperament): BotStrategy {
   const wrap = <R>(f: ((ctx: BotContext) => R) | undefined): ((ctx: BotContext) => R) | undefined =>
     f ? (ctx) => f(ctx.temperament ? ctx : { ...ctx, temperament }) : undefined;
-  const opt = <K extends 'chooseBid' | 'choosePass' | 'chooseDiscard' | 'chooseCall' | 'chooseTrumpCall'>(k: K): Pick<BotStrategy, K> | object => {
+  const opt = <K extends 'chooseBid' | 'choosePass' | 'chooseDiscard' | 'chooseCall' | 'chooseTrumpCall' | 'chooseClaim' | 'chooseSignal'>(k: K): Pick<BotStrategy, K> | object => {
     const f = wrap(bot[k] as ((ctx: BotContext) => unknown) | undefined);
     return f ? { [k]: f } : {};
   };
@@ -75,6 +75,8 @@ export function withTemperament(bot: BotStrategy, temperament: Temperament): Bot
     ...opt('chooseDiscard'),
     ...opt('chooseCall'),
     ...opt('chooseTrumpCall'),
+    ...opt('chooseClaim'),
+    ...opt('chooseSignal'),
   } as BotStrategy;
 }
 
@@ -93,6 +95,10 @@ export interface BotStrategy {
   readonly chooseCall?: (ctx: BotContext) => Call;
   /** Euchre: order up / pass / name / discard. Optional — drivers fall back to `fallbackTrumpCall`. */
   readonly chooseTrumpCall?: (ctx: BotContext) => TrumpCall;
+  /** Co-operative briefing: the task to take, and the number it names if it asks for one. Optional: drivers take the first open task. */
+  readonly chooseClaim?: (ctx: BotContext) => { readonly task: number; readonly value?: number };
+  /** Co-operative play: the card to show as a signal now, or null to hold it. Optional: drivers never signal. */
+  readonly chooseSignal?: (ctx: BotContext) => Card | null;
   /**
    * Optional: load code this bot needs to play `def` at full strength (a lazy
    * chunk). Returns a promise while there is something to wait for, `null`

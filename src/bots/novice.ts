@@ -31,6 +31,9 @@ function noviceChooseCard(ctx: BotContext): Card {
   const legal = def.legalMoves(state, seat);
   if (legal.length === 0) throw new Error('novice: no legal moves');
   if (legal.length === 1 || state.phase.kind !== 'playing') return legal[0]!;
+  // In a co-operative game a partner who ignores the orders loses every lot for the table
+  // (lab/muted-horn.md): the Novice plays the orders' rules there, as the Tactician does.
+  if (def.coop) return tacticianBot.chooseCard(ctx);
   const trump = state.trump.suit;
   const ranking = rankingOf(def, state);
   const rv = (c: Card): number => ranking.rankValue(c, trump);
@@ -106,5 +109,7 @@ export const noviceBot: BotStrategy = {
   }),
   ...(tacticianBot.chooseCall ? { chooseCall: tacticianBot.chooseCall } : {}),
   ...(tacticianBot.chooseTrumpCall ? { chooseTrumpCall: tacticianBot.chooseTrumpCall } : {}),
+  ...(tacticianBot.chooseClaim ? { chooseClaim: tacticianBot.chooseClaim } : {}),
+  ...(tacticianBot.chooseSignal ? { chooseSignal: tacticianBot.chooseSignal } : {}),
   ...(tacticianBot.prepare ? { prepare: tacticianBot.prepare } : {}),
 };

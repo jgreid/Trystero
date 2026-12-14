@@ -57,7 +57,7 @@ const seatIndexSchema = z.union([
   z.literal(5),
 ]) as unknown as FourSeats;
 
-const suitSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'wizard', 'jester', 'joker']);
+const suitSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades', 'wizard', 'jester', 'joker', 'horn']);
 
 const nonEmptyString = () => z.string().check(z.minLength(1));
 const nonNegativeInt = () => z.int().check(z.nonnegative());
@@ -148,12 +148,28 @@ const moveTrumpCallSchema = z.object({
   call: trumpCallSchema,
 });
 
+// Co-operative play (wire v15): take a task in the briefing, and show a card
+// as a signal (null holds the signal in the briefing's signal round).
+const moveClaimSchema = z.object({
+  kind: z.literal('claim'),
+  seat: seatIndexSchema,
+  task: z.int().check(z.nonnegative(), z.maximum(63)),
+  value: z.optional(z.int().check(z.nonnegative(), z.maximum(63))),
+});
+const moveSignalSchema = z.object({
+  kind: z.literal('signal'),
+  seat: seatIndexSchema,
+  card: z.nullable(cardSchema),
+});
+
 const moveSchema = z.discriminatedUnion('kind', [
   moveBidSchema,
   moveCallSchema,
   moveTrumpCallSchema,
   movePlaySchema,
   movePassSelectSchema,
+  moveClaimSchema,
+  moveSignalSchema,
 ]);
 
 // ─── ClientMessage ──────────────────────────────────────────────────────────

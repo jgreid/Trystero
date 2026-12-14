@@ -11,6 +11,53 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The Muted Horn, a co-operative game, plays from the text seat (wire v15).**
+  Asked for: "something like the crew" on a pack of ace to nine in four suits
+  and four trumps. It is an original game: three to five couriers of a post
+  that officially does not exist, forty cards with four Horns as the trumps,
+  and a campaign of lots, each a set of orders the whole table meets or fails
+  together. A letter is delivered when its owner takes the trick it falls in;
+  a postmark sets the order (First, Last, numbered); a courier may have to lie
+  low (no tricks) or call an exact count. Whoever holds Horn IV is the
+  Postmaster, who claims first and leads. Nobody may talk about their cards;
+  each courier has one postcard a hand, a suit card shown and marked as the
+  hand's highest, lowest, only or a middle card of its suit, and about half
+  the lots change that rule (the count of the suit in place of the mark, the
+  card alone, a few for the whole table, none). A hand stops the moment the
+  lot is settled; a lost lot is dealt again. This is step one of three: the
+  rules, the bots and the measurements for circuits 1 to 3 (21 lots). The
+  table has no screens for it yet, so it is off the picker
+  (`NOT_AT_THE_TABLE_YET`); `npm run play -- new mutedHorn` plays it.
+  - *Engine.* A generic co-operative seam, no game id in core: `GameDef.coop`
+    (`CoopProtocol`: the claims a seat may make, the cards it may show, what a
+    signal says, the judge), `HandState.coop` (tasks, signals, result: all
+    public), a `briefing` phase (claims in turn, then signals), `claim` and
+    `signal` moves, the hand ended by the judge after any trick, a fifth suit
+    `horn`, `GameDef.arrangeDeck` (the dead letter at three is never a Horn)
+    and `GameDef.initialAux` / `makeMatch({ aux })` (a sitting starts on a
+    lot). Wire v15 carries the phase, the moves and `coop`; no v14 shim.
+    `determinize` treats a postcard as a fact: the card stays with its
+    sender, and the mark or the count bounds that suit in the sender's hand.
+  - *Bots* (`bots/mutedHornBot.ts`, a kit of its own): rules that read who
+    must win each trick (Tactician, and the Novice, since a partner who
+    ignores the orders loses every lot), and a search that plays each card
+    or claim out on sampled deals with those rules in every chair
+    (Forecaster 24 deals, Strategist 48).
+  - *Measured* (`bench/muted-horn.ts`, lab/muted-horn.md; bots only): tables
+    of Forecasters clear 80 % [78, 82] of 1,260 deals at three players, 69 %
+    [67, 71] of 2,100 at four and 58 % [56, 59] of 4,200 at five, from about
+    95 % on lot 1 to about 45 % on lot 21 at four. Five lots have a letter
+    fewer at five players, where they cleared under 41 %. The postcard rule,
+    on the same 2,100 deals at four: none 61 %, the card alone 67 %, the mark
+    69 %, the count 72 % (each ±2).
+  - *Budgets raised:* the bot worker 39.3 to 44.4 KB and the reference worker
+    45.3 to 51.4 (the game's def, orders and 21 lots with their text ride in
+    the registry), the main chunk 69.6 to 70.4.
+  - Tests: `tests/mutedHorn.test.ts` (the pack and deal, the briefing and the
+    lie-low rule, postcards under each rule, the judging on written-out
+    tricks, the sitting, the wire, determinization, the bots); the new game
+    also runs through the smoke, text-seat, trajectory, push-size and catalog
+    suites.
 - **The cards in play are the largest thing on the table.** Asked for: "the
   cards should be 2-4x bigger". On a 1280 × 800 window a trick card was
   79 × 111 to 94 × 130 px (by the height the seats took): the two side seats stood either side of the trick, 240 px each,

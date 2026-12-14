@@ -8,6 +8,26 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## Rules and variants
 
+- **The Muted Horn: the table.** The game plays from the text seat and in the
+  Lab only (`NOT_AT_THE_TABLE_YET` in `ui/data/gameCatalog.tsx` keeps it off
+  the picker). It needs: orders on the seat plates, the claim step, the
+  postcard (sending one, and reading the others'), the lot's brief before the
+  deal, a campaign page (lots cleared, attempts), the Beginner and Expert
+  levels in place of bot levels, and a guided first hand. A remote table
+  already carries all of it (wire v15); friends' tables need the same screens.
+- **The Muted Horn: circuits 4 to 7.** Lots 22 to 49 are written (the proposal
+  doc) and need four more order kinds: small change (win a trick with a card
+  of rank 3 or lower), sealed (an order claimed before the hands are looked
+  at), quiet horns (no Horn may win a trick until an order says so), the tail
+  (win the last trick) and blind address (a letter whose card is turned up
+  only when its suit is first led). Each is a case in `judgeOrders` and
+  `legalClaims`, and a rule for the bots.
+- **The Muted Horn: tuning.** Measured with bots only (lab/muted-horn.md). A
+  table of three clears 80 % of circuits 1 to 3 and wants a letter more on
+  the early lots; the marks and the card alone are not told apart by the
+  bots; a search bot plans for partners who play its rules. People at the
+  table are the next measurement.
+
 - **Euchre: going alone.** The one canonical rule the game still lacks. Needs
   a seat that sits out a hand (the Five Hundred misère already does this) and
   the 4-point lone march.
@@ -130,7 +150,7 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 ## Platform
 
 - **The rules text still rides in both workers.** Every game's `rulesText`
-  (about 3 KB gzipped in all) is bundled where only the Rules tab reads it;
+  (about 3 KB gzipped in all, and The Muted Horn's lots with their text about 2 KB more) is bundled where only the Rules tab reads it;
   moving it out of `GameDef` would give the worker budgets that room back.
 - **Widen the seat types honestly.** Oh Hell, Wizard and Hearts play at
   three to six, but `SeatIndex` is still typed 0–3 and `SeatTuple` as four

@@ -13,10 +13,12 @@ import type {
   AuctionPhase,
   Bid,
   BidsState,
+  BriefingPhase,
   BreakStatus,
   Card,
   CompletedTrick,
   Contract,
+  CoopState,
   HandScoreResult,
   HouseRules,
   MatchStanding,
@@ -114,8 +116,12 @@ export interface Vulnerability {
  *       `welcome` and `state`, a second `welcome` when a chair changes, and
  *       the `seating-closed` / `table-not-full` errors. A table two people
  *       share waits for `start`, which a v13 client cannot send: it reloads.
+ *   v15: The Muted Horn: a new game id; the `horn` suit; a `briefing` phase
+ *       kind; `claim` and `signal` moves; `coop` on the hand views (a
+ *       co-operative hand's tasks, signals and result, all public). A v14
+ *       client does not know the game, so it reloads.
  */
-export const WIRE_VERSION = 14 as const;
+export const WIRE_VERSION = 15 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -159,6 +165,8 @@ export type ProjectedPhase =
   | AuctionPhase
   // Euchre's trump selection is fully public too (the turned card is `trump.flippedCard`).
   | TrumpSelectionPhase
+  // A co-operative briefing (claims, then signals) is public as well.
+  | BriefingPhase
   | {
       readonly kind: 'passing';
       readonly direction: PassDirection;
@@ -190,6 +198,8 @@ export type SpectatorPhase =
   | AuctionPhase
   // Euchre's trump selection is fully public too (the turned card is `trump.flippedCard`).
   | TrumpSelectionPhase
+  // A co-operative briefing (claims, then signals) is public as well.
+  | BriefingPhase
   | {
       readonly kind: 'passing';
       readonly direction: PassDirection;
@@ -282,6 +292,8 @@ export interface PlayerView {
   readonly passesToMe?: readonly IncomingPass[];
   /** What every seat laid down before the first lead (Pinochle's meld, wire v13); public. */
   readonly melds?: SeatTuple<MeldShow>;
+  /** A co-operative hand's tasks, signals and result (The Muted Horn, wire v15); public. */
+  readonly coop?: CoopState;
 
   readonly phase: ProjectedPhase;
 }
@@ -319,6 +331,8 @@ export interface SpectatorView {
   readonly standing?: MatchStanding;
   /** What every seat laid down before the first lead (Pinochle's meld, wire v13); public. */
   readonly melds?: SeatTuple<MeldShow>;
+  /** A co-operative hand's tasks, signals and result (The Muted Horn, wire v15); public. */
+  readonly coop?: CoopState;
   /** Bid-by-discard: whose bids are still secret; `bids` and `discards` are null for those seats. */
   readonly hiddenBids?: SeatTuple<boolean>;
   readonly discards?: SeatTuple<readonly Card[] | null>;

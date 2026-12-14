@@ -33,7 +33,7 @@ import { tricksWon } from '../modules/scoring.js';
 import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { terminalReward } from './reward.js';
-import { misereCard, prepareBotKits, searchDiscard } from './botKits.js';
+import { misereCard, ordersPlay, ordersPostcard, ordersTake, prepareBotKits, searchDiscard } from './botKits.js';
 import { tempoLead, type LeadReading } from './tempo.js';
 import { moonThreshold, shooterCard, shooterPass } from './moon.js';
 import { avoidancePenalty, tacticianBid, tacticianCall, tacticianPass, tacticianPlayoutCard, tacticianStandingCard, tacticianTrumpCall } from './tactician.js';
@@ -108,6 +108,9 @@ function clears(diffs: readonly number[], z: number): boolean {
   return mean > 0 && mean > z * se;
 }
 
+/** Deals each choice is played out on in a co-operative game. */
+const COOP_SAMPLES = 24;
+
 // ─── Card choice ────────────────────────────────────────────────────────────
 
 function forecasterChooseCard(ctx: BotContext): Card {
@@ -115,6 +118,8 @@ function forecasterChooseCard(ctx: BotContext): Card {
   const legal = def.legalMoves(state, seat);
   if (legal.length === 0) throw new Error('forecaster: no legal moves');
   if (legal.length === 1) return legal[0]!;
+  // A co-operative game: its own search, with its orders' rules in every chair (bots/mutedHornBot.ts).
+  if (def.coop) return ordersPlay(ctx, legal, COOP_SAMPLES);
   // A rule the play-outs cannot judge (stopping a moon) is not searched.
   const standing = tacticianStandingCard(ctx);
   if (standing && legal.some((c) => c.id === standing.id)) return standing;
@@ -466,5 +471,7 @@ export const forecasterBot: BotStrategy = {
   chooseDiscard: (ctx) => searchDiscard(ctx, { candidates: 8, samples: 16 }, tacticianPlay(ctx.def)),
   chooseCall: forecasterChooseCall,
   chooseTrumpCall: tacticianTrumpCall,
+  chooseClaim: (ctx) => ordersTake(ctx, COOP_SAMPLES),
+  chooseSignal: ordersPostcard,
   prepare: prepareBotKits,
 };

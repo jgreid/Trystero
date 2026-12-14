@@ -47,7 +47,7 @@ import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { moonCard, moonDefenceCard } from './moon.js';
 import { prizeKeepers, prizePass, prizePlay } from './prize.js';
 import { penaltyAvoidanceCard, penaltyAvoidancePass } from './penaltyAvoidance.js';
-import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, misereCard, pinochleCall, pinochleCard, pinochlePass, pinochleTrumpCall, pitchCall, pitchCard, prepareBotKits } from './botKits.js';
+import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, misereCard, ordersPlay, ordersPostcard, ordersTake, pinochleCall, pinochleCard, pinochlePass, pinochleTrumpCall, pitchCall, pitchCard, prepareBotKits } from './botKits.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { partnershipStatus } from './partnership.js';
 import { determineWinner, wouldWin } from '../modules/trickWinner.js';
@@ -320,6 +320,8 @@ function heuristicCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_OPTIONS
   const legal = def.legalMoves(state, seat);
   if (legal.length === 0) throw new Error('tactician: no legal moves');
   if (legal.length === 1) return legal[0]!;
+  // A co-operative game is played to its orders, by its kit.
+  if (def.coop) return ordersPlay(ctx, legal);
   const mem = computeTableMemory(state, rankingOf(def, state));
   switch (def.botHints.tacticianStyle) {
     case 'suitPointsSecond':
@@ -671,6 +673,8 @@ export function makeTactician(opts: TacticianOptions): BotStrategy {
     chooseDiscard: heuristicDiscard,
     chooseCall: tacticianCall,
     chooseTrumpCall: tacticianTrumpCall,
+    chooseClaim: (ctx) => ordersTake(ctx),
+    chooseSignal: ordersPostcard,
     prepare: prepareBotKits,
   };
 }

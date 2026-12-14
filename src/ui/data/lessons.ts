@@ -190,6 +190,15 @@ export const LESSONS: Readonly<Record<GameId, Lesson>> = {
     },
     scoring: 'Make the bid and score every trick past six. Miss and lose the bid. First side to 7.',
   },
+  mutedHorn: {
+    aim: 'tricks',
+    goal: 'Everyone at the table is on the same side. The lot sets orders, and the table clears it only if every order is met.',
+    at: {
+      briefing: 'Take the order your hand can carry: a letter is delivered when its owner wins the trick it falls in.',
+      playing: `${FOLLOW} A Horn beats any suit card, and a higher Horn beats a lower one.`,
+    },
+    scoring: 'The lot is cleared when every order is met, and lost the moment one fails.',
+  },
   pinochle: {
     aim: 'tricks',
     goal: 'You and North are partners. Points come twice: from the combinations you show (meld) and from aces, tens and kings taken in tricks.',

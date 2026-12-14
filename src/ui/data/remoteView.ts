@@ -118,6 +118,9 @@ export function remoteActionState(
       const ours = controller === seat;
       return { isOurTurn: ours, isBidding: false, isAuction: false, isTrumpSelection: false, isPassing: false, isPlaying: ours };
     }
+    case 'briefing':
+      // The claim and postcard step has no widget yet: the turn is ours, nothing is offered.
+      return { ...NO_ACTION, isOurTurn: phase.toAct === seat };
     case 'scoring':
       return NO_ACTION;
   }

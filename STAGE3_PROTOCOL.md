@@ -86,7 +86,7 @@ rooms for local `wrangler dev`; a deployment never sets it.
 
 ## Versioning
 
-`WIRE_VERSION = 14`. Both parties exchange it in the first message of a
+`WIRE_VERSION = 15`. Both parties exchange it in the first message of a
 session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
 `ServerWelcome`). Mismatch → the server answers `error wire-version-mismatch`
 (both `WsServer` and the Worker, which then closes `1003`), and the browser
@@ -194,6 +194,14 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   Also in v14, tables of three to six: a room may be created at another
   size (`seats`, below), where a seat index runs to 5 and the per-seat
   tuples are as long as the table.
+- **v15** — co-operative play (The Muted Horn): the `mutedHorn` game id; a
+  fifth suit, `horn`; a hand phase `briefing` (`step` `claim` or `signal`,
+  `toAct`, `left`); two moves, `claim` (`seat`, `task`, optional `value`) and
+  `signal` (`seat`, `card` or `null` to hold it; also legal on the seat's own
+  turn in `playing`); and `coop` on both views: the tasks and their owners,
+  the signals sent, signals left, cards set aside, the result. All of `coop`
+  is public; hands are projected as before. No v14 → v15 shim: a v14 client
+  does not know the phase, so it reloads.
 
 ## Schema validation
 
