@@ -9,6 +9,18 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+- **The tests' coverage budgets take effect.** 4.4.2 made every fixed test
+  budget four times as long under coverage, and the coverage job on main
+  still failed on the same test at the same 60 s: `budget()` looked for
+  `--coverage` in `process.argv`, and a test runs in a worker whose argv does
+  not carry it (so `botStrength`'s factor in 4.4.1 never applied either).
+  `vitest.config.ts`, which runs in the main process and does see the flag,
+  now sets `TRYSTERO_COVERAGE=1`, and `budget()` reads that. Checked with a
+  probe test: `budget(1)` is 4 under `vitest run --coverage` and 1 without,
+  where `process.argv.includes('--coverage')` is false in both.
+
 ## 4.4.2 — 2026-12-15
 
 The daily dispatch, a lot of The Muted Horn a day; its bots and lots after a review from the other side of the
