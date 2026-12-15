@@ -47,14 +47,12 @@ export function Slip({ children }: { readonly children: ReactNode }) {
       slip.style.left = '';
       slip.style.right = '';
       delete slip.dataset.in;
-      if (typeof matchMedia === 'function' && matchMedia('(orientation: landscape) and (max-height: 519.98px)').matches) return;
+      if (typeof matchMedia !== 'function' || matchMedia('(orientation: landscape) and (max-height: 519.98px)').matches) return;
       const felt = document.querySelector('.t-felt')?.getBoundingClientRect();
-      const bar = document.querySelector('.t-goal-bar')?.getBoundingClientRect();
       if (!felt || felt.width === 0) return;
       // What must stay readable: the trick's cards and their labels, the goal bar, and the words and figures in a seat (not its empty corners).
       const said = [...document.querySelectorAll<HTMLElement>('.t-felt .t-pod *')].filter((e) => e.childElementCount === 0 && (e.textContent ?? '').trim() !== '');
-      const taken = [...document.querySelectorAll('.t-felt-trick [data-pos], .t-felt-trick [data-pos] > div'), ...said].map((e) => e.getBoundingClientRect());
-      if (bar) taken.push(bar);
+      const taken = [...document.querySelectorAll('.t-felt-trick [data-pos], .t-felt-trick [data-pos] > div, .t-goal-bar'), ...said].map((e) => e.getBoundingClientRect());
       const hits = (): boolean => taken.some((r) => meet(slip.getBoundingClientRect(), r));
       if (!hits()) return;
       const at = slip.getBoundingClientRect();
@@ -65,12 +63,18 @@ export function Slip({ children }: { readonly children: ReactNode }) {
       if (!hits()) return;
       slip.style.left = '';
       slip.style.right = '';
-      // Neither corner is free. Over an open picker the dock's own corner is; over the trick the slip keeps its standing place.
+      // Neither corner is free. Over an open picker the dock's own corner is. Over the trick, a phone gives the slip
+      // a place in the dock's own first line (and keeps it there, so the hand does not move up and down as cards land);
+      // a wider table keeps the slip's standing place.
       if (dock.querySelector(':scope > .t-dock-tray') !== null) slip.dataset.in = '';
+      else if (matchMedia('(max-width: 767.98px)').matches) slip.dataset.row = '';
     };
-    place();
+    const replace = (): void => {
+      if (slip.dataset.row === undefined) place();
+    };
+    replace();
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(place);
+    const ro = new ResizeObserver(replace);
     ro.observe(dock);
     return () => ro.disconnect();
   }, []);

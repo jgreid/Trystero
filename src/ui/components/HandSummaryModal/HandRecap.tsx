@@ -40,6 +40,12 @@ export function HandRecap({
   const contract = hand.contract ?? null;
   // Rook: the five the bidder laid away, where this screen was sent them (card backs otherwise).
   const nestCards = (hand.kitty ?? []).filter((c) => !c.id.startsWith('__placeholder'));
+  // The width the three columns ask for, in ems of the hands' type (the widest hand of each column, and the two
+  // gaps): beside the score the type is set from it, so a deal of long suits (Pinochle's twenty cards) is a
+  // size down and never over its neighbour, and a deal of short ones is as large as the sheet's figures.
+  const columns: readonly (readonly number[])[] =
+    players === 3 ? [[1], [0], [2]] : players === 4 ? [[1], [2, 0], [3]] : players === 5 ? [[2, 1], [0], [3, 4]] : [[2, 1], [3, 0], [4, 5]];
+  const ems = columns.reduce((sum, col) => sum + Math.max(...col.map((o) => handEms(hands[at(o)] ?? [], playerNames[at(o)] ?? ''))), 2.6);
   const seat = (s: SeatIndex, area: string) => (
     <div style={{ gridArea: area }} className="min-w-0">
       <SeatHand cards={hands[s]} name={playerNames[s]} role={roleOf(contract, s, declarerWord)} laidAside={hand.discards?.[s] ?? (nest && contract?.declarer === s ? nestCards : null)} asideWord={hand.discards ? 'bid with' : 'laid away'} tenHigh={hand.melds !== undefined} />
@@ -55,8 +61,9 @@ export function HandRecap({
       <div
         role="group"
         aria-label={`All ${['three', 'four', 'five', 'six'][players - 3]} hands as dealt`}
-        className={`${players === 4 ? 't-sum-compass ' : ''}t-deal-hands mt-2 grid`}
+        className={`${players === 4 ? 't-sum-compass ' : players === 3 ? 't-sum-tri ' : ''}t-deal-hands mt-2 grid`}
         style={{
+          ['--t-deal-ems' as string]: ems.toFixed(1),
           // Each column as wide as its hands: a long name or a long suit keeps its line, and the spare width goes between the columns.
           gridTemplateColumns: 'repeat(3, minmax(0, auto))',
           justifyContent: 'space-between',
@@ -75,6 +82,13 @@ export function HandRecap({
       </div>
     </details>
   );
+}
+
+/** A hand's width in ems, near enough: its longest suit (a pip, then ranks a space apart) or its name. */
+function handEms(cards: readonly Card[], name: string): number {
+  const bySuit = new Map<Suit, number>();
+  for (const c of cards) bySuit.set(c.suit, (bySuit.get(c.suit) ?? 0) + rankLabel(c).length * 0.68 + 0.3);
+  return Math.max(name.length * 0.68, 1.4 + Math.max(0, ...bySuit.values()));
 }
 
 function roleOf(contract: Contract | null, s: SeatIndex, declarerWord: string): string | null {

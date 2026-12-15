@@ -337,7 +337,8 @@ page.
 
 ```sh
 npm run check             # everything "before pushing" asks: typecheck, worker typecheck, lint,
-                          # test:fast, ui:build and bundle:check (~1 min; CI also runs the slow project)
+                          # provenance:check, test:fast, ui:build and bundle:check (~1 min; CI also runs the
+                          # slow project)
 npm run typecheck         # TypeScript 7 native tsc --noEmit (engine, UI, and e2e + root configs)
 npm run worker:typecheck  # same, for the Cloudflare Worker project
 npm run lint              # eslint src tests bench bin e2e worker/src and the root configs
@@ -389,6 +390,8 @@ npm run wsdemo -- whist --spectate   # add a read-only spectator client
 npm run dev            # Vite dev server for the React UI (http://localhost:5173)
 npm run ui:build       # Production bundle into dist/
 npm run bundle:check   # Gate dist/assets against per-pattern gzipped size budgets
+npm run provenance:check   # Dependency licences; every shipped package, asset and web font credited in
+                       # THIRD_PARTY_NOTICES.md (CI's `screen` job also scans every commit for secrets)
 npm run ui:preview     # Serve the production bundle on http://localhost:4173
 npm run worker:dev     # `wrangler dev` with DEV_MODE=1 (any origin, ad-hoc rooms), http://127.0.0.1:8787
 npm run worker:deploy  # `wrangler deploy` by hand (one-time `wrangler login`; pass the `--var`s, see docs/RUNBOOK.md); CI deploys `main` to staging and `v*` tags to production

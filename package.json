@@ -1,6 +1,6 @@
 {
   "name": "trystero",
-  "version": "4.4.0",
+  "version": "4.4.1",
   "description": "A platform for trick-taking card games. TypeScript engine, Vite/React UI, server-authoritative wire protocol, Cloudflare Workers + Durable Objects reference deployment.",
   "type": "module",
   "private": true,
@@ -27,10 +27,11 @@
     "ui:build": "vite build",
     "ui:preview": "vite preview",
     "bundle:check": "tsx bin/check-bundle-size.ts",
+    "provenance:check": "node bin/check-provenance.ts",
     "worker:dev": "npm --prefix worker run dev",
     "worker:deploy": "npm --prefix worker run deploy",
     "worker:typecheck": "npm --prefix worker run typecheck",
-    "check": "npm run typecheck && npm run worker:typecheck && npm run lint && npm run test:fast && npm run ui:build && npm run bundle:check",
+    "check": "npm run typecheck && npm run worker:typecheck && npm run lint && npm run provenance:check && npm run test:fast && npm run ui:build && npm run bundle:check",
     "arena": "tsx bin/arena.ts",
     "play": "tsx bin/play.ts"
   },

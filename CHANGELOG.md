@@ -42,6 +42,103 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     `tests/mutedHornSolver.test.ts` replays its lines on the engine and checks
     its verdicts against an exhaustive search on the engine's reducer.
 
+## 4.4.1 — 2026-12-15
+
+- **Secret and provenance screening, now that the repository is public.**
+  Asked for: "implement whatever secret and copyright screening are best
+  practices".
+  - **Secrets.** A `screen` job in CI runs gitleaks over every commit on every
+    branch and tag, on each pull request and push (`.gitleaks.toml`; built at
+    a pinned version from the Go module proxy and cached, so no third-party
+    action runs). The whole history, all branches and every pull request's
+    head were scanned before it went in: 399 commits with a diff, no secret
+    (the two matches were RFC 6455's sample WebSocket key in the runbook,
+    now allowlisted). `.pre-commit-config.yaml` offers the same scan before a
+    commit; `SECURITY.md` lists what guards the repository and what to do,
+    in order, if a secret is ever committed.
+  - **Licences and credits.** `npm run provenance:check`
+    (`bin/check-provenance.ts`, part of `npm run check` and of the `screen`
+    job) reads both lockfiles and fails on a dependency whose licence we
+    cannot ship (shipped code must be permissive; a build tool may also be
+    MPL or LGPL), on a shipped package, image, sound or font file that
+    `THIRD_PARTY_NOTICES.md` does not name, and on a Google Fonts family it
+    does not credit. Its first run found the notices three looks behind:
+    seven of the ten web fonts were not credited.
+  - **Notices.** `THIRD_PARTY_NOTICES.md` now lists all ten fonts, the icon
+    files and the synthesised sounds, says what The Muted Horn does and does
+    not owe to The Crew, that only names are borrowed from Pynchon, and whom
+    to tell if something here is yours. `CONTRIBUTING.md` says what a new
+    game, asset or dependency owes it.
+  - Tests: `tests/checkProvenance.test.ts` (the licence rules, SPDX `OR` /
+    `AND`, uncredited assets and fonts, and this repository's own lockfiles).
+
+- **The hand summary's two halves are in proportion: the deal a compass three hands tall, the sheet a size
+  down.** From play, over a Hearts summary in New York: "the whole hand use of space is quite poor,
+  especially with the huge font in the panel to the left". Beside the score the four hands stood two tall in
+  17 px type at the top of a column whose lower half was empty, next to names of 24 px and totals of 35.
+  The two columns now share the width nearly evenly (1.12 to 1); the deal is partner over, you under and the
+  others at the sides, filling the column's height, in type as large as the width and the window allow
+  (`HandRecap` gives the columns' width in ems, so Pinochle's twenty-card hands are a size down and never over
+  their neighbour); three at a table are two over and you under. The sheet's type is a size down (a name
+  1.15 rem, a figure 1.22, a total 1.5; lines 2.75 rem), and a long line under a name (Rook's "took 110 of the
+  85 bid, the nest with the last trick") turns under it: on one line it pushed the score over the hands. A
+  short window (under 780 px) keeps the compass two hands tall. Measured without scrolling at 1280 × 800,
+  1366 × 650, 1024 × 768, 1440 × 900 and 1080p in Hearts, Spades, Bridge, Pinochle and Rook. Tests: one in
+  `e2e/mobile.spec.ts` (the compass's four places, the deal's type beside the sheet's, no scroll). The dotted
+  rule under a seat's name moved from the element to `play.css`: the main chunk stood 12 bytes under its
+  budget on main, and a change of chunk names alone took it over.
+- **A card in play lies toward the seat that played it.** Asked for on New
+  York's Hearts: "E-W cards in the middle of the table with N a little higher
+  and S (me) an equal amount slightly lower ... more natural to the eye in
+  terms of associating the player with their card". The row of cards under
+  the seats keeps its order (west, the far seats, your own, east); the far
+  seats' cards now stand a quarter of a card up, your own the same step down,
+  and west's and east's on the line between (38 px each way at 1280 × 800;
+  before, only your own card was set low). At a table of three the two rows
+  in use stand in the middle. `play.css` (`--drop`); `e2e/mobile.spec.ts`
+  asserts the three levels and the equal steps at 1280 × 800 and 820 × 1180
+  in three looks.
+
+Three things the 4.4.0 play-through listed as left, done after the tag:
+
+- **The deploy's own bundle check passes again, and CI measures what the
+  deploy measures.** The 4.4.1 merge failed the Deploy workflow's "Build the
+  UI for staging" step: built with the lobby address and the report button
+  compiled in, the main chunk was 74.74 KB against a 74.7 KB budget, while
+  CI's build (without them) had measured 74.69 and passed. Staging stayed on
+  4.4.0. Take back no longer watches the trick for cards landing (it moves
+  only when it appears or the dock changes size, as its own note says it
+  should, so it is never moved from under a finger), which brings the chunk
+  to 74.66 KB as deployed; and CI's build step now sets `VITE_LOBBY_URL` and
+  `VITE_REPORT_TO` as `deploy.yml` does.
+- **Bot-strength tests keep their budgets under coverage.** The coverage job
+  timed out on "euchre: a Forecaster pair beats a Tactician pair" (136 s
+  against a fixed 120 s; v8 instrumentation about doubles the run). The
+  file's wall-clock budgets now double under `--coverage`, as the config's
+  own do (`BUDGET_SCALE`).
+
+- **The cards just picked up are marked.** After taking Rook's nest, Skat's
+  skat or the kitty in Five Hundred and Bid Whist, the bidder chose what to
+  lay away from one sorted hand with no way to tell the new cards from the
+  dealt ones. Each new card carries a "new" tag in the discard tray until it
+  is laid away or the discards are done (`TrumpPicker`: the pick-up puts the
+  cards last in the hand, noted before the first discard;
+  `tests/ui/rook.test.tsx`).
+- **Skat's summary is on one screen on a laptop and a desktop.** Its three
+  lines of working pushed the trick chart 40 to 80 px under the fold at
+  1280 × 800 and 1920 × 1080: the sheet's rows, the gaps and the chart give
+  way for them (`summary.css`, Skat only). Skat's game name, bids and
+  figures, and The Muted Horn's "exactly N" buttons, are set in the
+  table's own face, not the monospace the 4.3 audit removed everywhere
+  else. "3 laid away" in Skat's goal bar is "3 points laid away".
+- **The Muted Horn on small phones and at five couriers.** The goal bar's
+  "0 of 3 orders met" is left to the pips beside it on a phone, so the
+  lot's name has the line. Where neither corner of the felt is free (five
+  couriers, or a 320 px window), Take back takes the dock's first line,
+  beside "Send your postcard", and stays there for the hand so the cards do
+  not move as a trick fills. Under a picker on a 320 px phone the
+  heading starts below the slip (it was squeezed to a word a line).
+
 ## 4.4.0 — 2026-12-14
 
 Three new games and a table drawn around the cards. Rook (Kentucky Discard),

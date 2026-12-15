@@ -74,6 +74,12 @@ jobs:
         run: npm run test:fast
 
       - name: Production build
+        # Built as a deployment builds it (deploy.yml): the lobby address and the report button are compiled in,
+        # and they add to the main chunk. Without them a chunk 0.04 KB under its budget here was over it at the
+        # deploy (4.4.1, 2026-12-15), which then failed after the merge.
+        env:
+          VITE_LOBBY_URL: https://trystero-staging.example.workers.dev
+          VITE_REPORT_TO: host
         run: npm run ui:build
 
       - name: Bundle size budget
@@ -152,6 +158,47 @@ jobs:
         if: always()
         working-directory: worker
         run: npm audit --audit-level=high
+
+  screen:
+    # Secrets and provenance, in about half a minute and without `npm ci`.
+    # GitHub's own secret scanning and push protection (repository settings)
+    # are the first line; this is the one that travels with the repository
+    # and also reads forks' pull requests.
+    #  - gitleaks over every commit on every branch and tag, rules in
+    #    .gitleaks.toml. Built from the Go module proxy at a pinned version
+    #    (the checksum database verifies it) and cached, so no third-party
+    #    action runs here; the first run after a version bump takes a minute
+    #    or two longer. Bump GITLEAKS_VERSION and .pre-commit-config.yaml
+    #    together: Dependabot does not see either.
+    #  - bin/check-provenance.ts: dependency licences in both lockfiles, and
+    #    that every shipped package, asset and web font is credited in
+    #    THIRD_PARTY_NOTICES.md.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: v8.30.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The whole history: a secret removed in a later commit is still public.
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Licences, assets and fonts are accounted for
+        run: node bin/check-provenance.ts
+      - name: Cache gitleaks
+        id: gitleaks-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/go/bin/gitleaks
+          key: gitleaks-${{ runner.os }}-${{ env.GITLEAKS_VERSION }}
+      - name: Build gitleaks
+        if: steps.gitleaks-cache.outputs.cache-hit != 'true'
+        run: go install "github.com/zricethezav/gitleaks/v8@${GITLEAKS_VERSION}"
+      - name: Secret scan (every commit)
+        run: ~/go/bin/gitleaks git --redact --no-banner --log-opts="--all" .
 
   bench-smoke:
     # Advisory on every PR/push: runs the empirical-ladder bench at N=100
