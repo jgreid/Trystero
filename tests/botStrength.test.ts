@@ -41,6 +41,9 @@ import {
 } from '../src/games/index.js';
 import { scoreLeadShare, teamWinShare, winShare } from './fixtures.js';
 
+// v8 instrumentation about doubles these runs: the budgets below scale with it, as vitest.config.ts's do.
+const SCALE = process.argv.includes('--coverage') ? 2 : 1;
+
 describe('bot strength: Tactician beats Random in every game', () => {
   const MATCHES = 30;
   // The terminating games use match-win share against the 0.25 four-bot
@@ -63,7 +66,7 @@ describe('bot strength: Tactician beats Random in every game', () => {
     const share = winShare(def, tacticianBot, randomBot, MATCHES, seed);
     console.log(`  ${id}: Tactician win share = ${(share * 100).toFixed(1)}%`);
     expect(share).toBeGreaterThan(minWinShare);
-  }, 60_000);
+  }, 60_000 * SCALE);
 
   // Wizard's first-to-200 target is rarely reached — its miss penalty (−10 per
   // trick off) drives every seat negative, so most matches hit the hand cap
@@ -77,7 +80,7 @@ describe('bot strength: Tactician beats Random in every game', () => {
     console.log(`  wizard: Tactician score-lead share = ${(share * 100).toFixed(1)}% (${decided}/${MATCHES} matches reached target)`);
     // Far above the 0.25 baseline; Tactician dominates on cumulative score.
     expect(share).toBeGreaterThan(0.6);
-  }, 60_000);
+  }, 60_000 * SCALE);
 });
 
 describe('bot strength: the two games the ladder used to miss (2026-12-04)', () => {
@@ -94,13 +97,13 @@ describe('bot strength: the two games the ladder used to miss (2026-12-04)', () 
     const share = winShare(diminishingWhist, tacticianBot, randomBot, 30, 17);
     console.log(`  diminishingWhist: Tactician win share = ${(share * 100).toFixed(1)}%`);
     expect(share).toBeGreaterThan(0.35);
-  }, 60_000);
+  }, 60_000 * SCALE);
 
   it('euchre: a Tactician pair beats a Random pair', () => {
     const share = teamWinShare(euchre, tacticianBot, randomBot, 30, 17);
     console.log(`  euchre: Tactician pair win share vs Random pair = ${(share * 100).toFixed(1)}%`);
     expect(share).toBeGreaterThan(0.8);
-  }, 60_000);
+  }, 60_000 * SCALE);
 });
 
 describe('bot strength: the partner-aware Spades Tactician (ROADMAP 5)', () => {
@@ -114,7 +117,7 @@ describe('bot strength: the partner-aware Spades Tactician (ROADMAP 5)', () => {
     const share = teamWinShare(spades, tacticianBot, randomBot, 30, 23);
     console.log(`  spades: Tactician pair win share vs Random pair = ${(share * 100).toFixed(1)}%`);
     expect(share).toBeGreaterThan(0.8);
-  }, 120_000);
+  }, 120_000 * SCALE);
 
   it('spades: the partner-aware pair beats the pre-ROADMAP-5 pair, either way round the table', () => {
     const legacy = makeTactician({ partnerAware: false });
@@ -123,7 +126,7 @@ describe('bot strength: the partner-aware Spades Tactician (ROADMAP 5)', () => {
     const combined = (asNorthSouth + asEastWest) / 2;
     console.log(`  spades: partner-aware pair vs legacy pair = ${(asNorthSouth * 100).toFixed(1)}% (N-S), ${(asEastWest * 100).toFixed(1)}% (E-W), ${(combined * 100).toFixed(1)}% combined`);
     expect(combined).toBeGreaterThan(0.58);
-  }, 180_000);
+  }, 180_000 * SCALE);
 });
 
 describe('bot strength: Saboteur is the floor (vs Tactician opponents)', () => {
@@ -143,7 +146,7 @@ describe('bot strength: Saboteur is the floor (vs Tactician opponents)', () => {
     const share = winShare(def, saboteurBot, tacticianBot, MATCHES, 23);
     console.log(`  ${id}: Saboteur win share vs Tactician = ${(share * 100).toFixed(1)}%`);
     expect(share).toBeLessThan(MAX_WIN_SHARE);
-  }, 60_000);
+  }, 60_000 * SCALE);
 });
 
 describe('bot strength: Forecaster beats Random (validates MC infrastructure)', () => {
@@ -165,7 +168,7 @@ describe('bot strength: Forecaster beats Random (validates MC infrastructure)', 
     const share = winShare(cutthroatWhist, forecasterBot, randomBot, MATCHES, 29);
     console.log(`  cutthroatWhist: Forecaster win share = ${(share * 100).toFixed(1)}% over ${MATCHES} matches`);
     expect(share).toBeGreaterThanOrEqual(MIN_WIN_SHARE);
-  }, 120_000);
+  }, 120_000 * SCALE);
 });
 
 describe('bot strength: the expert beats the standard bot (4.0)', () => {
@@ -181,5 +184,5 @@ describe('bot strength: the expert beats the standard bot (4.0)', () => {
     const combined = (asNorthSouth + asEastWest) / 2;
     console.log(`  euchre: Forecaster pair vs Tactician pair = ${(asNorthSouth * 100).toFixed(1)}% (N-S), ${(asEastWest * 100).toFixed(1)}% (E-W)`);
     expect(combined).toBeGreaterThan(0.56);
-  }, 120_000);
+  }, 120_000 * SCALE);
 });

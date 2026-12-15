@@ -49,12 +49,10 @@ export function Slip({ children }: { readonly children: ReactNode }) {
       delete slip.dataset.in;
       if (typeof matchMedia !== 'function' || matchMedia('(orientation: landscape) and (max-height: 519.98px)').matches) return;
       const felt = document.querySelector('.t-felt')?.getBoundingClientRect();
-      const bar = document.querySelector('.t-goal-bar')?.getBoundingClientRect();
       if (!felt || felt.width === 0) return;
       // What must stay readable: the trick's cards and their labels, the goal bar, and the words and figures in a seat (not its empty corners).
       const said = [...document.querySelectorAll<HTMLElement>('.t-felt .t-pod *')].filter((e) => e.childElementCount === 0 && (e.textContent ?? '').trim() !== '');
-      const taken = [...document.querySelectorAll('.t-felt-trick [data-pos], .t-felt-trick [data-pos] > div'), ...said].map((e) => e.getBoundingClientRect());
-      if (bar) taken.push(bar);
+      const taken = [...document.querySelectorAll('.t-felt-trick [data-pos], .t-felt-trick [data-pos] > div, .t-goal-bar'), ...said].map((e) => e.getBoundingClientRect());
       const hits = (): boolean => taken.some((r) => meet(slip.getBoundingClientRect(), r));
       if (!hits()) return;
       const at = slip.getBoundingClientRect();
@@ -78,14 +76,7 @@ export function Slip({ children }: { readonly children: ReactNode }) {
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(replace);
     ro.observe(dock);
-    // The trick fills a card at a time, and the dock does not change size for it.
-    const trick = document.querySelector('.t-felt-trick');
-    const mo = new MutationObserver(replace);
-    if (trick) mo.observe(trick, { childList: true, subtree: true });
-    return () => {
-      ro.disconnect();
-      mo.disconnect();
-    };
+    return () => ro.disconnect();
   }, []);
   return (
     <div ref={ref} className={TAKE_BACK_SLIP}>
