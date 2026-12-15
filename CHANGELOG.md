@@ -9,8 +9,20 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 4.4.2 — 2026-12-15
 
+The daily dispatch, a lot of The Muted Horn a day; its bots and lots after a review from the other side of the
+table, and the coverage job green on main again.
+
+- **A test's time budget is four times as long under coverage, in one place.**
+  The coverage job (pushes to main only) went red again on the merge of the
+  Muted Horn review: "the rules clear the first circuit far more often than
+  chance" took 113 s instrumented on the CI runner against a fixed 60 s (23 s
+  plain). It is the second of its kind in a day (Euchre's pairs, 4.4.1), so
+  every fixed budget in the engine's tests now goes through `budget()` in
+  `tests/fixtures.ts`, which multiplies it by four under `--coverage`
+  (`botStrength`'s own factor of two is gone). No assertion changes: a budget
+  catches a hang, it does not time the code.
 - **The daily dispatch: one lot of The Muted Horn a day** (`?daily=horn`,
   "Today's Muted Horn lot" on the home screen, beside the Bridge board). The
   same lot, cards and orders for everyone, at a table of four with three

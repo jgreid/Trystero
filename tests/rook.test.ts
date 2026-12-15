@@ -40,6 +40,7 @@ import { playMatch } from '../src/sim/runner.js';
 import { parseClientMessage } from '../src/wire/schema.js';
 import { projectForSpectator, projectHandFor } from '../src/wire/view.js';
 import { reconstructStateFromPlayerView } from '../src/wire/reconstruct.js';
+import { budget } from './fixtures.js';
 
 const c = (suit: StandardSuit, rank: number): Card => ({ suit, rank, id: `${suit}-${rank}` });
 const BIRD: Card = { suit: 'joker', rank: 15, id: 'joker-1' };
@@ -317,7 +318,7 @@ describe('the match', () => {
   it('the Forecaster plays a whole match with legal moves', () => {
     const run = playMatch(rook, [forecasterBot, tacticianBot, forecasterBot, tacticianBot], 5, { targetScore: 200 });
     expect(run.decided).toBe(true);
-  }, 120_000);
+  }, budget(120_000));
 });
 
 describe('the bots', () => {

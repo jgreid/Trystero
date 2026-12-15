@@ -21,7 +21,7 @@
 import { describe, expect, it } from 'vitest';
 import { forecasterBot, randomBot } from '../src/bots/index.js';
 import { bridge } from '../src/games/index.js';
-import { playHand } from './fixtures.js';
+import { budget, playHand } from './fixtures.js';
 
 describe('bridge bot strength: Forecaster outscores Random head-to-head', () => {
   it('the Forecaster partnership (0,2) accumulates more than Random (1,3) over many boards', () => {
@@ -51,5 +51,5 @@ describe('bridge bot strength: Forecaster outscores Random head-to-head', () => 
     expect(forecasterTotal).toBeGreaterThanOrEqual(1.2 * randomTotal);
     // And board by board: at least 5 of every 6 boards (observed 24/24).
     expect(forecasterBoards).toBeGreaterThanOrEqual(Math.ceil((5 / 6) * HANDS));
-  }, 60_000); // ~6 s locally; 60 s is ≥ 9×.
+  }, budget(60_000)); // ~6 s locally; 60 s is ≥ 9×.
 });

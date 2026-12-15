@@ -22,7 +22,7 @@ import { tacticianPlayoutCard } from '../src/bots/tactician.js';
 import { misereBeatable, misereBeatableAfter, type MiserePosition } from '../src/bots/misereSolver.js';
 import { misereBeatableFrom, misereDeclarerCard, misereDefenceCard, miserePosition } from '../src/bots/misereDefence.js';
 import { misereDangerCount } from '../src/bots/fiveHundredBidder.js';
-import { card } from './fixtures.js';
+import { budget, card } from './fixtures.js';
 
 /** Ranks as a bitmask. */
 const m = (...ranks: number[]): number => ranks.reduce((a, r) => a | (1 << r), 0);
@@ -173,7 +173,7 @@ describe('misère defence', () => {
       expect(solved).toBeGreaterThanOrEqual(rule);
       if (open) expect(solved).toBeGreaterThan(rule);
     }
-  }, 240_000); // ~30 s locally, ~60 s and more under coverage
+  }, budget(240_000)); // ~30 s locally, ~60 s and more under coverage
 });
 
 describe('misère declarer', () => {
@@ -203,5 +203,5 @@ describe('misère declarer', () => {
     const rule = seeds.filter((seed) => !beaten(seed, false, true, true)).length;
     const solved = seeds.filter((seed) => !beaten(seed, false, true)).length;
     expect(solved).toBeGreaterThan(rule);
-  }, 600_000);
+  }, budget(600_000));
 });
