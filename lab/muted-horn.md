@@ -441,3 +441,13 @@ Forecasters before it. `--verify` solves each pick with the hands open: 735
 have a clearing line, one (2028-04-25, lot 8) was not settled in two million
 nodes, and the bots cleared it. How often a person clears the day's deal
 with three Forecasters is not measured.
+
+**Recorded again on 2026-12-15 for the second layout.** The lots a date
+draws from changed (and with them every deal's orders), so the whole record
+was played again from 2026-12-14 with the same ask a weekday and the bots as
+they are now: the picked deals of 736 dates were cleared 4,434 times of 5,888
+(75 %), and 600 dates kept their first deal. `--verify`: 733 have a clearing
+line, none is without one, three were not settled in two million nodes
+(2027-05-30, 2027-11-11, 2028-01-03). The dates already played before this
+shipped keep their stored results, which carry the lot's name as it was; a
+table part-way through its tries on the day of the release meets a new deal.

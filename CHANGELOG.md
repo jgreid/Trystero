@@ -68,6 +68,12 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     `tests/mutedHornSolver.test.ts` now picks one lot for every kind of order
     in the campaign, so the solver's copy of a new rule is held to the
     engine's as soon as a lot uses it. The tests name lots, not numbers.
+  - **The daily dispatch's record of vetted deals** (`PICKS`,
+    `src/ui/data/hornDaily.ts`) was made for the lots as they were, so it is
+    recorded again for all 736 dates (`bench/horn-daily.ts`: the picks were
+    cleared 4,434 times of 5,888 by tables of Forecasters; `--verify` finds
+    no pick without a clearing line and three unsettled). Days already played
+    keep their stored results.
   - Size budgets raised (`bin/check-bundle-size.ts`), for a ruling: the bot
     worker 51.9 to 53.6 KB and the reference worker 59.9 to 61.6 (dealing
     and judging six more orders, and their rules text), The Muted Horn's bot

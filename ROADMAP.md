@@ -33,8 +33,10 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   yet (the Bridge board's is scored in IMPs). The picks were vetted by bot
   tables: a deal the bots clear two times in eight on a
   Sunday is a deal with a clearing line, and may still be one these partners
-  rarely find. The record was played by the bots as they were on 2026-12-15
-  (Lost property's fifteen dates by the review's stronger ones).
+  rarely find. The record was played again for the second layout of the
+  lots, by the bots as they were on 2026-12-15; any later change to a lot, to
+  how orders are dealt or to the pack changes the deals, and the record must
+  then be made again from the day it ships.
 - **The Muted Horn: orders that could follow.** A deadline on one letter
   rather than all of them; a letter that must be taken with a Horn; a split
   shift for three. The proposal's sealed order (claimed before the hands are
