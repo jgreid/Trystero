@@ -14,22 +14,22 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   and crowds the goal bar: choosing by tapping the hand itself would fix both.
   The dead letter (three players) is shown at the briefing and in the score
   column, not on the felt. The guided hand is lot 1, which is often one trick.
-- **The Muted Horn: tuning.** Measured with bots only (lab/muted-horn.md);
-  people at the table are the next measurement. The lots were tuned against
-  the bots of 4.4.0; the search clears about nine points more since, so the
-  recorded rates by lot are low. Two orders ask almost nothing (the first
-  trick, Horn I must win a trick) and Lost property still deals 8 hands in
-  100 that cannot be cleared: proposals are with Jeff, nothing retuned yet. Three players is the easy
-  size (80 % of circuits 1 to 3, seven in ten through circuit 6). Circuit 5
-  clears more than circuit 4, because its lots thin the postcards and the
-  bots lose less to that than people will. Lost property, The estate and
-  Lot 49 clear about one deal in five. At five, The ledger is easy for its
-  place (57 %). The marks and the card alone are not told apart by the bots;
-  a search bot plans for partners who play its rules.
-- **The Muted Horn: orders not built.** The proposal's sealed order (claimed
-  before the hands are looked at) and a letter whose card is turned up only
-  when its suit is first led. Lots 30, 33 and 44 deal letters to couriers unseen
-  in their place.
+- **The Muted Horn: tuning.** Measured with bots only (lab/muted-horn.md,
+  "The second layout"); people at the table are the next measurement, and
+  the target they were tuned to (about 90 % at lot 1 down to about 35 % at
+  lot 49, bots in every chair) is a guess at what suits them. A lot is
+  measured on 80 to 120 deals, so a single lot's rate is good to about ten
+  points: the slope is real, a five-point step between neighbours is not.
+  Three players are still too easy (seven in ten on circuits 4 to 6) though
+  most lots carry more letters there: a tighter whistle or a second extra at
+  three, lot by lot, is the next dial. Five is rougher than four.
+  The rules bot leaves the whistle to the search, and plays a bundle and a
+  turned-up letter plainly; a search bot plans for partners who play its
+  rules. The marks and the card alone are not told apart by the bots.
+- **The Muted Horn: orders that could follow.** A deadline on one letter
+  rather than all of them; a letter that must be taken with a Horn; a split
+  shift for three. The proposal's sealed order (claimed before the hands are
+  looked at) was dropped: nothing about it can be planned for.
 
 - **Euchre: going alone.** The one canonical rule the game still lacks. Needs
   a seat that sits out a hand (the Five Hundred misère already does this) and

@@ -68,7 +68,9 @@ const BUDGETS: readonly Budget[] = [
   // With Rook, Skat and The Muted Horn all in (2026-12-14, the Horn merged third): 73.93, budget 74.1.
   // 4.4.0's play-through (2026-12-14): the Take back slip measures its own place, the friends' header on a phone,
   // Skat's discard line: +0.6 KB, 74.55.
-  { pattern: /^index-.*\.js$/, maxKbGz: 74.7, description: 'Main entry chunk (app code)' },
+  // 2026-12-15: The Muted Horn's six new orders (the goal bar's few words for each, data/coop.ts): 74.81 as deployed
+  // (with VITE_LOBBY_URL and VITE_REPORT_TO set), 74.7 → 74.9.
+  { pattern: /^index-.*\.js$/, maxKbGz: 74.9, description: 'Main entry chunk (app code)' },
   // The hand summary and every game's score breakdown: first needed when a
   // hand ends, fetched while the first hand is played. ~6.2 KB gz when it was
   // split out of the main chunk (2026-12-07); it grows a little with each game.
@@ -137,7 +139,8 @@ const BUDGETS: readonly Budget[] = [
   // registry (about 6 KB; the lots' names and texts are a third of it and are read only by a screen), the engine's
   // briefing and determinize's postcard reading the rest. Its bot is a kit of its own. A game's text in the workers
   // is the cost to cut (ROADMAP, Platform). With Rook and Skat in: 51.70, budget 51.9.
-  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 51.9, description: 'Bot Web Worker' },
+  // 2026-12-15: six new kinds of order (dealing and judging them, the claim rules, the rules text): 53.40, budget 53.6.
+  { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 53.6, description: 'Bot Web Worker' },
   // The reference-table worker (Bridge's "other table" and field): the same
   // engine, games and bots as the bot worker, so it grows with it. ~25.7 KB gz
   // with the bot kits split out (31.7 before). 31.4 after the canonical-rules
@@ -154,7 +157,8 @@ const BUDGETS: readonly Budget[] = [
   // With Kontra and Re (the defenders' model rides in the kit) and the early end: 50.17.
   // With Rook and Skat both in: 51.67, budget 51.9.
   // 2026-12-14: The Muted Horn and its 49 lots, as in the bot worker above: 59.73, budget 59.9.
-  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 59.9, description: 'Reference-table Web Worker' },
+  // 2026-12-15: The Muted Horn's six new orders, as in the bot worker above: 61.44, budget 61.6.
+  { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 61.6, description: 'Reference-table Web Worker' },
   // A game's bot kit (bots/botKits.ts): Bridge's bidder ~4.1 KB gz, Five
   // Hundred's ~1.9, Ninety-Nine's bid-by-discard ~2.1 (2026-12-05). Each is
   // emitted once per bundle that runs bots (main thread and both workers).
@@ -169,7 +173,10 @@ const BUDGETS: readonly Budget[] = [
   // to the three level, bids over interference with 1NT, the opener's calls
   // in competition) and their explanations add ~3.4 KB: 18 -> 22.
   { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 22, description: "Bridge's bot kit: bidder + explanations + simulation (lazy)" },
-  { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot|bidWhistBot|pinochleBot|rookBot|skatBot|mutedHornBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
+  { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot|bidWhistBot|pinochleBot|rookBot|skatBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
+  // The Muted Horn's kit holds the rules for every kind of order, the search and the open-hands solver the search
+  // asks. 5.3 KB with eleven kinds of order; 6.23 with seventeen (2026-12-15).
+  { pattern: /^mutedHornBot-.*\.js$/, maxKbGz: 6.4, description: "The Muted Horn's bot kit: rules, search and solver (lazy)" },
   // 8.0 KB before the clarity pass of 2026-12-08, 8.5 after (a larger type
   // scale, the hand sized to one row, the dock sticky at every width): 9.
   // 9.4 after the big-cards pass of 2026-12-09 (the hand full width, type

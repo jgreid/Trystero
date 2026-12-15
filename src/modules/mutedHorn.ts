@@ -13,20 +13,35 @@
 //   - 'count'         its owner names a number with the claim and must win
 //                     exactly that many tricks.
 //   - 'handDelivery'  a named card must itself win a trick (nobody owns it).
-//                     Circuit 6 names Horn I this way.
+//   - 'hornOne'       Horn I must win a trick, and that trick must hold a
+//                     letter (nobody owns it). The letter still has to go to
+//                     its courier, so Horn I's holder has a letter to carry.
+//   - 'bundle'        two cards of one suit in two hands: its owner must win
+//                     the one trick that holds both.
+//   - 'turnedUp'      a suit: the first card LED in it is turned up as a
+//                     letter, and its owner must win that trick.
+//   - 'deadDrop'      a named card must be thrown away: played to a trick led
+//                     in another suit (nobody owns it).
+//   - 'splitShift'    dealt in a pair, to two couriers: they must end the
+//                     hand on the same number of tricks, and not on none.
+//   - 'rollCall'      every courier must win at least one trick (the table's).
+//   - 'whistle'       every letter (bundles and turned-up letters too) must
+//                     be delivered within the first `value` tricks.
 //   - 'smallChange'   some trick must be won by an Ace or a 2 (the table's).
-//   - 'firstTrick'    its owner must win the first trick.
+//   - 'firstTrick'    its owner must win the first trick. The Postmaster,
+//                     who leads it holding Horn IV, may not take this order.
 //   - 'tail'          its owner must win the last trick, so the hand is
-//                     played to the last card.
+//                     played to the last card. Not the Postmaster's either.
 // and two RULES OF THE NIGHT, which are never met, only kept or broken: they
 // stand as long as the hand lasts and are done when every other order is.
 //   - 'quietHorns'    no trick may be won by a Horn: so no Horn may be played,
 //                     since the best Horn in a trick always takes it. The lots
 //                     that use it never also run the hand to its last card.
 //   - 'noRepeat'      nobody may win two tricks in a row.
-// A lot may also deal its letters BLIND: each to a courier, unclaimed.
+// A lot may also deal its letters BLIND: each to a courier, unclaimed. A lie
+// low in such a lot is dealt too, to a courier who holds no Horn.
 
-import type { Card, Claim, CoopState, HandState, SeatIndex, Task, TaskMark } from '../core/types.js';
+import type { Card, Claim, CoopState, HandState, SeatIndex, Suit, Task, TaskMark } from '../core/types.js';
 import { mulberry32 } from './prng.js';
 
 export const HORN = 'horn' as const;
@@ -34,7 +49,10 @@ export const POSTMASTER_CARD_ID = 'horn-4';
 
 export const isHorn = (card: Card): boolean => card.suit === HORN;
 
-export type ExtraOrder = 'lieLow' | 'count' | 'handDelivery' | 'hornOne' | 'smallChange' | 'firstTrick' | 'tail' | 'quietHorns' | 'noRepeat';
+export type ExtraOrder = 'lieLow' | 'count' | 'handDelivery' | 'hornOne' | 'bundle' | 'turnedUp' | 'deadDrop' | 'splitShift' | 'rollCall' | 'smallChange' | 'firstTrick' | 'tail' | 'quietHorns' | 'noRepeat';
+
+/** An order that is a letter to deliver: what the whistle times and Horn I may carry. */
+export const isDelivery = (task: Task): boolean => task.kind === 'letter' || task.kind === 'bundle' || task.kind === 'turnedUp';
 
 /** A rule of the night: kept or broken, never delivered. */
 export const isStanding = (task: Task): boolean => task.kind === 'quietHorns' || task.kind === 'noRepeat';
@@ -58,6 +76,10 @@ export interface LotSpec {
   /** Postmarks, on the first letters turned up, in this order. */
   readonly marks?: readonly TaskMark[];
   readonly extras?: readonly ExtraOrder[];
+  /** The whistle: every letter must be delivered within this many tricks (at a table of four). */
+  readonly whistle?: number;
+  /** The whistle at a table of three or five, where the hand is longer or shorter. */
+  readonly whistleAt?: Readonly<Partial<Record<3 | 5, number>>>;
   /** The letters are dealt to couriers, not claimed. */
   readonly blind?: true;
   /** The night's postcard rule, where it is not the usual one. */
@@ -118,11 +140,27 @@ export function legalClaims(state: HandState, seat: SeatIndex): Claim[] {
   const otherFree = free.filter((f, s) => f && s !== seat).length;
   const mustLieLow = mine.length === 0 && lieLows > otherFree;
   const most = Math.max(...state.hands.map((h) => h.length));
+  // The Postmaster leads the first trick holding Horn IV: the first trick and the last are for another
+  // courier to win, unless every other courier lies low.
+  const lying = (s: SeatIndex): boolean => owns(s).some((t) => t.kind === 'lieLow');
+  const barred =
+    (state.hands[seat] ?? []).some((c) => c.id === POSTMASTER_CARD_ID) && state.hands.some((h, s) => s !== seat && h.length > 0 && !lying(s as SeatIndex));
+  // Horn I's courier must own a letter to carry one home under it: the last
+  // one unclaimed is kept for them while they have none.
+  const errand = coop.tasks.find((t) => t.kind === 'hornOne' && t.owner !== null);
+  const kept =
+    errand !== undefined && errand.owner !== seat && !owns(errand.owner!).some(isDelivery) && open.filter(({ t }) => isDelivery(t)).length === 1;
   const out: Claim[] = [];
   for (const { t, i } of open) {
+    if (kept && isDelivery(t)) continue;
     if (t.kind === 'lieLow') {
       if (mine.length === 0) out.push({ task: i });
     } else if (mustLieLow) {
+      continue;
+    } else if (barred && (t.kind === 'firstTrick' || t.kind === 'tail')) {
+      continue;
+    } else if (t.kind === 'splitShift' && mine.some((m) => m.kind === 'splitShift')) {
+      // The two halves of a split shift go to two couriers.
       continue;
     } else if (t.kind === 'count') {
       for (let value = 1; value <= most; value++) out.push({ task: i, value });
@@ -145,11 +183,14 @@ function seedOf(deck: readonly Card[]): number {
 /**
  * The orders of `spec` for one deal. `inHands` are the cards actually dealt
  * (a dead letter is never named). `extraLetter` is the Expert level's one
- * letter more. `postmaster` is the courier who holds Horn IV, when the caller
- * knows the hands.
+ * letter more. `hands` are the hands by chair, when the caller knows them: a
+ * bundle's two cards are then in two hands, and a blind lot's lie low goes to
+ * a courier with no Horn.
  */
-export function dealOrders(spec: LotSpec, deck: readonly Card[], inHands: readonly Card[], seats: number, extraLetter: boolean, postmaster?: SeatIndex): Task[] {
+export function dealOrders(spec: LotSpec, deck: readonly Card[], inHands: readonly Card[], seats: number, extraLetter: boolean, hands?: readonly (readonly Card[])[]): Task[] {
   const rng = mulberry32(seedOf(deck));
+  const holder = new Map<string, number>();
+  hands?.forEach((h, s) => h.forEach((c) => holder.set(c.id, s)));
   const pool = inHands.filter((c) => !isHorn(c));
   const take = (from: Card[]): Card | undefined => (from.length > 0 ? from.splice(rng.nextInt(from.length), 1)[0] : undefined);
   const base = (seats === 3 || seats === 5 ? spec.lettersAt?.[seats] : undefined) ?? spec.letters;
@@ -170,11 +211,24 @@ export function dealOrders(spec: LotSpec, deck: readonly Card[], inHands: readon
     pick(fits);
     if (letters.length === before) break;
   }
+  const extras = (seats === 3 || seats === 5 ? spec.extrasAt?.[seats] : undefined) ?? spec.extras ?? [];
+  // Horn I must win a trick that holds a letter, and one hand plays one card
+  // to a trick: a night whose every letter lies beside Horn I cannot be won.
+  const hornOneAt = extras.includes('hornOne') ? inHands.find((c) => isHorn(c) && c.rank === 1) : undefined;
+  const beside = (c: Card): boolean => hornOneAt !== undefined && holder.has(c.id) && holder.get(c.id) === holder.get(hornOneAt.id);
+  if (letters.length > 0 && letters.every(beside)) {
+    const other = take(pool.filter((c) => !used.has(c.id) && fits(c) && holder.has(c.id) && !beside(c)));
+    if (other) {
+      used.delete(letters[letters.length - 1]!.id);
+      used.add(other.id);
+      letters[letters.length - 1] = other;
+    }
+  }
   const tasks: Task[] = letters.map((card, i) => {
     const mark = spec.marks?.[i];
     return { kind: 'letter', card, owner: null, claimable: true, status: 'open', ...(mark !== undefined ? { mark } : {}) };
   });
-  for (const extra of (seats === 3 || seats === 5 ? spec.extrasAt?.[seats] : undefined) ?? spec.extras ?? []) {
+  for (const extra of extras) {
     if (extra === 'handDelivery') {
       // A middle card: it can win, but only with the table's help.
       const card = take(pool.filter((c) => !used.has(c.id) && c.rank >= 4 && c.rank <= 7));
@@ -183,23 +237,66 @@ export function dealOrders(spec: LotSpec, deck: readonly Card[], inHands: readon
       tasks.push({ kind: 'handDelivery', card, owner: null, claimable: false, status: 'open' });
     } else if (extra === 'hornOne') {
       const card = inHands.find((c) => isHorn(c) && c.rank === 1);
-      if (card) tasks.push({ kind: 'handDelivery', card, owner: null, claimable: false, status: 'open' });
+      // Dealt, in the open, to the courier who holds it: only that courier can
+      // carry a letter home under it, so the table must know to leave them one.
+      const at = card ? (holder.get(card.id) as SeatIndex | undefined) : undefined;
+      if (card) tasks.push({ kind: 'hornOne', card, owner: at ?? null, claimable: false, status: 'open', ...(at !== undefined ? { held: true as const } : {}) });
+    } else if (extra === 'bundle') {
+      // Two cards of one suit, in two hands: one trick can hold both.
+      const free = pool.filter((c) => !used.has(c.id));
+      const pair = (a: Card, b: Card): boolean => a.suit === b.suit && a.id !== b.id && (hands === undefined || holder.get(a.id) !== holder.get(b.id));
+      const card = take(free.filter((c) => free.some((o) => pair(c, o))));
+      const also = card && take(free.filter((o) => pair(card, o)));
+      if (!card || !also) continue;
+      used.add(card.id);
+      used.add(also.id);
+      tasks.push({ kind: 'bundle', card, also, owner: null, claimable: true, status: 'open' });
+    } else if (extra === 'deadDrop') {
+      // High enough that it would rather win than be thrown away.
+      const card = take(pool.filter((c) => !used.has(c.id) && c.rank >= 6));
+      if (!card) continue;
+      used.add(card.id);
+      tasks.push({ kind: 'deadDrop', card, owner: null, claimable: false, status: 'open' });
+    } else if (extra === 'splitShift') {
+      tasks.push({ kind: extra, owner: null, claimable: true, status: 'open' }, { kind: extra, owner: null, claimable: true, status: 'open' });
+    } else if (extra === 'rollCall') {
+      tasks.push({ kind: extra, owner: null, claimable: false, status: 'open' });
+    } else if (extra === 'turnedUp') {
+      // A suit no other order names, when there is one.
+      const suits = [...new Set(pool.map((c) => c.suit))].sort();
+      const named = new Set(tasks.flatMap((t) => [t.card?.suit, t.suit]));
+      const clean = suits.filter((s) => !named.has(s));
+      const from = clean.length > 0 ? clean : suits;
+      const suit = from[rng.nextInt(Math.max(1, from.length))] as Suit | undefined;
+      if (suit !== undefined) tasks.push({ kind: 'turnedUp', suit, owner: null, claimable: true, status: 'open' });
     } else if (extra === 'smallChange' || extra === 'quietHorns' || extra === 'noRepeat') {
       tasks.push({ kind: extra, owner: null, claimable: false, status: 'open' });
     } else {
       tasks.push({ kind: extra, owner: null, claimable: true, status: 'open' });
     }
   }
+  const whistle = (seats === 3 || seats === 5 ? spec.whistleAt?.[seats] : undefined) ?? spec.whistle;
+  if (whistle !== undefined && tasks.some(isDelivery)) tasks.push({ kind: 'whistle', value: whistle, owner: null, claimable: false, status: 'open' });
   if (spec.blind) {
-    // Dealt round the table from a courier the pack picks, leaving one courier free for each lie low.
-    // The free courier has to lie low, and the Postmaster cannot (Horn IV wins the trick it is
-    // played in), so with a lie low on the table the round starts at the Postmaster.
-    const lieLows = tasks.filter((t) => t.kind === 'lieLow').length;
-    const carriers = Math.max(1, seats - lieLows);
+    // Dealt round the table from a courier the pack picks. A lie low is dealt too: to a courier
+    // with no Horn (a Horn can be forced to win), or failing that to whoever holds the least of them.
     const picked = rng.nextInt(seats);
-    const from = lieLows > 0 && postmaster !== undefined ? postmaster : picked;
+    const chairs = hands ? hands.map((h, s) => (h.length > 0 ? s : -1)).filter((s) => s >= 0) : Array.from({ length: seats }, (_, s) => s);
+    const weight = (s: number): number => (hands?.[s] ?? []).reduce((w, c) => w + (isHorn(c) ? 10 ** c.rank : 0), 0);
+    const quiet = [...chairs].sort((a, b) => weight(a) - weight(b) || ((a - picked + 97 * seats) % seats) - ((b - picked + 97 * seats) % seats));
+    const low: number[] = [];
+    const out = tasks.map((t) => {
+      if (t.kind !== 'lieLow' || hands === undefined || low.length >= chairs.length - 1) return t;
+      const seat = quiet[low.length]!;
+      low.push(seat);
+      return { ...t, owner: seat as SeatIndex, claimable: false };
+    });
+    const lieLows = out.filter((t) => t.kind === 'lieLow').length;
+    const start = chairs.indexOf(picked) >= 0 ? chairs.indexOf(picked) : 0;
+    const round = [...chairs.slice(start), ...chairs.slice(0, start)].filter((s) => !low.includes(s));
+    const carriers = Math.max(1, hands === undefined ? round.length - lieLows : round.length);
     let k = 0;
-    return tasks.map((t) => (t.kind === 'letter' ? { ...t, owner: ((from + (k++ % carriers)) % seats) as SeatIndex, claimable: false } : t));
+    return out.map((t) => (t.kind === 'letter' ? { ...t, owner: round[k++ % carriers]! as SeatIndex, claimable: false } : t));
   }
   return tasks;
 }
@@ -233,7 +330,10 @@ export function judgeOrders(state: HandState): CoopState {
     const winning = t.plays.find((p) => p.seat === t.winner)?.card.id;
     for (const p of t.plays) fell.set(p.card.id, { at, winner: t.winner, won: winning === p.card.id });
   });
+  const couriers = state.hands.map((h, s) => s).filter((s) => (state.hands[s]?.length ?? 0) > 0 || tricks.some((t) => t.plays.some((p) => p.seat === s)));
   const firstWin = (seat: SeatIndex): number => tricks.findIndex((t) => t.winner === seat);
+  const inPlay = new Set<Suit | undefined>(state.hands.flatMap((h) => h.map((c) => c.suit)));
+  if (state.phase.kind === 'playing') for (const p of state.phase.trick.plays) inPlay.add(p.card.suit);
 
   const settle = (task: Task, status: 'done' | 'failed', at: number): Task => ({ ...task, status, settledAt: at });
   const reopen = (task: Task): Task => {
@@ -253,6 +353,39 @@ export function judgeOrders(state: HandState): CoopState {
         const f = task.card ? fell.get(task.card.id) : undefined;
         if (!f) return reopen(task);
         return settle(task, f.won ? 'done' : 'failed', f.at);
+      }
+      case 'bundle': {
+        const a = task.card ? fell.get(task.card.id) : undefined;
+        const b = task.also ? fell.get(task.also.id) : undefined;
+        if ((!a && !b) || task.owner === null) return reopen(task);
+        if (!a || !b || a.at !== b.at) return settle(task, 'failed', Math.min(a?.at ?? Infinity, b?.at ?? Infinity));
+        return settle(task, a.winner === task.owner ? 'done' : 'failed', a.at);
+      }
+      case 'turnedUp': {
+        const { card: _was, ...bare } = task;
+        const at = tricks.findIndex((t) => t.plays[0]?.card.suit === task.suit);
+        if (at >= 0 && task.owner !== null) return settle({ ...bare, card: tricks[at]!.plays[0]!.card }, tricks[at]!.winner === task.owner ? 'done' : 'failed', at);
+        // Nobody holds a card of the suit any more: it can never be led.
+        const gone = tricks.length > 0 && !inPlay.has(task.suit);
+        return gone ? settle(bare, 'failed', tricks.length - 1) : reopen(bare);
+      }
+      case 'deadDrop': {
+        const f = task.card ? fell.get(task.card.id) : undefined;
+        if (!f) return reopen(task);
+        return settle(task, tricks[f.at]!.plays[0]?.card.suit !== task.card?.suit ? 'done' : 'failed', f.at);
+      }
+      case 'splitShift': {
+        const other = coop.tasks.find((o) => o.kind === 'splitShift' && o !== task);
+        if (task.owner === null || !other || other.owner === null) return reopen(task);
+        const a = won[task.owner] ?? 0;
+        const b = won[other.owner] ?? 0;
+        if (Math.abs(a - b) > left || (left === 0 && tricks.length > 0 && a === 0)) return settle(task, 'failed', Math.max(0, tricks.length - 1));
+        return cardsOut && a === b ? settle(task, 'done', tricks.length - 1) : reopen(task);
+      }
+      case 'rollCall': {
+        const idle = couriers.filter((s) => (won[s] ?? 0) === 0).length;
+        if (idle === 0 && tricks.length > 0) return settle(task, 'done', tricks.length - 1);
+        return idle > left ? settle(task, 'failed', Math.max(0, tricks.length - 1)) : reopen(task);
       }
       case 'lieLow': {
         if (task.owner === null) return reopen(task);
@@ -311,6 +444,26 @@ export function judgeOrders(state: HandState): CoopState {
       if (jumped.length > 0) broken = Math.min(...jumped);
     }
     return broken === null ? task : settle(task, 'failed', broken);
+  });
+
+  // The whistle and Horn I, which read the letters as they now stand.
+  const deliveries = tasks.filter(isDelivery);
+  const carried = (at: number): boolean =>
+    deliveries.some((d) => d.settledAt === at && d.status !== 'open' && tricks[at]!.plays.some((p) => p.card.id === d.card?.id || p.card.id === d.also?.id));
+  tasks = tasks.map((task) => {
+    if (task.kind === 'whistle') {
+      const by = task.value ?? 0;
+      const last = Math.max(0, ...deliveries.map((d) => d.settledAt ?? 0));
+      if (deliveries.every((d) => d.status === 'done') && last < by) return settle(task, 'done', last);
+      return tricks.length >= by ? settle(task, 'failed', Math.max(0, by - 1)) : reopen(task);
+    }
+    if (task.kind === 'hornOne') {
+      const f = task.card ? fell.get(task.card.id) : undefined;
+      if (f) return settle(task, f.won && carried(f.at) ? 'done' : 'failed', f.at);
+      // Every letter has gone and Horn I carried none of them.
+      return tricks.length > 0 && deliveries.every((d) => d.status !== 'open') ? settle(task, 'failed', tricks.length - 1) : reopen(task);
+    }
+    return task;
   });
 
   // Third pass: a rule of the night has been kept once everything else is done (or the cards are out).

@@ -11,6 +11,70 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The Muted Horn: six new kinds of order, three old ones made to bite, and
+  the 49 lots laid out again.** Asked for after the review: the choices put to
+  Jeff one at a time (the Postmaster barred from the first trick and the
+  last; Horn I must carry a letter; a blind lot's lie low to a courier with
+  no Horn; the turned-up letter built and the sealed order dropped; the
+  whistle and the bundle; a slope from about 90 % down to 35 %; one more
+  letter at three), and then "add even more types of tasks and make
+  interesting challenges at the right level of difficulty".
+  - **New orders** (`src/modules/mutedHorn.ts`, each judged a second time by
+    the solver). *The whistle*: every letter delivered within N tricks. *The
+    bundle*: two cards of one suit in two hands, and one courier must win the
+    one trick that holds both. *The turned-up letter*: it names a suit, the
+    first card LED in that suit is the letter, and its courier must win that
+    trick, so nobody leads the suit carelessly and nothing is hidden from
+    anyone. *The dead drop*: a named card of 6 or more must be thrown away on
+    a trick led in another suit. *The split shift*: taken by two couriers,
+    who must end level on tricks and not on none. *The roll call*: every
+    courier wins at least one trick. `Task` gains `also` (a second card) and
+    `suit`; both ride in the public co-op state, so the wire version stands.
+  - **Three orders that asked almost nothing.** The first trick failed 3 % of
+    the time because the Postmaster, who leads it holding Horn IV, took the
+    order: the Postmaster may no longer claim the first trick or the last
+    (unless every other courier lies low). Horn I "must win a trick" also
+    failed 3 %: it must now win a trick that holds a letter, and the letter
+    must still reach its courier, so Horn I's holder has to take a letter in
+    a suit they can run out of. The errand is dealt in the open to the
+    courier who holds Horn I (`Task.held`; the bots' sampled deals seat the
+    card there), one letter always lies in another hand, and the last letter
+    unclaimed is kept for that courier: without that, a quarter of the deals
+    at four and three in five at five left Horn I's courier no letter and
+    could not be won (`bench/muted-horn-ceiling.ts` found it). Lost property
+    left 8 deals in 100 with no line: a blind lot now deals its lie low too, to a courier with no Horn
+    (failing that, the one whose best Horn is lowest).
+  - **The lots.** Still 49 in seven circuits; the circuits keep their names.
+    Five lots left (The summons, The smudge, Power of attorney, Stakeout, The
+    last tail) and five came in (Roll call, The hollow tree, String and brown
+    paper, Poste restante, The night desk); several moved within their
+    circuit so each circuit runs downhill. With the search in every chair
+    at four (100 deals a lot) the circuits clear 88, 81, 73, 65, 59, 47 and
+    40 %, against an aim of 88, 80, 72, 63, 55, 47 and 38; Lot 49 clears 38 %
+    [29, 48]. Five players were brought to the same slope lot by lot
+    (`lettersAt`, `extrasAt`, `whistleAt`); three stays easy (76 % over the
+    campaign) although 38 lots carry more letters there. Rates by lot and
+    size, and the check that no lot deals a hand that cannot be won, in
+    `lab/muted-horn.md` ("The second layout").
+  - **The bots** read the new orders by rule (`mutedHornBot.ts`): who must
+    win a trick led in a suit still to turn up, when a bundle card may go,
+    Horn I kept for its holder's own letter, a dead drop thrown at the first
+    chance, a split shift kept level. The whistle is left to the search.
+  - Tests: `tests/mutedHorn.test.ts` judges each new order on tricks written
+    out by hand and checks the deal (a bundle from two hands, a split shift
+    to two couriers, the blind lie low, the Postmaster's bar, Horn I's
+    errand dealt to its courier with a letter left for them, and the sampled
+    deals seating Horn I there);
+    `tests/mutedHornSolver.test.ts` now picks one lot for every kind of order
+    in the campaign, so the solver's copy of a new rule is held to the
+    engine's as soon as a lot uses it. The tests name lots, not numbers.
+  - Size budgets raised (`bin/check-bundle-size.ts`), for a ruling: the bot
+    worker 51.9 to 53.6 KB and the reference worker 59.9 to 61.6 (dealing
+    and judging six more orders, and their rules text), The Muted Horn's bot
+    kit 6 to 6.4 on a line of its own, and the main chunk 74.7 to 74.9 (the
+    goal bar's few words for each new order; the catalog line was shortened
+    and the words tabled first, which was not enough).
+
 - **The Muted Horn, reviewed from the other side of the table.** Asked for: "a
   focused adversarial review ... validate that the play balance is good and
   the bot performance is at least comparable to a capable human". The

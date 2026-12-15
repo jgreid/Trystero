@@ -32,6 +32,13 @@ import { reconstructStateFromPlayerView } from '../src/wire/reconstruct.js';
 
 const SIZES: readonly SeatCount[] = [3, 4, 5];
 
+/** A lot by its name: the campaign is retuned from time to time, and the numbers move. */
+const lotNamed = (name: string): number => {
+  const spec = LOTS.find((l) => l.name === name);
+  if (!spec) throw new Error(`no lot named ${name}`);
+  return spec.lot;
+};
+
 const deal = (n: SeatCount, lot: number, seed: number, houseRules: Readonly<Record<string, boolean>> = {}): { def: GameDef; hand: HandState } => {
   const def = mutedHornWith(n);
   return { def, hand: dealHand(def, makeMatch(def, { aux: mutedHornStart(lot), houseRules }), mulberry32(seed)) };
@@ -86,12 +93,16 @@ describe('The Muted Horn: the pack and the deal', () => {
   it('names letters that fit the lot: high cards, low cards, one ace, never a Horn', () => {
     for (let seed = 0; seed < 30; seed++) {
       const letters = (lot: number): Card[] => deal(4, lot, seed).hand.coop!.tasks.filter((t) => t.kind === 'letter').map((t) => t.card!);
-      expect(letters(3).every((c) => c.rank >= 7 && !isHorn(c))).toBe(true);
-      expect(letters(5).every((c) => c.rank <= 3 && !isHorn(c))).toBe(true);
-      expect(letters(7)[0]!.rank).toBe(1);
-      expect(letters(6)).toHaveLength(4);
-      expect(deal(5, 6, seed).hand.coop!.tasks.filter((t) => t.kind === 'letter')).toHaveLength(3);
-      expect(deal(4, 6, seed, { [MH_HARD]: true }).hand.coop!.tasks.filter((t) => t.kind === 'letter')).toHaveLength(5);
+      expect(letters(lotNamed('Registered mail')).every((c) => c.rank >= 7 && !isHorn(c))).toBe(true);
+      expect(letters(lotNamed('Small parcels')).every((c) => c.rank <= 3 && !isHorn(c))).toBe(true);
+      expect(letters(lotNamed('Inspection day'))[0]!.rank).toBe(1);
+      // A lot may carry another number of letters at three or five, and the Expert level adds one.
+      const sized = LOTS.find((l) => l.lettersAt !== undefined && !l.blind)!;
+      expect(letters(sized.lot)).toHaveLength(sized.letters);
+      for (const n of [3, 5] as const) {
+        expect(deal(n, sized.lot, seed).hand.coop!.tasks.filter((t) => t.kind === 'letter')).toHaveLength(sized.lettersAt![n] ?? sized.letters);
+      }
+      expect(deal(4, sized.lot, seed, { [MH_HARD]: true }).hand.coop!.tasks.filter((t) => t.kind === 'letter')).toHaveLength(sized.letters + 1);
     }
   });
 });
@@ -113,7 +124,7 @@ describe('The Muted Horn: the briefing', () => {
   });
 
   it('keeps a courier who lies low free of every other order, whatever is claimed', () => {
-    for (const lot of [15, 16, 18, 20, 21]) {
+    for (const lot of LOTS.filter((l) => l.extras?.includes('lieLow') && !l.blind).map((l) => l.lot)) {
       for (const n of SIZES) {
         for (let seed = 0; seed < 25; seed++) {
           const { def, hand } = deal(n, lot, seed);
@@ -130,7 +141,7 @@ describe('The Muted Horn: the briefing', () => {
   });
 
   it('has a count named with a number from one to the hand size', () => {
-    const { def, hand } = deal(4, 17, 5);
+    const { def, hand } = deal(4, lotNamed('The quota'), 5);
     const seat = actorOf(hand).seat;
     const count = hand.coop!.tasks.findIndex((t) => t.kind === 'count');
     const values = def.coop!.claims(hand, seat).filter((c) => c.task === count).map((c) => c.value);
@@ -189,29 +200,30 @@ describe('The Muted Horn: postcards', () => {
       const seat = actorOf(s).seat;
       return applyMove(def, s, { kind: 'signal', seat, card: s.hands[seat].find((c) => !isHorn(c))! });
     };
-    // The count (lot 9): how many of the suit, in place of the mark.
-    const counted = rule(9);
+    // The count: how many of the suit, in place of the mark.
+    const counted = rule(lotNamed('The interoffice run'));
     const seat = actorOf(counted.s).seat;
     const sig = send(counted.def, counted.s).coop!.signals[seat][0]!;
     expect(sig.tag).toBeUndefined();
     expect(sig.count).toBe(counted.s.hands[seat].filter((c) => c.suit === sig.card.suit).length);
-    // The card alone (lot 4).
-    const bare = rule(4);
+    // The card alone.
+    const bare = rule(lotNamed('The lunch counter'));
     expect(send(bare.def, bare.s).coop!.signals[actorOf(bare.s).seat][0]).toEqual({ card: expect.anything() as Card, played: 0 });
-    // Two for the table (lot 7): after the second, the round is over.
-    const shared = rule(7);
+    // Two for the table: after the second, the round is over.
+    const shared = rule(lotNamed('The lookout'));
     expect(shared.s.coop!.signalPool).toBe(2);
     const afterTwo = send(shared.def, send(shared.def, shared.s));
     expect(afterTwo.coop!.signalPool).toBe(0);
     expect(afterTwo.phase.kind).toBe('playing');
-    // None (lot 19): the briefing goes from the claims straight to the lead.
-    expect(rule(19).s.phase.kind).toBe('playing');
+    // None: the briefing goes from the claims straight to the lead.
+    const silent = lotNamed('Radio silence');
+    expect(rule(silent).s.phase.kind).toBe('playing');
     // Beginner: two each. Expert: two for the table.
     expect(deal(4, 2, 1, { [MH_EASY]: true }).hand.coop!.signalsLeft).toEqual([2, 2, 2, 2]);
     expect(deal(4, 2, 1, { [MH_HARD]: true }).hand.coop!.signalPool).toBe(2);
     // The lot says so, for the table to read out.
     expect(counted.def.coop!.brief!(counted.s).join(' ')).toMatch(/how many cards of its suit/);
-    expect(mutedHornWith(4).coop!.brief!(rule(19).s).join(' ')).toMatch(/No postcards tonight/);
+    expect(mutedHornWith(4).coop!.brief!(rule(silent).s).join(' ')).toMatch(/No postcards tonight/);
   });
 
   it('gives about half the lots a postcard rule of their own', () => {
@@ -329,6 +341,144 @@ describe('The Muted Horn: judging the orders', () => {
     expect(judged(tail, [trick(0, A), trick(2), trick(1)], 0).result).toBe('lost');
   });
 
+  it('holds a bundle to one trick and one courier', () => {
+    const tasks = [order('bundle', { card: A, also: B, owner: 2 })];
+    expect(judged(tasks, [trick(2, A, B)]).result).toBe('won');
+    expect(judged(tasks, [trick(1, A, B)]).result).toBe('lost');
+    // One card of the two falls alone: the string is cut.
+    expect(judged(tasks, [trick(2, A)])).toMatchObject({ result: 'lost', tasks: [{ status: 'failed', settledAt: 0 }] });
+    expect(judged(tasks, [trick(1)]).result).toBe('open');
+  });
+
+  it('turns up the first card led in the letter’s suit, and gives that trick to its courier', () => {
+    const tasks = [order('turnedUp', { suit: 'diamonds', owner: 1 })];
+    expect(judged(tasks, []).tasks[0]!.card).toBeUndefined();
+    // The stand-in tricks are led by seat 0 with a diamond.
+    expect(judged(tasks, [trick(1)])).toMatchObject({ result: 'won', tasks: [{ status: 'done', card: { suit: 'diamonds', rank: 1 } }] });
+    expect(judged(tasks, [trick(3)])).toMatchObject({ result: 'lost', tasks: [{ status: 'failed', settledAt: 0 }] });
+    // Another suit led: nothing has turned up yet.
+    const clubs = [order('turnedUp', { suit: 'clubs', owner: 1 })];
+    expect(judged(clubs, [trick(3)]).result).toBe('open');
+    expect(judged(clubs, [trick(1, A)])).toMatchObject({ result: 'won', tasks: [{ card: A }] });
+  });
+
+  it('blows the whistle on a letter still out after its trick', () => {
+    const tasks = [order('letter', { card: A, owner: 0 }), order('letter', { card: B, owner: 1 }), order('whistle', { value: 2, claimable: false })];
+    expect(judged(tasks, [trick(0, A)]).result).toBe('open');
+    expect(judged(tasks, [trick(0, A), trick(1, B)])).toMatchObject({ result: 'won', tasks: [{}, {}, { status: 'done', settledAt: 1 }] });
+    expect(judged(tasks, [trick(0, A), trick(2)])).toMatchObject({ result: 'lost', tasks: [{}, { status: 'open' }, { status: 'failed', settledAt: 1 }] });
+  });
+
+  it('asks Horn I to win a trick that holds a letter', () => {
+    const one = card('horn', 1);
+    const tasks = [order('letter', { card: A, owner: 2 }), order('hornOne', { card: one, claimable: false })];
+    // Seat 2 takes its own letter with Horn I.
+    expect(judged(tasks, [trick(2, A, filler(2), one)]).result).toBe('won');
+    // Horn I wins a trick with no letter in it.
+    expect(judged(tasks, [wonWith(2, one)])).toMatchObject({ result: 'lost', tasks: [{ status: 'open' }, { status: 'failed' }] });
+    // The letter goes home without it.
+    expect(judged(tasks, [trick(2, A)])).toMatchObject({ result: 'lost', tasks: [{ status: 'done' }, { status: 'failed' }] });
+    // Horn I is beaten.
+    expect(judged(tasks, [trick(2, A, one, card('horn', 3))]).result).toBe('lost');
+  });
+
+  it('asks a dead drop to be thrown away on another suit', () => {
+    const tasks = [order('deadDrop', { card: B, claimable: false })];
+    // The stand-in tricks are led in diamonds: a heart played to one is thrown away.
+    expect(judged(tasks, [trick(0, filler(9), B)]).result).toBe('won');
+    expect(judged(tasks, [trick(1, B)]).result).toBe('lost');
+    expect(judged(tasks, [trick(0, filler(1), card('diamonds', 8))]).result).toBe('open');
+    expect(judged([order('deadDrop', { card: card('diamonds', 8), claimable: false })], [trick(0, filler(1), card('diamonds', 8))]).result).toBe('lost');
+  });
+
+  it('holds a split shift to two couriers level on tricks, and not on none', () => {
+    const tasks = [order('splitShift', { owner: 0 }), order('splitShift', { owner: 2 })];
+    expect(judged(tasks, [trick(0)], 3).result).toBe('open');
+    expect(judged(tasks, [trick(0), trick(2), trick(1)], 0).result).toBe('won');
+    expect(judged(tasks, [trick(0), trick(0), trick(2)], 0).result).toBe('lost');
+    // Two ahead with one trick left.
+    expect(judged(tasks, [trick(0), trick(0)], 1).result).toBe('lost');
+    expect(judged(tasks, [trick(1), trick(3)], 0).result).toBe('lost');
+  });
+
+  it('calls the roll: every courier a trick, while there are tricks enough left', () => {
+    const tasks = [order('rollCall', { claimable: false })];
+    expect(judged(tasks, [trick(0), trick(1)], 3).result).toBe('open');
+    expect(judged(tasks, [trick(0), trick(1), trick(2), trick(3)], 3).result).toBe('won');
+    // Two couriers without a trick and one trick left.
+    expect(judged(tasks, [trick(0), trick(1)], 1).result).toBe('lost');
+  });
+
+  it('keeps the first trick and the last from the Postmaster, unless nobody else can take them', () => {
+    for (const n of SIZES) {
+      for (let seed = 0; seed < 20; seed++) {
+        for (const lot of LOTS.filter((l) => l.extras?.some((e) => e === 'firstTrick' || e === 'tail')).map((l) => l.lot)) {
+          const { def, hand } = deal(n, lot, seed);
+          const briefed = run(def, hand, randomBot, seed, (s) => s.phase.kind !== 'briefing' || s.phase.step === 'signal');
+          const boss = playingSeats(def).find((s) => hand.hands[s].some((c) => c.id === POSTMASTER_CARD_ID))!;
+          for (const t of briefed.coop!.tasks.filter((o) => o.kind === 'firstTrick' || o.kind === 'tail')) {
+            expect(t.owner, `lot ${lot} at ${n}, seed ${seed}`).not.toBeNull();
+            expect(t.owner, `lot ${lot} at ${n}, seed ${seed}`).not.toBe(boss);
+          }
+        }
+      }
+    }
+  });
+
+  it('deals Horn I’s errand to the courier who holds it, and keeps that courier a letter to carry', () => {
+    const lots = LOTS.filter((l) => l.extras?.includes('hornOne')).map((l) => l.lot);
+    expect(lots.length).toBeGreaterThan(0);
+    for (const n of SIZES) {
+      for (const lot of lots) {
+        for (let seed = 0; seed < 20; seed++) {
+          const { def, hand } = deal(n, lot, seed);
+          const errand = hand.coop!.tasks.find((t) => t.kind === 'hornOne')!;
+          const at = playingSeats(def).find((s) => hand.hands[s].some((c) => c.suit === 'horn' && c.rank === 1))!;
+          expect(errand, `lot ${lot} at ${n}, seed ${seed}`).toMatchObject({ owner: at, held: true, claimable: false });
+          // One hand plays one card to a trick: a letter lies somewhere else.
+          expect(hand.coop!.tasks.some((t) => t.kind === 'letter' && !hand.hands[at].some((c) => c.id === t.card?.id))).toBe(true);
+          const briefed = run(def, hand, randomBot, seed, (s) => s.phase.kind !== 'briefing' || s.phase.step === 'signal');
+          expect(briefed.coop!.tasks.some((t) => t.kind === 'letter' && t.owner === at), `lot ${lot} at ${n}, seed ${seed}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('deals a bundle from two hands, a split shift to two couriers, and a blind lie low to the courier whose best Horn is the least', () => {
+    const lotWith = (extra: string, blind = false): number[] => LOTS.filter((l) => l.extras?.some((e) => e === extra) && (!blind || l.blind)).map((l) => l.lot);
+    expect(lotWith('bundle').length).toBeGreaterThan(0);
+    expect(lotWith('splitShift').length).toBeGreaterThan(0);
+    expect(lotWith('lieLow', true).length).toBeGreaterThan(0);
+    for (const n of SIZES) {
+      for (let seed = 0; seed < 20; seed++) {
+        for (const lot of lotWith('bundle')) {
+          const { hand } = deal(n, lot, seed);
+          const b = hand.coop!.tasks.find((t) => t.kind === 'bundle')!;
+          const holder = (c: Card): number => hand.hands.findIndex((h) => h.some((x) => x.id === c.id));
+          expect(b.card!.suit).toBe(b.also!.suit);
+          expect(holder(b.card!)).not.toBe(holder(b.also!));
+        }
+        for (const lot of lotWith('splitShift')) {
+          const { def, hand } = deal(n, lot, seed);
+          const briefed = run(def, hand, randomBot, seed, (s) => s.phase.kind !== 'briefing' || s.phase.step === 'signal');
+          const pair = briefed.coop!.tasks.filter((t) => t.kind === 'splitShift');
+          expect(pair).toHaveLength(2);
+          expect(pair[0]!.owner).not.toBe(pair[1]!.owner);
+        }
+        for (const lot of lotWith('lieLow', true)) {
+          const { def, hand } = deal(n, lot, seed);
+          const low = hand.coop!.tasks.find((t) => t.kind === 'lieLow')!;
+          expect(low).toMatchObject({ claimable: false });
+          // No Horn at all where a courier has none; else the hand whose best Horn is the lowest.
+          const best = (s: SeatIndex): number => Math.max(0, ...hand.hands[s].filter(isHorn).map((c) => c.rank));
+          expect(best(low.owner!), `lot ${lot} at ${n}, seed ${seed}`).toBe(Math.min(...playingSeats(def).map(best)));
+          expect(hand.hands[low.owner!].some((c) => c.id === POSTMASTER_CARD_ID)).toBe(false);
+          expect(hand.coop!.tasks.filter((t) => t.owner === low.owner)).toHaveLength(1);
+        }
+      }
+    }
+  });
+
   it('keeps a rule of the night for as long as the hand lasts, and counts it kept when the rest is done', () => {
     const quiet = [order('letter', { card: A, owner: 0 }), order('quietHorns', { claimable: false })];
     expect(statuses(judged(quiet, [trick(1)]))).toEqual(['open', 'open']);
@@ -343,34 +493,36 @@ describe('The Muted Horn: judging the orders', () => {
     expect(judged([order('noRepeat', { claimable: false })], [trick(1), trick(2)], 0).result).toBe('won');
   });
 
-  it('deals the later lots what they name: table orders unclaimed, Horn I by hand, letters blind with a courier left free to lie low', () => {
+  it('deals the later lots what they name: table orders unclaimed, Horn I on its errand, letters blind and a lie low dealt with them', () => {
+    const lotWith = (extra: string): number => LOTS.find((l) => l.extras?.some((e) => e === extra))!.lot;
     for (const n of SIZES) {
       for (let seed = 0; seed < 8; seed++) {
         const tasksOf = (lot: number) => deal(n, lot, seed).hand.coop!.tasks;
-        expect(tasksOf(24).filter((t) => t.kind === 'smallChange')).toMatchObject([{ owner: null, claimable: false }]);
-        expect(tasksOf(36).filter((t) => t.kind === 'quietHorns')).toMatchObject([{ owner: null, claimable: false }]);
-        expect(tasksOf(38).filter((t) => t.kind === 'noRepeat')).toHaveLength(1);
-        expect(tasksOf(37).filter((t) => t.kind === 'firstTrick')).toMatchObject([{ owner: null, claimable: true }]);
-        expect(tasksOf(40).map((t) => t.kind)).toContain('tail');
-        expect(tasksOf(39).find((t) => t.kind === 'handDelivery')?.card).toMatchObject({ suit: 'horn', rank: 1 });
-        // A lot may ask something else of a table of three or five: Relay drops its count at three.
-        expect(tasksOf(41).some((t) => t.kind === 'count')).toBe(n !== 3);
-        expect(tasksOf(41).filter((t) => t.kind === 'noRepeat')).toHaveLength(1);
-        const blind = tasksOf(44);
+        for (const kind of ['smallChange', 'quietHorns', 'noRepeat', 'rollCall', 'deadDrop']) {
+          expect(tasksOf(lotWith(kind)).filter((t) => t.kind === kind), kind).toMatchObject([{ owner: null, claimable: false }]);
+        }
+        expect(tasksOf(lotWith('firstTrick')).filter((t) => t.kind === 'firstTrick')).toMatchObject([{ owner: null, claimable: true }]);
+        expect(tasksOf(lotWith('tail')).map((t) => t.kind)).toContain('tail');
+        expect(tasksOf(lotWith('turnedUp')).find((t) => t.kind === 'turnedUp')).toMatchObject({ owner: null, claimable: true, suit: expect.stringMatching(/clubs|diamonds|hearts|spades/) });
+        expect(tasksOf(lotWith('hornOne')).find((t) => t.kind === 'hornOne')?.card).toMatchObject({ suit: 'horn', rank: 1 });
+        const whistled = LOTS.find((l) => l.whistle !== undefined)!;
+        expect(tasksOf(whistled.lot).filter((t) => t.kind === 'whistle')).toMatchObject([{ owner: null, claimable: false, value: (n === 4 ? undefined : whistled.whistleAt?.[n as 3 | 5]) ?? whistled.whistle }]);
+        // A lot may ask something else of a table of three or five.
+        const sized = LOTS.find((l) => l.extrasAt !== undefined);
+        if (sized) expect(tasksOf(sized.lot).filter((t) => !['letter', 'whistle'].includes(t.kind)).length).toBe(((n === 4 ? undefined : sized.extrasAt?.[n as 3 | 5]) ?? sized.extras ?? []).length);
+        const blindLot = LOTS.find((l) => l.blind && l.extras?.includes('lieLow'))!.lot;
+        const blind = tasksOf(blindLot);
         const letters = blind.filter((t) => t.kind === 'letter');
         expect(letters.every((t) => t.owner !== null && !t.claimable)).toBe(true);
-        const free = playingSeats(mutedHornWith(n)).filter((s) => !letters.some((t) => t.owner === s));
-        expect(free.length).toBeGreaterThanOrEqual(1);
-        // Nothing to claim but the lie low, and a free courier is there to take it.
-        const { def, hand } = deal(n, 44, seed);
-        const played = atPlay(def, hand, seed);
-        expect(played.coop!.tasks.find((t) => t.kind === 'lieLow')?.owner).not.toBeNull();
+        // Nothing is left to claim: the lie low came with the deal.
+        expect(blind.find((t) => t.kind === 'lieLow')?.owner).not.toBeNull();
+        expect(letters.some((t) => t.owner === blind.find((o) => o.kind === 'lieLow')!.owner)).toBe(false);
       }
     }
   });
 
   it('a lot of blind letters and no other order goes straight past the claim step', () => {
-    const { hand } = deal(4, 30, 3);
+    const { hand } = deal(4, LOTS.find((l) => l.blind && !l.extras && l.whistle === undefined)!.lot, 3);
     expect(hand.phase).toMatchObject({ kind: 'briefing', step: 'signal' });
   });
 
@@ -461,9 +613,24 @@ describe('The Muted Horn: the wire', () => {
 });
 
 describe('The Muted Horn: what a postcard tells a search', () => {
+  it('seats Horn I with the courier its errand was dealt to', () => {
+    const lot = LOTS.find((l) => l.extras?.includes('hornOne'))!.lot;
+    for (let seed = 0; seed < 12; seed++) {
+      const { def, hand } = deal(4, lot, seed);
+      const at = hand.coop!.tasks.find((t) => t.kind === 'hornOne')!.owner!;
+      const viewer = playingSeats(def).find((s) => s !== at)!;
+      const rebuilt = reconstructStateFromPlayerView(projectHandFor(hand, viewer));
+      for (let i = 0; i < 6; i++) {
+        const world = determinize(def, rebuilt, viewer, mulberry32(200 + i));
+        expect(world.hands[at].some((c) => c.suit === 'horn' && c.rank === 1)).toBe(true);
+      }
+    }
+  });
+
+
   it('deals the unseen cards so that every postcard stays true', () => {
     for (let seed = 0; seed < 12; seed++) {
-      const { def, hand } = deal(4, 3, seed);
+      const { def, hand } = deal(4, lotNamed('Registered mail'), seed);
       const s = atPlay(def, hand, seed);
       const viewer = playingSeats(def)[seed % 4]!;
       const rebuilt = reconstructStateFromPlayerView(projectHandFor(s, viewer));
@@ -507,7 +674,7 @@ describe('The Muted Horn: the bots', () => {
 
   it('claims by the hand: the Horn IV never lies low, a high letter goes to its holder', () => {
     for (let seed = 0; seed < 40; seed++) {
-      const { def, hand } = deal(4, 15, seed);
+      const { def, hand } = deal(4, lotNamed('Followed'), seed);
       const done = atSignals(def, hand);
       const low = done.coop!.tasks.find((t) => t.kind === 'lieLow')!;
       expect(done.hands[low.owner!].some((c) => c.id === POSTMASTER_CARD_ID), `seed ${seed}`).toBe(false);

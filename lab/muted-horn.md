@@ -254,3 +254,168 @@ Two orders ask almost nothing. The first trick goes to the Postmaster, who
 leads it and holds Horn IV. Horn I wins a trick whenever its holder is out of
 the suit led and nobody else plays a Horn, which nobody has to. Both are
 raised with the proposals; nothing in the lots was retuned in this pass.
+
+## The second layout: six new orders and a slope
+
+Recorded 2026-12-15, after the review above. Jeff chose what to do with its
+findings (first trick and tail never the Postmaster's; Horn I must carry a
+letter; a blind lie low goes to a courier with no Horn; build the turned-up
+letter, the whistle and the bundle), asked for more kinds of order besides
+(the dead drop, the split shift and the roll call came of that), and set the
+aim: with the search in every chair at a table of four, a smooth slope from
+about nine in ten on lot 1 to about one in three in the finale, no cliffs.
+All 49 lots were laid out again to that line; five left (The summons, The
+smudge, Power of attorney, Stakeout, The last tail) and the names of the
+rest moved to where their measured rate put them.
+
+### What each order costs
+
+One lot with nothing else on it, four players, 80 deals each (±10), the
+Forecaster table of 4.4.1 plus the rules for the new orders. These were the
+building blocks the layout was put together from.
+
+| Lot of | Cleared |
+| --- | --- |
+| 2, 3, 4, 5 letters | 93, 81, 70, 69 % |
+| 2 letters + whistle by trick 5; 3 letters + whistle 5 | 75, 59 % |
+| 3 letters + roll call | 86 to 93 % |
+| 3 letters + dead drop | 85 to 100 % |
+| 3 letters + turned-up letter | 76 to 84 % |
+| 3 letters + first trick; + the tail (not the Postmaster) | 63 to 71; 61 to 70 % |
+| 3 letters + split shift | 58 to 70 % |
+| 2 letters + bundle | 53 to 70 % |
+| 4 letters + quiet horns; 3 + no two running | 64; 51 % |
+| 4 letters blind + lie low (dealt to the courier with no Horn) | 49 to 53 % |
+| 3 letters + Horn I carries a letter | 26 to 45 % |
+
+The whistle is the strongest dial: it turns an easy lot into a race without
+adding a card to remember. The dead drop and the roll call cost almost
+nothing by themselves and are there for what they do to a hand's shape (a
+high card that must be wasted; nobody may sit out), so they ride on lots
+whose difficulty comes from elsewhere. Horn I carrying a letter is the
+hardest single order in the game and sits in circuit 6 and the finale.
+
+### The slope
+
+A table of Forecasters, each lot under its own postcard rule: 100 deals a
+lot at four players, 80 at five, 60 at three. The aim column is the line
+92 − 1.19 × (lot − 1) at four.
+
+| Circuit | 3 players | 4 players | 5 players | Aim at four |
+| --- | --- | --- | --- | --- |
+| 1 First round | 95 % [92, 96] | 88 % [85, 90] | 84 % [81, 87] | 88 % |
+| 2 Postmarks | 86 % [82, 89] | 81 % [78, 84] | 82 % [78, 85] | 80 % |
+| 3 Lying low | 72 % [68, 76] | 73 % [70, 76] | 69 % [65, 72] | 72 % |
+| 4 Hand delivery | 75 % [70, 79] | 65 % [61, 68] | 61 % [57, 65] | 63 % |
+| 5 Muted | 77 % [73, 81] | 59 % [55, 63] | 62 % [58, 66] | 55 % |
+| 6 The tail | 70 % [66, 74] | 47 % [44, 51] | 50 % [46, 54] | 47 % |
+| 7 Lot 49 | 60 % [56, 65] | 40 % [37, 44] | 47 % [43, 51] | 38 % |
+
+Over all 49 lots: 76 % [75, 78] of 2,940 deals at three, 65 % [63, 66] of
+4,900 at four, 65 % [63, 66] of 3,920 at five. The layout it replaced ran 51,
+57, 49 and 32 % over circuits 4 to 7 at four (and 19 % on Lot 49), with
+cliffs at the old lots 20, 21 and 28.
+
+Per lot, percent cleared (a row is good to about ±10, so neighbours are not
+ordered by it; the circuits are):
+
+| Lot | Name | 3 players | 4 players | 5 players | Aim at four |
+| --- | --- | --- | --- | --- | --- |
+| 1 | The short walk | 97 | 98 | 94 | 92 |
+| 2 | Two doors down | 95 | 97 | 84 | 91 |
+| 3 | Small parcels | 95 | 92 | 82 | 90 |
+| 4 | Registered mail | 97 | 85 | 91 | 88 |
+| 5 | The lunch counter | 98 | 85 | 84 | 87 |
+| 6 | The night shift | 92 | 80 | 72 | 86 |
+| 7 | Inspection day | 88 | 79 | 80 | 85 |
+| 8 | First class | 90 | 88 | 85 | 84 |
+| 9 | The interoffice run | 92 | 81 | 84 | 82 |
+| 10 | Last post | 80 | 85 | 80 | 81 |
+| 11 | Carbon copies | 92 | 82 | 80 | 80 |
+| 12 | The audit | 87 | 82 | 85 | 79 |
+| 13 | The chain letter | 83 | 80 | 84 | 78 |
+| 14 | Bookends | 78 | 71 | 75 | 77 |
+| 15 | Followed | 78 | 79 | 76 | 75 |
+| 16 | The quota | 80 | 77 | 74 | 74 |
+| 17 | Sick leave | 72 | 76 | 81 | 73 |
+| 18 | The quiet partner | 55 | 74 | 65 | 72 |
+| 19 | Roll call | 72 | 63 | 52 | 71 |
+| 20 | The lookout | 68 | 75 | 64 | 69 |
+| 21 | Timesheets | 80 | 68 | 69 | 68 |
+| 22 | Small change | 87 | 66 | 52 | 67 |
+| 23 | By hand | 78 | 72 | 60 | 66 |
+| 24 | The hollow tree | 70 | 63 | 88 | 65 |
+| 25 | Witnesses | 78 | 68 | 62 | 63 |
+| 26 | The notary | 80 | 68 | 61 | 62 |
+| 27 | String and brown paper | 68 | 56 | 51 | 61 |
+| 28 | The collection plate | 62 | 61 | 51 | 60 |
+| 29 | Wrong pigeonholes | 78 | 72 | 81 | 59 |
+| 30 | Poste restante | 82 | 65 | 49 | 57 |
+| 31 | One call | 78 | 55 | 78 | 56 |
+| 32 | Radio silence | 65 | 63 | 51 | 55 |
+| 33 | The blackout | 78 | 54 | 60 | 54 |
+| 34 | Short of stamps | 95 | 59 | 50 | 53 |
+| 35 | The mislaid sack | 63 | 45 | 66 | 52 |
+| 36 | Shaken off | 63 | 51 | 74 | 50 |
+| 37 | Front door | 85 | 64 | 48 | 49 |
+| 38 | Closing time | 45 | 38 | 48 | 48 |
+| 39 | Quiet horns | 73 | 52 | 40 | 47 |
+| 40 | Relay | 82 | 39 | 46 | 46 |
+| 41 | The smallest horn | 67 | 46 | 59 | 44 |
+| 42 | The procession | 77 | 41 | 34 | 43 |
+| 43 | The long round | 87 | 44 | 48 | 42 |
+| 44 | The night desk | 72 | 48 | 32 | 41 |
+| 45 | Five addresses | 68 | 40 | 52 | 40 |
+| 46 | Lost property | 50 | 47 | 52 | 38 |
+| 47 | The ledger | 78 | 34 | 60 | 37 |
+| 48 | The estate | 35 | 30 | 44 | 36 |
+| 49 | Lot 49 | 33 | 38 | 40 | 35 |
+
+- **Four** follows the line: no circuit is more than four points off its aim,
+  and no lot falls more than twelve under it. Front door (64 against 49) is
+  the one clear bump; it has measured 45, 51, 64 and 69 on different runs of
+  100 and was left where it is.
+- **Five** was brought to the same slope by size: lots with three letters or
+  more carry one fewer at five (`lettersAt`), fifteen lots were eased further,
+  and three lots drop or change an extra there (`extrasAt`). It is rougher
+  than four (The hollow tree 88, The procession 34, The night desk 32).
+- **Three** is still too easy, and letters alone do not fix it: 38 lots carry
+  more letters at three (up to six) and circuits 4 to 6 still clear seven in
+  ten. With thirteen cards a hand, three couriers have the length to run
+  suits and the Horns to spare. What would bite at three is a tighter whistle
+  or a second extra, lot by lot. ROADMAP, tuning.
+- **The rules alone** (the Tactician in every chair, 100 deals a lot at four)
+  clear 23 % [22, 24] of 4,900: by circuit 55, 36, 25, 11, 17, 8 and 3 %.
+  The later circuits are the search's; a table of rules partners should not
+  be sent there.
+
+### No lot deals a hand that cannot be won, bar a handful
+
+`bench/muted-horn-ceiling.ts --bot=none`, 30 deals a lot at each size (1,470
+deals a size): at four 1 deal with no line (Witnesses) and 15 the solver could
+not settle; at three 3 (two on Lost property, one on Wrong pigeonholes: a
+blind deal can still hand a courier a letter they cannot win) and 16
+unsettled; at five 4 and 54 before the fix below, none on the Horn I lots
+after it.
+
+The run found a fault in the new Horn I order as first written. Horn I must
+win a trick that holds a letter and the letter must reach its courier, so
+only the courier holding Horn I can do it, with a letter of their own; but
+letters are claimed in turn from the Postmaster, and with three letters among
+four couriers (two among five) the last chairs get none. A quarter of the
+deals at four and three in five at five could not be won, and the solver
+ran out of budget proving it (The smallest horn: ceiling 73 % at four, 50 %
+at five, with 8 and 13 deals unsettled). Now the errand is dealt in the open
+to Horn I's courier, at least one letter lies in another hand, and the last
+letter unclaimed is kept for that courier. Ceiling on 40 deals a lot after
+it: The smallest horn 100, 98 and 88 % at three, four and five, Lot 49 98, 98
+and 85 %, the rest unsettled, none impossible. The two lots were retuned
+after the fix (The smallest horn went from three letters to four; Lot 49 has
+its lie low at every size) and the table above is measured with it.
+
+### What was not measured
+
+Everything here is still bots with bots. A row has 60 to 100 deals. The
+lots were not played through by a person beyond a few hands of Poste
+restante from the text seat; whether the dead drop, the bundle and the split
+shift are as much fun as they read is for the table to say.
