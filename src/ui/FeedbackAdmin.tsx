@@ -4,7 +4,8 @@
 // were playing), and the notes, newest first. "Copy summary" puts the whole
 // read on the clipboard as one page of text (feedbackDigest), to paste into a
 // message or a document; CSV download for a spreadsheet; "clear" empties the
-// store after a round of testing.
+// store after a round of testing. Under them, the error reports browsers sent
+// by themselves (GET /admin/errors), one row a distinct break.
 //
 // For the person running the deployment, not for players: nothing links here.
 // The token is typed once per tab and kept in sessionStorage only. A lazy
@@ -14,11 +15,18 @@ import { useState, type FormEvent } from 'react';
 import { GAMES } from '../games/index.js';
 import type { FeedbackEntry, FeedbackGroup, FeedbackSummary } from '../wire/feedback.js';
 import { feedbackDigest, tableOf } from '../wire/feedback.js';
+import type { ErrorGroup } from '../wire/errorReport.js';
 import { effectiveLobbyUrl } from './data/buildConfig.js';
 import { normalizeLobbyBase } from './data/lobby.js';
 import { loadState } from './data/persistence.js';
 
 const TOKEN_KEY = 'trystero:admin-token';
+
+/** GET /admin/errors: the distinct breaks browsers reported (src/wire/errorReport.ts), most recent first. */
+interface Breaks {
+  readonly total: number;
+  readonly groups: readonly ErrorGroup[];
+}
 
 interface Loaded {
   readonly summary: FeedbackSummary;
@@ -42,11 +50,12 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
   const [lobby, setLobby] = useState(() => effectiveLobbyUrl(loadState()?.settings.lobbyUrl ?? ''));
   const [token, setToken] = useState(savedToken);
   const [data, setData] = useState<Loaded | null>(null);
+  const [breaks, setBreaks] = useState<Breaks | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
 
-  const call = async (method: 'GET' | 'DELETE', query = ''): Promise<Response | null> => {
+  const call = async (method: 'GET' | 'DELETE', query = '', route: 'feedback' | 'errors' = 'feedback'): Promise<Response | null> => {
     const base = normalizeLobbyBase(lobby);
     if (base === null) {
       setError('Enter the Worker address (the lobby URL).');
@@ -55,7 +64,7 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`${base}/admin/feedback${query}`, {
+      const res = await fetch(`${base}/admin/${route}${query}`, {
         method,
         headers: { Authorization: `Bearer ${token.trim()}` },
       });
@@ -79,8 +88,13 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
       /* storage blocked: keep it for this render only */
     }
     const res = await call('GET');
-    if (res !== null) setData((await res.json()) as Loaded);
+    if (res === null) return;
+    setData((await res.json()) as Loaded);
     setCopied('no');
+    // The error reports ride on the same page. A Worker from before them answers 404: say nothing of it.
+    const errors = await call('GET', '', 'errors');
+    setBreaks(errors !== null ? ((await errors.json()) as Breaks) : null);
+    setError(null);
   };
 
   const copySummary = async () => {
@@ -91,6 +105,11 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
     } catch {
       setCopied('failed');
     }
+  };
+
+  const clearBreaks = async () => {
+    if (!window.confirm('Delete every error report?')) return;
+    if ((await call('DELETE', '', 'errors')) !== null) await load();
   };
 
   const downloadCsv = async () => {
@@ -173,6 +192,34 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
                 </ul>
               )}
             </section>
+            {breaks !== null && (
+              <section>
+                <h2 className="mb-2 text-xs uppercase tracking-[0.1em]" style={{ color: 'var(--t-gold)' }}>
+                  Error reports: {breaks.total} from {breaks.groups.length} distinct break{breaks.groups.length === 1 ? '' : 's'}, latest first
+                </h2>
+                {breaks.groups.length === 0 ? (
+                  <p className="text-sm" style={{ color: 'var(--t-text-muted)' }}>Nothing has broken.</p>
+                ) : (
+                  <ul className="flex flex-col gap-2 text-sm">
+                    {breaks.groups.map((g) => (
+                      <li key={g.key} className="rounded-sm border p-2" style={{ borderColor: 'var(--t-border-soft)' }}>
+                        <div className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
+                          {g.count}× · {g.report.kind} · {g.report.build} · {g.report.where}
+                          {g.report.game !== undefined ? ` · ${gameName(g.report.game)}` : ''}
+                          {g.report.screen !== undefined ? ` · ${g.report.screen}` : ''} · first {new Date(g.first).toLocaleString()} · last{' '}
+                          {new Date(g.last).toLocaleString()}
+                        </div>
+                        <div>{g.report.message}</div>
+                        <details className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
+                          <summary>stack and browser</summary>
+                          <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{[g.report.stack ?? '(no stack)', g.report.ua ?? ''].join('\n')}</pre>
+                        </details>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => void copySummary()} disabled={busy} className="min-h-11 rounded-sm border px-4 text-xs font-semibold uppercase tracking-widest" style={{ borderColor: 'var(--t-gold)', color: 'var(--t-gold-bright)' }}>
                 copy summary
@@ -183,6 +230,11 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
               <button type="button" onClick={() => void clear()} disabled={busy} className="min-h-11 rounded-sm border px-4 text-xs uppercase tracking-widest" style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-muted)' }}>
                 clear all
               </button>
+              {breaks !== null && breaks.groups.length > 0 && (
+                <button type="button" onClick={() => void clearBreaks()} disabled={busy} className="min-h-11 rounded-sm border px-4 text-xs uppercase tracking-widest" style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-muted)' }}>
+                  clear error reports
+                </button>
+              )}
               <span role="status" className="text-sm" style={{ color: 'var(--t-text-muted)' }}>
                 {copied === 'yes' ? 'Copied: paste it anywhere.' : copied === 'failed' ? "The browser wouldn't copy. Download the CSV instead." : ''}
               </span>

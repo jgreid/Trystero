@@ -10,6 +10,9 @@
 //   POST /api/feedback                             → 204 (a tester's thumbs up/down, src/wire/feedback.ts)
 //   GET  /admin/feedback[?format=csv][&game=X]     → summary + entries, or CSV (Bearer ADMIN_TOKEN)
 //   DELETE /admin/feedback                         → 204, every entry gone (Bearer ADMIN_TOKEN)
+//   POST /api/errors                               → 204 (a browser's anonymous error report, src/wire/errorReport.ts)
+//   GET  /admin/errors                             → the distinct breaks, most recent first (Bearer ADMIN_TOKEN)
+//   DELETE /admin/errors                           → 204, every report gone (Bearer ADMIN_TOKEN)
 //   POST /api/daily/leagues                        → { code } (start a friends board, src/wire/dailyLeague.ts)
 //   POST /api/daily/leagues/:code/results          → 204 (a day's first, scored result; also for a repeat: the first stands)
 //   GET  /api/daily/leagues/:code?day=D&me=T       → LeagueStandings (names only until T has played D)
@@ -65,6 +68,7 @@ import {
   summarizeFeedback,
   type FeedbackEntry,
 } from '../../src/wire/feedback.js';
+import { MAX_ERROR_BODY_BYTES, parseErrorReport, type ErrorGroup } from '../../src/wire/errorReport.js';
 import { gameById } from '../../src/games/index.js';
 import { MAX_IDENTITY_LENGTH } from '../../src/wire/types.js';
 import { logEvent, playerTag } from './log.js';
@@ -221,6 +225,14 @@ export const LEAGUE_PATH_RE = /^\/api\/daily\/leagues(?:\/([^/]+)(\/results)?)?$
 
 /** The one FeedbackLog instance's name. */
 export const FEEDBACK_LOG_NAME = 'feedback';
+/** The FeedbackLog instance that keeps the error reports (its own storage). */
+export const ERROR_LOG_NAME = 'errors';
+/**
+ * Error reports per IP per minute. A page sends at most five in its life
+ * (src/ui/data/errorReports.ts); a household behind one address is a few pages.
+ */
+export const ERROR_REPORT_LIMIT = 20;
+export const errorReportLimiter = new RateLimiter(ERROR_REPORT_LIMIT, 60_000);
 
 function clientIp(request: Request): string {
   return (
@@ -262,6 +274,14 @@ export default {
 
     if (path === '/admin/feedback') {
       return handleFeedbackAdmin(url, request, env, cors);
+    }
+
+    if (path === '/api/errors') {
+      return handleErrorReport(request, env, cors);
+    }
+
+    if (path === '/admin/errors') {
+      return handleErrorAdmin(request, env, cors);
     }
 
     const league = LEAGUE_PATH_RE.exec(path);
@@ -480,6 +500,64 @@ async function handleFeedback(request: Request, env: Env, cors: Record<string, s
     status: res.status,
   });
   return new Response(null, { status: res.ok ? 204 : res.status, headers: cors });
+}
+
+/**
+ * Store one browser's error report (src/wire/errorReport.ts). The same gates
+ * as feedback: the UI's origin, a rate limit per address, a small body. The
+ * address is used for the rate limit and goes no further: nothing about who
+ * sent a report is stored or logged.
+ */
+async function handleErrorReport(request: Request, env: Env, cors: Record<string, string>): Promise<Response> {
+  const store = env.FEEDBACK_LOG;
+  if (store === undefined) return new Response('not found', { status: 404, headers: cors });
+  if (request.method !== 'POST') return new Response('method not allowed', { status: 405, headers: cors });
+  if (!isOriginAllowed(request.headers.get('Origin'), env)) {
+    return new Response('forbidden origin', { status: 403, headers: cors });
+  }
+  if (!errorReportLimiter.hit(clientIp(request))) {
+    return new Response('rate limited', { status: 429, headers: { ...cors, 'Retry-After': '60' } });
+  }
+  const declared = Number(request.headers.get('Content-Length') ?? 0);
+  if (declared > MAX_ERROR_BODY_BYTES) return new Response('too large', { status: 413, headers: cors });
+  const text = await request.text();
+  if (text.length > MAX_ERROR_BODY_BYTES) return new Response('too large', { status: 413, headers: cors });
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return new Response('bad json', { status: 400, headers: cors });
+  }
+  const parsed = parseErrorReport(body);
+  if (!parsed.ok) return new Response(parsed.error, { status: 400, headers: cors });
+  const stub = store.get(store.idFromName(ERROR_LOG_NAME));
+  const res = await stub.fetch(new Request('https://do/error', { method: 'POST', body: JSON.stringify(parsed.value) }));
+  logEvent('error-report', { kind: parsed.value.kind, build: parsed.value.build, where: parsed.value.where, status: res.status });
+  return new Response(null, { status: res.ok ? 204 : res.status, headers: cors });
+}
+
+/** Read the error reports back (GET: the distinct breaks, most recent first) or clear them (DELETE). Bearer ADMIN_TOKEN, like feedback. */
+async function handleErrorAdmin(request: Request, env: Env, cors: Record<string, string>): Promise<Response> {
+  const token = env.ADMIN_TOKEN;
+  const store = env.FEEDBACK_LOG;
+  if (!token || store === undefined) return new Response('not found', { status: 404, headers: cors });
+  if (request.method !== 'GET' && request.method !== 'DELETE') {
+    return new Response('method not allowed', { status: 405, headers: cors });
+  }
+  if (!timingSafeEqual(request.headers.get('Authorization') ?? '', `Bearer ${token}`)) {
+    logEvent('error-admin', { ray: request.headers.get('CF-Ray'), status: 401 });
+    return new Response('unauthorized', { status: 401, headers: cors });
+  }
+  const stub = store.get(store.idFromName(ERROR_LOG_NAME));
+  if (request.method === 'DELETE') {
+    const res = await stub.fetch(new Request('https://do/clear', { method: 'POST' }));
+    logEvent('error-admin', { ray: request.headers.get('CF-Ray'), action: 'clear', status: res.status });
+    return new Response(null, { status: res.ok ? 204 : 500, headers: cors });
+  }
+  const res = await stub.fetch(new Request('https://do/errors'));
+  if (!res.ok) return new Response('could not read the error reports', { status: 500, headers: cors });
+  const groups = (await res.json()) as ErrorGroup[];
+  return jsonResponse({ total: groups.reduce((n, g) => n + g.count, 0), groups }, 200, cors);
 }
 
 /**

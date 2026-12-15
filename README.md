@@ -293,8 +293,9 @@ worker/                  — the Cloudflare Workers deployment (see STAGE3_PROTO
 ├── src/app.ts           — lobby Worker: routes /match/:gameId/:matchId/ws to a DO;
 │                          serves /healthz and /api/lobby/create-match (rate-limited); ALLOWED_ORIGINS gate;
 │                          the ADMIN_TOKEN purge route (docs/RUNBOOK.md); POST /api/feedback and
-│                          the ADMIN_TOKEN /admin/feedback read; /api/daily/leagues (friends boards)
-├── src/FeedbackLog.ts   — the one Durable Object holding playtest feedback (thumbs + notes)
+│                          the ADMIN_TOKEN /admin/feedback read; POST /api/errors (anonymous error reports) and /admin/errors; /api/daily/leagues (friends boards)
+├── src/FeedbackLog.ts   — the Durable Object holding playtest feedback (thumbs + notes); a second
+│                          instance of it holds the error reports, one row a distinct break
 ├── src/DailyLeague.ts   — one Durable Object per daily friends board (src/wire/dailyLeague.ts)
 ├── src/MatchRoom.ts     — per-match Durable Object wrapping InProcessServer; persists on every commit,
 │                          hibernates between messages, restores on wake

@@ -242,6 +242,11 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
                 lobbyUrl={settings.lobbyUrl}
                 remoteRole={settings.remoteRole}
                 remoteName={settings.remoteName}
+                errorReports={settings.errorReports !== false}
+                onChangeErrorReports={(on) => {
+                  const { errorReports: _was, ...rest } = settings;
+                  onChange(on ? rest : { ...rest, errorReports: false });
+                }}
                 onChangeMode={setMode}
                 onChangeRemoteName={setRemoteName}
                 onChangeRemoteUrl={setRemoteUrl}

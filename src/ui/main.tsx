@@ -33,6 +33,15 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload();
 });
 
+// A break nobody caught (an error in a handler or a timer, a promise rejected
+// with no one listening) is reported, anonymously, where the build has
+// somewhere to report to and the player has not turned it off. The reporter
+// loads on the first break (data/errorReports.ts says what is sent).
+const reportBreak = (kind: 'error' | 'rejection', thrown: unknown): void =>
+  void import('./data/errorReports.js').then((m) => m.reportError(kind, thrown)).catch(() => undefined);
+window.addEventListener('error', (event) => reportBreak('error', (event.error as unknown) ?? event.message));
+window.addEventListener('unhandledrejection', (event) => reportBreak('rejection', event.reason as unknown));
+
 // The theme and reduced-motion classes go on <html> before the first render.
 // App's effects keep them in sync afterwards, but an effect runs after the
 // first paint: a light-theme player saw the night palette first, and every

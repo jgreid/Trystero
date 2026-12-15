@@ -11,6 +11,26 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **A page that breaks says so, anonymously.** Nothing told us when the app
+  broke in someone's kitchen: there was no `error` or `unhandledrejection`
+  handler, and the crash screen's Report button needs the player to act. Now
+  an uncaught error, an unhandled rejection or a render that threw is sent
+  to the Worker (`POST /api/errors`): the message and the top ten frames,
+  the build, local / remote / daily, the game, the user-agent and the window
+  size. There is no field for a person: no id, no name, no IP stored;
+  `scrub` reduces any URL to this site's file path or a bare host and blanks
+  player ids, since a room address is an invitation and an id is a seat. A
+  page sends at most five reports and never the same break twice; a browser
+  extension's errors, "Script error.", layout chatter, cancelled requests and
+  chunk-load failures are not sent. **Settings → Network → Error reports**
+  turns it off; a build with no lobby sends nothing. The Worker keeps one
+  row per distinct break with a count (a second instance of `FeedbackLog`:
+  no new binding or migration), read on the `?feedback` page or `GET
+  /admin/errors` with `ADMIN_TOKEN` (docs/RUNBOOK.md "Error reports"). The
+  reporter loads on the first break, so the first paint pays two listeners.
+  `src/wire/errorReport.ts`, `src/ui/data/errorReports.ts`;
+  `tests/worker/errorReports.test.ts`, `tests/ui/errorReports.test.ts`.
+
 - **Solo play works with no network, and an update waits to be taken.** The
   site was a manifest with no service worker: on a train or a plane it did
   not open, and after a deploy an open tab's lazy chunks were gone from the
