@@ -1,0 +1,8 @@
+/* The daily dispatch's own rules, loaded with its chunk (HornDailyApp.tsx).
+   The result on one page: on a wide window the day's result stands beside the
+   orders and the whole hand, so nothing is under the fold. */
+@media (min-width: 900px) {
+  [role='dialog'][aria-label^='Daily dispatch']:has(.t-dispatch-cols) { max-width: 58rem !important; }
+  .t-dispatch-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 0 28px; align-items: center; }
+  .t-dispatch-cols .t-sum-all { margin-top: 12px; }
+}

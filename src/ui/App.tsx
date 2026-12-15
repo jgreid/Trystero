@@ -53,8 +53,8 @@ import { ErrorBoundary } from './components/ErrorBoundary.js';
 const RemoteApp = lazy(() =>
   import('./RemoteApp.js').then((m) => ({ default: m.RemoteApp })),
 );
-// The daily Bridge board (`?daily`): its own page and chunk.
-const DailyApp = lazy(() => import('./DailyApp.js').then((m) => ({ default: m.DailyApp })));
+// The daily pages (`?daily`, `?daily=horn`): each its own chunk, behind one door.
+const DailyApp = lazy(() => import('./DailyRoute.js'));
 const FeedbackAdmin = lazy(() => import('./FeedbackAdmin.js').then((m) => ({ default: m.FeedbackAdmin })));
 
 // Code-split: these surfaces are off the first-paint critical path

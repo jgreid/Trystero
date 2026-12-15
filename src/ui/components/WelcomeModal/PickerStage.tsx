@@ -33,6 +33,9 @@ export function dailyTileText(now: Date = new Date()): string {
   return s.current > 0 ? `${streakText(s)}, today's deal is waiting` : "Today's deal is waiting";
 }
 
+const DAILY_CLASS = 't-daily t-hover-tile flex min-h-11 items-center justify-center whitespace-nowrap rounded-md px-3 text-sm font-semibold';
+const DAILY_STYLE = { border: '1px solid var(--t-gold)', color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', textDecoration: 'none' } as const;
+
 export function PickerStage({
   onSelect,
   onClose,
@@ -89,14 +92,19 @@ export function PickerStage({
           </div>
         )}
         {!friends && (
+          <>
           <a
             href="?daily"
-            className="t-daily t-hover-tile flex min-h-11 items-center justify-center whitespace-nowrap rounded-md px-3 text-sm font-semibold"
-            style={{ border: '1px solid var(--t-gold)', color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', textDecoration: 'none' }}
+            className={DAILY_CLASS}
+            style={DAILY_STYLE}
           >
             Today's <span className="t-who-x">&nbsp;Bridge</span>&nbsp;board
             {dailyTileText() !== '' && <span className="t-who-x font-normal" style={{ color: 'var(--t-text-muted)' }}>&nbsp;· {dailyTileText()}</span>}
           </a>
+          <a href="?daily=horn" className={DAILY_CLASS} style={DAILY_STYLE}>
+            Today's<span className="t-who-x">&nbsp;Muted Horn</span>&nbsp;lot
+          </a>
+          </>
         )}
         </div>
       </div>
@@ -132,17 +140,10 @@ export function PickerStage({
       )}
 
       <div
-        className="pt-2 text-center italic"
-        style={{
-          fontFamily: 'Cormorant Garamond, serif',
-          fontSize: '0.875rem',
-          color: 'var(--t-text-muted)',
-          lineHeight: 1.5,
-        }}
+        className="pt-2 text-center text-sm italic"
+        style={{ fontFamily: 'Cormorant Garamond, serif', color: 'var(--t-text-muted)' }}
       >
-        <span style={{ color: 'var(--t-text-muted)' }}>Trystero</span> takes its name from the
-        secret postal network in Thomas Pynchon's{' '}
-        <span style={{ color: 'var(--t-text-muted)' }}>The Crying of Lot 49</span>.{' '}
+        Trystero takes its name from the secret postal network in Thomas Pynchon's The Crying of Lot 49.{' '}
         <br />
         Look for the muted post horn.
       </div>
