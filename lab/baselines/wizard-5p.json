@@ -1,7 +1,7 @@
 {
   "schema": "trystero-lab/1",
   "game": "wizard",
-  "name": "Wizard",
+  "name": "Maxwell’s Demon",
   "field": "Tactician",
   "options": {
     "matches": 60,

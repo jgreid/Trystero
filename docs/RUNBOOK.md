@@ -234,7 +234,21 @@ still send.
   It shows totals, thumbs and "liked" per game and per table make-up (which
   bots were playing), and every note, newest first; **download CSV** for a
   spreadsheet; **clear all** after a round of testing (download first).
-- **From a shell:**
+- **As one page of text:** on that page, **copy summary** puts the whole
+  read on the clipboard (totals, a row per game and per build, every note
+  with its table and score, thumbs-down first) to paste into a message or a
+  document. The same page from a shell, with the token in the environment
+  and never on the command line:
+
+```sh
+export TRYSTERO_ADMIN_TOKEN=…        # PowerShell: $env:TRYSTERO_ADMIN_TOKEN = "…"
+npm run feedback -- --host=https://<worker-host>                       # prints the page
+npm run feedback -- --host=https://<worker-host> --since=2026-12-10 --game=hearts --out=feedback.md
+```
+
+  It leaves out the per-browser tester ids; a tester's name is there only if
+  they set one, so read it before passing it on.
+- **Raw, from a shell:**
 
 ```sh
 curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<worker-host>/admin/feedback"            # JSON: summary + entries
@@ -293,6 +307,59 @@ every `wrangler dev` and `deploy`).
   Tables keep working; the bots are the weaker ones of 3.x, and at Bridge
   give away about six tricks a board instead of one
   (`bench/bridge-play-audit.ts`).
+
+## Cutting a release
+
+```sh
+npm run bump -- minor        # or patch, major, or a version: 4.5.0
+```
+
+sets the version in every place that states it (both `package.json`s, both
+lockfiles, the deploy commands in `STAGE3_PROTOCOL.md`, this file, the tester
+kit, the roadmap's first line) and turns the changelog's **Unreleased** into
+the dated release. It commits and tags nothing. Give the new changelog
+section its one-line summary, run `npm run check` (its `version:check` step
+fails when any of those places disagrees with `package.json`), merge, and
+then push the tag, which is the production deploy:
+`git tag v<version> && git push origin v<version>`. `--dry-run` lists what
+would change.
+
+## A custom domain
+
+Both halves can move to a domain of your own; the `pages.dev` and
+`workers.dev` addresses keep working beside it. The domain must be a zone on
+the same Cloudflare account (bought through Cloudflare Registrar, or added
+with its nameservers pointed at Cloudflare): a Worker's custom domain needs
+that, and Pages is simplest with it. Below, `example.com` is the domain, the
+UI goes to `play.example.com` and the Worker to `table.example.com`.
+
+1. **The UI.** Dashboard → Workers & Pages → the Pages project → Custom
+   domains → Set up a domain → `play.example.com` → Continue → Activate.
+   Cloudflare adds the DNS record and the certificate; wait for **Active**.
+2. **The Worker.** Dashboard → Workers & Pages → `trystero` → Settings →
+   Domains & Routes → Add → Custom domain → `table.example.com`. (The
+   hostname must not already have a CNAME record.) `curl -s
+   https://table.example.com/healthz` answers as the `workers.dev` address
+   does.
+3. **Tell each side about the other.** GitHub → Settings → Environments →
+   `production`: set `VITE_LOBBY_URL` to `https://table.example.com` and
+   `APP_ORIGIN` to `https://play.example.com,https://<project>.pages.dev`
+   (a comma-separated list is allowed, each entry exactly as the browser
+   sends it; keeping the old origin lets the old address go on working).
+4. **Redeploy production** (Actions → Deploy → Run workflow → the current
+   tag, `production`), then run the checks under "Before the first deploy"
+   with `W` and `UI` set to the new addresses.
+
+Staging can stay on its `pages.dev` / `workers.dev` addresses, or take
+`staging.` names the same way (the Pages branch alias needs its CNAME target
+changed to `staging.<project>.pages.dev`).
+
+**What does not move by itself:** a player's settings, records, streaks and
+bid card are kept in their browser under the address they played at, so at
+the new address they start fresh, and their old address still has
+everything. Move before inviting new players, or after a way to carry saved
+progress across exists (`ROADMAP.md`). Invite links and friends-board links
+already sent keep pointing at the old address, which keeps working.
 
 ## Rolling back
 

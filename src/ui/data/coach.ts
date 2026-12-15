@@ -39,7 +39,7 @@ export interface Advice {
 
 /** "K♠", "a Wizard", "the big joker". */
 export function cardName(card: Card): string {
-  if (card.suit === 'wizard') return 'a Wizard';
+  if (card.suit === 'wizard') return 'a Demon';
   if (card.suit === 'jester') return 'a Jester';
   if (card.suit === 'joker') return card.rank >= 17 ? 'the big joker' : card.rank === 16 ? 'the little joker' : 'the joker';
   return `${rankLabel(card)}${SUIT_SYM[card.suit]}`;
@@ -130,7 +130,7 @@ function playAdvice(def: GameDef, hand: HandState, seat: SeatIndex, card: Card, 
   const highest = plain && sameSuit.every((c) => value(c) <= value(card));
 
   if (legal.length === 1) return { why: 'It is the only card you may play.', kind: 'forced' };
-  if (card.suit === 'wizard') return say('wizard', 'A Wizard wins the trick, whatever else is played.');
+  if (card.suit === 'wizard') return say('wizard', 'A Demon wins the trick, whatever else is played.');
   if (card.suit === 'jester') return say('jester', 'A Jester never wins: a safe way to let a trick go.');
 
   if (trick.plays.length === 0) {
@@ -365,7 +365,7 @@ export function trickStory(def: GameDef, hand: HandState, trick: CompletedTrick,
   const who = you ? 'You' : (names[trick.winner] ?? 'They');
   const lead = effectiveLeadSuit(trick.plays, trick.leadSuit, ranking, trump);
   const mine = trick.plays.find((p) => p.seat === viewer)?.card;
-  if (won.card.suit === 'wizard') return `${who} won it with a Wizard, which beats everything.`;
+  if (won.card.suit === 'wizard') return `${who} won it with a Demon, which beats everything.`;
   let line: string;
   if (trump !== null && lead !== null && lead !== trump && suitOf(won.card) === trump) {
     line = `${who} trumped with ${cardName(won.card)}: any trump beats every card of the suit led.`;

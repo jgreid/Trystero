@@ -285,3 +285,92 @@ export function feedbackCsv(entries: readonly FeedbackEntry[]): string {
     );
   return [CSV_COLUMNS.join(','), ...rows].join('\n') + '\n';
 }
+
+// ─── A digest to read ───────────────────────────────────────────────────────
+
+const liked = (t: { readonly up: number; readonly down: number }): string =>
+  t.up + t.down === 0 ? '–' : `${Math.round((100 * t.up) / (t.up + t.down))}%`;
+
+const day = (ts: number): string => new Date(ts).toISOString().slice(0, 10);
+
+/** A tester's text on one line, with nothing a Markdown reader would act on. */
+const quoted = (text: string): string => text.replace(/\s+/g, ' ').replace(/[|<>`[\]]/g, (c) => `\\${c}`);
+
+export interface DigestOptions {
+  /** A game's display name for its id; the id when absent. */
+  readonly gameName?: (id: string) => string;
+  /** Only entries first sent at or after this time. */
+  readonly since?: number;
+  /** Only this game's entries. */
+  readonly game?: string;
+}
+
+/**
+ * The feedback as one page of Markdown, written to be read rather than
+ * sorted: the totals, a row per game, a row per build (was that thumbs-down
+ * before or after the fix?), then every note with the context that explains
+ * it, thumbs-down first because those are the ones to act on. It leaves the
+ * per-browser tester ids out; a name is there only when the tester set one.
+ * The `?feedback` page copies it and `npm run feedback` prints it.
+ */
+export function feedbackDigest(all: readonly FeedbackEntry[], options: DigestOptions = {}): string {
+  const name = options.gameName ?? ((id: string) => id);
+  const entries = all
+    .filter((e) => (options.since === undefined || e.ts >= options.since) && (options.game === undefined || e.game === options.game))
+    .sort((a, b) => a.ts - b.ts);
+  const scope = [
+    options.game === undefined ? '' : ` for ${name(options.game)}`,
+    options.since === undefined ? '' : ` since ${day(options.since)}`,
+  ].join('');
+  const lines: string[] = [`# Trystero playtest feedback${scope}`, ''];
+  if (entries.length === 0) return [...lines, 'No feedback yet.', ''].join('\n');
+
+  const { total, byGame } = summarizeFeedback(entries);
+  const votes = total.up + total.down;
+  lines.push(
+    `${votes} vote${votes === 1 ? '' : 's'} from ${total.testers} tester${total.testers === 1 ? '' : 's'}, ` +
+      `${day(entries[0]!.ts)} to ${day(total.last)}: ${total.up} up, ${total.down} down (${liked(total)} liked), ` +
+      `${total.comments} with a note.`,
+    '',
+    '## By game',
+    '',
+    '| Game | Up | Down | Liked | Notes | Testers |',
+    '| --- | ---: | ---: | ---: | ---: | ---: |',
+    ...byGame.map((g) => `| ${name(g.game)} | ${g.up} | ${g.down} | ${liked(g)} | ${g.comments} | ${g.testers} |`),
+    '',
+    '## By build',
+    '',
+    '| Build | Up | Down | Liked | Last vote |',
+    '| --- | ---: | ---: | ---: | --- |',
+    ...[...grouped(entries, (e) => e.build ?? 'unknown')]
+      .map(([build, list]) => ({ build, ...tally(list) }))
+      .sort((a, b) => b.last - a.last)
+      .map((b) => `| ${quoted(b.build)} | ${b.up} | ${b.down} | ${liked(b)} | ${day(b.last)} |`),
+    '',
+  );
+
+  const notes = entries.filter((e) => e.comment !== undefined).reverse();
+  const section = (title: string, list: readonly FeedbackEntry[]): void => {
+    if (list.length === 0) return;
+    lines.push(`## ${title}`, '');
+    for (const e of list) {
+      const context = [
+        name(e.game),
+        e.hand === undefined ? e.kind : `${e.kind} ${e.hand}`,
+        tableOf(e),
+        ...(e.scores === undefined ? [] : [`scores ${e.scores.join(' ')}${e.seat === undefined ? '' : ` (seat ${e.seat})`}`]),
+        ...Object.entries(e.options ?? {}).map(([k, v]) => `${k}=${String(v)}`),
+        ...(e.build === undefined ? [] : [e.build]),
+        ...(e.name === undefined ? [] : [e.name]),
+        day(e.ts),
+      ].map(quoted);
+      lines.push(`- "${quoted(e.comment!)}" (${context.join(', ')})`);
+    }
+    lines.push('');
+  };
+  section('Thumbs down, with a note (newest first)', notes.filter((e) => e.verdict === 'down'));
+  section('Thumbs up, with a note (newest first)', notes.filter((e) => e.verdict === 'up'));
+  const silent = entries.filter((e) => e.verdict === 'down' && e.comment === undefined).length;
+  if (silent > 0) lines.push(`${silent} thumbs down came without a note.`, '');
+  return lines.join('\n');
+}

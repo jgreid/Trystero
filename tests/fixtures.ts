@@ -302,6 +302,7 @@ export function scoreLeadShare(
  * A wall-clock budget for one test, in ms. Under `vitest run --coverage` it is four times the plain figure: the
  * instrumented run on the CI runner, beside the rest of the suite, took 113 s for a test that takes 23 s plain
  * (The Muted Horn's bots, 2026-12-15) and 136 s for one of 55 s (Euchre's pairs), and a fixed budget then fails
- * the coverage job on a test that passes. A budget is there to catch a hang, not to time the code.
+ * the coverage job on a test that passes. A budget is there to catch a hang, not to time the code. The flag is read
+ * from the environment (vitest.config.ts sets it): a test runs in a worker, and the worker's argv has no `--coverage`.
  */
-export const budget = (ms: number): number => ms * (process.argv.includes('--coverage') ? 4 : 1);
+export const budget = (ms: number): number => ms * (process.env.TRYSTERO_COVERAGE === '1' ? 4 : 1);
