@@ -297,3 +297,11 @@ export function scoreLeadShare(
   }
   return { share: credit / matches, decided };
 }
+
+/**
+ * A wall-clock budget for one test, in ms. Under `vitest run --coverage` it is four times the plain figure: the
+ * instrumented run on the CI runner, beside the rest of the suite, took 113 s for a test that takes 23 s plain
+ * (The Muted Horn's bots, 2026-12-15) and 136 s for one of 55 s (Euchre's pairs), and a fixed budget then fails
+ * the coverage job on a test that passes. A budget is there to catch a hang, not to time the code.
+ */
+export const budget = (ms: number): number => ms * (process.argv.includes('--coverage') ? 4 : 1);

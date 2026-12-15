@@ -104,6 +104,9 @@ const BUDGETS: readonly Budget[] = [
   { pattern: /^GameSourcesPanel-.*\.js$/, maxKbGz: 13, description: 'Rules tab history and sources (lazy)' },
   // 4.7 KB gz before the streak strip and friends-board wiring (2026-12-07), 6.6 after.
   { pattern: /^DailyApp-.*\.js$/, maxKbGz: 8, description: 'Daily Bridge board page (lazy)' },
+  // 4.1 KB gz when it was added (2026-12-15), 0.3 of it the two years of recorded picks.
+  { pattern: /^HornDailyApp-.*\.js$/, maxKbGz: 5, description: 'Daily dispatch page, The Muted Horn (lazy)' },
+  { pattern: /^DailyRoute-.*\.js$/, maxKbGz: 1.5, description: 'The door to the two daily pages (lazy)' },
   // ~2.6 KB gz when it was added (2026-12-07); loaded only with a lobby Worker.
   { pattern: /^FriendsBoard-.*\.js$/, maxKbGz: 4, description: 'Daily friends boards (lazy)' },
   { pattern: /^ReplayViewer-.*\.js$/, maxKbGz: 4, description: 'Replay viewer (lazy)' },

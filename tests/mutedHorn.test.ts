@@ -29,6 +29,7 @@ import { parseClientMessage } from '../src/wire/schema.js';
 import { validateMove } from '../src/wire/validate.js';
 import { projectForSpectator, projectHandFor } from '../src/wire/view.js';
 import { reconstructStateFromPlayerView } from '../src/wire/reconstruct.js';
+import { budget } from './fixtures.js';
 
 const SIZES: readonly SeatCount[] = [3, 4, 5];
 
@@ -706,5 +707,5 @@ describe('The Muted Horn: the bots', () => {
     const searched = cleared(forecasterBot, [2, 6], 12);
     expect(searched).toBeGreaterThan(few);
     // The search asks the solver about each deal it imagines (mutedHornSolver.ts): about half a second a hand.
-  }, 60_000);
+  }, budget(60_000));
 });

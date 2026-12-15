@@ -1,6 +1,6 @@
 # Roadmap
 
-What is open after 4.4.1, grouped by kind and roughly in order of value within
+What is open after 4.4.2, grouped by kind and roughly in order of value within
 a group. Each item is scoped to ship as one pull request with its own tests and
 evidence (see "Evidence" in [`CLAUDE.md`](./CLAUDE.md)). The plan this file
 replaced, with the design notes for everything that shipped between 2.4.0 and
@@ -26,6 +26,15 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   The rules bot leaves the whistle to the search, and plays a bundle and a
   turned-up letter plainly; a search bot plans for partners who play its
   rules. The marks and the card alone are not told apart by the bots.
+- **The Muted Horn: the daily dispatch.** Its recorded picks
+  (`PICKS`, `src/ui/data/hornDaily.ts`) end on 2028-12-18; past that the day's
+  first deal is dealt unvetted, so extend the record before then
+  (`bench/horn-daily.ts`, never the days already played). No friends board
+  yet (the Bridge board's is scored in IMPs). The picks were vetted by bot
+  tables: a deal the bots clear two times in eight on a
+  Sunday is a deal with a clearing line, and may still be one these partners
+  rarely find. The record was played by the bots as they were on 2026-12-15
+  (Lost property's fifteen dates by the review's stronger ones).
 - **The Muted Horn: orders that could follow.** A deadline on one letter
   rather than all of them; a letter that must be taken with a Horn; a split
   shift for three. The proposal's sealed order (claimed before the hands are

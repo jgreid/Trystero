@@ -17,6 +17,7 @@ src/ui/
 ├── App.tsx           thin router: LocalApp (the bots, pass-and-play) or one of the lazy apps below
 ├── RemoteApp.tsx     a table with friends, over useRemoteMatch
 ├── DailyApp.tsx      the daily Bridge board (`?daily`)
+├── HornDailyApp.tsx  the daily dispatch, The Muted Horn's lot of the day (`?daily=horn`); DailyRoute.tsx picks between the two
 ├── FeedbackAdmin.tsx the playtest feedback page (`?feedback`)
 ├── styles/           theme.css (Tailwind 4 @theme, the --t-* variables, night / light, the responsive
 │                     felt), parlor.css (the default look's Art Deco dress) and looks.css (Ledger, Compass, Theatre): whichever

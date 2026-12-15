@@ -75,6 +75,53 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     goal bar's few words for each new order; the catalog line was shortened
     and the words tabled first, which was not enough).
 
+## 4.4.2 — 2026-12-15
+
+The daily dispatch, a lot of The Muted Horn a day; its bots and lots after a review from the other side of the
+table, and the coverage job green on main again.
+
+- **A test's time budget is four times as long under coverage, in one place.**
+  The coverage job (pushes to main only) went red again on the merge of the
+  Muted Horn review: "the rules clear the first circuit far more often than
+  chance" took 113 s instrumented on the CI runner against a fixed 60 s (23 s
+  plain). It is the second of its kind in a day (Euchre's pairs, 4.4.1), so
+  every fixed budget in the engine's tests now goes through `budget()` in
+  `tests/fixtures.ts`, which multiplies it by four under `--coverage`
+  (`botStrength`'s own factor of two is gone). No assertion changes: a budget
+  catches a hang, it does not time the code.
+- **The daily dispatch: one lot of The Muted Horn a day** (`?daily=horn`,
+  "Today's Muted Horn lot" on the home screen, beside the Bridge board). The
+  same lot, cards and orders for everyone, at a table of four with three
+  Forecaster couriers. A co-operative hand has no score to set against a
+  field, so the day is scored like a crossword, by the tries it took: the
+  table has three at the same deal, and the result is "delivered at the first
+  (second, third) try" or "returned to sender". A failed try shows which order
+  was lost and deals the same cards again; the other hands stay hidden until
+  the day is settled, when the whole hand is shown. The week has a shape: the
+  weekday picks the circuit (Monday the first, Sunday the seventh) and the
+  week picks the lot in it, so seven weeks walk all forty-nine lots. A hand in progress survives a reload and a failed try is counted
+  the moment it fails, so neither a peek nor a reload is a free try. The
+  result card has the streak (days played, the Bridge board's rule), a share
+  line that names the lot and the tries and no card, and an unscored replay.
+  **Every day's deal was vetted.** Dealt blind, a deal is too often a dead
+  one: of the first 49 dates' first deals, a table of four Forecasters
+  cleared 8 in none of eight plays (210 of 392 plays cleared in all, 54 %).
+  `bench/horn-daily.ts` plays each date's deals in turn, eight times each,
+  and records the first that the table cleared often enough for its weekday
+  (6 of 8 on a Monday down to 2 of 8 on a Sunday); the record (`PICKS` in
+  `src/ui/data/hornDaily.ts`, 736 days to 2028-12-18) is read, never worked
+  out on the page, so a change to the bots cannot change a day's deal. On the
+  picked deals the bots cleared 4,232 of 5,888 plays (72 %); every date met
+  its weekday's ask, 515 of 736 with its first deal. `--verify` then solves
+  each pick with the hands open (the review's solver): 735 have a clearing
+  line and one was not settled inside the budget (a deal the bots cleared). Both daily pages now sit
+  behind one small lazy door (`DailyRoute`), which with two redundant spans
+  cut from the home screen's footer pays for the new link in the main chunk
+  (74.69 KB before, 74.61 after, budget 74.7). Tests:
+  `tests/ui/hornDaily.test.ts` (the weekday's circuit, the seven-week walk,
+  the recorded pick, the words, the share line, the streak's days) and
+  `e2e/hornDaily.spec.ts` (the home link, an order surviving a reload, a
+  failed try counted, a settled day's result and replay).
 - **The Muted Horn, reviewed from the other side of the table.** Asked for: "a
   focused adversarial review ... validate that the play balance is good and
   the bot performance is at least comparable to a capable human". The

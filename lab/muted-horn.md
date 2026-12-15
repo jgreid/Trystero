@@ -419,3 +419,25 @@ Everything here is still bots with bots. A row has 60 to 100 deals. The
 lots were not played through by a person beyond a few hands of Poste
 restante from the text seat; whether the dead drop, the bundle and the split
 shift are as much fun as they read is for the table to say.
+
+## The daily dispatch's deals
+
+The daily dispatch (`src/ui/data/hornDaily.ts`) deals one lot a date to
+everyone, at four, with three Forecasters beside the player. Tables of four
+Forecasters, eight plays a deal with different streams:
+
+| Deals | Cleared | Dates with no clear in eight |
+| --- | --- | --- |
+| The first deal of each of the first 49 dates (Lot 49 twice, in Lost property's place) | 210 of 392, 54 % | 8 of 49 |
+| The recorded pick of each of 736 dates (`bench/horn-daily.ts`) | 4,232 of 5,888, 72 % | 0 |
+
+A pick is the first of a date's ten deals cleared at least 6, 5, 4, 4, 3, 3,
+2 times in eight, Monday to Sunday; 515 dates kept their first deal and every
+date met its ask. The picks select for deals these bots clear, so the 72 % is
+not a clear rate for the lots; it says the day's deal is one a table can win.
+Lost property's fifteen dates were picked after the review's fix and with
+its stronger Forecasters (65 of 120 plays on the picks); the rest with the
+Forecasters before it. `--verify` solves each pick with the hands open: 735
+have a clearing line, one (2028-04-25, lot 8) was not settled in two million
+nodes, and the bots cleared it. How often a person clears the day's deal
+with three Forecasters is not measured.
