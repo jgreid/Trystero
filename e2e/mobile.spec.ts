@@ -545,6 +545,12 @@ test.describe('phone layout', () => {
           expect(b.y, `${look}: trick card ${i} is under the row of seats`).toBeGreaterThanOrEqual(seats - 1);
           for (let j = i + 1; j < boxes.length; j++) expect(overlap(b, boxes[j]!), `${look}: trick cards ${i} and ${j} overlap`).toBe(false);
         }
+        // Each card lies toward the seat that played it: across the row west, north, the player's own, east, with
+        // north's a step up, the player's the same step down and the side seats' level between them.
+        const [w, n, own, e] = [...boxes].sort((a, b) => a.x - b.x) as [Box, Box, Box, Box];
+        expect(Math.abs(w.y - e.y), `${look}: west's and east's cards are level`).toBeLessThanOrEqual(1);
+        expect(w.y - n.y, `${look}: north's card stands higher than the side seats'`).toBeGreaterThanOrEqual(10);
+        expect(Math.abs(w.y - n.y - (own.y - w.y)), `${look}: the player's card is as far down as north's is up`).toBeLessThanOrEqual(2);
         expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), `${look}: the page does not scroll`).toBeLessThanOrEqual(0);
       }
     });

@@ -9,6 +9,20 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+- **A card in play lies toward the seat that played it.** Asked for on New
+  York's Hearts: "E-W cards in the middle of the table with N a little higher
+  and S (me) an equal amount slightly lower ... more natural to the eye in
+  terms of associating the player with their card". The row of cards under
+  the seats keeps its order (west, the far seats, your own, east); the far
+  seats' cards now stand a quarter of a card up, your own the same step down,
+  and west's and east's on the line between (38 px each way at 1280 × 800;
+  before, only your own card was set low). At a table of three the two rows
+  in use stand in the middle. `play.css` (`--drop`); `e2e/mobile.spec.ts`
+  asserts the three levels and the equal steps at 1280 × 800 and 820 × 1180
+  in three looks.
+
 ## 4.4.0 — 2026-12-14
 
 Three new games and a table drawn around the cards. Rook (Kentucky Discard),

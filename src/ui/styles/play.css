@@ -513,7 +513,7 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   }
   /* No score column beside the felt (an upright tablet): the side dummy has more of the width. */
   @media (max-width: 1023.98px) { .t-felt:not(.t-felt-deciding) :is(.t-felt-west, .t-felt-east) .t-dummy { --dw: clamp(40px, min(9vw, (100dvh - 510px) / 3.4), 120px); } }
-  /* The trick is one row, in the order of the seats above it, the player's own card set low: `--k` is the row's
+  /* The trick is one row, in the order of the seats above it, the far seats' cards set high and the player's own low: `--k` is the row's
      width in cards and each card's place is counted in cards from the middle (1.16 to a card: a sixth of a
      card between two). A card is nearly the height of the row, or as wide as the row's share allows. */
   .t-felt:not(.t-felt-deciding) {
@@ -529,25 +529,25 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
       --t-card-rank: calc(var(--t-card-w) * 0.44);
       --t-card-sym: calc(var(--t-card-w) * 0.58);
       --step: calc(var(--t-card-w) * 1.16);
-      /* The player's own card stands lower by up to two fifths of a card; in a row taller than that needs, the cards stand in its middle. */
+      /* The cards lie toward the seats that played them (2026-12-14: "E-W cards in the middle of the table with N a little higher and S an equal amount slightly lower"): the far seats' a step up, the player's own the same step down, the side seats' between. `--drop` is the two steps together, up to half a card; in a row taller than that needs, the cards stand in its middle. */
       /* Under the card its label ("Led", "Wins") keeps a line of its own inside the row: 22 px was less than the line at a tablet's type, and the label lay on the seat below (an order card at The Muted Horn). */
-      --drop: min(100cqh - var(--t-card-h) - 1.25rem - 8px, var(--t-card-h) * 0.4);
+      --drop: max(0px, min(100cqh - var(--t-card-h) - 1.25rem - 8px, var(--t-card-h) * 0.5));
       --top: max(0px, (100cqh - var(--t-card-h) - var(--drop) - 30px) / 2);
       /* Places, in steps from the middle: west and east at the ends, the far seats between, the player's own beside the middle. */
       --west: -1.5; --east: 1.5; --north: -0.5; --south: 0.5; --nw: -1; --ne: 1;
-      & [data-pos] { top: var(--top) !important; bottom: auto !important; right: auto !important; transform: translateX(-50%) !important; margin: 0 !important; z-index: 1; }
+      & [data-pos] { top: calc(var(--top) + var(--drop) / 2) !important; bottom: auto !important; right: auto !important; transform: translateX(-50%) !important; margin: 0 !important; z-index: 1; }
       & [data-pos='west'] { left: calc(50% + var(--west) * var(--step)) !important; }
       & [data-pos='east'] { left: calc(50% + var(--east) * var(--step)) !important; }
-      & [data-pos='north'] { left: calc(50% + var(--north) * var(--step)) !important; }
-      & [data-pos='northwest'] { left: calc(50% + var(--nw) * var(--step)) !important; }
-      & [data-pos='northeast'] { left: calc(50% + var(--ne) * var(--step)) !important; }
+      & [data-pos='north'] { left: calc(50% + var(--north) * var(--step)) !important; top: var(--top) !important; }
+      & [data-pos='northwest'] { left: calc(50% + var(--nw) * var(--step)) !important; top: var(--top) !important; }
+      & [data-pos='northeast'] { left: calc(50% + var(--ne) * var(--step)) !important; top: var(--top) !important; }
       & [data-pos='south'] { left: calc(50% + var(--south) * var(--step)) !important; top: calc(var(--top) + var(--drop)) !important; z-index: 0; }
       /* A label is as wide as its card: a longer one ("Wins · high card") is centred on it. */
       & [data-pos] > div + div { display: flex; justify-content: center; width: var(--t-card-w); white-space: nowrap; font-size: clamp(0.8rem, calc(var(--t-card-w) * 0.1), 1.2rem); & .text-xs { font-size: inherit; } }
     }
   }
   /* Three at the table: west, the player's own, east. */
-  .t-felt:has(.t-felt-north[data-n='0']):not(.t-felt-deciding) .t-felt-trick > * { --k: 3.4; --west: -1; --east: 1; --south: 0; }
+  .t-felt:has(.t-felt-north[data-n='0']):not(.t-felt-deciding) .t-felt-trick > * { --k: 3.4; --west: -1; --east: 1; --south: 0; /* no far card: the two rows that are used stand in the middle */ --top: max(var(--drop) / -2, (100cqh - var(--t-card-h) - 30px) / 2 - var(--drop) * 0.75); }
   /* Five: west, far left, own, far right, east. */
   .t-felt:has(.t-felt-north[data-n='2']):not(.t-felt-deciding) .t-felt-trick > * { --k: 5.7; --west: -2; --nw: -1; --south: 0; --ne: 1; --east: 2; }
   /* Six: west, far left, far, own, far right, east. */
