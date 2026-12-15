@@ -17,9 +17,17 @@
 import type { SeatStrategyId } from '../data/persistence.js';
 import { STRATEGY_META } from '../data/strategyMeta.js';
 import { formatScore } from '../data/formatScore.js';
+import { hasScorecard } from '../data/impScorecard.js';
+import { lazy, Suspense } from 'react';
+import type { SeatIndex } from '../../core/types.js';
+
+// Duplicate Bridge's scorecard: only that game's, off the first paint.
+const ImpScorecard = lazy(() => import('./ImpScorecard.js'));
 
 interface HandHistoryEntry {
   readonly handNumber?: number;
+  /** The scored hand's breakdown, where the log keeps it (Duplicate Bridge). */
+  readonly breakdown?: readonly unknown[];
   readonly handScores: readonly number[];
   /** The match scores after the hand (the score sheet's running totals). */
   readonly cumulativeScores?: readonly number[];
@@ -37,6 +45,8 @@ interface StatsPanelProps {
   readonly sides?: readonly (readonly number[])[] | undefined;
   /** The per-seat fold starts open (the Data view); shut by default. */
   readonly open?: boolean;
+  /** Whose side an IMP scorecard is read from. */
+  readonly viewerSeat?: SeatIndex;
 }
 
 export function StatsPanel({
@@ -48,8 +58,20 @@ export function StatsPanel({
   seats = [0, 1, 2, 3],
   sides,
   open = false,
+  viewerSeat = 0,
 }: StatsPanelProps) {
   const N = handHistory.length;
+  // Boards scored against a field: the player's scorecard, a line a board with its contract, score and IMPs.
+  const scored = handHistory.flatMap((h) => (h.handNumber !== undefined ? [{ ...h, handNumber: h.handNumber }] : []));
+  if (sides && hasScorecard(scored)) {
+    return (
+      <div className="rounded-xl p-2.5" style={{ background: 'var(--t-panel-soft)', border: '1px solid var(--t-border-mid)' }}>
+        <Suspense fallback={null}>
+          <ImpScorecard boards={scored} viewerSeat={viewerSeat} />
+        </Suspense>
+      </div>
+    );
+  }
   // Per-seat wins and averages say nothing true about two sides that score together.
   if (sides && N > 0) return <ScoreSheet handHistory={handHistory} sides={sides} playerNames={playerNames} />;
 

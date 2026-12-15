@@ -5,15 +5,17 @@
 // written by bridgeScoring. Passed-out boards show a dedicated note.
 
 import type { ReactNode } from 'react';
-import type { HandScoreResult } from '../../../core/types.js';
+import type { HandScoreResult, SeatIndex } from '../../../core/types.js';
 import { SEATS } from './primitives.js';
 import { formatScore } from '../../data/formatScore.js';
-import { groupFieldResults } from '../../data/fieldResults.js';
+import { FieldTable } from '../FieldTable.js';
 import { SUIT_COLOR } from '../../data/cardLabels.js';
 
 interface BridgeBreakdownProps {
   readonly result: HandScoreResult;
   readonly playerNames: readonly [string, string, string, string];
+  /** Whose side the field sheet and the IMPs are read from. */
+  readonly viewerSeat?: SeatIndex;
 }
 
 // Color the suit glyph inside a pre-formatted contract label (e.g. "4♠", "3NT X")
@@ -53,7 +55,7 @@ interface TeamsFields {
  * board, and for a board scored against zero because the other table was not
  * played (then a short note says so).
  */
-function TeamsLine({ result }: { readonly result: HandScoreResult }) {
+function TeamsLine({ result, viewerSeat, played }: { readonly result: HandScoreResult; readonly viewerSeat: SeatIndex; readonly played: string }) {
   const ns = result.breakdown[0] as TeamsFields | undefined;
   if (ns?.comparedWith === 'zero') {
     return (
@@ -62,7 +64,11 @@ function TeamsLine({ result }: { readonly result: HandScoreResult }) {
       </div>
     );
   }
-  if (ns?.comparedWith === 'field') return <FieldLine result={result} />;
+  if (ns?.comparedWith === 'field') {
+    // The sheet is read from the viewer's side: its breakdown carries the scores from that side.
+    const mine = result.breakdown[viewerSeat] as TeamsFields | undefined;
+    return <FieldTable played={played} score={mine?.tableResult ?? 0} field={mine?.fieldResults ?? []} renderLabel={colorizeContract} />;
+  }
   if (ns?.comparedWith !== 'table') return null;
   const ew = result.breakdown[1] as TeamsFields | undefined;
   const nsImps = ns.imps ?? 0;
@@ -82,40 +88,9 @@ function TeamsLine({ result }: { readonly result: HandScoreResult }) {
   );
 }
 
-/**
- * Duplicate Bridge (IMPs) against a field: each other table's contract and result
- * (grouped), and the board's IMPs, cross-IMPed against all of them.
- */
-function FieldLine({ result }: { readonly result: HandScoreResult }) {
-  const ns = result.breakdown[0] as TeamsFields | undefined;
-  const ew = result.breakdown[1] as TeamsFields | undefined;
-  const rows = ns?.fieldResults ?? [];
-  const nsImps = ns?.imps ?? 0;
-  const ewImps = ew?.imps ?? 0;
-  const swing =
-    nsImps > 0
-      ? `${formatScore(nsImps)} IMP${nsImps === 1 ? '' : 's'} to N-S against the field`
-      : ewImps > 0
-        ? `${formatScore(ewImps)} IMP${ewImps === 1 ? '' : 's'} to E-W against the field`
-        : 'level with the field, no IMPs';
-  return (
-    <div
-      className="flex flex-col items-start gap-0.5 text-base"
-      style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}
-    >
-      <span>the field, {rows.length} tables:</span>
-      {groupFieldResults(rows).map((g) => (
-        <span key={g.label} className="whitespace-nowrap" style={{ color: 'var(--t-text-2)' }}>
-          {colorizeContract(g.label)}
-          {g.count > 1 ? <span style={{ color: 'var(--t-text-muted)' }}> ×{g.count}</span> : null}
-        </span>
-      ))}
-      <span style={{ color: 'var(--t-gold-mid)' }}>{swing}</span>
-    </div>
-  );
-}
+const SEAT_LETTER = ['S', 'W', 'N', 'E'] as const;
 
-export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
+export function BridgeBreakdown({ result, playerNames, viewerSeat = 0 }: BridgeBreakdownProps) {
   const declarerSeat = SEATS.find(
     (s) => (result.breakdown[s] as { role?: string } | undefined)?.role === 'declarer',
   );
@@ -138,7 +113,7 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
             ? `Passed out — a makeable game left unbid · ${formatScore(passoutImps)} IMP${passoutImps === 1 ? '' : 's'} to the opponents.`
             : 'Passed out — no contract.'}
         <div className="mt-1 not-italic">
-          <TeamsLine result={result} />
+          <TeamsLine result={result} viewerSeat={viewerSeat} played="Passed out" />
         </div>
       </div>
     );
@@ -166,7 +141,12 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
   // IMP-scored boards (bridgeImps) carry an `imps` key; show the board's IMP
   // value (the winning side's award) so the swing-to-IMP result is visible.
   const isImpBoard = typeof bd.imps === 'number';
-  const isTeamsBoard = (result.breakdown[0] as TeamsFields | undefined)?.comparedWith === 'table';
+  // Against another table or a field the IMPs are the comparison's, said by the lines below; only a board
+  // scored against zero gives them to whoever won it (the line once gave a field board's IMPs "to defenders"
+  // when the declaring side had earned them by going down less than the field).
+  const compared = (result.breakdown[0] as TeamsFields | undefined)?.comparedWith;
+  const onFieldSheet = compared === 'field';
+  const isTeamsBoard = onFieldSheet || compared === 'table';
   const boardImps = isImpBoard
     ? Math.max(...SEATS.map((s) => (result.breakdown[s] as { imps?: number } | undefined)?.imps ?? 0))
     : 0;
@@ -201,22 +181,25 @@ export function BridgeBreakdown({ result, playerNames }: BridgeBreakdownProps) {
         </span>
       </div>
 
-      <div
-        className="text-base"
-        style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}
-      >
-        took <span style={{ color: 'var(--t-text-2)' }}>{declarerTricks}</span> of {contractTricks} tricks
-        {isImpBoard && !isTeamsBoard && (
-          <>
-            {' · '}
-            <span style={{ color: 'var(--t-gold-mid)' }}>
-              {formatScore(boardImps)} IMP{boardImps === 1 ? '' : 's'}
-            </span>
-            {made ? '' : ' to defenders'}
-          </>
-        )}
-      </div>
-      <TeamsLine result={result} />
+      {/* Against a field the sheet's own line says the tricks ("2♥ by N, 5 tricks"): once is enough. */}
+      {!onFieldSheet && (
+        <div
+          className="text-base"
+          style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums' }}
+        >
+          took <span style={{ color: 'var(--t-text-2)' }}>{declarerTricks}</span> of {contractTricks} tricks
+          {isImpBoard && !isTeamsBoard && (
+            <>
+              {' · '}
+              <span style={{ color: 'var(--t-gold-mid)' }}>
+                {formatScore(boardImps)} IMP{boardImps === 1 ? '' : 's'}
+              </span>
+              {made ? '' : ' to defenders'}
+            </>
+          )}
+        </div>
+      )}
+      <TeamsLine result={result} viewerSeat={viewerSeat} played={`${contract} by ${SEAT_LETTER[declarerSeat]}, ${declarerTricks} tricks`} />
     </div>
   );
 }

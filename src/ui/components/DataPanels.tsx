@@ -24,7 +24,9 @@ interface DataPanelsProps {
   readonly stats: Omit<ComponentProps<typeof StatsPanel>, 'open' | 'playerNames'>;
 }
 
-export default function DataPanels({ def, viewerSeat, playerNames, history, stats }: DataPanelsProps) {
+export default function DataPanels({ def, viewerSeat, playerNames, history: sums, stats }: DataPanelsProps) {
+  // Scored against other tables, the two sides' gains are one standing (and its reverse): the line draws that.
+  const history = def.referenceTable && def.partnerships ? sums.map((s) => s.map((v, seat) => v - (s[(seat + 1) % 4] ?? 0))) : sums;
   return (
     <>
       {history.length > 1 && (

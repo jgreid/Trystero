@@ -9,12 +9,13 @@ import type { BiddingAgreements, GameDef, HandState, MatchState, SeatIndex } fro
 import { playingSeats } from '../../core/types.js';
 import { scoreboardKind, type GameId } from '../data/gameCatalog.js';
 import { AuctionLedger } from './AuctionLedger.js';
-import { ScorePad } from './ScorePad.js';
 import { MatchBadge } from './MatchBadge.js';
 import { TricksBoard } from './TricksBoard.js';
 import { VulnerabilityBadge } from './VulnerabilityBadge.js';
 import { HeartsBoard, SuitPulse, SuitsBoard } from './scoreboards.js';
 
+// The partnership score pad: a small chunk of its own (the main chunk's size budget is full).
+const ScorePad = lazy(() => import('./ScorePad.js').then((m) => ({ default: m.ScorePad })));
 // Pinochle's bid-and-meld panel: off the first paint, and only that game's.
 const PinochleBoard = lazy(() => import('./PinochleBoard.js'));
 // Skat's bidding, game and card points: likewise.
@@ -136,14 +137,17 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
       {def.vulnerabilityForBoard && hand.vulnerability && def.auction == null && <VulnerabilityBadge vulnerability={hand.vulnerability} viewerSeat={viewerSeat} />}
       {/* One ruled row a side: the match score, its distance to the target, and Spades' bags. */}
       {def.partnerships && !oneBoard && (
-        <ScorePad
-          partnerships={def.partnerships}
-          playerNames={playerNames}
-          scores={scores}
-          viewerSeat={viewerSeat}
-          bags={bags}
-          target={target}
-        />
+        <Suspense fallback={null}>
+          <ScorePad
+            partnerships={def.partnerships}
+            playerNames={playerNames}
+            scores={scores}
+            viewerSeat={viewerSeat}
+            bags={bags}
+            target={target}
+            net={!!def.referenceTable}
+          />
+        </Suspense>
       )}
       {!oneBoard && !def.coop && (
       <MatchBadge

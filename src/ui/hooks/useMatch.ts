@@ -136,6 +136,8 @@ export interface HandLogEntry {
   readonly handNumber: number;
   readonly handScores: readonly number[];
   readonly cumulativeScores: readonly number[];
+  /** The scored hand's per-seat breakdown (the IMP scorecard reads each board's contract, score and IMPs from it). */
+  readonly breakdown?: readonly unknown[];
 }
 
 export interface UseMatchResult {
@@ -452,6 +454,7 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
         handNumber: hand.handNumber,
         handScores: hand.phase.kind === 'scoring' ? [...hand.phase.result.handScores] : [],
         cumulativeScores: [...nextMatch.cumulativeScores],
+        breakdown: hand.phase.kind === 'scoring' ? hand.phase.result.breakdown : [],
       },
     ]);
     if (nextMatch.winners !== null) return;

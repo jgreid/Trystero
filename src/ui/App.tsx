@@ -931,7 +931,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
                     viewerSeat={viewerSeat}
                     playerNames={playerNames}
                     history={history}
-                    stats={{ handHistory: log, strategies: tableSeats, lowScoreWins: def.lowScoreWins, onReset: resetStats, seats: playingSeats(def), sides: def.partnerships }}
+                    stats={{ handHistory: log, strategies: tableSeats, lowScoreWins: def.lowScoreWins, onReset: resetStats, seats: playingSeats(def), sides: def.partnerships, viewerSeat }}
                   />
                 </Suspense>
               ),
@@ -1111,6 +1111,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           winnerSeats={finalizedMatch.winners}
           hand={hand}
           viewerSeat={viewerSeat}
+          boards={[...log, { ...hand, breakdown: hand.phase.result.breakdown }]}
           lesson={guiding}
           sound={settings.sound === true}
           record={gameOver && !observationMode && !def.coop && tableSeats.filter((s) => s === 'human').length === 1 ? recordWords(matchRecord(ownRecord(gameId), finalizedMatch.winners?.includes(viewerSeat) === true)) : null}
