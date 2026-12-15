@@ -13,6 +13,22 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 Three things the 4.4.0 play-through listed as left, done after the tag.
 
+- **The deploy's own bundle check passes again, and CI measures what the
+  deploy measures.** The 4.4.1 merge failed the Deploy workflow's "Build the
+  UI for staging" step: built with the lobby address and the report button
+  compiled in, the main chunk was 74.74 KB against a 74.7 KB budget, while
+  CI's build (without them) had measured 74.69 and passed. Staging stayed on
+  4.4.0. Take back no longer watches the trick for cards landing (it moves
+  only when it appears or the dock changes size, as its own note says it
+  should, so it is never moved from under a finger), which brings the chunk
+  to 74.66 KB as deployed; and CI's build step now sets `VITE_LOBBY_URL` and
+  `VITE_REPORT_TO` as `deploy.yml` does.
+- **Bot-strength tests keep their budgets under coverage.** The coverage job
+  timed out on "euchre: a Forecaster pair beats a Tactician pair" (136 s
+  against a fixed 120 s; v8 instrumentation about doubles the run). The
+  file's wall-clock budgets now double under `--coverage`, as the config's
+  own do (`BUDGET_SCALE`).
+
 - **The cards just picked up are marked.** After taking Rook's nest, Skat's
   skat or the kitty in Five Hundred and Bid Whist, the bidder chose what to
   lay away from one sorted hand with no way to tell the new cards from the
@@ -32,8 +48,7 @@ Three things the 4.4.0 play-through listed as left, done after the tag.
   lot's name has the line. Where neither corner of the felt is free (five
   couriers, or a 320 px window), Take back takes the dock's first line,
   beside "Send your postcard", and stays there for the hand so the cards do
-  not move as a trick fills; it also looks again each time a card lands, not
-  only when the dock changes size. Under a picker on a 320 px phone the
+  not move as a trick fills. Under a picker on a 320 px phone the
   heading starts below the slip (it was squeezed to a word a line).
 
 ## 4.4.0 — 2026-12-14
