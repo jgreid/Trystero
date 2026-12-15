@@ -68,9 +68,7 @@ const BUDGETS: readonly Budget[] = [
   // With Rook, Skat and The Muted Horn all in (2026-12-14, the Horn merged third): 73.93, budget 74.1.
   // 4.4.0's play-through (2026-12-14): the Take back slip measures its own place, the friends' header on a phone,
   // Skat's discard line: +0.6 KB, 74.55.
-  // 2026-12-15: main after 4.4.1 measures 74.70, the limit itself, and a stylesheet's new hash in the chunk's
-  // preload list moves the gzipped size a few bytes either way (a CSS-only change read "OVER by 0.00KB"): 74.8.
-  { pattern: /^index-.*\.js$/, maxKbGz: 74.8, description: 'Main entry chunk (app code)' },
+  { pattern: /^index-.*\.js$/, maxKbGz: 74.7, description: 'Main entry chunk (app code)' },
   // The hand summary and every game's score breakdown: first needed when a
   // hand ends, fetched while the first hand is played. ~6.2 KB gz when it was
   // split out of the main chunk (2026-12-07); it grows a little with each game.
