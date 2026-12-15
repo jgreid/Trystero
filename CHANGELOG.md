@@ -39,9 +39,40 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   - Tests: `tests/checkProvenance.test.ts` (the licence rules, SPDX `OR` /
     `AND`, uncredited assets and fonts, and this repository's own lockfiles).
 
+- **A card in play lies toward the seat that played it.** Asked for on New
+  York's Hearts: "E-W cards in the middle of the table with N a little higher
+  and S (me) an equal amount slightly lower ... more natural to the eye in
+  terms of associating the player with their card". The row of cards under
+  the seats keeps its order (west, the far seats, your own, east); the far
+  seats' cards now stand a quarter of a card up, your own the same step down,
+  and west's and east's on the line between (38 px each way at 1280 × 800;
+  before, only your own card was set low). At a table of three the two rows
+  in use stand in the middle. `play.css` (`--drop`); `e2e/mobile.spec.ts`
+  asserts the three levels and the equal steps at 1280 × 800 and 820 × 1180
+  in three looks.
+- The main chunk's budget goes from 74.7 to 74.8 KB: main measures 74.70,
+  and a stylesheet's new hash in the chunk moves the gzipped size a few bytes,
+  so a CSS-only change failed the gate by 0.00 KB.
+
 ## 4.4.1 — 2026-12-15
 
 Three things the 4.4.0 play-through listed as left, done after the tag.
+
+- **The deploy's own bundle check passes again, and CI measures what the
+  deploy measures.** The 4.4.1 merge failed the Deploy workflow's "Build the
+  UI for staging" step: built with the lobby address and the report button
+  compiled in, the main chunk was 74.74 KB against a 74.7 KB budget, while
+  CI's build (without them) had measured 74.69 and passed. Staging stayed on
+  4.4.0. Take back no longer watches the trick for cards landing (it moves
+  only when it appears or the dock changes size, as its own note says it
+  should, so it is never moved from under a finger), which brings the chunk
+  to 74.66 KB as deployed; and CI's build step now sets `VITE_LOBBY_URL` and
+  `VITE_REPORT_TO` as `deploy.yml` does.
+- **Bot-strength tests keep their budgets under coverage.** The coverage job
+  timed out on "euchre: a Forecaster pair beats a Tactician pair" (136 s
+  against a fixed 120 s; v8 instrumentation about doubles the run). The
+  file's wall-clock budgets now double under `--coverage`, as the config's
+  own do (`BUDGET_SCALE`).
 
 - **The cards just picked up are marked.** After taking Rook's nest, Skat's
   skat or the kitty in Five Hundred and Bid Whist, the bidder chose what to
@@ -62,8 +93,7 @@ Three things the 4.4.0 play-through listed as left, done after the tag.
   lot's name has the line. Where neither corner of the felt is free (five
   couriers, or a 320 px window), Take back takes the dock's first line,
   beside "Send your postcard", and stays there for the hand so the cards do
-  not move as a trick fills; it also looks again each time a card lands, not
-  only when the dock changes size. Under a picker on a 320 px phone the
+  not move as a trick fills. Under a picker on a 320 px phone the
   heading starts below the slip (it was squeezed to a word a line).
 
 ## 4.4.0 — 2026-12-14

@@ -74,6 +74,12 @@ jobs:
         run: npm run test:fast
 
       - name: Production build
+        # Built as a deployment builds it (deploy.yml): the lobby address and the report button are compiled in,
+        # and they add to the main chunk. Without them a chunk 0.04 KB under its budget here was over it at the
+        # deploy (4.4.1, 2026-12-15), which then failed after the merge.
+        env:
+          VITE_LOBBY_URL: https://trystero-staging.example.workers.dev
+          VITE_REPORT_TO: host
         run: npm run ui:build
 
       - name: Bundle size budget
