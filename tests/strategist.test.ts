@@ -12,7 +12,7 @@ import {
   wizard,
 } from '../src/games/index.js';
 import type { HandState, SeatIndex } from '../src/core/types.js';
-import { nextMove, playHand, playMatch } from './fixtures.js';
+import { budget, nextMove, playHand, playMatch } from './fixtures.js';
 
 describe('Strategist: tiny iteration budget completes hands cleanly', () => {
   // 16 iterations isn't enough to play *well*, but it should never crash.
@@ -26,7 +26,7 @@ describe('Strategist: tiny iteration budget completes hands cleanly', () => {
       expect(state.phase.kind).toBe('scoring');
       const totalCards = state.wonCards.reduce((s, h) => s + h.length, 0);
       expect(totalCards).toBe(def.handSize(1) * 4);
-    }, 60_000);
+    }, budget(60_000));
   }
 });
 
@@ -116,7 +116,7 @@ describe('Strategist: tree reuse correctness', () => {
     expect(r.candidates.every((c) => c.visits > 0)).toBe(true);
     const totalVisits = r.candidates.reduce((s, c) => s + c.visits, 0);
     expect(totalVisits).toBeLessThanOrEqual(32);
-  }, 15_000);
+  }, budget(15_000));
 
   it('cache survives a follow-on play in the same hand', () => {
     const bot = makeStrategistBot({ iterations: 24 });
@@ -142,7 +142,7 @@ describe('Strategist: tree reuse correctness', () => {
     expect(firstSeat0Plays).toBe(2);
     const r = bot.lastReasoning.get(seat0)!;
     expect(r.handNumber).toBe(1);
-  }, 30_000);
+  }, budget(30_000));
 
   it('cache is invalidated when handNumber changes', () => {
     const bot = makeStrategistBot({ iterations: 16 });
@@ -159,7 +159,7 @@ describe('Strategist: tree reuse correctness', () => {
     if (state2.phase.kind !== 'playing') throw new Error('expected playing');
     bot.chooseCard({ state: state2, def, seat: state2.phase.currentPlayer, rng: mulberry32(2) });
     expect(bot.lastReasoning.get(state2.phase.currentPlayer)!.handNumber).toBe(2);
-  }, 30_000);
+  }, budget(30_000));
 });
 
 describe('Strategist: reward inversion is correct', () => {
@@ -180,7 +180,7 @@ describe('Strategist: reward inversion is correct', () => {
     const share = credit / matches;
     console.log(`  Hearts: small-budget Strategist win share vs Random = ${(share * 100).toFixed(1)}%`);
     expect(share).toBeGreaterThan(0.4);
-  }, 60_000);
+  }, budget(60_000));
 });
 
 describe('Strategist (default budget): beats Tactician in Whist', () => {
@@ -206,5 +206,5 @@ describe('Strategist (default budget): beats Tactician in Whist', () => {
     // Threshold sits above the 0.25 fair-share baseline and under every
     // observed value, so the assertion distinguishes "beats" from "ties".
     expect(share).toBeGreaterThan(0.35);
-  }, 120_000);
+  }, budget(120_000));
 });

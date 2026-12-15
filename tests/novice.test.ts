@@ -19,7 +19,7 @@ import { mulberry32 } from '../src/modules/prng.js';
 import { BOTS, noviceBot, randomBot, tacticianBot } from '../src/bots/index.js';
 import { prepareBots } from '../src/bots/types.js';
 import '../src/bots/allBotKits.js';
-import { card } from './fixtures.js';
+import { budget, card } from './fixtures.js';
 
 /** A Whist or Hearts hand at its first lead, with `seat` (on lead) holding `hand`. */
 function leading(def: typeof whist, hand: Card[]): { state: HandState; seat: SeatIndex } {
@@ -88,7 +88,7 @@ describe('the novice at the table', () => {
       await prepareBots([noviceBot], def);
       play(def, [noviceBot], 2, 300);
     }
-  }, 120_000);
+  }, budget(120_000));
 
   it('takes more tricks than Random and fewer than the Tactician over the same Whist deals', () => {
     // Seats 0 and 2 are partners at Whist: the pair under test against a pair of the other bot.
@@ -96,5 +96,5 @@ describe('the novice at the table', () => {
     expect(vsRandom[0]! + vsRandom[2]!).toBeGreaterThan(vsRandom[1]! + vsRandom[3]!);
     const vsTactician = play(whist, [noviceBot, tacticianBot], 60, 7000);
     expect(vsTactician[0]! + vsTactician[2]!).toBeLessThan(vsTactician[1]! + vsTactician[3]!);
-  }, 60_000);
+  }, budget(60_000));
 });

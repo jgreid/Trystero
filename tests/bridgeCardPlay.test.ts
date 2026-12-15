@@ -15,7 +15,7 @@ import { tacticianBot } from '../src/bots/index.js';
 import { bridgeBidder } from '../src/bots/bridgeBidder.js';
 import { pimcChooseCard, type PimcConfig } from '../src/bots/bridgePlay.js';
 import type { BotStrategy } from '../src/bots/types.js';
-import { nextMove } from './fixtures.js';
+import { budget, nextMove } from './fixtures.js';
 import { partnerOf, type Card, type HandState } from '../src/core/types.js';
 
 /** Would playing `c` beat the card currently winning the trick? */
@@ -128,5 +128,5 @@ describe('bridge: double-dummy PIMC out-plays the Tactician', () => {
     const tactTotal = tactA + tactB;
     console.log(`  bridge card play: PIMC ${pimcTotal} vs Tactician ${tactTotal}`);
     expect(pimcTotal).toBeGreaterThan(tactTotal);
-  }, 120_000);
+  }, budget(120_000));
 });

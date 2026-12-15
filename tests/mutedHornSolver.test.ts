@@ -15,6 +15,7 @@ import { mutedHornStart, mutedHornWith } from '../src/games/mutedHorn.js';
 import { ordersPolicies } from '../src/bots/mutedHornBot.js';
 import { OutOfBudget, solveDeal, solvePlay } from '../src/bots/mutedHornSolver.js';
 import type { GameDef, HandState, SeatCount } from '../src/core/types.js';
+import { budget } from './fixtures.js';
 
 const deal = (def: GameDef, lot: number, seed: number): HandState =>
   dealHand(def, makeMatch(def, { targetScore: 1, aux: mutedHornStart(lot), houseRules: {} }), mulberry32(seed * 7907 + lot));
@@ -73,7 +74,7 @@ describe('The Muted Horn: the open-hands solver agrees with the engine', () => {
       }
     }
     expect(cleared).toBeGreaterThan(40);
-  }, 60_000);
+  }, budget(60_000));
 
   it('gives the engine’s verdict on every three-card ending tried', () => {
     let endings = 0;
