@@ -538,5 +538,6 @@ describe('The Muted Horn: the bots', () => {
     const few = cleared(tacticianBot, [2, 6], 12);
     const searched = cleared(forecasterBot, [2, 6], 12);
     expect(searched).toBeGreaterThan(few);
-  });
+    // The search asks the solver about each deal it imagines (mutedHornSolver.ts): about half a second a hand.
+  }, 60_000);
 });

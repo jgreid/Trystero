@@ -227,6 +227,8 @@ src/
 │   │                      suit or direction to name, and the six discards
 │   ├── mutedHornBot.ts  — The Muted Horn: the orders' rules for the card, the claim and the postcard, and
 │   │                      the search that plays each choice out with those rules in every chair
+│   ├── mutedHornSolver.ts — The Muted Horn with every hand open: is any clearing line left? The search bots ask
+│   │                      it of each deal they imagine; bench/muted-horn-ceiling.ts asks it of whole deals
 │   ├── pinochleBot.ts   — Pinochle: the bid from a fitted model of meld plus trick points
 │   │                      (bench/pinochle-calibrate.ts), the suit to name, the four cards to pass, card play
 │   ├── rookBot.ts       — Rook: the bid from a fitted model of the counters a hand takes
@@ -355,6 +357,7 @@ npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json
 npm run bench -- 50 --seeds=2 --only=Whist  # gate mode on a subset, for local iteration
 npx tsx bench/match-ab.ts euchre --candidate=forecaster --baseline=tactician --matches=600
 npx tsx bench/muted-horn.ts --bot=forecaster --seats=4 --deals=100   # The Muted Horn: clear rate per lot (lab/muted-horn.md)
+npx tsx bench/muted-horn-ceiling.ts --seats=4 --deals=100 --blunders  # ... and its ceiling: deals with a clearing line, hands open
                                            # one bot against another in whole MATCHES won (the Arena compares hand scores,
                                            # which say little where a match is an elimination or a race)
 npx tsx bench/moon-probe.ts hearts --bot=tactician --hands=2000

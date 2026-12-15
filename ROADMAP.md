@@ -15,7 +15,11 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   The dead letter (three players) is shown at the briefing and in the score
   column, not on the felt. The guided hand is lot 1, which is often one trick.
 - **The Muted Horn: tuning.** Measured with bots only (lab/muted-horn.md);
-  people at the table are the next measurement. Three players is the easy
+  people at the table are the next measurement. The lots were tuned against
+  the bots of 4.4.0; the search clears about nine points more since, so the
+  recorded rates by lot are low. Two orders ask almost nothing (the first
+  trick, Horn I must win a trick) and Lost property still deals 8 hands in
+  100 that cannot be cleared: proposals are with Jeff, nothing retuned yet. Three players is the easy
   size (80 % of circuits 1 to 3, seven in ten through circuit 6). Circuit 5
   clears more than circuit 4, because its lots thin the postcards and the
   bots lose less to that than people will. Lost property, The estate and
