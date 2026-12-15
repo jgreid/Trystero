@@ -1,0 +1,14 @@
+# Optional, and worth the minute: scan each commit for secrets before it
+# leaves your machine (https://pre-commit.com).
+#
+#   pipx install pre-commit    # or: brew install pre-commit
+#   pre-commit install         # once per clone
+#
+# CI runs the same scanner with the same rules (.gitleaks.toml) over the whole
+# history, so this is the early warning, not the gate. Keep `rev` level with
+# GITLEAKS_VERSION in .github/workflows/ci.yml.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks

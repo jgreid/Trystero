@@ -33,7 +33,9 @@ Where things are written down (keep it to these; a fact lives in one place):
 
 ```sh
 npm run check              # the pre-push gate in one command: typecheck, worker typecheck,
-                           # lint, test:fast, ui:build and bundle:check (~1 min)
+                           # lint, provenance:check, test:fast, ui:build and bundle:check (~1 min)
+npm run provenance:check   # dependency licences, and every shipped package, asset and web font credited
+                           # in THIRD_PARTY_NOTICES.md (bin/check-provenance.ts; no install needed)
 npm run typecheck          # engine, UI and e2e/configs, on TypeScript 7's native tsc (see below)
 npm run worker:typecheck   # the Cloudflare Worker project (needs `cd worker && npm install` once)
 npm run lint               # eslint src tests bench bin e2e worker/src + root configs
@@ -147,6 +149,10 @@ B6 ran the wrong AI for weeks and invalidated every number taken under it).
   saying what it covers instead.
 - A new plan goes in the PR description or a short doc; when it ships, move
   it to `docs/history/` rather than keeping it current.
+- A new dependency, image, sound or web font is credited in
+  `THIRD_PARTY_NOTICES.md` (`npm run provenance:check` fails otherwise); a new
+  game adds its designer, publisher or trademark there when it has one. No
+  secret goes in the tree: CI scans every commit (`.gitleaks.toml`).
 - Player-facing rule text lives in each game's `rulesText` and the
   `gameCatalog` concepts — change both when a rule's wording changes.
 - Do not skip, disable, or loosen a test to get green; fix the cause or make
