@@ -61,7 +61,7 @@ export function skatSumParts(f: Pick<Fields, 'matadors' | 'declaration' | 'schne
 
 function Cards({ cards }: { readonly cards: readonly Card[] }) {
   return (
-    <span style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+    <span style={{ fontVariantNumeric: 'tabular-nums' }}>
       {cards.map((c) => (
         <span key={c.id} className="mr-1 whitespace-nowrap font-semibold" style={{ color: SUIT_COLOR[c.suit] }}>
           {rankLabel(c)}
@@ -80,7 +80,7 @@ export default function SkatBreakdown({ result, playerNames, viewerSeat }: Props
   if (!first) return null;
   if (first.passedOut) {
     return (
-      <div className="my-2 text-center text-sm" style={text}>
+      <div className="t-skat-sum my-2 text-center text-sm" style={text}>
         Nobody bid: the hand was thrown in.
       </div>
     );
@@ -88,7 +88,7 @@ export default function SkatBreakdown({ result, playerNames, viewerSeat }: Props
   if (first.ramsch) {
     const seats = ([0, 1, 2] as SeatIndex[]).filter((s) => rows[s]?.ramsch);
     return (
-      <div className="my-2 flex flex-col items-center gap-1 text-sm" style={text}>
+      <div className="t-skat-sum my-2 flex flex-col items-center gap-1 text-sm" style={text}>
         <div className="text-lg font-semibold" style={{ color: 'var(--t-text)' }}>
           Ramsch{first.doubled ? ' · doubled: someone took no trick' : ''}
         </div>
@@ -124,9 +124,9 @@ export default function SkatBreakdown({ result, playerNames, viewerSeat }: Props
   const k = f.kontra ?? 1;
   const kontra = k === 4 ? ', Kontra and Re ×4' : k === 2 ? ', Kontra ×2' : '';
   return (
-    <div className="my-2 flex flex-col items-center gap-1 text-center">
+    <div className="t-skat-sum my-2 flex flex-col items-center gap-1 text-center">
       <div className="flex flex-wrap items-center justify-center gap-3">
-        <span className="text-2xl font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace', color: d.game === 'hearts' || d.game === 'diamonds' ? '#e06666' : 'var(--t-text)' }}>
+        <span className="text-2xl font-semibold" style={{ color: d.game === 'hearts' || d.game === 'diamonds' ? '#e06666' : 'var(--t-text)' }}>
           {declarationName(d)}
         </span>
         <span

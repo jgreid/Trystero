@@ -279,6 +279,16 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
    dock's own top corner, and on a phone the picker's first line draws in from the corners to clear it. */
 .t-slip[data-in] { top: 6px; bottom: auto; margin: 0; }
 @media (max-width: 767.98px) { .t-fan-dock:has(> .t-slip[data-in]) > .t-dock-tray .rounded-xl > :first-child { padding-inline: 6.5rem; } }
+/* On the narrowest phone the heading cannot give that much away: it starts under the slip. */
+@media (max-width: 359.98px) { .t-fan-dock:has(> .t-slip[data-in]) > .t-dock-tray .rounded-xl > :first-child { padding-inline: 0; padding-top: 2.5rem; } }
+/* A phone whose felt has no free corner (five couriers, a 320 px window): the slip takes the dock's first line,
+   beside the offer of a postcard when there is one, and everything else keeps a line of its own. */
+@media (max-width: 767.98px) {
+  .t-slip.t-slip[data-row] { position: static; inset: auto; margin: 0; align-self: flex-start; }
+  .t-slip[data-row] button, .t-fan-dock:has(> .t-slip[data-row]) > .t-postcard-offer { min-height: 40px; height: 40px; }
+  .t-fan-dock:has(> .t-slip[data-row]) > .t-postcard-offer { align-self: flex-end; margin-top: calc(-40px - 0.75rem); }
+}
+@media (max-width: 359.98px) { .t-fan-dock:has(> .t-slip[data-row]) .t-wide-word { display: none; } }
 /* An upright phone or tablet with a decision open over the hand (a bid, a call, the pass): no trick is on
    the table yet, so its row closes up and the felt is the seats alone, whole, above the tray. With the row
    kept, the tray lay over the foot of the felt and cut through the side seats' names and bids. */
@@ -654,4 +664,11 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   /* The longest regular's name is twelve letters: it keeps to one line inside its seat, cut short with an ellipsis where the look's lettering is too wide for it. */
   .t-felt:has(.t-felt-north[data-n='3']) :is(.t-felt-west, .t-felt-east, .t-felt-north) .t-pod { min-width: 0; padding-inline: 6px !important; & :has(.t-seat-name) { min-width: 0; max-width: 100%; } }
   .t-felt:has(.t-felt-north[data-n='3']) :is(.t-felt-west, .t-felt-east, .t-felt-north) .t-pod .t-seat-name { display: block; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* A card just taken from the kitty, in the discard tray: a tag on its top edge. */
+.t-taken {
+  position: absolute; top: -0.8em; left: 50%; transform: translateX(-50%); z-index: 2; pointer-events: none;
+  padding: 0 0.4em; border-radius: 3px; background: var(--t-gold-bright); color: #0a0e1a;
+  font: 700 0.72rem/1.35 Outfit, sans-serif; letter-spacing: 0.04em;
 }

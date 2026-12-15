@@ -6,7 +6,7 @@
 // (modules/trumpSelection.legalTrumpCalls), so the widget offers exactly what
 // applyMove accepts.
 
-import { Suspense, lazy, useMemo, type CSSProperties } from 'react';
+import { Suspense, lazy, useMemo, useState, type CSSProperties } from 'react';
 import type { Card, HandState, SeatIndex, StandardSuit, TrumpCall } from '../../core/types.js';
 import { STANDARD_SUITS } from '../../core/types.js';
 import { legalTrumpCalls, sameTrumpCall } from '../../modules/trumpSelection.js';
@@ -43,6 +43,12 @@ const TURNED_SIZE = { '--t-card-w': '3.3rem', '--t-card-h': '4.6rem', '--t-card-
 export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPickerProps) {
   const phase = state.phase.kind === 'trumpSelection' ? state.phase : null;
   const legal = useMemo(() => legalTrumpCalls(state, seat), [state, seat]);
+  // The cards just taken from the kitty are marked among the rest: the pick-up puts them last in the hand, and
+  // nothing in the state says which they were once a discard is made, so they are noted before the first one.
+  const [taken, setTaken] = useState<{ readonly hand: number; readonly ids: ReadonlySet<string> } | null>(null);
+  if (phase?.awaitingDiscard && phase.discards !== undefined && (state.kitty ?? []).length === 0 && taken?.hand !== state.handNumber) {
+    setTaken({ hand: state.handNumber, ids: new Set((state.hands[seat] ?? []).slice(-phase.discards).map((c) => c.id)) });
+  }
   if (!phase) return null;
   const isLegal = (call: TrumpCall) => legal.some((c) => sameTrumpCall(c, call));
   // Skat: the declarer takes the skat or names the game (the discard between the two is the tray below).
@@ -134,7 +140,10 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
             const enabled = isLegal(call);
             return [
               ...(all.length > 7 && i === Math.ceil(all.length / 2) ? [<span key="row" aria-hidden="true" style={{ flexBasis: '100%', height: 0 }} />] : []),
-              <PlayingCard key={card.id} card={card} size="table" verb="Discard" {...(enabled ? { onClick: () => onCall(call) } : { disabled: true, dimmed: true })} />,
+              <span key={card.id} className="relative">
+                <PlayingCard card={card} size="table" verb="Discard" {...(enabled ? { onClick: () => onCall(call) } : { disabled: true, dimmed: true })} />
+                {taken?.hand === state.handNumber && taken.ids.has(card.id) && <span className="t-taken">new</span>}
+              </span>,
             ];
           })}
         </div>

@@ -67,7 +67,7 @@ export default function SkatDeclare({ state, seat, onCall }: Props) {
   const jacks = matadors(cards, 'grand');
   const run = `You are ${jacks.with ? 'with' : 'without'} ${jacks.count}: ${jacks.with ? 'you hold' : 'you lack'} the top ${jacks.count === 1 ? 'jack' : `${jacks.count} jacks`}.`;
   const gold = 'var(--t-gold-bright)';
-  const mono = { fontFamily: 'JetBrains Mono, monospace' } as const;
+  const mono = { fontVariantNumeric: 'tabular-nums' } as const;
   const sans = { fontFamily: 'Outfit, sans-serif' } as const;
   const bigBtn = 'inline-flex h-10 cursor-pointer items-center justify-center rounded-md border px-4 text-base font-semibold transition-colors hover:bg-(--t-gold) hover:text-[#0a0e1a]';
 
