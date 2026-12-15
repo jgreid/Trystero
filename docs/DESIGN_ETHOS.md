@@ -118,7 +118,8 @@ the step and the lattice (square frames, stepped plaques, condensed capitals).
    stopped belonging to the same table. Freed space goes to the cards and to
    type size, not to padding, and no further than that proportion.
 3. The seats stand in one row over the trick, and the trick is one row under
-   them in the same order, the player's own card set lower than the rest.
+   them in the same order, each card toward its seat: the far seats' a step
+   up, the player's own the same step down, the side seats' between.
    Seats either side of the trick took two thirds of the felt's width and
    left the cards a third. A hand laid open (Bridge's dummy) is cards too,
    and lies where it lies at a table: a row of fans along the top when it
