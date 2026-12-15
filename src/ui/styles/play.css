@@ -672,3 +672,6 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   padding: 0 0.4em; border-radius: 3px; background: var(--t-gold-bright); color: #0a0e1a;
   font: 700 0.72rem/1.35 Outfit, sans-serif; letter-spacing: 0.04em;
 }
+/* A seat's name is a button to its seat card: a dotted rule under it says so. (Here and not on the element:
+   the main chunk had twelve bytes to spare.) */
+.t-seat-name { text-decoration: underline dotted var(--t-border-mid); text-underline-offset: 0.2em; }

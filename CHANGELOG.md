@@ -23,7 +23,9 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   85 bid, the nest with the last trick") turns under it: on one line it pushed the score over the hands. A
   short window (under 780 px) keeps the compass two hands tall. Measured without scrolling at 1280 × 800,
   1366 × 650, 1024 × 768, 1440 × 900 and 1080p in Hearts, Spades, Bridge, Pinochle and Rook. Tests: one in
-  `e2e/mobile.spec.ts` (the compass's four places, the deal's type beside the sheet's, no scroll).
+  `e2e/mobile.spec.ts` (the compass's four places, the deal's type beside the sheet's, no scroll). The dotted
+  rule under a seat's name moved from the element to `play.css`: the main chunk stood 12 bytes under its
+  budget on main, and a change of chunk names alone took it over.
 
 ## 4.4.1 — 2026-12-15
 
