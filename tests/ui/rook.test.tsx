@@ -102,6 +102,24 @@ describe('the nest and the naming', () => {
   });
 });
 
+describe('the nest in the hand', () => {
+  it('marks the five cards just picked up, and keeps the marks on those still held after a discard', () => {
+    setPack(rook);
+    const before = fresh();
+    const s = won();
+    if (s.phase.kind !== 'trumpSelection') throw new Error('not discarding');
+    const bidder = s.phase.toAct;
+    const nest = new Set(before.kitty!.map((k) => k.id));
+    const marked = (): string[] => [...document.querySelectorAll('.t-taken')].map((e) => e.parentElement!.querySelector('[data-card]')!.getAttribute('data-card')!);
+    const { rerender } = render(<TrumpPicker state={s} seat={bidder} onCall={() => {}} />);
+    expect(new Set(marked())).toEqual(nest);
+    // Lay one of the dealt cards away: the five from the nest are still the ones marked.
+    const dealt = s.hands[bidder].find((k) => !nest.has(k.id))!;
+    rerender(<TrumpPicker state={applyMove(rook, s, { kind: 'trumpCall', seat: bidder, call: { kind: 'discard', card: dealt } })} seat={bidder} onCall={() => {}} />);
+    expect(new Set(marked())).toEqual(nest);
+  });
+});
+
 describe('the goal bar', () => {
   it('says what the bidder is doing with the nest, to the bidder and to the others', () => {
     setPack(rook);

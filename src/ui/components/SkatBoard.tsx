@@ -32,7 +32,7 @@ export default function SkatBoard({ state, playerNames, viewerSeat, aids = false
   const calls = state.phase.kind === 'auction' ? state.phase.calls : (state.auctionRecord ?? []);
   const panel = { background: 'var(--t-panel)', border: '1px solid rgba(201,169,97,0.28)', boxShadow: '0 4px 12px rgba(0,0,0,0.35)' } as const;
   const kicker = { color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' } as const;
-  const mono = { fontFamily: 'JetBrains Mono, monospace' } as const;
+  const mono = { fontVariantNumeric: 'tabular-nums' } as const;
   const who = (s: SeatIndex): string => (s === viewerSeat ? 'You' : (playerNames[s] ?? ''));
   const mine = contract?.declarer === viewerSeat;
   // A table counts its points in its head: the running count is shown as an aid, and when the hand is over.

@@ -229,7 +229,7 @@ function ClaimStep({ def, hand, seat, mine, who, onClaim }: { readonly def: Game
             Win exactly
           </span>
           {values.map((v) => (
-            <button key={v} type="button" aria-label={`Exactly ${v}`} onClick={() => onClaim({ task: counting, value: v })} className={BUTTON} style={{ ...BUTTON_STYLE, fontFamily: 'JetBrains Mono, monospace', minWidth: '2.75rem' }}>
+            <button key={v} type="button" aria-label={`Exactly ${v}`} onClick={() => onClaim({ task: counting, value: v })} className={BUTTON} style={{ ...BUTTON_STYLE, fontVariantNumeric: 'tabular-nums', minWidth: '2.75rem' }}>
               {v}
             </button>
           ))}
@@ -290,7 +290,7 @@ export function PostcardInPlay({ def, hand, viewerSeat, live, onSignal }: { read
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className="t-postcard-offer inline-flex min-h-9 cursor-pointer items-center rounded-md border px-3 text-base font-semibold hover:bg-(--t-gold) hover:text-[#0a0e1a]" style={{ ...BUTTON_STYLE, borderColor: 'var(--t-border-strong)', borderStyle: 'dashed' }}>
-        Send your postcard
+        <span>Send <span className="t-wide-word">your </span>postcard</span>
       </button>
     );
   }

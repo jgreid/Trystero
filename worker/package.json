@@ -1,6 +1,6 @@
 {
   "name": "trystero-worker",
-  "version": "4.4.0",
+  "version": "4.4.1",
   "license": "MIT",
   "description": "Cloudflare Worker + Durable Object reference deployment for Trystero.",
   "private": true,
