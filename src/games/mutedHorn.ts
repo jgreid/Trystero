@@ -119,10 +119,16 @@ const RULES =
   'A stamped letter must be delivered First, Last, or in its numbered order among the numbered letters. ' +
   'A courier who lies low must win no tricks. A courier who takes the count names a number and must win exactly that many tricks. ' +
   'A courier who lies low takes no other order, and lie low cannot be added to an order already held. ' +
-  'Later lots bring more. A hand delivery names a card that must itself win a trick (sometimes Horn I); small change asks that some trick be won by an Ace or a 2 of a suit: both belong to the whole table. ' +
-  'A courier may have to win the first trick, or the last, in which case the hand is played to its last card. ' +
+  'Later lots bring more. The whistle: every letter must be delivered within a set number of tricks. The roll call: every courier must win at least one trick. ' +
+  'A split shift is taken by two couriers, who must end the hand on the same number of tricks, and not on none. ' +
+  'A hand delivery names a card that must itself win a trick. A dead drop names a card that must be thrown away: played to a trick led in another suit. ' +
+  'Small change asks that some trick be won by an Ace or a 2 of a suit. These belong to the whole table. ' +
+  'A bundle is two cards tied together: whoever claims it must win the one trick that holds both. ' +
+  'A turned-up letter names only a suit: the first card led in that suit is the letter, and whoever claimed it must win that trick. ' +
+  'Horn I may be sent on an errand: it must win a trick that holds a letter, and the letter must still reach its own courier. The errand is dealt in the open to the courier who holds Horn I, and the last letter unclaimed is kept for them while they have none. ' +
+  'A courier may have to win the first trick, or the last, in which case the hand is played to its last card. The Postmaster may take neither of those orders. ' +
   'Some nights have a rule that stands as long as the hand does. Quiet Horns: no trick may be won by a Horn, which means nobody may play one, so the table must meet its other orders before a courier has nothing else left to play. Or: nobody may win two tricks in a row. ' +
-  'Some lots deal their letters to couriers blind, with nothing to choose. ' +
+  'Some lots deal their letters to couriers blind, with nothing to choose; a lie low in such a lot is dealt too, to a courier with no Horn where there is one. ' +
   'Nobody may talk about their cards. Each courier has one postcard a hand: turn one suit card of your hand face up, never a Horn. ' +
   'It is marked as your highest card of that suit, your lowest, your only one, or a middle card that is none of those. It stays in your hand and is played as usual. ' +
   'Before the first lead each courier in turn may send theirs or hold it; a held postcard may be sent later, on your own turn before you play. ' +
@@ -186,7 +192,7 @@ const make = (n: SeatCount, forced: ForcedPostcards | undefined): GameDef => ({
     const each = rule.none ? 0 : easy ? 2 : 1;
     const shared = rule.shared !== undefined ? rule.shared : hard ? 2 : undefined;
     const coop: CoopState = {
-      tasks: dealOrders(spec, deck, inHands, n, hard, postmaster(hands, dealer)),
+      tasks: dealOrders(spec, deck, inHands, n, hard, hands),
       signals: fillSeats(hands.length, () => []),
       signalsLeft: fillSeats(hands.length, (s) => (seats.includes(s) ? each : 0)),
       ...(shared !== undefined && each > 0 ? { signalPool: Math.min(shared, hard ? 2 : shared) } : {}),

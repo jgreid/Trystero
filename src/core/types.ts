@@ -477,6 +477,12 @@ export interface Task {
   readonly kind: string;
   /** The card the task names, when it names one. */
   readonly card?: Card;
+  /** A second card the task names (two cards that must fall together). */
+  readonly also?: Card;
+  /** True when `owner` is known by all to hold `card`: the task was dealt to its holder. */
+  readonly held?: true;
+  /** The suit the task names, when it names a suit and no card yet. */
+  readonly suit?: Suit;
   readonly mark?: TaskMark;
   /** The seat that must do it: set at the deal, or by a claim; null for a task the whole table carries. */
   readonly owner: SeatIndex | null;

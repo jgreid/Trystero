@@ -21,6 +21,7 @@ import { fallbackMove } from '../../src/core/botMove.js';
 import { atSeats } from '../../src/core/types.js';
 import { mutedHorn } from '../../src/games/index.js';
 import { MH_EASY, MH_HARD } from '../../src/games/mutedHorn.js';
+import { LOTS } from '../../src/games/mutedHornLots.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import type { GameDef, HandState, MatchState, SeatIndex } from '../../src/core/types.js';
 
@@ -208,7 +209,8 @@ describe("the lot's postcard sentence", () => {
     expect(rule(deal(5).hand)).toBeUndefined();
     expect(rule(deal(5, { houseRules: { [MH_EASY]: true } }).hand)).toBe('Tonight every courier has 2 postcards.');
     expect(rule(deal(5, { houseRules: { [MH_HARD]: true } }).hand)).toBe('Tonight the table has 2 postcards between it.');
-    expect(rule(deal(5, { aux: mutedHorn.coop!.stages!.startAt(19) }).hand)).toBe('No postcards tonight.');
+    const silent = LOTS.find((l) => l.postcards?.none)!.lot;
+    expect(rule(deal(5, { aux: mutedHorn.coop!.stages!.startAt(silent) }).hand)).toBe('No postcards tonight.');
   });
 
   it('does not change as postcards are sent', () => {
