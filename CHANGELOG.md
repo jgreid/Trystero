@@ -22,9 +22,6 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   in use stand in the middle. `play.css` (`--drop`); `e2e/mobile.spec.ts`
   asserts the three levels and the equal steps at 1280 × 800 and 820 × 1180
   in three looks.
-- The main chunk's budget goes from 74.7 to 74.8 KB: main measures 74.70,
-  and a stylesheet's new hash in the chunk moves the gzipped size a few bytes,
-  so a CSS-only change failed the gate by 0.00 KB.
 
 ## 4.4.1 — 2026-12-15
 
