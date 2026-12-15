@@ -22,10 +22,11 @@ to him.
   (`README.md` "Quick start"; `docs/QUICKSTART_WINDOWS.md` for Windows). Online
   play from a local build needs a server address in Settings → Network.
 
-**Browsers.** Only Chromium is tested automatically (desktop, and a phone
-layout emulated with iPhone metrics), so reports from **iPhone Safari**,
-Android Chrome, desktop Safari and Firefox, and a messaging app's built-in
-browser are the most valuable. Write the browser and OS version in every
+**Browsers.** Chromium, Firefox and WebKit (Safari's engine) are tested
+automatically on a Linux machine: desktop on all three, and a phone layout
+with iPhone metrics on Chromium and WebKit. That is Safari's engine, not
+Safari on a phone, so reports from a real **iPhone or iPad**, Android Chrome,
+Safari on a Mac, and a messaging app's built-in browser are the most valuable. Write the browser and OS version in every
 report. The layout switches to phone mode below tablet width; a phone held
 sideways has a one-screen table of its own.
 

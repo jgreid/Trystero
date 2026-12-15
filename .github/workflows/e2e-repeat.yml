@@ -71,7 +71,7 @@ jobs:
         continue-on-error: true
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-repeat.json
-        run: npx playwright test --repeat-each "$REPEATS" --retries 0 --reporter json
+        run: npx playwright test --project=chromium --project=mobile --repeat-each "$REPEATS" --retries 0 --reporter json
       - name: Tally the attempts
         id: tally
         # Fails (and so does the job) only when e2e-repeat.json is missing:

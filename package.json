@@ -17,7 +17,7 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "test:e2e:install": "playwright install chromium",
+    "test:e2e:install": "playwright install chromium firefox webkit",
     "lint": "eslint src tests bench bin e2e worker/src playwright.config.ts vite.config.ts vitest.config.ts eslint.config.js",
     "bench": "tsx bench/empirical-ladder.ts",
     "lab": "tsx bin/lab.ts",
