@@ -9,6 +9,39 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+- **The Muted Horn, reviewed from the other side of the table.** Asked for: "a
+  focused adversarial review ... validate that the play balance is good and
+  the bot performance is at least comparable to a capable human". The
+  measurements are in `lab/muted-horn.md` ("The review"); what changed:
+  - **Lost property could not be cleared on three deals in ten.** The lot
+    deals its letters blind and leaves one courier free, who must take the lie
+    low; when that was the Postmaster the hand was lost at the deal, since
+    Horn IV takes the trick it is played in. The blind deal starts at the
+    Postmaster when a lie low is on the table (`dealOrders`): 29 impossible
+    deals in 100 become 8 (`tests/mutedHornSolver.test.ts`).
+  - **The search bots ask whether a hand can still be cleared, not only
+    whether their rules clear it.** The Forecaster and the Strategist play
+    each choice out on sampled deals with the orders' rules in every chair;
+    those rules, shown all four hands, clear three deals in four of those that
+    can be cleared. A play-out that fails now asks an open-hands solver
+    (`src/bots/mutedHornSolver.ts`) if any line is left, and a card that keeps
+    one scores half a clear. A table of Forecasters clears 67.4 % of 1,920
+    deals against 58.2 % on the same deals (+9.2 ± 2.3). A hand takes about
+    half a second of thought where it took a fifth.
+  - **Quiet Horns says what it means.** "No trick may be won by a Horn" left
+    the reader to work out that a Horn always takes its trick, so nobody may
+    play one, and that the lot is cleared by finishing before somebody must.
+    The rules, the order card and the line that explains a loss say so.
+  - **A ceiling for every lot.** `bench/muted-horn-ceiling.ts` solves each deal
+    with the hands open: the share with a clearing line, the deals with none,
+    and (`--blunders`) the move after which a bot table had none left. 99 % of
+    deals at three, four and five players have a line.
+  - The solver keeps its own copy of the orders' rules, on bit masks;
+    `tests/mutedHornSolver.test.ts` replays its lines on the engine and checks
+    its verdicts against an exhaustive search on the engine's reducer.
+
 ## 4.4.0 — 2026-12-14
 
 Three new games and a table drawn around the cards. Rook (Kentucky Discard),

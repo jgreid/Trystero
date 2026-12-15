@@ -127,3 +127,130 @@ the table: 6 % [5, 8] with a Forecaster as Postmaster, 4 % [3, 5] with a
 Tactician, 2 % [2, 3] with a Novice. So in a co-operative game the Novice
 plays the orders' rules, and the levels change the help, not the partners.
 How the search does beside a person, who plays neither way, is not measured.
+
+## The review: a ceiling, and what the bots leave under it
+
+Recorded 2026-12-15, by a second pair of eyes: an adversarial review of the
+game's balance and of its bots. Two instruments are new.
+`bench/muted-horn-ceiling.ts` solves each deal with every hand face up
+(`src/bots/mutedHornSolver.ts`): an exhaustive search over the claims and the
+cards for any line that clears the lot. A deal with one counts toward the
+**ceiling**, which no table can beat however it signals; a deal the search
+proves has none is **impossible** as dealt; one it could not settle in its
+budget is marked `?`. The solver keeps its own copy of the orders' rules for
+speed, and `tests/mutedHornSolver.test.ts` holds that copy to the engine.
+
+### The deals are fair; one lot was not
+
+Four players, 100 deals a lot (4,900), the same deals `bench/muted-horn.ts`
+plays. "Before" is the Forecaster table as it shipped in 4.4.0 on those deals,
+which reproduces the tables above. "Now" is the Forecaster with the change
+described below, on the first 40 deals of each lot (about ±15 a lot).
+
+| Lot | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Deals with a clearing line (of 100) | 100 | 100 | 100 | 100 | 99 (+1?) | 100 | 100 | 98 (+2?) | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
+| Forecasters before, % of 100 | 95 | 87 | 78 | 80 | 88 | 69 | 56 | 84 | 75 | 72 | 68 | 56 | 69 | 46 | 63 | 84 |
+| Forecasters now, % of 40 | 98 | 98 | 92 | 85 | 95 | 75 | 75 | 95 | 82 | 85 | 75 | 70 | 70 | 68 | 78 | 72 |
+
+| Lot | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Deals with a clearing line (of 100) | 100 | 100 | 100 | 100 | 100 | 98 (+2?) | 100 | 100 | 100 | 95 (+5?) | 100 | 98 (+2?) | 100 | 99 (+1?) | 100 | 100 | 99 |
+| Forecasters before, % of 100 | 74 | 51 | 51 | 52 | 43 | 65 | 56 | 60 | 56 | 41 | 39 | 28 | 63 | 62 | 58 | 62 | 45 |
+| Forecasters now, % of 40 | 82 | 68 | 72 | 45 | 48 | 80 | 75 | 62 | 72 | 60 | 55 | 35 | 78 | 70 | 62 | 82 | 60 |
+
+| Lot | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Deals with a clearing line (of 100) | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 97 (+3?) | 100 | 68 (+3?) | 100 | 100 | 100 | 100 | 99 (+1?) |
+| Forecasters before, % of 100 | 50 | 61 | 60 | 65 | 51 | 42 | 50 | 35 | 36 | 56 | 26 | 43 | 34 | 24 | 22 | 18 |
+| Forecasters now, % of 40 | 68 | 60 | 70 | 78 | 65 | 62 | 70 | 52 | 40 | 78 | 32 | 55 | 45 | 25 | 30 | 20 |
+
+- 4,850 of 4,900 deals have a clearing line, 30 are impossible and 20 were not
+  settled. At three and five players (40 deals a lot, 1,960 each): 99 % with a
+  line, 3 and 2 impossible, 14 and 16 unsettled. So a lot's difficulty is not
+  in the deal: almost every hand of every lot can be cleared by a table that
+  finds the line. What a table loses, it loses to what it cannot see and to
+  its own play.
+- **Lost property (lot 44) was the exception: 29 of 100 deals were impossible.**
+  Its letters are dealt blind round the table from a courier the pack picks,
+  which leaves one courier with none, and that courier has to take the lie
+  low. When it was the Postmaster the lot was lost before a card was played:
+  Horn IV takes the trick it is played in. The deal now starts at the
+  Postmaster when a lie low is on the table (`dealOrders`), and 8 of 100 are
+  impossible: hands where the free courier still cannot lie low (two top
+  Horns, a run of nines). Those are left for a ruling: see the proposals.
+- Of the Forecaster table's 2,101 lost hands that had a line at the deal, the
+  move after which no line was left (`--blunders`) was a lead 1,222 times, a
+  card played to a trick 697 times and a claim 72 times. A courier cannot see
+  the other hands, so many of these are honest guesses; but it is the lead
+  that loses hands, and the claim almost never.
+
+### What limits the bots
+
+A table of Forecasters on 1,960 deals (40 a lot, four players), each change
+against the shipped bot on the same deals (paired, 95 % interval):
+
+| The search, changed how | Cleared | Against shipped |
+| --- | --- | --- |
+| As shipped in 4.4.0 | 57.5 % | |
+| Told who holds Horn IV (the Postmaster says so; the sampled deals ignored it) | 56.8 % | −0.7 ± 2.4: no difference, not kept |
+| The claim by the rules alone, no search | 52.6 % | −4.9 ± 2.5: the claim search earns its place |
+| A choice must beat the rules' own by 8 points, not 2 | 55.0 % | −2.5: worse |
+| The claim played out on 96 deals, not 24 | 62.8 % | +5.3 ± 2.4 alone; nothing on top of the solver below (66.5 % against 66.7 %), so not kept |
+| **Given every hand face up** (one true deal in place of 24 sampled) | **75.0 %** | +17.5: an upper bound for this search, not a bot |
+| **A failed play-out asks the solver if any line is left** (kept) | **67.4 % of 1,920** | **+9.2 ± 2.3** (lot 44 left out: its deal changed) |
+
+The row that matters is the one with every hand face up. The search plays every choice out with the
+orders' rules in every chair, and those rules are a plain player: shown all
+four hands they still clear only 75 % of deals of which 99 % can be cleared.
+So the shipped bots were held back as much by how they judge a position as by
+what they cannot see. The kept change addresses that: when a play-out from a
+sampled deal fails, the solver is asked whether that deal could still be
+cleared by anyone after this card (4,000 nodes; a position it cannot settle
+keeps its play-out's score), and a card that keeps a line open scores half a
+clear. A weight of all (no play-out credit) was worse on the first lots tried
+(lot 21: 33 % against 53 %) and was stopped; 600 nodes kept +8.6 ± 4.5 of 560
+against +12.2 at 4,000 on the same lots; asking only once per sampled deal
+when the solver ran out gave back 6.9 ± 2.2 of the gain. The build as merged
+(the solver's memo shared across the choices tried on one deal) read
++10.4 ± 4.4 on 560 deals of fourteen lots.
+
+It costs time: a Forecaster hand takes about half a second where it took a
+fifth, a card a quarter of a second at the 95th percentile and half a second
+at worst on the machine that measured it (the Strategist, on twice the deals,
+1.4 s at worst).
+
+### Against a person
+
+Not measured, and the honest position is that it cannot be from here. What
+there is: the reviewer played two lots by hand in the first chair with three
+Forecasters (lots 6 and 20, as shipped), and both cleared; the partners read
+the postcards, threw the right letters on a Horn lead that was sure to hold,
+and counted to the trick. Beside that, the numbers above say the bots still
+lose about three hands in ten that have a line, mostly on the opening leads
+of the later lots, where a table of people would lean on conventions the bots
+do not have (what a held postcard means, what a first lead asks for).
+
+### Which order sinks a hand
+
+A table of Forecasters as shipped, 30 deals a lot (1,470 hands): of each kind
+of order dealt, how many failed, and how often the Postmaster took it.
+
+| Order | Dealt | Failed | Taken by the Postmaster |
+| --- | --- | --- | --- |
+| Letter | 3,870 | 9.6 % | 34 % |
+| Stamped letter | 990 | 12.4 % | 36 % |
+| Count | 180 | 14.4 % | 33 % |
+| Quiet Horns | 60 | 16.7 % | the table's |
+| Hand delivery | 240 | 21.7 % | the table's |
+| Lie low | 330 | 22.4 % | 5 % |
+| No two tricks running | 90 | 25.6 % | the table's |
+| The tail | 30 | 26.7 % | 57 % |
+| Small change | 90 | 27.8 % | the table's |
+| The first trick | 30 | 3.3 % | 83 % |
+| Horn I must win a trick | 60 | 3.3 % | the table's |
+
+Two orders ask almost nothing. The first trick goes to the Postmaster, who
+leads it and holds Horn IV. Horn I wins a trick whenever its holder is out of
+the suit led and nobody else plays a Horn, which nobody has to. Both are
+raised with the proposals; nothing in the lots was retuned in this pass.

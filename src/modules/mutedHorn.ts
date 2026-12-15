@@ -20,7 +20,9 @@
 //                     played to the last card.
 // and two RULES OF THE NIGHT, which are never met, only kept or broken: they
 // stand as long as the hand lasts and are done when every other order is.
-//   - 'quietHorns'    no trick may be won by a Horn.
+//   - 'quietHorns'    no trick may be won by a Horn: so no Horn may be played,
+//                     since the best Horn in a trick always takes it. The lots
+//                     that use it never also run the hand to its last card.
 //   - 'noRepeat'      nobody may win two tricks in a row.
 // A lot may also deal its letters BLIND: each to a courier, unclaimed.
 
@@ -143,9 +145,10 @@ function seedOf(deck: readonly Card[]): number {
 /**
  * The orders of `spec` for one deal. `inHands` are the cards actually dealt
  * (a dead letter is never named). `extraLetter` is the Expert level's one
- * letter more.
+ * letter more. `postmaster` is the courier who holds Horn IV, when the caller
+ * knows the hands.
  */
-export function dealOrders(spec: LotSpec, deck: readonly Card[], inHands: readonly Card[], seats: number, extraLetter: boolean): Task[] {
+export function dealOrders(spec: LotSpec, deck: readonly Card[], inHands: readonly Card[], seats: number, extraLetter: boolean, postmaster?: SeatIndex): Task[] {
   const rng = mulberry32(seedOf(deck));
   const pool = inHands.filter((c) => !isHorn(c));
   const take = (from: Card[]): Card | undefined => (from.length > 0 ? from.splice(rng.nextInt(from.length), 1)[0] : undefined);
@@ -189,9 +192,12 @@ export function dealOrders(spec: LotSpec, deck: readonly Card[], inHands: readon
   }
   if (spec.blind) {
     // Dealt round the table from a courier the pack picks, leaving one courier free for each lie low.
+    // The free courier has to lie low, and the Postmaster cannot (Horn IV wins the trick it is
+    // played in), so with a lie low on the table the round starts at the Postmaster.
     const lieLows = tasks.filter((t) => t.kind === 'lieLow').length;
     const carriers = Math.max(1, seats - lieLows);
-    const from = rng.nextInt(seats);
+    const picked = rng.nextInt(seats);
+    const from = lieLows > 0 && postmaster !== undefined ? postmaster : picked;
     let k = 0;
     return tasks.map((t) => (t.kind === 'letter' ? { ...t, owner: ((from + (k++ % carriers)) % seats) as SeatIndex, claimable: false } : t));
   }
