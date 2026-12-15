@@ -6,7 +6,7 @@
 // data/lessonDeals.ts (the table needs them before this chunk has loaded).
 //
 // UI copy, so it may know each game by id (the engine never does). The rules
-// stay in each game's `rulesText`; this says what to think about.
+// stay in each game's entry in `games/rulesText.ts`; this says what to think about.
 
 import type { HandPhaseKind } from '../../core/types.js';
 import type { Aim } from './coach.js';

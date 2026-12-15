@@ -153,6 +153,4 @@ export const romanianWhist: GameDef = {
     recommended: 'forecaster',
   },
 
-  rulesText:
-    '32 cards: ace high down to the seven. Twenty-four hands: four hands of one card each, then two, three, up to seven, four hands of eight, and back down the same way to four hands of one. After the deal the next card is turned up: its suit is trump. An eight-card hand uses the whole pack, so it has no trump. In turn, starting left of the dealer, each player bids exactly how many tricks they will take. The hook: the dealer bids last and may not make the bids add up to the number of tricks, so someone must miss. Follow suit if you can; if you cannot, you must play a trump if you have one. Take exactly your bid and you score 5 plus the bid. Miss and you lose 1 point for every trick over or under. The highest total after the last hand wins.',
 };

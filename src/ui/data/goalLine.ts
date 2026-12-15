@@ -6,7 +6,7 @@
 //
 // This is UI copy, so it lives in src/ui and may know each game by id; the
 // engine, wire and server never do. Player-facing rule wording stays in each
-// game's `rulesText` and the catalog concepts.
+// game's entry in `games/rulesText.ts` and the catalog concepts.
 
 import type { GameId } from './gameCatalog.js';
 import { handNoun } from './handNoun.js';

@@ -127,17 +127,6 @@ export const bridge: GameDef = {
     useDoubleDummy: true,
   },
 
-  rulesText:
-    'Contract Bridge. You and the player opposite are partners. A multi-round auction of calls — level 1–7 × ' +
-    'strain (♣<♦<♥<♠<NT) plus Pass/Double/Redouble — ends after three consecutive passes follow a ' +
-    'bid (four opening passes with no bid at all pass the board out, scored zero). The ' +
-    'final bid sets the contract: its strain is trump (or No-Trump), and the declarer is the first ' +
-    'of the contract side to have named that strain. The player to declarer’s left leads; the ' +
-    'declarer’s partner becomes the dummy, exposed face-up and played by the declarer. Score per ' +
-    'board: made contracts earn trick points + part-score/game/slam bonuses (doubled/redoubled and ' +
-    'vulnerability adjust the stakes); defeated contracts pay undertrick penalties to the defenders. ' +
-    'Vulnerability follows the standard 16-board cycle, raising both the bonuses and the penalties. ' +
-    'First partnership to the target wins.',
 };
 
 // ─── Teams variant (IMPs against a field of other tables) ────────────────────
@@ -195,13 +184,4 @@ export const bridgeImps: GameDef = {
   matchLength: 'hands',
   defaultTargetScore: 16,
   targetScorePresets: [8, 16, 24],
-  rulesText:
-    'Contract Bridge scored as a teams match against a field. Play is identical to Bridge: the auction ' +
-    'sets the contract, the declarer plays the dummy, vulnerability follows the 16-board cycle. Every ' +
-    'board is also played at nine other tables by bots, holding the same cards in the same seats; ' +
-    'some of those pairs bid aggressively, some soundly. Your result is compared with each table on ' +
-    'the standard IMP table (20 points = 1 IMP up to 4000+ = 24) and the nine are averaged, so a ' +
-    'board reads in tenths: making a game most of the field missed is worth nearly 10 IMPs, an ' +
-    'overtrick usually under 1. The side that beat the field gets the IMPs. A passed-out board is ' +
-    'compared like any other result. A match is 8, 16 or 24 boards; the side with more IMPs wins.',
 };

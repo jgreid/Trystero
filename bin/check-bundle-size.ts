@@ -143,6 +143,8 @@ const BUDGETS: readonly Budget[] = [
   // briefing and determinize's postcard reading the rest. Its bot is a kit of its own. A game's text in the workers
   // is the cost to cut (ROADMAP, Platform). With Rook and Skat in: 51.70, budget 51.9.
   // 2026-12-15: six new kinds of order (dealing and judging them, the claim rules, the rules text): 53.40, budget 53.6.
+  // 4.6: every game's rules text left `GameDef` for games/rulesText.ts, which no worker imports: BOTW.
+  // The budget stays; that is the room the move was for.
   { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 53.6, description: 'Bot Web Worker' },
   // The reference-table worker (Bridge's "other table" and field): the same
   // engine, games and bots as the bot worker, so it grows with it. ~25.7 KB gz
@@ -161,6 +163,7 @@ const BUDGETS: readonly Budget[] = [
   // With Rook and Skat both in: 51.67, budget 51.9.
   // 2026-12-14: The Muted Horn and its 49 lots, as in the bot worker above: 59.73, budget 59.9.
   // 2026-12-15: The Muted Horn's six new orders, as in the bot worker above: 61.44, budget 61.6.
+  // 4.6: the rules text out of `GameDef`, as in the bot worker: REFW, budget unchanged.
   { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 61.6, description: 'Reference-table Web Worker' },
   // A game's bot kit (bots/botKits.ts): Bridge's bidder ~4.1 KB gz, Five
   // Hundred's ~1.9, Ninety-Nine's bid-by-discard ~2.1 (2026-12-05). Each is

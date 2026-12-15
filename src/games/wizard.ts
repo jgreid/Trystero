@@ -57,7 +57,6 @@ const handSizeAt =
     return rounds === shortRounds(n) ? Math.min(full, 2 * r - 1) : Math.min(full, r);
   };
 
-const NUMBER = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty'];
 
 const SIZES: readonly SeatCount[] = [3, 4, 5, 6];
 const built = new Map<SeatCount, GameDef>();
@@ -158,8 +157,6 @@ const make = (n: SeatCount): GameDef => {
     recommended: 'forecaster',
   },
 
-  rulesText:
-    `60-card deck: the usual 52, four Demons and four Jesters. ${NUMBER[full]} rounds: one card each in the first, two in the second, up to all ${NUMBER[full]!.toLowerCase()}. After the deal the next card is turned up: its suit is trump. A Jester turned means no trump; a Demon turned lets the dealer choose trump after looking at their hand; the last round has no card to turn and no trump. Each player bids exactly how many tricks they will take. Follow suit if you can, but a Demon or Jester may always be played. The first Demon played wins the trick, and leading a Demon frees everyone from following suit. Jesters always lose — except a trick of nothing but Jesters, which goes to the player who led. Hit your bid: 20 + 10 a trick. Miss: −10 for each trick over or under. The highest total after the last round wins.`,
   };
 };
 

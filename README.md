@@ -157,6 +157,8 @@ src/
 │                         one decision per call, bot narration and the Strategist's search shares
 ├── games/              — one declarative GameDef per game (40–170 lines each)
 │   ├── index.ts        — GAMES registry (typed ids) + ALL_GAMES + gameById
+│   ├── rulesText.ts    — every game's rules in prose, by id and table size; read by the Rules tab alone
+│   │                     (its own chunk), so no worker carries it
 │   ├── phases.ts       — shared phase constructors (fresh trick play, bidding, flipped-trump initial state)
 │   ├── sloppySeconds.ts, whist.ts (classic partnership Whist + Cutthroat Whist), ohHell.ts, hearts.ts, wizard.ts
 │   ├── diminishingWhist.ts — variable hand size, 7→1 cycle, trump turned from the stock

@@ -44,6 +44,12 @@ describe('game sources', () => {
     expect(link.getAttribute('rel')).toContain('noopener');
   });
 
+  it('shows the full rules page from the rules text module, loaded when the page is opened', async () => {
+    render(<RulesTab gameId="euchre" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Full rules' }));
+    expect(await screen.findByText(/bower/i)).toBeTruthy();
+  });
+
   it('leaves out the differences heading for a game with none', async () => {
     render(<RulesTab gameId="diminishingWhist" />);
     fireEvent.click(screen.getByRole('button', { name: 'Variants' }));

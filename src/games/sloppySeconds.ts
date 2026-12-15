@@ -85,6 +85,4 @@ export const sloppySeconds: GameDef = {
     recommended: 'forecaster',
   },
 
-  rulesText:
-    'Score the second-most card-points in each suit — ranked by distinct total, so if seats tie at that second-highest value they all credit it (aces count 1, not their face 14). Trump emerges mid-hand from the second suit broken (the first off-suit play marks a suit ineligible; the second sets trump). Every hand scores at least 5: anything less, a blank hand included, is raised to 5. First to 300 wins.',
 };

@@ -188,9 +188,9 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## Platform
 
-- **The rules text still rides in both workers.** Every game's `rulesText`
-  (about 3 KB gzipped in all, and The Muted Horn's lots with their text about 2 KB more) is bundled where only the Rules tab reads it;
-  moving it out of `GameDef` would give the worker budgets that room back.
+- **The Muted Horn's lots still ride in both workers.** The 49 lots' names
+  and texts (about 2 KB gzipped) are bundled with the def where only a screen
+  reads them; they could follow the rules text out (`src/games/rulesText.ts`).
 - **Widen the seat types honestly.** Oh Hell, Wizard and Hearts play at
   three to six, but `SeatIndex` is still typed 0–3 and `SeatTuple` as four
   long: a table of five or six carries longer arrays behind those types

@@ -95,6 +95,4 @@ export const diminishingWhist: GameDef = {
     recommended: 'forecaster',
   },
 
-  rulesText:
-    "Hand 1 dealt 7 cards each, hand 2 dealt 6, …, hand 7 dealt 1, then repeat at 7. Trump is the top card of the undealt stock, turned face up (house rule: the dealer's own last card, as in Whist). Score = tricks won, cumulative. First to 14 tricks wins.",
 };

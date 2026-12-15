@@ -1494,8 +1494,6 @@ export interface GameDef {
    * Strategist also reads `useDoubleDummy`. The engine itself consumes none of them.
    */
   readonly botHints: BotHints;
-
-  readonly rulesText: string;
 }
 
 /**

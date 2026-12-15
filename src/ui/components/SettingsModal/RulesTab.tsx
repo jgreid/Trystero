@@ -1,5 +1,5 @@
-// Rules tab: renders the active game's rules text + concept list, then its
-// history and sources (GameSourcesPanel, lazy).
+// Rules tab: renders the active game's concept list and rules text (RulesProse,
+// lazy), then its history and sources (GameSourcesPanel, lazy).
 
 import { lazy, Suspense, useState } from 'react';
 import { GAME_CATALOG, type GameId } from '../../data/gameCatalog.js';
@@ -8,6 +8,7 @@ import { ReportButton } from '../ReportButton.js';
 
 // History, the standard rules and the sources: a few KB of prose per game,
 // in its own chunk so the Settings modal stays inside its budget.
+const RulesProse = lazy(() => import('./RulesProse.js').then((m) => ({ default: m.RulesProse })));
 const GameSourcesPanel = lazy(() =>
   import('./GameSourcesPanel.js').then((m) => ({ default: m.GameSourcesPanel })),
 );
@@ -77,12 +78,9 @@ export function RulesTab({
         </div>
       ) : page === 'rules' ? (
         <div className="t-rules-body">
-          <p
-            className="text-sm leading-snug"
-            style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
-          >
-            {c.def.rulesText}
-          </p>
+          <Suspense fallback={null}>
+            <RulesProse def={c.def} />
+          </Suspense>
         </div>
       ) : (
         <div className="t-rules-body">

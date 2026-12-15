@@ -111,6 +111,4 @@ export const pitch: GameDef = {
     searchCalls: true,
   },
 
-  rulesText:
-    'Partnership trick-taker for four, partners sitting opposite, six cards each from a full pack. From the dealer’s left each player in turn passes or bids 2, 3, 4 or Smudge, each bid higher than the last. The dealer speaks last and may steal the bid by matching it; if the other three pass, the dealer must bid 2. The high bidder is the pitcher, and the suit of the first card they lead is trump. If you hold the suit led you must follow suit or play a trump (you may trump even when you could follow); with none of the suit led you may play anything. Four points are at stake: High, to the side dealt the highest trump in play; Low, to the side that wins the lowest trump in play in a trick; Jack, to the side that wins the jack of trumps, if it was dealt; and Game, to the side whose tricks hold more card points (ace 4, king 3, queen 2, jack 1, ten 10; a tie gives it to nobody). The pitching side scores the points it won if they cover its bid; if not it is set back, losing its bid. The other side always scores what it won. Smudge is a bid to win all four points and all six tricks: 5 if made, set back 5 if not. Scores can go below zero. First side to 21 wins, but a side can only go out at the end of a hand in which it made its own bid.',
 };

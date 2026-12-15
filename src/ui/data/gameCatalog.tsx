@@ -3,7 +3,7 @@
 // the Stage 1 artifact; Diminishing Whist added as a 6th option
 // validating the variable-hand-size dimension (G-1 in PROJECT.md §10.3).
 //
-// The engine's GameDef carries the rulesText (long-form, for the Settings
+// games/rulesText.ts carries the long-form rules (for the Settings
 // rules tab); this file carries the *welcome* copy: short, evocative,
 // onboarding-flavored.
 

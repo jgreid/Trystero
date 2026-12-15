@@ -164,7 +164,8 @@ B6 ran the wrong AI for weeks and invalidated every number taken under it).
   `THIRD_PARTY_NOTICES.md` (`npm run provenance:check` fails otherwise); a new
   game adds its designer, publisher or trademark there when it has one. No
   secret goes in the tree: CI scans every commit (`.gitleaks.toml`).
-- Player-facing rule text lives in each game's `rulesText` and the
+- Player-facing rule text lives in `src/games/rulesText.ts` (one entry per
+  game, loaded only by the Rules tab; not on `GameDef`) and the
   `gameCatalog` concepts — change both when a rule's wording changes.
 - Do not skip, disable, or loosen a test to get green; fix the cause or make
   the assertion robust to the seed.

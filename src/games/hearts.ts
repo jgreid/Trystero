@@ -51,13 +51,6 @@ const deckAt = (n: SeatCount): DeckConfig => {
   if (!d) DECKS.set(n, (d = { ...STANDARD_52, omit: OMIT[n] }));
   return d;
 };
-const LOW_CLUB: Readonly<Record<SeatCount, string>> = { 3: '2♣', 4: '2♣', 5: '3♣', 6: '4♣' };
-const LEFT_OUT: Readonly<Record<SeatCount, string>> = {
-  3: 'Three play with 51 cards, 17 each: the 2♦ is left out. ',
-  4: '',
-  5: 'Five play with 50 cards, 10 each: the 2♦ and 2♣ are left out. ',
-  6: 'Six play with 48 cards, 8 each: the twos and threes of clubs and diamonds are left out. ',
-};
 
 /** Points apart at which one seat is about e times likelier than another to win the match. */
 const STANDING_SPREAD = 15;
@@ -219,8 +212,6 @@ const make = (n: SeatCount): GameDef => {
     seatReward: (state, seat, style) => heartsReward(state, seat, n, style),
   },
 
-  rulesText:
-    `${LEFT_OUT[n]}Avoid points. Each heart = 1, Q♠ = 13. Can't lead hearts until broken (unless hearts is all you hold), and no point cards may be played on the first trick (unless that's all you hold). Player with ${LOW_CLUB[n]} leads first trick. Shoot the moon: take ALL 26 and opponents each get 26 instead; if that would end the match with you behind, 26 comes off your own score instead. First to 100 LOSES. Pass 3 cards in rotation: ${n % 2 === 0 ? 'L, R, A, hold' : 'L, R, hold'}.`,
   };
 };
 
