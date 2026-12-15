@@ -47,7 +47,7 @@ export function Slip({ children }: { readonly children: ReactNode }) {
       slip.style.left = '';
       slip.style.right = '';
       delete slip.dataset.in;
-      if (typeof matchMedia === 'function' && matchMedia('(orientation: landscape) and (max-height: 519.98px)').matches) return;
+      if (typeof matchMedia !== 'function' || matchMedia('(orientation: landscape) and (max-height: 519.98px)').matches) return;
       const felt = document.querySelector('.t-felt')?.getBoundingClientRect();
       const bar = document.querySelector('.t-goal-bar')?.getBoundingClientRect();
       if (!felt || felt.width === 0) return;
@@ -65,14 +65,27 @@ export function Slip({ children }: { readonly children: ReactNode }) {
       if (!hits()) return;
       slip.style.left = '';
       slip.style.right = '';
-      // Neither corner is free. Over an open picker the dock's own corner is; over the trick the slip keeps its standing place.
+      // Neither corner is free. Over an open picker the dock's own corner is. Over the trick, a phone gives the slip
+      // a place in the dock's own first line (and keeps it there, so the hand does not move up and down as cards land);
+      // a wider table keeps the slip's standing place.
       if (dock.querySelector(':scope > .t-dock-tray') !== null) slip.dataset.in = '';
+      else if (matchMedia('(max-width: 767.98px)').matches) slip.dataset.row = '';
     };
-    place();
+    const replace = (): void => {
+      if (slip.dataset.row === undefined) place();
+    };
+    replace();
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(place);
+    const ro = new ResizeObserver(replace);
     ro.observe(dock);
-    return () => ro.disconnect();
+    // The trick fills a card at a time, and the dock does not change size for it.
+    const trick = document.querySelector('.t-felt-trick');
+    const mo = new MutationObserver(replace);
+    if (trick) mo.observe(trick, { childList: true, subtree: true });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
   }, []);
   return (
     <div ref={ref} className={TAKE_BACK_SLIP}>
