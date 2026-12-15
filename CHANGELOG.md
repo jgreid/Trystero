@@ -11,6 +11,21 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The hand summary's two halves are in proportion: the deal a compass three hands tall, the sheet a size
+  down.** From play, over a Hearts summary in New York: "the whole hand use of space is quite poor,
+  especially with the huge font in the panel to the left". Beside the score the four hands stood two tall in
+  17 px type at the top of a column whose lower half was empty, next to names of 24 px and totals of 35.
+  The two columns now share the width nearly evenly (1.12 to 1); the deal is partner over, you under and the
+  others at the sides, filling the column's height, in type as large as the width and the window allow
+  (`HandRecap` gives the columns' width in ems, so Pinochle's twenty-card hands are a size down and never over
+  their neighbour); three at a table are two over and you under. The sheet's type is a size down (a name
+  1.15 rem, a figure 1.22, a total 1.5; lines 2.75 rem), and a long line under a name (Rook's "took 110 of the
+  85 bid, the nest with the last trick") turns under it: on one line it pushed the score over the hands. A
+  short window (under 780 px) keeps the compass two hands tall. Measured without scrolling at 1280 × 800,
+  1366 × 650, 1024 × 768, 1440 × 900 and 1080p in Hearts, Spades, Bridge, Pinochle and Rook. Tests: one in
+  `e2e/mobile.spec.ts` (the compass's four places, the deal's type beside the sheet's, no scroll). The dotted
+  rule under a seat's name moved from the element to `play.css`: the main chunk stood 12 bytes under its
+  budget on main, and a change of chunk names alone took it over.
 - **A card in play lies toward the seat that played it.** Asked for on New
   York's Hearts: "E-W cards in the middle of the table with N a little higher
   and S (me) an equal amount slightly lower ... more natural to the eye in
