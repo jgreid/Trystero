@@ -49,8 +49,10 @@ checked against are listed on that game's Rules tab
 (`src/ui/data/gameSources.ts`), most often John McLeod's
 [pagat.com](https://www.pagat.com).
 
-- **Wizard** was designed by Ken Fisher (1984) and is published by U.S. Games
-  Systems, Inc. "Wizard" is a trademark of its owner. Trystero is not
+- **Maxwell's Demon** plays the rules of Wizard, which was designed by Ken
+  Fisher (1984) and is published by U.S. Games Systems, Inc. "Wizard" is a
+  trademark of its owner, so the game is offered here under a name of our
+  own and its four winning cards are called Demons. Trystero is not
   affiliated with, licensed by or endorsed by the designer or the publisher,
   and uses none of the published game's artwork or rulebook text.
 - **Rook** was first published by Parker Brothers in 1906 and is published

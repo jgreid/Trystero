@@ -33,7 +33,12 @@ Where things are written down (keep it to these; a fact lives in one place):
 
 ```sh
 npm run check              # the pre-push gate in one command: typecheck, worker typecheck,
-                           # lint, provenance:check, test:fast, ui:build and bundle:check (~1 min)
+                           # lint, provenance:check, version:check, test:fast, ui:build and bundle:check (~1 min)
+npm run bump -- minor      # a release's version in every place that states it, and the changelog's
+                           # Unreleased becomes the dated release (bin/bump-version.ts; --dry-run);
+                           # `npm run version:check`, part of `check`, fails when one disagrees
+npm run feedback -- --host=https://<worker>   # the playtest feedback as one page of Markdown
+                           # (bin/feedback.ts; token in TRYSTERO_ADMIN_TOKEN, never in a flag or a file)
 npm run provenance:check   # dependency licences, and every shipped package, asset and web font credited
                            # in THIRD_PARTY_NOTICES.md (bin/check-provenance.ts; no install needed)
 npm run typecheck          # engine, UI and e2e/configs, on TypeScript 7's native tsc (see below)
@@ -77,6 +82,12 @@ the fast tier on Node 22 and 24, the `slow` project once, plus e2e, on every PR;
 
 ## Conventions that matter
 
+- **`wizard` in code is Maxwell's Demon to the player.** "Wizard" is its
+  publisher's trademark, so since 4.5 every player-facing string says
+  Maxwell's Demon and calls the winning cards Demons. The game id, the
+  `'wizard'` suit on the wire and the identifiers are unchanged (saved
+  matches and remote tables depend on them): do not rename them, and do not
+  put "Wizard" in new player-facing text outside the Rules tab's sources.
 - **The engine never branches on game identity.** `src/core/engine.ts` only
   asks a `GameDef` questions (`legalMoves`, `scoring`, `firstLeader`, …). A
   new rule is a composable module under `src/modules/`, a new game is a

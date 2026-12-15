@@ -83,9 +83,9 @@ export const LESSONS: Readonly<Record<GameId, Lesson>> = {
     aim: 'exact',
     goal: 'Bid the exact number of tricks you will take. The first round is one card each, and a card is added every round.',
     at: {
-      bidding: 'A Wizard is a sure trick and a Jester a sure loss. Otherwise count aces and high trumps.',
-      trumpSelection: 'A Wizard was turned up, so the dealer names the trump suit. That is you: name the suit you hold most of.',
-      playing: `${FOLLOW} A Wizard or a Jester may be played at any time: the first Wizard wins the trick, a Jester never does.`,
+      bidding: 'A Demon is a sure trick and a Jester a sure loss. Otherwise count aces and high trumps.',
+      trumpSelection: 'A Demon was turned up, so the dealer names the trump suit. That is you: name the suit you hold most of.',
+      playing: `${FOLLOW} A Demon or a Jester may be played at any time: the first Demon wins the trick, a Jester never does.`,
     },
     scoring: 'An exact bid scores 20 plus 10 a trick. A miss loses 10 for each trick you were off.',
   },

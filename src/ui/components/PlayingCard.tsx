@@ -122,7 +122,7 @@ export function PlayingCard({
     background = 'linear-gradient(135deg, #2d1b4e 0%, #1a0f30 100%)';
     color = '#e9d27a';
     borderColor = highlighted ? 'var(--t-gold)' : '#5a3f8c';
-    cornerLabel = 'W';
+    cornerLabel = 'D';
     centerSym = '★';
     centerColor = '#e9d27a';
   } else if (isHorn) {

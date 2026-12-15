@@ -23,7 +23,7 @@ characters and the muted post horn is the logo.
 | Contract Whist | 4 | The British Oh Hell: seven down to one and back. |
 | Romanian Whist | 4 | One card to eight and back; every miss costs. |
 | Diminishing Whist | 4 | Hand sizes shrink, then start over. |
-| Wizard | 3–6 | Oh Hell with Wizards that always win and Jesters that always lose. |
+| Maxwell's Demon | 3–6 | Oh Hell with Demons that always win and Jesters that always lose (the rules of Wizard, under our own name). |
 | Hearts | 3–6 | Avoid the queen, or take everything. |
 | Black Maria | 3 | The British Hearts: the queen brought her king and her ace. |
 | Spades | 4, partners | Spades are trump; bid your tricks, mind the bags. |
