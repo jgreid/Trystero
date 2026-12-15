@@ -42,6 +42,21 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     `tests/mutedHornSolver.test.ts` replays its lines on the engine and checks
     its verdicts against an exhaustive search on the engine's reducer.
 
+- **The coverage job's floor for the game definitions is met again.** With
+  its timeout fixed in 4.4.1 the job ran to the end and failed on what the
+  timeout had hidden: branch coverage of `src/games/**` was 86.59 % against a
+  floor of 87 %, since the three new games arrived. The suites that play
+  hands never reach a definition's edges, so `tests/gameDefEdges.test.ts`
+  reads them: a deal handed a pack too short for its nest, kitty or turned
+  card says so (Rook, Bid Whist, Euchre); the seat on the dealer's left leads
+  when no contract stands (Pitch, Pinochle, Bid Whist); Skat's race in card
+  points for each undertaking (61, 90 with schneider announced, none in a
+  null or with every trick undertaken) and its session in words; The Muted
+  Horn's hand size at each table, its match lengths in words, the lot a
+  campaign starts from clamped to one that exists, and what a postcard says
+  under each rule. On the fast tests alone the figure goes from 85.9 % to
+  90.1 %. No floor was lowered.
+
 ## 4.4.1 — 2026-12-15
 
 - **Secret and provenance screening, now that the repository is public.**
