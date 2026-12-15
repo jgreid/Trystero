@@ -45,7 +45,7 @@ export const SUIT_SYM: Readonly<Record<Suit, string>> = byFace(
 export const suitWord = (suit: Suit): string => (face === 'rook' ? SUIT_NAME[suit].toLowerCase() : SUIT_SYM[suit]);
 
 export const SUIT_NAME: Readonly<Record<Suit, string>> = byFace(
-  { hearts: 'Hearts', diamonds: 'Diamonds', clubs: 'Clubs', spades: 'Spades', wizard: 'Wizard', jester: 'Jester', joker: 'Joker', horn: 'Horns' },
+  { hearts: 'Hearts', diamonds: 'Diamonds', clubs: 'Clubs', spades: 'Spades', wizard: 'Demon', jester: 'Jester', joker: 'Joker', horn: 'Horns' },
   { ...ROOK_COLOUR, joker: 'Rook' },
 );
 
@@ -91,7 +91,7 @@ const RANK_LETTER: Readonly<Record<number, string>> = {
 };
 
 export function rankLabel(card: Card): string {
-  if (card.suit === 'wizard') return 'W';
+  if (card.suit === 'wizard') return 'D';
   if (card.suit === 'jester') return 'J';
   if (face === 'rook') return card.suit === 'joker' ? 'Rook' : String(card.rank);
   // A pack with two jokers (Bid Whist) ranks them 16 and 17: little and big.

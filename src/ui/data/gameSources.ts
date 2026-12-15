@@ -220,10 +220,10 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
 
   wizard: {
     history:
-      'Ken Fisher of Ontario designed Wizard in 1984 as Oh Hell with eight extra cards, and it was first printed in 1986. U.S. Games Systems has published it since 1994; the German edition from Amigo (1996) made it a staple there, with world championships to match.',
+      'Ken Fisher of Ontario designed Wizard in 1984 as Oh Hell with eight extra cards, and it was first printed in 1986. U.S. Games Systems has published it since 1994; the German edition from Amigo (1996) made it a staple there.',
     standard:
       'A 60-card pack: the usual 52, four Wizards and four Jesters. Round one deals one card each, round two two, until the pack runs out: fifteen rounds for four players. A card is turned for trump; a Jester means no trump, a Wizard lets the dealer choose, and the last round has none. Bid exactly: 20 plus 10 a trick if right, minus 10 for each trick out if wrong. Highest total wins.',
-    differences: [],
+    differences: ['The names: “Wizard” is the publisher’s trademark, so the game is Maxwell’s Demon here and its Wizards are Demons, after the sorting demon of The Crying of Lot 49.'],
     variants: [
       'The dealer may not make the bids add up to the tricks (the hook, borrowed from Oh Hell; used in tournament play).',
       'Hidden bids, revealed together.',

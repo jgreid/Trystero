@@ -22,7 +22,7 @@ const GAMES: ReadonlyArray<{ readonly name: RegExp; readonly id: string }> = [
   { name: /cutthroat whist/i, id: 'cutthroatWhist' },
   { name: /oh hell/i, id: 'ohHell' },
   { name: /hearts/i, id: 'hearts' },
-  { name: /wizard/i, id: 'wizard' },
+  { name: /maxwell/i, id: 'wizard' },
   { name: /diminishing whist/i, id: 'diminishingWhist' },
   { name: /spades/i, id: 'spades' },
   { name: /bridge/i, id: 'bridge' }, // opens in the auction; the hand fan still mounts

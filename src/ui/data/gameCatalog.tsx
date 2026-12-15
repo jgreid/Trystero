@@ -175,27 +175,27 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
     id: 'wizard',
     def: wizard,
     era: '1984',
-    tagline: 'Wizards win. Jesters lose.',
+    tagline: 'Demons win. Jesters lose.',
     renderIntro: ({ name, emphasis }) => (
       <>
-        {name('Wizard')} is Oh Hell with two new cards: four{' '}
-        {emphasis('Wizards', '#c9b67e')} that always win the trick they're
-        played in, and four {emphasis('Jesters', 'var(--t-text-muted)')} that
+        {name('Maxwell’s Demon')} is Oh Hell with two new cards: four{' '}
+        {emphasis('Demons', '#c9b67e')} that sort any trick they're played
+        in their holder's way, and four {emphasis('Jesters', 'var(--t-text-muted)')} that
         always lose.
       </>
     ),
     concepts: [
       {
         num: '01',
-        text: '60-card deck (52 + 4 Wizards + 4 Jesters). Round one deals 1 card each, round two 2, until the pack runs out (fifteen rounds for four players). The next card turned sets trump: a Jester means none, a Wizard lets the dealer choose.',
+        text: '60-card deck (52 + 4 Demons + 4 Jesters). Round one deals 1 card each, round two 2, until the pack runs out (fifteen rounds for four players). The next card turned sets trump: a Jester means none, a Demon lets the dealer choose.',
       },
       {
         num: '02',
-        text: 'Bid exact tricks. No hook rule. Wizards/Jesters always legal to play.',
+        text: 'Bid exact tricks. No hook rule. Demons/Jesters always legal to play.',
       },
       {
         num: '03',
-        text: 'First Wizard played wins the trick; a led Wizard frees everyone from following suit. Jester led? The next real card (not a Wizard or Jester) sets the suit to follow — and a trick of all Jesters goes to the leader.',
+        text: 'First Demon played wins the trick; a led Demon frees everyone from following suit. Jester led? The next real card (not a Demon or Jester) sets the suit to follow — and a trick of all Jesters goes to the leader.',
       },
       { num: '04', text: 'Hit bid: 20 + 10 × bid. Miss: −10 per trick off. Highest total after the last round wins.' },
     ],
