@@ -31,6 +31,8 @@ const SLOW = [
 // twice in a row on that host.
 const COVERAGE = process.argv.includes('--coverage');
 const BUDGET_SCALE = COVERAGE ? 2 : 1;
+// The tests' own budgets (`budget()` in tests/fixtures.ts) read this: a test runs in a worker, whose argv does not carry the flag.
+if (COVERAGE) process.env.TRYSTERO_COVERAGE = '1';
 
 // Vitest config.
 //
