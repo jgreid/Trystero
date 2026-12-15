@@ -19,6 +19,7 @@ import { projectHandFor } from '../src/wire/view.js';
 import { reconstructStateFromPlayerView } from '../src/wire/reconstruct.js';
 import { parseServerMessage } from '../src/wire/schema.js';
 import type { ClientMessage, ServerMessage } from '../src/wire/types.js';
+import { budget } from './fixtures.js';
 
 const SIZES: readonly SeatCount[] = [3, 5, 6];
 const GAMES: readonly GameDef[] = [ohHell, wizard, hearts];
@@ -112,7 +113,7 @@ describe.each(each)('%s at %i', (_id, n, def) => {
     if (n === 3) expect(run.match.cumulativeScores[3]).toBe(0);
     // A whole match of search bots: up to ~7 s locally (Hearts at three, longer
     // since its bots play to the match score), twice that under coverage.
-  }, 60_000);
+  }, budget(60_000));
 
   it('a bot imagining the other hands gives every other player the right number of cards', () => {
     let state = deal(def, 9, 4);

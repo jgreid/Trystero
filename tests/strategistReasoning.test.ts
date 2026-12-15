@@ -13,7 +13,7 @@ import { makeStrategistBot } from '../src/bots/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { whist } from '../src/games/index.js';
 import type { SeatIndex } from '../src/core/types.js';
-import { card, playingState } from './fixtures.js';
+import { budget, card, playingState } from './fixtures.js';
 
 describe('Strategist reasoning peek: invariants', () => {
   it('chosen card matches the top-visited candidate', () => {
@@ -29,7 +29,7 @@ describe('Strategist reasoning peek: invariants', () => {
       const top = r.candidates.reduce((a, b) => (a.visits >= b.visits ? a : b));
       expect(top.cardId).toBe(card.id);
     }
-  }, 15_000);
+  }, budget(15_000));
 
   it('chosen card is always in the legal set', () => {
     const bot = makeStrategistBot({ iterations: 24 });
@@ -40,7 +40,7 @@ describe('Strategist reasoning peek: invariants', () => {
     const legal = def.legalMoves(state, seat);
     const card = bot.chooseCard({ state, def, seat, rng: mulberry32(7) });
     expect(legal.some((c) => c.id === card.id)).toBe(true);
-  }, 15_000);
+  }, budget(15_000));
 
   it('singleton-legal short-circuit emits empty candidates', () => {
     // Deterministically construct the singleton state: seat 0 on lead with
@@ -74,7 +74,7 @@ describe('Strategist reasoning peek: invariants', () => {
     expect(bot.lastReasoning.size).toBeGreaterThan(0);
     bot.clearCache();
     expect(bot.lastReasoning.size).toBe(0);
-  }, 10_000);
+  }, budget(10_000));
 
   it('reasoning is keyed by the seat we asked about', () => {
     const bot = makeStrategistBot({ iterations: 16 });
@@ -86,5 +86,5 @@ describe('Strategist reasoning peek: invariants', () => {
     const r = bot.lastReasoning.get(seat);
     expect(r).toBeDefined();
     expect(r!.seat).toBe(seat);
-  }, 10_000);
+  }, budget(10_000));
 });
