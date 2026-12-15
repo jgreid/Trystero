@@ -11,6 +11,16 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **A card played in the moment a friends' table restarts is no longer lost.**
+  The first run on Safari's engine found it: after the server restarts, Safari
+  can take seconds to report the closed socket, the table still reads "live",
+  and a card played then went into a dead socket. Nothing answered it, so the
+  seat waited five seconds and the player had to play again. On the reconnect
+  the table now sends an unanswered move again when the server's state shows
+  it never arrived (the same check the queued move already used); one the
+  server did apply is not repeated. Covered by two cases in
+  `tests/ui/remoteMatchReconnect.test.tsx` and by a new browser test in
+  `e2e/remote.spec.ts` that delays the close by 1.5 s in every engine.
 - **The browser tests run on Firefox and on Safari's engine too.** Every
   Playwright spec ran on Chromium alone, and the people who play are mostly
   on iPhones and iPads. `playwright.config.ts` gains `firefox`, `webkit`

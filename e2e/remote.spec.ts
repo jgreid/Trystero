@@ -171,6 +171,32 @@ test('a server restart mid-hand: the browser reconnects to the restored room, sa
   await expect(page.getByLabel(new RegExp(`^Your hand: ${count - 1} cards?$`))).toBeVisible({ timeout: 10_000 });
 });
 
+test('a card played before the browser learns of the restart is played after the reconnect', async ({ page }) => {
+  // Safari can take seconds to report a socket the server closed; the table
+  // still reads "live" and the card goes into a dead socket. Every engine
+  // gets that delay here: the close reaches the page 1.5 s late, and what the
+  // page sends meanwhile goes nowhere.
+  await page.routeWebSocket(new RegExp(`:${ROOM_PORT}/`), (ws) => {
+    const server = ws.connectToServer();
+    let dead = false;
+    ws.onMessage((m) => {
+      if (!dead) server.send(m);
+    });
+    server.onClose((code, reason) => {
+      dead = true;
+      setTimeout(() => void ws.close({ ...(code !== undefined && { code }), ...(reason !== undefined && { reason }) }), 1500);
+    });
+  });
+  const { roomId } = await seatedOnTurn(page);
+  const cards = await page.getByLabel(/^Your hand: \d+ cards?$/).getAttribute('aria-label');
+  const count = Number(/(\d+) cards?/.exec(cards ?? '')![1]);
+  const restart = await page.request.post(`http://127.0.0.1:${ROOM_PORT}/__restart?game=whist&room=${roomId}`);
+  expect(restart.status()).toBe(204);
+  await page.getByRole('button', { name: /^Play / }).first().click();
+  await expect(page.getByLabel(new RegExp(`^Your hand: ${count - 1} cards?$`))).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/^live$/)).toBeVisible();
+});
+
 // ─── People, not Chromium (V3_RELEASE_READINESS §5.4) ──────────────────────
 
 test('the same invite in a second tab takes the seat over; the first tab stops and says so, and can take it back (R1)', async ({ page, context }) => {

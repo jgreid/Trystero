@@ -7,6 +7,8 @@
 //     come back;
 //   - `rejoin-failed` / `unknown-player` became a banner and a dead board;
 //   - a move queued during an outage was discarded by a timer;
+//   - a move sent into a socket already dead (the close not yet delivered, as
+//     Safari does for seconds after a server restart) was lost for good;
 //   - the handshake refs persisted across a NEW transport instance (a remoteUrl
 //     change), so the new server got `rejoin` instead of `join`.
 //
@@ -34,6 +36,8 @@ import type { HandState, Move } from '../../src/core/types.js';
 type Bridge = RemoteTransport & {
   readonly sent: ClientMessage[];
   drop(): void;
+  /** The socket is dead but has not said so: sends vanish until `drop`. */
+  goDeaf(): void;
   reopen(next?: InProcessServer): void;
   push(m: ServerMessage): void;
   readonly reconnectNowCalls: number;
@@ -51,6 +55,7 @@ function bridged(playerId: string, initial: InProcessServer): Bridge {
   let status: TransportStatus = 'idle';
   let attempt = 0;
   let reconnectNowCalls = 0;
+  let deaf = false;
   const sent: ClientMessage[] = [];
   const msgH = new Set<(m: ServerMessage) => void>();
   const stH = new Set<(s: TransportStatus) => void>();
@@ -78,6 +83,7 @@ function bridged(playerId: string, initial: InProcessServer): Bridge {
     },
     send: (m) => {
       if (status !== 'open') throw new Error(`not open (${status})`);
+      if (deaf) return;
       sent.push(m);
       server.handle(m);
     },
@@ -96,7 +102,11 @@ function bridged(playerId: string, initial: InProcessServer): Bridge {
     reconnectNow: () => {
       reconnectNowCalls += 1;
     },
+    goDeaf: () => {
+      deaf = true;
+    },
     drop: () => {
+      deaf = false;
       server.disconnect(playerId);
       attempt = 1;
       set('reconnecting');
@@ -484,6 +494,48 @@ describe('useRemoteMatch: queued move', () => {
     expect(kinds(t.sent.slice(-2))).toEqual(['rejoin', 'move']);
     expect(t.sent.at(-1)).toMatchObject({ kind: 'move', basedOnStateVersion: v0 });
     expect(result.current.stateVersion).toBeGreaterThan(v0);
+  });
+});
+
+describe('useRemoteMatch: a move sent into a dead socket', () => {
+  it('is sent again on the reconnect when the server never saw it', async () => {
+    const t = bridged('me', seatedTable(1));
+    const { result } = mountHook(t, 'me', 'seated');
+    await settle();
+    const hand = await untilOurTurn(() => result.current);
+    const v0 = result.current.stateVersion;
+
+    act(() => t.goDeaf());
+    let ok = false;
+    act(() => {
+      ok = result.current.submit(legalMove(hand));
+    });
+    expect(ok).toBe(true);
+    // It looked sent, so nothing is queued and nothing reached the server.
+    expect(result.current.queued).toBe(false);
+    expect(t.sent.some((m) => m.kind === 'move')).toBe(false);
+
+    act(() => t.drop());
+    act(() => t.reopen());
+    expect(kinds(t.sent.slice(-2))).toEqual(['rejoin', 'move']);
+    expect(t.sent.at(-1)).toMatchObject({ kind: 'move', basedOnStateVersion: v0 });
+    expect(result.current.stateVersion).toBeGreaterThan(v0);
+  });
+
+  it('is not sent again when the server did apply it before the drop', async () => {
+    const t = bridged('me', seatedTable(1));
+    const { result } = mountHook(t, 'me', 'seated');
+    await settle();
+    const hand = await untilOurTurn(() => result.current);
+
+    act(() => {
+      result.current.submit(legalMove(hand));
+    });
+    const moves = () => t.sent.filter((m) => m.kind === 'move').length;
+    expect(moves()).toBe(1);
+    act(() => t.drop());
+    act(() => t.reopen());
+    expect(moves()).toBe(1);
   });
 });
 
