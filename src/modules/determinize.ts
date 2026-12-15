@@ -184,6 +184,14 @@ export function determinize(
     }
   });
 
+  // An order dealt in the open to the courier who holds its card.
+  state.coop?.tasks.forEach((task) => {
+    if (task.held !== true || task.owner === null || task.card === undefined) return;
+    if (knownHandSeats.has(task.owner) || known.has(task.card.id)) return;
+    known.add(task.card.id);
+    passedAssignments.push({ seat: task.owner, card: task.card });
+  });
+
   const unknown = fullDeck.filter((c) => !known.has(c.id));
 
   // Seat the still-held flipped card with its holder when that hand is one we

@@ -34,9 +34,29 @@ function Chip({ card, faded = false }: { readonly card: Card; readonly faded?: b
 
 const STATUS_MARK: Readonly<Record<Task['status'], string>> = { open: '', done: '✓', failed: '✗' };
 
+/** An order's words beside its card chips: the card is drawn, so it is not also spelled out. */
+function beside(task: Task): string {
+  switch (task.kind) {
+    case 'letter':
+      return orderWords(task).split(' ').slice(1).join(' ');
+    case 'handDelivery':
+      return 'must win';
+    case 'hornOne':
+      return 'must win a letter';
+    case 'bundle':
+      return 'together';
+    case 'deadDrop':
+      return 'thrown away';
+    case 'turnedUp':
+      return task.card ? 'turned up' : orderWords(task);
+    default:
+      return orderWords(task);
+  }
+}
+
 /** One order: its card, its words, and how it stands. */
 function Order({ task, tricks }: { readonly task: Task; readonly tricks?: number }) {
-  const words = task.kind === 'letter' ? (task.mark === undefined ? '' : orderWords(task).split(' ').slice(1).join(' ')) : task.kind === 'handDelivery' ? 'must win' : orderWords(task);
+  const words = task.kind === 'letter' ? (task.mark === undefined ? '' : beside(task)) : beside(task);
   const counting = task.kind === 'count' && task.status === 'open' && tricks !== undefined;
   return (
     <span
@@ -46,6 +66,7 @@ function Order({ task, tricks }: { readonly task: Task; readonly tricks?: number
       style={{ ...OUTFIT, color: task.status === 'failed' ? 'var(--t-red)' : task.status === 'done' ? 'var(--t-text-2)' : 'var(--t-gold-bright)' }}
     >
       {task.card && <Chip card={task.card} faded={task.status === 'done'} />}
+      {task.also && <Chip card={task.also} faded={task.status === 'done'} />}
       {words && <span>{words}</span>}
       {counting && <span style={{ color: 'var(--t-text-2)' }}>· has {tricks}</span>}
       {task.status !== 'open' && (
@@ -185,8 +206,9 @@ function ClaimStep({ def, hand, seat, mine, who, onClaim }: { readonly def: Game
   const face = (task: Task): ReactNode => (
     <>
       {task.card && <Chip card={task.card} />}
-      <span>{task.kind === 'letter' ? (orderWords(task).split(' ').slice(1).join(' ') || 'Letter') : orderWords(task)}</span>
-      {task.card && held.has(task.card.id) && <span className="text-sm font-normal" style={{ color: 'var(--t-text-2)' }}>in your hand</span>}
+      {task.also && <Chip card={task.also} />}
+      <span>{beside(task) || 'Letter'}</span>
+      {[task.card, task.also].some((c) => c !== undefined && held.has(c.id)) && <span className="text-sm font-normal" style={{ color: 'var(--t-text-2)' }}>in your hand</span>}
     </>
   );
   const values = counting === null ? [] : legal.filter((c) => c.task === counting && c.value !== undefined).map((c) => c.value!);

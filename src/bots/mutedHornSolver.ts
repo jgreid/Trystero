@@ -32,6 +32,9 @@ interface T {
   readonly kind: string;
   readonly suit: number;
   readonly rank: number;
+  /** A bundle's second card. */
+  readonly suit2: number;
+  readonly rank2: number;
   readonly owner: number;
   readonly value: number;
   /** 0 none, 1 first, 2 last, 10 + n numbered. */
@@ -81,8 +84,11 @@ export function solvePlay(state: HandState, budget: number, memo: Map<string, bo
   });
   const tasks: T[] = state.coop.tasks.map((t: Task) => ({
     kind: t.kind,
-    suit: t.card ? suitIx(t.card) : -1,
-    rank: t.card ? t.card.rank : 0,
+    // A turned-up letter names its suit and no card: rank 0.
+    suit: t.kind === 'turnedUp' ? SUITS.indexOf(t.suit as (typeof SUITS)[number]) : t.card ? suitIx(t.card) : -1,
+    rank: t.kind === 'turnedUp' ? 0 : t.card ? t.card.rank : 0,
+    suit2: t.also ? suitIx(t.also) : -1,
+    rank2: t.also ? t.also.rank : 0,
     owner: t.owner ?? -1,
     value: t.value ?? -1,
     mark: t.mark === undefined ? 0 : t.mark === 'first' ? 1 : t.mark === 'last' ? 2 : 10 + t.mark,
@@ -93,7 +99,8 @@ export function solvePlay(state: HandState, budget: number, memo: Map<string, bo
   state.coop.tasks.forEach((t, i) => {
     if (t.status === 'done') done0 |= 1 << i;
   });
-  const hasCount = tasks.some((t) => t.kind === 'count');
+  const hasCount = tasks.some((t) => t.kind === 'count' || t.kind === 'splitShift' || t.kind === 'rollCall');
+  const shifts = tasks.map((t, i) => (t.kind === 'splitShift' ? i : -1)).filter((i) => i >= 0);
   const hasRepeat = tasks.some((t) => t.kind === 'noRepeat');
   const hasCoin = tasks.some((t) => t.kind === 'smallChange');
   let coinMask = 0;
@@ -101,6 +108,10 @@ export function solvePlay(state: HandState, budget: number, memo: Map<string, bo
     if (t.kind === 'smallChange') coinMask |= 1 << i;
   });
   const letters = tasks.map((t, i) => (t.kind === 'letter' ? i : -1)).filter((i) => i >= 0);
+  let deliveryMask = 0;
+  tasks.forEach((t, i) => {
+    if (t.kind === 'letter' || t.kind === 'bundle' || t.kind === 'turnedUp') deliveryMask |= 1 << i;
+  });
   const won = new Int32Array(chairs);
   for (const t of state.completedTricks) won[t.winner]!++;
   let nodes = 0;
@@ -131,10 +142,67 @@ export function solvePlay(state: HandState, budget: number, memo: Map<string, bo
     const wRank = tRank[o + winnerPos]!;
     let now = done;
     let delivered = 0;
+    // Does the trick hold a letter (for Horn I to carry)?
+    let carried = false;
     for (let i = 0; i < tasks.length; i++) {
       if (done & (1 << i)) continue;
       const t = tasks[i]!;
       switch (t.kind) {
+        case 'bundle': {
+          let held = 0;
+          for (let p = 0; p < n; p++) {
+            if (tSuit[o + p] === t.suit && tRank[o + p] === t.rank) held++;
+            if (tSuit[o + p] === t.suit2 && tRank[o + p] === t.rank2) held++;
+          }
+          if (held === 0) break;
+          if (held === 1 || winner !== t.owner) return -1;
+          carried = true;
+          now |= 1 << i;
+          break;
+        }
+        case 'turnedUp': {
+          if (tSuit[o] === t.suit) {
+            if (winner !== t.owner) return -1;
+            carried = true;
+            now |= 1 << i;
+            break;
+          }
+          let any = 0;
+          for (let s = 0; s < chairs; s++) any |= hand[s * 5 + t.suit]!;
+          if (any === 0) return -1;
+          break;
+        }
+        case 'deadDrop': {
+          let inTrick = false;
+          for (let p = 0; p < n; p++) if (tSuit[o + p] === t.suit && tRank[o + p] === t.rank) inTrick = true;
+          if (!inTrick) break;
+          if (tSuit[o] === t.suit) return -1;
+          now |= 1 << i;
+          break;
+        }
+        case 'splitShift': {
+          const j = shifts[0] === i ? shifts[1] : shifts[0];
+          if (j === undefined) break;
+          const a = won[t.owner]!;
+          const b = won[tasks[j]!.owner]!;
+          if (a - b > left || b - a > left) return -1;
+          if (left === 0) {
+            if (a !== b || a === 0) return -1;
+            now |= 1 << i;
+          }
+          break;
+        }
+        case 'rollCall': {
+          let idle = 0;
+          for (const s of inPlay) if (won[s] === 0) idle++;
+          if (idle === 0) now |= 1 << i;
+          else if (idle > left) return -1;
+          break;
+        }
+        case 'hornOne':
+        case 'whistle':
+          // Judged below, once the letters of this trick are settled.
+          break;
         case 'letter':
         case 'handDelivery': {
           let inTrick = false;
@@ -143,6 +211,7 @@ export function solvePlay(state: HandState, budget: number, memo: Map<string, bo
           if (t.kind === 'letter') {
             if (winner !== t.owner) return -1;
             delivered |= 1 << i;
+            carried = true;
           } else if (wSuit !== t.suit || wRank !== t.rank) return -1;
           now |= 1 << i;
           break;
@@ -193,6 +262,22 @@ export function solvePlay(state: HandState, budget: number, memo: Map<string, bo
         if (t.mark >= 10 && here && letters.some((j) => tasks[j]!.mark >= 10 && tasks[j]!.mark < t.mark && (now & (1 << j)) === 0)) return -1;
       }
     }
+    for (let i = 0; i < tasks.length; i++) {
+      if (done & (1 << i)) continue;
+      const t = tasks[i]!;
+      const posted = (now & deliveryMask) === deliveryMask;
+      if (t.kind === 'whistle') {
+        if (posted) now |= 1 << i;
+        else if (trickNo + 1 >= t.value) return -1;
+      } else if (t.kind === 'hornOne') {
+        let inTrick = false;
+        for (let p = 0; p < n; p++) if (tSuit[o + p] === HORN && tRank[o + p] === 1) inTrick = true;
+        if (inTrick) {
+          if (wSuit !== HORN || wRank !== 1 || !carried) return -1;
+          now |= 1 << i;
+        } else if (posted) return -1;
+      }
+    }
     let rest = true;
     for (let i = 0; i < tasks.length; i++) if (!tasks[i]!.standing && (now & (1 << i)) === 0) rest = false;
     if (rest) return -2;
@@ -212,7 +297,10 @@ export function solvePlay(state: HandState, budget: number, memo: Map<string, bo
         for (let s = 0; s < chairs; s++) {
           if ((hand[s * 5 + u]! & b) === 0) continue;
           k += s;
-          for (let i = 0; i < tasks.length; i++) if (tasks[i]!.suit === u && tasks[i]!.rank === r + 1 && (done & (1 << i)) === 0) k += `t${i}`;
+          for (let i = 0; i < tasks.length; i++) {
+            const t = tasks[i]!;
+            if ((done & (1 << i)) === 0 && ((t.suit === u && t.rank === r + 1) || (t.suit2 === u && t.rank2 === r + 1))) k += `t${i}`;
+          }
         }
       }
     }
@@ -266,7 +354,12 @@ export function solvePlay(state: HandState, budget: number, memo: Map<string, bo
       for (let s = 0; s < chairs; s++) if (s !== seat) others |= hand[s * 5 + u]!;
       for (let p = 0; p < pos; p++) if (tSuit[o + p] === u) others |= 1 << (tRank[o + p]! - 1);
       let named = 0;
-      for (let i = 0; i < tasks.length; i++) if (tasks[i]!.suit === u && (done & (1 << i)) === 0) named |= 1 << (tasks[i]!.rank - 1);
+      for (let i = 0; i < tasks.length; i++) {
+        const t = tasks[i]!;
+        if (done & (1 << i)) continue;
+        if (t.suit === u && t.rank > 0) named |= 1 << (t.rank - 1);
+        if (t.suit2 === u) named |= 1 << (t.rank2 - 1);
+      }
       let prev = -1;
       for (let r = 8; r >= 0; r--) {
         const b = 1 << r;
