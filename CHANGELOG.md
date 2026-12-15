@@ -11,6 +11,15 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The browser tests run on Firefox and on Safari's engine too.** Every
+  Playwright spec ran on Chromium alone, and the people who play are mostly
+  on iPhones and iPads. `playwright.config.ts` gains `firefox`, `webkit`
+  (desktop Safari) and `mobile-safari` (iPhone 13 metrics on WebKit, running
+  `e2e/mobile.spec.ts`), and CI runs one e2e job per engine so a Safari-only
+  failure is named as one. The nightly flake census stays on Chromium.
+  WebKit on a Linux runner is Safari's engine, not Safari on a phone:
+  `docs/TESTING.md` still asks for reports from real devices.
+
 - **The tests' coverage budgets take effect.** 4.4.2 made every fixed test
   budget four times as long under coverage, and the coverage job on main
   still failed on the same test at the same 60 s: `budget()` looked for

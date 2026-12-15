@@ -366,14 +366,27 @@ jobs:
             core.setFailed('The bench gate did not pass; see the tracking issue.');
 
   e2e:
-    # Playwright browser smoke. Separate job so an e2e flake doesn't gate the
-    # unit suite. A test that passes only on a retry fails the run
-    # (failOnFlakyTests); e2e-repeat.yml measures the flake rate nightly. Two projects, both on Chromium: desktop, and `mobile` (iPhone
-    # 13 metrics; e2e/mobile.spec.ts). Chromium only — the UI is browser-agnostic enough that one
-    # engine is sufficient signal.
+    # Playwright browser smoke, one job per engine: Chromium, Firefox and
+    # WebKit (Safari's engine), each with the desktop specs, and the phone
+    # layout (iPhone 13 metrics; e2e/mobile.spec.ts) on Chromium and WebKit.
+    # Separate jobs so an e2e flake doesn't gate the unit suite and a
+    # Safari-only failure is named as one. A test that passes only on a retry
+    # fails the run (failOnFlakyTests); e2e-repeat.yml measures the flake rate
+    # nightly (on Chromium).
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: chromium
+            projects: --project=chromium --project=mobile
+          - engine: firefox
+            projects: --project=firefox
+          - engine: webkit
+            projects: --project=webkit --project=mobile-safari
+    name: e2e (${{ matrix.engine }})
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -382,7 +395,7 @@ jobs:
           cache: npm
       - run: npm ci
       # @playwright/test is pinned exactly in package.json, so the installed
-      # version is the cache key: a bump downloads a matching Chromium once.
+      # version is the cache key: a bump downloads a matching browser once.
       - name: Playwright version
         id: pw
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
@@ -391,22 +404,22 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
-      - name: Install Playwright Chromium + system deps
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.engine }}
+      - name: Install the browser + system deps
         if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - name: Install Playwright system deps (browsers cached)
+        run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Install system deps (browser cached)
         if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: npx playwright install-deps ${{ matrix.engine }}
       - name: Build production bundle
         run: npm run ui:build
       - name: Run Playwright smoke
-        run: npm run test:e2e
+        run: npm run test:e2e -- ${{ matrix.projects }}
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.engine }}
           path: |
             playwright-report/
             test-results/

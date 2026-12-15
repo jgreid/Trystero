@@ -27,6 +27,13 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: 'on-first-retry',
   },
+  // Three engines (5.0 plan, 4.6 "solid ground"). The desktop specs run on
+  // each; e2e/mobile.spec.ts runs at iPhone 13 metrics on Chromium and on
+  // WebKit, which is as near to iPhone Safari as a Linux runner gets (the same
+  // engine, not the same browser: docs/TESTING.md still asks for a real phone).
+  // CI runs one job per engine (`--project`), so a Safari-only failure is named
+  // as one. Locally `npm run test:e2e` runs them all; `-- --project=chromium
+  // --project=mobile` is the quick pass.
   projects: [
     {
       name: 'chromium',
@@ -35,9 +42,25 @@ export default defineConfig({
     },
     {
       // Phone layout (V3_HARDENING_PLAN E1): iPhone 13 metrics, touch and a
-      // mobile UA, on Chromium — the one engine CI installs.
+      // mobile UA, on Chromium.
       name: 'mobile',
       use: { ...devices['iPhone 13'], browserName: 'chromium' },
+      testMatch: /mobile\.spec\.ts/,
+    },
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
+      testIgnore: /mobile\.spec\.ts/,
+    },
+    {
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'] },
+      testIgnore: /mobile\.spec\.ts/,
+    },
+    {
+      // The same phone on its own engine.
+      name: 'mobile-safari',
+      use: { ...devices['iPhone 13'] },
       testMatch: /mobile\.spec\.ts/,
     },
   ],
