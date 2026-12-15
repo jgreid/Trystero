@@ -1,4 +1,4 @@
-// Settings modal — Rules / Game / Bots / Visual / Network tabs.
+// Settings modal — Rules / Game / Bots / Visual / Network / Progress tabs.
 //
 // This file is the orchestrator: header chrome, tab state, action dispatch.
 // Each tab lives under `./SettingsModal/` as its own file so a tab can be
@@ -32,8 +32,13 @@ const NetworkTab = lazy(() =>
   import('./SettingsModal/NetworkTab.js').then((m) => ({ default: m.NetworkTab })),
 );
 
-type Tab = 'rules' | 'game' | 'bots' | 'visual' | 'network';
-const TABS: readonly Tab[] = ['rules', 'game', 'bots', 'visual', 'network'];
+// Saving and restoring progress (data/backup.ts): lazy for the same reason.
+const ProgressTab = lazy(() =>
+  import('./SettingsModal/ProgressTab.js').then((m) => ({ default: m.ProgressTab })),
+);
+
+type Tab = 'rules' | 'game' | 'bots' | 'visual' | 'network' | 'progress';
+const TABS: readonly Tab[] = ['rules', 'game', 'bots', 'visual', 'network', 'progress'];
 
 interface SettingsModalProps {
   readonly settings: SettingsSnapshot;
@@ -244,6 +249,11 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
                 onChangeRemoteRole={setRemoteRole}
                 onChangeRemoteRoom={setRemoteRoom}
               />
+            </Suspense>
+          )}
+          {tab === 'progress' && (
+            <Suspense fallback={null}>
+              <ProgressTab />
             </Suspense>
           )}
         </div>

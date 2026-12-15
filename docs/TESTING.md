@@ -110,10 +110,11 @@ number.
 | 7 | Hearts, **Show speech bubbles** on (Settings → Bots). | Bot lines fire on plays, the pass and the Q♠. |
 | 8 | Keyboard only: Tab to the hand, Enter or Space to play; a screen reader on if you have one; Settings → Visual → reduced motion. | A whole hand is playable without a mouse; tricks are announced; nothing animates with reduced motion on. |
 | 9 | On a phone, portrait and sideways. | No sideways scrolling anywhere; held sideways the whole table is one screen (the header's buttons beside the goal line, the hand in one row) and nothing scrolls; the fan stays in reach; one tap plays a card and a quick second tap never zooms the page. |
+| 10 | Mid-match: Settings → Progress → **Save a file** (or **Copy a code**). Then open the site in a private window or on another device, start any game, and in Settings → Progress **Choose a file** (or paste the code and **Read the code**) → **Restore it**. | The page says what the save holds, reloads, and the first device's match, settings and records are there. On an iPhone, say where the saved file went and whether you could find it again. |
 
-| Date | Build | Device / browser | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Notes |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| _(pending)_ | | | | | | | | | | | | |
+| Date | Build | Device / browser | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| _(pending)_ | | | | | | | | | | | | | |
 
 ## The remote script (four devices, about 30 minutes)
 

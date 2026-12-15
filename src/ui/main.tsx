@@ -42,6 +42,11 @@ if (saved?.theme === 'light') document.documentElement.classList.add('theme-ligh
 if (saved?.reducedMotion) document.documentElement.classList.add('reduce-motion');
 if (saved?.look) document.documentElement.dataset.look = saved.look;
 
+// Ask the browser to keep what the player has earned (data/backup.ts): silent
+// where the browser decides by itself, left to Settings → Progress in Firefox.
+// Off the first-paint path: the main chunk has no room to spare.
+void import('./data/backup.js').then((m) => m.askToKeepQuietly()).catch(() => undefined);
+
 const rootEl = document.getElementById('root');
 if (!rootEl) throw new Error('#root not found');
 

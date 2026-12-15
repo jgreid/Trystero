@@ -11,6 +11,23 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Progress can be saved and restored.** Everything a player has earned
+  lived in one browser's localStorage, under a dozen keys: a new phone, a
+  cleared browser or Safari's seven-day eviction lost the lot. Settings →
+  Progress (a lazy tab) saves those keys as a file or as a code to paste
+  (deflated where the browser can, base64url), reads either back, says what
+  the save holds, and on **Restore it** replaces this browser's progress and
+  reloads. Per-room player ids are left out: a seat is not progress, and a
+  pasted id would hand a friend the seat. The save is written again as the
+  page leaves, because a bot's next card would otherwise save the old match
+  back over it (found by the browser test). The app also asks the browser
+  to keep its storage (`navigator.storage.persist`): silently where the
+  browser decides by itself, behind a button in Firefox, which asks the
+  player. `src/ui/data/backup.ts`; `tests/ui/backup.test.tsx` (what a backup
+  carries and never carries, file and code round trips, refusals, the tab's
+  flow) and `e2e/persistence.spec.ts` (a file saved mid-match restores the
+  match in a browser that has never seen the site).
+
 - **The rules text left `GameDef`.** Every game's rules in prose (21 KB, read
   by one page of one dialog) rode in the def, so it was bundled into the
   first paint and into both workers. It is now `src/games/rulesText.ts`,

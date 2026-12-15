@@ -489,7 +489,10 @@ state, and the accessibility and theming conventions. In short:
 - **Watching the bots** (no human seat): pause and step, runs of 10 to 1,000
   hands with a summary, and the Strategist's top candidates as it thinks.
 - **Persistence:** settings and a match in progress survive a reload
-  (`trystero:v1` in localStorage).
+  (`trystero:v1` in localStorage). Settings → Progress saves everything the
+  browser holds (records, daily results and streaks too) as a file or a code
+  to paste, restores it here or on another device, and asks the browser not
+  to clear it (`src/ui/data/backup.ts`).
 - **Accessibility:** every dialog traps focus and closes on Esc, the hand is
   keyboard playable, trick winners are announced, and text meets WCAG AA in
   both themes (an axe e2e pass).
