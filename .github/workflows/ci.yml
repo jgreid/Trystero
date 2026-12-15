@@ -373,20 +373,34 @@ jobs:
     # Safari-only failure is named as one. A test that passes only on a retry
     # fails the run (failOnFlakyTests); e2e-repeat.yml measures the flake rate
     # nightly (on Chromium).
+    #
+    # WebKit runs in Playwright's own container image: its system libraries
+    # are 190 MB of apt packages, which took twenty minutes to fetch on the
+    # first run here and would be fetched again on every run (a browser cache
+    # holds the browser, not the packages). The image tag is the pinned
+    # @playwright/test version; the first step fails if the two part ways.
+    # Chromium and Firefox install in seconds and stay on the runner, where
+    # the layout specs' sizes were measured.
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: ${{ matrix.minutes }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - engine: chromium
             projects: --project=chromium --project=mobile
+            minutes: 20
           - engine: firefox
             projects: --project=firefox
+            minutes: 20
           - engine: webkit
             projects: --project=webkit --project=mobile-safari
+            container: mcr.microsoft.com/playwright:v1.63.0-noble
+            # WebKit on Linux runs the bot-heavy specs several times slower than Chromium.
+            minutes: 45
     name: e2e (${{ matrix.engine }})
+    container: ${{ matrix.container }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -399,17 +413,28 @@ jobs:
       - name: Playwright version
         id: pw
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: The container image matches the pinned Playwright
+        if: matrix.container
+        env:
+          IMAGE: ${{ matrix.container }}
+          VERSION: ${{ steps.pw.outputs.version }}
+        run: |
+          case "$IMAGE" in
+            *":v$VERSION-"*) ;;
+            *) echo "::error::$IMAGE is not the image for @playwright/test $VERSION: change matrix.container in ci.yml"; exit 1 ;;
+          esac
       - name: Cache Playwright browsers
+        if: ${{ !matrix.container }}
         id: pw-cache
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.engine }}
       - name: Install the browser + system deps
-        if: steps.pw-cache.outputs.cache-hit != 'true'
+        if: ${{ !matrix.container && steps.pw-cache.outputs.cache-hit != 'true' }}
         run: npx playwright install --with-deps ${{ matrix.engine }}
       - name: Install system deps (browser cached)
-        if: steps.pw-cache.outputs.cache-hit == 'true'
+        if: ${{ !matrix.container && steps.pw-cache.outputs.cache-hit == 'true' }}
         run: npx playwright install-deps ${{ matrix.engine }}
       - name: Build production bundle
         run: npm run ui:build
