@@ -9,7 +9,7 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 4.4.1 — 2026-12-15
 
 Three things the 4.4.0 play-through listed as left, done after the tag.
 
