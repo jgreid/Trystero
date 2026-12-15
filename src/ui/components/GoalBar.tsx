@@ -31,6 +31,8 @@ export function GoalBar({ line, trick, compact = false, won, tricks = 0, sides =
   // Where the sentence already gives the count ("bid 4 · have 2") the graphic does not repeat it.
   const said = progress !== null && new RegExp(`\\bha(ve|s) ${progress.have}\\b`).test(title);
   const details = line.details.filter((d) => !TRUMP_FACT.test(d));
+  // A count of orders met is the pips' own figure: a phone, short of width, lets the pips say it alone.
+  const cut = title.endsWith(' met') ? title.lastIndexOf(' · ') : -1;
   return (
     <div
       className="t-goal-bar mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md px-4 py-2.5"
@@ -44,7 +46,7 @@ export function GoalBar({ line, trick, compact = false, won, tricks = 0, sides =
       <div className="t-goal-main min-w-[8rem] flex-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="m-0 text-base font-semibold leading-tight sm:text-xl" style={{ color: 'var(--t-text)' }}>
-            {title}
+            {cut < 0 ? title : <>{title.slice(0, cut)}<span className="t-hide-phone">{title.slice(cut)}</span></>}
           </h2>
           {progress !== null && progress.need > 0 && (
             sides && won && tricks >= progress.need ? (
