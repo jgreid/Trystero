@@ -1,0 +1,18 @@
+# Secret scanning (gitleaks). CI runs it over the whole history on every pull
+# request and push (ci.yml, the `screen` job); .pre-commit-config.yaml runs it
+# on a commit before it leaves your machine. SECURITY.md says what to do when
+# it finds something.
+#
+#   gitleaks git --redact .        # every commit
+#   gitleaks dir --redact .        # the working tree
+
+title = "Trystero"
+
+[extend]
+# Every built-in rule; this file only adds what is known to be harmless.
+useDefault = true
+
+[[allowlists]]
+description = "RFC 6455's sample Sec-WebSocket-Key (\"the sample nonce\"), in the runbook's curl checks"
+regexTarget = "match"
+regexes = ['''dGhlIHNhbXBsZSBub25jZQ==''']

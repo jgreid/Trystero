@@ -18,15 +18,28 @@ The Apache-2.0 licence text is at <https://www.apache.org/licenses/LICENSE-2.0>.
 
 ## Fonts
 
-Cormorant Garamond, Outfit and JetBrains Mono are loaded from Google Fonts at
-run time and are not stored in this repository. Each is under the SIL Open
-Font License 1.1.
+No font file is stored in this repository. The app asks Google Fonts for these
+families at run time (`index.html`; the looks' stylesheets under
+`src/ui/styles/`), each under the SIL Open Font License 1.1:
 
-## Art
+- Cormorant Garamond, Outfit and JetBrains Mono (every look);
+- Elsie Swash Caps and Josefin Sans;
+- Architects Daughter, Barlow Semi Condensed, Big Shoulders Display, Jost and
+  Zen Kaku Gothic New.
+
+A font named in a stylesheet and not listed here (Futura, Century Gothic,
+Helvetica Neue, Arial Narrow) is used only if the player's own device has it.
+
+## Art and sound
 
 The playing cards are drawn in CSS with Unicode suit symbols; the post-horn
 icon (`public/icon.svg`, `src/ui/components/PostHorn.tsx`) was drawn for this
-project. There are no third-party images or sounds in the repository.
+project, and `public/icon-192.png`, `public/icon-512.png` and
+`public/apple-touch-icon.png` are that drawing at three sizes. The Rook
+card faces and the looks' ornaments are drawn in code for this project. The two sounds (`src/ui/data/tick.ts`) are synthesised in the
+browser. There are no third-party images, recordings or font files in the
+repository, and `npm run provenance:check` fails if a file of that kind is
+added without being named here.
 
 ## Games and rules
 
@@ -49,12 +62,26 @@ checked against are listed on that game's Rules tab
   [parlettgames.uk](https://parlettgames.uk/oricards/ninety9.html)).
 - **Sloppy Seconds** follows the rules contributed to pagat.com's invented
   games by Peter Schell.
+- **The Muted Horn** was written for Trystero in 2026: its pack, orders, lots
+  and every word of its text are original. It belongs to the family of
+  co-operative trick-taking games that The Crew (Thomas Sing; KOSMOS, 2019)
+  made well known, and takes nothing from that game but the idea of the
+  genre: no missions, text, names or artwork. Trystero is not affiliated with
+  its designer or publisher.
 - **Contract Bridge**: the bidding notes cite the ACBL's Standard American
   Yellow Card and other public references; Trystero is not affiliated with the
   ACBL.
 
 ## Names
 
-"Trystero", the muted post horn and the bots' names are a nod to the novels of
-Thomas Pynchon. This project has no connection with the author or his
-publishers, nor with the unrelated `trystero` WebRTC library.
+"Trystero", the muted post horn, "Lot 49" and the bots' names
+(`src/bots/regulars.ts`) are a nod to the novels of Thomas Pynchon. Only
+names are borrowed; no passage of the novels is reproduced. This project has
+no connection with the author or his publishers, nor with the unrelated
+`trystero` WebRTC library.
+
+## If something here is yours
+
+If you hold rights in anything in this repository and think it is used
+wrongly, or would like a credit corrected, please open an issue on the repository: it will be
+fixed or taken out promptly.

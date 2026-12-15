@@ -9,6 +9,36 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+- **Secret and provenance screening, now that the repository is public.**
+  Asked for: "implement whatever secret and copyright screening are best
+  practices".
+  - **Secrets.** A `screen` job in CI runs gitleaks over every commit on every
+    branch and tag, on each pull request and push (`.gitleaks.toml`; built at
+    a pinned version from the Go module proxy and cached, so no third-party
+    action runs). The whole history, all branches and every pull request's
+    head were scanned before it went in: 399 commits with a diff, no secret
+    (the two matches were RFC 6455's sample WebSocket key in the runbook,
+    now allowlisted). `.pre-commit-config.yaml` offers the same scan before a
+    commit; `SECURITY.md` lists what guards the repository and what to do,
+    in order, if a secret is ever committed.
+  - **Licences and credits.** `npm run provenance:check`
+    (`bin/check-provenance.ts`, part of `npm run check` and of the `screen`
+    job) reads both lockfiles and fails on a dependency whose licence we
+    cannot ship (shipped code must be permissive; a build tool may also be
+    MPL or LGPL), on a shipped package, image, sound or font file that
+    `THIRD_PARTY_NOTICES.md` does not name, and on a Google Fonts family it
+    does not credit. Its first run found the notices three looks behind:
+    seven of the ten web fonts were not credited.
+  - **Notices.** `THIRD_PARTY_NOTICES.md` now lists all ten fonts, the icon
+    files and the synthesised sounds, says what The Muted Horn does and does
+    not owe to The Crew, that only names are borrowed from Pynchon, and whom
+    to tell if something here is yours. `CONTRIBUTING.md` says what a new
+    game, asset or dependency owes it.
+  - Tests: `tests/checkProvenance.test.ts` (the licence rules, SPDX `OR` /
+    `AND`, uncredited assets and fonts, and this repository's own lockfiles).
+
 ## 4.4.0 — 2026-12-14
 
 Three new games and a table drawn around the cards. Rook (Kentucky Discard),
