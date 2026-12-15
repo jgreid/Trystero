@@ -35,11 +35,10 @@ describe('dispatchLot', () => {
     }
   });
 
-  it('walks every lot in seven weeks, Lost property (44) apart, which Lot 49 stands in for', () => {
+  it('walks all forty-nine lots in seven weeks', () => {
     const seen = new Set<number>();
     for (let d = 0; d < 49; d++) seen.add(dispatchLot(addDays(MONDAY, d)));
-    expect(seen.has(44)).toBe(false);
-    expect(seen.size).toBe(48);
+    expect(seen.size).toBe(49);
     // The same lots come round again seven weeks on.
     expect(dispatchLot(addDays(MONDAY, 49))).toBe(dispatchLot(MONDAY));
   });

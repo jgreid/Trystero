@@ -26,7 +26,7 @@ export function orderMeaning(task: Task): string {
     case 'tail':
       return 'Win the last trick. The hand is played to the last card.';
     case 'quietHorns':
-      return 'A rule for the night: no trick may be won by a Horn.';
+      return 'A rule for the night: nobody may play a Horn (a Horn always takes its trick). Finish before someone has nothing else left.';
     case 'noRepeat':
       return 'A rule for the night: nobody may win two tricks in a row.';
     default:
@@ -69,7 +69,7 @@ export function failureWords(hand: HandState, names: readonly string[]): string 
     case 'tail':
       return `${who} had to win the last trick, and ${taker} did`;
     case 'quietHorns':
-      return `${taker} won a trick with a Horn`;
+      return `${taker} played a Horn`;
     case 'noRepeat':
       return `${taker} won two tricks running`;
     default:

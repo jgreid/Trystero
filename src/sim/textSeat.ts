@@ -234,7 +234,7 @@ export function taskText(task: Task): string {
     case 'tail':
       return 'the tail (win the last trick)';
     case 'quietHorns':
-      return 'quiet Horns (no Horn may win a trick)';
+      return 'quiet Horns (nobody may play a Horn)';
     case 'noRepeat':
       return 'shaken off (nobody wins two tricks in a row)';
     default:

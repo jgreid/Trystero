@@ -15,7 +15,11 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   The dead letter (three players) is shown at the briefing and in the score
   column, not on the felt. The guided hand is lot 1, which is often one trick.
 - **The Muted Horn: tuning.** Measured with bots only (lab/muted-horn.md);
-  people at the table are the next measurement. Three players is the easy
+  people at the table are the next measurement. The lots were tuned against
+  the bots of 4.4.0; the search clears about nine points more since, so the
+  recorded rates by lot are low. Two orders ask almost nothing (the first
+  trick, Horn I must win a trick) and Lost property still deals 8 hands in
+  100 that cannot be cleared: proposals are with Jeff, nothing retuned yet. Three players is the easy
   size (80 % of circuits 1 to 3, seven in ten through circuit 6). Circuit 5
   clears more than circuit 4, because its lots thin the postcards and the
   bots lose less to that than people will. Lost property, The estate and
@@ -27,9 +31,10 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   first deal is dealt unvetted, so extend the record before then
   (`bench/horn-daily.ts`, never the days already played). No friends board
   yet (the Bridge board's is scored in IMPs). The picks were vetted by bot
-  tables, not by a solver: a deal the bots clear two times in eight on a
-  Sunday may still be one no line clears with these partners. Lost property
-  (44) is left out until its dead deals are fixed.
+  tables: a deal the bots clear two times in eight on a
+  Sunday is a deal with a clearing line, and may still be one these partners
+  rarely find. The record was played by the bots as they were on 2026-12-15
+  (Lost property's fifteen dates by the review's stronger ones).
 - **The Muted Horn: orders not built.** The proposal's sealed order (claimed
   before the hands are looked at) and a letter whose card is turned up only
   when its suit is first led. Lots 30, 33 and 44 deal letters to couriers unseen

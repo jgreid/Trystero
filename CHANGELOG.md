@@ -21,9 +21,7 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   was lost and deals the same cards again; the other hands stay hidden until
   the day is settled, when the whole hand is shown. The week has a shape: the
   weekday picks the circuit (Monday the first, Sunday the seventh) and the
-  week picks the lot in it, so seven weeks walk the campaign. Lost property
-  (44) is not dealt (three deals in ten of it cannot be cleared); Lot 49
-  stands in. A hand in progress survives a reload and a failed try is counted
+  week picks the lot in it, so seven weeks walk all forty-nine lots. A hand in progress survives a reload and a failed try is counted
   the moment it fails, so neither a peek nor a reload is a free try. The
   result card has the streak (days played, the Bridge board's rule), a share
   line that names the lot and the tries and no card, and an unscored replay.
@@ -35,8 +33,10 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   (6 of 8 on a Monday down to 2 of 8 on a Sunday); the record (`PICKS` in
   `src/ui/data/hornDaily.ts`, 736 days to 2028-12-18) is read, never worked
   out on the page, so a change to the bots cannot change a day's deal. On the
-  picked deals the bots cleared 4,211 of 5,888 plays (72 %); every date met
-  its weekday's ask, 515 of 736 with its first deal. Both daily pages now sit
+  picked deals the bots cleared 4,232 of 5,888 plays (72 %); every date met
+  its weekday's ask, 515 of 736 with its first deal. `--verify` then solves
+  each pick with the hands open (the review's solver): 735 have a clearing
+  line and one was not settled inside the budget (a deal the bots cleared). Both daily pages now sit
   behind one small lazy door (`DailyRoute`), which with two redundant spans
   cut from the home screen's footer pays for the new link in the main chunk
   (74.69 KB before, 74.61 after, budget 74.7). Tests:
@@ -44,6 +44,36 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   the recorded pick, the words, the share line, the streak's days) and
   `e2e/hornDaily.spec.ts` (the home link, an order surviving a reload, a
   failed try counted, a settled day's result and replay).
+- **The Muted Horn, reviewed from the other side of the table.** Asked for: "a
+  focused adversarial review ... validate that the play balance is good and
+  the bot performance is at least comparable to a capable human". The
+  measurements are in `lab/muted-horn.md` ("The review"); what changed:
+  - **Lost property could not be cleared on three deals in ten.** The lot
+    deals its letters blind and leaves one courier free, who must take the lie
+    low; when that was the Postmaster the hand was lost at the deal, since
+    Horn IV takes the trick it is played in. The blind deal starts at the
+    Postmaster when a lie low is on the table (`dealOrders`): 29 impossible
+    deals in 100 become 8 (`tests/mutedHornSolver.test.ts`).
+  - **The search bots ask whether a hand can still be cleared, not only
+    whether their rules clear it.** The Forecaster and the Strategist play
+    each choice out on sampled deals with the orders' rules in every chair;
+    those rules, shown all four hands, clear three deals in four of those that
+    can be cleared. A play-out that fails now asks an open-hands solver
+    (`src/bots/mutedHornSolver.ts`) if any line is left, and a card that keeps
+    one scores half a clear. A table of Forecasters clears 67.4 % of 1,920
+    deals against 58.2 % on the same deals (+9.2 ± 2.3). A hand takes about
+    half a second of thought where it took a fifth.
+  - **Quiet Horns says what it means.** "No trick may be won by a Horn" left
+    the reader to work out that a Horn always takes its trick, so nobody may
+    play one, and that the lot is cleared by finishing before somebody must.
+    The rules, the order card and the line that explains a loss say so.
+  - **A ceiling for every lot.** `bench/muted-horn-ceiling.ts` solves each deal
+    with the hands open: the share with a clearing line, the deals with none,
+    and (`--blunders`) the move after which a bot table had none left. 99 % of
+    deals at three, four and five players have a line.
+  - The solver keeps its own copy of the orders' rules, on bit masks;
+    `tests/mutedHornSolver.test.ts` replays its lines on the engine and checks
+    its verdicts against an exhaustive search on the engine's reducer.
 
 - **The coverage job's floor for the game definitions is met again.** With
   its timeout fixed in 4.4.1 the job ran to the end and failed on what the

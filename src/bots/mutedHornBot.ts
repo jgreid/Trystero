@@ -10,8 +10,9 @@
 //   - the SEARCH (`searchCard`, `searchClaim`): deal the unseen cards a number
 //     of ways that fit what is known (modules/determinize.ts reads the
 //     postcards), play each choice out with the rules in every chair, and
-//     keep the choice that clears the lot most often. The Forecaster and the
-//     Strategist play these.
+//     keep the choice that clears the lot most often. A play-out that fails
+//     is asked whether the deal could still be cleared by anyone
+//     (mutedHornSolver.ts). The Forecaster and the Strategist play these.
 //
 // The play-outs put the same rules in every chair, so a search bot plans for
 // partners who play as it would. Seated beside a partner who does not (a
@@ -27,6 +28,7 @@ import { applyMove } from '../core/engine.js';
 import { determinize } from '../modules/determinize.js';
 import { SMALL_CHANGE_RANK, isHorn, tricksBySeat, tricksLeft } from '../modules/mutedHorn.js';
 import { simulateToScoring, type Policies } from '../modules/simulator.js';
+import { OutOfBudget, solvePlay } from './mutedHornSolver.js';
 import type { BotContext } from './types.js';
 
 // ─── What a courier can see ─────────────────────────────────────────────────
@@ -476,6 +478,31 @@ export function ordersPolicies(def: GameDef): Policies {
 /** A choice is kept over the rules' own only when it clears the lot this much more often. */
 const MARGIN = 0.02;
 
+/**
+ * A play-out that fails says the RULES could not clear the lot from here, not
+ * that nobody could: the rules are a plain player, and given every hand face
+ * up they still clear only three deals in four of those that can be cleared
+ * (lab/muted-horn.md). So a failed play-out is asked a second question: with
+ * these hands, is there any line left at all (mutedHornSolver.ts)? A card
+ * that keeps one is worth this share of a clear; a card that leaves none is
+ * worth what its play-out scored. The solver stops at `SOLVER_NODES` (a
+ * position it cannot settle in that is scored by its play-out alone), which
+ * keeps a choice to a fraction of a second.
+ */
+const SOLVER_SHARE = 0.5;
+const SOLVER_NODES = 4000;
+
+/** 1 when the position still has a clearing line with every hand open, 0 when it has none, null when the solver could not say. */
+function stillOpen(after: HandState, memo: Map<string, boolean>): number | null {
+  if (after.phase.kind !== 'playing') return null;
+  try {
+    return solvePlay(after, SOLVER_NODES, memo).clears ? 1 : 0;
+  } catch (e) {
+    if (e instanceof OutOfBudget) return null;
+    throw e;
+  }
+}
+
 function worldsFor(ctx: BotContext, n: number): HandState[] {
   const out: HandState[] = [];
   for (let i = 0; i < n; i++) {
@@ -495,19 +522,24 @@ function reward(def: GameDef, end: HandState, seat: SeatIndex): number {
 /** The best of `options` over `worlds`, keeping `preferred` unless another beats it by the margin. */
 function bestOf<T>(ctx: BotContext, worlds: readonly HandState[], options: readonly T[], preferred: number, apply: (world: HandState, option: T) => HandState): T {
   const policies = ordersPolicies(ctx.def);
-  const mean = options.map((option) => {
-    let sum = 0;
-    let n = 0;
-    for (const w of worlds) {
+  const sum = options.map(() => 0);
+  const n = options.map(() => 0);
+  for (const w of worlds) {
+    // What the solver proves of one deal holds for every choice tried on it.
+    const memo = new Map<string, boolean>();
+    options.forEach((option, i) => {
       try {
-        sum += reward(ctx.def, simulateToScoring(ctx.def, apply(w, option), policies), ctx.seat);
-        n++;
+        const after = apply(w, option);
+        const played = reward(ctx.def, simulateToScoring(ctx.def, after, policies), ctx.seat);
+        const open = played < 1 ? stillOpen(after, memo) : null;
+        sum[i]! += open === null ? played : SOLVER_SHARE * open + (1 - SOLVER_SHARE) * played;
+        n[i]!++;
       } catch {
         // A play-out the engine refused counts for nothing either way.
       }
-    }
-    return n > 0 ? sum / n : -1;
-  });
+    });
+  }
+  const mean = options.map((_, i) => (n[i]! > 0 ? sum[i]! / n[i]! : -1));
   let best = preferred;
   mean.forEach((m, i) => {
     if (m > mean[best]! + (best === preferred ? MARGIN : 0)) best = i;
