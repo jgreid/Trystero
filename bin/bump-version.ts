@@ -125,7 +125,24 @@ export function rewrite(location: VersionLocation, text: string, version: string
 }
 
 const UNRELEASED = /^## Unreleased[ \t]*$/m;
-const headingFor = (version: string): RegExp => new RegExp(`^## ${version.replace(/\./g, '\\.')}(?![\\d.])`, 'm');
+/**
+ * Is `version` written at `at` in `text` as a whole number, not as part of a longer one (4.4.2 in 14.4.21)?
+ * Done with string comparison: the version can come from the command line, and never becomes a pattern.
+ */
+const wholeAt = (text: string, version: string, at: number): boolean =>
+  !/[\d.]/.test(text.charAt(at - 1)) && !/[\d.]/.test(text.charAt(at + version.length));
+
+/** Does `text` state `version` as a whole number anywhere? */
+export function mentions(text: string, version: string): boolean {
+  for (let at = text.indexOf(version); at !== -1; at = text.indexOf(version, at + 1)) {
+    if (wholeAt(text, version, at)) return true;
+  }
+  return false;
+}
+
+/** Does the changelog head a section with `version` ("## 4.5.0 — 2026-12-20")? */
+const hasHeading = (changelog: string, version: string): boolean =>
+  changelog.split('\n').some((line) => line.startsWith(`## ${version}`) && wholeAt(line, version, 3));
 
 /** True when the changelog has entries waiting under "Unreleased". */
 export function hasUnreleased(changelog: string): boolean {
@@ -142,7 +159,7 @@ export function hasUnreleased(changelog: string): boolean {
  * version's heading is left alone (the bump is being run again).
  */
 export function releaseChangelog(changelog: string, version: string, date: string): string {
-  if (headingFor(version).test(changelog)) return changelog;
+  if (hasHeading(changelog, version)) return changelog;
   const m = UNRELEASED.exec(changelog);
   if (m === null) throw new Error(`CHANGELOG.md has no "## Unreleased" section to release as ${version}`);
   if (!hasUnreleased(changelog)) throw new Error(`CHANGELOG.md has nothing under "## Unreleased": ${version} would be an empty release`);
@@ -151,7 +168,7 @@ export function releaseChangelog(changelog: string, version: string, date: strin
 
 /** The changelog must head a section with the version: a release without its record is half a release. */
 export function changelogProblems(changelog: string, version: string): string[] {
-  return headingFor(version).test(changelog) ? [] : [`CHANGELOG.md has no "## ${version}" section`];
+  return hasHeading(changelog, version) ? [] : [`CHANGELOG.md has no "## ${version}" section`];
 }
 
 interface Files {
@@ -188,14 +205,13 @@ export function bumpAll(files: Files, version: string, date: string, dryRun = fa
 
 /** Lines of tracked files outside LOCATIONS and the history that still carry `old`. */
 export function strays(old: string, grepLines: readonly string[]): string[] {
-  const whole = new RegExp(`(?<![\\d.])${old.replace(/\./g, '\\.')}(?![\\d.])`);
   return grepLines.filter((line) => {
     const file = line.slice(0, line.indexOf(':'));
     if (HISTORY.test(file)) return false;
     // A lockfile's dependencies have versions of their own; its two entries are held by the check.
     if (file.endsWith('package-lock.json')) return false;
     // A listed file may still mention the old number in passing ("the bots of 4.4.0"): shown, for a person to judge.
-    return whole.test(line);
+    return mentions(line.slice(line.indexOf(':') + 1), old);
   });
 }
 
