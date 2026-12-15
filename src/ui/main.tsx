@@ -2,9 +2,10 @@
 // <StrictMode><ErrorBoundary><App/>.
 
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, type Root } from 'react-dom/client';
 import { App } from './App.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
+import { registerOffline, warmFonts } from './data/offline.js';
 import { loadState } from './data/persistence.js';
 import './styles/theme.css';
 
@@ -44,8 +45,23 @@ if (saved?.look) document.documentElement.dataset.look = saved.look;
 
 // Ask the browser to keep what the player has earned (data/backup.ts): silent
 // where the browser decides by itself, left to Settings → Progress in Firefox.
-// Off the first-paint path: the main chunk has no room to spare.
+// Off the first-paint path.
 void import('./data/backup.js').then((m) => m.askToKeepQuietly()).catch(() => undefined);
+
+// Solo play with no network: the service worker (sw.js, written by the build)
+// keeps the page and its files. Production builds only; a dev server has no
+// file list to keep. A new version waits until the player takes the update.
+if (import.meta.env.PROD) {
+  let prompt: Root | null = null;
+  window.addEventListener('load', () => {
+    void registerOffline('./sw.js', (apply) => {
+      void import('./components/UpdatePrompt.js').then(({ UpdatePrompt }) => {
+        prompt ??= createRoot(document.body.appendChild(document.createElement('div')));
+        prompt.render(<UpdatePrompt onUpdate={apply} />);
+      });
+    }).then((registered) => registered && warmFonts());
+  });
+}
 
 const rootEl = document.getElementById('root');
 if (!rootEl) throw new Error('#root not found');

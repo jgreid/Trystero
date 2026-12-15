@@ -82,7 +82,8 @@ describe('RemoteApp: server errors in words (E4)', () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });
     fireEvent.click(screen.getByRole('button', { name: 'reload' }));
-    expect(reload).toHaveBeenCalled();
+    // Through data/offline.ts `reloadToLatest` (a lazy import): with no service worker here, a plain reload.
+    await vi.waitFor(() => expect(reload).toHaveBeenCalled());
   });
 
   it('a full table offers "watch instead", which switches this tab to spectating', async () => {

@@ -111,10 +111,11 @@ number.
 | 8 | Keyboard only: Tab to the hand, Enter or Space to play; a screen reader on if you have one; Settings → Visual → reduced motion. | A whole hand is playable without a mouse; tricks are announced; nothing animates with reduced motion on. |
 | 9 | On a phone, portrait and sideways. | No sideways scrolling anywhere; held sideways the whole table is one screen (the header's buttons beside the goal line, the hand in one row) and nothing scrolls; the fan stays in reach; one tap plays a card and a quick second tap never zooms the page. |
 | 10 | Mid-match: Settings → Progress → **Save a file** (or **Copy a code**). Then open the site in a private window or on another device, start any game, and in Settings → Progress **Choose a file** (or paste the code and **Read the code**) → **Restore it**. | The page says what the save holds, reloads, and the first device's match, settings and records are there. On an iPhone, say where the saved file went and whether you could find it again. |
+| 11 | With the site open once, turn on airplane mode and reload the page (or open it from the Home Screen). Pick a game and play a hand. | The site opens, the type looks as it did, the bots play and the hand finishes. After a new version is deployed, an open page shows "A new version of Trystero is ready" with **Update**; taking it reloads into the same match. |
 
-| Date | Build | Device / browser | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | Notes |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| _(pending)_ | | | | | | | | | | | | | |
+| Date | Build | Device / browser | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| _(pending)_ | | | | | | | | | | | | | | |
 
 ## The remote script (four devices, about 30 minutes)
 

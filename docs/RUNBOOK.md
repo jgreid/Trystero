@@ -371,3 +371,11 @@ Object restores from its record on the next connection). Browsers running
 another wire version than the Worker are told to reload on their next
 handshake — so roll the UI and the Worker back together across a wire
 version change.
+
+A browser that has visited keeps the UI in a service worker (`sw.js`), so a
+deploy or a rollback reaches an open page as "A new version of Trystero is
+ready" with an **Update** button, not at once; a page left alone picks the
+new version up the next time every tab of the site has been closed. The
+reload a wire-version mismatch asks for takes the new version by itself.
+To check what a browser is running: Settings → Rules → **copy diagnostics**
+names the build.

@@ -1,6 +1,8 @@
 import { execSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { defineConfig } from 'vite';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -22,6 +24,43 @@ function gitSha(): string {
   }
 }
 
+// The service worker (src/ui/sw.js: solo play with no network). Once the
+// bundle is on disk, list it and write dist/sw.js as that file under one
+// line of data: the shell (the page, the manifest, the icons), every file
+// under assets/, and a version hashed over the names and the page itself.
+// Asset names carry their content hash and index.html names its entry chunks,
+// so any change to what ships changes the version, and with it the worker.
+function offlineWorker(): Plugin {
+  let outDir = 'dist';
+  return {
+    name: 'trystero-offline-worker',
+    apply: 'build',
+    configResolved(config) {
+      outDir = config.build.outDir;
+    },
+    closeBundle() {
+      let top: string[];
+      try {
+        top = readdirSync(outDir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name);
+      } catch {
+        return; // a build that wrote nothing (it failed before this hook)
+      }
+      if (!top.includes('index.html')) return;
+      const shell = ['./', ...top.filter((f) => f !== 'index.html' && f !== 'sw.js').sort()];
+      const assets = readdirSync(join(outDir, 'assets'))
+        .filter((f) => !f.endsWith('.map'))
+        .sort()
+        .map((f) => `assets/${f}`);
+      const hash = createHash('sha256').update(readFileSync(join(outDir, 'index.html')));
+      for (const f of [...shell, ...assets]) hash.update(f);
+      for (const f of shell.slice(1)) hash.update(readFileSync(join(outDir, f)));
+      const build = { version: `${pkg.version}-${hash.digest('hex').slice(0, 10)}`, shell, assets };
+      const source = readFileSync(new URL('./src/ui/sw.js', import.meta.url), 'utf8');
+      writeFileSync(join(outDir, 'sw.js'), `const BUILD = ${JSON.stringify(build)};\n${source}`);
+    },
+  };
+}
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
@@ -31,7 +70,7 @@ export default defineConfig({
   // projects): no PostCSS config, no autoprefixer — Tailwind's Lightning CSS
   // pipeline handles vendor prefixes. Theme + directives live in
   // src/ui/styles/theme.css (`@import 'tailwindcss'` + `@theme`).
-  plugins: [tailwindcss(), react()],
+  plugins: [tailwindcss(), react(), offlineWorker()],
   resolve: {
     // The engine ships ESM with `.js` import specifiers; let Vite resolve them
     // from `.ts` sources at dev time without a build step.

@@ -488,6 +488,10 @@ state, and the accessibility and theming conventions. In short:
   between two players' turns.
 - **Watching the bots** (no human seat): pause and step, runs of 10 to 1,000
   hands with a summary, and the Strategist's top candidates as it thinks.
+- **Offline:** after one visit the site opens and plays against the bots
+  with no network (a service worker keeps the bundle; `src/ui/sw.js`). A new
+  version waits behind a one-line "Update" prompt rather than reloading an
+  open table. Friends' tables and the daily friends boards need the network.
 - **Persistence:** settings and a match in progress survive a reload
   (`trystero:v1` in localStorage). Settings → Progress saves everything the
   browser holds (records, daily results and streaks too) as a file or a code

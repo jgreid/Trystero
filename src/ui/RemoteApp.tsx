@@ -379,7 +379,8 @@ function RemoteSession({
   });
 
   const onErrorAction = (copy: WireErrorCopy): void => {
-    if (copy.action === 'reload') window.location.reload();
+    // Not a plain reload: under the service worker that is the same out-of-date page again.
+    if (copy.action === 'reload') void import('./data/offline.js').then((m) => m.reloadToLatest());
     else if (copy.action === 'spectate' && onChangeSettings) {
       setError(null);
       onChangeSettings({ ...settings, remoteRole: 'spectator' });

@@ -11,6 +11,26 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Solo play works with no network, and an update waits to be taken.** The
+  site was a manifest with no service worker: on a train or a plane it did
+  not open, and after a deploy an open tab's lazy chunks were gone from the
+  server. The build now writes `sw.js` (`src/ui/sw.js` under one generated
+  line listing the bundle; `offlineWorker` in `vite.config.ts`, no new
+  dependency). It keeps the page, the icons and every file under `assets/`
+  (about 1 MB over the wire, fetched after the first paint; an update fetches
+  only the files whose hashed names changed) and caches the web fonts as
+  they are used. A new version does not take over an open page: a line at
+  the foot of the screen says "A new version of Trystero is ready. Your
+  match is kept." with **Update** and **Later** (`UpdatePrompt`), and the
+  page reloads once the player takes it; a tab back in view checks for a
+  new version at most once an hour (`src/ui/data/offline.ts`). Tables with
+  friends, the lobby, friends boards and feedback still need the network
+  and are not touched by the worker. `tests/ui/offline.test.tsx` (a first
+  install is not an update; offer, take, one reload; the hourly check);
+  `e2e/offline.spec.ts` (one visit, network off, reload: the site opens, a
+  game is dealt, a card is played, a dialog never opened before opens).
+  Every other Playwright spec blocks service workers.
+
 - **Progress can be saved and restored.** Everything a player has earned
   lived in one browser's localStorage, under a dozen keys: a new phone, a
   cleared browser or Safari's seven-day eviction lost the lot. Settings →
