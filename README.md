@@ -65,6 +65,8 @@ rules in Settings, and the Rules tab gives the game's history and sources.
   when they return.
 - **A daily Bridge board:** the same deal for everyone, scored against the
   field and against par, with a streak and private friends boards.
+- **A daily dispatch:** one lot of The Muted Horn a day, the same deal for
+  everyone, three tries at it; gentlest on Monday, hardest on Sunday.
 - **Tools for designing games:** the [Playtest Lab](#playtest-lab) measures
   skill, luck, seat advantage and how many decisions matter; the
   [Bot Arena](#bot-arena) says whether a bot change helped; the
@@ -277,7 +279,7 @@ src/
 │   └── transport/
 │       ├── WsServer.ts    — Node `ws` adapter for InProcessServer
 │       └── WsClient.ts    — Node `ws` client wrapping LocalClient
-└── ui/                  — Vite/React UI: the table, the daily Bridge board (`?daily`) and the playtest
+└── ui/                  — Vite/React UI: the table, the daily Bridge board (`?daily`), the daily dispatch (`?daily=horn`) and the playtest
                            feedback page (`?feedback`); its own map is src/ui/README.md
 
 worker/                  — the Cloudflare Workers deployment (see STAGE3_PROTOCOL.md)

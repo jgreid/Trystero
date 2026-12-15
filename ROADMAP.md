@@ -22,6 +22,14 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   Lot 49 clear about one deal in five. At five, The ledger is easy for its
   place (57 %). The marks and the card alone are not told apart by the bots;
   a search bot plans for partners who play its rules.
+- **The Muted Horn: the daily dispatch.** Its recorded picks
+  (`PICKS`, `src/ui/data/hornDaily.ts`) end on 2028-12-18; past that the day's
+  first deal is dealt unvetted, so extend the record before then
+  (`bench/horn-daily.ts`, never the days already played). No friends board
+  yet (the Bridge board's is scored in IMPs). The picks were vetted by bot
+  tables, not by a solver: a deal the bots clear two times in eight on a
+  Sunday may still be one no line clears with these partners. Lost property
+  (44) is left out until its dead deals are fixed.
 - **The Muted Horn: orders not built.** The proposal's sealed order (claimed
   before the hands are looked at) and a letter whose card is turned up only
   when its suit is first led. Lots 30, 33 and 44 deal letters to couriers unseen

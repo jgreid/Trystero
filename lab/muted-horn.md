@@ -127,3 +127,20 @@ the table: 6 % [5, 8] with a Forecaster as Postmaster, 4 % [3, 5] with a
 Tactician, 2 % [2, 3] with a Novice. So in a co-operative game the Novice
 plays the orders' rules, and the levels change the help, not the partners.
 How the search does beside a person, who plays neither way, is not measured.
+
+## The daily dispatch's deals
+
+The daily dispatch (`src/ui/data/hornDaily.ts`) deals one lot a date to
+everyone, at four, with three Forecasters beside the player. Tables of four
+Forecasters, eight plays a deal with different streams:
+
+| Deals | Cleared | Dates with no clear in eight |
+| --- | --- | --- |
+| The first deal of each of the first 49 dates (every lot but 44) | 210 of 392, 54 % | 8 of 49 |
+| The recorded pick of each of 736 dates (`bench/horn-daily.ts`) | 4,211 of 5,888, 72 % | 0 |
+
+A pick is the first of a date's ten deals cleared at least 6, 5, 4, 4, 3, 3,
+2 times in eight, Monday to Sunday; 515 dates kept their first deal and every
+date met its ask. The picks select for deals these bots clear, so the 72 % is
+not a clear rate for the lots; it says the day's deal is one a table can win.
+How often a person clears it with three Forecasters is not measured.

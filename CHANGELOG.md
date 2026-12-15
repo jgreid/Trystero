@@ -11,6 +11,40 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The daily dispatch: one lot of The Muted Horn a day** (`?daily=horn`,
+  "Today's Muted Horn lot" on the home screen, beside the Bridge board). The
+  same lot, cards and orders for everyone, at a table of four with three
+  Forecaster couriers. A co-operative hand has no score to set against a
+  field, so the day is scored like a crossword, by the tries it took: the
+  table has three at the same deal, and the result is "delivered at the first
+  (second, third) try" or "returned to sender". A failed try shows which order
+  was lost and deals the same cards again; the other hands stay hidden until
+  the day is settled, when the whole hand is shown. The week has a shape: the
+  weekday picks the circuit (Monday the first, Sunday the seventh) and the
+  week picks the lot in it, so seven weeks walk the campaign. Lost property
+  (44) is not dealt (three deals in ten of it cannot be cleared); Lot 49
+  stands in. A hand in progress survives a reload and a failed try is counted
+  the moment it fails, so neither a peek nor a reload is a free try. The
+  result card has the streak (days played, the Bridge board's rule), a share
+  line that names the lot and the tries and no card, and an unscored replay.
+  **Every day's deal was vetted.** Dealt blind, a deal is too often a dead
+  one: of the first 49 dates' first deals, a table of four Forecasters
+  cleared 8 in none of eight plays (210 of 392 plays cleared in all, 54 %).
+  `bench/horn-daily.ts` plays each date's deals in turn, eight times each,
+  and records the first that the table cleared often enough for its weekday
+  (6 of 8 on a Monday down to 2 of 8 on a Sunday); the record (`PICKS` in
+  `src/ui/data/hornDaily.ts`, 736 days to 2028-12-18) is read, never worked
+  out on the page, so a change to the bots cannot change a day's deal. On the
+  picked deals the bots cleared 4,211 of 5,888 plays (72 %); every date met
+  its weekday's ask, 515 of 736 with its first deal. Both daily pages now sit
+  behind one small lazy door (`DailyRoute`), which with two redundant spans
+  cut from the home screen's footer pays for the new link in the main chunk
+  (74.69 KB before, 74.61 after, budget 74.7). Tests:
+  `tests/ui/hornDaily.test.ts` (the weekday's circuit, the seven-week walk,
+  the recorded pick, the words, the share line, the streak's days) and
+  `e2e/hornDaily.spec.ts` (the home link, an order surviving a reload, a
+  failed try counted, a settled day's result and replay).
+
 - **The coverage job's floor for the game definitions is met again.** With
   its timeout fixed in 4.4.1 the job ran to the end and failed on what the
   timeout had hidden: branch coverage of `src/games/**` was 86.59 % against a
