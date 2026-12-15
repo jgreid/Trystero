@@ -1,8 +1,10 @@
 // The playtest feedback page (`?feedback`): reads what testers said about
 // their hands from the Worker (GET /admin/feedback, which needs ADMIN_TOKEN)
 // and shows it in aggregate: thumbs per game, per table make-up (which bots
-// were playing), and the notes, newest first. CSV download for a spreadsheet;
-// "clear" empties the store after a round of testing.
+// were playing), and the notes, newest first. "Copy summary" puts the whole
+// read on the clipboard as one page of text (feedbackDigest), to paste into a
+// message or a document; CSV download for a spreadsheet; "clear" empties the
+// store after a round of testing.
 //
 // For the person running the deployment, not for players: nothing links here.
 // The token is typed once per tab and kept in sessionStorage only. A lazy
@@ -11,7 +13,7 @@
 import { useState, type FormEvent } from 'react';
 import { GAMES } from '../games/index.js';
 import type { FeedbackEntry, FeedbackGroup, FeedbackSummary } from '../wire/feedback.js';
-import { tableOf } from '../wire/feedback.js';
+import { feedbackDigest, tableOf } from '../wire/feedback.js';
 import { effectiveLobbyUrl } from './data/buildConfig.js';
 import { normalizeLobbyBase } from './data/lobby.js';
 import { loadState } from './data/persistence.js';
@@ -42,6 +44,7 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
 
   const call = async (method: 'GET' | 'DELETE', query = ''): Promise<Response | null> => {
     const base = normalizeLobbyBase(lobby);
@@ -77,6 +80,17 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
     }
     const res = await call('GET');
     if (res !== null) setData((await res.json()) as Loaded);
+    setCopied('no');
+  };
+
+  const copySummary = async () => {
+    if (data === null) return;
+    try {
+      await navigator.clipboard.writeText(feedbackDigest(data.entries, { gameName }));
+      setCopied('yes');
+    } catch {
+      setCopied('failed');
+    }
   };
 
   const downloadCsv = async () => {
@@ -159,13 +173,19 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
                 </ul>
               )}
             </section>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => void copySummary()} disabled={busy} className="min-h-11 rounded-sm border px-4 text-xs font-semibold uppercase tracking-widest" style={{ borderColor: 'var(--t-gold)', color: 'var(--t-gold-bright)' }}>
+                copy summary
+              </button>
               <button type="button" onClick={() => void downloadCsv()} disabled={busy} className="min-h-11 rounded-sm border px-4 text-xs uppercase tracking-widest" style={{ borderColor: 'var(--t-gold)', color: 'var(--t-gold-bright)' }}>
                 download CSV
               </button>
               <button type="button" onClick={() => void clear()} disabled={busy} className="min-h-11 rounded-sm border px-4 text-xs uppercase tracking-widest" style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text-muted)' }}>
                 clear all
               </button>
+              <span role="status" className="text-sm" style={{ color: 'var(--t-text-muted)' }}>
+                {copied === 'yes' ? 'Copied: paste it anywhere.' : copied === 'failed' ? "The browser wouldn't copy. Download the CSV instead." : ''}
+              </span>
             </div>
           </>
         )}

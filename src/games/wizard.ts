@@ -1,5 +1,11 @@
-// Wizard (Ken Fisher, 1984), as published. 60-card deck (52 + 4 Wizards + 4
-// Jesters). Round one deals one card each, round two two, and so on until the
+// Maxwell's Demon: the rules of Wizard (Ken Fisher, 1984), as published, under
+// this table's own name. "Wizard" is its publisher's trademark, so since 4.5
+// the player reads "Maxwell's Demon" and the four cards that always win are
+// Demons (the sorting demon of the Nefastis Machine, The Crying of Lot 49).
+// The id, the 'wizard' suit on the wire and the names in the code are
+// unchanged, so saved matches, records and remote tables carry over.
+//
+// 60-card deck (52 + 4 Wizards + 4 Jesters). Round one deals one card each, round two two, and so on until the
 // pack is dealt out: fifteen rounds for four players. The top of the undealt
 // stock is turned for trump: a Jester means no trump, a Wizard lets the DEALER
 // choose the trump suit (after looking at their hand), and the last round,
@@ -74,8 +80,8 @@ const make = (n: SeatCount): GameDef => {
   return {
 
   id: 'wizard',
-  name: 'Wizard',
-  short: 'Wiz',
+  name: 'Maxwell’s Demon',
+  short: 'Demon',
 
   deck: WIZARD_60,
   handSize: handSizeAt(n),
@@ -153,7 +159,7 @@ const make = (n: SeatCount): GameDef => {
   },
 
   rulesText:
-    `60-card deck: the usual 52, four Wizards and four Jesters. ${NUMBER[full]} rounds: one card each in the first, two in the second, up to all ${NUMBER[full]!.toLowerCase()}. After the deal the next card is turned up: its suit is trump. A Jester turned means no trump; a Wizard turned lets the dealer choose trump after looking at their hand; the last round has no card to turn and no trump. Each player bids exactly how many tricks they will take. Follow suit if you can, but a Wizard or Jester may always be played. The first Wizard played wins the trick, and leading a Wizard frees everyone from following suit. Jesters always lose — except a trick of nothing but Jesters, which goes to the player who led. Hit your bid: 20 + 10 a trick. Miss: −10 for each trick over or under. The highest total after the last round wins.`,
+    `60-card deck: the usual 52, four Demons and four Jesters. ${NUMBER[full]} rounds: one card each in the first, two in the second, up to all ${NUMBER[full]!.toLowerCase()}. After the deal the next card is turned up: its suit is trump. A Jester turned means no trump; a Demon turned lets the dealer choose trump after looking at their hand; the last round has no card to turn and no trump. Each player bids exactly how many tricks they will take. Follow suit if you can, but a Demon or Jester may always be played. The first Demon played wins the trick, and leading a Demon frees everyone from following suit. Jesters always lose — except a trick of nothing but Jesters, which goes to the player who led. Hit your bid: 20 + 10 a trick. Miss: −10 for each trick over or under. The highest total after the last round wins.`,
   };
 };
 

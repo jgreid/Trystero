@@ -78,7 +78,7 @@ export function StrategistReasoningPanel({ reasoning, playerName, seat }: PanelP
                   {chosen ? '▶' : ' '}
                 </span>
                 <span style={{ color: cardColor, fontSize: '1.1rem' }}>
-                  {isSpecial ? (c.suit === 'wizard' ? 'W' : 'J') : rankFor(c.rank)}
+                  {isSpecial ? (c.suit === 'wizard' ? 'D' : 'J') : rankFor(c.rank)}
                 </span>
                 <span style={{ color: cardColor, fontSize: '1.1rem' }}>{suitChar}</span>
               </div>

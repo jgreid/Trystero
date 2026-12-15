@@ -138,7 +138,7 @@ const TACTICIAN: EventLines = {
   ],
   trickWon: ['Trick to me.', 'Taking lead.', 'Won, as expected.', 'Resolution.'],
   queenDrop: ['Queen of spades, accounted.', 'Thirteen on the table.', 'Lady down.'],
-  wizardPlay: ['Wizard played. Trick secured.', 'Optimal high-card.', 'Accounted: wizard plays.'],
+  wizardPlay: ['Demon played. Trick secured.', 'Optimal high-card.', 'Accounted: demon plays.'],
   jesterPlay: ['Jester. No trick.', 'Sloughing the zero.', 'A safe loss.'],
 };
 
@@ -187,7 +187,7 @@ const FORECASTER: EventLines = {
   ],
   trickWon: ['As forecast.', 'Within confidence.', 'Posterior confirmed.'],
   queenDrop: ['Queen drawn. Distribution updated.', 'Tail event, noted.'],
-  wizardPlay: ['Wizard EV: locked.', 'Probability collapses to 1.', 'Trivial expectation.'],
+  wizardPlay: ['Demon EV: locked.', 'Probability collapses to 1.', 'Trivial expectation.'],
   jesterPlay: ['Zero-credit slough.', 'Discarding the floor.'],
 };
 
@@ -212,7 +212,7 @@ const STRATEGIST: EventLines = {
   bid: ['MC across hook-legal bids.', 'Optimal under the constraint.', 'Sims agree on this number.'],
   trickWon: ['Tree was right.', 'Branch resolved.', 'A predicted outcome.'],
   queenDrop: ['The lady, modeled.', 'Q♠ — within the tree.'],
-  wizardPlay: ['Wizard — guaranteed branch.', 'A deterministic node.', 'Tree collapses on this move.'],
+  wizardPlay: ['Demon — guaranteed branch.', 'A deterministic node.', 'Tree collapses on this move.'],
   jesterPlay: ['Jester — pruned branch.', 'A controlled loss.', 'Discarding the unscored.'],
 };
 

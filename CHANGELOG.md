@@ -11,6 +11,44 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The version, in one command.** `npm run bump -- minor` (or `patch`,
+  `major`, or a number) sets the version in every place that states it: both
+  `package.json`s, both lockfiles at both entries, the deploy commands in
+  the protocol spec, the runbook, the tester kit and the roadmap's first
+  line, and turns this file's Unreleased into the dated release. It was a
+  hand-kept list of a dozen edits, and 4.3.1 shipped with a lockfile one
+  release behind. `npm run version:check` holds every one of those places to
+  `package.json` and is now a step of `npm run check`; after a bump the
+  script also names any tracked file that still carries the old number, so
+  a place nobody listed is seen at the next release. It writes files only:
+  the tag, which is the production deploy, stays a person's.
+  `tests/bumpVersion.test.ts` bumps a copy of the repository's own files and
+  runs the check over the tree as it is.
+- **The playtest feedback can be read as a page.** The thumbs and notes
+  testers send were readable only as tables in a browser tab or as CSV. The
+  `?feedback` page has **copy summary**, and `npm run feedback --
+  --host=https://<worker>` prints the same thing from a shell: the totals, a
+  row per game and per build (was that thumbs-down before the fix?), then
+  every note with its table, score and settings, thumbs-down first
+  (`feedbackDigest`, `src/wire/feedback.ts`). The shell reader takes the
+  admin token from the environment only, refuses to send it over plain http
+  to another machine, and only reads. A tester's note is kept to one line
+  with its markup defused, and the per-browser ids are left out.
+  `tests/wire/feedback.test.ts`, `tests/feedbackCli.test.ts`.
+- **Wizard is Maxwell's Demon.** "Wizard" is its publisher's trademark, and a
+  public table should not trade under it. The game keeps its rules and takes
+  a name from this table's own book: Maxwell's Demon, after the sorting
+  demon of the Nefastis Machine, and its four cards that always win are
+  Demons (a **D** in the corner; Jesters stay Jesters). The Rules tab still
+  says whose game it is and links the publisher. Nothing a browser has saved
+  is lost: the game's id and the cards on the wire are unchanged, so
+  matches in progress, records and friends' tables carry over.
+  `tests/ui/maxwellsDemon.test.ts` reads every player-facing text of the game
+  for the old name.
+- **The runbook says how to cut a release and how to move to a custom
+  domain** (`docs/RUNBOOK.md`), including what does not follow a player to a
+  new address: everything their browser has saved.
+
 - **The tests' coverage budgets take effect.** 4.4.2 made every fixed test
   budget four times as long under coverage, and the coverage job on main
   still failed on the same test at the same 60 s: `budget()` looked for
