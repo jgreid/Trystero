@@ -10,7 +10,7 @@
 // A game that plays at several table sizes says what changes with the size
 // (the pack, the cards each, who leads), so its entry is a function of the
 // seat count. The record is keyed by `GameId`: a new game without an entry
-// here does not compile. Change the `gameCatalog` concepts with it when a
+// here does not compile. Change the `gameCopy` concepts with it when a
 // rule's wording changes.
 
 import type { GameDef, SeatCount } from '../core/types.js';

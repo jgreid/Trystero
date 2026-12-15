@@ -3,6 +3,7 @@
 
 import { lazy, Suspense, useState } from 'react';
 import { GAME_CATALOG, type GameId } from '../../data/gameCatalog.js';
+import { GAME_COPY } from '../../data/gameCopy.js';
 import { CopyButton } from '../CopyButton.js';
 import { ReportButton } from '../ReportButton.js';
 
@@ -55,7 +56,7 @@ export function RulesTab({
       </div>
       {page === 'brief' ? (
         <div className="t-rules-body">
-          {c.concepts.map((concept) => (
+          {GAME_COPY[gameId].concepts.map((concept) => (
             <div
               key={concept.num}
               className="flex items-baseline gap-3 border-t py-1.5"

@@ -148,6 +148,15 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   domain** (`docs/RUNBOOK.md`), including what does not follow a player to a
   new address: everything their browser has saved.
 
+- **A game's intro copy is off the first paint.** The pitch and the numbered
+  steps of all twenty-three games (20 KB) rode in the main chunk with the
+  catalog, though the home index shows only a name and a tagline and a saved
+  table shows neither. They are now `src/ui/data/gameCopy.tsx`, loaded with
+  the intro page (itself a lazy chunk, fetched as soon as the home index is
+  up) and the Rules tab. The main chunk: 74.60 → 65.27 KB gzipped, of a
+  74.7 KB budget it had filled. No wording changed. The intro tests wait
+  for the page (`findByRole`), as a player's browser does.
+
 - **The tests' coverage budgets take effect.** 4.4.2 made every fixed test
   budget four times as long under coverage, and the coverage job on main
   still failed on the same test at the same 60 s: `budget()` looked for

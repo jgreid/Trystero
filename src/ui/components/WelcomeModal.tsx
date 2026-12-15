@@ -2,12 +2,18 @@
 // The two stages live in `./WelcomeModal/` as their own files; this file
 // is the orchestrator (which stage is showing, propagation of callbacks).
 
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { GameId } from '../data/gameCatalog.js';
 import type { StagePlace } from '../data/persistence.js';
-import { IntroStage } from './WelcomeModal/IntroStage.js';
 import { PickerStage } from './WelcomeModal/PickerStage.js';
 import type { FriendCount } from './WelcomeModal/PlayOnline.js';
+
+// A game's intro page and its copy (data/gameCopy.tsx: every game's pitch and
+// steps) are a chunk of their own: the home index is the first paint, and a
+// saved table never opens them. The chunk is fetched as soon as the index is
+// up, so it is there by the time a game is picked.
+const loadIntro = () => import('./WelcomeModal/IntroStage.js');
+const IntroStage = lazy(() => loadIntro().then((m) => ({ default: m.IntroStage })));
 
 interface WelcomeModalProps {
   readonly initialGameId?: GameId;
@@ -70,8 +76,13 @@ export function WelcomeModal({
   // The stage picked on the intro of a staged game; unpicked, the table carries on where it was.
   const [lot, setLot] = useState<number | undefined>(undefined);
 
+  useEffect(() => {
+    void loadIntro().catch(() => undefined);
+  }, []);
+
   if (stage === 'intro') {
     return (
+      <Suspense fallback={null}>
       <IntroStage
         gameId={selected}
         isSameAsCurrent={selected === currentGameId}
@@ -101,6 +112,7 @@ export function WelcomeModal({
         {...(remoteName !== undefined ? { remoteName } : {})}
         {...(onChangeRemoteName ? { onChangeRemoteName } : {})}
       />
+      </Suspense>
     );
   }
 
