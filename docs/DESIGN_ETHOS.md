@@ -194,7 +194,9 @@ size (`HandSummaryModal.tsx`, `styles/summary.css`):
    this hand made of the score ("37 + 10 =") and the total, the largest figure.
 3. The hand trick by trick, under the score.
 4. The four hands as dealt, beside them (under them on a tablet, folded on a
-   phone), each holding on one line.
+   phone), each holding on one line. Beside the score they are a compass three
+   hands tall that fills its column, in type the size of the sheet's: the two
+   halves of the dialog are in proportion, neither set large beside a small one.
 5. The way on, with the playtest thumbs in its row.
 
 The rules it was rebuilt by hold for every screen and dialog:

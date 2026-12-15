@@ -410,6 +410,39 @@ test.describe('phone layout', () => {
     await expect.poll(async () => { const b = (await next.boundingBox())!; return b.y + b.height; }, { message: 'Next hand is on screen sideways' }).toBeLessThanOrEqual(340);
   });
 
+  test('a laptop (1280 × 800), the hand summary: the deal is a compass three hands tall, in type the size of the sheet', async ({ page }) => {
+    // From play, 2026-12-14: "the whole hand use of space is quite poor, especially with the huge font in the
+    // panel to the left". The four hands stood two tall in small type at the top of an empty column.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openFresh(page);
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: /romanian whist/i }).first().click();
+    await page.getByRole('button', { name: /^begin$/i }).click();
+    await page.getByRole('button', { name: 'I know it' }).click();
+    const summary = page.getByRole('dialog', { name: 'Hand complete' });
+    for (let i = 0; i < 40 && !(await summary.isVisible()); i++) {
+      const bid = page.getByRole('button', { name: /^Bid \d+$/ }).first();
+      const card = page.getByRole('button', { name: /^Play / }).first();
+      if (await bid.isVisible()) await bid.click();
+      else if (await card.isVisible()) await tapToPlay(card);
+      else await page.waitForTimeout(250);
+    }
+    await expect(summary).toBeVisible();
+    const hands = summary.getByRole('group', { name: /'s hand: \d+ cards$/ });
+    await expect(hands).toHaveCount(4);
+    // DOM order: across, left, right, the player's own.
+    const [north, west, east, south] = (await Promise.all((await hands.all()).map((h) => h.boundingBox()))) as [Box, Box, Box, Box];
+    expect(north.y + north.height, 'partner stands over the side hands').toBeLessThanOrEqual(west.y + west.height / 2);
+    expect(south.y, 'you stand under them').toBeGreaterThanOrEqual(east.y + east.height / 2);
+    expect(west.x + west.width, 'left of the middle hands').toBeLessThanOrEqual(north.x + 1);
+    expect(east.x, 'right of them').toBeGreaterThanOrEqual(north.x + north.width - 1);
+    const px = (sel: string): Promise<number> => summary.locator(sel).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    const [deal, name, total] = [await px('.t-deal-suit'), await px('.t-tally-name'), await px('.t-tally-total')];
+    expect(deal, `the deal's type (${deal}px) beside a name of the sheet (${name}px)`).toBeGreaterThanOrEqual(name * 0.75);
+    expect(total, `the sheet's largest figure (${total}px) beside the deal's type`).toBeLessThanOrEqual(deal * 1.7);
+    expect(await summary.evaluate((el) => el.scrollHeight - el.clientHeight), 'the summary does not scroll').toBeLessThanOrEqual(1);
+  });
+
   for (const look of ['parlor', 'ledger', 'compass', 'tokyo']) {
     test(`bridge: the bid card stands on its own ground and its page does not scroll (${look})`, async ({ page }) => {
       // Three looks have a clear panel: the card's text lay over the table. And a phone's page was
