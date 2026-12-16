@@ -9,6 +9,19 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+- **A seat says only what its game is about (the 4.7 report card).** Pinochle's seats showed "meld 120" all hand:
+  the meld is on the plate while it lies on the table and leaves it when the first trick is turned (the goal bar
+  keeps both sides' meld). Rook's seats counted each player's own points, which nobody plays to in a partnership:
+  the goal bar's two side totals stand alone until the hand is over. Sloppy Seconds' seats counted tricks, which
+  score nothing there, and now say nothing.
+- **Skat counts the card points for you at every level.** The running count ("you have 34 of the 61 you need",
+  the defenders' total, each seat's points) was a Beginner aid; Pinochle and Rook already showed theirs to
+  everyone, and Jeff chose the same for Skat: the game is in the play, not in adding to 120. The verdict chip
+  ("Made it", "Set it!") follows the count. `tests/ui/skatGoal.test.ts`, `tests/ui/pinochle.test.tsx`,
+  `tests/ui/rook.test.tsx`.
+
 ## 4.6.1 — 2026-12-16
 
 The Muted Horn made plain: your own orders in sentences at your seat, a postcard that looks like one, guest

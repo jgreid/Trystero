@@ -302,8 +302,9 @@ export function goalLine(input: GoalInput): GoalLine {
       const away = mine && hand.kittySeenBy === viewerSeat ? skatPointsIn(hand.kitty ?? []) : 0;
       const name = declarationName(d);
       const aim = skatUndertaking(d);
-      // The running count is a memory aid (the Beginner level): a table counts its card points in its head.
-      const counted = input.aids === true;
+      // The running count is shown at every level, as Pinochle's and Rook's are: the game is in the play of
+      // the cards, and adding up to 120 in one's head kept players from it (it was a Beginner aid until 4.7).
+      const counted = true as boolean;
       const need = aim === 'ninety' ? 90 : SKAT_TO_WIN;
       const beat = SKAT_POINTS - need + 1;
       if (aim === 'everyTrick') {
@@ -326,7 +327,7 @@ export function goalLine(input: GoalInput): GoalLine {
   } else if (gameId === 'skat' && hand.phase.kind === 'playing') {
     // Ramsch: nobody bid, and the most card points loses.
     const pts = skatPointsIn(hand.wonCards[viewerSeat] ?? []);
-    title = input.aids ? `Ramsch · take the fewest points · you have ${pts}` : 'Ramsch · take the fewest card points';
+    title = `Ramsch · take the fewest points · you have ${pts}`;
     details.push('Only the jacks are trumps');
   } else if (contract !== null) {
     // Bridge, Duplicate Bridge (IMPs), Five Hundred.
@@ -461,17 +462,24 @@ export function seatStat(input: GoalInput, seat: SeatIndex): string {
   if (hand.coop) return ordersOf(hand.coop, seat).map(orderWords).join(' · ');
   if (gameId === 'hearts') return plural(heartsPoints(hand.wonCards[seat] ?? []), 'pt');
   if (gameId === 'blackMaria') return plural(penaltyStats(input.def, hand, seat).points, 'pt');
-  if (gameId === 'rook') return hand.contract ? plural(countersIn(hand.wonCards[seat] ?? []), 'pt') : '';
+  // Rook is scored by the side: the goal bar counts both sides' points, and a seat's own share of them is not a
+  // figure anyone plays to. The seats say it once the hand is over.
+  if (gameId === 'rook') return hand.contract && hand.phase.kind === 'scoring' ? plural(countersIn(hand.wonCards[seat] ?? []), 'pt') : '';
+  // Sloppy Seconds scores cards by suit, never tricks: a trick count at a seat said nothing true.
+  if (gameId === 'sloppySeconds') return '';
   if (gameId === 'skat') {
     // Card points decide a Skat hand, tricks only a null; before the game is named, who plays alone.
     const c = hand.contract;
     if (c && !c.declared) return c.declarer === seat ? `bid ${c.level}` : '';
     if (c?.declared?.game === 'null') return plural(tricksWon[seat], 'trick');
     if (hand.phase.kind !== 'playing' && hand.phase.kind !== 'scoring') return '';
-    // Card points at the Beginner level and once the hand is over; otherwise the tricks, which lie in plain sight.
-    return input.aids || hand.phase.kind === 'scoring' ? plural(skatPointsIn(hand.wonCards[seat] ?? []), 'pt') : plural(tricksWon[seat], 'trick');
+    // Card points, which decide the hand (tricks decide nothing but a null).
+    return plural(skatPointsIn(hand.wonCards[seat] ?? []), 'pt');
   }
   if (gameId === 'pinochle') {
+    // The meld is a seat's figure while it lies on the table (until the first trick is turned); after that the
+    // hand is about the tricks, and the goal bar keeps both sides' meld among its facts.
+    if (hand.completedTricks.length > 0 && hand.phase.kind !== 'scoring') return '';
     const m = hand.melds?.[seat];
     return m ? `meld ${m.points}` : hand.contract?.declarer === seat ? `bid ${hand.contract.level}` : '';
   }

@@ -133,6 +133,12 @@ describe('the goal bar and the seats', () => {
     expect(line.details).toEqual(['Trump ♠', 'Meld: theirs 120, yours 60', 'Your tricks 0', 'take a point to keep your meld']);
     expect(line.moment ?? null).toBeNull();
     expect(goalLine(input(s, 1)).details[1]).toBe('Meld: yours 120, theirs 60');
+    // The meld is the seat's figure while it lies on the table; once a trick is turned the seat says nothing
+    // (the goal bar keeps both sides' meld), so the plate is not a second scoreboard all hand.
+    expect(seatStat(input(playing(0)), 1)).toBe('meld 120');
+    // (The fixture stands at the scoring phase, where the meld is shown again; the seat's figure reads only the phase's kind.)
+    const inPlay = { ...s, phase: { kind: 'playing' } as HandState['phase'] };
+    expect(seatStat(input(inPlay), 1)).toBe('');
     expect(seatStat(input(s), 1)).toBe('meld 120');
   });
 

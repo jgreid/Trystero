@@ -146,7 +146,8 @@ describe('the goal bar', () => {
     expect(goalLine(input(at([trick(bidder, thirty), trick(bidder, thirty), trick(bidder, thirty)]), bidder)).moment).toEqual({ text: 'Made it', good: true });
     expect(goalLine(input(at([trick(foe, thirty), trick(foe, thirty)]), bidder)).moment).toEqual({ text: 'Set', good: false });
     expect(goalLine(input(at([trick(foe, thirty), trick(foe, thirty)]), foe)).moment).toEqual({ text: 'Set it!', good: true });
-    expect(seatStat({ ...input(at([trick(bidder, thirty)]), bidder) }, bidder)).toMatch(/pts?$/);
+    // The side's points are the goal bar's; a seat's own share is not shown until the hand is over.
+    expect(seatStat({ ...input(at([trick(bidder, thirty)]), bidder) }, bidder)).toBe('');
   });
 });
 

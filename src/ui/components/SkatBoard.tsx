@@ -13,7 +13,7 @@ interface SkatBoardProps {
   readonly state: HandState;
   readonly playerNames: readonly [string, string, string, string];
   readonly viewerSeat: SeatIndex;
-  /** Memory aids (the Beginner level): the running count of card points each side has taken. */
+  /** Unused since 4.7 (the running count of card points is shown at every level); kept for the caller. */
   readonly aids?: boolean;
 }
 
@@ -26,7 +26,7 @@ function ownCards(state: HandState, seat: SeatIndex): readonly Card[] {
   return [...(state.hands[seat] ?? []), ...played, ...open, ...(state.kittySeenBy === seat ? (state.kitty ?? []) : [])];
 }
 
-export default function SkatBoard({ state, playerNames, viewerSeat, aids = false }: SkatBoardProps) {
+export default function SkatBoard({ state, playerNames, viewerSeat }: SkatBoardProps) {
   const contract = state.contract ?? null;
   const d = contract?.declared;
   const calls = state.phase.kind === 'auction' ? state.phase.calls : (state.auctionRecord ?? []);
@@ -35,10 +35,10 @@ export default function SkatBoard({ state, playerNames, viewerSeat, aids = false
   const mono = { fontVariantNumeric: 'tabular-nums' } as const;
   const who = (s: SeatIndex): string => (s === viewerSeat ? 'You' : (playerNames[s] ?? ''));
   const mine = contract?.declarer === viewerSeat;
-  // A table counts its points in its head: the running count is shown as an aid, and when the hand is over.
+  // The running count of card points, at every level (it was a Beginner aid until 4.7).
   const aim = d ? skatUndertaking(d) : null;
   const need = aim === 'ninety' ? 90 : 61;
-  const race = (aim === 'sixtyOne' || aim === 'ninety') && (aids || state.phase.kind === 'scoring') ? skatRace(state) : null;
+  const race = (aim === 'sixtyOne' || aim === 'ninety') ? skatRace(state) : null;
   const away = mine && state.kittySeenBy === viewerSeat ? skatPointsIn(state.kitty ?? []) : 0;
 
   // What each call was: a number, a hold of the number before it, or a pass.
