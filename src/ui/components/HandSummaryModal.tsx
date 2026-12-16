@@ -20,7 +20,6 @@ import { PitchBreakdown } from './HandSummaryModal/PitchBreakdown.js';
 import { BidWhistBreakdown } from './HandSummaryModal/BidWhistBreakdown.js';
 import { PinochleBreakdown, PinochleColumns, pinochleWhy } from './HandSummaryModal/PinochleBreakdown.js';
 import { RookBreakdown, rookWhy } from './HandSummaryModal/RookBreakdown.js';
-import { BridgeBreakdown } from './HandSummaryModal/BridgeBreakdown.js';
 import { HandRecap } from './HandSummaryModal/HandRecap.js';
 import { hasRace, TrickChart } from './HandSummaryModal/HandPicture.js';
 import { HeartsBreakdown, HeartsMoonNote } from './HandSummaryModal/HeartsBreakdown.js';
@@ -33,10 +32,13 @@ import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
 import { Suspense, lazy, useEffect } from 'react';
 import { useDialog } from '../hooks/useDialog.js';
 import { handNoun } from '../data/handNoun.js';
+import type { ScoredBoard } from '../data/impScorecard.js';
 import { handStory } from '../data/handStory.js';
 import { FeedbackPrompt, type FeedbackContext } from './FeedbackPrompt.js';
 
 // Skat's breakdown (the value's sum, the skat): only that game asks for it.
+// Bridge's contract line and field sheet: only Bridge's, so off the other games' summaries.
+const BridgeBreakdown = lazy(() => import('./HandSummaryModal/BridgeBreakdown.js').then((m) => ({ default: m.BridgeBreakdown })));
 const SkatBreakdown = lazy(() => import('./HandSummaryModal/SkatBreakdown.js'));
 
 export interface HandSummaryModalProps {
@@ -57,6 +59,8 @@ export interface HandSummaryModalProps {
   readonly viewerSeat?: SeatIndex;
   /** The playtest thumbs: where to send them and what to send with them. Absent, no prompt. */
   readonly feedback?: { readonly endpoint: string; readonly context: FeedbackContext };
+  /** Every board of the match so far, this one included: a match scored in IMPs ends on its scorecard. */
+  readonly boards?: readonly ScoredBoard[];
   /** The hand was a guided one (4.0): say how it was scored. */
   readonly lesson?: boolean;
   /** At the end of a match: the player's record at this game with this match counted ("3 wins, 2 losses"). */
@@ -66,6 +70,8 @@ export interface HandSummaryModalProps {
 }
 
 // A co-operative lot's orders, each met or missed: the same list the score column keeps.
+// Duplicate Bridge's match scorecard, on the match-complete summary only.
+const ImpScorecard = lazy(() => import('./ImpScorecard.js'));
 const OrdersBoard = lazy(() => import('./CoopTable.js').then((m) => ({ default: m.OrdersBoard })));
 
 export function HandSummaryModal({
@@ -82,6 +88,7 @@ export function HandSummaryModal({
   hand,
   viewerSeat = 0,
   feedback,
+  boards,
   lesson = false,
   record = null,
   sound = false,
@@ -111,6 +118,11 @@ export function HandSummaryModal({
   const ours = (side: readonly SeatIndex[]): boolean => side.includes(viewerSeat);
   const names = lines.map((side) => side.map((s) => playerNames[s]).join(' & '));
   const race = hasRace(def, match);
+  // A board scored against other tables (Duplicate Bridge) is one comparison: what one side gained on the
+  // field the other lost. The engine keeps each side's gains apart; the sheet says how the sides stand,
+  // "+0.2" and "−5.7", not "0.2" against "5.9" (which read as points the other pair had made).
+  const net = def.referenceTable !== undefined && lines.length === 2;
+  const standing = (v: readonly number[]): readonly number[] => (net ? [v[0]! - v[1]!, v[1]! - v[0]!] : v);
   useEffect(() => {
     if (gameOver && won && sound) void import('../data/tick.js').then((m) => m.chime());
   }, [gameOver, won, sound]);
@@ -193,8 +205,10 @@ export function HandSummaryModal({
               {gameId === 'pinochle' && <PinochleColumns result={result} />}
               <ScoreColumns
                 names={names}
-                gains={lines.map((side) => handRow(gameId, result, match)[side[0]!]!)}
-                totals={lines.map((side) => match.cumulativeScores[side[0]!]!)}
+                gains={standing(lines.map((side) => handRow(gameId, result, match)[side[0]!]!))}
+                totals={standing(lines.map((side) => match.cumulativeScores[side[0]!]!))}
+                signed={net}
+                noun={noun.toLowerCase()}
                 mine={lines.map(ours)}
                 target={race ? match.targetScore : null}
                 lowScoreWins={def.lowScoreWins === true}
@@ -203,7 +217,11 @@ export function HandSummaryModal({
             {gameId === 'hearts' && <HeartsMoonNote result={result} match={match} playerNames={playerNames} seats={seats} />}
             {gameId === 'blackMaria' && <BlackMariaMoonNote result={result} seats={seats} playerNames={playerNames} />}
             {gameId === 'spades' && <SpadesBreakdown result={result} playerNames={playerNames} />}
-            {(gameId === 'bridge' || gameId === 'bridgeImps') && <BridgeBreakdown result={result} playerNames={playerNames} />}
+            {(gameId === 'bridge' || gameId === 'bridgeImps') && (
+              <Suspense fallback={null}>
+                <BridgeBreakdown result={result} playerNames={playerNames} viewerSeat={viewerSeat} />
+              </Suspense>
+            )}
             {gameId === 'fiveHundred' && <FiveHundredBreakdown result={result} match={match} playerNames={playerNames} />}
             {gameId === 'pitch' && <PitchBreakdown result={result} playerNames={playerNames} />}
             {gameId === 'bidWhist' && <BidWhistBreakdown result={result} playerNames={playerNames} />}
@@ -214,7 +232,15 @@ export function HandSummaryModal({
                 <SkatBreakdown result={result} playerNames={playerNames} viewerSeat={viewerSeat} />
               </Suspense>
             )}
-            <TrickChart def={def} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
+            {/* A match scored in IMPs ends on its scorecard, every board a line: where the IMPs went. It takes the
+                place of the last board's trick chart, which says less about the match. */}
+            {gameOver && boards !== undefined && def.referenceTable !== undefined ? (
+              <Suspense fallback={null}>
+                <ImpScorecard boards={boards} viewerSeat={viewerSeat} />
+              </Suspense>
+            ) : (
+              <TrickChart def={def} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
+            )}
           </div>
           {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length as 3 | 4 | 5 | 6} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' || gameId === 'rook' ? { declarerWord: 'bidder' } : {})} nest={gameId === 'rook'} />}
         </div>

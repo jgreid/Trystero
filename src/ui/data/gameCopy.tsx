@@ -221,7 +221,7 @@ export const GAME_COPY: Readonly<Record<GameId, GameCopy>> = {
       <>
         {name('Duplicate Bridge (IMPs)')} plays exactly like {emphasis('Bridge')}, but every
         board is also played at nine other tables by bots holding the same cards. You
-        score the {italic('difference')} in IMPs against each table, averaged, so bad
+        score the {italic('difference')} from each table in IMPs, averaged, so bad
         cards don’t lose a match: out-bidding and out-playing the field wins it.
       </>
     ),
@@ -229,13 +229,13 @@ export const GAME_COPY: Readonly<Record<GameId, GameCopy>> = {
       { num: '01', text: 'Identical play to Bridge: auction, contract, exposed dummy, 13 tricks.' },
       {
         num: '02',
-        text: 'Each board is replayed at nine other tables by bots, same cards, same seats. Some of those pairs bid boldly, some soundly, like a real club field.',
+        text: 'Each board is replayed at nine other tables by bots, same cards, same seats. Some pairs bid boldly, some soundly, like a club field.',
       },
       {
         num: '03',
-        text: 'Your result is IMPed against every table on the standard table (20 points = 1, a missed game ≈ 10, a missed slam ≈ 13) and averaged, so a board reads in tenths.',
+        text: 'Your score less each table’s becomes IMPs (20 points = 1, a missed game ≈ 10). The board is the average, plus or minus.',
       },
-      { num: '04', text: 'A match is 8, 16 or 24 boards. More IMPs wins.' },
+      { num: '04', text: 'A match is 8, 16 or 24 boards. Finish above the field to win.' },
     ],
   },
   euchre: {

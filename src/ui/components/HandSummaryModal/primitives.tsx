@@ -15,6 +15,7 @@
 import type { ReactNode } from 'react';
 import type { HandScoreResult, SeatIndex } from '../../../core/types.js';
 import { formatScore } from '../../data/formatScore.js';
+import { signedFigure } from '../../data/fieldResults.js';
 
 /** The usual table. A breakdown at a table of another size is handed its seats. */
 export const SEATS: readonly SeatIndex[] = [0, 1, 2, 3];
@@ -76,6 +77,8 @@ export function ScoreColumns({
   mine,
   target = null,
   lowScoreWins = false,
+  signed = false,
+  noun = 'hand',
 }: {
   /** Who each line is, for the sum read aloud. */
   readonly names: readonly string[];
@@ -86,6 +89,10 @@ export function ScoreColumns({
   /** The score the match is a race to, or null where it is a count of hands. */
   readonly target?: number | null;
   readonly lowScoreWins?: boolean;
+  /** The totals are a standing against something (IMPs against the field): written with their sign. */
+  readonly signed?: boolean;
+  /** What the match counts where it has no target: "hand", or "board". */
+  readonly noun?: string;
 }) {
   const scale = raceScale(target, totals.flatMap((t, i) => [t, t - (gains[i] ?? 0)]));
   const total = (label: string) => (
@@ -93,7 +100,7 @@ export function ScoreColumns({
       <div className="t-tally-h">{label}</div>
       {totals.map((t, i) => (
         <div key={i} className="t-tally-c t-tally-total" style={mine[i] ? { color: 'var(--t-gold-bright)' } : undefined}>
-          {formatScore(t)}
+          {signed ? signedFigure(t) : formatScore(t)}
         </div>
       ))}
     </div>
@@ -102,10 +109,10 @@ export function ScoreColumns({
     return (
       <>
         <div className="t-tally-col">
-          <div className="t-tally-h">hand</div>
+          <div className="t-tally-h">{noun}</div>
           {gains.map((g, i) => (
             <div key={i} className={`t-tally-c${g === 0 ? ' t-tally-none' : ''}`}>
-              {g > 0 ? '+' : ''}{formatScore(g)}
+              {signed ? signedFigure(g) : `${g > 0 ? '+' : ''}${formatScore(g)}`}
             </div>
           ))}
         </div>
