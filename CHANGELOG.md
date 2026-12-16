@@ -9,7 +9,12 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 4.6.0 — 2026-12-16
+
+Solid ground, the first step to 5.0: progress can be saved and restored, solo play works with no network, a page
+that breaks says so, and the browser tests run on Firefox and Safari's engine. With it, what would have been 4.5:
+Wizard is Maxwell's Demon, the Bridge IMPs field sheet and scorecard, six new orders in The Muted Horn, and the
+version in one command.
 
 - **A page that breaks says so, anonymously.** Nothing told us when the app
   broke in someone's kitchen: there was no `error` or `unhandledrejection`
