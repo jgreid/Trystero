@@ -14,7 +14,7 @@ For the canonical architecture overview and full script reference, see [`README.
 | npm           | bundled with Node | `package-lock.json` is committed — use `npm`, not yarn/pnpm. |
 | Git for Windows | latest         | Brings `git` and a usable Bash if you want one.             |
 | Modern Chromium-based browser | latest | For `npm run dev` (Edge, Chrome, Brave all work). |
-| Playwright Chromium | optional   | Only required for `npm run test:e2e`; downloaded on demand. |
+| Playwright browsers | optional   | Only required for `npm run test:e2e`; downloaded on demand. |
 
 Install Node from <https://nodejs.org/> (MSI installer) **or** via a package manager:
 
@@ -123,7 +123,7 @@ npm run test:slow                       # the six heavy files (smoke, botStrengt
 npm run test:coverage                   # the whole suite under coverage → coverage\
 npm run test:watch                      # vitest in watch mode
 npm run lint                            # ESLint over src, tests, bench, bin, e2e, worker\src and the root configs
-npm run test:e2e:install                # one-time Playwright Chromium download (~150 MB)
+npm run test:e2e:install                # one-time download of Playwright's Chromium, Firefox and WebKit
 npm run test:e2e                        # Playwright browser smoke
 npm run bench                           # empirical ladder, N=100 (~2 min)
 npm run bench -- 500                    # tighter numbers (~10 min)
@@ -156,7 +156,7 @@ what it covers, so there is no list to keep here:
 ```powershell
 npx vitest run tests/engine.test.ts                      # one file
 Get-Content tests\engine.test.ts -TotalCount 3           # what a file covers
-npm run test:e2e:install                                 # first time only: Playwright's Chromium
+npm run test:e2e:install                                 # first time only: Playwright's browsers
 npm run ui:build; npm run test:e2e                       # the Playwright specs in e2e\, against the production bundle
 ```
 

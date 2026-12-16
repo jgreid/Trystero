@@ -414,18 +414,28 @@ export function useRemoteMatch(opts: UseRemoteMatchOptions): UseRemoteMatchResul
           setSeating(msg.seating ?? null);
           stateVersionRef.current = msg.stateVersion;
           latestViewRef.current = msg.view;
-          lastSentVersionRef.current = 0;
           setConnected(true);
           // The queued-move contract: the queue is resolved ONLY here. Equal
           // stateVersion means the server never applied our original send
-          // (the transport dropped first) → flush it. Otherwise the server's
+          // (the transport dropped first, or the send went into a dead
+          // socket) → flush it. Otherwise the server's
           // state supersedes it and it is discarded as stale (RemoteApp's gate
           // clears because `stateVersion` changed). A send race re-queues it.
           // No timer ever clears the queue; `cancelPending()` is the only
           // explicit cancel, and RemoteApp's 5 s fallback only runs while
           // connected.
           {
-            const pending = pendingMoveRef.current;
+            // A move that went out on a socket already dying (the server gone,
+            // the close not yet delivered: WebKit can take seconds to say so)
+            // was never queued, and nothing answers it. It is unanswered if the
+            // latch still holds its version; the same check as the queue's
+            // decides below whether the server ever applied it.
+            const unanswered =
+              lastSentVersionRef.current !== 0 && lastMoveRef.current?.basedOnStateVersion === lastSentVersionRef.current
+                ? lastMoveRef.current
+                : null;
+            lastSentVersionRef.current = 0;
+            const pending = pendingMoveRef.current ?? unanswered;
             setPending(null);
             if (pending !== null && pending.basedOnStateVersion === msg.stateVersion) {
               try {

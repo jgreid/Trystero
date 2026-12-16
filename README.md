@@ -23,7 +23,7 @@ characters and the muted post horn is the logo.
 | Contract Whist | 4 | The British Oh Hell: seven down to one and back. |
 | Romanian Whist | 4 | One card to eight and back; every miss costs. |
 | Diminishing Whist | 4 | Hand sizes shrink, then start over. |
-| Wizard | 3–6 | Oh Hell with Wizards that always win and Jesters that always lose. |
+| Maxwell's Demon | 3–6 | Oh Hell with Demons that always win and Jesters that always lose (the rules of Wizard, under our own name). |
 | Hearts | 3–6 | Avoid the queen, or take everything. |
 | Black Maria | 3 | The British Hearts: the queen brought her king and her ace. |
 | Spades | 4, partners | Spades are trump; bid your tricks, mind the bags. |
@@ -350,7 +350,8 @@ npm run test:fast         # the engine and ui Vitest projects (~40 s)
 npm run test:slow         # the `slow` project: smoke, botStrength, strategist, bridgeBotStrength, doubleDummy*
 npm run test:coverage     # the whole suite under v8 coverage → coverage/ (src/ + worker/src, per-directory floors)
 npm run test:watch        # vitest in watch mode
-npm run test:e2e          # Playwright against the existing dist/ (run `npm run ui:build` first; `npm run test:e2e:install` once)
+npm run test:e2e          # Playwright against the existing dist/ (run `npm run ui:build` first; `npm run test:e2e:install` once;
+                          # `-- --project=chromium --project=mobile` for one engine)
 npm run bench                              # empirical-ladder, N=100, Strategist iter=80 (~2min)
 npm run bench -- 500                       # tighter numbers (~10min)
 npm run bench -- 500 --strategist=full     # full adaptive Strategist budget (200/350/500); ~6× slower
@@ -504,8 +505,8 @@ state, and the accessibility and theming conventions. In short:
 test:fast` runs the `engine` and `ui` projects, `npm run test:slow` the heavy
 files (smoke, bot strength, Strategist, double-dummy), `npm test` both.
 `e2e/` holds the Playwright specs, run against the production bundle on
-desktop and iPhone-sized Chromium; a nightly workflow (`e2e-repeat.yml`) runs
-each three times with no retries and tallies the flake rate.
+desktop Chromium, Firefox and WebKit and on an iPhone-sized Chromium and WebKit; a nightly workflow (`e2e-repeat.yml`) runs
+each three times on Chromium with no retries and tallies the flake rate.
 
 Every test file opens with a comment saying what it covers, so the index is
 the files themselves:

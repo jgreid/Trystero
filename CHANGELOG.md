@@ -43,6 +43,131 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   the field. A local match only: a friends' table keeps no hand log yet. To
   keep the size budgets, the Bridge breakdown and the partnership score pad
   load as chunks of their own. Tests: `tests/ui/fieldSheet.test.tsx`.
+- **A card played in the moment a friends' table restarts is no longer lost.**
+  The first run on Safari's engine found it: after the server restarts, Safari
+  can take seconds to report the closed socket, the table still reads "live",
+  and a card played then went into a dead socket. Nothing answered it, so the
+  seat waited five seconds and the player had to play again. On the reconnect
+  the table now sends an unanswered move again when the server's state shows
+  it never arrived (the same check the queued move already used); one the
+  server did apply is not repeated. Covered by two cases in
+  `tests/ui/remoteMatchReconnect.test.tsx` and by a new browser test in
+  `e2e/remote.spec.ts` that delays the close by 1.5 s in every engine.
+- **The browser tests run on Firefox and on Safari's engine too.** Every
+  Playwright spec ran on Chromium alone, and the people who play are mostly
+  on iPhones and iPads. `playwright.config.ts` gains `firefox`, `webkit`
+  (desktop Safari) and `mobile-safari` (iPhone 13 metrics on WebKit, running
+  `e2e/mobile.spec.ts`), and CI runs one e2e job per engine so a Safari-only
+  failure is named as one. The nightly flake census stays on Chromium.
+  WebKit on a Linux runner is Safari's engine, not Safari on a phone:
+  `docs/TESTING.md` still asks for reports from real devices.
+- **The Muted Horn: six new kinds of order, three old ones made to bite, and
+  the 49 lots laid out again.** Asked for after the review: the choices put to
+  Jeff one at a time (the Postmaster barred from the first trick and the
+  last; Horn I must carry a letter; a blind lot's lie low to a courier with
+  no Horn; the turned-up letter built and the sealed order dropped; the
+  whistle and the bundle; a slope from about 90 % down to 35 %; one more
+  letter at three), and then "add even more types of tasks and make
+  interesting challenges at the right level of difficulty".
+  - **New orders** (`src/modules/mutedHorn.ts`, each judged a second time by
+    the solver). *The whistle*: every letter delivered within N tricks. *The
+    bundle*: two cards of one suit in two hands, and one courier must win the
+    one trick that holds both. *The turned-up letter*: it names a suit, the
+    first card LED in that suit is the letter, and its courier must win that
+    trick, so nobody leads the suit carelessly and nothing is hidden from
+    anyone. *The dead drop*: a named card of 6 or more must be thrown away on
+    a trick led in another suit. *The split shift*: taken by two couriers,
+    who must end level on tricks and not on none. *The roll call*: every
+    courier wins at least one trick. `Task` gains `also` (a second card) and
+    `suit`; both ride in the public co-op state, so the wire version stands.
+  - **Three orders that asked almost nothing.** The first trick failed 3 % of
+    the time because the Postmaster, who leads it holding Horn IV, took the
+    order: the Postmaster may no longer claim the first trick or the last
+    (unless every other courier lies low). Horn I "must win a trick" also
+    failed 3 %: it must now win a trick that holds a letter, and the letter
+    must still reach its courier, so Horn I's holder has to take a letter in
+    a suit they can run out of. The errand is dealt in the open to the
+    courier who holds Horn I (`Task.held`; the bots' sampled deals seat the
+    card there), one letter always lies in another hand, and the last letter
+    unclaimed is kept for that courier: without that, a quarter of the deals
+    at four and three in five at five left Horn I's courier no letter and
+    could not be won (`bench/muted-horn-ceiling.ts` found it). Lost property
+    left 8 deals in 100 with no line: a blind lot now deals its lie low too, to a courier with no Horn
+    (failing that, the one whose best Horn is lowest).
+  - **The lots.** Still 49 in seven circuits; the circuits keep their names.
+    Five lots left (The summons, The smudge, Power of attorney, Stakeout, The
+    last tail) and five came in (Roll call, The hollow tree, String and brown
+    paper, Poste restante, The night desk); several moved within their
+    circuit so each circuit runs downhill. With the search in every chair
+    at four (100 deals a lot) the circuits clear 88, 81, 73, 65, 59, 47 and
+    40 %, against an aim of 88, 80, 72, 63, 55, 47 and 38; Lot 49 clears 38 %
+    [29, 48]. Five players were brought to the same slope lot by lot
+    (`lettersAt`, `extrasAt`, `whistleAt`); three stays easy (76 % over the
+    campaign) although 38 lots carry more letters there. Rates by lot and
+    size, and the check that no lot deals a hand that cannot be won, in
+    `lab/muted-horn.md` ("The second layout").
+  - **The bots** read the new orders by rule (`mutedHornBot.ts`): who must
+    win a trick led in a suit still to turn up, when a bundle card may go,
+    Horn I kept for its holder's own letter, a dead drop thrown at the first
+    chance, a split shift kept level. The whistle is left to the search.
+  - Tests: `tests/mutedHorn.test.ts` judges each new order on tricks written
+    out by hand and checks the deal (a bundle from two hands, a split shift
+    to two couriers, the blind lie low, the Postmaster's bar, Horn I's
+    errand dealt to its courier with a letter left for them, and the sampled
+    deals seating Horn I there);
+    `tests/mutedHornSolver.test.ts` now picks one lot for every kind of order
+    in the campaign, so the solver's copy of a new rule is held to the
+    engine's as soon as a lot uses it. The tests name lots, not numbers.
+  - **The daily dispatch's record of vetted deals** (`PICKS`,
+    `src/ui/data/hornDaily.ts`) was made for the lots as they were, so it is
+    recorded again for all 736 dates (`bench/horn-daily.ts`: the picks were
+    cleared 4,434 times of 5,888 by tables of Forecasters; `--verify` finds
+    no pick without a clearing line and three unsettled). Days already played
+    keep their stored results.
+  - Size budgets raised (`bin/check-bundle-size.ts`), for a ruling: the bot
+    worker 51.9 to 53.6 KB and the reference worker 59.9 to 61.6 (dealing
+    and judging six more orders, and their rules text), The Muted Horn's bot
+    kit 6 to 6.4 on a line of its own, and the main chunk 74.7 to 74.9 (the
+    goal bar's few words for each new order; the catalog line was shortened
+    and the words tabled first, which was not enough).
+
+- **The version, in one command.** `npm run bump -- minor` (or `patch`,
+  `major`, or a number) sets the version in every place that states it: both
+  `package.json`s, both lockfiles at both entries, the deploy commands in
+  the protocol spec, the runbook, the tester kit and the roadmap's first
+  line, and turns this file's Unreleased into the dated release. It was a
+  hand-kept list of a dozen edits, and 4.3.1 shipped with a lockfile one
+  release behind. `npm run version:check` holds every one of those places to
+  `package.json` and is now a step of `npm run check`; after a bump the
+  script also names any tracked file that still carries the old number, so
+  a place nobody listed is seen at the next release. It writes files only:
+  the tag, which is the production deploy, stays a person's.
+  `tests/bumpVersion.test.ts` bumps a copy of the repository's own files and
+  runs the check over the tree as it is.
+- **The playtest feedback can be read as a page.** The thumbs and notes
+  testers send were readable only as tables in a browser tab or as CSV. The
+  `?feedback` page has **copy summary**, and `npm run feedback --
+  --host=https://<worker>` prints the same thing from a shell: the totals, a
+  row per game and per build (was that thumbs-down before the fix?), then
+  every note with its table, score and settings, thumbs-down first
+  (`feedbackDigest`, `src/wire/feedback.ts`). The shell reader takes the
+  admin token from the environment only, refuses to send it over plain http
+  to another machine, and only reads. A tester's note is kept to one line
+  with its markup defused, and the per-browser ids are left out.
+  `tests/wire/feedback.test.ts`, `tests/feedbackCli.test.ts`.
+- **Wizard is Maxwell's Demon.** "Wizard" is its publisher's trademark, and a
+  public table should not trade under it. The game keeps its rules and takes
+  a name from this table's own book: Maxwell's Demon, after the sorting
+  demon of the Nefastis Machine, and its four cards that always win are
+  Demons (a **D** in the corner; Jesters stay Jesters). The Rules tab still
+  says whose game it is and links the publisher. Nothing a browser has saved
+  is lost: the game's id and the cards on the wire are unchanged, so
+  matches in progress, records and friends' tables carry over.
+  `tests/ui/maxwellsDemon.test.ts` reads every player-facing text of the game
+  for the old name.
+- **The runbook says how to cut a release and how to move to a custom
+  domain** (`docs/RUNBOOK.md`), including what does not follow a player to a
+  new address: everything their browser has saved.
 
 - **The tests' coverage budgets take effect.** 4.4.2 made every fixed test
   budget four times as long under coverage, and the coverage job on main

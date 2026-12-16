@@ -98,7 +98,7 @@ const usePack = (def: GameDef): void => {
 const suitWord = (suit: string): string => pack?.[suit]?.toLowerCase() ?? suit;
 
 export function cardText(c: Card): string {
-  if (c.suit === 'wizard') return 'Wizard';
+  if (c.suit === 'wizard') return 'Demon';
   if (c.suit === 'jester') return 'Jester';
   if (c.suit === 'horn') return `Horn ${HORN_NUMERAL[c.rank - 1] ?? c.rank}`;
   // One joker is the Joker (Rook's is the bird, so called here: "Rook" is the game on every header line);
@@ -110,7 +110,8 @@ export function cardText(c: Card): string {
 }
 
 function cardKeys(c: Card): string[] {
-  if (c.suit === 'wizard' || c.suit === 'jester') return [c.id.toLowerCase(), c.suit];
+  if (c.suit === 'wizard') return [c.id.toLowerCase(), 'demon', c.suit];
+  if (c.suit === 'jester') return [c.id.toLowerCase(), c.suit];
   if (c.suit === 'horn') return [`horn ${c.rank}`, `horn${c.rank}`, `h${c.rank}`, `horn ${(HORN_NUMERAL[c.rank - 1] ?? '').toLowerCase()}`, c.id.toLowerCase()];
   if (c.suit === 'joker') return [c.id.toLowerCase(), cardText(c).toLowerCase(), ...(pack ? ['rook'] : ['joker'])];
   if (pack) {
@@ -223,6 +224,20 @@ export function taskText(task: Task): string {
       return `letter ${task.card ? cardText(task.card) : '?'}${mark}`;
     case 'handDelivery':
       return `${task.card ? cardText(task.card) : '?'} must win a trick`;
+    case 'hornOne':
+      return 'Horn I must win a trick that holds a letter';
+    case 'bundle':
+      return `the bundle ${task.card ? cardText(task.card) : '?'} + ${task.also ? cardText(task.also) : '?'} (win the one trick that holds both)`;
+    case 'turnedUp':
+      return task.card ? `turned-up letter ${cardText(task.card)}` : `turned-up letter (win the trick of the first ${task.suit ?? '?'} led)`;
+    case 'deadDrop':
+      return `dead drop: ${task.card ? cardText(task.card) : '?'} must be thrown away on another suit`;
+    case 'splitShift':
+      return 'split shift (two couriers end on the same number of tricks, not none)';
+    case 'rollCall':
+      return 'roll call (every courier wins at least one trick)';
+    case 'whistle':
+      return `the whistle (every letter delivered within ${task.value ?? '?'} tricks)`;
     case 'lieLow':
       return 'lie low (win no tricks)';
     case 'count':

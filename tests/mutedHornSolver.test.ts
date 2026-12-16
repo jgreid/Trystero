@@ -5,8 +5,10 @@
 //     and must clear the lot there;
 //   - on endings small enough to search exhaustively with the engine itself
 //     (three cards a hand), the solver's verdict must be the engine's;
-//   - the blind deal with a lie low never leaves the Postmaster, who cannot lie
-//     low while holding Horn IV, as the only courier free to.
+//   - the blind deal with a lie low gives it to a courier with no Horn whenever
+//     one sits at the table, and never to the Postmaster.
+// The lots are picked by what they ask, not by number: one for every kind of
+// order, so a new kind is in both checks as soon as a lot uses it.
 import { describe, expect, it } from 'vitest';
 import '../src/bots/allBotKits.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
@@ -14,11 +16,24 @@ import { mulberry32 } from '../src/modules/prng.js';
 import { mutedHornStart, mutedHornWith } from '../src/games/mutedHorn.js';
 import { ordersPolicies } from '../src/bots/mutedHornBot.js';
 import { OutOfBudget, solveDeal, solvePlay } from '../src/bots/mutedHornSolver.js';
+import { LOTS } from '../src/games/mutedHornLots.js';
 import type { GameDef, HandState, SeatCount } from '../src/core/types.js';
 import { budget } from './fixtures.js';
 
 const deal = (def: GameDef, lot: number, seed: number): HandState =>
   dealHand(def, makeMatch(def, { targetScore: 1, aux: mutedHornStart(lot), houseRules: {} }), mulberry32(seed * 7907 + lot));
+
+/** The first lot that uses each kind of order, each postmark, the whistle and a blind deal, and the last lot. */
+const ONE_OF_EACH: readonly number[] = (() => {
+  const seen = new Set<string>();
+  const lots = new Set<number>([1, LOTS.length]);
+  for (const l of LOTS) {
+    const asks = [...(l.extras ?? []), ...(l.marks ?? []).map((m) => `mark:${typeof m === 'number' ? 'n' : m}`), ...(l.whistle !== undefined ? ['whistle'] : []), ...(l.blind ? ['blind'] : [])];
+    if (asks.some((a) => !seen.has(a))) lots.add(l.lot);
+    asks.forEach((a) => seen.add(a));
+  }
+  return [...lots].sort((a, b) => a - b);
+})();
 
 /** Any line that clears, by the engine alone: no memo, no folding of cards. */
 function engineClears(def: GameDef, s: HandState): boolean {
@@ -51,7 +66,7 @@ describe('The Muted Horn: the open-hands solver agrees with the engine', () => {
     let cleared = 0;
     for (const seats of [3, 4, 5] as SeatCount[]) {
       const def = mutedHornWith(seats);
-      for (const lot of [1, 6, 14, 20, 24, 26, 36, 38, 39, 40, 42, 49]) {
+      for (const lot of ONE_OF_EACH) {
         for (let seed = 1; seed <= 2; seed++) {
           const start = deal(def, lot, seed);
           let solved;
@@ -81,9 +96,9 @@ describe('The Muted Horn: the open-hands solver agrees with the engine', () => {
     const verdicts = { clears: 0, lost: 0 };
     for (const seats of [3, 4, 5] as SeatCount[]) {
       const def = mutedHornWith(seats);
-      // Lots whose orders keep a hand going to its last cards, and the two rules of the night.
-      for (const lot of [15, 17, 19, 20, 21, 27, 28, 34, 36, 38, 40, 41, 44, 47, 48, 49]) {
-        for (let seed = 1; seed <= 6; seed++) {
+      // Every lot past the plain letters and postmarks: their orders keep a hand going to its last cards.
+      for (const lot of LOTS.filter((l) => l.extras !== undefined || l.whistle !== undefined).map((l) => l.lot)) {
+        for (let seed = 1; seed <= 4; seed++) {
           const ending = playDownTo(def, deal(def, lot, seed), 3);
           if (ending.phase.kind !== 'playing') continue;
           const want = engineClears(def, ending);
@@ -100,13 +115,19 @@ describe('The Muted Horn: the open-hands solver agrees with the engine', () => {
 });
 
 describe('The Muted Horn: letters dealt blind beside a lie low', () => {
-  it('always deal the Postmaster a letter, so the courier left to lie low never holds Horn IV', () => {
+  it('deal the lie low to a courier with no Horn when there is one, and never to the Postmaster', () => {
+    const lot = LOTS.find((l) => l.blind && l.extras?.includes('lieLow'))!.lot;
     for (const seats of [3, 4, 5] as SeatCount[]) {
       const def = mutedHornWith(seats);
       for (let seed = 1; seed <= 60; seed++) {
-        const start = deal(def, 44, seed);
-        const postmaster = start.hands.findIndex((h) => h.some((c) => c.id === 'horn-4'));
-        expect(start.coop?.tasks.some((t) => t.kind === 'letter' && t.owner === postmaster), `${seats} players, seed ${seed}`).toBe(true);
+        const start = deal(def, lot, seed);
+        const low = start.coop!.tasks.find((t) => t.kind === 'lieLow')!;
+        const horns = (s: number): number => start.hands[s]!.filter((c) => c.suit === 'horn').length;
+        const couriers = start.hands.map((h, s) => (h.length > 0 ? s : -1)).filter((s) => s >= 0);
+        expect(low.owner, `${seats} players, seed ${seed}`).not.toBeNull();
+        expect(start.hands[low.owner!]!.some((c) => c.id === 'horn-4'), `${seats} players, seed ${seed}`).toBe(false);
+        if (couriers.some((s) => horns(s) === 0)) expect(horns(low.owner!), `${seats} players, seed ${seed}`).toBe(0);
+        expect(start.coop!.tasks.some((t) => t.kind === 'letter' && t.owner === low.owner)).toBe(false);
       }
     }
   });
