@@ -71,7 +71,7 @@ const BUDGETS: readonly Budget[] = [
   // 2026-12-15: The Muted Horn's six new orders (the goal bar's few words for each, data/coop.ts): 74.81 as deployed
   // (with VITE_LOBBY_URL and VITE_REPORT_TO set), 74.7 → 74.9.
   // 4.6: each game's intro copy (data/gameCopy.tsx) and the intro page left for a chunk of their own, fetched
-  // once the home index is up: 74.81 → 65.43 (a plain build). The budget stays; the room is for what 4.6 adds to the first
+  // once the home index is up: 74.80 → 65.43 (a plain build). The budget stays; the room is for what 4.6 adds to the first
   // paint (the error reporter, the offline worker's registration).
   { pattern: /^index-.*\.js$/, maxKbGz: 74.9, description: 'Main entry chunk (app code)' },
   // The hand summary and every game's score breakdown: first needed when a

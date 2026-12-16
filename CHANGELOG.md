@@ -18,7 +18,7 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   of the table size where the size changes the words; the Rules page loads
   it as its own chunk (`RulesProse`, 8 KB). Gzipped: the bot worker 53.40 →
   45.54 KB (it was at 100 % of its budget), the reference-table worker
-  61.44 → 53.56, the games chunk on the first paint by 6.6 KB to 14.90; the
+  61.44 → 53.56, the games chunk on the first paint 21.77 → 14.90; the
   Cloudflare Worker loses the same text. Budgets unchanged: the room is the
   point. No wording changed. `tests/rulesText.test.ts`: every game has its
   text at every size it plays, sized games say what the size changes.
@@ -27,7 +27,7 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   catalog, though the home index shows only a name and a tagline and a saved
   table shows neither. They are now `src/ui/data/gameCopy.tsx`, loaded with
   the intro page (itself a lazy chunk, fetched as soon as the home index is
-  up) and the Rules tab. The main chunk: 74.81 → 65.43 KB gzipped, of a
+  up) and the Rules tab. The main chunk: 74.80 → 65.43 KB gzipped, of a
   74.9 KB budget it had filled. No wording changed. The intro tests wait
   for the page (`findByRole`), as a player's browser does.
 - **A card played in the moment a friends' table restarts is no longer lost.**
