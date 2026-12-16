@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { applyMove, dealHand, makeMatch } from '../../src/core/engine.js';
-import { bridge, hearts } from '../../src/games/index.js';
+import { bridge, hearts, mutedHorn } from '../../src/games/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { runBotRequest } from '../../src/ui/workers/botProtocol.js';
 import { recapHands } from '../../src/ui/data/handRecap.js';
@@ -71,6 +71,19 @@ describe('HandRecap', () => {
       expect(within(all).getByText('declarer')).toBeTruthy();
       expect(within(all).getByText('dummy')).toBeTruthy();
     }
+  });
+
+  it('tells the stylesheet how many lines the tallest hand has, so a five-suit pack is set a size down', () => {
+    // The type is sized from the window's height for a name and four suits; the Muted Horn's horns are a fifth
+    // suit, and at the four-suit size its summary ran taller than the window and scrolled.
+    const four = render(<HandRecap hand={playOut(hearts, 5).done} playerNames={NAMES} viewerSeat={0} />);
+    expect(four.getByRole('group', { name: 'All four hands as dealt' }).style.getPropertyValue('--t-deal-lines')).toBe('5');
+    four.unmount();
+    const { done } = playOut(mutedHorn, 3);
+    const suits = Math.max(...recapHands(done)!.map((h) => new Set(h.map((c) => c.suit)).size));
+    expect(suits).toBe(5);
+    render(<HandRecap hand={done} playerNames={NAMES} viewerSeat={0} />);
+    expect(screen.getByRole('group', { name: 'All four hands as dealt' }).style.getPropertyValue('--t-deal-lines')).toBe('6');
   });
 
   it('is open on a wide screen and folded on a phone, where it would push "Next hand" off the screen', () => {

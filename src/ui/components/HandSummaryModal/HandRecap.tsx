@@ -46,6 +46,9 @@ export function HandRecap({
   const columns: readonly (readonly number[])[] =
     players === 3 ? [[1], [0], [2]] : players === 4 ? [[1], [2, 0], [3]] : players === 5 ? [[2, 1], [0], [3, 4]] : [[2, 1], [3, 0], [4, 5]];
   const ems = columns.reduce((sum, col) => sum + Math.max(...col.map((o) => handEms(hands[at(o)] ?? [], playerNames[at(o)] ?? ''))), 2.6);
+  // The lines of the tallest hand (its name and a line a suit): the type is set from the window's height for a hand
+  // of five lines, so a pack with a fifth suit (the Muted Horn's horns) is set a size down and the dialog does not scroll.
+  const lines = Math.max(5, ...hands.map((h) => 1 + new Set(h.map((c) => c.suit)).size));
   const seat = (s: SeatIndex, area: string) => (
     <div style={{ gridArea: area }} className="min-w-0">
       <SeatHand cards={hands[s]} name={playerNames[s]} role={roleOf(contract, s, declarerWord)} laidAside={hand.discards?.[s] ?? (nest && contract?.declarer === s ? nestCards : null)} asideWord={hand.discards ? 'bid with' : 'laid away'} tenHigh={hand.melds !== undefined} />
@@ -64,6 +67,7 @@ export function HandRecap({
         className={`${players === 4 ? 't-sum-compass ' : players === 3 ? 't-sum-tri ' : ''}t-deal-hands mt-2 grid`}
         style={{
           ['--t-deal-ems' as string]: ems.toFixed(1),
+          ['--t-deal-lines' as string]: lines,
           // Each column as wide as its hands: a long name or a long suit keeps its line, and the spare width goes between the columns.
           gridTemplateColumns: 'repeat(3, minmax(0, auto))',
           justifyContent: 'space-between',

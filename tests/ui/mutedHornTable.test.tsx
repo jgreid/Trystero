@@ -1,6 +1,7 @@
 // The Muted Horn at the table: the briefing panel (the lot, the orders still
 // open as buttons, the postcard choice with what each card would say and the
 // way out above the cards), the orders by each seat and in the score column,
+// the viewer's own orders written out at their seat and a postcard drawn as one,
 // the goal bar's words through a lot, the hand summary for a lot cleared and
 // a lot lost (no seat columns, the right way on), the stage a table has
 // reached in the saved settings, and the lot's postcard sentence under the
@@ -13,7 +14,7 @@ import { HandSummaryModal } from '../../src/ui/components/HandSummaryModal.js';
 import { goalLine, seatStat, type GoalInput } from '../../src/ui/data/goalLine.js';
 import { handStory } from '../../src/ui/data/handStory.js';
 import { orderWords } from '../../src/ui/data/coop.js';
-import { failureWords } from '../../src/ui/data/coopWords.js';
+import { failureWords, orderAsk } from '../../src/ui/data/coopWords.js';
 import { packMap } from '../../src/ui/data/packMap.js';
 import { DEFAULT_SETTINGS, stagePlace, withStageAt, withStageCleared } from '../../src/ui/data/persistence.js';
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../../src/core/engine.js';
@@ -130,8 +131,43 @@ describe('orders at the table', () => {
     const line = goalLine(input(playing, owner));
     expect(line.title).toBe('Lot 1: The short walk · 0 of 1 order met');
     expect(line.progress).toEqual({ have: 0, need: 1 });
-    expect(line.details.join(' ')).toContain(`Yours: ${orderWords(playing.coop!.tasks[0]!)}`);
+    // In play the viewer's orders are written out at their own seat, so the facts line does not repeat them.
+    expect(line.details.join(' ')).not.toContain('Yours:');
     expect(seatStat(input(playing), owner)).toBe(orderWords(playing.coop!.tasks[0]!));
+  });
+
+  it("the viewer's own seat writes their orders out in sentences, and says so when they hold none", () => {
+    render(<SeatOrders hand={playing} seat={owner} tricks={0} own />);
+    const mine = screen.getByRole('list', { name: 'Your orders' });
+    const [before] = orderAsk(playing.coop!.tasks[0]!);
+    expect(before).toBe('Win the trick with');
+    expect(within(mine).getByText(before)).toBeTruthy();
+    expect(mine.querySelectorAll('.t-order')).toHaveLength(0);
+    const idle = ([0, 1, 2, 3] as const).find((s) => playing.coop!.tasks.every((t) => t.owner !== s))!;
+    render(<SeatOrders hand={playing} seat={idle} tricks={0} own />);
+    expect(screen.getByText('No order of your own: help the others')).toBeTruthy();
+  });
+
+  it('says an order to its courier in a sentence, whatever its kind', () => {
+    const base = { owner: 0 as SeatIndex, claimable: true, status: 'open' as const };
+    const card = playing.coop!.tasks[0]!.card!;
+    expect(orderAsk({ ...base, kind: 'letter', card, mark: 'first' })).toEqual(['Win the trick with', 'before any other letter']);
+    expect(orderAsk({ ...base, kind: 'letter', card, mark: 'last' })).toEqual(['Win the trick with', 'after every other letter']);
+    expect(orderAsk({ ...base, kind: 'letter', card, mark: 2 })).toEqual(['Win the trick with', 'as letter number 2']);
+    expect(orderAsk({ ...base, kind: 'count', value: 1 }, 0)).toEqual(['Win exactly 1 trick', '(you have 0)']);
+    expect(orderAsk({ ...base, kind: 'lieLow' })[0]).toBe('Win no trick at all');
+    expect(orderAsk({ ...base, kind: 'handDelivery', card, owner: null })).toEqual(['', 'must itself win a trick']);
+  });
+
+  it('a postcard is drawn as a postcard, in the sender\'s voice, apart from the orders', () => {
+    const card = playing.hands[owner]![0]!;
+    const sent: HandState = { ...playing, coop: { ...playing.coop!, signals: { ...playing.coop!.signals, [owner]: [{ card, tag: 'highest', played: 0 }] } } };
+    const { container } = render(<SeatOrders hand={sent} seat={owner} tricks={0} />);
+    const post = container.querySelector('.t-postcard')!;
+    expect(post.getAttribute('aria-label')).toMatch(/^Postcard: holds .+ \(highest\)$/);
+    expect(post.textContent).toContain('I hold');
+    expect(post.textContent).toContain('my highest');
+    expect(post.classList.contains('t-order')).toBe(false);
   });
 
   it('the score column lists every order with its courier and the sitting so far', () => {

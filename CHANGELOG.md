@@ -9,6 +9,33 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+- **The Muted Horn's hand summary no longer scrolls.** The whole-hand panel set its type from the window's height
+  for hands of a name and four suits; the horns are a fifth line, so at 1280×800 the dialog ran about thirty pixels
+  over and showed a scroll bar with everything in view. `HandRecap` now tells the stylesheet the lines of the tallest
+  hand (`--t-deal-lines`) and the type is set in proportion. In Berlin the viewer's orders keep clear of Take back,
+  and a postcard in a seat's block drops "I hold" to fit. Covered by `tests/ui/handRecap.test.tsx`.
+- **The Muted Horn says what each courier must do, and a postcard looks like
+  one.** Jeff, playing it: it was not clear what each person, himself
+  included, had to do in a round, and what a courier had told the table
+  looked like an order. A player's own orders were "7♥ No. 1" in the facts
+  line, which a phone does not show, so on a phone they were nowhere. Now the
+  viewer's own seat writes them out on the felt at every width ("Win the
+  trick with 7♥ as letter number 2", "No order of your own: help the
+  others"), with what the whole table carries under them; the other seats
+  and the column say "wins 7♦ second" where they said "7♦ No. 2"; and a
+  postcard is cream paper with a stamp, tilted, in the sender's hand ("I
+  hold 9♠ my highest"). The facts line no longer repeats the orders in play.
+  A player holding more than one order can still push a phone's hand down
+  by a line. `tests/ui/mutedHornTable.test.tsx`.
+- **The goal bar's chip stays on one line.** Found by the 4.7 report card
+  (every game played for a hand on a desktop and a phone): in Euchre at
+  1280 × 800 the chip "They made it" broke into three lines over the trick
+  bar, beside a long goal sentence. The no-wrap rule was in the phone block
+  of `play.css` only; it now applies at every width, and the chip moves to
+  the next row whole. `tests/ui/momentChip.test.ts`.
+
 ## 4.6.0 — 2026-12-16
 
 Solid ground, the first step to 5.0: progress can be saved and restored, solo play works with no network, a page
