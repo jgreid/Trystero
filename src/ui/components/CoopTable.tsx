@@ -459,7 +459,8 @@ export function PostcardInPlay({ def, hand, viewerSeat, live, onSignal }: { read
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className="t-postcard-offer inline-flex min-h-9 cursor-pointer items-center rounded-md border px-3 text-base font-semibold hover:bg-(--t-gold) hover:text-[#0a0e1a]" style={{ ...BUTTON_STYLE, borderColor: 'var(--t-border-strong)', borderStyle: 'dashed' }}>
-        <span>Send <span className="t-wide-word">your </span>postcard</span>
+        {/* One already on the table (two each: Beginner, or a lot dealt with more): say this is another. */}
+        <span>Send <span className="t-wide-word">{(coop.signals[viewerSeat]?.length ?? 0) > 0 ? 'another ' : 'your '}</span>postcard</span>
       </button>
     );
   }

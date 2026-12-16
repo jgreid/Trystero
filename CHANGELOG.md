@@ -11,6 +11,21 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The Muted Horn: a lot that keeps failing is dealt with more postcards.** A lot was dealt again without end, and the late
+  lots clear four or five deals in ten with bots, so runs of failures are ordinary and nothing offered a way on. After three
+  failed deals of a lot (`RELIEF_AFTER`, counted by the sitting's `attempts`), it is dealt with one more postcard for each
+  courier, two more where the table shares them, and one for the whole table on a lot that allows none, until it clears; the
+  orders are the lot's own. The briefing says why ("Three deals of this lot have failed, so now each player may send two
+  postcards"), the summary of the third failure says the next deal has more, and the button during play reads "Send another
+  postcard" once one is on the table. `CoopState.relief` carries the fact to the table; the daily dispatch (three tries) never
+  reaches it. On a phone the offer of a postcard no longer covers a seat when the seats' rows reach the hand: it shares the
+  line Take back is on. The bots send a second postcard where a hand
+  allows two (this, and the Beginner level): on their turn in the first trick, by the same list as the first, since the round
+  before the lead asks each courier once. Forecaster tables, four players, 100 deals a lot: lots 28, 29, 47, 48, 49 clear
+  61, 72, 34, 30, 36 as usual and 65, 79, 53, 36, 42 eased (+8 ± 6 points over the 500); the shared and silent lots 30 to 35
+  go from 57 to 63 on average (`lab/muted-horn.md`). `bench/muted-horn.ts --attempts=3` measures a lot as it is then dealt. Tests: `tests/mutedHorn.test.ts`
+  (allowance at each level, shared and silent lots, same orders, the count reset on a clear) and
+  `tests/ui/mutedHornTable.test.tsx` (the summary line).
 - **The Muted Horn, reviewed as a player (play, words and every screen size).** Driven through more than 30 hands at three, four
   and five players on phones, tablets and a desktop. What it found and fixed:
   - *Your own orders were under your hand on a phone.* A seat holds a courier's orders and postcard, and three or four

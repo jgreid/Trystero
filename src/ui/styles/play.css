@@ -717,4 +717,7 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   /* The offer of a postcard rides on the dock's top edge, in the felt's left corner (the slip keeps the right, and
      steps aside for it): a line of its own in the dock put the trick under the hand on a 660 px screen. */
   .t-fan-dock > .t-postcard-offer.t-postcard-offer { position: absolute; left: 8px; bottom: calc(100% + 6px); z-index: 10; height: 40px; min-height: 40px; margin: 0; align-self: auto; background: var(--t-bg) !important; }
+  /* No free corner on the felt (the seats' rows reach the dock, and the slip has taken the dock's first line): the
+     offer shares that line, at its right, in place of covering a seat. */
+  .t-fan-dock:has(> .t-slip[data-row]) > .t-postcard-offer.t-postcard-offer { position: static; align-self: flex-end; margin-top: calc(-40px - 0.75rem); }
 }

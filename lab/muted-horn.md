@@ -474,6 +474,42 @@ second order of another kind; a first-trick order beside two letters cleared
 44 % and was not kept. Circuit 2 at five is steeper than it was (72 % over the
 seven rows against 82 %): its last lot at 57 % is the row to ease next.
 
+## More postcards after three failed deals (2026-12-16)
+
+A lot that has failed three deals running is dealt with more postcards until it
+clears (`RELIEF_AFTER`): one more each, two more in a shared pool, one for the
+table on a silent lot. Forecaster in every chair, four players, 100 deals a
+lot, the same deals both ways (`bench/muted-horn.ts --attempts=3`). A lot of
+100 deals swings about ±10, so read the groups, not a row.
+
+| Lot | Postcards | As usual | Eased |
+| --- | --- | ---: | ---: |
+| 28 The collection plate | one each | 61 | 65 |
+| 29 Wrong pigeonholes | one each | 72 | 79 |
+| 30 Poste restante | 2 shared | 65 | 71 |
+| 31 One call | 1 shared | 55 | 65 |
+| 32 Radio silence | none | 63 | 65 |
+| 33 The blackout | none | 54 | 60 |
+| 34 Short of stamps | 2 shared | 59 | 73 |
+| 35 The mislaid sack | 2 shared | 45 | 46 |
+| 43 The long round | 2 shared | 44 | 48 |
+| 44 The night desk | none | 48 | 52 |
+| 45 Five addresses | one each | 40 | 40* |
+| 46 Lost property | 2 shared | 47 | 44 |
+| 47 The ledger | one each, count | 34 | 53 |
+| 48 The estate | one each | 30 | 36 |
+| 49 Lot 49 | one each | 36 | 42 |
+
+The one-each lots 28, 29, 47, 48, 49: 233 of 500 as usual, 275 eased (+8.4
+points, ± about 6). Those rows are with the bots sending a second postcard on
+their turn in the first trick; before that change the bots sent one, and the
+same five lots read 61, 72, 34, 30, 36 eased, to the deal: the extra postcard
+did nothing at a table of bots. (*Lot 45 was measured before that change only.)
+The shared and silent lots 30 to 35 and 43, 44, 46 go from 480 to 524 of 900
+(+4.9 points). Not measured: three and five players, the Beginner level
+(two each already, so its bots now send two as well), and how much a
+person's own second postcard is worth, which is the point of it.
+
 ## The daily dispatch's deals
 
 The daily dispatch (`src/ui/data/hornDaily.ts`) deals one lot a date to

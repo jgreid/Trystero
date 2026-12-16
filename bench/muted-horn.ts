@@ -44,6 +44,8 @@ const seats = Number(arg('seats') ?? 4) as SeatCount;
 const deals = Number(arg('deals') ?? 200);
 const seed0 = Number(arg('seed') ?? 1);
 const [from, to] = (arg('lots') ?? `1-${LAST_LOT}`).split('-').map(Number) as [number, number | undefined];
+/** Failed deals of the lot before this one (--attempts=3 measures the lot with its extra postcards). */
+const attempts = Number(arg('attempts') ?? 0);
 const forced = arg('postcards') as ForcedPostcards | undefined;
 const bot = botNamed(arg('bot') ?? 'tactician');
 const partner = arg('partner') ? botNamed(arg('partner')!) : bot;
@@ -56,7 +58,7 @@ for (let lot = from; lot <= (to ?? from); lot++) {
   let cleared = 0;
   let tricks = 0;
   for (let d = 0; d < deals; d++) {
-    const match = makeMatch(def, { targetScore: 1, aux: mutedHornStart(lot), houseRules });
+    const match = makeMatch(def, { targetScore: 1, aux: { ...mutedHornStart(lot), attempts }, houseRules });
     let hand = dealHand(def, match, mulberry32(seed0 * 100_003 + lot * 1009 + d));
     const rng = mulberry32(seed0 * 7919 + lot * 31 + d);
     const first = actorOf(hand).seat;

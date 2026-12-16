@@ -252,6 +252,9 @@ describe('the summary of a lot', () => {
     const why = failureWords(hand, NAMES)!;
     expect(why.length).toBeGreaterThan(0);
     expect(handStory({ gameId: 'mutedHorn', def: mutedHorn, hand, viewerSeat: 0, playerNames: NAMES, match: after })).toBe(`${why}. The same lot is dealt again.`);
+    // The third failure running: the summary says the next deal has more postcards.
+    const third = { ...after, aux: { ...after.aux, attempts: 3 } };
+    expect(handStory({ gameId: 'mutedHorn', def: mutedHorn, hand, viewerSeat: 0, playerNames: NAMES, match: third })).toBe(`${why}. The same lot is dealt again, with more postcards.`);
     render(<HandSummaryModal gameId="mutedHorn" def={mutedHorn} result={hand.phase.result} match={after} playerNames={NAMES} gameOver={false} winnerSeats={null} hand={hand} onContinue={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Deal it again' })).toBeTruthy();
   });
@@ -317,7 +320,7 @@ describe("the lot's postcard sentence", () => {
   const rule = (hand: HandState): string | undefined => mutedHorn.coop!.brief!(hand)[2];
   it('is silent when postcards are as usual, and says what a house rule or a lot changes', () => {
     expect(rule(deal(5).hand)).toBeUndefined();
-    expect(rule(deal(5, { houseRules: { [MH_EASY]: true } }).hand)).toBe('This lot, each player may send 2 postcards.');
+    expect(rule(deal(5, { houseRules: { [MH_EASY]: true } }).hand)).toBe('This lot, each player may send two postcards.');
     expect(rule(deal(5, { houseRules: { [MH_HARD]: true } }).hand)).toBe('This lot, the whole table shares 2 postcards: once they are sent, nobody may send another.');
     const silent = LOTS.find((l) => l.postcards?.none)!.lot;
     expect(rule(deal(5, { aux: mutedHorn.coop!.stages!.startAt(silent) }).hand)).toBe('No postcards this lot: nobody may show a card.');

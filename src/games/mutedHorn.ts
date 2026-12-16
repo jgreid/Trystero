@@ -16,7 +16,7 @@ import type { Card, CoopState, GameDef, HandScoreResult, HandState, MatchAux, Se
 import { STANDARD_RANKING, fillSeats, playingSeats, seatAfter, signalCount, signalTag } from '../core/types.js';
 import { MUTED_HORN_40 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
-import { HORN, POSTMASTER_CARD_ID, dealOrders, isHorn, judgeOrders, legalClaims, postcardRuleText, tricksLeft } from '../modules/mutedHorn.js';
+import { HORN, POSTMASTER_CARD_ID, RELIEF_AFTER, dealOrders, isHorn, judgeOrders, legalClaims, postcardRuleText, tricksLeft } from '../modules/mutedHorn.js';
 import type { PostcardSays } from '../modules/mutedHorn.js';
 import { CIRCUIT_SIZE, LAST_LOT, lotAt } from './mutedHornLots.js';
 
@@ -45,6 +45,8 @@ export const mutedHornAux = (aux: MatchAux | undefined): MutedHornAux => {
 
 /** A sitting that starts on `lot`. */
 export const mutedHornStart = (lot: number): MatchAux => ({ lot, attempts: 0, cleared: [] });
+
+export { RELIEF_AFTER };
 
 const HAND_SIZE: Readonly<Record<number, number>> = { 3: 13, 4: 10, 5: 8 };
 
@@ -160,22 +162,26 @@ const make = (n: SeatCount, forced: ForcedPostcards | undefined): GameDef => ({
   initialHandState: ({ deck, hands, dealer, dealt, aux, houseRules }) => {
     const hard = houseRules[MH_HARD] === true;
     const easy = !hard && houseRules[MH_EASY] === true;
-    const { lot } = mutedHornAux(aux);
+    const { lot, attempts } = mutedHornAux(aux);
+    const relief = attempts >= RELIEF_AFTER;
     const spec = lotAt(lot);
     const seats = playingSeats({ seatCount: n });
     const inHands = hands.flat();
     const rule = forced === undefined ? (spec.postcards ?? {}) : forced === 'none' ? { none: true as const } : { says: forced };
-    const each = rule.none ? 0 : easy ? 2 : 1;
-    const shared = rule.shared !== undefined ? rule.shared : hard ? 2 : undefined;
+    const more = relief ? 1 : 0;
+    const each = rule.none ? more : (easy ? 2 : 1) + more;
+    const usual = rule.shared !== undefined ? Math.min(rule.shared, hard ? 2 : rule.shared) : hard ? 2 : undefined;
+    const shared = rule.none ? (relief ? 1 : undefined) : usual !== undefined ? usual + 2 * more : undefined;
     const coop: CoopState = {
       tasks: dealOrders(spec, deck, inHands, n, hard, hands),
       signals: fillSeats(hands.length, () => []),
       signalsLeft: fillSeats(hands.length, (s) => (seats.includes(s) ? each : 0)),
-      ...(shared !== undefined && each > 0 ? { signalPool: Math.min(shared, hard ? 2 : shared) } : {}),
+      ...(shared !== undefined && each > 0 ? { signalPool: shared } : {}),
       signalKind: rule.says ?? 'tag',
       ...(dealt < deck.length ? { aside: deck.slice(dealt) } : {}),
       result: 'open',
       stage: lot,
+      ...(relief ? { relief: true as const } : {}),
     };
     return {
       trump: { suit: HORN, ineligible: null },

@@ -102,6 +102,13 @@ export interface PostcardRule {
 export type PostcardSays = 'tag' | 'count' | 'card';
 
 /**
+ * A lot that has failed this many deals running is dealt with more postcards
+ * until it clears: one more for each courier, two more in a shared pool, and
+ * one for the table on a lot that allows none.
+ */
+export const RELIEF_AFTER = 3;
+
+/**
  * What is different about tonight's postcards, in a sentence for the table
  * to read out with the lot; empty when they are as usual. Read from the dealt
  * state, so a house rule's allowance is said as it stands.
@@ -117,8 +124,10 @@ export function postcardRuleText(coop: CoopState): string {
         ? 'This lot, your postcard shows one card and nothing else. It does not say whether the card is your highest or lowest.'
         : '';
   const shared = coop.signalPool !== undefined ? coop.signalPool + sent : undefined;
-  const pool = shared !== undefined ? `This lot, the whole table shares ${shared === 1 ? 'one postcard' : `${shared} postcards`}: once ${shared === 1 ? 'it is' : 'they are'} sent, nobody may send another.` : '';
-  const more = shared === undefined && each > 1 ? `This lot, each player may send ${each} postcards.` : '';
+  // A lot dealt again with more postcards says why (RELIEF_AFTER).
+  const lead = coop.relief ? 'Three deals of this lot have failed, so now' : 'This lot,';
+  const pool = shared !== undefined ? `${lead} the whole table shares ${shared === 1 ? 'one postcard' : `${shared} postcards`}: once ${shared === 1 ? 'it is' : 'they are'} sent, nobody may send another.` : '';
+  const more = shared === undefined && each > 1 ? `${lead} each player may send ${each === 2 ? 'two' : each === 3 ? 'three' : each} postcards.` : '';
   return [says, pool, more].filter(Boolean).join(' ');
 }
 

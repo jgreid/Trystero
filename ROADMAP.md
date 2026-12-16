@@ -16,8 +16,11 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   stands and the furthest lot, not the start of a circuit, and the circuits'
   names are shown nowhere but the daily dispatch. The game's levels (two
   postcards each; two for the table and a letter more) are house rules in
-  Settings, not a choice on the intro. A lot that keeps failing is dealt
-  again without end: nothing offers a way round it. Take back can land on a
+  Settings, not a choice on the intro. A lot that has failed three deals is dealt with more
+  postcards; a bot sends its second only in the first trick, by the same
+  list as its first (a postcard chosen later, from what the play has shown,
+  is not built), and the eased lots are measured at four players only.
+  Take back can land on a
   seat's postcard that arrived after it was placed. On a 393×660 phone a
   ten-card hand still leaves the lower fifth of the trick's row under the
   dock (the cards themselves show).

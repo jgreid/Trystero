@@ -533,6 +533,8 @@ export interface CoopState {
   readonly result: 'open' | 'won' | 'lost';
   /** The def's label for what is being played (the lot number), for the table and the record. */
   readonly stage?: number;
+  /** The def raised this hand's signal allowance because the stage keeps failing; the table says why. */
+  readonly relief?: true;
 }
 
 /**

@@ -51,7 +51,8 @@ const MUTED_HORN =
   'Before the first lead each courier in turn may send theirs or hold it; a held postcard may be sent later, on your own turn before you play. ' +
   'Lots often change the postcard rule: it may say how many of the suit you hold in place of the mark, show the card alone, be shared by the table, or be forbidden. ' +
   'Follow suit if you can; if you cannot, play anything. The highest Horn wins the trick, or else the highest card of the suit led. ' +
-  'The hand stops the moment every order is met, or one can no longer be. A lot that fails is dealt again; a lot that clears moves the table on to the next.';
+  'The hand stops the moment every order is met, or one can no longer be. A lot that fails is dealt again; a lot that clears moves the table on to the next. ' +
+  'A lot that has failed three deals running is dealt with more postcards until it clears: one more for each courier, two more where the table shares them, and one for the whole table on a lot that allows none.';
 
 const TEXT: Readonly<Record<GameId, string | ((n: SeatCount) => string)>> = {
   sloppySeconds: 
