@@ -243,10 +243,10 @@ describe("the lot's postcard sentence", () => {
   const rule = (hand: HandState): string | undefined => mutedHorn.coop!.brief!(hand)[2];
   it('is silent when postcards are as usual, and says what a house rule or a lot changes', () => {
     expect(rule(deal(5).hand)).toBeUndefined();
-    expect(rule(deal(5, { houseRules: { [MH_EASY]: true } }).hand)).toBe('Tonight every courier has 2 postcards.');
-    expect(rule(deal(5, { houseRules: { [MH_HARD]: true } }).hand)).toBe('Tonight the table has 2 postcards between it.');
+    expect(rule(deal(5, { houseRules: { [MH_EASY]: true } }).hand)).toBe('This lot, each player may send 2 postcards.');
+    expect(rule(deal(5, { houseRules: { [MH_HARD]: true } }).hand)).toBe('This lot, the whole table shares 2 postcards: once they are sent, nobody may send another.');
     const silent = LOTS.find((l) => l.postcards?.none)!.lot;
-    expect(rule(deal(5, { aux: mutedHorn.coop!.stages!.startAt(silent) }).hand)).toBe('No postcards tonight.');
+    expect(rule(deal(5, { aux: mutedHorn.coop!.stages!.startAt(silent) }).hand)).toBe('No postcards this lot: nobody may show a card.');
   });
 
   it('does not change as postcards are sent', () => {

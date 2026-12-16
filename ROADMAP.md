@@ -14,7 +14,9 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   and crowds the goal bar: choosing by tapping the hand itself would fix both.
   The dead letter (three players) is shown at the briefing and in the score
   column, not on the felt. The guided hand is lot 1, which is often one trick.
-- **The Muted Horn: tuning.** Measured with bots only (lab/muted-horn.md,
+- **The Muted Horn: tuning.** Circuit 2 at five players is steeper since the
+  marked lots stopped being one lot there (57 % on its last lot, lab/muted-horn.md,
+  "Guest orders"): ease it. Measured with bots only (lab/muted-horn.md,
   "The second layout"); people at the table are the next measurement, and
   the target they were tuned to (about 90 % at lot 1 down to about 35 % at
   lot 49, bots in every chair) is a guess at what suits them. A lot is
