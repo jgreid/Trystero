@@ -4,6 +4,7 @@
 // summary, not before.
 
 import type { Card, HandState, Signal, Task } from '../../core/types.js';
+import { SUIT_SYM } from './cardLabels.js';
 import { cardWords, orderWords } from './coop.js';
 
 /** What an order asks, in a sentence, for the picker and the seat card. */
@@ -45,6 +46,61 @@ export function orderMeaning(task: Task): string {
       return 'A rule for the night: nobody may win two tricks in a row.';
     default:
       return '';
+  }
+}
+
+const ORDINAL = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
+
+/** When a marked letter must come in, as a word: "first", "last", "second"; empty for a plain letter. */
+export const markTurn = (task: Task): string =>
+  task.mark === undefined ? '' : task.mark === 'first' ? 'first' : task.mark === 'last' ? 'last' : (ORDINAL[task.mark] ?? `number ${task.mark}`);
+
+/**
+ * An order said to the courier who holds it, split round the cards it names
+ * (the cards are drawn between the two halves): ["Win the trick with",
+ * "before any other letter"]. `tricks` is the courier's count so far, for the
+ * order that is a count.
+ */
+export function orderAsk(task: Task, tricks?: number): readonly [string, string] {
+  switch (task.kind) {
+    case 'letter':
+      return [
+        'Win the trick with',
+        task.mark === 'first' ? 'before any other letter' : task.mark === 'last' ? 'after every other letter' : typeof task.mark === 'number' ? `as letter number ${task.mark}` : '',
+      ];
+    case 'lieLow':
+      return ['Win no trick at all', ''];
+    case 'count':
+      return [
+        task.value === undefined ? 'Win exactly the number of tricks you name' : `Win exactly ${task.value} ${task.value === 1 ? 'trick' : 'tricks'}`,
+        tricks !== undefined && task.status === 'open' ? `(you have ${tricks})` : '',
+      ];
+    case 'bundle':
+      return ['Win one trick that holds both', ''];
+    case 'turnedUp':
+      return task.card ? ['Win the trick with', ''] : [`Win the first trick led in ${task.suit ? SUIT_SYM[task.suit as keyof typeof SUIT_SYM] : 'its suit'}`, ''];
+    case 'splitShift':
+      return ['End on the same number of tricks as the other courier in this, and not on none', ''];
+    case 'firstTrick':
+      return ['Win the first trick', ''];
+    case 'tail':
+      return ['Win the last trick', ''];
+    case 'handDelivery':
+      return ['', 'must itself win a trick'];
+    case 'hornOne':
+      return ['', 'must win a trick that holds a letter'];
+    case 'deadDrop':
+      return ['', 'must be thrown away on a trick led in another suit'];
+    case 'whistle':
+      return [`Every letter delivered by trick ${task.value ?? '?'}`, ''];
+    case 'smallChange':
+      return ['An Ace or a 2 must win a trick', ''];
+    case 'quietHorns':
+      return ['Nobody plays a Horn', ''];
+    case 'noRepeat':
+      return ['Nobody wins two tricks in a row', ''];
+    default:
+      return [orderWords(task), ''];
   }
 }
 

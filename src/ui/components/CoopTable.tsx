@@ -11,9 +11,10 @@ import type { Card, Claim, CoopState, GameDef, HandState, SeatIndex, Signal, Tas
 import { maySignal } from '../../core/types.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
 import { cardWords, orderWords, ordersOf } from '../data/coop.js';
-import { cardPlayed, orderMeaning, postcardWords } from '../data/coopWords.js';
+import { cardPlayed, markTurn, orderAsk, orderMeaning, postcardWords } from '../data/coopWords.js';
 import { MiniCard } from './MiniCard.js';
 import { PlayingCard } from './PlayingCard.js';
+import { PostHorn } from './PostHorn.js';
 
 type Names = readonly string[];
 
@@ -38,7 +39,7 @@ const STATUS_MARK: Readonly<Record<Task['status'], string>> = { open: '', done: 
 function beside(task: Task): string {
   switch (task.kind) {
     case 'letter':
-      return orderWords(task).split(' ').slice(1).join(' ');
+      return markTurn(task);
     case 'handDelivery':
       return 'must win';
     case 'hornOne':
@@ -56,7 +57,9 @@ function beside(task: Task): string {
 
 /** One order: its card, its words, and how it stands. */
 function Order({ task, tricks }: { readonly task: Task; readonly tricks?: number }) {
-  const words = task.kind === 'letter' ? (task.mark === undefined ? '' : beside(task)) : beside(task);
+  const words = beside(task);
+  // A letter (and a card turned up as one) is won: the verb comes before the card, "wins 7♥ first".
+  const wins = task.kind === 'letter' || (task.kind === 'turnedUp' && task.card !== undefined && task.owner !== null);
   const counting = task.kind === 'count' && task.status === 'open' && tricks !== undefined;
   return (
     <span
@@ -65,6 +68,7 @@ function Order({ task, tricks }: { readonly task: Task; readonly tricks?: number
       title={`${orderWords(task)}: ${orderMeaning(task)}`}
       style={{ ...OUTFIT, color: task.status === 'failed' ? 'var(--t-red)' : task.status === 'done' ? 'var(--t-text-2)' : 'var(--t-gold-bright)' }}
     >
+      {wins && <span>wins</span>}
       {task.card && <Chip card={task.card} faded={task.status === 'done'} />}
       {task.also && <Chip card={task.also} faded={task.status === 'done'} />}
       {words && <span>{words}</span>}
@@ -78,28 +82,57 @@ function Order({ task, tricks }: { readonly task: Task; readonly tricks?: number
   );
 }
 
-/** A postcard still in its sender's hand: the card shown and what it said. */
+/**
+ * A postcard still in its sender's hand: the card shown and what it said. It
+ * is drawn as a postcard (cream paper, ink, handwriting, a stamp in the
+ * corner, a slight tilt) so that what a courier has told the table is never
+ * mistaken for an order, which is gold type on the felt.
+ */
 function Postcard({ signal }: { readonly signal: Signal }) {
   const said = postcardWords(signal);
+  // In the sender's voice: "I hold 9♠, my highest", "I hold 9♠, 3 in the suit".
+  const note = signal.count !== undefined ? `${signal.count} in the suit` : signal.tag === 'only' ? 'my only one' : signal.tag === 'middle' ? 'a middle one' : signal.tag ? `my ${signal.tag}` : '';
   return (
     <span
-      className="t-postcard inline-flex items-center gap-1 whitespace-nowrap rounded-sm border px-1 text-sm leading-none"
+      className="t-postcard inline-flex items-center gap-1 whitespace-nowrap leading-none"
+      role="img"
+      aria-label={`Postcard: holds ${cardWords(signal.card)}${said ? ` (${said})` : ''}`}
       title={`Postcard: holds ${cardWords(signal.card)}${said ? ` (${said})` : ''}`}
-      style={{ ...OUTFIT, borderColor: 'var(--t-border-strong)', borderStyle: 'dashed', color: 'var(--t-text)' }}
+      style={{ padding: '2px 4px 2px 8px', background: '#f1e6c8', color: '#2b2118', border: '1px solid #b9a36c', borderRadius: 2, boxShadow: '1px 2px 0 rgba(0,0,0,0.45)', transform: 'rotate(-1.5deg)' }}
     >
-      <span style={{ color: 'var(--t-text-2)' }}>holds</span>
-      <Chip card={signal.card} />
-      {said && <span className="font-semibold">{said}</span>}
+      <span aria-hidden="true" className="t-hide-phone text-lg font-bold italic" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+        I hold
+      </span>
+      <span aria-hidden="true" className="inline-flex"><MiniCard card={signal.card} /></span>
+      {note && (
+        <span aria-hidden="true" className="text-lg font-bold italic" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+          {note}
+        </span>
+      )}
+      <span aria-hidden="true" className="inline-flex items-center justify-center" style={{ alignSelf: 'flex-start', marginLeft: 2, border: '1px dashed #8a6f3a', color: '#8a2a2a', width: '1.1rem', height: '1.3rem' }}>
+        <PostHorn size={12} />
+      </span>
     </span>
   );
 }
 
 /** At a seat: the orders it took and the postcard it sent (until that card is played). */
-export function SeatOrders({ hand, seat, tricks }: { readonly hand: HandState; readonly seat: SeatIndex; readonly tricks: number }) {
+export function SeatOrders({ hand, seat, tricks, own = false }: { readonly hand: HandState; readonly seat: SeatIndex; readonly tricks: number; /** The viewer's own seat: in play their orders are written out in sentences (`MyOrders`). */ readonly own?: boolean }) {
   const coop = hand.coop;
   if (!coop) return null;
-  const orders = ordersOf(coop, seat);
   const cards = (coop.signals[seat] ?? []).filter((s) => !cardPlayed(hand, s.card));
+  // The viewer's own seat, in play: their orders written out, and the table's (see MyOrders).
+  if (own && hand.phase.kind === 'playing') {
+    return (
+      <span className="t-seat-orders flex flex-col items-center gap-1" style={{ flexBasis: '100%' }}>
+        <MyOrders hand={hand} seat={seat} />
+        {cards.map((s) => (
+          <Postcard key={s.card.id} signal={s} />
+        ))}
+      </span>
+    );
+  }
+  const orders = ordersOf(coop, seat);
   if (orders.length === 0 && cards.length === 0) return null;
   return (
     <span className="t-seat-orders flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
@@ -110,6 +143,50 @@ export function SeatOrders({ hand, seat, tricks }: { readonly hand: HandState; r
         <Postcard key={s.card.id} signal={s} />
       ))}
     </span>
+  );
+}
+
+/** One order written out to the courier who must meet it: mark, words, the cards it names, words. */
+function Ask({ task, tricks, label, quiet = false }: { readonly task: Task; readonly tricks?: number; readonly label?: string; readonly quiet?: boolean }) {
+  const [before, after] = orderAsk(task, tricks);
+  const colour = task.status === 'failed' ? 'var(--t-red)' : task.status === 'done' ? 'var(--t-text-2)' : quiet ? 'var(--t-text)' : 'var(--t-gold-bright)';
+  return (
+    <li className="flex flex-wrap items-center justify-center gap-x-1 font-semibold leading-tight" data-status={task.status} style={{ ...OUTFIT, color: colour }}>
+      {label && <span className="text-sm uppercase" style={{ color: 'var(--t-text-2)', letterSpacing: '0.08em' }}>{label}</span>}
+      {before && <span>{before}</span>}
+      {task.card && <Chip card={task.card} faded={task.status === 'done'} />}
+      {task.also && <Chip card={task.also} faded={task.status === 'done'} />}
+      {after && <span>{after}</span>}
+      {task.status !== 'open' && <span style={{ whiteSpace: 'nowrap' }}>{task.status === 'done' ? '✓ met' : '✗ lost'}</span>}
+    </li>
+  );
+}
+
+/**
+ * At the viewer's own seat during play: what they must do this lot, in whole
+ * sentences, and what the whole table carries. The one place a courier reads
+ * their own orders, so it is on the felt at every width (a phone draws the
+ * viewer's seat for this and nothing else).
+ */
+export function MyOrders({ hand, seat }: { readonly hand: HandState; readonly seat: SeatIndex }) {
+  const coop = hand.coop;
+  if (!coop || hand.phase.kind !== 'playing') return null;
+  const mine = ordersOf(coop, seat);
+  const table = coop.tasks.filter((t) => t.owner === null && !t.claimable);
+  const tricks = hand.completedTricks.filter((t) => t.winner === seat).length;
+  return (
+    <ul className="t-my-orders m-0 flex list-none flex-col p-0" aria-label="Your orders" style={{ maxWidth: 'min(100%, 21rem)', gap: 2, fontSize: 'clamp(1rem, 4.4vw, 1.125rem)' }}>
+      {mine.length === 0 ? (
+        <li className="text-center font-semibold leading-tight" style={{ ...OUTFIT, color: 'var(--t-text)' }}>
+          No order of your own: help the others
+        </li>
+      ) : (
+        mine.map((t, i) => <Ask key={i} task={t} tricks={tricks} />)
+      )}
+      {table.map((t, i) => (
+        <Ask key={`t${i}`} task={t} quiet label="Everyone" />
+      ))}
+    </ul>
   );
 }
 

@@ -219,11 +219,13 @@ export function Table({
       )}
     </>
   );
+  // A co-operative hand in play: a phone's felt has room for the viewer's orders at their seat, not for the seat's name over them.
+  const ordersOnly = hand.coop && hand.phase.kind === 'playing' ? ' t-hide-phone' : '';
   const figureFor = (s: SeatIndex, position: SeatPosition): ReactNode =>
     hand.coop ? (
       // Co-operative: a seat says the orders it took and shows the postcard it sent.
       <Suspense fallback={null}>
-        <SeatOrders hand={hand} seat={s} tricks={tricksWon[s]} />
+        <SeatOrders hand={hand} seat={s} tricks={tricksWon[s]} own={s === viewerSeat} />
       </Suspense>
     ) : auction ? (
       <span className="t-seat-calls flex flex-wrap items-baseline gap-x-2 font-semibold" style={{ fontFamily: 'Outfit, sans-serif' }}>
@@ -454,15 +456,17 @@ export function Table({
       </div>
 
       {/* On a phone the goal bar already says how the viewer is doing, so the
-          strip is dropped unless it holds a control (a bid-card button) or a
-          spectator's presence chip: the trick area must clear the docked fan. */}
+          strip is dropped unless it holds a control (a bid-card button), a
+          spectator's presence chip, or a co-operative game's orders (the
+          viewer's own orders are read nowhere else): the trick area must
+          clear the docked fan. */}
       <div
         className={`t-felt-south flex flex-wrap items-baseline justify-center gap-2${
-          cardButton(seatAt.south) === null && presence === undefined ? ' t-hide-phone' : ''
+          cardButton(seatAt.south) === null && presence === undefined && !(hand.coop && hand.phase.kind === 'playing') ? ' t-hide-phone' : ''
         }`}
       >
         <span
-          className="t-seat-chip text-xs font-semibold uppercase leading-none"
+          className={`t-seat-chip text-xs font-semibold uppercase leading-none${ordersOnly}`}
           data-seat={SEAT_LABEL.south}
           style={{
             color: 'var(--t-gold-bright)',
@@ -476,7 +480,7 @@ export function Table({
           {SEAT_LABEL.south}
         </span>
         <span
-          className="text-xl italic leading-none"
+          className={`text-xl italic leading-none${ordersOnly}`}
           style={{
             color: activeSeat === seatAt.south ? 'var(--t-gold-bright)' : 'var(--t-text)',
             fontFamily: 'Cormorant Garamond, serif',
@@ -486,7 +490,7 @@ export function Table({
         </span>
         {dealer === seatAt.south && (
           <span
-            className="text-xs font-semibold uppercase tracking-widest"
+            className={`text-xs font-semibold uppercase tracking-widest${ordersOnly}`}
             style={{ color: 'var(--t-text-muted)' }}
           >
             D
