@@ -330,11 +330,11 @@ ordered by it; the circuits are):
 | 7 | Inspection day | 88 | 79 | 80 | 85 |
 | 8 | First class | 90 | 88 | 85 | 84 |
 | 9 | The interoffice run | 92 | 81 | 84 | 82 |
-| 10 | Last post | 80 | 85 | 80 | 81 |
-| 11 | Carbon copies | 92 | 82 | 80 | 80 |
+| 10 | Last post (at five: 2 letters and a dead drop) | 80 | 85 | 69 | 81 |
+| 11 | Carbon copies (at five: 2 letters and an exact count) | 92 | 82 | 65 | 80 |
 | 12 | The audit | 87 | 82 | 85 | 79 |
 | 13 | The chain letter | 83 | 80 | 84 | 78 |
-| 14 | Bookends | 78 | 71 | 75 | 77 |
+| 14 | The chain letter (No. 1, 2, 3; at five: 2 letters and a turned-up one) | 82 | 70 | 57 | 77 |
 | 15 | Followed | 78 | 79 | 76 | 75 |
 | 16 | The quota | 80 | 77 | 74 | 74 |
 | 17 | Sick leave | 72 | 76 | 81 | 73 |
@@ -419,6 +419,60 @@ Everything here is still bots with bots. A row has 60 to 100 deals. The
 lots were not played through by a person beyond a few hands of Poste
 restante from the text seat; whether the dead drop, the bundle and the split
 shift are as much fun as they read is for the table to say.
+
+### Guest orders in circuits 1 and 2 (2026-12-16)
+
+Lots 1 to 14 were letters and postmarks only (a whistle at lot 6), so the first
+two circuits read as one kind of order. Five lots now carry an easy form of a
+later kind: a card to throw away (lot 3), a roll call (5), a turned-up letter
+(9), an exact count (12) and a courier who wins nothing (13). They replace
+Small parcels, The lunch counter, The interoffice run, The audit and Bookends;
+circuit 2 is ordered by its measured rate. A table of Forecasters, each
+lot under its own postcard rule (100 deals at four, 60 at three, 80 at five;
+lots 9, 12 and 13 at four are of 200 or 300):
+
+| Lot | Name | 3 players | 4 players | 5 players | Aim at four |
+| --- | --- | --- | --- | --- | --- |
+| 1 | The short walk | 97 | 98 | 94 | 92 |
+| 2 | Two doors down | 95 | 97 | 84 | 91 |
+| 3 | Return to sender (2 low letters, a dead drop) | 92 | 88 | 79 | 90 |
+| 4 | Registered mail | 97 | 85 | 91 | 88 |
+| 5 | Payday (2 letters, roll call; 1 letter at five) | 95 | 87 | 73 | 87 |
+| 6 | The night shift | 92 | 80 | 73 | 86 |
+| 7 | Inspection day | 88 | 79 | 80 | 85 |
+| 8 | First class | 90 | 88 | 85 | 84 |
+| 9 | General delivery (3 letters, one turned up; postcards say the count) | 95 | 83 | 78 | 82 |
+| 10 | Last post (at five: 2 letters and a dead drop) | 80 | 85 | 69 | 81 |
+| 11 | Carbon copies (at five: 2 letters and an exact count) | 92 | 82 | 65 | 80 |
+| 12 | Piecework (2 letters, an exact count) | 78 | 74 | 79 | 79 |
+| 13 | The decoy (1 letter, one courier lies low) | 73 | 74 | 68 | 78 |
+| 14 | The chain letter (No. 1, 2, 3; at five: 2 letters and a turned-up one) | 82 | 70 | 57 | 77 |
+
+Tried and moved: the lie low at lot 3 cleared 78 % at three and at five (a
+courier who must win nothing all night is not a third-night order), so it went
+to lot 13 and the dead drop came forward; Payday with low letters cleared 77 %
+at four and 59 % at five, so the low letters went to lot 3 and five couriers
+carry one letter; the lie low under count postcards cleared 66 % of 100 at
+four and has the usual postcards. Piecework at five cleared 59 % of 80 with two
+letters and carries one there (79 %). Rows are good to about ±10 (±6 for the rows of
+200 or more). The daily dispatch's picks for the dates of lots 3, 5 and 9 to 13
+and 14 from 2026-12-17 on were played again (`bench/horn-daily.ts --lots=`).
+
+**Marks that come to the same thing.** Marks that leave the letters one order
+are one order however written: with three letters a First and a Last force
+the middle one, as do No. 1, No. 2 and a Last, so The audit, The chain letter
+and Bookends were one lot at four players; with two letters a First, a Last
+and No. 1, No. 2 are all "one before the other", so at five (two letters each)
+five of the old circuit's seven lots were one. `plainMarks` now deals such a
+set in its plain form (numbered through from three letters, one First with
+two), circuit 2 keeps one lot of each real kind (a First, a Last, two numbered
+beside a free one, the chain), and tests/mutedHorn.test.ts holds every circuit
+to seven different sets of orders at three, four and five. At five three
+marked letters are too much for eight tricks (Last post 56 %, Carbon copies
+61 %, the chain 46 % of 80), so there those lots carry two letters and a
+second order of another kind; a first-trick order beside two letters cleared
+44 % and was not kept. Circuit 2 at five is steeper than it was (72 % over the
+seven rows against 82 %): its last lot at 57 % is the row to ease next.
 
 ## The daily dispatch's deals
 

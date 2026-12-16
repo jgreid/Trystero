@@ -2,21 +2,31 @@
 //
 // A lot is a set of orders, not a fixed deal (modules/mutedHorn.ts deals the
 // orders from the spec). Forty-nine lots in seven circuits of seven; each
-// circuit brings its own kinds of order and runs downhill. About half the lots
+// circuit brings its own kinds of order and runs downhill. The first two also
+// carry guest lots, an easy taste of later kinds (lots 3, 5, 9, 12, 13), so
+// the early nights are not all letters. About half the lots
 // change the postcard rule (`postcards`): what a postcard says, how many the
 // table has, or whether there are any. `lettersAt`, `extrasAt` and `whistleAt`
 // hold what a lot asks at a table of three or five where the measured clear
 // rates (lab/muted-horn.md, "The second layout") asked for something other
 // than at four: three is the easy size and carries more letters, five the
 // hard one and carries fewer.
+//
+// No two lots of a circuit may come to the same orders at any table size.
+// Marks that leave the letters one order are one order however written
+// (`plainMarks` deals them in the plain form): with three letters, First and
+// Last is No. 1, 2, 3; with two, a First, a Last and No. 1, 2 are all the same.
+// So the lots of Postmarks carry three letters or more wherever two marked
+// lots would otherwise meet (at five they carried two, and four of them were
+// one lot), and its last lot is the chain itself, not a First and a Last.
 
 import type { LotSpec } from '../modules/mutedHorn.js';
 
 export const CIRCUIT_SIZE = 7;
 
 export const CIRCUITS: readonly { readonly name: string; readonly teaches: string }[] = [
-  { name: 'First round', teaches: 'Letters: win the trick that holds your card.' },
-  { name: 'Postmarks', teaches: 'A stamped letter must be delivered First, Last, or in numbered order.' },
+  { name: 'First round', teaches: 'Letters: win the trick that holds your card. And a first taste of what comes later: a card to throw away, a roll call, the whistle.' },
+  { name: 'Postmarks', teaches: 'A stamped letter must be delivered First, Last, or in numbered order. Between them: a letter nobody has seen yet, an exact count, and a courier who wins nothing.' },
   { name: 'Lying low', teaches: 'One courier wins no tricks at all, or calls an exact count; or every courier must win one, or two must come out level.' },
   { name: 'Hand delivery', teaches: 'A named card must itself win a trick, or be thrown away, or travel tied to another; or a trick must go to an Ace or a 2.' },
   { name: 'Muted', teaches: 'Fewer postcards, letters dealt to couriers who did not choose them, and a letter nobody has seen yet.' },
@@ -28,19 +38,19 @@ export const LOTS: readonly LotSpec[] = [
   // ── Circuit 1: First round ──
   { lot: 1, name: 'The short walk', letters: 1, text: 'One letter, one street. If this goes wrong, nobody will ever mention it again.' },
   { lot: 2, name: 'Two doors down', letters: 2, text: 'Two letters for the same block. The addressees have not spoken since the war, whichever war it was.' },
-  { lot: 3, name: 'Small parcels', letters: 2, lettersAt: { 3: 3 }, ranks: 'low', text: 'Two parcels so light they might be empty. Those are the ones people ask about.' },
+  { lot: 3, name: 'Return to sender', letters: 2, ranks: 'low', extras: ['deadDrop'], text: 'Two small parcels go out and one card comes back unopened. It must lose its way on a trick that belongs to someone else.' },
   { lot: 4, name: 'Registered mail', letters: 3, lettersAt: { 3: 4, 5: 2 }, ranks: 'high', text: 'Three fat envelopes marked valuable. Valuable things are easy to carry and hard to explain.' },
-  { lot: 5, name: 'The lunch counter', postcards: { says: 'card' }, letters: 3, lettersAt: { 3: 4, 5: 2 }, text: 'Three letters left under three coffee cups. The waitress has seen nothing for eleven years.' },
+  { lot: 5, name: 'Payday', postcards: { says: 'card' }, letters: 2, lettersAt: { 3: 3, 5: 1 }, extras: ['rollCall'], text: 'Two pay envelopes, and the paymaster will not leave until every one of you has signed for something.' },
   { lot: 6, name: 'The night shift', letters: 2, lettersAt: { 3: 3 }, whistle: 6, whistleAt: { 3: 7, 5: 6 }, text: 'Two letters off the late truck, and the plant whistle goes when it goes, whether you are finished or not.' },
   { lot: 7, name: 'Inspection day', postcards: { shared: 3 }, letters: 3, lettersAt: { 3: 4, 5: 2 }, ranks: 'oneAce', text: 'A stack of letters, one of them nearly nothing, and a man in a grey coat outside counting bicycles.' },
   // ── Circuit 2: Postmarks ──
   { lot: 8, name: 'First class', letters: 2, lettersAt: { 3: 4 }, marks: ['first'], text: 'Somebody paid extra. Nobody knows who, and it is better not to find out by being late.' },
-  { lot: 9, name: 'The interoffice run', postcards: { says: 'count' }, letters: 3, lettersAt: { 3: 5, 5: 2 }, marks: ['first'], text: 'Nobody at the plant will admit there is a mailroom. The First has to be on the right desk before anyone asks who carried it.' },
-  { lot: 10, name: 'Last post', letters: 3, lettersAt: { 3: 5, 5: 2 }, marks: ['last'], text: 'One letter must arrive after everything else is settled. It is an apology, and timing is most of an apology.' },
-  { lot: 11, name: 'Carbon copies', postcards: { says: 'card' }, letters: 3, lettersAt: { 3: 5, 5: 2 }, marks: [1, 2], text: 'The original has to land before its copy, or the copy becomes the original and the lawyers start again.' },
-  { lot: 12, name: 'The audit', postcards: { says: 'count' }, letters: 3, lettersAt: { 3: 5, 5: 2 }, marks: [1, 2, 'last'], text: 'Letters in strict order for a client who checks. The client always checks.' },
-  { lot: 13, name: 'The chain letter', letters: 3, lettersAt: { 3: 5, 5: 2 }, marks: [1, 2, 3], text: 'Break the chain and seven years of bad luck go to the previous sender. He has had fourteen already.' },
-  { lot: 14, name: 'Bookends', postcards: { shared: 2 }, letters: 3, lettersAt: { 3: 5, 5: 2 }, marks: ['first', 'last'], text: 'The first letter opens a door and the last one closes it. What happens between is not our business.' },
+  { lot: 9, name: 'General delivery', postcards: { says: 'count' }, letters: 3, lettersAt: { 3: 4, 5: 2 }, extras: ['turnedUp'], text: 'One letter is held at the window for whoever asks first. The first card led in its suit turns out to be the one.' },
+  { lot: 10, name: 'Last post', letters: 3, lettersAt: { 3: 5, 5: 2 }, marks: ['last'], extrasAt: { 5: ['deadDrop'] }, text: 'One letter must arrive after everything else is settled. It is an apology, and timing is most of an apology.' },
+  { lot: 11, name: 'Carbon copies', postcards: { says: 'card' }, letters: 3, lettersAt: { 3: 5, 5: 2 }, marks: [1, 2], extrasAt: { 5: ['count'] }, text: 'The original has to land before its copy, or the copy becomes the original and the lawyers start again.' },
+  { lot: 12, name: 'Piecework', letters: 2, lettersAt: { 3: 3, 5: 1 }, extras: ['count'], text: 'Paid by the pickup. One of you names a number at the gate, and the foreman has a pencil.' },
+  { lot: 13, name: 'The decoy', letters: 1, lettersAt: { 3: 2 }, extras: ['lieLow'], text: 'One letter, and one of you walks the long way round with an empty bag. Whoever is watching should watch that one.' },
+  { lot: 14, name: 'The chain letter', postcards: { shared: 2 }, letters: 3, lettersAt: { 3: 5, 5: 2 }, marks: [1, 2, 3], extrasAt: { 5: ['turnedUp'] }, text: 'Break the chain and seven years of bad luck go to the previous sender. He has had fourteen already.' },
   // ── Circuit 3: Lying low ──
   { lot: 15, name: 'Followed', letters: 2, extras: ['lieLow'], text: 'One of you was followed here. That one touches nothing tonight and looks bored doing it.' },
   { lot: 16, name: 'The quota', letters: 3, lettersAt: { 3: 4, 5: 2 }, extras: ['count'], text: 'The union allows exactly so many pickups a night. Name the number and hit it.' },

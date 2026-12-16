@@ -11,6 +11,22 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The Muted Horn's first two circuits are not all letters.** Lots 1 to 14 asked for one kind of thing, "win this
+  card", with postmarks from lot 8. Five of them now bring an easy form of a later order: a card to throw away
+  (lot 3, Return to sender), a roll call (5, Payday), a letter nobody has seen (9, General delivery), an exact count
+  (12, Piecework) and a courier who wins nothing (13, The decoy). Circuit 2 runs in the order of its measured clear
+  rates; the slope at four is 98 % down to 71 % (lab/muted-horn.md, "Guest orders"). The daily dispatch's picks for
+  those lots' dates from 2026-12-17 were recorded again (`bench/horn-daily.ts --lots=`).
+- **Orders that come to the same thing are dealt as one thing.** With three letters, "first and last" and "No. 1,
+  No. 2 and last" both mean first, second, third; with two, a First, a Last and No. 1, No. 2 all mean one before
+  the other. Three lots of the old circuit 2 were one lot at four players, and five were at five. The dealer now
+  writes a forced order in its plain form (`plainMarks`), The audit and Bookends are gone (the chain letter closes
+  the circuit), and a test holds every circuit to seven different sets of orders at three, four and five. At five
+  the marked lots carry two letters and a second order of another kind (three marked letters cleared 46 to 61 %).
+- **A lot's postcard rule is said in plain words.** "Tonight a postcard says how many cards of its suit you hold,
+  not where the card stands" is now "This lot, your postcard shows one card and how many of that suit you hold. It
+  does not say whether the card is your highest or lowest"; the shared, doubled and no-postcard rules likewise
+  (`postcardRuleText`; `tests/mutedHorn.test.ts`, `tests/ui/mutedHornTable.test.tsx`).
 - **The Muted Horn's hand summary no longer scrolls.** The whole-hand panel set its type from the window's height
   for hands of a name and four suits; the horns are a fifth line, so at 1280×800 the dialog ran about thirty pixels
   over and showed a scroll bar with everything in view. `HandRecap` now tells the stylesheet the lines of the tallest

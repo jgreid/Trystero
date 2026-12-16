@@ -109,16 +109,16 @@ export type PostcardSays = 'tag' | 'count' | 'card';
 export function postcardRuleText(coop: CoopState): string {
   const sent = coop.signals.reduce((n, list) => n + list.length, 0);
   const each = Math.max(0, ...coop.signalsLeft.map((left, seat) => left + (coop.signals[seat]?.length ?? 0)));
-  if (each === 0) return 'No postcards tonight.';
+  if (each === 0) return 'No postcards this lot: nobody may show a card.';
   const says =
     coop.signalKind === 'count'
-      ? 'Tonight a postcard says how many cards of its suit you hold, not where the card stands.'
+      ? 'This lot, your postcard shows one card and how many of that suit you hold. It does not say whether the card is your highest or lowest.'
       : coop.signalKind === 'card'
-        ? 'Tonight a postcard shows its card and nothing more.'
+        ? 'This lot, your postcard shows one card and nothing else. It does not say whether the card is your highest or lowest.'
         : '';
   const shared = coop.signalPool !== undefined ? coop.signalPool + sent : undefined;
-  const pool = shared !== undefined ? `Tonight the table has ${shared === 1 ? 'one postcard' : `${shared} postcards`} between it.` : '';
-  const more = shared === undefined && each > 1 ? `Tonight every courier has ${each} postcards.` : '';
+  const pool = shared !== undefined ? `This lot, the whole table shares ${shared === 1 ? 'one postcard' : `${shared} postcards`}: once ${shared === 1 ? 'it is' : 'they are'} sent, nobody may send another.` : '';
+  const more = shared === undefined && each > 1 ? `This lot, each player may send ${each} postcards.` : '';
   return [says, pool, more].filter(Boolean).join(' ');
 }
 
@@ -181,6 +181,34 @@ function seedOf(deck: readonly Card[]): number {
 }
 
 /**
+ * The same marks in their plainest form. Marks that leave the letters only
+ * one order are one order however they are written: with three letters,
+ * "first and last" and "No. 1, No. 2 and last" both mean first, second,
+ * third; with two, "first", "last" and "No. 1, No. 2" all mean one before the
+ * other. Such a set is dealt as what it is: numbered through from three
+ * letters, one First with two, nothing with one. So a lot never looks like a
+ * new kind of order when it is an old one. Marks that leave a choice (a First
+ * and two free letters; No. 1 and No. 2 beside a free one) are returned as given.
+ */
+export function plainMarks(marks: readonly (TaskMark | undefined)[]): (TaskMark | undefined)[] {
+  const n = marks.length;
+  const first = marks.indexOf('first');
+  const last = marks.indexOf('last');
+  const chain = marks.map((m, i) => [m, i] as const).filter((e): e is readonly [number, number] => typeof e[0] === 'number').sort((a, b) => a[0] - b[0]).map((e) => e[1]);
+  const free = marks.map((m, i) => (m === undefined ? i : -1)).filter((i) => i >= 0);
+  // A chain of one is a free letter. The middle (all but the First and the Last) has one order when it is
+  // a chain alone or a single free letter.
+  const middle = chain.length >= 2 && free.length === 0 ? chain : chain.length + free.length <= 1 ? [...chain, ...free] : null;
+  if (middle === null) return [...marks];
+  const order = [...(first >= 0 ? [first] : []), ...middle, ...(last >= 0 ? [last] : [])];
+  if (order.length !== n) return [...marks];
+  const out: (TaskMark | undefined)[] = marks.map(() => undefined);
+  if (n === 2) out[order[0]!] = 'first';
+  else if (n >= 3) order.forEach((at, k) => (out[at] = k + 1));
+  return out;
+}
+
+/**
  * The orders of `spec` for one deal. `inHands` are the cards actually dealt
  * (a dead letter is never named). `extraLetter` is the Expert level's one
  * letter more. `hands` are the hands by chair, when the caller knows them: a
@@ -224,8 +252,9 @@ export function dealOrders(spec: LotSpec, deck: readonly Card[], inHands: readon
       letters[letters.length - 1] = other;
     }
   }
+  const marks = plainMarks(letters.map((_, i) => spec.marks?.[i]));
   const tasks: Task[] = letters.map((card, i) => {
-    const mark = spec.marks?.[i];
+    const mark = marks[i];
     return { kind: 'letter', card, owner: null, claimable: true, status: 'open', ...(mark !== undefined ? { mark } : {}) };
   });
   for (const extra of extras) {

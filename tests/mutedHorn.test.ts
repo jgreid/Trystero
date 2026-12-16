@@ -19,7 +19,7 @@ import { MH_EASY, MH_HARD, mutedHornAux, mutedHornStart, mutedHornWith } from '.
 import { LAST_LOT, LOTS } from '../src/games/mutedHornLots.js';
 import { buildDeck } from '../src/modules/deck.js';
 import { determinize } from '../src/modules/determinize.js';
-import { POSTMASTER_CARD_ID, isHorn, judgeOrders } from '../src/modules/mutedHorn.js';
+import { POSTMASTER_CARD_ID, isHorn, judgeOrders, plainMarks } from '../src/modules/mutedHorn.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { forecasterBot, randomBot, tacticianBot } from '../src/bots/index.js';
 import type { BotStrategy } from '../src/bots/types.js';
@@ -95,7 +95,7 @@ describe('The Muted Horn: the pack and the deal', () => {
     for (let seed = 0; seed < 30; seed++) {
       const letters = (lot: number): Card[] => deal(4, lot, seed).hand.coop!.tasks.filter((t) => t.kind === 'letter').map((t) => t.card!);
       expect(letters(lotNamed('Registered mail')).every((c) => c.rank >= 7 && !isHorn(c))).toBe(true);
-      expect(letters(lotNamed('Small parcels')).every((c) => c.rank <= 3 && !isHorn(c))).toBe(true);
+      expect(letters(lotNamed('Return to sender')).every((c) => c.rank <= 3 && !isHorn(c))).toBe(true);
       expect(letters(lotNamed('Inspection day'))[0]!.rank).toBe(1);
       // A lot may carry another number of letters at three or five, and the Expert level adds one.
       const sized = LOTS.find((l) => l.lettersAt !== undefined && !l.blind)!;
@@ -104,6 +104,42 @@ describe('The Muted Horn: the pack and the deal', () => {
         expect(deal(n, sized.lot, seed).hand.coop!.tasks.filter((t) => t.kind === 'letter')).toHaveLength(sized.lettersAt![n] ?? sized.letters);
       }
       expect(deal(4, sized.lot, seed, { [MH_HARD]: true }).hand.coop!.tasks.filter((t) => t.kind === 'letter')).toHaveLength(sized.letters + 1);
+    }
+  });
+});
+
+describe('The Muted Horn: marks in their plain form', () => {
+  it('deals marks that leave the letters one order as that order, and leaves the rest alone', () => {
+    // Three letters: a First and a Last force the middle one; so do No. 1, No. 2 and a Last.
+    expect(plainMarks(['first', 'last', undefined])).toEqual([1, 3, 2]);
+    expect(plainMarks([1, 2, 'last'])).toEqual([1, 2, 3]);
+    expect(plainMarks(['first', 1, 2])).toEqual([1, 2, 3]);
+    expect(plainMarks([1, 2, 3])).toEqual([1, 2, 3]);
+    // Two letters: a First, a Last and No. 1, No. 2 are all one before the other.
+    expect(plainMarks(['first', undefined])).toEqual(['first', undefined]);
+    expect(plainMarks(['last', undefined])).toEqual([undefined, 'first']);
+    expect(plainMarks([1, 2])).toEqual(['first', undefined]);
+    expect(plainMarks(['first', 'last'])).toEqual(['first', undefined]);
+    // One letter has no order to keep.
+    expect(plainMarks(['first'])).toEqual([undefined]);
+    // A choice left open is left as written.
+    expect(plainMarks(['first', undefined, undefined])).toEqual(['first', undefined, undefined]);
+    expect(plainMarks([1, 2, undefined])).toEqual([1, 2, undefined]);
+    expect(plainMarks(['first', 'last', undefined, undefined])).toEqual(['first', 'last', undefined, undefined]);
+    expect(plainMarks([undefined, undefined])).toEqual([undefined, undefined]);
+  });
+
+  it('gives no two lots of a circuit the same orders at any table size', () => {
+    const shape = (lot: number, seats: 3 | 4 | 5): string => {
+      const tasks = deal(seats, lot, 1).hand.coop!.tasks;
+      const spec = LOTS[lot - 1]!;
+      return JSON.stringify([tasks.map((t) => `${t.kind}:${String(t.mark ?? '')}`).sort(), spec.ranks ?? '', spec.whistle ?? '', spec.blind ?? '', spec.postcards ?? '']);
+    };
+    for (const seats of [3, 4, 5] as const) {
+      for (let c = 0; c < 7; c++) {
+        const shapes = [1, 2, 3, 4, 5, 6, 7].map((k) => shape(c * 7 + k, seats));
+        expect(new Set(shapes).size, `circuit ${c + 1} at ${seats}`).toBe(7);
+      }
     }
   });
 });
@@ -202,13 +238,13 @@ describe('The Muted Horn: postcards', () => {
       return applyMove(def, s, { kind: 'signal', seat, card: s.hands[seat].find((c) => !isHorn(c))! });
     };
     // The count: how many of the suit, in place of the mark.
-    const counted = rule(lotNamed('The interoffice run'));
+    const counted = rule(lotNamed('General delivery'));
     const seat = actorOf(counted.s).seat;
     const sig = send(counted.def, counted.s).coop!.signals[seat][0]!;
     expect(sig.tag).toBeUndefined();
     expect(sig.count).toBe(counted.s.hands[seat].filter((c) => c.suit === sig.card.suit).length);
     // The card alone.
-    const bare = rule(lotNamed('The lunch counter'));
+    const bare = rule(lotNamed('Carbon copies'));
     expect(send(bare.def, bare.s).coop!.signals[actorOf(bare.s).seat][0]).toEqual({ card: expect.anything() as Card, played: 0 });
     // Two for the table: after the second, the round is over.
     const shared = rule(lotNamed('The lookout'));
@@ -223,8 +259,8 @@ describe('The Muted Horn: postcards', () => {
     expect(deal(4, 2, 1, { [MH_EASY]: true }).hand.coop!.signalsLeft).toEqual([2, 2, 2, 2]);
     expect(deal(4, 2, 1, { [MH_HARD]: true }).hand.coop!.signalPool).toBe(2);
     // The lot says so, for the table to read out.
-    expect(counted.def.coop!.brief!(counted.s).join(' ')).toMatch(/how many cards of its suit/);
-    expect(mutedHornWith(4).coop!.brief!(rule(silent).s).join(' ')).toMatch(/No postcards tonight/);
+    expect(counted.def.coop!.brief!(counted.s).join(' ')).toMatch(/how many of that suit you hold/);
+    expect(mutedHornWith(4).coop!.brief!(rule(silent).s).join(' ')).toMatch(/No postcards this lot/);
   });
 
   it('gives about half the lots a postcard rule of their own', () => {

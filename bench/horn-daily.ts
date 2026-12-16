@@ -1,6 +1,6 @@
 // The daily dispatch's picks: which deal of each date's lot is the day's.
 //
-//   npx tsx bench/horn-daily.ts [--from=2026-12-14] [--days=730] [--plays=8] [--verbose]
+//   npx tsx bench/horn-daily.ts [--from=2026-12-14] [--days=730] [--plays=8] [--lots=3,5,9] [--verbose]
 //   npx tsx bench/horn-daily.ts --verify [--skip=0] [--days=736] [--budget=2000000]
 //
 // For each date, the lot's deals are played in turn (`dispatchAt(key, 0..9)`)
@@ -10,7 +10,9 @@
 // of the ten does, the one cleared most. Prints the picks as one string of
 // digits, a digit a day, for `PICKS` in src/ui/data/hornDaily.ts (`PICKS_FROM`
 // is `--from`). Recorded picks are never re-run: extend the string, do not
-// replace the days already played. About 2 s a date; run a few ranges side by
+// replace the days already played. `--lots` plays only the dates of those lots and
+// copies the record for the rest: for when a lot's orders change (start `--from`
+// after the last day already played). About 2 s a date; run a few ranges side by
 // side and join them. `--verify` checks the record against the open-hands
 // solver: every pick should have a line that clears it (exit 1 when one has none).
 import '../src/bots/allBotKits.js';
@@ -29,6 +31,7 @@ const from = arg('from') ?? '2026-12-14';
 const days = Number(arg('days') ?? 730);
 const plays = Number(arg('plays') ?? 8);
 const verbose = process.argv.includes('--verbose');
+const onlyLots = arg('lots')?.split(',').map(Number);
 
 /** Clears asked of eight plays, Monday to Sunday. */
 const NEED = [6, 5, 4, 4, 3, 3, 2] as const;
@@ -84,6 +87,10 @@ for (let d = 0; d < days; d++) {
   const key = addDays(from, d);
   const weekday = (((dayNumber(key) - 4) % 7) + 7) % 7;
   const need = Math.ceil((NEED[weekday]! * plays) / 8);
+  if (onlyLots && !onlyLots.includes(dispatchAt(key, 0).lot.lot)) {
+    out += PICKS[dayNumber(key) - dayNumber(PICKS_FROM)] ?? '0';
+    continue;
+  }
   let best = 0;
   let bestWon = -1;
   for (let pick = 0; pick < DEALS; pick++) {
@@ -96,4 +103,4 @@ for (let d = 0; d < days; d++) {
   if (verbose) console.error(`${key} lot ${dispatchAt(key, 0).lot.lot} pick ${best}: ${bestWon}/${plays} (asked ${need})`);
 }
 console.log(out);
-console.error(`${days} days from ${from}: the picked deals were cleared ${total} of ${days * plays} times (${((100 * total) / (days * plays)).toFixed(0)}%)`);
+if (!onlyLots) console.error(`${days} days from ${from}: the picked deals were cleared ${total} of ${days * plays} times (${((100 * total) / (days * plays)).toFixed(0)}%)`);
