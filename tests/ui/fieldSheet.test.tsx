@@ -180,3 +180,34 @@ describe('the match scorecard', () => {
     expect(rows).toEqual(['BoardVulContractScoreIMPsTotal', '1none2♥ by N down 3−150+0.2+0.2', 'Against the field after 1 board+0.2']);
   });
 });
+
+describe('the match-complete summary of a match scored in IMPs', () => {
+  it('closes on the scorecard, every board a line, in place of the last board’s trick chart', async () => {
+    const hand = board();
+    if (hand.phase.kind !== 'scoring') throw new Error('expected scoring');
+    const match = finalizeHand(bridgeImps, hand, { ...makeMatch(bridgeImps), cumulativeScores: [0, 5.9, 0, 5.9] });
+    const bd = hand.phase.result.breakdown;
+    render(
+      <HandSummaryModal
+        gameId="bridgeImps"
+        result={hand.phase.result}
+        match={match}
+        playerNames={['South', 'West', 'North', 'East']}
+        gameOver
+        winnerSeats={[1, 3]}
+        onContinue={() => {}}
+        boards={[{ handNumber: 1, breakdown: bd }, { handNumber: 2, breakdown: bd }]}
+      />,
+    );
+    const card = await screen.findByRole('table', { name: /^Scorecard/ });
+    expect(within(card).getAllByRole('row')).toHaveLength(4);
+    expect(card.textContent).toContain('Against the field after 2 boards+0.4');
+    // A summary that is not the match's last keeps the trick chart and shows no card.
+    cleanup();
+    render(
+      <HandSummaryModal gameId="bridgeImps" result={hand.phase.result} match={match} playerNames={['South', 'West', 'North', 'East']} gameOver={false} winnerSeats={null} onContinue={() => {}} boards={[{ handNumber: 1, breakdown: bd }]} />,
+    );
+    await screen.findByRole('table', { name: 'Your result against the field' });
+    expect(screen.queryByRole('table', { name: /^Scorecard/ })).toBeNull();
+  });
+});
