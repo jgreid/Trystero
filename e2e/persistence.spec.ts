@@ -63,7 +63,7 @@ test('localStorage carries the trystero:v1 key after starting a match', async ({
   expect(parsed!.game).toBeDefined();
 });
 
-// Save and restore (data/backup.ts, Settings → Progress): a match in play is
+// Save and restore (data/backup.ts, Settings → Save): a match in play is
 // saved as a file, and the file brings the match back in a browser that has
 // never seen the site (a second context: a new phone).
 test('progress saved as a file comes back in a browser that has never seen the site', async ({ page, browser }) => {
@@ -74,7 +74,7 @@ test('progress saved as a file comes back in a browser that has never seen the s
 
   await page.getByRole('button', { name: /settings/i }).first().click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
-  await settings.getByRole('button', { name: 'progress' }).click();
+  await settings.getByRole('button', { name: 'save', exact: true }).click();
   const downloading = page.waitForEvent('download');
   await settings.getByRole('button', { name: 'Save a file' }).click();
   const download = await downloading;
@@ -90,7 +90,7 @@ test('progress saved as a file comes back in a browser that has never seen the s
     await other.getByRole('button', { name: /^begin$/i }).click();
     await other.getByRole('button', { name: /settings/i }).first().click();
     const opened = other.getByRole('dialog', { name: 'Settings' });
-    await opened.getByRole('button', { name: 'progress' }).click();
+    await opened.getByRole('button', { name: 'save', exact: true }).click();
     await opened.getByLabel('A save file').setInputFiles(file);
     await expect(opened.getByRole('group', { name: 'Restore this save' })).toContainText('a match of Whist in progress');
     await opened.getByRole('button', { name: 'Restore it' }).click();

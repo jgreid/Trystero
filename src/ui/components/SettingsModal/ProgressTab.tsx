@@ -1,4 +1,4 @@
-// Progress tab: save everything this browser remembers as a file or a code,
+// The Save tab: save everything this browser remembers as a file or a code,
 // restore it here or on another device, and ask the browser not to clear it
 // (data/backup.ts). Its own chunk: the last tab a player opens.
 

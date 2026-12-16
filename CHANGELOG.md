@@ -54,7 +54,7 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 - **Progress can be saved and restored.** Everything a player has earned
   lived in one browser's localStorage, under a dozen keys: a new phone, a
   cleared browser or Safari's seven-day eviction lost the lot. Settings →
-  Progress (a lazy tab) saves those keys as a file or as a code to paste
+  Save (a lazy tab) saves those keys as a file or as a code to paste
   (deflated where the browser can, base64url), reads either back, says what
   the save holds, and on **Restore it** replaces this browser's progress and
   reloads. Per-room player ids are left out: a seat is not progress, and a

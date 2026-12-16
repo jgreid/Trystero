@@ -64,12 +64,15 @@ export async function registerOffline(
   if (container === null) return false;
   // Whether a worker ran this page from the start: only then is a change of worker an update.
   const controlled = container.controller !== null && container.controller !== undefined;
-  let registration: RegistrationLike;
+  let registration: RegistrationLike | undefined;
   try {
     registration = await container.register(url);
   } catch {
     return false;
   }
+  // A browser that blocks workers by policy can resolve with nothing at all.
+  if (!registration) return false;
+  const reg = registration;
 
   let applying = false;
   const offer = (worker: WorkerLike): void =>
@@ -80,9 +83,9 @@ export async function registerOffline(
   // With no controller the waiting worker is this page's first: it activates by itself.
   const isUpdate = (): boolean => controlled || (container.controller !== null && container.controller !== undefined);
 
-  if (registration.waiting && isUpdate()) offer(registration.waiting);
-  registration.addEventListener('updatefound', () => {
-    const worker = registration.installing;
+  if (reg.waiting && isUpdate()) offer(reg.waiting);
+  reg.addEventListener('updatefound', () => {
+    const worker = reg.installing;
     if (!worker) return;
     worker.addEventListener('statechange', () => {
       if (worker.state === 'installed' && isUpdate()) offer(worker);
@@ -101,7 +104,7 @@ export async function registerOffline(
   env.onVisible(() => {
     if (env.now() - checked < CHECK_EVERY_MS) return;
     checked = env.now();
-    void registration.update().catch(() => undefined);
+    void reg.update().catch(() => undefined);
   });
   return true;
 }

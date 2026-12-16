@@ -36,9 +36,9 @@ test('after one visit the site opens and plays with the network off', async ({ p
   await card.click();
   await expect(page.getByLabel(/Your hand: 12 cards/)).toBeVisible({ timeout: 10_000 });
 
-  // A lazy chunk this visit never fetched: Settings, and its Progress tab.
+  // A lazy chunk this visit never fetched: Settings, and its Save tab.
   await page.getByRole('button', { name: /settings/i }).first().click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
-  await settings.getByRole('button', { name: 'progress' }).click();
+  await settings.getByRole('button', { name: 'save', exact: true }).click();
   await expect(settings.getByRole('button', { name: 'Save a file' })).toBeVisible();
 });

@@ -494,7 +494,7 @@ state, and the accessibility and theming conventions. In short:
   version waits behind a one-line "Update" prompt rather than reloading an
   open table. Friends' tables and the daily friends boards need the network.
 - **Persistence:** settings and a match in progress survive a reload
-  (`trystero:v1` in localStorage). Settings → Progress saves everything the
+  (`trystero:v1` in localStorage). Settings → Save saves everything the
   browser holds (records, daily results and streaks too) as a file or a code
   to paste, restores it here or on another device, and asks the browser not
   to clear it (`src/ui/data/backup.ts`).

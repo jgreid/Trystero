@@ -124,6 +124,10 @@ describe('registering the service worker', () => {
     const f = fakeEnv({ controlled: false });
     f.container.register.mockRejectedValueOnce(new Error('insecure'));
     expect(await registerOffline('./sw.js', () => {}, f.env)).toBe(false);
+    // A browser that blocks workers by policy resolves with nothing (the browser tests run so).
+    const blocked = fakeEnv({ controlled: false });
+    blocked.container.register.mockResolvedValueOnce(undefined as never);
+    expect(await registerOffline('./sw.js', () => {}, blocked.env)).toBe(false);
   });
 });
 

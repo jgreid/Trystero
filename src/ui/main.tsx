@@ -53,7 +53,7 @@ if (saved?.reducedMotion) document.documentElement.classList.add('reduce-motion'
 if (saved?.look) document.documentElement.dataset.look = saved.look;
 
 // Ask the browser to keep what the player has earned (data/backup.ts): silent
-// where the browser decides by itself, left to Settings → Progress in Firefox.
+// where the browser decides by itself, left to Settings → Save in Firefox.
 // Off the first-paint path.
 void import('./data/backup.js').then((m) => m.askToKeepQuietly()).catch(() => undefined);
 

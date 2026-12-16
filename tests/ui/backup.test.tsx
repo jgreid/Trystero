@@ -1,4 +1,4 @@
-// Save and restore progress (src/ui/data/backup.ts, the Settings → Progress
+// Save and restore progress (src/ui/data/backup.ts, the Settings → Save
 // tab): what a backup carries and what it never does, that a file and a code
 // both read back to the same thing, that a restore replaces rather than
 // mixes, what is refused, and the tab's own flow from a pasted code to a
@@ -120,7 +120,7 @@ describe('asking the browser to keep storage', () => {
   });
 });
 
-describe('Settings → Progress', () => {
+describe('Settings → Save', () => {
   it('reads a pasted code, says what it holds, and restores it before reloading', async () => {
     const code = await backupToCode(collectBackup(memoryStore(PROGRESS), NOW, '4.6.0'));
     window.localStorage.clear();
