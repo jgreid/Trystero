@@ -161,7 +161,7 @@ describe('orders at the table', () => {
 
   it('a postcard is drawn as a postcard, in the sender\'s voice, apart from the orders', () => {
     const card = playing.hands[owner]![0]!;
-    const sent: HandState = { ...playing, coop: { ...playing.coop!, signals: { ...playing.coop!.signals, [owner]: [{ card, tag: 'highest' }] } } };
+    const sent: HandState = { ...playing, coop: { ...playing.coop!, signals: { ...playing.coop!.signals, [owner]: [{ card, tag: 'highest', played: 0 }] } } };
     const { container } = render(<SeatOrders hand={sent} seat={owner} tricks={0} />);
     const post = container.querySelector('.t-postcard')!;
     expect(post.getAttribute('aria-label')).toMatch(/^Postcard: holds .+ \(highest\)$/);

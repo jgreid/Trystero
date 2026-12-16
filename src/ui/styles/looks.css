@@ -645,6 +645,10 @@ html[data-look='tokyo'] {
 @media (min-width: 1024px) and (max-width: 1099.98px) { html[data-look='compass'] :is(.t-felt-west, .t-felt-east) .t-pod .rounded-sm:not(.t-seat-chip, .t-mini) { font-size: 0.7rem !important; } }
 @media (min-width: 1024px) { html[data-look='compass'] .t-slip { left: auto; right: 0.5rem; } }
 @media (min-width: 1200px) { html[data-look='compass'] .t-slip { right: calc(var(--t-log-w, 18rem) + 1.25rem); } }
+/* The Muted Horn in Berlin: the viewer's orders at their own seat keep clear of Take back (here at the right), and a
+   postcard in a seat's narrow block says only the card and its note. */
+@media (min-width: 1024px) { html[data-look='compass'] .t-felt-south:has(.t-my-orders) { padding-right: 18rem; } }
+html[data-look='compass'] .t-pod .t-pc-lead { display: none; }
 /* Berlin's goal line on a phone: capitals at the wide setting ran to three lines beside the turn chip. Set closer,
    with a narrower red end, it is two. */
 @media (max-width: 767.98px) {

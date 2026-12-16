@@ -100,7 +100,7 @@ function Postcard({ signal }: { readonly signal: Signal }) {
       title={`Postcard: holds ${cardWords(signal.card)}${said ? ` (${said})` : ''}`}
       style={{ padding: '2px 4px 2px 8px', background: '#f1e6c8', color: '#2b2118', border: '1px solid #b9a36c', borderRadius: 2, boxShadow: '1px 2px 0 rgba(0,0,0,0.45)', transform: 'rotate(-1.5deg)' }}
     >
-      <span aria-hidden="true" className="t-hide-phone text-lg font-bold italic" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+      <span aria-hidden="true" className="t-pc-lead t-hide-phone text-lg font-bold italic" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
         I hold
       </span>
       <span aria-hidden="true" className="inline-flex"><MiniCard card={signal.card} /></span>
