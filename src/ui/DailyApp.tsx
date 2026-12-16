@@ -37,6 +37,8 @@ import {
   impsText,
   impsVsField,
   impsVsPar,
+  parWords,
+  playedText,
   nsScoreOf,
   parContractText,
   resultText,
@@ -45,7 +47,8 @@ import {
   verdict,
   type DailyResult,
 } from './data/dailyBoard.js';
-import { groupFieldResults, type FieldRow } from './data/fieldResults.js';
+import type { FieldRow } from './data/fieldResults.js';
+import { FieldTable } from './components/FieldTable.js';
 import { computeStreak, DAILY_RESULTS_KEY, DAYS_PER_REST, playedDays, streakText, type Streak } from './data/dailyStreak.js';
 import { weekMarks, type DayMark } from './data/dailyWeek.js';
 import { codeFromUrl, leagueBase } from './data/dailyLeague.js';
@@ -478,29 +481,26 @@ function ResultCard({
       </div>
       {!replay && <StreakLine s={streak} />}
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt style={{ color: 'var(--t-text-muted)' }}>Played</dt>
-        <dd>
-          {r.contract === null ? 'Passed out' : `${r.contract} ${r.result}`} · {signedScore(r.nsScore)} for you
-        </dd>
-        {against === 'field' && r.field !== undefined && (
+        {!(against === 'field' && r.field !== undefined) && (
           <>
-            <dt style={{ color: 'var(--t-text-muted)' }}>Field</dt>
+            <dt style={{ color: 'var(--t-text-muted)' }}>Played</dt>
             <dd>
-              {groupFieldResults(r.field).map((g) => (
-                <div key={g.label}>
-                  {g.label.replace(/ N-S$/, '')}
-                  {g.count > 1 ? ` ×${g.count}` : ''}
-                </div>
-              ))}
+              {playedText(r)} · {signedScore(r.nsScore)} for you
             </dd>
           </>
         )}
         <dt style={{ color: 'var(--t-text-muted)' }} title="Par: the result when all four seats bid and play perfectly">Par</dt>
         <dd>
           {r.parContracts.map(parContractText).join(' or ')} · {signedScore(r.parNs)} for you
-          {r.parImps !== undefined ? ` · ${impsText(r.parImps)}` : ''}
+          {r.parImps !== undefined ? ` · ${parWords(r.parImps)}` : ''}
         </dd>
       </dl>
+      {/* Against the field: your line among the other tables', each with the IMPs it made, and their average (the headline). */}
+      {against === 'field' && r.field !== undefined && (
+        <div className="mt-3">
+          <FieldTable played={playedText(r)} score={r.nsScore} field={r.field} how={false} />
+        </div>
+      )}
       {feedbackTo !== null && (
         <FeedbackPrompt
           endpoint={feedbackTo}
@@ -525,7 +525,7 @@ function ResultCard({
         <summary className="min-h-9 cursor-pointer uppercase tracking-widest sm:hidden">How the score works</summary>
         <p className="m-0">
         {against === 'field'
-          ? `${r.field?.length ?? 0} bot tables played this deal, some pairs bidding boldly and some soundly. Your score is IMPed against each table and averaged. Par is what perfect bidding and play by all four seats would score, with every card in view.`
+          ? `${r.field?.length ?? 0} bot tables played this deal with the same cards, some pairs bidding boldly and some soundly. Your score less each table’s becomes IMPs on the standard scale (50 points is 2 IMPs, 500 is 11), and the board is their average. Par is what perfect bidding and play by all four seats would score, with every card in view.`
           : 'Par is what perfect bidding and play by all four seats would score, with every card in view. Beating it means the bots, or you, did better than perfect for your side.'}
         </p>
       </details>

@@ -141,6 +141,19 @@ export interface DailyResult {
   readonly field?: readonly FieldRow[];
 }
 
+/** The result in the field's words ("1NT by W, 10 tricks"), so the player's line and the other tables' read alike. */
+export function playedText(r: Pick<DailyResult, 'contract' | 'result'>): string {
+  if (r.contract === null) return 'Passed out';
+  const over = r.result === null || r.result === '=' ? 0 : r.result.startsWith('−') ? -Number(r.result.slice(1)) : Number(r.result);
+  return `${r.contract}, ${6 + Number(r.contract[0]) + over} tricks`;
+}
+
+/** The IMPs against par in words, beside par's own score: "2 IMPs under par", "level with par". */
+export function parWords(imps: number): string {
+  if (imps === 0) return 'level with par';
+  return `${Math.abs(imps)} IMP${Math.abs(imps) === 1 ? '' : 's'} ${imps > 0 ? 'over' : 'under'} par`;
+}
+
 /** What the headline IMPs are against. */
 export const againstOf = (r: DailyResult): 'field' | 'par' => r.scoredAgainst ?? 'par';
 

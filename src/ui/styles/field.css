@@ -1,0 +1,23 @@
+/* The field sheet (FieldTable): a board's result against every other table, with the IMPs each
+   comparison made and their average. Four columns: the result, how many tables, the score, the IMPs. */
+.t-field { width: 100%; border-collapse: collapse; font-family: Outfit, sans-serif; font-variant-numeric: tabular-nums; font-size: 1rem; line-height: 1.25; color: var(--t-text-2); }
+.t-field th, .t-field td { padding: 0.22rem 0 0.22rem 0.65rem; text-align: right; font-weight: 500; white-space: nowrap; }
+.t-field th:first-child { padding-left: 0; text-align: left; white-space: normal; }
+.t-field thead th { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--t-text-muted); }
+.t-field tbody tr { border-top: 1px solid var(--t-border-soft); }
+.t-field td:last-child { font-weight: 700; color: var(--t-text); }
+.t-field .t-field-you th, .t-field .t-field-you td { color: var(--t-gold-bright); font-weight: 700; }
+.t-field tfoot tr { border-top: 2px solid var(--t-border-mid); }
+.t-field tfoot th { color: var(--t-text); font-weight: 600; white-space: normal; }
+.t-field tfoot td { font-size: 1.25rem; font-weight: 800; color: var(--t-gold-bright); }
+.t-field-how { margin: 0.3rem 0 0; font-family: Outfit, sans-serif; font-size: 0.9rem; line-height: 1.3; color: var(--t-text-muted); }
+
+/* The match scorecard (ImpScorecard): the same sheet, a line a board. The contract reads left, like a name. */
+.t-card td:nth-child(2), .t-card td:nth-child(3) { text-align: left; }
+.t-card thead th:nth-child(2), .t-card thead th:nth-child(3) { text-align: left; }
+.t-card td:nth-child(2), .t-card .t-card-res { color: var(--t-text-muted); }
+.t-card td:nth-child(3) { color: var(--t-text); font-weight: 600; white-space: normal; }
+.t-card td:nth-child(4) { font-weight: 500; color: var(--t-text-2); }
+.t-card td:nth-child(5) { font-weight: 700; color: var(--t-text); }
+.t-card td.t-card-lost { color: var(--t-red); }
+.t-card tbody th { color: var(--t-text-muted); }

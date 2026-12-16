@@ -11,6 +11,38 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **A Bridge board's IMPs show their working.** A friend's report came down to
+  "how the result is displayed and explained": the summary of a Duplicate
+  Bridge (IMPs) board said "0.2 IMPs to N-S against the field" under a
+  contract three down, listed the other tables with nothing to say which
+  result was yours or what each was worth, and one line gave those IMPs "to
+  defenders" when the declaring side had earned them (a field board fell
+  through to the wording for a board scored against zero). The summary and
+  the daily card now carry a field sheet (`FieldTable`, `fieldSheet` in
+  `ui/data/fieldResults.ts`): one line a result, best for you first, your own
+  line among them, with the number of tables, the score and the IMPs that
+  comparison makes, and their average at the foot, which is the board's
+  figure. It is read from the viewer's side, so an East-West seat at a
+  friends' table sees its own scores. The score sheet and the side column say
+  how the sides stand against the field, signed ("+0.2", "−5.7"), where they
+  showed each side's gains as two running sums ("0.2" against "5.9", which
+  read as points the opposing pair had made); the engine's scores are
+  unchanged. The sheet's column reads "board", not "hand". The rules, the
+  intro card and the daily card's note say what an IMP is in plain words
+  ("your score less each table's"), drop "IMPed" and "teams match", and say
+  that a contract going down can still gain. Tests: `tests/ui/fieldSheet.test.tsx`.
+- **A scorecard for a match scored in IMPs.** Asked for with the above ("an
+  improved scoring report for bridge IMPs"): the Data view's score sheet for
+  Duplicate Bridge (IMPs) was two columns of running sums. It is now the card
+  a player keeps at a duplicate (`ImpScorecard`, `ui/data/impScorecard.ts`): a
+  line a board with who was vulnerable (you, them, both, none), the contract
+  and how it went, your score in points, the IMPs against the field and the
+  running total, and the same card closes the match-complete summary in place
+  of the last board's trick chart. The hand log keeps each scored hand's
+  breakdown for it, and the Data view's score line draws the standing against
+  the field. A local match only: a friends' table keeps no hand log yet. To
+  keep the size budgets, the Bridge breakdown and the partnership score pad
+  load as chunks of their own. Tests: `tests/ui/fieldSheet.test.tsx`.
 - **A card played in the moment a friends' table restarts is no longer lost.**
   The first run on Safari's engine found it: after the server restarts, Safari
   can take seconds to report the closed socket, the table still reads "live",
