@@ -71,7 +71,7 @@ const BUDGETS: readonly Budget[] = [
   // 2026-12-15: The Muted Horn's six new orders (the goal bar's few words for each, data/coop.ts): 74.81 as deployed
   // (with VITE_LOBBY_URL and VITE_REPORT_TO set), 74.7 → 74.9.
   // 4.6: each game's intro copy (data/gameCopy.tsx) and the intro page left for a chunk of their own, fetched
-  // once the home index is up: IDXJS. The budget stays; the room is for what 4.6 adds to the first
+  // once the home index is up: 74.81 → 65.43 (a plain build). The budget stays; the room is for what 4.6 adds to the first
   // paint (the error reporter, the offline worker's registration).
   { pattern: /^index-.*\.js$/, maxKbGz: 74.9, description: 'Main entry chunk (app code)' },
   // The hand summary and every game's score breakdown: first needed when a
@@ -146,7 +146,7 @@ const BUDGETS: readonly Budget[] = [
   // briefing and determinize's postcard reading the rest. Its bot is a kit of its own. A game's text in the workers
   // is the cost to cut (ROADMAP, Platform). With Rook and Skat in: 51.70, budget 51.9.
   // 2026-12-15: six new kinds of order (dealing and judging them, the claim rules, the rules text): 53.40, budget 53.6.
-  // 4.6: every game's rules text left `GameDef` for games/rulesText.ts, which no worker imports: BOTW.
+  // 4.6: every game's rules text left `GameDef` for games/rulesText.ts, which no worker imports: 53.40 → 45.54.
   // The budget stays; that is the room the move was for.
   { pattern: /^bot\.worker-.*\.js$/, maxKbGz: 53.6, description: 'Bot Web Worker' },
   // The reference-table worker (Bridge's "other table" and field): the same
@@ -166,7 +166,7 @@ const BUDGETS: readonly Budget[] = [
   // With Rook and Skat both in: 51.67, budget 51.9.
   // 2026-12-14: The Muted Horn and its 49 lots, as in the bot worker above: 59.73, budget 59.9.
   // 2026-12-15: The Muted Horn's six new orders, as in the bot worker above: 61.44, budget 61.6.
-  // 4.6: the rules text out of `GameDef`, as in the bot worker: REFW, budget unchanged.
+  // 4.6: the rules text out of `GameDef`, as in the bot worker: 61.44 → 53.56, budget unchanged.
   { pattern: /^reference\.worker-.*\.js$/, maxKbGz: 61.6, description: 'Reference-table Web Worker' },
   // A game's bot kit (bots/botKits.ts): Bridge's bidder ~4.1 KB gz, Five
   // Hundred's ~1.9, Ninety-Nine's bid-by-discard ~2.1 (2026-12-05). Each is

@@ -7,7 +7,9 @@
 import { describe, expect, it } from 'vitest';
 import { GAMES } from '../../src/games/index.js';
 import { wizard } from '../../src/games/wizard.js';
+import { rulesText } from '../../src/games/rulesText.js';
 import { GAME_CATALOG } from '../../src/ui/data/gameCatalog.js';
+import { GAME_COPY } from '../../src/ui/data/gameCopy.js';
 import { LESSONS } from '../../src/ui/data/lessons.js';
 import { cardText } from '../../src/sim/textSeat.js';
 import { atSeats, type Card, type GameDef } from '../../src/core/types.js';
@@ -25,15 +27,15 @@ describe("Maxwell's Demon", () => {
     for (const n of [3, 4, 5, 6]) {
       const def = atSeats(wizard, n);
       expect(def.name).toBe('Maxwell’s Demon');
-      expect(def.rulesText).toContain('four Demons and four Jesters');
-      expect(def.rulesText).not.toMatch(/wizard/i);
+      expect(rulesText(def)).toContain('four Demons and four Jesters');
+      expect(rulesText(def)).not.toMatch(/wizard/i);
     }
   });
 
   it('says Demon wherever the player is told about the game or the card', () => {
     const entry = GAME_CATALOG['wizard']!;
     const lesson = LESSONS['wizard']!;
-    const told = [entry.tagline, ...entry.concepts.map((c) => c.text), JSON.stringify(lesson), cardText(demon)].join('\n');
+    const told = [entry.tagline, ...GAME_COPY['wizard'].concepts.map((c) => c.text), JSON.stringify(lesson), cardText(demon)].join('\n');
     expect(told).toMatch(/Demon/);
     expect(told).not.toMatch(/wizard/i);
   });

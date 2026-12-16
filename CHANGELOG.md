@@ -16,12 +16,20 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   first paint and into both workers. It is now `src/games/rulesText.ts`,
   keyed by game id (a game without an entry does not compile) and a function
   of the table size where the size changes the words; the Rules page loads
-  it as its own chunk (`RulesProse`, 8 KB). Gzipped: the bot worker 51.77 →
-  44.15 KB (it was at 100 % of its budget), the reference-table worker
-  59.79 → 52.19, the games chunk on the first paint 21.23 → 14.63; the
+  it as its own chunk (`RulesProse`, 8 KB). Gzipped: the bot worker 53.40 →
+  45.54 KB (it was at 100 % of its budget), the reference-table worker
+  61.44 → 53.56, the games chunk on the first paint by 6.6 KB to 14.90; the
   Cloudflare Worker loses the same text. Budgets unchanged: the room is the
   point. No wording changed. `tests/rulesText.test.ts`: every game has its
   text at every size it plays, sized games say what the size changes.
+- **A game's intro copy is off the first paint.** The pitch and the numbered
+  steps of all twenty-three games (20 KB) rode in the main chunk with the
+  catalog, though the home index shows only a name and a tagline and a saved
+  table shows neither. They are now `src/ui/data/gameCopy.tsx`, loaded with
+  the intro page (itself a lazy chunk, fetched as soon as the home index is
+  up) and the Rules tab. The main chunk: 74.81 → 65.43 KB gzipped, of a
+  74.9 KB budget it had filled. No wording changed. The intro tests wait
+  for the page (`findByRole`), as a player's browser does.
 - **A card played in the moment a friends' table restarts is no longer lost.**
   The first run on Safari's engine found it: after the server restarts, Safari
   can take seconds to report the closed socket, the table still reads "live",
@@ -147,15 +155,6 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 - **The runbook says how to cut a release and how to move to a custom
   domain** (`docs/RUNBOOK.md`), including what does not follow a player to a
   new address: everything their browser has saved.
-
-- **A game's intro copy is off the first paint.** The pitch and the numbered
-  steps of all twenty-three games (20 KB) rode in the main chunk with the
-  catalog, though the home index shows only a name and a tagline and a saved
-  table shows neither. They are now `src/ui/data/gameCopy.tsx`, loaded with
-  the intro page (itself a lazy chunk, fetched as soon as the home index is
-  up) and the Rules tab. The main chunk: 74.60 → 65.27 KB gzipped, of a
-  74.7 KB budget it had filled. No wording changed. The intro tests wait
-  for the page (`findByRole`), as a player's browser does.
 
 - **The tests' coverage budgets take effect.** 4.4.2 made every fixed test
   budget four times as long under coverage, and the coverage job on main
