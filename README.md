@@ -50,6 +50,8 @@ rules in Settings, and the Rules tab gives the game's history and sources.
   rule-based Tactician and Specialist, a Monte-Carlo Forecaster and an IS-MCTS Strategist.
   The Forecaster is the bot a table seats, alone or with friends, in every game
   but Bridge: it beats the Tactician in all eighteen (`lab/bot-experiments.md`).
+  A player picks among three by level, not by engine: Beginner (the Novice), Standard (the
+  Tactician) and Expert (the game's own expert).
   Bridge has its own engines: a Standard American bidder (or the Forcing 1♣)
   that explains every call, and card play by a double-dummy solver over hands
   sampled to fit the auction.

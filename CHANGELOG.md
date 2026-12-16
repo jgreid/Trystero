@@ -11,6 +11,18 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Bots come in three levels by name: Beginner, Standard, Expert; Knockout Whist has one** (4.7, the report
+  card: Jeff chose "Three levels by those names" and, for Knockout Whist, "One level, back room"). Settings →
+  Bots listed seven engines by their internal names (Novice, Saboteur, Tactician, Specialist, Forecaster,
+  Strategist), two of them test bots that lose on purpose, and the same name meant a different strength from
+  game to game. A seat is now Human, Beginner (the Novice), Standard (the Tactician) or Expert (the game's
+  own expert: the Forecaster, the Strategist at Bridge); the test bots are not offered, and a seat an old
+  save left on one shows it under its own name until it is changed. A seat's card says "Expert bot", not
+  "Forecaster bot" (`levelName` in `strategyMeta.ts`). At Knockout Whist the Arena found no step between the
+  bots (400 deals), so the choice is Human or "Bot" (`oneBotLevel`): a saved seat keeps the engine it had,
+  which plays no differently. No saved setting, wire value or engine changes. Tests:
+  `tests/ui/botLevels.test.tsx`, `tests/ui/seatCard.test.tsx`.
+
 - **The home screen opens on twelve games; the other ten are in the back room, one tap away** (4.7, the
   report card: Jeff chose "Twelve up front, as proposed"). Twenty-three tiles at once asked a new player to
   choose among games they had never heard of, in type the fit loop had shrunk to hold them. The front page is

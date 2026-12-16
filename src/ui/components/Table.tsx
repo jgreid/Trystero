@@ -17,7 +17,7 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type Reac
 import { seatCardFacts } from '../data/seatCard.js';
 import type { GameId } from '../data/gameCatalog.js';
 import { seatPositionOf, seatsAround, type SeatPosition } from '../data/seatPosition.js';
-import { STRATEGY_META } from '../data/strategyMeta.js';
+import { STRATEGY_META, levelName } from '../data/strategyMeta.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
 import { teamOf } from '../../core/types.js';
 import type { Card, CompletedTrick, GameDef, HandState, SeatIndex, SeatTuple } from '../../core/types.js';
@@ -584,7 +584,7 @@ function SeatSlot({
         isActive={activeSeat === seat}
         isDealer={dealer === seat}
         seatLabel={SEAT_LABEL[position]}
-        {...(meta && strategyId !== 'human' ? { strategyShort: `${meta.name} bot: ${meta.description}` } : {})}
+        {...(meta && strategyId !== 'human' ? { strategyShort: `${levelName(strategyId, strategyId === 'strategist' ? 'strategist' : 'forecaster')} bot: ${meta.description}` } : {})}
         {...(stat ? { stat } : {})}
         position={position}
         speech={speech}

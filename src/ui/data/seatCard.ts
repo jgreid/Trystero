@@ -7,11 +7,11 @@
 // cards and voids are what every player at a real table could have noticed,
 // and a secret bid stays secret. Pure and JSX-free so it can be tested.
 
-import { rankingOf } from '../../core/types.js';
+import { rankingOf, recommendedBot } from '../../core/types.js';
 import type { Card, GameDef, HandState, SeatIndex, StandardSuit } from '../../core/types.js';
 import { computeTableMemory } from '../../modules/memory.js';
 import { callLabel, type CallLabel } from './auctionLedger.js';
-import { STRATEGY_META } from './strategyMeta.js';
+import { STRATEGY_META, levelName, oneBotLevel } from './strategyMeta.js';
 
 export interface SeatCardFacts {
   readonly name: string;
@@ -60,7 +60,8 @@ export function seatCardFacts(input: SeatCardInput): SeatCardFacts {
   const strategy = seats[seat] ?? 'human';
   const meta = STRATEGY_META[strategy];
   const isBot = strategy !== 'human' && meta !== undefined;
-  const who = seat === viewerSeat ? 'You' : isBot ? `${meta.name} bot` : 'Player';
+  const single = oneBotLevel(def.id);
+  const who = seat === viewerSeat ? 'You' : isBot ? (single ? 'Bot' : `${levelName(strategy, recommendedBot(def))} bot`) : 'Player';
 
   const pair = def.partnerships?.find((p) => p[0] === seat || p[1] === seat);
   const partnerSeat = pair ? (pair[0] === seat ? pair[1] : pair[0]) : null;
