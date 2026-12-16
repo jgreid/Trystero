@@ -20,6 +20,7 @@ import { reconstructStateFromPlayerView } from '../src/wire/reconstruct.js';
 import { parseServerMessage } from '../src/wire/schema.js';
 import type { ClientMessage, ServerMessage } from '../src/wire/types.js';
 import { budget } from './fixtures.js';
+import { rulesText } from '../src/games/rulesText.js';
 
 const SIZES: readonly SeatCount[] = [3, 5, 6];
 const GAMES: readonly GameDef[] = [ohHell, wizard, hearts];
@@ -248,7 +249,7 @@ describe('Oh Hell and Wizard at each size', () => {
     expect([3, 4, 5, 6].map((n) => peak(n as SeatCount))).toEqual([10, 10, 10, 8]);
     const six = atSeats(ohHell, 6);
     expect(deal(six, 2).trump.flippedCard).toBeDefined();
-    expect(six.rulesText).toContain('eight cards');
+    expect(rulesText(six)).toContain('eight cards');
   });
 
   it('Oh Hell: the hook still binds the dealer, who bids last', () => {

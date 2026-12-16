@@ -62,3 +62,46 @@ test('localStorage carries the trystero:v1 key after starting a match', async ({
   // The match snapshot is included once a hand has been dealt.
   expect(parsed!.game).toBeDefined();
 });
+
+// Save and restore (data/backup.ts, Settings → Save): a match in play is
+// saved as a file, and the file brings the match back in a browser that has
+// never seen the site (a second context: a new phone).
+test('progress saved as a file comes back in a browser that has never seen the site', async ({ page, browser }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /whist/i }).first().click();
+  await page.getByRole('button', { name: /^begin$/i }).click();
+  await expect(page.getByLabel(/Your hand: \d+ cards?/)).toBeVisible({ timeout: 10_000 });
+
+  await page.getByRole('button', { name: /settings/i }).first().click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('button', { name: 'save', exact: true }).click();
+  const downloading = page.waitForEvent('download');
+  await settings.getByRole('button', { name: 'Save a file' }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^trystero-progress-\d{4}-\d{2}-\d{2}\.json$/);
+  const file = await download.path();
+
+  const context = await browser.newContext();
+  try {
+    const other = await context.newPage();
+    await other.goto('/');
+    // A first visit: a match of another game, then Settings.
+    await other.getByRole('button', { name: /hearts/i }).first().click();
+    await other.getByRole('button', { name: /^begin$/i }).click();
+    await other.getByRole('button', { name: /settings/i }).first().click();
+    const opened = other.getByRole('dialog', { name: 'Settings' });
+    await opened.getByRole('button', { name: 'save', exact: true }).click();
+    await opened.getByLabel('A save file').setInputFiles(file);
+    await expect(opened.getByRole('group', { name: 'Restore this save' })).toContainText('a match of Whist in progress');
+    await opened.getByRole('button', { name: 'Restore it' }).click();
+    // The page reloads into the restored match: Whist's table, not Hearts' pass.
+    await expect(other.getByLabel(/Your hand: \d+ cards?/)).toBeVisible({ timeout: 10_000 });
+    const restored = await other.evaluate(
+      () => JSON.parse(window.localStorage.getItem('trystero:v1') ?? '{}') as { settings?: { gameId?: string }; game?: { match?: { defId?: string } } },
+    );
+    expect(restored.settings?.gameId).toBe('whist');
+    expect(restored.game?.match?.defId).toBe('whist');
+  } finally {
+    await context.close();
+  }
+});

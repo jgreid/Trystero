@@ -125,6 +125,11 @@ export interface SettingsSnapshot {
   readonly look?: Look;
   /** The your-turn tick, the table's one sound (3.6): absent means off. */
   readonly sound?: boolean;
+  /**
+   * Anonymous error reports (4.6, data/errorReports.ts): absent means on;
+   * `false` is the player's off switch (Settings → Network).
+   */
+  readonly errorReports?: boolean;
   /** A guided hand in progress (4.0): the game being taught and the guided hands still to play. Absent: no lesson. */
   readonly guide?: { readonly game: string; readonly left: number; readonly moved?: boolean };
   /**
@@ -454,7 +459,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     typeof merged.targetScore === 'number' && Number.isFinite(merged.targetScore)
       ? merged.targetScore
       : undefined;
-  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, tableSize: rawTableSize, stages: rawStages, cardPlay: rawCardPlay, look: rawLook, sound: rawSound, guide: rawGuide, bots: _bots, ...rest } = merged;
+  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, tableSize: rawTableSize, stages: rawStages, cardPlay: rawCardPlay, look: rawLook, sound: rawSound, errorReports: rawErrorReports, guide: rawGuide, bots: _bots, ...rest } = merged;
   const houseRules = sanitizeHouseRules(rawRules);
   const density = sanitizeDensity(rawDensity);
   const tableSize = sanitizeTableSize(rawTableSize);
@@ -484,6 +489,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     ...(rawCardPlay === 'confirm' || rawCardPlay === 'tap' ? { cardPlay: rawCardPlay } : {}),
     ...(rawLook !== 'parlor' && LOOKS.includes(rawLook as Look) ? { look: rawLook as Look } : {}),
     ...(rawSound === true ? { sound: true } : {}),
+    ...(rawErrorReports === false ? { errorReports: false } : {}),
     ...(isObject(rawGuide) && typeof rawGuide.game === 'string' && gameById(rawGuide.game) !== null && typeof rawGuide.left === 'number' && rawGuide.left >= 1
       ? { guide: { game: rawGuide.game, left: Math.floor(rawGuide.left) } }
       : {}),

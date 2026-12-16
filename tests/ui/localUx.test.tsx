@@ -124,6 +124,7 @@ describe('Play online on the intro stage (E2)', () => {
     render(<WelcomeModal onBegin={() => {}} onPlayOnline={onPlayOnline} />);
     fireEvent.click(screen.getByRole('button', { name: /hearts/i }));
     // Two equal ways in: the bots, or friends; the friends panel opens on demand.
+    await screen.findByRole('dialog', { name: /intro$/ });
     expect(screen.getByRole('button', { name: 'Play the bots' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Play online' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Play with friends' }));
@@ -142,6 +143,7 @@ describe('Play online on the intro stage (E2)', () => {
     fireEvent.click(friends);
     expect(friends.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: /spades/i }));
+    await screen.findByRole('dialog', { name: /intro$/ });
     expect(screen.getByRole('region', { name: 'Play online' })).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'create table' }));
@@ -153,6 +155,7 @@ describe('Play online on the intro stage (E2)', () => {
     const onPlayOnline = vi.fn(async () => Promise.reject(new Error('create-match failed (429): slow down')));
     const { unmount } = render(<WelcomeModal onBegin={() => {}} onPlayOnline={onPlayOnline} />);
     fireEvent.click(screen.getAllByRole('button', { name: /whist/i })[0]!);
+    await screen.findByRole('dialog', { name: /intro$/ });
     fireEvent.click(screen.getByRole('button', { name: 'Play with friends' }));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'create table' }));
@@ -163,6 +166,7 @@ describe('Play online on the intro stage (E2)', () => {
     render(<WelcomeModal onBegin={() => {}} />);
     expect(screen.queryByRole('button', { name: 'Play with friends' })).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: /whist/i })[0]!);
+    await screen.findByRole('dialog', { name: /intro$/ });
     expect(screen.queryByRole('button', { name: 'Play with friends' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Begin' })).toBeTruthy();
   });
@@ -207,6 +211,7 @@ describe('App (E2 / E6)', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /spades/i }));
+    await screen.findByRole('dialog', { name: /intro$/ });
     fireEvent.click(screen.getByRole('button', { name: 'Play with friends' }));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'create table' }));

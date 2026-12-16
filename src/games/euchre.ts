@@ -90,6 +90,4 @@ export const euchre: GameDef = {
     recommended: 'forecaster',
   },
 
-  rulesText:
-    'Partnership trick-taker with 24 cards (9 to ace), five each; partners sit opposite. The top card of the four left over is turned up. From the dealer’s left, each player may order it up (its suit is trump; the dealer takes the card and discards one) or pass. If all four pass it is turned down, and each player in turn may name any other suit as trump or pass — the dealer must name one. The jack of trump (right bower) is the highest trump, the jack of the same colour (left bower) the second highest, and the left bower counts as a trump, not as its own suit, for following. Player left of the dealer leads; follow suit if able. The side that made trump scores 1 point for three or four tricks and 2 for all five; if it takes fewer than three it is euchred and the other side scores 2. First team to 10 wins.',
 };

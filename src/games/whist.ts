@@ -56,8 +56,6 @@ export const whist: GameDef = {
     recommended: 'forecaster',
   },
 
-  rulesText:
-    'Partnership trick-taker: you and the player opposite against the other two. Thirteen cards each; the dealer’s last card is turned up and its suit is trump. The player left of the dealer leads; follow suit if you can, otherwise play anything. The highest trump wins the trick, or the highest card of the suit led. The side that takes more than six tricks scores 1 point for each trick over six; the other side scores nothing. First side to 7 points wins.',
 };
 
 export const cutthroatWhist: GameDef = {
@@ -89,6 +87,4 @@ export const cutthroatWhist: GameDef = {
     recommended: 'forecaster',
   },
 
-  rulesText:
-    'Whist with no partners: every player for themselves. Thirteen cards each; the dealer’s last card is turned up and its suit is trump. Follow suit if you can. Each trick you win is 1 point. First to 30 wins.',
 };

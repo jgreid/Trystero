@@ -11,9 +11,10 @@
   .t-rules-body :is(p, li) { line-height: 1.28; }
   .t-rules-body > section > * { margin-bottom: 0.5rem; }
 }
-/* A phone: the five tabs on one row. */
+/* A phone: the six tabs on one row, sharing its width (a second row pushed Visual off the screen). */
 @media (max-width: 699.98px) {
-  [aria-label='Settings'] button.rounded-t-md { padding-inline: 5px; letter-spacing: 0; font-size: 0.8rem; }
+  [aria-label='Settings'] button.rounded-t-md { flex: 1 1 auto; padding-inline: 3px; letter-spacing: 0; font-size: 0.8rem; }
+  [aria-label='Settings'] div:has(> button.rounded-t-md) { flex-wrap: nowrap; gap: 2px; }
   /* The dialog hangs from the top of the screen: centred, its tabs moved under the thumb as a short tab followed a long one. */
   [aria-label='Settings'] { margin-block: 0 auto; }
 }

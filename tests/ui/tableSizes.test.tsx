@@ -39,9 +39,10 @@ describe('where a chair is drawn', () => {
 });
 
 describe('intro: how many players', () => {
-  it('Oh Hell offers three to six; the length line follows the size; Begin reports it', () => {
+  it('Oh Hell offers three to six; the length line follows the size; Begin reports it', async () => {
     const onBegin = vi.fn();
     render(<WelcomeModal initialGameId="ohHell" currentGameId="whist" onBegin={onBegin} />);
+    await screen.findByRole('dialog', { name: /intro$/ });
     const group = screen.getByRole('group', { name: 'Players' });
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['3', '4', '5', '6']);
     expect(within(group).getByRole('button', { name: '4 players' }).getAttribute('aria-pressed')).toBe('true');
@@ -51,11 +52,13 @@ describe('intro: how many players', () => {
     expect(onBegin).toHaveBeenCalledWith('ohHell', undefined, 6); // no length chosen: the full game for six
   });
 
-  it('opens on the size last played, and a game of one size has no chooser', () => {
+  it('opens on the size last played, and a game of one size has no chooser', async () => {
     const { unmount } = render(<WelcomeModal initialGameId="hearts" currentGameId="whist" onBegin={() => {}} tableSize={{ hearts: 5 }} />);
+    await screen.findByRole('dialog', { name: /intro$/ });
     expect(screen.getByRole('button', { name: '5 players' }).getAttribute('aria-pressed')).toBe('true');
     unmount();
     render(<WelcomeModal initialGameId="spades" currentGameId="whist" onBegin={() => {}} />);
+    await screen.findByRole('dialog', { name: /intro$/ });
     expect(screen.queryByRole('group', { name: 'Players' })).toBeNull();
   });
 });

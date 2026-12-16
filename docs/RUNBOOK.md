@@ -261,6 +261,38 @@ note, status); reads and clears log `feedback-admin`. The store holds 20,000
 entries, then answers new ones `507` until it is cleared. A tester's id is a
 random per-browser tag, and their name is there only if they set one.
 
+## Error reports
+
+When a page breaks (an uncaught error, an unhandled promise rejection, a
+render that threw), the browser tells the Worker by itself: `POST
+/api/errors`, stored by a second instance of the `FeedbackLog` Durable Object
+(no new binding, no migration). A report carries the error message and the
+top ten stack frames (addresses reduced to this site's file paths; a room's
+address and a player id are scrubbed), the build, which part of the app was
+up (local, remote, daily), the game, the browser's user-agent string and the
+window size. It carries nothing that names a person, and the Worker stores
+no IP. A page sends at most five, never the same break twice. Players turn
+it off in Settings → Network → **Error reports**; a local build with no
+lobby sends nothing.
+
+- **In the browser:** the `?feedback` page lists them under the notes, one
+  row per distinct break (same kind, message, first frame and build) with its
+  count and first and last time; **clear error reports** empties them.
+- **From a shell:**
+
+```sh
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<worker-host>/admin/errors"            # JSON: { total, groups }
+curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "https://<worker-host>/admin/errors"  # clear
+```
+
+A stack names minified chunks (`/assets/index-abc.js:1:2345`). To read one,
+check out the tag the report's build names and run `npx vite build
+--sourcemap --outDir /tmp/maps` with the deploy's `VITE_LOBBY_URL` and
+`VITE_REPORT_TO`: the chunk names match, and any source-map tool turns the
+line and column into a file and a line. The store keeps 500 distinct breaks;
+past that a new one is refused (507) and the old ones still count. Each
+report logs an `error-report` line (kind, build, where, status).
+
 ## Daily friends boards
 
 Players of the daily Bridge board can start a **friends board** and share
@@ -371,3 +403,11 @@ Object restores from its record on the next connection). Browsers running
 another wire version than the Worker are told to reload on their next
 handshake — so roll the UI and the Worker back together across a wire
 version change.
+
+A browser that has visited keeps the UI in a service worker (`sw.js`), so a
+deploy or a rollback reaches an open page as "A new version of Trystero is
+ready" with an **Update** button, not at once; a page left alone picks the
+new version up the next time every tab of the site has been closed. The
+reload a wire-version mismatch asks for takes the new version by itself.
+To check what a browser is running: Settings → Rules → **copy diagnostics**
+names the build.

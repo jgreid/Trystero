@@ -156,6 +156,4 @@ export const blackMaria: GameDef = {
     takeAllPays: (state) => state.houseRules?.[SHOOT_THE_MOON] === true,
   },
 
-  rulesText:
-    'Three players, 51 cards (no 2♣), seventeen each. Before play everyone passes three cards to the player on their right. The player on the dealer’s left leads any card; follow suit if you can, otherwise play anything. There is no trump, and hearts may be led at any time. Highest card of the suit led takes the trick. Each heart you take costs 1 point, the A♠ 7, the K♠ 10 and the Q♠ (Black Maria) 13: 43 points a hand. When someone reaches 100 the lowest score wins.',
 };

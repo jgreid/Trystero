@@ -160,8 +160,14 @@ test('a reload mid-match keeps the seat and the cards', async ({ page }) => {
 test('a server restart mid-hand: the browser reconnects to the restored room, same hand, and play goes on', async ({ page }) => {
   const { roomId } = await seatedOnTurn(page);
   const before = await handText(page);
+  // "live" alone does not say the page is on the restored room: it still
+  // reads so until the page learns of the close, and a card clicked as the
+  // table dims for the reconnect is refused, as it should be. The page's
+  // second socket says it has been through the restart.
+  const secondSocket = page.waitForEvent('websocket', { timeout: 20_000 });
   const restart = await page.request.post(`http://127.0.0.1:${ROOM_PORT}/__restart?game=whist&room=${roomId}`);
   expect(restart.status()).toBe(204);
+  await secondSocket;
   await expect(page.getByText(/^live$/)).toBeVisible({ timeout: 20_000 });
   expect(await handText(page)).toBe(before);
   // The restored room plays on: our card goes through, the bots answer.

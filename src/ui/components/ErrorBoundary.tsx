@@ -39,6 +39,8 @@ export class ErrorBoundary extends Component<Props, State> {
     if (typeof console !== 'undefined') {
       console.error('[Trystero] render error:', error, info);
     }
+    // Sent anonymously unless the player turned it off (data/errorReports.ts); the buttons below are for saying more.
+    void import('../data/errorReports.js').then((m) => m.reportError('render', error)).catch(() => undefined);
   }
 
   private readonly handleReset = (): void => {

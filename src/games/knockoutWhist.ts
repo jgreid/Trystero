@@ -244,6 +244,4 @@ export const knockoutWhist: GameDef = {
     seatReward,
   },
 
-  rulesText:
-    'Seven cards each, then six, down to one. The first trump is turned from the stock; after that, whoever took the most tricks names trump and leads (on a tie, trump is turned again, and whichever tied player won a trick last leads). Take no tricks and you are out, except that the first player this happens to (or players, if several blank on the same hand) gets a dog’s life: one card next hand, and a trick puts them back in. Take every trick of a hand, or be the last one standing, to win; after the one-card hand, whoever takes that trick wins.',
 };

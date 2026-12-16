@@ -1,6 +1,7 @@
 // Per-game intro stage: rules teaser + concept list + primary CTA.
 
-import { GAME_CATALOG, type GameId, type IntroHelpers } from '../../data/gameCatalog.js';
+import { GAME_CATALOG, type GameId } from '../../data/gameCatalog.js';
+import { GAME_COPY, type IntroHelpers } from '../../data/gameCopy.js';
 import { Modal } from './Modal.js';
 import { useState, type ReactNode } from 'react';
 import { PlayOnline, type FriendCount } from './PlayOnline.js';
@@ -84,6 +85,7 @@ export function IntroStage({
   readonly onChangeRemoteName?: (name: string) => void;
 }) {
   const c = GAME_CATALOG[gameId];
+  const copy = GAME_COPY[gameId];
   // The game at the table size picked here: its lengths, and how many chairs friends can fill.
   const def = atSeats(c.def, players);
   const sizes = seatChoices(c.def);
@@ -134,7 +136,7 @@ export function IntroStage({
         className="mb-3 text-base leading-normal"
         style={{ color: 'var(--t-text-2)', fontFamily: 'Cormorant Garamond, serif' }}
       >
-        {c.renderIntro(introHelpers)}
+        {copy.renderIntro(introHelpers)}
       </p>
       {/* The steps as a ruled list, two columns where the dialog is wide enough. On a phone they
           fold under one line, so the pitch and the way in share the first screen. */}
@@ -143,10 +145,10 @@ export function IntroStage({
           className={`cursor-pointer text-xs leading-[2.75rem] font-semibold uppercase${friendsOpen || !stepsOpen ? '' : ' sm:hidden'}`}
           style={{ color: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
         >
-          How it plays, in {c.concepts.length} steps
+          How it plays, in {copy.concepts.length} steps
         </summary>
         <div className="t-steps">
-          {c.concepts.map((concept) => (
+          {copy.concepts.map((concept) => (
             <div
               key={concept.num}
               className="flex items-baseline gap-3 border-t py-1.5"

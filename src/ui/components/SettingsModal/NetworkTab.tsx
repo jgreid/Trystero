@@ -11,7 +11,7 @@ import { BUILT_IN_LOBBY_URL, effectiveLobbyUrl } from '../../data/buildConfig.js
 import { isLocalOnlyOrigin } from '../../data/share.js';
 import { CopyButton } from '../CopyButton.js';
 import type { MatchMode, RemoteRole } from '../../data/persistence.js';
-import { Row } from './primitives.js';
+import { Row, Toggle } from './primitives.js';
 
 const inputStyle: React.CSSProperties = {
   background: 'var(--t-panel)',
@@ -35,6 +35,8 @@ export function NetworkTab({
   lobbyUrl,
   remoteRole,
   remoteName = '',
+  errorReports = true,
+  onChangeErrorReports,
   onChangeMode,
   onChangeRemoteName,
   onChangeRemoteUrl,
@@ -49,6 +51,9 @@ export function NetworkTab({
   readonly remoteRole: RemoteRole;
   /** The name the others at a remote table see (R23). */
   readonly remoteName?: string;
+  /** Anonymous error reports (data/errorReports.ts): on unless the player turned them off. */
+  readonly errorReports?: boolean;
+  readonly onChangeErrorReports?: (on: boolean) => void;
   readonly onChangeMode: (m: MatchMode) => void;
   readonly onChangeRemoteName?: (n: string) => void;
   readonly onChangeRemoteUrl: (u: string) => void;
@@ -126,6 +131,16 @@ export function NetworkTab({
           To play with friends, close Settings, choose <strong>change game</strong>, pick a game and press{' '}
           <strong>Play with friends</strong>. You get a link to send them.
         </p>
+      )}
+      {/* Only where a report has somewhere to go: a local build with no server sends nothing. */}
+      {onChangeErrorReports !== undefined && effectiveLobbyUrl(lobbyUrl) !== '' && (
+        <Toggle
+          label="Error reports"
+          name="Send error reports"
+          hint="When the page breaks, it tells us what broke: the error, the version, the game, and the kind of browser. No name, no id, nothing about your cards or your table."
+          value={errorReports}
+          onChange={onChangeErrorReports}
+        />
       )}
       <Advanced collapsed={BUILT_IN_LOBBY_URL !== ''}>
         <Row label="Match mode">

@@ -132,11 +132,6 @@ const make = (n: SeatCount): GameDef => ({
     recommended: 'forecaster',
   },
 
-  rulesText:
-    (n === 6
-      ? 'A series of hands that shrink and grow. With six at the table the pack allows eight cards each, so the hands are eight cards, down to one, then back up to eight.'
-      : 'A series of hands that shrink and grow: ten cards each, then nine, down to one, then back up to ten.') +
-    ' After the deal the next card is turned up: its suit is trump. In turn, starting left of the dealer, each player bids exactly how many tricks they will take. The hook: the dealer bids last and may not make the bids add up to the number of tricks, so someone must miss. Follow suit if you can. You score 1 point for every trick you take, and 10 more if you took exactly what you bid. The highest total after the last hand wins.',
 });
 
 export const ohHell: GameDef = at(4);

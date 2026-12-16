@@ -157,6 +157,8 @@ src/
 │                         one decision per call, bot narration and the Strategist's search shares
 ├── games/              — one declarative GameDef per game (40–170 lines each)
 │   ├── index.ts        — GAMES registry (typed ids) + ALL_GAMES + gameById
+│   ├── rulesText.ts    — every game's rules in prose, by id and table size; read by the Rules tab alone
+│   │                     (its own chunk), so no worker carries it
 │   ├── phases.ts       — shared phase constructors (fresh trick play, bidding, flipped-trump initial state)
 │   ├── sloppySeconds.ts, whist.ts (classic partnership Whist + Cutthroat Whist), ohHell.ts, hearts.ts, wizard.ts
 │   ├── diminishingWhist.ts — variable hand size, 7→1 cycle, trump turned from the stock
@@ -291,8 +293,9 @@ worker/                  — the Cloudflare Workers deployment (see STAGE3_PROTO
 ├── src/app.ts           — lobby Worker: routes /match/:gameId/:matchId/ws to a DO;
 │                          serves /healthz and /api/lobby/create-match (rate-limited); ALLOWED_ORIGINS gate;
 │                          the ADMIN_TOKEN purge route (docs/RUNBOOK.md); POST /api/feedback and
-│                          the ADMIN_TOKEN /admin/feedback read; /api/daily/leagues (friends boards)
-├── src/FeedbackLog.ts   — the one Durable Object holding playtest feedback (thumbs + notes)
+│                          the ADMIN_TOKEN /admin/feedback read; POST /api/errors (anonymous error reports) and /admin/errors; /api/daily/leagues (friends boards)
+├── src/FeedbackLog.ts   — the Durable Object holding playtest feedback (thumbs + notes); a second
+│                          instance of it holds the error reports, one row a distinct break
 ├── src/DailyLeague.ts   — one Durable Object per daily friends board (src/wire/dailyLeague.ts)
 ├── src/MatchRoom.ts     — per-match Durable Object wrapping InProcessServer; persists on every commit,
 │                          hibernates between messages, restores on wake
@@ -486,8 +489,15 @@ state, and the accessibility and theming conventions. In short:
   between two players' turns.
 - **Watching the bots** (no human seat): pause and step, runs of 10 to 1,000
   hands with a summary, and the Strategist's top candidates as it thinks.
+- **Offline:** after one visit the site opens and plays against the bots
+  with no network (a service worker keeps the bundle; `src/ui/sw.js`). A new
+  version waits behind a one-line "Update" prompt rather than reloading an
+  open table. Friends' tables and the daily friends boards need the network.
 - **Persistence:** settings and a match in progress survive a reload
-  (`trystero:v1` in localStorage).
+  (`trystero:v1` in localStorage). Settings → Save saves everything the
+  browser holds (records, daily results and streaks too) as a file or a code
+  to paste, restores it here or on another device, and asks the browser not
+  to clear it (`src/ui/data/backup.ts`).
 - **Accessibility:** every dialog traps focus and closes on Esc, the hand is
   keyboard playable, trick winners are announced, and text meets WCAG AA in
   both themes (an axe e2e pass).

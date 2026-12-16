@@ -289,7 +289,11 @@ test.describe('phone layout', () => {
     const dialog = page.getByRole('dialog', { name: 'Settings' });
     await expect(dialog).toBeVisible();
     const viewport = page.viewportSize()!;
-    for (const tab of ['rules', 'game', 'bots', 'visual', 'network']) {
+    // The six tabs stand in one row: a second row would push every tab's content down.
+    const tops = await dialog.getByRole('button', { name: /^(rules|game|bots|visual|network|save)$/i }).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(tops).toHaveLength(6);
+    expect(new Set(tops).size, `tab tops ${tops.join(', ')}`).toBe(1);
+    for (const tab of ['rules', 'game', 'bots', 'visual', 'network', 'save']) {
       await dialog.getByRole('button', { name: new RegExp(`^${tab}$`, 'i') }).click();
       const box = (await dialog.boundingBox())!;
       expect(box.x, `${tab}: modal starts off-screen`).toBeGreaterThanOrEqual(0);

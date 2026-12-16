@@ -11,6 +11,82 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **A page that breaks says so, anonymously.** Nothing told us when the app
+  broke in someone's kitchen: there was no `error` or `unhandledrejection`
+  handler, and the crash screen's Report button needs the player to act. Now
+  an uncaught error, an unhandled rejection or a render that threw is sent
+  to the Worker (`POST /api/errors`): the message and the top ten frames,
+  the build, local / remote / daily, the game, the user-agent and the window
+  size. There is no field for a person: no id, no name, no IP stored;
+  `scrub` reduces any URL to this site's file path or a bare host and blanks
+  player ids, since a room address is an invitation and an id is a seat. A
+  page sends at most five reports and never the same break twice; a browser
+  extension's errors, "Script error.", layout chatter, cancelled requests and
+  chunk-load failures are not sent. **Settings → Network → Error reports**
+  turns it off; a build with no lobby sends nothing. The Worker keeps one
+  row per distinct break with a count (a second instance of `FeedbackLog`:
+  no new binding or migration), read on the `?feedback` page or `GET
+  /admin/errors` with `ADMIN_TOKEN` (docs/RUNBOOK.md "Error reports"). The
+  reporter loads on the first break, so the first paint pays two listeners.
+  `src/wire/errorReport.ts`, `src/ui/data/errorReports.ts`;
+  `tests/worker/errorReports.test.ts`, `tests/ui/errorReports.test.ts`.
+
+- **Solo play works with no network, and an update waits to be taken.** The
+  site was a manifest with no service worker: on a train or a plane it did
+  not open, and after a deploy an open tab's lazy chunks were gone from the
+  server. The build now writes `sw.js` (`src/ui/sw.js` under one generated
+  line listing the bundle; `offlineWorker` in `vite.config.ts`, no new
+  dependency). It keeps the page, the icons and every file under `assets/`
+  (about 1 MB over the wire, fetched after the first paint; an update fetches
+  only the files whose hashed names changed) and caches the web fonts as
+  they are used. A new version does not take over an open page: a line at
+  the foot of the screen says "A new version of Trystero is ready. Your
+  match is kept." with **Update** and **Later** (`UpdatePrompt`), and the
+  page reloads once the player takes it; a tab back in view checks for a
+  new version at most once an hour (`src/ui/data/offline.ts`). Tables with
+  friends, the lobby, friends boards and feedback still need the network
+  and are not touched by the worker. `tests/ui/offline.test.tsx` (a first
+  install is not an update; offer, take, one reload; the hourly check);
+  `e2e/offline.spec.ts` (one visit, network off, reload: the site opens, a
+  game is dealt, a card is played, a dialog never opened before opens).
+  Every other Playwright spec blocks service workers.
+
+- **Progress can be saved and restored.** Everything a player has earned
+  lived in one browser's localStorage, under a dozen keys: a new phone, a
+  cleared browser or Safari's seven-day eviction lost the lot. Settings →
+  Save (a lazy tab) saves those keys as a file or as a code to paste
+  (deflated where the browser can, base64url), reads either back, says what
+  the save holds, and on **Restore it** replaces this browser's progress and
+  reloads. Per-room player ids are left out: a seat is not progress, and a
+  pasted id would hand a friend the seat. The save is written again as the
+  page leaves, because a bot's next card would otherwise save the old match
+  back over it (found by the browser test). The app also asks the browser
+  to keep its storage (`navigator.storage.persist`): silently where the
+  browser decides by itself, behind a button in Firefox, which asks the
+  player. `src/ui/data/backup.ts`; `tests/ui/backup.test.tsx` (what a backup
+  carries and never carries, file and code round trips, refusals, the tab's
+  flow) and `e2e/persistence.spec.ts` (a file saved mid-match restores the
+  match in a browser that has never seen the site).
+
+- **The rules text left `GameDef`.** Every game's rules in prose (21 KB, read
+  by one page of one dialog) rode in the def, so it was bundled into the
+  first paint and into both workers. It is now `src/games/rulesText.ts`,
+  keyed by game id (a game without an entry does not compile) and a function
+  of the table size where the size changes the words; the Rules page loads
+  it as its own chunk (`RulesProse`, 8 KB). Gzipped: the bot worker 53.40 →
+  45.54 KB (it was at 100 % of its budget), the reference-table worker
+  61.44 → 53.56, the games chunk on the first paint 21.77 → 14.90; the
+  Cloudflare Worker loses the same text. Budgets unchanged: the room is the
+  point. No wording changed. `tests/rulesText.test.ts`: every game has its
+  text at every size it plays, sized games say what the size changes.
+- **A game's intro copy is off the first paint.** The pitch and the numbered
+  steps of all twenty-three games (20 KB) rode in the main chunk with the
+  catalog, though the home index shows only a name and a tagline and a saved
+  table shows neither. They are now `src/ui/data/gameCopy.tsx`, loaded with
+  the intro page (itself a lazy chunk, fetched as soon as the home index is
+  up) and the Rules tab. The main chunk: 74.80 → 65.43 KB gzipped, of a
+  74.9 KB budget it had filled. No wording changed. The intro tests wait
+  for the page (`findByRole`), as a player's browser does.
 - **A Bridge board's IMPs show their working.** A friend's report came down to
   "how the result is displayed and explained": the summary of a Duplicate
   Bridge (IMPs) board said "0.2 IMPs to N-S against the field" under a

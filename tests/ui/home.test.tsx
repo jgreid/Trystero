@@ -88,7 +88,7 @@ describe('the game grid', () => {
 
     // The game's row is the way in: its intro opens.
     fireEvent.click(within(hearts).getByRole('button'));
-    expect(screen.getByRole('dialog').getAttribute('aria-label')).toMatch(/Hearts/);
+    expect((await screen.findByRole('dialog', { name: /intro$/ })).getAttribute('aria-label')).toMatch(/Hearts/);
     vi.unstubAllGlobals();
   });
 });

@@ -127,17 +127,6 @@ export const bridge: GameDef = {
     useDoubleDummy: true,
   },
 
-  rulesText:
-    'Contract Bridge. You and the player opposite are partners. A multi-round auction of calls — level 1–7 × ' +
-    'strain (♣<♦<♥<♠<NT) plus Pass/Double/Redouble — ends after three consecutive passes follow a ' +
-    'bid (four opening passes with no bid at all pass the board out, scored zero). The ' +
-    'final bid sets the contract: its strain is trump (or No-Trump), and the declarer is the first ' +
-    'of the contract side to have named that strain. The player to declarer’s left leads; the ' +
-    'declarer’s partner becomes the dummy, exposed face-up and played by the declarer. Score per ' +
-    'board: made contracts earn trick points + part-score/game/slam bonuses (doubled/redoubled and ' +
-    'vulnerability adjust the stakes); defeated contracts pay undertrick penalties to the defenders. ' +
-    'Vulnerability follows the standard 16-board cycle, raising both the bonuses and the penalties. ' +
-    'First partnership to the target wins.',
 };
 
 // ─── Teams variant (IMPs against a field of other tables) ────────────────────
@@ -195,13 +184,4 @@ export const bridgeImps: GameDef = {
   matchLength: 'hands',
   defaultTargetScore: 16,
   targetScorePresets: [8, 16, 24],
-  rulesText:
-    'Contract Bridge scored against a field, as at a duplicate club. Play is identical to Bridge: the ' +
-    'auction sets the contract, the declarer plays the dummy, vulnerability follows the 16-board cycle. ' +
-    'Every board is also played at nine other tables by bots holding the same cards, some bidding boldly, ' +
-    'some soundly. Your score less each table’s becomes IMPs on the standard scale (20 points = 1 IMP, ' +
-    '500 = 11, 4000+ = 24), minus when that table did better, and the board is the average of the nine, ' +
-    'in tenths. So going down can gain, when the field went down more. Your opponents stand at the ' +
-    'reverse of your figure. A passed-out board is compared like any other result. A match is 8, 16 or ' +
-    '24 boards; finish above the field to win.',
 };

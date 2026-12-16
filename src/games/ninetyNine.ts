@@ -202,6 +202,4 @@ export const ninetyNine: GameDef = {
     seatReward,
   },
 
-  rulesText:
-    'Three players, 36 cards (six to ace), twelve each. Bid by laying three cards aside face down: each ♦ counts 0, ♠ 1, ♥ 2, ♣ 3, and the total is how many of the nine tricks you must take, exactly. Every trick scores 1. Make your bid and score 30 if you are the only one, 20 each if two make it, 10 each if all three do. With your discard you may declare (your bid-cards are shown: +30 if you make it, otherwise each opponent scores 30) or reveal (your whole hand is shown too: ±60). Only one premium stands: a reveal beats a declaration, then the player nearest the dealer’s left. The first hand has no trump; after that, trump is ♦ if nobody made their bid last hand, ♠ if one did, ♥ if two, ♣ if all three. Bids are shown when the hand ends. First to 100 wins.',
 };

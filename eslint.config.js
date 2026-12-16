@@ -129,6 +129,12 @@ export default [
     },
   },
   {
+    // The service worker: plain JavaScript that runs as written, in a worker
+    // scope. `BUILD` is the one line the build puts above it (vite.config.ts).
+    files: ['src/ui/sw.js'],
+    languageOptions: { sourceType: 'script', globals: { ...globals.serviceworker, BUILD: 'readonly' } },
+  },
+  {
     // Playwright specs run in Node but hand callbacks to the page
     // (`page.evaluate`, `addInitScript`), which reference browser globals.
     files: ['e2e/**/*.ts'],

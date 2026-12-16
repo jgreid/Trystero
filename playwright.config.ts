@@ -26,6 +26,9 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'on-first-retry',
+    // The service worker (src/ui/sw.js) would otherwise install in every test's fresh
+    // context and fetch the whole bundle each time. e2e/offline.spec.ts turns it on for itself.
+    serviceWorkers: 'block',
   },
   // Three engines (5.0 plan, 4.6 "solid ground"). The desktop specs run on
   // each; e2e/mobile.spec.ts runs at iPhone 13 metrics on Chromium and on
