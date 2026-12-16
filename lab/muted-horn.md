@@ -505,3 +505,36 @@ line, none is without one, three were not settled in two million nodes
 (2027-05-30, 2027-11-11, 2028-01-03). The dates already played before this
 shipped keep their stored results, which carry the lot's name as it was; a
 table part-way through its tries on the day of the release meets a new deal.
+
+### Circuit 2 at five players (2026-12-16, the play-test review)
+
+The guest-orders table above took circuit 2 at five on 80 deals a lot. On 200
+deals a lot (Forecasters in every chair, each lot under its own postcard
+rule):
+
+| Lot | Name | At five, as it was | 95 % interval | Now |
+| --- | --- | --- | --- | --- |
+| 8 | First class | 82 | 76 to 86 | |
+| 9 | General delivery | 70 | 63 to 75 | |
+| 10 | Last post (2 letters, a dead drop) | 69 | 62 to 75 | |
+| 11 | Carbon copies (2 letters, an exact count) | 62 | 55 to 68 | 78 (71 to 83): 2 letters, one First, card-alone postcards |
+| 12 | Piecework | 80 | 74 to 85 | |
+| 13 | The decoy | 72 | 65 to 78 | |
+| 14 | The chain letter (2 letters, one turned up) | 56 | 49 to 63 | 75 (69 to 80): 2 letters, one First, two postcards for the table |
+
+The circuit at five averages 75 % (it was 70 %); four players average 79 %.
+Tried for lot 14 at five and dropped, 160 deals each: its two letters under a
+whistle at trick 5 (56 %) and at trick 6 (64 %). Most of that lot's weight at
+five is its postcard rule: two postcards among five couriers.
+
+The chain letter at five also set a First beside a turned-up letter. Postmarks
+are judged among the letters dealt face up (`judgeOrders`, second pass), so a
+turned-up letter delivered ahead of the First did not break it, though the
+words said "before any other letter". No lot sets a postmark beside a
+turned-up letter or a bundle now (`tests/mutedHorn.test.ts`).
+
+The daily dispatch deals four players, whose lots did not change:
+`bench/horn-daily.ts --verify` on the record as it stands (the picks for lots
+3, 5 and 9 to 14 re-recorded on 2026-12-16 had not been verified) finds a
+clearing line for 733 of 736 picks, none without one, and three not settled in
+two million nodes (2027-05-30, 2027-11-11, 2028-01-03).

@@ -11,6 +11,32 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The Muted Horn, reviewed as a player (play, words and every screen size).** Driven through more than 30 hands at three, four
+  and five players on phones, tablets and a desktop. What it found and fixed:
+  - *Your own orders were under your hand on a phone.* A seat holds a courier's orders and postcard, and three or four
+    of them in two columns stood taller than the felt on a 393×660 screen: the trick and the player's orders lay under
+    the cards. On an upright phone each courier is now one row across the felt, in playing order; the player's orders
+    ride on the hand (a copy in the dock, `.t-dock-orders`), as they do on an upright tablet, where the trick's cards
+    lay on them; the offer of a postcard sits in the felt's corner instead of taking a line; a postcard in a phone's
+    row says one word ("lowest"). On a 375 px felt beside the score column the orders keep clear of Take back.
+  - *A numbered letter said more than it asks.* No. 1 must come before No. 2, not before every letter, but seats said
+    "wins 7♠ first" beside a free letter (Carbon copies, The blackout, The procession, The ledger, The estate). Beside
+    a free letter a numbered one now names the letter it is tied to ("before 7♣", "after 7♠"); with every letter
+    numbered it says first, second, third, at the seats and in the player's own sentence alike (`markTurn`).
+  - *Nothing said what a new kind of order asks on a touch screen* (the meaning was a hover title). The briefing now
+    says each kind in a line the first time the player meets it, and again while that lot is being retried; the kinds
+    they know wait behind "What the orders ask" (`orderKey`, `OrderKey`; the kinds met are kept under
+    `trystero:orders-met`).
+  - *Words.* A seat with a turned-up letter says "wins the first ♣ led"; a lost count, split shift or roll call names
+    the couriers and the numbers; "Lot 49" is said once; "went to you" mid-sentence.
+  - *Circuit 2 at five players.* Measured again on 200 deals a lot, Forecasters in every chair: 82, 70, 69, 62, 80,
+    72 and 56 %. Its two troughs lose their extra order at five. Carbon copies (lot 11) is two letters, one First,
+    under its card-alone postcards: 62 to 78 % [71, 83]. The chain letter (lot 14) set a First beside a turned-up
+    letter, which the postmarks do not count; it is two letters, one First and two postcards for the table: 56 to
+    75 % [69, 80]. A test keeps postmarks out of any lot with a turned-up letter or a bundle. Four-player deals are
+    unchanged, so the daily dispatch's record stands (`bench/horn-daily.ts --verify`: 733 of 736 picks have a
+    clearing line, none is without one, three unsettled).
+  `tests/ui/mutedHornTable.test.tsx`, `tests/mutedHorn.test.ts`; the review and what is left are in the pull request.
 - **The Muted Horn's briefing fits a phone, and the hand is drawn once.** On a 440×796 iPhone the postcard round
   ran up to 92 px under the screen: the choice of a postcard drew the hand a second time over the hand, and while
   another courier decided a panel repeated what the seats and the goal bar already said. The choice now is the hand

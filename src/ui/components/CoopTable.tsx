@@ -6,12 +6,12 @@
 // `HandState.coop` and asks the def's `CoopProtocol` what is legal, so it is
 // the same at a local table and a remote one.
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Card, Claim, CoopState, GameDef, HandState, SeatIndex, Signal, Task } from '../../core/types.js';
 import { maySignal } from '../../core/types.js';
-import { sortHandForDisplay } from '../data/cardLabels.js';
+import { SUIT_SYM, sortHandForDisplay } from '../data/cardLabels.js';
 import { cardWords, orderWords, ordersOf } from '../data/coop.js';
-import { cardPlayed, markTurn, orderAsk, orderMeaning, postcardWords } from '../data/coopWords.js';
+import { cardPlayed, markTurn, orderAsk, orderKey, orderMeaning, postcardWords } from '../data/coopWords.js';
 import { MiniCard } from './MiniCard.js';
 import { PlayingCard } from './PlayingCard.js';
 import { PostHorn } from './PostHorn.js';
@@ -33,13 +33,15 @@ function Chip({ card, faded = false }: { readonly card: Card; readonly faded?: b
   );
 }
 
+const cap = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+
 const STATUS_MARK: Readonly<Record<Task['status'], string>> = { open: '', done: '✓', failed: '✗' };
 
 /** An order's words beside its card chips: the card is drawn, so it is not also spelled out. */
-function beside(task: Task): string {
+function beside(task: Task, all?: readonly Task[]): string {
   switch (task.kind) {
     case 'letter':
-      return markTurn(task);
+      return markTurn(task, all);
     case 'handDelivery':
       return 'must win';
     case 'hornOne':
@@ -49,21 +51,22 @@ function beside(task: Task): string {
     case 'deadDrop':
       return 'thrown away';
     case 'turnedUp':
-      return task.card ? 'turned up' : orderWords(task);
+      return task.card ? 'turned up' : `the first ${task.suit ? SUIT_SYM[task.suit as keyof typeof SUIT_SYM] : ''} led`;
     default:
       return orderWords(task);
   }
 }
 
 /** One order: its card, its words, and how it stands. */
-function Order({ task, tricks }: { readonly task: Task; readonly tricks?: number }) {
-  const words = beside(task);
-  // A letter (and a card turned up as one) is won: the verb comes before the card, "wins 7♥ first".
-  const wins = task.kind === 'letter' || (task.kind === 'turnedUp' && task.card !== undefined && task.owner !== null);
+function Order({ task, tricks, all }: { readonly task: Task; readonly tricks?: number; /** The lot's orders: a numbered letter is said against the letter it is tied to. */ readonly all?: readonly Task[] }) {
+  const words = beside(task, all);
+  // A letter (a turned-up one and a bundle too) is won: the verb comes before the card, "wins 7♥ first", "wins the first ♣ led".
+  const wins = task.owner !== null && (task.kind === 'letter' || task.kind === 'turnedUp' || task.kind === 'bundle');
   const counting = task.kind === 'count' && task.status === 'open' && tricks !== undefined;
   return (
     <span
-      className="t-order inline-flex items-center gap-1 whitespace-nowrap text-base font-semibold leading-none"
+      // An order that is words alone ("wins the first ♥ led") may break across two lines in a narrow seat; one with a card keeps to its line.
+      className={`t-order inline-flex items-center gap-1 text-base font-semibold ${task.card ? 'whitespace-nowrap leading-none' : 'flex-wrap justify-center leading-tight'}`}
       data-status={task.status}
       title={`${orderWords(task)}: ${orderMeaning(task)}`}
       style={{ ...OUTFIT, color: task.status === 'failed' ? 'var(--t-red)' : task.status === 'done' ? 'var(--t-text-2)' : 'var(--t-gold-bright)' }}
@@ -91,7 +94,8 @@ function Order({ task, tricks }: { readonly task: Task; readonly tricks?: number
 function Postcard({ signal }: { readonly signal: Signal }) {
   const said = postcardWords(signal);
   // In the sender's voice: "I hold 9♠, my highest", "I hold 9♠, 3 in the suit".
-  const note = signal.count !== undefined ? `${signal.count} in the suit` : signal.tag === 'only' ? 'my only one' : signal.tag === 'middle' ? 'a middle one' : signal.tag ? `my ${signal.tag}` : '';
+  // A phone's row keeps the one word that matters ("lowest"); wider, it is a sentence ("my lowest").
+  const [lead, word, tail] = signal.count !== undefined ? ['', `${signal.count}`, ' in the suit'] : signal.tag === 'only' ? ['my ', 'only', ' one'] : signal.tag === 'middle' ? ['a ', 'middle', ' one'] : signal.tag ? ['my ', signal.tag, ''] : ['', '', ''];
   return (
     <span
       className="t-postcard inline-flex items-center gap-1 whitespace-nowrap leading-none"
@@ -104,12 +108,15 @@ function Postcard({ signal }: { readonly signal: Signal }) {
         I hold
       </span>
       <span aria-hidden="true" className="inline-flex"><MiniCard card={signal.card} /></span>
-      {note && (
+      {word && (
         <span aria-hidden="true" className="text-lg font-bold italic" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-          {note}
+          {lead && <span className="t-hide-phone">{lead}</span>}
+          {word}
+          {tail && <span className={signal.count !== undefined ? undefined : 't-hide-phone'}>{tail}</span>}
         </span>
       )}
-      <span aria-hidden="true" className="inline-flex items-center justify-center" style={{ alignSelf: 'flex-start', marginLeft: 2, border: '1px dashed #8a6f3a', color: '#8a2a2a', width: '1.1rem', height: '1.3rem' }}>
+      {/* The stamp is the postcard's flourish: a phone's row has no room for it (the cream paper says postcard by itself). */}
+      <span aria-hidden="true" className="t-hide-phone inline-flex items-center justify-center" style={{ alignSelf: 'flex-start', marginLeft: 2, border: '1px dashed #8a6f3a', color: '#8a2a2a', width: '1.1rem', height: '1.3rem' }}>
         <PostHorn size={12} />
       </span>
     </span>
@@ -137,7 +144,7 @@ export function SeatOrders({ hand, seat, tricks, own = false }: { readonly hand:
   return (
     <span className="t-seat-orders flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
       {orders.map((t, i) => (
-        <Order key={i} task={t} tricks={tricks} />
+        <Order key={i} task={t} tricks={tricks} all={coop.tasks} />
       ))}
       {cards.map((s) => (
         <Postcard key={s.card.id} signal={s} />
@@ -147,8 +154,8 @@ export function SeatOrders({ hand, seat, tricks, own = false }: { readonly hand:
 }
 
 /** One order written out to the courier who must meet it: mark, words, the cards it names, words. */
-function Ask({ task, tricks, label, quiet = false }: { readonly task: Task; readonly tricks?: number; readonly label?: string; readonly quiet?: boolean }) {
-  const [before, after] = orderAsk(task, tricks);
+function Ask({ task, tricks, label, quiet = false, all }: { readonly task: Task; readonly tricks?: number; readonly label?: string; readonly quiet?: boolean; readonly all?: readonly Task[] }) {
+  const [before, after] = orderAsk(task, tricks, all);
   const colour = task.status === 'failed' ? 'var(--t-red)' : task.status === 'done' ? 'var(--t-text-2)' : quiet ? 'var(--t-text)' : 'var(--t-gold-bright)';
   return (
     <li className="flex flex-wrap items-center justify-center gap-x-1 font-semibold leading-tight" data-status={task.status} style={{ ...OUTFIT, color: colour }}>
@@ -181,7 +188,7 @@ export function MyOrders({ hand, seat }: { readonly hand: HandState; readonly se
           No order of your own
         </li>
       ) : (
-        mine.map((t, i) => <Ask key={i} task={t} tricks={tricks} />)
+        mine.map((t, i) => <Ask key={i} task={t} tricks={tricks} all={coop.tasks} />)
       )}
       {table.map((t, i) => (
         <Ask key={`t${i}`} task={t} quiet label="Everyone" />
@@ -245,7 +252,7 @@ export function Briefing({ def, hand, viewerSeat, playerNames, live, onClaim, on
         <ul className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1" aria-label="For the whole table">
           <li className="text-base" style={{ color: 'var(--t-text-2)', ...OUTFIT }}>For the whole table</li>
           {coop.tasks.filter((t) => t.owner === null && !t.claimable).map((t, i) => (
-            <li key={i}><Order task={t} /></li>
+            <li key={i}><Order task={t} all={coop.tasks} /></li>
           ))}
         </ul>
       )}
@@ -254,7 +261,7 @@ export function Briefing({ def, hand, viewerSeat, playerNames, live, onClaim, on
         <ul className="t-briefing-taken flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           {coop.tasks.filter((t) => t.owner !== null).map((t, i) => (
             <li key={i} className="inline-flex items-center gap-1.5 text-base" style={{ color: 'var(--t-text-2)', ...OUTFIT }}>
-              <Order task={t} />
+              <Order task={t} all={coop.tasks} />
               {t.owner === viewerSeat ? 'you' : playerNames[t.owner!]}
             </li>
           ))}
@@ -269,7 +276,70 @@ export function Briefing({ def, hand, viewerSeat, playerNames, live, onClaim, on
           {actor === viewerSeat ? 'Your postcard' : `${who} may send a postcard`}
         </div>
       )}
+      {/* Read where the orders are taken; a lot that deals every order (nothing to take) has no such step, so there it is read with the postcards. */}
+      {(hand.phase.step === 'claim' || !coop.tasks.some((t) => t.claimable)) && <OrderKey tasks={coop.tasks} stage={coop.stage ?? 0} />}
     </div>
+  );
+}
+
+/** Where the kinds of order this player has met are kept: kind → the first stage it was dealt at. */
+const MET_KEY = 'trystero:orders-met';
+
+function kindsMet(): Record<string, number> {
+  try {
+    const raw: unknown = JSON.parse(window.localStorage.getItem(MET_KEY) ?? '{}');
+    return raw !== null && typeof raw === 'object' ? (raw as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * What the kinds of order in this lot ask. A kind this player has not met is
+ * said outright, a line each (and again each time that lot is dealt, until it
+ * is cleared and the kind turns up in another); the kinds they know wait
+ * behind one quiet line. So a new order is explained where it is first dealt,
+ * on a touch screen too (it has no hover to ask an order what it means), and
+ * a table that knows its orders is not read the rules again.
+ */
+function OrderKey({ tasks, stage }: { readonly tasks: readonly Task[]; readonly stage: number }) {
+  const key = orderKey(tasks);
+  const [met] = useState(kindsMet);
+  useEffect(() => {
+    const now = kindsMet();
+    const unmet = key.filter((k) => now[k.kind] === undefined);
+    if (unmet.length === 0) return;
+    try {
+      window.localStorage.setItem(MET_KEY, JSON.stringify({ ...now, ...Object.fromEntries(unmet.map((k) => [k.kind, stage])) }));
+    } catch {
+      // No storage: every kind is said outright every time.
+    }
+    // Once a briefing: the lot's kinds do not change while it is up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage]);
+  const fresh = key.filter((k) => met[k.kind] === undefined || met[k.kind] === stage);
+  const known = key.filter((k) => !fresh.includes(k));
+  const line = (k: (typeof key)[number]): ReactNode => (
+    <li key={k.kind} className="text-sm leading-snug" style={{ color: 'var(--t-text-2)', ...OUTFIT }}>
+      <span className="font-semibold" style={{ color: 'var(--t-text)' }}>{k.name}.</span> {k.asks}
+    </li>
+  );
+  return (
+    <>
+      {fresh.length > 0 && (
+        <ul className="t-order-key m-0 flex w-full list-none flex-col gap-1 p-0 text-left" aria-label="New this lot">
+          {fresh.map(line)}
+        </ul>
+      )}
+      {known.length > 0 && (
+        <details className="t-order-key w-full text-left">
+          <summary className="cursor-pointer text-center text-sm font-semibold" style={{ color: 'var(--t-text-2)', ...OUTFIT }}>
+            {fresh.length > 0 ? 'The other orders' : 'What the orders ask'}
+          </summary>
+          <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">{known.map(line)}</ul>
+        </details>
+      )}
+    </>
   );
 }
 
@@ -284,7 +354,7 @@ function ClaimStep({ def, hand, seat, mine, who, onClaim }: { readonly def: Game
     <>
       {task.card && <Chip card={task.card} />}
       {task.also && <Chip card={task.also} />}
-      <span>{beside(task) || 'Letter'}</span>
+      <span>{cap(beside(task, coop.tasks)) || 'Letter'}</span>
       {[task.card, task.also].some((c) => c !== undefined && held.has(c.id)) && <span className="text-sm font-normal" style={{ color: 'var(--t-text-2)' }}>in your hand</span>}
     </>
   );
@@ -332,11 +402,6 @@ function ClaimStep({ def, hand, seat, mine, who, onClaim }: { readonly def: Game
               {v}
             </button>
           ))}
-        </div>
-      )}
-      {mine && (
-        <div className="text-sm" style={{ color: 'var(--t-text-2)', ...OUTFIT }}>
-          A letter is delivered when its courier wins the trick the card is played to, whoever holds it.
         </div>
       )}
     </>
@@ -429,7 +494,7 @@ export function OrdersBoard({ def, hand, playerNames, viewerSeat, sitting, bare 
       <ul className="mt-2 flex flex-col gap-1.5">
         {coop.tasks.map((t, i) => (
           <li key={i} className="flex items-center justify-between gap-2">
-            <Order task={t} />
+            <Order task={t} all={coop.tasks} />
             <span className="text-base" style={{ color: t.owner === viewerSeat ? 'var(--t-gold-bright)' : 'var(--t-text-2)', ...OUTFIT }}>
               {owner(t)}
             </span>

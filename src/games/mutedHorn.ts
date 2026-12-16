@@ -204,7 +204,8 @@ const make = (n: SeatCount, forced: ForcedPostcards | undefined): GameDef => ({
     brief: (state) => {
       const spec = lotAt(state.coop?.stage ?? 1);
       const rule = state.coop ? postcardRuleText(state.coop) : '';
-      return [`Lot ${spec.lot}: ${spec.name}`, spec.text, ...(rule ? [rule] : [])];
+      // The last lot is named for its number: said once.
+      return [spec.name === `Lot ${spec.lot}` ? spec.name : `Lot ${spec.lot}: ${spec.name}`, spec.text, ...(rule ? [rule] : [])];
     },
   },
 

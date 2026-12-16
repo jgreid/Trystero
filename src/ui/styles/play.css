@@ -298,7 +298,7 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   /* The Muted Horn's postcard round on a phone, while another courier decides: the seats say who took which order and
      the goal bar says whose postcard it is, so the panel that repeated both (and pushed the hand under the screen)
      is not drawn unless it has something of its own to say (an order for the whole table). */
-  .t-briefing[data-step='signal']:not(:has(.t-postcard-pick, [aria-label='For the whole table'])) { display: none; }
+  .t-briefing[data-step='signal']:not(:has(.t-postcard-pick, [aria-label='For the whole table'], .t-order-key)) { display: none; }
   .t-briefing[data-step='signal'] .t-briefing-taken { display: none; }
   /* A co-operative hand in play: the dock sits close under the felt and its lines close together, for a ten-card hand in two rows. */
   .t-shell:has(.t-my-orders) .t-fan-dock { margin-top: 4px; gap: 6px; }
@@ -690,3 +690,31 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
 /* A seat's name is a button to its seat card: a dotted rule under it says so. (Here and not on the element:
    the main chunk had twelve bytes to spare.) */
 .t-seat-name { text-decoration: underline dotted var(--t-border-mid); text-underline-offset: 0.2em; }
+
+/* The Muted Horn on an upright phone. A seat there holds a courier's orders and postcard as well as a name, and three
+   or four of them in two columns stood taller than the felt: the trick and the player's own orders ended up under the
+   hand. So each courier is one row across the felt, in the order they play after the player; the player's own orders
+   ride on the hand (ActionDock's copy), where nothing can cover them; and the felt is the couriers and the trick. */
+.t-dock-orders { display: none; }
+/* An upright tablet too: its felt is three tall seats over a short trick, and the trick's cards lay on the player's orders. */
+@media (max-width: 1023.98px) and (min-height: 520px) {
+  .t-dock-orders { display: flex; justify-content: center; }
+  .t-felt-coop .t-felt-south { display: none; }
+}
+/* A felt beside the score column on a small laptop or a tablet on its side is 375 px wide: the player's orders keep clear of the slip in its left corner. */
+@media (min-width: 1024px) and (max-width: 1279.98px) { html:not([data-look='compass']) .t-felt-south:has(.t-my-orders) { padding-left: 9.5rem; } }
+@media (max-width: 767.98px) and (min-height: 520px) {
+  .t-shell .t-felt.t-felt-coop { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; grid-template-areas: 'west' 'north' 'east' 'trick'; gap: 4px; }
+  .t-felt-coop .t-felt-trick { min-height: 104px; }
+  .t-felt-coop .t-felt-north:not([data-n='1']) { grid-auto-flow: row; gap: 4px; }
+  .t-felt-coop .t-pod { flex-flow: row wrap; align-items: center; gap: 2px 10px; padding: 3px 8px !important; }
+  .t-felt-coop .t-pod > :first-child, .t-felt-coop .t-pod > :first-child > span { flex: none; }
+  .t-felt-coop .t-pod > :nth-child(2) { flex: 1 1 11rem; min-width: 0; }
+  .t-felt-coop .t-pod .t-seat-orders { justify-content: flex-start; }
+  /* The far seat is built as one wrapping line already (name, then figures): it starts at the left like the others, and its orders wrap inside the row. */
+  .t-felt-coop .t-felt-north .t-pod > :first-child { flex: 1 1 100%; min-width: 0; justify-content: flex-start; column-gap: 10px; }
+  .t-felt-coop .t-felt-north .t-pod > :first-child > :nth-child(2) { min-width: 0; }
+  /* The offer of a postcard rides on the dock's top edge, in the felt's left corner (the slip keeps the right, and
+     steps aside for it): a line of its own in the dock put the trick under the hand on a 660 px screen. */
+  .t-fan-dock > .t-postcard-offer.t-postcard-offer { position: absolute; left: 8px; bottom: calc(100% + 6px); z-index: 10; height: 40px; min-height: 40px; margin: 0; align-self: auto; background: var(--t-bg) !important; }
+}

@@ -129,6 +129,24 @@ describe('The Muted Horn: marks in their plain form', () => {
     expect(plainMarks([undefined, undefined])).toEqual([undefined, undefined]);
   });
 
+  it('never sets a postmark beside a turned-up letter or a bundle, which the marks do not count', () => {
+    // "Before any other letter" is judged among the letters dealt face up. A lot that mixed the two would say
+    // more than it asks (a turned-up letter delivered ahead of a First does not break it).
+    for (const seats of [3, 4, 5] as const) {
+      for (const spec of LOTS) {
+        const tasks = deal(seats, spec.lot, 1).hand.coop!.tasks;
+        const marked = tasks.some((t) => t.mark !== undefined);
+        const loose = tasks.some((t) => t.kind === 'turnedUp' || t.kind === 'bundle');
+        expect(marked && loose, `lot ${spec.lot} at ${seats}`).toBe(false);
+      }
+    }
+  });
+
+  it('names the last lot once', () => {
+    expect(mutedHornWith(4).coop!.brief!(deal(4, LAST_LOT, 1).hand)[0]).toBe('Lot 49');
+    expect(mutedHornWith(4).coop!.brief!(deal(4, 1, 1).hand)[0]).toBe('Lot 1: The short walk');
+  });
+
   it('gives no two lots of a circuit the same orders at any table size', () => {
     const shape = (lot: number, seats: 3 | 4 | 5): string => {
       const tasks = deal(seats, lot, 1).hand.coop!.tasks;

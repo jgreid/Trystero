@@ -10,13 +10,21 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 - **The Muted Horn: what the table still lacks.** A friends' table always
   starts at lot 1 (the stage a table has reached is kept in the browser, not
-  in the room). On a phone the postcard choice repeats the hand above the hand
-  and crowds the goal bar: choosing by tapping the hand itself would fix both.
-  The dead letter (three players) is shown at the briefing and in the score
-  column, not on the felt. The guided hand is lot 1, which is often one trick.
-- **The Muted Horn: tuning.** Circuit 2 at five players is steeper since the
-  marked lots stopped being one lot there (57 % on its last lot, lab/muted-horn.md,
-  "Guest orders"): ease it. Measured with bots only (lab/muted-horn.md,
+  in the room). The dead letter (three players) is shown at the briefing and
+  in the score column, not on the felt. The guided hand is lot 1, which is
+  often one trick. The intro's "From?" offers the start, where the table
+  stands and the furthest lot, not the start of a circuit, and the circuits'
+  names are shown nowhere but the daily dispatch. The game's levels (two
+  postcards each; two for the table and a letter more) are house rules in
+  Settings, not a choice on the intro. A lot that keeps failing is dealt
+  again without end: nothing offers a way round it. Take back can land on a
+  seat's postcard that arrived after it was placed. On a 393×660 phone a
+  ten-card hand still leaves the lower fifth of the trick's row under the
+  dock (the cards themselves show).
+- **The Muted Horn: tuning.** Postmarks are judged among the letters dealt
+  face up: a turned-up letter or a bundle is not counted by a First or a Last,
+  so no lot sets the two together (a test holds it); making the marks count
+  every delivery means the judge, the solver and the rules bot together. Measured with bots only (lab/muted-horn.md,
   "The second layout"); people at the table are the next measurement, and
   the target they were tuned to (about 90 % at lot 1 down to about 35 % at
   lot 49, bots in every chair) is a guess at what suits them. A lot is

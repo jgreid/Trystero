@@ -5,7 +5,8 @@
 // the goal bar's words through a lot, the hand summary for a lot cleared and
 // a lot lost (no seat columns, the right way on), the stage a table has
 // reached in the saved settings, and the lot's postcard sentence under the
-// house rules. Hands are real deals played by the legal fallback, so every
+// house rules; the words of a numbered letter beside a free one, and the key
+// that says what a kind of order asks the first time it is dealt. Hands are real deals played by the legal fallback, so every
 // assertion holds for whatever that deal turns out to be.
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -14,7 +15,7 @@ import { HandSummaryModal } from '../../src/ui/components/HandSummaryModal.js';
 import { goalLine, seatStat, type GoalInput } from '../../src/ui/data/goalLine.js';
 import { handStory } from '../../src/ui/data/handStory.js';
 import { orderWords } from '../../src/ui/data/coop.js';
-import { failureWords, orderAsk } from '../../src/ui/data/coopWords.js';
+import { failureWords, markTurn, orderAsk, orderKey } from '../../src/ui/data/coopWords.js';
 import { packMap } from '../../src/ui/data/packMap.js';
 import { DEFAULT_SETTINGS, stagePlace, withStageAt, withStageCleared } from '../../src/ui/data/persistence.js';
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../../src/core/engine.js';
@@ -79,6 +80,30 @@ describe('the briefing', () => {
     expect(take).toHaveLength(hand.coop!.tasks.filter((t) => t.claimable && t.owner === null).length);
     fireEvent.click(take[0]!);
     expect(onClaim).toHaveBeenCalledWith(expect.objectContaining({ task: 0 }));
+  });
+
+  it('says what a kind of order asks the first time it is dealt, and keeps it behind one line once the player has met it', () => {
+    window.localStorage.clear();
+    const { hand } = deal(11);
+    if (hand.phase.kind !== 'briefing') throw new Error('expected the briefing');
+    const props = { def: mutedHorn, hand, viewerSeat: hand.phase.toAct, playerNames: NAMES, live: true, onClaim: () => {}, onSignal: () => {} };
+    const first = render(<Briefing {...props} />);
+    const fresh = screen.getByRole('list', { name: 'New this lot' });
+    expect(within(fresh).getByText('A letter.')).toBeTruthy();
+    expect(first.container.querySelector('details')).toBeNull();
+    first.unmount();
+    // The same lot dealt again (it was lost): still said outright.
+    const again = render(<Briefing {...props} />);
+    expect(screen.getByRole('list', { name: 'New this lot' })).toBeTruthy();
+    again.unmount();
+    // Another lot with the same kind: one quiet line to open.
+    const later = { ...hand, coop: { ...hand.coop!, stage: 2 } };
+    const { container } = render(<Briefing {...props} hand={later} />);
+    expect(screen.queryByRole('list', { name: 'New this lot' })).toBeNull();
+    const details = container.querySelector('details')!;
+    expect(details.open).toBe(false);
+    expect(details.querySelector('summary')!.textContent).toBe('What the orders ask');
+    window.localStorage.clear();
   });
 
   it('shows another courier the open orders without buttons', () => {
@@ -153,10 +178,39 @@ describe('orders at the table', () => {
     const card = playing.coop!.tasks[0]!.card!;
     expect(orderAsk({ ...base, kind: 'letter', card, mark: 'first' })).toEqual(['Win the trick with', 'before any other letter']);
     expect(orderAsk({ ...base, kind: 'letter', card, mark: 'last' })).toEqual(['Win the trick with', 'after every other letter']);
-    expect(orderAsk({ ...base, kind: 'letter', card, mark: 2 })).toEqual(['Win the trick with', 'as letter number 2']);
+    expect(orderAsk({ ...base, kind: 'letter', card, mark: 2 })).toEqual(['Win the trick with', 'second of the letters']);
     expect(orderAsk({ ...base, kind: 'count', value: 1 }, 0)).toEqual(['Win exactly 1 trick', '(you have 0)']);
     expect(orderAsk({ ...base, kind: 'lieLow' })[0]).toBe('Win no trick at all');
     expect(orderAsk({ ...base, kind: 'handDelivery', card, owner: null })).toEqual(['', 'must itself win a trick']);
+  });
+
+  it('a numbered letter beside a free one names the letter it is tied to, not a place in the whole night', () => {
+    // No. 1 need only come before No. 2: with a third letter free, "first" would say it must come before that one too.
+    const [a, b, c] = playing.hands.flat().filter((x) => x.suit !== 'horn');
+    const letter = (card: typeof a, mark?: number) => ({ kind: 'letter', card: card!, owner: 0 as SeatIndex, claimable: true, status: 'open' as const, ...(mark !== undefined ? { mark } : {}) });
+    const loose = [letter(a, 1), letter(b, 2), letter(c)];
+    expect(markTurn(loose[0]!, loose)).toMatch(/^before \S+$/);
+    expect(markTurn(loose[1]!, loose)).toMatch(/^after \S+$/);
+    expect(markTurn(loose[2]!, loose)).toBe('');
+    expect(orderAsk(loose[1]!, 0, loose)[1]).toBe(markTurn(loose[1]!, loose));
+    // Every letter numbered: the numbers are places, and the words say so.
+    const chain = [letter(a, 1), letter(b, 2), letter(c, 3)];
+    expect(chain.map((t) => markTurn(t, chain))).toEqual(['first', 'second', 'third']);
+    expect(orderAsk(chain[2]!, 0, chain)[1]).toBe('third of the letters');
+  });
+
+  it('the key names each kind of order in a lot once, and a postmark as a kind of its own', () => {
+    const base = { owner: null, claimable: true, status: 'open' as const };
+    const card = playing.coop!.tasks[0]!.card!;
+    const key = orderKey([{ ...base, kind: 'letter', card }, { ...base, kind: 'letter', card, mark: 'first' }, { ...base, kind: 'lieLow' }, { ...base, kind: 'count', value: 2 }]);
+    expect(key.map((k) => k.kind)).toEqual(['letter', 'mark', 'lieLow', 'count']);
+    expect(key.every((k) => k.name.length > 0 && k.asks.endsWith('.'))).toBe(true);
+  });
+
+  it('a seat that must win a turned-up letter says so with its verb', () => {
+    const coop = { ...playing.coop!, tasks: [{ kind: 'turnedUp', suit: 'clubs' as const, owner, claimable: true, status: 'open' as const }] };
+    const { container } = render(<SeatOrders hand={{ ...playing, coop }} seat={owner} tricks={0} />);
+    expect(container.querySelector('.t-order')!.textContent).toBe('winsthe first ♣ led');
   });
 
   it('a postcard is drawn as a postcard, in the sender\'s voice, apart from the orders', () => {
@@ -200,6 +254,26 @@ describe('the summary of a lot', () => {
     expect(handStory({ gameId: 'mutedHorn', def: mutedHorn, hand, viewerSeat: 0, playerNames: NAMES, match: after })).toBe(`${why}. The same lot is dealt again.`);
     render(<HandSummaryModal gameId="mutedHorn" def={mutedHorn} result={hand.phase.result} match={after} playerNames={NAMES} gameOver={false} winnerSeats={null} hand={hand} onContinue={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Deal it again' })).toBeTruthy();
+  });
+
+  it('a lost lot says who and by how much, where the order is a count, a split shift or a roll call', () => {
+    // The first lost hand of each lot whose failed order is of the kind wanted (the fallback loses most of them).
+    const lostBy = (lot: number, kind: string): HandState => {
+      for (let seed = 1; seed < 400; seed++) {
+        const end = run(deal(seed, { aux: mutedHorn.coop!.stages!.startAt(lot) }).hand);
+        if (end.coop?.tasks.find((t) => t.status === 'failed')?.kind === kind) return end;
+      }
+      throw new Error(`no hand of lot ${lot} lost by ${kind}`);
+    };
+    const tricks = (hand: HandState, seat: number): number => hand.completedTricks.filter((t) => t.winner === seat).length;
+    const count = lostBy(12, 'count');
+    const called = count.coop!.tasks.find((t) => t.kind === 'count')!;
+    expect(failureWords(count, NAMES)).toMatch(tricks(count, called.owner!) > called.value! ? new RegExp(`called exactly ${called.value} and took ${tricks(count, called.owner!)}$`) : /could no longer reach it$/);
+    const split = lostBy(21, 'splitShift');
+    const pair = split.coop!.tasks.filter((t) => t.kind === 'splitShift').map((t) => t.owner!);
+    const words = failureWords(split, NAMES)!;
+    expect(pair.every((seat) => words.toLowerCase().includes(NAMES[seat]!.toLowerCase()))).toBe(true);
+    expect(failureWords(lostBy(5, 'rollCall'), NAMES)).toMatch(/left without a trick$|for every courier to win one$/);
   });
 
   it('the end of a sitting says how many lots, not who won', () => {
