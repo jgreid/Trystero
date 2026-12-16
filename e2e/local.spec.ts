@@ -46,6 +46,9 @@ async function startLocal(page: Page, setup: LocalSetup = {}): Promise<void> {
 
   const welcome = page.getByRole('dialog');
   await expect(welcome).toBeVisible({ timeout: 10_000 });
+  // A game off the front page is behind the back room's door (4.7); the door is shut on a fresh profile.
+  const door = welcome.getByRole('button', { name: /^The back room ·/ });
+  if (setup.tile && (await door.count()) > 0) await door.click();
   await welcome.getByRole('button', { name: setup.tile ?? /whist/i }).first().click();
   // Bots play under the splash, so the CTA may already read "Restart Whist".
   await page.getByRole('button', { name: /^(begin|restart\b.*)$/i }).click();

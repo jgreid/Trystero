@@ -1,6 +1,6 @@
 // Per-game intro stage: rules teaser + concept list + primary CTA.
 
-import { GAME_CATALOG, type GameId } from '../../data/gameCatalog.js';
+import { GAME_CATALOG, VARIANT_CHOICE, variantsOf, type GameId } from '../../data/gameCatalog.js';
 import { GAME_COPY, type IntroHelpers } from '../../data/gameCopy.js';
 import { Modal } from './Modal.js';
 import { useState, type ReactNode } from 'react';
@@ -44,6 +44,7 @@ export function IntroStage({
   onBegin,
   players,
   onChangePlayers,
+  onChangeGame,
   onLearn,
   length,
   onChangeLength,
@@ -74,6 +75,8 @@ export function IntroStage({
   /** The table size chosen for a game played at more than one (Oh Hell: three to six), with its setter. */
   readonly players?: number;
   readonly onChangePlayers?: (players: number) => void;
+  /** Move to a variant of this game kept on the same page (Bridge: scored against a field). */
+  readonly onChangeGame?: (id: GameId) => void;
   readonly onOpenRules?: () => void;
   readonly onClose?: () => void;
   /** Present when a lobby is configured: offer "Play online" (E2). */
@@ -89,6 +92,7 @@ export function IntroStage({
   // The game at the table size picked here: its lengths, and how many chairs friends can fill.
   const def = atSeats(c.def, players);
   const sizes = seatChoices(c.def);
+  const variants = variantsOf(gameId);
   const [friendsOpen, setFriendsOpen] = useState(initialFriendsOpen);
   const wideEnough = (): boolean => typeof window === 'undefined' || window.innerWidth >= 640 && window.innerHeight >= 520;
   // The steps fold while the friends box is up, so the box and its button stay on the page.
@@ -173,6 +177,16 @@ export function IntroStage({
 
       {/* How many and how long: side by side where the dialog is wide, one under the other on a phone. */}
       <div className="flex flex-wrap items-start gap-x-8">
+      {variants.length > 1 && onChangeGame && (
+        <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Scoring">
+          <Ask>Scored?</Ask>
+          {variants.map((id) => (
+            <Pick key={id} on={id === gameId} onClick={() => onChangeGame(id)}>
+              {VARIANT_CHOICE[id] ?? GAME_CATALOG[id].def.name}
+            </Pick>
+          ))}
+        </div>
+      )}
       {sizes.length > 1 && onChangePlayers && (
         <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Players">
           <Ask>How many?</Ask>
