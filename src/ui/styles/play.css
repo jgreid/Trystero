@@ -20,6 +20,8 @@
 .t-moment, .t-trick-win { animation: t-pop 0.4s; }
 /* The chip is one line at every width: a long sentence beside it sends it to the next row whole (Euchre's "They made it" broke into three lines over the trick bar). */
 .t-moment { white-space: nowrap; }
+/* The Muted Horn: while a postcard is being chosen its row of cards is the hand (every card, the Horns dimmed), so the fan under it is not drawn. */
+.t-shell:has(.t-postcard-pick) .t-fan-dock .t-fan { display: none; }
 /* The Muted Horn: the viewer's orders at their own seat stay clear of a phone's Take back button (bottom right). */
 @media (max-width: 767.98px) { .t-felt-south:has(.t-my-orders) { justify-content: flex-start; padding-right: 7.5rem; } }
 
@@ -292,6 +294,16 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   .t-fan-dock:has(> .t-slip[data-row]) > .t-postcard-offer { align-self: flex-end; margin-top: calc(-40px - 0.75rem); }
 }
 @media (max-width: 359.98px) { .t-fan-dock:has(> .t-slip[data-row]) .t-wide-word { display: none; } }
+@media (max-width: 767.98px) {
+  /* The Muted Horn's postcard round on a phone, while another courier decides: the seats say who took which order and
+     the goal bar says whose postcard it is, so the panel that repeated both (and pushed the hand under the screen)
+     is not drawn unless it has something of its own to say (an order for the whole table). */
+  .t-briefing[data-step='signal']:not(:has(.t-postcard-pick, [aria-label='For the whole table'])) { display: none; }
+  .t-briefing[data-step='signal'] .t-briefing-taken { display: none; }
+  /* A co-operative hand in play: the dock sits close under the felt and its lines close together, for a ten-card hand in two rows. */
+  .t-shell:has(.t-my-orders) .t-fan-dock { margin-top: 4px; gap: 6px; }
+  .t-shell:has(.t-my-orders) .t-fan-dock .t-fan { padding-block: 4px; }
+}
 /* An upright phone or tablet with a decision open over the hand (a bid, a call, the pass): no trick is on
    the table yet, so its row closes up and the felt is the seats alone, whole, above the tray. With the row
    kept, the tray lay over the foot of the felt and cut through the side seats' names and bids. */
