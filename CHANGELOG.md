@@ -11,6 +11,13 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The goal bar's chip stays on one line.** Found by the 4.7 report card
+  (every game played for a hand on a desktop and a phone): in Euchre at
+  1280 × 800 the chip "They made it" broke into three lines over the trick
+  bar, beside a long goal sentence. The no-wrap rule was in the phone block
+  of `play.css` only; it now applies at every width, and the chip moves to
+  the next row whole. `tests/ui/momentChip.test.ts`.
+
 - **A page that breaks says so, anonymously.** Nothing told us when the app
   broke in someone's kitchen: there was no `error` or `unhandledrejection`
   handler, and the crash screen's Report button needs the player to act. Now

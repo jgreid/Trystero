@@ -18,6 +18,8 @@
   60% { transform: scale(1.12); }
 }
 .t-moment, .t-trick-win { animation: t-pop 0.4s; }
+/* The chip is one line at every width: a long sentence beside it sends it to the next row whole (Euchre's "They made it" broke into three lines over the trick bar). */
+.t-moment { white-space: nowrap; }
 
 /* The resolved trick (held 1.4 s): the winning card pops at once; from 1.0 s
    every card slides toward the winner's seat and fades (--scoop-x / --scoop-y
@@ -180,7 +182,6 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   /* The pass is the hand: it stays in the dock, set tight so both side seats stay in view above it. */
   .t-dock-tray[data-pass] .rounded-xl { gap: 4px; padding-block: 4px; }
   .t-dock-tray[data-pass] button { min-height: 36px; }
-  .t-moment { white-space: nowrap; }
   /* The smallest phones (667 × 375): tighter buttons, a tray small enough to leave the seats' bids in view. */
   @media (max-width: 719.98px) {
     .t-shell header button:not(.t-new-b), .t-slip button { padding-inline: 6px; font-size: 0.8125rem; }
