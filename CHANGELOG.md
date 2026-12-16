@@ -9,7 +9,10 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 4.6.1 — 2026-12-16
+
+The Muted Horn made plain: your own orders in sentences at your seat, a postcard that looks like one, guest
+orders in the first two circuits, no two lots that come to the same thing, and a hand summary that fits its window.
 
 - **The Muted Horn's first two circuits are not all letters.** Lots 1 to 14 asked for one kind of thing, "win this
   card", with postmarks from lot 8. Five of them now bring an easy form of a later order: a card to throw away
