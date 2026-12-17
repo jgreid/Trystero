@@ -143,7 +143,6 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     standard:
       'Partners, 24 cards, five each, a card turned up. Order it up or pass; then name another suit or pass; if all pass again the hand is thrown in. Makers score 1 for three or four tricks and 2 for all five; euchred, the defenders score 2. A maker may go alone, without their partner, and scores 4 for all five tricks. Game is 10.',
     differences: [
-      'No going alone yet.',
       'Stick the dealer: if everyone passes twice our dealer must name a suit. The textbook rule throws the hand in; stick the dealer is the most popular variant.',
     ],
     variants: [

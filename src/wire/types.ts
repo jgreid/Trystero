@@ -130,8 +130,12 @@ export interface Vulnerability {
  *       kind; `claim` and `signal` moves; `coop` on the hand views (a
  *       co-operative hand's tasks, signals and result, all public). A v16
  *       client does not know the game, so it reloads.
+ *   v18: Euchre's lone hand: `alone` on the `orderUp` and `name` trump
+ *       calls, and `loners` / `alone` on the trump-selection phase. The
+ *       partner who sits out is `seatsInPlay` (v5). A v17 client would draw
+ *       a lone hand with a seat that never plays, so it reloads.
  */
-export const WIRE_VERSION = 17 as const;
+export const WIRE_VERSION = 18 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */

@@ -44,9 +44,6 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   shift for three. The proposal's sealed order (claimed before the hands are
   looked at) was dropped: nothing about it can be planned for.
 
-- **Euchre: going alone.** The one canonical rule the game still lacks. Needs
-  a seat that sits out a hand (the Five Hundred misère already does this) and
-  the 4-point lone march.
 - **Ninety-Nine:** declare and reveal premiums are still decided at the same
   time rather than in turn, and there is no 100-point game premium.
 - **Five Hundred:** the joker's leader may name a suit already shown out of,

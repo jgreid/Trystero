@@ -437,12 +437,14 @@ export const EUCHRE_PARTNERS: Partnerships = CROSS_TABLE;
 export const EUCHRE_MAKE_POINTS = 1;
 /** Makers take all 5 (a march). */
 export const EUCHRE_MARCH_POINTS = 2;
+/** A lone maker who takes all five tricks. */
+export const EUCHRE_LONE_MARCH_POINTS = 4;
 /** Makers take fewer than 3: the defenders are paid ("euchred"). */
 export const EUCHRE_EUCHRED_POINTS = 2;
 
 /** The hand's points and who gets them, from the makers' trick count (0..5). */
-export function euchreOutcome(makerTricks: number): { readonly points: number; readonly toMakers: boolean; readonly march: boolean; readonly euchred: boolean } {
-  if (makerTricks >= 5) return { points: EUCHRE_MARCH_POINTS, toMakers: true, march: true, euchred: false };
+export function euchreOutcome(makerTricks: number, alone = false): { readonly points: number; readonly toMakers: boolean; readonly march: boolean; readonly euchred: boolean } {
+  if (makerTricks >= 5) return { points: alone ? EUCHRE_LONE_MARCH_POINTS : EUCHRE_MARCH_POINTS, toMakers: true, march: true, euchred: false };
   if (makerTricks >= 3) return { points: EUCHRE_MAKE_POINTS, toMakers: true, march: false, euchred: false };
   return { points: EUCHRE_EUCHRED_POINTS, toMakers: false, march: false, euchred: true };
 }
@@ -456,9 +458,12 @@ export const euchrePayoff: ScoringStage = (acc, state) => {
   const maker = state.maker ?? null;
   if (maker === null) return; // never for a hand that reached scoring through trump selection
   const makerTeam = teamOf(EUCHRE_PARTNERS, maker);
-  const tricksBy = state.wonCards.map(tricksWon);
+  // A lone hand: the maker's partner sat it out. All five tricks alone are worth four,
+  // and a trick holds three cards, not four.
+  const alone = state.seatsInPlay?.[(maker + 2) % 4] === false;
+  const tricksBy = state.wonCards.map((won) => (alone ? Math.floor(won.length / 3) : tricksWon(won)));
   const teamTricks = EUCHRE_PARTNERS.map(([a, b]) => (tricksBy[a] ?? 0) + (tricksBy[b] ?? 0));
-  const outcome = euchreOutcome(teamTricks[makerTeam] ?? 0);
+  const outcome = euchreOutcome(teamTricks[makerTeam] ?? 0, alone);
   const winners = outcome.toMakers ? makerTeam : ((1 - makerTeam) as 0 | 1);
   for (const [a, b] of EUCHRE_PARTNERS) {
     const team = teamOf(EUCHRE_PARTNERS, a);
@@ -473,6 +478,7 @@ export const euchrePayoff: ScoringStage = (acc, state) => {
         makers: team === makerTeam,
         maker,
         march: outcome.march,
+        ...(alone ? { alone: true } : {}),
         euchred: outcome.euchred,
         points,
         partner: seat === a ? b : a,

@@ -598,8 +598,9 @@ export const maySignal = (coop: CoopState, seat: SeatIndex): boolean =>
  */
 export type TrumpCall =
   | { readonly kind: 'pass' }
-  | { readonly kind: 'orderUp' }
-  | { readonly kind: 'name'; readonly suit: StandardSuit }
+  /** `alone` (Euchre): the maker plays the hand without their partner, whose cards are set aside. */
+  | { readonly kind: 'orderUp'; readonly alone?: true }
+  | { readonly kind: 'name'; readonly suit: StandardSuit; readonly alone?: true }
   | { readonly kind: 'discard'; readonly card: Card }
   /** Bid Whist: the winner of a no-trump bid says which way the cards rank. */
   | { readonly kind: 'direction'; readonly direction: BidDirection }
@@ -635,6 +636,10 @@ export type HandPhase =
        * stick-the-dealer rule is the same "must name" for the dealer.
        */
       readonly namer?: SeatIndex;
+      /** Euchre: a maker may go alone (`alone` on the call); the partner then sits the hand out. */
+      readonly loners?: true;
+      /** The maker called alone: set between an order-up and the dealer's discard. */
+      readonly alone?: true;
       /**
        * Euchre's "dealer's partner can't order up" house rule: in round 1 the
        * dealer's partner may only pass. Absent: anyone may order up.

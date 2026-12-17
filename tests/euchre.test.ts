@@ -50,7 +50,7 @@ describe('euchre: round one', () => {
   it('offers order up or pass to the seat on turn and nothing to anyone else', () => {
     const s = deal(2);
     const p = selecting(s);
-    expect(legalTrumpCalls(s, p.toAct).map((c) => c.kind)).toEqual(['orderUp', 'pass']);
+    expect(legalTrumpCalls(s, p.toAct)).toEqual([{ kind: 'orderUp' }, { kind: 'orderUp', alone: true }, { kind: 'pass' }]);
     expect(legalTrumpCalls(s, S((p.toAct + 1) % 4))).toEqual([]);
   });
 
@@ -151,7 +151,7 @@ describe('euchre: round two', () => {
     expect(p.toAct).toBe(s.dealer);
     const legal = legalTrumpCalls(s, s.dealer);
     expect(legal.some((c) => c.kind === 'pass')).toBe(false);
-    expect(legal).toHaveLength(3);
+    expect(legal).toHaveLength(6); // three suits, each with or without partner
     expect(() => call(s, s.dealer, { kind: 'pass' })).toThrow(InvalidMoveError);
     const forced = fallbackTrumpCall(s, s.dealer);
     expect(forced?.kind).toBe('name');
@@ -242,7 +242,7 @@ describe('euchre: scoring', () => {
       expect(a).toBe(c);
       expect(b).toBe(d);
       expect([a, b].filter((x) => x > 0)).toHaveLength(1);
-      expect(Math.max(a, b)).toBeLessThanOrEqual(2);
+      expect(Math.max(a, b)).toBeLessThanOrEqual(4); // four: all five tricks alone
     }
     const r = playMatchResult(euchre, [tacticianBot, randomBot, tacticianBot, randomBot], 11);
     expect(r.decided).toBe(true);
@@ -262,7 +262,10 @@ describe('euchre: the bots call trump', () => {
     const weak = [card(other, 9), card(other, 10), card(other, 12), card(colour[turned.suit]!, 9), card(colour[turned.suit]!, 10)];
     const withHand = (hand: Card[]): HandState => ({ ...s0, hands: s0.hands.map((h, i) => (i === first ? hand : h)) as unknown as HandState['hands'] });
     const ctx = (state: HandState) => ({ state, def: euchre, seat: first, rng: mulberry32(1) });
-    expect(tacticianTrumpCall(ctx(withHand(strong)))).toEqual({ kind: 'orderUp' });
+    // With the right bower in it, a hand that strong goes alone.
+    expect(tacticianTrumpCall(ctx(withHand(strong)))).toEqual({ kind: 'orderUp', alone: true });
+    const noRight = [card(colour[turned.suit]!, 11), card(turned.suit, 14), card(turned.suit, 13), card(other, 14), card(other, 10)];
+    expect(tacticianTrumpCall(ctx(withHand(noRight)))).toEqual({ kind: 'orderUp' });
     expect(tacticianTrumpCall(ctx(withHand(weak)))).toEqual({ kind: 'pass' });
   });
 
@@ -404,5 +407,85 @@ describe('euchre: house rule "dealer’s partner can’t order up"', () => {
     const s = ruled(5);
     const back = reconstructStateFromPlayerView(projectHandFor(s, S(0)));
     expect(back.phase.kind === 'trumpSelection' && back.phase.partnerPasses).toBe(true);
+  });
+});
+
+describe('euchre: going alone', () => {
+  const tricksOf = (s: HandState, seat: number) => s.completedTricks.filter((t) => t.winner === seat).length;
+  /** Play the hand out with each seat's first legal card. */
+  const finish = (state: HandState): HandState => {
+    let s = state;
+    while (s.phase.kind === 'playing') {
+      const seat = s.phase.currentPlayer;
+      s = applyMove(euchre, s, { kind: 'play', seat, card: euchre.legalMoves(s, seat)[0]! });
+    }
+    return s;
+  };
+
+  it('ordered up alone: the dealer still takes the card, then the maker\'s partner sits out with no cards', () => {
+    const s0 = deal(3);
+    const first = selecting(s0).toAct; // left of the dealer: an opponent of the dealer
+    const s1 = call(s0, first, { kind: 'orderUp', alone: true });
+    expect(selecting(s1).awaitingDiscard).toBe(true);
+    const s2 = call(s1, s1.dealer, legalTrumpCalls(s1, s1.dealer)[0]!);
+    const partner = S((first + 2) % 4);
+    expect(s2.phase.kind).toBe('playing');
+    expect(s2.maker).toBe(first);
+    expect(s2.seatsInPlay?.[partner]).toBe(false);
+    expect(s2.hands[partner]).toHaveLength(0);
+    expect(s2.hands.filter((h) => h.length === 5)).toHaveLength(3);
+    const done = finish(s2);
+    expect(done.completedTricks).toHaveLength(5);
+    expect(done.completedTricks.every((t) => t.plays.length === 3 && t.plays.every((p) => p.seat !== partner))).toBe(true);
+  });
+
+  it('the dealer\'s partner alone: the dealer sits out and the turned card is not picked up', () => {
+    let s = deal(3);
+    const turned = s.trump.flippedCard!;
+    s = call(s, selecting(s).toAct, { kind: 'pass' });
+    const partner = selecting(s).toAct;
+    expect(partner).toBe((s.dealer + 2) % 4);
+    s = call(s, partner, { kind: 'orderUp', alone: true });
+    expect(s.phase.kind).toBe('playing');
+    expect(s.trump.suit).toBe(turned.suit);
+    expect(s.trump.flippedCardHolder).toBeUndefined();
+    expect(s.seatsInPlay?.[s.dealer]).toBe(false);
+    expect(s.hands.flat().some((c) => c.id === turned.id)).toBe(false);
+  });
+
+  it('named alone in round two; the first lead passes over a seat that sits out', () => {
+    let s = deal(5);
+    for (let i = 0; i < 4; i++) s = call(s, selecting(s).toAct, { kind: 'pass' });
+    // The dealer's right-hand opponent names alone: their partner, left of the dealer, would have led.
+    for (let i = 0; i < 2; i++) s = call(s, selecting(s).toAct, { kind: 'pass' });
+    const maker = selecting(s).toAct;
+    const suit = (legalTrumpCalls(s, maker).find((c) => c.kind === 'name') as { suit: 'clubs' }).suit;
+    s = call(s, maker, { kind: 'name', suit, alone: true });
+    const out = S((maker + 2) % 4);
+    expect(out).toBe((s.dealer + 1) % 4);
+    expect(s.phase.kind === 'playing' && s.phase.currentPlayer).toBe((s.dealer + 2) % 4);
+  });
+
+  it('all five alone score four; three or four score one; fewer and the defenders score two', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const s0 = deal(seed);
+      const maker = selecting(s0).toAct;
+      const s1 = call(s0, maker, { kind: 'orderUp', alone: true });
+      const done = finish(call(s1, s1.dealer, legalTrumpCalls(s1, s1.dealer)[0]!));
+      if (done.phase.kind !== 'scoring') throw new Error('not scored');
+      const took = tricksOf(done, maker);
+      const mine = took === 5 ? 4 : took >= 3 ? 1 : 0;
+      const theirs = took < 3 ? 2 : 0;
+      const scores = done.phase.result.handScores;
+      expect([scores[maker], scores[(maker + 1) % 4]]).toEqual([mine, theirs]);
+      expect(scores[(maker + 2) % 4]).toBe(mine); // the partner who sat out scores with their side
+    }
+  });
+
+  it('the wire accepts a lone call and refuses a malformed one', () => {
+    const msg = (call: unknown) => ({ kind: 'move', playerId: 'p1', seq: 0, basedOnStateVersion: 0, move: { kind: 'trumpCall', seat: 0, call } });
+    expect(parseClientMessage(msg({ kind: 'orderUp', alone: true })).ok).toBe(true);
+    expect(parseClientMessage(msg({ kind: 'name', suit: 'hearts', alone: true })).ok).toBe(true);
+    expect(parseClientMessage(msg({ kind: 'orderUp', alone: 'yes' })).ok).toBe(false);
   });
 });
