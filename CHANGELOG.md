@@ -11,6 +11,23 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Euchre: going alone** (4.7; the one canonical rule the game lacked). Whoever makes trump, by ordering
+  up or by naming, may go alone: their partner's cards are set aside unseen and that seat sits the hand out
+  (`seatsInPlay`, as a Five Hundred misère's partner does), and all five tricks alone score 4 (three or
+  four still 1; euchred still 2 to the defenders). When the dealer's partner orders up alone the dealer
+  sits out and the turned card is not picked up. At the table the trump picker has a "Go alone?" switch;
+  the goal bar says "You go alone · take 3, all 5 score 4" (or who does, and that you sit out); a seat
+  that sits out says "out" once (it said it twice, in every game with such a seat). The Tactician, and the
+  Forecaster through it, goes alone with the right bower and the strength of three trumps and a side ace,
+  and a lone maker draws trumps from the top: a pair that goes alone beat the same pair that never does in
+  59.5 % ± 1.5 of 4,000 matches (alone in 10 % of hands; 44 % marched, 4 % euchred; sweep in
+  `lab/bot-experiments.md`). Matches are shorter for it: 12.4 → 10.5 hands (`lab/baselines/euchre.json`
+  re-recorded for that one metric). **Wire version 18**: `alone` on the `orderUp` and `name` calls,
+  `loners` / `alone` on the trump-selection phase; deploy the Worker with the app. Re-recorded on purpose:
+  five Euchre rows of `tests/botTrajectory.test.ts` and the gate's `Euchre: Tactician vs Random` (68.1 →
+  76.3 %). Tests: `tests/euchre.test.ts` ("going alone"), `tests/ui/goingAlone.test.tsx`,
+  `tests/ui/goalLine.test.ts`. Rules text, the intro's fifth step and the sources page say it.
+
 - **The Standard bot at Maxwell's Demon beats the Beginner** (4.7, the bot ladder). It won 33.5 % ± 4.6 of
   400 matches against three Beginners and now wins 83.1 % ± 3.7 (even = 25 %); the Expert still beats it
   (92.5 % ± 8.2 of 40). Two causes: the Tactician went on taking tricks after its bid was made, and it bid

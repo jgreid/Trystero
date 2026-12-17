@@ -85,6 +85,10 @@ describe('goalLine', () => {
   it('Euchre: makers take 3, defenders euchre them with 3', () => {
     expect(goalLine(input('euchre', { maker: 2 }, [1, 0, 1, 0])).title).toBe('Your side made trump · take 3');
     expect(goalLine(input('euchre', { maker: 1 })).title).toBe("West's side made trump · euchre them with 3");
+    // A lone hand (4.7): the maker's partner sits out.
+    expect(goalLine(input('euchre', { maker: 0, seatsInPlay: [true, true, false, true] })).title).toBe('You go alone · take 3, all 5 score 4');
+    expect(goalLine(input('euchre', { maker: 2, seatsInPlay: [false, true, true, true] })).title).toBe('North goes alone · you sit this hand out');
+    expect(goalLine(input('euchre', { maker: 1, seatsInPlay: [true, true, true, false] })).title).toBe('West goes alone · euchre them with 3');
   });
 
   it('whose turn: yours, another seat\'s, and the declarer playing from dummy', () => {
