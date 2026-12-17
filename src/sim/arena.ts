@@ -17,7 +17,7 @@
 // Partnership games seat the candidate as a pair (seats s and s+2). Pure and
 // seeded: a run is a function of (def, bots, options).
 
-import { dealHand, makeMatch } from '../core/engine.js';
+import { dealHand, makeMatch, matchHands } from '../core/engine.js';
 import type { GameDef, HandState, MatchState, SeatIndex } from '../core/types.js';
 import { chairCount, fillSeats, playingSeats } from '../core/types.js';
 import { mulberry32 } from '../modules/prng.js';
@@ -81,10 +81,16 @@ export function relativeScore(def: GameDef, state: HandState, seat: SeatIndex): 
   return diff / Math.max(1, def.botHints.mctsRewardScale);
 }
 
-/** Prior match for deal `d`: cycles the hand number over 112 (= lcm of 4, 7, 16) and the dealer over the playing seats. */
+/**
+ * Prior match for deal `d`: cycles the hand number over 112 (= lcm of 4, 7, 16) and the dealer over the
+ * playing seats. A match that is a fixed series of hands cycles over that series instead: past its last
+ * hand a series of changing sizes deals its last size for ever, so Maxwell's Demon was measured on the
+ * fifteen-card round with no trump in 97 deals of 112, and read the Tactician as worse than the Novice
+ * where whole matches had it ahead (lab/bot-experiments.md, 2026-12-17).
+ */
 const priorFor = (def: GameDef, d: number): MatchState => ({
   ...makeMatch(def),
-  handNumber: d % 112,
+  handNumber: def.matchLength === 'hands' ? d % matchHands(def, def.defaultTargetScore) : d % 112,
   dealer: playingSeats(def)[d % playingSeats(def).length]!,
 });
 

@@ -90,6 +90,13 @@ export function trickMaximizeChoose(
     return avoidTricksChoose(state, seat, legal, trumpSuit, ranking);
   }
 
+  // A bid of one's own, made (Oh Hell, Maxwell's Demon, the contract Whists): every further trick breaks it,
+  // so duck from here, as after a bid of zero. Partnerships settle this by the team's contract below.
+  const ownBid = partnered ? null : state.bids[seat];
+  if (ownBid != null && (mem.tricksWon[seat] ?? 0) >= ownBid) {
+    return avoidTricksChoose(state, seat, legal, trumpSuit, ranking);
+  }
+
   // The team's contract (ROADMAP 5; null for an auction game or no bidding).
   const team = partnered && partnerAware ? partnershipStatus(state, seat, mem.tricksWon) : null;
   const partner = partnerOf(seat);
@@ -375,12 +382,19 @@ function heuristicCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_OPTIONS
 const BID_TABLE_OHHELL = {
   wizard: 0, // n/a
   jester: 0, // n/a
+  perCard: 0,
   trumpA: 1.0, trumpK: 0.85, trumpQ: 0.65, trumpJ: 0.45, trumpT: 0.25, trumpOther: 0.10,
   offA: 0.75, offK: 0.40, offQ: 0.15,
 } as const;
+// `perCard`: a trick for every five or six cards held, on top of the named cards. The table alone bid 2.3
+// tricks on thirteen to fifteen cards and took 4.1 (bench, 200 matches): in a long hand the small cards
+// win tricks too. Swept by whole matches against three Novices, with the duck-once-made play: 0 won
+// 49.9 %, 0.10 74.5 %, 0.14 79.0 %, 0.18 83.1 %, 0.22 81.1 % (± 4.9 of 400; even = 25 %). The standard
+// pack's games lose by it (Oh Hell 71 % at 0, 58 % at 0.10), so their table has none.
 const BID_TABLE_WIZARD = {
   wizard: 0.95,
   jester: 0.0,
+  perCard: 0.18,
   trumpA: 0.95, trumpK: 0.80, trumpQ: 0.60, trumpJ: 0.40, trumpT: 0.20, trumpOther: 0.08,
   offA: 0.70, offK: 0.35, offQ: 0.12,
 } as const;
@@ -388,6 +402,7 @@ const BID_TABLE_WIZARD = {
 interface BidTable {
   readonly wizard: number;
   readonly jester: number;
+  readonly perCard: number;
   readonly trumpA: number;
   readonly trumpK: number;
   readonly trumpQ: number;
@@ -414,7 +429,7 @@ export function tacticianBid(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
   const hand = state.hands[seat] ?? [];
   const trumpSuit = state.trump.suit;
   const t = pickBidTable(def);
-  let expected = 0;
+  let expected = t.perCard * hand.length;
   for (const c of hand) {
     if (c.suit === 'wizard') {
       expected += t.wizard;

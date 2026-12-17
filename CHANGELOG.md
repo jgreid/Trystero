@@ -11,6 +11,18 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The Standard bot at Maxwell's Demon beats the Beginner** (4.7, the bot ladder). It won 33.5 % ± 4.6 of
+  400 matches against three Beginners and now wins 83.1 % ± 3.7 (even = 25 %); the Expert still beats it
+  (92.5 % ± 8.2 of 40). Two causes: the Tactician went on taking tricks after its bid was made, and it bid
+  2.3 tricks on thirteen to fifteen cards where it took 4.1. It now ducks once its own bid is made (Oh Hell,
+  Romanian and Contract Whist gain a little by the same rule: 71 %, 81 %, 60 %), and in Maxwell's Demon bids
+  a trick for every five or six cards held. The Arena had read the old bot as worse than the Beginner
+  because it dealt the last round of a series (fifteen cards, no trump) in 97 deals of 112: a fixed series
+  is now cycled over its own length (`priorFor` in `src/sim/arena.ts`). Re-recorded on purpose: nineteen
+  `tests/botTrajectory.test.ts` rows (Oh Hell, Contract Whist, Wizard with a Tactician) and four weekly-gate
+  baselines in `bench/empirical-ladder.ts` (three Wizard rows, `OhHell: Strategist vs Tactician`: the
+  opponent got stronger). Lab baselines for the four games still match. Numbers in `lab/bot-experiments.md`.
+
 - **Bots come in three levels by name: Beginner, Standard, Expert; Knockout Whist has one** (4.7, the report
   card: Jeff chose "Three levels by those names" and, for Knockout Whist, "One level, back room"). Settings →
   Bots listed seven engines by their internal names (Novice, Saboteur, Tactician, Specialist, Forecaster,

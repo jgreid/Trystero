@@ -97,8 +97,8 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   in a dozen games and scored more in Hearts, Wizard and two Whist variants
   (`lab/bot-experiments.md`, 2026-12-12). The Novice was then given real
   beginner's mistakes; the Tactician was not made better. Still open: in
-  Wizard the Novice outscores it, and in Ninety-Nine it is not shown to be
-  ahead. The expert (Forecaster) is the bot tables seat and beats both.
+  Ninety-Nine it is not shown to be ahead, and in Diminishing Whist it wins
+  43 % of matches against three Novices (the smallest step of the bid games). The expert (Forecaster) is the bot tables seat and beats both.
 - **Temperament is three dials, two of them in two games.** A regular's name
   draws its nerve, aim and tempo (`bots/temperament.ts`), at a table alone and
   at a friends' table alike; none is printed anywhere. Nerve shades the
