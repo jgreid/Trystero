@@ -209,7 +209,8 @@ export function Table({
   // During an auction a seat says what it has called, latest call largest, and
   // the seat on turn says so: the whole auction reads off the table.
   const auction = hand.phase.kind === 'auction' ? hand.phase : null;
-  const statFor = (s: SeatIndex, position: SeatPosition): ReactNode => (
+  // A seat that sits the hand out says so once, on its chip: no figure beside it.
+  const statFor = (s: SeatIndex, position: SeatPosition): ReactNode => isOut(s) ? null : (
     <>
       {figureFor(s, position)}
       {aids && s !== viewerSeat && hand.phase.kind === 'playing' && (

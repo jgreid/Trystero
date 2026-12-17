@@ -50,7 +50,7 @@ const seatsOf = (t: { readonly length: number }): readonly SeatIndex[] => Array.
 import { buildDeck } from '../modules/deck.js';
 import { shuffle } from '../modules/prng.js';
 import { determineWinner, nextLeadSuit } from '../modules/trickWinner.js';
-import { describeTrumpCall, isLegalTrumpCall } from '../modules/trumpSelection.js';
+import { sitPartnerOut, describeTrumpCall, isLegalTrumpCall } from '../modules/trumpSelection.js';
 import { canonicalDeclaration, isSuitGame } from '../modules/declaration.js';
 
 // ─── Dealing ────────────────────────────────────────────────────────────────
@@ -847,8 +847,21 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
       };
     }
     case 'orderUp': {
+      // Ordered up alone by the dealer's partner: the dealer sits out, and the turned card with them.
+      if (move.call.alone && dealer === (move.seat + 2) % 4) {
+        const resolved: HandState = { ...state, trump: { suit: turned.suit, ineligible: null, flippedCard: turned }, maker: move.seat };
+        return startPlaying(def, sitPartnerOut({ ...resolved, phase: { ...phase, maker: move.seat } }, move.seat));
+      }
       // The dealer picks the turned card up and must discard one of six.
       const dealerHand = [...state.hands[dealer], turned];
+      if (move.call.alone) {
+        return {
+          ...state,
+          hands: setSeat(state.hands, dealer, dealerHand),
+          trump: { suit: turned.suit, ineligible: null, flippedCard: turned, flippedCardHolder: dealer },
+          phase: { ...phase, toAct: dealer, maker: move.seat, awaitingDiscard: true, alone: true },
+        };
+      }
       return {
         ...state,
         hands: setSeat(state.hands, dealer, dealerHand),
@@ -868,7 +881,9 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
         trump: { suit: state.trump.suit, ineligible: null, flippedCard: turned, ...holder },
         maker: phase.maker,
       };
-      return startPlaying(def, { ...resolved, phase: { ...phase, awaitingDiscard: false } });
+      const { alone, ...rest } = phase;
+      const ready: HandState = { ...resolved, phase: { ...rest, awaitingDiscard: false } };
+      return startPlaying(def, alone && phase.maker !== null ? sitPartnerOut(ready, phase.maker) : ready);
     }
     case 'name': {
       const resolved: HandState = {
@@ -876,7 +891,8 @@ function applyTrumpCall(def: GameDef, state: HandState, move: { seat: SeatIndex;
         trump: { suit: move.call.suit, ineligible: null, flippedCard: turned },
         maker: move.seat,
       };
-      return startPlaying(def, { ...resolved, phase: { ...phase, maker: move.seat } });
+      const ready: HandState = { ...resolved, phase: { ...phase, maker: move.seat } };
+      return startPlaying(def, move.call.alone ? sitPartnerOut(ready, move.seat) : ready);
     }
     case 'direction':
     case 'takeKitty':

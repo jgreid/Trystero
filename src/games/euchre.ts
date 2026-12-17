@@ -10,9 +10,12 @@
 // rule and the bots read. Makers score 1 for three or four tricks, 2 for a
 // march; euchred, the defenders score 2. First team to 10.
 //
-// Not in v1: going alone (the one rule that fights the fixed four seats;
-// revisit with Knockout Whist's variable-seat work), the farmer's hand, and
-// bot chatter for the calls.
+// Going alone (4.7): whoever makes trump may say `alone` with the call. Their
+// partner's cards are set aside unseen and that seat sits out (`seatsInPlay`,
+// as a Five Hundred misère's partner does); all five tricks alone score 4.
+// When the dealer's partner orders up alone the turned card stays where it is.
+//
+// Not in v1: the farmer's hand, and bot chatter for the calls.
 
 import type { GameDef, SeatIndex } from '../core/types.js';
 import { CROSS_TABLE } from '../core/types.js';
@@ -63,7 +66,7 @@ export const euchre: GameDef = {
       trump: { suit: null, ineligible: null, flippedCard: turned },
       breakStatus: {},
       bids: [null, null, null, null],
-      phase: trumpSelectionPhaseFor(dealer as SeatIndex, { partnerPasses: houseRules[DEALERS_PARTNER_PASSES] === true }),
+      phase: trumpSelectionPhaseFor(dealer as SeatIndex, { partnerPasses: houseRules[DEALERS_PARTNER_PASSES] === true, loners: true }),
     };
   },
 

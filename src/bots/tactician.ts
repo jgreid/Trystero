@@ -90,6 +90,13 @@ export function trickMaximizeChoose(
     return avoidTricksChoose(state, seat, legal, trumpSuit, ranking);
   }
 
+  // A bid of one's own, made (Oh Hell, Maxwell's Demon, the contract Whists): every further trick breaks it,
+  // so duck from here, as after a bid of zero. Partnerships settle this by the team's contract below.
+  const ownBid = partnered ? null : state.bids[seat];
+  if (ownBid != null && (mem.tricksWon[seat] ?? 0) >= ownBid) {
+    return avoidTricksChoose(state, seat, legal, trumpSuit, ranking);
+  }
+
   // The team's contract (ROADMAP 5; null for an auction game or no bidding).
   const team = partnered && partnerAware ? partnershipStatus(state, seat, mem.tricksWon) : null;
   const partner = partnerOf(seat);
@@ -136,6 +143,13 @@ export function trickMaximizeChoose(
       const offTrump = legal.filter((c) => !isTrump(c));
       return byLow(offTrump.length > 0 ? offTrump : legal);
     }
+  }
+
+  // Alone (Euchre): no partner to lead to. Draw the trumps from the top, then cash the side cards from the top.
+  if (plays.length === 0 && partnered && state.seatsInPlay?.[partner] === false && state.maker === seat) {
+    const trumps = legal.filter(isTrump);
+    const pool = trumps.length > 0 && trumpsElsewhere > 0 ? trumps : legal.filter((c) => !isTrump(c));
+    return [...(pool.length > 0 ? pool : legal)].sort((a, b) => rv(b) - rv(a))[0]!;
   }
 
   if (plays.length === 0) {
@@ -375,12 +389,19 @@ function heuristicCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_OPTIONS
 const BID_TABLE_OHHELL = {
   wizard: 0, // n/a
   jester: 0, // n/a
+  perCard: 0,
   trumpA: 1.0, trumpK: 0.85, trumpQ: 0.65, trumpJ: 0.45, trumpT: 0.25, trumpOther: 0.10,
   offA: 0.75, offK: 0.40, offQ: 0.15,
 } as const;
+// `perCard`: a trick for every five or six cards held, on top of the named cards. The table alone bid 2.3
+// tricks on thirteen to fifteen cards and took 4.1 (bench, 200 matches): in a long hand the small cards
+// win tricks too. Swept by whole matches against three Novices, with the duck-once-made play: 0 won
+// 49.9 %, 0.10 74.5 %, 0.14 79.0 %, 0.18 83.1 %, 0.22 81.1 % (± 4.9 of 400; even = 25 %). The standard
+// pack's games lose by it (Oh Hell 71 % at 0, 58 % at 0.10), so their table has none.
 const BID_TABLE_WIZARD = {
   wizard: 0.95,
   jester: 0.0,
+  perCard: 0.18,
   trumpA: 0.95, trumpK: 0.80, trumpQ: 0.60, trumpJ: 0.40, trumpT: 0.20, trumpOther: 0.08,
   offA: 0.70, offK: 0.35, offQ: 0.12,
 } as const;
@@ -388,6 +409,7 @@ const BID_TABLE_WIZARD = {
 interface BidTable {
   readonly wizard: number;
   readonly jester: number;
+  readonly perCard: number;
   readonly trumpA: number;
   readonly trumpK: number;
   readonly trumpQ: number;
@@ -414,7 +436,7 @@ export function tacticianBid(ctx: BotContext, opts: TacticianOptions = DEFAULT_O
   const hand = state.hands[seat] ?? [];
   const trumpSuit = state.trump.suit;
   const t = pickBidTable(def);
-  let expected = 0;
+  let expected = t.perCard * hand.length;
   for (const c of hand) {
     if (c.suit === 'wizard') {
       expected += t.wizard;
@@ -634,13 +656,31 @@ export function tacticianTrumpCall(ctx: BotContext): TrumpCall {
         : partnerOf(seat) === state.dealer
           ? own >= PARTNER_ORDER_UP_STRENGTH
           : own >= OPPONENT_ORDER_UP_STRENGTH;
-    return orders && legal.some((c) => c.kind === 'orderUp') ? { kind: 'orderUp' } : pass;
+    if (!orders || !legal.some((c) => c.kind === 'orderUp')) return pass;
+    // Alone on the hand as it will be played: the dealer's with the turned card in it.
+    const held = seat === state.dealer ? [...hand, turned] : hand;
+    return goesAlone(state, held, suit) ? { kind: 'orderUp', alone: true } : { kind: 'orderUp' };
   }
-  const names = legal.filter((c): c is Extract<TrumpCall, { kind: 'name' }> => c.kind === 'name');
+  const names = legal.filter((c): c is Extract<TrumpCall, { kind: 'name' }> => c.kind === 'name' && !c.alone);
   const best = [...names].sort((a, b) => trumpStrength(hand, b.suit) - trumpStrength(hand, a.suit))[0];
   if (!best) return pass;
   const mustName = !legal.some((c) => c.kind === 'pass');
-  return mustName || trumpStrength(hand, best.suit) >= NAME_STRENGTH ? best : pass;
+  if (!mustName && trumpStrength(hand, best.suit) < NAME_STRENGTH) return pass;
+  return goesAlone(state, hand, best.suit) ? { ...best, alone: true } : best;
+}
+
+/**
+ * Go alone (Euchre)? With the right bower and the strength of three trumps and a side ace: a march alone
+ * is worth four where one with partner is worth two. Swept by whole matches, a pair that goes alone
+ * against the same pair that never does (4,000 each, even = 50 %): 5 → 50.3 % ± 1.5 (alone in 0.4 % of
+ * hands), 4.5 → 52.4 %, 4 → 55.4 %, 3.5 → 59.5 % (alone in 10 % of hands, marching 44 %, euchred 4 %),
+ * 3 → 58.6 % (lab/bot-experiments.md, 2026-12-17).
+ */
+const LONE_STRENGTH = 3.5;
+function goesAlone(state: HandState, hand: readonly Card[], suit: StandardSuit): boolean {
+  if (state.phase.kind !== 'trumpSelection' || !state.phase.loners) return false;
+  const right = hand.some((c) => c.rank === 11 && c.suit === suit);
+  return right && trumpStrength(hand, suit) >= LONE_STRENGTH;
 }
 
 /**

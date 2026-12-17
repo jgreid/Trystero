@@ -530,19 +530,19 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   'Whist: Tactician vs Random': 37.3, // SE 1.16; per seed 36.5 / 40.8 / 34.5
   'OhHell: Tactician vs Random': 44.4, // per seed 48.0 / 42.3 / 42.9 (2026-12-07, over the series)
   'Hearts: Tactician vs Random': 59.1, // SE 1.09; per seed 59.4 / 58.0 / 59.8
-  'Wizard: Tactician vs Random': 43.8, // per seed 43.7 / 44.3 / 43.6 (2026-12-07, over the series)
+  'Wizard: Tactician vs Random': 55.0, // per seed 56.2 / 54.9 / 53.9 (2026-12-17, the Tactician ducks once its bid is made and bids a trick per five or six cards)
   'SS: Forecaster vs Tactician': 32.7, // SE 1.21; per seed 35.0 / 29.1 / 34.0 (2026-12-05)
   'Whist: Forecaster vs Tactician': 38.8, // per seed 37.6 / 41.2 / 37.6 (2026-12-14; was 26.5, recorded before the Forecaster was anchored on the Tactician's card in 4.0)
   'OhHell: Forecaster vs Tactician': 39.0, // per seed 38.4 / 38.9 / 39.8 (2026-12-07, over the series)
   // Re-recorded 2026-12-12 (same N, seeds and budget): the anchored Forecaster of 4.0 had moved it to
   // 30.0 (per seed 31.5 / 29.2 / 29.4 on main), and the planned moon and the margin reward read 31.1.
   'Hearts: Forecaster vs Tactician': 31.1, // SE 1.05; per seed 32.1 / 29.3 / 31.8
-  'Wizard: Forecaster vs Tactician': 47.1, // per seed 49.1 / 46.8 / 45.4 (2026-12-07, over the series)
+  'Wizard: Forecaster vs Tactician': 40.5, // per seed 42.0 / 38.8 / 40.7 (2026-12-17, against the stronger Tactician)
   'SS: Strategist vs Tactician': 39.7, // per seed 40.2 / 41.7 / 37.2 (2026-12-05)
   'Whist: Strategist vs Tactician': 30.7, // SE 1.10; per seed 30.6 / 33.1 / 28.5
-  'OhHell: Strategist vs Tactician': 36.9, // per seed 36.8 / 37.6 / 36.2 (2026-12-07, over the series)
+  'OhHell: Strategist vs Tactician': 31.0, // per seed 29.5 / 34.4 / 29.0 (2026-12-17, against the Tactician that ducks once its bid is made)
   'Hearts: Strategist vs Tactician': 27.4, // SE 1.03; per seed 27.4 / 27.0 / 27.8
-  'Wizard: Strategist vs Tactician': 43.5, // per seed 45.6 / 42.2 / 42.6 (2026-12-07, over the series)
+  'Wizard: Strategist vs Tactician': 30.4, // per seed 32.9 / 27.8 / 30.6 (2026-12-17, against the stronger Tactician)
   'SS: Saboteur vs Tactician': 10.9, // per seed 9.8 / 11.1 / 11.8 (2026-12-05)
   'Whist: Saboteur vs Tactician': 13.1, // SE 0.79; per seed 14.2 / 13.6 / 11.3
   // Re-recorded 2026-12-13 (same N, seeds and budget): main read 640.9 (per seed 632.7 / 641.7 / 648.2,
@@ -564,7 +564,7 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   // The Euchre rows were re-recorded 2026-12-05 after the order-up thresholds
   // changed (PR 72): the Forecaster row moved 44.3 → 46.9 (inside tolerance),
   // the Tactician row's mean is unchanged by chance (per seed 68.4 / 66.8 / 69.0 before).
-  'Euchre: Tactician vs Random': 68.1, // SE 1.20; per seed 70.0 / 66.4 / 67.8
+  'Euchre: Tactician vs Random': 76.3, // per seed 78.6 / 74.0 / 76.4 (2026-12-17, the Tactician goes alone; Random never does well alone)
   'Euchre: Forecaster vs Tactician': 53.6, // per seed 54.2 / 53.8 / 52.8 (2026-12-14; was 46.9, before the 4.0 anchor)
   // Recorded 2026-12-05 (same N, seeds and budget), the first gate rows for the
   // three newest games. Knockout Whist draws the hand size over 7→1 like

@@ -381,7 +381,15 @@ export function goalLine(input: GoalInput): GoalLine {
       title = 'Order up or pass';
     } else {
       const ours = maker === viewerSeat || maker === partner;
-      title = ours ? 'Your side made trump · take 3' : `${playerNames[maker]}'s side made trump · euchre them with 3`;
+      // A lone hand: the maker's partner sits out, and all five tricks are worth four.
+      const alone = hand.seatsInPlay?.[(maker + 2) % 4] === false;
+      title = alone
+        ? maker === viewerSeat
+          ? 'You go alone · take 3, all 5 score 4'
+          : ours
+            ? `${playerNames[maker]} goes alone · you sit this hand out`
+            : `${playerNames[maker]} goes alone · euchre them with 3`
+        : ours ? 'Your side made trump · take 3' : `${playerNames[maker]}'s side made trump · euchre them with 3`;
       progress = { have: sideTricks, need: 3 };
       const theirTricks = hand.completedTricks.length - sideTricks;
       if (sideTricks >= 3) moment = ours ? { text: 'Made it', good: true } : { text: 'Euchred them!', good: true };

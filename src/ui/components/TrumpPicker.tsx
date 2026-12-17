@@ -49,7 +49,10 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
   if (phase?.awaitingDiscard && phase.discards !== undefined && (state.kitty ?? []).length === 0 && taken?.hand !== state.handNumber) {
     setTaken({ hand: state.handNumber, ids: new Set((state.hands[seat] ?? []).slice(-phase.discards).map((c) => c.id)) });
   }
+  // Euchre's lone hand: said first, then the call carries it.
+  const [alone, setAlone] = useState(false);
   if (!phase) return null;
+  const lone = phase.loners === true && !phase.awaitingDiscard && alone;
   const isLegal = (call: TrumpCall) => legal.some((c) => sameTrumpCall(c, call));
   // Skat: the declarer takes the skat or names the game (the discard between the two is the tray below).
   if (phase.names === 'game' && !phase.awaitingDiscard) {
@@ -173,7 +176,7 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
             <button
               type="button"
               disabled={!isLegal({ kind: 'orderUp' })}
-              onClick={() => onCall({ kind: 'orderUp' })}
+              onClick={() => onCall(lone ? { kind: 'orderUp', alone: true } : { kind: 'orderUp' })}
               aria-label={`Order up ${SUIT_NAME[turned.suit]}`}
               className={btn(isLegal({ kind: 'orderUp' }))}
               style={btnStyle(isLegal({ kind: 'orderUp' }), cardColor(turned))}
@@ -204,7 +207,7 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
                   key={suit}
                   type="button"
                   disabled={!enabled}
-                  onClick={() => onCall(call)}
+                  onClick={() => onCall(lone ? { ...call, alone: true } : call)}
                   aria-label={`Name ${SUIT_NAME[suit]}${enabled ? '' : ' (not available)'}`}
                   className={btn(enabled)}
                   style={{ ...btnStyle(enabled, IS_RED[suit] ? 'var(--t-red)' : SUIT_COLOR[suit]), ...(rook ? { fontSize: '1.4rem', minWidth: '6.5rem' } : { fontSize: '2.2rem', minWidth: '4rem' }), height: '4rem' }}
@@ -225,6 +228,17 @@ export function TrumpPicker({ state, seat, onCall, label, note = null }: TrumpPi
             {isLegal({ kind: 'pass' }) ? 'Pass' : 'Dealer must name'}
           </button>}
         </div>
+      )}
+      {phase.loners && !phase.awaitingDiscard && (
+        <button
+          type="button"
+          aria-pressed={alone}
+          onClick={() => setAlone(!alone)}
+          className={btn(true)}
+          style={{ ...btnStyle(true), ...(alone ? { background: 'var(--t-border-soft)' } : { color: 'var(--t-text-2)', borderColor: 'var(--t-border-mid)' }) }}
+        >
+          {alone ? 'Going alone: partner sits out' : 'Go alone?'}
+        </button>
       )}
     </div>
   );

@@ -535,8 +535,7 @@ game come from `npm run lab`.
 
 ## What's next
 
-[`ROADMAP.md`](./ROADMAP.md) has the open list: Euchre's going alone and the
-other rules still missing, stronger expert bots in a few games, Bridge
+[`ROADMAP.md`](./ROADMAP.md) has the open list: the rules still missing, stronger expert bots in a few games, Bridge
 matchpoints, and more games at tables of other sizes
 ([`docs/N_SEAT_PLAN.md`](./docs/N_SEAT_PLAN.md) has how three to six seats work).
 

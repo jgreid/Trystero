@@ -232,12 +232,12 @@ function trumpCallAdvice(hand: HandState, def: GameDef, seat: SeatIndex, call: T
   };
   switch (call.kind) {
     case 'orderUp':
-      return { act: 'Order it up', why: turned !== null ? count(turned) : '' };
+      return { act: call.alone ? 'Order it up, alone' : 'Order it up', why: turned !== null ? count(turned) : '' };
     case 'pass':
       if (hand.phase.kind === 'trumpSelection' && hand.phase.challenge !== undefined) return { act: 'Pass', why: 'Double only a game you expect to beat.' };
       return { act: 'Pass', why: turned !== null && hand.phase.kind === 'trumpSelection' && hand.phase.round === 1 ? count(turned, true) : 'No suit of yours is strong enough to name.' };
     case 'name':
-      return { act: `Name ${SUIT_SYM[call.suit]}`, why: count(call.suit) };
+      return { act: `Name ${SUIT_SYM[call.suit]}${call.alone ? ', alone' : ''}`, why: count(call.suit) };
     case 'discard':
       return { act: `Discard ${cardName(call.card)}`, why: discardReason(def, hand, seat, call.card) };
     case 'direction':

@@ -137,8 +137,9 @@ const moveCallSchema = z.object({
 const standardSuitSchema = z.enum(['clubs', 'diamonds', 'hearts', 'spades']);
 const trumpCallSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('pass') }),
-  z.object({ kind: z.literal('orderUp') }),
-  z.object({ kind: z.literal('name'), suit: standardSuitSchema }),
+  // `alone` (wire v18): Euchre's lone hand.
+  z.object({ kind: z.literal('orderUp'), alone: z.optional(z.literal(true)) }),
+  z.object({ kind: z.literal('name'), suit: standardSuitSchema, alone: z.optional(z.literal(true)) }),
   z.object({ kind: z.literal('discard'), card: cardSchema }),
   z.object({ kind: z.literal('direction'), direction: directionSchema }),
   // Skat (wire v16): pick up the skat, or announce the game; Kontra and Re.

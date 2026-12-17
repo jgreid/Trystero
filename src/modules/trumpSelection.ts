@@ -49,10 +49,10 @@ export function legalTrumpCalls(state: HandState, seat: SeatIndex): readonly Tru
   if (phase.round === 1) {
     // House rule: the dealer's partner may not order the card into the dealer's hand.
     if (phase.partnerPasses && seat === (((state.dealer + 2) % 4) as SeatIndex)) return [{ kind: 'pass' }];
-    return [{ kind: 'orderUp' }, { kind: 'pass' }];
+    return phase.loners ? [{ kind: 'orderUp' }, { kind: 'orderUp', alone: true }, { kind: 'pass' }] : [{ kind: 'orderUp' }, { kind: 'pass' }];
   }
   const suits = STANDARD_SUITS.filter((s) => s !== state.trump.ineligible);
-  const names = suits.map((suit): TrumpCall => ({ kind: 'name', suit }));
+  const names = suits.flatMap((suit): TrumpCall[] => (phase.loners ? [{ kind: 'name', suit }, { kind: 'name', suit, alone: true }] : [{ kind: 'name', suit }]));
   return seat === state.dealer ? names : [...names, { kind: 'pass' }];
 }
 
@@ -65,10 +65,11 @@ export function sameTrumpCall(a: TrumpCall, b: TrumpCall): boolean {
   if (a.kind !== b.kind) return false;
   switch (a.kind) {
     case 'pass':
-    case 'orderUp':
       return true;
+    case 'orderUp':
+      return b.kind === 'orderUp' && (a.alone === true) === (b.alone === true);
     case 'name':
-      return b.kind === 'name' && a.suit === b.suit;
+      return b.kind === 'name' && a.suit === b.suit && (a.alone === true) === (b.alone === true);
     case 'discard':
       return b.kind === 'discard' && a.card.id === b.card.id;
     case 'direction':
@@ -99,9 +100,9 @@ export function describeTrumpCall(call: TrumpCall): string {
     case 'pass':
       return 'pass';
     case 'orderUp':
-      return 'order up';
+      return call.alone ? 'order up, alone' : 'order up';
     case 'name':
-      return `name ${call.suit}`;
+      return call.alone ? `name ${call.suit}, alone` : `name ${call.suit}`;
     case 'discard':
       return `discard ${call.card.id}`;
     case 'direction':
@@ -117,8 +118,19 @@ export function describeTrumpCall(call: TrumpCall): string {
   }
 }
 
+/**
+ * A lone maker's partner lays their cards aside, unseen, and sits the hand out (the seat a Five Hundred
+ * misère leaves out is handled the same way).
+ */
+export function sitPartnerOut(state: HandState, maker: SeatIndex): HandState {
+  const partner = ((maker + 2) % 4) as SeatIndex;
+  const hands = state.hands.map((h, s) => (s === partner ? [] : h)) as unknown as HandState['hands'];
+  const inPlay = (state.seatsInPlay ?? [true, true, true, true]).map((v, s) => (s === partner ? false : v)) as unknown as NonNullable<HandState['seatsInPlay']>;
+  return { ...state, hands, seatsInPlay: inPlay };
+}
+
 /** A fresh trump-selection phase opening left of the dealer. */
-export function trumpSelectionPhaseFor(dealer: SeatIndex, opts: { partnerPasses?: boolean } = {}): TrumpSelectionPhase {
+export function trumpSelectionPhaseFor(dealer: SeatIndex, opts: { partnerPasses?: boolean; loners?: boolean } = {}): TrumpSelectionPhase {
   return {
     kind: 'trumpSelection',
     toAct: ((dealer + 1) % 4) as SeatIndex,
@@ -127,5 +139,6 @@ export function trumpSelectionPhaseFor(dealer: SeatIndex, opts: { partnerPasses?
     maker: null,
     awaitingDiscard: false,
     ...(opts.partnerPasses ? { partnerPasses: true as const } : {}),
+    ...(opts.loners ? { loners: true as const } : {}),
   };
 }

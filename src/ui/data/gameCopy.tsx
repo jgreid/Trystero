@@ -263,7 +263,7 @@ export const GAME_COPY: Readonly<Record<GameId, GameCopy>> = {
       },
       {
         num: '05',
-        text: 'The makers score 1 for three or four tricks, 2 for all five (a march). Fewer than three: euchred, the defenders score 2. First team to 10.',
+        text: 'The makers score 1 for three or four tricks, 2 for all five (a march). Fewer than three: euchred, the defenders score 2. Go alone, without your partner, and all five score 4. First team to 10.',
       },
     ],
   },
