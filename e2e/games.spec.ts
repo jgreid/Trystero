@@ -26,7 +26,7 @@ const GAMES: ReadonlyArray<{ readonly name: RegExp; readonly id: string }> = [
   { name: /diminishing whist/i, id: 'diminishingWhist' },
   { name: /spades/i, id: 'spades' },
   { name: /bridge/i, id: 'bridge' }, // opens in the auction; the hand fan still mounts
-  { name: /duplicate bridge \(imps\)/i, id: 'bridgeImps' }, // same play as Bridge, scored against an other table
+  { name: /^bridge/i, id: 'bridgeImps' }, // same play as Bridge, scored against a field: a choice on Bridge's own page
   { name: /euchre/i, id: 'euchre' }, // opens in trump selection; the hand fan still mounts
   { name: /knockout whist/i, id: 'knockoutWhist' }, // seven cards, turned trump
   { name: /ninety-nine/i, id: 'ninetyNine' }, // three players; opens on the bid-by-discard picker
@@ -51,8 +51,10 @@ for (const game of GAMES) {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 10_000 });
 
-    // Picker: tile labelled with game name.
+    // Picker: tile labelled with game name. The games off the front page are behind one door (4.7).
+    await dialog.getByRole('button', { name: /^The back room/ }).click();
     await dialog.getByRole('button', { name: game.name }).first().click();
+    if (game.id === 'bridgeImps') await page.getByRole('button', { name: 'Against a field (IMPs)' }).click();
 
     // Intro: Begin advances to the table.
     await page.getByRole('button', { name: /^begin$/i }).click();
@@ -80,6 +82,7 @@ test('full rules on an intro shows the rules of the game picked, then returns to
   await page.addInitScript(() => window.localStorage.clear());
   await page.goto('/');
   const welcome = page.getByRole('dialog');
+  await welcome.getByRole('button', { name: /^The back room/ }).click();
   await welcome.getByRole('button', { name: /^pitch/i }).first().click();
   await page.getByRole('button', { name: /^full rules$/i }).click();
   const settings = page.getByRole('dialog', { name: 'Settings' });

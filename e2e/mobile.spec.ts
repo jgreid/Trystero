@@ -382,6 +382,7 @@ test.describe('phone layout', () => {
     // the summary's buttons hung 17 px below the screen.
     await openFresh(page);
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: /^The back room/ }).click();
     await page.getByRole('button', { name: /romanian whist/i }).first().click();
     await page.getByRole('button', { name: /^begin$/i }).click();
     await page.getByRole('button', { name: 'I know it' }).click();
@@ -420,6 +421,7 @@ test.describe('phone layout', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openFresh(page);
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: /^The back room/ }).click();
     await page.getByRole('button', { name: /romanian whist/i }).first().click();
     await page.getByRole('button', { name: /^begin$/i }).click();
     await page.getByRole('button', { name: 'I know it' }).click();

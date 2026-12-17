@@ -178,7 +178,7 @@ export function MyOrders({ hand, seat }: { readonly hand: HandState; readonly se
     <ul className="t-my-orders m-0 flex list-none flex-col p-0" aria-label="Your orders" style={{ maxWidth: 'min(100%, 21rem)', gap: 2, fontSize: 'clamp(1rem, 4.4vw, 1.125rem)' }}>
       {mine.length === 0 ? (
         <li className="text-center font-semibold leading-tight" style={{ ...OUTFIT, color: 'var(--t-text)' }}>
-          No order of your own: help the others
+          No order of your own
         </li>
       ) : (
         mine.map((t, i) => <Ask key={i} task={t} tricks={tricks} />)
@@ -345,9 +345,13 @@ function ClaimStep({ def, hand, seat, mine, who, onClaim }: { readonly def: Game
 
 /** The viewer's cards that may go on a postcard, each with what it would say. */
 function PostcardChoice({ def, hand, seat, onSignal, hold, onHold }: { readonly def: GameDef; readonly hand: HandState; readonly seat: SeatIndex; readonly onSignal: (card: Card | null) => void; readonly hold: string; readonly onHold?: () => void }) {
-  const cards = sortHandForDisplay(def.coop?.signalable(hand, seat) ?? []);
+  // The whole hand, in its own order: the cards that may be shown carry what the postcard would say of them, and
+  // the rest (the Horns) lie among them dimmed. So this row stands in for the hand while the choice is open
+  // (play.css hides the fan under it): the hand is not drawn twice, and nothing is pushed off a phone's screen.
+  const open = new Set((def.coop?.signalable(hand, seat) ?? []).map((c) => c.id));
+  const cards = sortHandForDisplay(hand.hands[seat] ?? []);
   // A phone's dock, or a long hand (thirteen cards at a table of three), takes small cards; otherwise reading size.
-  const roomy = cards.length <= 9 && (typeof window === 'undefined' || window.innerWidth >= 480);
+  const roomy = cards.length <= 10 && (typeof window === 'undefined' || window.innerWidth >= 480);
   return (
     <>
       {/* The way out sits beside the question, above the cards: a long hand can never push it out of reach. */}
@@ -359,13 +363,14 @@ function PostcardChoice({ def, hand, seat, onSignal, hold, onHold }: { readonly 
           {hold}
         </button>
       </div>
-      <div className="flex flex-wrap items-end justify-center gap-x-2 gap-y-2">
+      <div className="t-postcard-pick flex flex-wrap items-start justify-center gap-x-2 gap-y-2">
         {cards.map((card) => {
-          const says = def.coop?.signalSays?.(hand, seat, card) ?? {};
+          const can = open.has(card.id);
+          const says = can ? (def.coop?.signalSays?.(hand, seat, card) ?? {}) : {};
           const word = says.tag ?? (says.count !== undefined ? `${says.count} held` : '');
           return (
-            <span key={card.id} className="flex min-w-11 flex-col items-center gap-1">
-              <PlayingCard card={card} size={roomy ? 'md' : 'sm'} verb={`Show${word ? ` as ${word}` : ''}`} onClick={(c) => onSignal(c)} />
+            <span key={card.id} className="flex min-w-11 flex-col items-center gap-1" style={can ? undefined : { opacity: 0.55 }}>
+              <PlayingCard card={card} size={roomy ? 'md' : 'sm'} verb={`Show${word ? ` as ${word}` : ''}`} {...(can ? { onClick: (c: Card) => onSignal(c) } : { disabled: true })} />
               <span className="text-sm font-semibold leading-none" style={{ color: 'var(--t-text)', ...OUTFIT }}>
                 {word || ' '}
               </span>

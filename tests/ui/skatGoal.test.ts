@@ -43,11 +43,10 @@ describe('Skat: the goal line', () => {
   const declarer = hand.contract!.declarer;
   const defender = ([0, 1, 2] as SeatIndex[]).find((s) => s !== declarer)!;
 
-  it('names the target without a count at Normal and Expert', () => {
-    expect(goalLine(input(hand, declarer, false)).title).toBe('Clubs Hand · take 61 of the 120 card points');
-    expect(goalLine(input(hand, defender, false)).title).toMatch(/take 60 card points between you to beat it$/);
-    expect(goalLine(input(hand, declarer, false)).moment ?? null).toBeNull();
-    expect(seatStat(input(hand, declarer, false), declarer)).toMatch(/^\d tricks?$/);
+  it('keeps the running count at Normal and Expert too (4.7: counting to 120 is not the game)', () => {
+    expect(goalLine(input(hand, declarer, false)).title).toMatch(/^Clubs Hand · you have \d+ of the 61 you need$/);
+    expect(goalLine(input(hand, defender, false)).title).toMatch(/your side has \d+ of the 60 that beat it$/);
+    expect(seatStat(input(hand, declarer, false), declarer)).toMatch(/^\d+ pts?$/);
   });
 
   it('keeps the running count for the Beginner level', () => {
@@ -62,8 +61,8 @@ describe('Skat: the goal line', () => {
 
   it('names what was announced: 90 for schneider, every trick for schwarz and ouvert', () => {
     const ninety = threeTricksIn({ game: 'clubs', hand: true, schneider: true });
-    expect(goalLine(input(ninety, declarer, false)).title).toBe('Clubs Hand, schneider announced · take 90 of the 120 card points');
-    expect(goalLine(input(ninety, defender, false)).title).toMatch(/take 31 card points between you to beat it$/);
+    expect(goalLine(input(ninety, declarer, false)).title).toMatch(/^Clubs Hand, schneider announced · you have \d+ of the 90 you need$/);
+    expect(goalLine(input(ninety, defender, false)).title).toMatch(/your side has \d+ of the 31 that beat it$/);
     const every = threeTricksIn({ game: 'grand', hand: true, schneider: true, schwarz: true, ouvert: true }, 0);
     expect(goalLine(input(every, declarer, true)).title).toMatch(/ · take every trick$/);
     expect(goalLine(input(every, defender, true)).title).toMatch(/ · take one trick to beat it$/);

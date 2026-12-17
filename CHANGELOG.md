@@ -9,6 +9,52 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+- **Bots come in three levels by name: Beginner, Standard, Expert; Knockout Whist has one** (4.7, the report
+  card: Jeff chose "Three levels by those names" and, for Knockout Whist, "One level, back room"). Settings →
+  Bots listed seven engines by their internal names (Novice, Saboteur, Tactician, Specialist, Forecaster,
+  Strategist), two of them test bots that lose on purpose, and the same name meant a different strength from
+  game to game. A seat is now Human, Beginner (the Novice), Standard (the Tactician) or Expert (the game's
+  own expert: the Forecaster, the Strategist at Bridge); the test bots are not offered, and a seat an old
+  save left on one shows it under its own name until it is changed. A seat's card says "Expert bot", not
+  "Forecaster bot" (`levelName` in `strategyMeta.ts`). At Knockout Whist the Arena found no step between the
+  bots (400 deals), so the choice is Human or "Bot" (`oneBotLevel`): a saved seat keeps the engine it had,
+  which plays no differently. No saved setting, wire value or engine changes. Tests:
+  `tests/ui/botLevels.test.tsx`, `tests/ui/seatCard.test.tsx`.
+
+- **The home screen opens on twelve games; the other ten are in the back room, one tap away** (4.7, the
+  report card: Jeff chose "Twelve up front, as proposed"). Twenty-three tiles at once asked a new player to
+  choose among games they had never heard of, in type the fit loop had shrunk to hold them. The front page is
+  now Hearts, Spades, Euchre, Whist, Oh Hell, Bridge, Five Hundred, Pinochle, Maxwell's Demon, Skat, Sloppy
+  Seconds and The Muted Horn (`FRONT_PAGE` in `gameCatalog.tsx`), set at full size; "The back room · 10 more
+  games" opens the rest on the same screen (`BACK_ROOM`). A filter chip still searches every game, and the
+  back room stands open for a player with a record at one of its games: nobody's own game is put behind a
+  door. Duplicate Bridge (IMPs) is no longer a tile of its own: Bridge's page asks "Scored?" with "Total
+  points" and "Against a field (IMPs)" (`VARIANT_OF`, `variantsOf`; `IntroStage`'s `onChangeGame`). No game
+  id, saved match or remote table changes. Tests: `tests/ui/home.test.tsx` (twelve up front, every game
+  reachable, the filter and the door, Bridge's two scorings); `e2e/games.spec.ts` reaches all 23 through the
+  door.
+
+- **The Muted Horn's briefing fits a phone, and the hand is drawn once.** On a 440×796 iPhone the postcard round
+  ran up to 92 px under the screen: the choice of a postcard drew the hand a second time over the hand, and while
+  another courier decided a panel repeated what the seats and the goal bar already said. The choice now is the hand
+  (every card in its order, what the postcard would say under each, the Horns dimmed) and the fan under it is not
+  drawn; the repeating panel is not drawn on a phone unless it holds an order for the whole table; in play the dock
+  sits closer under the felt; Take back no longer lands on the viewer's own orders; and "No order of your own" is one
+  line. Measured at 440×796 over five deals of lot 1: no scroll in four, 36 px in one while Take back takes a dock
+  line beside a seat two lines tall. `tests/ui/mutedHornTable.test.tsx`.
+- **A seat says only what its game is about (the 4.7 report card).** Pinochle's seats showed "meld 120" all hand:
+  the meld is on the plate while it lies on the table and leaves it when the first trick is turned (the goal bar
+  keeps both sides' meld). Rook's seats counted each player's own points, which nobody plays to in a partnership:
+  the goal bar's two side totals stand alone until the hand is over. Sloppy Seconds' seats counted tricks, which
+  score nothing there, and now say nothing.
+- **Skat counts the card points for you at every level.** The running count ("you have 34 of the 61 you need",
+  the defenders' total, each seat's points) was a Beginner aid; Pinochle and Rook already showed theirs to
+  everyone, and Jeff chose the same for Skat: the game is in the play, not in adding to 120. The verdict chip
+  ("Made it", "Set it!") follows the count. `tests/ui/skatGoal.test.ts`, `tests/ui/pinochle.test.tsx`,
+  `tests/ui/rook.test.tsx`.
+
 ## 4.6.1 — 2026-12-16
 
 The Muted Horn made plain: your own orders in sentences at your seat, a postcard that looks like one, guest

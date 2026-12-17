@@ -56,7 +56,7 @@ describe('seatCardFacts', () => {
     const ann = seatCardFacts(input(cutthroatWhist, hand, 1));
     expect(ann.played.map((x) => x.id)).toEqual(['hearts-13', 'clubs-4']);
     expect(ann.showedOut).toEqual([]);
-    expect(ann.who).toBe('Tactician bot');
+    expect(ann.who).toBe('Standard bot'); // the level, not the engine's name (4.7)
     expect(ann.style).toBeTruthy();
     expect(ann.score).toBe(12);
     const bo = seatCardFacts(input(cutthroatWhist, hand, 2));

@@ -145,7 +145,7 @@ describe('orders at the table', () => {
     expect(mine.querySelectorAll('.t-order')).toHaveLength(0);
     const idle = ([0, 1, 2, 3] as const).find((s) => playing.coop!.tasks.every((t) => t.owner !== s))!;
     render(<SeatOrders hand={playing} seat={idle} tricks={0} own />);
-    expect(screen.getByText('No order of your own: help the others')).toBeTruthy();
+    expect(screen.getByText('No order of your own')).toBeTruthy();
   });
 
   it('says an order to its courier in a sentence, whatever its kind', () => {
@@ -247,6 +247,19 @@ describe("the lot's postcard sentence", () => {
     expect(rule(deal(5, { houseRules: { [MH_HARD]: true } }).hand)).toBe('This lot, the whole table shares 2 postcards: once they are sent, nobody may send another.');
     const silent = LOTS.find((l) => l.postcards?.none)!.lot;
     expect(rule(deal(5, { aux: mutedHorn.coop!.stages!.startAt(silent) }).hand)).toBe('No postcards this lot: nobody may show a card.');
+  });
+
+  it('offers the postcard from the whole hand: every card once, the Horns shown but not for showing', () => {
+    // The choice stands in for the hand (play.css hides the fan under it), so it must hold every card of it.
+    const start = run(deal(5).hand, (s) => s.phase.kind === 'briefing' && s.phase.step === 'signal');
+    if (start.phase.kind !== 'briefing') throw new Error('no postcard step');
+    const seat = start.phase.toAct;
+    const onSignal = vi.fn();
+    const { container } = render(<Briefing def={mutedHorn} hand={start} viewerSeat={seat} playerNames={['You', 'West', 'North', 'East']} live onClaim={vi.fn()} onSignal={onSignal} />);
+    const row = container.querySelector('.t-postcard-pick')!;
+    const open = mutedHorn.coop!.signalable(start, seat).length;
+    expect(row.children).toHaveLength(start.hands[seat].length);
+    expect(within(row as HTMLElement).getAllByRole('button', { name: /^Show/ }).filter((b) => b.getAttribute('aria-disabled') !== 'true')).toHaveLength(open);
   });
 
   it('does not change as postcards are sent', () => {

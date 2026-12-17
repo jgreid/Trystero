@@ -196,6 +196,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
           )}
           {tab === 'bots' && (
             <BotsTab
+              gameId={settings.gameId}
               seats={settings.seats}
               players={sizedDef(settings, settings.gameId).seatCount ?? 4}
               botSpeed={settings.botSpeed}

@@ -105,6 +105,13 @@ export function WelcomeModal({
           setLength(undefined);
           setPlayers(n);
         }}
+        onChangeGame={(id) => {
+          // A variant has its own lengths and table: the picks start over.
+          setLength(undefined);
+          setPlayers(undefined);
+          setLot(undefined);
+          setSelected(id);
+        }}
         initialFriendsOpen={friends}
         {...(onOpenRules ? { onOpenRules: () => onOpenRules(selected) } : {})}
         {...(onClose ? { onClose } : {})}
