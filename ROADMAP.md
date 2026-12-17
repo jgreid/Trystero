@@ -96,9 +96,11 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   card; no mistakes on purpose) was not detectably worse than the Tactician
   in a dozen games and scored more in Hearts, Wizard and two Whist variants
   (`lab/bot-experiments.md`, 2026-12-12). The Novice was then given real
-  beginner's mistakes; the Tactician was not made better. Still open: in
-  Ninety-Nine it is not shown to be ahead, and in Diminishing Whist it wins
-  43 % of matches against three Novices (the smallest step of the bid games). The expert (Forecaster) is the bot tables seat and beats both.
+  beginner's mistakes. Counted in whole matches the Tactician is a step up in
+  every game (`lab/bot-experiments.md`, 2026-12-17); the thin steps left are
+  Knockout Whist (34 % of matches against three Novices, even 25 %: one bot
+  level is offered there) and the Pinochle expert (57.5 % ± 6.9 of 200 against
+  Tacticians, even 50 %). The expert (Forecaster) is the bot tables seat and beats both.
 - **Temperament is three dials, two of them in two games.** A regular's name
   draws its nerve, aim and tempo (`bots/temperament.ts`), at a table alone and
   at a friends' table alike; none is printed anywhere. Nerve shades the

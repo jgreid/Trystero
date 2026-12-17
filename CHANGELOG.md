@@ -22,6 +22,9 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   `tests/botTrajectory.test.ts` rows (Oh Hell, Contract Whist, Wizard with a Tactician) and four weekly-gate
   baselines in `bench/empirical-ladder.ts` (three Wizard rows, `OhHell: Strategist vs Tactician`: the
   opponent got stronger). Lab baselines for the four games still match. Numbers in `lab/bot-experiments.md`.
+  The rest of the ladder was then counted in whole matches, with no code change: the Standard bot is a
+  step above the Beginner in Ninety-Nine (46.5 % ± 4.9 of 400, even 33 %) and Diminishing Whist (43.2 %,
+  even 25 %), and the Expert above the Standard in Pitch (76.5 % ± 5.9 of 200) and Pinochle (57.5 % ± 6.9).
 
 - **Bots come in three levels by name: Beginner, Standard, Expert; Knockout Whist has one** (4.7, the report
   card: Jeff chose "Three levels by those names" and, for Knockout Whist, "One level, back room"). Settings →
