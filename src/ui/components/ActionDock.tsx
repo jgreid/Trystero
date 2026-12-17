@@ -20,6 +20,7 @@ const TrumpPicker = lazy(() => import('./TrumpPicker.js').then((m) => ({ default
 // Off the first-paint path: only a co-operative game has a briefing or a postcard.
 const Briefing = lazy(() => import('./CoopTable.js').then((m) => ({ default: m.Briefing })));
 const PostcardInPlay = lazy(() => import('./CoopTable.js').then((m) => ({ default: m.PostcardInPlay })));
+const SeatOrders = lazy(() => import('./CoopTable.js').then((m) => ({ default: m.SeatOrders })));
 
 type Names = readonly [string, string, string, string];
 
@@ -207,6 +208,15 @@ export function ActionDock({
       {onSignal && hand.coop && (
         <Suspense fallback={null}>
           <PostcardInPlay def={def} hand={hand} viewerSeat={viewerSeat} live={canPlay && live} onSignal={onSignal} />
+        </Suspense>
+      )}
+      {/* A co-operative hand on an upright phone: the viewer's own orders ride on the hand, where the felt above can
+          never push them out of sight (play.css draws this copy there and the felt's own everywhere else). */}
+      {hand.coop && hand.phase.kind === 'playing' && (
+        <Suspense fallback={null}>
+          <div className="t-dock-orders">
+            <SeatOrders hand={hand} seat={viewerSeat} tricks={0} own />
+          </div>
         </Suspense>
       )}
       {coach}

@@ -35,6 +35,9 @@ interface WelcomeModalProps {
   readonly stages?: Readonly<Record<string, StagePlace>>;
   /** The table size last chosen for a game (game id → players), to open its intro on. */
   readonly tableSize?: Readonly<Record<string, number>>;
+  /** Each game's house rules as saved, and their setter: a game with named levels (`GameDef.levels`) offers them on its intro. */
+  readonly houseRules?: Readonly<Record<string, Readonly<Record<string, boolean>>>>;
+  readonly onChangeHouseRules?: (id: GameId, rules: Readonly<Record<string, boolean>>) => void;
   /** Start the game's guided hand (4.0): a coach names a move at each decision and says why. */
   readonly onLearn?: (id: GameId) => void;
   readonly onOpenRules?: (id: GameId) => void;
@@ -55,6 +58,8 @@ export function WelcomeModal({
   onBegin,
   stages,
   tableSize,
+  houseRules,
+  onChangeHouseRules,
   onLearn,
   onOpenRules,
   onClose,
@@ -96,6 +101,7 @@ export function WelcomeModal({
         onBegin={() => (lot !== undefined ? onBegin(selected, length, size, lot) : size !== undefined ? onBegin(selected, length, size) : onBegin(selected, length))}
         {...(stages?.[selected] ? { place: stages[selected], onChangeStage: setLot } : {})}
         {...(lot !== undefined ? { stage: lot } : {})}
+        {...(onChangeHouseRules ? { rules: houseRules?.[selected] ?? {}, onChangeRules: (rules: Readonly<Record<string, boolean>>) => onChangeHouseRules(selected, rules) } : {})}
         {...(onLearn ? { onLearn: () => onLearn(selected) } : {})}
         {...(length !== undefined ? { length } : {})}
         onChangeLength={setLength}

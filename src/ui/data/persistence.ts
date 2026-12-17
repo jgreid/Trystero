@@ -496,6 +496,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
   };
 }
 
+/** `at`: the stage the next match starts at. `reached`: the first stage not yet cleared, so one past the last when every stage is. */
 export interface StagePlace { readonly at: number; readonly reached: number }
 
 /** Keep only staged games, and stages they have. */
@@ -505,9 +506,9 @@ function sanitizeStages(raw: unknown): SettingsSnapshot['stages'] {
   for (const [game, place] of Object.entries(raw)) {
     const count = gameById(game)?.coop?.stages?.count;
     if (count === undefined || !isObject(place)) continue;
-    const whole = (x: unknown): number => (typeof x === 'number' && Number.isFinite(x) ? Math.min(count, Math.max(1, Math.floor(x))) : 1);
-    const reached = whole(place.reached);
-    const at = Math.min(whole(place.at), reached);
+    const whole = (x: unknown, most: number): number => (typeof x === 'number' && Number.isFinite(x) ? Math.min(most, Math.max(1, Math.floor(x))) : 1);
+    const reached = whole(place.reached, count + 1);
+    const at = Math.min(whole(place.at, count), reached);
     if (reached > 1) out[game] = { at, reached };
   }
   return Object.keys(out).length > 0 ? out : undefined;
@@ -519,7 +520,7 @@ export const stagePlace = (settings: Pick<SettingsSnapshot, 'stages'>, gameId: s
 /** The settings with the next match of `gameId` starting at `at` (no further than the table has reached). */
 export function withStageAt(settings: SettingsSnapshot, gameId: string, at: number): SettingsSnapshot {
   const place = stagePlace(settings, gameId);
-  const next = Math.min(place.reached, Math.max(1, Math.floor(at)));
+  const next = Math.max(1, Math.min(place.reached, Math.floor(at)));
   return next === place.at ? settings : { ...settings, stages: { ...settings.stages, [gameId]: { at: next, reached: place.reached } } };
 }
 
@@ -527,7 +528,7 @@ export function withStageAt(settings: SettingsSnapshot, gameId: string, at: numb
 export function withStageCleared(settings: SettingsSnapshot, gameId: string, stage: number, count: number): SettingsSnapshot {
   const place = stagePlace(settings, gameId);
   const at = stage >= count ? 1 : stage + 1;
-  const reached = Math.max(place.reached, Math.min(count, stage + 1));
+  const reached = Math.max(place.reached, Math.min(count + 1, stage + 1));
   return at === place.at && reached === place.reached ? settings : { ...settings, stages: { ...settings.stages, [gameId]: { at, reached } } };
 }
 

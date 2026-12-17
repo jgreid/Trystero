@@ -15,7 +15,7 @@ import { applyMove, dealHand, finalizeHand, makeMatch } from '../src/core/engine
 import { chooseMoveForPhase, fallbackMove } from '../src/core/botMove.js';
 import type { Card, CompletedTrick, GameDef, HandState, SeatCount, SeatIndex, Task } from '../src/core/types.js';
 import { playingSeats, signalTag, STANDARD_RANKING } from '../src/core/types.js';
-import { MH_EASY, MH_HARD, mutedHornAux, mutedHornStart, mutedHornWith } from '../src/games/mutedHorn.js';
+import { MH_EASY, MH_HARD, RELIEF_AFTER, mutedHornAux, mutedHornStart, mutedHornWith } from '../src/games/mutedHorn.js';
 import { LAST_LOT, LOTS } from '../src/games/mutedHornLots.js';
 import { buildDeck } from '../src/modules/deck.js';
 import { determinize } from '../src/modules/determinize.js';
@@ -127,6 +127,24 @@ describe('The Muted Horn: marks in their plain form', () => {
     expect(plainMarks([1, 2, undefined])).toEqual([1, 2, undefined]);
     expect(plainMarks(['first', 'last', undefined, undefined])).toEqual(['first', 'last', undefined, undefined]);
     expect(plainMarks([undefined, undefined])).toEqual([undefined, undefined]);
+  });
+
+  it('never sets a postmark beside a turned-up letter or a bundle, which the marks do not count', () => {
+    // "Before any other letter" is judged among the letters dealt face up. A lot that mixed the two would say
+    // more than it asks (a turned-up letter delivered ahead of a First does not break it).
+    for (const seats of [3, 4, 5] as const) {
+      for (const spec of LOTS) {
+        const tasks = deal(seats, spec.lot, 1).hand.coop!.tasks;
+        const marked = tasks.some((t) => t.mark !== undefined);
+        const loose = tasks.some((t) => t.kind === 'turnedUp' || t.kind === 'bundle');
+        expect(marked && loose, `lot ${spec.lot} at ${seats}`).toBe(false);
+      }
+    }
+  });
+
+  it('names the last lot once', () => {
+    expect(mutedHornWith(4).coop!.brief!(deal(4, LAST_LOT, 1).hand)[0]).toBe('Lot 49');
+    expect(mutedHornWith(4).coop!.brief!(deal(4, 1, 1).hand)[0]).toBe('Lot 1: The short walk');
   });
 
   it('gives no two lots of a circuit the same orders at any table size', () => {
@@ -261,6 +279,54 @@ describe('The Muted Horn: postcards', () => {
     // The lot says so, for the table to read out.
     expect(counted.def.coop!.brief!(counted.s).join(' ')).toMatch(/how many of that suit you hold/);
     expect(mutedHornWith(4).coop!.brief!(rule(silent).s).join(' ')).toMatch(/No postcards this lot/);
+  });
+
+  it('deals a lot that has failed three times with more postcards, says why, and stops when it clears', () => {
+    const def = mutedHornWith(4);
+    const dealt = (lot: number, attempts: number, houseRules: Readonly<Record<string, boolean>> = {}): HandState =>
+      dealHand(def, makeMatch(def, { aux: { ...mutedHornStart(lot), attempts }, houseRules }), mulberry32(4));
+    // Two failures change nothing.
+    const before = dealt(2, RELIEF_AFTER - 1);
+    expect(before.coop!.signalsLeft).toEqual([1, 1, 1, 1]);
+    expect(before.coop!.relief).toBeUndefined();
+    // Three: one more each, at every level.
+    const eased = dealt(2, RELIEF_AFTER);
+    expect(eased.coop!.signalsLeft).toEqual([2, 2, 2, 2]);
+    expect(eased.coop!.signalPool).toBeUndefined();
+    expect(def.coop!.brief!(eased).join(' ')).toMatch(/Three deals of this lot have failed, so now each player may send two postcards/);
+    expect(dealt(2, RELIEF_AFTER, { [MH_EASY]: true }).coop!.signalsLeft).toEqual([3, 3, 3, 3]);
+    expect(dealt(2, RELIEF_AFTER, { [MH_HARD]: true }).coop!.signalPool).toBe(4);
+    // A shared pool has two more; a silent lot has one for the table.
+    const pooled = dealt(lotNamed('The lookout'), RELIEF_AFTER);
+    expect(pooled.coop!.signalPool).toBe(4);
+    expect(pooled.coop!.signalsLeft).toEqual([2, 2, 2, 2]);
+    const silent = dealt(lotNamed('Radio silence'), RELIEF_AFTER);
+    expect(silent.coop!.signalPool).toBe(1);
+    expect(silent.coop!.signalsLeft).toEqual([1, 1, 1, 1]);
+    expect(def.coop!.brief!(silent).join(' ')).toMatch(/so now the whole table shares one postcard/);
+    // The orders are the lot's own: only the postcards change.
+    expect(eased.coop!.tasks).toEqual(dealt(2, 0).coop!.tasks);
+    // A cleared lot sets the count back, so the next lot starts as usual.
+    const won = { ...eased, coop: { ...eased.coop!, result: 'won' as const } };
+    const next = def.finalizeMatch!({ aux: { ...mutedHornStart(2), attempts: RELIEF_AFTER }, hand: won, handScores: [1, 1, 1, 1], cumulative: [1, 1, 1, 1], targetScore: 7 });
+    expect(mutedHornAux(next.aux)).toMatchObject({ lot: 3, attempts: 0 });
+    // The eased hand plays out legally with bots in every chair, and over a few deals some bot sends a second
+    // postcard on its turn in the first trick (the round before the lead asks each courier once).
+    let seconds = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const start = dealHand(def, makeMatch(def, { aux: { ...mutedHornStart(lotNamed('The estate')), attempts: RELIEF_AFTER } }), mulberry32(seed));
+      const end = run(def, start, tacticianBot, seed);
+      expect(end.phase.kind).toBe('scoring');
+      for (const sent of end.coop!.signals) {
+        expect(sent.length).toBeLessThanOrEqual(2);
+        // A second postcard went before the courier had played a card.
+        if (sent.length === 2) { seconds++; expect(sent[1]!.played).toBe(0); }
+      }
+    }
+    expect(seconds).toBeGreaterThan(0);
+    // A hand with one postcard each is as it was: nothing is sent during play.
+    const plain = run(def, dealt(lotNamed('The estate'), 0), tacticianBot, 3);
+    expect(plain.coop!.signals.every((sent) => sent.length <= 1)).toBe(true);
   });
 
   it('gives about half the lots a postcard rule of their own', () => {

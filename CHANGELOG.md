@@ -11,6 +11,67 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The Muted Horn's intro asks the level** (the play-test review: Jeff chose "A level choice on the intro"). Beginner (two
+  postcards each) and Expert (two for the table, a letter more) were two switches under Settings → Game, where a player
+  stuck on a lot would not look. The intro now asks "Level?" with Beginner, Standard and Expert and says what the one in
+  force changes; it sets the same two house rules, so Settings and the intro always agree. `GameDef.levels` names sets of
+  house rules, easiest first; a game without it shows no such choice. A friends' table still plays the defaults. With a
+  line more on the page, the five steps start folded where they would put Begin under the screen (measured before the
+  first paint, this game only), a returning table's pitch gives way below a laptop's window, and the circuits take two,
+  four or seven to a line by the window's width: Begin is on the page from 768×1024 up; a phone scrolls to it, as it did.
+  Tests: `tests/ui/introCircuits.test.tsx`.
+- **The Muted Horn's intro shows the seven circuits** (the play-test review: Jeff chose "show the circuits on the intro").
+  "From?" offered the start, where the table stood and the furthest lot, and the circuits' names were seen nowhere but the
+  daily dispatch. For a table that has cleared a lot it now lists the seven circuits by name with the lots cleared in each
+  ("3 · Lying low, 5 of 7"); a circuit not reached is named and shut. A circuit starts where the table stands in it, else at
+  its first lot, and one line under the list says which lot that is and offers the other. The list takes the room of the
+  five steps, which stay folded under their line for a table that has played (on a phone the pitch gives way too, and
+  only the circuits reached and the next are listed), so the way in is on the page at 1024×768 and up and within a
+  thumb's scroll on a phone, as before. `GameDef.coop.stages` gains `groups` and `nameOf`; a game without groups keeps the
+  three choices. The saved place can now say every lot is cleared (`reached` one past the last), so the last circuit reads
+  seven of seven. Tests: `tests/ui/introCircuits.test.tsx`, `tests/ui/mutedHornTable.test.tsx`.
+- **The Muted Horn: a lot that keeps failing is dealt with more postcards.** A lot was dealt again without end, and the late
+  lots clear four or five deals in ten with bots, so runs of failures are ordinary and nothing offered a way on. After three
+  failed deals of a lot (`RELIEF_AFTER`, counted by the sitting's `attempts`), it is dealt with one more postcard for each
+  courier, two more where the table shares them, and one for the whole table on a lot that allows none, until it clears; the
+  orders are the lot's own. The briefing says why ("Three deals of this lot have failed, so now each player may send two
+  postcards"), the summary of the third failure says the next deal has more, and the button during play reads "Send another
+  postcard" once one is on the table. `CoopState.relief` carries the fact to the table; the daily dispatch (three tries) never
+  reaches it. On a phone the offer of a postcard no longer covers a seat when the seats' rows reach the hand: it shares the
+  line Take back is on. The bots send a second postcard where a hand
+  allows two (this, and the Beginner level): on their turn in the first trick, by the same list as the first, since the round
+  before the lead asks each courier once. Forecaster tables, four players, 100 deals a lot: lots 28, 29, 47, 48, 49 clear
+  61, 72, 34, 30, 36 as usual and 65, 79, 53, 36, 42 eased (+8 ± 6 points over the 500); the shared and silent lots 30 to 35
+  go from 57 to 63 on average (`lab/muted-horn.md`). `bench/muted-horn.ts --attempts=3` measures a lot as it is then dealt. Tests: `tests/mutedHorn.test.ts`
+  (allowance at each level, shared and silent lots, same orders, the count reset on a clear) and
+  `tests/ui/mutedHornTable.test.tsx` (the summary line).
+- **The Muted Horn, reviewed as a player (play, words and every screen size).** Driven through more than 30 hands at three, four
+  and five players on phones, tablets and a desktop. What it found and fixed:
+  - *Your own orders were under your hand on a phone.* A seat holds a courier's orders and postcard, and three or four
+    of them in two columns stood taller than the felt on a 393×660 screen: the trick and the player's orders lay under
+    the cards. On an upright phone each courier is now one row across the felt, in playing order; the player's orders
+    ride on the hand (a copy in the dock, `.t-dock-orders`), as they do on an upright tablet, where the trick's cards
+    lay on them; the offer of a postcard sits in the felt's corner instead of taking a line; a postcard in a phone's
+    row says one word ("lowest"). On a 375 px felt beside the score column the orders keep clear of Take back.
+  - *A numbered letter said more than it asks.* No. 1 must come before No. 2, not before every letter, but seats said
+    "wins 7♠ first" beside a free letter (Carbon copies, The blackout, The procession, The ledger, The estate). Beside
+    a free letter a numbered one now names the letter it is tied to ("before 7♣", "after 7♠"); with every letter
+    numbered it says first, second, third, at the seats and in the player's own sentence alike (`markTurn`).
+  - *Nothing said what a new kind of order asks on a touch screen* (the meaning was a hover title). The briefing now
+    says each kind in a line the first time the player meets it, and again while that lot is being retried; the kinds
+    they know wait behind "What the orders ask" (`orderKey`, `OrderKey`; the kinds met are kept under
+    `trystero:orders-met`).
+  - *Words.* A seat with a turned-up letter says "wins the first ♣ led"; a lost count, split shift or roll call names
+    the couriers and the numbers; "Lot 49" is said once; "went to you" mid-sentence.
+  - *Circuit 2 at five players.* Measured again on 200 deals a lot, Forecasters in every chair: 82, 70, 69, 62, 80,
+    72 and 56 %. Its two troughs lose their extra order at five. Carbon copies (lot 11) is two letters, one First,
+    under its card-alone postcards: 62 to 78 % [71, 83]. The chain letter (lot 14) set a First beside a turned-up
+    letter, which the postmarks do not count; it is two letters, one First and two postcards for the table: 56 to
+    75 % [69, 80]. A test keeps postmarks out of any lot with a turned-up letter or a bundle. Four-player deals are
+    unchanged, so the daily dispatch's record stands (`bench/horn-daily.ts --verify`: 733 of 736 picks have a
+    clearing line, none is without one, three unsettled).
+  `tests/ui/mutedHornTable.test.tsx`, `tests/mutedHorn.test.ts`; the review and what is left are in the pull request.
+
 - **Bots come in three levels by name: Beginner, Standard, Expert; Knockout Whist has one** (4.7, the report
   card: Jeff chose "Three levels by those names" and, for Knockout Whist, "One level, back room"). Settings →
   Bots listed seven engines by their internal names (Novice, Saboteur, Tactician, Specialist, Forecaster,

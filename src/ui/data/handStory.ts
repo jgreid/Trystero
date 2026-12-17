@@ -10,6 +10,7 @@ import type { GameId } from './gameCatalog.js';
 import { SUIT_SYM, rankLabel } from './cardLabels.js';
 import { penaltyOf } from './penalties.js';
 import { failureWords } from './coopWords.js';
+import { RELIEF_AFTER } from '../../modules/mutedHorn.js';
 import { pitchBidLabel } from '../../modules/pitch.js';
 import { declarationName } from '../../modules/declaration.js';
 import { skatUndertaking } from '../../modules/skat.js';
@@ -73,7 +74,12 @@ export function handStory(input: StoryInput): string | null {
   // A co-operative lot: cleared (and at which attempt), or the order that lost it.
   if (hand.coop && hand.coop.result !== 'open') {
     const lot = hand.coop.stage !== undefined ? `Lot ${hand.coop.stage}` : 'The lot';
-    if (hand.coop.result === 'lost') return `${failureWords(hand, playerNames.map((n, s) => (s === viewerSeat ? 'You' : n))) ?? `${lot} is lost`}. The same lot is dealt again.`;
+    if (hand.coop.result === 'lost') {
+      // The finalized sitting counts this failure: at the third, the next deal has more postcards.
+      const failed = (input.match?.aux as { attempts?: number } | undefined)?.attempts;
+      const eased = gameId === 'mutedHorn' && typeof failed === 'number' && failed >= RELIEF_AFTER;
+      return `${failureWords(hand, playerNames.map((n, s) => (s === viewerSeat ? 'You' : n))) ?? `${lot} is lost`}. The same lot is dealt again${eased ? ', with more postcards' : ''}.`;
+    }
     // The finalized sitting lists each cleared lot with the deals it took.
     const cleared = (input.match?.aux as { cleared?: readonly { lot?: number; attempts?: number }[] } | undefined)?.cleared;
     const took = Array.isArray(cleared) ? cleared.find((c) => c.lot === hand.coop?.stage)?.attempts : undefined;

@@ -498,7 +498,8 @@ export function ordersClaim(def: GameDef, state: HandState, seat: SeatIndex): Cl
 // ─── The postcard ───────────────────────────────────────────────────────────
 
 /**
- * The rules' postcard, sent before the first lead: another courier's letter
+ * The rules' postcard, sent before the first lead (a second one, where the
+ * hand allows two, on the courier's turn in the first trick): another courier's letter
  * that I hold (its owner learns where it is), else my own letter when cards
  * stand over it (the table learns to play them out), else my best card over
  * a letter of mine in another hand (its holder learns it can be led to me),
@@ -506,7 +507,10 @@ export function ordersClaim(def: GameDef, state: HandState, seat: SeatIndex): Cl
  */
 export function ordersSignal(def: GameDef, state: HandState, seat: SeatIndex): Card | null {
   const coop = state.coop;
-  if (!coop || state.phase.kind !== 'briefing') return null;
+  if (!coop || (state.phase.kind !== 'briefing' && state.phase.kind !== 'playing')) return null;
+  // During play only a second postcard goes (two each: Beginner, or a lot dealt with more), and only before the
+  // courier's first card: the round before the lead asks each courier once.
+  if (state.phase.kind === 'playing' && ((coop.signals[seat]?.length ?? 0) === 0 || state.completedTricks.length > 0)) return null;
   const can = def.coop?.signalable(state, seat) ?? [];
   if (can.length === 0) return null;
   const has = (c: Card | undefined): Card | undefined => (c ? can.find((x) => x.id === c.id) : undefined);
