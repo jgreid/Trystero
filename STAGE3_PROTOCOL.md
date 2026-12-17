@@ -969,8 +969,8 @@ npm ci
 npx wrangler login                      # one-time
 # Pass the vars the workflow passes: without ALLOWED_ORIGINS the Worker
 # refuses every origin, and /healthz reads dev / unknown.
-npx wrangler deploy --var ALLOWED_ORIGINS:https://<project>.pages.dev --var APP_VERSION:4.6.1 --var GIT_SHA:<sha>
-npx wrangler deploy --env staging --var ALLOWED_ORIGINS:https://staging.<project>.pages.dev --var APP_VERSION:4.6.1 --var GIT_SHA:<sha>
+npx wrangler deploy --var ALLOWED_ORIGINS:https://<project>.pages.dev --var APP_VERSION:4.7.0 --var GIT_SHA:<sha>
+npx wrangler deploy --env staging --var ALLOWED_ORIGINS:https://staging.<project>.pages.dev --var APP_VERSION:4.7.0 --var GIT_SHA:<sha>
 ```
 
 The one-time account setup, in order, is `docs/RUNBOOK.md` "Before the first
