@@ -88,6 +88,8 @@
 // Re-recorded on purpose 2026-12-17: the nineteen Oh Hell, Contract Whist and Wizard rows that seat a
 // Tactician, when it began to duck once its own bid is made, and to bid a trick for every five or six
 // cards held in Wizard (Maxwell's Demon). No other row moved.
+// Re-recorded on purpose 2026-12-17: the Euchre rows whose seats call trump, when a maker came to be able
+// to go alone (the Tactician does with the right bower and three trumps and an ace's worth). No other row moved.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../src/games/index.js';
 import { BOTS, forecasterBot, randomBot, saboteurBot, specialistBot, tacticianBot } from '../src/bots/index.js';
@@ -295,12 +297,12 @@ const GOLDEN: Record<string, string> = {
   // tournament rows coincide because the runner records only scores and
   // winners, and this seed's two-hand match to 2 pays the same team the same
   // points whoever sits in seat 0.
-  'fixtures euchre tactician': 'cc9829e4',
-  'fixtures euchre random': 'b93d6f8d',
-  'fixtures euchre saboteur+tactician': 'e8a86b59',
-  'fixtures euchre specialist': 'cc9829e4',
+  'fixtures euchre tactician': 'ea777fc4',
+  'fixtures euchre random': '81300709',
+  'fixtures euchre saboteur+tactician': '546365d1',
+  'fixtures euchre specialist': 'ea777fc4',
   'tournament euchre tactician': 'c8a6a7c2',
-  'tournament euchre random': '48c1fe8a',
+  'tournament euchre random': 'b109baea',
   'tournament euchre saboteur': 'c8a6a7c2',
   'tournament euchre specialist': 'c8a6a7c2',
   'ui euchre tactician': '3e5e378f',

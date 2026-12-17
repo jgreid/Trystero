@@ -200,6 +200,9 @@ export function handStory(input: StoryInput): string | null {
     const defenders = new Set<SeatIndex>(([0, 1, 2, 3] as SeatIndex[]).filter((s) => !makers.has(s)));
     const made = reachedOn(tricks, makers, 3);
     const euchred = reachedOn(tricks, defenders, 3);
+    if (tricksOf(makers) === tricks.length && p !== null && hand.seatsInPlay?.[p] === false) {
+      return `${name(hand.maker)} went alone and took every trick: four points.`;
+    }
     if (tricksOf(makers) === tricks.length) return `${name(hand.maker)} made trump and ${hand.maker === viewerSeat || p === viewerSeat ? 'your side' : 'their side'} took every trick: a march.`;
     if (euchred !== null && (made === null || euchred < made)) {
       const { seat, card } = turning(euchred);

@@ -564,7 +564,7 @@ const GATE_BASELINES: Readonly<Record<string, number>> = {
   // The Euchre rows were re-recorded 2026-12-05 after the order-up thresholds
   // changed (PR 72): the Forecaster row moved 44.3 → 46.9 (inside tolerance),
   // the Tactician row's mean is unchanged by chance (per seed 68.4 / 66.8 / 69.0 before).
-  'Euchre: Tactician vs Random': 68.1, // SE 1.20; per seed 70.0 / 66.4 / 67.8
+  'Euchre: Tactician vs Random': 76.3, // per seed 78.6 / 74.0 / 76.4 (2026-12-17, the Tactician goes alone; Random never does well alone)
   'Euchre: Forecaster vs Tactician': 53.6, // per seed 54.2 / 53.8 / 52.8 (2026-12-14; was 46.9, before the 4.0 anchor)
   // Recorded 2026-12-05 (same N, seeds and budget), the first gate rows for the
   // three newest games. Knockout Whist draws the hand size over 7→1 like

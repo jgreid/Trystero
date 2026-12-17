@@ -145,6 +145,13 @@ export function trickMaximizeChoose(
     }
   }
 
+  // Alone (Euchre): no partner to lead to. Draw the trumps from the top, then cash the side cards from the top.
+  if (plays.length === 0 && partnered && state.seatsInPlay?.[partner] === false && state.maker === seat) {
+    const trumps = legal.filter(isTrump);
+    const pool = trumps.length > 0 && trumpsElsewhere > 0 ? trumps : legal.filter((c) => !isTrump(c));
+    return [...(pool.length > 0 ? pool : legal)].sort((a, b) => rv(b) - rv(a))[0]!;
+  }
+
   if (plays.length === 0) {
     const nonTrump = legal.filter((c) => !isTrump(c));
     if (nonTrump.length === 0) return [...legal].sort((a, b) => rv(a) - rv(b))[0]!;
@@ -649,13 +656,31 @@ export function tacticianTrumpCall(ctx: BotContext): TrumpCall {
         : partnerOf(seat) === state.dealer
           ? own >= PARTNER_ORDER_UP_STRENGTH
           : own >= OPPONENT_ORDER_UP_STRENGTH;
-    return orders && legal.some((c) => c.kind === 'orderUp') ? { kind: 'orderUp' } : pass;
+    if (!orders || !legal.some((c) => c.kind === 'orderUp')) return pass;
+    // Alone on the hand as it will be played: the dealer's with the turned card in it.
+    const held = seat === state.dealer ? [...hand, turned] : hand;
+    return goesAlone(state, held, suit) ? { kind: 'orderUp', alone: true } : { kind: 'orderUp' };
   }
-  const names = legal.filter((c): c is Extract<TrumpCall, { kind: 'name' }> => c.kind === 'name');
+  const names = legal.filter((c): c is Extract<TrumpCall, { kind: 'name' }> => c.kind === 'name' && !c.alone);
   const best = [...names].sort((a, b) => trumpStrength(hand, b.suit) - trumpStrength(hand, a.suit))[0];
   if (!best) return pass;
   const mustName = !legal.some((c) => c.kind === 'pass');
-  return mustName || trumpStrength(hand, best.suit) >= NAME_STRENGTH ? best : pass;
+  if (!mustName && trumpStrength(hand, best.suit) < NAME_STRENGTH) return pass;
+  return goesAlone(state, hand, best.suit) ? { ...best, alone: true } : best;
+}
+
+/**
+ * Go alone (Euchre)? With the right bower and the strength of three trumps and a side ace: a march alone
+ * is worth four where one with partner is worth two. Swept by whole matches, a pair that goes alone
+ * against the same pair that never does (4,000 each, even = 50 %): 5 → 50.3 % ± 1.5 (alone in 0.4 % of
+ * hands), 4.5 → 52.4 %, 4 → 55.4 %, 3.5 → 59.5 % (alone in 10 % of hands, marching 44 %, euchred 4 %),
+ * 3 → 58.6 % (lab/bot-experiments.md, 2026-12-17).
+ */
+const LONE_STRENGTH = 3.5;
+function goesAlone(state: HandState, hand: readonly Card[], suit: StandardSuit): boolean {
+  if (state.phase.kind !== 'trumpSelection' || !state.phase.loners) return false;
+  const right = hand.some((c) => c.rank === 11 && c.suit === suit);
+  return right && trumpStrength(hand, suit) >= LONE_STRENGTH;
 }
 
 /**
