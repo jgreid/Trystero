@@ -11,6 +11,15 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The Muted Horn's intro asks the level** (the play-test review: Jeff chose "A level choice on the intro"). Beginner (two
+  postcards each) and Expert (two for the table, a letter more) were two switches under Settings → Game, where a player
+  stuck on a lot would not look. The intro now asks "Level?" with Beginner, Standard and Expert and says what the one in
+  force changes; it sets the same two house rules, so Settings and the intro always agree. `GameDef.levels` names sets of
+  house rules, easiest first; a game without it shows no such choice. A friends' table still plays the defaults. With a
+  line more on the page, the five steps start folded where they would put Begin under the screen (measured before the
+  first paint, this game only), a returning table's pitch gives way below a laptop's window, and the circuits take two,
+  four or seven to a line by the window's width: Begin is on the page from 768×1024 up; a phone scrolls to it, as it did.
+  Tests: `tests/ui/introCircuits.test.tsx`.
 - **The Muted Horn's intro shows the seven circuits** (the play-test review: Jeff chose "show the circuits on the intro").
   "From?" offered the start, where the table stood and the furthest lot, and the circuits' names were seen nowhere but the
   daily dispatch. For a table that has cleared a lot it now lists the seven circuits by name with the lots cleared in each

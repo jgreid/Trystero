@@ -64,3 +64,31 @@ describe('intro: The Muted Horn’s circuits', () => {
     expect(screen.queryByRole('group', { name: 'Start from' })).toBeNull();
   });
 });
+
+describe('intro: The Muted Horn’s levels', () => {
+  it('offers Beginner, Standard and Expert, says what the one in force changes, and sets both house rules', async () => {
+    const onChangeHouseRules = vi.fn();
+    const { rerender } = render(<WelcomeModal initialGameId="mutedHorn" currentGameId="whist" onBegin={() => {}} onChangeHouseRules={onChangeHouseRules} />);
+    await screen.findByRole('dialog', { name: /intro$/ });
+    const group = screen.getByRole('group', { name: 'Level' });
+    expect(within(group).getByRole('button', { name: 'Standard' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(group).getByText('One postcard each a hand')).toBeTruthy();
+    fireEvent.click(within(group).getByRole('button', { name: 'Expert' }));
+    expect(onChangeHouseRules).toHaveBeenLastCalledWith('mutedHorn', { easy: false, hard: true });
+    // The saved rules name the level: Expert, and (set in Settings) Beginner.
+    rerender(<WelcomeModal initialGameId="mutedHorn" currentGameId="whist" onBegin={() => {}} onChangeHouseRules={onChangeHouseRules} houseRules={{ mutedHorn: { hard: true } }} />);
+    expect(within(screen.getByRole('group', { name: 'Level' })).getByRole('button', { name: 'Expert' }).getAttribute('aria-pressed')).toBe('true');
+    rerender(<WelcomeModal initialGameId="mutedHorn" currentGameId="whist" onBegin={() => {}} onChangeHouseRules={onChangeHouseRules} houseRules={{ mutedHorn: { easy: true } }} />);
+    const eased = screen.getByRole('group', { name: 'Level' });
+    expect(within(eased).getByRole('button', { name: 'Beginner' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(eased).getByText('Two postcards each a hand')).toBeTruthy();
+    fireEvent.click(within(eased).getByRole('button', { name: 'Standard' }));
+    expect(onChangeHouseRules).toHaveBeenLastCalledWith('mutedHorn', { easy: false, hard: false });
+  });
+
+  it('a game with no levels has no such choice', async () => {
+    render(<WelcomeModal initialGameId="hearts" currentGameId="whist" onBegin={() => {}} onChangeHouseRules={() => {}} />);
+    await screen.findByRole('dialog', { name: /intro$/ });
+    expect(screen.queryByRole('group', { name: 'Level' })).toBeNull();
+  });
+});

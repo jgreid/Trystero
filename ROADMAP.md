@@ -13,9 +13,9 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   in the room). The dead letter (three players) is shown at the briefing and
   in the score column, not on the felt. The guided hand is lot 1, which is
   often one trick. The intro's "From?" lists the circuits; what each
-  lot took (attempts) and a lot-by-lot map are kept nowhere. The game's levels (two
-  postcards each; two for the table and a letter more) are house rules in
-  Settings, not a choice on the intro. A lot that has failed three deals is dealt with more
+  lot took (attempts) and a lot-by-lot map are kept nowhere. A friends' table plays the Standard level whatever
+  the intro says (remote rooms play the default house rules). On a phone the
+  intro's Begin is a scroll down (about 170 px on a 393×660 screen). A lot that has failed three deals is dealt with more
   postcards; a bot sends its second only in the first trick, by the same
   list as its first (a postcard chosen later, from what the play has shown,
   is not built), and the eased lots are measured at four players only.

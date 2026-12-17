@@ -157,6 +157,12 @@ const make = (n: SeatCount, forced: ForcedPostcards | undefined): GameDef => ({
     },
   ],
 
+  levels: [
+    { name: 'Beginner', says: 'Two postcards each a hand', rules: { [MH_EASY]: true, [MH_HARD]: false } },
+    { name: 'Standard', says: 'One postcard each a hand', rules: { [MH_EASY]: false, [MH_HARD]: false } },
+    { name: 'Expert', says: 'Two postcards for the whole table, and one more letter in every lot', rules: { [MH_EASY]: false, [MH_HARD]: true } },
+  ],
+
   initialAux: mutedHornStart(1),
 
   initialHandState: ({ deck, hands, dealer, dealt, aux, houseRules }) => {

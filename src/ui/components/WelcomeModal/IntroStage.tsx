@@ -3,7 +3,7 @@
 import { GAME_CATALOG, VARIANT_CHOICE, variantsOf, type GameId } from '../../data/gameCatalog.js';
 import { GAME_COPY, type IntroHelpers } from '../../data/gameCopy.js';
 import { Modal } from './Modal.js';
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { PlayOnline, type FriendCount } from './PlayOnline.js';
 import { atSeats, playingSeats, seatChoices } from '../../../core/types.js';
 import type { GameDef } from '../../../core/types.js';
@@ -52,6 +52,8 @@ export function IntroStage({
   place,
   stage,
   onChangeStage,
+  rules,
+  onChangeRules,
   onOpenRules,
   onClose,
   onPlayOnline,
@@ -73,6 +75,9 @@ export function IntroStage({
   readonly place?: { readonly at: number; readonly reached: number };
   readonly stage?: number;
   readonly onChangeStage?: (stage: number) => void;
+  /** The game's saved house rules and their setter, for a game with named levels. */
+  readonly rules?: Readonly<Record<string, boolean>>;
+  readonly onChangeRules?: (rules: Readonly<Record<string, boolean>>) => void;
   /** The table size chosen for a game played at more than one (Oh Hell: three to six), with its setter. */
   readonly players?: number;
   readonly onChangePlayers?: (players: number) => void;
@@ -98,9 +103,19 @@ export function IntroStage({
   const wideEnough = (): boolean => typeof window === 'undefined' || window.innerWidth >= 640 && window.innerHeight >= 520;
   // The steps fold while the friends box is up, so the box and its button stay on the page.
   // A table with a place in a staged game has played it: the list of its circuits takes the room the steps
-  // had (they stay under their one line), and on a phone the pitch gives way too, so the way in stays on the page.
+  // had (they stay under their one line), and below a laptop's window the pitch gives way too, so the way in stays on the page.
   const returning = place !== undefined && def.coop?.stages?.groups !== undefined;
   const [stepsOpen, setStepsOpen] = useState(() => wideEnough() && !initialFriendsOpen && !returning);
+  /** Room for the pitch above a returning table's circuits: a laptop's window or larger. */
+  const roomy = (): boolean => typeof window === 'undefined' || window.innerWidth >= 1024 && window.innerHeight >= 800;
+  // A game that asks its level too has a line more than the page was cut for: where the open steps would put the
+  // way in under the screen, they start folded (once, before the first paint; the player may open them).
+  const fit = useRef<HTMLSpanElement>(null);
+  const hasLevels = def.levels !== undefined;
+  useLayoutEffect(() => {
+    const dialog = fit.current?.closest('[role=dialog]');
+    if (hasLevels && dialog && dialog.getBoundingClientRect().bottom > window.innerHeight) setStepsOpen(false);
+  }, [hasLevels]);
   const warnDiscard = matchInProgress;
   // Begin / Restart / Switch — three flavors of the primary CTA.
   let primaryLabel: string;
@@ -128,7 +143,7 @@ export function IntroStage({
         <div className="min-w-0 flex-1 text-center text-3xl leading-none" style={{ color: 'var(--t-text)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}>
           {c.def.name}
         </div>
-        <span className="w-16 shrink-0" />
+        <span ref={fit} className="w-16 shrink-0" />
       </div>
       <div
         className="mb-3 text-center text-base italic"
@@ -141,7 +156,7 @@ export function IntroStage({
         {c.tagline}
       </div>
       <p
-        className={`mb-3 text-base leading-normal${returning ? ' t-hide-phone' : ''}`}
+        className={`mb-3 text-base leading-normal${returning ? (roomy() ? ' t-hide-phone' : ' hidden') : ''}`}
         style={{ color: 'var(--t-text-2)', fontFamily: 'Cormorant Garamond, serif' }}
       >
         {copy.renderIntro(introHelpers)}
@@ -217,6 +232,30 @@ export function IntroStage({
           </div>
         </div>
       )}
+
+      {/* A game with named levels: the level in force is the first whose rules all stand as it sets them. */}
+      {def.levels && def.houseRules && rules && onChangeRules && (() => {
+        const stands = (id: string): boolean => rules[id] ?? def.houseRules!.find((r) => r.id === id)?.default ?? false;
+        const level = def.levels.find((l) => Object.entries(l.rules).every(([id, on]) => stands(id) === on));
+        return (
+          <div className="mb-3 w-full" role="group" aria-label="Level">
+            <div className="flex flex-wrap items-center gap-2">
+              <Ask>Level?</Ask>
+              {def.levels.map((l) => (
+                <Pick key={l.name} on={l === level} onClick={() => onChangeRules({ ...rules, ...l.rules })}>
+                  {l.name}
+                </Pick>
+              ))}
+              {/* What it changes, on the choices' own line where there is room. */}
+              {level && (
+                <span className="text-sm italic" style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}>
+                  {level.says}
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* A staged game the table has got somewhere in: its named runs with what is cleared in each, or (a game
           with none) the start, where it stands, the furthest it has been. */}
@@ -357,12 +396,16 @@ function StageGroups({ stages, groups, place, at, onChange }: { readonly stages:
   const within = (n: number, g: number): boolean => n >= firstOf(g) && n <= lastOf(g);
   // Where the table stands in a run: the lot it was to play next, else the first one not cleared, else none.
   const standing = (g: number): number | null => (within(place.at, g) ? place.at : within(place.reached, g) ? place.reached : null);
+  // Read once: the list is laid out for the window the intro opened in.
+  const width = typeof window === 'undefined' ? 1280 : window.innerWidth;
+  const cols = width < 640 ? 2 : width < 900 ? 4 : names.length;
   const chosen = Math.floor((at - 1) / size);
   const other = at === firstOf(chosen) ? standing(chosen) : firstOf(chosen);
   return (
     <div className="mb-3 w-full" role="group" aria-label="Start from">
       <Ask>From?</Ask>
-      <div className="mt-1 grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(7rem, 1fr))' }}>
+      {/* Two to a line on a phone, all seven on one line where the dialog is wide. */}
+      <div className="mt-1 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {names.map((name, g) => {
           const open = place.reached >= firstOf(g);
           const cleared = Math.max(0, Math.min(lastOf(g) - firstOf(g) + 1, place.reached - firstOf(g)));

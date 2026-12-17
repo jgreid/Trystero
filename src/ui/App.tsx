@@ -992,6 +992,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           onBegin={(id, length, players, stage) => beginGame(id, undefined, length, players, stage)}
           {...(settings.stages ? { stages: settings.stages } : {})}
           {...(settings.tableSize ? { tableSize: settings.tableSize } : {})}
+          {...(settings.houseRules ? { houseRules: settings.houseRules } : {})}
+          onChangeHouseRules={(id, rules) => setSettings({ ...settings, houseRules: { ...settings.houseRules, [id]: rules } })}
           onLearn={(id) => beginGame(id, 'learn')}
           {...(isMatchInProgress(match, hand)
             ? {

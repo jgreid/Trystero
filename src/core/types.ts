@@ -1340,6 +1340,13 @@ export interface GameDef {
    * `DealContext.houseRules`; resolved once by `makeMatch`.
    */
   readonly houseRules?: readonly HouseRule[];
+  /**
+   * House rules that go together as named levels of difficulty, easiest
+   * first, for a table to choose by name before it starts (The Muted Horn:
+   * Beginner, Standard, Expert). Each sets every rule it names; the level in
+   * force is the first whose rules all stand as it sets them.
+   */
+  readonly levels?: readonly { readonly name: string; readonly says: string; readonly rules: Readonly<Record<string, boolean>> }[];
 
   readonly phaseSequence: readonly HandPhaseKind[];
   readonly bidding?: BiddingProtocol;
